@@ -365,13 +365,20 @@ public:
         // T2.11 (MB-035): the String body writes its noteOn burst at the
         // note's velocity.
         bodyBank_.setStringNoteVelocity(velocity);
+        // T4.3 (MB-210): with the pitch envelope active, the String starts at
+        // the envelope's start pitch, its noteOn burst laid out for that
+        // pitch (instead of a noteOn at the mapper's f0 retuned a few lines
+        // below); with it off, at the mapper's f0.
+        bodyBank_.setStringNoteOnPitch(
+            toneShaper_.isPitchEnvActive() ? initialPitchHz : 0.0f);
         bodyBank_.configureForNoteOn(params_, initialPitchHz);
 
         // Audit H-3: if the pitch envelope is active, seed the body with the
         // initial envelope Hz so the note starts at the START frequency rather
         // than the body's natural f0 -- for EVERY body type, not just Membrane.
         // retuneFundamental() scales the modal bank (Membrane/Plate/Shell/Bell/
-        // NoiseBody) or retunes the String waveguide as appropriate. T1.11
+        // NoiseBody); the String already started at that pitch (T4.3 above),
+        // so its retune is skipped as a move under 0.1 cent. T1.11
         // (MB-237, MB-026): snap the bank onto the seeded targets, or the start
         // pitch only becomes a target the bank never reaches. setModes just
         // cleared the states, so the snap (inside pushModes) is click-free,
@@ -1586,8 +1593,8 @@ private:
     // kStringProbeStrikes times and returns the mean peak. Allocation-free.
     // The strikes advance the waveguide's noise generator by that many bursts
     // (MB-025 owns noise seeding); the probe then leaves the string as this
-    // note's own noteOn leaves it: silenced, restruck at `noteVelocity`, and
-    // retuned to the seeded pitch-envelope start (`startPitchHz` > 0).
+    // note's own noteOn leaves it: silenced and restruck at `noteVelocity`,
+    // at the seeded pitch-envelope start (`startPitchHz` > 0).
     static constexpr int kStringProbeStrikes = 4;
     [[nodiscard]] float probeStringStrikePeak(Krate::DSP::ModalResonatorBank& bank,
                                               float probeVelocity, float startPitchHz,
@@ -1599,12 +1606,13 @@ private:
         const int maxLen   = std::max(minLen, static_cast<int>(kProbeMaxSec * sr));
 
         StringBody& body = bodyBank_.getStringBody();
+        // T4.3 (MB-210): each strike starts at the seeded pitch itself, as
+        // the note does (StringBody::setNoteOnPitch; 0 = the mapper's f0).
         const auto strike = [this, &body, &bank, startPitchHz](float v) noexcept {
             body.string_.silence();
             body.setNoteVelocity(v);
+            body.setNoteOnPitch(startPitchHz);
             body.configureForNoteOn(bank, params_, 0.0f);
-            if (startPitchHz > 0.0f)
-                bodyBank_.setStringFrequency(startPitchHz);
         };
 
         body.setOutputGain(1.0f);
@@ -1834,8 +1842,9 @@ private:
 
     /// Audit H-3: retune the active body to absolute pitchHz. Modal bodies
     /// store the ratio to the natural fundamental and push their cached modes
-    /// scaled by it; the String waveguide retunes via its frequency smoother.
-    /// Used by the seed at noteOn and by controlStep.
+    /// scaled by it; the String waveguide retunes its loop length
+    /// (WaveguideString::retune through StringBody::retune, T4.3 / MB-210).
+    /// Used by the seed at noteOn.
     void retuneFundamental(float pitchHz) noexcept
     {
         if (bodyBank_.getCurrentType() == BodyModelType::String)
@@ -2023,8 +2032,19 @@ private:
         }
         if (bodyBank_.getCurrentType() == BodyModelType::String)
         {
-            // The waveguide has its own frequency smoother (no snap), and its
-            // material refresh leaves the frequency alone.
+            // T4.3 (MB-210): the waveguide retunes its loop length and snaps
+            // its smoothers once per grid point (StringBody::retune), the
+            // cadence of the modal path. Every renderer (process() is a
+            // one-sample processBlock) reaches this only at grid points, so
+            // the stair step is one kControlGridSamples step of the envelope:
+            // on an 800 -> 100 Hz (3600 cents), 120 ms sweep at 48 kHz with
+            // the default curve (-0.7) that is 20 cents per step on average,
+            // 516 cents on the first step (the curve's own drop over 32
+            // samples), 116 on the second and at most 25.4 cents after
+            // 10 ms. WaveguideString ramps the loop length to each new value
+            // over 2 ms and reads the moving loop through a windowed sinc
+            // (WaveguideString::readGlideSinc). Its material refresh leaves
+            // the frequency alone.
             if (retune)
             {
                 bodyBank_.setStringFrequency(pitchHz);

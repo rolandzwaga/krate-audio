@@ -150,13 +150,23 @@ public:
 
     // Audit H-3: retune the active String waveguide to an absolute pitch (Hz).
     // The String body owns a WaveguideString instead of the shared modal bank,
-    // so the pitch-envelope path can't reach it through updateModes(); this
-    // routes the per-sample/block pitch into the waveguide's frequency smoother.
+    // so the pitch-envelope path can't reach it through updateModes(). T4.3
+    // (MB-210): this retunes the loop length through WaveguideString::retune
+    // (StringBody::retune); the frequency smoother it used to re-target feeds
+    // only the loss gain, so the pitch never moved and the decay shortened.
     // No-op for every modal body (their pitch is handled via the shared bank).
     void setStringFrequency(float pitchHz) noexcept
     {
         if (currentType_ == BodyModelType::String)
-            std::get<StringBody>(alternatives_).string_.setFrequency(pitchHz);
+            std::get<StringBody>(alternatives_).retune(pitchHz);
+    }
+
+    // T4.3 (MB-210): the pitch the String body's next noteOn starts at
+    // (0 = the mapper's f0). Set before configureForNoteOn, like the note
+    // velocity below.
+    void setStringNoteOnPitch(float pitchHz) noexcept
+    {
+        std::get<StringBody>(alternatives_).setNoteOnPitch(pitchHz);
     }
 
     // T2.11 (MB-035): the note velocity of the String body's next noteOn

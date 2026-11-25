@@ -28,9 +28,12 @@
 // ==============================================================================
 
 #include <krate/dsp/processors/waveguide_string.h>
+#include <krate/dsp/processors/impact_exciter.h>
 #include <krate/dsp/primitives/fft.h>
 
+#include "artifact_detection.h"
 #include "render_fingerprint.h"
+#include "reverb_metrics.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -358,4 +361,230 @@ TEST_CASE("WaveguideString_RetuneIsInert")
          << " (" << comparison.detail << ")");
     REQUIRE(comparison.worstMetricRelativeError <= kInertMetricTolerance);
     REQUIRE(comparison.worstSampleError <= kInertSampleTolerance);
+}
+
+// =============================================================================
+// Opt-in allpass loop read (Membrum audit T4.2: MB-208, MB-211)
+// =============================================================================
+//
+// setLoopInterpolation(Allpass) reads the loop through a first-order allpass
+// (unity gain at every frequency) and sets the loop length from the exact
+// resonance budget. The default (Linear) path is pinned by
+// WaveguideString_RetuneIsInert above and stays bit-identical.
+namespace {
+
+/// Configure a string the way every allpass-loop case does.
+void configureAllpassString(WaveguideString& string, double sampleRate, float brightness)
+{
+    string.prepare(sampleRate);
+    string.prepareVoice(7u);
+    string.setLoopInterpolation(WaveguideString::LoopInterpolation::Allpass);
+    string.setStiffness(0.0f);
+    string.setPickPosition(0.3f);
+    string.setDecay(4.0f);
+    string.setBrightness(brightness);
+}
+
+/// Schroeder T60 of one octave band of `x`, from energies per 10 ms hop.
+[[nodiscard]] double octaveBandT60(const std::vector<float>& x, double sampleRate, double centreHz)
+{
+    auto band = TestUtils::makeOctaveBand(sampleRate, centreHz);
+    const auto hop = static_cast<std::size_t>(std::lround(sampleRate * 0.01));
+    std::vector<double> energy;
+    energy.reserve(x.size() / hop + 1);
+    double acc = 0.0;
+    std::size_t inHop = 0;
+    for (const float s : x) {
+        const double y = static_cast<double>(band.process(s));
+        acc += y * y;
+        if (++inHop == hop) {
+            energy.push_back(acc);
+            acc = 0.0;
+            inHop = 0;
+        }
+    }
+    return TestUtils::schroederT60(energy, static_cast<double>(hop) / sampleRate);
+}
+
+/// The estimator's own error, in cents, on an exact sinusoid at `targetHz`
+/// decaying with `t60` seconds, over the same kFftSize window. Note 2 above
+/// measured this bias at -1.37 cents at 110 Hz / 48 kHz; it grows with the
+/// bin width (11.7 Hz at 96 kHz), so it is subtracted before comparing the
+/// string with a 2-cent bar.
+[[nodiscard]] double estimatorBiasCents(double targetHz, double sampleRate, double t60)
+{
+    std::vector<float> tone(kFftSize, 0.0f);
+    const double k = std::log(1000.0) / t60;
+    for (std::size_t i = 0; i < kFftSize; ++i) {
+        const double t = static_cast<double>(i) / sampleRate;
+        tone[i] = static_cast<float>(std::exp(-k * t)
+                                     * std::sin(2.0 * std::numbers::pi * targetHz * t));
+    }
+    return centsError(estimateFundamentalHz(tone.data(), sampleRate, 1.5 * targetHz), targetHz);
+}
+
+} // namespace
+
+TEST_CASE("WaveguideString_AllpassLoop_FlatLoopGainAtEveryFraction",
+          "[waveguide_string][allpass_loop]")
+{
+    // MB-208: with the linear read the 10th harmonic of an f0 near 800 Hz rang
+    // 0.108-0.161 s at every non-integer loop length (4.475 s at f0 800, an
+    // integer loop), and the fundamental 2.54-3.49 s, against 4 s set.
+    constexpr double kFs = 48000.0;
+    const std::array<float, 8> f0s{790.0f, 795.0f, 800.0f, 805.0f,
+                                   810.0f, 815.0f, 820.0f, 826.0f};
+    for (const float f0 : f0s) {
+        WaveguideString string;
+        configureAllpassString(string, kFs, 0.0f);
+        string.noteOn(f0, 1.0f);
+        const auto render = renderFree(string, static_cast<std::size_t>(kFs * 6.0));
+
+        const double t60High = octaveBandT60(render, kFs, 8000.0);
+        const double t60Fund = octaveBandT60(render, kFs, static_cast<double>(f0));
+        INFO("f0 = " << f0 << " Hz: 8 kHz band T60 = " << t60High
+             << " s, fundamental band T60 = " << t60Fund << " s (set 4 s)");
+        CHECK(t60High >= 4.0 * 0.85);
+        CHECK(t60High <= 4.0 * 1.15);
+        CHECK(t60Fund >= 4.0 * 0.90);
+        CHECK(t60Fund <= 4.0 * 1.10);
+    }
+}
+
+TEST_CASE("WaveguideString_AllpassLoop_TuningWithin2Cents",
+          "[waveguide_string][allpass_loop]")
+{
+    // MB-211: noteOn's empirical budget left the fundamental up to +11.9
+    // cents sharp of f0 (80 Hz, the uncorrected DC-blocker lead).
+    const std::array<double, 3> rates{44100.0, 48000.0, 96000.0};
+    const std::array<float, 3> brightnesses{1.0f, 0.5f, 0.0f};
+    const std::array<double, 5> sizes{0.0, 0.3, 0.5, 0.7, 1.0};
+    for (const double fs : rates) {
+        for (const float brightness : brightnesses) {
+            for (const double size : sizes) {
+                const double target = 800.0 * std::pow(0.1, size);
+                WaveguideString string;
+                configureAllpassString(string, fs, brightness);
+                // 0.25: Membrum's loop headroom, so the junction stays below
+                // the in-loop soft clip and the loop is linear.
+                string.noteOn(static_cast<float>(target), 0.25f);
+                const auto render = renderFree(string, static_cast<std::size_t>(fs * 0.6));
+                const float* tail = render.data() + (render.size() - kFftSize);
+                const double detected = estimateFundamentalHz(tail, fs, 1.5 * target);
+                const double raw = centsError(detected, target);
+                const double bias = estimatorBiasCents(target, fs, 4.0);
+                const double cents = raw - bias;
+                INFO("fs = " << fs << ", brightness = " << brightness << ", size = " << size
+                     << ": target " << target << " Hz, detected " << detected
+                     << " Hz, raw " << raw << " cents, estimator bias " << bias
+                     << " cents, error " << cents << " cents");
+                CHECK(std::abs(cents) <= 2.0);
+            }
+        }
+    }
+}
+
+TEST_CASE("WaveguideString_AllpassLoop_RetuneGlideIsClickFree",
+          "[waveguide_string][allpass_loop]")
+{
+    // A retune steps the allpass coefficient; makeAllpassTap keeps |a| <= 1/3,
+    // so the transient dies within a few samples (T4.3 relies on this).
+    constexpr std::size_t kStep = 64;
+    const std::size_t glideSamples = static_cast<std::size_t>(kSampleRate * 0.12); // 5760
+    const std::size_t steps = glideSamples / kStep;                                 // 90
+
+    WaveguideString string;
+    configureAllpassString(string, kSampleRate, 0.5f);
+    string.noteOn(800.0f, 0.25f);
+
+    std::vector<float> out;
+    const auto pre = renderFree(string, static_cast<std::size_t>(kSampleRate * 0.1));
+    out.insert(out.end(), pre.begin(), pre.end());
+    for (std::size_t k = 1; k <= steps; ++k) {
+        const double f = 800.0 * std::pow(100.0 / 800.0, static_cast<double>(k)
+                                                             / static_cast<double>(steps));
+        string.retune(static_cast<float>(f));
+        for (std::size_t i = 0; i < kStep; ++i)
+            out.push_back(string.process(0.0f));
+    }
+    const auto hold = renderFree(string, static_cast<std::size_t>(kSampleRate * 0.4));
+    out.insert(out.end(), hold.begin(), hold.end());
+
+    TestUtils::ClickDetectorConfig clickConfig{
+        .sampleRate = static_cast<float>(kSampleRate),
+        .frameSize = 512,
+        .hopSize = 256,
+        .detectionThreshold = 5.0f,
+        .energyThresholdDb = -60.0f,
+        .mergeGap = 5};
+    TestUtils::ClickDetector detector(clickConfig);
+    detector.prepare();
+    // Skip the first 50 ms: the noise burst's onset is not the glide.
+    const auto skip = static_cast<std::size_t>(kSampleRate * 0.05);
+    const auto clicks = detector.detect(out.data() + skip, out.size() - skip);
+    INFO("clicks detected during the 800 -> 100 Hz glide: " << clicks.size());
+    CHECK(clicks.empty());
+
+    // The hold after the glide reads 100 Hz (the estimator needs kFftSize
+    // samples, about 171 ms, all of them after the glide ended).
+    const float* tail = out.data() + (out.size() - kFftSize);
+    const double detected = estimateFundamentalHz(tail, kSampleRate, 150.0);
+    const double cents = centsError(detected, 100.0);
+    INFO("detected " << detected << " Hz after the glide, error " << cents << " cents");
+    CHECK(std::abs(cents) <= 5.0);
+}
+
+TEST_CASE("WaveguideString_AllpassLoop_GlideOfALosslessBrightStringIsClickFree",
+          "[waveguide_string][allpass_loop]")
+{
+    // Membrum audit T4.3 (MB-210): Membrum's pitch envelope glides a String of
+    // Material 1 (brightness 0: the loop keeps every partial up to Nyquist)
+    // while its Impulse exciter, whose pinking filter peaks at Nyquist, is
+    // still striking. A first-order allpass read is exact only well below
+    // Nyquist: its phase delay at Nyquist is a whole sample for every
+    // coefficient, so while the read moves the content near Nyquist jumps a
+    // sample at every crossing of the tap's fraction, and the lossless loop
+    // recirculates each jump. The glide above (brightness 0.5) loses that
+    // content within a few periods; this one keeps it.
+    constexpr std::size_t kGrid = 32;  // Membrum's control grid
+    const auto glideSamples = static_cast<std::size_t>(kSampleRate * 0.12);  // 5760
+    const std::size_t total = static_cast<std::size_t>(kSampleRate * 0.4);
+
+    WaveguideString string;
+    configureAllpassString(string, kSampleRate, 0.0f);
+    string.setDecay(2.0f);
+    string.noteOn(800.0f, 0.0f);  // no noise burst: the exciter strikes the loop
+
+    // Membrum's Impulse exciter at velocity 1 (impulse_exciter.h), scaled by
+    // Membrum's loop headroom (0.25).
+    ImpactExciter exciter;
+    exciter.prepare(kSampleRate, 1u);
+    exciter.trigger(1.0f, 0.8f, 0.3f, 0.4f, 0.0f, 0.0f);
+
+    std::vector<float> out;
+    out.reserve(total);
+    for (std::size_t n = 0; n < total; ++n) {
+        if (n > 0 && n % kGrid == 0 && n <= glideSamples) {
+            const double f = 800.0 * std::pow(100.0 / 800.0, static_cast<double>(n)
+                                                                 / static_cast<double>(glideSamples));
+            string.retune(static_cast<float>(f));
+            string.snapSmoothers();
+        }
+        out.push_back(string.process(0.25f * exciter.process(0.0f)));
+    }
+
+    TestUtils::ClickDetectorConfig clickConfig{
+        .sampleRate = static_cast<float>(kSampleRate),
+        .frameSize = 512,
+        .hopSize = 256,
+        .detectionThreshold = 5.0f,
+        .energyThresholdDb = -60.0f,
+        .mergeGap = 5};
+    TestUtils::ClickDetector detector(clickConfig);
+    detector.prepare();
+    const auto clicks = detector.detect(out.data(), out.size());
+    INFO("clicks detected in the 400 ms from the strike: " << clicks.size()
+         << (clicks.empty() ? "" : ", first at sample ")
+         << (clicks.empty() ? std::size_t{0} : clicks.front().sampleIndex));
+    CHECK(clicks.empty());
 }

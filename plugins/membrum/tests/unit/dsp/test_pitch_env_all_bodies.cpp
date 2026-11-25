@@ -20,9 +20,16 @@
 
 #include "dsp/drum_voice.h"
 #include "dsp/body_model_type.h"
+#include "dsp/exciter_type.h"
+#include "../bodies/body_test_helpers.h"
 
+#include <artifact_detection.h>
+#include <reverb_metrics.h>
+
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -51,25 +58,6 @@ std::vector<float> render(DrumVoice& v, int numSamples)
         remaining -= n;
     }
     return out;
-}
-
-// Cheap zero-crossing count over a window -- a frequency proxy for the
-// waveguide String body, which doesn't expose a modal-bank fundamental.
-int zeroCrossings(const std::vector<float>& x, std::size_t from, std::size_t to)
-{
-    int count = 0;
-    for (std::size_t i = from + 1; i < to && i < x.size(); ++i)
-        if ((x[i - 1] <= 0.0f) != (x[i] <= 0.0f))
-            ++count;
-    return count;
-}
-
-double energy(const std::vector<float>& x)
-{
-    double e = 0.0;
-    for (float s : x)
-        e += static_cast<double>(s) * s;
-    return e;
 }
 
 const char* bodyName(BodyModelType t)
@@ -141,20 +129,42 @@ TEST_CASE("H-3: pitch envelope sweeps the modal fundamental on every modal body"
     }
 }
 
-TEST_CASE("H-3: pitch envelope retunes the String waveguide body",
+// MB-210 (T4.3): the String waveguide's pitch is its loop length, so the pitch
+// envelope must retune the loop (WaveguideString::retune), not only the
+// frequency smoother, which feeds nothing but the loss gain rho. Through
+// setFrequency the loop stayed at 800 Hz (799.06 Hz measured) and rho was
+// computed for 100 passes a second while the loop ran 800: the ring decayed
+// about 6x too fast (T60 0.241 s against 1.500 s). J.O. Smith, PASP,
+// "Extended Karplus-Strong Algorithm" (pitch = loop delay + tuning allpass);
+// REALSIMPLE "One-Zero String Damping Filter" (rho = 0.001^(P T / t60), tied
+// to the real loop period P).
+TEST_CASE("H-3: pitch envelope moves the String waveguide's pitch and keeps its decay",
           "[membrum][audit][pitch_env]")
 {
-    auto makeVoice = [](bool pitchEnv) {
+    using membrum_body_tests::findPeakFrequency;
+    using membrum_body_tests::goertzelWindowMag;
+
+    constexpr int kLen = static_cast<int>(kSampleRate * 2.0);
+    constexpr int kHop = 480;  // 10 ms
+
+    // Material 1 (flat loop gain), Decay 0.2219: T60 = 4 * exp(lerp(ln 0.3,
+    // ln 3, d)) = 2 s (string_mapper.h), d = (ln 0.5 - ln 0.3) / ln 10.
+    // `size` sets the String's natural f0 = 800 * 0.1^size.
+    auto makeVoice = [](bool pitchEnv, float size) {
         auto v = std::make_unique<DrumVoice>();
         v->prepare(kSampleRate);
+        v->setExciterType(Membrum::ExciterType::Impulse);
         v->setBodyModel(BodyModelType::String);
-        v->setSize(0.5f);
-        v->setMaterial(0.5f);
-        // Isolate the body fundamental: silence the broadband layers.
+        v->setSize(size);
+        v->setMaterial(1.0f);
+        v->setDecay(0.2219f);
+        // Isolate the body: silence the broadband layers.
         v->setNoiseLayerMix(0.0f);
         v->setClickLayerMix(0.0f);
         if (pitchEnv)
         {
+            // 800 Hz -> 100 Hz over 120 ms (normalised: start 0.80103,
+            // end 0.34949, time 0.24; default_kit.h documents the encodings).
             v->toneShaper().setPitchEnvStartHz(800.0f);
             v->toneShaper().setPitchEnvEndHz(100.0f);
             v->toneShaper().setPitchEnvTimeMs(120.0f);
@@ -162,31 +172,128 @@ TEST_CASE("H-3: pitch envelope retunes the String waveguide body",
         v->noteOn(1.0f);
         return v;
     };
+    auto renderPerSample = [](DrumVoice& v, int n) {
+        std::vector<float> out(static_cast<std::size_t>(n), 0.0f);
+        for (auto& s : out)
+            s = v.process();
+        return out;
+    };
+    // The fundamental in 300-400 ms: the peak within half an octave of
+    // 100 Hz (a coarse search, then a fine one around the coarse winner).
+    // Material 1 keeps the upper harmonics strong, so the strongest peak of
+    // the whole spectrum can be the 2nd harmonic (the flat reference's is);
+    // fundamentalShareDb below makes sure the peak found is a real partial.
+    // The window is Hann-weighted: through the rectangular window the 2nd
+    // harmonic's side lobe pulled the flat reference's peak to 100.45 Hz
+    // (+7.8 cents); Hann side lobes ten bins out are below -80 dB.
+    constexpr int kWinFrom = static_cast<int>(kSampleRate * 0.3);
+    constexpr int kWinLen  = static_cast<int>(kSampleRate * 0.1);
+    auto hannWindow = [](const std::vector<float>& x) {
+        std::vector<float> w(static_cast<std::size_t>(kWinLen));
+        for (int i = 0; i < kWinLen; ++i)
+        {
+            const double h = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979323846
+                                                  * static_cast<double>(i)
+                                                  / static_cast<double>(kWinLen - 1));
+            w[static_cast<std::size_t>(i)] = static_cast<float>(
+                h * static_cast<double>(x[static_cast<std::size_t>(kWinFrom + i)]));
+        }
+        return w;
+    };
+    auto peakHz = [&](const std::vector<float>& x) {
+        const auto w = hannWindow(x);
+        const double coarse = findPeakFrequency(w.data(), kWinLen, kSampleRate,
+                                                70.0, 140.0, 141);
+        return findPeakFrequency(w.data(), kWinLen, kSampleRate,
+                                 coarse - 1.0, coarse + 1.0, 401);
+    };
+    // Level of that peak against the strongest peak in 50-1000 Hz, in dB.
+    auto fundamentalShareDb = [&](const std::vector<float>& x, double f0) {
+        const auto w = hannWindow(x);
+        const double strongest = findPeakFrequency(w.data(), kWinLen, kSampleRate,
+                                                   50.0, 1000.0, 1901);
+        const double a = static_cast<double>(
+            goertzelWindowMag(w.data(), 0, kWinLen, kSampleRate, f0));
+        const double b = static_cast<double>(
+            goertzelWindowMag(w.data(), 0, kWinLen, kSampleRate, strongest));
+        return 20.0 * std::log10(std::max(a, 1e-30) / std::max(b, 1e-30));
+    };
+    // T60 at `hz`: Goertzel energy per 10 ms hop from 300 ms, Schroeder fit.
+    auto t60At = [](const std::vector<float>& x, double hz) {
+        std::vector<double> e;
+        for (int start = static_cast<int>(kSampleRate * 0.3);
+             start + kHop <= static_cast<int>(x.size()); start += kHop)
+        {
+            const double m = static_cast<double>(
+                goertzelWindowMag(x.data(), start, kHop, kSampleRate, hz));
+            e.push_back(m * m);
+        }
+        return Krate::DSP::TestUtils::schroederT60(e, static_cast<double>(kHop) / kSampleRate);
+    };
+    auto cents = [](double f, double ref) { return 1200.0 * std::log2(f / ref); };
 
-    auto flat  = makeVoice(false);
-    auto swept = makeVoice(true);
+    // Swept: Size 0 (natural f0 800 Hz, the envelope's start).
+    auto sweptBlock  = makeVoice(true, 0.0f);
+    auto sweptSample = makeVoice(true, 0.0f);
+    const auto blockAudio  = render(*sweptBlock, kLen);
+    const auto sampleAudio = renderPerSample(*sweptSample, kLen);
+    // Flat reference: no envelope, Size log10(800 / 100) = 0.90309 (100 Hz).
+    auto flat = makeVoice(false, 0.90309f);
+    const auto flatAudio = render(*flat, kLen);
 
-    const auto flatAudio  = render(*flat, 12000);
-    const auto sweptAudio = render(*swept, 12000);
+    const double endBlock  = peakHz(blockAudio);
+    const double endSample = peakHz(sampleAudio);
+    const double flatF0    = peakHz(flatAudio);
+    INFO("end pitch: processBlock " << endBlock << " Hz (" << cents(endBlock, 100.0)
+         << " cents), process() " << endSample << " Hz (" << cents(endSample, 100.0)
+         << " cents); flat reference " << flatF0 << " Hz");
+    CHECK(std::abs(cents(endBlock, 100.0)) <= 5.0);
+    CHECK(std::abs(cents(endSample, 100.0)) <= 5.0);
+    // The 100 Hz peak is the string's own fundamental, not leakage: it is
+    // within 20 dB of the strongest partial, as on the flat reference.
+    const double shareSwept = fundamentalShareDb(blockAudio, endBlock);
+    const double shareFlat  = fundamentalShareDb(flatAudio, flatF0);
+    INFO("fundamental vs strongest peak: swept " << shareSwept << " dB, flat "
+         << shareFlat << " dB");
+    CHECK(shareSwept >= -20.0);
+    // The two renderers stay equivalent.
+    CHECK(std::abs(cents(endBlock, endSample)) <= 1.0);
 
-    // 1. The pitch envelope must actually change the String output. On the
-    //    buggy code the StringMapper ignores pitchHz, so the two renders are
-    //    bit-identical (the envelope is fully dead for String).
-    REQUIRE(flatAudio.size() == sweptAudio.size());
-    double maxDiff = 0.0;
-    for (std::size_t i = 0; i < flatAudio.size(); ++i)
-        maxDiff = std::max(maxDiff,
-            std::abs(static_cast<double>(flatAudio[i] - sweptAudio[i])));
-    INFO("String flat-vs-swept maxDiff=" << maxDiff
-         << " sweptEnergy=" << energy(sweptAudio));
-    CHECK(maxDiff > 1e-4);
+    // The swept ring keeps the decay of the same string held at 100 Hz, on
+    // both renderers.
+    const double t60Swept       = t60At(blockAudio, endBlock);
+    const double t60SweptSample = t60At(sampleAudio, endSample);
+    const double t60Flat        = t60At(flatAudio, flatF0);
+    INFO("T60 at the end pitch: swept " << t60Swept << " s (process() " << t60SweptSample
+         << " s), flat " << t60Flat << " s");
+    REQUIRE(t60Flat > 0.0);
+    CHECK(t60Swept >= 0.85 * t60Flat);
+    CHECK(t60Swept <= 1.15 * t60Flat);
+    CHECK(t60SweptSample >= 0.85 * t60Flat);
+    CHECK(t60SweptSample <= 1.15 * t60Flat);
 
-    // 2. Direction: a downward sweep lowers the zero-crossing rate from the
-    //    early (high-pitch) window to the late (settled-low) window.
-    const int zcEarly = zeroCrossings(sweptAudio, 600, 3000);
-    const int zcLate  = zeroCrossings(sweptAudio, 8000, 11000);
-    INFO("String zcEarly=" << zcEarly << " zcLate=" << zcLate);
-    CHECK(zcLate < zcEarly);
+    // No click in the sweep, on either renderer. Before the windowed-sinc
+    // read of a moving loop (WaveguideString::readGlideSinc), the allpass
+    // read gave 39 detections here: the Impulse exciter's energy near Nyquist
+    // jumped a sample at every crossing of the tap's fraction, and this
+    // lossless loop (Material 1) recirculated each jump.
+    Krate::DSP::TestUtils::ClickDetectorConfig clickConfig{
+        .sampleRate = static_cast<float>(kSampleRate),
+        .frameSize = 512,
+        .hopSize = 256,
+        .detectionThreshold = 5.0f,
+        .energyThresholdDb = -60.0f,
+        .mergeGap = 5};
+    Krate::DSP::TestUtils::ClickDetector detector(clickConfig);
+    detector.prepare();
+    const auto sweepLen = static_cast<std::size_t>(kSampleRate * 0.4);
+    const auto clicksSwept  = detector.detect(blockAudio.data(), sweepLen);
+    const auto clicksSample = detector.detect(sampleAudio.data(), sweepLen);
+    const auto clicksFlat   = detector.detect(flatAudio.data(), sweepLen);
+    INFO("clicks in the first 400 ms: swept " << clicksSwept.size() << " (process() "
+         << clicksSample.size() << "), flat " << clicksFlat.size());
+    CHECK(clicksSwept.empty());
+    CHECK(clicksSample.empty());
 }
 
 TEST_CASE("M-1: Material Morph re-runs the mapper on a non-Membrane body",

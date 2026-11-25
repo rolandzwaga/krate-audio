@@ -16,6 +16,7 @@
 #include "dsp/exciter_type.h"
 
 #include <allocation_detector.h>
+#include <reverb_metrics.h>
 
 #include <algorithm>
 #include <array>
@@ -349,10 +350,21 @@ TEST_CASE("StringBody: Material sweep changes decay tilt monotonically (US4-4)",
         std::vector<float> buf(kN, 0.0f);
         runBodyImpulse(bank, Membrum::BodyModelType::String, p, kSR,
                        buf.data(), kN);
+        // Measure each partial at its own peak (within +/-2 % of k x f0),
+        // not at exactly k x f0: the in-loop DC blocker's phase lead makes
+        // the partials slightly compressed (the 5th sits about 4.7 cents
+        // below 5 x the 1st), and over this 0.4 s window the Goertzel bin
+        // has its first null 2.5 Hz away. Once the String is tuned to f0
+        // (T4.2, MB-211) the 5th partial lands near that null of the bin at
+        // exactly 5 x f0.
+        const double peakLow = findPeakFrequency(
+            buf.data() + tailStart, tailLength, kSR, lowHz * 0.98, lowHz * 1.02, 401);
+        const double peakHigh = findPeakFrequency(
+            buf.data() + tailStart, tailLength, kSR, highHz * 0.98, highHz * 1.02, 401);
         const float magLow =
-            goertzelWindowMag(buf.data(), tailStart, tailLength, kSR, lowHz);
+            goertzelWindowMag(buf.data(), tailStart, tailLength, kSR, peakLow);
         const float magHigh =
-            goertzelWindowMag(buf.data(), tailStart, tailLength, kSR, highHz);
+            goertzelWindowMag(buf.data(), tailStart, tailLength, kSR, peakHigh);
         return magHigh / std::max(magLow, 1e-9f);
     };
 
@@ -501,4 +513,49 @@ TEST_CASE("String body: a velocity-0.24 strike peaks at least 6 dB below velocit
     const double dropDb = 20.0 * std::log10(static_cast<double>(pLoud / pQuiet));
     INFO("peak v1 " << pLoud << ", v0.24 " << pQuiet << ", drop " << dropDb << " dB");
     CHECK(dropDb >= 6.0);
+}
+
+// ==============================================================================
+// T4.2 (MB-208): the String loop is read through an allpass, so Material 1
+// (flat loop gain) keeps its upper harmonics whatever fraction of a sample
+// the loop length has. With the linear read the 10th harmonic of an f0 near
+// 800 Hz rang 0.108-0.161 s at every non-integer loop length against 4 s.
+// ==============================================================================
+TEST_CASE("StringBody: Material 1 keeps its upper harmonics at every Size near 800 Hz",
+          "[string_body]")
+{
+    constexpr double kSR  = 48000.0;
+    constexpr int    kN   = static_cast<int>(kSR * 6.0);
+    constexpr int    kHop = 480;  // 10 ms
+
+    const std::array<double, 8> f0s{790.0, 795.0, 800.0, 805.0,
+                                    810.0, 815.0, 820.0, 826.0};
+    for (const double f0 : f0s)
+    {
+        Membrum::BodyBank bank;
+        auto p = makeDefaultParams();
+        p.material = 1.0f;
+        p.decay    = 0.5f;  // T60 = lerp(0.5, 4, 1) * exp(0) = 4 s (string_mapper.h)
+        p.size     = static_cast<float>(std::log10(800.0 / f0));  // f0 = 800 * 0.1^size
+        std::vector<float> buf(static_cast<size_t>(kN), 0.0f);
+        runBodyImpulse(bank, Membrum::BodyModelType::String, p, kSR, buf.data(), kN);
+
+        const double measuredF0 = findPeakFrequency(
+            buf.data(), static_cast<int>(kSR), kSR, f0 * 0.98, f0 * 1.02, 401);
+        const double h10 = 10.0 * measuredF0;
+
+        std::vector<double> energy;
+        for (int start = 0; start + kHop <= kN; start += kHop)
+        {
+            const double m = static_cast<double>(
+                goertzelWindowMag(buf.data(), start, kHop, kSR, h10));
+            energy.push_back(m * m);
+        }
+        const double t60 = Krate::DSP::TestUtils::schroederT60(
+            energy, static_cast<double>(kHop) / kSR);
+        INFO("f0 " << f0 << " Hz (measured " << measuredF0 << "): 10th harmonic T60 "
+             << t60 << " s, set 4 s");
+        CHECK(t60 >= 4.0 * 0.85);
+        CHECK(t60 <= 4.0 * 1.15);
+    }
 }

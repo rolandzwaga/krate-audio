@@ -9,7 +9,11 @@
 // The waveguide lifecycle used here is:
 //   configureForNoteOn()
 //     -> setFrequency / setDecay / setBrightness / setPickPosition
-//     -> noteOn(f0, velocity)  (initializes delay-line lengths + loop state)
+//     -> noteOn(f0, velocity)  (initializes delay-line lengths + loop state;
+//                               f0 = the pitch envelope's start when it is
+//                               active, else the mapper's f0)
+//   retune(pitchHz)            (pitch envelope: WaveguideString::retune moves
+//                               the loop length while it rings, T4.3 / MB-210)
 // T2.11 (MB-035, MB-212): noteOn writes its noise burst at the note's
 // velocity (setNoteVelocity, handed in by DrumVoice before the body is
 // configured), and the burst and the exciter's signal both enter the loop
@@ -76,9 +80,54 @@ struct StringBody
     /// over the measured strike peak).
     float outputGain_ = 1.0f;
 
+    /// T4.3 (MB-210): pitch the next noteOn starts at, in Hz; 0 = the
+    /// mapper's f0 (800 * 0.1^size). DrumVoice sets the pitch envelope's
+    /// start here while the envelope is active, so the loop length and the
+    /// pick-position comb of the noteOn burst are laid out for the pitch the
+    /// note really starts at.
+    float noteOnPitchHz_ = 0.0f;
+
+    /// T4.3 (MB-210): pitch of the last retune() that reached the waveguide
+    /// (set by configureForNoteOn to the noteOn pitch).
+    float lastRetuneHz_ = 0.0f;
+
+    /// Smallest pitch move retune() passes on: 0.1 cent, as a log2 ratio.
+    static constexpr float kRetuneMinLog2 = 0.1f / 1200.0f;
+
     void setNoteVelocity(float velocity) noexcept
     {
         noteVelocity_ = std::clamp(velocity, 0.0f, 1.0f);
+    }
+
+    void setNoteOnPitch(float pitchHz) noexcept
+    {
+        noteOnPitchHz_ = (pitchHz > 0.0f) ? pitchHz : 0.0f;
+    }
+
+    /// T4.3 (MB-210): move the string's pitch while it rings. A waveguide's
+    /// pitch is its loop length (J.O. Smith, Physical Audio Signal
+    /// Processing, "Extended Karplus-Strong Algorithm": the delay line plus
+    /// the tuning allpass), so this goes through WaveguideString::retune,
+    /// which resets the loop length from the exact delay budget and keeps the
+    /// loop ringing. setFrequency() only re-targets the frequency smoother,
+    /// which feeds nothing but the loss gain rho: the loop stayed at its
+    /// noteOn pitch and rho, computed for the new pitch, decayed it 6x too
+    /// fast on an 800 -> 100 Hz sweep. snapSmoothers() then keeps rho matched
+    /// to the real loop period (rho = 0.001^(P T / t60), J.O. Smith,
+    /// REALSIMPLE "One-Zero String Damping Filter") instead of gliding toward
+    /// it over the smoother's 20 ms; the caller steps on its own control
+    /// grid. A move under 0.1 cent is skipped (a retune costs a few
+    /// transcendentals).
+    void retune(float pitchHz) noexcept
+    {
+        if (!(pitchHz > 0.0f))
+            return;
+        if (lastRetuneHz_ > 0.0f
+            && std::abs(std::log2(pitchHz / lastRetuneHz_)) < kRetuneMinLog2)
+            return;
+        string_.retune(pitchHz);
+        string_.snapSmoothers();
+        lastRetuneHz_ = pitchHz;
     }
 
     void setOutputGain(float gain) noexcept { outputGain_ = gain; }
@@ -86,6 +135,14 @@ struct StringBody
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
         string_.prepare(sampleRate);
+        // T4.2 (MB-208, MB-211): read the loop through the first-order
+        // allpass and tune it with the exact budget. The default linear read
+        // damped the upper partials by an amount set by the loop length's
+        // fraction of a sample (Material 1's 10th harmonic rang 0.11-0.16 s
+        // instead of 4 s at most f0 near 800 Hz) and left large Sizes up to
+        // +12 cents sharp of 800 * 0.1^size.
+        string_.setLoopInterpolation(
+            Krate::DSP::WaveguideString::LoopInterpolation::Allpass);
         string_.prepareVoice(voiceId);
         silentRunSamples_ = static_cast<int>(
             std::lround(static_cast<double>(kSilentRunMs) * 0.001 * sampleRate));
@@ -122,16 +179,21 @@ struct StringBody
                             float pitchHz) noexcept
     {
         const auto r = Bodies::StringMapper::map(params, pitchHz);
+        // T4.3 (MB-210): with the pitch envelope active the note starts at
+        // the envelope's start pitch (setNoteOnPitch), otherwise at the
+        // mapper's f0.
+        const float startHz = (noteOnPitchHz_ > 0.0f) ? noteOnPitchHz_ : r.frequencyHz;
 
-        string_.setFrequency(r.frequencyHz);
+        string_.setFrequency(startHz);
         string_.setDecay(r.decayTime);
         string_.setBrightness(r.brightness);
         string_.setPickPosition(r.pickPosition);
 
-        // Initialize delay lines and loop state at the target frequency, with
+        // Initialize delay lines and loop state at the start frequency, with
         // the noise burst at the note's velocity inside the loop headroom;
         // the exciter then drives the waveguide through processSample.
-        string_.noteOn(r.frequencyHz, noteVelocity_ * kStringLoopHeadroom);
+        string_.noteOn(startHz, noteVelocity_ * kStringLoopHeadroom);
+        lastRetuneHz_ = startHz;
         quietRun_ = 0;   // a new note is not silent until its own run is
     }
 
