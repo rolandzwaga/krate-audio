@@ -121,11 +121,14 @@ enum PadParamOffset : std::uint8_t  // NOLINT(cppcoreguidelines-use-enum-class)
     kPadBodyDampingB3        = 51,
     kPadActiveParamCountV8A  = 52,  // offsets 0-51 are active after Phase 8A
 
-    // Phase 8C: air-loading + per-mode scatter. airLoading depresses the
-    // lowest Bessel modes per the tabulated kAirLoadingCurve (real-drum
-    // physics, Rossing 1982). modeScatter drives the bank's existing
-    // sinusoidal dither for a small amount of "natural imperfection" on
-    // top of the physics-correct airLoading curve.
+    // Phase 8C: air-loading + per-mode scatter. airLoading morphs the
+    // Membrane mode ratios from pure Bessel (0) toward the kettledrum ratios
+    // with air and kettle (1): the (m,1) family on Rossing's
+    // 1 : 1.5 : 2 : 2.44 : 2.9 series, the n >= 2 modes on Fletcher & Rossing
+    // Tables 18.1 / 18.2, the fundamental anchored, so brighter, not deeper
+    // (kAirLoadingTargetScale, membrane_modes.h). modeScatter drives the
+    // bank's 10 % sinusoidal dither for a small amount of "natural
+    // imperfection".
     kPadAirLoading           = 52,
     kPadModeScatter          = 53,
     kPadActiveParamCountV8C  = 54,  // offsets 0-53 are active after Phase 8C
@@ -305,12 +308,16 @@ struct PadConfig
     float bodyDampingB1        = kBodyDampingDerived;
     float bodyDampingB3        = kBodyDampingDerived;
 
-    // Phase 8C: air-loading correction + per-mode scatter.
-    //   airLoading:  0 -> pure Bessel, 1 -> full Rossing-curve depression.
-    //   modeScatter: 0 -> pure ratios, 1 -> 15 % sinusoidal dither on f_k.
-    // Default airLoading = 0.6 gives a realistic Membrane "deeper / less
-    // whistly" character without sounding detuned. Scatter default 0
-    // keeps Phase 1 bit-identity until the user dials it in.
+    // Phase 8C: air-loading ratio morph + per-mode scatter.
+    //   airLoading:  0 -> pure Bessel ratios; 1 -> the (m,1) family on
+    //                Rossing's 1 : 1.5 : 2 : 2.44 : 2.9 series and the n >= 2
+    //                modes on Fletcher & Rossing Tables 18.1 / 18.2, with
+    //                (0,1) and (1,1) anchored: the overtones rise relative to
+    //                the fundamental (brighter and more pitched, not deeper).
+    //   modeScatter: 0 -> pure ratios, 1 -> 10 % sinusoidal dither on f_k
+    //                (ModalResonatorBank, C = scatter * 0.10).
+    // Default airLoading = 0.6. Scatter default 0 keeps Phase 1
+    // bit-identity until the user dials it in.
     float airLoading           = 0.6f;
     float modeScatter          = 0.0f;
 

@@ -36,6 +36,7 @@ add_executable(membrum_tests
 
     # Phase 2: body tests
     unit/bodies/test_membrane_body.cpp
+    unit/bodies/test_membrane_air_loading.cpp
     unit/bodies/test_plate_body.cpp
     unit/bodies/test_shell_body.cpp
     unit/bodies/test_string_body.cpp

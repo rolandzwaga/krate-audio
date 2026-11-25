@@ -174,9 +174,9 @@ Five macro knobs per pad collapse multiple underlying DSP parameters into single
 |-------|------------------------------|
 | **Tightness** | Material (toward woodier), Decay (shorter), Decay Skew (faster high-mode falloff) |
 | **Brightness** | Filter Cutoff (higher), Mode Inject (more upper-mode energy) |
-| **Body Size** | Size, Air Loading, Secondary Size |
+| **Body Size** | Size, Mode Stretch, Decay |
 | **Punch** | Click Layer Mix, Click Brightness, Pitch-envelope amount |
-| **Complexity** | Mode Scatter, Nonlinear Coupling, Coupling Amount, Tension Modulation |
+| **Complexity** | Coupling Amount, Nonlinear Coupling, Mode Inject |
 
 The macro mapping is hand-curated per macro to walk through musically useful combinations rather than just lerping each underlying knob in isolation.
 
@@ -238,13 +238,13 @@ Two knobs (`b1`, `b3`) drive the Chaigne-Askenfelt (1993) damping law `R_k = b1 
 
 ### Air Loading + Mode Scatter (Phase 8C)
 
-Air loading applies a Rossing-tabulated low-mode frequency depression (5% at the fundamental, tapering toward zero by mode 12). It closes the *whistly / detuned-bar* failure mode on Membrane bodies and lets the lowest modes drop into realistic kick/tom sub-bass territory.
+Air loading morphs the Membrane body's mode ratios from the pure Bessel ratios of an ideal drum head toward the ratios a real kettledrum shows with the air and the kettle under its head. At 1.0 the (m,1) family sits on Rossing's near-harmonic 1 : 1.5 : 2 : 2.44 : 2.9 series (Physics Today, 1992) and the higher modes on the values tabulated by Fletcher & Rossing (*The Physics of Musical Instruments*, Tables 18.1 and 18.2); every mode family stays in order. The fundamental is held where Size puts it, so the knob raises the overtones relative to it: the drum gets brighter and more definitely pitched, not deeper.
 
 Mode scatter adds a small sinusoidal frequency dither to each mode for *natural imperfection* — useful on cymbals where pure harmonic ratios sound synthetic.
 
 | Control | Description |
 |---------|-------------|
-| **Air Loading** | 0.0 = pure Bessel ratios; 1.0 = full Rossing curve |
+| **Air Loading** | 0.0 = pure Bessel ratios; 1.0 = kettledrum ratios (fundamental held, overtones raised toward a pitched series) |
 | **Mode Scatter** | 0.0 = pure ratios; 1.0 = maximum dither |
 
 ### Head ↔ Shell Coupling (Phase 8D)

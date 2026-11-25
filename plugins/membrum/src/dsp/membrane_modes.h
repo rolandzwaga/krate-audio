@@ -59,49 +59,64 @@ constexpr std::array<int, 48> kMembraneBesselRadial = {
     3, 2, 1, 4, 5, 3, 6, 2    // 40-47
 };
 
-// Air-loading ratio-shift curve (Phase 8C -- Rossing-accurate model).
+// Air Loading: a ratio-space morph with (0,1) and (1,1) anchored (fix plan
+// T4.6, MB-244 / MB-198 / MB-199 / MB-245).
 //
-// Real timpani heads sit above a closed bowl of air. Air-mass loading
-// depresses the frequencies of the (m >= 1, 1) radial modes and raises the
-// axisymmetric (0, n) modes; the net effect is that the first five
-// (m, 1) modes land in a near-harmonic series:
+// The knob morphs every mode's ratio from its pure Bessel value (airLoading 0)
+// toward the kettledrum ratios measured or calculated with the air of the
+// kettle (airLoading 1), linearly in between (membrane_mapper.h):
 //
-//   f(1,1) : f(2,1) : f(3,1) : f(4,1) : f(5,1)  =  1 : 1.50 : 2.00 : 2.44 : 2.90
+//   f_k = f0 * kMembraneRatios[k] * (1 + airLoading * (kAirLoadingTargetScale[k] - 1))
 //
-// (Rossing, "The Physics of Kettledrums", Scientific American 1982; see
-// also https://wtt.pauken.org/chapter-3/air-loading-2 for a cross-reference.)
+// with kAirLoadingTargetScale[k] = target(m,n) * 1.5933 / kMembraneRatios[k],
+// target(m,n) the mode's ratio to (1,1) at airLoading 1 and 1.5933 the (1,1)
+// Bessel ratio.
 //
-// This table expresses each mode's target frequency multiplier at
-// airLoading = 1.0, relative to its pure Bessel ratio. The apply formula
-// (in membrane_mapper.h) linearly interpolates from 1.0 (pure Bessel,
-// airLoading = 0) to this table's value (Rossing target, airLoading = 1):
+// Anchors: (0,1) at index 0 and (1,1) at index 1 keep scale 1.0, so Size -> f0
+// means what it always meant. Physically, air loading LOWERS the low modes in
+// absolute terms (Fletcher & Rossing 1998, §18.1, Table 18.1: (1,1) 228 Hz in
+// vacuum -> 150 Hz with air and kettle); with the fundamental anchored, the
+// knob therefore RAISES the overtones relative to it: the drum gets brighter
+// and more pitched, not deeper.
 //
-//   f_k_effective = f0 * kMembraneRatios[k] *
-//                   (1.0 + airLoading * (kAirLoadingTargetScale[k] - 1.0))
+// Targets at airLoading 1 (ratio to (1,1)):
+//   - (2,1) 1.50, (3,1) 2.00, (4,1) 2.44, (5,1) 2.90: Rossing, "Acoustics of
+//     Drums", Physics Today 45(3):40-47, 1992 (after Rossing & Kvistad 1976).
+//     Indices 2 / 4 / 6 / 9, scales 1.1192 / 1.2012 / 1.2321 / 1.2668 (unchanged
+//     since Phase 8C).
+//   - Measured with kettle, Fletcher & Rossing, The Physics of Musical
+//     Instruments, 2nd ed., 1998, Table 18.2 (after Christian et al. 1984):
+//     (1,2) 2.00 -> 1.0923, (2,2) 2.86 -> 1.3019, (0,3) 2.71 -> 1.1999.
+//     (1,2) and (3,1) both land on 2.00: that is the measured near-degeneracy
+//     (344 Hz and 340 Hz in Table 18.2, Rayleigh's octave overtone), not a
+//     defect.
+//   - Calculated with kettle, Fletcher & Rossing 1998, Table 18.1 (where Table
+//     18.2 has no measured value): (3,2) 3.28 -> 1.2875, (6,1) 3.38 -> 1.3035,
+//     (1,3) 3.38 -> 1.2730, (4,2) 3.80 -> 1.3159.
+//   - Every other mode takes the scale of the nearest tabulated mode in its n
+//     family with a smaller m ((m >= 7, 1) -> (6,1); (m >= 5, 2) -> (4,2);
+//     (m >= 2, 3) -> (1,3)); a mode whose n family has none takes the scale of
+//     the tabulated mode with the same m and the highest n below it, or the
+//     nearest n when none is below ((0,2) and (0, n >= 4) -> (0,3);
+//     (1, n >= 4) -> (1,3); (2, n >= 4) -> (2,2); (3, n >= 4) -> (3,2);
+//     (4, n >= 4) -> (4,2); (5, n >= 4) -> (5,1)). The anchors are never a
+//     source. So (0,2) and (0,3) rise per Table 18.2, (0,1) stays anchored.
 //
-// Anchor: (0,1) at index 0 is held at pure Bessel. This preserves the
-// Size -> f0 mapping so user-facing knob semantics don't change. The
-// perceptual timpani fundamental is (1,1) at index 1, which is also
-// anchored; the remaining (m,1) modes scale relative to (1,1) toward the
-// Rossing series.
+// Every (m,n) family stays strictly monotonic in m and in n at airLoading 0 and
+// 1, hence at every value in between (each f_k is linear in airLoading).
+// Generated and checked by tools/gen-membrane-air-loading.js; edit the script,
+// never a value here. Pinned against the published ratios by
+// tests/unit/bodies/test_membrane_air_loading.cpp.
 //
-// Modes with n >= 2 are held at unity (no shift) -- Rossing's published
-// data doesn't quantify them, and perceptually they're dominated by the
-// (m,1) series. (m,1) modes for m >= 6 are likewise held at 1.0 (no data
-// beyond Rossing's five published ratios).
-//
-// Shift factors (derived from pure Bessel ratios and Rossing targets):
-//   (2,1) index 2:  1.5000 * 1.5933 / 2.1357 = 1.1192
-//   (3,1) index 4:  2.0000 * 1.5933 / 2.6528 = 1.2012
-//   (4,1) index 6:  2.4400 * 1.5933 / 3.1554 = 1.2321
-//   (5,1) index 9:  2.9000 * 1.5933 / 3.6475 = 1.2668
+// Also cited by earlier versions of this comment, not opened by the audit:
+// Rossing, "The Physics of Kettledrums", Scientific American 1982.
 constexpr std::array<float, 48> kAirLoadingTargetScale = {
-    1.0000f, 1.0000f, 1.1192f, 1.0000f, 1.2012f, 1.0000f, 1.2321f, 1.0000f,
-    1.0000f, 1.2668f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f,
-    1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f,
-    1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f,
-    1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f,
-    1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f, 1.0000f
+    1.0000f, 1.0000f, 1.1192f, 1.1999f, 1.2012f, 1.0923f, 1.2321f, 1.3019f,
+    1.1999f, 1.2668f, 1.2875f, 1.3035f, 1.2730f, 1.3159f, 1.3035f, 1.2730f,
+    1.1999f, 1.3035f, 1.3159f, 1.2730f, 1.2730f, 1.3035f, 1.3159f, 1.2730f,
+    1.3035f, 1.3019f, 1.3159f, 1.1999f, 1.3035f, 1.2730f, 1.3159f, 1.2875f,
+    1.2730f, 1.3035f, 1.2730f, 1.3159f, 1.3159f, 1.3035f, 1.3019f, 1.1999f,
+    1.2730f, 1.3159f, 1.3035f, 1.2668f, 1.2875f, 1.2730f, 1.2730f, 1.3159f
 };
 
 // j_mn values (actual Bessel zeros, for amplitude calculation).
