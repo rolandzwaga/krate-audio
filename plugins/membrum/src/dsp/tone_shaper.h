@@ -21,7 +21,7 @@
 //
 // The Pitch Envelope is a CONTROL-PLANE modulator (not an audio-rate stage).
 // It runs in parallel and its output (Hz) is fed to the body's fundamental
-// frequency update (ModalResonatorBank::updateModes / WaveguideString::setFrequency).
+// frequency update (ModalResonatorBank::retuneModes / WaveguideString::setFrequency).
 //
 // Phase 1 regression (FR-045): when all stages are at their bypass values
 // (drive=0, fold=0, filterCutoff>=20000, filterEnvAmount=0, pitchEnvTimeMs=0),

@@ -408,21 +408,26 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // 30-50 ms. The glide's phase shift moved the kick's checkpoints by up to 0.032
 // (rms -0.1 %, worst metric error 0.009) and the snare's by under 0.002 (rms
 // -0.5 %, worst metric error 0.007).
+// Kick re-captured after fix plan T2.21 (MB-270): the modal bank's retunes on
+// the tension glide now keep every ringing mode's amplitude (retuneModes), so
+// the kick's peak rose 0.05 % (worst metric error 5.3e-4), rms 0.007 %, total
+// variation 0.02 %, checkpoints moved by up to 1.6e-4. The snare stayed within
+// tolerance (worst metric error under 2e-5) and was not re-captured.
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
-    fp.rms = 0.026954757;
-    fp.peak = 0.159996539;
-    fp.meanAbs = 0.0142522145;
-    fp.totalVariation = 5.42433476;
-    fp.checkpoints = {-8.00471689e-10f, -0.0165328309f, -0.098744072f, 0.0898912027f,
-                      -0.0610227473f, 0.0357678197f, -0.00840348564f, -0.0114097195f,
-                      0.0216531008f, -0.0261923615f, 0.0239708796f, -0.018987637f,
-                      0.0122874333f, -0.00565128587f, 0.000172097934f, 0.00374836684f,
-                      -0.00586728659f, 0.00644518295f, -0.00581332622f, 0.00443530269f,
-                      -0.00273782481f, 0.00107757282f, 0.000295312086f, -0.00124906842f,
-                      0.00175123371f, -0.00184993283f, 0.00164087338f, -0.00124088943f,
-                      0.000763448013f, -0.000302445202f, -7.66866506e-05f, 0.000339134363f};
+    fp.rms = 0.0269566665;
+    fp.peak = 0.160080791;
+    fp.meanAbs = 0.0142526007;
+    fp.totalVariation = 5.42532217;
+    fp.checkpoints = {-8.00471689e-10f, -0.0166935939f, -0.0987349898f, 0.0899006203f,
+                      -0.061044313f, 0.0358252972f, -0.00844674651f, -0.0113694314f,
+                      0.0216259379f, -0.0261791795f, 0.0239677802f, -0.0189931411f,
+                      0.0122971414f, -0.00566261541f, 0.000182519332f, 0.00374026084f,
+                      -0.00586210517f, 0.00644291146f, -0.0058134757f, 0.00443717046f,
+                      -0.0027406062f, 0.00108058518f, 0.00029260671f, -0.00124700402f,
+                      0.00174994965f, -0.00184941676f, 0.00164099585f, -0.00124145905f,
+                      0.000764256867f, -0.00030330781f, -7.59160466e-05f, 0.000338545971f};
     return fp;
 }
 

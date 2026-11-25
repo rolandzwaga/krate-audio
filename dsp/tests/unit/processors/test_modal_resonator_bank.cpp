@@ -2213,3 +2213,258 @@ TEST_CASE("ModalResonatorBank: modal amplitude^2 accessor is ripple-free on a ri
          << " %, documented +/- " << bound * 100.0 << " %");
     CHECK(energyRipple * 0.5 <= bound + 0.001);
 }
+
+// =============================================================================
+// State-preserving retune (fix plan T2.21: MB-270)
+// =============================================================================
+// The magic circle conserves s^2 + c^2 + eps s c, not s^2 + c^2, so a retune
+// that carries (s, c) over moves a ringing mode onto another ellipse: its
+// amplitude jumps by an amount that depends on the phase at the retune, and a
+// sweep scales it by cos(pi f / fs)^(-1/2), so the loss depends on the sample
+// rate (audit probes E1 / E2, specs/membrum-audit/probes/retune-probe-results.txt).
+// retuneModes keeps every ringing mode's amplitude.
+
+namespace {
+
+constexpr Krate::DSP::ModalResonatorBank::DampingLaw kRetuneLaw{.b1 = 0.2f, .b3 = 0.0f};
+constexpr float kRetuneFromHz = 16000.0f;
+constexpr float kRetuneToHz = 800.0f;
+constexpr int kRetunePhases = 64;
+constexpr int kRetuneRing = 2000;
+
+enum class RetuneCall : std::uint8_t
+{
+    RetuneModes,    // the opt-in state-preserving retune
+    UpdateAndSnap   // the default path: updateModes + snapCoefficients
+};
+
+struct RetuneErrorRange
+{
+    double minDb = 0.0;
+    double maxDb = 0.0;
+    double medianDb = 0.0;
+};
+
+void retuneWith(Krate::DSP::ModalResonatorBank& bank, RetuneCall call, const float* f,
+                const float* a, int n)
+{
+    if (call == RetuneCall::RetuneModes)
+    {
+        bank.retuneModes(f, a, n, kRetuneLaw, 0.0f, 0.0f);
+    }
+    else
+    {
+        bank.updateModes(f, a, n, kRetuneLaw, 0.0f, 0.0f);
+        bank.snapCoefficients();
+    }
+}
+
+// Amplitude of a sampled, exponentially decaying sinusoid at its middle
+// sample: for y_n = A r^n sin(w n + phi), y_1^2 - y_0 y_2 = (A r)^2 sin^2 w at
+// every phase.
+double threeSampleAmplitude(float y0, float y1, float y2, double w)
+{
+    const double d = static_cast<double>(y1) * y1 - static_cast<double>(y0) * y2;
+    return std::sqrt(std::max(d, 0.0)) / std::abs(std::sin(w));
+}
+
+// One mode at 16 kHz with the slowest decay the bank allows (b1 = 0.2 s^-1),
+// rung by one impulse, retuned to 800 Hz after 2000 + p samples for
+// p = 0..63. Per phase: the peak of the next four 800 Hz periods, each
+// sample divided by the decay-only factor since the last pre-retune
+// amplitude reading, against that reading. Returns the dB error range.
+RetuneErrorRange retuneErrorOverPhases(double sampleRate, RetuneCall call)
+{
+    const double pi = std::numbers::pi;
+    const double wFrom = 2.0 * pi * kRetuneFromHz / sampleRate;
+    const double rPerSample = std::exp(-static_cast<double>(kRetuneLaw.b1) / sampleRate);
+    const int fourPeriods = static_cast<int>(std::ceil(4.0 * sampleRate / kRetuneToHz));
+
+    const float one = 1.0f;
+    const float from = kRetuneFromHz;
+    const float to = kRetuneToHz;
+
+    RetuneErrorRange range{.minDb = 1.0e9, .maxDb = -1.0e9};
+    for (int p = 0; p < kRetunePhases; ++p)
+    {
+        Krate::DSP::ModalResonatorBank bank;
+        bank.prepare(sampleRate);
+        bank.setOutputGain(1.0f);
+        bank.setOutputSoftClipThreshold(0.0f);
+        bank.setModes(&from, &one, 1, kRetuneLaw, 0.0f, 0.0f);
+
+        const int before = kRetuneRing + p;
+        std::vector<float> in(static_cast<size_t>(before), 0.0f);
+        std::vector<float> pre(static_cast<size_t>(before), 0.0f);
+        in[0] = 1.0f;
+        bank.processBlock(in.data(), pre.data(), before);
+        const auto last = static_cast<size_t>(before - 1);
+        const double aBefore = threeSampleAmplitude(pre[last - 2], pre[last - 1], pre[last], wFrom);
+
+        retuneWith(bank, call, &to, &one, 1);
+
+        std::vector<float> zeros(static_cast<size_t>(fourPeriods), 0.0f);
+        std::vector<float> post(static_cast<size_t>(fourPeriods), 0.0f);
+        bank.processBlock(zeros.data(), post.data(), fourPeriods);
+        double peak = 0.0;
+        for (int i = 0; i < fourPeriods; ++i)
+        {
+            // aBefore is the amplitude at sample `last - 1`; post[i] is
+            // sample `last + 1 + i`, i + 2 samples of decay later.
+            const double decay = std::pow(rPerSample, static_cast<double>(i + 2));
+            peak = std::max(peak, std::abs(static_cast<double>(post[static_cast<size_t>(i)])) / decay);
+        }
+        REQUIRE(aBefore > 1.0e-3);
+        const double errDb = 20.0 * std::log10(peak / aBefore);
+        range.minDb = std::min(range.minDb, errDb);
+        range.maxDb = std::max(range.maxDb, errDb);
+    }
+    return range;
+}
+
+// The 48 circular-membrane mode ratios j_mn / j_01 (Bessel zeros from
+// Abramowitz & Stegun, Handbook of Mathematical Functions, Table 9.5), the
+// mode set of Membrum's Membrane body (plugins/membrum/src/dsp/membrane_modes.h,
+// kMembraneRatios) and of audit probe E2. Top mode 8.1611 x 2 kHz = 16.3 kHz.
+constexpr std::array<float, 48> kMembrane48Ratios = {
+    1.0000f, 1.5933f, 2.1357f, 2.2954f, 2.6528f, 2.9173f, 3.1554f, 3.5001f,
+    3.5984f, 3.6475f, 4.0589f, 4.1316f, 4.2304f, 4.6009f, 4.6099f, 4.8320f,
+    4.9033f, 5.0838f, 5.1309f, 5.4124f, 5.5408f, 5.5535f, 5.6509f, 5.9765f,
+    6.0194f, 6.1528f, 6.1633f, 6.2097f, 6.4826f, 6.5282f, 6.6683f, 6.7453f,
+    6.8479f, 6.9428f, 7.0710f, 7.1712f, 7.3281f, 7.4063f, 7.4725f, 7.5193f,
+    7.6101f, 7.6655f, 7.8592f, 7.8925f, 8.0710f, 8.1350f, 8.1607f, 8.1611f
+};
+
+// Probe E2's pitch envelope: 2 kHz -> 100 Hz, exponential over 30 ms, then
+// held at 100 Hz; the sweep runs 60 ms.
+float membranePitchEnvHz(double t)
+{
+    constexpr double kTime = 0.03;
+    return static_cast<float>(t < kTime ? 2000.0 * std::pow(100.0 / 2000.0, t / kTime) : 100.0);
+}
+
+// Probe E2 on the bank's public API: the 48-mode set (fundamental from
+// membranePitchEnvHz) is struck by one impulse during the first
+// `firstRetune` samples, then retuned every `grid` samples to the envelope's
+// value at that sample until 60 ms. Per mode: its amplitude change against
+// decay only, 20 log10(A_end / (A_start r^(N - firstRetune))), read from the
+// ripple-free invariant (getModalAmplitudeSq). The modes of the kernel do not
+// interact, so each mode is read from a bank in which it alone is excited
+// (the other 47 carry amplitude 0 and are culled; their frequencies still
+// follow the sweep).
+RetuneErrorRange membraneSweepPerModeChange(double sampleRate, RetuneCall call, int grid,
+                                            int firstRetune)
+{
+    constexpr int kModes = static_cast<int>(kMembrane48Ratios.size());
+    const int total = static_cast<int>(0.06 * sampleRate);
+    const double rPerSample = std::exp(-static_cast<double>(kRetuneLaw.b1) / sampleRate);
+    const double decay = std::pow(rPerSample, static_cast<double>(total - firstRetune));
+
+    std::vector<double> changesDb;
+    std::vector<float> in(static_cast<size_t>(std::max(grid, firstRetune)), 0.0f);
+    std::vector<float> out(in.size(), 0.0f);
+    std::array<float, 48> freqs{};
+    for (int mode = 0; mode < kModes; ++mode)
+    {
+        std::array<float, 48> amps{};
+        amps[static_cast<size_t>(mode)] = 1.0f;
+
+        const auto fill = [&freqs](float f0) {
+            for (size_t k = 0; k < freqs.size(); ++k)
+                freqs[k] = kMembrane48Ratios[k] * f0;
+        };
+
+        Krate::DSP::ModalResonatorBank bank;
+        bank.prepare(sampleRate);
+        bank.setOutputGain(1.0f);
+        bank.setOutputSoftClipThreshold(0.0f);
+        fill(membranePitchEnvHz(0.0));
+        bank.setModes(freqs.data(), amps.data(), kModes, kRetuneLaw, 0.0f, 0.0f);
+
+        std::fill(in.begin(), in.end(), 0.0f);
+        in[0] = 1.0f;
+        bank.processBlock(in.data(), out.data(), firstRetune);
+        in[0] = 0.0f;
+        const double a0 = std::sqrt(static_cast<double>(bank.getModalAmplitudeSq()));
+
+        for (int t = firstRetune; t < total; t += grid)
+        {
+            fill(membranePitchEnvHz(static_cast<double>(t) / sampleRate));
+            retuneWith(bank, call, freqs.data(), amps.data(), kModes);
+            bank.processBlock(in.data(), out.data(), std::min(grid, total - t));
+        }
+        // The sweep reached its end pitch.
+        REQUIRE(bank.getLiveModeFrequency(mode)
+                == Approx(kMembrane48Ratios[static_cast<size_t>(mode)] * 100.0f).epsilon(1e-3));
+
+        const double a1 = std::sqrt(static_cast<double>(bank.getModalAmplitudeSq()));
+        REQUIRE(a0 > 1.0e-3);
+        changesDb.push_back(20.0 * std::log10(a1 / (a0 * decay)));
+    }
+    std::sort(changesDb.begin(), changesDb.end());
+    return RetuneErrorRange{.minDb = changesDb.front(),
+                            .maxDb = changesDb.back(),
+                            .medianDb = changesDb[changesDb.size() / 2]};
+}
+
+} // namespace
+
+TEST_CASE("ModalResonatorBank retuneModes keeps a ringing mode's amplitude",
+          "[modal_resonator_bank][retune]")
+{
+    SECTION("retuneModes: within 0.05 dB at every phase, 44.1 and 96 kHz")
+    {
+        for (const double fs : {44100.0, 96000.0})
+        {
+            const auto r = retuneErrorOverPhases(fs, RetuneCall::RetuneModes);
+            INFO("fs " << fs << ": retuneModes error " << r.minDb << " .. " << r.maxDb << " dB");
+            CHECK(std::abs(r.minDb) <= 0.05);
+            CHECK(std::abs(r.maxDb) <= 0.05);
+        }
+    }
+
+    SECTION("updateModes + snapCoefficients: the default path still jumps (unchanged)")
+    {
+        const auto r44 = retuneErrorOverPhases(44100.0, RetuneCall::UpdateAndSnap);
+        const auto r96 = retuneErrorOverPhases(96000.0, RetuneCall::UpdateAndSnap);
+        INFO("44.1 kHz: " << r44.minDb << " .. " << r44.maxDb << " dB; 96 kHz: "
+                          << r96.minDb << " .. " << r96.maxDb << " dB");
+        // Measured on this harness: -10.13 .. +2.56 dB at 44.1 kHz,
+        // -1.26 .. +1.65 dB at 96 kHz.
+        CHECK(r44.minDb < -5.0);
+        CHECK(r44.maxDb > 2.0);
+        CHECK(r96.minDb < -1.0);
+        CHECK(r96.maxDb > 1.0);
+    }
+}
+
+TEST_CASE("ModalResonatorBank retuneModes: a 48-mode membrane pitch sweep keeps every mode's amplitude",
+          "[modal_resonator_bank][retune]")
+{
+    SECTION("retuneModes on a 32-sample grid: every mode within 0.5 dB of decay only, 44.1 and 96 kHz")
+    {
+        for (const double fs : {44100.0, 96000.0})
+        {
+            const auto r = membraneSweepPerModeChange(fs, RetuneCall::RetuneModes, 32, 32);
+            INFO("fs " << fs << ": per-mode change min " << r.minDb << " dB, median " << r.medianDb
+                       << " dB, max " << r.maxDb << " dB");
+            CHECK(std::abs(r.minDb) <= 0.5);
+            CHECK(std::abs(r.maxDb) <= 0.5);
+        }
+    }
+
+    SECTION("updateModes + snapCoefficients on probe E2's 64-sample grid: the baseline (unchanged)")
+    {
+        // Probe E2, "64-chunk update+snap" (retune-probe-results.txt lines 21
+        // and 39): strike over 16 samples, then retune every 64 samples.
+        // 44.1 kHz: min -6.38 dB, median -1.48 dB; 96 kHz: min -1.04 dB.
+        const auto r44 = membraneSweepPerModeChange(44100.0, RetuneCall::UpdateAndSnap, 64, 16);
+        const auto r96 = membraneSweepPerModeChange(96000.0, RetuneCall::UpdateAndSnap, 64, 16);
+        INFO("44.1 kHz: min " << r44.minDb << " dB, median " << r44.medianDb << " dB, max "
+                              << r44.maxDb << " dB; 96 kHz: min " << r96.minDb << " dB, median "
+                              << r96.medianDb << " dB, max " << r96.maxDb << " dB");
+        CHECK(r44.minDb == Approx(-6.38).margin(0.25));
+        CHECK(r44.medianDb == Approx(-1.48).margin(0.25));
+        CHECK(r96.minDb == Approx(-1.04).margin(0.25));
+    }
+}

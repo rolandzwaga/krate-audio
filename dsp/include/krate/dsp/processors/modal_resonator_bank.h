@@ -363,6 +363,78 @@ public:
                                 extraDecayRate, decayRateScale);
     }
 
+    /// State-preserving retune that keeps each ringing mode's amplitude:
+    /// `updateModes` + `snapCoefficients`, then every mode is put back on an
+    /// orbit of the amplitude it had (fix plan T2.21, MB-270). Takes the same
+    /// arguments as `updateModes`, including the optional per-mode extra decay
+    /// rates and decay-rate scales (nullptr = none).
+    ///
+    /// The kernel is the magic circle s' = R(s + eps c) + g x,
+    /// c' = R(c - eps s'), eps = 2 sin(pi f / fs). With R = 1 it conserves
+    /// Q = s^2 + c^2 + eps s c (an ellipse, not a circle), and its output s
+    /// peaks at A = sqrt(Q / (1 - eps^2 / 4)). A retune that changes eps and
+    /// carries (s, c) over moves the mode onto another ellipse: A jumps by a
+    /// phase-dependent amount, and a slow sweep scales A by
+    /// cos(pi f / fs)^(-1/2). Both depend on the sample rate. Here s is kept
+    /// (the output continues from the same sample) and c is replaced by the
+    /// root of c'^2 + eps' s c' + s^2 - A^2 (1 - eps'^2 / 4) = 0 nearest the
+    /// old c, so the mode keeps A.
+    ///
+    /// Sources: M. Vicanek, "A New Recursive Quadrature Oscillator", 2015,
+    /// section 4 (a coefficient change moves a free-running recursive
+    /// oscillator onto "another ellipse") and Appendix (the magic circle,
+    /// k = 2 sin(w/2)); J.O. Smith, Physical Audio Signal Processing,
+    /// "Digital Sinusoid Generators" (the modified coupled form,
+    /// eps = 2 sin(pi f T)). The invariant is derived in the audit report
+    /// (MB-270), not stated in either source.
+    ///
+    /// Opt-in: `updateModes`, `snapCoefficients`, `smoothCoefficients` and
+    /// `setModes` are unchanged, so callers of those stay bit-identical.
+    /// Allocation-free, for a control-rate caller (at most kMaxModes modes).
+    /// A mode that is inactive after the retune, or was not part of the
+    /// previous mode set, keeps its state untouched. On silent state
+    /// (s = c = 0, e.g. right after `setModes`) the correction is a no-op.
+    void retuneModes(
+        const float* frequencies,
+        const float* amplitudes,
+        int numPartials,
+        DampingLaw damping,
+        float stretch,
+        float scatter,
+        const float* extraDecayRate = nullptr,
+        const float* decayRateScale = nullptr
+    ) noexcept
+    {
+        const int previousModes = numModes_;
+        double ampSq[kMaxModes];
+        for (int k = 0; k < previousModes; ++k) {
+            const double s = sinState_[k];
+            const double c = cosState_[k];
+            const double e = epsilon_[k];
+            ampSq[k] = (s * s + c * c + e * s * c) / std::max(1.0 - 0.25 * e * e, 1.0e-12);
+        }
+
+        computeModeCoefficients(frequencies, amplitudes, numPartials,
+                                damping.b1, damping.b3, stretch, scatter, false,
+                                extraDecayRate, decayRateScale);
+        snapCoefficients();
+
+        const int n = std::min(previousModes, numModes_);
+        for (int k = 0; k < n; ++k) {
+            if (!active_[k]) continue;
+            const double s = sinState_[k];
+            const double c = cosState_[k];
+            const double e = epsilon_[k];
+            // Discriminant (4 - e^2)(A^2 - s^2), clamped at its domain edge.
+            const double disc = std::max((4.0 - e * e) * (ampSq[k] - s * s), 0.0);
+            const double root = std::sqrt(disc);
+            const double c1 = 0.5 * (-e * s + root);
+            const double c2 = 0.5 * (-e * s - root);
+            cosState_[k] = static_cast<float>(
+                std::abs(c1 - c) <= std::abs(c2 - c) ? c1 : c2);
+        }
+    }
+
     /// Snap the smoothed coefficient arrays (epsilon/radius/inputGain) onto
     /// their targets WITHOUT touching the resonator states.
     ///

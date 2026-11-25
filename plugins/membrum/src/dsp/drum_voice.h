@@ -15,7 +15,7 @@
 // and the control-plane Pitch Envelope, which runs BEFORE the body on a fixed
 // 32-sample voice-time grid (T1.11, kControlGridSamples) and feeds the current
 // pitch Hz to the body's fundamental-frequency update
-// path (ModalResonatorBank::updateModes or WaveguideString::setFrequency).
+// path (ModalResonatorBank::retuneModes or WaveguideString::setFrequency).
 // Chain order is per research.md §8 (Buchla west-coast flow).
 // ==============================================================================
 
@@ -2272,12 +2272,15 @@ private:
 
     /// The one push into the modal bank: cachedMapperResult_ (the unscaled
     /// modes of the current material) with its frequencies scaled by
-    /// currentPitchRatio_, one state-preserving updateModes(), then a snap of
-    /// the smoothed coefficients onto the new targets, so the bank's per-call
+    /// currentPitchRatio_, one state-preserving retuneModes(): the
+    /// coefficients snap onto the new targets, so the bank's per-call
     /// smoothing step is a no-op and the render does not depend on how the
-    /// host splits blocks. Body-agnostic: the ratio retunes Plate/Shell/Bell/
-    /// NoiseBody exactly as it does Membrane. Used by the noteOn seed,
-    /// controlStep and the live parameter edits (updateModalParameters).
+    /// host splits blocks, and every ringing mode keeps its amplitude, so a
+    /// high-start pitch envelope no longer dulls the upper partials by a
+    /// sample-rate-dependent amount (T2.21, MB-270). Body-agnostic: the ratio
+    /// retunes Plate/Shell/Bell/NoiseBody exactly as it does Membrane. Used by
+    /// the noteOn seed (silent state: the correction is a no-op), controlStep
+    /// and the live parameter edits (updateModalParameters).
     void pushModes(Krate::DSP::ModalResonatorBank& sharedBank) noexcept
     {
         float scaled[Bodies::MapperResult::kMaxModes];
@@ -2285,7 +2288,7 @@ private:
         for (int k = 0; k < n; ++k)
             scaled[k] = cachedMapperResult_.frequencies[k] * currentPitchRatio_;
 
-        sharedBank.updateModes(
+        sharedBank.retuneModes(
             scaled,
             cachedMapperResult_.amplitudes,
             n,
@@ -2296,7 +2299,6 @@ private:
             // so does the Decay-Skew per-mode decay scale.
             cachedMapperResult_.extraDecayRateOrNull(),
             cachedMapperResult_.decayRateScaleOrNull());
-        sharedBank.snapCoefficients();
         // T4.30 (MB-278): the modes' radii move with their frequencies (a
         // pitch envelope settling lower raises the strongest mode's loop gain
         // about fourfold), so the Feedback loop is re-set against the body
