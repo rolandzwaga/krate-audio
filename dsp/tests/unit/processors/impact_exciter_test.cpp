@@ -1849,6 +1849,85 @@ TEST_CASE("ImpactExciter noise shaper: Hertz model noise is pink, not high-pass 
     CHECK(std::abs(shaped.lowDb - reference.lowDb) < 0.5f);
 }
 
+TEST_CASE("ImpactExciter contact stiffness scales the Hertz term as k^-0.4 and defaults to the legacy pulse (MB-249)",
+          "[impact_exciter][MB249]")
+{
+    using Krate::DSP::ImpactContactModel;
+    // kTMin of the FR-005 mass term (impact_exciter.h): the 0.5 ms floor the
+    // stiffness does not scale.
+    constexpr float kTMinSec = 0.0005f;
+    // Hertz: T ~ (m / k)^(2/5) (F. Avanzini & D. Rocchesso, SMC 2004; K. L.
+    // Johnson, Contact Mechanics, CUP 1985, ch. 11), so stiffness 4 scales the
+    // mass term by 4^-0.4 = 0.57435.
+    constexpr float kExpectedRatio = 0.57435f;
+
+    for (const auto model : {ImpactContactModel::Legacy, ImpactContactModel::Hertz}) {
+        INFO("model " << (model == ImpactContactModel::Hertz ? "Hertz" : "Legacy"));
+
+        // (a) Never touched vs explicit stiffness 1.0, same seed: the same pulse.
+        Krate::DSP::ImpactExciter untouched;
+        untouched.prepare(kSampleRate, 42);
+        untouched.setContactModel(model);
+        Krate::DSP::ImpactExciter unity;
+        unity.prepare(kSampleRate, 42);
+        unity.setContactModel(model);
+        unity.setContactStiffness(1.0f);
+        const auto a = generateExciterBlock(untouched, 0.5f, 0.5f, 0.3f, 0.0f, 0.0f, 0.0f, kBlockSize);
+        const auto b = generateExciterBlock(unity, 0.5f, 0.5f, 0.3f, 0.0f, 0.0f, 0.0f, kBlockSize);
+        const auto lastNonZero = [](const std::vector<float>& x) {
+            int last = -1;
+            for (size_t i = 0; i < x.size(); ++i)
+                if (x[i] != 0.0f)
+                    last = static_cast<int>(i);
+            return last;
+        };
+        const int lenA = lastNonZero(a);
+        const int lenB = lastNonZero(b);
+        INFO("pulse length untouched " << lenA << ", stiffness 1.0 " << lenB << " samples");
+        REQUIRE(lenA > 0);
+        REQUIRE(lenA == lenB);
+        REQUIRE(a == b);
+        REQUIRE(untouched.getNominalContactTime() == unity.getNominalContactTime());
+
+        // (b) Stiffness 4: the contact time above the floor scales by 4^-0.4.
+        // Legacy at velocity 0 has no velocity factor, so T = kTMin + mass term.
+        Krate::DSP::ImpactExciter ex;
+        ex.prepare(kSampleRate, 0);
+        ex.setContactModel(model);
+        const float v = (model == ImpactContactModel::Legacy) ? 0.0f : 0.5f;
+        const float t1 = nominalContactTime(ex, v, 0.5f, 0.3f);
+        ex.setContactStiffness(4.0f);
+        const float t4 = nominalContactTime(ex, v, 0.5f, 0.3f);
+        if (model == ImpactContactModel::Legacy) {
+            const float ratio = (t4 - kTMinSec) / (t1 - kTMinSec);
+            INFO("T(k 1) = " << t1 * 1000.0f << " ms, T(k 4) = " << t4 * 1000.0f
+                             << " ms, (T - kTMin) ratio " << ratio);
+            CHECK(ratio == Approx(kExpectedRatio).epsilon(0.02));
+        } else {
+            // Hertz multiplies the same mass term by its speed and hardness
+            // factors, so T4 / T1 equals Legacy's (kTMin + 0.57435 x term) /
+            // (kTMin + term) at mass 0.3: term = 0.0145 x 0.3^0.4 s.
+            const float term = 0.0145f * std::pow(0.3f, 0.4f);
+            const float expected = (kTMinSec + kExpectedRatio * term) / (kTMinSec + term);
+            INFO("Hertz T(k 1) = " << t1 * 1000.0f << " ms, T(k 4) = " << t4 * 1000.0f << " ms, ratio "
+                                   << t4 / t1 << ", expected " << expected);
+            CHECK(t4 / t1 == Approx(expected).epsilon(0.02));
+        }
+
+        // (c) Clamped to [0.25, 16].
+        ex.setContactStiffness(16.0f);
+        const float t16 = nominalContactTime(ex, v, 0.5f, 0.3f);
+        ex.setContactStiffness(1000.0f);
+        CHECK(nominalContactTime(ex, v, 0.5f, 0.3f) == t16);
+        ex.setContactStiffness(0.25f);
+        const float tQuarter = nominalContactTime(ex, v, 0.5f, 0.3f);
+        ex.setContactStiffness(0.001f);
+        CHECK(nominalContactTime(ex, v, 0.5f, 0.3f) == tQuarter);
+        CHECK(t16 < t4);
+        CHECK(tQuarter > t1);
+    }
+}
+
 TEST_CASE("ImpactExciter Hertz model: 100 rapid triggers stay under 4x single-strike peak (SC-010)",
           "[processors][impact_exciter][hertz][energy]")
 {

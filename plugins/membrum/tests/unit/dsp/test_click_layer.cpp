@@ -87,6 +87,40 @@ TEST_CASE("ClickLayer: burst fits within configured contact time",
     CHECK_FALSE(layer.isActive());
 }
 
+TEST_CASE("ClickLayer: realised burst length spans exactly the documented range and shortens with velocity (MB-226)",
+          "[membrum][dsp][click_layer][MB226]")
+{
+    constexpr double kSR = 48000.0;
+    const auto burstSamples = [&](float norm, float vel) {
+        Membrum::ClickLayer layer;
+        layer.prepare(kSR, 0u);
+        Membrum::ClickLayerParams p{};
+        p.mix = 1.0f; p.brightness = 0.5f; p.contactMs = norm;
+        layer.configure(p);
+        layer.trigger(vel);
+        int n = 0;
+        while (layer.isActive() && n < 4096) { (void)layer.processSample(); ++n; }
+        return n;
+    };
+
+    const double minSamples = Membrum::ClickLayer::kBurstMinMs * 1e-3 * kSR;
+    const double maxSamples = Membrum::ClickLayer::kBurstMaxMs * 1e-3 * kSR;
+
+    int lo = 1 << 30, hi = 0;
+    for (float norm : {0.0f, 1.0f})
+        for (float vel : {0.0f, 1.0f}) {
+            const int n = burstSamples(norm, vel);
+            lo = std::min(lo, n);
+            hi = std::max(hi, n);
+        }
+    INFO("measured min " << lo << " samples, max " << hi << " samples");
+    CHECK(std::abs(lo - minSamples) <= 1.0);
+    CHECK(std::abs(hi - maxSamples) <= 1.0);
+
+    CHECK(burstSamples(0.0f, 1.0f) < burstSamples(0.0f, 0.3f));
+    CHECK(burstSamples(1.0f, 1.0f) < burstSamples(1.0f, 0.3f));
+}
+
 TEST_CASE("ClickLayer: mix=0 produces silence",
           "[membrum][dsp][click_layer]")
 {

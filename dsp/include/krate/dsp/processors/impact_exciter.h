@@ -15,6 +15,9 @@
 // - Hertz (opt-in, Membrum audit MB-225 / MB-248 / MB-251): contact time follows
 //   Hertz's speed and stiffness exponents, the pulse area (the impulse delivered
 //   to the low modes) is proportional to velocity, and the contact noise is pink.
+// setContactStiffness (opt-in, default 1.0, Membrum audit MB-249): the struck
+// object's relative stiffness shortens the contact as (m / k)^(2/5) in either
+// model.
 //
 // Constitution Compliance:
 // - Principle II: Real-Time Safety (noexcept, zero allocations in process)
@@ -168,6 +171,19 @@ public:
         noiseShaper_.model = model;
     }
 
+    /// Relative stiffness of the struck object at the contact point (default
+    /// 1.0, clamped to [0.25, 16]). Hertz: the contact time scales as
+    /// (m / k)^(2/5) (F. Avanzini & D. Rocchesso, "Physical modeling of
+    /// impacts", SMC 2004; K. L. Johnson, Contact Mechanics, CUP 1985, ch. 11),
+    /// so trigger() scales the FR-005 mass term by k^-0.4 in both contact
+    /// models. At 1.0 trigger() takes the unscaled arithmetic path, so a
+    /// consumer that never calls this (Innexus) renders bit-identically.
+    /// Real-time safe; takes effect at the next trigger(). (Membrum audit MB-249)
+    void setContactStiffness(float kRel) noexcept
+    {
+        contactStiffness_ = std::clamp(kRel, kMinContactStiffness, kMaxContactStiffness);
+    }
+
     [[nodiscard]] ImpactContactModel getContactModel() const noexcept { return contactModel_; }
     /// Contact time T of the last trigger() in seconds, before the +-5 % jitter.
     [[nodiscard]] float getNominalContactTime() const noexcept { return nominalContactTime_; }
@@ -228,8 +244,13 @@ public:
         skew_ = 0.3f * effectiveHardness;
 
         // FR-005: Pulse duration from mass, T ~ m^0.4 (the Hertz mass exponent),
-        // with a 0.5 ms floor. Both models use this mass term.
-        float T = kTMin + (kTMax - kTMin) * std::pow(mass, 0.4f);
+        // with a 0.5 ms floor. Both models use this mass term. MB-249: the
+        // struck object's stiffness enters it as Hertz's (m / k)^(2/5); at
+        // k = 1 the unscaled path runs, so default consumers are bit-identical.
+        const float massTerm = (contactStiffness_ == 1.0f)
+            ? std::pow(mass, 0.4f)
+            : std::pow(mass / contactStiffness_, 0.4f);
+        float T = kTMin + (kTMax - kTMin) * massTerm;
 
         if (contactModel_ == ImpactContactModel::Hertz) {
             // Hertz: T ~ k^-0.4 u^-0.2; the amplitude is set after the
@@ -486,6 +507,10 @@ private:
     static constexpr float kTMin = 0.0005f; // 0.5ms
     static constexpr float kTMax = 0.015f;  // 15ms
 
+    // setContactStiffness range: k^-0.4 spans 1.74 (0.25) to 0.33 (16).
+    static constexpr float kMinContactStiffness = 0.25f;
+    static constexpr float kMaxContactStiffness = 16.0f;
+
     /// Hertz model anchor: keeps today's full-velocity Impulse contact. At
     /// v = 1 and effective hardness 0.9 the legacy factor was 0.01^0.2 =
     /// 0.3981, and kRel^-0.4 = 2^-0.32 = 0.8011 there, so 0.3981 / 0.8011 =
@@ -527,6 +552,7 @@ private:
     ImpactContactModel contactModel_ = ImpactContactModel::Legacy;
     float nominalContactTime_ = 0.0f;
     float areaRef_ = 0.0f;
+    float contactStiffness_ = 1.0f;
 
     // -- Pulse state --
     int pulseSamplesTotal_ = 0;

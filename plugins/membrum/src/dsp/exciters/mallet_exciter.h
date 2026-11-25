@@ -82,6 +82,14 @@ struct MalletExciter
         bodySizeHint_ = std::clamp(sizeNorm, 0.0f, 1.0f);
     }
 
+    /// MB-249: the struck body's relative stiffness at the strike point
+    /// (DrumVoice::contactStiffnessFor); shortens the contact as k^-0.4 on
+    /// top of the D4 mass term above (Hertz: T ~ (m / k)^(2/5)).
+    void setContactStiffness(float kRel) noexcept
+    {
+        core_.setContactStiffness(kRel);
+    }
+
     void trigger(float velocity) noexcept
     {
         // FR-011: softer mallet character = lower hardness + darker SVF

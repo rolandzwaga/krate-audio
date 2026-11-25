@@ -3,13 +3,18 @@
 // ==============================================================================
 // ClickLayer -- Always-on attack transient driving the body's modes.
 // ==============================================================================
-// Research-backed realism ingredient (Cook "Sines + Noise + Transients";
-// Avanzini/Rocchesso impact model; commuted-synthesis principle of putting
-// the complexity in the excitation). Fires at every noteOn regardless of
-// selected ExciterType. 2-5 ms shaped filtered-white-noise burst with an
-// asymmetric envelope: fast raised-cosine rise (first 20% of the burst) to
-// model initial beater-contact impact, then an exponential decay (remaining
-// 80%) modeling the finite contact time.
+// A perceptual attack tick layered on the selected exciter (Cook "Sines +
+// Noise + Transients"; commuted-synthesis principle of putting the complexity
+// in the excitation). It is NOT a model of stick or beater contact. Fires at
+// every noteOn regardless of selected ExciterType. Shaped filtered-white-noise
+// burst with an asymmetric envelope: raised-cosine rise (first 20% of the
+// burst), then an exponential decay (remaining 80%). The knob sets 2-5 ms and
+// velocity shortens it by up to 30 %, so 1.4 to 5 ms plays (kBurstMinMs,
+// kBurstMaxMs); harder strikes are shorter, the same direction as measured
+// contact (Wagner 2006, KTH MSc thesis, sec. 4.2.1). Published stick-head
+// contacts are 3-6 ms (Wagner 2006) and 5-8 ms for a mezzoforte centre stroke
+// (Dahl, Acoustical Science and Technology 32(5), 2011). The contact itself
+// is modelled by ImpactExciter (0.5-15 ms), not by this layer.
 //
 // Per-sample output is summed into the exciter's excitation feed so it
 // actually drives the body's modal bank -- matching how real beater impacts
@@ -143,6 +148,11 @@ public:
 
     [[nodiscard]] bool isActive() const noexcept { return sampleIdx_ < burstSamples_; }
     [[nodiscard]] float mix() const noexcept { return mix_; }
+
+    /// Range of burst lengths that plays (ms): the contact knob's 2..5 ms,
+    /// shortened by up to 30 % at full velocity (MB-226).
+    static constexpr float kBurstMinMs = 1.4f;  // 2 ms x (1 - 0.3)
+    static constexpr float kBurstMaxMs = 5.0f;
 
 private:
     static constexpr float kPi = std::numbers::pi_v<float>;

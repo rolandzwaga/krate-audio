@@ -314,6 +314,70 @@ public:
         return t == ExciterType::FMImpulse;
     }
 
+    /// MB-249: relative stiffness of the struck body at the strike point, fed
+    /// to the Impulse and Mallet contact (ImpactExciter::setContactStiffness:
+    /// Hertz T ~ (m / k)^(2/5), F. Avanzini & D. Rocchesso, SMC 2004).
+    /// bodyFactor(body) x posFactor(strikePos):
+    /// - posFactor = (7/4)^(2.5 (strikePos - 0.3)): 1 at the reference strike
+    ///   0.3 and (7/4)^2.5 = 4.05 from centre (0) to rim (1, r/a = 0.9 in
+    ///   membrane_mapper.h). A. Wagner, KTH MSc thesis 2006, Fig. 4.7, measured
+    ///   a drumhead contact of about 7 ms at the centre and about 4 ms near the
+    ///   rim; through T ~ k^-0.4 that is a stiffness ratio of (7/4)^2.5. The
+    ///   exponential interpolation between the two endpoints is a design
+    ///   choice (Wagner gives no closed law).
+    /// - bodyFactor: kHardBodyContactStiffness for Plate, Shell and Bell; 1 for
+    ///   Membrane and String (the D4 size hint already sets their mass term)
+    ///   and for NoiseBody. NoiseBody's output adds its own noise layer to
+    ///   0.6 x the strike-normalised modal layer, and the strike probe measures
+    ///   only the modal layer, so a shorter contact moved its v = 1 peak 1.2 dB
+    ///   off the -6 dBFS budget ("N-1: every body, String included, strikes at
+    ///   the -6 dBFS budget": -7.26 dBFS at 1.5, -6.99 dBFS at 1.2, against a
+    ///   1 dB bar). NoiseBody's normalisation belongs to T2.13 / T4.11; no
+    ///   factory pad strikes a NoiseBody with Impulse or Mallet.
+    /// Exactly 1 on a Membrane struck at 0.3, which keeps the contact (and the
+    /// tension-glide calibration, mallet_exciter.h D4) unchanged there.
+    [[nodiscard]] static float contactStiffnessFor(BodyModelType body, float strikePos) noexcept
+    {
+        constexpr float kReferenceStrikePos = 0.3f;
+        constexpr float kCentreToRimRatio   = 1.75f;  // Wagner Fig. 4.7: 7 ms / 4 ms
+        constexpr float kHertzStiffnessExp  = 2.5f;   // T ~ k^-0.4 inverted
+        const float pos = std::clamp(strikePos, 0.0f, 1.0f);
+        // Exact 1 at the reference strike by a branch (fast-math safe).
+        const float posFactor = (pos == kReferenceStrikePos)
+            ? 1.0f
+            : std::pow(kCentreToRimRatio, kHertzStiffnessExp * (pos - kReferenceStrikePos));
+        switch (body)
+        {
+        case BodyModelType::Plate:
+        case BodyModelType::Shell:
+        case BodyModelType::Bell:
+            return kHardBodyContactStiffness * posFactor;
+        case BodyModelType::Membrane:
+        case BodyModelType::String:
+        case BodyModelType::NoiseBody:
+        case BodyModelType::kCount:
+            break;
+        }
+        return posFactor;
+    }
+
+    /// MB-249: contact stiffness of the hard bodies (Plate, Shell, Bell)
+    /// relative to a Membrane. A design value with no published number
+    /// (report section 5 gives none), bounded on both sides (44.1 kHz,
+    /// voiceId 42, 0.02 grid):
+    /// - from below by "Hard small bodies get short contacts for Impulse and
+    ///   Mallet (MB-249)": a contact FWHM below 2 ms on a size-0.3 hard body
+    ///   at velocity 0.5 (D4's 0.5-2 ms small-metal class) first holds at
+    ///   1.08 (Impulse 1.996 ms; 2.086 ms at 1.0);
+    /// - from above by T1.23's 2x Decay range on the size-0 Shell / Impulse
+    ///   pads (909 Drum Machine 47, LinnDrum CR-78 57), whose ring is about as
+    ///   long as the contact: decay60 ratio 2.13 at 1.2, 2.00 at 1.3, 1.82 at
+    ///   1.5.
+    /// 1.2 keeps a two-sample FWHM margin (1.950 ms) for fast-math builds.
+    /// The FWHM also moves with the contact-noise realisation (64 voiceIds:
+    /// worst 2.22 ms at 1.2, 2.36 ms at 1.0).
+    static constexpr float kHardBodyContactStiffness = 1.2f;
+
     /// T1.18: the MIDI velocity step (1..127) a velocity-following strike-norm
     /// gain is probed and keyed at; the probe velocity is step / 127, exact
     /// for every MIDI note.
@@ -447,6 +511,11 @@ public:
         // probe below, so the probe strikes with this pad's own contact (it
         // used to run with the previous note's hint: MB-003).
         exciterBank_.setMalletBodySizeHint(size_);
+        // MB-249: the struck body's stiffness at the strike point shortens
+        // the Impulse and Mallet contact (rim and hard bodies: shorter). Set
+        // before the probe too; the strike-norm key holds body and strikePos.
+        exciterBank_.setContactStiffness(
+            contactStiffnessFor(bodyBank_.getCurrentType(), strikePos_));
         // T1.18 (MB-261): the FMImpulse carrier tracks the body's natural
         // fundamental, so its sidebands sit at fixed multiples of the body's
         // pitch. Set before the probe too (the gain is keyed on body + Size).

@@ -246,6 +246,16 @@ public:
         std::get<MalletExciter>(alternatives_).setBodySizeHint(sizeNorm);
     }
 
+    /// MB-249: forward the struck body's relative contact stiffness
+    /// (DrumVoice::contactStiffnessFor) to both impact exciters (Impulse and
+    /// Mallet). Cached so a later swap re-applies it.
+    void setContactStiffness(float kRel) noexcept
+    {
+        pendingContactStiffness_ = kRel;
+        std::get<ImpulseExciter>(alternatives_).setContactStiffness(kRel);
+        std::get<MalletExciter>(alternatives_).setContactStiffness(kRel);
+    }
+
     /// T1.18 (MB-261): forward the body's natural fundamental to the
     /// FMImpulse exciter's carrier sweep. Cached so a later swap re-applies it.
     void setFMReferenceFrequencyHz(float hz) noexcept
@@ -276,6 +286,8 @@ private:
         std::get<FeedbackExciter>(alternatives_).setFeedbackAmount(pendingFeedbackNorm_);
         std::get<FrictionExciter>(alternatives_).setPressure(pendingFrictionNorm_);
         std::get<MalletExciter>(alternatives_).setBodySizeHint(pendingMalletSizeHint_);
+        std::get<ImpulseExciter>(alternatives_).setContactStiffness(pendingContactStiffness_);
+        std::get<MalletExciter>(alternatives_).setContactStiffness(pendingContactStiffness_);
     }
 
     void applyPendingSwap() noexcept
@@ -305,6 +317,7 @@ private:
     float        pendingFeedbackNorm_ = 0.0f;
     float        pendingFrictionNorm_ = 0.0f;
     float        pendingMalletSizeHint_ = 1.0f;  // D4: neutral = legacy mass
+    float        pendingContactStiffness_ = 1.0f;  // MB-249: neutral = unscaled contact
     float        pendingFMReferenceHz_  = 400.0f;  // T1.18: FMImpulse carrier reference
     std::uint32_t voiceId_    = 0;
 };

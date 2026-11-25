@@ -51,6 +51,13 @@ struct ImpulseExciter
         core_.restart(voiceId);
     }
 
+    /// MB-249: the struck body's relative stiffness at the strike point
+    /// (DrumVoice::contactStiffnessFor); shortens the contact as k^-0.4.
+    void setContactStiffness(float kRel) noexcept
+    {
+        core_.setContactStiffness(kRel);
+    }
+
     void trigger(float velocity) noexcept
     {
         const float hardness   = 0.3f + (0.8f - 0.3f) * velocity;
