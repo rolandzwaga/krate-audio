@@ -40,7 +40,8 @@ struct MembraneBody
                             result.damping,
                             result.stretch,
                             result.scatter,
-                            result.extraDecayRateOrNull());
+                            result.extraDecayRateOrNull(),
+                            result.decayRateScaleOrNull());
     }
 
     [[nodiscard]] static float processSample(Krate::DSP::ModalResonatorBank& sharedBank,

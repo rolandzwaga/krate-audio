@@ -66,31 +66,17 @@ struct ShellMapper
         const float baseDecayTime =
             lerp(0.15f, 0.8f, params.material) * (1.0f + 0.1f * params.size);
 
-        const float skewBias = 1.0f - 0.3f * params.decaySkew;
         r.decayTime =
             baseDecayTime *
-            std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay)) *
-            skewBias;
-
-        // Per-mode amplitude tilt for Decay Skew (audit M-5): the scalar bias
-        // scales global decay equally for every mode; boost high modes by
-        // ratio^(-decaySkew) to actually re-balance the spectrum. decaySkew == 0
-        // is bit-identical (guarded), preserving the default-off path.
-        if (params.decaySkew != 0.0f)
-        {
-            for (int k = 0; k < kModeCount; ++k)
-            {
-                const float ratio = kShellRatios[k];
-                if (ratio > 0.0f)
-                    r.amplitudes[k] *= std::clamp(
-                        std::exp(-params.decaySkew * std::log(ratio)),
-                        1.0f / kDecaySkewMaxModeTilt, kDecaySkewMaxModeTilt);
-            }
-        }
+            std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay));
 
         r.numPartials = kModeCount;
         r.scatter     = std::clamp(params.modeScatter, 0.0f, 1.0f);
         r.damping     = dampingLawFromParams(params, r.decayTime, r.brightness);
+
+        // Decay Skew: per-mode decay tilt (fix plan T4.8, membrane_mapper.h
+        // applyDecaySkew); decaySkew == 0 sets nothing.
+        applyDecaySkew(r, params.decaySkew);
         return r;
     }
 

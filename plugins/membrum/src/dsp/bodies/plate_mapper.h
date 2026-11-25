@@ -12,7 +12,7 @@
 //   Material      -> brightness & damping profile    (FR-033)
 //   Decay         -> decayTime multiplier
 //   modeStretch   -> stretch scalar (forwarded to bank)
-//   decaySkew     -> research.md §9 scalar-bias approximation
+//   decaySkew     -> per-mode decay-rate scale (applyDecaySkew)
 // ==============================================================================
 
 #include "../voice_common_params.h"
@@ -65,34 +65,17 @@ struct PlateMapper
         const float baseDecayTime =
             lerp(0.4f, 2.0f, params.material) * (1.0f + 0.1f * params.size);
 
-        // Decay skew scalar-bias approximation (research.md §9).
-        const float skewBias = 1.0f - 0.3f * params.decaySkew;
         r.decayTime =
             baseDecayTime *
-            std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay)) *
-            skewBias;
-
-        // Per-mode amplitude tilt for Decay Skew (audit M-5): the scalar bias
-        // above scales global decay equally for every mode and so leaves the
-        // spectral BALANCE unchanged. Mirror the Membrane mapper's tilt — boost
-        // high modes by ratio^(-decaySkew) so negative skew shifts perceived
-        // energy toward the high partials. decaySkew == 0 is bit-identical
-        // (ratio^0 == 1), guarded so the default-off path is untouched.
-        if (params.decaySkew != 0.0f)
-        {
-            for (int k = 0; k < kModeCount; ++k)
-            {
-                const float ratio = kPlateRatios[k];
-                if (ratio > 0.0f)
-                    r.amplitudes[k] *= std::clamp(
-                        std::exp(-params.decaySkew * std::log(ratio)),
-                        1.0f / kDecaySkewMaxModeTilt, kDecaySkewMaxModeTilt);
-            }
-        }
+            std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay));
 
         r.numPartials = kModeCount;
         r.scatter     = std::clamp(params.modeScatter, 0.0f, 1.0f);
         r.damping     = dampingLawFromParams(params, r.decayTime, r.brightness);
+
+        // Decay Skew: per-mode decay tilt (fix plan T4.8, membrane_mapper.h
+        // applyDecaySkew); decaySkew == 0 sets nothing.
+        applyDecaySkew(r, params.decaySkew);
         return r;
     }
 

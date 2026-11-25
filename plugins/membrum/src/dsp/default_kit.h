@@ -237,7 +237,10 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             // Metallic inharmonic cloud: 1.4x stretch + heavy scatter so the 32+
             // plate modes fuse into a dense wash instead of a resolvable chime.
             cfg.modeStretch = 0.6f;   // norm of [0.5,2.0] -> ~1.4x
-            cfg.decaySkew   = 0.55f;  // whisper of low-mode emphasis (~+0.1)
+            // Neutral (fix plan T4.8, user ruling 2026-11-25, option A): the old
+            // 0.55 was authored for the amplitude tilt; as a per-mode decay tilt
+            // it cut the wash below Crash AC-1 / AC-3's bars.
+            cfg.decaySkew   = 0.5f;
             cfg.modeInjectAmount  = 0.0f;   // NO harmonic drone (a crash has no pitch)
             cfg.nonlinearCoupling = 0.35f;  // crash bloom (velocity-sensitive)
             // Frequency-dependent damping (the crash's dark-through-tail decay).

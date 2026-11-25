@@ -1747,7 +1747,11 @@ Kit experimentalKit() {
     pads[13].bodyModel = BodyModelType::Bell;
     pads[13].material = 0.92; pads[13].size = 0.42; pads[13].decay = 0.78;
     pads[13].strikePosition = 0.32; pads[13].level = 0.72; pads[13].fmRatio = 0.45;
-    pads[13].modeStretch = 0.45; pads[13].decaySkew = 0.65; pads[13].modeScatter = 0.55;
+    // decaySkew neutral (fix plan T4.8, user ruling 2026-11-25, option A): the
+    // old 0.65 was authored for the amplitude tilt; as a per-mode decay tilt
+    // it shortened the high modes until per-pad Decay no longer doubled the
+    // modal ring (Body damping factory-kit case, 2x bar).
+    pads[13].modeStretch = 0.45; pads[13].decaySkew = 0.50; pads[13].modeScatter = 0.55;
     pads[13].nonlinearCoupling = 0.45;
     pads[13].noiseLayerMix = 0.50; pads[13].noiseLayerCutoff = 0.92;
     pads[13].noiseLayerColor = 0.85; pads[13].noiseLayerDecay = 0.72;
@@ -2942,7 +2946,10 @@ Kit orchestralKit() {
     pads[18].material = 0.95; pads[18].size = 0.085; pads[18].decay = 0.85;
     pads[18].level = 0.72;   // archetype value (0.65 was clip-dodging leftover)
     pads[18].strikePosition = 0.18;   // free-end antinode
-    pads[18].modeStretch = 0.62; pads[18].decaySkew = 0.40;
+    // decaySkew neutral (fix plan T4.8, user ruling 2026-11-25, option A):
+    // the old 0.40 was authored for the amplitude tilt; under the per-mode
+    // decay law (phys -0.20) the upper partials outlive the 8 s silence bar.
+    pads[18].modeStretch = 0.62; pads[18].decaySkew = 0.50;
     pads[18].modeScatter = 0.12;
     pads[18].clickLayerMix = 0.95; pads[18].clickLayerContactMs = 0.10;
     pads[18].clickLayerBrightness = 0.97;
@@ -3076,12 +3083,15 @@ Kit orchestralKit() {
     // semantics; several docs carried the inverted sign). HP at ~780 Hz
     // removes the residual hum after the body+layers sum. b1 0.04:
     // T60 ~3.2 s principal ring (0.30 choked it at 0.46 s).
+    // Fix plan T4.8 (user ruling 2026-11-25, option A): decaySkew now tilts
+    // per-mode DECAY, not amplitude; 0.35 let the upper partials ring past
+    // the 8 s silence bar, so both crotales (16 copies 17) sit at neutral 0.50.
     pads[17].exciterType = ExciterType::Mallet;
     pads[17].bodyModel = BodyModelType::Bell;
     pads[17].material = 0.92; pads[17].size = 0.12; pads[17].decay = 0.85;
     pads[17].level = 0.72;
     pads[17].strikePosition = 0.50;
-    pads[17].decaySkew = 0.35;
+    pads[17].decaySkew = 0.50;
     pads[17].tsFilterType = FilterType::HP;
     pads[17].tsFilterCutoff = 0.53;   // ~780 Hz
     pads[17].clickLayerMix = 0.42; pads[17].clickLayerContactMs = 0.20;
@@ -6498,6 +6508,14 @@ Kit droneSustainKit() {
     pads[11].feedbackAmount = 0.90; pads[11].level = 1.00;
     pads[12].feedbackAmount = 1.00; pads[12].level = 1.00;
     pads[13].feedbackAmount = 1.00; pads[13].level = 1.00;
+
+    // Fix plan T4.8 (user ruling 2026-11-25, option A): Decay Skew no longer
+    // biases the derived decay time, so pad 12's derived law sits lower and
+    // the family's authored b1 0.30 (15.14 s^-1) lies past the relative
+    // encoding's end (stored 1 plays 14.23 s^-1). 0.28 (14.14 s^-1) is the
+    // nearest authored value inside the range: within 0.6 % of what the
+    // clipped encoding already played.
+    pads[12].bodyDampingB1 = 0.28;
 
     k.opts.maxPolyphony    = 8;
     k.opts.stealingPolicy  = 1;

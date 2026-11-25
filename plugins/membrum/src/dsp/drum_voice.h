@@ -2093,8 +2093,10 @@ private:
             cachedMapperResult_.damping,
             cachedMapperResult_.stretch,
             cachedMapperResult_.scatter,
-            // T4.7: the Membrane's radiation term rides every retune.
-            cachedMapperResult_.extraDecayRateOrNull());
+            // T4.7: the Membrane's radiation term rides every retune; T4.8:
+            // so does the Decay-Skew per-mode decay scale.
+            cachedMapperResult_.extraDecayRateOrNull(),
+            cachedMapperResult_.decayRateScaleOrNull());
         sharedBank.snapCoefficients();
     }
 

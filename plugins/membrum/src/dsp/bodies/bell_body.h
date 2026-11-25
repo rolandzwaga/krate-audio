@@ -35,7 +35,9 @@ struct BellBody
                             r.numPartials,
                             r.damping,
                             r.stretch,
-                            r.scatter);
+                            r.scatter,
+                            r.extraDecayRateOrNull(),
+                            r.decayRateScaleOrNull());
     }
 
     [[nodiscard]] static float processSample(Krate::DSP::ModalResonatorBank& sharedBank,

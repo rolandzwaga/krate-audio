@@ -66,7 +66,9 @@ struct NoiseBody
                             r.modal.numPartials,
                             r.modal.damping,
                             r.modal.stretch,
-                            r.modal.scatter);
+                            r.modal.scatter,
+                            r.modal.extraDecayRateOrNull(),
+                            r.modal.decayRateScaleOrNull());
 
         // Noise layer: route the mapper's raw Hz/ms/mix values into the shared
         // NoiseLayer primitive. The layer's internal gain is the noise mix.

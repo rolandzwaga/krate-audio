@@ -344,7 +344,7 @@ Per-pad inharmonic distortions of the modal body. All controls are bypass-identi
 | Control | Description |
 |---------|-------------|
 | **Mode Stretch** | 0.5–2.0; stretches inter-mode frequency ratios — 1.0 is natural, > 1.0 is harmonically tighter, < 1.0 is sparser |
-| **Decay Skew** | ±1.0; skews decay between low and high modes — positive = bright sustain, negative = dark sustain |
+| **Decay Skew** | ±1.0; tilts per-mode decay: positive = high modes die faster than the fundamental (darker tail); negative = the fundamental dies first and the high modes sustain |
 | **Mode Inject** | Phase-randomised injection bank — adds extra modal density on top of the main bank |
 | **Nonlinear Coupling** | Energy-limited cross-mode coupling — produces FM-like sidebands that grow and decay with envelope energy |
 

@@ -195,6 +195,39 @@ constexpr std::array<FactoryKitRef, 20> kFactoryKits{{
 
 constexpr std::size_t kFixtureFloatsPerPad = 59 + 1 + 5;
 
+// Fix plan T4.8 (MB-236, user ruling 2026-11-25, option A): the kit data that
+// deliberately moved since the fixture. Decay Skew now tilts per-mode decay, so
+// the pads whose bars failed under the new law sit at the neutral 0.5 (slot
+// 20), and Drone and Sustain pad 12's authored body b1 (slot 42, the v5
+// absolute encoding) moved from 0.30 to 0.28, inside the relative encoding's
+// range. Each listed pad must play the ruled value; every other field and pad
+// still plays the fixture.
+struct RuledEdit
+{
+    const char* kit;
+    int pad;
+    std::size_t slot;
+    float value;
+};
+
+constexpr std::array<RuledEdit, 5> kRuledEdits{{
+    {"Orchestral", 16, 20, 0.5f},
+    {"Orchestral", 17, 20, 0.5f},
+    {"Orchestral", 18, 20, 0.5f},
+    {"Experimental FX Kit", 13, 20, 0.5f},
+    {"Drone and Sustain", 12, 42, 0.28f},
+}};
+
+float fixtureOrRuled(const char* kit, int pad, std::size_t slot, float fixture)
+{
+    for (const auto& e : kRuledEdits)
+    {
+        if (std::string(e.kit) == kit && e.pad == pad && e.slot == slot)
+            return e.value;
+    }
+    return fixture;
+}
+
 KitSnapshot loadKitPresetFile(const std::filesystem::path& file)
 {
     const auto bytes = readFile(file);
@@ -287,7 +320,8 @@ TEST_CASE("Factory kit presets: stored macros reach the sound and every kit play
             // 1e-3 s). The law the pad plays must be that absolute law.
             {
                 const auto law = Membrum::Bodies::playedBodyDamping(effective);
-                const double wantB1 = 0.2 + static_cast<double>(want[42]) * 49.8;
+                const double wantB1 =
+                    0.2 + static_cast<double>(fixtureOrRuled(ref.name, p, 42, want[42])) * 49.8;
                 const double wantB3 = static_cast<double>(want[43]) * 1.0e-3;
                 const double dB1 = std::abs(static_cast<double>(law.b1) - wantB1) / wantB1;
                 const double dB3 = std::abs(static_cast<double>(law.b3) - wantB3);
@@ -311,13 +345,14 @@ TEST_CASE("Factory kit presets: stored macros reach the sound and every kit play
             {
                 if (i == 42 || i == 43)
                     continue;
-                const double d = std::abs(played.sound[i] - static_cast<double>(want[i]));
+                const float expected = fixtureOrRuled(ref.name, p, i, want[i]);
+                const double d = std::abs(played.sound[i] - static_cast<double>(expected));
                 worst = std::max(worst, d);
                 if (d > 1e-6)
                 {
                     ++mismatches;
                     UNSCOPED_INFO("pad " << p << " sound[" << i << "] plays " << played.sound[i]
-                                  << ", was " << want[i]);
+                                  << ", was " << expected);
                 }
             }
             const double dc = std::abs(played.couplingAmount - static_cast<double>(want[59]));

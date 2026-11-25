@@ -689,7 +689,7 @@
       "scope": "Krate::DSP::ModalResonatorBank",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/modal_resonator_bank.h",
-      "line": 113
+      "line": 114
     },
     {
       "name": "DCBlocker",
@@ -1569,7 +1569,7 @@
       "scope": "Krate::DSP::VoragoVoice",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/vorago_voice.h",
-      "line": 2157
+      "line": 2161
     },
     {
       "name": "IFeedbackProcessor",

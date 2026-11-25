@@ -2083,3 +2083,74 @@ TEST_CASE("ModalResonatorBank: setModes without per-mode rates is unchanged",
         CHECK(a.getEpsilonTargets()[k] == b.getEpsilonTargets()[k]);
     }
 }
+
+// Membrum audit fix plan T4.8 (MB-236): an optional per-mode decay-rate scale
+// s_k multiplies the WHOLE rate, R_k = exp(-max((b1 + b3 f_k^2 + e_k) * s_k,
+// 0.2) / fs), floored at the bank's b1 floor (0.2 s^-1), and survives
+// updateDampingLaw; a call without it (nullptr) drops it.
+TEST_CASE("ModalResonatorBank: per-mode decay-rate scale multiplies the whole rate",
+          "[modal_resonator_bank][damping]")
+{
+    using Bank = Krate::DSP::ModalResonatorBank;
+    constexpr double kFs = 48000.0;
+    constexpr int kN = 4;
+    const std::array<float, kN> freqs{200.0f, 400.0f, 600.0f, 800.0f};
+    const std::array<float, kN> amps{1.0f, 1.0f, 1.0f, 1.0f};
+    const std::array<float, kN> extra{0.0f, 5.0f, 0.0f, 5.0f};
+    std::array<float, kN> scale{1.0f, 0.5f, 2.0f, 0.125f};
+
+    Bank bank;
+    bank.prepare(kFs);
+
+    const auto expectRadii = [&](double b1, double b3, bool withExtra, bool withScale) {
+        for (int k = 0; k < kN; ++k)
+        {
+            const auto i = static_cast<std::size_t>(k);
+            const double f = bank.getModeFrequency(k);
+            const double e = withExtra ? static_cast<double>(extra[i]) : 0.0;
+            const double s = withScale ? static_cast<double>(scale[i]) : 1.0;
+            const double expected = std::exp(-std::max(0.2, (b1 + b3 * f * f + e) * s) / kFs);
+            INFO("mode " << k << " f " << f << " extra " << e << " scale " << s);
+            CHECK(bank.getRadiusTargets()[k] == Approx(expected).epsilon(1e-6));
+        }
+    };
+
+    SECTION("setModes")
+    {
+        bank.setModes(freqs.data(), amps.data(), kN, Bank::DampingLaw{.b1 = 2.0f, .b3 = 1.0e-5f},
+                      0.0f, 0.0f, extra.data(), scale.data());
+        expectRadii(2.0, 1.0e-5, true, true);
+    }
+    SECTION("the scaled rate is floored at 0.2 s^-1")
+    {
+        scale[0] = 0.01f;
+        bank.setModes(freqs.data(), amps.data(), kN, Bank::DampingLaw{.b1 = 2.0f, .b3 = 1.0e-5f},
+                      0.0f, 0.0f, extra.data(), scale.data());
+        expectRadii(2.0, 1.0e-5, true, true);
+        CHECK(bank.getRadiusTargets()[0] == Approx(std::exp(-0.2 / kFs)).epsilon(1e-6));
+    }
+    SECTION("updateDampingLaw keeps the scale")
+    {
+        bank.setModes(freqs.data(), amps.data(), kN, Bank::DampingLaw{.b1 = 2.0f, .b3 = 1.0e-5f},
+                      0.0f, 0.0f, extra.data(), scale.data());
+        bank.updateDampingLaw(Bank::DampingLaw{.b1 = 3.0f, .b3 = 2.0e-5f});
+        expectRadii(3.0, 2.0e-5, true, true);
+    }
+    SECTION("a scale without extra rates")
+    {
+        bank.updateModes(freqs.data(), amps.data(), kN, Bank::DampingLaw{.b1 = 2.0f, .b3 = 1.0e-5f},
+                         0.0f, 0.0f, nullptr, scale.data());
+        expectRadii(2.0, 1.0e-5, false, true);
+    }
+    SECTION("updateModes without a scale drops it")
+    {
+        bank.setModes(freqs.data(), amps.data(), kN, Bank::DampingLaw{.b1 = 2.0f, .b3 = 1.0e-5f},
+                      0.0f, 0.0f, extra.data(), scale.data());
+        bank.updateModes(freqs.data(), amps.data(), kN, Bank::DampingLaw{.b1 = 3.0f, .b3 = 2.0e-5f},
+                         0.0f, 0.0f, extra.data(), nullptr);
+        expectRadii(3.0, 2.0e-5, true, false);
+        // ... and a later updateDampingLaw cannot bring back a stale scale.
+        bank.updateDampingLaw(Bank::DampingLaw{.b1 = 3.0f, .b3 = 2.0e-5f});
+        expectRadii(3.0, 2.0e-5, true, false);
+    }
+}

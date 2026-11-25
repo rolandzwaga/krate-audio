@@ -388,21 +388,27 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // strike normalisation measures a different peak: the kick's rms rose 25.6 %
 // (0.0391 -> 0.0492) and its checkpoints moved by up to 0.089, the snare's rms
 // 5.3 % and its checkpoints by under 0.002.
+// Re-captured after fix plan T4.8 (MB-236, user ruling 2026-11-25): Decay Skew
+// now scales each mode's decay rate instead of tilting its amplitude, and the
+// kick's Tightness 0.8 raises its skew above neutral, so its upper modes now
+// die faster than the fundamental: rms +3.1 % (0.0492 -> 0.0507), total
+// variation +8.6 %, checkpoints moved by up to 0.041. The snare (Tightness
+// 0.5, neutral skew) did not move.
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
-    fp.rms = 0.049166088;
-    fp.peak = 0.264827549;
-    fp.meanAbs = 0.0244606226;
-    fp.totalVariation = 9.35866912;
-    fp.checkpoints = {-8.00471689e-10f, -0.0238762777f, -0.128549427f, -0.09753903f,
-                      0.0653443187f, 0.026624063f, -0.0338515118f, 0.0500340685f,
-                      -0.028000446f, 0.00702329306f, 0.00287382281f, -0.0165681913f,
-                      0.0179241989f, -0.0199578553f, 0.0173574314f, -0.0104583045f,
-                      0.00911478791f, -0.00149913947f, -0.000196442954f, 0.00295839296f,
-                      -0.00461585121f, 0.00400019391f, -0.00404554978f, 0.00288592512f,
-                      -0.00213384163f, 0.000791459694f, -0.00041849495f, -0.000290053518f,
-                      0.0005772484f, -0.000476959191f, 0.000602677581f, -0.000321058818f};
+    fp.rms = 0.0506665073;
+    fp.peak = 0.268383086;
+    fp.meanAbs = 0.0274640889;
+    fp.totalVariation = 10.1681367;
+    fp.checkpoints = {-8.00471689e-10f, 0.0171526391f, -0.108672492f, -0.115673862f,
+                      0.0249290802f, 0.0566057898f, -0.0687824488f, 0.0354348682f,
+                      0.0018081927f, -0.027425224f, 0.0373728015f, -0.0341436341f,
+                      0.0243310463f, -0.0123905102f, 0.00143877894f, 0.00666037761f,
+                      -0.0114574973f, 0.013070222f, -0.0122003229f, 0.00968945399f,
+                      -0.00639866944f, 0.00305856182f, -0.000190826497f, -0.00189858756f,
+                      0.00311273336f, -0.00351265143f, 0.0032666754f, -0.00259335898f,
+                      0.00171477476f, -0.000821964932f, 5.45468247e-05f, 0.000505878241f};
     return fp;
 }
 

@@ -464,16 +464,20 @@ public:
 
     /// FR-002's ownership guard, asserted just below the class.
     ///
-    /// MEASURED, not guessed: `sizeof(VoragoVoice)` is **117 920 B** (clang 20,
+    /// MEASURED, not guessed: `sizeof(VoragoVoice)` is **124 992 B** (clang 20,
     /// -std=c++20 -O1, x86_64-pc-windows-msvc, repo headers, this class as
-    /// shipped; alignof is 32). The bound is ceil(117 920 x 1.05) = 123 816
-    /// rounded up to the next 64 B = 123 840 - the
+    /// shipped; alignof is 32). Re-recorded 2026-11-25 when ModalResonatorBank
+    /// gained its per-mode decay-rate scale array (Membrum audit fix plan T4.8:
+    /// 96 floats, +416 B per bank with padding, two banks in each of the two
+    /// ContinuousBody slots); the class measured 123 328 B just before that change (first
+    /// recorded at 117 920 B). The bound is ceil(124 992 x 1.05) = 131 242
+    /// rounded up to the next 64 B = 131 264 - the
     /// seraphis_voice.h:186-204 rule. A padding difference between
     /// toolchains therefore does not turn a size guard into a build break, while
     /// any of the members FR-002 forbids - ModulationEngine, VoiceModRouter,
     /// PolySynthEngine, SynthVoice, CavernVerb, SubharmonicEngine, SpectralSmear,
     /// AtmosphereEngine - still blows it.
-    static constexpr std::size_t kVoiceSizeBound = 123840;
+    static constexpr std::size_t kVoiceSizeBound = 131264;
 
     // =========================================================================
     // Construction

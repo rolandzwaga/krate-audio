@@ -14,7 +14,7 @@
 //   Material      -> metallic bright damping, noise filter cutoff bias
 //   Decay         -> decayTime multiplier + noise envelope scale
 //   modeStretch   -> forwarded to bank
-//   decaySkew     -> scalar-bias
+//   decaySkew     -> per-mode decay-rate scale (applyDecaySkew)
 // ==============================================================================
 
 #include "../voice_common_params.h"
@@ -122,32 +122,19 @@ struct NoiseBodyMapper
         // Kept modest so the 10x Decay knob stays below the bank's 5 s clamp.
         const float baseDecayTime =
             lerp(0.2f, 1.0f, params.material) * (1.0f + 0.1f * params.size);
-        const float skewBias = 1.0f - 0.3f * params.decaySkew;
         out.modal.decayTime =
             baseDecayTime *
-            std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay)) *
-            skewBias;
-
-        // Per-mode amplitude tilt for Decay Skew (audit M-5): boost high modes
-        // by ratio^(-decaySkew) so the skew re-balances the modal spectrum
-        // rather than only nudging global decay. decaySkew == 0 is bit-identical
-        // (guarded), preserving the default-off path.
-        if (params.decaySkew != 0.0f)
-        {
-            for (int k = 0; k < numModes; ++k)
-            {
-                const float ratio = kPlateRatios[k];
-                if (ratio > 0.0f)
-                    out.modal.amplitudes[k] *= std::clamp(
-                        std::exp(-params.decaySkew * std::log(ratio)),
-                        1.0f / kDecaySkewMaxModeTilt, kDecaySkewMaxModeTilt);
-            }
-        }
+            std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay));
 
         out.modal.numPartials = numModes;
         out.modal.scatter     = std::clamp(params.modeScatter, 0.0f, 1.0f);
         out.modal.damping     = dampingLawFromParams(
             params, out.modal.decayTime, out.modal.brightness);
+
+        // Decay Skew: per-mode decay tilt (fix plan T4.8, membrane_mapper.h
+        // applyDecaySkew); decaySkew == 0 sets nothing. Mode 0's scale is 1,
+        // so the wash below (keyed to the lowest mode's T60) needs no change.
+        applyDecaySkew(out.modal, params.decaySkew);
 
         // ----- Noise layer -----
         // Centered around the bright metallic region so a cymbal has

@@ -50,17 +50,71 @@ struct MapperResult
     {
         return hasExtraDecayRate ? extraDecayRate : nullptr;
     }
+
+    // Fix plan T4.8 (MB-236): optional per-mode decay-rate scale s_k, which
+    // the bank multiplies onto mode k's whole decay rate (setModes /
+    // updateModes). Every modal mapper sets it for a nonzero Decay Skew
+    // (applyDecaySkew); at skew 0 nothing is set and a consumer passing
+    // `decayRateScaleOrNull()` reaches the bank with the plain law.
+    float decayRateScale[kMaxModes]{};
+    bool  hasDecayRateScale = false;
+
+    [[nodiscard]] const float* decayRateScaleOrNull() const noexcept
+    {
+        return hasDecayRateScale ? decayRateScale : nullptr;
+    }
 };
 
 /// Upper bound (and reciprocal lower bound) on the per-mode Decay-Skew
-/// amplitude tilt factor `ratio^(-decaySkew)`. Without a bound, bodies whose
-/// frequency-ratio tables span a wide range (Shell reaches ~466, Plate ~65,
-/// NoiseBody ~52) would boost their top mode by 1-2 orders of magnitude at high
-/// |decaySkew|, collapsing the bank's unit-peak-normalised spectrum onto a
-/// single partial and defeating Size/Material/StrikePos. 8.0 (~+18 dB)
-/// approximates the Membrane body's natural tilt depth (max ratio ~8.16) and
-/// keeps Decay Skew a spectral-balance control rather than a mode selector.
+/// decay-rate multiplier s_k (applyDecaySkew): a mode's decay rate is scaled by
+/// at most 8x either way, so its T60 by at most 8x. Without a bound, bodies
+/// whose frequency-ratio tables span a wide range (Shell reaches ~466, Plate
+/// ~65, NoiseBody ~52) would, at |decaySkew| = 1, stretch their top modes to
+/// the bank's longest T60 (34.5 s) or kill them within a few milliseconds,
+/// turning Decay Skew into a mode selector. 8.0 is about the Membrane body's
+/// own frequency span over its low modes (max ratio ~8.16).
 inline constexpr float kDecaySkewMaxModeTilt = 8.0f;
+
+/// Exponent of the Decay-Skew law s_k = (f_k / f_0)^(kDecaySkewRateExponent *
+/// decaySkew) (fix plan T4.8, MB-236). Spec 137 research.md §9 writes the
+/// decay-time multiplier (f_k / f_1)^(-decaySkew), exponent 1, but that cannot
+/// satisfy its own acceptance test (unnatural_zone_contract.md:165, US6-2:
+/// T60(mode 7) > T60(mode 0) at skew -1): once b3 dominates, the natural
+/// rate b1 + b3 f^2 grows as f^2. On the contract patch (Membrane, material
+/// 0.5, size 0.5, decay 0.8, airLoading 0) b1 = 1.059 s^-1 and b3 = 2.0e-5 s,
+/// so mode 0 (158.1 Hz) decays at 1.559 s^-1 and mode 7 (557 Hz) at
+/// 7.273 s^-1; dividing by (f_7/f_0)^1 = 3.50 leaves 2.078 s^-1, still faster
+/// than mode 0. The square, (f_7/f_0)^2 = 12.25 clamped to 8, gives
+/// 0.909 s^-1: T60 7.6 s against 4.4 s. A design choice, not a physical law
+/// (Decay Skew is an Unnatural Zone control that inverts the Chaigne &
+/// Lambourg 2001 trend of decay rising with frequency).
+inline constexpr float kDecaySkewRateExponent = 2.0f;
+
+/// Decay Skew (FR-051, unnatural_zone_contract.md "Decay Skew"): fills
+/// `r.decayRateScale` for the first `r.numPartials` modes with
+/// s_k = clamp((f_k / f_0)^(kDecaySkewRateExponent * decaySkew), 1/8, 8),
+/// f_0 = r.frequencies[0] (the body's lowest mode: the hum on Bell). Negative
+/// skew slows the high modes (the fundamental dies first, the shimmer
+/// sustains); positive skew speeds them up (a darker tail). At decaySkew == 0
+/// nothing is set (bit-identical default-off path, FR-055).
+inline void applyDecaySkew(MapperResult& r, float decaySkew) noexcept
+{
+    if (decaySkew == 0.0f || r.numPartials <= 0)
+        return;
+    const float f0 = r.frequencies[0];
+    if (!(f0 > 0.0f))
+        return;
+    const float exponent = kDecaySkewRateExponent * decaySkew;
+    for (int k = 0; k < r.numPartials; ++k)
+    {
+        // Clamp the base at its domain edge (pow of a non-positive base).
+        const float ratio = std::max(r.frequencies[k] / f0, 1.0e-6f);
+        r.decayRateScale[k] = std::clamp(std::pow(ratio, exponent),
+                                         1.0f / kDecaySkewMaxModeTilt,
+                                         kDecaySkewMaxModeTilt);
+    }
+    r.hasDecayRateScale = true;
+}
 
 // ==============================================================================
 // Body damping B1 / B3 encoding (fix plan T1.23, MB-074 / MB-029 / MB-109 /
@@ -74,7 +128,7 @@ inline constexpr float kDecaySkewMaxModeTilt = 8.0f;
 // Hz (not rad/s; a per-rad^2 figure would be (2 pi)^2 ~= 39.5x smaller).
 //
 // The stored value n in [0, 1] is RELATIVE to the law the body derives from
-// Decay, Material, Size and Decay Skew (b1d = 1 / decayTime in [0.2, 100] s^-1,
+// Decay, Material and Size (b1d = 1 / decayTime in [0.2, 100] s^-1,
 // b3d = (1 - brightness) * 4e-5 s, ModalResonatorBank::dampingLawFromLegacy):
 //
 //   b1 = max(0.2, b1d * 2^(12 * (n1 - 0.5)))         x1/64 .. x64 of the derived b1
@@ -252,44 +306,23 @@ struct MembraneMapper
         const float stretchDelta = stretchFromStretchParam - kUnityStretchNorm;
         r.stretch = std::clamp(params.material * 0.3f + stretchDelta, 0.0f, 1.0f);
 
-        // (5) Decay Skew (FR-051, research.md §9): scalar-bias approximation.
-        //     decaySkew == 0 preserves the Phase 1 calculation exactly.
-        //     NOTE: The scalar-bias approach attenuates global decay time
-        //     rather than applying a per-mode inversion. See research.md §9
-        //     for the fallback plan (per-block updateModes) if the US6-2
-        //     inversion test cannot be satisfied with this approximation.
-        const float skewBias = 1.0f - 0.3f * params.decaySkew;
-
+        // (5) Decay time (Phase 1).
         const float baseDecayTime =
             lerp(0.15f, 0.8f, params.material) * (1.0f + 0.1f * params.size);
         r.decayTime =
-            baseDecayTime * std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay)) *
-            skewBias;
-
-        // (6) Per-mode amplitude boost for Decay Skew inversion (research.md §9
-        //     "more-accurate" option). When decaySkew < 0, boost high-mode
-        //     amplitudes by exp(-decaySkew * log(ratio)) = ratio^(-decaySkew)
-        //     so mode 7 starts substantially louder than mode 0, shifting
-        //     perceived t60 ordering. When decaySkew == 0, this factor is 1.0
-        //     for every mode (bit-identical to Phase 1).
-        if (params.decaySkew != 0.0f)
-        {
-            for (int k = 0; k < kMembraneModeCount; ++k)
-            {
-                const float ratio = kMembraneRatios[static_cast<std::size_t>(k)];
-                if (ratio > 0.0f)
-                {
-                    const float tilt = std::clamp(
-                        std::exp(-params.decaySkew * std::log(ratio)),
-                        1.0f / kDecaySkewMaxModeTilt, kDecaySkewMaxModeTilt);
-                    r.amplitudes[k] *= tilt;
-                }
-            }
-        }
+            baseDecayTime * std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay));
 
         r.numPartials = kMembraneModeCount;
         r.scatter     = std::clamp(params.modeScatter, 0.0f, 1.0f);
         r.damping     = dampingLawFromParams(params, r.decayTime, r.brightness);
+
+        // (6) Decay Skew (FR-051; fix plan T4.8, MB-236): a per-mode decay
+        //     tilt, s_k = (f_k / f_0)^(2 * decaySkew) on each mode's decay
+        //     rate (applyDecaySkew), so at skew -1 the fundamental dies first
+        //     and the high modes sustain (US6-2). It no longer scales the
+        //     global decay time or the mode amplitudes. decaySkew == 0 sets
+        //     nothing (bit-identical to Phase 1).
+        applyDecaySkew(r, params.decaySkew);
 
         // (7) Radiation damping keyed by mode order (fix plan T4.7, MB-252 /
         //     MB-217; membrane_modes.h kMembraneRadiationWeight): the (0,n)
