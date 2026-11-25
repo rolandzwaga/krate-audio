@@ -46,9 +46,11 @@ struct PlateMapper
         for (int k = 0; k < kModeCount; ++k)
         {
             float a = std::abs(computePlateAmplitude(k, params.strikePos));
-            // Ensure every mode has a non-zero contribution so SC-002 can
-            // actually measure the ratios. Clamp the floor to 0.05.
-            a = std::max(a, 0.05f);
+            // Floor 0.01 (fix plan T4.9, was 0.05): the physical radial shape
+            // only nulls a mode on a true nodal circle, and 0.01 keeps every
+            // mode above the bank's -80 dB amplitude cull
+            // (kAmplitudeThresholdLinear).
+            a = std::max(a, 0.01f);
             r.amplitudes[k] = a;
         }
 

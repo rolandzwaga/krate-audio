@@ -10,7 +10,7 @@
 //   - Noise-layer parameters (SVF cutoff, resonance, envelope times, mix).
 //
 //   Size          -> fundamental (FR-032): f0 = 1500 * 0.1^size
-//   Strike pos    -> per-mode amplitude via computePlateAmplitude
+//   Strike pos    -> per-mode amplitude via strikeAmplitude (pre-T4.9 sweep)
 //   Material      -> metallic bright damping, noise filter cutoff bias
 //   Decay         -> decayTime multiplier + noise envelope scale
 //   modeStretch   -> forwarded to bank
@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace Membrum::Bodies {
 
@@ -107,7 +108,7 @@ struct NoiseBodyMapper
 
         for (int k = 0; k < numModes; ++k)
         {
-            float a = std::abs(computePlateAmplitude(k, params.strikePos));
+            float a = std::abs(strikeAmplitude(k, params.strikePos));
             a = std::max(a, 0.03f);
             out.modal.amplitudes[k] = a;
         }
@@ -175,6 +176,25 @@ private:
     static float lerp(float a, float b, float t) noexcept
     {
         return a + (b - a) * t;
+    }
+
+    /// NoiseBody's strike weights: the pre-T4.9 plate sweep
+    /// cos(m * theta) * cos(n * pi * rho), rho = 0.40 + 0.50 * strikePos,
+    /// theta = strikePos * pi/2. Plate moved to the free-plate radial shape
+    /// (computePlateAmplitude, fix plan T4.9, MB-204); NoiseBody keeps these
+    /// weights until T4.11 applies that law together with its mode-cloud
+    /// rewrite (user ruling (C), 2026-11-25). Not the free-plate shape.
+    static float strikeAmplitude(int modeIdx, float strikePos) noexcept
+    {
+        if (modeIdx < 0 || modeIdx >= kPlateMaxModeCount)
+            return 0.0f;
+        const PlateModeIndices idx = kPlateIndices[modeIdx];
+        constexpr float kPi = std::numbers::pi_v<float>;
+        const float rho   = 0.40f + 0.50f * strikePos;   // radius fraction
+        const float theta = strikePos * (kPi * 0.5f);     // azimuth sweep
+        const float fm = static_cast<float>(idx.m);
+        const float fn = static_cast<float>(idx.n);
+        return std::cos(fm * theta) * std::cos(fn * kPi * rho);
     }
 };
 

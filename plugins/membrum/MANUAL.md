@@ -195,6 +195,8 @@ Each body model is a parallel modal resonator bank tuned to research-backed mode
 | **Bell** | 16 | Chladni patterns | Cowbells, agogos, crotales, singing bowls |
 | **Noise Body** | 40 + broadband | Inharmonic, dense | Hi-hats, crashes, rides |
 
+**Bell note.** Bell's pitch reference is the nominal partial: Size, the pitch envelope's Hz values and Mode Inject's fundamental all name the nominal; the hum sounds two octaves below it and the prime, the perceived strike note, one octave below. On Bell, Strike Position is the strike height from the lip (0, the soundbow where a clapper strikes) to the shoulder (1): a partial struck on one of its nodal circles is barely excited (prime at 0.30, tierce and nominal at 0.54, quint at 0.19, superquint at 0.54 and 1.00, octave nominal at 0.28 and 0.98), while the hum and the partials above the octave nominal ring at every height.
+
 ### Body Parameters
 
 ![Body parameters (Physics)](images/body-physics.png)

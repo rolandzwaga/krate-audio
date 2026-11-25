@@ -10,6 +10,10 @@
 //   Shell:    1500 Hz * 0.1^size   (150 .. 1500 Hz)
 //   String:    800 Hz * 0.1^size   (80 .. 800 Hz)
 //   Bell:      800 Hz * 0.1^size   (80 .. 800 Hz, nominal partial)
+//              Bell's pitch reference is the nominal partial: Size, the pitch
+//              envelope's Hz values and Mode Inject's fundamental all name the
+//              nominal; the hum sounds two octaves below it and the prime, the
+//              perceived strike note, one octave below (fix plan T4.10, MB-180).
 //   NoiseBody:1500 Hz * 0.1^size   (150 .. 1500 Hz)
 //
 // The mapper files (membrane_mapper.h, plate_mapper.h, etc.) are the source of

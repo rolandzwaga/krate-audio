@@ -5,7 +5,8 @@
 // ==============================================================================
 //   Size          -> fundamental (nominal partial) (FR-032):
 //                     f0_nominal = 800 * 0.1^size
-//   Strike pos    -> per-mode amplitude via computeBellAmplitude (FR-034)
+//   Strike pos    -> strike height (0 = lip, 1 = shoulder) -> per-mode
+//                     amplitude via computeBellAmplitude (FR-034, fix plan T4.10)
 //   Material      -> very-metallic damping defaults (FR-024):
 //                     low b1 (long sustain), very low b3 (long upper partials)
 //   Decay         -> decayTime multiplier
@@ -35,6 +36,10 @@ struct BellMapper
         // The ratio table already expresses partials relative to nominal
         // (nominal is at index 4 with ratio 1.000), so f0_nominal*kBellRatios[k]
         // places the hum at 0.25*f0 and the upper partials above.
+        // Bell's pitch reference is the nominal partial: Size, the pitch
+        // envelope's Hz values and Mode Inject's fundamental all name the
+        // nominal; the hum sounds two octaves below it and the prime, the
+        // perceived strike note, one octave below (fix plan T4.10, MB-180).
         const float f0Nominal = 800.0f * std::pow(0.1f, params.size);
 
         for (int k = 0; k < kModeCount; ++k)

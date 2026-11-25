@@ -41,6 +41,7 @@ add_executable(membrum_tests
     unit/bodies/test_shell_body.cpp
     unit/bodies/test_string_body.cpp
     unit/bodies/test_bell_body.cpp
+    unit/bodies/test_bell_modes.cpp
     unit/bodies/test_noise_body.cpp
 
     # Phase 2: tone shaper tests
