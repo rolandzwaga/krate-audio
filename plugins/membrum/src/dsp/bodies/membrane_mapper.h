@@ -37,6 +37,19 @@ struct MapperResult
     // and offset by VoiceCommonParams.bodyDampingB1/B3 (0.5 = the derived law
     // exactly). Drives ModalResonatorBank::setModes.
     Krate::DSP::ModalResonatorBank::DampingLaw damping{};
+
+    // Fix plan T4.7 (MB-252): optional per-mode extra decay rate (s^-1) added
+    // to the damping law (ModalResonatorBank::setModes / updateModes). Only
+    // the Membrane mapper sets it, and only at Kettle > 0; a consumer passes
+    // `extraDecayRateOrNull()` so every other body, and a Membrane at Kettle 0,
+    // reaches the bank with the plain damping law, as before.
+    float extraDecayRate[kMaxModes]{};
+    bool  hasExtraDecayRate = false;
+
+    [[nodiscard]] const float* extraDecayRateOrNull() const noexcept
+    {
+        return hasExtraDecayRate ? extraDecayRate : nullptr;
+    }
 };
 
 /// Upper bound (and reciprocal lower bound) on the per-mode Decay-Skew
@@ -93,6 +106,16 @@ inline constexpr float kDecaySkewMaxModeTilt = 8.0f;
 // generator and the version-5 read path re-encode the absolute values through
 // Bodies::encodeBodyDampingFromAbsolute (body_damping_encoding.h); the
 // generator fails on a value out of range, the read path stores the nearest end.
+//
+// The b3 range (and the 1e-3 s top of the authored legacy form b3 = n * 1e-3 s)
+// is kept as a control range, but above about 1e-5 s it is a PERCEPTUAL range,
+// not a measured drum-head value (fix plan T4.7, MB-255): Bork's 32-cm tom-tom
+// rings 1.1-2.7 s in the 500 Hz third-octave band against 0.8-1.05 s for its
+// (01) mode (Fletcher & Rossing 1998, Table 18.8), and the heaviest f^2
+// coefficient in Sterling et al., IEEE TVCG 2019 (wood, plastic) is about
+// 2.6e-6 s in this Hz convention. The mode-order loss a drum head shows comes
+// from the Membrane's radiation term, set by the per-pad Kettle amount
+// (membrane_modes.h kMembraneRadiationWeight).
 // ==============================================================================
 
 // The stored value that plays the derived law exactly (the default) is
@@ -267,6 +290,24 @@ struct MembraneMapper
         r.numPartials = kMembraneModeCount;
         r.scatter     = std::clamp(params.modeScatter, 0.0f, 1.0f);
         r.damping     = dampingLawFromParams(params, r.decayTime, r.brightness);
+
+        // (7) Radiation damping keyed by mode order (fix plan T4.7, MB-252 /
+        //     MB-217; membrane_modes.h kMembraneRadiationWeight): the (0,n)
+        //     modes radiate and damp fastest, the (m,1) family rings longer
+        //     (Fletcher & Rossing 1998, §18.7, Table 18.4). Scaled by the
+        //     per-pad Kettle amount (user ruling 2026-11-25, option B: not by
+        //     Air Loading, which ships at 0.5-0.8 on Membrane pads and would
+        //     shorten every kick and tom fundamental); at Kettle 0 nothing is
+        //     set and the bank gets the plain law.
+        const float kettle = std::clamp(params.kettle, 0.0f, 1.0f);
+        if (kettle > 0.0f)
+        {
+            const float rate = kettle * kMembraneRadiationRate11;
+            for (int k = 0; k < kMembraneModeCount; ++k)
+                r.extraDecayRate[k] =
+                    rate * kMembraneRadiationWeight[static_cast<std::size_t>(k)];
+            r.hasExtraDecayRate = true;
+        }
         return r;
     }
 

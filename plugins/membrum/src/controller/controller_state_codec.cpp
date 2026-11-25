@@ -55,7 +55,7 @@ struct LateSlot {
     int         offset;
     std::size_t snapIndex;
 };
-constexpr std::array<LateSlot, 24> kLateSlots = {{
+constexpr std::array<LateSlot, 25> kLateSlots = {{
     // Phase 7 noise layer (sound[34..38] -> offsets 42..46).
     {.offset = kPadNoiseLayerMix,        .snapIndex = 34},
     {.offset = kPadNoiseLayerCutoff,     .snapIndex = 35},
@@ -90,6 +90,8 @@ constexpr std::array<LateSlot, 24> kLateSlots = {{
     {.offset = kPadPan,                    .snapIndex = 56},
     // Wire coupling (sound[58] -> offset 65). snapIndex 57 = noiseLayerGain.
     {.offset = kPadWireCoupling,           .snapIndex = 58},
+    // Fix plan T4.7 Kettle (sound[59] -> offset 66).
+    {.offset = kPadKettle,                 .snapIndex = 59},
 }};
 
 // Macro block (Phase 6): 5 normalised values, one per macro.
@@ -114,7 +116,7 @@ double readParam(const EditControllerEx1& ctrl, ParamID id) noexcept
 // ==============================================================================
 
 PadParamlessFields paramlessFieldsFromSnapshot(
-    const std::array<double, 59>& sound) noexcept
+    const std::array<double, 60>& sound) noexcept
 {
     PadParamlessFields fields;
     fields.noiseLayerGain = sound[57];
@@ -284,7 +286,7 @@ void applyPadPresetSnapshotToParams(
                preset.sound[30 + j]);
     }
 
-    // Phase 7+ late slots. The preset blob carries all 59 sound slots, but
+    // Phase 7+ late slots. The preset blob carries all 60 sound slots, but
     // the target pad's enable flag (51) and pan (56) are kept (FR-061), the
     // same slots `State::applyPadPresetSnapshot` skips.
     for (const auto& slot : kLateSlots)

@@ -256,7 +256,7 @@ private:
     int selectedPadIndex_ = 0;
     // Number of rows in the selected-pad proxy table (controller.cpp,
     // kProxyMappings; a static_assert there keeps the two in step).
-    static constexpr std::size_t kSelectedPadProxyCount = 66;
+    static constexpr std::size_t kSelectedPadProxyCount = 67;
     // Pad latched at beginEdit per proxy-table row; -1 while no gesture is
     // open on that proxy.
     std::array<int, kSelectedPadProxyCount> proxyGesturePad_ = [] {

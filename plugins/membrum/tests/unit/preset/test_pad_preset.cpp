@@ -2,8 +2,8 @@
 // Per-pad preset save/load tests (Phase 6 / T039)
 // ==============================================================================
 // Verifies:
-//   - Pad preset StateProvider produces a 484-byte blob
-//     (version int32 + exciterType int32 + bodyModel int32 + 59 float64)
+//   - Pad preset StateProvider produces a 492-byte blob
+//     (version int32 + exciterType int32 + bodyModel int32 + 60 float64)
 //   - Pad preset LoadProvider applies to selected pad only, other 31 unchanged
 //   - Choke group and output bus are NOT modified by pad preset load
 //   - Pad preset loaded onto pad 15 matches original pad 1 sound params
@@ -48,9 +48,9 @@ using Catch::Approx;
 
 namespace {
 
-constexpr int64 kPadPresetBytes = 484;  // version(4) + exciter(4) + body(4) + 59*float64(472) (wire-coupling)
+constexpr int64 kPadPresetBytes = 492;  // version(4) + exciter(4) + body(4) + 60*float64(480) (T4.7 Kettle)
 
-/// Number of sound params serialized as float64.
+/// Number of sound params a version-5 blob (buildPadPresetBlob) serializes as float64.
 constexpr int kPadPresetSoundParamCount = 59;  // wire-coupling: added wireCoupling at index 58
 
 /// Build a pad preset blob manually for testing load.
@@ -72,10 +72,10 @@ MemoryStream* buildPadPresetBlob(int32 exciterType, int32 bodyModel,
 } // namespace
 
 // ==============================================================================
-// T039: Pad preset StateProvider produces exactly 484 bytes (59 sound slots).
+// T039: Pad preset StateProvider produces exactly 492 bytes (60 sound slots).
 // ==============================================================================
 
-TEST_CASE("Pad preset: StateProvider produces exactly 484 bytes",
+TEST_CASE("Pad preset: StateProvider produces exactly 492 bytes",
           "[membrum][preset][pad_preset]")
 {
     Membrum::Controller controller;
@@ -98,7 +98,7 @@ TEST_CASE("Pad preset: StateProvider produces exactly 484 bytes",
     REQUIRE(controller.terminate() == kResultOk);
 }
 
-TEST_CASE("Pad preset: blob format is version + exciterType + bodyModel + 59 float64",
+TEST_CASE("Pad preset: blob format is version + exciterType + bodyModel + 60 float64",
           "[membrum][preset][pad_preset]")
 {
     Membrum::Controller controller;

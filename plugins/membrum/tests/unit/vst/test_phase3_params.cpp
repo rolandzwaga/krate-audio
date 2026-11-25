@@ -74,6 +74,9 @@ TEST_CASE("Phase 3 params: controller exposes Phase 2 count + 3",
     constexpr int kWirePerPadParams     = 32 * 1;
     // MB-071 adds the Coupling Amount and five macro selected-pad proxies.
     constexpr int kMacroProxyGlobals    = 6;
+    // Fix plan T4.7: the Kettle proxy and 32 per-pad Kettle parameters.
+    constexpr int kKettleGlobals        = 1;
+    constexpr int kKettlePerPadParams   = 32 * 1;
     CHECK(controller.getParameterCount() ==
           kPhase2ParameterCount + kPhase3NewParameters + 1 + 32 * 36
           + kPhase5NewParameters + kPhase6US4Parameters
@@ -89,7 +92,8 @@ TEST_CASE("Phase 3 params: controller exposes Phase 2 count + 3",
           + kPhase10Globals + kPhase10PerPadParams
           + kM9Globals + kM9PerPadParams
           + kWireGlobals + kWirePerPadParams
-          + kMacroProxyGlobals);
+          + kMacroProxyGlobals
+          + kKettleGlobals + kKettlePerPadParams);
 
     REQUIRE(controller.terminate() == kResultOk);
 }

@@ -65,6 +65,8 @@ inline void applyPadConfigToVoice(DrumVoice& v, const PadConfig& cfg) noexcept
     // Phase 8C: air-loading + per-mode scatter.
     v.setAirLoading(cfg.airLoading);
     v.setModeScatter(cfg.modeScatter);
+    // Fix plan T4.7: Membrane radiation damping keyed by mode order.
+    v.setKettle(cfg.kettle);
     // Phase 8D: head <-> shell coupling.
     v.setCouplingStrength(cfg.couplingStrength);
     v.setSecondaryEnabled(cfg.secondaryEnabled);

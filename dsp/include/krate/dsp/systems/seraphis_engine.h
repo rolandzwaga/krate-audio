@@ -273,8 +273,9 @@ public:
     ///
     /// The bound is expressed AGAINST `SeraphisVoice::kVoiceSizeBound` rather
     /// than as a frozen `ceil(measured x 1.05)` byte count, because the two
-    /// guards would otherwise contradict each other. `kVoiceSizeBound` is 50 048
-    /// - it deliberately allows a 5 % per-toolchain padding difference in
+    /// guards would otherwise contradict each other. `kVoiceSizeBound` was 50 048
+    /// when these figures were recorded (52 928 since the voice re-record of
+    /// Membrum audit T4.7) - it deliberately allows a 5 % per-toolchain padding difference in
     /// `SeraphisVoice` - and 16 slots at that size is 800 768 B, already ABOVE
     /// `ceil(771 968 x 1.05) = 810 567`... plus the ~10 KB of non-voice members,
     /// i.e. 810 768. A literal 1.05x bound recorded on this toolchain would

@@ -119,6 +119,54 @@ constexpr std::array<float, 48> kAirLoadingTargetScale = {
     1.2730f, 1.3159f, 1.3035f, 1.2668f, 1.2875f, 1.2730f, 1.2730f, 1.3159f
 };
 
+// Radiation damping keyed by mode order (fix plan T4.7, MB-252 / MB-217).
+//
+// The b1 + b3*f^2 law makes T60 fall monotonically with frequency, so the
+// (0,1) mode always rang longest. Measured drums do the opposite on the (m,1)
+// family: radiation is a major part of membrane damping and the monopole-like
+// (0,n) modes radiate, and damp, fastest (Fletcher & Rossing, The Physics of
+// Musical Instruments, 2nd ed., 1998, §18.7 and Table 18.4: 26-in timpani with
+// kettle, (01) 0.4 s, (11) 2.3 s, (21) 3.7 s, (31) 4.6 s, (02) 0.3 s, (03) 0.5 s).
+// The Membrane mapper adds a per-mode rate on top of the law, scaled by the
+// per-pad Kettle amount (PadConfig::kettle, 0..1, default 0 = no term):
+//
+//   e_k = kettle * kMembraneRadiationRate11 * kMembraneRadiationWeight[k]   (s^-1)
+//
+// kMembraneRadiationWeight[k] = g(m,n) = T60(1,1) / T60(m,n) of the
+// radiation-only calculation of Christian, Davis, Tubis, Anderson, Mills &
+// Rossing, JASA 76(5), 1984, as reproduced in T. A. Packer, "Acoustics of the
+// orchestral kettledrum", MSc thesis, Durham University 1993, Table 6.1 (64-cm
+// drum, 5360 N/m): T60 (0,1) 0.06, (1,1) 0.8, (2,1) 1.8, (3,1) 4.6, (4,1) 10.5,
+// (5,1) 16.2, (0,2) 0.2, (0,3) 0.1, (1,2) 0.2, (2,2) 0.8 s, so
+//   (0,1) 13.333, (1,1) 1.0, (2,1) 0.4444, (3,1) 0.1739, (4,1) 0.07619,
+//   (5,1) 0.04938, (0,2) 4.0, (0,3) 8.0, (1,2) 4.0, (2,2) 1.0.
+// Untabulated modes (the extension rule is this plan's, not the source's):
+//   (m >= 6, 1) -> 0.04938 (the (5,1) value); (0, n >= 4) -> 8.0 (the (0,3)
+//   value); (1, n >= 3) -> 4.0 (the (1,2) value); (m >= 2, n >= 2) -> 1.0 (the
+//   (2,2) value).
+// Indexed like kMembraneRatios (order: kMembraneBesselOrder / kMembraneBesselRadial).
+constexpr std::array<float, 48> kMembraneRadiationWeight = {
+    13.333f, 1.0f, 0.4444f, 4.0f, 0.1739f, 4.0f, 0.07619f, 1.0f,
+    8.0f, 0.04938f, 1.0f, 0.04938f, 4.0f, 1.0f, 0.04938f, 1.0f,
+    8.0f, 0.04938f, 1.0f, 1.0f, 4.0f, 0.04938f, 1.0f, 1.0f,
+    0.04938f, 1.0f, 1.0f, 8.0f, 0.04938f, 1.0f, 1.0f, 1.0f,
+    4.0f, 0.04938f, 1.0f, 1.0f, 1.0f, 0.04938f, 1.0f, 8.0f,
+    1.0f, 1.0f, 0.04938f, 1.0f, 1.0f, 1.0f, 4.0f, 1.0f
+};
+
+// The (1,1) radiation rate R at Kettle 1 (s^-1). FITTED, not published:
+// it is the R that makes T60(1,1) / T60(0,1) = 2.3 s / 0.4 s = 5.75 (Fletcher &
+// Rossing 1998, Table 18.4) for a Membrane with Material 1 (legacy b3 = 0),
+// Decay 1, Size 0.74 ((1,1) = 145 Hz at airLoading 1, the table's drum) and
+// Kettle 1. That
+// config's legacy law has b1 = 1 / decayTime = 1 / 2.578 s = 0.388 s^-1
+// (membrane_mapper.h: decayTime = 0.8 * (1 + 0.1 * 0.74) * 3), and
+//   (b1 + 13.333 R) / (b1 + R) = 5.75  ->  R = b1 * (5.75 - 1) / (13.333 - 5.75)
+//                                         = 0.388 * 4.75 / 7.583 = 0.243 s^-1.
+// Design choice: R is not rescaled with Size or tension (the measured drum's
+// radiation rates change with both; the knob stays one per-pad amount).
+inline constexpr float kMembraneRadiationRate11 = 0.243f;
+
 // j_mn values (actual Bessel zeros, for amplitude calculation).
 constexpr std::array<float, 48> kMembraneBesselZeros = {
     2.4048f,  3.8317f,  5.1356f,  5.5201f,  6.3802f,  7.0156f,  7.5883f,  8.4172f,

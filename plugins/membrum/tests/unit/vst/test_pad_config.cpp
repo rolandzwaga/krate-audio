@@ -250,9 +250,11 @@ TEST_CASE("padOffsetFromParamId rejects reserved offsets", "[pad_config]")
 
     // M-9: offset 64 is active (per-pad pan).
     CHECK(padOffsetFromParamId(kPadBaseId + 64) == 64);
-    // Wire coupling: offset 65 is now active; reserved range is offsets 66..127.
+    // Wire coupling: offset 65 is active.
     CHECK(padOffsetFromParamId(kPadBaseId + 65) == 65);
-    CHECK(padOffsetFromParamId(kPadBaseId + 66) == -1);  // first reserved offset
+    // Fix plan T4.7: offset 66 (Kettle) is active; reserved range is 67..127.
+    CHECK(padOffsetFromParamId(kPadBaseId + 66) == 66);
+    CHECK(padOffsetFromParamId(kPadBaseId + 67) == -1);  // first reserved offset
     CHECK(padOffsetFromParamId(kPadBaseId + 127) == -1); // last reserved offset
 }
 

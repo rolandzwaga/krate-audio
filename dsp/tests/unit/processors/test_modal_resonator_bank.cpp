@@ -1987,3 +1987,99 @@ TEST_CASE("ModalResonatorBank: getLiveModeFrequency reads the running coefficien
     CHECK(bank.getLiveModeFrequency(-1) == 0.0f);
     CHECK(bank.getLiveModeFrequency(kReleaseModes) == 0.0f);
 }
+
+// Membrum audit fix plan T4.7 (MB-252): an optional per-mode extra decay rate
+// e_k (s^-1) adds to the damping law, R_k = exp(-(b1 + b3 f_k^2 + e_k) / fs),
+// and survives updateDampingLaw; a call without it (nullptr) drops it.
+TEST_CASE("ModalResonatorBank: per-mode extra decay rate adds to b1 + b3*f^2",
+          "[modal_resonator_bank][damping]")
+{
+    constexpr double kFs = 48000.0;
+    constexpr int kN = 4;
+    const std::array<float, kN> freqs{200.0f, 400.0f, 600.0f, 800.0f};
+    const std::array<float, kN> amps{1.0f, 1.0f, 1.0f, 1.0f};
+    const std::array<float, kN> extra{0.0f, 5.0f, 10.0f, 20.0f};
+
+    Krate::DSP::ModalResonatorBank bank;
+    bank.prepare(kFs);
+    bank.setModes(freqs.data(), amps.data(), kN,
+                  Krate::DSP::ModalResonatorBank::DampingLaw{.b1 = 2.0f, .b3 = 1.0e-5f},
+                  0.0f, 0.0f, extra.data());
+
+    const auto expectRadii = [&](double b1, double b3, bool withExtra) {
+        for (int k = 0; k < kN; ++k)
+        {
+            const double f = bank.getModeFrequency(k);
+            const double e = withExtra ? static_cast<double>(extra[static_cast<std::size_t>(k)]) : 0.0;
+            const double expected = std::exp(-(b1 + b3 * f * f + e) / kFs);
+            INFO("mode " << k << " f " << f << " extra " << e);
+            CHECK(bank.getRadiusTargets()[k] == Approx(expected).epsilon(1e-6));
+        }
+    };
+    SECTION("setModes")
+    {
+        expectRadii(2.0, 1.0e-5, true);
+    }
+    SECTION("updateDampingLaw keeps the extra rates")
+    {
+        bank.updateDampingLaw(Krate::DSP::ModalResonatorBank::DampingLaw{.b1 = 3.0f, .b3 = 2.0e-5f});
+        expectRadii(3.0, 2.0e-5, true);
+    }
+    SECTION("updateModes without extra rates drops them")
+    {
+        bank.updateModes(freqs.data(), amps.data(), kN,
+                         Krate::DSP::ModalResonatorBank::DampingLaw{.b1 = 3.0f, .b3 = 2.0e-5f},
+                         0.0f, 0.0f, nullptr);
+        expectRadii(3.0, 2.0e-5, false);
+        // ... and a later updateDampingLaw cannot bring back a stale array.
+        bank.updateDampingLaw(Krate::DSP::ModalResonatorBank::DampingLaw{.b1 = 3.0f, .b3 = 2.0e-5f});
+        expectRadii(3.0, 2.0e-5, false);
+    }
+    SECTION("a negative extra rate is clamped to 0")
+    {
+        const std::array<float, kN> negative{-5.0f, -5.0f, -5.0f, -5.0f};
+        bank.updateModes(freqs.data(), amps.data(), kN,
+                         Krate::DSP::ModalResonatorBank::DampingLaw{.b1 = 2.0f, .b3 = 1.0e-5f},
+                         0.0f, 0.0f, negative.data());
+        expectRadii(2.0, 1.0e-5, false);
+    }
+}
+
+TEST_CASE("ModalResonatorBank: setModes without per-mode rates is unchanged",
+          "[modal_resonator_bank][damping]")
+{
+    constexpr int kN = 48;
+    std::array<float, kN> freqs{};
+    std::array<float, kN> amps{};
+    for (int k = 0; k < kN; ++k)
+    {
+        freqs[static_cast<std::size_t>(k)] = 90.0f * static_cast<float>(k + 1) * (1.0f + 0.013f * static_cast<float>(k % 5));
+        amps[static_cast<std::size_t>(k)] = 1.0f / static_cast<float>(k + 1);
+    }
+    const Krate::DSP::ModalResonatorBank::DampingLaw law{.b1 = 1.7f, .b3 = 3.0e-5f};
+
+    Krate::DSP::ModalResonatorBank a;
+    Krate::DSP::ModalResonatorBank b;
+    a.prepare(44100.0);
+    b.prepare(44100.0);
+    a.setModes(freqs.data(), amps.data(), kN, law, 0.2f, 0.3f);
+    b.setModes(freqs.data(), amps.data(), kN, law, 0.2f, 0.3f, nullptr);
+    REQUIRE(a.getNumModes() == b.getNumModes());
+    for (int k = 0; k < kN; ++k)
+    {
+        INFO("mode " << k);
+        CHECK(a.getRadiusTargets()[k] == b.getRadiusTargets()[k]);
+        CHECK(a.getEpsilonTargets()[k] == b.getEpsilonTargets()[k]);
+    }
+
+    a.updateModes(freqs.data(), amps.data(), kN, law, 0.1f, 0.0f);
+    b.updateModes(freqs.data(), amps.data(), kN, law, 0.1f, 0.0f, nullptr);
+    a.updateDampingLaw(Krate::DSP::ModalResonatorBank::DampingLaw{.b1 = 2.5f, .b3 = 1.0e-5f});
+    b.updateDampingLaw(Krate::DSP::ModalResonatorBank::DampingLaw{.b1 = 2.5f, .b3 = 1.0e-5f});
+    for (int k = 0; k < kN; ++k)
+    {
+        INFO("mode " << k);
+        CHECK(a.getRadiusTargets()[k] == b.getRadiusTargets()[k]);
+        CHECK(a.getEpsilonTargets()[k] == b.getEpsilonTargets()[k]);
+    }
+}

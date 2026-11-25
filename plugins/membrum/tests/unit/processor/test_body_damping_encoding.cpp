@@ -656,10 +656,26 @@ TEST_CASE("Body damping: a version-5 state and pad preset keep the damping law t
     REQUIRE(version == 5);
 
     // The fixture's raw slots: read with its version patched to the current
-    // one, so no migration runs.
+    // one, so no migration runs. Fix plan T4.7 appended sound slot 59 (Kettle)
+    // to the current layout: 8 zero bytes (Kettle 0, what a version-5 pad
+    // plays) go after each pad's 59 slots.
     Membrum::State::KitSnapshot raw;
     {
-        auto patched = bytes;
+        constexpr std::ptrdiff_t kHeader = 12;
+        constexpr std::ptrdiff_t kSlotBytes = 8 + 59 * 8;    // exciter, body, 59 slots
+        constexpr std::ptrdiff_t kPadBytes = kSlotBytes + 2;  // + choke, bus
+        REQUIRE(static_cast<std::ptrdiff_t>(bytes.size())
+                >= kHeader + Membrum::kNumPads * kPadBytes);
+        std::vector<char> patched(bytes.begin(), bytes.begin() + kHeader);
+        for (std::ptrdiff_t p = 0; p < Membrum::kNumPads; ++p)
+        {
+            const auto pad = bytes.begin() + kHeader + p * kPadBytes;
+            patched.insert(patched.end(), pad, pad + kSlotBytes);
+            patched.insert(patched.end(), 8, '\0');  // slot 59: Kettle 0
+            patched.insert(patched.end(), pad + kSlotBytes, pad + kPadBytes);
+        }
+        patched.insert(patched.end(), bytes.begin() + kHeader + Membrum::kNumPads * kPadBytes,
+                       bytes.end());
         const int32 current = Membrum::State::kBlobVersion;
         std::memcpy(patched.data(), &current, sizeof(current));
         MemoryStream s;

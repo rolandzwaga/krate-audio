@@ -217,13 +217,15 @@ const PadParamSpec kPadParamSpecs[] = {
     {.offset = kPadPan,                  .name = "Pan",                 .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
     // Wire coupling (offset 65). 0 = legacy independent buzz.
     {.offset = kPadWireCoupling,         .name = "Wire Coupling",       .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
+    // Fix plan T4.7: Kettle (offset 66). 0 = no radiation damping term.
+    {.offset = kPadKettle,               .name = "Kettle",              .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
 };
 
 constexpr int kPadParamSpecCount =
     static_cast<int>(sizeof(kPadParamSpecs) / sizeof(kPadParamSpecs[0]));
 
-static_assert(kPadParamSpecCount == kPadActiveParamCountV12,
-              "Pad param specs must match active param count (66 after wire-coupling)");
+static_assert(kPadParamSpecCount == kPadActiveParamCountV13,
+              "Pad param specs must match active param count (67 after Kettle)");
 
 // Helper: convert narrow string to TChar buffer
 void narrowToTChar(const char* src, TChar* dst, int maxLen)
@@ -647,6 +649,12 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     // Continuous [0, 1], default 0.0 = independent buzz (legacy).
     parameters.addParameter(
         new RangeParameter(STR16("Wire Coupling"), kWireCouplingId, nullptr,
+                           0.0, 1.0, 0.0, 0, kProxyParamFlags));
+
+    // ---- Fix plan T4.7 global proxy: Kettle ----
+    // Continuous [0, 1], default 0.0 = no Membrane radiation damping term.
+    parameters.addParameter(
+        new RangeParameter(STR16("Kettle"), kKettleId, nullptr,
                            0.0, 1.0, 0.0, 0, kProxyParamFlags));
 
     // ---- MB-071: Coupling Amount and macro selected-pad proxies ----

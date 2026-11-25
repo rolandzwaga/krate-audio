@@ -98,6 +98,7 @@
     <control-tag name="NoiseLayerDecay" tag="293"/>
     <control-tag name="NoiseLayerColor" tag="294"/>
     <control-tag name="WireCoupling" tag="326"/>
+    <control-tag name="Kettle" tag="327"/>
     <control-tag name="ClickLayerMix" tag="295"/>
     <control-tag name="ClickLayerContactMs" tag="296"/>
     <control-tag name="ClickLayerBrightness" tag="297"/>
@@ -223,7 +224,7 @@
         <view class="CTextLabel" title="Press"                        origin="138, 246" size="32, 10" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
 
         <!-- ============================================================= -->
-        <!-- Physics: primary 6 knobs + detail 9 knobs (Phase 8A/8C/8D/8E) -->
+        <!-- Physics: primary 6 knobs + detail 10 controls (Phase 8A/8C/8D/8E, T4.7) -->
         <!-- ============================================================= -->
         <view class="FieldsetContainer" origin="4, 266" size="388, 138" transparent="true"
               fieldset-title="Physics" fieldset-color="btn-frame" fieldset-title-color="accent" fieldset-font-size="11" fieldset-radius="6"/>
@@ -240,25 +241,27 @@
         <view class="CTextLabel" title="Level"                  origin="256, 328" size="40, 12" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
         <view class="ArcKnob" control-tag="CouplingAmount"      origin="316, 286" size="40, 40" arc-color="accent" arc-width="2.5"/>
         <view class="CTextLabel" title="Cpl Amt"                origin="316, 328" size="40, 12" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
-        <!-- Detail row: damping, air, scatter, shell coupling, secondary body, tension -->
+        <!-- Detail row: damping, air, kettle, scatter, shell coupling, secondary body, tension -->
         <view class="ArcKnob" control-tag="BodyDampingB1"       origin="12, 348"  size="28, 28" arc-color="accent" arc-width="2.5"/>
         <view class="CTextLabel" title="Damp b1"                origin="12, 378"  size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
-        <view class="ArcKnob" control-tag="BodyDampingB3"       origin="54, 348"  size="28, 28" arc-color="accent" arc-width="2.5"/>
-        <view class="CTextLabel" title="Damp b3"                origin="54, 378"  size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
-        <view class="ArcKnob" control-tag="AirLoading"          origin="96, 348"  size="28, 28" arc-color="accent" arc-width="2.5"/>
-        <view class="CTextLabel" title="Air"                    origin="96, 378"  size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
-        <view class="ArcKnob" control-tag="ModeScatter"         origin="138, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
-        <view class="CTextLabel" title="Scat"                   origin="138, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
-        <view class="ArcKnob" control-tag="CouplingStrength"    origin="180, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
-        <view class="CTextLabel" title="Shell"                  origin="180, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
-        <view class="ToggleButton" control-tag="SecondaryEnabled" origin="225, 351" size="22, 22" icon-style="power" on-color="accent" off-color="text-secondary" stroke-width="2"/>
-        <view class="CTextLabel" title="2nd"                    origin="222, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
-        <view class="ArcKnob" control-tag="SecondarySize"       origin="264, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
-        <view class="CTextLabel" title="2Sz"                    origin="264, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
-        <view class="ArcKnob" control-tag="SecondaryMaterial"   origin="306, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
-        <view class="CTextLabel" title="2Mat"                   origin="306, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
-        <view class="ArcKnob" control-tag="TensionModAmt"       origin="348, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
-        <view class="CTextLabel" title="Tens"                   origin="348, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
+        <view class="ArcKnob" control-tag="BodyDampingB3"       origin="50, 348"  size="28, 28" arc-color="accent" arc-width="2.5"/>
+        <view class="CTextLabel" title="Damp b3"                origin="50, 378"  size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
+        <view class="ArcKnob" control-tag="AirLoading"          origin="88, 348"  size="28, 28" arc-color="accent" arc-width="2.5"/>
+        <view class="CTextLabel" title="Air"                    origin="88, 378"  size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
+        <view class="ArcKnob" control-tag="Kettle"              origin="126, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
+        <view class="CTextLabel" title="Kettle"                 origin="126, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
+        <view class="ArcKnob" control-tag="ModeScatter"         origin="164, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
+        <view class="CTextLabel" title="Scat"                   origin="164, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
+        <view class="ArcKnob" control-tag="CouplingStrength"    origin="202, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
+        <view class="CTextLabel" title="Shell"                  origin="202, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
+        <view class="ToggleButton" control-tag="SecondaryEnabled" origin="243, 351" size="22, 22" icon-style="power" on-color="accent" off-color="text-secondary" stroke-width="2"/>
+        <view class="CTextLabel" title="2nd"                    origin="240, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
+        <view class="ArcKnob" control-tag="SecondarySize"       origin="278, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
+        <view class="CTextLabel" title="2Sz"                    origin="278, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
+        <view class="ArcKnob" control-tag="SecondaryMaterial"   origin="316, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
+        <view class="CTextLabel" title="2Mat"                   origin="316, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
+        <view class="ArcKnob" control-tag="TensionModAmt"       origin="354, 348" size="28, 28" arc-color="accent" arc-width="2.5"/>
+        <view class="CTextLabel" title="Tens"                   origin="354, 378" size="28, 10" font="label-font" font-color="text-secondary" transparent="true" horizontal-alignment="center"/>
 
         <!-- ============================================================= -->
         <!-- Tone Shaper: Filter + Drive/Fold + Filter ADSR                -->

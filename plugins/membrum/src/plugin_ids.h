@@ -47,7 +47,8 @@ static constexpr auto kSubCategories = "Instrument|Drum";
 // per-pad wireCoupling slot (58 -> 59). Fix plan T1.22 bumped 5 -> 6 with the
 // same layout: a pad's sound fields are now base values that its macros
 // offset; a version-5 state (released v0.12.0 - v0.12.5) is read and mapped
-// (state/state_codec.h).
+// (state/state_codec.h). Fix plan T4.7 appended the per-pad Kettle slot
+// (59 -> 60) to the unreleased version-6 layout; older states load it as 0.
 constexpr Steinberg::int32 kCurrentStateVersion = 6;
 
 // Number of new globals introduced by Phase 6 (kUiModeId, kOutputBusId).
@@ -206,6 +207,11 @@ enum ParameterIds : Steinberg::Vst::ParamID
     // RangeParameter [0, 1], default 0. Buzz-follows-body depth.
     kWireCouplingId               = 326,
 
+    // ====== Fix plan T4.7: Kettle ======
+    // Selected-pad proxy for kPadKettle (per-pad offset 66). RangeParameter
+    // [0, 1], default 0. Membrane radiation damping keyed by mode order.
+    kKettleId                     = 327,
+
     // ====== Selected-pad macro and Coupling Amount proxies (MB-071) ======
     // Selected-pad proxies for kPadCouplingAmount (offset 36) and the five
     // macros kPadMacroTightness..kPadMacroComplexity (offsets 37-41). The
@@ -297,6 +303,11 @@ static_assert(kPadPanId < kPadBaseId,
 // Wire-coupling collision guard: proxy ID sits below the per-pad base.
 static_assert(kWireCouplingId < kPadBaseId,
               "Wire-coupling proxy ID must not collide with per-pad range");
+
+// Kettle collision guard: proxy ID sits below the macro proxies and the
+// per-pad base.
+static_assert(kKettleId < kCouplingAmountId && kKettleId < kPadBaseId,
+              "Kettle proxy ID must not collide with the macro proxies or the per-pad range");
 
 // Macro / Coupling Amount proxy collision guard: IDs 330..335 sit below the
 // per-pad base.

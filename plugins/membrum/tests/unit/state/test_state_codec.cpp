@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 #include <vector>
@@ -116,9 +118,24 @@ bool kitsEquivalent(const KitSnapshot& a, const KitSnapshot& b, double margin = 
 //   version 1: membrum/v0.9.0, v0.9.1      kit 52 slots, pad preset 51
 //   version 2: membrum/v0.10.1, v0.10.2    kit 56 slots, pad preset 56
 //   version 5: membrum/v0.12.0 - v0.12.5   kit 59 slots, pad preset 59
+//   version 6 (current, unreleased): 60 slots (fix plan T4.7 appended Kettle)
 // No release wrote 3 or 4 (v0.11.0 was never tagged).
-std::size_t kitSlotsOf(int32 version) { return version == 1 ? 52U : version == 2 ? 56U : 59U; }
-std::size_t padSlotsOf(int32 version) { return version == 1 ? 51U : version == 2 ? 56U : 59U; }
+std::size_t kitSlotsOf(int32 version)
+{
+    return version == 1 ? 52U : version == 2 ? 56U : version == 5 ? 59U : 60U;
+}
+std::size_t padSlotsOf(int32 version)
+{
+    return version == 1 ? 51U : version == 2 ? 56U : version == 5 ? 59U : 60U;
+}
+
+/// Slot `i` of the current layout for a pad whose version-5 slots are `v5`:
+/// slot 59 (Kettle, fix plan T4.7) did not exist and loads as 0, the value
+/// that plays the old damping law.
+double currentSlotOf(const std::array<double, 59>& v5, std::size_t i)
+{
+    return i < v5.size() ? v5[i] : 0.0;
+}
 
 /// A kit blob as it sits on the wire, any version.
 struct RawKit
@@ -393,7 +410,7 @@ void checkReleasedKitFixture(const char* fileName, int32 version)
             if (i < n && converted.count(i) == 0)
                 CHECK(gp.sound[i] == rp.sound[i]);
             else
-                CHECK(gp.sound[i] == Approx(expected[i]).margin(1e-12));
+                CHECK(gp.sound[i] == Approx(currentSlotOf(expected, i)).margin(1e-12));
         }
     }
 
@@ -547,7 +564,7 @@ TEST_CASE("state_codec: pad presets of blob versions 1 and 2 load",
             if (i < raw.size() && converted.count(i) == 0)
                 CHECK(got.sound[i] == raw[i]);
             else
-                CHECK(got.sound[i] == Approx(expected[i]).margin(1e-12));
+                CHECK(got.sound[i] == Approx(currentSlotOf(expected, i)).margin(1e-12));
         }
 
         // Body damping goes through the version-5 migration unchanged.
@@ -656,10 +673,10 @@ TEST_CASE("state_codec: per-pad preset round-trip",
     MemoryStream stream;
     REQUIRE(writePadPresetBlob(&stream, src) == kResultOk);
 
-    // Confirm the exact size: 4 (version) + 4 (exciter) + 4 (body) + 59*8 = 484.
+    // Confirm the exact size: 4 (version) + 4 (exciter) + 4 (body) + 60*8 = 492.
     int64 bytes = 0;
     stream.seek(0, IBStream::kIBSeekEnd, &bytes);
-    CHECK(bytes == 484);
+    CHECK(bytes == 492);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     PadPresetSnapshot dst;
@@ -804,4 +821,83 @@ TEST_CASE("state_codec: applyPadPresetSnapshot does NOT modify choke/bus/couplin
     // Sound fields should have been overwritten.
     CHECK(existing.material == Approx(0.5f).margin(1e-6f));
     CHECK(existing.level    == Approx(0.5f).margin(1e-6f));
+}
+
+TEST_CASE("state_codec: Kettle (slot 59) round-trips at version 6 and loads as 0 from versions 1, 2 and 5",
+          "[state_codec][migration][kettle]")
+{
+    // Fix plan T4.7 (user ruling 2026-11-25, option B): a per-pad Kettle amount
+    // appended to the version-6 sound layout. Older states never had it and
+    // load it as 0, the value that plays the damping law they played.
+    SECTION("kit blob and pad preset carry it")
+    {
+        Membrum::PadConfig cfg;
+        cfg.kettle = 0.37f;
+
+        KitSnapshot kit;
+        kit.pads[4] = toPadSnapshot(cfg);
+        CHECK(kit.pads[4].sound[59] == Approx(0.37).margin(1e-7));
+        MemoryStream stream;
+        REQUIRE(writeKitBlob(&stream, kit) == kResultOk);
+        stream.seek(0, IBStream::kIBSeekSet, nullptr);
+        KitSnapshot back;
+        REQUIRE(readKitBlob(&stream, back) == kResultOk);
+        Membrum::PadConfig loaded;
+        applyPadSnapshot(back.pads[4], loaded);
+        CHECK(loaded.kettle == 0.37f);
+
+        MemoryStream padStream;
+        REQUIRE(writePadPresetBlob(&padStream, toPadPresetSnapshot(cfg)) == kResultOk);
+        padStream.seek(0, IBStream::kIBSeekSet, nullptr);
+        PadPresetSnapshot padBack;
+        REQUIRE(readPadPresetBlob(&padStream, padBack) == kResultOk);
+        Membrum::PadConfig padLoaded;
+        applyPadPresetSnapshot(padBack, padLoaded);
+        CHECK(padLoaded.kettle == 0.37f);
+    }
+
+    SECTION("a released blob loads it as 0")
+    {
+        for (const int32 version : {1, 2, 5})
+        {
+            INFO("version " << version);
+            MemoryStream stream;
+            writeRawKit(stream, makeRawKit(version));
+            KitSnapshot dst;
+            for (auto& pad : dst.pads)
+                pad.sound[59] = 0.9;  // a read must overwrite it
+            REQUIRE(readKitBlob(&stream, dst) == kResultOk);
+            for (const auto& pad : dst.pads)
+                CHECK(pad.sound[59] == 0.0);
+
+            MemoryStream padStream;
+            writeRawPadBlob(padStream, version, 0, 0, makeRawPadSound(version));
+            PadPresetSnapshot pad;
+            pad.sound.fill(0.9);
+            REQUIRE(readPadPresetBlob(&padStream, pad) == kResultOk);
+            CHECK(pad.sound[59] == 0.0);
+        }
+    }
+
+    SECTION("the version-5 state captured before T1.22 loads every pad at Kettle 0")
+    {
+        std::ifstream in(goldenDir() / "state_v5_macros.bin", std::ios::binary);
+        REQUIRE(in.good());
+        std::vector<char> bytes((std::istreambuf_iterator<char>(in)),
+                                std::istreambuf_iterator<char>());
+        REQUIRE(bytes.size() > 4U);
+        REQUIRE(bytes[0] == 5);  // the fixture is a version-5 blob
+        MemoryStream stream;
+        stream.write(bytes.data(), static_cast<int32>(bytes.size()), nullptr);
+        stream.seek(0, IBStream::kIBSeekSet, nullptr);
+        KitSnapshot kit;
+        REQUIRE(readKitBlob(&stream, kit) == kResultOk);
+        for (std::size_t p = 0; p < kit.pads.size(); ++p)
+        {
+            INFO("pad " << p);
+            Membrum::PadConfig cfg;
+            applyPadSnapshot(kit.pads[p], cfg);
+            CHECK(cfg.kettle == 0.0f);
+        }
+    }
 }

@@ -345,7 +345,7 @@
       "scope": "Krate::DSP::SeraphisEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/seraphis_engine.h",
-      "line": 294
+      "line": 295
     },
     {
       "name": "BodyMode",
@@ -689,7 +689,7 @@
       "scope": "Krate::DSP::ModalResonatorBank",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/modal_resonator_bank.h",
-      "line": 111
+      "line": 113
     },
     {
       "name": "DCBlocker",

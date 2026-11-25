@@ -339,11 +339,33 @@ int32 versionOf(const std::vector<char>& bytes)
     return v;
 }
 
-// The fixture's own fields, read without a migration (its version patched to
-// the current one).
-Membrum::State::KitSnapshot rawSnapshot(std::vector<char> bytes)
+// A version-5 kit blob in the current layout: fix plan T4.7 appended sound slot
+// 59 (Kettle) to version 6, so 8 zero bytes (Kettle 0, what a version-5 pad
+// plays) go after each pad's 59 slots; the version is patched to the current one.
+std::vector<char> v5AsCurrentLayout(const std::vector<char>& v5)
 {
-    setVersion(bytes, Membrum::State::kBlobVersion);
+    constexpr std::ptrdiff_t kHeader = 12;
+    constexpr std::ptrdiff_t kSlotBytes = 8 + 59 * 8;    // exciter, body, 59 slots
+    constexpr std::ptrdiff_t kPadBytes = kSlotBytes + 2;  // + choke, bus
+    REQUIRE(static_cast<std::ptrdiff_t>(v5.size()) >= kHeader + Membrum::kNumPads * kPadBytes);
+    std::vector<char> out(v5.begin(), v5.begin() + kHeader);
+    for (std::ptrdiff_t p = 0; p < Membrum::kNumPads; ++p)
+    {
+        const auto pad = v5.begin() + kHeader + p * kPadBytes;
+        out.insert(out.end(), pad, pad + kSlotBytes);
+        out.insert(out.end(), 8, '\0');  // slot 59: Kettle 0
+        out.insert(out.end(), pad + kSlotBytes, pad + kPadBytes);
+    }
+    out.insert(out.end(), v5.begin() + kHeader + Membrum::kNumPads * kPadBytes, v5.end());
+    setVersion(out, Membrum::State::kBlobVersion);
+    return out;
+}
+
+// The fixture's own fields, read without a migration (in the current layout,
+// see v5AsCurrentLayout).
+Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
+{
+    std::vector<char> bytes = v5AsCurrentLayout(v5);
     MemoryStream stream;
     stream.write(bytes.data(), static_cast<int32>(bytes.size()), nullptr);
     stream.seek(0, IBStream::kIBSeekSet, nullptr);

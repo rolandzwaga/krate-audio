@@ -180,6 +180,12 @@ enum PadParamOffset : std::uint8_t  // NOLINT(cppcoreguidelines-use-enum-class)
     // envelope. Default 0 (independent buzz) preserves current behaviour.
     kPadWireCoupling          = 65,
     kPadActiveParamCountV12   = 66,  // offsets 0-65 are active after wire-coupling
+
+    // Fix plan T4.7 (MB-252): Kettle, the amount of the Membrane's radiation
+    // damping keyed by mode order (membrane_modes.h kMembraneRadiationWeight).
+    // Default 0 keeps every existing pad's damping law unchanged.
+    kPadKettle                = 66,
+    kPadActiveParamCountV13   = 67,  // offsets 0-66 are active after Kettle
 };
 
 /// Normalised Mode Stretch at the physical (neutral) stretch of 1.0 on the
@@ -321,6 +327,12 @@ struct PadConfig
     float airLoading           = 0.6f;
     float modeScatter          = 0.0f;
 
+    // Fix plan T4.7 (MB-252): Kettle amount [0, 1] of the Membrane's radiation
+    // damping keyed by mode order: the (0,n) modes damp fastest, the (m,1)
+    // family rings longer (Fletcher & Rossing 1998, §18.7, Table 18.4). 0 (the
+    // default) leaves the b1 + b3 f^2 law alone; Membrane bodies only.
+    float kettle               = 0.0f;
+
     // Phase 8D: head <-> shell coupling. Secondary bank is disabled by
     // default so sentinel-rendered audio stays unchanged until a preset
     // or user turns it on.
@@ -389,7 +401,7 @@ struct PadConfig
     if (padIdx >= kNumPads)
         return -1;
     const int offset = relative % kPadParamStride;
-    if (offset >= kPadActiveParamCountV12)
+    if (offset >= kPadActiveParamCountV13)
         return -1;  // reserved range
     return offset;
 }

@@ -9,7 +9,7 @@
 // helpers to eliminate the previous 4-6x duplication of the pad-sound-
 // parameter serialisation block.
 //
-// Current version: 6 (kBlobVersion). PadSnapshot::sound carries 59 slots.
+// Current version: 6 (kBlobVersion). PadSnapshot::sound carries 60 slots.
 // Released builds wrote 1 (v0.9.0, v0.9.1; 52 slots), 2 (v0.10.1, v0.10.2;
 // 56 slots) and 5 (v0.12.0 - v0.12.5; 59 slots); all three are read and mapped
 // into the current meaning. 3 and 4 were never released and are rejected.
@@ -58,7 +58,8 @@ struct PadSnapshot
     // index 56       -> offset 64     (pan)                   [M-9]
     // index 57       -> noiseLayerGain (per-pad wire-buzz level) [snare-body fix]
     // index 58       -> wireCoupling (buzz-follows-body depth)   [wire-coupling]
-    std::array<double, 59> sound{};
+    // index 59       -> offset 66     (kettle)                [fix plan T4.7]
+    std::array<double, 60> sound{};
 
     std::uint8_t chokeGroup{0};       ///< Authoritative (uint8) on load.
     std::uint8_t outputBus{0};        ///< Authoritative (uint8) on load.
@@ -98,7 +99,7 @@ struct PadPresetSnapshot
 {
     ExciterType   exciterType{};
     BodyModelType bodyModel{};
-    std::array<double, 59> sound{}; ///< Same layout as PadSnapshot::sound (M-9: index 56 = pan; index 57 = noiseLayerGain; index 58 = wireCoupling). Indices 28-29 (chokeGroup/outputBus float64) and index 51 (kit-level enabled flag) are written but ignored on load -- per-pad presets must not carry routing or per-pad-mute data.
+    std::array<double, 60> sound{}; ///< Same layout as PadSnapshot::sound (M-9: index 56 = pan; index 57 = noiseLayerGain; index 58 = wireCoupling; index 59 = kettle). Indices 28-29 (chokeGroup/outputBus float64) and index 51 (kit-level enabled flag) are written but ignored on load -- per-pad presets must not carry routing or per-pad-mute data.
 };
 
 // ============================================================================
@@ -128,6 +129,9 @@ struct PadPresetSnapshot
 //      them absolute (b1 = 0.2 + n * 49.8 s^-1, b3 = n * 1e-3 s, -1 = derive),
 //      so readKitBlob and readPadPresetBlob re-encode a version-5 blob's two
 //      slots against the fields the pad played.
+//      Fix plan T4.7 appended slot 59 (Kettle, the Membrane's radiation
+//      damping amount) to this unreleased layout: 60 slots. A version-1, -2
+//      or -5 blob loads it as 0, the value that plays the old damping law.
 // ============================================================================
 
 constexpr Steinberg::int32 kBlobVersion    = 6;
@@ -142,7 +146,7 @@ constexpr Steinberg::int32 kPadBlobVersion = 6;
 //   Per pad (32 times):
 //     [int32 exciterType]
 //     [int32 bodyModel]
-//     [59 x float64 sound (see PadSnapshot); 52 in version 1, 56 in 2]
+//     [60 x float64 sound (see PadSnapshot); 52 in version 1, 56 in 2, 59 in 5]
 //     [uint8 chokeGroup]
 //     [uint8 outputBus]
 //   [int32 selectedPadIndex]
@@ -174,8 +178,8 @@ Steinberg::tresult readKitBlob(Steinberg::IBStream* stream,
 //   [int32 version == kPadBlobVersion; 1, 2 or 5 on read]
 //   [int32 exciterType]
 //   [int32 bodyModel]
-//   [59 x float64 sound; 51 in version 1, 56 in 2]
-// Total: 484 bytes (12 + 8 x the slot count in versions 1 and 2). A rejected
+//   [60 x float64 sound; 51 in version 1, 56 in 2, 59 in 5]
+// Total: 492 bytes (12 + 8 x the slot count in older versions). A rejected
 // or short blob leaves `pad` as it was.
 // ============================================================================
 

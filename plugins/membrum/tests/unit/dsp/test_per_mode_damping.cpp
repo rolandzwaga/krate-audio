@@ -21,7 +21,9 @@
 
 #include "dsp/bodies/membrane_mapper.h"
 #include "dsp/drum_voice.h"
+#include "dsp/membrane_modes.h"
 #include "dsp/pad_config.h"
+#include "dsp/pad_config_apply.h"
 #include "dsp/voice_common_params.h"
 #include "controller/controller.h"
 #include "plugin_ids.h"
@@ -764,4 +766,212 @@ TEST_CASE("Phase 8A.5: b3 sweep produces audible energy change",
     // peak + decay combined -- it relaxed from ~0.49 to ~0.51 (-5.8 dB), still
     // far beyond the documented ">3 dB" (ratio < 0.707) perceptual contract.
     CHECK(totalRatio < 0.55);
+}
+
+// ==============================================================================
+// Membrum audit fix plan T4.7 (MB-252, MB-217): membrane radiation damping keyed
+// by mode order, scaled by the per-pad Kettle amount (user ruling 2026-11-25,
+// option B). The default tom's b3 (MB-255) moved to T5.8.
+// ==============================================================================
+namespace {
+
+/// T60 (s) of a mode whose per-sample radius is R at sample rate fs.
+double t60FromRadius(float radius, double fs)
+{
+    return 6.9078 / (-std::log(static_cast<double>(radius)) * fs);
+}
+
+/// A bare Membrane voice (Impulse, no scatter) struck once at 48 kHz.
+void strikeMembrane(Membrum::DrumVoice& v, float material, float size, float decay,
+                    float airLoading, float kettle)
+{
+    v.prepare(48000.0, 0u);
+    v.setMaterial(material);
+    v.setSize(size);
+    v.setDecay(decay);
+    v.setStrikePosition(0.3f);
+    v.setLevel(0.8f);
+    v.setExciterType(Membrum::ExciterType::Impulse);
+    v.setBodyModel(Membrum::BodyModelType::Membrane);
+    v.setAirLoading(airLoading);
+    v.setKettle(kettle);
+    v.setModeScatter(0.0f);
+    v.noteOn(1.0f);
+}
+
+/// Every installed mode's radius target is exp(-(b1 + b3 f^2 + e_k) / fs) with
+/// e_k = kettle * kMembraneRadiationRate11 * kMembraneRadiationWeight[k].
+void checkRadiiFollowLaw(Krate::DSP::ModalResonatorBank& bank, float kettle, double fs)
+{
+    const auto law = bank.getDampingLaw();
+    REQUIRE(bank.getNumModes() == 48);
+    for (int k = 0; k < bank.getNumModes(); ++k)
+    {
+        const double f = bank.getModeFrequency(k);
+        if (f <= 0.0)
+            continue;
+        const double extra = static_cast<double>(kettle) * Membrum::kMembraneRadiationRate11
+                             * Membrum::kMembraneRadiationWeight[static_cast<std::size_t>(k)];
+        const double expected = std::exp(
+            -(static_cast<double>(law.b1) + static_cast<double>(law.b3) * f * f + extra) / fs);
+        INFO("mode " << k << " f " << f << " kettle " << kettle);
+        CHECK(bank.getRadiusTargets()[k] == Approx(expected).epsilon(1e-6));
+    }
+}
+
+} // namespace
+
+TEST_CASE("Phase 8C: Kettle adds a mode-order radiation term (F&R Table 18.4)",
+          "[phase8c][drum_voice][damping][radiation][kettle]")
+{
+    using Membrum::DrumVoice;
+    constexpr double kFs = 48000.0;
+    // Mode index -> (m,n): 0 (0,1), 1 (1,1), 2 (2,1), 3 (0,2).
+
+    SECTION("Kettle 1")
+    {
+        DrumVoice v;
+        // Material 1: the legacy law's b3 is 0, so only b1 and the new term
+        // remain. Air Loading at PadConfig's default 0.6.
+        strikeMembrane(v, 1.0f, 0.5f, 0.5f, 0.6f, 1.0f);
+        const auto& bank = v.getBodyBankForTest().getSharedBank();
+        const double t01 = t60FromRadius(bank.getRadiusTargets()[0], kFs);
+        const double t11 = t60FromRadius(bank.getRadiusTargets()[1], kFs);
+        const double t21 = t60FromRadius(bank.getRadiusTargets()[2], kFs);
+        const double t02 = t60FromRadius(bank.getRadiusTargets()[3], kFs);
+        INFO("T60 (0,1) " << t01 << " s, (1,1) " << t11 << " s, (2,1) " << t21
+             << " s, (0,2) " << t02 << " s; (1,1)/(0,1) " << t11 / t01
+             << ", (2,1)/(1,1) " << t21 / t11 << ", (0,2)/(1,1) " << t02 / t11);
+        CHECK(t11 > 2.0 * t01);
+        CHECK(t21 >= t11);
+        CHECK(t02 < t11);
+    }
+
+    SECTION("Kettle 0 keeps the plain law, at any Air Loading")
+    {
+        for (const float air : {0.0f, 0.6f, 1.0f})
+        {
+            DrumVoice v;
+            strikeMembrane(v, 1.0f, 0.5f, 0.5f, air, 0.0f);
+            checkRadiiFollowLaw(v.getBodyBankForTest().getSharedBank(), 0.0f, kFs);
+        }
+    }
+
+    SECTION("calibration: T60(1,1)/T60(0,1) = 5.75 on the Table 18.4 drum")
+    {
+        // Fletcher & Rossing 1998 Table 18.4 (26-in timpani with kettle,
+        // after Christian et al. 1984): (01) 0.4 s, (11) 2.3 s -> 5.75.
+        // Material 1, Decay 1, Size 0.74 ((1,1) ~ 145 Hz at Air Loading 1), Kettle 1.
+        DrumVoice v;
+        strikeMembrane(v, 1.0f, 0.74f, 1.0f, 1.0f, 1.0f);
+        const auto& bank = v.getBodyBankForTest().getSharedBank();
+        const double t01 = t60FromRadius(bank.getRadiusTargets()[0], kFs);
+        const double t11 = t60FromRadius(bank.getRadiusTargets()[1], kFs);
+        INFO("(1,1) " << bank.getModeFrequency(1) << " Hz; T60 (0,1) " << t01
+             << " s, (1,1) " << t11 << " s, ratio " << t11 / t01);
+        CHECK(t11 / t01 == Approx(5.75).epsilon(0.02));
+    }
+
+    SECTION("weights match Packer 1993 Table 6.1 (Christian et al. 1984)")
+    {
+        // Radiation-only T60 (s), 64-cm drum, 5360 N/m, typed from the source;
+        // weight g = T60(1,1) / T60(m,n).
+        struct Row { int index; const char* mode; double t60; };
+        constexpr Row kRows[] = {
+            {0, "(0,1)", 0.06}, {1, "(1,1)", 0.8}, {2, "(2,1)", 1.8}, {4, "(3,1)", 4.6},
+            {6, "(4,1)", 10.5}, {9, "(5,1)", 16.2}, {3, "(0,2)", 0.2}, {8, "(0,3)", 0.1},
+            {5, "(1,2)", 0.2}, {7, "(2,2)", 0.8},
+        };
+        for (const auto& row : kRows)
+        {
+            const auto i = static_cast<std::size_t>(row.index);
+            INFO(row.mode << " index " << row.index);
+            CHECK(Membrum::kMembraneBesselOrder[i] == row.mode[1] - '0');
+            CHECK(Membrum::kMembraneBesselRadial[i] == row.mode[3] - '0');
+            CHECK(Membrum::kMembraneRadiationWeight[i] == Approx(0.8 / row.t60).epsilon(1e-3));
+        }
+    }
+}
+
+TEST_CASE("Kettle reaches the bank through the pad config and rides every retune",
+          "[drum_voice][damping][radiation][kettle]")
+{
+    // Fix plan T4.7: PadConfig::kettle -> applyPadConfigToVoice -> the
+    // Membrane mapper, and the term stays on the bank when the pitch envelope
+    // retunes the modes (DrumVoice::pushModes) and on a live edit.
+    constexpr double kFs = 48000.0;
+    Membrum::PadConfig cfg{};
+    cfg.material = 1.0f;
+    cfg.kettle = 0.5f;
+    cfg.tsPitchEnvStart = 0.6f;  // 20 * 100^0.6 = 318 Hz
+    cfg.tsPitchEnvEnd = 0.3f;    // 80 Hz
+    cfg.tsPitchEnvTime = 0.4f;   // 200 ms
+
+    Membrum::DrumVoice v;
+    v.prepare(kFs, 0u);
+    Membrum::applyPadConfigToVoice(v, cfg);
+    v.noteOn(1.0f);
+    auto& bank = v.getBodyBankForTest().getSharedBank();
+
+    SECTION("at note-on")
+    {
+        checkRadiiFollowLaw(bank, 0.5f, kFs);
+    }
+
+    SECTION("after the pitch envelope has retuned the modes")
+    {
+        const float f0AtNoteOn = bank.getModeFrequency(0);
+        std::vector<float> out(4800, 0.0f);
+        v.processBlock(out.data(), static_cast<int>(out.size()));
+        INFO("(0,1) " << f0AtNoteOn << " Hz at note-on, " << bank.getModeFrequency(0)
+             << " Hz after 100 ms");
+        REQUIRE(bank.getModeFrequency(0) < 0.9f * f0AtNoteOn);  // a retune happened
+        checkRadiiFollowLaw(bank, 0.5f, kFs);
+    }
+
+    SECTION("a live Kettle edit while the voice rings")
+    {
+        v.setKettle(1.0f);
+        checkRadiiFollowLaw(bank, 1.0f, kFs);
+        v.setKettle(0.0f);
+        checkRadiiFollowLaw(bank, 0.0f, kFs);
+    }
+}
+
+TEST_CASE("Kettle: per-pad field, proxy and per-pad parameter are wired",
+          "[voice_pool][controller][wiring][kettle]")
+{
+    // Fix plan T4.7: setPadConfigField(kPadKettle) stores the pad's Kettle;
+    // the controller registers the Kettle proxy (kKettleId) and pad 0's
+    // per-pad Kettle parameter, both defaulting to 0 (the plain damping law).
+    Membrum::VoicePool pool;
+    pool.prepare(44100.0, 256);
+    pool.setMaxPolyphony(4);
+    CHECK(pool.padConfig(3).kettle == 0.0f);
+    pool.setPadConfigField(3, Membrum::kPadKettle, 0.7f);
+    CHECK(pool.padConfig(3).kettle == Approx(0.7f).margin(1e-6f));
+    CHECK(Membrum::padOffsetFromParamId(Membrum::padParamId(3, Membrum::kPadKettle))
+          == Membrum::kPadKettle);
+
+    Membrum::Controller ctl;
+    REQUIRE(ctl.initialize(nullptr) == Steinberg::kResultOk);
+    bool proxyFound = false;
+    bool perPadFound = false;
+    const auto perPadId = static_cast<Steinberg::Vst::ParamID>(
+        Membrum::padParamId(0, Membrum::kPadKettle));
+    const Steinberg::int32 n = ctl.getParameterCount();
+    for (Steinberg::int32 i = 0; i < n; ++i)
+    {
+        Steinberg::Vst::ParameterInfo pi{};
+        REQUIRE(ctl.getParameterInfo(i, pi) == Steinberg::kResultOk);
+        if (pi.id == Membrum::kKettleId || pi.id == perPadId)
+        {
+            CHECK(pi.defaultNormalizedValue == 0.0);
+            proxyFound = proxyFound || pi.id == Membrum::kKettleId;
+            perPadFound = perPadFound || pi.id == perPadId;
+        }
+    }
+    CHECK(proxyFound);
+    CHECK(perPadFound);
+    ctl.terminate();
 }

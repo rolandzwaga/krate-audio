@@ -162,7 +162,7 @@ TEST_CASE("Factory kit presets: every .vstpreset under resources/ parses as a "
 // macro positions, and every kit plays what it played before macros became
 // offsets. golden/factory_kit_fields_v5.bin holds, per kit (the order below)
 // and per pad, the 59 sound slots, couplingAmount and the five macros (float32)
-// as the version-5 kits loaded before T1.22.
+// as the version-5 kits loaded before T1.22 (T4.7's slot 59, Kettle, is 0).
 // ------------------------------------------------------------------------------
 namespace {
 
@@ -299,7 +299,15 @@ TEST_CASE("Factory kit presets: stored macros reach the sound and every kit play
                 }
             }
 
-            for (std::size_t i = 0; i < played.sound.size(); ++i)
+            // The fixture holds the 59 version-5 slots; slot 59 (Kettle, fix
+            // plan T4.7) did not exist and every factory pad keeps it at 0.
+            constexpr std::size_t kFixtureSoundSlots = 59;
+            if (played.sound[kFixtureSoundSlots] != 0.0)
+            {
+                ++mismatches;
+                UNSCOPED_INFO("pad " << p << " Kettle " << played.sound[kFixtureSoundSlots]);
+            }
+            for (std::size_t i = 0; i < kFixtureSoundSlots; ++i)
             {
                 if (i == 42 || i == 43)
                     continue;

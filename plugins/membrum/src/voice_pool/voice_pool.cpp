@@ -694,6 +694,8 @@ void VoicePool::setPadConfigField(int padIndex, int offset, float normalizedValu
     // Phase 8C: air-loading + per-mode scatter.
     case kPadAirLoading:           cfg.airLoading  = normalizedValue; break;
     case kPadModeScatter:          cfg.modeScatter = normalizedValue; break;
+    // Fix plan T4.7: Membrane radiation damping amount.
+    case kPadKettle:               cfg.kettle      = normalizedValue; break;
     // Phase 8D: head <-> shell coupling.
     case kPadCouplingStrength:     cfg.couplingStrength  = normalizedValue; break;
     case kPadSecondaryEnabled:     cfg.secondaryEnabled  = normalizedValue; break;

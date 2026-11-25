@@ -64,6 +64,15 @@ void writeT(IBStreamer& s, const T& src) noexcept
 /// The released version whose kit fields hold what a pad played.
 constexpr int32 kBakedMacroBlobVersion = 5;
 
+/// One pad's sound slots (the same layout in kit and pad-preset blobs).
+using SoundSlots = decltype(PadSnapshot::sound);
+static_assert(std::is_same_v<SoundSlots, decltype(PadPresetSnapshot::sound)>,
+              "kit and pad-preset blobs share the sound-slot layout");
+
+/// Sound slots a version-5 blob carries: the current layout before fix plan
+/// T4.7 appended slot 59 (Kettle).
+constexpr std::size_t kV5SoundSlots = 59;
+
 /// Sound slots per pad that a kit blob of `version` carries, or 0 for a version
 /// no release wrote (rejected). Released builds wrote 1 (v0.9.0, v0.9.1), 2
 /// (v0.10.1, v0.10.2) and 5 (v0.12.0 - v0.12.5); fix plan T2.8.
@@ -73,8 +82,8 @@ constexpr int32 kBakedMacroBlobVersion = 5;
     {
     case 1:                      return 52;  // through the Phase 8F enabled flag
     case 2:                      return 56;  // + the Phase 10 pitch-envelope knee
-    case kBakedMacroBlobVersion:
-    case kBlobVersion:           return std::tuple_size_v<decltype(PadSnapshot::sound)>;
+    case kBakedMacroBlobVersion: return kV5SoundSlots;  // + pan, wire gain, wire coupling
+    case kBlobVersion:           return std::tuple_size_v<SoundSlots>;
     default:                     return 0;
     }
 }
@@ -87,24 +96,19 @@ constexpr int32 kBakedMacroBlobVersion = 5;
     {
     case 1:                      return 51;
     case 2:                      return 56;
-    case kBakedMacroBlobVersion:
-    case kPadBlobVersion:        return std::tuple_size_v<decltype(PadPresetSnapshot::sound)>;
+    case kBakedMacroBlobVersion: return kV5SoundSlots;
+    case kPadBlobVersion:        return std::tuple_size_v<SoundSlots>;
     default:                     return 0;
     }
 }
 
-/// Fix plan T2.8: maps a version-1 or version-2 pad's sound slots (`stored` of
-/// them read) onto the version-5 meaning, so the version-5 migration below
-/// then runs as for a v0.12 blob. The slots a version did not carry get the
-/// value that makes this engine do what the old build did, and the slots whose
-/// meaning changed since are converted to keep the plain value the old build
-/// used. Engine changes that alter how an unchanged value sounds are not
-/// migrated.
-void legacySoundToV5(std::array<double, 59>& sound, std::size_t stored, int32 version) noexcept
+/// The slots an older blob did not carry (`stored` of them were read) get the
+/// value that makes this engine do what the old build did: PadConfig's
+/// neutral value of each field added since version 1.
+void fillUnstoredSlots(SoundSlots& sound, std::size_t stored) noexcept
 {
-    // Slots 51-58 by index - 51, PadConfig's neutral values of the fields
-    // added after version 1.
-    constexpr std::array<double, 8> kAddedSlots{
+    // Slots 51-59 by index - 51.
+    constexpr std::array<double, 9> kAddedSlots{
         1.0,  // 51 enabled (a version-1 pad preset did not carry it)
         0.0,  // 52 pitch-envelope knee off: one segment, as before Phase 10
         0.5,  // 53 mid pitch (unused with the knee off)
@@ -113,10 +117,22 @@ void legacySoundToV5(std::array<double, 59>& sound, std::size_t stored, int32 ve
         0.5,  // 56 pan centre: the old mono duplication
         1.0,  // 57 noiseLayerGain: no multiplier existed
         0.0,  // 58 wireCoupling 0: independent buzz (legacy)
+        0.0,  // 59 kettle 0: the plain damping law (fix plan T4.7)
     };
+    static_assert(51 + kAddedSlots.size() == std::tuple_size_v<SoundSlots>,
+                  "every slot added after version 1 has its old-build value");
     for (std::size_t i = stored; i < sound.size(); ++i)
         sound[i] = kAddedSlots[i - 51];
+}
 
+/// Fix plan T2.8: maps a version-1 or version-2 pad's sound slots onto the
+/// version-5 meaning, so the version-5 migration below then runs as for a
+/// v0.12 blob (fillUnstoredSlots has given the slots it lacked their old-build
+/// values). The slots whose meaning changed since are converted to keep the
+/// plain value the old build used. Engine changes that alter how an unchanged
+/// value sounds are not migrated.
+void legacySoundToV5(SoundSlots& sound, int32 version) noexcept
+{
     if (version == 1)
     {
         // v0.9.x read the pitch-envelope curve as Exponential (< 0.5) or
@@ -170,7 +186,7 @@ void baseFieldsFromBakedMacros(PadSnapshot& pad) noexcept
 /// version 6 stores them relative to the pad's derived law (fix plan T1.23).
 /// Re-encode slots 42 / 43 against `played`, the config the pad played, so it
 /// keeps its sound.
-void bodyDampingFromAbsolute(std::array<double, 59>& sound, const PadConfig& played) noexcept
+void bodyDampingFromAbsolute(SoundSlots& sound, const PadConfig& played) noexcept
 {
     const auto norms = Bodies::encodeLegacyBodyDamping(played, sound[42], sound[43]);
     sound[42] = static_cast<double>(norms.b1);
@@ -190,7 +206,7 @@ constexpr KitSnapshot kKitDefaults{};
 /// Replaces every non-finite sound slot with that slot's PadConfig default.
 /// `absoluteBodyDamping` (a version-5 blob): slots 42 / 43 held absolute body
 /// damping, where a negative value meant "derive", the default.
-void sanitiseSoundSlots(std::array<double, 59>& sound, bool absoluteBodyDamping) noexcept
+void sanitiseSoundSlots(SoundSlots& sound, bool absoluteBodyDamping) noexcept
 {
     constexpr double kLegacyDerive = -1.0;
     const PadSnapshot defaults = toPadSnapshot(PadConfig{});
@@ -300,6 +316,8 @@ PadSnapshot toPadSnapshot(const PadConfig& cfg) noexcept
     snap.sound[57] = static_cast<double>(cfg.noiseLayerGain);
     // Wire coupling: buzz-follows-body depth.
     snap.sound[58] = static_cast<double>(cfg.wireCoupling);
+    // Fix plan T4.7: Membrane radiation damping amount (offset 66).
+    snap.sound[59] = static_cast<double>(cfg.kettle);
 
     snap.chokeGroup     = cfg.chokeGroup;
     snap.outputBus      = cfg.outputBus;
@@ -387,8 +405,10 @@ void applyPadSnapshot(const PadSnapshot& snap, PadConfig& cfg) noexcept
     cfg.noiseLayerGain        = std::clamp(static_cast<float>(snap.sound[57]), 0.1f, 16.0f);
     // Wire coupling: buzz-follows-body depth.
     cfg.wireCoupling          = std::clamp(static_cast<float>(snap.sound[58]), 0.0f, 1.0f);
+    // Fix plan T4.7: Membrane radiation damping amount.
+    cfg.kettle                = unitSlot(snap.sound[59]);
 
-    cfg.chokeGroup      = (snap.chokeGroup > 8U) ? std::uint8_t{0} : snap.chokeGroup;
+    cfg.chokeGroup      =(snap.chokeGroup > 8U) ? std::uint8_t{0} : snap.chokeGroup;
     cfg.outputBus       = (snap.outputBus > 15U) ? std::uint8_t{0} : snap.outputBus;
     cfg.couplingAmount  = std::clamp(static_cast<float>(snap.couplingAmount), 0.0f, 1.0f);
     cfg.macroTightness  = std::clamp(static_cast<float>(snap.macros[0]), 0.0f, 1.0f);
@@ -409,7 +429,7 @@ PadPresetSnapshot toPadPresetSnapshot(const PadConfig& cfg) noexcept
     // flag, so loading a preset onto a pad never silently flips its
     // enable state.
     const PadSnapshot full = toPadSnapshot(cfg);
-    // PadPresetSnapshot::sound mirrors PadSnapshot::sound exactly (both 59
+    // PadPresetSnapshot::sound mirrors PadSnapshot::sound exactly (both 60
     // slots); indices 28-29 (choke/bus float64 mirrors), 51 (kit-level
     // enabled flag) and 56 (pan -- positioning, not sound character) are
     // written but ignored on load -- see applyPadPresetSnapshot below.
@@ -470,6 +490,8 @@ void applyPadPresetSnapshot(const PadPresetSnapshot& snap, PadConfig& cfg) noexc
     cfg.noiseLayerGain       = std::clamp(static_cast<float>(snap.sound[57]), 0.1f, 16.0f);
     // Wire coupling: preset carries buzz-follows-body depth (sound character).
     cfg.wireCoupling         = std::clamp(static_cast<float>(snap.sound[58]), 0.0f, 1.0f);
+    // Fix plan T4.7: Kettle is sound character; a pad preset carries it.
+    cfg.kettle               = unitSlot(snap.sound[59]);
     // Phase 8A: body damping b1 / b3, relative to the derived law (fix plan
     // T1.23; a version-5 preset's absolute values were mapped by
     // readPadPresetBlob).
@@ -602,7 +624,9 @@ tresult readKitBlobInto(IBStream* stream, KitSnapshot& kit)
                 return kResultFalse;
         }
         if (storedSlots < pad.sound.size())
-            legacySoundToV5(pad.sound, storedSlots, version);
+            fillUnstoredSlots(pad.sound, storedSlots);
+        if (storedSlots < kV5SoundSlots)
+            legacySoundToV5(pad.sound, version);
         sanitiseSoundSlots(pad.sound, released);
         if (!readT(streamer, pad.chokeGroup)) return kResultFalse;
         if (!readT(streamer, pad.outputBus))  return kResultFalse;
@@ -759,7 +783,9 @@ tresult readPadPresetBlob(IBStream* stream, PadPresetSnapshot& pad)
             return kResultFalse;
     }
     if (storedSlots < read.sound.size())
-        legacySoundToV5(read.sound, storedSlots, version);
+        fillUnstoredSlots(read.sound, storedSlots);
+    if (storedSlots < kV5SoundSlots)
+        legacySoundToV5(read.sound, version);
     sanitiseSoundSlots(read.sound, released);
 
     // Released versions held absolute body damping values. A pad preset

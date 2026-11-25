@@ -394,6 +394,7 @@ bool formatByPadOffset(int offset,
     case kPadNoiseLayerMix:
     case kPadClickLayerMix:
     case kPadAirLoading:
+    case kPadKettle:
     case kPadModeScatter:
     case kPadCouplingStrength:
     case kPadSecondarySize:
@@ -483,6 +484,7 @@ Steinberg::tresult PLUGIN_API Controller::getParamStringByValue(
     case kNoiseLayerMixId:
     case kClickLayerMixId:
     case kAirLoadingId:
+    case kKettleId:
     case kModeScatterId:
     case kCouplingStrengthId:
     case kSecondarySizeId:

@@ -314,6 +314,7 @@ public:
         params_.bodyDampingB3 = bodyDampingB3_;
         params_.airLoading    = airLoading_;
         params_.modeScatter   = modeScatter_;
+        params_.kettle        = kettle_;
         // Phase 5: cap NoiseBody modes on the FeedbackExciter slow path (which
         // pays per-sample coefficient smoothing) so the dense 64-mode crash
         // cloud doesn't blow the CPU budget on that one costly combination.
@@ -1266,6 +1267,15 @@ public:
             updateModalParameters();
     }
 
+    /// Fix plan T4.7 (MB-252): Kettle amount [0, 1] of the Membrane's
+    /// radiation damping keyed by mode order (0 = the plain damping law).
+    void setKettle(float v) noexcept
+    {
+        kettle_ = std::clamp(v, 0.0f, 1.0f);
+        if (active_)
+            updateModalParameters();
+    }
+
     // ------------------------------------------------------------------
     // Phase 8D setters (head <-> shell coupling)
     // ------------------------------------------------------------------
@@ -1561,7 +1571,7 @@ private:
         const StrikeNormKey key{
             .body = body, .exciter = exciter, .material = p.material, .size = p.size, .decay = p.decay, .strikePos = p.strikePos, .modeStretch = p.modeStretch,
             .decaySkew = p.decaySkew, .airLoading = p.airLoading, .modeScatter = p.modeScatter,
-            .b1 = p.bodyDampingB1, .b3 = p.bodyDampingB3,
+            .b1 = p.bodyDampingB1, .b3 = p.bodyDampingB3, .kettle = p.kettle,
             .clickMix = clickLayerParams_.mix, .clickContact = clickLayerParams_.contactMs,
             .clickBright = clickLayerParams_.brightness,
             .noiseBurstContact = exciterBank_.getPendingNoiseBurstContactNorm(),
@@ -1784,6 +1794,7 @@ private:
         p.bodyDampingB3 = bodyDampingB3_;
         p.airLoading    = airLoading_;
         p.modeScatter   = modeScatter_;
+        p.kettle        = kettle_;
         // Keep the Feedback slow-path mode cap consistent on live re-maps
         // (material-morph / pitch-env refresh) so mode count never jumps
         // mid-note (Phase 5).
@@ -2081,7 +2092,9 @@ private:
             n,
             cachedMapperResult_.damping,
             cachedMapperResult_.stretch,
-            cachedMapperResult_.scatter);
+            cachedMapperResult_.scatter,
+            // T4.7: the Membrane's radiation term rides every retune.
+            cachedMapperResult_.extraDecayRateOrNull());
         sharedBank.snapCoefficients();
     }
 
@@ -2165,6 +2178,7 @@ private:
         float material = 0.0f, size = 0.0f, decay = 0.0f, strikePos = 0.0f;
         float modeStretch = 0.0f, decaySkew = 0.0f, airLoading = 0.0f;
         float modeScatter = 0.0f, b1 = 0.0f, b3 = 0.0f;
+        float kettle = 0.0f;  // T4.7: the radiation term changes the decay
         // Fix D: excitation-shaping params that change the probed strike peak.
         float clickMix = 0.0f, clickContact = 0.0f, clickBright = 0.0f;
         float noiseBurstContact = 0.0f;
@@ -2208,6 +2222,8 @@ private:
     // Phase 8C: air-loading + per-mode scatter.
     float airLoading_  = 0.0f;
     float modeScatter_ = 0.0f;
+    // Fix plan T4.7: Membrane radiation-damping amount.
+    float kettle_      = 0.0f;
 
     // Phase 8D: head <-> shell coupling.
     float couplingStrength_   = 0.0f;

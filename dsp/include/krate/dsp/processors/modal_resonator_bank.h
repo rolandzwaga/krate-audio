@@ -104,7 +104,9 @@ public:
                   "the padded mode count must never index past the state arrays");
 
     /// Direct per-mode damping-law coefficients.
-    /// R_k = exp(-(b1 + b3 * f_k^2) / sampleRate).
+    /// R_k = exp(-(b1 + b3 * f_k^2 + e_k) / sampleRate), where e_k is the
+    /// optional per-mode extra decay rate (s^-1, non-negative) a caller passes
+    /// to the `setModes` / `updateModes` overloads that take one (0 otherwise).
     /// Phase 8: exposed as first-class params so presets can dial in
     /// material character (wood vs metal vs glass vs plastic) independent
     /// of the decayTime/brightness convenience pair.
@@ -269,6 +271,27 @@ public:
         float scatter
     ) noexcept
     {
+        setModes(frequencies, amplitudes, numPartials, damping, stretch, scatter,
+                 nullptr);
+    }
+
+    /// Configure all modes with an explicit damping law plus an optional
+    /// per-mode extra decay rate: R_k = exp(-(b1 + b3*f_k^2 + e_k)/sampleRate),
+    /// e_k = max(extraDecayRate[k], 0) in s^-1 (a mode-dependent loss the
+    /// b1 + b3*f^2 law cannot express, e.g. a membrane's radiation damping).
+    /// `extraDecayRate` holds `numPartials` values; nullptr means e_k = 0, the
+    /// same law as the overload without it. The rates are kept by
+    /// `updateDampingLaw` until the next `setModes` / `updateModes`.
+    void setModes(
+        const float* frequencies,
+        const float* amplitudes,
+        int numPartials,
+        DampingLaw damping,
+        float stretch,
+        float scatter,
+        const float* extraDecayRate
+    ) noexcept
+    {
         // Clear filter states on note-on (FR-018)
         std::memset(sinState_, 0, sizeof(sinState_));
         std::memset(cosState_, 0, sizeof(cosState_));
@@ -276,7 +299,8 @@ public:
         previousEnvelope_ = 0.0f;
         releaseRate_ = 0.0f;  // a note-on ends any release
         computeModeCoefficients(frequencies, amplitudes, numPartials,
-                                damping.b1, damping.b3, stretch, scatter, true);
+                                damping.b1, damping.b3, stretch, scatter, true,
+                                extraDecayRate);
     }
 
     /// Update mode coefficients without clearing filter states.
@@ -306,8 +330,25 @@ public:
         float scatter
     ) noexcept
     {
+        updateModes(frequencies, amplitudes, numPartials, damping, stretch, scatter,
+                    nullptr);
+    }
+
+    /// State-preserving update with an optional per-mode extra decay rate
+    /// (see the `setModes` overload that takes one; nullptr = none).
+    void updateModes(
+        const float* frequencies,
+        const float* amplitudes,
+        int numPartials,
+        DampingLaw damping,
+        float stretch,
+        float scatter,
+        const float* extraDecayRate
+    ) noexcept
+    {
         computeModeCoefficients(frequencies, amplitudes, numPartials,
-                                damping.b1, damping.b3, stretch, scatter, false);
+                                damping.b1, damping.b3, stretch, scatter, false,
+                                extraDecayRate);
     }
 
     /// Snap the smoothed coefficient arrays (epsilon/radius/inputGain) onto
@@ -333,7 +374,7 @@ public:
     /// Read-only views of the freshly-computed coefficient TARGETS.
     ///
     /// `setModes`/`updateModes` leave these holding, per mode, exactly the
-    /// `2 sin(pi f_w / fs)`, `exp(-(b1 + b3 f_w^2)/fs)` and amplitude the bank
+    /// `2 sin(pi f_w / fs)`, `exp(-(b1 + b3 f_w^2 + e_k)/fs)` and amplitude the bank
     /// will run - after the stretch and scatter warps, after the amplitude cull
     /// and after the Nyquist cull (a culled mode reads back as three zeros).
     /// A caller that needs to reason about the bank's steady-state gain can
@@ -357,7 +398,8 @@ public:
     }
 
     /// Re-compute per-mode radii with a new damping law, preserving
-    /// currently-configured frequencies, amplitudes, and stretch/scatter.
+    /// currently-configured frequencies, amplitudes, and stretch/scatter, and
+    /// the per-mode extra decay rates of the last `setModes` / `updateModes`.
     /// Phase 8 (#3 + preparation for #7): cheap enough to call block-rate.
     void updateDampingLaw(DampingLaw damping) noexcept
     {
@@ -371,6 +413,10 @@ public:
             float f_w = std::asin(eps * 0.5f) * sampleRate_
                         / std::numbers::pi_v<float>;
             float decayRate_k = b1 + b3 * f_w * f_w;
+            // A branch, not `+ 0`: a bank without extra rates evaluates the
+            // same expression as before (see computeModeCoefficients).
+            if (hasExtraDecayRate_)
+                decayRate_k += extraDecayRate_[k];
             // A branch, not `+ 0`: a bank that never releases keeps its exact
             // arithmetic under fast-math contraction.
             if (releaseRate_ > 0.0f)
@@ -727,6 +773,11 @@ private:
     alignas(32) float radiusTarget_[kMaxModes]{};
     alignas(32) float inputGain_[kMaxModes]{};
     alignas(32) float inputGainTarget_[kMaxModes]{};
+    /// Per-mode extra decay rate e_k (s^-1, >= 0) of the last setModes /
+    /// updateModes that passed one; all zero, and hasExtraDecayRate_ false,
+    /// after a call without one.
+    alignas(32) float extraDecayRate_[kMaxModes]{};
+    bool hasExtraDecayRate_ = false;
     bool active_[kMaxModes]{};
 
     int numActiveModes_ = 0;
@@ -815,13 +866,27 @@ private:
         float b3In,
         float stretch,
         float scatter,
-        bool snapSmoothing
+        bool snapSmoothing,
+        const float* extraDecayRate
     ) noexcept
     {
         // Clamp parameters to valid ranges
         numPartials = std::clamp(numPartials, 0, kMaxModes);
         stretch = std::clamp(stretch, 0.0f, 1.0f);
         scatter = std::clamp(scatter, 0.0f, 1.0f);
+
+        // Per-mode extra decay rates (optional). Without them the array is
+        // zeroed (it is already zero unless the previous call had rates), so a
+        // later updateDampingLaw cannot reuse a stale one.
+        if (extraDecayRate != nullptr) {
+            for (int k = 0; k < numPartials; ++k)
+                extraDecayRate_[k] = std::max(extraDecayRate[k], 0.0f);
+            for (int k = numPartials; k < kMaxModes; ++k)
+                extraDecayRate_[k] = 0.0f;
+        } else if (hasExtraDecayRate_) {
+            std::memset(extraDecayRate_, 0, sizeof(extraDecayRate_));
+        }
+        hasExtraDecayRate_ = (extraDecayRate != nullptr);
 
         numModes_ = numPartials;
         numActiveModes_ = 0;
@@ -888,6 +953,13 @@ private:
             // Frequency-dependent damping (FR-006, FR-014). f_w is in Hz, so b3
             // is in s (Hz convention), not the s/rad^2 of the angular form.
             float decayRate_k = b1 + b3 * f_w * f_w;
+            // Optional per-mode extra rate e_k; a branch, not `+ 0`, so a
+            // caller that passes none evaluates the same expression as before.
+            // (Under MSVC /fp:fast the compiled code can still differ in the
+            // last bit, as any change to this inlined path can: fix plan T4.7
+            // measured it on Membrum's self-oscillating Feedback pads.)
+            if (hasExtraDecayRate_)
+                decayRate_k += extraDecayRate_[k];
             // The release (damp / raiseReleaseDecayRate) is part of the law,
             // so a retune keeps it (MB-269). A branch, not `+ 0`: a bank that
             // never releases keeps its exact arithmetic under fast-math.

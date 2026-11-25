@@ -42,7 +42,7 @@ struct PadParamlessFields {
 /// Read the mirror fields of one pad from a snapshot's sound array (the
 /// layout of `PadSnapshot::sound` and `PadPresetSnapshot::sound`).
 [[nodiscard]] PadParamlessFields paramlessFieldsFromSnapshot(
-    const std::array<double, 59>& sound) noexcept;
+    const std::array<double, 60>& sound) noexcept;
 
 /// Type-erased parameter writer. Every caller (setComponentState and the kit
 /// and pad preset load providers) passes a plain

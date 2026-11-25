@@ -259,7 +259,7 @@ IBStream* Controller::padPresetStateProvider()
         *this, pad, padParamless_[static_cast<std::size_t>(pad)]);
 
     // Project the per-pad snapshot down to the per-pad preset slice (no choke,
-    // bus, coupling or macros). The sound array has the same 59 slots; the
+    // bus, coupling or macros). The sound array has the same 60 slots; the
     // enable flag (51) and pan (56) are written but ignored on load (FR-061).
     Membrum::State::PadPresetSnapshot preset;
     preset.exciterType = full.exciterType;
