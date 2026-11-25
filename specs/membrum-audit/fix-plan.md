@@ -139,6 +139,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.4 | Raised by the run, 2026-11-25: the N-1 headroom case scores one String noise realisation; a String hit varies about +/-1 dB, so the case reads -7.07 dBFS against -6.02 +/- 1 dB. | - | (a) (2026-11-25): the String row measures the mean of 8 hits on one voice, 1 dB bar kept; no engine change. |
 | T4.6 | Raised by the run, 2026-11-25: the Phase 11 morph-audibility case reads 2.98 % against 5 % at the unpinned default airLoading 0.6 once the mode table is correct. | - | (a) (2026-11-25): the case pins airLoading 0 (reads 18.2 %), 5 % bar kept; test change only. |
 | T4.7 | Raised by the run, 2026-11-25: the airLoading-keyed radiation term and the tom b3 turn 10 existing cases red (toms read an octave high, T1.16 / T1.23 bars). Which direction? And SeraphisVoice grows past its size bound. | - | (B) (2026-11-25): radiation keyed by a new per-pad Kettle amount, default 0 (STATE-COMPAT, existing pads bit-identical); the tom b3 change moves to T5.8. Seraphis kVoiceSizeBound re-recorded 50 048 -> 52 928. Second round (2026-11-25): with every pad at Kettle 0, 25 of 672 probe rows still move (codegen-only last-bit changes amplified by the Feedback loop; Modular West Coast 36 +19 % centroid, the rest <= 0.3 %): accepted; Modular West Coast 36 to the listening review; the Feedback sensitivity is filed as T4.30 (MB-278). |
+| T4.8 | Raised by the run, 2026-11-25: kits authored for the old Decay Skew meaning turn 6 existing cases red under the corrected law (Orchestral 52-54 ring past 8 s, default crash wash, EFX 49 Decay range, a String pad's damping encode, v5 fingerprint); VoragoVoice grows past its size bound. | - | (A) (2026-11-25): plan law kept; decaySkew 0.5 on only the failing pads (default crash, Orchestral 52-54, EFX 49); Drone and Sustain 12's inert b1 made encodable; v5 fingerprint re-baselined; the rest to T5.14. Vorago kVoiceSizeBound 123 840 -> 131 264. |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
 | T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
 | T4.20, T4.24 | New model features from PLAUSIBLE findings (two-mass head and shell, plate and cymbal pitch glide). Build them? | None: ask after the verification test. | |
@@ -4001,6 +4002,14 @@ What the code does today: every modal mode decays at `decayRate_k = b1 + b3 * f_
 ### T4.8 — Decay Skew scales per-mode decay instead of tilting amplitudes
 
 **Findings:** MB-236 (medium, CONFIRMED).
+
+**Ruling (user, 2026-11-25, option (A)):** the first run's engine fix (plan law: exponent 2, 8x clamp) is kept; the factory and default kit data written for the old meaning turned 6 existing cases red (evidence f:/tmp/membrum-fix/T4.8/gate.log, single-*.log). Make the gate green with the smallest kit edit, every bar and plan constant unchanged:
+- Through `tools/membrum_preset_generator.cpp` and `default_kit.h`, set decaySkew to the neutral 0.5 on only the pads whose bars fail: the default crash; Orchestral 52, 53, 54; Experimental FX Kit 49.
+- Drone and Sustain pad 12 (Friction + String, decaySkew 0.85): move its inert authored bodyDampingB1 into the encodable range (sound-neutral: String ignores b1 / b3), so the generator no longer exits on "DAMPING CLIPPED".
+- Re-baseline the v5 macro-fixture fingerprint for note 36 (fixture pad 0's Tightness 0.8 raises its skew: purposeful).
+- Regenerate the kits. The other changed pads (166 by more than 1 dB or 10 %) go to the phase-end review and T5.14's heard-sound restore.
+- Cross-plugin: VoragoVoice `kVoiceSizeBound` re-recorded 123 840 -> 131 264 (measured 124 992 B, bank 4 288 -> 4 704 B); user approved. SeraphisVoice (51 200 B) stays within 52 928.
+Resume from the working tree the first run left.
 
 **Flags:** CROSS-PLUGIN IMPACT, PRESET-IMPACT, PHYSICS.
 
