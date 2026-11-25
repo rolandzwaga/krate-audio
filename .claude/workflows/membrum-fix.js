@@ -46,7 +46,7 @@ const TASKS = [
 
   ['T4.1', 4, 'opus'], ['T4.2', 4, 'opus'], ['T4.3', 4, 'opus'], ['T4.4', 4, 'opus'], ['T4.5', 4, 'opus'],
   ['T4.6', 4, 'opus'], ['T4.7', 4, 'opus'], ['T4.8', 4, 'opus'], ['T4.9', 4, 'opus'], ['T4.10', 4, 'opus'],
-  ['T4.11', 4, 'opus'], ['T4.12', 4, 'opus'], ['T4.13', 4, 'opus'], ['T4.14', 4, 'opus'], ['T4.15', 4, 'opus'],
+  ['T4.11', 4, 'opus'], ['T4.12', 4, 'opus'], ['T4.31', 4, 'opus'], ['T4.13', 4, 'opus'], ['T4.14', 4, 'opus'], ['T4.15', 4, 'opus'],
   ['T4.16', 4, 'opus'], ['T4.17', 4, 'sonnet'], ['T4.18', 4, 'opus'], ['T4.19', 4, 'opus'], ['T4.20', 4, 'opus'],
   ['T4.21', 4, 'opus'], ['T4.22', 4, 'sonnet'], ['T4.23', 4, 'opus'], ['T4.24', 4, 'opus'], ['T4.25', 4, 'opus'],
   ['T4.26', 4, 'opus'], ['T4.27', 4, 'opus'], ['T4.28', 4, 'opus'], ['T4.29', 4, 'opus'], ['T4.30', 4, 'opus'],
@@ -173,6 +173,9 @@ const OVERRIDES = `OVERRIDES OF THE PLAN (these win over the plan text):
 - PREREQUISITES are hard. Before step 1, check every task on your Prerequisites line: it counts as done when it is in the "accepted earlier in this run" list below, or when \`git log --oneline origin/main..HEAD\` shows a commit whose message names it (git log --grep "<id>" helps). The plan's "Kit-data gate" (T5.6-T5.13) is a prerequisite too. A missing prerequisite: return status "blocked", blocker_kind "prerequisite", naming it, without changing any file.
 - Build with the cap and without MSBuild node reuse: "C:/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target <targets> -- -m:2 /nr:false (the generator target generate_membrum_presets and the ASan build use the same cap).
 - The gate filter is ${GATE_FILTER} (the plan's filter plus ~[long]~[.]): node tools/run-gate.js --share 4 --filter ${GATE_FILTER} --out ${LOG_ROOT}/<task>/gate <exes>
+  FINAL GATE ALSO RUNS ALL OF membrum_tests (user ruling 2026-11-25: the scoped gates of T4.7-T4.10 missed a red "Feedback Amount sets the sustain"). Before you report done, after the scoped gate above is green, run once:
+  node tools/run-gate.js --share 4 --scope all --filter ${GATE_FILTER} --out ${LOG_ROOT}/<task>/gate-full membrum_tests   # gate-all-ok: membrum-fix per-task full membrum gate (user ruling 2026-11-25)
+  It must print GATE GREEN; put its last line in gate_line next to the scoped one. A red case there that your change cannot reach is handled like any other (run it by name; red alone = yours, or status "failed" with the evidence).
   The audit-probe procedure ('[audit-probe]' filter) and a [long] case your task adds run by their own filter or name, once. Timing cases ([performance] etc.) run only through node tools/run-cpu-tests.js <exe>, and only when your task section asks for it (nothing else is running, so it may run inside the task).
 - After any run of dsp_systems_tests: \`git status --porcelain specs/\` and restore every changed file under specs/profundum-*/evidence/ with git checkout -- <those paths> (those cases rewrite their evidence CSVs). They are never part of your files.
 - Temporary audit-probe files (plugins/membrum/tests/audit/ and the CMake line) and every A/B diagnostic edit are removed before you return; \`git status --porcelain plugins/membrum\` must then show only the task's own files.

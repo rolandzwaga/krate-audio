@@ -143,6 +143,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.9 | Raised by the run, 2026-11-25: the physical strike law makes the default kit's NoiseBody strike values a near-centre hit; 4 NoiseBody acceptance cases go red (crash wash and T60, clap flatness, hat FM-ratio steps). | - | (C) (2026-11-25): Plate gets the law now; NoiseBody keeps its weights until T4.11, which applies the law with its cloud rewrite and meets the four bars (plus Crash AC-4) unchanged. |
 | T4.11 | Raised by the run, 2026-11-25: the dense 250 Hz NoiseBody law turns the default Clap into a different instrument (3 clap bars red) plus US4-4 and the hat fresh/warm case; the crash RMS-across-rates bar is red through noise sources T2.13 owns. | - | (C) + (i) (2026-11-25): per-pad cloud choice (dense for hats / cymbals, 1500 law + ceiling for claps; new per-pad parameter, STATE-COMPAT), bars unchanged; T4.11 runs after T2.13 / T2.14 and checks the crash RMS bar then. MB-215 goes to T4.24. |
 | T4.12 | Raised by the run, 2026-11-25: the MB-225 voice case's fixed 160 Hz Kick bin falls above v 0.85 because the Kick's tension glide grows with strike energy; and step 4 (keep the v^2 low-mode law?). | - | (a) (2026-11-25): Kick fundamental read with tensionModAmt and pitch-env time 0, at the settled mode-0 frequency; RMS on the real pads; bars kept. Keep the v^2 law. Second round (2026-11-25), SC-004 / US1-2 red under the Hertz model: (A) Hertz contact noise scaled by amplitude_, pink shaper kept, Hertz Mallet darkened until US1-2 passes; bars unchanged. Third round (2026-11-25): darkening cannot pass US1-2 (window-cut artifact): US1-2 Hann-windows the same 2 ms, Mallet unchanged; v5 fingerprints re-baselined; T1.11 Nyquist case counts from sample 64; Decay Skew inversion reads mode 7 at the live frequency. Bars unchanged. |
+| T4.14 | Raised by the run, 2026-11-25: the energy-driven pitch is still rising at 2 ms on the Impulse tom; the soft/hard glide ratio of the Low-Mid Tom is 0.125 against [0.15, 0.40]; four kit-switch click bounds sit below the signal's own pre-switch step; v5 fingerprints move. | - | (2026-11-25) run after T4.31; MB-222 asserts from 5 ms; MB-223 band [0.10, 0.40]; kit-switch bound = max(peak x -30 dB, 1.1 x own pre-switch step); v5 fingerprints re-baselined. |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
 | T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
 | T4.20, T4.24 | New model features from PLAUSIBLE findings (two-mass head and shell, plate and cymbal pitch glide). Build them? | None: ask after the verification test. | |
@@ -280,6 +281,7 @@ One row per verified finding (259), in report order: critical, high, medium, low
 | MB-276 | The modal bank's excitation path depends on the sample rate: the same pad differs up to 4.1 dB per octave band between 44.1 and 96 kHz with no retune at all (g*x per-sample injection is not impulse-invariant for heavily damped high modes, the magic circle inflates an injected impulse by 1/cos(pi f/fs), and the strike-normalisation probe is seeded at the start pitch: gain 0.215 at 44.1 kHz vs 0.258 at 96 kHz at a 2 kHz seed) (found by T2.21, 2026-11-25, logs f:/tmp/membrum-fix/T2.21/diag1.log, diag3.log; not in report.md) | medium | CONFIRMED | T4.28 | 4 |
 | MB-277 | World Metal 67 sets the bus-limiter flag (stale -1.46, as-is -0.90 dBFS) with tone-shaper resonance 0, so T3.4's resonance fix cannot reach it (found by T3.4, 2026-11-25; not in report.md) | low | CONFIRMED | T4.29 | 4 |
 | MB-278 | The Feedback exciter's self-oscillating loop amplifies last-bit floating-point differences into audible changes: a codegen-only change to the shared modal bank (no arithmetic change, Kettle 0 everywhere) moved Modular West Coast 36's centroid 782.7 -> 934.1 Hz (+19 %) and 20 other Feedback pads slightly; the same sensitivity makes macOS (fast-math) and Linux renders of Feedback pads differ from Windows (found by T4.7, 2026-11-25, f:/tmp/membrum-fix/T4.7/; not in report.md) | medium | CONFIRMED | T4.30 | 4 |
+| MB-279 | "Feedback exciter: Feedback Amount sets the sustain" is red on committed code (e4125785, already red before T4.12): Plate at Feedback Amount 1, v 1 retires at 7.83 s against 7.52 s for the same pad with the Mallet exciter, breaking T1.16's ruled bound (no later than Mallet). Introduced between T4.7 and T4.12 (most likely T4.9's Plate strike weights; not bisected); the per-task gates were scoped to affected cases and never ran it (found by T4.14's gate, confirmed by the main loop, f:/tmp/membrum-fix/T4.12/main-feedback.log; not in report.md) | medium | CONFIRMED | T4.31 | 4 |
 | MB-062 | Default kit: Closed, Pedal and Open Hi-Hat render identically, and so do the Crash and Ride pads | medium | PLAUSIBLE | T5.8 | 5 |
 | MB-088 | MB-S03: Released builds wrote blob versions 1 and 2 (and per-pad IDs with stride 64); today's reader accepts only 5, so their projects and kits load silently as the default kit and automation lands on other pads | medium | PLAUSIBLE | T2.8 | 2 |
 | MB-107 | noteOff damp() is undone by the per-chunk updateModes() of the pitch envelope, morph or tension, so the release length depends on the host block size | medium | PLAUSIBLE | T1.10 | 1 |
@@ -4416,6 +4418,13 @@ No shared file changes. PRESET-IMPACT: no kit data changes, so no regeneration. 
 
 **Findings:** MB-222 (medium, CONFIRMED), MB-272 (low, PLAUSIBLE), MB-223 (medium, PLAUSIBLE).
 
+**Ruling (user, 2026-11-25; after three attempts and a Fable escalation, run wf_3e899db3-44e; work stashed as "membrum T4.14 wip" + f:/tmp/membrum-fix/T4.14/a3-wip-main.patch):** runs after T4.31 (the red Feedback-sustain case on committed code must be green first).
+- Q1, MB-222 case: the pitch follows the delivered modal energy, which on the Impulse tom (3.77 ms contact) is still rising at 2 ms (162.96 Hz at 2 ms against 169.26 Hz at 30 ms). Assert f(5 ms) > f(30 ms) > f(100 ms) > f(300 ms) (read 171.38 > 169.26 > 165.13 > 160.06 Hz); 5 ms is the plan's own peak bound. The other assertions stay (peak by 5 ms, no rise after 5 ms, 0 cents between block sizes).
+- Q2, MB-223 (b): the glide(v 0.5) / glide(v 1) band becomes [0.10, 0.40] on all three pads (Kick 0.208, Low Floor Tom 0.174, Low-Mid Tom 0.125; the ratio is T4.12's strike-energy ratio, 0.123 on unchanged code).
+- Q3, the four "Kit switch" click cases (`test_kit_switch_click.cpp` ~314): bound = max(pre-switch peak x -30 dB, 1.1 x the signal's own largest step in the 10 ms before the switch) (reads 0.00805 against 0.00882; clicks 0).
+- Q4: re-baseline the v5 macro fixture fingerprints (notes 36 / 38, worst errors 0.0324 / 0.0019).
+- phase1_default.bin: regenerated with T4.12 (e4125785); regenerate again if this task moves it.
+
 **Flags:** CROSS-PLUGIN IMPACT, PRESET-IMPACT, PHYSICS, VERIFY-FIRST.
 
 **Prerequisites:** T1.11, T2.12.
@@ -5023,6 +5032,23 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 2. **Fix.** If an engine stage overshoots the strike budget, fix that stage (and record any other pad it moves); if the pad is merely set too hot, lower its level through `tools/membrum_preset_generator.cpp` and regenerate the kit. No limiter-threshold change.
 3. **Build and gate.** Standard build, sharded gate for `[membrum]`, pluginval for Membrum if engine code changed, clang-tidy for every target touched.
 4. **Acceptance.** The test is green; the pad's before/after row (peak, rms500, decay60, centroid) goes to the phase-end review.
+
+### T4.31 — A Feedback pad retires no later than the same pad struck with a Mallet again (T1.16's bound)
+
+**Findings:** MB-279 (medium, CONFIRMED by the main loop on e4125785, 2026-11-25; not in `report.md`). The user ruled on 2026-11-25 to make it its own task, run before T4.14.
+
+**Flags:** PRESET-IMPACT only if the fix changes a factory pad (then the kit table goes to the phase-end review), PHYSICS. CROSS-PLUGIN IMPACT only if the fix touches a shared `dsp/include` component.
+
+**Prerequisites:** T1.16 (the bound and its design: ungated strike, regulated loop, Amount sets the loop envelope), T4.7-T4.12 (the commits that may have moved it).
+
+**Estimate:** 120 min.
+
+**What is wrong today:** `plugins/membrum/tests/unit/dsp/test_feedback_exciter_headroom.cpp` ~181, "Feedback exciter: Feedback Amount sets the sustain", `CHECK( tFull <= tMallet )` fails on Plate: "retirement at amount 1, v 1: Feedback 7.83333 s, Mallet 7.516 s" (RMS 0.2-1.2 s amount 0 = 0.0645, amount 1 = 0.0959, +3.45 dB, still green). The T4.14 run read 7.445 s for the Mallet before T4.12, so the Feedback pad's retirement moved after T1.16 committed it green. The per-task gates of T4.7-T4.12 ran only affected cases.
+
+1. **Find the cause.** Bisect the commits since T1.16 for this case only (build `membrum_tests` per step with the cap, run the case by name): the first commit where it goes red. Record each step's two retirement times. Likely T4.9 (Plate strike weights: Feedback + Plate pads also moved in its kit table), but measure.
+2. **Fix.** Restore the bound through the Feedback path (the regulated loop's release, its retirement detection, or how the loop envelope follows the new Plate excitation), without undoing the commit that exposed it and without changing the bar. If the only fix would undo a ruled change, stop and report.
+3. **Build and gate.** Standard build, the scoped gate plus the full membrum gate (OVERRIDES), pluginval for Membrum, clang-tidy for every target touched.
+4. **Acceptance.** The case is green on every body it covers; the bisect result goes in the commit message.
 
 ### T4.30 — A Feedback pad sounds the same whatever the compiler's last-bit rounding: the loop is not chaotic at shipped settings
 
