@@ -552,23 +552,53 @@ public:
         return numActiveModes_;
     }
 
-    /// Total instantaneous modal (vibrational) energy: the sum over modes of
-    /// the coupled-form state magnitude `sin^2 + cos^2`. For a Gordon-Smith
-    /// phasor `sin^2 + cos^2` is the mode's amplitude^2 (a smooth envelope, not
-    /// an oscillating quantity), so this is the bank's stored vibrational
-    /// energy. It is INVARIANT to `outputGain_`/the soft-clip stage -- it
-    /// reflects only the internal physical state -- which makes it the correct
-    /// driver for tension modulation: the quasistatic tension variation that
-    /// produces percussion pitch glide is linearly proportional to the system
-    /// energy (Tolonen-Valimaki-Karjalainen 2000; Avanzini-Marogna-Bank 2012,
-    /// "quasistatic tension is linear in membrane energy"). Reading the radiated
-    /// output instead couples the glide to the (arbitrary) output gain staging.
+    /// Sum over modes of the raw coupled-form state `sin^2 + cos^2`. It is
+    /// invariant to `outputGain_` and the soft-clip stage (internal state
+    /// only), and its mean over a mode's cycle is the mode's amplitude^2, but
+    /// it is NOT a smooth envelope: the magic-circle update (processSampleCore
+    /// and the SIMD kernel: s' = R(s + eps c) + in, c' = R(c - eps s')) leaves
+    /// s and c half a sample off quadrature, so for a mode of amplitude A this
+    /// reads A^2 (1 - sin(pi f / fs) sin(2 n w + w / 2)): a ripple at twice the
+    /// mode frequency of +/- sin(pi f / fs) around A^2 (14.2 % for 2 kHz at
+    /// 44.1 kHz; fix plan T4.14, MB-272). A single read is therefore off by up
+    /// to that much; `getModalAmplitudeSq()` is the ripple-free form. Kept
+    /// unchanged for its existing consumers. Neither accessor is the membrane
+    /// energy of Marogna, Avanzini & Bank (DAFx-10, eq. 19), which weights
+    /// each mode by its order.
     [[nodiscard]] float getModalEnergy() const noexcept
     {
         float energy = 0.0f;
         for (int k = 0; k < numModes_; ++k)
             energy += sinState_[k] * sinState_[k] + cosState_[k] * cosState_[k];
         return energy;
+    }
+
+    /// Sum over modes of the instantaneous amplitude^2, ripple-free: for the
+    /// magic-circle update s' = R(s + eps c) + in, c' = R(c - eps s') with
+    /// R = 1 and no input, Q = s^2 + c^2 + eps s c is constant along the
+    /// orbit, and Q = A^2 (1 - eps^2 / 4) for a mode of amplitude A. This
+    /// returns Sum_k (s_k^2 + c_k^2 + eps_k s_k c_k) / (1 - eps_k^2 / 4) with
+    /// the RUNNING coefficient eps_k (the one the update uses), so a ringing
+    /// mode reads its amplitude^2 at every sample, decaying with R only.
+    /// Source: M. Vicanek, "A New Recursive Quadrature Oscillator", 2015,
+    /// appendix "Magic Circle Oscillator" (the two outputs differ by "90
+    /// degrees plus half a sample"), https://www.vicanek.de/articles/QuadOsc.pdf.
+    /// The audit could not render that PDF's text; the invariant follows from
+    /// the update by direct expansion: with u = s + eps c, s' = u and
+    /// c' = c - eps u give s'^2 + c'^2 + eps s' c' = s^2 + c^2 + eps s c.
+    /// Like getModalEnergy() it is invariant to `outputGain_`. Fix plan T4.14
+    /// (MB-272): the tension-modulation and wire-coupling driver.
+    [[nodiscard]] float getModalAmplitudeSq() const noexcept
+    {
+        float ampSq = 0.0f;
+        for (int k = 0; k < numModes_; ++k)
+        {
+            const float s = sinState_[k];
+            const float c = cosState_[k];
+            const float eps = epsilon_[k];
+            ampSq += (s * s + c * c + eps * s * c) / (1.0f - 0.25f * eps * eps);
+        }
+        return ampSq;
     }
 
     /// Scale all mode radii toward a faster decay. Mirrors STK's Modal::damp()

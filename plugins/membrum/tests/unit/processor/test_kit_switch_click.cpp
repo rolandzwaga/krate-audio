@@ -306,12 +306,17 @@ SwitchMetrics measureSwitch(const KsRig& r, std::size_t c)
 
 void checkSwitch(const SwitchMetrics& m)
 {
+    // Fix plan T4.14 ruling (2026-11-25): the bound is -30 dB of the
+    // pre-switch peak, or 1.1x the signal's own largest step in the 10 ms
+    // before the switch when that is larger (the tension glide now starts
+    // high, so the ringing mix's own steps can exceed -30 dB of its peak).
+    const float bound = std::max(m.prePeak * kKsStepRatio, 1.1f * m.preStep);
     INFO("pre-switch natural max step " << m.preStep);
     INFO("pre-switch peak " << m.prePeak << " (" << 20.0f * std::log10(m.prePeak + 1e-30f)
-         << " dBFS), max step after " << m.maxStep << ", bound " << m.prePeak * kKsStepRatio
+         << " dBFS), max step after " << m.maxStep << ", bound " << bound
          << ", clicks " << m.clicks);
     REQUIRE(m.prePeak > 0.01f);  // voices really ring at the switch
-    CHECK(m.maxStep <= m.prePeak * kKsStepRatio);
+    CHECK(m.maxStep <= bound);
     CHECK(m.clicks == 0);
 }
 

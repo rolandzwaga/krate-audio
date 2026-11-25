@@ -21,6 +21,9 @@
 // measured; every other pad holds one gain measured at velocity 1.0. Inline,
 // an FMImpulse pad measures only the velocity step the note-on needs.
 //
+// Each entry also carries the probe's tension reference (T4.14,
+// StrikeNormGains::refEnergy), per velocity step for an FMImpulse pad.
+//
 // When a gain is measured (at most once per pad per config change):
 //   - prepare() (setup thread): every pad whose config or rate changed;
 //   - the worker thread (startWorker(), started by Processor::setActive(true)):
@@ -120,11 +123,13 @@ private:
     void syncPad(int p, const PadConfig& cfg) noexcept;
     [[nodiscard]] bool pushRequest(int p) noexcept;
     // Every gain of one config: `gains` at velocity 1.0 and, for an FMImpulse
-    // config, `velTable` at every velocity step. Stops early and returns
-    // false once `stillCurrent()` reports the request superseded.
+    // config, `velTable` (body gain) and `velRefTable` (tension reference,
+    // T4.14) at every velocity step. Stops early and returns false once
+    // `stillCurrent()` reports the request superseded.
     template <typename StillCurrent>
     static bool measureAll(DrumVoice& probe, const PadConfig& cfg, StrikeNormGains& gains,
-                           VelocityTable& velTable, const StillCurrent& stillCurrent) noexcept;
+                           VelocityTable& velTable, VelocityTable& velRefTable,
+                           const StillCurrent& stillCurrent) noexcept;
 
     // Allocated in the constructor (host thread).
     std::unique_ptr<DrumVoice>                    inlineProbe_;
@@ -139,9 +144,11 @@ private:
     std::array<StrikeNormGains, kNumPads> gains_{};
     std::array<bool, kNumPads>            valid_{};
     std::array<bool, kNumPads>            retry_{};
-    // FMImpulse pads (T1.18): body gain per velocity step, and which steps
-    // hold a current measurement (all of them once valid_ is set).
+    // FMImpulse pads (T1.18): body gain and tension reference (T4.14) per
+    // velocity step, and which steps hold a current measurement (all of them
+    // once valid_ is set).
     std::array<VelocityTable, kNumPads>                     velBody_{};
+    std::array<VelocityTable, kNumPads>                     velRef_{};
     std::array<std::array<bool, kVelocitySteps>, kNumPads>  velValid_{};
     double                                keyRate_            = 0.0;
     std::uint32_t                         inlineMeasureCount_ = 0;
@@ -152,7 +159,9 @@ private:
     std::array<std::atomic<std::uint32_t>, kNumPads> resultTicket_{};
     std::array<std::atomic<float>, kNumPads>         resultBody_{};
     std::array<std::atomic<float>, kNumPads>         resultShell_{};
+    std::array<std::atomic<float>, kNumPads>         resultRef_{};
     std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelBody_{};
+    std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelRef_{};
     std::atomic<std::uint32_t>                       workerMeasureCount_{0};
 
     // Worker lifecycle (setup / host thread).

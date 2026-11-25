@@ -2154,3 +2154,62 @@ TEST_CASE("ModalResonatorBank: per-mode decay-rate scale multiplies the whole ra
         expectRadii(3.0, 2.0e-5, true, false);
     }
 }
+
+// Fix plan T4.14 (MB-272): the magic-circle update s' = R(s + eps c) + in,
+// c' = R(c - eps s') keeps s^2 + c^2 + eps s c constant along the orbit, not
+// s^2 + c^2 (s and c are half a sample off quadrature), so s^2 + c^2 ripples
+// at twice the mode frequency by +/- sin(pi f / fs): 14.2 % for 2 kHz at
+// 44.1 kHz. The amplitude^2 accessor must be flat once the decay is removed.
+TEST_CASE("ModalResonatorBank: modal amplitude^2 accessor is ripple-free on a ringing mode (MB-272)",
+          "[processors][modal_bank][energy]")
+{
+    using Bank = Krate::DSP::ModalResonatorBank;
+    constexpr double kFs = 44100.0;
+    constexpr float kFreq = 2000.0f;
+    constexpr float kB1 = 0.01f;
+
+    Bank bank;
+    bank.prepare(kFs);
+    std::array<float, kMaxModes> freqs{};
+    std::array<float, kMaxModes> amps{};
+    freqs[0] = kFreq;
+    amps[0] = 1.0f;
+    bank.setModes(freqs.data(), amps.data(), 1, Bank::DampingLaw{.b1 = kB1, .b3 = 0.0f}, 0.0f, 0.0f);
+
+    // One strike, then let the transient emphasis settle.
+    (void)bank.processSample(1.0f);
+    for (int i = 0; i < 256; ++i)
+        (void)bank.processSample(0.0f);
+
+    // One period of the mode (23 samples > 44100 / 2000), two of the ripple.
+    constexpr int kPeriod = 23;
+    auto rippleOf = [&bank](auto read) {
+        std::array<double, kPeriod> v{};
+        for (int n = 0; n < kPeriod; ++n)
+        {
+            (void)bank.processSample(0.0f);
+            const double t = static_cast<double>(n + 1) / kFs;
+            v[static_cast<std::size_t>(n)] =
+                static_cast<double>(read()) / std::exp(-2.0 * static_cast<double>(kB1) * t);
+        }
+        const auto [mn, mx] = std::minmax_element(v.begin(), v.end());
+        double mean = 0.0;
+        for (const double x : v)
+            mean += x;
+        mean /= static_cast<double>(kPeriod);
+        return (*mx - *mn) / mean;
+    };
+
+    const double ripple = rippleOf([&bank]() { return bank.getModalAmplitudeSq(); });
+    INFO("getModalAmplitudeSq: peak-to-peak ripple / mean = " << ripple * 100.0 << " %");
+    CHECK(ripple < 0.001);
+
+    // getModalEnergy() is unchanged: it ripples by +/- sin(pi f / fs) around
+    // the amplitude^2 (its documented bound), i.e. at most 2 sin(pi f / fs)
+    // peak to peak, plus 0.1 %.
+    const double energyRipple = rippleOf([&bank]() { return bank.getModalEnergy(); });
+    const double bound = std::sin(std::numbers::pi * static_cast<double>(kFreq) / kFs);
+    INFO("getModalEnergy: peak-to-peak ripple / mean = " << energyRipple * 100.0
+         << " %, documented +/- " << bound * 100.0 << " %");
+    CHECK(energyRipple * 0.5 <= bound + 0.001);
+}

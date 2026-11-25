@@ -282,12 +282,13 @@ void VoicePool::noteOn(std::uint8_t midiNote, float velocity) noexcept
             // T1.6: the pad's strike-norm gains come from the per-pad table
             // (measured in prepare / on the worker), not from a probe render
             // inside this note-on. An FMImpulse pad's gain is looked up at
-            // this note's velocity (T1.18, MB-260).
+            // this note's velocity (T1.18, MB-260). The entry carries the
+            // tension reference measured by the same probe (T4.14).
             if (strikeNorm_.isPrepared())
             {
                 const auto g = strikeNorm_.gainsForNoteOn(
                     padIndex, padConfigs_[static_cast<std::size_t>(padIndex)], clampedVel);
-                mainVoice(slot).setSuppliedStrikeNormGains(g.body, g.shell);
+                mainVoice(slot).setSuppliedStrikeNormGains(g);
             }
             mainVoice(slot).noteOn(clampedVel);
 

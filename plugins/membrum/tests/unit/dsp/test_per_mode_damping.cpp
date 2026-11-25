@@ -20,6 +20,7 @@
 #include <catch2/catch_approx.hpp>
 
 #include "dsp/bodies/membrane_mapper.h"
+#include "dsp/default_kit.h"
 #include "dsp/drum_voice.h"
 #include "dsp/membrane_modes.h"
 #include "dsp/pad_config.h"
@@ -34,6 +35,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
+#include <utility>
 #include <vector>
 
 using Catch::Approx;
@@ -493,9 +496,9 @@ TEST_CASE("Phase 8E: Tom tension modulation drifts pitch vs velocity",
 {
     using Membrum::DrumVoice;
     // Render in 256-sample blocks and track the PEAK mode-0 frequency
-    // across the first 200 ms so we catch the glide around the energy
-    // peak (the energy follower's tau is ~20 ms, so pitchMod tends to
-    // peak between t=20 ms and t=80 ms).
+    // across the first 200 ms so we catch the glide at the energy peak
+    // (fix plan T4.14: no follower, so pitchMod peaks within the strike's
+    // first few ms and relaxes with the modal energy).
     auto peakTomF0 = [](float velocity) {
         DrumVoice v;
         v.prepare(44100.0, 0u);
@@ -635,6 +638,223 @@ TEST_CASE("Phase 8E: tension glide also fires on the slow (Feedback) path",
     REQUIRE(tensionOffF0 > 40.0f);
     REQUIRE(tensionOnF0 > 40.0f);
     CHECK(tensionOnF0 > tensionOffF0 * 1.02f);
+}
+
+namespace {
+
+// Fix plan T4.14: mode 0's target frequency after every `block`-sample block
+// of a voice already struck, with the voice-time position at each block end.
+struct Mode0Trace
+{
+    std::vector<int>   pos;
+    std::vector<float> hz;
+};
+
+Mode0Trace traceMode0(Membrum::DrumVoice& v, int block, double seconds, double sr)
+{
+    Mode0Trace t;
+    const int total = static_cast<int>(seconds * sr);
+    std::vector<float> buf(static_cast<std::size_t>(block), 0.0f);
+    auto& bank = v.getBodyBankForTest().getSharedBank();
+    for (int done = 0; done < total; done += block)
+    {
+        v.processBlock(buf.data(), block);
+        t.pos.push_back(done + block);
+        t.hz.push_back(bank.getModeFrequency(0));
+    }
+    return t;
+}
+
+// The generic tom of the Phase 8E cases (material 0.4, size 0.5, decay 0.5,
+// strike 0.3, no noise or click layer).
+void setupGenericTom(Membrum::DrumVoice& v, Membrum::ExciterType exciter, float tensionAmt,
+                     double sr)
+{
+    v.prepare(sr, 0u);
+    v.setMaterial(0.4f); v.setSize(0.5f); v.setDecay(0.5f);
+    v.setStrikePosition(0.3f); v.setLevel(0.8f);
+    v.setExciterType(exciter);
+    v.setBodyModel(Membrum::BodyModelType::Membrane);
+    v.setTensionModAmt(tensionAmt);
+    v.setNoiseLayerMix(0.0f); v.setClickLayerMix(0.0f);
+}
+
+// The glide in semitones: the largest ratio, read for read, of mode 0 with the
+// tension knob as configured over the same voice with the knob at 0, across
+// 200 ms in 256-sample blocks. Read for read, so a pad's pitch envelope (which
+// both renders share) cancels and only the tension factor remains.
+template <typename Configure>
+float tensionGlideSemis(const Configure& configure, float velocity)
+{
+    constexpr double kSr = 44100.0;
+    auto on  = std::make_unique<Membrum::DrumVoice>();
+    auto off = std::make_unique<Membrum::DrumVoice>();
+    configure(*on, false);
+    configure(*off, true);
+    on->noteOn(velocity);
+    off->noteOn(velocity);
+    const Mode0Trace a = traceMode0(*on, 256, 0.2, kSr);
+    const Mode0Trace b = traceMode0(*off, 256, 0.2, kSr);
+    float glide = 0.0f;
+    for (std::size_t i = 0; i < a.hz.size(); ++i)
+    {
+        REQUIRE(a.hz[i] > 0.0f);
+        REQUIRE(b.hz[i] > 0.0f);
+        glide = std::max(glide, 12.0f * std::log2(a.hz[i] / b.hz[i]));
+    }
+    return glide;
+}
+
+} // namespace
+
+// Fix plan T4.14 (MB-222): a struck membrane starts at its tension-modulated
+// (highest) frequency and glides down as the energy decays (Marogna, Avanzini
+// & Bank, DAFx-10; Kirby & Sandler, DAFx-20 Sec. 3.3). The 20 ms follower made
+// it start at nominal and peak 30-50 ms after the strike.
+TEST_CASE("Phase 8E: tension glide starts high and falls (MB-222)", "[phase8e][drum_voice][audio]")
+{
+    using Membrum::DrumVoice;
+    constexpr double kSr = 44100.0;
+    auto render = [&](int block) {
+        auto v = std::make_unique<DrumVoice>();
+        setupGenericTom(*v, Membrum::ExciterType::Impulse, 1.0f, kSr);
+        v->noteOn(1.0f);
+        return traceMode0(*v, block, 0.33, kSr);
+    };
+    const Mode0Trace t32 = render(32);
+    REQUIRE(t32.hz.size() > 10);
+
+    // The read at the first block end at or after `ms`.
+    auto at = [&t32](double ms) {
+        const int p = static_cast<int>(std::ceil(ms * 1.0e-3 * kSr));
+        for (std::size_t i = 0; i < t32.pos.size(); ++i)
+            if (t32.pos[i] >= p)
+                return t32.hz[i];
+        return t32.hz.back();
+    };
+
+    const auto maxIt = std::max_element(t32.hz.begin(), t32.hz.end());
+    const auto maxIdx = static_cast<std::size_t>(std::distance(t32.hz.begin(), maxIt));
+    const double maxMs = 1.0e3 * static_cast<double>(t32.pos[maxIdx]) / kSr;
+    const float f0Nominal = t32.hz.back();
+    INFO("max " << *maxIt << " Hz at " << maxMs << " ms; f(5 ms) " << at(5.0) << ", f(30 ms) "
+         << at(30.0) << ", f(100 ms) " << at(100.0) << ", f(300 ms) " << at(300.0)
+         << " Hz; glide at the max " << 12.0f * std::log2(*maxIt / f0Nominal) << " st");
+    CHECK(maxMs <= 5.0);
+
+    float worstRise = 0.0f;
+    double worstRiseMs = 0.0;
+    const int fiveMs = static_cast<int>(std::ceil(0.005 * kSr));
+    for (std::size_t i = 1; i < t32.hz.size(); ++i)
+    {
+        if (t32.pos[i - 1] < fiveMs)
+            continue;
+        const float rise = 12.0f * std::log2(t32.hz[i] / t32.hz[i - 1]);
+        if (rise > worstRise)
+        {
+            worstRise = rise;
+            worstRiseMs = 1.0e3 * static_cast<double>(t32.pos[i]) / kSr;
+        }
+    }
+    INFO("largest rise between reads after 5 ms: " << worstRise << " st at " << worstRiseMs << " ms");
+    CHECK(worstRise <= 0.02f);
+
+    // Ruling (2026-11-25): from 5 ms, the plan's own peak bound. The Impulse
+    // tom's 3.77 ms contact is still delivering energy at 2 ms, so the
+    // energy-driven pitch is still rising there.
+    CHECK(at(5.0) > at(30.0));
+    CHECK(at(30.0) > at(100.0));
+    CHECK(at(100.0) > at(300.0));
+
+    // The same voice in 1024-sample blocks: the glide runs on the voice's own
+    // control grid, so each 1024 read equals the 32 read at that position.
+    const Mode0Trace t1024 = render(1024);
+    float worstCents = 0.0f;
+    for (std::size_t i = 0; i < t1024.pos.size(); ++i)
+    {
+        const auto j = static_cast<std::size_t>(t1024.pos[i] / 32 - 1);
+        if (j >= t32.hz.size())
+            break;
+        REQUIRE(t32.pos[j] == t1024.pos[i]);
+        worstCents = std::max(worstCents, std::fabs(1200.0f * std::log2(t1024.hz[i] / t32.hz[j])));
+    }
+    INFO("block 1024 against block 32: " << worstCents << " cents");
+    CHECK(worstCents <= 5.0f);
+}
+
+// Fix plan T4.14 (MB-223): the glide is driven by the modal energy relative to
+// a full-velocity strike of the same configuration, so equally loud strikes
+// glide equally whatever the exciter, and the glide follows the strike energy
+// (E ~ v^2, Marogna, Avanzini & Bank, DAFx-10 eq. 20).
+TEST_CASE("Phase 8E: equally loud strikes glide equally, and glide scales with strike energy (MB-223)",
+          "[phase8e][drum_voice][audio]")
+{
+    using Membrum::DrumVoice;
+    using Membrum::ExciterType;
+    constexpr double kSr = 44100.0;
+    auto tomGlide = [&](ExciterType exciter) {
+        return tensionGlideSemis(
+            [exciter](DrumVoice& v, bool knobOff) {
+                setupGenericTom(v, exciter, knobOff ? 0.0f : 1.0f, kSr);
+            },
+            1.0f);
+    };
+
+    SECTION("(a) every exciter at full velocity glides like the Mallet")
+    {
+        const float mallet = tomGlide(ExciterType::Mallet);
+        INFO("Mallet glide " << mallet << " st");
+        REQUIRE(mallet > 0.0f);
+        for (const auto [exciter, name] : {std::pair{ExciterType::Impulse, "Impulse"},
+                                           std::pair{ExciterType::NoiseBurst, "NoiseBurst"},
+                                           std::pair{ExciterType::FMImpulse, "FMImpulse"},
+                                           std::pair{ExciterType::Clap, "Clap"}})
+        {
+            const float g = tomGlide(exciter);
+            INFO(name << " glide " << g << " st, " << 100.0f * (g / mallet - 1.0f) << " % from Mallet");
+            CHECK(std::fabs(g / mallet - 1.0f) <= 0.30f);
+        }
+        // Sustained drives: no single strike peak to normalise against.
+        const float cap = 12.0f * std::log2(DrumVoice::kTensionPitchModMax);
+        for (const auto [exciter, name] : {std::pair{ExciterType::Friction, "Friction"},
+                                           std::pair{ExciterType::Feedback, "Feedback"}})
+        {
+            const float g = tomGlide(exciter);
+            INFO(name << " glide " << g << " st (cap " << cap << ")");
+            CHECK(g > 0.0f);
+            CHECK(g <= cap + 1.0e-4f);
+        }
+    }
+
+    SECTION("(b) default-kit membranes: half velocity glides about a quarter as far")
+    {
+        std::array<Membrum::PadConfig, Membrum::kNumPads> kit{};
+        Membrum::DefaultKit::apply(kit);
+        for (const auto [pad, name] : {std::pair{0, "Kick"}, std::pair{5, "Low Floor Tom"},
+                                       std::pair{11, "Low-Mid Tom"}})
+        {
+            const Membrum::PadConfig cfg = kit[static_cast<std::size_t>(pad)];
+            REQUIRE(cfg.bodyModel == Membrum::BodyModelType::Membrane);
+            REQUIRE(cfg.tensionModAmt > 0.0f);
+            const auto configure = [&cfg](DrumVoice& v, bool knobOff) {
+                v.prepare(kSr, 0u);
+                Membrum::PadConfig c = cfg;
+                if (knobOff)
+                    c.tensionModAmt = 0.0f;
+                Membrum::applyPadConfigToVoice(v, c);
+            };
+            const float full = tensionGlideSemis(configure, 1.0f);
+            const float half = tensionGlideSemis(configure, 0.5f);
+            INFO(name << " (pad " << pad << "): glide v 1.0 " << full << " st, v 0.5 " << half
+                 << " st, ratio " << half / full);
+            REQUIRE(full > 0.0f);
+            // Ruling (2026-11-25): band [0.10, 0.40]. The ratio follows the
+            // strike energy ratio of T4.12's contact law (0.123 for the
+            // Low-Mid Tom), not exactly v^2 = 0.25.
+            CHECK(half / full >= 0.10f);
+            CHECK(half / full <= 0.40f);
+        }
+    }
 }
 
 TEST_CASE("Phase 8C: VoicePool stores airLoading through setPadConfigField",

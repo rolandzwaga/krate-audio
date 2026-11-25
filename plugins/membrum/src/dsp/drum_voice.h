@@ -54,10 +54,14 @@ namespace Membrum {
 /// Strike-normalisation output gains of one note: the primary body bank and
 /// the secondary (shell) bank. Measured by DrumVoice's probe; VoicePool keeps
 /// one per pad (StrikeNormTable) and supplies it at note-on.
+/// refEnergy (fix plan T4.14) is the same probe's reference for tension
+/// modulation: the body bank's maximum modal amplitude^2 during a
+/// full-velocity strike, 0 = not measured (String body, Feedback exciter).
 struct StrikeNormGains
 {
-    float body  = 1.0f;
-    float shell = 1.0f;
+    float body      = 1.0f;
+    float shell     = 1.0f;
+    float refEnergy = 0.0f;
 };
 
 class DrumVoice
@@ -102,22 +106,42 @@ public:
     static_assert(ModeInject::kTargetPeak == kBodyHeadroom,
                   "ModeInject::kTargetPeak must equal DrumVoice::kBodyHeadroom");
 
-    /// Audit N-1: tension-modulation energy scale. `tensionPitchMod = 1 +
-    /// (knob * this) * modalEnergy`, with modalEnergy from the bank's
-    /// gain-invariant getModalEnergy(). Calibrated so a full-knob hard hit
-    /// glides ~1-2 semitones at the modal-energy peak (see
-    /// test_per_mode_damping "Tom tension modulation"). Replaces the old
-    /// 0.15 * velocity^2 coefficient that was applied to output energy.
-    /// (Modal energy for a hard tom hit peaks ~2.4e3, so this scale yields
-    /// ~1.5 semitones; the glide is clamped below for runaway energy.)
-    static constexpr float kTensionEnergyScale = 3.3e-5f;
+    /// Fix plan T4.14 (MB-222, MB-223): tension-modulation depth. The pitch
+    /// factor is `min(sqrt(1 + knob * this * E_norm), kTensionPitchModMax)`,
+    /// where E_norm is the bank's modal amplitude^2 (getModalAmplitudeSq)
+    /// divided by its maximum during the full-velocity strike probe of the
+    /// same configuration (strikeRefEnergy_), read on the control grid with no
+    /// follower. Sources: the quasistatic tension rise is linear in the
+    /// membrane energy (Marogna, Avanzini & Bank, "Energy based synthesis of
+    /// tension modulation in membranes", DAFx-10, eq. 20), and an ideal
+    /// membrane's mode frequency goes as sqrt(T) (f_mn = j_mn / (2 pi a)
+    /// sqrt(T / sigma); Fletcher & Rossing, The Physics of Musical
+    /// Instruments, 2nd ed., ch. 18), so f / f0 = sqrt(T / T0) = sqrt(1 + c E).
+    /// The value is 2^(1.5 / 6) - 1: a full-knob, full-velocity strike glides
+    /// +1.5 semitones at the energy peak, the existing design target of ~1-2
+    /// semitones (pinned by "Phase 8E: Tom tension modulation drifts pitch vs
+    /// velocity", 1.0-2.5 semitones). No published value exists for a drum
+    /// knob. Simplification: MAB eq. 20 predicts more glide for a looser or
+    /// larger head at equal energy, but Membrum's Size knob carries no rest
+    /// tension or radius, so neither Size nor tension scales the depth.
+    static constexpr float kTensionRatioAtFullStrike = 0.1892f;
 
-    /// Fix plan T2.12 (MB-033, MB-171): kTensionEnergyScale was calibrated at
-    /// 44.1 kHz. The bank adds `gain * excitation` every sample with no 1/sr
-    /// factor and the exciters' pulses last a fixed time, so the modal energy
-    /// of one strike grows with the square of the sample rate. prepare()
-    /// derives energyRateNorm_ = (kTensionCalibrationRate / sr)^2, which maps
-    /// the energy reading back to the calibration rate.
+    /// Audit N-1 / fix plan T2.12: the energy scale of the fallback driver,
+    /// used only where no strike reference is measured (the Feedback exciter,
+    /// whose closed loop sustains energy its open-loop strike probe does not
+    /// represent): `1 + knob * this * energyEnv_`, with energyEnv_ the 20 ms
+    /// follower on the modal amplitude^2, read at the 44.1 kHz calibration
+    /// rate. Calibrated so a full-knob hard hit glides ~1-2 semitones.
+    static constexpr float kTensionFallbackEnergyScale = 3.3e-5f;
+
+    /// Fix plan T2.12 (MB-033, MB-171): kTensionFallbackEnergyScale was
+    /// calibrated at 44.1 kHz. The bank adds `gain * excitation` every sample
+    /// with no 1/sr factor and the exciters' pulses last a fixed time, so the
+    /// modal energy of one strike grows with the square of the sample rate.
+    /// prepare() derives energyRateNorm_ = (kTensionCalibrationRate / sr)^2,
+    /// which maps the energy reading back to the calibration rate. (The
+    /// normalised driver needs no such factor: E_norm is a ratio of two
+    /// readings at the same rate.)
     static constexpr double kTensionCalibrationRate = 44100.0;
 
     /// Audit N-1: hard ceiling on the tension pitch-glide factor (~3 semitones)
@@ -250,12 +274,14 @@ public:
     /// Forget the standalone strike-norm cache, so the next noteOn re-measures.
     void invalidateStrikeNormCache() noexcept { strikeNormKey_ = StrikeNormKey{}; }
 
-    /// One-shot: the next noteOn uses these strike-norm gains instead of
-    /// measuring (VoicePool supplies its per-pad table entry). Cleared by noteOn.
-    void setSuppliedStrikeNormGains(float body, float shell) noexcept
+    /// One-shot: the next noteOn uses these strike-norm gains (and the
+    /// tension reference, T4.14) instead of measuring (VoicePool supplies its
+    /// per-pad table entry). Cleared by noteOn.
+    void setSuppliedStrikeNormGains(const StrikeNormGains& g) noexcept
     {
-        suppliedBodyGain_  = body;
-        suppliedShellGain_ = shell;
+        suppliedBodyGain_  = g.body;
+        suppliedShellGain_ = g.shell;
+        suppliedRefEnergy_ = g.refEnergy;
         gainsSupplied_     = true;
     }
 
@@ -279,11 +305,12 @@ public:
         return std::clamp(static_cast<int>(std::lround(v * 127.0f)), 1, 127);
     }
 
-    /// The strike-norm gains the last noteOn applied (body, shell). Shell is
-    /// 1.0 when the note did not engage the secondary bank.
+    /// The strike-norm gains the last noteOn applied (body, shell) and its
+    /// tension reference (T4.14). Shell is 1.0 when the note did not engage
+    /// the secondary bank.
     [[nodiscard]] StrikeNormGains lastStrikeNormGains() const noexcept
     {
-        return {.body = usedBodyGain_, .shell = usedShellGain_};
+        return {.body = usedBodyGain_, .shell = usedShellGain_, .refEnergy = strikeRefEnergy_};
     }
 
     // ------------------------------------------------------------------
@@ -457,6 +484,8 @@ public:
                 bank.setOutputGain(kBodyHeadroom / bank.getInputGainSum());
                 bank.setOutputSoftClipThreshold(0.0f);
                 usedBodyGain_ = g;
+                // T4.14: no modal strike reference for the waveguide.
+                strikeRefEnergy_ = 0.0f;
             }
             else
             {
@@ -488,6 +517,13 @@ public:
                 bank.setOutputGain(g);
                 bank.setOutputSoftClipThreshold(0.0f);
                 usedBodyGain_ = g;
+                // T4.14: the tension driver's reference, measured by the same
+                // probe (or supplied with the gain). The Feedback exciter's
+                // closed loop sustains energy its open-loop probe strike does
+                // not represent, so it keeps the unnormalised fallback driver.
+                strikeRefEnergy_ = gainsSupplied_ ? suppliedRefEnergy_ : strikeNormRefEnergy_;
+                if (exciterBank_.getPendingType() == ExciterType::Feedback)
+                    strikeRefEnergy_ = 0.0f;
             }
             // NOTE: the secondary (shell) bank's output gain is set AFTER
             // configureSecondaryBank() below, once its modes (and hence
@@ -589,20 +625,18 @@ public:
             effectiveCoupling_ = effectiveCouplingStrength();
         }
 
-        // Phase 8E / audit N-1: tension modulation depth. The quasistatic
-        // tension variation is LINEAR in the system's vibrational energy
-        // (Avanzini-Marogna-Bank 2012; Tolonen-Valimaki-Karjalainen 2000), and
-        // that energy already carries the velocity dependence (a harder strike
-        // injects more modal energy ~ velocity^2). So the effective depth is
-        // just knob * a fixed scale -- the explicit velocity^2 here was
-        // double-counting (it multiplied an output-energy term that itself
-        // scaled with velocity^2, giving a non-physical velocity^4 law). The
-        // glide is now driven by the bank's gain-invariant modal energy (see
-        // the energy follower below), not the radiated output, so it no longer
-        // tracks the output gain staging. kTensionEnergyScale is calibrated so
-        // a hard hit (knob 1.0) reaches ~1-2 semitones at the modal-energy peak.
+        // Phase 8E / fix plan T4.14: tension modulation depth. The quasistatic
+        // tension rise is LINEAR in the membrane's vibrational energy
+        // (Marogna, Avanzini & Bank, DAFx-10, eq. 20), so the depth is just
+        // knob * kTensionRatioAtFullStrike, with no velocity term: the driver
+        // E_norm (controlStep) is the modal amplitude^2 relative to a
+        // full-velocity strike of this configuration, so it carries the
+        // velocity dependence by construction (a strike whose modal amplitude
+        // goes as v gives E_norm ~ v^2) and is the same for every exciter at
+        // the same strike level. The Feedback fallback driver scales this by
+        // kTensionFallbackEnergyScale / kTensionRatioAtFullStrike.
         tensionAmtEffective_ =
-            std::clamp(tensionModAmt_, 0.0f, 1.0f) * kTensionEnergyScale;
+            std::clamp(tensionModAmt_, 0.0f, 1.0f) * kTensionRatioAtFullStrike;
         energyEnv_ = 0.0f;
         // Wire coupling: reset the running energy peak and gain modulation so a
         // reused voice starts tracking from scratch.
@@ -683,6 +717,7 @@ public:
         // overwrites it.
         energyEnv_           = 0.0f;
         tensionAmtEffective_ = 0.0f;
+        strikeRefEnergy_     = 0.0f;
         wireEnergyPeak_      = 0.0f;
         wireGainMod_         = 1.0f;
         silentSamples_       = 0;
@@ -1233,8 +1268,8 @@ public:
     void setNoiseLayerGain(float v) noexcept      { noiseLayerGain_ = v; }
     /// Wire coupling: 0 = independent buzz envelope (legacy, bit-exact), 1 =
     /// buzz amplitude fully tracks the body's modal-energy envelope (snare wires
-    /// driven by head motion). Reuses the gain-invariant getModalEnergy()
-    /// follower; block-rate.
+    /// driven by head motion). A follower on the gain-invariant modal
+    /// amplitude^2 (getModalAmplitudeSq), stepped on the control grid.
     void setWireCoupling(float v) noexcept        { wireCoupling_ = std::clamp(v, 0.0f, 1.0f); }
 
     void setClickLayerMix(float v) noexcept        { clickLayerParams_.mix        = v; }
@@ -1461,9 +1496,16 @@ private:
     // exciter whose spectrum does not follow velocity, the note's quantised
     // velocity for FMImpulse (T1.18, MB-260), so the probe excites the bank
     // with exactly the spectrum the note will.
+    // T4.14: `refAmpSq` receives the tension driver's reference, the bank's
+    // maximum getModalAmplitudeSq() read on the voice's control grid (after
+    // every kControlGridSamples-th probe sample, where controlStep reads the
+    // note), divided by probeVelocity^2: the full-velocity reference, exact
+    // for every exciter probed at 1.0 and, for FMImpulse (probed at the
+    // note's velocity; its strike level is proportional to velocity), an
+    // estimate that keeps E_norm ~ v^2.
     [[nodiscard]] float probeStrikePeakExcited(
         Krate::DSP::ModalResonatorBank& bank, ExciterType exciterType,
-        float probeVelocity) noexcept
+        float probeVelocity, float& refAmpSq) noexcept
     {
         (void)exciterType;
         const float sr = static_cast<float>(sampleRate_);
@@ -1498,6 +1540,7 @@ private:
         clickLayer_.trigger(probeVelocity);
 
         float peak     = 0.0f;
+        float maxAmpSq = 0.0f;
         int lastMaxIndex = 0;
         for (int i = 0; i < maxLen; ++i)
         {
@@ -1516,7 +1559,10 @@ private:
                 peak = a;
                 lastMaxIndex = i;
             }
+            if ((i + 1) % kControlGridSamples == 0)
+                maxAmpSq = std::max(maxAmpSq, bank.getModalAmplitudeSq());
         }
+        refAmpSq = maxAmpSq / (probeVelocity * probeVelocity);
 
         // Leave the live components clean; noteOn() re-triggers both below.
         exciterBank_.reset();
@@ -1548,11 +1594,12 @@ private:
     // kBodyHeadroom x velocity before the amp envelope: the velocity-1.0 law
     // of a linear exciter, now also where the spectrum moves with velocity.
     // probeVelocity is 1.0 for every exciter but FMImpulse (unchanged gain).
+    // T4.14: `refAmpSq` receives the probe's tension reference.
     [[nodiscard]] float measuredStrikeOutputGainExcited(
         Krate::DSP::ModalResonatorBank& bank, ExciterType exciter,
-        float probeVelocity) noexcept
+        float probeVelocity, float& refAmpSq) noexcept
     {
-        const float peak = probeStrikePeakExcited(bank, exciter, probeVelocity);
+        const float peak = probeStrikePeakExcited(bank, exciter, probeVelocity, refAmpSq);
         if (peak <= 1.0e-4f * probeVelocity)
             return kBodyHeadroom / bank.getInputGainSum();
         return kBodyHeadroom * probeVelocity / peak;
@@ -1594,9 +1641,13 @@ private:
         if (!(key == strikeNormKey_)) {
             // T2.11: the key holds every StringMapper input (Size, Material,
             // Decay, Strike Position), so it serves the String body too.
+            // T4.14: the modal probe also caches the tension reference
+            // (strikeNormRefEnergy_); the String has none.
+            strikeNormRefEnergy_ = 0.0f;
             strikeNormGain_ = (body == BodyModelType::String)
                 ? measuredStringStrikeGain(bank, probeVelocity, startPitchHz, velocity)
-                : measuredStrikeOutputGainExcited(bank, exciter, probeVelocity);
+                : measuredStrikeOutputGainExcited(bank, exciter, probeVelocity,
+                                                  strikeNormRefEnergy_);
             strikeNormKey_  = key;
         }
         return strikeNormGain_;
@@ -1769,11 +1820,13 @@ private:
         return std::clamp(couplingStrength_, 0.0f, 1.0f);
     }
 
-    /// Block-rate wire-buzz gain modulation from the modal-energy envelope.
-    /// Modal energy ~ amplitude^2, so sqrt(energyNorm) tracks the head's
-    /// AMPLITUDE envelope. Self-normalising: wireEnergyPeak_ is the running peak
-    /// of energyEnv_ since noteOn, so the ratio is velocity- and gain-staging-
-    /// independent (a hard hit and a soft hit both start at ~1 and relax to 0).
+    /// Control-grid wire-buzz gain modulation from the modal amplitude^2
+    /// follower energyEnv_ (fed by getModalAmplitudeSq since T4.14, so a read
+    /// no longer carries the 2f ripple of getModalEnergy, MB-272).
+    /// sqrt(energyNorm) tracks the head's AMPLITUDE envelope. Self-normalising:
+    /// wireEnergyPeak_ is the running peak of energyEnv_ since noteOn, so the
+    /// ratio is velocity- and gain-staging-independent (a hard hit and a soft
+    /// hit both start at ~1 and relax to 0).
     /// Guards: pre-strike (peak ~ 0) and non-modal bodies (String keeps modal
     /// energy at 0) both return 1.0, so coupling silently bypasses.
     [[nodiscard]] float computeWireGainMod() const noexcept
@@ -1992,38 +2045,60 @@ private:
     /// here counts as this sample's advance.
     void controlStep(Krate::DSP::ModalResonatorBank& sharedBank) noexcept
     {
-        // 1. Audit N-1: one-pole follower on the bank's MODAL energy (not the
-        // radiated output^2). getModalEnergy() = sum of mode amplitude^2 is a
-        // smooth envelope invariant to the body output gain, so the tension
-        // glide is physically grounded (Avanzini-Marogna-Bank 2012). One step
-        // per grid point with the per-sample 20 ms coefficient raised to the
-        // grid length, so the follower no longer depends on the host block.
+        // 1. The bank's modal amplitude^2 (getModalAmplitudeSq: invariant to
+        // the body output gain and, unlike getModalEnergy, free of the
+        // magic-circle 2f ripple, MB-272), read once per grid point: every
+        // 32 samples, the update interval of Marogna, Avanzini & Bank
+        // (DAFx-10, Sec. 4.2).
         const bool tension = isTensionActive();
         const bool wire    = isWireActive();
+        const bool tensionNormalised = strikeRefEnergy_ > 0.0f;
+        float tensionFactor = 1.0f;
         if (tension || wire)
         {
+            const float ampSq = sharedBank.getModalAmplitudeSq();
+            // Wire coupling, and tension where no strike reference exists
+            // (Feedback exciter): one-pole follower, one step per grid point
+            // with the per-sample 20 ms coefficient raised to the grid length.
             // T2.12: energy at the 44.1 kHz calibration rate (see
             // kTensionCalibrationRate); wire coupling divides by its own
             // running peak, so the constant factor cancels there.
-            const float e = sharedBank.getModalEnergy() * energyRateNorm_;
-            energyEnv_ = energyAlphaGrid_ * energyEnv_ + (1.0f - energyAlphaGrid_) * e;
+            if (wire || !tensionNormalised)
+            {
+                const float e = ampSq * energyRateNorm_;
+                energyEnv_ = energyAlphaGrid_ * energyEnv_ + (1.0f - energyAlphaGrid_) * e;
+            }
             if (wire)
             {
                 wireEnergyPeak_ = std::max(wireEnergyPeak_, energyEnv_);
                 wireGainMod_    = computeWireGainMod();
             }
+            // T4.14 (MB-222, MB-223): pitch factor sqrt(1 + c E_norm), E_norm
+            // the amplitude^2 relative to the full-velocity strike reference,
+            // with no follower: the pitch starts at the tension-modulated
+            // value at the strike and relaxes as the energy decays, as
+            // measured on toms (Kirby & Sandler, DAFx-20, Sec. 3.3: the first
+            // samples sit at the tension-modulated frequency and the activity
+            // shifts down to the unmodulated one). The former 20 ms follower
+            // started at 0 and peaked 30-50 ms after the strike, the low-pass
+            // artefact MAB name for a filtered Tqs.
+            if (tension)
+            {
+                tensionFactor = tensionNormalised
+                    ? std::min(std::sqrt(1.0f + tensionAmtEffective_ * (ampSq / strikeRefEnergy_)),
+                               kTensionPitchModMax)
+                    : std::min(1.0f + tensionAmtEffective_
+                                          * (kTensionFallbackEnergyScale / kTensionRatioAtFullStrike)
+                                          * energyEnv_,
+                               kTensionPitchModMax);
+            }
         }
 
-        // 2. Pitch. Phase 8E (Avanzini et al., JASA 2012): an energy-dependent
-        // upward pitch jump at the strike that relaxes as vibration energy
-        // decays, `1 + amt * energyEnv` around the envelope or natural pitch.
+        // 2. Pitch: the tension factor around the envelope or natural pitch.
         const float basePitchHz = toneShaper_.isPitchEnvActive()
             ? toneShaper_.processPitchEnvelope()
             : naturalFundamentalHz_;
-        const float pitchHz = tension
-            ? basePitchHz * std::min(1.0f + tensionAmtEffective_ * energyEnv_,
-                                     kTensionPitchModMax)
-            : basePitchHz;
+        const float pitchHz = tension ? basePitchHz * tensionFactor : basePitchHz;
 
         // 3. Material Morph.
         const bool morph = unnaturalZone_.materialMorph.isEnabled();
@@ -2180,10 +2255,11 @@ private:
     // Wire coupling: modulate the parallel noise layer ("wire buzz") by the
     // body's modal energy so the buzz tracks the head's vibration envelope
     // (Bilbao 2012: snare wires are driven by head motion). 0 = fixed ADSR buzz
-    // (bit-exact legacy), 1 = full tracking. Block-rate, RT-safe. Reuses the
-    // same gain-invariant getModalEnergy() follower as tension modulation
-    // (energyEnv_ below); wireEnergyPeak_ self-normalises the tracking so it is
-    // velocity- and gain-staging-independent.
+    // (bit-exact legacy), 1 = full tracking. Control-grid rate, RT-safe. A
+    // follower on the gain-invariant modal amplitude^2 (energyEnv_ below,
+    // shared with the Feedback exciter's tension fallback); wireEnergyPeak_
+    // self-normalises the tracking so it is velocity- and gain-staging-
+    // independent.
     float wireCoupling_   = 0.0f;  // per-pad depth (norm)
     float wireGainMod_    = 1.0f;  // block-rate gain modulation into noise layer
     float wireEnergyPeak_ = 0.0f;  // running peak of energyEnv_ since noteOn
@@ -2225,11 +2301,14 @@ private:
     };
     StrikeNormKey strikeNormKey_{};
     float         strikeNormGain_ = 1.0f;
+    // T4.14: the tension reference the cached probe measured (0 = none).
+    float         strikeNormRefEnergy_ = 0.0f;
 
     // One-shot strike-norm gains supplied by VoicePool for the next noteOn,
     // and the gains the last noteOn applied (lastStrikeNormGains()).
     float suppliedBodyGain_  = 0.0f;
     float suppliedShellGain_ = 0.0f;
+    float suppliedRefEnergy_ = 0.0f;
     bool  gainsSupplied_     = false;
     float usedBodyGain_      = 1.0f;
     float usedShellGain_     = 1.0f;
@@ -2267,8 +2346,13 @@ private:
     // glide, Avanzini et al. JASA 2012 "Efficient synthesis of tension
     // modulation in strings and membranes based on energy estimation").
     float tensionModAmt_        = 0.0f;  // per-pad depth (norm)
-    float tensionAmtEffective_  = 0.0f;  // depth * velocity^2
-    float energyEnv_            = 0.0f;  // one-pole energy follower
+    float tensionAmtEffective_  = 0.0f;  // knob * kTensionRatioAtFullStrike
+    // T4.14: this note's full-velocity strike reference for E_norm, the
+    // body bank's maximum modal amplitude^2 in the strike probe (0 = not
+    // measured: String body, Feedback exciter; tension then falls back to
+    // the energyEnv_ follower).
+    float strikeRefEnergy_      = 0.0f;
+    float energyEnv_            = 0.0f;  // one-pole amplitude^2 follower (wire, fallback)
     float energyAlphaGrid_      = 0.0f;  // follower coeff per control-grid step
     float energyRateNorm_       = 1.0f;  // (44.1 kHz / sr)^2, T2.12
 

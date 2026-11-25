@@ -61,6 +61,7 @@ StrikeNormGains StrikeNormTable::measure(DrumVoice& probe, const PadConfig& cfg,
 template <typename StillCurrent>
 bool StrikeNormTable::measureAll(DrumVoice& probe, const PadConfig& cfg,
                                  StrikeNormGains& gains, VelocityTable& velTable,
+                                 VelocityTable& velRefTable,
                                  const StillCurrent& stillCurrent) noexcept
 {
     if (!DrumVoice::strikeNormFollowsVelocity(cfg.exciterType))
@@ -69,13 +70,15 @@ bool StrikeNormTable::measureAll(DrumVoice& probe, const PadConfig& cfg,
         return true;
     }
     // T1.18 (MB-260): one body gain per MIDI velocity step. Step 127 is
-    // velocity 1.0, which also gives the pad's velocity-1.0 entry.
+    // velocity 1.0, which also gives the pad's velocity-1.0 entry. T4.14:
+    // the tension reference per step too.
     for (int k = 1; k < kVelocitySteps; ++k)
     {
         if (!stillCurrent())
             return false;
         gains = measure(probe, cfg, static_cast<float>(k) / 127.0f);
-        velTable[static_cast<std::size_t>(k)] = gains.body;
+        velTable[static_cast<std::size_t>(k)]    = gains.body;
+        velRefTable[static_cast<std::size_t>(k)] = gains.refEnergy;
     }
     return true;
 }
@@ -99,7 +102,7 @@ void StrikeNormTable::prepare(double sampleRate,
         {
             keyCfg_[i] = pads[i];
             ticket_[i] = nextTicket(ticket_[i]);
-            (void)measureAll(*inlineProbe_, pads[i], gains_[i], velBody_[i],
+            (void)measureAll(*inlineProbe_, pads[i], gains_[i], velBody_[i], velRef_[i],
                              []() noexcept { return true; });
             velValid_[i].fill(true);
             valid_[i]  = true;
@@ -153,14 +156,16 @@ void StrikeNormTable::syncPad(int p, const PadConfig& cfg) noexcept
     if (!valid_[i] &&
         resultTicket_[i].load(std::memory_order_acquire) == ticket_[i])
     {
-        gains_[i].body  = resultBody_[i].load(std::memory_order_relaxed);
-        gains_[i].shell = resultShell_[i].load(std::memory_order_relaxed);
+        gains_[i].body      = resultBody_[i].load(std::memory_order_relaxed);
+        gains_[i].shell     = resultShell_[i].load(std::memory_order_relaxed);
+        gains_[i].refEnergy = resultRef_[i].load(std::memory_order_relaxed);
         if (DrumVoice::strikeNormFollowsVelocity(keyCfg_[i].exciterType))
         {
             for (int k = 1; k < kVelocitySteps; ++k)
             {
                 const auto ki = static_cast<std::size_t>(k);
                 velBody_[i][ki] = resultVelBody_[i][ki].load(std::memory_order_relaxed);
+                velRef_[i][ki]  = resultVelRef_[i][ki].load(std::memory_order_relaxed);
             }
         }
         velValid_[i].fill(true);
@@ -183,11 +188,12 @@ StrikeNormGains StrikeNormTable::gainsForNoteOn(int pad, const PadConfig& cfg,
         {
             const StrikeNormGains g = measure(*inlineProbe_, cfg, static_cast<float>(k) / 127.0f);
             velBody_[i][ki]  = g.body;
+            velRef_[i][ki]   = g.refEnergy;
             gains_[i].shell  = g.shell;
             velValid_[i][ki] = true;
             ++inlineMeasureCount_;
         }
-        return {.body = velBody_[i][ki], .shell = gains_[i].shell};
+        return {.body = velBody_[i][ki], .shell = gains_[i].shell, .refEnergy = velRef_[i][ki]};
     }
     if (!valid_[i])
     {
@@ -221,7 +227,8 @@ bool StrikeNormTable::drainOnce() noexcept
         // edit supersedes it.
         StrikeNormGains g;
         VelocityTable velTable{};
-        if (!measureAll(*workerProbe_, req.cfg, g, velTable, [this, i, &req]() noexcept {
+        VelocityTable velRefTable{};
+        if (!measureAll(*workerProbe_, req.cfg, g, velTable, velRefTable, [this, i, &req]() noexcept {
                 return latestTicket_[i].load(std::memory_order_acquire) == req.ticket;
             }))
             continue;
@@ -231,10 +238,12 @@ bool StrikeNormTable::drainOnce() noexcept
             {
                 const auto ki = static_cast<std::size_t>(k);
                 resultVelBody_[i][ki].store(velTable[ki], std::memory_order_relaxed);
+                resultVelRef_[i][ki].store(velRefTable[ki], std::memory_order_relaxed);
             }
         }
         resultBody_[i].store(g.body, std::memory_order_relaxed);
         resultShell_[i].store(g.shell, std::memory_order_relaxed);
+        resultRef_[i].store(g.refEnergy, std::memory_order_relaxed);
         resultTicket_[i].store(req.ticket, std::memory_order_release);
         workerMeasureCount_.fetch_add(1u, std::memory_order_relaxed);
     }

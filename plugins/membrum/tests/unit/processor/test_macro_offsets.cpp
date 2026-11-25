@@ -401,34 +401,41 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // pulse). At this fixture's velocity 0.8 the kick's rms fell 46.7 % (0.0507 ->
 // 0.0270, worst metric error 0.480) and the snare's 12.0 % (0.0126 -> 0.0111,
 // worst metric error 0.120); checkpoints moved by up to 0.20 and 0.041.
+// Re-captured after fix plan T4.14 (MB-222 / MB-223 / MB-272, user ruling
+// 2026-11-25): the tension glide now follows the modal amplitude^2 relative to
+// the full-velocity strike, with no 20 ms follower, so both fixture pads start
+// at their tension-modulated pitch and glide down instead of swooping up over
+// 30-50 ms. The glide's phase shift moved the kick's checkpoints by up to 0.032
+// (rms -0.1 %, worst metric error 0.009) and the snare's by under 0.002 (rms
+// -0.5 %, worst metric error 0.007).
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
-    fp.rms = 0.0269836791;
-    fp.peak = 0.161489204;
-    fp.meanAbs = 0.0142815219;
-    fp.totalVariation = 5.47478796;
-    fp.checkpoints = {-8.00471689e-10f, -0.0408270955f, -0.0998745933f, 0.0860728025f,
-                      -0.0483240597f, 0.00339889852f, 0.0180333946f, -0.0340688415f,
-                      0.035189677f, -0.029472366f, 0.0208198112f, -0.0108661074f,
-                      0.00258696126f, 0.00369734806f, -0.00735989399f, 0.00873766467f,
-                      -0.008288729f, 0.00663069822f, -0.00439974945f, 0.00209938688f,
-                      -0.000120987475f, -0.00132506527f, 0.00216158922f, -0.00243154494f,
-                      0.0022517303f, -0.00177508011f, 0.00115766062f, -0.00053301116f,
-                      -1.13798615e-06f, 0.000388308312f, -0.000610072981f, 0.000678408891f};
+    fp.rms = 0.026954757;
+    fp.peak = 0.159996539;
+    fp.meanAbs = 0.0142522145;
+    fp.totalVariation = 5.42433476;
+    fp.checkpoints = {-8.00471689e-10f, -0.0165328309f, -0.098744072f, 0.0898912027f,
+                      -0.0610227473f, 0.0357678197f, -0.00840348564f, -0.0114097195f,
+                      0.0216531008f, -0.0261923615f, 0.0239708796f, -0.018987637f,
+                      0.0122874333f, -0.00565128587f, 0.000172097934f, 0.00374836684f,
+                      -0.00586728659f, 0.00644518295f, -0.00581332622f, 0.00443530269f,
+                      -0.00273782481f, 0.00107757282f, 0.000295312086f, -0.00124906842f,
+                      0.00175123371f, -0.00184993283f, 0.00164087338f, -0.00124088943f,
+                      0.000763448013f, -0.000302445202f, -7.66866506e-05f, 0.000339134363f};
     return fp;
 }
 
 RenderFingerprint fixtureFingerprint38()
 {
     RenderFingerprint fp;
-    fp.rms = 0.0110749011;
-    fp.peak = 0.207036659;
-    fp.meanAbs = 0.00203833234;
-    fp.totalVariation = 26.748527;
-    fp.checkpoints = {-1.33540207e-05f, 0.0140268505f, 0.00917440373f, -0.0016436252f,
-                      -0.000986550702f, -0.000147590123f, 2.07838893e-05f, -1.0959152e-06f,
-                      2.3507301e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    fp.rms = 0.0110250595;
+    fp.peak = 0.206837654;
+    fp.meanAbs = 0.00202418428;
+    fp.totalVariation = 26.7506334;
+    fp.checkpoints = {-1.33540207e-05f, 0.0158998072f, 0.00908786152f, -0.00164439192f,
+                      -0.000984924263f, -0.000147808794f, 2.07819576e-05f, -1.09591633e-06f,
+                      2.35073188e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     return fp;
