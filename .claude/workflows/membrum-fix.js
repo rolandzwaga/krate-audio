@@ -49,14 +49,14 @@ const TASKS = [
   ['T4.11', 4, 'opus'], ['T4.12', 4, 'opus'], ['T4.13', 4, 'opus'], ['T4.14', 4, 'opus'], ['T4.15', 4, 'opus'],
   ['T4.16', 4, 'opus'], ['T4.17', 4, 'sonnet'], ['T4.18', 4, 'opus'], ['T4.19', 4, 'opus'], ['T4.20', 4, 'opus'],
   ['T4.21', 4, 'opus'], ['T4.22', 4, 'sonnet'], ['T4.23', 4, 'opus'], ['T4.24', 4, 'opus'], ['T4.25', 4, 'opus'],
-  ['T4.26', 4, 'opus'], ['T4.27', 4, 'opus'],
+  ['T4.26', 4, 'opus'], ['T4.27', 4, 'opus'], ['T4.28', 4, 'opus'], ['T4.29', 4, 'opus'],
 
   ['T5.1', 5, 'opus'], ['T5.2', 5, 'opus'], ['T5.3', 5, 'opus'], ['T5.4', 5, 'opus'], ['T5.5', 5, 'opus'],
   ['T5.6', 5, 'opus'], ['T5.7', 5, 'opus'], ['T5.8', 5, 'opus'], ['T5.9', 5, 'opus'], ['T5.10', 5, 'opus'],
-  ['T5.11', 5, 'opus'], ['T5.12', 5, 'opus'], ['T5.13', 5, 'opus'],
+  ['T5.11', 5, 'opus'], ['T5.12', 5, 'opus'], ['T5.13', 5, 'opus'], ['T5.14', 5, 'opus'],
 
   ['T6.1', 6, 'opus'], ['T6.2', 6, 'opus'], ['T6.3', 6, 'opus'], ['T6.4', 6, 'sonnet'], ['T6.5', 6, 'opus'],
-  ['T6.6', 6, 'opus'], ['T6.7', 6, 'sonnet'], ['T6.8', 6, 'sonnet'], ['T6.9', 6, 'sonnet'], ['T6.10', 6, 'sonnet'],
+  ['T6.6', 6, 'opus'], ['T6.7', 6, 'sonnet'], ['T6.8', 6, 'sonnet'], ['T6.9', 6, 'sonnet'], ['T6.11', 6, 'opus'], ['T6.10', 6, 'sonnet'],
 
   ['T7.1', 7, 'sonnet'], ['T7.2', 7, 'opus'], ['T7.3', 7, 'sonnet'], ['T7.4', 7, 'sonnet'],
 
@@ -68,7 +68,7 @@ const TASKS = [
 // after_verification: the task runs its VERIFY-FIRST test, then stops for the ruling if the finding is confirmed.
 // after_table: the task always stops after review (changes staged) with its before/after kit table.
 const RULING_BEFORE = ['T1.20', 'T1.22', 'T1.23', 'T2.8', 'T2.9', 'T4.1', 'T4.5', 'T4.25', 'T4.26', 'T5.3', 'T5.4', 'T5.5', 'T6.10']
-const RULING_AFTER_VERIFICATION = ['T4.20', 'T4.24']
+const RULING_AFTER_VERIFICATION = ['T4.20', 'T4.24', 'T4.28']
 const RULING_AFTER_TABLE = ['T5.7', 'T5.8', 'T5.9', 'T5.10', 'T5.11', 'T5.12', 'T5.13']
 
 // ---------------------------------------------------------------------------

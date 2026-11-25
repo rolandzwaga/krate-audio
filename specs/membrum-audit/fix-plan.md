@@ -131,13 +131,19 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T1.26 | Raised by the run, 2026-11-24: with the shared SVF fix, NoiseBurst and Clap run Bandpass for the first time; 100 pads get brighter and six acceptance cases go red. Declare Lowpass, retune for Bandpass, or re-baseline? | None: ask. | (A) declare Lowpass explicitly in NoiseBurst and Clap; keep the shared svf.h fix; kits bit-identical; other plugins rendered before/after, any change stops (2026-11-24). |
 | T2.8 | Read paths for released versions 1 and 2, or a documented break? | Read paths (STATE-COMPAT rule). Per-pad automation IDs of the 64-wide stride cannot be remapped by the plugin; the CHANGELOG says so. | Read paths (2026-11-25). No stop before the commit. |
 | T2.9 | FR-114 says a note-off does nothing to a percussion voice; since Phase 8A.5 it gates and damps, which cuts 180 of 185 long pads to under half their decay. Which is wanted? | None: ask. | (a) FR-114, full hit: a MIDI note-off releases only a sustaining exciter (Friction, Feedback); amp envelope, tone shaper and body decay naturally (2026-11-25). No stop before step 2; the kit table goes to the phase-end review. |
-| T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | |
-| T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | |
+| T2.11 | Raised by the run, 2026-11-25: with the in-loop soft clip gone, the 30 String pads read -1.4 to -13.4 dB peak and about -10 to -13 dB rms500 (the clip had hidden their crest factor). Accept, or add a String loudness target? | - | Accept (2026-11-25): the DSP stays as committed (c4910d2d); the per-pad Level of the 30 String pads is restored in the phase-5 kit retune, and the pads join the listening review. |
+| T2.13 (and T2.14, T4.13) | Raised by the run, 2026-11-25: the single-take energy and sampled-peak tests cannot pass with any rate law (voice-to-voice spread 1-2 dB; crest +1.16 dB at 192 kHz). | - | (a)+(b)+(c) (2026-11-25): (a) energy measured as the mean over 64 / 256 voiceIds, the 0.5 / 1 dB bars kept, sampled-peak asserts dropped for noise sources (Feedback keeps its peak assert); (b) rate factors from the exact colour-through-SVF energy against 48 kHz, computed in `prepare()` (T2.14's table method; NoiseBurst over its LP Q2 cutoff), exactly 1 at 48 kHz by a branch; (c) NoiseBody's internal noise is in scope for the crash bar. Feedback's seed fix stays inside T2.13. T2.14 and T4.13 unblock with it. |
+| T2.21 | Raised by the run, 2026-11-25: the voice-level "every octave band within 0.5 dB, 44.1 vs 96 kHz" bar is unreachable: with no retune the voice already differs up to 4.1 dB per band (strike path g*x not impulse-invariant, magic-circle 1/cos(pi f/fs), strike normalisation seeded at the start pitch). The bank `retuneModes` fix is green (< 0.0005 dB). | - | (a) (2026-11-25): an E2-style 48-mode per-mode check in `dsp_processors_tests` (0.5 dB at both rates), plus a SECTION pinning the old updateModes+snap baseline (-6.38 dB); `drum_voice` keeps `retuneModes`; the voice-level excitation rate dependence is filed as a new finding and task (MB-276, T4.28). Apply the saved bank work (f:/tmp/membrum-fix/T2.21/t2.21-work.patch). |
+| T2.23 | Raised by the run, 2026-11-25: per-hit seeding works (4 new tests green), but about 15 existing cases have bars inside the hit-to-hit noise spread; none of 13 realisations passes them all. | - | (a) (2026-11-25): keep the per-hit policy and every bar; the sensitive cases measure the power mean or median of 8 hits (T1.15 precedent, `VoicePool::setPadHitCountForTest`); re-baseline `phase1_default.bin` and the v5 macro fixture fingerprints; membrum-fit calls `setHitSeed` so its renders stay reproducible. Resume from the stashed WIP. |
+| T3.4 | Raised by the run, 2026-11-25: the design removes only the resonance excess over Butterworth, but the acceptance gates the change against a fully neutralised filter. Which acceptance? And the kit change: 43 pads up to -13.9 dB (HP res 0.30 Bell pads), Ghost Bones 48 5.7 dB below its res-0 level. | - | (B) (2026-11-25): the ResonanceProbe is fed body + noise + click, and acceptance is resonance-only (as-is against resonance 0) within 0.5 dB on the 6 pads; the whole-filter delta is recorded, not gated. World Metal 67's limiter flag (present at resonance 0, unchanged by the fix) is a separate task (MB-277, T4.29). Kits: accept the 43-pad change; levels are restored in the phase-5 retune, and the 43 pads (Ghost Bones 48 first) join the listening review. Resume from the stashed WIP. |
+| T4.4 | Raised by the run, 2026-11-25: the N-1 headroom case scores one String noise realisation; a String hit varies about +/-1 dB, so the case reads -7.07 dBFS against -6.02 +/- 1 dB. | - | (a) (2026-11-25): the String row measures the mean of 8 hits on one voice, 1 dB bar kept; no engine change. |
+| T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
+| T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
 | T4.20, T4.24 | New model features from PLAUSIBLE findings (two-mass head and shell, plate and cymbal pitch glide). Build them? | None: ask after the verification test. | |
-| T4.25 | Strike normalisation as a ceiling changes the level of every pad. Adopt it? | None: ask. Without a ruling the normalisation stays and only the comments change. | |
-| T4.26 | One millisecond of limiter look-ahead adds reported latency and delays the aux buses to match. Accept? | None: ask. | |
-| T5.3, T5.4, T5.5 | Each finding offers "implement" or "relabel / document". Which? | None: ask. | |
-| T6.10 | Friction sustain and `modeInject` ring-on are documented constraints the engine does not implement. Correct the documents, or build the behaviour? | Correct the documents; building the behaviour is a feature request. | |
+| T4.25 | Strike normalisation as a ceiling changes the level of every pad. Adopt it? | None: ask. Without a ruling the normalisation stays and only the comments change. | Adopt the ceiling (2026-11-25): strike position, size and damping move the level as the T4.25 cases require; every pad's level change is restored per pad in the phase-5 retune (not by undoing the ceiling). No stop before step 2. |
+| T4.26 | One millisecond of limiter look-ahead adds reported latency and delays the aux buses to match. Accept? | None: ask. | Accept (2026-11-25): 1 ms look-ahead on Membrum's bus limiter, latency reported, aux buses delayed to match; the shared limiter's look-ahead stays opt-in so Profundum, Seraphis and Vorago are unchanged. |
+| T5.3, T5.4, T5.5 | Each finding offers "implement" or "relabel / document". Which? | None: ask. | (2026-11-25) T5.3: 2a, implement the compression below 1.0. T5.4: 2B, keep absolute Hz and show it (Size knobs dimmed, never disabled, "Size (decay)"), defaults 160 / 50 Hz. T5.5: (a), implement live edits for the seven fields, Level smoothed. No stop before step 2. |
+| T6.10 | Friction sustain and `modeInject` ring-on are documented constraints the engine does not implement. Correct the documents, or build the behaviour? | Correct the documents; building the behaviour is a feature request. | Build the behaviour, inside this audit (2026-11-25): new task T6.11 (sustained Friction bow until note-off, ModeInject plateau until note-off); T6.10 then documents what T6.11 built. |
 | T5.7 to T5.13 | Every kit retune. | Show the before/after table per kit and ask. | |
 | every PRESET-IMPACT task | Stop at each before/after table, or collect them? | Stop at each. | Collect (2026-11-24): when the audible change is the finding's stated purpose, the task does not stop; its table goes into the commit message and the user reviews all of a phase's tables at the phase end. A change beyond the finding's purpose still stops the task. This replaces every "stop for the ruling" line in a task section that concerns a purposeful change. T5.7 to T5.13 still stop per kit. |
 
@@ -265,6 +271,8 @@ One row per verified finding (259), in report order: critical, high, medium, low
 | MB-269 | Any fix that makes modal retunes converge (snap or per-sample smoothing) turns note-off damp() into a no-op: measured -60 dB at 3.45 s instead of 0.052 s | medium | CONFIRMED | T1.10 | 1 |
 | MB-274 | Benchmark144 is red before and after the audit fixes: the heaviest exciter/body cells with Tone Shaper and Unnatural on read 1.24-1.44 % (up to 1.81 % under load) against the 1.25 % per-voice budget, and one cell carries a 2.0 % waiver (measured 2026-11-24, A/B c768e32b vs 30f96ea5; not in report.md, which ran no timing lane) | medium | CONFIRMED | T3.6 | 3 |
 | MB-275 | With Drive or Fold above 0, the tone shaper's 5 Hz DC blocker leaves a ~100 ms sub-audio recovery tail about 38 dB under the peak that Decay does not control; DC enters from the Friction burst and likely from the Drive/Fold waveshaping (Chaos Engine 41, Experimental FX Kit 47, 48, 50; found by T1.23 attempts 2-3, 2026-11-24; not in report.md) | low | PLAUSIBLE | T4.27 | 4 |
+| MB-276 | The modal bank's excitation path depends on the sample rate: the same pad differs up to 4.1 dB per octave band between 44.1 and 96 kHz with no retune at all (g*x per-sample injection is not impulse-invariant for heavily damped high modes, the magic circle inflates an injected impulse by 1/cos(pi f/fs), and the strike-normalisation probe is seeded at the start pitch: gain 0.215 at 44.1 kHz vs 0.258 at 96 kHz at a 2 kHz seed) (found by T2.21, 2026-11-25, logs f:/tmp/membrum-fix/T2.21/diag1.log, diag3.log; not in report.md) | medium | CONFIRMED | T4.28 | 4 |
+| MB-277 | World Metal 67 sets the bus-limiter flag (stale -1.46, as-is -0.90 dBFS) with tone-shaper resonance 0, so T3.4's resonance fix cannot reach it (found by T3.4, 2026-11-25; not in report.md) | low | CONFIRMED | T4.29 | 4 |
 | MB-062 | Default kit: Closed, Pedal and Open Hi-Hat render identically, and so do the Crash and Ride pads | medium | PLAUSIBLE | T5.8 | 5 |
 | MB-088 | MB-S03: Released builds wrote blob versions 1 and 2 (and per-pad IDs with stride 64); today's reader accepts only 5, so their projects and kits load silently as the default kit and automation lands on other pads | medium | PLAUSIBLE | T2.8 | 2 |
 | MB-107 | noteOff damp() is undone by the per-chunk updateModes() of the pitch envelope, morph or tension, so the release length depends on the host block size | medium | PLAUSIBLE | T1.10 | 1 |
@@ -2306,6 +2314,7 @@ Standard workflow; build `Membrum` too, pluginval required.
 ### T2.11 — The String body is level-normalised to the body budget and follows velocity
 
 **Findings:** MB-035 (medium, CONFIRMED), MB-175 (medium, CONFIRMED), MB-221 (low, CONFIRMED), MB-212 (low, CONFIRMED).
+**Ruling (user, 2026-11-25):** accept the String level change as committed (c4910d2d: 30 pads -1.4 to -13.4 dB peak, about -10 to -13 dB rms500, the old in-loop clip hid their crest factor). No String loudness target; the phase-5 kit retune restores the 30 pads' per-pad Level, and they join the listening review.
 **Flags:** CROSS-PLUGIN IMPACT, PRESET-IMPACT.
 **Prerequisites:** T1.6 (the strike-normalisation probe and its cache as they must work on the audio thread: key fields, sample-rate invalidation, no audio-thread render where T1.6 moved it off).
 **Estimate:** 240 min.
@@ -2374,6 +2383,8 @@ Standard workflow; build `Membrum` too, pluginval required. PRESET-IMPACT: kit-q
 ### T2.13 — Noise-based exciters, the click layer and the noise layer keep their level across sample rates
 
 **Findings:** MB-024 (medium, CONFIRMED), MB-172 (low, CONFIRMED).
+
+**Ruling (user, 2026-11-25; supersedes the single-take measurements below where they conflict):** the run showed a single hit's energy and sampled peak cannot meet the bars with any rate law (voiceId spread 1-2 dB; crest +1.16 dB at 192 kHz; `f:/tmp/membrum-fix/T2.13/a2-spread.log`). (a) Energy is the mean over 64 / 256 voiceIds; the 0.5 / 1 dB bars stay; the sampled-peak asserts are dropped for the noise sources (Feedback keeps its peak assert). (b) The rate factors come from the exact colour-through-SVF energy against 48 kHz, computed in `prepare()` (T2.14's table method; NoiseBurst over its LP Q2 cutoff), exactly 1 at 48 kHz by a branch. (c) NoiseBody's internal noise is in scope for the crash bar. Feedback's seed fix stays in this task.
 
 **Flags:** none. PRESET-IMPACT was considered and not added. Every factor below is exactly 1 at 48 kHz, and the branch in step 2 enforces that. 48 kHz is the rate the kits were measured at (the kit-quality probe's `kSR = 48000.0`) and the rate the level constants were calibrated at (`gain_staging_balance_test.cpp`, `kSr = 48000.0`). So at 48 kHz every kit is bit-identical. At other rates the level change is the purpose of the findings. Step 4 confirms the 48 kHz kit numbers do not move.
 
@@ -2452,6 +2463,8 @@ Standard workflow; build `Membrum` too, pluginval required. PRESET-IMPACT: kit-q
 ### T2.14 — Noise-layer and click level are calibrated per colour, cutoff and Q; prior-audit items L-6 and L-10 closed
 
 **Findings:** MB-046 (medium, CONFIRMED), MB-230 (medium, PLAUSIBLE), MB-155 (low, CONFIRMED).
+
+**Ruling (user, 2026-11-25, via T2.13):** level cases measure energy as a mean over 64 / 256 voiceIds, never one take; noise sources carry no sampled-peak assert.
 
 **Flags:** PRESET-IMPACT, VERIFY-FIRST.
 - PRESET-IMPACT: violet-noise pads (default-kit hats at colour 0.95, the crash at 0.9) and bright or dark click pads change level by several dB.
@@ -2857,6 +2870,8 @@ PRESET-IMPACT was checked and not added. Every Highpass or Bandpass pad in `tool
 
 **Findings:** MB-270 (low, CONFIRMED).
 
+**Ruling (user, 2026-11-25, option (a); supersedes the voice-level octave-band acceptance in steps 1 and 4):** the voice differs up to 4.1 dB per band between 44.1 and 96 kHz with no retune, so that bar is out of MB-270's reach. Acceptance instead: an E2-style case in `dsp_processors_tests` (the 48-mode membrane set swept 2 kHz to 100 Hz over 30 ms on the 32-sample grid; each mode's amplitude change against decay-only within 0.5 dB at 44.1 and 96 kHz) plus a SECTION showing the updateModes+snap baseline (-6.38 dB). `drum_voice.h` keeps `retuneModes`; the red H-3 Membrum voice case in `test_pitch_env_all_bodies.cpp` is replaced. Restore the bank work with `git apply f:/tmp/membrum-fix/T2.21/t2.21-work.patch`. The voice-level rate dependence is T4.28 (MB-276).
+
 **Flags:** CROSS-PLUGIN IMPACT, PRESET-IMPACT.
 
 **Prerequisites:** T1.11, which makes modal retunes converge. Read what T1.11 committed in `updateModalFundamentalOnBank` and `pushCachedModes` (`drum_voice.h:1607-1626`, :1656-1665) before starting. This task assumes T1.11 retunes with `updateModes` followed by `snapCoefficients` on a fixed control grid. If it uses per-sample coefficient smoothing instead, the amplitude correction has to run inside that smoothing: stop and report.
@@ -2952,6 +2967,7 @@ PRESET-IMPACT was checked and not added. Every Highpass or Bandpass pad in `tool
 ### T2.23 — One noise-seeding policy for every exciter and the click layer: consecutive hits differ, renders stay reproducible
 
 **Findings:** MB-025 (low, CONFIRMED).
+**Ruling (user, 2026-11-25, option (a)):** keep the per-hit seeding policy and every existing bar. About 15 cases whose bars sit inside the hit-to-hit noise spread measure the power mean or median of 8 hits instead of one (T1.15 precedent, `VoicePool::setPadHitCountForTest`); no seed is pinned to make a case pass. Re-baseline `phase1_default.bin` and the v5 macro fixture fingerprints. membrum-fit calls `setHitSeed` so its renders stay reproducible. Resume from the stashed WIP ("membrum T2.23 wip"; backup in the session scratchpad t2.23-wip/).
 **Flags:** CROSS-PLUGIN IMPACT; PRESET-IMPACT (added: the new policy changes the noise sequence every Clap, NoiseBurst, Impulse, Mallet, Friction and Feedback pad, every click transient and every parallel noise layer plays on a given hit. The level and spectrum do not change, but the kit probe numbers can move within the noise, so the before/after table is owed).
 **Prerequisites:** none.
 **Estimate:** 120 min.
@@ -3495,6 +3511,8 @@ This is a test-only task: no plugin source changes, so pluginval is skipped.
 
 **Findings:** MB-262 (low, PLAUSIBLE).
 
+**Ruling (user, 2026-11-25, option (B); supersedes the dFilter acceptance below):** feed `ToneShaper::ResonanceProbe` (in `DrumVoice::probeStrikePeakExcited`) body + noise layer + click layer, as the tone shaper receives them. Acceptance is resonance-only: as-is against resonance 0 within 0.5 dB on the six pads; dFilter (against a neutralised filter) is recorded, not gated, so the cutoff and type keep their level effect. World Metal 67's limiter flag (resonance 0, unchanged by this fix) is T4.29 (MB-277). Kits: accept the change (43 pads up to -13.9 dB, mostly HP resonance 0.30 Bell pads; Ghost Bones 48 lands 5.7 dB below its resonance-0 level); levels are restored in the phase-5 retune and the 43 pads (Ghost Bones 48 first) join the listening review. Resume from the stashed WIP ("membrum T3.4 wip"; backup in the session scratchpad t3.4-wip/).
+
 **Flags:** PRESET-IMPACT, VERIFY-FIRST.
 
 **Prerequisites:** T1.15 (the tone-shaper SVF no longer glides from the slot's previous note), T2.16 (modeInject scaled to the body budget).
@@ -3626,6 +3644,8 @@ Bring coupling, the string, the mode tables, damping, the exciters, tension and 
 ### T4.1 — Cross-pad coupling rings the unstruck pads: receiver resonators driven through the category matrix, so Snare Buzz, Tom Resonance and Coupling Amount are audible
 
 **Findings:** MB-232 (high, CONFIRMED), MB-258 (high, CONFIRMED), MB-233 (medium, CONFIRMED), MB-004 (high, CONFIRMED), MB-167 (high, CONFIRMED), MB-168 (medium, CONFIRMED).
+
+**Ruling (user, 2026-11-25):** wire them; nothing is removed. The coupled-kit before/after tables go to the phase-end review.
 
 **Flags:** CROSS-PLUGIN IMPACT, PRESET-IMPACT, PHYSICS.
 
@@ -3778,6 +3798,8 @@ Consumers: Membrum (`plugins/membrum/src/dsp/bodies/string_body.h`, `drum_voice.
 
 **Findings:** MB-209 (medium, CONFIRMED).
 
+**Ruling (user, 2026-11-25, option (a)):** the run's fix is complete except one existing case, "N-1: every body, String included, strikes at the -6 dBFS budget" (`test_body_headroom_budget.cpp` ~138), which scored ONE String noise realisation (-7.07 dBFS against -6.02 +/- 1 dB; 12 hits read -5.88 to -7.83, mean -6.73; the old law passed at -6.78 by chance). The String row measures the mean of 8 hits on the same voice; the 1 dB bar stays (T1.15 / T2.23 precedent). No engine change: `kStringProbeStrikes` stays 4 and each hit keeps its realisation. Resume from the working tree the first run left (unstaged T4.4 hunks plus `dsp/tests/unit/processors/waveguide_string_hf_decay_test.cpp`).
+
 **Flags:** CROSS-PLUGIN IMPACT, PRESET-IMPACT, PHYSICS.
 
 **Prerequisites:** T4.2 (with the linear-interpolation loss removed, the loss filter is the only high-frequency loss left in the loop).
@@ -3830,7 +3852,9 @@ The one-zero cannot be designed to a seconds target at every rate: at f0 200 Hz,
 
 **Context.** The Plate, Shell, Bell and NoiseBody mappers set `stretch = clamp((modeStretch - 0.5) / 1.5, 0, 1)` with no unity baseline (`plugins/membrum/src/dsp/bodies/plate_mapper.h:58-62`, `shell_mapper.h:60-62`, `bell_mapper.h:55-57`, `noise_body_mapper.h:118-120`), so the default Mode Stretch 1.0, documented as "physical" / "no stretch" (`pad_config_apply.h:123`, `voice_common_params.h:23`; spec 137 FR-050), gives stretch 0.333. The shared bank then applies `B = stretch^2 * 0.01 = 1.111e-3` and `f_k *= sqrt(1 + B (k+1)^2)` by array index (`dsp/include/krate/dsp/processors/modal_resonator_bank.h:783`, `:806-807`); its comment at `:781-782` ("Membrum default-off get B==0") holds only for Membrane, which subtracts the unity baseline (`membrane_mapper.h:136-138`) but keeps `material * 0.3` of stretch. Computed and measured at the default: Bell nominal/hum 4.053 instead of 4 (+22.7 cents), prime/hum 2.0033, tierce/prime 1.2033; Shell mode 6 +33 cents, mode 32 +657 cents; Plate top mode (k = 47) x1.887; NoiseBody k = 31 x1.46 (+650 cents), k = 63 x2.356; audit probe `modes:body=Bell` (`probe-results.txt`) +0.9, +3.8, +8.6, +15.2, +23.7, +33.9, +45.9, +59.4 cents on partials 1-8. A plate's, bar's or bell's dispersion is already inside its eigenvalue series (Fletcher & Rossing 1998, ch. 2, ch. 3 §3.6, ch. 20 §20.2, ch. 21; Hibbert et al., "Partial Frequencies and Chladni's Law in Church Bells", Open Journal of Acoustics 4, 2014), so a stiff-string `sqrt(1 + B n^2)` on top has no physical basis at the neutral setting. The non-neutral default was accepted by the user in the 2026-06 audit (`plugins/membrum/AUDIT-signal-path-2026-06-07.md:64`, "Accepted consequence (user-approved)"), and the preset retune was built on it (`PRESET-RETUNE-PLAN.md:178`, `:199`); that is why MB-214 and MB-205 are PLAUSIBLE and why the head's ruling table lists T4.5 as "None: ask".
 
-**Ruling needed before step 2.** Ask the user, with the step-1 numbers:
+**Ruling (user, 2026-11-25):** (a) yes, (b) keep Membrane's baseline, (c) accept. Run step 1, then step 2 without stopping; report the step-1 numbers in the commit message.
+
+**Original question.** Ask the user, with the step-1 numbers:
 - (a) Make 1.0 neutral on Plate, Shell, Bell and NoiseBody, reversing the 2026-06 acceptance?
 - (b) Keep Membrane's `material * 0.3` baseline stretch (top mode x1.232 at the default Material 0.5, x1.753 at Material 1), or remove it?
 - (c) With (a), Mode Stretch below 1.0 has no effect on these four bodies (the bank clamps stretch at 0, `modal_resonator_bank.h:756`), where today 0.5..1.0 maps to stretch 0..0.333. Accept that, or give the lower half a compressing meaning (a separate model change, not in this task)?
@@ -4839,6 +4863,8 @@ Code anchors: the Membrane-only gate `tensionActive = tensionAmtEffective_ > 1e-
 
 **Findings:** MB-218 (low, PLAUSIBLE), MB-220 (low, PLAUSIBLE)
 
+**Ruling (user, 2026-11-25): adopt the ceiling.** Strike normalisation becomes a ceiling, so strike position, size and damping move the level as the step-1 cases require. Every pad's level change goes into the kit table for the phase-end review and is restored per pad (Level) in the phase-5 retune, never by undoing the ceiling.
+
 **Flags:** PRESET-IMPACT, PHYSICS, VERIFY-FIRST
 
 **Prerequisites:** T1.6 (the strike-normalisation probe and cache, MB-003, MB-021, MB-032, MB-036), T2.11 (String level normalisation)
@@ -4864,6 +4890,8 @@ Code anchors: `kBodyHeadroom = 0.5f` and its comment "Final loudness make-up is 
 ### T4.26 — Bus limiter: one millisecond of look-ahead with reported latency, and an honest release description
 
 **Findings:** MB-241 (low, PLAUSIBLE), MB-242 (low, PLAUSIBLE)
+
+**Ruling (user, 2026-11-25): accept the latency.** 1 ms look-ahead on Membrum's bus limiter, `getLatencySamples` reports it, and the aux buses are delayed to match. The shared limiter's look-ahead stays opt-in (Profundum, Seraphis and Vorago bit-identical).
 
 **Flags:** CROSS-PLUGIN IMPACT, PRESET-IMPACT, PHYSICS, VERIFY-FIRST
 
@@ -4913,9 +4941,56 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 3. **Build and gate.** Standard build, sharded gate for `[membrum]` plus consumers, pluginval for Membrum, clang-tidy for every target touched.
 4. **Acceptance.** All cases green with the numbers recorded against the baselines above. Kit-quality probe before and after: a preset table of every pad with Drive or Fold > 0 and every Friction pad (peak, rms500, decay60, centroid), collected for the phase-end review.
 
+### T4.28 — A pad sounds the same at every sample rate: the modal bank's excitation and strike normalisation are rate-invariant
+
+**Findings:** MB-276 (medium, CONFIRMED by T2.21's diagnostics, 2026-11-25; not in `report.md`). The user ruled on 2026-11-25 (T2.21, option (a)) to file it as its own task.
+
+**Flags:** VERIFY-FIRST, then STOP for the user's ruling (RULING_AFTER_VERIFICATION): it changes every pad's level and spectrum. PRESET-IMPACT (every pad). CROSS-PLUGIN IMPACT: `dsp/include/krate/dsp/processors/modal_resonator_bank.h` is shared (Innexus, Seraphis and others; `node tools/header-consumers.js` names them); any change is opt-in and leaves the other consumers bit-identical unless the user rules otherwise.
+
+**Prerequisites:** T2.21 (`retuneModes`, the per-mode bank check), T1.11 (32-sample retune grid).
+
+**Estimate:** 240 min
+
+**What is wrong today** (T2.21 logs `f:/tmp/membrum-fix/T2.21/diag1.log`, `diag3.log`; each value is the 44.1 kHz octave-band level minus the 96 kHz one):
+- No pitch envelope, no retune: +0.49, -0.20, -1.77, +1.55, -0.61, +0.68, +0.92, +4.11 dB.
+- Pitch held at 2000 Hz: -6.61, -7.68, -9.59, -6.41, -3.98, -9.35, +0.52, +8.15 dB. Held at 100 Hz: +0.91 .. +2.92 dB.
+- Strike-normalisation gain at a 2 kHz seed: 0.215 at 44.1 kHz, 0.258 at 96 kHz.
+- Suspected sources: the bank adds `g*x` per sample (not impulse-invariant for heavily damped high modes); the magic-circle oscillator inflates an injected impulse by `1/cos(pi f/fs)`; the strike-normalisation probe is seeded at the start pitch.
+
+1. **Verify first (the red).** A Membrum voice case: the default pad, a pitch-held 2 kHz pad and a 100 Hz pad rendered at 44.1, 48 and 96 kHz; every octave band within 0.5 dB of the 48 kHz render. Attribute each source separately (a bank-only impulse case with injection scaling corrected, the strike-norm gain alone). Record the numbers on current code, then STOP with a ruling question: which sources to correct, opt-in per consumer, and the expected kit table.
+2. **Fix (after the ruling).** Rate-invariant injection and normalisation in the bank behind an opt-in Membrum enables; other consumers bit-identical (render before/after, 0 difference).
+3. **Build and gate.** Standard build, sharded gate for `[membrum]` plus every consumer of the modified shared header, pluginval for Membrum, clang-tidy for every target touched.
+4. **Acceptance.** Step-1 cases green; kit-quality table of every pad at 48 kHz (peak, rms500, decay60, centroid) for the phase-end review; 48 kHz renders change only by what the ruling accepts.
+
+### T4.29 — World Metal 67 stays under the bus limiter
+
+**Findings:** MB-277 (low, CONFIRMED by T3.4's limiter probe, 2026-11-25; not in `report.md`). The user ruled on 2026-11-25 (T3.4) to split it out of T3.4.
+
+**Flags:** PRESET-IMPACT (World Metal pad 67, and any other pad the probe flags after T3.4).
+
+**Prerequisites:** T3.4 (resonance headroom; its limiter probe, `factory_kit_loader.h`).
+
+**Estimate:** 90 min
+
+**What is wrong today:** T3.4's probe flags World Metal 67 with tone-shaper resonance 0.000: limiterStale -1.46, limiterAsis -0.90 dBFS, identical before and after T3.4.
+
+1. **Verify first (the red).** With T3.4's probe, find which stage puts the pad over the threshold (body, exciter, noise / click layers, drive / fold, level). A test: no factory pad sets the limiter flag at velocity 127.
+2. **Fix.** If an engine stage overshoots the strike budget, fix that stage (and record any other pad it moves); if the pad is merely set too hot, lower its level through `tools/membrum_preset_generator.cpp` and regenerate the kit. No limiter-threshold change.
+3. **Build and gate.** Standard build, sharded gate for `[membrum]`, pluginval for Membrum if engine code changed, clang-tidy for every target touched.
+4. **Acceptance.** The test is green; the pad's before/after row (peak, rms500, decay60, centroid) goes to the phase-end review.
+
 ## Phase 5 — Dead and weak parameters, then kit data
 
 Make the remaining dead or weak controls audible (T5.1-T5.5), then retune the default kit and the factory kits through tools/membrum_preset_generator.cpp against the corrected engine (T5.6-T5.13).
+
+Level restoration, every factory kit (user ruling at the phase-end kit review, 2026-11-25; widens the earlier String / T3.4 / T4.25 list to every pad): after the engine work of phases 1-4, 246 of 447 enabled pads had moved, mostly 7-22 dB quieter, because their old level came from the in-loop soft clip or from Friction / String / Feedback gain defects the fixes removed. Phase 5 brings every pad whose rms500 moved by more than 1 dB back to its pre-audit rms500 (`specs/membrum-audit/probes/kit-pads.csv`, the audit baseline) within 1 dB, or as close as its peak allows without setting the bus-limiter flag. It does so only through the per-pad Level in `tools/membrum_preset_generator.cpp`, never by undoing an engine fix. Exempt: pads whose loudness was itself the finding (say which, per task). T5.14 does this for every kit, after T5.7-T5.13 (tools: `f:/tmp/membrum-fix/kit-review.js`, `kit-patterns.js`).
+
+Kit review rulings (2026-11-25), all applied by T5.14:
+- **Restore the heard sound.** Target for every enabled factory pad: its pre-audit rms500 within 1 dB (above), decay60 and centroid within x1.25 of the baseline, reached through generator parameters (Level, Decay, tone-shaper filter, Material, FM depth, Feedback Amount, ...), never by undoing an engine fix. Exempt: a change that was a task's stated purpose (T5.7-T5.13's per-kit redesigns, e.g. three distinct hats) and the accepted changes below.
+- **String pads** (all 30; T1.8 made Decay act, so they ring x2-2.6 longer than the 1.38 s every String pad used to ring): restore about 1.4 s by Decay in every kit except Drone and Sustain.
+- **Drone and Sustain String pads** 36, 42 and 60-63, ringing past the 4 s probe window: accepted as longer. Phase 8's quality probe uses a longer window for that kit, so its `longring` flag reports only a real defect.
+- **Feedback pads** (17 of 20: 2-5x darker, Plate ones about 30 % shorter, after T1.16): restore brightness, length and level, as T1.16's ruling intended.
+- **FM pads** (T1.18: Membrane about 3x darker, Plate 1.5x darker, Shell 2x brighter at the probe velocity): restore their sound at their usual velocity through FM depth and the filter; velocity keeps changing brightness as T1.18 intends.
 
 ### T5.1 — Feedback Amount and Friction Pressure are audible at the voice output, pinned by voice-level tests
 
@@ -4976,7 +5051,9 @@ Code anchors: `SympatheticResonance::setAmount` maps [0,1] to -46..-26 dB (`dsp/
 **Prerequisites:** T4.5, T4.16.
 **Estimate:** 120 min.
 
-**Ruling before step 2.** This task is in the ruling table ("implement or relabel"). Show the user both options below and the step-1 numbers, and stop until they choose. The plan recommends 2a: `specs/135-membrum-drum-synth.md:177` defines the lower half as "Below = clustered/gong-like", and FR-050 (`specs/137-membrum-phase2-exciters-bodies/spec.md:235`) gives the range as about 0.5 to 2.0.
+**Ruling (user, 2026-11-25): 2a, implement.** Run step 1, then 2a without stopping.
+
+**Original question.** This task is in the ruling table ("implement or relabel"). Show the user both options below and the step-1 numbers, and stop until they choose. The plan recommends 2a: `specs/135-membrum-drum-synth.md:177` defines the lower half as "Below = clustered/gong-like", and FR-050 (`specs/137-membrum-phase2-exciters-bodies/spec.md:235`) gives the range as about 0.5 to 2.0.
 
 Read T4.16's commit before starting. T4.16 (MB-201) moves the Membrane's stiffness law out of the shared bank into `MembraneMapper` and passes `stretch = 0` to the bank for the membrane. Build on that law; do not reintroduce the `material * 0.3 + stretchDelta` clamp. If T4.16 was closed without moving the law, the anchors below still hold at commit `4a14376d`:
 - `plugins/membrum/src/dsp/bodies/membrane_mapper.h:129-138`, `MembraneMapper::map` step (4): `stretchFromStretchParam = clamp((modeStretch - 0.5) / 1.5, 0, 1)` and `r.stretch = std::clamp(params.material * 0.3f + stretchDelta, 0.0f, 1.0f)`. Below 1.0 this clamps to 0.
@@ -5026,7 +5103,9 @@ Read T4.16's commit before starting. T4.16 (MB-201) moves the Membrane's stiffne
 **Prerequisites:** T1.11.
 **Estimate:** 150 min.
 
-**Ruling before step 2.** This task is in the ruling table. Show the user options 2A and 2B and the step-1 numbers, then stop. The spec makes the absolute-Hz envelope a design (`specs/137-membrum-phase2-exciters-bodies/spec.md:274-275`; `plugins/membrum/MANUAL.md:327`), so 2B keeps the documented model. The 20 Hz defaults, however, depart from the spec under either option: the spec gives Start 160 Hz and End 50 Hz (`spec.md:274-275`, `data-model.md:783-784`). Both options fix the defaults.
+**Ruling (user, 2026-11-25): 2B, absolute Hz, the editor shows it** (plus the both-options default fix to 160 / 50 Hz). Run step 1, then 2B without stopping.
+
+**Original question.** This task is in the ruling table. Show the user options 2A and 2B and the step-1 numbers, then stop. The spec makes the absolute-Hz envelope a design (`specs/137-membrum-phase2-exciters-bodies/spec.md:274-275`; `plugins/membrum/MANUAL.md:327`), so 2B keeps the documented model. The 20 Hz defaults, however, depart from the spec under either option: the spec gives Start 160 Hz and End 50 Hz (`spec.md:274-275`, `data-model.md:783-784`). Both options fix the defaults.
 
 The mechanism, at `4a14376d`:
 - `DrumVoice::noteOn` sets `naturalFundamentalHz_ = Bodies::naturalFundamentalHz(..., size_)` (`plugins/membrum/src/dsp/drum_voice.h:209-210`) and caches the mapper result at pitch 0 (`:220-221`).
@@ -5089,7 +5168,9 @@ T1.11 changed how the retune reaches the bank; re-read `updateModalFundamentalOn
 **Prerequisites:** none.
 **Estimate:** 150 min.
 
-**Ruling before step 2.** This task is in the ruling table. The skeptics showed that latching at note-on is the phase specs' design (`specs/139-membrum-phase4-pads/spec.md:182`, `:353`, `:369`, `:372`; `research.md:89-93`). Only `MANUAL.md:227` (exciter type only) tells the user, and pan is the one per-pad field that acts live. Show the user the step-1 result and the two options, then stop.
+**Ruling (user, 2026-11-25): (a), implement live edits.** Run step 1, then (a) without stopping.
+
+**Original question.** This task is in the ruling table. The skeptics showed that latching at note-on is the phase specs' design (`specs/139-membrum-phase4-pads/spec.md:182`, `:353`, `:369`, `:372`; `research.md:89-93`). Only `MANUAL.md:227` (exciter type only) tells the user, and pan is the one per-pad field that acts live. Show the user the step-1 result and the two options, then stop.
 
 The mechanism, at `4a14376d`:
 - `VoicePool::setPadConfigField` (`plugins/membrum/src/voice_pool/voice_pool.cpp:605-699`) writes only `padConfigs_[pad]`. The exception is `chokeGroup`, which also updates the choke table, read only at note-on.
@@ -5545,6 +5626,23 @@ At `4a14376d`, in `acousticKit()` (`tools/membrum_preset_generator.cpp:501`):
 - 49 against 57: bandDist at least 3 dB (1.23 today), crash 2's centroid at least 10 % lower, and its decay at least 1.2x.
 - The kit's near-duplicate count goes from 1 (of 378) to 0.
 - No other row of the kit moves.
+
+### T5.14 — Every factory kit sounds as it did before the audit: level, decay and brightness restored through the generator
+
+**Findings:** none of its own: the user's phase-end kit review rulings of 2026-11-25 (Phase 5 intro, "Kit review rulings").
+
+**Flags:** PRESET-IMPACT (every factory kit). Kit data only: no engine change. An engine change, or a pad that cannot reach its target through generator parameters, stops the task for a ruling (report the pad, the target, the closest reached and which parameter ran out).
+
+**Prerequisites:** every engine task of phases 1-5 that is not parked (it is the last sound-changing task of the plan, apart from T6.11, which keeps its own Friction / inject table). T5.6 (generator defaults) and T5.7-T5.13 (per-kit redesigns: their purposeful changes are exempt; read their commits).
+
+**Estimate:** 480 min.
+
+**Context.** At the kit review (code through phase 3, probe `f:/tmp/membrum-fix/T3.3/after-parts`), 246 of 447 enabled pads had moved against the audit baseline `specs/membrum-audit/probes/kit-pads.csv` by at least 3 dB, x1.5 decay or x1.4 centroid; mostly 7-22 dB quieter. Patterns: String x2-2.6 longer; Feedback 2-5x darker; FM Membrane / Plate darker, Shell brighter; Mallet / Impulse Membrane outliers x0.5-x4 centroid. Phase 4 (T4.1 coupling, T4.5 stretch, T4.25 strike ceiling, ...) moves more. Comparison tools: `node f:/tmp/membrum-fix/kit-review.js <baseline> <after-parts-dir> [kit]` (per kit, per pad; `CHAR_ONLY=1` for decay / brightness only) and `node f:/tmp/membrum-fix/kit-patterns.js <baseline> <after-parts-dir>` (per exciter / body).
+
+1. **Measure.** Run the kit-quality probe on current code (all kits) and compare every enabled pad to the baseline: rms500, peak, decay60, centroid, limiter flag. List each pad outside its target (Phase 5 intro rulings) and the cause (from the task commits that moved it).
+2. **Retune.** In `tools/membrum_preset_generator.cpp`, per pad, adjust generator parameters until the pad is inside its targets: rms500 within 1 dB (or as close as the limiter allows), decay60 and centroid within x1.25. Exempt pads stay as they are and are listed with their reason. String pads outside Drone and Sustain land near 1.4 s. Regenerate the kits.
+3. **Build and gate.** Build `generate_membrum_presets` and `membrum_tests`; regenerate; sharded gate for `[membrum]` (factory-kit cases explicitly, `[factory]`, `[long]` sweeps included); no pluginval (kit data only); `node tools/gen-screenshots.js membrum` if a kit change reaches the editor screenshots.
+4. **Acceptance.** Every enabled pad inside its targets or listed as exempt / stopped; no pad sets the limiter flag; the before/after table per kit (baseline, before this task, after) goes into the commit message and to the user's listening review.
 
 ## Phase 6 — Duplication, parallel paths, conformance and documentation cleanups
 
@@ -6316,11 +6414,13 @@ Docs plus the test TU: build `membrum_tests` only; run the two cases by name, th
 
 **Flags:** none.
 
-**Prerequisites:** none.
+**Prerequisites:** T6.11 (by the 2026-11-25 ruling).
 
 **Estimate:** 90 min.
 
-**Ruling needed before the commit** (the plan's ruling table): the documents call two behaviours load-bearing that the engine does not have. Friction is a transient bow: A 1 ms, D 40 ms, S 0, R 5 ms and a forced gate-off at `0.041 * sr` (`dsp/exciters/friction_exciter.h` ~38-44, ~112-115; header ~6-9: "Sustained bowing is out of scope"). ModeInject decays: a one-pole T60 envelope (`dsp/unnatural/mode_inject.h` ~84-93, ~142-143, ~148-153) set per note to `0.3 + 4.7 x decay^2` s (`drum_voice.h` ~331), default 1.5 s. The probe measured both silent (-240 dBFS) after 2 s (report section 3, MB-184). Ask: correct the documents, or build a sustaining bow and an undamped inject as a feature? The plan's default is to correct the documents; building the behaviour is a separate feature request and not part of this plan. Prepare the change below, show the diff and the sweep result, and commit only after the answer.
+**Ruling (user, 2026-11-25): build the behaviour, inside this audit, as T6.11.** T6.10 runs after T6.11 and supersedes the parts below that assume the documents get corrected: the CLAUDE.md and SKILL.md ring clauses (and the generator comments) are rewritten to describe what T6.11 built ("Friction bows while the note is held and releases at note-off; `modeInject > 0` holds a flat plateau until note-off, then decays with T60 = 0.3 + 4.7 x decay^2 s; NoteOn-only hits on those pads sustain by design"); the Friction skip in the NoteOn-only sweeps stays (T6.11 rewrote its comment and added the note-on + note-off sweep), so step 1's "delete the Friction `continue`" does not apply; the `git grep` red check drops "Friction sustains" and "rings undamped" from its patterns. Every other part of the task (the stale active-plugin and `update/` lines, MB-130's spec marks) stands.
+
+**Original question** (the plan's ruling table): the documents call two behaviours load-bearing that the engine does not have. Friction is a transient bow: A 1 ms, D 40 ms, S 0, R 5 ms and a forced gate-off at `0.041 * sr` (`dsp/exciters/friction_exciter.h` ~38-44, ~112-115; header ~6-9: "Sustained bowing is out of scope"). ModeInject decays: a one-pole T60 envelope (`dsp/unnatural/mode_inject.h` ~84-93, ~142-143, ~148-153) set per note to `0.3 + 4.7 x decay^2` s (`drum_voice.h` ~331), default 1.5 s. The probe measured both silent (-240 dBFS) after 2 s (report section 3, MB-184). Ask: correct the documents, or build a sustaining bow and an undamped inject as a feature? The plan's default is to correct the documents; building the behaviour is a separate feature request and not part of this plan. Prepare the change below, show the diff and the sweep result, and commit only after the answer.
 
 **1. Failing test**
 
@@ -6359,6 +6459,35 @@ Test-only, docs and generator comments: build `membrum_tests` and `generate_memb
 - The `[infinite_ring]` run is `GATE GREEN` with the Friction skip gone; the commit message gives the case count before and after and names the two `>4` s pads with their measured window peaks at 8 s (below `kSilenceThreshold` in that file).
 - The step 1 `git grep` printed its hits before and prints nothing after.
 - The kits are byte-identical after regeneration; `GATE GREEN` for the standard gate.
+
+### T6.11 — Friction bows while the note is held and ModeInject holds its plateau until note-off
+
+**Findings:** none of its own: the user ruled on 2026-11-25 (T6.10, MB-184) to build the behaviour the documents describe, inside this audit, instead of correcting the documents. T6.10 runs after this task and documents what it built.
+
+**Flags:** PRESET-IMPACT (the 38 enabled Friction pads in 11 kits, `specs/membrum-audit/probes/kit-pads.csv`, and every factory pad with `modeInject > 0`), PHYSICS. A new parameter, or any change to a pad that uses neither Friction nor ModeInject, stops the task for a ruling.
+
+**Prerequisites:** T2.9 (a note-off releases the sustaining exciters, Friction and Feedback), T1.7 and T1.16 (voice retirement bounds), T5.5 (live per-pad edits; read its commit, so a held voice follows the same latching split).
+
+**Estimate:** 300 min.
+
+**What the engine does today** (re-read each anchor; earlier tasks moved code):
+- Friction is a transient bow: A 1 ms, D 40 ms, S 0, R 5 ms, forced gate-off at `0.041 * sr` (`plugins/membrum/src/dsp/exciters/friction_exciter.h` ~38-44, ~112-115; header ~6-9 says "Sustained bowing is out of scope").
+- ModeInject decays with a one-pole T60 envelope (`plugins/membrum/src/dsp/unnatural/mode_inject.h` ~84-93, ~142-153) set per note to `0.3 + 4.7 x decay^2` s (`drum_voice.h` ~331). Both measure silent (-240 dBFS) after 2 s (report section 3, MB-184).
+- The documents (`plugins/membrum/CLAUDE.md:23-24`, `.claude/skills/membrum/SKILL.md:26-27`) say: "`modeInject > 0` rings undamped (flat plateau); Friction sustains without note-off".
+
+**Design (the behaviour to build):**
+- Friction: the bow envelope runs A then D to a sustain level and holds it while the note is held; no forced gate-off. A note-off starts the release (T2.9's path); the body then rings out. The sustain level comes from the existing Friction parameters (pressure / amount); no new parameter. The stick-slip force stays bounded and zero-mean (T4.27's DC rule) so a held bow cannot drift.
+- ModeInject: while the note is held the inject envelope holds its level (a flat plateau); from the note-off it decays with today's T60 law. A voice stolen, choked or fast-released ends both as it does now.
+- Real-time safe: no allocation, no lock; per-sample cost within the T3.6 Benchmark144 budget (1.25 % per cell, every cell).
+
+1. **Failing tests.** New file `plugins/membrum/tests/unit/exciters/test_sustained_bow_and_inject.cpp`, added to the source list:
+   - A Friction pad held 3 s at 48 kHz: the exciter's RMS over 2.5-3.0 s is within 3 dB of its RMS over 0.2-0.5 s (today: silent).
+   - The same pad released at 1 s: the voice is below -90 dBFS by its retirement bound (T1.7 / T1.16) after the note-off.
+   - A Membrane pad with `modeInject` 0.5 held 3 s: the injected partial's level at 2.5 s is within 1 dB of its level at 0.3 s; released at 1 s, it decays at the T60 law within 10 %.
+   - A NoteOn-only Friction hit (no note-off ever) is the documented contract: it sustains. Assert that, so the behaviour is pinned rather than left to the infinite-ring sweeps.
+2. **Fix.** Implement the design in `friction_exciter.h`, `mode_inject.h` and the voice's note-off routing. Update `test_kit_switch_infinite_ring.cpp`: the NoteOn-only sweeps keep skipping Friction pads and `modeInject > 0` pads, with a comment that states the contract ("sustains until note-off"); add a note-on + note-off sweep (note-off after 200 ms) that covers every pad, Friction and inject pads included, against the same silence and geometric-decay checks.
+3. **Build and gate.** Standard build, sharded gate for `[membrum]` plus consumers (`[infinite_ring]` explicitly, so the `[long]` sweeps run), the timing lane alone for Benchmark144, pluginval for Membrum, clang-tidy for every target touched.
+4. **Acceptance.** Step-1 cases green; every infinite-ring sweep green; Benchmark144 within budget; kit-quality table (peak, rms500, decay60, centroid, with a 200 ms note) for every Friction and inject pad, collected for the phase-end review.
 
 ## Phase 7 — Test-gap fills
 
