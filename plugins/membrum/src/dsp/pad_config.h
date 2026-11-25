@@ -150,8 +150,9 @@ enum PadParamOffset : std::uint8_t  // NOLINT(cppcoreguidelines-use-enum-class)
     kPadActiveParamCountV8D  = 58,  // offsets 0-57 are active after Phase 8D
 
     // Phase 8E: nonlinear tension modulation. Energy-dependent pitch glide
-    // reproduces the tom-tom "kerthump" -- Avanzini & Rocchesso 2012 /
-    // Kirby & Sandler 2021 JASA. Depth is scaled by velocity^2 at noteOn.
+    // reproduces the tom-tom "kerthump" (law: Marogna, Avanzini & Bank,
+    // DAFx-10). Velocity enters through the modal energy, not a depth term;
+    // see tensionModAmt below and DrumVoice::kTensionRatioAtFullStrike.
     kPadTensionModAmt        = 58,
     kPadActiveParamCountV8E  = 59,  // offsets 0-58 are active after Phase 8E
 
@@ -357,9 +358,17 @@ struct PadConfig
     float secondarySize        = 0.5f;
     float secondaryMaterial    = 0.4f;
 
-    // Phase 8E: nonlinear tension modulation depth (norm). 0 -> 0.15
-    // effective max at max velocity, which caps pitch shift at ~2
-    // semitones (matches JASA 2021 tom-tom measurements).
+    // Phase 8E: nonlinear tension modulation depth (norm, Membrane only).
+    // Pitch factor = min(sqrt(1 + knob x 0.1892 x E_norm), 1.19), E_norm the
+    // modal amplitude^2 relative to a full-velocity strike of the same pad,
+    // so velocity enters through the energy (E_norm ~ v^2) and knob 1 glides
+    // about +1.5 semitones at the energy peak of a full-velocity hit; the
+    // Feedback exciter uses min(1 + knob x 3.3e-5 x modal energy, 1.19). The
+    // law is Marogna, Avanzini & Bank (DAFx-10, eq. 20, f ~ sqrt(T)); 1.19
+    // (+3 st) is a safety rail, not a saturation. Measured magnitudes for
+    // comparison: about +10 % ("nearly a whole tone") for a full blow on a
+    // bass drum (Rossing, Physics Today 1992); a fundamental chirp spanning
+    // 100-200 Hz on a hard-hit 7x12" tom (Kirby & Sandler, DAFx-20, Fig. 7).
     float tensionModAmt        = 0.0f;
 
     // Phase 8F: per-pad enable toggle (float-as-bool: >= 0.5 = on,

@@ -162,10 +162,19 @@ public:
     /// readings at the same rate.)
     static constexpr double kTensionCalibrationRate = 44100.0;
 
-    /// Audit N-1: hard ceiling on the tension pitch-glide factor (~3 semitones)
-    /// so a pathologically hot strike cannot drive the fundamental into a
-    /// non-physical sweep. Real membranes saturate; the linear energy law only
-    /// holds for moderate amplitudes (Avanzini-Marogna-Bank).
+    /// Audit N-1: ceiling on the tension pitch-glide factor (+3.01 semitones),
+    /// a safety rail against runaway energy, not a property of the membrane.
+    /// Fix plan T4.23 (MB-224): no source states a saturation. Marogna,
+    /// Avanzini & Bank (DAFx-10) keep the quasistatic tension linear in the
+    /// energy (eq. 20) and validate it up to 20 m/s strikes; the curvature
+    /// comes from f ~ sqrt(T) alone. Measured tom glides exceed this rail: a
+    /// 7x12" tom's fundamental chirp spans 100-200 Hz at a hard hit (Kirby &
+    /// Sandler, DAFx-20, Fig. 7). The rail is not reached in use: on the
+    /// generic tom at sizes 0.2-1.0 (and 0.5 at 96 kHz), a full-knob,
+    /// full-velocity Mallet, Impulse or Friction strike peaks at +1.29 to
+    /// +1.49 semitones and the Feedback fallback at most +0.91 (T4.23
+    /// measurement). "Phase 8E: tension glide has no flat plateau while modal
+    /// energy falls (MB-224)" pins that no plateau forms.
     static constexpr float kTensionPitchModMax = 1.19f;  // ~+3 semitones
 
     /// T1.11 (MB-008, MB-026, MB-151, MB-159, MB-237): the pitch envelope,

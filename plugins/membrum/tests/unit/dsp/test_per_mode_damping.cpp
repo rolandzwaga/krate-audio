@@ -857,6 +857,89 @@ TEST_CASE("Phase 8E: equally loud strikes glide equally, and glide scales with s
     }
 }
 
+// Fix plan T4.23 (MB-224): a hard knee on the tension pitch factor holds a flat
+// detune plateau while the energy that drives the glide keeps falling (the
+// audit measured, on the pre-T4.14 follower code, size 1.0 at +3.01 st from
+// 20 to 100 ms and the generic tom at 96 kHz at +3.01 st from 10 to 200 ms,
+// both at kTensionPitchModMax). The membrane law has no knee: the pitch ratio
+// is sqrt(1 + Tqs / T0) with Tqs linear in the energy (Marogna, Avanzini &
+// Bank, DAFx-10, eq. 7a with c^2 = T / sigma, and eq. 20), so the pitch keeps
+// falling with the energy. Generic tom, Mallet, knob 1, velocity 1, 32-sample
+// blocks. A plateau is a run of reads longer than 5 ms over which the glide's
+// driver (the modal amplitude^2, T4.14) falls block over block, by at least
+// 10 % in all, while mode 0 stays within 0.01 st of the run's first read and
+// is still at least 0.25 st above the same voice at knob 0 (read for read).
+// Under sqrt(1 + c E) a 10 % energy fall at a 0.25 st glide moves the pitch by
+// 0.025 st, so the curved law never qualifies; its slow tail (a 0.3 st glide
+// falling ~3 % over 6 ms, 0.0098 st) is not a plateau.
+TEST_CASE("Phase 8E: tension glide has no flat plateau while modal energy falls (MB-224)",
+          "[phase8e][drum_voice][audio][MB224]")
+{
+    using Membrum::DrumVoice;
+    constexpr int    kBlock      = 32;
+    constexpr float  kFlatSt     = 0.01f;
+    constexpr double kMaxFlatMs  = 5.0;
+    constexpr float  kDetunedSt  = 0.25f;
+    constexpr float  kEnergyFall = 0.9f;
+    struct Run { float size; double sr; };
+    for (const Run run : {Run{0.2f, 44100.0}, Run{0.4f, 44100.0}, Run{0.6f, 44100.0},
+                          Run{0.8f, 44100.0}, Run{1.0f, 44100.0}, Run{0.5f, 96000.0}})
+    {
+        auto on  = std::make_unique<DrumVoice>();
+        auto off = std::make_unique<DrumVoice>();
+        setupGenericTom(*on, Membrum::ExciterType::Mallet, 1.0f, run.sr);
+        setupGenericTom(*off, Membrum::ExciterType::Mallet, 0.0f, run.sr);
+        on->setSize(run.size);
+        off->setSize(run.size);
+        on->noteOn(1.0f);
+        off->noteOn(1.0f);
+        auto& bankOn  = on->getBodyBankForTest().getSharedBank();
+        auto& bankOff = off->getBodyBankForTest().getSharedBank();
+
+        const auto blocks = static_cast<std::size_t>(0.3 * run.sr) / kBlock;
+        std::vector<float> buf(kBlock, 0.0f);
+        std::vector<float> st, glide, ampSq;
+        for (std::size_t b = 0; b < blocks; ++b)
+        {
+            on->processBlock(buf.data(), kBlock);
+            off->processBlock(buf.data(), kBlock);
+            const float fOn  = bankOn.getModeFrequency(0);
+            const float fOff = bankOff.getModeFrequency(0);
+            REQUIRE(fOn > 0.0f);
+            REQUIRE(fOff > 0.0f);
+            st.push_back(12.0f * std::log2(fOn));
+            glide.push_back(12.0f * std::log2(fOn / fOff));
+            ampSq.push_back(bankOn.getModalAmplitudeSq());
+        }
+
+        double worstMs = 0.0, worstStartMs = 0.0;
+        float worstGlide = 0.0f, worstFall = 1.0f;
+        for (std::size_t s = 0; s < blocks; ++s)
+        {
+            std::size_t e = s;
+            while (e + 1 < blocks && ampSq[e + 1] < ampSq[e]
+                   && std::fabs(st[e + 1] - st[s]) <= kFlatSt)
+                ++e;
+            if (e == s || ampSq[s] <= 0.0f)
+                continue;
+            const float fall = ampSq[e] / ampSq[s];
+            const double ms = 1.0e3 * static_cast<double>((e - s) * kBlock) / run.sr;
+            if (glide[s] >= kDetunedSt && fall <= kEnergyFall && ms > worstMs)
+            {
+                worstMs      = ms;
+                worstStartMs = 1.0e3 * static_cast<double>((s + 1) * kBlock) / run.sr;
+                worstGlide   = glide[s];
+                worstFall    = fall;
+            }
+        }
+        const float peakGlide = *std::max_element(glide.begin(), glide.end());
+        INFO("size " << run.size << ", " << run.sr << " Hz: peak glide " << peakGlide
+             << " st; longest plateau " << worstMs << " ms from " << worstStartMs
+             << " ms at glide " << worstGlide << " st, amplitude^2 x" << worstFall);
+        CHECK(worstMs <= kMaxFlatMs);
+    }
+}
+
 TEST_CASE("Phase 8C: VoicePool stores airLoading through setPadConfigField",
           "[phase8c][voice_pool][wiring]")
 {

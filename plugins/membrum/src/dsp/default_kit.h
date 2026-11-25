@@ -186,7 +186,8 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             cfg.secondarySize     = 0.5f;
             cfg.secondaryMaterial = 0.4f;
             // Phase 8E: toms are the canonical "kerthump" case -- velocity-
-            // dependent pitch glide (JASA 2021 Kirby & Sandler). Tom-depth
+            // dependent pitch glide (Marogna, Avanzini & Bank, DAFx-10; see
+            // PadConfig::tensionModAmt). Tom-depth
             // Fix A.2: lowered 1.0 -> 0.25 so the tension energy-follower (which
             // drifts the pitch UP as modal energy rises) no longer fights the
             // downward ToneShaper pitch glide added per-pad in apply().

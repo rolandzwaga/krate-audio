@@ -262,11 +262,11 @@ DrumVoice carries a second 24-mode Modal Resonator Bank (the *shell*) that runs 
 
 ### Tension Modulation (Phase 8E)
 
-A 20 ms one-pole energy follower drives a block-rate frequency scale on the modal bank, reproducing the energy-dependent pitch glide observed in real toms and 808 kicks (Kirby & Sandler 2021, Avanzini & Rocchesso 2012). Depth scales by velocity² at note-on, so soft hits sound the same and hard hits bend up to ~2 semitones during the note.
+A strike stretches the head, and the extra tension rises with the head's vibrational energy, so a hit starts sharp and glides down to its rest pitch as the energy decays (Marogna, Avanzini & Bank, DAFx-10). Membrum reads the modal energy of the Membrane body every 32 samples and sets the pitch factor to √(1 + Amount × 0.19 × E), where E is the energy relative to a full-velocity hit on the same pad (the sustaining Feedback exciter uses a fixed energy scale instead). There is no separate velocity term: velocity enters through the energy (roughly velocity²), so soft hits barely bend and a full-velocity hit at Amount 1 starts about 1.5 semitones sharp. A +3-semitone ceiling only guards against runaway energy. Real drums glide by similar or larger amounts: about 10 % ("nearly a whole tone") for a full blow on a bass drum (Rossing, Physics Today 1992), and a fundamental chirp spanning 100-200 Hz on a hard-hit 12" tom (Kirby & Sandler, DAFx-20). Membrane body only.
 
 | Control | Description |
 |---------|-------------|
-| **Tension Mod Amount** | 0 = no glide; 1 = full ~2-semitone glide on hard hits |
+| **Tension Mod Amount** | 0 = no glide; 1 = about +1.5 semitones at the start of a full-velocity hit, less on softer hits |
 
 Tension modulation is **orthogonal to the scripted Pitch Envelope** — Pitch Envelope drives the fundamental on a fixed time curve regardless of energy, while Tension Modulation tracks the actual modal energy.
 
