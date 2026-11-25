@@ -9,6 +9,16 @@
 //   brightness  = lerp(0.15, 0.4, velocity)
 //   position    = 0.0
 //   f0          = 0.0 (comb disabled)
+//
+// Contact laws: ImpactContactModel::Hertz (audit T4.12, MB-225 / MB-248):
+//   - contact time T ~ k^-0.4 u^-0.2 with impact speed u = 0.1 + 0.9 v (K. L.
+//     Johnson, Contact Mechanics, CUP 1985, ch. 11; A. He & J. S. Wettlaufer,
+//     "Hertz beyond belief", Soft Matter 10, 2014, eq. 1a): nominal contact
+//     about 7.1 ms (v 0.1), 5.0 ms (v 0.5) and 3.77 ms (v 1.0);
+//   - pulse area (the impulse delivered to the body's low modes) proportional
+//     to velocity (impulse = m v (1 + e), Johnson 1985 ch. 11);
+//   - Kellet pink contact noise, scaled with the pulse amplitude (a fraction
+//     of the contact force; v = 1 keeps its level).
 // ==============================================================================
 
 #include <krate/dsp/processors/impact_exciter.h>
@@ -24,6 +34,7 @@ struct ImpulseExciter
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
         core_.prepare(sampleRate, voiceId);
+        core_.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
         core_.reset();
     }
 

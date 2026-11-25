@@ -8,18 +8,25 @@
 // velocity. This satisfies acceptance scenario US1-2 ("softer, rounded hit").
 //
 // Velocity mapping (FR-011 mapped to ImpactExciter's [0,1] hardness range):
-//   hardness   = lerp(0.05, 0.45, velocity)   -- softer than Impulse (0.3..0.8)
-//   mass       = lerp(0.6,  0.3,  velocity)   -- heavier mass at low vel
-//                                                 → longer contact duration
-//                                                   (spec FR-011: 8 ms → 1 ms)
-//   brightness = lerp(-0.8, -0.1, velocity)   -- darker than Impulse (0.15..0.4)
+//   hardness   = lerp(0.1, 0.6, velocity)     -- softer than Impulse (0.3..0.8)
+//   brightness = lerp(-0.5, -0.2, velocity)   -- darker than Impulse (0.15..0.4)
+//   mass       = 0.3 * min(size / 0.5, 1)^3   -- body-size hint (D4), no
+//                                                velocity term
 //   position   = 0.0
 //   f0         = 0.0 (comb disabled)
 //
 // Rationale:
-//   ImpactExciter::trigger derives:
-//     - pulse duration T from mass (Hertzian scaling)
-//       → heavier mass → longer contact (matches FR-011 soft-hit duration)
+//   ImpactExciter::trigger, with ImpactContactModel::Hertz (audit T4.12,
+//   MB-225 / MB-248 / MB-250), derives:
+//     - contact time T from mass (T ~ m^0.4), stiffness (T ~ k^-0.4, k from
+//       hardness) and impact speed (T ~ u^-0.2, u = 0.1 + 0.9 v): Hertz's
+//       exponents (K. L. Johnson, Contact Mechanics, CUP 1985, ch. 11; A. He &
+//       J. S. Wettlaufer, "Hertz beyond belief", Soft Matter 10, 2014, eq. 1a).
+//       Nominal contact at size >= 0.5: about 7.9 ms (v 0.1) to 4.2 ms (v 1),
+//       inside the drumhead range (A. Wagner, KTH MSc thesis 2006, Fig. 4.7:
+//       3-7.5 ms; S. Dahl, Acoust. Sci. & Tech. 32(5), 2011: 5-8 ms at mf);
+//     - the pulse area (impulse to the low modes) proportional to velocity
+//       (impulse = m v (1 + e), Johnson 1985 ch. 11);
 //     - SVF cutoff from hardness and brightness
 //       → lower hardness + brightness → lower cutoff → lower centroid
 //   The ImpactExciter class does not expose a raw mallet alpha exponent;
@@ -43,6 +50,7 @@ struct MalletExciter
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
         core_.prepare(sampleRate, voiceId);
+        core_.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
         core_.reset();
     }
 

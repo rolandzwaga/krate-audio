@@ -124,7 +124,7 @@ Map MIDI velocity to **two** parameters simultaneously:
 
 Per exciter type:
 - **Impulse**: harder = shorter pulse width → wider bandwidth (f_turnover ~ 1/(pi * tau))
-- **Mallet**: harder = higher alpha exponent → snappier contact, brighter spectrum. Contact duration: ~8ms (soft) to ~1ms (hard stick)
+- **Mallet**: harder = higher alpha exponent → snappier contact, brighter spectrum. Contact duration: about 8 ms (soft) to about 4 ms (hard) on a drumhead (Wagner 2006: 3-7.5 ms; Dahl 2011: 5-8 ms at mezzoforte)
 - **Noise Burst**: harder = higher lowpass cutoff on noise (200 Hz soft → 5000+ Hz hard)
 - **Friction**: harder = more bow pressure → richer overtone content, easier self-oscillation
 
@@ -646,6 +646,8 @@ where `delta` = felt compression, `K` = stiffness, `alpha` = nonlinearity expone
 | Soft felt           | 1.5–2.5  | 5–8 ms           | Warm, low BW excitation |
 | Hard rubber/plastic | 2.5–3.5  | 2–5 ms           | Bright, broadband |
 | Wood stick tip      | 3.0–4.0  | 1–3 ms           | Very bright, snappy |
+
+The 1–3 ms "Wood stick tip" row comes from bar and hammer studies (see the source line below: Chaigne & Doutaut, Boutillon); stick-on-drumhead contact is 3–8 ms (Wagner 2006: 3–7.5 ms; Dahl 2011: 5–8 ms at mezzoforte).
 
 The spectral turnover frequency (where excitation rolls off): `f_turnover ~ 1 / (pi * tau_contact)`
 

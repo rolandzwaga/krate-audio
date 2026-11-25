@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 using membrum_exciter_tests::isFiniteSample;
 using membrum_exciter_tests::runBurst;
@@ -152,10 +153,43 @@ TEST_CASE("MalletExciter vs ImpulseExciter: first-2-ms centroid is lower (US1-2)
     runBurst(impulse, kVelocity, bufImp.data(), kSamples);
     runBurst(mallet,  kVelocity, bufMal.data(), kSamples);
 
+    // Hann window over the 2 ms (Membrum audit T4.12, user ruling 2026-11-25):
+    // the Hertz contact pulses last 4.2-4.7 ms, so a rectangular 2 ms window
+    // cuts them near their peak and the cut's leakage, not the contact, sets
+    // the centroid. Window, bar and velocity are otherwise unchanged.
+    for (int n = 0; n < kSamples; ++n)
+    {
+        const float w = 0.5f - 0.5f * std::cos(2.0f * 3.14159265358979f * static_cast<float>(n) /
+                                               static_cast<float>(kSamples - 1));
+        bufImp[static_cast<size_t>(n)] *= w;
+        bufMal[static_cast<size_t>(n)] *= w;
+    }
+
     const float cImp = spectralCentroidDFT(bufImp.data(), kSamples, kSR);
     const float cMal = spectralCentroidDFT(bufMal.data(), kSamples, kSR);
     INFO("impulse=" << cImp << " mallet=" << cMal);
     REQUIRE(cImp > 0.0f);
     REQUIRE(cMal > 0.0f);
     CHECK(cMal < cImp);
+}
+
+// MB-250 (VERIFY-FIRST, documentation): the header and spec 135 claimed an
+// "8 ms -> 1 ms" mallet contact. A stick on a drumhead stays in contact about
+// 3-7.5 ms (A. Wagner, KTH MSc thesis 2006, Fig. 4.7) and 5-8 ms at mezzoforte
+// (S. Dahl, Acoust. Sci. & Tech. 32(5), 2011); 9.5 ms is the legacy v = 0.1
+// value. Pins the drum-size contact inside that range before and after T4.12.
+TEST_CASE("MalletExciter: drum-size contact stays in the measured drumhead range (MB-250)",
+          "[exciters][mallet][hertz]")
+{
+    Membrum::MalletExciter exc;
+    exc.prepare(44100.0, 0);
+    exc.setBodySizeHint(1.0f);
+    for (const float v : {0.1f, 0.5f, 1.0f})
+    {
+        exc.trigger(v);
+        const float ms = exc.core_.getNominalContactTime() * 1000.0f;
+        INFO("v " << v << ": nominal contact " << ms << " ms");
+        CHECK(ms >= 3.0f);
+        CHECK(ms <= 9.5f);
+    }
 }

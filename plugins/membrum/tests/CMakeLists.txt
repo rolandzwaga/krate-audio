@@ -173,6 +173,8 @@ add_executable(membrum_tests
     unit/dsp/test_feedback_exciter_headroom.cpp
     unit/dsp/test_friction_velocity_response.cpp
     unit/dsp/test_fm_strike_velocity.cpp
+    # Fix plan T4.12: Impulse / Mallet level rises up to full velocity (Hertz contact model)
+    unit/dsp/test_strike_velocity_law.cpp
     unit/ui/test_pad_grid_view.cpp
     unit/ui/test_pitch_envelope_display.cpp
     unit/ui/test_inline_preset_browser.cpp

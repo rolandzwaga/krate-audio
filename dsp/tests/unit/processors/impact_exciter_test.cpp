@@ -17,7 +17,12 @@
 
 #include <krate/dsp/processors/impact_exciter.h>
 
+#include <krate/dsp/core/window_functions.h>
+#include <krate/dsp/core/xorshift32.h>
+#include <krate/dsp/primitives/fft.h>
+
 #include <allocation_detector.h>
+#include <spectral_analysis.h>
 
 #include <algorithm>
 #include <chrono>
@@ -1649,4 +1654,231 @@ TEST_CASE("ImpactExciter rings its lowpass out after the pulse instead of trunca
     CHECK(firstInactive > lastLoud);
     CHECK(firstInactive >= 0);
     CHECK_FALSE(exciter.isActive());
+}
+
+// =============================================================================
+// Membrum audit T4.12: the Hertz contact model (MB-225, MB-248, MB-251)
+// =============================================================================
+
+namespace {
+
+// Membrum's velocity maps onto ImpactExciter (plugins/membrum/src/dsp/exciters/
+// impulse_exciter.h and mallet_exciter.h, body size >= 0.5): hardness and
+// brightness are h0 + (h1 - h0) v and b0 + (b1 - b0) v, mass 0.3.
+struct VelocityMap {
+    const char* name;
+    float h0, h1, b0, b1;
+    [[nodiscard]] float hardness(float v) const noexcept { return h0 + (h1 - h0) * v; }
+    [[nodiscard]] float brightness(float v) const noexcept { return b0 + (b1 - b0) * v; }
+};
+constexpr VelocityMap kImpulseMap{"Impulse", 0.3f, 0.8f, 0.15f, 0.4f};
+constexpr VelocityMap kMalletMap{"Mallet", 0.1f, 0.6f, -0.5f, -0.2f};
+
+// Net impulse = the sum of the output over 0.1 s (the SVF lowpass has unity DC
+// gain and the comb is off), averaged over voiceIds 0..15 so the noise averages out.
+double meanNetImpulse(const VelocityMap& m, float v)
+{
+    constexpr int kVoices = 16;
+    const int n = static_cast<int>(0.1 * kSampleRate);
+    double total = 0.0;
+    for (uint32_t id = 0; id < kVoices; ++id) {
+        Krate::DSP::ImpactExciter exciter;
+        exciter.prepare(kSampleRate, id);
+        exciter.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
+        exciter.trigger(v, m.hardness(v), 0.3f, m.brightness(v), 0.0f, 0.0f);
+        double sum = 0.0;
+        for (int i = 0; i < n; ++i)
+            sum += static_cast<double>(exciter.process(0.0f));
+        total += sum;
+    }
+    return total / kVoices;
+}
+
+float nominalContactTime(Krate::DSP::ImpactExciter& exciter, float v, float hardness, float mass)
+{
+    exciter.trigger(v, hardness, mass, 0.0f, 0.0f, 0.0f);
+    return exciter.getNominalContactTime();
+}
+
+// Mean power per bin of the 1-2 kHz and 16-20 kHz bands, in dB, from 64 Hann
+// frames of 1024 samples of the shaper driven by XorShift32 white noise.
+struct NoiseBands {
+    float lowDb = 0.0f;
+    float highDb = 0.0f;
+};
+
+NoiseBands measureNoiseShaper(Krate::DSP::ImpactExciter::NoiseShaper& shaper, double sampleRate)
+{
+    constexpr size_t kFrame = 1024;
+    constexpr size_t kFrames = 64;
+    Krate::DSP::XorShift32 rng;
+    rng.seed(7u);
+    shaper.reset();
+    std::vector<float> y(kFrame * kFrames);
+    for (auto& s : y)
+        s = shaper.process(rng.nextFloatSigned());
+
+    std::vector<float> window(kFrame);
+    Krate::DSP::Window::generateHann(window.data(), kFrame);
+    Krate::DSP::FFT fft;
+    fft.prepare(kFrame);
+    std::vector<Krate::DSP::Complex> spectrum(fft.numBins());
+    std::vector<float> frame(kFrame);
+
+    const auto bandBins = [&](float lo, float hi) {
+        std::vector<size_t> bins;
+        for (size_t k = 0; k < fft.numBins(); ++k) {
+            const double f = static_cast<double>(k) * sampleRate / static_cast<double>(kFrame);
+            if (f >= lo && f <= hi)
+                bins.push_back(k);
+        }
+        return bins;
+    };
+    const auto low = bandBins(1000.0f, 2000.0f);
+    const auto high = bandBins(16000.0f, 20000.0f);
+
+    double lowPower = 0.0;
+    double highPower = 0.0;
+    for (size_t f = 0; f < kFrames; ++f) {
+        for (size_t i = 0; i < kFrame; ++i)
+            frame[i] = y[f * kFrame + i] * window[i];
+        fft.forward(frame.data(), spectrum.data());
+        const float l = Krate::DSP::TestUtils::detail::sumBinPower(spectrum.data(), low);
+        const float h = Krate::DSP::TestUtils::detail::sumBinPower(spectrum.data(), high);
+        lowPower += static_cast<double>(l) * l;
+        highPower += static_cast<double>(h) * h;
+    }
+    NoiseBands b;
+    b.lowDb = static_cast<float>(10.0 * std::log10(lowPower / static_cast<double>(low.size() * kFrames)));
+    b.highDb = static_cast<float>(10.0 * std::log10(highPower / static_cast<double>(high.size() * kFrames)));
+    return b;
+}
+
+} // anonymous namespace
+
+TEST_CASE("ImpactExciter Hertz model: delivered impulse is proportional to velocity (MB-225)",
+          "[processors][impact_exciter][hertz]")
+{
+    for (const auto& m : {kImpulseMap, kMalletMap}) {
+        std::vector<double> perV;
+        for (int k = 1; k <= 10; ++k) {
+            const float v = 0.1f * static_cast<float>(k);
+            perV.push_back(meanNetImpulse(m, v) / static_cast<double>(v));
+        }
+        const double mean = std::accumulate(perV.begin(), perV.end(), 0.0) / static_cast<double>(perV.size());
+        for (int k = 1; k <= 10; ++k) {
+            const double r = perV[static_cast<size_t>(k - 1)];
+            INFO(m.name << " v = " << 0.1 * k << ": impulse / v = " << r << ", mean " << mean
+                        << ", deviation " << 100.0 * (r / mean - 1.0) << " %");
+            CHECK(std::abs(r / mean - 1.0) <= 0.05);
+        }
+    }
+}
+
+TEST_CASE("ImpactExciter Hertz model: contact time follows the Hertz speed and stiffness laws (MB-248)",
+          "[processors][impact_exciter][hertz]")
+{
+    Krate::DSP::ImpactExciter exciter;
+    exciter.prepare(kSampleRate, 0);
+    exciter.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
+
+    for (const auto& m : {kImpulseMap, kMalletMap}) {
+        // (i) T(1.0) / T(0.5) in [0.6, 0.9]
+        const float t1 = nominalContactTime(exciter, 1.0f, m.hardness(1.0f), 0.3f);
+        const float tHalf = nominalContactTime(exciter, 0.5f, m.hardness(0.5f), 0.3f);
+        INFO(m.name << ": T(1.0) = " << t1 * 1000.0f << " ms, T(0.5) = " << tHalf * 1000.0f
+                    << " ms, ratio " << t1 / tHalf);
+        CHECK(t1 / tHalf >= 0.6f);
+        CHECK(t1 / tHalf <= 0.9f);
+
+        // (ii) strictly decreasing over v = 0.1..1.0 in steps of 0.05, and
+        // (iii) no top-end cliff: |d ln T / dv| < 1.5 on every step.
+        float prev = 0.0f;
+        for (int k = 2; k <= 20; ++k) {
+            const float v = 0.05f * static_cast<float>(k);
+            const float t = nominalContactTime(exciter, v, m.hardness(v), 0.3f);
+            if (k > 2) {
+                const float slope = std::abs(std::log(t) - std::log(prev)) / 0.05f;
+                INFO(m.name << ": T(" << v - 0.05f << ") = " << prev * 1000.0f << " ms, T(" << v
+                            << ") = " << t * 1000.0f << " ms, log-slope " << slope);
+                CHECK(t < prev);
+                CHECK(slope < 1.5f);
+            }
+            prev = t;
+        }
+    }
+
+    // (iv) at v = 0.5 and mass 0.3, T strictly decreases with hardness
+    float prev = 0.0f;
+    for (const float h : {0.1f, 0.3f, 0.5f, 0.7f, 0.9f}) {
+        const float t = nominalContactTime(exciter, 0.5f, h, 0.3f);
+        if (h > 0.1f) {
+            INFO("hardness " << h << ": T = " << t * 1000.0f << " ms, previous " << prev * 1000.0f << " ms");
+            CHECK(t < prev);
+        }
+        prev = t;
+    }
+
+    // (v) effective hardness held at 0.8 (hardness = 0.8 - 0.1 v): the speed law
+    // alone. Expected (0.325 / 1.0)^-0.2 = 1.2523, typed from the Hertz exponent
+    // -1/5 (He & Wettlaufer 2014, eq. 1a) with u = 0.1 + 0.9 v.
+    const float tQuarter = nominalContactTime(exciter, 0.25f, 0.8f - 0.1f * 0.25f, 0.3f);
+    const float tFull = nominalContactTime(exciter, 1.0f, 0.8f - 0.1f * 1.0f, 0.3f);
+    INFO("T(0.25) / T(1.0) = " << tQuarter / tFull);
+    CHECK(tQuarter / tFull == Approx(1.2523f).epsilon(0.01));
+}
+
+TEST_CASE("ImpactExciter noise shaper: Hertz model noise is pink, not high-pass (MB-251)",
+          "[processors][impact_exciter][hertz]")
+{
+    constexpr double kRate = 48000.0;
+    Krate::DSP::ImpactExciter exciter;
+    exciter.prepare(kRate, 0);
+    exciter.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
+    const NoiseBands shaped = measureNoiseShaper(exciter.noiseShaperForTest(), kRate);
+
+    // The legacy shaper, for the 1-2 kHz level match that sets kPinkTrim.
+    Krate::DSP::ImpactExciter legacy;
+    legacy.prepare(kRate, 0);
+    const NoiseBands reference = measureNoiseShaper(legacy.noiseShaperForTest(), kRate);
+
+    INFO("shaper: 1-2 kHz " << shaped.lowDb << " dB, 16-20 kHz " << shaped.highDb << " dB (HF - LF "
+                            << shaped.highDb - shaped.lowDb << " dB); legacy: 1-2 kHz " << reference.lowDb
+                            << " dB, 16-20 kHz " << reference.highDb << " dB");
+    CHECK(shaped.highDb <= shaped.lowDb - 6.0f);
+    CHECK(std::abs(shaped.lowDb - reference.lowDb) < 0.5f);
+}
+
+TEST_CASE("ImpactExciter Hertz model: 100 rapid triggers stay under 4x single-strike peak (SC-010)",
+          "[processors][impact_exciter][hertz][energy]")
+{
+    Krate::DSP::ImpactExciter exciterRef;
+    exciterRef.prepare(kSampleRate, 0);
+    exciterRef.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
+    auto refBuffer = generateExciterBlock(exciterRef, 0.8f, 0.5f, 0.3f, 0.0f, 0.0f, 220.0f, kBlockSize);
+    float singleStrikePeak = findPeakAmplitude(refBuffer);
+    REQUIRE(singleStrikePeak > 0.0f);
+
+    Krate::DSP::ImpactExciter exciter;
+    exciter.prepare(kSampleRate, 0);
+    exciter.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
+
+    constexpr int kTriggerInterval = 44; // ~1ms
+    constexpr int kNumTriggers = 100;
+    constexpr int kTotalSamples = kTriggerInterval * kNumTriggers + kBlockSize;
+    float overallPeak = 0.0f;
+    int nextTriggerSample = 0;
+    int triggerCount = 0;
+    for (int s = 0; s < kTotalSamples; ++s) {
+        if (s == nextTriggerSample && triggerCount < kNumTriggers) {
+            exciter.trigger(0.8f, 0.5f, 0.3f, 0.0f, 0.0f, 220.0f);
+            nextTriggerSample += kTriggerInterval;
+            ++triggerCount;
+        }
+        overallPeak = std::max(overallPeak, std::abs(exciter.process(0.0f)));
+    }
+
+    INFO("single-strike peak " << singleStrikePeak << ", 100 rapid triggers peak " << overallPeak
+                               << ", ratio " << overallPeak / singleStrikePeak);
+    REQUIRE(overallPeak <= 4.0f * singleStrikePeak);
 }

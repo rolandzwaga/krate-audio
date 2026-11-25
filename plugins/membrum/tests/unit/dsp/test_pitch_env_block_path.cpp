@@ -341,7 +341,10 @@ TEST_CASE("Rising pitch envelope across the Nyquist guard does not click",
     // 2000 Hz sweep pushes ringing modes across the bank's Nyquist guard
     // (ruling 2026-11-24, Q1). The bare strike onset is itself one detection,
     // so the bar is relative: the sweep adds no detection over the same pad
-    // with the pitch envelope off.
+    // with the pitch envelope off. Only detections from sample 64 (the first
+    // block boundary) count, on both renders (ruling 2026-11-25, T4.12): the
+    // Hertz strike onset is one detection on the swept pad and none on the
+    // plain one, and the onset is not the guard crossing this case measures.
     PadConfig plain = detPad(BodyModelType::Membrane, ExciterType::Impulse, 0.0f);
     plain.modeStretch = 1.0f;
     PadConfig swept = plain;
@@ -350,6 +353,7 @@ TEST_CASE("Rising pitch envelope across the Nyquist guard does not click",
     swept.tsPitchEnvTime  = 50.0f / 500.0f;  // 50 ms
     constexpr double sr = 44100.0;
     const long total = static_cast<long>(sr * 0.3);
+    constexpr std::size_t kFirstCountedSample = 64;
 
     // Configured as the audit probes' click counter (audit_probes.cpp.txt).
     auto countClicks = [](const std::vector<float>& x, const char* label) {
@@ -361,9 +365,14 @@ TEST_CASE("Rising pitch envelope across the Nyquist guard does not click",
         Krate::DSP::TestUtils::ClickDetector det(cfg);
         det.prepare();
         const auto clicks = det.detect(x.data(), x.size());
+        std::size_t counted = 0;
         for (const auto& k : clicks)
+        {
             UNSCOPED_INFO(label << ": click at sample " << k.sampleIndex << " |dy| " << k.amplitude);
-        return clicks.size();
+            if (k.sampleIndex >= kFirstCountedSample)
+                ++counted;
+        }
+        return counted;
     };
 
     const Render rSwept = renderVoice(swept, 1.0f, sr, total, 64);

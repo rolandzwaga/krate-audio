@@ -48,7 +48,8 @@ double goertzelMag(const float* samples, int start, int len,
     return std::sqrt(std::max(0.0, mag2));
 }
 
-std::vector<float> renderWithSkew(float decaySkew)
+// mode7Hz, when given, receives the bank's live mode-7 frequency after the render.
+std::vector<float> renderWithSkew(float decaySkew, double* mode7Hz = nullptr)
 {
     Membrum::DrumVoice voice;
     voice.prepare(kSampleRate);
@@ -67,6 +68,9 @@ std::vector<float> renderWithSkew(float decaySkew)
     std::vector<float> out(static_cast<std::size_t>(kLengthSamples), 0.0f);
     for (int i = 0; i < kLengthSamples; ++i)
         out[static_cast<std::size_t>(i)] = voice.process();
+    if (mode7Hz != nullptr)
+        *mode7Hz = static_cast<double>(
+            voice.getBodyBankForTest().getSharedBank().getModeFrequency(7));
     return out;
 }
 
@@ -97,11 +101,17 @@ TEST_CASE("UnnaturalZone Decay Skew -- inversion shifts energy toward high modes
     const float f0 = 500.0f * std::pow(0.1f, size);
     const double fundamentalHz =
         static_cast<double>(f0) * Membrum::kMembraneRatios[0];
-    const double mode7Hz =
-        static_cast<double>(f0) * Membrum::kMembraneRatios[7];
 
-    const auto natural = renderWithSkew(0.0f);
-    const auto inverted = renderWithSkew(-1.0f);
+    // Mode 7 is read at the bank's live mode-7 frequency (ruling 2026-11-25,
+    // T4.12): Mode Stretch 1.0 moves it off f0 * kMembraneRatios[7].
+    double natMode7Hz = 0.0;
+    double invMode7Hz = 0.0;
+    const auto natural = renderWithSkew(0.0f, &natMode7Hz);
+    const auto inverted = renderWithSkew(-1.0f, &invMode7Hz);
+    INFO("live mode-7 frequency: natural " << natMode7Hz << " Hz, inverted "
+                                           << invMode7Hz << " Hz");
+    REQUIRE(natMode7Hz > 0.0);
+    REQUIRE(invMode7Hz > 0.0);
 
     const int winStart = static_cast<int>(0.1 * kSampleRate);
     const int winLen   = static_cast<int>(0.3 * kSampleRate);
@@ -109,11 +119,11 @@ TEST_CASE("UnnaturalZone Decay Skew -- inversion shifts energy toward high modes
     const double natF  = goertzelMag(natural.data(), winStart, winLen,
                                      kSampleRate, fundamentalHz);
     const double natH  = goertzelMag(natural.data(), winStart, winLen,
-                                     kSampleRate, mode7Hz);
+                                     kSampleRate, natMode7Hz);
     const double invF  = goertzelMag(inverted.data(), winStart, winLen,
                                      kSampleRate, fundamentalHz);
     const double invH  = goertzelMag(inverted.data(), winStart, winLen,
-                                     kSampleRate, mode7Hz);
+                                     kSampleRate, invMode7Hz);
 
     const double natRatio = (natF > 1e-9) ? natH / natF : 0.0;
     const double invRatio = (invF > 1e-9) ? invH / invF : 0.0;

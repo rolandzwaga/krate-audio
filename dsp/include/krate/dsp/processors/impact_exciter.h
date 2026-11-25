@@ -10,10 +10,17 @@
 // Spec: 128-impact-exciter
 // FRs: FR-001 through FR-024, FR-033, FR-034
 //
+// Two contact models (setContactModel):
+// - Legacy (default): the spec-128 laws, unchanged for its consumers (Innexus).
+// - Hertz (opt-in, Membrum audit MB-225 / MB-248 / MB-251): contact time follows
+//   Hertz's speed and stiffness exponents, the pulse area (the impulse delivered
+//   to the low modes) is proportional to velocity, and the contact noise is pink.
+//
 // Constitution Compliance:
 // - Principle II: Real-Time Safety (noexcept, zero allocations in process)
 // - Principle III: Modern C++ (RAII, value semantics)
-// - Principle IX: Layer 2 (depends on Layer 0: XorShift32, Layer 1: SVF, DelayLine)
+// - Principle IX: Layer 2 (depends on Layer 0: XorShift32, Layer 1: SVF,
+//   DelayLine, PinkNoiseFilter)
 // ==============================================================================
 
 #pragma once
@@ -21,6 +28,7 @@
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/xorshift32.h>
 #include <krate/dsp/primitives/delay_line.h>
+#include <krate/dsp/primitives/pink_noise_filter.h>
 #include <krate/dsp/primitives/svf.h>
 
 #include <algorithm>
@@ -30,8 +38,57 @@
 
 namespace Krate::DSP {
 
+/// Which contact laws ImpactExciter::trigger applies.
+enum class ImpactContactModel : std::uint8_t {
+    /// Spec 128 (FR-005, FR-006, FR-010, FR-020): T from mass times
+    /// (1 - v)^0.2, amplitude v^0.6, one-pole high-pass noise tilt.
+    Legacy,
+    /// Hertz contact time T ~ k^-0.4 u^-0.2 (K. L. Johnson, Contact Mechanics,
+    /// CUP 1985, ch. 11; A. He & J. S. Wettlaufer, "Hertz beyond belief",
+    /// Soft Matter 10, 2014, eq. (1a)), pulse area proportional to velocity
+    /// (impulse = m v (1 + e), Johnson 1985 ch. 11), Kellet pink noise.
+    Hertz
+};
+
 class ImpactExciter {
 public:
+    /// Shapes the white contact noise before it rides the pulse envelope.
+    struct NoiseShaper {
+        /// Legacy -> 1-2 kHz band level match for the Hertz (pink) output at
+        /// 48 kHz. Method: the mean power per bin over 1-2 kHz of the legacy
+        /// recursion |1 / (1 + 0.9 z^-1)|^2 against PinkNoiseFilter's response
+        /// (poles mapped to 48 kHz), computed analytically (-5.532 dB against
+        /// -2.146 dB, so sqrt(10^(-3.386/10)) = 0.677) and confirmed by
+        /// "ImpactExciter noise shaper: Hertz model noise is pink, not
+        /// high-pass (MB-251)", which measures the two shapers' 1-2 kHz band
+        /// levels from 64 Hann frames of 1024 samples.
+        static constexpr float kPinkTrim = 0.677f;
+
+        ImpactContactModel model = ImpactContactModel::Legacy;
+        float legacyState = 0.0f;
+        PinkNoiseFilter pink;
+
+        void prepare(double sampleRate) noexcept { pink.prepare(static_cast<float>(sampleRate)); }
+
+        void reset() noexcept
+        {
+            legacyState = 0.0f;
+            pink.reset();
+        }
+
+        [[nodiscard]] float process(float white) noexcept
+        {
+            if (model == ImpactContactModel::Hertz)
+                return pink.process(white) * kPinkTrim;
+            // One-pole high-pass tilt (pole at z = -0.9), kept verbatim for
+            // spec-128 consumers; not a pinking filter (J. O. Smith,
+            // Introduction to Digital Filters, One-Pole section).
+            const float y = white - 0.9f * legacyState;
+            legacyState = y;
+            return y;
+        }
+    };
+
     ImpactExciter() noexcept = default;
     ~ImpactExciter() = default;
 
@@ -83,8 +140,40 @@ public:
         attackRampSamples_ = static_cast<int>(0.0003f * static_cast<float>(sampleRate));
         attackRampSamples_ = std::max(attackRampSamples_, 1);
 
+        noiseShaper_.prepare(sampleRate);
+
+        // Hertz model: the pulse area of a full-velocity strike at effective
+        // hardness 0.9 and mass 0.3 (the Impulse exciter at v = 1), with no
+        // jitter and its nominal bounce fraction 0.125 (= 0.2 - 0.1 * 0.3 / 0.4,
+        // the micro-bounce law at hardness 0.9). trigger() scales every pulse to
+        // velocity * areaRef_, so that strike keeps amplitude 1.0.
+        {
+            constexpr float kRefHardness = 0.9f;
+            constexpr float kRefBounceFraction = 0.125f;
+            const float tMass = kTMin + (kTMax - kTMin) * std::pow(0.3f, 0.4f);
+            const float tRef = hertzContactTime(tMass, 1.0f, kRefHardness);
+            areaRef_ = tRef * static_cast<float>(sampleRate) *
+                       meanPulseShape(1.0f + 3.0f * kRefHardness, 0.3f * kRefHardness) *
+                       (1.0f + 0.5f * kRefBounceFraction);
+        }
+
         prepared_ = true;
     }
+
+    /// Select the contact laws (default Legacy). Real-time safe; takes effect
+    /// at the next trigger() and, for the noise shaper, the next sample.
+    void setContactModel(ImpactContactModel model) noexcept
+    {
+        contactModel_ = model;
+        noiseShaper_.model = model;
+    }
+
+    [[nodiscard]] ImpactContactModel getContactModel() const noexcept { return contactModel_; }
+    /// Contact time T of the last trigger() in seconds, before the +-5 % jitter.
+    [[nodiscard]] float getNominalContactTime() const noexcept { return nominalContactTime_; }
+
+    /// The noise shaper process() uses (test access; MB-251).
+    [[nodiscard]] NoiseShaper& noiseShaperForTest() noexcept { return noiseShaper_; }
 
     /// Clear all internal state (pulse, noise, SVF, comb).
     void reset() noexcept
@@ -97,7 +186,7 @@ public:
         bounceSamplesTotal_ = 0;
         bounceDelayCounter_ = 0;
         energy_ = 0.0f;
-        pinkState_ = 0.0f;
+        noiseShaper_.reset();
         attackRampCounter_ = 0;
         ringing_ = false;
         quietSamples_ = 0;
@@ -138,18 +227,25 @@ public:
         // FR-003: Asymmetry skew = 0.3 * effectiveHardness
         skew_ = 0.3f * effectiveHardness;
 
-        // FR-006: Amplitude from velocity (nonlinear power curve)
-        amplitude_ = std::pow(velocity, 0.6f);
-
-        // FR-005: Pulse duration from mass (Hertzian scaling)
-        constexpr float kTMin = 0.0005f; // 0.5ms
-        constexpr float kTMax = 0.015f;  // 15ms
+        // FR-005: Pulse duration from mass, T ~ m^0.4 (the Hertz mass exponent),
+        // with a 0.5 ms floor. Both models use this mass term.
         float T = kTMin + (kTMax - kTMin) * std::pow(mass, 0.4f);
 
-        // FR-020: Velocity duration shortening
-        // Clamp (1-v) to avoid pow(0, 0.2) = 0 at full velocity
-        float velDurationFactor = std::pow(std::max(1.0f - velocity, 0.01f), 0.2f);
-        T *= velDurationFactor;
+        if (contactModel_ == ImpactContactModel::Hertz) {
+            // Hertz: T ~ k^-0.4 u^-0.2; the amplitude is set after the
+            // micro-bounce block so the pulse area follows velocity.
+            T = hertzContactTime(T, velocity, effectiveHardness);
+        } else {
+            // FR-006: Amplitude from velocity (nonlinear power curve)
+            amplitude_ = std::pow(velocity, 0.6f);
+
+            // FR-020: Velocity duration shortening (not the Hertz speed law:
+            // it applies the 1/5 exponent to 1 - v, MB-248)
+            // Clamp (1-v) to avoid pow(0, 0.2) = 0 at full velocity
+            float velDurationFactor = std::pow(std::max(1.0f - velocity, 0.01f), 0.2f);
+            T *= velDurationFactor;
+        }
+        nominalContactTime_ = T;
 
         // FR-014: Micro-variation on gamma and T
         gamma_ *= (1.0f + rng_.nextFloatSigned() * 0.02f);
@@ -173,8 +269,8 @@ public:
         // FR-011: Noise level from hardness
         noiseLevel_ = 0.25f + (0.08f - 0.25f) * effectiveHardness; // lerp(0.25, 0.08, h)
 
-        // Reset pinking state for clean trigger
-        pinkState_ = 0.0f;
+        // Reset the noise shaper state for a clean trigger
+        noiseShaper_.reset();
 
         // -- SVF cutoff --
         // FR-015: Exponential mapping from hardness: 500 Hz at 0.0, 12000 Hz at 1.0
@@ -208,6 +304,7 @@ public:
         combWet_ = 0.7f; // FR-023: 70% wet blend
 
         // -- Micro-bounce (FR-007, FR-008) --
+        float bounceFraction = 0.0f;
         if (effectiveHardness > 0.6f) {
             // FR-007: Bounce delay 0.5-2ms (shorter for harder)
             float bounceDelayMs = 2.0f - 1.5f * (effectiveHardness - 0.6f) / 0.4f;
@@ -220,6 +317,7 @@ public:
             // FR-008: Randomize amplitude
             bounceAmpFraction *= (1.0f + rng_.nextFloatSigned() * 0.10f);
             bounceAmplitude_ = amplitude_ * bounceAmpFraction;
+            bounceFraction = bounceAmpFraction;
 
             // Bounce duration same as primary (but shorter perceptually)
             bounceSamplesTotal_ = pulseSamplesTotal_ / 2;
@@ -231,6 +329,30 @@ public:
             bounceActive_ = true;
         } else {
             bounceActive_ = false;
+        }
+
+        if (contactModel_ == ImpactContactModel::Hertz) {
+            // Momentum: the area under the pulse (primary + bounce, which is
+            // half as long with the same shape) is velocity * areaRef_, so the
+            // impulse delivered to the low modes is proportional to velocity
+            // (impulse = m v (1 + e), Johnson 1985 ch. 11). Peak force then
+            // rises by itself as the contact shortens. The area uses the
+            // nominal (pre-jitter) contact time: as in the Legacy model, the
+            // +-5 % T jitter varies the duration at a fixed peak, so a hit's
+            // peak does not depend on where the voice's RNG stands (the
+            // impulse is proportional to velocity on average over hits).
+            const float v = std::clamp(velocity, 0.0f, 1.0f);
+            const float area = nominalContactTime_ * static_cast<float>(sampleRate_) *
+                               meanPulseShape(gamma_, skew_) * (1.0f + 0.5f * bounceFraction);
+            amplitude_ = v * areaRef_ / area;
+            bounceAmplitude_ = amplitude_ * bounceFraction;
+
+            // The contact noise is a fraction of the contact force, so it
+            // scales with the pulse amplitude (a full-velocity Impulse strike
+            // keeps amplitude 1.0 and its noise level). Without it a soft hit
+            // is noise-dominated and brighter than a hard one (SC-004,
+            // Membrum audit T4.12).
+            noiseLevel_ *= amplitude_;
         }
     }
 
@@ -262,13 +384,12 @@ public:
             float pulseSample = amplitude_ * std::pow(std::sin(kPi * skewedX), gamma_);
             pulseEnvelope = std::pow(std::sin(kPi * skewedX), gamma_);
 
-            // FR-009, FR-010, FR-011: Noise component follows pulse envelope
+            // FR-009, FR-010, FR-011: Noise component follows pulse envelope.
+            // Legacy: one-pole high-pass tilt; Hertz: Kellet pink (NoiseShaper).
             float white = rng_.nextFloatSigned();
-            // One-pole pinking: pink = white - 0.9 * prev
-            float pink = white - 0.9f * pinkState_;
-            pinkState_ = pink;
+            float shaped = noiseShaper_.process(white);
 
-            float noiseComponent = pink * pulseEnvelope * noiseLevel_;
+            float noiseComponent = shaped * pulseEnvelope * noiseLevel_;
 
             // FR-002: Combined pulse + noise
             output = pulseSample + noiseComponent;
@@ -361,9 +482,51 @@ public:
     [[nodiscard]] bool isActive() const noexcept { return pulseActive_ || bounceActive_ || ringing_; }
 
 private:
+    // FR-005 mass term bounds
+    static constexpr float kTMin = 0.0005f; // 0.5ms
+    static constexpr float kTMax = 0.015f;  // 15ms
+
+    /// Hertz model anchor: keeps today's full-velocity Impulse contact. At
+    /// v = 1 and effective hardness 0.9 the legacy factor was 0.01^0.2 =
+    /// 0.3981, and kRel^-0.4 = 2^-0.32 = 0.8011 there, so 0.3981 / 0.8011 =
+    /// 0.4970.
+    static constexpr float kHertzAnchor = 0.4970f;
+
+    /// Hertz contact time T = Tmass * kHertzAnchor * kRel^-0.4 * u^-0.2.
+    /// The exponents are Hertz's: -0.4 on stiffness and -0.2 on impact speed
+    /// (K. L. Johnson, Contact Mechanics, CUP 1985, ch. 11; A. He and J. S.
+    /// Wettlaufer, "Hertz beyond belief", Soft Matter 10, 2014, eq. (1a):
+    /// T_e = 2.8683 (M^2 / (R V E*^2))^(1/5)).
+    /// u = 0.1 + 0.9 v maps MIDI velocity to impact speed (never 0).
+    /// kRel = 2^(2 (h - 0.5)) maps effective hardness to relative stiffness:
+    /// a perceptual map with no published value.
+    [[nodiscard]] static float hertzContactTime(float tMass, float velocity,
+                                                float effectiveHardness) noexcept
+    {
+        const float u = 0.1f + 0.9f * std::clamp(velocity, 0.0f, 1.0f);
+        const float kRel = std::exp2(2.0f * (effectiveHardness - 0.5f));
+        return tMass * kHertzAnchor * std::pow(kRel, -0.4f) * std::pow(u, -0.2f);
+    }
+
+    /// Mean of the pulse shape sin(pi t^(1 - skew))^gamma over t in [0, 1]:
+    /// a 64-point midpoint sum (bounded, allocation-free note-on work).
+    [[nodiscard]] static float meanPulseShape(float gamma, float skew) noexcept
+    {
+        constexpr int kPoints = 64;
+        float sum = 0.0f;
+        for (int i = 0; i < kPoints; ++i) {
+            const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(kPoints);
+            sum += std::pow(std::sin(kPi * std::pow(t, 1.0f - skew)), gamma);
+        }
+        return sum / static_cast<float>(kPoints);
+    }
+
     // -- Configuration --
     double sampleRate_ = 0.0;
     bool prepared_ = false;
+    ImpactContactModel contactModel_ = ImpactContactModel::Legacy;
+    float nominalContactTime_ = 0.0f;
+    float areaRef_ = 0.0f;
 
     // -- Pulse state --
     int pulseSamplesTotal_ = 0;
@@ -387,7 +550,7 @@ private:
 
     // -- Noise state --
     XorShift32 rng_;
-    float pinkState_ = 0.0f;
+    NoiseShaper noiseShaper_;
     float noiseLevel_ = 0.15f;
 
     // -- SVF filter --
