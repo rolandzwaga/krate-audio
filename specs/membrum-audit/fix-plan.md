@@ -149,6 +149,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.15 | Raised by the run, 2026-11-25: the bloom CHECK on the absolute HF fraction cannot be met on the plan's dark test Plate without kDriveScale >= 22, which breaks two other bars. | - | (A) (2026-11-25): kDriveScale 6, attenuate-only make-up; bloom measured on the on/off HF-fraction ratio per 5 ms frame, peak later than 10 ms; every other bar unchanged. Second round (2026-11-25): Crash AC-3 (passed on HEAD only through the removed level artifact) is known-red, owned by T4.11; bar unchanged. |
 | T4.17 | Option A (doublet model) or B (comments only)? | B. | B (2026-11-25): comments and documentation only. |
 | T4.18 | MB-197 (PLAUSIBLE): add the modal norm to the membrane strike weights (commit B)? Changes every Membrane pad's mode balance. | Ask after the verification test. | Superseded (2026-11-25, after the measured impact): decline commit B; commit A only; MB-197 ruled out by the user. (Earlier answer, before the impact was known: build B.) |
+| T4.19 | Raised by the run, 2026-11-25: the shell-pitch fix makes 105 shell-on pads louder (27 by > 3 dB); the secondaryMaterial centroid row reads flat (463-466 Hz) rather than rising. | - | (2026-11-25) accept; T5.14 restores the heard sound, 27 pads to the listening review; the flat row reads as met. |
 | T4.31 | Raised by the run, 2026-11-25: T4.9's physical plate weights make the Feedback loop pump the 141 Hz mode; no loop retune meets the bars with margin. | - | (A) (2026-11-25): folded into T4.30's loop redesign, run next (before T4.14); the case must go green there, bars unchanged. |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
 | T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
@@ -4782,6 +4783,8 @@ Two commits, in this order.
 ### T4.19 — Secondary shell bank: damping from the body's realised law, Material means the same on head and shell, sourced fundamental rule and citations
 
 **Findings:** MB-256 (low, CONFIRMED), MB-113 (low, CONFIRMED), MB-207 (low, PLAUSIBLE), MB-253 (low, PLAUSIBLE)
+
+**Ruling (user, 2026-11-25, after the run):** (1) accept the kit change of the MB-207 shell-pitch rule: 151 shell-on factory pads move, 105 louder, 27 by more than 3 dB (Latin Perc 55 +9.4, Tabla 57 +8.3 dB rms500), 15 by more than 20 % centroid, no pad at the limiter (tightest -1.89 dB); T5.14 restores the heard sound and the 27 pads go to the listening review (Latin Perc 55 and Tabla 57 first). (2) The secondaryMaterial probe row "centroid does not fall" reads as met: 463 466 466 464 462 Hz (flat within 0.7 %; the audit baseline fell 9.4 %).
 
 **Flags:** PRESET-IMPACT, PHYSICS, VERIFY-FIRST (MB-207 and MB-253 only; MB-256 and MB-113 are CONFIRMED and are fixed whatever the verification shows)
 

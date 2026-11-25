@@ -451,15 +451,15 @@
     {
       "name": "Secondary Size",
       "offset": 56,
-      "normToPhysical": "Continuous [0,1], PadConfig.secondarySize. configureSecondaryBank: sizeRatio = 1 - secondarySize*0.75 → shell f0 = head_f0 * sizeRatio. norm 0 → f0=head f0; norm 0.5 → ~0.625*head f0 (Chromaphone ~0.6 rule); norm 1 → 0.25*head f0.",
-      "controls": "Shell fundamental relative to the head (lower = bigger shell).",
+      "normToPhysical": "Continuous [0,1], PadConfig.secondarySize. configureSecondaryBank (fix plan T4.19): shell f0 = head_f0 * (2.268 / 2.757) * 2^(1 - 2*secondarySize), so beam mode 1 sits at 2.268 x head f0 at norm 0.5 (Rossing 1992 snare shell/head), 4.5x at norm 0, 1.13x at norm 1 (beam mode 0 then at 0.41x head f0). One octave per 0.5.",
+      "controls": "Shell pitch relative to the head (higher norm = lower = bigger shell).",
       "meaningfulFor": "only when Secondary Enabled + Coupling Strength>0. NO-OP otherwise.",
       "defaultNorm": 0.5
     },
     {
       "name": "Secondary Material",
       "offset": 57,
-      "normToPhysical": "Continuous [0,1], PadConfig.secondaryMaterial. configureSecondaryBank: mat=clamp; shell b1 = max(25, 2.5*bodyB1) + (1-mat)*15 s^-1; shell b3 = mat*1e-5. Higher material = brighter/longer shell highs, slightly shorter flat decay.",
+      "normToPhysical": "Continuous [0,1], PadConfig.secondaryMaterial. configureSecondaryBank: mat=clamp; shell b1 = max(25, 2.5*bodyB1) + (1-mat)*15 s^-1 (bodyB1 = the body's realised law); shell b3 = (1-mat)*1e-5 (fix plan T4.19). Higher material = longer flat decay and brighter shell highs, the same direction as the head's Material.",
       "controls": "Shell material/damping (metal↔wood character of the coupled shell).",
       "meaningfulFor": "only when Secondary Enabled + Coupling Strength>0. NO-OP otherwise.",
       "defaultNorm": 0.4

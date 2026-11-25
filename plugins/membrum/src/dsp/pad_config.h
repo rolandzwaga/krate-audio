@@ -114,7 +114,11 @@ enum PadParamOffset : std::uint8_t  // NOLINT(cppcoreguidelines-use-enum-class)
     // Phase 8A: per-mode damping law exposed as first-class params.
     // b1 controls flat damping (s^-1 floor for low-f modes), b3 controls
     // frequency-squared damping (perceived "material": metal vs wood vs
-    // plastic -- see Aramaki/KM 2011, Chaigne & Askenfelt 1993).
+    // plastic -- see Aramaki/KM 2011). The b1 + b3 f^2 form is Rayleigh-type
+    // damping, the standard modal-synthesis convention (Chaigne & Askenfelt,
+    // JASA 95(2), 1994, piano strings); for solid shells and plates internal
+    // friction gives a loss rate linear in f (Fletcher & Rossing, Eq. 2.42),
+    // which this law does not model.
     // Defaults preserve current behaviour: b1 is derived from the existing
     // decay knob via 1/decayTime, b3 from brightness via (1-brightness)*kMaxB3.
     kPadBodyDampingB1        = 50,
@@ -340,9 +344,14 @@ struct PadConfig
     //   couplingStrength: 0 -> 0.25 stable range; clamped below an
     //                     eigenvalue-safety ceiling in DrumVoice.
     //   secondaryEnabled: 0 = off, >=0.5 = on (float-as-bool).
-    //   secondarySize:    shell size offset from head (0 = head f0,
-    //                     0.5 = 0.6 x head f0, 1.0 = 0.25 x head f0).
-    //   secondaryMaterial: shell material (same semantic as primary).
+    //   secondarySize:    shell pitch relative to the head (fix plan T4.19):
+    //                     0.5 puts the shell's beam mode 1 at 2.27 x head f0
+    //                     (Rossing 1992 snare shell/head), each 0.5 step
+    //                     moves it an octave (0 = 4.5 x, 1.0 = 1.13 x; beam
+    //                     mode 0 then at 0.41 x head f0).
+    //   secondaryMaterial: shell material, same direction as the head's
+    //                     Material: toward 1 the shell's b1 and b3 both fall
+    //                     (longer, brighter).
     float couplingStrength     = 0.0f;
     float secondaryEnabled     = 0.0f;
     float secondarySize        = 0.5f;

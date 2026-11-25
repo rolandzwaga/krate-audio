@@ -101,6 +101,24 @@ public:
     /// as a strike budget.)
     static constexpr float kBodyHeadroom = 0.5f;  // -6 dBFS strike-peak budget
 
+    /// Fix plan T4.19 (MB-256): the secondary shell's largest f^2 damping
+    /// coefficient (s, f in Hz), reached at Shell Material 0; the shell's b3
+    /// is (1 - Shell Material) x this. The magnitude keeps the previous
+    /// maximum and is a design value with no published source. The direction
+    /// (metal has a lower f^2 coefficient than wood) is from A. Sterling,
+    /// N. Rewkowski, R. L. Klatzky, M. C. Lin, IEEE TVCG 2019, Table 1
+    /// (steel wrench alpha2 6.9e-8 against wood block 1.3e-7), and Fletcher &
+    /// Rossing, The Physics of Musical Instruments, 2nd ed., sec. 2.13.
+    static constexpr float kShellMaxB3 = 1.0e-5f;
+
+    /// Fix plan T4.19 (MB-207): measured snare shell/head ratio, 415 Hz /
+    /// 183 Hz: bare-shell (4,0) mode against the complete drum's (0,1) mode,
+    /// T. D. Rossing, "Acoustics of drums", Physics Today 45(3) 40-47, 1992.
+    /// The figures are as the audit's research report quotes them; one audit
+    /// verifier could not open the PDF to re-check them. The secondary
+    /// shell's beam mode 1 sits at this ratio x the head f0 at Shell Size 0.5.
+    static constexpr float kRossingShellHeadRatio = 2.268f;
+
     // Fix plan T2.16 (MB-045): ModeInject scales its series' worst-case peak
     // to this same budget (it is added after the normalised body).
     static_assert(ModeInject::kTargetPeak == kBodyHeadroom,
@@ -1254,6 +1272,12 @@ public:
     /// from unit tests). Not part of the public API.
     BodyBank& getBodyBankForTest() noexcept { return bodyBank_; }
 
+    /// Test-only accessor to the secondary (shell) bank (fix plan T4.19).
+    const Krate::DSP::ModalResonatorBank& getSecondaryBankForTest() const noexcept
+    {
+        return secondaryBank_;
+    }
+
     // ------------------------------------------------------------------
     // Phase 7 setters (parallel noise layer + always-on click transient)
     // ------------------------------------------------------------------
@@ -1737,17 +1761,22 @@ private:
 
     // Phase 8D: configure the secondary bank's modes from the per-pad
     // secondarySize + secondaryMaterial. Uses a small shell-style mode
-    // set (24 partials, free-free beam ratios, shell damping) at a
-    // fraction of the primary body's natural fundamental.
+    // set (24 partials, free-free beam ratios, shell damping) placed
+    // relative to the primary body's natural fundamental.
     void configureSecondaryBank() noexcept
     {
         constexpr int kSecondaryModes = 24;
-        // Secondary fundamental: slide between the head f0 (secondarySize=0)
-        // and a quarter of it (secondarySize=1). Default 0.5 maps to ~0.6x
-        // head f0 -- Chromaphone's "shell f0 ~0.6 f_head" rule of thumb.
-        const float sizeRatio =
-            1.0f - std::clamp(secondarySize_, 0.0f, 1.0f) * 0.75f;
-        const float f0 = std::max(naturalFundamentalHz_, 20.0f) * sizeRatio;
+        // Fix plan T4.19 (MB-207): the shell's beam mode 1 is anchored at the
+        // measured snare shell/head ratio at the default Shell Size (0.5) and
+        // moves an octave either way: Shell Size 0 puts it at 4.5x the head
+        // (near Rossing's mounted-drum shell-dominated (4,0), 874 / 183 Hz =
+        // 4.8x), Shell Size 1 puts beam mode 0 at 0.41x the head (near the
+        // ring-theory (2,0) ovaling estimate of about 0.42x). Replaces the
+        // unsourced "shell f0 ~0.6 f_head" rule (the Chromaphone 3 manual
+        // states no such ratio; report section 5, claim 20).
+        const float f0 = std::max(naturalFundamentalHz_, 20.0f) *
+                         (kRossingShellHeadRatio / Bodies::kShellRatios[1]) *
+                         std::exp2(1.0f - 2.0f * std::clamp(secondarySize_, 0.0f, 1.0f));
 
         // Shell ratios (free-free Euler-Bernoulli beam) -- reuse the first
         // 24 values from shell_modes.h.
@@ -1771,9 +1800,13 @@ private:
             amps[k]  = 0.0f;
         }
 
-        // Shell-like damping, following Chaigne (1993) / standard modal-
-        // synthesis form: R_k = b1 + b3·f_k², where b1 sets global decay and
-        // b3 gives high-frequency rolloff.
+        // Shell-like damping in the Rayleigh-type form R_k = b1 + b3·f_k²
+        // (Chaigne & Askenfelt, JASA 95(2), 1994, Eq. 3, fitted for piano
+        // strings; the standard modal-synthesis convention): b1 sets global
+        // decay and b3 gives high-frequency rolloff. For solid shells and
+        // plates internal friction gives a loss rate linear in f (Fletcher &
+        // Rossing, The Physics of Musical Instruments, 2nd ed., Eq. 2.42),
+        // which this law does not model.
         //
         // Topology note (audit L-7/L-8): the head<->shell coupling is now
         // FEEDFORWARD + a PASSIVE additive mix -- the shell is a parallel
@@ -1788,9 +1821,9 @@ private:
         // We still keep the shell decaying faster than the body it accents:
         // not for stability, but so a long shell tail can't outlast its
         // primary and leave an audible hanging layer after the body modes
-        // (which gate voice retirement) have gone silent. b1 sits roughly in
-        // [25, 80] s^-1 (t60 ≈ 0.09..0.28 s). Verified by the stress test in
-        // test_kit_switch_infinite_ring.cpp.
+        // (which gate voice retirement) have gone silent. b1 lies in
+        // [25, 140] s^-1 (2.5 x 50 + 15; t60 ≈ 0.05..0.28 s). Verified by the
+        // stress test in test_kit_switch_infinite_ring.cpp.
         const float mat = std::clamp(secondaryMaterial_, 0.0f, 1.0f);
         // The body's effective b1: the law the voice applied at note-on
         // (fix plan T1.23: no re-denormalisation, no 0.4 fallback for a
@@ -1801,7 +1834,10 @@ private:
         // even when the body is set to a low-damping (long-tail) config.
         const float b1 = std::max(25.0f, 2.5f * bodyB1) +
                          (1.0f - mat) * 15.0f;
-        const float b3 = mat * 1.0e-5f;
+        // T4.19 (MB-256): Shell Material means what Material means on the
+        // head: toward 1 ("metal") the f^2 damping falls, so the shell gets
+        // brighter, as b1 above falls too.
+        const float b3 = (1.0f - mat) * kShellMaxB3;
         const Krate::DSP::ModalResonatorBank::DampingLaw law{.b1 = b1, .b3 = b3};
         secondaryBank_.setModes(freqs, amps, shellCount,
                                 law, /*stretch*/ 0.0f, /*scatter*/ 0.0f);

@@ -257,8 +257,8 @@ DrumVoice carries a second 24-mode Modal Resonator Bank (the *shell*) that runs 
 |---------|-------------|
 | **Coupling Strength** | 0 = primary only; up to 0.25 effective |
 | **Secondary Enabled** | Toggle to bypass the secondary bank entirely |
-| **Secondary Size** | Size of the secondary (shell) bank — typically smaller than the primary |
-| **Secondary Material** | Material of the secondary bank — typically wood (~0.3) for acoustic kicks/toms or metallic (~0.85) for FM-bell hybrids |
+| **Secondary Size** | Pitch of the secondary (shell) bank relative to the head. At 0.5 a shell mode sits at about 2.3× the head fundamental (Rossing's measured snare shell/head ratio); each 0.5 step moves the shell an octave (0 = higher, smaller shell; 1 = lower, bigger shell) |
+| **Secondary Material** | Material of the secondary bank, in the same direction as the head's Material: toward 1 the shell rings longer and brighter. Typically wood (~0.3) for acoustic kicks/toms or metallic (~0.85) for FM-bell hybrids |
 
 ### Tension Modulation (Phase 8E)
 

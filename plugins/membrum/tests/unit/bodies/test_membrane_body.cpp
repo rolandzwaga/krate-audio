@@ -290,6 +290,107 @@ TEST_CASE("MembraneBody: Strike Position sweep changes first-5 mode weights "
 }
 
 // ==============================================================================
+// Fix plan T4.18 (MB-011, MB-037): evaluateBesselJ converges over the whole
+// strike range. The mapper evaluates J_m at x = j_mn * 0.9 * strikePos, up to
+// 17.65 at strikePos 1.0, where a 21-term power series is truncated, not merely
+// imprecise (mode 46 gave 0.533 against the true 0.176).
+// ==============================================================================
+namespace {
+
+// Independent reference: the integral representation
+//   J_m(x) = (1/pi) * integral_0^pi cos(m*tau - x*sin(tau)) dtau
+// (Abramowitz & Stegun, Handbook of Mathematical Functions, 1964, eq. 9.1.21),
+// 20000-point midpoint rule in double.
+double besselJReference(int m, double x)
+{
+    constexpr int    kPoints = 20000;
+    constexpr double kPi     = 3.14159265358979323846;
+    const double     h       = kPi / kPoints;
+    double           sum     = 0.0;
+    for (int i = 0; i < kPoints; ++i)
+    {
+        const double tau = (static_cast<double>(i) + 0.5) * h;
+        sum += std::cos(static_cast<double>(m) * tau - x * std::sin(tau));
+    }
+    return sum * h / kPi;
+}
+
+} // namespace
+
+TEST_CASE("Membrane modes: evaluateBesselJ converges over the whole strike range (MB-011, MB-037)",
+          "[membrum][body][membrane][BodyModes]")
+{
+    SECTION("(i) Abramowitz & Stegun Table 9.1 anchors within 1e-5")
+    {
+        // Typed from A&S Table 9.1 (J0, J1 at x = 1, 5, 10).
+        CHECK(Membrum::evaluateBesselJ(0, 1.0f)  == Approx(0.7651976866).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(1, 1.0f)  == Approx(0.4400505857).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(0, 5.0f)  == Approx(-0.1775967713).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(1, 5.0f)  == Approx(-0.3275791376).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(0, 10.0f) == Approx(-0.2459357645).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(1, 10.0f) == Approx(0.0434727462).margin(1e-5));
+    }
+
+    SECTION("(ii) every tabulated j_mn is a zero of J_m")
+    {
+        for (std::size_t k = 0; k < Membrum::kMembraneBesselZeros.size(); ++k)
+        {
+            INFO("mode " << k << " m = " << Membrum::kMembraneBesselOrder[k]
+                         << " j = " << Membrum::kMembraneBesselZeros[k]);
+            CHECK(std::abs(Membrum::evaluateBesselJ(Membrum::kMembraneBesselOrder[k],
+                                                    Membrum::kMembraneBesselZeros[k])) < 1e-4);
+        }
+    }
+
+    SECTION("(iii) within 1e-3 of the integral reference at every mode and strike position")
+    {
+        constexpr std::array<float, 6> kStrikePositions{0.3f, 0.75f, 0.9f, 0.95f, 0.99f, 1.0f};
+        for (const float s : kStrikePositions)
+        {
+            double worst     = 0.0;
+            int    worstMode = -1;
+            for (std::size_t k = 0; k < Membrum::kMembraneBesselZeros.size(); ++k)
+            {
+                const int   m = Membrum::kMembraneBesselOrder[k];
+                const float x = Membrum::kMembraneBesselZeros[k] * 0.9f * s;
+                const double err = std::abs(static_cast<double>(Membrum::evaluateBesselJ(m, x)) -
+                                            besselJReference(m, static_cast<double>(x)));
+                if (err > worst)
+                {
+                    worst     = err;
+                    worstMode = static_cast<int>(k);
+                }
+            }
+            INFO("strikePos " << s << ": worst |error| " << worst << " at mode " << worstMode);
+            CHECK(worst < 1e-3);
+        }
+    }
+
+    SECTION("(iv) mode 46 (m = 1) at strikePos 1.0 is 0.176, and no longer the loudest mode")
+    {
+        REQUIRE(Membrum::kMembraneBesselOrder[46] == 1);
+        const float j46 = std::abs(
+            Membrum::evaluateBesselJ(1, Membrum::kMembraneBesselZeros[46] * 0.9f * 1.0f));
+        CHECK(j46 == Approx(0.176).margin(0.002));
+
+        int   loudest      = -1;
+        float loudestValue = -1.0f;
+        for (std::size_t k = 0; k < Membrum::kMembraneBesselZeros.size(); ++k)
+        {
+            const float v = std::abs(Membrum::evaluateBesselJ(
+                Membrum::kMembraneBesselOrder[k], Membrum::kMembraneBesselZeros[k] * 0.9f));
+            if (v > loudestValue)
+            {
+                loudestValue = v;
+                loudest      = static_cast<int>(k);
+            }
+        }
+        INFO("loudest mode at strikePos 1.0: " << loudest << " |J| = " << loudestValue);
+        CHECK(loudest != 46);
+    }
+}
+
+// ==============================================================================
 // Phase 6 (T080 / US4-4): Material sweep -> decay tilt changes monotonically.
 // At low Material, high modes decay faster (spectral tilt darker over time).
 // At high Material, modes decay more uniformly (less tilt).

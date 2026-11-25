@@ -7,7 +7,7 @@
 //   - kMembraneRatios: 48 mode frequency ratios (j_mn / j_01)
 //   - kMembraneBesselOrder: Bessel order m for each mode
 //   - kMembraneBesselZeros: Actual j_mn values
-//   - evaluateBesselJ(): Polynomial approximation of J_m(x) for m=0..14
+//   - evaluateBesselJ(): J_m(x) for m=0..14, power series summed to convergence
 //
 // Phase 8B: mode count 16 -> 48 (first 48 j_mn zeros sorted by magnitude).
 // Max Bessel order m = 14. Max j_mn ~ 19.6.
@@ -20,6 +20,7 @@
 // FR-035: Strike position amplitude calculation via J_m
 // ==============================================================================
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -178,48 +179,61 @@ constexpr std::array<float, 48> kMembraneBesselZeros = {
 };
 
 // ==============================================================================
-// Bessel function evaluation -- polynomial approximation
+// Bessel function evaluation -- ascending power series, summed to convergence
 // ==============================================================================
-// Approximation of J_m(x) using the truncated power series:
-//   J_m(x) = sum_{k=0}^{N} (-1)^k / (k! * (m+k)!) * (x/2)^(2k+m)
+// J_m(x) = sum_{k>=0} (-1)^k / (k! * (m+k)!) * (x/2)^(2k+m)
+// (Abramowitz & Stegun, Handbook of Mathematical Functions, 1964, eq. 9.1.10).
 //
-// Phase 8B: term count raised 12 -> 20 to keep accuracy under 1% for the
-// new m=0..14 range at strike arguments up to j_mn * 0.9 ~ 17.6. For a
-// typical strike at r/a = 0.3 the argument reduces to ~5.9 which is well
-// inside the convergence radius at all relevant m, so the existing
-// polynomial remains appropriate.
+// The series converges for every x, but its terms grow until k ~ x/2 before
+// they fall: at the mapper's largest argument (j_mn * 0.9 ~ 17.66 at Strike
+// Position 1.0) they peak near 1e6, so a fixed 21-term sum was truncated, not
+// merely imprecise (fix plan T4.18, MB-011 / MB-037: mode 46 read 0.53 against
+// the true 0.176 and became the loudest mode). The sum is therefore taken in
+// double and stopped only past the peak (k > x/2) once the last term is below
+// 1e-12 of the running sum (floored at 1e-3, so a sum near a zero of J_m still
+// stops). kMaxTerms = 80 is a hard bound for real-time safety; the worst case,
+// x <= 17.66, stops by k ~ 35.
+//
+// Accuracy: within 1e-3 absolute of the integral representation
+// J_m(x) = (1/pi) * integral_0^pi cos(m*tau - x*sin(tau)) dtau (A&S eq. 9.1.21,
+// 20000-point midpoint rule in double) at every one of the 48 modes and Strike
+// Position 0.3 to 1.0 (test_membrane_body.cpp, "evaluateBesselJ converges over
+// the whole strike range"; the measured worst error is about 1.5e-8, the float
+// rounding of the result).
 // ==============================================================================
 
 inline float evaluateBesselJ(int m, float x) noexcept
 {
-    // J_m(x) = sum_{k=0}^{N} (-1)^k / (k! * (m+k)!) * (x/2)^(2k+m)
-    // We compute iteratively to avoid factorial overflow.
-    float halfX = x * 0.5f;
+    // Computed iteratively to avoid factorial overflow.
+    const double halfX = static_cast<double>(x) * 0.5;
 
     // (x/2)^m for the leading power
-    float xPowM = 1.0f;
+    double xPowM = 1.0;
     for (int i = 0; i < m; ++i)
         xPowM *= halfX;
 
     // 1/m! for the leading factorial
-    float invMFactorial = 1.0f;
+    double invMFactorial = 1.0;
     for (int i = 2; i <= m; ++i)
-        invMFactorial /= static_cast<float>(i);
+        invMFactorial /= static_cast<double>(i);
 
-    float result = xPowM * invMFactorial; // k=0 term
+    double result = xPowM * invMFactorial; // k=0 term
 
     // Subsequent terms: multiply by (-1) * (x/2)^2 / (k * (m+k))
-    float halfXSq = halfX * halfX;
-    float term = result;
+    const double halfXSq = halfX * halfX;
+    double       term    = result;
 
-    constexpr int kMaxTerms = 20;
+    constexpr int kMaxTerms = 80;
     for (int k = 1; k <= kMaxTerms; ++k)
     {
-        term *= -halfXSq / (static_cast<float>(k) * static_cast<float>(m + k));
+        term *= -halfXSq / (static_cast<double>(k) * static_cast<double>(m + k));
         result += term;
+        if (static_cast<double>(k) > halfX &&
+            std::abs(term) < 1.0e-12 * std::max(std::abs(result), 1.0e-3))
+            break;
     }
 
-    return result;
+    return static_cast<float>(result);
 }
 
 } // namespace Membrum
