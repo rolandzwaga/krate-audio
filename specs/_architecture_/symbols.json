@@ -2505,7 +2505,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 86
+      "line": 87
     },
     {
       "name": "PolyBlepOscillator",
@@ -3081,7 +3081,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 60
+      "line": 61
     },
     {
       "name": "SchroederAllpass",
@@ -4049,7 +4049,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 41
+      "line": 42
     },
     {
       "name": "Waveshaper",

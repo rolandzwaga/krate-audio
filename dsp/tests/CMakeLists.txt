@@ -326,6 +326,8 @@ add_executable(dsp_processors_tests
     unit/processors/entropy_processor_test.cpp
     # Seraphis Phase 4 (specs/seraphis-phase4-continuous-body): shared Layer 2 amendments
     unit/processors/waveguide_string_retune_test.cpp
+    # Membrum audit T4.4 (MB-209): opt-in one-pole loss filter, HF decay in seconds
+    unit/processors/waveguide_string_hf_decay_test.cpp
     unit/processors/diffusion_network_zeromod_test.cpp
     # Vorago Phase 1 (specs/vorago-phase1-events-modulation)
     unit/processors/perlin_noise_source_test.cpp

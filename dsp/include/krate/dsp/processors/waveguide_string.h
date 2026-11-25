@@ -4,8 +4,9 @@
 // Digital waveguide string resonator with EKS extensions.
 // Two-segment delay loop with dispersion allpass cascade, a fractional-delay
 // read (linear interpolation by default; a first-order Thiran allpass when
-// opted in with setLoopInterpolation), weighted one-zero loss filter,
-// and DC blocker. Velocity wave convention for Phase 4 bow readiness.
+// opted in with setLoopInterpolation), weighted one-zero loss filter (a
+// one-pole designed from decay times in seconds when opted in with
+// setHighFrequencyDecay), and DC blocker. Velocity wave convention for Phase 4 bow readiness.
 //
 // Layer 2 (processors) | Namespace: Krate::DSP
 // Spec: 129-waveguide-string-resonance
@@ -191,11 +192,15 @@ public:
         // inside kCompletionThreshold). A sustained string therefore paid two
         // transcendentals per sample for a constant. The cache is keyed on the
         // exact float inputs, so any movement of either smoother misses it and
-        // recomputes.
+        // recomputes. With setHighFrequencyDecay() the one-pole's coefficient
+        // is recomputed with rho (same keys; a change of the HF target
+        // invalidates the cache), so a glide or a decay change keeps it matched.
         if (!rhoCacheValid_ || smoothedLogFreq != cachedLogFreq_
             || smoothedDecay != cachedDecay_) {
             const float smoothedFreq = std::exp2(smoothedLogFreq);
             cachedRho_ = computeRho(smoothedFreq, smoothedDecay);
+            if (hfDecayEnabled_)
+                cachedLossA_ = designLossCoeff(smoothedFreq, smoothedDecay);
             if (loopInterpolation_ == LoopInterpolation::Allpass) {
                 // With a unity-gain read, the in-loop DC blocker is the only
                 // other gain in the loop: above a few times its 3.5 Hz cutoff
@@ -270,13 +275,23 @@ public:
                 x = dispersionFilter.process(x);
         }
 
-        // Loss filter: H(z) = rho * [(1-S) + S * z^-1] (FR-005, R-003)
-        float lossOutput = rho * ((1.0f - S) * x + S * lossState_);
-        lossState_ = x;
+        float lossOutput = 0.0f;
+        if (hfDecayEnabled_) {
+            // One-pole loss filter (setHighFrequencyDecay, T4.4 / MB-209):
+            // H(z) = rho (1 + a) / (1 + a z^-1); lossState_ holds the
+            // previous OUTPUT.
+            lossOutput = rho * (1.0f + cachedLossA_) * x - cachedLossA_ * lossState_;
+        } else {
+            // Loss filter: H(z) = rho * [(1-S) + S * z^-1] (FR-005, R-003)
+            lossOutput = rho * ((1.0f - S) * x + S * lossState_);
+            lossState_ = x;
+        }
 
         // Energy floor clamp (FR-036)
         if (std::abs(lossOutput) < kEnergyFloor)
             lossOutput = 0.0f;
+        if (hfDecayEnabled_)
+            lossState_ = lossOutput;
 
         // Write filtered signal into bridge-side delay (completes the loop)
         bridgeSideDelay_.write(lossOutput);
@@ -380,6 +395,85 @@ public:
         return loopInterpolation_;
     }
 
+    /// @brief Set the loop's high-frequency decay in seconds (opt-in; Membrum
+    /// audit T4.4, MB-209).
+    ///
+    /// The default loss filter rho * ((1 - S) + S z^-1) has a fixed S
+    /// (setBrightness) and acts once per period, so the decay in seconds of a
+    /// partial at a fixed frequency scales with f0 and with the sample rate
+    /// (J.O. Smith, CCRMA REALSIMPLE, "One-Zero String Damping Filter"): the
+    /// 4 kHz partial of a 200 Hz string with S = 0.5 rang 0.445 / 0.491 /
+    /// 1.443 s at 44.1 / 48 / 96 kHz. Once this is called, the loss filter is
+    /// the one-pole g (1 + a) / (1 + a z^-1) (designOnePoleLossCoeff): rho at
+    /// DC, as before, and a per-period gain of 10^(-3 / (f0 t60AtRefSeconds))
+    /// at `refHz`, redesigned whenever f0 or the decay moves, so a partial at
+    /// `refHz` decays in `t60AtRefSeconds` at every f0 and every rate. The
+    /// brightness is then ignored. `refHz` is clamped to [20 Hz, 0.45 fs].
+    /// Call it before noteOn(); a call while the string rings takes effect on
+    /// the next sample (unsmoothed).
+    void setHighFrequencyDecay(float t60AtRefSeconds, float refHz) noexcept
+    {
+        const float maxRef = static_cast<float>(sampleRate_) * 0.45f;
+        const float ref = std::clamp(refHz, kMinFrequency, std::max(kMinFrequency, maxRef));
+        if (!hfDecayEnabled_ || t60AtRefSeconds != hfT60Ref_ || ref != hfRefHz_)
+            rhoCacheValid_ = false;
+        hfDecayEnabled_ = true;
+        hfT60Ref_ = t60AtRefSeconds;
+        hfRefHz_ = ref;
+    }
+
+    /// @brief Return to the default one-zero (brightness) loss filter.
+    void clearHighFrequencyDecay() noexcept
+    {
+        if (hfDecayEnabled_)
+            rhoCacheValid_ = false;
+        hfDecayEnabled_ = false;
+    }
+
+    /// @brief Coefficient `a` of the one-pole loss filter
+    /// H(z) = g (1 + a) / (1 + a z^-1), g = rho = 10^(-3 / (f0 t60)), whose
+    /// gain is rho at DC and rho * r at `refHz`, r = 10^(-3 / (f0 t60AtRef))
+    /// / rho: the per-period gain that decays a partial at `refHz` in
+    /// `t60AtRef` seconds when the filter acts once per period (J.O. Smith,
+    /// Physical Audio Signal Processing, "Loop Filter Identification":
+    /// |H(w_k)| = 10^(-3 / (f0 T60(f_k)))). Chaigne & Askenfelt, "Numerical
+    /// simulations of piano strings I", JASA 95(2), 1994, give the damping as
+    /// sigma = b1 + b3 w^2 in physical frequency, independent of the sampling
+    /// grid; a decay set in seconds at a physical frequency keeps that
+    /// property. The one-pole loss-filter form g (1 + a) / (1 + a z^-1)
+    /// designed from the T60 at DC and at a high frequency is the one the
+    /// audit attributes to Valimaki and colleagues (report MB-209); the audit
+    /// did not open that paper, so it is not cited here as read.
+    ///
+    /// Derivation: |H|^2 / rho^2 = (1 + a)^2 / (1 + 2 a cos w + a^2) = r^2
+    /// gives A a^2 + 2 B a + A = 0 with A = 1 - r^2, B = 1 - r^2 cos w,
+    /// w = 2 pi refHz / sr. Its root in (-1, 0] is
+    /// a = (-B + sqrt(B^2 - A^2)) / A, evaluated here as the algebraically
+    /// equal -A / (B + sqrt(B^2 - A^2)), which does not cancel as r -> 1.
+    /// A target at or above the DC T60 (r >= 1) asks for no extra loss and
+    /// returns exactly 0 by a branch.
+    [[nodiscard]] static float designOnePoleLossCoeff(float f0, float sr, float t60,
+                                                      float t60AtRef, float refHz) noexcept
+    {
+        if (!(t60AtRef < t60))
+            return 0.0f;  // r >= 1 (or a non-finite input): no extra loss
+        const double f0d = std::max(static_cast<double>(f0), 1.0);
+        const double t60d = std::max(static_cast<double>(t60), 0.001);
+        const double refT = std::max(static_cast<double>(t60AtRef), 0.001);
+        // r^2 = 10^(-6 / (f0 t60AtRef)) / 10^(-6 / (f0 t60))
+        const double r2 = std::pow(10.0, -6.0 / f0d * (1.0 / refT - 1.0 / t60d));
+        if (!(r2 < 1.0))
+            return 0.0f;
+        const double w = 2.0 * std::numbers::pi * static_cast<double>(refHz)
+                       / std::max(static_cast<double>(sr), 1.0);
+        const double A = 1.0 - r2;
+        const double B = 1.0 - r2 * std::cos(w);
+        const double den = B + std::sqrt(std::max(0.0, B * B - A * A));
+        if (!(den > 0.0))
+            return 0.0f;
+        return static_cast<float>(std::clamp(-A / den, -0.999, 0.0));
+    }
+
     // =========================================================================
     // Note Lifecycle (called by voice engine)
     // =========================================================================
@@ -421,7 +515,7 @@ public:
         // Step 3: Compute phase delays of in-loop filters at f0
         float period = sr / f0;
 
-        float dLoss = computeLossPhaseDelay(f0, sr, S);
+        float dLoss = computeLoopLossPhaseDelay(f0, sr, S);
         float dDisp = computeDispersionPhaseDelay(f0, sr);
 
         // Step 4: Compute the delay of the loop read.
@@ -503,10 +597,18 @@ public:
 
         // Loop gain at f0 (FR-027)
         float wGain = 2.0f * std::numbers::pi_v<float> * f0 / sr;
-        float lossGainAtF0 = rho * std::sqrt(
-            (1.0f - S) * (1.0f - S)
-            + 2.0f * S * (1.0f - S) * std::cos(wGain)
-            + S * S);
+        float lossGainAtF0 = 0.0f;
+        if (hfDecayEnabled_) {
+            // One-pole: |H(w0)| = rho (1 + a) / sqrt(1 + 2 a cos w0 + a^2).
+            const float a = designLossCoeff(f0, decayTime_);
+            lossGainAtF0 = rho * (1.0f + a)
+                / std::sqrt(std::max(1.0f + 2.0f * a * std::cos(wGain) + a * a, 1e-12f));
+        } else {
+            lossGainAtF0 = rho * std::sqrt(
+                (1.0f - S) * (1.0f - S)
+                + 2.0f * S * (1.0f - S) * std::cos(wGain)
+                + S * S);
+        }
         float gTotal = std::max(lossGainAtF0, 0.001f); // avoid div by zero
         excitationGain_ = freqScale / gTotal;
 
@@ -728,7 +830,7 @@ private:
     [[nodiscard]] float computeExactBudget(float f0, float sr, float S) const noexcept
     {
         const float period = sr / f0;
-        const float dLoss = computeLossPhaseDelay(f0, sr, S);
+        const float dLoss = computeLoopLossPhaseDelay(f0, sr, S);
         const float dDisp = computeDispersionPhaseDelay(f0, sr);
         // Signed: negative (phase lead) at every audio frequency.
         const float dDC = computeDcBlockerPhaseDelay(f0, sr);
@@ -921,6 +1023,38 @@ private:
         float phase = std::atan2(-S * sinW, (1.0f - S) + S * cosW);
         // Phase delay = -phase / w (in samples)
         return std::max(-phase / w0, 0.0f);
+    }
+
+    /// One-pole loss coefficient for `f0` and DC T60 `t60` at this string's
+    /// sample rate and HF target (setHighFrequencyDecay).
+    [[nodiscard]] float designLossCoeff(float f0, float t60) const noexcept
+    {
+        const float sr = static_cast<float>(sampleRate_);
+        return designOnePoleLossCoeff(f0, sr, t60, hfT60Ref_,
+                                      std::min(hfRefHz_, sr * 0.45f));
+    }
+
+    /// Phase delay at f0, in samples, of the loss filter in use: the one-pole
+    /// rho (1 + a) / (1 + a z^-1) when setHighFrequencyDecay() is set
+    /// (designed for f0 and the stored decay), else the one-zero
+    /// (computeLossPhaseDelay, unchanged).
+    [[nodiscard]] float computeLoopLossPhaseDelay(float f0, float sr, float S) const noexcept
+    {
+        if (!hfDecayEnabled_)
+            return computeLossPhaseDelay(f0, sr, S);
+        return computeOnePolePhaseDelay(f0, sr, designLossCoeff(f0, decayTime_));
+    }
+
+    /// Phase delay at f0 of H(z) = g (1 + a) / (1 + a z^-1):
+    /// arg H = -arg(1 + a e^{-jw}) = atan2(a sin w, 1 + a cos w), so the phase
+    /// delay is -atan2(a sin w0, 1 + a cos w0) / w0, positive for a < 0
+    /// (-a / (1 + a) samples at DC).
+    [[nodiscard]] static float computeOnePolePhaseDelay(float f0, float sr, float a) noexcept
+    {
+        if (a == 0.0f) return 0.0f;
+        const float w0 = 2.0f * std::numbers::pi_v<float> * f0 / sr;
+        if (w0 < 1e-10f) return -a / (1.0f + a);
+        return -std::atan2(a * std::sin(w0), 1.0f + a * std::cos(w0)) / w0;
     }
 
     /// Compute DC blocker phase delay at f0
@@ -1171,7 +1305,13 @@ private:
     float cachedLogFreq_ = 0.0f;
     float cachedDecay_ = 0.0f;
     float cachedRho_ = 0.0f;
+    float cachedLossA_ = 0.0f;  // one-pole coefficient (setHighFrequencyDecay)
     bool rhoCacheValid_ = false;
+
+    // Opt-in one-pole loss filter (setHighFrequencyDecay, T4.4 / MB-209).
+    bool hfDecayEnabled_ = false;
+    float hfT60Ref_ = 1.0f;     // T60 at hfRefHz_, seconds
+    float hfRefHz_ = 4000.0f;   // reference frequency, clamped to 0.45 fs
 
     // Energy followers (FR-023)
     float controlEnergy_ = 0.0f;

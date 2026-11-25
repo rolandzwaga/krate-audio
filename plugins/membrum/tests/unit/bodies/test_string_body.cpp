@@ -559,3 +559,96 @@ TEST_CASE("StringBody: Material 1 keeps its upper harmonics at every Size near 8
         CHECK(t60 <= 4.0 * 1.15);
     }
 }
+
+// ==============================================================================
+// T4.4 (MB-209): the String's high-frequency decay is set in seconds, from
+// Material, and no longer scales with f0 (Size) and the sample rate. Today's
+// fixed S = 0.5 (1 - material) is the anchor: a 200 Hz String at 48 kHz
+// decays at 4 kHz as it did.
+// ==============================================================================
+TEST_CASE("StringMapper: HF decay law reproduces the 48 kHz / 200 Hz anchor",
+          "[string_body]")
+{
+    // Dhf(m) = -2000 log10(1 - 4 S (1 - S) sin^2(pi / 12)), S = 0.5 (1 - m):
+    // 200 periods a second times the one-zero's loss per period at 4 kHz /
+    // 48 kHz. Values typed from that law.
+    using Membrum::Bodies::StringMapper;
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(0.0f)  == Approx(60.2249).margin(1e-3));
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(0.25f) == Approx(56.3360).margin(1e-3));
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(0.5f)  == Approx(44.7727).margin(1e-3));
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(0.75f) == Approx(25.8362).margin(1e-3));
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(1.0f)  == Approx(0.0).margin(1e-3));
+}
+
+namespace {
+
+// T60 of the String partial nearest 4 kHz: Goertzel per 10 ms hop at the
+// partial's measured frequency, then Schroeder backward integration.
+double stringPartialNear4kT60(double sr, float size)
+{
+    const int n   = static_cast<int>(sr * 2.0);
+    const int hop = static_cast<int>(std::lround(sr * 0.01));
+
+    Membrum::BodyBank bank;
+    auto p = makeDefaultParams();
+    p.material = 0.0f;
+    p.decay    = 0.5f;
+    p.size     = size;
+    std::vector<float> buf(static_cast<size_t>(n), 0.0f);
+    runBodyImpulse(bank, Membrum::BodyModelType::String, p, sr, buf.data(), n);
+
+    const double f0 = 800.0 * std::pow(0.1, static_cast<double>(size));
+    const double measuredF0 = findPeakFrequency(
+        buf.data(), static_cast<int>(sr * 0.5), sr, f0 * 0.98, f0 * 1.02, 401);
+    const double k = std::max(1.0, std::round(4000.0 / measuredF0));
+    const double partial = findPeakFrequency(
+        buf.data(), static_cast<int>(sr * 0.5), sr,
+        k * measuredF0 * 0.99, k * measuredF0 * 1.01, 401);
+
+    std::vector<double> energy;
+    for (int start = 0; start + hop <= n; start += hop)
+    {
+        const double m = static_cast<double>(
+            goertzelWindowMag(buf.data(), start, hop, sr, partial));
+        energy.push_back(m * m);
+    }
+    const double t60 = Krate::DSP::TestUtils::schroederT60(
+        energy, static_cast<double>(hop) / sr);
+    INFO("sr " << sr << ", size " << size << ": f0 " << measuredF0
+         << " Hz, partial " << partial << " Hz, T60 " << t60 << " s");
+    CHECK(t60 > 0.0);
+    return t60;
+}
+
+} // namespace
+
+TEST_CASE("StringBody: HF decay is the same at 44.1, 48 and 96 kHz and across Size",
+          "[string_body]")
+{
+    // Material 0, Decay 0.5: T60 = 0.5 * exp(lerp(ln 0.3, ln 3, 0.5))
+    // = 0.5 * sqrt(0.9) = 0.474342 s (string_mapper.h); the mapper's HF
+    // target is 60 / (60 / 0.474342 + 60.2249) = 0.321344 s.
+    // Baseline before T4.4 (one-zero with a fixed S): 0.445 / 0.491 / 1.443 s
+    // at 44.1 / 48 / 96 kHz (MB-209, measured at T60 4 s).
+    constexpr double kTarget = 0.321344;
+    constexpr float  kSize200Hz = 0.60206f;  // 800 * 0.1^0.60206 = 200 Hz
+
+    const double t441 = stringPartialNear4kT60(44100.0, kSize200Hz);
+    const double t48  = stringPartialNear4kT60(48000.0, kSize200Hz);
+    const double t96  = stringPartialNear4kT60(96000.0, kSize200Hz);
+    const double t48Size0 = stringPartialNear4kT60(48000.0, 0.0f);  // 800 Hz
+
+    INFO("4 kHz partial T60 at 44.1 / 48 / 96 kHz: " << t441 << " / " << t48 << " / "
+         << t96 << " s; Size 0 at 48 kHz: " << t48Size0 << " s; target " << kTarget << " s");
+    const double lo = std::min({t441, t48, t96});
+    const double hi = std::max({t441, t48, t96});
+    REQUIRE(lo > 0.0);
+    CHECK(hi / lo <= 1.15);
+    for (const double t : {t441, t48, t96})
+    {
+        CHECK(t >= kTarget * 0.85);
+        CHECK(t <= kTarget * 1.15);
+    }
+    REQUIRE(t48Size0 > 0.0);
+    CHECK(std::max(t48, t48Size0) / std::min(t48, t48Size0) <= 1.15);
+}

@@ -107,9 +107,18 @@ TEST_CASE("N-1: modal body stays under the per-voice rail at level 1.0",
 // noise and click layers off, 0.5 s. Before T2.11 the String body peaked at
 // -0.02 dBFS (its waveguide was never normalised); the modal bodies read
 // -5.94 to -6.67 dBFS.
+//
+// T4.4 (MB-209), user ruling 2026-11-25 option (a): the String's waveguide is
+// excited through a noise realisation that differs per hit, and its
+// normalisation (kStringProbeStrikes = 4) holds the MEAN strike at the
+// budget, not each one: 12 hits on one voice read -5.88 to -7.83 dBFS, mean
+// -6.73. The String row therefore scores the mean peak (dB) of 8 hits on the
+// same voice; the 1 dB bar is unchanged. Every other body is deterministic
+// and keeps its single hit.
 TEST_CASE("N-1: every body, String included, strikes at the -6 dBFS budget",
           "[body_headroom][string]")
 {
+    constexpr int kStringHits = 8;
     const double budgetDb = 20.0 * std::log10(static_cast<double>(DrumVoice::kBodyHeadroom));
     for (int b = 0; b < static_cast<int>(BodyModelType::kCount); ++b)
     {
@@ -123,18 +132,27 @@ TEST_CASE("N-1: every body, String included, strikes at the -6 dBFS budget",
         auto voice = std::make_unique<DrumVoice>();
         voice->prepare(kSR, 0u);
         applyPadConfigToVoice(*voice, cfg);
-        voice->noteOn(1.0f);
 
+        const int hits = (cfg.bodyModel == BodyModelType::String) ? kStringHits : 1;
         std::vector<float> out(256);
-        float peak = 0.0f;
-        for (int s = 0; s < kTotal; s += 256)
+        double sumDb = 0.0;
+        for (int h = 0; h < hits; ++h)
         {
-            voice->processBlock(out.data(), 256);
-            for (float x : out)
-                peak = std::max(peak, std::abs(x));
+            voice->noteOn(1.0f);
+            float peak = 0.0f;
+            for (int s = 0; s < kTotal; s += 256)
+            {
+                voice->processBlock(out.data(), 256);
+                for (float x : out)
+                    peak = std::max(peak, std::abs(x));
+            }
+            const double hitDb = 20.0 * std::log10(std::max(1.0e-12, static_cast<double>(peak)));
+            UNSCOPED_INFO("body " << b << " hit " << h << " peak " << hitDb << " dBFS");
+            sumDb += hitDb;
         }
-        const double peakDb = 20.0 * std::log10(std::max(1.0e-12, static_cast<double>(peak)));
-        INFO("body " << b << " peak " << peakDb << " dBFS, budget " << budgetDb << " dBFS");
+        const double peakDb = sumDb / hits;
+        INFO("body " << b << " mean peak of " << hits << " hit(s) " << peakDb
+             << " dBFS, budget " << budgetDb << " dBFS");
         CHECK(std::abs(peakDb - budgetDb) <= 1.0);
     }
 }

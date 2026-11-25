@@ -8,7 +8,7 @@
 //
 // The waveguide lifecycle used here is:
 //   configureForNoteOn()
-//     -> setFrequency / setDecay / setBrightness / setPickPosition
+//     -> setFrequency / setDecay / setHighFrequencyDecay / setPickPosition
 //     -> noteOn(f0, velocity)  (initializes delay-line lengths + loop state;
 //                               f0 = the pitch envelope's start when it is
 //                               active, else the mapper's f0)
@@ -186,7 +186,9 @@ struct StringBody
 
         string_.setFrequency(startHz);
         string_.setDecay(r.decayTime);
-        string_.setBrightness(r.brightness);
+        // T4.4 (MB-209): HF decay in seconds at 4 kHz, the same at every f0
+        // and sample rate (replaces the fixed-S setBrightness).
+        string_.setHighFrequencyDecay(r.hfDecayTime, Bodies::StringMapper::kHfRefHz);
         string_.setPickPosition(r.pickPosition);
 
         // Initialize delay lines and loop state at the start frequency, with

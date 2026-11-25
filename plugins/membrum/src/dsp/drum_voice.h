@@ -2089,7 +2089,7 @@ private:
     /// mapper with the morph's current material value. Modal bodies only
     /// re-map cachedMapperResult_ (the caller pushes it once, scaled by the
     /// current pitch ratio: pushModes); String re-applies its material-derived
-    /// brightness/decay through the waveguide.
+    /// HF decay / decay through the waveguide.
     void refreshBodyForMaterialOnBank(float material) noexcept
     {
         const BodyModelType t = bodyBank_.getCurrentType();

@@ -185,7 +185,7 @@ public:
     }
 
     // Audit M-1: re-apply the String mapper's material-derived settings
-    // (brightness / decay) for a live Material Morph WITHOUT re-triggering the
+    // (HF decay / decay) for a live Material Morph WITHOUT re-triggering the
     // note. Frequency and pick position are intentionally left untouched so the
     // morph doesn't fight the pitch-envelope glide. No-op for modal bodies.
     void refreshStringMaterial(const VoiceCommonParams& params) noexcept
@@ -194,7 +194,7 @@ public:
         {
             auto& s = std::get<StringBody>(alternatives_);
             const auto r = Bodies::StringMapper::map(params, 0.0f);
-            s.string_.setBrightness(r.brightness);
+            s.string_.setHighFrequencyDecay(r.hfDecayTime, Bodies::StringMapper::kHfRefHz);
             s.string_.setDecay(r.decayTime);
         }
     }
