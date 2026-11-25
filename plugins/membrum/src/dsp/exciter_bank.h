@@ -219,6 +219,17 @@ public:
         std::get<FeedbackExciter>(alternatives_).setFeedbackAmount(normalized);
     }
 
+    /// T4.30 (MB-278): the body the Feedback exciter's loop closes over, read
+    /// from the configured bank at note-on (selectMode = true) and on every
+    /// mode push during the note (FeedbackExciter::setLoopBody). Kept across a
+    /// type swap (reset() leaves it).
+    void setFeedbackLoopBody(const float* epsilon, const float* radius, const float* inputGain,
+                             int numModes, float outputGain, bool selectMode) noexcept
+    {
+        std::get<FeedbackExciter>(alternatives_).setLoopBody(epsilon, radius, inputGain,
+                                                             numModes, outputGain, selectMode);
+    }
+
     /// Phase 4 (audit finding 5): forward the normalized Friction Pressure
     /// parameter to the Friction exciter.
     void setFrictionPressure(float normalized) noexcept

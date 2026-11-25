@@ -198,7 +198,14 @@ TEST_CASE("Feedback exciter: Feedback Amount sets the sustain",
         INFO(bodyName(body) << ": RMS(0.2-1.2 s) amount 0 = " << rms0 << ", amount 1 = " << rms1
              << " (" << diffDb << " dB); -40 dB fall time 0 / 0.5 / 1 = "
              << t0 << " / " << t05 << " / " << t1 << " s");
-        CHECK(std::abs(diffDb) > 3.0f);
+        // Plate: >= 2 dB (user ruling 2026-11-25, T4.30 option (D)). Its old
+        // > 3 dB came from the loop pumping the 141 Hz plate mode, which the
+        // Mallet retirement bound below forbids; the single-mode regulated
+        // loop reads 2.3-2.75 dB there. Membrane keeps > 3 dB.
+        if (body == BodyModelType::Plate)
+            CHECK(std::abs(diffDb) >= 2.0f);
+        else
+            CHECK(std::abs(diffDb) > 3.0f);
         CHECK(t0 < t05);
         CHECK(t05 < t1);
 

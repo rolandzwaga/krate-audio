@@ -171,6 +171,8 @@ add_executable(membrum_tests
     unit/diagnose/test_snare_audition.cpp
     unit/dsp/test_body_headroom_budget.cpp
     unit/dsp/test_feedback_exciter_headroom.cpp
+    # Fix plan T4.30: Feedback pads are not chaotic at shipped settings (MB-278)
+    unit/dsp/test_feedback_loop_determinism.cpp
     unit/dsp/test_friction_velocity_response.cpp
     unit/dsp/test_fm_strike_velocity.cpp
     # Fix plan T4.12: Impulse / Mallet level rises up to full velocity (Hertz contact model)

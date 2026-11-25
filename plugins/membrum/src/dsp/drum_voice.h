@@ -508,6 +508,16 @@ public:
         unnaturalZone_.nonlinearCoupling.setVelocity(velocity);
         unnaturalZone_.nonlinearCoupling.reset();
 
+        // T4.30 (MB-278): the Feedback loop is set against the body it closes
+        // over, as configured and strike-normalised for this note: the
+        // broadband loop's gain stays below unity on every mode and the
+        // regulated loop is tuned to one mode (pushModes keeps both current
+        // while the modes move). The String body is a waveguide, not the
+        // shared bank: no modes, so no broadband loop (the regulated loop
+        // keeps its default mode).
+        if (exciterBank_.getPendingType() == ExciterType::Feedback)
+            setFeedbackLoopBody(bodyBank_.getSharedBank(), true);
+
         // Trigger exciter (applies deferred exciter-type swap).
         exciterBank_.trigger(velocity);
 
@@ -2098,6 +2108,24 @@ private:
             cachedMapperResult_.extraDecayRateOrNull(),
             cachedMapperResult_.decayRateScaleOrNull());
         sharedBank.snapCoefficients();
+        // T4.30 (MB-278): the modes' radii move with their frequencies (a
+        // pitch envelope settling lower raises the strongest mode's loop gain
+        // about fourfold), so the Feedback loop is re-set against the body
+        // after every push; it keeps the mode it chose at note-on.
+        if (exciterBank_.getCurrentType() == ExciterType::Feedback)
+            setFeedbackLoopBody(sharedBank, false);
+    }
+
+    /// T4.30 (MB-278): hand the Feedback exciter the body its loop closes
+    /// over (FeedbackExciter::setLoopBody).
+    void setFeedbackLoopBody(const Krate::DSP::ModalResonatorBank& bank,
+                             bool selectMode) noexcept
+    {
+        const bool modal = bodyBank_.getCurrentType() != BodyModelType::String;
+        exciterBank_.setFeedbackLoopBody(bank.getEpsilonTargets(), bank.getRadiusTargets(),
+                                         bank.getInputGainTargets(),
+                                         modal ? bank.getNumModes() : 0,
+                                         bank.getOutputGain(), selectMode);
     }
 
     /// FR-054 / Audit M-1: Material Morph refresh. Re-run the ACTIVE body's
