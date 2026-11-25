@@ -359,6 +359,50 @@ TEST_CASE("MembraneBody: Material sweep changes decay tilt monotonically (US4-4)
 }
 
 // ==============================================================================
+// MB-200 / MB-246 (T4.17): Mode Scatter is an inharmonicity dither, not a
+// doublet model. Law (ModalResonatorBank): f_k *= 1 + C * sin(k * kScatterD),
+// C = scatter * 0.10, kScatterD = pi * (phi - 1) = 1.9416. Mode 0 (the (0,1)
+// fundamental) never moves and no mode is added.
+// ==============================================================================
+TEST_CASE("MembraneBody: Mode Scatter detunes single partials and never moves (0,1) (MB-200, MB-246)",
+          "[membrum][body][membrane][BodyModes]")
+{
+    constexpr double kSR = 44100.0;
+
+    auto measure = [&](float scatter, float& f0, float& f1, int& active) {
+        Membrum::DrumVoice v;
+        v.prepare(kSR, 256);
+        v.setMaterial(0.0f);
+        v.setSize(0.5f);
+        v.setDecay(0.3f);
+        v.setStrikePosition(0.3f);
+        v.setLevel(0.8f);
+        v.setAirLoading(0.0f);
+        v.setModeScatter(scatter);
+        v.setExciterType(Membrum::ExciterType::Mallet);
+        v.setBodyModel(Membrum::BodyModelType::Membrane);
+        v.setTensionModAmt(0.0f);
+        v.setNoiseLayerMix(0.0f);
+        v.setClickLayerMix(0.0f);
+        v.noteOn(1.0f);
+        auto& bank = v.getBodyBankForTest().getSharedBank();
+        f0     = bank.getModeFrequency(0);
+        f1     = bank.getModeFrequency(1);
+        active = bank.getNumActiveModes();
+    };
+
+    float f0Off = 0.0f, f1Off = 0.0f, f0On = 0.0f, f1On = 0.0f;
+    int   nOff = 0, nOn = 0;
+    measure(0.0f, f0Off, f1Off, nOff);
+    measure(1.0f, f0On, f1On, nOn);
+
+    CHECK(f0On == f0Off);   // (0,1) never moves
+    CHECK(nOn == nOff);     // no mode is added: no doublet
+    // 1 + 0.10 * sin(1.9416) = 1.0932 (typed from the documented law).
+    CHECK(f1On / f1Off == Approx(1.0932).epsilon(0.001));
+}
+
+// ==============================================================================
 // Phase 6 (T080 / US4-5): Level = 0 -> DrumVoice output is silent.
 // ==============================================================================
 TEST_CASE("MembraneBody: DrumVoice with Level=0 produces silent output (US4-5)",

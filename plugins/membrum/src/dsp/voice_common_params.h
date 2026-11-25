@@ -51,8 +51,8 @@ struct VoiceCommonParams
     //   airLoading: [0, 1] applied by MembraneMapper as
     //               f_k = f0 * ratio_k * (1 + airLoading * (kAirLoadingTargetScale[k] - 1))
     //               (membrane_modes.h).
-    //   modeScatter: [0, 1] -> [0, 0.10] sinusoidal dither in the bank
-    //                (C = scatter * 0.10), passed via MapperResult::scatter.
+    //   modeScatter: [0, 1] -> per-mode dither of up to +/-10 % (C = scatter * 0.10
+    //                in ModalResonatorBank), passed via MapperResult::scatter.
     float airLoading           = 0.0f;
     float modeScatter          = 0.0f;
 

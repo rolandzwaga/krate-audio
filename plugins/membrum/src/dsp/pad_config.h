@@ -127,8 +127,9 @@ enum PadParamOffset : std::uint8_t  // NOLINT(cppcoreguidelines-use-enum-class)
     // 1 : 1.5 : 2 : 2.44 : 2.9 series, the n >= 2 modes on Fletcher & Rossing
     // Tables 18.1 / 18.2, the fundamental anchored, so brighter, not deeper
     // (kAirLoadingTargetScale, membrane_modes.h). modeScatter drives the
-    // bank's 10 % sinusoidal dither for a small amount of "natural
-    // imperfection".
+    // bank's artistic inharmonicity dither of up to +/-10 % per mode,
+    // which leaves mode 0 fixed. Real head asymmetry splits m >= 1 modes into
+    // doublets (Woodhouse, Euphonics 3.6 "Tuned drums"); this does not model that.
     kPadAirLoading           = 52,
     kPadModeScatter          = 53,
     kPadActiveParamCountV8C  = 54,  // offsets 0-53 are active after Phase 8C

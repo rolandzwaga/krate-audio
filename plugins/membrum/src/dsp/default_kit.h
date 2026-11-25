@@ -138,8 +138,10 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             // the body still has some crack (not over-damped into a dull thud).
             authoredB1 = 0.60;
             authoredB3 = 0.40;
-            // Phase 8C: moderate air-loading; scatter 0.28 reproduces the
-            // (0,1)/(1,1) mode splitting of a real snare head.
+            // Phase 8C: moderate air-loading; scatter 0.28 detunes (1,1) +2.6 %
+            // and (2,1) -1.9 % as an inharmonicity colour. It splits no mode.
+            // A real snare's pairs come from head-to-head air coupling
+            // (Fletcher & Rossing, Table 18.6), which Membrum does not model.
             cfg.airLoading  = 0.5f;
             cfg.modeScatter = 0.28f;
             // Phase 8D coupling: off by default, seed values for snare shell.

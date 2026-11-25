@@ -3213,7 +3213,7 @@
         "param": "Mode Scatter",
         "valueNorm": 0.28,
         "physicalTarget": "~4% sinusoidal frequency dither on modes",
-        "rationale": "Reproduces the (0,1)/(1,1) mode SPLITTING and head-to-head detune that make the snare buzzy/enharmonic.",
+        "rationale": "Detunes (1,1) +2.6 % and (2,1) -1.9 % as an inharmonicity colour; it splits no mode (real pairs come from head-to-head air coupling, not modelled).",
         "citation": "Rossing & Bork (each (0,1)/(1,1) mode splits into a pair)"
       },
       {

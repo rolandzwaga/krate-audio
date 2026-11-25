@@ -242,7 +242,7 @@ Two knobs (`b1`, `b3`) drive the Chaigne-Askenfelt (1993) damping law `R_k = b1 
 
 Air loading morphs the Membrane body's mode ratios from the pure Bessel ratios of an ideal drum head toward the ratios a real kettledrum shows with the air and the kettle under its head. At 1.0 the (m,1) family sits on Rossing's near-harmonic 1 : 1.5 : 2 : 2.44 : 2.9 series (Physics Today, 1992) and the higher modes on the values tabulated by Fletcher & Rossing (*The Physics of Musical Instruments*, Tables 18.1 and 18.2); every mode family stays in order. The fundamental is held where Size puts it, so the knob raises the overtones relative to it: the drum gets brighter and more definitely pitched, not deeper.
 
-Mode scatter adds a small sinusoidal frequency dither to each mode for *natural imperfection* — useful on cymbals where pure harmonic ratios sound synthetic.
+Mode scatter adds a small sinusoidal frequency dither to each mode as a deterministic detune of up to ±10 % per mode that leaves the lowest mode fixed: an inharmonicity colour, not a model of head imperfection. Useful on cymbals where pure harmonic ratios sound synthetic.
 
 | Control | Description |
 |---------|-------------|
@@ -348,7 +348,7 @@ Per-pad inharmonic distortions of the modal body. All controls are bypass-identi
 | **Mode Stretch** | 0.5–2.0; stretches inter-mode frequency ratios — 1.0 is natural, > 1.0 is harmonically tighter, < 1.0 is sparser |
 | **Decay Skew** | ±1.0; tilts per-mode decay: positive = high modes die faster than the fundamental (darker tail); negative = the fundamental dies first and the high modes sustain |
 | **Mode Inject** | Phase-randomised injection bank — adds extra modal density on top of the main bank |
-| **Nonlinear Coupling** | Energy-limited cross-mode coupling — produces FM-like sidebands that grow and decay with envelope energy |
+| **Nonlinear Coupling** | Amplitude-dependent odd-harmonic brightening that builds over the first tens of milliseconds; changes timbre, not level. On dark bodies the effect above 4 kHz is small |
 
 ### Material Morph
 
