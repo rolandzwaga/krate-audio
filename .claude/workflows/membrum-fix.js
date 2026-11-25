@@ -17,6 +17,9 @@ const PLAN = 'specs/membrum-audit/fix-plan.md'
 const REPORT = 'specs/membrum-audit/report.md'
 const LOG_ROOT = 'f:/tmp/membrum-fix'
 const GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]'"
+// The full membrum gate also runs [long] cases (user ruling 2026-11-25: the [long] "per-pad Decay changes the modal ring
+// of every factory-kit modal pad" went red in phase 4 and no per-task gate saw it).
+const FULL_GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[.]'"
 const A = (args && typeof args === 'object') ? args : {}
 
 // ---------------------------------------------------------------------------
@@ -49,7 +52,7 @@ const TASKS = [
   ['T4.11', 4, 'opus'], ['T4.12', 4, 'opus'], ['T4.31', 4, 'opus'], ['T4.13', 4, 'opus'], ['T4.14', 4, 'opus'], ['T4.15', 4, 'opus'],
   ['T4.16', 4, 'opus'], ['T4.17', 4, 'sonnet'], ['T4.18', 4, 'opus'], ['T4.19', 4, 'opus'], ['T4.20', 4, 'opus'],
   ['T4.21', 4, 'opus'], ['T4.22', 4, 'sonnet'], ['T4.23', 4, 'opus'], ['T4.24', 4, 'opus'], ['T4.25', 4, 'opus'],
-  ['T4.26', 4, 'opus'], ['T4.27', 4, 'opus'], ['T4.28', 4, 'opus'], ['T4.29', 4, 'opus'], ['T4.30', 4, 'opus'],
+  ['T4.26', 4, 'opus'], ['T4.27', 4, 'opus'], ['T4.28', 4, 'opus'], ['T4.29', 4, 'opus'], ['T4.30', 4, 'opus'], ['T4.32', 4, 'opus'],
 
   ['T5.1', 5, 'opus'], ['T5.2', 5, 'opus'], ['T5.3', 5, 'opus'], ['T5.4', 5, 'opus'], ['T5.5', 5, 'opus'],
   ['T5.6', 5, 'opus'], ['T5.7', 5, 'opus'], ['T5.8', 5, 'opus'], ['T5.9', 5, 'opus'], ['T5.10', 5, 'opus'],
@@ -174,7 +177,7 @@ const OVERRIDES = `OVERRIDES OF THE PLAN (these win over the plan text):
 - Build with the cap and without MSBuild node reuse: "C:/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target <targets> -- -m:2 /nr:false (the generator target generate_membrum_presets and the ASan build use the same cap).
 - The gate filter is ${GATE_FILTER} (the plan's filter plus ~[long]~[.]): node tools/run-gate.js --share 4 --filter ${GATE_FILTER} --out ${LOG_ROOT}/<task>/gate <exes>
   FINAL GATE ALSO RUNS ALL OF membrum_tests (user ruling 2026-11-25: the scoped gates of T4.7-T4.10 missed a red "Feedback Amount sets the sustain"). Before you report done, after the scoped gate above is green, run once:
-  node tools/run-gate.js --share 4 --scope all --filter ${GATE_FILTER} --out ${LOG_ROOT}/<task>/gate-full membrum_tests   # gate-all-ok: membrum-fix per-task full membrum gate (user ruling 2026-11-25)
+  node tools/run-gate.js --share 4 --scope all --filter ${FULL_GATE_FILTER} --out ${LOG_ROOT}/<task>/gate-full membrum_tests   # gate-all-ok: membrum-fix per-task full membrum gate incl. [long] (user rulings 2026-11-25)
   It must print GATE GREEN; put its last line in gate_line next to the scoped one. A red case there that your change cannot reach is handled like any other (run it by name; red alone = yours, or status "failed" with the evidence).
   The audit-probe procedure ('[audit-probe]' filter) and a [long] case your task adds run by their own filter or name, once. Timing cases ([performance] etc.) run only through node tools/run-cpu-tests.js <exe>, and only when your task section asks for it (nothing else is running, so it may run inside the task).
 - After any run of dsp_systems_tests: \`git status --porcelain specs/\` and restore every changed file under specs/profundum-*/evidence/ with git checkout -- <those paths> (those cases rewrite their evidence CSVs). They are never part of your files.
