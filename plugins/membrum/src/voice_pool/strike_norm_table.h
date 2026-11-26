@@ -22,7 +22,10 @@
 // an FMImpulse pad measures only the velocity step the note-on needs.
 //
 // Each entry also carries the probe's tension reference (T4.14,
-// StrikeNormGains::refEnergy), per velocity step for an FMImpulse pad.
+// StrikeNormGains::refEnergy) and the tone shaper's resonance make-up (T3.4,
+// StrikeNormGains::resonance), per velocity step for an FMImpulse pad (the
+// make-up measured on a coarse velocity grid and interpolated between, except
+// for a step measured inline, which measures its own).
 //
 // An Impulse or Mallet pad's entry also carries its strike-level curve
 // (T4.13, StrikeNormGains::levelCurve: the body's measured level on a grid of
@@ -66,6 +69,28 @@ public:
     static constexpr int kVelocitySteps = 128;
     using VelocityTable = std::array<float, kVelocitySteps>;
 
+    /// T3.4 (MB-262, fourth ruling 2026-11-26, Q3): where an FMImpulse pad is
+    /// measured in full (prepare(), the worker), its tone shaper resonance
+    /// make-up is measured only on the velocity steps 1, 1 + spacing, ..., 127
+    /// and interpolated between them (resonanceBetweenGridSteps), as T4.13's
+    /// strike-level curve is: a resonance pass at every step cost +18.5 % kit
+    /// prepare time. Chosen by measurement (48 kHz, Experimental FX 40 / 52 /
+    /// 55 / 58 / 62, every velocity step x 4 hits in a VoicePool against the
+    /// same pool at resonance 0): spacing 6 is the coarsest grid whose per-hit
+    /// resonance error (median, 95th percentile, worst per pad, share within
+    /// 0.5 dB) is nowhere worse than a make-up measured at every step.
+    static constexpr int kResonanceGridSpacing = 6;
+    static_assert((kVelocitySteps - 2) % kResonanceGridSpacing == 0,
+                  "the resonance grid must end on velocity step 127");
+    [[nodiscard]] static constexpr bool isResonanceGridStep(int k) noexcept
+    {
+        return (k - 1) % kResonanceGridSpacing == 0;
+    }
+    /// The make-up at velocity step `k` from the grid steps around it, `lo`
+    /// at step 1 + ((k - 1) / spacing) * spacing and `hi` one spacing above
+    /// (both > 0): linear in dB between them; `lo` on a grid step.
+    [[nodiscard]] static float resonanceBetweenGridSteps(float lo, float hi, int k) noexcept;
+
     StrikeNormTable();
     ~StrikeNormTable();
 
@@ -79,11 +104,14 @@ public:
     /// Only an FMImpulse config's gain depends on the velocity (T1.18).
     /// `levelSteps` (DrumVoice::strikeLevelStepMask bits) are the points of
     /// an Impulse / Mallet config's strike-level curve measured too (T4.13).
+    /// `resonance` false skips the tone shaper's resonance make-up (T3.4): it
+    /// then reads 0 where it would be measured, 1 where there is none.
     /// Leaves the probe silent. Allocation-free; one compiled copy serves
     /// every thread.
     static StrikeNormGains measure(DrumVoice& probe, const PadConfig& cfg,
                                    float velocity = 1.0f,
-                                   std::uint32_t levelSteps = 0u) noexcept;
+                                   std::uint32_t levelSteps = 0u,
+                                   bool resonance = true) noexcept;
 
     /// Setup thread (processing stopped): stops the worker, prepares the probe
     /// voices and measures every pad that is new, edited, or all of them when
@@ -133,12 +161,14 @@ private:
     void syncPad(int p, const PadConfig& cfg) noexcept;
     [[nodiscard]] bool pushRequest(int p) noexcept;
     // Every gain of one config: `gains` at velocity 1.0 and, for an FMImpulse
-    // config, `velTable` (body gain) and `velRefTable` (tension reference,
-    // T4.14) at every velocity step. Stops early and returns false once
-    // `stillCurrent()` reports the request superseded.
+    // config, `velTable` (body gain), `velRefTable` (tension reference,
+    // T4.14) and `velResTable` (resonance make-up, T3.4: measured on its
+    // grid, interpolated between) at every velocity step. Stops early and returns false once `stillCurrent()` reports the
+    // request superseded.
     template <typename StillCurrent>
     static bool measureAll(DrumVoice& probe, const PadConfig& cfg, StrikeNormGains& gains,
                            VelocityTable& velTable, VelocityTable& velRefTable,
+                           VelocityTable& velResTable,
                            const StillCurrent& stillCurrent) noexcept;
 
     // Allocated in the constructor (host thread).
@@ -157,11 +187,12 @@ private:
     // T4.13: which strike-level curve points of gains_ are current (bit k =
     // levelCurve[k]); all of them once a full measurement is adopted.
     std::array<std::uint32_t, kNumPads>   levelSteps_{};
-    // FMImpulse pads (T1.18): body gain and tension reference (T4.14) per
-    // velocity step, and which steps hold a current measurement (all of them
-    // once valid_ is set).
+    // FMImpulse pads (T1.18): body gain, tension reference (T4.14) and
+    // resonance make-up (T3.4) per velocity step, and which steps hold a
+    // current measurement (all of them once valid_ is set).
     std::array<VelocityTable, kNumPads>                     velBody_{};
     std::array<VelocityTable, kNumPads>                     velRef_{};
+    std::array<VelocityTable, kNumPads>                     velRes_{};
     std::array<std::array<bool, kVelocitySteps>, kNumPads>  velValid_{};
     double                                keyRate_            = 0.0;
     std::uint32_t                         inlineMeasureCount_ = 0;
@@ -173,9 +204,11 @@ private:
     std::array<std::atomic<float>, kNumPads>         resultBody_{};
     std::array<std::atomic<float>, kNumPads>         resultShell_{};
     std::array<std::atomic<float>, kNumPads>         resultRef_{};
+    std::array<std::atomic<float>, kNumPads>         resultRes_{};
     std::array<std::array<std::atomic<float>, kStrikeLevelSteps>, kNumPads> resultLevel_{};
     std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelBody_{};
     std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelRef_{};
+    std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelRes_{};
     std::atomic<std::uint32_t>                       workerMeasureCount_{0};
 
     // Worker lifecycle (setup / host thread).

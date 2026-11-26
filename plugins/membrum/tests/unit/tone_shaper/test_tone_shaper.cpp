@@ -11,18 +11,24 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "membrum_processor_rig.h"
 #include "dsp/drum_voice.h"
+#include "dsp/macro_offsets.h"
 #include "dsp/pad_config.h"
 #include "dsp/pad_config_apply.h"
 #include "dsp/tone_shaper.h"
+#include "state/state_codec.h"
 
 #include <allocation_detector.h>
 #include <test_signals.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <random>
+#include <string>
 #include <vector>
 
 using Catch::Approx;
@@ -458,5 +464,109 @@ TEST_CASE("ToneShaper: a note starts at its own filter cutoff and type",
         const double afterDb = dbOf(rmsOf(out, kWin));
         INFO("fresh " << freshDb << " dB, after a highpass note " << afterDb << " dB");
         REQUIRE(std::abs(afterDb - freshDb) <= 0.5);
+    }
+}
+
+// Fix plan T3.4 (MB-262), ruling (B) of 2026-11-25: the strike normalisation
+// budgets the modal bank, and the resonant tone-shaper filter after it peaked
+// up to 13 dB above the same pad at resonance 0 (a Butterworth response at the
+// same cutoff). Resonance changes the timbre of the strike, not its peak level
+// (the M-2 principle of the Drive make-up). Acceptance is resonance-only: the
+// pad as it plays against the same pad at resonance 0, within 0.5 dB, on the
+// six pads the audit's limiter probe cited, at the velocity the strike is
+// normalised at. The whole-filter delta (against a bypassed filter, dFilter) is
+// printed, not gated: the cutoff and the filter type keep their level effect.
+// Before the fix dRes read 1.2 to 13.1 dB (EFX 55 at velocity 100: 13.15 dB).
+TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on the strike",
+          "[tone_shaper][gain_staging]")
+{
+    struct PadRef
+    {
+        int kitIndex;  // into TestRig::kFactoryKits
+        int note;
+    };
+    // 17 = Experimental FX Kit, 6 = 909 Drum Machine.
+    constexpr std::array<PadRef, 6> kPads{{
+        {17, 40}, {17, 52}, {17, 55}, {17, 58}, {17, 62}, {6, 38},
+    }};
+    constexpr std::array<float, 2> kVelocities{100.0f / 127.0f, 1.0f};
+
+    constexpr double kSr      = 48000.0;
+    constexpr int    kBlockN  = 256;
+    constexpr int    kRenderN = 14400;  // 300 ms
+
+    // Peak of a 300 ms hit on a fresh voice; the strike probe runs inside
+    // noteOn (a DrumVoice on its own measures its own gain), so noteOn must
+    // not allocate.
+    const auto strikePeak = [&](const Membrum::PadConfig& cfg, float velocity) {
+        auto voice = std::make_unique<Membrum::DrumVoice>();
+        voice->prepare(kSr, 0u);
+        Membrum::applyPadConfigToVoice(*voice, cfg);
+        {
+            TestHelpers::AllocationScope scope;
+            voice->noteOn(velocity);
+            const auto allocations = scope.getAllocationCount();
+            INFO("allocations in noteOn: " << allocations);
+            CHECK(allocations == 0);
+        }
+        std::vector<float> buf(static_cast<std::size_t>(kBlockN), 0.0f);
+        float peak = 0.0f;
+        for (int done = 0; done < kRenderN; done += kBlockN)
+        {
+            const int n = std::min(kBlockN, kRenderN - done);
+            voice->processBlock(buf.data(), n);
+            for (int i = 0; i < n; ++i)
+                peak = std::max(peak, std::abs(buf[static_cast<std::size_t>(i)]));
+        }
+        return peak;
+    };
+    const auto db = [](float a, float b) {
+        return 20.0 * std::log10(static_cast<double>(a) / static_cast<double>(b));
+    };
+
+    for (const auto& ref : kPads)
+    {
+        const auto factory = Membrum::TestRig::loadFactoryKit(ref.kitIndex);
+        REQUIRE(factory.ok);
+        const std::string& kitName = factory.name;
+        Membrum::PadConfig stored{};
+        Membrum::State::applyPadSnapshot(factory.snap.pads[static_cast<std::size_t>(ref.note - 36)],
+                                         stored);
+        // The pad as it plays: macro offsets folded in (as VoicePool applies it).
+        const Membrum::PadConfig asIs = Membrum::applyMacroOffsets(stored);
+        REQUIRE(asIs.tsFilterResonance > 0.0f);
+
+        Membrum::PadConfig res0 = asIs;
+        res0.tsFilterResonance  = 0.0f;
+        Membrum::PadConfig bypass = res0;
+        bypass.tsFilterType      = 0.0f;  // Lowpass
+        bypass.tsFilterCutoff    = 1.0f;  // 20 kHz
+        bypass.tsFilterEnvAmount = 0.5f;  // env amount 0
+
+        for (const float velocity : kVelocities)
+        {
+            const float peakAsIs   = strikePeak(asIs, velocity);
+            const float peakRes0   = strikePeak(res0, velocity);
+            const float peakBypass = strikePeak(bypass, velocity);
+            REQUIRE(peakRes0 > 0.0f);
+            REQUIRE(peakBypass > 0.0f);
+            const double dRes    = db(peakAsIs, peakRes0);
+            const double dFilter = db(peakAsIs, peakBypass);
+            INFO(kitName << " " << ref.note << " vel " << velocity * 127.0f << " resonance "
+                         << asIs.tsFilterResonance << ": as-is " << db(peakAsIs, 1.0f)
+                         << " dBFS, resonance 0 " << db(peakRes0, 1.0f) << " dBFS, dRes " << dRes
+                         << " dB, dFilter " << dFilter << " dB (recorded, not gated)");
+            // The strike gain is normalised at the velocity it is probed at:
+            // 1.0 for every exciter, the note's own velocity for FMImpulse
+            // (T1.18). A NoiseBurst pad's burst and click change spectrum with
+            // velocity under one per-pad gain, so its velocity-100 dRes is
+            // recorded above, not gated.
+            const bool probedAtThisVelocity =
+                velocity >= 1.0f || asIs.exciterType == Membrum::ExciterType::FMImpulse;
+            if (probedAtThisVelocity)
+                CHECK(std::abs(dRes) <= 0.5);
+            else
+                SUCCEED("recorded, not gated");
+        }
     }
 }

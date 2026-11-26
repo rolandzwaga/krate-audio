@@ -394,34 +394,11 @@ public:
     ///   Drive -> Wavefolder -> SVF Filter
     [[nodiscard]] float processSample(float bodyOutput) noexcept
     {
-        float x = bodyOutput;
-
-        // ----- Drive (Waveshaper) -----
-        // Bypass when amount == 0 (FR-045).
-        if (driveAmount_ > 0.0f)
-        {
-            // Blend shaped vs dry so amount=0 is exactly dry. driveMakeup_
-            // (M-2) keeps the unity region at ~unity gain so Drive is a
-            // flavour saturator, not a hidden makeup compressor.
-            const float shaped = drive_.process(x) * driveMakeup_;
-            x = x + driveAmount_ * (shaped - x);
-        }
-
-        // ----- Wavefolder -----
-        if (foldAmount_ > 0.0f)
-        {
-            const float folded = wavefolder_.process(x);
-            x = x + foldAmount_ * (folded - x);
-        }
+        float x = driveFold_(bodyOutput, driveAmount_, driveMakeup_, foldAmount_,
+                             drive_, wavefolder_);
 
         // ----- SVF Filter -----
-        // Bypass is the FR-045 identity of the Lowpass at its maximum cutoff
-        // (>= 20 kHz) with filter env amount 0. Highpass and Bandpass always
-        // run the SVF, so their cutoff knob stays continuous (MB-044).
-        const bool filterBypass = (filterType_ == ToneShaperFilterType::Lowpass)
-                                  && (filterCutoffHz_ >= 20000.0f)
-                                  && (filterEnvAmount_ == 0.0f);
-        if (!filterBypass)
+        if (!isFilterBypassed_())
         {
             // Phase 9 perf: control-rate cutoff modulation. The naive form
             // recomputed `cutoffHz * 8^(envAmt * envVal)` and called
@@ -449,10 +426,117 @@ public:
                     filterCutoffHz_ * std::exp2(3.0f * filterEnvAmount_ * envValue);
                 filter_.setCutoff(modCutoff);
             }
-            x = filter_.process(x);
+            // T3.4 (MB-262): the note's resonance make-up (1 = none).
+            x = filter_.process(x) * resonanceMakeup_;
         }
 
         return x;
+    }
+
+    /// Fix plan T3.4 (MB-262, user ruling (A) 2026-11-26): one gain after the
+    /// SVF that removes the peak the filter's resonance adds on the strike
+    /// over a Butterworth response at the same cutoff, the M-2 make-up
+    /// principle: resonance changes the timbre of the strike, not its peak
+    /// level. DrumVoice measures it per pad with ResonanceProbe and sets it
+    /// at every note-on; 1 (the default) leaves the filter output as it is.
+    void setResonanceMakeup(float gain) noexcept { resonanceMakeup_ = gain; }
+
+    // ------------------------------------------------------------------
+    // Resonance strike probe (fix plan T3.4, MB-262)
+    // ------------------------------------------------------------------
+
+    /// Measures how much peak the filter's resonance adds on a strike over a
+    /// Butterworth response at the same cutoff. Resonance changes the timbre
+    /// of the strike, not its peak level (the M-2 principle of the Drive
+    /// make-up), so DrumVoice sets a make-up gain after the SVF
+    /// (setResonanceMakeup, peakButterworth / peakAtQ) that brings the strike
+    /// back to its Butterworth peak. The cutoff and the filter type keep
+    /// their level effect (a darker filter is quieter): only the excess over
+    /// Butterworth is removed.
+    /// It is fed what processSample() receives (body + noise layer + click
+    /// layer; ruling (B), 2026-11-25), runs the same Drive / Fold stage, then
+    /// two copies of the configured filter (one at the pad's Q, one at
+    /// kButterworthQ) on the same control-rate cutoff schedule driven by a
+    /// copy of the filter envelope. A value type: no heap memory, safe to
+    /// create and run on the audio thread.
+    class ResonanceProbe
+    {
+    public:
+        /// False when the filter is bypassed or the resonance is 0; then
+        /// process() does nothing and both peaks stay 0.
+        [[nodiscard]] bool isActive() const noexcept { return active_; }
+
+        /// Feed one strike sample (the signal the tone shaper receives).
+        /// `outputGain` is the gain the voice applies after the tone shaper
+        /// at this sample (its amp envelope): the strike's first samples sit
+        /// inside the attack ramp, so the peaks are compared as heard.
+        void process(float input, float outputGain) noexcept
+        {
+            if (!active_)
+                return;
+            const float x = driveFold_(input, driveAmount_, driveMakeup_, foldAmount_,
+                                       drive_, wavefolder_);
+            const float envValue = env_.process();
+            ++cutoffUpdateCounter_;
+            if (cutoffUpdateCounter_ >= kCutoffUpdateInterval)
+            {
+                cutoffUpdateCounter_ = 0;
+                const float modCutoff = cutoffHz_ * std::exp2(3.0f * envAmount_ * envValue);
+                atQ_.setCutoff(modCutoff);
+                butterworth_.setCutoff(modCutoff);
+            }
+            peakQ_ = std::max(peakQ_, std::abs(atQ_.process(x) * outputGain));
+            peakButterworth_ =
+                std::max(peakButterworth_, std::abs(butterworth_.process(x) * outputGain));
+        }
+
+        /// Peak of the strike through the pad's filter, and through the same
+        /// filter at Butterworth Q (resonance 0), after the output gain.
+        [[nodiscard]] float peakAtQ() const noexcept { return peakQ_; }
+        [[nodiscard]] float peakButterworth() const noexcept { return peakButterworth_; }
+
+    private:
+        friend class ToneShaper;
+        Krate::DSP::SVF          atQ_{};
+        Krate::DSP::SVF          butterworth_{};
+        Krate::DSP::ADSREnvelope env_{};
+        Krate::DSP::Waveshaper   drive_{};
+        Krate::DSP::Wavefolder   wavefolder_{};
+        float cutoffHz_            = 0.0f;
+        float envAmount_           = 0.0f;
+        float driveAmount_         = 0.0f;
+        float driveMakeup_         = 1.0f;
+        float foldAmount_          = 0.0f;
+        float peakQ_               = 0.0f;
+        float peakButterworth_     = 0.0f;
+        int   cutoffUpdateCounter_ = kCutoffUpdateInterval;
+        bool  active_              = false;
+    };
+
+    /// A probe for the configured tone shaper, started as noteOn() starts a
+    /// note (filter states cleared, filter envelope gated on from 0).
+    [[nodiscard]] ResonanceProbe makeResonanceProbe() const noexcept
+    {
+        ResonanceProbe p;
+        if (isFilterBypassed_() || !(filterResonance_ > 0.0f))
+            return p;
+        p.atQ_ = filter_;
+        p.atQ_.reset();
+        p.butterworth_ = filter_;
+        p.butterworth_.setResonance(Krate::DSP::SVF::kButterworthQ);
+        p.butterworth_.reset();
+        p.env_ = filterEnv_;
+        p.env_.reset();
+        p.env_.gate(true);
+        p.drive_       = drive_;
+        p.wavefolder_  = wavefolder_;
+        p.cutoffHz_    = filterCutoffHz_;
+        p.envAmount_   = filterEnvAmount_;
+        p.driveAmount_ = driveAmount_;
+        p.driveMakeup_ = driveMakeup_;
+        p.foldAmount_  = foldAmount_;
+        p.active_      = true;
+        return p;
     }
 
     // ------------------------------------------------------------------
@@ -471,6 +555,16 @@ public:
 
     // Getters used by tests
     [[nodiscard]] float getFilterCutoff() const noexcept { return filterCutoffHz_; }
+    /// A copy of the pitch envelope in its current state (the T3.4 strike
+    /// probe runs the note's pitch sweep on it without moving the live one).
+    [[nodiscard]] PitchSegmentEnvelope pitchEnvelopeState() const noexcept { return pitchEnv_; }
+    // Strike-normalisation cache key inputs (DrumVoice::StrikeNormKey, T3.4).
+    [[nodiscard]] ToneShaperFilterType getFilterType() const noexcept { return filterType_; }
+    [[nodiscard]] float getFilterResonance() const noexcept { return filterResonance_; }
+    [[nodiscard]] float getFilterEnvAmount() const noexcept { return filterEnvAmount_; }
+    [[nodiscard]] float getFilterEnvAttackMs() const noexcept { return filterEnvAttackMs_; }
+    [[nodiscard]] float getFilterEnvDecayMs() const noexcept { return filterEnvDecayMs_; }
+    [[nodiscard]] float getFilterEnvSustain() const noexcept { return filterEnvSustain_; }
     [[nodiscard]] float getDriveAmount() const noexcept { return driveAmount_; }
     [[nodiscard]] float getFoldAmount() const noexcept { return foldAmount_; }
     [[nodiscard]] float getPitchEnvStartHz() const noexcept { return pitchEnvStartHz_; }
@@ -500,6 +594,9 @@ private:
     float driveAmount_ = 0.0f;
     float driveMakeup_ = 1.0f;  // 1 / internalDrive (M-2 unity-region makeup)
     float foldAmount_  = 0.0f;
+
+    // T3.4 (MB-262): the note's resonance make-up after the SVF (1 = none).
+    float resonanceMakeup_ = 1.0f;
 
     // Pitch envelope state (Phase 10: 1-segment or 3-point with knee).
     float pitchEnvStartHz_        = 160.0f;
@@ -536,6 +633,43 @@ private:
     bool prepared_ = false;
     bool pitchEnvDirty_ = false;  // a pitch-env input changed since the last rebuild
     std::uint32_t pitchEnvRebuildCount_ = 0;
+
+    // Bypass is the FR-045 identity of the Lowpass at its maximum cutoff
+    // (>= 20 kHz) with filter env amount 0. Highpass and Bandpass always run
+    // the SVF, so their cutoff knob stays continuous (MB-044).
+    [[nodiscard]] bool isFilterBypassed_() const noexcept
+    {
+        return (filterType_ == ToneShaperFilterType::Lowpass)
+               && (filterCutoffHz_ >= 20000.0f)
+               && (filterEnvAmount_ == 0.0f);
+    }
+
+    // Drive -> Wavefolder, the stage before the filter. Shared by
+    // processSample() and ResonanceProbe (T3.4) so both run the same chain.
+    [[nodiscard]] static float driveFold_(float x, float driveAmount, float driveMakeup,
+                                          float foldAmount,
+                                          const Krate::DSP::Waveshaper& drive,
+                                          const Krate::DSP::Wavefolder& wavefolder) noexcept
+    {
+        // ----- Drive (Waveshaper) -----
+        // Bypass when amount == 0 (FR-045).
+        if (driveAmount > 0.0f)
+        {
+            // Blend shaped vs dry so amount=0 is exactly dry. driveMakeup
+            // (M-2) keeps the unity region at ~unity gain so Drive is a
+            // flavour saturator, not a hidden makeup compressor.
+            const float shaped = drive.process(x) * driveMakeup;
+            x = x + driveAmount * (shaped - x);
+        }
+
+        // ----- Wavefolder -----
+        if (foldAmount > 0.0f)
+        {
+            const float folded = wavefolder.process(x);
+            x = x + foldAmount * (folded - x);
+        }
+        return x;
+    }
 
     // Store one pitch-envelope input; mark the LUTs dirty only on a change.
     void setPitchEnvInput_(float& member, float value) noexcept

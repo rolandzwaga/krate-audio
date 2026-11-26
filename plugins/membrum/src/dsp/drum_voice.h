@@ -68,6 +68,12 @@ namespace Membrum {
 /// v_k = (k + 1) / kStrikeLevelSteps: levelCurve[k] = sqrt(ampSq(v_k) /
 /// ampSq(1)), ampSq(v) the amplitude^2 the body holds in the strike probe at
 /// velocity v (the quantity of refEnergy). 0 = not measured.
+/// resonance (fix plan T3.4, MB-262, user ruling (A) 2026-11-26) is the
+/// tone shaper's resonance make-up: one gain after its SVF
+/// (ToneShaper::setResonanceMakeup) that brings the strike's peak through the
+/// pad's filter back to its peak through the same filter at Butterworth Q
+/// (resonance 0), measured at the trimmed body level. 1 = no make-up (filter
+/// bypassed, resonance 0, String body).
 inline constexpr int kStrikeLevelSteps = 8;
 using StrikeLevelCurve = std::array<float, kStrikeLevelSteps>;
 
@@ -77,6 +83,7 @@ struct StrikeNormGains
     float            shell     = 1.0f;
     float            refEnergy = 0.0f;
     StrikeLevelCurve levelCurve{};
+    float            resonance = 1.0f;
 };
 
 class DrumVoice
@@ -501,6 +508,7 @@ public:
         suppliedShellGain_ = g.shell;
         suppliedRefEnergy_ = g.refEnergy;
         suppliedLevelCurve_ = g.levelCurve;
+        suppliedResonanceMakeup_ = g.resonance;
         gainsSupplied_     = true;
     }
 
@@ -566,6 +574,15 @@ public:
     /// off the audio path; a voice used on its own probes only what its
     /// notes need.
     void setStrikeLevelProbeSteps(std::uint32_t mask) noexcept { strikeLevelProbeSteps_ = mask; }
+
+    /// T3.4 (MB-262, fourth ruling 2026-11-26, Q3): whether the next
+    /// strike-norm measurement of this voice also measures the tone shaper's
+    /// resonance make-up (on by default). StrikeNormTable measures an
+    /// FMImpulse pad's make-up only on its coarse velocity grid and
+    /// interpolates between the grid steps; off the grid it turns this off,
+    /// and a pad whose make-up would be measured then reports resonance 0
+    /// (not measured). Only a probe voice turns it off.
+    void setResonanceMakeupProbe(bool on) noexcept { resonanceMakeupProbe_ = on; }
 
     /// T1.18 (MB-260): whether an exciter's strike-norm gain depends on the
     /// note's velocity. FMImpulse's velocity moves its spectrum (carrier
@@ -652,12 +669,13 @@ public:
     }
 
     /// The strike-norm gains the last noteOn applied (body, shell) and its
-    /// tension reference (T4.14). Shell is 1.0 when the note did not engage
-    /// the secondary bank.
+    /// tension reference (T4.14), its strike-level curve (T4.13) and its tone
+    /// shaper resonance make-up (T3.4). Shell is 1.0 when the note did not
+    /// engage the secondary bank.
     [[nodiscard]] StrikeNormGains lastStrikeNormGains() const noexcept
     {
         return {.body = usedBodyGain_, .shell = usedShellGain_, .refEnergy = strikeRefEnergy_,
-                .levelCurve = usedLevelCurve_};
+                .levelCurve = usedLevelCurve_, .resonance = usedResonanceMakeup_};
     }
 
     // ------------------------------------------------------------------
@@ -865,6 +883,8 @@ public:
                 usedBodyGain_ = g;
                 // T4.14: no modal strike reference for the waveguide.
                 strikeRefEnergy_ = 0.0f;
+                // T3.4: the resonance make-up is measured on the modal strike.
+                usedResonanceMakeup_ = 1.0f;
             }
             else
             {
@@ -910,6 +930,11 @@ public:
                 strikeRefEnergy_ = gainsSupplied_ ? suppliedRefEnergy_ : strikeNormRefEnergy_;
                 if (exciterBank_.getPendingType() == ExciterType::Feedback)
                     strikeRefEnergy_ = 0.0f;
+                // T3.4 (MB-262, user ruling (A) 2026-11-26): the resonance
+                // make-up after the tone shaper's SVF, measured by the same
+                // probe (or supplied with the gain).
+                usedResonanceMakeup_ =
+                    gainsSupplied_ ? suppliedResonanceMakeup_ : strikeNormResonanceMakeup_;
                 // T4.13 (MB-229, user ruling 2026-11-26): the measured strike
                 // level of an Impulse / Mallet pad at this velocity, for the
                 // noise layer and the direct click. In the plugin it comes with the supplied gains
@@ -935,6 +960,7 @@ public:
             // configureSecondaryBank() below, once its modes (and hence
             // getInputGainSum()) are configured for THIS note -- setting it
             // here would use the previous note's mode profile.
+            toneShaper_.setResonanceMakeup(usedResonanceMakeup_);
         }
 
         // UnnaturalZone: set Mode Inject fundamental (per-voice f0) and
@@ -945,7 +971,7 @@ public:
         // the pad's decay so the synthetic series dies WITH the drum instead
         // of ringing as an undamped plateau. Perceptual curve, not physical:
         // decay 0 -> ~0.3 s, decay 1 -> ~5 s.
-        unnaturalZone_.modeInject.setDecaySeconds(0.3f + 4.7f * decay_ * decay_);
+        unnaturalZone_.modeInject.setDecaySeconds(modeInjectDecaySeconds());
         unnaturalZone_.modeInject.trigger();
         unnaturalZone_.nonlinearCoupling.setVelocity(velocity);
         unnaturalZone_.nonlinearCoupling.reset();
@@ -964,32 +990,7 @@ public:
         exciterBank_.trigger(velocity);
 
         // Parallel noise layer (Phase 7, always-on when mix > 0).
-        noiseLayer_.configure(noiseLayerParams_);
-        // Crash "bloom" (CRASH-REDESIGN-PLAN.md Phase 3): when NonlinearCoupling
-        // is engaged (cymbals), sweep the parallel noise cutoff DARK -> BRIGHT
-        // -> darker so the wash's HF energy builds over the first tens of ms
-        // (the wave-turbulence cascade) instead of being brightest at the hit.
-        // Gated on coupling > 0, so hats/toms (coupling == 0) are bit-identical.
-        // Bloom is a CYMBAL-WASH feature: gate it on the NoiseBody body (the
-        // cymbal/hat family) AND coupling > 0. This keeps it off the snare,
-        // which is a Membrane body that also uses NonlinearCoupling (for its
-        // attack bloom) but whose bright wire buzz must NOT be filter-swept.
-        const float nlcAmt = unnaturalZone_.nonlinearCoupling.getAmount();
-        if (nlcAmt > 0.0f &&
-            bodyBank_.getCurrentType() == BodyModelType::NoiseBody) {
-            const float baseHz  = NoiseLayer::cutoffHzFromNorm(noiseLayerParams_.cutoff);
-            const float startHz = baseHz * 0.35f;                 // dark at contact
-            // Peak brightness scales with velocity: a soft tap blooms darker and
-            // less (bell-like), a hard hit blooms bright and broadband
-            // (Stowell tap=bell / hard=broadband).
-            const float peakHz  = std::clamp(
-                baseHz * (1.0f + 1.2f * nlcAmt) * (0.45f + 0.55f * velocity),
-                1500.0f, 16000.0f);
-            const float endHz   = baseHz * 0.55f;                 // darkening tail
-            const float riseMs  = 140.0f - 90.0f * velocity;      // hard hit blooms faster
-            const float fallMs  = 500.0f;
-            noiseLayer_.configureBloom(startHz, peakHz, endHz, riseMs, fallMs);
-        }
+        configureNoiseLayerForNote(velocity);
         // T4.13 (MB-229, MB-178): the layer takes the strike's level relative
         // to a full-velocity strike, so the noise follows the body's velocity
         // law instead of growing against it on soft hits; the amp envelope's
@@ -1169,6 +1170,11 @@ public:
         hasPendingHitSeed_ = false;
         exciterBank_.restartAll();
         bodyBank_.getStringBody().restart(voiceId_);
+        // T3.4: the resonance make-up's probe pass plays the Mode Inject
+        // series; its phases are drawn per trigger, so a probe voice starts
+        // every measurement from its prepared phase generator, and a pad's
+        // make-up is a function of the pad alone (StrikeNormTable).
+        unnaturalZone_.modeInject.restartPhaseGenerator();
     }
 
     // ------------------------------------------------------------------
@@ -1783,8 +1789,9 @@ public:
     /// after the strike ceiling (T4.25): it multiplies the body's output gain
     /// that noteOn sets (the modal bank's, or the String's), so the shell and
     /// every stage after the body hear it, and the strike-norm gain and its
-    /// ceiling stay as measured. Applied from the next noteOn. Exactly unity
-    /// at 0 dB by a branch.
+    /// ceiling stay as measured (T3.4: the tone shaper's resonance make-up is
+    /// measured at the trimmed level, so a trim change re-measures it).
+    /// Applied from the next noteOn. Exactly unity at 0 dB by a branch.
     void setBodyTrimDb(float db) noexcept
     {
         bodyTrimGain_ = (db == 0.0f) ? 1.0f : Krate::DSP::dbToGain(db);
@@ -2185,6 +2192,205 @@ private:
         return kBodyHeadroom * probeVelocity / peak;
     }
 
+    // Fix plan T3.4 (MB-262), rulings (B) of 2026-11-25 and (A) of
+    // 2026-11-26: the tone shaper's resonance make-up, one gain after its SVF
+    // (the M-2 make-up principle) that removes the peak the filter's
+    // resonance adds over a Butterworth response at the same cutoff
+    // (ToneShaper::ResonanceProbe), on the strike at `probeVelocity` with the
+    // body at `bodyGain` (the note's normalised body gain times Body Trim).
+    // It scales everything the filter passes (body, noise and click layers,
+    // Mode Inject, Nonlinear Coupling), so the strike's peak through the
+    // pad's filter lands on its peak at resonance 0. The SVF and everything
+    // after it up to the peak (the amp envelope) are linear, so one pass
+    // gives the exact gain: peakButterworth / peakAtQ. 1 when the filter is
+    // bypassed, the resonance is 0 or adds no peak: no render. The strike
+    // plays the fixed probe seed strikeProbeSeed(0); the note's own seed is
+    // put back afterwards. The bank is left reset at its own output gain.
+    // Allocation-free.
+    [[nodiscard]] float resonanceMakeup(Krate::DSP::ModalResonatorBank& bank,
+                                        float probeVelocity, float bodyGain) noexcept
+    {
+        if (!toneShaper_.makeResonanceProbe().isActive() || !(bodyGain > 0.0f))
+            return 1.0f;
+        const int len = std::max(1, static_cast<int>(kProbeMaxSec * static_cast<float>(sampleRate_)));
+
+        const float prevGain = bank.getOutputGain();
+        const float prevClip = bank.getOutputSoftClipThreshold();
+        bank.setOutputGain(1.0f);
+        bank.setOutputSoftClipThreshold(0.0f);
+        bank.prepareBlockSmoothing();
+
+        const ToneShaper::ResonanceProbe r = resonancePass(bank, probeVelocity, bodyGain, len);
+        const float makeup = (r.peakButterworth() > 0.0f && r.peakAtQ() > r.peakButterworth())
+            ? r.peakButterworth() / r.peakAtQ()
+            : 1.0f;
+
+        exciterBank_.reset();
+        clickLayer_.reset();
+        noiseLayer_.reset();
+        applyHitSeed(currentHitSeed_);
+        bank.reset();
+        bank.setOutputGain(prevGain);
+        bank.setOutputSoftClipThreshold(prevClip);
+        return makeup;
+    }
+
+    // T3.4 (MB-262), ruling (B) of 2026-11-25: one strike rendered into the
+    // tone shaper's ResonanceProbe, with the body at `bodyGain` (bank at unity
+    // output gain). The probe is fed what the tone shaper receives: body +
+    // noise layer + click layer, summed as the post chain sums them, plus the
+    // pad's Mode Inject series and through its Nonlinear Coupling stage
+    // (copies, started as noteOn() starts the live ones, so the note keeps its
+    // own phases). The pitch envelope moves the body on the voice's control
+    // grid as the note does; the peaks are read after the note's amp
+    // envelope. The pass seeds the exciter, click and noise layer with the
+    // probe seed, so the make-up does not depend on the note's own seed.
+    ToneShaper::ResonanceProbe resonancePass(Krate::DSP::ModalResonatorBank& bank,
+                                             float probeVelocity, float bodyGain,
+                                             int len) noexcept
+    {
+        const bool sweep = toneShaper_.isPitchEnvActive();
+        // The pitch envelope as the note will continue it (noteOn already
+        // read the start pitch from the live one).
+        PitchSegmentEnvelope pitchEnv = toneShaper_.pitchEnvelopeState();
+        const float startRatio = currentPitchRatio_;
+        // controlStep's tension law (a Membrane's pitch rises with its modal
+        // energy against the strike reference this probe just measured); the
+        // Feedback exciter's fallback follower is not modelled.
+        const float tensionAmt =
+            std::clamp(tensionModAmt_, 0.0f, 1.0f) * kTensionRatioAtFullStrike;
+        const bool tension = tensionAmt > 1e-6f
+            && bodyBank_.getCurrentType() == BodyModelType::Membrane
+            && exciterBank_.getPendingType() != ExciterType::Feedback
+            && strikeNormRefEnergy_ > 0.0f;
+        const bool retune = sweep || tension;
+
+        applyHitSeed(strikeProbeSeed(0));
+        bank.reset();
+        exciterBank_.reset();
+        exciterBank_.trigger(probeVelocity);
+        clickLayer_.configure(clickLayerParams_);
+        clickLayer_.trigger(probeVelocity);
+        configureNoiseLayerForNote(probeVelocity);
+        // At the probe velocity the strike level is 1 for an Impulse / Mallet
+        // pad (probed at 1.0) and the exciter's closed-form law otherwise, as
+        // noteOn() triggers the layer; the click's direct gain is 1 there.
+        noiseLayer_.trigger(exciterBank_.strikeLevel(probeVelocity));
+        const bool noiseActive = noiseLayer_.mix() > 0.0f;
+        // wireGainMod_ is 1 at a note's start.
+        const float noiseGain = noiseLayer_.standaloneGain() * noiseLayerGain_;
+
+        // The live Mode Inject, started as noteOn() starts it; its phase
+        // generator is restored afterwards, so the note's trigger() draws the
+        // same phases this pass played.
+        ModeInject& modeInject = unnaturalZone_.modeInject;
+        const bool injectActive = modeInject.getAmount() != 0.0f;
+        const std::uint32_t injectPhaseState = modeInject.phaseGeneratorState();
+        if (injectActive)
+        {
+            modeInject.setFundamentalHz(naturalFundamentalHz_);
+            modeInject.setDecaySeconds(modeInjectDecaySeconds());
+            modeInject.trigger();
+        }
+        NonlinearCoupling coupling = unnaturalZone_.nonlinearCoupling;
+        coupling.setVelocity(probeVelocity);
+        coupling.reset();
+
+        // The note's amp envelope after the tone shaper, as noteOn() starts
+        // it (a copy: the live one is gated by noteOn below).
+        Krate::DSP::ADSREnvelope ampEnv = ampEnvelope_;
+        ampEnv.reset();
+        ampEnv.setVelocity(probeVelocity);
+        ampEnv.gate(true);
+
+        ToneShaper::ResonanceProbe resonance = toneShaper_.makeResonanceProbe();
+        for (int i = 0; i < len; ++i)
+        {
+            if (retune)
+            {
+                // controlStep's pitch push at each grid point, then the
+                // block-rate smoothing pass the renderers run per chunk.
+                const float basePitchHz = sweep ? pitchEnv.process() : naturalFundamentalHz_;
+                if (i % kControlGridSamples == 0)
+                {
+                    float pitchHz = basePitchHz;
+                    if (tension)
+                    {
+                        const float eNorm =
+                            std::min(bank.getModalAmplitudeSq() / strikeNormRefEnergy_, 1.0f);
+                        pitchHz *= std::min(std::sqrt(1.0f + tensionAmt * eNorm),
+                                            kTensionPitchModMax);
+                    }
+                    setPitchRatio(pitchHz);
+                    pushModes(bank);
+                    bank.prepareBlockSmoothing();
+                }
+            }
+            const float clickSample =
+                clickLayer_.processSample() * clickLayer_.standaloneGain();
+            // Open loop for the Feedback exciter, as in probeStrikePeakExcited.
+            const float exc   = exciterBank_.process(0.0f) + clickSample * 0.5f;
+            const float body  = bank.processSampleNoSmooth(exc) * bodyGain;
+            const float noise = noiseActive ? noiseLayer_.processSample() * noiseGain : 0.0f;
+            float x = body + noise + clickSample;
+            if (injectActive)
+                x += modeInject.process();
+            x = coupling.processSample(x);
+            resonance.process(x, ampEnv.process());
+        }
+        if (injectActive)
+        {
+            modeInject.restorePhaseGeneratorState(injectPhaseState);
+            modeInject.reset();
+        }
+        if (retune)
+        {
+            // Back to the start pitch noteOn seeded (its retuneFundamental).
+            currentPitchRatio_ = startRatio;
+            pushModes(bank);
+        }
+        return resonance;
+    }
+
+    // D2 (06-orchestralKit-fix-plan.md): the Mode Inject decay is tied to the
+    // pad's decay (noteOn() and the T3.4 resonance probe).
+    [[nodiscard]] float modeInjectDecaySeconds() const noexcept
+    {
+        return 0.3f + 4.7f * decay_ * decay_;
+    }
+
+    // The parallel noise layer's per-note configuration (Phase 7), shared by
+    // noteOn() and the strike probe's resonance pass (T3.4). Trigger after.
+    void configureNoiseLayerForNote(float velocity) noexcept
+    {
+        noiseLayer_.configure(noiseLayerParams_);
+        // Crash "bloom" (CRASH-REDESIGN-PLAN.md Phase 3): when NonlinearCoupling
+        // is engaged (cymbals), sweep the parallel noise cutoff DARK -> BRIGHT
+        // -> darker so the wash's HF energy builds over the first tens of ms
+        // (the wave-turbulence cascade) instead of being brightest at the hit.
+        // Gated on coupling > 0, so hats/toms (coupling == 0) are bit-identical.
+        // Bloom is a CYMBAL-WASH feature: gate it on the NoiseBody body (the
+        // cymbal/hat family) AND coupling > 0. This keeps it off the snare,
+        // which is a Membrane body that also uses NonlinearCoupling (for its
+        // attack bloom) but whose bright wire buzz must NOT be filter-swept.
+        const float nlcAmt = unnaturalZone_.nonlinearCoupling.getAmount();
+        if (nlcAmt > 0.0f &&
+            bodyBank_.getCurrentType() == BodyModelType::NoiseBody) {
+            const float baseHz  = NoiseLayer::cutoffHzFromNorm(noiseLayerParams_.cutoff);
+            const float startHz = baseHz * 0.35f;                 // dark at contact
+            // Peak brightness scales with velocity: a soft tap blooms darker and
+            // less (bell-like), a hard hit blooms bright and broadband
+            // (Stowell tap=bell / hard=broadband).
+            const float peakHz  = std::clamp(
+                baseHz * (1.0f + 1.2f * nlcAmt) * (0.45f + 0.55f * velocity),
+                1500.0f, 16000.0f);
+            const float endHz   = baseHz * 0.55f;                 // darkening tail
+            const float riseMs  = 140.0f - 90.0f * velocity;      // hard hit blooms faster
+            const float fallMs  = 500.0f;
+            noiseLayer_.configureBloom(startHz, peakHz, endHz, riseMs, fallMs);
+        }
+    }
+
     struct StrikeNormKey;  // defined with the members below
 
     // T4.25 (MB-218): the per-configuration gain of the bank as configured,
@@ -2302,7 +2508,27 @@ private:
             .feedbackAmount = exciterBank_.getPendingFeedbackNorm(),
             .sampleRate = static_cast<float>(sampleRate_),
             .startPitchHz = startPitchHz,
-            .velocityStep = velocityStep};
+            .velocityStep = velocityStep,
+            .filterType = toneShaper_.getFilterType(),
+            .filterCutoff = toneShaper_.getFilterCutoff(),
+            .filterResonance = toneShaper_.getFilterResonance(),
+            .filterEnvAmount = toneShaper_.getFilterEnvAmount(),
+            .filterEnvAttack = toneShaper_.getFilterEnvAttackMs(),
+            .filterEnvDecay = toneShaper_.getFilterEnvDecayMs(),
+            .filterEnvSustain = toneShaper_.getFilterEnvSustain(),
+            .drive = toneShaper_.getDriveAmount(),
+            .fold = toneShaper_.getFoldAmount(),
+            .noiseMix = noiseLayerParams_.mix,
+            .noiseCutoff = noiseLayerParams_.cutoff,
+            .noiseResonance = noiseLayerParams_.resonance,
+            .noiseDecay = noiseLayerParams_.decay,
+            .noiseColor = noiseLayerParams_.color,
+            .noiseGain = noiseLayerGain_,
+            .nonlinearCoupling = unnaturalZone_.nonlinearCoupling.getAmount(),
+            .modeInject = unnaturalZone_.modeInject.getAmount(),
+            .pitchEnvEndHz = toneShaper_.getPitchEnvEndHz(),
+            .pitchEnvTimeMs = toneShaper_.getPitchEnvTimeMs(),
+            .bodyTrim = bodyTrimGain_};
         if (!(key == strikeNormKey_)) {
             // T2.11: the key holds every StringMapper input (Size, Material,
             // Decay, Strike Position), so it serves the String body too.
@@ -2310,6 +2536,7 @@ private:
             // (strikeNormRefEnergy_); the String has none.
             strikeNormRefEnergy_ = 0.0f;
             strikeNormLevelFactor_ = 1.0f;
+            strikeNormResonanceMakeup_ = 1.0f;
             if (body == BodyModelType::String)
             {
                 strikeNormGain_ =
@@ -2331,6 +2558,23 @@ private:
                 strikeNormGain_ = levelFactorBypassed_
                     ? configGain
                     : configGain * strikeNormLevelFactor_;
+                // T3.4 (MB-262, user ruling (A) 2026-11-26): the tone
+                // shaper's resonance make-up, measured at the body level the
+                // note plays (this normalised gain times Body Trim, fourth
+                // ruling 2026-11-26: the filtered strike mixes the body with
+                // Mode Inject and the noise and click layers, so their ratio
+                // moves the make-up), so a resonant filter changes the
+                // strike's timbre, not its peak level. A separate gain after
+                // the SVF, so the body gain, its level factor (which T4.36's
+                // Body Trim migration reads) and the reference voice's scales
+                // stay what they were.
+                // Fourth ruling (Q3): a probe voice can skip it
+                // (setResonanceMakeupProbe); it then reads 0, not measured.
+                if (!referenceProbe_ && resonanceMakeupProbe_)
+                    strikeNormResonanceMakeup_ =
+                        resonanceMakeup(bank, probeVelocity, strikeNormGain_ * bodyTrimGain_);
+                else if (!referenceProbe_ && toneShaper_.makeResonanceProbe().isActive())
+                    strikeNormResonanceMakeup_ = 0.0f;
             }
             // T4.13: the strike-level curve belongs to this measurement; its
             // full-velocity point is 1 by definition, the others are probed
@@ -3118,6 +3362,20 @@ private:
         // T1.18 (MB-260): the MIDI velocity step an FMImpulse strike is probed
         // at (1..127); 0 for every exciter probed at velocity 1.0.
         int velocityStep = 0;
+        // T3.4 (MB-262): what the resonance make-up is measured through (the
+        // tone shaper, Nonlinear Coupling) and on (the noise layer, Mode
+        // Inject, the pitch sweep). The click layer and Decay are keyed above.
+        ToneShaperFilterType filterType = ToneShaperFilterType::Lowpass;
+        float filterCutoff = 0.0f, filterResonance = 0.0f, filterEnvAmount = 0.0f;
+        float filterEnvAttack = 0.0f, filterEnvDecay = 0.0f, filterEnvSustain = 0.0f;
+        float drive = 0.0f, fold = 0.0f;
+        float noiseMix = 0.0f, noiseCutoff = 0.0f, noiseResonance = 0.0f;
+        float noiseDecay = 0.0f, noiseColor = 0.0f, noiseGain = 0.0f;
+        float nonlinearCoupling = 0.0f, modeInject = 0.0f;
+        float pitchEnvEndHz = 0.0f, pitchEnvTimeMs = 0.0f;
+        // T3.4, fourth ruling (2026-11-26): the make-up is measured at the
+        // trimmed body level, so a Body Trim change re-measures.
+        float bodyTrim = 1.0f;
         [[nodiscard]] bool operator==(const StrikeNormKey&) const = default;
     };
     StrikeNormKey strikeNormKey_{};
@@ -3161,6 +3419,13 @@ private:
     bool  gainsSupplied_     = false;
     float usedBodyGain_      = 1.0f;
     float usedShellGain_     = 1.0f;
+    // T3.4 (MB-262): the tone shaper's resonance make-up cached with the
+    // strike-norm gain (a voice used on its own), the supplied one and the
+    // one the last noteOn applied (lastStrikeNormGains).
+    float strikeNormResonanceMakeup_ = 1.0f;
+    float suppliedResonanceMakeup_   = 1.0f;
+    float usedResonanceMakeup_       = 1.0f;
+    bool  resonanceMakeupProbe_      = true;  // setResonanceMakeupProbe
 
     // Natural (Size-derived) body fundamental in Hz, computed at noteOn.
     float naturalFundamentalHz_ = 0.0f;

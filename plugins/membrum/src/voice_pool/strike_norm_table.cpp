@@ -12,6 +12,7 @@
 #include <krate/dsp/core/scoped_denormal_mode.h>
 
 #include <chrono>
+#include <cmath>
 
 namespace Membrum {
 
@@ -38,8 +39,18 @@ StrikeNormTable::~StrikeNormTable()
     stopWorker();
 }
 
+float StrikeNormTable::resonanceBetweenGridSteps(float lo, float hi, int k) noexcept
+{
+    const int a = 1 + ((k - 1) / kResonanceGridSpacing) * kResonanceGridSpacing;
+    if (a == k)
+        return lo;
+    const float t = static_cast<float>(k - a) / static_cast<float>(kResonanceGridSpacing);
+    return lo * std::pow(hi / lo, t);
+}
+
 StrikeNormGains StrikeNormTable::measure(DrumVoice& probe, const PadConfig& cfg,
-                                         float velocity, std::uint32_t levelSteps) noexcept
+                                         float velocity, std::uint32_t levelSteps,
+                                         bool resonance) noexcept
 {
     // Same FTZ / DAZ state on every thread that measures (the audio thread
     // runs under process()'s guard, the setup thread and the worker do not),
@@ -52,10 +63,14 @@ StrikeNormGains StrikeNormTable::measure(DrumVoice& probe, const PadConfig& cfg,
     probe.invalidateStrikeNormCache();
     // T4.13: the strike-level curve points to measure with the gains.
     probe.setStrikeLevelProbeSteps(levelSteps);
+    // T3.4: the resonance make-up only where asked (off an FMImpulse grid
+    // step it is interpolated instead).
+    probe.setResonanceMakeupProbe(resonance);
     // Velocity 1.0 is the canonical hard strike kBodyHeadroom is defined
     // against; only an FMImpulse gain depends on the velocity passed (T1.18).
     probe.noteOn(velocity);
     const StrikeNormGains g = probe.lastStrikeNormGains();
+    probe.setResonanceMakeupProbe(true);
     probe.resetForKitSwitch();
     return g;
 }
@@ -63,7 +78,7 @@ StrikeNormGains StrikeNormTable::measure(DrumVoice& probe, const PadConfig& cfg,
 template <typename StillCurrent>
 bool StrikeNormTable::measureAll(DrumVoice& probe, const PadConfig& cfg,
                                  StrikeNormGains& gains, VelocityTable& velTable,
-                                 VelocityTable& velRefTable,
+                                 VelocityTable& velRefTable, VelocityTable& velResTable,
                                  const StillCurrent& stillCurrent) noexcept
 {
     if (!DrumVoice::strikeNormFollowsVelocity(cfg.exciterType))
@@ -74,14 +89,27 @@ bool StrikeNormTable::measureAll(DrumVoice& probe, const PadConfig& cfg,
     }
     // T1.18 (MB-260): one body gain per MIDI velocity step. Step 127 is
     // velocity 1.0, which also gives the pad's velocity-1.0 entry. T4.14:
-    // the tension reference per step too.
+    // the tension reference per step too; T3.4: the resonance make-up on its
+    // grid (step 127 is a grid step), interpolated between the grid steps.
     for (int k = 1; k < kVelocitySteps; ++k)
     {
         if (!stillCurrent())
             return false;
-        gains = measure(probe, cfg, static_cast<float>(k) / 127.0f);
+        gains = measure(probe, cfg, static_cast<float>(k) / 127.0f, 0u, isResonanceGridStep(k));
         velTable[static_cast<std::size_t>(k)]    = gains.body;
         velRefTable[static_cast<std::size_t>(k)] = gains.refEnergy;
+        velResTable[static_cast<std::size_t>(k)] = gains.resonance;
+    }
+    for (int k = 1; k < kVelocitySteps; ++k)
+    {
+        const auto ki = static_cast<std::size_t>(k);
+        if (velResTable[ki] == 0.0f)  // not measured: off the grid
+        {
+            const int lo = 1 + ((k - 1) / kResonanceGridSpacing) * kResonanceGridSpacing;
+            const int hi = lo + kResonanceGridSpacing;
+            velResTable[ki] = resonanceBetweenGridSteps(velResTable[static_cast<std::size_t>(lo)],
+                                                        velResTable[static_cast<std::size_t>(hi)], k);
+        }
     }
     return true;
 }
@@ -106,7 +134,7 @@ void StrikeNormTable::prepare(double sampleRate,
             keyCfg_[i] = pads[i];
             ticket_[i] = nextTicket(ticket_[i]);
             (void)measureAll(*inlineProbe_, pads[i], gains_[i], velBody_[i], velRef_[i],
-                             []() noexcept { return true; });
+                             velRes_[i], []() noexcept { return true; });
             velValid_[i].fill(true);
             valid_[i]  = true;
             levelSteps_[i] = DrumVoice::kAllStrikeLevelSteps;
@@ -166,6 +194,7 @@ void StrikeNormTable::syncPad(int p, const PadConfig& cfg) noexcept
         gains_[i].body      = resultBody_[i].load(std::memory_order_relaxed);
         gains_[i].shell     = resultShell_[i].load(std::memory_order_relaxed);
         gains_[i].refEnergy = resultRef_[i].load(std::memory_order_relaxed);
+        gains_[i].resonance = resultRes_[i].load(std::memory_order_relaxed);
         for (int k = 0; k < kStrikeLevelSteps; ++k)
         {
             const auto ki = static_cast<std::size_t>(k);
@@ -179,6 +208,7 @@ void StrikeNormTable::syncPad(int p, const PadConfig& cfg) noexcept
                 const auto ki = static_cast<std::size_t>(k);
                 velBody_[i][ki] = resultVelBody_[i][ki].load(std::memory_order_relaxed);
                 velRef_[i][ki]  = resultVelRef_[i][ki].load(std::memory_order_relaxed);
+                velRes_[i][ki]  = resultVelRes_[i][ki].load(std::memory_order_relaxed);
             }
         }
         velValid_[i].fill(true);
@@ -202,11 +232,13 @@ StrikeNormGains StrikeNormTable::gainsForNoteOn(int pad, const PadConfig& cfg,
             const StrikeNormGains g = measure(*inlineProbe_, cfg, static_cast<float>(k) / 127.0f);
             velBody_[i][ki]  = g.body;
             velRef_[i][ki]   = g.refEnergy;
+            velRes_[i][ki]   = g.resonance;
             gains_[i].shell  = g.shell;
             velValid_[i][ki] = true;
             ++inlineMeasureCount_;
         }
-        return {.body = velBody_[i][ki], .shell = gains_[i].shell, .refEnergy = velRef_[i][ki]};
+        return {.body = velBody_[i][ki], .shell = gains_[i].shell, .refEnergy = velRef_[i][ki],
+                .resonance = velRes_[i][ki]};
     }
     // T4.13: the strike-level points this note's velocity is interpolated
     // from (Impulse / Mallet only).
@@ -259,9 +291,11 @@ bool StrikeNormTable::drainOnce() noexcept
         StrikeNormGains g;
         VelocityTable velTable{};
         VelocityTable velRefTable{};
-        if (!measureAll(*workerProbe_, req.cfg, g, velTable, velRefTable, [this, i, &req]() noexcept {
-                return latestTicket_[i].load(std::memory_order_acquire) == req.ticket;
-            }))
+        VelocityTable velResTable{};
+        if (!measureAll(*workerProbe_, req.cfg, g, velTable, velRefTable, velResTable,
+                        [this, i, &req]() noexcept {
+                            return latestTicket_[i].load(std::memory_order_acquire) == req.ticket;
+                        }))
             continue;
         if (DrumVoice::strikeNormFollowsVelocity(req.cfg.exciterType))
         {
@@ -270,11 +304,13 @@ bool StrikeNormTable::drainOnce() noexcept
                 const auto ki = static_cast<std::size_t>(k);
                 resultVelBody_[i][ki].store(velTable[ki], std::memory_order_relaxed);
                 resultVelRef_[i][ki].store(velRefTable[ki], std::memory_order_relaxed);
+                resultVelRes_[i][ki].store(velResTable[ki], std::memory_order_relaxed);
             }
         }
         resultBody_[i].store(g.body, std::memory_order_relaxed);
         resultShell_[i].store(g.shell, std::memory_order_relaxed);
         resultRef_[i].store(g.refEnergy, std::memory_order_relaxed);
+        resultRes_[i].store(g.resonance, std::memory_order_relaxed);
         for (int k = 0; k < kStrikeLevelSteps; ++k)
         {
             const auto ki = static_cast<std::size_t>(k);
