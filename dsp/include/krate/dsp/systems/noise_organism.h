@@ -88,7 +88,7 @@
 
 #include <krate/dsp/core/db_utils.h>             // L0 detail::isFinite, flushDenormal
 #include <krate/dsp/core/grain_envelope.h>       // L0 GrainEnvelope::generate / ::lookup
-#include <krate/dsp/core/pattern_freeze_types.h> // L0 NoiseColor
+#include <krate/dsp/core/noise_color.h> // L0 NoiseColor
 #include <krate/dsp/core/random.h>               // L0 Xorshift32, deriveStreamSeed
 // L1 - nextPowerOf2 (delay_line.h:26), the one piece of the S12 memory formula
 // getAllocatedBytes() must reproduce exactly: TimeVaryingCombBank sizes every

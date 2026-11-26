@@ -1964,7 +1964,7 @@ class NoiseOscillator {
 - **NoiseOscillator** (Layer 1): Lightweight primitive for oscillator composition, 6 colors
 - **NoiseGenerator** (Layer 2): Effects-oriented with level control, smoothing, signal-dependent modulation, 13 noise types including tape hiss, vinyl crackle
 
-**Dependencies:** `core/random.h` (Xorshift32), `core/pattern_freeze_types.h` (NoiseColor), `primitives/pink_noise_filter.h`, `primitives/biquad.h`
+**Dependencies:** `core/random.h` (Xorshift32), `core/noise_color.h` (NoiseColor), `primitives/pink_noise_filter.h`, `primitives/biquad.h`
 
 ---
 

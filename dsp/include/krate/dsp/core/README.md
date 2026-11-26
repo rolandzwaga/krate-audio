@@ -48,6 +48,7 @@ All components in this layer are designed for real-time safety: no allocations, 
 | `grain_envelope.h` | Envelope shapes for granular synthesis grains (Hann, Gaussian, trapezoid). |
 | `euclidean_pattern.h` | Euclidean rhythm pattern generation for rhythmic effects. |
 | `pattern_freeze_types.h` | Type definitions for pattern-based freeze modes. |
+| `noise_color.h` | `NoiseColor` noise spectrum enum (NoiseOscillator's colour type). |
 
 ### Filter Design
 

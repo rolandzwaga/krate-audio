@@ -18,7 +18,7 @@
 // Layer 0
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/math_constants.h>
-#include <krate/dsp/core/pattern_freeze_types.h>
+#include <krate/dsp/core/noise_color.h>
 
 // Layer 1
 #include <krate/dsp/primitives/noise_oscillator.h>

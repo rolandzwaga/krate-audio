@@ -45,6 +45,7 @@ add_executable(dsp_core_tests
     unit/core/chebyshev_test.cpp
     unit/core/test_wavefold_math.cpp
     unit/core/pattern_freeze_types_test.cpp
+    unit/core/noise_color_test.cpp
     unit/core/test_euclidean_pattern.cpp
     unit/core/filter_design_test.cpp
     unit/core/filter_tables_test.cpp

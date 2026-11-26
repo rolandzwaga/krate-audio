@@ -30,7 +30,7 @@
 
 #include "dsp/level_calibration.h"
 
-#include <krate/dsp/core/pattern_freeze_types.h>
+#include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
 #include <krate/dsp/primitives/svf.h>
 

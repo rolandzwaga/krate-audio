@@ -24,7 +24,7 @@
 #include "../voice_common_params.h"
 #include "noise_body_mapper.h"
 
-#include <krate/dsp/core/pattern_freeze_types.h>
+#include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/processors/modal_resonator_bank.h>
 
 #include <cstdint>

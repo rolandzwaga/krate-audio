@@ -30,6 +30,7 @@
 #include <krate/dsp/core/modulation_source.h>
 #include <krate/dsp/core/modulation_types.h>
 #include <krate/dsp/core/note_value.h>
+#include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/core/pattern_freeze_types.h>
 #include <krate/dsp/core/phase_utils.h>
 #include <krate/dsp/core/pitch_utils.h>
