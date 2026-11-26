@@ -348,9 +348,16 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             cfg.noiseLayerResonance  = 0.20f;
             cfg.noiseLayerDecay      = 0.58f;  // ~300 ms tail
             cfg.noiseLayerColor      = 0.60f;  // white
-            cfg.noiseLayerGain       = 2.20f;  // tail must be AUDIBLE (T60 gate);
+            cfg.noiseLayerGain       = 1.01f;  // tail must be AUDIBLE (T60 gate);
                                                // burst valleys have ~5x margin, so
                                                // this stays resolvability-safe.
+            // Was 2.20 before the T2.14 noise-layer calibration (membrum audit
+            // MB-046): at White 0.6 / cutoff 0.6 / resonance 0.2 the layer's
+            // standalone gain rose 0.1790 -> 0.3896 (x2.1759, +6.75 dB), which
+            // made "CLAP multi-burst count" read 5 bursts. 1.01 = 2.20 / 2.1759
+            // re-encodes the old tail level under the new calibration (user
+            // ruling 2026-11-26, the one default-kit exception; factory kits
+            // are retuned in T5.6-T5.13).
             // Small dark crack for the initial contact (not a bright ping).
             cfg.clickLayerMix        = 0.25f;
             cfg.clickLayerContactMs  = 0.15f;

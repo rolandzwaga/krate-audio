@@ -141,6 +141,23 @@ TEST_CASE("Audit #10: Friction Pressure proxy default is 0.0 (matches per-pad)",
 }
 
 // ------------------------------------------------------------------------------
+// L-10 (prior audit; MB-155, fix plan T2.14) -- NoiseBurst Duration proxy
+// default aligned to the per-pad default (0.5, 8.5 ms).
+// ------------------------------------------------------------------------------
+TEST_CASE("Audit L-10: NoiseBurst Duration proxy default matches the per-pad default",
+          "[membrum][controller][audit][defaults]")
+{
+    Membrum::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == kResultOk);
+
+    auto* proxy = controller.getParameterObject(Membrum::kExciterNoiseBurstDurationId);
+    REQUIRE(proxy != nullptr);
+    CHECK(proxy->getInfo().defaultNormalizedValue == Approx(0.5).margin(1e-12));
+
+    REQUIRE(controller.terminate() == kResultOk);
+}
+
+// ------------------------------------------------------------------------------
 // #11 -- Morph Enabled proxy is a single-step boolean toggle.
 // ------------------------------------------------------------------------------
 TEST_CASE("Audit #11: Morph Enabled proxy exposes stepCount=1",

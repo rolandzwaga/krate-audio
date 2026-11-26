@@ -315,7 +315,9 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     static const Phase2ParamSpec kPhase2Specs[] = {
         {.id = kExciterFMRatioId,            .name = "Exciter FM Ratio",            .defaultValue = 0.133333, .unit = nullptr },
         {.id = kExciterFeedbackAmountId,     .name = "Exciter Feedback Amount",     .defaultValue = 0.0,      .unit = nullptr },
-        {.id = kExciterNoiseBurstDurationId, .name = "Exciter NoiseBurst Duration", .defaultValue = 0.230769, .unit = "ms" },
+        // Prior audit L-10 (MB-155, T2.14): proxy default aligned to the
+        // per-pad default (0.5 -> 8.5 ms).
+        {.id = kExciterNoiseBurstDurationId, .name = "Exciter NoiseBurst Duration", .defaultValue = 0.5,      .unit = "ms" },
         // Audit finding 10: proxy default aligned to the per-pad default (0.0,
         // pad_config.h:216) so a fresh instance displays the value the DSP
         // actually uses. Friction Pressure amount=0 reproduces legacy

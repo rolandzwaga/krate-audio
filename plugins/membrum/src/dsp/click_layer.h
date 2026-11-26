@@ -86,7 +86,11 @@ public:
         const float cutoffHz = denormBrightness(p.brightness);
         filter_.setCutoff(cutoffHz);
         filter_.setResonance(0.8f);
-        standaloneGain_ = kStandaloneOutputGain * rateGain_.at(p.brightness);
+        // T2.14 (MB-230): a constant-Q bandpass passes white-noise power in
+        // proportion to its centre frequency, so the click's level is held at
+        // the calibration point (brightness 0.5) by sqrt(fcRef / fc).
+        standaloneGain_ = kStandaloneOutputGain * rateGain_.at(p.brightness)
+                        * std::sqrt(denormBrightness(0.5f) / cutoffHz);
 
         contactMsCached_ = denormContactMs(p.contactMs);
     }
@@ -161,9 +165,11 @@ public:
     [[nodiscard]] float mix() const noexcept { return mix_; }
 
     /// Gain for the standalone (direct-to-output and excitation) path:
-    /// kStandaloneOutputGain, the 48 kHz calibration, times the factor that
-    /// holds the click's energy at the current sample rate for the configured
-    /// brightness (T2.13, MB-024). Exactly kStandaloneOutputGain at 48 kHz.
+    /// kStandaloneOutputGain, the 48 kHz calibration at brightness 0.5, times
+    /// the brightness compensation sqrt(fcRef / fc) (T2.14, MB-230) and the
+    /// factor that holds the click's energy at the current sample rate for the
+    /// configured brightness (T2.13, MB-024). kStandaloneOutputGain at 48 kHz
+    /// and brightness 0.5.
     [[nodiscard]] float standaloneGain() const noexcept { return standaloneGain_; }
 
     /// Range of burst lengths that plays (ms): the contact knob's 2..5 ms,
@@ -178,9 +184,12 @@ public:
     // Amplitude calibration for the standalone path in DrumVoice. Gain-staging
     // Step 4 (H-2): the click is a transient ACCENT sitting ~6 dB under the
     // body's strike-peak budget (kBodyHeadroom = -6 dBFS), i.e. a ~-18 dBFS
-    // click peak at mix=1.0, vel=1.0. The previous 2.0 was calibrated against
-    // the pre-Phase-11 un-attenuated body and let the beater transient mask the
-    // modal body. Verified by gain_staging_balance_test.cpp.
+    // click peak at mix=1.0, vel=1.0 (brightness 0.5; standaloneGain() holds
+    // that level at every brightness). The -18 dBFS target is a gain-staging
+    // design choice of the prior audit (H-2), not a physical ratio between a
+    // stick contact and the body (MB-230). The previous 2.0 was calibrated
+    // against the pre-Phase-11 un-attenuated body and let the beater
+    // transient mask the modal body. Verified by gain_staging_balance_test.cpp.
     static constexpr float kStandaloneOutputGain = 0.445f;  // raw peak ~0.283 -> ~-18 dBFS
 private:
 

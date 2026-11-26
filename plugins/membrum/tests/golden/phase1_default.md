@@ -12,3 +12,8 @@ and why the rendered audio moved.
 - 2026-11-25, T2.1 (MB-041, MB-142): rendered through the voice pool instead of the unused per-sample
   `DrumVoice::process()` renderer. Against the previous golden the fingerprint moved by 8.5 % (worst
   metric) and 0.017 (worst checkpoint).
+- 2026-11-26, T2.14 (MB-046, MB-230): the noise layer's level is calibrated per colour, cutoff and
+  resonance (band-energy table) instead of the white-noise sqrt(fcRef / fc) law, so the default
+  pad's noise layer (Pink, cutoff 0.5, resonance 0.2) plays at a slightly different level. Against
+  the previous golden: total variation 25.5671 -> 25.5326 (worst metric 0.14 %), worst checkpoint
+  6.5e-5.

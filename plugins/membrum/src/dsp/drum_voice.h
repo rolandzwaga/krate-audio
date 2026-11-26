@@ -347,8 +347,12 @@ private:
         // reads as a pitched tone (the user-reported "monotonous beep"
         // on hat / cymbal / snare hits, reproduced by
         // test_kit_switch_infinite_ring.cpp's recipe test). A Lowpass
-        // with the same cutoff gives broadband-rolloff hash with no
-        // spectral peak -- what real percussion noise sounds like.
+        // with the same cutoff gives broadband-rolloff hash. It is not
+        // peak-free: above Q 0.707 (resonance norm above about 0.087) it
+        // peaks at the cutoff, a broad hump used on purpose (the clap
+        // formant; prior audit L-6, MB-155), and the layer's level is
+        // calibrated to stay constant across Q (NoiseLayer::standaloneGain,
+        // T2.14).
         // NoiseBody's *internal* noise layer stays Bandpass (its
         // hardcoded Q ≈ 0.94 is Butterworth-flat, no peak there).
         noiseLayer_.setFilterMode(Krate::DSP::SVFMode::Lowpass);

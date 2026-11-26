@@ -429,34 +429,42 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // before the strike ceiling loads with each pad's Body Trim set to
 // -20 log10 of its T4.25 level factor (measured at 48 kHz, this fixture's
 // rate), so both pads play their pre-ceiling sound again.
+// Re-captured after fix plan T2.14 (MB-046, MB-230): the noise layer's level is
+// now calibrated per colour, cutoff and resonance (band-energy table), no
+// longer by the white-noise sqrt(fcRef / fc) law alone, so both fixture pads'
+// noise layers play at a new level. The kick (brown, low cutoff) moved little:
+// rms -0.3 %, peak +2.1 % (worst metric error 0.021), checkpoints by up to
+// 0.001. The snare's bright noise layer rose: rms +35 % (0.0110 -> 0.0149),
+// peak +3.9 dB (0.207 -> 0.324), total variation 26.75 -> 53.89 (worst metric
+// error 1.01), checkpoints moved by up to 0.0033.
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
-    fp.rms = 0.0269566665;
-    fp.peak = 0.160080791;
-    fp.meanAbs = 0.0142526007;
-    fp.totalVariation = 5.42532217;
-    fp.checkpoints = {-8.00471689e-10f, -0.0166935939f, -0.0987349898f, 0.0899006203f,
-                      -0.061044313f, 0.0358252972f, -0.00844674651f, -0.0113694314f,
-                      0.0216259379f, -0.0261791795f, 0.0239677802f, -0.0189931411f,
-                      0.0122971414f, -0.00566261541f, 0.000182519332f, 0.00374026084f,
-                      -0.00586210517f, 0.00644291146f, -0.0058134757f, 0.00443717046f,
-                      -0.0027406062f, 0.00108058518f, 0.00029260671f, -0.00124700402f,
-                      0.00174994965f, -0.00184941676f, 0.00164099585f, -0.00124145905f,
-                      0.000764256867f, -0.00030330781f, -7.59160466e-05f, 0.000338545971f};
+    fp.rms = 0.0268764919;
+    fp.peak = 0.163374454;
+    fp.meanAbs = 0.0142219632;
+    fp.totalVariation = 5.42734221;
+    fp.checkpoints = {-4.52983234e-10f, -0.0176991839f, -0.0980024487f, 0.0897448361f,
+                      -0.0610059388f, 0.0357887894f, -0.00843233522f, -0.0113941766f,
+                      0.0216438081f, -0.0261902604f, 0.0239730477f, -0.0189928655f,
+                      0.0122935036f, -0.00565712294f, 0.000176749876f, 0.00374530489f,
+                      -0.00586580345f, 0.00644505629f, -0.00581417046f, 0.00443670247f,
+                      -0.00273940084f, 0.00107902975f, 0.000294170604f, -0.00124832941f,
+                      0.00175089948f, -0.00184994948f, 0.00164114137f, -0.00124129781f,
+                      0.000763896503f, -0.000302857341f, -7.63626085e-05f, 0.000338925049f};
     return fp;
 }
 
 RenderFingerprint fixtureFingerprint38()
 {
     RenderFingerprint fp;
-    fp.rms = 0.0110250595;
-    fp.peak = 0.206837654;
-    fp.meanAbs = 0.00202418428;
-    fp.totalVariation = 26.7506334;
-    fp.checkpoints = {-1.33540207e-05f, 0.0158998072f, 0.00908786152f, -0.00164439192f,
-                      -0.000984924263f, -0.000147808794f, 2.07819576e-05f, -1.09591633e-06f,
-                      2.35073188e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    fp.rms = 0.0149164439;
+    fp.peak = 0.324193299;
+    fp.meanAbs = 0.00269103432;
+    fp.totalVariation = 53.8887716;
+    fp.checkpoints = {-2.69556804e-05f, 0.0126001006f, 0.0116230063f, -0.0026942445f,
+                      -0.00155099446f, -0.00029417788f, 6.3948326e-05f, -3.26293844e-06f,
+                      7.00491043e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     return fp;

@@ -86,7 +86,7 @@ enum ParameterIds : Steinberg::Vst::ParamID
     kBodyModelId                 = 201,  // StringListParameter, 6 choices
     kExciterFMRatioId            = 202,  // FM Impulse carrier:mod ratio (1.0..4.0, default 1.4)
     kExciterFeedbackAmountId     = 203,  // Feedback exciter drive amount (0..1)
-    kExciterNoiseBurstDurationId = 204,  // Noise Burst duration ms (2..15, default 5)
+    kExciterNoiseBurstDurationId = 204,  // Noise Burst duration ms (2..15, default 8.5)
     kExciterFrictionPressureId   = 205,  // Friction bow pressure (0..1, default 0.3)
 
     // 210-219: Tone Shaper (filter + drive + fold + pitch env)
