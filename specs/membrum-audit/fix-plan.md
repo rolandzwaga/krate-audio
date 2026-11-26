@@ -151,6 +151,13 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.18 | MB-197 (PLAUSIBLE): add the modal norm to the membrane strike weights (commit B)? Changes every Membrane pad's mode balance. | Ask after the verification test. | Superseded (2026-11-25, after the measured impact): decline commit B; commit A only; MB-197 ruled out by the user. (Earlier answer, before the impact was known: build B.) |
 | T4.19 | Raised by the run, 2026-11-25: the shell-pitch fix makes 105 shell-on pads louder (27 by > 3 dB); the secondaryMaterial centroid row reads flat (463-466 Hz) rather than rising. | - | (2026-11-25) accept; T5.14 restores the heard sound, 27 pads to the listening review; the flat row reads as met. |
 | T4.31 | Raised by the run, 2026-11-25: T4.9's physical plate weights make the Feedback loop pump the 141 Hz mode; no loop retune meets the bars with margin. | - | (A) (2026-11-25): folded into T4.30's loop redesign, run next (before T4.14); the case must go green there, bars unchanged. |
+| T2.14 | Raised by the run, 2026-11-26: at decay 0.5 two noise-grid points miss -18 +/- 3 dB (filter build-up in a 200 ms hit). | - | (a) (2026-11-26): grid case at decay 0.7 (2 s render), bar unchanged. |
+| T2.23 (second stop) | Raised by the run, 2026-11-26: CLAP velocity response soft 3 / hard 4 (not seeding); 14 pads move > 3 dB through a single-draw strike-norm probe. | - | (2026-11-26) CLAP assertion known-red, new T4.33 (MB-281); strike-norm gain = mean of 8 probe seeds (not FMImpulse). |
+| T3.4 (second stop) | Raised by the run, 2026-11-26: Ghost Bones 36 tips the MB-280 Decay case (1.977) through the ruled level drop; which velocity the 0.5 dB bar applies at. | - | (2026-11-26) GB 36 = fifth known-red pad until T5.14; the bar applies at the strike-gain velocity (1.0; FMImpulse its own). |
+| T4.1 (second stop) | Raised by the run, 2026-11-26: output-energy clauses unreachable; gap-case peak; receiver drive level; MB-280 pad set; Snare Buzz live check. | - | (2026-11-26) knob law on the coupling component; peak searched within 10 %; +38 dB drive kept; Global Coupling 0 in the Decay helper; live check met. |
+| T4.5 (second stop) | Raised by the run, 2026-11-26: default Crash / Clap lose their stretch; FM-ratio steps and Feedback-on-Bell peak go red. | - | (2026-11-26) default kit Cymbal / Clap re-encoded 1.4 -> 1.9; FM steps known-red (T4.34); Feedback Bell peak known-red (T4.35). |
+| T4.27 | Raised by the run, 2026-11-26: the DC is the Friction burst's physical push; the shapers add none. | - | (A) (2026-11-26): remove the tone shaper's 5 Hz DC blocker; the Friction burst-mean bar dropped as physical. |
+| T4.32 | Raised by the run, 2026-11-26: bisected to T4.8 (Ghost Bones) and T4.12 (Clave); engine fixes break ruled laws. | - | (A) (2026-11-26): kit data: Ghost Bones 40 / 44 / 45 decaySkew 0.5, Clave B3 tuned. |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
 | T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
 | T4.20, T4.24 | New model features from PLAUSIBLE findings (two-mass head and shell, plate and cymbal pitch glide). Build them? | None: ask after the verification test. | |
@@ -290,6 +297,9 @@ One row per verified finding (259), in report order: critical, high, medium, low
 | MB-278 | The Feedback exciter's self-oscillating loop amplifies last-bit floating-point differences into audible changes: a codegen-only change to the shared modal bank (no arithmetic change, Kettle 0 everywhere) moved Modular West Coast 36's centroid 782.7 -> 934.1 Hz (+19 %) and 20 other Feedback pads slightly; the same sensitivity makes macOS (fast-math) and Linux renders of Feedback pads differ from Windows (found by T4.7, 2026-11-25, f:/tmp/membrum-fix/T4.7/; not in report.md) | medium | CONFIRMED | T4.30 | 4 |
 | MB-279 | "Feedback exciter: Feedback Amount sets the sustain" is red on committed code (e4125785, already red before T4.12): Plate at Feedback Amount 1, v 1 retires at 7.83 s against 7.52 s for the same pad with the Mallet exciter, breaking T1.16's ruled bound (no later than Mallet). Introduced between T4.7 and T4.12 (most likely T4.9's Plate strike weights; not bisected); the per-task gates were scoped to affected cases and never ran it (found by T4.14's gate, confirmed by the main loop, f:/tmp/membrum-fix/T4.12/main-feedback.log; not in report.md) | medium | CONFIRMED | T4.31 | 4 |
 | MB-280 | The [long] "Body damping: per-pad Decay changes the modal ring of every factory-kit modal pad" (2x bar) is red on committed code: Cajon and Frames 52 (Shell / Impulse) 1.739x, Ghost Bones 40 / 44 / 45 (Bell / FMImpulse) 1.299x / 1.071x / 1.098x; identical with and without T4.14. Introduced during phase 4 (most likely T4.8's per-mode decay rates or T4.10's Bell strike height; not bisected); the per-task gates excluded [long] (found by T4.14's run, 2026-11-25, f:/tmp/membrum-fix/T4.14/a4-damping-long-head.log; not in report.md) | medium | CONFIRMED | T4.32 | 4 |
+| MB-281 | A soft clap's bursts are masked by its noise layer: "CLAP velocity response" reads soft 3 / hard 4 bursts on the 8-hit power mean, because the clap exciter scales with 0.2 + 0.8 v on top of the velocity-scaled voice while the parallel noise layer (default-kit gain 2.2) has no velocity term (found by T2.23, 2026-11-26; not in report.md) | low | CONFIRMED | T4.33 | 4 |
+| MB-282 | With Mode Stretch 1.0 neutral (T4.5), the default hat's FM-ratio steps jump the ring level 6.68 / 7.69 / 9.13 dB against 6 dB (was max 5.13): likely the FM sidebands at f0 abs(1 +/- r) landing on unstretched plate modes (not yet tested) (found by T4.5, 2026-11-26; not in report.md) | low | PLAUSIBLE | T4.34 | 4 |
+| MB-283 | With Mode Stretch 1.0 neutral (T4.5), the Feedback loop's voice peak on Bell at v 1 reads 0.5637 against the 0.56 body-budget bar (was 0.5239) (found by T4.5, 2026-11-26; not in report.md) | low | CONFIRMED | T4.35 | 4 |
 | MB-062 | Default kit: Closed, Pedal and Open Hi-Hat render identically, and so do the Crash and Ride pads | medium | PLAUSIBLE | T5.8 | 5 |
 | MB-088 | MB-S03: Released builds wrote blob versions 1 and 2 (and per-pad IDs with stride 64); today's reader accepts only 5, so their projects and kits load silently as the default kit and automation lands on other pads | medium | PLAUSIBLE | T2.8 | 2 |
 | MB-107 | noteOff damp() is undone by the per-chunk updateModes() of the pitch envelope, morph or tension, so the release length depends on the host block size | medium | PLAUSIBLE | T1.10 | 1 |
@@ -2481,6 +2491,8 @@ Standard workflow; build `Membrum` too, pluginval required. PRESET-IMPACT: kit-q
 
 **Findings:** MB-046 (medium, CONFIRMED), MB-230 (medium, PLAUSIBLE), MB-155 (low, CONFIRMED).
 
+**Ruling (user, 2026-11-26, option (a)):** keep the plan's steady-state band-energy table (model within 0.1 dB of measured steady state). The noise-grid case ("Gain staging: noise layer level is independent of colour, cutoff and resonance") renders at decay 0.7 with n = 96000 (2 s); the -18 +/- 3 dB bar is unchanged (measured -19.64 to -17.48 dBFS on all 60 points; at decay 0.5 a 74 Hz lowpass does not settle inside a 200 ms hit: Pink 0.1 / r0 -21.49, Brown 0.1 / r1 -21.05). Resume: `git apply f:/tmp/membrum-fix/T2.14/wip/t2.14-work.patch`.
+
 **Ruling (user, 2026-11-25, via T2.13):** level cases measure energy as a mean over 64 / 256 voiceIds, never one take; noise sources carry no sampled-peak assert.
 
 **Flags:** PRESET-IMPACT, VERIFY-FIRST.
@@ -2984,6 +2996,8 @@ PRESET-IMPACT was checked and not added. Every Highpass or Bandpass pad in `tool
 ### T2.23 — One noise-seeding policy for every exciter and the click layer: consecutive hits differ, renders stay reproducible
 
 **Findings:** MB-025 (low, CONFIRMED).
+
+**Second ruling (user, 2026-11-26):** (Q-a) "CLAP velocity response" (equal burst counts soft / hard) reads soft 3 / hard 4 on the ruled 8-hit power mean; the cause is not seeding (the clap's noise layer has no velocity term, so at v 0.25 the bursts sit about 8 dB lower against the tail; HEAD passed through its fixed per-slot seed). T2.23 lands with that assertion known-red; the soft-clap burst masking is new task T4.33 (MB-281). (Q-b) the strike-normalisation gain is the mean peak over K = 8 probe noise seeds for every exciter except FMImpulse (measured: pads moving > 3 dB as a whole 14 -> 6, max 6.77 -> 4.79 dB; probe passes about 40 % longer, an inline probe of an edited noise pad 8x); remaining out-of-range pads go to T5.14 and the listening review. Resume from the stash "membrum T2.23 wip r3" (backup f:/tmp/membrum-fix/T2.23/r3-wip.patch + r3-new/).
 **Ruling (user, 2026-11-25, option (a)):** keep the per-hit seeding policy and every existing bar. About 15 cases whose bars sit inside the hit-to-hit noise spread measure the power mean or median of 8 hits instead of one (T1.15 precedent, `VoicePool::setPadHitCountForTest`); no seed is pinned to make a case pass. Re-baseline `phase1_default.bin` and the v5 macro fixture fingerprints. membrum-fit calls `setHitSeed` so its renders stay reproducible. Resume from the stashed WIP ("membrum T2.23 wip"; backup in the session scratchpad t2.23-wip/).
 **Flags:** CROSS-PLUGIN IMPACT; PRESET-IMPACT (added: the new policy changes the noise sequence every Clap, NoiseBurst, Impulse, Mallet, Friction and Feedback pad, every click transient and every parallel noise layer plays on a given hit. The level and spectrum do not change, but the kit probe numbers can move within the noise, so the before/after table is owed).
 **Prerequisites:** none.
@@ -3528,6 +3542,8 @@ This is a test-only task: no plugin source changes, so pluginval is skipped.
 
 **Findings:** MB-262 (low, PLAUSIBLE).
 
+**Second ruling (user, 2026-11-26):** (Q-a) the fix makes Ghost Bones 36 about 2.8 dB quieter, which tips the known-red MB-280 Decay-range case on that pad (ratio 1.977 against 2.0; 2.012 on HEAD, 2.023 with the fix at the restored level; the cause is the absolute -60 dBFS auto-release against a peak-relative decay60): accept it as that case's fifth known-red pad until T5.14 restores its level; no code change. (Q-b) the 0.5 dB resonance bar applies at the velocity the strike gain is measured at (velocity 1.0; an FMImpulse pad at its own velocity); the test records 909 Drum Machine 38 at velocity 100 (+2.88 dB, was +4.21) without gating it. Resume from the stash "membrum T3.4 wip r4" (backup f:/tmp/membrum-fix/T3.4/r4-wip/).
+
 **Ruling (user, 2026-11-25, option (B); supersedes the dFilter acceptance below):** feed `ToneShaper::ResonanceProbe` (in `DrumVoice::probeStrikePeakExcited`) body + noise layer + click layer, as the tone shaper receives them. Acceptance is resonance-only: as-is against resonance 0 within 0.5 dB on the six pads; dFilter (against a neutralised filter) is recorded, not gated, so the cutoff and type keep their level effect. World Metal 67's limiter flag (resonance 0, unchanged by this fix) is T4.29 (MB-277). Kits: accept the change (43 pads up to -13.9 dB, mostly HP resonance 0.30 Bell pads; Ghost Bones 48 lands 5.7 dB below its resonance-0 level); levels are restored in the phase-5 retune and the 43 pads (Ghost Bones 48 first) join the listening review. Resume from the stashed WIP ("membrum T3.4 wip"; backup in the session scratchpad t3.4-wip/).
 
 **Flags:** PRESET-IMPACT, VERIFY-FIRST.
@@ -3661,6 +3677,13 @@ Bring coupling, the string, the mode tables, damping, the exciters, tension and 
 ### T4.1 — Cross-pad coupling rings the unstruck pads: receiver resonators driven through the category matrix, so Snare Buzz, Tom Resonance and Coupling Amount are audible
 
 **Findings:** MB-232 (high, CONFIRMED), MB-258 (high, CONFIRMED), MB-233 (medium, CONFIRMED), MB-004 (high, CONFIRMED), MB-167 (high, CONFIRMED), MB-168 (medium, CONFIRMED).
+
+**Second ruling (user, 2026-11-26, after three attempts and a Fable escalation; WIP stash "membrum T4.1 wip", backup f:/tmp/membrum-fix/T4.1/wip/):** a receiver is a linear filter of the struck pad, so on the output its answer stays far below the source's own content at that frequency; the plan's output-energy clauses are unreachable (+3.69 / -0.26 / -0.64 dB against +12 dB / "rises").
+- Q1: the tonal clauses of cases 1, 2 and 6 are measured on the coupling component (the render with the knob at 1 minus the same render at 0): its energy at the idle pad's fundamental rises 12 dB (+/- 0.5) from knob 0.25 to knob 1 (reads 12.04 / 12.04 / 12.04); case 6 keeps "wire band rises under 3 dB" (0.01). Receiver selectivity stays pinned by SC-008 (25.9 dB) and the T60 case.
+- Q2: case 3 searches the coupling component's peak within 10 % of pad 9's fundamental (reads 164.70 / 133.41 Hz, 0.15 / 0.07 % off); the 25.87 dB coincident / gap bar stays; only pads 5 and 9 couple in that case.
+- Q3: keep the design receiver drive of +38 dB (the plan's gain law read about -73 dB against the probe's -60.98 bar): every existing level bar passes, SC-002 keeps 5.2 dB of margin; heard about -63 dB re dry at factory settings, -23 dB with every knob at 1.
+- Q4: the MB-280 Decay helper sets Global Coupling to 0 (body-only, the 2026-11-24 definition); Cajon and Frames 52 leaves that case's red list and Drone and Sustain 54 (1.889) joins it (T4.32).
+- Q5: "Snare Buzz and Tom Resonance are live=yes" is met (Snare Buzz reads live=no only because the probe rings tom 41, which the kick -> snare route cannot reach); phase 8 makes the probe's live note 36 for parameter 271.
 
 **Ruling (user, 2026-11-25):** wire them; nothing is removed. The coupled-kit before/after tables go to the phase-end review.
 
@@ -3860,6 +3883,8 @@ The one-zero cannot be designed to a seconds target at every rate: at f0 200 Hz,
 ### T4.5 — Mode Stretch 1.0 is neutral on Plate, Shell, Bell and NoiseBody
 
 **Findings:** MB-031 (medium, CONFIRMED), MB-214 (medium, PLAUSIBLE), MB-205 (low, PLAUSIBLE).
+
+**Second ruling (user, 2026-11-26; WIP stash "membrum T4.5 wip", backup f:/tmp/membrum-fix/T4.5/wip/):** (Q1) re-encode the default kit's Cymbal and Clap Mode Stretch 1.4 -> 1.9 (norm 0.6 -> 0.9333, `default_kit.h`) so their bank stretch stays 0.6 (measured: "CLAP velocity response" 4 / 4 and "Crash AC-1" -68.83 dB green, AC-3 back to its HEAD reading); factory-kit pads above 1.0 change as the plan expects (phase-end review, T5.14). (Q2) "FMImpulse: FM Ratio steps do not jump the ring level" (6 dB; reads 6.68 / 7.69 / 9.13 dB with the default hat on the exact plate ratios) is known-red, owned by new task T4.34 (MB-282). (Q3) "Feedback exciter: voice stays under the body budget" Bell v 1 (0.5637 against 0.56) is known-red, owned by new task T4.35 (MB-283). Recorded: the MB-280 case's numbers move (Cajon and Frames 52 1.814, Ghost Bones 40 / 44 / 45 1.122 / 1.008 / 1.056) and Glass Bell Garden 59 (1.842) joins its red list (T4.32). Still to run after the ruling: pluginval, clang-tidy, check-portability and the clang-cl fast-math proxy.
 
 **Flags:** PRESET-IMPACT, PHYSICS, MACOS, VERIFY-FIRST.
 
@@ -4991,6 +5016,8 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 
 **Findings:** MB-275 (low, PLAUSIBLE; found in the main loop by T1.23 attempts 2 and 3, 2026-11-24, not in `report.md`). The user ruled on 2026-11-24 (T1.23 third round) to add it as a task, widened from the Friction exciter to the tone shaper.
 
+**Ruling (user, 2026-11-26, option (A)):** the run measured the tone shaper's drive and fold to add no DC (-81.9 dB against the -60 dB bar; both curves are odd, asymmetry 0), and the DC to be the Friction burst's physical push (|mean| / peak 0.025-0.060). Remove the tone shaper's 5 Hz DC blocker (measured as a diagnostic: Chaos Engine 41 / FX 47 / 48 / 50 decay ratios 1.014 / 1.006 / 1.007 / 0.998, all within 10 %; only content below about 20 Hz moves, and only on pads with Drive or Fold > 0). The Friction case's "burst mean below 1e-3 x peak" bar is dropped as physical (a one-signed bow push carries area, as every strike exciter does); keep it as a recorded-only measurement. Update `test_body_damping_encoding.cpp`'s padDecayAt comment that names the DC-blocker tail. No Friction pad's sound changes.
+
 **Flags:** PRESET-IMPACT (every pad with Drive or Fold > 0, and the Friction pads), VERIFY-FIRST. CROSS-PLUGIN IMPACT only if the DC comes from a shared `dsp/include` component (then gate every consumer `header-consumers.js` names).
 
 **Prerequisites:** T1.17 (Friction velocity gain), T1.23 (its fresh-processor decay60 measurement).
@@ -5073,6 +5100,8 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 
 **Findings:** MB-280 (medium, CONFIRMED on 63980cc1 and 9f4cfd43, 2026-11-25; not in `report.md`). The user ruled on 2026-11-25 to make it its own task (bisect and fix the engine, bar unchanged).
 
+**Ruling (user, 2026-11-26, option (A), extending T4.8's ruling (A)):** the bisect (f:/tmp/membrum-fix/T4.32/bisect/all.log) put Ghost Bones 40 / 44 / 45 red at T4.8 (Decay Skew 0.78-0.80 puts the audible modes at the 8x clamp, shorter than FMImpulse's own 80 ms envelope) and the Cajon and Frames Clave (52) at T4.12 (the Hertz short contact moves energy into 1-3 ms modes). Fix through kit data in `tools/membrum_preset_generator.cpp`: Ghost Bones 40 / 44 / 45 decaySkew 0.5 (measured 3.54 / 3.39 / 3.96); the Clave's bodyDampingB3 tuned by a short sweep until its ring outlasts one 10 ms frame at Decay 0.2 with the 2x ratio met (0.50 read 2.68 with a 0.47 s ring). The pads added to the case by later rulings must be green too or are recorded with their owner: Drone and Sustain 54 (T4.1's coupling; the helper's Global Coupling 0 should remove it), Ghost Bones 36 (T3.4's level change, restored by T5.14), Glass Bell Garden 59 (T4.5). T5.14 restores the changed pads' heard sound.
+
 **Flags:** PRESET-IMPACT only if the fix moves a factory pad (kit table to the phase-end review), PHYSICS. CROSS-PLUGIN IMPACT only if the fix touches a shared `dsp/include` component (then gate every consumer).
 
 **Prerequisites:** T1.23 (the Decay law and the bar), T4.8 (per-mode decay-rate scale), T4.10 (Bell strike height), T4.14 (committed 9f4cfd43).
@@ -5110,6 +5139,57 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 2. **Fix.** Make the loop's long-term behaviour a function of its parameters, not of rounding: find where the divergence grows (limiter / saturation in the loop, a gain at or above unity, an unbounded phase) and bound it (for example a loop gain kept below unity with a level-regulated drive, or a deterministic regulator instead of a hard limit). The shipped sound of each Feedback pad stays within the T5.14 targets; no pad's character is traded for stability without a ruling. If a pad's sound depends on chaotic behaviour by design, stop and report it.
 3. **Build and gate.** Standard build, sharded gate for `[membrum]` plus consumers, pluginval for Membrum, clang-tidy for every target touched; `tools/clangcl-fastmath-build.ps1` for the fast-math proxy (Feedback pads, case of step 1).
 4. **Acceptance.** Step-1 case green on MSVC and on the fast-math proxy; the kit table of every Feedback pad (before / after) goes to the phase-end review.
+
+### T4.33 — A soft clap keeps its bursts above its noise layer
+
+**Findings:** MB-281 (low, CONFIRMED by T2.23, 2026-11-26; not in `report.md`). Filed by the user's ruling on T2.23 (2026-11-26).
+
+**Flags:** PRESET-IMPACT (Clap pads), VERIFY-FIRST.
+
+**Prerequisites:** T2.23 (per-hit noise seeding; the CLAP case reads the 8-hit power mean).
+
+**Estimate:** 120 min.
+
+**What is wrong today:** "CLAP velocity response" (`test_clap_acceptance.cpp`) needs equal burst counts soft / hard; on the 8-hit power mean it reads soft 3 / hard 4 (per-hit soft counts 3 2 2 4 4 4 2 3 3 4 4 3 3 3 3 4; f:/tmp/membrum-fix/T2.23/r3-diag-clap.log). The voice envelope scales everything by velocity, the clap exciter adds 0.2 + 0.8 v on top, and the parallel noise layer (default-kit gain 2.2) has no velocity term, so at v 0.25 the bursts sit about 8 dB lower against the tail.
+
+1. **Red.** The case on today's code (it is known-red since T2.23).
+2. **Fix.** Make the burst-to-tail ratio independent of velocity: give the noise layer the clap's velocity law, or take the 0.2 + 0.8 v law out where the voice envelope already scales it; keep the hard clap's sound. Measure the soft and hard clap before and after.
+3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy.
+4. **Acceptance.** The case green on the 8-hit mean; kit table of every Clap pad to the phase-end review.
+
+### T4.34 — FM-ratio steps do not jump the ring level on an unstretched plate
+
+**Findings:** MB-282 (low, PLAUSIBLE, found by T4.5, 2026-11-26; not in `report.md`). Filed by the user's ruling on T4.5 (2026-11-26).
+
+**Flags:** PRESET-IMPACT (FMImpulse pads), VERIFY-FIRST, PHYSICS.
+
+**Prerequisites:** T4.5 (Mode Stretch 1.0 neutral).
+
+**Estimate:** 150 min.
+
+**What is wrong today:** with T4.5, "FMImpulse: FM Ratio steps do not jump the ring level" (MB-261, bar 6 dB) reads adjacent steps of 6.68 (9/32 -> 10/32), 7.69 (11/32 -> 12/32) and 9.13 dB (12/32 -> 13/32) on the default hat (pad 42) now on the exact plate ratios (was max 5.13 dB).
+
+1. **Verify first.** Test the suspected cause: the FM sidebands at f0 abs(1 +/- r) coinciding with unstretched plate modes (e.g. 1.11, 3.249). Record per step which modes the sidebands land on and their contribution.
+2. **Fix.** Make the FMImpulse ring level less sensitive to that coincidence (e.g. normalise the FM excitation's energy per ratio, or account for sideband / mode overlap in the strike gain); keep T1.18's velocity behaviour. If the only fix changes the plate tables, stop and report.
+3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy.
+4. **Acceptance.** The case green (6 dB); kit table of every FMImpulse pad to the phase-end review.
+
+### T4.35 — The Feedback loop stays under the body budget on an unstretched Bell
+
+**Findings:** MB-283 (low, CONFIRMED by T4.5, 2026-11-26; not in `report.md`). Filed by the user's ruling on T4.5 (2026-11-26).
+
+**Flags:** PRESET-IMPACT (Feedback + Bell pads), PHYSICS.
+
+**Prerequisites:** T4.5, T4.30 (the single-mode regulated loop).
+
+**Estimate:** 120 min.
+
+**What is wrong today:** with T4.5, "Feedback exciter: voice stays under the body budget and off the clip rail on every modal body" reads Bell v 1 peak 0.5637 against <= 0.56 (was 0.5239).
+
+1. **Red.** The case on today's code (known-red since T4.5).
+2. **Fix.** Retune T4.30's loop (bandpass target / Q, broadband gain or regulator threshold) for the unstretched Bell with margin, keeping every T1.16 / T4.30 bar (Mallet retirement bound, the ruled Plate >= 2 dB, Membrane > 3 dB, fall-time ordering, MB-278 determinism). If a bar must move, stop and report.
+3. **Build and gate.** Standard build, scoped and full membrum gates (incl. the T4.30 determinism case), pluginval, clang-tidy, the clang-cl fast-math proxy.
+4. **Acceptance.** The case green with margin; kit table of every Feedback pad to the phase-end review.
 
 ## Phase 5 — Dead and weak parameters, then kit data
 
