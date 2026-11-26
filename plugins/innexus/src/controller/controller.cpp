@@ -17,7 +17,7 @@
 #include "controller/views/evolution_position_view.h"
 #include "controller/views/modulator_activity_view.h"
 #include "controller/modulator_sub_controller.h"
-#include "controller/adsr_expanded_overlay.h"
+#include "ui/adsr_expanded_overlay.h"
 #include "controller/sample_drop_target.h"
 #include "ui/adsr_display.h"
 #include "ui/preset_browser_view.h"
@@ -1116,7 +1116,7 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
 
         // Create ADSR expanded overlay (initially hidden)
         if (!adsrExpandedOverlay_) {
-            adsrExpandedOverlay_ = new ADSRExpandedOverlayView(frameSize);
+            adsrExpandedOverlay_ = new Krate::Plugins::ADSRExpandedOverlayView(frameSize);
             wireAdsrDisplay(adsrExpandedOverlay_->getDisplay());
             adsrExpandedOverlay_->setCloseCallback([this] { closeAdsrExpandedOverlay(); });
             frame->addView(adsrExpandedOverlay_);

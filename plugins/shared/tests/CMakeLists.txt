@@ -23,6 +23,7 @@ add_executable(shared_tests
     test_toggle_button.cpp
     test_xy_morph_pad.cpp
     test_adsr_display.cpp
+    test_adsr_expanded_overlay.cpp   # Membrum audit T6.6 (MB-114)
     test_oscillator_type_selector.cpp
     test_lfo_shape_selector.cpp
     test_midi_event_dispatcher.cpp

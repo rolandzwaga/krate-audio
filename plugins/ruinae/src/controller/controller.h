@@ -37,12 +37,9 @@
 #include <utility>
 #include <vector>
 
-namespace Ruinae {
-class ADSRExpandedOverlayView;
-}
-
 namespace Krate::Plugins {
 // ClipboardLaneType and LaneClipboard are now defined in arp_lane.h
+class ADSRExpandedOverlayView;
 class PresetBrowserView;
 class SavePresetDialogView;
 class StepPatternEditor;
@@ -366,7 +363,7 @@ private:
     Krate::Plugins::ADSRDisplay* modEnvDisplay_ = nullptr;
 
     /// ADSR expanded overlay (owned by frame, raw pointer)
-    ADSRExpandedOverlayView* adsrExpandedOverlay_ = nullptr;
+    Krate::Plugins::ADSRExpandedOverlayView* adsrExpandedOverlay_ = nullptr;
     /// Which envelope is currently shown in the expanded overlay
     EnvelopeType expandedEnvType_ = EnvelopeType::kAmp;
 

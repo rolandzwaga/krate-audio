@@ -27,7 +27,7 @@
 #include "ui/arp_chord_lane.h"
 #include "ui/arp_inversion_lane.h"
 #include "ui/xy_morph_pad.h"
-#include "adsr_expanded_overlay.h"
+#include "ui/adsr_expanded_overlay.h"
 #include "ui/adsr_display.h"
 #include "ui/mod_matrix_grid.h"
 #include "ui/mod_ring_indicator.h"
@@ -520,7 +520,7 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
         auto* frame = editor->getFrame();
         if (frame && !adsrExpandedOverlay_) {
             auto frameSize = frame->getViewSize();
-            adsrExpandedOverlay_ = new ADSRExpandedOverlayView(frameSize);
+            adsrExpandedOverlay_ = new Krate::Plugins::ADSRExpandedOverlayView(frameSize);
 
             // Wire the expanded display's callbacks
             auto* expandedDisplay = adsrExpandedOverlay_->getDisplay();

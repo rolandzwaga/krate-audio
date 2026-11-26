@@ -17,7 +17,7 @@
 #include "ui/pitch_envelope_display.h"  // shared PitchEnvelopeDisplay (Krate::Plugins)
 #include "ui/xy_morph_pad.h"             // shared XYMorphPad (Krate::Plugins)
 #include "ui/adsr_display.h"             // shared ADSRDisplay   (Krate::Plugins)
-#include "ui/adsr_expanded_overlay.h"    // Membrum::UI::ADSRExpandedOverlayView
+#include "ui/adsr_expanded_overlay.h"    // Krate::Plugins::ADSRExpandedOverlayView
 #include "ui/membrum_buttons.h"          // Membrum::UI::IconExpandActionButton + shared OutlineActionButton
 #include "preset/membrum_preset_config.h"
 
@@ -1652,7 +1652,7 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
     // shape stays synchronised.
     if (filterEnvOverlay_ == nullptr)
     {
-        filterEnvOverlay_ = new Membrum::UI::ADSRExpandedOverlayView(frameSize);
+        filterEnvOverlay_ = new Krate::Plugins::ADSRExpandedOverlayView(frameSize, "Filter Envelope");
         filterEnvOverlayDisplay_ = filterEnvOverlay_->getDisplay();
         if (filterEnvOverlayDisplay_ != nullptr)
         {

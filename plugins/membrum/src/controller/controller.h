@@ -37,8 +37,8 @@ class UpdateBannerView;
 
 namespace Steinberg { class IBStream; }  // NOLINT(cppcoreguidelines-virtual-class-destructor): SDK interface
 
-namespace Membrum::UI { class PadGridView; class KitMetersView; class InlinePresetBrowserView; class ADSRExpandedOverlayView; }
-namespace Krate::Plugins { class PitchEnvelopeDisplay; class XYMorphPad; class ADSRDisplay; }
+namespace Membrum::UI { class PadGridView; class KitMetersView; class InlinePresetBrowserView; }
+namespace Krate::Plugins { class PitchEnvelopeDisplay; class XYMorphPad; class ADSRDisplay; class ADSRExpandedOverlayView; }
 
 namespace VSTGUI { class CTextLabel; class CControl; }  // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI classes
 
@@ -378,8 +378,8 @@ private:
     // FilterEnvExpandButton in the inline section; the overlay hosts its own
     // large ADSRDisplay wired to the same param IDs and max-time ranges as
     // the inline display. Owned by the frame; nulled in willClose.
-    Membrum::UI::ADSRExpandedOverlayView* filterEnvOverlay_         = nullptr;
-    Krate::Plugins::ADSRDisplay*          filterEnvOverlayDisplay_  = nullptr;
+    Krate::Plugins::ADSRExpandedOverlayView* filterEnvOverlay_         = nullptr;
+    Krate::Plugins::ADSRDisplay*             filterEnvOverlayDisplay_  = nullptr;
 
     /// Reflect the current kMorphEnabledId value onto the cached Material
     /// Morph views: ON -> alpha 1.0, mouse enabled; OFF -> alpha 0.35, mouse

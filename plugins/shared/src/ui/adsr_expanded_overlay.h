@@ -1,49 +1,51 @@
 #pragma once
 
 // ==============================================================================
-// ADSRExpandedOverlayView - Full-width ADSR envelope editor overlay for Membrum
+// ADSRExpandedOverlayView - Full-width ADSR envelope editor overlay
 // ==============================================================================
-// Modal overlay that hosts a large shared-UI ADSRDisplay spanning the plugin
-// width. Opened via the IconExpandActionButton in the inline Tone Shaper
-// section, closed via the Close button or by clicking the backdrop outside
-// the panel. The large display inside the overlay is wired to the same
-// filter-envelope parameters as the inline one (see controller verifyView).
+// Modal overlay that hosts a large ADSRDisplay spanning the plugin width.
+// Opened by the plugin (an expand button next to a compact ADSR display),
+// closed via the Close button or by clicking the backdrop outside the panel.
+// The plugin wires the large display to the same envelope parameters as its
+// inline display. Title and colours are configurable per envelope.
 //
-// Modeled on the Ruinae / Innexus pattern but kept Membrum-local so we can
-// use Membrum's OutlineActionButton for the close control.
+// Shared by Membrum, Ruinae and Innexus (Membrum audit T6.6, MB-114).
 // ==============================================================================
 
 #include "ui/adsr_display.h"
-#include "membrum_buttons.h"
+#include "ui/outline_button.h"
 
 #include "vstgui/lib/cviewcontainer.h"
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/cdrawcontext.h"
 #include "vstgui/lib/cgraphicspath.h"
 #include "vstgui/lib/controls/ctextlabel.h"
+#include "vstgui/lib/events.h"
 
 #include <functional>
+#include <utility>
 
-namespace Membrum::UI {
+namespace Krate::Plugins {
 
 class ADSRExpandedOverlayView : public VSTGUI::CViewContainer
 {
 public:
     using CloseCallback = std::function<void()>;
 
-    explicit ADSRExpandedOverlayView(const VSTGUI::CRect& frameSize)
+    explicit ADSRExpandedOverlayView(const VSTGUI::CRect& frameSize,
+                                     const char* initialTitle = "ADSR Envelope")
         : CViewContainer(frameSize)
     {
         setTransparency(true);
         setVisible(false);
-        createChildViews(frameSize);
+        createChildViews(frameSize, initialTitle);
     }
 
     void open()  { setVisible(true);  invalid(); }
     void close() { setVisible(false); if (closeCallback_) closeCallback_(); }
     [[nodiscard]] bool isOpen() const { return isVisible(); }
 
-    Krate::Plugins::ADSRDisplay* getDisplay() { return adsrDisplay_; }
+    ADSRDisplay* getDisplay() { return adsrDisplay_; }
 
     void setCloseCallback(CloseCallback cb) { closeCallback_ = std::move(cb); }
 
@@ -78,27 +80,32 @@ public:
         if (auto path = VSTGUI::owned(context->createGraphicsPath()))
         {
             path->addRoundRect(panelRect_, 4.0);
-            context->setFrameColor(VSTGUI::CColor(85, 85, 102));
+            context->setFrameColor(VSTGUI::CColor(85, 85, 102)); // text-dim
             context->setLineWidth(1.0);
             context->drawGraphicsPath(path, VSTGUI::CDrawContext::kPathStroked);
         }
     }
 
-    // Click outside the panel closes the overlay.
-    VSTGUI::CMouseEventResult onMouseDown(
-        VSTGUI::CPoint& where,
-        const VSTGUI::CButtonState& buttons) override
+    // Children (Close button, display) get the click first. A click no child
+    // takes closes the overlay when it lands on the backdrop outside the panel,
+    // and is consumed either way: the overlay is modal and transparent, so an
+    // unconsumed click would fall through to the editor underneath.
+    // (The event override is needed: CViewContainer has no legacy onMouseDown,
+    // so an onMouseDown override returns kMouseEventNotImplemented from the base
+    // and never reaches its backdrop branch.)
+    void onMouseDownEvent(VSTGUI::MouseDownEvent& event) override
     {
-        auto result = CViewContainer::onMouseDown(where, buttons);
-        if (result != VSTGUI::kMouseEventNotHandled)
-            return result;
+        CViewContainer::onMouseDownEvent(event);
+        if (event.consumed)
+            return;
 
-        if (!panelRect_.pointInside(where))
-        {
+        VSTGUI::CPoint local(event.mousePosition);
+        local.offset(-getViewSize().left, -getViewSize().top);
+        if (!panelRect_.pointInside(local))
             close();
-            return VSTGUI::kMouseDownEventHandledButDontNeedMovedOrUpEvents;
-        }
-        return VSTGUI::kMouseEventHandled;
+
+        event.consumed = true;
+        event.ignoreFollowUpMoveAndUpEvents(true);
     }
 
 private:
@@ -108,9 +115,9 @@ private:
     static constexpr float kDisplayMargin  = 15.0f;
     static constexpr float kTitleBarHeight = 30.0f;
 
-    void createChildViews(const VSTGUI::CRect& frameSize)
+    void createChildViews(const VSTGUI::CRect& frameSize, const char* initialTitle)
     {
-        const float panelW = frameSize.getWidth() - 2 * kPanelMarginX;
+        const float panelW = static_cast<float>(frameSize.getWidth()) - 2 * kPanelMarginX;
         const float panelX = kPanelMarginX;
         const float panelY = kPanelMarginTop;
         panelRect_ = VSTGUI::CRect(panelX, panelY,
@@ -120,8 +127,8 @@ private:
                                  panelX + 240, panelY + 24);
         titleLabel_ = new VSTGUI::CTextLabel(titleRect);
         titleLabel_->setTransparency(true);
-        titleLabel_->setText("Filter Envelope");
-        titleLabel_->setFontColor(VSTGUI::CColor(224, 224, 240));
+        titleLabel_->setText(initialTitle);
+        titleLabel_->setFontColor(VSTGUI::CColor(224, 224, 240)); // text-primary
         titleLabel_->setFont(
             VSTGUI::makeOwned<VSTGUI::CFontDesc>("Arial", 12, VSTGUI::kBoldFace));
         titleLabel_->setHoriAlign(VSTGUI::kLeftText);
@@ -140,14 +147,14 @@ private:
 
         VSTGUI::CRect displayRect(displayX, displayY,
                                    displayX + displayW, displayY + displayH);
-        adsrDisplay_ = new Krate::Plugins::ADSRDisplay(displayRect, nullptr, -1);
+        adsrDisplay_ = new ADSRDisplay(displayRect, nullptr, -1);
         addView(adsrDisplay_);
     }
 
-    Krate::Plugins::ADSRDisplay* adsrDisplay_ = nullptr;
-    VSTGUI::CTextLabel*          titleLabel_  = nullptr;
-    VSTGUI::CRect                panelRect_;
-    CloseCallback                closeCallback_;
+    ADSRDisplay*        adsrDisplay_ = nullptr;
+    VSTGUI::CTextLabel* titleLabel_  = nullptr;
+    VSTGUI::CRect       panelRect_;
+    CloseCallback       closeCallback_;
 };
 
-} // namespace Membrum::UI
+} // namespace Krate::Plugins

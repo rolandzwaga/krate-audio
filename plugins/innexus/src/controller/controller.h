@@ -40,6 +40,7 @@ class MemoryStream;
 
 namespace Krate::Plugins {
 class ADSRDisplay;
+class ADSRExpandedOverlayView;
 class PresetBrowserView;
 class SavePresetDialogView;
 class UpdateBannerView;
@@ -48,7 +49,6 @@ class UpdateBannerView;
 namespace Innexus {
 
 // Forward declarations for custom views
-class ADSRExpandedOverlayView;
 class HarmonicDisplayView;
 class ConfidenceIndicatorView;
 class MemorySlotStatusView;
@@ -293,7 +293,7 @@ private:
     Krate::Plugins::ADSRDisplay* adsrDisplayView_ = nullptr;
 
     // ADSR expanded overlay (VSTGUI-owned, nulled in willClose)
-    ADSRExpandedOverlayView* adsrExpandedOverlay_ = nullptr;
+    Krate::Plugins::ADSRExpandedOverlayView* adsrExpandedOverlay_ = nullptr;
 
     // ADSR playback state pointers from processor (Spec 124: T049)
     // Received via IMessage from Processor::process() on first block.

@@ -23,7 +23,7 @@
 #include "ui/rungler_display.h"
 #include "ui/sample_hold_display.h"
 #include "ui/random_mod_display.h"
-#include "adsr_expanded_overlay.h"
+#include "ui/adsr_expanded_overlay.h"
 #include <krate/dsp/core/note_value.h>
 
 // Parameter pack headers (for denormalization helpers)
