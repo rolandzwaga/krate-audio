@@ -5242,7 +5242,7 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 
 **Findings:** raised by T8.3's third stop (user ruling 2026-11-26, recorded under T8.3)
 **Flags:** PRESET-IMPACT (pads with a sustaining exciter and a filter envelope)
-**Prerequisites:** T2.9, T4.11. Owner to be assigned (lane A or lane B).
+**Prerequisites:** T2.9, T4.11. Owner (user ruling, 2026-11-26): lane B, after lane A's phase-4 `drum_voice.h` work is committed (lane A says when).
 
 Since FR-114 (T2.9) a MIDI note-off calls only `DrumVoice::releaseExciter()` (`plugins/membrum/src/dsp/drum_voice.h`
 ~987-992, from `VoicePool::noteOff`, `voice_pool.cpp` ~369). `ToneShaper::noteOff()` (the filter envelope's gate-off)
