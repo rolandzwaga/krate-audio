@@ -73,17 +73,19 @@ constexpr std::array<int, 2> kJumpExempt{Membrum::kPadTSFilterCutoff, 67};
 
 // Continuous offsets whose 0.25 step is already above 12 dB without a
 // discontinuity (measured: 2 material 14.92 dB, 40 macroPunch 14.01 dB,
-// 61 tsPitchEnvMidPitch 12.43 dB; 4 decay 12.17 dB on T4.11's Dense hat, 8.60 dB
-// on 9 points, 5.72 dB on 17, user ruling 2026-11-26, third stop). They get a
-// 9-point grid (0.125 steps) so rule (c) measures a discontinuity, not a coarse step.
-constexpr std::array<int, 4> kFineGrid{2, 4, 40, 61};
+// 4 decay 12.17 dB on T4.11's Dense hat, 8.60 dB on 9 points, 5.72 dB on 17, user
+// ruling 2026-11-26, third stop). They get a 9-point grid (0.125 steps) so rule (c)
+// measures a discontinuity, not a coarse step.
+constexpr std::array<int, 3> kFineGrid{2, 4, 40};
 
 // Offsets 13 (tsPitchEnvStart, 16.09 dB on 9 points) and 14 (tsPitchEnvEnd,
 // 15.85 dB on 5 points) get a 17-point grid (user ruling 2026-11-26, second stop):
 // 8.06 / 5.46 dB there, 5.62 / 2.77 dB on 33 points. The kick's body fades smoothly
 // under the click/noise floor (about -56.5 dB) as its pitch rises, so the jumps are
-// coarse steps, not discontinuities.
-constexpr std::array<int, 2> kFinerGrid{13, 14};
+// coarse steps, not discontinuities. Offset 61 (tsPitchEnvMidPitch) joins them on
+// T4.13's C-amp strike law (user ruling 2026-11-26, fourth stop): 13.93 dB on 9
+// points, 7.09 on 17, 4.17 on 33, the kick falling smoothly from -33.6 dB.
+constexpr std::array<int, 3> kFinerGrid{13, 14, 61};
 
 // Priming cap (seconds) for the hits that bring every slot to a warm state.
 // Offset 50 (bodyDampingB1) at value 0 rings longest; T1.7 retires a voice
@@ -102,6 +104,7 @@ struct Ctx
     int secondNote = -1;
     int secondAt = 0;
     int noteOffAt = -1;
+    float velocity = kVel100;                      // the base note's velocity (priming and scored hit)
     bool useL = false;
     bool aux = false;
     std::string desc = "none";
@@ -299,6 +302,15 @@ Ctx contextFor(int key, int baseNote)
         c.pad = {{kPadSecondaryEnabled, 1.0}, {kPadCouplingStrength, 0.5}, {kPadNoiseCloud, 0.0}};
         c.desc = "secondary on, strength 0.5, noise cloud Sparse";
         break;
+    case kPadNonlinearCoupling:
+        // Velocity 127 and Decay 0.8 (user ruling 2026-11-26, fourth stop): the drive is
+        // 1 + 6 x velocity x amount x envelope, and on T4.13's C-amp strike law a velocity-100
+        // hit reads weak on all three pads (kick band distance 0.97 dB). T4.15's own test
+        // uses Decay 0.8.
+        c.pad = {{kPadDecay, 0.8}};
+        c.velocity = 1.0f;
+        c.desc = "velocity 127, decay 0.8";
+        break;
     case kPadTensionModAmt:
         c.pad = {{kPadBodyModel, 0.0}};
         c.desc = "Membrane body forced";
@@ -414,7 +426,7 @@ std::vector<RigEvent> contextEvents(int key, int baseNote, const Ctx& c, double 
 // The scored hit's notes, relative to `origin`.
 void appendHit(std::vector<RigEvent>& evs, int baseNote, const Ctx& c, int origin)
 {
-    evs.push_back(onAt(origin, baseNote, kVel100));
+    evs.push_back(onAt(origin, baseNote, c.velocity));
     if (c.secondNote >= 0)
         evs.push_back(onAt(origin + c.secondAt, c.secondNote, kVel100));
     if (c.noteOffAt >= 0)
@@ -452,7 +464,7 @@ RigRender renderWarm(int key, int baseNote, const Ctx& c, double value, int samp
             prime.push_back(paramAt(0, Membrum::kMaxPolyphonyId, 0.0));
         }
         // A sustaining exciter has no end of its own: release it as the probe's context does.
-        appendHit(prime, baseNote, Ctx{.noteOffAt = c.noteOffAt}, 0);
+        appendHit(prime, baseNote, Ctx{.noteOffAt = c.noteOffAt, .velocity = c.velocity}, 0);
         const auto primed = render(rig, prime, cap, true);
         REQUIRE(primed.nonFinite == 0);
         INFO("priming hit " << h << " of " << keyName(key) << " = " << value << " on note " << baseNote
