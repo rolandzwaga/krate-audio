@@ -5338,7 +5338,7 @@ release values on kick, snare and hat (kick -40.359375 dB), also with the Fricti
 
 **Findings:** raised by T8.4's stop (user ruling 2026-11-26, Q1 (B) and Q5 (b), recorded under T8.4)
 **Flags:** PRESET-IMPACT, PHYSICS, VERIFY-FIRST.
-**Prerequisites:** T4.13, T8.4 (its processor-level SC-005 case is this task's red test). Owner to be assigned.
+**Prerequisites:** T4.13, T8.4 (its processor-level SC-005 case is this task's red test). Owner (user ruling, 2026-11-26): lane A, right after T4.33.
 
 T8.4's processor-level SC-005 case (`plugins/membrum/tests/integration/test_velocity_timbre.cpp`, untruncated 200 ms
 centroid, vel 30 -> vel 127) reads three configurations inverted (evidence f:/tmp/membrum-fix-laneb/T8.4/a3/,
@@ -5374,6 +5374,29 @@ Kit and Acoustic Studio Kit, and Glass Bell Garden 64 (T4.28 evidence f:/tmp/mem
    pluginval, clang-tidy.
 4. **Acceptance.** Kit band distance at 96 kHz within the 48 kHz hit-to-hit floor's distribution (median <= 0.6 dB,
    no pad more than 1 dB above its own 48 kHz floor); 44.1 kHz no worse than today; kit table to the phase-end review.
+
+### T4.40 — The resonance make-up matches the hits a pool actually plays
+
+**Findings:** follow-up of MB-262 (T3.4's fifth ruling, user standing ruling 2026-11-26 night, option (b)).
+**Flags:** PRESET-IMPACT (resonant tone-shaper pads only).
+**Prerequisites:** T3.4 (committed 08023124). Owner: lane A, after T4.32 and before T8.7.
+**Estimate:** 120 min.
+
+T3.4 measures the tone-shaper resonance make-up on one probe strike (probe seed 0, the probe voice's own Mode Inject
+phases). A lone voice reads dRes 0.000 dB, but a VoicePool hit plays its own seed and live Mode Inject phases: first
+hit on a fresh pool EFX 40 +2.00 / +1.33, EFX 52 -0.59 / -1.43, EFX 55 -0.33 / -1.53, EFX 58 -0.35 / -1.42, 909 38
++3.58 / +4.90 dB (v100 / v127); 8 repeated hits range 0.6-4.7 dB; every velocity x 4 hits: 33 % within 0.5 dB, p95
+3.7 dB (f:/tmp/membrum-fix/T3.4/r8/pool-spread.txt, pool-sweep-exact.csv).
+
+1. **Failing test.** A pool case: for each gated resonant pad (EFX 40 / 52 / 55 / 58 / 62, 909 38) at v100 and v127,
+   the 8-hit power mean of the strike peak against the same 8 hits at resonance 0 (hit replay,
+   `VoicePool::setPadHitCountForTest`) within 0.5 dB, with margin per the MARGIN rule.
+2. **Fix.** Measure the make-up as the mean over 8 probe draws (fixed probe seeds plus Mode Inject phases, as T2.23 did
+   for the strike gain), off the audio path, on T3.4's spacing-6 grid (22 x 8 = 176 passes per FMImpulse pad). Report
+   prepare time per kit against T3.4's (all 20 kits 10097 ms) and the MB-280 shard wall clock (303 s).
+3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy, kit table.
+4. **Acceptance.** The pool case green with margin; T3.4's lone-voice case stays green; kit table to the phase-end
+   review.
 
 ## Phase 5 — Dead and weak parameters, then kit data
 
@@ -7427,6 +7450,27 @@ Lane A's tests are out of scope.
 3. **Build and gate.** Standard build; the scoped gate and the full T8.3 sweep (`[param_audibility]`), T8.4's cases.
 4. **Acceptance.** The margin table for every in-scope assertion; none thin, except the ones listed as THIN with the
    contexts tried (they go to the user). `GATE GREEN` apart from ruled known-reds.
+
+### T8.7 — Lane A's audit tests clear their bars with margin
+
+**Findings:** none of its own: the user's margin rule (2026-11-26), applied to the tests lane A added or rewrote.
+User ruling 2026-11-26: a new lane-A task, run at the end of lane A's phase-4 queue so it sees the final engine.
+**Flags:** none (tests only; no production code; no bar changes).
+**Prerequisites:** lane A's phase-4 queue committed (T4.29, T4.5, T4.16, T4.34, T4.35, T4.33, T4.38, T4.32, T4.40).
+Owner: lane A.
+**Estimate:** 360 min.
+
+Scope: every assertion added or rewritten by lane A's audit tasks in phases 1-4 (the committed T1.x, T2.x, T3.x and
+T4.x tasks except those lane B owns: T4.27, T4.20, T4.24, T4.28, T4.37, T4.39). `git log --format=%s
+audit/membrum` lists them; each task's test files are in its commit. Lane B's tests are T8.6's.
+
+1. **Measure.** As T8.6 step 1: table every in-scope assertion's reading, bar, margin and spread (8 hits of the pad,
+   or the adjacent grid steps). Known-red assertions are exempt; list them.
+2. **Fix.** As T8.6 step 2: strengthen the measuring context within the case's intent, never the bar; a context a
+   ruling set may only be strengthened further in the same direction.
+3. **Build and gate.** Standard build; scoped and full membrum gates (the cases touched).
+4. **Acceptance.** The margin table; none thin except those listed THIN with the contexts tried. `GATE GREEN` apart
+   from ruled known-reds.
 
 ## Completion checklist
 
