@@ -1,5 +1,5 @@
 // ==============================================================================
-// Membrum Controller -- Phase 4 per-pad parameter registration + proxy logic
+// Membrum Controller -- view sync: bus tooltip, refresh, section enable/visibility, env displays, meters
 // ==============================================================================
 
 #include "controller.h"
@@ -7,46 +7,19 @@
 #include "dsp/pad_config.h"
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
-#include "state/state_codec.h"
-#include "controller_state_codec.h"
 #include "ui/pad_grid_view.h"
 #include "ui/kit_meters_view.h"
-#include "ui/polyphony_slider.h"
-#include "ui/pitch_envelope_display.h"  // shared PitchEnvelopeDisplay (Krate::Plugins)
-#include "ui/xy_morph_pad.h"             // shared XYMorphPad (Krate::Plugins)
-#include "ui/adsr_display.h"             // shared ADSRDisplay   (Krate::Plugins)
-#include "ui/adsr_expanded_overlay.h"    // Krate::Plugins::ADSRExpandedOverlayView
-#include "ui/membrum_buttons.h"          // Membrum::UI::IconExpandActionButton + shared OutlineActionButton
-#include "preset/membrum_preset_config.h"
-
-#include "preset/preset_manager.h"
-#include "preset/preset_info.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
-
-#include "public.sdk/source/vst/vstparameters.h"
-#include "public.sdk/source/common/memorystream.h"
-#include "pluginterfaces/base/ibstream.h"
-#include "pluginterfaces/base/ustring.h"
-#include "pluginterfaces/vst/ivstmessage.h"
-#include "base/source/fstring.h"
-
-#include "vstgui/plugin-bindings/vst3editor.h"
-#include "vstgui/uidescription/uiattributes.h"
-
-#include "../ui/membrum_buttons.h"
-#include "../ui/preset_inline_browser_view.h"
-#include "vstgui/lib/controls/ctextlabel.h"
+#include "ui/pitch_envelope_display.h"
+#include "ui/xy_morph_pad.h"
+#include "ui/adsr_display.h"
+#include "ui/preset_inline_browser_view.h"
 #include "vstgui/lib/controls/ccontrol.h"
 #include "vstgui/lib/cframe.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <utility>
-#include <vector>
 
 namespace Membrum {
 using namespace Steinberg;

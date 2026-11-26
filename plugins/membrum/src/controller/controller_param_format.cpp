@@ -1,53 +1,18 @@
 // ==============================================================================
-// Membrum Controller -- Phase 4 per-pad parameter registration + proxy logic
+// Membrum Controller -- param display formatting (getParamStringByValue + format helpers)
 // ==============================================================================
 
 #include "controller.h"
 #include "plugin_ids.h"
 #include "dsp/pad_config.h"
-#include "dsp/bodies/membrane_mapper.h"  // Body Damping b1 / b3 encoding (T1.23)
-#include "dsp/exciter_type.h"
+#include "dsp/bodies/membrane_mapper.h"
 #include "dsp/body_model_type.h"
-#include "dsp/bodies/natural_fundamental.h"  // Size -> Hz law (T2.18)
-#include "state/state_codec.h"
-#include "controller_state_codec.h"
-#include "ui/pad_grid_view.h"
-#include "ui/kit_meters_view.h"
-#include "ui/polyphony_slider.h"
-#include "ui/pitch_envelope_display.h"  // shared PitchEnvelopeDisplay (Krate::Plugins)
-#include "ui/xy_morph_pad.h"             // shared XYMorphPad (Krate::Plugins)
-#include "ui/adsr_display.h"             // shared ADSRDisplay   (Krate::Plugins)
-#include "ui/adsr_expanded_overlay.h"    // Krate::Plugins::ADSRExpandedOverlayView
-#include "ui/membrum_buttons.h"          // Membrum::UI::IconExpandActionButton + shared OutlineActionButton
-#include "preset/membrum_preset_config.h"
-
-#include "preset/preset_manager.h"
-#include "preset/preset_info.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
-
-#include "public.sdk/source/vst/vstparameters.h"
-#include "public.sdk/source/common/memorystream.h"
-#include "pluginterfaces/base/ibstream.h"
+#include "dsp/bodies/natural_fundamental.h"
 #include "pluginterfaces/base/ustring.h"
-#include "pluginterfaces/vst/ivstmessage.h"
-#include "base/source/fstring.h"
-
-#include "vstgui/plugin-bindings/vst3editor.h"
-#include "vstgui/uidescription/uiattributes.h"
-
-#include "../ui/membrum_buttons.h"
-#include "../ui/preset_inline_browser_view.h"
-#include "vstgui/lib/controls/ctextlabel.h"
-#include "vstgui/lib/controls/ccontrol.h"
-#include "vstgui/lib/cframe.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <utility>
-#include <vector>
 
 namespace Membrum {
 using namespace Steinberg;
@@ -61,8 +26,8 @@ using namespace Steinberg::Vst;
 // ==============================================================================
 // getParamStringByValue -- human-readable ArcKnob value popups (Acoustic view)
 // ==============================================================================
-// Formats the normalised [0, 1] parameter value for the ten ArcKnobs on the
-// "Acoustic" template: five macro knobs (bipolar %), Material (Wood <-> Metal),
+// Formats the normalised [0, 1] parameter value for the editor's ArcKnobs
+// (the Simple view): five macro knobs (bipolar %), Material (Wood <-> Metal),
 // Size (Hz, log-mapped), Decay (%), Strike Position (Center <-> Edge), Level
 // (dB). Per-pad macro / physics params route through here for any pad slot
 // because we dispatch on the offset within the 128-param stride. Anything else

@@ -121,8 +121,6 @@ public:
 
     // Test-only accessors (Phase 6: publishers)
     PadGlowPublisher& padGlowPublisherForTest() noexcept { return padGlowPublisher_; }
-    bool editorOpenForTest() const noexcept { return editorOpen_.load(); }
-    void setEditorOpenForTest(bool open) noexcept { editorOpen_.store(open); }
 
 private:
     void processParameterChanges(Steinberg::Vst::IParameterChanges* paramChanges);
@@ -466,7 +464,6 @@ private:
     // ---- Phase 6: publishers, meters DataExchange, editor state ----
     PadGlowPublisher         padGlowPublisher_;
     std::unique_ptr<Steinberg::Vst::DataExchangeHandler> dataExchangeHandler_;
-    std::atomic<bool>        editorOpen_{false};
 
     /// Phase 6 (T045): EWMA-smoothed CPU usage (per-mille) measured as the
     /// ratio of process() work time to block budget. Updated every block from

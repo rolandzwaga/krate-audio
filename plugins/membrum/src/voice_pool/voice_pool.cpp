@@ -86,7 +86,6 @@ void VoicePool::prepare(double sampleRate, int maxBlockSize) noexcept
     // FR-116/FR-117/Q4: this is the ONLY allocation point in VoicePool. All
     // subsequent audio-thread calls are allocation-free.
     scratchL_ = std::make_unique<float[]>(static_cast<std::size_t>(maxBlockSize_));
-    scratchR_ = std::make_unique<float[]>(static_cast<std::size_t>(maxBlockSize_));
     sources_ = std::make_unique<float[]>(static_cast<std::size_t>(kNumPads)
                                          * static_cast<std::size_t>(maxBlockSize_));
     for (int p = 0; p < kNumPads; ++p)
@@ -587,12 +586,6 @@ void VoicePool::setVoiceStealingPolicy(VoiceStealingPolicy p) noexcept
     stealingPolicy_ = p;
 }
 
-void VoicePool::setChokeGroup(std::uint8_t group) noexcept
-{
-    if (group > 8) group = 0;
-    chokeGroups_.setGlobal(group);
-}
-
 // ------------------------------------------------------------------
 // Per-pad configuration (Phase 4)
 // ------------------------------------------------------------------
@@ -841,22 +834,6 @@ bool VoicePool::isAnyVoiceActive() const noexcept
             return true;
     }
     return false;
-}
-
-// ------------------------------------------------------------------
-// State (non-audio thread)
-// ------------------------------------------------------------------
-
-std::array<std::uint8_t, ChokeGroupTable::kSize>
-VoicePool::getChokeGroupAssignments() const noexcept
-{
-    return chokeGroups_.raw();
-}
-
-void VoicePool::loadChokeGroupAssignments(
-    const std::array<std::uint8_t, ChokeGroupTable::kSize>& in) noexcept
-{
-    chokeGroups_.loadFromRaw(in);
 }
 
 // ------------------------------------------------------------------

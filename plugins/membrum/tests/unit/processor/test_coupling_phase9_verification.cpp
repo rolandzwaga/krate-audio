@@ -517,7 +517,8 @@ TEST_CASE("Coupling T062: a choked voice stops driving the coupling receivers",
 
     // Both notes share choke group 1: the second chokes the first
     // (processChokeGroups -> beginFastRelease).
-    pool.setChokeGroup(1);
+    for (int p = 0; p < Membrum::kNumPads; ++p)
+        pool.setPadConfigField(p, Membrum::kPadChokeGroup, 1.0f / 8.0f);
     ReceiverRig rig(pool);
 
     std::vector<float> outL(static_cast<size_t>(kBlockSize), 0.0f);
@@ -581,7 +582,8 @@ TEST_CASE("Coupling T062: a stolen voice stops driving the coupling receivers",
     for (int p = 0; p < Membrum::kNumPads; ++p)
         pool.setPadConfigField(p, Membrum::kPadCouplingAmount, 1.0f);
     // No choke group -- ensures we exercise the STEAL path (pool full).
-    pool.setChokeGroup(0);
+    for (int p = 0; p < Membrum::kNumPads; ++p)
+        pool.setPadConfigField(p, Membrum::kPadChokeGroup, 0.0f);
     ReceiverRig rig(pool);
 
     std::vector<float> outL(static_cast<size_t>(kBlockSize), 0.0f);

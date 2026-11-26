@@ -40,7 +40,7 @@
 #include "vstgui/plugin-bindings/vst3editor.h"
 #include "vstgui/uidescription/uiattributes.h"
 
-#include "../ui/membrum_buttons.h"
+#include "ui/ui_mode.h"
 #include "../ui/preset_inline_browser_view.h"
 #include "vstgui/lib/controls/ctextlabel.h"
 #include "vstgui/lib/controls/ccontrol.h"
@@ -1108,22 +1108,6 @@ void Controller::syncGlobalProxyFromPad(int padIndex)
                        | kRefreshMorphPad | kRefreshPadGrid);
 }
 
-void Controller::forwardGlobalToPad(ParamID globalId, ParamValue value)
-{
-    for (const auto& mapping : kProxyMappings)
-    {
-        if (mapping.globalId == globalId)
-        {
-            const auto padId = static_cast<ParamID>(
-                padParamId(selectedPadIndex_, mapping.padOffset));
-            suppressProxyForward_ = true;
-            EditControllerEx1::setParamNormalized(padId, value);
-            suppressProxyForward_ = false;
-            return;
-        }
-    }
-}
-
 IPlugView* PLUGIN_API Controller::createView(const char* name)
 {
     // Phase 6 (T028, FR-001): return a VST3Editor backed by editor.uidesc.
@@ -1306,7 +1290,8 @@ VSTGUI::CView* Controller::createCustomView(
         // take you), and vice versa.
         auto* view = new UI::OutlineActionButton(
             viewRect,
-            getParamNormalized(kUiModeId) >= 0.5 ? "Simple" : "Advanced");
+            UI::uiModeFromNormalized(static_cast<float>(getParamNormalized(kUiModeId)))
+                    == UI::UiMode::Advanced ? "Simple" : "Advanced");
         // No title update after the write: setParamNormalized reaches the
         // selected-pad UIViewSwitchContainer, which destroys this very button
         // with its outgoing template (and builds a new one with the right label)
@@ -1317,7 +1302,9 @@ VSTGUI::CView* Controller::createCustomView(
         view->setAction([this]() {
             Controller* const self = this;
             const auto cur = self->getParamNormalized(kUiModeId);
-            const auto next = cur >= 0.5 ? 0.0 : 1.0;
+            const double next = UI::uiModeToNormalized(
+                UI::uiModeFromNormalized(static_cast<float>(cur)) == UI::UiMode::Advanced
+                    ? UI::UiMode::Simple : UI::UiMode::Advanced);
             self->beginEdit(kUiModeId);
             self->performEdit(kUiModeId, next);
             self->setParamNormalized(kUiModeId, next);
@@ -1525,8 +1512,8 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
         updateMorphControlsEnabled();
 
     // Tone Shaper Filter ADSR display (Advanced template). Membrum's filter
-    // envelope uses asymmetric linear ranges: attack x500 ms, decay/release
-    // x2000 ms (see processor.cpp:72-75). The shared ADSRDisplay exposes
+    // envelope times are decoded cubically with asymmetric maxima: attack
+    // n^3 x 500 ms, decay/release n^3 x 2000 ms (see dsp/pad_config_apply.h). The shared ADSRDisplay exposes
     // per-segment max-time setters so its cubic drag->callback encoding lines
     // up with these ranges; we configure them here, wire the param IDs, and
     // forward edits back to the host via performEdit().

@@ -47,7 +47,8 @@ TEST_CASE("VoicePool choke: 1000 alternations allocation-free + finite",
     Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.3f, 0.3f, 0.8f);
     Membrum::TestHelpers::setAllPadsExciterType(pool, Membrum::ExciterType::Impulse);
     Membrum::TestHelpers::setAllPadsBodyModel(pool, Membrum::BodyModelType::Membrane);
-    pool.setChokeGroup(1);  // both 42 and 46 in group 1
+    for (int p = 0; p < Membrum::kNumPads; ++p)  // both 42 and 46 in group 1
+        pool.setPadConfigField(p, Membrum::kPadChokeGroup, 1.0f / 8.0f);
 
     std::vector<float> outL(kBlockSize, 0.0f);
     std::vector<float> outR(kBlockSize, 0.0f);

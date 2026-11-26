@@ -148,7 +148,8 @@ public:
     [[nodiscard]] bool padPresetLoadFailed() const noexcept { return padPresetLoadFailed_; }
 
     // Phase 4: kit preset providers (FR-052)
-    /// Produces a 9036-byte kit preset blob (v4 without selectedPadIndex)
+    /// Produces the kit preset blob (State::writeKitBlob, current version,
+    /// including selectedPadIndex)
     Steinberg::IBStream* kitPresetStateProvider();
     /// Loads a kit preset blob: sends it to the processor ("LoadPresetState",
     /// the setState path, the only apply), mirrors it into the controller
@@ -233,7 +234,8 @@ public:
     [[nodiscard]] static int selectedPadProxyOffset(Steinberg::Vst::ParamID tag) noexcept;
 
     // Phase 4: pad preset providers (FR-060 through FR-063)
-    /// Produces a 284-byte pad preset blob for the currently selected pad
+    /// Produces the pad preset blob (State::writePadPresetBlob) for the
+    /// currently selected pad
     Steinberg::IBStream* padPresetStateProvider();
     /// Loads a pad preset blob onto the selected pad: sends it to the
     /// processor ("LoadPadPreset", State::applyPadPresetSnapshot, the only
@@ -249,8 +251,6 @@ public:
 private:
     // Phase 4: selected pad proxy logic helpers
     void syncGlobalProxyFromPad(int padIndex);
-    void forwardGlobalToPad(Steinberg::Vst::ParamID globalId,
-                            Steinberg::Vst::ParamValue value);
 
 
     int selectedPadIndex_ = 0;
@@ -367,8 +367,9 @@ private:
     // Tone Shaper Filter ADSR display (Advanced template). Cached in
     // verifyView() so setParamNormalized() / syncGlobalProxyFromPad can push
     // the current attack/decay/sustain/release values into the display.
-    // Membrum's filter envelope uses asymmetric linear ranges (attack x500 ms,
-    // decay/release x2000 ms, see processor.cpp:72-75). The shared
+    // Membrum's filter envelope times are decoded cubically with asymmetric
+    // maxima (attack n^3 x 500 ms, decay/release n^3 x 2000 ms, see
+    // dsp/pad_config_apply.h). The shared
     // ADSRDisplay accepts per-segment max-time overrides via setAttackMaxMs /
     // setDecayMaxMs / setReleaseMaxMs, which align its cubic drag->normalised
     // encoding with those DSP ranges so drag edits round-trip correctly.

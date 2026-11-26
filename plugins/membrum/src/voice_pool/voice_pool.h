@@ -180,10 +180,6 @@ public:
     /// Currently-sounding voices are NOT disturbed (FR-152).
     void setVoiceStealingPolicy(VoiceStealingPolicy p) noexcept;
 
-    /// FR-138 -- writes the same `group` value into all 32 entries of the
-    /// `ChokeGroupTable` (Phase 3 single-pad template per Clarification Q1).
-    void setChokeGroup(std::uint8_t group) noexcept;
-
     // ------------------------------------------------------------------
     // Per-pad configuration (Phase 4 -- replaces SharedParams)
     // ------------------------------------------------------------------
@@ -252,20 +248,6 @@ public:
     /// Read access to shadow-slot metadata (tests that inspect fast-release
     /// state transitions).
     [[nodiscard]] const VoiceMeta& releasingMeta(int slot) const noexcept;
-
-    // ------------------------------------------------------------------
-    // State (non-audio thread)
-    // ------------------------------------------------------------------
-
-    /// FR-141 -- serializes the 32-entry choke-group assignments block for
-    /// `getState`.
-    [[nodiscard]] std::array<std::uint8_t, ChokeGroupTable::kSize>
-    getChokeGroupAssignments() const noexcept;
-
-    /// FR-144 -- loads the 32-entry table during `setState`, clamping each
-    /// byte to [0, 8].
-    void loadChokeGroupAssignments(
-        const std::array<std::uint8_t, ChokeGroupTable::kSize>& in) noexcept;
 
     // ------------------------------------------------------------------
     // Query helpers (Phase 3.0 stubs)
@@ -419,12 +401,10 @@ private:
     ChokeGroupTable            chokeGroups_{}; // FR-130
 
     // ------------------------------------------------------------------
-    // Scratch buffers -- FR-117 / Clarification Q4. Mono, because DrumVoice
-    // is mono. The right-channel scratch is reserved for a future stereo
-    // DrumVoice (Phase 4+).
+    // Scratch buffer -- FR-117 / Clarification Q4. One mono buffer, because
+    // DrumVoice is mono.
     // ------------------------------------------------------------------
     std::unique_ptr<float[]> scratchL_{};
-    std::unique_ptr<float[]> scratchR_{};
     // T4.1: per-pad pre-pan voice sums (kNumPads x maxBlockSize_), the
     // coupling receivers' sources (T2.27, MB-066: pre-pan).
     std::unique_ptr<float[]> sources_{};

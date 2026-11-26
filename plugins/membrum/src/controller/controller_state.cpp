@@ -1,53 +1,19 @@
 // ==============================================================================
-// Membrum Controller -- Phase 4 per-pad parameter registration + proxy logic
+// Membrum Controller -- setComponentState and the kit / pad preset providers
 // ==============================================================================
 
 #include "controller.h"
 #include "plugin_ids.h"
-#include "dsp/pad_config.h"
-#include "dsp/exciter_type.h"
-#include "dsp/body_model_type.h"
 #include "state/state_codec.h"
 #include "controller_state_codec.h"
-#include "ui/pad_grid_view.h"
-#include "ui/kit_meters_view.h"
-#include "ui/polyphony_slider.h"
-#include "ui/pitch_envelope_display.h"  // shared PitchEnvelopeDisplay (Krate::Plugins)
-#include "ui/xy_morph_pad.h"             // shared XYMorphPad (Krate::Plugins)
-#include "ui/adsr_display.h"             // shared ADSRDisplay   (Krate::Plugins)
-#include "ui/adsr_expanded_overlay.h"    // Krate::Plugins::ADSRExpandedOverlayView
-#include "ui/membrum_buttons.h"          // Membrum::UI::IconExpandActionButton + shared OutlineActionButton
-#include "preset/membrum_preset_config.h"
-
-#include "preset/preset_manager.h"
+#include "ui/ui_mode.h"
 #include "preset/preset_info.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
-
-#include "public.sdk/source/vst/vstparameters.h"
 #include "public.sdk/source/common/memorystream.h"
-#include "pluginterfaces/base/ibstream.h"
-#include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstmessage.h"
-#include "base/source/fstring.h"
-
-#include "vstgui/plugin-bindings/vst3editor.h"
-#include "vstgui/uidescription/uiattributes.h"
-
-#include "../ui/membrum_buttons.h"
-#include "../ui/preset_inline_browser_view.h"
-#include "vstgui/lib/controls/ctextlabel.h"
-#include "vstgui/lib/controls/ccontrol.h"
-#include "vstgui/lib/cframe.h"
-
 #include <krate/dsp/core/db_utils.h>
 
 #include <algorithm>
 #include <array>
-#include <cmath>
-#include <cstdio>
-#include <cstring>
-#include <utility>
 #include <vector>
 
 namespace Membrum {
@@ -77,7 +43,8 @@ tresult PLUGIN_API Controller::setComponentState(IBStream* state)
     // preset-load callback (not through IBStream). uiMode lives outside
     // the snapshot helper because each load path has its own semantics
     // (host load forces 0; preset load reads from `kit.hasSession`).
-    EditControllerEx1::setParamNormalized(kUiModeId, 0.0);
+    EditControllerEx1::setParamNormalized(
+        kUiModeId, UI::uiModeToNormalized(UI::kDefaultUiMode));
 
     // Host-driven path: the processor has already consumed its own state via
     // IComponent::setState, so we just mirror the values into the
@@ -135,7 +102,8 @@ IBStream* Controller::kitPresetStateProvider()
     auto kit = Membrum::ControllerState::buildSnapshot(
         *this, selectedPadIndex_, padParamless_);
     kit.hasSession = true;
-    kit.uiMode     = (getParamNormalized(kUiModeId) >= 0.5) ? 1 : 0;
+    kit.uiMode     = (UI::uiModeFromNormalized(static_cast<float>(getParamNormalized(kUiModeId)))
+                      == UI::UiMode::Advanced) ? 1 : 0;
 
     Membrum::State::writeKitBlob(stream, kit);
     stream->seek(0, IBStream::kIBSeekSet, nullptr);
@@ -241,7 +209,8 @@ bool Controller::kitPresetLoadProvider(IBStream* stream)
     if (kit.hasSession)
     {
         EditControllerEx1::setParamNormalized(kUiModeId,
-            kit.uiMode >= 1 ? 1.0 : 0.0);
+            UI::uiModeToNormalized(kit.uiMode >= 1 ? UI::UiMode::Advanced
+                                                    : UI::UiMode::Simple));
     }
 
     // Kit preset deliberately preserves the user's current selectedPadIndex_

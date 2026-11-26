@@ -52,7 +52,8 @@ void configurePool(Membrum::VoicePool& pool, std::uint8_t group)
     Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.3f, 0.3f, 0.8f);
     Membrum::TestHelpers::setAllPadsExciterType(pool, Membrum::ExciterType::Impulse);
     Membrum::TestHelpers::setAllPadsBodyModel(pool, Membrum::BodyModelType::Membrane);
-    pool.setChokeGroup(group);
+    for (int p = 0; p < Membrum::kNumPads; ++p)
+        pool.setPadConfigField(p, Membrum::kPadChokeGroup, static_cast<float>(group) / 8.0f);
 }
 
 } // namespace
@@ -123,14 +124,49 @@ TEST_CASE("VoicePool choke: (a) canonical open/closed-hat fast-release",
     REQUIRE((gainBelow60dB || terminated));
 }
 
+TEST_CASE("Choke groups set through setPadConfigField reach both PadConfig and the choke table",
+          "[voice_pool][choke_group]")
+{
+    Membrum::VoicePool pool;
+    configurePool(pool, 0);
+
+    // Pads 6 and 10 are notes 42 and 46.
+    for (const int p : {6, 10})
+    {
+        pool.setPadConfigField(p, Membrum::kPadChokeGroup, 1.0f / 8.0f);
+        REQUIRE(pool.padConfig(p).chokeGroup == 1);
+    }
+
+    std::vector<float> outL(static_cast<std::size_t>(kBlockSize), 0.0f);
+    std::vector<float> outR(static_cast<std::size_t>(kBlockSize), 0.0f);
+
+    pool.noteOn(42, 0.9f);
+    int slot42 = -1;
+    for (int s = 0; s < 16; ++s)
+    {
+        if (pool.voiceMeta(s).state == Membrum::VoiceSlotState::Active &&
+            pool.voiceMeta(s).originatingNote == 42)
+        {
+            slot42 = s;
+            break;
+        }
+    }
+    REQUIRE(slot42 >= 0);
+
+    const int blocks = blocksForMs(50.0);
+    for (int b = 0; b < blocks; ++b)
+        pool.processBlock(outL.data(), outR.data(), kBlockSize);
+
+    pool.noteOn(46, 0.9f);
+    REQUIRE(pool.releasingMeta(slot42).state ==
+            Membrum::VoiceSlotState::FastReleasing);
+}
+
 TEST_CASE("VoicePool choke: (b) 8-group orthogonality",
           "[membrum][voice_pool][phase3_3][choke_group]")
 {
     // Trigger 8 voices while the choke group setting is rotated manually
-    // per note. Since Phase 3 mirrors one group across all 32 pads
-    // (setGlobal), we emulate per-pad behaviour by loading the raw table
-    // directly via a round trip through getChokeGroupAssignments /
-    // loadChokeGroupAssignments.
+    // per note. Per-pad behaviour is set through setPadChokeGroup.
     Membrum::VoicePool pool;
     pool.prepare(kSampleRate, kBlockSize);
     pool.setMaxPolyphony(16);
@@ -143,7 +179,8 @@ TEST_CASE("VoicePool choke: (b) 8-group orthogonality",
     std::array<std::uint8_t, Membrum::ChokeGroupTable::kSize> raw{};
     for (int i = 0; i < 8; ++i)
         raw[static_cast<std::size_t>(40 - 36 + i)] = static_cast<std::uint8_t>(i + 1);
-    pool.loadChokeGroupAssignments(raw);
+    for (int p = 0; p < Membrum::kNumPads; ++p)
+        pool.setPadChokeGroup(p, raw[static_cast<std::size_t>(p)]);
 
     std::vector<float> outL(static_cast<std::size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<std::size_t>(kBlockSize), 0.0f);
@@ -179,7 +216,8 @@ TEST_CASE("VoicePool choke: (b) 8-group orthogonality",
     // Fire a SECOND note in group 1 -- assign a new pad (note 48) to
     // group 1 so it chokes the group-1 voice and lands on a new slot.
     raw[static_cast<std::size_t>(48 - 36)] = 1;
-    pool.loadChokeGroupAssignments(raw);
+    for (int p = 0; p < Membrum::kNumPads; ++p)
+        pool.setPadChokeGroup(p, raw[static_cast<std::size_t>(p)]);
     pool.noteOn(48, 0.9f);
 
     // Only the group-1 voice (slotPerGroup[0]) must have been choked.
@@ -273,7 +311,8 @@ TEST_CASE("VoicePool choke: (d) cross-group isolation",
     std::array<std::uint8_t, Membrum::ChokeGroupTable::kSize> raw{};
     raw[static_cast<std::size_t>(40 - 36)] = 1;
     raw[static_cast<std::size_t>(41 - 36)] = 2;
-    pool.loadChokeGroupAssignments(raw);
+    for (int p = 0; p < Membrum::kNumPads; ++p)
+        pool.setPadChokeGroup(p, raw[static_cast<std::size_t>(p)]);
 
     std::vector<float> outL(static_cast<std::size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<std::size_t>(kBlockSize), 0.0f);
@@ -316,7 +355,7 @@ TEST_CASE("VoicePool choke: (e) 16-voice pool stress, group-wide mute",
     // We therefore test the STRONGEST valid variant that honors FR-133
     // intent and exercises the full 16-slot pool:
     //   * Fill all 16 slots with voices in DIFFERENT choke groups (via
-    //     per-pad loadChokeGroupAssignments), so the pool is fully
+    //     per-pad setPadChokeGroup), so the pool is fully
     //     loaded.
     //   * Fire a new note on a pad mapped to group 1. Only the
     //     single pad whose cached originatingChoke matches group 1
@@ -341,7 +380,8 @@ TEST_CASE("VoicePool choke: (e) 16-voice pool stress, group-wide mute",
     for (int i = 0; i < 8; ++i)
         raw[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(1 + i);
     // pads 44..51 (raw indices 8..15) left at 0.
-    pool.loadChokeGroupAssignments(raw);
+    for (int p = 0; p < Membrum::kNumPads; ++p)
+        pool.setPadChokeGroup(p, raw[static_cast<std::size_t>(p)]);
 
     // Fire 16 notes on pads 36..51. None will choke any other:
     //   * Notes 36..43 -> groups 1..8 (distinct, no overlap).
@@ -393,7 +433,8 @@ TEST_CASE("VoicePool choke: (e) 16-voice pool stress, group-wide mute",
     //
     // We map pad 52 to group 1 first.
     raw[static_cast<std::size_t>(52 - 36)] = 1;
-    pool.loadChokeGroupAssignments(raw);
+    for (int p = 0; p < Membrum::kNumPads; ++p)
+        pool.setPadChokeGroup(p, raw[static_cast<std::size_t>(p)]);
     pool.noteOn(52, 0.9f);
 
     // Verify: exactly 1 shadow slot FastReleasing (the ex-group-1 voice),

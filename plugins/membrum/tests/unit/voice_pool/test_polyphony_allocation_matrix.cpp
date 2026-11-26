@@ -120,7 +120,7 @@ TEST_CASE("Phase35: VoicePool 10-second fuzz is allocation-free",
         }
 
         // Mid-test parameter mutation -- exercises setMaxPolyphony (which may
-        // force-free voices), setVoiceStealingPolicy, setChokeGroup. Every
+        // force-free voices), setVoiceStealingPolicy, the choke group. Every
         // 32 blocks (~93 ms).
         if ((b & 0x1F) == 0)
         {
@@ -128,7 +128,9 @@ TEST_CASE("Phase35: VoicePool 10-second fuzz is allocation-free",
             pool.setMaxPolyphony(observedMaxPoly);
             pool.setVoiceStealingPolicy(
                 static_cast<Membrum::VoiceStealingPolicy>(policyDist(rng)));
-            pool.setChokeGroup(static_cast<std::uint8_t>(chokeDist(rng)));
+            const auto chokeGroup = static_cast<float>(chokeDist(rng));
+            for (int p = 0; p < Membrum::kNumPads; ++p)
+                pool.setPadConfigField(p, Membrum::kPadChokeGroup, chokeGroup / 8.0f);
         }
 
         pool.processBlock(outL.data(), outR.data(), kBlockSize);

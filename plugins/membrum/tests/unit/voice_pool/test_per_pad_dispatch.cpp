@@ -420,7 +420,9 @@ TEST_CASE("SC-007: Zero allocations with 32 pads, stealing, and choke groups",
             pool.setMaxPolyphony(polyDist(rng));
             pool.setVoiceStealingPolicy(
                 static_cast<Membrum::VoiceStealingPolicy>(policyDist(rng)));
-            pool.setChokeGroup(static_cast<std::uint8_t>(chokeDist(rng)));
+            const auto chokeGroup = static_cast<float>(chokeDist(rng));
+            for (int p = 0; p < Membrum::kNumPads; ++p)
+                pool.setPadConfigField(p, Membrum::kPadChokeGroup, chokeGroup / 8.0f);
 
             // Exercise per-pad config field updates (Phase 4 addition)
             int padIdx = b % Membrum::kNumPads;
@@ -520,7 +522,9 @@ TEST_CASE("SC-007: zero allocations with heterogeneous exciter/body pads",
             pool.setMaxPolyphony(polyDist(rng));
             pool.setVoiceStealingPolicy(
                 static_cast<Membrum::VoiceStealingPolicy>(policyDist(rng)));
-            pool.setChokeGroup(static_cast<std::uint8_t>(chokeDist(rng)));
+            const auto chokeGroup = static_cast<float>(chokeDist(rng));
+            for (int p = 0; p < Membrum::kNumPads; ++p)
+                pool.setPadConfigField(p, Membrum::kPadChokeGroup, chokeGroup / 8.0f);
 
             int padIdx = b % Membrum::kNumPads;
             pool.setPadConfigField(padIdx, Membrum::kPadMaterial, velDist(rng));

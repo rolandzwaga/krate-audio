@@ -74,7 +74,9 @@ TEST_CASE("VoicePool: every audio-thread call is allocation-free",
             pool.setMaxPolyphony(8 + (b & 1) * 4);
             pool.setVoiceStealingPolicy(
                 static_cast<Membrum::VoiceStealingPolicy>((b >> 3) % 3));
-            pool.setChokeGroup(static_cast<std::uint8_t>((b >> 4) & 7));
+            for (int p = 0; p < Membrum::kNumPads; ++p)
+                pool.setPadConfigField(p, Membrum::kPadChokeGroup,
+                                       static_cast<float>((b >> 4) & 7) / 8.0f);
         }
 
         pool.processBlock(outL.data(), outR.data(), kBlockSize);

@@ -72,7 +72,8 @@ ChokeRender renderChoke(double sampleRate,
     Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.3f, 0.3f, pre46Level);
     Membrum::TestHelpers::setAllPadsExciterType(pool, Membrum::ExciterType::Impulse);
     Membrum::TestHelpers::setAllPadsBodyModel(pool, Membrum::BodyModelType::Membrane);
-    pool.setChokeGroup(chokeGroup);
+    for (int p = 0; p < Membrum::kNumPads; ++p)
+        pool.setPadConfigField(p, Membrum::kPadChokeGroup, static_cast<float>(chokeGroup) / 8.0f);
 
     std::vector<float> outL(static_cast<std::size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<std::size_t>(kBlockSize), 0.0f);

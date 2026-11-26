@@ -99,7 +99,7 @@ TEST_CASE("Regression: repeat apply with unchanged macros does not drift cfg",
 
 // ==============================================================================
 // (3) A non-neutral macro offsets the pad's own base value. Pre-fix
-// `applyBodySize` wrote `cfg.size = defaults_[kPadSize] + linDelta(0.7) =
+// `applyBodySize` wrote `cfg.size = the registered default size + linDelta(0.7) =
 // 0.5 + (0.7-0.5)*0.40 = 0.58`, clobbering a preset size of 0.85. It must
 // play 0.85 + 0.08 = 0.93.
 // ==============================================================================
