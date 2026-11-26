@@ -169,7 +169,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T5.3, T5.4, T5.5 | Each finding offers "implement" or "relabel / document". Which? | None: ask. | (2026-11-25) T5.3: 2a, implement the compression below 1.0. T5.4: 2B, keep absolute Hz and show it (Size knobs dimmed, never disabled, "Size (decay)"), defaults 160 / 50 Hz. T5.5: (a), implement live edits for the seven fields, Level smoothed. No stop before step 2. |
 | T6.10 | Friction sustain and `modeInject` ring-on are documented constraints the engine does not implement. Correct the documents, or build the behaviour? | Correct the documents; building the behaviour is a feature request. | Build the behaviour, inside this audit (2026-11-25): new task T6.11 (sustained Friction bow until note-off, ModeInject plateau until note-off); T6.10 then documents what T6.11 built. |
 | T5.7 to T5.13 | Every kit retune. | Show the before/after table per kit and ask. | |
-| T8.3 | (stop, 2026-11-26) Rule (c) (adjacent-step jump <= 12 dB, 5-point grid) fails on six parameters no task owns: 2 material 14.92, 8 tsFilterCutoff 21.08, 13 tsPitchEnvStart 12.21, 40 macroPunch 14.01, 61 tsPitchEnvMidPitch 12.43, 67 bodyTrim 14.38 dB. Offset 50 bodyDampingB1 = 0: pad 36 still sounds after the 10 s priming cap. Cases 36, 271, 272, 273 stay red until T4.1's code lands. Seven test-method deviations. | Stop: the plan forbids widening a rule. | (2026-11-26) Rule (c): exempt 8 and 67 through a documented constexpr list (their range is the control's design); give 2, 13, 40 and 61 a 9-point grid so the rule measures a discontinuity; the 12 dB limit is unchanged. B1 = 0: a documented 20 s priming cap for offset 50 only (T1.7's retirement bound). T4.1 cases: park T8.3 until T4.1's code is in lane B, then re-run and commit green. All seven deviations accepted. Second stop (2026-11-26): offsets 13 and 14 both on a 17-point grid (16.09 / 15.85 dB coarse steps read 8.06 / 5.46 dB there); deviation 8 (coupling contexts strike sources only, every pad's Coupling Amount at 1) accepted. |
+| T8.3 | (stop, 2026-11-26) Rule (c) (adjacent-step jump <= 12 dB, 5-point grid) fails on six parameters no task owns: 2 material 14.92, 8 tsFilterCutoff 21.08, 13 tsPitchEnvStart 12.21, 40 macroPunch 14.01, 61 tsPitchEnvMidPitch 12.43, 67 bodyTrim 14.38 dB. Offset 50 bodyDampingB1 = 0: pad 36 still sounds after the 10 s priming cap. Cases 36, 271, 272, 273 stay red until T4.1's code lands. Seven test-method deviations. | Stop: the plan forbids widening a rule. | (2026-11-26) Rule (c): exempt 8 and 67 through a documented constexpr list (their range is the control's design); give 2, 13, 40 and 61 a 9-point grid so the rule measures a discontinuity; the 12 dB limit is unchanged. B1 = 0: a documented 20 s priming cap for offset 50 only (T1.7's retirement bound). T4.1 cases: park T8.3 until T4.1's code is in lane B, then re-run and commit green. All seven deviations accepted. Second stop (2026-11-26): offsets 13 and 14 both on a 17-point grid (16.09 / 15.85 dB coarse steps read 8.06 / 5.46 dB there); deviation 8 (coupling contexts strike sources only, every pad's Coupling Amount at 1) accepted. Third stop (2026-11-26, Dense hat a8dd0fb5): offset 4 on the 9-point grid; offset 17's context cutoff 0.4; offset 20 (filter release inert since FR-114) fixed by new task T4.37 (a note-off on a sustaining exciter releases the filter envelope), case 20 known-red until then; offset 57's context hat Sparse; offset 68 Noise Cloud added to the sweep. |
 | every PRESET-IMPACT task | Stop at each before/after table, or collect them? | Stop at each. | Collect (2026-11-24): when the audible change is the finding's stated purpose, the task does not stop; its table goes into the commit message and the user reviews all of a phase's tables at the phase end. A change beyond the finding's purpose still stops the task. This replaces every "stop for the ruling" line in a task section that concerns a purposeful change. T5.7 to T5.13 still stop per kit. |
 
 ## Findings to tasks
@@ -5236,6 +5236,29 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 3. **Build and gate.** Standard build, scoped and full membrum gates (incl. the T4.30 determinism case), pluginval, clang-tidy, the clang-cl fast-math proxy.
 4. **Acceptance.** The case green with margin; kit table of every Feedback pad to the phase-end review.
 
+### T4.37 — A MIDI note-off on a sustaining exciter releases the filter envelope
+
+**Findings:** raised by T8.3's third stop (user ruling 2026-11-26, recorded under T8.3)
+**Flags:** PRESET-IMPACT (pads with a sustaining exciter and a filter envelope)
+**Prerequisites:** T2.9, T4.11. Owner to be assigned (lane A or lane B).
+
+Since FR-114 (T2.9) a MIDI note-off calls only `DrumVoice::releaseExciter()` (`plugins/membrum/src/dsp/drum_voice.h`
+~987-992, from `VoicePool::noteOff`, `voice_pool.cpp` ~369). `ToneShaper::noteOff()` (the filter envelope's gate-off)
+runs only inside `DrumVoice::noteOff()`, which the T1.13 auto-release calls once the voice is already quiet. So the
+filter envelope's release segment (offset 20, tsFilterEnvRelease) is inert: T8.3 measured the same level at all five
+release values on kick, snare and hat (kick -40.359375 dB), also with the Friction exciter and a note-off at 100 ms.
+
+1. **Red.** T8.3's `"Parameter audibility on a warm hit: 20"` (known-red, owned by this task), plus a voice-level case:
+   Friction exciter, filter env sustain 0.6, MIDI note-off at 100 ms; release 0 and release 1 must differ by more than
+   1 dB rms500 or 5 % centroid after the note-off.
+2. **Fix.** On a MIDI note-off, when the pad's exciter sustains (Friction, Feedback: the set whose `release()` is not a
+   no-op), also gate the tone shaper's filter envelope off. The amp envelope, the pitch envelope and the body keep
+   FR-114's behaviour; a non-sustaining exciter's note-off stays a no-op apart from the allocator.
+3. **Build and gate.** Standard build, scoped and full membrum gates (including T2.9's FR-114 render comparison, which
+   must stay green for non-sustaining exciters), pluginval, clang-tidy.
+4. **Acceptance.** Case 20 and the voice-level case green; kit table of every factory pad with a sustaining exciter and
+   a non-zero filter env amount to the phase-end review.
+
 ## Phase 5 — Dead and weak parameters, then kit data
 
 Make the remaining dead or weak controls audible (T5.1-T5.5), then retune the default kit and the factory kits through tools/membrum_preset_generator.cpp against the corrected engine (T5.6-T5.13).
@@ -7084,6 +7107,24 @@ Test-only: target `membrum_tests`; no pluginval. The gate filter of the standard
   every pad's Coupling Amount at 1 (base 36 alone, base 38 with tom 45, base 42 with tom 50). All five coupling cases
   (36, 270, 271, 272, 273) pass; 272 tomResonance on pad 42 passes rule (b) by 0.10 dB of band distance, a true
   reading of the engine (T5.2 owns the coupling level). Thresholds and metrics unchanged.
+
+**Ruling (user, 2026-11-26, third stop, after T4.11's Dense hat `a8dd0fb5`; evidence f:/tmp/membrum-fix-laneb/t411x/):**
+- Offset 4 (decay): hat jump 12.17 dB on 5 points; a coarse step (9 points 8.60 dB, 17 points 5.72 dB). Offset 4 joins
+  the 9-point grid. 12 dB unchanged.
+- Offset 17 (tsFilterEnvAttack): hat jump 14.80 dB, 14.44 dB on 17 points, between attack 0.75 and 0.8125 (211 to
+  268 ms): -70.2 to -84.6 dB rms500, decay 0.30 to 0.06 s; likely the T1.13 auto-release ending a hit whose LP (cutoff
+  0.3) has not opened yet, below -70 dB. The attack context's cutoff becomes 0.4 (offset 18 keeps 0.3): hat jump about
+  2-3 dB, rule (d) centroid kick 22 %, snare 185 %, hat 103 %.
+- Offset 20 (tsFilterEnvRelease): inert on every pad and context tried (kick -40.359375 dB at all five values, also with
+  the sustaining Friction exciter and a note-off at 100 ms); before T4.11 it passed only on a one-frame decay wobble on
+  the Sparse hat (0.066 dB, 14.3 %). Cause: FR-114 (T2.9) makes a MIDI note-off release only the exciter, so
+  `ToneShaper::noteOff` runs only from the auto-release, after the voice is quiet. Fix (new task T4.37, owner to be
+  assigned): a MIDI note-off on a sustaining exciter also releases the filter envelope; the amp envelope still does
+  not. Case 20 stays known-red, owned by T4.37, until then.
+- Offset 57 (secondaryMaterial): weak on all three pads under the Dense hat (kick 0.11, snare 0.02, hat 0.15 dB); on
+  the Sparse hat 6.08 dB level, 6.25 dB band distance. The offset-57 context sets base 42's Noise Cloud to Sparse.
+- T4.11's new offset 68 (Noise Cloud) joins the sweep as a discrete two-step case (measured: hat 3.91 dB level, 17 %
+  centroid, 72 % decay; kick and snare bit-identical, as their bodies ignore it).
 
 **Flags:** none (test-only)
 **Prerequisites:** T1.15, T8.1, T4.1 (added by the ruling above)
