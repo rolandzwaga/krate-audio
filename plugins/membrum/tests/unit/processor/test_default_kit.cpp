@@ -17,6 +17,7 @@
 #include "dsp/body_model_type.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 
 #include "vst_event_list.h"
 #include "vst_param_changes.h"
@@ -220,18 +221,14 @@ TEST_CASE("DefaultKit: hi-hats choke on a fresh instance (FR-032)", "[default_ki
 
     std::array<float, kBS> left{};
     std::array<float, kBS> right{};
-    std::array<float*, 2> chans{left.data(), right.data()};
-    AudioBusBuffers bus{};
-    bus.numChannels      = 2;
-    bus.channelBuffers32 = chans.data();
+    Membrum::TestRig::OutputBuses bus(left.data(), right.data(), kBS);
     Krate::Test::EventList events;
     Krate::Test::ParameterChanges params;
     ProcessData data{};
     data.processMode           = kRealtime;
     data.symbolicSampleSize    = kSample32;
     data.numSamples            = kBS;
-    data.numOutputs            = 1;
-    data.outputs               = &bus;
+    bus.attach(data);
     data.inputParameterChanges = &params;
     data.inputEvents           = &events;
 

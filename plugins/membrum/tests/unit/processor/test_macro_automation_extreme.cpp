@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "dsp/pad_config.h"
 
@@ -87,12 +88,7 @@ TEST_CASE("Extreme macro automation at block rate produces clean audio, zero all
     // Output buffer scaffolding
     std::vector<float> outL(static_cast<std::size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<std::size_t>(kBlockSize), 0.0f);
-    float* channels[2] = { outL.data(), outR.data() };
-
-    AudioBusBuffers outputBus{};
-    outputBus.numChannels      = 2;
-    outputBus.channelBuffers32 = channels;
-    outputBus.silenceFlags     = 0;
+    Membrum::TestRig::OutputBuses outputBus(outL.data(), outR.data(), kBlockSize);
 
     EmptyEventList events;
     MultiChangeQueue paramChanges;
@@ -101,8 +97,7 @@ TEST_CASE("Extreme macro automation at block rate produces clean audio, zero all
     data.processMode         = kRealtime;
     data.symbolicSampleSize  = kSample32;
     data.numSamples          = kBlockSize;
-    data.numOutputs          = 1;
-    data.outputs             = &outputBus;
+    outputBus.attach(data);
     data.numInputs           = 0;
     data.inputs              = nullptr;
     data.inputEvents         = &events;

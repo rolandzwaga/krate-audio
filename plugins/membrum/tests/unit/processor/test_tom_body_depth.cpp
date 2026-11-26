@@ -29,6 +29,7 @@
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "audio_features.h"
 
 #include <krate/dsp/primitives/fft.h>
@@ -101,10 +102,7 @@ std::vector<float> renderNoteMono(Steinberg::int16 midi, double seconds, int blo
 
     std::vector<float> outL(static_cast<std::size_t>(block));
     std::vector<float> outR(static_cast<std::size_t>(block));
-    float* chans[2] = {outL.data(), outR.data()};
-    AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = chans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), static_cast<int>(block));
 
     NoteEventList events;
     events.noteOn(midi);
@@ -112,8 +110,7 @@ std::vector<float> renderNoteMono(Steinberg::int16 midi, double seconds, int blo
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
-    data.numOutputs = 1;
-    data.outputs = &outBus;
+    outBus.attach(data);
     data.numSamples = block;
 
     const auto totalSamples = static_cast<std::size_t>(seconds * kSampleRate);

@@ -17,6 +17,7 @@
 #include "controller/controller.h"
 #include "processor/processor.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 #include "state/state_codec.h"
 #include "dsp/default_kit.h"
 #include "dsp/pad_config.h"
@@ -504,17 +505,13 @@ void processPpBlock(Membrum::Processor& proc, IParameterChanges* changes)
 {
     std::array<float, kPpBlockSize> outL{};
     std::array<float, kPpBlockSize> outR{};
-    std::array<float*, 2> chans{outL.data(), outR.data()};
-    AudioBusBuffers bus{};
-    bus.numChannels = 2;
-    bus.channelBuffers32 = chans.data();
+    Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), kPpBlockSize);
 
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
     data.numSamples = kPpBlockSize;
-    data.numOutputs = 1;
-    data.outputs = &bus;
+    bus.attach(data);
     data.inputParameterChanges = changes;
     proc.process(data);
 }

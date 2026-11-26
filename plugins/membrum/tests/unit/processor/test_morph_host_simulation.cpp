@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
@@ -103,11 +104,7 @@ std::vector<float> renderAfterEvent(Membrum::Processor& processor,
                                      Setup setupPerBlock)
 {
     std::vector<float> outL(bs, 0.0f), outR(bs, 0.0f);
-    float* chans[2] = { outL.data(), outR.data() };
-    AudioBusBuffers bus{};
-    bus.numChannels = 2;
-    bus.channelBuffers32 = chans;
-    bus.silenceFlags = 0;
+    Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), bs);
 
     std::vector<float> all;
     all.reserve(static_cast<std::size_t>(blocks) * bs);
@@ -127,8 +124,7 @@ std::vector<float> renderAfterEvent(Membrum::Processor& processor,
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = bs;
-        data.numOutputs = 1;
-        data.outputs = &bus;
+        bus.attach(data);
         data.numInputs = 0;
         data.inputEvents = &events;
         data.inputParameterChanges = (paramChanges.getParameterCount() > 0)
@@ -169,10 +165,7 @@ TEST_CASE("Morph host-sim 2 (AuditionPad message path): user clicks pad in edito
 
     auto render = [&](bool firstHit, float morphStart, float morphEnd) {
         std::vector<float> outL(bs, 0.0f), outR(bs, 0.0f);
-        float* chans[2] = { outL.data(), outR.data() };
-        AudioBusBuffers bus{};
-        bus.numChannels = 2;
-        bus.channelBuffers32 = chans;
+        Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), bs);
 
         std::vector<float> samples;
         samples.reserve(static_cast<std::size_t>(blocksPerHit) * bs);
@@ -205,8 +198,7 @@ TEST_CASE("Morph host-sim 2 (AuditionPad message path): user clicks pad in edito
             data.processMode = kRealtime;
             data.symbolicSampleSize = kSample32;
             data.numSamples = bs;
-            data.numOutputs = 1;
-            data.outputs = &bus;
+            bus.attach(data);
             data.numInputs = 0;
             data.inputEvents = &events;  // empty
             data.inputParameterChanges = (paramChanges.getParameterCount() > 0)

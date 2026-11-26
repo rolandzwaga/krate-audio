@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "dsp/pad_config.h"
 
@@ -91,23 +92,17 @@ struct Fixture
     NoteEventList events;
     std::array<float, kBlockSize> outL{};
     std::array<float, kBlockSize> outR{};
-    float* outChans[2];
-    AudioBusBuffers outBus{};
+    Membrum::TestRig::OutputBuses outBus;
     ProcessData data{};
 
     Fixture()
     {
-        outChans[0] = outL.data();
-        outChans[1] = outR.data();
-        outBus.numChannels = 2;
-        outBus.channelBuffers32 = outChans;
-        outBus.silenceFlags = 0;
+        outBus.bind(outL.data(), outR.data(), kBlockSize);
 
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = kBlockSize;
-        data.numOutputs = 1;
-        data.outputs = &outBus;
+        outBus.attach(data);
         data.numInputs = 0;
         data.inputs = nullptr;
         data.inputParameterChanges = nullptr;

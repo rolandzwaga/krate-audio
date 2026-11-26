@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 
 #include "vst_event_list.h"
@@ -74,16 +75,12 @@ std::vector<float> renderKick(int32 blockSize, bool change)
 
         std::fill(outL.begin(), outL.end(), 0.0f);
         std::fill(outR.begin(), outR.end(), 0.0f);
-        std::array<float*, 2> chans{outL.data(), outR.data()};
-        AudioBusBuffers bus{};
-        bus.numChannels = 2;
-        bus.channelBuffers32 = chans.data();
+        Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), static_cast<int>(blockSize));
         ProcessData data{};
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = blockSize;
-        data.numOutputs = 1;
-        data.outputs = &bus;
+        bus.attach(data);
         data.inputEvents = &events;
         data.inputParameterChanges = &params;
         REQUIRE(proc->process(data) == kResultOk);

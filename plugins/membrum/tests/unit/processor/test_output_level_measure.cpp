@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
@@ -80,18 +81,13 @@ PeakResult measurePad(int16 midi, float velocity)
     NoteEventList events;
     std::array<float, kBlockSize> outL{};
     std::array<float, kBlockSize> outR{};
-    float* outChans[2] = { outL.data(), outR.data() };
-    AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = outChans;
-    outBus.silenceFlags = 0;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), kBlockSize);
 
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
     data.numSamples = kBlockSize;
-    data.numOutputs = 1;
-    data.outputs = &outBus;
+    outBus.attach(data);
     data.numInputs = 0;
     data.inputs = nullptr;
     data.inputParameterChanges = nullptr;

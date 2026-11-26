@@ -21,6 +21,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "state/state_codec.h"
 #include "dsp/bodies/body_damping_encoding.h"
@@ -179,22 +180,17 @@ struct Fixture
     Membrum::Processor processor;
     std::array<float, kBlockSize> outL{};
     std::array<float, kBlockSize> outR{};
-    float* outChans[2];
-    AudioBusBuffers outBus{};
+    Membrum::TestRig::OutputBuses outBus;
     ProcessData data{};
     BlockNoteEvents events;
 
     Fixture()
     {
-        outChans[0] = outL.data();
-        outChans[1] = outR.data();
-        outBus.numChannels = 2;
-        outBus.channelBuffers32 = outChans;
+        outBus.bind(outL.data(), outR.data(), kBlockSize);
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = kBlockSize;
-        data.numOutputs = 1;
-        data.outputs = &outBus;
+        outBus.attach(data);
         data.inputEvents = &events;
 
         processor.initialize(nullptr);
@@ -1127,8 +1123,7 @@ struct EnvFixture
     Membrum::Processor processor;
     std::vector<float> outL;
     std::vector<float> outR;
-    float* outChans[2];
-    AudioBusBuffers outBus{};
+    Membrum::TestRig::OutputBuses outBus;
     ProcessData data{};
     BlockNoteEvents events;
     int blockSize;
@@ -1137,15 +1132,11 @@ struct EnvFixture
     {
         outL.assign(bs, 0.0f);
         outR.assign(bs, 0.0f);
-        outChans[0] = outL.data();
-        outChans[1] = outR.data();
-        outBus.numChannels = 2;
-        outBus.channelBuffers32 = outChans;
+        outBus.bind(outL.data(), outR.data(), bs);
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = bs;
-        data.numOutputs = 1;
-        data.outputs = &outBus;
+        outBus.attach(data);
         data.inputEvents = &events;
 
         processor.initialize(nullptr);

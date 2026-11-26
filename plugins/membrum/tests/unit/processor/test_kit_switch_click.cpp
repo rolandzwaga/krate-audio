@@ -19,6 +19,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "state/state_codec.h"
 #include "dsp/default_kit.h"
@@ -207,16 +208,12 @@ struct KsRig
     {
         std::array<float, kKsBlock> outL{};
         std::array<float, kKsBlock> outR{};
-        std::array<float*, 2> chans{outL.data(), outR.data()};
-        AudioBusBuffers bus{};
-        bus.numChannels = 2;
-        bus.channelBuffers32 = chans.data();
+        Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), kKsBlock);
         ProcessData data{};
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = kKsBlock;
-        data.numOutputs = 1;
-        data.outputs = &bus;
+        bus.attach(data);
         data.inputEvents = &events;
         proc->process(data);
         events.clear();

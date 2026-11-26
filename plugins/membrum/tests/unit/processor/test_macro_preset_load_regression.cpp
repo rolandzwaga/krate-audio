@@ -30,6 +30,7 @@
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "state/state_codec.h"
 
 #include "public.sdk/source/common/memorystream.h"
@@ -144,16 +145,12 @@ void runLoadBlock(Membrum::Processor& p)
     constexpr int kBlock = 256;
     std::array<float, kBlock> outL{};
     std::array<float, kBlock> outR{};
-    float* outChans[2] = {outL.data(), outR.data()};
-    Steinberg::Vst::AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = outChans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), kBlock);
     Steinberg::Vst::ProcessData d{};
     d.processMode = Steinberg::Vst::kRealtime;
     d.symbolicSampleSize = Steinberg::Vst::kSample32;
     d.numSamples = kBlock;
-    d.numOutputs = 1;
-    d.outputs = &outBus;
+    outBus.attach(d);
     p.process(d);
 }
 
@@ -286,16 +283,12 @@ void runEmptyBlock(Membrum::Processor& p,
     constexpr int kBlock = 256;
     std::array<float, kBlock> outL{};
     std::array<float, kBlock> outR{};
-    float* outChans[2] = {outL.data(), outR.data()};
-    Steinberg::Vst::AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = outChans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), kBlock);
     Steinberg::Vst::ProcessData d{};
     d.processMode = Steinberg::Vst::kRealtime;
     d.symbolicSampleSize = Steinberg::Vst::kSample32;
     d.numSamples = kBlock;
-    d.numOutputs = 1;
-    d.outputs = &outBus;
+    outBus.attach(d);
     d.inputParameterChanges = pc;
     p.process(d);
 }

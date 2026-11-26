@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "audio_features.h"
 
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
@@ -66,10 +67,7 @@ Krate::Test::AudioFeatures renderNote(int16 midi, double seconds) {
     proc.setActive(true);
 
     std::vector<float> outL(kBlock), outR(kBlock);
-    float* chans[2] = {outL.data(), outR.data()};
-    AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = chans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), kBlock);
 
     NoteEventList events;
     events.noteOn(midi);
@@ -77,8 +75,7 @@ Krate::Test::AudioFeatures renderNote(int16 midi, double seconds) {
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
-    data.numOutputs = 1;
-    data.outputs = &outBus;
+    outBus.attach(data);
     data.numSamples = kBlock;
 
     const auto totalSamples = static_cast<size_t>(seconds * kSampleRate);

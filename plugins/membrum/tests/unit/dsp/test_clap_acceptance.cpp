@@ -22,6 +22,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 
 #include <krate/dsp/primitives/fft.h>
 
@@ -79,10 +80,7 @@ std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
     proc.setActive(true);
 
     std::vector<float> outL(kBlock), outR(kBlock);
-    float* chans[2] = {outL.data(), outR.data()};
-    AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = chans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), kBlock);
 
     NoteEventList events;
     events.noteOn(midi, velocity);
@@ -90,8 +88,7 @@ std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
-    data.numOutputs = 1;
-    data.outputs = &outBus;
+    outBus.attach(data);
     data.numSamples = kBlock;
 
     // T4.26: the output is delayed by the bus limiter's look-ahead (reported

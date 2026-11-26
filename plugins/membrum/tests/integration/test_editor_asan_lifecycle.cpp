@@ -26,6 +26,7 @@
 #include "processor/processor.h"
 #include "plugin_ids.h"
 #include "dsp/pad_config.h"
+#include "membrum_processor_rig.h"
 
 #include "public.sdk/source/common/memorystream.h"
 #include "pluginterfaces/vst/ivstevents.h"
@@ -155,12 +156,7 @@ TEST_CASE("Editor lifecycle: 100 full controller+processor cycles survive ASan",
 
         std::vector<float> outL(static_cast<std::size_t>(kBlockSize), 0.0f);
         std::vector<float> outR(static_cast<std::size_t>(kBlockSize), 0.0f);
-        float* channels[2] = { outL.data(), outR.data() };
-
-        AudioBusBuffers outputBus{};
-        outputBus.numChannels      = 2;
-        outputBus.channelBuffers32 = channels;
-        outputBus.silenceFlags     = 0;
+        Membrum::TestRig::OutputBuses outputBus(outL.data(), outR.data(), kBlockSize);
 
         FixedEventList events;
 
@@ -168,8 +164,7 @@ TEST_CASE("Editor lifecycle: 100 full controller+processor cycles survive ASan",
         data.processMode            = kRealtime;
         data.symbolicSampleSize     = kSample32;
         data.numSamples             = kBlockSize;
-        data.numOutputs             = 1;
-        data.outputs                = &outputBus;
+        outputBus.attach(data);
         data.numInputs              = 0;
         data.inputs                 = nullptr;
         data.inputEvents            = &events;

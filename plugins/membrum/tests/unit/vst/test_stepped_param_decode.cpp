@@ -8,6 +8,7 @@
 #include "controller/controller.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "voice_pool/voice_pool.h"
 
 #include "vst_param_changes.h"
@@ -36,8 +37,7 @@ struct ProcessorHost
     Membrum::Processor processor;
     float outL[64] = {};
     float outR[64] = {};
-    float* channels[2] = {outL, outR};
-    AudioBusBuffers bus{};
+    Membrum::TestRig::OutputBuses bus{outL, outR, 64};
     ProcessData data{};
 
     ProcessorHost()
@@ -50,13 +50,10 @@ struct ProcessorHost
         setup.sampleRate = 44100.0;
         processor.setupProcessing(setup);
         processor.setActive(true);
-        bus.numChannels = 2;
-        bus.channelBuffers32 = channels;
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = 64;
-        data.numOutputs = 1;
-        data.outputs = &bus;
+        bus.attach(data);
     }
     ~ProcessorHost()
     {

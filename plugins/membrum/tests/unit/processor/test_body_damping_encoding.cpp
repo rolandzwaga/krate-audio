@@ -11,7 +11,7 @@
 //   REPLACED the derived law, so per-pad Decay, Material's damping role and the
 //   Tightness / Body Size macro decay deltas did not move a modal body's ring.
 //
-// Harness: a real Membrum::Processor at 48 kHz, block 256, main bus only; per-pad
+// Harness: a real Membrum::Processor at 48 kHz, block 256, 16 output buses (measured on the main bus); per-pad
 // parameters through Krate::Test::ParameterChanges, notes through
 // Krate::Test::EventList. decay60 is measured on the main-bus envelope (10 ms
 // RMS frames of (L + R) / 2): the time from the loudest frame to where the
@@ -28,6 +28,7 @@
 #include "dsp/default_kit.h"
 #include "dsp/macro_offsets.h"
 #include "dsp/pad_config.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
 #include "state/state_codec.h"
@@ -64,15 +65,15 @@ constexpr float  kVel100 = 100.0f / 127.0f;
 constexpr int    kFrame = 480;  // 10 ms
 
 // ------------------------------------------------------------------------------
-// Rig: one Processor, main stereo bus only.
+// Rig: one Processor behind every declared output bus (as hosts pass them);
+// the measurements read the main bus.
 // ------------------------------------------------------------------------------
 struct Rig
 {
     std::unique_ptr<Membrum::Processor> proc = std::make_unique<Membrum::Processor>();
     std::array<float, kBS> left{};
     std::array<float, kBS> right{};
-    std::array<float*, 2> chans{left.data(), right.data()};
-    AudioBusBuffers bus{};
+    Membrum::TestRig::OutputBuses bus{left.data(), right.data(), kBS};
     ProcessData data{};
     Krate::Test::EventList events;
     Krate::Test::ParameterChanges params;
@@ -88,14 +89,10 @@ struct Rig
         proc->setupProcessing(s);
         proc->setActive(true);
 
-        bus.numChannels = 2;
-        bus.channelBuffers32 = chans.data();
-        bus.silenceFlags = 0;
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = kBS;
-        data.numOutputs = 1;
-        data.outputs = &bus;
+        bus.attach(data);
         data.numInputs = 0;
         data.inputs = nullptr;
         data.inputParameterChanges = &params;

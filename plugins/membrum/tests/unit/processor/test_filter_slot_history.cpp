@@ -20,6 +20,7 @@
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 
 #include "vst_event_list.h"
 #include "vst_param_changes.h"
@@ -53,25 +54,19 @@ struct SlotHistoryRig
     Krate::Test::ParameterChanges params;
     std::vector<float>           outL;
     std::vector<float>           outR;
-    std::array<float*, 2>        chans{};
-    AudioBusBuffers              bus{};
+    Membrum::TestRig::OutputBuses bus;
     ProcessData                  data{};
 
     SlotHistoryRig()
         : outL(static_cast<std::size_t>(kBs), 0.0f)
         , outR(static_cast<std::size_t>(kBs), 0.0f)
     {
-        chans[0]            = outL.data();
-        chans[1]            = outR.data();
-        bus.numChannels     = 2;
-        bus.channelBuffers32 = chans.data();
-        bus.silenceFlags    = 0;
+        bus.bind(outL.data(), outR.data(), kBs);
 
         data.processMode            = kRealtime;
         data.symbolicSampleSize     = kSample32;
         data.numSamples             = kBs;
-        data.numOutputs             = 1;
-        data.outputs                = &bus;
+        bus.attach(data);
         data.numInputs              = 0;
         data.inputs                 = nullptr;
         data.inputParameterChanges  = &params;

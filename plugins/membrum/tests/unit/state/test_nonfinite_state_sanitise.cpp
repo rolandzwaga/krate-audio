@@ -21,6 +21,7 @@
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "state/state_codec.h"
 
 #include <krate/dsp/core/db_utils.h>
@@ -94,15 +95,14 @@ std::array<Poison, 3> poisons()
 }
 
 // ------------------------------------------------------------------------------
-// Rig: one Processor, main stereo bus only.
+// Rig: one Processor behind every declared output bus (as hosts pass them).
 // ------------------------------------------------------------------------------
 struct Rig
 {
     std::unique_ptr<Membrum::Processor> proc = std::make_unique<Membrum::Processor>();
     std::array<float, kBS> left{};
     std::array<float, kBS> right{};
-    std::array<float*, 2> chans{left.data(), right.data()};
-    AudioBusBuffers bus{};
+    Membrum::TestRig::OutputBuses bus{left.data(), right.data(), kBS};
     ProcessData data{};
     Krate::Test::EventList events;
     Krate::Test::ParameterChanges params;
@@ -118,14 +118,10 @@ struct Rig
         proc->setupProcessing(s);
         proc->setActive(true);
 
-        bus.numChannels = 2;
-        bus.channelBuffers32 = chans.data();
-        bus.silenceFlags = 0;
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = kBS;
-        data.numOutputs = 1;
-        data.outputs = &bus;
+        bus.attach(data);
         data.numInputs = 0;
         data.inputs = nullptr;
         data.inputParameterChanges = &params;

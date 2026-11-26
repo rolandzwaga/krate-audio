@@ -16,6 +16,7 @@
 #include "dsp/drum_voice.h"
 #include "dsp/membrane_modes.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/processors/modal_resonator_bank.h>
@@ -71,7 +72,7 @@ struct MembrumTestFixture
     std::vector<float> outL;
     std::vector<float> outR;
     float* outChannels[2];
-    AudioBusBuffers outputBus{};
+    Membrum::TestRig::OutputBuses outputBus;
     ProcessData data{};
 
     int32 blockSize;
@@ -85,15 +86,12 @@ struct MembrumTestFixture
         outChannels[0] = outL.data();
         outChannels[1] = outR.data();
 
-        outputBus.numChannels = 2;
-        outputBus.channelBuffers32 = outChannels;
-        outputBus.silenceFlags = 0;
+        outputBus.bind(outL.data(), outR.data(), bs);
 
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = bs;
-        data.numOutputs = 1;
-        data.outputs = &outputBus;
+        outputBus.attach(data);
         data.numInputs = 0;
         data.inputs = nullptr;
         data.inputParameterChanges = nullptr;
@@ -1650,8 +1648,7 @@ TEST_CASE("Membrum: A zero-sample process call applies flushed parameters and ev
 
     fix.data.inputParameterChanges = nullptr;
     fix.data.numSamples = fix.blockSize;
-    fix.data.numOutputs = 1;
-    fix.data.outputs = &fix.outputBus;
+    fix.outputBus.attach(fix.data);
     fix.events.clear();
 
     CHECK(fix.processor.voicePoolForTest().padConfig(3).material

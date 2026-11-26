@@ -16,6 +16,7 @@
 #include "dsp/pad_category.h"
 #include "dsp/coupling_matrix.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 
 #include <krate/dsp/systems/sympathetic_resonance.h>
 #include <krate/dsp/primitives/delay_line.h>
@@ -79,7 +80,7 @@ struct CouplingIntegrationFixture
     std::vector<float> outL;
     std::vector<float> outR;
     float* outChannels[2];
-    AudioBusBuffers outputBus{};
+    Membrum::TestRig::OutputBuses outputBus;
     ProcessData data{};
 
     int32 blockSize;
@@ -93,15 +94,12 @@ struct CouplingIntegrationFixture
         outChannels[0] = outL.data();
         outChannels[1] = outR.data();
 
-        outputBus.numChannels = 2;
-        outputBus.channelBuffers32 = outChannels;
-        outputBus.silenceFlags = 0;
+        outputBus.bind(outL.data(), outR.data(), bs);
 
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = bs;
-        data.numOutputs = 1;
-        data.outputs = &outputBus;
+        outputBus.attach(data);
         data.numInputs = 0;
         data.inputs = nullptr;
         data.inputParameterChanges = nullptr;
@@ -1039,12 +1037,12 @@ TEST_CASE("Coupling integration: main bus is flagged silent once voices and coup
     int nonZero = 0;
     for (int b = 0; b < totalBlocks; ++b)
     {
-        fix.outputBus.silenceFlags = 0;
+        fix.outputBus.main().silenceFlags = 0;
         fix.processBlock();
         fix.events.clear();
         if (b < lastSecondStart)
             continue;
-        if (fix.outputBus.silenceFlags != 3)
+        if (fix.outputBus.main().silenceFlags != 3)
             ++unflagged;
         const bool allZero =
             std::all_of(fix.outL.begin(), fix.outL.end(), [](float v) { return v == 0.0f; })
@@ -1071,9 +1069,9 @@ TEST_CASE("Coupling integration: idle processor with coupling on reports silence
     int unflaggedAfter200ms = 0;
     for (int b = 0; b < totalBlocks; ++b)
     {
-        fix.outputBus.silenceFlags = 0;
+        fix.outputBus.main().silenceFlags = 0;
         fix.processBlock();
-        if (fix.outputBus.silenceFlags == 3)
+        if (fix.outputBus.main().silenceFlags == 3)
             ++flagged;
         else if (b >= after200ms)
             ++unflaggedAfter200ms;
@@ -1127,4 +1125,54 @@ TEST_CASE("Processor: pad pitch is the same at 384 kHz and 16 kHz as inside the 
         CAPTURE(fInside, fOutside, cents);
         CHECK(std::abs(cents) <= 5.0);
     }
+}
+
+// MB-140 / T8.1: hosts pass every declared output bus, so production runs the
+// multi-bus VoicePool::processBlock overload; the mono overload is the one a
+// single-bus fixture runs. The two must agree on the main bus.
+TEST_CASE("Mono and multi-bus render paths are equivalent on the main bus",
+          "[coupling][processor][multi-bus]")
+{
+    using namespace Membrum::TestRig;
+    constexpr double kRate = 48000.0;
+    constexpr int kBlock = 256;
+    constexpr int kSamples = 15 * 48000; // the plan renders 3 s; the 36 retriggered at 2.13 s still rings then
+
+    ProcessorRig mono(kRate, kBlock, 1);
+    ProcessorRig multi(kRate, kBlock, Membrum::kMaxOutputBuses);
+
+    const std::vector<RigEvent> events{
+        paramAt(0, Membrum::kGlobalCouplingId, 1.0),
+        onAt(0, 36, 100.0f / 127.0f),
+        onAt(77, 38, 100.0f / 127.0f),
+        onAt(130, 42, 100.0f / 127.0f),
+        onAt(10 * kBlock + 5, 41, 100.0f / 127.0f),
+        onAt(400 * kBlock, 36, 100.0f / 127.0f),
+    };
+    const RigRender rm = render(mono, events, kSamples, false);
+    const RigRender rb = render(multi, events, kSamples, false);
+
+    REQUIRE(rm.L.size() == rb.L.size());
+    float maxL = 0.0f;
+    float maxR = 0.0f;
+    float peak = 0.0f;
+    for (std::size_t i = 0; i < rm.L.size(); ++i)
+    {
+        maxL = std::max(maxL, std::abs(rm.L[i] - rb.L[i]));
+        maxR = std::max(maxR, std::abs(rm.R[i] - rb.R[i]));
+        peak = std::max(peak, std::max(std::abs(rm.L[i]), std::abs(rm.R[i])));
+    }
+    CAPTURE(maxL, maxR, peak);
+    CHECK(peak > 0.01f); // the comparison is not between two silences
+    CHECK(maxL <= 1.0e-6f);
+    CHECK(maxR <= 1.0e-6f);
+
+    for (ProcessorRig* rig : {&mono, &multi})
+    {
+        CHECK(rig->proc->voicePoolForTest().getActiveVoiceCount() == 0);
+        for (int slot = 0; slot < Membrum::kMaxVoices; ++slot)
+            CHECK(rig->proc->voicePoolForTest().voiceMeta(slot).state == Membrum::VoiceSlotState::Free);
+    }
+    CHECK(mono.proc->couplingEngineForTest().getActiveResonatorCount()
+          == multi.proc->couplingEngineForTest().getActiveResonatorCount());
 }

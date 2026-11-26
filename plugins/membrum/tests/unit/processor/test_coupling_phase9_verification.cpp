@@ -21,6 +21,7 @@
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 #include "state/state_codec.h"
 
 #include <krate/dsp/core/db_utils.h>
@@ -349,19 +350,14 @@ TEST_CASE("Coupling T061: FR-006 setupProcessing re-prepares engine + delay on S
 
     std::vector<float> outL(static_cast<size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<size_t>(kBlockSize), 0.0f);
-    float* ch[2] = { outL.data(), outR.data() };
-    AudioBusBuffers bus{};
-    bus.numChannels = 2;
-    bus.channelBuffers32 = ch;
-    bus.silenceFlags = 0;
+    Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), kBlockSize);
 
     EventList events;
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
     data.numSamples = kBlockSize;
-    data.numOutputs = 1;
-    data.outputs = &bus;
+    bus.attach(data);
     data.inputEvents = &events;
 
     {

@@ -14,6 +14,7 @@
 #include "controller/controller.h"
 #include "processor/processor.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 #include "dsp/pad_config.h"
 #include "dsp/coupling_matrix.h"
 #include "dsp/exciter_type.h"
@@ -58,24 +59,18 @@ struct StateFixture
     Membrum::Processor processor;
     std::vector<float> outL;
     std::vector<float> outR;
-    float* outCh[2];
-    AudioBusBuffers outBus{};
+    Membrum::TestRig::OutputBuses outBus;
     ProcessData data{};
 
     StateFixture()
         : outL(128, 0.0f), outR(128, 0.0f)
     {
-        outCh[0] = outL.data();
-        outCh[1] = outR.data();
-        outBus.numChannels = 2;
-        outBus.channelBuffers32 = outCh;
-        outBus.silenceFlags = 0;
+        outBus.bind(outL.data(), outR.data(), 128);
 
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = 128;
-        data.numOutputs = 1;
-        data.outputs = &outBus;
+        outBus.attach(data);
 
         processor.initialize(nullptr);
         ProcessSetup setup{};

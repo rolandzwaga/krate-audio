@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "vst_event_list.h"
@@ -57,17 +58,13 @@ std::vector<float> renderNote(Steinberg::int16 pitch, int block, std::optional<N
 
     std::vector<float> l(static_cast<std::size_t>(block), 0.0f);
     std::vector<float> r(static_cast<std::size_t>(block), 0.0f);
-    float* channels[2] = {l.data(), r.data()};
-    AudioBusBuffers bus{};
-    bus.numChannels = 2;
-    bus.channelBuffers32 = channels;
+    Membrum::TestRig::OutputBuses bus(l.data(), r.data(), static_cast<int>(block));
 
     Krate::Test::EventList events;
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
-    data.numOutputs = 1;
-    data.outputs = &bus;
+    bus.attach(data);
     data.inputEvents = &events;
 
     std::vector<float> out(static_cast<std::size_t>(2 * kRenderSamples), 0.0f);

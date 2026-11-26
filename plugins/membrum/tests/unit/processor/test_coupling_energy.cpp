@@ -12,6 +12,7 @@
 #include "processor/processor.h"
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstevents.h"
@@ -66,7 +67,7 @@ struct EnergyTestFixture
     std::vector<float> outL;
     std::vector<float> outR;
     float* outChannels[2];
-    AudioBusBuffers outputBus{};
+    Membrum::TestRig::OutputBuses outputBus;
     ProcessData data{};
 
     int32 blockSize;
@@ -80,15 +81,12 @@ struct EnergyTestFixture
         outChannels[0] = outL.data();
         outChannels[1] = outR.data();
 
-        outputBus.numChannels = 2;
-        outputBus.channelBuffers32 = outChannels;
-        outputBus.silenceFlags = 0;
+        outputBus.bind(outL.data(), outR.data(), bs);
 
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = bs;
-        data.numOutputs = 1;
-        data.outputs = &outputBus;
+        outputBus.attach(data);
         data.numInputs = 0;
         data.inputs = nullptr;
         data.inputParameterChanges = nullptr;

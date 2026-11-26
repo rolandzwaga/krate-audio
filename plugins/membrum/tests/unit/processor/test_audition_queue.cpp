@@ -19,6 +19,7 @@
 
 #include "processor/processor.h"
 #include "dsp/pad_config.h"
+#include "membrum_processor_rig.h"
 
 #include <krate/dsp/core/db_utils.h>
 
@@ -106,17 +107,13 @@ void renderAuditionBlock(Membrum::Processor& processor,
 {
     std::vector<float> outL(static_cast<std::size_t>(kAqBlock), 0.0f);
     std::vector<float> outR(static_cast<std::size_t>(kAqBlock), 0.0f);
-    float* chans[2] = {outL.data(), outR.data()};
-    AudioBusBuffers bus{};
-    bus.numChannels = 2;
-    bus.channelBuffers32 = chans;
+    Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), kAqBlock);
 
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
     data.numSamples = kAqBlock;
-    data.numOutputs = 1;
-    data.outputs = &bus;
+    bus.attach(data);
     REQUIRE(processor.process(data) == kResultOk);
     allL.insert(allL.end(), outL.begin(), outL.end());
     allR.insert(allR.end(), outR.begin(), outR.end());

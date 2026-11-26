@@ -18,6 +18,7 @@
 #include "processor/processor.h"
 #include "ui/kit_meters_view.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 
 #include "vst_event_list.h"
 
@@ -204,16 +205,12 @@ struct ConnectedProcessor
     {
         std::fill(outL.begin(), outL.end(), 0.0f);
         std::fill(outR.begin(), outR.end(), 0.0f);
-        std::array<float*, 2> chans{outL.data(), outR.data()};
-        AudioBusBuffers bus{};
-        bus.numChannels = 2;
-        bus.channelBuffers32 = chans.data();
+        Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), kMbBlock);
         ProcessData data{};
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = kMbBlock;
-        data.numOutputs = 1;
-        data.outputs = &bus;
+        bus.attach(data);
         data.inputEvents = events;
         REQUIRE(proc->process(data) == kResultOk);
         float peak = 0.0f;

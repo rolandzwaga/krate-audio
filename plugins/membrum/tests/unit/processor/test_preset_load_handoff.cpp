@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "state/state_codec.h"
 #include "dsp/default_kit.h"
@@ -74,17 +75,13 @@ bool processHoBlock(Membrum::Processor& proc,
 {
     std::array<float, kHoBlockSize> outL{};
     std::array<float, kHoBlockSize> outR{};
-    std::array<float*, 2> chans{outL.data(), outR.data()};
-    AudioBusBuffers bus{};
-    bus.numChannels = 2;
-    bus.channelBuffers32 = chans.data();
+    Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), kHoBlockSize);
 
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
     data.numSamples = kHoBlockSize;
-    data.numOutputs = 1;
-    data.outputs = &bus;
+    bus.attach(data);
     data.inputParameterChanges = changes;
     data.inputEvents = events;
     proc.process(data);
