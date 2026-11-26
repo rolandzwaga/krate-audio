@@ -21,6 +21,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -119,9 +120,14 @@ struct DownbeatRender
 /// feeds aux bus 1: an aux assignment ADDS the voice to its aux bus and the
 /// main bus keeps it (FR-044), so with coupling off aux bus 1 holds exactly the
 /// signal the main-bus limiter receives, delayed like the main bus (T4.26).
-DownbeatRender renderDownbeat(const std::vector<int>& notes, double seconds)
+/// `hit` is every struck pad's hit number: since T2.23 (MB-025) each hit of a
+/// pad plays its own noise (hitNoiseSeed(pad, hit count)).
+DownbeatRender renderDownbeat(const std::vector<int>& notes, double seconds,
+                              std::uint32_t hit)
 {
     LimiterRig rig(44100.0, 2);
+    for (const int n : notes)
+        rig.proc->voicePoolForTest().setPadHitCountForTest(n - 36, hit);
     rig.params.addChange(Membrum::kMasterGainId, 24.0 / 36.0);
     rig.params.addChange(Membrum::kGlobalCouplingId, 0.0);
     for (int p = 0; p < Membrum::kNumPads; ++p)
@@ -158,10 +164,10 @@ struct LimiterReading
     double minGain = 2;         ///< smallest gain read
 };
 
-LimiterReading measureDownbeat(const std::vector<int>& notes)
+LimiterReading measureDownbeat(const std::vector<int>& notes, std::uint32_t hit)
 {
     constexpr float kCeiling = 0.8912509f;  // -1 dBTP
-    const DownbeatRender d = renderDownbeat(notes, 1.0);
+    const DownbeatRender d = renderDownbeat(notes, 1.0, hit);
 
     LimiterReading r;
     float inPeak = 0.0f;
@@ -215,10 +221,15 @@ TEST_CASE("Bus limiter does not hard-clip the attack of a dense downbeat (MB-241
         {"16-pad downbeat (pads 36-51)",
          {36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51}},
     }};
+    // T2.23 (MB-025, user ruling 2026-11-26): every hit of a pad plays its own
+    // noise, so each downbeat is rendered as hits 0..7 of its pads and every
+    // bar holds on all eight.
+    constexpr std::uint32_t kHits = 8;
     for (const auto& c : cases)
+    for (std::uint32_t hit = 0; hit < kHits; ++hit)
     {
-        const LimiterReading r = measureDownbeat(c.notes);
-        INFO(c.name << ": samples at the ceiling " << r.atCeiling
+        const LimiterReading r = measureDownbeat(c.notes, hit);
+        INFO(c.name << ", hit " << hit << ": samples at the ceiling " << r.atCeiling
                     << ", largest one-sample gain drop " << r.largestDropDb
                     << " dB, limiter input peak " << r.inPeakDbfs
                     << " dBFS, gain read " << r.minGain << " .. " << r.maxGain);

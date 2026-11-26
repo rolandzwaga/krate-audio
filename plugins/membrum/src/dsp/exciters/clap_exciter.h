@@ -24,8 +24,10 @@
 // Contract (matches NoiseBurstExciter):
 //   - process() returns 0.0 once the last burst has decayed
 //   - all state pre-allocated in prepare(); trigger() allocates nothing
-//   - retrigger-safe: trigger() re-seeds/resets so a stolen/choked voice renders
-//     bit-identically to a pristine voice (FR-124)
+//   - trigger() re-seeds the noise from the hit seed (setHitSeed, T2.23 /
+//     MB-025) and resets the filter: consecutive hits of a pad differ, and a
+//     stolen / choked voice renders what a pristine voice renders for the same
+//     pad and hit number. Without a hit seed it re-seeds to the prepare() seed.
 // ==============================================================================
 
 #include "dsp/level_calibration.h"
@@ -92,9 +94,19 @@ struct ClapExciter
         active_ = false;
     }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// re-seeds the noise from it.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 0xC1A9u;
+        hasHitSeed_ = true;
+    }
+
     void trigger(float velocity) noexcept
     {
-        // Re-seed + reset for deterministic, bit-identical retrigger (FR-124).
+        // Re-seed + reset: the hit seed when one is set, else the prepare() seed.
+        if (hasHitSeed_)
+            noise_.setSeed(hitSeed_);
         noise_.reset();
         filter_.reset();
 
@@ -195,6 +207,8 @@ private:
     float  amplitude_    = 0.0f;
     std::array<int, kNumBursts> onsetSamples_{};
     bool   active_       = false;
+    std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 0xC1A9
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

@@ -156,13 +156,16 @@ struct PoolRender
 // including all of the release, has the nominal size.
 constexpr int kOnsetBlock = 64;
 
+// `hit` is pad 0's hit number: since T2.23 (MB-025) each hit plays its own
+// noise and strike jitter.
 PoolRender renderPoolWithNoteOff(const PadConfig& cfg, double sampleRate, long noteOffSample,
-                                 long totalSamples, int block)
+                                 long totalSamples, int block, std::uint32_t hit = 0)
 {
     const int maxBlock = std::max(block, kOnsetBlock);
     auto pool = std::make_unique<Membrum::VoicePool>();
     pool->prepare(sampleRate, maxBlock);
     pool->padConfigMut(0) = cfg;
+    pool->setPadHitCountForTest(0, hit);
     pool->noteOn(36, 1.0f);
 
     PoolRender r;
@@ -297,33 +300,54 @@ TEST_CASE("Note-off release survives the pitch envelope at every host block size
 
     std::vector<double> sweptTimes;
     std::vector<double> plainTimes;
+    // T2.23 (MB-025, user ruling 2026-11-25): each hit plays its own strike
+    // jitter, which moves a single release time across the 1.10 bar, so the
+    // release times are the median of kHits hits (hit numbers 0..kHits-1;
+    // the swept and the plain pad play the same hits).
+    constexpr std::uint32_t kHits = 8;
+    const auto median = [](std::vector<double> v) {
+        std::sort(v.begin(), v.end());
+        return 0.5 * (v[(v.size() - 1) / 2] + v[v.size() / 2]);
+    };
     for (const int block : {8, 64, 1024})
     {
-        const auto rSwept = renderPoolWithNoteOff(swept, kSr, off, total, block);
-        const auto rPlain = renderPoolWithNoteOff(plain, kSr, off, total, block);
-        const auto mSwept = measureRelease(rSwept.left, off, kSr, 60.0);
-        const auto mPlain = measureRelease(rPlain.left, off, kSr, 60.0);
-        const double retireS = rSwept.retiredAt < 0
-                                   ? -1.0
-                                   : static_cast<double>(rSwept.retiredAt - off) / kSr;
-        INFO("block " << block << ": release to -60 dB with the pitch envelope "
-                      << mSwept.releaseS * 1000.0 << " ms, held at 80 Hz " << mPlain.releaseS * 1000.0
-                      << " ms; retired " << retireS << " s after the note-off; level at the note-off "
-                      << mSwept.levelAtOffDb << " / " << mPlain.levelAtOffDb << " dB re peak");
-        REQUIRE(mSwept.allFinite);
-        REQUIRE(mPlain.allFinite);
-        REQUIRE(mSwept.peak > 1.0e-3f);
-        REQUIRE(mPlain.peak > 1.0e-3f);
-        // Non-vacuity: the voice still sounds at the note-off.
-        REQUIRE(mSwept.levelAtOffDb > -40.0);
-        REQUIRE(mPlain.levelAtOffDb > -40.0);
-        REQUIRE(mSwept.releaseS > 0.0);
-        REQUIRE(mPlain.releaseS > 0.0);
-        CHECK(spreadRatio({mSwept.releaseS, mPlain.releaseS}) <= 1.10);
-        CHECK(rSwept.retiredAt >= 0);
-        CHECK(retireS <= 1.0);
-        sweptTimes.push_back(mSwept.releaseS);
-        plainTimes.push_back(mPlain.releaseS);
+        std::vector<double> sweptHits;
+        std::vector<double> plainHits;
+        for (std::uint32_t h = 0; h < kHits; ++h)
+        {
+            const auto rSwept = renderPoolWithNoteOff(swept, kSr, off, total, block, h);
+            const auto rPlain = renderPoolWithNoteOff(plain, kSr, off, total, block, h);
+            const auto mSwept = measureRelease(rSwept.left, off, kSr, 60.0);
+            const auto mPlain = measureRelease(rPlain.left, off, kSr, 60.0);
+            const double retireS = rSwept.retiredAt < 0
+                                       ? -1.0
+                                       : static_cast<double>(rSwept.retiredAt - off) / kSr;
+            INFO("block " << block << ", hit " << h << ": release to -60 dB with the pitch envelope "
+                          << mSwept.releaseS * 1000.0 << " ms, held at 80 Hz " << mPlain.releaseS * 1000.0
+                          << " ms; retired " << retireS << " s after the note-off; level at the note-off "
+                          << mSwept.levelAtOffDb << " / " << mPlain.levelAtOffDb << " dB re peak");
+            REQUIRE(mSwept.allFinite);
+            REQUIRE(mPlain.allFinite);
+            REQUIRE(mSwept.peak > 1.0e-3f);
+            REQUIRE(mPlain.peak > 1.0e-3f);
+            // Non-vacuity: the voice still sounds at the note-off.
+            REQUIRE(mSwept.levelAtOffDb > -40.0);
+            REQUIRE(mPlain.levelAtOffDb > -40.0);
+            REQUIRE(mSwept.releaseS > 0.0);
+            REQUIRE(mPlain.releaseS > 0.0);
+            CHECK(rSwept.retiredAt >= 0);
+            CHECK(retireS <= 1.0);
+            sweptHits.push_back(mSwept.releaseS);
+            plainHits.push_back(mPlain.releaseS);
+        }
+        const double sweptMedian = median(sweptHits);
+        const double plainMedian = median(plainHits);
+        INFO("block " << block << ": median release to -60 dB over " << kHits
+                      << " hits with the pitch envelope " << sweptMedian * 1000.0
+                      << " ms, held at 80 Hz " << plainMedian * 1000.0 << " ms");
+        CHECK(spreadRatio({sweptMedian, plainMedian}) <= 1.10);
+        sweptTimes.push_back(sweptMedian);
+        plainTimes.push_back(plainMedian);
     }
     INFO("release ms with the envelope at blocks 8 / 64 / 1024: " << sweptTimes[0] * 1000.0 << " / "
          << sweptTimes[1] * 1000.0 << " / " << sweptTimes[2] * 1000.0);

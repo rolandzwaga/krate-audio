@@ -177,6 +177,14 @@ public:
         std::get<StringBody>(alternatives_).setNoteVelocity(velocity);
     }
 
+    // T2.23 (MB-025): this hit's noise seed for the String waveguide burst.
+    // Set before configureForNoteOn; reaches the String body whatever body is
+    // current (the deferred swap happens inside configureForNoteOn).
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        std::get<StringBody>(alternatives_).setHitSeed(seed);
+    }
+
     // T2.11 (MB-175, MB-221): the String body itself, for DrumVoice's strike
     // normalisation (its probe render and its output gain).
     [[nodiscard]] StringBody& getStringBody() noexcept

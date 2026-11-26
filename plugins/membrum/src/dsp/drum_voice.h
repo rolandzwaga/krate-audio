@@ -32,7 +32,9 @@
 #include "click_layer.h"
 #include "exciter_bank.h"
 #include "exciter_type.h"
+#include "hit_seed.h"
 #include "noise_layer.h"
+#include "pad_config.h"
 #include "tone_shaper.h"
 #include "unnatural/unnatural_zone.h"
 #include "voice_common_params.h"
@@ -53,12 +55,14 @@
 
 namespace Membrum {
 
+
 /// Strike-normalisation output gains of one note: the primary body bank and
 /// the secondary (shell) bank. Measured by DrumVoice's probe; VoicePool keeps
 /// one per pad (StrikeNormTable) and supplies it at note-on.
 /// refEnergy (fix plan T4.14) is the same probe's reference for tension
-/// modulation: the body bank's maximum modal amplitude^2 during a
-/// full-velocity strike, 0 = not measured (String body, Feedback exciter).
+/// modulation: the largest modal amplitude^2 the body bank holds for 5 ms
+/// during a full-velocity strike (T2.23, MB-223), 0 = not measured (String
+/// body, Feedback exciter).
 struct StrikeNormGains
 {
     float body      = 1.0f;
@@ -184,16 +188,17 @@ public:
     /// Fix plan T4.14 (MB-222, MB-223): tension-modulation depth. The pitch
     /// factor is `min(sqrt(1 + knob * this * E_norm), kTensionPitchModMax)`,
     /// where E_norm is the bank's modal amplitude^2 (getModalAmplitudeSq)
-    /// divided by its maximum during the full-velocity strike probe of the
-    /// same configuration (strikeRefEnergy_), read on the control grid with no
-    /// follower. Sources: the quasistatic tension rise is linear in the
+    /// divided by the largest value it holds for 5 ms in the full-velocity
+    /// strike probe of the same configuration (strikeRefEnergy_; T2.23,
+    /// MB-223), read on the control grid with no follower. Sources: the
+    /// quasistatic tension rise is linear in the
     /// membrane energy (Marogna, Avanzini & Bank, "Energy based synthesis of
     /// tension modulation in membranes", DAFx-10, eq. 20), and an ideal
     /// membrane's mode frequency goes as sqrt(T) (f_mn = j_mn / (2 pi a)
     /// sqrt(T / sigma); Fletcher & Rossing, The Physics of Musical
     /// Instruments, 2nd ed., ch. 18), so f / f0 = sqrt(T / T0) = sqrt(1 + c E).
     /// The value is 2^(1.5 / 6) - 1: a full-knob, full-velocity strike glides
-    /// +1.5 semitones at the energy peak, the existing design target of ~1-2
+    /// +1.5 semitones at its held energy, the existing design target of ~1-2
     /// semitones (pinned by "Phase 8E: Tom tension modulation drifts pitch vs
     /// velocity", 1.0-2.5 semitones). No published value exists for a drum
     /// knob. Simplification: MAB eq. 20 predicts more glide for a looser or
@@ -303,6 +308,8 @@ private:
     {
         sampleRate_ = sampleRate;
         voiceId_    = voiceId;
+        ownHitCount_       = 0;
+        hasPendingHitSeed_ = false;
         // llround: at 48 kHz the product is an exact integer that the double
         // may land an ulp below.
         safetyNetSamples_ =
@@ -583,8 +590,27 @@ public:
     // Note control
     // ------------------------------------------------------------------
 
+    /// T2.23 (MB-025): one-shot noise seed for the next noteOn (VoicePool
+    /// passes hitNoiseSeed(pad, that pad's hit count)). Cleared by noteOn.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        pendingHitSeed_    = seed;
+        hasPendingHitSeed_ = true;
+    }
+
     void noteOn(float velocity) noexcept
     {
+        // T2.23 (MB-025): seed every noise source of this hit (exciter, String
+        // burst, noise layer, click layer) before anything triggers them, the
+        // strike-norm probe below included, so the probe leaves no residue on
+        // the note. A voice used on its own (no setHitSeed) counts its own
+        // hits, so it also varies per hit.
+        currentHitSeed_ = hasPendingHitSeed_
+            ? pendingHitSeed_
+            : hitNoiseSeed(kNumPads + static_cast<int>(voiceId_), ownHitCount_++);
+        hasPendingHitSeed_ = false;
+        applyHitSeed(currentHitSeed_);
+
         // FR-054: Material Morph override. When enabled, the voice uses the
         // morph's start value as the effective Material at note-on; the body
         // mapper is re-configured on the control grid from the morph envelope
@@ -1011,6 +1037,9 @@ public:
     void resetForStrikeProbe() noexcept
     {
         resetForKitSwitch();
+        // T2.23: the probe's noteOn always plays the probe voice's hit 0.
+        ownHitCount_       = 0;
+        hasPendingHitSeed_ = false;
         exciterBank_.restartAll();
         bodyBank_.getStringBody().restart(voiceId_);
     }
@@ -1768,6 +1797,13 @@ private:
     static constexpr float kProbeMaxSec        = 0.100f;
     static constexpr float kProbeMinExcitedSec = kProbeMaxSec;  // primary-body probe
 
+    // T2.23 (MB-223, user ruling 2026-11-26): the tension reference is the
+    // largest amplitude^2 the body holds for this long (probeStrikePeakExcited):
+    // an excitation transient that decays faster does not set it.
+    static constexpr float kTensionRefHoldSec = 0.005f;
+    // Upper bound on the hold in control reads (5 ms at 384 kHz is 60).
+    static constexpr int kTensionRefHoldMaxReads = 64;
+
     // Audit N-1: render a canonical strike through the (already mode-configured)
     // bank and return its raw peak. RT-safe: no allocation, the excitation is a
     // short raised-cosine generated per-sample, and the probe state is cleared
@@ -1833,18 +1869,22 @@ private:
     // exciterBank_ here applies the deferred exciter-type swap that noteOn()
     // performs a few lines later anyway; the swap only re-arms an alternative
     // ExciterBank::prepare already prepared, so it allocates nothing (MB-002),
-    // and both components are re-triggered for the audible note below --
-    // trigger() fully re-seeds/resets their state, so the probe leaves no
-    // residue on the note (bit-identity preserved). exciterType is passed only
-    // to key the cache; the live bank already holds the pending type.
+    // and both components are re-triggered for the audible note below. The
+    // probe strikes with the fixed probe seeds (strikeProbeSeed), so the gain
+    // depends on the configuration only, never on the hit; it then restores
+    // the note's own seed, and each trigger() re-seeds every noise source
+    // from it (T2.23, MB-025), so the probe leaves no residue on the note.
+    // exciterType picks the number of probe strikes (strikeProbeCount); the
+    // live bank already holds the pending type.
     // `probeVelocity` drives the exciter and the click layer: 1.0 for every
     // exciter whose spectrum does not follow velocity, the note's quantised
     // velocity for FMImpulse (T1.18, MB-260), so the probe excites the bank
     // with exactly the spectrum the note will.
     // T4.14: `refAmpSq` receives the tension driver's reference, the bank's
-    // maximum getModalAmplitudeSq() read on the voice's control grid (after
-    // every kControlGridSamples-th probe sample, where controlStep reads the
-    // note), divided by probeVelocity^2: the full-velocity reference, exact
+    // getModalAmplitudeSq() read on the voice's control grid (after every
+    // kControlGridSamples-th probe sample, where controlStep reads the note):
+    // the largest value it holds for kTensionRefHoldSec (T2.23, MB-223),
+    // divided by probeVelocity^2: the full-velocity reference, exact
     // for every exciter probed at 1.0 and, for FMImpulse (probed at the
     // note's velocity; its strike level is proportional to velocity), an
     // estimate that keeps E_norm ~ v^2.
@@ -1852,7 +1892,6 @@ private:
         Krate::DSP::ModalResonatorBank& bank, ExciterType exciterType,
         float probeVelocity, float& refAmpSq) noexcept
     {
-        (void)exciterType;
         const float sr = static_cast<float>(sampleRate_);
         // The full 100 ms: spans the NoiseBurst (up to ~15 ms) and the body's
         // resonant ring-up, including the slow beating ring-up of a large
@@ -1879,39 +1918,88 @@ private:
         // Reset first: a retrigger keeps exciter state the previous note left
         // (the Friction bow's energy and rosin-noise position), which moved the
         // probed peak by ~5 dB against a fresh voice (MB-021 test (b)).
-        exciterBank_.reset();
-        exciterBank_.trigger(probeVelocity);
-        clickLayer_.configure(clickLayerParams_);
-        clickLayer_.trigger(probeVelocity);
-
-        float peak     = 0.0f;
-        float maxAmpSq = 0.0f;
-        int lastMaxIndex = 0;
-        for (int i = 0; i < maxLen; ++i)
+        // T2.23 (MB-025, user ruling 2026-11-26): every hit plays its own
+        // noise, so one probe strike scored one noise draw (14 factory pads
+        // moved > 3 dB through it). The probe strikes once per fixed probe
+        // seed (strikeProbeSeed) and returns the mean peak and the mean
+        // tension reference: kStrikeProbeSeeds strikes, one for FMImpulse,
+        // which is probed per velocity step. The note's own seed is restored
+        // afterwards.
+        const int strikes = strikeProbeCount(exciterType, 1);
+        const int holdReads = std::clamp(
+            static_cast<int>(std::lround(kTensionRefHoldSec * sr / static_cast<float>(kControlGridSamples))),
+            1, kTensionRefHoldMaxReads);
+        float peakSum  = 0.0f;
+        float ampSqSum = 0.0f;
+        for (int k = 0; k < strikes; ++k)
         {
-            if (i >= minLen && i - lastMaxIndex >= quietLen)
-                break;
-            const float clickSample =
-                clickLayer_.processSample() * clickLayer_.standaloneGain();
-            // Open loop: the Feedback exciter gets 0 instead of the body's
-            // last output (T1.16). Closing the loop at the probe's unity bank
-            // gain is the saturation the normalisation removes, and the
-            // open-loop strike does not depend on Feedback Amount (it scales
-            // the zero feedback input). The other exciters ignore the arg.
-            const float exc = exciterBank_.process(0.0f) + clickSample * 0.5f;
-            const float a = std::abs(bank.processSampleNoSmooth(exc));
-            if (a > peak) {
-                peak = a;
-                lastMaxIndex = i;
+            applyHitSeed(strikeProbeSeed(k));
+            exciterBank_.reset();
+            exciterBank_.trigger(probeVelocity);
+            clickLayer_.configure(clickLayerParams_);
+            clickLayer_.trigger(probeVelocity);
+
+            float peak     = 0.0f;
+            float maxAmpSq = 0.0f;
+            // T2.23 (MB-223, user ruling 2026-11-26): the tension reference
+            // is the decaying energy, not the maximum read: the largest
+            // amplitude^2 the body holds for kTensionRefHoldSec (the minimum
+            // over the last holdReads control reads, maximised over the
+            // probe; a morphological opening of the read sequence). The
+            // maximum scored the excitation itself: a NoiseBurst's violet
+            // high-mode spike at about 1.3 ms, which varies 10x from seed to
+            // seed and is gone within a few milliseconds, made the free ring
+            // read a fraction of the reference (glide 0.46 st against the
+            // Mallet's 1.41). A ring that decays slowly reads nearly its
+            // maximum either way.
+            std::array<float, kTensionRefHoldMaxReads> holdRing{};
+            int holdCount = 0;
+            float heldAmpSq = 0.0f;
+            int lastMaxIndex = 0;
+            for (int i = 0; i < maxLen; ++i)
+            {
+                if (i >= minLen && i - lastMaxIndex >= quietLen)
+                    break;
+                const float clickSample =
+                    clickLayer_.processSample() * clickLayer_.standaloneGain();
+                // Open loop: the Feedback exciter gets 0 instead of the body's
+                // last output (T1.16). Closing the loop at the probe's unity
+                // bank gain is the saturation the normalisation removes, and
+                // the open-loop strike does not depend on Feedback Amount (it
+                // scales the zero feedback input). The other exciters ignore
+                // the arg.
+                const float exc = exciterBank_.process(0.0f) + clickSample * 0.5f;
+                const float a = std::abs(bank.processSampleNoSmooth(exc));
+                if (a > peak) {
+                    peak = a;
+                    lastMaxIndex = i;
+                }
+                if ((i + 1) % kControlGridSamples == 0)
+                {
+                    const float ampSq = bank.getModalAmplitudeSq();
+                    maxAmpSq = std::max(maxAmpSq, ampSq);
+                    holdRing[static_cast<std::size_t>(holdCount % holdReads)] = ampSq;
+                    ++holdCount;
+                    if (holdCount >= holdReads)
+                    {
+                        float held = ampSq;
+                        for (int r = 0; r < holdReads; ++r)
+                            held = std::min(held, holdRing[static_cast<std::size_t>(r)]);
+                        heldAmpSq = std::max(heldAmpSq, held);
+                    }
+                }
             }
-            if ((i + 1) % kControlGridSamples == 0)
-                maxAmpSq = std::max(maxAmpSq, bank.getModalAmplitudeSq());
+            peakSum  += peak;
+            ampSqSum += (heldAmpSq > 0.0f) ? heldAmpSq : maxAmpSq;
+            bank.reset();  // clear this strike's ring, keep configured modes
         }
-        refAmpSq = maxAmpSq / (probeVelocity * probeVelocity);
+        const float peak = peakSum / static_cast<float>(strikes);
+        refAmpSq = (ampSqSum / static_cast<float>(strikes)) / (probeVelocity * probeVelocity);
 
         // Leave the live components clean; noteOn() re-triggers both below.
         exciterBank_.reset();
         clickLayer_.reset();
+        applyHitSeed(currentHitSeed_);
 
         bank.reset();  // clear probe ring, keep configured modes
         bank.setOutputGain(prevGain);
@@ -2108,12 +2196,42 @@ private:
     // clip), so the peak scales with velocity. The noise burst sets most of
     // the peak and its peak varies from burst to burst (one strike read the
     // same pad 2-3 dB either side of the budget), so the probe strikes
-    // kStringProbeStrikes times and returns the mean peak. Allocation-free.
-    // The strikes advance the waveguide's noise generator by that many bursts
-    // (MB-025 owns noise seeding); the probe then leaves the string as this
-    // note's own noteOn leaves it: silenced and restruck at `noteVelocity`,
-    // at the seeded pitch-envelope start (`startPitchHz` > 0).
+    // strikeProbeCount times and returns the mean peak. Allocation-free.
+    // Strike k plays the noise of the fixed seed strikeProbeSeed(k) (T2.23,
+    // MB-025: every trigger re-seeds from the hit seed, so without a seed per
+    // strike the strikes would repeat one burst), so the gain depends on the
+    // configuration only. The probe then restores the note's seed and leaves
+    // the string as this note's own noteOn leaves it: silenced and restruck at
+    // `noteVelocity`, at the seeded pitch-envelope start (`startPitchHz` > 0).
     static constexpr int kStringProbeStrikes = 4;
+
+    // T2.23 (MB-025, user ruling 2026-11-26): the strike-norm probes score
+    // the mean over kStrikeProbeSeeds fixed noise seeds, for every exciter
+    // except FMImpulse, which keeps its own count (`fmImpulseCount`: 1 for a
+    // modal body, kStringProbeStrikes for the String): it is probed once per
+    // MIDI velocity step, and its only noise is the click layer.
+    static constexpr int kStrikeProbeSeeds = 8;
+    [[nodiscard]] static constexpr int strikeProbeCount(ExciterType exciter,
+                                                        int fmImpulseCount) noexcept
+    {
+        return strikeNormFollowsVelocity(exciter) ? fmImpulseCount : kStrikeProbeSeeds;
+    }
+    // Probe strike k's seed: hit k of the pad index past the last pad, the
+    // same seed whatever voice or hit runs the probe.
+    [[nodiscard]] static constexpr std::uint32_t strikeProbeSeed(int strike) noexcept
+    {
+        return hitNoiseSeed(kNumPads, static_cast<std::uint32_t>(strike));
+    }
+
+    // T2.23 (MB-025): hand one seed to every noise source of the voice; each
+    // trigger() after this re-seeds from it.
+    void applyHitSeed(std::uint32_t seed) noexcept
+    {
+        exciterBank_.setHitSeed(seed);
+        bodyBank_.setHitSeed(seed);
+        noiseLayer_.setHitSeed(seed);
+        clickLayer_.setHitSeed(seed);
+    }
     [[nodiscard]] float probeStringStrikePeak(Krate::DSP::ModalResonatorBank& bank,
                                               float probeVelocity, float startPitchHz,
                                               float noteVelocity) noexcept
@@ -2134,9 +2252,12 @@ private:
         };
 
         body.setOutputGain(1.0f);
+        const int strikes =
+            strikeProbeCount(exciterBank_.getPendingType(), kStringProbeStrikes);
         float peakSum = 0.0f;
-        for (int k = 0; k < kStringProbeStrikes; ++k)
+        for (int k = 0; k < strikes; ++k)
         {
+            applyHitSeed(strikeProbeSeed(k));
             strike(probeVelocity);
             exciterBank_.reset();
             exciterBank_.trigger(probeVelocity);
@@ -2165,8 +2286,9 @@ private:
         // Leave the live components clean; noteOn() re-triggers both below.
         exciterBank_.reset();
         clickLayer_.reset();
+        applyHitSeed(currentHitSeed_);
         strike(noteVelocity);
-        return peakSum / static_cast<float>(kStringProbeStrikes);
+        return peakSum / static_cast<float>(strikes);
     }
 
     // T2.11: output gain that trims the String body's measured strike peak to
@@ -2543,8 +2665,17 @@ private:
             // artefact MAB name for a filtered Tqs.
             if (tension)
             {
+                // T2.23 (MB-223): E_norm is bounded at 1, the energy a
+                // full-velocity strike holds for kTensionRefHoldSec. Energy
+                // above it is an excitation transient held for less than
+                // that (the reference is the largest value held that long);
+                // followed, a NoiseBurst's violet spike set the pitch to the
+                // cap during the burst, the raised modes took up more of the
+                // violet input and the ring came out about 2.4x as energetic,
+                // so the glide ran to the cap (median 3.01 st, Mallet 1.44).
                 tensionFactor = tensionNormalised
-                    ? std::min(std::sqrt(1.0f + tensionAmtEffective_ * (ampSq / strikeRefEnergy_)),
+                    ? std::min(std::sqrt(1.0f + tensionAmtEffective_
+                                                    * std::min(ampSq / strikeRefEnergy_, 1.0f)),
                                kTensionPitchModMax)
                     : std::min(1.0f + tensionAmtEffective_
                                           * (kTensionFallbackEnergyScale / kTensionRatioAtFullStrike)
@@ -2856,6 +2987,13 @@ private:
     // Voice identity
     std::uint32_t voiceId_    = 0;
     double        sampleRate_ = 0.0;
+
+    // T2.23 (MB-025): per-hit noise seed. pending = VoicePool's seed for the
+    // next noteOn; ownHitCount_ = hits of a voice used on its own.
+    std::uint32_t pendingHitSeed_    = 0;
+    bool          hasPendingHitSeed_ = false;
+    std::uint32_t ownHitCount_       = 0;
+    std::uint32_t currentHitSeed_    = 0;   // the seed of the note being played
 
     // State
     bool active_ = false;

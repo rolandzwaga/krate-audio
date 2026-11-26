@@ -114,10 +114,27 @@ public:
         pendingType_ = type;
     }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h). Every later
+    /// trigger() hands it to the selected exciter, after the type swap, so an
+    /// exciter the swap selects gets it too. FMImpulse has no noise source.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed;
+        hasHitSeed_ = true;
+    }
+
     void trigger(float velocity) noexcept
     {
         if (pendingType_ != currentType_)
             applyPendingSwap();
+        if (hasHitSeed_)
+        {
+            const std::uint32_t seed = hitSeed_;
+            dispatch([seed](auto& e) noexcept {
+                if constexpr (requires { e.setHitSeed(seed); })
+                    e.setHitSeed(seed);
+            });
+        }
         dispatch([velocity](auto& e) noexcept { e.trigger(velocity); });
     }
 
@@ -320,6 +337,8 @@ private:
     float        pendingContactStiffness_ = 1.0f;  // MB-249: neutral = unscaled contact
     float        pendingFMReferenceHz_  = 400.0f;  // T1.18: FMImpulse carrier reference
     std::uint32_t voiceId_    = 0;
+    std::uint32_t hitSeed_    = 0;      // T2.23: per-hit noise seed
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

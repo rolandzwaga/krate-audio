@@ -144,6 +144,14 @@ public:
         prevFeedbackVelocity_ = 0.0f;
     }
 
+    /// @brief Set the rosin-jitter noise generator's state (opt-in, per voice
+    /// or per hit). 0 maps to the default seed. reset() still restores the
+    /// default 12345, so a caller that never calls this keeps its stream.
+    void setNoiseSeed(uint32_t seed) noexcept
+    {
+        noiseState_ = seed != 0 ? seed : 12345u;
+    }
+
     // ===== Note Events =====
 
     /// @brief Trigger bow excitation from MIDI note-on.

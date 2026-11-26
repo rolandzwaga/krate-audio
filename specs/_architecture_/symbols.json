@@ -3817,7 +3817,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/true_peak_limiter.h",
-      "line": 55
+      "line": 56
     },
     {
       "name": "TubeBranch",

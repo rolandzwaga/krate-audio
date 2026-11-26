@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 using namespace Membrum;
@@ -62,14 +63,16 @@ struct Render
     std::vector<int> activeAfterBlock;
 };
 
-// One hit on pad 0 (no note-off), `seconds` long.
+// One hit on pad 0 (no note-off), `seconds` long. `hit` is the pad's hit
+// number: since T2.23 (MB-025) each hit plays its own strike noise.
 Render renderHit(BodyModelType body, float velocity, float feedbackAmount, double seconds,
-                 ExciterType exciter = ExciterType::Feedback)
+                 ExciterType exciter = ExciterType::Feedback, std::uint32_t hit = 0)
 {
     VoicePool pool;
     pool.prepare(kSR, kBlock);
     pool.setMaxPolyphony(1);
     configureBodyOnly(pool, exciter, body, feedbackAmount);
+    pool.setPadHitCountForTest(0, hit);
     pool.noteOn(36, velocity);
 
     const int total = static_cast<int>(seconds * kSR);
@@ -131,6 +134,27 @@ double retireTime(const Render& r)
     return static_cast<double>(r.out.size()) / kSR;
 }
 
+// T2.23 (MB-025, user ruling 2026-11-25): the Feedback strike noise differs
+// from hit to hit, and these bars sit inside that spread, so they are read on
+// kHits hits (hit numbers 0..kHits-1): levels as a power mean, times and crest
+// factors as a median.
+constexpr std::uint32_t kHits = 8;
+
+float powerMean(const std::vector<float>& v)
+{
+    double acc = 0.0;
+    for (float x : v) acc += static_cast<double>(x) * x;
+    return static_cast<float>(std::sqrt(acc / static_cast<double>(v.size())));
+}
+
+template <typename T>
+T median(std::vector<T> v)
+{
+    std::sort(v.begin(), v.end());
+    const std::size_t n = v.size();
+    return (n % 2 == 1) ? v[n / 2] : static_cast<T>((v[n / 2 - 1] + v[n / 2]) / 2);
+}
+
 const char* bodyName(BodyModelType b)
 {
     switch (b) {
@@ -161,12 +185,20 @@ TEST_CASE("Feedback exciter: voice stays under the body budget and off the clip 
     for (BodyModelType body : bodies) {
         float prevPeak = 0.0f;
         for (float v : velocities) {
-            const Render r = renderHit(body, v, /*amount*/ 0.5f, /*seconds*/ 1.5);
-            const auto a = static_cast<std::size_t>(0.2 * kSR);
-            const auto b = static_cast<std::size_t>(1.0 * kSR);
-            const float crest = Krate::DSP::TestUtils::SignalMetrics::calculateCrestFactorDb(
-                r.out.data() + a, b - a);
-            const float peak = peakOf(r.out);
+            // Crest: median of kHits hits; peak: their power mean (T2.23).
+            std::vector<float> crests;
+            std::vector<float> peaks;
+            for (std::uint32_t h = 0; h < kHits; ++h) {
+                const Render r = renderHit(body, v, /*amount*/ 0.5f, /*seconds*/ 1.5,
+                                           ExciterType::Feedback, h);
+                const auto a = static_cast<std::size_t>(0.2 * kSR);
+                const auto b = static_cast<std::size_t>(1.0 * kSR);
+                crests.push_back(Krate::DSP::TestUtils::SignalMetrics::calculateCrestFactorDb(
+                    r.out.data() + a, b - a));
+                peaks.push_back(peakOf(r.out));
+            }
+            const float crest = median(crests);
+            const float peak = powerMean(peaks);
             INFO(bodyName(body) << " v " << v << ": crest(0.2-1.0 s) " << crest
                  << " dB, peak " << peak << ", previous-velocity peak " << prevPeak);
             // (a) off the clip rail: a pinned square has a 0 dB crest.
@@ -187,17 +219,27 @@ TEST_CASE("Feedback exciter: Feedback Amount sets the sustain",
     const BodyModelType bodies[] = {BodyModelType::Membrane, BodyModelType::Plate};
     for (BodyModelType body : bodies) {
         // 8 s, so the -40 dB fall time of a long Plate tail is measured, not
-        // clipped at the end of the render.
-        const Render r0  = renderHit(body, 0.8f, 0.0f, 8.0);
-        const Render r05 = renderHit(body, 0.8f, 0.5f, 8.0);
-        const Render r1  = renderHit(body, 0.8f, 1.0f, 8.0);
+        // clipped at the end of the render. kHits hits per amount (T2.23):
+        // the RMS as their power mean, the fall time as their median.
+        std::vector<float> rms0s, rms1s;
+        std::vector<double> t0s, t05s, t1s;
+        for (std::uint32_t h = 0; h < kHits; ++h) {
+            const Render r0  = renderHit(body, 0.8f, 0.0f, 8.0, ExciterType::Feedback, h);
+            const Render r05 = renderHit(body, 0.8f, 0.5f, 8.0, ExciterType::Feedback, h);
+            const Render r1  = renderHit(body, 0.8f, 1.0f, 8.0, ExciterType::Feedback, h);
+            rms0s.push_back(rmsOver(r0.out, 0.2, 1.2));
+            rms1s.push_back(rmsOver(r1.out, 0.2, 1.2));
+            t0s.push_back(fall40dbTime(r0.out));
+            t05s.push_back(fall40dbTime(r05.out));
+            t1s.push_back(fall40dbTime(r1.out));
+        }
 
-        const float rms0 = rmsOver(r0.out, 0.2, 1.2);
-        const float rms1 = rmsOver(r1.out, 0.2, 1.2);
+        const float rms0 = powerMean(rms0s);
+        const float rms1 = powerMean(rms1s);
         const float diffDb = 20.0f * std::log10(std::max(rms1, 1e-12f) / std::max(rms0, 1e-12f));
-        const double t0  = fall40dbTime(r0.out);
-        const double t05 = fall40dbTime(r05.out);
-        const double t1  = fall40dbTime(r1.out);
+        const double t0  = median(t0s);
+        const double t05 = median(t05s);
+        const double t1  = median(t1s);
         INFO(bodyName(body) << ": RMS(0.2-1.2 s) amount 0 = " << rms0 << ", amount 1 = " << rms1
              << " (" << diffDb << " dB); -40 dB fall time 0 / 0.5 / 1 = "
              << t0 << " / " << t05 << " / " << t1 << " s");

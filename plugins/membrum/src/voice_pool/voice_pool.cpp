@@ -108,22 +108,17 @@ void VoicePool::prepare(double sampleRate, int maxBlockSize) noexcept
 
     // Prepare every main + shadow voice with voiceId = slot index. Main and
     // shadow slots at the same index share the same voiceId because the
-    // fast-release crossfade (beginFastRelease) exchanges their roles, and
-    // any voiceId-derived state (PRNG seeds, per-voice
-    // decorrelation) must be IDENTICAL across the two arrays so that a
-    // freshly-swapped voice behaves BIT-IDENTICALLY to a pristine voice at
-    // that slot (FR-124 bit-identity clause / T3.3.2(c)). If the two arrays
-    // held distinct voiceIds, a reused voice after steal/choke would
-    // produce sample-level differences from an isolated fresh-pool voice,
-    // violating the -120 dBFS noise-floor bit-identity requirement.
+    // fast-release crossfade (beginFastRelease) exchanges their roles, so a
+    // swapped-in voice carries the same voiceId-derived state (per-voice
+    // decorrelation) as the voice it replaces.
     //
-    // Shadow and main slots for the SAME index never render concurrently
-    // with the same state: at any moment either (a) the main slot is
-    // rendering and the shadow is idle-prepared, or (b) the shadow is
-    // fast-releasing the previous voice while the main slot renders the
-    // new note. Even in case (b) they are rendering DIFFERENT notes
-    // triggered at DIFFERENT times, so per-voice PRNG sequences diverge
-    // naturally; sharing the seed does not collapse them into lockstep.
+    // The noise of a hit does not depend on the slot: noteOn seeds every
+    // noise source of the voice from (pad, that pad's hit count) through
+    // DrumVoice::setHitSeed (T2.23, MB-025). Consecutive hits of a pad differ,
+    // two fresh pools fed the same events render bit-identically, and a
+    // stolen or choked voice renders what a pristine voice renders for the
+    // same pad and hit number. padHitCount_ restarts at 0 here.
+    padHitCount_.fill(0u);
     for (int i = 0; i < kMaxVoices; ++i)
     {
         const auto vid = static_cast<std::uint32_t>(i);
@@ -286,6 +281,10 @@ void VoicePool::noteOn(std::uint8_t midiNote, float velocity) noexcept
                     padIndex, padConfigs_[static_cast<std::size_t>(padIndex)], clampedVel);
                 mainVoice(slot).setSuppliedStrikeNormGains(g);
             }
+            // T2.23 (MB-025): the hit's noise seed depends on the pad and its
+            // hit count, never on the slot.
+            mainVoice(slot).setHitSeed(hitNoiseSeed(
+                padIndex, padHitCount_[static_cast<std::size_t>(padIndex)]++));
             mainVoice(slot).noteOn(clampedVel);
 
             // Bookkeeping: populate the per-slot metadata for later stealing

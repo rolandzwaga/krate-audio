@@ -46,6 +46,7 @@
 
 #include "dsp/default_kit.h"
 #include "dsp/drum_voice.h"
+#include "dsp/hit_seed.h"
 #include "dsp/pad_config.h"
 #include "dsp/pad_config_apply.h"
 #include "voice_pool/voice_pool.h"
@@ -54,6 +55,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -68,12 +70,15 @@ double toDb(double x)
 }
 
 // One DrumVoice at 48 kHz playing `cfg` at velocity 1: the absolute peak of
-// 300 ms.
-double voicePeakDb(const Membrum::PadConfig& cfg)
+// 300 ms. `hitSeed` (T2.23, MB-025), when non-zero, is the hit's noise seed;
+// 0 keeps the voice's own first hit.
+double voicePeakDb(const Membrum::PadConfig& cfg, std::uint32_t hitSeed = 0)
 {
     auto voice = std::make_unique<Membrum::DrumVoice>();
     voice->prepare(kSR, 0u);
     Membrum::applyPadConfigToVoice(*voice, cfg);
+    if (hitSeed != 0)
+        voice->setHitSeed(hitSeed);
     voice->noteOn(1.0f);
 
     const int total = static_cast<int>(0.3 * kSR);
@@ -169,9 +174,14 @@ TEST_CASE("Strike ceiling: a hot configuration stays at kBodyHeadroom x kStrikeC
 // voice peaked at 0.00047, -66.6 dBFS), so the reference configuration (the
 // default pad, its click included) strikes at the -6 dBFS budget with every
 // exciter, within the 1 dB the reference configuration is held to.
+// T2.23 (MB-025, user rulings 2026-11-25 and 2026-11-26): every hit plays its
+// own noise and the gain trims the mean probe peak over 8 noise seeds, so the
+// peak is read on pad 0's first kHits hits (hitNoiseSeed(0, h)) as their
+// power mean.
 TEST_CASE("Strike ceiling: every exciter strikes the reference configuration at the budget (MB-218)",
           "[membrum][drum_voice][level][MB218]")
 {
+    constexpr std::uint32_t kHits = 8;
     const double budgetDb = toDb(static_cast<double>(Membrum::DrumVoice::kBodyHeadroom));
     for (int e = 0; e < static_cast<int>(Membrum::ExciterType::kCount); ++e)
     {
@@ -180,8 +190,16 @@ TEST_CASE("Strike ceiling: every exciter strikes the reference configuration at 
         cfg.exciterType   = static_cast<Membrum::ExciterType>(e);
         cfg.level         = 1.0f;
         cfg.noiseLayerMix = 0.0f;
-        const double peak = voicePeakDb(cfg);
-        INFO("exciter " << e << " on the default Membrane pad: peak " << peak << " dBFS");
+        double powerSum = 0.0;
+        for (std::uint32_t h = 0; h < kHits; ++h)
+        {
+            const double peakDb = voicePeakDb(cfg, Membrum::hitNoiseSeed(0, h));
+            UNSCOPED_INFO("exciter " << e << ", hit " << h << ": peak " << peakDb << " dBFS");
+            powerSum += std::pow(10.0, peakDb / 10.0);
+        }
+        const double peak = 10.0 * std::log10(powerSum / kHits);
+        INFO("exciter " << e << " on the default Membrane pad: peak power mean of " << kHits
+                        << " hits " << peak << " dBFS");
         CHECK(std::abs(peak - budgetDb) <= 1.0);
     }
 }

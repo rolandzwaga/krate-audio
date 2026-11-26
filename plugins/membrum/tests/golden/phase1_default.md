@@ -17,3 +17,8 @@ and why the rendered audio moved.
   pad's noise layer (Pink, cutoff 0.5, resonance 0.2) plays at a slightly different level. Against
   the previous golden: total variation 25.5671 -> 25.5326 (worst metric 0.14 %), worst checkpoint
   6.5e-5.
+- 2026-11-26, T2.23 (MB-025): every noise source of a hit is seeded from (pad, that pad's hit count)
+  instead of the voice slot, so the default Impulse pad's strike jitter (hardness, contact time) and
+  its click and noise draw another realisation, and the strike normalisation is the mean over 8 fixed
+  probe seeds. Against the previous golden the fingerprint moved by 3.5 % (worst metric) and 0.0056
+  (worst checkpoint 3: 0.0765 against 0.0709).

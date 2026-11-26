@@ -222,6 +222,11 @@ public:
         reset();
     }
 
+    /// Re-seed only the RNG (the hardness / bounce jitter and the pulse
+    /// noise), keeping every other state. Opt-in: a caller that never calls it
+    /// keeps the stream prepare() seeded. Real-time safe.
+    void reseed(uint32_t seed) noexcept { rng_.seed(seed); }
+
     // =========================================================================
     // Triggering
     // =========================================================================

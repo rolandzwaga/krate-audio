@@ -92,8 +92,22 @@ struct NoiseBurstExciter
         contactMsCached_ = 2.0f + clamped * 13.0f;  // [2, 15] ms
     }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// re-seeds the noise from it. Without one the noise runs on across hits.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 0xB357u;
+        hasHitSeed_ = true;
+    }
+
     void trigger(float velocity) noexcept
     {
+        if (hasHitSeed_)
+        {
+            noise_.setSeed(hitSeed_);
+            noise_.reset();
+        }
+
         velocity = std::clamp(velocity, 0.0f, 1.0f);
 
         // Phase 7: honor the configured contact time and shorten slightly for
@@ -176,6 +190,8 @@ private:
     float  amplitude_        = 0.0f;
     float  contactMsCached_  = 8.5f;  // centre of [2, 15] ms range
     bool   active_           = false;
+    std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 0xB357
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

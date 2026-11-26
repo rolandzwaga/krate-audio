@@ -42,6 +42,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <vector>
 
 
@@ -80,12 +81,17 @@ public:
         osBufL_.assign(maxBlockSize_ * 4, 0.0f);
         osBufR_.assign(maxBlockSize_ * 4, 0.0f);
 
-        // G14-1 look-ahead (opt-in): the delay line, the required-gain window (N + 1) and the min window (N).
+        // G14-1 look-ahead (opt-in): the delay line, the required-gain window (R + 1) and the min window (R),
+        // R the gain ramp: N, or N - kInterpHalfTaps with the interpolating detector (MB-241).
         lookahead_ = lookaheadRequested_;
+        interpEngaged_ = interpRequested_ && lookahead_ >= 2 * kInterpHalfTaps;
+        ramp_ = interpEngaged_ ? lookahead_ - kInterpHalfTaps : lookahead_;
         laDelayL_.assign(lookahead_, 0.0f);
         laDelayR_.assign(lookahead_, 0.0f);
-        laReq_.assign(lookahead_ > 0 ? lookahead_ + 1 : 0, 1.0f);
-        laMin_.assign(lookahead_, 1.0f);
+        laReq_.assign(ramp_ > 0 ? ramp_ + 1 : 0, 1.0f);
+        laMin_.assign(ramp_, 1.0f);
+        if (interpEngaged_)
+            buildInterpolator();
 
         setCeilingDb(ceilingDb_);
         setReleaseMs(releaseMs_);
@@ -107,7 +113,13 @@ public:
         laPos_ = 0;
         laReqPos_ = 0;
         laMinPos_ = 0;
-        laMinSum_ = static_cast<double>(lookahead_);
+        laMinSum_ = static_cast<double>(ramp_);
+        histL_.fill(0.0f);
+        histR_.fill(0.0f);
+        histPos_ = 0;
+        lastPhaseL_ = 0.0f;
+        lastPhaseR_ = 0.0f;
+        prevIntervalPeak_ = 0.0f;
     }
 
     /// Profundum Phase 9 T029 (append-only, off by default). When enabled, the true-peak detector
@@ -137,6 +149,27 @@ public:
     }
     /// The look-ahead engaged by the last prepare() (0 when off).
     [[nodiscard]] std::size_t lookaheadSamples() const noexcept { return lookahead_; }
+
+    /// Membrum audit T2.23 (MB-241, append-only, off by default; look-ahead only). The IIR detector
+    /// (Economy, minimum phase) under-reads the inter-sample peak of a dense transient: on Membrum's
+    /// 16-pad downbeat the gain was set by the raw sample (2.1925) where the band-limited peak is 2.2066,
+    /// so that sample left at exactly the ceiling and the output's true peak read up to -0.88 dBTP against
+    /// the -1 dBTP ceiling. When enabled, the true peak is read instead by a linear-phase windowed-sinc
+    /// interpolator (2 x kInterpHalfTaps taps, Kaiser beta kInterpKaiserBeta, unity DC gain per phase)
+    /// evaluated at kInterpPhases phases per sample interval, the largest phase refined by a parabola
+    /// through its neighbours (Smith, "Spectral Audio Signal Processing", 2011, "Quadratic Interpolation of
+    /// Spectral Peaks", applied to the time-domain samples), with the raw samples folded in so tp >= |sample|
+    /// still holds. The interpolator needs kInterpHalfTaps samples after the interval it reads; that delay
+    /// comes out of the look-ahead, so the latency stays N and the gain ramps over N - kInterpHalfTaps
+    /// samples, every term of its mean still covering the delayed sample's own requirement (the bound is
+    /// exact as before). Engages at the next prepare() when N >= 2 x kInterpHalfTaps (otherwise the IIR
+    /// detector runs as before). Profundum, Seraphis and Vorago never call it and stay bit-identical.
+    static constexpr std::size_t kInterpHalfTaps = 8;
+    static constexpr std::size_t kInterpPhases = 8;
+    static constexpr double kInterpKaiserBeta = 7.0;
+    void setInterpolatingDetector(bool enabled) noexcept { interpRequested_ = enabled; }
+    /// True when the last prepare() engaged the interpolating detector.
+    [[nodiscard]] bool interpolatingDetector() const noexcept { return interpEngaged_; }
 
     void setCeilingDb(float db) noexcept
     {
@@ -180,7 +213,7 @@ private:
 
         // 4x oversample each channel for true-peak detection (zero added latency).
         // T029: with the halfband detector the interpolation runs per sample below.
-        if (!halfbandDetector_)
+        if (!halfbandDetector_ && !interpEngaged_)
         {
             osL_.upsample(left,  osBufL_.data(), n, 0);
             osR_.upsample(right, osBufR_.data(), n, 0);
@@ -198,8 +231,15 @@ private:
             // every voice to [-1, 1] and the coupling return is limited -- so no
             // NaN/Inf sanitisation is needed here; it would also be unreliable
             // under -ffast-math, where the compiler assumes finite values.)
-            float tp = std::max(std::fabs(inL), std::fabs(inR));
-            if (halfbandDetector_)
+            // MB-241: the interpolating detector reads the true peak of the
+            // sample kInterpHalfTaps back instead (its raw sample folded in).
+            float tp = interpEngaged_ ? interpolatedPeak(inL, inR)
+                                      : std::max(std::fabs(inL), std::fabs(inR));
+            if (interpEngaged_)
+            {
+                // tp is complete: the interpolator folds in the raw samples.
+            }
+            else if (halfbandDetector_)
             {
                 std::array<float, PolyphaseHalfbandOversampler::kMaxFactor> hb{};
                 hbL_.upsample(inL, hb.data());
@@ -224,30 +264,19 @@ private:
 
             if (lookahead_ > 0)
             {
-                // G14-1: running minimum of the required gain over the last N + 1 samples (this one
-                // included), then its mean over the last N samples; the gain follows that mean down and
-                // releases upward through the one-pole. Applied to the sample delayed by N.
-                laReq_[laReqPos_] = required;
-                laReqPos_ = (laReqPos_ + 1 == laReq_.size()) ? 0 : laReqPos_ + 1;
-                float m = 1.0f;
-                for (const float v : laReq_)
-                    m = std::min(m, v);
-                laMinSum_ += static_cast<double>(m) - static_cast<double>(laMin_[laMinPos_]);
-                laMin_[laMinPos_] = m;
-                laMinPos_ = (laMinPos_ + 1 == lookahead_) ? 0 : laMinPos_ + 1;
-                const float avg = static_cast<float>(laMinSum_ / static_cast<double>(lookahead_));
-                if (avg < currentGain_)
-                    currentGain_ = avg;
-                else
-                    currentGain_ += (avg - currentGain_) * releaseCoeff_;
-                currentGain_ = std::min(currentGain_, avg);
+                // G14-1: running minimum of the required gain over the last R + 1 samples (this one
+                // included), then its mean over the last R samples; the gain follows that mean down and
+                // releases upward through the one-pole. Applied to the sample delayed by N. R = N, or
+                // N - kInterpHalfTaps with the interpolating detector, whose requirement is that of the
+                // sample kInterpHalfTaps back: every term of the mean still covers the delayed sample.
+                const float g = lookaheadGain(required);
                 const float dl = laDelayL_[laPos_];
                 const float dr = laDelayR_[laPos_];
                 laDelayL_[laPos_] = inL;
                 laDelayR_[laPos_] = inR;
                 laPos_ = (laPos_ + 1 == lookahead_) ? 0 : laPos_ + 1;
-                left[i]  = std::clamp(dl * currentGain_, -ceilingLin_, ceilingLin_);
-                right[i] = std::clamp(dr * currentGain_, -ceilingLin_, ceilingLin_);
+                left[i]  = std::clamp(dl * g, -ceilingLin_, ceilingLin_);
+                right[i] = std::clamp(dr * g, -ceilingLin_, ceilingLin_);
                 continue;
             }
 
@@ -264,6 +293,152 @@ private:
             left[i]  = std::clamp(inL * currentGain_, -ceilingLin_, ceilingLin_);
             right[i] = std::clamp(inR * currentGain_, -ceilingLin_, ceilingLin_);
         }
+    }
+
+    /// G14-1 look-ahead gain for one input step: `required` enters the running-minimum window
+    /// (R + 1), the minimum enters the mean (R); the gain follows the mean down at once and up
+    /// through the one-pole release, never above the mean.
+    float lookaheadGain(float required) noexcept
+    {
+        laReq_[laReqPos_] = required;
+        laReqPos_ = (laReqPos_ + 1 == laReq_.size()) ? 0 : laReqPos_ + 1;
+        float m = 1.0f;
+        for (const float v : laReq_)
+            m = std::min(m, v);
+        laMinSum_ += static_cast<double>(m) - static_cast<double>(laMin_[laMinPos_]);
+        laMin_[laMinPos_] = m;
+        laMinPos_ = (laMinPos_ + 1 == ramp_) ? 0 : laMinPos_ + 1;
+        const float avg = static_cast<float>(laMinSum_ / static_cast<double>(ramp_));
+        if (avg < currentGain_)
+            currentGain_ = avg;
+        else
+            currentGain_ += (avg - currentGain_) * releaseCoeff_;
+        currentGain_ = std::min(currentGain_, avg);
+        return currentGain_;
+    }
+
+    // --- MB-241 interpolating detector --------------------------------------------------------
+    static constexpr std::size_t kInterpTaps = 2 * kInterpHalfTaps;
+    static constexpr std::size_t kInterpInner = kInterpPhases - 1;   // phases strictly inside an interval
+
+    /// Kaiser-windowed sinc taps for the phases p / kInterpPhases, p = 1 .. kInterpPhases - 1, of the
+    /// interval [j, j + 1], over the samples j - kInterpHalfTaps + 1 .. j + kInterpHalfTaps; each phase
+    /// normalised to unity DC gain. Also the largest per-phase sum of |tap| (the gate's bound).
+    void buildInterpolator() noexcept
+    {
+        constexpr double pi = std::numbers::pi;
+        auto besselI0 = [](double x) {
+            double sum = 1.0;
+            double term = 1.0;
+            for (int k = 1; k < 32; ++k)
+            {
+                const double h = x / (2.0 * static_cast<double>(k));
+                term *= h * h;
+                sum += term;
+            }
+            return sum;
+        };
+        const double half = static_cast<double>(kInterpHalfTaps);
+        const double i0Beta = besselI0(kInterpKaiserBeta);
+        interpAbsSumMax_ = 1.0f;
+        for (std::size_t p = 1; p <= kInterpInner; ++p)
+        {
+            const double frac = static_cast<double>(p) / static_cast<double>(kInterpPhases);
+            std::array<double, kInterpTaps> h{};
+            double sum = 0.0;
+            for (std::size_t t = 0; t < kInterpTaps; ++t)
+            {
+                // Distance from tap t (sample j - H + 1 + t) to the read point j + frac.
+                const double u = (half - 1.0 - static_cast<double>(t)) + frac;
+                const double r = u / half;
+                const double w = besselI0(kInterpKaiserBeta * std::sqrt(std::max(0.0, 1.0 - r * r))) / i0Beta;
+                const double s = std::sin(pi * u) / (pi * u);   // u is never 0 for an inner phase
+                h[t] = s * w;
+                sum += h[t];
+            }
+            double absSum = 0.0;
+            for (std::size_t t = 0; t < kInterpTaps; ++t)
+            {
+                const double v = h[t] / sum;
+                interpTaps_[(p - 1) * kInterpTaps + t] = static_cast<float>(v);
+                absSum += std::fabs(v);
+            }
+            interpAbsSumMax_ = std::max(interpAbsSumMax_, static_cast<float>(absSum));
+        }
+    }
+
+    /// Push one stereo input sample and return the true-peak estimate of the sample kInterpHalfTaps
+    /// back (j): the largest of |x_j| and the band-limited peaks of the intervals [j - 1, j] and
+    /// [j, j + 1], linked across L/R.
+    float interpolatedPeak(float inL, float inR) noexcept
+    {
+        histL_[histPos_] = inL;
+        histL_[histPos_ + kInterpTaps] = inL;
+        histR_[histPos_] = inR;
+        histR_[histPos_ + kInterpTaps] = inR;
+        histPos_ = (histPos_ + 1 == kInterpTaps) ? 0 : histPos_ + 1;
+        // The window, oldest first, is hist[histPos_ .. histPos_ + kInterpTaps - 1]: x_j sits at
+        // offset kInterpHalfTaps - 1 and x_{j+1} at kInterpHalfTaps.
+        const float pL = intervalPeak(&histL_[histPos_], lastPhaseL_);
+        const float pR = intervalPeak(&histR_[histPos_], lastPhaseR_);
+        const float interval = std::max(pL, pR);
+        const float tp = std::max(interval, prevIntervalPeak_);
+        prevIntervalPeak_ = interval;
+        return tp;
+    }
+
+    /// The peak of |x| over [j - 1 / (2 kInterpPhases), j + 1) for one channel: x_j and the inner
+    /// phases of [j, j + 1], the largest refined by a parabola through its neighbours (the left
+    /// neighbour of x_j is the last inner phase of [j - 1, j], carried in `lastPhase`). A window whose
+    /// band-limited values cannot reach the ceiling (max |x| x the largest tap |sum| <= ceiling) skips
+    /// all but the last phase: the limiter does not act there whatever the exact value.
+    float intervalPeak(const float* w, float& lastPhase) const noexcept
+    {
+        const float xj  = w[kInterpHalfTaps - 1];
+        const float xj1 = w[kInterpHalfTaps];
+        float windowMax = 0.0f;
+        for (std::size_t t = 0; t < kInterpTaps; ++t)
+            windowMax = std::max(windowMax, std::fabs(w[t]));
+
+        auto phase = [&](std::size_t p) {   // p = 1 .. kInterpInner
+            const float* h = &interpTaps_[(p - 1) * kInterpTaps];
+            float acc = 0.0f;
+            for (std::size_t t = 0; t < kInterpTaps; ++t)
+                acc += h[t] * w[t];
+            return std::fabs(acc);
+        };
+
+        const float left = lastPhase;
+        if (windowMax * interpAbsSumMax_ <= ceilingLin_)
+        {
+            lastPhase = phase(kInterpInner);
+            return std::fabs(xj);
+        }
+        // z[0] = |x(j - 1/P)|, z[1] = |x_j|, z[2 .. P] = inner phases, z[P + 1] = |x_{j+1}|.
+        std::array<float, kInterpPhases + 2> z{};
+        z[0] = left;
+        z[1] = std::fabs(xj);
+        for (std::size_t p = 1; p <= kInterpInner; ++p)
+            z[p + 1] = phase(p);
+        z[kInterpPhases + 1] = std::fabs(xj1);
+        lastPhase = z[kInterpPhases];
+
+        std::size_t k = 1;
+        for (std::size_t q = 2; q <= kInterpPhases; ++q)
+            if (z[q] > z[k])
+                k = q;
+        const float a = z[k - 1];
+        const float b = z[k];
+        const float c = z[k + 1];
+        // Refine only a local maximum: then the vertex lies within half a phase step of b and
+        // exceeds b by at most |a - c| / 8. A larger neighbour means the peak lies in the adjacent
+        // interval, whose own read refines it.
+        if (b < a || b < c)
+            return b;
+        const float denom = a - 2.0f * b + c;   // <= -|a - c|
+        if (denom < 0.0f)
+            return b - 0.125f * (a - c) * (a - c) / denom;
+        return b;
     }
 
     float sampleRate_   = 44100.0f;
@@ -290,6 +465,17 @@ private:
     std::vector<float> laMin_;                 // running minimum, last N samples
     std::size_t laPos_ = 0, laReqPos_ = 0, laMinPos_ = 0;
     double laMinSum_ = 0.0;
+    std::size_t ramp_ = 0;                     // gain ramp R: N, or N - kInterpHalfTaps (MB-241)
+
+    // MB-241 opt-in interpolating detector (fixed size, no allocation)
+    bool interpRequested_ = false;
+    bool interpEngaged_ = false;
+    std::array<float, kInterpInner * kInterpTaps> interpTaps_{};
+    float interpAbsSumMax_ = 1.0f;
+    std::array<float, 2 * kInterpTaps> histL_{}, histR_{};   // last kInterpTaps inputs, stored twice
+    std::size_t histPos_ = 0;
+    float lastPhaseL_ = 0.0f, lastPhaseR_ = 0.0f;   // last inner phase of the previous interval
+    float prevIntervalPeak_ = 0.0f;                 // the previous interval's peak, L/R linked
 
     float currentGain_ = 1.0f;
 };

@@ -22,6 +22,7 @@
 #include "dsp/bodies/membrane_mapper.h"
 #include "dsp/default_kit.h"
 #include "dsp/drum_voice.h"
+#include "dsp/hit_seed.h"
 #include "dsp/membrane_modes.h"
 #include "dsp/pad_config.h"
 #include "dsp/pad_config_apply.h"
@@ -35,6 +36,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -683,14 +685,21 @@ void setupGenericTom(Membrum::DrumVoice& v, Membrum::ExciterType exciter, float 
 // tension knob as configured over the same voice with the knob at 0, across
 // 200 ms in 256-sample blocks. Read for read, so a pad's pitch envelope (which
 // both renders share) cancels and only the tension factor remains.
+// `hitSeed` (T2.23, MB-025), when non-zero, is the hit's noise seed, given to
+// both renders; 0 keeps each voice's own first hit.
 template <typename Configure>
-float tensionGlideSemis(const Configure& configure, float velocity)
+float tensionGlideSemis(const Configure& configure, float velocity, std::uint32_t hitSeed = 0)
 {
     constexpr double kSr = 44100.0;
     auto on  = std::make_unique<Membrum::DrumVoice>();
     auto off = std::make_unique<Membrum::DrumVoice>();
     configure(*on, false);
     configure(*off, true);
+    if (hitSeed != 0)
+    {
+        on->setHitSeed(hitSeed);
+        off->setHitSeed(hitSeed);
+    }
     on->noteOn(velocity);
     off->noteOn(velocity);
     const Mode0Trace a = traceMode0(*on, 256, 0.2, kSr);
@@ -799,10 +808,26 @@ TEST_CASE("Phase 8E: equally loud strikes glide equally, and glide scales with s
             },
             1.0f);
     };
+    // T2.23 (MB-025, user ruling 2026-11-25): every hit plays its own noise, and
+    // a noise exciter's strike energy, so its glide, moves from hit to hit
+    // around the strike-norm probe's mean; the glide is the median of pad 0's
+    // first kHits hits (hitNoiseSeed(0, h)).
+    constexpr std::uint32_t kHits = 8;
+    auto tomGlideMedian = [&](ExciterType exciter) {
+        std::vector<float> g;
+        for (std::uint32_t h = 0; h < kHits; ++h)
+            g.push_back(tensionGlideSemis(
+                [exciter](DrumVoice& v, bool knobOff) {
+                    setupGenericTom(v, exciter, knobOff ? 0.0f : 1.0f, kSr);
+                },
+                1.0f, Membrum::hitNoiseSeed(0, h)));
+        std::sort(g.begin(), g.end());
+        return 0.5f * (g[(g.size() - 1) / 2] + g[g.size() / 2]);
+    };
 
     SECTION("(a) every exciter at full velocity glides like the Mallet")
     {
-        const float mallet = tomGlide(ExciterType::Mallet);
+        const float mallet = tomGlideMedian(ExciterType::Mallet);
         INFO("Mallet glide " << mallet << " st");
         REQUIRE(mallet > 0.0f);
         for (const auto [exciter, name] : {std::pair{ExciterType::Impulse, "Impulse"},
@@ -810,8 +835,9 @@ TEST_CASE("Phase 8E: equally loud strikes glide equally, and glide scales with s
                                            std::pair{ExciterType::FMImpulse, "FMImpulse"},
                                            std::pair{ExciterType::Clap, "Clap"}})
         {
-            const float g = tomGlide(exciter);
-            INFO(name << " glide " << g << " st, " << 100.0f * (g / mallet - 1.0f) << " % from Mallet");
+            const float g = tomGlideMedian(exciter);
+            INFO(name << " glide " << g << " st (median of " << kHits << " hits), "
+                      << 100.0f * (g / mallet - 1.0f) << " % from Mallet");
             CHECK(std::fabs(g / mallet - 1.0f) <= 0.30f);
         }
         // Sustained drives: no single strike peak to normalise against.

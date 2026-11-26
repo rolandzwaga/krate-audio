@@ -176,13 +176,25 @@ public:
     /// need to override color at a finer granularity than configure() allows.
     [[nodiscard]] Krate::DSP::NoiseOscillator& oscillator() noexcept { return noise_; }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// re-seeds the noise from it.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 1u;
+        hasHitSeed_ = true;
+    }
+
     /// Gate the envelope. Called once at noteOn after configure().
     ///
-    /// Also re-seeds the internal PRNG and resets the bandpass filter so a
-    /// reused voice (after steal/choke) produces a bit-identical output to a
-    /// pristine voice at the same slot (FR-124 bit-identity).
+    /// Also re-seeds the internal PRNG from the hit seed (the prepare() seed
+    /// when none was set) and resets the filter, so the layer depends only on
+    /// the seed: consecutive hits of a pad differ, and a reused voice (after
+    /// steal / choke) renders what a pristine voice renders for the same pad
+    /// and hit number (T2.23, MB-025).
     void trigger(float /*velocity*/) noexcept
     {
+        if (hasHitSeed_)
+            noise_.setSeed(hitSeed_);
         noise_.reset();
         filter_.reset();
         envelope_.reset();
@@ -512,6 +524,9 @@ private:
     float bloomEndHz_    = 0.0f;
     float bloomRiseCoef_ = 0.0f;
     float bloomFallCoef_ = 0.0f;
+
+    std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 1
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

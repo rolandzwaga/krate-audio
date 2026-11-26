@@ -211,6 +211,14 @@ public:
         return padConfigs_;
     }
 
+    /// T2.23 (MB-025), tests only: set a pad's hit count, so a test can give
+    /// two hits it compares the same noise seed (hitNoiseSeed(pad, count)).
+    void setPadHitCountForTest(int padIndex, std::uint32_t count) noexcept
+    {
+        if (padIndex >= 0 && padIndex < kNumPads)
+            padHitCount_[static_cast<std::size_t>(padIndex)] = count;
+    }
+
     // ------------------------------------------------------------------
     // Direct-forward helpers for Phase 2 param changes that live inside the
     // DrumVoice sub-components (ToneShaper / UnnaturalZone / MaterialMorph).
@@ -437,6 +445,10 @@ private:
     // structs, one per GM drum map pad. Replaces the Phase 3 SharedParams.
     // ------------------------------------------------------------------
     std::array<PadConfig, kNumPads> padConfigs_{};
+
+    // T2.23 (MB-025): hits per pad since prepare(); with the pad index it
+    // seeds every noise source of the hit (hitNoiseSeed, dsp/hit_seed.h).
+    std::array<std::uint32_t, kNumPads> padHitCount_{};
 
     // T1.6: per-pad strike-norm gains (probe voices live on the heap).
     StrikeNormTable strikeNorm_;

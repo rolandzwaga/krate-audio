@@ -95,17 +95,25 @@ public:
         contactMsCached_ = denormContactMs(p.contactMs);
     }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// re-seeds the noise from it.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 17u;
+        hasHitSeed_ = true;
+    }
+
     /// Fire the click. Re-triggerable (resets the burst counter).
     ///
-    /// Re-seeds the internal PRNG and resets the bandpass filter state so
-    /// every trigger produces a bit-identical noise burst for a given voice.
-    /// FR-124 bit-identity: a stolen/choked voice reused for a new note must
-    /// render sample-identical output to a pristine voice at the same slot;
-    /// without the reset the PRNG state from the previous note carries over
-    /// and the click's noise sequence diverges, which surfaces in the
-    /// steal/choke click-free tests as a ~0.47 cleaned-click residual.
+    /// Re-seeds the internal PRNG from the hit seed (the prepare() seed when
+    /// none was set) and resets the bandpass filter state, so the burst
+    /// depends only on the seed: consecutive hits of a pad differ, and a
+    /// stolen / choked voice renders what a pristine voice renders for the
+    /// same pad and hit number (T2.23, MB-025).
     void trigger(float velocity) noexcept
     {
+        if (hasHitSeed_)
+            noise_.setSeed(hitSeed_);
         noise_.reset();
         filter_.reset();
 
@@ -221,6 +229,8 @@ private:
     int   decaySamples_     = 0;
     float decayK_           = 1.0f;
     int   sampleIdx_        = 0;
+    std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 17
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

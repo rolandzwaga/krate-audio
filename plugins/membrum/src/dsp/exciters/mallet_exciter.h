@@ -90,6 +90,14 @@ struct MalletExciter
         core_.setContactStiffness(kRel);
     }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// re-seeds the ImpactExciter RNG from it. Without one the RNG runs on.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 0x1A7Cu;
+        hasHitSeed_ = true;
+    }
+
     void trigger(float velocity) noexcept
     {
         // FR-011: softer mallet character = lower hardness + darker SVF
@@ -111,6 +119,8 @@ struct MalletExciter
         // 0.5-2 ms small-metal class.
         const float t    = std::min(bodySizeHint_ / 0.5f, 1.0f);
         const float mass = 0.3f * t * t * t;
+        if (hasHitSeed_)
+            core_.reseed(hitSeed_);
         core_.trigger(velocity, hardness, mass, brightness, 0.0f, 0.0f);
     }
 
@@ -131,6 +141,8 @@ struct MalletExciter
 
 private:
     float bodySizeHint_ = 1.0f;  // D4: neutral -> legacy fixed mass 0.3
+    std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 0x1A7C
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

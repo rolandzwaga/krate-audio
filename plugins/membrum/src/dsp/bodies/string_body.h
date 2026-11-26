@@ -61,6 +61,10 @@ struct StringBody
     int quietRun_         = 0;
     int silentRunSamples_ = 960;
 
+    /// T2.23 (MB-025): setHitSeed() value ^ 0x5791 (the waveguide burst seed).
+    std::uint32_t hitSeed_    = 0;
+    bool          hasHitSeed_ = false;
+
     /// T2.11 (MB-212): scale of everything fed into the waveguide loop (the
     /// noteOn burst and the external excitation). WaveguideString writes a
     /// burst of RMS velocity x excitationGain_ (about 1.4 at 80 Hz, peaks near
@@ -174,11 +178,22 @@ struct StringBody
         quietRun_ = 0;
     }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next
+    /// configureForNoteOn() re-seeds the waveguide's burst RNG from it.
+    /// Without one the RNG runs on from the voice seed.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 0x5791u;
+        hasHitSeed_ = true;
+    }
+
     void configureForNoteOn(Krate::DSP::ModalResonatorBank& /*sharedBank*/,
                             const VoiceCommonParams& params,
                             float pitchHz) noexcept
     {
         const auto r = Bodies::StringMapper::map(params, pitchHz);
+        if (hasHitSeed_)
+            string_.prepareVoice(hitSeed_);
         // T4.3 (MB-210): with the pitch envelope active the note starts at
         // the envelope's start pitch (setNoteOnPitch), otherwise at the
         // mapper's f0.

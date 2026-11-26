@@ -58,8 +58,18 @@ struct ImpulseExciter
         core_.setContactStiffness(kRel);
     }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// re-seeds the ImpactExciter RNG from it. Without one the RNG runs on.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 0x1A7Cu;
+        hasHitSeed_ = true;
+    }
+
     void trigger(float velocity) noexcept
     {
+        if (hasHitSeed_)
+            core_.reseed(hitSeed_);
         const float hardness   = 0.3f + (0.8f - 0.3f) * velocity;
         const float brightness = 0.15f + (0.4f - 0.15f) * velocity;
         core_.trigger(velocity, hardness, 0.3f, brightness, 0.0f, 0.0f);
@@ -84,6 +94,10 @@ struct ImpulseExciter
     {
         return core_.isActive();
     }
+
+private:
+    std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 0x1A7C
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

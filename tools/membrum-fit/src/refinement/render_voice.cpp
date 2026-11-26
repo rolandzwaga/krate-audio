@@ -29,6 +29,9 @@ void RenderableMembrumVoice::prepare(double sampleRate, int blockSize) {
 void RenderableMembrumVoice::render(const Membrum::PadConfig& cfg, float velocity, std::span<float> out) {
     auto& v = impl_->voice;
     Membrum::applyPadConfigToVoice(v, cfg);
+    // T2.23 (MB-025): a voice varies its noise per hit; the fitter renders
+    // every candidate with one fixed seed so its renders stay reproducible.
+    v.setHitSeed(Membrum::hitNoiseSeed(0, 0u));
     v.noteOn(std::clamp(velocity, 0.0f, 1.0f));
     int remaining = static_cast<int>(out.size());
     int offset = 0;

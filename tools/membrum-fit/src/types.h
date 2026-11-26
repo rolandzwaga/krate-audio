@@ -14,6 +14,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -67,7 +68,7 @@ struct ModalDecomposition {
     float             totalRms    = 0.0f;
 };
 
-enum class ModalMethod {
+enum class ModalMethod : std::uint8_t {
     MatrixPencil,
     ESPRIT,
 };

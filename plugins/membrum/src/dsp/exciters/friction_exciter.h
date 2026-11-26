@@ -113,8 +113,19 @@ struct FrictionExciter
         bowEnvelope_.reset();
         bowEnvelope_.gate(true);
         sampleCounter_ = 0;
+        if (hasHitSeed_)
+            core_.setNoiseSeed(hitSeed_);
         core_.trigger(velocity);
         active_ = true;
+    }
+
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// seeds the bow's rosin-jitter noise from it. Without one the bow keeps
+    /// BowExciter's default stream.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 0xB0E5u;
+        hasHitSeed_ = true;
     }
 
     void release() noexcept
@@ -172,6 +183,8 @@ private:
     // Per-trigger output gain, velocity x cutoff / kMaxCutoffHz (T1.17).
     float  outputGain_         = 1.0f;
     bool   active_             = false;
+    std::uint32_t hitSeed_     = 0;      // T2.23: setHitSeed() value ^ 0xB0E5
+    bool   hasHitSeed_         = false;
 };
 
 } // namespace Membrum

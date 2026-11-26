@@ -434,34 +434,52 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // 0.001. The snare's bright noise layer rose: rms +35 % (0.0110 -> 0.0149),
 // peak +3.9 dB (0.207 -> 0.324), total variation 26.75 -> 53.89 (worst metric
 // error 1.01), checkpoints moved by up to 0.0033.
+// Re-captured after fix plan T2.23 (MB-025, user rulings 2026-11-25 and
+// 2026-11-26): every noise source of a hit is seeded from (pad, that pad's hit
+// count) instead of the voice slot, and the strike normalisation is the mean
+// over 8 fixed probe seeds, so both Impulse pads draw another strike jitter
+// (hardness, contact time) and another click / noise layer realisation. The
+// kick's peak rose 1.8 % (0.1634 -> 0.1664), rms 0.2 % (worst metric error
+// 0.018), checkpoints moved by up to 0.0013; the snare's peak fell 9.3 %
+// (0.3242 -> 0.2941), rms 2.0 %, total variation 3.6 % (worst metric error
+// 0.093), checkpoints moved by up to 0.049.
+// Re-captured again for the third T2.23 ruling (2026-11-26, MB-223): the
+// tension reference is the largest amplitude^2 the body holds for 5 ms (no
+// longer the peak read) and E_norm is bounded at 1, so both membranes glide a
+// little differently. The kick: rms -0.03 %, peak -0.11 % (0.16637 ->
+// 0.16619), total variation +0.09 % (worst metric error 0.0011), checkpoints
+// moved by up to 0.0077 (phase of the glide); the snare: rms -0.24 %, peak
+// -0.78 % (0.29413 -> 0.29183), worst metric error 0.0078, checkpoints by up
+// to 0.0025. The bus limiter's interpolating detector (MB-241) leaves both
+// renders bit-identical (both stay below the ceiling).
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
-    fp.rms = 0.0268764919;
-    fp.peak = 0.163374454;
-    fp.meanAbs = 0.0142219632;
-    fp.totalVariation = 5.42734221;
-    fp.checkpoints = {-4.52983234e-10f, -0.0176991839f, -0.0980024487f, 0.0897448361f,
-                      -0.0610059388f, 0.0357887894f, -0.00843233522f, -0.0113941766f,
-                      0.0216438081f, -0.0261902604f, 0.0239730477f, -0.0189928655f,
-                      0.0122935036f, -0.00565712294f, 0.000176749876f, 0.00374530489f,
-                      -0.00586580345f, 0.00644505629f, -0.00581417046f, 0.00443670247f,
-                      -0.00273940084f, 0.00107902975f, 0.000294170604f, -0.00124832941f,
-                      0.00175089948f, -0.00184994948f, 0.00164114137f, -0.00124129781f,
-                      0.000763896503f, -0.000302857341f, -7.63626085e-05f, 0.000338925049f};
+    fp.rms = 0.0269273663;
+    fp.peak = 0.16618745;
+    fp.meanAbs = 0.0143226612;
+    fp.totalVariation = 5.47248439;
+    fp.checkpoints = {-2.74754969e-10f, -0.0120915826f, -0.0986341536f, 0.0886973813f,
+                      -0.0576032959f, 0.0267756674f, -0.00140380743f, -0.0181650911f,
+                      0.0262024086f, -0.0283567123f, 0.0243751202f, -0.0178934224f,
+                      0.0104825869f, -0.00359168369f, -0.00168896059f, 0.00517142657f,
+                      -0.00674534356f, 0.00679007405f, -0.00572508993f, 0.00404781196f,
+                      -0.00219856179f, 0.000513249659f, 0.000788510195f, -0.00161350344f,
+                      0.00196532928f, -0.00192135095f, 0.00159730413f, -0.00112001877f,
+                      0.000604524161f, -0.000139734737f, -0.000217728273f, 0.000443327066f};
     return fp;
 }
 
 RenderFingerprint fixtureFingerprint38()
 {
     RenderFingerprint fp;
-    fp.rms = 0.0149164439;
-    fp.peak = 0.324193299;
-    fp.meanAbs = 0.00269103432;
-    fp.totalVariation = 53.8887716;
-    fp.checkpoints = {-2.69556804e-05f, 0.0126001006f, 0.0116230063f, -0.0026942445f,
-                      -0.00155099446f, -0.00029417788f, 6.3948326e-05f, -3.26293844e-06f,
-                      7.00491043e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    fp.rms = 0.014588641;
+    fp.peak = 0.29183042;
+    fp.meanAbs = 0.00261091541;
+    fp.totalVariation = 51.9536401;
+    fp.checkpoints = {-2.6722626e-05f, 0.0637347475f, 0.00107830286f, -0.00388280582f,
+                      -0.00157357135f, 0.000158080526f, 6.90639467e-07f, 1.72074556e-06f,
+                      9.46262801e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     return fp;

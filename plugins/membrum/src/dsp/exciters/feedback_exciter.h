@@ -240,8 +240,22 @@ struct FeedbackExciter
         }
     }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// re-seeds the strike noise from it. Without one the noise runs on.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 0xFEEDu;
+        hasHitSeed_ = true;
+    }
+
     void trigger(float velocity) noexcept
     {
+        if (hasHitSeed_)
+        {
+            seedNoise_.setSeed(hitSeed_);
+            seedNoise_.reset();
+        }
+
         velocity        = std::clamp(velocity, 0.0f, 1.0f);
         broadbandGain_  = broadbandGainFor(bodyLoopPeak_);
         bandpassGain_   = kLoopBandpassGain * (velocity + feedbackDrive_ * (1.0f - velocity));
@@ -428,6 +442,8 @@ private:
     int    pulseLen_                = 1;
     int    pulsePos_                = 1;
     bool   active_                  = false;
+    std::uint32_t hitSeed_          = 0;      // T2.23: setHitSeed() value ^ 0xFEED
+    bool   hasHitSeed_              = false;
 };
 
 } // namespace Membrum

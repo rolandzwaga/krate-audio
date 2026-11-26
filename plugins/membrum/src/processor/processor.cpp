@@ -1572,6 +1572,12 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     // latency and the aux buses are delayed by the same amount.
     const int lookahead = static_cast<int>(std::lround(1.0e-3 * sampleRate_));
     busLimiter_.setLookaheadSamples(static_cast<std::size_t>(lookahead));
+    // T2.23 (MB-241, user ruling 2026-11-26): the true peak is read by the
+    // limiter's linear-phase interpolating detector, inside the same 1 ms
+    // (latency unchanged). The IIR detector under-read the inter-sample peak
+    // of a dense downbeat: the gain was set by the raw sample, which then left
+    // at exactly the ceiling, and the output's true peak read up to -0.88 dBTP.
+    busLimiter_.setInterpolatingDetector(true);
     busLimiter_.prepare(sampleRate_, static_cast<std::size_t>(maxBlockSize_));
     busLimiter_.setCeilingDb(-1.0f);
     reportedLatency_.store(static_cast<int>(busLimiter_.lookaheadSamples()),

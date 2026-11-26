@@ -484,6 +484,11 @@ TEST_CASE("Kit switch: the first hit of the new kit is not ducked by the old kit
 
     hostLoad(*r.proc, studio);
     r.blocks(kNewHitBlock);
+    // T2.23 (MB-025): a hit's noise follows its pad's hit count, and pad 38
+    // was struck once in the old kit. Rewind the count so the new-kit hit
+    // plays the same noise as the fresh reference's first hit: the two then
+    // differ only by the limiter state this case measures.
+    r.proc->voicePoolForTest().setPadHitCountForTest(38 - 36, 0u);
     r.events.addNoteOn(38, 1.0f, kNewHitOffset);
     const std::size_t newHit = r.pos() + static_cast<std::size_t>(kNewHitOffset);
     r.blocks(static_cast<int>(kHitWindow) / kKsBlock + 2);

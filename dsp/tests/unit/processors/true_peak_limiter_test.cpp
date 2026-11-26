@@ -20,6 +20,7 @@
 #include <krate/dsp/primitives/oversampler.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <vector>
@@ -419,7 +420,8 @@ std::vector<float> hotKickBurst(int n)
 /// compressors.lib limiter_lad: gain fluctuations above about 15 Hz are heard as timbre). The window
 /// starts 80 ms in, where the 15 Hz smoother has settled from the attack step by more than 60 dB (from
 /// 50 ms on the reading changes by under 2 dB; at 30 ms the smoother's own attack error dominates).
-double gainRippleResidualDb()
+/// `interpolating`: Membrum's detector since T2.23 (MB-241).
+double gainRippleResidualDb(bool interpolating)
 {
     const int n = static_cast<int>(kRippleSr * 0.5);
     const std::vector<float> x = hotKickBurst(n);
@@ -427,6 +429,7 @@ double gainRippleResidualDb()
     std::vector<float> R(static_cast<std::size_t>(n), kGainProbe);
     TruePeakLimiter lim;
     lim.setLookaheadSamples(kRippleLookahead);
+    lim.setInterpolatingDetector(interpolating);
     lim.prepare(kRippleSr, 512);
     lim.setCeilingDb(-1.0f);
     REQUIRE(lim.lookaheadSamples() == kRippleLookahead);
@@ -467,8 +470,157 @@ double gainRippleResidualDb()
 TEST_CASE("TruePeakLimiter release hold removes in-cycle gain ripple on a hot kick (MB-242)",
           "[true_peak_limiter][gain_staging][MB242]")
 {
-    const double residual = gainRippleResidualDb();
+    const double residual = gainRippleResidualDb(false);
     INFO("residual y - x * g15 re output (1 ms look-ahead, fixed one-pole release, no hold): " << residual
                                                                                                 << " dB");
     CHECK(residual <= -40.0);
+    // T2.23 (MB-241): Membrum's bus limiter now runs the interpolating detector (ramp N - 8).
+    const double residualInterp = gainRippleResidualDb(true);
+    INFO("the same with the interpolating detector: " << residualInterp << " dB");
+    CHECK(residualInterp <= -40.0);
+}
+
+// -----------------------------------------------------------------------------
+// Membrum audit T2.23 (MB-241, user ruling 2026-11-26): the interpolating detector
+// -----------------------------------------------------------------------------
+// On Membrum's 16-pad downbeat the IIR detector read the raw sample as the true peak (2.1925 where the
+// band-limited peak is 2.2066), so that sample left at exactly the -1 dBTP ceiling and the output's true
+// peak read up to -0.88 dBTP. The opt-in interpolating detector reads the band-limited peak inside the same
+// look-ahead (latency N unchanged, gain ramp N - 8).
+
+namespace {
+constexpr double kInterpSr = 44100.0;
+constexpr std::size_t kInterpLookahead = 44;   // 1 ms at 44.1 kHz (Membrum's bus limiter)
+
+/// A dense, hot, decaying high-frequency transient over a 60 Hz kick: the material whose inter-sample
+/// peaks sit well above its samples. Peak about +6 dBFS.
+std::vector<float> denseHotTransient(int n)
+{
+    constexpr double kTwoPi = 2.0 * 3.141592653589793;
+    const std::array<double, 5> f{3100.0, 5730.0, 8270.0, 11930.0, 14210.0};
+    const std::array<double, 5> ph{0.3, 1.9, 4.1, 2.6, 5.3};
+    std::vector<float> x(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+    {
+        const double t = static_cast<double>(i) / kInterpSr;
+        double hf = 0.0;
+        for (std::size_t k = 0; k < f.size(); ++k)
+            hf += std::sin(kTwoPi * f[k] * t + ph[k]);
+        const double v = 0.9 * std::exp(-t / 0.04) * hf + 1.2 * std::exp(-t / 0.2) * std::sin(kTwoPi * 60.0 * t);
+        x[static_cast<std::size_t>(i)] = static_cast<float>(v);
+    }
+    return x;
+}
+
+/// Independent true-peak meter: 16x band-limited reconstruction by a 128-tap Hann-windowed sinc
+/// (not the limiter's 16-tap Kaiser interpolator), skipping `skip` leading samples.
+double sincTruePeak(const std::vector<float>& x, std::size_t skip)
+{
+    constexpr double kPi = 3.141592653589793;
+    constexpr int kHalf = 64;
+    constexpr int kOver = 16;
+    double best = 0.0;
+    const int n = static_cast<int>(x.size());
+    for (int j = static_cast<int>(skip); j + 1 < n; ++j)
+    {
+        for (int p = 0; p < kOver; ++p)
+        {
+            const double tt = static_cast<double>(j) + static_cast<double>(p) / kOver;
+            double acc = 0.0;
+            for (int k = j - kHalf + 1; k <= j + kHalf; ++k)
+            {
+                if (k < 0 || k >= n)
+                    continue;
+                const double u = tt - static_cast<double>(k);
+                const double s = (u == 0.0) ? 1.0 : std::sin(kPi * u) / (kPi * u);
+                const double w = 0.5 + 0.5 * std::cos(kPi * u / static_cast<double>(kHalf));
+                acc += static_cast<double>(x[static_cast<std::size_t>(k)]) * s * w;
+            }
+            best = std::max(best, std::fabs(acc));
+        }
+    }
+    return best;
+}
+
+struct InterpReading
+{
+    int pinned = 0;            ///< output samples within 1e-5 of the ceiling
+    float samplePeak = 0.0f;   ///< largest |output sample|
+    double truePeak = 0.0;     ///< sincTruePeak of the output
+};
+
+InterpReading runDenseTransient(bool interpolating, std::size_t lookahead)
+{
+    const int n = static_cast<int>(kInterpSr * 0.25);
+    const std::vector<float> in = denseHotTransient(n);
+    std::vector<float> L = in, R = in;
+    TruePeakLimiter lim;
+    lim.setLookaheadSamples(lookahead);
+    lim.setInterpolatingDetector(interpolating);
+    lim.prepare(kInterpSr, 256);
+    lim.setCeilingDb(-1.0f);
+    lim.processBlock(L.data(), R.data(), n);
+    const float ceil = lim.getCeilingLinear();
+    InterpReading r;
+    for (const float v : L)
+    {
+        r.samplePeak = std::max(r.samplePeak, std::fabs(v));
+        if (std::fabs(std::fabs(v) - ceil) < 1.0e-5f)
+            ++r.pinned;
+    }
+    r.truePeak = sincTruePeak(L, lookahead);
+    return r;
+}
+}  // namespace
+
+TEST_CASE("TruePeakLimiter interpolating detector reads the band-limited peak inside the look-ahead (MB-241)",
+          "[true_peak_limiter][gain_staging][MB241]")
+{
+    // Off by default; engages only with a look-ahead of at least 16 samples.
+    {
+        TruePeakLimiter def;
+        def.setLookaheadSamples(kInterpLookahead);
+        def.prepare(kInterpSr, 256);
+        CHECK_FALSE(def.interpolatingDetector());
+        TruePeakLimiter shortLa;
+        shortLa.setLookaheadSamples(15);
+        shortLa.setInterpolatingDetector(true);
+        shortLa.prepare(kInterpSr, 256);
+        CHECK_FALSE(shortLa.interpolatingDetector());
+        TruePeakLimiter on;
+        on.setLookaheadSamples(kInterpLookahead);
+        on.setInterpolatingDetector(true);
+        on.prepare(kInterpSr, 256);
+        CHECK(on.interpolatingDetector());
+        CHECK(on.lookaheadSamples() == kInterpLookahead);   // latency unchanged
+    }
+
+    const float ceil = std::pow(10.0f, -1.0f / 20.0f);
+    const InterpReading iir = runDenseTransient(false, kInterpLookahead);
+    const InterpReading interp = runDenseTransient(true, kInterpLookahead);
+    INFO("IIR detector: " << iir.pinned << " samples at the ceiling, true peak "
+                          << 20.0 * std::log10(iir.truePeak) << " dBTP; interpolating: " << interp.pinned
+                          << " at the ceiling, true peak " << 20.0 * std::log10(interp.truePeak)
+                          << " dBTP; ceiling -1 dBTP");
+    CHECK(interp.samplePeak <= ceil);                     // the sample-level bound stays exact
+    CHECK(interp.pinned == 0);                            // no sample left at the ceiling
+    CHECK(interp.truePeak <= ceil * 1.0023);              // true peak within 0.02 dB of the ceiling
+    CHECK(interp.truePeak < iir.truePeak);
+
+    // The delay is still N: quiet input passes bit for bit, N samples late.
+    {
+        const int n = 2048;
+        TruePeakLimiter lim;
+        lim.setLookaheadSamples(kInterpLookahead);
+        lim.setInterpolatingDetector(true);
+        lim.prepare(kInterpSr, 256);
+        std::vector<float> in(static_cast<std::size_t>(n));
+        for (int i = 0; i < n; ++i)
+            in[static_cast<std::size_t>(i)] =
+                0.25f * std::sin(2.0f * 3.14159265f * 9000.0f * static_cast<float>(i) / static_cast<float>(kInterpSr));
+        std::vector<float> L = in, R = in;
+        lim.processBlock(L.data(), R.data(), n);
+        for (std::size_t i = kInterpLookahead; i < static_cast<std::size_t>(n); ++i)
+            REQUIRE(L[i] == in[i - kInterpLookahead]);
+    }
 }

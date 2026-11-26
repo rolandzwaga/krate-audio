@@ -98,7 +98,7 @@ struct SlotHistoryRig
 struct Ev
 {
     int      at    = 0;
-    int      kind  = 0;  // 0 note-on, 1 note-off, 2 parameter
+    int      kind  = 0;  // 0 note-on, 1 note-off, 2 parameter, 3 pad hit count
     int      pitch = 0;
     ParamID  id    = 0;
     double   value = 0.0;
@@ -109,6 +109,14 @@ Ev noteOffAt(int at, int pitch) { Ev e; e.at = at; e.kind = 1; e.pitch = pitch; 
 Ev paramAt(int at, int id, double v)
 {
     Ev e; e.at = at; e.kind = 2; e.id = static_cast<ParamID>(id); e.value = v; return e;
+}
+// T2.23 (MB-025): every hit draws its noise from (pad, that pad's hit count).
+// Rewinding the count gives a later hit the noise of an earlier one, so a
+// fresh / warm comparison measures slot history, not per-hit noise. Applied
+// before the block that contains `at` is processed.
+Ev hitCountAt(int at, int pitch, int count)
+{
+    Ev e; e.at = at; e.kind = 3; e.pitch = pitch; e.value = count; return e;
 }
 
 struct Render
@@ -142,9 +150,13 @@ Render render(SlotHistoryRig& rig, const std::vector<Ev>& evs, int numSamples)
             {
                 rig.events.addNoteOff(static_cast<int16>(e.pitch), off);
             }
-            else
+            else if (e.kind == 2)
             {
                 rig.params.addChange(e.id, e.value);
+            }
+            else
+            {
+                pool.setPadHitCountForTest(e.pitch - 36, static_cast<std::uint32_t>(e.value));
             }
             ++next;
         }
@@ -248,11 +260,25 @@ double hiBandDb(const std::vector<float>& x, int start, int len)
 // 2 kHz scatters by a couple of dB from hit to hit even on identical slots.
 // Ruling (user, 2026-11-24): compare the power mean of 4 hits on 4 fresh slots
 // (Oldest stealing, 4 voices) against the same 4 slots warm; bars unchanged.
-void checkHatFreshAgainstWarm()
+// T2.23 (MB-025, user ruling 2026-11-25): the hi50 bar is read on the power
+// mean of 8 hits, two passes of 4 fresh slots against the same 4 warm, the
+// second pass playing the pad's hits 4-7. In each pass the warm hits rewind the
+// pad's hit count, so warm hit h replays fresh hit h's noise.
+struct HatFreshWarmPass
 {
-    constexpr int kNote = 42;
-    constexpr int kHits = 4;
-    const int     pad   = kNote - 36;
+    double hiFresh  = 0.0;  // summed hi50 power of the pass's fresh hits
+    double hiWarm   = 0.0;  // ... and of the same slots warm
+    double rmsFresh = 0.0;  // rms500 of the pass's first fresh hit, dBFS
+    double rmsWarm  = 0.0;  // ... and of the same slot warm
+};
+
+constexpr int kHatNote        = 42;
+constexpr int kHatSlotsPerPass = 4;
+
+HatFreshWarmPass hatFreshWarmPass(int firstHit, bool replay)
+{
+    constexpr int kHits = kHatSlotsPerPass;
+    const int     pad   = kHatNote - 36;
     SlotHistoryRig rig;
     std::vector<Ev> evs;
     evs.push_back(paramAt(0, Membrum::kMaxPolyphonyId, 0.0));   // 4 voices
@@ -260,10 +286,14 @@ void checkHatFreshAgainstWarm()
     evs.push_back(paramAt(0, Membrum::padParamId(pad, Membrum::kPadTSFilterType), 0.0));
     evs.push_back(paramAt(0, Membrum::padParamId(pad, Membrum::kPadTSFilterCutoff), 0.4));
     evs.push_back(paramAt(0, Membrum::padParamId(pad, Membrum::kPadTSFilterEnvAmount), 0.5));
+    evs.push_back(hitCountAt(0, kHatNote, firstHit));
     for (int h = 0; h < 2 * kHits; ++h)
     {
-        evs.push_back(noteOnAt(h * kSec, kNote));
-        evs.push_back(noteOffAt(h * kSec + kOff, kNote));
+        // Warm hit h replays fresh hit h's noise (T2.23).
+        if (replay && h == kHits)
+            evs.push_back(hitCountAt(h * kSec, kHatNote, firstHit));
+        evs.push_back(noteOnAt(h * kSec, kHatNote));
+        evs.push_back(noteOffAt(h * kSec + kOff, kHatNote));
     }
     const Render r = render(rig, evs, 2 * kHits * kSec);
 
@@ -272,7 +302,7 @@ void checkHatFreshAgainstWarm()
     {
         const auto fresh = static_cast<std::size_t>(h);
         const auto warm  = static_cast<std::size_t>(h + kHits);
-        INFO("hit " << h << ": fresh slot " << r.hitSlot[fresh] << ", warm slot "
+        INFO("hit " << firstHit + h << ": fresh slot " << r.hitSlot[fresh] << ", warm slot "
                     << r.hitSlot[warm]);
         REQUIRE(r.hitSlot[fresh] >= 0);
         for (int g = 0; g < h; ++g)
@@ -282,23 +312,40 @@ void checkHatFreshAgainstWarm()
 
     const int n500 = kSec / 2;
     const int n50  = kSec / 20;
+    HatFreshWarmPass p;
+    p.rmsFresh = rmsDb(r.mono, 0, n500);
+    p.rmsWarm  = rmsDb(r.mono, kHits * kSec, n500);
+    for (int h = 0; h < kHits; ++h)
+    {
+        p.hiFresh += hiBandPower(r.mono, h * kSec, n50);
+        p.hiWarm += hiBandPower(r.mono, (h + kHits) * kSec, n50);
+    }
+    return p;
+}
+
+void checkHatFreshAgainstWarm()
+{
+    constexpr int kPasses = 2;
+    constexpr int kHits   = kPasses * kHatSlotsPerPass;
+    double hiFresh = 0.0;
+    double hiWarm  = 0.0;
+    HatFreshWarmPass first;
+    for (int pass = 0; pass < kPasses; ++pass)
+    {
+        const HatFreshWarmPass p = hatFreshWarmPass(pass * kHatSlotsPerPass, /*replay*/ true);
+        if (pass == 0)
+            first = p;
+        hiFresh += p.hiFresh;
+        hiWarm += p.hiWarm;
+    }
 
     // rms500: the plan's single pair, the first fresh slot against itself warm.
     // (The other slots' single hits scatter by up to ~2.5 dB among the FRESH
     // hits alone, which share one history: per-hit noise, not slot history.)
-    const double rmsFresh = rmsDb(r.mono, 0, n500);
-    const double rmsWarm  = rmsDb(r.mono, kHits * kSec, n500);
-    INFO("slot " << r.hitSlot[0] << ": rms500 fresh " << rmsFresh << " / warm " << rmsWarm
-                 << " dBFS");
-    CHECK(std::abs(rmsFresh - rmsWarm) <= 1.0);
+    INFO("rms500 of the first slot: fresh " << first.rmsFresh << " / warm " << first.rmsWarm
+                                            << " dBFS");
+    CHECK(std::abs(first.rmsFresh - first.rmsWarm) <= 1.0);
 
-    double hiFresh = 0.0;
-    double hiWarm  = 0.0;
-    for (int h = 0; h < kHits; ++h)
-    {
-        hiFresh += hiBandPower(r.mono, h * kSec, n50);
-        hiWarm += hiBandPower(r.mono, (h + kHits) * kSec, n50);
-    }
     const double hiFreshDb = powerDb(hiFresh / kHits);
     const double hiWarmDb  = powerDb(hiWarm / kHits);
     INFO("note 42: hi50 power mean of " << kHits << " hits, fresh " << hiFreshDb
@@ -319,6 +366,7 @@ void checkFreshAgainstWarm(int note)
     evs.push_back(paramAt(0, Membrum::padParamId(pad, Membrum::kPadTSFilterEnvAmount), 0.5));
     evs.push_back(noteOnAt(0, note));
     evs.push_back(noteOffAt(kOff, note));
+    evs.push_back(hitCountAt(kSec, note, 0));  // hit 2 replays hit 1's noise (T2.23)
     evs.push_back(noteOnAt(kSec, note));
     evs.push_back(noteOffAt(kSec + kOff, note));
     const Render r = render(rig, evs, 2 * kSec);
@@ -365,7 +413,7 @@ float cutoffNormFor(double hz)
 TEST_CASE("Tone-shaper filter sounds the same on a fresh and a warm voice slot",
           "[processor][tone_shaper][filter]")
 {
-    SECTION("pad 42 (default-kit hat), LP 317 Hz, 4 fresh slots against the same 4 warm")
+    SECTION("pad 42 (default-kit hat), LP 317 Hz, 4 fresh slots against the same 4 warm, 8 hits")
     {
         checkHatFreshAgainstWarm();
     }
@@ -393,10 +441,13 @@ TEST_CASE("Tone-shaper filter sounds the same on a fresh and a warm voice slot",
         evs.push_back(paramAt(0, Membrum::kVoiceStealingId, 1.0));
         evs.push_back(noteOnAt(0, 36));
         evs.push_back(noteOffAt(kOff, 36));
+        // Every pad-36 hit replays the first one's noise (T2.23).
+        evs.push_back(hitCountAt(kGap, 36, 0));
         evs.push_back(noteOnAt(kGap, 36));
         evs.push_back(noteOffAt(kGap + kOff, 36));
         evs.push_back(noteOnAt(2 * kGap, 37));
         evs.push_back(noteOffAt(2 * kGap + kOff, 37));
+        evs.push_back(hitCountAt(3 * kGap, 36, 0));
         evs.push_back(noteOnAt(3 * kGap, 36));
         evs.push_back(noteOffAt(3 * kGap + kOff, 36));
         const Render r = render(rig, evs, 4 * kGap);
