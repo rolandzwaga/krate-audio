@@ -164,6 +164,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
 | T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
 | T4.20, T4.24 | New model features from PLAUSIBLE findings (two-mass head and shell, plate and cymbal pitch glide). Build them? | None: ask after the verification test. | (2026-11-27, pre-authorized recommendations; both verified CONFIRMED by lane B) T4.20: build; new per-pad Head Coupling (offset 69, default 0); beating bar = 0.87 s trough-to-trough spacing. T4.24: Part A' (3 st Plate / NoiseBody depth; 7 Modular West Coast Plate pads change; Tension knob undimmed for Plate / NoiseBody); Part B declined; MB-215 ruled out, documented by T6.10. Both build after lane A's phase-4 drum_voice.h queue. |
+| T4.28 | (verify stop, lane B) MB-276 CONFIRMED: magic-circle 1/cos inflation and (new) the Hertz contact noise's fixed per-sample variance; strike normalisation refuted; kits at 96 kHz median 1.01 dB band distance, 71 pads over 2 dB. | - | (2026-11-27, pre-authorized recommendations) Q1 (a): 48k-referenced corrections, the bank factor behind an opt-in setter Membrum enables (modes below 23.52 kHz only), contact noise x sqrt(fs/48k) in the Hertz branch; 48 kHz and every other plugin bit-identical. Q2 (a): 0.5 dB on bank / exciter cases and on voice bands within 30 dB of the loudest; the default voice's 62.5 / 250 Hz residual fixed inside T4.28. Q3: the remaining kit-level 96 kHz dependence becomes new task T4.39. |
 | T4.25 | Strike normalisation as a ceiling changes the level of every pad. Adopt it? | None: ask. Without a ruling the normalisation stays and only the comments change. | Adopt the ceiling (2026-11-25): strike position, size and damping move the level as the T4.25 cases require; every pad's level change is restored per pad in the phase-5 retune (not by undoing the ceiling). No stop before step 2. |
 | T4.26 | One millisecond of limiter look-ahead adds reported latency and delays the aux buses to match. Accept? | None: ask. | Accept (2026-11-25): 1 ms look-ahead on Membrum's bus limiter, latency reported, aux buses delayed to match; the shared limiter's look-ahead stays opt-in so Profundum, Seraphis and Vorago are unchanged. |
 | T5.3, T5.4, T5.5 | Each finding offers "implement" or "relabel / document". Which? | None: ask. | (2026-11-25) T5.3: 2a, implement the compression below 1.0. T5.4: 2B, keep absolute Hz and show it (Size knobs dimmed, never disabled, "Size (decay)"), defaults 160 / 50 Hz. T5.5: (a), implement live edits for the seven fields, Level smoothed. No stop before step 2. |
@@ -5116,6 +5117,30 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 
 **Estimate:** 240 min
 
+**Ruling (user, 2026-11-27, pre-authorized: the user went to bed and said to take lane B's recommendations; evidence
+f:/tmp/membrum-fix-laneb/T4.28/, verification test backed up in f:/tmp/membrum-fix-laneb/T4.28/wip/):** MB-276 is
+CONFIRMED on lane B HEAD 25ebfd38 (default voice at 96 kHz vs 48 kHz: -0.51 +0.15 -1.04 -0.07 -0.83 -2.78 -3.44 -3.75 dB
+per octave band from 62.5 Hz; kits at 96 kHz: median band distance 1.01 dB, 71 of 459 pads over 2 dB; at 44.1 kHz
+median 0.35 dB). Attribution: (a) the magic circle's 1/cos(pi f/fs) inflation CONFIRMED (16 kHz mode +1.57 / -4.84 dB
+at 44.1 / 96 kHz; within 0.07 dB once multiplied by cos(pi f/fs)); (b) NEW: ImpactExciter's Hertz contact noise has a
+fixed per-sample variance (2-16 kHz bands -3.4 to -3.6 dB at 96 kHz); (c) transient emphasis <= 0.1 dB, negligible;
+(d) the strike normalisation REFUTED on this branch (gain x fs within 0.05-0.28 dB).
+- Q1 (a): correct (a) and (b) referenced to 48 kHz, as T2.13's calibration (each factor exactly 1 at 48 kHz by a
+  branch). The bank factor cos(pi f/fs) / cos(pi f/48k) goes behind a new OPT-IN setter on ModalResonatorBank that
+  Membrum enables; it applies only to modes below 48 kHz's 23.52 kHz guard (above it cos(pi f/48k) -> 0: the first
+  A/B read +19.7 dB on Modular West Coast 39). The contact noise is multiplied by sqrt(fs/48k) in ImpactExciter's
+  Hertz branch only. No transient-emphasis change. 48 kHz kits and every other consumer (Innexus, ContinuousBody in
+  Seraphis / Vorago / dsp systems and effects; Innexus uses the Legacy contact model) stay bit-identical; gate every
+  consumer header-consumers.js names.
+- Q2 (a): the bank and exciter cases are judged at 0.5 dB; the voice at 0.5 dB on bands within 30 dB of the pad's
+  loudest band (32-hit power mean); the default voice's unattributed 96 kHz residual (-0.5 dB at 62.5 Hz, -1.0 dB at
+  250 Hz, hit-to-hit spread 0.6-0.7 dB) is investigated and fixed inside T4.28.
+- Q3: the kit-level 96 kHz dependence beyond these sources (after (a) + (b): median 0.99 dB, 62 pads over 2 dB,
+  worst the closed hats on note 42 of Experimental FX, 909, 808 and Acoustic Studio, and Glass Bell Garden 64) is a
+  new finding and task, T4.39.
+- Timing (lane B): builds after T8.6. The fix touches dsp/include (modal_resonator_bank.h, impact_exciter.h) and one
+  Membrum enabling call; if that call lands in a file of lane A's open drum_voice.h queue, it waits for that queue.
+
 **What is wrong today** (T2.21 logs `f:/tmp/membrum-fix/T2.21/diag1.log`, `diag3.log`; each value is the 44.1 kHz octave-band level minus the 96 kHz one):
 - No pitch envelope, no retune: +0.49, -0.20, -1.77, +1.55, -0.61, +0.68, +0.92, +4.11 dB.
 - Pitch held at 2000 Hz: -6.61, -7.68, -9.59, -6.41, -3.98, -9.35, +0.52, +8.15 dB. Held at 100 Hz: +0.91 .. +2.92 dB.
@@ -5328,6 +5353,27 @@ t84-diag-rows.txt):
    moves more than these configurations' pads, or a row cannot reach 1.0 without a new law, stop with the table.
 3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy.
 4. **Acceptance.** All 7 rows of T8.4's SC-005 case read > 1.0; kit table to the phase-end review.
+
+### T4.39 — Factory pads sound the same at 96 kHz beyond the modal bank and the contact noise
+
+**Findings:** raised by T4.28's verification (user ruling 2026-11-27, pre-authorized, Q3; recorded under T4.28).
+**Flags:** PRESET-IMPACT, VERIFY-FIRST, possibly CROSS-PLUGIN (depends on the stage found).
+**Prerequisites:** T4.28. Owner: lane B unless reassigned.
+
+After T4.28's two corrections, the factory kits at 96 kHz still read a median octave-band distance of 0.99 dB against
+48 kHz, with 62 of 459 pads over 2 dB and 130 with a band more than 3 dB off (the 48 kHz hit-to-hit floor: median
+0.57 dB, 28 pads over 2 dB). Worst: the closed hats on note 42 of Experimental FX Kit, 909 Drum Machine, 808 Electronic
+Kit and Acoustic Studio Kit, and Glass Bell Garden 64 (T4.28 evidence f:/tmp/membrum-fix-laneb/T4.28/kit/).
+
+1. **Verify.** Attribute the remaining dependence per stage (noise layer, click layer, NoiseBody cloud, tone shaper,
+   coupling, limiter) on the worst pads, by A/B with each stage bypassed at 48 and 96 kHz. Keep a red kit-level case
+   (band distance per pad against the 48 kHz hit-to-hit floor) in the tree.
+2. **Fix.** Correct each stage found, referenced to 48 kHz (48 kHz bit-identical). A stage in shared dsp/include goes
+   behind an opt-in like T4.28's. If a stage needs a model change, stop with the table.
+3. **Build and gate.** Standard build, scoped and full membrum gates, every consumer of a changed shared header,
+   pluginval, clang-tidy.
+4. **Acceptance.** Kit band distance at 96 kHz within the 48 kHz hit-to-hit floor's distribution (median <= 0.6 dB,
+   no pad more than 1 dB above its own 48 kHz floor); 44.1 kHz no worse than today; kit table to the phase-end review.
 
 ## Phase 5 — Dead and weak parameters, then kit data
 
