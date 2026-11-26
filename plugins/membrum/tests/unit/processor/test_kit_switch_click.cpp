@@ -400,8 +400,8 @@ TEST_CASE("Kit switch: the coupling tail fades instead of being cut", "[kit_swit
             r.hitEight();
             r.blocks(kKsSwitchBlock);
             // The coupling return really rings at the switch.
-            REQUIRE_FALSE(r.proc->couplingEngineForTest().isBypassed());
-            REQUIRE(r.proc->couplingEngineForTest().getActiveResonatorCount() > 0);
+            REQUIRE_FALSE(r.proc->receiversForTest().isBypassed());
+            REQUIRE(r.proc->receiversForTest().isRinging());
             const std::size_t c = r.switchOutputPos();
             loadKit(*r.proc, studio, path);
             r.blocks(static_cast<int>(1.5 * kKsRate) / kKsBlock);

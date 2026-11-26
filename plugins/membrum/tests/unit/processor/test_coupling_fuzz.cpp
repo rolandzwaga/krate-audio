@@ -1,17 +1,18 @@
 // ==============================================================================
 // Coupling Fuzz Test -- SC-009 zero audio-thread allocations
 // ==============================================================================
-// T059b: Drives the VoicePool (with an attached SympatheticResonance coupling
-// engine, mirroring how the Processor sets it up) with a deterministic
+// T059b: Drives the VoicePool and the coupling receivers (PadReceiverBank fed
+// by the pool's per-pad sources, as the Processor wires them since fix plan
+// T4.1) with a deterministic
 // pseudo-random schedule of MIDI noteOn/noteOff events covering all 32 pads
 // for a 10-second equivalent at 44.1 kHz with 512-sample blocks. All
 // allocations during the fuzz run are tracked via
 // TestHelpers::AllocationDetector and asserted to be zero (SC-009).
 //
 // This targets the audio-thread-critical code paths exercised by coupling:
-// voice allocation + stealing, coupling engine noteOn/noteOff, coupling
-// signal chain (mono sum + delay read/write + engine.process()), and the
-// energy limiter -- which is precisely the same per-block work the Processor
+// voice allocation + stealing, the per-pad coupling sources, receiver
+// re-configuration, the coupling signal chain (receivers + delay read/write),
+// and the energy limiter -- which is precisely the same per-block work the Processor
 // dispatches in its own process() (see processor.cpp lines 555-655).
 //
 // The operator new/delete overrides that back AllocationDetector live in
@@ -29,7 +30,8 @@
 #include "../voice_pool/voice_pool_test_helpers.h"
 
 #include <krate/dsp/primitives/delay_line.h>
-#include <krate/dsp/systems/sympathetic_resonance.h>
+#include "dsp/macro_offsets.h"
+#include "dsp/pad_receivers.h"
 
 #include <allocation_detector.h>
 
@@ -66,10 +68,6 @@ TEST_CASE("Coupling fuzz: SC-009 zero audio-thread allocations under random MIDI
     // ---- Assemble the coupling rig OUTSIDE the tracking scope. ----
     // Everything allocated here (unique_ptrs, output vectors, etc.) is
     // paid for up-front; the fuzz loop must not allocate.
-    Krate::DSP::SympatheticResonance couplingEngine;
-    couplingEngine.prepare(kSampleRate);
-    couplingEngine.setAmount(1.0f);  // Global Coupling = 100%
-
     Krate::DSP::DelayLine couplingDelay;
     couplingDelay.prepare(kSampleRate, 0.002f);  // 2 ms max, as in Processor
 
@@ -77,7 +75,6 @@ TEST_CASE("Coupling fuzz: SC-009 zero audio-thread allocations under random MIDI
     pool.prepare(kSampleRate, kBlockSize);
     pool.setMaxPolyphony(16);
     pool.setVoiceStealingPolicy(Membrum::VoiceStealingPolicy::Oldest);
-    pool.setCouplingEngine(&couplingEngine);
 
     // Populate pad configs so every pad is valid and every pad contributes
     // to coupling (per-pad couplingAmount = 1.0 -> resonators register).
@@ -90,6 +87,33 @@ TEST_CASE("Coupling fuzz: SC-009 zero audio-thread allocations under random MIDI
     }
     // No global choke group -- lets voice stealing paths exercise too.
     pool.setChokeGroup(0);
+
+    // Every pad receives from every other pad (the matrix's maximum gain);
+    // every fourth pad is a Snare, so the wire path runs too.
+    Membrum::PadReceiverBank receivers;
+    receivers.prepare(kSampleRate, kBlockSize);
+    receivers.setGlobalAmount(1.0f);  // Global Coupling = 100%
+    receivers.reset();
+    float gain[kNumPads][kNumPads]{};
+    for (int i = 0; i < kNumPads; ++i)
+        for (int j = 0; j < kNumPads; ++j)
+            gain[i][j] = (i == j) ? 0.0f : Membrum::CouplingMatrix::kMaxCoefficient;
+    const auto configure = [&](int p) {
+        receivers.configurePad(p, Membrum::applyMacroOffsets(pool.padConfig(p)),
+                               (p % 4 == 0) ? Membrum::PadCategory::Snare
+                                            : Membrum::PadCategory::Tom,
+                               1.0f, 1.0f);
+    };
+    for (int p = 0; p < kNumPads; ++p)
+        configure(p);
+    std::vector<float> recvL(static_cast<size_t>(kBlockSize), 0.0f);
+    std::vector<float> recvR(static_cast<size_t>(kBlockSize), 0.0f);
+    const auto runReceivers = [&]() {
+        std::fill(recvL.begin(), recvL.end(), 0.0f);
+        std::fill(recvR.begin(), recvR.end(), 0.0f);
+        receivers.process(pool.sourceBuffers(), pool.activeSourceMask(), gain,
+                          recvL.data(), recvR.data(), kBlockSize);
+    };
 
     std::vector<float> outL(static_cast<size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<size_t>(kBlockSize), 0.0f);
@@ -110,8 +134,8 @@ TEST_CASE("Coupling fuzz: SC-009 zero audio-thread allocations under random MIDI
 
     // ---- WARM-UP (outside tracking scope) ----
     // Fire every pad multiple times so every voice slot has been stolen and
-    // re-allocated for every body/exciter combo, coupling resonators have
-    // been registered + reclaimed, and all first-touch lazy-init paths
+    // re-allocated for every body/exciter combo, every receiver has rung,
+    // and all first-touch lazy-init paths
     // have completed.
     for (int round = 0; round < 3; ++round)
     {
@@ -122,14 +146,13 @@ TEST_CASE("Coupling fuzz: SC-009 zero audio-thread allocations under random MIDI
         for (int b = 0; b < 16; ++b)
         {
             pool.processBlock(outL.data(), outR.data(), kBlockSize);
+            runReceivers();
             for (int s = 0; s < kBlockSize; ++s)
             {
-                const float mono = (outL[static_cast<size_t>(s)] +
-                                    outR[static_cast<size_t>(s)]) * 0.5f;
                 const float delayed = couplingDelay.readLinear(
                     1.0f * static_cast<float>(kSampleRate) * 0.001f);
-                couplingDelay.write(mono);
-                const float c = fuzzEnergyLimiter(couplingEngine.process(delayed));
+                couplingDelay.write(recvL[static_cast<size_t>(s)]);
+                const float c = fuzzEnergyLimiter(delayed);
                 outL[static_cast<size_t>(s)] += c;
                 outR[static_cast<size_t>(s)] += c;
             }
@@ -141,14 +164,13 @@ TEST_CASE("Coupling fuzz: SC-009 zero audio-thread allocations under random MIDI
         for (int b = 0; b < 16; ++b)
         {
             pool.processBlock(outL.data(), outR.data(), kBlockSize);
+            runReceivers();
             for (int s = 0; s < kBlockSize; ++s)
             {
-                const float mono = (outL[static_cast<size_t>(s)] +
-                                    outR[static_cast<size_t>(s)]) * 0.5f;
                 const float delayed = couplingDelay.readLinear(
                     1.0f * static_cast<float>(kSampleRate) * 0.001f);
-                couplingDelay.write(mono);
-                const float c = fuzzEnergyLimiter(couplingEngine.process(delayed));
+                couplingDelay.write(recvL[static_cast<size_t>(s)]);
+                const float c = fuzzEnergyLimiter(delayed);
                 outL[static_cast<size_t>(s)] += c;
                 outR[static_cast<size_t>(s)] += c;
             }
@@ -196,19 +218,22 @@ TEST_CASE("Coupling fuzz: SC-009 zero audio-thread allocations under random MIDI
             }
         }
 
+        // A pad edit re-tunes its receiver at a block boundary, as
+        // Processor::configureDirtyReceivers does.
+        if (b % 50 == 0)
+            configure(b % kNumPads);
+
         // Process one block of audio.
         pool.processBlock(outL.data(), outR.data(), kBlockSize);
 
-        // Coupling signal chain (mirrors Processor::process lines 632-647).
+        // Coupling signal chain (mirrors Processor::process).
+        runReceivers();
         for (int s = 0; s < kBlockSize; ++s)
         {
-            const float mono = (outL[static_cast<size_t>(s)] +
-                                outR[static_cast<size_t>(s)]) * 0.5f;
             const float delayed = couplingDelay.readLinear(
                 1.0f * static_cast<float>(kSampleRate) * 0.001f);
-            couplingDelay.write(mono);
-            float coupling = couplingEngine.process(delayed);
-            coupling = fuzzEnergyLimiter(coupling);
+            couplingDelay.write(recvL[static_cast<size_t>(s)]);
+            const float coupling = fuzzEnergyLimiter(delayed);
             outL[static_cast<size_t>(s)] += coupling;
             outR[static_cast<size_t>(s)] += coupling;
 

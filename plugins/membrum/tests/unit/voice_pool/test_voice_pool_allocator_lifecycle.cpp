@@ -7,8 +7,9 @@
 //     allocator serves on the note's own slot.
 // (c) A voice that finishes before its MIDI note-off frees its allocator
 //     slot, so the late note-off leaks nothing and polyphony stays intact.
-// (d) The multi-bus renderer releases the coupling resonators of a voice that
-//     finishes naturally (one renderer for both overloads).
+// (d) The multi-bus renderer writes the per-pad coupling sources, and a voice
+//     that finishes naturally leaves them (one renderer for both overloads;
+//     T4.1 receiver model).
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -17,8 +18,7 @@
 #include "voice_pool_test_helpers.h"
 #include "dsp/pad_config.h"
 
-#include <krate/dsp/systems/sympathetic_resonance.h>
-
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -195,9 +195,13 @@ TEST_CASE("VoicePool: a voice that finishes before its note-off frees its alloca
     }
 }
 
-TEST_CASE("VoicePool multi-bus: a naturally finished coupled voice releases its coupling resonators",
+TEST_CASE("VoicePool multi-bus: a naturally finished coupled voice stops driving the coupling receivers",
           "[voice_pool][multi-bus][coupling]")
 {
+    // T4.1: the coupling receivers are driven by the per-pad pre-pan voice
+    // outputs (VoicePool::sourceBuffers / activeSourceMask). The multi-bus
+    // renderer writes them as the single-bus one does (one renderer), and a
+    // voice that finishes naturally leaves its pad's source.
     constexpr int kBuses = 2;
     std::array<float, kBlockSize> mainL{};
     std::array<float, kBlockSize> mainR{};
@@ -207,13 +211,9 @@ TEST_CASE("VoicePool multi-bus: a naturally finished coupled voice releases its 
     std::array<float*, kBuses> auxR{auxRBufs[0].data(), auxRBufs[1].data()};
     const std::array<bool, kBuses> busActive{true, true};
 
-    Krate::DSP::SympatheticResonance engine;
-    engine.prepare(kSampleRate);
-
     Membrum::VoicePool pool;
     pool.prepare(kSampleRate, kBlockSize);
     configureCouplingPads(pool);
-    pool.setCouplingEngine(&engine);
 
     const int maxPoly = pool.maxPolyphony();
     auto renderMultiBus = [&]() {
@@ -221,14 +221,26 @@ TEST_CASE("VoicePool multi-bus: a naturally finished coupled voice releases its 
                           busActive.data(), kBuses, kBlockSize);
     };
 
-    // Step 1: hit 36 and read its partial 0.
+    // Step 1: hit 36 (pad 0, centre pan: gain exactly 1 on both sides).
     pool.noteOn(36, 0.8f);
     const int slotA = findActiveSlotByNote(pool, maxPoly, 36);
     REQUIRE(slotA >= 0);
-    const float fA = pool.mainVoiceRef(slotA).getPartialInfo().frequencies[0];
-    REQUIRE(fA > 0.0f);
+    renderMultiBus();
+    REQUIRE(pool.activeSourceMask() == 1u);
+    const float* src0 = pool.sourceBuffers()[0];
+    float peak = 0.0f;
+    int mismatches = 0;
+    for (int i = 0; i < kBlockSize; ++i)
+    {
+        peak = std::max(peak, std::fabs(src0[i]));
+        if (src0[i] != mainL[static_cast<std::size_t>(i)])
+            ++mismatches;
+    }
+    CAPTURE(peak, mismatches);
+    REQUIRE(peak > 0.0f);
+    CHECK(mismatches == 0);  // the source is the pre-pan voice output
 
-    // Step 2: render (engine never processed) until 36 has finished.
+    // Step 2: render until 36 has finished; its pad leaves the sources.
     const int maxBlocks = static_cast<int>(kSampleRate * 10.0) / kBlockSize;
     bool finished = false;
     for (int b = 0; b < maxBlocks && !finished; ++b)
@@ -237,60 +249,13 @@ TEST_CASE("VoicePool multi-bus: a naturally finished coupled voice releases its 
         finished = pool.voiceMeta(slotA).state == Membrum::VoiceSlotState::Free;
     }
     REQUIRE(finished);
+    renderMultiBus();
+    CHECK(pool.activeSourceMask() == 0u);
 
-    // Step 3: find a size for pad 1 whose partial 0 lies 0.05..0.25 Hz from
-    // fA (inside the engine's 0.3 Hz merge threshold). Search on a separate
-    // probe pool with the same pad configuration.
-    Membrum::VoicePool probe;
-    probe.prepare(kSampleRate, kBlockSize);
-    configureCouplingPads(probe);
-    auto partial0ForSize = [&](float size) {
-        probe.setPadConfigField(1, Membrum::kPadSize, size);
-        probe.noteOn(37, 0.8f);
-        const int s = findActiveSlotByNote(probe, probe.maxPolyphony(), 37);
-        return s >= 0 ? probe.mainVoiceRef(s).getPartialInfo().frequencies[0] : 0.0f;
-    };
-    constexpr float kTargetDistHz = 0.15f;
-    const float s0 = 0.5f;
-    float lo = s0;
-    float hi = s0 + 0.05f;
-    REQUIRE(std::fabs(partial0ForSize(hi) - fA) > kTargetDistHz);
-    for (int it = 0; it < 60; ++it)
-    {
-        const float mid = 0.5f * (lo + hi);
-        if (std::fabs(partial0ForSize(mid) - fA) < kTargetDistHz)
-            lo = mid;
-        else
-            hi = mid;
-    }
-    pool.setPadConfigField(1, Membrum::kPadSize, lo);
-
-    // Step 4: hit 37 on a different slot.
+    // Step 3: hit 37 on another slot: only pad 1 drives.
     pool.noteOn(37, 0.8f);
     const int slotB = findActiveSlotByNote(pool, maxPoly, 37);
     REQUIRE(slotB >= 0);
-    REQUIRE(slotB != slotA);
-    const float fB = pool.mainVoiceRef(slotB).getPartialInfo().frequencies[0];
-    CAPTURE(fA, fB, lo);
-    const float dist = std::fabs(fB - fA);
-    REQUIRE(dist >= 0.05f);
-    REQUIRE(dist <= 0.25f);
-
-    // Step 5: the merged resonator near fA.
-    int merged = -1;
-    for (int i = 0; i < Krate::DSP::kMaxSympatheticResonators; ++i)
-    {
-        const float f = engine.getResonatorFrequency(i);
-        if (f > 0.0f && std::fabs(f - fA) < Krate::DSP::kMergeThresholdHz)
-        {
-            merged = i;
-            break;
-        }
-    }
-    REQUIRE(merged >= 0);
-    const float fMerged = engine.getResonatorFrequency(merged);
-    CAPTURE(fMerged);
-    // With the dead owner released, the refCount is 0 and the merge takes fB
-    // unweighted; a leaked owner would give (fA + fB) / 2.
-    CHECK(std::fabs(fMerged - fB) <= 1.0e-3f);
+    renderMultiBus();
+    CHECK(pool.activeSourceMask() == 2u);
 }

@@ -3,10 +3,11 @@
 // ==============================================================================
 // T060: coupling output routes to main bus only (FR-073) -- aux buses never
 //       receive coupling signal.
-// T061: sample rate change triggers couplingEngine_.prepare() and
-//       couplingDelay_.prepare() on every call to setupProcessing (FR-006).
-// T062: choke group fires noteOff() on the coupling engine in the choke
-//       fast-release path (edge case in spec).
+// T061: sample rate change re-prepares the coupling receivers and the
+//       coupling delay on every call to setupProcessing (FR-006).
+// T062: a choked or stolen voice stops driving the coupling receivers once
+//       its fade ends, and the receivers ring out to idle (T4.1: receiver
+//       model; the old engine registered per-voice resonators).
 // T1.19 (MB-067, MB-115, MB-094): Global Coupling survives setupProcessing
 //       and setActive, and activation flushes the coupling state.
 // ==============================================================================
@@ -25,7 +26,8 @@
 #include "state/state_codec.h"
 
 #include <krate/dsp/core/db_utils.h>
-#include <krate/dsp/systems/sympathetic_resonance.h>
+#include "dsp/macro_offsets.h"
+#include "dsp/pad_receivers.h"
 
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstevents.h"
@@ -143,6 +145,9 @@ struct CouplingOnlyRig
                        Membrum::padParamId(pad, Membrum::kPadOutputBus)),
                    bus1Norm);
         pc.add(Membrum::kGlobalCouplingId, coupling);
+        // T4.1: the kick drives the snares, the tom the other toms.
+        pc.add(Membrum::kSnareBuzzId, 1.0);
+        pc.add(Membrum::kTomResonanceId, 1.0);
         data.inputParameterChanges = &pc;
         (void)processMain(p);
         data.inputParameterChanges = nullptr;
@@ -178,6 +183,9 @@ IPtr<MemoryStream> couplingKitBlob(double globalCoupling)
         kit.pads[i].outputBus = 1;
     }
     kit.globalCoupling = globalCoupling;
+    // T4.1: the kick drives the snares, the tom the other toms.
+    kit.snareBuzz = 1.0;
+    kit.tomResonance = 1.0;
 
     auto stream = owned(new MemoryStream());
     REQUIRE(Membrum::State::writeKitBlob(stream, kit) == kResultOk);
@@ -203,10 +211,9 @@ double ratioDb(double a, double b)
 //   - Aux bus 1 contains only direct voice signal (NO coupling).
 //   - Main bus (bus 0) contains ONLY coupling signal (no direct voice).
 //
-// Because the coupling signal chain taps the pre-coupling main outL/outR
-// (which is silent when all pads route elsewhere) but is DRIVEN by the
-// SympatheticResonance engine that registered partial info during voice
-// noteOn, the coupling signal will appear on main. If any part of the
+// The coupling receivers are driven by the per-pad pre-pan voice outputs
+// (T4.1), whatever bus a pad plays on, and their return is added to the main
+// bus only, so the coupling signal will appear on main. If any part of the
 // coupling signal were leaking to aux bus 1, we would see it there.
 
 TEST_CASE("Coupling T060: FR-073 coupling signal routes only to main bus",
@@ -375,8 +382,8 @@ TEST_CASE("Coupling T061: FR-006 setupProcessing re-prepares engine + delay on S
     for (int b = 0; b < 10; ++b) processor.process(data);
 
     // Now change sample rate. The host calls setActive(false) -> setupProcessing
-    // -> setActive(true) on rate changes. Both couplingEngine_.prepare() and
-    // couplingDelay_.prepare() MUST be called unconditionally every time.
+    // -> setActive(true) on rate changes. The coupling receivers and the
+    // coupling delays MUST be re-prepared unconditionally every time.
     processor.setActive(false);
     {
         auto setup = makeSetup(96000.0);
@@ -450,196 +457,176 @@ TEST_CASE("Coupling T061: FR-006 setupProcessing re-prepares engine + delay on S
 }
 
 // =============================================================================
-// T062 -- choke group edge case: choke fast-release path must call
-// noteOff() on the coupling engine.
+// T062 -- choke and steal: a fast-released voice stops driving the coupling
+// receivers once its fade ends, and the receivers ring out to idle.
 // =============================================================================
-// Strategy: drive VoicePool directly with an attached SympatheticResonance
-// engine. Trigger a voice whose pad is in choke group 1 (coupling resonators
-// registered via noteOn). Trigger a second voice in the SAME choke group.
-// The choke path (processChokeGroups -> beginFastRelease) MUST call
-// couplingEngine->noteOff(slot) on the first voice so its sympathetic
-// resonators begin release rather than hanging forever.
-//
-// Observable: SympatheticResonance::getActiveResonatorCount() reflects the
-// engine's internal voice table. After the choke, the first voice has been
-// noteOff'd; after sufficient blocks the resonators decay and active count
-// drops.
+// T4.1 (receiver model): coupling resonators belong to the pads, not to the
+// voices, so there is nothing to "note off" in the coupling path. The
+// contract the old engine-noteOff tests guarded is that a choked or stolen
+// voice cannot keep the coupling ringing forever. Here the pool's per-pad
+// sources (VoicePool::sourceBuffers / activeSourceMask) drive a
+// PadReceiverBank in which every pad receives from every other pad; after
+// the choke / steal and the voices' retirement, the active-source mask is
+// empty and the receivers are idle.
 
-TEST_CASE("Coupling T062: choke group fires coupling engine noteOff on fast-released voice",
+namespace {
+
+struct ReceiverRig
+{
+    Membrum::PadReceiverBank bank;
+    float gain[Membrum::kNumPads][Membrum::kNumPads]{};
+    std::vector<float> l = std::vector<float>(static_cast<std::size_t>(kBlockSize), 0.0f);
+    std::vector<float> r = std::vector<float>(static_cast<std::size_t>(kBlockSize), 0.0f);
+
+    explicit ReceiverRig(Membrum::VoicePool& pool)
+    {
+        bank.prepare(kSampleRate, kBlockSize);
+        bank.setGlobalAmount(1.0f);
+        bank.reset();
+        for (int i = 0; i < Membrum::kNumPads; ++i)
+            for (int j = 0; j < Membrum::kNumPads; ++j)
+                gain[i][j] = (i == j) ? 0.0f : Membrum::CouplingMatrix::kMaxCoefficient;
+        for (int p = 0; p < Membrum::kNumPads; ++p)
+            bank.configurePad(p, Membrum::applyMacroOffsets(pool.padConfig(p)),
+                              Membrum::PadCategory::Tom, 1.0f, 1.0f);
+    }
+
+    void process(const Membrum::VoicePool& pool)
+    {
+        std::fill(l.begin(), l.end(), 0.0f);
+        std::fill(r.begin(), r.end(), 0.0f);
+        bank.process(pool.sourceBuffers(), pool.activeSourceMask(), gain,
+                     l.data(), r.data(), kBlockSize);
+    }
+};
+
+} // namespace
+
+TEST_CASE("Coupling T062: a choked voice stops driving the coupling receivers",
           "[coupling][phase9][choke]")
 {
-    Krate::DSP::SympatheticResonance couplingEngine;
-    couplingEngine.prepare(kSampleRate);
-    couplingEngine.setAmount(1.0f);
-
     Membrum::VoicePool pool;
     pool.prepare(kSampleRate, kBlockSize);
     pool.setMaxPolyphony(16);
-    pool.setCouplingEngine(&couplingEngine);
 
     Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.3f, 0.3f, 0.8f);
     Membrum::TestHelpers::setAllPadsExciterType(pool, Membrum::ExciterType::Impulse);
     Membrum::TestHelpers::setAllPadsBodyModel(pool, Membrum::BodyModelType::Membrane);
-
-    // Apply coupling amount = 1 on all pads so coupling noteOn registers.
     for (int p = 0; p < Membrum::kNumPads; ++p)
-    {
         pool.setPadConfigField(p, Membrum::kPadCouplingAmount, 1.0f);
-    }
 
-    // Both notes share choke group 1. This triggers the processChokeGroups()
-    // fast-release path when the second note fires.
+    // Both notes share choke group 1: the second chokes the first
+    // (processChokeGroups -> beginFastRelease).
     pool.setChokeGroup(1);
+    ReceiverRig rig(pool);
 
     std::vector<float> outL(static_cast<size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<size_t>(kBlockSize), 0.0f);
+    const auto bitOf = [](int note) { return 1u << static_cast<unsigned>(note - 36); };
 
-    // --- Step 1: first note-on registers a coupling voice. ---
+    // --- Step 1: the first note drives the receivers. ---
     pool.noteOn(42, 0.8f);  // open hat
     pool.processBlock(outL.data(), outR.data(), kBlockSize);
-    const int activeAfterFirst = couplingEngine.getActiveResonatorCount();
-    CAPTURE(activeAfterFirst);
-    REQUIRE(activeAfterFirst > 0);  // resonators ringing for voice 0
+    rig.process(pool);
+    CAPTURE(pool.activeSourceMask());
+    REQUIRE((pool.activeSourceMask() & bitOf(42)) != 0u);
+    REQUIRE(rig.bank.isRinging());
 
-    // --- Step 2: second note in the SAME choke group. This MUST:
-    //     (a) choke voice 0 via processChokeGroups,
-    //     (b) call couplingEngine_->noteOff(slot0) before beginFastRelease,
-    //     (c) register voice 1 via couplingEngine_->noteOn.
-    // If (b) is missing, voice 0's resonators hang forever and we never
-    // see the release-phase count drop after voice 1 naturally decays.
+    // --- Step 2: the second note chokes the first. The choked voice fades
+    // out over 5 ms, so within a few blocks only note 46 drives. ---
     pool.noteOn(46, 0.8f);  // closed hat (same choke group)
-    pool.processBlock(outL.data(), outR.data(), kBlockSize);
-
-    const int activeAfterChoke = couplingEngine.getActiveResonatorCount();
-    CAPTURE(activeAfterChoke);
-    // After the choke, voice 1 is newly registered; voice 0 has been
-    // noteOff'd but its resonators are still ringing out. Active count is
-    // still > 0 here, but the critical behaviour is that voice 0 is no
-    // longer "held" by an unreleased noteOn -- it must be decaying.
-
-    // --- Step 3: release voice 1 too, then run enough blocks while also
-    // driving the coupling engine's process() (envelopes only decay when
-    // process() is called). If choke's noteOff() was called correctly,
-    // all resonators are in the "released" state and envelopes must
-    // eventually decay below the reclaim threshold.
-    pool.noteOff(46);
-
-    // SympatheticResonance envelope reclaim: envelopes only decay when
-    // process() is driven. Mirror the Processor's signal chain here.
-    // At 44.1 kHz, reclaim happens in ~seconds -- run ~4 seconds of samples.
-    const int decayBlocks = static_cast<int>(kSampleRate * 4.0) / kBlockSize;
-    for (int b = 0; b < decayBlocks; ++b)
+    for (int b = 0; b < 4; ++b)
     {
         pool.processBlock(outL.data(), outR.data(), kBlockSize);
-        for (int s = 0; s < kBlockSize; ++s)
-        {
-            const float mono = (outL[static_cast<size_t>(s)] +
-                                outR[static_cast<size_t>(s)]) * 0.5f;
-            (void)couplingEngine.process(mono);
-        }
-        if (couplingEngine.getActiveResonatorCount() == 0)
-            break;
+        rig.process(pool);
     }
+    CAPTURE(pool.activeSourceMask());
+    CHECK((pool.activeSourceMask() & bitOf(42)) == 0u);
+    CHECK((pool.activeSourceMask() & bitOf(46)) != 0u);
 
-    const int activeAtEnd = couplingEngine.getActiveResonatorCount();
-    CAPTURE(activeAtEnd);
-    // The strict assertion: choke correctly released voice 0's coupling
-    // resonators, so after voice 1's natural release the engine returns
-    // to an idle state.
-    CHECK(activeAtEnd == 0);
+    // --- Step 3: note 46 rings out and retires (20 s cap, the retirement
+    // guarantee of test_voice_retirement.cpp); then the receivers drain
+    // within 4 s. ---
+    pool.noteOff(46);
+    const int retireCap = static_cast<int>(kSampleRate * 20.0) / kBlockSize;
+    for (int b = 0; b < retireCap && pool.isAnyVoiceActive(); ++b)
+    {
+        pool.processBlock(outL.data(), outR.data(), kBlockSize);
+        rig.process(pool);
+    }
+    REQUIRE_FALSE(pool.isAnyVoiceActive());
+
+    const int decayBlocks = static_cast<int>(kSampleRate * 4.0) / kBlockSize;
+    for (int b = 0; b < decayBlocks && rig.bank.isRinging(); ++b)
+    {
+        pool.processBlock(outL.data(), outR.data(), kBlockSize);
+        rig.process(pool);
+    }
+    CAPTURE(pool.activeSourceMask());
+    CHECK(pool.activeSourceMask() == 0u);
+    CHECK_FALSE(rig.bank.isRinging());
 }
 
-// =============================================================================
-// T062 supplemental: voice-steal path also fires coupling engine noteOff.
-// Verified in voice_pool.cpp lines 186-189 (main steal path) and 147-149
-// (Quietest pre-steal). Behavioral test follows.
-// =============================================================================
-TEST_CASE("Coupling T062: voice steal fires coupling engine noteOff",
+TEST_CASE("Coupling T062: a stolen voice stops driving the coupling receivers",
           "[coupling][phase9][steal]")
 {
-    Krate::DSP::SympatheticResonance couplingEngine;
-    couplingEngine.prepare(kSampleRate);
-    couplingEngine.setAmount(1.0f);
-
     Membrum::VoicePool pool;
     pool.prepare(kSampleRate, kBlockSize);
     pool.setMaxPolyphony(4);  // small pool -> forces steals quickly
     pool.setVoiceStealingPolicy(Membrum::VoiceStealingPolicy::Oldest);
-    pool.setCouplingEngine(&couplingEngine);
 
     Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.3f, 0.3f, 0.8f);
     Membrum::TestHelpers::setAllPadsExciterType(pool, Membrum::ExciterType::Impulse);
     Membrum::TestHelpers::setAllPadsBodyModel(pool, Membrum::BodyModelType::Membrane);
-
     for (int p = 0; p < Membrum::kNumPads; ++p)
-    {
         pool.setPadConfigField(p, Membrum::kPadCouplingAmount, 1.0f);
-    }
     // No choke group -- ensures we exercise the STEAL path (pool full).
     pool.setChokeGroup(0);
+    ReceiverRig rig(pool);
 
     std::vector<float> outL(static_cast<size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<size_t>(kBlockSize), 0.0f);
+    const auto render = [&]() {
+        pool.processBlock(outL.data(), outR.data(), kBlockSize);
+        rig.process(pool);
+    };
 
     // Fill the pool: 4 voices with distinct notes.
-    pool.noteOn(36, 0.8f);
-    pool.processBlock(outL.data(), outR.data(), kBlockSize);
-    pool.noteOn(38, 0.8f);
-    pool.processBlock(outL.data(), outR.data(), kBlockSize);
-    pool.noteOn(40, 0.8f);
-    pool.processBlock(outL.data(), outR.data(), kBlockSize);
-    pool.noteOn(42, 0.8f);
-    pool.processBlock(outL.data(), outR.data(), kBlockSize);
+    for (const std::uint8_t note : {std::uint8_t{36}, std::uint8_t{38},
+                                    std::uint8_t{40}, std::uint8_t{42}})
+    {
+        pool.noteOn(note, 0.8f);
+        render();
+    }
+    REQUIRE((pool.activeSourceMask() & 1u) != 0u);  // note 36 drives
+    REQUIRE(rig.bank.isRinging());
 
-    REQUIRE(couplingEngine.getActiveResonatorCount() > 0);
-
-    // Fire a 5th note -- pool is full, must steal the oldest (voice 0 / note 36).
-    // The steal path MUST call couplingEngine_->noteOff(stolenSlot).
+    // A 5th note steals the oldest (note 36); its fade ends within 5 ms.
     pool.noteOn(45, 0.8f);
-    pool.processBlock(outL.data(), outR.data(), kBlockSize);
+    for (int b = 0; b < 4; ++b)
+        render();
+    CAPTURE(pool.activeSourceMask());
+    CHECK((pool.activeSourceMask() & 1u) == 0u);
 
-    // Release all remaining notes.
     pool.noteOff(38);
     pool.noteOff(40);
     pool.noteOff(42);
     pool.noteOff(45);
 
-    // Drain: all resonators should eventually decay to 0 if every stolen voice
-    // had coupling noteOff called. Must drive couplingEngine.process() for
-    // envelopes to decay.
-    //
-    // FR-114 (fix plan T2.9): the note-offs above no longer end the hits; each
-    // voice rings its natural decay and the pool releases its resonators when
-    // it retires (about 1.6 s here). So first render until every voice has
-    // retired (20 s: the retirement guarantee of test_voice_retirement.cpp),
-    // then give the resonators the same 4 s to drain as before.
+    // FR-114 (fix plan T2.9): the note-offs do not end the hits; each voice
+    // rings its natural decay and retires (20 s cap), then the receivers
+    // drain within 4 s.
     const int retireCap = static_cast<int>(kSampleRate * 20.0) / kBlockSize;
     for (int b = 0; b < retireCap && pool.isAnyVoiceActive(); ++b)
-    {
-        pool.processBlock(outL.data(), outR.data(), kBlockSize);
-        for (int s = 0; s < kBlockSize; ++s)
-        {
-            const float mono = (outL[static_cast<size_t>(s)] +
-                                outR[static_cast<size_t>(s)]) * 0.5f;
-            (void)couplingEngine.process(mono);
-        }
-    }
+        render();
     REQUIRE_FALSE(pool.isAnyVoiceActive());
 
     const int decayBlocks2 = static_cast<int>(kSampleRate * 4.0) / kBlockSize;
-    for (int b = 0; b < decayBlocks2; ++b)
-    {
-        pool.processBlock(outL.data(), outR.data(), kBlockSize);
-        for (int s = 0; s < kBlockSize; ++s)
-        {
-            const float mono = (outL[static_cast<size_t>(s)] +
-                                outR[static_cast<size_t>(s)]) * 0.5f;
-            (void)couplingEngine.process(mono);
-        }
-        if (couplingEngine.getActiveResonatorCount() == 0)
-            break;
-    }
-    CHECK(couplingEngine.getActiveResonatorCount() == 0);
+    for (int b = 0; b < decayBlocks2 && rig.bank.isRinging(); ++b)
+        render();
+    CAPTURE(pool.activeSourceMask());
+    CHECK(pool.activeSourceMask() == 0u);
+    CHECK_FALSE(rig.bank.isRinging());
 }
 
 // =============================================================================
@@ -780,14 +767,13 @@ TEST_CASE("Coupling: setActive(true) flushes coupling resonators, delay and ener
     for (int b = 0; b < 20; ++b)
         ringing = rig.processMain(processor);
     CAPTURE(ringing);
-    REQUIRE(processor.couplingEngineForTest().getActiveResonatorCount() > 0);
+    REQUIRE(processor.receiversForTest().isRinging());
 
     // Deactivate and reactivate without setupProcessing.
     processor.setActive(false);
     processor.setActive(true);
 
-    const int resonatorsAfter =
-        processor.couplingEngineForTest().getActiveResonatorCount();
+    const bool ringingAfter = processor.receiversForTest().isRinging();
     (void)rig.processMain(processor);  // no events, no parameter changes
 
     int nonZeroMain = 0;
@@ -796,9 +782,9 @@ TEST_CASE("Coupling: setActive(true) flushes coupling resonators, delay and ener
         if (rig.outL[0][s] != 0.0f) ++nonZeroMain;
         if (rig.outR[0][s] != 0.0f) ++nonZeroMain;
     }
-    CAPTURE(resonatorsAfter, nonZeroMain);
-    CHECK(resonatorsAfter == 0);
-    CHECK(processor.couplingEngineForTest().getActiveResonatorCount() == 0);
+    CAPTURE(ringingAfter, nonZeroMain);
+    CHECK_FALSE(ringingAfter);
+    CHECK_FALSE(processor.receiversForTest().isRinging());
     CHECK(processor.energyEnvelopeForTest() == 0.0f);
     CHECK(nonZeroMain == 0);
 

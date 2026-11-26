@@ -258,7 +258,9 @@ bool loadFactoryKit(Membrum::Processor& proc, const std::string& category, const
 /// decay60 of one pad's modal body at per-pad Decay `decay`. The rulings of
 /// 2026-11-24 measure the Decay bar on the modal body: the pad's noise- and
 /// click-layer mixes and its tone-shaper Drive and Fold are set to 0 in the same
-/// block (the shaper's DC-blocker recovery tail is T4.27, not the ring). Each
+/// block (the shaper's DC-blocker recovery tail is T4.27, not the ring), and so
+/// is Global Coupling (T4.1: the other pads' sympathetic answer rings with THEIR
+/// decay, not with this pad's). Each
 /// Decay setting renders on a FRESH processor (third round, option (A)), so both
 /// settings get the identical hit: exciters vary per hit on one processor.
 /// `category` / `kit` name a factory kit; nullptr means the default kit.
@@ -274,7 +276,8 @@ Decay padDecayAt(const char* category, const char* kit, int pad, double decay, d
                    {padId(pad, Membrum::kPadNoiseLayerMix), 0.0},
                    {padId(pad, Membrum::kPadClickLayerMix), 0.0},
                    {padId(pad, Membrum::kPadTSDriveAmount), 0.0},
-                   {padId(pad, Membrum::kPadTSFoldAmount), 0.0}});
+                   {padId(pad, Membrum::kPadTSFoldAmount), 0.0},
+                   {Membrum::kGlobalCouplingId, 0.0}});
     const auto y = rig.hit(36 + pad, kVel100, seconds);
     return decay60(y);
 }

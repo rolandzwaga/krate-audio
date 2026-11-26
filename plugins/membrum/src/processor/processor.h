@@ -3,10 +3,13 @@
 // ==============================================================================
 // Membrum Processor -- Phase 5
 // ==============================================================================
-// Phase 5 adds cross-pad sympathetic resonance (coupling). The coupling engine
-// (SympatheticResonance) processes after VoicePool output: pre-pan voice sum -> delay ->
-// engine -> energy limiter -> add to L/R. Global coupling parameters (270-273)
-// control the coupling amount, snare buzz, tom resonance, and propagation delay.
+// Cross-pad coupling (fix plan T4.1) is a receiver model: every pad the
+// category matrix routes to rings at its OWN resting modes when other pads
+// sound (PadReceiverBank, dsp/pad_receivers.h; Fletcher & Rossing §18.10,
+// §18.13). Per-pad pre-pan voice outputs -> matrix -> receivers (a snare
+// adds wire buzz) -> delay -> energy limiter -> add to L/R at each receiving
+// pad's pan. Global Coupling, Snare Buzz, Tom Resonance, Coupling Delay
+// (270-273) and the per-pad Coupling Amount set it.
 // ==============================================================================
 
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
@@ -18,9 +21,9 @@
 #include "dsp/pad_category.h"
 #include "dsp/coupling_matrix.h"
 #include "dsp/pad_glow_publisher.h"
+#include "dsp/pad_receivers.h"
 #include "voice_pool/voice_pool.h"
 
-#include <krate/dsp/systems/sympathetic_resonance.h>
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/processors/true_peak_limiter.h>
 
@@ -101,7 +104,11 @@ public:
     void publishPadConfigsForTest() noexcept { publishPadConfigs(); }
 
     // Test-only accessors (Phase 5: coupling)
-    Krate::DSP::SympatheticResonance& couplingEngineForTest() noexcept { return couplingEngine_; }
+    PadReceiverBank& receiversForTest() noexcept { return receivers_; }
+    /// Test-only (T4.1): the largest |sample| the coupling return added to
+    /// the main bus (after the energy limiter) since the last reset.
+    float couplingReturnPeakForTest() const noexcept { return couplingReturnPeak_; }
+    void resetCouplingReturnPeakForTest() noexcept { couplingReturnPeak_ = 0.0f; }
     const CouplingMatrix& couplingMatrixForTest() const noexcept { return couplingMatrix_; }
     float energyEnvelopeForTest() const noexcept { return energyEnvelope_; }
     float applyEnergyLimiterForTest(float x) noexcept { return applyEnergyLimiter(x); }
@@ -140,11 +147,17 @@ private:
     /// MB-116), before any DSP is prepared.
     void installKit(const State::KitSnapshot& kit);
 
-    /// Flushes the coupling engine, the coupling delay and the energy
+    /// Flushes the coupling receivers, the coupling delay and the energy
     /// envelope, then applies the stored Global Coupling (T1.19, MB-067,
     /// MB-115, MB-094). Runs after every coupling prepare, on activation and
     /// on a kit apply, so the stored amount is always the live one.
     void resetCouplingState() noexcept;
+
+    /// T4.1: re-tunes (or disables) the coupling receiver of every pad in
+    /// receiverDirtyMask_, from the pad's config with its macro offsets.
+    /// Runs once at the top of process() (a kit load's ~160 edits re-tune
+    /// each pad once), never per edit.
+    void configureDirtyReceivers() noexcept;
 
     /// The category of what `pad` plays: classifyPad of its config with the
     /// macro offsets applied (T1.22).
@@ -207,7 +220,8 @@ private:
     /// Phase 6 (US4): recompute the coupling matrix passing the current
     /// per-pad couplingAmount values so they are baked into effectiveGain
     /// (FR-014, FR-023). Called whenever a Tier 1 knob, pad category, or
-    /// per-pad coupling amount changes.
+    /// per-pad coupling amount changes. T4.1: the matrix routes the coupling
+    /// receivers, so every receiver is marked for re-configuration.
     void recomputeCouplingMatrix() noexcept;
 
     // DSP
@@ -358,9 +372,19 @@ private:
     /// Message thread, outside lifecycleMutex_.
     void sendBodyTrimReport(const BodyTrimReport& report);
 
-    // ---- Phase 5: Cross-pad coupling (sympathetic resonance) ----
-    Krate::DSP::SympatheticResonance  couplingEngine_;
+    // ---- Cross-pad coupling: receivers (T4.1) ----
+    PadReceiverBank                   receivers_;
+    /// Pads whose receiver needs re-configuring (bit = pad). Audio thread
+    /// (or a lifecycle call while processing is stopped) only.
+    std::uint32_t                     receiverDirtyMask_ = 0xFFFFFFFFu;
+    /// The receivers' stereo output for one block (setupProcessing).
+    std::unique_ptr<float[]>          couplingScratchL_;
+    std::unique_ptr<float[]>          couplingScratchR_;
+    int                               couplingBlockSize_ = 0;
+    float                             couplingReturnPeak_ = 0.0f;  ///< test observation
+    /// The 0.5-2 ms air path delays the receivers' output, per channel.
     Krate::DSP::DelayLine             couplingDelay_;
+    Krate::DSP::DelayLine             couplingDelayR_;
     // Main-bus true-peak brickwall limiter (gain-staging Step 1). Bounds the
     // summed voice + coupling output to -1 dBTP before the master gain so the
     // per-voice path can run linear (no per-voice softClip gain stage).
@@ -434,9 +458,8 @@ private:
     /// kit load with nothing sounding).
     void snapMasterGain(float gain) noexcept;
 
-    /// The coupling fade has ended: flush the engine (resetCouplingState,
-    /// which applies the stored Global Coupling) and re-register the voices
-    /// struck during the fade.
+    /// The coupling fade has ended: flush the receivers (resetCouplingState,
+    /// which applies the stored Global Coupling).
     void finishCouplingFade() noexcept;
 
     // ---- Phase 6: publishers, meters DataExchange, editor state ----
@@ -476,22 +499,33 @@ private:
     /// output at -20 dBFS. T2.26 (MB-015): the attack is a peak hold (the
     /// envelope never sits below |x|, so the cap holds from the first sample
     /// at any rate) and the release is kEnergyLimiterReleaseSec.
+    static constexpr float kEnergyLimiterThreshold = 0.1f;  // -20 dBFS
+
     float applyEnergyLimiter(float sample) noexcept
     {
-        constexpr float kThreshold = 0.1f;     // -20 dBFS
-        const float absVal = std::abs(sample);
+        float r = 0.0f;
+        applyEnergyLimiterStereo(sample, r);
+        return sample;
+    }
+
+    /// T4.1: the receivers' return is stereo (each receiving pad at its own
+    /// pan); one envelope follows the larger channel and the same gain caps
+    /// both, so the image is kept.
+    void applyEnergyLimiterStereo(float& l, float& r) noexcept
+    {
+        const float absVal = std::max(std::abs(l), std::abs(r));
         if (absVal > energyEnvelope_)
             energyEnvelope_ = absVal;
         else
             energyEnvelope_ += (1.0f - energyReleaseCoeff_) * (absVal - energyEnvelope_);
-        if (energyEnvelope_ > kThreshold)
+        if (energyEnvelope_ > kEnergyLimiterThreshold)
         {
             // The clamp removes the one-ulp overshoot of the gain's rounding,
             // so the cap is exact.
-            return std::clamp(sample * (kThreshold / energyEnvelope_),
-                              -kThreshold, kThreshold);
+            const float g = kEnergyLimiterThreshold / energyEnvelope_;
+            l = std::clamp(l * g, -kEnergyLimiterThreshold, kEnergyLimiterThreshold);
+            r = std::clamp(r * g, -kEnergyLimiterThreshold, kEnergyLimiterThreshold);
         }
-        return sample;
     }
 };
 

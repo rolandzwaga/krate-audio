@@ -87,7 +87,12 @@ void VoicePool::prepare(double sampleRate, int maxBlockSize) noexcept
     // subsequent audio-thread calls are allocation-free.
     scratchL_ = std::make_unique<float[]>(static_cast<std::size_t>(maxBlockSize_));
     scratchR_ = std::make_unique<float[]>(static_cast<std::size_t>(maxBlockSize_));
-    couplingFeed_ = std::make_unique<float[]>(static_cast<std::size_t>(maxBlockSize_));
+    sources_ = std::make_unique<float[]>(static_cast<std::size_t>(kNumPads)
+                                         * static_cast<std::size_t>(maxBlockSize_));
+    for (int p = 0; p < kNumPads; ++p)
+        sourcePtrs_[static_cast<std::size_t>(p)] =
+            sources_.get() + static_cast<std::size_t>(p) * static_cast<std::size_t>(maxBlockSize_);
+    activeSourceMask_ = 0;
 
     // FR-124 (Option B) / FR-125: per-sample decay coefficient. `kFastReleaseSecs`
     // is the total wall-clock decay time to the 1e-6 denormal floor (NOT τ). For
@@ -205,10 +210,6 @@ void VoicePool::noteOn(std::uint8_t midiNote, float velocity) noexcept
         const int q = selectQuietestActiveSlot();
         if (q >= 0)
         {
-            // Phase 5: Release coupling resonators for the stolen voice.
-            if (couplingEngine_ != nullptr)
-                couplingEngine_->noteOff(q);
-
             const uint8_t victimNote = meta_[q].originatingNote;
             // T2.6 (MB-148): forced, so a shadow still fading from an earlier
             // release cannot leave the victim sounding in a Free slot.
@@ -247,11 +248,6 @@ void VoicePool::noteOn(std::uint8_t midiNote, float velocity) noexcept
         {
         case Krate::DSP::VoiceEvent::Type::Steal:
         {
-            // Phase 5: Release coupling resonators for the stolen voice.
-            // noteOff allows resonators to ring out naturally.
-            if (couplingEngine_ != nullptr)
-                couplingEngine_->noteOff(static_cast<int>(ev.voiceIndex));
-
             // FR-126/FR-127: fade out the stolen voice through the shadow
             // slot. The voice left in the main role is inactive (T2.6); the
             // NoteOn below re-configures it for the new note.
@@ -292,19 +288,6 @@ void VoicePool::noteOn(std::uint8_t midiNote, float velocity) noexcept
             }
             mainVoice(slot).noteOn(clampedVel);
 
-            // Phase 5: Register this voice's partials with the coupling engine.
-            // The engine will create sympathetic resonators at the frequencies
-            // the voice settles at (DrumVoice::getPartialInfo). The partials
-            // carry no velocity: velocity scales coupling only through the
-            // voice's output level, which Processor::process feeds to the
-            // engine as its excitation.
-            //
-            // Phase 6 (US4 / FR-023 CPU optimization): if the struck pad has
-            // couplingAmount == 0.0, it is fully excluded from coupling --
-            // skip resonator registration entirely. No CPU cost for silenced
-            // pads.
-            registerCouplingPartials(slot, padIndex);
-
             // Bookkeeping: populate the per-slot metadata for later stealing
             // decisions + choke lookups.
             meta_[slot].state             = VoiceSlotState::Active;
@@ -333,9 +316,6 @@ void VoicePool::fadeOutAllVoicesForKitSwitch() noexcept
 {
     for (int slot = 0; slot < kMaxVoices; ++slot)
     {
-        if (couplingEngine_ != nullptr && meta_[slot].state != VoiceSlotState::Free)
-            couplingEngine_->noteOff(slot);
-
         // T2.3 (MB-054): a sounding voice moves to the shadow role and fades
         // out over the fast-release time instead of being cut, with the
         // linear kit-load ramp (see beginFastRelease). The forced path
@@ -354,28 +334,26 @@ void VoicePool::fadeOutAllVoicesForKitSwitch() noexcept
     (void)allocator_.setVoiceCount(static_cast<std::size_t>(maxPolyphony_));
 }
 
-void VoicePool::registerCouplingPartials(int slot, int padIndex) noexcept
+void VoicePool::addToPadSource(std::uint8_t originatingNote, const float* x,
+                               int start, int n) noexcept
 {
-    if (couplingEngine_ != nullptr &&
-        applyMacroOffsets(padConfigs_[static_cast<std::size_t>(padIndex)])
-                .couplingAmount > 0.0f)
+    const int pad = static_cast<int>(originatingNote) - static_cast<int>(kFirstDrumNote);
+    if (pad < 0 || pad >= kNumPads || n <= 0)
+        return;
+    const auto bit = 1u << static_cast<unsigned>(pad);
+    float* buf = sourcePtrs_[static_cast<std::size_t>(pad)];
+    if ((activeSourceMask_ & bit) == 0u)
     {
-        auto partials = mainVoice(slot).getPartialInfo();
-        couplingEngine_->noteOn(slot, partials);
+        // First voice of this pad in the block: the segments before this
+        // one held no voice of the pad, and this segment is zeroed for every
+        // set bit in processBlock, so zero [0, start + n) here.
+        for (int i = 0; i < start + n; ++i)
+            buf[i] = 0.0f;
+        activeSourceMask_ |= bit;
     }
-}
-
-void VoicePool::registerActiveVoicesWithCoupling() noexcept
-{
-    for (int slot = 0; slot < kMaxVoices; ++slot)
-    {
-        if (meta_[slot].state != VoiceSlotState::Active)
-            continue;
-        const int padIndex = static_cast<int>(meta_[slot].originatingNote)
-                           - static_cast<int>(kFirstDrumNote);
-        if (padIndex >= 0 && padIndex < kNumPads)
-            registerCouplingPartials(slot, padIndex);
-    }
+    float* dst = buf + start;
+    for (int i = 0; i < n; ++i)
+        dst[i] += x[i];
 }
 
 void VoicePool::noteOff(std::uint8_t midiNote) noexcept
@@ -440,15 +418,24 @@ void VoicePool::processBlock(float* outL, float* outR,
         outR[i] = 0.0f;
     }
 
-    // T2.27 (MB-066): the pre-pan voice sum feeds the coupling engine, so a
-    // pad's sympathetic drive does not depend on its pan. Written at this
-    // call's position in the host block, bounded by the size reserved in
-    // prepare().
+    // T4.1: the per-pad pre-pan voice sums drive the coupling receivers
+    // (T2.27, MB-066: pre-pan, so a pad's drive does not depend on its pan).
+    // Written at this call's position in the host block, bounded by the size
+    // reserved in prepare(). A host block's first segment (offset 0) starts
+    // a new active-source mask; a later segment zeroes its range for every
+    // pad already active in the block.
     const int feedStart = std::clamp(feedOffset, 0, maxBlockSize_);
     const int feedCount = std::min(numSamples, maxBlockSize_ - feedStart);
-    float* feed = couplingFeed_.get() + feedStart;
-    for (int i = 0; i < feedCount; ++i)
-        feed[i] = 0.0f;
+    if (feedStart == 0)
+        activeSourceMask_ = 0;
+    for (int p = 0; p < kNumPads; ++p)
+    {
+        if ((activeSourceMask_ & (1u << static_cast<unsigned>(p))) == 0u)
+            continue;
+        float* dst = sourcePtrs_[static_cast<std::size_t>(p)] + feedStart;
+        for (int i = 0; i < feedCount; ++i)
+            dst[i] = 0.0f;
+    }
 
     float* scratch = scratchL_.get();
 
@@ -482,8 +469,7 @@ void VoicePool::processBlock(float* outL, float* outR,
                 outL[i] += scratch[i] * gainL;
                 outR[i] += scratch[i] * gainR;
             }
-            for (int i = 0; i < feedCount; ++i)
-                feed[i] += scratch[i];
+            addToPadSource(meta_[slot].originatingNote, scratch, feedStart, feedCount);
             meta_[slot].currentLevel = peak;
 
             // FR-044: accumulate to auxiliary bus if assigned and active
@@ -506,10 +492,6 @@ void VoicePool::processBlock(float* outL, float* outR,
         else if (meta_[slot].state == VoiceSlotState::Active)
         {
             // Voice naturally finished -- FR-115.
-            // Phase 5 / T1.9 (MB-069): release its coupling resonators.
-            if (couplingEngine_ != nullptr)
-                couplingEngine_->noteOff(slot);
-
             // T1.9 (MB-050 / MB-105): a voice that finishes while its MIDI
             // note is still held leaves its allocator slot Active, and
             // voiceFinished() ignores a slot that is not Releasing. Release
@@ -550,9 +532,8 @@ void VoicePool::processBlock(float* outL, float* outR,
             outL[i] += scratch[i] * gainL;
             outR[i] += scratch[i] * gainR;
         }
-        const int liveFeed = std::min(liveCount, feedCount);
-        for (int i = 0; i < liveFeed; ++i)
-            feed[i] += scratch[i];
+        // applyFastRelease zeroed the scratch past liveCount.
+        addToPadSource(releasingMeta_[slot].originatingNote, scratch, feedStart, feedCount);
 
         // FR-044: also route fast-releasing voices to their aux bus (the bus
         // latched at the voice's note-on, T2.25).
@@ -1113,10 +1094,6 @@ void VoicePool::processChokeGroups(std::uint8_t newNote) noexcept
         if (meta_[slot].state == VoiceSlotState::Active &&
             meta_[slot].originatingChoke == group)
         {
-            // Phase 5: Release coupling resonators for choked voice.
-            if (couplingEngine_ != nullptr)
-                couplingEngine_->noteOff(slot);
-
             // FR-134: reuse the Phase 3.2 fast-release path for click-free
             // group-wide mute. beginFastRelease swaps the main voice into
             // the shadow slot and starts the 5 ms ramp. T2.6 (MB-148):

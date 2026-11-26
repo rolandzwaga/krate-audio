@@ -346,17 +346,17 @@ TEST_CASE("Preset loads from the message thread reach the engine only inside pro
             processHoBlock(*proc);
 
         const int voices = proc->voicePoolForTest().getActiveVoiceCount();
-        const int resonators = proc->couplingEngineForTest().getActiveResonatorCount();
-        const bool bypassed = proc->couplingEngineForTest().isBypassed();
+        const bool rings = proc->receiversForTest().isRinging();
+        const bool bypassed = proc->receiversForTest().isBypassed();
         const float envelope = proc->energyEnvelopeForTest();
-        INFO("voices " << voices << ", resonators " << resonators
+        INFO("voices " << voices << ", receivers ringing " << rings
              << ", energy envelope " << envelope);
         REQUIRE(voices > 0);
 
         REQUIRE(sendKitMessage(*proc, kitB) == kResultOk);
         CHECK(proc->voicePoolForTest().getActiveVoiceCount() == voices);
-        CHECK(proc->couplingEngineForTest().getActiveResonatorCount() == resonators);
-        CHECK(proc->couplingEngineForTest().isBypassed() == bypassed);
+        CHECK(proc->receiversForTest().isRinging() == rings);
+        CHECK(proc->receiversForTest().isBypassed() == bypassed);
         CHECK(proc->energyEnvelopeForTest() == envelope);
 
         CHECK(processHoBlock(*proc));

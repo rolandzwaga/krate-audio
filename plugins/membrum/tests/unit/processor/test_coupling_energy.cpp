@@ -330,11 +330,11 @@ TEST_CASE("Coupling global: isBypassed() true at Global Coupling = 0",
 {
     EnergyTestFixture fix;
     // Default is 0; verify engine reports bypassed
-    CHECK(fix.processor.couplingEngineForTest().isBypassed());
+    CHECK(fix.processor.receiversForTest().isBypassed());
 
     // Set to non-zero; after the smoother settles (it is asymptotic), engine is NOT bypassed
     fix.setParam(Membrum::kGlobalCouplingId, 0.5);
-    CHECK_FALSE(fix.processor.couplingEngineForTest().isBypassed());
+    CHECK_FALSE(fix.processor.receiversForTest().isBypassed());
 
     // Set back to 0; couplingGain_ goes to 0 immediately; smoother current may
     // still be non-zero until it decays. isBypassed() requires BOTH to be zero.
@@ -344,7 +344,7 @@ TEST_CASE("Coupling global: isBypassed() true at Global Coupling = 0",
     {
         fix.processBlock();
     }
-    CHECK(fix.processor.couplingEngineForTest().isBypassed());
+    CHECK(fix.processor.receiversForTest().isBypassed());
 }
 
 // Early-out path: When Global = 0, coupling loop never adds energy -- confirmed
@@ -364,7 +364,7 @@ TEST_CASE("Coupling global: early-out path skips per-sample loop at Global=0",
     fix.processBlock();
 
     // isBypassed must still be true (engine never received non-zero setAmount)
-    CHECK(fix.processor.couplingEngineForTest().isBypassed());
+    CHECK(fix.processor.receiversForTest().isBypassed());
 }
 
 // Global Coupling at 50% scales coupling contribution proportionally
@@ -426,15 +426,15 @@ TEST_CASE("Coupling global: setAmount called with raw normalized value",
     EnergyTestFixture fix;
 
     // At 0, engine bypassed (couplingGain_ == 0 per SympatheticResonance::setAmount)
-    CHECK(fix.processor.couplingEngineForTest().isBypassed());
+    CHECK(fix.processor.receiversForTest().isBypassed());
 
     // Setting to 0.5 triggers setAmount(0.5f) -- engine no longer bypassed
     fix.setParam(Membrum::kGlobalCouplingId, 0.5);
-    CHECK_FALSE(fix.processor.couplingEngineForTest().isBypassed());
+    CHECK_FALSE(fix.processor.receiversForTest().isBypassed());
 
     // Setting to 1.0 triggers setAmount(1.0f) -- still not bypassed
     fix.setParam(Membrum::kGlobalCouplingId, 1.0);
-    CHECK_FALSE(fix.processor.couplingEngineForTest().isBypassed());
+    CHECK_FALSE(fix.processor.receiversForTest().isBypassed());
 
     // Returning to 0.0 triggers setAmount(0.0f) -- couplingGain_ becomes 0.
     // After running enough blocks for the smoother to decay, isBypassed() is true.
@@ -443,5 +443,5 @@ TEST_CASE("Coupling global: setAmount called with raw normalized value",
     {
         fix.processBlock();
     }
-    CHECK(fix.processor.couplingEngineForTest().isBypassed());
+    CHECK(fix.processor.receiversForTest().isBypassed());
 }

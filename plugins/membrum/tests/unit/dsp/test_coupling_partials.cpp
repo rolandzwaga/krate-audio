@@ -1,15 +1,16 @@
 // ==============================================================================
-// Coupling partials (fix plan T2.17: MB-068)
+// Coupling receiver modes (fix plan T2.17: MB-068; T4.1: MB-232, MB-258)
 // ==============================================================================
-// VoicePool registers a struck voice's sympathetic resonators from
-// DrumVoice::getPartialInfo(), right after noteOn (and again for every ringing
-// voice once a kit-switch coupling fade ends). The resonators must sit at the
-// frequencies the pad settles at:
-//   * a pad with a pitch envelope registered the envelope's START frequency
-//     times its mode ratios (the default kick: 160 Hz, ~1.7 octaves above the
-//     50 Hz it rings at);
-//   * a String pad never configures the shared modal bank, so it registered
-//     the modes another pad left on the slot, or 0 Hz on a fresh slot.
+// A pad's coupling receiver (PadReceiverBank) rings at the pad's resting
+// modes, DrumVoice::restModesForCoupling, queried on the receivers' private
+// probe voice after applyPadConfigToVoice. They must be the modes the pad
+// settles at when struck:
+//   * a pad with a pitch envelope rings at the envelope's END frequency times
+//     its mode ratios (the default kick: 50 Hz, not its 160 Hz start), with
+//     the bank's own per-mode decay;
+//   * a String pad never configures the shared modal bank, so it must give
+//     its own harmonics, not the modes the probe voice last computed for
+//     another pad (one probe serves all 32 pads).
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -19,8 +20,6 @@
 #include "dsp/exciter_type.h"
 #include "dsp/pad_config.h"
 #include "dsp/pad_config_apply.h"
-
-#include <krate/dsp/systems/sympathetic_resonance.h>
 
 #include <array>
 #include <cmath>
@@ -69,80 +68,92 @@ Membrum::PadConfig stringPad110()
     return cfg;
 }
 
-void checkStringHarmonics(const Krate::DSP::SympatheticPartialInfo& info)
+constexpr int kModes = 4;
+
+void checkStringHarmonics(Membrum::DrumVoice& probe)
 {
-    for (std::size_t k = 0; k < info.frequencies.size(); ++k)
+    std::array<float, kModes> freq{};
+    std::array<float, kModes> radius{};
+    const int n = probe.restModesForCoupling(freq.data(), radius.data(), kModes, 20000.0f);
+    REQUIRE(n == kModes);
+    for (std::size_t k = 0; k < freq.size(); ++k)
     {
         const float expected = 110.0f * static_cast<float>(k + 1);
-        INFO("partial " << k << " = " << info.frequencies[k] << " Hz, expected "
-                        << expected << " Hz");
-        REQUIRE(withinOnePercent(info.frequencies[k], expected));
+        INFO("mode " << k << " = " << freq[k] << " Hz, expected " << expected << " Hz");
+        REQUIRE(withinOnePercent(freq[k], expected));
+        REQUIRE(radius[k] > 0.0f);
+        REQUIRE(radius[k] < 1.0f);
     }
 }
 
 } // namespace
 
-TEST_CASE("Coupling partials: a pitch-envelope pad registers its settled modes",
+TEST_CASE("Coupling receiver: a pitch-envelope pad rings at its settled modes",
           "[coupling][dsp]")
 {
+    // The pad struck: after the 20 ms envelope the bank holds the settled
+    // modes and their decay.
     Membrum::DrumVoice voice;
     voice.prepare(kCpSampleRate, 0u);
     Membrum::applyPadConfigToVoice(voice, pitchEnvelopePad());
     voice.noteOn(1.0f);
-
-    // As VoicePool::registerCouplingPartials does, right after noteOn.
-    const auto atNoteOn = voice.getPartialInfo();
-
-    // A kit-switch coupling fade re-registers ringing voices mid-note
-    // (VoicePool::registerActiveVoicesWithCoupling): 5 ms in, the sweep is
-    // still running.
-    renderSamples(voice, static_cast<int>(kCpSampleRate * 0.005));
-    const auto midSweep = voice.getPartialInfo();
-
-    // After the 20 ms envelope the bank's targets are the settled modes.
-    renderSamples(voice, static_cast<int>(kCpSampleRate * 0.095));
+    renderSamples(voice, static_cast<int>(kCpSampleRate * 0.1));
     const auto& bank = voice.bodyBank().getSharedBank();
-    REQUIRE(bank.getNumModes() >= Krate::DSP::kSympatheticPartialCount);
 
-    for (int k = 0; k < Krate::DSP::kSympatheticPartialCount; ++k)
+    // The receiver's probe: configured, never struck.
+    Membrum::DrumVoice probe;
+    probe.prepare(kCpSampleRate, 0u);
+    Membrum::applyPadConfigToVoice(probe, pitchEnvelopePad());
+    std::array<float, kModes> freq{};
+    std::array<float, kModes> radius{};
+    const int n = probe.restModesForCoupling(freq.data(), radius.data(), kModes,
+                                             0.45f * static_cast<float>(kCpSampleRate));
+    REQUIRE(n == kModes);
+
+    int k = 0;
+    for (int m = 0; m < bank.getNumModes() && k < kModes; ++m)
     {
-        const float settled = bank.getModeFrequency(k);
-        const auto  idx     = static_cast<std::size_t>(k);
-        INFO("mode " << k << ": settled " << settled << " Hz, at note-on "
-                     << atNoteOn.frequencies[idx] << " Hz, mid-sweep "
-                     << midSweep.frequencies[idx] << " Hz");
-        CHECK(withinOnePercent(atNoteOn.frequencies[idx], settled));
-        CHECK(withinOnePercent(midSweep.frequencies[idx], settled));
+        const float settled = bank.getModeFrequency(m);
+        if (settled <= 0.0f)
+            continue;
+        const float settledRadius = bank.getRadiusTargets()[m];
+        const auto idx = static_cast<std::size_t>(k);
+        INFO("mode " << k << ": settled " << settled << " Hz (radius " << settledRadius
+                      << "), receiver " << freq[idx] << " Hz (radius " << radius[idx] << ")");
+        CHECK(withinOnePercent(freq[idx], settled));
+        CHECK(std::fabs(radius[idx] - settledRadius) <= 1.0e-6f);
+        ++k;
     }
+    REQUIRE(k == kModes);
     // Mode 0 of a Membrane is the 50 Hz the envelope ends at.
-    CHECK(withinOnePercent(atNoteOn.frequencies[0], 50.0f));
+    CHECK(withinOnePercent(freq[0], 50.0f));
 }
 
-TEST_CASE("Coupling partials: a String pad registers its own harmonics, not the slot's previous modes",
+TEST_CASE("Coupling receiver: a String pad rings at its own harmonics, not the probe's previous modes",
           "[coupling][dsp]")
 {
-    SECTION("slot last played a 300 Hz Membrane pad")
+    SECTION("probe last computed a 300 Hz Membrane pad")
     {
-        Membrum::DrumVoice voice;
-        voice.prepare(kCpSampleRate, 0u);
+        Membrum::DrumVoice probe;
+        probe.prepare(kCpSampleRate, 0u);
         Membrum::PadConfig membrane{};
         membrane.bodyModel = Membrum::BodyModelType::Membrane;
         membrane.size      = 0.2218f;  // log10(500 / 300): 300 Hz
-        Membrum::applyPadConfigToVoice(voice, membrane);
-        voice.noteOn(1.0f);
-        renderSamples(voice, static_cast<int>(kCpSampleRate * 0.05));
+        Membrum::applyPadConfigToVoice(probe, membrane);
+        std::array<float, kModes> freq{};
+        std::array<float, kModes> radius{};
+        REQUIRE(probe.restModesForCoupling(freq.data(), radius.data(), kModes, 20000.0f) == kModes);
+        REQUIRE(withinOnePercent(freq[0], 300.0f));
 
-        Membrum::applyPadConfigToVoice(voice, stringPad110());
-        voice.noteOn(1.0f);
-        checkStringHarmonics(voice.getPartialInfo());
+        Membrum::applyPadConfigToVoice(probe, stringPad110());
+        checkStringHarmonics(probe);
     }
 
-    SECTION("freshly prepared slot")
+    SECTION("fresh probe")
     {
-        Membrum::DrumVoice voice;
-        voice.prepare(kCpSampleRate, 0u);
-        Membrum::applyPadConfigToVoice(voice, stringPad110());
-        voice.noteOn(1.0f);
-        checkStringHarmonics(voice.getPartialInfo());
+        Membrum::DrumVoice probe;
+        probe.prepare(kCpSampleRate, 0u);
+        Membrum::applyPadConfigToVoice(probe, stringPad110());
+        checkStringHarmonics(probe);
     }
 }

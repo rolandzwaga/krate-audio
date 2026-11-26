@@ -3,10 +3,17 @@
 // ==============================================================================
 // CouplingMatrix -- single-tier coupling coefficient resolver
 // ==============================================================================
-// Resolves per-pair sympathetic-resonance coefficients from the global
-// (Snare Buzz, Tom Resonance) knobs and per-pad coupling amounts. The
-// previous Tier 2 per-pair override layer + Solo were removed when the
-// 32x32 Matrix UI was retired -- nothing produced overrides anymore.
+// Resolves the per-pair drive of the cross-pad coupling receivers (fix plan
+// T4.1, PadReceiverBank in pad_receivers.h): effectiveGain[src][dst] scales
+// how hard a sounding pad `src` drives the idle pad `dst`'s own resting
+// modes, which answer with their own damping (Fletcher & Rossing, The Physics
+// of Musical Instruments, 2nd ed., 1998, §18.10; a snare answers with wire
+// buzz past a critical amplitude, §18.13). The global knobs set the routing
+// by category: Snare Buzz on Kick -> Snare, Tom Resonance on Tom -> Tom, each
+// scaled by both pads' Coupling Amount, so a pad at amount 0 neither sends
+// nor receives. A pad whose column is all zero has no receiver. The previous
+// Tier 2 per-pair override layer + Solo were removed when the 32x32 Matrix UI
+// was retired -- nothing produced overrides anymore.
 // Per-pair coefficients clamp to [0.0, kMaxCoefficient].
 // ==============================================================================
 

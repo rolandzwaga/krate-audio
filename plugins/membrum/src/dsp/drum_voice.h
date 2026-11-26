@@ -41,7 +41,6 @@
 #include <krate/dsp/primitives/adsr_envelope.h>
 #include <krate/dsp/processors/modal_resonator_bank.h>
 #include <krate/dsp/processors/waveguide_string.h>
-#include <krate/dsp/systems/sympathetic_resonance.h>
 
 #include <algorithm>
 #include <array>
@@ -1679,45 +1678,76 @@ public:
     [[nodiscard]] const ExciterBank& exciterBank() const noexcept { return exciterBank_; }
     [[nodiscard]] const BodyBank& bodyBank() const noexcept { return bodyBank_; }
 
-    /// The first kSympatheticPartialCount frequencies the struck body SETTLES
-    /// at, for the coupling engine's sympathetic resonators (T2.17, MB-068).
-    /// VoicePool registers them right after noteOn() and again for every
-    /// ringing voice when a kit-switch coupling fade ends, so this describes
-    /// the note as struck and is valid at any time from noteOn() on.
-    ///   * Settled pitch: the pitch envelope's END Hz when the envelope is on,
-    ///     else the natural (Size-derived) fundamental. The bank meanwhile
-    ///     holds the sweep's current pitch (its START Hz at noteOn).
-    ///   * String: the waveguide's f0 and its harmonics. The String body never
-    ///     configures the shared modal bank, so the bank says nothing about it;
-    ///     naturalFundamentalHz_ is the StringMapper's f0 (800 x 0.1^size).
-    ///   * Modal bodies: the bank's mode k, scaled from the pitch the bank
-    ///     currently holds (currentPitchRatio_ x the natural fundamental,
-    ///     including any tension factor) to the settled pitch. The scaling is
-    ///     exact because the bank's stretch and scatter warps multiply each
-    ///     mode's frequency (ModalResonatorBank::computeModeCoefficients). A
-    ///     mode the bank culled (above Nyquist at the held pitch) reads 0 and
-    ///     stays 0.
-    [[nodiscard]] Krate::DSP::SympatheticPartialInfo getPartialInfo() const noexcept
+    /// Fix plan T4.1 (MB-232, MB-258): the RESTING modes of the pad this voice
+    /// is configured for (applyPadConfigToVoice), for the cross-pad coupling
+    /// receivers (PadReceiverBank). An idle drum answers a neighbour at its
+    /// own modes, with its own damping (Fletcher & Rossing, The Physics of
+    /// Musical Instruments, 2nd ed., 1998, §18.10), so these are the modes
+    /// the pad rings at when struck, at the pitch it settles at (T2.17,
+    /// MB-068): the pitch envelope's END Hz when the envelope is on, else the
+    /// natural (Size-derived) fundamental.
+    ///   * Modal bodies: the body's own mapper (the same mapModalBody the
+    ///     note-on uses), scaled to the settled pitch and pushed through the
+    ///     shared modal bank, so stretch, scatter, Nyquist culling and the
+    ///     damping law (b1 + b3 f^2, Kettle, Decay Skew) are the ones the pad
+    ///     plays. Writes the first `maxModes` active modes below `maxHz`.
+    ///   * String: the waveguide's f0 and its harmonics, each decaying with
+    ///     the StringMapper's T60 (the HF decay term is not modelled here).
+    /// `freqHz[k]` is in Hz; `radius[k]` is the mode's per-sample amplitude
+    /// decay exp(-rate_k / fs), the bank's own convention. Returns the count.
+    /// Configures this voice's shared modal bank: call it only on a voice
+    /// that is not sounding (the receivers' private scratch voice).
+    int restModesForCoupling(float* freqHz, float* radius, int maxModes,
+                             float maxHz) noexcept
     {
-        Krate::DSP::SympatheticPartialInfo info{};
+        const BodyModelType t = bodyBank_.getPendingType();
+        VoiceCommonParams p = makeBodyParams(material_);
+        p.maxModes = (exciterBank_.getPendingType() == ExciterType::Feedback)
+            ? Bodies::NoiseBodyMapper::kFeedbackModeCap : 0;
+        const float naturalHz = Bodies::naturalFundamentalHz(t, size_);
         const float settledHz = toneShaper_.isPitchEnvActive()
             ? toneShaper_.getPitchEnvEndHz()
-            : naturalFundamentalHz_;
-        if (bodyBank_.getCurrentType() == BodyModelType::String)
+            : naturalHz;
+        const float fs = static_cast<float>(sampleRate_);
+        int count = 0;
+        if (t == BodyModelType::String)
         {
-            for (int k = 0; k < Krate::DSP::kSympatheticPartialCount; ++k)
-                info.frequencies[static_cast<size_t>(k)] =
-                    settledHz * static_cast<float>(k + 1);
-            return info;
+            // decayTime is the waveguide's T60 (StringMapper:
+            // hfDecayTime = 60 / (60 / decayTime + Dhf), both T60s).
+            const float t60  = std::max(Bodies::StringMapper::map(p, 0.0f).decayTime, 1e-3f);
+            const float rate = 6.907755f / t60;  // ln(1000) / T60
+            const float r    = std::exp(-rate / fs);
+            for (int k = 0; k < maxModes; ++k)
+            {
+                const float f = settledHz * static_cast<float>(k + 1);
+                if (f >= maxHz)
+                    break;
+                freqHz[count] = f;
+                radius[count] = r;
+                ++count;
+            }
+            return count;
         }
-        const float heldHz = currentPitchRatio_ * naturalFundamentalHz_;
-        const float scale  = heldHz > 0.0f ? settledHz / heldHz : 1.0f;
-        const auto& bank = bodyBank_.getSharedBank();
-        for (int k = 0; k < Krate::DSP::kSympatheticPartialCount; ++k)
+
+        const Bodies::MapperResult m = mapModalBody(t, p, /*pitchHz*/ 0.0f);
+        const float ratio = naturalHz > 0.0f ? settledHz / naturalHz : 1.0f;
+        float scaled[Bodies::MapperResult::kMaxModes];
+        for (int k = 0; k < m.numPartials; ++k)
+            scaled[k] = m.frequencies[k] * ratio;
+        auto& bank = bodyBank_.getSharedBank();
+        bank.setModes(scaled, m.amplitudes, m.numPartials, m.damping, m.stretch,
+                      m.scatter, m.extraDecayRateOrNull(), m.decayRateScaleOrNull());
+        const float* radii = bank.getRadiusTargets();
+        for (int k = 0; k < bank.getNumModes() && count < maxModes; ++k)
         {
-            info.frequencies[static_cast<size_t>(k)] = bank.getModeFrequency(k) * scale;
+            const float f = bank.getModeFrequency(k);
+            if (f <= 0.0f || f >= maxHz)
+                continue;
+            freqHz[count] = f;
+            radius[count] = radii[k];
+            ++count;
         }
-        return info;
+        return count;
     }
 
 private:

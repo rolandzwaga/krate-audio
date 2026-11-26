@@ -116,6 +116,7 @@ add_executable(membrum_tests
     unit/dsp/test_pad_category.cpp
     unit/dsp/test_coupling_matrix.cpp
     unit/processor/test_coupling_integration.cpp
+    unit/processor/test_coupling_receivers.cpp
     unit/processor/test_coupling_state.cpp
     unit/processor/test_coupling_energy.cpp
     unit/processor/test_coupling_fuzz.cpp

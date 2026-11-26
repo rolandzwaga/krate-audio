@@ -27,6 +27,7 @@
 #include "voice_pool_test_helpers.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -343,16 +344,20 @@ TEST_CASE("Retirement: a String voice offers no stale modal partials to coupling
     Membrum::DrumVoice v;
     membraneThenStringNote(v, false);
 
-    // T2.17 (MB-068): the String voice offers its own harmonics instead, the
-    // waveguide f0 800 x 0.1^0.5 = 252.98 Hz at the default Size (the stale
-    // Membrane modes start at 500 x 0.1^0.5 = 158.1 Hz).
+    // T2.17 (MB-068), T4.1: the String pad's resting modes (what its coupling
+    // receiver rings at) are its own harmonics, the waveguide f0
+    // 800 x 0.1^0.5 = 252.98 Hz at the default Size (the stale Membrane modes
+    // start at 500 x 0.1^0.5 = 158.1 Hz). The String path never touches the
+    // shared modal bank, so the query is safe on the sounding voice.
     const float f0 = 800.0f * std::pow(0.1f, 0.5f);
-    const auto info = v.getPartialInfo();
-    for (std::size_t k = 0; k < info.frequencies.size(); ++k)
+    std::array<float, 4> freq{};
+    std::array<float, 4> radius{};
+    const int n = v.restModesForCoupling(freq.data(), radius.data(), 4, 20000.0f);
+    REQUIRE(n == 4);
+    for (std::size_t k = 0; k < freq.size(); ++k)
     {
         const float expected = f0 * static_cast<float>(k + 1);
-        INFO("partial " << k << " = " << info.frequencies[k] << " Hz, expected "
-                        << expected << " Hz");
-        CHECK(std::fabs(info.frequencies[k] - expected) <= 0.01f * expected);
+        INFO("mode " << k << " = " << freq[k] << " Hz, expected " << expected << " Hz");
+        CHECK(std::fabs(freq[k] - expected) <= 0.01f * expected);
     }
 }

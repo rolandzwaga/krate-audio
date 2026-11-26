@@ -134,6 +134,46 @@ void Processor::recomputeCouplingMatrix() noexcept
         tomResonance_.load(std::memory_order_relaxed),
         padCategories_.data(),
         amounts.data());
+    // T4.1: the matrix decides which pads receive; re-tune them once, at the
+    // next block (configureDirtyReceivers).
+    receiverDirtyMask_ = 0xFFFFFFFFu;
+}
+
+// T4.1 (MB-232, MB-258, MB-233): a pad receives when the category matrix
+// routes any source to it (a non-zero column: Snare Buzz on Kick -> Snare,
+// Tom Resonance on Tom -> Tom, scaled by both Coupling Amounts) and it is
+// enabled. Its receiver rings at the pad's own resting modes (the config it
+// plays: macro offsets applied) at the pad's own pan.
+void Processor::configureDirtyReceivers() noexcept
+{
+    // A kit-switch fade (T2.3) plays the prior kit's receivers out as they
+    // are; re-tuning a ringing resonator would step its output. The new kit's
+    // receivers are configured once the fade has flushed them.
+    if (receiverDirtyMask_ == 0u || !receivers_.isPrepared() || couplingFadeRemaining_ > 0)
+        return;
+    const auto& gain = couplingMatrix_.effectiveGainArray();
+    for (int pad = 0; pad < kNumPads; ++pad)
+    {
+        if ((receiverDirtyMask_ & (1u << static_cast<unsigned>(pad))) == 0u)
+            continue;
+        bool routed = false;
+        for (int src = 0; src < kNumPads && !routed; ++src)
+            routed = gain[src][pad] > 0.0f;
+        const PadConfig cfg = applyMacroOffsets(voicePool_.padConfig(pad));
+        if (routed && cfg.enabled >= 0.5f)
+        {
+            float panL = 1.0f;
+            float panR = 1.0f;
+            VoicePool::equalPowerPanGains(std::clamp(cfg.pan, 0.0f, 1.0f), panL, panR);
+            receivers_.configurePad(pad, cfg, padCategories_[static_cast<std::size_t>(pad)],
+                                    panL, panR);
+        }
+        else
+        {
+            receivers_.disablePad(pad);
+        }
+    }
+    receiverDirtyMask_ = 0u;
 }
 
 void Processor::processParameterChanges(IParameterChanges* paramChanges)
@@ -178,6 +218,9 @@ void Processor::processParameterChanges(IParameterChanges* paramChanges)
         const int padOff = padOffsetFromParamId(static_cast<int>(paramId));
         if (padIdx >= 0 && padOff >= 0)
         {
+            // T4.1: the pad's coupling receiver follows its config (modes,
+            // damping, pan, wire band): re-tune it at the next block.
+            receiverDirtyMask_ |= 1u << static_cast<unsigned>(padIdx);
             // Dispatch to per-pad config in VoicePool
             if (padOff == kPadExciterType)
             {
@@ -280,7 +323,7 @@ void Processor::processParameterChanges(IParameterChanges* paramChanges)
         {
             const float clamped = std::clamp(fValue, 0.0f, 1.0f);
             globalCoupling_.store(clamped, std::memory_order_relaxed);
-            couplingEngine_.setAmount(clamped);
+            receivers_.setGlobalAmount(clamped);
             break;
         }
         case kSnareBuzzId:
@@ -439,6 +482,8 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     consumePendingLoad();
 
     processParameterChanges(data.inputParameterChanges);
+    // T4.1: receivers whose pad, matrix or kit changed are re-tuned once.
+    configureDirtyReceivers();
 
     // T1.14 (MB-089): a zero-sample call is the host's parameter flush
     // (ivstaudioprocessor.h, ProcessData::numSamples). Its parameter changes
@@ -578,20 +623,21 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
         }
 
         // ============================================================
-        // Phase 5: Coupling signal chain (FR-072)
-        // pre-pan voice sum -> delay read -> delay write -> engine -> energy limiter -> add to L/R
-        // T2.27 (MB-066): the feed is the pool's pre-pan voice sum, not
-        // (L + R) / 2 after the pan, so a panned pad drives coupling as hard
-        // as a centred one. At centre pan it equals the old (x + x) * 0.5.
-        // Skip entire loop when engine is bypassed (global coupling = 0).
-        // T2.26 (MB-064): also skip it once no voice and no coupling
-        // resonator has been active for the idle hold (2 ms maximum delay +
-        // 100 ms), which drains the delay line and the anti-mud high-pass;
-        // the delay line is cleared when the skip starts, so the next hit
-        // starts from an empty line. A kit-switch fade always runs to its end.
+        // Cross-pad coupling (FR-072; receiver model, fix plan T4.1)
+        // per-pad pre-pan voice outputs -> CouplingMatrix -> receivers (each
+        // pad's own modes, a snare's wires) -> delay -> energy limiter ->
+        // add to L/R at each receiving pad's pan.
+        // T2.27 (MB-066): the sources are pre-pan, so a panned pad drives
+        // coupling as hard as a centred one.
+        // Skip the loop when coupling is bypassed (Global Coupling = 0).
+        // T2.26 (MB-064): also skip it once no voice and no receiver has
+        // been active for the idle hold (2 ms maximum delay + 100 ms), which
+        // drains the delay lines; they are cleared when the skip starts, so
+        // the next hit starts from empty lines. A kit-switch fade always
+        // runs to its end.
         // ============================================================
         const bool voicesIdle = !voicePool_.isAnyVoiceActive();
-        const bool couplingIdle = couplingEngine_.getActiveResonatorCount() == 0;
+        const bool couplingIdle = !receivers_.isRinging();
         if (!(voicesIdle && couplingIdle))
         {
             couplingIdleSamples_ = 0;
@@ -600,36 +646,56 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
         {
             couplingIdleSamples_ += data.numSamples;
             if (couplingIdleSamples_ >= couplingIdleHoldSamples_)
+            {
                 couplingDelay_.reset();
+                couplingDelayR_.reset();
+            }
         }
-        if (!couplingEngine_.isBypassed()
+        if (!receivers_.isBypassed()
             && (couplingIdleSamples_ < couplingIdleHoldSamples_ || couplingFadeRemaining_ > 0))
         {
             const float delayMs = couplingDelayMs_.load(std::memory_order_relaxed);
             const float delaySamples = delayMs * static_cast<float>(sampleRate_) * 0.001f;
-            const float* feed = voicePool_.couplingFeed();
-            const int32 feedSize = voicePool_.couplingFeedSize();
+            const int32 n = std::min(data.numSamples, couplingBlockSize_);
+            float* cl = couplingScratchL_.get();
+            float* cr = couplingScratchR_.get();
+            std::fill(cl, cl + n, 0.0f);
+            std::fill(cr, cr + n, 0.0f);
+            receivers_.process(voicePool_.sourceBuffers(), voicePool_.activeSourceMask(),
+                               couplingMatrix_.effectiveGainArray(), cl, cr, n);
 
             for (int32 s = 0; s < data.numSamples; ++s)
             {
-                const float mono = s < feedSize ? feed[s] : 0.0f;
-                const float delayed = couplingDelay_.readLinear(delaySamples);
-                couplingDelay_.write(mono);
-                float coupling = couplingEngine_.process(delayed);
-                coupling = applyEnergyLimiter(coupling);
+                float l = couplingDelay_.readLinear(delaySamples);
+                float r = couplingDelayR_.readLinear(delaySamples);
+                couplingDelay_.write(s < n ? cl[s] : 0.0f);
+                couplingDelayR_.write(s < n ? cr[s] : 0.0f);
+                applyEnergyLimiterStereo(l, r);
                 // T2.3 (MB-054): after a kit load the old kit's coupling
-                // tail fades linearly over 5 ms; then the engine is flushed
-                // and takes the new kit's amount (finishCouplingFade).
+                // tail fades linearly over 5 ms; then the receivers are
+                // flushed and take the new kit's amount (finishCouplingFade).
                 if (couplingFadeRemaining_ > 0)
                 {
-                    coupling *= static_cast<float>(couplingFadeRemaining_)
-                              / static_cast<float>(kitFadeSamples_);
+                    const float fade = static_cast<float>(couplingFadeRemaining_)
+                                     / static_cast<float>(kitFadeSamples_);
+                    l *= fade;
+                    r *= fade;
                     if (--couplingFadeRemaining_ == 0)
                         finishCouplingFade();
                 }
-                outL[s] += coupling;
-                outR[s] += coupling;
+                couplingReturnPeak_ = std::max({couplingReturnPeak_, std::abs(l), std::abs(r)});
+                outL[s] += l;
+                outR[s] += r;
             }
+        }
+        else if (receivers_.isBypassed() && couplingFadeRemaining_ == 0
+                 && (receivers_.isRinging() || energyEnvelope_ > 0.0f))
+        {
+            // T4.1: Global Coupling reached 0 while receivers still rang.
+            // Bypassed receivers are not processed, so their state would
+            // wait and replay when coupling is turned back on: flush it once
+            // (receivers, air-path delays, energy envelope).
+            resetCouplingState();
         }
 
         // ============================================================
@@ -751,7 +817,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     // T2.3 (MB-054, MB-091): a coupling fade the loop above did not render
     // (the engine went bypassed under automation, or there is no main bus)
     // has nothing audible left: end it now.
-    if (couplingFadeRemaining_ > 0 && (!hasMainOut || couplingEngine_.isBypassed()))
+    if (couplingFadeRemaining_ > 0 && (!hasMainOut || receivers_.isBypassed()))
         finishCouplingFade();
 
     // Once the old kit's voices and coupling tail have faded, clear the bus
@@ -1279,8 +1345,7 @@ void Processor::applyKitSnapshot(const State::KitSnapshot& kit)
 {
     // T2.3 (MB-054, MB-091): what sounds at the switch fades instead of
     // being cut. Read before the voices move to their fades.
-    const bool couplingRings = !couplingEngine_.isBypassed()
-                            && couplingEngine_.getActiveResonatorCount() > 0;
+    const bool couplingRings = !receivers_.isBypassed() && receivers_.isRinging();
     const bool audible = voicePool_.isAnyVoiceActive() || couplingRings;
 
     // Every sounding voice fades out linearly over the 5 ms fast-release time
@@ -1296,18 +1361,12 @@ void Processor::applyKitSnapshot(const State::KitSnapshot& kit)
 
     installKit(kit);
 
-    // Flush the global SympatheticResonance engine BEFORE installing the
-    // new kit's coupling amount. The engine's resonator pool holds
-    // orphaned resonators (filter state in y1s_/y2s_) from voices the
-    // prior kit triggered. SympatheticResonance::noteOff(voiceId) detaches
-    // the owner but leaves actives_[idx] = true, so those resonators keep
-    // ringing at their Q-determined decay rate. If the prior kit had a
-    // large globalCoupling and the new kit has a smaller one (or zero),
-    // the orphans never get re-driven and keep producing a sustained
-    // tonal residue above the silence threshold -- voices register fresh
-    // partials but the engine's existing state dominates the output. The
-    // user's "infinite ring" reproduces exactly this scenario
-    // (test_kit_switch_infinite_ring.cpp test 3).
+    // Flush the coupling receivers BEFORE installing the new kit's coupling
+    // amount: the prior kit's receivers still ring with the prior kit's
+    // modes, and a new kit with a smaller (or zero) Global Coupling would
+    // leave that tail ringing un-driven (the user's "infinite ring",
+    // test_kit_switch_infinite_ring.cpp test 3). installKit marked every
+    // receiver for re-tuning to the new kit (recomputeCouplingMatrix).
     //
     // The reset must come BEFORE the amount is applied; otherwise the
     // smoother target would be wiped by the reset. resetCouplingState() does
@@ -1382,21 +1441,21 @@ void Processor::installKit(const State::KitSnapshot& kit)
 
 void Processor::resetCouplingState() noexcept
 {
-    // T1.19 (MB-067, MB-115, MB-094): SympatheticResonance::prepare and
-    // reset both clear the amount, so the stored Global Coupling is applied
-    // after the flush; otherwise coupling stays silent until the knob moves.
-    couplingEngine_.reset();
+    // T1.19 (MB-067, MB-115, MB-094): the stored Global Coupling is applied
+    // with the flush (and at once: nothing rings to step), so coupling never
+    // stays silent until the knob moves.
+    receivers_.setGlobalAmount(globalCoupling_.load(std::memory_order_relaxed));
+    receivers_.reset();
     couplingDelay_.reset();
+    couplingDelayR_.reset();
     energyEnvelope_ = 0.0f;
     couplingIdleSamples_ = 0;  // T2.26: the idle hold starts over
-    couplingEngine_.setAmount(globalCoupling_.load(std::memory_order_relaxed));
     couplingFadeRemaining_ = 0;  // T2.3: a flush ends a kit-switch fade
 }
 
 void Processor::finishCouplingFade() noexcept
 {
     resetCouplingState();
-    voicePool_.registerActiveVoicesWithCoupling();
 }
 
 void Processor::applyPadPresetSnapshot(int pad, const State::PadPresetSnapshot& preset)
@@ -1477,10 +1536,16 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     voicePool_.setVoiceStealingPolicy(
         static_cast<VoiceStealingPolicy>(voiceStealingPolicy_.load()));
 
-    // Phase 5: prepare coupling engine and delay
-    couplingEngine_.prepare(sampleRate_);
+    // T4.1: prepare the coupling receivers, their block scratch (at least
+    // the pool's block floor, kVoicePoolMaxBlock, as the pool renders) and
+    // the 2 ms air-path delays; every receiver is re-tuned at this rate.
+    couplingBlockSize_ = std::max(maxBlockSize_, kVoicePoolMaxBlock);
+    receivers_.prepare(sampleRate_, couplingBlockSize_);
+    couplingScratchL_ = std::make_unique<float[]>(static_cast<std::size_t>(couplingBlockSize_));
+    couplingScratchR_ = std::make_unique<float[]>(static_cast<std::size_t>(couplingBlockSize_));
     couplingDelay_.prepare(sampleRate_, 0.002f);  // 2 ms max delay
-    voicePool_.setCouplingEngine(&couplingEngine_);
+    couplingDelayR_.prepare(sampleRate_, 0.002f);
+    receiverDirtyMask_ = 0xFFFFFFFFu;
     // T2.26 (MB-015, MB-064): the energy limiter's release and the idle hold
     // of the coupling loop (2 ms maximum delay + 100 ms) at this rate.
     energyReleaseCoeff_ =

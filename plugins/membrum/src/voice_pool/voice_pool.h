@@ -58,7 +58,6 @@
 #include "../dsp/exciter_type.h"
 #include "../dsp/pad_config.h"
 
-#include <krate/dsp/systems/sympathetic_resonance.h>
 #include <krate/dsp/systems/voice_allocator.h>
 
 #include <array>
@@ -138,10 +137,12 @@ public:
     /// busActive: boolean array indicating which buses are active.
     /// After rendering each voice, audio is accumulated to main (always) and
     /// to auxL[pad.outputBus]/auxR[pad.outputBus] if the bus is active and > 0.
-    /// T2.27 (MB-066): the pre-pan voice sum of the call is written to
-    /// `couplingFeed()[feedOffset, feedOffset + numSamples)` (zeroed first);
-    /// a caller that renders one host block in segments passes each
-    /// segment's start so the feed covers the whole block.
+    /// T4.1 (MB-232, MB-258): each voice's pre-pan output is also summed into
+    /// its pad's source buffer, `sourceBuffers()[pad][feedOffset, feedOffset
+    /// + numSamples)`; a caller that renders one host block in segments
+    /// passes each segment's start (the first segment is 0) so the buffers
+    /// cover the whole block. T2.27 (MB-066): pre-pan, so a pad's coupling
+    /// drive does not depend on its pan.
     void processBlock(float* outL, float* outR,
                       float** auxL, float** auxR,
                       const bool* busActive,
@@ -149,13 +150,18 @@ public:
                       int numSamples,
                       int feedOffset = 0) noexcept;
 
-    /// T2.27 (MB-066): the pre-pan (mono) sum of every main and fast-releasing
-    /// voice, as written by `processBlock`. It feeds the coupling engine, so
-    /// a pad's sympathetic drive does not depend on its pan.
-    [[nodiscard]] const float* couplingFeed() const noexcept { return couplingFeed_.get(); }
+    /// T4.1: per-pad pre-pan voice sums of the current host block (main and
+    /// fast-releasing voices), the coupling receivers' sources. Pad i's
+    /// buffer is valid over the block where bit i of `activeSourceMask()` is
+    /// set; a pad without a sounding voice in the block has its bit clear.
+    [[nodiscard]] const float* const* sourceBuffers() const noexcept
+    {
+        return sourcePtrs_.data();
+    }
 
-    /// Number of samples `couplingFeed()` holds (the size reserved in prepare).
-    [[nodiscard]] int couplingFeedSize() const noexcept { return maxBlockSize_; }
+    /// T4.1: bit i set = pad i had a sounding voice in the current host
+    /// block (reset at each block's first segment, feedOffset 0).
+    [[nodiscard]] std::uint32_t activeSourceMask() const noexcept { return activeSourceMask_; }
 
     /// M-9: the equal-power per-pad pan law, referenced to unity at centre.
     /// `panNorm` in [0, 1], 0.5 = centre (exactly 1.0 on both sides, by a
@@ -270,23 +276,6 @@ public:
     void fadeOutAllVoicesForKitSwitch() noexcept;
 
     // ------------------------------------------------------------------
-    // Phase 5: Coupling engine integration
-    // ------------------------------------------------------------------
-
-    /// Set the coupling engine pointer (called from Processor::setupProcessing).
-    /// When non-null, noteOn/noteOff hooks forward partial info to the engine.
-    void setCouplingEngine(Krate::DSP::SympatheticResonance* engine) noexcept
-    {
-        couplingEngine_ = engine;
-    }
-
-    /// T2.3: registers the partials of every Active main voice with the
-    /// coupling engine, as noteOn does. The Processor calls it after the
-    /// engine was flushed at the end of a kit-switch coupling fade, so a note
-    /// struck during the fade keeps its sympathetic resonators.
-    void registerActiveVoicesWithCoupling() noexcept;
-
-    // ------------------------------------------------------------------
     // Direct read access for the forEachMainVoice helper (unique_ptr
     // storage requires a non-inline helper method; kept public so the
     // header-defined template below can reach it).
@@ -366,9 +355,12 @@ private:
     /// Called internally by noteOn() using the midiNote-to-pad mapping.
     void applyPadConfigToSlot(int slot, int padIndex) noexcept;
 
-    /// Phase 5: registers the main voice's partials in `slot` with the
-    /// coupling engine when pad `padIndex` couples (couplingAmount > 0).
-    void registerCouplingPartials(int slot, int padIndex) noexcept;
+    /// T4.1: adds `n` samples of a voice's pre-pan output, starting at the
+    /// host-block position `start`, into the source buffer of the pad that
+    /// played `originatingNote` (the first contribution of the block zeroes
+    /// the buffer up to it).
+    void addToPadSource(std::uint8_t originatingNote, const float* x,
+                        int start, int n) noexcept;
 
     /// M-9: equal-power per-pad pan gains for a voice, looked up from the
     /// voice's originating note. `gainL`/`gainR` default to unity (center) for
@@ -425,8 +417,11 @@ private:
     // ------------------------------------------------------------------
     std::unique_ptr<float[]> scratchL_{};
     std::unique_ptr<float[]> scratchR_{};
-    // T2.27 (MB-066): pre-pan voice sum for the coupling engine.
-    std::unique_ptr<float[]> couplingFeed_{};
+    // T4.1: per-pad pre-pan voice sums (kNumPads x maxBlockSize_), the
+    // coupling receivers' sources (T2.27, MB-066: pre-pan).
+    std::unique_ptr<float[]> sources_{};
+    std::array<float*, kNumPads> sourcePtrs_{};
+    std::uint32_t activeSourceMask_ = 0;
 
     int    maxBlockSize_   = 0;
     double sampleRate_     = 44100.0;
@@ -445,11 +440,6 @@ private:
 
     // T1.6: per-pad strike-norm gains (probe voices live on the heap).
     StrikeNormTable strikeNorm_;
-
-    // ------------------------------------------------------------------
-    // Phase 5: Coupling engine (owned by Processor, non-owning pointer).
-    // ------------------------------------------------------------------
-    Krate::DSP::SympatheticResonance* couplingEngine_ = nullptr;
 };
 
 // ------------------------------------------------------------------
