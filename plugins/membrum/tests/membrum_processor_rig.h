@@ -313,7 +313,11 @@ namespace detail {
 inline double toDb(double lin) { return lin > 1e-8 ? 20.0 * std::log10(lin) : -160.0; }
 
 // Average spectrum (magnitude or power) of x[0, len) with zero-padded Hann frames.
-inline std::vector<double> avgSpectrum(const std::vector<float>& x, int len, int fftSize, int hop, bool power)
+// fillLen (default len) is how far into x a frame reads real samples: frames start as for
+// len, but a fillLen > len fills them with the signal past len instead of zeros (the
+// "untruncated" reading, T8.4).
+inline std::vector<double> avgSpectrum(const std::vector<float>& x, int len, int fftSize, int hop, bool power,
+                                       int fillLen = -1)
 {
     Krate::DSP::FFT fft;
     fft.prepare(static_cast<std::size_t>(fftSize));
@@ -325,13 +329,14 @@ inline std::vector<double> avgSpectrum(const std::vector<float>& x, int len, int
     std::vector<Krate::DSP::Complex> spec(static_cast<std::size_t>(fftSize / 2 + 1));
     std::vector<double> acc(static_cast<std::size_t>(fftSize / 2 + 1), 0.0);
     const int n = std::min(len, static_cast<int>(x.size()));
+    const int nFill = fillLen < 0 ? n : std::min(std::max(fillLen, n), static_cast<int>(x.size()));
     int frames = 0;
     for (int start = -fftSize / 2; start < n - fftSize / 2 + hop; start += hop)
     {
         for (int i = 0; i < fftSize; ++i)
         {
             const int idx = start + i;
-            float v = (idx >= 0 && idx < n) ? x[static_cast<std::size_t>(idx)] : 0.0f;
+            float v = (idx >= 0 && idx < nFill) ? x[static_cast<std::size_t>(idx)] : 0.0f;
             if (!Krate::DSP::detail::isFinite(v))
                 v = 0.0f;
             frame[static_cast<std::size_t>(i)] = v * win[static_cast<std::size_t>(i)];
@@ -352,8 +357,12 @@ inline std::vector<double> avgSpectrum(const std::vector<float>& x, int len, int
 
 } // namespace detail
 
+// untruncatedCentroid (default false = the probe's reading): the 200 ms centroid uses the same
+// frames but they read the real signal past 200 ms instead of zeros. The zeroed edge leaks
+// across a 160 -> 50 Hz kick's spectrum and dominates its centroid (Acoustic Studio Kit 36:
+// 0.401 truncated, 1.131 untruncated); the velocity-timbre tests (T8.4) use the untruncated one.
 inline HitFeatures analyseHit(const std::vector<float>& L, const std::vector<float>& R, double sampleRate,
-                              bool useL, int nonFinite)
+                              bool useL, int nonFinite, bool untruncatedCentroid = false)
 {
     HitFeatures f;
     f.nonFinite = nonFinite;
@@ -416,7 +425,8 @@ inline HitFeatures analyseHit(const std::vector<float>& L, const std::vector<flo
     {
         // Centroid over the first 200 ms.
         const int n200 = static_cast<int>(sampleRate * 0.2);
-        const auto mag = detail::avgSpectrum(mono, n200, 4096, 1024, false);
+        const auto mag = detail::avgSpectrum(mono, n200, 4096, 1024, false,
+                                              untruncatedCentroid ? static_cast<int>(mono.size()) : n200);
         const double binHz = sampleRate / 4096.0;
         double num = 0.0;
         double den = 0.0;

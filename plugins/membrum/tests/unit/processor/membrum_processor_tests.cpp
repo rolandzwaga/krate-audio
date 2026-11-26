@@ -530,23 +530,9 @@ TEST_CASE("Membrum: bus limiter latency is its 1 ms look-ahead",
 TEST_CASE("Membrum: Velocity 30 and velocity 127 produce distinct spectra (SC-005)",
           "[membrum][processor][velocity]")
 {
-    // Phase 11 (spec 145) re-baseline: the modal bank no longer soft-clips
-    // its summed output, so the saturation-induced harmonic enrichment that
-    // previously pushed the centroid UP at high velocity is gone. The
-    // exciter's velocity-dependent brightness (Impulse: 0.15..0.40) still
-    // produces a measurable centroid difference, but in the LINEAR regime
-    // the strike envelope decays before averaging over the 2048-sample
-    // window so the centroid difference can be either direction (typically
-    // soft hits average BRIGHTER because the higher-frequency exciter
-    // tail dominates relative to the longer-decaying body). The Klatzky /
-    // Aramaki perceptual literature confirms damping is the dominant
-    // material cue; velocity-brightness coupling is a side-channel and
-    // weakly identifiable in 46 ms windows without exciter-level
-    // velocity->hardness modulation (Phase 12+ would add that).
-    //
-    // Replace the strict "high > low" assertion with "the spectra are not
-    // identical" -- preserves SC-005's intent (vel 30 != vel 127 in timbre)
-    // while accepting the post-saturation linear regime.
+    // The 46 ms window of this case checks direction only (an inversion fails);
+    // the SC-005 2x criterion is asserted by the case in
+    // integration/test_velocity_timbre.cpp, which measures the instrument.
     constexpr int N = 2048;
     auto samplesLow = collectSamples(30.0f / 127.0f, N);
     auto samplesHigh = collectSamples(127.0f / 127.0f, N);
@@ -560,10 +546,8 @@ TEST_CASE("Membrum: Velocity 30 and velocity 127 produce distinct spectra (SC-00
 
     REQUIRE(centroidLow > 0.0f);  // Sanity: non-zero
     REQUIRE(centroidHigh > 0.0f);
-    // At least 10 % spread either direction -- the spectra are *audibly*
-    // distinct, even if the direction depends on the integration window.
     const float ratio = centroidHigh / centroidLow;
-    REQUIRE((ratio < 0.9f || ratio > 1.1f));
+    REQUIRE(ratio > 1.0f);
 }
 
 // =============================================================================

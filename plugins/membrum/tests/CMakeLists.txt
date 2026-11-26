@@ -195,6 +195,7 @@ add_executable(membrum_tests
     unit/preset/test_kit_browser_load.cpp
     integration/test_editor_asan_lifecycle.cpp
     integration/test_param_audibility.cpp
+    integration/test_velocity_timbre.cpp
 
     # Editor open/close lifecycle regression (willClose UAF guard) -- unlike the
     # ASan stress test above, this one DOES call IPlugView::attached(), building

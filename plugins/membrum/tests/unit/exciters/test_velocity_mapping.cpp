@@ -1,8 +1,10 @@
 // ==============================================================================
-// Velocity → spectral-centroid mapping for all 6 exciters (Phase 3 -- T036)
+// Velocity → spectral-centroid mapping for all 7 exciters (Phase 3 -- T036)
 // ==============================================================================
-// FR-016 / SC-004: For each of the 6 exciter types, process at velocity 0.23
-// and velocity 1.0 and assert spectral centroid ratio ≥ 2.0.
+// FR-016 / SC-004: For each of the 7 exciter types, process at velocity 0.23
+// and velocity 1.0 and assert spectral centroid ratio ≥ 2.0. This is the bare
+// excitation signal (FR-092); the instrument is measured by
+// integration/test_velocity_timbre.cpp.
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -57,7 +59,7 @@ CentroidResult measureCentroidRatio(Membrum::ExciterType type, double sr, int nu
 
 } // namespace
 
-TEST_CASE("Velocity mapping: all 6 exciters have centroid ratio >= 2.0 (SC-004)",
+TEST_CASE("Velocity mapping: all 7 exciters have centroid ratio >= 2.0 (SC-004)",
           "[membrum][exciter][velocity][sc004]")
 {
     constexpr double kSR = 44100.0;
@@ -70,6 +72,7 @@ TEST_CASE("Velocity mapping: all 6 exciters have centroid ratio >= 2.0 (SC-004)"
         Membrum::ExciterType::Friction,
         Membrum::ExciterType::FMImpulse,
         Membrum::ExciterType::Feedback,
+        Membrum::ExciterType::Clap,
     };
 
     for (auto t : types)

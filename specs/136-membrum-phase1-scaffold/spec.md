@@ -294,7 +294,7 @@ grep -r "class ADSREnvelope" dsp/      # → dsp/include/krate/dsp/primitives/ad
 | SC-002 | ✅ MET | Test "Audio begins in first process block (SC-002)" passes; SC-002 comment at setupProcessing |
 | SC-003 | ✅ MET | Test "SC-003 CPU budget — single voice < 0.5%" passes; 10s audio in < 50ms wall-clock |
 | SC-004 | ✅ MET | State round-trip tests pass with Approx().margin(0.0) — bit-identical float64 |
-| SC-005 | ✅ MET | Velocity 127 vs 30: > 6 dB amplitude (threshold > 6.0f) and > 2x centroid (threshold > 2.0f) |
+| SC-005 | ❌ NOT MET (centroid clause, instrument level) | Amplitude > 6 dB holds. The > 2x centroid clause does not hold through the processor (user ruling 2026-11-26: the instrument bar is direction, ratio > 1.0, and the 2x reading is printed). Processor-level readings (`plugins/membrum/tests/integration/test_velocity_timbre.cpp`, case `Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 through the processor`, 16 buses, 48 kHz, block 256, untruncated 200 ms centroid), ratio centroid(vel 127) / centroid(vel 30): Impulse/Membrane size 0.2 0.759, size 0.85 1.269 (pitch envelope time 0), Mallet/Membrane with pitch envelope 0.269, NoiseBurst/Membrane snare 7.098, Impulse/Bell 1.243, Friction/String 1.040, Clap/NoiseBody 0.688. Only 1 of 7 reaches 2x; three are inverted (< 1.0; engine task T4.38, known-red). The 2x value holds only for the bare exciters (spec 137 SC-004 / FR-092). |
 | SC-006 | ✅ MET | Build 0 warnings on Windows; CI configured for all 3 platforms |
 | SC-007 | ✅ MET | NaN/Inf tests pass at default, all-zero, all-max params, and extreme sample rates; FTZ/DAZ enabled |
 | SC-008 | ✅ MET | AU config correct (FR-006); auval step in macOS CI (FR-044) |
