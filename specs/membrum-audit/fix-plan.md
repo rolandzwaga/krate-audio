@@ -170,6 +170,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T6.10 | Friction sustain and `modeInject` ring-on are documented constraints the engine does not implement. Correct the documents, or build the behaviour? | Correct the documents; building the behaviour is a feature request. | Build the behaviour, inside this audit (2026-11-25): new task T6.11 (sustained Friction bow until note-off, ModeInject plateau until note-off); T6.10 then documents what T6.11 built. |
 | T5.7 to T5.13 | Every kit retune. | Show the before/after table per kit and ask. | |
 | T8.3 | (stop, 2026-11-26) Rule (c) (adjacent-step jump <= 12 dB, 5-point grid) fails on six parameters no task owns: 2 material 14.92, 8 tsFilterCutoff 21.08, 13 tsPitchEnvStart 12.21, 40 macroPunch 14.01, 61 tsPitchEnvMidPitch 12.43, 67 bodyTrim 14.38 dB. Offset 50 bodyDampingB1 = 0: pad 36 still sounds after the 10 s priming cap. Cases 36, 271, 272, 273 stay red until T4.1's code lands. Seven test-method deviations. | Stop: the plan forbids widening a rule. | (2026-11-26) Rule (c): exempt 8 and 67 through a documented constexpr list (their range is the control's design); give 2, 13, 40 and 61 a 9-point grid so the rule measures a discontinuity; the 12 dB limit is unchanged. B1 = 0: a documented 20 s priming cap for offset 50 only (T1.7's retirement bound). T4.1 cases: park T8.3 until T4.1's code is in lane B, then re-run and commit green. All seven deviations accepted. Second stop (2026-11-26): offsets 13 and 14 both on a 17-point grid (16.09 / 15.85 dB coarse steps read 8.06 / 5.46 dB there); deviation 8 (coupling contexts strike sources only, every pad's Coupling Amount at 1) accepted. Third stop (2026-11-26, Dense hat a8dd0fb5): offset 4 on the 9-point grid; offset 17's context cutoff 0.4; offset 20 (filter release inert since FR-114) fixed by new task T4.37 (a note-off on a sustaining exciter releases the filter envelope), case 20 known-red until then; offset 57's context hat Sparse; offset 68 Noise Cloud added to the sweep. Fourth stop (2026-11-26, T4.13's C-amp law): offset 61 on the 17-point grid; offset 24's context velocity 127 + Decay 0.8. |
+| T8.4 | (stop, 2026-11-26, lane B, after Fable) The processor-level SC-005 2x bar holds on 1 of 7 configurations (two inverted); the bare Clap exciter reads 1.283; 7 factory pads with no owner get darker when hit harder; the factory check's single hit sits inside the per-hit spread; the two Impulse/Membrane rows are one sound. | Stop: the plan forbids lowering 2.0 or dropping a row or pad. | (2026-11-26) Q1 (B): direction (> 1.0) is the instrument bar on all 7, the 2x reading is printed, 2x stays the exciter bar; spec rows NOT MET at instrument level with the table; the inversions go to new engine task T4.38, known-red until then. Q2 (a): Clap exciter known-red, T4.33 widened to a velocity-to-brightness law. Q3 (a): the 7 pads known-red until T5.14 (click / noise mix). Q4: 8-hit mean, one factory case per kit, per-push. Q5 (b): the two Impulse/Membrane rows set tsPitchEnvTime 0 (size 0.2 then a third inversion, 0.759, to T4.38). |
 | every PRESET-IMPACT task | Stop at each before/after table, or collect them? | Stop at each. | Collect (2026-11-24): when the audible change is the finding's stated purpose, the task does not stop; its table goes into the commit message and the user reviews all of a phase's tables at the phase end. A change beyond the finding's purpose still stops the task. This replaces every "stop for the ruling" line in a task section that concerns a purposeful change. T5.7 to T5.13 still stop per kit. |
 
 ## Findings to tasks
@@ -5201,6 +5202,11 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 
 **Prerequisites:** T2.23 (per-hit noise seeding; the CLAP case reads the 8-hit power mean).
 
+**Widened (user ruling on T8.4, 2026-11-26, Q2 (a)):** the bare Clap exciter's vel 30 -> 127 brightness ratio is
+1.283 (2193.9 -> 2813.8 Hz) against T8.4's exciter-level 2.0, and the same cause fails 'CLAP velocity response' on
+centroid (2125.8 vs 2148.9 Hz). This task also gives the Clap exciter a velocity-to-brightness law so its ratio reaches
+2.0; T8.4's Clap row is known-red, owned by T4.33, until then.
+
 **Estimate:** 120 min.
 
 **What is wrong today:** "CLAP velocity response" (`test_clap_acceptance.cpp`) needs equal burst counts soft / hard; on the 8-hit power mean it reads soft 3 / hard 4 (per-hit soft counts 3 2 2 4 4 4 2 3 3 4 4 3 3 3 3 4; f:/tmp/membrum-fix/T2.23/r3-diag-clap.log). The voice envelope scales everything by velocity, the clap exciter adds 0.2 + 0.8 v on top, and the parallel noise layer (default-kit gain 2.2) has no velocity term, so at v 0.25 the bursts sit about 8 dB lower against the tail.
@@ -5266,6 +5272,26 @@ release values on kick, snare and hat (kick -40.359375 dB), also with the Fricti
    must stay green for non-sustaining exciters), pluginval, clang-tidy.
 4. **Acceptance.** Case 20 and the voice-level case green; kit table of every factory pad with a sustaining exciter and
    a non-zero filter env amount to the phase-end review.
+
+### T4.38 — A harder hit is never darker: Mallet + pitch envelope, Clap / NoiseBody and a small Impulse / Membrane
+
+**Findings:** raised by T8.4's stop (user ruling 2026-11-26, Q1 (B) and Q5 (b), recorded under T8.4)
+**Flags:** PRESET-IMPACT, PHYSICS, VERIFY-FIRST.
+**Prerequisites:** T4.13, T8.4 (its processor-level SC-005 case is this task's red test). Owner to be assigned.
+
+T8.4's processor-level SC-005 case (`plugins/membrum/tests/integration/test_velocity_timbre.cpp`, untruncated 200 ms
+centroid, vel 30 -> vel 127) reads three configurations inverted (evidence f:/tmp/membrum-fix-laneb/T8.4/a3/,
+t84-diag-rows.txt):
+- Mallet / Membrane with the pitch envelope: 1136.8 -> 305.4 Hz, ratio 0.269 (8-hit mean 0.266); 1.191 with the
+  envelope off (body only 1.595), so the 150 ms sweep is what inverts it.
+- Clap / NoiseBody: 1788.8 -> 1230.8 Hz, ratio 0.688 (body only 0.688).
+- Impulse / Membrane size 0.2 with tsPitchEnvTime 0: ratio 0.759 (body only 0.870).
+
+1. **Red.** T8.4's case (known-red on these rows, owned by this task). Verify first which stage darkens each row.
+2. **Fix.** Make each row's harder hit at least as bright (ratio > 1.0), keeping the T4.13 C-amp level law. If a fix
+   moves more than these configurations' pads, or a row cannot reach 1.0 without a new law, stop with the table.
+3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy.
+4. **Acceptance.** All 7 rows of T8.4's SC-005 case read > 1.0; kit table to the phase-end review.
 
 ## Phase 5 — Dead and weak parameters, then kit data
 
@@ -5925,6 +5951,12 @@ At `4a14376d`, in `acousticKit()` (`tools/membrum_preset_generator.cpp:501`):
 **Prerequisites:** every engine task of phases 1-5 that is not parked (it is the last sound-changing task of the plan, apart from T6.11, which keeps its own Friction / inject table). T5.6 (generator defaults) and T5.7-T5.13 (per-kit redesigns: their purposeful changes are exempt; read their commits).
 
 **Estimate:** 480 min.
+
+**Velocity direction (user ruling on T8.4, 2026-11-26, Q3 (a)):** T8.4's factory-pad check (vel 40 -> 127, 8-hit mean
+untruncated centroid, one case per kit) is known-red on these pads until this task fixes them through kit data: click
+mix on Cajon and Frames 38 (0.985), World Metal 36 / 38 (0.917 / 0.905), Ghost Bones 42 (0.755), Glass Bell Garden
+36 / 38 (0.919 / 0.890) (click off reads 1.07-1.52), noise mix on Experimental FX Kit 38 (0.924; noise off 2.50), plus
+the already-ruled Ghost Bones 38 (click mix 0.14 -> 0.07). Each must read > 1.0 after the retune.
 
 **Context.** At the kit review (code through phase 3, probe `f:/tmp/membrum-fix/T3.3/after-parts`), 246 of 447 enabled pads had moved against the audit baseline `specs/membrum-audit/probes/kit-pads.csv` by at least 3 dB, x1.5 decay or x1.4 centroid; mostly 7-22 dB quieter. Patterns: String x2-2.6 longer; Feedback 2-5x darker; FM Membrane / Plate darker, Shell brighter; Mallet / Impulse Membrane outliers x0.5-x4 centroid. Phase 4 (T4.1 coupling, T4.5 stretch, T4.25 strike ceiling, ...) moves more. Comparison tools: `node f:/tmp/membrum-fix/kit-review.js <baseline> <after-parts-dir> [kit]` (per kit, per pad; `CHAR_ONLY=1` for decay / brightness only) and `node f:/tmp/membrum-fix/kit-patterns.js <baseline> <after-parts-dir>` (per exciter / body).
 
@@ -7190,6 +7222,23 @@ Test-only: target `membrum_tests`; no pluginval. The gate runs the `[long]` swee
 **Flags:** none (tests plus two spec compliance rows; no production code)
 **Prerequisites:** T4.13, T8.1
 **Estimate:** 240 min
+
+**Ruling (user, 2026-11-26, lane B, after the run stopped with Fable; evidence f:/tmp/membrum-fix-laneb/T8.4/a3/,
+backup of the work f:/tmp/membrum-fix-laneb/T8.4/wip/):** every centroid here is the untruncated 200 ms centroid (T4.13's
+second ruling, point (1)).
+- Q1 (B): measured vel 30 -> 127 ratios: Impulse / Membrane small 1.321, large 1.325, Mallet / Membrane with pitch
+  envelope 0.269, NoiseBurst snare 7.098, Impulse / Bell 1.243, Friction / String 1.040, Clap / NoiseBody 0.688; body
+  only a kick reads 1.6-1.8 and no window reaches 2x (the old 4.10 was a rectangular-cut artifact). The processor
+  case asserts ratio > 1.0 on all seven and prints the reading against 2x; 2x stays the exciter-level bar (FR-092 /
+  SC-004). Spec 136 SC-005 and spec 137 FR-016 read NOT MET at instrument level, with this table. The inverted rows go
+  to new task T4.38 and are known-red, owned by it.
+- Q2 (a): the bare Clap exciter reads 1.283 against the exciter-level 2.0; known-red, owned by T4.33 (widened).
+- Q3 (a): the factory pads below 1.0 (Cajon and Frames 38, World Metal 36 / 38, Ghost Bones 42, Glass Bell Garden 36 /
+  38, Experimental FX Kit 38, plus the ruled Ghost Bones 38) are known-red, owned by T5.14 (kit data).
+- Q4: the factory check measures the 8-hit mean (T4.13's probe-8 method; it reproduces 1.131 / 0.936), one case per
+  kit, kept per-push.
+- Q5 (b): the two Impulse / Membrane rows set tsPitchEnvTime 0, so small and large are two drums (size 0.85 reads
+  1.269; size 0.2 reads 0.759, a third inverted row, owned by T4.38).
 
 Every velocity test is green while factory pads get darker when hit harder. `plugins/membrum/tests/unit/exciters/test_velocity_mapping.cpp:29-86` measures a bare `ExciterBank` (no body, click, noise layer, envelope or tone shaper) for 441 samples and takes the full-band centroid, which the velocity-opened exciter filter dominates; its list (`:66-73`) has 6 types and leaves out `ExciterType::Clap`. That matches the letter of spec 137 FR-092 / SC-004 (`specs/137-membrum-phase2-exciters-bodies/spec.md:295`, `:327`), but not FR-016 (`:192`: "velocity 127 produces measurably higher spectral centroid than velocity 30"), which is about the instrument. At processor level, `"Membrum: Velocity 30 and velocity 127 produce distinct spectra (SC-005)"` (`plugins/membrum/tests/unit/processor/membrum_processor_tests.cpp:533-570`) was relaxed to `REQUIRE((ratio < 0.9f || ratio > 1.1f))` (`:569`), so an inversion passes, while spec 136 still reads `SC-005 | ✅ MET | ... > 2x centroid (threshold > 2.0f)` (`specs/136-membrum-phase1-scaffold/spec.md:297`; the criterion is `:196`). Measured (`specs/membrum-audit/probes/velocity-centroid-results.txt`, probe 1b, warm, ratio centroid(vel 127) / centroid(vel 30)): Hand Drums 42 0.528, Acoustic Studio 36 0.691, Acoustic Studio 38 0.792, Vintage Wood 38 0.860, Rock Big Room 38 0.888, Hand Drums 38 0.959, Ghost Bones 38 0.967, Drone and Sustain 36 0.999, Orchestral 38 1.002, 909 38 1.038; the quality lane (vel 40 vs 127) found 12 of 60 factory notes below 1 (report section 4.2). T4.13 changes the noise-layer velocity response (MB-178); this task asserts the result.
 
