@@ -1205,7 +1205,7 @@ tresult PLUGIN_API Processor::getState(IBStream* state)
         {
             const auto p = static_cast<std::size_t>(pad);
             if ((trimMigration_->mask & (1u << p)) != 0u)
-                kit.pads[p].sound.back() =  // Body Trim, the last sound slot
+                kit.pads[p].sound[State::kBodyTrimSoundSlot] =
                     migration.trimNormFor(trimMigration_->played[p]);
         }
     }
@@ -1266,7 +1266,7 @@ Processor::BodyTrimReport Processor::migrateKitBodyTrims(State::KitSnapshot& kit
         // The value the pad config will hold (float).
         report.trims[p] = static_cast<double>(
             static_cast<float>(migration.trimNormFor(pending.played[p])));
-        kit.pads[p].sound.back() = report.trims[p];  // Body Trim, the last sound slot
+        kit.pads[p].sound[State::kBodyTrimSoundSlot] = report.trims[p];
     }
     report.mask = 0xFFFFFFFFu;
     return report;
@@ -1294,7 +1294,7 @@ Processor::BodyTrimReport Processor::migratePadPresetBodyTrim(int pad, State::Pa
     State::BodyTrimMigration migration(sampleRate_);
     report.trims[p] = static_cast<double>(
         static_cast<float>(migration.trimNormFor(pending.played[p])));
-    preset.sound.back() = report.trims[p];  // Body Trim, the last sound slot
+    preset.sound[State::kBodyTrimSoundSlot] = report.trims[p];
     report.mask = bit;
     return report;
 }

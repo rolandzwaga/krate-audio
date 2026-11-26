@@ -357,6 +357,7 @@ std::vector<char> v5AsCurrentLayout(const std::vector<char>& v5)
         char trimBytes[sizeof(trim)];
         std::memcpy(trimBytes, &trim, sizeof(trim));  // little-endian host
         out.insert(out.end(), trimBytes, trimBytes + sizeof(trim));  // slot 60: 0 dB
+        out.insert(out.end(), 8, '\0');  // slot 61: Noise Cloud Sparse (fix plan T4.11)
         out.insert(out.end(), pad + kSlotBytes, pad + kPadBytes);
     }
     out.insert(out.end(), v5.begin() + kHeader + Membrum::kNumPads * kPadBytes, v5.end());

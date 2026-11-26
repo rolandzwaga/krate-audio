@@ -85,10 +85,11 @@ constexpr std::size_t kV5SoundSlots = 59;
 /// T4.36 appended slot 60 (Body Trim).
 constexpr std::size_t kV6SoundSlots = 60;
 
-/// Fix plan T4.36: the Body Trim slot.
-constexpr std::size_t kBodyTrimSlot = 60;
-static_assert(kBodyTrimSlot + 1 == std::tuple_size_v<SoundSlots>,
-              "Body Trim is the last sound slot");
+// Fix plan T4.36: the Body Trim slot. Fix plan T4.11 appended the Noise Cloud
+// slot after it, to the unreleased version-7 layout (state_codec.h).
+static_assert(kBodyTrimSoundSlot + 1 == kNoiseCloudSoundSlot &&
+                  kNoiseCloudSoundSlot + 1 == std::tuple_size_v<SoundSlots>,
+              "Noise Cloud is the last sound slot, after Body Trim");
 
 /// Sound slots per pad that a kit blob of `version` carries, or 0 for a version
 /// no build wrote (rejected). Released builds wrote 1 (v0.9.0, v0.9.1), 2
@@ -127,8 +128,8 @@ static_assert(kBodyTrimSlot + 1 == std::tuple_size_v<SoundSlots>,
 /// neutral value of each field added since version 1.
 void fillUnstoredSlots(SoundSlots& sound, std::size_t stored) noexcept
 {
-    // Slots 51-60 by index - 51.
-    constexpr std::array<double, 10> kAddedSlots{
+    // Slots 51-61 by index - 51.
+    constexpr std::array<double, 11> kAddedSlots{
         1.0,  // 51 enabled (a version-1 pad preset did not carry it)
         0.0,  // 52 pitch-envelope knee off: one segment, as before Phase 10
         0.5,  // 53 mid pitch (unused with the knee off)
@@ -141,6 +142,7 @@ void fillUnstoredSlots(SoundSlots& sound, std::size_t stored) noexcept
         // 60 Body Trim 0 dB (fix plan T4.36); a blob saved before the strike
         // ceiling then gets its migrated trim (BodyTrimMigration).
         static_cast<double>(kBodyTrimNeutralNorm),
+        0.0,  // 61 Noise Cloud Sparse: the 1500 Hz law (fix plan T4.11)
     };
     static_assert(51 + kAddedSlots.size() == std::tuple_size_v<SoundSlots>,
                   "every slot added after version 1 has its old-build value");
@@ -343,6 +345,8 @@ PadSnapshot toPadSnapshot(const PadConfig& cfg) noexcept
     snap.sound[59] = static_cast<double>(cfg.kettle);
     // Fix plan T4.36: Body Trim (offset 67).
     snap.sound[60] = static_cast<double>(cfg.bodyTrim);
+    // Fix plan T4.11: NoiseBody mode cloud (offset 68).
+    snap.sound[61] = static_cast<double>(cfg.noiseCloud);
 
     snap.chokeGroup     = cfg.chokeGroup;
     snap.outputBus      = cfg.outputBus;
@@ -434,6 +438,8 @@ void applyPadSnapshot(const PadSnapshot& snap, PadConfig& cfg) noexcept
     cfg.kettle                = unitSlot(snap.sound[59]);
     // Fix plan T4.36: Body Trim.
     cfg.bodyTrim              = unitSlot(snap.sound[60]);
+    // Fix plan T4.11: NoiseBody mode cloud.
+    cfg.noiseCloud            = unitSlot(snap.sound[61]);
 
     cfg.chokeGroup      =(snap.chokeGroup > 8U) ? std::uint8_t{0} : snap.chokeGroup;
     cfg.outputBus       = (snap.outputBus > 15U) ? std::uint8_t{0} : snap.outputBus;
@@ -522,6 +528,9 @@ void applyPadPresetSnapshot(const PadPresetSnapshot& snap, PadConfig& cfg) noexc
     // Fix plan T4.36: Body Trim belongs to the pad's sound (its body level);
     // a pad preset carries it.
     cfg.bodyTrim             = unitSlot(snap.sound[60]);
+    // Fix plan T4.11: the NoiseBody mode cloud is sound character; a pad
+    // preset carries it.
+    cfg.noiseCloud           = unitSlot(snap.sound[61]);
     // Phase 8A: body damping b1 / b3, relative to the derived law (fix plan
     // T1.23; a version-5 preset's absolute values were mapped by
     // readPadPresetBlob).

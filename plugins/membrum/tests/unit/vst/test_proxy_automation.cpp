@@ -293,9 +293,9 @@ TEST_CASE("Selected-pad proxy: proxies and Selected Pad are not automatable",
         CHECK((info.flags & ParameterInfo::kIsReadOnly) == 0);
     }
 
-    CHECK(proxies == 68);  // fix plan T4.7 added the Kettle proxy, T4.36 Body Trim
+    CHECK(proxies == 69);  // fix plan T4.7 added the Kettle proxy, T4.36 Body Trim
     CHECK(selectedPadSeen);
-    CHECK(perPad == Membrum::kNumPads * Membrum::kPadActiveParamCountV14);
+    CHECK(perPad == Membrum::kNumPads * Membrum::kPadActiveParamCountV15);
 
     // List parameters stay lists.
     for (const ParamID listId : {static_cast<ParamID>(Membrum::kExciterTypeId),

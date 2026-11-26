@@ -9,8 +9,10 @@
 //     inside NoiseBody.
 //   - Noise-layer parameters (SVF cutoff, resonance, envelope times, mix).
 //
-//   Size          -> fundamental (FR-032): f0 = 1500 * 0.1^size
-//   Strike pos    -> per-mode amplitude via strikeAmplitude (pre-T4.9 sweep)
+//   Size          -> fundamental (FR-032): f0 = base * 0.1^size, base per the
+//                    pad's Noise Cloud (fix plan T4.11): Sparse 1500 Hz,
+//                    Dense 250 Hz (natural_fundamental.h)
+//   Strike pos    -> per-mode amplitude via computePlateAmplitude (free plate)
 //   Material      -> metallic bright damping, noise filter cutoff bias
 //   Decay         -> decayTime multiplier + noise envelope scale
 //   modeStretch   -> forwarded to bank
@@ -19,13 +21,13 @@
 
 #include "../voice_common_params.h"
 #include "membrane_mapper.h"  // for MapperResult
+#include "natural_fundamental.h"
 #include "plate_modes.h"
 
 #include <krate/dsp/processors/modal_resonator_bank.h>
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 namespace Membrum::Bodies {
 
@@ -57,11 +59,27 @@ struct NoiseBodyMapper
     //      be a multiple of the widest SIMD lane on the target ISA (AVX2=8).
     //   6. Post-Phase-9: 32 modes = 4 clean AVX2 SIMD iters, zero scalar tail.
     //   7. Crash redesign (CRASH-REDESIGN-PLAN.md Phase 5): 64 modes. A crash's
-    //      identity is a DENSE inharmonic cloud that fuses into wash; 32 modes
-    //      over 0.7-20 kHz leave ~600 Hz spacing -> individually resolvable ->
-    //      a pitched chime (defect D6 / AC-4). 64 halves the spacing so the
-    //      upper cluster reads as colored noise. 64 = 8 clean AVX2 iters (zero
-    //      scalar tail) and stays within the bank's kMaxModes (96).
+    //      identity is a DENSE inharmonic cloud that fuses into wash; 64 = 8
+    //      clean AVX2 iters (zero scalar tail) and stays within the bank's
+    //      kMaxModes (96).
+    //   8. Fix plan T4.11 (MB-213): with f0 = 1500 * 0.1^size the table ran to
+    //      39 x f0, so most of it sat above Nyquist and the bank culled it:
+    //      the default Hat (size 0.15) kept 26 of 64 modes at 44.1 kHz with a
+    //      median 2-10 kHz gap of 785 Hz, the Cymbal (size 0.3) 26 at 497 Hz,
+    //      and the set grew with the rate (42 / 39 at 96 kHz, 62 / 57 at
+    //      192 kHz, all extra modes ultrasonic), so the crash itself changed
+    //      with the rate. The mapper now installs only the modes whose
+    //      worst-case warped frequency stays under kNoiseBodyCeilingHz, so the
+    //      installed set is the same at every rate from 44.1 kHz up, and each
+    //      pad picks its cloud (Noise Cloud; user ruling 2026-11-25 (C)):
+    //        Sparse, f0 = 1500 * 0.1^size: the old cloud, band-limited (the
+    //          default Clap keeps 22 modes); claps and the other NoiseBody
+    //          pads, and every state saved before the field existed.
+    //        Dense, f0 = 250 * 0.1^size: the default Hat keeps 64 modes and
+    //          the Cymbal 62, both with a median 2-10 kHz gap under 300 Hz;
+    //          hats and cymbals.
+    //      At full Stretch and full Scatter a size-0 Dense pad fits about 32
+    //      modes: the invariant is the same installed set at every rate.
     //      FeedbackExciter forces the per-sample SLOW path (smoothCoefficients
     //      every sample); to keep that path affordable, DrumVoice caps NoiseBody
     //      at kFeedbackModeCap (32) modes via VoiceCommonParams::maxModes when
@@ -75,6 +93,21 @@ struct NoiseBodyMapper
 
     /// Cap applied on the FeedbackExciter slow path (per-sample smoothing).
     static constexpr int kFeedbackModeCap = 32;
+
+    /// Highest frequency an installed mode may reach after the bank's stretch
+    /// and scatter warps (fix plan T4.11, MB-213). Below 0.45 x 44100 =
+    /// 19845 Hz, so the installed set is the same at every rate from 44.1 kHz
+    /// up. Between 22.05 and 44.1 kHz (VoicePool clamps the rate to
+    /// [22050, 192000]) the bank's own Nyquist cull still removes modes.
+    static constexpr float kNoiseBodyCeilingHz = 19000.0f;
+
+    /// The bank's warps (modal_resonator_bank.h, setModes: B = stretch^2 x
+    /// kStretchBMax, f_w = f sqrt(1 + B n^2) (1 + scatter x kScatterMax x
+    /// sin(k kScatterD)), n = k + 1), mirrored here for the worst case
+    /// sin = 1. NoiseBody test "NoiseBodyMapper: no installed mode exceeds the
+    /// audible ceiling" pins them against the bank.
+    static constexpr float kStretchBMax = 0.01f;
+    static constexpr float kScatterMax  = 0.10f;
 
     struct Result
     {
@@ -93,7 +126,27 @@ struct NoiseBodyMapper
         Result out{};
 
         // ----- Modal layer ----- (plate-ratio extended to kNoiseBodyModeCount)
-        const float f0 = 1500.0f * std::pow(0.1f, params.size);
+        // f0 = base * 0.1^size, the base per the pad's Noise Cloud (fix plan
+        // T4.11, MB-213; natural_fundamental.h holds both bases):
+        //   Dense, 250 Hz (25 .. 250 Hz). Real cymbals start in the tens of
+        //     Hz: Fletcher & Rossing 1998, "The Physics of Musical
+        //     Instruments" 2nd ed., Table 20.1 (n = 0 fits, c1 7.7-20.6 Hz,
+        //     p about 1.5-1.86) puts the (2,0) mode at about 25-60 Hz, and
+        //     Fig. 20.2 shows the first resonances of a 38-cm cymbal in the
+        //     low hundreds of Hz (164 and 244 Hz among them). 250 Hz at size 0
+        //     is the fix plan's choice: the highest round value that keeps the
+        //     default Hat and Cymbal clouds at >= 56 modes with a median
+        //     2-10 kHz spacing under 300 Hz.
+        //   Sparse, 1500 Hz (150 .. 1500 Hz): the law before T4.11, kept for
+        //     the clap, whose bars a 250 Hz cloud breaks (strong 141-500 Hz
+        //     modes), and for every pad saved before the field existed.
+        const float baseHz = isDenseNoiseCloud(params.noiseCloud)
+            ? kNoiseBodyDenseBaseHz : kNoiseBodySparseBaseHz;
+        const float f0 = baseHz * std::pow(0.1f, params.size);
+
+        const float stretchNorm = std::clamp(
+            (params.modeStretch - 0.5f) * (1.0f / 1.5f), 0.0f, 1.0f);
+        const float scatter = std::clamp(params.modeScatter, 0.0f, 1.0f);
 
         int numModes = std::min(
             kNoiseBodyModeCount,
@@ -103,21 +156,41 @@ struct NoiseBodyMapper
         if (params.maxModes > 0)
             numModes = std::min(numModes, params.maxModes);
 
+        // Band limit (fix plan T4.11): stop at the first mode whose worst-case
+        // warped frequency exceeds the ceiling. Truncating the tail keeps every
+        // installed mode's index, so the bank's n = k + 1 stretch is unchanged.
+        const float stretchB  = stretchNorm * stretchNorm * kStretchBMax;
+        const float scatterUp = 1.0f + kScatterMax * scatter;
+        int installed = 0;
+        while (installed < numModes)
+        {
+            const float n = static_cast<float>(installed + 1);
+            const float worstHz = f0 * kPlateRatios[installed] *
+                                  std::sqrt(1.0f + stretchB * n * n) * scatterUp;
+            if (worstHz > kNoiseBodyCeilingHz)
+                break;
+            ++installed;
+        }
+        numModes = installed;
+
         for (int k = 0; k < numModes; ++k)
             out.modal.frequencies[k] = f0 * kPlateRatios[k];
 
+        // Strike weights: the free-plate radial shape at
+        // rho = 0.05 + 0.9 * strikePos (computePlateAmplitude, fix plan T4.9,
+        // MB-204; applied to NoiseBody by T4.11 per the user's T4.9 ruling),
+        // floored at 0.01 as PlateMapper does so every mode stays above the
+        // bank's -80 dB amplitude cull.
         for (int k = 0; k < numModes; ++k)
         {
-            float a = std::abs(strikeAmplitude(k, params.strikePos));
-            a = std::max(a, 0.03f);
+            float a = std::abs(computePlateAmplitude(k, params.strikePos));
+            a = std::max(a, 0.01f);
             out.modal.amplitudes[k] = a;
         }
 
         // Metallic, shimmering - cymbal/hi-hat palette
         out.modal.brightness = 0.7f + 0.3f * params.material;
 
-        const float stretchNorm = std::clamp(
-            (params.modeStretch - 0.5f) * (1.0f / 1.5f), 0.0f, 1.0f);
         out.modal.stretch = stretchNorm;
 
         // Kept modest so the 10x Decay knob stays below the bank's 5 s clamp.
@@ -128,7 +201,7 @@ struct NoiseBodyMapper
             std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay));
 
         out.modal.numPartials = numModes;
-        out.modal.scatter     = std::clamp(params.modeScatter, 0.0f, 1.0f);
+        out.modal.scatter     = scatter;
         out.modal.damping     = dampingLawFromParams(
             params, out.modal.decayTime, out.modal.brightness);
 
@@ -176,25 +249,6 @@ private:
     static float lerp(float a, float b, float t) noexcept
     {
         return a + (b - a) * t;
-    }
-
-    /// NoiseBody's strike weights: the pre-T4.9 plate sweep
-    /// cos(m * theta) * cos(n * pi * rho), rho = 0.40 + 0.50 * strikePos,
-    /// theta = strikePos * pi/2. Plate moved to the free-plate radial shape
-    /// (computePlateAmplitude, fix plan T4.9, MB-204); NoiseBody keeps these
-    /// weights until T4.11 applies that law together with its mode-cloud
-    /// rewrite (user ruling (C), 2026-11-25). Not the free-plate shape.
-    static float strikeAmplitude(int modeIdx, float strikePos) noexcept
-    {
-        if (modeIdx < 0 || modeIdx >= kPlateMaxModeCount)
-            return 0.0f;
-        const PlateModeIndices idx = kPlateIndices[modeIdx];
-        constexpr float kPi = std::numbers::pi_v<float>;
-        const float rho   = 0.40f + 0.50f * strikePos;   // radius fraction
-        const float theta = strikePos * (kPi * 0.5f);     // azimuth sweep
-        const float fm = static_cast<float>(idx.m);
-        const float fn = static_cast<float>(idx.n);
-        return std::cos(fm * theta) * std::cos(fn * kPi * rho);
     }
 };
 

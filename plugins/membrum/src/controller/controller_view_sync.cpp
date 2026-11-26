@@ -243,6 +243,7 @@ void Controller::updateMorphControlsEnabled() noexcept
 //   FM / FB / Burst / Press: their own exciter only (exciter_bank.h forwards
 //     each setter only to its own alternative).
 //   Air, Kettle: read only by membrane_mapper.h. Tens: Membrane-only in drum_voice.h.
+//   Noise Cloud: read only by noise_body_mapper.h (fix plan T4.11).
 //   Shell: needs 2nd on. 2Sz / 2Mat: need 2nd on AND Shell > 0 (drum_voice.h
 //     secondaryEnabled_ >= 0.5 && couplingStrength_ > 0).
 //   Noise Cutf / Res / Dec / Color: need noise mix > 0.
@@ -251,12 +252,13 @@ void Controller::updateMorphControlsEnabled() noexcept
 // ------------------------------------------------------------------------------
 namespace {
 
-constexpr std::array<ParamID, 15> kContextOnlyTags{
+constexpr std::array<ParamID, 16> kContextOnlyTags{
     kExciterFMRatioId,   kExciterFeedbackAmountId, kExciterNoiseBurstDurationId,
     kExciterFrictionPressureId, kAirLoadingId,     kTensionModAmtId,
     kCouplingStrengthId, kSecondarySizeId,         kSecondaryMaterialId,
     kNoiseLayerCutoffId, kNoiseLayerResonanceId,   kNoiseLayerDecayId,
-    kNoiseLayerColorId,  kWireCouplingId,          kKettleId};
+    kNoiseLayerColorId,  kWireCouplingId,          kKettleId,
+    kNoiseCloudId};
 
 bool isContextOnlyTag(ParamID tag) noexcept
 {
@@ -307,6 +309,7 @@ bool Controller::isContextControlLiveForTest(ParamID tag) noexcept
     case kAirLoadingId:
     case kKettleId:
     case kTensionModAmtId:             return body == BodyModelType::Membrane;
+    case kNoiseCloudId:                return body == BodyModelType::NoiseBody;
     case kCouplingStrengthId:          return secondaryOn;
     case kSecondarySizeId:
     case kSecondaryMaterialId:         return secondaryOn && shellOn;

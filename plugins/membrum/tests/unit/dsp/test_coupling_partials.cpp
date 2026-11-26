@@ -129,6 +129,48 @@ TEST_CASE("Coupling receiver: a pitch-envelope pad rings at its settled modes",
     CHECK(withinOnePercent(freq[0], 50.0f));
 }
 
+// Fix plan T4.11: a Dense-cloud NoiseBody pad (f0 = 250 x 0.1^size, not the
+// Sparse 1500 Hz law) with the same 160 -> 50 Hz envelope. The receiver must
+// scale its modes by the envelope's end over the pad's OWN natural
+// fundamental, or it rings at 50 / 1062 of the Dense cloud.
+TEST_CASE("Coupling receiver: a Dense-cloud NoiseBody pad with a pitch envelope rings at its settled modes",
+          "[coupling][dsp][noise_body]")
+{
+    Membrum::PadConfig cfg = pitchEnvelopePad();
+    cfg.bodyModel  = Membrum::BodyModelType::NoiseBody;
+    cfg.size       = 0.15f;  // Dense: 177 Hz natural; Sparse would be 1062 Hz
+    cfg.noiseCloud = 1.0f;
+
+    Membrum::DrumVoice voice;
+    voice.prepare(kCpSampleRate, 0u);
+    Membrum::applyPadConfigToVoice(voice, cfg);
+    voice.noteOn(1.0f);
+    renderSamples(voice, static_cast<int>(kCpSampleRate * 0.1));
+    const auto& bank = voice.bodyBank().getSharedBank();
+
+    Membrum::DrumVoice probe;
+    probe.prepare(kCpSampleRate, 0u);
+    Membrum::applyPadConfigToVoice(probe, cfg);
+    std::array<float, kModes> freq{};
+    std::array<float, kModes> radius{};
+    const int n = probe.restModesForCoupling(freq.data(), radius.data(), kModes,
+                                             0.45f * static_cast<float>(kCpSampleRate));
+    REQUIRE(n == kModes);
+
+    int k = 0;
+    for (int m = 0; m < bank.getNumModes() && k < kModes; ++m)
+    {
+        const float settled = bank.getModeFrequency(m);
+        if (settled <= 0.0f)
+            continue;
+        const auto idx = static_cast<std::size_t>(k);
+        INFO("mode " << k << ": settled " << settled << " Hz, receiver " << freq[idx] << " Hz");
+        CHECK(withinOnePercent(freq[idx], settled));
+        ++k;
+    }
+    REQUIRE(k == kModes);
+}
+
 TEST_CASE("Coupling receiver: a String pad rings at its own harmonics, not the probe's previous modes",
           "[coupling][dsp]")
 {

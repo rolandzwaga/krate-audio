@@ -221,13 +221,15 @@ const PadParamSpec kPadParamSpecs[] = {
     {.offset = kPadKettle,               .name = "Kettle",              .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
     // Fix plan T4.36: Body Trim (offset 67), -30..+30 dB; 0.5 = 0 dB.
     {.offset = kPadBodyTrim,             .name = "Body Trim",           .isDiscrete = false, .stepCount = 0, .defaultValue = kBodyTrimNeutralNorm },
+    // Fix plan T4.11: Noise Cloud (offset 68), 0 = Sparse, 1 = Dense.
+    {.offset = kPadNoiseCloud,           .name = "Noise Cloud",         .isDiscrete = true,  .stepCount = 1, .defaultValue = 0.0 },
 };
 
 constexpr int kPadParamSpecCount =
     static_cast<int>(sizeof(kPadParamSpecs) / sizeof(kPadParamSpecs[0]));
 
-static_assert(kPadParamSpecCount == kPadActiveParamCountV14,
-              "Pad param specs must match active param count (68 after Body Trim)");
+static_assert(kPadParamSpecCount == kPadActiveParamCountV15,
+              "Pad param specs must match active param count (69 after Noise Cloud)");
 
 // Helper: convert narrow string to TChar buffer
 void narrowToTChar(const char* src, TChar* dst, int maxLen)
@@ -666,6 +668,18 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     parameters.addParameter(
         new RangeParameter(STR16("Body Trim"), kBodyTrimId, nullptr,
                            0.0, 1.0, kBodyTrimNeutralNorm, 0, kProxyParamFlags));
+
+    // ---- Fix plan T4.11 global proxy: Noise Cloud ----
+    // NoiseBody's mode cloud: Sparse (0, the 1500 Hz law, default) or Dense
+    // (1, the 250 Hz law). A list so the editor's COptionMenu names both.
+    {
+        auto* cloudList = new StringListParameter(
+            STR16("Noise Cloud"), kNoiseCloudId, nullptr,
+            kProxyParamFlags | ParameterInfo::kIsList);
+        cloudList->appendString(STR16("Sparse"));
+        cloudList->appendString(STR16("Dense"));
+        parameters.addParameter(cloudList);
+    }
 
     // ---- MB-071: Coupling Amount and macro selected-pad proxies ----
     // Title and default of each per-pad twin (kPadParamSpecs, offsets 36-41).

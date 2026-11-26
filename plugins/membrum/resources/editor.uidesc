@@ -100,6 +100,7 @@
     <control-tag name="WireCoupling" tag="326"/>
     <control-tag name="Kettle" tag="327"/>
     <control-tag name="BodyTrim" tag="328"/>
+    <control-tag name="NoiseCloud" tag="329"/>
     <control-tag name="ClickLayerMix" tag="295"/>
     <control-tag name="ClickLayerContactMs" tag="296"/>
     <control-tag name="ClickLayerBrightness" tag="297"/>
@@ -215,6 +216,8 @@
         <view class="COptionMenu" control-tag="ExciterType"  origin="60, 182" size="96, 20" font="label-font" font-color="text-primary" frame-color="accent" back-color="bg-panel" fill-color="bg-panel" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false"/>
         <view class="CTextLabel" title="Body"                 origin="172, 184" size="40, 14" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="left"/>
         <view class="COptionMenu" control-tag="BodyModel"    origin="216, 182" size="100, 20" font="label-font" font-color="text-primary" frame-color="accent" back-color="bg-panel" fill-color="bg-panel" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false"/>
+        <view class="CTextLabel" title="Cloud" origin="172, 214" size="40, 14" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="left"/>
+        <view class="COptionMenu" control-tag="NoiseCloud" origin="216, 212" size="100, 20" font="label-font" font-color="text-primary" frame-color="accent" back-color="bg-panel" fill-color="bg-panel" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false"/>
         <view class="ArcKnob" control-tag="ExciterFMRatio"           origin="12, 212"  size="32, 32" arc-color="accent" arc-width="2.5"/>
         <view class="CTextLabel" title="FM"                           origin="12, 246"  size="32, 10" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
         <view class="ArcKnob" control-tag="ExciterFeedback"          origin="54, 212"  size="32, 32" arc-color="accent" arc-width="2.5"/>

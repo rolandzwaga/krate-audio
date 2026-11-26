@@ -45,7 +45,8 @@ constexpr int kVersion           = 7;  // T1.22: version 6, 59-slot sound array;
                                        // T1.23: body damping b1 / b3 relative to the derived law (same version 6)
                                        // T4.7: slot 59 Kettle appended (same version 6, 60 slots)
                                        // T4.36: version 7, slot 60 Body Trim appended (61 slots)
-constexpr int kSoundSlotsPerPad  = 61;
+                                       // T4.11: slot 61 Noise Cloud appended (same version 7, 62 slots)
+constexpr int kSoundSlotsPerPad  = 62;
 
 // kProcessorUID(0x4D656D62, 0x72756D50, 0x726F6331, 0x00000136)
 const char kClassIdAscii[33] = "4D656D6272756D50726F633100000136";
@@ -138,6 +139,10 @@ struct Pad {
     // every factory kit keeps 0 until T5.14 restores factory levels through
     // it. Serialized at sound[60] as its norm (Membrum::bodyTrimNormFromDb).
     double bodyTrimDb          = 0.0;
+    // Fix plan T4.11 (MB-213): NoiseBody mode cloud, 0 = Sparse (the 1500 Hz
+    // law), 1 = Dense (the 250 Hz law). Set per kit by kDenseNoiseCloudPads
+    // below (main). Serialized at sound[61].
+    double noiseCloud          = 0.0;
     // Phase 7 attack click transient (raised-cosine filtered-noise burst).
     double clickLayerMix        = 0.5;
     double clickLayerContactMs  = 0.3;
@@ -428,7 +433,7 @@ void writePadToBuffer(std::vector<std::uint8_t>& buf, const Pad& p) {
     writeI32(buf, p.exciterType);
     writeI32(buf, p.bodyModel);
 
-    // 60 x float64 -- layout matches PadSnapshot::sound.
+    // 62 x float64 -- layout matches PadSnapshot::sound.
     const double sound[kSoundSlotsPerPad] = {
         // [0..27] Phase 1-6 contiguous block.
         p.material, p.size, p.decay, p.strikePosition, p.level,
@@ -478,6 +483,8 @@ void writePadToBuffer(std::vector<std::uint8_t>& buf, const Pad& p) {
         p.kettle,
         // [60] fix plan T4.36: Body Trim (norm of -30..+30 dB).
         static_cast<double>(Membrum::bodyTrimNormFromDb(static_cast<float>(p.bodyTrimDb))),
+        // [61] fix plan T4.11: Noise Cloud (NoiseBody mode cloud).
+        p.noiseCloud,
     };
     for (double v : sound)
         writeF64(buf, v);
@@ -620,6 +627,28 @@ Kit ghostBonesKit();
 // Main
 // ==============================================================================
 
+// Fix plan T4.11 (MB-213, user ruling 2026-11-25 (C)): the NoiseBody pads that
+// take the Dense mode cloud (f0 = 250 x 0.1^size): the hats, rides and crashes
+// (splash, china, ride bell, suspended cymbal and swell included). Every other
+// NoiseBody pad (claps, tambourines, shakers, cabasas, maracas, guiros, the
+// Friction chaos pads) keeps Sparse (the 1500 Hz law), as does every kit not
+// listed. main() refuses an entry that is not a NoiseBody pad.
+struct DenseNoiseCloudPads {
+    const char*      kit;
+    std::vector<int> pads;
+};
+const std::vector<DenseNoiseCloudPads> kDenseNoiseCloudPads = {
+    {"Acoustic Studio Kit", {6, 8, 10, 13, 19, 21}},  // hats, crash 1, splash, crash 2
+    {"Jazz Brushes",        {6, 8, 10, 15, 17, 18}},  // hats, crash (ride slot), splash, swell
+    {"Rock Big Room",       {6, 8, 10, 13, 16, 17}},  // hats, crash 1, china, splash
+    {"Vintage Wood",        {6, 8, 10, 13, 16}},      // hats, crash 1, crash 2
+    {"Orchestral",          {6, 8, 10, 19}},          // suspended cymbals (struck, pedal, roll, splash)
+    {"808 Electronic Kit",  {6, 8, 10, 13, 15, 21}},  // hats, crash 1, ride, crash 2
+    {"909 Drum Machine",    {6, 8, 10, 13}},          // hats, crash
+    {"LinnDrum CR-78",      {6, 8, 10, 13}},          // hats, crash
+    {"Trap Modern",         {6, 10, 13, 15}},         // closed / open hat, crash 1, crash 2
+};
+
 int main(int argc, char* argv[]) {
     std::filesystem::path outputBase = "plugins/membrum/resources/presets/Kit Presets";
     if (argc > 1)
@@ -672,6 +701,21 @@ int main(int argc, char* argv[]) {
         std::vector<Pad> pads = kit.pads;
         if (!kit.crafted.empty())
             disableUncraftedPads(pads, kit.crafted);
+
+        // Fix plan T4.11: the Dense mode cloud on the kit's hats and cymbals.
+        for (const auto& entry : kDenseNoiseCloudPads) {
+            if (kit.name != entry.kit)
+                continue;
+            for (const int i : entry.pads) {
+                auto& pad = pads[static_cast<std::size_t>(i)];
+                if (pad.bodyModel != BodyModelType::NoiseBody) {
+                    std::cout << "  NOISE CLOUD: " << kit.name << " pad " << i
+                              << " is not a NoiseBody pad\n";
+                    return 1;
+                }
+                pad.noiseCloud = 1.0;
+            }
+        }
 
         // Fix plan T1.22: store base values that play these fields at the
         // kit's macro positions, after setting back to 0.5 the macros whose

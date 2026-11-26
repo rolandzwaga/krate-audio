@@ -242,11 +242,11 @@ TEST_CASE("Phase 6 (T044b): per-pad preset excludes couplingAmount (FR-022)",
     IBStream* stream = controller.padPresetStateProvider();
     REQUIRE(stream != nullptr);
 
-    // Verify blob size is exactly 500 bytes (fix plan T4.36: 4 (version) + 2 * int32
-    // + 61 * float64). Offset 36 (couplingAmount) is NOT part of this format.
+    // Verify blob size is exactly 508 bytes (fix plan T4.11: 4 (version) + 2 * int32
+    // + 62 * float64). Offset 36 (couplingAmount) is NOT part of this format.
     int64 end = 0;
     stream->seek(0, IBStream::kIBSeekEnd, &end);
-    CHECK(end == 500);
+    CHECK(end == 508);
     stream->seek(0, IBStream::kIBSeekSet, nullptr);
 
     // Now change the pad's couplingAmount to a different value before reload.

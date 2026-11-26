@@ -120,15 +120,16 @@ bool kitsEquivalent(const KitSnapshot& a, const KitSnapshot& b, double margin = 
 //   version 5: membrum/v0.12.0 - v0.12.5   kit 59 slots, pad preset 59
 //   version 6 (unreleased, before the strike ceiling): 60 slots (fix plan T4.7
 //     appended Kettle)
-//   version 7 (current): 61 slots (fix plan T4.36 appended Body Trim)
+//   version 7 (current): 62 slots (fix plan T4.36 appended Body Trim, then
+//     fix plan T4.11 Noise Cloud to the same unreleased version)
 // No release wrote 3 or 4 (v0.11.0 was never tagged).
 std::size_t kitSlotsOf(int32 version)
 {
-    return version == 1 ? 52U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 61U;
+    return version == 1 ? 52U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 62U;
 }
 std::size_t padSlotsOf(int32 version)
 {
-    return version == 1 ? 51U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 61U;
+    return version == 1 ? 51U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 62U;
 }
 
 /// Slot `i` of the current layout for a pad whose version-5 slots are `v5`:
@@ -679,10 +680,10 @@ TEST_CASE("state_codec: per-pad preset round-trip",
     MemoryStream stream;
     REQUIRE(writePadPresetBlob(&stream, src) == kResultOk);
 
-    // Confirm the exact size: 4 (version) + 4 (exciter) + 4 (body) + 61*8 = 500.
+    // Confirm the exact size: 4 (version) + 4 (exciter) + 4 (body) + 62*8 = 508.
     int64 bytes = 0;
     stream.seek(0, IBStream::kIBSeekEnd, &bytes);
-    CHECK(bytes == 500);
+    CHECK(bytes == 508);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     PadPresetSnapshot dst;
@@ -905,6 +906,68 @@ TEST_CASE("state_codec: Kettle (slot 59) round-trips at the current version and 
             Membrum::PadConfig cfg;
             applyPadSnapshot(kit.pads[p], cfg);
             CHECK(cfg.kettle == 0.0f);
+        }
+    }
+}
+
+TEST_CASE("state_codec: Noise Cloud (slot 61) round-trips at the current version and loads as Sparse from versions 1, 2, 5 and 6",
+          "[state_codec][migration][noise_cloud]")
+{
+    // Fix plan T4.11 (MB-213, user ruling 2026-11-25 (C)): a per-pad Noise
+    // Cloud appended to the unreleased version-7 layout. Every older state
+    // played the 1500 Hz cloud and loads Sparse (0).
+    SECTION("kit blob and pad preset carry it")
+    {
+        Membrum::PadConfig cfg;
+        cfg.noiseCloud = 1.0f;
+
+        KitSnapshot kit;
+        kit.pads[9] = toPadSnapshot(cfg);
+        CHECK(kit.pads[9].sound[61] == 1.0);
+        MemoryStream stream;
+        REQUIRE(writeKitBlob(&stream, kit) == kResultOk);
+        stream.seek(0, IBStream::kIBSeekSet, nullptr);
+        KitSnapshot back;
+        REQUIRE(readKitBlob(&stream, back) == kResultOk);
+        Membrum::PadConfig loaded;
+        applyPadSnapshot(back.pads[9], loaded);
+        CHECK(loaded.noiseCloud == 1.0f);
+        Membrum::PadConfig other;
+        other.noiseCloud = 1.0f;
+        applyPadSnapshot(back.pads[8], other);
+        CHECK(other.noiseCloud == 0.0f);
+
+        MemoryStream padStream;
+        REQUIRE(writePadPresetBlob(&padStream, toPadPresetSnapshot(cfg)) == kResultOk);
+        CHECK(padStream.getSize() == 12 + 62 * 8);
+        padStream.seek(0, IBStream::kIBSeekSet, nullptr);
+        PadPresetSnapshot padBack;
+        REQUIRE(readPadPresetBlob(&padStream, padBack) == kResultOk);
+        Membrum::PadConfig padLoaded;
+        applyPadPresetSnapshot(padBack, padLoaded);
+        CHECK(padLoaded.noiseCloud == 1.0f);
+    }
+
+    SECTION("an older blob loads it as Sparse")
+    {
+        for (const int32 version : {1, 2, 5, 6})
+        {
+            INFO("version " << version);
+            MemoryStream stream;
+            writeRawKit(stream, makeRawKit(version));
+            KitSnapshot dst;
+            for (auto& pad : dst.pads)
+                pad.sound[61] = 0.9;  // a read must overwrite it
+            REQUIRE(readKitBlob(&stream, dst) == kResultOk);
+            for (const auto& pad : dst.pads)
+                CHECK(pad.sound[61] == 0.0);
+
+            MemoryStream padStream;
+            writeRawPadBlob(padStream, version, 0, 0, makeRawPadSound(version));
+            PadPresetSnapshot pad;
+            pad.sound.fill(0.9);
+            REQUIRE(readPadPresetBlob(&padStream, pad) == kResultOk);
+            CHECK(pad.sound[61] == 0.0);
         }
     }
 }

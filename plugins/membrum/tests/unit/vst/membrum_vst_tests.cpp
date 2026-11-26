@@ -97,8 +97,9 @@ TEST_CASE("Membrum Controller registers all Phase 2 parameters",
     // MB-071:   +6 (Coupling Amount + 5 macro selected-pad proxies) = 2187.
     // T4.7:     +1 (kKettleId proxy) + 32 (32 pads x 1 kettle) = 2220.
     // T4.36:    +1 (kBodyTrimId proxy) + 32 (32 pads x 1 body trim) = 2253.
+    // T4.11:    +1 (kNoiseCloudId proxy) + 32 (32 pads x 1 noise cloud) = 2286.
     int32 paramCount = controller.getParameterCount();
-    CHECK(paramCount == 2253);
+    CHECK(paramCount == 2286);
 
     REQUIRE(controller.terminate() == kResultOk);
 }

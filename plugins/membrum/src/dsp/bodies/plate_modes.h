@@ -42,9 +42,8 @@
 // The (m,n) grid, the ratio table and the radial shape tables are generated
 // together (tools/gen-plate-chladni.js, P=1.7 kappa=0.11) and MUST stay in
 // lock-step: the resonator-bank consumers read frequency from kPlateRatios[k]
-// (plate_mapper.h / noise_body_mapper.h); Plate reads strike amplitude from
-// kPlateRadialShape[k], while NoiseBody keeps its pre-T4.9 strike sweep over
-// kPlateIndices[k] until fix plan T4.11.
+// (plate_mapper.h / noise_body_mapper.h); both read strike amplitude from
+// kPlateRadialShape[k] through computePlateAmplitude (fix plan T4.9, T4.11).
 //
 // Phase 8B keeps the 48-entry table (6 clean AVX2 kernel iters); Noise Body
 // reuses the same arrays (FR-025 / FR-062).

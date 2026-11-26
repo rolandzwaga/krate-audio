@@ -116,7 +116,7 @@ TEST_CASE("Controller: a fresh instance shows and defaults to the kit the proces
                 }
             }
         }
-        CHECK(perPad == Membrum::kNumPads * Membrum::kPadActiveParamCountV14);
+        CHECK(perPad == Membrum::kNumPads * Membrum::kPadActiveParamCountV15);
         CHECK(mismatches == 0);
         REQUIRE(loaded.terminate() == kResultOk);
     }

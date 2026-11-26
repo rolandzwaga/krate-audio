@@ -237,6 +237,12 @@ void formatOnOff(Steinberg::Vst::ParamValue norm, Steinberg::Vst::String128 out)
     writeString128(out, norm >= 0.5 ? "On" : "Off");
 }
 
+// Fix plan T4.11: NoiseBody's mode cloud (the selected-pad proxy's list names).
+void formatNoiseCloud(Steinberg::Vst::ParamValue norm, Steinberg::Vst::String128 out)
+{
+    writeString128(out, Bodies::isDenseNoiseCloud(static_cast<float>(norm)) ? "Dense" : "Sparse");
+}
+
 void formatMaterial(Steinberg::Vst::ParamValue norm, Steinberg::Vst::String128 out)
 {
     // 0.0 = pure Wood, 1.0 = pure Metal. Show the dominant material on either
@@ -270,13 +276,15 @@ void formatStrikePosition(Steinberg::Vst::ParamValue norm, Steinberg::Vst::Strin
     writeString128(out, text);
 }
 
-void formatSizeHz(BodyModelType body, Steinberg::Vst::ParamValue norm,
-                  Steinberg::Vst::String128 out)
+void formatSizeHz(BodyModelType body, bool denseNoiseCloud,
+                  Steinberg::Vst::ParamValue norm, Steinberg::Vst::String128 out)
 {
     // Size reads in the knob's direction (0% smallest -> 100% largest) with the
     // actual body fundamental appended as a hint; the Hz is the voice's own
-    // law (Bodies::naturalFundamentalHz, per body model).
-    const float hz = Bodies::naturalFundamentalHz(body, static_cast<float>(norm));
+    // law (Bodies::naturalFundamentalHz, per body model; NoiseBody's by the
+    // pad's Noise Cloud, fix plan T4.11).
+    const float hz = Bodies::naturalFundamentalHz(body, static_cast<float>(norm),
+                                                  denseNoiseCloud);
     const int pct = static_cast<int>(norm * 100.0 + 0.5);
     char text[32];
     if (hz >= 100.0f)
@@ -317,6 +325,7 @@ void formatLinearDb(Steinberg::Vst::ParamValue norm,
 // can fall through to the SDK default.
 bool formatByPadOffset(int offset,
                        BodyModelType body,
+                       bool denseNoiseCloud,
                        Steinberg::Vst::ParamValue norm,
                        Steinberg::Vst::String128 out)
 {
@@ -324,7 +333,9 @@ bool formatByPadOffset(int offset,
     {
     // --- Simple view primaries ------------------------------------------
     case kPadMaterial:         formatMaterial(norm, out);        return true;
-    case kPadSize:             formatSizeHz(body, norm, out);    return true;
+    case kPadSize:
+        formatSizeHz(body, denseNoiseCloud, norm, out);
+        return true;
     case kPadDecay:            formatPercent(norm, out);         return true;
     case kPadStrikePosition:   formatStrikePosition(norm, out);  return true;
     case kPadLevel:            formatLevelDb(norm, out);         return true;
@@ -376,6 +387,9 @@ bool formatByPadOffset(int offset,
     // --- Phase 8F per-pad enable toggle ---------------------------------
     case kPadEnabled:           formatOnOff(norm, out);    return true;
 
+    // --- Fix plan T4.11 NoiseBody mode cloud ----------------------------
+    case kPadNoiseCloud:        formatNoiseCloud(norm, out); return true;
+
     // --- Phase 8A body damping, relative to the derived law (T1.23) -----
     case kPadBodyDampingB1:     formatBodyDampingB1(norm, out); return true;
     case kPadBodyDampingB3:     formatBodyDampingB3(norm, out); return true;
@@ -422,6 +436,7 @@ Steinberg::tresult PLUGIN_API Controller::getParamStringByValue(
     case kMaterialId:        formatMaterial(valueNormalized, string);       return kResultOk;
     case kSizeId:
         formatSizeHz(decodeBodyModel(getParamNormalized(kBodyModelId)),
+                     getParamNormalized(kNoiseCloudId) >= 0.5,
                      valueNormalized, string);
         return kResultOk;
     case kDecayId:           formatPercent(valueNormalized, string);        return kResultOk;
@@ -511,6 +526,7 @@ Steinberg::tresult PLUGIN_API Controller::getParamStringByValue(
     {
         if (formatByPadOffset(proxyOffset,
                               decodeBodyModel(getParamNormalized(kBodyModelId)),
+                              getParamNormalized(kNoiseCloudId) >= 0.5,
                               valueNormalized, string))
             return kResultOk;
     }
@@ -524,7 +540,9 @@ Steinberg::tresult PLUGIN_API Controller::getParamStringByValue(
         const int padIndex = (static_cast<int>(tag) - kPadBaseId) / kPadParamStride;
         const auto body = decodeBodyModel(
             getParamNormalized(static_cast<ParamID>(padParamId(padIndex, kPadBodyModel))));
-        if (formatByPadOffset(offset, body, valueNormalized, string))
+        const bool denseCloud = getParamNormalized(static_cast<ParamID>(
+                                    padParamId(padIndex, kPadNoiseCloud))) >= 0.5;
+        if (formatByPadOffset(offset, body, denseCloud, valueNormalized, string))
             return kResultOk;
     }
 

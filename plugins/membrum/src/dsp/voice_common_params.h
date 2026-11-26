@@ -60,6 +60,10 @@ struct VoiceCommonParams
     // keyed by mode order (MembraneMapper, membrane_modes.h). 0 = none.
     float kettle               = 0.0f;
 
+    // Fix plan T4.11: NoiseBody's mode cloud, >= 0.5 = Dense (the 250 Hz law),
+    // else Sparse (the 1500 Hz law); NoiseBodyMapper only.
+    float noiseCloud           = 0.0f;
+
     // Phase 8D: secondary-body mapping parameters.
     float secondarySize        = 0.5f;
     float secondaryMaterial    = 0.4f;

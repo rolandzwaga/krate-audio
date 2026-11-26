@@ -170,8 +170,9 @@ TEST_CASE("Processor::getState does NOT write kUiModeId bytes", "[ui_mode_sessio
     // wire-coupling v5 adds 1 more sound slot per pad (wireCoupling), +256 bytes.
     // Fix plan T4.7 (v6) adds 1 more sound slot per pad (kettle), +256 bytes.
     // Fix plan T4.36 (v7) adds 1 more sound slot per pad (body trim), +256 bytes.
+    // Fix plan T4.11 (v7) adds 1 more sound slot per pad (noise cloud), +256 bytes.
     // If kUiModeId had been appended as an int32 it would be +4.
-    REQUIRE(bytes.size() == std::size_t{10610 + 2048 + 512 + 512 + 1024 + 256 + 256 + 8 - 2 + 1024 + 256 + 256 + 256 + 256 + 256});
+    REQUIRE(bytes.size() == std::size_t{10610 + 2048 + 512 + 512 + 1024 + 256 + 256 + 8 - 2 + 1024 + 256 + 256 + 256 + 256 + 256 + 256});
 
     p.terminate();
 }

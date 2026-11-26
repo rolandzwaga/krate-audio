@@ -291,6 +291,18 @@
     },
     {
       "template": "SelectedPadAdvanced",
+      "detail": "FieldsetContainer Source at 4,166,388,96 / CTextLabel Cloud at 172,214,40,14",
+      "count": 1,
+      "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
+    },
+    {
+      "template": "SelectedPadAdvanced",
+      "detail": "FieldsetContainer Source at 4,166,388,96 / COptionMenu NoiseCloud at 216,212,100,20",
+      "count": 1,
+      "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
+    },
+    {
+      "template": "SelectedPadAdvanced",
       "detail": "FieldsetContainer Source at 4,166,388,96 / ArcKnob ExciterFMRatio at 12,212,32,32",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."

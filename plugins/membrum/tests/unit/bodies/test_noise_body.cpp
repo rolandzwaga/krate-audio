@@ -12,15 +12,18 @@
 #include "body_test_helpers.h"
 #include "dsp/bodies/noise_body.h"
 #include "dsp/bodies/plate_modes.h"
+#include "dsp/default_kit.h"
 #include "dsp/drum_voice.h"
 #include "dsp/exciter_bank.h"
 #include "dsp/exciter_type.h"
+#include "dsp/pad_config_apply.h"
 
 #include <allocation_detector.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 using Catch::Approx;
@@ -59,8 +62,12 @@ TEST_CASE("NoiseBody: output is hybrid modal + noise (US2-6)",
                    buf.data(), kN);
 
     const double expectedF0 = 1500.0 * std::pow(0.1, 0.7);
+    // Window [0.7, 1.05] x f0: since fix plan T4.11 NoiseBody strikes with the
+    // free-plate radial shape (computePlateAmplitude), which at this strike
+    // position weights the (0,1) mode at 1.11 x f0 above the (2,0) mode at f0;
+    // the old [0.7, 1.3] window then found the 1.11 partial. Tolerance kept.
     const double measuredF0 = findPeakFrequency(
-        buf.data(), kN, kSR, expectedF0 * 0.7, expectedF0 * 1.3, 256);
+        buf.data(), kN, kSR, expectedF0 * 0.7, expectedF0 * 1.05, 256);
     INFO("NoiseBody modal peak expected " << expectedF0
          << " measured " << measuredF0);
     // Modal peak should be present (hybrid).
@@ -97,7 +104,12 @@ TEST_CASE("NoiseBody: modal layer uses plate ratios within +/-3%",
     auto params = makeDefaultParams();
     params.size      = 0.7f;  // f0 = 1500 * 0.1^0.7 ≈ 298.7
     params.decay     = 0.95f;
-    params.strikePos = 0.37f;
+    // Strike near the edge (rho = 0.86): since fix plan T4.11 NoiseBody strikes
+    // with the free-plate radial shape (computePlateAmplitude), and at the old
+    // 0.37 (rho = 0.38) modes 2 and 4 sit near their nodal circles (weights
+    // 0.23 and 0.13 against 2.13 for mode 3), so their peaks drowned in the
+    // noise layer. At 0.9 modes 0, 2 and 4 weigh 1.81, 1.84 and 1.84.
+    params.strikePos = 0.9f;
 
     std::vector<float> buf(kN, 0.0f);
     runBodyImpulse(bank, Membrum::BodyModelType::NoiseBody, params, kSR,
@@ -433,4 +445,135 @@ TEST_CASE("NoiseBody: DrumVoice with Level=0 produces silent output (US4-5)",
     INFO("NoiseBody Level=0 peakAbs=" << peakAbs);
     CHECK(allFinite);
     CHECK(peakAbs == 0.0f);
+}
+
+// ==============================================================================
+// Fix plan T4.11 (MB-213): the mode cloud stays inside the audible band, and is
+// the same installed set, at every sample rate; each pad picks its cloud
+// (Noise Cloud: Sparse = the 1500 Hz law, Dense = the 250 Hz law; user ruling
+// 2026-11-25 (C)). MB-215's time-evolution case went to T4.24 as the probe
+// specs/membrum-audit/probes/noisebody_time_evolution_probe.cpp.txt.
+// ==============================================================================
+namespace {
+
+std::unique_ptr<Membrum::DrumVoice> defaultKitVoice(Membrum::DrumTemplate tmpl,
+                                                    double sampleRate)
+{
+    Membrum::PadConfig cfg{};
+    Membrum::DefaultKit::applyTemplate(cfg, tmpl);
+    auto v = std::make_unique<Membrum::DrumVoice>();
+    v->prepare(sampleRate, 0u);
+    Membrum::applyPadConfigToVoice(*v, cfg);
+    return v;
+}
+
+// Median spacing (Hz) between the bank's installed mode frequencies in [lo, hi].
+double medianInstalledGapHz(const Krate::DSP::ModalResonatorBank& bank,
+                            double lo, double hi)
+{
+    std::vector<double> f;
+    for (int k = 0; k < Krate::DSP::ModalResonatorBank::kMaxModes; ++k)
+    {
+        const double hz = bank.getModeFrequency(k);
+        if (hz >= lo && hz <= hi)
+            f.push_back(hz);
+    }
+    std::sort(f.begin(), f.end());
+    std::vector<double> gaps;
+    for (size_t i = 1; i < f.size(); ++i)
+        gaps.push_back(f[i] - f[i - 1]);
+    if (gaps.empty())
+        return 1.0e9;
+    std::sort(gaps.begin(), gaps.end());
+    const size_t m = gaps.size() / 2;
+    return (gaps.size() % 2 != 0) ? gaps[m] : 0.5 * (gaps[m - 1] + gaps[m]);
+}
+
+} // namespace
+
+TEST_CASE("NoiseBody: default Hat and Cymbal keep a dense in-band cloud at every sample rate",
+          "[body][noise_body][density]")
+{
+    const Membrum::DrumTemplate tmpls[] = {Membrum::DrumTemplate::Hat,
+                                           Membrum::DrumTemplate::Cymbal};
+    const double rates[] = {44100.0, 48000.0, 96000.0, 192000.0};
+    for (auto tmpl : tmpls)
+    {
+        int countAtFirstRate = -1;
+        for (double sr : rates)
+        {
+            auto v = defaultKitVoice(tmpl, sr);
+            v->noteOn(1.0f);
+            const auto& bank = v->bodyBank().getSharedBank();
+            const int count = bank.getNumActiveModes();
+            const double gap = medianInstalledGapHz(bank, 2000.0, 10000.0);
+            INFO((tmpl == Membrum::DrumTemplate::Hat ? "Hat" : "Cymbal")
+                 << " at " << sr << " Hz: " << count
+                 << " active modes, median 2-10 kHz gap " << gap << " Hz");
+            CHECK(count >= 56);
+            CHECK(gap < 300.0);
+            if (countAtFirstRate < 0)
+                countAtFirstRate = count;
+            CHECK(count == countAtFirstRate);
+        }
+    }
+}
+
+TEST_CASE("NoiseBodyMapper: no installed mode exceeds the audible ceiling",
+          "[body][noise_body][density]")
+{
+    // Both clouds; the bound pins the mapper's copy of the bank's stretch and
+    // scatter warps (NoiseBodyMapper::kStretchBMax / kScatterMax).
+    for (float cloud : {0.0f, 1.0f})
+        for (float size : {0.0f, 0.5f, 1.0f})
+            for (float stretch : {0.5f, 1.0f, 1.4f, 2.0f})
+                for (float scatter : {0.0f, 0.5f, 1.0f})
+                {
+                    Membrum::BodyBank bank;
+                    bank.prepare(192000.0, 0u);
+                    bank.setBodyModel(Membrum::BodyModelType::NoiseBody);
+                    auto p = makeDefaultParams();
+                    p.noiseCloud  = cloud;
+                    p.size        = size;
+                    p.modeStretch = stretch;
+                    p.modeScatter = scatter;
+                    bank.configureForNoteOn(p, 0.0f);
+                    float highest = 0.0f;
+                    const auto& sb = bank.getSharedBank();
+                    for (int k = 0; k < Krate::DSP::ModalResonatorBank::kMaxModes; ++k)
+                        highest = std::max(highest, sb.getModeFrequency(k));
+                    INFO("cloud " << cloud << " size " << size << " stretch " << stretch
+                         << " scatter " << scatter << ": highest installed mode "
+                         << highest << " Hz");
+                    CHECK(highest > 0.0f);
+                    CHECK(highest <= 19000.0f);
+                }
+}
+
+TEST_CASE("NoiseBody: Noise Cloud selects the 1500 Hz or the 250 Hz mode cloud",
+          "[body][noise_body][density]")
+{
+    // The pad's Noise Cloud reaches the bank: mode 0 sits at f0 x the bank's
+    // stretch warp sqrt(1 + B), B = (1/3)^2 x 0.01 at Mode Stretch 1.0
+    // (makeDefaultParams, scatter 0), and the Sparse cloud is the sparser one.
+    // Expected f0 typed from the laws at size 0.5: 1500 x sqrt(0.1) = 474.342
+    // Hz, 250 x sqrt(0.1) = 79.057 Hz.
+    const double warp = std::sqrt(1.0 + (1.0 / 9.0) * 0.01);
+    int counts[2] = {0, 0};
+    for (int dense = 0; dense < 2; ++dense)
+    {
+        Membrum::BodyBank bank;
+        bank.prepare(48000.0, 0u);
+        bank.setBodyModel(Membrum::BodyModelType::NoiseBody);
+        auto p = makeDefaultParams();
+        p.noiseCloud = dense != 0 ? 1.0f : 0.0f;
+        bank.configureForNoteOn(p, 0.0f);
+        const auto& sb = bank.getSharedBank();
+        const double expected = (dense != 0 ? 79.057 : 474.342) * warp;
+        INFO("cloud " << dense << ": mode 0 " << sb.getModeFrequency(0) << " Hz, "
+             << sb.getNumActiveModes() << " modes");
+        CHECK(sb.getModeFrequency(0) == Approx(expected).epsilon(1e-4));
+        counts[dense] = sb.getNumActiveModes();
+    }
+    CHECK(counts[1] > counts[0]);
 }

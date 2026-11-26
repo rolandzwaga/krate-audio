@@ -253,10 +253,12 @@ TEST_CASE("padOffsetFromParamId rejects reserved offsets", "[pad_config]")
     // Wire coupling: offset 65 is active.
     CHECK(padOffsetFromParamId(kPadBaseId + 65) == 65);
     // Fix plan T4.7: offset 66 (Kettle) is active. Fix plan T4.36: offset 67
-    // (Body Trim) is active; reserved range is 68..127.
+    // (Body Trim) is active. Fix plan T4.11: offset 68 (Noise Cloud) is
+    // active; reserved range is 69..127.
     CHECK(padOffsetFromParamId(kPadBaseId + 66) == 66);
     CHECK(padOffsetFromParamId(kPadBaseId + 67) == 67);
-    CHECK(padOffsetFromParamId(kPadBaseId + 68) == -1);  // first reserved offset
+    CHECK(padOffsetFromParamId(kPadBaseId + 68) == 68);
+    CHECK(padOffsetFromParamId(kPadBaseId + 69) == -1);  // first reserved offset
     CHECK(padOffsetFromParamId(kPadBaseId + 127) == -1); // last reserved offset
 }
 

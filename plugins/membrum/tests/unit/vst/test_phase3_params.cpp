@@ -80,6 +80,9 @@ TEST_CASE("Phase 3 params: controller exposes Phase 2 count + 3",
     // Fix plan T4.36: the Body Trim proxy and 32 per-pad Body Trim parameters.
     constexpr int kBodyTrimGlobals      = 1;
     constexpr int kBodyTrimPerPadParams = 32 * 1;
+    // Fix plan T4.11: the Noise Cloud proxy and 32 per-pad Noise Cloud parameters.
+    constexpr int kNoiseCloudGlobals      = 1;
+    constexpr int kNoiseCloudPerPadParams = 32 * 1;
     CHECK(controller.getParameterCount() ==
           kPhase2ParameterCount + kPhase3NewParameters + 1 + 32 * 36
           + kPhase5NewParameters + kPhase6US4Parameters
@@ -97,7 +100,8 @@ TEST_CASE("Phase 3 params: controller exposes Phase 2 count + 3",
           + kWireGlobals + kWirePerPadParams
           + kMacroProxyGlobals
           + kKettleGlobals + kKettlePerPadParams
-          + kBodyTrimGlobals + kBodyTrimPerPadParams);
+          + kBodyTrimGlobals + kBodyTrimPerPadParams
+          + kNoiseCloudGlobals + kNoiseCloudPerPadParams);
 
     REQUIRE(controller.terminate() == kResultOk);
 }

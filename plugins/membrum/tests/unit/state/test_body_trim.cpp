@@ -134,10 +134,14 @@ void setVersion(std::vector<std::uint8_t>& bytes, std::int32_t version)
 
 constexpr std::size_t kSlots = std::tuple_size_v<decltype(Membrum::State::PadSnapshot::sound)>;
 constexpr std::size_t kBodyTrimSlot = 60;
+/// Sound slots of the version-6 layout: slots 0-59 (fix plan T4.36 appended
+/// Body Trim, slot 60, and T4.11 Noise Cloud, slot 61, after them).
+constexpr std::size_t kV6Slots = 60;
 
 /// The kit blob `kit` as the version-6 layout wrote it (the layout before the
-/// strike ceiling): the current blob, version 6, each pad without its last
-/// sound slot (Body Trim). Version 6 is the current layout minus that slot.
+/// strike ceiling): the current blob, version 6, each pad without the sound
+/// slots after slot 59 (Body Trim, Noise Cloud). Version 6 is the current
+/// layout minus those slots.
 std::vector<std::uint8_t> asVersion6KitBlob(const KitSnapshot& kit)
 {
     MemoryStream current;
@@ -148,10 +152,10 @@ std::vector<std::uint8_t> asVersion6KitBlob(const KitSnapshot& kit)
     std::size_t pos = 12;
     for (int p = 0; p < Membrum::kNumPads; ++p)
     {
-        const std::size_t keep = 8 + (kSlots - 1) * 8;  // exciter, body, slots 0-59
+        const std::size_t keep = 8 + kV6Slots * 8;  // exciter, body, slots 0-59
         out.insert(out.end(), in.begin() + static_cast<std::ptrdiff_t>(pos),
                    in.begin() + static_cast<std::ptrdiff_t>(pos + keep));
-        pos += keep + 8;  // skip slot 60
+        pos += keep + (kSlots - kV6Slots) * 8;  // skip slots 60 and up
         out.insert(out.end(), in.begin() + static_cast<std::ptrdiff_t>(pos),
                    in.begin() + static_cast<std::ptrdiff_t>(pos + 2));  // choke, bus
         pos += 2;
@@ -528,7 +532,7 @@ TEST_CASE("Body Trim: a pad preset saved before the strike ceiling loads at its 
                                                Membrum::State::toPadPresetSnapshot(cfg)) == kResultOk);
     auto bytes = streamBytes(current);
     REQUIRE(bytes.size() == 12U + kSlots * 8U);
-    bytes.resize(bytes.size() - 8U);  // version 6 had no slot 60
+    bytes.resize(12U + kV6Slots * 8U);  // version 6 had no slot 60 or 61
     setVersion(bytes, 6);
 
     // A pad-preset browser load at 96 kHz: the controller hands the bytes to

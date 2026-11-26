@@ -679,6 +679,8 @@ void VoicePool::setPadConfigField(int padIndex, int offset, float normalizedValu
     case kPadKettle:               cfg.kettle      = normalizedValue; break;
     // Fix plan T4.36: Body Trim (dB on the body path after the strike ceiling).
     case kPadBodyTrim:             cfg.bodyTrim    = normalizedValue; break;
+    // Fix plan T4.11: NoiseBody's mode cloud (float-as-bool, >= 0.5 = Dense).
+    case kPadNoiseCloud:           cfg.noiseCloud  = normalizedValue; break;
     // Phase 8D: head <-> shell coupling.
     case kPadCouplingStrength:     cfg.couplingStrength  = normalizedValue; break;
     case kPadSecondaryEnabled:     cfg.secondaryEnabled  = normalizedValue; break;

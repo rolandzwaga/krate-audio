@@ -197,6 +197,12 @@ enum PadParamOffset : std::uint8_t  // NOLINT(cppcoreguidelines-use-enum-class)
     // the strike ceiling (T4.25). Default 0 dB (norm 0.5) changes nothing.
     kPadBodyTrim              = 67,
     kPadActiveParamCountV14   = 68,  // offsets 0-67 are active after Body Trim
+
+    // Fix plan T4.11 (MB-213): NoiseBody's mode cloud, float-as-bool. 0
+    // (Sparse, the default) keeps the 1500 Hz law; >= 0.5 (Dense) selects the
+    // 250 Hz law (bodies/noise_body_mapper.h). Other bodies ignore it.
+    kPadNoiseCloud            = 68,
+    kPadActiveParamCountV15   = 69,  // offsets 0-68 are active after Noise Cloud
 };
 
 /// Fix plan T4.36 (MB-284): Body Trim range, linear in dB on the normalised
@@ -381,6 +387,14 @@ struct PadConfig
     // (0 dB) leaves the body at its ceiling level.
     float bodyTrim             = kBodyTrimNeutralNorm;
 
+    // Fix plan T4.11 (MB-213, user ruling 2026-11-25 (C)): NoiseBody's mode
+    // cloud (float-as-bool). 0 = Sparse: f0 = 1500 x 0.1^size, the cloud every
+    // state saved before this field plays (claps and the other NoiseBody
+    // pads); >= 0.5 = Dense: f0 = 250 x 0.1^size, 64 modes in band at the
+    // default hat and cymbal settings. Both are band-limited to the same
+    // installed set at every rate (noise_body_mapper.h).
+    float noiseCloud           = 0.0f;
+
     // Phase 8D: head <-> shell coupling. Secondary bank is disabled by
     // default so sentinel-rendered audio stays unchanged until a preset
     // or user turns it on.
@@ -462,7 +476,7 @@ struct PadConfig
     if (padIdx >= kNumPads)
         return -1;
     const int offset = relative % kPadParamStride;
-    if (offset >= kPadActiveParamCountV14)
+    if (offset >= kPadActiveParamCountV15)
         return -1;  // reserved range
     return offset;
 }

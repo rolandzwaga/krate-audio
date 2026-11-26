@@ -634,6 +634,7 @@ public:
         params_.airLoading    = airLoading_;
         params_.modeScatter   = modeScatter_;
         params_.kettle        = kettle_;
+        params_.noiseCloud    = noiseCloud_;
         // Phase 5: cap NoiseBody modes on the FeedbackExciter slow path (which
         // pays per-sample coefficient smoothing) so the dense 64-mode crash
         // cloud doesn't blow the CPU budget on that one costly combination.
@@ -643,14 +644,16 @@ public:
 
         // Compute and store the body's natural (Size-derived) fundamental.
         // Each body model has its own base frequency (Membrane 500 Hz, Plate
-        // 800, Shell/NoiseBody 1500, String/Bell 800); the shared helper
+        // 800, Shell 1500, String/Bell 800, NoiseBody 1500 or 250 by its
+        // Noise Cloud); the shared helper
         // keeps the formula in one place so ToneShaper's pitch-envelope
         // baseline and ModeInject's harmonic series line up with the body
         // that's actually playing. getPendingType() is correct here because
         // bodyBank_.configureForNoteOn() (called below) applies the deferred
         // swap -- so the "pending" type is the body about to be active.
         naturalFundamentalHz_ = Bodies::naturalFundamentalHz(
-            bodyBank_.getPendingType(), size_);
+            bodyBank_.getPendingType(), size_,
+            Bodies::isDenseNoiseCloud(noiseCloud_));
         toneShaper_.setNaturalFundamentalHz(naturalFundamentalHz_);
 
         // Cache the baseline mapper result for control-grid pitch-envelope and
@@ -1635,6 +1638,16 @@ public:
             updateModalParameters();
     }
 
+    /// Fix plan T4.11 (MB-213): NoiseBody's mode cloud, float-as-bool
+    /// (>= 0.5 = Dense, the 250 Hz law; else Sparse, the 1500 Hz law).
+    /// Re-maps a ringing voice as setSize does.
+    void setNoiseCloud(float v) noexcept
+    {
+        noiseCloud_ = std::clamp(v, 0.0f, 1.0f);
+        if (active_)
+            updateModalParameters();
+    }
+
     /// Fix plan T4.36 (MB-284): Body Trim in dB, a gain on the body path
     /// after the strike ceiling (T4.25): it multiplies the body's output gain
     /// that noteOn sets (the modal bank's, or the String's), so the shell and
@@ -1733,7 +1746,8 @@ public:
         VoiceCommonParams p = makeBodyParams(material_);
         p.maxModes = (exciterBank_.getPendingType() == ExciterType::Feedback)
             ? Bodies::NoiseBodyMapper::kFeedbackModeCap : 0;
-        const float naturalHz = Bodies::naturalFundamentalHz(t, size_);
+        const float naturalHz = Bodies::naturalFundamentalHz(
+            t, size_, Bodies::isDenseNoiseCloud(noiseCloud_));
         const float settledHz = toneShaper_.isPitchEnvActive()
             ? toneShaper_.getPitchEnvEndHz()
             : naturalHz;
@@ -2081,7 +2095,7 @@ private:
     // (exactly that ratio of peaks), capped at the ceiling. It depends on the
     // exciter type and the body side of the key only (body, Size, Strike
     // Position, Material, Decay, damping, air loading, mode stretch /
-    // scatter, decay skew, kettle, the seeded start pitch, the sample rate),
+    // scatter, decay skew, kettle, noise cloud, the seeded start pitch, the sample rate),
     // and is cached on them: an edit of the exciter's settings or of the
     // click, or another FMImpulse velocity step, reuses it. `configGain` is
     // the gain measuredStrikeOutputGainExcited just returned for the note's
@@ -2097,6 +2111,7 @@ private:
             .modeStretch = key.modeStretch, .decaySkew = key.decaySkew,
             .airLoading = key.airLoading, .modeScatter = key.modeScatter,
             .b1 = key.b1, .b3 = key.b3, .kettle = key.kettle,
+            .noiseCloud = key.noiseCloud,
             .sampleRate = key.sampleRate, .startPitchHz = key.startPitchHz};
         if (!(levelKey == strikeLevelKey_))
         {
@@ -2145,6 +2160,7 @@ private:
             .body = body, .exciter = exciter, .material = p.material, .size = p.size, .decay = p.decay, .strikePos = p.strikePos, .modeStretch = p.modeStretch,
             .decaySkew = p.decaySkew, .airLoading = p.airLoading, .modeScatter = p.modeScatter,
             .b1 = p.bodyDampingB1, .b3 = p.bodyDampingB3, .kettle = p.kettle,
+            .noiseCloud = p.noiseCloud,
             .clickMix = clickLayerParams_.mix, .clickContact = clickLayerParams_.contactMs,
             .clickBright = clickLayerParams_.brightness,
             .noiseBurstContact = exciterBank_.getPendingNoiseBurstContactNorm(),
@@ -2439,6 +2455,7 @@ private:
         p.airLoading    = airLoading_;
         p.modeScatter   = modeScatter_;
         p.kettle        = kettle_;
+        p.noiseCloud    = noiseCloud_;
         // Keep the Feedback slow-path mode cap consistent on live re-maps
         // (material-morph / pitch-env refresh) so mode count never jumps
         // mid-note (Phase 5).
@@ -2877,6 +2894,7 @@ private:
         float modeStretch = 0.0f, decaySkew = 0.0f, airLoading = 0.0f;
         float modeScatter = 0.0f, b1 = 0.0f, b3 = 0.0f;
         float kettle = 0.0f;  // T4.7: the radiation term changes the decay
+        float noiseCloud = 0.0f;  // T4.11: NoiseBody's mode set
         // Fix D: excitation-shaping params that change the probed strike peak.
         float clickMix = 0.0f, clickContact = 0.0f, clickBright = 0.0f;
         float noiseBurstContact = 0.0f;
@@ -2942,6 +2960,8 @@ private:
     float modeScatter_ = 0.0f;
     // Fix plan T4.7: Membrane radiation-damping amount.
     float kettle_      = 0.0f;
+    // Fix plan T4.11: NoiseBody mode cloud (>= 0.5 = Dense).
+    float noiseCloud_  = 0.0f;
 
     // Phase 8D: head <-> shell coupling.
     float couplingStrength_   = 0.0f;

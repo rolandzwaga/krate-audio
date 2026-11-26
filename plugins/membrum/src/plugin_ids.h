@@ -54,6 +54,9 @@ static constexpr auto kSubCategories = "Instrument|Drum";
 // Fix plan T4.36 bumped 6 -> 7 with the per-pad Body Trim slot (60 -> 61): a
 // state saved before the strike ceiling (T4.25; versions 1, 2, 5 and the
 // unreleased 6) loads with the trim that keeps each pad's old body level.
+// Fix plan T4.11 appended the per-pad Noise Cloud slot (61 -> 62) to the
+// unreleased version-7 layout (no release wrote 7); older states load it as
+// Sparse, the cloud they played.
 constexpr Steinberg::int32 kCurrentStateVersion = 7;
 
 // Number of new globals introduced by Phase 6 (kUiModeId, kOutputBusId).
@@ -223,6 +226,12 @@ enum ParameterIds : Steinberg::Vst::ParamID
     // the strike ceiling (T4.25).
     kBodyTrimId                   = 328,
 
+    // ====== Fix plan T4.11: Noise Cloud ======
+    // Selected-pad proxy for kPadNoiseCloud (per-pad offset 68).
+    // StringListParameter Sparse / Dense, default Sparse (the 1500 Hz law).
+    // NoiseBody's mode cloud; the editor dims it for every other body.
+    kNoiseCloudId                 = 329,
+
     // ====== Selected-pad macro and Coupling Amount proxies (MB-071) ======
     // Selected-pad proxies for kPadCouplingAmount (offset 36) and the five
     // macros kPadMacroTightness..kPadMacroComplexity (offsets 37-41). The
@@ -323,6 +332,10 @@ static_assert(kKettleId < kCouplingAmountId && kKettleId < kPadBaseId,
 // Body Trim collision guard (fix plan T4.36): same block as Kettle.
 static_assert(kBodyTrimId < kCouplingAmountId && kBodyTrimId < kPadBaseId,
               "Body Trim proxy ID must not collide with the macro proxies or the per-pad range");
+
+// Noise Cloud collision guard (fix plan T4.11): same block as Kettle.
+static_assert(kNoiseCloudId < kCouplingAmountId && kNoiseCloudId < kPadBaseId,
+              "Noise Cloud proxy ID must not collide with the macro proxies or the per-pad range");
 
 // Macro / Coupling Amount proxy collision guard: IDs 330..335 sit below the
 // per-pad base.

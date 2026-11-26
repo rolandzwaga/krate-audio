@@ -216,6 +216,9 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             // Phase 8C: hi-hat is open-air -- no air-loading, modest scatter.
             cfg.airLoading  = 0.0f;
             cfg.modeScatter = 0.10f;
+            // Fix plan T4.11 (MB-213, user ruling 2026-11-25 (C)): the Dense
+            // cloud, f0 = 250 x 0.1^0.15 = 177 Hz, 64 modes under 19 kHz.
+            cfg.noiseCloud  = 1.0f;
             break;
 
         case DrumTemplate::Cymbal:
@@ -233,7 +236,11 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             cfg.material       = 0.95f;
             cfg.size           = 0.3f;
             cfg.decay          = 0.8f;
-            cfg.strikePosition = 0.32f;  // near-edge but keeps a strong fundamental
+            // Fix plan T4.11 (user ruling 2026-11-25 (C)): 1.0, the free-plate
+            // strike law at rho = 0.95 (near the edge, as a crash is struck),
+            // which keeps the Dense cloud's wash and its dark-through-tail
+            // decay (Crash AC-1 / AC-3).
+            cfg.strikePosition = 1.0f;
             cfg.level          = 0.8f;
             // NoiseBurstDuration = 10ms -> (10-2)/13 = 0.615385...
             cfg.noiseBurstDuration = static_cast<float>((10.0 - 2.0) / 13.0);
@@ -252,8 +259,9 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             // top octave dies in ~0.5 s via the f^2 term. This long low ring is
             // also what keeps the voice above the pool's -60 dBFS auto-release
             // floor for the full tail instead of being cut at ~1.5 s.
-            //   b1 = 0.2 + 0.020*49.8 ~ 1.2 s^-1  -> T60 ~ 5.8 s (5.6 s at the
-            //                                        752 Hz fundamental)
+            //   b1 = 0.2 + 0.020*49.8 ~ 1.2 s^-1  -> T60 ~ 5.8 s (5.77 s at the
+            //                                        Dense cloud's 125.3 Hz
+            //                                        fundamental, fix plan T4.11)
             //   b3 = 8.0e-5 * 1e-3 s              -> 15 kHz decayRate ~ 19 s^-1
             //                                        -> top-octave T60 ~ 0.36 s
             // b3 is tuned up (vs the naive 6e-5) because a slightly faster HF
@@ -284,6 +292,9 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             // cloud (breaks the tuned-plate pitch salience -> wash, not tone).
             cfg.airLoading  = 0.0f;
             cfg.modeScatter = 0.35f;
+            // Fix plan T4.11 (MB-213, user ruling 2026-11-25 (C)): the Dense
+            // cloud, f0 = 250 x 0.1^0.3 = 125.3 Hz, 62 modes under 19 kHz.
+            cfg.noiseCloud  = 1.0f;
             break;
 
         case DrumTemplate::Perc:
@@ -316,7 +327,9 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             //   * NoiseBody (dense-mode wash) gives broadband colour. NoiseBody
             //     is 0.6*modalBank + noise with a FIXED modalMix=0.6 (see
             //     noise_body_mapper.h) and a modal fundamental f0 = 1500 *
-            //     0.1^size, so pitch salience is real -- it is killed here with
+            //     0.1^size (the Sparse cloud: the Dense 250 Hz law's strong
+            //     141-500 Hz modes break the clap's bars, fix plan T4.11), so
+            //     pitch salience is real -- it is killed here with
             //     HEAVY modeScatter + modeStretch (like Cymbal), NOT by relying
             //     on NoiseBody being pitch-free (it is not).
             //   * Short body decay + high damping so the modal ring dies fast and
@@ -332,7 +345,11 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             cfg.material       = 0.70f;   // moderate broadband brightness
             cfg.size           = 0.25f;
             cfg.decay          = 0.10f;   // short modal ring
-            cfg.strikePosition = 0.3f;
+            // Fix plan T4.11: 0.6 on the free-plate strike law (rho = 0.59);
+            // at 0.3 the clap's centroid fell from velocity 0.25 to 0.5
+            // (2095.5 -> 2088.5 Hz, CLAP velocity response); 0.6 reads
+            // 2104.5 / 2106.4 / 2120.9 / 2160.4 Hz.
+            cfg.strikePosition = 0.6f;
             cfg.level          = 0.8f;
             // Fast modal decay so the four bursts do not smear together.
             authoredB1 = 0.65;   // high flat damping (short T60)
