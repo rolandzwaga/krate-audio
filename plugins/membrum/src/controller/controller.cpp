@@ -1293,14 +1293,21 @@ VSTGUI::CView* Controller::createCustomView(
         auto* view = new UI::OutlineActionButton(
             viewRect,
             getParamNormalized(kUiModeId) >= 0.5 ? "Simple" : "Advanced");
-        view->setAction([this, view]() {
-            const auto cur = getParamNormalized(kUiModeId);
+        // No title update after the write: setParamNormalized reaches the
+        // selected-pad UIViewSwitchContainer, which destroys this very button
+        // with its outgoing template (and builds a new one with the right label)
+        // before the call returns. The action closure dies with the button, so
+        // `this` is copied to a local first and neither the button nor a capture
+        // is touched afterwards (a use-after-free found by "Membrum editor
+        // survives Simple/Advanced toggles while open" under ASan).
+        view->setAction([this]() {
+            Controller* const self = this;
+            const auto cur = self->getParamNormalized(kUiModeId);
             const auto next = cur >= 0.5 ? 0.0 : 1.0;
-            beginEdit(kUiModeId);
-            performEdit(kUiModeId, next);
-            setParamNormalized(kUiModeId, next);
-            endEdit(kUiModeId);
-            view->setTitle(next >= 0.5 ? "Simple" : "Advanced");
+            self->beginEdit(kUiModeId);
+            self->performEdit(kUiModeId, next);
+            self->setParamNormalized(kUiModeId, next);
+            self->endEdit(kUiModeId);
         });
         return view;
     }
