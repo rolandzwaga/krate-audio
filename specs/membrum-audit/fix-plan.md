@@ -168,6 +168,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T5.3, T5.4, T5.5 | Each finding offers "implement" or "relabel / document". Which? | None: ask. | (2026-11-25) T5.3: 2a, implement the compression below 1.0. T5.4: 2B, keep absolute Hz and show it (Size knobs dimmed, never disabled, "Size (decay)"), defaults 160 / 50 Hz. T5.5: (a), implement live edits for the seven fields, Level smoothed. No stop before step 2. |
 | T6.10 | Friction sustain and `modeInject` ring-on are documented constraints the engine does not implement. Correct the documents, or build the behaviour? | Correct the documents; building the behaviour is a feature request. | Build the behaviour, inside this audit (2026-11-25): new task T6.11 (sustained Friction bow until note-off, ModeInject plateau until note-off); T6.10 then documents what T6.11 built. |
 | T5.7 to T5.13 | Every kit retune. | Show the before/after table per kit and ask. | |
+| T8.3 | (stop, 2026-11-26) Rule (c) (adjacent-step jump <= 12 dB, 5-point grid) fails on six parameters no task owns: 2 material 14.92, 8 tsFilterCutoff 21.08, 13 tsPitchEnvStart 12.21, 40 macroPunch 14.01, 61 tsPitchEnvMidPitch 12.43, 67 bodyTrim 14.38 dB. Offset 50 bodyDampingB1 = 0: pad 36 still sounds after the 10 s priming cap. Cases 36, 271, 272, 273 stay red until T4.1's code lands. Seven test-method deviations. | Stop: the plan forbids widening a rule. | (2026-11-26) Rule (c): exempt 8 and 67 through a documented constexpr list (their range is the control's design); give 2, 13, 40 and 61 a 9-point grid so the rule measures a discontinuity; the 12 dB limit is unchanged. B1 = 0: a documented 20 s priming cap for offset 50 only (T1.7's retirement bound). T4.1 cases: park T8.3 until T4.1's code is in lane B, then re-run and commit green. All seven deviations accepted. |
 | every PRESET-IMPACT task | Stop at each before/after table, or collect them? | Stop at each. | Collect (2026-11-24): when the audible change is the finding's stated purpose, the task does not stop; its table goes into the commit message and the user reviews all of a phase's tables at the phase end. A change beyond the finding's purpose still stops the task. This replaces every "stop for the ruling" line in a task section that concerns a purposeful change. T5.7 to T5.13 still stop per kit. |
 
 ## Findings to tasks
@@ -7046,8 +7047,24 @@ Test-only: target `membrum_tests`; no pluginval. The gate filter of the standard
 ### T8.3 — The parameter-audibility probe becomes a regression test scored on a warm hit; the US5-2 filter test asserts real attenuation
 
 **Findings:** MB-266 (medium; CONFIRMED)
+
+**Ruling (user, 2026-11-26, after the first run stopped):**
+- Rule (c) stays at 12 dB. Offsets 8 (tsFilterCutoff, 21.08 dB: the filter is now audible on a warm hit) and 67
+  (bodyTrim, 14.38 dB: 0.25 steps are 15 dB over -30..+30 dB by design) are exempt through a documented constexpr list.
+  Offsets 2 (material 14.92), 13 (tsPitchEnvStart 12.21), 40 (macroPunch 14.01) and 61 (tsPitchEnvMidPitch 12.43) get
+  a 9-point grid, so the rule measures a discontinuity rather than a coarse step.
+- Offset 50 (bodyDampingB1) at value 0: priming cap 20 s for this parameter only (T1.7 retires a voice within 20 s),
+  documented at the cap; every other parameter keeps 10 s.
+- Cases 36 couplingAmount, 271 snareBuzz, 272 tomResonance and 273 couplingDelay need T4.1's coupling code: T8.3 is
+  parked until T4.1 is in the branch, then re-runs and commits green. T4.1 is therefore a prerequisite.
+- The first run's seven deviations are accepted: sequential warm priming (four hits, each rendered to silence, cap
+  10 s), muted noise/click layers on the fresh-vs-warm hat, Hann-windowed US5-2 reference, offset 20 checked by rules
+  (a)-(c) only (FR-114), sweep over offsets 0-67 plus globals 270-273 and 320, sustaining-exciter note-offs in
+  priming, empty kWeakExempt. The first run's work is in f:/tmp/membrum-fix-laneb/T8.3/ (wip.patch plus the new
+  test_param_audibility.cpp).
+
 **Flags:** none (test-only)
-**Prerequisites:** T1.15, T8.1
+**Prerequisites:** T1.15, T8.1, T4.1 (added by the ruling above)
 **Estimate:** 240 min
 
 The audit's parameter sweep built a fresh Processor for every step and scored the first hit (`renderParam`, `specs/membrum-audit/probes/audit_quality_probes.cpp.txt:1070-1085`; one note-on at `:1080`; called once per step at `:1117-1119`). On a never-used slot the tone-shaper SVF starts at g(20 kHz) and glides down with a 5 ms one-pole on g (`plugins/membrum/src/dsp/tone_shaper.h:79-83` prepares at 20 kHz; `noteOn` only resets the integrators, `dsp/include/krate/dsp/primitives/svf.h:289-298`), so the filter has not closed before the transient has passed: fc is 19 168 Hz at 1 ms and 7 160 Hz at 10 ms at 48 kHz for a 20 Hz target (`specs/membrum-audit/probes/svf-glide-times.txt`). The verdict rule then let one pad carry a parameter ("suspicious" only when all three base pads are weak, `:1173-1174`). Result: Filter Cutoff, Env Amount and the filter-envelope ADSR were labelled "ok" while dead in the measured context (`specs/membrum-audit/probes/param-audibility.csv`: hat LP 20 Hz to 20 kHz 0.89 dB, row 28; snare 0.66 dB, row 27; Env Amount -1..+1 0.07-0.15 dB, rows 32-34; Env Attack / Decay / Sustain / Release on the hat at most 0.07 dB, rows 55, 58, 61, 64), whereas on a warm slot the same hat at LP 317 Hz with Env Amount -1 / 0 / +1 spans 25 dB (-98.26 / -95.92 / -72.89 dB warm vs -49.85 / -49.84 / -49.77 dB fresh, `filter-glide.csv`). T1.15 (MB-042, MB-265) makes the first hit independent of the slot's history; this task pins that and turns the sweep into a regression test. The unit test `"ToneShaper: Filter envelope sweep modulates LP cutoff (US5-2)"` (`plugins/membrum/tests/unit/tone_shaper/test_tone_shaper.cpp:228-273`) has the same blind spot: its comment at `:253` claims the filter is "still closed" at 1 ms while the code glides from 20 kHz, and it asserts only relative magnitudes (`:271-272`).
