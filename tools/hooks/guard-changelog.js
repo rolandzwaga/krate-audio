@@ -21,6 +21,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { commitRoot } = require('./commit-target');
 
 function readStdin() {
     return new Promise((resolve) => {
@@ -54,8 +55,8 @@ function repoRoot() {
     return path.resolve(__dirname, '..', '..');
 }
 
-function changelogHas(pluginDir, version) {
-    const clPath = path.join(repoRoot(), 'plugins', pluginDir, 'CHANGELOG.md');
+function changelogHas(root, pluginDir, version) {
+    const clPath = path.join(root, 'plugins', pluginDir, 'CHANGELOG.md');
     let text;
     try {
         text = fs.readFileSync(clPath, 'utf8');
@@ -67,10 +68,10 @@ function changelogHas(pluginDir, version) {
     return re.test(text);
 }
 
-function listPluginDirs() {
+function listPluginDirs(root) {
     try {
         return fs
-            .readdirSync(path.join(repoRoot(), 'plugins'), { withFileTypes: true })
+            .readdirSync(path.join(root, 'plugins'), { withFileTypes: true })
             .filter((d) => d.isDirectory())
             .map((d) => d.name);
     } catch {
@@ -101,10 +102,12 @@ function listPluginDirs() {
     const scoped = msg.match(/^\w+\(([a-z0-9-]+)\)\s*:/i) || msg.match(/^([a-z0-9-]+)\s*:/i);
     if (scoped) scope = scoped[1].toLowerCase();
 
-    const plugins = listPluginDirs();
+    // The worktree the command commits in, which need not be the one this hook was loaded from.
+    const root = commitRoot(cmd, payload.cwd, repoRoot());
+    const plugins = listPluginDirs(root);
 
     if (scope && plugins.includes(scope)) {
-        const has = changelogHas(scope, version);
+        const has = changelogHas(root, scope, version);
         if (has === false) {
             process.stderr.write(
                 `BLOCKED: commit says "release ${version}" for ${scope}, but ` +
@@ -118,7 +121,7 @@ function listPluginDirs() {
 
     // Scope-less "release X.Y.Z": block only if NO plugin changelog has the version
     // (avoids false positives while still catching a forgotten entry).
-    const anyHas = plugins.some((p) => changelogHas(p, version) === true);
+    const anyHas = plugins.some((p) => changelogHas(root, p, version) === true);
     if (!anyHas) {
         process.stderr.write(
             `BLOCKED: commit says "release ${version}" but no plugin CHANGELOG.md ` +

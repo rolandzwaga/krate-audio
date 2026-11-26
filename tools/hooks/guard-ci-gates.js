@@ -26,6 +26,7 @@
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { commitRoot } = require('./commit-target');
 
 // Generators whose output CI compares against the committed copy.
 const GENERATORS = [
@@ -274,7 +275,8 @@ function runGate(root, script, args, env) {
     const cmd = (payload && payload.tool_input && payload.tool_input.command) || '';
     if (!cmd || !isGitCommit(cmd)) process.exit(0);
 
-    const root = repoRoot();
+    // The worktree the command commits in, which need not be the one this hook was loaded from.
+    const root = commitRoot(cmd, payload.cwd, repoRoot());
     const staged = stagedPaths(root);
     const triggered = (s) => {
         const filters = pushPathFilters(root, s.workflow);

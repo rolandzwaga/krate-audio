@@ -24,6 +24,7 @@
 const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { commitRoot } = require('./commit-target');
 
 function readStdin() {
     return new Promise((resolve) => {
@@ -56,7 +57,8 @@ function isGitCommit(cmd) {
     const cmd = (payload && payload.tool_input && payload.tool_input.command) || '';
     if (!cmd || !isGitCommit(cmd)) process.exit(0);
 
-    const root = repoRoot();
+    // The worktree the command commits in, which need not be the one this hook was loaded from.
+    const root = commitRoot(cmd, payload.cwd, repoRoot());
     const checker = path.join(root, 'tools', 'check-portability.js');
     if (!fs.existsSync(checker)) process.exit(0);
 
