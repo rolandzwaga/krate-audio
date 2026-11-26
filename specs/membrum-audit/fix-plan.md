@@ -163,7 +163,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.36 | Raised by the run, 2026-11-26: a state carries no sample rate; the migrated trim measured at 48 kHz misses the old level at 44.1 kHz (94 of 640 pads > 0.5 dB, worst 3.10 dB) and 96 kHz (112 pads, worst 4.03 dB). Also: trim range -24..+24 dB instead of 0..+24. | - | (B) (2026-11-26): measure the migrated trim at the host rate in Processor::setState and send it to the controller. Range -24..+24 dB kept. Third stop (2026-11-26): Latin Perc 22 = World Metal 21 needs +24.86 dB at 96 kHz (0.86 dB short when clamped); ruled: range -30..+30 dB (neutral norm stays 0.5, kit bytes unchanged). |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
 | T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
-| T4.20, T4.24 | New model features from PLAUSIBLE findings (two-mass head and shell, plate and cymbal pitch glide). Build them? | None: ask after the verification test. | |
+| T4.20, T4.24 | New model features from PLAUSIBLE findings (two-mass head and shell, plate and cymbal pitch glide). Build them? | None: ask after the verification test. | (2026-11-27, pre-authorized recommendations; both verified CONFIRMED by lane B) T4.20: build; new per-pad Head Coupling (offset 69, default 0); beating bar = 0.87 s trough-to-trough spacing. T4.24: Part A' (3 st Plate / NoiseBody depth; 7 Modular West Coast Plate pads change; Tension knob undimmed for Plate / NoiseBody); Part B declined; MB-215 ruled out, documented by T6.10. Both build after lane A's phase-4 drum_voice.h queue. |
 | T4.25 | Strike normalisation as a ceiling changes the level of every pad. Adopt it? | None: ask. Without a ruling the normalisation stays and only the comments change. | Adopt the ceiling (2026-11-25): strike position, size and damping move the level as the T4.25 cases require; every pad's level change is restored per pad in the phase-5 retune (not by undoing the ceiling). No stop before step 2. |
 | T4.26 | One millisecond of limiter look-ahead adds reported latency and delays the aux buses to match. Accept? | None: ask. | Accept (2026-11-25): 1 ms look-ahead on Membrum's bus limiter, latency reported, aux buses delayed to match; the shared limiter's look-ahead stays opt-in so Profundum, Seraphis and Vorago are unchanged. |
 | T5.3, T5.4, T5.5 | Each finding offers "implement" or "relabel / document". Which? | None: ask. | (2026-11-25) T5.3: 2a, implement the compression below 1.0. T5.4: 2B, keep absolute Hz and show it (Size knobs dimmed, never disabled, "Size (decay)"), defaults 160 / 50 Hz. T5.5: (a), implement live edits for the seven fields, Level smoothed. No stop before step 2. |
@@ -4865,6 +4865,22 @@ Code anchors (read at `4a14376d`, find each by its symbol): `DrumVoice::configur
 
 **Estimate:** 240 min
 
+**Ruling (user, 2026-11-27, pre-authorized: the user went to bed and said to take lane B's recommendations; evidence
+f:/tmp/membrum-fix-laneb/T4.20/, verification test backed up in f:/tmp/membrum-fix-laneb/T4.20/wip/):** the verification
+confirmed MB-231 on lane B HEAD 95e68b5b: at c = 0.5 the only head peaks are 200.00 and 318.75 Hz (shell on and off
+alike), no peak within 1 % of f2 = 293.89 Hz (-13.9 dB re median against +20 dB), and at c = 0.05 no beat trough
+(monotonic decay to -24.5 dB at 2 s).
+- Q1 (a): build the two-mass head pair.
+- Q2 (ii): a new per-pad Head Coupling parameter, default 0 (no factory, default-kit or stored pad changes): pad
+  offset 69, sound slot 62, a global proxy ID after kNoiseCloudId (329), Controller registration and an editor knob
+  (UI flag). The state version stays 7 if no release wrote 7 (`git ls-remote --tags origin "refs/tags/membrum/*"`:
+  the last tag, membrum/v0.12.5, wrote 5), with read paths that load 0. Coupling Strength keeps its one meaning
+  (reusing it would change 114 factory Membrane pads).
+- Q3 (a): the beating SECTION measures 0.87 s as the spacing between the first two troughs (+/-10 %); the plan's
+  "first minimum at 0.87 s" is half a beat period off (two equal in-phase modes first cancel at 1 / (2 (f2 - f1)) = 0.43 s).
+- Timing (lane B): the build waits until lane A's phase-4 drum_voice.h queue is committed (as T4.37), because it
+  touches drum_voice.h, pad_config.h, the state codec, the controller and editor.uidesc.
+
 Code anchors: the feedforward shell stage in `DrumVoice::processBlockFast` (`drum_voice.h:802-846`: `secExc[i] = bodyScratch[i] * effectiveCoupling_` at `:816-817`, `bodyScratch[i] += secOut[i]` at `:842-843`) and in `processBlockSlow` (`:1033-1044`); the noteOn gate at `:391-406`; `effectiveCouplingStrength()` at `:1494-1497`. The comment at `:805-808` says the coupling "reads the previous-block's primary output", but `:817` reads the current chunk's `bodyScratch` (filled at `:799`). Nothing returns energy to the head, so the head's modes are identical with the shell on or off.
 
 The ruling table in the plan head lists T4.20: run the verification test first, then ask whether to build the model. The stale comment at `:805-808` is corrected whatever the answer, because it is wrong today.
@@ -4966,6 +4982,26 @@ Code anchors: `kTensionEnergyScale = 3.3e-5f` (`drum_voice.h:86-94`); `kTensionP
 **Prerequisites:** T4.23
 
 **Estimate:** 150 min
+
+**Ruling (user, 2026-11-27, pre-authorized: the user went to bed and said to take lane B's recommendations; evidence
+f:/tmp/membrum-fix-laneb/T4.24/, verification test backed up as f:/tmp/membrum-fix-laneb/T4.24/wip/wip.patch):** the
+verification confirmed MB-235 on lane B HEAD 25ebfd38: Plate and NoiseBody glide 0 st against >= 1 (only Membrane passes
+DrumVoice::isTensionActive()).
+- Q1 (b): Part A' with a Plate and NoiseBody depth of 3 semitones (Chaigne, Touze and Thomas 2005 sec. 4.1:
+  c = 2^(3/6) - 1 = 0.4142; the 1.19 cap unchanged). Measured A/B: Plate 1.925 st, NoiseBody 1.668 st, velocity 0.3
+  0.021 st (the plan's shared +1.5 st depth read a thin 1.018 / 1.024). Factory census: only 7 pads change, the
+  Modular West Coast Plate pads 38, 41, 43, 45, 47, 48, 50 (tension 0.30 / 0.45; level within 0.8 dB, decay unchanged,
+  no new limiter hit; Feedback pads 43 / 47 / 50 move their centroid non-monotonically, the T4.30 / MB-278 class); the
+  default kit and every NoiseBody pad (tension 0) are unchanged. The UI flag applies: the Tension knob is dimmed for
+  every body except Membrane (`controller_view_sync.cpp` ~284, kTensionModAmtId), so widen it to Plate and NoiseBody,
+  then uidesc-inventory and gen-screenshots. The plan's "no UI change is needed" anchor is out of date.
+- Q2 (b): Part B (signed direction) declined: no factory pad would use it, and it costs a state slot, a proxy ID and a
+  control. Its SECTION is dropped.
+- Q3 (b): MB-215 (NoiseBody time evolution, re-measured: 3-5 kHz build-up -1.25 dB against >= 6, low band +1.67 dB
+  against a >= 10 dB drop, centroid ratio 0.940 against > 1.2) is ruled out as a known simplification: an in-body
+  energy cascade is a new nonlinear model that would touch all 86 NoiseBody pads and reverses CRASH-REDESIGN-PLAN.md's
+  non-goal. T6.10's documentation states it.
+- Timing (lane B): the build waits until lane A's phase-4 drum_voice.h queue is committed (as T4.37).
 
 Code anchors: the Membrane-only gate `tensionActive = tensionAmtEffective_ > 1e-6f && bodyBank_.getCurrentType() == BodyModelType::Membrane` in `processBlockFast` (`drum_voice.h:718-724`) and `processBlockSlow` (`:945-947`); the energy follower at `:910-920` and `:1073-1077`; the retune `updateModalFundamentalOnBank(..., naturalFundamentalHz_ * ratio)` at `:747-754` and `:966-972`. The generator builds gongs on Plate and Bell with `tensionModAmt = 0.0; // Bell: tensionMod is a no-op` (`tools/membrum_preset_generator.cpp:2746-2777`). The tension knob is always active in the editor (`editor.uidesc:260`; no body-dependent dimming in `controller_view_sync.cpp`), so no UI change is needed. The plan head's ruling table lists T4.24: run the verification test first, then ask whether to build.
 
