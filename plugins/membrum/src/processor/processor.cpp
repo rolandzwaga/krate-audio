@@ -670,7 +670,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
                 float r = couplingDelayR_.readLinear(delaySamples);
                 couplingDelay_.write(s < n ? cl[s] : 0.0f);
                 couplingDelayR_.write(s < n ? cr[s] : 0.0f);
-                applyEnergyLimiterStereo(l, r);
+                couplingLimiter_.processStereo(l, r);
                 // T2.3 (MB-054): after a kit load the old kit's coupling
                 // tail fades linearly over 5 ms; then the receivers are
                 // flushed and take the new kit's amount (finishCouplingFade).
@@ -689,7 +689,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
             }
         }
         else if (receivers_.isBypassed() && couplingFadeRemaining_ == 0
-                 && (receivers_.isRinging() || energyEnvelope_ > 0.0f))
+                 && (receivers_.isRinging() || couplingLimiter_.envelope() > 0.0f))
         {
             // T4.1: Global Coupling reached 0 while receivers still rang.
             // Bypassed receivers are not processed, so their state would
@@ -1448,7 +1448,7 @@ void Processor::resetCouplingState() noexcept
     receivers_.reset();
     couplingDelay_.reset();
     couplingDelayR_.reset();
-    energyEnvelope_ = 0.0f;
+    couplingLimiter_.reset();
     couplingIdleSamples_ = 0;  // T2.26: the idle hold starts over
     couplingFadeRemaining_ = 0;  // T2.3: a flush ends a kit-switch fade
 }
@@ -1548,8 +1548,7 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     receiverDirtyMask_ = 0xFFFFFFFFu;
     // T2.26 (MB-015, MB-064): the energy limiter's release and the idle hold
     // of the coupling loop (2 ms maximum delay + 100 ms) at this rate.
-    energyReleaseCoeff_ =
-        std::exp(-1.0f / (kEnergyLimiterReleaseSec * static_cast<float>(sampleRate_)));
+    couplingLimiter_.prepare(sampleRate_);
     couplingIdleHoldSamples_ = static_cast<int>(std::ceil((0.002 + 0.1) * sampleRate_));
     resetCouplingState();  // MB-067 / MB-115: re-applies Global Coupling
 

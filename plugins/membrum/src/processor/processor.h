@@ -22,6 +22,7 @@
 #include "dsp/coupling_matrix.h"
 #include "dsp/pad_glow_publisher.h"
 #include "dsp/pad_receivers.h"
+#include "processor/coupling_energy_limiter.h"
 #include "voice_pool/voice_pool.h"
 
 #include <krate/dsp/primitives/delay_line.h>
@@ -110,8 +111,8 @@ public:
     float couplingReturnPeakForTest() const noexcept { return couplingReturnPeak_; }
     void resetCouplingReturnPeakForTest() noexcept { couplingReturnPeak_ = 0.0f; }
     const CouplingMatrix& couplingMatrixForTest() const noexcept { return couplingMatrix_; }
-    float energyEnvelopeForTest() const noexcept { return energyEnvelope_; }
-    float applyEnergyLimiterForTest(float x) noexcept { return applyEnergyLimiter(x); }
+    float energyEnvelopeForTest() const noexcept { return couplingLimiter_.envelope(); }
+    float applyEnergyLimiterForTest(float x) noexcept { return couplingLimiter_.process(x); }
     /// Test-only: how many times recomputeCouplingMatrix() has run (MB-075).
     std::uint32_t couplingMatrixRecomputeCountForTest() const noexcept
     {
@@ -423,8 +424,8 @@ private:
     // Cached pad categories (recomputed on pad config changes)
     std::array<PadCategory, kNumPads> padCategories_{};
 
-    // Energy limiter state
-    float energyEnvelope_ = 0.0f;
+    // Energy limiter on the coupling return (FR-014, SC-007; T7.2)
+    CouplingEnergyLimiter couplingLimiter_;
 
     // ---- T2.3 (MB-054, MB-091): kit-switch fades. Audio thread only (or a
     // lifecycle call while processing is stopped). ----
@@ -481,52 +482,12 @@ private:
     float metersPeakAccR_ = 0.0f;
     std::array<std::uint8_t, kNumPads> metersGlowAcc_{};
 
-    /// Release time constant of the coupling energy limiter. T2.26 (MB-015):
-    /// a time in seconds, so it is the same at every host rate; 0.2267 s is
-    /// the former fixed 10,000-sample constant at 44.1 kHz.
-    static constexpr float kEnergyLimiterReleaseSec = 0.2267f;
-    /// Per-sample release coefficient at the current rate (setupProcessing).
-    float energyReleaseCoeff_ = 0.9999f;
-
     /// T2.26 (MB-064, MB-182): samples for which no voice and no coupling
     /// resonator has been active. The coupling loop stops once this reaches
     /// couplingIdleHoldSamples_ (the 2 ms maximum coupling delay plus a
     /// 100 ms hold, set in setupProcessing). Audio thread only.
     int couplingIdleSamples_ = 0;
     int couplingIdleHoldSamples_ = 0;
-
-    /// Envelope-follower energy limiter (FR-014, SC-007). Caps the coupling
-    /// output at -20 dBFS. T2.26 (MB-015): the attack is a peak hold (the
-    /// envelope never sits below |x|, so the cap holds from the first sample
-    /// at any rate) and the release is kEnergyLimiterReleaseSec.
-    static constexpr float kEnergyLimiterThreshold = 0.1f;  // -20 dBFS
-
-    float applyEnergyLimiter(float sample) noexcept
-    {
-        float r = 0.0f;
-        applyEnergyLimiterStereo(sample, r);
-        return sample;
-    }
-
-    /// T4.1: the receivers' return is stereo (each receiving pad at its own
-    /// pan); one envelope follows the larger channel and the same gain caps
-    /// both, so the image is kept.
-    void applyEnergyLimiterStereo(float& l, float& r) noexcept
-    {
-        const float absVal = std::max(std::abs(l), std::abs(r));
-        if (absVal > energyEnvelope_)
-            energyEnvelope_ = absVal;
-        else
-            energyEnvelope_ += (1.0f - energyReleaseCoeff_) * (absVal - energyEnvelope_);
-        if (energyEnvelope_ > kEnergyLimiterThreshold)
-        {
-            // The clamp removes the one-ulp overshoot of the gain's rounding,
-            // so the cap is exact.
-            const float g = kEnergyLimiterThreshold / energyEnvelope_;
-            l = std::clamp(l * g, -kEnergyLimiterThreshold, kEnergyLimiterThreshold);
-            r = std::clamp(r * g, -kEnergyLimiterThreshold, kEnergyLimiterThreshold);
-        }
-    }
 };
 
 } // namespace Membrum

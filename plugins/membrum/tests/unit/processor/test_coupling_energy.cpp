@@ -10,6 +10,7 @@
 #include <catch2/catch_approx.hpp>
 
 #include "processor/processor.h"
+#include "processor/coupling_energy_limiter.h"
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
 #include "membrum_processor_rig.h"
@@ -26,6 +27,7 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+#include <krate/dsp/core/db_utils.h>
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -143,48 +145,118 @@ struct EnergyTestFixture
 // Tests
 // =============================================================================
 
-TEST_CASE("Coupling energy: SC-007 energy limiter caps below -20 dBFS",
+// T7.2 (MB-138, MB-150): the limiter's own bound, on the class the Processor
+// runs. A full-scale step and a 0 dBFS sine come out at or below -20 dBFS (one
+// float ulp of rounding allowed); a -40 dBFS sine passes through unchanged.
+TEST_CASE("Coupling energy limiter: output never exceeds -20 dBFS",
+          "[coupling][energy_limiter]")
+{
+    const float bound = std::nextafter(0.1f, 1.0f);
+    constexpr double kTwoPi = 6.283185307179586;
+
+    for (const double sr : {44100.0, 48000.0, 96000.0, 192000.0})
+    {
+        CAPTURE(sr);
+        Membrum::CouplingEnergyLimiter limiter;
+
+        // (1) a full-scale step 0 -> 1.0, held 100 ms, on a fresh limiter.
+        limiter.prepare(sr);
+        float stepPeak = 0.0f;
+        bool finite = true;
+        const int stepLen = static_cast<int>(sr * 0.1);
+        for (int i = 0; i < 16; ++i)
+            stepPeak = std::max(stepPeak, std::abs(limiter.process(0.0f)));
+        for (int i = 0; i < stepLen; ++i)
+        {
+            const float y = limiter.process(1.0f);
+            finite = finite && Krate::DSP::detail::isFinite(y);
+            stepPeak = std::max(stepPeak, std::abs(y));
+        }
+
+        // (2) a 1 kHz sine at 0 dBFS for 1 s, on a fresh limiter.
+        limiter.prepare(sr);
+        float sinePeak = 0.0f;
+        const int len = static_cast<int>(sr);
+        for (int i = 0; i < len; ++i)
+        {
+            const auto x = static_cast<float>(std::sin(kTwoPi * 1000.0 * i / sr));
+            const float y = limiter.process(x);
+            finite = finite && Krate::DSP::detail::isFinite(y);
+            sinePeak = std::max(sinePeak, std::abs(y));
+        }
+
+        // (3) after reset(), a 1 kHz sine at -40 dBFS for 1 s: transparent.
+        limiter.reset();
+        int changed = 0;
+        for (int i = 0; i < len; ++i)
+        {
+            const auto x = static_cast<float>(0.01 * std::sin(kTwoPi * 1000.0 * i / sr));
+            const float y = limiter.process(x);
+            finite = finite && Krate::DSP::detail::isFinite(y);
+            if (y != x)
+                ++changed;
+        }
+
+        INFO("rate " << sr << ": step peak " << stepPeak << ", 0 dBFS sine peak " << sinePeak);
+        CHECK(stepPeak <= bound);
+        CHECK(sinePeak <= bound);
+        CHECK(changed == 0);
+        CHECK(finite);
+    }
+}
+
+// T7.2 (MB-138): SC-007 measured on the coupling return itself, through the
+// processor's test seam (the largest |sample| the energy limiter emitted into
+// the main bus), not on the post-limiter, post-master-gain bus, which can never
+// exceed the -1 dBTP ceiling.
+TEST_CASE("Coupling energy: SC-007 coupling contribution stays below -20 dBFS",
           "[coupling]")
 {
     EnergyTestFixture fix;
 
-    // Max coupling settings
-    fix.setParam(Membrum::kGlobalCouplingId, 1.0);
-    fix.setParam(Membrum::kSnareBuzzId, 1.0);
-    fix.setParam(Membrum::kTomResonanceId, 1.0);
-
-    // Trigger as many pads as possible simultaneously at max velocity
-    // MIDI notes 36-67 map to pads 0-31
-    for (int16 note = 36; note <= 67; ++note)
-    {
-        fix.events.addNoteOn(note, 1.0f);
-    }
-
-    // Process many blocks and track peak coupling contribution
-    float maxCouplingPeak = 0.0f;
-
-    // First block processes all note-ons
+    // Maximum coupling: Global Coupling, Snare Buzz, Tom Resonance and every
+    // pad's Coupling Amount at 1.0, applied in one block. Polyphony 16 (the
+    // maximum), so the 16 voices left after 32 simultaneous notes include the
+    // kick, snare and tom sources the category matrix routes.
+    EnergyMultiParamChanges changes;
+    changes.add(Membrum::kMaxPolyphonyId, 1.0);
+    changes.add(Membrum::kGlobalCouplingId, 1.0);
+    changes.add(Membrum::kSnareBuzzId, 1.0);
+    changes.add(Membrum::kTomResonanceId, 1.0);
+    for (int pad = 0; pad < Membrum::kNumPads; ++pad)
+        changes.add(static_cast<ParamID>(Membrum::padParamId(pad, Membrum::kPadCouplingAmount)), 1.0);
+    fix.data.inputParameterChanges = &changes;
     fix.processBlock();
-    fix.events.clear();
+    fix.data.inputParameterChanges = nullptr;
+    fix.processor.resetCouplingReturnPeakForTest();
 
-    // Process many more blocks to let coupling develop
-    for (int b = 0; b < 100; ++b)
+    // All 32 pads (MIDI 36-67) at velocity 1.0, then 5 s at 44.1 kHz / 512.
+    // Struck from the top down: voice stealing takes the oldest, so pads 0-15
+    // (the kick, snares and toms of the default kit) keep sounding.
+    for (int16 note = 67; note >= 36; --note)
+        fix.events.addNoteOn(note, 1.0f);
+
+    constexpr int kBlocks = 431;  // 5 s
+    float couplingPeak = 0.0f;
+    bool allFinite = true;
+    for (int b = 0; b < kBlocks; ++b)
     {
         fix.processBlock();
-        float peak = fix.peakAmplitude();
-        // We can't easily separate coupling from direct voice output in this test,
-        // but the energy limiter threshold is -20 dBFS = 0.1f. We check that
-        // the coupling contribution doesn't cause the output to explode beyond
-        // reasonable bounds (direct voice output + coupling should still be bounded).
-        maxCouplingPeak = std::max(maxCouplingPeak, peak);
+        if (b == 0)
+            fix.events.clear();
+        couplingPeak = std::max(couplingPeak, fix.processor.couplingReturnPeakForTest());
+        for (size_t i = 0; i < fix.outL.size(); ++i)
+        {
+            if (!Krate::DSP::detail::isFinite(fix.outL[i]) || !Krate::DSP::detail::isFinite(fix.outR[i]))
+                allFinite = false;
+        }
     }
 
-    // SC-007: with energy limiter active, the output should remain bounded
-    // (no runaway feedback or explosion). Direct voice output can be loud
-    // due to 32 simultaneous voices, but coupling contribution is capped at
-    // -20 dBFS = 0.1f. Total output should stay within reasonable bounds.
-    CHECK(std::isfinite(maxCouplingPeak));
-    CHECK(maxCouplingPeak < 10.0f);  // no explosion/NaN/runaway feedback
+    const double peakDbfs = 20.0 * std::log10(std::max(static_cast<double>(couplingPeak), 1e-30));
+    INFO("max coupling return peak " << couplingPeak << " (" << peakDbfs << " dBFS)");
+    CHECK(couplingPeak > 0.0f);  // the coupling path ran (non-vacuity)
+    CHECK(couplingPeak <= std::nextafter(0.1f, 1.0f));
+    CHECK(allFinite);
 }
 
 TEST_CASE("Coupling energy: bypass when globalCoupling = 0 (SC-001 compliance)",
