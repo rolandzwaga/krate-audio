@@ -168,7 +168,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T5.3, T5.4, T5.5 | Each finding offers "implement" or "relabel / document". Which? | None: ask. | (2026-11-25) T5.3: 2a, implement the compression below 1.0. T5.4: 2B, keep absolute Hz and show it (Size knobs dimmed, never disabled, "Size (decay)"), defaults 160 / 50 Hz. T5.5: (a), implement live edits for the seven fields, Level smoothed. No stop before step 2. |
 | T6.10 | Friction sustain and `modeInject` ring-on are documented constraints the engine does not implement. Correct the documents, or build the behaviour? | Correct the documents; building the behaviour is a feature request. | Build the behaviour, inside this audit (2026-11-25): new task T6.11 (sustained Friction bow until note-off, ModeInject plateau until note-off); T6.10 then documents what T6.11 built. |
 | T5.7 to T5.13 | Every kit retune. | Show the before/after table per kit and ask. | |
-| T8.3 | (stop, 2026-11-26) Rule (c) (adjacent-step jump <= 12 dB, 5-point grid) fails on six parameters no task owns: 2 material 14.92, 8 tsFilterCutoff 21.08, 13 tsPitchEnvStart 12.21, 40 macroPunch 14.01, 61 tsPitchEnvMidPitch 12.43, 67 bodyTrim 14.38 dB. Offset 50 bodyDampingB1 = 0: pad 36 still sounds after the 10 s priming cap. Cases 36, 271, 272, 273 stay red until T4.1's code lands. Seven test-method deviations. | Stop: the plan forbids widening a rule. | (2026-11-26) Rule (c): exempt 8 and 67 through a documented constexpr list (their range is the control's design); give 2, 13, 40 and 61 a 9-point grid so the rule measures a discontinuity; the 12 dB limit is unchanged. B1 = 0: a documented 20 s priming cap for offset 50 only (T1.7's retirement bound). T4.1 cases: park T8.3 until T4.1's code is in lane B, then re-run and commit green. All seven deviations accepted. |
+| T8.3 | (stop, 2026-11-26) Rule (c) (adjacent-step jump <= 12 dB, 5-point grid) fails on six parameters no task owns: 2 material 14.92, 8 tsFilterCutoff 21.08, 13 tsPitchEnvStart 12.21, 40 macroPunch 14.01, 61 tsPitchEnvMidPitch 12.43, 67 bodyTrim 14.38 dB. Offset 50 bodyDampingB1 = 0: pad 36 still sounds after the 10 s priming cap. Cases 36, 271, 272, 273 stay red until T4.1's code lands. Seven test-method deviations. | Stop: the plan forbids widening a rule. | (2026-11-26) Rule (c): exempt 8 and 67 through a documented constexpr list (their range is the control's design); give 2, 13, 40 and 61 a 9-point grid so the rule measures a discontinuity; the 12 dB limit is unchanged. B1 = 0: a documented 20 s priming cap for offset 50 only (T1.7's retirement bound). T4.1 cases: park T8.3 until T4.1's code is in lane B, then re-run and commit green. All seven deviations accepted. Second stop (2026-11-26): offsets 13 and 14 both on a 17-point grid (16.09 / 15.85 dB coarse steps read 8.06 / 5.46 dB there); deviation 8 (coupling contexts strike sources only, every pad's Coupling Amount at 1) accepted. |
 | every PRESET-IMPACT task | Stop at each before/after table, or collect them? | Stop at each. | Collect (2026-11-24): when the audible change is the finding's stated purpose, the task does not stop; its table goes into the commit message and the user reviews all of a phase's tables at the phase end. A change beyond the finding's purpose still stops the task. This replaces every "stop for the ruling" line in a task section that concerns a purposeful change. T5.7 to T5.13 still stop per kit. |
 
 ## Findings to tasks
@@ -7066,6 +7066,17 @@ Test-only: target `membrum_tests`; no pluginval. The gate filter of the standard
   (a)-(c) only (FR-114), sweep over offsets 0-67 plus globals 270-273 and 320, sustaining-exciter note-offs in
   priming, empty kWeakExempt. The first run's work is in f:/tmp/membrum-fix-laneb/T8.3/ (wip.patch plus the new
   test_param_audibility.cpp).
+
+**Ruling (user, 2026-11-26, second stop, after T4.1 was merged):**
+- Rule (c) on the kick: offsets 13 (tsPitchEnvStart, 16.09 dB on 9 points) and 14 (tsPitchEnvEnd, 15.85 dB on 5 points)
+  both move to a 17-point grid, where they read 8.06 and 5.46 dB against the unchanged 12 dB. The jumps are coarse
+  steps, not discontinuities (33 points: 5.62 / 2.77 dB): the kick's body fades smoothly under the click/noise floor
+  (about -56.5 dB) as its pitch rises (body only -29.0 dB at 112 Hz, -40.4 dB at 632 Hz, -64.8 dB at 1125 Hz).
+  Offsets 2, 40 and 61 keep the 9-point grid.
+- Deviation 8 accepted: T4.1 sounds coupling through unstruck pads, so a coupling context strikes sources only, with
+  every pad's Coupling Amount at 1 (base 36 alone, base 38 with tom 45, base 42 with tom 50). All five coupling cases
+  (36, 270, 271, 272, 273) pass; 272 tomResonance on pad 42 passes rule (b) by 0.10 dB of band distance, a true
+  reading of the engine (T5.2 owns the coupling level). Thresholds and metrics unchanged.
 
 **Flags:** none (test-only)
 **Prerequisites:** T1.15, T8.1, T4.1 (added by the ruling above)
