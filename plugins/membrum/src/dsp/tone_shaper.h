@@ -8,16 +8,19 @@
 //   body_output
 //     -> Waveshaper (Drive)
 //     -> Wavefolder
-//     -> DCBlocker
 //     -> SVF Filter (modulated by ADSR filter envelope)
 //     -> output (passed to amp ADSR and Level in DrumVoice)
 //
 // NOTE: Per research.md §8 (Buchla west-coast flow), the chain order is
-// Drive -> Wavefolder -> DCBlocker -> SVF Filter. This intentionally deviates
-// from the literal wording of FR-040; the filter smooths aliasing residues
-// from the wavefolder harmonics (west-coast flow). The DC Blocker removes
-// asymmetric saturation offset before the filter to prevent the filter
-// envelope from being biased.
+// Drive -> Wavefolder -> SVF Filter. This intentionally deviates from the
+// literal wording of FR-040; the filter smooths aliasing residues from the
+// wavefolder harmonics (west-coast flow).
+//
+// No DC blocker (T4.27, MB-275): both curves are odd (ReciprocalSqrt with
+// asymmetry 0, sine fold), so Drive and Fold add no DC. The 5 Hz blocker that
+// ran here turned the body's own sub-audio content (the Friction burst's
+// one-signed push) into a recovery tail ~38 dB under the peak that Decay did
+// not control. An asymmetric curve added here must remove its own DC.
 //
 // The Pitch Envelope is a CONTROL-PLANE modulator (not an audio-rate stage).
 // It runs in parallel and its output (Hz) is fed to the body's fundamental
@@ -31,7 +34,6 @@
 #include "pitch_segment_envelope.h"
 
 #include <krate/dsp/primitives/adsr_envelope.h>
-#include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/primitives/envelope_utils.h>
 #include <krate/dsp/primitives/svf.h>
 #include <krate/dsp/primitives/wavefolder.h>
@@ -90,9 +92,6 @@ public:
         filterEnv_.setRelease(filterEnvReleaseMs_);
         filterEnv_.setVelocityScaling(false);
 
-        // DC blocker (5 Hz cutoff: gentle, removes DC without affecting audio)
-        dcBlocker_.prepare(sampleRate, 5.0f);
-
         // Drive waveshaper. Phase 9 perf: switched from Tanh to ReciprocalSqrt
         // (x / sqrt(x^2 + 1)). Same odd-only harmonic character as tanh but
         // ~3x cheaper (rsqrtps vs the Padé tanh approximation). Drive amount 0
@@ -123,7 +122,6 @@ public:
     {
         filter_.reset();
         filterEnv_.reset();
-        dcBlocker_.reset();
         pitchEnv_.reset();
         pitchEnvEnabled_ = false;
         cutoffUpdateCounter_ = kCutoffUpdateInterval; // force update on next sample
@@ -393,7 +391,7 @@ public:
 
     /// Audio-rate process (body_output -> filtered/driven/folded output).
     /// Chain order per research.md §8 (Buchla west-coast flow):
-    ///   Drive -> Wavefolder -> DCBlocker -> SVF Filter
+    ///   Drive -> Wavefolder -> SVF Filter
     [[nodiscard]] float processSample(float bodyOutput) noexcept
     {
         float x = bodyOutput;
@@ -414,14 +412,6 @@ public:
         {
             const float folded = wavefolder_.process(x);
             x = x + foldAmount_ * (folded - x);
-        }
-
-        // ----- DC Blocker -----
-        // Only active when a nonlinear stage was engaged; otherwise
-        // preserves bypass identity.
-        if (driveAmount_ > 0.0f || foldAmount_ > 0.0f)
-        {
-            x = dcBlocker_.process(x);
         }
 
         // ----- SVF Filter -----
@@ -541,7 +531,6 @@ private:
     Krate::DSP::ADSREnvelope        filterEnv_{};
     Krate::DSP::Waveshaper          drive_{};
     Krate::DSP::Wavefolder          wavefolder_{};
-    Krate::DSP::DCBlocker           dcBlocker_{};
     PitchSegmentEnvelope            pitchEnv_{};
 
     bool prepared_ = false;

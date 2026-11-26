@@ -212,12 +212,10 @@ digraph MembrumSignalFlow {
 
             drive [label="Drive\nAlias-safe waveshaper", shape=box, fillcolor="#7BAFD4"];
             wavefolder [label="Wavefolder", shape=box, fillcolor="#7BAFD4"];
-            dc_block [label="DC Blocker", shape=box, fillcolor="#7BAFD4"];
             svf [label="SVF Filter\nLP / HP / BP\n+ 4-stage envelope", shape=box, fillcolor="#7BAFD4"];
 
             drive -> wavefolder [penwidth=2, color="#2A5080"];
-            wavefolder -> dc_block [penwidth=2, color="#2A5080"];
-            dc_block -> svf [penwidth=2, color="#2A5080"];
+            wavefolder -> svf [penwidth=2, color="#2A5080"];
         }
 
         // -------- Amp envelope --------

@@ -48,6 +48,8 @@ add_executable(membrum_tests
     unit/tone_shaper/test_tone_shaper.cpp
     unit/tone_shaper/test_pitch_envelope_808.cpp
     unit/tone_shaper/test_tone_shaper_bypass.cpp
+    # Fix plan T4.27: no sub-audio DC-blocker tail on Drive / Fold pads
+    unit/tone_shaper/test_dc_tail.cpp
 
     # Phase 2: unnatural zone tests
     unit/unnatural/test_mode_stretch.cpp
