@@ -177,6 +177,10 @@ add_executable(membrum_tests
     unit/dsp/test_fm_strike_velocity.cpp
     # Fix plan T4.12: Impulse / Mallet level rises up to full velocity (Hertz contact model)
     unit/dsp/test_strike_velocity_law.cpp
+    # Fix plan T4.25: strike normalisation is a ceiling; position and size move the level (MB-218, MB-220)
+    unit/dsp/test_strike_level_ceiling.cpp
+    # Fix plan T4.26: bus limiter look-ahead, reported latency, aligned aux buses (MB-241)
+    unit/processor/test_bus_limiter_lookahead.cpp
     unit/ui/test_pad_grid_view.cpp
     unit/ui/test_pitch_envelope_display.cpp
     unit/ui/test_inline_preset_browser.cpp
@@ -197,6 +201,8 @@ add_executable(membrum_tests
     unit/state/test_state_codec.cpp
     # T2.2 (MB-010, MB-154): non-finite / out-of-range state and the NaN rails
     unit/state/test_nonfinite_state_sanitise.cpp
+    # Fix plan T4.36 (MB-284): per-pad Body Trim and the pre-ceiling state migration
+    unit/state/test_body_trim.cpp
 
     # Phase 7: parallel noise layer + always-on click transient
     unit/dsp/test_noise_layer.cpp

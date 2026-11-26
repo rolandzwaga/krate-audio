@@ -38,8 +38,10 @@ static constexpr auto kSubCategories = "Instrument|Drum";
 
 // State version for serialization. Writers write this version; readers also
 // accept every version a released build wrote -- 1 (v0.9.0, v0.9.1), 2
-// (v0.10.1, v0.10.2) and 5 (v0.12.0 - v0.12.5) -- and map it into the current
-// layout (state/state_codec.h); 3 and 4 were never released and are rejected.
+// (v0.10.1, v0.10.2) and 5 (v0.12.0 - v0.12.5) -- and the unreleased 6 that
+// development builds wrote before the strike ceiling, and map it into the
+// current layout (state/state_codec.h); 3 and 4 were never released and are
+// rejected.
 // Phase 10 bumped this from 1 to 2 to accompany the per-pad sound-slot widening (52 -> 56).
 // M-9 bumped 2 -> 3 to accompany the per-pad pan slot (56 -> 57) and the
 // per-pad param-stride widening (64 -> 128). snare-body bumped 3 -> 4 for the
@@ -49,7 +51,10 @@ static constexpr auto kSubCategories = "Instrument|Drum";
 // offset; a version-5 state (released v0.12.0 - v0.12.5) is read and mapped
 // (state/state_codec.h). Fix plan T4.7 appended the per-pad Kettle slot
 // (59 -> 60) to the unreleased version-6 layout; older states load it as 0.
-constexpr Steinberg::int32 kCurrentStateVersion = 6;
+// Fix plan T4.36 bumped 6 -> 7 with the per-pad Body Trim slot (60 -> 61): a
+// state saved before the strike ceiling (T4.25; versions 1, 2, 5 and the
+// unreleased 6) loads with the trim that keeps each pad's old body level.
+constexpr Steinberg::int32 kCurrentStateVersion = 7;
 
 // Number of new globals introduced by Phase 6 (kUiModeId, kOutputBusId).
 constexpr int kPhase6GlobalCount = 2;
@@ -212,6 +217,12 @@ enum ParameterIds : Steinberg::Vst::ParamID
     // [0, 1], default 0. Membrane radiation damping keyed by mode order.
     kKettleId                     = 327,
 
+    // ====== Fix plan T4.36: Body Trim ======
+    // Selected-pad proxy for kPadBodyTrim (per-pad offset 67). RangeParameter
+    // [0, 1] = -30..+30 dB, default 0.5 = 0 dB. Gain on the body path after
+    // the strike ceiling (T4.25).
+    kBodyTrimId                   = 328,
+
     // ====== Selected-pad macro and Coupling Amount proxies (MB-071) ======
     // Selected-pad proxies for kPadCouplingAmount (offset 36) and the five
     // macros kPadMacroTightness..kPadMacroComplexity (offsets 37-41). The
@@ -261,8 +272,8 @@ static_assert(kCouplingDelayId < kUiModeId,
               "Phase 5 and Phase 6 parameter ID ranges must not overlap");
 static_assert(kUiModeId + kPhase6GlobalCount <= kPadBaseId,
               "Phase 6 global parameters must not collide with per-pad range");
-static_assert(kCurrentStateVersion == 6,
-              "Codec is pinned at state version 6 (macros as offsets, T1.22)");
+static_assert(kCurrentStateVersion == 7,
+              "Codec is pinned at state version 7 (Body Trim after the strike ceiling, T4.36)");
 
 // Phase 7 collision guards: proxy IDs 290..297 must sit below the per-pad base.
 static_assert(kClickLayerBrightnessId < kPadBaseId,
@@ -308,6 +319,10 @@ static_assert(kWireCouplingId < kPadBaseId,
 // per-pad base.
 static_assert(kKettleId < kCouplingAmountId && kKettleId < kPadBaseId,
               "Kettle proxy ID must not collide with the macro proxies or the per-pad range");
+
+// Body Trim collision guard (fix plan T4.36): same block as Kettle.
+static_assert(kBodyTrimId < kCouplingAmountId && kBodyTrimId < kPadBaseId,
+              "Body Trim proxy ID must not collide with the macro proxies or the per-pad range");
 
 // Macro / Coupling Amount proxy collision guard: IDs 330..335 sit below the
 // per-pad base.

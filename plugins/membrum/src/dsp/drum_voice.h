@@ -46,7 +46,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <mutex>
 #include <numbers>
 
 namespace Membrum {
@@ -86,20 +89,75 @@ public:
     /// fast-release ramp hits its 1e-6 floor.
     static constexpr float kFastReleaseRate = 5637.0f;
 
-    /// Audit N-1: per-voice body STRIKE-peak budget. The measured-strike
-    /// normalisation (see measuredStrikeOutputGain) trims the body so that a
-    /// canonical hard strike peaks at this level. Set to the field-standard
-    /// per-element peak of -6 dBFS: drums have a 15-20 dB crest factor, so the
-    /// transient PEAK must sit near the top for the RMS to land at a musical
-    /// ~-18 to -24 dBFS; a -12 dBFS peak budget left the body ~15 dB too quiet.
-    /// Every body is trimmed to it, the String waveguide included since T2.11
-    /// (probeStringStrikePeak), so the per-voice hardClip rail stays
-    /// disengaged (0.5 << 1.0) for all six bodies and the main-bus -1 dBTP
-    /// true-peak limiter owns the N-voice coincident sum.
-    /// Final loudness make-up is master gain + per-pad Level (Phase-4 tuning),
-    /// NOT this budget. (Was 0.25 / -12 dBFS, an impulse-peak budget mis-applied
-    /// as a strike budget.)
+    /// Audit N-1: per-voice body STRIKE-peak budget, the -6 dBFS field-standard
+    /// per-element peak: drums have a 15-20 dB crest factor, so the transient
+    /// PEAK must sit near the top for the RMS to land at a musical ~-18 to
+    /// -24 dBFS; a -12 dBFS peak budget left the body ~15 dB too quiet. (Was
+    /// 0.25 / -12 dBFS, an impulse-peak budget mis-applied as a strike budget.)
+    ///
+    /// Fix plan T4.25 (MB-218), user ruling 2026-11-25: the budget is a
+    /// REFERENCE and a CEILING, no longer a per-configuration target. Each
+    /// modal body (Membrane, Plate, Shell, Bell, NoiseBody) has one reference
+    /// scale per exciter type, kBodyHeadroom / refPeak, where refPeak is the
+    /// peak of that exciter's reference strike (velocity 1, its default
+    /// settings, the pad-default click) on the body at the reference
+    /// configuration (measureReferenceGains: Size 0.5, Strike Position 0.3,
+    /// Material 0.5, Decay 0.3, derived damping, the pad-default air
+    /// loading), measured once per sample rate (sharedReferenceGains).
+    /// Against that fixed scale the BODY's configuration moves the level as
+    /// it does in a struck body: Size, Strike Position, Material and damping
+    /// set the per-mode gains from the mode shapes at the strike point under
+    /// one output scale (K. van den Doel & D. K. Pai, "Synthesis of Shape
+    /// Dependent Sounds with Physical Modeling", ICAD 1996; N. H. Fletcher &
+    /// T. D. Rossing, The Physics of Musical Instruments, 2nd ed., 1998,
+    /// ch. 18). The reference configuration itself strikes at this budget,
+    /// with every exciter. A hot configuration is capped at kBodyHeadroom x
+    /// kStrikeCeiling.
+    ///
+    /// A note's gain is its per-configuration gain (the note's own strike
+    /// trimmed to this budget, as before) times the body's level factor
+    /// (strikeLevelFactor): how much louder or quieter the configured body
+    /// answers its exciter type's reference strike than the reference
+    /// configuration does. How the body is struck therefore stays
+    /// level-neutral, as it was: the exciter's settings, the click, and an
+    /// FMImpulse note's velocity (it still peaks in proportion to its
+    /// velocity, T1.18 / MB-260; FM Ratio steps do not jump the level,
+    /// MB-261). The scale is per exciter type because the exciters' raw
+    /// outputs are not on one scale: a Friction bow drives the reference
+    /// Membrane about 60 dB below an Impulse strike (under one Impulse scale
+    /// the default Friction voice peaked at 0.00047), and a soft Impulse
+    /// barely reaches the modes of a hi-hat body that its own noise burst
+    /// drives (with the Impulse as every body's reference strike the default
+    /// open hat fell silent).
+    ///
+    /// The strike position's contact stiffness (contactStiffnessFor, MB-249)
+    /// is part of how the body is struck, so it is level-neutral too. That
+    /// law shortens the Impulse / Mallet contact toward the rim at a constant
+    /// impulse, so the force peak rises there, as A. Wagner measured (KTH MSc
+    /// thesis 2006, Fig. 4.6: about 98 N at the centre, about 162 N at the
+    /// Rim position of a 14-inch head, forte stroke). The SOUND of the same
+    /// strokes falls: Fig. 4.8 shows its peak amplitude at about 0.72
+    /// (Center), 0.5 (Off-Center), 0.4 (Two Third) and 0.22 (Rim, 16.5 cm of
+    /// 17.8 cm), about 10 dB from centre to rim (values read from the
+    /// figures), because the modes a rim stroke feeds radiate poorly. The
+    /// engine has no radiation model, so with the contact law inside the
+    /// level the higher force peak cancelled the drop the mode shapes give
+    /// (rim 0.9 against centre 0.1 on a Size 0.6 Membrane: 0.85 dB in peak).
+    /// The reference strike uses the body's reference contact, so the contact
+    /// law moves the timbre and the contact time, and the mode shapes move
+    /// the level.
+    ///
+    /// The String waveguide keeps its per-configuration normalisation to this
+    /// budget (T2.11, probeStringStrikePeak), and so does the secondary shell
+    /// bank. Final loudness is still master gain + per-pad Level; the main-bus
+    /// -1 dBTP true-peak limiter owns the N-voice coincident sum.
     static constexpr float kBodyHeadroom = 0.5f;  // -6 dBFS strike-peak budget
+
+    /// Fix plan T4.25 (MB-218): the strike ceiling relative to kBodyHeadroom.
+    /// A modal body's velocity-1 strike peaks at most kBodyHeadroom x 1.6 =
+    /// 0.8 (-1.9 dBFS), under the per-voice hardClip rail (1.0). A design
+    /// value (headroom), not a physical constant: no published source.
+    static constexpr float kStrikeCeiling = 1.6f;
 
     /// Fix plan T4.19 (MB-256): the secondary shell's largest f^2 damping
     /// coefficient (s, f in Hz), reached at Shell Material 0; the shell's b3
@@ -227,6 +285,23 @@ public:
 
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
+        prepareComponents(sampleRate, voiceId);
+        // T4.25: the per-body reference scales of this sample rate.
+        referenceBodyGain_ = sharedReferenceGains(sampleRate);
+    }
+
+    /// Forget the standalone strike-norm cache, so the next noteOn re-measures
+    /// the note's own strike. The body's level factor (T4.25,
+    /// strikeLevelFactor) stays cached under its own key, which holds every
+    /// input of the exciter type's reference strike on this body: a
+    /// StrikeNormTable measurement of an FMImpulse pad's 127 velocity steps
+    /// then probes the reference strike once, not 127 times. prepare()
+    /// forgets both.
+    void invalidateStrikeNormCache() noexcept { strikeNormKey_ = StrikeNormKey{}; }
+
+private:
+    void prepareComponents(double sampleRate, std::uint32_t voiceId) noexcept
+    {
         sampleRate_ = sampleRate;
         voiceId_    = voiceId;
         // llround: at 48 kHz the product is an exact integer that the double
@@ -296,11 +371,108 @@ public:
 
         // MB-032: a gain measured at the previous rate is wrong at this one.
         invalidateStrikeNormCache();
+        strikeLevelKey_ = StrikeNormKey{};
     }
 
-    /// Forget the standalone strike-norm cache, so the next noteOn re-measures.
-    void invalidateStrikeNormCache() noexcept { strikeNormKey_ = StrikeNormKey{}; }
+    // T4.25 (MB-218): the reference configuration each modal body's output
+    // scales are measured at, and the reference strike of each exciter type:
+    // the default pad (PadConfig) struck at velocity 1 with the exciter at
+    // its default settings. Design values, the defaults the old
+    // per-configuration target was tuned at; no published source.
+    static constexpr float kRefMaterial          = 0.5f;
+    static constexpr float kRefSize              = 0.5f;
+    static constexpr float kRefDecay             = 0.3f;
+    static constexpr float kRefStrikePos         = 0.3f;
+    static constexpr float kRefAirLoading        = 0.6f;
+    static constexpr float kRefClickMix          = 0.5f;
+    static constexpr float kRefClickContact      = 0.3f;
+    static constexpr float kRefClickBright       = 0.6f;
+    static constexpr float kRefNoiseBurstContact = 0.5f;
+    static constexpr float kRefFMRatio           = 0.133333f;
+    static constexpr float kRefFrictionPressure  = 0.0f;
 
+    /// One output scale per body model and exciter type, indexed
+    /// [BodyModelType][ExciterType] (the String row is unused).
+    using ReferenceGains =
+        std::array<std::array<float, static_cast<std::size_t>(ExciterType::kCount)>,
+                   static_cast<std::size_t>(BodyModelType::kCount)>;
+
+    /// T4.25 (MB-218): measure kBodyHeadroom / refPeak for every modal body
+    /// and exciter type on a reference voice (voiceId 0, so every voice slot
+    /// gets the same scales) that runs the plain per-configuration
+    /// normalisation; each strike starts from a re-armed voice, as a
+    /// StrikeNormTable measurement does. Setup thread only: it allocates the
+    /// reference voice.
+    [[nodiscard]] static ReferenceGains measureReferenceGains(double sampleRate) noexcept
+    {
+        ReferenceGains gains{};
+        auto ref = std::make_unique<DrumVoice>();
+        ref->prepareComponents(sampleRate, 0u);
+        ref->referenceProbe_ = true;
+        ref->setMaterial(kRefMaterial);
+        ref->setSize(kRefSize);
+        ref->setDecay(kRefDecay);
+        ref->setStrikePosition(kRefStrikePos);
+        ref->setAirLoading(kRefAirLoading);
+        ref->setClickLayerMix(kRefClickMix);
+        ref->setClickLayerContactMs(kRefClickContact);
+        ref->setClickLayerBrightness(kRefClickBright);
+        ref->setNoiseBurstContactMs(kRefNoiseBurstContact);
+        ref->setFMRatio(kRefFMRatio);
+        ref->setFrictionPressure(kRefFrictionPressure);
+        for (std::size_t b = 0; b < gains.size(); ++b)
+        {
+            const auto body = static_cast<BodyModelType>(b);
+            if (body == BodyModelType::String)
+                continue;
+            for (std::size_t e = 0; e < gains[b].size(); ++e)
+            {
+                ref->resetForStrikeProbe();
+                ref->setBodyModel(body);
+                ref->setExciterType(static_cast<ExciterType>(e));
+                ref->invalidateStrikeNormCache();
+                ref->noteOn(1.0f);
+                gains[b][e] = ref->usedBodyGain_;
+            }
+        }
+        return gains;
+    }
+
+    /// T4.25 (MB-218): the reference scales of `sampleRate`. They depend on
+    /// nothing else, so every voice of the process shares one measurement per
+    /// rate instead of rendering the reference strikes in each prepare() (a
+    /// VoicePool prepares 32 voices and two probe voices). The last
+    /// kReferenceRateSlots rates are kept. Setup thread only (it locks, and a
+    /// new rate measures).
+    static constexpr std::size_t kReferenceRateSlots = 8;
+    [[nodiscard]] static ReferenceGains sharedReferenceGains(double sampleRate) noexcept
+    {
+        struct Slot
+        {
+            double         sampleRate = 0.0;
+            ReferenceGains gains{};
+        };
+        static std::mutex mutex;
+        static std::array<Slot, kReferenceRateSlots> slots{};
+        static std::size_t nextSlot = 0;
+        {
+            const std::scoped_lock lock(mutex);
+            for (const Slot& slot : slots)
+            {
+                if (slot.sampleRate == sampleRate)
+                    return slot.gains;
+            }
+        }
+        // Measured outside the lock: two threads that meet on a new rate both
+        // measure, and store the same values.
+        const ReferenceGains gains = measureReferenceGains(sampleRate);
+        const std::scoped_lock lock(mutex);
+        slots[nextSlot] = Slot{.sampleRate = sampleRate, .gains = gains};
+        nextSlot = (nextSlot + 1) % slots.size();
+        return gains;
+    }
+
+public:
     /// One-shot: the next noteOn uses these strike-norm gains (and the
     /// tension reference, T4.14) instead of measuring (VoicePool supplies its
     /// per-pad table entry). Cleared by noteOn.
@@ -576,7 +748,8 @@ public:
                                                exciterBank_.getPendingType(),
                                                seedPitch ? initialPitchHz : 0.0f,
                                                velocity);
-                bodyBank_.getStringBody().setOutputGain(g);
+                // T4.36 (MB-284): Body Trim after the normalisation.
+                bodyBank_.getStringBody().setOutputGain(g * bodyTrimGain_);
                 bank.setOutputGain(kBodyHeadroom / bank.getInputGainSum());
                 bank.setOutputSoftClipThreshold(0.0f);
                 usedBodyGain_ = g;
@@ -596,8 +769,12 @@ public:
                 // (see AUDIT-signal-path-2026-06-07.md N-1 design decision +
                 // J.O. Smith / Steiglitz constant-peak-gain resonator). Instead
                 // we measure the configured bank's peak response to a canonical
-                // strike once per pad config and normalise kBodyHeadroom to it.
-                // In the plugin, VoicePool's StrikeNormTable measures it on a
+                // strike once per pad config. T4.25 (MB-218): the gain then
+                // puts the configuration at its own level against the body's
+                // fixed reference scale, capped at kBodyHeadroom x
+                // kStrikeCeiling, so the configuration moves the level (see
+                // kBodyHeadroom). In the
+                // plugin, VoicePool's StrikeNormTable measures it on a
                 // probe voice (in prepare, or on a worker after an edit) and
                 // supplies the per-pad gain here, so this note-on does not
                 // render. A DrumVoice used on its own measures here, cached on
@@ -610,7 +787,10 @@ public:
                                                exciterBank_.getPendingType(),
                                                seedPitch ? initialPitchHz : 0.0f,
                                                velocity);
-                bank.setOutputGain(g);
+                // T4.36 (MB-284): Body Trim after the strike ceiling. The
+                // Feedback loop is set against this output gain below
+                // (setFeedbackLoopBody), so it stays sub-unity at any trim.
+                bank.setOutputGain(g * bodyTrimGain_);
                 bank.setOutputSoftClipThreshold(0.0f);
                 usedBodyGain_ = g;
                 // T4.14: the tension driver's reference, measured by the same
@@ -1423,6 +1603,35 @@ public:
             updateModalParameters();
     }
 
+    /// Fix plan T4.36 (MB-284): Body Trim in dB, a gain on the body path
+    /// after the strike ceiling (T4.25): it multiplies the body's output gain
+    /// that noteOn sets (the modal bank's, or the String's), so the shell and
+    /// every stage after the body hear it, and the strike-norm gain and its
+    /// ceiling stay as measured. Applied from the next noteOn. Exactly unity
+    /// at 0 dB by a branch.
+    void setBodyTrimDb(float db) noexcept
+    {
+        bodyTrimGain_ = (db == 0.0f) ? 1.0f : Krate::DSP::dbToGain(db);
+    }
+
+    /// T4.36: the T4.25 level factor (min(kStrikeCeiling, reference /
+    /// reference-strike gain)) of the voice's own last strike-norm
+    /// measurement: 1 for the String body. Not updated by gains VoicePool
+    /// supplies (setSuppliedStrikeNormGains). The state codec reads it to give
+    /// a state saved before the ceiling the Body Trim that keeps its old body
+    /// level.
+    [[nodiscard]] float lastStrikeLevelFactor() const noexcept { return strikeNormLevelFactor_; }
+
+    /// T4.36 test hook: with `on`, the level factor is still measured (the
+    /// note is the same strike) but forced to 1, so the strike-norm gain is
+    /// the plain per-configuration gain, as before the strike ceiling (T4.25):
+    /// a test can render a pad's old body level. Forgets the cached gain.
+    void setStrikeLevelFactorBypassForTest(bool on) noexcept
+    {
+        levelFactorBypassed_ = on;
+        invalidateStrikeNormCache();
+    }
+
     // ------------------------------------------------------------------
     // Phase 8D setters (head <-> shell coupling)
     // ------------------------------------------------------------------
@@ -1707,6 +1916,89 @@ private:
         return kBodyHeadroom * probeVelocity / peak;
     }
 
+    struct StrikeNormKey;  // defined with the members below
+
+    // T4.25 (MB-218): the per-configuration gain of the bank as configured,
+    // struck with the REFERENCE strike of the pad's exciter type instead of
+    // the pad's own: velocity 1, the exciter's default settings (noise-burst
+    // contact, FM Ratio, Friction pressure), the body's reference contact
+    // (the stiffness at Strike Position kRefStrikePos) and the pad-default
+    // click. What follows the body stays the pad's: the Mallet's size hint
+    // (D4) and the FMImpulse carrier reference. The exciters are re-armed
+    // first (allocation-free, as a type swap re-arms), so the reference
+    // strike is the same strike whatever this voice played or probed before.
+    // The pad's settings are put back before it returns.
+    [[nodiscard]] float referenceStrikeGain(Krate::DSP::ModalResonatorBank& bank,
+                                            const StrikeNormKey& key) noexcept
+    {
+        const ClickLayerParams ownClick = clickLayerParams_;
+        exciterBank_.setNoiseBurstContactMs(kRefNoiseBurstContact);
+        exciterBank_.setFMRatio(kRefFMRatio);
+        exciterBank_.setFrictionPressure(kRefFrictionPressure);
+        exciterBank_.setContactStiffness(contactStiffnessFor(key.body, kRefStrikePos));
+        exciterBank_.restartAll();
+        clickLayerParams_.mix        = kRefClickMix;
+        clickLayerParams_.contactMs  = kRefClickContact;
+        clickLayerParams_.brightness = kRefClickBright;
+        float unusedRefEnergy = 0.0f;
+        const float gain =
+            measuredStrikeOutputGainExcited(bank, key.exciter, 1.0f, unusedRefEnergy);
+        clickLayerParams_ = ownClick;
+        exciterBank_.setContactStiffness(contactStiffnessFor(key.body, key.strikePos));
+        exciterBank_.setFrictionPressure(key.frictionPressure);
+        exciterBank_.setFMRatio(key.fmRatio);
+        exciterBank_.setNoiseBurstContactMs(key.noiseBurstContact);
+        return gain;
+    }
+
+    // T4.25 (MB-218): the level factor of the body configuration in `key`,
+    // the factor on a note's per-configuration gain (see kBodyHeadroom):
+    //   min(kStrikeCeiling, reference scale / referenceStrikeGain)
+    // that is, how much louder or quieter the configured body answers its
+    // exciter type's reference strike than the reference configuration does
+    // (exactly that ratio of peaks), capped at the ceiling. It depends on the
+    // exciter type and the body side of the key only (body, Size, Strike
+    // Position, Material, Decay, damping, air loading, mode stretch /
+    // scatter, decay skew, kettle, the seeded start pitch, the sample rate),
+    // and is cached on them: an edit of the exciter's settings or of the
+    // click, or another FMImpulse velocity step, reuses it. `configGain` is
+    // the gain measuredStrikeOutputGainExcited just returned for the note's
+    // own strike; when that strike is the reference strike, no second probe
+    // runs.
+    [[nodiscard]] float strikeLevelFactor(
+        Krate::DSP::ModalResonatorBank& bank, const StrikeNormKey& key,
+        float configGain) noexcept
+    {
+        const StrikeNormKey levelKey{
+            .body = key.body, .exciter = key.exciter, .material = key.material,
+            .size = key.size, .decay = key.decay, .strikePos = key.strikePos,
+            .modeStretch = key.modeStretch, .decaySkew = key.decaySkew,
+            .airLoading = key.airLoading, .modeScatter = key.modeScatter,
+            .b1 = key.b1, .b3 = key.b3, .kettle = key.kettle,
+            .sampleRate = key.sampleRate, .startPitchHz = key.startPitchHz};
+        if (!(levelKey == strikeLevelKey_))
+        {
+            // Velocity step 0 (probed at velocity 1) or 127 (FMImpulse at 1).
+            const bool ownIsReferenceStrike =
+                (key.velocityStep == 0 || key.velocityStep == 127) &&
+                key.clickMix == kRefClickMix && key.clickContact == kRefClickContact &&
+                key.clickBright == kRefClickBright &&
+                key.noiseBurstContact == kRefNoiseBurstContact &&
+                key.fmRatio == kRefFMRatio &&
+                key.frictionPressure == kRefFrictionPressure &&
+                contactStiffnessFor(key.body, key.strikePos) ==
+                    contactStiffnessFor(key.body, kRefStrikePos);
+            const float levelGain = ownIsReferenceStrike
+                ? configGain
+                : referenceStrikeGain(bank, key);
+            const float reference = referenceBodyGain_[static_cast<std::size_t>(key.body)]
+                                                      [static_cast<std::size_t>(key.exciter)];
+            strikeLevelFactor_ = std::min(kStrikeCeiling, reference / levelGain);
+            strikeLevelKey_    = levelKey;
+        }
+        return strikeLevelFactor_;
+    }
+
     // Cached variant for the primary body: re-measures only when the mapper
     // inputs (and hence the configured mode set) OR the excitation shape change.
     // Snare-body Fix D: keyed additionally on the exciter type + the click/
@@ -1746,10 +2038,29 @@ private:
             // T4.14: the modal probe also caches the tension reference
             // (strikeNormRefEnergy_); the String has none.
             strikeNormRefEnergy_ = 0.0f;
-            strikeNormGain_ = (body == BodyModelType::String)
-                ? measuredStringStrikeGain(bank, probeVelocity, startPitchHz, velocity)
-                : measuredStrikeOutputGainExcited(bank, exciter, probeVelocity,
-                                                  strikeNormRefEnergy_);
+            strikeNormLevelFactor_ = 1.0f;
+            if (body == BodyModelType::String)
+            {
+                strikeNormGain_ =
+                    measuredStringStrikeGain(bank, probeVelocity, startPitchHz, velocity);
+            }
+            else
+            {
+                // T4.25 (MB-218): the per-configuration gain times the body
+                // configuration's level factor (its level against the body's
+                // reference scale, capped at kStrikeCeiling). The reference
+                // voice keeps the plain per-configuration gain (that is what
+                // it measures). A test that renders the level before the
+                // ceiling (T4.36) forces the factor to 1 after measuring it,
+                // so its note is the same strike with the old gain.
+                const float configGain = measuredStrikeOutputGainExcited(
+                    bank, exciter, probeVelocity, strikeNormRefEnergy_);
+                if (!referenceProbe_)
+                    strikeNormLevelFactor_ = strikeLevelFactor(bank, key, configGain);
+                strikeNormGain_ = levelFactorBypassed_
+                    ? configGain
+                    : configGain * strikeNormLevelFactor_;
+            }
             strikeNormKey_  = key;
         }
         return strikeNormGain_;
@@ -2417,6 +2728,23 @@ private:
     };
     StrikeNormKey strikeNormKey_{};
     float         strikeNormGain_ = 1.0f;
+    // T4.25 (MB-218): each modal body's reference scale per exciter type,
+    // kBodyHeadroom / refPeak at the reference configuration, for the
+    // prepared sample rate (sharedReferenceGains); whether this voice IS the
+    // reference voice (plain per-configuration gain, no level factor); and
+    // the cached level factor with its key (strikeLevelFactor; only the
+    // key's exciter type and body-side fields are set).
+    ReferenceGains referenceBodyGain_{};
+    bool           referenceProbe_ = false;
+    StrikeNormKey  strikeLevelKey_{};
+    float          strikeLevelFactor_ = 1.0f;
+    // T4.36 (MB-284): the level factor of the cached strike-norm measurement
+    // (1 for the String and the reference voice; lastStrikeLevelFactor), the
+    // test bypass that keeps it out of strikeNormGain_, and the Body Trim gain
+    // noteOn applies to the body's output gain after the ceiling.
+    float          strikeNormLevelFactor_ = 1.0f;
+    bool           levelFactorBypassed_   = false;
+    float          bodyTrimGain_          = 1.0f;
     // T4.14: the tension reference the cached probe measured (0 = none).
     float         strikeNormRefEnergy_ = 0.0f;
 

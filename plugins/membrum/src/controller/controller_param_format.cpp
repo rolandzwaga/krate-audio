@@ -328,6 +328,9 @@ bool formatByPadOffset(int offset,
     case kPadDecay:            formatPercent(norm, out);         return true;
     case kPadStrikePosition:   formatStrikePosition(norm, out);  return true;
     case kPadLevel:            formatLevelDb(norm, out);         return true;
+    case kPadBodyTrim:
+        formatLinearDb(norm, kBodyTrimMinDb, kBodyTrimMaxDb, out);
+        return true;
     case kPadMacroTightness:
     case kPadMacroBrightness:
     case kPadMacroBodySize:
@@ -469,6 +472,11 @@ Steinberg::tresult PLUGIN_API Controller::getParamStringByValue(
 
     // Phase 9 master output gain (right-column Master section).
     case kMasterGainId: formatLinearDb(valueNormalized, -24.0f, 12.0f, string); return kResultOk;
+
+    // Fix plan T4.36: Body Trim, -30..+30 dB.
+    case kBodyTrimId:
+        formatLinearDb(valueNormalized, kBodyTrimMinDb, kBodyTrimMaxDb, string);
+        return kResultOk;
 
     // All globals that read as a plain percentage. Grouped via fall-through
     // to eliminate identical-branch warnings and keep the dispatch table

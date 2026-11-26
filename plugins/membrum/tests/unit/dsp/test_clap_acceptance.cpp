@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 using namespace Steinberg;
@@ -93,7 +94,14 @@ std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
     data.outputs = &outBus;
     data.numSamples = kBlock;
 
-    const auto total = static_cast<size_t>(seconds * kSampleRate);
+    // T4.26: the output is delayed by the bus limiter's look-ahead (reported
+    // latency); render that much more and drop it, so the buffer starts at the hit.
+    const auto latency = static_cast<size_t>(proc.getLatencySamples());
+    // The same whole-block length as before, starting at the hit.
+    const auto blocks = (static_cast<size_t>(seconds * kSampleRate) + static_cast<size_t>(kBlock) - 1)
+                      / static_cast<size_t>(kBlock);
+    const auto length = blocks * static_cast<size_t>(kBlock);
+    const auto total = length + latency;
     std::vector<float> mono;
     mono.reserve(total);
     size_t done = 0;
@@ -110,6 +118,8 @@ std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
     }
     proc.setActive(false);
     proc.terminate();
+    mono.erase(mono.begin(), mono.begin() + static_cast<std::ptrdiff_t>(latency));
+    mono.resize(length);
     return mono;
 }
 

@@ -114,15 +114,15 @@ struct StateFixture
 } // namespace
 
 // ==============================================================================
-// kCurrentStateVersion sanity check: the current format version is 6 (fix
-// plan T1.22). The released versions 1, 2 and 5 are read and mapped
-// (state/state_codec.h).
+// kCurrentStateVersion sanity check: the current format version is 7 (fix
+// plan T4.36). The released versions 1, 2 and 5 and the development version 6
+// are read and mapped (state/state_codec.h).
 // ==============================================================================
 
 TEST_CASE("kCurrentStateVersion is the current format version",
           "[coupling_state][phase7][state]")
 {
-    STATIC_REQUIRE(Membrum::kCurrentStateVersion == 6);
+    STATIC_REQUIRE(Membrum::kCurrentStateVersion == 7);
 }
 
 // ==============================================================================
@@ -247,11 +247,11 @@ TEST_CASE("Phase 6 (T044b): per-pad preset excludes couplingAmount (FR-022)",
     IBStream* stream = controller.padPresetStateProvider();
     REQUIRE(stream != nullptr);
 
-    // Verify blob size is exactly 492 bytes (fix plan T4.7: 4 (version) + 2 * int32
-    // + 60 * float64). Offset 36 (couplingAmount) is NOT part of this format.
+    // Verify blob size is exactly 500 bytes (fix plan T4.36: 4 (version) + 2 * int32
+    // + 61 * float64). Offset 36 (couplingAmount) is NOT part of this format.
     int64 end = 0;
     stream->seek(0, IBStream::kIBSeekEnd, &end);
-    CHECK(end == 492);
+    CHECK(end == 500);
     stream->seek(0, IBStream::kIBSeekSet, nullptr);
 
     // Now change the pad's couplingAmount to a different value before reload.

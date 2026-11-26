@@ -96,6 +96,8 @@ inline constexpr ProxyMapping kProxyMappings[] = {
     {.globalId = kWireCouplingId,               .padOffset = kPadWireCoupling },
     // Fix plan T4.7: Kettle (offset 66).
     {.globalId = kKettleId,                     .padOffset = kPadKettle },
+    // Fix plan T4.36: Body Trim (offset 67).
+    {.globalId = kBodyTrimId,                   .padOffset = kPadBodyTrim },
     // MB-071: Coupling Amount (offset 36) and the five macros (offsets 37-41).
     {.globalId = kCouplingAmountId,             .padOffset = kPadCouplingAmount },
     {.globalId = kMacroTightnessId,             .padOffset = kPadMacroTightness },

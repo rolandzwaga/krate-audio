@@ -118,20 +118,23 @@ bool kitsEquivalent(const KitSnapshot& a, const KitSnapshot& b, double margin = 
 //   version 1: membrum/v0.9.0, v0.9.1      kit 52 slots, pad preset 51
 //   version 2: membrum/v0.10.1, v0.10.2    kit 56 slots, pad preset 56
 //   version 5: membrum/v0.12.0 - v0.12.5   kit 59 slots, pad preset 59
-//   version 6 (current, unreleased): 60 slots (fix plan T4.7 appended Kettle)
+//   version 6 (unreleased, before the strike ceiling): 60 slots (fix plan T4.7
+//     appended Kettle)
+//   version 7 (current): 61 slots (fix plan T4.36 appended Body Trim)
 // No release wrote 3 or 4 (v0.11.0 was never tagged).
 std::size_t kitSlotsOf(int32 version)
 {
-    return version == 1 ? 52U : version == 2 ? 56U : version == 5 ? 59U : 60U;
+    return version == 1 ? 52U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 61U;
 }
 std::size_t padSlotsOf(int32 version)
 {
-    return version == 1 ? 51U : version == 2 ? 56U : version == 5 ? 59U : 60U;
+    return version == 1 ? 51U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 61U;
 }
 
 /// Slot `i` of the current layout for a pad whose version-5 slots are `v5`:
 /// slot 59 (Kettle, fix plan T4.7) did not exist and loads as 0, the value
-/// that plays the old damping law.
+/// that plays the old damping law. Slot 60 (Body Trim, fix plan T4.36) gets
+/// the migrated trim (test_body_trim.cpp); callers skip it.
 double currentSlotOf(const std::array<double, 59>& v5, std::size_t i)
 {
     return i < v5.size() ? v5[i] : 0.0;
@@ -378,7 +381,9 @@ void checkReleasedKitFixture(const char* fileName, int32 version)
 
     // Slots a migration rewrites: the converted ones (v1 / v2 -> v5), body
     // damping (v5 -> current) and, on a pad with a non-neutral macro, the
-    // macro targets (v5 -> current). Every other stored slot reads as stored.
+    // macro targets (v5 -> current), and the Body Trim slot 60 (migrated, fix
+    // plan T4.36, pinned in test_body_trim.cpp). Every other stored slot reads
+    // as stored.
     const std::set<std::size_t> converted = version == 1
         ? std::set<std::size_t>{14, 15, 16, 18, 30, 31, 33}
         : std::set<std::size_t>{30, 31, 33};
@@ -405,7 +410,7 @@ void checkReleasedKitFixture(const char* fileName, int32 version)
         for (std::size_t i = 0; i < gp.sound.size(); ++i)
         {
             INFO("slot " << i);
-            if (i == 42 || i == 43 || (!neutral && macroTargets.count(i) != 0))
+            if (i == 42 || i == 43 || i == 60 || (!neutral && macroTargets.count(i) != 0))
                 continue;
             if (i < n && converted.count(i) == 0)
                 CHECK(gp.sound[i] == rp.sound[i]);
@@ -488,14 +493,15 @@ TEST_CASE("state_codec: kit blob round-trip preserves populated snapshot",
     CHECK(dst.uiMode == 0);
 }
 
-TEST_CASE("state_codec: readKitBlob accepts the released versions 1, 2, 5 and the current one and rejects every other",
+TEST_CASE("state_codec: readKitBlob accepts the released versions 1, 2, 5, the development version 6 and the current one and rejects every other",
           "[state_codec][migration]")
 {
     // Released builds wrote version 1 (membrum/v0.9.0, v0.9.1), 2
-    // (membrum/v0.10.1, v0.10.2) and 5 (membrum/v0.12.0 - v0.12.5); the
-    // current version is kBlobVersion. Each loads from a well-formed blob of
-    // its own layout.
-    for (const int32 version : {1, 2, 5, Membrum::State::kBlobVersion})
+    // (membrum/v0.10.1, v0.10.2) and 5 (membrum/v0.12.0 - v0.12.5);
+    // development builds wrote 6 before the strike ceiling (fix plan T4.36);
+    // the current version is kBlobVersion. Each loads from a well-formed blob
+    // of its own layout.
+    for (const int32 version : {1, 2, 5, 6, Membrum::State::kBlobVersion})
     {
         INFO("accepting version " << version);
         MemoryStream stream;
@@ -559,7 +565,7 @@ TEST_CASE("state_codec: pad presets of blob versions 1 and 2 load",
         for (std::size_t i = 0; i < got.sound.size(); ++i)
         {
             INFO("slot " << i);
-            if (i == 42 || i == 43)
+            if (i == 42 || i == 43 || i == 60)  // 60: migrated Body Trim (T4.36)
                 continue;
             if (i < raw.size() && converted.count(i) == 0)
                 CHECK(got.sound[i] == raw[i]);
@@ -673,10 +679,10 @@ TEST_CASE("state_codec: per-pad preset round-trip",
     MemoryStream stream;
     REQUIRE(writePadPresetBlob(&stream, src) == kResultOk);
 
-    // Confirm the exact size: 4 (version) + 4 (exciter) + 4 (body) + 60*8 = 492.
+    // Confirm the exact size: 4 (version) + 4 (exciter) + 4 (body) + 61*8 = 500.
     int64 bytes = 0;
     stream.seek(0, IBStream::kIBSeekEnd, &bytes);
-    CHECK(bytes == 492);
+    CHECK(bytes == 500);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     PadPresetSnapshot dst;
@@ -690,12 +696,13 @@ TEST_CASE("state_codec: per-pad preset round-trip",
     }
 }
 
-TEST_CASE("state_codec: readPadPresetBlob accepts the released versions 1, 2, 5 and the current one and rejects every other",
+TEST_CASE("state_codec: readPadPresetBlob accepts the released versions 1, 2, 5, the development version 6 and the current one and rejects every other",
           "[state_codec][pad_preset][migration]")
 {
     // Released builds wrote version 1 (membrum/v0.9.0, v0.9.1), 2
-    // (membrum/v0.10.1, v0.10.2) and 5 (membrum/v0.12.0 - v0.12.5).
-    for (const int32 version : {1, 2, 5, Membrum::State::kPadBlobVersion})
+    // (membrum/v0.10.1, v0.10.2) and 5 (membrum/v0.12.0 - v0.12.5);
+    // development builds wrote 6 (fix plan T4.36).
+    for (const int32 version : {1, 2, 5, 6, Membrum::State::kPadBlobVersion})
     {
         INFO("accepting pad-preset version " << version);
         MemoryStream stream;
@@ -823,7 +830,7 @@ TEST_CASE("state_codec: applyPadPresetSnapshot does NOT modify choke/bus/couplin
     CHECK(existing.level    == Approx(0.5f).margin(1e-6f));
 }
 
-TEST_CASE("state_codec: Kettle (slot 59) round-trips at version 6 and loads as 0 from versions 1, 2 and 5",
+TEST_CASE("state_codec: Kettle (slot 59) round-trips at the current version and loads as 0 from versions 1, 2 and 5",
           "[state_codec][migration][kettle]")
 {
     // Fix plan T4.7 (user ruling 2026-11-25, option B): a per-pad Kettle amount

@@ -15,7 +15,10 @@ export const meta = {
 // ---------------------------------------------------------------------------
 const PLAN = 'specs/membrum-audit/fix-plan.md'
 const REPORT = 'specs/membrum-audit/report.md'
-const LOG_ROOT = 'f:/tmp/membrum-fix'
+// Lane parameters (user ruling 2026-11-26: a second lane may run in a git worktree; defaults = lane A).
+const ROOT = (args && args.root) || 'f:/projects/iterum'
+const BRANCH = (args && args.branch) || 'audit/membrum'
+const LOG_ROOT = (args && args.log_root) || 'f:/tmp/membrum-fix'
 const GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]'"
 // The full membrum gate also runs [long] cases (user ruling 2026-11-25: the [long] "per-pad Decay changes the modal ring
 // of every factory-kit modal pad" went red in phase 4 and no per-task gate saw it).
@@ -161,7 +164,7 @@ const REVIEW_SCHEMA = {
 // ---------------------------------------------------------------------------
 // Prompts
 // ---------------------------------------------------------------------------
-const CONTEXT = `Repository: f:/projects/iterum (Krate Audio monorepo, VST3 SDK + VSTGUI, C++20). Branch: audit/membrum. Plugin: Membrum (plugins/membrum/), a physically-modelled drum synthesizer that consumes the shared KrateDSP library (dsp/include/krate/dsp/), plugins/shared/ and the kit generator tools/membrum_preset_generator.cpp.
+const CONTEXT = `Repository: ${ROOT} (Krate Audio monorepo, VST3 SDK + VSTGUI, C++20). Branch: ${BRANCH}. Plugin: Membrum (plugins/membrum/), a physically-modelled drum synthesizer that consumes the shared KrateDSP library (dsp/include/krate/dsp/), plugins/shared/ and the kit generator tools/membrum_preset_generator.cpp.
 You are executing ONE task of the fix plan ${PLAN}. The plan was written so you do not have to re-derive context: follow it.
 
 READ FIRST, in this order (Read tool, by line ranges; the plan is about 1 MB, never read it whole; find each part with Grep for its heading):
@@ -248,7 +251,7 @@ function feedbackOf(impl, review) {
 const needBefore = list.filter(t => RULING_BEFORE.includes(t.id)).map(t => t.id)
 if (needBefore.length) {
   phase('Preflight')
-  const pf = await agent(`Read-only check in f:/projects/iterum. In ${PLAN}, find the table under the line "Tasks that stop for the user's ruling before their commit" (inside "## Phases"; grep for that phrase, then read about 25 lines from it). Its rows have the columns Task | Question | Default this plan assumes, and may have a later "Ruling" column that the main loop fills with the user's answers. A row can name several tasks (e.g. "T5.3, T5.4, T5.5").
+  const pf = await agent(`Read-only check in ${ROOT}. In ${PLAN}, find the table under the line "Tasks that stop for the user's ruling before their commit" (inside "## Phases"; grep for that phrase, then read about 25 lines from it). Its rows have the columns Task | Question | Default this plan assumes, and may have a later "Ruling" column that the main loop fills with the user's answers. A row can name several tasks (e.g. "T5.3, T5.4, T5.5").
 For each of these tasks: ${needBefore.join(', ')} decide whether a user ruling is RECORDED: the row has a Ruling column whose cell for it is non-empty and is not "None: ask", "ask", "-" or similar. The "Default this plan assumes" column is NOT a ruling. Also accept a ruling written in the task's own section as a line starting "**Ruling" (grep '^### <id> — ' and read that section's first 15 lines).
 Do not edit anything. Report every task without a recorded ruling in missing (question and default verbatim), and the others in recorded.`, {
     label: 'preflight:rulings',

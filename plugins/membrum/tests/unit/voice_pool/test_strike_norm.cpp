@@ -291,7 +291,10 @@ TEST_CASE("Strike norm: a pad whose strike peaks after 30 ms stays inside the bo
         renderPool(*pool, 48000.0, 1.0f, 256, &peak);
         const float norm = peak / cfg.level;
         INFO("note " << 36 + pad << ": peak / level = " << norm);
-        CHECK(norm <= 0.5f * 1.06f);
+        // T4.25 (user ruling 2026-11-26): the body budget is the strike
+        // ceiling, kBodyHeadroom x kStrikeCeiling, with the same 1.06
+        // tolerance (was 0.5 x 1.06).
+        CHECK(norm <= DrumVoice::kBodyHeadroom * DrumVoice::kStrikeCeiling * 1.06f);
     };
 
     SECTION("Orchestral 49 (Mallet / Plate)")

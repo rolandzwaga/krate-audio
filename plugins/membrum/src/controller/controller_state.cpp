@@ -40,6 +40,8 @@
 #include "vstgui/lib/controls/ccontrol.h"
 #include "vstgui/lib/cframe.h"
 
+#include <krate/dsp/core/db_utils.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -90,6 +92,11 @@ tresult PLUGIN_API Controller::setComponentState(IBStream* state)
     for (std::size_t p = 0; p < padParamless_.size(); ++p)
         padParamless_[p] =
             Membrum::ControllerState::paramlessFieldsFromSnapshot(kit.pads[p].sound);
+    // T4.36: a state saved before the strike ceiling shows the trims the
+    // processor migrated (now, or when its message arrives).
+    awaitBodyTrims(kit.savedBeforeCeiling, Membrum::State::bodyTrimMigrationKey(kit),
+                   0xFFFFFFFFu);
+    (void)applyReceivedBodyTrims();
 
     selectedPadIndex_ = kit.selectedPadIndex;
     // The sync requests kRefreshPadGrid: the grid takes the loaded enable
@@ -222,6 +229,11 @@ bool Controller::kitPresetLoadProvider(IBStream* stream)
     for (std::size_t p = 0; p < padParamless_.size(); ++p)
         padParamless_[p] =
             Membrum::ControllerState::paramlessFieldsFromSnapshot(kit.pads[p].sound);
+    // T4.36: the processor's migrated trims of a kit saved before the ceiling
+    // (its reply to the message above, or a later one).
+    awaitBodyTrims(kit.savedBeforeCeiling, Membrum::State::bodyTrimMigrationKey(kit),
+                   0xFFFFFFFFu);
+    (void)applyReceivedBodyTrims();
 
     // Session-scoped uiMode: kit presets restore it when present, but the
     // controller-side write is direct (no performEdit) because the processor
@@ -259,7 +271,7 @@ IBStream* Controller::padPresetStateProvider()
         *this, pad, padParamless_[static_cast<std::size_t>(pad)]);
 
     // Project the per-pad snapshot down to the per-pad preset slice (no choke,
-    // bus, coupling or macros). The sound array has the same 60 slots; the
+    // bus, coupling or macros). The sound array has the same 61 slots; the
     // enable flag (51) and pan (56) are written but ignored on load (FR-061).
     Membrum::State::PadPresetSnapshot preset;
     preset.exciterType = full.exciterType;
@@ -325,6 +337,11 @@ bool Controller::padPresetLoadProvider(IBStream* stream)
         selectedPadIndex_, preset, setDirect);
     padParamless_[static_cast<std::size_t>(selectedPadIndex_)] =
         Membrum::ControllerState::paramlessFieldsFromSnapshot(preset.sound);
+    // T4.36: a pad preset saved before the ceiling shows the processor's
+    // migrated trim.
+    awaitBodyTrims(preset.savedBeforeCeiling, Membrum::State::bodyTrimMigrationKey(preset),
+                   1u << static_cast<std::uint32_t>(std::clamp(selectedPadIndex_, 0, kNumPads - 1)));
+    (void)applyReceivedBodyTrims();
 
     syncGlobalProxyFromPad(selectedPadIndex_);
 
@@ -333,6 +350,68 @@ bool Controller::padPresetLoadProvider(IBStream* stream)
     if (auto* handler = getComponentHandler())
         handler->restartComponent(kParamValuesChanged);
     setDirty(static_cast<TBool>(true));
+    return true;
+}
+
+// ==============================================================================
+// Body Trim migration (fix plan T4.36, MB-284)
+// ==============================================================================
+
+void Controller::awaitBodyTrims(bool savedBeforeCeiling, std::uint64_t key,
+                                std::uint32_t pads) noexcept
+{
+    if (!savedBeforeCeiling)
+    {
+        bodyTrimAwaitMask_ &= ~pads;  // these pads loaded their stored trims
+        return;
+    }
+    bodyTrimAwaitKey_ = key;
+    bodyTrimAwaitMask_ |= pads;
+}
+
+bool Controller::applyReceivedBodyTrims() noexcept
+{
+    if (bodyTrimReceivedKey_ != bodyTrimAwaitKey_)
+        return false;
+    const std::uint32_t pads = bodyTrimAwaitMask_ & bodyTrimReceivedMask_;
+    for (int pad = 0; pad < kNumPads; ++pad)
+    {
+        const auto p = static_cast<std::uint32_t>(pad);
+        if ((pads & (1u << p)) != 0u)
+        {
+            EditControllerEx1::setParamNormalized(
+                static_cast<ParamID>(padParamId(pad, kPadBodyTrim)),
+                bodyTrimReceived_[static_cast<std::size_t>(pad)]);
+        }
+    }
+    bodyTrimAwaitMask_ &= ~pads;
+    return pads != 0u;
+}
+
+bool Controller::receiveBodyTrims(Steinberg::Vst::IMessage* message)
+{
+    auto* attrs = message->getAttributes();
+    if (attrs == nullptr)
+        return false;
+    Steinberg::int64 key = 0;
+    Steinberg::int64 mask = 0;
+    const void* data = nullptr;
+    Steinberg::uint32 size = 0;
+    if (attrs->getInt("key", key) != kResultOk || attrs->getInt("mask", mask) != kResultOk ||
+        attrs->getBinary("trims", data, size) != kResultOk || data == nullptr ||
+        size != sizeof(double) * bodyTrimReceived_.size())
+        return false;
+
+    std::array<double, kNumPads> trims{};
+    std::memcpy(trims.data(), data, size);
+    for (double& t : trims)
+        t = Krate::DSP::detail::isFinite(t) ? std::clamp(t, 0.0, 1.0)
+                                            : static_cast<double>(kBodyTrimNeutralNorm);
+    bodyTrimReceived_ = trims;
+    bodyTrimReceivedKey_ = static_cast<std::uint64_t>(key);
+    bodyTrimReceivedMask_ = static_cast<std::uint32_t>(mask);
+    if (applyReceivedBodyTrims())
+        syncGlobalProxyFromPad(selectedPadIndex_);
     return true;
 }
 } // namespace Membrum

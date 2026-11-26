@@ -511,16 +511,18 @@ TEST_CASE("Membrum: Velocity 127 is louder than velocity 30 (SC-005)",
 }
 
 // =============================================================================
-// Gain-staging Step 1: the main-bus true-peak limiter is ZERO-latency, so the
-// processor reports no plugin latency and the main/aux output buses stay
-// sample-aligned (no host delay compensation needed).
+// Gain-staging Step 1, T4.26 (MB-241, user ruling 2026-11-25): the main-bus
+// true-peak limiter runs 1 ms of look-ahead, so the processor reports it as
+// plugin latency (the aux buses are delayed to match:
+// test_bus_limiter_lookahead.cpp).
 // =============================================================================
-TEST_CASE("Membrum: bus limiter adds no latency",
+TEST_CASE("Membrum: bus limiter latency is its 1 ms look-ahead",
           "[membrum][processor][gain_staging][latency]")
 {
     MembrumTestFixture fx;  // setupProcessing() at kTestSampleRate
     INFO("reported latency = " << fx.processor.getLatencySamples());
-    REQUIRE(fx.processor.getLatencySamples() == 0u);
+    REQUIRE(fx.processor.getLatencySamples()
+            == static_cast<Steinberg::uint32>(std::lround(1.0e-3 * kTestSampleRate)));
 }
 
 // =============================================================================
@@ -1508,8 +1510,12 @@ TEST_CASE("Membrum: Note-on starts at its Event::sampleOffset",
         MembrumTestFixture fix(kBs, kTimingSampleRate);
         fix.processor.voicePoolForTest().padConfigMut(0) = detPad();
         const auto out = renderTimedNotes(fix, {{off, 36, 1.0f}}, 2L * kBs);
-        const long first = firstIndexAbove(out, 1e-9);
-        INFO("sampleOffset " << off << ": first sample above 1e-9 at " << first);
+        // T4.26: every output is delayed by the bus limiter's look-ahead,
+        // which the processor reports as latency.
+        const auto latency = static_cast<long>(fix.processor.getLatencySamples());
+        const long first = firstIndexAbove(out, 1e-9) - latency;
+        INFO("sampleOffset " << off << ": first sample above 1e-9 at " << first
+                             << " (latency " << latency << " removed)");
         REQUIRE(first >= off);
         REQUIRE(first <= off + 2);
     }
@@ -1519,10 +1525,12 @@ TEST_CASE("Membrum: Two hits in one block start at their own offsets",
           "[membrum][processor][timing]")
 {
     constexpr int32 kBs = 512;
-    auto render = [](const std::vector<TimedNote>& notes) {
+    long latency = 0;
+    auto render = [&latency](const std::vector<TimedNote>& notes) {
         MembrumTestFixture fix(kBs, kTimingSampleRate);
         fix.processor.voicePoolForTest().padConfigMut(0) = detPad();
         fix.processor.voicePoolForTest().padConfigMut(2) = detPad();
+        latency = static_cast<long>(fix.processor.getLatencySamples());
         return renderTimedNotes(fix, notes, 2L * kBs);
     };
     const auto a = render({{0, 36, 1.0f}, {256, 38, 1.0f}});
@@ -1534,11 +1542,13 @@ TEST_CASE("Membrum: Two hits in one block start at their own offsets",
     {
         if (std::abs(static_cast<double>(a[i]) - static_cast<double>(b[i])) > 1e-9)
         {
-            firstDiff = static_cast<long>(i);
+            // T4.26: the output is delayed by the reported latency.
+            firstDiff = static_cast<long>(i) - latency;
             break;
         }
     }
-    INFO("first sample where the second hit shows: " << firstDiff);
+    INFO("first sample where the second hit shows: " << firstDiff
+                                                    << " (latency " << latency << " removed)");
     REQUIRE(firstDiff >= 256);
     REQUIRE(firstDiff <= 258);
 }

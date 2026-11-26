@@ -68,6 +68,7 @@ constexpr double kMasterGainRampSeconds = 0.010;
 Processor::Processor()
     : pendingLoad_(std::make_unique<PendingLoad>())
     , padCopies_(std::make_unique<std::array<std::array<PadConfig, kNumPads>, 3>>())
+    , trimMigration_(std::make_unique<BodyTrimMigrationPending>())
 {
     setControllerClass(kControllerUID);
 }
@@ -547,6 +548,15 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     {
         if (numOutputBuses > 1)
         {
+            // T4.26 (MB-241): the aux buses take the main-bus limiter's
+            // look-ahead delay, so every output bus stays sample-aligned.
+            for (int b = 1; b < numOutputBuses; ++b)
+            {
+                const auto i = static_cast<std::size_t>(b);
+                if (auxLPtrs[i] != nullptr && auxRPtrs[i] != nullptr)
+                    delayAuxBus(b, auxLPtrs[i], auxRPtrs[i], data.numSamples);
+            }
+
             // Set silence flags for aux buses
             for (int b = 1; b < numOutputBuses; ++b)
             {
@@ -749,12 +759,33 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     // the old kit's last one. Only when nothing sounds: resetting the gain
     // under a sounding voice (one struck during the fade) would step it, and
     // that voice keeps the limiter's normal release instead.
+    // T4.26: the limiter's look-ahead delay still holds the last
+    // reportedLatency_ samples of the fade, so the reset waits until they have
+    // left it; resetting at once would cut them (a step at the fade's end).
     if (kitFadeRemaining_ > 0)
     {
         kitFadeRemaining_ -= data.numSamples;
         if (kitFadeRemaining_ <= 0)
         {
+            // The fade ended -kitFadeRemaining_ samples before this block's
+            // end; its tail leaves the delay that many samples sooner.
+            const int flush = static_cast<int>(busLimiter_.lookaheadSamples()) + kitFadeRemaining_;
             kitFadeRemaining_ = 0;
+            if (couplingFadeRemaining_ == 0 && !voicePool_.isAnyVoiceActive())
+            {
+                if (flush <= 0)
+                    busLimiter_.reset();
+                else
+                    limiterResetRemaining_ = flush;
+            }
+        }
+    }
+    else if (limiterResetRemaining_ >= 0)
+    {
+        limiterResetRemaining_ -= data.numSamples;
+        if (limiterResetRemaining_ <= 0)
+        {
+            limiterResetRemaining_ = -1;
             if (couplingFadeRemaining_ == 0 && !voicePool_.isAnyVoiceActive())
                 busLimiter_.reset();
         }
@@ -1097,6 +1128,22 @@ tresult PLUGIN_API Processor::getState(IBStream* state)
     if (holdsPending)
         pendingSlot_.store(kSlotReady, std::memory_order_release);
 
+    // T4.36: a pad whose Body Trim still waits for the host rate (a state
+    // loaded before setupProcessing) is saved with the trim measured at the
+    // current rate, so a save in between keeps the migration. The pending
+    // migration itself still resolves at the host rate.
+    if (trimMigration_->mask != 0)
+    {
+        State::BodyTrimMigration migration(sampleRate_);
+        for (int pad = 0; pad < kNumPads; ++pad)
+        {
+            const auto p = static_cast<std::size_t>(pad);
+            if ((trimMigration_->mask & (1u << p)) != 0u)
+                kit.pads[p].sound.back() =  // Body Trim, the last sound slot
+                    migration.trimNormFor(trimMigration_->played[p]);
+        }
+    }
+
     kit.hasSession = false;
     return State::writeKitBlob(state, kit);
 }
@@ -1111,14 +1158,121 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
         return kResultFalse;
 
     // A host load carries its selected pad. A kit replaces any pad preset not
-    // yet applied.
-    publishLoad([&kit](PendingLoad& load) {
+    // yet applied. T4.36: its Body Trims are migrated (or left pending) under
+    // the lifecycle lock, where the host rate is known for certain.
+    BodyTrimReport report;
+    publishLoad([this, &kit, &report](PendingLoad& load) {
+        report = migrateKitBodyTrims(kit);
         load.hasKit = true;
         load.kit = kit;
         load.keepSelectedPad = false;
         load.hasPadPreset.fill(false);
     });
+    sendBodyTrimReport(report);
     return kResultOk;
+}
+
+Processor::BodyTrimReport Processor::migrateKitBodyTrims(State::KitSnapshot& kit)
+{
+    auto& pending = *trimMigration_;
+    pending.mask = 0;  // a kit replaces every pad
+    BodyTrimReport report;
+    if (!kit.savedBeforeCeiling)
+        return report;
+
+    for (int pad = 0; pad < kNumPads; ++pad)
+    {
+        const auto p = static_cast<std::size_t>(pad);
+        pending.played[p] = State::bodyTrimMigrationConfig(kit.pads[p]);
+    }
+    report.key = State::bodyTrimMigrationKey(kit);
+    if (!rateKnown_)
+    {
+        pending.mask = 0xFFFFFFFFu;
+        pending.key = report.key;
+        return report;  // resolved by setupProcessing
+    }
+
+    State::BodyTrimMigration migration(sampleRate_);
+    for (int pad = 0; pad < kNumPads; ++pad)
+    {
+        const auto p = static_cast<std::size_t>(pad);
+        // The value the pad config will hold (float).
+        report.trims[p] = static_cast<double>(
+            static_cast<float>(migration.trimNormFor(pending.played[p])));
+        kit.pads[p].sound.back() = report.trims[p];  // Body Trim, the last sound slot
+    }
+    report.mask = 0xFFFFFFFFu;
+    return report;
+}
+
+Processor::BodyTrimReport Processor::migratePadPresetBodyTrim(int pad, State::PadPresetSnapshot& preset)
+{
+    auto& pending = *trimMigration_;
+    const auto p = static_cast<std::size_t>(pad);
+    const std::uint32_t bit = 1u << p;
+    pending.mask &= ~bit;  // the preset replaces the pad's sound
+    BodyTrimReport report;
+    if (!preset.savedBeforeCeiling)
+        return report;
+
+    pending.played[p] = State::bodyTrimMigrationConfig(preset);
+    report.key = State::bodyTrimMigrationKey(preset);
+    if (!rateKnown_)
+    {
+        pending.mask |= bit;
+        pending.key = report.key;
+        return report;  // resolved by setupProcessing
+    }
+
+    State::BodyTrimMigration migration(sampleRate_);
+    report.trims[p] = static_cast<double>(
+        static_cast<float>(migration.trimNormFor(pending.played[p])));
+    preset.sound.back() = report.trims[p];  // Body Trim, the last sound slot
+    report.mask = bit;
+    return report;
+}
+
+Processor::BodyTrimReport Processor::resolvePendingBodyTrims()
+{
+    auto& pending = *trimMigration_;
+    BodyTrimReport report;
+    if (pending.mask == 0)
+        return report;
+
+    State::BodyTrimMigration migration(sampleRate_);
+    for (int pad = 0; pad < kNumPads; ++pad)
+    {
+        const auto p = static_cast<std::size_t>(pad);
+        if ((pending.mask & (1u << p)) == 0u)
+            continue;
+        const auto trim = static_cast<float>(migration.trimNormFor(pending.played[p]));
+        voicePool_.padConfigMut(pad).bodyTrim = trim;
+        report.trims[p] = static_cast<double>(trim);
+    }
+    report.key = pending.key;
+    report.mask = pending.mask;
+    pending.mask = 0;  // a later rate change does not re-migrate
+    publishPadConfigs();
+    return report;
+}
+
+void Processor::sendBodyTrimReport(const BodyTrimReport& report)
+{
+    if (report.mask == 0)
+        return;
+    if (auto msg = Steinberg::owned(allocateMessage()))
+    {
+        msg->setMessageID("BodyTrimMigrated");
+        if (auto* attrs = msg->getAttributes())
+        {
+            attrs->setInt("key", static_cast<Steinberg::int64>(report.key));
+            attrs->setInt("mask", static_cast<Steinberg::int64>(report.mask));
+            attrs->setBinary("trims", report.trims.data(),
+                             static_cast<Steinberg::uint32>(sizeof(double) * report.trims.size()));
+            sendMessage(msg);
+        }
+    }
 }
 
 void Processor::applyKitSnapshot(const State::KitSnapshot& kit)
@@ -1310,7 +1464,7 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     // now a ScopedDenormalMode at the top of process(). Do not re-add it here.
 
     // MB-001: processing is stopped here; apply a load still pending.
-    const std::scoped_lock lifecycle(lifecycleMutex_);
+    std::unique_lock lifecycle(lifecycleMutex_);
     consumePendingLoad();
 
     // T1.6: no strike-norm measurement may run while the pool is re-prepared.
@@ -1338,6 +1492,7 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     kitFadeSamples_ =
         static_cast<int>(std::ceil(static_cast<double>(kFastReleaseSecs) * sampleRate_)) + 2;
     kitFadeRemaining_ = 0;
+    limiterResetRemaining_ = -1;
 
     // T2.10 (MB-059): the master gain ramp length at this rate; no ramp from a
     // stale value across a rate change.
@@ -1345,10 +1500,67 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     snapMasterGain(masterGainFromNorm(masterGainNorm_.load(std::memory_order_relaxed)));
 
     // Gain-staging Step 1: main-bus true-peak brickwall limiter at -1 dBTP.
+    // T4.26 (MB-241, user ruling 2026-11-25): 1 ms of look-ahead, so the gain
+    // ramps down over the look-ahead instead of stepping on the sample that
+    // needs it (a zero-look-ahead limiter pins each new rising-edge maximum to
+    // the ceiling: Hamalainen, DAFx-02, 2002). The look-ahead is reported as
+    // latency and the aux buses are delayed by the same amount.
+    const int lookahead = static_cast<int>(std::lround(1.0e-3 * sampleRate_));
+    busLimiter_.setLookaheadSamples(static_cast<std::size_t>(lookahead));
     busLimiter_.prepare(sampleRate_, static_cast<std::size_t>(maxBlockSize_));
     busLimiter_.setCeilingDb(-1.0f);
+    reportedLatency_.store(static_cast<int>(busLimiter_.lookaheadSamples()),
+                           std::memory_order_relaxed);
 
-    return AudioEffect::setupProcessing(setup);
+    auxDelayLength_ = static_cast<int>(busLimiter_.lookaheadSamples());
+    auxDelay_.assign(static_cast<std::size_t>(kMaxOutputBuses) * 2u
+                         * static_cast<std::size_t>(auxDelayLength_),
+                     0.0f);
+    resetAuxDelays();
+
+    // T4.36 (MB-284): the host rate is known; a state loaded before it gets
+    // its Body Trims now (once: a later rate change does not re-migrate), and
+    // the controller is told after the lifecycle lock is released.
+    rateKnown_ = true;
+    const BodyTrimReport report = resolvePendingBodyTrims();
+
+    const tresult result = AudioEffect::setupProcessing(setup);
+    lifecycle.unlock();
+    sendBodyTrimReport(report);
+    return result;
+}
+
+uint32 PLUGIN_API Processor::getLatencySamples()
+{
+    return static_cast<uint32>(reportedLatency_.load(std::memory_order_relaxed));
+}
+
+void Processor::delayAuxBus(int bus, float* left, float* right, int numSamples) noexcept
+{
+    const int n = auxDelayLength_;
+    if (n <= 0 || bus <= 0 || bus >= kMaxOutputBuses)
+        return;
+    const auto b = static_cast<std::size_t>(bus);
+    float* lineL = auxDelay_.data() + b * 2u * static_cast<std::size_t>(n);
+    float* lineR = lineL + n;
+    int pos = auxDelayPos_[b];
+    for (int s = 0; s < numSamples; ++s)
+    {
+        const float dl = lineL[pos];
+        const float dr = lineR[pos];
+        lineL[pos] = left[s];
+        lineR[pos] = right[s];
+        left[s] = dl;
+        right[s] = dr;
+        pos = (pos + 1 == n) ? 0 : pos + 1;
+    }
+    auxDelayPos_[b] = pos;
+}
+
+void Processor::resetAuxDelays() noexcept
+{
+    std::fill(auxDelay_.begin(), auxDelay_.end(), 0.0f);
+    auxDelayPos_.fill(0);
 }
 
 tresult PLUGIN_API Processor::setActive(TBool state)
@@ -1376,10 +1588,13 @@ tresult PLUGIN_API Processor::setActive(TBool state)
         // Clear the bus limiter's detector + gain state so a reactivation does
         // not inherit stale gain reduction or oversampler history.
         busLimiter_.reset();
+        // T4.26: the aux delay lines start empty, like the limiter's.
+        resetAuxDelays();
 
         // T2.3: nothing sounds after the re-prepare above, so no fade is in
         // flight and the master gain starts at its target (no ramp).
         kitFadeRemaining_ = 0;
+        limiterResetRemaining_ = -1;
         snapMasterGain(masterGainFromNorm(masterGainNorm_.load(std::memory_order_relaxed)));
 
         // T2.31: no peak from before this activation reaches the meter.
@@ -1538,12 +1753,15 @@ tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* message)
         State::KitSnapshot kit;
         if (State::readKitBlob(&stream, kit) != kResultOk)
             return kResultFalse;
-        publishLoad([&kit](PendingLoad& load) {
+        BodyTrimReport report;  // T4.36, as in setState
+        publishLoad([this, &kit, &report](PendingLoad& load) {
+            report = migrateKitBodyTrims(kit);
             load.hasKit = true;
             load.kit = kit;
             load.keepSelectedPad = true;
             load.hasPadPreset.fill(false);  // a kit replaces unapplied pad presets
         });
+        sendBodyTrimReport(report);
         return kResultOk;
     }
 
@@ -1571,10 +1789,13 @@ tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* message)
             return kResultFalse;
         // MB-001: applied by the next process(), after a pending kit.
         const auto padIdx = static_cast<std::size_t>(pad);
-        publishLoad([&preset, padIdx](PendingLoad& load) {
+        BodyTrimReport report;  // T4.36: a preset saved before the ceiling
+        publishLoad([this, &preset, &report, padIdx](PendingLoad& load) {
+            report = migratePadPresetBodyTrim(static_cast<int>(padIdx), preset);
             load.hasPadPreset[padIdx] = true;
             load.padPresets[padIdx] = preset;
         });
+        sendBodyTrimReport(report);
         return kResultOk;
     }
 

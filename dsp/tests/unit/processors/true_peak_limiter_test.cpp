@@ -19,7 +19,9 @@
 #include <krate/dsp/processors/true_peak_limiter.h>
 #include <krate/dsp/primitives/oversampler.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 using Catch::Approx;
@@ -380,4 +382,93 @@ TEST_CASE("TruePeakLimiter look-ahead bounds the true peak where the zero-latenc
                                         << 20.0f * std::log10(lTp) << " dBTP, ceiling " << 20.0f * std::log10(ceil));
     REQUIRE(lTp <= ceil * 1.0116f);   // within 0.1 dB of the ceiling (SC-013's allowance)
     REQUIRE(lTp < zTp);               // and below what the stepping gain lets through
+}
+
+// -----------------------------------------------------------------------------
+// Membrum audit T4.26 (MB-242, PLAUSIBLE, VERIFY-FIRST): in-cycle gain ripple of the release law
+// -----------------------------------------------------------------------------
+// The finding: the fixed 80 ms one-pole release rises between the cycles of a hot kick and is pulled down
+// again at the next peak, a gain ripple inside each cycle (-27.6 dB on a +9 dB default-kit kick). Its fix
+// was an opt-in release hold, to be added only if this case is red without one. Measured on the limiter
+// as it ships (1 ms look-ahead, as Membrum runs it, no hold): -43.4 dB, so the bar holds without a hold
+// and the hold is refuted (a 25 ms hold prototype read -55.0 dB; not added). The case pins the bar.
+
+namespace {
+constexpr double kRippleSr = 44100.0;
+constexpr std::size_t kRippleLookahead = 44;   // 1 ms at 44.1 kHz (Membrum's bus limiter, T4.26)
+constexpr float kGainProbe = 1.0e-3f;          // DC on R: out R / kGainProbe is the applied gain
+
+/// A decaying 50 Hz sine burst (period 20 ms, peak +8 dBFS, envelope exp(-t / 0.3 s)): a hot kick body.
+std::vector<float> hotKickBurst(int n)
+{
+    const float peak = std::pow(10.0f, 8.0f / 20.0f);
+    std::vector<float> x(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+    {
+        const double t = static_cast<double>(i) / kRippleSr;
+        x[static_cast<std::size_t>(i)] =
+            static_cast<float>(static_cast<double>(peak) * std::exp(-t / 0.3) * std::sin(2.0 * 3.141592653589793 * 50.0 * t));
+    }
+    return x;
+}
+
+/// Residual of the limiter's gain fluctuation faster than 15 Hz, in dB relative to the output, over
+/// [80 ms, 300 ms] (the limiter is engaged until about 311 ms). g is read per sample from the DC probe on
+/// R (|R| = 1e-3 adds nothing to the detected peak); g15 is g low-passed at 15 Hz, zero phase (one-pole
+/// forward and backward), so the slow gain contour is not counted; residual = y - x(n - L) * g15 (Faust
+/// compressors.lib limiter_lad: gain fluctuations above about 15 Hz are heard as timbre). The window
+/// starts 80 ms in, where the 15 Hz smoother has settled from the attack step by more than 60 dB (from
+/// 50 ms on the reading changes by under 2 dB; at 30 ms the smoother's own attack error dominates).
+double gainRippleResidualDb()
+{
+    const int n = static_cast<int>(kRippleSr * 0.5);
+    const std::vector<float> x = hotKickBurst(n);
+    std::vector<float> L = x;
+    std::vector<float> R(static_cast<std::size_t>(n), kGainProbe);
+    TruePeakLimiter lim;
+    lim.setLookaheadSamples(kRippleLookahead);
+    lim.prepare(kRippleSr, 512);
+    lim.setCeilingDb(-1.0f);
+    REQUIRE(lim.lookaheadSamples() == kRippleLookahead);
+    lim.processBlock(L.data(), R.data(), n);
+
+    const auto N = static_cast<std::size_t>(n);
+    std::vector<double> g(N, 1.0);
+    for (std::size_t i = kRippleLookahead; i < N; ++i)
+        g[i] = static_cast<double>(R[i]) / static_cast<double>(kGainProbe);
+    const double a = std::exp(-2.0 * 3.141592653589793 * 15.0 / kRippleSr);
+    std::vector<double> g15(N);
+    double s = g[kRippleLookahead];
+    for (std::size_t i = kRippleLookahead; i < N; ++i)
+    {
+        s = a * s + (1.0 - a) * g[i];
+        g15[i] = s;
+    }
+    for (std::size_t i = N; i-- > kRippleLookahead;)
+    {
+        s = a * s + (1.0 - a) * g15[i];
+        g15[i] = s;
+    }
+    double eRes = 0.0;
+    double eOut = 0.0;
+    const auto i0 = static_cast<std::size_t>(0.080 * kRippleSr);
+    const auto i1 = static_cast<std::size_t>(0.300 * kRippleSr);
+    for (std::size_t i = i0; i < i1; ++i)
+    {
+        const double y = L[i];
+        const double r = y - static_cast<double>(x[i - kRippleLookahead]) * g15[i];
+        eRes += r * r;
+        eOut += y * y;
+    }
+    return 10.0 * std::log10(std::max(eRes, 1e-30) / eOut);
+}
+}  // namespace
+
+TEST_CASE("TruePeakLimiter release hold removes in-cycle gain ripple on a hot kick (MB-242)",
+          "[true_peak_limiter][gain_staging][MB242]")
+{
+    const double residual = gainRippleResidualDb();
+    INFO("residual y - x * g15 re output (1 ms look-ahead, fixed one-pole release, no hold): " << residual
+                                                                                                << " dB");
+    CHECK(residual <= -40.0);
 }

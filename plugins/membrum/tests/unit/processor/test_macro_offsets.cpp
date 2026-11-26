@@ -341,7 +341,9 @@ int32 versionOf(const std::vector<char>& bytes)
 
 // A version-5 kit blob in the current layout: fix plan T4.7 appended sound slot
 // 59 (Kettle) to version 6, so 8 zero bytes (Kettle 0, what a version-5 pad
-// plays) go after each pad's 59 slots; the version is patched to the current one.
+// plays) go after each pad's 59 slots, and fix plan T4.36 appended slot 60
+// (Body Trim), here 0 dB (its neutral norm), so no migration runs; the
+// version is patched to the current one.
 std::vector<char> v5AsCurrentLayout(const std::vector<char>& v5)
 {
     constexpr std::ptrdiff_t kHeader = 12;
@@ -354,6 +356,10 @@ std::vector<char> v5AsCurrentLayout(const std::vector<char>& v5)
         const auto pad = v5.begin() + kHeader + p * kPadBytes;
         out.insert(out.end(), pad, pad + kSlotBytes);
         out.insert(out.end(), 8, '\0');  // slot 59: Kettle 0
+        const double trim = static_cast<double>(Membrum::kBodyTrimNeutralNorm);
+        char trimBytes[sizeof(trim)];
+        std::memcpy(trimBytes, &trim, sizeof(trim));  // little-endian host
+        out.insert(out.end(), trimBytes, trimBytes + sizeof(trim));  // slot 60: 0 dB
         out.insert(out.end(), pad + kSlotBytes, pad + kPadBytes);
     }
     out.insert(out.end(), v5.begin() + kHeader + Membrum::kNumPads * kPadBytes, v5.end());
@@ -413,6 +419,16 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // the kick's peak rose 0.05 % (worst metric error 5.3e-4), rms 0.007 %, total
 // variation 0.02 %, checkpoints moved by up to 1.6e-4. The snare stayed within
 // tolerance (worst metric error under 2e-5) and was not re-captured.
+// Re-captured after fix plan T4.25 (MB-218, user rulings 2026-11-25 and
+// 2026-11-26): strike normalisation is now a ceiling against a per-body,
+// per-exciter reference strike, so each pad's configuration moves its level.
+// The kick's rms fell 12.4 % (0.0270 -> 0.0236, peak -1.2 dB, worst metric
+// error 0.131) and the snare's 28.2 % (0.0110 -> 0.0079, peak -1.8 dB, worst
+// metric error 0.293); checkpoints moved by up to 0.012 and 0.008.
+// Back to the capture before T4.25 after fix plan T4.36 (MB-284): a state saved
+// before the strike ceiling loads with each pad's Body Trim set to
+// -20 log10 of its T4.25 level factor (measured at 48 kHz, this fixture's
+// rate), so both pads play their pre-ceiling sound again.
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
@@ -451,7 +467,11 @@ std::vector<float> renderLoaded(const std::vector<char>& state, int16 note)
     auto proc = makeProcessor();
     REQUIRE(setStateBytes(*proc, state) == kResultOk);
     processBlock(*proc, nullptr, nullptr);
-    auto out = renderHit(*proc, note, 0.8f, 48000);
+    // T4.26: the output is delayed by the bus limiter's look-ahead, reported
+    // as latency; the fingerprint is of the hit itself, so the delay is removed.
+    const auto latency = static_cast<int>(proc->getLatencySamples());
+    auto out = renderHit(*proc, note, 0.8f, 48000 + latency);
+    out.erase(out.begin(), out.begin() + latency);
     shutdown(*proc);
     return out;
 }
@@ -517,16 +537,16 @@ TEST_CASE("Macro offsets: a version-5 state loads with its macro positions and i
         CHECK(cmp.withinTolerance());
     }
 
-    // Written as version 6, and byte-idempotent from there.
+    // Written as version 7, and byte-idempotent from there.
     const auto saved = stateBytes(*proc);
-    CHECK(versionOf(saved) == 6);
+    CHECK(versionOf(saved) == 7);
     auto again = makeProcessor();
     REQUIRE(setStateBytes(*again, saved) == kResultOk);
     processBlock(*again, nullptr, nullptr);
     CHECK(stateBytes(*again) == saved);
 
     // Versions no release wrote are rejected and leave the state untouched.
-    for (const int32 bad : {3, 4, 7})
+    for (const int32 bad : {3, 4, 8})
     {
         CAPTURE(bad);
         auto blob = saved;
@@ -551,9 +571,9 @@ TEST_CASE("Macro offsets: a version-5 pad preset loads unchanged but for its bod
     MemoryStream written;
     REQUIRE(Membrum::State::writePadPresetBlob(&written, src) == kResultOk);
     std::vector<char> bytes(written.getData(), written.getData() + written.getSize());
-    CHECK(versionOf(bytes) == 6);
+    CHECK(versionOf(bytes) == 7);
 
-    for (const int32 v : {5, 6})
+    for (const int32 v : {5, 6, 7})
     {
         CAPTURE(v);
         setVersion(bytes, v);
@@ -564,16 +584,25 @@ TEST_CASE("Macro offsets: a version-5 pad preset loads unchanged but for its bod
         REQUIRE(Membrum::State::readPadPresetBlob(&in, got) == kResultOk);
         CHECK(got.exciterType == src.exciterType);
         CHECK(got.bodyModel == src.bodyModel);
-        if (v == 6)
+        if (v == 7)
         {
             CHECK(got.sound == src.sound);
+            continue;
+        }
+        // Fix plan T4.36: versions 5 and 6 were saved before the strike
+        // ceiling; slot 60 (Body Trim, not in their layout) gets the migrated
+        // trim, pinned in test_body_trim.cpp.
+        auto rest = got.sound;
+        rest[60] = src.sound[60];
+        if (v == 6)
+        {
+            CHECK(rest == src.sound);
             continue;
         }
         // Fix plan T1.23: version 5 stored body damping as absolute values
         // (b1 = 0.2 + n * 49.8 s^-1, b3 = n * 1e-3 s); the read path
         // re-encodes slots 42 / 43 relative to the pad's derived law. Every
         // other slot reads unchanged.
-        auto rest = got.sound;
         rest[42] = src.sound[42];
         rest[43] = src.sound[43];
         CHECK(rest == src.sound);
@@ -584,7 +613,7 @@ TEST_CASE("Macro offsets: a version-5 pad preset loads unchanged but for its bod
         CHECK(got.sound[42] == static_cast<double>(want.b1));
         CHECK(got.sound[43] == static_cast<double>(want.b3));
     }
-    for (const int32 v : {3, 4, 7})
+    for (const int32 v : {3, 4, 8})
     {
         CAPTURE(v);
         setVersion(bytes, v);

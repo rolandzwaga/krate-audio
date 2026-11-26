@@ -5,10 +5,10 @@
 // plan T1.22), FR-084 (bit-exact round-trip of state blobs including macros),
 // and session-scoped param exclusion (kUiModeId never in IBStream).
 //
-// Writers write kCurrentStateVersion (6). Readers accept it and every version
+// Writers write kCurrentStateVersion (7). Readers accept it and every version
 // a released build wrote: 1 (v0.9.0, v0.9.1), 2 (v0.10.1, v0.10.2) and 5
-// (v0.12.0 - v0.12.5), each mapped into the current layout (fix plan T1.22,
-// T2.8). The version-5 migration is pinned in test_macro_offsets.cpp, the
+// (v0.12.0 - v0.12.5), and the development version 6, each mapped into the
+// current layout (fix plan T1.22, T2.8, T4.36). The version-5 migration is pinned in test_macro_offsets.cpp, the
 // codec-level version 1 / 2 read paths in test_state_codec.cpp.
 // ==============================================================================
 
@@ -115,13 +115,13 @@ std::filesystem::path goldenDir()
 } // namespace
 
 // ==============================================================================
-// kCurrentStateVersion sanity check (6 since fix plan T1.22).
+// kCurrentStateVersion sanity check (7 since fix plan T4.36).
 // ==============================================================================
 
-TEST_CASE("State (FR-080): kCurrentStateVersion is 6",
+TEST_CASE("State (FR-080): kCurrentStateVersion is 7",
           "[phase6_state][state_v6][state]")
 {
-    STATIC_REQUIRE(Membrum::kCurrentStateVersion == 6);
+    STATIC_REQUIRE(Membrum::kCurrentStateVersion == 7);
 }
 
 // ==============================================================================
@@ -210,11 +210,11 @@ TEST_CASE("State (FR-084): blob wraps macros + sound slots + master gain, no ove
     REQUIRE(fx.processor.getState(&stream) == kResultOk);
     auto bytes = readAllBytes(stream);
 
-    // Layout (see state_codec.h, fix plan T4.7 update):
-    //   12 (header) + 32 * 490 (per-pad block: 4 exc + 4 body + 60*8 sound + 2 routing)
+    // Layout (see state_codec.h, fix plan T4.36 update):
+    //   12 (header) + 32 * 498 (per-pad block: 4 exc + 4 body + 61*8 sound + 2 routing)
     //   + 4 (selPad) + 32 (4 globals) + 256 (32 coupling amounts)
-    //   + 1280 (160 macros) + 8 (master gain) = 17272 bytes.
-    CHECK(bytes.size() == 17272u);
+    //   + 1280 (160 macros) + 8 (master gain) = 17528 bytes.
+    CHECK(bytes.size() == 17528u);
 
     // Version field is the first 4 bytes and must equal kCurrentStateVersion.
     int32 version = 0;
@@ -333,9 +333,9 @@ TEST_CASE("State (FR-082): session-scoped params are not on the wire",
     REQUIRE(fx.processor.getState(&stream) == kResultOk);
     auto bytes = readAllBytes(stream);
 
-    // Expected size: 17272 bytes (see FR-084 test, fix plan T4.7 update). If
+    // Expected size: 17528 bytes (see FR-084 test, fix plan T4.36 update). If
     // kUiModeId had leaked into the processor blob it would add 4 bytes.
-    CHECK(bytes.size() == 17272u);
+    CHECK(bytes.size() == 17528u);
 }
 
 // ==============================================================================

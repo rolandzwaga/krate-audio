@@ -178,7 +178,11 @@ TEST_CASE("FMImpulse strike: voice peak follows velocity on bell pads",
             const float norm = m.peak / (level * v);
             INFO(pr.kit << " note " << pr.note << " velocity " << k << "/127: peak "
                         << db(m.peak) << " dBFS, normalised " << norm);
-            CHECK(norm <= 0.56f);
+            // T4.25 (user ruling 2026-11-26): the body budget is the strike
+            // ceiling, kBodyHeadroom x kStrikeCeiling (0.8), with the same
+            // 1.12 tolerance (was 0.56 = kBodyHeadroom x 1.12).
+            CHECK(norm <= Membrum::DrumVoice::kBodyHeadroom *
+                              Membrum::DrumVoice::kStrikeCeiling * 1.12f);
             if (prevPeak >= 0.0f)
             {
                 INFO("previous velocity " << prevK << "/127 peaked at " << db(prevPeak) << " dBFS");

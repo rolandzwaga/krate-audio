@@ -34,9 +34,9 @@ TEST_CASE("Phase 6 global parameter IDs are allocated correctly", "[phase6_param
         STATIC_REQUIRE(kPhase6GlobalCount == 2);
     }
 
-    SECTION("kCurrentStateVersion pinned at 6 (macros as offsets, T1.22)")
+    SECTION("kCurrentStateVersion pinned at 7 (Body Trim after the strike ceiling, T4.36)")
     {
-        STATIC_REQUIRE(kCurrentStateVersion == 6);
+        STATIC_REQUIRE(kCurrentStateVersion == 7);
     }
 }
 

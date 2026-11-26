@@ -88,7 +88,10 @@ const char* bodyName(BodyModelType b)
 TEST_CASE("Friction pads: voice peak rises with velocity and stays under the body budget",
           "[friction_exciter][velocity][gain_staging]")
 {
-    constexpr float kBudget = DrumVoice::kBodyHeadroom * 1.12f; // 0.56
+    // T4.25 (user ruling 2026-11-26): the body budget is the strike ceiling,
+    // kBodyHeadroom x kStrikeCeiling, with the same 1.12 tolerance (was 0.56).
+    constexpr float kBudget =
+        DrumVoice::kBodyHeadroom * DrumVoice::kStrikeCeiling * 1.12f; // 0.896
     constexpr std::array<float, 6> kVel{0.1f, 0.2f, 0.3f, 0.5f, 0.7f, 1.0f};
 
     for (const BodyModelType body :

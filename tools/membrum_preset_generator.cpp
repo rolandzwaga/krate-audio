@@ -41,10 +41,11 @@
 // ==============================================================================
 
 constexpr int kNumPads           = 32;
-constexpr int kVersion           = 6;  // T1.22: 59-slot sound array; sound fields are base values the macros offset.
+constexpr int kVersion           = 7;  // T1.22: version 6, 59-slot sound array; sound fields are base values the macros offset.
                                        // T1.23: body damping b1 / b3 relative to the derived law (same version 6)
                                        // T4.7: slot 59 Kettle appended (same version 6, 60 slots)
-constexpr int kSoundSlotsPerPad  = 60;
+                                       // T4.36: version 7, slot 60 Body Trim appended (61 slots)
+constexpr int kSoundSlotsPerPad  = 61;
 
 // kProcessorUID(0x4D656D62, 0x72756D50, 0x726F6331, 0x00000136)
 const char kClassIdAscii[33] = "4D656D6272756D50726F633100000136";
@@ -132,6 +133,11 @@ struct Pad {
     // Fix plan T4.7: Membrane radiation damping amount (0 = the plain damping
     // law; every factory kit keeps 0). Serialized at sound[59].
     double kettle              = 0.0;
+    // Fix plan T4.36 (MB-284): Body Trim in dB (-30..+30), the gain on the
+    // body path after the strike ceiling (T4.25). 0 dB = the ceiling level;
+    // every factory kit keeps 0 until T5.14 restores factory levels through
+    // it. Serialized at sound[60] as its norm (Membrum::bodyTrimNormFromDb).
+    double bodyTrimDb          = 0.0;
     // Phase 7 attack click transient (raised-cosine filtered-noise burst).
     double clickLayerMix        = 0.5;
     double clickLayerContactMs  = 0.3;
@@ -470,6 +476,8 @@ void writePadToBuffer(std::vector<std::uint8_t>& buf, const Pad& p) {
         p.wireCoupling,
         // [59] fix plan T4.7: Kettle (Membrane radiation damping amount).
         p.kettle,
+        // [60] fix plan T4.36: Body Trim (norm of -30..+30 dB).
+        static_cast<double>(Membrum::bodyTrimNormFromDb(static_cast<float>(p.bodyTrimDb))),
     };
     for (double v : sound)
         writeF64(buf, v);

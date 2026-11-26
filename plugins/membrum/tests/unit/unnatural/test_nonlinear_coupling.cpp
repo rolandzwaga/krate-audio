@@ -388,9 +388,11 @@ TEST_CASE("UnnaturalZone NonlinearCoupling -- brightening is delayed after onset
 // T4.15 (MB-234, MB-061) -- the stage changes timbre, not level. Before the
 // fix the small-signal gain was 1 + amount*(drive - 1): an in-phase expander
 // (+5.2 / +4.3 dB on a Plate, +6.0 dB on a membrane at amount 1, v 1) that
-// barely moved the spectrum. The voice setup is renderVoice's in
+// barely moved the spectrum. The voice setup was renderVoice's in
 // test_coupling_no_homogenization.cpp (Impulse, material 0.6, size 0.5,
-// decay 0.8, strike 0.33, level 0.2), rendered at 48 kHz in 256-sample blocks.
+// decay 0.8, strike 0.33, level 0.2); since T4.25 it is the strike ceiling's
+// reference configuration (see renderCouplingVoice), Impulse, level 0.2,
+// rendered at 48 kHz in 256-sample blocks.
 // ==============================================================================
 
 namespace {
@@ -404,10 +406,16 @@ std::vector<float> renderCouplingVoice(Membrum::BodyModelType body, float amount
     voice.prepare(kLevelSr);
     voice.setBodyModel(body);
     voice.setExciterType(Membrum::ExciterType::Impulse);
-    voice.setMaterial(0.6f);
+    // T4.25 (user ruling 2026-11-26): the strike ceiling's reference
+    // configuration (DrumVoice kRef*: Material 0.5, Size 0.5, Decay 0.3,
+    // Strike Position 0.3, Air Loading 0.6, derived damping), where the body's
+    // level factor is 1, so the case reads the coupling stage alone (was
+    // Material 0.6, Decay 0.8, Strike Position 0.33, Air Loading 0).
+    voice.setMaterial(0.5f);
     voice.setSize(0.5f);
-    voice.setDecay(0.8f);
-    voice.setStrikePosition(0.33f);
+    voice.setDecay(0.3f);
+    voice.setStrikePosition(0.3f);
+    voice.setAirLoading(0.6f);
     voice.setLevel(0.2f);
     voice.unnaturalZone().nonlinearCoupling.setAmount(amount);
     voice.noteOn(1.0f);

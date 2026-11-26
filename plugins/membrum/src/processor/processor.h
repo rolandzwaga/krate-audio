@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <vector>
 
 // Forward-declare DataExchangeHandler so processor.h stays cheap to include.
 namespace Steinberg::Vst { class DataExchangeHandler; }
@@ -66,6 +67,11 @@ public:
     Steinberg::tresult PLUGIN_API setupProcessing(Steinberg::Vst::ProcessSetup& setup) override;
     Steinberg::tresult PLUGIN_API setActive(Steinberg::TBool state) override;
     Steinberg::tresult PLUGIN_API setProcessing(Steinberg::TBool state) override;
+
+    /// T4.26 (MB-241): the main-bus limiter's look-ahead, 1 ms at the current
+    /// rate (setupProcessing). Every output bus is delayed by it: the main bus
+    /// in the limiter, the aux buses by their own delay lines.
+    Steinberg::uint32 PLUGIN_API getLatencySamples() override;
 
     // Voices ring for up to about 35 s (decay clamp 5 s) and the coupling
     // resonators ring after them, so no finite tail is right. Idle detection is
@@ -310,6 +316,48 @@ private:
     /// inactive) only.
     bool padsDirty_ = false;
 
+    // ---- Fix plan T4.36 (MB-284): Body Trim migration ----
+    // A state saved before the strike ceiling (State::KitSnapshot::
+    // savedBeforeCeiling) gets, per pad, the trim that keeps its old body
+    // level, measured at the host's sample rate (user ruling 2026-11-26): in
+    // the load call when setupProcessing has given the rate, else at the next
+    // setupProcessing. Never on the audio thread, never again after a rate
+    // change. The trims go to the controller as "BodyTrimMigrated".
+
+    /// Pads waiting for the host rate. Lifecycle calls only, under
+    /// lifecycleMutex_.
+    struct BodyTrimMigrationPending
+    {
+        std::array<PadConfig, kNumPads> played{};  ///< what each pad plays
+        std::uint32_t mask = 0;                    ///< bit p: pad p waits
+        std::uint64_t key = 0;                     ///< State::bodyTrimMigrationKey of the newest such load
+    };
+    /// Migrated trims for the controller (mask 0: nothing to send).
+    struct BodyTrimReport
+    {
+        std::uint64_t key = 0;
+        std::uint32_t mask = 0;
+        std::array<double, kNumPads> trims{};
+    };
+    std::unique_ptr<BodyTrimMigrationPending> trimMigration_;
+    /// setupProcessing has given the host rate (sampleRate_). Under
+    /// lifecycleMutex_.
+    bool rateKnown_ = false;
+
+    /// A parsed kit: clears every pending pad, and for a kit saved before the
+    /// ceiling writes each pad's migrated trim into `kit` (rate known) or
+    /// leaves every pad pending. Under lifecycleMutex_.
+    [[nodiscard]] BodyTrimReport migrateKitBodyTrims(State::KitSnapshot& kit);
+    /// The same for one pad preset loaded onto `pad`.
+    [[nodiscard]] BodyTrimReport migratePadPresetBodyTrim(int pad, State::PadPresetSnapshot& preset);
+    /// Measures every pending pad at sampleRate_ and writes its trim into the
+    /// pad config (setupProcessing; processing is stopped). Under
+    /// lifecycleMutex_.
+    [[nodiscard]] BodyTrimReport resolvePendingBodyTrims();
+    /// Sends "BodyTrimMigrated" (key, mask, 32 trims) to the controller.
+    /// Message thread, outside lifecycleMutex_.
+    void sendBodyTrimReport(const BodyTrimReport& report);
+
     // ---- Phase 5: Cross-pad coupling (sympathetic resonance) ----
     Krate::DSP::SympatheticResonance  couplingEngine_;
     Krate::DSP::DelayLine             couplingDelay_;
@@ -317,6 +365,23 @@ private:
     // summed voice + coupling output to -1 dBTP before the master gain so the
     // per-voice path can run linear (no per-voice softClip gain stage).
     Krate::DSP::TruePeakLimiter       busLimiter_;
+
+    // ---- T4.26 (MB-241): bus limiter look-ahead and aux-bus alignment ----
+    /// The limiter's look-ahead in samples, reported as latency. 1 ms at the
+    /// default 44.1 kHz until setupProcessing sets it for the host rate.
+    std::atomic<int> reportedLatency_{44};
+    /// One stereo delay line of auxDelayLength_ samples per output bus (bus 0
+    /// unused), [bus][channel][sample], sized in setupProcessing. The aux
+    /// buses never pass the limiter; this delay keeps them sample-aligned with
+    /// the main bus. Audio thread only (or a lifecycle call while stopped).
+    std::vector<float> auxDelay_;
+    std::array<int, kMaxOutputBuses> auxDelayPos_{};
+    int auxDelayLength_ = 0;
+    /// Delays one aux bus block in place by auxDelayLength_ samples.
+    void delayAuxBus(int bus, float* left, float* right, int numSamples) noexcept;
+    /// Clears every aux delay line (no reallocation).
+    void resetAuxDelays() noexcept;
+
     CouplingMatrix                    couplingMatrix_;
     std::uint32_t couplingMatrixRecomputeCount_ = 0;  ///< test-only rebuild counter
 
@@ -348,6 +413,9 @@ private:
     /// Samples until the old kit's voices have faded; then the bus limiter
     /// is reset when nothing sounds, so the new kit starts at unity gain.
     int   kitFadeRemaining_ = 0;
+    /// T4.26: samples until that reset may run, once the fade's tail has left
+    /// the limiter's look-ahead delay (-1 = no reset pending).
+    int   limiterResetRemaining_ = -1;
     /// Master gain applied to the last rendered sample. T2.10 (MB-059): a new
     /// target starts a geometric ramp of kMasterGainRampSeconds (equal dB per
     /// sample) from this value, carried across block boundaries, so the gain

@@ -219,13 +219,15 @@ const PadParamSpec kPadParamSpecs[] = {
     {.offset = kPadWireCoupling,         .name = "Wire Coupling",       .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
     // Fix plan T4.7: Kettle (offset 66). 0 = no radiation damping term.
     {.offset = kPadKettle,               .name = "Kettle",              .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
+    // Fix plan T4.36: Body Trim (offset 67), -30..+30 dB; 0.5 = 0 dB.
+    {.offset = kPadBodyTrim,             .name = "Body Trim",           .isDiscrete = false, .stepCount = 0, .defaultValue = kBodyTrimNeutralNorm },
 };
 
 constexpr int kPadParamSpecCount =
     static_cast<int>(sizeof(kPadParamSpecs) / sizeof(kPadParamSpecs[0]));
 
-static_assert(kPadParamSpecCount == kPadActiveParamCountV13,
-              "Pad param specs must match active param count (67 after Kettle)");
+static_assert(kPadParamSpecCount == kPadActiveParamCountV14,
+              "Pad param specs must match active param count (68 after Body Trim)");
 
 // Helper: convert narrow string to TChar buffer
 void narrowToTChar(const char* src, TChar* dst, int maxLen)
@@ -656,6 +658,12 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     parameters.addParameter(
         new RangeParameter(STR16("Kettle"), kKettleId, nullptr,
                            0.0, 1.0, 0.0, 0, kProxyParamFlags));
+
+    // ---- Fix plan T4.36 global proxy: Body Trim ----
+    // Normalised [0, 1] = -30..+30 dB (bodyTrimDbFromNorm), default 0.5 = 0 dB.
+    parameters.addParameter(
+        new RangeParameter(STR16("Body Trim"), kBodyTrimId, nullptr,
+                           0.0, 1.0, kBodyTrimNeutralNorm, 0, kProxyParamFlags));
 
     // ---- MB-071: Coupling Amount and macro selected-pad proxies ----
     // Title and default of each per-pad twin (kPadParamSpecs, offsets 36-41).
@@ -1839,6 +1847,12 @@ tresult PLUGIN_API Controller::notify(Steinberg::Vst::IMessage* message)
     // DataExchange fallback payload.
     if (dataExchangeReceiver_.onMessage(message))
         return kResultOk;
+
+    // T4.36 (MB-284): the processor's migrated Body Trims of a load saved
+    // before the strike ceiling, measured at the host rate.
+    if (const char* id = message->getMessageID();
+        id != nullptr && std::strcmp(id, "BodyTrimMigrated") == 0)
+        return receiveBodyTrims(message) ? kResultOk : kResultFalse;
 
     return EditControllerEx1::notify(message);
 }

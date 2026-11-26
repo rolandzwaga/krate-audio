@@ -339,73 +339,85 @@
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob Material at 16,286,40,40",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob Material at 12,286,40,40",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Material at 16,328,40,12",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Material at 12,328,40,12",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob Size at 76,286,40,40",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob Size at 66,286,40,40",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Size at 76,328,40,12",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Size at 66,328,40,12",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob Decay at 136,286,40,40",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob Decay at 120,286,40,40",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Decay at 136,328,40,12",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Decay at 120,328,40,12",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob StrikePosition at 196,286,40,40",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob StrikePosition at 174,286,40,40",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Strike at 196,328,40,12",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Strike at 174,328,40,12",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob Level at 256,286,40,40",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob Level at 228,286,40,40",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Level at 256,328,40,12",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Level at 228,328,40,12",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob CouplingAmount at 316,286,40,40",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob BodyTrim at 282,286,40,40",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Cpl Amt at 316,328,40,12",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Trim at 282,328,40,12",
+      "count": 1,
+      "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
+    },
+    {
+      "template": "SelectedPadAdvanced",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / ArcKnob CouplingAmount at 336,286,40,40",
+      "count": 1,
+      "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
+    },
+    {
+      "template": "SelectedPadAdvanced",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Cpl Amt at 336,328,40,12",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },

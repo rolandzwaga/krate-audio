@@ -245,6 +245,14 @@ struct KsRig
     }
 
     [[nodiscard]] std::size_t pos() const { return L.size(); }
+
+    // Where a switch applied at the next block start shows in the output:
+    // every output is delayed by the bus limiter's look-ahead, which the
+    // processor reports as latency (T4.26).
+    [[nodiscard]] std::size_t switchOutputPos() const
+    {
+        return pos() + static_cast<std::size_t>(proc->getLatencySamples());
+    }
 };
 
 float peakOf(const std::vector<float>& x, std::size_t from, std::size_t to)
@@ -339,7 +347,7 @@ TEST_CASE("Kit switch: ringing voices fade out instead of being cut", "[kit_swit
             KsRig r;
             r.hitEight();
             r.blocks(kKsSwitchBlock);
-            const std::size_t c = r.pos();
+            const std::size_t c = r.switchOutputPos();
             loadKit(*r.proc, studio, path);
             r.blocks(static_cast<int>(1.5 * kKsRate) / kKsBlock);
 
@@ -376,7 +384,7 @@ TEST_CASE("Kit switch: the coupling tail fades instead of being cut", "[kit_swit
         r.block();
         r.hitEight();
         r.blocks(kKsSwitchBlock);
-        const std::size_t c = r.pos();
+        const std::size_t c = r.switchOutputPos();
         loadKit(*r.proc, studio, path);
         r.blocks(static_cast<int>(1.5 * kKsRate) / kKsBlock);
         return c;
@@ -397,7 +405,7 @@ TEST_CASE("Kit switch: the coupling tail fades instead of being cut", "[kit_swit
             // The coupling return really rings at the switch.
             REQUIRE_FALSE(r.proc->couplingEngineForTest().isBypassed());
             REQUIRE(r.proc->couplingEngineForTest().getActiveResonatorCount() > 0);
-            const std::size_t c = r.pos();
+            const std::size_t c = r.switchOutputPos();
             loadKit(*r.proc, studio, path);
             r.blocks(static_cast<int>(1.5 * kKsRate) / kKsBlock);
             REQUIRE(r.pos() == twin.pos());
@@ -510,7 +518,7 @@ TEST_CASE("Kit switch: a master gain change at a kit load does not step", "[kit_
             r.block();
             r.hitEight();
             r.blocks(kKsSwitchBlock);
-            const std::size_t c = r.pos();
+            const std::size_t c = r.switchOutputPos();
             loadKit(*r.proc, loudBytes, path);
             r.blocks(40);
 
@@ -529,7 +537,7 @@ TEST_CASE("Kit switch: deterministic interleavings keep the fade", "[kit_switch]
         KsRig r;
         r.events.addNoteOn(41, 1.0f, 0);   // one ringing tom
         r.blocks(20);
-        const std::size_t c = r.pos();
+        const std::size_t c = r.switchOutputPos();
         REQUIRE(sendKitMessage(*r.proc, studio) == kResultOk);
         r.blocks(40);
         checkSwitch(measureSwitch(r, c));
@@ -546,7 +554,7 @@ TEST_CASE("Kit switch: deterministic interleavings keep the fade", "[kit_switch]
         KsRig r;
         r.hitEight();
         r.blocks(kKsSwitchBlock);
-        const std::size_t c = r.pos();
+        const std::size_t c = r.switchOutputPos();
         REQUIRE(sendKitMessage(*r.proc, kitBytes(small)) == kResultOk);
         REQUIRE(sendKitMessage(*r.proc, kitBytes(big)) == kResultOk);
         r.block();
@@ -564,7 +572,7 @@ TEST_CASE("Kit switch: deterministic interleavings keep the fade", "[kit_switch]
         r.hitEight();
         r.blocks(kKsSwitchBlock);
         REQUIRE(r.proc->voicePoolForTest().getActiveVoiceCount() == 8);
-        const std::size_t c = r.pos();
+        const std::size_t c = r.switchOutputPos();
         REQUIRE(sendKitMessage(*r.proc, studio) == kResultOk);
         r.blocks(40);
         checkSwitch(measureSwitch(r, c));

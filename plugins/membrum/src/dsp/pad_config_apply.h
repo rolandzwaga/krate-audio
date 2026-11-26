@@ -67,6 +67,8 @@ inline void applyPadConfigToVoice(DrumVoice& v, const PadConfig& cfg) noexcept
     v.setModeScatter(cfg.modeScatter);
     // Fix plan T4.7: Membrane radiation damping keyed by mode order.
     v.setKettle(cfg.kettle);
+    // Fix plan T4.36: Body Trim, after the strike ceiling.
+    v.setBodyTrimDb(bodyTrimDbFromNorm(cfg.bodyTrim));
     // Phase 8D: head <-> shell coupling.
     v.setCouplingStrength(cfg.couplingStrength);
     v.setSecondaryEnabled(cfg.secondaryEnabled);

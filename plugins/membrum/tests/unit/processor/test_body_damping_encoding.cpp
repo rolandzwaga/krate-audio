@@ -132,20 +132,26 @@ struct Rig
         block();
     }
 
-    /// One hit at block start, `seconds` of mono (L + R) / 2.
+    /// One hit at block start, `seconds` of mono (L + R) / 2. T4.26: the
+    /// output is delayed by the bus limiter's look-ahead (reported latency);
+    /// that much more is rendered and dropped, so the buffer starts at the hit.
     std::vector<float> hit(int note, float velocity, double seconds)
     {
         events.addNoteOn(static_cast<int16>(note), velocity, 0);
         const int blocks = static_cast<int>(std::ceil(seconds * kSR / kBS));
+        const auto length = static_cast<std::size_t>(blocks * kBS);
+        const auto latency = static_cast<std::size_t>(proc->getLatencySamples());
         std::vector<float> mono;
-        mono.reserve(static_cast<std::size_t>(blocks * kBS));
-        for (int b = 0; b < blocks; ++b)
+        mono.reserve(length + latency + static_cast<std::size_t>(kBS));
+        while (mono.size() < length + latency)
         {
             block();
             for (int i = 0; i < kBS; ++i)
                 mono.push_back(0.5f * (left[static_cast<std::size_t>(i)] +
                                        right[static_cast<std::size_t>(i)]));
         }
+        mono.erase(mono.begin(), mono.begin() + static_cast<std::ptrdiff_t>(latency));
+        mono.resize(length);
         return mono;
     }
 };
@@ -672,6 +678,11 @@ TEST_CASE("Body damping: a version-5 state and pad preset keep the damping law t
             const auto pad = bytes.begin() + kHeader + p * kPadBytes;
             patched.insert(patched.end(), pad, pad + kSlotBytes);
             patched.insert(patched.end(), 8, '\0');  // slot 59: Kettle 0
+            // Slot 60 (fix plan T4.36): Body Trim 0 dB, its neutral norm.
+            const double trim = static_cast<double>(Membrum::kBodyTrimNeutralNorm);
+            char trimBytes[sizeof(trim)];
+            std::memcpy(trimBytes, &trim, sizeof(trim));  // little-endian host
+            patched.insert(patched.end(), trimBytes, trimBytes + sizeof(trim));
             patched.insert(patched.end(), pad + kSlotBytes, pad + kPadBytes);
         }
         patched.insert(patched.end(), bytes.begin() + kHeader + Membrum::kNumPads * kPadBytes,

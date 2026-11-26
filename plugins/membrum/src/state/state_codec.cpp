@@ -5,15 +5,19 @@
 #include "state/state_codec.h"
 
 #include "dsp/bodies/body_damping_encoding.h"
+#include "dsp/drum_voice.h"
 #include "dsp/macro_offsets.h"
+#include "dsp/pad_config_apply.h"
 
 #include "base/source/fstreamer.h"
 
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/scoped_denormal_mode.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <type_traits>
 
 namespace Membrum::State {
@@ -64,6 +68,10 @@ void writeT(IBStreamer& s, const T& src) noexcept
 /// The released version whose kit fields hold what a pad played.
 constexpr int32 kBakedMacroBlobVersion = 5;
 
+/// The development version before the strike ceiling (fix plan T1.22 to
+/// T4.7): macros as offsets, body damping relative, no Body Trim slot.
+constexpr int32 kPreCeilingBlobVersion = 6;
+
 /// One pad's sound slots (the same layout in kit and pad-preset blobs).
 using SoundSlots = decltype(PadSnapshot::sound);
 static_assert(std::is_same_v<SoundSlots, decltype(PadPresetSnapshot::sound)>,
@@ -73,9 +81,19 @@ static_assert(std::is_same_v<SoundSlots, decltype(PadPresetSnapshot::sound)>,
 /// T4.7 appended slot 59 (Kettle).
 constexpr std::size_t kV5SoundSlots = 59;
 
+/// Sound slots a version-6 blob carries: the current layout before fix plan
+/// T4.36 appended slot 60 (Body Trim).
+constexpr std::size_t kV6SoundSlots = 60;
+
+/// Fix plan T4.36: the Body Trim slot.
+constexpr std::size_t kBodyTrimSlot = 60;
+static_assert(kBodyTrimSlot + 1 == std::tuple_size_v<SoundSlots>,
+              "Body Trim is the last sound slot");
+
 /// Sound slots per pad that a kit blob of `version` carries, or 0 for a version
-/// no release wrote (rejected). Released builds wrote 1 (v0.9.0, v0.9.1), 2
-/// (v0.10.1, v0.10.2) and 5 (v0.12.0 - v0.12.5); fix plan T2.8.
+/// no build wrote (rejected). Released builds wrote 1 (v0.9.0, v0.9.1), 2
+/// (v0.10.1, v0.10.2) and 5 (v0.12.0 - v0.12.5), fix plan T2.8; development
+/// builds wrote 6 before the strike ceiling, fix plan T4.36.
 [[nodiscard]] std::size_t kitSoundSlots(int32 version) noexcept
 {
     switch (version)
@@ -83,6 +101,7 @@ constexpr std::size_t kV5SoundSlots = 59;
     case 1:                      return 52;  // through the Phase 8F enabled flag
     case 2:                      return 56;  // + the Phase 10 pitch-envelope knee
     case kBakedMacroBlobVersion: return kV5SoundSlots;  // + pan, wire gain, wire coupling
+    case kPreCeilingBlobVersion: return kV6SoundSlots;  // + Kettle
     case kBlobVersion:           return std::tuple_size_v<SoundSlots>;
     default:                     return 0;
     }
@@ -97,6 +116,7 @@ constexpr std::size_t kV5SoundSlots = 59;
     case 1:                      return 51;
     case 2:                      return 56;
     case kBakedMacroBlobVersion: return kV5SoundSlots;
+    case kPreCeilingBlobVersion: return kV6SoundSlots;
     case kPadBlobVersion:        return std::tuple_size_v<SoundSlots>;
     default:                     return 0;
     }
@@ -107,8 +127,8 @@ constexpr std::size_t kV5SoundSlots = 59;
 /// neutral value of each field added since version 1.
 void fillUnstoredSlots(SoundSlots& sound, std::size_t stored) noexcept
 {
-    // Slots 51-59 by index - 51.
-    constexpr std::array<double, 9> kAddedSlots{
+    // Slots 51-60 by index - 51.
+    constexpr std::array<double, 10> kAddedSlots{
         1.0,  // 51 enabled (a version-1 pad preset did not carry it)
         0.0,  // 52 pitch-envelope knee off: one segment, as before Phase 10
         0.5,  // 53 mid pitch (unused with the knee off)
@@ -118,6 +138,9 @@ void fillUnstoredSlots(SoundSlots& sound, std::size_t stored) noexcept
         1.0,  // 57 noiseLayerGain: no multiplier existed
         0.0,  // 58 wireCoupling 0: independent buzz (legacy)
         0.0,  // 59 kettle 0: the plain damping law (fix plan T4.7)
+        // 60 Body Trim 0 dB (fix plan T4.36); a blob saved before the strike
+        // ceiling then gets its migrated trim (BodyTrimMigration).
+        static_cast<double>(kBodyTrimNeutralNorm),
     };
     static_assert(51 + kAddedSlots.size() == std::tuple_size_v<SoundSlots>,
                   "every slot added after version 1 has its old-build value");
@@ -318,6 +341,8 @@ PadSnapshot toPadSnapshot(const PadConfig& cfg) noexcept
     snap.sound[58] = static_cast<double>(cfg.wireCoupling);
     // Fix plan T4.7: Membrane radiation damping amount (offset 66).
     snap.sound[59] = static_cast<double>(cfg.kettle);
+    // Fix plan T4.36: Body Trim (offset 67).
+    snap.sound[60] = static_cast<double>(cfg.bodyTrim);
 
     snap.chokeGroup     = cfg.chokeGroup;
     snap.outputBus      = cfg.outputBus;
@@ -407,6 +432,8 @@ void applyPadSnapshot(const PadSnapshot& snap, PadConfig& cfg) noexcept
     cfg.wireCoupling          = std::clamp(static_cast<float>(snap.sound[58]), 0.0f, 1.0f);
     // Fix plan T4.7: Membrane radiation damping amount.
     cfg.kettle                = unitSlot(snap.sound[59]);
+    // Fix plan T4.36: Body Trim.
+    cfg.bodyTrim              = unitSlot(snap.sound[60]);
 
     cfg.chokeGroup      =(snap.chokeGroup > 8U) ? std::uint8_t{0} : snap.chokeGroup;
     cfg.outputBus       = (snap.outputBus > 15U) ? std::uint8_t{0} : snap.outputBus;
@@ -429,7 +456,7 @@ PadPresetSnapshot toPadPresetSnapshot(const PadConfig& cfg) noexcept
     // flag, so loading a preset onto a pad never silently flips its
     // enable state.
     const PadSnapshot full = toPadSnapshot(cfg);
-    // PadPresetSnapshot::sound mirrors PadSnapshot::sound exactly (both 60
+    // PadPresetSnapshot::sound mirrors PadSnapshot::sound exactly (both 61
     // slots); indices 28-29 (choke/bus float64 mirrors), 51 (kit-level
     // enabled flag) and 56 (pan -- positioning, not sound character) are
     // written but ignored on load -- see applyPadPresetSnapshot below.
@@ -492,6 +519,9 @@ void applyPadPresetSnapshot(const PadPresetSnapshot& snap, PadConfig& cfg) noexc
     cfg.wireCoupling         = std::clamp(static_cast<float>(snap.sound[58]), 0.0f, 1.0f);
     // Fix plan T4.7: Kettle is sound character; a pad preset carries it.
     cfg.kettle               = unitSlot(snap.sound[59]);
+    // Fix plan T4.36: Body Trim belongs to the pad's sound (its body level);
+    // a pad preset carries it.
+    cfg.bodyTrim             = unitSlot(snap.sound[60]);
     // Phase 8A: body damping b1 / b3, relative to the derived law (fix plan
     // T1.23; a version-5 preset's absolute values were mapped by
     // readPadPresetBlob).
@@ -515,6 +545,92 @@ void applyPadPresetSnapshot(const PadPresetSnapshot& snap, PadConfig& cfg) noexc
     cfg.tsPitchEnvMidPitch    = std::clamp(static_cast<float>(snap.sound[53]), 0.0f, 1.0f);
     cfg.tsPitchEnvMidFraction = std::clamp(static_cast<float>(snap.sound[54]), 0.0f, 1.0f);
     cfg.tsPitchEnvCurve2      = std::clamp(static_cast<float>(snap.sound[55]), 0.0f, 1.0f);
+}
+
+// ============================================================================
+// Body Trim migration (fix plan T4.36, MB-284)
+// ============================================================================
+
+PadConfig bodyTrimMigrationConfig(const PadSnapshot& pad) noexcept
+{
+    PadConfig stored;
+    applyPadSnapshot(pad, stored);
+    return applyMacroOffsets(stored);
+}
+
+PadConfig bodyTrimMigrationConfig(const PadPresetSnapshot& pad) noexcept
+{
+    PadConfig played;
+    applyPadPresetSnapshot(pad, played);
+    return played;
+}
+
+namespace {
+
+/// FNV-1a 64 over `size` bytes, continuing from `hash`.
+[[nodiscard]] std::uint64_t fnv1a(std::uint64_t hash, const void* data, std::size_t size) noexcept
+{
+    const auto* bytes = static_cast<const unsigned char*>(data);
+    for (std::size_t i = 0; i < size; ++i)
+    {
+        hash ^= bytes[i];
+        hash *= 0x100000001B3ULL;
+    }
+    return hash;
+}
+
+constexpr std::uint64_t kFnvOffsetBasis = 0xCBF29CE484222325ULL;
+
+[[nodiscard]] std::uint64_t hashPadSound(std::uint64_t hash, ExciterType exciter,
+                                         BodyModelType body, const SoundSlots& sound) noexcept
+{
+    const auto e = static_cast<std::int32_t>(exciter);
+    const auto b = static_cast<std::int32_t>(body);
+    hash = fnv1a(hash, &e, sizeof(e));
+    hash = fnv1a(hash, &b, sizeof(b));
+    return fnv1a(hash, sound.data(), sizeof(double) * sound.size());
+}
+
+} // namespace
+
+std::uint64_t bodyTrimMigrationKey(const KitSnapshot& kit) noexcept
+{
+    std::uint64_t hash = kFnvOffsetBasis;
+    for (const auto& pad : kit.pads)
+    {
+        hash = hashPadSound(hash, pad.exciterType, pad.bodyModel, pad.sound);
+        hash = fnv1a(hash, pad.macros.data(), sizeof(double) * pad.macros.size());
+    }
+    return hash;
+}
+
+std::uint64_t bodyTrimMigrationKey(const PadPresetSnapshot& pad) noexcept
+{
+    return hashPadSound(kFnvOffsetBasis, pad.exciterType, pad.bodyModel, pad.sound);
+}
+
+BodyTrimMigration::BodyTrimMigration(double sampleRate)
+    : probe_(std::make_unique<DrumVoice>())
+{
+    probe_->prepare(sampleRate, 0u);
+}
+
+BodyTrimMigration::~BodyTrimMigration() = default;
+
+double BodyTrimMigration::trimNormFor(const PadConfig& played) noexcept
+{
+    const Krate::DSP::ScopedDenormalMode denormalGuard;
+    probe_->resetForStrikeProbe();
+    PadConfig cfg = played;
+    cfg.bodyTrim = kBodyTrimNeutralNorm;
+    applyPadConfigToVoice(*probe_, cfg);
+    probe_->invalidateStrikeNormCache();
+    probe_->noteOn(1.0f);
+    const float factor = probe_->lastStrikeLevelFactor();
+    probe_->resetForKitSwitch();
+    if (factor == 1.0f || !(factor > 0.0f))
+        return static_cast<double>(kBodyTrimNeutralNorm);
+    return static_cast<double>(bodyTrimNormFromDb(-20.0f * std::log10(factor)));
 }
 
 // ============================================================================
@@ -591,10 +707,13 @@ tresult readKitBlobInto(IBStream* stream, KitSnapshot& kit)
     const std::size_t storedSlots = kitSoundSlots(version);
     if (storedSlots == 0)
         return kResultFalse;
-    // Every released version before the current one: absolute body damping
-    // and macro deltas baked into the fields (the version-5 meaning, which
-    // versions 1 and 2 are mapped onto).
-    const bool released = version != kBlobVersion;
+    // Every released version (1, 2, 5): absolute body damping and macro deltas
+    // baked into the fields (the version-5 meaning, which versions 1 and 2 are
+    // mapped onto).
+    const bool released = version < kPreCeilingBlobVersion;
+    // Every version before the current one was saved before the strike
+    // ceiling (fix plan T4.36).
+    const bool beforeCeiling = version != kBlobVersion;
 
     int32 maxPoly = 8;
     int32 stealPolicy = 0;
@@ -691,6 +810,11 @@ tresult readKitBlobInto(IBStream* stream, KitSnapshot& kit)
         }
     }
 
+    // Fix plan T4.36 (MB-284): a kit saved before the strike ceiling loads its
+    // trims at 0 dB (fillUnstoredSlots); the processor measures the trim that
+    // keeps each pad's old body level at the host's rate (BodyTrimMigration).
+    kit.savedBeforeCeiling = beforeCeiling;
+
     // Optional session field: present only when the producer set hasSession.
     int32 uiMode = 0;
     if (readT(streamer, uiMode))
@@ -756,13 +880,15 @@ tresult readPadPresetBlob(IBStream* stream, PadPresetSnapshot& pad)
     int32 version = 0;
     if (!readT(streamer, version))
         return kResultFalse;
-    // A pad preset carries no macros; a released one (versions 1, 2, 5) only
-    // has its body damping slots re-encoded (below), after versions 1 and 2
-    // are mapped onto the version-5 meaning.
+    // A pad preset carries no macros; a released one (versions 1, 2, 5) has
+    // its body damping slots re-encoded (below), after versions 1 and 2 are
+    // mapped onto the version-5 meaning. Every older one (6 too) is flagged
+    // for its Body Trim migration (fix plan T4.36).
     const std::size_t storedSlots = padPresetSoundSlots(version);
     if (storedSlots == 0)
         return kResultFalse;
-    const bool released = version != kPadBlobVersion;
+    const bool released = version < kPreCeilingBlobVersion;
+    const bool beforeCeiling = version != kPadBlobVersion;
 
     // Read into a copy: a short blob leaves the caller's snapshot as it was.
     PadPresetSnapshot read = pad;
@@ -796,6 +922,9 @@ tresult readPadPresetBlob(IBStream* stream, PadPresetSnapshot& pad)
         applyPadPresetSnapshot(read, played);
         bodyDampingFromAbsolute(read.sound, played);
     }
+    // Fix plan T4.36 (MB-284): saved before the strike ceiling: the trim
+    // loads at 0 dB and the processor migrates it at the host's rate.
+    read.savedBeforeCeiling = beforeCeiling;
     pad = read;
     return kResultOk;
 }

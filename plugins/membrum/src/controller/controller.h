@@ -256,7 +256,7 @@ private:
     int selectedPadIndex_ = 0;
     // Number of rows in the selected-pad proxy table (controller.cpp,
     // kProxyMappings; a static_assert there keeps the two in step).
-    static constexpr std::size_t kSelectedPadProxyCount = 67;
+    static constexpr std::size_t kSelectedPadProxyCount = 68;
     // Pad latched at beginEdit per proxy-table row; -1 while no gesture is
     // open on that proxy.
     std::array<int, kSelectedPadProxyCount> proxyGesturePad_ = [] {
@@ -268,6 +268,27 @@ private:
     // (noiseLayerGain, the body-damping sentinel), filled by every load path
     // and read by the kit and pad preset save providers.
     std::array<ControllerState::PadParamlessFields, kNumPads> padParamless_{};
+
+    // Fix plan T4.36 (MB-284): a load saved before the strike ceiling shows
+    // the Body Trims the processor migrated at the host rate
+    // ("BodyTrimMigrated"); the controller computes none itself. The message
+    // can arrive before the load path mirrors the blob (a host's setState) or
+    // after it (a state loaded before setupProcessing), so both sides are
+    // kept and matched by State::bodyTrimMigrationKey.
+    std::uint64_t bodyTrimAwaitKey_ = 0;      ///< key of the newest such load mirrored
+    std::uint32_t bodyTrimAwaitMask_ = 0;     ///< its pads still showing 0 dB
+    std::uint64_t bodyTrimReceivedKey_ = 0;   ///< key of the newest message
+    std::uint32_t bodyTrimReceivedMask_ = 0;  ///< pads that message carries
+    std::array<double, kNumPads> bodyTrimReceived_{};
+    /// A load path mirrored a blob: `pads` (bit p = pad p) await their trims
+    /// under `key` when it was saved before the ceiling, else stop waiting.
+    void awaitBodyTrims(bool savedBeforeCeiling, std::uint64_t key, std::uint32_t pads) noexcept;
+    /// Shows the received trims of the awaited pads; true when one changed.
+    bool applyReceivedBodyTrims() noexcept;
+    /// notify("BodyTrimMigrated"): stores the processor's trims and shows
+    /// those of an awaited load. False on a malformed message.
+    bool receiveBodyTrims(Steinberg::Vst::IMessage* message);
+
     bool suppressProxyForward_ = false;  // prevent re-entrancy during pad switch
     std::array<bool, kMaxOutputBuses> busActive_ = {true}; // bus 0 always active
 

@@ -14,8 +14,16 @@
 // |out| <= ceiling exactly (the product is clamped to +/-ceiling so float
 // rounding of ceiling/tp cannot push it one ulp over). Inter-sample (true) peaks are bounded to within the
 // detector's accuracy; the -1 dBTP default ceiling leaves headroom for the
-// residual inter-sample error. The trade-off vs a look-ahead limiter is a
-// harder (instantaneous) attack, which for percussive material is acceptable.
+// residual inter-sample error. The trade-off vs a look-ahead limiter is the
+// attack: with zero look-ahead the reduction must be in place on the sample
+// that needs it, so each new rising-edge maximum leaves at exactly the ceiling
+// (clipper behaviour) and the gain steps rather than ramps. The literature
+// treats that instantaneous attack as the distortion case, heard as clicks
+// (Giannoulis, Massberg and Reiss, "Digital Dynamic Range Compressor Design -
+// A Tutorial and Analysis", JAES 60(6), 2012, sec. 1; Hamalainen, "Smoothing of
+// the Control Signal without Clipped Output in Digital Peak Limiters", DAFx-02,
+// 2002). The opt-in look-ahead below (setLookaheadSamples) ramps the gain
+// instead, at N samples of latency.
 //
 // Constitution Compliance:
 // - Principle II: Real-Time Safety (noexcept, all buffers allocated in prepare())
@@ -47,7 +55,7 @@ namespace Krate::DSP {
 class TruePeakLimiter {
 public:
     static constexpr float kDefaultCeilingDb = -1.0f;  ///< EBU R128 / streaming true-peak ceiling
-    static constexpr float kDefaultReleaseMs = 80.0f;  ///< program-dependent recovery
+    static constexpr float kDefaultReleaseMs = 80.0f;  ///< fixed one-pole release
 
     TruePeakLimiter() noexcept = default;
 

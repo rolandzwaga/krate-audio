@@ -148,8 +148,11 @@ const char* bodyName(BodyModelType b)
 TEST_CASE("Feedback exciter: voice stays under the body budget and off the clip rail on every modal body",
           "[feedback_exciter][gain_staging]")
 {
-    // kBodyHeadroom (0.5) x level (1.0) x 1.12.
-    constexpr float kPeakBar = 0.56f;
+    // kBodyHeadroom (0.5) x kStrikeCeiling (1.6) x level (1.0) x 1.12: the
+    // strike ceiling is the body budget since T4.25 (user ruling 2026-11-26;
+    // was 0.56 = kBodyHeadroom x 1.12).
+    constexpr float kPeakBar =
+        DrumVoice::kBodyHeadroom * DrumVoice::kStrikeCeiling * 1.12f; // 0.896
     const BodyModelType bodies[] = {BodyModelType::Membrane, BodyModelType::Plate,
                                     BodyModelType::Shell, BodyModelType::Bell,
                                     BodyModelType::NoiseBody};

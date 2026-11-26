@@ -192,7 +192,44 @@ enum PadParamOffset : std::uint8_t  // NOLINT(cppcoreguidelines-use-enum-class)
     // Default 0 keeps every existing pad's damping law unchanged.
     kPadKettle                = 66,
     kPadActiveParamCountV13   = 67,  // offsets 0-66 are active after Kettle
+
+    // Fix plan T4.36 (MB-284): Body Trim, a dB gain on the body path after
+    // the strike ceiling (T4.25). Default 0 dB (norm 0.5) changes nothing.
+    kPadBodyTrim              = 67,
+    kPadActiveParamCountV14   = 68,  // offsets 0-67 are active after Body Trim
 };
+
+/// Fix plan T4.36 (MB-284): Body Trim range, linear in dB on the normalised
+/// [0, 1] value: -30 dB at 0, 0 dB at kBodyTrimNeutralNorm, +30 dB at 1. The
+/// top is the make-up over the strike ceiling's level drop: the user's third
+/// T4.36 ruling (2026-11-26) widened it from +24 dB because Latin Perc pad 22
+/// (= World Metal 21) needs +24.86 dB at 96 kHz. The range stays symmetric so
+/// the neutral norm stays 0.5 and no stored value changes meaning; the bottom
+/// lets a pad the ceiling made louder (level factor up to kStrikeCeiling,
+/// +4.1 dB) keep its old level too.
+constexpr float kBodyTrimMinDb       = -30.0f;
+constexpr float kBodyTrimMaxDb       = 30.0f;
+constexpr float kBodyTrimNeutralNorm = 0.5f;
+
+/// Body Trim norm -> dB. Exactly 0 dB at the neutral norm by a branch, not by
+/// arithmetic that cancels (macOS fast-math rule, root CLAUDE.md).
+[[nodiscard]] inline float bodyTrimDbFromNorm(float norm) noexcept
+{
+    const float n = std::clamp(norm, 0.0f, 1.0f);
+    if (n == kBodyTrimNeutralNorm)
+        return 0.0f;
+    return kBodyTrimMinDb + n * (kBodyTrimMaxDb - kBodyTrimMinDb);
+}
+
+/// Body Trim dB -> norm, clamped to the range. Exactly the neutral norm at
+/// 0 dB by a branch.
+[[nodiscard]] inline float bodyTrimNormFromDb(float db) noexcept
+{
+    if (db == 0.0f)
+        return kBodyTrimNeutralNorm;
+    const float d = std::clamp(db, kBodyTrimMinDb, kBodyTrimMaxDb);
+    return (d - kBodyTrimMinDb) / (kBodyTrimMaxDb - kBodyTrimMinDb);
+}
 
 /// Normalised Mode Stretch at the physical (neutral) stretch of 1.0 on the
 /// [0.5, 2.0] range. The stored default literal (PadConfig::modeStretch,
@@ -339,6 +376,11 @@ struct PadConfig
     // default) leaves the b1 + b3 f^2 law alone; Membrane bodies only.
     float kettle               = 0.0f;
 
+    // Fix plan T4.36 (MB-284): Body Trim (norm; bodyTrimDbFromNorm), the dB
+    // gain on the body path after the strike ceiling. kBodyTrimNeutralNorm
+    // (0 dB) leaves the body at its ceiling level.
+    float bodyTrim             = kBodyTrimNeutralNorm;
+
     // Phase 8D: head <-> shell coupling. Secondary bank is disabled by
     // default so sentinel-rendered audio stays unchanged until a preset
     // or user turns it on.
@@ -420,7 +462,7 @@ struct PadConfig
     if (padIdx >= kNumPads)
         return -1;
     const int offset = relative % kPadParamStride;
-    if (offset >= kPadActiveParamCountV13)
+    if (offset >= kPadActiveParamCountV14)
         return -1;  // reserved range
     return offset;
 }
