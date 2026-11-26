@@ -23,6 +23,7 @@
 #include "processor/processor.h"
 #include "plugin_ids.h"
 #include "state/state_codec.h"
+#include "dsp/bodies/body_damping_encoding.h"
 #include "dsp/default_kit.h"
 #include "dsp/pad_config.h"
 #include "unit/state/vstpreset_chunk.h"
@@ -1581,7 +1582,7 @@ TEST_CASE("Kick→snare on multi-bus configuration",
 // we think it should be.
 // ============================================================================
 TEST_CASE("Diagnostic: dump installed Jazz Brushes snare params",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1655,22 +1656,6 @@ TEST_CASE("Recipe: JB → Tabla → JB never produces tonal output on any pad",
         f.processor.setState(blob);
     };
 
-    auto checkPhase = [&](const char* phase,
-                          const std::vector<int16>& pads)
-    {
-        for (int16 midi : pads)
-        {
-            // Each pad gets its own fresh Fixture so prior pads can't
-            // mask state. We re-do the recipe up to the current phase
-            // for each pad (slow but correct).
-            // The recipe phases are baked into the caller; here we
-            // just hit one pad per fixture.
-            (void)phase;
-            (void)midi;
-        }
-    };
-    (void)checkPhase;
-
     // Run the actual recipe on a single shared fixture. Tone-detection
     // happens on each pad as it's hit -- if ANY pad produces a sustained
     // tone, the test fails on that hit.
@@ -1728,8 +1713,8 @@ TEST_CASE("Recipe: JB → Tabla → JB never produces tonal output on any pad",
 // Tests the modal bank in isolation -- if THIS sustains, the bug is in
 // modal_resonator_bank, not in any preset feature.
 // ============================================================================
-TEST_CASE("Diagnostic: minimal Membrane body at low b1 should decay",
-          "[membrum][processor][infinite_ring][regression][diag]")
+TEST_CASE("Minimal Membrane body at low b1 decays to silence",
+          "[membrum][processor][infinite_ring][regression]")
 {
     KitSnapshot kit = makeKitFromDefaults();
     // Override pad 0 with a minimal config.
@@ -1744,8 +1729,10 @@ TEST_CASE("Diagnostic: minimal Membrane body at low b1 should decay",
     p.sound[3]  = 0.50;   // strikePosition
     p.sound[4]  = 0.82;   // level
     // Disable everything else
-    p.sound[42] = 0.18;   // bodyDampingB1
-    p.sound[43] = 0.05;   // bodyDampingB3
+    // bodyDampingB1 / B3 (sound[42] / [43]) are stored relative to the pad's
+    // derived law since T1.23. This case was written against the absolute
+    // legacy law (b1 = 0.2 + 0.18 * 49.8 s^-1, b3 = 0.05 * 1e-3 s), so encode
+    // that law against the pad it plays on, set below once the pad is complete.
     p.sound[44] = 0.0;    // airLoading
     p.sound[45] = 0.0;    // modeScatter
     p.sound[46] = 0.0;    // couplingStrength → no Phase 8D
@@ -1771,6 +1758,21 @@ TEST_CASE("Diagnostic: minimal Membrane body at low b1 should decay",
     p.sound[13] = 0.0;    // tsPitchEnvTime → pitch env disabled
     p.sound[51] = 1.0;    // enabled
 
+    {
+        Membrum::PadConfig played{};
+        played.bodyModel      = p.bodyModel;
+        played.material       = static_cast<float>(p.sound[0]);
+        played.size           = static_cast<float>(p.sound[1]);
+        played.decay          = static_cast<float>(p.sound[2]);
+        played.strikePosition = static_cast<float>(p.sound[3]);
+        played.level          = static_cast<float>(p.sound[4]);
+        played.modeStretch    = static_cast<float>(p.sound[19]);
+        played.decaySkew      = static_cast<float>(p.sound[20]);
+        const auto norms = Membrum::Bodies::encodeLegacyBodyDamping(played, 0.18, 0.05);
+        p.sound[42] = static_cast<double>(norms.b1);
+        p.sound[43] = static_cast<double>(norms.b3);
+    }
+
     Fixture f;
     f.processor.setState(blobStream(kit));
 
@@ -1778,23 +1780,26 @@ TEST_CASE("Diagnostic: minimal Membrane body at low b1 should decay",
     f.renderBlock();
 
     const int blocksPer100ms = blocksPerSecond() / 10;
+    float winPeak[12] = {};
     for (int t = 0; t < 12; ++t)
     {
-        float winPeak = 0.0f;
         for (int i = 0; i < blocksPer100ms; ++i)
         {
             f.renderBlock();
-            winPeak = std::max(winPeak, f.blockPeak());
+            winPeak[t] = std::max(winPeak[t], f.blockPeak());
         }
-        WARN("t=" << (t + 1) * 100 << "ms peak=" << winPeak);
+        INFO("t=" << (t + 1) * 100 << "ms peak=" << winPeak[t]);
     }
+    INFO("first window peak=" << winPeak[0] << " last window peak=" << winPeak[11]);
+    CHECK(winPeak[11] < 1.0e-3f);
+    CHECK(winPeak[11] * 10.0f < winPeak[0]);
 }
 
 // ============================================================================
 // Diagnostic: HHOpen (pad 10) on Jazz Brushes -- find the tone source.
 // ============================================================================
 TEST_CASE("Diagnostic: HHOpen frequency profile",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1844,7 +1849,7 @@ TEST_CASE("Diagnostic: HHOpen frequency profile",
 // Diagnostic: hit a single tom on Jazz Brushes and trace its decay.
 // ============================================================================
 TEST_CASE("Diagnostic: single Jazz Brushes tom decay trace",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1880,7 +1885,7 @@ TEST_CASE("Diagnostic: single Jazz Brushes tom decay trace",
 // User reports a "monotonous tone" sustaining on hat / snare / crash hits.
 // ============================================================================
 TEST_CASE("Diagnostic: hat hit dominant-frequency capture",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1914,7 +1919,7 @@ TEST_CASE("Diagnostic: hat hit dominant-frequency capture",
 // comes from cross-pad voice stealing or accumulated state.
 // ============================================================================
 TEST_CASE("Diagnostic: alternating two pads on Jazz Brushes",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1949,7 +1954,7 @@ TEST_CASE("Diagnostic: alternating two pads on Jazz Brushes",
 // residual state.
 // ============================================================================
 TEST_CASE("Diagnostic: rapid self-hit on Jazz Brushes tom decay trace",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
