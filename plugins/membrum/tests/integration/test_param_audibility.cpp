@@ -26,6 +26,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -89,6 +90,9 @@ constexpr std::array<int, 2> kFinerGrid{13, 14};
 constexpr int kBodyDampingB1Offset = 50;
 constexpr double kPrimeCapSeconds = 10.0;
 constexpr double kPrimeCapSecondsB1 = 20.0;
+// The warm render primes with this many hits of the base note, so its scored hit
+// is the pad's hit number kPrimeHits (T2.23 seeds each hit's noise by it).
+constexpr int kPrimeHits = 4;
 
 struct Ctx
 {
@@ -406,9 +410,11 @@ void appendHit(std::vector<RigEvent>& evs, int baseNote, const Ctx& c, int origi
 }
 
 // The audit's renderParam: a fresh processor, context + value + note-on in block 0.
+// Its hit takes the warm scored hit's number, so both draw the same noise (T2.23).
 RigRender renderFresh(int key, int baseNote, const Ctx& c, double value, int samples)
 {
     ProcessorRig rig(kSR, kBS, Membrum::kMaxOutputBuses, c.aux);
+    rig.proc->voicePoolForTest().setPadHitCountForTest(baseNote - 36, static_cast<std::uint32_t>(kPrimeHits));
     auto evs = contextEvents(key, baseNote, c, value);
     appendHit(evs, baseNote, c, 0);
     return render(rig, evs, samples, true);
@@ -425,7 +431,7 @@ RigRender renderWarm(int key, int baseNote, const Ctx& c, double value, int samp
 {
     ProcessorRig rig(kSR, kBS, Membrum::kMaxOutputBuses, c.aux);
     const int cap = static_cast<int>(kSR * (key == kBodyDampingB1Offset ? kPrimeCapSecondsB1 : kPrimeCapSeconds));
-    for (int h = 0; h < 4; ++h)
+    for (int h = 0; h < kPrimeHits; ++h)
     {
         std::vector<RigEvent> prime;
         if (h == 0)
