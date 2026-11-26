@@ -93,80 +93,6 @@ inline bool isNaNOrInfBits(float x) noexcept
     return !::Krate::DSP::detail::isFinite(x);
 }
 
-// Configure every main voice in the pool to run the worst-case Phase 2 patch.
-// ToneShaper and UnnaturalZone are applied per voice via forEachMainVoice()
-// because the shared params bundle only carries the Phase 1 continuous knobs.
-void configurePoolWorstCase(Membrum::VoicePool& pool,
-                            Membrum::ExciterType   ex,
-                            Membrum::BodyModelType body,
-                            bool                   toneShaperOn,
-                            bool                   unnaturalOn)
-{
-    Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.7f, 0.3f, 0.8f);
-    Membrum::TestHelpers::setAllPadsExciterType(pool, ex);
-    Membrum::TestHelpers::setAllPadsBodyModel(pool, body);
-
-    pool.forEachMainVoice([&](Membrum::DrumVoice& voice) {
-        voice.setMaterial(0.5f);
-        voice.setSize(0.5f);
-        voice.setDecay(0.7f);
-        voice.setStrikePosition(0.3f);
-        voice.setLevel(0.8f);
-        voice.setExciterType(ex);
-        voice.setBodyModel(body);
-
-        auto& ts = voice.toneShaper();
-        auto& uz = voice.unnaturalZone();
-
-        if (toneShaperOn)
-        {
-            ts.setFilterType(Membrum::ToneShaperFilterType::Lowpass);
-            ts.setFilterCutoff(3000.0f);
-            ts.setFilterResonance(0.5f);
-            ts.setFilterEnvAmount(0.6f);
-            ts.setFilterEnvAttackMs(1.0f);
-            ts.setFilterEnvDecayMs(150.0f);
-            ts.setFilterEnvSustain(0.2f);
-            ts.setFilterEnvReleaseMs(200.0f);
-            ts.setDriveAmount(0.5f);
-            ts.setFoldAmount(0.3f);
-            ts.setPitchEnvStartHz(160.0f);
-            ts.setPitchEnvEndHz(50.0f);
-            ts.setPitchEnvTimeMs(20.0f);
-            ts.setPitchEnvCurve(Membrum::ToneShaperCurve::Exponential);
-        }
-        else
-        {
-            ts.setFilterCutoff(20000.0f);
-            ts.setFilterResonance(0.0f);
-            ts.setFilterEnvAmount(0.0f);
-            ts.setDriveAmount(0.0f);
-            ts.setFoldAmount(0.0f);
-            ts.setPitchEnvTimeMs(0.0f);
-        }
-
-        if (unnaturalOn)
-        {
-            uz.setModeStretch(1.2f);
-            uz.setDecaySkew(0.3f);
-            uz.modeInject.setAmount(0.3f);
-            uz.nonlinearCoupling.setAmount(0.3f);
-            uz.materialMorph.setEnabled(true);
-            uz.materialMorph.setStart(0.2f);
-            uz.materialMorph.setEnd(0.8f);
-            uz.materialMorph.setDurationMs(300.0f);
-        }
-        else
-        {
-            uz.setModeStretch(1.0f);
-            uz.setDecaySkew(0.0f);
-            uz.modeInject.setAmount(0.0f);
-            uz.nonlinearCoupling.setAmount(0.0f);
-            uz.materialMorph.setEnabled(false);
-        }
-    });
-}
-
 struct PolyBenchResult
 {
     int                    polyphony;
@@ -323,7 +249,7 @@ TEST_CASE("Phase35 Bench: 8-voice worst case under 12% CPU",
     pool.prepare(kSampleRate, kBlockSize);
     pool.setMaxPolyphony(kPolyBench);
     pool.setVoiceStealingPolicy(Membrum::VoiceStealingPolicy::Oldest);
-    configurePoolWorstCase(pool, ex, body, tsOn, unOn);
+    Membrum::TestHelpers::setAllPadsWorstCasePatch(pool, ex, body, tsOn, unOn);
 
     bool hasNaNOrInf = false;
     int  xruns       = 0;

@@ -75,6 +75,7 @@ add_executable(membrum_tests
 
     # Phase 3: voice pool unit tests (scaffolded Phase 3.0)
     unit/voice_pool/test_per_pad_pitch_env.cpp
+    unit/voice_pool/test_bench_patch_config.cpp
     unit/voice_pool/test_voice_pool_scaffold.cpp
     unit/voice_pool/test_voice_pool_allocate.cpp
     unit/voice_pool/test_voice_pool_stealing_policies.cpp

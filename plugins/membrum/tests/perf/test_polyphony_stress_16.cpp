@@ -47,50 +47,6 @@ inline bool isNaNOrInfBits(float x) noexcept
     return !::Krate::DSP::detail::isFinite(x);
 }
 
-void configureStressPool(Membrum::VoicePool& pool)
-{
-    Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.7f, 0.3f, 0.8f);
-    Membrum::TestHelpers::setAllPadsExciterType(pool, Membrum::ExciterType::Feedback);
-    Membrum::TestHelpers::setAllPadsBodyModel(pool, Membrum::BodyModelType::NoiseBody);
-
-    pool.forEachMainVoice([&](Membrum::DrumVoice& voice) {
-        voice.setMaterial(0.5f);
-        voice.setSize(0.5f);
-        voice.setDecay(0.7f);
-        voice.setStrikePosition(0.3f);
-        voice.setLevel(0.8f);
-        voice.setExciterType(Membrum::ExciterType::Feedback);
-        voice.setBodyModel(Membrum::BodyModelType::NoiseBody);
-
-        auto& ts = voice.toneShaper();
-        auto& uz = voice.unnaturalZone();
-
-        ts.setFilterType(Membrum::ToneShaperFilterType::Lowpass);
-        ts.setFilterCutoff(3000.0f);
-        ts.setFilterResonance(0.5f);
-        ts.setFilterEnvAmount(0.6f);
-        ts.setFilterEnvAttackMs(1.0f);
-        ts.setFilterEnvDecayMs(150.0f);
-        ts.setFilterEnvSustain(0.2f);
-        ts.setFilterEnvReleaseMs(200.0f);
-        ts.setDriveAmount(0.5f);
-        ts.setFoldAmount(0.3f);
-        ts.setPitchEnvStartHz(160.0f);
-        ts.setPitchEnvEndHz(50.0f);
-        ts.setPitchEnvTimeMs(20.0f);
-        ts.setPitchEnvCurve(Membrum::ToneShaperCurve::Exponential);
-
-        uz.setModeStretch(1.2f);
-        uz.setDecaySkew(0.3f);
-        uz.modeInject.setAmount(0.3f);
-        uz.nonlinearCoupling.setAmount(0.3f);
-        uz.materialMorph.setEnabled(true);
-        uz.materialMorph.setStart(0.2f);
-        uz.materialMorph.setEnd(0.8f);
-        uz.materialMorph.setDurationMs(300.0f);
-    });
-}
-
 } // namespace
 
 // ==============================================================================
@@ -103,7 +59,8 @@ TEST_CASE("Phase35 Stress: 16 voices 10 s zero xruns",
     pool.prepare(kSampleRate, kBlockSize);
     pool.setMaxPolyphony(kPolyStress);
     pool.setVoiceStealingPolicy(Membrum::VoiceStealingPolicy::Oldest);
-    configureStressPool(pool);
+    Membrum::TestHelpers::setAllPadsWorstCasePatch(pool, Membrum::ExciterType::Feedback,
+                                                    Membrum::BodyModelType::NoiseBody, true, true);
 
     std::vector<float> outL(static_cast<std::size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<std::size_t>(kBlockSize), 0.0f);
