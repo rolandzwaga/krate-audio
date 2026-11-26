@@ -124,6 +124,14 @@ struct MalletExciter
         core_.trigger(velocity, hardness, mass, brightness, 0.0f, 0.0f);
     }
 
+    /// T4.13 (MB-229): the level a strike at `velocity` delivers, relative to
+    /// a full-velocity strike: the Hertz pulse area, proportional to velocity
+    /// (see the header). DrumVoice scales the parallel noise layer by it.
+    [[nodiscard]] static float strikeLevel(float velocity) noexcept
+    {
+        return velocity;
+    }
+
     void release() noexcept
     {
         // Mallet has no sustain phase; release is a no-op.

@@ -138,6 +138,16 @@ public:
         dispatch([velocity](auto& e) noexcept { e.trigger(velocity); });
     }
 
+    /// T4.13 (MB-229): the active exciter's strike level at `velocity`
+    /// relative to a full-velocity strike (each exciter's own level law: the
+    /// pulse area for Impulse / Mallet / FMImpulse, the burst amplitude for
+    /// NoiseBurst / Clap, 1 for the sustained Friction and Feedback drives).
+    /// Read after trigger(), which applies the deferred type swap.
+    [[nodiscard]] float strikeLevel(float velocity) const noexcept
+    {
+        return dispatch([velocity](const auto& e) noexcept { return e.strikeLevel(velocity); });
+    }
+
     void release() noexcept
     {
         dispatch([](auto& e) noexcept { e.release(); });

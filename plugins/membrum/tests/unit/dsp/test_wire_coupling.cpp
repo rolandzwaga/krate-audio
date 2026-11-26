@@ -18,10 +18,16 @@
 
 #include "dsp/default_kit.h"
 #include "dsp/drum_voice.h"
+#include "dsp/hit_seed.h"
 #include "dsp/pad_config.h"
+
+#include <spectral_analysis.h>
+
+#include <krate/dsp/primitives/fft.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 using Catch::Approx;
@@ -371,4 +377,76 @@ TEST_CASE("Wire coupling: block-size robustness (chunk-rate follower stable)",
     const double deltaDb = toDb(rmsA / std::max(rmsB, 1e-30));
     INFO("block64 vs block512 late RMS delta=" << deltaDb << " dB");
     CHECK(std::abs(deltaDb) < 3.0);
+}
+
+namespace {
+
+// Power (sum of |X_k|^2) of the 4-8 kHz and 100-400 Hz bands of one 0-150 ms
+// snare hit, zero-padded to 8192 points.
+struct BandPowers
+{
+    double wire = 0.0;
+    double head = 0.0;
+};
+
+BandPowers snareBandPowers(float velocity, std::uint32_t seed)
+{
+    DrumVoice v;
+    v.prepare(kSampleRate, 0u);
+    applyConfig(v, snareConfig());   // the snare's own wireCoupling 0.45
+    v.setHitSeed(seed);
+    v.noteOn(velocity);
+    const auto y = render(v, static_cast<int>(0.150 * kSampleRate), 256);
+
+    constexpr std::size_t kFft = 8192;
+    std::vector<float> frame(kFft, 0.0f);
+    std::copy(y.begin(), y.end(), frame.begin());
+    Krate::DSP::FFT fft;
+    fft.prepare(kFft);
+    std::vector<Krate::DSP::Complex> spectrum(fft.numBins());
+    fft.forward(frame.data(), spectrum.data());
+
+    const auto bins = [](double loHz, double hiHz) {
+        std::vector<std::size_t> b;
+        const double binHz = kSampleRate / static_cast<double>(kFft);
+        for (auto k = static_cast<std::size_t>(std::ceil(loHz / binHz));
+             static_cast<double>(k) * binHz <= hiHz; ++k)
+            b.push_back(k);
+        return b;
+    };
+    const double wire = Krate::DSP::TestUtils::detail::sumBinPower(spectrum.data(), bins(4000.0, 8000.0));
+    const double head = Krate::DSP::TestUtils::detail::sumBinPower(spectrum.data(), bins(100.0, 400.0));
+    return {wire * wire, head * head};
+}
+
+// Wire band minus head band in dB, power mean over 8 hit seeds (per-hit noise
+// seeding, user ruling 2026-11-25, T2.23 (a)).
+double wireToHeadDb(float velocity)
+{
+    BandPowers sum;
+    for (std::uint32_t k = 0; k < 8; ++k)
+    {
+        const auto p = snareBandPowers(velocity, Membrum::hitNoiseSeed(2, k));
+        sum.wire += p.wire;
+        sum.head += p.head;
+    }
+    return 10.0 * std::log10(std::max(sum.wire, 1e-30) / std::max(sum.head, 1e-30));
+}
+
+} // namespace
+
+TEST_CASE("Wire coupling: soft hits rattle proportionally less than hard hits (MB-257)",
+          "[membrum][dsp][wire-coupling]")
+{
+    // The wires buzz only while the snare head drives them against it (a
+    // one-sided contact force, Bilbao, Torin & Chatziioannou, Acta Acustica
+    // united with Acustica 101(1), 2015), so a soft hit rattles less relative
+    // to the head than a hard one. At wire coupling 0.45 with the head
+    // amplitude proportional to velocity the buzz-to-head ratio at v 0.2 is
+    // 20 log10(1 + 0.45 (0.2 - 1)) = -3.9 dB below v 1.0's.
+    const double soft = wireToHeadDb(0.2f);
+    const double hard = wireToHeadDb(1.0f);
+    INFO("4-8 kHz minus 100-400 Hz, 0-150 ms: v 0.2 " << soft << " dB, v 1.0 " << hard
+         << " dB (difference " << (soft - hard) << " dB)");
+    CHECK(soft <= hard - 3.0);
 }

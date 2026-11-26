@@ -24,6 +24,13 @@
 // Each entry also carries the probe's tension reference (T4.14,
 // StrikeNormGains::refEnergy), per velocity step for an FMImpulse pad.
 //
+// An Impulse or Mallet pad's entry also carries its strike-level curve
+// (T4.13, StrikeNormGains::levelCurve: the body's measured level on a grid of
+// kStrikeLevelSteps velocities, which sets the level of the noise layer and of
+// the click's direct path), measured
+// with the gains. Inline, only the grid points the note-on's velocity needs
+// are measured, once per config change, as for an FMImpulse velocity step.
+//
 // When a gain is measured (at most once per pad per config change):
 //   - prepare() (setup thread): every pad whose config or rate changed;
 //   - the worker thread (startWorker(), started by Processor::setActive(true)):
@@ -70,10 +77,13 @@ public:
     /// Measure one config on `probe` (prepared at the target rate): a clean
     /// probe, the config, one note at `velocity`, the gains that note applied.
     /// Only an FMImpulse config's gain depends on the velocity (T1.18).
+    /// `levelSteps` (DrumVoice::strikeLevelStepMask bits) are the points of
+    /// an Impulse / Mallet config's strike-level curve measured too (T4.13).
     /// Leaves the probe silent. Allocation-free; one compiled copy serves
     /// every thread.
     static StrikeNormGains measure(DrumVoice& probe, const PadConfig& cfg,
-                                   float velocity = 1.0f) noexcept;
+                                   float velocity = 1.0f,
+                                   std::uint32_t levelSteps = 0u) noexcept;
 
     /// Setup thread (processing stopped): stops the worker, prepares the probe
     /// voices and measures every pad that is new, edited, or all of them when
@@ -144,6 +154,9 @@ private:
     std::array<StrikeNormGains, kNumPads> gains_{};
     std::array<bool, kNumPads>            valid_{};
     std::array<bool, kNumPads>            retry_{};
+    // T4.13: which strike-level curve points of gains_ are current (bit k =
+    // levelCurve[k]); all of them once a full measurement is adopted.
+    std::array<std::uint32_t, kNumPads>   levelSteps_{};
     // FMImpulse pads (T1.18): body gain and tension reference (T4.14) per
     // velocity step, and which steps hold a current measurement (all of them
     // once valid_ is set).
@@ -160,6 +173,7 @@ private:
     std::array<std::atomic<float>, kNumPads>         resultBody_{};
     std::array<std::atomic<float>, kNumPads>         resultShell_{};
     std::array<std::atomic<float>, kNumPads>         resultRef_{};
+    std::array<std::array<std::atomic<float>, kStrikeLevelSteps>, kNumPads> resultLevel_{};
     std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelBody_{};
     std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelRef_{};
     std::atomic<std::uint32_t>                       workerMeasureCount_{0};

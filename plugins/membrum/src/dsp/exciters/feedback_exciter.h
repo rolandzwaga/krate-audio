@@ -289,6 +289,16 @@ struct FeedbackExciter
         active_ = velocity > 0.0f;
     }
 
+    /// T4.13 (MB-229): the strike level DrumVoice scales the parallel noise
+    /// layer by. The closed loop is a sustained drive whose level has no
+    /// closed form in velocity (the regulator holds the body at a threshold
+    /// that scales with velocity), so this returns 1: the layer keeps its
+    /// former law (the amp envelope's velocity only).
+    [[nodiscard]] static float strikeLevel(float /*velocity*/) noexcept
+    {
+        return 1.0f;
+    }
+
     void release() noexcept
     {
         // No sustain stage; both envelopes decay on their own.

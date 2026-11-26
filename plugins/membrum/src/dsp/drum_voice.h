@@ -63,11 +63,20 @@ namespace Membrum {
 /// modulation: the largest modal amplitude^2 the body bank holds for 5 ms
 /// during a full-velocity strike (T2.23, MB-223), 0 = not measured (String
 /// body, Feedback exciter).
+/// levelCurve (fix plan T4.13, MB-229, user ruling 2026-11-26) is the
+/// measured strike level of an Impulse or Mallet pad on the velocity grid
+/// v_k = (k + 1) / kStrikeLevelSteps: levelCurve[k] = sqrt(ampSq(v_k) /
+/// ampSq(1)), ampSq(v) the amplitude^2 the body holds in the strike probe at
+/// velocity v (the quantity of refEnergy). 0 = not measured.
+inline constexpr int kStrikeLevelSteps = 8;
+using StrikeLevelCurve = std::array<float, kStrikeLevelSteps>;
+
 struct StrikeNormGains
 {
-    float body      = 1.0f;
-    float shell     = 1.0f;
-    float refEnergy = 0.0f;
+    float            body      = 1.0f;
+    float            shell     = 1.0f;
+    float            refEnergy = 0.0f;
+    StrikeLevelCurve levelCurve{};
 };
 
 class DrumVoice
@@ -491,8 +500,72 @@ public:
         suppliedBodyGain_  = g.body;
         suppliedShellGain_ = g.shell;
         suppliedRefEnergy_ = g.refEnergy;
+        suppliedLevelCurve_ = g.levelCurve;
         gainsSupplied_     = true;
     }
+
+    /// Fix plan T4.13 (MB-229, MB-178, user ruling 2026-11-26): the exciters
+    /// whose parallel noise layer and direct click follow the MEASURED strike
+    /// level of the body
+    /// (StrikeNormGains::levelCurve): Impulse and Mallet, whose Hertz contact
+    /// (T4.12) makes the body's level a nonlinear function of velocity. The
+    /// other exciters keep their closed-form level law (strikeLevel()).
+    [[nodiscard]] static constexpr bool strikeLevelIsMeasured(ExciterType t) noexcept
+    {
+        return t == ExciterType::Impulse || t == ExciterType::Mallet;
+    }
+
+    /// Every point of the strike-level velocity grid.
+    static constexpr std::uint32_t kAllStrikeLevelSteps = (1u << kStrikeLevelSteps) - 1u;
+
+    /// T4.13: the grid points (bit k = v_k = (k + 1) / kStrikeLevelSteps) the
+    /// strike level at `velocity` is interpolated from (strikeLevelFromCurve).
+    [[nodiscard]] static std::uint32_t strikeLevelStepMask(float velocity) noexcept
+    {
+        const float x = std::clamp(velocity, 0.0f, 1.0f) * static_cast<float>(kStrikeLevelSteps);
+        if (x < 1.0f)
+            return 0b11u;  // below the first point: the first segment's law
+        const int a = std::min(static_cast<int>(x), kStrikeLevelSteps);
+        if (static_cast<float>(a) == x)
+            return 1u << (a - 1);
+        return (1u << (a - 1)) | (1u << a);
+    }
+
+    /// T4.13: the strike level at `velocity` from a measured curve, or -1 when
+    /// a point it needs was not measured. Between two grid points the level
+    /// follows the power law through them (exact at the points by a branch);
+    /// below the first point, the first segment's power law.
+    [[nodiscard]] static float strikeLevelFromCurve(const StrikeLevelCurve& curve,
+                                                    float velocity) noexcept
+    {
+        const float x = std::clamp(velocity, 0.0f, 1.0f) * static_cast<float>(kStrikeLevelSteps);
+        const auto at = [&curve](int j) { return curve[static_cast<std::size_t>(j)]; };
+        const auto powerLaw = [](float la, float lb, float va, float vb, float v) {
+            const float p = std::log(lb / la) / std::log(vb / va);
+            return std::clamp(la * std::pow(v / va, p), 0.0f, 1.0f);
+        };
+        if (x < 1.0f)
+        {
+            if (at(0) <= 0.0f || at(1) <= 0.0f)
+                return -1.0f;
+            return powerLaw(at(0), at(1), 1.0f, 2.0f, std::max(x, 1.0e-3f));
+        }
+        const int a = std::min(static_cast<int>(x), kStrikeLevelSteps);
+        if (at(a - 1) <= 0.0f)
+            return -1.0f;
+        if (static_cast<float>(a) == x)
+            return at(a - 1);
+        if (at(a) <= 0.0f)
+            return -1.0f;
+        return powerLaw(at(a - 1), at(a), static_cast<float>(a), static_cast<float>(a + 1), x);
+    }
+
+    /// T4.13: the strike-level grid points the next strike-norm measurement
+    /// of this voice also probes (on top of the ones its note's velocity
+    /// needs). StrikeNormTable's probe voices ask for kAllStrikeLevelSteps
+    /// off the audio path; a voice used on its own probes only what its
+    /// notes need.
+    void setStrikeLevelProbeSteps(std::uint32_t mask) noexcept { strikeLevelProbeSteps_ = mask; }
 
     /// T1.18 (MB-260): whether an exciter's strike-norm gain depends on the
     /// note's velocity. FMImpulse's velocity moves its spectrum (carrier
@@ -583,7 +656,8 @@ public:
     /// the secondary bank.
     [[nodiscard]] StrikeNormGains lastStrikeNormGains() const noexcept
     {
-        return {.body = usedBodyGain_, .shell = usedShellGain_, .refEnergy = strikeRefEnergy_};
+        return {.body = usedBodyGain_, .shell = usedShellGain_, .refEnergy = strikeRefEnergy_,
+                .levelCurve = usedLevelCurve_};
     }
 
     // ------------------------------------------------------------------
@@ -734,6 +808,9 @@ public:
         // pitch. Set before the probe too (the gain is keyed on body + Size).
         exciterBank_.setFMReferenceFrequencyHz(naturalFundamentalHz_);
 
+        // T4.13: the strike level of the noise layer and the direct click,
+        // when measured (< 0: none).
+        float measuredStrikeLevel = -1.0f;
         {
             // Phase 11 (spec 145): drop the modal bank's output soft-clip
             // entirely for non-feedback voices, and pre-scale the bank
@@ -763,6 +840,7 @@ public:
             // normalised body's level and faded by an envelope Feedback
             // Amount sets (feedback_exciter.h), so the loop dies out.
             auto& bank = bodyBank_.getSharedBank();
+            usedLevelCurve_.fill(0.0f);
             if (bodyBank_.getCurrentType() == BodyModelType::String)
             {
                 // T2.11 (MB-175, MB-221): String runs a WaveguideString, not
@@ -832,6 +910,26 @@ public:
                 strikeRefEnergy_ = gainsSupplied_ ? suppliedRefEnergy_ : strikeNormRefEnergy_;
                 if (exciterBank_.getPendingType() == ExciterType::Feedback)
                     strikeRefEnergy_ = 0.0f;
+                // T4.13 (MB-229, user ruling 2026-11-26): the measured strike
+                // level of an Impulse / Mallet pad at this velocity, for the
+                // noise layer and the direct click. In the plugin it comes with the supplied gains
+                // (StrikeNormTable measures the curve off the audio path); a
+                // DrumVoice used on its own probes the grid points this note
+                // needs, cached with the strike-norm gain.
+                if (strikeLevelIsMeasured(exciterBank_.getPendingType()))
+                {
+                    if (!gainsSupplied_)
+                    {
+                        measureStrikeLevelSteps(bank, exciterBank_.getPendingType(),
+                                                strikeLevelStepMask(velocity) | strikeLevelProbeSteps_);
+                        usedLevelCurve_ = strikeLevelCurve_;
+                    }
+                    else
+                    {
+                        usedLevelCurve_ = suppliedLevelCurve_;
+                    }
+                    measuredStrikeLevel = strikeLevelFromCurve(usedLevelCurve_, velocity);
+                }
             }
             // NOTE: the secondary (shell) bank's output gain is set AFTER
             // configureSecondaryBank() below, once its modes (and hence
@@ -892,13 +990,39 @@ public:
             const float fallMs  = 500.0f;
             noiseLayer_.configureBloom(startHz, peakHz, endHz, riseMs, fallMs);
         }
-        noiseLayer_.trigger(velocity);
+        // T4.13 (MB-229, MB-178): the layer takes the strike's level relative
+        // to a full-velocity strike, so the noise follows the body's velocity
+        // law instead of growing against it on soft hits; the amp envelope's
+        // velocity applies to both. Impulse / Mallet: the measured body level
+        // sqrt(ampSq(v) / ampSq(1)) (user ruling 2026-11-26: the Hertz
+        // contact makes it steeper than v); the other exciters, and a body
+        // without a modal reference, their closed-form law (trigger() above
+        // applied the deferred type swap).
+        noiseLayer_.trigger(measuredStrikeLevel >= 0.0f ? measuredStrikeLevel
+                                                        : exciterBank_.strikeLevel(velocity));
 
         // Always-on click transient (Phase 7). Fires alongside the selected
         // exciter; its output sums into the excitation path so it drives the
         // body's modal bank.
         clickLayer_.configure(clickLayerParams_);
         clickLayer_.trigger(velocity);
+        // T4.13 (MB-178, user ruling 2026-11-26 Q2): the click's direct,
+        // audible path follows the measured strike level in energy, like the
+        // noise layer: its output already carries velocity and plays a burst
+        // that velocity shortens (ClickLayer::burstMs), so the factor is
+        // level / velocity x sqrt(burst(1) / burst(v)), exactly 1 at full
+        // velocity (by a branch). Its half-amplitude drive into the body is
+        // unchanged (the strike probe measures the body with it). With the
+        // click at velocity alone, the Hertz body (about v^2 to v^3.7 in
+        // level on small heads, 8-hit probe) fell under the click on soft
+        // hits and the soft hit read brighter than the hard one (Hand Drums
+        // 38: centroid ratio v127 / v40 0.42 with the click, 1.04 without).
+        clickDirectGain_ = 1.0f;
+        if (measuredStrikeLevel >= 0.0f && velocity < 1.0f)
+        {
+            clickDirectGain_ = measuredStrikeLevel / std::max(velocity, 1.0e-3f)
+                * std::sqrt(clickLayer_.burstMs(1.0f) / clickLayer_.burstMs(velocity));
+        }
 
         // Phase 8D: configure the secondary bank for this note. Only spin it
         // up when secondaryEnabled_ >= 0.5 AND couplingStrength_ > 0 so the
@@ -1242,6 +1366,12 @@ private:
             }
             for (int i = 0; i < chunk; ++i)
                 excScratch[i] += clickScratch[i] * 0.5f;
+            // T4.13: the direct (audible) click follows the strike level.
+            if (clickDirectGain_ != 1.0f)
+            {
+                for (int i = 0; i < chunk; ++i)
+                    clickScratch[i] *= clickDirectGain_;
+            }
 
             // --- Body phase: block-rate SIMD path. ------------------------
             // Single std::visit on the body; the body implementations route
@@ -1462,7 +1592,8 @@ private:
                             const float noiseSample =
                                 noiseLayer_.processSample() * noiseLayer_.standaloneGain()
                                 * noiseLayerGain_ * wireGainMod_;
-                            const float combinedBody = bodyWithShell + noiseSample + clickSample;
+                            const float combinedBody =
+                                bodyWithShell + noiseSample + clickSample * clickDirectGain_;
 
                             // UnnaturalZone chain per contract: body + modeInject
                             // → nonlinear coupling → tone shaper → env × level.
@@ -1902,9 +2033,11 @@ private:
     // for every exciter probed at 1.0 and, for FMImpulse (probed at the
     // note's velocity; its strike level is proportional to velocity), an
     // estimate that keeps E_norm ~ v^2.
+    // `strikeCount` (> 0) overrides the number of probe strikes (T4.13's
+    // strike-level points, measureStrikeLevelSteps).
     [[nodiscard]] float probeStrikePeakExcited(
         Krate::DSP::ModalResonatorBank& bank, ExciterType exciterType,
-        float probeVelocity, float& refAmpSq) noexcept
+        float probeVelocity, float& refAmpSq, int strikeCount = 0) noexcept
     {
         const float sr = static_cast<float>(sampleRate_);
         // The full 100 ms: spans the NoiseBurst (up to ~15 ms) and the body's
@@ -1939,7 +2072,7 @@ private:
         // tension reference: kStrikeProbeSeeds strikes, one for FMImpulse,
         // which is probed per velocity step. The note's own seed is restored
         // afterwards.
-        const int strikes = strikeProbeCount(exciterType, 1);
+        const int strikes = (strikeCount > 0) ? strikeCount : strikeProbeCount(exciterType, 1);
         const int holdReads = std::clamp(
             static_cast<int>(std::lround(kTensionRefHoldSec * sr / static_cast<float>(kControlGridSamples))),
             1, kTensionRefHoldMaxReads);
@@ -2199,9 +2332,56 @@ private:
                     ? configGain
                     : configGain * strikeNormLevelFactor_;
             }
+            // T4.13: the strike-level curve belongs to this measurement; its
+            // full-velocity point is 1 by definition, the others are probed
+            // on demand (measureStrikeLevelSteps).
+            strikeLevelCurve_.fill(0.0f);
+            strikeLevelRefAmpSq_ = 0.0f;
+            if (body != BodyModelType::String && strikeNormRefEnergy_ > 0.0f)
+                strikeLevelCurve_[kStrikeLevelSteps - 1] = 1.0f;
             strikeNormKey_  = key;
         }
         return strikeNormGain_;
+    }
+
+    // Fix plan T4.13 (MB-229, user ruling 2026-11-26, "C-amp"): probe the
+    // grid points of `mask` the cached curve does not hold yet. Point k is the
+    // strike at v_k = (k + 1) / kStrikeLevelSteps through the configured bank
+    // (the same probe as the strike-norm gain, probeStrikePeakExcited), and
+    // its level is sqrt(ampSq(v_k) / ampSq(1)), ampSq the amplitude^2 the
+    // body holds (the quantity of strikeNormRefEnergy_). The level therefore
+    // follows how the configured body answers a softer strike, including the
+    // Hertz contact's longer, darker pulse (T4.12). Both strikes of the ratio
+    // play the same kStrikeLevelProbeStrikes probe seeds, so the seed's
+    // contact jitter cancels in the ratio and a point costs that many probe
+    // strikes, not the gain's kStrikeProbeSeeds (the eight-seed curve made
+    // VoicePool::prepare of the default kit 7.6x slower, 50 -> 382 ms).
+    // Called on a freshly configured bank before the note's exciter
+    // triggers; allocation-free.
+    static constexpr int kStrikeLevelProbeStrikes = 1;
+    void measureStrikeLevelSteps(Krate::DSP::ModalResonatorBank& bank, ExciterType exciter,
+                                 std::uint32_t mask) noexcept
+    {
+        if (strikeNormRefEnergy_ <= 0.0f)
+            return;
+        for (int j = 0; j < kStrikeLevelSteps - 1; ++j)
+        {
+            const auto ji = static_cast<std::size_t>(j);
+            if ((mask & (1u << j)) == 0u || strikeLevelCurve_[ji] > 0.0f)
+                continue;
+            if (strikeLevelRefAmpSq_ <= 0.0f)
+            {
+                (void)probeStrikePeakExcited(bank, exciter, 1.0f, strikeLevelRefAmpSq_,
+                                             kStrikeLevelProbeStrikes);
+                if (strikeLevelRefAmpSq_ <= 0.0f)
+                    return;
+            }
+            const float v = static_cast<float>(j + 1) / static_cast<float>(kStrikeLevelSteps);
+            float refAmpSq = 0.0f;  // ampSq(v) / v^2
+            (void)probeStrikePeakExcited(bank, exciter, v, refAmpSq, kStrikeLevelProbeStrikes);
+            const float level = std::sqrt(std::max(refAmpSq * v * v, 0.0f) / strikeLevelRefAmpSq_);
+            strikeLevelCurve_[ji] = std::clamp(level, 1.0e-6f, 1.0f);
+        }
     }
 
     // T2.11 (MB-175, MB-221): the String body's strike peak, measured like
@@ -2417,22 +2597,50 @@ private:
         return std::clamp(couplingStrength_, 0.0f, 1.0f);
     }
 
-    /// Control-grid wire-buzz gain modulation from the modal amplitude^2
-    /// follower energyEnv_ (fed by getModalAmplitudeSq since T4.14, so a read
-    /// no longer carries the 2f ripple of getModalEnergy, MB-272).
-    /// sqrt(energyNorm) tracks the head's AMPLITUDE envelope. Self-normalising:
-    /// wireEnergyPeak_ is the running peak of energyEnv_ since noteOn, so the
-    /// ratio is velocity- and gain-staging-independent (a hard hit and a soft
-    /// hit both start at ~1 and relax to 0).
-    /// Guards: pre-strike (peak ~ 0) and non-modal bodies (String keeps modal
-    /// energy at 0) both return 1.0, so coupling silently bypasses.
-    [[nodiscard]] float computeWireGainMod() const noexcept
+    /// Control-grid wire-buzz gain modulation. `ampSq` is the bank's modal
+    /// amplitude^2 (getModalAmplitudeSq) read at this grid point.
+    ///
+    /// Fix plan T4.13 (MB-257): with a strike reference (strikeRefEnergy_, the
+    /// amplitude^2 a full-velocity strike of this configuration holds, from
+    /// the strike-norm probe), norm = ampSq / strikeRefEnergy_ (at most 1), so
+    /// the buzz follows the head's ABSOLUTE amplitude relative to a
+    /// full-velocity strike: a soft hit rattles proportionally less than a
+    /// hard one. The wires buzz only while the head drives them against it:
+    /// the contact force exists only under penetration, so the interaction
+    /// depends on amplitude (S. Bilbao, A. Torin, V. Chatziioannou, "Numerical
+    /// modeling of collisions in musical instruments", Acta Acustica united
+    /// with Acustica 101(1), 2015; A. Torin and M. Newton, "Collisions in drum
+    /// membranes: a preliminary study on a simplified system", NESS, 2014).
+    /// The instantaneous read, not the 20 ms follower energyEnv_: the follower
+    /// starts at 0 at note-on and would mute the onset.
+    ///
+    /// Not modelled: no contact threshold and no 1-3 ms batter-to-snare-head
+    /// cavity delay. No source gives values for a generic snare; Torin,
+    /// Hamilton and Bilbao (DAFx-14, Sec. 5.2) report the snares hitting the
+    /// head about 9 ms after the strike for one simulated drum.
+    ///
+    /// Without a reference (Feedback exciter: its closed loop has no strike
+    /// reference) the former self-normalised ratio stays: energyEnv_ over its
+    /// running peak wireEnergyPeak_ since noteOn (a hard and a soft hit both
+    /// start at ~1 and relax to 0). sqrt(norm) tracks the head's amplitude
+    /// envelope. Guards: pre-strike (peak ~ 0) and non-modal bodies (String
+    /// keeps modal energy at 0 and has no reference) return 1.0, so coupling
+    /// silently bypasses.
+    [[nodiscard]] float computeWireGainMod(float ampSq) const noexcept
     {
         if (wireCoupling_ <= 1.0e-6f)
             return 1.0f;
-        if (wireEnergyPeak_ <= 1.0e-12f)
-            return 1.0f;
-        const float norm  = std::clamp(energyEnv_ / wireEnergyPeak_, 0.0f, 1.0f);
+        float norm = 0.0f;
+        if (strikeRefEnergy_ > 0.0f)
+        {
+            norm = std::clamp(ampSq / strikeRefEnergy_, 0.0f, 1.0f);
+        }
+        else
+        {
+            if (wireEnergyPeak_ <= 1.0e-12f)
+                return 1.0f;
+            norm = std::clamp(energyEnv_ / wireEnergyPeak_, 0.0f, 1.0f);
+        }
         const float track = std::sqrt(norm);
         return 1.0f + wireCoupling_ * (track - 1.0f);   // lerp(1, track, coupling)
     }
@@ -2655,13 +2863,14 @@ private:
         if (tension || wire)
         {
             const float ampSq = sharedBank.getModalAmplitudeSq();
-            // Wire coupling, and tension where no strike reference exists
+            // Tension and wire coupling where no strike reference exists
             // (Feedback exciter): one-pole follower, one step per grid point
             // with the per-sample 20 ms coefficient raised to the grid length.
             // T2.12: energy at the 44.1 kHz calibration rate (see
             // kTensionCalibrationRate); wire coupling divides by its own
-            // running peak, so the constant factor cancels there.
-            if (wire || !tensionNormalised)
+            // running peak, so the constant factor cancels there. With a
+            // reference both read ampSq against it (T4.14, T4.13).
+            if (!tensionNormalised)
             {
                 const float e = ampSq * energyRateNorm_;
                 energyEnv_ = energyAlphaGrid_ * energyEnv_ + (1.0f - energyAlphaGrid_) * e;
@@ -2669,7 +2878,7 @@ private:
             if (wire)
             {
                 wireEnergyPeak_ = std::max(wireEnergyPeak_, energyEnv_);
-                wireGainMod_    = computeWireGainMod();
+                wireGainMod_    = computeWireGainMod(ampSq);
             }
             // T4.14 (MB-222, MB-223): pitch factor sqrt(1 + c E_norm), E_norm
             // the amplitude^2 relative to the full-velocity strike reference,
@@ -2864,11 +3073,13 @@ private:
     // Wire coupling: modulate the parallel noise layer ("wire buzz") by the
     // body's modal energy so the buzz tracks the head's vibration envelope
     // (Bilbao 2012: snare wires are driven by head motion). 0 = fixed ADSR buzz
-    // (bit-exact legacy), 1 = full tracking. Control-grid rate, RT-safe. A
-    // follower on the gain-invariant modal amplitude^2 (energyEnv_ below,
-    // shared with the Feedback exciter's tension fallback); wireEnergyPeak_
-    // self-normalises the tracking so it is velocity- and gain-staging-
-    // independent.
+    // (bit-exact legacy), 1 = full tracking. Control-grid rate, RT-safe. Fix
+    // plan T4.13 (MB-257): the gain-invariant modal amplitude^2 relative to
+    // the full-velocity strike reference strikeRefEnergy_, so the buzz
+    // follows the head's absolute amplitude and soft hits rattle less (see
+    // computeWireGainMod). Without a reference (Feedback exciter) a follower
+    // (energyEnv_ below, shared with the Feedback exciter's tension fallback)
+    // over its running peak wireEnergyPeak_ self-normalises the tracking.
     float wireCoupling_   = 0.0f;  // per-pad depth (norm)
     float wireGainMod_    = 1.0f;  // block-rate gain modulation into noise layer
     float wireEnergyPeak_ = 0.0f;  // running peak of energyEnv_ since noteOn
@@ -2936,6 +3147,17 @@ private:
     float suppliedBodyGain_  = 0.0f;
     float suppliedShellGain_ = 0.0f;
     float suppliedRefEnergy_ = 0.0f;
+    // T4.13: the strike-level curve cached with the strike-norm gain (a
+    // voice used on its own), the supplied one, the one the last noteOn used
+    // (lastStrikeNormGains) and the grid points a probe voice measures too.
+    StrikeLevelCurve strikeLevelCurve_{};
+    float            strikeLevelRefAmpSq_ = 0.0f;  // the curve's full-velocity reference
+    StrikeLevelCurve suppliedLevelCurve_{};
+    StrikeLevelCurve usedLevelCurve_{};
+    std::uint32_t    strikeLevelProbeSteps_ = 0;
+    // T4.13: this note's gain on the click's direct output (level / velocity
+    // when the strike level is measured, else 1).
+    float            clickDirectGain_ = 1.0f;
     bool  gainsSupplied_     = false;
     float usedBodyGain_      = 1.0f;
     float usedShellGain_     = 1.0f;

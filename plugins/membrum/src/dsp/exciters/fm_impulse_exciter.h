@@ -112,6 +112,14 @@ struct FMImpulseExciter
         active_      = true;
     }
 
+    /// T4.13 (MB-229): the level a strike at `velocity` delivers, relative to
+    /// a full-velocity strike: the carrier amplitude above, velocity.
+    /// DrumVoice scales the parallel noise layer by it.
+    [[nodiscard]] static float strikeLevel(float velocity) noexcept
+    {
+        return std::clamp(velocity, 0.0f, 1.0f);
+    }
+
     void release() noexcept
     {
         // Impulse; release is a no-op.

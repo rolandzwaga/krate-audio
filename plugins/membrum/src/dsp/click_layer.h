@@ -118,11 +118,7 @@ public:
         filter_.reset();
 
         velocity_ = std::clamp(velocity, 0.0f, 1.0f);
-        // Velocity shortens the burst slightly (harder strikes have faster
-        // initial contact).
-        const float vScale = 1.0f - 0.3f * velocity_;
-        const float burstMs = std::max(0.5f, contactMsCached_ * vScale);
-        burstSamples_ = static_cast<int>(std::lround(burstMs * 1e-3 * sampleRate_));
+        burstSamples_ = static_cast<int>(std::lround(burstMs(velocity_) * 1e-3 * sampleRate_));
         burstSamples_ = std::max(burstSamples_, 2);
         riseSamples_ = std::max(1, burstSamples_ / 5);  // 20% raised-cosine rise
         decaySamples_ = std::max(1, burstSamples_ - riseSamples_);
@@ -167,6 +163,15 @@ public:
         for (int i = 0; i < numSamples; ++i) {
             out[i] = processSample();
         }
+    }
+
+    /// The burst length (ms) a trigger at `velocity` plays with the configured
+    /// contact: velocity shortens the burst slightly (harder strikes have
+    /// faster initial contact).
+    [[nodiscard]] float burstMs(float velocity) const noexcept
+    {
+        const float vScale = 1.0f - 0.3f * std::clamp(velocity, 0.0f, 1.0f);
+        return std::max(0.5f, contactMsCached_ * vScale);
     }
 
     [[nodiscard]] bool isActive() const noexcept { return sampleIdx_ < burstSamples_; }

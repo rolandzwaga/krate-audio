@@ -453,16 +453,26 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // -0.78 % (0.29413 -> 0.29183), worst metric error 0.0078, checkpoints by up
 // to 0.0025. The bus limiter's interpolating detector (MB-241) leaves both
 // renders bit-identical (both stay below the ceiling).
+// Re-captured after fix plan T4.13 (MB-229, MB-178, user ruling 2026-11-26
+// Q1-Q3): on Impulse and Mallet pads the noise layer and the click's direct
+// path follow the body's measured strike level sqrt(ampSq(v) / ampSq(1))
+// instead of velocity, so at this fixture's velocity 0.8 both layers play
+// quieter against the body. The kick (noise 0.10, brown) barely moved: rms
+// -0.02 %, peak +0.28 % (0.16619 -> 0.16666), total variation -0.07 % (worst
+// metric error 0.0028), checkpoints by up to 0.0002. The snare's noise layer
+// fell: rms -21.3 % (0.01459 -> 0.01148), peak -2.87 dB (0.2918 -> 0.2097),
+// total variation 51.95 -> 29.52 (worst metric error 0.43), checkpoints by up
+// to 0.020.
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
-    fp.rms = 0.0269273663;
-    fp.peak = 0.16618745;
-    fp.meanAbs = 0.0143226612;
-    fp.totalVariation = 5.47248439;
-    fp.checkpoints = {-2.74754969e-10f, -0.0120915826f, -0.0986341536f, 0.0886973813f,
-                      -0.0576032959f, 0.0267756674f, -0.00140380743f, -0.0181650911f,
-                      0.0262024086f, -0.0283567123f, 0.0243751202f, -0.0178934224f,
+    fp.rms = 0.0269209035;
+    fp.peak = 0.166659757;
+    fp.meanAbs = 0.0143058272;
+    fp.totalVariation = 5.46872349;
+    fp.checkpoints = {-2.0322137e-10f, -0.012305636f, -0.098705247f, 0.0886538476f,
+                      -0.0576507896f, 0.0267735589f, -0.0014062461f, -0.0181653462f,
+                      0.0262024496f, -0.0283567123f, 0.0243751202f, -0.0178934224f,
                       0.0104825869f, -0.00359168369f, -0.00168896059f, 0.00517142657f,
                       -0.00674534356f, 0.00679007405f, -0.00572508993f, 0.00404781196f,
                       -0.00219856179f, 0.000513249659f, 0.000788510195f, -0.00161350344f,
@@ -474,13 +484,13 @@ RenderFingerprint fixtureFingerprint36()
 RenderFingerprint fixtureFingerprint38()
 {
     RenderFingerprint fp;
-    fp.rms = 0.014588641;
-    fp.peak = 0.29183042;
-    fp.meanAbs = 0.00261091541;
-    fp.totalVariation = 51.9536401;
-    fp.checkpoints = {-2.6722626e-05f, 0.0637347475f, 0.00107830286f, -0.00388280582f,
-                      -0.00157357135f, 0.000158080526f, 6.90639467e-07f, 1.72074556e-06f,
-                      9.46262801e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    fp.rms = 0.0114793593;
+    fp.peak = 0.209719524;
+    fp.meanAbs = 0.00207718655;
+    fp.totalVariation = 29.5247969;
+    fp.checkpoints = {-1.06742773e-05f, 0.0436439738f, 0.0032886283f, -0.00275163678f,
+                      -0.00119752414f, 0.000114095012f, -2.31630702e-06f, 9.10973768e-07f,
+                      5.03597057e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     return fp;

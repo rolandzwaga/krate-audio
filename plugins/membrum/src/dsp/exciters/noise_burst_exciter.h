@@ -135,6 +135,14 @@ struct NoiseBurstExciter
         active_ = true;
     }
 
+    /// T4.13 (MB-229): the level a strike at `velocity` delivers, relative to
+    /// a full-velocity strike: the burst amplitude law above, 0.2 + 0.8 v.
+    /// DrumVoice scales the parallel noise layer by it.
+    [[nodiscard]] static float strikeLevel(float velocity) noexcept
+    {
+        return 0.2f + 0.8f * std::clamp(velocity, 0.0f, 1.0f);
+    }
+
     void release() noexcept
     {
         // Burst has no sustain phase; release is a no-op.

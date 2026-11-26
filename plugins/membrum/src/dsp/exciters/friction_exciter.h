@@ -119,6 +119,16 @@ struct FrictionExciter
         active_ = true;
     }
 
+    /// T4.13 (MB-229): the strike level DrumVoice scales the parallel noise
+    /// layer by. The bow is a sustained drive whose level has no closed form
+    /// in velocity (the stick-slip regime moves with pressure and speed), so
+    /// this returns 1: the layer keeps its former law (the amp envelope's
+    /// velocity only).
+    [[nodiscard]] static float strikeLevel(float /*velocity*/) noexcept
+    {
+        return 1.0f;
+    }
+
     /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
     /// seeds the bow's rosin-jitter noise from it. Without one the bow keeps
     /// BowExciter's default stream.

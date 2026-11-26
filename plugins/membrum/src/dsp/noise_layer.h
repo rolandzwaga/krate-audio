@@ -9,7 +9,8 @@
 // post-body / pre-ModeInject inside DrumVoice. Independent of body choice.
 //
 // Signal path:
-//   NoiseOscillator -> SVF bandpass -> ADSR envelope -> mix
+//   NoiseOscillator -> SVF (Bandpass after prepare(); DrumVoice sets Lowpass)
+//   -> ADSR envelope -> mix x strike level (trigger())
 // ==============================================================================
 
 #include "dsp/level_calibration.h"
@@ -186,13 +187,21 @@ public:
 
     /// Gate the envelope. Called once at noteOn after configure().
     ///
+    /// `levelGain` (clamped to [0, 1]) scales the layer for this hit: DrumVoice
+    /// passes the selected exciter's strike level (ExciterBank::strikeLevel),
+    /// so the layer follows the same velocity law as the body it partners
+    /// (fix plan T4.13, MB-229, MB-178: the layer used to drop velocity and
+    /// grew against the body on soft hits). NoiseBody plays the layer as part
+    /// of its own body and passes 1.
+    ///
     /// Also re-seeds the internal PRNG from the hit seed (the prepare() seed
     /// when none was set) and resets the filter, so the layer depends only on
     /// the seed: consecutive hits of a pad differ, and a reused voice (after
     /// steal / choke) renders what a pristine voice renders for the same pad
     /// and hit number (T2.23, MB-025).
-    void trigger(float /*velocity*/) noexcept
+    void trigger(float levelGain) noexcept
     {
+        levelGain_ = std::clamp(levelGain, 0.0f, 1.0f);
         if (hasHitSeed_)
             noise_.setSeed(hitSeed_);
         noise_.reset();
@@ -207,12 +216,13 @@ public:
         }
     }
 
-    /// Per-sample output. Returns the layer's natural amplitude (bandpass-
-    /// filtered white noise shaped by ADSR). Consumers that mix the layer
-    /// directly into the output bus (e.g. DrumVoice's parallel noise path)
-    /// should multiply by `kStandaloneOutputGain` to calibrate the layer
-    /// against the modal body's peak. NoiseBody's hybrid body retains its
-    /// original balance by calling processSample() unscaled.
+    /// Per-sample output. Returns the layer's natural amplitude (filtered
+    /// noise of the configured colour shaped by the ADSR, times mix and the
+    /// trigger's level gain). Consumers that mix the layer directly into the
+    /// output bus (e.g. DrumVoice's parallel noise path) multiply by
+    /// standaloneGain() to calibrate the layer against the modal body's
+    /// peak. NoiseBody's hybrid body retains its original balance by calling
+    /// processSample() unscaled.
     [[nodiscard]] float processSample() noexcept
     {
         // Mix 0 is silent and mix_ only changes in configure*() before the
@@ -224,7 +234,7 @@ public:
         const float n   = noise_.process();
         const float f   = filter_.process(n);
         const float env = envelope_.process();
-        return mix_ * env * f;
+        return mix_ * levelGain_ * env * f;
     }
 
     /// Block-rate output into `out`. Additive behavior is the caller's
@@ -242,7 +252,7 @@ public:
             const float n   = noise_.process();
             const float f   = filter_.process(n);
             const float env = envelope_.process();
-            out[i] = mix_ * env * f;
+            out[i] = mix_ * levelGain_ * env * f;
         }
     }
 
@@ -501,6 +511,7 @@ private:
     Krate::DSP::SVF              filter_;
     Krate::DSP::ADSREnvelope     envelope_;
     float                        mix_ = 0.0f;
+    float                        levelGain_ = 1.0f;  // this hit's strike level (trigger())
     // Level-calibrated standalone gain, refreshed by configure()/configureRaw().
     float                        standaloneGain_ = kStandaloneOutputGain;
 

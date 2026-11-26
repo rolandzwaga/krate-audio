@@ -39,7 +39,7 @@ StrikeNormTable::~StrikeNormTable()
 }
 
 StrikeNormGains StrikeNormTable::measure(DrumVoice& probe, const PadConfig& cfg,
-                                         float velocity) noexcept
+                                         float velocity, std::uint32_t levelSteps) noexcept
 {
     // Same FTZ / DAZ state on every thread that measures (the audio thread
     // runs under process()'s guard, the setup thread and the worker do not),
@@ -50,6 +50,8 @@ StrikeNormGains StrikeNormTable::measure(DrumVoice& probe, const PadConfig& cfg,
     // macros included, so a macro move re-measures the pad.
     applyPadConfigToVoice(probe, applyMacroOffsets(cfg));
     probe.invalidateStrikeNormCache();
+    // T4.13: the strike-level curve points to measure with the gains.
+    probe.setStrikeLevelProbeSteps(levelSteps);
     // Velocity 1.0 is the canonical hard strike kBodyHeadroom is defined
     // against; only an FMImpulse gain depends on the velocity passed (T1.18).
     probe.noteOn(velocity);
@@ -66,7 +68,8 @@ bool StrikeNormTable::measureAll(DrumVoice& probe, const PadConfig& cfg,
 {
     if (!DrumVoice::strikeNormFollowsVelocity(cfg.exciterType))
     {
-        gains = measure(probe, cfg);
+        // T4.13: with the whole strike-level curve (Impulse / Mallet).
+        gains = measure(probe, cfg, 1.0f, DrumVoice::kAllStrikeLevelSteps);
         return true;
     }
     // T1.18 (MB-260): one body gain per MIDI velocity step. Step 127 is
@@ -106,6 +109,7 @@ void StrikeNormTable::prepare(double sampleRate,
                              []() noexcept { return true; });
             velValid_[i].fill(true);
             valid_[i]  = true;
+            levelSteps_[i] = DrumVoice::kAllStrikeLevelSteps;
             latestTicket_[i].store(ticket_[i], std::memory_order_release);
         }
         retry_[i] = false;
@@ -146,6 +150,7 @@ void StrikeNormTable::syncPad(int p, const PadConfig& cfg) noexcept
         latestTicket_[i].store(ticket_[i], std::memory_order_release);
         valid_[i] = false;
         velValid_[i].fill(false);
+        levelSteps_[i] = 0u;
         retry_[i] = consumerAttached_.load(std::memory_order_acquire) && !pushRequest(p);
     }
     else if (retry_[i])
@@ -153,12 +158,20 @@ void StrikeNormTable::syncPad(int p, const PadConfig& cfg) noexcept
         retry_[i] = consumerAttached_.load(std::memory_order_acquire) && !pushRequest(p);
     }
 
-    if (!valid_[i] &&
+    // T4.13: an inline measurement makes the entry valid with only the
+    // strike-level points its note needed; the worker's result completes it.
+    if ((!valid_[i] || levelSteps_[i] != DrumVoice::kAllStrikeLevelSteps) &&
         resultTicket_[i].load(std::memory_order_acquire) == ticket_[i])
     {
         gains_[i].body      = resultBody_[i].load(std::memory_order_relaxed);
         gains_[i].shell     = resultShell_[i].load(std::memory_order_relaxed);
         gains_[i].refEnergy = resultRef_[i].load(std::memory_order_relaxed);
+        for (int k = 0; k < kStrikeLevelSteps; ++k)
+        {
+            const auto ki = static_cast<std::size_t>(k);
+            gains_[i].levelCurve[ki] = resultLevel_[i][ki].load(std::memory_order_relaxed);
+        }
+        levelSteps_[i] = DrumVoice::kAllStrikeLevelSteps;
         if (DrumVoice::strikeNormFollowsVelocity(keyCfg_[i].exciterType))
         {
             for (int k = 1; k < kVelocitySteps; ++k)
@@ -195,11 +208,29 @@ StrikeNormGains StrikeNormTable::gainsForNoteOn(int pad, const PadConfig& cfg,
         }
         return {.body = velBody_[i][ki], .shell = gains_[i].shell, .refEnergy = velRef_[i][ki]};
     }
-    if (!valid_[i])
+    // T4.13: the strike-level points this note's velocity is interpolated
+    // from (Impulse / Mallet only).
+    const std::uint32_t need = DrumVoice::strikeLevelIsMeasured(keyCfg_[i].exciterType)
+        ? DrumVoice::strikeLevelStepMask(velocity)
+        : 0u;
+    if (!valid_[i] || (need & ~levelSteps_[i]) != 0u)
     {
-        // The worker has not delivered this config yet: measure it here, once.
-        gains_[i] = measure(*inlineProbe_, cfg);
-        valid_[i] = true;
+        // The worker has not delivered this config yet: measure it here,
+        // once, with only the strike-level points this note needs.
+        const StrikeNormGains g = measure(*inlineProbe_, cfg, 1.0f, need);
+        if (!valid_[i])
+        {
+            gains_[i]      = g;
+            levelSteps_[i] = 0u;
+            valid_[i]      = true;
+        }
+        for (int k = 0; k < kStrikeLevelSteps; ++k)
+        {
+            if ((need & (1u << k)) != 0u)
+                gains_[i].levelCurve[static_cast<std::size_t>(k)] =
+                    g.levelCurve[static_cast<std::size_t>(k)];
+        }
+        levelSteps_[i] |= need;
         ++inlineMeasureCount_;
     }
     return gains_[i];
@@ -244,6 +275,11 @@ bool StrikeNormTable::drainOnce() noexcept
         resultBody_[i].store(g.body, std::memory_order_relaxed);
         resultShell_[i].store(g.shell, std::memory_order_relaxed);
         resultRef_[i].store(g.refEnergy, std::memory_order_relaxed);
+        for (int k = 0; k < kStrikeLevelSteps; ++k)
+        {
+            const auto ki = static_cast<std::size_t>(k);
+            resultLevel_[i][ki].store(g.levelCurve[ki], std::memory_order_relaxed);
+        }
         resultTicket_[i].store(req.ticket, std::memory_order_release);
         workerMeasureCount_.fetch_add(1u, std::memory_order_relaxed);
     }
