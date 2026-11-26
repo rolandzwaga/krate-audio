@@ -255,33 +255,45 @@ TEST_CASE("ToneShaper: Filter envelope sweep modulates LP cutoff (US5-2)",
         out[static_cast<std::size_t>(i)] = ts.processSample(input[static_cast<std::size_t>(i)]);
 
     // Measure high-frequency energy (3 kHz) at three snapshots:
-    //   t ≈ 1 ms    (filter still closed, lowpass blocks 3 kHz)
-    //   t ≈ 10 ms   (near attack peak, lots of 3 kHz)
-    //   t ≈ 150 ms  (after decay, filter back to low cutoff)
+    //   t = 0-3 ms    (the cutoff starts at the 200 Hz base at note-on: the
+    //                  5 ms envelope attack has barely opened it, so the
+    //                  lowpass blocks 3 kHz)
+    //   t = 10-13 ms  (near attack peak, lots of 3 kHz)
+    //   t = 150 ms    (after decay, filter back to the low cutoff)
     // Hann-windowed: with a rectangular 3 ms window the resonant 200 Hz
     // content leaks into the 3 kHz bin and dominates the t=150 ms snapshot.
     // (The snapshots only differed before T1.15 because the SVF still glided
     // down from 20 kHz at t=10 ms.)
-    auto windowMag = [&](int startSample, int lengthSamples, double hz) {
+    auto windowMag = [&](const std::vector<float>& sig, int startSample, int lengthSamples, double hz) {
         std::vector<float> seg(static_cast<std::size_t>(lengthSamples), 0.0f);
         for (int i = 0; i < lengthSamples; ++i)
         {
             const double w = 0.5 - 0.5 * std::cos(2.0 * kPi * (static_cast<double>(i) + 0.5)
                                                   / static_cast<double>(lengthSamples));
             seg[static_cast<std::size_t>(i)] =
-                static_cast<float>(out[static_cast<std::size_t>(startSample + i)] * w);
+                static_cast<float>(sig[static_cast<std::size_t>(startSample + i)] * w);
         }
         return goertzelMag(seg.data(), lengthSamples, kSampleRate, hz);
     };
 
     const int lenWin  = static_cast<int>(kSampleRate * 0.003);  // 3 ms windows
-    const double mag_start = windowMag(0, lenWin, 3000.0);
-    const double mag_peak  = windowMag(static_cast<int>(kSampleRate * 0.010), lenWin, 3000.0);
-    const double mag_end   = windowMag(static_cast<int>(kSampleRate * 0.150), lenWin, 3000.0);
+    const double mag_start = windowMag(out, 0, lenWin, 3000.0);
+    const double mag_peak  = windowMag(out, static_cast<int>(kSampleRate * 0.010), lenWin, 3000.0);
+    const double mag_end   = windowMag(out, static_cast<int>(kSampleRate * 0.150), lenWin, 3000.0);
+    // The same Hann window on the input, so the attenuation compares like with like.
+    const double in_start  = windowMag(input, 0, lenWin, 3000.0);
+    const double atten_db  = 20.0 * std::log10(mag_start / in_start);
 
     INFO("3 kHz magnitude: t=0 -> " << mag_start
          << ", t=10ms -> " << mag_peak
-         << ", t=150ms -> " << mag_end);
+         << ", t=150ms -> " << mag_end
+         << "; input at t=0 -> " << in_start
+         << "; attenuation in the 0-3 ms window " << atten_db << " dB");
+
+    // MB-266: absolute attenuation. The 3 kHz content of the first 3 ms is at
+    // least 20 dB below the input's (the filter has closed to its 200 Hz base
+    // at note-on; from a 20 kHz glide it was near 0 dB).
+    CHECK(atten_db <= -20.0);
 
     // Envelope is rising at t=10ms so 3 kHz content should be substantially
     // higher than at both the start and the end.
