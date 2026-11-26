@@ -156,6 +156,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T3.4 (second stop) | Raised by the run, 2026-11-26: Ghost Bones 36 tips the MB-280 Decay case (1.977) through the ruled level drop; which velocity the 0.5 dB bar applies at. | - | (2026-11-26) GB 36 = fifth known-red pad until T5.14; the bar applies at the strike-gain velocity (1.0; FMImpulse its own). |
 | T4.1 (second stop) | Raised by the run, 2026-11-26: output-energy clauses unreachable; gap-case peak; receiver drive level; MB-280 pad set; Snare Buzz live check. | - | (2026-11-26) knob law on the coupling component; peak searched within 10 %; +38 dB drive kept; Global Coupling 0 in the Decay helper; live check met. |
 | T4.5 (second stop) | Raised by the run, 2026-11-26: default Crash / Clap lose their stretch; FM-ratio steps and Feedback-on-Bell peak go red. | - | (2026-11-26) default kit Cymbal / Clap re-encoded 1.4 -> 1.9; FM steps known-red (T4.34); Feedback Bell peak known-red (T4.35). |
+| T4.25 (second stop) | Raised by the run, 2026-11-26: the ceiling's measured impact (147 pads >= 3 dB quieter); the built form differs from the plan; 8 cases red through level; old states. | - | (2026-11-26) still adopt; form as built; budget bars x kStrikeCeiling, NonlinearCoupling at the reference config, CLAP / LinnDrum 40 / Orchestral 49 known-red, v5 re-baselined; make-up trim + state migration = T4.36. |
 | T4.27 | Raised by the run, 2026-11-26: the DC is the Friction burst's physical push; the shapers add none. | - | (A) (2026-11-26): remove the tone shaper's 5 Hz DC blocker; the Friction burst-mean bar dropped as physical. |
 | T4.32 | Raised by the run, 2026-11-26: bisected to T4.8 (Ghost Bones) and T4.12 (Clave); engine fixes break ruled laws. | - | (A) (2026-11-26): kit data: Ghost Bones 40 / 44 / 45 decaySkew 0.5, Clave B3 tuned. |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
@@ -300,6 +301,7 @@ One row per verified finding (259), in report order: critical, high, medium, low
 | MB-281 | A soft clap's bursts are masked by its noise layer: "CLAP velocity response" reads soft 3 / hard 4 bursts on the 8-hit power mean, because the clap exciter scales with 0.2 + 0.8 v on top of the velocity-scaled voice while the parallel noise layer (default-kit gain 2.2) has no velocity term (found by T2.23, 2026-11-26; not in report.md) | low | CONFIRMED | T4.33 | 4 |
 | MB-282 | With Mode Stretch 1.0 neutral (T4.5), the default hat's FM-ratio steps jump the ring level 6.68 / 7.69 / 9.13 dB against 6 dB (was max 5.13): likely the FM sidebands at f0 abs(1 +/- r) landing on unstretched plate modes (not yet tested) (found by T4.5, 2026-11-26; not in report.md) | low | PLAUSIBLE | T4.34 | 4 |
 | MB-283 | With Mode Stretch 1.0 neutral (T4.5), the Feedback loop's voice peak on Bell at v 1 reads 0.5637 against the 0.56 body-budget bar (was 0.5239) (found by T4.5, 2026-11-26; not in report.md) | low | CONFIRMED | T4.35 | 4 |
+| MB-284 | The strike ceiling (T4.25, ruled) makes 147 factory pads 3 dB or more quieter (88 by 6 dB or more); the per-pad Level is capped at 1.0 and cannot restore them, and saved user states would play at the new levels (found by T4.25, 2026-11-26; not in report.md) | medium | CONFIRMED | T4.36 | 4 |
 | MB-062 | Default kit: Closed, Pedal and Open Hi-Hat render identically, and so do the Crash and Ride pads | medium | PLAUSIBLE | T5.8 | 5 |
 | MB-088 | MB-S03: Released builds wrote blob versions 1 and 2 (and per-pad IDs with stride 64); today's reader accepts only 5, so their projects and kits load silently as the default kit and automation lands on other pads | medium | PLAUSIBLE | T2.8 | 2 |
 | MB-107 | noteOff damp() is undone by the per-chunk updateModes() of the pitch envelope, morph or tension, so the release length depends on the host block size | medium | PLAUSIBLE | T1.10 | 1 |
@@ -4959,6 +4961,13 @@ Code anchors: the Membrane-only gate `tensionActive = tensionAmtEffective_ > 1e-
 
 **Findings:** MB-218 (low, PLAUSIBLE), MB-220 (low, PLAUSIBLE)
 
+**Second ruling (user, 2026-11-26, after the run measured the impact: 147 factory pads >= 3 dB quieter, 88 >= 6 dB; work in the tree, evidence f:/tmp/membrum-fix/T4.25/):** still adopt, with a make-up path (new task T4.36).
+- Form, confirmed as built: a note's gain = its old per-configuration gain x a body level factor min(1.6, reference / gain of the reference strike on this body); (a) the strike position's contact stiffness (T4.21) stays out of the level (Wagner 2006: the force peak rises at the rim while the sound peak falls about 10 dB; the rim case reads 5.98 dB); (b) one reference per body AND exciter type; (c) exciter settings, the click and FMImpulse velocity stay level-neutral. Size, Strike Position, Material, Decay and damping move the level; how the pad is struck does not.
+- The eight cases red only through the new level: the four budget bars ("FMImpulse strike: voice peak follows velocity", "Friction pads ...", "Feedback exciter: voice stays under the body budget ...", "Strike norm: a pad whose strike peaks after 30 ms ...") become kBodyHeadroom x kStrikeCeiling with the same tolerance; "UnnaturalZone NonlinearCoupling -- changes timbre, not level" renders at the reference configuration; "CLAP no discrete partial", "CLAP velocity response", LinnDrum CR-78 40 and Orchestral 49 are known-red until T5.14 / T4.36; the v5 macro fingerprints are re-baselined.
+- The MB-280 Decay case's shift (Glass Bell Garden 59 at 1.696; Ghost Bones 40 / 44 / 45 1.109 / 1.016 / 1.044) is accepted until T5.14 / T4.32.
+- MB-220 refuted (the toms already get louder from high to floor: -20.03 -> -16.32 LKFS); no code for it.
+- Saved user states keep their sound: T4.36.
+
 **Ruling (user, 2026-11-25): adopt the ceiling.** Strike normalisation becomes a ceiling, so strike position, size and damping move the level as the step-1 cases require. Every pad's level change goes into the kit table for the phase-end review and is restored per pad (Level) in the phase-5 retune, never by undoing the ceiling.
 
 **Flags:** PRESET-IMPACT, PHYSICS, VERIFY-FIRST
@@ -5139,6 +5148,23 @@ Code anchors: `dsp/include/krate/dsp/processors/true_peak_limiter.h`. The header
 2. **Fix.** Make the loop's long-term behaviour a function of its parameters, not of rounding: find where the divergence grows (limiter / saturation in the loop, a gain at or above unity, an unbounded phase) and bound it (for example a loop gain kept below unity with a level-regulated drive, or a deterministic regulator instead of a hard limit). The shipped sound of each Feedback pad stays within the T5.14 targets; no pad's character is traded for stability without a ruling. If a pad's sound depends on chaotic behaviour by design, stop and report it.
 3. **Build and gate.** Standard build, sharded gate for `[membrum]` plus consumers, pluginval for Membrum, clang-tidy for every target touched; `tools/clangcl-fastmath-build.ps1` for the fast-math proxy (Feedback pads, case of step 1).
 4. **Acceptance.** Step-1 case green on MSVC and on the fast-math proxy; the kit table of every Feedback pad (before / after) goes to the phase-end review.
+
+### T4.36 — A per-pad body trim restores levels the strike ceiling took, and old states keep their sound
+
+**Findings:** MB-284 (medium; the make-up path for MB-218's ruled level change, found by T4.25, 2026-11-26; not in `report.md`). Filed by the user's second T4.25 ruling (2026-11-26).
+
+**Flags:** STATE-COMPAT, UI, PRESET-IMPACT.
+
+**Prerequisites:** T4.25 (the strike ceiling, committed).
+
+**Estimate:** 240 min.
+
+**Why:** the ceiling makes 147 factory pads 3 dB or more quieter (88 by 6 dB or more), and the per-pad Level is capped at 1.0, so it cannot give that back; saved user states would play at the new levels.
+
+1. **Failing tests.** (a) A per-pad body trim parameter can raise a pad's body above its ceiling level (up to +24 dB, default 0 dB) and is applied to the body path only after the ceiling; (b) a state saved before T4.25's version loads with a trim per pad that reproduces its old body level within 0.5 dB (render the old-level reference by forcing the T4.25 level factor to 1 in the test); (c) a state saved after it loads unchanged.
+2. **Fix.** New per-pad parameter "Body Trim" (dB, default 0; registered like every per-pad field, with proxy and an editor control; STATE-COMPAT: appended to the per-pad layout, state version bump, old states read the migrated trim = -20 log10(level factor of that pad's configuration), clamped to the parameter range); the generator can write it, so T5.14 restores factory levels through it. No change to the ceiling itself.
+3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy, UI checks (uidesc-inventory --check, lint-plugin-editor-baseline, gen-screenshots membrum).
+4. **Acceptance.** Cases green; a version-N state of each factory kit loads within 0.5 dB of its pre-ceiling body level on every pad.
 
 ### T4.33 — A soft clap keeps its bursts above its noise layer
 
