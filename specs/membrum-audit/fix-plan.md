@@ -7315,6 +7315,37 @@ Test-only: target `membrum_tests`; no pluginval. The `[long]` cases run in the l
 - Under T2.9's no-op ruling, every pad's decay with a 100 ms note-off is at least 0.9 of its decay without one (baseline: 180 of 185 below 0.5).
 - `GATE GREEN`.
 
+### T8.6 — The audit's new tests clear their bars with margin
+
+**Findings:** none of its own: the user's margin rule (2026-11-26; `membrum-fix.js` MARGIN rule, commit `f5d3dc0e`).
+Thin bars (T8.3 case 24 0.969 vs 1.0 dB, case 4 12.17 vs 12 dB, T4.27 FX 50 0.860 vs 0.90) went red on every later
+level change and each cost a ruling.
+**Flags:** none (tests only; no production code; no bar changes).
+**Prerequisites:** T8.3, T8.4, T4.27, T7.1, T7.2. Owner: lane B (user, 2026-11-26).
+**Estimate:** 240 min.
+
+Scope: the assertions lane B added or rewrote, in
+`plugins/membrum/tests/integration/test_param_audibility.cpp` (T8.3: rules (a)-(d) per case, the fresh-vs-warm case),
+`plugins/membrum/tests/unit/tone_shaper/test_tone_shaper.cpp` (T8.3's US5-2 attenuation),
+`plugins/membrum/tests/integration/test_velocity_timbre.cpp` and `tests/unit/exciters/test_velocity_mapping.cpp` (T8.4),
+`plugins/membrum/tests/unit/tone_shaper/test_dc_tail.cpp` (T4.27),
+`plugins/membrum/tests/unit/voice_pool/test_bench_patch_config.cpp` (T7.1) and T7.2's coupling-energy / fuzz cases.
+Lane A's tests are out of scope.
+
+1. **Measure.** Print every in-scope assertion's reading (Catch2 `-s`, or a temporary report removed afterwards) and
+   table: case, assertion, reading, bar, margin, spread. Margin rule: at least 5 % of the bar (0.5 dB for a dB bar)
+   AND at least twice the reading's spread (range over 8 hits of the pad, or over the adjacent grid steps of a sweep).
+   For T8.3: rule (b) = the strongest non-weak metric on the best pad against its weak threshold (level 1 dB,
+   centroid 5 %, decay 5 %, band distance 1 dB); rule (c) = the worst adjacent jump against 12 dB; rule (d) = each
+   filter pad's strongest metric. Known-red assertions (owned by another task) are exempt; list them.
+2. **Fix.** For each thin assertion strengthen the measuring context within the case's intent (velocity, decay, level,
+   which base pad, a finer grid, an untruncated window, an 8-hit mean), never the bar. A context the user already
+   ruled for a case (T8.3 rulings one to four, T8.4's rulings) may only be strengthened further in the same
+   direction. An invariant that holds by construction (a clamp reading exactly its bar) is reported, not changed.
+3. **Build and gate.** Standard build; the scoped gate and the full T8.3 sweep (`[param_audibility]`), T8.4's cases.
+4. **Acceptance.** The margin table for every in-scope assertion; none thin, except the ones listed as THIN with the
+   contexts tried (they go to the user). `GATE GREEN` apart from ruled known-reds.
+
 ## Completion checklist
 
 The plan is complete only when every line below has been checked against the code and a fresh run. Do not fill a line from memory or from an earlier run. An open line with its reason is worth more than a tick nobody verified.
