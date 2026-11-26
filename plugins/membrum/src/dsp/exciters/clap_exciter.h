@@ -28,6 +28,8 @@
 //     bit-identically to a pristine voice (FR-124)
 // ==============================================================================
 
+#include "dsp/level_calibration.h"
+
 #include <krate/dsp/primitives/noise_oscillator.h>
 #include <krate/dsp/primitives/svf.h>
 
@@ -68,6 +70,10 @@ struct ClapExciter
         filter_.setResonance(1.0f);   // gentle, no ringing peak (Q~1)
         filter_.setCutoff(1600.0f);
         filter_.snapToTarget();
+        // T2.13 (MB-024): the White bursts through this Lowpass (Q 1) at the
+        // velocity's cutoff keep their 48 kHz energy at every rate.
+        rateGain_.build(Krate::DSP::NoiseColor::White, sampleRate, 1.0,
+                        Krate::DSP::SVFMode::Lowpass, cutoffForVelocity);
         reset();
     }
 
@@ -109,13 +115,14 @@ struct ClapExciter
         }
         totalSamples_ = lastEnd;
 
-        // Velocity: overall amplitude 0.2 (soft) -> 1.0 (hard).
-        amplitude_ = 0.2f + 0.8f * velocity;
+        // Velocity: overall amplitude 0.2 (soft) -> 1.0 (hard), held at its
+        // 48 kHz energy at every sample rate (T2.13, MB-024).
+        amplitude_ = (0.2f + 0.8f * velocity) * rateGain_.at(velocity);
 
         // Brightness rises with velocity: lowpass cutoff 1200 -> 2200 Hz. (Real
         // 909/hand-clap spectra peak ~1.5-2.5 kHz -- a darker band reads as a
         // muffled thud and drags the whole-render centroid below the test-3 gate.)
-        const float cutoff = 1200.0f + 1000.0f * velocity;
+        const float cutoff = cutoffForVelocity(velocity);
         filter_.setCutoff(cutoff);
         filter_.snapToTarget();
 
@@ -171,8 +178,14 @@ struct ClapExciter
 private:
     static constexpr float kPi = std::numbers::pi_v<float>;
 
+    [[nodiscard]] static float cutoffForVelocity(float velocity) noexcept
+    {
+        return 1200.0f + 1000.0f * velocity;
+    }
+
     Krate::DSP::NoiseOscillator noise_{};
     Krate::DSP::SVF             filter_{};
+    LevelCalibration::RateGainCurve<9> rateGain_{};
     double sampleRate_   = 44100.0;
     int    sampleIdx_    = 0;
     int    totalSamples_ = 0;

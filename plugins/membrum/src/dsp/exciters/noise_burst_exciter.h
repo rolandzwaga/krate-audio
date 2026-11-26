@@ -28,6 +28,8 @@
 //   - Retrigger safe (no allocation, resets envelope)
 // ==============================================================================
 
+#include "dsp/level_calibration.h"
+
 #include <krate/dsp/core/pattern_freeze_types.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
 #include <krate/dsp/primitives/svf.h>
@@ -61,6 +63,10 @@ struct NoiseBurstExciter
         filter_.setResonance(2.0f);
         filter_.setCutoff(2000.0f);
         filter_.snapToTarget();
+        // T2.13 (MB-024): the Violet burst through this Lowpass (Q 2) at the
+        // velocity's cutoff keeps its 48 kHz energy at every rate.
+        rateGain_.build(Krate::DSP::NoiseColor::Violet, sampleRate, 2.0,
+                        Krate::DSP::SVFMode::Lowpass, cutoffForVelocity);
         reset();
     }
 
@@ -104,12 +110,13 @@ struct NoiseBurstExciter
         // Lowpass cutoff: velocity 0.23 → ~1400 Hz, velocity 1.0 → 9600 Hz.
         // Wide range ensures the centroid ratio clears the SC-004 threshold
         // (≥ 2.0) and the overall centroid beats an Impulse transient.
-        const float cutoff = 800.0f * std::pow(12.0f, velocity); // 800 → 9600
+        const float cutoff = cutoffForVelocity(velocity); // 800 → 9600
         filter_.setCutoff(cutoff);
         filter_.snapToTarget();
 
-        // Amplitude: 0.2 (soft) → 1.0 (hard)
-        amplitude_ = 0.2f + 0.8f * velocity;
+        // Amplitude: 0.2 (soft) → 1.0 (hard), held at its 48 kHz energy at
+        // every sample rate (T2.13, MB-024).
+        amplitude_ = (0.2f + 0.8f * velocity) * rateGain_.at(velocity);
 
         active_ = true;
     }
@@ -153,8 +160,14 @@ struct NoiseBurstExciter
 private:
     static constexpr float kPi = std::numbers::pi_v<float>;
 
+    [[nodiscard]] static float cutoffForVelocity(float velocity) noexcept
+    {
+        return 800.0f * std::pow(12.0f, velocity);
+    }
+
     Krate::DSP::NoiseOscillator noise_{};
     Krate::DSP::SVF             filter_{};
+    LevelCalibration::RateGainCurve<17> rateGain_{};
     double sampleRate_       = 44100.0;
     int    sampleIdx_        = 0;
     int    burstTotal_       = 0;

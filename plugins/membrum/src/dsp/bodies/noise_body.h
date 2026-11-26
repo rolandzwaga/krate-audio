@@ -71,7 +71,9 @@ struct NoiseBody
                             r.modal.decayRateScaleOrNull());
 
         // Noise layer: route the mapper's raw Hz/ms/mix values into the shared
-        // NoiseLayer primitive. The layer's internal gain is the noise mix.
+        // NoiseLayer primitive. The layer's internal gain is the noise mix;
+        // the process paths scale it by the layer's rateGain(), which holds
+        // its 48 kHz level at every sample rate (T2.13, ruling (c)).
         noiseLayer_.configureRaw(r.noiseFilterCutoffHz,
                                  r.noiseFilterResonance,
                                  r.noiseAttackMs,
@@ -86,7 +88,7 @@ struct NoiseBody
                                       float excitation) noexcept
     {
         const float modalOut = sharedBank.processSample(excitation);
-        const float noiseOut = noiseLayer_.processSample();
+        const float noiseOut = noiseLayer_.processSample() * noiseLayer_.rateGain();
         return modalMix_ * modalOut + noiseOut;
     }
 
@@ -94,7 +96,7 @@ struct NoiseBody
                                               float excitation) noexcept
     {
         const float modalOut = sharedBank.processSampleNoSmooth(excitation);
-        const float noiseOut = noiseLayer_.processSample();
+        const float noiseOut = noiseLayer_.processSample() * noiseLayer_.rateGain();
         return modalMix_ * modalOut + noiseOut;
     }
 
@@ -110,6 +112,7 @@ struct NoiseBody
         // at kMaxBlockSize so this is always large enough.
         static constexpr int kMaxBlockSize = 2048;
         float modalScratch[kMaxBlockSize];
+        const float rateGain = noiseLayer_.rateGain();
 
         int remaining = numSamples;
         int offset    = 0;
@@ -120,7 +123,7 @@ struct NoiseBody
             for (int i = 0; i < chunk; ++i)
             {
                 out[offset + i] = modalMix_ * modalScratch[i]
-                                + noiseLayer_.processSample();
+                                + noiseLayer_.processSample() * rateGain;
             }
             offset    += chunk;
             remaining -= chunk;

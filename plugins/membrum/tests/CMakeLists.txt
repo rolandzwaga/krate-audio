@@ -234,6 +234,10 @@ add_executable(membrum_tests
     # Fix plan T1.10 (MB-269, MB-107, MB-012, MB-034): note-off release in seconds
     unit/dsp/test_note_off_release.cpp
 
+    # Fix plan T2.13 (MB-024, MB-172): noise exciters, click and noise layer
+    # keep their level across sample rates
+    unit/dsp/test_layer_level_sample_rate.cpp
+
     # Fix plan T2.17 (MB-068): coupling resonators at the settled body frequencies
     unit/dsp/test_coupling_partials.cpp
 

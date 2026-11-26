@@ -21,6 +21,8 @@
 // inject broadband energy into drum heads.
 // ==============================================================================
 
+#include "dsp/level_calibration.h"
+
 #include <krate/dsp/core/pattern_freeze_types.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
 #include <krate/dsp/primitives/svf.h>
@@ -55,6 +57,14 @@ public:
         filter_.setCutoff(3000.0f);
         filter_.setResonance(0.8f);
 
+        // T2.13 (MB-024): the White burst through the Bandpass (Q 0.8) at the
+        // brightness's centre keeps its 48 kHz energy at every rate.
+        rateGain_.build(Krate::DSP::NoiseColor::White, sampleRate, 0.8,
+                        Krate::DSP::SVFMode::Bandpass, denormBrightness);
+        standaloneGain_ = kStandaloneOutputGain
+            * LevelCalibration::rateGain(Krate::DSP::NoiseColor::White, sampleRate, 3000.0,
+                                         0.8, Krate::DSP::SVFMode::Bandpass);
+
         mix_ = 0.0f;
         sampleIdx_ = 0;
         burstSamples_ = 0;
@@ -76,6 +86,7 @@ public:
         const float cutoffHz = denormBrightness(p.brightness);
         filter_.setCutoff(cutoffHz);
         filter_.setResonance(0.8f);
+        standaloneGain_ = kStandaloneOutputGain * rateGain_.at(p.brightness);
 
         contactMsCached_ = denormContactMs(p.contactMs);
     }
@@ -113,7 +124,7 @@ public:
     /// Returns the click's natural amplitude (bandpass'd noise × asymmetric
     /// raised-cosine envelope × velocity × mix). Callers that route the
     /// click directly into the output or excitation bus should multiply by
-    /// `kStandaloneOutputGain` to calibrate against the ImpactExciter's
+    /// `standaloneGain()` to calibrate against the ImpactExciter's
     /// impulse peak (~1.0).
     [[nodiscard]] float processSample() noexcept
     {
@@ -148,6 +159,12 @@ public:
 
     [[nodiscard]] bool isActive() const noexcept { return sampleIdx_ < burstSamples_; }
     [[nodiscard]] float mix() const noexcept { return mix_; }
+
+    /// Gain for the standalone (direct-to-output and excitation) path:
+    /// kStandaloneOutputGain, the 48 kHz calibration, times the factor that
+    /// holds the click's energy at the current sample rate for the configured
+    /// brightness (T2.13, MB-024). Exactly kStandaloneOutputGain at 48 kHz.
+    [[nodiscard]] float standaloneGain() const noexcept { return standaloneGain_; }
 
     /// Range of burst lengths that plays (ms): the contact knob's 2..5 ms,
     /// shortened by up to 30 % at full velocity (MB-226).
@@ -185,7 +202,9 @@ private:
     double                       sampleRate_ = 44100.0;
     Krate::DSP::NoiseOscillator  noise_;
     Krate::DSP::SVF              filter_;
+    LevelCalibration::RateGainCurve<17> rateGain_{};  // over brightness norm (T2.13)
     float mix_              = 0.0f;
+    float standaloneGain_   = kStandaloneOutputGain;
     float velocity_         = 1.0f;
     float contactMsCached_  = 3.0f;
     int   burstSamples_     = 0;

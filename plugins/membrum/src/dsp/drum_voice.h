@@ -1021,7 +1021,7 @@ private:
             // into the output (audible thwack) in the post chain below.
             clickLayer_.processBlock(clickScratch, chunk);
             {
-                const float gain = ClickLayer::kStandaloneOutputGain;
+                const float gain = clickLayer_.standaloneGain();
                 for (int i = 0; i < chunk; ++i)
                     clickScratch[i] *= gain;
             }
@@ -1222,7 +1222,7 @@ private:
                         for (int i = offset; i < offset + len; ++i)
                         {
                             const float clickSample =
-                                clickLayer_.processSample() * ClickLayer::kStandaloneOutputGain;
+                                clickLayer_.processSample() * clickLayer_.standaloneGain();
                             const float excMain = exciter.process(lastBody);
                             const float exc     = excMain + clickSample * 0.5f;
                             const float bodyOut = body.processSampleNoSmooth(sharedBank, exc);
@@ -1649,7 +1649,7 @@ private:
             if (i >= minLen && i - lastMaxIndex >= quietLen)
                 break;
             const float clickSample =
-                clickLayer_.processSample() * ClickLayer::kStandaloneOutputGain;
+                clickLayer_.processSample() * clickLayer_.standaloneGain();
             // Open loop: the Feedback exciter gets 0 instead of the body's
             // last output (T1.16). Closing the loop at the probe's unity bank
             // gain is the saturation the normalisation removes, and the
@@ -1805,7 +1805,7 @@ private:
                 if (i >= minLen && i - lastMaxIndex >= quietLen)
                     break;
                 const float clickSample =
-                    clickLayer_.processSample() * ClickLayer::kStandaloneOutputGain;
+                    clickLayer_.processSample() * clickLayer_.standaloneGain();
                 // Open loop for the Feedback exciter, as in probeStrikePeakExcited.
                 const float exc = exciterBank_.process(0.0f) + clickSample * 0.5f;
                 const float a = std::abs(body.processSample(bank, exc));

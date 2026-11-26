@@ -55,6 +55,7 @@
 // ==============================================================================
 
 #include "dsp/float_guard.h"
+#include "dsp/level_calibration.h"
 
 #include <krate/dsp/core/pattern_freeze_types.h>
 #include <krate/dsp/primitives/dc_blocker.h>
@@ -131,6 +132,10 @@ struct FeedbackExciter
         seedNoise_.prepare(sampleRate);
         seedNoise_.setColor(Krate::DSP::NoiseColor::White);
         seedNoise_.setSeed(0xFEEDu ^ voiceId);
+        // T2.13 (MB-024): the White strike noise through the Lowpass (Q 0.707)
+        // at the velocity's cutoff keeps its 48 kHz energy at every rate.
+        seedRateGain_.build(Krate::DSP::NoiseColor::White, sampleRate, 0.707,
+                            Krate::DSP::SVFMode::Lowpass, cutoffForVelocity);
 
         strikeCoeff_ = decayCoeffFor(kStrikeDecaySec);
         pulseLen_    = std::max(1, static_cast<int>(kStrikePulseSec * static_cast<float>(sampleRate)));
@@ -252,12 +257,20 @@ struct FeedbackExciter
         // FR-016 / SC-004: velocity drives spectral content — open the lowpass
         // as velocity rises so the centroid ratio clears 2.0 between v=0.23
         // and v=1.0.
-        const float cutoff = 400.0f * std::pow(25.0f, velocity); // ~400→10 kHz
+        const float cutoff = cutoffForVelocity(velocity); // ~400→10 kHz
         filter_.setCutoff(cutoff);
         filter_.snapToTarget();
+        seedNoiseGain_ = kStrikeNoiseLevel * seedRateGain_.at(velocity);
 
-        // A 2-sample click and the coherent pulse at the start of the strike.
-        impulseSamplesRemaining_ = 2;
+        // A click 2 samples long at 48 kHz and the coherent pulse at the start
+        // of the strike. T2.13 (MB-024): the click's length is set in time and
+        // scaled so its area is the same at every rate (exactly 2 samples at
+        // scale 1 at 48 kHz).
+        const double clickExact = 2.0 * sampleRate_ / kLevelCalibrationSampleRate;
+        impulseSamplesRemaining_ = std::max(1, static_cast<int>(std::lround(clickExact)));
+        impulseScale_ = sampleRate_ == kLevelCalibrationSampleRate
+            ? 1.0f
+            : static_cast<float>(clickExact / static_cast<double>(impulseSamplesRemaining_));
         pulsePos_ = 0;
         active_ = velocity > 0.0f;
     }
@@ -294,13 +307,13 @@ struct FeedbackExciter
             2.0f - energy / std::max(energyThreshold_, 1.0e-6f), 0.0f, 1.0f);
         float raw = (bodyFeedback * broadbandGain_ + bp * bandpassGain_ * energyGain) * loopEnv_;
 
-        // Strike: noise, a 2-sample click and a short coherent pulse under the
+        // Strike: noise, a short click (2 samples at 48 kHz) and a coherent pulse under the
         // fixed strike envelope, never gated by the loop, so the note's strike
         // is the probed strike.
-        raw += seedNoise_.process() * strikeEnv_ * kStrikeNoiseLevel;
+        raw += seedNoise_.process() * strikeEnv_ * seedNoiseGain_;
         if (impulseSamplesRemaining_ > 0)
         {
-            raw += strikeEnv_;
+            raw += strikeEnv_ * impulseScale_;
             --impulseSamplesRemaining_;
         }
         if (pulsePos_ < pulseLen_)
@@ -366,6 +379,12 @@ private:
         return num / den;
     }
 
+    // Strike lowpass cutoff: velocity opens it ~400 Hz -> 10 kHz (FR-016 / SC-004).
+    [[nodiscard]] static float cutoffForVelocity(float velocity) noexcept
+    {
+        return 400.0f * std::pow(25.0f, velocity);
+    }
+
     // Broadband loop gain for a body whose strongest mode closes the loop
     // with gain `bodyPeak` per unit exciter gain: Amount x kBroadbandLoopGain
     // on that mode (below unity), capped at kMaxFeedback.
@@ -382,6 +401,8 @@ private:
     Krate::DSP::DCBlocker        dcBlocker_{};
     Krate::DSP::EnvelopeFollower energyFollower_{};
     Krate::DSP::NoiseOscillator  seedNoise_{};
+    // T2.13 (MB-024): the strike noise's sample-rate factor over velocity.
+    LevelCalibration::RateGainCurve<17> seedRateGain_{};
     double sampleRate_              = 44100.0;
     float  broadbandGain_           = 0.0f;
     float  bandpassGain_            = 0.0f;
@@ -402,6 +423,8 @@ private:
     float  energyThreshold_         = 0.0f;
     int    loopHoldRemaining_       = 0;
     int    impulseSamplesRemaining_ = 0;
+    float  impulseScale_            = 1.0f; // strike click area per sample (T2.13)
+    float  seedNoiseGain_           = kStrikeNoiseLevel; // x the rate factor (T2.13)
     int    pulseLen_                = 1;
     int    pulsePos_                = 1;
     bool   active_                  = false;
