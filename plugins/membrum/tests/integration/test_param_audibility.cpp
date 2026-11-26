@@ -40,9 +40,9 @@ constexpr double kSR = 48000.0;
 constexpr int kBS = 256;
 constexpr float kVel100 = 100.0f / 127.0f;
 
-// Per-pad offsets swept: 0 .. kPadActiveParamCountV14 - 1 (STATE-COMPAT tasks
+// Per-pad offsets swept: 0 .. kPadActiveParamCountV15 - 1 (STATE-COMPAT tasks
 // append offsets; a new offset needs a name here and a context only if it needs one).
-constexpr int kNumPadOffsets = static_cast<int>(Membrum::kPadActiveParamCountV14);
+constexpr int kNumPadOffsets = static_cast<int>(Membrum::kPadActiveParamCountV15);
 
 const char* const kOffsetNames[kNumPadOffsets] = {
     "exciterType", "bodyModel", "material", "size", "decay", "strikePosition", "level", "tsFilterType",
@@ -55,7 +55,7 @@ const char* const kOffsetNames[kNumPadOffsets] = {
     "noiseLayerColor", "clickLayerMix", "clickLayerContactMs", "clickLayerBrightness", "bodyDampingB1", "bodyDampingB3",
     "airLoading", "modeScatter", "couplingStrength", "secondaryEnabled", "secondarySize", "secondaryMaterial",
     "tensionModAmt", "enabled", "tsPitchEnvKneeEnabled", "tsPitchEnvMidPitch", "tsPitchEnvMidFraction",
-    "tsPitchEnvCurve2", "pan", "wireCoupling", "kettle", "bodyTrim"};
+    "tsPitchEnvCurve2", "pan", "wireCoupling", "kettle", "bodyTrim", "noiseCloud"};
 
 // A parameter the user ruled "relabel / document" in T5.1-T5.5 instead of making
 // it audible goes here with the ruling's commit hash; exempt from rule (b) only.
@@ -73,9 +73,10 @@ constexpr std::array<int, 2> kJumpExempt{Membrum::kPadTSFilterCutoff, 67};
 
 // Continuous offsets whose 0.25 step is already above 12 dB without a
 // discontinuity (measured: 2 material 14.92 dB, 40 macroPunch 14.01 dB,
-// 61 tsPitchEnvMidPitch 12.43 dB). They get a 9-point grid (0.125 steps) so
-// rule (c) measures a discontinuity, not a coarse step.
-constexpr std::array<int, 3> kFineGrid{2, 40, 61};
+// 61 tsPitchEnvMidPitch 12.43 dB; 4 decay 12.17 dB on T4.11's Dense hat, 8.60 dB
+// on 9 points, 5.72 dB on 17, user ruling 2026-11-26, third stop). They get a
+// 9-point grid (0.125 steps) so rule (c) measures a discontinuity, not a coarse step.
+constexpr std::array<int, 4> kFineGrid{2, 4, 40, 61};
 
 // Offsets 13 (tsPitchEnvStart, 16.09 dB on 9 points) and 14 (tsPitchEnvEnd,
 // 15.85 dB on 5 points) get a 17-point grid (user ruling 2026-11-26, second stop):
@@ -178,10 +179,15 @@ Ctx contextFor(int key, int baseNote)
         c.desc = "LP cutoff 0.4, env decay 0.5";
         break;
     case kPadTSFilterEnvAttack:
+        // Cutoff 0.4, not 0.3 (user ruling 2026-11-26, third stop): at 0.3 T4.11's Dense
+        // hat sits at -70 to -85 dB rms500 and the T1.13 auto-release ends the hit while
+        // a 268 ms attack is still opening the filter (14.44 dB step on 17 points).
+        c.pad = {{kPadTSFilterType, 0.0}, {kPadTSFilterCutoff, 0.4}, {kPadTSFilterEnvAmount, 1.0},
+                 {kPadTSFilterEnvSustain, 0.0}, {kPadTSFilterEnvDecay, 0.5}};
+        c.desc = "LP cutoff 0.4, env amount +1";
+        break;
     case kPadTSFilterEnvDecay:
         c.pad = {{kPadTSFilterType, 0.0}, {kPadTSFilterCutoff, 0.3}, {kPadTSFilterEnvAmount, 1.0}, {kPadTSFilterEnvSustain, 0.0}};
-        if (key == kPadTSFilterEnvAttack)
-            c.pad.push_back({kPadTSFilterEnvDecay, 0.5});
         c.desc = "LP cutoff 0.3, env amount +1";
         break;
     case kPadTSFilterEnvSustain:
@@ -284,9 +290,14 @@ Ctx contextFor(int key, int baseNote)
         c.desc = "coupling strength 0.5";
         break;
     case kPadSecondarySize:
-    case kPadSecondaryMaterial:
         c.pad = {{kPadSecondaryEnabled, 1.0}, {kPadCouplingStrength, 0.5}};
         c.desc = "secondary on, strength 0.5";
+        break;
+    case kPadSecondaryMaterial:
+        // Noise Cloud Sparse (user ruling 2026-11-26, third stop): T4.11's Dense hat masks
+        // the secondary shell (0.15 dB level change; Sparse 6.08 dB). Other bodies ignore it.
+        c.pad = {{kPadSecondaryEnabled, 1.0}, {kPadCouplingStrength, 0.5}, {kPadNoiseCloud, 0.0}};
+        c.desc = "secondary on, strength 0.5, noise cloud Sparse";
         break;
     case kPadTensionModAmt:
         c.pad = {{kPadBodyModel, 0.0}};
@@ -349,7 +360,8 @@ std::vector<double> stepsFor(int key, bool& discrete)
     case kPadMorphCurve:
     case kPadSecondaryEnabled:
     case kPadEnabled:
-    case kPadTSPitchEnvKneeEnabled: lin(2); break;
+    case kPadTSPitchEnvKneeEnabled:
+    case kPadNoiseCloud: lin(2); break;
     case kPadChokeGroup: lin(9); break;
     case kPadOutputBus: lin(16); break;
     default:
@@ -590,9 +602,10 @@ void runParam(int key)
     if (!discrete && std::find(kJumpExempt.begin(), kJumpExempt.end(), key) == kJumpExempt.end())
         CHECK(worstJump <= 12.0);
     // (d) MB-266: a tone-shaper filter parameter is audible on EACH base pad, so one pad
-    // cannot carry a dead filter. The release segment (offset 20) is out of reach by
-    // design: FR-114 (T2.9, 188f3e6a) made a MIDI note-off release only a sustaining
-    // exciter, so it gets (a)-(c) only.
+    // cannot carry a dead filter. The release segment (offset 20) gets (a)-(c) only:
+    // since FR-114 (T2.9, 188f3e6a) a MIDI note-off does not reach the filter envelope,
+    // so case 20 fails rule (b) on every pad until T4.37 releases it on a sustaining
+    // exciter's note-off (user ruling 2026-11-26, third stop).
     if (isFilterOffset(key))
         for (std::size_t i = 0; i < res.size(); ++i)
         {
@@ -662,5 +675,5 @@ MB_PARAM_CASE(42) MB_PARAM_CASE(43) MB_PARAM_CASE(44) MB_PARAM_CASE(45) MB_PARAM
 MB_PARAM_CASE(48) MB_PARAM_CASE(49) MB_PARAM_CASE(50) MB_PARAM_CASE(51) MB_PARAM_CASE(52) MB_PARAM_CASE(53)
 MB_PARAM_CASE(54) MB_PARAM_CASE(55) MB_PARAM_CASE(56) MB_PARAM_CASE(57) MB_PARAM_CASE(58) MB_PARAM_CASE(59)
 MB_PARAM_CASE(60) MB_PARAM_CASE(61) MB_PARAM_CASE(62) MB_PARAM_CASE(63) MB_PARAM_CASE(64) MB_PARAM_CASE(65)
-MB_PARAM_CASE(66) MB_PARAM_CASE(67)
+MB_PARAM_CASE(66) MB_PARAM_CASE(67) MB_PARAM_CASE(68)
 MB_PARAM_CASE(270) MB_PARAM_CASE(271) MB_PARAM_CASE(272) MB_PARAM_CASE(273) MB_PARAM_CASE(320)
