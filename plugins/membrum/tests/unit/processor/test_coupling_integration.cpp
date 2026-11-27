@@ -842,3 +842,180 @@ TEST_CASE("Mono and multi-bus render paths are equivalent on the main bus",
     CHECK(mono.proc->receiversForTest().isRinging()
           == multi.proc->receiversForTest().isRinging());
 }
+
+// =============================================================================
+// Fix plan T5.2 (MB-169, MB-170, MB-259): Global Coupling has an audible range,
+// and Coupling Delay sets when the sympathetic return starts.
+// Default kit, 48 kHz, block 256: tom note 45 (pad 9) struck at velocity 1.0,
+// tom note 47 (pad 11) never struck; Global Coupling and Tom Resonance at 1.0,
+// every Coupling Amount at its default. The coupling component is the render
+// with Global Coupling on minus the same render with it off.
+// MB-169 (ruling A, 2026-11-27): pad 11 is tuned to pad 9 (its Size and its
+// pitch envelope take pad 9's values), as SC-008 tunes its receiver: an
+// unstruck drum answers strongly only where its modes line up with the struck
+// drum's spectrum (Fletcher & Rossing, The Physics of Musical Instruments,
+// 2nd ed., 1998, section 18.10). The default pair sits a major third apart.
+// =============================================================================
+namespace {
+
+constexpr double kT52Rate = 48000.0;
+constexpr int32 kT52Block = 256;
+constexpr int kT52Samples = 48000;  // 1 s
+
+struct TomPairRender
+{
+    std::vector<float> mid;  // (L + R) / 2, kT52Samples long
+    float rxF0 = 0.0f;       // pad 11's lowest receiver mode
+    float srcF0 = 0.0f;      // pad 9's lowest receiver mode (its resting f0)
+};
+
+/// `tuneToPad9`: pad 11 takes pad 9's Size and pitch envelope. `hitCount`:
+/// pad 9's hit count before the strike (it selects the per-hit noise seed;
+/// coupling on and off use the same one, so their difference is coupling only).
+TomPairRender renderTomPair(double global, double delayNorm, bool tuneToPad9 = false,
+                            std::uint32_t hitCount = 0)
+{
+    CouplingIntegrationFixture fix(kT52Block, kT52Rate);
+    Krate::Test::ParameterChanges changes;
+    changes.add(Membrum::kGlobalCouplingId, global);
+    changes.add(Membrum::kTomResonanceId, 1.0);
+    changes.add(Membrum::kCouplingDelayId, delayNorm);
+    if (tuneToPad9)
+    {
+        const Membrum::PadConfig& p9 = fix.processor.voicePoolForTest().padConfig(9);
+        const auto id11 = [](int offset) {
+            return static_cast<ParamID>(Membrum::padParamId(11, offset));
+        };
+        changes.add(id11(Membrum::kPadSize), p9.size);
+        changes.add(id11(Membrum::kPadTSPitchEnvStart), p9.tsPitchEnvStart);
+        changes.add(id11(Membrum::kPadTSPitchEnvEnd), p9.tsPitchEnvEnd);
+        changes.add(id11(Membrum::kPadTSPitchEnvTime), p9.tsPitchEnvTime);
+    }
+    fix.data.inputParameterChanges = &changes;
+    fix.processBlock();
+    fix.data.inputParameterChanges = nullptr;
+
+    TomPairRender out;
+    out.rxF0 = fix.processor.receiversForTest().modeFrequency(11, 0);
+    out.srcF0 = fix.processor.receiversForTest().modeFrequency(9, 0);
+    out.mid.reserve(static_cast<std::size_t>(kT52Samples + kT52Block));
+    fix.processor.voicePoolForTest().setPadHitCountForTest(9, hitCount);
+    fix.events.addNoteOn(45, 1.0f);
+    while (static_cast<int>(out.mid.size()) < kT52Samples)
+    {
+        fix.processBlock();
+        fix.events.clear();
+        for (std::size_t i = 0; i < fix.outL.size(); ++i)
+            out.mid.push_back(0.5f * (fix.outL[i] + fix.outR[i]));
+    }
+    out.mid.resize(static_cast<std::size_t>(kT52Samples));
+    return out;
+}
+
+/// Energy of `x` in [centre x (1 - halfWidth), centre x (1 + halfWidth)], by
+/// Parseval over the exact DFT bins of the whole window: 2 |X_k|^2 / N per bin.
+double bandEnergy(const std::vector<float>& x, double centreHz, double halfWidth)
+{
+    const int n = static_cast<int>(x.size());
+    const double binHz = kT52Rate / static_cast<double>(n);
+    const auto kLo = static_cast<int>(std::ceil(centreHz * (1.0 - halfWidth) / binHz));
+    const auto kHi = static_cast<int>(std::floor(centreHz * (1.0 + halfWidth) / binHz));
+    double e = 0.0;
+    for (int k = kLo; k <= kHi; ++k)
+    {
+        const double m = membrum_body_tests::goertzelMag(x.data(), n, kT52Rate,
+                                                         static_cast<double>(k) * binHz);
+        e += m * m;
+    }
+    return 2.0 * e / static_cast<double>(n);
+}
+
+double totalEnergy(const std::vector<float>& x)
+{
+    double e = 0.0;
+    for (const float s : x)
+        e += static_cast<double>(s) * s;
+    return e;
+}
+
+std::vector<float> couplingComponent(const TomPairRender& on, const TomPairRender& off)
+{
+    std::vector<float> d(on.mid.size());
+    for (std::size_t i = 0; i < d.size(); ++i)
+        d[i] = on.mid[i] - off.mid[i];
+    return d;
+}
+
+/// First sample whose magnitude is above -60 dB relative to the signal's peak.
+int onsetSample(const std::vector<float>& x)
+{
+    float peak = 0.0f;
+    for (const float s : x)
+        peak = std::max(peak, std::abs(s));
+    const float threshold = peak * 1.0e-3f;
+    for (std::size_t i = 0; i < x.size(); ++i)
+        if (std::abs(x[i]) > threshold)
+            return static_cast<int>(i);
+    return -1;
+}
+
+} // namespace
+
+TEST_CASE("Coupling integration: Global Coupling at 1.0 rings a coupled tom pair audibly (MB-169)",
+          "[coupling][MB169]")
+{
+    // Pad 11 tuned to pad 9 (ruling A). Eight takes, each with its own hit
+    // count (per-hit noise seed); the reading is the power mean of the eight
+    // band / dry ratios, the spread the range of the per-take readings.
+    constexpr int kTakes = 8;
+    double ratioSum = 0.0;
+    double takeMinDb = 1e300;
+    double takeMaxDb = -1e300;
+    float rxF0 = 0.0f;
+    float srcF0 = 0.0f;
+    for (int t = 0; t < kTakes; ++t)
+    {
+        const auto hits = static_cast<std::uint32_t>(t);
+        const TomPairRender on  = renderTomPair(1.0, 0.0, true, hits);
+        const TomPairRender off = renderTomPair(0.0, 0.0, true, hits);
+        REQUIRE(on.rxF0 > 0.0f);
+        rxF0 = on.rxF0;
+        srcF0 = on.srcF0;
+
+        const std::vector<float> component = couplingComponent(on, off);
+        const double eDry = totalEnergy(off.mid);
+        REQUIRE(eDry > 0.0);
+        const double ratio = bandEnergy(component, on.rxF0, 0.03) / eDry;
+        const double takeDb = 10.0 * std::log10(std::max(ratio, 1e-300));
+        UNSCOPED_INFO("take " << t << ": band " << takeDb << " dB, component "
+                      << 10.0 * std::log10(std::max(totalEnergy(component) / eDry, 1e-300))
+                      << " dB");
+        ratioSum += ratio;
+        takeMinDb = std::min(takeMinDb, takeDb);
+        takeMaxDb = std::max(takeMaxDb, takeDb);
+    }
+    const double bandDb = 10.0 * std::log10(std::max(ratioSum / kTakes, 1e-300));
+    const double spreadDb = takeMaxDb - takeMinDb;
+    CAPTURE(rxF0, srcF0, bandDb, takeMinDb, takeMaxDb, spreadDb);
+    // The receiver sits on pad 9's resting fundamental (within 1 %).
+    CHECK(std::abs(rxF0 - srcF0) <= 0.01f * srcF0);
+    // MB-169: the unstruck tom's answer at its lowest mode is at least -30 dB
+    // relative to the dry hit's energy over the same 1 s.
+    CHECK(bandDb >= -30.0);
+}
+
+TEST_CASE("Coupling integration: Coupling Delay sets the onset of the sympathetic return (MB-170, MB-259)",
+          "[coupling][MB170]")
+{
+    const TomPairRender off = renderTomPair(0.0, 0.0);
+    const std::vector<float> c0 = couplingComponent(renderTomPair(1.0, 0.0), off);  // 0.5 ms
+    const std::vector<float> c1 = couplingComponent(renderTomPair(1.0, 1.0), off);  // 2.0 ms
+    const int onset0 = onsetSample(c0);
+    const int onset1 = onsetSample(c1);
+    REQUIRE(onset0 >= 0);
+    REQUIRE(onset1 >= 0);
+    const int shift = onset1 - onset0;
+    const int expected = static_cast<int>(std::lround(0.0015 * kT52Rate));  // 72
+    CAPTURE(onset0, onset1, shift, expected);
+    CHECK(std::abs(shift - expected) <= 1);
+}

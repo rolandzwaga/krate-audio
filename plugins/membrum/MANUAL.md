@@ -72,10 +72,11 @@ MIDI Input (notes 36-67, velocity)
         Main Bus L/R          Aux Bus 1-15 L/R
               |                       |
               v                       |
-  Sympathetic Resonance               |
-  (mono sum -> coupling delay         |
-   -> matrix [global + snare buzz     |
-    + tom resonance + per-pad amt]    |
+  Coupling receivers                  |
+  (pre-pan pad outputs -> matrix      |
+   [global + snare buzz + tom res     |
+    + per-pad amt] -> unstruck pads'  |
+    resonators -> coupling delay      |
    -> energy limiter -> mix back)     |
               |                       |
               v                       |
@@ -425,18 +426,18 @@ When a voice is stolen, a 5 ms exponential fast-release envelope cross-fades the
 
 ![Coupling](images/coupling.png)
 
-Cross-pad sympathetic resonance — when one pad is hit, its mono output is mixed into other pads' excitation paths according to a coupling matrix. Models physical phenomena like snare wires buzzing when the kick is hit, or toms ringing in sympathy with each other.
+Cross-pad sympathetic resonance — when one pad is hit, its output drives receiver resonators at the resting modes of the other, unstruck pads, according to a coupling matrix; each receiver rings at its own pad's pitch and decay, and answers most strongly where its modes line up with the struck drum's spectrum. Models physical phenomena like snare wires buzzing when the kick is hit, or toms ringing in sympathy with each other.
 
 | Control | Range | Description |
 |---------|-------|-------------|
 | **Global Coupling** | 0–100% | Master amount for the entire coupling system |
 | **Snare Buzz** | 0–100% | Amount of kick/tom energy routed to snare-category pads |
 | **Tom Resonance** | 0–100% | Amount of tom energy routed to other tom-category pads |
-| **Coupling Delay** | 0.5–2.0 ms | Propagation delay between hit and sympathetic excitation |
+| **Coupling Delay** | 0.5–2.0 ms | Airborne travel time between drums: 0.5-2 ms is 17-69 cm at 345 m/s. It shifts when the sympathetic ring starts and how it lines up with the direct sound. It does not add room size: use a reverb for that. |
 
 Per-pad **Coupling Amount** (in the Routing fieldset) controls each pad's individual participation. Disabled pads (Phase 8F) receive no coupling regardless of the matrix.
 
-The coupling output passes through an energy limiter that caps it below -20 dBFS to prevent runaway feedback.
+The receivers' answer passes through the coupling delay, then an energy limiter that caps the coupling level below -20 dBFS, and is mixed into the main bus. The receivers are driven only by the struck pads' own outputs, never by the coupling return, so there is no feedback loop.
 
 ---
 
@@ -528,5 +529,5 @@ Default master gain is -6 dB so the kit hits peak ~-10 dBFS, leaving 6 dB of hea
 - **Acoustic mode for kit work, Extended for sound design**. The Acoustic mode hides ~70% of the parameters but keeps everything you need to shape natural drum sounds. Switch to Extended when you want to dial in air loading, head/shell coupling, mode stretch, etc.
 - **Output Bus 1+ for parallel processing**. Route the ride or crash to bus 1 if you want to apply a separate reverb/EQ chain in your DAW without affecting the rest of the kit. Aux buses are pre-master, so your DAW's bus chain sees the unattenuated voice output.
 - **Tension Modulation for natural toms**. Even at 0.2, the Phase 8E energy follower adds the classic "kerthump" pitch dip that distinguishes a real tom from a synthetic one. Combine with a short Pitch Envelope (~50 ms, ~+20 cents) for the iconic 808 boom-glide.
-- **Coupling Delay > 1.5 ms for "big room" feel**. Longer coupling delays simulate larger physical rooms where sympathetic resonance has to travel further between drums.
+- **Coupling Delay is the airborne travel time between drums**. 0.5-2 ms is 17-69 cm at 345 m/s. It shifts when the sympathetic ring starts and how it lines up with the direct sound. It does not add room size: use a reverb for that.
 - **Master Gain at -6 dB is intentional**. Don't push it back to 0 dB unless you're checking levels in isolation — the headroom matters once the kit is sitting in a busy mix with bus processing on top.
