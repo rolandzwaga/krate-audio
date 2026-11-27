@@ -363,6 +363,9 @@ private:
             std::lround(static_cast<double>(kAutoReleaseGraceMs) * 0.001 * sampleRate));
         autoReleaseHoldSamples_ = static_cast<int>(
             std::lround(static_cast<double>(kAutoReleaseHoldMs) * 0.001 * sampleRate));
+        // T5.5: the Level smoother's one-pole coefficient (kLevelSmoothMs).
+        levelSmoothCoeff_ = static_cast<float>(
+            1.0 - std::exp(-1.0 / (static_cast<double>(kLevelSmoothMs) * 0.001 * sampleRate)));
 
         exciterBank_.prepare(sampleRate, voiceId);
         bodyBank_.prepare(sampleRate, voiceId);
@@ -1193,6 +1196,8 @@ public:
         // envelope's velocity times the strike level.
         autoReleaseThreshold_ = autoReleaseThresholdFor(velocity, velocity * strikeLevel);
         silentSamples_ = 0;
+        // T5.5: a new note starts at its Level; only a change while it sounds glides.
+        levelCur_ = level_;
         active_ = true;
         gainsSupplied_ = false;  // one-shot: the next note measures or is supplied anew
     }
@@ -1334,7 +1339,6 @@ public:
             return;
         }
 
-        const float level = level_;
         const bool feedbackExciter =
             exciterBank_.getCurrentType() == ExciterType::Feedback;
 
@@ -1345,8 +1349,8 @@ public:
         // @ 44.1 kHz gets ~28 retunes whatever the host block size.
         const bool useSlowPath = feedbackExciter;
 
-        const float railSum = useSlowPath ? processBlockSlow(out, numSamples, level)
-                                          : processBlockFast(out, numSamples, level);
+        const float railSum = useSlowPath ? processBlockSlow(out, numSamples)
+                                          : processBlockFast(out, numSamples);
 
         // T2.2 (MB-010, MB-154): the voice's NaN rail, one check per block.
         // `railSum` sums the samples BEFORE hardClip: hardClip is std::clamp,
@@ -1414,6 +1418,20 @@ public:
     }
 
 private:
+    // Fix plan T5.5: one sample of the Level smoother. While no live Level
+    // edit is gliding, levelCur_ == level_ and the output is bit-identical to
+    // a constant level; the glide snaps to the target within kLevelSnap.
+    [[nodiscard]] float nextLevel() noexcept
+    {
+        if (levelCur_ != level_)
+        {
+            levelCur_ += levelSmoothCoeff_ * (level_ - levelCur_);
+            if (std::abs(level_ - levelCur_) <= kLevelSnap)
+                levelCur_ = level_;
+        }
+        return levelCur_;
+    }
+
     // FAST PATH: Phase 9 SIMD emergency fallback. The body runs at block rate
     // through ModalResonatorBank::processBlock (SIMD via Highway). The exciter
     // runs per-sample into a scratch buffer using body feedback from the
@@ -1426,8 +1444,7 @@ private:
     /// Returns the sum of the block's samples before hardClip (the NaN rail
     /// in processBlock).
     float processBlockFast(float* out,
-                           int numSamples,
-                           float level) noexcept
+                           int numSamples) noexcept
     {
         float railSum = 0.0f;
         // Scratch buffers live as DrumVoice members so we don't pay a large
@@ -1583,7 +1600,7 @@ private:
                     const float combined = bodyScratch[i] + noiseScratch[i] + clickScratch[i];
                     const float shaped   = toneShaper_.processSample(combined);
                     const float env      = ampEnvelope_.process();
-                    const float y        = shaped * env * level;
+                    const float y        = shaped * env * nextLevel();
                     railSum += y;
                     out[offset + i]      = Krate::DSP::hardClip(y);
                 }
@@ -1598,7 +1615,7 @@ private:
                         unnaturalZone_.nonlinearCoupling.processSample(injected);
                     const float shaped   = toneShaper_.processSample(coupled);
                     const float env      = ampEnvelope_.process();
-                    const float y        = shaped * env * level;
+                    const float y        = shaped * env * nextLevel();
                     railSum += y;
                     out[offset + i]      = Krate::DSP::hardClip(y);
                 }
@@ -1621,8 +1638,7 @@ private:
     /// Returns the sum of the block's samples before hardClip (the NaN rail
     /// in processBlock).
     float processBlockSlow(float* out,
-                           int numSamples,
-                           float level) noexcept
+                           int numSamples) noexcept
     {
         float railSum = 0.0f;
         const bool gridActive = isControlGridActive();
@@ -1637,10 +1653,10 @@ private:
         // Nested single-visit: one std::visit on the exciter, one on the body.
         // Inside both visits we hold typed references so every sample call is
         // a direct non-virtual call — no per-sample variant dispatch.
-        exciterBank_.withActive([this, out, numSamples, level, gridActive, secondaryActive,
+        exciterBank_.withActive([this, out, numSamples, gridActive, secondaryActive,
                                  &railSum](auto& exciter) noexcept {
             bodyBank_.withActive(
-                [this, out, numSamples, level, gridActive, secondaryActive, &railSum, &exciter](
+                [this, out, numSamples, gridActive, secondaryActive, &railSum, &exciter](
                     auto& body, Krate::DSP::ModalResonatorBank& sharedBank) noexcept {
                     float lastBody  = bodyBank_.getLastOutput();
                     float lastShell = secondaryLastOutput_;
@@ -1716,7 +1732,7 @@ private:
                                 unnaturalZone_.nonlinearCoupling.processSample(injected);
                             const float shaped   = toneShaper_.processSample(coupled);
                             const float env      = ampEnvelope_.process();
-                            const float y        = shaped * env * level;
+                            const float y        = shaped * env * nextLevel();
                             blockSum += y;
                             out[i]               = Krate::DSP::hardClip(y);
                         }
@@ -1790,6 +1806,9 @@ public:
             updateModalParameters();
     }
 
+    /// The voice's output level. A note starts at it (noteOn); a change while
+    /// the voice sounds (fix plan T5.5, a live Level edit) glides to it over
+    /// a one-pole of kLevelSmoothMs, so a step cannot click.
     void setLevel(float v) noexcept { level_ = v; }
 
     // ------------------------------------------------------------------
@@ -1819,7 +1838,14 @@ public:
     // ------------------------------------------------------------------
     // Phase 7 setters (parallel noise layer + always-on click transient)
     // ------------------------------------------------------------------
-    void setNoiseLayerMix(float v) noexcept       { noiseLayerParams_.mix       = v; }
+    /// Fix plan T5.5: a sounding voice's layer follows the mix at once
+    /// (NoiseLayer::setLiveMix); the next noteOn configures it from the params.
+    void setNoiseLayerMix(float v) noexcept
+    {
+        noiseLayerParams_.mix = v;
+        if (active_)
+            noiseLayer_.setLiveMix(v);
+    }
     void setNoiseLayerCutoff(float v) noexcept    { noiseLayerParams_.cutoff    = v; }
     void setNoiseLayerResonance(float v) noexcept { noiseLayerParams_.resonance = v; }
     void setNoiseLayerDecay(float v) noexcept     { noiseLayerParams_.decay     = v; }
@@ -3844,6 +3870,13 @@ private:
     float decay_     = 0.3f;
     float strikePos_ = 0.3f;
     float level_     = 0.8f;
+
+    // Fix plan T5.5 (MB-076): the level the output plays, gliding to level_
+    // over a one-pole of kLevelSmoothMs after a live Level edit.
+    static constexpr float kLevelSmoothMs = 5.0f;
+    static constexpr float kLevelSnap     = 1.0e-6f;
+    float levelCur_         = 0.8f;
+    float levelSmoothCoeff_ = 1.0f;
 
     // Phase 8A: per-mode damping law, relative to the derived law
     // (kBodyDampingDerived = the derived law exactly; bodies/membrane_mapper.h).

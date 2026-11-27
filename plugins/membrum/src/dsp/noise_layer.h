@@ -69,7 +69,8 @@ public:
         noise_.reset();
         filter_.reset();
         envelope_.reset();
-        mix_ = 0.0f;
+        mix_    = 0.0f;
+        outMix_ = 0.0f;
     }
 
     /// Override the filter mode. Default after prepare() is Bandpass; the
@@ -96,7 +97,8 @@ public:
     /// Apply normalized params to the component. Safe to call between notes.
     void configure(const NoiseLayerParams& p) noexcept
     {
-        mix_ = std::clamp(p.mix, 0.0f, 1.0f);
+        mix_    = std::clamp(p.mix, 0.0f, 1.0f);
+        outMix_ = mix_;
 
         colour_ = denormColor(p.color);
         noise_.setColor(colour_);
@@ -127,7 +129,8 @@ public:
                       float decayMs,
                       float mix) noexcept
     {
-        mix_ = std::clamp(mix, 0.0f, 1.0f);
+        mix_    = std::clamp(mix, 0.0f, 1.0f);
+        outMix_ = mix_;
         filter_.setCutoff(cutoffHz);
         filter_.setResonance(resonance);
         updateGains(cutoffNormFromHz(cutoffHz), resonanceNormFromQ(resonance));
@@ -234,7 +237,7 @@ public:
         const float n   = noise_.process();
         const float f   = filter_.process(n);
         const float env = envelope_.process();
-        return mix_ * levelGain_ * env * f;
+        return outMix_ * levelGain_ * env * f;
     }
 
     /// Block-rate output into `out`. Additive behavior is the caller's
@@ -252,8 +255,18 @@ public:
             const float n   = noise_.process();
             const float f   = filter_.process(n);
             const float env = envelope_.process();
-            out[i] = mix_ * levelGain_ * env * f;
+            out[i] = outMix_ * levelGain_ * env * f;
         }
+    }
+
+    /// Fix plan T5.5 (MB-076): a live Mix edit on a sounding hit. It scales
+    /// the output only, so riding the mix to 0 and back keeps the envelope's
+    /// time. The layer runs (and so can be heard) only when its configured
+    /// mix was above 0 at the trigger: a layer that was off at the strike
+    /// stays off until the next configure() and trigger().
+    void setLiveMix(float mix) noexcept
+    {
+        outMix_ = mix_ > 0.0f ? std::clamp(mix, 0.0f, 1.0f) : 0.0f;
     }
 
     [[nodiscard]] float mix() const noexcept { return mix_; }
@@ -511,6 +524,9 @@ private:
     Krate::DSP::SVF              filter_;
     Krate::DSP::ADSREnvelope     envelope_;
     float                        mix_ = 0.0f;
+    // T5.5: the mix the output plays: mix_ after configure*(), moved by
+    // setLiveMix() while the hit sounds.
+    float                        outMix_ = 0.0f;
     float                        levelGain_ = 1.0f;  // this hit's strike level (trigger())
     // Level-calibrated standalone gain, refreshed by configure()/configureRaw().
     float                        standaloneGain_ = kStandaloneOutputGain;

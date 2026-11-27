@@ -104,6 +104,7 @@ add_executable(membrum_tests
     unit/vst/test_proxy_automation.cpp
     unit/voice_pool/test_per_pad_dispatch.cpp
     unit/voice_pool/test_dead_exciter_params.cpp
+    unit/voice_pool/test_live_param_while_ringing.cpp
     unit/voice_pool/test_strike_norm.cpp
     unit/voice_pool/test_multi_bus_output.cpp
     unit/voice_pool/test_voice_retirement.cpp

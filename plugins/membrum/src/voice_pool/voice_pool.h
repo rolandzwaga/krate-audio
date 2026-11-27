@@ -345,6 +345,12 @@ private:
     /// Called internally by noteOn() using the midiNote-to-pad mapping.
     void applyPadConfigToSlot(int slot, int padIndex) noexcept;
 
+    /// Fix plan T5.5 (MB-076): push one live field (isLivePadField) of pad
+    /// N's config, with its macro offsets, into every sounding main voice of
+    /// that pad. Fading (shadow) voices keep what they were struck with.
+    /// Audio thread: no allocation, no lock.
+    void forwardLiveField(int padIndex, int offset) noexcept;
+
     /// T4.1: adds `n` samples of a voice's pre-pan output, starting at the
     /// host-block position `start`, into the source buffer of the pad that
     /// played `originatingNote` (the first contribution of the block zeroes

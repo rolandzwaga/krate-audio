@@ -27,6 +27,63 @@
 
 namespace Membrum {
 
+/// Tone Shaper filter cutoff in Hz from its norm: 20 * 1000^n. The 20 kHz
+/// endpoint is a branch, not pow(1000, 1.0): the macOS fast-math rewrite
+/// exp2(n * log2 1000) lands at 19999.998 and loses the Lowpass bypass
+/// (MB-013).
+[[nodiscard]] inline float toneShaperCutoffHzFromNorm(float norm) noexcept
+{
+    const float n = std::clamp(norm, 0.0f, 1.0f);
+    return n >= 1.0f ? 20000.0f : 20.0f * std::pow(1000.0f, n);
+}
+
+/// Tone Shaper filter envelope amount, bipolar [-1, +1] from its norm.
+[[nodiscard]] inline float toneShaperEnvAmountFromNorm(float norm) noexcept
+{
+    return norm * 2.0f - 1.0f;
+}
+
+/// Fix plan T5.5 (MB-076, user ruling 2026-11-25 (a)): the per-pad fields
+/// that act on a voice that is already sounding. Every other field is
+/// latched at the strike and applies from the pad's next hit.
+[[nodiscard]] constexpr bool isLivePadField(int offset) noexcept
+{
+    switch (offset)
+    {
+    case kPadLevel:
+    case kPadTSFilterCutoff:
+    case kPadTSFilterResonance:
+    case kPadTSFilterEnvAmount:
+    case kPadTSDriveAmount:
+    case kPadTSFoldAmount:
+    case kPadNoiseLayerMix:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/// Fix plan T5.5: apply one live field (isLivePadField) of `cfg` to a
+/// sounding voice, with the decode applyPadConfigToVoice uses.
+inline void applyLivePadField(DrumVoice& v, const PadConfig& cfg, int offset) noexcept
+{
+    switch (offset)
+    {
+    case kPadLevel:             v.setLevel(cfg.level); break;
+    case kPadTSFilterCutoff:
+        v.toneShaper().setFilterCutoff(toneShaperCutoffHzFromNorm(cfg.tsFilterCutoff));
+        break;
+    case kPadTSFilterResonance: v.toneShaper().setFilterResonance(cfg.tsFilterResonance); break;
+    case kPadTSFilterEnvAmount:
+        v.toneShaper().setFilterEnvAmount(toneShaperEnvAmountFromNorm(cfg.tsFilterEnvAmount));
+        break;
+    case kPadTSDriveAmount:     v.toneShaper().setDriveAmount(cfg.tsDriveAmount); break;
+    case kPadTSFoldAmount:      v.toneShaper().setFoldAmount(cfg.tsFoldAmount); break;
+    case kPadNoiseLayerMix:     v.setNoiseLayerMix(cfg.noiseLayerMix); break;
+    default: break;
+    }
+}
+
 inline void applyPadConfigToVoice(DrumVoice& v, const PadConfig& cfg) noexcept
 {
     v.setExciterType(cfg.exciterType);
@@ -86,16 +143,9 @@ inline void applyPadConfigToVoice(DrumVoice& v, const PadConfig& cfg) noexcept
         v.toneShaper().setFilterType(
             static_cast<ToneShaperFilterType>(filterTypeIdx));
     }
-    // The 20 kHz endpoint is a branch, not pow(1000, 1.0): the macOS fast-math
-    // rewrite exp2(n * log2 1000) lands at 19999.998 and loses the Lowpass
-    // bypass (MB-013). Every other value maps exactly as before.
-    {
-        const float n = std::clamp(cfg.tsFilterCutoff, 0.0f, 1.0f);
-        v.toneShaper().setFilterCutoff(n >= 1.0f ? 20000.0f
-                                                 : 20.0f * std::pow(1000.0f, n));
-    }
+    v.toneShaper().setFilterCutoff(toneShaperCutoffHzFromNorm(cfg.tsFilterCutoff));
     v.toneShaper().setFilterResonance(cfg.tsFilterResonance);
-    v.toneShaper().setFilterEnvAmount(cfg.tsFilterEnvAmount * 2.0f - 1.0f);
+    v.toneShaper().setFilterEnvAmount(toneShaperEnvAmountFromNorm(cfg.tsFilterEnvAmount));
     // Filter envelope time scaling: cubic decode (norm^3 * maxMs) to match the
     // ADSRDisplay's drag encoding. See processor.cpp at the matching apply
     // site for the full rationale (display/processor round-trip alignment).

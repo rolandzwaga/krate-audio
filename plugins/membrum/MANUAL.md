@@ -229,6 +229,16 @@ The exciter shapes the energy input to the body. All exciters carry a velocity-c
 
 The exciter type is a **silent switch** when the pad is idle. If a voice is currently sounding, the type change is deferred to the next note-on so no audible click/discontinuity occurs.
 
+### When edits take effect
+
+A pad's sound is set when it is struck. Seven per-pad controls also act on a voice that is already ringing, so automating them shapes a sustained Friction pad or a long cymbal tail inside the same hit:
+
+- **Level** (it glides to the new value over about 5 ms, so a jump cannot click)
+- Tone Shaper **Filter Cutoff**, **Filter Resonance**, **Filter Env Amount**, **Drive** and **Fold**
+- Noise Layer **Mix** (a noise layer whose Mix was 0 when the pad was struck stays silent until the next hit)
+
+Every other per-pad control is latched at the strike and applies from the pad's next hit: the exciter and body and their parameters (Material, Size, Decay, Strike Position, the damping, air-loading and shell controls), the pitch envelope, the filter type, the filter envelope's ADSR, the other Noise Layer and Click Layer controls, the Unnatural Zone and Material Morph, the five macros, **Pan** and **Output Bus**.
+
 ---
 
 ## Phase 8 Modal Augmentations

@@ -690,6 +690,37 @@ void VoicePool::setPadConfigField(int padIndex, int offset, float normalizedValu
     case kPadTSPitchEnvCurve2:      cfg.tsPitchEnvCurve2      = normalizedValue; break;
     default: break;
     }
+
+    // T5.5 (MB-076, ruling 2026-11-25 (a)): Level, the Tone Shaper's filter
+    // cutoff / resonance / env amount, drive and fold, and the Noise Layer mix
+    // act on the pad's ringing voices; every other field waits for the next hit.
+    if (isLivePadField(offset))
+        forwardLiveField(padIndex, offset);
+}
+
+void VoicePool::forwardLiveField(int padIndex, int offset) noexcept
+{
+    if (padIndex < 0 || padIndex >= kNumPads)
+        return;
+
+    bool havePlayed = false;
+    PadConfig played{};
+    for (int slot = 0; slot < kMaxVoices; ++slot)
+    {
+        const auto& m = meta_[static_cast<std::size_t>(slot)];
+        if (m.state != VoiceSlotState::Active
+            || static_cast<int>(m.originatingNote) - static_cast<int>(kFirstDrumNote) != padIndex
+            || !mainVoice(slot).isActive())
+            continue;
+        // The voice plays the stored fields with the pad's macro offsets
+        // (applyPadConfigToSlot); the live field gets the same.
+        if (!havePlayed)
+        {
+            played = applyMacroOffsets(padConfigs_[static_cast<std::size_t>(padIndex)]);
+            havePlayed = true;
+        }
+        applyLivePadField(mainVoice(slot), played, offset);
+    }
 }
 
 void VoicePool::setPadConfigSelector(int padIndex, int offset, int discreteValue) noexcept
