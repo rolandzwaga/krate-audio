@@ -252,7 +252,8 @@ void Controller::updateMorphControlsEnabled() noexcept
 // and is dimmed (alpha 0.35, mouse off) everywhere else:
 //   FM / FB / Burst / Press: their own exciter only (exciter_bank.h forwards
 //     each setter only to its own alternative).
-//   Air, Kettle: read only by membrane_mapper.h. Tens: Membrane-only in drum_voice.h.
+//   Air, Kettle, Head Coupling: read only by membrane_mapper.h. Tens: Membrane,
+//     Plate and NoiseBody in drum_voice.h (energyGlideDepth, fix plan T4.24).
 //   Noise Cloud: read only by noise_body_mapper.h (fix plan T4.11).
 //   Shell: needs 2nd on. 2Sz / 2Mat: need 2nd on AND Shell > 0 (drum_voice.h
 //     secondaryEnabled_ >= 0.5 && couplingStrength_ > 0).
@@ -262,13 +263,13 @@ void Controller::updateMorphControlsEnabled() noexcept
 // ------------------------------------------------------------------------------
 namespace {
 
-constexpr std::array<ParamID, 16> kContextOnlyTags{
+constexpr std::array<ParamID, 17> kContextOnlyTags{
     kExciterFMRatioId,   kExciterFeedbackAmountId, kExciterNoiseBurstDurationId,
     kExciterFrictionPressureId, kAirLoadingId,     kTensionModAmtId,
     kCouplingStrengthId, kSecondarySizeId,         kSecondaryMaterialId,
     kNoiseLayerCutoffId, kNoiseLayerResonanceId,   kNoiseLayerDecayId,
     kNoiseLayerColorId,  kWireCouplingId,          kKettleId,
-    kNoiseCloudId};
+    kNoiseCloudId,       kHeadCouplingId};
 
 bool isContextOnlyTag(ParamID tag) noexcept
 {
@@ -318,7 +319,11 @@ bool Controller::isContextControlLiveForTest(ParamID tag) noexcept
     case kExciterFrictionPressureId:   return exciter == ExciterType::Friction;
     case kAirLoadingId:
     case kKettleId:
-    case kTensionModAmtId:             return body == BodyModelType::Membrane;
+    case kHeadCouplingId:              return body == BodyModelType::Membrane;
+    // T4.24 (MB-235): the Plate and NoiseBody gong glide uses the same knob.
+    case kTensionModAmtId:             return body == BodyModelType::Membrane
+                                           || body == BodyModelType::Plate
+                                           || body == BodyModelType::NoiseBody;
     case kNoiseCloudId:                return body == BodyModelType::NoiseBody;
     case kCouplingStrengthId:          return secondaryOn;
     case kSecondarySizeId:

@@ -126,6 +126,8 @@ inline void applyPadConfigToVoice(DrumVoice& v, const PadConfig& cfg) noexcept
     v.setKettle(cfg.kettle);
     // Fix plan T4.11: NoiseBody's mode cloud (Sparse / Dense).
     v.setNoiseCloud(cfg.noiseCloud);
+    // Fix plan T4.20: the Membrane's head pairs.
+    v.setHeadCoupling(cfg.headCoupling);
     // Fix plan T4.36: Body Trim, after the strike ceiling.
     v.setBodyTrimDb(bodyTrimDbFromNorm(cfg.bodyTrim));
     // Phase 8D: head <-> shell coupling.

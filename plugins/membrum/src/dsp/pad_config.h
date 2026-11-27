@@ -203,6 +203,12 @@ enum PadParamOffset : std::uint8_t  // NOLINT(cppcoreguidelines-use-enum-class)
     // 250 Hz law (bodies/noise_body_mapper.h). Other bodies ignore it.
     kPadNoiseCloud            = 68,
     kPadActiveParamCountV15   = 69,  // offsets 0-68 are active after Noise Cloud
+
+    // Fix plan T4.20 (MB-231): Head Coupling [0, 1], the Membrane's two-mass
+    // head pairs (bodies/membrane_mapper.h applyHeadPairs). 0 (the default)
+    // adds no pair. Other bodies ignore it.
+    kPadHeadCoupling          = 69,
+    kPadActiveParamCountV16   = 70,  // offsets 0-69 are active after Head Coupling
 };
 
 /// Fix plan T4.36 (MB-284): Body Trim range, linear in dB on the normalised
@@ -399,6 +405,11 @@ struct PadConfig
     // installed set at every rate (noise_body_mapper.h).
     float noiseCloud           = 0.0f;
 
+    // Fix plan T4.20 (MB-231, user ruling 2026-11-27 Q2 (ii)): Head Coupling,
+    // the Membrane's (0,1) and (1,1) head pairs. 0 = no pair, the head every
+    // state saved before this field plays.
+    float headCoupling         = 0.0f;
+
     // Phase 8D: head <-> shell coupling. Secondary bank is disabled by
     // default so sentinel-rendered audio stays unchanged until a preset
     // or user turns it on.
@@ -418,7 +429,9 @@ struct PadConfig
     float secondarySize        = 0.5f;
     float secondaryMaterial    = 0.4f;
 
-    // Phase 8E: nonlinear tension modulation depth (norm, Membrane only).
+    // Phase 8E: nonlinear tension modulation depth (norm; Membrane, and since
+    // fix plan T4.24 Plate and NoiseBody at a 0.4142 depth, a 3-semitone
+    // downward gong glide: DrumVoice::kGongGlideRatioAtFullStrike).
     // Pitch factor = min(sqrt(1 + knob x 0.1892 x E_norm), 1.19), E_norm the
     // modal amplitude^2 relative to a full-velocity strike of the same pad,
     // so velocity enters through the energy (E_norm ~ v^2) and knob 1 glides
@@ -480,7 +493,7 @@ struct PadConfig
     if (padIdx >= kNumPads)
         return -1;
     const int offset = relative % kPadParamStride;
-    if (offset >= kPadActiveParamCountV15)
+    if (offset >= kPadActiveParamCountV16)
         return -1;  // reserved range
     return offset;
 }

@@ -685,6 +685,7 @@ TEST_CASE("Body damping: a version-5 state and pad preset keep the damping law t
             std::memcpy(trimBytes, &trim, sizeof(trim));  // little-endian host
             patched.insert(patched.end(), trimBytes, trimBytes + sizeof(trim));
             patched.insert(patched.end(), 8, '\0');  // slot 61: Noise Cloud Sparse (T4.11)
+            patched.insert(patched.end(), 8, '\0');  // slot 62: Head Coupling 0 (T4.20)
             patched.insert(patched.end(), pad + kSlotBytes, pad + kPadBytes);
         }
         patched.insert(patched.end(), bytes.begin() + kHeader + Membrum::kNumPads * kPadBytes,

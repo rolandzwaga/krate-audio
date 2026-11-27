@@ -26,10 +26,15 @@
 
 #include <krate/dsp/core/db_utils.h>
 
+#include "audio_features.h"
+
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -353,4 +358,183 @@ TEST_CASE("Note-off release survives the pitch envelope at every host block size
          << sweptTimes[1] * 1000.0 << " / " << sweptTimes[2] * 1000.0);
     CHECK(spreadRatio(sweptTimes) <= 1.10);
     CHECK(spreadRatio(plainTimes) <= 1.10);
+}
+
+namespace {
+
+// T4.37: a VoicePool hit of note 36 on pad 0 = `cfg` at velocity 1, the MIDI
+// note-off (VoicePool::noteOff, the host's note-off path) at `noteOffSample`,
+// host blocks of 256 samples (the block split at the note-off). Returns the
+// left channel of [noteOffSample, noteOffSample + windowSamples).
+std::vector<float> renderAfterMidiNoteOff(const PadConfig& cfg, std::uint32_t hit, long noteOffSample,
+                                          long windowSamples)
+{
+    constexpr double kSr = 48000.0;
+    constexpr int kBlock = 256;
+    auto pool = std::make_unique<Membrum::VoicePool>();
+    pool->prepare(kSr, kBlock);
+    pool->padConfigMut(0) = cfg;
+    pool->setPadHitCountForTest(0, hit);
+    pool->noteOn(36, 1.0f);
+
+    const long total = noteOffSample + windowSamples;
+    std::vector<float> left(static_cast<std::size_t>(total), 0.0f);
+    std::vector<float> scratchL(kBlock, 0.0f);
+    std::vector<float> scratchR(kBlock, 0.0f);
+    long rendered = 0;
+    bool offSent = false;
+    while (rendered < total)
+    {
+        if (!offSent && rendered >= noteOffSample)
+        {
+            pool->noteOff(36);
+            offSent = true;
+        }
+        long limit = total - rendered;
+        if (!offSent)
+            limit = std::min(limit, noteOffSample - rendered);
+        const int n = static_cast<int>(std::min<long>(kBlock, limit));
+        std::fill(scratchL.begin(), scratchL.end(), 0.0f);
+        std::fill(scratchR.begin(), scratchR.end(), 0.0f);
+        pool->processBlock(scratchL.data(), scratchR.data(), n);
+        std::copy(scratchL.begin(), scratchL.begin() + n, left.begin() + static_cast<std::ptrdiff_t>(rendered));
+        rendered += n;
+    }
+    return {left.begin() + static_cast<std::ptrdiff_t>(noteOffSample), left.end()};
+}
+
+struct AfterOff
+{
+    double rmsDb = -300.0;      // power mean over the hits, dB
+    double centroidHz = 0.0;    // mean over the hits
+    double rmsSpreadDb = 0.0;   // range of the single-hit rms over the hits
+    double centroidSpreadPct = 0.0;  // range of the single-hit centroid, % of the smallest
+    std::vector<double> hitRmsDb;    // per hit number
+    std::vector<double> hitCentroidHz;
+    bool allFinite = true;
+};
+
+// The 500 ms after a MIDI note-off at 100 ms, over hit numbers 0..kHits-1.
+AfterOff measureAfterMidiNoteOff(const PadConfig& cfg)
+{
+    constexpr double kSr = 48000.0;
+    constexpr std::uint32_t kHits = 8;
+    const long off = static_cast<long>(std::lround(0.1 * kSr));
+    const long window = static_cast<long>(std::lround(0.5 * kSr));
+    AfterOff m;
+    double power = 0.0;
+    double centroid = 0.0;
+    double rmsLo = 1e9, rmsHi = -1e9, cLo = 1e12, cHi = 0.0;
+    for (std::uint32_t h = 0; h < kHits; ++h)
+    {
+        const auto x = renderAfterMidiNoteOff(cfg, h, off, window);
+        double sumSq = 0.0;
+        for (const float v : x)
+        {
+            if (!Krate::DSP::detail::isFinite(v))
+                m.allFinite = false;
+            sumSq += static_cast<double>(v) * static_cast<double>(v);
+        }
+        const double ms = sumSq / static_cast<double>(x.size());
+        const double rmsDb = 10.0 * std::log10(std::max(ms, 1.0e-30));
+        const double c = Krate::Test::extractAudioFeatures(x, kSr).centroidHz;
+        power += ms;
+        centroid += c;
+        m.hitRmsDb.push_back(rmsDb);
+        m.hitCentroidHz.push_back(c);
+        rmsLo = std::min(rmsLo, rmsDb);
+        rmsHi = std::max(rmsHi, rmsDb);
+        cLo = std::min(cLo, c);
+        cHi = std::max(cHi, c);
+    }
+    m.rmsDb = 10.0 * std::log10(std::max(power / kHits, 1.0e-30));
+    m.centroidHz = centroid / kHits;
+    m.rmsSpreadDb = rmsHi - rmsLo;
+    m.centroidSpreadPct = cLo > 0.0 ? (cHi / cLo - 1.0) * 100.0 : 0.0;
+    return m;
+}
+
+} // namespace
+
+// T4.37 (T8.3's third stop, user ruling 2026-11-26): since FR-114 (T2.9) a
+// MIDI note-off released only the exciter, so the filter envelope's release
+// (tsFilterEnvRelease) was inert. On a sustaining exciter (Friction,
+// Feedback) the note-off now also gates the filter envelope off; on every
+// other exciter it stays a no-op (FR-114).
+TEST_CASE("MIDI note-off on a sustaining exciter releases the filter envelope",
+          "[voice_pool][release][tone_shaper][note_off]")
+{
+    // LP at cutoff 0.3 (159 Hz), envelope amount +1, decay 0.4 (128 ms),
+    // sustain 0.6: at the 100 ms note-off the envelope holds the filter open;
+    // release 0 closes it at once, release 1 over 2 s.
+    PadConfig base = detPad(BodyModelType::Membrane, ExciterType::Friction);
+    base.decay = 0.6f;
+    base.tsFilterType = 0.0f;
+    base.tsFilterCutoff = 0.3f;
+    base.tsFilterEnvAmount = 1.0f;
+    base.tsFilterEnvDecay = 0.4f;
+    base.tsFilterEnvSustain = 0.6f;
+
+    const auto compare = [&base](ExciterType e) {
+        PadConfig fast = base;
+        fast.exciterType = e;
+        fast.tsFilterEnvRelease = 0.0f;
+        PadConfig slow = fast;
+        slow.tsFilterEnvRelease = 1.0f;
+        const AfterOff a = measureAfterMidiNoteOff(fast);
+        const AfterOff b = measureAfterMidiNoteOff(slow);
+        REQUIRE(a.allFinite);
+        REQUIRE(b.allFinite);
+        // Non-vacuity: the hit still sounds after the note-off.
+        REQUIRE(a.rmsDb > -80.0);
+        return std::pair<AfterOff, AfterOff>{a, b};
+    };
+    const auto report = [](const AfterOff& a, const AfterOff& b) {
+        return "500 ms after the note-off, release 0: rms " + std::to_string(a.rmsDb) + " dB (8-hit spread "
+               + std::to_string(a.rmsSpreadDb) + " dB), centroid " + std::to_string(a.centroidHz) + " Hz (spread "
+               + std::to_string(a.centroidSpreadPct) + " %); release 1: rms " + std::to_string(b.rmsDb)
+               + " dB (spread " + std::to_string(b.rmsSpreadDb) + " dB), centroid " + std::to_string(b.centroidHz)
+               + " Hz (spread " + std::to_string(b.centroidSpreadPct) + " %)";
+    };
+    const auto dRmsOf = [](const AfterOff& a, const AfterOff& b) { return b.rmsDb - a.rmsDb; };
+    const auto dCentPctOf = [](const AfterOff& a, const AfterOff& b) {
+        return a.centroidHz > 0.0 ? (b.centroidHz / a.centroidHz - 1.0) * 100.0 : 0.0;
+    };
+    // The spread of the difference: both releases play the same hit numbers
+    // (the same strike and noise), so the per-hit difference isolates the
+    // release; its range over the 8 hits is the reading's spread.
+    const auto pairedRange = [](const std::vector<double>& x, const std::vector<double>& y, bool ratioPct) {
+        double lo = 1e12, hi = -1e12;
+        for (std::size_t i = 0; i < x.size(); ++i)
+        {
+            const double d = ratioPct ? (x[i] > 0.0 ? (y[i] / x[i] - 1.0) * 100.0 : 0.0) : y[i] - x[i];
+            lo = std::min(lo, d);
+            hi = std::max(hi, d);
+        }
+        return hi - lo;
+    };
+
+    for (const ExciterType e : {ExciterType::Friction, ExciterType::Feedback})
+    {
+        SECTION("sustaining exciter " + std::to_string(static_cast<int>(e)))
+        {
+            const auto [a, b] = compare(e);
+            const double dRms = dRmsOf(a, b);
+            const double dCentPct = dCentPctOf(a, b);
+            INFO(report(a, b) << "; difference " << dRms << " dB (per-hit spread "
+                              << pairedRange(a.hitRmsDb, b.hitRmsDb, false) << " dB), " << dCentPct
+                              << " % (per-hit spread " << pairedRange(a.hitCentroidHz, b.hitCentroidHz, true)
+                              << " %)");
+            CHECK((std::abs(dRms) > 1.0 || std::abs(dCentPct) > 5.0));
+        }
+    }
+    SECTION("Impulse keeps FR-114: the note-off does not reach the filter envelope")
+    {
+        const auto [a, b] = compare(ExciterType::Impulse);
+        const double dRms = dRmsOf(a, b);
+        const double dCentPct = dCentPctOf(a, b);
+        INFO(report(a, b) << "; difference " << dRms << " dB, " << dCentPct << " %");
+        CHECK(std::abs(dRms) < 1.0e-9);
+        CHECK(std::abs(dCentPct) < 1.0e-9);
+    }
 }

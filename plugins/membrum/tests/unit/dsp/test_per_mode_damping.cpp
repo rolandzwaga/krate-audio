@@ -977,6 +977,89 @@ TEST_CASE("Phase 8E: tension glide has no flat plateau while modal energy falls 
     }
 }
 
+// Fix plan T4.24 (MB-235, VERIFY-FIRST): a struck flat gong glides in pitch
+// with its vibration amplitude. Large flat-centred opera gongs harden and glide
+// DOWN "by as much as three semitones" (Chaigne, Touze & Thomas, "Nonlinear
+// vibrations and chaos in gongs and cymbals", Acoust. Sci. & Tech. 26(5),
+// 2005, sec. 4.1); a soft hit stays at its pitch. Plate (and NoiseBody), Impulse,
+// size 0.5, decay 0.8, no noise or click layer, tension knob 1, 44.1 kHz,
+// 64-sample blocks for 600 ms; mode 0 read at 20 ms and at 500 ms. Velocity 1:
+// at least 1 semitone apart, higher at 20 ms (NoiseBody: the mean of 8 hits).
+// Velocity 0.3: under 0.2 semitone.
+TEST_CASE("Phase 8E: Plate pitch glide follows strike energy (MB-235)",
+          "[phase8e][drum_voice][audio][MB235][physics]")
+{
+    using Membrum::DrumVoice;
+    constexpr double kSr = 44100.0;
+    // Mode 0 at 20 ms and at 500 ms: the read at the first block end at or
+    // after each time. `hitSeed`, when non-zero, is the hit's noise seed.
+    auto glideSt = [&](Membrum::BodyModelType body, float velocity, std::uint32_t hitSeed = 0) {
+        auto v = std::make_unique<DrumVoice>();
+        setupGenericTom(*v, Membrum::ExciterType::Impulse, 1.0f, kSr);
+        v->setBodyModel(body);
+        v->setSize(0.5f);
+        v->setDecay(0.8f);
+        if (hitSeed != 0)
+            v->setHitSeed(hitSeed);
+        v->noteOn(velocity);
+        const Mode0Trace t = traceMode0(*v, 64, 0.6, kSr);
+        auto at = [&t](double ms) {
+            const int p = static_cast<int>(std::ceil(ms * 1.0e-3 * kSr));
+            for (std::size_t i = 0; i < t.pos.size(); ++i)
+                if (t.pos[i] >= p)
+                    return t.hz[i];
+            return t.hz.back();
+        };
+        const float f20 = at(20.0);
+        const float f500 = at(500.0);
+        REQUIRE(f20 > 0.0f);
+        REQUIRE(f500 > 0.0f);
+        const float st = 12.0f * std::log2(f20 / f500);
+        INFO("velocity " << velocity << ": f(20 ms) " << f20 << " Hz, f(500 ms) " << f500
+             << " Hz, glide " << st << " st");
+        return st;
+    };
+
+    SECTION("Coded depth is the source's three semitones")
+    {
+        // PHYSICS: Chaigne, Touze & Thomas 2005 sec. 4.1, "as much as three
+        // semitones": c = 2^(3 / 6) - 1 = 0.41421 (typed, not computed by the
+        // code under test), within the 1.19 safety rail (+3.01 st).
+        CHECK(DrumVoice::kGongGlideRatioAtFullStrike == Catch::Approx(0.41421f).margin(1e-4f));
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::Plate)
+              == DrumVoice::kGongGlideRatioAtFullStrike);
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::NoiseBody)
+              == DrumVoice::kGongGlideRatioAtFullStrike);
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::Bell) == 0.0f);
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::Shell) == 0.0f);
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::String) == 0.0f);
+    }
+
+    SECTION("Plate")
+    {
+        const float hard = glideSt(Membrum::BodyModelType::Plate, 1.0f);
+        const float soft = glideSt(Membrum::BodyModelType::Plate, 0.3f);
+        INFO("Plate glide (f(20 ms) over f(500 ms)): velocity 1.0 " << hard << " st, velocity 0.3 "
+             << soft << " st");
+        CHECK(hard >= 1.0f);
+        CHECK(std::fabs(soft) < 0.2f);
+    }
+
+    SECTION("NoiseBody")
+    {
+        // The NoiseBody's noise makes one hit's glide vary with its seed
+        // (1.20-1.67 st over 8 seeds, 0.88 at worst over 32), so the
+        // velocity-1 reading is the mean of 8 hits with fixed seeds.
+        float sum = 0.0f;
+        for (std::uint32_t s = 1; s <= 8; ++s)
+            sum += glideSt(Membrum::BodyModelType::NoiseBody, 1.0f, s * 0x9E3779B1u);
+        const float hard = sum / 8.0f;
+        INFO("NoiseBody glide (f(20 ms) over f(500 ms)): velocity 1.0, mean of 8 hits " << hard
+             << " st");
+        CHECK(hard >= 1.0f);
+    }
+}
+
 TEST_CASE("Phase 8C: VoicePool stores airLoading through setPadConfigField",
           "[phase8c][voice_pool][wiring]")
 {

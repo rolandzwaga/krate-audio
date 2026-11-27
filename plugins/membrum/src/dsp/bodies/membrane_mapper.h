@@ -280,11 +280,103 @@ inline void applyModeStretchCompression(MapperResult& r, int numModes,
     }
 }
 
+// ==============================================================================
+// Head pairs (fix plan T4.20, MB-231; user ruling 2026-11-27, Q1 (a) / Q2 (ii)).
+// In a two-headed drum the heads couple through the enclosed air, so the lowest
+// modes form pairs (Rossing, "Acoustics of drums", Physics Today 45(3), 1992).
+// Fletcher and Rossing (The Physics of Musical Instruments, 2nd ed., 1998,
+// sec. 18.9) model a pair as a two-mass oscillator of two equal heads: the
+// normal modes sit at
+//     f1 = f,   f2 = sqrt(f^2 + 2 fc^2)                      (F&R sec. 18.9)
+// in phase at f1 and in anti-phase at f2. A strike on one head projects onto
+// both normal modes with half its amplitude each (the equal-mass two-DOF
+// normal modes), so the struck head's displacement beats at f2 - f1. The bank
+// stays a sum of passive resonators, stable at any coupling (Torin, Hamilton
+// and Bilbao, DAFx-14, 2014: passive coupled membranes conserve or dissipate
+// energy), and costs nothing extra per sample.
+//
+// Head Coupling c in [0, 1] maps to fc = c x ratio x f, per pair, with the
+// ratio of the F&R bass drum (equal head tensions) at c = 1:
+//   (0,1): fc = 67 Hz on the 44 Hz mode, pair at 44 and 104 Hz (F&R sec. 18.9):
+//          ratio 67 / 44 = 1.523.
+//   (1,1): pair at 76 and 82 Hz (F&R sec. 18.9): the two-mass law needs
+//          fc = sqrt((82^2 - 76^2) / 2) = 21.772 Hz, ratio 21.772 / 76 = 0.2865.
+//          The air spring couples the non-axisymmetric (1,1) far more weakly
+//          (it moves no net volume), so it does not take the (0,1) ratio.
+// The F&R side drum (Table 18.6: (0,1) pair 182 / 330 Hz against 227 Hz for the
+// batter head alone) is not a two-equal-head pair and is not fitted.
+// ==============================================================================
+
+/// fc / f of the (0,1) pair at Head Coupling 1 (F&R sec. 18.9 bass drum: 67 / 44).
+inline constexpr float kHeadPairFcRatio01 = 67.0f / 44.0f;
+/// fc / f of the (1,1) pair at Head Coupling 1 (F&R sec. 18.9 bass drum (1,1)
+/// pair 76 / 82 Hz: fc = sqrt((82^2 - 76^2) / 2) = 21.772 Hz over 76 Hz).
+inline constexpr float kHeadPairFcRatio11 = 21.772f / 76.0f;
+/// Each pair member's share of the head mode's strike amplitude (the strike's
+/// projection onto the two equal-mass normal modes).
+inline constexpr float kHeadPairAmplitudeShare = 0.5f;
+/// The mapper's (0,1) and (1,1) modes (kMembraneBesselOrder / Radial).
+inline constexpr int kHeadPair01Index = 0;
+inline constexpr int kHeadPair11Index = 1;
+static_assert(kMembraneBesselOrder[kHeadPair01Index] == 0 &&
+                  kMembraneBesselRadial[kHeadPair01Index] == 1,
+              "index 0 is the (0,1) mode");
+static_assert(kMembraneBesselOrder[kHeadPair11Index] == 1 &&
+                  kMembraneBesselRadial[kHeadPair11Index] == 1,
+              "index 1 is the (1,1) mode");
+
+/// The upper (anti-phase) mode of a head pair whose lower mode sits at `f` Hz:
+/// sqrt(f^2 + 2 fc^2), fc = c x fcRatio x f (F&R sec. 18.9).
+[[nodiscard]] inline float headPairUpperHz(float f, float c, float fcRatio) noexcept
+{
+    const float fc = std::clamp(c, 0.0f, 1.0f) * fcRatio * f;
+    return std::sqrt(f * f + 2.0f * fc * fc);
+}
+
+/// Insert the partner of head mode `head` right after it: f2 at the pair's
+/// upper frequency, both members at half the head mode's amplitude, the
+/// partner with the head mode's own damping terms (Kettle's extra rate, the
+/// Decay Skew scale). Adjacent slots keep the bank's per-slot Mode Stretch
+/// warp of the two members within one partial number of each other.
+inline void insertHeadPartner(MapperResult& r, int head, float fcRatio, float c) noexcept
+{
+    const int at = head + 1;
+    for (int k = r.numPartials; k > at; --k)
+    {
+        r.frequencies[k]    = r.frequencies[k - 1];
+        r.amplitudes[k]     = r.amplitudes[k - 1];
+        r.extraDecayRate[k] = r.extraDecayRate[k - 1];
+        r.decayRateScale[k] = r.decayRateScale[k - 1];
+    }
+    r.frequencies[at]    = headPairUpperHz(r.frequencies[head], c, fcRatio);
+    r.amplitudes[head]  *= kHeadPairAmplitudeShare;
+    r.amplitudes[at]     = r.amplitudes[head];
+    r.extraDecayRate[at] = r.extraDecayRate[head];
+    r.decayRateScale[at] = r.decayRateScale[head];
+    ++r.numPartials;
+}
+
+/// Head Coupling (fix plan T4.20): adds the (0,1) and (1,1) partners to a
+/// Membrane's modes. At 0 nothing changes (a branch: the default path, every
+/// stored pad, stays bit-identical).
+inline void applyHeadPairs(MapperResult& r, float headCoupling) noexcept
+{
+    const float c = std::clamp(headCoupling, 0.0f, 1.0f);
+    if (!(c > 0.0f) || r.numPartials <= kHeadPair11Index)
+        return;
+    // The (1,1) first, so the (0,1) insertion below shifts it and its partner.
+    insertHeadPartner(r, kHeadPair11Index, kHeadPairFcRatio11, c);
+    insertHeadPartner(r, kHeadPair01Index, kHeadPairFcRatio01, c);
+}
+
 struct MembraneMapper
 {
     // Phase 8B: mode count 16 -> 48. Aligned to AVX2 8-lane kernel
     // (48 / 8 = 6 clean iters). Matches Chromaphone 3's "High" preset.
     static constexpr int kMembraneModeCount = 48;
+    // Fix plan T4.20: room for the two head-pair partners.
+    static_assert(kMembraneModeCount + 2 <= MapperResult::kMaxModes,
+                  "the head pairs fit beside the Membrane's modes");
 
     [[nodiscard]] static MapperResult map(const VoiceCommonParams& params,
                                           float /*pitchHz*/) noexcept
@@ -410,6 +502,11 @@ struct MembraneMapper
                     rate * kMembraneRadiationWeight[static_cast<std::size_t>(k)];
             r.hasExtraDecayRate = true;
         }
+
+        // (8) Head pairs (fix plan T4.20, MB-231): the (0,1) and (1,1)
+        //     doublets of two heads coupled through the air (applyHeadPairs).
+        //     Head Coupling 0 adds nothing.
+        applyHeadPairs(r, params.headCoupling);
         return r;
     }
 

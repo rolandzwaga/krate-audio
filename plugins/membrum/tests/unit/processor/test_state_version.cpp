@@ -210,11 +210,11 @@ TEST_CASE("State (FR-084): blob wraps macros + sound slots + master gain, no ove
     REQUIRE(fx.processor.getState(&stream) == kResultOk);
     auto bytes = readAllBytes(stream);
 
-    // Layout (see state_codec.h, fix plan T4.11 update):
-    //   12 (header) + 32 * 506 (per-pad block: 4 exc + 4 body + 62*8 sound + 2 routing)
+    // Layout (see state_codec.h, fix plan T4.20 update):
+    //   12 (header) + 32 * 514 (per-pad block: 4 exc + 4 body + 63*8 sound + 2 routing)
     //   + 4 (selPad) + 32 (4 globals) + 256 (32 coupling amounts)
-    //   + 1280 (160 macros) + 8 (master gain) = 17784 bytes.
-    CHECK(bytes.size() == 17784u);
+    //   + 1280 (160 macros) + 8 (master gain) = 18040 bytes.
+    CHECK(bytes.size() == 18040u);
 
     // Version field is the first 4 bytes and must equal kCurrentStateVersion.
     int32 version = 0;
@@ -333,9 +333,9 @@ TEST_CASE("State (FR-082): session-scoped params are not on the wire",
     REQUIRE(fx.processor.getState(&stream) == kResultOk);
     auto bytes = readAllBytes(stream);
 
-    // Expected size: 17784 bytes (see FR-084 test, fix plan T4.11 update). If
+    // Expected size: 18040 bytes (see FR-084 test, fix plan T4.20 update). If
     // kUiModeId had leaked into the processor blob it would add 4 bytes.
-    CHECK(bytes.size() == 17784u);
+    CHECK(bytes.size() == 18040u);
 }
 
 // ==============================================================================

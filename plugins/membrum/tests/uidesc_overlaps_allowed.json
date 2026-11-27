@@ -303,6 +303,18 @@
     },
     {
       "template": "SelectedPadAdvanced",
+      "detail": "FieldsetContainer Source at 4,166,388,96 / ArcKnob HeadCoupling at 346,208,28,28",
+      "count": 1,
+      "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
+    },
+    {
+      "template": "SelectedPadAdvanced",
+      "detail": "FieldsetContainer Source at 4,166,388,96 / CTextLabel Heads at 340,238,40,10",
+      "count": 1,
+      "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
+    },
+    {
+      "template": "SelectedPadAdvanced",
       "detail": "FieldsetContainer Source at 4,166,388,96 / ArcKnob ExciterFMRatio at 12,212,32,32",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."

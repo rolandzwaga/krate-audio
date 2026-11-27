@@ -321,15 +321,18 @@ TEST_CASE("Context gate: exciter, body, shell and noise controls are live only w
         }
     }
 
-    SECTION("Air and Tension are live only on Membrane")
+    SECTION("Air is live only on Membrane; Tension on Membrane, Plate and NoiseBody")
     {
         for (const BodyModelType body : kAllBodies)
         {
             INFO("body " << static_cast<int>(body));
             controller.setParamNormalized(kBodyModelId, bodyNormFor(body));
             const bool membrane = body == BodyModelType::Membrane;
+            // Fix plan T4.24 (MB-235): Plate and NoiseBody glide too.
+            const bool glides = membrane || body == BodyModelType::Plate
+                             || body == BodyModelType::NoiseBody;
             CHECK(controller.isContextControlLiveForTest(kAirLoadingId) == membrane);
-            CHECK(controller.isContextControlLiveForTest(kTensionModAmtId) == membrane);
+            CHECK(controller.isContextControlLiveForTest(kTensionModAmtId) == glides);
         }
     }
 

@@ -262,6 +262,9 @@ add_executable(membrum_tests
     # Fix plan T2.17 (MB-068): coupling resonators at the settled body frequencies
     unit/dsp/test_coupling_partials.cpp
 
+    # Fix plan T4.20 (MB-231): two-mass head pair doublet and beating
+    unit/dsp/test_head_pair_coupling.cpp
+
     # Factory kit preset round-trip
     unit/preset/test_factory_kit_presets.cpp
 

@@ -120,16 +120,17 @@ bool kitsEquivalent(const KitSnapshot& a, const KitSnapshot& b, double margin = 
 //   version 5: membrum/v0.12.0 - v0.12.5   kit 59 slots, pad preset 59
 //   version 6 (unreleased, before the strike ceiling): 60 slots (fix plan T4.7
 //     appended Kettle)
-//   version 7 (current): 62 slots (fix plan T4.36 appended Body Trim, then
-//     fix plan T4.11 Noise Cloud to the same unreleased version)
+//   version 7 (current): 63 slots (fix plan T4.36 appended Body Trim, then
+//     fix plan T4.11 Noise Cloud and T4.20 Head Coupling to the same
+//     unreleased version)
 // No release wrote 3 or 4 (v0.11.0 was never tagged).
 std::size_t kitSlotsOf(int32 version)
 {
-    return version == 1 ? 52U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 62U;
+    return version == 1 ? 52U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 63U;
 }
 std::size_t padSlotsOf(int32 version)
 {
-    return version == 1 ? 51U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 62U;
+    return version == 1 ? 51U : version == 2 ? 56U : version == 5 ? 59U : version == 6 ? 60U : 63U;
 }
 
 /// Slot `i` of the current layout for a pad whose version-5 slots are `v5`:
@@ -680,10 +681,10 @@ TEST_CASE("state_codec: per-pad preset round-trip",
     MemoryStream stream;
     REQUIRE(writePadPresetBlob(&stream, src) == kResultOk);
 
-    // Confirm the exact size: 4 (version) + 4 (exciter) + 4 (body) + 62*8 = 508.
+    // Confirm the exact size: 4 (version) + 4 (exciter) + 4 (body) + 63*8 = 516.
     int64 bytes = 0;
     stream.seek(0, IBStream::kIBSeekEnd, &bytes);
-    CHECK(bytes == 508);
+    CHECK(bytes == 516);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     PadPresetSnapshot dst;
@@ -939,7 +940,7 @@ TEST_CASE("state_codec: Noise Cloud (slot 61) round-trips at the current version
 
         MemoryStream padStream;
         REQUIRE(writePadPresetBlob(&padStream, toPadPresetSnapshot(cfg)) == kResultOk);
-        CHECK(padStream.getSize() == 12 + 62 * 8);
+        CHECK(padStream.getSize() == 12 + 63 * 8);
         padStream.seek(0, IBStream::kIBSeekSet, nullptr);
         PadPresetSnapshot padBack;
         REQUIRE(readPadPresetBlob(&padStream, padBack) == kResultOk);
@@ -968,6 +969,74 @@ TEST_CASE("state_codec: Noise Cloud (slot 61) round-trips at the current version
             pad.sound.fill(0.9);
             REQUIRE(readPadPresetBlob(&padStream, pad) == kResultOk);
             CHECK(pad.sound[61] == 0.0);
+        }
+    }
+}
+
+TEST_CASE("state_codec: Head Coupling (slot 62) round-trips at the current version and loads as 0 from versions 1, 2, 5 and 6",
+          "[state_codec][migration][head_coupling]")
+{
+    // Fix plan T4.20 (MB-231, user ruling 2026-11-27 Q2 (ii)): a per-pad Head
+    // Coupling appended to the unreleased version-7 layout. Every older state
+    // played the head without a pair and loads 0.
+    SECTION("kit blob and pad preset carry it")
+    {
+        Membrum::PadConfig cfg;
+        cfg.headCoupling = 0.75f;
+
+        KitSnapshot kit;
+        kit.pads[4] = toPadSnapshot(cfg);
+        CHECK(kit.pads[4].sound[62] == 0.75);
+        MemoryStream stream;
+        REQUIRE(writeKitBlob(&stream, kit) == kResultOk);
+        stream.seek(0, IBStream::kIBSeekSet, nullptr);
+        KitSnapshot back;
+        REQUIRE(readKitBlob(&stream, back) == kResultOk);
+        Membrum::PadConfig loaded;
+        applyPadSnapshot(back.pads[4], loaded);
+        CHECK(loaded.headCoupling == 0.75f);
+        Membrum::PadConfig other;
+        other.headCoupling = 0.5f;
+        applyPadSnapshot(back.pads[5], other);
+        CHECK(other.headCoupling == 0.0f);
+
+        MemoryStream padStream;
+        REQUIRE(writePadPresetBlob(&padStream, toPadPresetSnapshot(cfg)) == kResultOk);
+        CHECK(padStream.getSize() == 12 + 63 * 8);
+        padStream.seek(0, IBStream::kIBSeekSet, nullptr);
+        PadPresetSnapshot padBack;
+        REQUIRE(readPadPresetBlob(&padStream, padBack) == kResultOk);
+        Membrum::PadConfig padLoaded;
+        applyPadPresetSnapshot(padBack, padLoaded);
+        CHECK(padLoaded.headCoupling == 0.75f);
+    }
+
+    SECTION("an older blob loads it as 0")
+    {
+        for (const int32 version : {1, 2, 5, 6})
+        {
+            INFO("version " << version);
+            MemoryStream stream;
+            writeRawKit(stream, makeRawKit(version));
+            KitSnapshot dst;
+            for (auto& pad : dst.pads)
+                pad.sound[62] = 0.9;  // a read must overwrite it
+            REQUIRE(readKitBlob(&stream, dst) == kResultOk);
+            for (const auto& pad : dst.pads)
+            {
+                CHECK(pad.sound[62] == 0.0);
+                Membrum::PadConfig cfg;
+                cfg.headCoupling = 0.9f;
+                applyPadSnapshot(pad, cfg);
+                CHECK(cfg.headCoupling == 0.0f);
+            }
+
+            MemoryStream padStream;
+            writeRawPadBlob(padStream, version, 0, 0, makeRawPadSound(version));
+            PadPresetSnapshot pad;
+            pad.sound.fill(0.9);
+            REQUIRE(readPadPresetBlob(&padStream, pad) == kResultOk);
+            CHECK(pad.sound[62] == 0.0);
         }
     }
 }

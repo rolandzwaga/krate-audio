@@ -674,6 +674,8 @@ void VoicePool::setPadConfigField(int padIndex, int offset, float normalizedValu
     case kPadBodyTrim:             cfg.bodyTrim    = normalizedValue; break;
     // Fix plan T4.11: NoiseBody's mode cloud (float-as-bool, >= 0.5 = Dense).
     case kPadNoiseCloud:           cfg.noiseCloud  = normalizedValue; break;
+    // Fix plan T4.20: the Membrane's head pairs.
+    case kPadHeadCoupling:         cfg.headCoupling = normalizedValue; break;
     // Phase 8D: head <-> shell coupling.
     case kPadCouplingStrength:     cfg.couplingStrength  = normalizedValue; break;
     case kPadSecondaryEnabled:     cfg.secondaryEnabled  = normalizedValue; break;

@@ -2,7 +2,7 @@
 // Per-pad preset save/load tests (Phase 6 / T039)
 // ==============================================================================
 // Verifies:
-//   - Pad preset StateProvider produces a 508-byte blob
+//   - Pad preset StateProvider produces a 516-byte blob
 //     (version int32 + exciterType int32 + bodyModel int32 + 62 float64)
 //   - Pad preset LoadProvider applies to selected pad only, other 31 unchanged
 //   - Choke group and output bus are NOT modified by pad preset load
@@ -49,7 +49,7 @@ using Catch::Approx;
 
 namespace {
 
-constexpr int64 kPadPresetBytes = 508;  // version(4) + exciter(4) + body(4) + 62*float64(496) (T4.7 Kettle, T4.36 Body Trim, T4.11 Noise Cloud)
+constexpr int64 kPadPresetBytes = 516;  // version(4) + exciter(4) + body(4) + 63*float64(504) (T4.7 Kettle, T4.36 Body Trim, T4.11 Noise Cloud, T4.20 Head Coupling)
 
 /// Number of sound params a version-5 blob (buildPadPresetBlob) serializes as float64.
 constexpr int kPadPresetSoundParamCount = 59;  // wire-coupling: added wireCoupling at index 58
@@ -73,10 +73,10 @@ MemoryStream* buildPadPresetBlob(int32 exciterType, int32 bodyModel,
 } // namespace
 
 // ==============================================================================
-// T039: Pad preset StateProvider produces exactly 508 bytes (62 sound slots).
+// T039: Pad preset StateProvider produces exactly 516 bytes (63 sound slots).
 // ==============================================================================
 
-TEST_CASE("Pad preset: StateProvider produces exactly 508 bytes",
+TEST_CASE("Pad preset: StateProvider produces exactly 516 bytes",
           "[membrum][preset][pad_preset]")
 {
     Membrum::Controller controller;

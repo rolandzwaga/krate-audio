@@ -288,3 +288,104 @@ TEST_CASE("MB-276 attribution: the Impulse exciter's strike spectrum at 44.1 / 4
         }
     }
 }
+
+TEST_CASE("MB-276 shell: the secondary shell's octave-band spectrum is the same at 44.1 / 48 / 96 kHz",
+          "[membrum][audit][sample_rate]")
+{
+    // Fix plan T4.20: the shell's own ModalResonatorBank (secondaryBank_)
+    // takes the opt-in T4.28 gave the body bank. The shell is a feedforward
+    // stage (the body drives it, nothing returns), so the shell's output is
+    // exactly the shell-on render minus the shell-off render of the same hit
+    // (same voiceId, same seed). A bright, small shell (Size 0, Material 1)
+    // on a small head (Size 0.2), Shell 1, so its modes reach the kHz bands
+    // where the magic circle's 1/cos(pi f/fs) ring amplitude differs by rate.
+    // Same bar as the voice case: every band within 30 dB of the shell's
+    // loudest within 0.5 dB of the 48 kHz render (power mean over kHits).
+    // The shell's energy sits at 250 Hz - 1 kHz, where 1/cos moves under
+    // 0.1 dB, so the band check guards the shell's rate consistency and the
+    // first check pins the wiring (red before T4.20).
+    for (double fs : kRates)
+    {
+        auto v = std::make_unique<Membrum::DrumVoice>();
+        v->prepare(fs, 0u);
+        INFO("shell bank rate-invariant excitation at " << fs << " Hz");
+        CHECK(v->getSecondaryBankForTest().getRateInvariantExcitation());
+    }
+    constexpr double kSeconds = 1.0;
+    auto measure = [](double fs, Bands& spread) {
+        Bands sum{};
+        Bands lo{};
+        Bands hi{};
+        lo.fill(1e300);
+        hi.fill(-1e300);
+        const auto total = static_cast<std::size_t>(fs * kSeconds);
+        std::vector<float> on(total, 0.0f);
+        std::vector<float> off(total, 0.0f);
+        auto render = [&](std::uint32_t h, bool shell, std::vector<float>& out) {
+            auto v = std::make_unique<Membrum::DrumVoice>();
+            v->prepare(fs, h);
+            v->setSize(0.2f);
+            v->setSecondaryEnabled(shell ? 1.0f : 0.0f);
+            v->setCouplingStrength(shell ? 1.0f : 0.0f);
+            v->setSecondarySize(0.0f);
+            v->setSecondaryMaterial(1.0f);
+            v->noteOn(1.0f);
+            std::fill(out.begin(), out.end(), 0.0f);
+            std::size_t pos = 0;
+            while (pos < total)
+            {
+                const int n = static_cast<int>(std::min<std::size_t>(256, total - pos));
+                v->processBlock(out.data() + pos, n);
+                pos += static_cast<std::size_t>(n);
+            }
+        };
+        for (std::uint32_t h = 0; h < kHits; ++h)
+        {
+            render(h, true, on);
+            render(h, false, off);
+            for (std::size_t i = 0; i < total; ++i)
+                on[i] -= off[i];
+            const Bands e = octaveBandEnergies(on, fs, kSeconds);
+            for (int b = 0; b < kNumOctaveBands; ++b)
+            {
+                const auto bi = static_cast<std::size_t>(b);
+                sum[bi] += e[bi];
+                lo[bi] = std::min(lo[bi], db10(e[bi]));
+                hi[bi] = std::max(hi[bi], db10(e[bi]));
+            }
+        }
+        Bands m{};
+        for (int b = 0; b < kNumOctaveBands; ++b)
+        {
+            const auto bi = static_cast<std::size_t>(b);
+            m[bi] = db10(sum[bi] / kHits);
+            spread[bi] = hi[bi] - lo[bi];
+        }
+        return m;
+    };
+    Bands refSpread{};
+    const Bands ref = measure(kRefRate, refSpread);
+    const double loudest = *std::max_element(ref.begin(), ref.end());
+    Bands refLevel{};
+    for (int b = 0; b < kNumOctaveBands; ++b)
+        refLevel[static_cast<std::size_t>(b)] = ref[static_cast<std::size_t>(b)] - loudest;
+    for (double fs : {44100.0, 96000.0})
+    {
+        Bands spread{};
+        const Bands m = measure(fs, spread);
+        Bands rel{};
+        for (int b = 0; b < kNumOctaveBands; ++b)
+            rel[static_cast<std::size_t>(b)] = m[static_cast<std::size_t>(b)] - ref[static_cast<std::size_t>(b)];
+        std::printf("T4.20 shell | sr %.0f | bands vs 48k:%s | spread over %u hits:%s | 48k band level re loudest:%s\n",
+                    fs, bandsLine(rel).c_str(), kHits, bandsLine(spread).c_str(), bandsLine(refLevel).c_str());
+        for (int b = 0; b < kNumOctaveBands; ++b)
+        {
+            const auto bi = static_cast<std::size_t>(b);
+            if (refLevel[bi] < kBandFloorDb)
+                continue;
+            INFO("shell sr=" << fs << " band from " << octaveBandLoHz(b) << " Hz: " << rel[bi]
+                             << " dB vs 48 kHz (spread " << spread[bi] << " dB)");
+            CHECK(std::fabs(rel[bi]) <= kBandBarDb);
+        }
+    }
+}

@@ -371,6 +371,11 @@ public:
         pitchEnv_.noteOff();
     }
 
+    /// Fix plan T4.37: gate the filter envelope off alone (its release
+    /// segment starts); the pitch envelope keeps running. A MIDI note-off on a
+    /// sustaining exciter calls it (DrumVoice::releaseExciter).
+    void releaseFilterEnvelope() noexcept { filterEnv_.gate(false); }
+
     // ------------------------------------------------------------------
     // Audio-rate and control-plane processing
     // ------------------------------------------------------------------

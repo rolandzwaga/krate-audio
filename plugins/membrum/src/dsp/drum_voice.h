@@ -223,6 +223,33 @@ public:
     /// tension or radius, so neither Size nor tension scales the depth.
     static constexpr float kTensionRatioAtFullStrike = 0.1892f;
 
+    /// Fix plan T4.24 (MB-235): the same energy-driven glide on the Plate and
+    /// NoiseBody bodies (the flat gong and the noise metal), at a depth of
+    /// 2^(3 / 6) - 1: a full-knob, full-velocity strike starts 3 semitones
+    /// above the natural pitch and glides DOWN to it as the energy decays.
+    /// Source: Chaigne, Touze & Thomas, "Nonlinear vibrations and chaos in
+    /// gongs and cymbals", Acoust. Sci. & Tech. 26(5), 2005, sec. 4.1: large
+    /// flat-centred Chinese opera gongs show "a downward glide in pitch by as
+    /// much as three semitones" (hardening, cubic nonlinearity). The upward
+    /// glide of small curved gongs (softening) is not modelled (user ruling
+    /// 2026-11-27). Same driver and law as the Membrane: sqrt(1 + c E_norm),
+    /// so E_norm = 1 gives sqrt(1.4142) = 1.1892, under kTensionPitchModMax.
+    static constexpr float kGongGlideRatioAtFullStrike = 0.4142f;
+
+    /// Fix plan T4.24: the full-knob glide depth of a body, 0 where the body
+    /// has no energy-driven glide (Shell, Bell, String). One place, so the
+    /// note start, the render and the resonance probe cannot diverge.
+    [[nodiscard]] static constexpr float energyGlideDepth(BodyModelType body) noexcept
+    {
+        switch (body)
+        {
+        case BodyModelType::Membrane:  return kTensionRatioAtFullStrike;
+        case BodyModelType::Plate:
+        case BodyModelType::NoiseBody: return kGongGlideRatioAtFullStrike;
+        default:                       return 0.0f;
+        }
+    }
+
     /// Audit N-1 / fix plan T2.12: the energy scale of the fallback driver,
     /// used only where no strike reference is measured (the Feedback exciter,
     /// whose closed loop sustains energy its open-loop strike probe does not
@@ -373,6 +400,10 @@ private:
         // Prepared once here; configured per-note in noteOn() from the
         // secondarySize / secondaryMaterial parameters.
         secondaryBank_.prepare(sampleRate);
+        // Fix plan T4.20 (T4.28's shell part): the shell rings each mode as
+        // its 48 kHz render does at every sample rate, as the body bank does
+        // (body_bank.h; exact no-op at 48 kHz).
+        secondaryBank_.setRateInvariantExcitation(true);
         // Phase 8E: 20 ms one-pole energy-follower coefficient.
         //   tau ~ 20 ms -> alpha = exp(-1 / (0.02 * sr)) per sample, raised to
         //   the control grid (T1.11): the follower steps once per grid point.
@@ -765,6 +796,7 @@ public:
         params_.modeScatter   = modeScatter_;
         params_.kettle        = kettle_;
         params_.noiseCloud    = noiseCloud_;
+        params_.headCoupling  = headCoupling_;
         // Phase 5: cap NoiseBody modes on the FeedbackExciter slow path (which
         // pays per-sample coefficient smoothing) so the dense 64-mode crash
         // cloud doesn't blow the CPU budget on that one costly combination.
@@ -870,22 +902,17 @@ public:
         // when measured (< 0: none).
         float measuredStrikeLevel = -1.0f;
         {
-            // Phase 11 (spec 145): drop the modal bank's output soft-clip
-            // entirely for non-feedback voices, and pre-scale the bank
-            // output by 1/sqrt(N) so the summed mode peak fits below
-            // unity for typical body presets. The 1/sqrt(N) is the
-            // energy-equalisation norm; the peak of N initially-in-phase
-            // modes with amplitudes summing to S has expected unit-impulse
-            // peak ~= S, which 1/sqrt(N) shapes back to roughly the body's
-            // unsaturated-RMS level (matches the steady-state RMS sum of
-            // uncorrelated mode contributions). Removing the clip is the
-            // field-standard approach (Faust physmodels.lib `:> /(nModes)`,
-            // STK Modal, Bilbao NSS): per-mode IIR poles are strictly
-            // |R| < 1 so the bank is BIBO-safe; the per-sample tanh at
-            // -3 dBFS was gain-staging masquerading as a stability
-            // safeguard. Downstream `softClip(shaped * env * level)` in
-            // this voice's post-chain still bounds the final voice output
-            // to [-1, 1] for the audio bus.
+            // Phase 11 (spec 145): the body bank runs without an output soft
+            // clip (setOutputSoftClipThreshold(0) below): every per-mode pole
+            // is |R| < 1, so the bank is BIBO-safe, and the per-sample tanh
+            // at -3 dBFS was gain staging, not a stability safeguard. The
+            // bank's output gain is measured, not a fixed norm: kBodyHeadroom
+            // over the configuration's realised strike peak, against the
+            // body's reference scale and capped at kBodyHeadroom x
+            // kStrikeCeiling (T4.25; measuredStrikeOutputGain, or the gain
+            // VoicePool's StrikeNormTable supplies), times Body Trim. The
+            // voice's post-chain ends in `Krate::DSP::hardClip(shaped * env
+            // * level)` (processBlock), which bounds its output to [-1, 1].
             //
             // FeedbackExciter (T1.16, MB-017) is normalised like every other
             // exciter: the probe measures its OPEN-loop strike (see
@@ -1174,8 +1201,9 @@ public:
         // goes as v gives E_norm ~ v^2) and is the same for every exciter at
         // the same strike level. The Feedback fallback driver scales this by
         // kTensionFallbackEnergyScale / kTensionRatioAtFullStrike.
-        tensionAmtEffective_ =
-            std::clamp(tensionModAmt_, 0.0f, 1.0f) * kTensionRatioAtFullStrike;
+        // T4.24 (MB-235): the depth is the body's (energyGlideDepth).
+        tensionAmtEffective_ = std::clamp(tensionModAmt_, 0.0f, 1.0f)
+                             * energyGlideDepth(bodyBank_.getCurrentType());
         energyEnv_ = 0.0f;
         // Wire coupling: reset the running energy peak and gain modulation so a
         // reused voice starts tracking from scratch.
@@ -1225,7 +1253,19 @@ public:
     /// envelope, tone shaper and body decay naturally, so a short note plays
     /// the full hit. The voice still retires through noteOff() from its own
     /// auto-release. Every other exciter's release() is a no-op.
-    void releaseExciter() noexcept { exciterBank_.release(); }
+    ///
+    /// Fix plan T4.37 (T8.3's third stop, user ruling 2026-11-26): on a
+    /// sustaining exciter (Friction, Feedback) the note-off also gates the
+    /// tone shaper's filter envelope off, so its release segment is heard.
+    /// The amp envelope, the pitch envelope and the body keep FR-114; any
+    /// other exciter's note-off stays a no-op.
+    void releaseExciter() noexcept
+    {
+        exciterBank_.release();
+        const ExciterType type = exciterBank_.getCurrentType();
+        if (type == ExciterType::Friction || type == ExciterType::Feedback)
+            toneShaper_.releaseFilterEnvelope();
+    }
 
     /// Hard wipe of every per-voice DSP state container. Used by
     /// VoicePool::fadeOutAllVoicesForKitSwitch when the host loads a new
@@ -1513,11 +1553,11 @@ private:
             // --- Phase 8D: secondary (shell) bank with scalar coupling. --
             // Only when the secondary bank was configured at noteOn (a
             // shortcut that keeps the default path zero-overhead). The
-            // feedforward coupling is applied one sample late on this path --
-            // it reads the previous-block's primary output -- which is fine
-            // for a ~5-50 ms body decay at 64+ sample blocks (block-rate
-            // coupling update, per plan.md D.1). The slow path
-            // (processBlockSlow) applies the same stage per-sample.
+            // feedforward coupling reads this chunk's primary output
+            // (bodyScratch, filled just above), sample for sample, as the
+            // slow path (processBlockSlow) does per sample. The head pair
+            // doublets come from the head modes themselves (Head Coupling,
+            // fix plan T4.20, membrane_mapper.h), not from this shell stage.
             if (effectiveCoupling_ > 0.0f)
             {
                 float* secExc = secondaryExcScratch_.data();
@@ -1917,6 +1957,24 @@ public:
         noiseCloud_ = std::clamp(v, 0.0f, 1.0f);
         if (active_)
             updateModalParameters();
+    }
+
+    /// Fix plan T4.20 (MB-231): Head Coupling [0, 1], the Membrane's two-mass
+    /// head pair (Bodies::applyHeadPairs, membrane_mapper.h); 0 = no pair.
+    /// Re-maps a ringing voice as setKettle does.
+    void setHeadCoupling(float v) noexcept
+    {
+        headCoupling_ = std::clamp(v, 0.0f, 1.0f);
+        if (active_)
+            updateModalParameters();
+    }
+
+    /// Fix plan T4.20: the upper (anti-phase) mode of a head pair whose lower
+    /// mode sits at `f` Hz, at Head Coupling `c` (the (0,1) law; see
+    /// Bodies::headPairUpperHz).
+    [[nodiscard]] static float headPairUpperHz(float f, float c) noexcept
+    {
+        return Bodies::headPairUpperHz(f, c, Bodies::kHeadPairFcRatio01);
     }
 
     /// Fix plan T4.36 (MB-284): Body Trim in dB, a gain on the body path
@@ -2490,13 +2548,13 @@ private:
         // read the start pitch from the live one).
         PitchSegmentEnvelope pitchEnv = toneShaper_.pitchEnvelopeState();
         const float startRatio = currentPitchRatio_;
-        // controlStep's tension law (a Membrane's pitch rises with its modal
-        // energy against the strike reference this probe just measured); the
-        // Feedback exciter's fallback follower is not modelled.
-        const float tensionAmt =
-            std::clamp(tensionModAmt_, 0.0f, 1.0f) * kTensionRatioAtFullStrike;
+        // controlStep's tension law (a Membrane, Plate or NoiseBody pitch
+        // rises with its modal energy against the strike reference this probe
+        // just measured, T4.24); the Feedback exciter's fallback follower is
+        // not modelled.
+        const float tensionAmt = std::clamp(tensionModAmt_, 0.0f, 1.0f)
+                               * energyGlideDepth(bodyBank_.getCurrentType());
         const bool tension = tensionAmt > 1e-6f
-            && bodyBank_.getCurrentType() == BodyModelType::Membrane
             && exciterBank_.getPendingType() != ExciterType::Feedback
             && strikeNormRefEnergy_ > 0.0f;
         const bool retune = sweep || tension;
@@ -2688,7 +2746,7 @@ private:
             .modeStretch = key.modeStretch, .decaySkew = key.decaySkew,
             .airLoading = key.airLoading, .modeScatter = key.modeScatter,
             .b1 = key.b1, .b3 = key.b3, .kettle = key.kettle,
-            .noiseCloud = key.noiseCloud,
+            .noiseCloud = key.noiseCloud, .headCoupling = key.headCoupling,
             .sampleRate = key.sampleRate, .startPitchHz = key.startPitchHz};
         if (!(levelKey == strikeLevelKey_))
         {
@@ -2737,7 +2795,7 @@ private:
             .body = body, .exciter = exciter, .material = p.material, .size = p.size, .decay = p.decay, .strikePos = p.strikePos, .modeStretch = p.modeStretch,
             .decaySkew = p.decaySkew, .airLoading = p.airLoading, .modeScatter = p.modeScatter,
             .b1 = p.bodyDampingB1, .b3 = p.bodyDampingB3, .kettle = p.kettle,
-            .noiseCloud = p.noiseCloud,
+            .noiseCloud = p.noiseCloud, .headCoupling = p.headCoupling,
             .clickMix = clickLayerParams_.mix, .clickContact = clickLayerParams_.contactMs,
             .clickBright = clickLayerParams_.brightness,
             .noiseBurstContact = exciterBank_.getPendingNoiseBurstContactNorm(),
@@ -3325,6 +3383,7 @@ private:
         p.modeScatter   = modeScatter_;
         p.kettle        = kettle_;
         p.noiseCloud    = noiseCloud_;
+        p.headCoupling  = headCoupling_;
         // Keep the Feedback slow-path mode cap consistent on live re-maps
         // (material-morph / pitch-env refresh) so mode count never jumps
         // mid-note (Phase 5).
@@ -3410,11 +3469,12 @@ private:
     // T1.11 control grid (MB-008, MB-026, MB-151, MB-159, MB-237)
     // ------------------------------------------------------------------
 
-    /// Phase 8E tension modulation is a Membrane-only physics path.
+    /// Phase 8E tension modulation: Membrane, and since T4.24 (MB-235) the
+    /// Plate and NoiseBody gong glide (energyGlideDepth).
     [[nodiscard]] bool isTensionActive() const noexcept
     {
         return tensionAmtEffective_ > 1e-6f
-            && bodyBank_.getCurrentType() == BodyModelType::Membrane;
+            && energyGlideDepth(bodyBank_.getCurrentType()) > 0.0f;
     }
 
     /// Wire coupling drives the same modal-energy follower as tension, but
@@ -3767,6 +3827,7 @@ private:
         float modeScatter = 0.0f, b1 = 0.0f, b3 = 0.0f;
         float kettle = 0.0f;  // T4.7: the radiation term changes the decay
         float noiseCloud = 0.0f;  // T4.11: NoiseBody's mode set
+        float headCoupling = 0.0f;  // T4.20: the Membrane's head pairs
         // Fix D: excitation-shaping params that change the probed strike peak.
         float clickMix = 0.0f, clickContact = 0.0f, clickBright = 0.0f;
         float noiseBurstContact = 0.0f;
@@ -3890,6 +3951,8 @@ private:
     float kettle_      = 0.0f;
     // Fix plan T4.11: NoiseBody mode cloud (>= 0.5 = Dense).
     float noiseCloud_  = 0.0f;
+    // Fix plan T4.20: Membrane head-pair coupling (0 = no pair).
+    float headCoupling_ = 0.0f;
 
     // Phase 8D: head <-> shell coupling.
     float couplingStrength_   = 0.0f;

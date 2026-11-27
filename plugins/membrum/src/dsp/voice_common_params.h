@@ -64,6 +64,10 @@ struct VoiceCommonParams
     // else Sparse (the 1500 Hz law); NoiseBodyMapper only.
     float noiseCloud           = 0.0f;
 
+    // Fix plan T4.20: Head Coupling [0, 1], the Membrane's two-mass head pairs
+    // (MembraneMapper, applyHeadPairs). 0 = none.
+    float headCoupling         = 0.0f;
+
     // Phase 8D: secondary-body mapping parameters.
     float secondarySize        = 0.5f;
     float secondaryMaterial    = 0.4f;

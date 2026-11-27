@@ -49,7 +49,8 @@ constexpr int kVersion           = 7;  // T1.22: version 6, 59-slot sound array;
                                        // T4.7: slot 59 Kettle appended (same version 6, 60 slots)
                                        // T4.36: version 7, slot 60 Body Trim appended (61 slots)
                                        // T4.11: slot 61 Noise Cloud appended (same version 7, 62 slots)
-constexpr int kSoundSlotsPerPad  = 62;
+                                       // T4.20: slot 62 Head Coupling appended (same version 7, 63 slots)
+constexpr int kSoundSlotsPerPad  = 63;
 
 // kProcessorUID(0x4D656D62, 0x72756D50, 0x726F6331, 0x00000136)
 const char kClassIdAscii[33] = "4D656D6272756D50726F633100000136";
@@ -306,7 +307,7 @@ void writePadToBuffer(std::vector<std::uint8_t>& buf, const Pad& p) {
     writeI32(buf, p.exciterType);
     writeI32(buf, p.bodyModel);
 
-    // 62 x float64 -- layout matches PadSnapshot::sound.
+    // 63 x float64 -- layout matches PadSnapshot::sound.
     const double sound[kSoundSlotsPerPad] = {
         // [0..27] Phase 1-6 contiguous block.
         p.material, p.size, p.decay, p.strikePosition, p.level,
@@ -358,6 +359,8 @@ void writePadToBuffer(std::vector<std::uint8_t>& buf, const Pad& p) {
         static_cast<double>(Membrum::bodyTrimNormFromDb(static_cast<float>(p.bodyTrimDb))),
         // [61] fix plan T4.11: Noise Cloud (NoiseBody mode cloud).
         p.noiseCloud,
+        // [62] fix plan T4.20: Head Coupling (Membrane head pairs).
+        p.headCoupling,
     };
     for (double v : sound)
         writeF64(buf, v);
@@ -3827,9 +3830,9 @@ Kit modularWestCoastKit() {
     pads[10].noiseLayerDecay = 0.48;
 
     // Toms (inharmonic plates). decaySkew 0.40 (FIX: was neutral 0.50 — applies
-    // the real M-5 per-mode tilt the plan claimed). tensionMod 0.45 is INERT on
-    // Plate (Membrane-only); the kerthump comes from the pitch env. Pan sweeps
-    // L->R across the row.
+    // the real M-5 per-mode tilt the plan claimed). tensionMod 0.45 drives the
+    // Plate's downward gong glide (fix plan T4.24, MB-235; it was inert before);
+    // the kerthump comes from the pitch env. Pan sweeps L->R across the row.
     const int    tomPads[] = {5, 7, 9, 11, 12, 14};
     const double tomPan[]  = {0.30, 0.38, 0.46, 0.54, 0.62, 0.70};
     for (int i = 0; i < 6; ++i) {
@@ -6338,7 +6341,7 @@ Kit droneSustainKit() {
             pads[p].tsFilterEnvRelease = 0.65;
             pads[p].modeScatter = 0.40;
             pads[p].airLoading = 0.0;
-            pads[p].tensionModAmt = 0.0; // no-op on Plate/Shell (removed)
+            pads[p].tensionModAmt = 0.0; // no glide (a Plate glides when > 0, T4.24)
             pads[p].couplingStrength = 0.30; pads[p].secondaryEnabled = 0.0;
             pads[p].noiseLayerMix = 0.30; pads[p].noiseLayerColor = 0.70; // White
             pads[p].noiseLayerCutoff = 0.55; pads[p].noiseLayerDecay = 0.85;

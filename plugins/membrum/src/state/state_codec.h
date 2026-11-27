@@ -9,7 +9,7 @@
 // helpers to eliminate the previous 4-6x duplication of the pad-sound-
 // parameter serialisation block.
 //
-// Current version: 7 (kBlobVersion). PadSnapshot::sound carries 62 slots.
+// Current version: 7 (kBlobVersion). PadSnapshot::sound carries 63 slots.
 // Released builds wrote 1 (v0.9.0, v0.9.1; 52 slots), 2 (v0.10.1, v0.10.2;
 // 56 slots) and 5 (v0.12.0 - v0.12.5; 59 slots); development builds wrote 6
 // (60 slots) before the strike ceiling. All four are read and mapped into the
@@ -65,7 +65,8 @@ struct PadSnapshot
     // index 59       -> offset 66     (kettle)                [fix plan T4.7]
     // index 60       -> offset 67     (bodyTrim)              [fix plan T4.36]
     // index 61       -> offset 68     (noiseCloud)            [fix plan T4.11]
-    std::array<double, 62> sound{};
+    // index 62       -> offset 69     (headCoupling)          [fix plan T4.20]
+    std::array<double, 63> sound{};
 
     std::uint8_t chokeGroup{0};       ///< Authoritative (uint8) on load.
     std::uint8_t outputBus{0};        ///< Authoritative (uint8) on load.
@@ -111,7 +112,7 @@ struct PadPresetSnapshot
 {
     ExciterType   exciterType{};
     BodyModelType bodyModel{};
-    std::array<double, 62> sound{}; ///< Same layout as PadSnapshot::sound (M-9: index 56 = pan; index 57 = noiseLayerGain; index 58 = wireCoupling; index 59 = kettle; index 60 = bodyTrim; index 61 = noiseCloud). Indices 28-29 (chokeGroup/outputBus float64) and index 51 (kit-level enabled flag) are written but ignored on load -- per-pad presets must not carry routing or per-pad-mute data.
+    std::array<double, 63> sound{}; ///< Same layout as PadSnapshot::sound (M-9: index 56 = pan; index 57 = noiseLayerGain; index 58 = wireCoupling; index 59 = kettle; index 60 = bodyTrim; index 61 = noiseCloud; index 62 = headCoupling). Indices 28-29 (chokeGroup/outputBus float64) and index 51 (kit-level enabled flag) are written but ignored on load -- per-pad presets must not carry routing or per-pad-mute data.
     /// Read only (never written): saved before the strike ceiling, so the
     /// Body Trim still has to be migrated (KitSnapshot::savedBeforeCeiling).
     bool savedBeforeCeiling{false};
@@ -159,16 +160,21 @@ struct PadPresetSnapshot
 //      No release wrote version 7 (git ls-remote: the newest tag,
 //      membrum/v0.12.5, writes 5), so the version stays; every older blob
 //      loads it as 0, Sparse, the 1500 Hz law it played.
+//      Fix plan T4.20 (MB-231) appended slot 62 (Head Coupling, the
+//      Membrane's two-mass head pairs) the same way: 63 slots. Version 7 is
+//      still unreleased (newest tag membrum/v0.12.5, 2026-11-27); every older
+//      blob loads it as 0, no head pair, the head it played.
 // ============================================================================
 
 constexpr Steinberg::int32 kBlobVersion    = 7;
 constexpr Steinberg::int32 kPadBlobVersion = 7;
 
-/// Sound-slot indices of the two version-7 fields (PadSnapshot::sound). Body
-/// Trim is no longer the last slot since T4.11 appended Noise Cloud, so code
-/// that writes a migrated trim names its slot.
+/// Sound-slot indices of the version-7 fields (PadSnapshot::sound). Body Trim
+/// is no longer the last slot since T4.11 appended Noise Cloud (and T4.20
+/// Head Coupling), so code that writes a migrated trim names its slot.
 constexpr std::size_t kBodyTrimSoundSlot  = 60;
 constexpr std::size_t kNoiseCloudSoundSlot = 61;
+constexpr std::size_t kHeadCouplingSoundSlot = 62;
 
 // ============================================================================
 // Blob codec -- one format for full kit/state.
@@ -179,7 +185,7 @@ constexpr std::size_t kNoiseCloudSoundSlot = 61;
 //   Per pad (32 times):
 //     [int32 exciterType]
 //     [int32 bodyModel]
-//     [62 x float64 sound (see PadSnapshot); 52 in version 1, 56 in 2, 59 in 5,
+//     [63 x float64 sound (see PadSnapshot); 52 in version 1, 56 in 2, 59 in 5,
 //      60 in 6]
 //     [uint8 chokeGroup]
 //     [uint8 outputBus]
@@ -212,8 +218,8 @@ Steinberg::tresult readKitBlob(Steinberg::IBStream* stream,
 //   [int32 version == kPadBlobVersion; 1, 2, 5 or 6 on read]
 //   [int32 exciterType]
 //   [int32 bodyModel]
-//   [62 x float64 sound; 51 in version 1, 56 in 2, 59 in 5, 60 in 6]
-// Total: 508 bytes (12 + 8 x the slot count in older versions). A rejected
+//   [63 x float64 sound; 51 in version 1, 56 in 2, 59 in 5, 60 in 6]
+// Total: 516 bytes (12 + 8 x the slot count in older versions). A rejected
 // or short blob leaves `pad` as it was.
 // ============================================================================
 

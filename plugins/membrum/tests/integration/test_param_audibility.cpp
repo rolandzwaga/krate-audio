@@ -40,9 +40,9 @@ constexpr double kSR = 48000.0;
 constexpr int kBS = 256;
 constexpr float kVel100 = 100.0f / 127.0f;
 
-// Per-pad offsets swept: 0 .. kPadActiveParamCountV15 - 1 (STATE-COMPAT tasks
+// Per-pad offsets swept: 0 .. kPadActiveParamCountV16 - 1 (STATE-COMPAT tasks
 // append offsets; a new offset needs a name here and a context only if it needs one).
-constexpr int kNumPadOffsets = static_cast<int>(Membrum::kPadActiveParamCountV15);
+constexpr int kNumPadOffsets = static_cast<int>(Membrum::kPadActiveParamCountV16);
 
 const char* const kOffsetNames[kNumPadOffsets] = {
     "exciterType", "bodyModel", "material", "size", "decay", "strikePosition", "level", "tsFilterType",
@@ -55,7 +55,7 @@ const char* const kOffsetNames[kNumPadOffsets] = {
     "noiseLayerColor", "clickLayerMix", "clickLayerContactMs", "clickLayerBrightness", "bodyDampingB1", "bodyDampingB3",
     "airLoading", "modeScatter", "couplingStrength", "secondaryEnabled", "secondarySize", "secondaryMaterial",
     "tensionModAmt", "enabled", "tsPitchEnvKneeEnabled", "tsPitchEnvMidPitch", "tsPitchEnvMidFraction",
-    "tsPitchEnvCurve2", "pan", "wireCoupling", "kettle", "bodyTrim", "noiseCloud"};
+    "tsPitchEnvCurve2", "pan", "wireCoupling", "kettle", "bodyTrim", "noiseCloud", "headCoupling"};
 
 // A parameter the user ruled "relabel / document" in T5.1-T5.5 instead of making
 // it audible goes here with the ruling's commit hash; exempt from rule (b) only.
@@ -219,10 +219,12 @@ Ctx contextFor(int key, int baseNote)
         c.desc = "LP cutoff 0.3, env amount +1, env decay 0.4, note-off 500 ms";
         break;
     case kPadTSFilterEnvRelease:
-        c.pad = {{kPadTSFilterType, 0.0}, {kPadTSFilterCutoff, 0.3}, {kPadTSFilterEnvAmount, 1.0}, {kPadTSFilterEnvDecay, 0.4},
-                 {kPadTSFilterEnvSustain, 0.6}};
+        // Friction exciter (T4.37): since FR-114 (T2.9) a MIDI note-off reaches the
+        // filter envelope only on a sustaining exciter (Friction, Feedback).
+        c.pad = {{kPadExciterType, 3.0 * exNorm}, {kPadTSFilterType, 0.0}, {kPadTSFilterCutoff, 0.3},
+                 {kPadTSFilterEnvAmount, 1.0}, {kPadTSFilterEnvDecay, 0.4}, {kPadTSFilterEnvSustain, 0.6}};
         c.noteOffAt = static_cast<int>(kSR * 0.1);
-        c.desc = "LP cutoff 0.3, env amount +1, sustain 0.6, note-off 100 ms";
+        c.desc = "Friction exciter, LP cutoff 0.3, env amount +1, sustain 0.6, note-off 100 ms";
         break;
     case kPadTSPitchEnvStart:
         c.pad = {{kPadTSPitchEnvTime, 0.3}, {kPadTSPitchEnvEnd, 0.3}};
@@ -332,6 +334,7 @@ Ctx contextFor(int key, int baseNote)
         c.desc = "velocity 127, decay 0.8";
         break;
     case kPadTensionModAmt:
+    case kPadHeadCoupling:  // fix plan T4.20: the Membrane's head pairs
         c.pad = {{kPadBodyModel, 0.0}};
         c.desc = "Membrane body forced";
         break;
@@ -725,9 +728,9 @@ void runParam(int key)
         CHECK(worstJump <= 12.0);
     // (d) MB-266: a tone-shaper filter parameter is audible on EACH base pad, so one pad
     // cannot carry a dead filter. The release segment (offset 20) gets (a)-(c) only:
-    // since FR-114 (T2.9, 188f3e6a) a MIDI note-off does not reach the filter envelope,
-    // so case 20 fails rule (b) on every pad until T4.37 releases it on a sustaining
-    // exciter's note-off (user ruling 2026-11-26, third stop).
+    // since FR-114 (T2.9, 188f3e6a) a MIDI note-off reaches the filter envelope only on
+    // a sustaining exciter (T4.37, user ruling 2026-11-26, third stop), so its context
+    // plays the Friction exciter.
     if (isFilterOffset(key))
         for (std::size_t i = 0; i < res.size(); ++i)
         {
@@ -803,5 +806,5 @@ MB_PARAM_CASE(42) MB_PARAM_CASE(43) MB_PARAM_CASE(44) MB_PARAM_CASE(45) MB_PARAM
 MB_PARAM_CASE(48) MB_PARAM_CASE(49) MB_PARAM_CASE(50) MB_PARAM_CASE(51) MB_PARAM_CASE(52) MB_PARAM_CASE(53)
 MB_PARAM_CASE(54) MB_PARAM_CASE(55) MB_PARAM_CASE(56) MB_PARAM_CASE(57) MB_PARAM_CASE(58) MB_PARAM_CASE(59)
 MB_PARAM_CASE(60) MB_PARAM_CASE(61) MB_PARAM_CASE(62) MB_PARAM_CASE(63) MB_PARAM_CASE(64) MB_PARAM_CASE(65)
-MB_PARAM_CASE(66) MB_PARAM_CASE(67) MB_PARAM_CASE(68)
+MB_PARAM_CASE(66) MB_PARAM_CASE(67) MB_PARAM_CASE(68) MB_PARAM_CASE(69)
 MB_PARAM_CASE(270) MB_PARAM_CASE(271) MB_PARAM_CASE(272) MB_PARAM_CASE(273) MB_PARAM_CASE(320)

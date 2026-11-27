@@ -255,11 +255,13 @@ TEST_CASE("padOffsetFromParamId rejects reserved offsets", "[pad_config]")
     CHECK(padOffsetFromParamId(kPadBaseId + 65) == 65);
     // Fix plan T4.7: offset 66 (Kettle) is active. Fix plan T4.36: offset 67
     // (Body Trim) is active. Fix plan T4.11: offset 68 (Noise Cloud) is
-    // active; reserved range is 69..127.
+    // active. Fix plan T4.20: offset 69 (Head Coupling) is active; reserved
+    // range is 70..127.
     CHECK(padOffsetFromParamId(kPadBaseId + 66) == 66);
     CHECK(padOffsetFromParamId(kPadBaseId + 67) == 67);
     CHECK(padOffsetFromParamId(kPadBaseId + 68) == 68);
-    CHECK(padOffsetFromParamId(kPadBaseId + 69) == -1);  // first reserved offset
+    CHECK(padOffsetFromParamId(kPadBaseId + 69) == 69);
+    CHECK(padOffsetFromParamId(kPadBaseId + 70) == -1);  // first reserved offset
     CHECK(padOffsetFromParamId(kPadBaseId + 127) == -1); // last reserved offset
 }
 

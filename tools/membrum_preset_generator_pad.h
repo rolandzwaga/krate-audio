@@ -168,6 +168,10 @@ struct Pad {
     // law), 1 = Dense (the 250 Hz law). Set per kit by kDenseNoiseCloudPads
     // (generator main). Serialized at sound[61].
     double noiseCloud          = authoredDefault(kPadDefaults.noiseCloud);
+    // Fix plan T4.20 (MB-231): Head Coupling, the Membrane's two-mass head
+    // pairs; 0 on every factory pad (user ruling 2026-11-27, Q2 (ii)).
+    // Serialized at sound[62].
+    double headCoupling        = authoredDefault(kPadDefaults.headCoupling);
     // Phase 7 attack click transient (raised-cosine filtered-noise burst).
     double clickLayerMix        = authoredDefault(kPadDefaults.clickLayerMix);
     double clickLayerContactMs  = authoredDefault(kPadDefaults.clickLayerContactMs);

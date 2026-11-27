@@ -57,6 +57,8 @@ static constexpr auto kSubCategories = "Instrument|Drum";
 // Fix plan T4.11 appended the per-pad Noise Cloud slot (61 -> 62) to the
 // unreleased version-7 layout (no release wrote 7); older states load it as
 // Sparse, the cloud they played.
+// Fix plan T4.20 appended the per-pad Head Coupling slot (62 -> 63) the same
+// way; older states load it as 0, no head pair.
 constexpr Steinberg::int32 kCurrentStateVersion = 7;
 
 // Number of new globals introduced by Phase 6 (kUiModeId, kOutputBusId).
@@ -242,6 +244,14 @@ enum ParameterIds : Steinberg::Vst::ParamID
     kMacroBodySizeId              = 333,
     kMacroPunchId                 = 334,
     kMacroComplexityId            = 335,
+
+    // ====== Fix plan T4.20: Head Coupling ======
+    // Selected-pad proxy for kPadHeadCoupling (per-pad offset 69).
+    // RangeParameter [0, 1], default 0 (no head pair). The Membrane's
+    // two-mass (0,1) and (1,1) head pairs; the editor dims it for every
+    // other body. 336: the first free ID after kNoiseCloudId (329); 330-335
+    // are the macro proxies.
+    kHeadCouplingId               = 336,
 };
 
 // Compile-time collision guard: Phase 1 IDs (100-104) must not overlap Phase 2
@@ -336,6 +346,11 @@ static_assert(kBodyTrimId < kCouplingAmountId && kBodyTrimId < kPadBaseId,
 // Noise Cloud collision guard (fix plan T4.11): same block as Kettle.
 static_assert(kNoiseCloudId < kCouplingAmountId && kNoiseCloudId < kPadBaseId,
               "Noise Cloud proxy ID must not collide with the macro proxies or the per-pad range");
+
+// Head Coupling collision guard (fix plan T4.20): after the macro proxies,
+// below the per-pad base.
+static_assert(kHeadCouplingId > kMacroComplexityId && kHeadCouplingId < kPadBaseId,
+              "Head Coupling proxy ID must not collide with the macro proxies or the per-pad range");
 
 // Macro / Coupling Amount proxy collision guard: IDs 330..335 sit below the
 // per-pad base.
