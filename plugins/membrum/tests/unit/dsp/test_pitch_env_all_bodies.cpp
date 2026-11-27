@@ -355,3 +355,67 @@ TEST_CASE("Default-off: no pitch env leaves the modal fundamental static",
     using Catch::Matchers::WithinRel;
     CHECK_THAT(f1, WithinRel(f0, 1e-3f));
 }
+
+// Fix plan T4.43: on a Membrane the pitch envelope's excursion from End
+// follows the strike energy relative to a full-velocity strike, E = v^2 (the
+// striker's kinetic energy 1/2 m v^2 at a fixed mass; the quasistatic tension
+// rise is linear in that energy: Marogna, Avanzini & Bank, DAFx-10, eq. 20).
+// The modal fundamental is pitch x a fixed mode ratio, so the seeded start
+// mode frequency sits at End + E (Start - End) on it too. The expected depths
+// are typed from E = v^2: 0.25 at v = 0.5, (30/127)^2 = 0.0558 at v = 30/127.
+// Full velocity, a sustained drive (Friction) and a voice reused after a soft
+// note keep the configured envelope.
+TEST_CASE("T4.43: a softer strike starts a Membrane's pitch envelope nearer its end (depth v^2)",
+          "[membrum][pitch_env][velocity]")
+{
+    auto startAndEnd = [](DrumVoice& v, float velocity) {
+        v.noteOn(velocity);
+        const float start = v.bodyBank().getSharedBank().getLiveModeFrequency(0);
+        (void)render(v, 4000);  // past the 60 ms sweep
+        const float end = v.bodyBank().getSharedBank().getLiveModeFrequency(0);
+        return std::array<float, 2>{start, end};
+    };
+    auto makeVoice = [](Membrum::ExciterType exciter) {
+        auto v = std::make_unique<DrumVoice>();
+        v->prepare(kSampleRate);
+        v->setExciterType(exciter);
+        v->setBodyModel(BodyModelType::Membrane);
+        v->setSize(0.5f);
+        v->setMaterial(0.5f);
+        v->toneShaper().setPitchEnvStartHz(800.0f);
+        v->toneShaper().setPitchEnvEndHz(100.0f);
+        v->toneShaper().setPitchEnvTimeMs(60.0f);
+        return v;
+    };
+    auto depthAt = [&](Membrum::ExciterType exciter, float velocity) {
+        auto full = makeVoice(exciter);
+        const auto f1 = startAndEnd(*full, 1.0f);
+        auto soft = makeVoice(exciter);
+        const auto fv = startAndEnd(*soft, velocity);
+        INFO("v " << velocity << ": start " << fv[0] << " Hz, end " << fv[1] << " Hz; v 1: start "
+                  << f1[0] << " Hz, end " << f1[1] << " Hz");
+        REQUIRE(f1[0] > 2.0f * f1[1]);
+        CHECK(fv[1] == f1[1]);  // both settle on End
+        return (fv[0] - f1[1]) / (f1[0] - f1[1]);
+    };
+
+    using Catch::Matchers::WithinAbs;
+    CHECK_THAT(depthAt(Membrum::ExciterType::Mallet, 0.5f), WithinAbs(0.25, 1e-3));
+    CHECK_THAT(depthAt(Membrum::ExciterType::Impulse, 0.5f), WithinAbs(0.25, 1e-3));
+    CHECK_THAT(depthAt(Membrum::ExciterType::Mallet, 30.0f / 127.0f), WithinAbs(0.0558, 1e-3));
+    CHECK_THAT(depthAt(Membrum::ExciterType::Friction, 0.5f), WithinAbs(1.0, 1e-6));
+
+    // A soft note does not leave its depth on the voice: the next
+    // full-velocity note sweeps exactly as on a fresh voice.
+    auto fresh = makeVoice(Membrum::ExciterType::Mallet);
+    fresh->noteOn(1.0f);
+    const float freshStart = fresh->bodyBank().getSharedBank().getLiveModeFrequency(0);
+    (void)render(*fresh, 1000);
+    const float freshMid = fresh->bodyBank().getSharedBank().getLiveModeFrequency(0);
+    auto reused = makeVoice(Membrum::ExciterType::Mallet);
+    (void)startAndEnd(*reused, 0.3f);
+    reused->noteOn(1.0f);
+    CHECK(reused->bodyBank().getSharedBank().getLiveModeFrequency(0) == freshStart);
+    (void)render(*reused, 1000);
+    CHECK(reused->bodyBank().getSharedBank().getLiveModeFrequency(0) == freshMid);
+}

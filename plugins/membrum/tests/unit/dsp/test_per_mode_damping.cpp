@@ -862,9 +862,20 @@ TEST_CASE("Phase 8E: equally loud strikes glide equally, and glide scales with s
             const Membrum::PadConfig cfg = kit[static_cast<std::size_t>(pad)];
             REQUIRE(cfg.bodyModel == Membrum::BodyModelType::Membrane);
             REQUIRE(cfg.tensionModAmt > 0.0f);
+            // Fix plan T4.43: read with the pad's pitch envelope off (the
+            // 2026-11-25 ruling's precedent for the Kick's fundamental in
+            // test_strike_velocity_law.cpp). The envelope's depth now follows
+            // the strike energy too, so a half-velocity Kick starts its sweep
+            // at 50 + 0.25 x 110 Hz instead of 160 Hz, where the strike puts
+            // more energy into the head than at the full-velocity start the
+            // tension reference is measured at: with the envelope on, the
+            // Kick read 0.43-0.49 over hits 0..7 (0.19-0.20 off). This case
+            // pins the tension law's energy scaling; the envelope's own
+            // velocity depth is pinned in test_pitch_env_all_bodies.cpp.
             const auto configure = [&cfg](DrumVoice& v, bool knobOff) {
                 v.prepare(kSr, 0u);
                 Membrum::PadConfig c = cfg;
+                c.tsPitchEnvTime = 0.0f;
                 if (knobOff)
                     c.tensionModAmt = 0.0f;
                 Membrum::applyPadConfigToVoice(v, c);

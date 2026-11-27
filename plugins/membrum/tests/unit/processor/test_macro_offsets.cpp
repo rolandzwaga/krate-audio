@@ -479,21 +479,29 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // 0.0030), total variation -0.06 %, checkpoints by up to 6e-5; the snare: rms
 // -0.02 %, peak +0.05 % (0.20998 -> 0.21009), total variation +0.07 % (worst
 // metric error 0.0007), checkpoints by up to 7e-5.
+// Re-captured after fix plan T4.43: on a Membrane the pitch envelope's
+// excursion from End follows the strike energy v^2, so at this fixture's
+// velocity 0.8 the kick starts its sweep 0.64 of the way from End to Start,
+// where its strike rings the head harder than at the full start. The kick:
+// rms +2.7 % (0.02694 -> 0.02768), peak +18.3 % (+1.46 dB, 0.16534 ->
+// 0.19554, worst metric error 0.183), mean |x| +1.9 %, total variation
+// +5.4 %, checkpoints by up to 0.047 (the sweep's phase); the snare (no
+// pitch envelope) is bit-identical.
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
-    fp.rms = 0.026940574;
-    fp.peak = 0.165337756;
-    fp.meanAbs = 0.0143232367;
-    fp.totalVariation = 5.46077242;
-    fp.checkpoints = {-2.03314116e-10f, -0.0128910299f, -0.0981619209f, 0.0884439498f,
-                      -0.0579840541f, 0.0266061742f, -0.00160378416f, -0.0182113498f,
-                      0.0263139792f, -0.0284516085f, 0.0245621521f, -0.0180466902f,
-                      0.0106516443f, -0.00373117928f, -0.00158044905f, 0.00510146469f,
-                      -0.00671943091f, 0.00680098636f, -0.00576812495f, 0.00411015889f,
-                      -0.00226977561f, 0.000582107808f, 0.000730220811f, -0.00157096225f,
-                      0.00194057857f, -0.00191333098f, 0.00160297193f, -0.00113499723f,
-                      0.000624175533f, -0.000159837669f, -0.000200421098f, 0.000430843153f};
+    fp.rms = 0.0276773813;
+    fp.peak = 0.195540026;
+    fp.meanAbs = 0.0145994941;
+    fp.totalVariation = 5.75447438;
+    fp.checkpoints = {-2.03314116e-10f, -0.0596038736f, -0.0812731087f, 0.0900206268f,
+                      -0.066437453f, 0.0507864319f, -0.0194067471f, -0.00154605054f,
+                      0.0152733009f, -0.0231418423f, 0.0233535748f, -0.0202811398f,
+                      0.014524024f, -0.00821709167f, 0.00251631904f, 0.00193321204f,
+                      -0.00472104317f, 0.0059615816f, -0.00587957865f, 0.00488959439f,
+                      -0.00340073649f, 0.00178933528f, -0.000341663952f, -0.000764678116f,
+                      0.00145240873f, -0.00173228316f, 0.001673455f, -0.00137831608f,
+                      0.000956703385f, -0.000507354038f, 0.000105921921f, 0.000200189796f};
     return fp;
 }
 

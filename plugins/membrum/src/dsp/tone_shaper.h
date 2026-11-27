@@ -361,6 +361,10 @@ public:
         }
     }
 
+    /// Fix plan T4.43: this note's pitch-envelope depth in [0, 1]
+    /// (PitchSegmentEnvelope::setDepth); noteOn() resets it to 1.
+    void setPitchEnvDepth(float depth) noexcept { pitchEnv_.setDepth(depth); }
+
     void noteOff() noexcept
     {
         filterEnv_.gate(false);

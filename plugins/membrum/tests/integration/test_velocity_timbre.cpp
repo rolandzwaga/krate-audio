@@ -203,9 +203,9 @@ void checkKit(int kitIndex)
 
 // Instrument-level bar (user ruling 2026-11-26): direction, ratio > 1.0. The 2x value of SC-005 / FR-016
 // holds only at exciter level (unit/exciters/test_velocity_mapping.cpp); each reading is printed against 2x.
-// Known-red row, owned by T4.43 (user ruling 2026-11-27, T4.38 QB): Mallet/Membrane with the pitch
-// envelope (the soft Hertz contact barely excites the envelope's 501 Hz start). The vel 127 peak is the
-// 8-hit mean (meanPeakDb).
+// Mallet/Membrane with the pitch envelope read 0.339 until T4.43 (the soft Hertz contact barely excited the
+// envelope's 501 Hz start); the envelope's depth now follows the strike energy (v^2), 1.774 on hit 0 (1.745
+// to 1.880 over hits 0..7). The vel 127 peak is the 8-hit mean (meanPeakDb).
 TEST_CASE("Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 through the processor",
           "[membrum][processor][velocity][sc005]")
 {

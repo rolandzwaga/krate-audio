@@ -118,11 +118,15 @@ TEST_CASE("808Kick: PitchEnv Start=160 End=50 Time=20 ms gives ~50 Hz at t=20 ms
     voice.noteOn(100.0f / 127.0f);
 
     // MB-240: the start of the sweep must sound too: the bank's RUNNING mode 0
-    // sits at (at least 0.85 x) the 160 Hz start the moment noteOn returns.
+    // sits at (at least 0.85 x) this note's start the moment noteOn returns.
+    // Fix plan T4.43: on a Membrane the envelope's excursion from End follows
+    // the strike energy v^2, so a velocity-100 note starts at
+    // 50 + (100/127)^2 x 110 = 118.2 Hz (160 Hz at full velocity).
+    constexpr float kNoteStartHz = 118.2f;
     const float startHz =
         voice.getBodyBankForTest().getSharedBank().getLiveModeFrequency(0);
-    INFO("live mode-0 after noteOn: " << startHz << " Hz (expected >= 136 Hz)");
-    CHECK(startHz >= 0.85f * 160.0f);
+    INFO("live mode-0 after noteOn: " << startHz << " Hz (expected >= " << 0.85f * kNoteStartHz << " Hz)");
+    CHECK(startHz >= 0.85f * kNoteStartHz);
 
     // Render 200 ms to get a good post-sweep analysis window, through the
     // per-sample process() path and through processBlock at host block sizes

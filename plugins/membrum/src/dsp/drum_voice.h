@@ -1081,6 +1081,43 @@ public:
         // applied the deferred type swap).
         const float strikeLevel = measuredStrikeLevel >= 0.0f ? measuredStrikeLevel
                                                               : exciterBank_.strikeLevel(velocity);
+        // Fix plan T4.43 (follow-up of T4.38's second ruling, user standing
+        // ruling adopted 2026-11-27): on a Membrane the pitch envelope models
+        // the head's strike-raised tension relaxing, and the quasistatic
+        // tension rise is linear in the vibrational energy the strike puts in
+        // (Marogna, Avanzini & Bank, DAFx-10, eq. 20), as controlStep's
+        // tension modulation reads it. So the sweep's excursion from End
+        // follows the strike energy relative to a full-velocity strike: every
+        // envelope value is End + E x (configured value - End), a soft hit
+        // starts nearer the settled pitch, and time and curve are kept.
+        // E = v^2, the striker's kinetic energy (1/2 m v^2 at a fixed mass),
+        // the E_norm of a strike whose modal amplitude goes as v (see the
+        // tension depth below). Not the measured strike level squared: it is
+        // measured with the bank at the envelope's full start, where the soft
+        // Hertz contact hardly excites the head, and a soft note no longer
+        // plays there (with it, 808 Electronic Kit 48 at velocity 100 peaked
+        // 4.9 dB above velocity 127). Before, the soft hit read 2.9x brighter
+        // than the hard one (SC-005 Mallet / Membrane pitch-envelope row
+        // 0.339): its contact barely excited the 501 Hz start, so the click
+        // and noise layers set its spectrum. Full velocity keeps the
+        // configured envelope by a branch (bit-identical); so do the other
+        // bodies and the sustained drives (Friction, Feedback), which strike
+        // nothing. The strike-norm probes above measured at the full start, as
+        // VoicePool's StrikeNormTable does (velocity 1.0); the note re-seeds
+        // its start here, before any sample is rendered (the probes left the
+        // bank reset).
+        if (seedPitch && velocity < 1.0f
+            && bodyBank_.getCurrentType() == BodyModelType::Membrane
+            && exciterBank_.getCurrentType() != ExciterType::Friction
+            && exciterBank_.getCurrentType() != ExciterType::Feedback)
+        {
+            const float energy = std::max(velocity, 0.0f) * std::max(velocity, 0.0f);
+            toneShaper_.setPitchEnvDepth(energy);
+            const float endHz   = toneShaper_.getPitchEnvEndHz();
+            const float startHz = endHz + energy * (initialPitchHz - endHz);
+            retuneFundamental(startHz);
+            lastPushedPitchHz_ = startHz;
+        }
         noiseLayer_.trigger(strikeLevel);
         // Fix plan T4.33 (MB-281): a Clap on the NoiseBody plays the body's
         // noise wash at the clap's strike level too. Left at 1 under the

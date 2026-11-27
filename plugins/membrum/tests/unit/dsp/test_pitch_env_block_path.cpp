@@ -214,8 +214,12 @@ TEST_CASE("Pitch envelope sweep sounds on the block path at every host block siz
 
         // (b) Start pitch: the bank runs at the envelope's start frequency the
         // moment noteOn returns.
+        // Fix plan T4.43: the envelope's excursion from End follows the strike
+        // energy v^2, so this velocity-100 note starts at
+        // 50 + (100/127)^2 x 110 = 118.2 Hz (160 Hz at full velocity).
+        constexpr float kNoteStartHz = 118.2f;
         INFO("sr=" << rate.sr << " start live mode-0=" << ref8.startMode0 << " Hz");
-        CHECK(ref8.startMode0 >= 0.85f * 160.0f);
+        CHECK(ref8.startMode0 >= 0.85f * kNoteStartHz);
 
         double perSampleHz = 0.0;
         if (rate.sr == 44100.0)

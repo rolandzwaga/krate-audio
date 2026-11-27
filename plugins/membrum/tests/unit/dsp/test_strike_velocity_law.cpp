@@ -16,6 +16,10 @@
 // tension law), so a bin fixed at the note-on frequency falls off the moving
 // fundamental. The Goertzel then sits at the settled mode-0 frequency. The RMS
 // assertions stay on the unmodified pads.
+// The Low Floor Tom's fundamental is read the same way since fix plan T4.43:
+// its pitch envelope's depth follows the strike energy (v^2), so the note-on
+// frequency the bin was fixed at moves with velocity (83.7 Hz at v 0.75,
+// 87.2 Hz at v 1) and the bin read a different frequency per hit.
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -87,11 +91,11 @@ TEST_CASE("Strike velocity law: Impulse and Mallet pads get louder up to full ve
         int                  index;
         const char*          name;
         Membrum::ExciterType exciter;
-        bool                 fundamentalWithoutGlide; // ruling 2026-11-25 (Kick only)
+        bool                 fundamentalWithoutGlide; // ruling 2026-11-25; the tom since T4.43
     };
     const std::array<PadRef, 2> pads{{
         {0, "Kick (Impulse)", Membrum::ExciterType::Impulse, true},
-        {5, "Low Floor Tom (Mallet)", Membrum::ExciterType::Mallet, false},
+        {5, "Low Floor Tom (Mallet)", Membrum::ExciterType::Mallet, true},
     }};
     const std::array<float, 7> velocities{0.25f, 0.5f, 0.75f, 0.85f, 0.9f, 0.95f, 1.0f};
 
