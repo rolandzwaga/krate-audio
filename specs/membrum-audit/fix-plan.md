@@ -5671,6 +5671,24 @@ collect rule (rulings table, "every PRESET-IMPACT task"): the audible coupling i
 the kit table goes into the commit. A range that cannot satisfy both MB-169 and SC-002 still stops the task (a spec
 ruling).
 
+**Ruling (2026-11-27, pre-authorized: the user went to bed and said to take lane B's recommendations; run
+wf_e8e17a9f-015, evidence f:/tmp/membrum-fix-laneb/T5.2/, test patch t5.2-tests-with-diag.patch): option (A).**
+- What the run found: since T4.1 the Global Coupling law is `PadReceiverBank::setGlobalAmount`
+  (`pad_receivers.h`: kDriveGainDb 38 + (-46 + 20a) dB) -> air-path delay -> CouplingEnergyLimiter (-20 dBFS). Membrum
+  no longer includes `sympathetic_resonance.h`, so the anchors below are stale and there is no CROSS-PLUGIN work.
+- The plan's pair (tom 45 struck, f0 125.59 Hz; tom 47 unstruck, f0 158.11 Hz) reads -57.42 dB in the ±3 % band
+  around 158.11 Hz. Drive sweep: 50 dB -> -45.42, 60 -> -35.40, 66-80 -> about -31.4 (the SC-007 limiter). SC-002 is
+  red above about +5.2 dB of drive. Most of the coupling energy sits at the struck tom's own f0 (-30.91 dB): an
+  unstruck drum tuned a major third away is driven off resonance.
+- (A): the MB-169 case tunes pad 11 to pad 9's pitch, as SC-008 tunes its receiver; physically, an unstruck drum
+  answers strongly only where the spectra line up (Fletcher & Rossing section 18.10). HEAD reads -28.83 dB against
+  -30, so MB-169 is REFUTED. The range, SC-002 (5.2 dB spare), SC-007 and every kit stay unchanged. The reading must
+  clear the MARGIN rule's spread clause (8 or more takes); if it does not, stop.
+- MB-170: the onset case is green on HEAD (shift 72 samples = 1.5 ms at 48 kHz, ±1). Keep it. MB-259: do the
+  manual edits as written below.
+- Rejected: (B) +4 dB drive (SC-002 thin, louder coupling on every kit), (C) rewriting spec 140's SC-002 / SC-007,
+  (D) closing MB-169 as a design choice.
+
 Code anchors: `SympatheticResonance::setAmount` maps [0,1] to -46..-26 dB (`dsp/include/krate/dsp/systems/sympathetic_resonance.h:146-160`, a range calibrated for piano per Lehtonen 2007, `:148-149`). Consumers of that header: Membrum (`drum_voice.h`, `processor.h`, `voice_pool.h`, three coupling tests), Innexus (`processor.h` and its integration test) and `dsp/include/krate/dsp/effects/aether_reverb.h`. In Membrum, `kCouplingDelayId` maps to 0.5 + 1.5 x norm ms (`processor.cpp:425-431`), the delay line is prepared for 2 ms (`:1082`), and the chain runs mono -> delay -> engine -> `applyEnergyLimiter` (-20 dBFS, `processor.h:181-196`) -> L/R (`processor.cpp:693-708`). Spec 140 bounds the result from both sides. SC-002 asks for coupling "at least -40 dBFS below the kick's peak", which `test_coupling_integration.cpp:279-284` pins as a ceiling (coupling RMS < kick peak x 0.01). SC-007 is the -20 dBFS limiter. SC-008 is a 12 dB coincident/gap ratio (`specs/140-membrum-phase5-coupling/spec.md:268-275`). Manual: `MANUAL.md:433` (the delay row), `:437` (the limiter "to prevent runaway feedback"; there is no feedback path: the delay input at `:700` is taken before the return is added at `:705-706`), `:529` (the "big room" tip). T4.1 rewires this chain: re-read all of it first.
 
 1. **Failing test.** Extend `plugins/membrum/tests/unit/processor/test_coupling_integration.cpp` (use its `CouplingIntegrationFixture`).
