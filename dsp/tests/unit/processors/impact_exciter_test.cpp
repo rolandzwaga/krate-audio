@@ -2052,3 +2052,54 @@ TEST_CASE("ImpactExciter Hertz model: 100 rapid triggers stay under 4x single-st
                                << ", ratio " << overallPeak / singleStrikePeak);
     REQUIRE(overallPeak <= 4.0f * singleStrikePeak);
 }
+
+TEST_CASE("ImpactExciter contact-noise hardness is an opt-in of the Hertz model; Legacy is untouched (T4.38)",
+          "[processors][impact_exciter][hertz][T438]")
+{
+    using Krate::DSP::ImpactContactModel;
+    using Krate::DSP::ImpactExciter;
+    // The default: a full-velocity Membrum Impulse strike, hardness 0.8 plus FR-018's 0.1 x velocity.
+    CHECK(ImpactExciter::kDefaultContactNoiseHardness == Approx(0.9f).margin(1e-6f));
+
+    const auto block = [](ImpactContactModel model, float noiseHardness, bool set, float hardness,
+                          float velocity) {
+        ImpactExciter ex;
+        ex.prepare(kSampleRate, 42);
+        ex.setContactModel(model);
+        if (set)
+            ex.setContactNoiseHardness(noiseHardness);
+        return generateExciterBlock(ex, velocity, hardness, 0.3f, 0.0f, 0.0f, 0.0f, kBlockSize);
+    };
+
+    // (a) Legacy (Innexus): the setting is ignored, output bit-identical.
+    REQUIRE(block(ImpactContactModel::Legacy, 0.0f, true, 0.5f, 0.5f)
+            == block(ImpactContactModel::Legacy, 0.0f, false, 0.5f, 0.5f));
+    REQUIRE(block(ImpactContactModel::Legacy, 1.0f, true, 0.5f, 0.5f)
+            == block(ImpactContactModel::Legacy, 0.0f, false, 0.5f, 0.5f));
+
+    // (b) Hertz: the explicit default equals the untouched exciter.
+    REQUIRE(block(ImpactContactModel::Hertz, ImpactExciter::kDefaultContactNoiseHardness, true, 0.5f, 0.5f)
+            == block(ImpactContactModel::Hertz, 0.0f, false, 0.5f, 0.5f));
+
+    // (c) Hertz: the contact-noise hardness alone sets the noise level, at any hit hardness, as FR-011's
+    // lerp(0.25, 0.08, h) (typed from the spec). The noise is additive, so the difference of two settings is
+    // the noise part times the difference of their levels: hardness 0 (0.25) minus 1 (0.08) has 0.17, minus
+    // 0.5 (0.165) has 0.085, an energy ratio of 4 at both hit hardnesses.
+    const auto diffEnergy = [&](float hA, float hB, float hitHardness) {
+        const auto a = block(ImpactContactModel::Hertz, hA, true, hitHardness, 0.5f);
+        const auto b = block(ImpactContactModel::Hertz, hB, true, hitHardness, 0.5f);
+        double e = 0.0;
+        for (size_t i = 0; i < a.size(); ++i) {
+            const double d = static_cast<double>(a[i]) - static_cast<double>(b[i]);
+            e += d * d;
+        }
+        return e;
+    };
+    for (const float h : {0.3f, 0.8f}) {
+        const double eWide = diffEnergy(0.0f, 1.0f, h);
+        const double eHalf = diffEnergy(0.0f, 0.5f, h);
+        INFO("hit hardness " << h << ": difference energy 0 vs 1 " << eWide << ", 0 vs 0.5 " << eHalf);
+        REQUIRE(eHalf > 0.0);
+        CHECK(eWide / eHalf == Approx(4.0).epsilon(0.01));
+    }
+}

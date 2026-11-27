@@ -17,8 +17,12 @@
 //     about 7.1 ms (v 0.1), 5.0 ms (v 0.5) and 3.77 ms (v 1.0);
 //   - pulse area (the impulse delivered to the body's low modes) proportional
 //     to velocity (impulse = m v (1 + e), Johnson 1985 ch. 11);
-//   - Kellet pink contact noise, scaled with the pulse amplitude (a fraction
-//     of the contact force; v = 1 keeps its level).
+//   - Kellet pink contact noise, a fixed fraction of the pulse amplitude (a
+//     fraction of the contact force; v = 1 keeps its level): FR-011's level at
+//     the full-velocity effective hardness 0.9, the ImpactExciter default
+//     (fix plan T4.38, Q1: the hardness-driven level gave a soft hit up to
+//     5 dB more noise per unit of pulse and a small head's soft hit read
+//     brighter than the hard one).
 // ==============================================================================
 
 #include <krate/dsp/processors/impact_exciter.h>

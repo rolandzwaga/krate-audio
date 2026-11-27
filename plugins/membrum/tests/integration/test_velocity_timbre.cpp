@@ -52,6 +52,26 @@ Hit hitOf(const FactoryKit& kit, int note, float velocity)
     return {f.centroidHz, f.peakDb};
 }
 
+// The vel 127 peak of a configuration row is the mean of the dBFS peaks of 8 hits (hit numbers 0..7, each
+// seeds the hit's noise) (T4.38, user ruling 2026-11-27, Q6: the MARGIN rule's context; a single Clap hit
+// swings about 2.4 dB with its noise draw).
+constexpr int kPeakHits = 8;
+
+double meanPeakDb(const FactoryKit& kit, int note, float velocity)
+{
+    ProcessorRig rig(kSR, kBS);
+    double sum = 0.0;
+    for (int hit = 0; hit < kPeakHits; ++hit)
+    {
+        loadKitInto(rig, kit);
+        rig.proc->voicePoolForTest().setPadHitCountForTest(note - 36, static_cast<std::uint32_t>(hit));
+        const auto r = render(rig, {onAt(0, note, velocity)}, kRenderSamples);
+        const auto f = analyseHit(r.L, r.R, kSR, false, r.nonFinite, true);
+        sum += f.peakDb;
+    }
+    return sum / kPeakHits;
+}
+
 // The factory check reads the mean of 32 hits (T4.13's probe-8 method, widened): the pad's hit number is
 // set per hit (0..31, it seeds the hit's noise), the untruncated magnitude spectra of the hits are averaged
 // and the centroid is taken of the mean. One hit sits inside the per-hit spread (Ghost Bones 38 reads 0.885
@@ -120,7 +140,8 @@ std::vector<Config> sevenConfigs()
     using Membrum::ExciterType;
     std::vector<Config> c;
     // The two Impulse / Membrane rows set tsPitchEnvTime 0 (user ruling 2026-11-26, Q5 b): with the default
-    // pitch glide, size 0.2 and 0.85 read as one sound. Size 0.2 then reads 0.759 (inverted, T4.38).
+    // pitch glide, size 0.2 and 0.85 read as one sound. Size 0.2 then read 0.759 (inverted); T4.38 (fixed
+    // Hertz contact-noise fraction, click drive at the strike level) brings it above 1.
     c.push_back({"Impulse/Membrane size 0.2", [](Membrum::PadConfig& p) {
                      p.exciterType = ExciterType::Impulse;
                      p.bodyModel = BodyModelType::Membrane;
@@ -182,9 +203,9 @@ void checkKit(int kitIndex)
 
 // Instrument-level bar (user ruling 2026-11-26): direction, ratio > 1.0. The 2x value of SC-005 / FR-016
 // holds only at exciter level (unit/exciters/test_velocity_mapping.cpp); each reading is printed against 2x.
-// Known-red rows, owned by T4.38: Mallet/Membrane with pitch envelope and Clap/NoiseBody (inverted), and
-// Impulse/Membrane size 0.2 (pitch envelope off). Since T4.5 the Clap/NoiseBody row also fails its peak
-// assertion (vel 127 peak -7.07 dBFS against < -7.5; ruling 2026-11-27, T4.38).
+// Known-red row, owned by T4.43 (user ruling 2026-11-27, T4.38 QB): Mallet/Membrane with the pitch
+// envelope (the soft Hertz contact barely excites the envelope's 501 Hz start). The vel 127 peak is the
+// 8-hit mean (meanPeakDb).
 TEST_CASE("Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 through the processor",
           "[membrum][processor][velocity][sc005]")
 {
@@ -194,24 +215,25 @@ TEST_CASE("Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 throu
         REQUIRE(kit.ok);
         const Hit lo = hitOf(kit, 36, 30.0f / 127.0f);
         const Hit hi = hitOf(kit, 36, 1.0f);
+        const double hiPeakDb = meanPeakDb(kit, 36, 1.0f);
         REQUIRE(lo.centroidHz > 0.0);
         const double ratio = hi.centroidHz / lo.centroidHz;
-        std::printf("SC-005 processor | %s | centroid(vel 30) %.1f Hz | centroid(vel 127) %.1f Hz | ratio %.3f | 2x %s\n",
-                    cfg.name, lo.centroidHz, hi.centroidHz, ratio, ratio >= 2.0 ? "met" : "not met");
+        std::printf("SC-005 processor | %s | centroid(vel 30) %.1f Hz | centroid(vel 127) %.1f Hz | ratio %.3f | 2x %s"
+                    " | vel 127 peak hit 0 %.2f dBFS, %d-hit mean %.2f dBFS\n",
+                    cfg.name, lo.centroidHz, hi.centroidHz, ratio, ratio >= 2.0 ? "met" : "not met", hi.peakDb,
+                    kPeakHits, hiPeakDb);
         INFO(cfg.name << ": centroid(vel 30) " << lo.centroidHz << " Hz, centroid(vel 127) " << hi.centroidHz
                       << " Hz, ratio " << ratio << " (2x bar: " << (ratio >= 2.0 ? "met" : "not met")
-                      << "), vel 127 peak " << hi.peakDb << " dBFS");
+                      << "), vel 127 peak " << kPeakHits << "-hit mean " << hiPeakDb << " dBFS");
         CHECK(ratio > 1.0);
-        CHECK(hi.peakDb - (-7.0) < -0.5);
+        CHECK(hiPeakDb - (-7.0) < -0.5);
     }
 }
 
 // One case per factory kit, per-push. Known-red pads (kit data, owned by T5.14): World Metal 36 / 38,
-// Ghost Bones 38 / 42, Glass Bell Garden 36 / 38, Experimental FX Kit 38. Known-red since T4.5 (Mode Stretch
-// 1.0 neutral; ruling 2026-11-27, owned by T4.38's velocity-to-brightness law, falling back to T5.14 kit
-// data): note 42 of Acoustic Studio Kit 0.977, Jazz Brushes 0.889, Rock Big Room 0.882, Vintage Wood 0.884,
-// 808 Electronic Kit 0.964, 909 Drum Machine 0.916, LinnDrum CR-78 0.901, Trap Modern 0.919, and Cajon and
-// Frames 38 (Impulse/Plate) 0.976 on the 32-hit mean.
+// Ghost Bones 38 / 42, Glass Bell Garden 36 / 38, Experimental FX Kit 38. The note-42 hats of eight kits and
+// Cajon and Frames 38, red since T4.5, brighten with velocity since T4.38 (wash and NoiseBurst noise at the
+// measured strike level, Hertz contact noise a fixed fraction of the pulse).
 #define VELOCITY_TIMBRE_KIT_CASE(idx, kitName)                                                          \
     TEST_CASE("Velocity timbre: no pad of " kitName " gets darker when hit harder",                     \
               "[membrum][processor][velocity][factory]")                                                \

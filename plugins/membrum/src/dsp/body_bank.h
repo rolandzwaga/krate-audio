@@ -182,6 +182,13 @@ public:
         std::get<StringBody>(alternatives_).setNoteVelocity(velocity);
     }
 
+    // T4.38 (Q7): whether the String body's noteOn burst follows the bow's
+    // brightness (the Friction exciter). Set before configureForNoteOn.
+    void setStringBowBrightness(bool on) noexcept
+    {
+        std::get<StringBody>(alternatives_).setBowBrightness(on);
+    }
+
     // T2.23 (MB-025): this hit's noise seed for the String waveguide burst.
     // Set before configureForNoteOn; reaches the String body whatever body is
     // current (the deferred swap happens inside configureForNoteOn).

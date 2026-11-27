@@ -93,9 +93,13 @@ constexpr std::array<int, 3> kFinerGrid{13, 14, 61};
 // Priming cap (seconds) for the hits that bring every slot to a warm state.
 // Offset 50 (bodyDampingB1) at value 0 rings longest; T1.7 retires a voice
 // within 20 s, so this one parameter gets 20 s. Every other parameter keeps 10 s.
+// Fix plan T4.38 third ruling (QD, user 2026-11-27): the v100 priming hit now
+// retires after 22 s (the same context at v127, which T4.38 leaves unchanged,
+// also takes 22 s), so offset 50's cap is 30 s. Test context only; every
+// audibility bar is unchanged.
 constexpr int kBodyDampingB1Offset = 50;
 constexpr double kPrimeCapSeconds = 10.0;
-constexpr double kPrimeCapSecondsB1 = 20.0;
+constexpr double kPrimeCapSecondsB1 = 30.0;
 // The warm render primes with this many hits of the base note, so its scored hit
 // is the pad's hit number kPrimeHits (T2.23 seeds each hit's noise by it).
 constexpr int kPrimeHits = 4;

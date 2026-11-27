@@ -24,6 +24,7 @@
 // (MB-175, MB-221).
 // ==============================================================================
 
+#include "../exciters/friction_exciter.h"
 #include "../voice_common_params.h"
 #include "string_mapper.h"
 
@@ -80,6 +81,10 @@ struct StringBody
     /// [0, 1], before configureForNoteOn).
     float noteVelocity_ = 1.0f;
 
+    /// T4.38: whether the noteOn burst follows the bow's brightness
+    /// (setBowBrightness).
+    bool bowBrightness_ = false;
+
     /// Strike-normalisation gain on the body output (DrumVoice: kBodyHeadroom
     /// over the measured strike peak).
     float outputGain_ = 1.0f;
@@ -101,6 +106,25 @@ struct StringBody
     void setNoteVelocity(float velocity) noexcept
     {
         noteVelocity_ = std::clamp(velocity, 0.0f, 1.0f);
+    }
+
+    /// Fix plan T4.38 (Q7, user ruling 2026-11-27): on a bowed string
+    /// (DrumVoice sets this for the Friction exciter) the noteOn burst takes
+    /// the bow's velocity brightness: its lowpass sits at the bow's bandpass
+    /// centre (FrictionExciter::brightnessCutoffHz), capped at the burst's
+    /// own FR-014 cutoff. The burst is the String's whole audible
+    /// excitation (the bow drives the loop about 60 dB below it), so with a
+    /// fixed 5 kHz burst the bowed String read the same brightness at every
+    /// velocity (centroid ratio v127 / v30 1.000) and the bow's brightness
+    /// never reached the output. At velocity >= 0.843 the cap holds and the
+    /// burst is the plain one.
+    void setBowBrightness(bool on) noexcept { bowBrightness_ = on; }
+
+    /// The burst cutoff a noteOn at `velocity` uses on a bowed string.
+    [[nodiscard]] static float bowBurstLowpassHz(float velocity) noexcept
+    {
+        return std::min(FrictionExciter::brightnessCutoffHz(velocity),
+                        Krate::DSP::WaveguideString::kDefaultBurstLowpassHz);
     }
 
     void setNoteOnPitch(float pitchHz) noexcept
@@ -206,6 +230,10 @@ struct StringBody
         string_.setHighFrequencyDecay(r.hfDecayTime, Bodies::StringMapper::kHfRefHz);
         string_.setPickPosition(r.pickPosition);
 
+        // T4.38: a bowed string's burst follows the bow's brightness.
+        string_.setNoiseBurstLowpass(
+            bowBrightness_ ? bowBurstLowpassHz(noteVelocity_)
+                           : Krate::DSP::WaveguideString::kDefaultBurstLowpassHz);
         // Initialize delay lines and loop state at the start frequency, with
         // the noise burst at the note's velocity inside the loop headroom;
         // the exciter then drives the waveguide through processSample.

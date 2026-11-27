@@ -276,9 +276,32 @@ public:
     /// hold is the low end of the 20-50 ms range (user ruling 2026-11-24):
     /// 50 ms delayed the release of long tails, such as Orchestral pad 23,
     /// past their -80 dBFS window in test_kit_switch_infinite_ring.cpp.
+    /// Fix plan T4.38 (Q5, user ruling 2026-11-27): kAutoReleaseThreshold is
+    /// the threshold of a full-velocity hit; a softer hit's threshold scales
+    /// with its level against that hit (autoReleaseThresholdFor), so every
+    /// hit is released at the same depth below its own level. At -60 dBFS
+    /// absolute a soft hit (Mallet at velocity 30 peaks near -56 dBFS) was
+    /// released 30-110 ms into its tail and kept only the start of its
+    /// pitch sweep, so it read brighter than the hard hit.
     static constexpr float kAutoReleaseThreshold = 1.0e-3f;
     static constexpr float kAutoReleaseGraceMs   = 10.0f;
     static constexpr float kAutoReleaseHoldMs    = 20.0f;
+    /// T4.38: lowest relative hit level the threshold scales to (-60 dB, so
+    /// the threshold never falls below -120 dBFS).
+    static constexpr float kAutoReleaseMinRelativeLevel = 1.0e-3f;
+
+    /// T4.38 (Q5): the auto-release threshold of a hit whose output level,
+    /// relative to a full-velocity hit of the same pad, is `relativeLevel`
+    /// (the amp envelope's velocity times the strike level). Exactly
+    /// kAutoReleaseThreshold at full velocity (by a branch).
+    [[nodiscard]] static float autoReleaseThresholdFor(float velocity,
+                                                       float relativeLevel) noexcept
+    {
+        if (velocity >= 1.0f)
+            return kAutoReleaseThreshold;
+        return kAutoReleaseThreshold
+             * std::clamp(relativeLevel, kAutoReleaseMinRelativeLevel, 1.0f);
+    }
 
     /// T1.11: the Material Morph's dirty-gate step (material units, range
     /// [0, 1]). A control step re-runs the body mapper only once the morph
@@ -524,9 +547,15 @@ public:
     /// (StrikeNormGains::levelCurve): Impulse and Mallet, whose Hertz contact
     /// (T4.12) makes the body's level a nonlinear function of velocity. The
     /// other exciters keep their closed-form level law (strikeLevel()).
+    /// T4.38 (Q3, user ruling 2026-11-27): NoiseBurst too, for its noise
+    /// layer, its NoiseBody wash and its click: the closed-form 0.2 + 0.8 v
+    /// overstated a soft burst's modal level (its burst is shorter and
+    /// darker at low velocity), so a soft hat's wash and noise sat above its
+    /// modes and the soft hat read brighter than the hard one.
     [[nodiscard]] static constexpr bool strikeLevelIsMeasured(ExciterType t) noexcept
     {
-        return t == ExciterType::Impulse || t == ExciterType::Mallet;
+        return t == ExciterType::Impulse || t == ExciterType::Mallet
+            || t == ExciterType::NoiseBurst;
     }
 
     /// Every point of the strike-level velocity grid.
@@ -786,6 +815,8 @@ public:
         // T2.11 (MB-035): the String body writes its noteOn burst at the
         // note's velocity.
         bodyBank_.setStringNoteVelocity(velocity);
+        // T4.38 (Q7): a bowed String's burst follows the bow's brightness.
+        bodyBank_.setStringBowBrightness(exciterBank_.getPendingType() == ExciterType::Friction);
         // T4.3 (MB-210): with the pitch envelope active, the String starts at
         // the envelope's start pitch, its noteOn burst laid out for that
         // pitch (instead of a noteOn at the mapper's f0 retuned a few lines
@@ -1048,22 +1079,23 @@ public:
         // contact makes it steeper than v); the other exciters, and a body
         // without a modal reference, their closed-form law (trigger() above
         // applied the deferred type swap).
-        noiseLayer_.trigger(measuredStrikeLevel >= 0.0f ? measuredStrikeLevel
-                                                        : exciterBank_.strikeLevel(velocity));
+        const float strikeLevel = measuredStrikeLevel >= 0.0f ? measuredStrikeLevel
+                                                              : exciterBank_.strikeLevel(velocity);
+        noiseLayer_.trigger(strikeLevel);
         // Fix plan T4.33 (MB-281): a Clap on the NoiseBody plays the body's
         // noise wash at the clap's strike level too. Left at 1 under the
         // velocity-scaled bursts, the wash grew about 8 dB against them at
         // velocity 0.25 and the soft clap lost its flam (one burst on the
         // 8-hit mean against three hard) and read brighter than the hard one.
         // At full velocity the level is 1: the hard clap is unchanged.
-        if (exciterBank_.getCurrentType() == ExciterType::Clap)
-        {
-            const float washLevel = exciterBank_.strikeLevel(velocity);
-            bodyBank_.withActive([washLevel](auto& body, Krate::DSP::ModalResonatorBank&) noexcept {
-                if constexpr (requires { body.retriggerNoise(washLevel); })
-                    body.retriggerNoise(washLevel);
-            });
-        }
+        // T4.38 (Q2, user ruling 2026-11-27): the same for every exciter, at
+        // the strike level the parallel noise layer takes: a wash left at 1
+        // under a soft strike's quieter modes made the soft hat brighter than
+        // the hard one (note 42 of eight factory kits).
+        bodyBank_.withActive([strikeLevel](auto& body, Krate::DSP::ModalResonatorBank&) noexcept {
+            if constexpr (requires { body.retriggerNoise(strikeLevel); })
+                body.retriggerNoise(strikeLevel);
+        });
 
         // Always-on click transient (Phase 7). Fires alongside the selected
         // exciter; its output sums into the excitation path so it drives the
@@ -1075,18 +1107,22 @@ public:
         // noise layer: its output already carries velocity and plays a burst
         // that velocity shortens (ClickLayer::burstMs), so the factor is
         // level / velocity x sqrt(burst(1) / burst(v)), exactly 1 at full
-        // velocity (by a branch). Its half-amplitude drive into the body is
-        // unchanged (the strike probe measures the body with it). With the
-        // click at velocity alone, the Hertz body (about v^2 to v^3.7 in
-        // level on small heads, 8-hit probe) fell under the click on soft
-        // hits and the soft hit read brighter than the hard one (Hand Drums
-        // 38: centroid ratio v127 / v40 0.42 with the click, 1.04 without).
+        // velocity (by a branch). With the click at velocity alone, the
+        // Hertz body (about v^2 to v^3.7 in level on small heads, 8-hit
+        // probe) fell under the click on soft hits and the soft hit read
+        // brighter than the hard one (Hand Drums 38: centroid ratio
+        // v127 / v40 0.42 with the click, 1.04 without).
+        // Fix plan T4.38 (QA, option C, user ruling 2026-11-27): the click's
+        // half-amplitude drive into the body takes the same factor
+        // (clickDriveGain_), and the strike-level probes measure the body
+        // with that scaled drive (measureStrikeLevelSteps). At velocity alone
+        // the drive was about 21 dB hotter against the body than the matched
+        // level on a soft hit of a small head, so the click's own spectrum
+        // rang the soft hit's modes and it read brighter than the hard one.
         clickDirectGain_ = 1.0f;
         if (measuredStrikeLevel >= 0.0f && velocity < 1.0f)
-        {
-            clickDirectGain_ = measuredStrikeLevel / std::max(velocity, 1.0e-3f)
-                * std::sqrt(clickLayer_.burstMs(1.0f) / clickLayer_.burstMs(velocity));
-        }
+            clickDirectGain_ = clickLevelGain(measuredStrikeLevel, velocity);
+        clickDriveGain_ = kClickDriveFraction * clickDirectGain_;
 
         // Phase 8E / fix plan T4.14: tension modulation depth. The quasistatic
         // tension rise is LINEAR in the membrane's vibrational energy
@@ -1116,6 +1152,9 @@ public:
         ampEnvelope_.reset();
         ampEnvelope_.setVelocity(velocity);
         ampEnvelope_.gate(true);
+        // T4.38 (Q5): the hit's level against a full-velocity hit is the amp
+        // envelope's velocity times the strike level.
+        autoReleaseThreshold_ = autoReleaseThresholdFor(velocity, velocity * strikeLevel);
         silentSamples_ = 0;
         active_ = true;
         gainsSupplied_ = false;  // one-shot: the next note measures or is supplied anew
@@ -1400,8 +1439,10 @@ private:
                 for (int i = 0; i < chunk; ++i)
                     clickScratch[i] *= gain;
             }
+            // T4.38 (QA): clickDriveGain_ = 0.5 x the direct gain (0.5 at
+            // full velocity and without a measured strike level).
             for (int i = 0; i < chunk; ++i)
-                excScratch[i] += clickScratch[i] * 0.5f;
+                excScratch[i] += clickScratch[i] * clickDriveGain_;
             // T4.13: the direct (audible) click follows the strike level.
             if (clickDirectGain_ != 1.0f)
             {
@@ -1605,7 +1646,7 @@ private:
                             const float clickSample =
                                 clickLayer_.processSample() * clickLayer_.standaloneGain();
                             const float excMain = exciter.process(lastBody);
-                            const float exc     = excMain + clickSample * 0.5f;
+                            const float exc     = excMain + clickSample * clickDriveGain_;
                             const float bodyOut = body.processSampleNoSmooth(sharedBank, exc);
                             lastBody            = bodyOut;
 
@@ -2072,9 +2113,13 @@ private:
     // estimate that keeps E_norm ~ v^2.
     // `strikeCount` (> 0) overrides the number of probe strikes (T4.13's
     // strike-level points, measureStrikeLevelSteps).
+    // `clickDriveGain` (T4.38, QA) is the click's drive into the body
+    // (clickDriveGain_ of a note at this strike level; the full-velocity 0.5
+    // by default).
     [[nodiscard]] float probeStrikePeakExcited(
         Krate::DSP::ModalResonatorBank& bank, ExciterType exciterType,
-        float probeVelocity, float& refAmpSq, int strikeCount = 0) noexcept
+        float probeVelocity, float& refAmpSq, int strikeCount = 0,
+        float clickDriveGain = kClickDriveFraction) noexcept
     {
         const float sr = static_cast<float>(sampleRate_);
         // The full 100 ms: spans the NoiseBurst (up to ~15 ms) and the body's
@@ -2152,7 +2197,7 @@ private:
                 // the open-loop strike does not depend on Feedback Amount (it
                 // scales the zero feedback input). The other exciters ignore
                 // the arg.
-                const float exc = exciterBank_.process(0.0f) + clickSample * 0.5f;
+                const float exc = exciterBank_.process(0.0f) + clickSample * clickDriveGain;
                 const float a = std::abs(bank.processSampleNoSmooth(exc));
                 if (a > peak) {
                     peak = a;
@@ -2652,12 +2697,26 @@ private:
     // VoicePool::prepare of the default kit 7.6x slower, 50 -> 382 ms).
     // Called on a freshly configured bank before the note's exciter
     // triggers; allocation-free.
+    // Fix plan T4.38 (QA, option C, user ruling 2026-11-27): a note drives
+    // the body with the click at clickDriveGain_ = 0.5 x clickLevelGain(L(v),
+    // v), so point k is probed with that drive too. The drive depends on the
+    // level being measured: the point is the fixed point L = level(drive(L)),
+    // iterated from the full-velocity drive (the first pass is T4.13's level)
+    // until the level moves less than kClickDriveTolerance, at most
+    // kClickDriveMaxPasses passes. The click is part of the excitation only,
+    // so each pass changes the level by the click's share of it: the
+    // iteration contracts by that share and stops after two or three passes.
+    // A pad without a click needs one pass.
     static constexpr int kStrikeLevelProbeStrikes = 1;
+    static constexpr int   kClickDriveMaxPasses   = 4;
+    static constexpr float kClickDriveTolerance   = 0.01f;  // relative level change
     void measureStrikeLevelSteps(Krate::DSP::ModalResonatorBank& bank, ExciterType exciter,
                                  std::uint32_t mask) noexcept
     {
         if (strikeNormRefEnergy_ <= 0.0f)
             return;
+        clickLayer_.configure(clickLayerParams_);  // burstMs, mix
+        const bool hasClick = clickLayer_.mix() > 0.0f;
         for (int j = 0; j < kStrikeLevelSteps - 1; ++j)
         {
             const auto ji = static_cast<std::size_t>(j);
@@ -2671,11 +2730,35 @@ private:
                     return;
             }
             const float v = static_cast<float>(j + 1) / static_cast<float>(kStrikeLevelSteps);
-            float refAmpSq = 0.0f;  // ampSq(v) / v^2
-            (void)probeStrikePeakExcited(bank, exciter, v, refAmpSq, kStrikeLevelProbeStrikes);
-            const float level = std::sqrt(std::max(refAmpSq * v * v, 0.0f) / strikeLevelRefAmpSq_);
-            strikeLevelCurve_[ji] = std::clamp(level, 1.0e-6f, 1.0f);
+            float drive = kClickDriveFraction;
+            float level = 0.0f;
+            for (int pass = 0;; ++pass)
+            {
+                float refAmpSq = 0.0f;  // ampSq(v) / v^2
+                (void)probeStrikePeakExcited(bank, exciter, v, refAmpSq, kStrikeLevelProbeStrikes,
+                                             drive);
+                const float next = std::clamp(
+                    std::sqrt(std::max(refAmpSq * v * v, 0.0f) / strikeLevelRefAmpSq_), 1.0e-6f, 1.0f);
+                const bool settled = !hasClick || pass + 1 >= kClickDriveMaxPasses
+                    || (pass > 0 && std::abs(next - level) <= kClickDriveTolerance * next);
+                level = next;
+                if (settled)
+                    break;
+                drive = kClickDriveFraction * clickLevelGain(level, v);
+            }
+            strikeLevelCurve_[ji] = level;
         }
+    }
+
+    // T4.13 / T4.38: the click's gain against its full-velocity level for a
+    // strike at `level` (relative to a full-velocity strike) and `velocity`:
+    // level / velocity x sqrt(burst(1) / burst(v)), because the click's output
+    // already carries velocity and velocity shortens its burst. Needs the
+    // click layer configured (burstMs).
+    [[nodiscard]] float clickLevelGain(float level, float velocity) const noexcept
+    {
+        return level / std::max(velocity, 1.0e-3f)
+             * std::sqrt(clickLayer_.burstMs(1.0f) / clickLayer_.burstMs(velocity));
     }
 
     // T2.11 (MB-175, MB-221): the String body's strike peak, measured like
@@ -3272,7 +3355,7 @@ private:
     {
         int q = quietRunSamples_;
         for (int i = 0; i < n; ++i)
-            q = (std::fabs(y[i]) < kAutoReleaseThreshold) ? q + 1 : 0;
+            q = (std::fabs(y[i]) < autoReleaseThreshold_) ? q + 1 : 0;
         quietRunSamples_ = std::min(q, autoReleaseHoldSamples_);
     }
 
@@ -3611,6 +3694,10 @@ private:
     // T4.13: this note's gain on the click's direct output (level / velocity
     // when the strike level is measured, else 1).
     float            clickDirectGain_ = 1.0f;
+    // T4.38 (QA): the click's drive into the body, kClickDriveFraction (half
+    // amplitude, Phase 7) times clickDirectGain_.
+    static constexpr float kClickDriveFraction = 0.5f;
+    float            clickDriveGain_ = kClickDriveFraction;
     bool  gainsSupplied_     = false;
     float usedBodyGain_      = 1.0f;
     float usedShellGain_     = 1.0f;
@@ -3685,6 +3772,9 @@ private:
     int  autoReleaseHoldSamples_  = 0;
     int  quietRunSamples_         = 0;
     bool releaseLatched_          = false;
+    // T4.38 (Q5): this note's quiet threshold, kAutoReleaseThreshold scaled
+    // by the hit's level against a full-velocity hit (autoReleaseThresholdFor).
+    float autoReleaseThreshold_   = kAutoReleaseThreshold;
 
     // Voice identity
     std::uint32_t voiceId_    = 0;

@@ -260,6 +260,26 @@ public:
         contactStiffness_ = std::clamp(kRel, kMinContactStiffness, kMaxContactStiffness);
     }
 
+    /// Hertz model only: the contact noise is a fixed fraction of the pulse
+    /// amplitude, FR-011's lerp(0.25, 0.08, h) at this effective hardness
+    /// (hardness + 0.1 x velocity, FR-018) whatever the hit's own hardness.
+    /// Pass the effective hardness of the caller's full-velocity hit, so that
+    /// hit keeps its noise level exactly. Default
+    /// kDefaultContactNoiseHardness. The Legacy model keeps FR-011's
+    /// per-hit hardness law and ignores this. Real-time safe; takes effect at
+    /// the next trigger(). (Membrum audit T4.38)
+    void setContactNoiseHardness(float effectiveHardness) noexcept
+    {
+        contactNoiseHardness_ = std::clamp(effectiveHardness, 0.0f, 1.0f);
+    }
+
+    /// Hertz model: the default contact-noise hardness, the effective
+    /// hardness of a full-velocity Membrum Impulse strike (hardness 0.8 plus
+    /// FR-018's 0.1 x velocity), written as trigger() forms it so that hit's
+    /// branch is exact. A value of the original FR-011 design, not a
+    /// published constant. (Membrum audit T4.38)
+    static constexpr float kDefaultContactNoiseHardness = 0.8f + 1.0f * 0.1f;
+
     [[nodiscard]] ImpactContactModel getContactModel() const noexcept { return contactModel_; }
     /// Contact time T of the last trigger() in seconds, before the +-5 % jitter.
     [[nodiscard]] float getNominalContactTime() const noexcept { return nominalContactTime_; }
@@ -453,7 +473,16 @@ public:
             // scales with the pulse amplitude (a full-velocity Impulse strike
             // keeps amplitude 1.0 and its noise level). Without it a soft hit
             // is noise-dominated and brighter than a hard one (SC-004,
-            // Membrum audit T4.12).
+            // Membrum audit T4.12). The fraction is fixed: FR-011's level at
+            // the contact-noise hardness (setContactNoiseHardness), not at
+            // this hit's hardness: the caller's hardness rises with velocity,
+            // so lerp(0.25, 0.08, h) gave a soft hit up to 5 dB more noise per
+            // unit of pulse and the soft hit of a small head read brighter
+            // than the hard one (Membrum audit T4.38, user ruling 2026-11-27,
+            // Q1). A hit at that hardness keeps the FR-011 value computed
+            // above, by a branch.
+            if (effectiveHardness != contactNoiseHardness_)
+                noiseLevel_ = 0.25f + (0.08f - 0.25f) * contactNoiseHardness_;
             noiseLevel_ *= amplitude_;
 
             // The pulse is a force the resonator integrates per sample, so its
@@ -673,6 +702,7 @@ private:
     XorShift32 rng_;
     NoiseShaper noiseShaper_;
     float noiseLevel_ = 0.15f;
+    float contactNoiseHardness_ = kDefaultContactNoiseHardness;  // Hertz only (T4.38)
 
     // -- SVF filter --
     SVF svf_;

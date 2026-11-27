@@ -51,6 +51,8 @@ public:
     static constexpr float kEnergyFloor = 1e-20f;
     static constexpr float kDcBlockerCutoffHz = 3.5f;
     static constexpr float kMinFrequency = 20.0f;
+    /// FR-014: the noteOn noise burst's one-pole lowpass cutoff (default).
+    static constexpr float kDefaultBurstLowpassHz = 5000.0f;
 
     // =========================================================================
     // ScatteringJunction Interface (FR-017)
@@ -356,6 +358,16 @@ public:
         pickPosition_ = std::clamp(position, 0.0f, 1.0f);
     }
 
+    /// Cutoff (Hz) of the one-pole lowpass that shapes noteOn()'s noise burst
+    /// (opt-in, default kDefaultBurstLowpassHz, the fixed FR-014 cutoff every
+    /// pre-existing caller renders with). Clamped to [20 Hz, 0.45 fs] at
+    /// noteOn(). Takes effect at the next noteOn(). (Membrum audit T4.38: a
+    /// bowed string's burst follows the bow's velocity brightness.)
+    void setNoiseBurstLowpass(float hz) noexcept
+    {
+        burstLowpassHz_ = hz;
+    }
+
     /// Fractional-delay read of the loop.
     enum class LoopInterpolation : std::uint8_t { Linear, Allpass };
 
@@ -625,8 +637,16 @@ public:
         // Fixed cutoff ensures consistent excitation energy injection.
         // Velocity controls amplitude; spectral brightness comes from the
         // loss filter's frequency-dependent damping in the feedback loop.
-        constexpr float lpCutoff = 5000.0f;
-        float lpAlpha = std::exp(-2.0f * std::numbers::pi_v<float> * lpCutoff / sr);
+        // setNoiseBurstLowpass (opt-in, T4.38) moves the cutoff; at the
+        // default a branch keeps the original constant expression.
+        constexpr float lpCutoff = kDefaultBurstLowpassHz;
+        float lpAlpha = 0.0f;
+        if (burstLowpassHz_ == kDefaultBurstLowpassHz) {
+            lpAlpha = std::exp(-2.0f * std::numbers::pi_v<float> * lpCutoff / sr);
+        } else {
+            const float cutoff = std::clamp(burstLowpassHz_, kMinFrequency, maxF);
+            lpAlpha = std::exp(-2.0f * std::numbers::pi_v<float> * cutoff / sr);
+        }
         float lpState = 0.0f;
 
         // Generate noise into bridge delay line (single-loop design)
@@ -1324,6 +1344,7 @@ private:
     float stiffness_ = 0.0f;
     float frozenPickPosition_ = kDefaultPickPosition;
     float frozenStiffness_ = 0.0f;
+    float burstLowpassHz_ = kDefaultBurstLowpassHz;  // setNoiseBurstLowpass (T4.38)
 
     // Delay lengths (computed at note onset)
     size_t nutDelaySamples_ = 0;

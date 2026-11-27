@@ -90,7 +90,7 @@ struct FrictionExciter
         core_.setPosition(0.13f); // default bridge-ish position
 
         // FR-016/SC-004: velocity drives spectral centroid via bandpass cutoff.
-        const float cutoff = 400.0f * std::pow(20.0f, velocity); // 400 → 8000 Hz
+        const float cutoff = brightnessCutoffHz(velocity); // 400 → 8000 Hz
         bodyFilter_.setCutoff(cutoff);
         bodyFilter_.snapToTarget();
         bodyFilter_.reset();
@@ -117,6 +117,14 @@ struct FrictionExciter
             core_.setNoiseSeed(hitSeed_);
         core_.trigger(velocity);
         active_ = true;
+    }
+
+    /// FR-016 / SC-004: the bow's velocity brightness, the bandpass centre
+    /// 400 x 20^v Hz (400 -> 8000 Hz). StringBody's noise burst follows it on
+    /// a bowed string (T4.38).
+    [[nodiscard]] static float brightnessCutoffHz(float velocity) noexcept
+    {
+        return 400.0f * std::pow(20.0f, std::clamp(velocity, 0.0f, 1.0f));
     }
 
     /// T4.13 (MB-229): the strike level DrumVoice scales the parallel noise

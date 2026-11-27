@@ -83,7 +83,8 @@ bool StrikeNormTable::measureAll(DrumVoice& probe, const PadConfig& cfg,
 {
     if (!DrumVoice::strikeNormFollowsVelocity(cfg.exciterType))
     {
-        // T4.13: with the whole strike-level curve (Impulse / Mallet).
+        // T4.13: with the whole strike-level curve (Impulse / Mallet, and
+        // NoiseBurst since T4.38).
         gains = measure(probe, cfg, 1.0f, DrumVoice::kAllStrikeLevelSteps);
         return true;
     }
@@ -241,7 +242,7 @@ StrikeNormGains StrikeNormTable::gainsForNoteOn(int pad, const PadConfig& cfg,
                 .resonance = velRes_[i][ki]};
     }
     // T4.13: the strike-level points this note's velocity is interpolated
-    // from (Impulse / Mallet only).
+    // from (Impulse / Mallet / NoiseBurst only).
     const std::uint32_t need = DrumVoice::strikeLevelIsMeasured(keyCfg_[i].exciterType)
         ? DrumVoice::strikeLevelStepMask(velocity)
         : 0u;

@@ -47,10 +47,19 @@ struct MalletExciter
 {
     Krate::DSP::ImpactExciter core_;
 
+    /// Effective hardness of a full-velocity hit, written as trigger() and
+    /// ImpactExciter form it: lerp(0.1, 0.6, 1) plus FR-018's 0.1 x velocity
+    /// (T4.38).
+    static constexpr float kFullVelocityHardness = (0.1f + (0.6f - 0.1f) * 1.0f) + 1.0f * 0.1f;
+
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
         core_.prepare(sampleRate, voiceId);
         core_.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
+        // Fix plan T4.38 (Q1): the contact noise is a fixed fraction of the
+        // pulse, FR-011's level at this exciter's full-velocity effective
+        // hardness, so a full-velocity hit keeps it.
+        core_.setContactNoiseHardness(kFullVelocityHardness);
         core_.reset();
     }
 
