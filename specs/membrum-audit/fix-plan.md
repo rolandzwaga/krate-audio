@@ -173,6 +173,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T5.7 to T5.13 | Every kit retune. | Show the before/after table per kit and ask. | |
 | T8.3 | (stop, 2026-11-26) Rule (c) (adjacent-step jump <= 12 dB, 5-point grid) fails on six parameters no task owns: 2 material 14.92, 8 tsFilterCutoff 21.08, 13 tsPitchEnvStart 12.21, 40 macroPunch 14.01, 61 tsPitchEnvMidPitch 12.43, 67 bodyTrim 14.38 dB. Offset 50 bodyDampingB1 = 0: pad 36 still sounds after the 10 s priming cap. Cases 36, 271, 272, 273 stay red until T4.1's code lands. Seven test-method deviations. | Stop: the plan forbids widening a rule. | (2026-11-26) Rule (c): exempt 8 and 67 through a documented constexpr list (their range is the control's design); give 2, 13, 40 and 61 a 9-point grid so the rule measures a discontinuity; the 12 dB limit is unchanged. B1 = 0: a documented 20 s priming cap for offset 50 only (T1.7's retirement bound). T4.1 cases: park T8.3 until T4.1's code is in lane B, then re-run and commit green. All seven deviations accepted. Second stop (2026-11-26): offsets 13 and 14 both on a 17-point grid (16.09 / 15.85 dB coarse steps read 8.06 / 5.46 dB there); deviation 8 (coupling contexts strike sources only, every pad's Coupling Amount at 1) accepted. Third stop (2026-11-26, Dense hat a8dd0fb5): offset 4 on the 9-point grid; offset 17's context cutoff 0.4; offset 20 (filter release inert since FR-114) fixed by new task T4.37 (a note-off on a sustaining exciter releases the filter envelope), case 20 known-red until then; offset 57's context hat Sparse; offset 68 Noise Cloud added to the sweep. Fourth stop (2026-11-26, T4.13's C-amp law): offset 61 on the 17-point grid; offset 24's context velocity 127 + Decay 0.8. |
 | T8.4 | (stop, 2026-11-26, lane B, after Fable) The processor-level SC-005 2x bar holds on 1 of 7 configurations (two inverted); the bare Clap exciter reads 1.283; 7 factory pads with no owner get darker when hit harder; the factory check's single hit sits inside the per-hit spread; the two Impulse/Membrane rows are one sound. | Stop: the plan forbids lowering 2.0 or dropping a row or pad. | (2026-11-26) Q1 (B): direction (> 1.0) is the instrument bar on all 7, the 2x reading is printed, 2x stays the exciter bar; spec rows NOT MET at instrument level with the table; the inversions go to new engine task T4.38, known-red until then. Q2 (a): Clap exciter known-red, T4.33 widened to a velocity-to-brightness law. Q3 (a): the 7 pads known-red until T5.14 (click / noise mix). Q4: 8-hit mean, one factory case per kit, per-push. Q5 (b): the two Impulse/Membrane rows set tsPitchEnvTime 0 (size 0.2 then a third inversion, 0.759, to T4.38). |
+| T8.6 | (done with THIN items, 2026-11-27, lane B) Margin pass: the sweep's single hits swung 5-21 dB on the Dense hat; SC-005 Friction / String 1.040 and 13 factory pads 1.011-1.048 stay thin after every context tried. | - | (2026-11-27, pre-authorized recommendations) Spread = range over disjoint hit sets, ratios on the log scale; sweep on an 8-hit mean, factory check on a 32-hit mean; Friction / String margin -> T4.38, the 13 thin pads -> T5.14. |
 | every PRESET-IMPACT task | Stop at each before/after table, or collect them? | Stop at each. | Collect (2026-11-24): when the audible change is the finding's stated purpose, the task does not stop; its table goes into the commit message and the user reviews all of a phase's tables at the phase end. A change beyond the finding's purpose still stops the task. This replaces every "stop for the ruling" line in a task section that concerns a purposeful change. T5.7 to T5.13 still stop per kit. |
 
 ## Findings to tasks
@@ -5357,6 +5358,11 @@ t84-diag-rows.txt):
 3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy.
 4. **Acceptance.** All 7 rows of T8.4's SC-005 case read > 1.0; kit table to the phase-end review.
 
+**Also (T8.6, 2026-11-27, pre-authorized recommendation):** the Friction / String row passes but THIN, 1.040 against
+> 1.0 (needs >= 1.05; 8-hit spread 1.016-1.0405). With the noise and click layers off it reads 0.9996: the bow on the
+String body does not get brighter with velocity at all, and the 1.04 is the default kick's noise layer. This task also
+gives that row its margin (>= 1.05 with 2x spread), through the bow / String brightness, not the layers.
+
 ### T4.39 — Factory pads sound the same at 96 kHz beyond the modal bank and the contact noise
 
 **Findings:** raised by T4.28's verification (user ruling 2026-11-27, pre-authorized, Q3; recorded under T4.28).
@@ -6065,6 +6071,14 @@ untruncated centroid, one case per kit) is known-red on these pads until this ta
 mix on Cajon and Frames 38 (0.985), World Metal 36 / 38 (0.917 / 0.905), Ghost Bones 42 (0.755), Glass Bell Garden
 36 / 38 (0.919 / 0.890) (click off reads 1.07-1.52), noise mix on Experimental FX Kit 38 (0.924; noise off 2.50), plus
 the already-ruled Ghost Bones 38 (click mix 0.14 -> 0.07). Each must read > 1.0 after the retune.
+
+**Velocity margin (T8.6, 2026-11-27, pre-authorized recommendation):** T8.6 moved the factory check to a 32-hit mean,
+where Cajon and Frames 38 reads 1.011 and leaves the red list. These pads pass but THIN against the margin rule (>= 1.05
+and 2x spread; spread = range over 8 disjoint 32-hit sets): Acoustic Studio Kit 38 1.0412 (0.045 dB) / 42 1.0458
+(0.105), Orchestral 36 1.0475 (0.148) / 38 1.0169 (0.032) / 42 1.0222 (0.029), Rock Big Room 42 1.0442 (0.109), 909
+Drum Machine 36 1.0165 (0.175) / 38 1.0252 (0.109), Trap Modern 38 1.0250 (0.215), Cajon and Frames 38 1.0109 (0.424) /
+42 1.0165 (0.256), Hand Drums 36 1.0451 (0.173), Ghost Bones 36 1.0301 (0.195). This task's retune brings each of them
+to >= 1.05 with 2x spread (kit data only; velocity 40 -> 127 is fixed by T8.4's ruling Q4).
 
 **Context.** At the kit review (code through phase 3, probe `f:/tmp/membrum-fix/T3.3/after-parts`), 246 of 447 enabled pads had moved against the audit baseline `specs/membrum-audit/probes/kit-pads.csv` by at least 3 dB, x1.5 decay or x1.4 centroid; mostly 7-22 dB quieter. Patterns: String x2-2.6 longer; Feedback 2-5x darker; FM Membrane / Plate darker, Shell brighter; Mallet / Impulse Membrane outliers x0.5-x4 centroid. Phase 4 (T4.1 coupling, T4.5 stretch, T4.25 strike ceiling, ...) moves more. Comparison tools: `node f:/tmp/membrum-fix/kit-review.js <baseline> <after-parts-dir> [kit]` (per kit, per pad; `CHAR_ONLY=1` for decay / brightness only) and `node f:/tmp/membrum-fix/kit-patterns.js <baseline> <after-parts-dir>` (per exciter / body).
 
@@ -7453,6 +7467,17 @@ Lane A's tests are out of scope.
 3. **Build and gate.** Standard build; the scoped gate and the full T8.3 sweep (`[param_audibility]`), T8.4's cases.
 4. **Acceptance.** The margin table for every in-scope assertion; none thin, except the ones listed as THIN with the
    contexts tried (they go to the user). `GATE GREEN` apart from ruled known-reds.
+
+**Ruling (user, 2026-11-27, pre-authorized: the user went to bed and said to take lane B's recommendations; done as
+`e706cb62`, margin table f:/tmp/membrum-fix-laneb/T8.6/final/sweep-margins.tsv):**
+- Spread for an averaged reading is the range over disjoint hit sets (8 sets, or 4 sets of 8 hits on the plain sweep
+  cases); ratio readings (centroid %, decay %, centroid ratios) are judged on the log scale.
+- The T8.3 sweep scores every step on the mean of 8 warm hits (single hits swung 5-21 dB on the Dense hat); contexts
+  strengthened on unruled cases only: 10 cutoff 0.4 -> 0.5, 18 cutoff 0.3 -> 0.5, 16 on the 9-point grid, 272 base
+  note at velocity 40. Rule (a) compares samples directly (no float-bit digest).
+- The factory velocity check uses a 32-hit mean (Cajon and Frames 38 leaves the red list).
+- THIN, handed on: SC-005 Friction / String 1.040 -> T4.38; 13 factory pads 1.011-1.048 -> T5.14 (both recorded in
+  those sections).
 
 ### T8.7 — Lane A's audit tests clear their bars with margin
 
