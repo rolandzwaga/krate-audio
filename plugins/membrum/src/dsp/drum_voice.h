@@ -2116,10 +2116,15 @@ private:
     // `clickDriveGain` (T4.38, QA) is the click's drive into the body
     // (clickDriveGain_ of a note at this strike level; the full-velocity 0.5
     // by default).
+    // `glideRefAmpSq` (T4.42) > 0 plays controlStep's tension glide during
+    // the strikes, driven by that reference (E_norm = ampSq / glideRefAmpSq,
+    // at most 1), with the pitch envelope as the note runs it (as
+    // resonancePass does); 0, the default, keeps the bank at its configured
+    // pitch. Only glideStrikeRefEnergy passes it.
     [[nodiscard]] float probeStrikePeakExcited(
         Krate::DSP::ModalResonatorBank& bank, ExciterType exciterType,
         float probeVelocity, float& refAmpSq, int strikeCount = 0,
-        float clickDriveGain = kClickDriveFraction) noexcept
+        float clickDriveGain = kClickDriveFraction, float glideRefAmpSq = 0.0f) noexcept
     {
         const float sr = static_cast<float>(sampleRate_);
         // The full 100 ms: spans the NoiseBurst (up to ~15 ms) and the body's
@@ -2158,6 +2163,14 @@ private:
         const int holdReads = std::clamp(
             static_cast<int>(std::lround(kTensionRefHoldSec * sr / static_cast<float>(kControlGridSamples))),
             1, kTensionRefHoldMaxReads);
+        // T4.42: controlStep's tension law (Membrane only, as isTensionActive).
+        const float glideAmt =
+            (glideRefAmpSq > 0.0f && bodyBank_.getCurrentType() == BodyModelType::Membrane)
+                ? std::clamp(tensionModAmt_, 0.0f, 1.0f) * kTensionRatioAtFullStrike
+                : 0.0f;
+        const bool glide = glideAmt > 1e-6f;
+        const bool sweep = glide && toneShaper_.isPitchEnvActive();
+        const float startRatio = currentPitchRatio_;
         float peakSum  = 0.0f;
         float ampSqSum = 0.0f;
         for (int k = 0; k < strikes; ++k)
@@ -2167,6 +2180,8 @@ private:
             exciterBank_.trigger(probeVelocity);
             clickLayer_.configure(clickLayerParams_);
             clickLayer_.trigger(probeVelocity);
+            // The pitch envelope as the note will continue it (T4.42).
+            PitchSegmentEnvelope pitchEnv = toneShaper_.pitchEnvelopeState();
 
             float peak     = 0.0f;
             float maxAmpSq = 0.0f;
@@ -2189,6 +2204,21 @@ private:
             {
                 if (i >= minLen && i - lastMaxIndex >= quietLen)
                     break;
+                if (glide)
+                {
+                    // T4.42: controlStep's pitch push at each grid point.
+                    const float basePitchHz = sweep ? pitchEnv.process() : naturalFundamentalHz_;
+                    if (i % kControlGridSamples == 0)
+                    {
+                        const float eNorm =
+                            std::min(bank.getModalAmplitudeSq() / glideRefAmpSq, 1.0f);
+                        setPitchRatio(basePitchHz
+                                      * std::min(std::sqrt(1.0f + glideAmt * eNorm),
+                                                 kTensionPitchModMax));
+                        pushModes(bank);
+                        bank.prepareBlockSmoothing();
+                    }
+                }
                 const float clickSample =
                     clickLayer_.processSample() * clickLayer_.standaloneGain();
                 // Open loop: the Feedback exciter gets 0 instead of the body's
@@ -2221,6 +2251,12 @@ private:
             peakSum  += peak;
             ampSqSum += (heldAmpSq > 0.0f) ? heldAmpSq : maxAmpSq;
             bank.reset();  // clear this strike's ring, keep configured modes
+            if (glide)
+            {
+                // Back to the start pitch noteOn seeded.
+                currentPitchRatio_ = startRatio;
+                pushModes(bank);
+            }
         }
         const float peak = peakSum / static_cast<float>(strikes);
         refAmpSq = (ampSqSum / static_cast<float>(strikes)) / (probeVelocity * probeVelocity);
@@ -2265,6 +2301,50 @@ private:
         if (peak <= 1.0e-4f * probeVelocity)
             return kBodyHeadroom / bank.getInputGainSum();
         return kBodyHeadroom * probeVelocity / peak;
+    }
+
+    // Fix plan T4.42 (follow-up of T4.16's ruling, MB-223): the tension
+    // reference of an FMImpulse Membrane strike, measured with the glide it
+    // drives. FMImpulse drives the head with a tone (carrier and sidebands at
+    // fixed multiples of the body's natural fundamental, fm_impulse_exciter.h)
+    // for about 80 ms, so the tension glide detunes the modes off the
+    // sidebands that feed them: on the generic tom at full knob and velocity
+    // the head held 0.58 of the reference its unglided probe measured (0.68 at
+    // the peak; at knob 0 exactly 1.00), and it glided 32 % less than the
+    // Mallet. The broadband strikes are over before the glide moves the modes
+    // (Mallet, Impulse 0.96-1.00 of their references at full knob), so they
+    // keep the unglided reference. The reference is the fixed point
+    // R = H(R): the energy a strike holds for kTensionRefHoldSec while the
+    // glide it drives runs against R (probeStrikePeakExcited with
+    // glideRefAmpSq), iterated from the unglided reference until it moves less
+    // than kGlideRefTolerance, at most kGlideRefMaxPasses passes. Measured at
+    // the probe velocity (the note's MIDI velocity step, T1.18), so the
+    // reference matches the strike per velocity as the gain does; in the
+    // plugin StrikeNormTable measures it off the audio path. Knob 0 or a
+    // non-Membrane body: the unglided reference, unchanged. No published value
+    // is involved: the law is controlStep's.
+    static constexpr int   kGlideRefMaxPasses = 6;
+    static constexpr float kGlideRefTolerance = 0.01f;  // relative change
+    [[nodiscard]] float glideStrikeRefEnergy(Krate::DSP::ModalResonatorBank& bank,
+                                             float probeVelocity, float refAmpSq) noexcept
+    {
+        if (!(refAmpSq > 0.0f)
+            || std::clamp(tensionModAmt_, 0.0f, 1.0f) * kTensionRatioAtFullStrike <= 1e-6f)
+            return refAmpSq;
+        float fixedPoint = refAmpSq;
+        for (int pass = 0; pass < kGlideRefMaxPasses; ++pass)
+        {
+            float held = 0.0f;
+            (void)probeStrikePeakExcited(bank, ExciterType::FMImpulse, probeVelocity, held, 0,
+                                         kClickDriveFraction, fixedPoint);
+            if (!(held > 0.0f))
+                break;
+            const bool settled = std::abs(held - fixedPoint) <= kGlideRefTolerance * held;
+            fixedPoint = held;
+            if (settled)
+                break;
+        }
+        return fixedPoint;
     }
 
     // Fix plan T3.4 (MB-262), rulings (B) of 2026-11-25 and (A) of
@@ -2623,7 +2703,8 @@ private:
             .modeInject = unnaturalZone_.modeInject.getAmount(),
             .pitchEnvEndHz = toneShaper_.getPitchEnvEndHz(),
             .pitchEnvTimeMs = toneShaper_.getPitchEnvTimeMs(),
-            .bodyTrim = bodyTrimGain_};
+            .bodyTrim = bodyTrimGain_,
+            .tensionModAmt = tensionModAmt_};
         if (!(key == strikeNormKey_)) {
             // T2.11: the key holds every StringMapper input (Size, Material,
             // Decay, Strike Position), so it serves the String body too.
@@ -2648,6 +2729,11 @@ private:
                 // so its note is the same strike with the old gain.
                 const float configGain = measuredStrikeOutputGainExcited(
                     bank, exciter, probeVelocity, strikeNormRefEnergy_);
+                // T4.42: FMImpulse's tension reference, measured with the
+                // glide it drives (glideStrikeRefEnergy).
+                if (exciter == ExciterType::FMImpulse && body == BodyModelType::Membrane)
+                    strikeNormRefEnergy_ =
+                        glideStrikeRefEnergy(bank, probeVelocity, strikeNormRefEnergy_);
                 if (!referenceProbe_)
                     strikeNormLevelFactor_ = strikeLevelFactor(bank, key, configGain);
                 strikeNormGain_ = levelFactorBypassed_
@@ -3644,6 +3730,9 @@ private:
         // T3.4, fourth ruling (2026-11-26): the make-up is measured at the
         // trimmed body level, so a Body Trim change re-measures.
         float bodyTrim = 1.0f;
+        // T4.42: the tension glide an FMImpulse Membrane reference (and
+        // T3.4's resonance probe) is measured with.
+        float tensionModAmt = 0.0f;
         [[nodiscard]] bool operator==(const StrikeNormKey&) const = default;
     };
     StrikeNormKey strikeNormKey_{};
