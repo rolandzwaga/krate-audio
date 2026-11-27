@@ -11,12 +11,13 @@
 //   Strike pos    -> per-mode amplitude via computePlateAmplitude (FR-034)
 //   Material      -> brightness & damping profile    (FR-033)
 //   Decay         -> decayTime multiplier
-//   modeStretch   -> stretch scalar (forwarded to bank)
+//   modeStretch   -> stretch scalar (forwarded to bank; 0 at 1.0, mode_stretch.h)
 //   decaySkew     -> per-mode decay-rate scale (applyDecaySkew)
 // ==============================================================================
 
 #include "../voice_common_params.h"
 #include "membrane_mapper.h"  // for MapperResult
+#include "mode_stretch.h"
 #include "plate_modes.h"
 
 #include <krate/dsp/processors/modal_resonator_bank.h>
@@ -57,11 +58,10 @@ struct PlateMapper
         // (4) Material-derived parameters (metallic, bright)
         r.brightness = 0.5f + 0.5f * params.material;  // plates are metallic
 
-        // modeStretch routes through as the 'stretch' scalar. The bank's
-        // internal stretch uses [0,1] so we map [0.5, 2.0] -> [0, 1].
-        const float stretchNorm = std::clamp(
-            (params.modeStretch - 0.5f) * (1.0f / 1.5f), 0.0f, 1.0f);
-        r.stretch = stretchNorm;
+        // modeStretch routes through as the bank's 'stretch' scalar: exactly
+        // 0 at 1.0 (physical), so the partials stay on kPlateRatios; above
+        // 1.0 it rises to 0.667 at 2.0 (mode_stretch.h, fix plan T4.5).
+        r.stretch = stretchAboveUnity(params.modeStretch);
 
         // (5) Decay time (plates ring long)
         const float baseDecayTime =

@@ -12,7 +12,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#include "dsp/bodies/bell_modes.h"
 #include "dsp/bodies/membrane_mapper.h"
+#include "dsp/bodies/plate_modes.h"
+#include "dsp/bodies/shell_modes.h"
 #include "dsp/drum_voice.h"
 #include "dsp/pad_config.h"
 #include "dsp/pad_config_apply.h"
@@ -21,9 +24,12 @@
 
 #include <allocation_detector.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <iomanip>
+#include <memory>
+#include <utility>
 #include <vector>
 #include <krate/dsp/core/db_utils.h>
 
@@ -276,4 +282,237 @@ TEST_CASE("Mode Stretch default PadConfig decodes to exactly 1.0 and adds no Mem
     INFO("Membrane stretch delta = " << std::setprecision(17)
          << static_cast<double>(stretchA) - static_cast<double>(stretchB));
     REQUIRE(stretchA == stretchB);
+}
+
+// ==============================================================================
+// MB-031 / MB-214 / MB-205 (fix plan T4.5) -- Mode Stretch 1.0 is neutral on
+// Plate, Shell, Bell and NoiseBody: their mode tables already hold the body's
+// bending dispersion, so the physical setting must leave them on the table.
+//
+// Expected ratios are typed from the sources (report section 5), not computed
+// by the code under test:
+//  - Bell: the ideal tuned church-bell partials relative to the nominal, hum
+//    0.25, prime 0.5, tierce 0.6, quint 0.75, nominal 1.0, octave nominal 2.0
+//    (Fletcher & Rossing, The Physics of Musical Instruments, 2nd ed., 1998,
+//    ch. 21, Table 21.1, as quoted by Wikipedia "Strike tone"; the audit did
+//    not open the textbook itself; Hibbert et al., "Partial Frequencies and
+//    Chladni's Law in Church Bells", Open Journal of Acoustics 4 (2014) 70-77,
+//    Table 6, 2752-bell averages of the real partials around these targets).
+//    Relative to the hum: 1, 2, 2.4, 3, 4 and 8 for kBellRatios[0..4] and [6].
+//  - Shell: the free-free bar eigenvalue series, roots of cos(bL) cosh(bL) = 1
+//    (Fletcher & Rossing 1998, ch. 2, as quoted in report section 5 claim 13;
+//    J. Woodhouse, Euphonics 3.2.1, eq. 17; checked by the audit's numerical
+//    root solve): 1, 2.757, 5.404, 8.933, 13.344, 18.637 for k = 0..5.
+//  - Plate and NoiseBody: kPlateRatios, whose Chladni-law values are pinned by
+//    test_plate_body.cpp ("PlateModes: kPlateRatios == free-plate Chladni").
+// ==============================================================================
+
+namespace {
+
+constexpr double kTableRate = 96000.0;  // fewer modes cut at Nyquist
+
+int tableModeCount(Membrum::BodyModelType body)
+{
+    switch (body)
+    {
+    case Membrum::BodyModelType::Plate:     return Membrum::Bodies::kPlateModeCount;      // 48
+    case Membrum::BodyModelType::Shell:     return Membrum::Bodies::kShellModeCount;      // 32
+    case Membrum::BodyModelType::Bell:      return Membrum::Bodies::kBellModeCount;       // 16
+    case Membrum::BodyModelType::NoiseBody: return 64;  // NoiseBodyMapper::kNoiseBodyModeCount
+    default:                                return 0;
+    }
+}
+
+// f_k / f_0 the published series gives for table entry k.
+double expectedTableRatio(Membrum::BodyModelType body, int k)
+{
+    using namespace Membrum::Bodies;
+    switch (body)
+    {
+    case Membrum::BodyModelType::Bell:
+    {
+        // Typed from the tuned-bell series (relative to the hum).
+        switch (k)
+        {
+        case 0: return 1.0;
+        case 1: return 2.0;
+        case 2: return 2.4;
+        case 3: return 3.0;
+        case 4: return 4.0;
+        case 6: return 8.0;
+        default:
+            return static_cast<double>(kBellRatios[k]) /
+                   static_cast<double>(kBellRatios[0]);
+        }
+    }
+    case Membrum::BodyModelType::Shell:
+    {
+        // Typed from the free-free bar eigenvalue series.
+        constexpr double kBar[6] = {1.0, 2.757, 5.404, 8.933, 13.344, 18.637};
+        if (k < 6) return kBar[k];
+        return static_cast<double>(kShellRatios[k]) /
+               static_cast<double>(kShellRatios[0]);
+    }
+    case Membrum::BodyModelType::Plate:
+    case Membrum::BodyModelType::NoiseBody:
+        return static_cast<double>(kPlateRatios[k]) /
+               static_cast<double>(kPlateRatios[0]);
+    default:
+        return 0.0;
+    }
+}
+
+// Default PadConfig (Mode Stretch decodes to exactly 1.0) on `body` with the
+// Impulse exciter, no scatter and no air loading.
+Membrum::PadConfig tableConfig(Membrum::BodyModelType body)
+{
+    Membrum::PadConfig cfg{};
+    cfg.bodyModel   = body;
+    cfg.exciterType = Membrum::ExciterType::Impulse;
+    cfg.modeScatter = 0.0f;
+    cfg.airLoading  = 0.0f;
+    return cfg;
+}
+
+double centsBetween(double measured, double expected)
+{
+    return 1200.0 * std::log2(measured / expected);
+}
+
+// Hann-windowed copy, so the Goertzel peak search is not pulled by a stronger
+// neighbour's sidelobes (a real window keeps each peak on its frequency).
+std::vector<float> hannWindowed(const std::vector<float>& in)
+{
+    std::vector<float> out(in.size());
+    const double n = static_cast<double>(in.size());
+    for (std::size_t i = 0; i < in.size(); ++i)
+    {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979323846 *
+                                              static_cast<double>(i) / (n - 1.0));
+        out[i] = static_cast<float>(static_cast<double>(in[i]) * w);
+    }
+    return out;
+}
+
+// Peak frequency within +/-3 % of `centreHz`, 0.006 % bin spacing.
+double peakNear(const std::vector<float>& w, double centreHz)
+{
+    return membrum_body_tests::findPeakFrequency(
+        w.data(), static_cast<int>(w.size()), kTableRate,
+        centreHz * 0.97, centreHz * 1.03, 1024);
+}
+
+} // namespace
+
+TEST_CASE("Mode Stretch 1.0 leaves Plate, Shell, Bell and NoiseBody on their tables",
+          "[unnatural][mode_stretch]")
+{
+    using Membrum::BodyModelType;
+    const BodyModelType bodies[] = {BodyModelType::Plate, BodyModelType::Shell,
+                                    BodyModelType::Bell, BodyModelType::NoiseBody};
+    const char* names[] = {"Plate", "Shell", "Bell", "NoiseBody"};
+
+    for (int b = 0; b < 4; ++b)
+    {
+        const BodyModelType body = bodies[b];
+        auto voice = std::make_unique<Membrum::DrumVoice>();
+        voice->prepare(kTableRate);
+        Membrum::applyPadConfigToVoice(*voice, tableConfig(body));
+        REQUIRE(voice->unnaturalZone().getModeStretch() == 1.0f);
+        voice->noteOn(1.0f);
+
+        const auto& bank = voice->getBodyBankForTest().getSharedBank();
+        const double f0 = static_cast<double>(bank.getModeFrequency(0));
+        INFO(names[b] << " f0 = " << f0 << " Hz");
+        REQUIRE(f0 > 0.0);
+
+        int checked = 0;
+        const int n = tableModeCount(body);
+        for (int k = 0; k < n; ++k)
+        {
+            const double expected = expectedTableRatio(body, k);
+            // Every table mode below 0.45 fs must be installed, on its ratio.
+            if (f0 * expected >= 0.45 * kTableRate)
+                continue;
+            const double fk = static_cast<double>(bank.getModeFrequency(k));
+            const double ratio = fk / f0;
+            INFO(names[b] << " k=" << k << " f_k=" << fk << " Hz ratio="
+                 << ratio << " expected " << expected << " ("
+                 << (fk > 0.0 ? centsBetween(ratio, expected) : 0.0)
+                 << " cents)");
+            CHECK(fk > 0.0);
+            CHECK(ratio == Approx(expected).epsilon(0.001));
+            ++checked;
+        }
+        INFO(names[b] << " modes checked = " << checked);
+        CHECK(checked >= 8);  // Shell: 13 of 32 below 0.45 fs at 96 kHz
+    }
+}
+
+TEST_CASE("Mode Stretch 1.0 renders Shell and Bell partials on their published series",
+          "[unnatural][mode_stretch]")
+{
+    // static: the capture-less lambda below may use them (g++ rejects an
+    // automatic constexpr that std::min binds by reference).
+    static constexpr int kN     = 65536;  // 0.68 s at 96 kHz
+    static constexpr int kBlock = 256;
+
+    auto render = [](Membrum::BodyModelType body, float strikePosition) {
+        auto cfg = tableConfig(body);
+        cfg.strikePosition = strikePosition;
+        cfg.noiseLayerMix  = 0.0f;
+        cfg.clickLayerMix  = 0.0f;
+        auto voice = std::make_unique<Membrum::DrumVoice>();
+        voice->prepare(kTableRate);
+        Membrum::applyPadConfigToVoice(*voice, cfg);
+        REQUIRE(voice->unnaturalZone().getModeStretch() == 1.0f);
+        voice->noteOn(1.0f);
+        std::vector<float> buf(static_cast<std::size_t>(kN), 0.0f);
+        for (int off = 0; off < kN; off += kBlock)
+            voice->processBlock(buf.data() + off, std::min(kBlock, kN - off));
+        const auto& bank = voice->getBodyBankForTest().getSharedBank();
+        std::vector<double> bankHz;
+        for (int k = 0; k < bank.getNumModes(); ++k)
+            bankHz.push_back(static_cast<double>(bank.getModeFrequency(k)));
+        return std::make_pair(hannWindowed(buf), bankHz);
+    };
+
+    SECTION("Shell modes 2-6 sit on the free-free bar series")
+    {
+        const auto [w, bankHz] = render(Membrum::BodyModelType::Shell, 0.3f);
+        REQUIRE(bankHz.size() >= 6);
+        const double f0 = peakNear(w, bankHz[0]);
+        INFO("Shell measured f0 = " << f0 << " Hz");
+        constexpr double kBar[6] = {1.0, 2.757, 5.404, 8.933, 13.344, 18.637};
+        for (int k = 1; k <= 5; ++k)
+        {
+            const double expected = f0 * kBar[k];
+            const double found    = peakNear(w, expected);
+            const double cents    = centsBetween(found, expected);
+            INFO("Shell mode " << (k + 1) << " expected " << expected
+                 << " Hz found " << found << " Hz (" << cents << " cents)");
+            CHECK(std::abs(cents) <= 5.0);
+        }
+    }
+
+    SECTION("Bell hum, prime, tierce and quint sit on the tuned-bell series")
+    {
+        // Strike at the lip (0): no principal partial has a nodal circle
+        // there, so every partial is excited at full strength.
+        const auto [w, bankHz] = render(Membrum::BodyModelType::Bell, 0.0f);
+        REQUIRE(bankHz.size() >= 5);
+        const double nominal = peakNear(w, bankHz[4]);
+        INFO("Bell measured nominal = " << nominal << " Hz");
+        constexpr double kRatio[4] = {0.25, 0.5, 0.6, 0.75};
+        const char* labels[4] = {"hum", "prime", "tierce", "quint"};
+        for (int k = 0; k < 4; ++k)
+        {
+            const double expected = nominal * kRatio[k];
+            const double found    = peakNear(w, expected);
+            const double cents    = centsBetween(found, expected);
+            INFO("Bell " << labels[k] << " expected " << expected
+                 << " Hz found " << found << " Hz (" << cents << " cents)");
+            CHECK(std::abs(cents) <= 5.0);
+        }
+    }
 }

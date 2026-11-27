@@ -230,7 +230,7 @@ struct LevelTrim
 };
 
 constexpr std::size_t kLevelSlot = 4;
-constexpr std::array<LevelTrim, 34> kLevelTrims{{
+constexpr std::array<LevelTrim, 39> kLevelTrims{{
     {"Acoustic Studio Kit", 2, -1.2},  {"Acoustic Studio Kit", 5, -3.1},
     {"Acoustic Studio Kit", 7, -1.3},  {"Acoustic Studio Kit", 15, -0.7},
     {"Acoustic Studio Kit", 17, -0.6}, {"Jazz Brushes", 5, -1.4},
@@ -248,6 +248,11 @@ constexpr std::array<LevelTrim, 34> kLevelTrims{{
     {"Experimental FX Kit", 10, -2.5}, {"Glass Bell Garden", 27, -1.0},
     {"Glass Bell Garden", 28, -0.5},   {"Glass Bell Garden", 30, -1.1},
     {"Glass Bell Garden", 31, -2.4},   {"Ghost Bones", 15, -0.2},
+    // Fix plan T4.5: the pads Mode Stretch 1.0's neutral point lifted above
+    // -1.5 dBTP; an entry for a pad already listed stacks on it.
+    {"Orchestral", 1, -0.9},           {"Rock Big Room", 16, -1.1},
+    {"Latin Perc", 20, -2.2},          {"Experimental FX Kit", 8, -0.3},
+    {"Glass Bell Garden", 31, -0.5},
 }};
 
 float fixtureOrRuled(const char* kit, int pad, std::size_t slot, float fixture)
@@ -259,12 +264,14 @@ float fixtureOrRuled(const char* kit, int pad, std::size_t slot, float fixture)
     }
     if (slot == kLevelSlot)
     {
+        // Applied in table order, as the generator applies them.
+        double level = static_cast<double>(fixture);
         for (const auto& t : kLevelTrims)
         {
             if (std::string(t.kit) == kit && t.pad == pad)
-                return static_cast<float>(static_cast<double>(fixture) *
-                                          std::pow(10.0, t.levelDb / 20.0));
+                level *= std::pow(10.0, t.levelDb / 20.0);
         }
+        return static_cast<float>(level);
     }
     return fixture;
 }

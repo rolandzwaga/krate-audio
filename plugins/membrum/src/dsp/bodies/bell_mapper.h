@@ -15,6 +15,7 @@
 #include "../voice_common_params.h"
 #include "bell_modes.h"
 #include "membrane_mapper.h"  // for MapperResult
+#include "mode_stretch.h"
 
 #include <krate/dsp/processors/modal_resonator_bank.h>
 
@@ -57,9 +58,10 @@ struct BellMapper
         // church bells (FR-024).
         r.brightness = 0.7f + 0.3f * params.material;
 
-        const float stretchNorm = std::clamp(
-            (params.modeStretch - 0.5f) * (1.0f / 1.5f), 0.0f, 1.0f);
-        r.stretch = stretchNorm;
+        // Mode Stretch: exactly 0 at 1.0 (physical), so the partials stay on
+        // the tuned-bell series, nominal/hum 4.000 (mode_stretch.h, fix plan
+        // T4.5).
+        r.stretch = stretchAboveUnity(params.modeStretch);
 
         // Bells ring the longest of all modal bodies; still kept below the
         // bank's internal 5 s clamp at the max end of the Decay sweep.

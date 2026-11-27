@@ -15,12 +15,13 @@
 //   Strike pos    -> per-mode amplitude via computePlateAmplitude (free plate)
 //   Material      -> metallic bright damping, noise filter cutoff bias
 //   Decay         -> decayTime multiplier + noise envelope scale
-//   modeStretch   -> forwarded to bank
-//   decaySkew     -> per-mode decay-rate scale (applyDecaySkew)
+//   modeStretch   -> forwarded to bank (0 at 1.0, mode_stretch.h)
+//   decaySkew    -> per-mode decay-rate scale (applyDecaySkew)
 // ==============================================================================
 
 #include "../voice_common_params.h"
 #include "membrane_mapper.h"  // for MapperResult
+#include "mode_stretch.h"
 #include "natural_fundamental.h"
 #include "plate_modes.h"
 
@@ -78,8 +79,9 @@ struct NoiseBodyMapper
     //        Dense, f0 = 250 * 0.1^size: the default Hat keeps 64 modes and
     //          the Cymbal 62, both with a median 2-10 kHz gap under 300 Hz;
     //          hats and cymbals.
-    //      At full Stretch and full Scatter a size-0 Dense pad fits about 32
-    //      modes: the invariant is the same installed set at every rate.
+    //      At full Stretch (bank stretch 0.667 since fix plan T4.5) and full
+    //      Scatter a size-0 Dense pad fits 40 modes: the invariant is the same
+    //      installed set at every rate.
     //      FeedbackExciter forces the per-sample SLOW path (smoothCoefficients
     //      every sample); to keep that path affordable, DrumVoice caps NoiseBody
     //      at kFeedbackModeCap (32) modes via VoiceCommonParams::maxModes when
@@ -144,8 +146,9 @@ struct NoiseBodyMapper
             ? kNoiseBodyDenseBaseHz : kNoiseBodySparseBaseHz;
         const float f0 = baseHz * std::pow(0.1f, params.size);
 
-        const float stretchNorm = std::clamp(
-            (params.modeStretch - 0.5f) * (1.0f / 1.5f), 0.0f, 1.0f);
+        // Mode Stretch: exactly 0 at 1.0 (physical), so the cloud stays on
+        // kPlateRatios (mode_stretch.h, fix plan T4.5).
+        const float stretchNorm = stretchAboveUnity(params.modeStretch);
         const float scatter = std::clamp(params.modeScatter, 0.0f, 1.0f);
 
         int numModes = std::min(

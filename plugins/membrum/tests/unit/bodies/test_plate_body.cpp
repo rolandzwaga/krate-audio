@@ -253,9 +253,8 @@ TEST_CASE("PlateBody: first 8 partial ratios within +/-3% (SC-002, US2-2)",
     // 1.11 x f0 four times stronger than the (2,0) fundamental, and the f0
     // search window [0.7, 1.3] x f0 then finds (0,1) instead.
     params.strikePos = 0.7f;
-    // Measure the PURE Chladni ratios: neutralise the modeStretch warp
-    // (modeStretch 0.5 -> stretchNorm 0) which otherwise pushes high modes sharp.
-    params.modeStretch = 0.5f;
+    // Mode Stretch stays at its default 1.0, which leaves the plate on its
+    // pure Chladni ratios (fix plan T4.5, MB-031).
 
     std::vector<float> buf(kN, 0.0f);
     runBodyImpulse(bank, Membrum::BodyModelType::Plate, params, kSR,

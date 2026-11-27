@@ -553,12 +553,12 @@ TEST_CASE("NoiseBodyMapper: no installed mode exceeds the audible ceiling",
 TEST_CASE("NoiseBody: Noise Cloud selects the 1500 Hz or the 250 Hz mode cloud",
           "[body][noise_body][density]")
 {
-    // The pad's Noise Cloud reaches the bank: mode 0 sits at f0 x the bank's
-    // stretch warp sqrt(1 + B), B = (1/3)^2 x 0.01 at Mode Stretch 1.0
-    // (makeDefaultParams, scatter 0), and the Sparse cloud is the sparser one.
-    // Expected f0 typed from the laws at size 0.5: 1500 x sqrt(0.1) = 474.342
-    // Hz, 250 x sqrt(0.1) = 79.057 Hz.
-    const double warp = std::sqrt(1.0 + (1.0 / 9.0) * 0.01);
+    // The pad's Noise Cloud reaches the bank: mode 0 sits at f0 (Mode Stretch
+    // 1.0 adds no stretch warp since fix plan T4.5; makeDefaultParams, scatter
+    // 0), and the Sparse cloud is the sparser one. At the default hat's size
+    // 0.15 the Sparse cloud's 19 kHz ceiling cuts its table (at size 0.5 both
+    // clouds now install all 64 modes). Expected f0 typed from the laws at
+    // size 0.15: 1500 x 0.1^0.15 = 1061.919 Hz, 250 x 0.1^0.15 = 176.986 Hz.
     int counts[2] = {0, 0};
     for (int dense = 0; dense < 2; ++dense)
     {
@@ -567,9 +567,10 @@ TEST_CASE("NoiseBody: Noise Cloud selects the 1500 Hz or the 250 Hz mode cloud",
         bank.setBodyModel(Membrum::BodyModelType::NoiseBody);
         auto p = makeDefaultParams();
         p.noiseCloud = dense != 0 ? 1.0f : 0.0f;
+        p.size       = 0.15f;
         bank.configureForNoteOn(p, 0.0f);
         const auto& sb = bank.getSharedBank();
-        const double expected = (dense != 0 ? 79.057 : 474.342) * warp;
+        const double expected = dense != 0 ? 176.986 : 1061.919;
         INFO("cloud " << dense << ": mode 0 " << sb.getModeFrequency(0) << " Hz, "
              << sb.getNumActiveModes() << " modes");
         CHECK(sb.getModeFrequency(0) == Approx(expected).epsilon(1e-4));

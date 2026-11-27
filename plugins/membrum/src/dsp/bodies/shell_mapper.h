@@ -22,6 +22,7 @@
 
 #include "../voice_common_params.h"
 #include "membrane_mapper.h"  // for MapperResult
+#include "mode_stretch.h"
 #include "shell_modes.h"
 
 #include <krate/dsp/processors/modal_resonator_bank.h>
@@ -57,9 +58,9 @@ struct ShellMapper
         // so the Decay knob retains meaningful RT60 range across high modes.
         r.brightness = 0.85f + 0.15f * params.material;
 
-        const float stretchNorm = std::clamp(
-            (params.modeStretch - 0.5f) * (1.0f / 1.5f), 0.0f, 1.0f);
-        r.stretch = stretchNorm;
+        // Mode Stretch: exactly 0 at 1.0 (physical), so the partials stay on
+        // the free-free bar series (mode_stretch.h, fix plan T4.5).
+        r.stretch = stretchAboveUnity(params.modeStretch);
 
         // Metallic beam but kept modest so the 10x Decay knob scale stays
         // below the bank's internal 5 s clamp.

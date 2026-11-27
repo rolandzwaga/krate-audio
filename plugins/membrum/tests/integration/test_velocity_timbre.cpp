@@ -183,7 +183,8 @@ void checkKit(int kitIndex)
 // Instrument-level bar (user ruling 2026-11-26): direction, ratio > 1.0. The 2x value of SC-005 / FR-016
 // holds only at exciter level (unit/exciters/test_velocity_mapping.cpp); each reading is printed against 2x.
 // Known-red rows, owned by T4.38: Mallet/Membrane with pitch envelope and Clap/NoiseBody (inverted), and
-// Impulse/Membrane size 0.2 (pitch envelope off).
+// Impulse/Membrane size 0.2 (pitch envelope off). Since T4.5 the Clap/NoiseBody row also fails its peak
+// assertion (vel 127 peak -7.07 dBFS against < -7.5; ruling 2026-11-27, T4.38).
 TEST_CASE("Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 through the processor",
           "[membrum][processor][velocity][sc005]")
 {
@@ -206,8 +207,11 @@ TEST_CASE("Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 throu
 }
 
 // One case per factory kit, per-push. Known-red pads (kit data, owned by T5.14): World Metal 36 / 38,
-// Ghost Bones 38 / 42, Glass Bell Garden 36 / 38, Experimental FX Kit 38. Cajon and Frames 38 (0.985 on the
-// 8-hit mean) reads 1.011 on the 32-hit mean.
+// Ghost Bones 38 / 42, Glass Bell Garden 36 / 38, Experimental FX Kit 38. Known-red since T4.5 (Mode Stretch
+// 1.0 neutral; ruling 2026-11-27, owned by T4.38's velocity-to-brightness law, falling back to T5.14 kit
+// data): note 42 of Acoustic Studio Kit 0.977, Jazz Brushes 0.889, Rock Big Room 0.882, Vintage Wood 0.884,
+// 808 Electronic Kit 0.964, 909 Drum Machine 0.916, LinnDrum CR-78 0.901, Trap Modern 0.919, and Cajon and
+// Frames 38 (Impulse/Plate) 0.976 on the 32-hit mean.
 #define VELOCITY_TIMBRE_KIT_CASE(idx, kitName)                                                          \
     TEST_CASE("Velocity timbre: no pad of " kitName " gets darker when hit harder",                     \
               "[membrum][processor][velocity][factory]")                                                \

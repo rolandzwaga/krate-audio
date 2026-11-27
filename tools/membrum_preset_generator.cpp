@@ -679,6 +679,14 @@ const std::vector<LimiterHeadroomTrim> kLimiterHeadroomTrims = {
     {"Experimental FX Kit", 10, -2.5},  {"Glass Bell Garden", 27, -1.0},
     {"Glass Bell Garden", 28, -0.5},    {"Glass Bell Garden", 30, -1.1},
     {"Glass Bell Garden", 31, -2.4},    {"Ghost Bones", 15, -0.2},
+    // Fix plan T4.5 (MB-031): with Mode Stretch 1.0 neutral these pads rose
+    // above -1.5 dBTP (Orchestral 37 -1.63 -> -0.69, Rock Big Room 52 -1.90 ->
+    // -0.50, Latin Perc 56 -2.04 -> +0.59, Experimental FX 44 -1.68 -> -1.28,
+    // Glass Bell Garden 67 -1.67 -> -1.15); the same rule brings them back to
+    // about -1.6 dBTP. An entry for a pad already listed above stacks on it.
+    {"Orchestral", 1, -0.9},            {"Rock Big Room", 16, -1.1},
+    {"Latin Perc", 20, -2.2},           {"Experimental FX Kit", 8, -0.3},
+    {"Glass Bell Garden", 31, -0.5},
 };
 
 int main(int argc, char* argv[]) {

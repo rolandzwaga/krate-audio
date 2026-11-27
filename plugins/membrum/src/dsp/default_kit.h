@@ -244,9 +244,12 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             cfg.level          = 0.8f;
             // NoiseBurstDuration = 10ms -> (10-2)/13 = 0.615385...
             cfg.noiseBurstDuration = static_cast<float>((10.0 - 2.0) / 13.0);
-            // Metallic inharmonic cloud: 1.4x stretch + heavy scatter so the 32+
+            // Metallic inharmonic cloud: 1.9x stretch + heavy scatter so the 32+
             // plate modes fuse into a dense wash instead of a resolvable chime.
-            cfg.modeStretch = 0.6f;   // norm of [0.5,2.0] -> ~1.4x
+            // norm of [0.5,2.0] -> 1.9x: bank stretch 0.6, the warp this pad
+            // had at 1.4x before Mode Stretch 1.0 became neutral (fix plan
+            // T4.5, user ruling 2026-11-26).
+            cfg.modeStretch = static_cast<float>((1.9 - 0.5) / 1.5);
             // Neutral (fix plan T4.8, user ruling 2026-11-25, option A): the old
             // 0.55 was authored for the amplitude tilt; as a per-mode decay tilt
             // it cut the wash below Crash AC-1 / AC-3's bars.
@@ -384,8 +387,11 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             cfg.airLoading  = 0.0f;
             cfg.modeScatter = 0.35f;   // heavy scatter -> inharmonic cloud (Cymbal
                                        // uses 0.35 for exactly this reason).
-            cfg.modeStretch = 0.60f;   // stretch the plate ratios off their tuned
-                                       // grid so no single partial dominates.
+            // Stretch the plate ratios off their tuned grid so no single
+            // partial dominates: 1.9x, bank stretch 0.6, the warp this pad had
+            // at 1.4x before Mode Stretch 1.0 became neutral (fix plan T4.5,
+            // user ruling 2026-11-26).
+            cfg.modeStretch = static_cast<float>((1.9 - 0.5) / 1.5);
             break;
     }
 
