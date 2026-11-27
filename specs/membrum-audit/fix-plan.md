@@ -5462,6 +5462,35 @@ Kit and Acoustic Studio Kit, and Glass Bell Garden 64 (T4.28 evidence f:/tmp/mem
 4. **Acceptance.** Kit band distance at 96 kHz within the 48 kHz hit-to-hit floor's distribution (median <= 0.6 dB,
    no pad more than 1 dB above its own 48 kHz floor); 44.1 kHz no worse than today; kit table to the phase-end review.
 
+**Verify result (2026-11-27, lane B, run wf_d0270f95-d07 on ce2c2792 = T4.28 + audit/membrum 03161e7f; evidence
+f:/tmp/membrum-fix-laneb/T4.39/; red test backed up in f:/tmp/membrum-fix-laneb/T4.39/wip/ (new/ + wip.patch)):
+BLOCKED on lane A's drum_voice / exciter queue.** Every attributed stage is in a lane-A file. The one lane-B candidate,
+band-limiting level_calibration.h to 24 kHz, was not a cause (median 0.876 -> 0.890 dB) and was reverted.
+- Measurement (PRE-AUTHORIZED): the band transform uses a Hann window of the same length in SECONDS at every rate
+  (8192 samples at 48 kHz, zero-padded, hop window/4). T4.28's fixed 8192-sample window is twice as wide in Hz at
+  96 kHz: Vintage Wood 43 read 3.06 dB with identical audio. 48 kHz values are bit-identical between the two methods.
+- Before, on the T4.29 kits (459 pads, 8 hits, v100): 96 vs 48 kHz median 0.88 dB (1.08 with T4.28's window), 61 pads
+  over 2 dB, 78 pads more than 1 dB above their own floor (104 with T4.28's window). 44.1 kHz median 0.35 dB. 48 kHz
+  hit-to-hit floor median 0.51 dB. This is also T4.28's kit-table re-run on the regenerated kits.
+- Per-stage A/B on the 104 worst pads (median 1.90 dB with nothing bypassed):
+  - click layer off 1.77 (15 pads better, e.g. Latin Perc 63 1.81 -> 0.24, Cajon 52 2.11 -> 0.61);
+  - NoiseBody wash off 1.88 (Latin Perc 55 4.59 -> 1.06, but Trap 42 3.77 -> 4.64);
+  - tone shaper off 1.89 (808 40 5.46 -> 3.10, LinnDrum 38 2.60 -> 0.94);
+  - shell bank off 1.88 (5 better);
+  - noise layer, coupling, limiter, tension modulation: not causes.
+- Per class: NoiseBurst exciter on 39 of the 78 pads over floor; its per-mode amplitudes scramble at 96 kHz (LinnDrum
+  54: the 3632 Hz mode +20 dB, the 946 Hz mode -12 dB). FMImpulse/Bell has 7 of 50 over floor (likely 48 kHz
+  sideband aliasing, a model question). Mallet/Membrane has 0 of 55 (median 0.20 dB).
+- T4.28's strike-norm claim: CONFIRMED as a constant -1.67 dB level offset on about 20 acoustic NoiseBody hats (likely
+  T4.25's kStrikeCeiling clamping at one rate only), REFUTED as the main cause of the note-42 hats (AS 42 / 808 42 /
+  909 42 deviate +0.33 / +0.32 / -0.07 dB yet read 3.25 / 3.14 / 2.33 dB). Removing the offset kit-wide reads worse
+  (median 0.917, 93 over floor), so a fix targets the clamp only.
+- PRE-AUTHORIZED: the kept test, test_kit_rate_invariance.cpp, has 5 per-push cases (2-3 worst pads each, 6-10 s) plus
+  4 [long] per-category cases and a [long] median case. Bars: median <= 0.6 dB, floor + 1 dB.
+- Fix order once lane A's T4.38 is committed (lane B): (1) click path rate law (sqrt(fs/48k) recovers only 0.1-0.3 dB,
+  so a further dependence remains); (2) the NoiseBurst mode scramble; (3) tone-shaper drive; (4) wash and the shell
+  bank (the shell opt-in arrives with T4.20); (5) the strike-ceiling clamp. FMImpulse aliasing stops for a ruling.
+
 ### T4.40 — The resonance make-up matches the hits a pool actually plays
 
 **Findings:** follow-up of MB-262 (T3.4's fifth ruling, user standing ruling 2026-11-26 night, option (b)).
