@@ -180,6 +180,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.25 | Strike normalisation as a ceiling changes the level of every pad. Adopt it? | None: ask. Without a ruling the normalisation stays and only the comments change. | Adopt the ceiling (2026-11-25): strike position, size and damping move the level as the T4.25 cases require; every pad's level change is restored per pad in the phase-5 retune (not by undoing the ceiling). No stop before step 2. |
 | T4.26 | One millisecond of limiter look-ahead adds reported latency and delays the aux buses to match. Accept? | None: ask. | Accept (2026-11-25): 1 ms look-ahead on Membrum's bus limiter, latency reported, aux buses delayed to match; the shared limiter's look-ahead stays opt-in so Profundum, Seraphis and Vorago are unchanged. |
 | T5.2 | (spec-conflict stop, lane B) On the default kit's toms 45 / 47 (a major third apart) no Global Coupling range meets MB-169's -30 dB band: SC-002 caps the drive at +5.2 dB (band -52.2 dB), and the SC-007 limiter caps the band at -31.35 dB at any drive. | - | (2026-11-27, pre-authorized) (A): MB-169 is measured on a tom pair tuned to the same pitch (pad 11 tuned to pad 9, as SC-008 tunes its receiver). HEAD reads -28.83 dB there, so MB-169 is REFUTED and the -46..-26 dB range, SC-002, SC-007 and the kits stay unchanged. MB-170 (the onset case) and MB-259 (the manual) finish the task; the range lives in PadReceiverBank since T4.1, so there is no shared-header change. |
+| T4.39 | (fix-run stop, lane B) The 96 kHz bar cannot be met with 48 kHz bit-identical: FMImpulse aliases at 48 kHz, the tone shaper is rate-dependent, the NoiseBody wash replays one realisation per voice, and 8 hits cannot meet the median (0.716 against 0.6). | - | (2026-11-27, pre-authorized) Q1 (A): oversample FMImpulse (2x below 88.2 kHz) and the tone shaper's drive / fold, and pin and fix the AS 38 / Rock 38 filter cause; 48 kHz is no longer bit-identical on those pads. Q2: the wash gets a per-hit seed (T2.23 policy). Q3: 32-hit sets. Unexplained pads stay in the task. CPU lane after the commit. |
 | T5.6 | (stop at commit, lane B) The fmRatio default move (0.5 -> 0.133333, inert on non-FMImpulse pads) turned "Factory kit presets: stored macros reach the sound and every kit plays as before" red on 20 kits against its version-5 fixture. Rule the fixture? | - | (2026-11-27, pre-authorized) Yes: on a non-FMImpulse pad whose fixture fmRatio is 0.5 the case expects `PadConfig{}.fmRatio`, as `kRuledEdits` does for kit data changed on purpose; FMImpulse pads still compare against the fixture. The kit probe is byte-identical on all 640 rows. Committed 9a2ba62e. |
 | T5.3, T5.4, T5.5 | Each finding offers "implement" or "relabel / document". Which? | None: ask. | (2026-11-25) T5.3: 2a, implement the compression below 1.0. T5.4: 2B, keep absolute Hz and show it (Size knobs dimmed, never disabled, "Size (decay)"), defaults 160 / 50 Hz. T5.5: (a), implement live edits for the seven fields, Level smoothed. No stop before step 2. |
 | T6.10 | Friction sustain and `modeInject` ring-on are documented constraints the engine does not implement. Correct the documents, or build the behaviour? | Correct the documents; building the behaviour is a feature request. | Build the behaviour, inside this audit (2026-11-25): new task T6.11 (sustained Friction bow until note-off, ModeInject plateau until note-off); T6.10 then documents what T6.11 built. |
@@ -5533,6 +5534,38 @@ band-limiting level_calibration.h to 24 kHz, was not a cause (median 0.876 -> 0.
 - Fix order once lane A's T4.38 is committed (lane B): (1) click path rate law (sqrt(fs/48k) recovers only 0.1-0.3 dB,
   so a further dependence remains); (2) the NoiseBurst mode scramble; (3) tone-shaper drive; (4) wash and the shell
   bank (the shell opt-in arrives with T4.20); (5) the strike-ceiling clamp. FMImpulse aliasing stops for a ruling.
+
+**Fix run (2026-11-27, lane B, run wf_059b2c6c-e80 on b34d3922; evidence f:/tmp/membrum-fix-laneb/T4.39/kit2/; WIP
+saved, not in the tree: f:/tmp/membrum-fix-laneb/T4.39/wip2/wip2.patch + wip2/new/test_kit_rate_invariance.cpp for
+plugins/membrum/tests/integration/):** stopped on three questions. With every fix that keeps 48 kHz bit-identical,
+96 vs 48 kHz reads median 0.716 dB / 35 pads over floor + 1 at 8 hits (0.893 / 87 before), and 0.487 / 19 at 32 hits.
+44.1 kHz improves too: 0.362 / 13 -> 0.300 / 5 at 8 hits.
+- Found and fixed in the WIP: (a) C-amp strike level and the T4.25 level factor came from host-rate probes; they now
+  come from a 48 kHz twin probe in StrikeNormTable (AS 49 4.72 -> 0.18 dB over floor). Prepare cost at 44.1 kHz
+  11.2 -> 22.3 s for 20 kits (+100 %), at 96 kHz +7 %, at 48 kHz unchanged. (b) Body gain, shell gain and resonance
+  make-up are taken from the 48 kHz values, with the gains scaled by 48k / fs. (c) The NoiseBody wash had no hit seed.
+  (d) BowExciter rosin noise: a new opt-in scales it by sqrt(fs/48k), and FrictionExciter enables it (shared;
+  Innexus consumer).
+- Refuted: the click rate law, the modal and shell banks' linear response, the retune path, Nonlinear Coupling,
+  ultrasonic intermodulation, and the NoiseBurst exciter level.
+- Left: 6 FMImpulse/Bell pads (48 kHz sideband aliasing; an ideal FM simulation reads 48 kHz -2.68 dB and 96 kHz
+  -0.48 dB against 384 kHz); 5 tone-shaper pads (AS 38 / Rock 38 filter, EFX 41 / 43 / 45 / 50 drive and fold);
+  5 unexplained (Latin Perc 55 / 56 shell 8-16 kHz, Tabla 61 and Drone and Sustain 60 / 61 String waveguide);
+  3 noise-fluke hats (AS 42, 808 42, GBG 64).
+
+**Ruling (2026-11-27, pre-authorized: the user said to take lane B's recommendations):**
+- Q1 (A): remove the artefact at every rate. Oversample the FMImpulse exciter (2x below 88.2 kHz) and the tone
+  shaper's drive and fold, and pin the AS 38 / Rock 38 filter cause first and fix it. 48 kHz is then NOT
+  bit-identical on these pads: the 6 FM pads gain about +2 dB below 2 kHz and the drive / fold pads move slightly
+  (kit table to the phase-end review). Rejected: (B) emulate 48 kHz aliasing at high rates; (C) a band-limited 48 kHz
+  reference.
+- Q2: accept the NoiseBody wash per-hit seed (T2.23's ruled per-hit policy, MB-025, applied to the noise source it
+  missed). Each NoiseBody hit plays its own wash, also at 48 kHz.
+- Q3: 32 hits per set (48 kHz ref = hits 0-31, floor = 48 kHz hits 32-63, test = hits 0-31). The per-push cases keep
+  one or two pads each; the [long] per-category cases cost about 4x more.
+- The 5 unexplained pads and the 3 noise-fluke hats stay in this task (task freeze). A kit-data cause on one pad
+  routes to T5.14, a thin reading to T8.6.
+- Q1 (A) adds oversampling, so the CPU lane runs after the commit. Lane A runs it when idle.
 
 ### T4.40 — The resonance make-up matches the hits a pool actually plays
 
