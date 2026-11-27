@@ -3,9 +3,9 @@
 // ==============================================================================
 // Single source of truth for translating between `Membrum::State::KitSnapshot`
 // and the controller's VST3 parameter values. See `controller_state_codec.h`
-// for the full design rationale; this file holds the offset tables and the
-// global-decode/encode logic that previously lived inline (and divergently)
-// inside three separate entry points in `controller.cpp`.
+// for the full design rationale; this file holds the per-pad loops over the
+// field table and the global-decode/encode logic that previously lived inline
+// (and divergently) inside three separate entry points in `controller.cpp`.
 // ==============================================================================
 
 #include "controller_state_codec.h"
@@ -14,6 +14,7 @@
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
 #include "dsp/pad_config.h"
+#include "dsp/pad_field_table.h"
 
 #include <algorithm>
 #include <array>
@@ -25,86 +26,8 @@ using Steinberg::Vst::EditControllerEx1;
 
 namespace {
 
-// PadParamOffsets whose snapshot indices are 0..27 (Phase 1..6 contiguous
-// block: material, size, decay, ..., morphCurve). The order MUST match the
-// `PadSnapshot::sound` documentation in `state_codec.h`.
-constexpr std::array<int, 28> kContiguousOffsets = {
-    kPadMaterial, kPadSize, kPadDecay, kPadStrikePosition, kPadLevel,
-    kPadTSFilterType, kPadTSFilterCutoff, kPadTSFilterResonance,
-    kPadTSFilterEnvAmount, kPadTSDriveAmount, kPadTSFoldAmount,
-    kPadTSPitchEnvStart, kPadTSPitchEnvEnd, kPadTSPitchEnvTime,
-    kPadTSPitchEnvCurve,
-    kPadTSFilterEnvAttack, kPadTSFilterEnvDecay,
-    kPadTSFilterEnvSustain, kPadTSFilterEnvRelease,
-    kPadModeStretch, kPadDecaySkew, kPadModeInjectAmount,
-    kPadNonlinearCoupling,
-    kPadMorphEnabled, kPadMorphStart, kPadMorphEnd,
-    kPadMorphDuration, kPadMorphCurve,
-};
-
-// Exciter secondary block at sound indices 30..33 -> offsets 32..35.
-constexpr std::array<int, 4> kExciterSecOffsets = {
-    kPadFMRatio, kPadFeedbackAmount,
-    kPadNoiseBurstDuration, kPadFrictionPressure,
-};
-
-// Phase 7+ "late" slots: each entry pairs a per-pad offset with its index
-// in `PadSnapshot::sound`. Adding a new phase = appending one row here +
-// one slot count in `state_codec.h`.
-struct LateSlot {
-    int         offset;
-    std::size_t snapIndex;
-};
-constexpr std::array<LateSlot, 28> kLateSlots = {{
-    // Phase 7 noise layer (sound[34..38] -> offsets 42..46).
-    {.offset = kPadNoiseLayerMix,        .snapIndex = 34},
-    {.offset = kPadNoiseLayerCutoff,     .snapIndex = 35},
-    {.offset = kPadNoiseLayerResonance,  .snapIndex = 36},
-    {.offset = kPadNoiseLayerDecay,      .snapIndex = 37},
-    {.offset = kPadNoiseLayerColor,      .snapIndex = 38},
-    // Phase 7 click layer (sound[39..41] -> offsets 47..49).
-    {.offset = kPadClickLayerMix,        .snapIndex = 39},
-    {.offset = kPadClickLayerContactMs,  .snapIndex = 40},
-    {.offset = kPadClickLayerBrightness, .snapIndex = 41},
-    // Phase 8A body damping (sound[42..43] -> offsets 50..51).
-    {.offset = kPadBodyDampingB1,        .snapIndex = 42},
-    {.offset = kPadBodyDampingB3,        .snapIndex = 43},
-    // Phase 8C air-loading + scatter (sound[44..45] -> offsets 52..53).
-    {.offset = kPadAirLoading,           .snapIndex = 44},
-    {.offset = kPadModeScatter,          .snapIndex = 45},
-    // Phase 8D head/shell coupling (sound[46..49] -> offsets 54..57).
-    {.offset = kPadCouplingStrength,     .snapIndex = 46},
-    {.offset = kPadSecondaryEnabled,     .snapIndex = 47},
-    {.offset = kPadSecondarySize,        .snapIndex = 48},
-    {.offset = kPadSecondaryMaterial,    .snapIndex = 49},
-    // Phase 8E tension modulation (sound[50] -> offset 58).
-    {.offset = kPadTensionModAmt,        .snapIndex = 50},
-    // Phase 8F per-pad enable toggle (sound[51] -> offset 59).
-    {.offset = kPadEnabled,              .snapIndex = 51},
-    // Phase 10 three-point pitch envelope extension (sound[52..55] -> offsets 60..63).
-    {.offset = kPadTSPitchEnvKneeEnabled,  .snapIndex = 52},
-    {.offset = kPadTSPitchEnvMidPitch,     .snapIndex = 53},
-    {.offset = kPadTSPitchEnvMidFraction,  .snapIndex = 54},
-    {.offset = kPadTSPitchEnvCurve2,       .snapIndex = 55},
-    // M-9 per-pad pan (sound[56] -> offset 64).
-    {.offset = kPadPan,                    .snapIndex = 56},
-    // Wire coupling (sound[58] -> offset 65). snapIndex 57 = noiseLayerGain.
-    {.offset = kPadWireCoupling,           .snapIndex = 58},
-    // Fix plan T4.7 Kettle (sound[59] -> offset 66).
-    {.offset = kPadKettle,                 .snapIndex = 59},
-    // Fix plan T4.36 Body Trim (sound[60] -> offset 67).
-    {.offset = kPadBodyTrim,               .snapIndex = 60},
-    // Fix plan T4.11 Noise Cloud (sound[61] -> offset 68).
-    {.offset = kPadNoiseCloud,             .snapIndex = 61},
-    // Fix plan T4.20 Head Coupling (sound[62] -> offset 69).
-    {.offset = kPadHeadCoupling,           .snapIndex = 62},
-}};
-
-// Macro block (Phase 6): 5 normalised values, one per macro.
-constexpr std::array<int, 5> kMacroOffsets = {
-    kPadMacroTightness, kPadMacroBrightness, kPadMacroBodySize,
-    kPadMacroPunch,     kPadMacroComplexity,
-};
+// Fix plan T6.1 (MB-092, MB-164): the offset <-> slot map is the field table
+// (dsp/pad_field_table.h), shared with the kit codec and VoicePool.
 
 // VST3 API does not declare `getParamNormalized` const, but it is logically
 // a read. Wrap the const_cast in one place so the rest of the file can stay
@@ -115,6 +38,38 @@ double readParam(const EditControllerEx1& ctrl, ParamID id) noexcept
     return const_cast<EditControllerEx1&>(ctrl).getParamNormalized(id);
 }
 
+[[nodiscard]] ParamID padId(int pad, int offset) noexcept
+{
+    return static_cast<ParamID>(padParamId(pad, offset));
+}
+
+[[nodiscard]] std::size_t slotOf(const PadFieldDesc& f) noexcept
+{
+    return static_cast<std::size_t>(f.soundSlot);
+}
+
+/// The normalised parameter value of a non-macro row of `snap`. Choke group
+/// and output bus come from the authoritative uint8 values (the float64
+/// mirrors in sound[] are write-only and discarded on load by design).
+[[nodiscard]] double paramValueOf(const PadFieldDesc& f,
+                                  const Membrum::State::PadSnapshot& snap) noexcept
+{
+    switch (f.storage)
+    {
+    case PadFieldStorage::ChokeMirror:
+        return static_cast<double>(snap.chokeGroup) / static_cast<double>(f.hi);
+    case PadFieldStorage::BusMirror:
+        return static_cast<double>(snap.outputBus) / static_cast<double>(f.hi);
+    case PadFieldStorage::CouplingAmount:
+        return snap.couplingAmount;
+    case PadFieldStorage::Macro:
+        return snap.macros[static_cast<std::size_t>(f.macroIndex)];
+    case PadFieldStorage::Sound:
+        break;
+    }
+    return snap.sound[slotOf(f)];
+}
+
 } // namespace
 
 // ==============================================================================
@@ -122,10 +77,10 @@ double readParam(const EditControllerEx1& ctrl, ParamID id) noexcept
 // ==============================================================================
 
 PadParamlessFields paramlessFieldsFromSnapshot(
-    const std::array<double, 63>& sound) noexcept
+    const std::array<double, kSoundSlotCount>& sound) noexcept
 {
     PadParamlessFields fields;
-    fields.noiseLayerGain = sound[57];
+    fields.noiseLayerGain = sound[kSlotNoiseLayerGain];
     return fields;
 }
 
@@ -136,64 +91,49 @@ buildPadSnapshotFromParams(const EditControllerEx1& ctrl, int pad,
     Membrum::State::PadSnapshot snap;
 
     // Discrete selectors -- map normalised values to their integer enum.
-    const double excNorm = readParam(ctrl,
-        static_cast<ParamID>(padParamId(pad, kPadExciterType)));
+    const double excNorm = readParam(ctrl, padId(pad, kPadExciterType));
     const int excI = std::clamp(
         static_cast<int>(excNorm * static_cast<double>(ExciterType::kCount)),
         0, static_cast<int>(ExciterType::kCount) - 1);
     snap.exciterType = static_cast<ExciterType>(excI);
 
-    const double bodyNorm = readParam(ctrl,
-        static_cast<ParamID>(padParamId(pad, kPadBodyModel)));
+    const double bodyNorm = readParam(ctrl, padId(pad, kPadBodyModel));
     const int bodyI = std::clamp(
         static_cast<int>(bodyNorm * static_cast<double>(BodyModelType::kCount)),
         0, static_cast<int>(BodyModelType::kCount) - 1);
     snap.bodyModel = static_cast<BodyModelType>(bodyI);
 
-    // Phase 1..6 contiguous block.
-    for (std::size_t j = 0; j < kContiguousOffsets.size(); ++j)
+    for (const auto& f : kPadFields)
     {
-        snap.sound[j] = readParam(ctrl,
-            static_cast<ParamID>(padParamId(pad, kContiguousOffsets[j])));
+        if (f.padOffset < 0)
+            continue;  // no parameter: the paramless mirror below
+        const double norm = readParam(ctrl, padId(pad, f.padOffset));
+        const int steps = static_cast<int>(f.hi);
+        switch (f.storage)
+        {
+        case PadFieldStorage::Sound:
+            snap.sound[slotOf(f)] = norm;
+            break;
+        case PadFieldStorage::ChokeMirror:
+            // float64 mirror (denormalised) + authoritative uint8 (quantised).
+            snap.sound[slotOf(f)] = norm * static_cast<double>(f.hi);
+            snap.chokeGroup = static_cast<std::uint8_t>(stepFromNormalized(norm, steps));
+            break;
+        case PadFieldStorage::BusMirror:
+            snap.sound[slotOf(f)] = norm * static_cast<double>(f.hi);
+            snap.outputBus = static_cast<std::uint8_t>(stepFromNormalized(norm, steps));
+            break;
+        case PadFieldStorage::CouplingAmount:
+            snap.couplingAmount = norm;
+            break;
+        case PadFieldStorage::Macro:
+            snap.macros[static_cast<std::size_t>(f.macroIndex)] = norm;
+            break;
+        }
     }
 
-    // Sound[28..29]: chokeGroup / outputBus float64 mirror (denormalised).
-    const double chokeNorm = readParam(ctrl,
-        static_cast<ParamID>(padParamId(pad, kPadChokeGroup)));
-    const double busNorm = readParam(ctrl,
-        static_cast<ParamID>(padParamId(pad, kPadOutputBus)));
-    snap.sound[28] = chokeNorm * 8.0;
-    snap.sound[29] = busNorm   * 15.0;
-
-    // Sound[30..33]: exciter secondary block.
-    for (std::size_t j = 0; j < kExciterSecOffsets.size(); ++j)
-    {
-        snap.sound[30 + j] = readParam(ctrl,
-            static_cast<ParamID>(padParamId(pad, kExciterSecOffsets[j])));
-    }
-
-    // Sound[34..56, 58]: Phase 7+ late slots.
-    for (const auto& slot : kLateSlots)
-    {
-        snap.sound[slot.snapIndex] = readParam(ctrl,
-            static_cast<ParamID>(padParamId(pad, slot.offset)));
-    }
-
-    // The field no parameter holds (MB-087): noiseLayerGain (sound[57]).
-    snap.sound[57] = paramless.noiseLayerGain;
-
-    // Authoritative uint8 choke/bus (quantised from normalised).
-    snap.chokeGroup = static_cast<std::uint8_t>(stepFromNormalized(chokeNorm, 8));
-    snap.outputBus = static_cast<std::uint8_t>(stepFromNormalized(busNorm, 15));
-
-    snap.couplingAmount = readParam(ctrl,
-        static_cast<ParamID>(padParamId(pad, kPadCouplingAmount)));
-
-    for (std::size_t j = 0; j < kMacroOffsets.size(); ++j)
-    {
-        snap.macros[j] = readParam(ctrl,
-            static_cast<ParamID>(padParamId(pad, kMacroOffsets[j])));
-    }
+    // The field no parameter holds (MB-087): noiseLayerGain.
+    snap.sound[kSlotNoiseLayerGain] = paramless.noiseLayerGain;
 
     return snap;
 }
@@ -205,10 +145,10 @@ void applyPadSnapshotToParams(
 {
     // Discrete selectors are encoded as (index + 0.5) / count so the
     // round-trip lands exactly on the integer when the controller decodes.
-    setter(static_cast<ParamID>(padParamId(pad, kPadExciterType)),
+    setter(padId(pad, kPadExciterType),
            (static_cast<double>(snap.exciterType) + 0.5) /
                static_cast<double>(ExciterType::kCount));
-    setter(static_cast<ParamID>(padParamId(pad, kPadBodyModel)),
+    setter(padId(pad, kPadBodyModel),
            (static_cast<double>(snap.bodyModel) + 0.5) /
                static_cast<double>(BodyModelType::kCount));
 
@@ -216,48 +156,25 @@ void applyPadSnapshotToParams(
     // offset on the stored base fields and never writes them, so the order no
     // longer matters; it is kept. Every caller passes the plain
     // setParamNormalized (the processor applies loads itself, MB-152).
-    for (std::size_t j = 0; j < kMacroOffsets.size(); ++j)
+    for (const auto& f : kPadFields)
     {
-        setter(static_cast<ParamID>(padParamId(pad, kMacroOffsets[j])),
-               snap.macros[j]);
+        if (f.storage == PadFieldStorage::Macro)
+            setter(padId(pad, f.padOffset), paramValueOf(f, snap));
     }
 
-    // Phase 1..6 contiguous block.
-    for (std::size_t j = 0; j < kContiguousOffsets.size(); ++j)
+    // Every other row with a parameter. Without the late (Phase 7+) rows the
+    // controller-side mirror would silently drop noiseLayer / clickLayer /
+    // bodyDamping / airLoading / secondary coupling / tensionModAmt / enabled
+    // on every kit load -- the on-wire blob carries them, but the UI / global
+    // proxies would stay at PadConfig defaults until the user touched a knob.
+    // Body damping b1 / b3 are written like every other slot: since fix plan
+    // T1.23 they are relative to the derived law (0.5 = derived), with no
+    // sentinel.
+    for (const auto& f : kPadFields)
     {
-        setter(static_cast<ParamID>(padParamId(pad, kContiguousOffsets[j])),
-               snap.sound[j]);
-    }
-
-    // Choke group / output bus: write from the authoritative uint8 values
-    // (the float64 mirrors at sound[28..29] are write-only and discarded
-    // on load by design).
-    setter(static_cast<ParamID>(padParamId(pad, kPadChokeGroup)),
-           static_cast<double>(snap.chokeGroup) / 8.0);
-    setter(static_cast<ParamID>(padParamId(pad, kPadOutputBus)),
-           static_cast<double>(snap.outputBus) / 15.0);
-
-    // Exciter secondary block (sound[30..33]).
-    for (std::size_t j = 0; j < kExciterSecOffsets.size(); ++j)
-    {
-        setter(static_cast<ParamID>(padParamId(pad, kExciterSecOffsets[j])),
-               snap.sound[30 + j]);
-    }
-
-    setter(static_cast<ParamID>(padParamId(pad, kPadCouplingAmount)),
-           snap.couplingAmount);
-
-    // Phase 7+ late slots. Without this the controller-side mirror would
-    // silently drop noiseLayer / clickLayer / bodyDamping / airLoading /
-    // secondary coupling / tensionModAmt / enabled on every kit load --
-    // the on-wire blob carries them, but the UI / global proxies would
-    // stay at PadConfig defaults until the user touched a knob. Body damping
-    // b1 / b3 are written like every other slot: since fix plan T1.23 they
-    // are relative to the derived law (0.5 = derived), with no sentinel.
-    for (const auto& slot : kLateSlots)
-    {
-        setter(static_cast<ParamID>(padParamId(pad, slot.offset)),
-               snap.sound[slot.snapIndex]);
+        if (f.storage == PadFieldStorage::Macro || f.padOffset < 0)
+            continue;
+        setter(padId(pad, f.padOffset), paramValueOf(f, snap));
     }
 }
 
@@ -267,44 +184,23 @@ void applyPadPresetSnapshotToParams(
     const ParamSetter& setter) noexcept
 {
     // Selectors.
-    setter(static_cast<ParamID>(padParamId(pad, kPadExciterType)),
+    setter(padId(pad, kPadExciterType),
            (static_cast<double>(preset.exciterType) + 0.5) /
                static_cast<double>(ExciterType::kCount));
-    setter(static_cast<ParamID>(padParamId(pad, kPadBodyModel)),
+    setter(padId(pad, kPadBodyModel),
            (static_cast<double>(preset.bodyModel) + 0.5) /
                static_cast<double>(BodyModelType::kCount));
 
-    // Phase 1..6 contiguous block (sound[0..27]).
-    for (std::size_t j = 0; j < kContiguousOffsets.size(); ++j)
+    // The sound rows `State::applyPadPresetSnapshot` applies, and nothing it
+    // skips (FR-061, the rows' padPresetSkips flag): not the choke / bus
+    // mirrors (kit-level routing), kPadEnabled or kPadPan (the target pad
+    // keeps its on/off state and position), kPadCouplingAmount or the macros.
+    for (const auto& f : kPadFields)
     {
-        setter(static_cast<ParamID>(padParamId(pad, kContiguousOffsets[j])),
-               preset.sound[j]);
-    }
-
-    // sound[28..29] (chokeGroup/outputBus float64 mirrors) intentionally
-    // skipped per FR-061 -- per-pad presets MUST NOT overwrite kit-level
-    // routing.
-
-    // Exciter secondary block (sound[30..33]).
-    for (std::size_t j = 0; j < kExciterSecOffsets.size(); ++j)
-    {
-        setter(static_cast<ParamID>(padParamId(pad, kExciterSecOffsets[j])),
-               preset.sound[30 + j]);
-    }
-
-    // Phase 7+ late slots. The preset blob carries all 63 sound slots, but
-    // the target pad's enable flag (51) and pan (56) are kept (FR-061), the
-    // same slots `State::applyPadPresetSnapshot` skips.
-    for (const auto& slot : kLateSlots)
-    {
-        if (slot.offset == kPadEnabled || slot.offset == kPadPan)
+        if (f.padPresetSkips || f.storage != PadFieldStorage::Sound || f.padOffset < 0)
             continue;
-        setter(static_cast<ParamID>(padParamId(pad, slot.offset)),
-               preset.sound[slot.snapIndex]);
+        setter(padId(pad, f.padOffset), preset.sound[slotOf(f)]);
     }
-
-    // FR-061 exemptions: kPadCouplingAmount, kPadMacro*, kPadEnabled and
-    // kPadPan are NOT written.
 }
 
 // ==============================================================================

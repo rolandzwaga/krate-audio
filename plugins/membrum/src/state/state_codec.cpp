@@ -8,6 +8,7 @@
 #include "dsp/drum_voice.h"
 #include "dsp/macro_offsets.h"
 #include "dsp/pad_config_apply.h"
+#include "dsp/pad_field_table.h"
 
 #include "base/source/fstreamer.h"
 
@@ -130,7 +131,7 @@ static_assert(kBodyTrimSoundSlot + 1 == kNoiseCloudSoundSlot &&
 /// neutral value of each field added since version 1.
 void fillUnstoredSlots(SoundSlots& sound, std::size_t stored) noexcept
 {
-    // Slots 51-62 by index - 51.
+    // Slots 51-62 (kSlotEnabled to kSlotHeadCoupling) by index - kSlotEnabled.
     constexpr std::array<double, 12> kAddedSlots{
         1.0,  // 51 enabled (a version-1 pad preset did not carry it)
         0.0,  // 52 pitch-envelope knee off: one segment, as before Phase 10
@@ -147,10 +148,10 @@ void fillUnstoredSlots(SoundSlots& sound, std::size_t stored) noexcept
         0.0,  // 61 Noise Cloud Sparse: the 1500 Hz law (fix plan T4.11)
         0.0,  // 62 Head Coupling 0: no head pair (fix plan T4.20)
     };
-    static_assert(51 + kAddedSlots.size() == std::tuple_size_v<SoundSlots>,
+    static_assert(kSlotEnabled + kAddedSlots.size() == std::tuple_size_v<SoundSlots>,
                   "every slot added after version 1 has its old-build value");
     for (std::size_t i = stored; i < sound.size(); ++i)
-        sound[i] = kAddedSlots[i - 51];
+        sound[i] = kAddedSlots[i - kSlotEnabled];
 }
 
 /// Fix plan T2.8: maps a version-1 or version-2 pad's sound slots onto the
@@ -166,19 +167,21 @@ void legacySoundToV5(SoundSlots& sound, int32 version) noexcept
         // v0.9.x read the pitch-envelope curve as Exponential (< 0.5) or
         // Linear; 0.10.0 made it a curve amount and remapped its factory kits
         // Exp -> 0.15 (amount -0.7), Lin -> 0.5 (linear).
-        sound[14] = sound[14] < 0.5 ? 0.15 : 0.5;
+        sound[kSlotTSPitchEnvCurve] = sound[kSlotTSPitchEnvCurve] < 0.5 ? 0.15 : 0.5;
         // v0.9.x decoded filter-envelope attack, decay and release linearly
         // (ms = n x max); since 0.10.0 cubically (ms = n^3 x max).
-        for (const std::size_t i : {std::size_t{15}, std::size_t{16}, std::size_t{18}})
+        for (const std::size_t i : {std::size_t{kSlotTSFilterEnvAttack},
+                                    std::size_t{kSlotTSFilterEnvDecay},
+                                    std::size_t{kSlotTSFilterEnvRelease}})
             sound[i] = std::cbrt(std::clamp(sound[i], 0.0, 1.0));
     }
     // v0.9.x and v0.10.x stored FM Ratio, Feedback Amount and Friction
     // Pressure but never forwarded them to the exciter: it played the 1.4
     // modulator ratio and velocity-only drive and pressure.
     constexpr float kLegacyFMRatioNorm = (1.4f - 1.0f) / 3.0f;  // ratio 1 + 3n
-    sound[30] = static_cast<double>(kLegacyFMRatioNorm);
-    sound[31] = 0.0;
-    sound[33] = 0.0;
+    sound[kSlotFMRatio] = static_cast<double>(kLegacyFMRatioNorm);
+    sound[kSlotFeedbackAmount] = 0.0;
+    sound[kSlotFrictionPressure] = 0.0;
 }
 
 /// Version 5 stored a pad's macro-target fields with the macro deltas baked in
@@ -195,17 +198,17 @@ void baseFieldsFromBakedMacros(PadSnapshot& pad) noexcept
         if (baseValue != playedValue)
             slot = static_cast<double>(baseValue);
     };
-    storeBase(pad.sound[0],  played.material,           base.material);
-    storeBase(pad.sound[1],  played.size,               base.size);
-    storeBase(pad.sound[2],  played.decay,              base.decay);
-    storeBase(pad.sound[6],  played.tsFilterCutoff,     base.tsFilterCutoff);
-    storeBase(pad.sound[11], played.tsPitchEnvStart,    base.tsPitchEnvStart);
-    storeBase(pad.sound[13], played.tsPitchEnvTime,     base.tsPitchEnvTime);
-    storeBase(pad.sound[19], played.modeStretch,        base.modeStretch);
-    storeBase(pad.sound[20], played.decaySkew,          base.decaySkew);
-    storeBase(pad.sound[21], played.modeInjectAmount,   base.modeInjectAmount);
-    storeBase(pad.sound[22], played.nonlinearCoupling,  base.nonlinearCoupling);
-    storeBase(pad.sound[32], played.noiseBurstDuration, base.noiseBurstDuration);
+    storeBase(pad.sound[kSlotMaterial],           played.material,           base.material);
+    storeBase(pad.sound[kSlotSize],               played.size,               base.size);
+    storeBase(pad.sound[kSlotDecay],              played.decay,              base.decay);
+    storeBase(pad.sound[kSlotTSFilterCutoff],     played.tsFilterCutoff,     base.tsFilterCutoff);
+    storeBase(pad.sound[kSlotTSPitchEnvStart],    played.tsPitchEnvStart,    base.tsPitchEnvStart);
+    storeBase(pad.sound[kSlotTSPitchEnvTime],     played.tsPitchEnvTime,     base.tsPitchEnvTime);
+    storeBase(pad.sound[kSlotModeStretch],        played.modeStretch,        base.modeStretch);
+    storeBase(pad.sound[kSlotDecaySkew],          played.decaySkew,          base.decaySkew);
+    storeBase(pad.sound[kSlotModeInjectAmount],   played.modeInjectAmount,   base.modeInjectAmount);
+    storeBase(pad.sound[kSlotNonlinearCoupling],  played.nonlinearCoupling,  base.nonlinearCoupling);
+    storeBase(pad.sound[kSlotNoiseBurstDuration], played.noiseBurstDuration, base.noiseBurstDuration);
     storeBase(pad.couplingAmount, played.couplingAmount, base.couplingAmount);
 }
 
@@ -216,9 +219,10 @@ void baseFieldsFromBakedMacros(PadSnapshot& pad) noexcept
 /// keeps its sound.
 void bodyDampingFromAbsolute(SoundSlots& sound, const PadConfig& played) noexcept
 {
-    const auto norms = Bodies::encodeLegacyBodyDamping(played, sound[42], sound[43]);
-    sound[42] = static_cast<double>(norms.b1);
-    sound[43] = static_cast<double>(norms.b3);
+    const auto norms = Bodies::encodeLegacyBodyDamping(played, sound[kSlotBodyDampingB1],
+                                                       sound[kSlotBodyDampingB3]);
+    sound[kSlotBodyDampingB1] = static_cast<double>(norms.b1);
+    sound[kSlotBodyDampingB3] = static_cast<double>(norms.b3);
 }
 
 /// Fix plan T2.2 (MB-010): a stored double that is NaN or +-Inf loads as
@@ -240,16 +244,10 @@ void sanitiseSoundSlots(SoundSlots& sound, bool absoluteBodyDamping) noexcept
     const PadSnapshot defaults = toPadSnapshot(PadConfig{});
     for (std::size_t i = 0; i < sound.size(); ++i)
     {
-        const bool legacyDamping = absoluteBodyDamping && (i == 42 || i == 43);
+        const bool legacyDamping =
+            absoluteBodyDamping && (i == kSlotBodyDampingB1 || i == kSlotBodyDampingB3);
         sound[i] = finiteOr(sound[i], legacyDamping ? kLegacyDerive : defaults.sound[i]);
     }
-}
-
-/// A sound slot that applyPadSnapshot / applyPadPresetSnapshot load as a
-/// normalised [0, 1] field (T2.2: slots 0-27 and 30-33 were copied unclamped).
-[[nodiscard]] float unitSlot(double value) noexcept
-{
-    return std::clamp(static_cast<float>(value), 0.0f, 1.0f);
 }
 
 } // namespace
@@ -264,103 +262,32 @@ PadSnapshot toPadSnapshot(const PadConfig& cfg) noexcept
     snap.exciterType = cfg.exciterType;
     snap.bodyModel   = cfg.bodyModel;
 
-    // Offsets 2-29 (28 values, indices 0-27 in the `sound` array).
-    snap.sound[0]  = static_cast<double>(cfg.material);
-    snap.sound[1]  = static_cast<double>(cfg.size);
-    snap.sound[2]  = static_cast<double>(cfg.decay);
-    snap.sound[3]  = static_cast<double>(cfg.strikePosition);
-    snap.sound[4]  = static_cast<double>(cfg.level);
-    snap.sound[5]  = static_cast<double>(cfg.tsFilterType);
-    snap.sound[6]  = static_cast<double>(cfg.tsFilterCutoff);
-    snap.sound[7]  = static_cast<double>(cfg.tsFilterResonance);
-    snap.sound[8]  = static_cast<double>(cfg.tsFilterEnvAmount);
-    snap.sound[9]  = static_cast<double>(cfg.tsDriveAmount);
-    snap.sound[10] = static_cast<double>(cfg.tsFoldAmount);
-    snap.sound[11] = static_cast<double>(cfg.tsPitchEnvStart);
-    snap.sound[12] = static_cast<double>(cfg.tsPitchEnvEnd);
-    snap.sound[13] = static_cast<double>(cfg.tsPitchEnvTime);
-    snap.sound[14] = static_cast<double>(cfg.tsPitchEnvCurve);
-    snap.sound[15] = static_cast<double>(cfg.tsFilterEnvAttack);
-    snap.sound[16] = static_cast<double>(cfg.tsFilterEnvDecay);
-    snap.sound[17] = static_cast<double>(cfg.tsFilterEnvSustain);
-    snap.sound[18] = static_cast<double>(cfg.tsFilterEnvRelease);
-    snap.sound[19] = static_cast<double>(cfg.modeStretch);
-    snap.sound[20] = static_cast<double>(cfg.decaySkew);
-    snap.sound[21] = static_cast<double>(cfg.modeInjectAmount);
-    snap.sound[22] = static_cast<double>(cfg.nonlinearCoupling);
-    snap.sound[23] = static_cast<double>(cfg.morphEnabled);
-    snap.sound[24] = static_cast<double>(cfg.morphStart);
-    snap.sound[25] = static_cast<double>(cfg.morphEnd);
-    snap.sound[26] = static_cast<double>(cfg.morphDuration);
-    snap.sound[27] = static_cast<double>(cfg.morphCurve);
-
-    // Offsets 30-31 (chokeGroup, outputBus) as float64 -- these are also
-    // emitted as the authoritative uint8 fields below.
-    snap.sound[28] = static_cast<double>(cfg.chokeGroup);
-    snap.sound[29] = static_cast<double>(cfg.outputBus);
-
-    // Offsets 32-35.
-    snap.sound[30] = static_cast<double>(cfg.fmRatio);
-    snap.sound[31] = static_cast<double>(cfg.feedbackAmount);
-    snap.sound[32] = static_cast<double>(cfg.noiseBurstDuration);
-    snap.sound[33] = static_cast<double>(cfg.frictionPressure);
-
-    // Phase 7: parallel noise layer (offsets 42-46).
-    snap.sound[34] = static_cast<double>(cfg.noiseLayerMix);
-    snap.sound[35] = static_cast<double>(cfg.noiseLayerCutoff);
-    snap.sound[36] = static_cast<double>(cfg.noiseLayerResonance);
-    snap.sound[37] = static_cast<double>(cfg.noiseLayerDecay);
-    snap.sound[38] = static_cast<double>(cfg.noiseLayerColor);
-    // Phase 7: always-on click transient (offsets 47-49).
-    snap.sound[39] = static_cast<double>(cfg.clickLayerMix);
-    snap.sound[40] = static_cast<double>(cfg.clickLayerContactMs);
-    snap.sound[41] = static_cast<double>(cfg.clickLayerBrightness);
-    // Phase 8A: per-mode damping law overrides (offsets 50-51). Sentinel
-    // -1.0f persists verbatim so round-trip with untouched pads stays
-    // bit-identical to the Phase 7 behaviour.
-    snap.sound[42] = static_cast<double>(cfg.bodyDampingB1);
-    snap.sound[43] = static_cast<double>(cfg.bodyDampingB3);
-    // Phase 8C: air-loading + per-mode scatter (offsets 52-53).
-    snap.sound[44] = static_cast<double>(cfg.airLoading);
-    snap.sound[45] = static_cast<double>(cfg.modeScatter);
-    // Phase 8D: head <-> shell coupling (offsets 54-57).
-    snap.sound[46] = static_cast<double>(cfg.couplingStrength);
-    snap.sound[47] = static_cast<double>(cfg.secondaryEnabled);
-    snap.sound[48] = static_cast<double>(cfg.secondarySize);
-    snap.sound[49] = static_cast<double>(cfg.secondaryMaterial);
-    // Phase 8E: nonlinear tension modulation (offset 58).
-    snap.sound[50] = static_cast<double>(cfg.tensionModAmt);
-    // Phase 8F: per-pad enable toggle (offset 59).
-    snap.sound[51] = static_cast<double>(cfg.enabled);
-    // Phase 10: three-point pitch envelope extension (offsets 60-63).
-    snap.sound[52] = static_cast<double>(cfg.tsPitchEnvKneeEnabled);
-    snap.sound[53] = static_cast<double>(cfg.tsPitchEnvMidPitch);
-    snap.sound[54] = static_cast<double>(cfg.tsPitchEnvMidFraction);
-    snap.sound[55] = static_cast<double>(cfg.tsPitchEnvCurve2);
-
-    // M-9: per-pad pan (offset 64).
-    snap.sound[56] = static_cast<double>(cfg.pan);
-    // Snare-body fix: per-pad noise-layer gain multiplier.
-    snap.sound[57] = static_cast<double>(cfg.noiseLayerGain);
-    // Wire coupling: buzz-follows-body depth.
-    snap.sound[58] = static_cast<double>(cfg.wireCoupling);
-    // Fix plan T4.7: Membrane radiation damping amount (offset 66).
-    snap.sound[59] = static_cast<double>(cfg.kettle);
-    // Fix plan T4.36: Body Trim (offset 67).
-    snap.sound[60] = static_cast<double>(cfg.bodyTrim);
-    // Fix plan T4.11: NoiseBody mode cloud (offset 68).
-    snap.sound[61] = static_cast<double>(cfg.noiseCloud);
-    // Fix plan T4.20: Membrane head pairs (offset 69).
-    snap.sound[62] = static_cast<double>(cfg.headCoupling);
-
-    snap.chokeGroup     = cfg.chokeGroup;
-    snap.outputBus      = cfg.outputBus;
-    snap.couplingAmount = static_cast<double>(cfg.couplingAmount);
-    snap.macros[0]      = static_cast<double>(cfg.macroTightness);
-    snap.macros[1]      = static_cast<double>(cfg.macroBrightness);
-    snap.macros[2]      = static_cast<double>(cfg.macroBodySize);
-    snap.macros[3]      = static_cast<double>(cfg.macroPunch);
-    snap.macros[4]      = static_cast<double>(cfg.macroComplexity);
+    // Fix plan T6.1: one loop over the field table (dsp/pad_field_table.h).
+    // The choke / bus slots mirror the uint8 fields as float64; the uint8
+    // fields below are authoritative on load.
+    for (const auto& f : kPadFields)
+    {
+        switch (f.storage)
+        {
+        case PadFieldStorage::Sound:
+            snap.sound[static_cast<std::size_t>(f.soundSlot)] = static_cast<double>(cfg.*f.member);
+            break;
+        case PadFieldStorage::ChokeMirror:
+            snap.sound[static_cast<std::size_t>(f.soundSlot)] = static_cast<double>(cfg.chokeGroup);
+            break;
+        case PadFieldStorage::BusMirror:
+            snap.sound[static_cast<std::size_t>(f.soundSlot)] = static_cast<double>(cfg.outputBus);
+            break;
+        case PadFieldStorage::CouplingAmount:
+            snap.couplingAmount = static_cast<double>(cfg.*f.member);
+            break;
+        case PadFieldStorage::Macro:
+            snap.macros[static_cast<std::size_t>(f.macroIndex)] = static_cast<double>(cfg.*f.member);
+            break;
+        }
+    }
+    snap.chokeGroup = cfg.chokeGroup;
+    snap.outputBus  = cfg.outputBus;
     return snap;
 }
 
@@ -369,93 +296,33 @@ void applyPadSnapshot(const PadSnapshot& snap, PadConfig& cfg) noexcept
     cfg.exciterType = snap.exciterType;
     cfg.bodyModel   = snap.bodyModel;
 
-    cfg.material          = unitSlot(snap.sound[0]);
-    cfg.size              = unitSlot(snap.sound[1]);
-    cfg.decay             = unitSlot(snap.sound[2]);
-    cfg.strikePosition    = unitSlot(snap.sound[3]);
-    cfg.level             = unitSlot(snap.sound[4]);
-    cfg.tsFilterType      = unitSlot(snap.sound[5]);
-    cfg.tsFilterCutoff    = unitSlot(snap.sound[6]);
-    cfg.tsFilterResonance = unitSlot(snap.sound[7]);
-    cfg.tsFilterEnvAmount = unitSlot(snap.sound[8]);
-    cfg.tsDriveAmount     = unitSlot(snap.sound[9]);
-    cfg.tsFoldAmount      = unitSlot(snap.sound[10]);
-    cfg.tsPitchEnvStart   = unitSlot(snap.sound[11]);
-    cfg.tsPitchEnvEnd     = unitSlot(snap.sound[12]);
-    cfg.tsPitchEnvTime    = unitSlot(snap.sound[13]);
-    cfg.tsPitchEnvCurve   = unitSlot(snap.sound[14]);
-    cfg.tsFilterEnvAttack = unitSlot(snap.sound[15]);
-    cfg.tsFilterEnvDecay  = unitSlot(snap.sound[16]);
-    cfg.tsFilterEnvSustain = unitSlot(snap.sound[17]);
-    cfg.tsFilterEnvRelease = unitSlot(snap.sound[18]);
-    cfg.modeStretch       = unitSlot(snap.sound[19]);
-    cfg.decaySkew         = unitSlot(snap.sound[20]);
-    cfg.modeInjectAmount  = unitSlot(snap.sound[21]);
-    cfg.nonlinearCoupling = unitSlot(snap.sound[22]);
-    cfg.morphEnabled      = unitSlot(snap.sound[23]);
-    cfg.morphStart        = unitSlot(snap.sound[24]);
-    cfg.morphEnd          = unitSlot(snap.sound[25]);
-    cfg.morphDuration     = unitSlot(snap.sound[26]);
-    cfg.morphCurve        = unitSlot(snap.sound[27]);
-    // Indices 28-29 are the float64 expression of chokeGroup/outputBus; the
-    // uint8 fields below are authoritative, so we skip the float64 values.
-    cfg.fmRatio            = unitSlot(snap.sound[30]);
-    cfg.feedbackAmount     = unitSlot(snap.sound[31]);
-    cfg.noiseBurstDuration = unitSlot(snap.sound[32]);
-    cfg.frictionPressure   = unitSlot(snap.sound[33]);
-    // Phase 7: parallel noise layer + click transient.
-    cfg.noiseLayerMix        = std::clamp(static_cast<float>(snap.sound[34]), 0.0f, 1.0f);
-    cfg.noiseLayerCutoff     = std::clamp(static_cast<float>(snap.sound[35]), 0.0f, 1.0f);
-    cfg.noiseLayerResonance  = std::clamp(static_cast<float>(snap.sound[36]), 0.0f, 1.0f);
-    cfg.noiseLayerDecay      = std::clamp(static_cast<float>(snap.sound[37]), 0.0f, 1.0f);
-    cfg.noiseLayerColor      = std::clamp(static_cast<float>(snap.sound[38]), 0.0f, 1.0f);
-    cfg.clickLayerMix        = std::clamp(static_cast<float>(snap.sound[39]), 0.0f, 1.0f);
-    cfg.clickLayerContactMs  = std::clamp(static_cast<float>(snap.sound[40]), 0.0f, 1.0f);
-    cfg.clickLayerBrightness = std::clamp(static_cast<float>(snap.sound[41]), 0.0f, 1.0f);
-    // Phase 8A: body damping b1 / b3, relative to the derived law (fix plan
-    // T1.23; a version-5 blob's absolute values were mapped by readKitBlob).
-    cfg.bodyDampingB1 = std::clamp(static_cast<float>(snap.sound[42]), 0.0f, 1.0f);
-    cfg.bodyDampingB3 = std::clamp(static_cast<float>(snap.sound[43]), 0.0f, 1.0f);
-    // Phase 8C: air-loading + per-mode scatter.
-    cfg.airLoading  = std::clamp(static_cast<float>(snap.sound[44]), 0.0f, 1.0f);
-    cfg.modeScatter = std::clamp(static_cast<float>(snap.sound[45]), 0.0f, 1.0f);
-    // Phase 8D: head <-> shell coupling.
-    cfg.couplingStrength  = std::clamp(static_cast<float>(snap.sound[46]), 0.0f, 1.0f);
-    cfg.secondaryEnabled  = std::clamp(static_cast<float>(snap.sound[47]), 0.0f, 1.0f);
-    cfg.secondarySize     = std::clamp(static_cast<float>(snap.sound[48]), 0.0f, 1.0f);
-    cfg.secondaryMaterial = std::clamp(static_cast<float>(snap.sound[49]), 0.0f, 1.0f);
-    // Phase 8E: nonlinear tension modulation.
-    cfg.tensionModAmt     = std::clamp(static_cast<float>(snap.sound[50]), 0.0f, 1.0f);
-    // Phase 8F: per-pad enable toggle. Clamp [0, 1] then float-as-bool.
-    cfg.enabled           = std::clamp(static_cast<float>(snap.sound[51]), 0.0f, 1.0f);
-    // Phase 10: three-point pitch envelope extension.
-    cfg.tsPitchEnvKneeEnabled = std::clamp(static_cast<float>(snap.sound[52]), 0.0f, 1.0f);
-    cfg.tsPitchEnvMidPitch    = std::clamp(static_cast<float>(snap.sound[53]), 0.0f, 1.0f);
-    cfg.tsPitchEnvMidFraction = std::clamp(static_cast<float>(snap.sound[54]), 0.0f, 1.0f);
-    cfg.tsPitchEnvCurve2      = std::clamp(static_cast<float>(snap.sound[55]), 0.0f, 1.0f);
-    // M-9: per-pad pan (offset 64).
-    cfg.pan                   = std::clamp(static_cast<float>(snap.sound[56]), 0.0f, 1.0f);
-    // Snare-body fix: per-pad noise-layer gain multiplier (sanity-clamped).
-    cfg.noiseLayerGain        = std::clamp(static_cast<float>(snap.sound[57]), 0.1f, 16.0f);
-    // Wire coupling: buzz-follows-body depth.
-    cfg.wireCoupling          = std::clamp(static_cast<float>(snap.sound[58]), 0.0f, 1.0f);
-    // Fix plan T4.7: Membrane radiation damping amount.
-    cfg.kettle                = unitSlot(snap.sound[59]);
-    // Fix plan T4.36: Body Trim.
-    cfg.bodyTrim              = unitSlot(snap.sound[60]);
-    // Fix plan T4.11: NoiseBody mode cloud.
-    cfg.noiseCloud            = unitSlot(snap.sound[61]);
-    // Fix plan T4.20: Membrane head pairs.
-    cfg.headCoupling          = unitSlot(snap.sound[62]);
+    // Fix plan T6.1: every float field through its row's clamp (T2.2: [0, 1],
+    // noiseLayerGain [0.1, 16]; body damping relative since T1.23, a
+    // version-5 blob's absolute values were mapped by readKitBlob). The
+    // choke / bus float64 mirrors are skipped: the uint8 fields below win.
+    for (const auto& f : kPadFields)
+    {
+        switch (f.storage)
+        {
+        case PadFieldStorage::Sound:
+            cfg.*f.member = clampPadField(
+                f, static_cast<float>(snap.sound[static_cast<std::size_t>(f.soundSlot)]));
+            break;
+        case PadFieldStorage::CouplingAmount:
+            cfg.*f.member = clampPadField(f, static_cast<float>(snap.couplingAmount));
+            break;
+        case PadFieldStorage::Macro:
+            cfg.*f.member = clampPadField(
+                f, static_cast<float>(snap.macros[static_cast<std::size_t>(f.macroIndex)]));
+            break;
+        case PadFieldStorage::ChokeMirror:
+        case PadFieldStorage::BusMirror:
+            break;
+        }
+    }
 
-    cfg.chokeGroup      =(snap.chokeGroup > 8U) ? std::uint8_t{0} : snap.chokeGroup;
-    cfg.outputBus       = (snap.outputBus > 15U) ? std::uint8_t{0} : snap.outputBus;
-    cfg.couplingAmount  = std::clamp(static_cast<float>(snap.couplingAmount), 0.0f, 1.0f);
-    cfg.macroTightness  = std::clamp(static_cast<float>(snap.macros[0]), 0.0f, 1.0f);
-    cfg.macroBrightness = std::clamp(static_cast<float>(snap.macros[1]), 0.0f, 1.0f);
-    cfg.macroBodySize   = std::clamp(static_cast<float>(snap.macros[2]), 0.0f, 1.0f);
-    cfg.macroPunch      = std::clamp(static_cast<float>(snap.macros[3]), 0.0f, 1.0f);
-    cfg.macroComplexity = std::clamp(static_cast<float>(snap.macros[4]), 0.0f, 1.0f);
+    cfg.chokeGroup = (snap.chokeGroup > 8U) ? std::uint8_t{0} : snap.chokeGroup;
+    cfg.outputBus  = (snap.outputBus > 15U) ? std::uint8_t{0} : snap.outputBus;
 }
 
 PadPresetSnapshot toPadPresetSnapshot(const PadConfig& cfg) noexcept
@@ -482,88 +349,19 @@ void applyPadPresetSnapshot(const PadPresetSnapshot& snap, PadConfig& cfg) noexc
     cfg.exciterType = snap.exciterType;
     cfg.bodyModel   = snap.bodyModel;
 
-    // Apply only the sound fields (indices 0-27, 30-33). Indices 28-29
-    // (chokeGroup / outputBus as float64) are intentionally skipped per
-    // FR-061: per-pad presets MUST NOT carry routing or choke data.
-    cfg.material           = unitSlot(snap.sound[0]);
-    cfg.size               = unitSlot(snap.sound[1]);
-    cfg.decay              = unitSlot(snap.sound[2]);
-    cfg.strikePosition     = unitSlot(snap.sound[3]);
-    cfg.level              = unitSlot(snap.sound[4]);
-    cfg.tsFilterType       = unitSlot(snap.sound[5]);
-    cfg.tsFilterCutoff     = unitSlot(snap.sound[6]);
-    cfg.tsFilterResonance  = unitSlot(snap.sound[7]);
-    cfg.tsFilterEnvAmount  = unitSlot(snap.sound[8]);
-    cfg.tsDriveAmount      = unitSlot(snap.sound[9]);
-    cfg.tsFoldAmount       = unitSlot(snap.sound[10]);
-    cfg.tsPitchEnvStart    = unitSlot(snap.sound[11]);
-    cfg.tsPitchEnvEnd      = unitSlot(snap.sound[12]);
-    cfg.tsPitchEnvTime     = unitSlot(snap.sound[13]);
-    cfg.tsPitchEnvCurve    = unitSlot(snap.sound[14]);
-    cfg.tsFilterEnvAttack  = unitSlot(snap.sound[15]);
-    cfg.tsFilterEnvDecay   = unitSlot(snap.sound[16]);
-    cfg.tsFilterEnvSustain = unitSlot(snap.sound[17]);
-    cfg.tsFilterEnvRelease = unitSlot(snap.sound[18]);
-    cfg.modeStretch        = unitSlot(snap.sound[19]);
-    cfg.decaySkew          = unitSlot(snap.sound[20]);
-    cfg.modeInjectAmount   = unitSlot(snap.sound[21]);
-    cfg.nonlinearCoupling  = unitSlot(snap.sound[22]);
-    cfg.morphEnabled       = unitSlot(snap.sound[23]);
-    cfg.morphStart         = unitSlot(snap.sound[24]);
-    cfg.morphEnd           = unitSlot(snap.sound[25]);
-    cfg.morphDuration      = unitSlot(snap.sound[26]);
-    cfg.morphCurve         = unitSlot(snap.sound[27]);
-    cfg.fmRatio            = unitSlot(snap.sound[30]);
-    cfg.feedbackAmount     = unitSlot(snap.sound[31]);
-    cfg.noiseBurstDuration = unitSlot(snap.sound[32]);
-    cfg.frictionPressure   = unitSlot(snap.sound[33]);
-    // Phase 7: parallel noise layer + click transient (offsets 42-49).
-    cfg.noiseLayerMix        = std::clamp(static_cast<float>(snap.sound[34]), 0.0f, 1.0f);
-    cfg.noiseLayerCutoff     = std::clamp(static_cast<float>(snap.sound[35]), 0.0f, 1.0f);
-    cfg.noiseLayerResonance  = std::clamp(static_cast<float>(snap.sound[36]), 0.0f, 1.0f);
-    cfg.noiseLayerDecay      = std::clamp(static_cast<float>(snap.sound[37]), 0.0f, 1.0f);
-    cfg.noiseLayerColor      = std::clamp(static_cast<float>(snap.sound[38]), 0.0f, 1.0f);
-    cfg.clickLayerMix        = std::clamp(static_cast<float>(snap.sound[39]), 0.0f, 1.0f);
-    cfg.clickLayerContactMs  = std::clamp(static_cast<float>(snap.sound[40]), 0.0f, 1.0f);
-    cfg.clickLayerBrightness = std::clamp(static_cast<float>(snap.sound[41]), 0.0f, 1.0f);
-    // Snare-body fix: per-pad noise-layer gain (preset carries wire level).
-    cfg.noiseLayerGain       = std::clamp(static_cast<float>(snap.sound[57]), 0.1f, 16.0f);
-    // Wire coupling: preset carries buzz-follows-body depth (sound character).
-    cfg.wireCoupling         = std::clamp(static_cast<float>(snap.sound[58]), 0.0f, 1.0f);
-    // Fix plan T4.7: Kettle is sound character; a pad preset carries it.
-    cfg.kettle               = unitSlot(snap.sound[59]);
-    // Fix plan T4.36: Body Trim belongs to the pad's sound (its body level);
-    // a pad preset carries it.
-    cfg.bodyTrim             = unitSlot(snap.sound[60]);
-    // Fix plan T4.11: the NoiseBody mode cloud is sound character; a pad
-    // preset carries it.
-    cfg.noiseCloud           = unitSlot(snap.sound[61]);
-    // Fix plan T4.20: the head pairs are sound character; a pad preset
-    // carries them.
-    cfg.headCoupling         = unitSlot(snap.sound[62]);
-    // Phase 8A: body damping b1 / b3, relative to the derived law (fix plan
-    // T1.23; a version-5 preset's absolute values were mapped by
-    // readPadPresetBlob).
-    cfg.bodyDampingB1 = std::clamp(static_cast<float>(snap.sound[42]), 0.0f, 1.0f);
-    cfg.bodyDampingB3 = std::clamp(static_cast<float>(snap.sound[43]), 0.0f, 1.0f);
-    // Phase 8C: air-loading + per-mode scatter.
-    cfg.airLoading  = std::clamp(static_cast<float>(snap.sound[44]), 0.0f, 1.0f);
-    cfg.modeScatter = std::clamp(static_cast<float>(snap.sound[45]), 0.0f, 1.0f);
-    // Phase 8D: head <-> shell coupling.
-    cfg.couplingStrength  = std::clamp(static_cast<float>(snap.sound[46]), 0.0f, 1.0f);
-    cfg.secondaryEnabled  = std::clamp(static_cast<float>(snap.sound[47]), 0.0f, 1.0f);
-    cfg.secondarySize     = std::clamp(static_cast<float>(snap.sound[48]), 0.0f, 1.0f);
-    cfg.secondaryMaterial = std::clamp(static_cast<float>(snap.sound[49]), 0.0f, 1.0f);
-    // Phase 8E: nonlinear tension modulation.
-    cfg.tensionModAmt     = std::clamp(static_cast<float>(snap.sound[50]), 0.0f, 1.0f);
-    // Note: snap.sound[51] (enabled) is intentionally skipped per FR-061 --
-    // per-pad presets must not carry per-pad-mute state.
-    // Phase 10: three-point pitch envelope extension. These are sound character
-    // and MUST round-trip through pad presets.
-    cfg.tsPitchEnvKneeEnabled = std::clamp(static_cast<float>(snap.sound[52]), 0.0f, 1.0f);
-    cfg.tsPitchEnvMidPitch    = std::clamp(static_cast<float>(snap.sound[53]), 0.0f, 1.0f);
-    cfg.tsPitchEnvMidFraction = std::clamp(static_cast<float>(snap.sound[54]), 0.0f, 1.0f);
-    cfg.tsPitchEnvCurve2      = std::clamp(static_cast<float>(snap.sound[55]), 0.0f, 1.0f);
+    // Fix plan T6.1: the sound fields through their row clamps. FR-061: the
+    // rows flagged padPresetSkips are carried but never applied: the choke /
+    // bus mirrors (routing), the enabled flag and pan (the target pad keeps
+    // its on/off state and position), couplingAmount and the macros (not in
+    // a pad preset at all). Body damping b1 / b3 are relative since T1.23 (a
+    // version-5 preset's absolute values were mapped by readPadPresetBlob).
+    for (const auto& f : kPadFields)
+    {
+        if (f.padPresetSkips || f.storage != PadFieldStorage::Sound)
+            continue;
+        cfg.*f.member = clampPadField(
+            f, static_cast<float>(snap.sound[static_cast<std::size_t>(f.soundSlot)]));
+    }
 }
 
 // ============================================================================

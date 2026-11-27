@@ -521,8 +521,8 @@ TEST_CASE("State load: out-of-range sound slots 0-33 are clamped to [0, 1]", "[s
 
     {
         auto kit = base;
-        kit.pads[0].sound[2] = 1.7;   // decay
-        kit.pads[0].sound[0] = -0.3;  // material
+        kit.pads[0].sound[Membrum::kSlotDecay] = 1.7;   // decay
+        kit.pads[0].sound[Membrum::kSlotMaterial] = -0.3;  // material
         setProcessorState(rig, bytesFromKit(kit));
         const auto& cfg = rig.proc->voicePoolForTest().padConfig(0);
         CHECK(cfg.decay == 1.0f);

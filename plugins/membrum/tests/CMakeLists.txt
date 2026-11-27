@@ -216,6 +216,9 @@ add_executable(membrum_tests
     unit/state/test_nonfinite_state_sanitise.cpp
     # Fix plan T4.36 (MB-284): per-pad Body Trim and the pre-ceiling state migration
     unit/state/test_body_trim.cpp
+    # Fix plan T6.1 (MB-092, MB-146, MB-164): one sound-slot descriptor table,
+    # every slot through every route
+    unit/state/test_sound_slot_table.cpp
 
     # Phase 7: parallel noise layer + always-on click transient
     unit/dsp/test_noise_layer.cpp
@@ -268,6 +271,8 @@ add_executable(membrum_tests
 
     # Factory kit preset round-trip
     unit/preset/test_factory_kit_presets.cpp
+    # Fix plan T6.1: the processor state bytes of every factory kit are pinned
+    unit/preset/test_factory_kit_state_pin.cpp
 
     # Fix plan T5.6 (MB-156): the generator's Pad defaults are PadConfig's
     unit/preset/test_generator_pad_defaults.cpp

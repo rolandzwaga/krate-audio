@@ -377,7 +377,7 @@ TEST_CASE("Factory kit presets: stored macros reach the sound and every kit play
             const auto effective = Membrum::applyMacroOffsets(stored);
             const auto played = Membrum::State::toPadSnapshot(effective);
 
-            // Fix plan T1.23: body damping (sound[42] / sound[43]) is stored
+            // Fix plan T1.23: body damping (sound[Membrum::kSlotBodyDampingB1] / sound[Membrum::kSlotBodyDampingB3]) is stored
             // relative to the pad's derived law; the fixture holds the
             // version-5 ABSOLUTE encoding (b1 = 0.2 + n * 49.8 s^-1, b3 = n *
             // 1e-3 s). The law the pad plays must be that absolute law.
@@ -498,7 +498,7 @@ TEST_CASE("Factory kits: PadCategory matches each pad's role", "[preset][pad_cat
             for (int p = 0; p < Membrum::kNumPads; ++p)
             {
                 const auto& snap = kit.pads[static_cast<std::size_t>(p)];
-                if (snap.sound[51] < 0.5)
+                if (snap.sound[Membrum::kSlotEnabled] < 0.5)
                     continue; // disabled pad
                 Membrum::PadConfig base;
                 Membrum::State::applyPadSnapshot(snap, base);

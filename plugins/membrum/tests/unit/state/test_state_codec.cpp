@@ -65,11 +65,11 @@ KitSnapshot makePopulatedKit()
         {
             pad.sound[i] = std::clamp(0.1 + base + static_cast<double>(i) * 0.013, 0.0, 1.0);
         }
-        // Overwrite sound[28]/[29] with the float64 mirror of choke/bus.
+        // Overwrite sound[kSlotChokeGroup] / [kSlotOutputBus] with the float64 mirror of choke/bus.
         pad.chokeGroup      = static_cast<std::uint8_t>(p % 9);
         pad.outputBus       = static_cast<std::uint8_t>(p % 16);
-        pad.sound[28]       = static_cast<double>(pad.chokeGroup);
-        pad.sound[29]       = static_cast<double>(pad.outputBus);
+        pad.sound[Membrum::kSlotChokeGroup]       = static_cast<double>(pad.chokeGroup);
+        pad.sound[Membrum::kSlotOutputBus]       = static_cast<double>(pad.outputBus);
         pad.couplingAmount  = std::clamp(0.05 + base, 0.0, 1.0);
         pad.macros[0]       = std::clamp(0.2 + base * 0.5, 0.0, 1.0);
         pad.macros[1]       = std::clamp(0.8 - base * 0.5, 0.0, 1.0);
@@ -289,10 +289,10 @@ RawKit makeRawKit(int32 version)
             pad.sound[i] = std::clamp(0.05 + static_cast<double>(p) * 0.004
                                           + static_cast<double>(i) * 0.013, 0.0, 1.0);
         // Body damping: versions up to 5 stored absolute values (-1 = derive).
-        pad.sound[42] = (version <= 5 && p % 2U == 0U) ? -1.0 : 0.3;
-        pad.sound[43] = (version <= 5 && p % 2U == 0U) ? -1.0 : 0.2;
-        pad.sound[28] = static_cast<double>(p % 9U);
-        pad.sound[29] = static_cast<double>(p % 16U);
+        pad.sound[Membrum::kSlotBodyDampingB1] = (version <= 5 && p % 2U == 0U) ? -1.0 : 0.3;
+        pad.sound[Membrum::kSlotBodyDampingB3] = (version <= 5 && p % 2U == 0U) ? -1.0 : 0.2;
+        pad.sound[Membrum::kSlotChokeGroup] = static_cast<double>(p % 9U);
+        pad.sound[Membrum::kSlotOutputBus] = static_cast<double>(p % 16U);
         pad.choke = static_cast<std::uint8_t>(p % 9U);
         pad.bus = static_cast<std::uint8_t>(p % 16U);
         kit.couplingAmount[p] = 0.5;
@@ -456,9 +456,9 @@ std::vector<double> makeRawPadSound(int32 version)
     std::vector<double> sound(padSlotsOf(version));
     for (std::size_t i = 0; i < sound.size(); ++i)
         sound[i] = std::clamp(0.02 + static_cast<double>(i) * 0.015, 0.0, 1.0);
-    sound[14] = 0.0;   // version 1: "Exp"
-    sound[42] = -1.0;  // absolute b1: derive
-    sound[43] = 0.25;  // absolute b3
+    sound[Membrum::kSlotTSPitchEnvCurve] = 0.0;   // version 1: "Exp"
+    sound[Membrum::kSlotBodyDampingB1] = -1.0;  // absolute b1: derive
+    sound[Membrum::kSlotBodyDampingB3] = 0.25;  // absolute b3
     return sound;
 }
 
@@ -813,12 +813,12 @@ TEST_CASE("state_codec: applyPadPresetSnapshot does NOT modify choke/bus/couplin
     PadPresetSnapshot snap;
     snap.exciterType = Membrum::ExciterType::Impulse;
     snap.bodyModel   = Membrum::BodyModelType::Membrane;
-    // Deliberately populate sound[28]/[29] with values that, if applied, would
+    // Deliberately populate sound[kSlotChokeGroup] / [kSlotOutputBus] with values that, if applied, would
     // overwrite the existing choke/bus. They must be ignored.
     for (std::size_t i = 0; i < snap.sound.size(); ++i)
         snap.sound[i] = 0.5;
-    snap.sound[28] = 0.0;  // would map to chokeGroup 0 if applied
-    snap.sound[29] = 0.0;  // would map to outputBus 0 if applied
+    snap.sound[Membrum::kSlotChokeGroup] = 0.0;  // would map to chokeGroup 0 if applied
+    snap.sound[Membrum::kSlotOutputBus] = 0.0;  // would map to outputBus 0 if applied
 
     applyPadPresetSnapshot(snap, existing);
 
@@ -845,7 +845,7 @@ TEST_CASE("state_codec: Kettle (slot 59) round-trips at the current version and 
 
         KitSnapshot kit;
         kit.pads[4] = toPadSnapshot(cfg);
-        CHECK(kit.pads[4].sound[59] == Approx(0.37).margin(1e-7));
+        CHECK(kit.pads[4].sound[Membrum::kSlotKettle] == Approx(0.37).margin(1e-7));
         MemoryStream stream;
         REQUIRE(writeKitBlob(&stream, kit) == kResultOk);
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
@@ -874,17 +874,17 @@ TEST_CASE("state_codec: Kettle (slot 59) round-trips at the current version and 
             writeRawKit(stream, makeRawKit(version));
             KitSnapshot dst;
             for (auto& pad : dst.pads)
-                pad.sound[59] = 0.9;  // a read must overwrite it
+                pad.sound[Membrum::kSlotKettle] = 0.9;  // a read must overwrite it
             REQUIRE(readKitBlob(&stream, dst) == kResultOk);
             for (const auto& pad : dst.pads)
-                CHECK(pad.sound[59] == 0.0);
+                CHECK(pad.sound[Membrum::kSlotKettle] == 0.0);
 
             MemoryStream padStream;
             writeRawPadBlob(padStream, version, 0, 0, makeRawPadSound(version));
             PadPresetSnapshot pad;
             pad.sound.fill(0.9);
             REQUIRE(readPadPresetBlob(&padStream, pad) == kResultOk);
-            CHECK(pad.sound[59] == 0.0);
+            CHECK(pad.sound[Membrum::kSlotKettle] == 0.0);
         }
     }
 
@@ -924,7 +924,7 @@ TEST_CASE("state_codec: Noise Cloud (slot 61) round-trips at the current version
 
         KitSnapshot kit;
         kit.pads[9] = toPadSnapshot(cfg);
-        CHECK(kit.pads[9].sound[61] == 1.0);
+        CHECK(kit.pads[9].sound[Membrum::kSlotNoiseCloud] == 1.0);
         MemoryStream stream;
         REQUIRE(writeKitBlob(&stream, kit) == kResultOk);
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
@@ -958,17 +958,17 @@ TEST_CASE("state_codec: Noise Cloud (slot 61) round-trips at the current version
             writeRawKit(stream, makeRawKit(version));
             KitSnapshot dst;
             for (auto& pad : dst.pads)
-                pad.sound[61] = 0.9;  // a read must overwrite it
+                pad.sound[Membrum::kSlotNoiseCloud] = 0.9;  // a read must overwrite it
             REQUIRE(readKitBlob(&stream, dst) == kResultOk);
             for (const auto& pad : dst.pads)
-                CHECK(pad.sound[61] == 0.0);
+                CHECK(pad.sound[Membrum::kSlotNoiseCloud] == 0.0);
 
             MemoryStream padStream;
             writeRawPadBlob(padStream, version, 0, 0, makeRawPadSound(version));
             PadPresetSnapshot pad;
             pad.sound.fill(0.9);
             REQUIRE(readPadPresetBlob(&padStream, pad) == kResultOk);
-            CHECK(pad.sound[61] == 0.0);
+            CHECK(pad.sound[Membrum::kSlotNoiseCloud] == 0.0);
         }
     }
 }
@@ -986,7 +986,7 @@ TEST_CASE("state_codec: Head Coupling (slot 62) round-trips at the current versi
 
         KitSnapshot kit;
         kit.pads[4] = toPadSnapshot(cfg);
-        CHECK(kit.pads[4].sound[62] == 0.75);
+        CHECK(kit.pads[4].sound[Membrum::kSlotHeadCoupling] == 0.75);
         MemoryStream stream;
         REQUIRE(writeKitBlob(&stream, kit) == kResultOk);
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
@@ -1020,11 +1020,11 @@ TEST_CASE("state_codec: Head Coupling (slot 62) round-trips at the current versi
             writeRawKit(stream, makeRawKit(version));
             KitSnapshot dst;
             for (auto& pad : dst.pads)
-                pad.sound[62] = 0.9;  // a read must overwrite it
+                pad.sound[Membrum::kSlotHeadCoupling] = 0.9;  // a read must overwrite it
             REQUIRE(readKitBlob(&stream, dst) == kResultOk);
             for (const auto& pad : dst.pads)
             {
-                CHECK(pad.sound[62] == 0.0);
+                CHECK(pad.sound[Membrum::kSlotHeadCoupling] == 0.0);
                 Membrum::PadConfig cfg;
                 cfg.headCoupling = 0.9f;
                 applyPadSnapshot(pad, cfg);
@@ -1036,7 +1036,7 @@ TEST_CASE("state_codec: Head Coupling (slot 62) round-trips at the current versi
             PadPresetSnapshot pad;
             pad.sound.fill(0.9);
             REQUIRE(readPadPresetBlob(&padStream, pad) == kResultOk);
-            CHECK(pad.sound[62] == 0.0);
+            CHECK(pad.sound[Membrum::kSlotHeadCoupling] == 0.0);
         }
     }
 }

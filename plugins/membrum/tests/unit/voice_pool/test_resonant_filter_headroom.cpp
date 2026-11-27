@@ -110,7 +110,7 @@ TEST_CASE("Resonant tone-shaper pads stay under the bus limiter threshold pre-li
         const State::KitSnapshot& kit = factory.snap;
         const std::string_view kitName = factory.name;
         const int pad = ref.note - 36;
-        REQUIRE(kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5); // pad enabled
+        REQUIRE(kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5); // pad enabled
 
         for (const float velocity : kVelocities)
         {

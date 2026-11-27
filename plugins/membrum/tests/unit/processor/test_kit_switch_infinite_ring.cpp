@@ -414,7 +414,7 @@ TEST_CASE("Heavy-then-default kit switch decays to silence within 5 s",
 namespace {
 
 // PadSnapshot::sound slot of modeInjectAmount (state_codec layout; see the
-// recipe test below, which writes it as sound[21]).
+// recipe test below, which writes it as sound[Membrum::kSlotModeInjectAmount]).
 constexpr std::size_t kSoundModeInject = 21;
 
 // Fix plan T6.11 (user ruling 2026-11-25, T6.10 / MB-184): a Friction pad
@@ -445,8 +445,8 @@ void runPerPadSustainTest(const std::string& subcat, const std::string& kitName,
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
     {
         // Skip pads disabled by the preset's Phase 8F enable toggle.
-        // PadSnapshot stores enabled in sound[51] (per state_codec layout).
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] < 0.5)
+        // PadSnapshot stores enabled in sound[Membrum::kSlotEnabled] (per state_codec layout).
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] < 0.5)
             continue;
 
         // D3 (06-orchestralKit-fix-plan.md), T6.11: Friction and
@@ -685,7 +685,7 @@ void runRapidHitSingleKitTest(const std::string& subcat,
     // Build the list of enabled pads.
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5)
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)
             enabled.push_back(static_cast<int16>(36 + pad));
     REQUIRE(!enabled.empty());
 
@@ -819,7 +819,7 @@ void runRapidHitWithVelocityVariation(const std::string& subcat,
 
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5)
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)
             enabled.push_back(static_cast<int16>(36 + pad));
     REQUIRE(!enabled.empty());
 
@@ -911,7 +911,7 @@ void runRapidNoteOnOffPairs(const std::string& subcat,
 
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5)
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)
             enabled.push_back(static_cast<int16>(36 + pad));
     REQUIRE(!enabled.empty());
 
@@ -1661,28 +1661,28 @@ TEST_CASE("Diagnostic: dump installed Jazz Brushes snare params",
     const auto& snare = kit.pads[2];
     WARN("Snare exciter=" << static_cast<int>(snare.exciterType)
          << " body=" << static_cast<int>(snare.bodyModel));
-    WARN("material=" << snare.sound[0]
-         << " size="     << snare.sound[1]
-         << " decay="    << snare.sound[2]
-         << " strike="   << snare.sound[3]
-         << " level="    << snare.sound[4]);
-    WARN("bodyDampingB1=" << snare.sound[42]
-         << " bodyDampingB3=" << snare.sound[43]
-         << " airLoading="    << snare.sound[44]
-         << " modeScatter="   << snare.sound[45]);
-    WARN("couplingStrength=" << snare.sound[46]
-         << " secondaryEnabled="  << snare.sound[47]
-         << " secondarySize="     << snare.sound[48]
-         << " secondaryMaterial=" << snare.sound[49]
-         << " tensionModAmt="     << snare.sound[50]);
-    WARN("decaySkew=" << snare.sound[20]
-         << " modeStretch=" << snare.sound[19]
-         << " modeInjectAmount=" << snare.sound[21]
-         << " nonlinearCoupling=" << snare.sound[22]);
-    WARN("noiseLayerMix=" << snare.sound[34]
-         << " noiseLayerCutoff=" << snare.sound[35]
-         << " noiseLayerResonance=" << snare.sound[36]
-         << " noiseLayerDecay=" << snare.sound[37]);
+    WARN("material=" << snare.sound[Membrum::kSlotMaterial]
+         << " size="     << snare.sound[Membrum::kSlotSize]
+         << " decay="    << snare.sound[Membrum::kSlotDecay]
+         << " strike="   << snare.sound[Membrum::kSlotStrikePosition]
+         << " level="    << snare.sound[Membrum::kSlotLevel]);
+    WARN("bodyDampingB1=" << snare.sound[Membrum::kSlotBodyDampingB1]
+         << " bodyDampingB3=" << snare.sound[Membrum::kSlotBodyDampingB3]
+         << " airLoading="    << snare.sound[Membrum::kSlotAirLoading]
+         << " modeScatter="   << snare.sound[Membrum::kSlotModeScatter]);
+    WARN("couplingStrength=" << snare.sound[Membrum::kSlotCouplingStrength]
+         << " secondaryEnabled="  << snare.sound[Membrum::kSlotSecondaryEnabled]
+         << " secondarySize="     << snare.sound[Membrum::kSlotSecondarySize]
+         << " secondaryMaterial=" << snare.sound[Membrum::kSlotSecondaryMaterial]
+         << " tensionModAmt="     << snare.sound[Membrum::kSlotTensionModAmt]);
+    WARN("decaySkew=" << snare.sound[Membrum::kSlotDecaySkew]
+         << " modeStretch=" << snare.sound[Membrum::kSlotModeStretch]
+         << " modeInjectAmount=" << snare.sound[Membrum::kSlotModeInjectAmount]
+         << " nonlinearCoupling=" << snare.sound[Membrum::kSlotNonlinearCoupling]);
+    WARN("noiseLayerMix=" << snare.sound[Membrum::kSlotNoiseLayerMix]
+         << " noiseLayerCutoff=" << snare.sound[Membrum::kSlotNoiseLayerCutoff]
+         << " noiseLayerResonance=" << snare.sound[Membrum::kSlotNoiseLayerResonance]
+         << " noiseLayerDecay=" << snare.sound[Membrum::kSlotNoiseLayerDecay]);
 }
 
 // ============================================================================
@@ -1712,7 +1712,7 @@ TEST_CASE("Recipe: JB → Tabla → JB never produces tonal output on any pad",
         REQUIRE(Membrum::State::readKitBlob(blob, kit) == kResultOk);
         std::vector<int16> pads;
         for (int p = 0; p < Membrum::kNumPads; ++p)
-            if (kit.pads[static_cast<std::size_t>(p)].sound[51] >= 0.5)
+            if (kit.pads[static_cast<std::size_t>(p)].sound[Membrum::kSlotEnabled] >= 0.5)
                 pads.push_back(static_cast<int16>(36 + p));
         return pads;
     };
@@ -1791,56 +1791,56 @@ TEST_CASE("Minimal Membrane body at low b1 decays to silence",
     auto& p = kit.pads[0];
     p.exciterType = Membrum::ExciterType::Impulse;
     p.bodyModel   = Membrum::BodyModelType::Membrane;
-    // sound[0]=material, sound[1]=size, sound[2]=decay, sound[3]=strikePos,
-    // sound[4]=level. Defaults from defaultPad.
-    p.sound[0]  = 0.30;   // material
-    p.sound[1]  = 0.72;   // size
-    p.sound[2]  = 0.55;   // decay
-    p.sound[3]  = 0.50;   // strikePosition
-    p.sound[4]  = 0.82;   // level
+    // sound[Membrum::kSlotMaterial]=material, sound[Membrum::kSlotSize]=size, sound[Membrum::kSlotDecay]=decay, sound[Membrum::kSlotStrikePosition]=strikePos,
+    // sound[Membrum::kSlotLevel]=level. Defaults from defaultPad.
+    p.sound[Membrum::kSlotMaterial]  = 0.30;   // material
+    p.sound[Membrum::kSlotSize]  = 0.72;   // size
+    p.sound[Membrum::kSlotDecay]  = 0.55;   // decay
+    p.sound[Membrum::kSlotStrikePosition]  = 0.50;   // strikePosition
+    p.sound[Membrum::kSlotLevel]  = 0.82;   // level
     // Disable everything else
-    // bodyDampingB1 / B3 (sound[42] / [43]) are stored relative to the pad's
+    // bodyDampingB1 / B3 (sound[Membrum::kSlotBodyDampingB1] / [43]) are stored relative to the pad's
     // derived law since T1.23. This case was written against the absolute
     // legacy law (b1 = 0.2 + 0.18 * 49.8 s^-1, b3 = 0.05 * 1e-3 s), so encode
     // that law against the pad it plays on, set below once the pad is complete.
-    p.sound[44] = 0.0;    // airLoading
-    p.sound[45] = 0.0;    // modeScatter
-    p.sound[46] = 0.0;    // couplingStrength → no Phase 8D
-    p.sound[47] = 0.0;    // secondaryEnabled
-    p.sound[50] = 0.0;    // tensionModAmt → no Phase 8E
+    p.sound[Membrum::kSlotAirLoading] = 0.0;    // airLoading
+    p.sound[Membrum::kSlotModeScatter] = 0.0;    // modeScatter
+    p.sound[Membrum::kSlotCouplingStrength] = 0.0;    // couplingStrength → no Phase 8D
+    p.sound[Membrum::kSlotSecondaryEnabled] = 0.0;    // secondaryEnabled
+    p.sound[Membrum::kSlotTensionModAmt] = 0.0;    // tensionModAmt → no Phase 8E
     // Phase 1-6 morph + UN zone
-    p.sound[19] = 0.333;  // modeStretch (1.0 in [-1,+1] → unity)
-    p.sound[20] = 0.5;    // decaySkew (norm 0.5 = 0 in [-1,+1])
-    p.sound[21] = 0.0;    // modeInjectAmount
-    p.sound[22] = 0.0;    // nonlinearCoupling
-    p.sound[23] = 0.0;    // morphEnabled
-    p.sound[34] = 0.0;    // noiseLayerMix
-    p.sound[39] = 0.0;    // clickLayerMix
+    p.sound[Membrum::kSlotModeStretch] = 0.333;  // modeStretch (1.0 in [-1,+1] → unity)
+    p.sound[Membrum::kSlotDecaySkew] = 0.5;    // decaySkew (norm 0.5 = 0 in [-1,+1])
+    p.sound[Membrum::kSlotModeInjectAmount] = 0.0;    // modeInjectAmount
+    p.sound[Membrum::kSlotNonlinearCoupling] = 0.0;    // nonlinearCoupling
+    p.sound[Membrum::kSlotMorphEnabled] = 0.0;    // morphEnabled
+    p.sound[Membrum::kSlotNoiseLayerMix] = 0.0;    // noiseLayerMix
+    p.sound[Membrum::kSlotClickLayerMix] = 0.0;    // clickLayerMix
     // ToneShaper: bypass everything. setting filter cutoff to max & no env.
-    p.sound[5]  = 0.0;    // tsFilterType (LP)
-    p.sound[6]  = 1.0;    // tsFilterCutoff (max → bypass)
-    p.sound[7]  = 0.0;    // tsFilterResonance
-    p.sound[8]  = 0.5;    // tsFilterEnvAmount (norm 0.5 = 0 in [-1,+1])
-    p.sound[9]  = 0.0;    // tsDriveAmount
-    p.sound[10] = 0.0;    // tsFoldAmount
-    p.sound[11] = 0.0;    // tsPitchEnvStart
-    p.sound[12] = 0.0;    // tsPitchEnvEnd
-    p.sound[13] = 0.0;    // tsPitchEnvTime → pitch env disabled
-    p.sound[51] = 1.0;    // enabled
+    p.sound[Membrum::kSlotTSFilterType]  = 0.0;    // tsFilterType (LP)
+    p.sound[Membrum::kSlotTSFilterCutoff]  = 1.0;    // tsFilterCutoff (max → bypass)
+    p.sound[Membrum::kSlotTSFilterResonance]  = 0.0;    // tsFilterResonance
+    p.sound[Membrum::kSlotTSFilterEnvAmount]  = 0.5;    // tsFilterEnvAmount (norm 0.5 = 0 in [-1,+1])
+    p.sound[Membrum::kSlotTSDriveAmount]  = 0.0;    // tsDriveAmount
+    p.sound[Membrum::kSlotTSFoldAmount] = 0.0;    // tsFoldAmount
+    p.sound[Membrum::kSlotTSPitchEnvStart] = 0.0;    // tsPitchEnvStart
+    p.sound[Membrum::kSlotTSPitchEnvEnd] = 0.0;    // tsPitchEnvEnd
+    p.sound[Membrum::kSlotTSPitchEnvTime] = 0.0;    // tsPitchEnvTime → pitch env disabled
+    p.sound[Membrum::kSlotEnabled] = 1.0;    // enabled
 
     {
         Membrum::PadConfig played{};
         played.bodyModel      = p.bodyModel;
-        played.material       = static_cast<float>(p.sound[0]);
-        played.size           = static_cast<float>(p.sound[1]);
-        played.decay          = static_cast<float>(p.sound[2]);
-        played.strikePosition = static_cast<float>(p.sound[3]);
-        played.level          = static_cast<float>(p.sound[4]);
-        played.modeStretch    = static_cast<float>(p.sound[19]);
-        played.decaySkew      = static_cast<float>(p.sound[20]);
+        played.material       = static_cast<float>(p.sound[Membrum::kSlotMaterial]);
+        played.size           = static_cast<float>(p.sound[Membrum::kSlotSize]);
+        played.decay          = static_cast<float>(p.sound[Membrum::kSlotDecay]);
+        played.strikePosition = static_cast<float>(p.sound[Membrum::kSlotStrikePosition]);
+        played.level          = static_cast<float>(p.sound[Membrum::kSlotLevel]);
+        played.modeStretch    = static_cast<float>(p.sound[Membrum::kSlotModeStretch]);
+        played.decaySkew      = static_cast<float>(p.sound[Membrum::kSlotDecaySkew]);
         const auto norms = Membrum::Bodies::encodeLegacyBodyDamping(played, 0.18, 0.05);
-        p.sound[42] = static_cast<double>(norms.b1);
-        p.sound[43] = static_cast<double>(norms.b3);
+        p.sound[Membrum::kSlotBodyDampingB1] = static_cast<double>(norms.b1);
+        p.sound[Membrum::kSlotBodyDampingB3] = static_cast<double>(norms.b3);
     }
 
     Fixture f;
@@ -2084,7 +2084,7 @@ TEST_CASE("Stress: 50 iterations of rapid hits + quiet on Jazz Brushes",
     REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5)
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)
             enabled.push_back(static_cast<int16>(36 + pad));
     REQUIRE(!enabled.empty());
 

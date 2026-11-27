@@ -570,11 +570,11 @@ Membrum::State::KitSnapshot ppStartKit()
     kit.selectedPadIndex = kPpTargetPad;
 
     auto& target = kit.pads[kPpTargetPad];
-    target.sound[51] = 0.0;   // enabled: off
-    target.sound[56] = 0.0;   // pan: hard left
-    target.sound[42] = 0.4;   // bodyDampingB1: explicit
-    target.sound[43] = 0.3;   // bodyDampingB3: explicit
-    target.sound[57] = 1.0;   // noiseLayerGain
+    target.sound[Membrum::kSlotEnabled] = 0.0;   // enabled: off
+    target.sound[Membrum::kSlotPan] = 0.0;   // pan: hard left
+    target.sound[Membrum::kSlotBodyDampingB1] = 0.4;   // bodyDampingB1: explicit
+    target.sound[Membrum::kSlotBodyDampingB3] = 0.3;   // bodyDampingB3: explicit
+    target.sound[Membrum::kSlotNoiseLayerGain] = 1.0;   // noiseLayerGain
     target.macros = {0.3, 0.7, 0.6, 0.4, 0.55};
     return kit;
 }
@@ -586,12 +586,12 @@ Membrum::State::PadPresetSnapshot ppPreset()
     std::array<Membrum::PadConfig, Membrum::kNumPads> pads;
     Membrum::DefaultKit::apply(pads);
     auto preset = Membrum::State::toPadPresetSnapshot(pads[1]);
-    preset.sound[0]  = 0.25;  // material
-    preset.sound[51] = 1.0;   // enabled
-    preset.sound[56] = 0.5;   // pan: centre
-    preset.sound[42] = -1.0;  // bodyDampingB1: sentinel
-    preset.sound[43] = -1.0;  // bodyDampingB3: sentinel
-    preset.sound[57] = 3.0;   // noiseLayerGain
+    preset.sound[Membrum::kSlotMaterial]  = 0.25;  // material
+    preset.sound[Membrum::kSlotEnabled] = 1.0;   // enabled
+    preset.sound[Membrum::kSlotPan] = 0.5;   // pan: centre
+    preset.sound[Membrum::kSlotBodyDampingB1] = -1.0;  // bodyDampingB1: sentinel
+    preset.sound[Membrum::kSlotBodyDampingB3] = -1.0;  // bodyDampingB3: sentinel
+    preset.sound[Membrum::kSlotNoiseLayerGain] = 3.0;   // noiseLayerGain
     return preset;
 }
 
@@ -726,20 +726,20 @@ TEST_CASE("Pad preset load keeps the target pad's enabled and pan",
 
     // ... and in the processor.
     const auto kit = ppProcessorKit(*pair.proc);
-    CHECK(kit.pads[kPpTargetPad].sound[51] == 0.0);
-    CHECK(kit.pads[kPpTargetPad].sound[56] == 0.0);
+    CHECK(kit.pads[kPpTargetPad].sound[Membrum::kSlotEnabled] == 0.0);
+    CHECK(kit.pads[kPpTargetPad].sound[Membrum::kSlotPan] == 0.0);
 }
 
 TEST_CASE("Pad preset load applies noiseLayerGain", "[membrum][presets][pad]")
 {
     PadPresetPair pair;
-    REQUIRE(ppProcessorKit(*pair.proc).pads[kPpTargetPad].sound[57] == 1.0);
+    REQUIRE(ppProcessorKit(*pair.proc).pads[kPpTargetPad].sound[Membrum::kSlotNoiseLayerGain] == 1.0);
 
     REQUIRE(pair.browserLoad(ppPadPresetBytes(ppPreset())));
     pair.forwardEditsAndProcess();
 
     const auto kit = ppProcessorKit(*pair.proc);
-    CHECK(kit.pads[kPpTargetPad].sound[57] == Approx(3.0).margin(1e-6));
+    CHECK(kit.pads[kPpTargetPad].sound[Membrum::kSlotNoiseLayerGain] == Approx(3.0).margin(1e-6));
 }
 
 TEST_CASE("Browser pad load leaves the processor in the same state as applyPadPresetSnapshot",
@@ -797,7 +797,7 @@ TEST_CASE("Pad browser load sends no parameter edits", "[presets][pad][state]")
 // MB-139)
 // ==============================================================================
 // padPresetStateProvider builds the blob from the controller. noiseLayerGain
-// (sound[57]) and the body-damping -1 sentinel (sound[42/43]) come from the
+// (sound[Membrum::kSlotNoiseLayerGain]) and the body-damping -1 sentinel (kSlotBodyDampingB1 / B3) come from the
 // controller's mirror of the loaded state, so a saved pad reloads unchanged.
 // ==============================================================================
 

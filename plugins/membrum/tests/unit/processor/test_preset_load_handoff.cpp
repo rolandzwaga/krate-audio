@@ -151,7 +151,7 @@ std::vector<char> makeHoKit(int variant)
         kit.globalCoupling = 0.7;
         kit.snareBuzz = 0.5;
         kit.tomResonance = 0.6;
-        kit.pads[1].sound[57] = 2.5;
+        kit.pads[1].sound[Membrum::kSlotNoiseLayerGain] = 2.5;
         kit.pads[3].exciterType = ExciterType::Mallet;
         kit.pads[3].bodyModel = BodyModelType::Membrane;
         break;
@@ -160,16 +160,16 @@ std::vector<char> makeHoKit(int variant)
         kit.globalCoupling = 0.15;
         kit.snareBuzz = 0.05;
         kit.tomResonance = 0.2;
-        kit.pads[1].sound[57] = 0.75;
+        kit.pads[1].sound[Membrum::kSlotNoiseLayerGain] = 0.75;
         kit.pads[3].exciterType = ExciterType::FMImpulse;
         kit.pads[3].bodyModel = BodyModelType::Bell;
-        kit.pads[5].sound[42] = 0.4;
-        kit.pads[5].sound[43] = 0.3;
+        kit.pads[5].sound[Membrum::kSlotBodyDampingB1] = 0.4;
+        kit.pads[5].sound[Membrum::kSlotBodyDampingB3] = 0.3;
         break;
     default: // kit C
         kit.maxPolyphony = 16;
         kit.globalCoupling = 0.4;
-        kit.pads[1].sound[57] = 4.0;
+        kit.pads[1].sound[Membrum::kSlotNoiseLayerGain] = 4.0;
         kit.pads[3].exciterType = ExciterType::Friction;
         kit.pads[3].bodyModel = BodyModelType::String;
         kit.pads[7].exciterType = ExciterType::NoiseBurst;

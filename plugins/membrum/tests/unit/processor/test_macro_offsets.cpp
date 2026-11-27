@@ -625,7 +625,7 @@ TEST_CASE("Macro offsets: a version-5 pad preset loads unchanged but for its bod
     std::array<Membrum::PadConfig, Membrum::kNumPads> pads;
     Membrum::DefaultKit::apply(pads);
     auto src = Membrum::State::toPadPresetSnapshot(pads[2]);
-    src.sound[0] = 0.37;
+    src.sound[Membrum::kSlotMaterial] = 0.37;
 
     MemoryStream written;
     REQUIRE(Membrum::State::writePadPresetBlob(&written, src) == kResultOk);
@@ -652,7 +652,7 @@ TEST_CASE("Macro offsets: a version-5 pad preset loads unchanged but for its bod
         // ceiling; slot 60 (Body Trim, not in their layout) gets the migrated
         // trim, pinned in test_body_trim.cpp.
         auto rest = got.sound;
-        rest[60] = src.sound[60];
+        rest[60] = src.sound[Membrum::kSlotBodyTrim];
         if (v == 6)
         {
             CHECK(rest == src.sound);
@@ -662,15 +662,15 @@ TEST_CASE("Macro offsets: a version-5 pad preset loads unchanged but for its bod
         // (b1 = 0.2 + n * 49.8 s^-1, b3 = n * 1e-3 s); the read path
         // re-encodes slots 42 / 43 relative to the pad's derived law. Every
         // other slot reads unchanged.
-        rest[42] = src.sound[42];
-        rest[43] = src.sound[43];
+        rest[42] = src.sound[Membrum::kSlotBodyDampingB1];
+        rest[43] = src.sound[Membrum::kSlotBodyDampingB3];
         CHECK(rest == src.sound);
         Membrum::PadConfig played;
         Membrum::State::applyPadPresetSnapshot(src, played);
-        const auto want = Membrum::Bodies::encodeLegacyBodyDamping(played, src.sound[42],
-                                                                    src.sound[43]);
-        CHECK(got.sound[42] == static_cast<double>(want.b1));
-        CHECK(got.sound[43] == static_cast<double>(want.b3));
+        const auto want = Membrum::Bodies::encodeLegacyBodyDamping(played, src.sound[Membrum::kSlotBodyDampingB1],
+                                                                    src.sound[Membrum::kSlotBodyDampingB3]);
+        CHECK(got.sound[Membrum::kSlotBodyDampingB1] == static_cast<double>(want.b1));
+        CHECK(got.sound[Membrum::kSlotBodyDampingB3] == static_cast<double>(want.b3));
     }
     for (const int32 v : {3, 4, 8})
     {

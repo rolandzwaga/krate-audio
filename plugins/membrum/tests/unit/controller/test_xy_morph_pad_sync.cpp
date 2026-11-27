@@ -159,7 +159,7 @@ TEST_CASE("XYMorphPad: a vertical drag sets Morph End on the proxy, the selected
         Membrum::State::PadPresetSnapshot snap;
         CHECK(Membrum::State::readPadPresetBlob(blob, snap) == Steinberg::kResultOk);
         blob->release();
-        CHECK(snap.sound[25] == Approx(y).margin(1e-6)); // sound[25] = offset 27 = morphEnd
+        CHECK(snap.sound[Membrum::kSlotMorphEnd] == Approx(y).margin(1e-6)); // slot kSlotMorphEnd = offset 27 = morphEnd
     }
     controller->setComponentHandler(nullptr);
     REQUIRE(controller->terminate() == Steinberg::kResultOk);

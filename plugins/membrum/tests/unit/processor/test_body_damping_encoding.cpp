@@ -728,17 +728,17 @@ TEST_CASE("Body damping: a version-5 state and pad preset keep the damping law t
         const auto& rawPad = raw.pads[static_cast<std::size_t>(p)];
         Membrum::PadConfig played;  // version-5 fields: what the pad played
         Membrum::State::applyPadSnapshot(rawPad, played);
-        const auto want = legacyLaw(played, rawPad.sound[42], rawPad.sound[43]);
+        const auto want = legacyLaw(played, rawPad.sound[Membrum::kSlotBodyDampingB1], rawPad.sound[Membrum::kSlotBodyDampingB3]);
 
         Membrum::PadConfig stored;
         Membrum::State::applyPadSnapshot(migrated.pads[static_cast<std::size_t>(p)], stored);
         const auto got = playedLaw(stored);
-        INFO("raw b1 " << rawPad.sound[42] << " b3 " << rawPad.sound[43] << " -> stored "
+        INFO("raw b1 " << rawPad.sound[Membrum::kSlotBodyDampingB1] << " b3 " << rawPad.sound[Membrum::kSlotBodyDampingB3] << " -> stored "
                        << stored.bodyDampingB1 << " / " << stored.bodyDampingB3 << "; law "
                        << got.b1 << " / " << got.b3 << ", was " << want.b1 << " / " << want.b3);
         CHECK(got.b1 == Catch::Approx(want.b1).epsilon(1e-5));
         CHECK(got.b3 == Catch::Approx(want.b3).margin(1e-9));
-        if (rawPad.sound[42] < 0.0)
+        if (rawPad.sound[Membrum::kSlotBodyDampingB1] < 0.0)
         {
             ++derivedPads;
             CHECK(stored.bodyDampingB1 == Membrum::kBodyDampingDerived);
@@ -756,8 +756,8 @@ TEST_CASE("Body damping: a version-5 state and pad preset keep the damping law t
     Membrum::DefaultKit::apply(kit);
     Membrum::PadConfig snare = kit[2];
     auto preset = Membrum::State::toPadPresetSnapshot(snare);
-    preset.sound[42] = 0.60;
-    preset.sound[43] = 0.40;
+    preset.sound[Membrum::kSlotBodyDampingB1] = 0.60;
+    preset.sound[Membrum::kSlotBodyDampingB3] = 0.40;
     MemoryStream ps;
     REQUIRE(Membrum::State::writePadPresetBlob(&ps, preset) == kResultOk);
     ps.seek(0, IBStream::kIBSeekSet, nullptr);

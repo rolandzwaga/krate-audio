@@ -10,7 +10,8 @@
 //   [int32 stealPolicy]
 //   For each of 32 pads:
 //     [int32 exciterType][int32 bodyModel]
-//     [57 x float64 sound, with choke/bus mirrored at indices 28/29]
+//     [kSoundSlotCount x float64 sound (dsp/sound_slots.h), with choke/bus
+//      mirrored at kSlotChokeGroup / kSlotOutputBus]
 //     [uint8 chokeGroup][uint8 outputBus]
 //   [int32 selectedPadIndex]
 //   [4 x float64: globalCoupling, snareBuzz, tomResonance, couplingDelayMs]
@@ -24,8 +25,10 @@
 // ==============================================================================
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -35,6 +38,7 @@
 
 #include "dsp/bodies/body_damping_encoding.h"
 #include "dsp/macro_offsets.h"
+#include "dsp/sound_slots.h"
 #include "membrum_preset_generator_pad.h"
 
 using namespace MembrumPresetGen;
@@ -50,7 +54,7 @@ constexpr int kVersion           = 7;  // T1.22: version 6, 59-slot sound array;
                                        // T4.36: version 7, slot 60 Body Trim appended (61 slots)
                                        // T4.11: slot 61 Noise Cloud appended (same version 7, 62 slots)
                                        // T4.20: slot 62 Head Coupling appended (same version 7, 63 slots)
-constexpr int kSoundSlotsPerPad  = 63;
+                                       // T6.1: slots named by dsp/sound_slots.h (Membrum::kSoundSlotCount)
 
 // kProcessorUID(0x4D656D62, 0x72756D50, 0x726F6331, 0x00000136)
 const char kClassIdAscii[33] = "4D656D6272756D50726F633100000136";
@@ -307,61 +311,100 @@ void writePadToBuffer(std::vector<std::uint8_t>& buf, const Pad& p) {
     writeI32(buf, p.exciterType);
     writeI32(buf, p.bodyModel);
 
-    // 63 x float64 -- layout matches PadSnapshot::sound.
-    const double sound[kSoundSlotsPerPad] = {
-        // [0..27] Phase 1-6 contiguous block.
-        p.material, p.size, p.decay, p.strikePosition, p.level,
-        p.tsFilterType, p.tsFilterCutoff, p.tsFilterResonance,
-        p.tsFilterEnvAmount, p.tsDriveAmount, p.tsFoldAmount,
-        p.tsPitchEnvStart, p.tsPitchEnvEnd, p.tsPitchEnvTime,
-        p.tsPitchEnvCurve,
-        p.tsFilterEnvAttack, p.tsFilterEnvDecay,
-        p.tsFilterEnvSustain, p.tsFilterEnvRelease,
-        p.modeStretch, p.decaySkew, p.modeInjectAmount,
-        p.nonlinearCoupling,
-        p.morphEnabled, p.morphStart, p.morphEnd,
-        p.morphDuration, p.morphCurve,
-        // [28..29] choke/bus float64 mirrors.
-        static_cast<double>(p.chokeGroup), static_cast<double>(p.outputBus),
-        // [30..33] exciter secondary block.
-        p.fmRatio, p.feedbackAmount,
-        p.noiseBurstDuration, p.frictionPressure,
-        // [34..38] Phase 7 noise layer.
-        p.noiseLayerMix, p.noiseLayerCutoff,
-        p.noiseLayerResonance, p.noiseLayerDecay, p.noiseLayerColor,
-        // [39..41] Phase 7 click layer.
-        p.clickLayerMix, p.clickLayerContactMs, p.clickLayerBrightness,
-        // [42..43] Phase 8A body damping.
-        p.bodyDampingB1, p.bodyDampingB3,
-        // [44..45] Phase 8C air-loading + scatter.
-        p.airLoading, p.modeScatter,
-        // [46..49] Phase 8D head/shell coupling.
-        p.couplingStrength, p.secondaryEnabled,
-        p.secondarySize, p.secondaryMaterial,
-        // [50] Phase 8E tension modulation.
-        p.tensionModAmt,
-        // [51] Phase 8F per-pad enable.
-        p.enabled,
-        // [52..55] Phase 10 three-point pitch envelope extension.
-        p.tsPitchEnvKneeEnabled,
-        p.tsPitchEnvMidPitch,
-        p.tsPitchEnvMidFraction,
-        p.tsPitchEnvCurve2,
-        // [56] M-9 per-pad pan.
-        p.pan,
-        // [57] snare-body fix: per-pad noise-layer gain.
-        p.noiseLayerGain,
-        // [58] wire coupling: buzz-follows-body depth.
-        p.wireCoupling,
-        // [59] fix plan T4.7: Kettle (Membrane radiation damping amount).
-        p.kettle,
-        // [60] fix plan T4.36: Body Trim (norm of -30..+30 dB).
-        static_cast<double>(Membrum::bodyTrimNormFromDb(static_cast<float>(p.bodyTrimDb))),
-        // [61] fix plan T4.11: Noise Cloud (NoiseBody mode cloud).
-        p.noiseCloud,
-        // [62] fix plan T4.20: Head Coupling (Membrane head pairs).
-        p.headCoupling,
+    // kSoundSlotCount x float64 -- layout matches PadSnapshot::sound, each
+    // value written by its named slot (dsp/sound_slots.h, fix plan T6.1). A
+    // slot written twice or never stops the generator.
+    std::array<double, Membrum::kSoundSlotCount> sound{};
+    std::array<bool, Membrum::kSoundSlotCount> written{};
+    const auto put = [&sound, &written](Membrum::SoundSlot slot, double value) {
+        if (written[slot]) {
+            std::cerr << "membrum_preset_generator: sound slot " << static_cast<int>(slot)
+                      << " written twice\n";
+            std::exit(1);
+        }
+        written[slot] = true;
+        sound[slot] = value;
     };
+    // Phase 1-6.
+    put(Membrum::kSlotMaterial,              p.material);
+    put(Membrum::kSlotSize,                  p.size);
+    put(Membrum::kSlotDecay,                 p.decay);
+    put(Membrum::kSlotStrikePosition,        p.strikePosition);
+    put(Membrum::kSlotLevel,                 p.level);
+    put(Membrum::kSlotTSFilterType,          p.tsFilterType);
+    put(Membrum::kSlotTSFilterCutoff,        p.tsFilterCutoff);
+    put(Membrum::kSlotTSFilterResonance,     p.tsFilterResonance);
+    put(Membrum::kSlotTSFilterEnvAmount,     p.tsFilterEnvAmount);
+    put(Membrum::kSlotTSDriveAmount,         p.tsDriveAmount);
+    put(Membrum::kSlotTSFoldAmount,          p.tsFoldAmount);
+    put(Membrum::kSlotTSPitchEnvStart,       p.tsPitchEnvStart);
+    put(Membrum::kSlotTSPitchEnvEnd,         p.tsPitchEnvEnd);
+    put(Membrum::kSlotTSPitchEnvTime,        p.tsPitchEnvTime);
+    put(Membrum::kSlotTSPitchEnvCurve,       p.tsPitchEnvCurve);
+    put(Membrum::kSlotTSFilterEnvAttack,     p.tsFilterEnvAttack);
+    put(Membrum::kSlotTSFilterEnvDecay,      p.tsFilterEnvDecay);
+    put(Membrum::kSlotTSFilterEnvSustain,    p.tsFilterEnvSustain);
+    put(Membrum::kSlotTSFilterEnvRelease,    p.tsFilterEnvRelease);
+    put(Membrum::kSlotModeStretch,           p.modeStretch);
+    put(Membrum::kSlotDecaySkew,             p.decaySkew);
+    put(Membrum::kSlotModeInjectAmount,      p.modeInjectAmount);
+    put(Membrum::kSlotNonlinearCoupling,     p.nonlinearCoupling);
+    put(Membrum::kSlotMorphEnabled,          p.morphEnabled);
+    put(Membrum::kSlotMorphStart,            p.morphStart);
+    put(Membrum::kSlotMorphEnd,              p.morphEnd);
+    put(Membrum::kSlotMorphDuration,         p.morphDuration);
+    put(Membrum::kSlotMorphCurve,            p.morphCurve);
+    // Choke / bus float64 mirrors (the uint8 fields below are authoritative).
+    put(Membrum::kSlotChokeGroup,            static_cast<double>(p.chokeGroup));
+    put(Membrum::kSlotOutputBus,             static_cast<double>(p.outputBus));
+    // Exciter secondary block.
+    put(Membrum::kSlotFMRatio,               p.fmRatio);
+    put(Membrum::kSlotFeedbackAmount,        p.feedbackAmount);
+    put(Membrum::kSlotNoiseBurstDuration,    p.noiseBurstDuration);
+    put(Membrum::kSlotFrictionPressure,      p.frictionPressure);
+    // Phase 7 noise layer and click layer.
+    put(Membrum::kSlotNoiseLayerMix,         p.noiseLayerMix);
+    put(Membrum::kSlotNoiseLayerCutoff,      p.noiseLayerCutoff);
+    put(Membrum::kSlotNoiseLayerResonance,   p.noiseLayerResonance);
+    put(Membrum::kSlotNoiseLayerDecay,       p.noiseLayerDecay);
+    put(Membrum::kSlotNoiseLayerColor,       p.noiseLayerColor);
+    put(Membrum::kSlotClickLayerMix,         p.clickLayerMix);
+    put(Membrum::kSlotClickLayerContactMs,   p.clickLayerContactMs);
+    put(Membrum::kSlotClickLayerBrightness,  p.clickLayerBrightness);
+    // Phase 8A body damping, 8C air-loading + scatter, 8D head/shell coupling,
+    // 8E tension modulation, 8F per-pad enable.
+    put(Membrum::kSlotBodyDampingB1,         p.bodyDampingB1);
+    put(Membrum::kSlotBodyDampingB3,         p.bodyDampingB3);
+    put(Membrum::kSlotAirLoading,            p.airLoading);
+    put(Membrum::kSlotModeScatter,           p.modeScatter);
+    put(Membrum::kSlotCouplingStrength,      p.couplingStrength);
+    put(Membrum::kSlotSecondaryEnabled,      p.secondaryEnabled);
+    put(Membrum::kSlotSecondarySize,         p.secondarySize);
+    put(Membrum::kSlotSecondaryMaterial,     p.secondaryMaterial);
+    put(Membrum::kSlotTensionModAmt,         p.tensionModAmt);
+    put(Membrum::kSlotEnabled,               p.enabled);
+    // Phase 10 three-point pitch envelope extension.
+    put(Membrum::kSlotTSPitchEnvKneeEnabled, p.tsPitchEnvKneeEnabled);
+    put(Membrum::kSlotTSPitchEnvMidPitch,    p.tsPitchEnvMidPitch);
+    put(Membrum::kSlotTSPitchEnvMidFraction, p.tsPitchEnvMidFraction);
+    put(Membrum::kSlotTSPitchEnvCurve2,      p.tsPitchEnvCurve2);
+    // M-9 pan, snare-body noise-layer gain, wire coupling.
+    put(Membrum::kSlotPan,                   p.pan);
+    put(Membrum::kSlotNoiseLayerGain,        p.noiseLayerGain);
+    put(Membrum::kSlotWireCoupling,          p.wireCoupling);
+    // Fix plan T4.7 Kettle, T4.36 Body Trim (norm of -30..+30 dB), T4.11
+    // Noise Cloud, T4.20 Head Coupling.
+    put(Membrum::kSlotKettle,                p.kettle);
+    put(Membrum::kSlotBodyTrim,
+        static_cast<double>(Membrum::bodyTrimNormFromDb(static_cast<float>(p.bodyTrimDb))));
+    put(Membrum::kSlotNoiseCloud,            p.noiseCloud);
+    put(Membrum::kSlotHeadCoupling,          p.headCoupling);
+    for (std::size_t i = 0; i < written.size(); ++i) {
+        if (!written[i]) {
+            std::cerr << "membrum_preset_generator: sound slot " << i << " never written\n";
+            std::exit(1);
+        }
+    }
     for (double v : sound)
         writeF64(buf, v);
 

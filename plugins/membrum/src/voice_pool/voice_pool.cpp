@@ -13,6 +13,7 @@
 #include "../dsp/macro_offsets.h"
 #include "../plugin_ids.h"
 #include "../dsp/pad_config_apply.h"
+#include "../dsp/pad_field_table.h"
 
 #include <algorithm>
 #include <cassert>
@@ -595,102 +596,35 @@ void VoicePool::setPadConfigField(int padIndex, int offset, float normalizedValu
     if (padIndex < 0 || padIndex >= kNumPads)
         return;
 
-    auto& cfg = padConfigs_[static_cast<std::size_t>(padIndex)];
-    switch (offset)
+    // Fix plan T6.1 (MB-092): the offset's row in the field table, a constexpr
+    // lookup and a member write (no allocation). An unknown offset (a
+    // selector, a reserved offset) is a no-op. For a host value in [0, 1] the
+    // row clamp changes nothing.
+    const PadFieldDesc* field = padFieldForOffset(offset);
+    if (field != nullptr)
     {
-    case kPadMaterial:            cfg.material = normalizedValue; break;
-    case kPadSize:                cfg.size = normalizedValue; break;
-    case kPadDecay:               cfg.decay = normalizedValue; break;
-    case kPadStrikePosition:      cfg.strikePosition = normalizedValue; break;
-    case kPadLevel:               cfg.level = normalizedValue; break;
-    case kPadTSFilterType:        cfg.tsFilterType = normalizedValue; break;
-    case kPadTSFilterCutoff:      cfg.tsFilterCutoff = normalizedValue; break;
-    case kPadTSFilterResonance:   cfg.tsFilterResonance = normalizedValue; break;
-    case kPadTSFilterEnvAmount:   cfg.tsFilterEnvAmount = normalizedValue; break;
-    case kPadTSDriveAmount:       cfg.tsDriveAmount = normalizedValue; break;
-    case kPadTSFoldAmount:        cfg.tsFoldAmount = normalizedValue; break;
-    case kPadTSPitchEnvStart:     cfg.tsPitchEnvStart = normalizedValue; break;
-    case kPadTSPitchEnvEnd:       cfg.tsPitchEnvEnd = normalizedValue; break;
-    case kPadTSPitchEnvTime:      cfg.tsPitchEnvTime = normalizedValue; break;
-    case kPadTSPitchEnvCurve:     cfg.tsPitchEnvCurve = normalizedValue; break;
-    case kPadTSFilterEnvAttack:   cfg.tsFilterEnvAttack = normalizedValue; break;
-    case kPadTSFilterEnvDecay:    cfg.tsFilterEnvDecay = normalizedValue; break;
-    case kPadTSFilterEnvSustain:  cfg.tsFilterEnvSustain = normalizedValue; break;
-    case kPadTSFilterEnvRelease:  cfg.tsFilterEnvRelease = normalizedValue; break;
-    case kPadModeStretch:         cfg.modeStretch = normalizedValue; break;
-    case kPadDecaySkew:           cfg.decaySkew = normalizedValue; break;
-    case kPadModeInjectAmount:    cfg.modeInjectAmount = normalizedValue; break;
-    case kPadNonlinearCoupling:   cfg.nonlinearCoupling = normalizedValue; break;
-    case kPadMorphEnabled:        cfg.morphEnabled = normalizedValue; break;
-    case kPadMorphStart:          cfg.morphStart = normalizedValue; break;
-    case kPadMorphEnd:            cfg.morphEnd = normalizedValue; break;
-    case kPadMorphDuration:       cfg.morphDuration = normalizedValue; break;
-    case kPadMorphCurve:          cfg.morphCurve = normalizedValue; break;
-    case kPadChokeGroup:
-    {
-        const auto g = static_cast<std::uint8_t>(
-            stepFromNormalized(static_cast<double>(normalizedValue), 8));
-        cfg.chokeGroup = g;
-        chokeGroups_.setEntry(static_cast<std::size_t>(padIndex), g);
-        break;
-    }
-    case kPadPan:                 cfg.pan = normalizedValue; break;
-    case kPadWireCoupling:        cfg.wireCoupling = normalizedValue; break;
-    case kPadOutputBus:
-    {
-        cfg.outputBus = static_cast<std::uint8_t>(
-            stepFromNormalized(static_cast<double>(normalizedValue), 15));
-        break;
-    }
-    case kPadFMRatio:             cfg.fmRatio = normalizedValue; break;
-    case kPadFeedbackAmount:      cfg.feedbackAmount = normalizedValue; break;
-    case kPadNoiseBurstDuration:  cfg.noiseBurstDuration = normalizedValue; break;
-    case kPadFrictionPressure:    cfg.frictionPressure = normalizedValue; break;
-    case kPadCouplingAmount:      cfg.couplingAmount = normalizedValue; break;
-    // Phase 6: per-pad macros
-    case kPadMacroTightness:      cfg.macroTightness = normalizedValue; break;
-    case kPadMacroBrightness:     cfg.macroBrightness = normalizedValue; break;
-    case kPadMacroBodySize:       cfg.macroBodySize = normalizedValue; break;
-    case kPadMacroPunch:          cfg.macroPunch = normalizedValue; break;
-    case kPadMacroComplexity:     cfg.macroComplexity = normalizedValue; break;
-    // Phase 7: parallel noise layer + always-on click transient
-    case kPadNoiseLayerMix:        cfg.noiseLayerMix = normalizedValue; break;
-    case kPadNoiseLayerCutoff:     cfg.noiseLayerCutoff = normalizedValue; break;
-    case kPadNoiseLayerResonance:  cfg.noiseLayerResonance = normalizedValue; break;
-    case kPadNoiseLayerDecay:      cfg.noiseLayerDecay = normalizedValue; break;
-    case kPadNoiseLayerColor:      cfg.noiseLayerColor = normalizedValue; break;
-    case kPadClickLayerMix:        cfg.clickLayerMix = normalizedValue; break;
-    case kPadClickLayerContactMs:  cfg.clickLayerContactMs = normalizedValue; break;
-    case kPadClickLayerBrightness: cfg.clickLayerBrightness = normalizedValue; break;
-    // Phase 8A: per-mode damping law overrides.
-    case kPadBodyDampingB1:        cfg.bodyDampingB1 = normalizedValue; break;
-    case kPadBodyDampingB3:        cfg.bodyDampingB3 = normalizedValue; break;
-    // Phase 8C: air-loading + per-mode scatter.
-    case kPadAirLoading:           cfg.airLoading  = normalizedValue; break;
-    case kPadModeScatter:          cfg.modeScatter = normalizedValue; break;
-    // Fix plan T4.7: Membrane radiation damping amount.
-    case kPadKettle:               cfg.kettle      = normalizedValue; break;
-    // Fix plan T4.36: Body Trim (dB on the body path after the strike ceiling).
-    case kPadBodyTrim:             cfg.bodyTrim    = normalizedValue; break;
-    // Fix plan T4.11: NoiseBody's mode cloud (float-as-bool, >= 0.5 = Dense).
-    case kPadNoiseCloud:           cfg.noiseCloud  = normalizedValue; break;
-    // Fix plan T4.20: the Membrane's head pairs.
-    case kPadHeadCoupling:         cfg.headCoupling = normalizedValue; break;
-    // Phase 8D: head <-> shell coupling.
-    case kPadCouplingStrength:     cfg.couplingStrength  = normalizedValue; break;
-    case kPadSecondaryEnabled:     cfg.secondaryEnabled  = normalizedValue; break;
-    case kPadSecondarySize:        cfg.secondarySize     = normalizedValue; break;
-    case kPadSecondaryMaterial:    cfg.secondaryMaterial = normalizedValue; break;
-    // Phase 8E: nonlinear tension modulation.
-    case kPadTensionModAmt:        cfg.tensionModAmt     = normalizedValue; break;
-    // Phase 8F: per-pad enable toggle (float-as-bool).
-    case kPadEnabled:              cfg.enabled           = normalizedValue; break;
-    // Phase 10: three-point pitch envelope extension.
-    case kPadTSPitchEnvKneeEnabled: cfg.tsPitchEnvKneeEnabled = normalizedValue; break;
-    case kPadTSPitchEnvMidPitch:    cfg.tsPitchEnvMidPitch    = normalizedValue; break;
-    case kPadTSPitchEnvMidFraction: cfg.tsPitchEnvMidFraction = normalizedValue; break;
-    case kPadTSPitchEnvCurve2:      cfg.tsPitchEnvCurve2      = normalizedValue; break;
-    default: break;
+        auto& cfg = padConfigs_[static_cast<std::size_t>(padIndex)];
+        const int steps = static_cast<int>(field->hi);
+        switch (field->storage)
+        {
+        case PadFieldStorage::ChokeMirror:
+        {
+            const auto g = static_cast<std::uint8_t>(
+                stepFromNormalized(static_cast<double>(normalizedValue), steps));
+            cfg.chokeGroup = g;
+            chokeGroups_.setEntry(static_cast<std::size_t>(padIndex), g);
+            break;
+        }
+        case PadFieldStorage::BusMirror:
+            cfg.outputBus = static_cast<std::uint8_t>(
+                stepFromNormalized(static_cast<double>(normalizedValue), steps));
+            break;
+        case PadFieldStorage::Sound:
+        case PadFieldStorage::CouplingAmount:
+        case PadFieldStorage::Macro:
+            cfg.*field->member = clampPadField(*field, normalizedValue);
+            break;
+        }
     }
 
     // T5.5 (MB-076, ruling 2026-11-25 (a)): Level, the Tone Shaper's filter

@@ -19,6 +19,7 @@
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
 #include "dsp/pad_config.h"
+#include "dsp/sound_slots.h"
 
 #include "pluginterfaces/base/ftypes.h"
 #include "pluginterfaces/base/ibstream.h"
@@ -66,7 +67,8 @@ struct PadSnapshot
     // index 60       -> offset 67     (bodyTrim)              [fix plan T4.36]
     // index 61       -> offset 68     (noiseCloud)            [fix plan T4.11]
     // index 62       -> offset 69     (headCoupling)          [fix plan T4.20]
-    std::array<double, 63> sound{};
+    // Named by dsp/sound_slots.h; one row per slot in dsp/pad_field_table.h.
+    std::array<double, kSoundSlotCount> sound{};
 
     std::uint8_t chokeGroup{0};       ///< Authoritative (uint8) on load.
     std::uint8_t outputBus{0};        ///< Authoritative (uint8) on load.
@@ -112,7 +114,7 @@ struct PadPresetSnapshot
 {
     ExciterType   exciterType{};
     BodyModelType bodyModel{};
-    std::array<double, 63> sound{}; ///< Same layout as PadSnapshot::sound (M-9: index 56 = pan; index 57 = noiseLayerGain; index 58 = wireCoupling; index 59 = kettle; index 60 = bodyTrim; index 61 = noiseCloud; index 62 = headCoupling). Indices 28-29 (chokeGroup/outputBus float64) and index 51 (kit-level enabled flag) are written but ignored on load -- per-pad presets must not carry routing or per-pad-mute data.
+    std::array<double, kSoundSlotCount> sound{}; ///< Same layout as PadSnapshot::sound (M-9: index 56 = pan; index 57 = noiseLayerGain; index 58 = wireCoupling; index 59 = kettle; index 60 = bodyTrim; index 61 = noiseCloud; index 62 = headCoupling). Indices 28-29 (chokeGroup/outputBus float64) and index 51 (kit-level enabled flag) are written but ignored on load -- per-pad presets must not carry routing or per-pad-mute data.
     /// Read only (never written): saved before the strike ceiling, so the
     /// Body Trim still has to be migrated (KitSnapshot::savedBeforeCeiling).
     bool savedBeforeCeiling{false};
@@ -140,7 +142,7 @@ struct PadPresetSnapshot
 //      its macros are offsets on them (dsp/macro_offsets.h). readKitBlob maps
 //      a version-5 kit's fields to bases with baseFromEffective, so it keeps
 //      its macro positions and its sound. Pad presets carry no macros.
-//      Body damping b1 / b3 (sound[42] / sound[43], fix plan T1.23) are
+//      Body damping b1 / b3 (kSlotBodyDampingB1 / B3, fix plan T1.23) are
 //      relative to the pad's derived law (0.5 = derived); version 5 stored
 //      them absolute (b1 = 0.2 + n * 49.8 s^-1, b3 = n * 1e-3 s, -1 = derive),
 //      so readKitBlob and readPadPresetBlob re-encode a version-5 blob's two
@@ -172,9 +174,9 @@ constexpr Steinberg::int32 kPadBlobVersion = 7;
 /// Sound-slot indices of the version-7 fields (PadSnapshot::sound). Body Trim
 /// is no longer the last slot since T4.11 appended Noise Cloud (and T4.20
 /// Head Coupling), so code that writes a migrated trim names its slot.
-constexpr std::size_t kBodyTrimSoundSlot  = 60;
-constexpr std::size_t kNoiseCloudSoundSlot = 61;
-constexpr std::size_t kHeadCouplingSoundSlot = 62;
+constexpr std::size_t kBodyTrimSoundSlot  = kSlotBodyTrim;
+constexpr std::size_t kNoiseCloudSoundSlot = kSlotNoiseCloud;
+constexpr std::size_t kHeadCouplingSoundSlot = kSlotHeadCoupling;
 
 // ============================================================================
 // Blob codec -- one format for full kit/state.

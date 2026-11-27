@@ -189,11 +189,11 @@ Membrum::State::KitSnapshot makeKitSnapshot(bool variantB)
     kit.selectedPadIndex = 0;
 
     auto& snare = kit.pads[1];
-    snare.sound[57] = pick(2.5, 0.75);       // noiseLayerGain (no ParamID)
+    snare.sound[Membrum::kSlotNoiseLayerGain] = pick(2.5, 0.75);       // noiseLayerGain (no ParamID)
 
     auto& tom = kit.pads[5];
-    tom.sound[42] = pick(0.4, Membrum::kBodyDampingDerived);  // bodyDampingB1: explicit vs derived
-    tom.sound[43] = pick(0.3, Membrum::kBodyDampingDerived);  // bodyDampingB3
+    tom.sound[Membrum::kSlotBodyDampingB1] = pick(0.4, Membrum::kBodyDampingDerived);  // bodyDampingB1: explicit vs derived
+    tom.sound[Membrum::kSlotBodyDampingB3] = pick(0.3, Membrum::kBodyDampingDerived);  // bodyDampingB3
 
     auto& kick = kit.pads[0];
     kick.macros = variantB ? std::array<double, 5>{0.7, 0.3, 0.6, 0.4, 0.2}
@@ -507,8 +507,8 @@ TEST_CASE("Browser load and host load agree on out-of-range sound slots",
           "[presets][kit][state]")
 {
     auto kit = defaultKit();
-    kit.pads[0].sound[2] = 1.7;    // decay
-    kit.pads[0].sound[0] = -0.3;   // material
+    kit.pads[0].sound[Membrum::kSlotDecay] = 1.7;    // decay
+    kit.pads[0].sound[Membrum::kSlotMaterial] = -0.3;   // material
     const auto bytes = kitBytes(kit);
 
     KitBrowserPair pair;
@@ -536,7 +536,7 @@ TEST_CASE("Browser load and host load agree on out-of-range sound slots",
 // MB-139, MB-152 save half)
 // ==============================================================================
 // The editor's Save button builds the blob from the controller. noiseLayerGain
-// (sound[57]) has no parameter, so it must come from a controller mirror of
+// (sound[Membrum::kSlotNoiseLayerGain]) has no parameter, so it must come from a controller mirror of
 // the loaded state: a saved kit reloads to the state it was saved from. (The
 // body-damping -1 sentinel that needed the same mirror is gone since fix plan
 // T1.23: the derived law is the parameter value 0.5.)
@@ -739,9 +739,9 @@ TEST_CASE("A derived-damping pad loaded after an explicit one saves as derived",
     SECTION("untouched")
     {
         const auto saved = savedKitSnapshot(pair.controller);
-        CHECK(saved.pads[5].sound[42] == static_cast<double>(Membrum::kBodyDampingDerived));
-        CHECK(saved.pads[5].sound[43] == static_cast<double>(Membrum::kBodyDampingDerived));
-        CHECK(saved.pads[1].sound[57] == 0.75);
+        CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB1] == static_cast<double>(Membrum::kBodyDampingDerived));
+        CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB3] == static_cast<double>(Membrum::kBodyDampingDerived));
+        CHECK(saved.pads[1].sound[Membrum::kSlotNoiseLayerGain] == 0.75);
     }
 
     SECTION("edited")
@@ -753,8 +753,8 @@ TEST_CASE("A derived-damping pad loaded after an explicit one saves as derived",
         pair.controller.setParamNormalized(Membrum::kBodyDampingB3Id, 0.2);
 
         const auto saved = savedKitSnapshot(pair.controller);
-        CHECK(saved.pads[5].sound[42] == 0.3);
-        CHECK(saved.pads[5].sound[43] == 0.2);
-        CHECK(saved.pads[1].sound[57] == 0.75);
+        CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB1] == 0.3);
+        CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB3] == 0.2);
+        CHECK(saved.pads[1].sound[Membrum::kSlotNoiseLayerGain] == 0.75);
     }
 }
