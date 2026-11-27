@@ -22,7 +22,7 @@
 //                           never self-oscillate (setLoopBody)
 //               bp        = SVF bandpass, Q kLoopBandpassQ, tuned at note-on to
 //                           the body's strongest mode at or above
-//                           kLoopModeFloorHz (setLoopBody)
+//                           kLoopModeFloorHz x kLoopModeFloorReach (setLoopBody)
 //               bpGain    = kLoopBandpassGain x (v + Amount x (1 - v))
 //               energy    = RMS follower of |bp|
 //               energyGain = clamp(2 - energy / (kEnergyThreshold * v), 0, 1)
@@ -88,6 +88,13 @@ struct FeedbackExciter
     static constexpr float kEnergyThreshold   = 0.04f;  // bandpassed body RMS the loop holds at velocity 1
     static constexpr float kLoopModeFloorHz   = 700.0f; // the regulated mode is the strongest at or above this
     static constexpr float kLoopBandpassQ     = 4.0f;   // bandpass around the regulated mode
+    // T4.41: the floor reaches half the bandpass's bandwidth below
+    // kLoopModeFloorHz (700 x (1 - 1 / (2 Q)) = 612.5 Hz), so a mode the
+    // stiffness law puts a percent under 700 Hz still counts as at the floor
+    // (T4.16 moved the top Size 0.8 Membrane modes there, and the loop fell
+    // back to a far weaker mode above it). Still far above the low modes the
+    // floor keeps the loop off (the 141 Hz plate mode, T4.30).
+    static constexpr float kLoopModeFloorReach = 1.0f - 0.5f / kLoopBandpassQ;
     static constexpr float kLoopBandpassGain  = 0.5f;   // regulated-loop gain at velocity 1 / Amount 1
     static constexpr float kBroadbandLoopGain = 0.35f;  // largest per-mode broadband loop gain, Amount 1
     static constexpr float kSaturatorDrive    = 1.5f;   // tanh slope at small signal
@@ -104,7 +111,8 @@ struct FeedbackExciter
     {
         sampleRate_ = sampleRate;
         floorCos_   = std::cos(std::min(
-            2.0f * std::numbers::pi_v<float> * kLoopModeFloorHz / static_cast<float>(sampleRate),
+            2.0f * std::numbers::pi_v<float> * kLoopModeFloorHz * kLoopModeFloorReach
+                / static_cast<float>(sampleRate),
             std::numbers::pi_v<float>));
         filter_.prepare(sampleRate);
         filter_.setMode(Krate::DSP::SVFMode::Lowpass);
@@ -187,9 +195,9 @@ struct FeedbackExciter
     ///   strongest mode's gain about fourfold, and a gain read only at note-on
     ///   would let the broadband loop pass unity there;
     /// - the regulated mode: at note-on, the mode at or above kLoopModeFloorHz
-    ///   with the largest resonator gain x |input gain| (the strongest mode
-    ///   below it when the body has none above it); later pushes retune the
-    ///   bandpass to that same mode's new frequency.
+    ///   x kLoopModeFloorReach with the largest resonator gain x |input gain|
+    ///   (the strongest mode below it when the body has none above it); later
+    ///   pushes retune the bandpass to that same mode's new frequency.
     /// Without a call (the exciter on its own) the loop uses a unit body and a
     /// kDefaultLoopModeHz mode; a body with no modes (the String waveguide)
     /// gets no broadband loop and that default mode.
@@ -435,7 +443,7 @@ private:
     float  bodyLoopPeak_            = 1.0f;
     float  loopModeHz_              = kDefaultLoopModeHz;
     int    loopModeIndex_           = -1;   // the regulated mode, chosen at note-on
-    float  floorCos_                = 1.0f; // cos of kLoopModeFloorHz's angle (prepare)
+    float  floorCos_                = 1.0f; // cos of the reached floor's angle (prepare)
     // User Feedback Amount [0,1]. Persists across reset()/retrigger (it is a
     // host parameter, not voice state); ExciterBank replays it after a
     // variant swap.
