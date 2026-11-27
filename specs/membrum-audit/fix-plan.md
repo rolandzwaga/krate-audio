@@ -5177,10 +5177,12 @@ f:/tmp/membrum-fix-laneb/T4.28/a3/):**
   NoiseBody hats and cymbals got worse at 96 kHz (Rock Big Room 53 2.65 -> 4.11, eight more). The cause is drum_voice.h's
   strike normalisation, which reads near-Nyquist sample peaks; it goes to T4.39. The shell's secondaryBank_ gets the
   opt-in in T4.20.
-- OPEN: the CPU lane has not run (no timing tests while lane A is busy). The opt-in costs +14 to +43 ns per mode per
-  retune at rates other than 48 kHz (about +0.09 / +0.26 % of one voice while retuning; Benchmark144 runs at 44.1 kHz,
-  worst cells 1.05-1.13 % against 1.25 %). Run `node tools/run-cpu-tests.js membrum_tests dsp_processors_tests` once
-  both lanes are idle.
+- CPU lane CLOSED (lane A, 2026-11-27, `run-cpu-tests --base ae6d153b` on audit/membrum 0e192500 with T4.28;
+  f:/tmp/cpu_membrum_tests.log): membrum_tests 84 timing cases, Benchmark144 worst 0.973 % (Feedback + Membrane,
+  tone shaper and unnatural on) against 1.25 %; NoiseBodyCPU 0.710 %; Phase35 Bench8 7.571 % (budget 12 %, 0 xruns);
+  Stress16 19.026 % (0 xruns). The suite's only 2 failures were known-red non-timing cases (EFX 55 Decay, T5.14;
+  'Parameter audibility 20', T4.37). dsp_processors_tests: 4 affected timing cases PASS. The opt-in costs +14 to
+  +43 ns per mode per retune away from 48 kHz.
 
 **What is wrong today** (T2.21 logs `f:/tmp/membrum-fix/T2.21/diag1.log`, `diag3.log`; each value is the 44.1 kHz octave-band level minus the 96 kHz one):
 - No pitch envelope, no retune: +0.49, -0.20, -1.77, +1.55, -0.61, +0.68, +0.92, +4.11 dB.
