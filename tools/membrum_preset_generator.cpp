@@ -6024,7 +6024,11 @@ Kit cajonFramesKit() {
     pads[16].clickLayerBrightness = 0.82;
     pads[16].noiseLayerMix = 0.0;
     pads[16].airLoading = 0.0;
-    pads[16].bodyDampingB3 = 0.70;
+    // Fix plan T4.32 (MB-280, user ruling 2026-11-26, option A): b3 was 0.70;
+    // under T4.12's Hertz contact the ring at Decay 0.2 lasted about 5 ms, less
+    // than one 10 ms frame of the Decay measurement. 0.17 rings past 10 ms at
+    // Decay 0.2 on every hit and keeps the 2x Decay range (3.0-3.6x).
+    pads[16].bodyDampingB3 = 0.17;
     pads[16].pan = 0.36;
 
     // Guiro (17) -- NoiseBody/Friction scrape (no beater click)
@@ -6310,6 +6314,14 @@ Kit glassBellGardenKit() {
         pads[25].frictionPressure = 0.30;
     }
 
+    // Fix plan T4.32 (MB-280, user ruling 2026-11-26, option A, extending
+    // T4.8's): the FM bells 11 (Decay Skew 0.68) and 23 (0.81) put their audible
+    // modes at the 8x per-mode decay clamp, shorter than the FMImpulse
+    // envelope, so per-pad Decay moved their ring 1.86x / 1.44x. Neutral skew
+    // reads 3.60x / 3.25x.
+    pads[11].decaySkew = 0.50;
+    pads[23].decaySkew = 0.50;
+
     // --- Bell-tree glissando cascade 27-31 (NoiseBurst, choke 1, aux 1) ---
     {
         const double size[] = {0.34, 0.28, 0.22, 0.16, 0.10};
@@ -6493,6 +6505,13 @@ Kit droneSustainKit() {
             pads[p].macroComplexity = 0.85;
             pads[p].outputBus = 1; pads[p].pan = pan[i];
         }
+        // Fix plan T4.32 (MB-280, user ruling 2026-11-26, option A: kit data):
+        // the two smallest bowls 14 and 18 kept the default b3 0.40, whose
+        // f^2 damping at their pitch ended the body ring inside the Friction
+        // bow (about 45 ms at Decay 0.2, 85 ms at 0.8: 1.88x / 1.87x). b3 0.20
+        // gives 2.71-2.89x / 2.56-2.77x over 8 hits.
+        pads[14].bodyDampingB3 = 0.20;
+        pads[18].bodyDampingB3 = 0.20;
     }
 
     // --- Ghost Tones 20,22 (Bell/Mallet) + 21 (String/FMImpulse) + 23 (String/Friction) ---
@@ -7015,6 +7034,15 @@ Kit ghostBonesKit() {
             // left unset — inherent no-ops on the WaveguideString body.
         }
     }
+
+    // Fix plan T4.32 (MB-280, user ruling 2026-11-26, option A, extending
+    // T4.8's): Decay Skew 0.78-0.82 was authored for the old amplitude tilt; as
+    // a per-mode decay scale it puts the audible modes at the 8x clamp, shorter
+    // than the exciter's own envelope, so per-pad Decay no longer doubled the
+    // ring (36 / 40 / 44 / 45 / 48 read 1.99 / 1.12 / 1.00 / 1.07 / 1.98).
+    // Neutral skew reads 2.61 / 3.61 / 3.77 / 2.99 / 2.39-2.60.
+    for (const int p : {0, 4, 8, 9, 12})
+        pads[p].decaySkew = 0.50;
 
     k.opts.maxPolyphony    = 12;
     k.opts.globalCoupling  = 0.78;

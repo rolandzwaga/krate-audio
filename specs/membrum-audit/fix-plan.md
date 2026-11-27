@@ -163,6 +163,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.29 | Raised by the run, 2026-11-27: World Metal 67 refuted on HEAD (-7.75 dBTP), but 25 other pads exceed -1 dBTP at v127 over 32 hits (Latin Perc 55 +3.27): shell bank over its budget, hot NoiseBurst pads, Orchestral / Acoustic 38 noise layer. | - | User standing ruling 2026-11-26 night, recommendations adopted: Q1 (A) engine shell real-drive cap + generator Level on pads still above -1.5 dBTP; Q2 worst of 32 replayed hits < -1 dBTP on every enabled factory pad, changed pads <= -1.5 dBTP, MARGIN 2x-spread clause waived for this worst-case statistic. |
 | T4.16 | Raised by the run, 2026-11-27: Feedback Amount sustain Membrane row 3.07 -> 2.88 dB (> 3) through T4.30's 700 Hz mode floor; Phase 8E FMImpulse glide -26.5 -> -32.4 % (30 %) through T4.14's energy reference. | - | User standing ruling 2026-11-26 night, recommendation adopted: (A) both known-red with bars unchanged, owned by new follow-up tasks T4.41 (Feedback mode floor) and T4.42 (FMImpulse glide reference). |
 | T4.33 | Raised by the run, 2026-11-27: 'CLAP velocity response' passes but THIN: burst count soft 3 / hard 3 on hits 0-7 is decided by noise (other disjoint sets 4/4, 5/4, 3/4; the hard clap's 4th burst sits at 0.269 against the 0.25 threshold); smallest centroid step 17.3-19.2 Hz, inside the 2x-spread clause but under 5 % of the bar. | - | User standing ruling 2026-11-26 night, recommendation adopted: THIN 1 leave the bar; the default clap's burst-to-wash balance at full velocity (noiseLayerGain / NoiseBody mix) goes to T5.14's kit retune; THIN 2 accept as is. Both listed THIN. |
+| T4.38 | Raised by the run, 2026-11-27: blocked; the Impulse 0.2 and Cajon 38 fix needs impact_exciter.h (lane B's T4.28); seven questions on the contact noise, wash, NoiseBurst level, click law, auto-release, Clap peak, Friction / String. | - | User standing ruling 2026-11-26 night, recommendations adopted: wait for T4.28's commit, then Q1 Hertz-only contact noise as a fixed fraction of the pulse (Innexus bit-identical); Q2 wash at strike level for every exciter; Q3 C-amp for NoiseBurst, leftovers to T5.14; Q4 click L(v) from the body's energy over the strike-norm window; Q5 auto-release threshold scaled by hit level; Q6 Clap peak on the 8-hit mean, else 95th-percentile strike norm for noise exciters; Q7 diagnose String in the relaunch. |
 | T4.36 | Raised by the run, 2026-11-26: a state carries no sample rate; the migrated trim measured at 48 kHz misses the old level at 44.1 kHz (94 of 640 pads > 0.5 dB, worst 3.10 dB) and 96 kHz (112 pads, worst 4.03 dB). Also: trim range -24..+24 dB instead of 0..+24. | - | (B) (2026-11-26): measure the migrated trim at the host rate in Processor::setState and send it to the controller. Range -24..+24 dB kept. Third stop (2026-11-26): Latin Perc 22 = World Metal 21 needs +24.86 dB at 96 kHz (0.86 dB short when clamped); ruled: range -30..+30 dB (neutral norm stays 0.5, kit bytes unchanged). |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
 | T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
@@ -5206,6 +5207,14 @@ fixed per-sample variance (2-16 kHz bands -3.4 to -3.6 dB at 96 kHz); (c) transi
 
 **Update (2026-11-26, after T4.1 committed):** with the case's Decay helper at Global Coupling 0 (T4.1 ruling Q4), the red-pad list reads Drone and Sustain 50 (1.996) and 54 (1.818), Ghost Bones 40 / 44 / 45, Glass Bell Garden 59 (1.694); Cajon and Frames 52 left. D&S 50 and 54 are body-only readings (T4.1's coupling path is bypassed there), so both belong to this task.
 
+**Outcome (2026-11-27):** fixed through kit data. Ghost Bones 40 / 44 / 45 decaySkew 0.5 as ruled, and the same
+ruled mechanism on the pads with the same cause (Ghost Bones 36 / 48, Glass Bell Garden 47 / 59); Drone and Sustain
+50 / 54 bodyDampingB3 0.40 (struct default) -> 0.20 (the f^2 damping ended the ring inside the Friction bow; skew 0.5
+reached only 1.97 / 1.91); the Clave b3 0.70 -> 0.17 (largest value whose Decay 0.2 ring outlasts a 10 ms frame on all
+8 hits; 0.50 reads 6 ms). The [long] case went from 10 red pads to 1 (EFX 55, T5.14; levers there: tone-shaper
+resonance 0 reads 3.23x, b3 0 reads 3.06x). For T5.14 / T6.10: D&S pads 14-19, 28-29, 30-31 never set bodyModel and
+play as Membranes; the Clave fell 4.5 dB and the Ghost Bones FM bells rose 4-5 dB peak.
+
 **Flags:** PRESET-IMPACT only if the fix moves a factory pad (kit table to the phase-end review), PHYSICS. CROSS-PLUGIN IMPACT only if the fix touches a shared `dsp/include` component (then gate every consumer).
 
 **Prerequisites:** T1.23 (the Decay law and the bar), T4.8 (per-mode decay-rate scale), T4.10 (Bell strike height), T4.14 (committed 9f4cfd43).
@@ -5374,6 +5383,37 @@ t84-diag-rows.txt):
 > 1.0 (needs >= 1.05; 8-hit spread 1.016-1.0405). With the noise and click layers off it reads 0.9996: the bow on the
 String body does not get brighter with velocity at all, and the 1.04 is the default kick's noise layer. This task also
 gives that row its margin (>= 1.05 with 2x spread), through the bow / String brightness, not the layers.
+
+**Ruling (user standing ruling 2026-11-26 night: recommendations adopted, 2026-11-27; attempt 1 blocked on
+impact_exciter.h, no production change; diagnostics f:/tmp/membrum-fix/T4.38/diag1-4.log, wash-vel/, base-vel2/):**
+T4.38 now waits for lane B's T4.28 to commit (it edits `impact_exciter.h`); it relaunches on top of it.
+Measured causes: Impulse 0.2 body inverts through the Hertz contact noise (FR-011 noiseLevel_ = lerp(0.25, 0.08, h):
+a soft hit gets ~4 dB more noise per pulse; zeroed, body only 0.865 -> 1.351), then the click direct path, then the
+-60 dBFS auto-release; Mallet + pitch envelope inverts through the click (T4.13's onset-measured L(v) overstates a soft
+Hertz hit's 200 ms level: its tail sits 50 dB under the hard hit, its onset 43.5 dB); Clap v127 peak -7.07 is the
+strike norm's per-seed spread (unchanged with the wash silenced); Friction / String body reads 1.000 (the bow's
+400 x 20^v bandpass does not reach the String output); the wash retrigger for every exciter fixes the note-42 hats of
+Acoustic Studio, Jazz Brushes, Vintage Wood, LinnDrum but leaves Rock 0.946, 808 0.976, 909 0.928, Trap 0.937 and
+pushes MB-229 Closed Hat to +3.29 dB (NoiseBurst's closed-form 0.2 + 0.8 v overstates a soft burst's modal level).
+- (Q1) In ImpactExciter's Hertz branch only, the contact noise is a fixed fraction of the pulse amplitude (no
+  lerp(0.25, 0.08, h) rise for soft hits); Hertz is opt-in and only Membrum enables it, so Innexus stays bit-identical
+  (CROSS-PLUGIN: gate every ImpactExciter consumer, header-consumers.js). Fixes Impulse 0.2 and Cajon and Frames 38.
+  Merge note (lane B, T4.28): T4.28 adds `noiseLevel_ *= sqrt(sampleRate_ / kContactNoiseRefRate)` right after
+  `noiseLevel_ *= amplitude_;` and a ContactShaper `directTrim`; keep that rate factor applied after the new fixed
+  fraction (it corrects per-sample noise against the fs-integrated pulse, independent of the noise law).
+- (Q2) NoiseBody's wash is retriggered at the strike level for every exciter (T4.33's Clap law extended); every
+  NoiseBody pad moves at v < 1.
+- (Q3) T4.13's measured C-amp strike level extends to NoiseBurst (replacing its closed-form 0.2 + 0.8 v for the layer
+  and wash levels); every NoiseBurst pad moves at v < 1, prepare cost rises (measure it). Pads still red after it
+  (MB-229, Rock / 808 / 909 / Trap 42) fall back to T5.14 kit data.
+- (Q4) The click direct path's L(v) on Membrane pads is measured as the body's energy over the strike-norm window,
+  not at onset (changes T4.13's ruled law; ~155 click pads move at v < 1, to the phase-end review).
+- (Q5) The auto-release threshold scales with the hit's level relative to full velocity (bit-identical at v = 1;
+  soft hits of every pad ring longer).
+- (Q6) The Clap row's v127 peak reads the 8-hit mean peak (MARGIN-rule context); if still above -7.5 dBFS, noise
+  exciters normalise on the 95th percentile of the probe-seed peaks.
+- (Q7) The Friction / String row: diagnose the String body in the relaunch (friction_exciter.h, string_body.h allowed);
+  if it needs a new law beyond a bow-brightness path to the String output, stop.
 
 ### T4.39 — Factory pads sound the same at 96 kHz beyond the modal bank and the contact noise
 

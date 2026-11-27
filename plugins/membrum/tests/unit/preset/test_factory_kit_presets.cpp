@@ -210,12 +210,27 @@ struct RuledEdit
     float value;
 };
 
-constexpr std::array<RuledEdit, 5> kRuledEdits{{
+// Fix plan T4.32 (MB-280, user ruling 2026-11-26, option A, extending T4.8's):
+// the Ghost Bones and Glass Bell Garden Bell pads whose per-pad Decay range fell
+// under 2x sit at neutral Decay Skew (slot 20); the Cajon and Frames Clave (pad
+// 16) and Drone and Sustain pads 14 / 18 carry a lower authored body b3 (slot 43,
+// the v5 absolute encoding).
+constexpr std::array<RuledEdit, 15> kRuledEdits{{
     {"Orchestral", 16, 20, 0.5f},
     {"Orchestral", 17, 20, 0.5f},
     {"Orchestral", 18, 20, 0.5f},
     {"Experimental FX Kit", 13, 20, 0.5f},
     {"Drone and Sustain", 12, 42, 0.28f},
+    {"Ghost Bones", 0, 20, 0.5f},
+    {"Ghost Bones", 4, 20, 0.5f},
+    {"Ghost Bones", 8, 20, 0.5f},
+    {"Ghost Bones", 9, 20, 0.5f},
+    {"Ghost Bones", 12, 20, 0.5f},
+    {"Glass Bell Garden", 11, 20, 0.5f},
+    {"Glass Bell Garden", 23, 20, 0.5f},
+    {"Cajon and Frames", 16, 43, 0.17f},
+    {"Drone and Sustain", 14, 43, 0.20f},
+    {"Drone and Sustain", 18, 43, 0.20f},
 }};
 
 // Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): the Level (slot 4)
@@ -370,7 +385,8 @@ TEST_CASE("Factory kit presets: stored macros reach the sound and every kit play
                 const auto law = Membrum::Bodies::playedBodyDamping(effective);
                 const double wantB1 =
                     0.2 + static_cast<double>(fixtureOrRuled(ref.name, p, 42, want[42])) * 49.8;
-                const double wantB3 = static_cast<double>(want[43]) * 1.0e-3;
+                const double wantB3 =
+                    static_cast<double>(fixtureOrRuled(ref.name, p, 43, want[43])) * 1.0e-3;
                 const double dB1 = std::abs(static_cast<double>(law.b1) - wantB1) / wantB1;
                 const double dB3 = std::abs(static_cast<double>(law.b3) - wantB3);
                 if (dB1 > 1.0e-5 || dB3 > 1.0e-9)
