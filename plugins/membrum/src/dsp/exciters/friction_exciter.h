@@ -8,8 +8,10 @@
 // the bow pressure up and releases within ≤ 50 ms. Sustained bowing is out of
 // scope (deferred to Phase 4).
 //
-// Velocity mapping (FR-013, FR-016):
-//   bow pressure = lerp(0.1, 0.5, velocity)
+// Parameter and velocity mapping (FR-013, FR-016):
+//   bow pressure = Friction Pressure [0, 1], the full BowExciter range: the
+//                  friction slope 5 - 4p runs 5 -> 1 at every velocity (T5.1,
+//                  MB-023)
 //   bow speed    = lerp(0.2, 0.8, velocity)
 //   bandpass     = 400 x 20^velocity Hz (brightness, SC-004)
 //   output gain  = velocity x bandpass / 8 kHz (T1.17, MB-019)
@@ -68,9 +70,10 @@ struct FrictionExciter
     }
 
     /// Set the Friction Pressure from a normalized [0,1] host value
-    /// (plugin_ids.h kExciterFrictionPressureId). It adds to the velocity-
-    /// derived bow-pressure baseline: at 0 the bow is velocity-driven exactly
-    /// as before; higher values press harder. Applied on the next trigger().
+    /// (plugin_ids.h kExciterFrictionPressureId). It IS the bow pressure, over
+    /// BowExciter's whole [0, 1] range at every velocity: 0 is the lightest
+    /// bow (friction slope 5), 1 the heaviest (slope 1). Applied on the next
+    /// trigger().
     void setPressure(float normalized) noexcept
     {
         pressureAmount_ = std::clamp(normalized, 0.0f, 1.0f);
@@ -80,12 +83,13 @@ struct FrictionExciter
     {
         velocity = std::clamp(velocity, 0.0f, 1.0f);
 
-        // FR-013: velocity → pressure, speed. The Friction Pressure parameter
-        // adds an extra bow-pressure bias on top of the velocity baseline
-        // (amount=0 -> legacy behaviour, amount=1 -> +0.5 heavier bowing).
-        core_.setPressure(
-            std::clamp(0.1f + (0.5f - 0.1f) * velocity + pressureAmount_ * 0.5f,
-                       0.0f, 1.0f));
+        // T5.1 (MB-023): Friction Pressure sets the bow pressure over its full
+        // range. It used to add +0.5 to a velocity baseline lerp(0.1, 0.5, v),
+        // so at velocity 1 the knob spanned only 0.5 -> 1.0 (slope 3 -> 1) and
+        // the change was lost under the click and noise layers at the voice
+        // output. Velocity keeps the bow speed, the brightness and the gain.
+        core_.setPressure(pressureAmount_);
+        // FR-013: velocity → speed.
         core_.setSpeed(0.2f + (0.8f - 0.2f) * velocity);
         core_.setPosition(0.13f); // default bridge-ish position
 
@@ -105,8 +109,8 @@ struct FrictionExciter
         // centre), and the velocity factor sets the amplitude linearly, as
         // Impulse and FMImpulse do. At velocity 1.0 the gain is 1, so the
         // full-velocity hit, and with it the voice's strike-normalisation
-        // probe, is unchanged. The bow mapping above stays as it is: it holds
-        // the stick-slip texture (US1-4) and the Friction Pressure response.
+        // probe, is unchanged. The bow speed mapping above holds the stick-
+        // slip texture (US1-4); the pressure is the Friction Pressure knob.
         outputGain_ = velocity * (cutoff / kMaxCutoffHz);
 
         // Retrigger-safe: reset envelope and sample counter before gating.
@@ -196,7 +200,7 @@ private:
     double sampleRate_         = 44100.0;
     int    sampleCounter_      = 0;
     int    autoReleaseSamples_ = 0;
-    // User Friction Pressure bias [0,1]; 0 = legacy velocity-only behaviour.
+    // User Friction Pressure [0,1] = the bow pressure (T5.1).
     float  pressureAmount_     = 0.0f;
     // Per-trigger output gain, velocity x cutoff / kMaxCutoffHz (T1.17).
     float  outputGain_         = 1.0f;

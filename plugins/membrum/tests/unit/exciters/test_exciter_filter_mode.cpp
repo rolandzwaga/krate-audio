@@ -159,7 +159,7 @@ constexpr float kModePi = std::numbers::pi_v<float>;
     envelope.reset();
     const int autoReleaseSamples = static_cast<int>(0.041f * sr);
 
-    core.setPressure(std::clamp(0.1f + (0.5f - 0.1f) * velocity, 0.0f, 1.0f));
+    core.setPressure(0.0f); // the bow pressure is the Friction Pressure knob (T5.1)
     core.setSpeed(0.2f + (0.8f - 0.2f) * velocity);
     core.setPosition(0.13f);
     envelope.reset();
