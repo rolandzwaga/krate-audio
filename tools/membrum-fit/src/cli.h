@@ -2,12 +2,13 @@
 
 #include "types.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 
 namespace MembrumFit {
 
-enum class CliMode {
+enum class CliMode : std::uint8_t {
     PerPad,
     Kit,
 };

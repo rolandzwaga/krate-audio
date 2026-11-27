@@ -9,18 +9,16 @@
 
 namespace MembrumFit {
 
-// Indexes into PadConfig treated as a flat float32 array of optimisable
-// parameters. The indices map to (exciterType(0), bodyModel(1), then
-// continuous float params at offsets 2..58 in pad_config.h -- Phase 4
-// core (2..41), Phase 7 noise/click (42..49), Phase 8 damping/coupling
-// (50..58)).
+// A PadParamOffset (pad_config.h) naming one optimisable PadConfig float
+// member; the offset-to-member map is the plugin's pad field table
+// (dsp/pad_field_table.h).
 using ParamIndex = int;
 
 struct RefineContext {
     std::span<const float>    target;
     double                    sampleRate = 44100.0;
     Membrum::PadConfig        initial{};
-    std::vector<ParamIndex>   optimisable;        // subset of [2..58]
+    std::vector<ParamIndex>   optimisable;        // PadParamOffset values with a float PadConfig member (dsp/pad_field_table.h)
     LossWeights               weights{};
     int                       maxEvals = 300;
     float                     earlyStopRelLoss = 0.01f;  // 1 %

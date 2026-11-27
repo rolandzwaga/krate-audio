@@ -278,8 +278,9 @@ FitResult fitSample(const std::filesystem::path& wavPath, const FitOptions& opti
     rctx.target = std::span<const float>(loaded->samples.data(), loaded->samples.size());
     rctx.sampleRate = loaded->sampleRate;
     rctx.initial    = cfg;
-    rctx.optimisable = { 2 /*material*/, 3 /*size*/, 4 /*decay*/, 8 /*tsFilterCutoff*/,
-                         9 /*tsFilterResonance*/, 15 /*tsPitchEnvTime*/ };
+    rctx.optimisable = { Membrum::kPadMaterial, Membrum::kPadSize, Membrum::kPadDecay,
+                         Membrum::kPadTSFilterCutoff, Membrum::kPadTSFilterResonance,
+                         Membrum::kPadTSPitchEnvTime };
     // Plan async-wandering-rainbow.md phase-8 fit-tool extension: enable the
     // Phase 8 fields (per-mode damping, air-loading, scatter, coupling,
     // tension) only when the user asks for a longer budget. BOBYQA quality
@@ -293,7 +294,10 @@ FitResult fitSample(const std::filesystem::path& wavPath, const FitOptions& opti
         // Add Phase 8 continuous fields. secondaryEnabled (55) stays out:
         // it is a float-as-bool switch, not meaningful as a continuous
         // BOBYQA dimension -- the DefaultKit / preset decides activation.
-        for (int idx : {50, 51, 52, 53, 54, 56, 57, 58}) {
+        for (int idx : {Membrum::kPadBodyDampingB1, Membrum::kPadBodyDampingB3,
+                        Membrum::kPadAirLoading, Membrum::kPadModeScatter,
+                        Membrum::kPadCouplingStrength, Membrum::kPadSecondarySize,
+                        Membrum::kPadSecondaryMaterial, Membrum::kPadTensionModAmt}) {
             rctx.optimisable.push_back(idx);
         }
     }

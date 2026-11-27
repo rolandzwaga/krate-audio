@@ -308,7 +308,9 @@ with N edited in `test_golden_corpus.cpp`.
   [`plugins/membrum/src/dsp/pad_config.h`](../../plugins/membrum/src/dsp/pad_config.h)
   ripples through:
   1. `state_codec.h/.cpp` — serialisation
-  2. `bobyqa_refine.cpp::fieldPtr` — optimisable parameter index map
+  2. [`dsp/pad_field_table.h`](../../plugins/membrum/src/dsp/pad_field_table.h)
+     `kPadFields` — the offset-to-member map `bobyqa_refine.cpp::fieldPtr`
+     reads for the optimisable parameter indices
   3. `json_writer.cpp::padToJson` — JSON schema
   4. `gen_entry.cpp::padConfigFromJson` — golden-corpus loader
   5. `test_all_inversions_defaults.cpp::requireDefaultsPreserved` — invariant check

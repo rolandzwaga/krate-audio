@@ -19,6 +19,7 @@ add_executable(membrum_fit_tests
     unit/mapper_inversion/test_membrane_roundtrip.cpp
     unit/mapper_inversion/test_all_body_roundtrips.cpp
     unit/refinement/test_bobyqa.cpp
+    unit/refinement/test_field_map.cpp
     unit/test_features.cpp
     unit/test_segmentation.cpp
     unit/preset_io/test_json_writer.cpp
