@@ -165,6 +165,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.33 | Raised by the run, 2026-11-27: 'CLAP velocity response' passes but THIN: burst count soft 3 / hard 3 on hits 0-7 is decided by noise (other disjoint sets 4/4, 5/4, 3/4; the hard clap's 4th burst sits at 0.269 against the 0.25 threshold); smallest centroid step 17.3-19.2 Hz, inside the 2x-spread clause but under 5 % of the bar. | - | User standing ruling 2026-11-26 night, recommendation adopted: THIN 1 leave the bar; the default clap's burst-to-wash balance at full velocity (noiseLayerGain / NoiseBody mix) goes to T5.14's kit retune; THIN 2 accept as is. Both listed THIN. |
 | T4.38 | Raised by the run, 2026-11-27: blocked; the Impulse 0.2 and Cajon 38 fix needs impact_exciter.h (lane B's T4.28); seven questions on the contact noise, wash, NoiseBurst level, click law, auto-release, Clap peak, Friction / String. | - | User standing ruling 2026-11-26 night, recommendations adopted: wait for T4.28's commit, then Q1 Hertz-only contact noise as a fixed fraction of the pulse (Innexus bit-identical); Q2 wash at strike level for every exciter; Q3 C-amp for NoiseBurst, leftovers to T5.14; Q4 click L(v) from the body's energy over the strike-norm window; Q5 auto-release threshold scaled by hit level; Q6 Clap peak on the 8-hit mean, else 95th-percentile strike norm for noise exciters; Q7 diagnose String in the relaunch. |
 | T4.38 (second stop) | Raised by the run, 2026-11-27: Q4's ruled click law makes things worse (4 factory pads red); the Mallet + pitch envelope row inverts in the body (0.670 body only); Impulse 0.2 and the Clap peak THIN. | - | User standing ruling 2026-11-26 night, recommendations adopted: QA click law C (T4.13 onset L(v) kept, the click's drive into the body follows the same factor), fallback B; QB Mallet + env known-red, new task T4.43 (envelope depth follows strike energy); QC Impulse 0.2 1.030 and Clap peak -7.54 accepted THIN; Q7's waveguide_string.h opt-in accepted (cross-plugin gate). |
+| T4.38 (third stop) | Raised by the run, 2026-11-27: through Q5, "Parameter audibility on a warm hit: 50" (priming hit retires after 22 s, cap 20 s, also at v127) and MB-280 World Metal 48 (1.982 against 2.0) go red. | - | User standing ruling 2026-11-26 night, recommendations adopted: QD offset 50's priming cap 20 -> 30 s (test context, bars unchanged); QE World Metal 48 joins MB-280's known-red pads (T5.14), bar unchanged; EFX 55 leaves the known-red list. |
 | T4.40 | Raised by the run, 2026-11-27: done, but the MARGIN rule's dB clause (0.5 dB on a 0.5 dB bar) cannot be met; 5 pool and 7 lone readings are THIN; 909 38 keeps a systematic -0.3..-0.8 dB residue from the 8 probe draws. | - | User standing ruling 2026-11-26 night, recommendation adopted: accept 8 probe draws (32 would cost ~4x the resonance pass); THIN readings listed; the margin goes to T8.7. |
 | T4.36 | Raised by the run, 2026-11-26: a state carries no sample rate; the migrated trim measured at 48 kHz misses the old level at 44.1 kHz (94 of 640 pads > 0.5 dB, worst 3.10 dB) and 96 kHz (112 pads, worst 4.03 dB). Also: trim range -24..+24 dB instead of 0..+24. | - | (B) (2026-11-26): measure the migrated trim at the host rate in Processor::setState and send it to the controller. Range -24..+24 dB kept. Third stop (2026-11-26): Latin Perc 22 = World Metal 21 needs +24.86 dB at 96 kHz (0.86 dB short when clamped); ruled: range -30..+30 dB (neutral norm stays 0.5, kit bytes unchanged). |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
@@ -5461,6 +5462,20 @@ body-only reading 0.865 -> 1.100; Q5 lets soft hits ring the full render.
   2.37 dB) is accepted as THIN; Q6's 95th-percentile fallback is not triggered.
 - Q7 reaches into `waveguide_string.h` (shared; WaveguideString::setNoiseBurstLowpass, opt-in, default bit-identical):
   accepted; CROSS-PLUGIN, gate every consumer header-consumers.js names (Innexus, dsp systems).
+
+**Third ruling (user standing ruling 2026-11-26 night: recommendations adopted, 2026-11-27; attempt 3 built in the tree,
+evidence f:/tmp/membrum-fix/T4.38/r3/, consumer gate GREEN, pluginval 0, tidy 0/0):** two cases outside the known-red
+list go red through Q5 (soft hits ring longer).
+- (QD) "Parameter audibility on a warm hit: 50" (offset 50, bodyDampingB1 = 0, note 36): the v100 priming hit retires
+  after 22 s against the case's 20 s priming cap; the same context at v127, which Q5 leaves unchanged, also takes 22 s
+  (retire50.log). Raise offset 50's priming cap to 30 s (test context only); every audibility bar unchanged.
+- (QE) MB-280 "Body damping: per-pad Decay changes the modal ring of every factory-kit modal pad": World Metal 48
+  (NoiseBurst/Bell, v100) reads 1.982 against 2.0 (2.130 with Q5 off; mb280.log). It joins the case's known-red pads,
+  owned by T5.14, bar unchanged. Experimental FX Kit 55 now passes both Decay cases and leaves the known-red list.
+- Recorded: QA option C is built (fallback B unused); Impulse 0.2 reads 1.046 (THIN, QC); 478 enabled pads move
+  (f:/tmp/membrum-fix/T4.38/r3/kit-table.md; max dPeak 8.41 dB on NoiseBurst/NoiseBody, Tabla 57 dRms500 -5.73 dB;
+  decay up to 50 % through Q5): phase-end listening review, levels restored by T5.14. The click L(v), C-amp and wash
+  levels stay host-rate probes (48 kHz references would add prepare probes): T4.39 keeps them.
 
 ### T4.39 — Factory pads sound the same at 96 kHz beyond the modal bank and the contact noise
 
