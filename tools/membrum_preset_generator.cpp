@@ -1192,24 +1192,29 @@ Kit acousticKit() {
     pads[21].exciterType = ExciterType::NoiseBurst;
     pads[21].bodyModel   = BodyModelType::NoiseBody;
     pads[21].material = 0.90;
-    pads[21].size = 0.40;
-    pads[21].decay = 0.75;
+    pads[21].size = 0.50;
+    pads[21].decay = 1.00;
     pads[21].strikePosition = 0.32;
-    pads[21].level = 0.72;
-    // Crash 2 = darker/larger sister of crash 1 (lower cutoff, White noise).
+    pads[21].level = 0.54;
+    // Crash 2 = darker/larger sister of crash 1 (MB-192, fix plan T5.13): a
+    // larger plate, half crash 1's low-mode damping (authored b1 0.030 against
+    // 0.060: 1.69 against 3.19 s^-1; encodeBodyDamping stores it relative to
+    // the derived law, T1.23), a darker and longer wash (noise cutoff 0.55,
+    // full Decay and noise decay, a louder wash) at crash 2's former peak
+    // (Level 0.54). Measured at 100/127: centroid 0.78x crash 1's, decay
+    // 1.32x, bandDist 8.7 dB (test_factory_kit_sameness.cpp).
     pads[21].modeStretch = 0.60;
     pads[21].modeInjectAmount = 0.0;
     pads[21].nonlinearCoupling = 0.35;
     pads[21].modeScatter = 0.35;
     pads[21].decaySkew = 0.56;
-    pads[21].strikePosition = 0.32;
-    pads[21].bodyDampingB1 = 0.060;
+    pads[21].bodyDampingB1 = 0.030;
     pads[21].bodyDampingB3 = 0.00008;
     pads[21].noiseLayerMix    = 0.90;
-    pads[21].noiseLayerCutoff = 0.80;
-    pads[21].noiseLayerColor  = 0.70;  // White
-    pads[21].noiseLayerDecay  = 0.90;
-    pads[21].noiseLayerGain   = 3.5;
+    pads[21].noiseLayerCutoff = 0.55;
+    pads[21].noiseLayerColor  = 0.62;  // White
+    pads[21].noiseLayerDecay  = 1.00;
+    pads[21].noiseLayerGain   = 6.5;
     pads[21].clickLayerMix        = 0.30;
     pads[21].clickLayerBrightness = 0.45;
     pads[21].airLoading = 0.0;

@@ -277,6 +277,8 @@ add_executable(membrum_tests
     unit/preset/test_factory_kit_presets.cpp
     # Fix plan T6.1: the processor state bytes of every factory kit are pinned
     unit/preset/test_factory_kit_state_pin.cpp
+    # Fix plan T5.7-T5.13: pads of a factory kit are not near-duplicates
+    unit/preset/test_factory_kit_sameness.cpp
 
     # Fix plan T5.6 (MB-156): the generator's Pad defaults are PadConfig's
     unit/preset/test_generator_pad_defaults.cpp
