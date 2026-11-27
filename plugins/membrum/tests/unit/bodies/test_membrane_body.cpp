@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "body_test_helpers.h"
+#include "dsp/bodies/membrane_mapper.h"
 #include "dsp/drum_voice.h"
 #include "dsp/exciter_bank.h"
 #include "dsp/exciter_type.h"
@@ -501,6 +502,63 @@ TEST_CASE("MembraneBody: Mode Scatter detunes single partials and never moves (0
     CHECK(nOn == nOff);     // no mode is added: no doublet
     // 1 + 0.10 * sin(1.9416) = 1.0932 (typed from the documented law).
     CHECK(f1On / f1Off == Approx(1.0932).epsilon(0.001));
+}
+
+// ==============================================================================
+// MB-201 (fix plan T4.16): membrane stiffness follows the stiff-membrane
+// dispersion omega^2 = c^2 k^2 + kappa^2 k^4 (S. Bilbao, Numerical Sound
+// Synthesis, Wiley 2009, ch. 11-12), so f_mn = f_ideal * sqrt(1 + beta j_mn^2):
+// it grows with the mode's own wavenumber j_mn, not with its sorted index.
+// Normalised to (0,1): f_k / (f_0 ratio_k) = sqrt(1 + Bm (ratio_k^2 - 1)),
+// Bm = kMembraneStiffnessMax * material^2 at neutral Mode Stretch.
+// Expected ratios are typed from the Bessel zeros of Abramowitz and Stegun,
+// Handbook of Mathematical Functions, Table 9.5, not read from the code:
+//   index 0  (0,1) j 2.4048    index 1  (1,1) j 3.8317
+//   index 9  (5,1) j 8.7715    index 23 (4,3) j 14.3725
+//   index 46 (1,6) j 19.6159
+// (indices checked against kMembraneBesselOrder / kMembraneBesselRadial).
+// kMembraneStiffnessMax is typed as 0.0050 (the plan's sizing: +3 % on (5,1)
+// at material 1).
+// ==============================================================================
+TEST_CASE("MembraneMapper: stiffness follows the membrane wavenumber law (MB-201)",
+          "[membrum][body][membrane][BodyModes]")
+{
+    constexpr double kStiffnessMax = 0.0050;
+    constexpr double kJ01          = 2.4048;
+    struct ModeRef { int index; double j; };
+    constexpr std::array<ModeRef, 4> kModes{{
+        {1, 3.8317}, {9, 8.7715}, {23, 14.3725}, {46, 19.6159}}};
+
+    for (const float material : {0.0f, 0.5f, 1.0f})
+    {
+        auto p         = makeDefaultParams();
+        p.material     = material;
+        p.airLoading   = 0.0f;
+        p.modeScatter  = 0.0f;
+        p.decaySkew    = 0.0f;
+        p.modeStretch  = 1.0f;   // neutral (T3.5 / T4.5)
+        const auto r   = Membrum::Bodies::MembraneMapper::map(p, 0.0f);
+
+        INFO("material " << material << " stretch " << r.stretch);
+        // The bank's stiff-string warp is off at neutral Mode Stretch.
+        CHECK(r.stretch == 0.0f);
+
+        // Stiffness keeps the Size-derived (0,1) pitch.
+        const double f0Expected = 500.0 * std::pow(0.1, static_cast<double>(p.size));
+        CHECK(static_cast<double>(r.frequencies[0]) == Approx(f0Expected).epsilon(1e-6));
+
+        const double m2 = static_cast<double>(material) * static_cast<double>(material);
+        for (const auto& mode : kModes)
+        {
+            const double ratio    = mode.j / kJ01;
+            const double measured = static_cast<double>(r.frequencies[mode.index]) /
+                                    (static_cast<double>(r.frequencies[0]) * ratio);
+            const double expected = std::sqrt(1.0 + kStiffnessMax * m2 * (ratio * ratio - 1.0));
+            INFO("mode " << mode.index << " measured " << measured
+                 << " expected " << expected);
+            CHECK(measured == Approx(expected).epsilon(0.001));
+        }
+    }
 }
 
 // ==============================================================================

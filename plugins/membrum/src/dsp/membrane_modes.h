@@ -168,6 +168,27 @@ constexpr std::array<float, 48> kMembraneRadiationWeight = {
 // radiation rates change with both; the knob stays one per-pad amount).
 inline constexpr float kMembraneRadiationRate11 = 0.243f;
 
+// Membrane bending stiffness (fix plan T4.16, MB-201). A stiff membrane
+// (tension plus bending) obeys omega^2 = c^2 k^2 + kappa^2 k^4, so
+// f_mn = f_mn,ideal * sqrt(1 + beta * j_mn^2): the correction grows with the
+// mode's own wavenumber j_mn, not with a sorted mode count (S. Bilbao,
+// Numerical Sound Synthesis, Wiley 2009, ch. 11-12, the stiff membrane
+// u_tt = c^2 Lap u - kappa^2 Lap^2 u). Normalised so (0,1) keeps the Size
+// pitch, f_k = f0 * ratio_k * sqrt(1 + Bm * (ratio_k^2 - 1)) with
+// Bm = beta / (1 + beta) (membrane_mapper.h), Bm = kMembraneStiffnessMax *
+// material^2 at neutral Mode Stretch.
+//
+// Rossing ("Acoustics of drums", Physics Today 45(3):40-47, 1992) describes the
+// effect only qualitatively: bending stiffness, like a piano string's, raises
+// the higher overtones and only fine-tunes the spectrum; air loading sets the
+// near-harmonic relationship. The audit found no published numeric value for a
+// drumhead's bending stiffness, so this is a DESIGN VALUE, not a measured one:
+// sized so Material 1 raises (5,1) (index 9, ratio 3.6475) by +3 %,
+// sqrt(1 + 0.005 * (3.6475^2 - 1)) = sqrt(1 + 0.005 * 12.30) = 1.030, a
+// fine-tuning effect. Top mode (index 47): x1.015 / x1.040 / x1.152 at
+// Material 0.3 / 0.5 / 1.0.
+inline constexpr float kMembraneStiffnessMax = 0.0050f;
+
 // j_mn values (actual Bessel zeros, for amplitude calculation).
 constexpr std::array<float, 48> kMembraneBesselZeros = {
     2.4048f,  3.8317f,  5.1356f,  5.5201f,  6.3802f,  7.0156f,  7.5883f,  8.4172f,

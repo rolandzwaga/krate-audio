@@ -143,21 +143,25 @@ TEST_CASE("UnnaturalZone Mode Stretch -- modeStretch==1.0 matches Phase 1 mapper
 
     const auto r1 = Membrum::Bodies::MembraneMapper::map(params, 0.0f);
 
-    // Reference: Phase 1 mapper had r.stretch = material * 0.3f, so
-    // at material=0.5 that is 0.15.
-    const float phase1Stretch    = params.material * 0.3f;
+    // Fix plan T4.16 (MB-201): at modeStretch 1.0 the bank gets no stretch;
+    // Material's stiffness is in the mapper's frequencies instead, through the
+    // stiff-membrane law f_k = f0 ratio_k sqrt(1 + Bm (ratio_k^2 - 1)),
+    // Bm = 0.0050 * material^2 (typed; kMembraneStiffnessMax). Phase 1 gave
+    // the bank material * 0.3 = 0.15 here.
     const float phase1Brightness = params.material;
 
-    CHECK(r1.stretch    == Approx(phase1Stretch).margin(1e-6f));
+    CHECK(r1.stretch    == 0.0f);
     CHECK(r1.brightness == Approx(phase1Brightness).margin(1e-6f));
     CHECK(r1.numPartials == Membrum::Bodies::MembraneMapper::kMembraneModeCount);
 
-    // All 16 partial frequencies must match Phase 1 exactly.
-    const float f0 = 500.0f * std::pow(0.1f, params.size);
+    const double f0 = 500.0 * std::pow(0.1, static_cast<double>(params.size));
+    const double bm = 0.0050 * static_cast<double>(params.material) *
+                      static_cast<double>(params.material);
     for (int k = 0; k < Membrum::Bodies::MembraneMapper::kMembraneModeCount; ++k)
     {
-        const float expected = f0 * Membrum::kMembraneRatios[static_cast<std::size_t>(k)];
-        CHECK(r1.frequencies[k] == Approx(expected).margin(1e-4f));
+        const double ratio    = Membrum::kMembraneRatios[static_cast<std::size_t>(k)];
+        const double expected = f0 * ratio * std::sqrt(1.0 + bm * (ratio * ratio - 1.0));
+        CHECK(static_cast<double>(r1.frequencies[k]) == Approx(expected).epsilon(1e-5));
     }
 }
 

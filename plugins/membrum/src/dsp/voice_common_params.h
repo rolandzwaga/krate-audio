@@ -26,7 +26,7 @@ struct VoiceCommonParams
     float level      = 0.0f;   // [0, 1]
 
     // Phase 2 additions (passed to body mappers)
-    float modeStretch = 1.0f;  // [0.5, 2.0]   default 1.0 (no added stretch; Membrane keeps material * 0.3)
+    float modeStretch = 1.0f;  // [0.5, 2.0]   default 1.0 (no bank stretch on any body; Membrane stiffness comes from Material, T4.16)
     float decaySkew   = 0.0f;  // [-1.0, 1.0]  default 0.0 (uniform decay)
 
     // Phase 7: parallel noise layer + always-on click transient.

@@ -257,6 +257,34 @@ struct MembraneMapper
     {
         MapperResult r{};
 
+        // Mode Stretch (FR-050) offset from its neutral point: modeStretch is
+        // in [0.5, 2.0] where 1.0 is physical. For an input of exactly 1.0f
+        // stretchDelta is exactly 0 (0.5f * (1.0f / 1.5f) rounds to the same
+        // float as kUnityStretchNorm). That holds because the PadConfig decode
+        // (modeStretchFromNorm, pad_config.h) produces an exact 1.0 for the
+        // stored default by a branch (MB-133); FR-055 requires identity
+        // within -120 dBFS (specs/137-membrum-phase2-exciters-bodies/spec.md:240).
+        const float stretchFromStretchParam =
+            std::clamp((params.modeStretch - 0.5f) * (1.0f / 1.5f), 0.0f, 1.0f);
+        constexpr float kUnityStretchNorm = (1.0f - 0.5f) / 1.5f;
+        const float stretchDelta = stretchFromStretchParam - kUnityStretchNorm;
+
+        // Membrane bending stiffness (fix plan T4.16, MB-201;
+        // kMembraneStiffnessMax in membrane_modes.h): the stiff-membrane law
+        // f = f_ideal * sqrt((1 + beta r^2) / (1 + beta)), r = j_mn / j_01,
+        // written as sqrt(1 + Bm (r^2 - 1)) with Bm = beta / (1 + beta), so the
+        // dispersion follows the mode's own wavenumber (Bilbao 2009, ch. 11-12)
+        // and (0,1) keeps the Size pitch exactly (r = 1). Bm grows as
+        // material^2, as the old material * 0.3 bank stretch did (B ~ stretch^2).
+        // Mode Stretch below neutral used to act only by cancelling that
+        // material term; it keeps its travel by lowering the stiffness, to 0 at
+        // the knob minimum (stiffScale; exactly 1 at and above neutral).
+        const float stiffScale = std::clamp(
+            1.0f + std::min(stretchDelta, 0.0f) / kUnityStretchNorm, 0.0f, 1.0f);
+        const float material  = std::clamp(params.material, 0.0f, 1.0f);
+        const float stiffnessBm =
+            kMembraneStiffnessMax * material * material * stiffScale;
+
         // (1) Mode frequencies from size_ (FR-033)
         //     Verbatim Phase 1: f0 = 500 * pow(0.1, size)
         //     Phase 8C: interpolate each mode's frequency from its pure
@@ -264,6 +292,8 @@ struct MembraneMapper
         //     (airLoading = 1). See kAirLoadingTargetScale in
         //     membrane_modes.h for the full derivation. airLoading = 0
         //     recovers Phase-1 ratios exactly (scale = 1.0 for every k).
+        //     T4.16: times the stiffness factor above (1.0 exactly at
+        //     Material 0 or at the Mode Stretch minimum).
         const float f0 = 500.0f * std::pow(0.1f, params.size);
         const float airLoading = std::clamp(params.airLoading, 0.0f, 1.0f);
         for (int k = 0; k < kMembraneModeCount; ++k)
@@ -272,7 +302,9 @@ struct MembraneMapper
             const float targetScale =
                 kAirLoadingTargetScale[static_cast<std::size_t>(k)];
             const float scale = 1.0f + airLoading * (targetScale - 1.0f);
-            r.frequencies[k] = f0 * ratio * scale;
+            const float stiffness =
+                std::sqrt(1.0f + stiffnessBm * (ratio * ratio - 1.0f));
+            r.frequencies[k] = f0 * ratio * scale * stiffness;
         }
 
         // (2) Per-mode amplitudes from strike position (FR-035)
@@ -287,24 +319,16 @@ struct MembraneMapper
         // (3) Material-derived parameters (FR-032, FR-033, FR-034)
         r.brightness = params.material;
 
-        // (4) Mode Stretch (FR-050): combine material's inherent stretch with
-        //     the UnnaturalZone modeStretch parameter. The bank's stretch takes
-        //     [0,1]; modeStretch is in [0.5, 2.0] where 1.0 is physical.
-        //     For an input of exactly 1.0f the extra contribution is exactly 0
-        //     (0.5f * (1.0f / 1.5f) rounds to the same float as the constant
-        //     below), so the stretch is the Phase 1 material * 0.3. That holds
-        //     because the PadConfig decode (modeStretchFromNorm, pad_config.h)
-        //     produces an exact 1.0 for the stored default by a branch
-        //     (MB-133); FR-055 requires identity within -120 dBFS
-        //     (specs/137-membrum-phase2-exciters-bodies/spec.md:240).
-        const float stretchFromStretchParam =
-            std::clamp((params.modeStretch - 0.5f) * (1.0f / 1.5f), 0.0f, 1.0f);
-        // Baseline (Phase 1): stretch = material * 0.3. At unity (1.0)
-        // stretchFromStretchParam is (1.0 - 0.5) / 1.5 = 0.3333, so the
-        // matching baseline is subtracted and the material-derived term kept.
-        constexpr float kUnityStretchNorm = (1.0f - 0.5f) / 1.5f;
-        const float stretchDelta = stretchFromStretchParam - kUnityStretchNorm;
-        r.stretch = std::clamp(params.material * 0.3f + stretchDelta, 0.0f, 1.0f);
+        // (4) Mode Stretch (FR-050): the bank's stiff-string warp
+        //     f_k *= sqrt(1 + B (k + 1)^2), B = stretch^2 * 0.01, keyed by the
+        //     SORTED mode index, which on a 2-D membrane grows as j_mn^2 and so
+        //     behaves as j^4: no membrane obeys it (MB-201). Material's
+        //     stiffness is therefore applied above, through the membrane's own
+        //     wavenumber, and the bank's warp is only Mode Stretch above
+        //     neutral, an explicit unnatural extra (0 at 1.0, 0.667 at 2.0).
+        //     Before T4.16 the bank got material * 0.3 + stretchDelta (top mode
+        //     x1.089 / x1.232 / x1.753 at Material 0.3 / 0.5 / 1.0).
+        r.stretch = std::clamp(std::max(stretchDelta, 0.0f), 0.0f, 1.0f);
 
         // (5) Decay time (Phase 1).
         const float baseDecayTime =

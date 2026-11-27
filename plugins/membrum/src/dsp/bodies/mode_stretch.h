@@ -23,8 +23,10 @@
 //
 // User ruling (2026-11-25): make 1.0 neutral on these four bodies, reversing
 // the 2026-06 acceptance (AUDIT-signal-path-2026-06-07.md:64); Membrane keeps
-// its material * 0.3 baseline; below 1.0 the four bodies get no stretch (the
-// bank clamps stretch at 0), accepted.
+// its material * 0.3 baseline (since fix plan T4.16 that stiffness is applied
+// in the Membrane mapper through the membrane wavenumber law and the bank
+// stretch is 0 at 1.0 there too); below 1.0 the four bodies get no stretch
+// (the bank clamps stretch at 0), accepted.
 //
 // The neutral value comes from a branch, not from (m - 1) cancelling, so it
 // is an exact 0 under -ffast-math as well.

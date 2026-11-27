@@ -135,8 +135,9 @@ inline void applyPadConfigToVoice(DrumVoice& v, const PadConfig& cfg) noexcept
     // modeStretch is normalised over [0.5, 2.0]; the stored default decodes
     // to exactly 1.0 (physical) through the branch in modeStretchFromNorm
     // (MB-133). At 1.0 Plate, Shell, Bell and NoiseBody feed the bank a
-    // stretch of exactly 0 (bodies/mode_stretch.h, fix plan T4.5) and the
-    // Membrane only its material * 0.3 baseline (membrane_mapper.h).
+    // stretch of exactly 0 (bodies/mode_stretch.h, fix plan T4.5); so does the
+    // Membrane, whose Material stiffness is applied in its mapper through the
+    // membrane wavenumber law (membrane_mapper.h, fix plan T4.16).
     // decaySkew is bipolar [-1, +1] from the [0, 1] norm.
     v.unnaturalZone().setModeStretch(modeStretchFromNorm(cfg.modeStretch));
     v.unnaturalZone().setDecaySkew(

@@ -22,3 +22,8 @@ and why the rendered audio moved.
   its click and noise draw another realisation, and the strike normalisation is the mean over 8 fixed
   probe seeds. Against the previous golden the fingerprint moved by 3.5 % (worst metric) and 0.0056
   (worst checkpoint 3: 0.0765 against 0.0709).
+- 2026-11-27, T4.16 (MB-201): the Membrane's Material stiffness follows the stiff-membrane law
+  sqrt(1 + Bm (r^2 - 1)) on the mode's own Bessel ratio inside the mapper instead of the bank's
+  stiff-string warp on the sorted mode index (the default pad's bank stretch goes from
+  material * 0.3 to 0), so its upper modes sit lower. Against the previous golden the fingerprint
+  moved by 1.2 % (worst metric) and 0.0057 (worst checkpoint 6: -0.1082 against -0.1025).

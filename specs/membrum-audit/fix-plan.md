@@ -161,6 +161,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.27 | Raised by the run, 2026-11-26: the DC is the Friction burst's physical push; the shapers add none. | - | (A) (2026-11-26): remove the tone shaper's 5 Hz DC blocker; the Friction burst-mean bar dropped as physical. Second stop (2026-11-26, lane B): FX 50 0.860 vs the 0.90 floor is the fold's 0.7 dB small-signal gain at the auto-release edge, not a tail; ruled (a): the Drive/Fold-0 reference render scales Level by 1 + f(f pi - 1), two-sided +/-10 % bar kept. |
 | T4.32 | Raised by the run, 2026-11-26: bisected to T4.8 (Ghost Bones) and T4.12 (Clave); engine fixes break ruled laws. | - | (A) (2026-11-26): kit data: Ghost Bones 40 / 44 / 45 decaySkew 0.5, Clave B3 tuned. |
 | T4.29 | Raised by the run, 2026-11-27: World Metal 67 refuted on HEAD (-7.75 dBTP), but 25 other pads exceed -1 dBTP at v127 over 32 hits (Latin Perc 55 +3.27): shell bank over its budget, hot NoiseBurst pads, Orchestral / Acoustic 38 noise layer. | - | User standing ruling 2026-11-26 night, recommendations adopted: Q1 (A) engine shell real-drive cap + generator Level on pads still above -1.5 dBTP; Q2 worst of 32 replayed hits < -1 dBTP on every enabled factory pad, changed pads <= -1.5 dBTP, MARGIN 2x-spread clause waived for this worst-case statistic. |
+| T4.16 | Raised by the run, 2026-11-27: Feedback Amount sustain Membrane row 3.07 -> 2.88 dB (> 3) through T4.30's 700 Hz mode floor; Phase 8E FMImpulse glide -26.5 -> -32.4 % (30 %) through T4.14's energy reference. | - | User standing ruling 2026-11-26 night, recommendation adopted: (A) both known-red with bars unchanged, owned by new follow-up tasks T4.41 (Feedback mode floor) and T4.42 (FMImpulse glide reference). |
 | T4.36 | Raised by the run, 2026-11-26: a state carries no sample rate; the migrated trim measured at 48 kHz misses the old level at 44.1 kHz (94 of 640 pads > 0.5 dB, worst 3.10 dB) and 96 kHz (112 pads, worst 4.03 dB). Also: trim range -24..+24 dB instead of 0..+24. | - | (B) (2026-11-26): measure the migrated trim at the host rate in Processor::setState and send it to the controller. Range -24..+24 dB kept. Third stop (2026-11-26): Latin Perc 22 = World Metal 21 needs +24.86 dB at 96 kHz (0.86 dB short when clamped); ruled: range -30..+30 dB (neutral norm stays 0.5, kit bytes unchanged). |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
 | T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
@@ -4641,6 +4642,8 @@ In `plugins/membrum/tests/unit/unnatural/test_nonlinear_coupling.cpp`, `TEST_CAS
 
 **Findings:** MB-201 (low, CONFIRMED).
 
+**Ruling (user standing ruling 2026-11-26 night, "assume my recommendations"; adopted 2026-11-27; evidence f:/tmp/membrum-fix/T4.16/, patch wip/t4.16-a1.patch):** T4.16 is finished apart from two side-effect reds in committed tasks' cases. (1) "Feedback exciter: Feedback Amount sets the sustain", Membrane row: 3.07 -> 2.88 dB against > 3 dB, because T4.30's loop picks its mode among those at or above 700 Hz and at Size 0.8 T4.16 lowers the top Membrane modes (x1.015 instead of x1.089) to that floor. (2) "Phase 8E (MB-223)" (a), FMImpulse row: -26.5 % -> -32.4 % against 30 %, because FMImpulse's live energy is only 0.63-0.69 of its probe reference in T4.14's glide. Option (A): both are known-red with bars unchanged, owned by new follow-up tasks T4.41 (the Feedback loop's mode choice near the 700 Hz floor) and T4.42 (FMImpulse's glide energy reference).
+
 **Flags:** PRESET-IMPACT, PHYSICS.
 
 **Prerequisites:** T4.5.
@@ -5287,6 +5290,8 @@ centroid (2125.8 vs 2148.9 Hz). This task also gives the Clap exciter a velocity
 
 **Findings:** MB-282 (low, PLAUSIBLE, found by T4.5, 2026-11-26; not in `report.md`). Filed by the user's ruling on T4.5 (2026-11-26).
 
+**Outcome (2026-11-27): REFUTED on HEAD, no change.** "FMImpulse: FM Ratio steps do not jump the ring level" is green: largest adjacent step 2.80 dB against 6 dB (6.68 / 7.69 / 9.13 dB when T4.5 measured it before T4.11). T4.11 moved the default hat onto the Dense cloud (64 modes from 177 Hz), so the FM sidebands always land on modes. The mechanism is real on the Sparse plate set (A/B with noiseCloud 0: steps +7.53 / -9.08 / +6.31 dB, f:/tmp/membrum-fix/T4.34/ab-sparse.log), so a Sparse FMImpulse pad can still jump; no factory or default pad is affected today.
+
 **Flags:** PRESET-IMPACT (FMImpulse pads), VERIFY-FIRST, PHYSICS.
 
 **Prerequisites:** T4.5 (Mode Stretch 1.0 neutral).
@@ -5303,6 +5308,8 @@ centroid (2125.8 vs 2148.9 Hz). This task also gives the Clap exciter a velocity
 ### T4.35 — The Feedback loop stays under the body budget on an unstretched Bell
 
 **Findings:** MB-283 (low, CONFIRMED by T4.5, 2026-11-26; not in `report.md`). Filed by the user's ruling on T4.5 (2026-11-26).
+
+**Outcome (2026-11-27): REFUTED on HEAD, no change.** The peak was measured against the old bar 0.56 (kBodyHeadroom x 1.12); T4.25's ruling scaled that bar to kBodyHeadroom x kStrikeCeiling x 1.12 = 0.896. Bell v 1, 8-hit power mean: 0.7198 against 0.896 (margin 19.7 % of the bar; spread over four 8-hit sets 0.0214, so the MARGIN rule holds). Bell is no longer the outlier (Membrane 0.813, Shell 0.818).
 
 **Flags:** PRESET-IMPACT (Feedback + Bell pads), PHYSICS.
 
@@ -5408,6 +5415,41 @@ hit on a fresh pool EFX 40 +2.00 / +1.33, EFX 52 -0.59 / -1.43, EFX 55 -0.33 / -
 3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy, kit table.
 4. **Acceptance.** The pool case green with margin; T3.4's lone-voice case stays green; kit table to the phase-end
    review.
+
+### T4.41 — The Feedback loop keeps its sustain when Membrane modes sit at the 700 Hz floor
+
+**Findings:** follow-up of T4.16's ruling (user standing ruling, adopted 2026-11-27).
+**Flags:** PRESET-IMPACT (Feedback pads).
+**Prerequisites:** T4.16, T4.30. Owner: lane A, after T4.40.
+**Estimate:** 90 min.
+
+After T4.16, "Feedback exciter: Feedback Amount sets the sustain" reads 2.88 dB on its Membrane row against > 3 dB
+(3.07 before): T4.30's loop chooses its mode among those at or above 700 Hz, and at Size 0.8 T4.16's lower stiffness
+puts the top Membrane modes right at that floor.
+
+1. **Red.** The case on the committed T4.16 code.
+2. **Fix.** Make the loop's mode choice robust near the floor (for example a hysteresis or a choice by energy above
+   a lower floor) without changing T4.30's ruled law elsewhere; keep the bar.
+3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy, kit table of Feedback
+   pads.
+4. **Acceptance.** The case green with margin (MARGIN rule); T4.30's other cases unchanged.
+
+### T4.42 — FMImpulse glides like the other exciters for equally loud strikes
+
+**Findings:** follow-up of T4.16's ruling (user standing ruling, adopted 2026-11-27).
+**Flags:** PRESET-IMPACT (FMImpulse Membrane pads with tension glide), PHYSICS.
+**Prerequisites:** T4.14, T2.23 (glide tension from decaying energy), T4.16. Owner: lane A, after T4.41.
+**Estimate:** 90 min.
+
+After T4.16, "Phase 8E: equally loud strikes glide equally, and glide scales with strike energy (MB-223)" (a) reads
+-32.4 % on its FMImpulse row against 30 % (-26.5 % before): FMImpulse's live energy is only 0.63-0.69 of its probe
+reference in T4.14's glide.
+
+1. **Red.** The case on the committed T4.16 code.
+2. **Fix.** Give FMImpulse a glide energy reference that matches its live strike (per velocity, as its strike gain
+   already is), off the audio path; keep the bar and the other exciters' glides.
+3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy, kit table.
+4. **Acceptance.** The case green with margin; every exciter's glide before -> after reported.
 
 ## Phase 5 — Dead and weak parameters, then kit data
 
@@ -7486,7 +7528,7 @@ Lane A's tests are out of scope.
 **Findings:** none of its own: the user's margin rule (2026-11-26), applied to the tests lane A added or rewrote.
 User ruling 2026-11-26: a new lane-A task, run at the end of lane A's phase-4 queue so it sees the final engine.
 **Flags:** none (tests only; no production code; no bar changes).
-**Prerequisites:** lane A's phase-4 queue committed (T4.29, T4.5, T4.16, T4.34, T4.35, T4.33, T4.38, T4.32, T4.40).
+**Prerequisites:** lane A's phase-4 queue committed (T4.29, T4.5, T4.16, T4.34, T4.35, T4.33, T4.38, T4.32, T4.40, T4.41, T4.42).
 Owner: lane A.
 **Estimate:** 360 min.
 
