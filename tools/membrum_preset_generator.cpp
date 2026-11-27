@@ -35,6 +35,9 @@
 
 #include "dsp/bodies/body_damping_encoding.h"
 #include "dsp/macro_offsets.h"
+#include "membrum_preset_generator_pad.h"
+
+using namespace MembrumPresetGen;
 
 // ==============================================================================
 // Constants matching plugins/membrum/src/state/state_codec.h
@@ -50,136 +53,6 @@ constexpr int kSoundSlotsPerPad  = 62;
 
 // kProcessorUID(0x4D656D62, 0x72756D50, 0x726F6331, 0x00000136)
 const char kClassIdAscii[33] = "4D656D6272756D50726F633100000136";
-
-enum ExciterType : int {
-    Impulse    = 0,
-    Mallet     = 1,
-    NoiseBurst = 2,
-    Friction   = 3,
-    FMImpulse  = 4,
-    Feedback   = 5,
-    Clap       = 6,  // multi-burst hand-clap flam (HAND-CLAP-PLAN)
-};
-
-enum BodyModelType : int {
-    Membrane  = 0,
-    Plate     = 1,
-    Shell     = 2,
-    String    = 3,
-    Bell      = 4,
-    NoiseBody = 5,
-};
-
-// Filter type normalised values used by a few kits.
-namespace FilterType {
-    constexpr double LP = 0.0;
-    constexpr double HP = 0.5;
-    constexpr double BP = 1.0;
-}
-
-// ==============================================================================
-// Pad data -- mirrors the JS object shape one-for-one. Each field maps to a
-// fixed slot in PadSnapshot::sound (see state_codec.h for the index map).
-// ==============================================================================
-
-struct Pad {
-    int    exciterType = ExciterType::Impulse;
-    int    bodyModel   = BodyModelType::Membrane;
-
-    // Phase 1 core
-    double material = 0.5, size = 0.5, decay = 0.3, strikePosition = 0.3, level = 0.8;
-    // Phase 2 tone shaper
-    double tsFilterType = 0.0, tsFilterCutoff = 1.0, tsFilterResonance = 0.0;
-    double tsFilterEnvAmount = 0.5, tsDriveAmount = 0.0, tsFoldAmount = 0.0;
-    double tsPitchEnvStart = 0.0, tsPitchEnvEnd = 0.0, tsPitchEnvTime = 0.0;
-    // Phase 10: tsPitchEnvCurve is now a continuous segment-1 curve amount.
-    // Norm 0.5 -> curveAmount 0 (linear); 0.15 -> curveAmount -0.7 (matches the
-    // old StringList "Exp" / EnvCurve::Logarithmic decay shape); 0.5 -> linear
-    // (matches old "Lin"). Defaults to 0.15 to preserve the historical
-    // exponential drop shape -- per-preset overrides explicit-set as needed.
-    double tsPitchEnvCurve = 0.15;
-    double tsFilterEnvAttack = 0.0, tsFilterEnvDecay = 0.1;
-    double tsFilterEnvSustain = 0.0, tsFilterEnvRelease = 0.1;
-    // Unnatural zone
-    double modeStretch = 0.333333, decaySkew = 0.5;
-    double modeInjectAmount = 0.0, nonlinearCoupling = 0.0;
-    // Material morph
-    double morphEnabled = 0.0, morphStart = 1.0, morphEnd = 0.0;
-    double morphDuration = 0.095477, morphCurve = 0.0;
-    // Routing (uint8 below is authoritative; doubles mirrored on wire).
-    int    chokeGroup = 0, outputBus = 0;
-    // Exciter secondary
-    double fmRatio = 0.5, feedbackAmount = 0.0;
-    double noiseBurstDuration = 0.5, frictionPressure = 0.0;
-    // Phase 5 per-pad coupling participation
-    double couplingAmount = 0.5;
-    // Phase 6 macros (neutral)
-    double macroTightness = 0.5, macroBrightness = 0.5, macroBodySize = 0.5;
-    double macroPunch = 0.5, macroComplexity = 0.5;
-
-    // Phase 7 noise layer (always-on filtered noise running parallel to the
-    // modal body; great for snare/hat realism, can be muted by mix=0).
-    double noiseLayerMix       = 0.35;
-    double noiseLayerCutoff    = 0.5;
-    double noiseLayerResonance = 0.2;
-    double noiseLayerDecay     = 0.3;
-    double noiseLayerColor     = 0.5;
-    // Snare-body fix: per-pad wire-buzz gain multiplier (default 1.0 = the
-    // -18 dBFS accent ceiling). Snares push this up so the wire reaches
-    // near-body level. Serialized at sound[57].
-    double noiseLayerGain      = 1.0;
-    // Wire coupling: buzz-follows-body depth (0 = independent buzz, legacy).
-    // Serialized at sound[58].
-    double wireCoupling        = 0.0;
-    // Fix plan T4.7: Membrane radiation damping amount (0 = the plain damping
-    // law; every factory kit keeps 0). Serialized at sound[59].
-    double kettle              = 0.0;
-    // Fix plan T4.36 (MB-284): Body Trim in dB (-30..+30), the gain on the
-    // body path after the strike ceiling (T4.25). 0 dB = the ceiling level;
-    // every factory kit keeps 0 until T5.14 restores factory levels through
-    // it. Serialized at sound[60] as its norm (Membrum::bodyTrimNormFromDb).
-    double bodyTrimDb          = 0.0;
-    // Fix plan T4.11 (MB-213): NoiseBody mode cloud, 0 = Sparse (the 1500 Hz
-    // law), 1 = Dense (the 250 Hz law). Set per kit by kDenseNoiseCloudPads
-    // below (main). Serialized at sound[61].
-    double noiseCloud          = 0.0;
-    // Phase 7 attack click transient (raised-cosine filtered-noise burst).
-    double clickLayerMix        = 0.5;
-    double clickLayerContactMs  = 0.3;
-    double clickLayerBrightness = 0.6;
-    // Phase 8A per-mode damping, AUTHORED as an absolute law in the legacy
-    // normalised form: b1 = 0.2 + n * 49.8 s^-1, b3 = n * 1e-3 s (a negative
-    // value would keep the derived coefficient). encodeBodyDamping() below
-    // converts it into the stored values, which are relative to the pad's
-    // derived law (fix plan T1.23, dsp/bodies/body_damping_encoding.h), so
-    // Decay, Material and the macros stay live on every pad. b1=0.40 ->
-    // 20.1 s^-1; b3=0.40 -> 4e-4 s, moderate woody high-mode damping.
-    double bodyDampingB1 = 0.40;
-    double bodyDampingB3 = 0.40;
-    // Phase 8C air-loading + modeScatter. 0.6 is the realistic membrane
-    // default (Rossing 1982); modeScatter=0 keeps pure ratios.
-    double airLoading  = 0.6;
-    double modeScatter = 0.0;
-    // Phase 8D head/shell coupling (off by default).
-    double couplingStrength  = 0.0;
-    double secondaryEnabled  = 0.0;
-    double secondarySize     = 0.5;
-    double secondaryMaterial = 0.4;
-    // Phase 8E nonlinear tension modulation depth.
-    double tensionModAmt = 0.0;
-    // Phase 8F per-pad enable toggle (1.0 = on).
-    double enabled = 1.0;
-
-    // Phase 10: three-point pitch envelope extension. Defaults: knee OFF,
-    // mid pitch at the midpoint of the 20..2000 Hz log scale (norm 0.5),
-    // mid fraction 0.5, segment-2 curve linear (norm 0.5 -> curveAmount 0).
-    double tsPitchEnvKneeEnabled = 0.0;
-    double tsPitchEnvMidPitch    = 0.5;
-    double tsPitchEnvMidFraction = 0.5;
-    double tsPitchEnvCurve2      = 0.5;
-    // M-9: per-pad pan. 0.5 = center (equal-power, unity to both channels).
-    double pan = 0.5;
-};
 
 struct OverrideEntry {
     std::uint8_t src;

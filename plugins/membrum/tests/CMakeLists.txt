@@ -264,6 +264,9 @@ add_executable(membrum_tests
     # Factory kit preset round-trip
     unit/preset/test_factory_kit_presets.cpp
 
+    # Fix plan T5.6 (MB-156): the generator's Pad defaults are PadConfig's
+    unit/preset/test_generator_pad_defaults.cpp
+
     # Processor/Controller/UI/voice-pool implementation now comes from the
     # membrum_core static lib (linked below) so these TUs compile once, not twice.
     # state_codec.cpp stays here (it also lives in membrum_preset_io, as before).
@@ -300,6 +303,8 @@ target_include_directories(membrum_tests
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_SOURCE_DIR}/tests
         ${vst3sdk_SOURCE_DIR}
+        # Fix plan T5.6: tools/membrum_preset_generator_pad.h (the generator's Pad)
+        ${CMAKE_SOURCE_DIR}/tools
 )
 
 target_compile_definitions(membrum_tests

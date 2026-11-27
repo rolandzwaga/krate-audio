@@ -90,7 +90,7 @@ enum ParameterIds : Steinberg::Vst::ParamID
     kExciterFMRatioId            = 202,  // FM Impulse carrier:mod ratio (1.0..4.0, default 1.4)
     kExciterFeedbackAmountId     = 203,  // Feedback exciter drive amount (0..1)
     kExciterNoiseBurstDurationId = 204,  // Noise Burst duration ms (2..15, default 8.5)
-    kExciterFrictionPressureId   = 205,  // Friction bow pressure (0..1, default 0.3)
+    kExciterFrictionPressureId   = 205,  // Friction bow pressure (0..1, default 0.0)
 
     // 210-219: Tone Shaper (filter + drive + fold + pitch env)
     kToneShaperFilterTypeId       = 210,  // StringListParameter: LP/HP/BP
@@ -128,7 +128,7 @@ enum ParameterIds : Steinberg::Vst::ParamID
     // 250-259: Polyphony / Voice Stealing / Choke Groups
     kMaxPolyphonyId               = 250,  // RangeParameter stepped [4,16], default 8
     kVoiceStealingId              = 251,  // StringListParameter {Oldest,Quietest,Priority}
-    kChokeGroupId                 = 252,  // RangeParameter stepped [0,8], default 0
+    kChokeGroupId                 = 252,  // StringListParameter {None,CG1..CG8} (9 steps), default None
 
     // ====== Phase 4 ======
 

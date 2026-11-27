@@ -409,7 +409,16 @@ TEST_CASE("Factory kit presets: stored macros reach the sound and every kit play
             {
                 if (i == 42 || i == 43)
                     continue;
-                const float expected = fixtureOrRuled(ref.name, p, i, want[i]);
+                float expected = fixtureOrRuled(ref.name, p, i, want[i]);
+                // Fix plan T5.6 (MB-156): the generator's FM Ratio default
+                // moved from 0.5 (2.5x) to PadConfig's 0.133333 (1.4x). It is
+                // inert on every pad but FMImpulse, and every FMImpulse pad
+                // sets its own ratio, so a non-FMImpulse pad that left the
+                // old default now stores the new one.
+                constexpr std::size_t kFmRatioSlot = 30;
+                if (i == kFmRatioSlot && stored.exciterType != Membrum::ExciterType::FMImpulse &&
+                    expected == 0.5f)
+                    expected = Membrum::PadConfig{}.fmRatio;
                 const double d = std::abs(played.sound[i] - static_cast<double>(expected));
                 worst = std::max(worst, d);
                 if (d > 1e-6)
