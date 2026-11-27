@@ -2231,11 +2231,19 @@ private:
     // It scales everything the filter passes (body, noise and click layers,
     // Mode Inject, Nonlinear Coupling), so the strike's peak through the
     // pad's filter lands on its peak at resonance 0. The SVF and everything
-    // after it up to the peak (the amp envelope) are linear, so one pass
-    // gives the exact gain: peakButterworth / peakAtQ. 1 when the filter is
-    // bypassed, the resonance is 0 or adds no peak: no render. The strike
-    // plays the fixed probe seed strikeProbeSeed(0); the note's own seed is
-    // put back afterwards. The bank is left reset at its own output gain.
+    // after it up to the peak (the amp envelope) are linear, so the make-up
+    // scales each strike's filtered peak exactly. 1 when the filter is
+    // bypassed, the resonance is 0 or adds no peak: no render.
+    // Fix plan T4.40 (T3.4's fifth ruling, option (b)): a hit a VoicePool
+    // plays has its own noise seed and its own Mode Inject phases, and the
+    // peak the resonance adds varies from hit to hit (one probe strike left
+    // the 8-hit power mean of the pool's hits up to 2.9 dB off). The make-up
+    // is therefore measured on kStrikeProbeSeeds strikes, draw k with the
+    // fixed probe seed strikeProbeSeed(k) and its own fixed Mode Inject
+    // phases, as the power-mean ratio sqrt(sum peakButterworth^2 /
+    // sum peakAtQ^2): the gain that puts the strikes' power-mean peak on
+    // their power-mean peak at resonance 0. The note's own seed is put back
+    // afterwards. The bank is left reset at its own output gain.
     // Allocation-free.
     [[nodiscard]] float resonanceMakeup(Krate::DSP::ModalResonatorBank& bank,
                                         float probeVelocity, float bodyGain) noexcept
@@ -2250,9 +2258,18 @@ private:
         bank.setOutputSoftClipThreshold(0.0f);
         bank.prepareBlockSmoothing();
 
-        const ToneShaper::ResonanceProbe r = resonancePass(bank, probeVelocity, bodyGain, len);
-        const float makeup = (r.peakButterworth() > 0.0f && r.peakAtQ() > r.peakButterworth())
-            ? r.peakButterworth() / r.peakAtQ()
+        double powerAtQ = 0.0;
+        double powerButterworth = 0.0;
+        for (int draw = 0; draw < kStrikeProbeSeeds; ++draw)
+        {
+            const ToneShaper::ResonanceProbe r =
+                resonancePass(bank, probeVelocity, bodyGain, len, draw);
+            powerAtQ += static_cast<double>(r.peakAtQ()) * static_cast<double>(r.peakAtQ());
+            powerButterworth += static_cast<double>(r.peakButterworth())
+                              * static_cast<double>(r.peakButterworth());
+        }
+        const float makeup = (powerButterworth > 0.0 && powerAtQ > powerButterworth)
+            ? static_cast<float>(std::sqrt(powerButterworth / powerAtQ))
             : 1.0f;
 
         exciterBank_.reset();
@@ -2269,15 +2286,16 @@ private:
     // tone shaper's ResonanceProbe, with the body at `bodyGain` (bank at unity
     // output gain). The probe is fed what the tone shaper receives: body +
     // noise layer + click layer, summed as the post chain sums them, plus the
-    // pad's Mode Inject series and through its Nonlinear Coupling stage
-    // (copies, started as noteOn() starts the live ones, so the note keeps its
-    // own phases). The pitch envelope moves the body on the voice's control
-    // grid as the note does; the peaks are read after the note's amp
-    // envelope. The pass seeds the exciter, click and noise layer with the
-    // probe seed, so the make-up does not depend on the note's own seed.
+    // pad's Mode Inject series and through its Nonlinear Coupling stage (a
+    // copy, started as noteOn() starts the live one). The pitch envelope moves
+    // the body on the voice's control grid as the note does; the peaks are
+    // read after the note's amp envelope. T4.40: probe draw `draw` seeds the
+    // exciter, click and noise layer with strikeProbeSeed(draw) and plays the
+    // Mode Inject phases of that seed, so the make-up depends on neither the
+    // note's own seed nor the voice's phase generator.
     ToneShaper::ResonanceProbe resonancePass(Krate::DSP::ModalResonatorBank& bank,
                                              float probeVelocity, float bodyGain,
-                                             int len) noexcept
+                                             int len, int draw) noexcept
     {
         const bool sweep = toneShaper_.isPitchEnvActive();
         // The pitch envelope as the note will continue it (noteOn already
@@ -2295,7 +2313,7 @@ private:
             && strikeNormRefEnergy_ > 0.0f;
         const bool retune = sweep || tension;
 
-        applyHitSeed(strikeProbeSeed(0));
+        applyHitSeed(strikeProbeSeed(draw));
         bank.reset();
         exciterBank_.reset();
         exciterBank_.trigger(probeVelocity);
@@ -2310,14 +2328,16 @@ private:
         // wireGainMod_ is 1 at a note's start.
         const float noiseGain = noiseLayer_.standaloneGain() * noiseLayerGain_;
 
-        // The live Mode Inject, started as noteOn() starts it; its phase
-        // generator is restored afterwards, so the note's trigger() draws the
-        // same phases this pass played.
+        // The live Mode Inject, started as noteOn() starts it, with the
+        // phases of this draw's fixed generator state (T4.40); the voice's
+        // phase generator is restored afterwards, so the note's trigger()
+        // draws the phases it would have drawn without the probe.
         ModeInject& modeInject = unnaturalZone_.modeInject;
         const bool injectActive = modeInject.getAmount() != 0.0f;
         const std::uint32_t injectPhaseState = modeInject.phaseGeneratorState();
         if (injectActive)
         {
+            modeInject.restorePhaseGeneratorState(strikeProbeSeed(draw));  // never 0
             modeInject.setFundamentalHz(naturalFundamentalHz_);
             modeInject.setDecaySeconds(modeInjectDecaySeconds());
             modeInject.trigger();

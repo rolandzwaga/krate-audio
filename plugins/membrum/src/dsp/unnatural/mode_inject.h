@@ -114,9 +114,10 @@ public:
 
     [[nodiscard]] float getAmount() const noexcept { return amount_; }
 
-    /// Fix plan T3.4: the phase generator's state. DrumVoice's strike probe
-    /// triggers and plays this inject, then restores the generator, so the
-    /// note's own trigger() draws the phases the probe measured.
+    /// Fix plan T3.4 / T4.40: the phase generator's state. DrumVoice's strike
+    /// probe sets a fixed state per probe draw, triggers and plays this
+    /// inject, then restores the generator, so the note's own trigger() draws
+    /// the phases it would have drawn without the probe.
     [[nodiscard]] std::uint32_t phaseGeneratorState() const noexcept { return rng_.state; }
     void restorePhaseGeneratorState(std::uint32_t state) noexcept { rng_.state = state; }
     /// Fix plan T3.4: back to the phase generator prepare() seeded, so a

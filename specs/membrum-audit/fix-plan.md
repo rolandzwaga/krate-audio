@@ -164,6 +164,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.16 | Raised by the run, 2026-11-27: Feedback Amount sustain Membrane row 3.07 -> 2.88 dB (> 3) through T4.30's 700 Hz mode floor; Phase 8E FMImpulse glide -26.5 -> -32.4 % (30 %) through T4.14's energy reference. | - | User standing ruling 2026-11-26 night, recommendation adopted: (A) both known-red with bars unchanged, owned by new follow-up tasks T4.41 (Feedback mode floor) and T4.42 (FMImpulse glide reference). |
 | T4.33 | Raised by the run, 2026-11-27: 'CLAP velocity response' passes but THIN: burst count soft 3 / hard 3 on hits 0-7 is decided by noise (other disjoint sets 4/4, 5/4, 3/4; the hard clap's 4th burst sits at 0.269 against the 0.25 threshold); smallest centroid step 17.3-19.2 Hz, inside the 2x-spread clause but under 5 % of the bar. | - | User standing ruling 2026-11-26 night, recommendation adopted: THIN 1 leave the bar; the default clap's burst-to-wash balance at full velocity (noiseLayerGain / NoiseBody mix) goes to T5.14's kit retune; THIN 2 accept as is. Both listed THIN. |
 | T4.38 | Raised by the run, 2026-11-27: blocked; the Impulse 0.2 and Cajon 38 fix needs impact_exciter.h (lane B's T4.28); seven questions on the contact noise, wash, NoiseBurst level, click law, auto-release, Clap peak, Friction / String. | - | User standing ruling 2026-11-26 night, recommendations adopted: wait for T4.28's commit, then Q1 Hertz-only contact noise as a fixed fraction of the pulse (Innexus bit-identical); Q2 wash at strike level for every exciter; Q3 C-amp for NoiseBurst, leftovers to T5.14; Q4 click L(v) from the body's energy over the strike-norm window; Q5 auto-release threshold scaled by hit level; Q6 Clap peak on the 8-hit mean, else 95th-percentile strike norm for noise exciters; Q7 diagnose String in the relaunch. |
+| T4.40 | Raised by the run, 2026-11-27: done, but the MARGIN rule's dB clause (0.5 dB on a 0.5 dB bar) cannot be met; 5 pool and 7 lone readings are THIN; 909 38 keeps a systematic -0.3..-0.8 dB residue from the 8 probe draws. | - | User standing ruling 2026-11-26 night, recommendation adopted: accept 8 probe draws (32 would cost ~4x the resonance pass); THIN readings listed; the margin goes to T8.7. |
 | T4.36 | Raised by the run, 2026-11-26: a state carries no sample rate; the migrated trim measured at 48 kHz misses the old level at 44.1 kHz (94 of 640 pads > 0.5 dB, worst 3.10 dB) and 96 kHz (112 pads, worst 4.03 dB). Also: trim range -24..+24 dB instead of 0..+24. | - | (B) (2026-11-26): measure the migrated trim at the host rate in Processor::setState and send it to the controller. Range -24..+24 dB kept. Third stop (2026-11-26): Latin Perc 22 = World Metal 21 needs +24.86 dB at 96 kHz (0.86 dB short when clamped); ruled: range -30..+30 dB (neutral norm stays 0.5, kit bytes unchanged). |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
 | T4.5 | Mode Stretch 1.0 was left non-neutral on Plate, Shell, Bell and NoiseBody by a user-approved decision in the 2026-06 audit. Change it? | None: ask. | (a) yes, (b) keep Membrane's `material * 0.3` baseline, (c) accept that below 1.0 does nothing on the four bodies (T5.3 gives Membrane's lower half its meaning) (2026-11-25). The plan's default; no stop before step 2. |
@@ -5458,6 +5459,17 @@ hit on a fresh pool EFX 40 +2.00 / +1.33, EFX 52 -0.59 / -1.43, EFX 55 -0.33 / -
 3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy, kit table.
 4. **Acceptance.** The pool case green with margin; T3.4's lone-voice case stays green; kit table to the phase-end
    review.
+
+**Ruling (user standing ruling 2026-11-26 night: recommendation adopted, 2026-11-27; evidence f:/tmp/membrum-fix/T4.40/):**
+the make-up is the power-mean ratio over 8 probe draws (DrumVoice::resonanceMakeup / resonancePass(draw)); the new
+pool case and T3.4's lone-voice case read the 32-hit power mean (the 8-hit mean moves 0.3-1.8 dB between disjoint sets
+against the 0.5 dB bar); 909 38 v100 is recorded, not gated (T3.4 Q-b). The MARGIN rule's dB clause cannot be met on a
+0.5 dB bar: THIN (reading / spread) pool EFX 40 v100 -0.12 / 0.40, v127 +0.37 / 0.16, EFX 52 v127 -0.33 / 0.23, EFX 58
+v100 -0.17 / 0.22, 909 38 v127 -0.31 / 0.79; lone EFX 40 -0.13 / 0.45 and +0.27 / 0.48, EFX 58 +0.26 / 0.51 and
++0.08 / 0.39, EFX 62 -0.08 / 0.33 and -0.01 / 0.41, 909 38 v127 -0.42 / 0.40. 909 38 keeps a systematic -0.3..-0.8 dB
+residue (8 draws estimate its make-up within 0.3-0.6 dB). Accepted with 8 draws; the margin goes to T8.7. Cost:
+prepare 7989 ms for 20 kits run alone (Experimental FX 1551 ms); the [long] MB-280 shard 618 s in the full gate
+(T3.4: 303 s for the case), near the 600 s tool cap: give that case its own shard.
 
 ### T4.41 — The Feedback loop keeps its sustain when Membrane modes sit at the 700 Hz floor
 

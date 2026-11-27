@@ -222,3 +222,73 @@ TEST_CASE("VoicePool supplies each resonant pad's tone-shaper resonance make-up"
         }
     }
 }
+
+// Fix plan T4.40 (follow-up of MB-262, T3.4's fifth ruling, option (b)): the
+// resonance make-up must hold for the hits a VoicePool plays, each with its
+// own noise seed and its own Mode Inject phases, not only for the one probe
+// strike it was measured on. Measured on the power mean of the strike peak
+// over the pad's hits 0-31 (hit replay, VoicePool::setPadHitCountForTest;
+// 0.5 s apart, the peak of each hit's first 300 ms) against the same hits on
+// a pool whose pad plays at resonance 0, within 0.5 dB. The plan's 8-hit
+// mean moves 0.3-0.7 dB between disjoint hit sets against the 0.5 dB bar, so
+// the MARGIN rule takes 32 hits (0.1-0.4 dB between disjoint sets; 0.8 dB on
+// 909 Drum Machine 38). As in "Tone-shaper resonance adds no peak above the
+// Butterworth response on the strike" (T3.4's second ruling, Q-b), the bar
+// applies at the velocity the strike gain is probed at: 1.0, or the note's
+// own velocity for an FMImpulse pad; 909 Drum Machine 38 (NoiseBurst) at
+// velocity 100 is recorded, not gated. Before T4.40 the make-up came from
+// one probe strike and these means read -1.25 to +0.49 dB on the
+// Experimental FX pads and +2.4 / +2.7 dB on 909 Drum Machine 38.
+TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the hits a pool plays",
+          "[voice_pool][gain_staging]")
+{
+    constexpr std::array<PadRef, 6> kPads{{
+        {17, 40}, {17, 52}, {17, 55}, {17, 58}, {17, 62}, {6, 38},
+    }};
+    constexpr std::array<float, 2> kVelocities{100.0f / 127.0f, 1.0f};
+    constexpr int kMeanHits = 32;
+
+    for (const auto& ref : kPads)
+    {
+        const TestRig::FactoryKit factory = TestRig::loadFactoryKit(ref.kitIndex);
+        REQUIRE(factory.ok);
+        const State::KitSnapshot& kit = factory.snap;
+        const int pad = ref.note - 36;
+
+        for (const float velocity : kVelocities)
+        {
+            auto asIs = std::make_unique<VoicePool>();
+            auto res0 = std::make_unique<VoicePool>();
+            installPad(*asIs, kit, pad);
+            installPad(*res0, kit, pad);
+            REQUIRE(asIs->padConfig(pad).tsFilterResonance > 0.0f);
+            res0->padConfigMut(pad).tsFilterResonance = 0.0f;
+            asIs->prepare(kSampleRate, kBlock);
+            res0->prepare(kSampleRate, kBlock);
+
+            double powerAsIs = 0.0;
+            double powerRes0 = 0.0;
+            for (int hit = 0; hit < kMeanHits; ++hit)
+            {
+                asIs->setPadHitCountForTest(pad, static_cast<std::uint32_t>(hit));
+                res0->setPadHitCountForTest(pad, static_cast<std::uint32_t>(hit));
+                asIs->noteOn(ref.note, velocity);
+                res0->noteOn(ref.note, velocity);
+                const double a = render(*asIs, 0.5f, 0.3f);
+                const double b = render(*res0, 0.5f, 0.3f);
+                powerAsIs += a * a;
+                powerRes0 += b * b;
+            }
+            REQUIRE(powerRes0 > 0.0);
+            const double dRes = 10.0 * std::log10(powerAsIs / powerRes0);
+            INFO(factory.name << " note " << int(ref.note) << " vel " << velocity * 127.0f
+                              << ": " << kMeanHits << "-hit power-mean dRes " << dRes << " dB");
+            const bool probedAtThisVelocity = velocity >= 1.0f
+                || asIs->padConfig(pad).exciterType == ExciterType::FMImpulse;
+            if (probedAtThisVelocity)
+                CHECK(std::abs(dRes) <= 0.5);
+            else
+                SUCCEED("recorded, not gated");
+        }
+    }
+}

@@ -495,12 +495,24 @@ TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on 
     constexpr int    kBlockN  = 256;
     constexpr int    kRenderN = 14400;  // 300 ms
 
+    // Fix plan T4.40: the make-up is measured on the power mean of the
+    // probe's kStrikeProbeSeeds strikes, each with its own noise seed and
+    // Mode Inject phases, so one hit reads inside the hit-to-hit spread (the
+    // single hit voice 0 plays read -3.09 dB on 909 Drum Machine 38 at
+    // velocity 127, +0.99 dB on Experimental FX Kit 58). As the pool case
+    // "Resonant pads: the resonance make-up holds on the power mean of the
+    // hits a pool plays" does, the case reads the power mean of the strike
+    // peak over kLoneHits hits: hit h on a fresh voice with voice id h (its
+    // own noise seed and Mode Inject phases), the same hits for every config.
+    constexpr int kLoneHits = 32;
+
     // Peak of a 300 ms hit on a fresh voice; the strike probe runs inside
     // noteOn (a DrumVoice on its own measures its own gain), so noteOn must
     // not allocate.
-    const auto strikePeak = [&](const Membrum::PadConfig& cfg, float velocity) {
+    const auto strikePeak = [&](const Membrum::PadConfig& cfg, float velocity,
+                                std::uint32_t voiceId) {
         auto voice = std::make_unique<Membrum::DrumVoice>();
-        voice->prepare(kSr, 0u);
+        voice->prepare(kSr, voiceId);
         Membrum::applyPadConfigToVoice(*voice, cfg);
         {
             TestHelpers::AllocationScope scope;
@@ -520,9 +532,17 @@ TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on 
         }
         return peak;
     };
-    const auto db = [](float a, float b) {
-        return 20.0 * std::log10(static_cast<double>(a) / static_cast<double>(b));
+    // Power mean of the strike peak over the kLoneHits hits.
+    const auto strikePower = [&](const Membrum::PadConfig& cfg, float velocity) {
+        double sum = 0.0;
+        for (int h = 0; h < kLoneHits; ++h)
+        {
+            const double p = strikePeak(cfg, velocity, static_cast<std::uint32_t>(h));
+            sum += p * p;
+        }
+        return sum / static_cast<double>(kLoneHits);
     };
+    const auto db = [](double a, double b) { return 10.0 * std::log10(a / b); };
 
     for (const auto& ref : kPads)
     {
@@ -545,17 +565,18 @@ TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on 
 
         for (const float velocity : kVelocities)
         {
-            const float peakAsIs   = strikePeak(asIs, velocity);
-            const float peakRes0   = strikePeak(res0, velocity);
-            const float peakBypass = strikePeak(bypass, velocity);
-            REQUIRE(peakRes0 > 0.0f);
-            REQUIRE(peakBypass > 0.0f);
-            const double dRes    = db(peakAsIs, peakRes0);
-            const double dFilter = db(peakAsIs, peakBypass);
+            const double powerAsIs   = strikePower(asIs, velocity);
+            const double powerRes0   = strikePower(res0, velocity);
+            const double powerBypass = strikePower(bypass, velocity);
+            REQUIRE(powerRes0 > 0.0);
+            REQUIRE(powerBypass > 0.0);
+            const double dRes    = db(powerAsIs, powerRes0);
+            const double dFilter = db(powerAsIs, powerBypass);
             INFO(kitName << " " << ref.note << " vel " << velocity * 127.0f << " resonance "
-                         << asIs.tsFilterResonance << ": as-is " << db(peakAsIs, 1.0f)
-                         << " dBFS, resonance 0 " << db(peakRes0, 1.0f) << " dBFS, dRes " << dRes
-                         << " dB, dFilter " << dFilter << " dB (recorded, not gated)");
+                         << asIs.tsFilterResonance << ", power mean of " << kLoneHits
+                         << " hits: as-is " << db(powerAsIs, 1.0) << " dBFS, resonance 0 "
+                         << db(powerRes0, 1.0) << " dBFS, dRes " << dRes << " dB, dFilter "
+                         << dFilter << " dB (recorded, not gated)");
             // The strike gain is normalised at the velocity it is probed at:
             // 1.0 for every exciter, the note's own velocity for FMImpulse
             // (T1.18). A NoiseBurst pad's burst and click change spectrum with
