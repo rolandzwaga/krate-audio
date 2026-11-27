@@ -314,6 +314,70 @@ TEST_CASE("Sustained bow: a Friction pad released at 1 s falls silent by its ret
     }
 }
 
+namespace {
+
+// Held-bow process() calls after which the force first answers a step in the
+// body velocity it is fed, at `sampleRate`: two identical exciters (same
+// pressure, velocity and rosin-noise seed) bow in their held stage on a
+// constant velocity, then one is fed 0.01 more from call 0 on; the first call
+// whose outputs differ is the answer.
+int heldBowAnswerCalls(double sampleRate)
+{
+    auto a = std::make_unique<Membrum::FrictionExciter>();
+    auto b = std::make_unique<Membrum::FrictionExciter>();
+    for (auto* e : {a.get(), b.get()})
+    {
+        e->prepare(sampleRate, 0u);
+        e->setPressure(0.5f);
+        e->setHitSeed(3u);
+        e->trigger(0.8f);
+        e->holdBow();
+    }
+    constexpr float kFeed = 0.02f;
+    while (!a->isHolding())
+    {
+        (void)a->process(0.0f);
+        (void)b->process(0.0f);
+    }
+    // Past the held stage's 20 ms fade-in.
+    for (long i = 0; i < std::lround(0.05 * sampleRate); ++i)
+    {
+        (void)a->process(kFeed);
+        (void)b->process(kFeed);
+    }
+    for (int k = 0; k < 64; ++k)
+        if (a->process(kFeed + 0.01f) != b->process(kFeed))
+            return k;
+    return -1;
+}
+
+} // namespace
+
+TEST_CASE("Sustained bow: the held bow's loop delay is the same in seconds at every sample rate",
+          "[exciter][friction][sustain][sample_rate][t6_11]")
+{
+    // The bow reads the body's velocity of the previous sample (DrumVoice
+    // feeds process() the bowed-mode taps after the last body sample), so the
+    // loop closes one sample plus the bow's answer calls late. At 48 kHz
+    // that is one sample, 20.8 us; the stick-slip limit cycle depends on it
+    // (the slip's phase against a mode at f is 2 pi f x delay), so it is held
+    // to that time at every rate: within half a sample, and never under the
+    // one sample a 44.1 kHz render needs. Before the fix a 96 kHz render
+    // closed it in 10.4 us and Glass Bell Garden 61's held tone sat 2.5-3.9 dB
+    // under 48 kHz's above 500 Hz (T4.39's rate sweep, over-floor 1.06 dB).
+    constexpr double kRefDelayS = 1.0 / 48000.0;
+    for (const double sr : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0})
+    {
+        const int calls = heldBowAnswerCalls(sr);
+        const double delayS = static_cast<double>(calls + 1) / sr;
+        INFO(sr << " Hz: the bow answers a body-velocity step after " << calls << " call(s); loop delay "
+                << delayS * 1.0e6 << " us against " << kRefDelayS * 1.0e6 << " us (bar: half a sample, "
+                << 0.5e6 / sr << " us)");
+        REQUIRE(calls >= 0);
+        CHECK(std::abs(delayS - kRefDelayS) <= 0.5 / sr);
+    }
+}
+
 // ------------------------------------------------------------------------------
 // Mode Inject
 // ------------------------------------------------------------------------------

@@ -56,6 +56,7 @@
 #include <krate/dsp/processors/bow_exciter.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <numbers>
@@ -91,6 +92,9 @@ struct FrictionExciter
         holdReleaseStep_ = 1.0f / std::max(1.0f, kHoldReleaseMs * 0.001f * sr);
         dcCoeff_ = std::exp(-2.0f * std::numbers::pi_v<float> * kHoldDcBlockHz / sr);
         bodyMsCoeff_ = 1.0f - std::exp(-1.0f / std::max(1.0f, kHeldLevelMs * 0.001f * sr));
+        // T6.11 follow-up: the held loop's delay in seconds (processHeld).
+        loopDelayExtra_ = std::clamp(
+            static_cast<int>(std::lround(sampleRate / kHeldLoopRefRate)) - 1, 0, kLoopDelayHistory - 1);
         reset();
     }
 
@@ -324,6 +328,12 @@ private:
     static constexpr float kHoldFadeInMs    = 20.0f;
     static constexpr float kHoldReleaseMs   = 5.0f;
     static constexpr float kHoldDcBlockHz   = 10.0f;
+    //   kHeldLoopRefRate: the rate whose one-sample loop delay (20.8 us) the
+    //     held loop keeps at every rate (processHeld, T6.11 follow-up).
+    //   kLoopDelayHistory: the body-velocity history of that delay (a power
+    //     of 2; 16 samples cover rates up to 768 kHz).
+    static constexpr double kHeldLoopRefRate = 48000.0;
+    static constexpr int    kLoopDelayHistory = 16;
 
     void clearHold() noexcept
     {
@@ -335,6 +345,8 @@ private:
         dcY1_          = 0.0f;
         bodyMs_        = 0.0f;
         bodyOut_       = 0.0f;
+        velocityHistory_.fill(0.0f);
+        historyPos_    = 0;
     }
 
     void startHold() noexcept
@@ -390,6 +402,24 @@ private:
     /// One sample of the held stage: stick-slip against `bodyVelocity`.
     [[nodiscard]] float processHeld(float bodyVelocity) noexcept
     {
+        // Loop delay in seconds (T6.11 follow-up): the caller feeds the body's
+        // velocity of the previous sample, so the loop closes one sample late,
+        // 20.8 us at 48 kHz but 10.4 us at 96 kHz. The stick-slip limit cycle
+        // depends on it (the slip's phase against a mode at f is 2 pi f x the
+        // delay): at 96 kHz Glass Bell Garden 61's held tone sat 2.5-3.9 dB
+        // under 48 kHz's above 500 Hz (T4.39's rate sweep: band distance
+        // 1.27 dB, 1.06 dB over its 48 kHz floor). The bow reads the velocity
+        // round(fs / 48 kHz) - 1 samples further back, so the loop closes in
+        // round(fs / 48 kHz) samples: 20.8 us at 48 / 96 / 192 kHz, 22.7 us
+        // at 44.1 / 88.2 / 176.4 kHz (one sample is the least). At 44.1 and
+        // 48 kHz nothing is delayed (a branch: the render is unchanged).
+        if (loopDelayExtra_ > 0)
+        {
+            constexpr unsigned kMask = kLoopDelayHistory - 1;
+            velocityHistory_[historyPos_ & kMask] = bodyVelocity;
+            bodyVelocity = velocityHistory_[(historyPos_ - static_cast<unsigned>(loopDelayExtra_)) & kMask];
+            ++historyPos_;
+        }
         const float v = bodyVelocity * (1.0f / kHeldVelocityRef);
         // Level: BowExciter's energy control (FR-010) attenuates the force by
         // 1 / (1 + 2 (r - 1)) once its energy reading r = E / target exceeds 1.
@@ -465,6 +495,9 @@ private:
     float  bodyOut_            = 0.0f;   // setBodyOutput()
     float  bodyMs_             = 0.0f;   // body-output mean square (kHeldLevelMs)
     float  bodyMsCoeff_        = 0.0f;
+    int    loopDelayExtra_     = 0;      // round(fs / kHeldLoopRefRate) - 1 (prepare)
+    std::array<float, kLoopDelayHistory> velocityHistory_{};  // processHeld's loop delay
+    unsigned historyPos_       = 0;
 };
 
 } // namespace Membrum
