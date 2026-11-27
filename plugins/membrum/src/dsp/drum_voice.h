@@ -49,6 +49,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <numbers>
@@ -316,8 +317,13 @@ public:
     /// input of the exciter type's reference strike on this body: a
     /// StrikeNormTable measurement of an FMImpulse pad's 127 velocity steps
     /// then probes the reference strike once, not 127 times. prepare()
-    /// forgets both.
-    void invalidateStrikeNormCache() noexcept { strikeNormKey_ = StrikeNormKey{}; }
+    /// forgets both. T4.29: the shell's real-drive cap is forgotten with the
+    /// strike-norm gain.
+    void invalidateStrikeNormCache() noexcept
+    {
+        strikeNormKey_ = StrikeNormKey{};
+        shellCapKey_   = ShellCapKey{};
+    }
 
 private:
     void prepareComponents(double sampleRate, std::uint32_t voiceId) noexcept
@@ -963,6 +969,49 @@ public:
             toneShaper_.setResonanceMakeup(usedResonanceMakeup_);
         }
 
+        // Phase 8D: configure the secondary bank for this note. Only spin it
+        // up when secondaryEnabled_ >= 0.5 AND couplingStrength_ > 0 so the
+        // default (disabled) path does zero extra work. We ALWAYS reset
+        // the secondary bank here regardless of whether 8D is enabled,
+        // because if the previous voice on this slot had 8D enabled and
+        // the current voice doesn't, the disabled path won't process the
+        // bank but its integrator state (residual sin/cos at the previous
+        // shell's modal frequencies) is still alive in memory. Without
+        // a reset that residual energy can be exposed if 8D ever toggles
+        // back on, and on some configurations it can colour subsequent
+        // hits via the body bank that the new voice happens to share.
+        // Fix plan T4.29: configured before the note's exciter, noise and
+        // click layers trigger, because the shell's real-drive probe strikes
+        // them (shellRealDriveCap); nothing in between touches the shell.
+        secondaryBank_.reset();
+        secondaryLastOutput_ = 0.0f;
+        effectiveCoupling_   = 0.0f;
+        usedShellGain_       = 1.0f;
+        if (secondaryEnabled_ >= 0.5f && couplingStrength_ > 0.0f)
+        {
+            configureSecondaryBank();
+            // Now that the shell modes are set for this note, apply the same
+            // measured-strike normalisation as the body (audit N-1): the shell
+            // is a modal bank too, so its resonant-strike peak likewise exceeds
+            // the Sum|a_k| impulse bound. In the plugin the gain comes from
+            // VoicePool's per-pad StrikeNormTable (measured off the audio
+            // path); a DrumVoice used on its own measures it here.
+            // Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): the
+            // raised-cosine proxy is capped by the shell's peak under the
+            // drive it really gets, the probe strike's normalised body output
+            // (per configuration, before the level factor and Body Trim) x
+            // coupling, so only a shell that overshoots kBodyHeadroom there
+            // gets quieter.
+            const float sg = gainsSupplied_
+                ? suppliedShellGain_
+                : std::min(measuredStrikeOutputGain(secondaryBank_),
+                           shellRealDriveCap(velocity, seedPitch ? initialPitchHz : 0.0f));
+            secondaryBank_.setOutputGain(sg);
+            secondaryBank_.setOutputSoftClipThreshold(0.0f);
+            usedShellGain_ = sg;
+            effectiveCoupling_ = effectiveCouplingStrength();
+        }
+
         // UnnaturalZone: set Mode Inject fundamental (per-voice f0) and
         // randomize phases by calling trigger(). NonlinearCoupling picks up
         // velocity for its cross-modal strength.
@@ -1023,39 +1072,6 @@ public:
         {
             clickDirectGain_ = measuredStrikeLevel / std::max(velocity, 1.0e-3f)
                 * std::sqrt(clickLayer_.burstMs(1.0f) / clickLayer_.burstMs(velocity));
-        }
-
-        // Phase 8D: configure the secondary bank for this note. Only spin it
-        // up when secondaryEnabled_ >= 0.5 AND couplingStrength_ > 0 so the
-        // default (disabled) path does zero extra work. We ALWAYS reset
-        // the secondary bank here regardless of whether 8D is enabled,
-        // because if the previous voice on this slot had 8D enabled and
-        // the current voice doesn't, the disabled path won't process the
-        // bank but its integrator state (residual sin/cos at the previous
-        // shell's modal frequencies) is still alive in memory. Without
-        // a reset that residual energy can be exposed if 8D ever toggles
-        // back on, and on some configurations it can colour subsequent
-        // hits via the body bank that the new voice happens to share.
-        secondaryBank_.reset();
-        secondaryLastOutput_ = 0.0f;
-        effectiveCoupling_   = 0.0f;
-        usedShellGain_       = 1.0f;
-        if (secondaryEnabled_ >= 0.5f && couplingStrength_ > 0.0f)
-        {
-            configureSecondaryBank();
-            // Now that the shell modes are set for this note, apply the same
-            // measured-strike normalisation as the body (audit N-1): the shell
-            // is a modal bank too, so its resonant-strike peak likewise exceeds
-            // the Sum|a_k| impulse bound. In the plugin the gain comes from
-            // VoicePool's per-pad StrikeNormTable (measured off the audio
-            // path); a DrumVoice used on its own measures it here, uncached.
-            const float sg = gainsSupplied_
-                ? suppliedShellGain_
-                : measuredStrikeOutputGain(secondaryBank_);
-            secondaryBank_.setOutputGain(sg);
-            secondaryBank_.setOutputSoftClipThreshold(0.0f);
-            usedShellGain_ = sg;
-            effectiveCoupling_ = effectiveCouplingStrength();
         }
 
         // Phase 8E / fix plan T4.14: tension modulation depth. The quasistatic
@@ -2744,6 +2760,141 @@ private:
         return kBodyHeadroom * probeVelocity / peak;
     }
 
+    // Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): the largest
+    // secondary-shell gain at which the shell, driven as process() drives it
+    // (the body's output x coupling, feedforward), peaks at kBodyHeadroom x
+    // probeVelocity: kBodyHeadroom x probeVelocity / peak, peak the shell's
+    // peak at unit output gain under the probe strike (the body probe's
+    // exciter and click, its fixed probe seeds and strike count, the probe
+    // velocity of measuredStrikeOutputGain) through the body at its
+    // per-configuration normalised gain: the gain that strikes this body at
+    // kBodyHeadroom x probeVelocity, before T4.25's level factor and Body
+    // Trim, which scale body and shell alike (as they did with the proxy
+    // alone, so T4.36's Body Trim migration still restores a saved kit's
+    // level). The raised-cosine proxy (measuredStrikeOutputGain on the
+    // shell bank) drives the shell with a 2 ms pulse, but the body rings for
+    // its whole decay: a shell mode near a head mode rang far past the budget
+    // (78 of 151 factory shell pads gained > 1 dB of peak through the shell;
+    // Latin Perc 55 +3.27 dBTP with the shell, -5.25 without). The window runs
+    // at least the body probe's 100 ms, then stops once no new maximum has
+    // appeared for kProbeQuietSec, at the latest after kShellProbeMaxSec: a
+    // shell driven at a slowly decaying head mode rings up for longer than
+    // the body itself (two resonances at decay rates a < b peak at
+    // ln(b / a) / (b - a): 134 ms for 1 and 25 s^-1, the shell's b1 floor).
+    // Cached on the body's strike-norm key, the body gain and the shell's
+    // inputs. Leaves the banks reset at their output gains, the exciter and
+    // click layer reset, the note's seed applied and a String body restruck
+    // at `noteVelocity` (as probeStringStrikePeak does). Allocation-free.
+    // Returns a value no shell gain reaches when the drive is silent.
+    static constexpr float kShellProbeMaxSec = 0.300f;
+    [[nodiscard]] float shellRealDriveCap(float noteVelocity, float startPitchHz) noexcept
+    {
+        // usedBodyGain_ = the per-configuration gain x the cached level factor
+        // (1 for the String, the reference voice and the test bypass).
+        const float configBodyGain = (levelFactorBypassed_ || strikeNormLevelFactor_ <= 0.0f)
+            ? usedBodyGain_
+            : usedBodyGain_ / strikeNormLevelFactor_;
+        const ShellCapKey key{.body = strikeNormKey_, .bodyGain = configBodyGain,
+                              .size = secondarySize_, .material = secondaryMaterial_,
+                              .coupling = couplingStrength_};
+        if (key == shellCapKey_)
+            return shellCap_;
+
+        const ExciterType exciter = exciterBank_.getPendingType();
+        const bool followsVelocity = strikeNormFollowsVelocity(exciter);
+        const float probeVelocity = followsVelocity
+            ? static_cast<float>(strikeNormVelocityStep(noteVelocity)) / 127.0f
+            : 1.0f;
+        const bool isString = bodyBank_.getCurrentType() == BodyModelType::String;
+        auto& bank = bodyBank_.getSharedBank();
+        StringBody& string = bodyBank_.getStringBody();
+        const auto strikeString = [this, &string, &bank, startPitchHz](float v) noexcept {
+            string.string_.silence();
+            string.setNoteVelocity(v);
+            string.setNoteOnPitch(startPitchHz);
+            string.configureForNoteOn(bank, params_, 0.0f);
+        };
+
+        const float sr = static_cast<float>(sampleRate_);
+        const int minLen   = std::max(1, static_cast<int>(kProbeMinExcitedSec * sr));
+        const int quietLen = std::max(1, static_cast<int>(kProbeQuietSec * sr));
+        const int maxLen   = std::max(minLen, static_cast<int>(kShellProbeMaxSec * sr));
+        const float drive  = configBodyGain * effectiveCouplingStrength();
+
+        const float prevBankGain = bank.getOutputGain();
+        const float prevBankClip = bank.getOutputSoftClipThreshold();
+        if (isString)
+        {
+            string.setOutputGain(1.0f);
+        }
+        else
+        {
+            bank.setOutputGain(1.0f);
+            bank.setOutputSoftClipThreshold(0.0f);
+            bank.prepareBlockSmoothing();
+        }
+        secondaryBank_.setOutputGain(1.0f);
+        secondaryBank_.setOutputSoftClipThreshold(0.0f);
+        secondaryBank_.prepareBlockSmoothing();
+
+        const int strikes = strikeProbeCount(exciter, isString ? kStringProbeStrikes : 1);
+        float peakSum = 0.0f;
+        for (int k = 0; k < strikes; ++k)
+        {
+            applyHitSeed(strikeProbeSeed(k));
+            if (isString)
+                strikeString(probeVelocity);
+            exciterBank_.reset();
+            exciterBank_.trigger(probeVelocity);
+            clickLayer_.configure(clickLayerParams_);
+            clickLayer_.trigger(probeVelocity);
+
+            float peak = 0.0f;
+            int lastMaxIndex = 0;
+            for (int i = 0; i < maxLen; ++i)
+            {
+                if (i >= minLen && i - lastMaxIndex >= quietLen)
+                    break;
+                const float clickSample =
+                    clickLayer_.processSample() * clickLayer_.standaloneGain();
+                // Open loop for the Feedback exciter, as in the body probe.
+                const float exc = exciterBank_.process(0.0f) + clickSample * 0.5f;
+                const float body = isString ? string.processSample(bank, exc)
+                                            : bank.processSampleNoSmooth(exc);
+                const float a = std::abs(secondaryBank_.processSampleNoSmooth(body * drive));
+                if (a > peak) {
+                    peak = a;
+                    lastMaxIndex = i;
+                }
+            }
+            peakSum += peak;
+            if (!isString)
+                bank.reset();  // clear this strike's ring, keep configured modes
+            secondaryBank_.reset();
+        }
+
+        // Leave the live components clean; noteOn() re-triggers them below.
+        exciterBank_.reset();
+        clickLayer_.reset();
+        applyHitSeed(currentHitSeed_);
+        if (isString)
+        {
+            string.setOutputGain(usedBodyGain_ * bodyTrimGain_);
+            strikeString(noteVelocity);
+        }
+        else
+        {
+            bank.setOutputGain(prevBankGain);
+            bank.setOutputSoftClipThreshold(prevBankClip);
+        }
+
+        const float peak = peakSum / static_cast<float>(strikes);
+        shellCap_ = (peak > 1.0e-9f) ? kBodyHeadroom * probeVelocity / peak
+                                     : std::numeric_limits<float>::max();
+        shellCapKey_ = key;
+        return shellCap_;
+    }
+
     // Phase 8D: configure the secondary bank's modes from the per-pad
     // secondarySize + secondaryMaterial. Uses a small shell-style mode
     // set (24 partials, free-free beam ratios, shell damping) placed
@@ -3380,6 +3531,16 @@ private:
     };
     StrikeNormKey strikeNormKey_{};
     float         strikeNormGain_ = 1.0f;
+    // T4.29 (MB-277): the shell's real-drive cap (shellRealDriveCap) and its
+    // key: the body's strike-norm key, the body gain the probe drove the
+    // shell with, and the shell's own inputs.
+    struct ShellCapKey {
+        StrikeNormKey body{};
+        float bodyGain = 0.0f, size = 0.0f, material = 0.0f, coupling = 0.0f;
+        [[nodiscard]] bool operator==(const ShellCapKey&) const = default;
+    };
+    ShellCapKey shellCapKey_{};
+    float       shellCap_ = 1.0f;
     // T4.25 (MB-218): each modal body's reference scale per exciter type,
     // kBodyHeadroom / refPeak at the reference configuration, for the
     // prepared sample rate (sharedReferenceGains); whether this voice IS the

@@ -649,6 +649,38 @@ const std::vector<DenseNoiseCloudPads> kDenseNoiseCloudPads = {
     {"Trap Modern",         {6, 10, 13, 15}},         // closed / open hat, crash 1, crash 2
 };
 
+// Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): one pad alone must
+// leave the main bus's -1 dBTP limiter idle. After the engine's shell cap, these
+// pads still read above -1.5 dBTP (worst 4x true peak of hits 0-31 at velocity
+// 127, pan applied, "No <category> factory pad reaches the bus limiter on a
+// velocity-127 hit"), so their Level comes down by the dB given, to about
+// -1.6 dBTP. Level is a linear gain after the tone shaper, so it moves the
+// pad's level, not its timbre. main() refuses an entry on a disabled pad.
+struct LimiterHeadroomTrim {
+    const char* kit;
+    int         pad;
+    double      levelDb;
+};
+const std::vector<LimiterHeadroomTrim> kLimiterHeadroomTrims = {
+    {"Acoustic Studio Kit", 2, -1.2},   {"Acoustic Studio Kit", 5, -3.1},
+    {"Acoustic Studio Kit", 7, -1.3},   {"Acoustic Studio Kit", 15, -0.7},
+    {"Acoustic Studio Kit", 17, -0.6},  {"Jazz Brushes", 5, -1.4},
+    {"Jazz Brushes", 17, -1.1},         {"Rock Big Room", 5, -2.9},
+    {"Rock Big Room", 7, -2.3},         {"Rock Big Room", 9, -0.9},
+    {"Rock Big Room", 17, -0.5},        {"Rock Big Room", 20, -0.8},
+    {"Vintage Wood", 5, -1.1},          {"Vintage Wood", 15, -0.7},
+    {"Orchestral", 1, -0.6},            {"Orchestral", 2, -3.0},
+    {"Orchestral", 15, -0.7},           {"909 Drum Machine", 8, -0.4},
+    {"909 Drum Machine", 10, -0.7},     {"LinnDrum CR-78", 0, -1.2},
+    {"Hand Drums", 12, -1.2},           {"Latin Perc", 5, -0.2},
+    {"Latin Perc", 19, -0.7},           {"Tabla", 21, -1.2},
+    {"World Metal", 28, -1.7},          {"Cajon and Frames", 8, -0.5},
+    {"Experimental FX Kit", 6, -1.5},   {"Experimental FX Kit", 8, -0.9},
+    {"Experimental FX Kit", 10, -2.5},  {"Glass Bell Garden", 27, -1.0},
+    {"Glass Bell Garden", 28, -0.5},    {"Glass Bell Garden", 30, -1.1},
+    {"Glass Bell Garden", 31, -2.4},    {"Ghost Bones", 15, -0.2},
+};
+
 int main(int argc, char* argv[]) {
     std::filesystem::path outputBase = "plugins/membrum/resources/presets/Kit Presets";
     if (argc > 1)
@@ -715,6 +747,19 @@ int main(int argc, char* argv[]) {
                 }
                 pad.noiseCloud = 1.0;
             }
+        }
+
+        // Fix plan T4.29: the limiter-headroom Level trims.
+        for (const auto& trim : kLimiterHeadroomTrims) {
+            if (kit.name != trim.kit)
+                continue;
+            auto& pad = pads[static_cast<std::size_t>(trim.pad)];
+            if (pad.enabled < 0.5) {
+                std::cout << "  LIMITER TRIM: " << kit.name << " pad " << trim.pad
+                          << " is disabled\n";
+                return 1;
+            }
+            pad.level *= std::pow(10.0, trim.levelDb / 20.0);
         }
 
         // Fix plan T1.22: store base values that play these fields at the

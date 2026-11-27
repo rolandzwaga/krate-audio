@@ -110,6 +110,8 @@ add_executable(membrum_tests
     unit/voice_pool/test_voice_pool_allocator_lifecycle.cpp
     unit/voice_pool/test_auto_release_block_size.cpp
     unit/voice_pool/test_resonant_filter_headroom.cpp
+    # Fix plan T4.29 (MB-277): no factory pad reaches the bus limiter alone
+    unit/voice_pool/test_factory_pad_limiter_headroom.cpp
     # Fix plan T2.23 (MB-025): per-hit noise seeding policy
     unit/voice_pool/test_noise_seeding.cpp
     unit/processor/test_filter_slot_history.cpp

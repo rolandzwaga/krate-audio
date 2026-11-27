@@ -218,12 +218,53 @@ constexpr std::array<RuledEdit, 5> kRuledEdits{{
     {"Drone and Sustain", 12, 42, 0.28f},
 }};
 
+// Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): the Level (slot 4)
+// trims that keep a pad's single velocity-127 hit under the bus limiter
+// (kLimiterHeadroomTrims in tools/membrum_preset_generator.cpp). Each listed pad
+// plays the fixture's Level x 10^(dB / 20).
+struct LevelTrim
+{
+    const char* kit;
+    int pad;
+    double levelDb;
+};
+
+constexpr std::size_t kLevelSlot = 4;
+constexpr std::array<LevelTrim, 34> kLevelTrims{{
+    {"Acoustic Studio Kit", 2, -1.2},  {"Acoustic Studio Kit", 5, -3.1},
+    {"Acoustic Studio Kit", 7, -1.3},  {"Acoustic Studio Kit", 15, -0.7},
+    {"Acoustic Studio Kit", 17, -0.6}, {"Jazz Brushes", 5, -1.4},
+    {"Jazz Brushes", 17, -1.1},        {"Rock Big Room", 5, -2.9},
+    {"Rock Big Room", 7, -2.3},        {"Rock Big Room", 9, -0.9},
+    {"Rock Big Room", 17, -0.5},       {"Rock Big Room", 20, -0.8},
+    {"Vintage Wood", 5, -1.1},         {"Vintage Wood", 15, -0.7},
+    {"Orchestral", 1, -0.6},           {"Orchestral", 2, -3.0},
+    {"Orchestral", 15, -0.7},          {"909 Drum Machine", 8, -0.4},
+    {"909 Drum Machine", 10, -0.7},    {"LinnDrum CR-78", 0, -1.2},
+    {"Hand Drums", 12, -1.2},          {"Latin Perc", 5, -0.2},
+    {"Latin Perc", 19, -0.7},          {"Tabla", 21, -1.2},
+    {"World Metal", 28, -1.7},         {"Cajon and Frames", 8, -0.5},
+    {"Experimental FX Kit", 6, -1.5},  {"Experimental FX Kit", 8, -0.9},
+    {"Experimental FX Kit", 10, -2.5}, {"Glass Bell Garden", 27, -1.0},
+    {"Glass Bell Garden", 28, -0.5},   {"Glass Bell Garden", 30, -1.1},
+    {"Glass Bell Garden", 31, -2.4},   {"Ghost Bones", 15, -0.2},
+}};
+
 float fixtureOrRuled(const char* kit, int pad, std::size_t slot, float fixture)
 {
     for (const auto& e : kRuledEdits)
     {
         if (std::string(e.kit) == kit && e.pad == pad && e.slot == slot)
             return e.value;
+    }
+    if (slot == kLevelSlot)
+    {
+        for (const auto& t : kLevelTrims)
+        {
+            if (std::string(t.kit) == kit && t.pad == pad)
+                return static_cast<float>(static_cast<double>(fixture) *
+                                          std::pow(10.0, t.levelDb / 20.0));
+        }
     }
     return fixture;
 }
