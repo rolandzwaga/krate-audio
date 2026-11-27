@@ -23,7 +23,8 @@ const GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]'
 // The full membrum gate also runs [long] cases (user ruling 2026-11-25: the [long] "per-pad Decay changes the modal ring
 // of every factory-kit modal pad" went red in phase 4 and no per-task gate saw it).
 const FULL_GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[.]'"
-const A = (args && typeof args === 'object') ? args : {}
+// The harness sometimes hands args over as a JSON string (long notes); accept both.
+const A = (args && typeof args === 'object') ? args : (typeof args === 'string' && args.trim().startsWith('{') ? JSON.parse(args) : {})
 
 // ---------------------------------------------------------------------------
 // Routing table (same rule as ruinae-fix, user 2026-11-17).
