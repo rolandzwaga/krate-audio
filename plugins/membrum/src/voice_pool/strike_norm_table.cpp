@@ -25,11 +25,27 @@ std::uint32_t nextTicket(std::uint32_t t) noexcept
     return t == 0u ? 1u : t;
 }
 
+// T4.39: `ref` with an FMImpulse step's 48 kHz resonance make-up, measured on
+// `refProbe` at `velocity`. Its gains are per velocity step, so
+// measureReferenceLevels hands on none; the make-up is a ratio of two peaks
+// through the pad's filter, which the sampled peak moves (Experimental FX
+// Kit 52 read -2.99 dB at 48 kHz and -4.12 dB at 96 kHz, 1.6 dB over its
+// 48 kHz floor + 1 in the 96 kHz kit table).
+StrikeNormTable::ReferenceLevels withStepResonance(DrumVoice& refProbe, const PadConfig& cfg,
+                                                   float velocity,
+                                                   StrikeNormTable::ReferenceLevels ref) noexcept
+{
+    ref.resonance = StrikeNormTable::measure(refProbe, cfg, velocity, 0u, true).resonance;
+    return ref;
+}
+
 } // namespace
 
 StrikeNormTable::StrikeNormTable()
     : inlineProbe_(std::make_unique<DrumVoice>())
     , workerProbe_(std::make_unique<DrumVoice>())
+    , inlineRefProbe_(std::make_unique<DrumVoice>())
+    , workerRefProbe_(std::make_unique<DrumVoice>())
     , ring_(std::make_unique<std::array<Request, kRingSize>>())
 {
 }
@@ -48,9 +64,32 @@ float StrikeNormTable::resonanceBetweenGridSteps(float lo, float hi, int k) noex
     return lo * std::pow(hi / lo, t);
 }
 
+StrikeNormTable::ReferenceLevels StrikeNormTable::measureReferenceLevels(
+    DrumVoice& refProbe, const PadConfig& cfg, std::uint32_t levelSteps) noexcept
+{
+    // The level factor is keyed without the velocity, so one velocity-1 note
+    // serves an FMImpulse pad's every step. The gains and the resonance
+    // make-up are handed on for the modal bodies the rate-invariant bank
+    // plays, and the String's whole gain (a peak normalisation whose sampled
+    // peak moves with the rate: Tabla 61 and Drone and Sustain 60 played
+    // 1.5-2 dB quieter in every band at 96 kHz on the host-rate peak); not
+    // for FMImpulse (they are per velocity step there), whose host-rate
+    // probe measures its own.
+    const bool followsVelocity = DrumVoice::strikeNormFollowsVelocity(cfg.exciterType);
+    const bool referenceGains = cfg.bodyModel != BodyModelType::String && !followsVelocity;
+    const bool stringGain = cfg.bodyModel == BodyModelType::String && !followsVelocity;
+    const StrikeNormGains g = measure(refProbe, cfg, 1.0f, levelSteps, referenceGains);
+    return {.levelFactor = refProbe.lastStrikeLevelFactor(),
+            .levelCurve  = g.levelCurve,
+            .configGain  = (referenceGains || stringGain) ? refProbe.lastStrikeConfigGain() : 0.0f,
+            .shellGain   = referenceGains ? g.shell : 0.0f,
+            .resonance   = referenceGains ? g.resonance : 0.0f};
+}
+
 StrikeNormGains StrikeNormTable::measure(DrumVoice& probe, const PadConfig& cfg,
                                          float velocity, std::uint32_t levelSteps,
-                                         bool resonance) noexcept
+                                         bool resonance,
+                                         const ReferenceLevels* reference) noexcept
 {
     // Same FTZ / DAZ state on every thread that measures (the audio thread
     // runs under process()'s guard, the setup thread and the worker do not),
@@ -66,26 +105,41 @@ StrikeNormGains StrikeNormTable::measure(DrumVoice& probe, const PadConfig& cfg,
     // T3.4: the resonance make-up only where asked (off an FMImpulse grid
     // step it is interpolated instead).
     probe.setResonanceMakeupProbe(resonance);
+    // T4.39: the 48 kHz level factor, strike-level points and
+    // per-configuration gain, when given.
+    if (reference != nullptr)
+        probe.setReferenceRateLevels(*reference);
     // Velocity 1.0 is the canonical hard strike kBodyHeadroom is defined
     // against; only an FMImpulse gain depends on the velocity passed (T1.18).
     probe.noteOn(velocity);
     const StrikeNormGains g = probe.lastStrikeNormGains();
+    probe.clearReferenceRateLevels();
     probe.setResonanceMakeupProbe(true);
     probe.resetForKitSwitch();
     return g;
 }
 
 template <typename StillCurrent>
-bool StrikeNormTable::measureAll(DrumVoice& probe, const PadConfig& cfg,
+bool StrikeNormTable::measureAll(DrumVoice& probe, DrumVoice* refProbe, const PadConfig& cfg,
                                  StrikeNormGains& gains, VelocityTable& velTable,
                                  VelocityTable& velRefTable, VelocityTable& velResTable,
                                  const StillCurrent& stillCurrent) noexcept
 {
-    if (!DrumVoice::strikeNormFollowsVelocity(cfg.exciterType))
+    const bool followsVelocity = DrumVoice::strikeNormFollowsVelocity(cfg.exciterType);
+    // T4.39: the 48 kHz levels, once per config (null probe at 48 kHz).
+    ReferenceLevels reference{};
+    const ReferenceLevels* ref = nullptr;
+    if (refProbe != nullptr)
+    {
+        reference = measureReferenceLevels(
+            *refProbe, cfg, followsVelocity ? 0u : DrumVoice::kAllStrikeLevelSteps);
+        ref = &reference;
+    }
+    if (!followsVelocity)
     {
         // T4.13: with the whole strike-level curve (Impulse / Mallet, and
         // NoiseBurst since T4.38).
-        gains = measure(probe, cfg, 1.0f, DrumVoice::kAllStrikeLevelSteps);
+        gains = measure(probe, cfg, 1.0f, DrumVoice::kAllStrikeLevelSteps, true, ref);
         return true;
     }
     // T1.18 (MB-260): one body gain per MIDI velocity step. Step 127 is
@@ -96,7 +150,17 @@ bool StrikeNormTable::measureAll(DrumVoice& probe, const PadConfig& cfg,
     {
         if (!stillCurrent())
             return false;
-        gains = measure(probe, cfg, static_cast<float>(k) / 127.0f, 0u, isResonanceGridStep(k));
+        const bool grid = isResonanceGridStep(k);
+        const float stepVelocity = static_cast<float>(k) / 127.0f;
+        // T4.39: on a grid step, the step's 48 kHz resonance make-up too.
+        ReferenceLevels stepReference{};
+        const ReferenceLevels* stepRef = ref;
+        if (ref != nullptr && grid)
+        {
+            stepReference = withStepResonance(*refProbe, cfg, stepVelocity, reference);
+            stepRef = &stepReference;
+        }
+        gains = measure(probe, cfg, stepVelocity, 0u, grid, stepRef);
         velTable[static_cast<std::size_t>(k)]    = gains.body;
         velRefTable[static_cast<std::size_t>(k)] = gains.refEnergy;
         velResTable[static_cast<std::size_t>(k)] = gains.resonance;
@@ -122,6 +186,13 @@ void StrikeNormTable::prepare(double sampleRate,
 
     inlineProbe_->prepare(sampleRate, kProbeVoiceId);
     workerProbe_->prepare(sampleRate, kProbeVoiceId);
+    // T4.39: the 48 kHz twins, only where the host rate is another.
+    referenceRateProbes_ = (sampleRate != DrumVoice::kLevelReferenceRate);
+    if (referenceRateProbes_)
+    {
+        inlineRefProbe_->prepare(DrumVoice::kLevelReferenceRate, kProbeVoiceId);
+        workerRefProbe_->prepare(DrumVoice::kLevelReferenceRate, kProbeVoiceId);
+    }
 
     // Requests queued before this point describe a superseded state.
     head_.store(tail_.load(std::memory_order_relaxed), std::memory_order_relaxed);
@@ -134,7 +205,8 @@ void StrikeNormTable::prepare(double sampleRate,
         {
             keyCfg_[i] = pads[i];
             ticket_[i] = nextTicket(ticket_[i]);
-            (void)measureAll(*inlineProbe_, pads[i], gains_[i], velBody_[i], velRef_[i],
+            (void)measureAll(*inlineProbe_, referenceRateProbes_ ? inlineRefProbe_.get() : nullptr,
+                             pads[i], gains_[i], velBody_[i], velRef_[i],
                              velRes_[i], []() noexcept { return true; });
             velValid_[i].fill(true);
             valid_[i]  = true;
@@ -230,7 +302,15 @@ StrikeNormGains StrikeNormTable::gainsForNoteOn(int pad, const PadConfig& cfg,
         const auto ki = static_cast<std::size_t>(k);
         if (!velValid_[i][ki])
         {
-            const StrikeNormGains g = measure(*inlineProbe_, cfg, static_cast<float>(k) / 127.0f);
+            // T4.39: the 48 kHz level factor and this step's 48 kHz
+            // resonance make-up first, at any other rate.
+            const float stepVelocity = static_cast<float>(k) / 127.0f;
+            ReferenceLevels reference{};
+            if (referenceRateProbes_)
+                reference = withStepResonance(*inlineRefProbe_, cfg, stepVelocity,
+                                              measureReferenceLevels(*inlineRefProbe_, cfg, 0u));
+            const StrikeNormGains g = measure(*inlineProbe_, cfg, stepVelocity, 0u,
+                                              true, referenceRateProbes_ ? &reference : nullptr);
             velBody_[i][ki]  = g.body;
             velRef_[i][ki]   = g.refEnergy;
             velRes_[i][ki]   = g.resonance;
@@ -250,7 +330,12 @@ StrikeNormGains StrikeNormTable::gainsForNoteOn(int pad, const PadConfig& cfg,
     {
         // The worker has not delivered this config yet: measure it here,
         // once, with only the strike-level points this note needs.
-        const StrikeNormGains g = measure(*inlineProbe_, cfg, 1.0f, need);
+        // T4.39: the 48 kHz level factor and points first, at any other rate.
+        ReferenceLevels reference{};
+        if (referenceRateProbes_)
+            reference = measureReferenceLevels(*inlineRefProbe_, cfg, need);
+        const StrikeNormGains g = measure(*inlineProbe_, cfg, 1.0f, need, true,
+                                          referenceRateProbes_ ? &reference : nullptr);
         if (!valid_[i])
         {
             gains_[i]      = g;
@@ -293,7 +378,8 @@ bool StrikeNormTable::drainOnce() noexcept
         VelocityTable velTable{};
         VelocityTable velRefTable{};
         VelocityTable velResTable{};
-        if (!measureAll(*workerProbe_, req.cfg, g, velTable, velRefTable, velResTable,
+        if (!measureAll(*workerProbe_, referenceRateProbes_ ? workerRefProbe_.get() : nullptr,
+                        req.cfg, g, velTable, velRefTable, velResTable,
                         [this, i, &req]() noexcept {
                             return latestTicket_[i].load(std::memory_order_acquire) == req.ticket;
                         }))

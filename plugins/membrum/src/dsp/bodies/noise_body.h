@@ -84,6 +84,20 @@ struct NoiseBody
         modalMix_ = r.modalMix;
     }
 
+    /// Fix plan T4.39: this hit's noise seed (hit_seed.h) for the wash, as
+    /// T2.23 (MB-025) gives every other noise source of the voice. Without it
+    /// every trigger restarted the wash from the voice's prepare-time seed,
+    /// so every hit on a voice played one noise realisation, and a render at
+    /// another sample rate played another one: a hat's wash, which carries
+    /// most of its band energy, read up to 14 dB apart per octave band at
+    /// 96 kHz against 48 kHz. Salted so the wash never plays the noise of the
+    /// voice's parallel noise layer (NoiseLayer::setHitSeed salts with 1).
+    static constexpr std::uint32_t kWashSeedSalt = 0x9E3779B9u;
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        noiseLayer_.setHitSeed(seed ^ kWashSeedSalt);
+    }
+
     /// Fix plan T4.33 (MB-281): re-trigger this note's noise wash at
     /// `levelGain` (configureForNoteOn triggers it at 1). DrumVoice calls it
     /// for the Clap exciter, whose bursts follow its strike level: a wash

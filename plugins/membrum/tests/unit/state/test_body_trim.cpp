@@ -34,6 +34,7 @@
 #include "processor/processor.h"
 #include "state/state_codec.h"
 #include "unit/state/vstpreset_chunk.h"
+#include "voice_pool/strike_norm_table.h"
 
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
@@ -75,6 +76,14 @@ double toDb(double x)
 /// The body-only peak of `cfg` (noise layer and click layer at 0) struck at
 /// velocity 1, over 300 ms at `sampleRate`. `oldLevel`: the level before the
 /// strike ceiling (T4.25's level factor off, trim 0 dB).
+///
+/// Fix plan T4.39: the strike-norm gains come from the processor's path
+/// (StrikeNormTable::measure): at a rate other than 48 kHz with the 48 kHz
+/// reference levels (StrikeNormTable::measureReferenceLevels), which is what
+/// every voice of the processor plays. A voice left to measure itself at the
+/// host rate plays its host-rate per-configuration gain and level factor,
+/// which no processor voice plays any more (the factor they differ by is the
+/// rate dependence T4.39 removed, up to 0.7 dB at 44.1 kHz).
 double bodyPeak(const PadConfig& cfg, double sampleRate, bool oldLevel)
 {
     PadConfig c = cfg;
@@ -83,10 +92,34 @@ double bodyPeak(const PadConfig& cfg, double sampleRate, bool oldLevel)
     if (oldLevel)
         c.bodyTrim = Membrum::kBodyTrimNeutralNorm;
 
+    // `cfg` is the played config (macros applied); measure() applies the
+    // macros itself, so it gets the same config with neutral macros (the
+    // voice config reads no macro field).
+    PadConfig m = c;
+    m.macroTightness  = 0.5f;
+    m.macroBrightness = 0.5f;
+    m.macroBodySize   = 0.5f;
+    m.macroPunch      = 0.5f;
+    m.macroComplexity = 0.5f;
+
+    auto probe = std::make_unique<Membrum::DrumVoice>();
+    probe->prepare(sampleRate, 0u);
+    probe->setStrikeLevelFactorBypassForTest(oldLevel);
+    Membrum::StrikeNormTable::ReferenceLevels reference{};
+    const bool referenced = sampleRate != Membrum::DrumVoice::kLevelReferenceRate;
+    if (referenced)
+    {
+        auto refProbe = std::make_unique<Membrum::DrumVoice>();
+        refProbe->prepare(Membrum::DrumVoice::kLevelReferenceRate, 0u);
+        reference = Membrum::StrikeNormTable::measureReferenceLevels(*refProbe, m, 0u);
+    }
+    const Membrum::StrikeNormGains gains =
+        Membrum::StrikeNormTable::measure(*probe, m, 1.0f, 0u, true, referenced ? &reference : nullptr);
+
     auto voice = std::make_unique<Membrum::DrumVoice>();
     voice->prepare(sampleRate, 0u);
-    voice->setStrikeLevelFactorBypassForTest(oldLevel);
     Membrum::applyPadConfigToVoice(*voice, c);
+    voice->setSuppliedStrikeNormGains(gains);
     voice->noteOn(1.0f);
 
     const int total = static_cast<int>(0.3 * sampleRate);

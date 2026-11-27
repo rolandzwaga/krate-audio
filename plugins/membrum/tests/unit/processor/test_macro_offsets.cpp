@@ -488,16 +488,25 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // 0.19554, worst metric error 0.183), mean |x| +1.9 %, total variation
 // +5.4 %, checkpoints by up to 0.047 (the sweep's phase); the snare (no
 // pitch envelope) is bit-identical.
+// Re-captured after fix plan T4.39 (user ruling Q1 (A), 2026-11-27): at this
+// fixture's 48 kHz the noise layer, the NoiseBurst exciter, the FMImpulse
+// exciter and the tone shaper's Drive, Fold and SVF run at twice the rate and
+// decimate, so the bilinear SVFs no longer pull the top octave toward the
+// Nyquist zero and both pads play what a 96 kHz render plays. The kick:
+// rms -0.49 % (0.02768 -> 0.02754), peak -1.12 % (0.19554 -> 0.19335, worst
+// metric error 0.011), checkpoints by up to 0.0014; the snare: rms -0.98 %,
+// peak -5.6 % (0.21009 -> 0.19840, worst metric error 0.056), total variation
+// +1.0 %, checkpoints by up to 0.009.
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
-    fp.rms = 0.0276773813;
-    fp.peak = 0.195540026;
-    fp.meanAbs = 0.0145994941;
-    fp.totalVariation = 5.75447438;
-    fp.checkpoints = {-2.03314116e-10f, -0.0596038736f, -0.0812731087f, 0.0900206268f,
-                      -0.066437453f, 0.0507864319f, -0.0194067471f, -0.00154605054f,
-                      0.0152733009f, -0.0231418423f, 0.0233535748f, -0.0202811398f,
+    fp.rms = 0.0275414707;
+    fp.peak = 0.193346903;
+    fp.meanAbs = 0.0145099893;
+    fp.totalVariation = 5.74594281;
+    fp.checkpoints = {-2.09697841e-12f, -0.0581780896f, -0.0800711513f, 0.090032503f,
+                      -0.0666559339f, 0.0508081391f, -0.0194044616f, -0.00154514692f,
+                      0.0152733065f, -0.0231418423f, 0.0233535748f, -0.0202811398f,
                       0.014524024f, -0.00821709167f, 0.00251631904f, 0.00193321204f,
                       -0.00472104317f, 0.0059615816f, -0.00587957865f, 0.00488959439f,
                       -0.00340073649f, 0.00178933528f, -0.000341663952f, -0.000764678116f,
@@ -509,13 +518,13 @@ RenderFingerprint fixtureFingerprint36()
 RenderFingerprint fixtureFingerprint38()
 {
     RenderFingerprint fp;
-    fp.rms = 0.0114711527;
-    fp.peak = 0.210093141;
-    fp.meanAbs = 0.00207574101;
-    fp.totalVariation = 29.5717674;
-    fp.checkpoints = {-1.06893713e-05f, 0.0435735919f, 0.00335011142f, -0.00272755534f,
-                      -0.00120093708f, 0.000111642214f, 9.50335379e-06f, 1.40969019e-06f,
-                      7.75535582e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    fp.rms = 0.011358919;
+    fp.peak = 0.198401958;
+    fp.meanAbs = 0.00206407823;
+    fp.totalVariation = 29.8809981;
+    fp.checkpoints = {-7.86471235e-12f, 0.0458229333f, 0.0123487851f, -0.00133689202f,
+                      -0.000330851035f, 0.000193468179f, 6.14662058e-05f, 2.44637681e-06f,
+                      6.21402521e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     return fp;

@@ -67,6 +67,9 @@ struct FrictionExciter
     void prepare(double sampleRate, std::uint32_t /*voiceId*/) noexcept
     {
         sampleRate_ = sampleRate;
+        // Fix plan T4.39: the rosin noise keeps its 48 kHz share of the bow
+        // force at every rate (opt-in, BowExciter::setRateReferencedNoise).
+        core_.setRateReferencedNoise(true);
         core_.prepare(sampleRate);
         bowEnvelope_.prepare(static_cast<float>(sampleRate));
         // Transient envelope: A=1ms, D=40ms, S=0, R=5ms → ≤50 ms total (FR-013).

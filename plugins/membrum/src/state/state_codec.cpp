@@ -426,10 +426,13 @@ std::uint64_t bodyTrimMigrationKey(const PadPresetSnapshot& pad) noexcept
     return hashPadSound(kFnvOffsetBasis, pad.exciterType, pad.bodyModel, pad.sound);
 }
 
-BodyTrimMigration::BodyTrimMigration(double sampleRate)
+BodyTrimMigration::BodyTrimMigration([[maybe_unused]] double sampleRate)
     : probe_(std::make_unique<DrumVoice>())
 {
-    probe_->prepare(sampleRate, 0u);
+    // Fix plan T4.39: StrikeNormTable plays every rate with the level factor
+    // measured at DrumVoice::kLevelReferenceRate, so the trim that cancels it
+    // is measured there too, whatever the host rate.
+    probe_->prepare(DrumVoice::kLevelReferenceRate, 0u);
 }
 
 BodyTrimMigration::~BodyTrimMigration() = default;

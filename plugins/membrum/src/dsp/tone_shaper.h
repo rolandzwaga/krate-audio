@@ -35,11 +35,13 @@
 
 #include <krate/dsp/primitives/adsr_envelope.h>
 #include <krate/dsp/primitives/envelope_utils.h>
+#include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/primitives/svf.h>
 #include <krate/dsp/primitives/wavefolder.h>
 #include <krate/dsp/primitives/waveshaper.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <numbers>
@@ -73,12 +75,19 @@ public:
     // Lifecycle
     // ------------------------------------------------------------------
 
+    /// Fix plan T4.39 (user ruling Q1 (A), 2026-11-27): host rates below this
+    /// run Drive, Fold and the SVF at twice the rate (processSample).
+    static constexpr double kOversampleBelowRate = 88200.0;
+
     void prepare(double sampleRate) noexcept
     {
         sampleRate_ = sampleRate;
+        oversampled_ = sampleRate < kOversampleBelowRate;
+        oversampler_.setFactor(2);
 
-        // Filter
-        filter_.prepare(sampleRate);
+        // Filter (T4.39: at the internal rate, twice the host rate below
+        // kOversampleBelowRate).
+        filter_.prepare(oversampled_ ? 2.0 * sampleRate : sampleRate);
         filter_.setMode(Krate::DSP::SVFMode::Lowpass);
         filter_.setCutoff(filterCutoffHz_);
         filter_.setResonance(Krate::DSP::SVF::kButterworthQ);
@@ -121,6 +130,7 @@ public:
     void reset() noexcept
     {
         filter_.reset();
+        oversampler_.reset();
         filterEnv_.reset();
         pitchEnv_.reset();
         pitchEnvEnabled_ = false;
@@ -345,6 +355,7 @@ public:
         //       from there, so the new note's pitch glide starts at the
         //       wrong frequency.
         filter_.reset();
+        oversampler_.reset();  // T4.39
         filterEnv_.reset();
         pitchEnv_.reset();
         cutoffUpdateCounter_ = kCutoffUpdateInterval; // force update on first sample
@@ -401,8 +412,21 @@ public:
     /// Audio-rate process (body_output -> filtered/driven/folded output).
     /// Chain order per research.md §8 (Buchla west-coast flow):
     ///   Drive -> Wavefolder -> SVF Filter
+    ///
+    /// Fix plan T4.39 (user ruling Q1 (A), 2026-11-27): below
+    /// kOversampleBelowRate the chain runs at twice the host rate between a
+    /// polyphase IIR halfband interpolator and decimator. Drive and Fold make
+    /// harmonics far above 24 kHz that folded back into the audio band at
+    /// 44.1 / 48 kHz, and the SVF's bilinear (TPT) response is pulled toward
+    /// its zero at the host Nyquist (Acoustic Studio Kit 38 and Rock Big Room
+    /// 38 read about 2 dB more in 8-16 kHz at 96 kHz than at 48 kHz from this
+    /// stage, T4.39's stage captures). At twice the rate both match a 96 kHz
+    /// render. The filter envelope and the control-rate cutoff run at the
+    /// host rate as before.
     [[nodiscard]] float processSample(float bodyOutput) noexcept
     {
+        if (oversampled_)
+            return processOversampled_(bodyOutput);
         float x = driveFold_(bodyOutput, driveAmount_, driveMakeup_, foldAmount_,
                              drive_, wavefolder_);
 
@@ -441,6 +465,9 @@ public:
 
         return x;
     }
+
+    /// T4.39: true when Drive, Fold and the SVF run at twice the host rate.
+    [[nodiscard]] bool isOversampled() const noexcept { return oversampled_; }
 
     /// Fix plan T3.4 (MB-262, user ruling (A) 2026-11-26): one gain after the
     /// SVF that removes the peak the filter's resonance adds on the strike
@@ -483,8 +510,6 @@ public:
         {
             if (!active_)
                 return;
-            const float x = driveFold_(input, driveAmount_, driveMakeup_, foldAmount_,
-                                       drive_, wavefolder_);
             const float envValue = env_.process();
             ++cutoffUpdateCounter_;
             if (cutoffUpdateCounter_ >= kCutoffUpdateInterval)
@@ -494,9 +519,34 @@ public:
                 atQ_.setCutoff(modCutoff);
                 butterworth_.setCutoff(modCutoff);
             }
-            peakQ_ = std::max(peakQ_, std::abs(atQ_.process(x) * outputGain));
-            peakButterworth_ =
-                std::max(peakButterworth_, std::abs(butterworth_.process(x) * outputGain));
+            float yQ = 0.0f;
+            float yB = 0.0f;
+            if (!oversampled_)
+            {
+                const float x = driveFold_(input, driveAmount_, driveMakeup_, foldAmount_,
+                                           drive_, wavefolder_);
+                yQ = atQ_.process(x);
+                yB = butterworth_.process(x);
+            }
+            else
+            {
+                // T4.39: the oversampled chain of processSample().
+                std::array<float, 2> up{};
+                interpolator_.upsample(input, up.data());
+                std::array<float, 2> q{};
+                std::array<float, 2> b{};
+                for (std::size_t j = 0; j < 2; ++j)
+                {
+                    const float x = driveFold_(up[j], driveAmount_, driveMakeup_, foldAmount_,
+                                               drive_, wavefolder_);
+                    q[j] = atQ_.process(x);
+                    b[j] = butterworth_.process(x);
+                }
+                yQ = decimatorQ_.downsample(q.data());
+                yB = decimatorB_.downsample(b.data());
+            }
+            peakQ_ = std::max(peakQ_, std::abs(yQ * outputGain));
+            peakButterworth_ = std::max(peakButterworth_, std::abs(yB * outputGain));
         }
 
         /// Peak of the strike through the pad's filter, and through the same
@@ -511,6 +561,11 @@ public:
         Krate::DSP::ADSREnvelope env_{};
         Krate::DSP::Waveshaper   drive_{};
         Krate::DSP::Wavefolder   wavefolder_{};
+        // T4.39: the oversampled chain (interpolator, one decimator per filter).
+        Krate::DSP::PolyphaseHalfbandOversampler interpolator_{};
+        Krate::DSP::PolyphaseHalfbandOversampler decimatorQ_{};
+        Krate::DSP::PolyphaseHalfbandOversampler decimatorB_{};
+        bool  oversampled_         = false;
         float cutoffHz_            = 0.0f;
         float envAmount_           = 0.0f;
         float driveAmount_         = 0.0f;
@@ -544,6 +599,10 @@ public:
         p.driveAmount_ = driveAmount_;
         p.driveMakeup_ = driveMakeup_;
         p.foldAmount_  = foldAmount_;
+        p.oversampled_ = oversampled_;
+        p.interpolator_.setFactor(2);
+        p.decimatorQ_.setFactor(2);
+        p.decimatorB_.setFactor(2);
         p.active_      = true;
         return p;
     }
@@ -588,6 +647,9 @@ public:
 
 private:
     double sampleRate_ = 44100.0;
+    // T4.39: Drive, Fold and the SVF at twice the host rate (prepare()).
+    bool oversampled_ = false;
+    Krate::DSP::PolyphaseHalfbandOversampler oversampler_{};
 
     // Filter state
     ToneShaperFilterType filterType_     = ToneShaperFilterType::Lowpass;
@@ -651,6 +713,38 @@ private:
         return (filterType_ == ToneShaperFilterType::Lowpass)
                && (filterCutoffHz_ >= 20000.0f)
                && (filterEnvAmount_ == 0.0f);
+    }
+
+    // T4.39: processSample() below kOversampleBelowRate. The filter envelope
+    // and the cutoff schedule advance once per host sample; Drive, Fold and
+    // the SVF (prepared at twice the rate) run on both interpolated samples.
+    // With nothing active the input passes, as on the host-rate path.
+    [[nodiscard]] float processOversampled_(float bodyOutput) noexcept
+    {
+        const bool filterOn = !isFilterBypassed_();
+        if (!filterOn && !(driveAmount_ > 0.0f) && !(foldAmount_ > 0.0f))
+            return bodyOutput;
+        if (filterOn)
+        {
+            const float envValue = filterEnv_.process();
+            ++cutoffUpdateCounter_;
+            if (cutoffUpdateCounter_ >= kCutoffUpdateInterval)
+            {
+                cutoffUpdateCounter_ = 0;
+                const float modCutoff =
+                    filterCutoffHz_ * std::exp2(3.0f * filterEnvAmount_ * envValue);
+                filter_.setCutoff(modCutoff);
+            }
+        }
+        std::array<float, 2> up{};
+        oversampler_.upsample(bodyOutput, up.data());
+        for (float& s : up)
+        {
+            s = driveFold_(s, driveAmount_, driveMakeup_, foldAmount_, drive_, wavefolder_);
+            if (filterOn)
+                s = filter_.process(s) * resonanceMakeup_;
+        }
+        return oversampler_.downsample(up.data());
     }
 
     // Drive -> Wavefolder, the stage before the filter. Shared by

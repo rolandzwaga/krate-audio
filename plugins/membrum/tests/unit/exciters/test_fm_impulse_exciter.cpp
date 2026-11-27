@@ -122,24 +122,57 @@ TEST_CASE("FMImpulseExciter: velocity drives modulation index / high-order sideb
     CHECK(rHi > rLo * 1.5);
 }
 
-TEST_CASE("FMImpulseExciter: 1 s output is finite and peak <= 1.0",
+TEST_CASE("FMImpulseExciter: 1 s output is finite and the operator peak <= 1.0 at the internal rate",
           "[membrum][exciter][fmimpulse][finite]")
 {
-    constexpr double kSR = 44100.0;
-    Membrum::FMImpulseExciter exc;
-    exc.prepare(kSR, 0);
-    exc.trigger(1.0f);
-    float peak = 0.0f;
-    bool  finite = true;
-    for (int i = 0; i < static_cast<int>(kSR); ++i)
+    // T4.39 ruling Q-A (2026-11-27): below 88.2 kHz the exciter runs at twice
+    // the host rate and an unscaled halfband decimator brings it back. The
+    // FM operator (carrier level = velocity <= 1) is bounded at its INTERNAL
+    // rate, before decimation; the decimated host-rate output may reach 1.48
+    // at 44.1 / 48 kHz, so at the host rate only finiteness is asserted.
+    for (const double sr : {44100.0, 48000.0})
     {
-        const float s = exc.process(0.0f);
-        if (!isFiniteSample(s)) { finite = false; break; }
-        const float a = s < 0 ? -s : s;
-        peak = std::max(peak, a);
+        // Default 1.4 Chowning ratio, and ratio 4.0 (the host-rate worst case
+        // of the T4.39 scan, 1.48 at 48 kHz with the 400 Hz reference).
+        for (const float ratioNorm : {(1.4f - 1.0f) / 3.0f, 1.0f})
+        {
+            INFO("sr=" << sr << " ratioNorm=" << ratioNorm);
+            const int hostSamples = static_cast<int>(sr); // 1 s
+
+            Membrum::FMImpulseExciter internal;
+            internal.prepare(sr, 0);
+            REQUIRE(internal.isOversampled());
+            internal.setModulatorRatio(ratioNorm);
+            internal.trigger(1.0f);
+            float internalPeak   = 0.0f;
+            bool  internalFinite = true;
+            for (int i = 0; i < 2 * hostSamples; ++i)
+            {
+                const float s = internal.step();
+                if (!isFiniteSample(s)) { internalFinite = false; break; }
+                internalPeak = std::max(internalPeak, std::abs(s));
+            }
+
+            Membrum::FMImpulseExciter host;
+            host.prepare(sr, 0);
+            host.setModulatorRatio(ratioNorm);
+            host.trigger(1.0f);
+            float hostPeak   = 0.0f;
+            bool  hostFinite = true;
+            for (int i = 0; i < hostSamples; ++i)
+            {
+                const float s = host.process(0.0f);
+                if (!isFiniteSample(s)) { hostFinite = false; break; }
+                hostPeak = std::max(hostPeak, std::abs(s));
+            }
+
+            INFO("internal-rate peak=" << internalPeak << " host-rate peak=" << hostPeak);
+            CHECK(internalFinite);
+            CHECK(internalPeak <= 1.0f);
+            CHECK(hostFinite);
+            CHECK(hostPeak > 1e-6f);
+        }
     }
-    CHECK(finite);
-    CHECK(peak <= 1.0f);
 }
 
 TEST_CASE("FMImpulseExciter: retrigger safety",

@@ -11,6 +11,18 @@
 // Signal path:
 //   NoiseOscillator -> SVF (Bandpass after prepare(); DrumVoice sets Lowpass)
 //   -> ADSR envelope -> mix x strike level (trigger())
+//
+// Oversampling (fix plan T4.39, user ruling Q1 (A), 2026-11-27): below
+// kOversampleBelowRate (88.2 kHz) the noise source and the SVF run at twice
+// the host rate and a polyphase IIR halfband decimator brings the layer back
+// to the host rate. The SVF's bilinear (TPT) response is pulled toward its
+// zero at the host Nyquist, so at 48 kHz a Lowpass or Bandpass layer lost its
+// top octave against a 96 kHz render (Acoustic Studio Kit 38's noise layer
+// about 1.9 dB, Latin Perc 55 / 56's NoiseBody wash, a 5.75 kHz Bandpass,
+// about 6 dB in 11-22 kHz, T4.39's stage captures). At twice the rate the
+// layer is the one a 96 kHz render plays. The envelope and the bloom sweep
+// run at the host rate; the level table and the gains are read at the
+// internal rate.
 // ==============================================================================
 
 #include "dsp/level_calibration.h"
@@ -18,6 +30,7 @@
 #include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/primitives/adsr_envelope.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
+#include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/primitives/svf.h>
 
 #include <algorithm>
@@ -41,15 +54,21 @@ struct NoiseLayerParams
 class NoiseLayer
 {
 public:
+    /// T4.39: host rates below this run the noise and the SVF at twice the rate.
+    static constexpr double kOversampleBelowRate = 88200.0;
+
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
         sampleRate_ = sampleRate;
-        noise_.prepare(sampleRate);
+        oversampled_ = sampleRate < kOversampleBelowRate;
+        internalRate_ = oversampled_ ? 2.0 * sampleRate : sampleRate;
+        decimator_.setFactor(2);
+        noise_.prepare(internalRate_);
         noise_.setSeed(voiceId + 1u);
         noise_.setColor(Krate::DSP::NoiseColor::White);
         colour_ = Krate::DSP::NoiseColor::White;
 
-        filter_.prepare(sampleRate);
+        filter_.prepare(internalRate_);
         filter_.setMode(Krate::DSP::SVFMode::Bandpass);
         filter_.setCutoff(2000.0f);
         filter_.setResonance(0.7f);
@@ -68,6 +87,7 @@ public:
     {
         noise_.reset();
         filter_.reset();
+        decimator_.reset();
         envelope_.reset();
         mix_    = 0.0f;
         outMix_ = 0.0f;
@@ -209,6 +229,7 @@ public:
             noise_.setSeed(hitSeed_);
         noise_.reset();
         filter_.reset();
+        decimator_.reset();  // T4.39
         envelope_.reset();
         envelope_.gate(true);
         if (bloomActive_) {
@@ -234,8 +255,7 @@ public:
         if (mix_ <= 0.0f)
             return 0.0f;
         if (bloomActive_) stepBloom();
-        const float n   = noise_.process();
-        const float f   = filter_.process(n);
+        const float f   = filteredNoise();
         const float env = envelope_.process();
         return outMix_ * levelGain_ * env * f;
     }
@@ -252,8 +272,7 @@ public:
         }
         for (int i = 0; i < numSamples; ++i) {
             if (bloomActive_) stepBloom();
-            const float n   = noise_.process();
-            const float f   = filter_.process(n);
+            const float f   = filteredNoise();
             const float env = envelope_.process();
             out[i] = outMix_ * levelGain_ * env * f;
         }
@@ -279,20 +298,38 @@ public:
     /// (T2.14: MB-046, MB-230; it replaces the white-noise sqrt(fcRef / fc)
     /// law, which held only for White, and T2.13's separate rate factor).
     /// It is kStandaloneOutputGain * sqrt(E_ref / E), with E the output
-    /// energy of the layer's own colour through its own filter at the current
-    /// rate, read from the level table. Computed once per configure() /
+    /// energy of the layer's own colour through its own filter at the internal
+    /// rate (T4.39: twice the host rate below kOversampleBelowRate), read from
+    /// the level table. Computed once per configure() /
     /// configureRaw() (control rate); the audio loop reads the cached value.
     [[nodiscard]] float standaloneGain() const noexcept { return standaloneGain_; }
 
-    /// Factor that holds the layer's energy at its 48 kHz level at the current
-    /// sample rate, for the colour, cutoff and resonance of the last
+    /// Factor that holds the layer's energy at its 48 kHz level at the
+    /// internal rate, for the colour, cutoff and resonance of the last
     /// configure() / configureRaw() and the current filter mode (T2.13,
-    /// MB-172; exactly 1 at 48 kHz). Already part of standaloneGain();
+    /// MB-172; exactly 1 where the internal rate is 48 kHz, which since T4.39
+    /// is no host rate: 48 kHz runs at 96 kHz inside, as a 96 kHz host does,
+    /// so both play the same factor). Already part of standaloneGain();
     /// NoiseBody, which plays the layer at its natural amplitude, applies it
     /// on its own. A bloom sweep keeps the factor of the base cutoff.
     [[nodiscard]] float rateGain() const noexcept { return rateGain_; }
 
+    /// T4.39: true when the noise and the SVF run at twice the host rate.
+    [[nodiscard]] bool isOversampled() const noexcept { return oversampled_; }
+
 private:
+    /// T4.39: one host-rate sample of filtered noise: the noise through the
+    /// SVF at the internal rate, decimated when that is twice the host rate.
+    [[nodiscard]] float filteredNoise() noexcept
+    {
+        if (!oversampled_)
+            return filter_.process(noise_.process());
+        std::array<float, 2> twoX{};
+        twoX[0] = filter_.process(noise_.process());
+        twoX[1] = filter_.process(noise_.process());
+        return decimator_.downsample(twoX.data());
+    }
+
     /// Samples between bloom cutoff updates. Control-rate (0.33 ms @ 48 kHz),
     /// far below audibility for a 30+ ms sweep, so the audio hot loop only
     /// touches the SVF cutoff once per 16 samples.
@@ -409,15 +446,35 @@ private:
         return logAmp;
     }
 
+    /// T4.39: the level table of a filter mode at 96 kHz, the internal rate of
+    /// a 48 kHz and of a 96 kHz host, built once per process on first use.
+    [[nodiscard]] static const LevelTable& twiceCalibrationLevelTable(Krate::DSP::SVFMode mode) noexcept
+    {
+        static const LevelTable lowpass = [] {
+            LevelTable t{};
+            fillLevelTable(t, 2.0 * kLevelCalibrationSampleRate, Krate::DSP::SVFMode::Lowpass);
+            return t;
+        }();
+        static const LevelTable bandpass = [] {
+            LevelTable t{};
+            fillLevelTable(t, 2.0 * kLevelCalibrationSampleRate, Krate::DSP::SVFMode::Bandpass);
+            return t;
+        }();
+        return mode == Krate::DSP::SVFMode::Bandpass ? bandpass : lowpass;
+    }
+
     void buildLevelTable() noexcept
     {
-        rateUnity_ = sampleRate_ == kLevelCalibrationSampleRate;
+        // T4.39: the table of the internal rate.
+        rateUnity_ = internalRate_ == kLevelCalibrationSampleRate;
         const LevelTable& calibration = calibrationLevelTable(filterMode_);
         (void)calibrationLogAmplitude();  // first use here, not at note-on
         if (rateUnity_)
             levelTable_ = calibration;
+        else if (internalRate_ == 2.0 * kLevelCalibrationSampleRate)
+            levelTable_ = twiceCalibrationLevelTable(filterMode_);
         else
-            fillLevelTable(levelTable_, sampleRate_, filterMode_);
+            fillLevelTable(levelTable_, internalRate_, filterMode_);
     }
 
     /// Bilinear interpolation of a level table for the stored colour.
@@ -441,8 +498,8 @@ private:
     }
 
     /// Sets standaloneGain_ = kStandaloneOutputGain * sqrt(E_ref / E) (capped)
-    /// and rateGain_ = sqrt(E_48k / E) (exactly 1 at 48 kHz by the branch) for
-    /// the stored colour at these knob norms.
+    /// and rateGain_ = sqrt(E_48k / E) (exactly 1 at a 48 kHz internal rate by
+    /// the branch) for the stored colour at these knob norms.
     void updateGains(float cutoffNorm, float resonanceNorm) noexcept
     {
         const float logAmp = interpolateLevel(levelTable_, cutoffNorm, resonanceNorm);
@@ -520,6 +577,11 @@ public:
 private:
 
     double                       sampleRate_ = 44100.0;
+    // T4.39: the rate the noise and the SVF run at (twice the host rate below
+    // kOversampleBelowRate) and the halfband decimator back to the host rate.
+    double                       internalRate_ = 44100.0;
+    bool                         oversampled_  = false;
+    Krate::DSP::PolyphaseHalfbandOversampler decimator_{};
     Krate::DSP::NoiseOscillator  noise_;
     Krate::DSP::SVF              filter_;
     Krate::DSP::ADSREnvelope     envelope_;

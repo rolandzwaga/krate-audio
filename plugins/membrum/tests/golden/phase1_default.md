@@ -33,3 +33,9 @@ and why the rendered audio moved.
   noise, sqrt(fs / 48 kHz) and the shaper's direct-term trim now apply; all are neutral at 48 kHz by a
   branch. Regenerated on top of T4.16's golden (lane B merge of audit/membrum 03161e7f): against it the
   fingerprint moved by 0.019 % (worst metric) and 9.4e-5 (worst checkpoint).
+- 2026-11-27, T4.39 (user ruling Q1 (A)): at this golden's 44.1 kHz the strike normalisation plays the
+  gains and the level factor measured at 48 kHz (the bank's rate law applied), the voice's control grid
+  is 29 samples (32 at 48 kHz, the same time at every rate), and the noise layer and the tone shaper
+  run at twice the rate and decimate. Against the previous golden
+  the fingerprint moved by 1.9 % (worst metric) and 5.1e-4 (worst checkpoint 1: 0.013441 against
+  0.013956).

@@ -5594,6 +5594,26 @@ at 48 kHz, 48 kHz bit-identical by a branch), and each FMImpulse resonance grid 
   Rejected: revert those two (seven pads back to +1.1 to +2.7 dB over the bar).
 - The full membrum gate (with [long]) runs once more on the final state.
 
+**Done (2026-11-27, lane B, run wf_daccbfa9-bea; evidence f:/tmp/membrum-fix-laneb/T4.39/r3/):** Q-A built as ruled:
+FMImpulseExciter::step() is public, and the contract case "FMImpulseExciter: 1 s output is finite and the operator
+peak <= 1.0 at the internal rate" drives it at 44.1 / 48 kHz x ratio 1.4 / 4.0 (internal peaks 0.947-0.958; host-rate
+peaks 1.033 / 1.045 / 1.170 / 1.481, finite; it read 1.033 against 1.0 before). Full membrum gate with [long]: GATE RED 16,
+1002 cases, 1554 s; every red is in the list below. No [long] rate-invariance red. pluginval exit 0; clang-tidy 0.
+- FREEZE-ROUTED, known-red T5.14:
+  - limiter headroom at v127 (bar -1.0 dBTP): AS 38 -0.511, Rock Big Room 56 -0.712, Trap Modern 38 -0.354,
+    Latin Perc 41 -0.974;
+  - velocity timbre Trap Modern 38 0.944 (bar 1.0).
+- THIN, T8.7:
+  - Resonant pads 909 38 v127 dRes -0.765 dB;
+  - Tone-shaper resonance EFX 40 v100 0.685 and 909 38 v127 -0.553 (bar 0.5);
+  - CLAP velocity response burst count soft 4 against hard 3 (per-hit wash seed, Q2).
+- THIN, T8.6:
+  - the FMImpulse contract case (margin 4.2-5.3 % against the 5 % MARGIN clause, deterministic);
+  - the [long] rate-invariance pads under 0.5 dB margin: Latin Perc 63 +0.85, LinnDrum 37 +0.74, EFX 50 +0.67,
+    World Metal 58 +0.64, Drone and Sustain 57 +0.63, AS 62 +0.57, World Metal 66 +0.53, Ghost Bones 43 +0.53;
+  - the per-push hats on disjoint hit sets (AS 42 +0.03, 808 42 +0.01, EFX 42 +0.01).
+- CPU lane: runs on lane A after the pick (oversampling of FMImpulse, the tone shaper, the noise layer and NoiseBurst).
+
 ### T4.40 — The resonance make-up matches the hits a pool actually plays
 
 **Findings:** follow-up of MB-262 (T3.4's fifth ruling, user standing ruling 2026-11-26 night, option (b)).

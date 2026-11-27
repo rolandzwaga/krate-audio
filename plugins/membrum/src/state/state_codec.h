@@ -267,6 +267,9 @@ void applyPadPresetSnapshot(const PadPresetSnapshot& snap, PadConfig& cfg) noexc
 /// The factor is measured as VoicePool's StrikeNormTable measures a pad's
 /// gains (the same probe voice id, a fresh probe strike at velocity 1 under
 /// the same denormal mode). One probe voice serves every pad of a load.
+/// Fix plan T4.39: StrikeNormTable plays every rate with the level factor
+/// measured at DrumVoice::kLevelReferenceRate (48 kHz), so this probe runs
+/// there too and the trim is the same at every `sampleRate`.
 /// Message thread only: it allocates the probe and renders strikes.
 class BodyTrimMigration
 {

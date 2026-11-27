@@ -88,6 +88,22 @@ struct StrikeNormGains
     float            resonance = 1.0f;
 };
 
+/// Fix plan T4.39: what a strike-norm measurement at DrumVoice::
+/// kLevelReferenceRate (48 kHz) hands a measurement of the same configuration
+/// at another rate (DrumVoice::setReferenceRateLevels): the level factor and
+/// the strike-level curve (ratios), the per-configuration body gain and the
+/// shell gain (played at the bank's rate law, x 48 kHz / fs) and the
+/// resonance make-up (a ratio). A gain or make-up of 0 is measured at the
+/// other rate instead.
+struct RateReferenceLevels
+{
+    float            levelFactor = 1.0f;
+    StrikeLevelCurve levelCurve{};
+    float            configGain  = 0.0f;
+    float            shellGain   = 0.0f;
+    float            resonance   = 0.0f;
+};
+
 class DrumVoice
 {
 public:
@@ -287,17 +303,29 @@ public:
     /// T1.11 (MB-008, MB-026, MB-151, MB-159, MB-237): the pitch envelope,
     /// tension glide, Material Morph and the wire-coupling energy follower run
     /// on a fixed grid of voice time: a control step at every sample where
-    /// voiceSampleCount_ % kControlGridSamples == 0, whatever the host block
+    /// voiceSampleCount_ % controlGridSamples() == 0, whatever the host block
     /// size. Each step that retunes the modal bank snaps its coefficients, so
     /// the bank's per-call smoothing never turns the sweep into a lag of
-    /// 2 ms x host block. 32 samples is 0.73 ms at 44.1 kHz, the decimation
+    /// 2 ms x host block. 32 samples at 48 kHz (0.67 ms), the decimation
     /// Marogna, Avanzini & Bank use for tension modulation (DAFx-10).
+    ///
+    /// Fix plan T4.39: the grid is that length of TIME at every rate
+    /// (controlGridSamples(): kControlGridSamples x fs / 48 kHz, rounded; 29 at
+    /// 44.1 kHz, 64 at 96 kHz). A grid of 32 samples at every rate stepped a
+    /// pitch sweep twice as often at 96 kHz, and the modal ring of a swept
+    /// pad came out different: Experimental FX Kit 50 (Plate, 240 -> 80 Hz)
+    /// read 4.8 dB less in its 1 kHz octave at 96 kHz than at 48 kHz, and
+    /// 0.06 dB with a 64-sample grid there.
     static constexpr int kControlGridSamples = 32;
+    static constexpr double kControlGridReferenceRate = 48000.0;
+
+    /// T4.39: the control grid in samples at this voice's rate.
+    [[nodiscard]] int controlGridSamples() const noexcept { return controlGridSamples_; }
 
     /// T1.13 (MB-052): the voice's auto-release. Once the voice output (after
     /// level, before pan: what VoicePool used to measure) has stayed below
     /// kAutoReleaseThreshold (-60 dBFS) for kAutoReleaseHoldMs, the voice
-    /// calls noteOff() at the next point of the kControlGridSamples grid, but
+    /// calls noteOff() at the next point of the controlGridSamples() grid, but
     /// never before kAutoReleaseGraceMs of voice time. The pool used to test
     /// the peak of each host block, so the release depended on the buffer
     /// size and a 1-sample host released every hit during its attack. The
@@ -394,6 +422,12 @@ private:
         // T5.5: the Level smoother's one-pole coefficient (kLevelSmoothMs).
         levelSmoothCoeff_ = static_cast<float>(
             1.0 - std::exp(-1.0 / (static_cast<double>(kLevelSmoothMs) * 0.001 * sampleRate)));
+        // T4.39: the control grid is kControlGridSamples at 48 kHz, the same
+        // length of time at every rate (exactly 32 at 48 kHz by the branch).
+        controlGridSamples_ = (sampleRate == kControlGridReferenceRate)
+            ? kControlGridSamples
+            : std::max(1, static_cast<int>(std::lround(
+                  static_cast<double>(kControlGridSamples) * sampleRate / kControlGridReferenceRate)));
 
         exciterBank_.prepare(sampleRate, voiceId);
         bodyBank_.prepare(sampleRate, voiceId);
@@ -414,7 +448,7 @@ private:
         const float energyAlpha = std::exp(-1.0f /
             (0.02f * static_cast<float>(sampleRate)));
         energyAlphaGrid_ =
-            std::pow(energyAlpha, static_cast<float>(kControlGridSamples));
+            std::pow(energyAlpha, static_cast<float>(controlGridSamples_));
         // T2.12: exactly 1 at the calibration rate by a branch (fast-math may
         // turn the division into a reciprocal multiply that misses 1.0), so
         // 44.1 kHz renders stay bit-identical.
@@ -1072,10 +1106,17 @@ public:
             // (per configuration, before the level factor and Body Trim) x
             // coupling, so only a shell that overshoots kBodyHeadroom there
             // gets quieter.
-            const float sg = gainsSupplied_
-                ? suppliedShellGain_
-                : std::min(measuredStrikeOutputGain(secondaryBank_),
-                           shellRealDriveCap(velocity, seedPitch ? initialPitchHz : 0.0f));
+            // Fix plan T4.39: a probe at another rate plays the 48 kHz shell
+            // gain at the bank's rate law (setReferenceRateLevels): the cap
+            // reads the sampled peak of a noise-driven body.
+            float sg = suppliedShellGain_;
+            if (!gainsSupplied_)
+            {
+                sg = (hasRefRateLevels_ && refRate_.shellGain > 0.0f)
+                    ? refRate_.shellGain * static_cast<float>(kLevelReferenceRate / sampleRate_)
+                    : std::min(measuredStrikeOutputGain(secondaryBank_),
+                               shellRealDriveCap(velocity, seedPitch ? initialPitchHz : 0.0f));
+            }
             secondaryBank_.setOutputGain(sg);
             secondaryBank_.setOutputSoftClipThreshold(0.0f);
             usedShellGain_ = sg;
@@ -1396,7 +1437,7 @@ public:
     //     the original nested-visit per-sample inner loop for correctness.
     //
     // Both paths run the pitch envelope, tension, Material Morph and the wire
-    // follower on the kControlGridSamples voice-time grid (T1.11): while any
+    // follower on the controlGridSamples() voice-time grid (T1.11): while any
     // of them is active, each chunk is cut at the next grid point and a grid
     // point retunes and snaps the bank (controlStep), so the render does not
     // depend on the host block size.
@@ -2148,6 +2189,49 @@ public:
     /// level.
     [[nodiscard]] float lastStrikeLevelFactor() const noexcept { return strikeNormLevelFactor_; }
 
+    /// Fix plan T4.39: the 48 kHz reference of a measurement at another rate.
+    /// The level factor (strikeLevelFactor) and the strike-level curve
+    /// (measureStrikeLevelSteps) are ratios of two probes of the same body:
+    /// probed at the host rate they read the body's sampled response, which
+    /// differs from the 48 kHz one by up to several dB on a noise-driven
+    /// NoiseBody (Acoustic Studio Kit 49's curve read -0.75 dB at v100 at
+    /// 48 kHz and -5.69 dB at 96 kHz), and a factor at the strike ceiling at
+    /// one rate fell under it at the other. The per-configuration gain is a
+    /// peak normalisation: the sampled peak of a noise-driven body moves with
+    /// the rate (NoiseBurst pads read -1.9 to +2.1 dB off the bank's rate law
+    /// at 96 kHz, every Impulse / Mallet pad within 0.1 dB of it), and so
+    /// are the shell gain's real-drive cap and the resonance make-up (Trap
+    /// Modern 38's make-up read -0.21 dB at 48 kHz, -3.64 dB at 96 kHz). Set
+    /// before a probe noteOn, this voice takes the level factor and the
+    /// curve points of `ref` (measured by a voice prepared at
+    /// kLevelReferenceRate on the same configuration) instead of probing
+    /// them, and, where they are > 0, the resonance make-up and the
+    /// per-configuration and shell gains, the gains at the rate law of the
+    /// rate-invariant bank (ModalResonatorBank::setRateInvariantExcitation:
+    /// a strike sampled at fs drives the bank fs / 48 kHz harder, so a gain
+    /// is the 48 kHz gain x 48 kHz / fs; a String body takes configGain as
+    /// its whole gain, unchanged). The probe strike still runs here
+    /// for the tension reference; a curve point of 0 is still probed here.
+    /// Cleared by clearReferenceRateLevels(); StrikeNormTable sets it around
+    /// each measurement.
+    static constexpr double kLevelReferenceRate = 48000.0;
+    void setReferenceRateLevels(const RateReferenceLevels& ref) noexcept
+    {
+        refRate_          = ref;
+        hasRefRateLevels_ = true;
+        invalidateStrikeNormCache();
+    }
+    /// T4.39: the per-configuration gain of the last strike-norm measurement,
+    /// before the level factor (the String body's whole gain).
+    [[nodiscard]] float lastStrikeConfigGain() const noexcept { return strikeNormConfigGain_; }
+    void clearReferenceRateLevels() noexcept
+    {
+        if (!hasRefRateLevels_)
+            return;
+        hasRefRateLevels_ = false;
+        invalidateStrikeNormCache();
+    }
+
     /// T4.36 test hook: with `on`, the level factor is still measured (the
     /// note is the same strike) but forced to 1, so the strike-norm gain is
     /// the plain per-configuration gain, as before the strike ceiling (T4.25):
@@ -2377,7 +2461,7 @@ private:
     // with exactly the spectrum the note will.
     // T4.14: `refAmpSq` receives the tension driver's reference, the bank's
     // getModalAmplitudeSq() read on the voice's control grid (after every
-    // kControlGridSamples-th probe sample, where controlStep reads the note):
+    // controlGridSamples()-th probe sample, where controlStep reads the note):
     // the largest value it holds for kTensionRefHoldSec (T2.23, MB-223),
     // divided by probeVelocity^2: the full-velocity reference, exact
     // for every exciter probed at 1.0 and, for FMImpulse (probed at the
@@ -2433,7 +2517,7 @@ private:
         // afterwards.
         const int strikes = (strikeCount > 0) ? strikeCount : strikeProbeCount(exciterType, 1);
         const int holdReads = std::clamp(
-            static_cast<int>(std::lround(kTensionRefHoldSec * sr / static_cast<float>(kControlGridSamples))),
+            static_cast<int>(std::lround(kTensionRefHoldSec * sr / static_cast<float>(controlGridSamples_))),
             1, kTensionRefHoldMaxReads);
         // T4.42: controlStep's tension law (Membrane only, as isTensionActive).
         const float glideAmt =
@@ -2480,7 +2564,7 @@ private:
                 {
                     // T4.42: controlStep's pitch push at each grid point.
                     const float basePitchHz = sweep ? pitchEnv.process() : naturalFundamentalHz_;
-                    if (i % kControlGridSamples == 0)
+                    if (i % controlGridSamples_ == 0)
                     {
                         const float eNorm =
                             std::min(bank.getModalAmplitudeSq() / glideRefAmpSq, 1.0f);
@@ -2505,7 +2589,7 @@ private:
                     peak = a;
                     lastMaxIndex = i;
                 }
-                if ((i + 1) % kControlGridSamples == 0)
+                if ((i + 1) % controlGridSamples_ == 0)
                 {
                     const float ampSq = bank.getModalAmplitudeSq();
                     maxAmpSq = std::max(maxAmpSq, ampSq);
@@ -2758,7 +2842,7 @@ private:
                 // controlStep's pitch push at each grid point, then the
                 // block-rate smoothing pass the renderers run per chunk.
                 const float basePitchHz = sweep ? pitchEnv.process() : naturalFundamentalHz_;
-                if (i % kControlGridSamples == 0)
+                if (i % controlGridSamples_ == 0)
                 {
                     float pitchHz = basePitchHz;
                     if (tension)
@@ -2989,6 +3073,13 @@ private:
             {
                 strikeNormGain_ =
                     measuredStringStrikeGain(bank, probeVelocity, startPitchHz, velocity);
+                // T4.39: the String's 48 kHz gain, where supplied (the probe
+                // above still runs: it restrikes the string). The waveguide's
+                // level per unit strike does not scale with the rate, so it
+                // plays at the 48 kHz gain unchanged.
+                if (hasRefRateLevels_ && refRate_.configGain > 0.0f)
+                    strikeNormGain_ = refRate_.configGain;
+                strikeNormConfigGain_ = strikeNormGain_;
             }
             else
             {
@@ -2999,15 +3090,25 @@ private:
                 // it measures). A test that renders the level before the
                 // ceiling (T4.36) forces the factor to 1 after measuring it,
                 // so its note is the same strike with the old gain.
-                const float configGain = measuredStrikeOutputGainExcited(
+                const float probedGain = measuredStrikeOutputGainExcited(
                     bank, exciter, probeVelocity, strikeNormRefEnergy_);
                 // T4.42: FMImpulse's tension reference, measured with the
                 // glide it drives (glideStrikeRefEnergy).
                 if (exciter == ExciterType::FMImpulse && body == BodyModelType::Membrane)
                     strikeNormRefEnergy_ =
                         glideStrikeRefEnergy(bank, probeVelocity, strikeNormRefEnergy_);
+                // T4.39: the 48 kHz per-configuration gain at the bank's
+                // rate law (setReferenceRateLevels) and the 48 kHz level
+                // factor, where they are supplied. The probe above still
+                // runs: it measures the tension reference at this rate.
+                const float configGain = (hasRefRateLevels_ && refRate_.configGain > 0.0f)
+                    ? refRate_.configGain * static_cast<float>(kLevelReferenceRate / sampleRate_)
+                    : probedGain;
                 if (!referenceProbe_)
-                    strikeNormLevelFactor_ = strikeLevelFactor(bank, key, configGain);
+                    strikeNormLevelFactor_ = hasRefRateLevels_
+                        ? refRate_.levelFactor
+                        : strikeLevelFactor(bank, key, probedGain);
+                strikeNormConfigGain_ = configGain;
                 strikeNormGain_ = levelFactorBypassed_
                     ? configGain
                     : configGain * strikeNormLevelFactor_;
@@ -3023,7 +3124,11 @@ private:
                 // stay what they were.
                 // Fourth ruling (Q3): a probe voice can skip it
                 // (setResonanceMakeupProbe); it then reads 0, not measured.
-                if (!referenceProbe_ && resonanceMakeupProbe_)
+                // T4.39: the 48 kHz make-up, where supplied (a ratio of two
+                // peaks through the filter, which the sampled peak moves).
+                if (!referenceProbe_ && hasRefRateLevels_ && refRate_.resonance > 0.0f)
+                    strikeNormResonanceMakeup_ = refRate_.resonance;
+                else if (!referenceProbe_ && resonanceMakeupProbe_)
                     strikeNormResonanceMakeup_ =
                         resonanceMakeup(bank, probeVelocity, strikeNormGain_ * bodyTrimGain_);
                 else if (!referenceProbe_ && toneShaper_.makeResonanceProbe().isActive())
@@ -3073,6 +3178,16 @@ private:
     {
         if (strikeNormRefEnergy_ <= 0.0f)
             return;
+        // T4.39: the 48 kHz curve's points where one is supplied.
+        if (hasRefRateLevels_)
+        {
+            for (int j = 0; j < kStrikeLevelSteps - 1; ++j)
+            {
+                const auto ji = static_cast<std::size_t>(j);
+                if ((mask & (1u << j)) != 0u && strikeLevelCurve_[ji] <= 0.0f)
+                    strikeLevelCurve_[ji] = refRate_.levelCurve[ji];
+            }
+        }
         clickLayer_.configure(clickLayerParams_);  // burstMs, mix
         const bool hasClick = clickLayer_.mix() > 0.0f;
         for (int j = 0; j < kStrikeLevelSteps - 1; ++j)
@@ -3662,8 +3777,8 @@ private:
     [[nodiscard]] int beginControlChunk(Krate::DSP::ModalResonatorBank& sharedBank,
                                         int maxLen) noexcept
     {
-        const int phase = static_cast<int>(voiceSampleCount_ % kControlGridSamples);
-        const int len = std::min(maxLen, kControlGridSamples - phase);
+        const int phase = static_cast<int>(voiceSampleCount_ % controlGridSamples_);
+        const int len = std::min(maxLen, controlGridSamples_ - phase);
         int ticks = len;
         if (phase == 0)
         {
@@ -3688,7 +3803,7 @@ private:
         // decayed ring, which can sit under the threshold for a moment).
         if (!releaseLatched_
             && !isSustainHeld()
-            && voiceSampleCount_ % kControlGridSamples == 0
+            && voiceSampleCount_ % controlGridSamples_ == 0
             && voiceSampleCount_ >= autoReleaseGraceSamples_
             && quietRunSamples_ >= autoReleaseHoldSamples_)
             noteOff();
@@ -3709,7 +3824,7 @@ private:
             autoReleaseGraceSamples_,
             now + std::max(1, autoReleaseHoldSamples_ - quietRunSamples_));
         const std::int64_t gridPoint =
-            (earliest + kControlGridSamples - 1) / kControlGridSamples * kControlGridSamples;
+            (earliest + controlGridSamples_ - 1) / controlGridSamples_ * controlGridSamples_;
         return static_cast<int>(std::min<std::int64_t>(maxLen, gridPoint - now));
     }
 
@@ -4043,6 +4158,13 @@ private:
     float          strikeNormLevelFactor_ = 1.0f;
     bool           levelFactorBypassed_   = false;
     float          bodyTrimGain_          = 1.0f;
+    // T4.39: the 48 kHz measurement a probe at another rate takes instead of
+    // its own (setReferenceRateLevels), and the per-configuration gain of
+    // the cached strike-norm measurement, before the level factor
+    // (lastStrikeConfigGain).
+    RateReferenceLevels refRate_{};
+    bool                hasRefRateLevels_     = false;
+    float               strikeNormConfigGain_ = 0.0f;
     // T4.14: the tension reference the cached probe measured (0 = none).
     float         strikeNormRefEnergy_ = 0.0f;
 
@@ -4133,7 +4255,7 @@ private:
 
     // T1.11 control grid: samples rendered since noteOn, and the pitch (Hz,
     // including the tension factor) and morph material last pushed into the
-    // body. Grid points sit at voiceSampleCount_ % kControlGridSamples == 0.
+    // body. Grid points sit at voiceSampleCount_ % controlGridSamples() == 0.
     std::int64_t voiceSampleCount_  = 0;
     float        lastPushedPitchHz_ = 0.0f;
     float        lastPushedMorph_   = 0.0f;
@@ -4145,6 +4267,8 @@ private:
     // prepare), the current run of consecutive output samples below
     // kAutoReleaseThreshold, and whether the voice was released (by MIDI or
     // by the auto-release) since its noteOn.
+    // T4.39: the control grid at this voice's rate (controlGridSamples()).
+    int  controlGridSamples_      = kControlGridSamples;
     int  autoReleaseGraceSamples_ = 0;
     int  autoReleaseHoldSamples_  = 0;
     int  quietRunSamples_         = 0;

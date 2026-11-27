@@ -28,11 +28,22 @@
 //       ExciterBank selects this type again it calls reset(), which restores
 //       the post-prepare state (the operator ratio and feedback set below are
 //       never changed afterwards; frequency and level are set before use).
+//
+// Oversampling (fix plan T4.39, user ruling Q1 (A), 2026-11-27): below
+// kOversampleBelowRate (88.2 kHz) the two operators and the envelopes run at
+// twice the host rate and a polyphase IIR halfband decimator brings the strike
+// back to the host rate. A hard strike's sidebands reach far above 24 kHz;
+// sampled at 44.1 / 48 kHz they folded back into the audio band (an ideal FM
+// strike read 2.68 dB off a 384 kHz render in its octave bands at 48 kHz,
+// 0.48 dB at 96 kHz), so a pad sounded different at 96 kHz. At 88.2 kHz and
+// above the exciter runs at the host rate, as before.
 // ==============================================================================
 
+#include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/processors/fm_operator.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -40,11 +51,18 @@ namespace Membrum {
 
 struct FMImpulseExciter
 {
+    /// T4.39: host rates below this run the exciter at twice the rate.
+    static constexpr double kOversampleBelowRate = 88200.0;
+
     void prepare(double sampleRate, std::uint32_t /*voiceId*/) noexcept
     {
         sampleRate_ = sampleRate;
-        carrier_.prepare(sampleRate);
-        modulator_.prepare(sampleRate);
+        oversampled_ = sampleRate < kOversampleBelowRate;
+        // T4.39: the operators and the envelopes run at the internal rate.
+        const double rate = oversampled_ ? 2.0 * sampleRate : sampleRate;
+        decimator_.setFactor(2);
+        carrier_.prepare(rate);
+        modulator_.prepare(rate);
 
         carrier_.setRatio(1.0f);
         modulator_.setRatio(1.0f);
@@ -58,8 +76,8 @@ struct FMImpulseExciter
         // FR-014: modIndex decays FASTER than amp.
         constexpr float kAmpTauSec      = 0.080f; // 80 ms (≤ 100 ms)
         constexpr float kModIndexTauSec = 0.030f; // 30 ms — faster than amp
-        ampCoeff_      = std::exp(-6.9078f / (kAmpTauSec      * static_cast<float>(sampleRate)));
-        modIndexCoeff_ = std::exp(-6.9078f / (kModIndexTauSec * static_cast<float>(sampleRate)));
+        ampCoeff_      = std::exp(-6.9078f / (kAmpTauSec      * static_cast<float>(rate)));
+        modIndexCoeff_ = std::exp(-6.9078f / (kModIndexTauSec * static_cast<float>(rate)));
 
         reset();
     }
@@ -68,6 +86,7 @@ struct FMImpulseExciter
     {
         carrier_.reset();
         modulator_.reset();
+        decimator_.reset();
         ampEnv_      = 0.0f;
         modIndexEnv_ = 0.0f;
         active_      = false;
@@ -77,9 +96,11 @@ struct FMImpulseExciter
     {
         velocity = std::clamp(velocity, 0.0f, 1.0f);
 
-        // Reset operator phases for glitch-free retrigger.
+        // Reset operator phases for glitch-free retrigger (and, T4.39, the
+        // decimator, which a strike starts from rest as it starts the phases).
         carrier_.reset();
         modulator_.reset();
+        decimator_.reset();
 
         // Chowning bell: carrier:modulator = 1:1.4 (FR-014).
         // FR-016 / SC-004: velocity scales the base frequency so the spectral
@@ -147,7 +168,27 @@ struct FMImpulseExciter
     {
         if (!active_)
             return 0.0f;
+        if (!oversampled_)
+            return step();
+        // T4.39: two steps at twice the host rate, decimated.
+        std::array<float, 2> twoX{};
+        twoX[0] = step();
+        twoX[1] = step();
+        return decimator_.downsample(twoX.data());
+    }
 
+    [[nodiscard]] bool isActive() const noexcept { return active_; }
+
+    /// T4.39: true when the exciter runs at twice the host rate.
+    [[nodiscard]] bool isOversampled() const noexcept { return oversampled_; }
+
+    /// One sample at the internal rate (the host rate, or twice it), before
+    /// the decimator; process() calls it once or twice per host sample.
+    /// Public so the contract test bounds the FM operator at its internal
+    /// rate (T4.39 ruling Q-A, 2026-11-27): the halfband decimator is
+    /// unscaled, so the host-rate output may reach 1.48 at 44.1 / 48 kHz.
+    [[nodiscard]] float step() noexcept
+    {
         // Step 1: Modulator at UNIT level; the modulation index (radians of PM)
         //   is applied as an explicit gain on the modulator output. L-3
         //   (AUDIT-signal-path): routing modulationIndex_ (0.5..3.0) through
@@ -174,12 +215,13 @@ struct FMImpulseExciter
         return carrierOut;
     }
 
-    [[nodiscard]] bool isActive() const noexcept { return active_; }
-
 private:
     Krate::DSP::FMOperator carrier_{};
     Krate::DSP::FMOperator modulator_{};
+    // T4.39: the halfband decimator (factor 2) of the oversampled strike.
+    Krate::DSP::PolyphaseHalfbandOversampler decimator_{};
     double sampleRate_       = 44100.0;
+    bool   oversampled_      = false;
     float  ampEnv_           = 0.0f;
     float  modIndexEnv_      = 0.0f;
     float  ampCoeff_         = 0.0f;

@@ -26,15 +26,28 @@
 //   - process() returns 0.0 when burst is done
 //   - All state pre-allocated in prepare()
 //   - Retrigger safe (no allocation, resets envelope)
+//
+// Oversampling (fix plan T4.39, user ruling Q1 (A), 2026-11-27): below
+// kOversampleBelowRate (88.2 kHz) the burst (noise, envelope and SVF) runs at
+// twice the host rate and a polyphase IIR halfband decimator brings it back
+// to the host rate. The SVF's bilinear (TPT) response is pulled toward its
+// zero at the host Nyquist, so at 48 kHz the burst lost its top octave
+// against a 96 kHz render, and the body it strikes rang that much less there
+// (Latin Perc 55 / 56, NoiseBurst into NoiseBody: about 6 dB in 11-22 kHz at
+// 96 kHz against 48 kHz, T4.39's stage captures). At twice the rate the burst
+// is the one a 96 kHz render plays. At 88.2 kHz and above it runs at the
+// host rate, as before.
 // ==============================================================================
 
 #include "dsp/level_calibration.h"
 
 #include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
+#include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/primitives/svf.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <numbers>
@@ -43,16 +56,23 @@ namespace Membrum {
 
 struct NoiseBurstExciter
 {
+    /// T4.39: host rates below this run the burst at twice the rate.
+    static constexpr double kOversampleBelowRate = 88200.0;
+
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
-        sampleRate_ = sampleRate;
-        noise_.prepare(sampleRate);
+        // T4.39: the burst runs at the internal rate (twice the host rate
+        // below kOversampleBelowRate); sampleRate_ is that rate.
+        oversampled_ = sampleRate < kOversampleBelowRate;
+        sampleRate_ = oversampled_ ? 2.0 * sampleRate : sampleRate;
+        decimator_.setFactor(2);
+        noise_.prepare(sampleRate_);
         // Violet noise (+6 dB/oct) has the highest spectral centroid of all
         // colors — chosen to guarantee NoiseBurst dominates the upper spectrum
         // compared to ImpactExciter transients (US1-3).
         noise_.setColor(Krate::DSP::NoiseColor::Violet);
         noise_.setSeed(0xB357u ^ voiceId);
-        filter_.prepare(sampleRate);
+        filter_.prepare(sampleRate_);
         // Lowpass (Q 2, a mild resonant peak at the cutoff): the response this
         // exciter has always shipped with. It used to request Bandpass, but the
         // shared SVF's snapToTarget() restored the prepare-time Lowpass mix on
@@ -64,8 +84,9 @@ struct NoiseBurstExciter
         filter_.setCutoff(2000.0f);
         filter_.snapToTarget();
         // T2.13 (MB-024): the Violet burst through this Lowpass (Q 2) at the
-        // velocity's cutoff keeps its 48 kHz energy at every rate.
-        rateGain_.build(Krate::DSP::NoiseColor::Violet, sampleRate, 2.0,
+        // velocity's cutoff keeps its 48 kHz energy at every rate (T4.39: at
+        // the internal rate).
+        rateGain_.build(Krate::DSP::NoiseColor::Violet, sampleRate_, 2.0,
                         Krate::DSP::SVFMode::Lowpass, cutoffForVelocity);
         reset();
     }
@@ -74,6 +95,7 @@ struct NoiseBurstExciter
     {
         noise_.reset();
         filter_.reset();
+        decimator_.reset();
         sampleIdx_   = 0;
         burstTotal_  = 0;
         riseSamples_ = 0;
@@ -155,7 +177,31 @@ struct NoiseBurstExciter
             active_ = false;
             return 0.0f;
         }
+        if (!oversampled_)
+            return step();
+        // T4.39: two steps at twice the host rate, decimated.
+        std::array<float, 2> twoX{};
+        twoX[0] = step();
+        twoX[1] = step();
+        return decimator_.downsample(twoX.data());
+    }
 
+    [[nodiscard]] bool isActive() const noexcept
+    {
+        return active_ && sampleIdx_ < burstTotal_;
+    }
+
+    /// T4.39: true when the burst runs at twice the host rate.
+    [[nodiscard]] bool isOversampled() const noexcept { return oversampled_; }
+
+private:
+    static constexpr float kPi = std::numbers::pi_v<float>;
+
+    /// One sample of the burst at the internal rate (0 past its end).
+    [[nodiscard]] float step() noexcept
+    {
+        if (sampleIdx_ >= burstTotal_)
+            return 0.0f;
         float env;
         if (sampleIdx_ < riseSamples_)
         {
@@ -174,14 +220,6 @@ struct NoiseBurstExciter
         return out;
     }
 
-    [[nodiscard]] bool isActive() const noexcept
-    {
-        return active_ && sampleIdx_ < burstTotal_;
-    }
-
-private:
-    static constexpr float kPi = std::numbers::pi_v<float>;
-
     [[nodiscard]] static float cutoffForVelocity(float velocity) noexcept
     {
         return 800.0f * std::pow(12.0f, velocity);
@@ -190,7 +228,10 @@ private:
     Krate::DSP::NoiseOscillator noise_{};
     Krate::DSP::SVF             filter_{};
     LevelCalibration::RateGainCurve<17> rateGain_{};
-    double sampleRate_       = 44100.0;
+    // T4.39: the halfband decimator of the oversampled burst.
+    Krate::DSP::PolyphaseHalfbandOversampler decimator_{};
+    bool   oversampled_      = false;
+    double sampleRate_       = 44100.0;  // the internal rate (T4.39)
     int    sampleIdx_        = 0;
     int    burstTotal_       = 0;
     int    riseSamples_      = 0;

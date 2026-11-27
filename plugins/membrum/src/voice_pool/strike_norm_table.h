@@ -34,6 +34,18 @@
 // with the gains. Inline, only the grid points the note-on's velocity needs
 // are measured, once per config change, as for an FMImpulse velocity step.
 //
+// Fix plan T4.39: at a rate other than 48 kHz the level factor (T4.25) and the
+// strike-level curve (T4.13), both ratios of two probes of the same body, are
+// measured on a second probe voice prepared at 48 kHz
+// (DrumVoice::kLevelReferenceRate) and handed to the host-rate probe
+// (DrumVoice::setReferenceRateLevels), and so is the per-configuration gain of
+// a modal body (its peak normalisation; FMImpulse keeps its own), which the
+// host-rate probe plays at the bank's rate law (x 48 kHz / fs), and the String
+// waveguide's whole gain, played unchanged (its level per unit strike does not
+// scale with the rate). The host-rate probe still measures the tension reference, the shell
+// gain and the resonance make-up. A pad then plays the levels it plays at
+// 48 kHz at every rate; at 48 kHz nothing changes.
+//
 // When a gain is measured (at most once per pad per config change):
 //   - prepare() (setup thread): every pad whose config or rate changed;
 //   - the worker thread (startWorker(), started by Processor::setActive(true)):
@@ -91,6 +103,13 @@ public:
     /// (both > 0): linear in dB between them; `lo` on a grid step.
     [[nodiscard]] static float resonanceBetweenGridSteps(float lo, float hi, int k) noexcept;
 
+    /// T4.39: a configuration's measurement at DrumVoice::kLevelReferenceRate
+    /// (gains and make-up 0 for FMImpulse, whose gains are per velocity step:
+    /// the host-rate probe keeps its own gains and takes each resonance grid
+    /// step's 48 kHz make-up, measured per step; the String hands on its whole
+    /// gain only, as configGain).
+    using ReferenceLevels = RateReferenceLevels;
+
     StrikeNormTable();
     ~StrikeNormTable();
 
@@ -106,12 +125,23 @@ public:
     /// an Impulse / Mallet config's strike-level curve measured too (T4.13).
     /// `resonance` false skips the tone shaper's resonance make-up (T3.4): it
     /// then reads 0 where it would be measured, 1 where there is none.
+    /// `reference` (T4.39), when given, replaces the level factor and the
+    /// strike-level points the probe would measure (measureReferenceLevels).
     /// Leaves the probe silent. Allocation-free; one compiled copy serves
     /// every thread.
     static StrikeNormGains measure(DrumVoice& probe, const PadConfig& cfg,
                                    float velocity = 1.0f,
                                    std::uint32_t levelSteps = 0u,
-                                   bool resonance = true) noexcept;
+                                   bool resonance = true,
+                                   const ReferenceLevels* reference = nullptr) noexcept;
+
+    /// T4.39: the level factor, the strike-level points `levelSteps` and (for
+    /// a modal body struck by any exciter but FMImpulse) the body and shell
+    /// gains and the resonance make-up of `cfg`, measured on `refProbe`
+    /// (prepared at DrumVoice::kLevelReferenceRate) with a velocity-1 probe
+    /// note. Leaves the probe silent; allocation-free.
+    static ReferenceLevels measureReferenceLevels(DrumVoice& refProbe, const PadConfig& cfg,
+                                                  std::uint32_t levelSteps) noexcept;
 
     /// Setup thread (processing stopped): stops the worker, prepares the probe
     /// voices and measures every pad that is new, edited, or all of them when
@@ -165,8 +195,10 @@ private:
     // T4.14) and `velResTable` (resonance make-up, T3.4: measured on its
     // grid, interpolated between) at every velocity step. Stops early and returns false once `stillCurrent()` reports the
     // request superseded.
+    // T4.39: `refProbe` (null at 48 kHz) measures the 48 kHz levels first.
     template <typename StillCurrent>
-    static bool measureAll(DrumVoice& probe, const PadConfig& cfg, StrikeNormGains& gains,
+    static bool measureAll(DrumVoice& probe, DrumVoice* refProbe, const PadConfig& cfg,
+                           StrikeNormGains& gains,
                            VelocityTable& velTable, VelocityTable& velRefTable,
                            VelocityTable& velResTable,
                            const StillCurrent& stillCurrent) noexcept;
@@ -174,6 +206,11 @@ private:
     // Allocated in the constructor (host thread).
     std::unique_ptr<DrumVoice>                    inlineProbe_;
     std::unique_ptr<DrumVoice>                    workerProbe_;
+    // T4.39: the 48 kHz twins of the two probes, used at any other rate
+    // (referenceRateProbes_).
+    std::unique_ptr<DrumVoice>                    inlineRefProbe_;
+    std::unique_ptr<DrumVoice>                    workerRefProbe_;
+    bool                                          referenceRateProbes_ = false;
     std::unique_ptr<std::array<Request, kRingSize>> ring_;
     std::atomic<std::uint32_t>                    head_{0};  // consumer position
     std::atomic<std::uint32_t>                    tail_{0};  // producer position

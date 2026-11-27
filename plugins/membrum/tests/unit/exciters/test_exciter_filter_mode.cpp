@@ -16,7 +16,10 @@
 //               Lowpass at 500 x 40^v after it (T4.33)
 //   Friction:   Bandpass, Q 1.5, cutoff 400 x 20^v
 // The sources mirror each exciter's prepare / trigger / process
-// (noise_burst_exciter.h, clap_exciter.h, friction_exciter.h).
+// (noise_burst_exciter.h, clap_exciter.h, friction_exciter.h). Fix plan T4.39:
+// NoiseBurst runs at twice 48 kHz and decimates, so its source and reference
+// SVF run at 96 kHz and the reference goes through the same halfband
+// decimator.
 //
 // Friction's part of MB-273 is refuted: its trigger calls the SVF's reset()
 // after snapToTarget(), and reset() recomputes the mix from the mode, so it
@@ -33,6 +36,7 @@
 
 #include <krate/dsp/primitives/adsr_envelope.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
+#include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/primitives/svf.h>
 #include <krate/dsp/processors/bow_exciter.h>
 
@@ -51,24 +55,34 @@ constexpr std::size_t kModeRenderSamples = 8192;  // 170 ms: every burst ends in
 constexpr std::uint32_t kModeVoiceId = 0u;
 constexpr float kModePi = std::numbers::pi_v<float>;
 
+/// NoiseBurst's internal rate at kModeSampleRate: fix plan T4.39 runs the
+/// burst at twice a host rate below 88.2 kHz and decimates it.
+constexpr double kNoiseBurstInternalRate = 2.0 * kModeSampleRate;
+
 /// NoiseBurstExciter's pre-filter signal for one hit on a fresh exciter
-/// (prepare, setContactMs(contactNorm), trigger(velocity)).
+/// (prepare, setContactMs(contactNorm), trigger(velocity)), at its internal
+/// rate, with its rate gain (T2.13; not 1 at the internal rate, T4.39).
 [[nodiscard]] std::vector<float> renderNoiseBurstSource(float velocity, float contactNorm)
 {
     Krate::DSP::NoiseOscillator noise;
-    noise.prepare(kModeSampleRate);
+    noise.prepare(kNoiseBurstInternalRate);
     noise.setColor(Krate::DSP::NoiseColor::Violet);
     noise.setSeed(0xB357u ^ kModeVoiceId);
     noise.reset();
 
+    Membrum::LevelCalibration::RateGainCurve<17> rateGain;
+    rateGain.build(Krate::DSP::NoiseColor::Violet, kNoiseBurstInternalRate, 2.0,
+                   Krate::DSP::SVFMode::Lowpass,
+                   [](float v) noexcept { return 800.0f * std::pow(12.0f, v); });
+
     const float contactMs = 2.0f + std::clamp(contactNorm, 0.0f, 1.0f) * 13.0f;
     const float durationMs = std::max(0.5f, contactMs * (1.2f - 0.4f * velocity));
-    const float samplesF = durationMs * 1e-3f * static_cast<float>(kModeSampleRate);
+    const float samplesF = durationMs * 1e-3f * static_cast<float>(kNoiseBurstInternalRate);
     const int burstTotal = std::max(2, static_cast<int>(std::lround(samplesF)));
     const int riseSamples = std::max(1, burstTotal / 5);
     const int decaySamples = std::max(1, burstTotal - riseSamples);
     const float decayK = 6.9078f / static_cast<float>(decaySamples);
-    const float amplitude = 0.2f + 0.8f * velocity;
+    const float amplitude = (0.2f + 0.8f * velocity) * rateGain.at(velocity);
 
     std::vector<float> source(static_cast<std::size_t>(burstTotal));
     for (int n = 0; n < burstTotal; ++n)
@@ -198,6 +212,30 @@ constexpr float kModePi = std::numbers::pi_v<float>;
     return out;
 }
 
+/// NoiseBurst's reference (T4.39): the source through the reference SVF in
+/// the declared mode at the internal rate (zero past the burst's end, where
+/// the exciter stops filtering), then the exciter's halfband decimator back
+/// to kModeSampleRate; zero once the burst's last pair is out.
+[[nodiscard]] std::vector<float> noiseBurstReference(const std::vector<float>& source, float cutoff)
+{
+    Krate::DSP::SVF reference;
+    reference.setMode(Krate::DSP::SVFMode::Lowpass);
+    reference.setResonance(2.0f);
+    reference.setCutoff(cutoff);
+    reference.prepare(kNoiseBurstInternalRate);
+    std::vector<float> twoX(source.size() + 1, 0.0f);
+    for (std::size_t i = 0; i < source.size(); ++i)
+        twoX[i] = reference.process(source[i]);
+    Krate::DSP::PolyphaseHalfbandOversampler decimator;
+    decimator.setFactor(2);
+    decimator.reset();
+    std::vector<float> out(kModeRenderSamples, 0.0f);
+    const std::size_t hostLength = (source.size() + 1) / 2;
+    for (std::size_t k = 0; k < hostLength && k < out.size(); ++k)
+        out[k] = decimator.downsample(&twoX[2 * k]);
+    return out;
+}
+
 template <typename Exciter>
 [[nodiscard]] std::vector<float> renderHit(Exciter& exciter, float velocity)
 {
@@ -239,9 +277,8 @@ TEST_CASE("NoiseBurst, Clap and Friction exciters run their filter in the declar
         exciter.prepare(kModeSampleRate, kModeVoiceId);
         exciter.setContactMs(kContact);
         const auto hit = renderHit(exciter, velocity);
-        const auto expected =
-            filterReference(renderNoiseBurstSource(velocity, kContact), SVFMode::Lowpass, 2.0f,
-                            800.0f * std::pow(12.0f, velocity), 1.0f);
+        const auto expected = noiseBurstReference(renderNoiseBurstSource(velocity, kContact),
+                                                  800.0f * std::pow(12.0f, velocity));
         checkMatchesReference("NoiseBurst", velocity, hit, expected);
     }
 
