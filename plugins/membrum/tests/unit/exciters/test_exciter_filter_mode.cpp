@@ -12,7 +12,8 @@
 // target comes from the final settings), on the same pre-filter source,
 // within 1e-6:
 //   NoiseBurst: Lowpass, Q 2, cutoff 800 x 12^v
-//   Clap:       Lowpass, Q 1, cutoff 1200 + 1000 v
+//   Clap:       Lowpass, Q 1, cutoff 2200; below full velocity a Butterworth
+//               Lowpass at 500 x 40^v after it (T4.33)
 //   Friction:   Bandpass, Q 1.5, cutoff 400 x 20^v
 // The sources mirror each exciter's prepare / trigger / process
 // (noise_burst_exciter.h, clap_exciter.h, friction_exciter.h).
@@ -244,13 +245,24 @@ TEST_CASE("NoiseBurst, Clap and Friction exciters run their filter in the declar
         checkMatchesReference("NoiseBurst", velocity, hit, expected);
     }
 
-    SECTION("Clap: Lowpass, Q 1, cutoff 1200 + 1000 v")
+    SECTION("Clap: Lowpass, Q 1, cutoff 2200, then the brightness Lowpass below full velocity")
     {
         Membrum::ClapExciter exciter;
         exciter.prepare(kModeSampleRate, kModeVoiceId);
         const auto hit = renderHit(exciter, velocity);
-        const auto expected = filterReference(renderClapSource(velocity), SVFMode::Lowpass, 1.0f,
-                                              1200.0f + 1000.0f * velocity, 1.0f);
+        const auto source = renderClapSource(velocity);
+        auto expected = filterReference(source, SVFMode::Lowpass, 1.0f, 2200.0f, 1.0f);
+        if (velocity < 1.0f)
+        {
+            // T4.33: a Butterworth Lowpass at 500 x 40^v after it, with the
+            // gain that holds the level at 1.6 kHz, sqrt(1 + (1600 / fc)^4)
+            // (clap_exciter.h); both stages stop where the burst ends.
+            const float fc = 500.0f * std::pow(40.0f, velocity);
+            const float r2 = (1600.0f / fc) * (1600.0f / fc);
+            expected.resize(source.size());
+            expected = filterReference(expected, SVFMode::Lowpass, 0.70710678f, fc,
+                                       std::sqrt(1.0f + r2 * r2));
+        }
         checkMatchesReference("Clap", velocity, hit, expected);
     }
 

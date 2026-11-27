@@ -1050,6 +1050,20 @@ public:
         // applied the deferred type swap).
         noiseLayer_.trigger(measuredStrikeLevel >= 0.0f ? measuredStrikeLevel
                                                         : exciterBank_.strikeLevel(velocity));
+        // Fix plan T4.33 (MB-281): a Clap on the NoiseBody plays the body's
+        // noise wash at the clap's strike level too. Left at 1 under the
+        // velocity-scaled bursts, the wash grew about 8 dB against them at
+        // velocity 0.25 and the soft clap lost its flam (one burst on the
+        // 8-hit mean against three hard) and read brighter than the hard one.
+        // At full velocity the level is 1: the hard clap is unchanged.
+        if (exciterBank_.getCurrentType() == ExciterType::Clap)
+        {
+            const float washLevel = exciterBank_.strikeLevel(velocity);
+            bodyBank_.withActive([washLevel](auto& body, Krate::DSP::ModalResonatorBank&) noexcept {
+                if constexpr (requires { body.retriggerNoise(washLevel); })
+                    body.retriggerNoise(washLevel);
+            });
+        }
 
         // Always-on click transient (Phase 7). Fires alongside the selected
         // exciter; its output sums into the excitation path so it drives the

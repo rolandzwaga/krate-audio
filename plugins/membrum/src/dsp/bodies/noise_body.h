@@ -84,6 +84,15 @@ struct NoiseBody
         modalMix_ = r.modalMix;
     }
 
+    /// Fix plan T4.33 (MB-281): re-trigger this note's noise wash at
+    /// `levelGain` (configureForNoteOn triggers it at 1). DrumVoice calls it
+    /// for the Clap exciter, whose bursts follow its strike level: a wash
+    /// left at 1 grew against them on soft hits and masked the flam.
+    void retriggerNoise(float levelGain) noexcept
+    {
+        noiseLayer_.trigger(levelGain);
+    }
+
     [[nodiscard]] float processSample(Krate::DSP::ModalResonatorBank& sharedBank,
                                       float excitation) noexcept
     {
