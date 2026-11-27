@@ -205,7 +205,7 @@ Each body model is a parallel modal resonator bank tuned to research-backed mode
 | Control | Description |
 |---------|-------------|
 | **Material** | Sweeps the per-mode damping law from woody (high HF damping, fast decay of upper modes) to metallic (uniform damping, sustained ring) |
-| **Size** | Exponential frequency scaling of the entire mode set (large = lower fundamental, small = higher) |
+| **Size** | Exponential frequency scaling of the entire mode set (large = lower fundamental, small = higher). While the Pitch Envelope's Time is above 0 the envelope sets the pitch and Size sets only the decay and the strike (the knob dims and reads **Size (decay)**) |
 | **Decay** | Global decay-time scaling that preserves Material character |
 | **Strike Position** | Center strike (0) excites fundamental modes; edge strike (1) excites higher-order modes for complex timbres |
 | **Level** | Per-pad output gain |
@@ -329,11 +329,13 @@ body output -> Drive -> Wavefolder -> DC Blocker -> SVF Filter (with envelope) -
 
 A separate absolute-Hz envelope (start, end, time, exp/lin curve) drives the body fundamental for 808-style transient pitch sweeps. The XY display lets you drag the start and end points directly.
 
+While Time is above 0 the envelope sets the pitch and Size does not: Size then sets only the decay and the strike. The editor shows this by dimming the Size knob and labelling it **Size (decay)**; the knob stays usable. Set Time to 0 to tune the drum with Size again.
+
 | Control | Description |
 |---------|-------------|
-| **Start (Hz)** | Initial fundamental at note-on |
-| **End (Hz)** | Steady-state fundamental |
-| **Time (ms)** | Sweep duration |
+| **Start (Hz)** | Initial fundamental at note-on (default 160 Hz) |
+| **End (Hz)** | Steady-state fundamental (default 50 Hz) |
+| **Time (ms)** | Sweep duration; 0 turns the envelope off and Size sets the pitch |
 | **Curve** | Exponential (snap) ↔ Linear (audible glide) |
 
 ---

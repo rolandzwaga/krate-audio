@@ -283,8 +283,12 @@ struct PadConfig
     float tsFilterEnvAmount  = 0.5f;  // normalized (bipolar in denorm)
     float tsDriveAmount      = 0.0f;
     float tsFoldAmount       = 0.0f;
-    float tsPitchEnvStart    = 0.0f;  // normalized (log scale)
-    float tsPitchEnvEnd      = 0.0f;
+    // normalized (log scale, 20 * 100^n Hz). MB-083 (fix plan T5.4): the spec's
+    // 160 Hz and 50 Hz (specs/137-membrum-phase2-exciters-bodies/spec.md
+    // :274-275), log(160/20)/log(100) and log(50/20)/log(100); 0 = 20 Hz once
+    // dropped a pad on which only Time was raised to 20 Hz.
+    float tsPitchEnvStart    = 0.451545f;
+    float tsPitchEnvEnd      = 0.198970f;
     float tsPitchEnvTime     = 0.0f;
     float tsPitchEnvCurve    = 0.0f;  // discrete: 0=Exp, 1=Lin
     float tsFilterEnvAttack  = 0.0f;

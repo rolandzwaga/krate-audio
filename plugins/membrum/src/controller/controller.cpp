@@ -149,8 +149,8 @@ const PadParamSpec kPadParamSpecs[] = {
     {.offset = kPadTSFilterEnvAmount,  .name = "Filter Env Amount",   .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
     {.offset = kPadTSDriveAmount,      .name = "Drive Amount",        .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
     {.offset = kPadTSFoldAmount,       .name = "Fold Amount",         .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSPitchEnvStart,    .name = "PitchEnv Start",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSPitchEnvEnd,      .name = "PitchEnv End",        .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
+    {.offset = kPadTSPitchEnvStart,    .name = "PitchEnv Start",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.451545 },  // 160 Hz (MB-083)
+    {.offset = kPadTSPitchEnvEnd,      .name = "PitchEnv End",        .isDiscrete = false, .stepCount = 0, .defaultValue = 0.198970 },  // 50 Hz
     {.offset = kPadTSPitchEnvTime,     .name = "PitchEnv Time",       .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
     {.offset = kPadTSPitchEnvCurve,    .name = "PitchEnv Curve",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
     {.offset = kPadTSFilterEnvAttack,  .name = "Filter Env Atk",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
@@ -330,8 +330,8 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
         {.id = kToneShaperFilterEnvAmountId, .name = "Tone Shaper Filter Env Amt",  .defaultValue = 0.5,      .unit = nullptr },
         {.id = kToneShaperDriveAmountId,     .name = "Tone Shaper Drive",           .defaultValue = 0.0,      .unit = nullptr },
         {.id = kToneShaperFoldAmountId,      .name = "Tone Shaper Fold",            .defaultValue = 0.0,      .unit = nullptr },
-        {.id = kToneShaperPitchEnvStartId,   .name = "Tone Shaper PitchEnv Start",  .defaultValue = 0.070721, .unit = "Hz" },
-        {.id = kToneShaperPitchEnvEndId,     .name = "Tone Shaper PitchEnv End",    .defaultValue = 0.0,      .unit = "Hz" },
+        {.id = kToneShaperPitchEnvStartId,   .name = "Tone Shaper PitchEnv Start",  .defaultValue = 0.451545, .unit = "Hz" },  // 160 Hz (MB-083)
+        {.id = kToneShaperPitchEnvEndId,     .name = "Tone Shaper PitchEnv End",    .defaultValue = 0.198970, .unit = "Hz" },  // 50 Hz
         {.id = kToneShaperPitchEnvTimeId,    .name = "Tone Shaper PitchEnv Time",   .defaultValue = 0.0,      .unit = "ms" },
         {.id = kToneShaperFilterEnvAttackId,  .name = "Tone Shaper Filter Atk",     .defaultValue = 0.0,      .unit = "ms" },
         {.id = kToneShaperFilterEnvDecayId,   .name = "Tone Shaper Filter Dec",     .defaultValue = 0.1,      .unit = "ms" },
@@ -881,6 +881,9 @@ tresult PLUGIN_API Controller::setParamNormalized(ParamID tag, ParamValue value)
     {
         requestViewRefresh(kRefreshPitchEnvDisplay);
     }
+    // MB-083: Size stops setting the pitch while the envelope's Time is > 0.
+    if (tag == static_cast<ParamID>(kToneShaperPitchEnvTimeId))
+        requestViewRefresh(kRefreshSizePitch);
 
     // MB-098: the Material Morph XY pad draws its own cursor from X / Y it
     // holds itself; move it on every source of change (automation, a per-pad
@@ -1105,7 +1108,7 @@ void Controller::syncGlobalProxyFromPad(int padIndex)
     // MB-157).
     requestViewRefresh(kRefreshMorphControls | kRefreshFilterEnvDisplay
                        | kRefreshPitchEnvDisplay | kRefreshContextControls
-                       | kRefreshMorphPad | kRefreshPadGrid);
+                       | kRefreshMorphPad | kRefreshPadGrid | kRefreshSizePitch);
 }
 
 IPlugView* PLUGIN_API Controller::createView(const char* name)
@@ -1511,6 +1514,30 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
     if (morphViewCached)
         updateMorphControlsEnabled();
 
+    // MB-083 (fix plan T5.4): the Size knob and its label, by control tag and
+    // by the exact title "Size" (never the "Body Size" macro label), so the
+    // freshly built template shows whether Size sets the pitch.
+    bool sizeViewCached = false;
+    if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(view);
+        ctrl != nullptr && ctrl->getTag() == static_cast<int32>(kSizeId))
+    {
+        sizeKnobView_ = ctrl;
+        ctrl->registerViewListener(this);
+        sizeViewCached = true;
+    }
+    if (auto* label = dynamic_cast<VSTGUI::CTextLabel*>(view))
+    {
+        VSTGUI::UTF8StringPtr t = label->getText();
+        if (t != nullptr && std::strcmp(t, "Size") == 0)
+        {
+            sizeLabelView_ = label;
+            label->registerViewListener(this);
+            sizeViewCached = true;
+        }
+    }
+    if (sizeViewCached)
+        updateSizePitchIndicator();
+
     // Tone Shaper Filter ADSR display (Advanced template). Membrum's filter
     // envelope times are decoded cubically with asymmetric maxima: attack
     // n^3 x 500 ms, decay/release n^3 x 2000 ms (see dsp/pad_config_apply.h). The shared ADSRDisplay exposes
@@ -1568,6 +1595,8 @@ void Controller::viewWillDelete(VSTGUI::CView* view)
     if (view == morphCurveView_)           morphCurveView_           = nullptr;
     if (view == morphDurLabel_)            morphDurLabel_            = nullptr;
     if (view == filterEnvDisplay_)         filterEnvDisplay_         = nullptr;
+    if (view == sizeKnobView_)             sizeKnobView_             = nullptr;
+    if (view == sizeLabelView_)            sizeLabelView_            = nullptr;
 
     view->unregisterViewListener(this);
 }
@@ -1697,6 +1726,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
     // Same for the pitch-envelope display in whichever template was just
     // built (Simple or Advanced).
     updatePitchEnvelopeDisplay();
+    // MB-083: Size's dim and label for the selected pad's pitch envelope.
+    updateSizePitchIndicator();
     // Dim the context-only controls for the selected pad's exciter, body,
     // shell and noise settings, and re-dim them whenever VST3Editor's
     // parameter listener re-enables one (see update()).
@@ -1744,6 +1775,8 @@ void Controller::willClose(VSTGUI::VST3Editor* /*editor*/)
     morphDurationView_       = nullptr;
     morphCurveView_          = nullptr;
     morphDurLabel_           = nullptr;
+    sizeKnobView_            = nullptr;
+    sizeLabelView_           = nullptr;
     filterEnvDisplay_        = nullptr;
     filterEnvOverlay_        = nullptr;
     filterEnvOverlayDisplay_ = nullptr;

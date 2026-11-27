@@ -150,7 +150,7 @@
               fieldset-title="Body" fieldset-color="btn-frame" fieldset-title-color="accent" fieldset-font-size="11" fieldset-radius="6"/>
         <view class="CTextLabel" title="Material" origin="8, 220" size="56, 14" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
         <view class="ArcKnob" control-tag="Material" origin="8, 164" size="56, 56" arc-color="accent" arc-width="2.5"/>
-        <view class="CTextLabel" title="Size" origin="80, 220" size="56, 14" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
+        <view class="CTextLabel" title="Size" origin="76, 220" size="64, 14" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
         <view class="ArcKnob" control-tag="Size" origin="80, 164" size="56, 56" arc-color="accent" arc-width="2.5"/>
         <view class="CTextLabel" title="Decay" origin="152, 220" size="56, 14" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
         <view class="ArcKnob" control-tag="Decay" origin="152, 164" size="56, 56" arc-color="accent" arc-width="2.5"/>
@@ -236,7 +236,7 @@
         <view class="ArcKnob" control-tag="Material"           origin="12, 286"  size="40, 40" arc-color="accent" arc-width="2.5"/>
         <view class="CTextLabel" title="Material"               origin="12, 328"  size="40, 12" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
         <view class="ArcKnob" control-tag="Size"                origin="66, 286"  size="40, 40" arc-color="accent" arc-width="2.5"/>
-        <view class="CTextLabel" title="Size"                   origin="66, 328"  size="40, 12" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
+        <view class="CTextLabel" title="Size"                   origin="54, 328"  size="64, 12" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
         <view class="ArcKnob" control-tag="Decay"               origin="120, 286" size="40, 40" arc-color="accent" arc-width="2.5"/>
         <view class="CTextLabel" title="Decay"                  origin="120, 328" size="40, 12" font="label-font" font-color="text-primary" transparent="true" horizontal-alignment="center"/>
         <view class="ArcKnob" control-tag="StrikePosition"      origin="174, 286" size="40, 40" arc-color="accent" arc-width="2.5"/>

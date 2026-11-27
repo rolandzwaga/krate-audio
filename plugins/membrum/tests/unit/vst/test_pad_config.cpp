@@ -90,8 +90,9 @@ TEST_CASE("PadConfig default-constructed has correct defaults", "[pad_config]")
     CHECK(pad.tsFilterEnvAmount == Catch::Approx(0.5f).margin(1e-6f));
     CHECK(pad.tsDriveAmount == Catch::Approx(0.0f).margin(1e-6f));
     CHECK(pad.tsFoldAmount == Catch::Approx(0.0f).margin(1e-6f));
-    CHECK(pad.tsPitchEnvStart == Catch::Approx(0.0f).margin(1e-6f));
-    CHECK(pad.tsPitchEnvEnd == Catch::Approx(0.0f).margin(1e-6f));
+    // MB-083 (fix plan T5.4): the spec's 160 Hz and 50 Hz, 20 * 100^n Hz.
+    CHECK(pad.tsPitchEnvStart == Catch::Approx(0.451545f).margin(1e-6f));
+    CHECK(pad.tsPitchEnvEnd == Catch::Approx(0.198970f).margin(1e-6f));
     CHECK(pad.tsPitchEnvTime == Catch::Approx(0.0f).margin(1e-6f));
     CHECK(pad.tsPitchEnvCurve == Catch::Approx(0.0f).margin(1e-6f));
     CHECK(pad.tsFilterEnvAttack == Catch::Approx(0.0f).margin(1e-6f));

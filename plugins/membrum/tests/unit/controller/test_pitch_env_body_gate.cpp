@@ -37,12 +37,17 @@
 
 #include <base/source/updatehandler.h>
 #include <vstgui/lib/cframe.h>
+#include <vstgui/lib/cfont.h>
+#include <vstgui/lib/controls/ctextlabel.h>
+#include <vstgui/lib/platform/iplatformfont.h>
 #include <vstgui/plugin-bindings/vst3editor.h>
 #include <vstgui/uidescription/uiviewswitchcontainer.h>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cstdint>
+#include <cstring>
 #include <string>
 
 using namespace Membrum;
@@ -100,6 +105,20 @@ VSTGUI::CControl* findControl(VSTGUI::CViewContainer* root, ParamID tag)
         });
 }
 
+/// The view's tooltip text (CView::setTooltipText), or "" when it has none.
+std::string tooltipOf(VSTGUI::CView* view)
+{
+    std::uint32_t size = 0;
+    if (!view->getAttributeSize(VSTGUI::kCViewTooltipAttribute, size) || size == 0)
+        return {};
+    std::string text(size, '\0');
+    std::uint32_t outSize = 0;
+    if (!view->getAttribute(VSTGUI::kCViewTooltipAttribute, size, text.data(), outSize))
+        return {};
+    text.resize(std::strlen(text.c_str()));
+    return text;
+}
+
 /// Switches the selected-pad panel through the UiMode parameter; the switch
 /// container rebuilds its template, so view pointers into it go stale.
 void setMode(Controller& controller, VSTGUI::CViewContainer* root, int mode)
@@ -130,6 +149,147 @@ TEST_CASE("Context gate: pitch envelope and morph are live on every body",
     }
 
     controller.terminate();
+}
+
+// Fix plan T5.4 (MB-083, ruling 2B): the pitch envelope is absolute Hz, so
+// while its Time is above 0 the body's pitch comes from the envelope and Size
+// sets only the decay and the strike. The editor says so on the Size knob.
+TEST_CASE("Size pitch indicator: active pitch envelope marks Size as not setting pitch",
+          "[pitch_env_gate]")
+{
+    Controller controller;
+    REQUIRE(controller.initialize(nullptr) == kResultOk);
+
+    controller.setParamNormalized(kToneShaperPitchEnvTimeId, 0.0);
+    CHECK_FALSE(controller.isSizePitchOverriddenForTest());
+    controller.setParamNormalized(kToneShaperPitchEnvTimeId, 0.2);
+    CHECK(controller.isSizePitchOverriddenForTest());
+    controller.setParamNormalized(kToneShaperPitchEnvTimeId, 0.0);
+    CHECK_FALSE(controller.isSizePitchOverriddenForTest());
+
+    SECTION("no editor open: Time edits and pad switches follow the selected pad")
+    {
+        // Pad 3 has an active envelope, pad 0 has none; no Size view exists,
+        // so the refresh path must tolerate the null views.
+        controller.setParamNormalized(
+            static_cast<ParamID>(padParamId(3, kPadTSPitchEnvTime)), 0.2);
+        controller.setParamNormalized(kSelectedPadId, 3.0 / 31.0);
+        controller.drainPendingViewRefreshForTest();
+        CHECK(controller.isSizePitchOverriddenForTest());
+        controller.setParamNormalized(kSelectedPadId, 0.0);
+        controller.drainPendingViewRefreshForTest();
+        CHECK_FALSE(controller.isSizePitchOverriddenForTest());
+    }
+
+    controller.terminate();
+}
+
+TEST_CASE("Size pitch indicator: the open editor dims and relabels both Size knobs and never disables them",
+          "[pitch_env_gate][editor]")
+{
+    UpdateHandler::instance();
+    auto controller = Steinberg::owned(new Controller());
+    REQUIRE(controller->initialize(nullptr) == kResultOk);
+    {
+        Krate::TestSupport::ensureVstguiInitialized();
+        const std::string uidesc = std::string(MEMBRUM_RESOURCES_DIR) + "/editor.uidesc";
+        auto* editor = new VSTGUI::VST3Editor(controller.get(), "EditorDefault", uidesc.c_str());
+        IPlugView* view = editor;
+        REQUIRE(view->attached(nullptr, Krate::TestSupport::nativePlatformType()) == kResultTrue);
+        VSTGUI::CFrame* cframe = editor->getFrame();
+        REQUIRE(cframe != nullptr);
+        VSTGUI::CViewContainer* root =
+            cframe->getView(0) != nullptr ? cframe->getView(0)->asViewContainer() : nullptr;
+        REQUIRE(root != nullptr);
+        if (!root->isAttached())
+            root->attached(cframe);
+        UpdateHandler::instance()->triggerDeferedUpdates();
+        auto* panel = Shots::findFirst<VSTGUI::UIViewSwitchContainer>(root);
+        REQUIRE(panel != nullptr);
+        panel->setAnimationTime(0);
+
+        // The Size label is the one whose text is "Size" or "Size (decay)";
+        // the "Body Size" macro label is never one of them.
+        const auto findSizeLabel = [root]() {
+            return Shots::findFirst<VSTGUI::CTextLabel>(
+                root, [](VSTGUI::CTextLabel* l) {
+                    const std::string t = l->getText().getString();
+                    return t == "Size" || t == "Size (decay)";
+                });
+        };
+        const auto findBodySizeLabel = [root]() {
+            return Shots::findFirst<VSTGUI::CTextLabel>(
+                root, [](VSTGUI::CTextLabel* l) {
+                    return l->getText().getString() == "Body Size";
+                });
+        };
+
+        for (const int mode : {0, 1})
+        {
+            INFO("UiMode " << mode);
+            controller->setParamNormalized(kToneShaperPitchEnvTimeId, 0.0);
+            setMode(*controller, root, mode);
+            controller->drainPendingViewRefreshForTest();
+
+            auto* knob = findControl(root, kSizeId);
+            REQUIRE(knob != nullptr);
+            auto* label = findSizeLabel();
+            REQUIRE(label != nullptr);
+            CHECK(knob->getAlphaValue() == 1.0f);
+            CHECK(knob->getMouseEnabled());
+            CHECK(label->getText().getString() == "Size");
+
+            controller->setParamNormalized(kToneShaperPitchEnvTimeId, 0.2);
+            controller->drainPendingViewRefreshForTest();
+            CHECK(knob->getAlphaValue() == 0.6f);
+            CHECK(knob->getMouseEnabled());
+            CHECK(label->getText().getString() == "Size (decay)");
+            CHECK(tooltipOf(label).find("Pitch Envelope") != std::string::npos);
+            // The longer label fits its view (no clipped text).
+            const auto* painter = label->getFont()->getFontPainter();
+            REQUIRE(painter != nullptr);
+            const double textW = painter->getStringWidth(
+                nullptr, VSTGUI::UTF8String("Size (decay)").getPlatformString(), true);
+            const double areaW = label->getWidth() - 2.0 * label->getTextInset().x;
+            INFO("\"Size (decay)\" " << textW << " px in a " << areaW << " px label");
+            CHECK(textW <= areaW);
+            if (auto* bodySize = findBodySizeLabel())
+                CHECK(bodySize->getText().getString() == "Body Size");
+
+            // A template rebuilt while the envelope is active starts dimmed.
+            setMode(*controller, root, 1 - mode);
+            setMode(*controller, root, mode);
+            controller->drainPendingViewRefreshForTest();
+            auto* rebuiltKnob = findControl(root, kSizeId);
+            REQUIRE(rebuiltKnob != nullptr);
+            CHECK(rebuiltKnob->getAlphaValue() == 0.6f);
+            CHECK(rebuiltKnob->getMouseEnabled());
+            auto* rebuiltLabel = findSizeLabel();
+            REQUIRE(rebuiltLabel != nullptr);
+            CHECK(rebuiltLabel->getText().getString() == "Size (decay)");
+
+            // Back to Time 0: full alpha, the plain label, no tooltip.
+            controller->setParamNormalized(kToneShaperPitchEnvTimeId, 0.0);
+            controller->drainPendingViewRefreshForTest();
+            CHECK(rebuiltKnob->getAlphaValue() == 1.0f);
+            CHECK(rebuiltLabel->getText().getString() == "Size");
+            CHECK(tooltipOf(rebuiltLabel).empty());
+        }
+
+        // A pad switch to a pad with an active envelope dims Size.
+        controller->setParamNormalized(
+            static_cast<ParamID>(padParamId(3, kPadTSPitchEnvTime)), 0.2);
+        controller->setParamNormalized(kSelectedPadId, 3.0 / 31.0);
+        controller->drainPendingViewRefreshForTest();
+        auto* knob = findControl(root, kSizeId);
+        REQUIRE(knob != nullptr);
+        CHECK(knob->getAlphaValue() == 0.6f);
+        CHECK(knob->getMouseEnabled());
+
+        view->removed();
+        view->release();
+    }
+    REQUIRE(controller->terminate() == kResultOk);
 }
 
 TEST_CASE("Context gate: exciter, body, shell and noise controls are live only where the DSP reads them",

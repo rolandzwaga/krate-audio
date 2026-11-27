@@ -103,6 +103,43 @@ void Controller::applyViewRefresh(std::uint32_t flags) noexcept
     if (flags & kRefreshPitchEnvDisplay)  updatePitchEnvelopeDisplay();
     if (flags & kRefreshMorphPad)         updateMorphPadPosition();
     if (flags & kRefreshPresetBrowserNames) updatePresetBrowserNames();
+    if (flags & kRefreshSizePitch)        updateSizePitchIndicator();
+}
+
+// ------------------------------------------------------------------------------
+// MB-083 (fix plan T5.4, ruling 2B): the pitch envelope is absolute Hz, so while
+// the selected pad's PitchEnv Time is above 0 the body plays at the envelope's
+// pitch and Size sets only the decay and the strike. The Size knob is dimmed
+// (alpha 0.6, still mouse-enabled) and its label reads "Size (decay)".
+// ------------------------------------------------------------------------------
+bool Controller::isSizePitchOverriddenForTest() noexcept
+{
+    // pad_config_apply.h: setPitchEnvTimeMs(norm * 500); tone_shaper.h
+    // isPitchEnvActive(): time > 0.
+    return static_cast<float>(getParamNormalized(
+               static_cast<ParamID>(kToneShaperPitchEnvTimeId))) > 0.0f;
+}
+
+void Controller::updateSizePitchIndicator() noexcept
+{
+    const bool overridden = isSizePitchOverriddenForTest();
+    if (sizeKnobView_ != nullptr)
+    {
+        const float alpha = overridden ? 0.6f : 1.0f;
+        if (sizeKnobView_->getAlphaValue() != alpha)
+        {
+            sizeKnobView_->setAlphaValue(alpha);
+            sizeKnobView_->invalid();
+        }
+    }
+    if (sizeLabelView_ != nullptr)
+    {
+        sizeLabelView_->setText(overridden ? "Size (decay)" : "Size");
+        sizeLabelView_->setTooltipText(
+            overridden ? "Pitch comes from the Pitch Envelope while its Time is above 0"
+                       : "");
+        sizeLabelView_->invalid();
+    }
 }
 
 void Controller::updatePresetBrowserNames() noexcept

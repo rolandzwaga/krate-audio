@@ -216,6 +216,16 @@ public:
     /// const because EditController::getParamNormalized() is not const.
     [[nodiscard]] bool isContextControlLiveForTest(Steinberg::Vst::ParamID tag) noexcept;
 
+    /// MB-083 (fix plan T5.4, ruling 2B): true while the selected pad's
+    /// PitchEnv Time is above 0. The envelope is absolute Hz, so the body's
+    /// pitch then comes from Start / End and Size sets only the decay and the
+    /// strike (drum_voice.h setPitchRatio: pitchHz / naturalFundamentalHz_).
+    /// Reads the selected-pad proxy with the processor's decode
+    /// (pad_config_apply.h: Time ms = norm * 500, active when > 0). The editor
+    /// dims the Size knobs and relabels them from it. Not const because
+    /// EditController::getParamNormalized() is not const.
+    [[nodiscard]] bool isSizePitchOverriddenForTest() noexcept;
+
     /// Test-only: applies the view refreshes queued for the poll timer, as its
     /// next tick does (no timer runs in a headless test).
     void drainPendingViewRefreshForTest() noexcept { drainPendingViewRefresh(); }
@@ -364,6 +374,15 @@ private:
     VSTGUI::CControl*                morphCurveView_       = nullptr;
     VSTGUI::CTextLabel*              morphDurLabel_        = nullptr;
 
+    // MB-083 (fix plan T5.4): the Size knob (control-tag kSizeId) and its
+    // label (exact title "Size", never the "Body Size" macro label) of the
+    // Simple and Extended templates, cached in verifyView(). Only one template
+    // exists at a time (UIViewSwitchContainer), so the newest built wins, as
+    // for outputBusSelView_. Owned by VSTGUI; zeroed in viewWillDelete() and
+    // willClose().
+    VSTGUI::CControl*                sizeKnobView_         = nullptr;
+    VSTGUI::CTextLabel*              sizeLabelView_        = nullptr;
+
     // Tone Shaper Filter ADSR display (Advanced template). Cached in
     // verifyView() so setParamNormalized() / syncGlobalProxyFromPad can push
     // the current attack/decay/sustain/release values into the display.
@@ -426,6 +445,13 @@ private:
     /// Leaves the cursor alone while the user drags it. Tolerant of a null pad.
     void updateMorphPadPosition() noexcept;
 
+    /// MB-083 (kRefreshSizePitch): while isSizePitchOverriddenForTest() holds,
+    /// the cached Size knob is drawn at alpha 0.6 (never mouse-disabled: Size
+    /// still sets the decay and the strike) and its label reads "Size (decay)"
+    /// with a tooltip; otherwise alpha 1.0, "Size" and no tooltip. Tolerant of
+    /// null views.
+    void updateSizePitchIndicator() noexcept;
+
     /// MB-103: push the kit entry and the selected pad's entry into the two
     /// inline browsers. Tolerant of null views. UI thread.
     void updatePresetBrowserNames() noexcept;
@@ -449,6 +475,7 @@ private:
         kRefreshPitchEnvDisplay  = 1u << 4,
         kRefreshMorphPad         = 1u << 5,
         kRefreshPresetBrowserNames = 1u << 6,
+        kRefreshSizePitch        = 1u << 7,
     };
 
     /// Apply now (UI thread, or no editor open) or queue for the poll timer

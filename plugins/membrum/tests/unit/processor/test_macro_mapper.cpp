@@ -84,7 +84,8 @@ TEST_CASE("Macro offsets: Punch scales an existing pitch envelope", "[macro_mapp
 
 TEST_CASE("Macro offsets: Punch never switches a pitch envelope on", "[macro_mapper][pitch]")
 {
-    // MB-081: the default pad has no pitch envelope (start = end = time = 0).
+    // MB-081: the default pad has no pitch envelope (time = 0); Punch leaves
+    // its time and its start (160 Hz since MB-083) where they are.
     for (const float punch : {0.0f, 0.25f, 0.45f, 0.49f, 0.51f, 1.0f})
     {
         CAPTURE(punch);
@@ -92,7 +93,7 @@ TEST_CASE("Macro offsets: Punch never switches a pitch envelope on", "[macro_map
         cfg.macroPunch = punch;
         const PadConfig eff = applyMacroOffsets(cfg);
         CHECK(eff.tsPitchEnvTime == 0.0f);
-        CHECK(eff.tsPitchEnvStart == 0.0f);
+        CHECK(eff.tsPitchEnvStart == PadConfig{}.tsPitchEnvStart);
         // Its exciter-attack target still moves.
         CHECK_THAT(eff.noiseBurstDuration,
                    WithinAbs(0.5f - (punch - 0.5f) * kPunchExciterAttackSpan, 1e-6f));

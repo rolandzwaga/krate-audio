@@ -75,7 +75,7 @@
     },
     {
       "template": "SelectedPadSimple",
-      "detail": "FieldsetContainer Body at 4,140,388,104 / CTextLabel Size at 80,220,56,14",
+      "detail": "FieldsetContainer Body at 4,140,388,104 / CTextLabel Size at 76,220,64,14",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
@@ -369,7 +369,7 @@
     },
     {
       "template": "SelectedPadAdvanced",
-      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Size at 66,328,40,12",
+      "detail": "FieldsetContainer Physics at 4,266,388,138 / CTextLabel Size at 54,328,64,12",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
     },
