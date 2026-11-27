@@ -164,6 +164,7 @@ Tasks that stop for the user's ruling before their commit (every PRESET-IMPACT t
 | T4.16 | Raised by the run, 2026-11-27: Feedback Amount sustain Membrane row 3.07 -> 2.88 dB (> 3) through T4.30's 700 Hz mode floor; Phase 8E FMImpulse glide -26.5 -> -32.4 % (30 %) through T4.14's energy reference. | - | User standing ruling 2026-11-26 night, recommendation adopted: (A) both known-red with bars unchanged, owned by new follow-up tasks T4.41 (Feedback mode floor) and T4.42 (FMImpulse glide reference). |
 | T4.33 | Raised by the run, 2026-11-27: 'CLAP velocity response' passes but THIN: burst count soft 3 / hard 3 on hits 0-7 is decided by noise (other disjoint sets 4/4, 5/4, 3/4; the hard clap's 4th burst sits at 0.269 against the 0.25 threshold); smallest centroid step 17.3-19.2 Hz, inside the 2x-spread clause but under 5 % of the bar. | - | User standing ruling 2026-11-26 night, recommendation adopted: THIN 1 leave the bar; the default clap's burst-to-wash balance at full velocity (noiseLayerGain / NoiseBody mix) goes to T5.14's kit retune; THIN 2 accept as is. Both listed THIN. |
 | T4.38 | Raised by the run, 2026-11-27: blocked; the Impulse 0.2 and Cajon 38 fix needs impact_exciter.h (lane B's T4.28); seven questions on the contact noise, wash, NoiseBurst level, click law, auto-release, Clap peak, Friction / String. | - | User standing ruling 2026-11-26 night, recommendations adopted: wait for T4.28's commit, then Q1 Hertz-only contact noise as a fixed fraction of the pulse (Innexus bit-identical); Q2 wash at strike level for every exciter; Q3 C-amp for NoiseBurst, leftovers to T5.14; Q4 click L(v) from the body's energy over the strike-norm window; Q5 auto-release threshold scaled by hit level; Q6 Clap peak on the 8-hit mean, else 95th-percentile strike norm for noise exciters; Q7 diagnose String in the relaunch. |
+| T4.38 (second stop) | Raised by the run, 2026-11-27: Q4's ruled click law makes things worse (4 factory pads red); the Mallet + pitch envelope row inverts in the body (0.670 body only); Impulse 0.2 and the Clap peak THIN. | - | User standing ruling 2026-11-26 night, recommendations adopted: QA click law C (T4.13 onset L(v) kept, the click's drive into the body follows the same factor), fallback B; QB Mallet + env known-red, new task T4.43 (envelope depth follows strike energy); QC Impulse 0.2 1.030 and Clap peak -7.54 accepted THIN; Q7's waveguide_string.h opt-in accepted (cross-plugin gate). |
 | T4.40 | Raised by the run, 2026-11-27: done, but the MARGIN rule's dB clause (0.5 dB on a 0.5 dB bar) cannot be met; 5 pool and 7 lone readings are THIN; 909 38 keeps a systematic -0.3..-0.8 dB residue from the 8 probe draws. | - | User standing ruling 2026-11-26 night, recommendation adopted: accept 8 probe draws (32 would cost ~4x the resonance pass); THIN readings listed; the margin goes to T8.7. |
 | T4.36 | Raised by the run, 2026-11-26: a state carries no sample rate; the migrated trim measured at 48 kHz misses the old level at 44.1 kHz (94 of 640 pads > 0.5 dB, worst 3.10 dB) and 96 kHz (112 pads, worst 4.03 dB). Also: trim range -24..+24 dB instead of 0..+24. | - | (B) (2026-11-26): measure the migrated trim at the host rate in Processor::setState and send it to the controller. Range -24..+24 dB kept. Third stop (2026-11-26): Latin Perc 22 = World Metal 21 needs +24.86 dB at 96 kHz (0.86 dB short when clamped); ruled: range -30..+30 dB (neutral norm stays 0.5, kit bytes unchanged). |
 | T4.1 | Wire Snare Buzz, Tom Resonance and Coupling Amount into a receiver model, or remove them? | Wire them: nothing is removed. | Wire them (2026-11-25): receiver resonators on unstruck pads, driven through the category matrix; nothing removed. Coupled-kit tables go to the phase-end review. |
@@ -5441,6 +5442,24 @@ pushes MB-229 Closed Hat to +3.29 dB (NoiseBurst's closed-form 0.2 + 0.8 v overs
 - (Q7) The Friction / String row: diagnose the String body in the relaunch (friction_exciter.h, string_body.h allowed);
   if it needs a new law beyond a bow-brightness path to the String output, stop.
 
+**Second ruling (user standing ruling 2026-11-26 night: recommendations adopted, 2026-11-27; attempt 2 blocked, WIP
+f:/tmp/membrum-fix/T4.38/r2/t438-wip.patch, logs diag0-9.log, vel1.log (A), velab1.log (B), velab2.log (C)):** with Q1,
+Q2, Q3, Q5 and Q7 built, the note-42 hats of all 8 kits, Cajon and Frames 38 and MB-229 Closed Hat go green;
+Friction / String reads 1.470 (8 hits 1.470-1.711, log spread 0.152 against margin 0.385); Q1 moves the Impulse 0.2
+body-only reading 0.865 -> 1.100; Q5 lets soft hits ring the full render.
+- (QA, Q4 click law, replaces Q4) option C: keep T4.13's onset L(v) (option B) and make the click's half-amplitude
+  drive into the body follow the same level / velocity factor (it was 21 dB hotter against the body than the matched
+  level on a soft small head); the level-curve probes use the same scaled drive. Measured: Impulse 0.2 1.030, Mallet +
+  env 0.330, no factory pad red beyond T5.14's. Q4 as ruled (body energy over the probe window) read Impulse 0.858,
+  Mallet 0.510 and turned Cajon 38, 909 36, Hand Drums 42, Latin Perc 36 red: dropped. Fallback B if C fails a gate.
+- (QB) the Mallet + pitch envelope row is known-red, bar unchanged: the body alone reads 0.670 (the soft, ~1.6x longer
+  Hertz contact barely excites the 501 Hz envelope start; the soft hit loses 10 dB in 20 ms, the hard hit 0.4 dB). New
+  task T4.43 owns it (pitch-envelope depth follows the strike energy).
+- (QC) Impulse 0.2 at 1.030 is accepted as THIN; the Clap 8-hit mean v127 peak -7.54 dBFS against -7.5 (8-hit spread
+  2.37 dB) is accepted as THIN; Q6's 95th-percentile fallback is not triggered.
+- Q7 reaches into `waveguide_string.h` (shared; WaveguideString::setNoiseBurstLowpass, opt-in, default bit-identical):
+  accepted; CROSS-PLUGIN, gate every consumer header-consumers.js names (Innexus, dsp systems).
+
 ### T4.39 — Factory pads sound the same at 96 kHz beyond the modal bank and the contact noise
 
 **Findings:** raised by T4.28's verification (user ruling 2026-11-27, pre-authorized, Q3; recorded under T4.28).
@@ -5559,6 +5578,25 @@ reference in T4.14's glide.
    already is), off the audio path; keep the bar and the other exciters' glides.
 3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy, kit table.
 4. **Acceptance.** The case green with margin; every exciter's glide before -> after reported.
+
+### T4.43 — A harder Mallet hit with the pitch envelope is not darker: envelope depth follows the strike energy
+
+**Findings:** follow-up of T4.38's second ruling (user standing ruling, adopted 2026-11-27).
+**Flags:** PRESET-IMPACT (Membrane pads with a pitch envelope), PHYSICS, VERIFY-FIRST.
+**Prerequisites:** T4.38. Owner: lane A, after T4.42 and before T8.7.
+**Estimate:** 120 min.
+
+T8.4's SC-005 processor case reads the Mallet / Membrane pitch-envelope row 0.330 after T4.38 (0.269 before; body
+only 0.670): the envelope starts the head at 501 Hz (start 0.7) and sweeps to 80 Hz in 150 ms; the soft Hertz contact
+is ~1.6x longer and barely excites the 501 Hz start, so the soft hit is contact noise plus the pulse while the hard hit
+is the tonal sweep down to 80 Hz (f:/tmp/membrum-fix/T4.38/r2/diag*.log).
+
+1. **Red.** The row on the committed T4.38 code.
+2. **Fix.** Make the pitch-envelope depth follow the strike energy, as tension modulation already does (a harder strike
+   raises the tension more: Marogna, Avanzini and Bank, DAFx-10), bit-identical at v = 1 by a branch; the bar (> 1.0,
+   MARGIN rule) unchanged. If the row cannot reach it, stop with the table.
+3. **Build and gate.** Standard build, scoped and full membrum gates, pluginval, clang-tidy, kit table.
+4. **Acceptance.** All 7 SC-005 rows > 1.0; kit table of every pitch-envelope pad to the phase-end review.
 
 ## Phase 5 — Dead and weak parameters, then kit data
 
