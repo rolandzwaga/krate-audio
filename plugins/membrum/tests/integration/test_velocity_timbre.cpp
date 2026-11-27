@@ -52,11 +52,13 @@ Hit hitOf(const FactoryKit& kit, int note, float velocity)
     return {f.centroidHz, f.peakDb};
 }
 
-// The factory check reads the mean of 8 hits (T4.13's probe-8 method): the pad's hit number is set per
-// hit (0..7, it seeds the hit's noise), the untruncated magnitude spectra of the 8 hits are averaged and
-// the centroid is taken of the mean. One hit sits inside the per-hit spread (Ghost Bones 38 reads 0.885
-// on hit 0 and 0.936 on the mean).
-constexpr int kMeanHits = 8;
+// The factory check reads the mean of 32 hits (T4.13's probe-8 method, widened): the pad's hit number is
+// set per hit (0..31, it seeds the hit's noise), the untruncated magnitude spectra of the hits are averaged
+// and the centroid is taken of the mean. One hit sits inside the per-hit spread (Ghost Bones 38 reads 0.885
+// on hit 0 and 0.936 on the 8-hit mean). 32, not 8 (T8.6, the user's margin rule 2026-11-26): over eight
+// disjoint hit sets the ratio of one pad spread up to 0.66 dB on 8-hit means (Ghost Bones 38) and up to
+// 0.47 dB on 32-hit means (Latin Perc 42), and six pads that were inside twice their 8-hit spread clear it.
+constexpr int kMeanHits = 32;
 
 double meanCentroidHz(ProcessorRig& rig, const FactoryKit& kit, int note, float velocity)
 {
@@ -169,7 +171,7 @@ void checkKit(int kitIndex)
     {
         const double lo = meanCentroidHz(rig, kit, note, 40.0f / 127.0f);
         const double hi = meanCentroidHz(rig, kit, note, 1.0f);
-        INFO("kit " << kit.name << " note " << note << " 8-hit mean centroid(vel 40) " << lo
+        INFO("kit " << kit.name << " note " << note << " " << kMeanHits << "-hit mean centroid(vel 40) " << lo
                     << " Hz, centroid(vel 127) " << hi << " Hz, ratio " << (lo > 0.0 ? hi / lo : 0.0));
         REQUIRE(lo > 0.0);
         CHECK(hi / lo >= 1.0);
@@ -203,8 +205,9 @@ TEST_CASE("Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 throu
     }
 }
 
-// One case per factory kit, per-push. Known-red pads (kit data, owned by T5.14): Cajon and Frames 38,
-// World Metal 36 / 38, Ghost Bones 38 / 42, Glass Bell Garden 36 / 38, Experimental FX Kit 38.
+// One case per factory kit, per-push. Known-red pads (kit data, owned by T5.14): World Metal 36 / 38,
+// Ghost Bones 38 / 42, Glass Bell Garden 36 / 38, Experimental FX Kit 38. Cajon and Frames 38 (0.985 on the
+// 8-hit mean) reads 1.011 on the 32-hit mean.
 #define VELOCITY_TIMBRE_KIT_CASE(idx, kitName)                                                          \
     TEST_CASE("Velocity timbre: no pad of " kitName " gets darker when hit harder",                     \
               "[membrum][processor][velocity][factory]")                                                \

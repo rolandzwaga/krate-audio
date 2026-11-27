@@ -76,7 +76,10 @@ constexpr std::array<int, 2> kJumpExempt{Membrum::kPadTSFilterCutoff, 67};
 // 4 decay 12.17 dB on T4.11's Dense hat, 8.60 dB on 9 points, 5.72 dB on 17, user
 // ruling 2026-11-26, third stop). They get a 9-point grid (0.125 steps) so rule (c)
 // measures a discontinuity, not a coarse step.
-constexpr std::array<int, 3> kFineGrid{2, 4, 40};
+// Offset 16 (tsPitchEnvCurve) joins them (T8.6, margin rule): on the 8-hit mean its
+// first 0.25 step reads 11.75 dB (the kick falling from -35.5 to -47.2 dB as the curve
+// bends), inside 0.5 dB of the 12 dB limit; 6.88 dB on 9 points.
+constexpr std::array<int, 4> kFineGrid{2, 4, 16, 40};
 
 // Offsets 13 (tsPitchEnvStart, 16.09 dB on 9 points) and 14 (tsPitchEnvEnd,
 // 15.85 dB on 5 points) get a 17-point grid (user ruling 2026-11-26, second stop):
@@ -96,6 +99,13 @@ constexpr double kPrimeCapSecondsB1 = 20.0;
 // The warm render primes with this many hits of the base note, so its scored hit
 // is the pad's hit number kPrimeHits (T2.23 seeds each hit's noise by it).
 constexpr int kPrimeHits = 4;
+// The sweep scores each step on the mean of this many warm hits (pad hit numbers
+// kPrimeHits .. kPrimeHits + 7), each played after the previous one has fallen
+// silent (T8.6, the user's margin rule 2026-11-26). One hit sits inside the per-hit
+// spread: over hit numbers 4-11 the Dense hat's rms500 moves 5 to 21 dB from hit to
+// hit, so offset 10's adjacent-step jump read 7.8 to 13.7 dB and offset 63's
+// strongest metric 0.68 to 12.7 dB of band distance.
+constexpr int kScoredHits = 8;
 
 struct Ctx
 {
@@ -178,8 +188,12 @@ Ctx contextFor(int key, int baseNote)
         c.desc = "LP cutoff 0.5";
         break;
     case kPadTSFilterEnvAmount:
-        c.pad = {{kPadTSFilterType, 0.0}, {kPadTSFilterCutoff, 0.4}, {kPadTSFilterEnvDecay, 0.5}, {kPadTSFilterEnvSustain, 0.0}};
-        c.desc = "LP cutoff 0.4, env decay 0.5";
+        // Cutoff 0.5, not 0.4 (T8.6, margin rule): at 0.4 the Dense hat with the
+        // envelope at 0 is closed to -70 to -84 dB rms500 depending on its noise, so
+        // the worst adjacent step read 2.7 to 11.0 dB across eight 8-hit means (on 9
+        // points); at 0.5, 5.0 to 6.8 dB on these 5 points.
+        c.pad = {{kPadTSFilterType, 0.0}, {kPadTSFilterCutoff, 0.5}, {kPadTSFilterEnvDecay, 0.5}, {kPadTSFilterEnvSustain, 0.0}};
+        c.desc = "LP cutoff 0.5, env decay 0.5";
         break;
     case kPadTSFilterEnvAttack:
         // Cutoff 0.4, not 0.3 (user ruling 2026-11-26, third stop): at 0.3 T4.11's Dense
@@ -190,8 +204,10 @@ Ctx contextFor(int key, int baseNote)
         c.desc = "LP cutoff 0.4, env amount +1";
         break;
     case kPadTSFilterEnvDecay:
-        c.pad = {{kPadTSFilterType, 0.0}, {kPadTSFilterCutoff, 0.3}, {kPadTSFilterEnvAmount, 1.0}, {kPadTSFilterEnvSustain, 0.0}};
-        c.desc = "LP cutoff 0.3, env amount +1";
+        // Cutoff 0.5, not 0.3 (T8.6, margin rule): at 0.3 the closed Dense hat's worst
+        // adjacent step read 4.9 to 8.3 dB across eight 8-hit means; at 0.5, 6.0 to 7.5 dB.
+        c.pad = {{kPadTSFilterType, 0.0}, {kPadTSFilterCutoff, 0.5}, {kPadTSFilterEnvAmount, 1.0}, {kPadTSFilterEnvSustain, 0.0}};
+        c.desc = "LP cutoff 0.5, env amount +1";
         break;
     case kPadTSFilterEnvSustain:
         c.pad = {{kPadTSFilterType, 0.0}, {kPadTSFilterCutoff, 0.3}, {kPadTSFilterEnvAmount, 1.0}, {kPadTSFilterEnvDecay, 0.4}};
@@ -343,6 +359,12 @@ Ctx contextFor(int key, int baseNote)
     case static_cast<int>(Membrum::kTomResonanceId):
         couplingContext({{Membrum::kGlobalCouplingId, 1.0}, {Membrum::kSnareBuzzId, 0.5}}, -1,
                         "global coupling 1, snare buzz 0.5");
+        // The struck base pad at velocity 40 (T8.6, margin rule): it masks the idle toms'
+        // answer. At velocity 100 the hat context reads band distance 1.08 dB and centroid
+        // 4.2 % (0.08 dB above the 1 dB bar); at 40, centroid 5.73-5.89 % over eight
+        // 8-hit means (20 and 10 read 5.1 and 3.6 %).
+        c.velocity = 40.0f / 127.0f;
+        c.desc += ", base note at velocity 40";
         break;
     case static_cast<int>(Membrum::kCouplingDelayId):
         couplingContext({{Membrum::kGlobalCouplingId, 1.0}, {Membrum::kSnareBuzzId, 1.0}, {Membrum::kTomResonanceId, 1.0}},
@@ -444,6 +466,11 @@ RigRender renderFresh(int key, int baseNote, const Ctx& c, double value, int sam
     return render(rig, evs, samples, true);
 }
 
+int primeCapSamples(int key)
+{
+    return static_cast<int>(kSR * (key == kBodyDampingB1Offset ? kPrimeCapSecondsB1 : kPrimeCapSeconds));
+}
+
 // The warm hit: 4 voices (kMaxPolyphonyId = 0.0), then the base note is played
 // four times, each hit rendered until the pool is silent (cap 10 s), so every
 // slot the allocator can pick has lived through a whole hit of this
@@ -451,10 +478,9 @@ RigRender renderFresh(int key, int baseNote, const Ctx& c, double value, int sam
 // note-ons in four consecutive blocks fast-release each other after 5 ms, which
 // is shorter than the SVF's 20-55 ms glide, so those slots would stay as cold
 // as a fresh one.
-RigRender renderWarm(int key, int baseNote, const Ctx& c, double value, int samples)
+void primeWarm(ProcessorRig& rig, int key, int baseNote, const Ctx& c, double value)
 {
-    ProcessorRig rig(kSR, kBS, Membrum::kMaxOutputBuses, c.aux);
-    const int cap = static_cast<int>(kSR * (key == kBodyDampingB1Offset ? kPrimeCapSecondsB1 : kPrimeCapSeconds));
+    const int cap = primeCapSamples(key);
     for (int h = 0; h < kPrimeHits; ++h)
     {
         std::vector<RigEvent> prime;
@@ -471,20 +497,110 @@ RigRender renderWarm(int key, int baseNote, const Ctx& c, double value, int samp
                             << " is still sounding after the priming cap");
         REQUIRE_FALSE(rig.proc->voicePoolForTest().isAnyVoiceActive());
     }
+}
 
+RigRender renderWarm(int key, int baseNote, const Ctx& c, double value, int samples)
+{
+    ProcessorRig rig(kSR, kBS, Membrum::kMaxOutputBuses, c.aux);
+    primeWarm(rig, key, baseNote, c, value);
     std::vector<RigEvent> hit;
     appendHit(hit, baseNote, c, 0);
     return render(rig, hit, samples, true);
 }
 
-bool identical(const RigRender& a, const RigRender& b)
+// The mean of several hits' features: rms500 as a power mean, the relative band
+// levels, centroid and decay as plain means over the hits that sound, the loudest peak.
+HitFeatures meanFeatures(const std::vector<HitFeatures>& hits)
 {
-    if (a.L.size() != b.L.size())
-        return false;
-    for (std::size_t i = 0; i < a.L.size(); ++i)
-        if (a.L[i] != b.L[i] || a.R[i] != b.R[i])
-            return false;
-    return true;
+    HitFeatures m;
+    m.bands.fill(0.0);
+    double power = 0.0, centroid = 0.0, decay = 0.0;
+    int sounding = 0, withCentroid = 0, withDecay = 0;
+    for (const auto& h : hits)
+    {
+        m.nonFinite += h.nonFinite;
+        m.peakDb = std::max(m.peakDb, h.peakDb);
+        power += std::pow(10.0, h.rms500Db / 10.0);
+        if (h.silent())
+            continue;
+        ++sounding;
+        for (std::size_t b = 0; b < m.bands.size(); ++b)
+            m.bands[b] += h.bands[b];
+        if (h.centroidHz > 0.0)
+        {
+            centroid += h.centroidHz;
+            ++withCentroid;
+        }
+        if (h.decayS > 0.0)
+        {
+            decay += h.decayS;
+            ++withDecay;
+        }
+    }
+    m.rms500Db = 10.0 * std::log10(std::max(power / static_cast<double>(std::max<std::size_t>(1, hits.size())), 1e-32));
+    for (auto& b : m.bands)
+        b = sounding > 0 ? b / sounding : -80.0;
+    m.centroidHz = withCentroid > 0 ? centroid / withCentroid : 0.0;
+    m.decayS = withDecay > 0 ? decay / withDecay : 0.0;
+    return m;
+}
+
+// One sweep step on a warm pool: kScoredHits scored hits, each rendered for `samples`
+// and then drained until the pool is silent, so every hit starts like the first.
+struct WarmScore
+{
+    HitFeatures features;                    // meanFeatures of the scored hits
+    bool sameAsRef = true;                   // rule (a): every scored sample equals the reference step's
+    bool routedOnly = true;                  // kPadOutputBus: aux energy on exactly bus `routeTo`
+};
+
+// Rule (a) compares the scored samples of one process with the reference step's, sample by
+// sample (no digest: a hash over float bits is what tools/lint-float-bit-goldens.js bans).
+// `keep` collects the reference step's samples; `ref` is compared against.
+void keepOrCompare(const RigRender& r, std::vector<float>* keep, const std::vector<float>* ref, std::size_t& pos,
+                   bool& same)
+{
+    for (const auto* ch : {&r.L, &r.R})
+        for (float x : *ch)
+        {
+            if (keep != nullptr)
+                keep->push_back(x);
+            if (ref != nullptr)
+            {
+                if (pos >= ref->size() || (*ref)[pos] != x)
+                    same = false;
+                ++pos;
+            }
+        }
+}
+
+WarmScore scoreWarm(int key, int baseNote, const Ctx& c, double value, int samples, int routeTo,
+                    std::vector<float>* keep, const std::vector<float>* ref)
+{
+    ProcessorRig rig(kSR, kBS, Membrum::kMaxOutputBuses, c.aux);
+    primeWarm(rig, key, baseNote, c, value);
+    WarmScore s;
+    std::size_t pos = 0;
+    std::vector<HitFeatures> hits;
+    for (int h = 0; h < kScoredHits; ++h)
+    {
+        std::vector<RigEvent> hit;
+        appendHit(hit, baseNote, c, 0);
+        const auto r = render(rig, hit, samples, true);
+        hits.push_back(analyseHit(r.L, r.R, kSR, c.useL, r.nonFinite));
+        keepOrCompare(r, keep, ref, pos, s.sameAsRef);
+        for (int b = 1; b < Membrum::kMaxOutputBuses; ++b)
+            if ((r.auxEnergy[static_cast<std::size_t>(b)] > 1e-12) != (b == routeTo))
+                s.routedOnly = false;
+        (void)render(rig, {}, primeCapSamples(key), true);
+        INFO("scored hit " << h << " of " << keyName(key) << " = " << value << " on note " << baseNote
+                           << " is still sounding after the priming cap");
+        REQUIRE_FALSE(rig.proc->voicePoolForTest().isAnyVoiceActive());
+    }
+    if (ref != nullptr && pos != ref->size())
+        s.sameAsRef = false;
+    s.features = meanFeatures(hits);
+    return s;
 }
 
 struct PadRes
@@ -524,36 +640,26 @@ void runParam(int key)
     for (int base : bases)
     {
         const Ctx c = contextFor(key, base);
-        std::vector<RigRender> rs;
+        std::vector<float> refSamples;
+        PadRes pr;
         std::vector<HitFeatures> fs;
-        for (double v : steps)
+        for (std::size_t si = 0; si < steps.size(); ++si)
         {
-            rs.push_back(renderWarm(key, base, c, v, n3));
-            const auto& r = rs.back();
-            totalNonFinite += r.nonFinite;
-            fs.push_back(analyseHit(r.L, r.R, kSR, c.useL, r.nonFinite));
+            const double v = steps[si];
+            const int busIdx = key == Membrum::kPadOutputBus ? static_cast<int>(std::lround(v * 15.0)) : 0;
+            const WarmScore s = si == 0 ? scoreWarm(key, base, c, v, n3, busIdx, &refSamples, nullptr)
+                                        : scoreWarm(key, base, c, v, n3, busIdx, nullptr, &refSamples);
+            totalNonFinite += s.features.nonFinite;
+            fs.push_back(s.features);
+            if (si > 0 && !s.sameAsRef)
+                pr.ident = false;
             if (key == Membrum::kPadOutputBus)
             {
-                const int busIdx = static_cast<int>(std::lround(v * 15.0));
-                bool ok = true;
-                for (int b = 1; b < Membrum::kMaxOutputBuses; ++b)
-                {
-                    const bool has = r.auxEnergy[static_cast<std::size_t>(b)] > 1e-12;
-                    if (has != (b == busIdx))
-                        ok = false;
-                }
                 ++routingTotal;
-                if (ok)
+                if (s.routedOnly)
                     ++routingOk;
             }
         }
-        PadRes pr;
-        for (std::size_t i = 1; i < rs.size(); ++i)
-            if (!identical(rs[0], rs[i]))
-            {
-                pr.ident = false;
-                break;
-            }
         double lmin = 1e9, lmax = -1e9, cmin = 1e12, cmax = 0.0, dmin = 1e9, dmax = 0.0;
         for (std::size_t i = 0; i < fs.size(); ++i)
         {
@@ -653,6 +759,12 @@ TEST_CASE("Tone-shaper filter: a fresh slot's first hit matches a warm slot with
     for (const auto& s : steps)
     {
         Ctx c = contextFor(s.key, kHat);
+        // The sweep's Env Amount context opened to cutoff 0.5 (T8.6); this case keeps the
+        // closed filter (0.4), where a cold slot's glide from 20 kHz shows most.
+        if (s.key == Membrum::kPadTSFilterEnvAmount)
+            for (auto& pv : c.pad)
+                if (pv.first == Membrum::kPadTSFilterCutoff)
+                    pv.second = 0.4;
         c.pad.push_back({Membrum::kPadNoiseLayerMix, 0.0});
         c.pad.push_back({Membrum::kPadClickLayerMix, 0.0});
         const auto fresh = renderFresh(s.key, kHat, c, s.value, n3);
