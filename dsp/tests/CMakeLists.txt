@@ -316,6 +316,7 @@ add_executable(dsp_processors_tests
     unit/processors/bow_waveguide_coupling_test.cpp
     unit/processors/body_resonance_tests.cpp
     unit/processors/test_modal_bank_frequency.cpp
+    unit/processors/test_modal_bank_rate_invariance.cpp
     unit/processors/brownian_drift_test.cpp
     unit/processors/breathing_modulator_test.cpp
     unit/processors/tidal_modulator_test.cpp

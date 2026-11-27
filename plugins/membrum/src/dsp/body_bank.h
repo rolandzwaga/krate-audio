@@ -69,6 +69,11 @@ public:
     {
         voiceId_ = voiceId;
         sharedBank_.prepare(sampleRate);
+        // Fix plan T4.28 (MB-276): a pad rings each mode as its 48 kHz render
+        // does at every sample rate (the magic circle's rate-dependent ring
+        // amplitude, damped pole frequency and response at 0 Hz are
+        // referenced to 48 kHz; see the setter).
+        sharedBank_.setRateInvariantExcitation(true);
         // Start every body from its constructed state, so each is prepared
         // exactly once, as a freshly swapped-in body used to be (a second
         // prepare() is not idempotent: NoiseBody's SVF keeps the mix targets

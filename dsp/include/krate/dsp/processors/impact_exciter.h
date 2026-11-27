@@ -67,11 +67,81 @@ public:
         /// levels from 64 Hann frames of 1024 samples.
         static constexpr float kPinkTrim = 0.677f;
 
+        /// Hertz model: the rate at which the pink shaper's response is kept
+        /// (fix plan T4.28, MB-276).
+        static constexpr double kShaperRefRate = 48000.0;
+        /// Hertz model: the frequency at which `directTrim` matches the
+        /// shaper's response to the 48 kHz one.
+        static constexpr double kShaperMatchHz = 4000.0;
+
         ImpactContactModel model = ImpactContactModel::Legacy;
         float legacyState = 0.0f;
         PinkNoiseFilter pink;
+        /// Hertz model, rates other than 48 kHz: added to the pink filter's
+        /// direct (white) term. PinkNoiseFilter::prepare keeps each pole's
+        /// time constant in seconds, but not its direct terms, and a one-pole
+        /// section's response near Nyquist does not follow its analog
+        /// prototype, so the response above about 1 kHz depends on the rate:
+        /// against 48 kHz it reads -0.20 / -0.43 / -0.55 dB in the octaves
+        /// from 2 / 4 / 8 kHz at 96 kHz. The trim makes the magnitude at
+        /// kShaperMatchHz equal the 48 kHz one, which leaves every octave from
+        /// 62.5 Hz to 16 kHz within 0.1 dB at 44.1 and 96 kHz ("MB-276
+        /// exciter: the Hertz noise shaper's response is the same at 44.1 /
+        /// 48 / 96 kHz", dsp_processors_tests). 0 at 48 kHz.
+        float directTrim = 0.0f;
 
-        void prepare(double sampleRate) noexcept { pink.prepare(static_cast<float>(sampleRate)); }
+        void prepare(double sampleRate) noexcept
+        {
+            pink.prepare(static_cast<float>(sampleRate));
+            directTrim = 0.0f;
+            if (sampleRate != kShaperRefRate && sampleRate > 2.0 * kShaperMatchHz)
+            {
+                // |H_fs + t| = |H_48| at kShaperMatchHz, t real:
+                // t = -Re(H_fs) + sqrt(|H_48|^2 - Im(H_fs)^2).
+                double re = 0.0;
+                double im = 0.0;
+                double reRef = 0.0;
+                double imRef = 0.0;
+                pinkResponse(sampleRate, kShaperMatchHz, re, im);
+                pinkResponse(kShaperRefRate, kShaperMatchHz, reRef, imRef);
+                const double disc = std::max(reRef * reRef + imRef * imRef - im * im, 0.0);
+                directTrim = static_cast<float>(-re + std::sqrt(disc));
+            }
+        }
+
+        /// The response of PinkNoiseFilter (output scale included) at `hz`
+        /// for a filter prepared at `sampleRate`: Kellet's six one-pole
+        /// stages, mapped as PinkNoiseFilter::prepare maps them
+        /// (a' = sign(a) |a|^(44100 / fs), g' = g (1 - a') / (1 - a)), plus
+        /// the direct terms 0.5362 + 0.115926 z^-1, times 0.2. The
+        /// coefficients are the published ones PinkNoiseFilter holds
+        /// (https://www.firstpr.com.au/dsp/pink-noise/); the test named at
+        /// `directTrim` measures the real filter against this.
+        static void pinkResponse(double sampleRate, double hz, double& re, double& im) noexcept
+        {
+            constexpr double kPole[6] = {0.99886, 0.99332, 0.96900, 0.86650, 0.55000, -0.7616};
+            constexpr double kGain[6] = {0.0555179, 0.0750759, 0.1538520,
+                                         0.3104856, 0.5329522, -0.0168980};
+            const double w = 6.283185307179586 * hz / sampleRate;  // 2 pi f / fs
+            const double cw = std::cos(w);
+            const double sw = std::sin(w);
+            re = 0.5362 + 0.115926 * cw;
+            im = -0.115926 * sw;
+            const double ratio = 44100.0 / sampleRate;
+            for (int i = 0; i < 6; ++i)
+            {
+                const double mag = std::pow(std::fabs(kPole[i]), ratio);
+                const double a = (kPole[i] < 0.0) ? -mag : mag;
+                const double g = kGain[i] * (1.0 - a) / (1.0 - kPole[i]);
+                const double dr = 1.0 - a * cw;
+                const double di = a * sw;
+                const double d = dr * dr + di * di;
+                re += g * dr / d;
+                im -= g * di / d;
+            }
+            re *= 0.2;
+            im *= 0.2;
+        }
 
         void reset() noexcept
         {
@@ -82,7 +152,13 @@ public:
         [[nodiscard]] float process(float white) noexcept
         {
             if (model == ImpactContactModel::Hertz)
-                return pink.process(white) * kPinkTrim;
+            {
+                float shaped = pink.process(white);
+                // A branch, so 48 kHz evaluates the expression as before.
+                if (directTrim != 0.0f)
+                    shaped += directTrim * white;
+                return shaped * kPinkTrim;
+            }
             // One-pole high-pass tilt (pole at z = -0.9), kept verbatim for
             // spec-128 consumers; not a pinking filter (J. O. Smith,
             // Introduction to Digital Filters, One-Pole section).
@@ -379,6 +455,16 @@ public:
             // is noise-dominated and brighter than a hard one (SC-004,
             // Membrum audit T4.12).
             noiseLevel_ *= amplitude_;
+
+            // The pulse is a force the resonator integrates per sample, so its
+            // band energy grows with the sample count (fs), while white noise
+            // of a fixed per-sample level grows with its square root: the
+            // noise's share of the strike fell 3 dB per doubling of the rate
+            // (-3.4 to -3.6 dB in the 2-16 kHz octaves at 96 kHz against
+            // 48 kHz; fix plan T4.28, MB-276). sqrt(fs / 48 kHz) keeps the
+            // 48 kHz balance at every rate; a branch keeps 48 kHz exact.
+            if (sampleRate_ != kContactNoiseRefRate)
+                noiseLevel_ *= static_cast<float>(std::sqrt(sampleRate_ / kContactNoiseRefRate));
         }
     }
 
@@ -521,6 +607,10 @@ private:
     /// 0.3981, and kRel^-0.4 = 2^-0.32 = 0.8011 there, so 0.3981 / 0.8011 =
     /// 0.4970.
     static constexpr float kHertzAnchor = 0.4970f;
+
+    /// Hertz model: the rate at which the contact noise keeps its level; at
+    /// other rates it is scaled by sqrt(fs / kContactNoiseRefRate) (T4.28).
+    static constexpr double kContactNoiseRefRate = 48000.0;
 
     /// Hertz contact time T = Tmass * kHertzAnchor * kRel^-0.4 * u^-0.2.
     /// The exponents are Hertz's: -0.4 on stiffness and -0.2 on impact speed

@@ -22,11 +22,13 @@
 #include <krate/dsp/primitives/fft.h>
 
 #include <allocation_detector.h>
+#include <octave_band_energy.h>
 #include <spectral_analysis.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <numeric>
 #include <vector>
 
@@ -1847,6 +1849,95 @@ TEST_CASE("ImpactExciter noise shaper: Hertz model noise is pink, not high-pass 
                             << " dB, 16-20 kHz " << reference.highDb << " dB");
     CHECK(shaped.highDb <= shaped.lowDb - 6.0f);
     CHECK(std::abs(shaped.lowDb - reference.lowDb) < 0.5f);
+}
+
+TEST_CASE("MB-276 exciter: the Hertz noise shaper's response is the same at 44.1 / 48 / 96 kHz",
+          "[processors][impact_exciter][hertz][sample_rate]")
+{
+    // Fix plan T4.28: the contact noise is white noise through this shaper,
+    // its level scaled by sqrt(fs / 48 kHz) in trigger(), so its spectrum per
+    // Hz follows |H(f)|^2. The shaper's impulse response gives |H|^2 per
+    // octave; scaled by fs / 48 kHz the continuous-time energy of the response
+    // (sum y^2 / fs, i.e. integral |H|^2 df / fs^2) reads the same at every
+    // rate when |H| does.
+    using Krate::Test::OctaveBands;
+    constexpr double kRef = 48000.0;
+    constexpr double kMatchHz = 4000.0;
+    struct Reading
+    {
+        OctaveBands bands{};
+        double magAtMatch = 0.0;
+        float trim = 0.0f;
+    };
+    const auto measure = [](double fs, bool withTrim) {
+        Krate::DSP::ImpactExciter exciter;
+        exciter.prepare(fs, 0);
+        exciter.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
+        auto& shaper = exciter.noiseShaperForTest();
+        Reading r;
+        r.trim = shaper.directTrim;
+        if (!withTrim)
+            shaper.directTrim = 0.0f;
+        shaper.reset();
+        std::vector<float> y(static_cast<size_t>(fs));  // 1 s: the slowest pole's tau is 20 ms
+        const auto scale = static_cast<float>(fs / kRef);
+        double re = 0.0;
+        double im = 0.0;
+        const double w = 2.0 * 3.14159265358979323846 * kMatchHz / fs;
+        for (size_t i = 0; i < y.size(); ++i) {
+            const double h = shaper.process(i == 0 ? 1.0f : 0.0f);
+            re += h * std::cos(w * static_cast<double>(i));
+            im -= h * std::sin(w * static_cast<double>(i));
+            y[i] = static_cast<float>(h) * scale;
+        }
+        r.magAtMatch = std::sqrt(re * re + im * im);
+        r.bands = Krate::Test::octaveBandEnergies(y, fs, 1.0);
+        return r;
+    };
+    const auto relDb = [](const OctaveBands& a, const OctaveBands& ref, int b) {
+        return 10.0 * std::log10(a[static_cast<size_t>(b)] / ref[static_cast<size_t>(b)]);
+    };
+
+    const Reading ref = measure(kRef, true);
+    // 48 kHz is the reference: no trim, by a branch.
+    CHECK(ref.trim == 0.0f);
+
+    double rawWorst = 0.0;
+    for (double fs : {44100.0, 96000.0}) {
+        const Reading on = measure(fs, true);
+        const Reading raw = measure(fs, false);
+        std::printf("T4.28 shaper | sr %.0f | trim %+.5f | octaves vs 48k with / without the trim:", fs,
+                    static_cast<double>(on.trim));
+        for (int b = 0; b < Krate::Test::kNumOctaveBands; ++b)
+            std::printf(" %+.2f/%+.2f", relDb(on.bands, ref.bands, b), relDb(raw.bands, ref.bands, b));
+        std::printf("\n");
+        for (int b = 0; b < Krate::Test::kNumOctaveBands; ++b) {
+            const double d = relDb(on.bands, ref.bands, b);
+            const double dRaw = relDb(raw.bands, ref.bands, b);
+            rawWorst = std::max(rawWorst, std::abs(dRaw));
+            INFO("sr=" << fs << " octave from " << Krate::Test::octaveBandLoHz(b) << " Hz: " << d
+                       << " dB vs 48 kHz (without the trim: " << dRaw << " dB), trim " << on.trim);
+            CHECK(std::abs(d) <= 0.25);
+        }
+        // The trim is derived from a copy of PinkNoiseFilter's coefficients
+        // (NoiseShaper::pinkResponse); the real filter's response at the match
+        // frequency pins that copy.
+        INFO("sr=" << fs << " |H| at 4 kHz " << on.magAtMatch << ", 48 kHz " << ref.magAtMatch);
+        CHECK(on.magAtMatch == Approx(ref.magAtMatch).epsilon(1e-3));
+    }
+    // The case can fail: without the trim the 8-16 kHz octave at 96 kHz is
+    // half a decibel under 48 kHz.
+    INFO("worst octave without the trim: " << rawWorst << " dB");
+    CHECK(rawWorst > 0.4);
+
+    // The Legacy shaper is untouched at every rate: y[n] = x[n] - 0.9 y[n-1].
+    Krate::DSP::ImpactExciter legacy;
+    legacy.prepare(96000.0, 0);
+    auto& legacyShaper = legacy.noiseShaperForTest();
+    legacyShaper.reset();
+    CHECK(legacyShaper.process(1.0f) == Approx(1.0f).margin(1e-7f));
+    CHECK(legacyShaper.process(0.0f) == Approx(-0.9f).margin(1e-7f));
+    CHECK(legacyShaper.process(0.0f) == Approx(0.81f).margin(1e-6f));
 }
 
 TEST_CASE("ImpactExciter contact stiffness scales the Hertz term as k^-0.4 and defaults to the legacy pulse (MB-249)",

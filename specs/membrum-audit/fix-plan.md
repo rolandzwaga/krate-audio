@@ -5151,6 +5151,31 @@ fixed per-sample variance (2-16 kHz bands -3.4 to -3.6 dB at 96 kHz); (c) transi
 - Timing (lane B): builds after T8.6. The fix touches dsp/include (modal_resonator_bank.h, impact_exciter.h) and one
   Membrum enabling call; if that call lands in a file of lane A's open drum_voice.h queue, it waits for that queue.
 
+**Build-run choices (2026-11-27, pre-authorized, run wf_f47c413e-356, attempt 3 Fable; evidence
+f:/tmp/membrum-fix-laneb/T4.28/a3/):**
+- Q1 (a)'s single cos/cos factor could not bring the 2 kHz pad under 0.5 dB and over-boosted damped modes near
+  23.5 kHz (Latin Perc 47 +8.2 dB at 96 kHz). The opt-in instead references each mode to 48 kHz: pole frequency,
+  response-at-the-pole gain, and one direct term for the response at 0 Hz (2 kHz pad at 96 kHz: +0.96 / +0.57 /
+  -1.59 -> +0.10 / +0.15 / -0.11 dB). A ringing mode still gets exactly cos/cos.
+- Modes gone within a sample: the gain law tends to fs/48k, the pole match fades out between 48 kHz radii 0.7 and
+  0.4, and a mode at or above 23.52 kHz has its 0 Hz response taken out through the direct term.
+- Contact-noise shaper: besides sqrt(fs/48k), the pink filter's direct term is trimmed so its magnitude at 4 kHz
+  equals the 48 kHz one (shaper octaves at 96 kHz: up to -0.55 dB -> within 0.09 dB). pink_noise_filter.h is untouched.
+- Under the opt-in, retuneModes and getModalAmplitudeSq use the damped pole's weight and leave modes with radius
+  under 0.9 alone (Experimental FX 50 at 44.1 kHz, 8-16 kHz: +12.3 -> +0.13 dB).
+- The 2 kHz pad is measured on 512 hits over a 0.5 s render; bar and 30 dB floor unchanged.
+- THIN (deterministic, spread 0): bank "modes gone within a sample" 0.44 against 0.5; bank sweep 2 kHz octave at
+  96 kHz 0.39 against 0.5. The 2 kHz pad's noise bands read at most 0.20, with a range of 0.42 dB across four disjoint
+  512-hit sets.
+- Result: 48 kHz, 459 of 459 pads unchanged. 96 kHz: pads over 2 dB band distance 61 -> 48, median 0.69 -> 0.64 dB.
+  NoiseBody hats and cymbals got worse at 96 kHz (Rock Big Room 53 2.65 -> 4.11, eight more). The cause is drum_voice.h's
+  strike normalisation, which reads near-Nyquist sample peaks; it goes to T4.39. The shell's secondaryBank_ gets the
+  opt-in in T4.20.
+- OPEN: the CPU lane has not run (no timing tests while lane A is busy). The opt-in costs +14 to +43 ns per mode per
+  retune at rates other than 48 kHz (about +0.09 / +0.26 % of one voice while retuning; Benchmark144 runs at 44.1 kHz,
+  worst cells 1.05-1.13 % against 1.25 %). Run `node tools/run-cpu-tests.js membrum_tests dsp_processors_tests` once
+  both lanes are idle.
+
 **What is wrong today** (T2.21 logs `f:/tmp/membrum-fix/T2.21/diag1.log`, `diag3.log`; each value is the 44.1 kHz octave-band level minus the 96 kHz one):
 - No pitch envelope, no retune: +0.49, -0.20, -1.77, +1.55, -0.61, +0.68, +0.92, +4.11 dB.
 - Pitch held at 2000 Hz: -6.61, -7.68, -9.59, -6.41, -3.98, -9.35, +0.52, +8.15 dB. Held at 100 Hz: +0.91 .. +2.92 dB.

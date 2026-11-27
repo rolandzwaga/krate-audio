@@ -27,3 +27,9 @@ and why the rendered audio moved.
   stiff-string warp on the sorted mode index (the default pad's bank stretch goes from
   material * 0.3 to 0), so its upper modes sit lower. Against the previous golden the fingerprint
   moved by 1.2 % (worst metric) and 0.0057 (worst checkpoint 6: -0.1082 against -0.1025).
+- 2026-11-27, T4.28 (MB-276): the default patch renders at 44.1 kHz, where the modal bank's opt-in
+  rate-invariant excitation (each mode rings at the 48 kHz mode's frequency and amplitude; for these
+  lightly damped modes the input gain x cos(pi f/fs) / cos(pi f/48 kHz)) and, on the Hertz contact
+  noise, sqrt(fs / 48 kHz) and the shaper's direct-term trim now apply; all are neutral at 48 kHz by a
+  branch. Regenerated on top of T4.16's golden (lane B merge of audit/membrum 03161e7f): against it the
+  fingerprint moved by 0.019 % (worst metric) and 9.4e-5 (worst checkpoint).
