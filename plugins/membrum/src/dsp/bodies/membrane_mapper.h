@@ -246,6 +246,40 @@ dampingLawFromParams(const VoiceCommonParams& params,
         params.bodyDampingB1, params.bodyDampingB3, b3DecayScale);
 }
 
+/// Mode Stretch compression below neutral (fix plan T5.3, MB-179): the ratio
+/// exponent at the knob minimum (Mode Stretch 0.5) is 1 - this, so a mode at
+/// ratio 9 over the (0,1) mode moves to 9^0.8 = 5.8. The exponent rises
+/// linearly to 1 at Mode Stretch 1.0. Spec 135 line 177 ("Below = clustered/
+/// gong-like") and FR-050 (spec 137 :235, range about 0.5 to 2.0) set the
+/// direction; the amount is a design choice, not a physical law.
+inline constexpr float kModeStretchMaxCompression = 0.2f;
+
+/// Smallest mode ratio the compression raises to a power (keeps pow's base
+/// positive; a real ratio is >= 1).
+inline constexpr float kModeStretchCompressionFloor = 1.0e-3f;
+
+/// Compress the first `numModes` frequencies of `r` toward r.frequencies[0]:
+/// f_k = f_0 * (f_k / f_0)^e, e = 1 - kModeStretchMaxCompression *
+/// (1 - modeStretch) / 0.5. Mode Stretch >= 1.0 leaves `r` untouched (a
+/// branch: arithmetic that cancels to e = 1 is not exact under fast-math).
+inline void applyModeStretchCompression(MapperResult& r, int numModes,
+                                        float modeStretch) noexcept
+{
+    if (!(modeStretch < 1.0f) || numModes <= 1)
+        return;
+    const float f0 = r.frequencies[0];
+    if (!(f0 > 0.0f))
+        return;
+    const float s = std::max(modeStretch, 0.5f);
+    const float e = 1.0f - kModeStretchMaxCompression * (1.0f - s) / 0.5f;
+    for (int k = 1; k < numModes; ++k)
+    {
+        const float ratio =
+            std::max(r.frequencies[k] / f0, kModeStretchCompressionFloor);
+        r.frequencies[k] = f0 * std::pow(ratio, e);
+    }
+}
+
 struct MembraneMapper
 {
     // Phase 8B: mode count 16 -> 48. Aligned to AVX2 8-lane kernel
@@ -306,6 +340,17 @@ struct MembraneMapper
                 std::sqrt(1.0f + stiffnessBm * (ratio * ratio - 1.0f));
             r.frequencies[k] = f0 * ratio * scale * stiffness;
         }
+
+        // (1b) Mode Stretch below neutral clusters the overtones (fix plan
+        //      T5.3, MB-179; user ruling 2a): spec 135 line 177 defines the
+        //      lower half as "Below = clustered/gong-like" and FR-050 (spec
+        //      137 :235) gives the range as about 0.5 to 2.0. Each mode's
+        //      ratio to the (0,1) mode is raised to e < 1 (see
+        //      applyModeStretchCompression); (0,1) keeps the Size pitch. At
+        //      and above 1.0 the step is skipped by a branch, so the neutral
+        //      point stays exact. Before T5.3 the lower half only lowered the
+        //      stiffness below (0.2 % on mode 3 at Material 0.5).
+        applyModeStretchCompression(r, kMembraneModeCount, params.modeStretch);
 
         // (2) Per-mode amplitudes from strike position (FR-035)
         const float r_over_a = params.strikePos * 0.9f;

@@ -166,6 +166,90 @@ TEST_CASE("UnnaturalZone Mode Stretch -- modeStretch==1.0 matches Phase 1 mapper
 }
 
 // ==============================================================================
+// MB-179 (fix plan T5.3, ruling 2a) -- Mode Stretch below 1.0 compresses the
+// Membrane partials ("Below = clustered/gong-like", specs/135-membrum-drum-
+// synth.md:177; FR-050 range ~0.5..2.0). The audit measured ratio3 2.295 at
+// 0.5 against 2.299 at 1.0 (probe-results.csv:579-581), a 0.2 % change. At
+// 1.0 the bank must still hold the T4.16 stiff-membrane law exactly:
+// f_k = f0 ratio_k sqrt(1 + Bm (ratio_k^2 - 1)), Bm = 0.0050 * material^2
+// (typed; kMembraneStiffnessMax), f0 = 500 * 0.1^size, air loading 0.
+// ==============================================================================
+
+namespace {
+
+struct StretchModes
+{
+    std::vector<double> hz;
+    double ratio3 = 0.0;
+};
+
+StretchModes membraneModesAtStretch(float modeStretch)
+{
+    const auto base = makeBaselineParams();
+    auto voice = std::make_unique<Membrum::DrumVoice>();
+    voice->prepare(48000.0);
+    voice->setMaterial(base.material);
+    voice->setSize(base.size);
+    voice->setDecay(base.decay);
+    voice->setStrikePosition(base.strikePos);
+    voice->setLevel(base.level);
+    voice->setModeScatter(0.0f);
+    voice->setAirLoading(0.0f);
+    voice->setExciterType(Membrum::ExciterType::Impulse);
+    voice->setBodyModel(Membrum::BodyModelType::Membrane);
+    voice->unnaturalZone().setModeStretch(modeStretch);
+    voice->unnaturalZone().setDecaySkew(base.decaySkew);
+    voice->noteOn(0.8f);
+
+    const auto& bank = voice->bodyBank().getSharedBank();
+    StretchModes m;
+    for (int k = 0; k < bank.getNumModes(); ++k)
+        m.hz.push_back(static_cast<double>(bank.getModeFrequency(k)));
+    REQUIRE(m.hz.size() > 3);
+    m.ratio3 = m.hz[3] / m.hz[0];
+    return m;
+}
+
+} // namespace
+
+TEST_CASE("UnnaturalZone Mode Stretch -- below 1.0 compresses Membrane partials",
+          "[UnnaturalZone][ModeStretch]")
+{
+    const auto half  = membraneModesAtStretch(0.5f);
+    const auto three = membraneModesAtStretch(0.75f);
+    const auto unity = membraneModesAtStretch(1.0f);
+
+    INFO("ratio3(0.5) = " << std::setprecision(7) << half.ratio3
+         << ", ratio3(0.75) = " << three.ratio3
+         << ", ratio3(1.0) = " << unity.ratio3
+         << ", ratio3(0.5) / ratio3(1.0) = " << half.ratio3 / unity.ratio3);
+    CHECK(half.ratio3 <= 0.97 * unity.ratio3);
+    CHECK(half.ratio3 < three.ratio3);
+    CHECK(three.ratio3 < unity.ratio3);
+
+    // The neutral point is exact: every installed mode on the T4.16 law. A
+    // mode the strike position nulls (zero amplitude) is not installed and
+    // reads 0 Hz; it is skipped.
+    const auto p = makeBaselineParams();
+    const double f0 = 500.0 * std::pow(0.1, static_cast<double>(p.size));
+    const double bm = 0.0050 * static_cast<double>(p.material) *
+                      static_cast<double>(p.material);
+    int installed = 0;
+    for (std::size_t k = 0; k < unity.hz.size(); ++k)
+    {
+        if (unity.hz[k] == 0.0)
+            continue;
+        ++installed;
+        const double ratio    = Membrum::kMembraneRatios[k];
+        const double expected = f0 * ratio * std::sqrt(1.0 + bm * (ratio * ratio - 1.0));
+        INFO("k = " << k << " f_k = " << unity.hz[k] << " Hz, law " << expected << " Hz");
+        CHECK(unity.hz[k] == Approx(expected).epsilon(1e-4));
+    }
+    INFO("installed modes at 1.0 = " << installed);
+    CHECK(installed >= 40);
+}
+
+// ==============================================================================
 // T102(c) -- Allocation detector: wrap the parameter flow (setModeStretch +
 //            noteOn + process) and assert zero heap activity (FR-056).
 // ==============================================================================

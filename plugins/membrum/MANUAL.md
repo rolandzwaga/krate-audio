@@ -346,7 +346,7 @@ Per-pad inharmonic distortions of the modal body. All controls are bypass-identi
 
 | Control | Description |
 |---------|-------------|
-| **Mode Stretch** | 0.5–2.0; stretches inter-mode frequency ratios — 1.0 is natural, > 1.0 is harmonically tighter, < 1.0 is sparser |
+| **Mode Stretch** | 0.5–2.0; 1.0 is physical. < 1.0 clusters (compresses) the overtones toward the fundamental, gong-like (Membrane body; the other bodies stay on their tables below 1.0); > 1.0 spreads them |
 | **Decay Skew** | ±1.0; tilts per-mode decay: positive = high modes die faster than the fundamental (darker tail); negative = the fundamental dies first and the high modes sustain |
 | **Mode Inject** | Phase-randomised injection bank — adds extra modal density on top of the main bank |
 | **Nonlinear Coupling** | Amplitude-dependent odd-harmonic brightening that builds over the first tens of milliseconds; changes timbre, not level. On dark bodies the effect above 4 kHz is small |
