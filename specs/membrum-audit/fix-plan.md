@@ -5645,6 +5645,11 @@ Code anchors: `FeedbackExciter::trigger` sets `drive = velocity + feedbackDrive_
 
 **Estimate:** 180 min
 
+**Owner:** lane B (offered by lane A, 2026-11-27). The closing "stop for the user's ruling" is covered by the
+collect rule (rulings table, "every PRESET-IMPACT task"): the audible coupling is the finding's stated purpose, so
+the kit table goes into the commit. A range that cannot satisfy both MB-169 and SC-002 still stops the task (a spec
+ruling).
+
 Code anchors: `SympatheticResonance::setAmount` maps [0,1] to -46..-26 dB (`dsp/include/krate/dsp/systems/sympathetic_resonance.h:146-160`, a range calibrated for piano per Lehtonen 2007, `:148-149`). Consumers of that header: Membrum (`drum_voice.h`, `processor.h`, `voice_pool.h`, three coupling tests), Innexus (`processor.h` and its integration test) and `dsp/include/krate/dsp/effects/aether_reverb.h`. In Membrum, `kCouplingDelayId` maps to 0.5 + 1.5 x norm ms (`processor.cpp:425-431`), the delay line is prepared for 2 ms (`:1082`), and the chain runs mono -> delay -> engine -> `applyEnergyLimiter` (-20 dBFS, `processor.h:181-196`) -> L/R (`processor.cpp:693-708`). Spec 140 bounds the result from both sides. SC-002 asks for coupling "at least -40 dBFS below the kick's peak", which `test_coupling_integration.cpp:279-284` pins as a ceiling (coupling RMS < kick peak x 0.01). SC-007 is the -20 dBFS limiter. SC-008 is a 12 dB coincident/gap ratio (`specs/140-membrum-phase5-coupling/spec.md:268-275`). Manual: `MANUAL.md:433` (the delay row), `:437` (the limiter "to prevent runaway feedback"; there is no feedback path: the delay input at `:700` is taken before the return is added at `:705-706`), `:529` (the "big room" tip). T4.1 rewires this chain: re-read all of it first.
 
 1. **Failing test.** Extend `plugins/membrum/tests/unit/processor/test_coupling_integration.cpp` (use its `CouplingIntegrationFixture`).
@@ -5669,6 +5674,7 @@ Code anchors: `SympatheticResonance::setAmount` maps [0,1] to -46..-26 dB (`dsp/
 **Flags:** PRESET-IMPACT. If the user rules for the relabel option (2b), STATE-COMPAT also applies, because the stored normalized value then means a different stretch.
 **Prerequisites:** T4.5, T4.16.
 **Estimate:** 120 min.
+**Owner:** lane B (offered by lane A, 2026-11-27).
 
 **Ruling (user, 2026-11-25): 2a, implement.** Run step 1, then 2a without stopping.
 
@@ -5840,6 +5846,15 @@ The mechanism, at `4a14376d`:
 **Flags:** PRESET-IMPACT.
 **Prerequisites:** T1.22, T1.23.
 **Estimate:** 120 min.
+**Owner:** lane B (offered by lane A, 2026-11-27).
+
+**Ruling (2026-11-27, pre-authorized: the user went to bed and said to take lane B's recommendations):** T5.6 runs
+before the kit-data gate closes (T4.37 / T4.38 / T4.41 / T4.42 / T4.20 / T4.24 / T4.39 and T5.1-T5.5 are still
+open). The gate guards against retuning, and T5.6 changes no pad's sound: its acceptance demands identical kit-probe
+numbers on every pad, so a later engine task cannot invalidate it. Any moved row still stops the task. The stale
+`drum_voice.h` comment site (the 1/sqrt(N) pre-scale and the softClip narrative) is in lane A's open T4.38 file, so
+it is left for lane B's T4.37 run after T4.38 commits; T5.6 fixes every other site. T5.7-T5.13, the retunes, still
+wait for the gate.
 
 This is the first kit-data task. The kit-data gate (head, "How the phases are cut") applies: every PRESET-IMPACT task of phases 1 to 4 and T5.1 to T5.5 is committed, refuted or ruled out before this task starts. This task changes no pad's sound. It re-encodes the kits and removes the generator's private defaults.
 
@@ -6217,6 +6232,9 @@ At `4a14376d`, in `latinPercKit()` (`tools/membrum_preset_generator.cpp:4250`):
 **Flags:** PRESET-IMPACT.
 **Prerequisites:** T5.6.
 **Estimate:** 60 min.
+**Owner:** lane B (offered by lane A, 2026-11-27), but it waits for the kit-data gate (pre-authorized, 2026-11-27).
+Both crashes are NoiseBurst / NoiseBody pads, and T4.38 (NoiseBurst C-amp, wash retrigger) and T4.39 (the NoiseBurst
+mode scramble at 96 kHz) still change exactly that path. A crash pair voiced now would be voiced again.
 
 At `4a14376d`, in `acousticKit()` (`tools/membrum_preset_generator.cpp:501`):
 - Crash 1 is pad 13 (note 49, `:769-793`) and crash 2 is pad 21 (note 57, `:917-942`). Both are NoiseBurst/NoiseBody with the same `bodyDampingB1` 0.060 and `bodyDampingB3` 0.00008 (`:781-782`, `:931-932`), modeStretch, scatter, nonlinear coupling, level, `noiseLayerGain` and click.
