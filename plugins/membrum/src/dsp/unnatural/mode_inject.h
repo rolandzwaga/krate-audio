@@ -90,6 +90,7 @@ public:
     void reset() noexcept
     {
         bank_.reset();
+        held_ = false;
     }
 
     void setAmount(float amount) noexcept { amount_ = amount; }
@@ -153,19 +154,35 @@ public:
         // D2: re-arm the decay envelope for this note.
         env_ = 1.0f;
         updateEnvCoeff();
+        held_ = false;
     }
+
+    /// Fix plan T6.11 (user ruling 2026-11-25, T6.10 / MB-184): hold the
+    /// series at its triggered level (a flat plateau) until release(), which
+    /// starts the T60 decay. Call after trigger(); trigger() clears it, so a
+    /// caller that never holds (DrumVoice's strike probes) decays from the
+    /// trigger as before. DrumVoice::noteOn holds; a MIDI note-off releases.
+    void hold() noexcept { held_ = true; }
+
+    /// T6.11: end the plateau; the series decays from its current level with
+    /// the setDecaySeconds() T60. A no-op when not held.
+    void release() noexcept { held_ = false; }
+
+    /// T6.11: true while the plateau holds (between hold() and release()).
+    [[nodiscard]] bool isHeld() const noexcept { return held_; }
 
     /// Process one sample. FR-052 zero-leak: returns 0 when amount_ is 0,
     /// without calling the oscillator bank. D2: the one-pole decay envelope
     /// makes the injected series die with the drum instead of ringing as an
-    /// undamped plateau.
+    /// undamped plateau; T6.11: it holds while the note is held.
     [[nodiscard]] float process() noexcept
     {
         if (amount_ == 0.0f)
             return 0.0f;
 
         const float s = amount_ * outputScale_ * env_ * bank_.process();
-        env_ *= envCoeff_;
+        if (!held_)
+            env_ *= envCoeff_;
         return s;
     }
 
@@ -187,6 +204,7 @@ private:
     float  decayT60Sec_   = 1.5f;   // D2 default: finite even if never wired
     float  env_           = 1.0f;
     float  envCoeff_      = 1.0f;
+    bool   held_          = false;  // T6.11: plateau until release()
     double sampleRate_    = 44100.0;
     std::uint32_t voiceId_ = 0;
 };

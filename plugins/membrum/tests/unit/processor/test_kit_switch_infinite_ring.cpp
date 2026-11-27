@@ -158,6 +158,18 @@ public:
         e.noteOn.channel = 0;
         events_.push_back(e);
     }
+    // T6.11: a key release (a held Friction bow or Mode Inject plateau ends
+    // at its note-off).
+    void noteOff(int16 midi, int32 sampleOffset)
+    {
+        Event e{};
+        e.type = Event::kNoteOffEvent;
+        e.sampleOffset = sampleOffset;
+        e.noteOff.pitch = midi;
+        e.noteOff.velocity = 0.0f;
+        e.noteOff.channel = 0;
+        events_.push_back(e);
+    }
     void clear() { events_.clear(); }
 private:
     std::vector<Event> events_;
@@ -401,7 +413,23 @@ TEST_CASE("Heavy-then-default kit switch decays to silence within 5 s",
 // ============================================================================
 namespace {
 
-void runPerPadSustainTest(const std::string& subcat, const std::string& kitName)
+// PadSnapshot::sound slot of modeInjectAmount (state_codec layout; see the
+// recipe test below, which writes it as sound[21]).
+constexpr std::size_t kSoundModeInject = 21;
+
+// Fix plan T6.11 (user ruling 2026-11-25, T6.10 / MB-184): a Friction pad
+// bows and a modeInject > 0 pad holds its plateau until the note-off, so a
+// NoteOn-only hit on either sustains by design ("sustains until note-off").
+[[nodiscard]] bool sustainsUntilNoteOff(const PadSnapshot& p)
+{
+    return p.exciterType == Membrum::ExciterType::Friction || p.sound[kSoundModeInject] > 0.0;
+}
+
+// `noteOffAfterMs` < 0: NoteOn-only (pad-style host), and the pads that
+// sustain until a note-off are skipped. >= 0: a MIDI note-off follows every
+// hit after that time, and every enabled pad is swept (T6.11).
+void runPerPadSustainTest(const std::string& subcat, const std::string& kitName,
+                          double noteOffAfterMs = -1.0)
 {
     auto kitStream = loadFactoryPreset(subcat, kitName);
     if (!kitStream)
@@ -421,12 +449,13 @@ void runPerPadSustainTest(const std::string& subcat, const std::string& kitName)
         if (kit.pads[static_cast<std::size_t>(pad)].sound[51] < 0.5)
             continue;
 
-        // D3 (06-orchestralKit-fix-plan.md): Friction sustains WITHOUT
-        // note-off by design (bowed excitation) -- a NoteOn-only sweep
-        // would flag it as an infinite ring. Every other exciter must
-        // decay to silence on its own.
-        if (kit.pads[static_cast<std::size_t>(pad)].exciterType ==
-            Membrum::ExciterType::Friction)
+        // D3 (06-orchestralKit-fix-plan.md), T6.11: Friction and
+        // modeInject > 0 pads sustain until note-off by design (the
+        // documented contract) -- a NoteOn-only sweep would flag them as
+        // an infinite ring, so it skips them; the note-off sweep below
+        // covers them. Every other pad must decay to silence on its own.
+        if (noteOffAfterMs < 0.0
+            && sustainsUntilNoteOff(kit.pads[static_cast<std::size_t>(pad)]))
             continue;
 
         // Each pad gets a fresh Processor so leftover state from the prior
@@ -439,6 +468,10 @@ void runPerPadSustainTest(const std::string& subcat, const std::string& kitName)
         f.events.noteOn(midi, 0);
         f.renderBlock();
 
+        // T6.11: the note-off, `noteOffAfterMs` after the note-on.
+        const long noteOffSample = noteOffAfterMs >= 0.0
+            ? std::lround(noteOffAfterMs * 0.001 * kSampleRate) : -1;
+        long rendered = kBlockSize;
         const int blocksPerWin = blocksPerSecond();
         float winPeaks[10] = {};
         for (int win = 0; win < 10; ++win)
@@ -446,13 +479,17 @@ void runPerPadSustainTest(const std::string& subcat, const std::string& kitName)
             float winPeak = 0.0f;
             for (int i = 0; i < blocksPerWin; ++i)
             {
+                if (noteOffSample >= rendered && noteOffSample < rendered + kBlockSize)
+                    f.events.noteOff(midi, static_cast<int32>(noteOffSample - rendered));
                 f.renderBlock();
+                rendered += kBlockSize;
                 winPeak = std::max(winPeak, f.blockPeak());
             }
             winPeaks[win] = winPeak;
         }
 
-        INFO(kitName << " pad " << pad << " (MIDI " << midi << ") peaks:"
+        INFO(kitName << " pad " << pad << " (MIDI " << midi << ", note-off after "
+             << noteOffAfterMs << " ms; < 0: none) peaks:"
              << " s1=" << winPeaks[0] << " s2=" << winPeaks[1]
              << " s3=" << winPeaks[2] << " s4=" << winPeaks[3]
              << " s5=" << winPeaks[4] << " s6=" << winPeaks[5]
@@ -512,8 +549,11 @@ TEST_CASE("Per-pad single hit decays to silence on Orchestral",
 // reports; the remaining kits were never swept, and several ship
 // modeInject > 0 pads whose pre-D2 undamped plateau (~-20 dBFS) sat above
 // the -60 dBFS voice auto-release threshold -- i.e. they rang forever on
-// note-on-only (pad-style) hosts with zero test coverage. Friction pads are
-// skipped inside the sweep (design-sustain without note-off).
+// note-on-only (pad-style) hosts with zero test coverage.
+// Fix plan T6.11: a Friction pad bows and a modeInject > 0 pad holds its
+// plateau until the note-off, so the NoteOn-only sweep skips both; the note-off
+// sweeps (a MIDI note-off 200 ms after each hit) cover every enabled pad of
+// every kit, Friction and inject pads included, against the same checks.
 // ============================================================================
 // One TEST_CASE per subcategory rather than a single all-kits loop. The
 // sweep is the heaviest case in the suite (~25 s natively, and memcheck
@@ -525,7 +565,9 @@ TEST_CASE("Per-pad single hit decays to silence on Orchestral",
 // this list is exhaustive by construction.
 namespace {
 
-void sweepSubcategory(const std::string& subcat, int minKits)
+// `noteOffAfterMs` as runPerPadSustainTest; with a note-off every kit of the
+// subcategory is swept (the dedicated cases above are NoteOn-only).
+void sweepSubcategory(const std::string& subcat, int minKits, double noteOffAfterMs = -1.0)
 {
     const auto root = factoryPresetRoot();
     if (root.empty())
@@ -553,10 +595,10 @@ void sweepSubcategory(const std::string& subcat, int minKits)
         if (file.path().extension() != ".vstpreset")
             continue;
         const std::string kitName = file.path().stem().string();
-        if (covered.contains(kitName))
+        if (noteOffAfterMs < 0.0 && covered.contains(kitName))
             continue;
         INFO("sweeping " << subcat << "/" << kitName);
-        runPerPadSustainTest(subcat, kitName);
+        runPerPadSustainTest(subcat, kitName, noteOffAfterMs);
         ++swept;
     }
     // A shrinking roster here means presets went missing, not that
@@ -590,6 +632,33 @@ TEST_CASE("Per-pad single hit decays to silence on every Unnatural kit (NoteOn-o
           "[membrum][processor][infinite_ring][regression][factory][per_pad][all_kits][long]")
 {
     sweepSubcategory("Unnatural", 5);
+}
+
+// T6.11: every pad of every kit, a MIDI note-off 200 ms after the hit.
+constexpr double kSweepNoteOffMs = 200.0;
+
+TEST_CASE("Per-pad hit with a note-off at 200 ms decays to silence on every Acoustic kit",
+          "[membrum][processor][infinite_ring][regression][factory][per_pad][all_kits][note_off][long]")
+{
+    sweepSubcategory("Acoustic", 5, kSweepNoteOffMs);
+}
+
+TEST_CASE("Per-pad hit with a note-off at 200 ms decays to silence on every Electronic kit",
+          "[membrum][processor][infinite_ring][regression][factory][per_pad][all_kits][note_off][long]")
+{
+    sweepSubcategory("Electronic", 5, kSweepNoteOffMs);
+}
+
+TEST_CASE("Per-pad hit with a note-off at 200 ms decays to silence on every Percussive kit",
+          "[membrum][processor][infinite_ring][regression][factory][per_pad][all_kits][note_off][long]")
+{
+    sweepSubcategory("Percussive", 5, kSweepNoteOffMs);
+}
+
+TEST_CASE("Per-pad hit with a note-off at 200 ms decays to silence on every Unnatural kit",
+          "[membrum][processor][infinite_ring][regression][factory][per_pad][all_kits][note_off][long]")
+{
+    sweepSubcategory("Unnatural", 5, kSweepNoteOffMs);
 }
 
 // ============================================================================
@@ -634,6 +703,12 @@ void runRapidHitSingleKitTest(const std::string& subcat,
                         /*velocity*/ 1.0f);
         f.renderBlock();
     }
+    // T6.11: the keys come up with the first quiet block. A note-off acts
+    // only on a sustaining exciter or plateau (Friction and modeInject > 0
+    // hold until it by design, a Feedback loop is released by it); FR-114
+    // leaves every other pad's hit alone.
+    for (const int16 midi : enabled)
+        f.events.noteOff(midi, 0);
 
     // 10 s of quiet, per-second peak.
     const int blocksPerWin = blocksPerSecond();
@@ -768,6 +843,10 @@ void runRapidHitWithVelocityVariation(const std::string& subcat,
                         /*velocity*/ velocities[i % numVels]);
         f.renderBlock();
     }
+    // T6.11: the keys come up with the first quiet block (see
+    // runRapidHitSingleKitTest).
+    for (const int16 midi : enabled)
+        f.events.noteOff(midi, 0);
 
     const int blocksPerWin = blocksPerSecond();
     float winPeaks[10] = {};
@@ -2079,6 +2158,11 @@ TEST_CASE("Factory-preset kit switch decays to silence within 5 s",
     f.processor.setState(kitB);
 
     f.rapidHit(padCycle, /*count=*/40);
+    // T6.11: Drone and Sustain's Friction and modeInject > 0 pads sustain
+    // until their note-off by design; the keys come up with the first quiet
+    // block (see runRapidHitSingleKitTest).
+    for (const int16 midi : padCycle)
+        f.events.noteOff(midi, 0);
 
     const int blocksPerWin = blocksPerSecond();
     float winPeaks[10] = {};

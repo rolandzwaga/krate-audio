@@ -11,8 +11,10 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 
 using Catch::Approx;
@@ -274,4 +276,65 @@ TEST_CASE("ModalResonatorBank + BowExciter produces self-sustained oscillation",
     INFO("Peak after sustain: " << peakAfterSustain);
     // -60 dBFS = 0.001
     REQUIRE(peakAfterSustain > 0.001f);
+}
+
+// =============================================================================
+// Membrum fix plan T6.11: setBowInjectionThroughInputGains (opt-in)
+// =============================================================================
+
+namespace {
+
+// A deterministic broadband drive (LCG noise burst, then silence).
+float bowTestDrive(int i, std::uint32_t& state) noexcept
+{
+    state = state * 1664525u + 1013904223u;
+    const float n = static_cast<float>(static_cast<std::int32_t>(state)) / 2147483648.0f;
+    return i < 2000 ? 0.1f * n : 0.0f;
+}
+
+} // namespace
+
+TEST_CASE("ModalResonatorBank setBowInjectionThroughInputGains: bow mode renders as the plain bank and keeps its taps",
+          "[processors][modal][bow][t6_11]")
+{
+    // Three banks on the same modes and drive, all per-sample through
+    // processSampleNoSmooth (the SIMD path): plain (bow mode off), bow mode
+    // with the opt-in, bow mode without it (the FR-024 bow weights).
+    Krate::DSP::ModalResonatorBank plain;
+    Krate::DSP::ModalResonatorBank optIn;
+    Krate::DSP::ModalResonatorBank weighted;
+    for (auto* b : {&plain, &optIn, &weighted}) {
+        b->prepare(kSampleRate);
+        configureBasicModes(*b, 220.0f, 12, 1.0f);
+        b->prepareBlockSmoothing();
+    }
+    optIn.setBowInjectionThroughInputGains(true);
+    optIn.setBowModeActive(true);
+    weighted.setBowModeActive(true);
+
+    std::uint32_t state = 1u;
+    float maxOptInDiff = 0.0f;
+    float maxTap = 0.0f;
+    float maxWeightedDiff = 0.0f;
+    for (int i = 0; i < 8000; ++i) {
+        const float x = bowTestDrive(i, state);
+        const float yPlain = plain.processSampleNoSmooth(x);
+        const float yOptIn = optIn.processSampleNoSmooth(x);
+        const float yWeighted = weighted.processSampleNoSmooth(x);
+        maxOptInDiff = std::max(maxOptInDiff, std::abs(yOptIn - yPlain));
+        maxTap = std::max(maxTap, std::abs(optIn.getFeedbackVelocity()));
+        maxWeightedDiff = std::max(maxWeightedDiff, std::abs(yWeighted - yPlain));
+    }
+    INFO("max |opt-in - plain| " << maxOptInDiff << ", max |tap velocity| (opt-in) " << maxTap
+         << ", max |weighted - plain| " << maxWeightedDiff);
+    // The opt-in injects as the plain bank: the same SIMD kernel on the same
+    // input, sample for sample (a tolerance, not bit-equality: each call site
+    // may be contracted differently under fast-math).
+    CHECK(maxOptInDiff <= 1.0e-6f);
+    // The velocity taps still run.
+    CHECK(maxTap > 1.0e-3f);
+    // Without the opt-in, bow mode keeps its FR-024 bow-weight injection
+    // (the default every other consumer gets).
+    CHECK(maxWeightedDiff > 1.0e-4f);
+    CHECK(plain.getFeedbackVelocity() == 0.0f);
 }

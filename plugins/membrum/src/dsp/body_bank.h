@@ -74,6 +74,12 @@ public:
         // amplitude, damped pole frequency and response at 0 Hz are
         // referenced to 48 kHz; see the setter).
         sharedBank_.setRateInvariantExcitation(true);
+        // Fix plan T6.11: a held Friction bow switches the bank's bowed-mode
+        // velocity taps on (DrumVoice::setBowTaps). The bow force then enters
+        // the modes through their input gains, the drum's own mode shapes at
+        // the strike position, not a string's harmonic bow weights, and the
+        // bank keeps its SIMD kernel. No effect while the taps are off.
+        sharedBank_.setBowInjectionThroughInputGains(true);
         // Start every body from its constructed state, so each is prepared
         // exactly once, as a freshly swapped-in body used to be (a second
         // prepare() is not idempotent: NoiseBody's SVF keeps the mix targets

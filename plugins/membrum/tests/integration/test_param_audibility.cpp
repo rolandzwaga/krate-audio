@@ -103,6 +103,9 @@ constexpr double kPrimeCapSecondsB1 = 30.0;
 // The warm render primes with this many hits of the base note, so its scored hit
 // is the pad's hit number kPrimeHits (T2.23 seeds each hit's noise by it).
 constexpr int kPrimeHits = 4;
+// Fix plan T6.11: a priming hit whose context sends no note-off is released after
+// 200 ms (a Friction bow, a modeInject > 0 plateau hold until the note-off).
+constexpr int kPrimeNoteOffSamples = static_cast<int>(kSR * 0.2);
 // The sweep scores each step on the mean of this many warm hits (pad hit numbers
 // kPrimeHits .. kPrimeHits + 7), each played after the previous one has fallen
 // silent (T8.6, the user's margin rule 2026-11-26). One hit sits inside the per-hit
@@ -497,7 +500,11 @@ void primeWarm(ProcessorRig& rig, int key, int baseNote, const Ctx& c, double va
             prime.push_back(paramAt(0, Membrum::kMaxPolyphonyId, 0.0));
         }
         // A sustaining exciter has no end of its own: release it as the probe's context does.
-        appendHit(prime, baseNote, Ctx{.noteOffAt = c.noteOffAt, .velocity = c.velocity}, 0);
+        // Fix plan T6.11: a Friction bow and a modeInject > 0 plateau hold until the
+        // note-off, so a priming hit whose context sends none is released after
+        // kPrimeNoteOffSamples (200 ms), or it would never fall silent.
+        const int primeOff = c.noteOffAt >= 0 ? c.noteOffAt : kPrimeNoteOffSamples;
+        appendHit(prime, baseNote, Ctx{.noteOffAt = primeOff, .velocity = c.velocity}, 0);
         const auto primed = render(rig, prime, cap, true);
         REQUIRE(primed.nonFinite == 0);
         INFO("priming hit " << h << " of " << keyName(key) << " = " << value << " on note " << baseNote
@@ -599,7 +606,13 @@ WarmScore scoreWarm(int key, int baseNote, const Ctx& c, double value, int sampl
         for (int b = 1; b < Membrum::kMaxOutputBuses; ++b)
             if ((r.auxEnergy[static_cast<std::size_t>(b)] > 1e-12) != (b == routeTo))
                 s.routedOnly = false;
-        (void)render(rig, {}, primeCapSamples(key), true);
+        // Fix plan T6.11: a held Friction bow or modeInject > 0 plateau ends at
+        // its note-off; a context that sends none releases the note once the
+        // scored window is rendered.
+        std::vector<RigEvent> release;
+        if (c.noteOffAt < 0)
+            release.push_back(offAt(0, baseNote));
+        (void)render(rig, release, primeCapSamples(key), true);
         INFO("scored hit " << h << " of " << keyName(key) << " = " << value << " on note " << baseNote
                            << " is still sounding after the priming cap");
         REQUIRE_FALSE(rig.proc->voicePoolForTest().isAnyVoiceActive());

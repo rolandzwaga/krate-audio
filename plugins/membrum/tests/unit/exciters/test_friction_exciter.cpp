@@ -218,6 +218,9 @@ TEST_CASE("FrictionExciter: peak rises monotonically with velocity",
     }
 }
 
+// Fix plan T6.11: without holdBow() the exciter plays the open-loop strike
+// alone, as DrumVoice's strike-normalisation probes play it; a held note's
+// closed-loop bow is pinned in test_sustained_bow_and_inject.cpp.
 TEST_CASE("FrictionExciter: bow auto-releases within 50 ms (transient mode)",
           "[membrum][exciter][friction][release]")
 {

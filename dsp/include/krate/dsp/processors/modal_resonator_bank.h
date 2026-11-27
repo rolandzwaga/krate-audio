@@ -616,11 +616,12 @@ public:
     /// `decayScale != 1.0` (the per-mode std::pow on the radius isn't in the
     /// kernel either). Both fallbacks are cold paths -- bow mode is rarely
     /// engaged for the kit voice and decayScale only diverges during mallet
-    /// choke.
+    /// choke. With setBowInjectionThroughInputGains, bow mode stays on the
+    /// SIMD kernel (no per-mode bow weights) and only the taps are added.
     [[nodiscard]] float processSampleNoSmooth(float excitation,
                                               float decayScale = 1.0f) noexcept
     {
-        if (bowModeActive_ || decayScale != 1.0f) {
+        if ((bowModeActive_ && !bowInjectViaInputGains_) || decayScale != 1.0f) {
             return processSampleCore(excitation, decayScale);
         }
 
@@ -633,7 +634,12 @@ public:
         if (directGain_ != 0.0f)
             modeSum += directGain_ * ex;
 
-        return applyOutputStage(modeSum);
+        const float output = applyOutputStage(modeSum);
+        // setBowInjectionThroughInputGains: bow mode on the SIMD path still
+        // runs the velocity taps (a branch: false on every other bank here).
+        if (bowModeActive_)
+            updateBowedModeTaps(output);
+        return output;
     }
 
     /// Process a single sample with optional decay scaling (mallet choke).
@@ -977,6 +983,20 @@ public:
             recomputeBowWeights();
     }
 
+    /// Opt-in (default off; Membrum fix plan T6.11): in bow mode, the
+    /// excitation enters every mode through its input gain alone, as outside
+    /// bow mode, instead of adding the string-harmonic bow weights
+    /// sin((k + 1) pi bowPosition) (FR-024), on every process path, and
+    /// processSampleNoSmooth keeps the SIMD kernel; the bowed-mode velocity
+    /// taps (getFeedbackVelocity) still run. For a bank whose modes are not a
+    /// string's harmonic series (a drum head's modes: their input gains
+    /// already hold the mode shapes at the contact point). Off, nothing
+    /// changes.
+    void setBowInjectionThroughInputGains(bool on) noexcept
+    {
+        bowInjectViaInputGains_ = on;
+    }
+
 private:
     // Voicing constants (may be promoted to parameters in future phases)
     // kTransientEmphasisGain may be promoted to a user-facing parameter in a future phase
@@ -1096,6 +1116,7 @@ private:
     float bowedModeSumVelocity_{0.0f};
     float bowPosition_{0.13f};
     bool bowModeActive_{false};
+    bool bowInjectViaInputGains_{false};  ///< setBowInjectionThroughInputGains
 
     /// Recompute harmonic weights for bowed-mode excitation (FR-024).
     /// Weight per mode k: sin((k+1) * pi * bowPosition_)
@@ -1557,7 +1578,7 @@ private:
 
                 // FR-024: When bowed, inject force directly with harmonic weight
                 // (bypass inputGain normalization designed for impulsive excitation)
-                float injection = bowModeActive_
+                float injection = (bowModeActive_ && !bowInjectViaInputGains_)
                     ? gain * ex + bowWeights_[k] * excitation * kBowInjectionGain
                     : gain * ex;
 
@@ -1577,7 +1598,7 @@ private:
                 float gain = inputGain_[k];
 
                 // FR-024: When bowed, inject force directly with harmonic weight
-                float injection = bowModeActive_
+                float injection = (bowModeActive_ && !bowInjectViaInputGains_)
                     ? gain * ex + bowWeights_[k] * excitation * kBowInjectionGain
                     : gain * ex;
 
@@ -1599,16 +1620,22 @@ private:
         output = applyOutputStage(output);
 
         // FR-020: Feed output through bowed-mode bandpass velocity taps
-        if (bowModeActive_) {
-            float sum = 0.0f;
-            int numBowed = std::min(numModes_, kNumBowedModes);
-            for (int k = 0; k < numBowed; ++k) {
-                sum += bowedModeFilters_[static_cast<size_t>(k)].process(output);
-            }
-            bowedModeSumVelocity_ = sum;
-        }
+        if (bowModeActive_)
+            updateBowedModeTaps(output);
 
         return output;
+    }
+
+    /// FR-020: run the bank output through the bowed-mode bandpass velocity
+    /// taps and store their sum (getFeedbackVelocity).
+    void updateBowedModeTaps(float output) noexcept
+    {
+        float sum = 0.0f;
+        int numBowed = std::min(numModes_, kNumBowedModes);
+        for (int k = 0; k < numBowed; ++k) {
+            sum += bowedModeFilters_[static_cast<size_t>(k)].process(output);
+        }
+        bowedModeSumVelocity_ = sum;
     }
 
     /// Transient emphasis: continuous proportional boost (FR-022).

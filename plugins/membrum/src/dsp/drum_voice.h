@@ -53,6 +53,7 @@
 #include <memory>
 #include <mutex>
 #include <numbers>
+#include <type_traits>
 
 namespace Membrum {
 
@@ -396,6 +397,9 @@ private:
 
         exciterBank_.prepare(sampleRate, voiceId);
         bodyBank_.prepare(sampleRate, voiceId);
+        // T6.11: no held bow survives a prepare.
+        bodyBank_.getSharedBank().setBowModeActive(false);
+        bowTapsOn_ = false;
         // Phase 8D: secondary bank lives parallel to the primary body bank.
         // Prepared once here; configured per-note in noteOn() from the
         // secondarySize / secondaryMaterial parameters.
@@ -772,6 +776,11 @@ public:
         hasPendingHitSeed_ = false;
         applyHitSeed(currentHitSeed_);
 
+        // Fix plan T6.11: a previous held bow on this voice may have left the
+        // bank's bowed-mode taps on; every strike (and its probes) runs
+        // without them, so the bank renders as before.
+        setBowTaps(false);
+
         // FR-054: Material Morph override. When enabled, the voice uses the
         // morph's start value as the effective Material at note-on; the body
         // mapper is re-configured on the control grid from the morph envelope
@@ -1083,6 +1092,12 @@ public:
         // decay 0 -> ~0.3 s, decay 1 -> ~5 s.
         unnaturalZone_.modeInject.setDecaySeconds(modeInjectDecaySeconds());
         unnaturalZone_.modeInject.trigger();
+        // Fix plan T6.11 (user ruling 2026-11-25, T6.10 / MB-184): the series
+        // holds a flat plateau while the note is held and decays with the
+        // T60 above from the note-off (releaseExciter / noteOff). A
+        // NoteOn-only hit therefore rings until a note-off: the documented
+        // contract ("modeInject > 0 rings undamped").
+        unnaturalZone_.modeInject.hold();
         unnaturalZone_.nonlinearCoupling.setVelocity(velocity);
         unnaturalZone_.nonlinearCoupling.reset();
 
@@ -1098,6 +1113,17 @@ public:
 
         // Trigger exciter (applies deferred exciter-type swap).
         exciterBank_.trigger(velocity);
+        // Fix plan T6.11 (user ruling 2026-11-27, option A): a Friction note
+        // keeps bowing after its open-loop strike while it is held, closed
+        // against the body (processBlock: the held-bow path). The strike-norm
+        // probes above triggered the exciter without this, so they measure
+        // the strike alone.
+        // The fast path tracks the strike's body peak, the held level's
+        // reference (processBlockHeldBow hands it to the bow).
+        trackStrikePeak_    = exciterBank_.getCurrentType() == ExciterType::Friction;
+        frictionStrikePeak_ = 0.0f;
+        if (trackStrikePeak_)
+            exciterBank_.frictionExciter().holdBow();
 
         // Parallel noise layer (Phase 7, always-on when mix > 0).
         configureNoiseLayerForNote(velocity);
@@ -1238,6 +1264,7 @@ public:
             return;
         releaseLatched_ = true;
         exciterBank_.release();
+        unnaturalZone_.modeInject.release();  // T6.11: the plateau decays from here
         toneShaper_.noteOff();
         ampEnvelope_.gate(false);
         // Phase 8A.5 (STK Modal idiom): accelerate modal decay by adding
@@ -1259,9 +1286,14 @@ public:
     /// tone shaper's filter envelope off, so its release segment is heard.
     /// The amp envelope, the pitch envelope and the body keep FR-114; any
     /// other exciter's note-off stays a no-op.
+    ///
+    /// Fix plan T6.11: the note-off ends what the note holds: the Friction
+    /// bow's held stage (a 5 ms fade, then the body rings out) and the Mode
+    /// Inject plateau (it decays with its T60 law from here).
     void releaseExciter() noexcept
     {
         exciterBank_.release();
+        unnaturalZone_.modeInject.release();
         const ExciterType type = exciterBank_.getCurrentType();
         if (type == ExciterType::Friction || type == ExciterType::Feedback)
             toneShaper_.releaseFilterEnvelope();
@@ -1285,6 +1317,8 @@ public:
     {
         ampEnvelope_.reset();
         bodyBank_.reset();
+        setBowTaps(false);  // T6.11
+        trackStrikePeak_ = false;
         secondaryBank_.reset();
         secondaryLastOutput_ = 0.0f;
         effectiveCoupling_   = 0.0f;
@@ -1357,8 +1391,9 @@ public:
     //     144-combination CPU budget back under the 1.25% per-voice target.
     //
     //   - SLOW PATH: the active exciter is FeedbackExciter (needs strict
-    //     per-sample body feedback per research.md §3). Keeps the original
-    //     nested-visit per-sample inner loop for correctness.
+    //     per-sample body feedback per research.md §3), or a held Friction
+    //     bow past its strike (fix plan T6.11, processBlockHeldBow). Keeps
+    //     the original nested-visit per-sample inner loop for correctness.
     //
     // Both paths run the pitch envelope, tension, Material Morph and the wire
     // follower on the kControlGridSamples voice-time grid (T1.11): while any
@@ -1389,8 +1424,24 @@ public:
         // @ 44.1 kHz gets ~28 retunes whatever the host block size.
         const bool useSlowPath = feedbackExciter;
 
-        const float railSum = useSlowPath ? processBlockSlow(out, numSamples)
-                                          : processBlockFast(out, numSamples);
+        // Fix plan T6.11 (user ruling 2026-11-27, option A): a held Friction
+        // note plays its open-loop strike on the fast path, then bows against
+        // the body per sample on the slow path (processBlockHeldBow).
+        FrictionExciter* const bow =
+            (exciterBank_.getCurrentType() == ExciterType::Friction)
+                ? &exciterBank_.frictionExciter() : nullptr;
+        float railSum = 0.0f;
+        if (bow != nullptr && (bow->isHoldPending() || bow->isHolding()))
+        {
+            railSum = processBlockHeldBow(*bow, out, numSamples);
+        }
+        else
+        {
+            setBowTaps(false);  // a held bow that ended: back to the SIMD bank
+            trackStrikePeak_ = false;
+            railSum = useSlowPath ? processBlockSlow(out, numSamples)
+                                  : processBlockFast(out, numSamples);
+        }
 
         // T2.2 (MB-010, MB-154): the voice's NaN rail, one check per block.
         // `railSum` sums the samples BEFORE hardClip: hardClip is std::clamp,
@@ -1424,7 +1475,11 @@ public:
         // to rest at output=0 but hold in the Sustain stage rather than
         // transitioning to Idle. Their output is zero by design once the
         // configured decay has elapsed.
-        const bool bodySilent = bodyBank_.isBodySilent();
+        // Fix plan T6.11: a held sustain (the Friction bow's held stage, a
+        // sounding Mode Inject plateau) keeps the voice alive until its
+        // note-off whatever the body does, so neither retirement below cuts
+        // a held note.
+        const bool bodySilent = bodyBank_.isBodySilent() && !isSustainHeld();
         const bool envFinished = !ampEnvelope_.isActive();
         if (bodySilent && envFinished)
         {
@@ -1549,6 +1604,12 @@ private:
             // to ModalResonatorBank::processBlock (SIMD) internally.
             bodyBank_.processBlock(bodyScratch, excScratch, chunk);
             lastBody = bodyScratch[chunk - 1];
+            // T6.11: the held bow's level reference, the strike's body peak.
+            if (trackStrikePeak_)
+            {
+                for (int i = 0; i < chunk; ++i)
+                    frictionStrikePeak_ = std::max(frictionStrikePeak_, std::fabs(bodyScratch[i]));
+            }
 
             // --- Phase 8D: secondary (shell) bank with scalar coupling. --
             // Only when the secondary bank was configured at noteOn (a
@@ -1671,7 +1732,7 @@ private:
 
     // SLOW PATH: per-sample inner loop. Used when FeedbackExciter is the
     // active exciter (strict per-sample body-feedback semantics required per
-    // research.md §3). The pitch envelope, tension, Material Morph and the
+    // research.md §3) and for a held Friction bow (T6.11). The pitch envelope, tension, Material Morph and the
     // wire follower run on the same 32-sample voice-time control grid as the
     // fast path (T1.11): while one is active the block is cut into sub-chunks
     // at the grid points, each with its own block-rate smoothing pass.
@@ -1738,7 +1799,11 @@ private:
                         {
                             const float clickSample =
                                 clickLayer_.processSample() * clickLayer_.standaloneGain();
-                            const float excMain = exciter.process(lastBody);
+                            // T6.11: a held bow's level detector reads the body output.
+                            if constexpr (std::is_same_v<std::decay_t<decltype(exciter)>, FrictionExciter>)
+                                exciter.setBodyOutput(lastBody);
+                            const float excMain =
+                                exciter.process(exciterFeedback(exciter, body, sharedBank, lastBody));
                             const float exc     = excMain + clickSample * clickDriveGain_;
                             const float bodyOut = body.processSampleNoSmooth(sharedBank, exc);
                             lastBody            = bodyOut;
@@ -1796,6 +1861,92 @@ private:
                 });
         });
         return railSum;
+    }
+
+    // Fix plan T6.11 (user ruling 2026-11-27, option A): a held Friction
+    // note. The open-loop strike (FrictionExciter::samplesUntilHold() samples
+    // from the note-on) renders on the fast path exactly as an unheld hit;
+    // the chunk is cut where the held stage starts, so the switch lands on
+    // the same voice sample at every host block size. From there the bow
+    // reads the body's velocity every sample, so the voice runs the slow
+    // path, with the bank's bowed-mode taps on (still the SIMD bank kernel:
+    // BodyBank enables setBowInjectionThroughInputGains).
+    // Returns the sum of the block's samples before hardClip.
+    float processBlockHeldBow(FrictionExciter& bow, float* out, int numSamples) noexcept
+    {
+        float railSum = 0.0f;
+        int done = 0;
+        if (bow.isHoldPending())
+        {
+            const int strike = std::min(numSamples, bow.samplesUntilHold());
+            if (strike > 0)
+                railSum += processBlockFast(out, strike);
+            done = strike;
+        }
+        if (done < numSamples)
+        {
+            if (bow.isHoldPending())
+            {
+                bow.setStrikePeak(frictionStrikePeak_);
+                trackStrikePeak_ = false;
+            }
+            setBowTaps(true);
+            railSum += processBlockSlow(out + done, numSamples - done);
+        }
+        return railSum;
+    }
+
+    /// T6.11: the note holds a sustain that only its note-off ends: the
+    /// Friction bow (armed for the strike, or in its held stage) or a sounding
+    /// Mode Inject plateau.
+    [[nodiscard]] bool isSustainHeld() noexcept
+    {
+        if (exciterBank_.getCurrentType() == ExciterType::Friction)
+        {
+            const FrictionExciter& bow = exciterBank_.frictionExciter();
+            if (bow.isHoldPending() || bow.isHolding())
+                return true;
+        }
+        return unnaturalZone_.modeInject.isHeld()
+            && unnaturalZone_.modeInject.getAmount() != 0.0f;
+    }
+
+    /// T6.11: switch the shared bank's bowed-mode velocity taps
+    /// (ModalResonatorBank::setBowModeActive). On, the bank also runs its
+    /// velocity taps after each sample (the bow force enters through the
+    /// input gains: BodyBank's setBowInjectionThroughInputGains); off (every
+    /// other note), the bank is untouched.
+    void setBowTaps(bool on) noexcept
+    {
+        if (bowTapsOn_ == on)
+            return;
+        bowTapsOn_ = on;
+        bodyBank_.getSharedBank().setBowModeActive(on);
+    }
+
+    /// The feedback argument of the slow path's exciter.process(): the body's
+    /// last output for every exciter (the Feedback exciter's loop), the
+    /// body's velocity at the bow point for Friction (T6.11): the bank's
+    /// bowed-mode taps, or the String waveguide's feedback velocity scaled
+    /// by the String's output gain (the taps read the bank's output, which
+    /// carries its output gain), so both are in body-output units.
+    template <typename Exciter, typename Body>
+    [[nodiscard]] static float exciterFeedback(
+        const Exciter& /*exciter*/, [[maybe_unused]] const Body& body,
+        [[maybe_unused]] const Krate::DSP::ModalResonatorBank& sharedBank,
+        [[maybe_unused]] float lastBody) noexcept
+    {
+        if constexpr (std::is_same_v<Exciter, FrictionExciter>)
+        {
+            if constexpr (std::is_same_v<Body, StringBody>)
+                return body.string_.getFeedbackVelocity() * body.outputGain_;
+            else
+                return sharedBank.getFeedbackVelocity();
+        }
+        else
+        {
+            return lastBody;
+        }
     }
 
 public:
@@ -3532,7 +3683,11 @@ private:
     /// renderer calls this at the start of each chunk, before rendering it.
     void autoReleaseAtGridPoint() noexcept
     {
+        // Fix plan T6.11: a held sustain ends at its note-off, never at a
+        // quiet stretch (a held bow builds its loop up from the strike's
+        // decayed ring, which can sit under the threshold for a moment).
         if (!releaseLatched_
+            && !isSustainHeld()
             && voiceSampleCount_ % kControlGridSamples == 0
             && voiceSampleCount_ >= autoReleaseGraceSamples_
             && quietRunSamples_ >= autoReleaseHoldSamples_)
@@ -3997,6 +4152,12 @@ private:
     // T4.38 (Q5): this note's quiet threshold, kAutoReleaseThreshold scaled
     // by the hit's level against a full-velocity hit (autoReleaseThresholdFor).
     float autoReleaseThreshold_   = kAutoReleaseThreshold;
+    // T6.11: the shared bank's bowed-mode taps are on (a held Friction bow).
+    bool bowTapsOn_               = false;
+    // T6.11: a Friction note's strike is running; the fast path records its
+    // body peak (frictionStrikePeak_), the held bow's level reference.
+    bool  trackStrikePeak_        = false;
+    float frictionStrikePeak_     = 0.0f;
 
     // Voice identity
     std::uint32_t voiceId_    = 0;

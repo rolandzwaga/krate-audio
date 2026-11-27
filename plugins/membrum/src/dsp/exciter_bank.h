@@ -265,6 +265,14 @@ public:
         std::get<FrictionExciter>(alternatives_).setPressure(normalized);
     }
 
+    /// Fix plan T6.11: the resident Friction exciter, so the voice can arm
+    /// its held bow for a note and route the body's velocity to it while it
+    /// holds. Read it only while getCurrentType() is Friction.
+    [[nodiscard]] FrictionExciter& frictionExciter() noexcept
+    {
+        return std::get<FrictionExciter>(alternatives_);
+    }
+
     /// D4 (06-orchestralKit-fix-plan.md): forward the body-size contact hint
     /// to the Mallet exciter. Cached so a later swap re-applies it.
     void setMalletBodySizeHint(float sizeNorm) noexcept

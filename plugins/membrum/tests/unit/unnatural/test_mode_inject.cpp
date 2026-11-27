@@ -332,6 +332,11 @@ TEST_CASE("UnnaturalZone ModeInject -- default-kit closed hat level steps stay u
         voice->prepare(kSr, /*voiceId*/ 0u);
         Membrum::applyPadConfigToVoice(*voice, cfg);
         voice->noteOn(1.0f);
+        // Fix plan T6.11: a held note holds the series as a plateau until its
+        // note-off; this measures the hit with its key straight back up (the
+        // MIDI note-off at once), so the series decays from the strike with
+        // the pad's T60 law, the level the amount knob steps.
+        voice->releaseExciter();
 
         constexpr int kBlock = 256;
         const int total = static_cast<int>(kSr * 0.5); // 500 ms

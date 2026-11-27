@@ -132,16 +132,24 @@ struct Rig
     /// One hit at block start, `seconds` of mono (L + R) / 2. T4.26: the
     /// output is delayed by the bus limiter's look-ahead (reported latency);
     /// that much more is rendered and dropped, so the buffer starts at the hit.
-    std::vector<float> hit(int note, float velocity, double seconds)
+    /// T6.11: `noteOffS` >= 0 sends the MIDI note-off that many seconds after
+    /// the note-on (a held Friction bow or Mode Inject plateau ends there).
+    std::vector<float> hit(int note, float velocity, double seconds, double noteOffS = -1.0)
     {
         events.addNoteOn(static_cast<int16>(note), velocity, 0);
         const int blocks = static_cast<int>(std::ceil(seconds * kSR / kBS));
         const auto length = static_cast<std::size_t>(blocks * kBS);
         const auto latency = static_cast<std::size_t>(proc->getLatencySamples());
+        const long noteOffSample = noteOffS >= 0.0 ? std::lround(noteOffS * kSR) : -1;
+        long rendered = 0;
         std::vector<float> mono;
         mono.reserve(length + latency + static_cast<std::size_t>(kBS));
         while (mono.size() < length + latency)
         {
+            if (noteOffSample >= rendered && noteOffSample < rendered + kBS)
+                events.addNoteOff(static_cast<int16>(note),
+                                  static_cast<int32>(noteOffSample - rendered));
+            rendered += kBS;
             block();
             for (int i = 0; i < kBS; ++i)
                 mono.push_back(0.5f * (left[static_cast<std::size_t>(i)] +
@@ -279,7 +287,14 @@ Decay padDecayAt(const char* category, const char* kit, int pad, double decay, d
                    {padId(pad, Membrum::kPadTSDriveAmount), 0.0},
                    {padId(pad, Membrum::kPadTSFoldAmount), 0.0},
                    {Membrum::kGlobalCouplingId, 0.0}});
-    const auto y = rig.hit(36 + pad, kVel100, seconds);
+    // T6.11: a 40 ms note, released as the Friction strike ends (41 ms). A
+    // Friction pad bows and a modeInject > 0 pad holds its plateau until the
+    // note-off, and a longer note adds its own length to every decay60
+    // (a 200 ms note took Experimental FX Kit 55 from >= 2.0 to 1.70); after
+    // it the body rings out on its own damping law, which is what this
+    // measures. Every other pad ignores the note-off (FR-114), but a Feedback
+    // pad, whose tail is not the modal body (tailIsNotTheModalBody).
+    const auto y = rig.hit(36 + pad, kVel100, seconds, /*noteOffS*/ 0.04);
     return decay60(y);
 }
 
