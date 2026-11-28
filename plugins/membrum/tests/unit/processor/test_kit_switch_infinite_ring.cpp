@@ -26,6 +26,7 @@
 #include "state/state_codec.h"
 #include "dsp/bodies/body_damping_encoding.h"
 #include "dsp/default_kit.h"
+#include "dsp/macro_offsets.h"
 #include "dsp/pad_config.h"
 #include "unit/state/vstpreset_chunk.h"
 
@@ -413,16 +414,19 @@ TEST_CASE("Heavy-then-default kit switch decays to silence within 5 s",
 // ============================================================================
 namespace {
 
-// PadSnapshot::sound slot of modeInjectAmount (state_codec layout; see the
-// recipe test below, which writes it as sound[Membrum::kSlotModeInjectAmount]).
-constexpr std::size_t kSoundModeInject = 21;
-
 // Fix plan T6.11 (user ruling 2026-11-25, T6.10 / MB-184): a Friction pad
 // bows and a modeInject > 0 pad holds its plateau until the note-off, so a
 // NoteOn-only hit on either sustains by design ("sustains until note-off").
+// Fix plan T8.5: judged on the config the voice PLAYS (macro offsets
+// applied). 14 factory pads store an inject amount their macros take to 0
+// (Jazz Brushes 36, 40, 41, 43, 45, 47, 48, 50; Rock Big Room 36; Vintage
+// Wood 36, 40, 43, 45, 47): they hold nothing and are swept like any pad.
 [[nodiscard]] bool sustainsUntilNoteOff(const PadSnapshot& p)
 {
-    return p.exciterType == Membrum::ExciterType::Friction || p.sound[kSoundModeInject] > 0.0;
+    Membrum::PadConfig stored;
+    Membrum::State::applyPadSnapshot(p, stored);
+    const Membrum::PadConfig played = Membrum::applyMacroOffsets(stored);
+    return played.exciterType == Membrum::ExciterType::Friction || played.modeInjectAmount > 0.0f;
 }
 
 // `noteOffAfterMs` < 0: NoteOn-only (pad-style host), and the pads that

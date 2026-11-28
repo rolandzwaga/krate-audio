@@ -7899,6 +7899,29 @@ Test-only: target `membrum_tests`; no pluginval. The `[long]` cases run in the l
 - Under T2.9's no-op ruling, every pad's decay with a 100 ms note-off is at least 0.9 of its decay without one (baseline: 180 of 185 below 0.5).
 - `GATE GREEN`.
 
+**Done (2026-11-28, lane B; evidence f:/tmp/membrum-fix-laneb/T8.5/).** Test files only; GATE GREEN on lane A's T8.7 retirement law (merged at `7c1bec95`).
+
+- **Step 1.** T6.11 (`30e28207`) had already shrunk the exemption to `sustainsUntilNoteOff(PadSnapshot)` and added the note-on + note-off sweeps. T8.5 makes the predicate judge the config the voice PLAYS (`State::applyPadSnapshot` + `applyMacroOffsets`). 14 pads store an inject amount their macros take to 0, so they hold nothing and are now swept by the NoteOn-only sweeps: Jazz Brushes 36, 40, 41, 43, 45, 47, 48, 50; Rock Big Room 36; Vintage Wood 36, 40, 43, 45, 47. None is newly skipped (stored vs played over all 20 kits). No `[long]` per-pad case changes: the Acoustic NoteOn-only sweep is per-push, the `[long]` NoteOn-only sweeps (Electronic, Percussive, Unnatural) hold none of the 14, and the note-off sweeps never consult the predicate.
+- **Steps 2 and 3.** New `plugins/membrum/tests/integration/test_factory_tails.cpp`: 40 `[membrum][processor][factory][tail][long]` cases, one natural-decay case and one short-note case per kit. Every CHECK carries kit, note, exciter, body, d64, d1024, tNatural, the fit frames, the reference and the tail end.
+- **Stop and route.** The first runs read rule (b) red on 122 of 177 long pads. Two A/B builds attributed them to the absolute auto-release level and to the safety net cutting released inject / bow tails. Under the freeze that went to lane A as T8.7; the user ruled X = 60 directly (`8a482d9d`), committed as `7c1bec95`. No bar moved.
+- **Measuring choices, pre-authorized lane B recommendations; bar 0.9 unchanged everywhere.**
+  - R1: a held pad (Friction or played `modeInjectAmount > 0`) gets a note-off at 0.5 s and is read from it.
+  - R2: one case per kit, so the gate's shards spread them.
+  - R3: held pads are excluded from step 3; their release is T6.11's test.
+  - R4: a plain Feedback pad is read from the end of its loop drive (Amount x 0.8 s, then 0.15 + Amount x 0.45 s, from `FeedbackExciter`'s constants); silent there, it gets (a) only. Its tail ends at max(ref - 60 dB, the hit's peak sample - 60 dB), the ruled window of a note that is not held, so Drone and Sustain 48's post-drive tail (-76 dBFS, 32 dB under its hit) is read down to where the engine is ruled to retire it.
+  - R5: the natural-decay line is fitted 6-40 dB under the loudest frame, not 6-20 dB. Checked against ground truth (each pad's decay with both retirements off), the 6-20 dB fit read concave natural tails as cut, and rule (b) under R5 agrees with that ground truth (the pads it passes on the old tree were cut to 0.896-0.933 of their uncut decay).
+- **Red proofs.**
+  - Rule (a): the safety net shortened to 4 blocks fails 24 pads of the Unnatural kits.
+  - Step 3: a note-off that gates and damps fails 20 of 21 Orchestral pads (worst 0.028).
+  - Rule (b): the real retirement defect. The same test on the tree before `7c1bec95` reads 117 pads red.
+- **Final (merged tree = `7c1bec95` plus these test files):** `node tools/run-gate.js --share 2 --filter '[factory][tail]...,[infinite_ring][per_pad]~[long]...' membrum_tests`: GATE GREEN, 47 cases, 3951 assertions, 45.4 s wall, slowest shard 39.7 s.
+  - 459 enabled pads, 106 held (none silent at the note-off), 13 Feedback (11 silent after the drive, (a) only), 186 long.
+  - Rule (a) worst 0.526 of the allowed difference (Experimental FX Kit 56).
+  - Rule (b) worst 0.910 at both block sizes (Drone and Sustain 61).
+  - Step 3 worst 1.000 over 353 pads (106 excluded).
+  - membrum_tests builds with 0 warnings; check-portability (g++) clear on both TUs.
+- **THIN, routed to T8.6:** Drone and Sustain 61 rule (b) 0.910 against 0.9 (1.1 % clearance; deterministic render, spread 0).
+
 ### T8.6 — The audit's new tests clear their bars with margin
 
 **Findings:** none of its own: the user's margin rule (2026-11-26; `membrum-fix.js` MARGIN rule, commit `f5d3dc0e`).
