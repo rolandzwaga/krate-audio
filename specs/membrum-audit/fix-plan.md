@@ -8091,6 +8091,41 @@ pads +14.3 %. Gates: full non-[long] + scoped 771 GREEN; [long] 50 + 75 + 20 rep
 with lane B's Q3); membrum_fit_tests 55 GREEN; pluginval exit 0; tidy 0. THIN to the close: 'VoicePool: voice
 naturally becomes inactive' 75776 vs 76885 samples.
 
+## Audit close (2026-11-28)
+
+**User ruling (2026-11-28): the final timing lane is skipped.** Two isolated attempts that evening could not give a
+verdict: the machine was not idle (the user's other WSL project burst to 0.5-4 cores). The readings, recorded as
+unverified, not as a verdict: Benchmark144 worst 1.433 % (Friction + NoiseBody, budget 1.25 %), Stress16 43.0 % with 1
+xrun, Bench8 11.77 % (budget 12 %), NoiseBody 0.82 % (budget 1.25 %); an A/B build without the retirement change read
+worse (Stress16 90.6 %, 58 xruns), which shows load, not code, dominated. No budget was relaxed. The timing cases stay
+unverified until they run on an idle machine.
+
+**State at the close:**
+- Code-complete: every task of phases 1-8 is committed or ruled (T8.7 last, 7c1bec95; T8.5 79ec950c).
+- Gates on the final production code: full non-[long] membrum gate at 7c1bec95 (989 cases, its one red fixed and the
+  scoped 771 GREEN), every [long] case GREEN on that code (50 + 75 + 20 per-kit replicas), lane B's 47 T8.5 cases
+  GREEN on 91861373, membrum_fit_tests 55 GREEN, pluginval exit 0, clang-tidy 0. The cross-plugin consumers of the
+  40 shared dsp / plugins-shared files changed on the branch were gated at each task's commit; CI runs every suite.
+- Lints: every tools/lint-*.js exits 0; check-portability all clear (165 compiled) after aa03e5df fixed a g++-only
+  lambda capture in test_per_mode_damping.cpp.
+- CHANGELOG: the Unreleased section lists the audible changes (new per-pad controls and state version 7, tails,
+  factory and default kits, velocity response, Friction bow, sample-rate invariance, tone-shaper resonance, fixes).
+- Unverified until CI: macOS fast-math (macos-fastmath-repro.sh / clangcl-fastmath-build.ps1 not run at the close)
+  and Linux / macOS zero warnings.
+- Not done at the close, listed as gaps: the "Findings to tasks" table was not re-verified row by row for all 259
+  findings, and the audit probes were not re-run as one before/after table (their promoted phase-8 tests are green).
+
+**THIN at the close (bars unchanged):** 909 38 and EFX 40 / 58 / 62 resonance make-up (256 hits); the hard clap's
+4th burst 0.2476 vs 0.25; T1.23 nudge kick b1 0.914 / tom b3 0.902; VoicePool natural inactivity 75776 vs 76885;
+Drone and Sustain 61 rule (b) 0.910; Chaos Engine 44 bus ceiling 0.36 dB; lane B's T8.6 list (Tabla 39/59 and 36/42,
+Latin 55/56 and 41/42, five cross-kit pairs, rate cases LinnDrum 37, Ghost Bones 43, Acoustic Studio 62); Latin
+Perc 41 limiter -1.34 dBTP; MB-280 Latin 41 2.029 / Jazz 39 2.097. Known test limit (T8.2): the single-hit
+near-duplicate rule cannot see a copy of a noise-excited pad; noise pairs are pinned by the 32-hit sameness cases.
+
+**For the user's listening review:** the 40 darker pads and 13 quieter Feedback pads T5.14 accepted, Rock Big Room 41,
+the longer tails, default closed hat 42, Drone and Sustain 63, Orchestral 49, the clap at 1.4 kHz, and T5.8's default
+kit recipes.
+
 ## Completion checklist
 
 The plan is complete only when every line below has been checked against the code and a fresh run. Do not fill a line from memory or from an earlier run. An open line with its reason is worth more than a tick nobody verified.
