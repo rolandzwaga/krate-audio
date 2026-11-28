@@ -2719,7 +2719,7 @@ Kit jazzBrushesKit() {
     pads[15].bodyModel   = BodyModelType::NoiseBody;
     pads[15].material = 0.92; pads[15].size = 0.32; pads[15].decay = 0.65;
     pads[15].level = 0.70;
-    pads[15].modeStretch = 0.55; pads[15].modeInjectAmount = 0.0; // inject off: 1/k modes ring ~2s undamped (infinite-ring regression)
+    pads[15].modeStretch = 0.55; pads[15].modeInjectAmount = 0.0; // inject off: inject holds a flat plateau until note-off (infinite-ring regression)
     pads[15].nonlinearCoupling = 0.30; pads[15].decaySkew = 0.60;
     pads[15].modeScatter = 0.60; pads[15].airLoading = 0.0;
     pads[15].bodyDampingB3 = 0.30; pads[15].bodyDampingB1 = 0.40;
@@ -3401,8 +3401,8 @@ Kit orchestralKit() {
     pads[0].secondaryEnabled = 0.0;
     pads[0].tensionModAmt    = 0.16;
     pads[0].modeScatter      = 0.06;
-    pads[0].modeInjectAmount = 0.0;   // inject rings UNDAMPED (no envelope) --
-                                      // the flat ~-20 dBFS plateau read as a
+    pads[0].modeInjectAmount = 0.0;   // inject holds a flat plateau until note-off --
+                                      // the ~-20 dBFS plateau read as a
                                       // synth bass note; archetype mandates 0
     pads[0].clickLayerMix       = 0.32; pads[0].clickLayerContactMs = 0.40;
     pads[0].clickLayerBrightness = 0.32;
@@ -3481,7 +3481,7 @@ Kit orchestralKit() {
     // Timpani toms -- the SAME instrument as pad 0, 6 tunings. airLoading
     // 1.00 (matches pad 0; full loading is the (m,1) pitch-fusion trick),
     // strikePosition 0.83 edge strike (lifts the pitch-carrying (1,1) mode),
-    // modeInject 0 (rings undamped -- the old 0.10-0.12 plateau read as a
+    // modeInject 0 (holds until note-off -- the old 0.10-0.12 plateau read as a
     // synth bass note), level 0.82, per-mode decaySkew tilt + pan row sweep.
     // Pad 12 (MIDI 48, GM Hi-Mid Tom) is a 6th tuning inserted between 11
     // and 14 so GM tom fills run clean across 41/43/45/47/48/50 (the
@@ -3606,7 +3606,7 @@ Kit orchestralKit() {
     // lines (Bell topped out at ~1.36 kHz -> measured ZERO energy 2-8 kHz).
     // size 0.92 -> Plate f0 ~96 Hz (gong band; Plate has no sub-fundamental
     // hum partials, so size compensates). Bright violet wash at ~7 kHz per
-    // the archetype; ~0.4 s morph bloom; inject 0 (rings undamped).
+    // the archetype; ~0.4 s morph bloom; inject 0 (it would hold until note-off).
     pads[13].exciterType = ExciterType::Mallet;
     pads[13].bodyModel = BodyModelType::Plate;
     pads[13].material = 0.85; pads[13].size = 0.95; pads[13].decay = 0.95;
