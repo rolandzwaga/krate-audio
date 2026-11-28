@@ -229,8 +229,17 @@ bool encodeBodyDamping(Pad& p) {
     played.morphEnabled   = static_cast<float>(p.morphEnabled);
     played.morphStart     = static_cast<float>(p.morphStart);
     played.morphCurve     = static_cast<float>(p.morphCurve);
-    const auto norms =
-        Membrum::Bodies::encodeLegacyBodyDamping(played, p.bodyDampingB1, p.bodyDampingB3);
+    // Fix plan T5.14: an authored value past the legacy form's ends (b1 above
+    // 50 s^-1 or b3 above 1 ms, only through kKitRestores) is encoded as the
+    // absolute law it names; inside [0, 1] this is encodeLegacyBodyDamping's
+    // own conversion, so every other pad stores the same bytes.
+    const bool pastLegacy = p.bodyDampingB1 > 1.0 || p.bodyDampingB3 > 1.0;
+    const auto norms = pastLegacy
+        ? Membrum::Bodies::encodeBodyDampingFromAbsolute(
+              Membrum::Bodies::bodyParamsFromPad(played), played.bodyModel,
+              0.2f + static_cast<float>(p.bodyDampingB1) * 49.8f,
+              static_cast<float>(p.bodyDampingB3) * 1.0e-3f)
+        : Membrum::Bodies::encodeLegacyBodyDamping(played, p.bodyDampingB1, p.bodyDampingB3);
     p.bodyDampingB1 = static_cast<double>(norms.b1);
     p.bodyDampingB3 = static_cast<double>(norms.b3);
     return norms.clipped;
@@ -608,6 +617,427 @@ const std::vector<LimiterHeadroomTrim> kLimiterHeadroomTrims = {
     {"Glass Bell Garden", 31, -0.5},
 };
 
+// Fix plan T5.14 (user rulings at the phase-5 kit review, 2026-11-25): the
+// engine fixes of phases 1-5 moved most factory pads (mostly 7-22 dB quieter:
+// their old level came from the in-loop soft clip and the Friction / String /
+// Feedback gain defects the fixes removed; Feedback 2-5x darker, FM pads darker,
+// String pads ringing 2-2.6x longer). Each entry brings one pad back to its
+// pre-audit sound (specs/membrum-audit/probes/kit-pads.csv: rms500 within 1 dB,
+// decay60 and centroid within x1.25, velocity 100, 48 kHz), through kit data
+// only, never by undoing an engine fix. Measured with the audit's kit-quality
+// probe; a pad whose velocity-127 hit would reach the bus limiter stops short
+// of its old level (worst of 32 hits <= -1.5 dBTP, T4.29's rule). Pads whose
+// change was a task's purpose are not listed (T5.1 / T6.11 Friction and Mode
+// Inject pads, T5.7 EFX hats, T5.9 pedal hats, T5.10 909 kick, T5.11 Tabla,
+// T5.12 Latin Perc, T5.13 Acoustic Studio crash 2, World Metal 48, EFX 55).
+//   levelDb  Level change in dB; above Level 1.0 the rest goes to Body Trim
+//            (the body path's gain, T4.36).
+//   ring     ring-time factor: the authored body damping b1 and b3 are divided
+//            by it (String: Decay moves by log10(ring), its decade law,
+//            string_mapper.h), the noise-layer decay moves by log100(ring)
+//            (its 20..2000 ms law, noise_layer.h).
+//   bright   tone-shaper cutoff factor (any filter type).
+//   click    the click-layer mix, when >= 0: brightness where the low-pass
+//            is already open, or velocity timbre (T8.4: a strong click made
+//            a harder hit darker on some pads).
+//   clickBright  the click-layer brightness, when >= 0.
+//   noise    the noise-layer mix, when >= 0 (velocity timbre, as click).
+struct KitRestore {
+    const char* kit;
+    int         pad;
+    double      levelDb;
+    double      ring;
+    double      bright;
+    double      click;
+    double      clickBright;
+    double      noise;
+};
+// NOLINTBEGIN(modernize-use-designated-initializers,modernize-use-std-numbers) -- generated table
+// (T5.14 tuning runs); a factor near a std::numbers constant is a measured value, not that constant
+const std::vector<KitRestore> kKitRestores = {
+    // T5.14-TABLE-BEGIN
+    {"808 Electronic Kit", 0, -0.7, 0.842, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 1, 13.5, 0.602, 1.000, 0.94, 1.00, -1.00},
+    {"808 Electronic Kit", 2, 7.1, 0.899, 0.866, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 3, -2.1, 0.910, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 4, 5.6, 1.146, 0.957, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 5, 2.5, 0.728, 0.013, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 6, -0.4, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 7, 8.0, 0.841, 1.000, 0.49, -1.00, -1.00},
+    {"808 Electronic Kit", 8, -0.4, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 9, 8.8, 0.823, 1.000, 0.37, -1.00, -1.00},
+    {"808 Electronic Kit", 10, -6.9, 1.451, 0.565, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 11, 13.0, 0.840, 0.013, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 12, 12.8, 0.881, 0.071, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 13, 1.4, 0.689, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 14, 11.0, 0.875, 0.269, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 15, -2.6, 2.411, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 20, 16.7, 0.347, 0.333, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 21, -0.5, 0.563, 1.000, 0.68, 1.00, -1.00},
+    {"808 Electronic Kit", 23, -0.9, 0.888, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 2, -0.4, 0.811, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 4, 6.5, 0.607, 1.000, 0.98, 1.00, -1.00},
+    {"909 Drum Machine", 5, 9.3, 0.636, 1.000, 0.73, 1.00, -1.00},
+    {"909 Drum Machine", 6, -4.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 7, 6.4, 0.682, 1.000, 0.38, -1.00, -1.00},
+    {"909 Drum Machine", 8, -4.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 9, 3.7, 0.893, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 10, -3.7, 0.783, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 11, 12.9, 0.861, 1.000, 0.82, 1.00, -1.00},
+    {"909 Drum Machine", 12, 15.8, 0.347, 0.361, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 13, 1.0, 0.759, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 14, 2.6, 1.592, 0.340, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 15, -2.3, 0.910, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 0, -2.4, 0.863, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 1, 13.2, 0.631, 1.000, 0.95, 1.00, -1.00},
+    {"Acoustic Studio Kit", 2, 1.0, 1.000, 1.000, 0.55, -1.00, 0.45},
+    {"Acoustic Studio Kit", 3, -2.3, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 4, 6.9, 0.488, 1.000, 0.98, 1.00, -1.00},
+    {"Acoustic Studio Kit", 5, -3.2, 0.858, 0.021, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 6, -0.9, 0.775, 1.000, 0.48, -1.00, -1.00},
+    {"Acoustic Studio Kit", 7, -1.1, 0.900, 0.013, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 8, -0.9, 0.889, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 9, -1.0, 0.811, 1.000, 0.80, 0.85, -1.00},
+    {"Acoustic Studio Kit", 10, -3.2, 0.846, 0.313, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 11, -3.0, 0.874, 0.613, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 12, -0.8, 0.822, 1.000, 0.80, 1.00, -1.00},
+    {"Acoustic Studio Kit", 13, 0.2, 0.903, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 14, -1.0, 0.805, 1.000, 0.73, -1.00, -1.00},
+    {"Acoustic Studio Kit", 15, 1.8, 2.018, 0.295, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 17, -4.7, 2.902, 0.796, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 18, 1.2, 0.864, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 19, 2.0, 0.855, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 20, 15.5, 0.332, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 22, -0.8, 0.794, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 23, 1.9, 1.574, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 24, 11.9, 0.835, 1.000, 0.88, 1.00, -1.00},
+    {"Acoustic Studio Kit", 25, 8.6, 0.856, 1.000, 0.87, 0.88, -1.00},
+    {"Acoustic Studio Kit", 26, 6.3, 1.000, 0.472, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 27, 3.9, 1.000, 0.623, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 28, 15.5, 0.331, 1.000, 0.91, 1.00, -1.00},
+    {"Cajon and Frames", 0, 0.8, 0.757, 1.000, 0.50, -1.00, -1.00},
+    {"Cajon and Frames", 2, 3.5, 0.759, 1.000, 0.94, 1.00, -1.00},
+    {"Cajon and Frames", 5, 5.6, 1.000, 0.279, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 6, -1.0, 0.890, 1.000, 0.25, -1.00, -1.00},
+    {"Cajon and Frames", 7, 5.1, 0.846, 0.734, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 8, -0.5, 0.818, 1.000, 0.94, 0.99, -1.00},
+    {"Cajon and Frames", 9, 3.6, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 10, 0.0, 0.688, 1.000, 0.80, -1.00, -1.00},
+    {"Cajon and Frames", 11, 10.4, 0.894, 1.000, 0.77, -1.00, -1.00},
+    {"Cajon and Frames", 12, 9.9, 1.000, 0.340, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 13, 7.0, 0.223, 1.000, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 14, 5.2, 1.000, 0.689, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 15, 12.9, 0.288, 0.313, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 16, 13.7, 0.368, 1.000, 0.82, 1.00, -1.00},
+    {"Cajon and Frames", 18, 4.5, 0.781, 1.000, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 19, 1.4, 0.804, 1.000, 0.94, 1.00, -1.00},
+    {"Chaos Engine", 0, -0.7, 0.417, 1.000, 0.74, 1.00, -1.00},
+    {"Chaos Engine", 1, 0.0, 1.355, 2.703, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 2, 4.9, 0.488, 1.000, 0.76, 1.00, -1.00},
+    {"Chaos Engine", 3, 0.0, 1.387, 5.858, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 4, 14.2, 1.558, 1.000, 0.72, 1.00, -1.00},
+    {"Chaos Engine", 6, 6.7, 1.585, 0.350, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 7, 16.9, 1.838, 0.611, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 8, 21.0, 1.719, 0.223, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 9, 5.6, 0.368, 1.000, 0.72, 1.00, -1.00},
+    {"Chaos Engine", 10, 5.9, 0.670, 1.000, 0.72, 1.00, -1.00},
+    {"Chaos Engine", 11, 7.1, 0.670, 1.000, 0.72, 1.00, -1.00},
+    {"Drone and Sustain", 8, 0.0, 1.944, 1.347, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 9, 0.0, 2.021, 1.745, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 10, 0.0, 8.089, 1.722, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 11, 0.0, 1.838, 1.654, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 12, 0.0, 10.403, 1.837, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 13, 0.0, 2.521, 1.606, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 20, 18.4, 0.890, 2.382, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 21, 2.9, 0.336, 2.382, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 22, 15.2, 1.000, 1.574, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 24, 3.3, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 25, 4.7, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 26, 4.7, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 27, 4.1, 1.000, 0.724, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 28, -1.6, 1.000, 0.222, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 29, -1.1, 0.901, 0.190, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 0, 2.1, 0.403, 1.000, 0.78, -1.00, -1.00},
+    {"Experimental FX Kit", 2, 0.0, 0.578, 3.981, -1.00, -1.00, 0.10},
+    {"Experimental FX Kit", 4, 8.1, 0.586, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 5, 3.2, 0.784, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 7, 3.5, 0.782, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 9, 5.1, 0.694, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 11, 5.7, 0.645, 1.000, 0.55, -1.00, -1.00},
+    {"Experimental FX Kit", 12, 6.0, 0.421, 1.000, 0.75, -1.00, -1.00},
+    {"Experimental FX Kit", 13, 9.5, 0.908, 0.302, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 14, 2.9, 0.625, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 29, 21.3, 1.087, 2.382, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 30, -1.0, 0.884, 1.000, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 0, 15.8, 1.041, 4.139, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 2, 21.8, 1.273, 2.382, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 3, 3.0, 0.347, 1.807, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 4, 10.5, 0.978, 9.649, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 5, 3.4, 0.284, 1.194, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 6, 20.5, 0.860, 1.247, 0.06, -1.00, -1.00},
+    {"Ghost Bones", 7, 3.2, 0.417, 0.789, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 8, -0.6, 0.800, 1.000, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 9, -1.9, 0.811, 1.000, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 10, 11.2, 0.856, 0.939, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 12, 18.4, 1.000, 1.238, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 13, 5.3, 0.428, 0.598, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 14, 13.1, 1.105, 1.026, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 15, 4.5, 0.331, 0.521, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 0, 6.5, 0.871, 1.000, 0.15, -1.00, -1.00},
+    {"Glass Bell Garden", 1, 6.5, 1.000, 0.637, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 2, 6.0, 0.906, 1.000, 0.12, -1.00, -1.00},
+    {"Glass Bell Garden", 3, 4.8, 1.000, 1.000, 0.55, -1.00, -1.00},
+    {"Glass Bell Garden", 4, 4.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 5, 2.7, 1.165, 1.000, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 11, 2.4, 0.881, 0.221, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 14, 5.3, 1.000, 0.118, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 15, 13.6, 1.445, 0.295, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 21, 8.3, 1.214, 0.013, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 22, 20.6, 1.008, 2.735, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 23, 4.1, 0.867, 2.382, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 24, 15.2, 1.100, 1.574, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 27, 4.2, 0.757, 0.293, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 28, 1.3, 0.752, 0.436, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 29, 2.0, 0.745, 0.581, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 30, 6.6, 0.769, 0.349, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 31, 5.9, 0.830, 0.389, -1.00, -1.00, -1.00},
+    {"Hand Drums", 1, 0.8, 0.884, 1.000, -1.00, -1.00, -1.00},
+    {"Hand Drums", 2, 5.7, 0.861, 1.000, 0.76, -1.00, -1.00},
+    {"Hand Drums", 3, 6.7, 0.892, 1.000, 0.80, -1.00, -1.00},
+    {"Hand Drums", 4, 1.1, 0.791, 1.000, 0.94, 1.00, -1.00},
+    {"Hand Drums", 5, 1.8, 0.870, 1.000, -1.00, -1.00, -1.00},
+    {"Hand Drums", 6, 11.7, 0.945, 1.000, 0.82, 1.00, -1.00},
+    {"Hand Drums", 7, 2.8, 0.715, 1.000, 0.94, 1.00, -1.00},
+    {"Hand Drums", 8, 8.2, 0.903, 1.000, 0.82, 0.80, -1.00},
+    {"Hand Drums", 9, 2.9, 0.736, 1.000, 0.94, 1.00, -1.00},
+    {"Hand Drums", 11, 4.0, 1.000, 0.603, -1.00, -1.00, -1.00},
+    {"Hand Drums", 12, 0.3, 0.715, 1.000, 0.94, 1.00, -1.00},
+    {"Hand Drums", 14, 6.4, 0.869, 1.000, 0.75, -1.00, -1.00},
+    {"Jazz Brushes", 1, 8.5, 0.545, 1.000, 0.88, 1.00, -1.00},
+    {"Jazz Brushes", 2, -3.8, 0.872, 2.223, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 3, -4.3, 0.875, 22.387, 0.60, 1.00, -1.00},
+    {"Jazz Brushes", 6, -4.8, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 8, -4.8, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 10, -2.4, 0.695, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 13, 1.3, 1.698, 0.673, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 15, -3.1, 0.828, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 16, 12.4, 1.695, 0.283, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 17, 0.9, 1.939, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 18, -0.9, 0.739, 1.000, 0.60, 1.00, -1.00},
+    {"Jazz Brushes", 19, 14.7, 0.737, 1.000, 0.95, 1.00, -1.00},
+    {"Jazz Brushes", 20, 3.8, 0.753, 1.000, -1.00, -1.00, -1.00},
+    {"Latin Perc", 0, 15.5, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Latin Perc", 2, 7.8, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Latin Perc", 4, 2.6, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Latin Perc", 5, 0.0, 1.000, 1.000, 0.65, -1.00, 0.00},
+    {"LinnDrum CR-78", 1, 6.0, 0.552, 1.000, 0.98, 1.00, -1.00},
+    {"LinnDrum CR-78", 3, -1.8, 0.899, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 5, 2.6, 0.707, 1.000, 0.38, -1.00, -1.00},
+    {"LinnDrum CR-78", 6, -4.4, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 7, 3.3, 0.884, 0.810, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 8, -4.4, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 9, 4.0, 0.873, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 10, -2.7, 0.828, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 11, 6.9, 0.781, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 12, 8.7, 0.692, 1.000, 0.77, 0.55, -1.00},
+    {"LinnDrum CR-78", 13, 2.0, 0.861, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 14, 9.5, 0.689, 1.000, 0.77, 0.82, -1.00},
+    {"LinnDrum CR-78", 15, 8.7, 1.520, 0.185, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 16, 3.1, 0.814, 0.816, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 17, 7.5, 0.541, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 18, 5.3, 0.782, 0.725, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 19, 6.6, 0.526, 1.000, 0.70, -1.00, -1.00},
+    {"LinnDrum CR-78", 20, 4.9, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 21, 12.6, 0.861, 1.000, 0.82, 1.00, -1.00},
+    {"LinnDrum CR-78", 22, 3.6, 0.822, 0.721, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 24, 3.9, 0.776, 1.000, 0.49, -1.00, -1.00},
+    {"Modular West Coast", 0, 0.0, 1.000, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 3, 10.5, 0.578, 1.000, 0.96, 1.00, -1.00},
+    {"Modular West Coast", 4, 11.8, 0.546, 1.000, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 5, 1.5, 0.057, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 6, 5.6, 1.000, 0.414, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 7, 0.0, 0.468, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 8, 2.0, 1.000, 0.588, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 9, 7.9, 0.670, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 10, 6.5, 1.000, 0.263, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 11, 0.0, 0.375, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 12, 10.6, 0.670, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 14, 0.0, 0.050, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 15, 8.8, 0.050, 1.000, 0.80, 1.00, -1.00},
+    {"Modular West Coast", 16, 10.9, 1.000, 0.448, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 17, 10.2, 0.545, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 0, 2.4, 0.843, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 1, -6.2, 0.732, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 2, 4.8, 1.013, 0.703, -1.00, -1.00, 0.30},
+    {"Orchestral", 3, 13.7, 0.605, 1.000, 0.90, 1.00, -1.00},
+    {"Orchestral", 4, -1.1, 0.767, 0.013, -1.00, -1.00, -1.00},
+    {"Orchestral", 5, 1.5, 0.813, 0.162, -1.00, -1.00, -1.00},
+    {"Orchestral", 6, 0.6, 2.030, 0.768, -1.00, -1.00, -1.00},
+    {"Orchestral", 7, 3.7, 0.878, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 8, 1.1, 2.063, 0.478, -1.00, -1.00, -1.00},
+    {"Orchestral", 9, 7.3, 0.873, 0.742, -1.00, -1.00, -1.00},
+    {"Orchestral", 10, 2.4, 0.740, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 11, 12.4, 0.911, 0.169, -1.00, -1.00, -1.00},
+    {"Orchestral", 12, 18.0, 0.849, 0.013, -1.00, -1.00, -1.00},
+    {"Orchestral", 13, 1.7, 1.347, 0.255, -1.00, -1.00, -1.00},
+    {"Orchestral", 14, 15.9, 0.986, 0.319, -1.00, -1.00, -1.00},
+    {"Orchestral", 15, 3.4, 0.715, 0.315, -1.00, -1.00, -1.00},
+    {"Orchestral", 16, 9.3, 0.765, 1.192, -1.00, -1.00, -1.00},
+    {"Orchestral", 17, 1.3, 0.890, 0.749, -1.00, -1.00, -1.00},
+    {"Orchestral", 18, 24.0, 1.000, 1.000, 0.98, 1.00, -1.00},
+    {"Orchestral", 19, 2.3, 0.899, 0.173, -1.00, -1.00, -1.00},
+    {"Orchestral", 23, 4.3, 0.200, 0.728, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 1, 13.2, 0.631, 1.000, 0.94, 1.00, -1.00},
+    {"Rock Big Room", 2, 5.6, 1.150, 0.436, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 3, -2.6, 0.899, 1.000, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 4, 9.8, 0.840, 1.000, 0.98, 1.00, -1.00},
+    {"Rock Big Room", 5, -2.5, 0.727, 0.013, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 6, -5.5, 0.822, 1.000, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 7, -1.4, 0.787, 1.000, 0.82, 1.00, -1.00},
+    {"Rock Big Room", 8, -2.5, 0.818, 1.000, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 9, -2.4, 0.856, 0.025, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 10, -1.0, 0.884, 0.831, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 11, -1.8, 0.877, 0.017, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 12, -0.7, 0.833, 1.000, 0.82, 0.99, -1.00},
+    {"Rock Big Room", 13, 1.6, 0.908, 0.789, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 14, 0.0, 0.898, 1.000, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 15, -3.5, 1.519, 0.329, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 17, 1.2, 0.630, 1.000, 0.72, 1.00, -1.00},
+    {"Rock Big Room", 18, 7.8, 1.000, 1.000, 0.73, -1.00, -1.00},
+    {"Rock Big Room", 20, 0.4, 0.860, 0.821, -1.00, -1.00, -1.00},
+    {"Trap Modern", 1, 5.7, 0.700, 1.000, 0.94, 1.00, -1.00},
+    {"Trap Modern", 2, -1.3, 0.648, 0.876, -1.00, -1.00, 0.10},
+    {"Trap Modern", 3, 16.4, 0.347, 0.355, -1.00, -1.00, -1.00},
+    {"Trap Modern", 4, 6.5, 0.607, 1.000, 0.98, 1.00, -1.00},
+    {"Trap Modern", 6, -3.1, 0.847, 1.000, -1.00, -1.00, -1.00},
+    {"Trap Modern", 8, -2.3, 0.910, 1.000, -1.00, -1.00, -1.00},
+    {"Trap Modern", 10, -1.8, 0.887, 1.000, -1.00, -1.00, -1.00},
+    {"Trap Modern", 13, 4.2, 1.324, 0.803, -1.00, -1.00, -1.00},
+    {"Trap Modern", 16, 1.4, 0.785, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 1, 13.8, 0.388, 1.000, 0.91, 1.00, -1.00},
+    {"Vintage Wood", 2, 4.3, 1.000, 0.565, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 3, 6.4, 0.475, 1.000, 0.91, 1.00, -1.00},
+    {"Vintage Wood", 5, -3.6, 0.852, 0.765, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 6, -5.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 7, -4.2, 0.798, 0.013, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 8, -5.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 9, -3.6, 0.767, 0.021, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 10, -3.7, 0.828, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 11, -1.7, 0.863, 0.021, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 12, -1.3, 0.873, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 14, -0.9, 0.894, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 15, 1.8, 2.018, 0.295, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 17, 7.8, 0.764, 1.000, 0.85, 0.82, -1.00},
+    {"World Metal", 0, 4.5, 0.902, 1.000, 0.06, -1.00, -1.00},
+    {"World Metal", 1, 3.7, 1.000, 0.817, -1.00, -1.00, -1.00},
+    {"World Metal", 2, 4.0, 0.897, 1.000, 0.06, -1.00, -1.00},
+    {"World Metal", 3, 3.8, 0.907, 1.000, 0.67, -1.00, -1.00},
+    {"World Metal", 4, 3.5, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 5, 2.0, 0.910, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 6, 1.1, 0.907, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 7, 1.0, 0.899, 0.821, -1.00, -1.00, -1.00},
+    {"World Metal", 8, 4.8, 0.469, 0.794, -1.00, -1.00, -1.00},
+    {"World Metal", 9, 6.3, 0.383, 0.694, -1.00, -1.00, -1.00},
+    {"World Metal", 10, 6.4, 0.332, 0.598, -1.00, -1.00, -1.00},
+    {"World Metal", 11, 5.1, 0.288, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 13, -1.0, 1.000, 1.000, 0.77, 0.86, -1.00},
+    {"World Metal", 14, 6.5, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 16, 9.4, 0.449, 1.000, 0.91, 1.00, -1.00},
+    {"World Metal", 17, 6.2, 0.675, 1.000, 0.91, 1.00, -1.00},
+    {"World Metal", 18, 6.9, 0.846, 1.000, 0.76, 0.90, -1.00},
+    {"World Metal", 19, 10.7, 1.046, 0.013, -1.00, -1.00, -1.00},
+    {"World Metal", 20, 3.2, 0.912, 0.022, -1.00, -1.00, -1.00},
+    {"World Metal", 21, 24.0, 0.695, 1.000, 0.98, 1.00, -1.00},
+    {"World Metal", 22, 5.9, 0.209, 0.648, -1.00, -1.00, -1.00},
+    {"World Metal", 23, 7.6, 0.237, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 24, 11.6, 0.321, 0.414, -1.00, -1.00, -1.00},
+    {"World Metal", 25, 16.7, 0.977, 0.449, -1.00, -1.00, -1.00},
+    {"World Metal", 26, -1.2, 0.893, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 27, 13.3, 0.333, 1.000, 0.80, 1.00, -1.00},
+    {"World Metal", 28, 0.8, 1.624, 0.289, -1.00, -1.00, -1.00},
+    {"World Metal", 29, 17.5, 0.599, 0.099, -1.00, -1.00, -1.00},
+    {"World Metal", 30, -1.2, 0.887, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 31, 4.6, 1.000, 0.153, -1.00, -1.00, -1.00},
+    // T5.14-TABLE-END
+};
+// NOLINTEND(modernize-use-designated-initializers,modernize-use-std-numbers)
+
+// Applies one kKitRestores entry. Returns the number of factors that ran out
+// of range (each named on stdout); main() reports them.
+static int applyKitRestore(Pad& p, const KitRestore& r, const std::string& kit) {
+    int clamped = 0;
+    const auto report = [&](const char* what, double v) {
+        ++clamped;
+        std::cout << "  RESTORE CLAMP: " << kit << " pad " << r.pad << " " << what << " " << v
+                  << "\n";
+    };
+    const auto clampNorm = [&](double v, const char* what) {
+        if (v < 0.0 || v > 1.0)
+            report(what, v);
+        return std::clamp(v, 0.0, 1.0);
+    };
+    double lin = p.level * std::pow(10.0, r.levelDb / 20.0);
+    if (lin > 1.0) {
+        p.bodyTrimDb += 20.0 * std::log10(lin);
+        lin = 1.0;
+        if (p.bodyTrimDb > 30.0) {
+            report("bodyTrimDb", p.bodyTrimDb);
+            p.bodyTrimDb = 30.0;
+        }
+    }
+    p.level = lin;
+    if (r.ring != 1.0) {
+        if (p.bodyModel == BodyModelType::String) {
+            p.decay = clampNorm(p.decay + std::log10(r.ring), "decay");
+        } else {
+            // The authored b1 / b3 divided by `ring`. The authored form may pass
+            // its legacy ends here (b1 above 50 s^-1, b3 above 1 ms; see
+            // encodeBodyDamping); a law the relative encoding cannot store
+            // keeps the largest fraction of the factor (in log terms) that
+            // still encodes.
+            const double b1n = p.bodyDampingB1;
+            const double b3n = p.bodyDampingB3;
+            const auto at = [&](double t) {
+                Pad c = p;
+                const double b1 = (0.2 + 49.8 * b1n) / std::pow(r.ring, t);
+                c.bodyDampingB1 = std::max(0.0, (b1 - 0.2) / 49.8);
+                c.bodyDampingB3 = b3n / std::pow(r.ring, t);
+                return c;
+            };
+            const auto encodable = [](Pad c) { return !encodeBodyDamping(c); };
+            double t = 1.0;
+            if (!encodable(at(1.0))) {
+                double lo = 0.0;
+                double hi = 1.0;
+                for (int i = 0; i < 24; ++i) {
+                    const double mid = 0.5 * (lo + hi);
+                    (encodable(at(mid)) ? lo : hi) = mid;
+                }
+                t = lo;
+                report("ring: the damping encodes only this fraction of the factor:", t);
+            }
+            const Pad c = at(t);
+            if ((0.2 + 49.8 * b1n) / std::pow(r.ring, t) < 0.2)
+                report("b1 below 0.2 s^-1", (0.2 + 49.8 * b1n) / std::pow(r.ring, t));
+            p.bodyDampingB1 = c.bodyDampingB1;
+            p.bodyDampingB3 = c.bodyDampingB3;
+        }
+        p.noiseLayerDecay = clampNorm(p.noiseLayerDecay + std::log(r.ring) / std::log(100.0),
+                                      "noiseLayerDecay");
+    }
+    if (r.bright != 1.0) {
+        const double hz = 20.0 * std::pow(1000.0, p.tsFilterCutoff) * r.bright;
+        p.tsFilterCutoff = clampNorm(std::log(hz / 20.0) / std::log(1000.0), "cutoff");
+    }
+    if (r.click >= 0.0)
+        p.clickLayerMix = r.click;
+    if (r.clickBright >= 0.0)
+        p.clickLayerBrightness = r.clickBright;
+    if (r.noise >= 0.0)
+        p.noiseLayerMix = r.noise;
+    return clamped;
+}
+
 int main(int argc, char* argv[]) {
     std::filesystem::path outputBase = "plugins/membrum/resources/presets/Kit Presets";
     if (argc > 1)
@@ -651,6 +1081,7 @@ int main(int argc, char* argv[]) {
     double minB1 = 1.0, maxB1 = 0.0, minB3 = 1.0, maxB3 = 0.0;
     int totalClampedPads = 0;
     int totalKept = 0;
+    int restoreClamps = 0;
     MacroResets totalResets;
     for (const auto& kit : kits) {
         const auto dir = outputBase / kit.subdir;
@@ -687,6 +1118,19 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             pad.level *= std::pow(10.0, trim.levelDb / 20.0);
+        }
+
+        // Fix plan T5.14: the pre-audit level, ring and brightness.
+        for (const auto& restore : kKitRestores) {
+            if (kit.name != restore.kit)
+                continue;
+            auto& pad = pads[static_cast<std::size_t>(restore.pad)];
+            if (pad.enabled < 0.5) {
+                std::cout << "  RESTORE: " << kit.name << " pad " << restore.pad
+                          << " is disabled\n";
+                return 1;
+            }
+            restoreClamps += applyKitRestore(pad, restore, kit.name);
         }
 
         // Fix plan T1.22: store base values that play these fields at the
@@ -759,6 +1203,8 @@ int main(int argc, char* argv[]) {
               << " pads outside the encoding's range" << std::endl;
     if (clippedDamping > 0)
         return 1;
+    std::cout << "Kit restores (T5.14): " << kKitRestores.size() << " pads, " << restoreClamps
+              << " factors out of range\n";
     std::cout << "Clamped pads: " << totalClampedPads << "; non-neutral macros kept "
               << totalKept << ", reset " << totalResets.total()
               << " (Tightness " << totalResets.tightness
@@ -4579,8 +5025,11 @@ Kit handDrumsKit() {
     pads[13].bodyModel = BodyModelType::Membrane;
     pads[13].material = 0.30; pads[13].size = 0.78; pads[13].decay = 0.42;
     pads[13].level = 0.82; pads[13].strikePosition = 0.45;
-    pads[13].tsPitchEnvStart = toLogNorm(149);
-    pads[13].tsPitchEnvEnd   = toLogNorm(85);
+    // Fix plan T5.14: the bloop sits about 4 semitones under the Djembe bass
+    // (46); at 149 -> 85 Hz the two were one sound (band distance 1.10 dB,
+    // centroid ratio 1.009, the kit-quality probe's near-duplicate rule).
+    pads[13].tsPitchEnvStart = toLogNorm(118);
+    pads[13].tsPitchEnvEnd   = toLogNorm(66);
     pads[13].tsPitchEnvTime  = 0.05;
     pads[13].airLoading = 0.70; pads[13].modeScatter = 0.18;
     pads[13].modeInjectAmount = 0.14; pads[13].decaySkew = 0.60;
