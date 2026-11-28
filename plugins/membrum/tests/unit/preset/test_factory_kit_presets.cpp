@@ -231,7 +231,10 @@ struct RuledEdit
 // darker click (brightness 41) where the closed hat has one, a higher authored
 // body b1 (42, v5 absolute encoding); the 808 pedal also Decay (2), Decay Skew
 // (20) and noise decay (37), the LinnDrum pedal a low-pass cutoff (6).
-constexpr std::array<RuledEdit, 69> kRuledEdits{{
+// Fix plan T5.10 (MB-239): the 909 Drum Machine kick (pad 0) ends its pitch
+// sweep at 62 Hz (slot 12, toLogNorm(62); was 55), so it no longer settles at
+// Trap Modern's kick pitch.
+constexpr std::array<RuledEdit, 70> kRuledEdits{{
     {"Orchestral", 16, 20, 0.5f},
     {"Orchestral", 17, 20, 0.5f},
     {"Orchestral", 18, 20, 0.5f},
@@ -301,6 +304,7 @@ constexpr std::array<RuledEdit, 69> kRuledEdits{{
     {"LinnDrum CR-78", 8, 38, 0.35f},
     {"LinnDrum CR-78", 8, 41, 0.45f},
     {"LinnDrum CR-78", 8, 42, 0.80f},
+    {"909 Drum Machine", 0, 12, 0.245681f},
 }};
 
 // Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): the Level (slot 4)

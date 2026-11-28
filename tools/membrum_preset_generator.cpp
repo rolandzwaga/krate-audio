@@ -3282,7 +3282,13 @@ Kit nineOhNineKit() {
     pads[0].material = 0.18; pads[0].size = 0.78; pads[0].decay = 0.22;
     pads[0].level = 0.85;
     pads[0].tsPitchEnvStart = toLogNorm(180);
-    pads[0].tsPitchEnvEnd   = toLogNorm(55);
+    // End 62 Hz (was 55; fix plan T5.10, MB-239): at 55 the 909 kick settled
+    // at 54.6 Hz, 0.57 semitone from Trap Modern's "Sub 808" (56.4 Hz, its
+    // strongest partial over 250-300 ms), so the two kicks shared one pitch.
+    // No peer-reviewed measurement supports exact TR-909 numbers (Reid, "Synth
+    // Secrets: Practical Bass Drum Synthesis", backs only a large downward
+    // sweep): 62 Hz is chosen for distinctness, not taken from a source.
+    pads[0].tsPitchEnvEnd   = toLogNorm(62);
     pads[0].tsPitchEnvTime  = 0.04;
     pads[0].tsPitchEnvCurve = 0.15;
     pads[0].tsDriveAmount   = 0.20;

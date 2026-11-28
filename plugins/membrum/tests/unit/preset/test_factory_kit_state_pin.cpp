@@ -144,7 +144,7 @@ const std::array<KitPin, 20> kKitPins{{
     {"Acoustic/Rock Big Room.vstpreset", 18040, 0x7f1464d88f245dd5ULL},
     {"Acoustic/Vintage Wood.vstpreset", 18040, 0x26da5922272a699eULL},
     {"Electronic/808 Electronic Kit.vstpreset", 18040, 0xdc406b2ed80a9dafULL},
-    {"Electronic/909 Drum Machine.vstpreset", 18040, 0x3f6cd004193e5173ULL},
+    {"Electronic/909 Drum Machine.vstpreset", 18040, 0x83f3c6c0907278baULL},
     {"Electronic/LinnDrum CR-78.vstpreset", 18040, 0x5f7519f85d480e72ULL},
     {"Electronic/Modular West Coast.vstpreset", 18040, 0x72b7d5b1e7057e55ULL},
     {"Electronic/Trap Modern.vstpreset", 18040, 0xd7f6e21825895287ULL},
