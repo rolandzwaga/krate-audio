@@ -1526,11 +1526,26 @@ Kit electronicKit() {
     pads[6].airLoading       = 0.0;
     pads[6].pan = 0.55;
 
-    pads[8] = pads[6];
-    pads[8].material = 0.88; pads[8].size = 0.12; pads[8].decay = 0.06;
-    pads[8].level = 0.70; pads[8].noiseLayerDecay = 0.07;
-    pads[8].bodyDampingB1 = 0.72;
-    pads[8].decaySkew = 0.5;   // pedal: neutral
+    // Pedal hat (fix plan T5.9, MB-187): its own foot-closed "chick", darker
+    // (material, noise cutoff and colour), shorter (b1, noise decay), quieter
+    // and a slightly larger body than the closed hat.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel = BodyModelType::NoiseBody;
+    pads[8].material = 0.72; pads[8].size = 0.13; pads[8].decay = 0.05;
+    pads[8].level = 0.55;
+    pads[8].chokeGroup = 1;
+    pads[8].noiseBurstDuration = (3.0 - 2.0) / 13.0;
+    pads[8].noiseLayerMix    = 0.85;
+    pads[8].noiseLayerCutoff = 0.80;
+    pads[8].noiseLayerColor  = 0.70;
+    pads[8].noiseLayerDecay  = 0.06;
+    pads[8].noiseLayerResonance = 0.20;
+    pads[8].modeScatter = 0.35; pads[8].modeStretch = 0.45;
+    pads[8].decaySkew = 0.55;  // the closed hat's tilt: neutral rings longer than it
+    pads[8].clickLayerMix    = 0.0;
+    pads[8].bodyDampingB1 = 0.85; pads[8].bodyDampingB3 = 0.0;
+    pads[8].airLoading       = 0.0;
+    pads[8].pan = 0.55;
 
     pads[10] = pads[6];
     pads[10].material = 0.90; pads[10].size = 0.20; pads[10].decay = 0.50;
@@ -2078,7 +2093,8 @@ Kit jazzBrushesKit() {
     pads[4].macroComplexity = 0.40;
     pads[4].pan = 0.52;
 
-    // Hi-hats (closed pan 0.40, inherited by pedal/open copies)
+    // Hi-hats (closed pan 0.40, inherited by the open copy; the pedal is
+    // written on its own)
     pads[6].exciterType = ExciterType::NoiseBurst;
     pads[6].bodyModel   = BodyModelType::NoiseBody;
     pads[6].material = 0.85; pads[6].size = 0.13; pads[6].decay = 0.07;
@@ -2091,9 +2107,21 @@ Kit jazzBrushesKit() {
     pads[6].macroBrightness = 0.55; pads[6].macroTightness = 0.70;
     pads[6].pan = 0.40;
 
-    pads[8] = pads[6];
-    pads[8].decay = 0.05; pads[8].noiseLayerDecay = 0.06;
-    pads[8].bodyDampingB1 = 0.70;
+    // Pedal hat (fix plan T5.9, MB-189): its own foot-closed "chick", darker
+    // (material, noise cutoff and colour, click brightness), shorter (b1,
+    // noise decay), quieter and a slightly larger body than the closed hat.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel   = BodyModelType::NoiseBody;
+    pads[8].material = 0.65; pads[8].size = 0.17; pads[8].decay = 0.05;
+    pads[8].level = 0.61; pads[8].chokeGroup = 1;
+    pads[8].noiseLayerMix = 0.85; pads[8].noiseLayerCutoff = 0.66;
+    pads[8].noiseLayerColor = 0.50; pads[8].noiseLayerDecay = 0.06;
+    pads[8].clickLayerMix = 0.18; pads[8].clickLayerContactMs = 0.10;
+    pads[8].clickLayerBrightness = 0.45;
+    pads[8].airLoading = 0.0; pads[8].modeScatter = 0.70;
+    pads[8].bodyDampingB3 = 0.0; pads[8].bodyDampingB1 = 0.80;
+    pads[8].macroBrightness = 0.55; pads[8].macroTightness = 0.70;
+    pads[8].pan = 0.40;
 
     pads[10] = pads[6];
     pads[10].decay = 0.55; pads[10].noiseLayerDecay = 0.78;
@@ -2686,10 +2714,22 @@ Kit vintageWoodKit() {
     pads[6].airLoading = 0.0; pads[6].modeScatter = 0.70;
     pads[6].bodyDampingB3 = 0.0; pads[6].bodyDampingB1 = 0.55;
     pads[6].macroBrightness = 0.40;
-    pads[6].pan = 0.62;   // R (inherited by pedal/open copies)
+    pads[6].pan = 0.62;   // R (inherited by the open copy)
 
-    pads[8] = pads[6];
-    pads[8].decay = 0.05; pads[8].noiseLayerDecay = 0.06;
+    // Pedal hat (fix plan T5.9, MB-190): its own foot-closed "chick", darker
+    // (material, noise cutoff and colour, click brightness), shorter (b1,
+    // noise decay), quieter and a slightly larger body than the closed hat.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel = BodyModelType::NoiseBody;
+    pads[8].material = 0.65; pads[8].size = 0.17; pads[8].decay = 0.05;
+    pads[8].level = 0.65; pads[8].chokeGroup = 1;
+    pads[8].noiseLayerMix = 0.85; pads[8].noiseLayerCutoff = 0.60;
+    pads[8].noiseLayerColor = 0.40; pads[8].noiseLayerDecay = 0.06;
+    pads[8].clickLayerMix = 0.20; pads[8].clickLayerBrightness = 0.45;
+    pads[8].airLoading = 0.0; pads[8].modeScatter = 0.70;
+    pads[8].bodyDampingB3 = 0.0; pads[8].bodyDampingB1 = 0.80;
+    pads[8].macroBrightness = 0.40;
+    pads[8].pan = 0.62;
 
     pads[10] = pads[6];
     pads[10].decay = 0.45; pads[10].noiseLayerDecay = 0.42;
@@ -3330,9 +3370,22 @@ Kit nineOhNineKit() {
     pads[6].bodyDampingB3 = 0.0; pads[6].bodyDampingB1 = 0.65;
     pads[6].pan = 0.58;
 
-    pads[8] = pads[6];
-    pads[8].decay = 0.04; pads[8].noiseLayerDecay = 0.05;
-    pads[8].bodyDampingB1 = 0.78;
+    // Pedal hat (fix plan T5.9, MB-188): a real TR-909 has no pedal voice; pad
+    // 44 gets its own foot-closed "chick" (user ruling, pre-authorized
+    // 2026-11-28): darker (material, a smaller and darker noise layer),
+    // shorter (b1, noise decay), quieter and a slightly larger body.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel = BodyModelType::NoiseBody;
+    pads[8].material = 0.60; pads[8].size = 0.14; pads[8].decay = 0.04;
+    pads[8].level = 0.62; pads[8].chokeGroup = 1;
+    pads[8].noiseBurstDuration = 0.10;
+    pads[8].noiseLayerMix = 0.65; pads[8].noiseLayerCutoff = 0.75;
+    pads[8].noiseLayerResonance = 0.12;
+    pads[8].noiseLayerColor = 0.70; pads[8].noiseLayerDecay = 0.05;
+    pads[8].clickLayerMix = 0.0;
+    pads[8].airLoading = 0.0; pads[8].modeScatter = 0.0;
+    pads[8].bodyDampingB3 = 0.0; pads[8].bodyDampingB1 = 0.85;
+    pads[8].pan = 0.58;
 
     pads[10] = pads[6];
     pads[10].decay = 0.42; pads[10].noiseLayerDecay = 0.40;
@@ -3543,8 +3596,21 @@ Kit linnDrumKit() {
     pads[6].airLoading = 0.0;
     pads[6].bodyDampingB3 = 0.0; pads[6].bodyDampingB1 = 0.55;
 
-    pads[8] = pads[6];
-    pads[8].decay = 0.06; pads[8].noiseLayerDecay = 0.07;
+    // Pedal hat (fix plan T5.9, MB-191): its own foot-closed "chick". The
+    // closed hat is already dark, so the pedal's darker colour comes from a
+    // low-pass at about 5.8 kHz (20 * 1000^0.82 Hz) with the darker material,
+    // noise and click; shorter (b1, noise decay), quieter and a slightly
+    // larger body than the closed hat.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel = BodyModelType::NoiseBody;
+    pads[8].material = 0.60; pads[8].size = 0.16; pads[8].decay = 0.06;
+    pads[8].level = 0.65; pads[8].chokeGroup = 1;
+    pads[8].noiseLayerMix = 0.78; pads[8].noiseLayerCutoff = 0.53;
+    pads[8].noiseLayerColor = 0.35; pads[8].noiseLayerDecay = 0.07;
+    pads[8].clickLayerMix = 0.18; pads[8].clickLayerBrightness = 0.45;
+    pads[8].tsFilterType = FilterType::LP; pads[8].tsFilterCutoff = 0.82;
+    pads[8].airLoading = 0.0;
+    pads[8].bodyDampingB3 = 0.0; pads[8].bodyDampingB1 = 0.80;
 
     pads[10] = pads[6];
     pads[10].decay = 0.40; pads[10].noiseLayerDecay = 0.38;

@@ -223,7 +223,15 @@ struct RuledEdit
 // open (10) metal hats get their own authored body b1 (42, v5 absolute
 // encoding) and noise decay (37); the pedal is darker (noise cutoff, 35) and
 // quieter (Level, 4, authored before its limiter-headroom trims).
-constexpr std::array<RuledEdit, 31> kRuledEdits{{
+// Fix plan T5.9 (MB-187 to MB-191): the pedal hat (pad 8) of the 808, 909,
+// Jazz Brushes, Vintage Wood and LinnDrum CR-78 kits is its own foot-closed
+// chick instead of a copy of the closed hat: darker Material (slot 0), larger
+// Size (1), quieter Level (4, authored before its limiter-headroom trims),
+// darker noise layer (cutoff 35, colour 38; 909 also a smaller mix, 34), a
+// darker click (brightness 41) where the closed hat has one, a higher authored
+// body b1 (42, v5 absolute encoding); the 808 pedal also Decay (2), Decay Skew
+// (20) and noise decay (37), the LinnDrum pedal a low-pass cutoff (6).
+constexpr std::array<RuledEdit, 69> kRuledEdits{{
     {"Orchestral", 16, 20, 0.5f},
     {"Orchestral", 17, 20, 0.5f},
     {"Orchestral", 18, 20, 0.5f},
@@ -255,6 +263,44 @@ constexpr std::array<RuledEdit, 31> kRuledEdits{{
     {"Experimental FX Kit", 8, 42, 0.85f},
     {"Experimental FX Kit", 10, 37, 0.90f},
     {"Experimental FX Kit", 10, 42, 0.06f},
+    {"808 Electronic Kit", 8, 0, 0.72f},
+    {"808 Electronic Kit", 8, 1, 0.13f},
+    {"808 Electronic Kit", 8, 2, 0.05f},
+    {"808 Electronic Kit", 8, 4, 0.55f},
+    {"808 Electronic Kit", 8, 20, 0.55f},
+    {"808 Electronic Kit", 8, 35, 0.80f},
+    {"808 Electronic Kit", 8, 37, 0.06f},
+    {"808 Electronic Kit", 8, 38, 0.70f},
+    {"808 Electronic Kit", 8, 42, 0.85f},
+    {"909 Drum Machine", 8, 0, 0.60f},
+    {"909 Drum Machine", 8, 1, 0.14f},
+    {"909 Drum Machine", 8, 4, 0.62f},
+    {"909 Drum Machine", 8, 34, 0.65f},
+    {"909 Drum Machine", 8, 35, 0.75f},
+    {"909 Drum Machine", 8, 38, 0.70f},
+    {"909 Drum Machine", 8, 42, 0.85f},
+    {"Jazz Brushes", 8, 0, 0.65f},
+    {"Jazz Brushes", 8, 1, 0.17f},
+    {"Jazz Brushes", 8, 4, 0.61f},
+    {"Jazz Brushes", 8, 35, 0.66f},
+    {"Jazz Brushes", 8, 38, 0.50f},
+    {"Jazz Brushes", 8, 41, 0.45f},
+    {"Jazz Brushes", 8, 42, 0.80f},
+    {"Vintage Wood", 8, 0, 0.65f},
+    {"Vintage Wood", 8, 1, 0.17f},
+    {"Vintage Wood", 8, 4, 0.65f},
+    {"Vintage Wood", 8, 35, 0.60f},
+    {"Vintage Wood", 8, 38, 0.40f},
+    {"Vintage Wood", 8, 41, 0.45f},
+    {"Vintage Wood", 8, 42, 0.80f},
+    {"LinnDrum CR-78", 8, 0, 0.60f},
+    {"LinnDrum CR-78", 8, 1, 0.16f},
+    {"LinnDrum CR-78", 8, 4, 0.65f},
+    {"LinnDrum CR-78", 8, 6, 0.82f},
+    {"LinnDrum CR-78", 8, 35, 0.53f},
+    {"LinnDrum CR-78", 8, 38, 0.35f},
+    {"LinnDrum CR-78", 8, 41, 0.45f},
+    {"LinnDrum CR-78", 8, 42, 0.80f},
 }};
 
 // Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): the Level (slot 4)

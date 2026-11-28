@@ -139,13 +139,13 @@ struct KitPin
 
 const std::array<KitPin, 20> kKitPins{{
     {"Acoustic/Acoustic Studio Kit.vstpreset", 18040, 0x53bf3e99dd182d67ULL},
-    {"Acoustic/Jazz Brushes.vstpreset", 18040, 0x93183351a35d1357ULL},
+    {"Acoustic/Jazz Brushes.vstpreset", 18040, 0xd2c472ba8f9b847cULL},
     {"Acoustic/Orchestral.vstpreset", 18040, 0x225e63aa0cbd2035ULL},
     {"Acoustic/Rock Big Room.vstpreset", 18040, 0x7f1464d88f245dd5ULL},
-    {"Acoustic/Vintage Wood.vstpreset", 18040, 0x5e7aac3802d61ce8ULL},
-    {"Electronic/808 Electronic Kit.vstpreset", 18040, 0xab490ac3528cebdULL},
-    {"Electronic/909 Drum Machine.vstpreset", 18040, 0x642a50604d49ddb7ULL},
-    {"Electronic/LinnDrum CR-78.vstpreset", 18040, 0xe83585b247040e2ULL},
+    {"Acoustic/Vintage Wood.vstpreset", 18040, 0x26da5922272a699eULL},
+    {"Electronic/808 Electronic Kit.vstpreset", 18040, 0xdc406b2ed80a9dafULL},
+    {"Electronic/909 Drum Machine.vstpreset", 18040, 0x3f6cd004193e5173ULL},
+    {"Electronic/LinnDrum CR-78.vstpreset", 18040, 0x5f7519f85d480e72ULL},
     {"Electronic/Modular West Coast.vstpreset", 18040, 0x72b7d5b1e7057e55ULL},
     {"Electronic/Trap Modern.vstpreset", 18040, 0xd7f6e21825895287ULL},
     {"Percussive/Cajon and Frames.vstpreset", 18040, 0xdb8388207df06f80ULL},

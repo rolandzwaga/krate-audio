@@ -70,3 +70,65 @@ TEST_CASE("Factory kit sameness: Experimental FX Kit metal hats 42/44/46 are dis
     CHECK_FALSE(isNearDuplicate(pedal, open));
     CHECK(open.decayS >= 3.0 * closed.decayS);
 }
+
+namespace {
+
+// MB-187 to MB-191: the pedal hat (44) is its own foot-closed "chick", not a
+// copy of the closed hat (42): at least 3 dB of band distance from it, no
+// longer and no louder, and not a near-duplicate of the open hat (46). The
+// NoiseBurst hats vary from hit to hit (the peak of an 8-hit mean still spans
+// up to 4 dB), so each hat is read as the mean of 32 hits.
+void checkPedalHatDiffers(const std::string& category, const std::string& kitName)
+{
+    constexpr int kHits = 32;
+    const Feat closed = renderFactoryPadMean(category, kitName, 42, 2.0, kHits);
+    const Feat pedal = renderFactoryPadMean(category, kitName, 44, 2.0, kHits);
+    const Feat open = renderFactoryPadMean(category, kitName, 46, 2.0, kHits);
+    REQUIRE_FALSE(closed.silent());
+    REQUIRE_FALSE(pedal.silent());
+    REQUIRE_FALSE(open.silent());
+
+    INFO(kitName);
+    INFO("42: peak " << closed.peakDb << " dBFS, rms500 " << closed.rms500Db << " dBFS, decay " << closed.decayS
+                     << " s, centroid " << closed.centroidHz << " Hz");
+    INFO("44: peak " << pedal.peakDb << " dBFS, rms500 " << pedal.rms500Db << " dBFS, decay " << pedal.decayS
+                     << " s, centroid " << pedal.centroidHz << " Hz");
+    INFO("46: peak " << open.peakDb << " dBFS, rms500 " << open.rms500Db << " dBFS, decay " << open.decayS
+                     << " s, centroid " << open.centroidHz << " Hz");
+    INFO("42/44 bandDist " << bandDist(closed, pedal) << " dB; 44/46 bandDist " << bandDist(pedal, open)
+                           << " dB, centroid ratio " << ratioHiLo(pedal.centroidHz, open.centroidHz)
+                           << ", decay ratio " << ratioHiLo(pedal.decayS, open.decayS));
+    CHECK(bandDist(closed, pedal) >= 3.0);
+    CHECK(pedal.decayS <= 1.05 * closed.decayS);
+    CHECK(pedal.peakDb <= closed.peakDb + 0.5);
+    CHECK_FALSE(isNearDuplicate(pedal, open));
+}
+
+} // namespace
+
+TEST_CASE("Factory kit sameness: 808 Electronic Kit pedal hat 44 differs from closed hat 42", "[preset][kit_sameness]")
+{
+    checkPedalHatDiffers("Electronic", "808 Electronic Kit");
+}
+
+// MB-188 (VERIFY-FIRST): a real TR-909 has no pedal voice; pad 44 still gets
+// its own chick (user ruling, pre-authorized 2026-11-28).
+TEST_CASE("Factory kit sameness: 909 Drum Machine pedal hat 44 differs from closed hat 42", "[preset][kit_sameness]")
+{
+    checkPedalHatDiffers("Electronic", "909 Drum Machine");
+}
+
+TEST_CASE("Factory kit sameness: Jazz Brushes pedal hat 44 differs from closed hat 42", "[preset][kit_sameness]")
+{
+    checkPedalHatDiffers("Acoustic", "Jazz Brushes");
+}
+
+TEST_CASE("Factory kit sameness: Vintage Wood pedal hat 44 differs from closed hat 42", "[preset][kit_sameness]")
+{
+    checkPedalHatDiffers("Acoustic", "Vintage Wood");
+}
+
+TEST_CASE("Factory kit sameness: LinnDrum CR-78 pedal hat 44 differs from closed hat 42", "[preset][kit_sameness]")
+{
+    checkPedalHatDiffers("Electronic", "LinnDrum CR-78");
+}
