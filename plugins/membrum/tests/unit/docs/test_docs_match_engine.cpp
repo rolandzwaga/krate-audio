@@ -216,3 +216,97 @@ TEST_CASE("Membrum docs: MANUAL.md states the exciters, bodies, mode counts, cur
 
     controller.terminate();
 }
+
+// ==============================================================================
+// Fix plan T6.9 (MB-122, MB-123): the published landing page and the signal-flow
+// diagram. Both are rendered onto krateaudio.com by tools/gen-site.js.
+// ==============================================================================
+
+namespace {
+
+/// How many times `needle` occurs in `text`.
+int countOccurrences(const std::string& text, const std::string& needle)
+{
+    int n = 0;
+    for (std::size_t p = text.find(needle); p != std::string::npos; p = text.find(needle, p + 1))
+        ++n;
+    return n;
+}
+
+} // namespace
+
+TEST_CASE("Membrum docs: the landing page states the exciter count, names and mode counts the engine has",
+          "[docs][site]")
+{
+    const std::string page = readText(std::string(MEMBRUM_RESOURCES_DIR) + "/../docs/index.html");
+    REQUIRE_FALSE(page.empty());
+    const std::string compact = withoutSpaces(page);
+    const std::string low = lowered(page);
+
+    Membrum::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    const auto exciters = listNames(controller, Membrum::kExciterTypeId);
+    controller.terminate();
+    REQUIRE(exciters.size() == static_cast<std::size_t>(Membrum::ExciterType::kCount));
+
+    for (const auto& n : exciters)
+    {
+        INFO("exciter " << n);
+        CHECK(compact.find(withoutSpaces(n)) != std::string::npos);
+    }
+
+    // The meta description, the og description and the features list.
+    const std::string count = std::to_string(static_cast<int>(Membrum::ExciterType::kCount));
+    CHECK(countOccurrences(page, count + " exciter") >= 3);
+    CHECK(page.find("6 exciter") == std::string::npos);
+    CHECK(low.find("six excitation") == std::string::npos);
+
+    const std::string noise = lineContaining(page, "<strong>Noise Body</strong>");
+    REQUIRE_FALSE(noise.empty());
+    INFO("Noise Body item: " << noise);
+    CHECK(noise.find(std::to_string(Membrum::Bodies::NoiseBodyMapper::kNoiseBodyModeCount))
+          != std::string::npos);
+    CHECK(page.find("40-mode") == std::string::npos);
+    CHECK(page.find("40 modes") == std::string::npos);
+
+    const std::string shell = lineContaining(page, "<strong>Shell</strong>");
+    const std::string bell  = lineContaining(page, "<strong>Bell</strong>");
+    REQUIRE_FALSE(shell.empty());
+    REQUIRE_FALSE(bell.empty());
+    CHECK(shell.find(std::to_string(Membrum::Bodies::ShellMapper::kModeCount)) != std::string::npos);
+    CHECK(bell.find(std::to_string(Membrum::Bodies::kBellModeCount)) != std::string::npos);
+    CHECK(lowered(bell).find("hibberts") != std::string::npos);
+    CHECK(lowered(bell).find("chladni") == std::string::npos);
+
+    const char* const stale[] = {
+        "bidirectional", "single-sample", "cylindrical", "pre-allocate every variant",
+        "(b3 = 0)",      "mode-stretch control",
+    };
+    for (const char* s : stale)
+    {
+        INFO("stale phrase: " << s);
+        CHECK(low.find(s) == std::string::npos);
+    }
+}
+
+TEST_CASE("Membrum docs: the signal-flow diagram draws the limiter, Clap, the send routing and the feedforward shell",
+          "[docs][site]")
+{
+    const std::string dot = readText(std::string(MEMBRUM_RESOURCES_DIR) + "/../docs/membrum_signal_flow.dot");
+    REQUIRE_FALSE(dot.empty());
+
+    CHECK(dot.find("dBTP") != std::string::npos);
+    CHECK(dot.find("Clap") != std::string::npos);
+
+    // Written as they stand in the file: "\n" is a backslash and an n.
+    const char* const stale[] = {
+        "shell\\nfeedback", "Bidirectional", "fan out",   "velocity^2",
+        "per-sample\\nfundamental", "RMS",   "label=\"bus = 0\"", "per-pad excitation",
+        "cylindrical",     "Chladni",        "40 modes",
+    };
+    for (const char* s : stale)
+    {
+        INFO("stale phrase: " << s);
+        CHECK(dot.find(s) == std::string::npos);
+    }
+}
