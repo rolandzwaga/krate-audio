@@ -4,7 +4,10 @@
 // DefaultKit -- GM-inspired default kit templates for Membrum Phase 4
 // ==============================================================================
 // FR-030: All 32 pads initialized with GM-inspired defaults on first load
-// FR-031: 7 template archetypes (Kick, Snare, Tom, Hat, Cymbal, Perc, Clap)
+// 7 template archetypes (Kick, Snare, Tom, Hat, Cymbal, Perc, Clap) plus a
+// per-GM-pad recipe that sets only the fields where a pad differs from its
+// template, so the 32 pads are 32 voices (fix plan T5.8, MB-062 / MB-086;
+// supersedes FR-031's one parameter set per template)
 // FR-032: Choke group 1 for hats (MIDI 42, 44, 46)
 // FR-033: Tom pads have progressively increasing Size values
 // ==============================================================================
@@ -35,10 +38,78 @@ enum class DrumTemplate : std::uint8_t
 namespace DefaultKit {
 
 // ---------------------------------------------------------------------------
+// Per-GM-pad recipe (fix plan T5.8): the fields where one pad differs from its
+// template. kKeep (any negative value) keeps the template's value. b1 / b3 are
+// authored like the templates' damping, in the legacy absolute form (b1 = 0.2
+// + n * 49.8 s^-1, b3 = n * 1e-3 s), and are converted with the rest of the
+// pad's law into the stored relative values (T1.23).
 // ---------------------------------------------------------------------------
-// Internal: Apply a template archetype to a PadConfig
+inline constexpr float kKeep = -1.0f;
+
+struct PadRecipe
+{
+    int exciter = -1;  // ExciterType, -1 = keep
+    int body    = -1;  // BodyModelType, -1 = keep
+    float material             = kKeep;
+    float size                 = kKeep;
+    float decay                = kKeep;
+    float strikePosition       = kKeep;
+    float level                = kKeep;
+    float modeStretch          = kKeep;
+    float nonlinearCoupling    = kKeep;
+    float noiseLayerMix        = kKeep;
+    float noiseLayerCutoff     = kKeep;
+    float noiseLayerDecay      = kKeep;
+    float noiseLayerColor      = kKeep;
+    float noiseLayerGain       = kKeep;
+    float clickLayerMix        = kKeep;
+    float clickLayerBrightness = kKeep;
+    float b1                   = kKeep;
+    float b3                   = kKeep;
+};
+
+namespace Detail {
+
+inline void keepOr(float& field, float recipeValue) noexcept
+{
+    if (recipeValue >= 0.0f)
+        field = recipeValue;
+}
+
+inline void applyRecipe(PadConfig& cfg, const PadRecipe& r, double& authoredB1,
+                        double& authoredB3) noexcept
+{
+    if (r.exciter >= 0)
+        cfg.exciterType = static_cast<ExciterType>(r.exciter);
+    if (r.body >= 0)
+        cfg.bodyModel = static_cast<BodyModelType>(r.body);
+    keepOr(cfg.material, r.material);
+    keepOr(cfg.size, r.size);
+    keepOr(cfg.decay, r.decay);
+    keepOr(cfg.strikePosition, r.strikePosition);
+    keepOr(cfg.level, r.level);
+    keepOr(cfg.modeStretch, r.modeStretch);
+    keepOr(cfg.nonlinearCoupling, r.nonlinearCoupling);
+    keepOr(cfg.noiseLayerMix, r.noiseLayerMix);
+    keepOr(cfg.noiseLayerCutoff, r.noiseLayerCutoff);
+    keepOr(cfg.noiseLayerDecay, r.noiseLayerDecay);
+    keepOr(cfg.noiseLayerColor, r.noiseLayerColor);
+    keepOr(cfg.noiseLayerGain, r.noiseLayerGain);
+    keepOr(cfg.clickLayerMix, r.clickLayerMix);
+    keepOr(cfg.clickLayerBrightness, r.clickLayerBrightness);
+    if (r.b1 >= 0.0f)
+        authoredB1 = static_cast<double>(r.b1);
+    if (r.b3 >= 0.0f)
+        authoredB3 = static_cast<double>(r.b3);
+}
+
+} // namespace Detail
+
 // ---------------------------------------------------------------------------
-inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride = -1.0f)
+// Internal: Apply a template archetype (and a pad's recipe) to a PadConfig
+// ---------------------------------------------------------------------------
+inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride = -1.0f,
+                          const PadRecipe* recipe = nullptr)
 {
     // Start from PadConfig defaults (already initialized by aggregate init)
     cfg = PadConfig{};
@@ -178,10 +249,16 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
             // dissolves the inharmonic 100-500 Hz mid cluster (which rang
             // nearly as long as the fundamental and made toms read as thin/
             // toy-like) while the low fundamental keeps its long ring.
-            // Authored as b3 = 0.15 * 1.0e-3 s. b1 is left derived (-1) so it
+            // Authored as b3 = 0.10 * 1.0e-3 s. b1 is left derived (-1) so it
             // stays on the long-decay Decay / Material law -- a fixed b1 here
             // would clobber the long fundamental.
-            authoredB3 = 0.15;
+            // Fix plan T5.8 (MB-255, user ruling 2026-11-28 Q2): was 0.15. The
+            // smallest b3 on a 0.005 grid that keeps every tom-depth contract
+            // green; below it the floor tom's 0.01 b3 nudge moves decay60 by
+            // more than 10 % (0.095: ratio 0.89996, bar 0.90). Measured
+            // drum heads ring longer still at 500 Hz (Fletcher & Rossing,
+            // Table 18.8); the f^2 law here stays a perceptual choice (T6.10).
+            authoredB3 = 0.10;
             // Phase 8D coupling: off by default, seed values for tom shell.
             cfg.secondarySize     = 0.5f;
             cfg.secondaryMaterial = 0.4f;
@@ -400,6 +477,12 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
         cfg.size = sizeOverride;
     }
 
+    // Per-GM-pad recipe (fix plan T5.8), before the damping conversion, which
+    // reads the pad's final body, Size, Decay and Material.
+    if (recipe != nullptr) {
+        Detail::applyRecipe(cfg, *recipe, authoredB1, authoredB3);
+    }
+
     // Default macros are neutral, so cfg is what the pad plays.
     const auto damping = Bodies::encodeLegacyBodyDamping(cfg, authoredB1, authoredB3);
     cfg.bodyDampingB1 = damping.b1;
@@ -409,41 +492,42 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
 // ---------------------------------------------------------------------------
 // DefaultKit::apply -- Initialize all 32 pads with GM-inspired templates
 // ---------------------------------------------------------------------------
-// GM Drum Map (MIDI 36-67) -> Template assignment:
+// GM Drum Map (MIDI 36-67) -> Template assignment plus per-pad recipe
+// (fix plan T5.8; a recipe sets only the fields that differ from the template):
 //
-// Pad  MIDI  GM Name              Template   Size Override
-//  0    36   Bass Drum 1          Kick       -
-//  1    37   Side Stick           Perc       -
-//  2    38   Acoustic Snare       Snare      -
-//  3    39   Hand Clap            Clap       -
-//  4    40   Electric Snare       Snare      -
-//  5    41   Low Floor Tom        Tom        0.8
-//  6    42   Closed Hi-Hat        Hat        -  (choke 1)
-//  7    43   High Floor Tom       Tom        0.7
-//  8    44   Pedal Hi-Hat         Hat        -  (choke 1)
-//  9    45   Low Tom              Tom        0.6
-// 10    46   Open Hi-Hat          Hat        -  (choke 1)
-// 11    47   Low-Mid Tom          Tom        0.5
-// 12    48   Hi-Mid Tom           Tom        0.45
-// 13    49   Crash Cymbal 1       Cymbal     -
-// 14    50   High Tom             Tom        0.4
-// 15    51   Ride Cymbal 1        Cymbal     -
-// 16    52   Chinese Cymbal       Cymbal     -
-// 17    53   Ride Bell            Cymbal     -
-// 18    54   Tambourine           Perc       -
-// 19    55   Splash Cymbal        Cymbal     -
-// 20    56   Cowbell              Perc       -
-// 21    57   Crash Cymbal 2       Cymbal     -
-// 22    58   Vibraslap            Perc       -
-// 23    59   Ride Cymbal 2        Cymbal     -
-// 24    60   Hi Bongo             Perc       -
-// 25    61   Low Bongo            Perc       -
-// 26    62   Mute Hi Conga        Perc       -
-// 27    63   Open Hi Conga        Perc       -
-// 28    64   Low Conga            Perc       -
-// 29    65   High Timbale         Perc       -
-// 30    66   Low Timbale          Perc       -
-// 31    67   High Agogo           Perc       -
+// Pad  MIDI  GM Name              Template   Size   Recipe
+//  0    36   Bass Drum 1          Kick       -      -
+//  1    37   Side Stick           Perc       -      -
+//  2    38   Acoustic Snare       Snare      -      -
+//  3    39   Hand Clap            Clap       -      -
+//  4    40   Electric Snare       Snare      -      smaller, tighter, brighter wires
+//  5    41   Low Floor Tom        Tom        0.8    tom pass
+//  6    42   Closed Hi-Hat        Hat        -      -  (choke 1)
+//  7    43   High Floor Tom       Tom        0.7    tom pass
+//  8    44   Pedal Hi-Hat         Hat        -      darker, quieter, faster  (choke 1)
+//  9    45   Low Tom              Tom        0.6    tom pass
+// 10    46   Open Hi-Hat          Hat        -      long sizzle  (choke 1)
+// 11    47   Low-Mid Tom          Tom        0.5    tom pass
+// 12    48   Hi-Mid Tom           Tom        0.45   tom pass
+// 13    49   Crash Cymbal 1       Cymbal     -      -
+// 14    50   High Tom             Tom        0.4    tom pass
+// 15    51   Ride Cymbal 1        Cymbal     -      Impulse ping, darker wash
+// 16    52   Chinese Cymbal       Cymbal     -      larger, stretched
+// 17    53   Ride Bell            Cymbal     -      Bell body, Impulse
+// 18    54   Tambourine           Perc       -      NoiseBurst / NoiseBody
+// 19    55   Splash Cymbal        Cymbal     -      small, short
+// 20    56   Cowbell              Perc       -      Bell body, Impulse
+// 21    57   Crash Cymbal 2       Cymbal     -      larger, darker
+// 22    58   Vibraslap            Perc       -      NoiseBody rattle
+// 23    59   Ride Cymbal 2        Cymbal     -      larger ride
+// 24    60   Hi Bongo             Perc       -      Membrane, Impulse
+// 25    61   Low Bongo            Perc       -      Membrane, Impulse
+// 26    62   Mute Hi Conga        Perc       -      Membrane, muted
+// 27    63   Open Hi Conga        Perc       -      Membrane
+// 28    64   Low Conga            Perc       -      Membrane
+// 29    65   High Timbale         Perc       -      Membrane, Impulse
+// 30    66   Low Timbale          Perc       -      Membrane, Impulse
+// 31    67   High Agogo           Perc       -      Bell body
 // ---------------------------------------------------------------------------
 inline void apply(std::array<PadConfig, kNumPads>& pads)
 {
@@ -489,8 +573,81 @@ inline void apply(std::array<PadConfig, kNumPads>& pads)
         {.tmpl = DrumTemplate::Perc,   .sizeOverride = -1.0f },  // 31: MIDI 67 High Agogo
     };
 
+    // --- Per-GM-pad recipes (fix plan T5.8, MB-062 / MB-086) ---------------
+    // Only the fields where a pad differs from its template. Pads 0, 1, 2, 6
+    // and 13 and the toms play their templates (test_default_kit.cpp pins
+    // them); every other pad of a shared template gets its own voice here.
+    constexpr int kImpulse    = static_cast<int>(ExciterType::Impulse);
+    constexpr int kNoiseBurst = static_cast<int>(ExciterType::NoiseBurst);
+    constexpr int kMembrane   = static_cast<int>(BodyModelType::Membrane);
+    constexpr int kBell       = static_cast<int>(BodyModelType::Bell);
+    constexpr int kNoiseBody  = static_cast<int>(BodyModelType::NoiseBody);
+    static constexpr PadRecipe kRecipes[kNumPads] = {
+        {},  //  0: MIDI 36 Bass Drum 1 (template)
+        {},  //  1: MIDI 37 Side Stick (template)
+        {},  //  2: MIDI 38 Acoustic Snare (template)
+        {},  //  3: MIDI 39 Hand Clap (template)
+        // 4: MIDI 40 Electric Snare -- smaller, tighter, brighter wires.
+        {.size = 0.35f, .decay = 0.10f, .noiseLayerCutoff = 0.88f, .noiseLayerColor = 0.85f,
+         .clickLayerBrightness = 0.85f},
+        {},  //  5: MIDI 41 Low Floor Tom (tom pass)
+        {},  //  6: MIDI 42 Closed Hi-Hat (template)
+        {},  //  7: MIDI 43 High Floor Tom (tom pass)
+        // 8: MIDI 44 Pedal Hi-Hat -- a quieter, darker foot "chick"; b1 6.2 s^-1
+        // against the closed hat's derived 2.8 s^-1, so its body stops faster.
+        {.level = 0.65f, .noiseLayerCutoff = 0.68f, .noiseLayerDecay = 0.08f,
+         .noiseLayerColor = 0.75f, .clickLayerBrightness = 0.5f, .b1 = 0.12f},
+        {},  //  9: MIDI 45 Low Tom (tom pass)
+        // 10: MIDI 46 Open Hi-Hat -- the long sizzle: b1 0.80 s^-1 (closed: the
+        // derived 2.8 s^-1; Decay 0.9 alone would derive 0.45 s^-1, a 15 s ring
+        // at the cloud's low modes that outlasts the 5 s silence bar of
+        // test_kit_switch_infinite_ring.cpp); b3 3e-7 s lets the mid modes shimmer.
+        {.decay = 0.9f, .level = 0.9f, .noiseLayerDecay = 0.9f, .b1 = 0.012f, .b3 = 0.0003f},
+        {},  // 11: MIDI 47 Low-Mid Tom (tom pass)
+        {},  // 12: MIDI 48 Hi-Mid Tom (tom pass)
+        {},  // 13: MIDI 49 Crash Cymbal 1 (template)
+        {},  // 14: MIDI 50 High Tom (tom pass)
+        // 15: MIDI 51 Ride Cymbal 1 -- stick ping, little bloom, a darker wash and
+        // a longer low ring than the crash (b1 0.80 s^-1 against 1.20 s^-1).
+        {.exciter = kImpulse, .size = 0.22f, .nonlinearCoupling = 0.10f, .noiseLayerCutoff = 0.72f,
+         .noiseLayerColor = 0.70f, .noiseLayerGain = 1.5f, .b1 = 0.012f},
+        // 16: MIDI 52 Chinese Cymbal -- larger, trashier stretch.
+        {.size = 0.38f, .modeStretch = 0.75f, .noiseLayerColor = 0.70f},
+        // 17: MIDI 53 Ride Bell -- a bell body struck with a stick.
+        {.exciter = kImpulse, .body = kBell, .material = 0.9f, .size = 0.25f},
+        // 18: MIDI 54 Tambourine -- jingles: a noise-body shake.
+        {.exciter = kNoiseBurst, .body = kNoiseBody, .material = 0.9f, .size = 0.12f,
+         .noiseLayerMix = 0.8f, .noiseLayerCutoff = 0.85f},
+        // 19: MIDI 55 Splash Cymbal -- small and short.
+        {.size = 0.18f, .decay = 0.45f, .noiseLayerDecay = 0.70f},
+        // 20: MIDI 56 Cowbell.
+        {.exciter = kImpulse, .body = kBell, .material = 0.8f, .size = 0.35f, .decay = 0.25f},
+        // 21: MIDI 57 Crash Cymbal 2 -- larger and darker than crash 1.
+        {.size = 0.40f, .noiseLayerCutoff = 0.76f},
+        // 22: MIDI 58 Vibraslap -- a rattling noise body.
+        {.body = kNoiseBody, .nonlinearCoupling = 0.3f, .noiseLayerDecay = 0.6f},
+        // 23: MIDI 59 Ride Cymbal 2 -- a larger ride.
+        {.exciter = kImpulse, .size = 0.26f, .nonlinearCoupling = 0.10f, .noiseLayerCutoff = 0.66f,
+         .noiseLayerColor = 0.60f, .noiseLayerGain = 1.5f, .b1 = 0.012f},
+        // 24 / 25: MIDI 60 / 61 Bongos -- small heads struck by hand.
+        {.exciter = kImpulse, .body = kMembrane, .size = 0.30f, .strikePosition = 0.6f},
+        {.exciter = kImpulse, .body = kMembrane, .size = 0.36f, .strikePosition = 0.6f},
+        // 26 / 27 / 28: MIDI 62 / 63 / 64 Congas -- muted, open, low.
+        {.body = kMembrane, .size = 0.45f, .decay = 0.12f},
+        {.body = kMembrane, .size = 0.42f, .decay = 0.40f},
+        {.body = kMembrane, .size = 0.52f, .decay = 0.45f},
+        // 29 / 30: MIDI 65 / 66 Timbales -- bright shallow metal-shell heads struck
+        // with a stick.
+        {.exciter = kImpulse, .body = kMembrane, .material = 0.75f, .size = 0.33f,
+         .clickLayerMix = 0.8f},
+        {.exciter = kImpulse, .body = kMembrane, .material = 0.75f, .size = 0.40f,
+         .clickLayerMix = 0.8f},
+        // 31: MIDI 67 High Agogo.
+        {.body = kBell, .size = 0.28f},
+    };
+
     for (int i = 0; i < kNumPads; ++i) {
-        applyTemplate(pads[i], kSpecs[i].tmpl, kSpecs[i].sizeOverride);
+        applyTemplate(pads[i], kSpecs[i].tmpl, kSpecs[i].sizeOverride, &kRecipes[i]);
     }
 
     // --- Tom depth pass (fixes thin/toy toms) ---------------------------------

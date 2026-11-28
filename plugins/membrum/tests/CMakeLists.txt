@@ -119,6 +119,8 @@ add_executable(membrum_tests
     unit/processor/test_filter_slot_history.cpp
     unit/vst/test_bus_activation.cpp
     unit/processor/test_default_kit.cpp
+    # Fix plan T5.8 (MB-062 / MB-086): the default kit's 32 pads are 32 voices
+    unit/processor/test_default_kit_distinct.cpp
     unit/processor/test_tom_body_depth.cpp
     unit/preset/test_pad_preset.cpp
 
