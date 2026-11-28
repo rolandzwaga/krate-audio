@@ -20,6 +20,9 @@
 // doc / spec / workflow text file, or a C/C++ file whose diff changes only comments, blank lines, static_asserts and
 // #include lines. "# gate-all-ok" does NOT pass this rule; only the user can, by starting Claude Code with
 // KRATE_ALLOW_HEAVY_TESTS=1 in its environment.
+// THIRD RULE, same override: when the change set changes no production line (only files under a tests/ or test/
+// directory, plus docs), a whole-suite run (--scope all, run-close-lanes.js, unselected ctest) is blocked: the
+// default --scope affected already covers every changed test TU, and an untouched case cannot change its verdict.
 // WHY: T6.7 (Membrum audit, comments and two static_asserts) ran the full membrum gate with [long] for 40+ minutes
 // (2026-11-28); the workflow line carried its own gate-all-ok reason, so the first rule let it through. The user
 // asked for a mechanical check.
@@ -145,18 +148,29 @@ function changeSet(repo, base) {
         range = ['HEAD^1', 'HEAD'];
         files = git(repo, ['diff', '--name-only', ...range]).split('\n').filter(Boolean);
     }
-    if (files.length === 0) return { exec: true, files, reason: 'no change set found' };
+    if (files.length === 0) return { exec: true, prod: true, files, reason: 'no change set found' };
+    let exec = false;
     for (const f of files) {
         if (DOC_DIR.test(f) || DOC_FILE.test(f) || DOC_EXT.test(f)) continue;
-        if (CXX_EXT.test(f) && !untracked.includes(f)) {
-            if (cxxDiffIsExecutable(git(repo, ['diff', '-U0', '--no-ext-diff', '--no-textconv', ...range, '--', f]))) {
-                return { exec: true, files, reason: `${f} changes an executable line` };
-            }
-            continue;
-        }
-        return { exec: true, files, reason: `${f} is not a doc or comment-only change` };
+        if (CXX_EXT.test(f) && !untracked.includes(f)
+            && !cxxDiffIsExecutable(git(repo, ['diff', '-U0', '--no-ext-diff', '--no-textconv', ...range, '--', f]))) continue;
+        exec = true;
+        if (!TEST_PATH.test(f)) return { exec: true, prod: true, files, reason: `${f} changes production` };
     }
-    return { exec: false, files, reason: 'no executable line changed' };
+    return { exec, prod: false, files, reason: exec ? 'only test files changed' : 'no executable line changed' };
+}
+
+// A test-side file: anything under a tests/ or test/ directory (test TUs, their CMakeLists, test helpers).
+const TEST_PATH = /(^|\/)tests?\//;
+
+// A run that covers whole suites (not only the cases the change reaches), or null.
+function wholeSuiteRun(line) {
+    if (typeof line !== 'string') return null;
+    if (/run-(?:gate|cpu-tests)\.js\b.*--scope[\s=]+all\b/.test(line)) return 'a --scope all run (whole suites)';
+    if (/\bnode\s+\S*run-close-lanes\.js\b(?!.*--dry-run)/.test(line)) return 'run-close-lanes.js (whole suites)';
+    if (/(^|[\s"'`/\\])ctest(?:\.exe)?["']?\s+-/.test(line) && !/\s(-R|--tests-regex|-L|--label-regex|-N|--show-only)\b/.test(line))
+        return 'ctest without a test selection';
+    return null;
 }
 
 function toWinPath(p) {
@@ -200,11 +214,21 @@ function blocksNoExec(cmd, cwd) {
     } catch {
         return null; // unknown --base ref: fail open
     }
-    if (cs.exec) return null;
-    return { heavy, repo, files: cs.files };
+    if (!cs.exec) return { heavy, repo, files: cs.files, testOnly: false };
+    if (cs.prod) return null;
+    let whole = null;
+    for (const line of cmd.split(/\r?\n/)) { whole = wholeSuiteRun(line); if (whole) break; }
+    return whole ? { heavy: whole, repo, files: cs.files, testOnly: true } : null;
 }
 
-const MESSAGE_NOEXEC = (b) => `BLOCKED by tools/hooks/guard-test-scope.js: ${b.heavy}, but the change set in ${b.repo}
+const MESSAGE_TESTONLY = (b) => `BLOCKED by tools/hooks/guard-test-scope.js: ${b.heavy}, but the change set in ${b.repo}
+changes no production line (only test files, docs, specs or workflow text):
+  ${b.files.slice(0, 12).join('\n  ')}${b.files.length > 12 ? `\n  ... ${b.files.length - 12} more` : ''}
+An untouched case cannot change its verdict. Run the changed cases: node tools/run-gate.js --share 2 --filter '...' <exe>
+(--scope affected, the default, covers every changed test TU, including its [long] cases if the filter keeps them).
+"# gate-all-ok" does not pass this rule. Only the user can, by starting Claude Code with KRATE_ALLOW_HEAVY_TESTS=1.`;
+
+const MESSAGE_NOEXEC = (b) => b.testOnly ? MESSAGE_TESTONLY(b) : `BLOCKED by tools/hooks/guard-test-scope.js: ${b.heavy}, but the change set in ${b.repo}
 has no executable line (only comments, static_asserts, #includes, docs, specs or workflow text):
   ${b.files.slice(0, 12).join('\n  ')}${b.files.length > 12 ? `\n  ... ${b.files.length - 12} more` : ''}
 No test verdict can move. A C++ comment change gets a build and at most the scoped gate with ~[long]
@@ -248,7 +272,15 @@ function selfTestNoExec() {
     for (const t of nonExec) if (cxxDiffIsExecutable(t)) { failed++; console.log(`FAIL (comment-only seen as executable):\n${t}`); }
     for (const t of exec) if (!cxxDiffIsExecutable(t)) { failed++; console.log(`FAIL (executable seen as comment-only):\n${t}`); }
     if (toWinPath('/f/projects/iterum-laneb') !== 'F:/projects/iterum-laneb') { failed++; console.log('FAIL toWinPath'); }
-    const n = heavy.length + light.length + nonExec.length + exec.length + 1;
+    const whole = [heavy[0], heavy[5], 'ctest --test-dir build -C Release -j 30', 'node tools/run-cpu-tests.js --scope all membrum_tests'];
+    const notWhole = [heavy[1], heavy[2], heavy[4], light[0], light[2]];
+    for (const c of whole) if (!wholeSuiteRun(c)) { failed++; console.log(`FAIL (whole-suite not seen): ${c}`); }
+    for (const c of notWhole) if (wholeSuiteRun(c)) { failed++; console.log(`FAIL (scoped seen as whole-suite): ${c}`); }
+    const testPaths = ['plugins/membrum/tests/unit/docs/test_docs_match_engine.cpp', 'plugins/membrum/tests/CMakeLists.txt', 'dsp/tests/unit/core/x.cpp', 'tools/site/tests/gen-site.test.js'];
+    const prodPaths = ['plugins/membrum/src/dsp/drum_voice.h', 'tools/membrum_preset_generator.cpp', 'plugins/membrum/CMakeLists.txt', 'dsp/include/krate/dsp/core/db_utils.h'];
+    for (const p of testPaths) if (!TEST_PATH.test(p)) { failed++; console.log(`FAIL (test path not seen): ${p}`); }
+    for (const p of prodPaths) if (TEST_PATH.test(p)) { failed++; console.log(`FAIL (production path seen as test): ${p}`); }
+    const n = heavy.length + light.length + nonExec.length + exec.length + 1 + whole.length + notWhole.length + testPaths.length + prodPaths.length;
     console.log(failed ? `guard-test-scope no-exec self-test: ${failed} FAILED` : `guard-test-scope no-exec self-test: ${n} cases OK`);
     return failed;
 }
@@ -308,4 +340,4 @@ if (require.main === module) {
     if (process.stdin.isTTY) process.exit(0);
 }
 
-module.exports = { blocks, violation, heavyRun, cxxDiffIsExecutable, changeSet, blocksNoExec };
+module.exports = { blocks, violation, heavyRun, wholeSuiteRun, cxxDiffIsExecutable, changeSet, blocksNoExec };
