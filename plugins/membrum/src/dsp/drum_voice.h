@@ -3,19 +3,34 @@
 // ==============================================================================
 // DrumVoice -- Phase 2 refactored single drum voice
 // ==============================================================================
-// Signal path:
-//   ExciterBank -> BodyBank -> ToneShaper -> UnnaturalZone::NonlinearCoupling
-//   -> amp envelope -> level
+// Signal path (the chain processBlockFast runs; processBlockSlow runs the same
+// chain per sample):
+//   exciter + click layer (the click layer's output x ClickLayer::
+//   standaloneGain() (kStandaloneOutputGain x brightness gain): half amplitude
+//   (clickDriveGain_) into the excitation, full amplitude into the output
+//   sum) -> BodyBank -> optional secondary shell bank (feedforward,
+//   mixed in additively) -> + noise layer (standaloneGain() x noiseLayerGain_
+//   x wireGainMod_) + click layer (direct) -> ModeInject -> NonlinearCoupling
+//   -> ToneShaper (Drive -> Wavefolder -> DCBlocker -> SVF with the filter
+//   envelope) -> x amp envelope x level -> Krate::DSP::hardClip.
+//   NonlinearCoupling runs BEFORE the ToneShaper.
+// There are three renderers: processBlockFast (every exciter but Feedback),
+// processBlockSlow (the Feedback exciter, which needs the body's output per
+// sample, and a held Friction bow's held stage, T6.11) and
+// processBlockHeldBow, which renders a held bow's open-loop strike on the
+// fast path and its held stage on the slow path.
 //
 // Phase 2.A default configuration (Impulse + Membrane + bypassed tone shaper +
 // bypassed unnatural zone) is bit-identical to Phase 1's inline
 // ImpactExciter + ModalResonatorBank path (FR-007, FR-031, FR-095).
 //
-// Phase 7 adds the Tone Shaper chain (Drive -> Wavefolder -> DCBlocker -> SVF)
-// and the control-plane Pitch Envelope, which runs BEFORE the body on a fixed
-// 32-sample voice-time grid (T1.11, kControlGridSamples) and feeds the current
-// pitch Hz to the body's fundamental-frequency update
-// path (ModalResonatorBank::retuneModes or WaveguideString::setFrequency).
+// Phase 7 adds the Tone Shaper chain and the control-plane Pitch Envelope.
+// The pitch envelope, tension, Material Morph and the wire follower are
+// refreshed on a fixed voice-time grid of controlGridSamples() samples
+// (kControlGridSamples = 32 at 48 kHz, scaled with the sample rate; T1.11),
+// independent of the host block size; each grid point retunes the body's
+// fundamental (ModalResonatorBank::retuneModes or WaveguideString::
+// setFrequency) with the current pitch Hz.
 // Chain order is per research.md §8 (Buchla west-coast flow).
 // ==============================================================================
 
@@ -895,13 +910,21 @@ public:
         const float initialPitchHz = toneShaper_.processPitchEnvelope();
 
         // Phase 11 (spec 145): configure the modal bank's output stage. Every
-        // exciter, FeedbackExciter included since T1.16 (MB-017), gets the
-        // field-standard transparent path -- strike normalisation, no soft
-        // clip -- so per-mode damping modulation (Material,
-        // decay, body-damping b1/b3) propagates audibly. See research
-        // citations: Faust physmodels.lib :> /(nModes); STK Modal (no clip);
-        // Bilbao NSS Chapter 5; Aramaki & Kronland-Martinet on material-as-
-        // damping; AAS Chromaphone Material/Tone split.
+        // exciter, FeedbackExciter included since T1.16 (MB-017), gets
+        // per-configuration strike normalisation and no soft clip, so
+        // per-mode damping modulation (Material, decay, body-damping b1/b3)
+        // propagates audibly. The String body sets its own output gain from
+        // a measured strike (probeStringStrikePeak); the shared bank's gain
+        // and clip never reach its audio path. Every other body gets
+        // measuredStrikeOutputGain: kBodyHeadroom over the measured peak of
+        // a canonical strike, cached on the mapper inputs. This measured-peak
+        // normalisation is a project design decision (N-1 in
+        // plugins/membrum/AUDIT-signal-path-2026-06-07.md). The references it
+        // is often compared with do NOT do it: STK Modal.cpp keeps
+        // masterGain_ = 1.0 with per-mode setGain, Faust physmodels.lib mode
+        // banks end in a fixed `:> /(nModes)`, and J.O. Smith's PASP "Modal
+        // Expansion" fits per-mode gains with no global renormalisation.
+        // The voice's final bound is Krate::DSP::hardClip, not a soft clip.
         // Configure the body for this note (applies deferred body-model swap).
         // For Membrane: we pass the baseline pitchHz — the mapper currently
         // ignores this and derives f0 from size_ (unchanged Phase 1 behavior).
@@ -2419,11 +2442,6 @@ public:
     }
 
 private:
-    /// Recompute body mapping without clearing filter state (Phase 1 behavior).
-    ///
-    /// Only Membrane supports mid-note parameter updates in Phase 2; other bodies
-    /// recompute via setModes on noteOn only — live-update path is deferred to a
-    /// future phase.
     // Probe window (MB-263): render at least `minSec`; then stop once no new
     // maximum has appeared for 10 ms, and at the latest after 100 ms. A slow
     // ring-up (Mallet / Plate and Mallet / Bell peak at 40-48 ms) keeps setting
@@ -2496,10 +2514,11 @@ private:
     // actual excitation does for phase-random / HF-tilted exciters (NoiseBurst
     // above all), so kBodyHeadroom / probePeak came out too small and the body
     // shipped several dB below its budget -- the core "snare sounds like a
-    // hi-hat" cause. Here we drive the bank with a local copy of the configured
-    // exciter at a canonical hard strike (velocity 1.0) plus the click layer's
+    // hi-hat" cause. Here we drive the bank with the configured exciter at a
+    // canonical hard strike (velocity 1.0) plus the click layer's
     // half-amplitude excitation contribution, exactly as process() feeds the
-    // body. Local instances leave the live exciter/click untouched.
+    // body. The live exciter and click layer are re-triggered for the strike
+    // and re-triggered again for the audible note.
     //
     // RT-safe / allocation-free: this reuses the voice's LIVE exciter and click
     // layer (already prepared in DrumVoice::prepare) rather than constructing

@@ -171,8 +171,8 @@ void VoicePool::noteOn(std::uint8_t midiNote, float velocity) noexcept
         return;
 
     // FR-171: note-on sequence = (choke) -> (steal) -> allocator -> DrumVoice.
-    // Step 1: choke group iteration. Phase 3.3 fills this in; Phase 3.1 is a
-    // no-op stub so the code path compiles.
+    // Step 1: choke group iteration (processChokeGroups fast-releases every
+    // Active or releasing voice in the new note's choke group).
     processChokeGroups(midiNote);
 
     // Step 2: Quietest pre-steal (Clarification Q3 / FR-122). Only when the
@@ -937,8 +937,10 @@ int VoicePool::applyFastRelease(int slot,
         return 0;
 
     // FR-124 / FR-125 / FR-164 / Q2 / Q5 / T3.2.5: per-sample exponential
-    // decay. The 5 ms time constant is encoded in `fastReleaseK_`, computed
-    // once during `prepare()` as exp(-1 / (0.005 * sampleRate)).
+    // decay. The 5 ms (kFastReleaseSecs) is the total time to the 1e-6 floor,
+    // encoded in `fastReleaseK_`, computed once during `prepare()` as
+    // exp(-kFastReleaseLnFloor / (kFastReleaseSecs * sampleRate)); the time
+    // constant is tau = 5 ms / ln(1e6) = 362 us.
     //
     // The mandatory 1e-6 denormal floor is UNCONDITIONAL regardless of
     // FTZ/DAZ: when the running gain drops below `kFastReleaseFloor`, we

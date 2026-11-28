@@ -88,9 +88,9 @@ public:
     Steinberg::tresult PLUGIN_API connect(Steinberg::Vst::IConnectionPoint* other) override;
     Steinberg::tresult PLUGIN_API disconnect(Steinberg::Vst::IConnectionPoint* other) override;
 
-    // T068 (Spec 141, retry): handle "CouplingMatrixEdit" and
-    // "CouplingMatrixSnapshotRequest" messages from the controller. Replies
-    // to snapshot requests with "CouplingMatrixSnapshot".
+    // Handles the controller's IMessages: "AuditionPad", "AuditionPadOff",
+    // "LoadPresetState" and "LoadPadPreset" (processor.cpp). Any other ID goes
+    // to AudioEffect::notify.
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     // Test-only accessors (Phase 4)
@@ -218,7 +218,9 @@ private:
 
     /// Phase 6 (US4): recompute the coupling matrix passing the current
     /// per-pad couplingAmount values so they are baked into effectiveGain
-    /// (FR-014, FR-023). Called whenever a Tier 1 knob, pad category, or
+    /// (FR-014, FR-023); the audio path reads it through
+    /// couplingMatrix_.effectiveGainArray() (the coupling return, T4.1).
+    /// Called whenever a Tier 1 knob, pad category, or
     /// per-pad coupling amount changes. T4.1: the matrix routes the coupling
     /// receivers, so every receiver is marked for re-configuration.
     void recomputeCouplingMatrix() noexcept;
@@ -295,8 +297,13 @@ private:
     // ---- Phase 4: bus activation tracking ----
     std::array<bool, kMaxOutputBuses> busActive_ = {true};  // bus 0 always active
 
-    // ---- Phase 4: selected pad index (for state only, not used in audio) ----
-    // Written by processParameterChanges (audio thread), read by getState.
+    // ---- Phase 4: selected pad index ----
+    // Saved in the kit blob (KitSnapshot::selectedPadIndex). The audio path
+    // does not read it: the per-pad dispatch addresses a pad by its own
+    // parameter IDs, and the global proxies are not routed through it.
+    // Written by processParameterChanges (kSelectedPadId) and installKit;
+    // read by getState and notify("LoadPresetState"), which keeps it across a
+    // kit-preset load. The atomic makes those cross-thread accesses safe.
     std::atomic<int> selectedPadIndex_{0};
 
     // ---- Preset-load hand-off (MB-001) ----

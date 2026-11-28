@@ -7134,6 +7134,11 @@ Build targets `Membrum` and `membrum_tests` (headers under `plugins/membrum/src/
 - Zero warnings; `GATE GREEN`. No rendered sample and no state byte can move, since no executable line changed.
 - Every row above was checked against the code at execution time; rows another task had already fixed are named in the commit message with that task's id.
 
+**Done (2026-11-28, lane B, run wf_2ee00653-fd0, stopped by the user during its unneeded full [long] gate; finished by hand on d68d4e4c).**
+- Step 1 grep: 23 hits at HEAD (drum_voice.h 3, plugin_ids.h 6, voice_pool.h 5, voice_pool.cpp 2, processor.h 2, state_codec.h 2, processor.cpp 1, state_codec.cpp 1, friction_exciter.h 1); after: `kBodyModelId` (correct, 6 bodies) and `friction_exciter.h:406` "one sample late" (correct there: the held friction loop closes one sample behind, T6.11; the run's rewording of it was reverted as out of scope).
+- Non-comment diff: the two `static_assert`s (last active per-pad ID 5037 with `kPadActiveParamCountV16`; pad preset blob 516 bytes) and the `#include <tuple>` the second needs; the enum lines in `plugin_ids.h` change only their trailing comments.
+- Build: `membrum_tests` 0 warnings; scoped gate the same 16 freeze-routed reds (796 cases). No executable line changed, so no full gate, no [long], no pluginval.
+
 ### T6.8 — MANUAL.md describes the engine that ships, including what an aux bus carries
 
 **Findings:** MB-121 (low, CONFIRMED), MB-060 (low, CONFIRMED).

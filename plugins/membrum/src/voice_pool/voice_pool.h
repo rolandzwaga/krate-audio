@@ -39,9 +39,6 @@
 // the shadow footprint stays bounded at `kMaxVoices` entries. The ~8.4 MiB heap peak is accepted
 // as the memory cost; see `plan.md §Complexity Tracking` for the rationale.
 //
-// Phase 3.0: scaffolding only -- all methods are stubs. Real bodies land in
-// Phases 3.1 (allocator integration) and 3.2 (fast-release ramp).
-//
 // FR references:
 //   FR-110, FR-111, FR-112, FR-114, FR-115, FR-116, FR-117, FR-120..125,
 //   FR-127, FR-128, FR-130, FR-132..136, FR-138, FR-150..153, FR-163..165,
@@ -216,14 +213,10 @@ public:
     }
 
     // ------------------------------------------------------------------
-    // Direct-forward helpers for Phase 2 param changes that live inside the
-    // DrumVoice sub-components (ToneShaper / UnnaturalZone / MaterialMorph).
-    // Phase 3.1 keeps parameter behaviour bit-identical to Phase 2 by
-    // broadcasting parameter changes to every main slot -- tests at
-    // maxPolyphony=1 (FR-187) require this so only slot 0 is touched, and
-    // at higher polyphony every sounding voice sees the same edit. Since
-    // DrumVoice state is already written on the audio thread from the
-    // Processor's atomics, the broadcast is allocation-free.
+    // Test-only direct access to every main slot: `fn` runs once per main
+    // voice (tests use it to inspect voices). The production path does not
+    // use it: a write made through it is overwritten at the next noteOn by
+    // applyPadConfigToSlot.
     // ------------------------------------------------------------------
     template <typename Fn>
     // Called once per voice, so fn is not forwarded: forwarding could move from it after the first call.
@@ -250,7 +243,7 @@ public:
     [[nodiscard]] const VoiceMeta& releasingMeta(int slot) const noexcept;
 
     // ------------------------------------------------------------------
-    // Query helpers (Phase 3.0 stubs)
+    // Query helpers
     // ------------------------------------------------------------------
 
     [[nodiscard]] int  maxPolyphony() const noexcept { return maxPolyphony_; }
@@ -336,9 +329,8 @@ private:
                                        float* scratch,
                                        int numSamples) noexcept;
 
-    /// Phase 3.3 hook — iterates active + releasing slots on note-on and
-    /// fast-releases any voice sharing the choke group of `newNote`. Phase
-    /// 3.1 stub is a no-op; Phase 3.3 fills in the body.
+    /// Iterates active + releasing slots on note-on and fast-releases any
+    /// voice sharing the choke group of `newNote` (group 0 = no choke).
     void processChokeGroups(std::uint8_t newNote) noexcept;
 
     /// Apply pad N's configuration to a voice slot at noteOn time.
@@ -419,7 +411,7 @@ private:
 
     int    maxBlockSize_   = 0;
     double sampleRate_     = 44100.0;
-    float  fastReleaseK_   = 0.0f;  // exp(-1 / (tau * sampleRate))
+    float  fastReleaseK_   = 0.0f;  // exp(-kFastReleaseLnFloor / (kFastReleaseSecs * sampleRate))
     float  linearFadeStep_ = 0.0f;  // T2.3: 1 / (kFastReleaseSecs * sampleRate)
 
     int                  maxPolyphony_  = 8;                           // FR-111
@@ -451,8 +443,11 @@ private:
 //       + sizeof(Krate::DSP::VoiceAllocator)
 //       + sizeof(ChokeGroupTable)
 //       + 1 KiB slack for bookkeeping scalars and unique_ptr header fields.
-// Note that the `unique_ptr<std::array<DrumVoice, 32>>` heap block is
-// intentionally included in the 32-slot budget (16 main + 16 shadow = 32).
+// `sizeof(VoicePool)` holds only the `unique_ptr`s to the DrumVoice storage
+// (voiceStoragePtr_, 16 main + 16 shadow) and the other heap blocks, so the
+// 32 * sizeof(DrumVoice) term never constrains anything: the assert bounds
+// the inline members (VoiceMeta arrays, allocator, choke table, padConfigs_)
+// and cannot catch a heap-owning member.
 // ------------------------------------------------------------------
 constexpr std::size_t kVoicePoolSizeLimit =
     32 * sizeof(DrumVoice) + 32 * sizeof(VoiceMeta)

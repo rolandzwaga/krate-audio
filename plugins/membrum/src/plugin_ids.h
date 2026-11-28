@@ -87,7 +87,7 @@ enum ParameterIds : Steinberg::Vst::ParamID
     // ====== Phase 2 ======
 
     // 200-209: Exciter + Body selectors and secondary exciter params
-    kExciterTypeId               = 200,  // StringListParameter, 6 choices
+    kExciterTypeId               = 200,  // StringListParameter, 7 choices (Impulse .. Clap)
     kBodyModelId                 = 201,  // StringListParameter, 6 choices
     kExciterFMRatioId            = 202,  // FM Impulse carrier:mod ratio (1.0..4.0, default 1.4)
     kExciterFeedbackAmountId     = 203,  // Feedback exciter drive amount (0..1)
@@ -104,7 +104,7 @@ enum ParameterIds : Steinberg::Vst::ParamID
     kToneShaperPitchEnvStartId    = 216,  // 20..2000 Hz, default 160
     kToneShaperPitchEnvEndId      = 217,  // 20..2000 Hz, default 50
     kToneShaperPitchEnvTimeId     = 218,  // 0..500 ms, default 0 (disabled)
-    kToneShaperPitchEnvCurveId    = 219,  // StringListParameter: Exp/Lin
+    kToneShaperPitchEnvCurveId    = 219,  // continuous RangeParameter 0..1: 0.5 = linear, 0 = fast initial drop, 1 = slow start; default 0 (PadConfig)
 
     // 220-229: Tone Shaper filter envelope sub-parameters
     kToneShaperFilterEnvAttackId  = 220,
@@ -140,16 +140,16 @@ enum ParameterIds : Steinberg::Vst::ParamID
     // ====== Phase 5 ======
 
     // 270-279: Cross-Pad Coupling (Sympathetic Resonance)
-    kGlobalCouplingId             = 270,  // RangeParameter [0.0, 1.0], default 0.0
-    kSnareBuzzId                  = 271,  // RangeParameter [0.0, 1.0], default 0.0
-    kTomResonanceId               = 272,  // RangeParameter [0.0, 1.0], default 0.0
+    kGlobalCouplingId             = 270,  // RangeParameter 0..100 %, default 0
+    kSnareBuzzId                  = 271,  // RangeParameter 0..100 %, default 0
+    kTomResonanceId               = 272,  // RangeParameter 0..100 %, default 0
     kCouplingDelayId              = 273,  // RangeParameter [0.5, 2.0] ms, default 1.0
 
     // ====== Phase 6 ======
 
     // 280: Session-scoped UI parameter (NOT persisted in processor state;
     // persisted in kit preset via codec hasSession flag).
-    kUiModeId                     = 280,  // StringListParameter {Acoustic, Extended}
+    kUiModeId                     = 280,  // StringListParameter {Simple, Advanced}
 
     // FR-065 (spec 141, Phase 8): Output Bus selector for the Selected-Pad Panel.
     // Acts as a Phase 4 selected-pad proxy -- forwarding writes to
@@ -271,9 +271,14 @@ static_assert(kMorphCurveId < kMaxPolyphonyId,
 // Phase 4: Per-Pad Parameter Layout
 // ==============================================================================
 // Per-pad parameters live at kPadBaseId + padIndex * kPadParamStride + offset.
-// Pad 0: 1000-1063, Pad 1: 1064-1127, ..., Pad 31: 2984-3047.
-// Offsets 0-35 are active (kPadActiveParamCount); 36-63 reserved for Phase 5+.
+// Stride 128: pad 0 = 1000-1127, pad 1 = 1128-1255, ..., pad 31 = 4968-5095.
+// Offsets 0-69 are active (kPadActiveParamCountV16 = 70), 70-127 reserved.
+// Released v0.9.x / v0.10.x used a 64-wide stride, so their per-pad automation
+// IDs differ from these.
 // ==============================================================================
+
+static_assert(kPadBaseId + (kNumPads - 1) * kPadParamStride + kPadActiveParamCountV16 - 1 == 5037,
+              "last active per-pad ID stated above");
 
 // Phase 4 per-pad constants (kPadBaseId, kPadParamStride, kNumPads,
 // kMaxOutputBuses, PadConfig, PadParamOffset, helper functions) are

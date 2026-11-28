@@ -3,8 +3,11 @@
 // ==============================================================================
 // Per-pad parameter dispatch: parameter IDs in the per-pad range
 // [kPadBaseId, kPadBaseId + kNumPads * kPadParamStride) are dispatched to
-// VoicePool::setPadConfigField / setPadConfigSelector. Global proxy IDs
-// (100-252) are no-ops in the processor (controller-only proxies).
+// VoicePool::setPadConfigField / setPadConfigSelector. The selected-pad proxy
+// IDs (100-252, except kSelectedPadId) are controller-only binding targets
+// that processParameterChanges does not handle (the controller sends a
+// gesture on the selected pad's per-pad ID instead). kSelectedPadId sets
+// selectedPadIndex_.
 // ==============================================================================
 
 #include "processor.h"

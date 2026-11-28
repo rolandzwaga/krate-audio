@@ -330,16 +330,12 @@ PadPresetSnapshot toPadPresetSnapshot(const PadConfig& cfg) noexcept
     PadPresetSnapshot snap;
     snap.exciterType = cfg.exciterType;
     snap.bodyModel   = cfg.bodyModel;
-    // Reuse the first 51 sound slots from PadSnapshot. The Phase 8F
-    // enable-toggle slot at index 51 is intentionally excluded -- per-pad
-    // presets carry sound character only, never the kit-level enabled
-    // flag, so loading a preset onto a pad never silently flips its
-    // enable state.
     const PadSnapshot full = toPadSnapshot(cfg);
-    // PadPresetSnapshot::sound mirrors PadSnapshot::sound exactly (both 61
-    // slots); indices 28-29 (choke/bus float64 mirrors), 51 (kit-level
-    // enabled flag) and 56 (pan -- positioning, not sound character) are
-    // written but ignored on load -- see applyPadPresetSnapshot below.
+    // PadPresetSnapshot::sound mirrors PadSnapshot::sound exactly (all
+    // kSoundSlotCount slots are copied); indices 28-29 (choke/bus float64
+    // mirrors), 51 (kit-level enabled flag) and 56 (pan -- positioning, not
+    // sound character) are written but ignored on load -- see
+    // applyPadPresetSnapshot below.
     std::copy_n(full.sound.begin(), snap.sound.size(), snap.sound.begin());
     return snap;
 }

@@ -4,10 +4,14 @@
 // Membrum state codec -- ONE on-wire format for kit/state save & load.
 //
 // This header is the single source of truth for the Membrum plugin's
-// persisted state layout. Both Processor::getState/setState and the
-// Controller kit/pad preset providers route through the same write/read
-// helpers to eliminate the previous 4-6x duplication of the pad-sound-
-// parameter serialisation block.
+// persisted state layout. Every writer and reader goes through the helpers
+// below, and they differ only in where the snapshot comes from:
+// Processor::getState fills it from the processor's published pad configs,
+// the Controller's kit and pad preset providers from its parameter values
+// (ControllerState::buildSnapshot / buildPadSnapshotFromParams, in
+// controller_state_codec.cpp, plus the paramless mirror). The reads
+// (Processor::setState, Controller::setComponentState and the preset load
+// providers) use readKitBlob / readPadPresetBlob.
 //
 // Current version: 7 (kBlobVersion). PadSnapshot::sound carries 63 slots.
 // Released builds wrote 1 (v0.9.0, v0.9.1; 52 slots), 2 (v0.10.1, v0.10.2;
@@ -27,6 +31,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <tuple>
 #include <vector>
 
 namespace Membrum { class DrumVoice; }
@@ -38,10 +43,11 @@ namespace Membrum::State {
 // runtime Processor / Controller classes.
 // ============================================================================
 
-/// Per-pad snapshot matching the on-wire layout. 44 float64 sound params
-/// cover offsets 2-35, 42-49 and 50-51 from PadConfig (chokeGroup and
-/// outputBus at indices 28-29 are redundantly expressed as float64 -- the
-/// authoritative uint8 values below are the ones applied on load).
+/// Per-pad snapshot matching the on-wire layout. The float64 sound params
+/// (kSoundSlotCount slots, the index map below) are the PadConfig offsets
+/// they name (chokeGroup and outputBus at indices 28-29 are redundantly
+/// expressed as float64 -- the authoritative uint8 values below are the ones
+/// applied on load).
 struct PadSnapshot
 {
     ExciterType   exciterType{};
@@ -93,8 +99,9 @@ struct KitSnapshot
     double                           masterGainNorm{0.5};
 
     // Session-scoped (kit-preset only; NOT written to processor IBStream
-    // state). uiMode: 0=Acoustic, 1=Extended. Kit authors may design for a
-    // specific UI mode, so uiMode persists in the kit preset.
+    // state). uiMode: 0=Simple, 1=Advanced (the kUiModeId labels). Kit
+    // authors may design for a specific UI mode, so uiMode persists in the
+    // kit preset.
     int                              uiMode{0};
 
     // When true on write: uiMode is emitted.
@@ -224,6 +231,11 @@ Steinberg::tresult readKitBlob(Steinberg::IBStream* stream,
 // Total: 516 bytes (12 + 8 x the slot count in older versions). A rejected
 // or short blob leaves `pad` as it was.
 // ============================================================================
+
+static_assert(3 * sizeof(Steinberg::int32)
+                      + std::tuple_size_v<decltype(PadPresetSnapshot::sound)> * sizeof(double)
+                  == 516,
+              "pad preset blob size stated above");
 
 Steinberg::tresult writePadPresetBlob(Steinberg::IBStream* stream,
                                       const PadPresetSnapshot& pad);
