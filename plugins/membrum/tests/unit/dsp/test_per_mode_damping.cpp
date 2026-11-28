@@ -1003,7 +1003,7 @@ TEST_CASE("Phase 8E: Plate pitch glide follows strike energy (MB-235)",
             v->setHitSeed(hitSeed);
         v->noteOn(velocity);
         const Mode0Trace t = traceMode0(*v, 64, 0.6, kSr);
-        auto at = [&t](double ms) {
+        auto at = [&](double ms) {
             const int p = static_cast<int>(std::ceil(ms * 1.0e-3 * kSr));
             for (std::size_t i = 0; i < t.pos.size(); ++i)
                 if (t.pos[i] >= p)
