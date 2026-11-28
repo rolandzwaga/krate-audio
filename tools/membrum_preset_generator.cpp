@@ -1728,23 +1728,34 @@ Kit experimentalKit() {
     pads[4].macroBrightness = 0.85; pads[4].pan = 0.55;
 
     // ---- Metal hats (Bell/NoiseBurst, choke 1) ----
-    pads[6].exciterType = ExciterType::NoiseBurst;
-    pads[6].bodyModel = BodyModelType::Bell;
-    pads[6].material = 0.95; pads[6].size = 0.10; pads[6].decay = 0.08;
-    pads[6].level = 0.70; pads[6].chokeGroup = 1;
-    pads[6].morphEnabled = 1.0; pads[6].morphStart = 0.95; pads[6].morphEnd = 0.30;
-    pads[6].morphDuration = 0.30; pads[6].morphCurve = 0.5;
-    pads[6].modeScatter = 0.45; pads[6].bodyDampingB3 = 0.0;
-    pads[6].noiseLayerMix = 0.55; pads[6].noiseLayerCutoff = 0.90;
-    pads[6].noiseLayerColor = 0.85; // violet
-    pads[6].clickLayerMix = 0.20; pads[6].clickLayerBrightness = 0.92;
-    pads[6].pan = 0.58;
-
-    pads[8] = pads[6];
-    pads[8].decay = 0.04;
-
-    pads[10] = pads[6];
-    pads[10].decay = 0.60; pads[10].noiseLayerDecay = 0.55;
+    // Fix plan T5.7 (MB-186): closed (42), pedal (44) and open (46) are three
+    // hats, each written on its own pad: the body ring (authored b1) and the
+    // noise tail set the length, short and tight on the closed hat, shortest,
+    // darker and quieter on the pedal, long on the open hat.
+    for (const int p : {6, 8, 10}) {
+        pads[p].exciterType = ExciterType::NoiseBurst;
+        pads[p].bodyModel = BodyModelType::Bell;
+        pads[p].material = 0.95; pads[p].size = 0.10; pads[p].chokeGroup = 1;
+        pads[p].morphEnabled = 1.0; pads[p].morphStart = 0.95; pads[p].morphEnd = 0.30;
+        pads[p].morphDuration = 0.30; pads[p].morphCurve = 0.5;
+        pads[p].modeScatter = 0.45; pads[p].bodyDampingB3 = 0.0;
+        pads[p].noiseLayerMix = 0.55;
+        pads[p].noiseLayerColor = 0.85; // violet
+        pads[p].clickLayerMix = 0.20; pads[p].clickLayerBrightness = 0.92;
+        pads[p].pan = 0.58;
+    }
+    // Closed hat.
+    pads[6].decay = 0.08; pads[6].level = 0.70;
+    pads[6].bodyDampingB1 = 0.55;
+    pads[6].noiseLayerCutoff = 0.90; pads[6].noiseLayerDecay = 0.26;
+    // Pedal hat: darker and quieter.
+    pads[8].decay = 0.04; pads[8].level = 0.62;
+    pads[8].bodyDampingB1 = 0.85;
+    pads[8].noiseLayerCutoff = 0.65; pads[8].noiseLayerDecay = 0.08;
+    // Open hat.
+    pads[10].decay = 0.60; pads[10].level = 0.70;
+    pads[10].bodyDampingB1 = 0.06;
+    pads[10].noiseLayerCutoff = 0.90; pads[10].noiseLayerDecay = 0.90;
 
     // ---- Inharmonic Plate Toms (Plate/Mallet, pitch-env kerthump) ----
     const int    tomPads[]  = {5, 7, 9, 11, 12, 14};

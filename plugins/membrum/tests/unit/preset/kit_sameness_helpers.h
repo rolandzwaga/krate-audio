@@ -29,6 +29,12 @@ constexpr double kNearDupBandDistDb = 3.0;
 constexpr double kNearDupCentroidRatio = 1.10;
 constexpr double kNearDupDecayRatio = 1.20;
 
+// RMS over the 24 log bands of (a - b) in dB (kit-pairs.csv's bandDist).
+inline double bandDist(const Feat& a, const Feat& b)
+{
+    return TestRig::bandDistanceDb(a, b);
+}
+
 inline double ratioHiLo(double a, double b)
 {
     const double lo = std::min(a, b);
@@ -59,6 +65,61 @@ inline Feat renderFactoryPad(const std::string& category, const std::string& kit
         TestRig::ProcessorRig rig(kSampleRate);
         const auto r = TestRig::hitPad(rig, kit, note, kVelocity100, static_cast<int>(kSampleRate * seconds), -1);
         return TestRig::analyseHit(r.L, r.R, kSampleRate, false, r.nonFinite);
+    }
+    return {};
+}
+
+// The field-wise mean of `hits` (bands and levels averaged in dB, as each hit
+// reports them). A noise-excited pad varies from hit to hit (per-hit seeding,
+// fix plan T2.23), so a mean of several hits is the steadier reading.
+inline Feat meanOf(const std::vector<Feat>& hits)
+{
+    Feat m;
+    if (hits.empty())
+        return m;
+    m.peakDb = 0.0;
+    m.rms500Db = 0.0;
+    const double n = static_cast<double>(hits.size());
+    for (const auto& h : hits)
+    {
+        m.peakDb += h.peakDb / n;
+        m.rms500Db += h.rms500Db / n;
+        m.dc += h.dc / n;
+        m.nonFinite += h.nonFinite;
+        m.decayS += h.decayS / n;
+        m.decayOver = m.decayOver || h.decayOver;
+        m.centroidHz += h.centroidHz / n;
+        for (std::size_t b = 0; b < m.bands.size(); ++b)
+            m.bands[b] += h.bands[b] / n;
+    }
+    return m;
+}
+
+// Load the factory kit "<category>/<kitName>" once and hit `note` `hits` times
+// in succession at velocity 100/127, each from silence (`seconds` apart, the
+// window each hit is analysed over). Returns the mean of the hits (meanOf), or
+// a silent Feat when the kit fails to load.
+inline Feat renderFactoryPadMean(const std::string& category, const std::string& kitName, int note,
+                                 double seconds, int hits)
+{
+    for (int i = 0; i < static_cast<int>(TestRig::kFactoryKits.size()); ++i)
+    {
+        const auto& ref = TestRig::kFactoryKits[static_cast<std::size_t>(i)];
+        if (category != ref.category || kitName != ref.name)
+            continue;
+        const TestRig::FactoryKit kit = TestRig::loadFactoryKit(i);
+        if (!kit.ok)
+            break;
+        TestRig::ProcessorRig rig(kSampleRate);
+        TestRig::loadKitInto(rig, kit);
+        std::vector<Feat> feats;
+        for (int h = 0; h < hits; ++h)
+        {
+            const auto r = TestRig::render(rig, {TestRig::onAt(0, note, kVelocity100)},
+                                           static_cast<int>(kSampleRate * seconds));
+            feats.push_back(TestRig::analyseHit(r.L, r.R, kSampleRate, false, r.nonFinite));
+        }
+        return meanOf(feats);
     }
     return {};
 }

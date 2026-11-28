@@ -155,7 +155,7 @@ const std::array<KitPin, 20> kKitPins{{
     {"Percussive/World Metal.vstpreset", 18040, 0xde1e7f0de01cc1adULL},
     {"Unnatural/Chaos Engine.vstpreset", 18040, 0xf31987a22266dec5ULL},
     {"Unnatural/Drone and Sustain.vstpreset", 18040, 0x8d41a510f60dfe9aULL},
-    {"Unnatural/Experimental FX Kit.vstpreset", 18040, 0x27ddb2818d135481ULL},
+    {"Unnatural/Experimental FX Kit.vstpreset", 18040, 0x317eef208339cc3dULL},
     {"Unnatural/Ghost Bones.vstpreset", 18040, 0xc573474eeda1c60eULL},
     {"Unnatural/Glass Bell Garden.vstpreset", 18040, 0x59eff8b5ee919cbbULL},
 }};

@@ -219,7 +219,11 @@ struct RuledEdit
 // longer sister of crash 1: Size (slot 1), Decay (2), Level (4), noise cutoff
 // (35), noise decay (37), noise colour (38), authored body b1 (42, v5 absolute
 // encoding) and noiseLayerGain (57).
-constexpr std::array<RuledEdit, 23> kRuledEdits{{
+// Fix plan T5.7 (MB-186): the Experimental FX Kit closed (pad 6), pedal (8) and
+// open (10) metal hats get their own authored body b1 (42, v5 absolute
+// encoding) and noise decay (37); the pedal is darker (noise cutoff, 35) and
+// quieter (Level, 4, authored before its limiter-headroom trims).
+constexpr std::array<RuledEdit, 31> kRuledEdits{{
     {"Orchestral", 16, 20, 0.5f},
     {"Orchestral", 17, 20, 0.5f},
     {"Orchestral", 18, 20, 0.5f},
@@ -243,6 +247,14 @@ constexpr std::array<RuledEdit, 23> kRuledEdits{{
     {"Acoustic Studio Kit", 21, 38, 0.62f},
     {"Acoustic Studio Kit", 21, 42, 0.030f},
     {"Acoustic Studio Kit", 21, 57, 6.5f},
+    {"Experimental FX Kit", 6, 37, 0.26f},
+    {"Experimental FX Kit", 6, 42, 0.55f},
+    {"Experimental FX Kit", 8, 4, 0.62f},
+    {"Experimental FX Kit", 8, 35, 0.65f},
+    {"Experimental FX Kit", 8, 37, 0.08f},
+    {"Experimental FX Kit", 8, 42, 0.85f},
+    {"Experimental FX Kit", 10, 37, 0.90f},
+    {"Experimental FX Kit", 10, 42, 0.06f},
 }};
 
 // Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): the Level (slot 4)
@@ -284,15 +296,20 @@ constexpr std::array<LevelTrim, 39> kLevelTrims{{
 
 float fixtureOrRuled(const char* kit, int pad, std::size_t slot, float fixture)
 {
+    float authored = fixture;
     for (const auto& e : kRuledEdits)
     {
         if (std::string(e.kit) == kit && e.pad == pad && e.slot == slot)
-            return e.value;
+        {
+            authored = e.value;
+            break;
+        }
     }
     if (slot == kLevelSlot)
     {
-        // Applied in table order, as the generator applies them.
-        double level = static_cast<double>(fixture);
+        // Applied in table order, as the generator applies them, on top of a
+        // ruled Level too (the generator trims the authored Level).
+        double level = static_cast<double>(authored);
         for (const auto& t : kLevelTrims)
         {
             if (std::string(t.kit) == kit && t.pad == pad)
@@ -300,7 +317,7 @@ float fixtureOrRuled(const char* kit, int pad, std::size_t slot, float fixture)
         }
         return static_cast<float>(level);
     }
-    return fixture;
+    return authored;
 }
 
 KitSnapshot loadKitPresetFile(const std::filesystem::path& file)
