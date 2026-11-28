@@ -470,6 +470,16 @@ TEST_CASE("T4.39: the Acoustic Studio Kit note-42 hat and Glass Bell Garden 64 s
     checkPads({{0, 42}, {19, 64}});  // named by the fix plan: +1.73 -> -1.53, +1.99 -> -0.72
 }
 
+TEST_CASE("T4.39: Drone and Sustain 57 (FMImpulse into String) sounds at 96 kHz within its 48 kHz hit-to-hit spread",
+          "[sample_rate][kit]")
+{
+    // Fix plan T8.7 Q3: an FMImpulse pad's gains are per velocity step, so its
+    // String gain came from the host-rate probe's sampled peak, which reads the
+    // waveguide 1.05 dB quiet at 96 kHz (+1.03 over its floor on 64-hit sets).
+    // The 48 kHz String gain at the step's velocity is handed on now.
+    checkPads({{16, 57}}, kLongHits);
+}
+
 // Nightly: every enabled factory pad, one case per kit category (five kits).
 TEST_CASE("T4.39: every Acoustic factory pad sounds at 96 kHz within its 48 kHz hit-to-hit spread",
           "[sample_rate][kit][long]")

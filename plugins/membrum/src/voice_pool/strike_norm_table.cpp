@@ -25,17 +25,27 @@ std::uint32_t nextTicket(std::uint32_t t) noexcept
     return t == 0u ? 1u : t;
 }
 
-// T4.39: `ref` with an FMImpulse step's 48 kHz resonance make-up, measured on
-// `refProbe` at `velocity`. Its gains are per velocity step, so
-// measureReferenceLevels hands on none; the make-up is a ratio of two peaks
-// through the pad's filter, which the sampled peak moves (Experimental FX
-// Kit 52 read -2.99 dB at 48 kHz and -4.12 dB at 96 kHz, 1.6 dB over its
-// 48 kHz floor + 1 in the 96 kHz kit table).
-StrikeNormTable::ReferenceLevels withStepResonance(DrumVoice& refProbe, const PadConfig& cfg,
-                                                   float velocity,
-                                                   StrikeNormTable::ReferenceLevels ref) noexcept
+// T4.39: `ref` with an FMImpulse step's 48 kHz levels, measured on `refProbe`
+// at `velocity`. Its gains are per velocity step, so measureReferenceLevels
+// hands on none of them.
+//   - On a resonance grid step, the make-up: a ratio of two peaks through the
+//     pad's filter, which the sampled peak moves (Experimental FX Kit 52 read
+//     -2.99 dB at 48 kHz and -4.12 dB at 96 kHz, 1.6 dB over its 48 kHz
+//     floor + 1 in the 96 kHz kit table).
+//   - Fix plan T8.7 Q3: on a String body, every step's whole String gain, as
+//     every other String pad gets it. The waveguide's level per unit strike
+//     does not scale with the rate, so DrumVoice plays the 48 kHz gain
+//     unchanged; the host-rate sampled peak read Drone and Sustain 57
+//     (FMImpulse into String) 1.05 dB quiet at 96 kHz.
+StrikeNormTable::ReferenceLevels withStepLevels(DrumVoice& refProbe, const PadConfig& cfg,
+                                                float velocity, bool resonanceStep,
+                                                StrikeNormTable::ReferenceLevels ref) noexcept
 {
-    ref.resonance = StrikeNormTable::measure(refProbe, cfg, velocity, 0u, true).resonance;
+    const StrikeNormGains g = StrikeNormTable::measure(refProbe, cfg, velocity, 0u, resonanceStep);
+    if (resonanceStep)
+        ref.resonance = g.resonance;
+    if (cfg.bodyModel == BodyModelType::String)
+        ref.configGain = refProbe.lastStrikeConfigGain();
     return ref;
 }
 
@@ -73,8 +83,8 @@ StrikeNormTable::ReferenceLevels StrikeNormTable::measureReferenceLevels(
     // plays, and the String's whole gain (a peak normalisation whose sampled
     // peak moves with the rate: Tabla 61 and Drone and Sustain 60 played
     // 1.5-2 dB quieter in every band at 96 kHz on the host-rate peak); not
-    // for FMImpulse (they are per velocity step there), whose host-rate
-    // probe measures its own.
+    // for FMImpulse (they are per velocity step there): measureAll hands on
+    // its String gain and its resonance make-up per step (withStepLevels).
     const bool followsVelocity = DrumVoice::strikeNormFollowsVelocity(cfg.exciterType);
     const bool referenceGains = cfg.bodyModel != BodyModelType::String && !followsVelocity;
     const bool stringGain = cfg.bodyModel == BodyModelType::String && !followsVelocity;
@@ -152,12 +162,14 @@ bool StrikeNormTable::measureAll(DrumVoice& probe, DrumVoice* refProbe, const Pa
             return false;
         const bool grid = isResonanceGridStep(k);
         const float stepVelocity = static_cast<float>(k) / 127.0f;
-        // T4.39: on a grid step, the step's 48 kHz resonance make-up too.
+        // T4.39: on a grid step, the step's 48 kHz resonance make-up too;
+        // T8.7 Q3: on a String body, the step's 48 kHz String gain at every step.
         ReferenceLevels stepReference{};
         const ReferenceLevels* stepRef = ref;
-        if (ref != nullptr && grid)
+        const bool stringStep = cfg.bodyModel == BodyModelType::String;
+        if (ref != nullptr && (grid || stringStep))
         {
-            stepReference = withStepResonance(*refProbe, cfg, stepVelocity, reference);
+            stepReference = withStepLevels(*refProbe, cfg, stepVelocity, grid, reference);
             stepRef = &stepReference;
         }
         gains = measure(probe, cfg, stepVelocity, 0u, grid, stepRef);
@@ -303,12 +315,13 @@ StrikeNormGains StrikeNormTable::gainsForNoteOn(int pad, const PadConfig& cfg,
         if (!velValid_[i][ki])
         {
             // T4.39: the 48 kHz level factor and this step's 48 kHz
-            // resonance make-up first, at any other rate.
+            // resonance make-up (T8.7 Q3: and String gain) first, at any
+            // other rate.
             const float stepVelocity = static_cast<float>(k) / 127.0f;
             ReferenceLevels reference{};
             if (referenceRateProbes_)
-                reference = withStepResonance(*inlineRefProbe_, cfg, stepVelocity,
-                                              measureReferenceLevels(*inlineRefProbe_, cfg, 0u));
+                reference = withStepLevels(*inlineRefProbe_, cfg, stepVelocity, true,
+                                           measureReferenceLevels(*inlineRefProbe_, cfg, 0u));
             const StrikeNormGains g = measure(*inlineProbe_, cfg, stepVelocity, 0u,
                                               true, referenceRateProbes_ ? &reference : nullptr);
             velBody_[i][ki]  = g.body;
