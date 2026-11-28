@@ -393,12 +393,22 @@ TEST_CASE("Body damping: a 0.01 nudge of Body Damping b1 or b3 from the displaye
     REQUIRE(controller.initialize(nullptr) == kResultOk);
     loadControllerState(controller, state);
 
+    // Fix plan T8.7 (fifth-stop ruling, user 2026-11-28): decay60 is read
+    // untruncated. The voice auto-release (60 dB under the tail's peak sample)
+    // cuts the kick near the -60 dB point this case measures, so a nudge moved
+    // the cut, not only the ring (kick b1 0.8975 against 0.90).
+    const auto untruncated = [](Rig& r) {
+        r.proc->voicePoolForTest().forEachMainVoice(
+            [](Membrum::DrumVoice& v) { v.setAutoReleaseBypassForTest(true); });
+    };
+
     // Default kit: kick 36 and low floor tom 41 derive their b1; snare 38 has an
     // explicit b1 / b3 (default_kit.h).
     for (const int note : {36, 41, 38})
     {
         const int pad = note - 36;
         Rig untouched;
+        untruncated(untouched);
         const Decay ref = decay60(untouched.hit(note, kVel100, 3.0));
         for (const int offset : {static_cast<int>(Membrum::kPadBodyDampingB1),
                                  static_cast<int>(Membrum::kPadBodyDampingB3)})
@@ -406,6 +416,7 @@ TEST_CASE("Body damping: a 0.01 nudge of Body Damping b1 or b3 from the displaye
             const double shown = controller.getParamNormalized(padId(pad, offset));
             const double nudged = shown > 0.99 ? shown - 0.01 : shown + 0.01;
             Rig rig;
+            untruncated(rig);
             rig.setParams({{padId(pad, offset), nudged}});
             const Decay got = decay60(rig.hit(note, kVel100, 3.0));
             const double ratio = got.seconds / ref.seconds;

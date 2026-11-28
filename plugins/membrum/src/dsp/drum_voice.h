@@ -339,7 +339,7 @@ public:
 
     /// T1.13 (MB-052): the voice's auto-release. Once the voice output (after
     /// level, before pan: what VoicePool used to measure) has stayed below
-    /// kAutoReleaseThreshold (-60 dBFS) for kAutoReleaseHoldMs, the voice
+    /// the quiet threshold (T8.7 below) for kAutoReleaseHoldMs, the voice
     /// calls noteOff() at the next point of the controlGridSamples() grid, but
     /// never before kAutoReleaseGraceMs of voice time. The pool used to test
     /// the peak of each host block, so the release depended on the buffer
@@ -347,32 +347,33 @@ public:
     /// hold is the low end of the 20-50 ms range (user ruling 2026-11-24):
     /// 50 ms delayed the release of long tails, such as Orchestral pad 23,
     /// past their -80 dBFS window in test_kit_switch_infinite_ring.cpp.
-    /// Fix plan T4.38 (Q5, user ruling 2026-11-27): kAutoReleaseThreshold is
-    /// the threshold of a full-velocity hit; a softer hit's threshold scales
-    /// with its level against that hit (autoReleaseThresholdFor), so every
-    /// hit is released at the same depth below its own level. At -60 dBFS
-    /// absolute a soft hit (Mallet at velocity 30 peaks near -56 dBFS) was
-    /// released 30-110 ms into its tail and kept only the start of its
-    /// pitch sweep, so it read brighter than the hard hit.
-    static constexpr float kAutoReleaseThreshold = 1.0e-3f;
+    /// Fix plan T4.38 (Q5, user ruling 2026-11-27): every hit is released at
+    /// the same depth below its own level. At -60 dBFS absolute a soft hit
+    /// (Mallet at velocity 30 peaks near -56 dBFS) was released 30-110 ms
+    /// into its tail and kept only the start of its pitch sweep, so it read
+    /// brighter than the hard hit.
+    /// Fix plan T8.7 (retirement ruling "T8.5 -> T8.7", user 2026-11-28,
+    /// option (A), peak-sample law): an output sample counts as quiet while
+    /// it is kAutoReleaseBelowTail under the tail's own peak sample, the
+    /// largest |output| since the note-on or, for a note that held a sustain
+    /// (isSustainHeld), since its MIDI note-off. T4.38 scaled an absolute
+    /// -60 dBFS by velocity times the strike level, so a pad's Level, filter
+    /// and layers moved its tail against the threshold: 76 of the factory
+    /// pads were cut 30-50 dB under their own loudest level (a cliff at -73
+    /// to -80 dBFS RMS), against lane B's rule (b) (T8.5: decay at least
+    /// 0.9 x the natural decay). The margin is 60 dB under the tail's peak
+    /// sample (user ruling 2026-11-28, on T8.7's fourth stop: a sweep of 60
+    /// to 66 dB found no larger margin that keeps every existing retirement
+    /// bound green). A peak sample sits a crest factor above the tail's
+    /// loudest 10 ms RMS, so three pads were retuned through their kit data
+    /// instead (default closed hat 42, Drone and Sustain 63, Orchestral 49).
+    /// A tail-RMS reference was measured too and lengthened short hats and
+    /// Feedback tails past their existing bounds. kAutoReleaseFloor only lets
+    /// a voice that never sounds (Level 0) release.
+    static constexpr float kAutoReleaseBelowTail = 1.0e-3f;  // -60 dB
+    static constexpr float kAutoReleaseFloor     = 1.0e-9f;  // -180 dBFS
     static constexpr float kAutoReleaseGraceMs   = 10.0f;
     static constexpr float kAutoReleaseHoldMs    = 20.0f;
-    /// T4.38: lowest relative hit level the threshold scales to (-60 dB, so
-    /// the threshold never falls below -120 dBFS).
-    static constexpr float kAutoReleaseMinRelativeLevel = 1.0e-3f;
-
-    /// T4.38 (Q5): the auto-release threshold of a hit whose output level,
-    /// relative to a full-velocity hit of the same pad, is `relativeLevel`
-    /// (the amp envelope's velocity times the strike level). Exactly
-    /// kAutoReleaseThreshold at full velocity (by a branch).
-    [[nodiscard]] static float autoReleaseThresholdFor(float velocity,
-                                                       float relativeLevel) noexcept
-    {
-        if (velocity >= 1.0f)
-            return kAutoReleaseThreshold;
-        return kAutoReleaseThreshold
-             * std::clamp(relativeLevel, kAutoReleaseMinRelativeLevel, 1.0f);
-    }
 
     /// T1.11: the Material Morph's dirty-gate step (material units, range
     /// [0, 1]). A control step re-runs the body mapper only once the morph
@@ -1327,9 +1328,8 @@ public:
         ampEnvelope_.reset();
         ampEnvelope_.setVelocity(velocity);
         ampEnvelope_.gate(true);
-        // T4.38 (Q5): the hit's level against a full-velocity hit is the amp
-        // envelope's velocity times the strike level.
-        autoReleaseThreshold_ = autoReleaseThresholdFor(velocity, velocity * strikeLevel);
+        // T8.7: the auto-release measures this note's tail from here.
+        tailPeakSq_ = 0.0f;
         silentSamples_ = 0;
         // T5.5: a new note starts at its Level; only a change while it sounds glides.
         levelCur_ = level_;
@@ -1373,6 +1373,11 @@ public:
     /// Inject plateau (it decays with its T60 law from here).
     void releaseExciter() noexcept
     {
+        // Fix plan T8.7 (retirement ruling): a note that held a sustain has
+        // its tail from here, so the auto-release measures the tail's peak
+        // sample from the note-off (the hit's attack may lie far above it).
+        if (isSustainHeld())
+            tailPeakSq_ = 0.0f;
         exciterBank_.release();
         unnaturalZone_.modeInject.release();
         const ExciterType type = exciterBank_.getCurrentType();
@@ -1569,7 +1574,7 @@ public:
         }
         // Safety net: if the body has been silent for a while AND the
         // voice's auto-release (T1.13, autoReleaseAtGridPoint) hasn't fired
-        // (because the output settled above kAutoReleaseThreshold from
+        // (because the output settled above its quiet threshold from
         // sustained noise / click / filter ringing), force-retire so we
         // don't sit Active forever.
         // Without this the original "infinite tone" bug regresses on
@@ -1581,7 +1586,14 @@ public:
         // the block in which the net is reached: with ">" every block size
         // that divides the net would overshoot it by one whole block, an
         // overshoot that differs per host block size.
-        if (bodySilent)
+        // Fix plan T8.7 (retirement ruling, T6.11's release law): a released
+        // Mode Inject series that still sounds (ModeInject::isSounding) is not
+        // silence, so the net does not cut it; it then ends through the
+        // auto-release once the voice is 60 dB under its tail's loudest
+        // level. A held Friction bow, including its release fade, is
+        // isSustainHeld() above. Before, Glass Bell Garden 55 stopped dead at
+        // -81 dBFS 2.05 s after its note-off.
+        if (bodySilent && !unnaturalZone_.modeInject.isSounding())
         {
             silentSamples_ += numSamples;
             if (silentSamples_ >= safetyNetSamples_)
@@ -2324,6 +2336,11 @@ public:
         levelFactorBypassed_ = on;
         invalidateStrikeNormCache();
     }
+
+    /// T8.7 test hook (fifth-stop ruling, user 2026-11-28): with `on`, the
+    /// auto-release (autoReleaseAtGridPoint) never fires, so a test can read
+    /// a tail's decay untruncated. Off by default; nothing else changes.
+    void setAutoReleaseBypassForTest(bool on) noexcept { autoReleaseBypassed_ = on; }
 
     // ------------------------------------------------------------------
     // Phase 8D setters (head <-> shell coupling)
@@ -3896,6 +3913,7 @@ private:
         // quiet stretch (a held bow builds its loop up from the strike's
         // decayed ring, which can sit under the threshold for a moment).
         if (!releaseLatched_
+            && !autoReleaseBypassed_
             && !isSustainHeld()
             && voiceSampleCount_ % controlGridSamples_ == 0
             && voiceSampleCount_ >= autoReleaseGraceSamples_
@@ -3924,11 +3942,21 @@ private:
 
     /// Extend or restart the run of output samples below the threshold. The
     /// run is capped at the hold time: a longer run means nothing more.
+    /// T8.7: the threshold follows the tail's peak sample, tracked here
+    /// sample by sample (so it does not depend on the host block size).
     void trackQuietRun(const float* y, int n) noexcept
     {
+        constexpr float kBelowSq = kAutoReleaseBelowTail * kAutoReleaseBelowTail;
+        constexpr float kFloorSq = kAutoReleaseFloor * kAutoReleaseFloor;
         int q = quietRunSamples_;
+        float peakSq = tailPeakSq_;
         for (int i = 0; i < n; ++i)
-            q = (std::fabs(y[i]) < autoReleaseThreshold_) ? q + 1 : 0;
+        {
+            const float ySq = y[i] * y[i];
+            peakSq = std::max(peakSq, ySq);
+            q = (ySq < std::max(kBelowSq * peakSq, kFloorSq)) ? q + 1 : 0;
+        }
+        tailPeakSq_ = peakSq;
         quietRunSamples_ = std::min(q, autoReleaseHoldSamples_);
     }
 
@@ -4367,8 +4395,9 @@ private:
     float        currentPitchRatio_ = 1.0f;
 
     // T1.13 auto-release: the grace and hold times in samples (set by
-    // prepare), the current run of consecutive output samples below
-    // kAutoReleaseThreshold, and whether the voice was released (by MIDI or
+    // prepare), the current run of consecutive output samples below the
+    // quiet threshold (T8.7: kAutoReleaseBelowTail under the tail's peak
+    // sample), and whether the voice was released (by MIDI or
     // by the auto-release) since its noteOn.
     // T4.39: the control grid at this voice's rate (controlGridSamples()).
     int  controlGridSamples_      = kControlGridSamples;
@@ -4376,9 +4405,11 @@ private:
     int  autoReleaseHoldSamples_  = 0;
     int  quietRunSamples_         = 0;
     bool releaseLatched_          = false;
-    // T4.38 (Q5): this note's quiet threshold, kAutoReleaseThreshold scaled
-    // by the hit's level against a full-velocity hit (autoReleaseThresholdFor).
-    float autoReleaseThreshold_   = kAutoReleaseThreshold;
+    // T8.7 test hook: the auto-release is off (setAutoReleaseBypassForTest).
+    bool autoReleaseBypassed_     = false;
+    // T8.7: the tail's peak sample (trackQuietRun), the largest squared
+    // output sample since the note-on (a held note: since its note-off).
+    float tailPeakSq_             = 0.0f;
     // T6.11: the shared bank's bowed-mode taps are on (a held Friction bow).
     bool bowTapsOn_               = false;
     // T6.11: a Friction note's strike is running; the fast path records its

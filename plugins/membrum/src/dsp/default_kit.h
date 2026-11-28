@@ -502,7 +502,7 @@ inline void applyTemplate(PadConfig& cfg, DrumTemplate tmpl, float sizeOverride 
 //  3    39   Hand Clap            Clap       -      -
 //  4    40   Electric Snare       Snare      -      smaller, tighter, brighter wires
 //  5    41   Low Floor Tom        Tom        0.8    tom pass
-//  6    42   Closed Hi-Hat        Hat        -      -  (choke 1)
+//  6    42   Closed Hi-Hat        Hat        -      tighter body  (choke 1)
 //  7    43   High Floor Tom       Tom        0.7    tom pass
 //  8    44   Pedal Hi-Hat         Hat        -      darker, quieter, faster  (choke 1)
 //  9    45   Low Tom              Tom        0.6    tom pass
@@ -574,9 +574,10 @@ inline void apply(std::array<PadConfig, kNumPads>& pads)
     };
 
     // --- Per-GM-pad recipes (fix plan T5.8, MB-062 / MB-086) ---------------
-    // Only the fields where a pad differs from its template. Pads 0, 1, 2, 6
-    // and 13 and the toms play their templates (test_default_kit.cpp pins
-    // them); every other pad of a shared template gets its own voice here.
+    // Only the fields where a pad differs from its template. Pads 0, 1, 2 and
+    // 13 and the toms play their templates (test_default_kit.cpp pins them),
+    // pad 6 its template with a tighter body damping (T8.7); every other pad
+    // of a shared template gets its own voice here.
     constexpr int kImpulse    = static_cast<int>(ExciterType::Impulse);
     constexpr int kNoiseBurst = static_cast<int>(ExciterType::NoiseBurst);
     constexpr int kMembrane   = static_cast<int>(BodyModelType::Membrane);
@@ -591,10 +592,16 @@ inline void apply(std::array<PadConfig, kNumPads>& pads)
         {.size = 0.35f, .decay = 0.10f, .noiseLayerCutoff = 0.88f, .noiseLayerColor = 0.85f,
          .clickLayerBrightness = 0.85f},
         {},  //  5: MIDI 41 Low Floor Tom (tom pass)
-        {},  //  6: MIDI 42 Closed Hi-Hat (template)
+        // 6: MIDI 42 Closed Hi-Hat -- the template with a tighter body: b1 4.43
+        // s^-1 against its derived 2.8 s^-1 (fix plan T8.7, user ruling
+        // 2026-11-28 on the retirement fourth stop). Under the tail-relative
+        // auto-release the closed hat's 8-hit decay read 0.965 s and the open /
+        // closed ratio 2.984 against 3.0; at 4.43 s^-1 it reads 0.671 s and
+        // 4.29 (four disjoint 8-hit sets 4.13-4.84).
+        {.b1 = 0.085f},
         {},  //  7: MIDI 43 High Floor Tom (tom pass)
         // 8: MIDI 44 Pedal Hi-Hat -- a quieter, darker foot "chick"; b1 6.2 s^-1
-        // against the closed hat's derived 2.8 s^-1, so its body stops faster.
+        // against the closed hat's 4.43 s^-1, so its body stops faster.
         {.level = 0.65f, .noiseLayerCutoff = 0.68f, .noiseLayerDecay = 0.08f,
          .noiseLayerColor = 0.75f, .clickLayerBrightness = 0.5f, .b1 = 0.12f},
         {},  //  9: MIDI 45 Low Tom (tom pass)

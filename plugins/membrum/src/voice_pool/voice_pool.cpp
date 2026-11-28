@@ -443,8 +443,9 @@ void VoicePool::processBlock(float* outL, float* outR,
     // mirrors mono-to-stereo here.
     //
     // T1.13 (MB-052): the voice owns its auto-release
-    // (DrumVoice::kAutoReleaseThreshold, -60 dBFS held for 20 ms after a
-    // 10 ms onset grace, acting on a fixed grid of voice time). The pool
+    // (output 60 dB under its tail's loudest level, DrumVoice::
+    // kAutoReleaseBelowTail since T8.7, held for 20 ms after a 10 ms onset
+    // grace, acting on a fixed grid of voice time). The pool
     // used to release a voice after any host block whose peak was below
     // -60 dBFS, so the voice length depended on the host block size and a
     // 1-16 sample host cut hits at their onset. The per-block peak below

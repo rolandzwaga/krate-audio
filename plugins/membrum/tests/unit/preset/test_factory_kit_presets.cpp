@@ -274,8 +274,11 @@ struct RuledEdit
 // Fix plan T5.14 round 2 (the generator's kKitRestoreKnobs): the Mallet /
 // Membrane toms' filter envelope (amount 8, decay 16), Feedback Amount (31) on
 // Chaos Engine 37, Drone and Sustain 45 / 47, and Chaos Engine 39's Drive (9).
+// Fix plan T8.7 (user ruling 2026-11-28, on the retirement fourth stop): the
+// Orchestral gong (pad 13) is struck at 0.35 (slot 3, was 0.60), a lower
+// onset crest that the tail-relative auto-release no longer cuts early.
 // NOLINTBEGIN(modernize-use-designated-initializers) -- table rows
-constexpr std::array<RuledEdit, 150> kRuledEdits{{
+constexpr std::array<RuledEdit, 151> kRuledEdits{{
     {"Orchestral", 16, 20, 0.5f},
     {"Orchestral", 17, 20, 0.5f},
     {"Orchestral", 18, 20, 0.5f},
@@ -426,6 +429,7 @@ constexpr std::array<RuledEdit, 150> kRuledEdits{{
     {"Chaos Engine", 3, 9, 0.0f},
     {"Drone and Sustain", 9, 31, 1.0f},
     {"Drone and Sustain", 11, 31, 1.0f},
+    {"Orchestral", 13, 3, 0.35f},
 }};
 // NOLINTEND(modernize-use-designated-initializers)
 
@@ -436,6 +440,9 @@ constexpr std::array<RuledEdit, 150> kRuledEdits{{
 // Decay (2), tone-shaper cutoff (6), noise mix (34), noise decay (37), click mix
 // (39), click brightness (41), and the body damping law in the v5 absolute
 // encoding (42, 43). -1 keeps the fixture or an earlier row.
+// Fix plan T8.7 (user ruling 2026-11-28, on the retirement fourth stop): the
+// Drone and Sustain 27 row also plays its 0.85 ring (String Decay 2, noise
+// decay 37), so its tail retires before 7 s.
 struct RestoredPad
 {
     const char* kit;
@@ -698,7 +705,7 @@ constexpr std::array<RestoredPad, 299> kRestoredPads{{
     {"Drone and Sustain", 24, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
     {"Drone and Sustain", 25, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
     {"Drone and Sustain", 26, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
-    {"Drone and Sustain", 27, 1.0f, -1.0f, 0.953246176f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
+    {"Drone and Sustain", 27, 1.0f, 0.849418938f, 0.953246176f, -1.0f, 0.264709473f, -1.0f, -1.0f, -1.0f, -1.0f},
     {"Drone and Sustain", 28, 0.548964083f, -1.0f, 0.782117665f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
     {"Drone and Sustain", 29, 0.581492245f, -1.0f, 0.759584546f, -1.0f, 0.277362406f, -1.0f, -1.0f, 0.311207026f, 0.44395113f},
     {"Experimental FX Kit", 0, 0.891452134f, -1.0f, -1.0f, -1.0f, 0.10265252f, 0.779999971f, -1.0f, 0.452599436f, 0.620347321f},

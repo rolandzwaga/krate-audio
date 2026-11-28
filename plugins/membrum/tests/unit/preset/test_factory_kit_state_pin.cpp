@@ -141,7 +141,7 @@ struct KitPin
 const std::array<KitPin, 20> kKitPins{{
     {"Acoustic/Acoustic Studio Kit.vstpreset", 18040, 0x41fa486cd02ddb43ULL},
     {"Acoustic/Jazz Brushes.vstpreset", 18040, 0x6b54d584e06e9642ULL},
-    {"Acoustic/Orchestral.vstpreset", 18040, 0x00be15a1d2333a9eULL},
+    {"Acoustic/Orchestral.vstpreset", 18040, 0x2ff5b89192926445ULL},
     {"Acoustic/Rock Big Room.vstpreset", 18040, 0xe510b2a2cbd157c6ULL},
     {"Acoustic/Vintage Wood.vstpreset", 18040, 0x3ad80622918b364cULL},
     {"Electronic/808 Electronic Kit.vstpreset", 18040, 0xce8aee0cfd291fe8ULL},
@@ -155,7 +155,7 @@ const std::array<KitPin, 20> kKitPins{{
     {"Percussive/Tabla.vstpreset", 18040, 0xdcc589555acc8440ULL},
     {"Percussive/World Metal.vstpreset", 18040, 0x4c0226e2efa33648ULL},
     {"Unnatural/Chaos Engine.vstpreset", 18040, 0x9cc366f67768e83eULL},
-    {"Unnatural/Drone and Sustain.vstpreset", 18040, 0xce07fa2dc1ac2bcaULL},
+    {"Unnatural/Drone and Sustain.vstpreset", 18040, 0x8b51b5e2bfd844c1ULL},
     {"Unnatural/Experimental FX Kit.vstpreset", 18040, 0x475d25972b09a762ULL},
     {"Unnatural/Ghost Bones.vstpreset", 18040, 0x72d713a8e95f70e1ULL},
     {"Unnatural/Glass Bell Garden.vstpreset", 18040, 0x06c0bfb6868fb2f6ULL},

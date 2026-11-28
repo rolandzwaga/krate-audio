@@ -171,6 +171,16 @@ public:
     /// T6.11: true while the plateau holds (between hold() and release()).
     [[nodiscard]] bool isHeld() const noexcept { return held_; }
 
+    /// Fix plan T8.7 (retirement ruling): the series still sounds: a non-zero
+    /// amount and the decay envelope less than kSilentEnvelope (60 dB) under
+    /// the triggered level, so at most its T60 after release() (or after
+    /// trigger() when never held).
+    static constexpr float kSilentEnvelope = 1.0e-3f;
+    [[nodiscard]] bool isSounding() const noexcept
+    {
+        return amount_ != 0.0f && env_ > kSilentEnvelope;
+    }
+
     /// Process one sample. FR-052 zero-leak: returns 0 when amount_ is 0,
     /// without calling the oscillator bank. D2: the one-pole decay envelope
     /// makes the injected series die with the drum instead of ringing as an

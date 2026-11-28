@@ -642,6 +642,13 @@ const std::vector<LimiterHeadroomTrim> kLimiterHeadroomTrims = {
 //            a harder hit darker on some pads).
 //   clickBright  the click-layer brightness, when >= 0.
 //   noise    the noise-layer mix, when >= 0 (velocity timbre, as click).
+// Fix plan T8.7 (user ruling 2026-11-28, on the retirement fourth stop):
+// Drone and Sustain 27 (Mallet / String) rings 0.85x. Under the auto-release
+// 60 dB below the tail's peak sample its full-velocity hit retired 7.3-7.8 s
+// after the note-on (hits 0-7), so the per-pad infinite-ring sweeps read s8
+// (7-8 s) 4.99e-4 against 1e-4; at 0.85 it retires by 6.46-6.86 s on every hit
+// (s8 0). A ring near the ruling's 5 % (0.95, 0.93, 0.90) still sounded past
+// 7 s on some hits.
 struct KitRestore {
     const char* kit;
     int         pad;
@@ -754,7 +761,7 @@ const std::vector<KitRestore> kKitRestores = {
     {"Drone and Sustain", 24, 3.3, 1.000, 1.000, -1.00, -1.00, -1.00},
     {"Drone and Sustain", 25, 4.7, 1.000, 1.000, -1.00, -1.00, -1.00},
     {"Drone and Sustain", 26, 4.7, 1.000, 1.000, -1.00, -1.00, -1.00},
-    {"Drone and Sustain", 27, 4.1, 1.000, 0.724, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 27, 4.1, 0.850, 0.724, -1.00, -1.00, -1.00},
     {"Drone and Sustain", 28, -1.6, 1.000, 0.222, -1.00, -1.00, -1.00},
     {"Drone and Sustain", 29, -1.1, 0.901, 0.190, -1.00, -1.00, -1.00},
     {"Experimental FX Kit", 0, 2.1, 0.403, 1.000, 0.78, -1.00, -1.00},
@@ -3613,7 +3620,14 @@ Kit orchestralKit() {
     // size 0.95: measured lowest partial 113.9 Hz at 0.92 (stretch warp on
     // top of the f0 law); 0.95 lands it in the 90-105 Hz gong band.
     pads[13].level = 0.82;
-    pads[13].strikePosition = 0.60;
+    // Fix plan T8.7 (user ruling 2026-11-28, on the retirement fourth stop):
+    // struck at 0.35, was 0.60. At 0.60 the onset's peak sample sat 5.5 dB
+    // over its loudest 10 ms RMS frame, so the auto-release (60 dB under the
+    // tail's peak sample) ended the tail at 0.93x its natural decay (T8.5's
+    // rule (b), bar 0.9, no margin); at 0.35 the crest is 4.4 dB and it reads
+    // 0.953-0.959 over hits 0-7. The click mix, its contact time and the
+    // noise mix do not move the peak (the body's own strike sets it).
+    pads[13].strikePosition = 0.35;
     pads[13].modeStretch = 0.62;
     pads[13].nonlinearCoupling = 0.80;   // bloom
     pads[13].modeInjectAmount = 0.0;

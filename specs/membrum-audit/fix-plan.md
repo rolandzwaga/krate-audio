@@ -8057,6 +8057,17 @@ X = 60) reads decay60 untruncated through a test-only auto-release bypass on its
 The kit fixes are accepted as built: Drone and Sustain 63 ring 0.85 (String tail 15 % shorter), default closed hat 42
 b1 4.43 s^-1 (decay 0.965 -> 0.671 s, open / closed 4.29), Orchestral 49 strike position 0.35 (rule (b) 0.958).
 
+**Retirement done (2026-11-28):** `drum_voice.h` auto-release fires 60 dB under the tail's own peak sample
+(`kAutoReleaseBelowTail`, `tailPeakSq_`, re-armed at the note-off of a held sustain); the safety net skips a sounding
+Mode Inject (`ModeInject::isSounding`); T1.13's 20 ms hold unchanged; the absolute `autoReleaseThresholdFor` is gone.
+New `test_retirement_tail_relative.cpp` red on HEAD (57 / 32 failed assertions) and green after. Lane B's rule (b)
+through a temporary copy of its WIP: 116 long pads red -> 1 (Drone and Sustain 48, lane B's R4 reading). T1.23 nudge
+case read untruncated (`setAutoReleaseBypassForTest`): kick b1 0.9136, b3 0.9179, tom b1 0.9334, b3 0.9020 (THIN).
+Kit probe: 419 of 491 pads move, tails longer (largest Orchestral 37 2.11 -> 3.13 s); summed decay of uncapped moved
+pads +14.3 %. Gates: full non-[long] + scoped 771 GREEN; [long] 50 + 75 + 20 replica cases GREEN (D&S 57 96 kHz green
+with lane B's Q3); membrum_fit_tests 55 GREEN; pluginval exit 0; tidy 0. THIN to the close: 'VoicePool: voice
+naturally becomes inactive' 75776 vs 76885 samples.
+
 ## Completion checklist
 
 The plan is complete only when every line below has been checked against the code and a fresh run. Do not fill a line from memory or from an earlier run. An open line with its reason is worth more than a tick nobody verified.

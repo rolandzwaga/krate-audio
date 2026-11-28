@@ -111,6 +111,8 @@ add_executable(membrum_tests
     unit/voice_pool/test_voice_retirement.cpp
     unit/voice_pool/test_voice_pool_allocator_lifecycle.cpp
     unit/voice_pool/test_auto_release_block_size.cpp
+    # Fix plan T8.7 (retirement ruling): retirement relative to the tail's own level
+    unit/voice_pool/test_retirement_tail_relative.cpp
     unit/voice_pool/test_resonant_filter_headroom.cpp
     # Fix plan T4.29 (MB-277): no factory pad reaches the bus limiter alone
     unit/voice_pool/test_factory_pad_limiter_headroom.cpp
