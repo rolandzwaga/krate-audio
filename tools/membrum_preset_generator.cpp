@@ -4356,7 +4356,9 @@ Kit handDrumsKit() {
 
     // 100% Membrane+Impulse pitched hand-drum ensemble. Cross-kit
     // duplicates (cajon/woodblock/frame/shaker) removed; pads 3/5/7/9/11
-    // re-cast as hand-drum articulations + new voices on 1/13/14/15.
+    // re-cast as hand-drum articulations + new voices on 1/13/14/15. Latin
+    // Perc's congas and bongos are its own Latin tuning, not copies of
+    // pads 0/2/4/6/8 (fix plan T5.12, MB-194).
     // NEW axes per plan: pan spread, decaySkew tilt (0.38 dry -> 0.62 deep),
     // modeInject 1/k on deep voices, NLC bloom on open/tone/bass (0 on
     // slaps/tips), tensionMod 0 on chokes -> 0.45 on the udu hand-bend.
@@ -4645,20 +4647,31 @@ Kit latinPercKit() {
     Kit k{"Latin Perc", "Percussive", defaultPads(), {}, {}};
     auto& pads = k.pads;
 
-    // Latin Perc -- 28 distinct voices, family-grouped. Key corrections:
+    // Latin Perc -- 28 voices, family-grouped; no two pads render as
+    // near-duplicates and none duplicates a Hand Drums pad (fix plan T5.12,
+    // checked by test_factory_kit_sameness.cpp). Key corrections:
     // clave/triangle Bell->Shell (free-free bar) with b3=0.70 wood override
-    // on claves/castanets; timbales de-duplicated; cowbell feedback no-op
-    // removed; pandeiro b1/b3 set explicit (metallic shimmer). Exact per-pad
-    // values reconstructed from the cited archetypes + sibling kits within
-    // the plan's documented semantics (no structured table in repo).
+    // on claves/castanets, whose clicks are at 0.45 so the shell carries the
+    // pitch; timbales de-duplicated; cowbell feedback no-op removed; pandeiro
+    // b1/b3 set explicit (metallic shimmer); cabasa bright and short, shaker
+    // dark and long. Exact per-pad values reconstructed from the cited
+    // archetypes + sibling kits within the plan's documented semantics (no
+    // structured table in repo).
 
-    // Bongo Macho hi (0) -- Membrane/Impulse
+    // Pads 0-4 are the Latin tuning of the congas and bongos (fix plan T5.12,
+    // MB-194): higher, tighter heads than Hand Drums (Size 0.05 smaller, End
+    // pitch 2-3 semitones higher) struck nearer the edge (strikePosition
+    // 0.45), Level 1.00 (the smaller head and the outer strike play about
+    // 2 dB quieter). They used to copy Hand Drums pads 6, 8, 2, 0 and 4 field
+    // for field.
+
+    // Bongo Macho hi (0) -- Membrane/Impulse, 416 Hz (Hand Drums macho 350)
     pads[0].exciterType = ExciterType::Impulse;
     pads[0].bodyModel = BodyModelType::Membrane;
-    pads[0].material = 0.55; pads[0].size = 0.32; pads[0].decay = 0.28;
-    pads[0].level = 0.80; pads[0].strikePosition = 0.30;
-    pads[0].tsPitchEnvStart = toLogNorm(420);
-    pads[0].tsPitchEnvEnd   = toLogNorm(350);
+    pads[0].material = 0.55; pads[0].size = 0.27; pads[0].decay = 0.28;
+    pads[0].level = 1.00; pads[0].strikePosition = 0.45;
+    pads[0].tsPitchEnvStart = toLogNorm(500);
+    pads[0].tsPitchEnvEnd   = toLogNorm(416);
     pads[0].tsPitchEnvTime  = 0.04;
     pads[0].airLoading = 0.42; pads[0].modeScatter = 0.10;
     pads[0].decaySkew = 0.46; pads[0].nonlinearCoupling = 0.12;
@@ -4671,21 +4684,35 @@ Kit latinPercKit() {
     pads[0].bodyDampingB1 = 0.30; pads[0].bodyDampingB3 = 0.10;
     pads[0].pan = 0.60;
 
-    // Bongo Hembra lo (1)
-    pads[1] = pads[0];
-    pads[1].size = 0.40; pads[1].decay = 0.32;
-    pads[1].tsPitchEnvStart = toLogNorm(340);
-    pads[1].tsPitchEnvEnd   = toLogNorm(280);
+    // Bongo Hembra lo (1) -- 314 Hz (Hand Drums hembra 280); lighter air
+    // loading (0.28) and a darker click (0.55) keep it apart from Hand Drums
+    // hembra 44, bongo hi 42 and tan-tan 50 around it
+    pads[1].exciterType = ExciterType::Impulse;
+    pads[1].bodyModel = BodyModelType::Membrane;
+    pads[1].material = 0.55; pads[1].size = 0.35; pads[1].decay = 0.32;
+    pads[1].level = 1.00; pads[1].strikePosition = 0.45;
+    pads[1].tsPitchEnvStart = toLogNorm(380);
+    pads[1].tsPitchEnvEnd   = toLogNorm(314);
+    pads[1].tsPitchEnvTime  = 0.04;
+    pads[1].airLoading = 0.28; pads[1].modeScatter = 0.10;
     pads[1].decaySkew = 0.50; pads[1].nonlinearCoupling = 0.14;
+    pads[1].couplingStrength = 0.25; pads[1].secondaryEnabled = 1.0;
+    pads[1].secondarySize = 0.30; pads[1].secondaryMaterial = 0.40;
+    pads[1].tensionModAmt = 0.22;
+    pads[1].clickLayerMix = 0.55; pads[1].clickLayerContactMs = 0.15;
+    pads[1].clickLayerBrightness = 0.55;
+    pads[1].noiseLayerMix = 0.10; pads[1].noiseLayerColor = 0.40;
+    pads[1].bodyDampingB1 = 0.30; pads[1].bodyDampingB3 = 0.10;
     pads[1].pan = 0.56;
 
-    // Conga Hi open (2)
+    // Conga Hi open (2) -- 236 Hz (Hand Drums conga hi 210), tighter head
+    // (b1 0.42, b3 0.22) than Hand Drums quinto 39 and tan-tan 50 above it
     pads[2].exciterType = ExciterType::Impulse;
     pads[2].bodyModel = BodyModelType::Membrane;
-    pads[2].material = 0.50; pads[2].size = 0.50; pads[2].decay = 0.32;
-    pads[2].level = 0.80; pads[2].strikePosition = 0.30;
-    pads[2].tsPitchEnvStart = toLogNorm(280);
-    pads[2].tsPitchEnvEnd   = toLogNorm(210);
+    pads[2].material = 0.50; pads[2].size = 0.45; pads[2].decay = 0.32;
+    pads[2].level = 1.00; pads[2].strikePosition = 0.45;
+    pads[2].tsPitchEnvStart = toLogNorm(315);
+    pads[2].tsPitchEnvEnd   = toLogNorm(236);
     pads[2].tsPitchEnvTime  = 0.04;
     pads[2].airLoading = 0.50; pads[2].modeScatter = 0.10;
     pads[2].decaySkew = 0.50; pads[2].nonlinearCoupling = 0.14;
@@ -4695,16 +4722,16 @@ Kit latinPercKit() {
     pads[2].clickLayerMix = 0.55; pads[2].clickLayerContactMs = 0.16;
     pads[2].clickLayerBrightness = 0.65;
     pads[2].noiseLayerMix = 0.12; pads[2].noiseLayerColor = 0.45;
-    pads[2].bodyDampingB1 = 0.30; pads[2].bodyDampingB3 = 0.10;
+    pads[2].bodyDampingB1 = 0.42; pads[2].bodyDampingB3 = 0.22;
     pads[2].pan = 0.44;
 
-    // Conga Lo open (3)
+    // Conga Lo open (3) -- 178 Hz (Hand Drums tumba 150)
     pads[3].exciterType = ExciterType::Impulse;
     pads[3].bodyModel = BodyModelType::Membrane;
-    pads[3].material = 0.45; pads[3].size = 0.62; pads[3].decay = 0.40;
-    pads[3].level = 0.80; pads[3].strikePosition = 0.45;
-    pads[3].tsPitchEnvStart = toLogNorm(200);
-    pads[3].tsPitchEnvEnd   = toLogNorm(150);
+    pads[3].material = 0.45; pads[3].size = 0.57; pads[3].decay = 0.40;
+    pads[3].level = 1.00; pads[3].strikePosition = 0.45;
+    pads[3].tsPitchEnvStart = toLogNorm(238);
+    pads[3].tsPitchEnvEnd   = toLogNorm(178);
     pads[3].tsPitchEnvTime  = 0.04;
     pads[3].airLoading = 0.55; pads[3].modeScatter = 0.10;
     pads[3].modeInjectAmount = 0.10; pads[3].decaySkew = 0.60;
@@ -4719,11 +4746,12 @@ Kit latinPercKit() {
     pads[3].macroBodySize = 0.55;
     pads[3].pan = 0.40;
 
-    // Conga Slap (4)
+    // Conga Slap (4) -- no pitch envelope: the smaller head (Size 0.45, Hand
+    // Drums slap 0.50) sets the higher pitch; shorter (b1 0.55)
     pads[4].exciterType = ExciterType::Impulse;
     pads[4].bodyModel = BodyModelType::Membrane;
-    pads[4].material = 0.55; pads[4].size = 0.50; pads[4].decay = 0.18;
-    pads[4].level = 0.85; pads[4].strikePosition = 0.10;
+    pads[4].material = 0.55; pads[4].size = 0.45; pads[4].decay = 0.18;
+    pads[4].level = 1.00; pads[4].strikePosition = 0.45;
     pads[4].airLoading = 0.40; pads[4].modeScatter = 0.30;
     pads[4].decaySkew = 0.40;
     pads[4].couplingStrength = 0.20; pads[4].secondaryEnabled = 1.0;
@@ -4732,7 +4760,7 @@ Kit latinPercKit() {
     pads[4].clickLayerMix = 0.85; pads[4].clickLayerContactMs = 0.10;
     pads[4].clickLayerBrightness = 0.85;
     pads[4].noiseLayerMix = 0.15; pads[4].noiseLayerColor = 0.40;
-    pads[4].bodyDampingB1 = 0.45; pads[4].bodyDampingB3 = 0.10;
+    pads[4].bodyDampingB1 = 0.55; pads[4].bodyDampingB3 = 0.10;
     pads[4].macroPunch = 0.85;
     pads[4].pan = 0.42;
 
@@ -4802,24 +4830,39 @@ Kit latinPercKit() {
     pads[10].size = 0.22; pads[10].fmRatio = 0.55; pads[10].decay = 0.35;
     pads[10].pan = 0.40;
 
-    // Clave Hi (11) -- Bell -> Shell (free-free bar), b3=0.70 dry-wood override
+    // Clave Hi (11) -- Bell -> Shell (free-free bar), b3=0.70 dry-wood override.
+    // Click 0.45 so the shell carries the pitch (fix plan T5.12, MB-193: at
+    // 0.92 one click dominated both claves and the castanets); Size 0.06 puts
+    // the bar at 1306 Hz, Clave Lo (0.30) at 752 Hz, the castanets (0.12)
+    // between them; the claves' click is darker (0.60 / 0.50) than the
+    // castanets' (0.90).
     pads[11].exciterType = ExciterType::Impulse;
     pads[11].bodyModel = BodyModelType::Shell;
-    pads[11].material = 0.85; pads[11].size = 0.10; pads[11].decay = 0.12;
+    pads[11].material = 0.85; pads[11].size = 0.06; pads[11].decay = 0.12;
     pads[11].level = 0.80; pads[11].strikePosition = 0.85;  // free-end antinode
     pads[11].modeStretch = 0.50; pads[11].decaySkew = 0.45;
     pads[11].modeScatter = 0.10;
-    pads[11].clickLayerMix = 0.92; pads[11].clickLayerContactMs = 0.06;
-    pads[11].clickLayerBrightness = 0.92;
+    pads[11].clickLayerMix = 0.45; pads[11].clickLayerContactMs = 0.06;
+    pads[11].clickLayerBrightness = 0.60;
     pads[11].noiseLayerMix = 0.0;
     pads[11].airLoading = 0.0;
     pads[11].bodyDampingB3 = 0.70; pads[11].bodyDampingB1 = 0.40;
     pads[11].macroBrightness = 0.85;
     pads[11].pan = 0.34;
 
-    // Clave Lo (12)
-    pads[12] = pads[11];
-    pads[12].size = 0.16; pads[12].decay = 0.16;
+    // Clave Lo (12) -- the larger bar, written out (it used to copy pad 11)
+    pads[12].exciterType = ExciterType::Impulse;
+    pads[12].bodyModel = BodyModelType::Shell;
+    pads[12].material = 0.85; pads[12].size = 0.30; pads[12].decay = 0.16;
+    pads[12].level = 0.80; pads[12].strikePosition = 0.85;  // free-end antinode
+    pads[12].modeStretch = 0.50; pads[12].decaySkew = 0.45;
+    pads[12].modeScatter = 0.10;
+    pads[12].clickLayerMix = 0.45; pads[12].clickLayerContactMs = 0.06;
+    pads[12].clickLayerBrightness = 0.50;
+    pads[12].noiseLayerMix = 0.0;
+    pads[12].airLoading = 0.0;
+    pads[12].bodyDampingB3 = 0.70; pads[12].bodyDampingB1 = 0.40;
+    pads[12].macroBrightness = 0.85;
     pads[12].pan = 0.38;
 
     // Woodblock Hi (13) -- Plate/Impulse (free-plate Chladni)
@@ -4855,32 +4898,35 @@ Kit latinPercKit() {
     pads[15].bodyDampingB3 = 0.0; pads[15].bodyDampingB1 = 0.45;
     pads[15].pan = 0.44;
 
-    // Cabasa (16) -- NoiseBody, PhISEM broad (reso 0.16, r=0.7)
+    // Cabasa (16) -- NoiseBody, PhISEM broad (reso 0.16, r=0.7); the bright,
+    // short beaded scrape of the pair (the shaker is darker and longer;
+    // fix plan T5.12, MB-193)
     pads[16].exciterType = ExciterType::NoiseBurst;
     pads[16].bodyModel = BodyModelType::NoiseBody;
     pads[16].material = 0.85; pads[16].size = 0.10; pads[16].decay = 0.10;
     pads[16].level = 0.65;
-    pads[16].noiseBurstDuration = 0.25;
-    pads[16].noiseLayerMix = 0.85; pads[16].noiseLayerCutoff = 0.73;
+    pads[16].noiseBurstDuration = 0.15;
+    pads[16].noiseLayerMix = 0.85; pads[16].noiseLayerCutoff = 0.85;
     pads[16].noiseLayerResonance = 0.16;
-    pads[16].noiseLayerColor = 0.75; pads[16].noiseLayerDecay = 0.10;
+    pads[16].noiseLayerColor = 0.85; pads[16].noiseLayerDecay = 0.07;
     pads[16].clickLayerMix = 0.0;
     pads[16].airLoading = 0.0; pads[16].modeScatter = 0.30;
-    pads[16].bodyDampingB3 = 0.0; pads[16].bodyDampingB1 = 0.55;
+    pads[16].bodyDampingB3 = 0.0; pads[16].bodyDampingB1 = 0.70;
     pads[16].pan = 0.56;
 
-    // Hand Shaker (17) -- NoiseBody, PhISEM mid
+    // Hand Shaker (17) -- NoiseBody, PhISEM mid; darker and longer than the
+    // cabasa (fix plan T5.12, MB-193)
     pads[17].exciterType = ExciterType::NoiseBurst;
     pads[17].bodyModel = BodyModelType::NoiseBody;
-    pads[17].material = 0.82; pads[17].size = 0.12; pads[17].decay = 0.12;
+    pads[17].material = 0.68; pads[17].size = 0.12; pads[17].decay = 0.12;
     pads[17].level = 0.66;
-    pads[17].noiseBurstDuration = 0.35;
-    pads[17].noiseLayerMix = 0.85; pads[17].noiseLayerCutoff = 0.70;
+    pads[17].noiseBurstDuration = 0.45;
+    pads[17].noiseLayerMix = 0.85; pads[17].noiseLayerCutoff = 0.50;
     pads[17].noiseLayerResonance = 0.28;
-    pads[17].noiseLayerColor = 0.72; pads[17].noiseLayerDecay = 0.12;
+    pads[17].noiseLayerColor = 0.50; pads[17].noiseLayerDecay = 0.28;
     pads[17].clickLayerMix = 0.0;
     pads[17].airLoading = 0.0; pads[17].modeScatter = 0.36;
-    pads[17].bodyDampingB3 = 0.0; pads[17].bodyDampingB1 = 0.50;
+    pads[17].bodyDampingB3 = 0.0; pads[17].bodyDampingB1 = 0.25;
     pads[17].pan = 0.50;
 
     // Guiro (18) -- NoiseBody/Friction scrape
@@ -4962,13 +5008,14 @@ Kit latinPercKit() {
     pads[22].macroBrightness = 0.85;
     pads[22].pan = 0.66;
 
-    // Conga Bass center (23) -- deep open conga + 1/k weight
+    // Conga Bass center (23) -- deep open conga + 1/k weight, 134 Hz below
+    // the Latin tumba 39 (178 Hz) and Hand Drums tumba 36 (150 Hz)
     pads[23].exciterType = ExciterType::Impulse;
     pads[23].bodyModel = BodyModelType::Membrane;
-    pads[23].material = 0.42; pads[23].size = 0.60; pads[23].decay = 0.42;
+    pads[23].material = 0.42; pads[23].size = 0.66; pads[23].decay = 0.42;
     pads[23].level = 0.82; pads[23].strikePosition = 0.50;
-    pads[23].tsPitchEnvStart = toLogNorm(200);
-    pads[23].tsPitchEnvEnd   = toLogNorm(150);
+    pads[23].tsPitchEnvStart = toLogNorm(178);
+    pads[23].tsPitchEnvEnd   = toLogNorm(134);
     pads[23].tsPitchEnvTime  = 0.05;
     pads[23].airLoading = 0.58; pads[23].modeScatter = 0.12;
     pads[23].modeInjectAmount = 0.12; pads[23].decaySkew = 0.60;
@@ -5039,15 +5086,17 @@ Kit latinPercKit() {
     pads[26].bodyDampingB1 = 0.34; pads[26].bodyDampingB3 = 0.10;
     pads[26].pan = 0.50;
 
-    // Castanets (27) -- Shell/Impulse dry-wood click pair, choke group 2
+    // Castanets (27) -- Shell/Impulse dry-wood click pair, choke group 2.
+    // Brighter material and a shorter contact than the claves, the shell
+    // (Size 0.12) between Clave Hi and Clave Lo, click 0.45 (fix plan T5.12)
     pads[27].exciterType = ExciterType::Impulse;
     pads[27].bodyModel = BodyModelType::Shell;
-    pads[27].material = 0.80; pads[27].size = 0.06; pads[27].decay = 0.08;
+    pads[27].material = 0.90; pads[27].size = 0.12; pads[27].decay = 0.08;
     pads[27].level = 0.76; pads[27].strikePosition = 0.85;
     pads[27].chokeGroup = 2;
     pads[27].modeStretch = 0.50; pads[27].decaySkew = 0.42;
     pads[27].modeScatter = 0.10;
-    pads[27].clickLayerMix = 0.92; pads[27].clickLayerContactMs = 0.06;
+    pads[27].clickLayerMix = 0.45; pads[27].clickLayerContactMs = 0.03;
     pads[27].clickLayerBrightness = 0.90;
     pads[27].noiseLayerMix = 0.0;
     pads[27].airLoading = 0.0;

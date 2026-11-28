@@ -241,7 +241,19 @@ struct RuledEdit
 // low, strong shell ring (coupling 46, shell size 48, shell material 49) and
 // darker breath (noise mix 34, colour 38); the tarang top (pad 30) continues
 // the tarang row upward (Size 1, pitch 590 -> 555 Hz, slots 11, 12).
-constexpr std::array<RuledEdit, 85> kRuledEdits{{
+// Fix plan T5.12 (MB-193, MB-194): Latin Perc. The congas and bongos (pads 0-4)
+// are the Latin tuning instead of copies of Hand Drums pads: smaller heads
+// (Size, slot 1), struck at 0.45 (3), Level 1.00 (4), higher pitch envelopes
+// (Start / End, slots 11, 12); the hembra (pad 1) also a lighter air loading
+// (44) and a darker click (41), the conga hi (2) a tighter authored body b1 /
+// b3 (42, 43, v5 absolute encoding), the slap (4) a higher b1. The claves (11,
+// 12) and castanets (27): click mix 0.45 (39), the claves a darker click (41),
+// spread Sizes (1), the castanets a brighter Material (0) and a shorter contact
+// (40). Cabasa (16) bright and short, shaker (17) dark and long: burst (32),
+// noise cutoff (35), noise decay (37), noise colour (38), authored body b1
+// (42); the shaker also Material (0). Conga bass (23): larger head (1), lower
+// pitch envelope (11, 12).
+constexpr std::array<RuledEdit, 136> kRuledEdits{{
     {"Orchestral", 16, 20, 0.5f},
     {"Orchestral", 17, 20, 0.5f},
     {"Orchestral", 18, 20, 0.5f},
@@ -327,6 +339,57 @@ constexpr std::array<RuledEdit, 85> kRuledEdits{{
     {"Tabla", 30, 1, 0.24f},
     {"Tabla", 30, 11, 0.7349110f},
     {"Tabla", 30, 12, 0.7216315f},
+    {"Latin Perc", 0, 1, 0.27f},
+    {"Latin Perc", 0, 3, 0.45f},
+    {"Latin Perc", 0, 4, 1.00f},
+    {"Latin Perc", 0, 11, 0.6989700f},
+    {"Latin Perc", 0, 12, 0.6590317f},
+    {"Latin Perc", 1, 1, 0.35f},
+    {"Latin Perc", 1, 3, 0.45f},
+    {"Latin Perc", 1, 4, 1.00f},
+    {"Latin Perc", 1, 11, 0.6393768f},
+    {"Latin Perc", 1, 12, 0.5979498f},
+    {"Latin Perc", 1, 41, 0.55f},
+    {"Latin Perc", 1, 44, 0.28f},
+    {"Latin Perc", 2, 1, 0.45f},
+    {"Latin Perc", 2, 3, 0.45f},
+    {"Latin Perc", 2, 4, 1.00f},
+    {"Latin Perc", 2, 11, 0.5986403f},
+    {"Latin Perc", 2, 12, 0.5359410f},
+    {"Latin Perc", 2, 42, 0.42f},
+    {"Latin Perc", 2, 43, 0.22f},
+    {"Latin Perc", 3, 1, 0.57f},
+    {"Latin Perc", 3, 4, 1.00f},
+    {"Latin Perc", 3, 11, 0.5377735f},
+    {"Latin Perc", 3, 12, 0.4746950f},
+    {"Latin Perc", 4, 1, 0.45f},
+    {"Latin Perc", 4, 3, 0.45f},
+    {"Latin Perc", 4, 4, 1.00f},
+    {"Latin Perc", 4, 42, 0.55f},
+    {"Latin Perc", 11, 1, 0.06f},
+    {"Latin Perc", 11, 39, 0.45f},
+    {"Latin Perc", 11, 41, 0.60f},
+    {"Latin Perc", 12, 1, 0.30f},
+    {"Latin Perc", 12, 39, 0.45f},
+    {"Latin Perc", 12, 41, 0.50f},
+    {"Latin Perc", 16, 32, 0.15f},
+    {"Latin Perc", 16, 35, 0.85f},
+    {"Latin Perc", 16, 37, 0.07f},
+    {"Latin Perc", 16, 38, 0.85f},
+    {"Latin Perc", 16, 42, 0.70f},
+    {"Latin Perc", 17, 0, 0.68f},
+    {"Latin Perc", 17, 32, 0.45f},
+    {"Latin Perc", 17, 35, 0.50f},
+    {"Latin Perc", 17, 37, 0.28f},
+    {"Latin Perc", 17, 38, 0.50f},
+    {"Latin Perc", 17, 42, 0.25f},
+    {"Latin Perc", 23, 1, 0.66f},
+    {"Latin Perc", 23, 11, 0.4746950f},
+    {"Latin Perc", 23, 12, 0.4130374f},
+    {"Latin Perc", 27, 0, 0.90f},
+    {"Latin Perc", 27, 1, 0.12f},
+    {"Latin Perc", 27, 39, 0.45f},
+    {"Latin Perc", 27, 40, 0.03f},
 }};
 
 // Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): the Level (slot 4)

@@ -11,6 +11,7 @@
 
 #include "kit_sameness_helpers.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <sstream>
@@ -158,6 +159,10 @@ int factoryKitIndex(const std::string& category, const std::string& kitName)
 // The enabled pads among `notes` of a loaded factory kit: each note and the
 // mean of `hits` hits (hit numbers 0 .. hits - 1 of the per-hit seeding), each
 // from silence on a freshly reset processor and analysed over `seconds`.
+// reloadEachHit false resets (reloads the kit) only before a pad's first hit and
+// after a hit that still sounds at the end of its window: a hit that decayed
+// inside the window leaves the next one starting from silence anyway, and the
+// reset (setActive) costs more than the render.
 struct PadReading
 {
     int note = 0;
@@ -165,7 +170,7 @@ struct PadReading
 };
 
 std::vector<PadReading> readEnabledPads(const Membrum::TestRig::FactoryKit& kit, const std::vector<int>& notes,
-                                        double seconds, int hits)
+                                        double seconds, int hits, bool reloadEachHit = true)
 {
     namespace R = Membrum::TestRig;
     std::vector<PadReading> out;
@@ -178,7 +183,8 @@ std::vector<PadReading> readEnabledPads(const Membrum::TestRig::FactoryKit& kit,
         std::vector<Feat> feats;
         for (int h = 0; h < hits; ++h)
         {
-            R::loadKitInto(rig, kit);
+            if (reloadEachHit || feats.empty() || feats.back().decayOver)
+                R::loadKitInto(rig, kit);
             rig.proc->voicePoolForTest().setPadHitCountForTest(p, static_cast<std::uint32_t>(h));
             const auto r = R::render(rig, {R::onAt(0, note, kVelocity100)}, static_cast<int>(kSampleRate * seconds));
             feats.push_back(R::analyseHit(r.L, r.R, kSampleRate, false, r.nonFinite));
@@ -227,6 +233,123 @@ TEST_CASE("Factory kit sameness: Tabla has no near-duplicate pads", "[preset][ki
     }
     INFO(pads.size() << " enabled pads; near-duplicate pairs:" << flagged.str());
     CHECK(nearDuplicates == 0);
+}
+
+// MB-193: Latin Perc's 28 pads are 28 voices; no two enabled pads render as
+// near-duplicates under the audit's rule (the claves, the castanets, the cabasa
+// and the shaker were the near-duplicate pairs). A single hit of these pads
+// spans up to 12 dB of band distance against the next hit of the same pad
+// (per-hit seeding), which hides a near-duplicate pair behind the noise, so
+// each pad is read as the mean of 8 hits. Every pad that decays inside 2 s is
+// read in full; the five longer ones (39, 54, 59, 60, 62) all read 2 s, which
+// can only make a pair look closer.
+TEST_CASE("Factory kit sameness: Latin Perc has no near-duplicate pads", "[preset][kit_sameness]")
+{
+    constexpr int kHits = 8;
+    std::vector<int> notes;
+    for (int n = 36; n < 64; ++n)
+        notes.push_back(n);
+    const int idx = factoryKitIndex("Percussive", "Latin Perc");
+    REQUIRE(idx >= 0);
+    const auto kit = Membrum::TestRig::loadFactoryKit(idx);
+    REQUIRE(kit.ok);
+    const auto pads = readEnabledPads(kit, notes, 2.0, kHits, false);
+    REQUIRE(pads.size() == notes.size());
+
+    int nearDuplicates = 0;
+    std::ostringstream flagged;
+    for (std::size_t a = 0; a < pads.size(); ++a)
+    {
+        REQUIRE_FALSE(pads[a].feat.silent());
+        for (std::size_t b = a + 1; b < pads.size(); ++b)
+        {
+            if (!isNearDuplicate(pads[a].feat, pads[b].feat))
+                continue;
+            ++nearDuplicates;
+            flagged << " " << pads[a].note << "/" << pads[b].note << " (bandDist "
+                    << bandDist(pads[a].feat, pads[b].feat) << " dB, centroid ratio "
+                    << ratioHiLo(pads[a].feat.centroidHz, pads[b].feat.centroidHz) << ", decay ratio "
+                    << ratioHiLo(pads[a].feat.decayS, pads[b].feat.decayS) << ")";
+        }
+    }
+    INFO(pads.size() << " enabled pads; near-duplicate pairs:" << flagged.str());
+    CHECK(nearDuplicates == 0);
+}
+
+// MB-194: the Latin congas and bongos are not the Hand Drums ones. Every Latin
+// Perc pad is at least 3 dB of band distance from every Hand Drums pad with the
+// same exciter and body, whatever the two notes. Each pad is the mean of 8 hits
+// (a single hit spans up to 7 dB of band distance against the next one), and
+// the 24 bands read the first second, so each hit renders 1 s.
+TEST_CASE("Factory kit sameness: no Latin Perc pad duplicates a Hand Drums pad", "[preset][kit_sameness]")
+{
+    constexpr int kHits = 8;
+    const int latinIdx = factoryKitIndex("Percussive", "Latin Perc");
+    const int handIdx = factoryKitIndex("Percussive", "Hand Drums");
+    REQUIRE(latinIdx >= 0);
+    REQUIRE(handIdx >= 0);
+    const auto latin = Membrum::TestRig::loadFactoryKit(latinIdx);
+    const auto hand = Membrum::TestRig::loadFactoryKit(handIdx);
+    REQUIRE(latin.ok);
+    REQUIRE(hand.ok);
+
+    const auto sameKind = [](const Membrum::State::PadSnapshot& a, const Membrum::State::PadSnapshot& b) {
+        return a.exciterType == b.exciterType && a.bodyModel == b.bodyModel;
+    };
+    std::vector<int> latinNotes;
+    std::vector<int> handNotes;
+    for (int a = 0; a < Membrum::kNumPads; ++a)
+    {
+        const auto& pa = latin.snap.pads[static_cast<std::size_t>(a)];
+        if (!padEnabled(pa))
+            continue;
+        bool matched = false;
+        for (int b = 0; b < Membrum::kNumPads; ++b)
+        {
+            const auto& pb = hand.snap.pads[static_cast<std::size_t>(b)];
+            if (padEnabled(pb) && sameKind(pa, pb))
+            {
+                matched = true;
+                if (std::find(handNotes.begin(), handNotes.end(), 36 + b) == handNotes.end())
+                    handNotes.push_back(36 + b);
+            }
+        }
+        if (matched)
+            latinNotes.push_back(36 + a);
+    }
+    REQUIRE_FALSE(latinNotes.empty());
+    std::sort(handNotes.begin(), handNotes.end());
+
+    const auto latinPads = readEnabledPads(latin, latinNotes, 1.0, kHits, false);
+    const auto handPads = readEnabledPads(hand, handNotes, 1.0, kHits, false);
+    REQUIRE(latinPads.size() == latinNotes.size());
+    REQUIRE(handPads.size() == handNotes.size());
+
+    int pairs = 0;
+    int close = 0;
+    double minDist = 1e9;
+    std::ostringstream flagged;
+    for (const auto& l : latinPads)
+    {
+        REQUIRE_FALSE(l.feat.silent());
+        for (const auto& h : handPads)
+        {
+            if (!sameKind(latin.snap.pads[static_cast<std::size_t>(l.note - 36)],
+                          hand.snap.pads[static_cast<std::size_t>(h.note - 36)]))
+                continue;
+            ++pairs;
+            const double d = bandDist(l.feat, h.feat);
+            minDist = std::min(minDist, d);
+            if (d < 3.0)
+            {
+                ++close;
+                flagged << " Latin " << l.note << " / Hand Drums " << h.note << " (" << d << " dB)";
+            }
+        }
+    }
+    INFO(pairs << " exciter/body-matched pairs, smallest bandDist " << minDist << " dB; under 3 dB:"
+               << flagged.str());
+    CHECK(close == 0);
 }
 
 // MB-086 / MB-185: no two enabled pads of any factory kit hold one voice (every
