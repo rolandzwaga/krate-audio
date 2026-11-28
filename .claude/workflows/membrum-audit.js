@@ -152,8 +152,8 @@ ARCHITECTURE FACTS (trust these; verify details in code):
   Kits/. Pad presets (one pad's sound) use Membrum/Pads with subcategories
   Kick, Snare, Tom, Hat, Cymbal, Perc, Tonal, FX. dsp/default_kit.h builds the
   default kit. Design constraints that are INTENDED: maxPolyphony stays in
-  [4,16]; modeInject > 0 rings undamped; the Friction exciter sustains without
-  a note-off. Goldens: plugins/membrum/tests/golden/*.bin
+  [4,16]; Friction bows while the note is held and releases at note-off;
+  modeInject > 0 holds a flat plateau until note-off, then decays with T60 = 0.3 + 4.7 x decay^2 s (T6.11). Goldens: plugins/membrum/tests/golden/*.bin
   (approval/test_phase1_regression.cpp).
 - KrateDSP consumed (dsp/include/krate/dsp/): processors/
   modal_resonator_bank.h, waveguide_string.h, impact_exciter.h, bow_exciter.h,

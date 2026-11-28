@@ -220,7 +220,7 @@ A power user (or future Phase 6 UI) needs to set individual per-pair coupling co
   4. NoiseBody → **Hat/Cymbal**
   5. Any other configuration → **Perc**
   Rules are evaluated in order; the first matching rule wins.
-- **FR-034**: When Tier 1 knobs change, the resolver MUST recompute `computedGain` for all affected pairs and regenerate the flat `effectiveGain[32][32]` array. Per-pair coefficients set directly (Tier 2 / programmatic access) MUST set `overrideGain` and `hasOverride = true` for that specific pair, causing the resolver to use `overrideGain` instead of `computedGain` for that pair only.
+- **FR-034**: When Tier 1 knobs change, the resolver MUST recompute `computedGain` for all affected pairs and regenerate the flat `effectiveGain[32][32]` array. Per-pair coefficients set directly (Tier 2 / programmatic access) MUST set `overrideGain` and `hasOverride = true` for that specific pair, causing the resolver to use `overrideGain` instead of `computedGain` for that pair only. *(Removed in 0.9.0: the 32x32 matrix UI, the Tier 2 per-pair override layer and Solo (see `plugins/membrum/CHANGELOG.md`, [0.9.0], Removed). The Tier 1 recompute clause stays in force.)*
 
 #### Stability and Safety
 
@@ -350,11 +350,11 @@ grep -r "coupling" plugins/membrum/src/
 | FR-021 | MET | coupling_matrix.h uses per-pad amount as src×dst multiplier |
 | FR-022 | MET | test_coupling_state.cpp:525 per-pad preset exclusion test passes |
 | FR-023 | MET | voice_pool.cpp:216-221 skips noteOn when couplingAmount==0 |
-| FR-030 | MET | coupling_matrix.h:185-188 computedGain_, overrideGain_, hasOverride_, effectiveGain_[32][32] |
+| FR-030 | MET (v0.5.0); override part REMOVED in 0.9.0 | `computedGain_` / `overrideGain_` / `hasOverride_` no longer exist; today `plugins/membrum/src/dsp/coupling_matrix.h` holds only `effectiveGain_[kSize][kSize]` (kSize = 32), written by `recomputeFromTier1`. Removed in 0.9.0: the 32x32 matrix UI, the Tier 2 per-pair override layer and Solo (see `plugins/membrum/CHANGELOG.md`, [0.9.0], Removed) |
 | FR-031 | MET | coupling_matrix.h:95 std::clamp(coeff, 0.0f, kMaxCoefficient=0.05f) |
 | FR-032 | MET | processor.cpp:792-795 state v5 writes overrideCount+entries |
 | FR-033 | MET | pad_category.h:27-43 priority-ordered rule chain |
-| FR-034 | MET | processor.cpp:231 recomputeFromTier1 on knob change; override priority preserved |
+| FR-034 | MET (v0.5.0); override part REMOVED in 0.9.0 | Tier 1 part: `CouplingMatrix::recomputeFromTier1` (`coupling_matrix.h`) runs on a knob change. Removed in 0.9.0: the 32x32 matrix UI, the Tier 2 per-pair override layer and Solo (see `plugins/membrum/CHANGELOG.md`, [0.9.0], Removed) |
 | FR-040 | MET | processor.h:110-127 energy limiter kThreshold=0.1 (-20 dBFS); processor.cpp:643 applied |
 | FR-041 | MET | test_coupling_energy.cpp:337 velocity scaling verified via voice output amplitude |
 | FR-042 | MET | SympatheticResonance 64-slot eviction (kMaxSympatheticResonators) |

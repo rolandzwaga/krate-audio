@@ -6,7 +6,7 @@ allowed-tools: Read, Glob, Grep
 
 # Membrum — Drum Synthesizer
 
-Membrum is a physically-modelled drum synth (AU `aumu`) and the current active-development plugin.
+Membrum is a physically-modelled drum synth (AU `aumu`).
 When editing files under `plugins/membrum/`, its leaf `CLAUDE.md` auto-loads with the build/test/param
 facts — this skill carries the domain lore that also applies when you're reasoning about Membrum from
 elsewhere (DSP library, presets, tooling).
@@ -23,9 +23,12 @@ Exciter (strike/noise) → Body resonator → parallel noise layer → per-voice
 
 - **Kit categories are FIXED:** `Acoustic`, `Electronic`, `Percussive`, `Unnatural`. Never invent new ones;
   filesystem subdir AND XML metadata must both match.
-- **Ring/range:** `maxPolyphony` ∈ `[4,16]`; `modeInject > 0` rings undamped (flat plateau);
-  Friction sustains without note-off (use NoiseBurst for one-shot swirls). Enforced by factory
-  round-trip + infinite-ring tests.
+- **Ring/range:** `maxPolyphony` ∈ `[4,16]`. Friction bows while the note is held and releases at
+  note-off; `modeInject > 0` holds a flat plateau until note-off, then decays with T60 = 0.3 + 4.7 x decay^2 s.
+  A NoteOn-only hit on a Friction or `modeInject` pad sustains by design (use NoiseBurst for one-shot swirls);
+  the infinite-ring note-off sweeps cover every pad (T6.11). Enforced by factory round-trip + infinite-ring tests.
+  Documented simplification (MB-255): the default kit's tom b3 is 0.10e-3 s (T5.8, 821ea109), so
+  T60_500 / T60_f0 = 0.180 against Fletcher and Rossing's 0.5.
 - **Presets** live in `C:\ProgramData\Krate Audio\Membrum\Kits\{category}\`, NOT in the VST3 bundle.
   Install via the build target; never hand-copy a single VST3 file (missing `Resources/editor.uidesc`
   → blank UI + crash on unload).
