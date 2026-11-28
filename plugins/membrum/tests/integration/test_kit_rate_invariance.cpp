@@ -21,7 +21,9 @@
 //     (hit counts 32..63 against 0..31), the pad's own hit-to-hit spread;
 //     the test rate plays hit counts 0..31 (fix plan T4.39, ruling Q3: 8
 //     hits left a median floor of 0.5 dB, so the median bar could not be
-//     read apart from the hit-to-hit noise).
+//     read apart from the hit-to-hit noise). The every-pad cases and the
+//     note-42 hats read 64-hit sets the same way (fix plan T8.6 follow-up,
+//     kLongHits).
 //
 // Acceptance (fix plan T4.39, step 4): at 96 kHz no pad is more than 1 dB
 // above its own 48 kHz floor, and the median distance over every enabled
@@ -67,6 +69,11 @@ namespace {
 constexpr int    kBlock       = 256;
 constexpr int    kBuses       = Membrum::kMaxOutputBuses;
 constexpr int    kHits        = 32;  // fix plan T4.39, ruling Q3
+// Fix plan T8.6 follow-up (MARGIN rule): on 32-hit sets the over-floor reading
+// of the noisiest pads spans 0.5-0.9 dB over disjoint sets (a NoiseBurst hat's
+// floor alone 0.3-1.4 dB); 64-hit sets halve that. The every-pad cases and the
+// note-42 hats read 64-hit sets; the median keeps 32.
+constexpr int    kLongHits    = 64;
 constexpr float  kVelocity    = 100.0f / 127.0f;
 constexpr int    kBands       = 8;
 constexpr double kBandLoHz    = 62.5;
@@ -177,11 +184,15 @@ public:
 
     Membrum::VoicePool& pool() noexcept { return proc_->voicePoolForTest(); }
 
-    /// One hit of `note`, `numSamples` of the main bus, mono (L + R) / 2.
+    /// One hit of `note`, `numSamples` of the main bus, mono (L + R) / 2. Once
+    /// every voice has ended and 16 blocks in a row stay below 1e-8, the rest
+    /// of the window is left at zero instead of rendered (as TestRig::render
+    /// does): it adds no energy to a band within 40 dB of the loudest.
     std::vector<float> renderHit(int note, int numSamples)
     {
         std::vector<float> mono(static_cast<std::size_t>(numSamples), 0.0f);
-        for (int start = 0; start < numSamples; start += kBlock)
+        int quietBlocks = 0;
+        for (int start = 0; start < numSamples && quietBlocks < 16; start += kBlock)
         {
             const int n = std::min(kBlock, numSamples - start);
             events_.clear();
@@ -191,6 +202,7 @@ public:
             std::fill(buf_.begin(), buf_.end(), 0.0f);
             data_.numSamples = n;
             proc_->process(data_);
+            float blockPeak = 0.0f;
             for (int s = 0; s < n; ++s)
             {
                 float l = chans_[0][s];
@@ -198,7 +210,12 @@ public:
                 if (!Krate::DSP::detail::isFinite(l)) l = 0.0f;
                 if (!Krate::DSP::detail::isFinite(r)) r = 0.0f;
                 mono[static_cast<std::size_t>(start + s)] = 0.5f * (l + r);
+                blockPeak = std::max({blockPeak, std::abs(l), std::abs(r)});
             }
+            if (!proc_->voicePoolForTest().isAnyVoiceActive() && blockPeak < 1e-8f)
+                ++quietBlocks;
+            else
+                quietBlocks = 0;
         }
         return mono;
     }
@@ -262,35 +279,51 @@ std::array<double, kBands> octaveBands(const std::vector<float>& x, double sampl
     return bands;
 }
 
-/// Band levels (dB, power mean over hits firstHit .. firstHit + kHits - 1) of
-/// every pad in `notes` of `kit` at `sampleRate`.
-std::vector<std::array<double, kBands>> padBandLevels(int kit, const std::vector<int>& notes,
-                                                      double sampleRate, std::uint32_t firstHit)
+using BandLevels = std::vector<std::array<double, kBands>>;
+
+/// Band levels (dB) of every pad in `notes` of `kit` at `sampleRate`, for
+/// `sets` consecutive sets of `hits` hits: set s is the power mean over hits
+/// firstHit + s * hits .. firstHit + (s + 1) * hits - 1. Every hit is played on
+/// a freshly loaded kit, so one Processor serves every set (preparing a kit
+/// with FMImpulse pads takes seconds the first time).
+std::vector<BandLevels> padBandLevelSets(int kit, const std::vector<int>& notes, double sampleRate,
+                                         std::uint32_t firstHit, int hits, int sets)
 {
     const auto comp = loadKitComponentState(kit);
     REQUIRE_FALSE(comp.empty());
     Rig rig(sampleRate);
     const int numSamples = static_cast<int>(std::lround(sampleRate));
-    std::vector<std::array<double, kBands>> out;
+    std::vector<BandLevels> out(static_cast<std::size_t>(sets));
     for (int note : notes)
     {
         const int pad = note - Membrum::kFirstDrumNote;
-        std::array<double, kBands> sum{};
-        for (int h = 0; h < kHits; ++h)
+        for (int s = 0; s < sets; ++s)
         {
-            rig.load(comp);
-            rig.pool().setPadHitCountForTest(pad, firstHit + static_cast<std::uint32_t>(h));
-            const auto bands = octaveBands(rig.renderHit(note, numSamples), sampleRate);
+            std::array<double, kBands> sum{};
+            for (int h = 0; h < hits; ++h)
+            {
+                rig.load(comp);
+                rig.pool().setPadHitCountForTest(pad, firstHit + static_cast<std::uint32_t>(s * hits + h));
+                const auto bands = octaveBands(rig.renderHit(note, numSamples), sampleRate);
+                for (int b = 0; b < kBands; ++b)
+                    sum[static_cast<std::size_t>(b)] += bands[static_cast<std::size_t>(b)];
+            }
+            std::array<double, kBands> db{};
             for (int b = 0; b < kBands; ++b)
-                sum[static_cast<std::size_t>(b)] += bands[static_cast<std::size_t>(b)];
+                db[static_cast<std::size_t>(b)] =
+                    10.0 * std::log10(std::max(sum[static_cast<std::size_t>(b)] / hits, 1.0e-30));
+            out[static_cast<std::size_t>(s)].push_back(db);
         }
-        std::array<double, kBands> db{};
-        for (int b = 0; b < kBands; ++b)
-            db[static_cast<std::size_t>(b)] =
-                10.0 * std::log10(std::max(sum[static_cast<std::size_t>(b)] / kHits, 1.0e-30));
-        out.push_back(db);
     }
     return out;
+}
+
+/// Band levels (dB, power mean over hits firstHit .. firstHit + hits - 1) of
+/// every pad in `notes` of `kit` at `sampleRate`.
+BandLevels padBandLevels(int kit, const std::vector<int>& notes, double sampleRate, std::uint32_t firstHit,
+                         int hits = kHits)
+{
+    return padBandLevelSets(kit, notes, sampleRate, firstHit, hits, 1).front();
 }
 
 double bandDistance(const std::array<double, kBands>& x, const std::array<double, kBands>& ref)
@@ -318,12 +351,15 @@ struct PadReading
     double floor = 0.0;
 };
 
-/// 96 kHz distance and 48 kHz floor of `notes` of `kit`; each pad printed.
-std::vector<PadReading> readKit(int kit, const std::vector<int>& notes)
+/// 96 kHz distance and 48 kHz floor of `notes` of `kit` on sets of `hits`
+/// hits (48 kHz reference = hits 0 .. hits - 1, floor = the next `hits`, test
+/// rate = hits 0 .. hits - 1); each pad printed.
+std::vector<PadReading> readKit(int kit, const std::vector<int>& notes, int hits)
 {
-    const auto ref   = padBandLevels(kit, notes, 48000.0, 0u);
-    const auto other = padBandLevels(kit, notes, 48000.0, static_cast<std::uint32_t>(kHits));
-    const auto hi    = padBandLevels(kit, notes, 96000.0, 0u);
+    const auto at48  = padBandLevelSets(kit, notes, 48000.0, 0u, hits, 2);
+    const auto& ref  = at48[0];
+    const auto& other = at48[1];
+    const auto hi    = padBandLevels(kit, notes, 96000.0, 0u, hits);
     std::vector<PadReading> out;
     for (std::size_t i = 0; i < notes.size(); ++i)
     {
@@ -361,24 +397,25 @@ void checkOverFloor(const std::vector<PadReading>& readings)
     }
 }
 
-void checkPads(const std::vector<std::pair<int, int>>& pads)
+void checkPads(const std::vector<std::pair<int, int>>& pads, int hits = kHits)
 {
     std::vector<PadReading> all;
     for (const auto& [kit, note] : pads)
     {
-        const auto r = readKit(kit, {note});
+        const auto r = readKit(kit, {note}, hits);
         all.insert(all.end(), r.begin(), r.end());
     }
     checkOverFloor(all);
 }
 
-/// Every enabled pad of the kits [firstKit, firstKit + count).
+/// Every enabled pad of the kits [firstKit, firstKit + count), on sets of
+/// kLongHits hits.
 void checkKits(int firstKit, int count)
 {
     std::vector<PadReading> all;
     for (int kit = firstKit; kit < firstKit + count; ++kit)
     {
-        const auto r = readKit(kit, enabledNotes(kit));
+        const auto r = readKit(kit, enabledNotes(kit), kLongHits);
         all.insert(all.end(), r.begin(), r.end());
     }
     REQUIRE(all.size() > 80u);
@@ -413,7 +450,10 @@ TEST_CASE("T4.39: Cajon and Frames 43 and Latin Perc 56 sound at 96 kHz within t
 TEST_CASE("T4.39: the note-42 closed hats of Experimental FX and 808 sound at 96 kHz within their 48 kHz hit-to-hit spread",
           "[sample_rate][kit]")
 {
-    checkPads({{17, 42}, {5, 42}});  // named by the fix plan: +1.21 -> -0.98, +1.31 -> -1.59
+    // Named by the fix plan: +1.21 -> -0.98, +1.31 -> -1.59 on 32-hit sets. The
+    // EFX hat's 48 kHz floor spans 0.3-1.4 dB over disjoint 32-hit sets, so both
+    // hats read 64-hit sets (T8.6 follow-up).
+    checkPads({{17, 42}, {5, 42}}, kLongHits);
 }
 
 TEST_CASE("T4.39: Experimental FX Kit 41 and Ghost Bones 45 sound at 96 kHz within their 48 kHz hit-to-hit spread",

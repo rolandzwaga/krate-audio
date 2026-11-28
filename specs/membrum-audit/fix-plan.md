@@ -7912,6 +7912,46 @@ Lane A's tests are out of scope.
 - THIN, handed on: SC-005 Friction / String 1.040 -> T4.38; 13 factory pads 1.011-1.048 -> T5.14 (both recorded in
   those sections).
 
+**Follow-up (2026-11-28, lane B, pre-authorized: the user was asleep and said to take lane B's recommendations; base
+c8c8c062, lane A's T6.11 cost rounds merged; margin table f:/tmp/membrum-fix-laneb/T8.6-followup/final-margins.tsv,
+per-hit probe readings probe1.txt / probe2.txt / probe3.txt there):** the THIN items routed here since `e706cb62`, plus
+a margin re-check of lane B's T5.x kit cases. Spread = range over disjoint hit sets (4-8 sets), ratios on the log scale.
+- Clear with margin on this base, unchanged: AS crash 2 (8.71 dB / 0.784 / 1.321 as at T5.13; single hit, spread over
+  8 hits), the five pedal-hat cases (tightest 808 peak -3.15 dB, needs 3.37 / has 3.65), the kicks (909/Trap 1.529 st,
+  needs 0.195 / has 0.529), no shared voice (exact).
+- EFX metal hats: lane A's round 2 moved 42/44 from 11.48 dB / 1.147 / 1.300 (T5.7) to 5.50 / 1.193 / 1.241; the 8-hit
+  centroid ratio cleared by 0.081 against 0.082 needed. Fixed: the three hats are read from ONE load of the kit
+  (`renderFactoryPadMeans`; loading the Experimental FX kit costs about 10 s of make-up probes per Processor, which was
+  most of the case's 29 s) on 32-hit means: 42/44 1.202 (ln-margin 0.089, needs 0.049), case 29 -> 10 s in a loaded shard.
+- T4.39 rate invariance: `padBandLevelSets` plays the 48 kHz reference and floor sets on one Processor, and a hit's render
+  stops once the voices end and 16 blocks stay under 1e-8 (readings identical to 6 digits, every per-push case faster
+  in a loaded shard: hats 42 -> 32 s, EFX 41 / GB 45 48 -> 29 s, the others 25-29 -> 16-18 s; 49 / 48 s with lane A's
+  full gate running alongside; still above 15 s, as before). The note-42 hats and the every-pad [long]
+  cases read 64-hit sets (`kLongHits`; the median keeps 32): EFX 42 reads -0.66 (margin 1.66 against 0.83 needed; on 32-hit sets 1.96 against
+  2.32), Latin Perc 63 +0.35, World Metal 58 +0.33, World Metal 66 +0.13 clear. AS 42 and 808 42 cleared already.
+- FMImpulse contract: by construction (|carrier| <= level = velocity x ampEnv <= 1; 0.947-0.958 is the amp envelope
+  before the first carrier peak at velocity 1, the worst case), reported, not changed.
+- Tabla 45/50 is a near-duplicate on 12- and 24-hit means (24-hit: 2.35 dB / 1.100 / 1.025): a kit-data red for T5.14,
+  not added to the Tabla case's pad set until T5.14 separates it.
+- THIN after every context tried (lane B's recommendation in brackets):
+  - Tabla case (6 hits): 39/59 3.58 dB (needs 3.91), 36/42 4.63 (needs 4.91), 48/53 centroid 1.125 (needs 1.21: spread 0.048 on the log scale).
+    12 hits clear 39/59, 24 hits clear 36/42; 48/53 reads 1.155 on 24 hits, exactly the 5 % clause, so it is kit data.
+    24 hits cost about 50 s per shard (4 s renders of the ringing pads). [48/53 -> T5.14 separates the pair by pitch or
+    brightness; keep 6 hits per push.]
+  - Latin Perc case (8 hits): 55/56 6.32 dB with spread 3.09 (needs 9.19), 41/42 decay 1.598 (needs 1.85). Cross-kit
+    case (8 hits): L37/H44, L37/H50, L38/H39, L38/H44, L40/H47 4.74-5.49 dB with spreads 1.0-1.8. 24-hit means clear all
+    of them (55/56 4.38, needs 3.84; L38/H39 4.43, needs 4.11) but cost about 30 s each per shard. No disjoint 8-hit
+    set flags any of these pairs. [Accept THIN per push; no kit change.]
+  - Rate [long], 64-hit sets: Drone and Sustain 57 +0.85 (128 hits +0.92) and Experimental FX 50 +0.71 (128 hits +0.86)
+    are systematic: 96 kHz reads 1.1-1.4 dB from 48 kHz while the floor shrinks with more hits, so more hits only
+    approach the bar. LinnDrum 37 +0.58, Ghost Bones 43 +0.45, AS 62 +0.40 (spread 0.42-0.68). [Drone 57 / EFX 50: a
+    code cause (the oversampled FMImpulse and the drive / fold path at 96 kHz), reported for lane A; the other three
+    accept THIN.]
+- Gates: scoped GATE GREEN (18 cases); full membrum gate with [long] GATE RED 16, 1037 cases, 2068 s, every red in the
+  known-red / freeze-routed list (velocity timbre x8, limiter headroom x4, Resonant pads 909 38, tone-shaper resonance
+  x2, CLAP burst count); the four every-pad [long] cases pass on 64-hit sets (1083-1444 s each, loaded). Tests only:
+  no pluginval; clang-tidy on the two changed test TUs: 0 warnings on the changed lines.
+
 ### T8.7 — Lane A's audit tests clear their bars with margin
 
 **Findings:** none of its own: the user's margin rule (2026-11-26), applied to the tests lane A added or rewrote.

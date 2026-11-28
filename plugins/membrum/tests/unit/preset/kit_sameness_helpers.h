@@ -128,6 +128,43 @@ inline Feat renderFactoryPadMean(const std::string& category, const std::string&
     return {};
 }
 
+// renderFactoryPadMean for several notes of one kit, in one Processor: the kit
+// is loaded once and each note's `hits` hits follow in succession, note after
+// note. Loading a kit with FMImpulse pads takes seconds (the per-pad make-up
+// probes), so one load per note is the costlier read; each hit still starts
+// from silence once the previous one has ended (render() runs on until the
+// voices are idle). Returns one mean per note, in the order of `notes`, or
+// silent Feats when the kit fails to load.
+inline std::vector<Feat> renderFactoryPadMeans(const std::string& category, const std::string& kitName,
+                                               const std::vector<int>& notes, double seconds, int hits)
+{
+    std::vector<Feat> out(notes.size());
+    for (int i = 0; i < static_cast<int>(TestRig::kFactoryKits.size()); ++i)
+    {
+        const auto& ref = TestRig::kFactoryKits[static_cast<std::size_t>(i)];
+        if (category != ref.category || kitName != ref.name)
+            continue;
+        const TestRig::FactoryKit kit = TestRig::loadFactoryKit(i);
+        if (!kit.ok)
+            break;
+        TestRig::ProcessorRig rig(kSampleRate);
+        TestRig::loadKitInto(rig, kit);
+        for (std::size_t n = 0; n < notes.size(); ++n)
+        {
+            std::vector<Feat> feats;
+            for (int h = 0; h < hits; ++h)
+            {
+                const auto r = TestRig::render(rig, {TestRig::onAt(0, notes[n], kVelocity100)},
+                                               static_cast<int>(kSampleRate * seconds));
+                feats.push_back(TestRig::analyseHit(r.L, r.R, kSampleRate, false, r.nonFinite));
+            }
+            out[n] = meanOf(feats);
+        }
+        break;
+    }
+    return out;
+}
+
 // True when two pads of a kit snapshot play one voice: every field is equal
 // except the choke group, the output bus and the pan, which place a voice but
 // do not change it (MB-086's generator check, fix plan T5.11).

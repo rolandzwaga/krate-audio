@@ -43,14 +43,17 @@ TEST_CASE("Factory kit sameness: Acoustic Studio Kit crash 2 is a darker, longer
 // MB-186: the closed (42), pedal (44) and open (46) metal hats are three
 // different hats, and the open hat rings at least three times as long as the
 // closed one. NoiseBurst hats vary from hit to hit (single hits span up to 9 dB
-// of band distance), so each hat is read as the mean of 8 hits.
+// of band distance; the 42/44 centroid ratio of an 8-hit mean spans 4 % over
+// disjoint hit sets, as wide as its margin), so each hat is read as the mean of
+// 32 hits, all three from one load of the kit (fix plan T8.6 follow-up).
 TEST_CASE("Factory kit sameness: Experimental FX Kit metal hats 42/44/46 are distinct",
           "[preset][kit_sameness]")
 {
-    constexpr int kHits = 8;
-    const Feat closed = renderFactoryPadMean("Unnatural", "Experimental FX Kit", 42, 2.0, kHits);
-    const Feat pedal = renderFactoryPadMean("Unnatural", "Experimental FX Kit", 44, 2.0, kHits);
-    const Feat open = renderFactoryPadMean("Unnatural", "Experimental FX Kit", 46, 2.0, kHits);
+    constexpr int kHits = 32;
+    const auto hats = renderFactoryPadMeans("Unnatural", "Experimental FX Kit", {42, 44, 46}, 2.0, kHits);
+    const Feat& closed = hats[0];
+    const Feat& pedal = hats[1];
+    const Feat& open = hats[2];
     REQUIRE_FALSE(closed.silent());
     REQUIRE_FALSE(pedal.silent());
     REQUIRE_FALSE(open.silent());
