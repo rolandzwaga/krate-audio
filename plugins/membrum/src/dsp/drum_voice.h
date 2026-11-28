@@ -366,6 +366,22 @@ public:
     /// mapper cost below the pre-T1.11 one-push-per-host-block rate.
     static constexpr float kMorphDirtyStep = 1.0f / 256.0f;
 
+    /// Fix plan T6.11 cost follow-up (round 2): a morph-only push (one that
+    /// the pitch does not also need) waits at least this many control-grid
+    /// points after the previous morph push: 8 x 0.667 ms = 5.3 ms at every
+    /// rate (the grid is rate-referenced), a 190 Hz control rate. A sweep
+    /// slower than kMorphDirtyStep per interval (0.73 per second, e.g. every
+    /// factory sweep of 0.25 over 600 ms) reaches the step later than the
+    /// interval and pushes exactly as before; a faster sweep pushes once per
+    /// interval, its step a little larger than kMorphDirtyStep (four factory
+    /// pads: Experimental FX Kit 42 / 44 / 46 and Orchestral 49, each within
+    /// its 32-hit spread). Each push re-runs the body mapper and retunes every
+    /// mode of the bank (a sin, an exp and the 48 kHz reference per mode), so
+    /// Benchmark144's 300 ms sweep over 0.6 pushed every 3 grid points and
+    /// was the largest Unnatural Zone cost of its un=on cells. The end value
+    /// still lands at once.
+    static constexpr int kMorphPushMinGridPoints = 8;
+
     /// Apply the fast-release damping directly (used by VoicePool fast-release
     /// path). Like noteOff()'s body release, with a much faster rate.
     void fastReleaseDamp() noexcept
@@ -919,6 +935,7 @@ public:
         releaseLatched_    = false;
         lastPushedPitchHz_ = initialPitchHz;
         lastPushedMorph_   = effectiveMaterial;
+        lastMorphPushSample_ = 0;
         currentPitchRatio_ = 1.0f;
         const bool seedPitch = toneShaper_.isPitchEnvActive();
         if (seedPitch)
@@ -1849,14 +1866,22 @@ private:
                         // same samples in the same order as one per-sample loop
                         // of the whole chain, so the output is the same, but the
                         // tone shaper's long per-sample chain no longer holds up
-                        // the loop.
+                        // the loop. Cost round 2: a NoiseBody's wash does not
+                        // depend on the excitation either, so it is rendered
+                        // ahead of the loop (NoiseBody::renderWash, the same
+                        // samples) and the loop only adds it.
                         float* const bodyBuf  = bodyScratch_.data();
                         float* const clickBuf = clickScratch_.data();
                         float* const post     = excScratch_.data();
                         int p = offset;
+                        constexpr bool kWashBody =
+                            std::is_same_v<std::decay_t<decltype(body)>, NoiseBody>;
+                        float* const washBuf = noiseScratch_.data();
                         while (p < offset + len)
                         {
                             const int n = std::min(kMaxBlockSize, offset + len - p);
+                            if constexpr (kWashBody)
+                                body.renderWash(washBuf, n);
                             for (int j = 0; j < n; ++j)
                             {
                                 const float clickSample =
@@ -1867,7 +1892,11 @@ private:
                                 const float excMain =
                                     exciter.process(exciterFeedback(exciter, body, sharedBank, lastBody));
                                 const float exc     = excMain + clickSample * clickDriveGain_;
-                                const float bodyOut = body.processSampleNoSmooth(sharedBank, exc);
+                                float bodyOut = 0.0f;
+                                if constexpr (kWashBody)
+                                    bodyOut = body.processSampleNoSmoothWithWash(sharedBank, exc, washBuf[j]);
+                                else
+                                    bodyOut = body.processSampleNoSmooth(sharedBank, exc);
                                 lastBody    = bodyOut;
                                 bodyBuf[j]  = bodyOut;
                                 clickBuf[j] = clickSample;
@@ -3946,11 +3975,16 @@ private:
         // morph re-runs the body mapper, the costly half of a step, so it
         // pushes once the material has moved by kMorphDirtyStep (a 300 ms
         // sweep over the whole range then pushes every ~1.2 ms) or has
-        // reached the morph's end value.
+        // reached the morph's end value. T6.11 cost round 2: a push the pitch
+        // does not also need waits kMorphPushMinGridPoints grid points after
+        // the previous morph push; a pitch push carries the morph along.
         const bool pitchDirty =
             std::abs(pitchHz - lastPushedPitchHz_) > 1e-6f * pitchHz;
+        const bool morphPushDue = pitchDirty
+            || voiceSampleCount_ - lastMorphPushSample_
+                   >= static_cast<std::int64_t>(kMorphPushMinGridPoints) * controlGridSamples_;
         const bool morphDirty = morph && m != lastPushedMorph_
-            && (std::abs(m - lastPushedMorph_) >= kMorphDirtyStep
+            && ((std::abs(m - lastPushedMorph_) >= kMorphDirtyStep && morphPushDue)
                 || m == unnaturalZone_.materialMorph.getEnd());
         if (!pitchDirty && !morphDirty)
             return;
@@ -3963,6 +3997,7 @@ private:
         {
             refreshBodyForMaterialOnBank(m);
             lastPushedMorph_ = m;
+            lastMorphPushSample_ = voiceSampleCount_;
         }
         if (bodyBank_.getCurrentType() == BodyModelType::String)
         {
@@ -4290,6 +4325,9 @@ private:
     std::int64_t voiceSampleCount_  = 0;
     float        lastPushedPitchHz_ = 0.0f;
     float        lastPushedMorph_   = 0.0f;
+    // T6.11 cost round 2: voiceSampleCount_ at the last morph push (0 at
+    // noteOn, where the strike's material is pushed).
+    std::int64_t lastMorphPushSample_ = 0;
     // T1.12: lastPushedPitchHz_ / naturalFundamentalHz_, the ratio pushModes
     // scales every re-mapped mode set by (noteOn seed, controlStep).
     float        currentPitchRatio_ = 1.0f;

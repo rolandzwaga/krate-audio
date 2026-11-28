@@ -123,6 +123,27 @@ struct NoiseBody
         return modalMix_ * modalOut + noiseOut;
     }
 
+    /// Fix plan T6.11 cost round 2: the wash of the next `numSamples` samples,
+    /// scaled by the layer's rateGain(): exactly the noiseOut term each
+    /// processSampleNoSmooth() call computes (NoiseLayer::processBlock is
+    /// processSample() per sample), so the slow path can render it ahead of
+    /// its per-sample loop; the wash does not depend on the excitation.
+    void renderWash(float* out, int numSamples) noexcept
+    {
+        noiseLayer_.processBlock(out, numSamples);
+        const float rateGain = noiseLayer_.rateGain();
+        for (int i = 0; i < numSamples; ++i)
+            out[i] = out[i] * rateGain;
+    }
+
+    /// processSampleNoSmooth() with this sample's wash from renderWash().
+    [[nodiscard]] float processSampleNoSmoothWithWash(Krate::DSP::ModalResonatorBank& sharedBank,
+                                                      float excitation, float wash) const noexcept
+    {
+        const float modalOut = sharedBank.processSampleNoSmooth(excitation);
+        return modalMix_ * modalOut + wash;
+    }
+
     // Block-rate fast path (Phase 9 SIMD emergency fallback / plan.md §SIMD).
     // Modal layer runs through the SIMD-accelerated ModalResonatorBank::processBlock
     // into a stack scratch buffer, then the noise layer is mixed per-sample.
