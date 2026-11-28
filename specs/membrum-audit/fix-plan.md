@@ -6763,6 +6763,8 @@ Before and after the edit, dump the whole parameter list:
 - `"Audit #10: Friction Pressure proxy default is 0.0 (matches per-pad)"` stays green.
 - The state pin (T6.1) stays green.
 
+**Done (2026-11-28, lane A):** pad_param_specs.h (padParamDefaultNorm from PadConfig{} through kPadFields) and proxy_mappings.h (title / unit / list columns) feed every registration; test "Registered defaults: proxy == per-pad == PadConfig{} for every proxied field". Param dump diff: 1 line (219 Tone Shaper PitchEnv Curve 0.500000 -> 0.000000), not 35: T2.14 had aligned NoiseBurst Duration, T5.4 moved PadConfig's PitchEnv Start with the proxy, and T2.7 overlays the default kit's values (curve already 0.0) on every per-pad default after registration, so the per-pad check goes through padParamDefaultNorm rather than getInfo(). Exciter Type spec step count 5 -> 6 (internal; its list always had 7 entries). Scoped gate GREEN, full gate = the 16 routed reds, state pin green, pluginval exit 0, tidy 0.
+
 ### T6.4 — Dead and test-only code removed from the processor, the voice pool and the controller
 
 - **Findings:** MB-134 (low, CONFIRMED), MB-165 (low, CONFIRMED), MB-112 (low, CONFIRMED)

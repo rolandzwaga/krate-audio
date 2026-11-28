@@ -172,6 +172,8 @@ add_executable(membrum_tests
     unit/controller/test_xy_morph_pad_sync.cpp
     # Fix plan T2.7: a fresh controller shows and defaults to the default kit
     unit/controller/test_controller_default_kit.cpp
+    # Fix plan T6.3: proxy and per-pad registrations come from one table
+    unit/controller/test_param_registration_defaults.cpp
     # Fix plan T2.18: parameter readouts mirror the DSP's laws
     unit/controller/test_param_readouts.cpp
     # Fix plan T2.31: meter peaks survive between UI ticks, bus activation reaches the controller
