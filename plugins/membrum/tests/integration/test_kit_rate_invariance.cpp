@@ -49,6 +49,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -58,6 +59,7 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -286,11 +288,22 @@ using BandLevels = std::vector<std::array<double, kBands>>;
 /// firstHit + s * hits .. firstHit + (s + 1) * hits - 1. Every hit is played on
 /// a freshly loaded kit, so one Processor serves every set (preparing a kit
 /// with FMImpulse pads takes seconds the first time).
+std::vector<BandLevels> bandLevelSetsOf(const std::vector<std::uint8_t>& comp, const std::vector<int>& notes,
+                                        double sampleRate, std::uint32_t firstHit, int hits, int sets);
+
 std::vector<BandLevels> padBandLevelSets(int kit, const std::vector<int>& notes, double sampleRate,
                                          std::uint32_t firstHit, int hits, int sets)
 {
     const auto comp = loadKitComponentState(kit);
     REQUIRE_FALSE(comp.empty());
+    return bandLevelSetsOf(comp, notes, sampleRate, firstHit, hits, sets);
+}
+
+/// padBandLevelSets on a loaded kit, with no Catch2 macro: the median case
+/// calls it from worker threads (Catch2 assertions are not thread-safe).
+std::vector<BandLevels> bandLevelSetsOf(const std::vector<std::uint8_t>& comp, const std::vector<int>& notes,
+                                        double sampleRate, std::uint32_t firstHit, int hits, int sets)
+{
     Rig rig(sampleRate);
     const int numSamples = static_cast<int>(std::lround(sampleRate));
     std::vector<BandLevels> out(static_cast<std::size_t>(sets));
@@ -373,10 +386,9 @@ std::vector<PadReading> readKit(int kit, const std::vector<int>& notes, int hits
     return out;
 }
 
-std::vector<int> enabledNotes(int kit)
+/// The enabled notes of a loaded kit, with no Catch2 macro (worker threads).
+std::vector<int> enabledNotesOf(const std::vector<std::uint8_t>& comp)
 {
-    const auto comp = loadKitComponentState(kit);
-    REQUIRE_FALSE(comp.empty());
     Rig rig(48000.0);
     rig.load(comp);
     std::vector<int> notes;
@@ -384,6 +396,32 @@ std::vector<int> enabledNotes(int kit)
         if (rig.pool().padConfig(p).enabled >= 0.5f)
             notes.push_back(Membrum::kFirstDrumNote + p);
     return notes;
+}
+
+std::vector<int> enabledNotes(int kit)
+{
+    const auto comp = loadKitComponentState(kit);
+    REQUIRE_FALSE(comp.empty());
+    return enabledNotesOf(comp);
+}
+
+/// The enabled pads of a kit from its stored state alone (no Processor, so
+/// cheap): the pad's enabled slot, which is what the voice pool reads.
+int storedEnabledPadCount(int kit)
+{
+    const auto comp = loadKitComponentState(kit);
+    REQUIRE_FALSE(comp.empty());
+    MemoryStream ms;
+    int32 w = 0;
+    ms.write(const_cast<std::uint8_t*>(comp.data()), static_cast<int32>(comp.size()), &w);
+    ms.seek(0, IBStream::kIBSeekSet, nullptr);
+    Membrum::State::KitSnapshot snap;
+    REQUIRE(Membrum::State::readKitBlob(&ms, snap) == kResultOk);
+    int n = 0;
+    for (const auto& p : snap.pads)
+        if (p.sound[Membrum::kSlotEnabled] >= 0.5)
+            ++n;
+    return n;
 }
 
 void checkOverFloor(const std::vector<PadReading>& readings)
@@ -408,17 +446,11 @@ void checkPads(const std::vector<std::pair<int, int>>& pads, int hits = kHits)
     checkOverFloor(all);
 }
 
-/// Every enabled pad of the kits [firstKit, firstKit + count), on sets of
-/// kLongHits hits.
-void checkKits(int firstKit, int count)
+/// Every enabled pad of `kit`, on sets of kLongHits hits.
+void checkKit(int kit)
 {
-    std::vector<PadReading> all;
-    for (int kit = firstKit; kit < firstKit + count; ++kit)
-    {
-        const auto r = readKit(kit, enabledNotes(kit), kLongHits);
-        all.insert(all.end(), r.begin(), r.end());
-    }
-    REQUIRE(all.size() > 80u);
+    const auto all = readKit(kit, enabledNotes(kit), kLongHits);
+    REQUIRE_FALSE(all.empty());
     checkOverFloor(all);
 }
 
@@ -480,47 +512,95 @@ TEST_CASE("T4.39: Drone and Sustain 57 (FMImpulse into String) sounds at 96 kHz 
     checkPads({{16, 57}}, kLongHits);
 }
 
-// Nightly: every enabled factory pad, one case per kit category (five kits).
-TEST_CASE("T4.39: every Acoustic factory pad sounds at 96 kHz within its 48 kHz hit-to-hit spread",
-          "[sample_rate][kit][long]")
-{
-    checkKits(0, 5);
-}
+// Nightly: every enabled factory pad, one case per kit, so the gate's shards
+// spread them (one case per category ran 14-23 min serially).
+#define T439_EVERY_PAD_OF_KIT(N)                                                                               \
+    TEST_CASE("T4.39: every factory pad of kit " #N " sounds at 96 kHz within its 48 kHz hit-to-hit spread",  \
+              "[sample_rate][kit][long]")                                                                       \
+    {                                                                                                           \
+        checkKit(N);                                                                                            \
+    }
 
-TEST_CASE("T4.39: every Electronic factory pad sounds at 96 kHz within its 48 kHz hit-to-hit spread",
-          "[sample_rate][kit][long]")
-{
-    checkKits(5, 5);
-}
+T439_EVERY_PAD_OF_KIT(0)
+T439_EVERY_PAD_OF_KIT(1)
+T439_EVERY_PAD_OF_KIT(2)
+T439_EVERY_PAD_OF_KIT(3)
+T439_EVERY_PAD_OF_KIT(4)
+T439_EVERY_PAD_OF_KIT(5)
+T439_EVERY_PAD_OF_KIT(6)
+T439_EVERY_PAD_OF_KIT(7)
+T439_EVERY_PAD_OF_KIT(8)
+T439_EVERY_PAD_OF_KIT(9)
+T439_EVERY_PAD_OF_KIT(10)
+T439_EVERY_PAD_OF_KIT(11)
+T439_EVERY_PAD_OF_KIT(12)
+T439_EVERY_PAD_OF_KIT(13)
+T439_EVERY_PAD_OF_KIT(14)
+T439_EVERY_PAD_OF_KIT(15)
+T439_EVERY_PAD_OF_KIT(16)
+T439_EVERY_PAD_OF_KIT(17)
+T439_EVERY_PAD_OF_KIT(18)
+T439_EVERY_PAD_OF_KIT(19)
+static_assert(kKits.size() == 20, "one every-pad case per factory kit");
 
-TEST_CASE("T4.39: every Percussive factory pad sounds at 96 kHz within its 48 kHz hit-to-hit spread",
-          "[sample_rate][kit][long]")
+// The per-kit cases above read more than 80 pads per kit category, as the
+// per-category cases they replace required (counted from the stored kits:
+// no render, so per push).
+TEST_CASE("T4.39: the every-pad 96 kHz cases read more than 80 pads in every kit category", "[sample_rate][kit]")
 {
-    checkKits(10, 5);
-}
-
-TEST_CASE("T4.39: every Unnatural factory pad sounds at 96 kHz within its 48 kHz hit-to-hit spread",
-          "[sample_rate][kit][long]")
-{
-    checkKits(15, 5);
+    for (int category = 0; category < 4; ++category)
+    {
+        int pads = 0;
+        for (int kit = category * 5; kit < category * 5 + 5; ++kit)
+            pads += storedEnabledPadCount(kit);
+        INFO(kKits[static_cast<std::size_t>(category * 5)].category << ": " << pads << " enabled pads");
+        CHECK(pads > 80);
+    }
 }
 
 TEST_CASE("T4.39: the median factory pad's 96 kHz band distance to 48 kHz is at most 0.6 dB",
           "[sample_rate][kit][long]")
 {
-    std::vector<double> d;
+    // The median needs every pad, so it stays one case; its 20 kits render on
+    // worker threads (one Processor per kit, as a host runs instances side by
+    // side) and are gathered in kit order, so the median does not depend on
+    // the schedule. Catch2 assertions stay on this thread.
+    std::vector<std::vector<std::uint8_t>> comps;
     for (int kit = 0; kit < static_cast<int>(kKits.size()); ++kit)
     {
-        const auto notes = enabledNotes(kit);
-        const auto ref   = padBandLevels(kit, notes, 48000.0, 0u);
-        const auto hi    = padBandLevels(kit, notes, 96000.0, 0u);
-        for (std::size_t i = 0; i < notes.size(); ++i)
-            d.push_back(bandDistance(hi[i], ref[i]));
+        comps.push_back(loadKitComponentState(kit));
+        REQUIRE_FALSE(comps.back().empty());
     }
+    std::vector<std::vector<double>> perKit(comps.size());
+    std::atomic<int> nextKit{0};
+    const auto work = [&]() {
+        for (int kit = nextKit++; kit < static_cast<int>(comps.size()); kit = nextKit++)
+        {
+            const auto& comp  = comps[static_cast<std::size_t>(kit)];
+            const auto notes  = enabledNotesOf(comp);
+            const auto ref    = bandLevelSetsOf(comp, notes, 48000.0, 0u, kHits, 1).front();
+            const auto hi     = bandLevelSetsOf(comp, notes, 96000.0, 0u, kHits, 1).front();
+            auto& out = perKit[static_cast<std::size_t>(kit)];
+            for (std::size_t i = 0; i < notes.size(); ++i)
+                out.push_back(bandDistance(hi[i], ref[i]));
+        }
+    };
+    const unsigned threads = std::clamp(std::thread::hardware_concurrency(), 1u, 8u);
+    std::vector<std::thread> pool;
+    for (unsigned t = 0; t < threads; ++t)
+        pool.emplace_back(work);
+    for (auto& t : pool)
+        t.join();
+    std::vector<double> d;
+    for (const auto& k : perKit)
+        d.insert(d.end(), k.begin(), k.end());
     REQUIRE(d.size() > 400u);
     std::sort(d.begin(), d.end());
     const double median = d[d.size() / 2];
     INFO("median 96 kHz band distance over " << d.size() << " pads: " << median << " dB (bar "
          << kMedianDb << " dB)");
+    std::printf("T4.39 MEDIAN %zu pads, %u threads: %.6f dB (bar %.1f dB)\n", d.size(), threads, median, kMedianDb);
+    std::fflush(stdout);
     CHECK(median <= kMedianDb);
 }
+
