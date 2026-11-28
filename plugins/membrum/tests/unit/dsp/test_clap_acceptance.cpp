@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 using namespace Steinberg;
@@ -245,11 +246,12 @@ HitsMean meanOverHits(int16 midi, float velocity, double seconds) {
     return m;
 }
 
-// The smoothed envelopes of the same kHits hits as a power mean, sample by
-// sample.
-std::vector<float> meanEnvelopeOverHits(int16 midi, float velocity, double seconds) {
+// The smoothed envelopes of hits 0..hits-1 (kHits by default) as a power
+// mean, sample by sample.
+std::vector<float> meanEnvelopeOverHits(int16 midi, float velocity, double seconds,
+                                        std::uint32_t hits = kHits) {
     std::vector<double> acc;
-    for (std::uint32_t h = 0; h < kHits; ++h) {
+    for (std::uint32_t h = 0; h < hits; ++h) {
         const auto env = smoothedEnvelope(renderMono(midi, velocity, seconds, h), kSampleRate);
         if (acc.empty()) acc.assign(env.size(), 0.0);
         for (size_t i = 0; i < env.size(); ++i)
@@ -257,7 +259,7 @@ std::vector<float> meanEnvelopeOverHits(int16 midi, float velocity, double secon
     }
     std::vector<float> out(acc.size());
     for (size_t i = 0; i < acc.size(); ++i)
-        out[i] = static_cast<float>(std::sqrt(acc[i] / kHits));
+        out[i] = static_cast<float>(std::sqrt(acc[i] / hits));
     return out;
 }
 
@@ -491,12 +493,28 @@ TEST_CASE("CLAP velocity response", "[membrum][clap][acceptance]") {
     }
 
     // Burst TIMING is velocity-independent: same burst count soft and hard,
-    // counted on the power-mean envelope of kHits hits (T2.23).
-    auto softEnv = meanEnvelopeOverHits(kClapNote, 0.25f, 0.6);
-    auto hardEnv = meanEnvelopeOverHits(kClapNote, 1.0f, 0.6);
+    // counted on the power-mean envelope of kBurstHits hits (T2.23). Fix plan
+    // T8.7 (user ruling 2026-11-28, Q2 (a)): 64 hits, not kHits; the 8-hit
+    // envelopes left the hard clap's fourth burst on the 0.25 count threshold
+    // whichever 8 hits were read.
+    constexpr std::uint32_t kBurstHits = 64;
+    auto softEnv = meanEnvelopeOverHits(kClapNote, 0.25f, 0.6, kBurstHits);
+    auto hardEnv = meanEnvelopeOverHits(kClapNote, 1.0f, 0.6, kBurstHits);
     const auto softPeaks = burstPeaks(softEnv, kSampleRate, 0.045, 0.25, 0.005);
     const auto hardPeaks = burstPeaks(hardEnv, kSampleRate, 0.045, 0.25, 0.005);
     INFO("burst count soft=" << softPeaks.size() << " hard=" << hardPeaks.size());
+    // Every envelope peak down to 0.15 of the first 45 ms peak, with its time
+    // and height (the count threshold is 0.25).
+    const auto heights = [](const std::vector<float>& env) {
+        const size_t n = std::min(env.size(), static_cast<size_t>(0.045 * kSampleRate));
+        const float top = *std::max_element(env.begin(), env.begin() + static_cast<std::ptrdiff_t>(n));
+        std::string s;
+        for (size_t p : burstPeaks(env, kSampleRate, 0.045, 0.15, 0.005))
+            s += " " + std::to_string(static_cast<double>(p) / kSampleRate * 1000.0) + " ms "
+               + std::to_string(env[p] / top);
+        return s;
+    };
+    INFO("burst heights soft" << heights(softEnv) << "; hard" << heights(hardEnv));
     REQUIRE(softPeaks.size() == hardPeaks.size());
     REQUIRE(softPeaks.size() >= 3);
     REQUIRE(softPeaks.size() <= 4);

@@ -227,28 +227,29 @@ TEST_CASE("VoicePool supplies each resonant pad's tone-shaper resonance make-up"
 // resonance make-up must hold for the hits a VoicePool plays, each with its
 // own noise seed and its own Mode Inject phases, not only for the one probe
 // strike it was measured on. Measured on the power mean of the strike peak
-// over the pad's hits 0-31 (hit replay, VoicePool::setPadHitCountForTest;
-// 0.5 s apart, the peak of each hit's first 300 ms) against the same hits on
-// a pool whose pad plays at resonance 0, within 0.5 dB. The plan's 8-hit
-// mean moves 0.3-0.7 dB between disjoint hit sets against the 0.5 dB bar, so
-// the MARGIN rule takes 32 hits (0.1-0.4 dB between disjoint sets; 0.8 dB on
-// 909 Drum Machine 38). As in "Tone-shaper resonance adds no peak above the
-// Butterworth response on the strike" (T3.4's second ruling, Q-b), the bar
-// applies at the velocity the strike gain is probed at: 1.0, or the note's
-// own velocity for an FMImpulse pad; 909 Drum Machine 38 (NoiseBurst) at
-// velocity 100 is recorded, not gated. Before T4.40 the make-up came from
-// one probe strike and these means read -1.25 to +0.49 dB on the
-// Experimental FX pads and +2.4 / +2.7 dB on 909 Drum Machine 38.
-TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the hits a pool plays",
-          "[voice_pool][gain_staging]")
-{
-    constexpr std::array<PadRef, 6> kPads{{
-        {17, 40}, {17, 52}, {17, 55}, {17, 58}, {17, 62}, {6, 38},
-    }};
-    constexpr std::array<float, 2> kVelocities{100.0f / 127.0f, 1.0f};
-    constexpr int kMeanHits = 32;
+// over the pad's hits 0..kMeanHits-1 (hit replay,
+// VoicePool::setPadHitCountForTest; 0.5 s apart, the peak of each hit's first
+// 300 ms) against the same hits on a pool whose pad plays at resonance 0,
+// within 0.5 dB. The plan's 8-hit mean moves 0.3-0.7 dB between disjoint hit
+// sets against the 0.5 dB bar, so the MARGIN rule took 32 hits (0.1-0.4 dB
+// between disjoint sets; 0.8 dB on 909 Drum Machine 38). Fix plan T8.7 (user
+// ruling 2026-11-28, Q1 (A3)): 256 hits, against the make-up's 32 probe
+// draws for a pad probed at one velocity (DrumVoice::resonanceProbeCount);
+// 32 hits read 909 Drum Machine 38 at -0.78 dB by sampling chance alone. One
+// case per pad, so each shard stays short. As in "Tone-shaper resonance adds
+// no peak above the Butterworth response on the strike" (T3.4's second
+// ruling, Q-b), the bar applies at the velocity the strike gain is probed at:
+// 1.0, or the note's own velocity for an FMImpulse pad; 909 Drum Machine 38
+// (NoiseBurst) at velocity 100 is recorded, not gated. Before T4.40 the
+// make-up came from one probe strike and these means read -1.25 to +0.49 dB
+// on the Experimental FX pads and +2.4 / +2.7 dB on 909 Drum Machine 38.
+namespace {
 
-    for (const auto& ref : kPads)
+void checkResonanceMakeupOnPoolHits(const PadRef& ref)
+{
+    constexpr std::array<float, 2> kVelocities{100.0f / 127.0f, 1.0f};
+    constexpr int kMeanHits = 256;
+
     {
         const TestRig::FactoryKit factory = TestRig::loadFactoryKit(ref.kitIndex);
         REQUIRE(factory.ok);
@@ -266,8 +267,11 @@ TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the h
             asIs->prepare(kSampleRate, kBlock);
             res0->prepare(kSampleRate, kBlock);
 
-            double powerAsIs = 0.0;
-            double powerRes0 = 0.0;
+            // The four disjoint quarters of the hits are kept apart as well:
+            // their dRes spread is printed with the reading.
+            constexpr int kQuarters = 4;
+            std::array<double, kQuarters> quarterAsIs{};
+            std::array<double, kQuarters> quarterRes0{};
             for (int hit = 0; hit < kMeanHits; ++hit)
             {
                 asIs->setPadHitCountForTest(pad, static_cast<std::uint32_t>(hit));
@@ -276,19 +280,84 @@ TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the h
                 res0->noteOn(ref.note, velocity);
                 const double a = render(*asIs, 0.5f, 0.3f);
                 const double b = render(*res0, 0.5f, 0.3f);
-                powerAsIs += a * a;
-                powerRes0 += b * b;
+                const auto q = static_cast<std::size_t>(hit / (kMeanHits / kQuarters));
+                quarterAsIs[q] += a * a;
+                quarterRes0[q] += b * b;
             }
-            REQUIRE(powerRes0 > 0.0);
+            double powerAsIs = 0.0;
+            double powerRes0 = 0.0;
+            double quarterLo = 1.0e9;
+            double quarterHi = -1.0e9;
+            for (std::size_t q = 0; q < kQuarters; ++q)
+            {
+                REQUIRE(quarterRes0[q] > 0.0);
+                const double d = 10.0 * std::log10(quarterAsIs[q] / quarterRes0[q]);
+                quarterLo = std::min(quarterLo, d);
+                quarterHi = std::max(quarterHi, d);
+                powerAsIs += quarterAsIs[q];
+                powerRes0 += quarterRes0[q];
+            }
             const double dRes = 10.0 * std::log10(powerAsIs / powerRes0);
             INFO(factory.name << " note " << int(ref.note) << " vel " << velocity * 127.0f
-                              << ": " << kMeanHits << "-hit power-mean dRes " << dRes << " dB");
+                              << ": " << kMeanHits << "-hit power-mean dRes " << dRes
+                              << " dB (its four " << kMeanHits / kQuarters << "-hit quarters "
+                              << quarterLo << " .. " << quarterHi << " dB)");
             const bool probedAtThisVelocity = velocity >= 1.0f
                 || asIs->padConfig(pad).exciterType == ExciterType::FMImpulse;
             if (probedAtThisVelocity)
                 CHECK(std::abs(dRes) <= 0.5);
             else
                 SUCCEED("recorded, not gated");
+            UNSCOPED_INFO(factory.name << " note " << int(ref.note) << " vel " << velocity * 127.0f
+                                       << ": dRes " << dRes << " dB, quarters " << quarterLo << " .. "
+                                       << quarterHi << " dB");
         }
     }
+    // Carries the readings above (shown with -s or on a failure).
+    SUCCEED("dRes readings above");
+}
+
+} // namespace
+
+// TestRig::kFactoryKits: 17 = Experimental FX Kit, 6 = 909 Drum Machine.
+TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the hits a pool plays: "
+          "Experimental FX Kit 40",
+          "[voice_pool][gain_staging]")
+{
+    checkResonanceMakeupOnPoolHits({17, 40});
+}
+
+TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the hits a pool plays: "
+          "Experimental FX Kit 52",
+          "[voice_pool][gain_staging]")
+{
+    checkResonanceMakeupOnPoolHits({17, 52});
+}
+
+TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the hits a pool plays: "
+          "Experimental FX Kit 55",
+          "[voice_pool][gain_staging]")
+{
+    checkResonanceMakeupOnPoolHits({17, 55});
+}
+
+TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the hits a pool plays: "
+          "Experimental FX Kit 58",
+          "[voice_pool][gain_staging]")
+{
+    checkResonanceMakeupOnPoolHits({17, 58});
+}
+
+TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the hits a pool plays: "
+          "Experimental FX Kit 62",
+          "[voice_pool][gain_staging]")
+{
+    checkResonanceMakeupOnPoolHits({17, 62});
+}
+
+TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the hits a pool plays: "
+          "909 Drum Machine 38",
+          "[voice_pool][gain_staging]")
+{
+    checkResonanceMakeupOnPoolHits({6, 38});
 }

@@ -28,12 +28,15 @@
 // single 2-pole lowpass needs about 700 Hz at velocity 0.23 for the same
 // ratio, and the voice's NoiseBody then answers the soft bursts with its slow
 // low modes, which smears the flam into the tail.
-// The stage tilts the burst about kPivotHz (1.6 kHz, inside the 500-2000 Hz
+// The stage tilts the burst about kPivotHz (1.4 kHz, inside the 500-2000 Hz
 // band where a clap carries its energy, test_clap_acceptance.cpp AC-3): the
 // amplitude carries 1 / |H(kPivotHz)| = sqrt(1 + (kPivotHz / fc)^4), so the
-// level at the pivot follows strikeLevel() alone at every velocity. Measured
-// on the default-kit clap (32-hit means), this pivot keeps the soft clap's
-// burst heights over its tail on the hard clap's (MB-281).
+// level at the pivot follows strikeLevel() alone at every velocity. The pivot
+// is the one that keeps the soft clap's burst heights over its tail on the
+// hard clap's (MB-281), measured on the default-kit clap: T4.33 found
+// 1.6 kHz on 32-hit means; fix plan T8.7 (user ruling 2026-11-28, Q2 (a))
+// re-measured that rule after T4.38 on 64-hit means, where 1.6 kHz left the
+// soft clap 5 bursts against the hard clap's 3 and 1.4 kHz reads 3 / 3.
 //
 // Contract (matches NoiseBurstExciter):
 //   - process() returns 0.0 once the last burst has decayed
@@ -73,7 +76,7 @@ struct ClapExciter
     static constexpr float kSoftCutoffHz   = 500.0f;    // brightness stage at v 0
     static constexpr float kOpenCutoffHz   = 20000.0f;  // its v -> 1 limit
     static constexpr float kBrightQ        = 0.70710678f;
-    static constexpr float kPivotHz        = 1600.0f;
+    static constexpr float kPivotHz        = 1400.0f;
 
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {

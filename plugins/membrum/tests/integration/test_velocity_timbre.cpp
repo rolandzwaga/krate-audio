@@ -20,7 +20,9 @@
 
 #include "public.sdk/source/common/memorystream.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -37,41 +39,6 @@ constexpr double kSR = 48000.0;
 constexpr int kBS = 256;
 constexpr int kRenderSamples = 14400; // 300 ms
 
-struct Hit
-{
-    double centroidHz = 0.0;
-    double peakDb = -160.0;
-};
-
-Hit hitOf(const FactoryKit& kit, int note, float velocity)
-{
-    ProcessorRig rig(kSR, kBS);
-    loadKitInto(rig, kit);
-    const auto r = render(rig, {onAt(0, note, velocity)}, kRenderSamples);
-    const auto f = analyseHit(r.L, r.R, kSR, false, r.nonFinite, true);
-    return {f.centroidHz, f.peakDb};
-}
-
-// The vel 127 peak of a configuration row is the mean of the dBFS peaks of 8 hits (hit numbers 0..7, each
-// seeds the hit's noise) (T4.38, user ruling 2026-11-27, Q6: the MARGIN rule's context; a single Clap hit
-// swings about 2.4 dB with its noise draw).
-constexpr int kPeakHits = 8;
-
-double meanPeakDb(const FactoryKit& kit, int note, float velocity)
-{
-    ProcessorRig rig(kSR, kBS);
-    double sum = 0.0;
-    for (int hit = 0; hit < kPeakHits; ++hit)
-    {
-        loadKitInto(rig, kit);
-        rig.proc->voicePoolForTest().setPadHitCountForTest(note - 36, static_cast<std::uint32_t>(hit));
-        const auto r = render(rig, {onAt(0, note, velocity)}, kRenderSamples);
-        const auto f = analyseHit(r.L, r.R, kSR, false, r.nonFinite, true);
-        sum += f.peakDb;
-    }
-    return sum / kPeakHits;
-}
-
 // The factory check reads the mean of 32 hits (T4.13's probe-8 method, widened): the pad's hit number is
 // set per hit (0..31, it seeds the hit's noise), the untruncated magnitude spectra of the hits are averaged
 // and the centroid is taken of the mean. One hit sits inside the per-hit spread (Ghost Bones 38 reads 0.885
@@ -80,23 +47,42 @@ double meanPeakDb(const FactoryKit& kit, int note, float velocity)
 // 0.47 dB on 32-hit means (Latin Perc 42), and six pads that were inside twice their 8-hit spread clear it.
 constexpr int kMeanHits = 32;
 
-double meanCentroidHz(ProcessorRig& rig, const FactoryKit& kit, int note, float velocity)
+// The vel 127 hits of a configuration row (T8.7, the user's margin rule 2026-11-26): 64, the peak as the mean of
+// their dBFS peaks (T4.38, user ruling 2026-11-27, Q6, widened from 8: the Clap row's 8-hit mean moved 0.97 dB
+// between disjoint hit sets against a 0.12 dB margin; its 64-hit mean reads -8.45 to -8.88 dBFS over four
+// disjoint sets against -7.5) and the centroid on their mean spectrum.
+constexpr int kPeakHits = 64;
+
+struct MeanHit
+{
+    double centroidHz = 0.0;
+    double peakDb = -160.0; // the mean of the hits' dBFS peaks (max |L|, |R|)
+};
+
+// Hits 0..hits-1 of `note`: the centroid of their averaged untruncated magnitude spectra and their mean peak.
+MeanHit meanHitOf(ProcessorRig& rig, const FactoryKit& kit, int note, float velocity, int hits)
 {
     constexpr int n200 = static_cast<int>(kSR * 0.2);
     std::vector<double> acc;
-    for (int hit = 0; hit < kMeanHits; ++hit)
+    double peakDbSum = 0.0;
+    for (int hit = 0; hit < hits; ++hit)
     {
         loadKitInto(rig, kit);
         rig.proc->voicePoolForTest().setPadHitCountForTest(note - 36, static_cast<std::uint32_t>(hit));
         const auto r = render(rig, {onAt(0, note, velocity)}, kRenderSamples);
         std::vector<float> mono(r.L.size());
+        double peak = 0.0;
         for (std::size_t i = 0; i < mono.size(); ++i)
+        {
             mono[i] = 0.5f * (r.L[i] + r.R[i]);
+            peak = std::max(peak, static_cast<double>(std::max(std::abs(r.L[i]), std::abs(r.R[i]))));
+        }
+        peakDbSum += detail::toDb(peak);
         const auto mag = detail::avgSpectrum(mono, n200, 4096, 1024, false, static_cast<int>(mono.size()));
         if (acc.empty())
             acc.assign(mag.size(), 0.0);
         for (std::size_t k = 0; k < mag.size(); ++k)
-            acc[k] += mag[k] / kMeanHits;
+            acc[k] += mag[k] / hits;
     }
     const double binHz = kSR / 4096.0;
     double num = 0.0;
@@ -106,7 +92,12 @@ double meanCentroidHz(ProcessorRig& rig, const FactoryKit& kit, int note, float 
         num += static_cast<double>(k) * binHz * acc[k];
         den += acc[k];
     }
-    return den > 0.0 ? num / den : 0.0;
+    return {den > 0.0 ? num / den : 0.0, peakDbSum / hits};
+}
+
+double meanCentroidHz(ProcessorRig& rig, const FactoryKit& kit, int note, float velocity)
+{
+    return meanHitOf(rig, kit, note, velocity, kMeanHits).centroidHz;
 }
 
 // The default kit with pad 0 (note 36) edited, written as a kit blob (reaches fields with no parameter).
@@ -205,7 +196,10 @@ void checkKit(int kitIndex)
 // holds only at exciter level (unit/exciters/test_velocity_mapping.cpp); each reading is printed against 2x.
 // Mallet/Membrane with the pitch envelope read 0.339 until T4.43 (the soft Hertz contact barely excited the
 // envelope's 501 Hz start); the envelope's depth now follows the strike energy (v^2), 1.774 on hit 0 (1.745
-// to 1.880 over hits 0..7). The vel 127 peak is the 8-hit mean (meanPeakDb).
+// to 1.880 over hits 0..7). T8.7 (the user's margin rule 2026-11-26): the centroids are read on mean spectra
+// (vel 30: hits 0..31 as the factory check; vel 127: the kPeakHits hits that also give the peak), not on hit 0:
+// one hit of Impulse/Membrane size 0.2 read 0.944 to 1.258 over hits 0..31 (1.034 on hit 0), the 64 / 32-hit
+// means 1.075 to 1.106 over four disjoint hit sets.
 TEST_CASE("Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 through the processor",
           "[membrum][processor][velocity][sc005]")
 {
@@ -213,15 +207,16 @@ TEST_CASE("Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 throu
     {
         const auto kit = kitWithPad0(cfg.edit);
         REQUIRE(kit.ok);
-        const Hit lo = hitOf(kit, 36, 30.0f / 127.0f);
-        const Hit hi = hitOf(kit, 36, 1.0f);
-        const double hiPeakDb = meanPeakDb(kit, 36, 1.0f);
+        ProcessorRig rig(kSR, kBS);
+        const MeanHit lo = meanHitOf(rig, kit, 36, 30.0f / 127.0f, kMeanHits);
+        const MeanHit hi = meanHitOf(rig, kit, 36, 1.0f, kPeakHits);
+        const double hiPeakDb = hi.peakDb;
         REQUIRE(lo.centroidHz > 0.0);
         const double ratio = hi.centroidHz / lo.centroidHz;
-        std::printf("SC-005 processor | %s | centroid(vel 30) %.1f Hz | centroid(vel 127) %.1f Hz | ratio %.3f | 2x %s"
-                    " | vel 127 peak hit 0 %.2f dBFS, %d-hit mean %.2f dBFS\n",
-                    cfg.name, lo.centroidHz, hi.centroidHz, ratio, ratio >= 2.0 ? "met" : "not met", hi.peakDb,
-                    kPeakHits, hiPeakDb);
+        std::printf("SC-005 processor | %s | centroid(vel 30, %d hits) %.1f Hz | centroid(vel 127, %d hits) %.1f Hz"
+                    " | ratio %.3f | 2x %s | vel 127 peak %d-hit mean %.2f dBFS\n",
+                    cfg.name, kMeanHits, lo.centroidHz, kPeakHits, hi.centroidHz, ratio,
+                    ratio >= 2.0 ? "met" : "not met", kPeakHits, hiPeakDb);
         INFO(cfg.name << ": centroid(vel 30) " << lo.centroidHz << " Hz, centroid(vel 127) " << hi.centroidHz
                       << " Hz, ratio " << ratio << " (2x bar: " << (ratio >= 2.0 ? "met" : "not met")
                       << "), vel 127 peak " << kPeakHits << "-hit mean " << hiPeakDb << " dBFS");

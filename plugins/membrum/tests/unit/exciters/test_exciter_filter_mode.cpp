@@ -292,10 +292,11 @@ TEST_CASE("NoiseBurst, Clap and Friction exciters run their filter in the declar
         if (velocity < 1.0f)
         {
             // T4.33: a Butterworth Lowpass at 500 x 40^v after it, with the
-            // gain that holds the level at 1.6 kHz, sqrt(1 + (1600 / fc)^4)
-            // (clap_exciter.h); both stages stop where the burst ends.
+            // gain that holds the level at the pivot, sqrt(1 + (pivot / fc)^4)
+            // (clap_exciter.h); both stages stop where the burst ends. Fix
+            // plan T8.7 (user ruling 2026-11-28, Q2 (a)): pivot 1.4 kHz.
             const float fc = 500.0f * std::pow(40.0f, velocity);
-            const float r2 = (1600.0f / fc) * (1600.0f / fc);
+            const float r2 = (1400.0f / fc) * (1400.0f / fc);
             expected.resize(source.size());
             expected = filterReference(expected, SVFMode::Lowpass, 0.70710678f, fc,
                                        std::sqrt(1.0f + r2 * r2));

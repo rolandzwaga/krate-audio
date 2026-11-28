@@ -2798,15 +2798,17 @@ private:
     // plays has its own noise seed and its own Mode Inject phases, and the
     // peak the resonance adds varies from hit to hit (one probe strike left
     // the 8-hit power mean of the pool's hits up to 2.9 dB off). The make-up
-    // is therefore measured on kStrikeProbeSeeds strikes, draw k with the
+    // is therefore measured on several strikes (T8.7: `draws`), draw k with the
     // fixed probe seed strikeProbeSeed(k) and its own fixed Mode Inject
     // phases, as the power-mean ratio sqrt(sum peakButterworth^2 /
     // sum peakAtQ^2): the gain that puts the strikes' power-mean peak on
     // their power-mean peak at resonance 0. The note's own seed is put back
     // afterwards. The bank is left reset at its own output gain.
+    // Fix plan T8.7 (user ruling 2026-11-28, Q1 (A3)): `draws` strikes,
+    // resonanceProbeCount(): 32 for a pad probed at one velocity.
     // Allocation-free.
     [[nodiscard]] float resonanceMakeup(Krate::DSP::ModalResonatorBank& bank,
-                                        float probeVelocity, float bodyGain) noexcept
+                                        float probeVelocity, float bodyGain, int draws) noexcept
     {
         if (!toneShaper_.makeResonanceProbe().isActive() || !(bodyGain > 0.0f))
             return 1.0f;
@@ -2820,7 +2822,7 @@ private:
 
         double powerAtQ = 0.0;
         double powerButterworth = 0.0;
-        for (int draw = 0; draw < kStrikeProbeSeeds; ++draw)
+        for (int draw = 0; draw < draws; ++draw)
         {
             const ToneShaper::ResonanceProbe r =
                 resonancePass(bank, probeVelocity, bodyGain, len, draw);
@@ -3208,8 +3210,9 @@ private:
                 if (!referenceProbe_ && hasRefRateLevels_ && refRate_.resonance > 0.0f)
                     strikeNormResonanceMakeup_ = refRate_.resonance;
                 else if (!referenceProbe_ && resonanceMakeupProbe_)
-                    strikeNormResonanceMakeup_ =
-                        resonanceMakeup(bank, probeVelocity, strikeNormGain_ * bodyTrimGain_);
+                    strikeNormResonanceMakeup_ = resonanceMakeup(
+                        bank, probeVelocity, strikeNormGain_ * bodyTrimGain_,
+                        resonanceProbeCount(exciter));
                 else if (!referenceProbe_ && toneShaper_.makeResonanceProbe().isActive())
                     strikeNormResonanceMakeup_ = 0.0f;
             }
@@ -3340,6 +3343,18 @@ private:
                                                         int fmImpulseCount) noexcept
     {
         return strikeNormFollowsVelocity(exciter) ? fmImpulseCount : kStrikeProbeSeeds;
+    }
+    // Fix plan T8.7 (user ruling 2026-11-28, Q1 (A3)): the resonance make-up
+    // (resonanceMakeup) scores kResonanceProbeSeeds strikes for a pad probed
+    // at one velocity. Its eight fixed draws read the make-up up to 0.8 dB
+    // off the power mean of the hits a pool plays (909 Drum Machine 38) by
+    // sampling chance: per seed the probe is exact (6.949 against 6.921 dB
+    // live), and 1024 draws land 0.07 dB from the live mean. FMImpulse,
+    // probed at every velocity step, keeps kStrikeProbeSeeds (T4.40's cost).
+    static constexpr int kResonanceProbeSeeds = 32;
+    [[nodiscard]] static constexpr int resonanceProbeCount(ExciterType exciter) noexcept
+    {
+        return strikeNormFollowsVelocity(exciter) ? kStrikeProbeSeeds : kResonanceProbeSeeds;
     }
     // Probe strike k's seed: hit k of the pad index past the last pad, the
     // same seed whatever voice or hit runs the probe.

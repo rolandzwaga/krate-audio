@@ -221,14 +221,18 @@ TEST_CASE("Feedback exciter: Feedback Amount sets the sustain",
         // 8 s, so the -40 dB fall time of a long Plate tail is measured, not
         // clipped at the end of the render. kHits hits per amount (T2.23):
         // the RMS as their power mean, the fall time as their median.
+        // The sustain RMS is read over 0.5-2.0 s (T8.7, the user's margin
+        // rule 2026-11-26): over 0.2-1.2 s the strike still dominates and the
+        // rows read Membrane 3.65 / Plate 2.28 dB with 0.34 / 0.23 dB between
+        // disjoint 8-hit sets; over 0.5-2.0 s 5.19-5.62 / 3.18-3.40 dB.
         std::vector<float> rms0s, rms1s;
         std::vector<double> t0s, t05s, t1s;
         for (std::uint32_t h = 0; h < kHits; ++h) {
             const Render r0  = renderHit(body, 0.8f, 0.0f, 8.0, ExciterType::Feedback, h);
             const Render r05 = renderHit(body, 0.8f, 0.5f, 8.0, ExciterType::Feedback, h);
             const Render r1  = renderHit(body, 0.8f, 1.0f, 8.0, ExciterType::Feedback, h);
-            rms0s.push_back(rmsOver(r0.out, 0.2, 1.2));
-            rms1s.push_back(rmsOver(r1.out, 0.2, 1.2));
+            rms0s.push_back(rmsOver(r0.out, 0.5, 2.0));
+            rms1s.push_back(rmsOver(r1.out, 0.5, 2.0));
             t0s.push_back(fall40dbTime(r0.out));
             t05s.push_back(fall40dbTime(r05.out));
             t1s.push_back(fall40dbTime(r1.out));
@@ -240,7 +244,7 @@ TEST_CASE("Feedback exciter: Feedback Amount sets the sustain",
         const double t0  = median(t0s);
         const double t05 = median(t05s);
         const double t1  = median(t1s);
-        INFO(bodyName(body) << ": RMS(0.2-1.2 s) amount 0 = " << rms0 << ", amount 1 = " << rms1
+        INFO(bodyName(body) << ": RMS(0.5-2.0 s) amount 0 = " << rms0 << ", amount 1 = " << rms1
              << " (" << diffDb << " dB); -40 dB fall time 0 / 0.5 / 1 = "
              << t0 << " / " << t05 << " / " << t1 << " s");
         // Plate: >= 2 dB (user ruling 2026-11-25, T4.30 option (D)). Its old

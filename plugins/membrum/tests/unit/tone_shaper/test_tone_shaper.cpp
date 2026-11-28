@@ -477,18 +477,12 @@ TEST_CASE("ToneShaper: a note starts at its own filter cutoff and type",
 // normalised at. The whole-filter delta (against a bypassed filter, dFilter) is
 // printed, not gated: the cutoff and the filter type keep their level effect.
 // Before the fix dRes read 1.2 to 13.1 dB (EFX 55 at velocity 100: 13.15 dB).
-TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on the strike",
-          "[tone_shaper][gain_staging]")
+// Fix plan T8.7 (user ruling 2026-11-28, Q1 (A3)): one case per pad, so each
+// shard stays short.
+namespace {
+
+void checkResonanceAddsNoStrikePeak(int kitIndex, int note)
 {
-    struct PadRef
-    {
-        int kitIndex;  // into TestRig::kFactoryKits
-        int note;
-    };
-    // 17 = Experimental FX Kit, 6 = 909 Drum Machine.
-    constexpr std::array<PadRef, 6> kPads{{
-        {17, 40}, {17, 52}, {17, 55}, {17, 58}, {17, 62}, {6, 38},
-    }};
     constexpr std::array<float, 2> kVelocities{100.0f / 127.0f, 1.0f};
 
     constexpr double kSr      = 48000.0;
@@ -504,7 +498,10 @@ TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on 
     // hits a pool plays" does, the case reads the power mean of the strike
     // peak over kLoneHits hits: hit h on a fresh voice with voice id h (its
     // own noise seed and Mode Inject phases), the same hits for every config.
-    constexpr int kLoneHits = 32;
+    // Fix plan T8.7 (Q1 (A3)): 256 hits, against the make-up's 32 probe draws
+    // for a pad probed at one velocity (DrumVoice::resonanceProbeCount); 32
+    // hits read 909 Drum Machine 38 at -0.57 dB by sampling chance alone.
+    constexpr int kLoneHits = 256;
 
     // Peak of a 300 ms hit on a fresh voice; the strike probe runs inside
     // noteOn (a DrumVoice on its own measures its own gain), so noteOn must
@@ -532,25 +529,37 @@ TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on 
         }
         return peak;
     };
-    // Power mean of the strike peak over the kLoneHits hits.
+    // Power mean of the strike peak over the kLoneHits hits, and over each of
+    // their four disjoint quarters (the reading's spread is printed with it).
+    constexpr int kQuarters = 4;
+    struct HitPower
+    {
+        double all = 0.0;
+        std::array<double, kQuarters> quarter{};
+    };
     const auto strikePower = [&](const Membrum::PadConfig& cfg, float velocity) {
-        double sum = 0.0;
+        HitPower hp;
         for (int h = 0; h < kLoneHits; ++h)
         {
             const double p = strikePeak(cfg, velocity, static_cast<std::uint32_t>(h));
-            sum += p * p;
+            hp.quarter[static_cast<std::size_t>(h / (kLoneHits / kQuarters))] += p * p;
         }
-        return sum / static_cast<double>(kLoneHits);
+        for (double& q : hp.quarter)
+        {
+            hp.all += q;
+            q /= static_cast<double>(kLoneHits / kQuarters);
+        }
+        hp.all /= static_cast<double>(kLoneHits);
+        return hp;
     };
     const auto db = [](double a, double b) { return 10.0 * std::log10(a / b); };
 
-    for (const auto& ref : kPads)
     {
-        const auto factory = Membrum::TestRig::loadFactoryKit(ref.kitIndex);
+        const auto factory = Membrum::TestRig::loadFactoryKit(kitIndex);
         REQUIRE(factory.ok);
         const std::string& kitName = factory.name;
         Membrum::PadConfig stored{};
-        Membrum::State::applyPadSnapshot(factory.snap.pads[static_cast<std::size_t>(ref.note - 36)],
+        Membrum::State::applyPadSnapshot(factory.snap.pads[static_cast<std::size_t>(note - 36)],
                                          stored);
         // The pad as it plays: macro offsets folded in (as VoicePool applies it).
         const Membrum::PadConfig asIs = Membrum::applyMacroOffsets(stored);
@@ -565,18 +574,34 @@ TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on 
 
         for (const float velocity : kVelocities)
         {
-            const double powerAsIs   = strikePower(asIs, velocity);
-            const double powerRes0   = strikePower(res0, velocity);
-            const double powerBypass = strikePower(bypass, velocity);
+            const HitPower hpAsIs   = strikePower(asIs, velocity);
+            const HitPower hpRes0   = strikePower(res0, velocity);
+            const HitPower hpBypass = strikePower(bypass, velocity);
+            const double powerAsIs   = hpAsIs.all;
+            const double powerRes0   = hpRes0.all;
+            const double powerBypass = hpBypass.all;
             REQUIRE(powerRes0 > 0.0);
             REQUIRE(powerBypass > 0.0);
             const double dRes    = db(powerAsIs, powerRes0);
             const double dFilter = db(powerAsIs, powerBypass);
-            INFO(kitName << " " << ref.note << " vel " << velocity * 127.0f << " resonance "
+            double quarterLo = 1.0e9;
+            double quarterHi = -1.0e9;
+            for (std::size_t q = 0; q < kQuarters; ++q)
+            {
+                REQUIRE(hpRes0.quarter[q] > 0.0);
+                const double d = db(hpAsIs.quarter[q], hpRes0.quarter[q]);
+                quarterLo = std::min(quarterLo, d);
+                quarterHi = std::max(quarterHi, d);
+            }
+            INFO(kitName << " " << note << " vel " << velocity * 127.0f << " resonance "
                          << asIs.tsFilterResonance << ", power mean of " << kLoneHits
                          << " hits: as-is " << db(powerAsIs, 1.0) << " dBFS, resonance 0 "
-                         << db(powerRes0, 1.0) << " dBFS, dRes " << dRes << " dB, dFilter "
-                         << dFilter << " dB (recorded, not gated)");
+                         << db(powerRes0, 1.0) << " dBFS, dRes " << dRes << " dB (its four "
+                         << kLoneHits / kQuarters << "-hit quarters " << quarterLo << " .. "
+                         << quarterHi << " dB), dFilter " << dFilter
+                         << " dB (recorded, not gated)");
+            UNSCOPED_INFO(kitName << " " << note << " vel " << velocity * 127.0f << ": dRes " << dRes
+                                  << " dB, quarters " << quarterLo << " .. " << quarterHi << " dB");
             // The strike gain is normalised at the velocity it is probed at:
             // 1.0 for every exciter, the note's own velocity for FMImpulse
             // (T1.18). A NoiseBurst pad's burst and click change spectrum with
@@ -590,4 +615,51 @@ TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on 
                 SUCCEED("recorded, not gated");
         }
     }
+    // Carries the readings above (shown with -s or on a failure).
+    SUCCEED("dRes readings above");
+}
+
+} // namespace
+
+// TestRig::kFactoryKits: 17 = Experimental FX Kit, 6 = 909 Drum Machine.
+TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on the strike: "
+          "Experimental FX Kit 40",
+          "[tone_shaper][gain_staging]")
+{
+    checkResonanceAddsNoStrikePeak(17, 40);
+}
+
+TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on the strike: "
+          "Experimental FX Kit 52",
+          "[tone_shaper][gain_staging]")
+{
+    checkResonanceAddsNoStrikePeak(17, 52);
+}
+
+TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on the strike: "
+          "Experimental FX Kit 55",
+          "[tone_shaper][gain_staging]")
+{
+    checkResonanceAddsNoStrikePeak(17, 55);
+}
+
+TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on the strike: "
+          "Experimental FX Kit 58",
+          "[tone_shaper][gain_staging]")
+{
+    checkResonanceAddsNoStrikePeak(17, 58);
+}
+
+TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on the strike: "
+          "Experimental FX Kit 62",
+          "[tone_shaper][gain_staging]")
+{
+    checkResonanceAddsNoStrikePeak(17, 62);
+}
+
+TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on the strike: "
+          "909 Drum Machine 38",
+          "[tone_shaper][gain_staging]")
+{
+    checkResonanceAddsNoStrikePeak(6, 38);
 }

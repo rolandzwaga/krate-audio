@@ -8018,6 +8018,31 @@ clap keeps T4.33's pivot-held law with kPivotHz 1.6 -> 1.4 kHz; 'CLAP velocity r
 64-hit means; the hard clap's 4th burst (0.243-0.248 against 0.25) is listed THIN. The retirement fix (row "T8.5 ->
 T8.7 (retirement)") runs in the same relaunch.
 
+**Q1 + Q2 done (2026-11-28):** `resonanceProbeCount` gives single-velocity pads 32 make-up draws (FMImpulse 8); the
+two resonance cases read 256 hits in 6 + 6 per-pad cases, tags unchanged: 909 38 v127 pool -0.533 -> -0.351 dB,
+tone-shaper -0.258 dB (bar 0.5; THIN, quarters -0.571..-0.178 / -0.419..-0.081; EFX 40 / 58 / 62 also THIN).
+`ClapExciter` kPivotHz 1600 -> 1400; 'CLAP velocity response' on 64-hit means: soft 5 / hard 3 -> 3 / 3; hard 4th
+burst 0.2476 vs 0.25 THIN; peaks and centroids still rise with velocity. Kit probe: 39 of 491 pads move, largest Trap
+38 -0.76 dB, clap pads <= 0.01 dB, no limiter margin crosses 0. Non-[long] full gate GREEN (985 cases); [long] only
+the D&S 57 96 kHz red (lane B's Q3, f3061fce: per-push case over-floor 1.02851 -> 0.2375, five [long] 96 kHz cases
+GREEN); pluginval exit 0; tidy 0.
+
+**Ruling (2026-11-28, pre-authorized, on the retirement stop):** the RMS law as ruled (60 dB under the tail's 10 ms
+RMS maximum, plus `ModeInject::isSounding` in the safety net) took rule (b) from 122 to 17 reds (12 Feedback pads =
+lane B's R4, 5 concave natural tails) but turned 5 assertions of 4 existing tests red: VoicePool natural inactivity
+(81664 vs 78254 samples), Feedback Amount tFull <= tMallet (Membrane 5.379 vs 5.168 s, Plate 9.499 vs 9.216 s), the
+kit-switch infinite-ring "silent within 5 s" (2.12e-4 vs 1e-4), and default-kit open vs closed hat (2.749 vs 3.0).
+Option (A), re-reading those bars on the tail's own reference, is NOT taken: it would loosen the infinite-ring guard
+and three other existing assertions. Taken instead: the peak-sample law (A/B: those three green, hat 2.984 vs 3.0),
+with the margin under the tail's peak X >= 60 dB (the ruled "no higher than 60 dB below") chosen so that Orchestral
+49 (0.865 at X = 60) clears rule (b) while every existing retirement assertion stays green unchanged; the safety-net
+`isSounding` part stays. If the hat ratio stays under 3.0, the default kit's closed hat 42 is shortened through its
+`default_kit.h` recipe (T5.8's data) until it reads >= 3.0 with margin. If no X keeps every existing assertion green
+and clears rule (b) apart from lane B's R4 and the 5 concave tails, stop with the measured X table. The 5 concave
+tails (Trap 36, Hand Drums 51, Latin Perc 60, EFX 53, Orchestral 40: not cut; their 6-20 dB fit over-predicts
+tNatural, a 6-40 dB fit reads 0.98-1.01) and the stored-vs-played modeInject "held" predicate (Jazz 41/43/45/47,
+Vintage 43/45/47) are lane B's T8.5 test reading, bar 0.9 unchanged.
+
 ## Completion checklist
 
 The plan is complete only when every line below has been checked against the code and a fresh run. Do not fill a line from memory or from an earlier run. An open line with its reason is worth more than a tick nobody verified.
