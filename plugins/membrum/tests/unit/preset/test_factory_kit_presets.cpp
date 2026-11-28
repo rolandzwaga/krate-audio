@@ -15,12 +15,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "dsp/bodies/body_damping_encoding.h"
-#include "dsp/default_kit.h"
 #include "dsp/macro_offsets.h"
 #include "dsp/pad_category.h"
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
-#include "preset/membrum_preset_container.h"
+#include "preset/membrum_preset_config.h"
 #include "state/state_codec.h"
 
 #include "public.sdk/source/common/memorystream.h"
@@ -61,20 +60,8 @@ std::vector<std::uint8_t> readFile(const std::filesystem::path& p)
 
 std::filesystem::path factoryPresetRoot()
 {
-    // The test binary runs from build/.../bin/Release, so walk up to find
-    // plugins/membrum/resources/presets/Kit Presets.
-    auto cur = std::filesystem::current_path();
-    for (int i = 0; i < 8; ++i)
-    {
-        const auto candidate =
-            cur / "plugins" / "membrum" / "resources" / "presets" / "Kit Presets";
-        if (std::filesystem::exists(candidate))
-            return candidate;
-        if (!cur.has_parent_path() || cur.parent_path() == cur)
-            break;
-        cur = cur.parent_path();
-    }
-    return {};
+    // MEMBRUM_RESOURCES_DIR is the compile definition of membrum_tests (tests/CMakeLists.txt).
+    return std::filesystem::path(MEMBRUM_RESOURCES_DIR) / "presets" / "Kit Presets";
 }
 
 } // namespace
@@ -84,13 +71,11 @@ TEST_CASE("Factory kit presets: every .vstpreset under resources/ parses as a "
           "[membrum][preset][factory][kit_preset]")
 {
     const auto root = factoryPresetRoot();
-    if (root.empty())
-    {
-        WARN("Factory preset root not found -- skipping (CI build running "
-             "from an unexpected working directory).");
-        return;
-    }
+    REQUIRE(std::filesystem::is_directory(root));
 
+    const auto subcategories = Membrum::kitPresetConfig().subcategoryNames;
+    std::vector<int> perFolder(subcategories.size(), 0);
+    std::vector<std::vector<std::uint8_t>> componentStates;
     int count = 0;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(root))
     {
@@ -150,11 +135,40 @@ TEST_CASE("Factory kit presets: every .vstpreset under resources/ parses as a "
         rewrite.read(rewriteBytes.data(),
                      static_cast<int32>(rewriteSize), &got);
         CHECK(rewriteBytes == componentBytes);
+
+        // The kit sits in one of the four fixed category folders and its MetaInfo
+        // names that folder as its MusicalCategory.
+        const std::string folder = entry.path().parent_path().filename().string();
+        const auto sub = std::find(subcategories.begin(), subcategories.end(), folder);
+        CHECK(entry.path().parent_path().parent_path() == root);
+        CHECK(sub != subcategories.end());
+        if (sub != subcategories.end())
+            ++perFolder[static_cast<std::size_t>(sub - subcategories.begin())];
+
+        const auto* metaEntry = pf.getEntry(kMetaInfo);
+        REQUIRE(metaEntry != nullptr);
+        std::string metaXml(static_cast<std::size_t>(metaEntry->size), 0);
+        presetStream->seek(metaEntry->offset, IBStream::kIBSeekSet, nullptr);
+        int32 metaGot = 0;
+        REQUIRE(presetStream->read(metaXml.data(), static_cast<int32>(metaXml.size()), &metaGot) == kResultOk);
+        CHECK(metaGot == static_cast<int32>(metaXml.size()));
+        CHECK(metaXml.find("MusicalCategory\" value=\"" + folder + "\"") != std::string::npos);
+
+        componentStates.push_back(componentBytes);
         ++count;
     }
 
-    // All three factory kits must be present and verified.
-    CHECK(count >= 3);
+    // 20 factory kits, 5 in each of the four fixed category folders, nothing elsewhere.
+    CHECK(count == 20);
+    for (std::size_t i = 0; i < subcategories.size(); ++i)
+    {
+        INFO("category folder " << subcategories[i]);
+        CHECK(perFolder[i] == 5);
+    }
+
+    // Twenty distinct kits: no two component-state chunks are byte-identical.
+    std::sort(componentStates.begin(), componentStates.end());
+    CHECK(std::adjacent_find(componentStates.begin(), componentStates.end()) == componentStates.end());
 }
 
 // ------------------------------------------------------------------------------
@@ -1100,39 +1114,5 @@ TEST_CASE("Factory kits: PadCategory matches each pad's role", "[preset][pad_cat
     }
 }
 
-// ------------------------------------------------------------------------------
-// Phase 8C: one-shot regenerator. Rebuilds the Acoustic / Electronic /
-// Experimental kit presets straight from `DefaultKit::apply` so pad-level
-// edits (e.g. Phase 8C noise/click rebalance, airLoading defaults) take
-// effect without hand-editing the binary blobs. Hidden behind tag.
-// ------------------------------------------------------------------------------
-TEST_CASE("Factory kit presets: regenerate from DefaultKit::apply (hidden)",
-          "[.regen_factory_presets]")
-{
-    const auto root = factoryPresetRoot();
-    REQUIRE(!root.empty());
-
-    std::array<Membrum::PadConfig, Membrum::kNumPads> pads;
-    Membrum::DefaultKit::apply(pads);
-
-    Membrum::State::KitSnapshot kit;
-    for (int i = 0; i < Membrum::kNumPads; ++i)
-        kit.pads[static_cast<std::size_t>(i)] =
-            Membrum::State::toPadSnapshot(pads[static_cast<std::size_t>(i)]);
-
-    // Write the freshly-generated kit to every known factory .vstpreset.
-    int regenerated = 0;
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(root))
-    {
-        if (!entry.is_regular_file() || entry.path().extension() != ".vstpreset")
-            continue;
-        MemoryStream dst;
-        REQUIRE(Membrum::State::writeKitBlob(&dst, kit) == kResultOk);
-        const std::string name   = entry.path().stem().string();
-        const std::string subcat = entry.path().parent_path().filename().string();
-        REQUIRE(Membrum::Preset::writePresetFile(entry.path(), &dst, name, subcat));
-        ++regenerated;
-    }
-    WARN("regenerated " << regenerated << " factory preset file(s) from DefaultKit");
-    CHECK(regenerated >= 3);
-}
+// Factory kits are generated only by tools/membrum_preset_generator.cpp (CMake target
+// generate_membrum_presets); there is no test that rewrites them.
