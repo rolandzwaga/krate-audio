@@ -270,6 +270,30 @@ public:
             std::fill(out, out + numSamples, 0.0f);
             return;
         }
+        // T6.11 cost follow-up: below kOversampleBelowRate the layer runs
+        // stage by stage over up to kStageBlock samples (noise and SVF in
+        // sample order with the bloom, then the decimator, then the
+        // envelope): the same values as processSample() per sample, since
+        // the decimator and the envelope keep their own state.
+        if (oversampled_) {
+            for (int start = 0; start < numSamples; start += kStageBlock) {
+                const std::ptrdiff_t m = std::min(kStageBlock, numSamples - start);
+                float* const twoX = stageScratch_.data();
+                for (std::ptrdiff_t i = 0; i < m; ++i) {
+                    if (bloomActive_) stepBloom();
+                    twoX[2 * i]     = filter_.process(noise_.process());
+                    twoX[2 * i + 1] = filter_.process(noise_.process());
+                }
+                float* const y = out + start;
+                for (std::ptrdiff_t i = 0; i < m; ++i)
+                    y[i] = decimator_.downsample(twoX + 2 * i);
+                for (std::ptrdiff_t i = 0; i < m; ++i) {
+                    const float env = envelope_.process();
+                    y[i] = outMix_ * levelGain_ * env * y[i];
+                }
+            }
+            return;
+        }
         for (int i = 0; i < numSamples; ++i) {
             if (bloomActive_) stepBloom();
             const float f   = filteredNoise();
@@ -582,6 +606,10 @@ private:
     double                       internalRate_ = 44100.0;
     bool                         oversampled_  = false;
     Krate::DSP::PolyphaseHalfbandOversampler decimator_{};
+    // processBlock(): host samples per stage pass, and their noise at the
+    // internal rate.
+    static constexpr int         kStageBlock = 64;
+    std::array<float, std::size_t{2} * kStageBlock> stageScratch_{};
     Krate::DSP::NoiseOscillator  noise_;
     Krate::DSP::SVF              filter_;
     Krate::DSP::ADSREnvelope     envelope_;

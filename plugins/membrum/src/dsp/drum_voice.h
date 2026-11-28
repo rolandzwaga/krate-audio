@@ -1733,19 +1733,20 @@ private:
             const bool couplingActive =
                 unnaturalZone_.nonlinearCoupling.getAmount() != 0.0f;
 
+            // Fix plan T6.11 cost follow-up: the chain runs stage by stage over
+            // the chunk (the Unnatural Zone into excScratch, which the body has
+            // consumed; the tone shaper's block pass; envelope and level).
+            // Every stage sees the same samples in the same order as one
+            // per-sample loop of the whole chain, so the output is the same,
+            // but the tone shaper's long per-sample chain no longer holds up
+            // the others.
+            float* const post = excScratch;
             if (!modeInjectActive && !couplingActive)
             {
-                // Default-off fast lane — no UN per-sample work at all.
+                // Default-off fast lane: no UN per-sample work at all.
                 // combined = body + noise_layer + click_layer (direct).
                 for (int i = 0; i < chunk; ++i)
-                {
-                    const float combined = bodyScratch[i] + noiseScratch[i] + clickScratch[i];
-                    const float shaped   = toneShaper_.processSample(combined);
-                    const float env      = ampEnvelope_.process();
-                    const float y        = shaped * env * nextLevel();
-                    railSum += y;
-                    out[offset + i]      = Krate::DSP::hardClip(y);
-                }
+                    post[i] = bodyScratch[i] + noiseScratch[i] + clickScratch[i];
             }
             else
             {
@@ -1753,14 +1754,16 @@ private:
                 {
                     const float combined = bodyScratch[i] + noiseScratch[i] + clickScratch[i];
                     const float injected = combined + unnaturalZone_.modeInject.process();
-                    const float coupled  =
-                        unnaturalZone_.nonlinearCoupling.processSample(injected);
-                    const float shaped   = toneShaper_.processSample(coupled);
-                    const float env      = ampEnvelope_.process();
-                    const float y        = shaped * env * nextLevel();
-                    railSum += y;
-                    out[offset + i]      = Krate::DSP::hardClip(y);
+                    post[i] = unnaturalZone_.nonlinearCoupling.processSample(injected);
                 }
+            }
+            toneShaper_.processBlock(post, chunk);
+            for (int i = 0; i < chunk; ++i)
+            {
+                const float env = ampEnvelope_.process();
+                const float y   = post[i] * env * nextLevel();
+                railSum += y;
+                out[offset + i] = Krate::DSP::hardClip(y);
             }
 
             trackQuietRun(out + offset, chunk);
@@ -1835,52 +1838,80 @@ private:
                         // sample smoothing cost on the budget-sensitive slow path.
                         if (secondaryActive)
                             secondaryBank_.prepareBlockSmoothing();
-
-                        for (int i = offset; i < offset + len; ++i)
+                        // Fix plan T6.11 cost follow-up: only the exciter and
+                        // the body close a loop sample by sample (the Feedback
+                        // exciter's and the held bow's), so the sub-chunk runs
+                        // in two passes: the loop (click, exciter, body) per
+                        // sample into bodyScratch_ / clickScratch_, then the rest
+                        // of the chain stage by stage (shell, noise layer and the
+                        // Unnatural Zone into excScratch_, the tone shaper's
+                        // block pass, envelope and level). Every stage sees the
+                        // same samples in the same order as one per-sample loop
+                        // of the whole chain, so the output is the same, but the
+                        // tone shaper's long per-sample chain no longer holds up
+                        // the loop.
+                        float* const bodyBuf  = bodyScratch_.data();
+                        float* const clickBuf = clickScratch_.data();
+                        float* const post     = excScratch_.data();
+                        int p = offset;
+                        while (p < offset + len)
                         {
-                            const float clickSample =
-                                clickLayer_.processSample() * clickLayer_.standaloneGain();
-                            // T6.11: a held bow's level detector reads the body output.
-                            if constexpr (std::is_same_v<std::decay_t<decltype(exciter)>, FrictionExciter>)
-                                exciter.setBodyOutput(lastBody);
-                            const float excMain =
-                                exciter.process(exciterFeedback(exciter, body, sharedBank, lastBody));
-                            const float exc     = excMain + clickSample * clickDriveGain_;
-                            const float bodyOut = body.processSampleNoSmooth(sharedBank, exc);
-                            lastBody            = bodyOut;
+                            const int n = std::min(kMaxBlockSize, offset + len - p);
+                            for (int j = 0; j < n; ++j)
+                            {
+                                const float clickSample =
+                                    clickLayer_.processSample() * clickLayer_.standaloneGain();
+                                // T6.11: a held bow's level detector reads the body output.
+                                if constexpr (std::is_same_v<std::decay_t<decltype(exciter)>, FrictionExciter>)
+                                    exciter.setBodyOutput(lastBody);
+                                const float excMain =
+                                    exciter.process(exciterFeedback(exciter, body, sharedBank, lastBody));
+                                const float exc     = excMain + clickSample * clickDriveGain_;
+                                const float bodyOut = body.processSampleNoSmooth(sharedBank, exc);
+                                lastBody    = bodyOut;
+                                bodyBuf[j]  = bodyOut;
+                                clickBuf[j] = clickSample;
+                            }
 
                             // Phase 8D shell stage (slow path). Feedforward
                             // body -> shell, then a passive additive mix into the
                             // body signal -- identical topology to the fast path
-                            // (processBlockFast), just per-sample instead of
-                            // block-rate. No return path into the body excitation.
-                            float bodyWithShell = bodyOut;
+                            // (processBlockFast). No return path into the body
+                            // excitation.
                             if (secondaryActive)
                             {
-                                lastShell = secondaryBank_.processSampleNoSmooth(
-                                    bodyOut * effectiveCoupling_);
-                                bodyWithShell += lastShell;
+                                for (int j = 0; j < n; ++j)
+                                {
+                                    lastShell = secondaryBank_.processSampleNoSmooth(
+                                        bodyBuf[j] * effectiveCoupling_);
+                                    bodyBuf[j] += lastShell;
+                                }
                             }
 
                             // Parallel noise layer (Phase 7) sums into body
                             // output before the UnnaturalZone chain; click layer
                             // is mixed directly so it's heard as a transient.
-                            const float noiseSample =
-                                noiseLayer_.processSample() * noiseLayer_.standaloneGain()
-                                * noiseLayerGain_ * wireGainMod_;
-                            const float combinedBody =
-                                bodyWithShell + noiseSample + clickSample * clickDirectGain_;
-
                             // UnnaturalZone chain per contract: body + modeInject
-                            // → nonlinear coupling → tone shaper → env × level.
-                            const float injected = combinedBody + unnaturalZone_.modeInject.process();
-                            const float coupled  =
-                                unnaturalZone_.nonlinearCoupling.processSample(injected);
-                            const float shaped   = toneShaper_.processSample(coupled);
-                            const float env      = ampEnvelope_.process();
-                            const float y        = shaped * env * nextLevel();
-                            blockSum += y;
-                            out[i]               = Krate::DSP::hardClip(y);
+                            // -> nonlinear coupling -> tone shaper -> env x level.
+                            for (int j = 0; j < n; ++j)
+                            {
+                                const float noiseSample =
+                                    noiseLayer_.processSample() * noiseLayer_.standaloneGain()
+                                    * noiseLayerGain_ * wireGainMod_;
+                                const float combinedBody =
+                                    bodyBuf[j] + noiseSample + clickBuf[j] * clickDirectGain_;
+                                const float injected = combinedBody + unnaturalZone_.modeInject.process();
+                                post[j] = unnaturalZone_.nonlinearCoupling.processSample(injected);
+                            }
+                            toneShaper_.processBlock(post, n);
+                            for (int j = 0; j < n; ++j)
+                            {
+                                const float env = ampEnvelope_.process();
+                                const float y   = post[j] * env * nextLevel();
+                                blockSum += y;
+                                out[p + j]  = Krate::DSP::hardClip(y);
+                            }
+                            p += n;
                         }
                         trackQuietRun(out + offset, len);
                         voiceSampleCount_ += len;

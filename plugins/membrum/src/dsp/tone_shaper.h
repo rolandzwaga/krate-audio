@@ -43,6 +43,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
 
@@ -466,6 +467,63 @@ public:
         return x;
     }
 
+    /// `n` samples of processSample() in place: buf[i] = processSample(buf[i])
+    /// for i = 0 .. n-1, the same arithmetic in the same order for every
+    /// stateful stage (T6.11 cost follow-up). Below kOversampleBelowRate the
+    /// chain runs stage by stage over up to kStageBlock host samples at a
+    /// time (interpolate all, Drive and Fold on all, the filter envelope,
+    /// cutoff schedule and SVF in sample order, decimate all): the
+    /// interpolator, the SVF and the decimator keep separate state and
+    /// Drive / Fold have none, so only the order between the stages changes.
+    /// The interpolated chain of one host sample is long and serial; staged,
+    /// consecutive host samples overlap instead of waiting on each other.
+    void processBlock(float* buf, int n) noexcept
+    {
+        if (!oversampled_)
+        {
+            for (int i = 0; i < n; ++i)
+                buf[i] = processSample(buf[i]);
+            return;
+        }
+        const bool filterOn = !isFilterBypassed_();
+        const bool shapeOn  = (driveAmount_ > 0.0f) || (foldAmount_ > 0.0f);
+        if (!filterOn && !shapeOn)
+            return;  // processOversampled_ passes the input through
+        float* const up = stageScratch_.data();
+        for (int start = 0; start < n; start += kStageBlock)
+        {
+            const std::ptrdiff_t m = std::min(kStageBlock, n - start);
+            float* const x = buf + start;
+            for (std::ptrdiff_t i = 0; i < m; ++i)
+                oversampler_.upsample(x[i], up + 2 * i);
+            if (shapeOn)
+            {
+                for (std::ptrdiff_t j = 0; j < 2 * m; ++j)
+                    up[j] = driveFold_(up[j], driveAmount_, driveMakeup_, foldAmount_, drive_,
+                                       wavefolder_);
+            }
+            if (filterOn)
+            {
+                for (std::ptrdiff_t i = 0; i < m; ++i)
+                {
+                    const float envValue = filterEnv_.process();
+                    ++cutoffUpdateCounter_;
+                    if (cutoffUpdateCounter_ >= kCutoffUpdateInterval)
+                    {
+                        cutoffUpdateCounter_ = 0;
+                        const float modCutoff =
+                            filterCutoffHz_ * std::exp2(3.0f * filterEnvAmount_ * envValue);
+                        filter_.setCutoff(modCutoff);
+                    }
+                    up[2 * i]     = filter_.process(up[2 * i]) * resonanceMakeup_;
+                    up[2 * i + 1] = filter_.process(up[2 * i + 1]) * resonanceMakeup_;
+                }
+            }
+            for (std::ptrdiff_t i = 0; i < m; ++i)
+                x[i] = oversampler_.downsample(up + 2 * i);
+        }
+    }
+
     /// T4.39: true when Drive, Fold and the SVF run at twice the host rate.
     [[nodiscard]] bool isOversampled() const noexcept { return oversampled_; }
 
@@ -650,6 +708,10 @@ private:
     // T4.39: Drive, Fold and the SVF at twice the host rate (prepare()).
     bool oversampled_ = false;
     Krate::DSP::PolyphaseHalfbandOversampler oversampler_{};
+    // processBlock(): host samples per stage pass, and the interpolated
+    // samples of one pass.
+    static constexpr int kStageBlock = 64;
+    std::array<float, std::size_t{2} * kStageBlock> stageScratch_{};
 
     // Filter state
     ToneShaperFilterType filterType_     = ToneShaperFilterType::Lowpass;

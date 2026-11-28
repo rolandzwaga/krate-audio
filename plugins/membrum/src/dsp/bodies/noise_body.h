@@ -143,11 +143,12 @@ struct NoiseBody
         {
             const int chunk = remaining < kMaxBlockSize ? remaining : kMaxBlockSize;
             sharedBank.processBlock(excitation + offset, modalScratch, chunk);
+            // Fix plan T6.11 cost follow-up: the layer's block pass (the same
+            // samples as processSample() per sample, NoiseLayer::processBlock),
+            // then the mix.
+            noiseLayer_.processBlock(out + offset, chunk);
             for (int i = 0; i < chunk; ++i)
-            {
-                out[offset + i] = modalMix_ * modalScratch[i]
-                                + noiseLayer_.processSample() * rateGain;
-            }
+                out[offset + i] = modalMix_ * modalScratch[i] + out[offset + i] * rateGain;
             offset    += chunk;
             remaining -= chunk;
         }
