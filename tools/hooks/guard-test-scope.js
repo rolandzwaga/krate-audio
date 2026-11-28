@@ -15,7 +15,8 @@
 //
 // SECOND RULE, NO OVERRIDE TOKEN: a heavy run ([long] cases, whole suites, timing suites) is blocked outright when
 // the change set holds no executable line. The change set is the working tree against HEAD (untracked files
-// included), or HEAD's own first-parent diff when the tree is clean. "No executable line" = every changed file is a
+// included), or HEAD's own first-parent diff when the tree is clean; a command with --base <ref> is judged on the
+// working tree against <ref> instead. "No executable line" = every changed file is a
 // doc / spec / workflow text file, or a C/C++ file whose diff changes only comments, blank lines, static_asserts and
 // #include lines. "# gate-all-ok" does NOT pass this rule; only the user can, by starting Claude Code with
 // KRATE_ALLOW_HEAVY_TESTS=1 in its environment.
@@ -134,12 +135,13 @@ function git(repo, args) {
 }
 
 // { exec: bool, files: [...], reason } for the change set of `repo`. exec true when unsure (fail open).
-function changeSet(repo) {
-    let range = ['HEAD'];
-    let files = git(repo, ['diff', '--name-only', 'HEAD']).split('\n').filter(Boolean);
+// With `base` (the command's --base <ref>), the change set is the working tree against that ref.
+function changeSet(repo, base) {
+    let range = [base || 'HEAD'];
+    let files = git(repo, ['diff', '--name-only', ...range]).split('\n').filter(Boolean);
     const untracked = git(repo, ['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean);
     files = files.concat(untracked);
-    if (files.length === 0) {
+    if (files.length === 0 && !base) {
         range = ['HEAD^1', 'HEAD'];
         files = git(repo, ['diff', '--name-only', ...range]).split('\n').filter(Boolean);
     }
@@ -191,7 +193,13 @@ function blocksNoExec(cmd, cwd) {
     if (!heavy) return null;
     const repo = repoOf(cmd, cwd);
     if (!repo) return null;
-    const cs = changeSet(repo);
+    const base = (cmd.match(/--base[\s=]+["']?([^\s"']+)/) || [])[1];
+    let cs;
+    try {
+        cs = changeSet(repo, base);
+    } catch {
+        return null; // unknown --base ref: fail open
+    }
     if (cs.exec) return null;
     return { heavy, repo, files: cs.files };
 }
