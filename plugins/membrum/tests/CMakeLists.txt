@@ -224,6 +224,9 @@ add_executable(membrum_tests
     # every slot through every route
     unit/state/test_sound_slot_table.cpp
 
+    # Fix plan T6.8 (MB-121, MB-060): MANUAL.md states the engine that ships
+    unit/docs/test_docs_match_engine.cpp
+
     # Phase 7: parallel noise layer + always-on click transient
     unit/dsp/test_noise_layer.cpp
     unit/dsp/test_click_layer.cpp
