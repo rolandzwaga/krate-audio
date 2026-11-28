@@ -11,7 +11,11 @@
 
 #include "kit_sameness_helpers.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <sstream>
+#include <string>
+#include <vector>
 
 using namespace Membrum::KitTest;
 
@@ -131,4 +135,127 @@ TEST_CASE("Factory kit sameness: Vintage Wood pedal hat 44 differs from closed h
 TEST_CASE("Factory kit sameness: LinnDrum CR-78 pedal hat 44 differs from closed hat 42", "[preset][kit_sameness]")
 {
     checkPedalHatDiffers("Electronic", "LinnDrum CR-78");
+}
+
+namespace {
+
+bool padEnabled(const Membrum::State::PadSnapshot& pad)
+{
+    return pad.sound[Membrum::kSlotEnabled] >= 0.5;
+}
+
+int factoryKitIndex(const std::string& category, const std::string& kitName)
+{
+    for (std::size_t i = 0; i < Membrum::TestRig::kFactoryKits.size(); ++i)
+    {
+        const auto& ref = Membrum::TestRig::kFactoryKits[i];
+        if (category == ref.category && kitName == ref.name)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+
+// The enabled pads among `notes` of a loaded factory kit: each note and the
+// mean of `hits` hits (hit numbers 0 .. hits - 1 of the per-hit seeding), each
+// from silence on a freshly reset processor and analysed over `seconds`.
+struct PadReading
+{
+    int note = 0;
+    Feat feat;
+};
+
+std::vector<PadReading> readEnabledPads(const Membrum::TestRig::FactoryKit& kit, const std::vector<int>& notes,
+                                        double seconds, int hits)
+{
+    namespace R = Membrum::TestRig;
+    std::vector<PadReading> out;
+    R::ProcessorRig rig(kSampleRate);
+    for (const int note : notes)
+    {
+        const int p = note - 36;
+        if (p < 0 || p >= Membrum::kNumPads || !padEnabled(kit.snap.pads[static_cast<std::size_t>(p)]))
+            continue;
+        std::vector<Feat> feats;
+        for (int h = 0; h < hits; ++h)
+        {
+            R::loadKitInto(rig, kit);
+            rig.proc->voicePoolForTest().setPadHitCountForTest(p, static_cast<std::uint32_t>(h));
+            const auto r = R::render(rig, {R::onAt(0, note, kVelocity100)}, static_cast<int>(kSampleRate * seconds));
+            feats.push_back(R::analyseHit(r.L, r.R, kSampleRate, false, r.nonFinite));
+        }
+        out.push_back({.note = note, .feat = meanOf(feats)});
+    }
+    return out;
+}
+
+} // namespace
+
+// MB-185: the Tabla kit's 32 pads are 32 voices; no two enabled pads render as
+// near-duplicates under the audit's rule, whatever their pad category. A single
+// hit of these pads spans up to 2 dB of band distance and 0.4 of centroid ratio
+// against another pad (per-hit seeding), so each pad is read as the mean of 6
+// hits. Rendering all 32 pads 6 times takes about 35 s, so the case reads the
+// pads of every pair the audit or the fix found near-duplicate (36/42, 38/53,
+// 38/59, 38/66, 43/64, 44/48, 53/59, 53/66, 59/66) plus each one's nearest
+// neighbour by band distance (39, 45, 52, 63).
+TEST_CASE("Factory kit sameness: Tabla has no near-duplicate pads", "[preset][kit_sameness]")
+{
+    constexpr int kHits = 6;
+    const std::vector<int> notes{36, 38, 39, 42, 43, 44, 45, 48, 52, 53, 59, 63, 64, 66};
+    const int idx = factoryKitIndex("Percussive", "Tabla");
+    REQUIRE(idx >= 0);
+    const auto kit = Membrum::TestRig::loadFactoryKit(idx);
+    REQUIRE(kit.ok);
+    const auto pads = readEnabledPads(kit, notes, 4.0, kHits);
+    REQUIRE(pads.size() == notes.size());
+
+    int nearDuplicates = 0;
+    std::ostringstream flagged;
+    for (std::size_t a = 0; a < pads.size(); ++a)
+    {
+        REQUIRE_FALSE(pads[a].feat.silent());
+        for (std::size_t b = a + 1; b < pads.size(); ++b)
+        {
+            if (!isNearDuplicate(pads[a].feat, pads[b].feat))
+                continue;
+            ++nearDuplicates;
+            flagged << " " << pads[a].note << "/" << pads[b].note << " (bandDist "
+                    << bandDist(pads[a].feat, pads[b].feat) << " dB, centroid ratio "
+                    << ratioHiLo(pads[a].feat.centroidHz, pads[b].feat.centroidHz) << ", decay ratio "
+                    << ratioHiLo(pads[a].feat.decayS, pads[b].feat.decayS) << ")";
+        }
+    }
+    INFO(pads.size() << " enabled pads; near-duplicate pairs:" << flagged.str());
+    CHECK(nearDuplicates == 0);
+}
+
+// MB-086 / MB-185: no two enabled pads of any factory kit hold one voice (every
+// field equal but the choke group, output bus and pan).
+TEST_CASE("Factory kits: no two enabled pads of a kit share one voice", "[preset][kit_sameness]")
+{
+    for (std::size_t i = 0; i < Membrum::TestRig::kFactoryKits.size(); ++i)
+    {
+        const auto kit = Membrum::TestRig::loadFactoryKit(static_cast<int>(i));
+        INFO(kit.category << "/" << kit.name);
+        REQUIRE(kit.ok);
+        std::ostringstream shared;
+        int sharedPairs = 0;
+        for (int a = 0; a < Membrum::kNumPads; ++a)
+        {
+            const auto& pa = kit.snap.pads[static_cast<std::size_t>(a)];
+            if (!padEnabled(pa))
+                continue;
+            for (int b = a + 1; b < Membrum::kNumPads; ++b)
+            {
+                const auto& pb = kit.snap.pads[static_cast<std::size_t>(b)];
+                if (padEnabled(pb) && sameVoice(pa, pb))
+                {
+                    ++sharedPairs;
+                    shared << " " << 36 + a << "/" << 36 + b;
+                }
+            }
+        }
+        INFO("notes sharing one voice:" << shared.str());
+        CHECK(sharedPairs == 0);
+    }
 }

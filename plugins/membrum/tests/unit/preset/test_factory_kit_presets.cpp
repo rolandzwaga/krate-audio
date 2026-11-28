@@ -234,7 +234,14 @@ struct RuledEdit
 // Fix plan T5.10 (MB-239): the 909 Drum Machine kick (pad 0) ends its pitch
 // sweep at 62 Hz (slot 12, toLogNorm(62); was 55), so it no longer settles at
 // Trap Modern's kick pitch.
-constexpr std::array<RuledEdit, 70> kRuledEdits{{
+// Fix plan T5.11 (MB-185): the Tabla pads that rendered as near-duplicates get
+// their own voices. Na (pad 2) is larger (Size, slot 1); Ge extreme gliss
+// (pad 6) glides 280 -> 40 Hz over Time 0.45 (slots 11, 12, 13), struck nearer
+// the edge (3) and louder (Level, 4); Dhin (pad 23) has a smaller head (1), a
+// low, strong shell ring (coupling 46, shell size 48, shell material 49) and
+// darker breath (noise mix 34, colour 38); the tarang top (pad 30) continues
+// the tarang row upward (Size 1, pitch 590 -> 555 Hz, slots 11, 12).
+constexpr std::array<RuledEdit, 85> kRuledEdits{{
     {"Orchestral", 16, 20, 0.5f},
     {"Orchestral", 17, 20, 0.5f},
     {"Orchestral", 18, 20, 0.5f},
@@ -305,6 +312,21 @@ constexpr std::array<RuledEdit, 70> kRuledEdits{{
     {"LinnDrum CR-78", 8, 41, 0.45f},
     {"LinnDrum CR-78", 8, 42, 0.80f},
     {"909 Drum Machine", 0, 12, 0.245681f},
+    {"Tabla", 2, 1, 0.46f},
+    {"Tabla", 6, 3, 0.35f},
+    {"Tabla", 6, 4, 0.92f},
+    {"Tabla", 6, 11, 0.5730640f},
+    {"Tabla", 6, 12, 0.1505150f},
+    {"Tabla", 6, 13, 0.45f},
+    {"Tabla", 23, 1, 0.38f},
+    {"Tabla", 23, 34, 0.20f},
+    {"Tabla", 23, 38, 0.30f},
+    {"Tabla", 23, 46, 0.60f},
+    {"Tabla", 23, 48, 0.90f},
+    {"Tabla", 23, 49, 0.30f},
+    {"Tabla", 30, 1, 0.24f},
+    {"Tabla", 30, 11, 0.7349110f},
+    {"Tabla", 30, 12, 0.7216315f},
 }};
 
 // Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): the Level (slot 4)

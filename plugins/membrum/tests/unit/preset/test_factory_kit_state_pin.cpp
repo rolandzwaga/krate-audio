@@ -151,7 +151,7 @@ const std::array<KitPin, 20> kKitPins{{
     {"Percussive/Cajon and Frames.vstpreset", 18040, 0xdb8388207df06f80ULL},
     {"Percussive/Hand Drums.vstpreset", 18040, 0xae1a93a701b31fccULL},
     {"Percussive/Latin Perc.vstpreset", 18040, 0xf5f619f333acdcaaULL},
-    {"Percussive/Tabla.vstpreset", 18040, 0xcb550ec054dc5b83ULL},
+    {"Percussive/Tabla.vstpreset", 18040, 0xdcc589555acc8440ULL},
     {"Percussive/World Metal.vstpreset", 18040, 0xde1e7f0de01cc1adULL},
     {"Unnatural/Chaos Engine.vstpreset", 18040, 0xf31987a22266dec5ULL},
     {"Unnatural/Drone and Sustain.vstpreset", 18040, 0x8d41a510f60dfe9aULL},

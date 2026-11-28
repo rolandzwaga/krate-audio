@@ -5067,7 +5067,7 @@ Kit tablaKit() {
     Kit k{"Tabla", "Percussive", defaultPads(), {}, {}};
     auto& pads = k.pads;
 
-    // Full N/S-Indian classical ensemble: 30 distinct pads (was 10, 5 clones).
+    // Full N/S-Indian classical ensemble: 32 distinct pads (was 10, 5 clones).
     // Tabla bol set (0-8), Dholak/Mridangam/Ghatam/Kanjira/Daf, a pitched
     // tarang melodic row, Manjira/Tingsha (Bell), Chimta (NoiseBody),
     // Khartal (Shell), and a 2-string Tanpura drone (String/Friction, aux1).
@@ -5108,7 +5108,11 @@ Kit tablaKit() {
     // Dayan 'Na' open tone (2) -- syahi 1/k via ModeInject 0.30
     pads[2].exciterType = ExciterType::Impulse;
     pads[2].bodyModel = BodyModelType::Membrane;
-    pads[2].material = 0.50; pads[2].size = 0.42; pads[2].decay = 0.58;
+    // Size 0.46 (was 0.42): with the pitch envelope active Size no longer
+    // sets the pitch, but it still places the ModeInject partials; at 0.42 Na
+    // shared them with tarang 17 and Dhin 23 and rendered as their
+    // near-duplicate (fix plan T5.11, MB-185).
+    pads[2].material = 0.50; pads[2].size = 0.46; pads[2].decay = 0.58;
     pads[2].level = 0.80; pads[2].strikePosition = 0.40;
     pads[2].tsPitchEnvStart = toLogNorm(420);
     pads[2].tsPitchEnvEnd   = toLogNorm(380);
@@ -5127,6 +5131,7 @@ Kit tablaKit() {
 
     // Dayan 'Tin' edge (3)
     pads[3] = pads[2];
+    pads[3].size = 0.42;   // Tin keeps the size it had before Na's moved (T5.11)
     pads[3].decay = 0.22; pads[3].strikePosition = 0.10;
     pads[3].modeInjectAmount = 0.20; pads[3].decaySkew = 0.40;
     pads[3].clickLayerMix = 0.85; pads[3].clickLayerBrightness = 0.85;
@@ -5165,10 +5170,29 @@ Kit tablaKit() {
     pads[5].bodyDampingB1 = 0.45; pads[5].bodyDampingB3 = 0.05;
     pads[5].pan = 0.58;
 
-    // Bayan 'Ge' extreme gliss (6)
-    pads[6] = pads[0];
-    pads[6].decay = 0.85; pads[6].tensionModAmt = 0.85;
+    // Bayan 'Ge' extreme gliss (6) -- the open bass with the wrist pressed
+    // down hard: a wider, longer glide than Dha/Ge (0) (280 -> 40 Hz over
+    // Time 0.45 against 180 -> 70 Hz over 0.20), struck nearer the edge,
+    // Level 0.92 so it sits within 0.7 dB of pad 0's rms500 (fix plan T5.11,
+    // MB-185: was a copy of pad 0 with Decay changes).
+    pads[6].exciterType = ExciterType::Impulse;
+    pads[6].bodyModel = BodyModelType::Membrane;
+    pads[6].material = 0.30; pads[6].size = 0.72; pads[6].decay = 0.85;
+    pads[6].level = 0.92; pads[6].strikePosition = 0.35;
+    pads[6].tsPitchEnvStart = toLogNorm(280);
+    pads[6].tsPitchEnvEnd   = toLogNorm(40);
+    pads[6].tsPitchEnvTime  = 0.45;
+    pads[6].airLoading = 0.62; pads[6].modeScatter = 0.10;
+    pads[6].couplingStrength = 0.32; pads[6].secondaryEnabled = 1.0;
+    pads[6].secondarySize = 0.45; pads[6].secondaryMaterial = 0.40;
+    pads[6].tensionModAmt = 0.85;
+    pads[6].clickLayerMix = 0.45; pads[6].clickLayerContactMs = 0.18;
+    pads[6].clickLayerBrightness = 0.45;
+    pads[6].noiseLayerMix = 0.10; pads[6].noiseLayerColor = 0.42;
+    pads[6].bodyDampingB1 = 0.30; pads[6].bodyDampingB3 = 0.05;
     pads[6].decaySkew = 0.65;
+    pads[6].macroComplexity = 0.70;
+    pads[6].pan = 0.42;
 
     // Dayan 'Ti' damped edge (7)
     pads[7] = pads[3];
@@ -5397,10 +5421,27 @@ Kit tablaKit() {
     pads[22].bodyDampingB3 = 0.70; pads[22].bodyDampingB1 = 0.40;  // dry wood
     pads[22].pan = 0.38;
 
-    // Tabla 'Dhin' composite (23) -- open dayan with ring
-    pads[23] = pads[2];
-    pads[23].decay = 0.62; pads[23].strikePosition = 0.42;
-    pads[23].tensionModAmt = 0.20; pads[23].decaySkew = 0.62;
+    // Tabla 'Dhin' composite (23) -- open dayan with ring: Na's pitch on a
+    // smaller head (Size 0.38: its own ModeInject partials), a low, strong
+    // shell ring (the bayan's share) and darker breath (fix plan T5.11,
+    // MB-185: was a copy of pad 2 with small Decay / strike changes).
+    pads[23].exciterType = ExciterType::Impulse;
+    pads[23].bodyModel = BodyModelType::Membrane;
+    pads[23].material = 0.50; pads[23].size = 0.38; pads[23].decay = 0.62;
+    pads[23].level = 0.80; pads[23].strikePosition = 0.42;
+    pads[23].tsPitchEnvStart = toLogNorm(420);
+    pads[23].tsPitchEnvEnd   = toLogNorm(380);
+    pads[23].tsPitchEnvTime  = 0.04;
+    pads[23].airLoading = 0.45; pads[23].modeScatter = 0.05;
+    pads[23].modeInjectAmount = 0.30; pads[23].decaySkew = 0.62;
+    pads[23].couplingStrength = 0.60; pads[23].secondaryEnabled = 1.0;
+    pads[23].secondarySize = 0.90; pads[23].secondaryMaterial = 0.30;
+    pads[23].tensionModAmt = 0.20;
+    pads[23].clickLayerMix = 0.55; pads[23].clickLayerContactMs = 0.12;
+    pads[23].clickLayerBrightness = 0.78;
+    pads[23].noiseLayerMix = 0.20; pads[23].noiseLayerColor = 0.30;
+    pads[23].bodyDampingB1 = 0.30; pads[23].bodyDampingB3 = 0.05;
+    pads[23].nonlinearCoupling = 0.20;
     pads[23].pan = 0.50;
 
     // Tanpura drone Sa (24) -- String/Friction, aux bus 1
@@ -5469,9 +5510,29 @@ Kit tablaKit() {
     pads[29].clickLayerContactMs = 0.28; pads[29].clickLayerBrightness = 0.38;
     pads[29].pan = 0.40;
 
-    // Dayan-tarang spare (30) + Bayan-tarang spare (31) -- optional
-    pads[30] = pads[17];
+    // Dayan-tarang top (30): its own pitch, continuing the 300 / 360 / 430 /
+    // 500 Hz row (16 / 17 / 18 / 27) upward (fix plan T5.11, MB-185: was a
+    // copy of pad 17).
+    pads[30].exciterType = ExciterType::Impulse;
+    pads[30].bodyModel = BodyModelType::Membrane;
+    pads[30].material = 0.52; pads[30].size = 0.24;
+    pads[30].decay = 0.55; pads[30].level = 0.78;
+    pads[30].strikePosition = 0.40;
+    pads[30].tsPitchEnvStart = toLogNorm(590);
+    pads[30].tsPitchEnvEnd   = toLogNorm(555);
+    pads[30].tsPitchEnvTime  = 0.03;
+    pads[30].airLoading = 0.45; pads[30].modeScatter = 0.05;
+    pads[30].modeInjectAmount = 0.30; pads[30].decaySkew = 0.58;
+    pads[30].couplingStrength = 0.32; pads[30].secondaryEnabled = 1.0;
+    pads[30].secondarySize = 0.35; pads[30].secondaryMaterial = 0.45;
+    pads[30].tensionModAmt = 0.12;
+    pads[30].clickLayerMix = 0.45; pads[30].clickLayerContactMs = 0.14;
+    pads[30].clickLayerBrightness = 0.72;
+    pads[30].noiseLayerMix = 0.06; pads[30].noiseLayerColor = 0.45;
+    pads[30].bodyDampingB1 = 0.28; pads[30].bodyDampingB3 = 0.05;
     pads[30].pan = 0.50;
+
+    // Bayan-tarang spare (31) -- optional
     pads[31] = pads[26];
     pads[31].size = 0.62;
     pads[31].pan = 0.44;

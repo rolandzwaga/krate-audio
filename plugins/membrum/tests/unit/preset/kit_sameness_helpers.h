@@ -13,7 +13,11 @@
 
 #include "membrum_processor_rig.h"
 
+#include "dsp/sound_slots.h"
+#include "state/state_codec.h"
+
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -122,6 +126,23 @@ inline Feat renderFactoryPadMean(const std::string& category, const std::string&
         return meanOf(feats);
     }
     return {};
+}
+
+// True when two pads of a kit snapshot play one voice: every field is equal
+// except the choke group, the output bus and the pan, which place a voice but
+// do not change it (MB-086's generator check, fix plan T5.11).
+inline bool sameVoice(const State::PadSnapshot& a, const State::PadSnapshot& b)
+{
+    if (a.exciterType != b.exciterType || a.bodyModel != b.bodyModel)
+        return false;
+    for (std::size_t i = 0; i < a.sound.size(); ++i)
+    {
+        if (i == kSlotChokeGroup || i == kSlotOutputBus || i == kSlotPan)
+            continue;
+        if (a.sound[i] != b.sound[i])
+            return false;
+    }
+    return a.couplingAmount == b.couplingAmount && a.macros == b.macros;
 }
 
 // Hit `note` of the default kit (a fresh Processor, no setState).
