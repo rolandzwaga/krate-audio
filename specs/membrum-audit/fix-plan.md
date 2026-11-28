@@ -6496,6 +6496,15 @@ goes to the listening review.
 `f:/tmp/membrum-fix/T5.14/preset-table.txt`. THIN to T8.7: Latin 41 limiter -1.34 dBTP (rule -1.5), T4.39 96 kHz
 Acoustic Studio 60 0.952 / Chaos 36 0.967, MB-280 Latin 41 2.029 / Jazz 39 2.097.
 
+**Round 2 (done, 2026-11-28):** `kKitRestoreKnobs` (filter-env amount / decay, Feedback Amount, Drive). Toms: Acoustic
+Studio 43 centroid 703 -> 463 Hz (baseline 466), Vintage Wood 43 451 -> 271 (274), 808 41 428 -> 344 (337) in target;
+Rock Big Room 41 668 -> 653 (502, x1.30) accepted (its modes sit above the cutoff). Feedback pads: Feedback Amount and
+Drive move rms500 by at most 0.9 dB (the regulated loop holds the body at 0.04 x velocity RMS), so all 13 stay 18-33
+dB quiet and are accepted with their numbers (listening review; a cutoff-down trade is measured in the commit, not
+applied). 632 of 640 probe rows byte-identical; 0 limiter flags, 0 near-duplicates; gates = the 3 T8.7 reds. Routed to
+T8.7 (untouched pad, A/B with byte-identical kit reads the same): T4.39 Unnatural 96 kHz Drone and Sustain 57 over-floor
+1.0285 against 1.0; THIN Chaos 36 0.9979, World Metal 67 0.9940, MB-280 Latin 41 2.0294.
+
 **Context.** At the kit review (code through phase 3, probe `f:/tmp/membrum-fix/T3.3/after-parts`), 246 of 447 enabled pads had moved against the audit baseline `specs/membrum-audit/probes/kit-pads.csv` by at least 3 dB, x1.5 decay or x1.4 centroid; mostly 7-22 dB quieter. Patterns: String x2-2.6 longer; Feedback 2-5x darker; FM Membrane / Plate darker, Shell brighter; Mallet / Impulse Membrane outliers x0.5-x4 centroid. Phase 4 (T4.1 coupling, T4.5 stretch, T4.25 strike ceiling, ...) moves more. Comparison tools: `node f:/tmp/membrum-fix/kit-review.js <baseline> <after-parts-dir> [kit]` (per kit, per pad; `CHAR_ONLY=1` for decay / brightness only) and `node f:/tmp/membrum-fix/kit-patterns.js <baseline> <after-parts-dir>` (per exciter / body).
 
 1. **Measure.** Run the kit-quality probe on current code (all kits) and compare every enabled pad to the baseline: rms500, peak, decay60, centroid, limiter flag. List each pad outside its target (Phase 5 intro rulings) and the cause (from the task commits that moved it).

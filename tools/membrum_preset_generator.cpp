@@ -661,7 +661,7 @@ const std::vector<KitRestore> kKitRestores = {
     {"808 Electronic Kit", 2, 7.1, 0.899, 0.866, -1.00, -1.00, -1.00},
     {"808 Electronic Kit", 3, -2.1, 0.910, 1.000, -1.00, -1.00, -1.00},
     {"808 Electronic Kit", 4, 5.6, 1.146, 0.957, -1.00, -1.00, -1.00},
-    {"808 Electronic Kit", 5, 2.5, 0.728, 0.013, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 5, 2.5, 0.728, 0.00794, -1.00, -1.00, -1.00},
     {"808 Electronic Kit", 6, -0.4, 1.000, 1.000, -1.00, -1.00, -1.00},
     {"808 Electronic Kit", 7, 8.0, 0.841, 1.000, 0.49, -1.00, -1.00},
     {"808 Electronic Kit", 8, -0.4, 1.000, 1.000, -1.00, -1.00, -1.00},
@@ -695,7 +695,7 @@ const std::vector<KitRestore> kKitRestores = {
     {"Acoustic Studio Kit", 4, 6.9, 0.488, 1.000, 0.98, 1.00, -1.00},
     {"Acoustic Studio Kit", 5, -3.2, 0.858, 0.021, -1.00, -1.00, -1.00},
     {"Acoustic Studio Kit", 6, -0.9, 0.775, 1.000, 0.48, -1.00, -1.00},
-    {"Acoustic Studio Kit", 7, -1.1, 0.900, 0.013, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 7, -0.7, 0.900, 0.00741, -1.00, -1.00, -1.00},
     {"Acoustic Studio Kit", 8, -0.9, 0.889, 1.000, -1.00, -1.00, -1.00},
     {"Acoustic Studio Kit", 9, -1.0, 0.811, 1.000, 0.80, 0.85, -1.00},
     {"Acoustic Studio Kit", 10, -3.2, 0.846, 0.313, -1.00, -1.00, -1.00},
@@ -919,7 +919,7 @@ const std::vector<KitRestore> kKitRestores = {
     {"Vintage Wood", 3, 6.4, 0.475, 1.000, 0.91, 1.00, -1.00},
     {"Vintage Wood", 5, -3.6, 0.852, 0.765, -1.00, -1.00, -1.00},
     {"Vintage Wood", 6, -5.1, 1.000, 1.000, -1.00, -1.00, -1.00},
-    {"Vintage Wood", 7, -4.2, 0.798, 0.013, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 7, -4.0, 0.798, 0.00944, -1.00, -1.00, -1.00},
     {"Vintage Wood", 8, -5.1, 1.000, 1.000, -1.00, -1.00, -1.00},
     {"Vintage Wood", 9, -3.6, 0.767, 0.021, -1.00, -1.00, -1.00},
     {"Vintage Wood", 10, -3.7, 0.828, 1.000, -1.00, -1.00, -1.00},
@@ -1038,6 +1038,57 @@ static int applyKitRestore(Pad& p, const KitRestore& r, const std::string& kit) 
     return clamped;
 }
 
+// Fix plan T5.14 round 2 (user ruling 2026-11-28, pre-authorized, on the
+// round-1 stop): restore knobs kKitRestores does not carry, applied after it.
+//   feedbackAmount  Feedback pads (Q2): the loop's sustain (feedback_exciter.h).
+//                   Body Trim stays off these pads: the regulated loop holds the
+//                   body at its threshold whatever the trim, so trim moves nothing.
+//   drive           tone-shaper Drive on Feedback pads (Q2, the loop's drive
+//                   stage): 0 gives back the 0.5 dB its make-up takes (Chaos
+//                   Engine 39). Experimental FX Kit 38 keeps its 0.30: without
+//                   it the pad's worst velocity-127 hit reads +0.19 dBTP.
+//   filterEnvAmount, filterEnvDecay  the Mallet / Membrane toms (Q3): a lower
+//                   cutoff (kKitRestores' bright) darkens the tail, and the
+//                   filter envelope reopens the cutoff on the strike, so the
+//                   strike keeps its level. Sustain stays 0 (the default).
+//                   The envelope alone moves nothing at the default 2 ms
+//                   decay. Rock Big Room 41 stays x1.30 brighter: its modes
+//                   all sit above the cutoff, which then only scales them.
+// -1 keeps the authored value. Measured with the audit's kit-quality probe;
+// a Feedback pad still 18-33 dB under its pre-audit rms500 has no knob left
+// (Feedback Amount already 1.0, Level 1.0) and is accepted with its numbers.
+struct KitRestoreKnobs {
+    const char* kit;
+    int         pad;
+    double      feedbackAmount;
+    double      drive;
+    double      filterEnvAmount;
+    double      filterEnvDecay;
+};
+// NOLINTBEGIN(modernize-use-designated-initializers) -- table rows
+const std::vector<KitRestoreKnobs> kKitRestoreKnobs = {
+    {"Acoustic Studio Kit", 7, -1.0, -1.0, 1.00, 0.45},
+    {"Rock Big Room", 5, -1.0, -1.0, 1.00, 0.60},
+    {"Vintage Wood", 7, -1.0, -1.0, 1.00, 0.45},
+    {"808 Electronic Kit", 5, -1.0, -1.0, 1.00, 0.45},
+    {"Chaos Engine", 1, 0.75, -1.0, -1.0, -1.0},
+    {"Chaos Engine", 3, -1.0, 0.00, -1.0, -1.0},
+    {"Drone and Sustain", 9, 1.00, -1.0, -1.0, -1.0},
+    {"Drone and Sustain", 11, 1.00, -1.0, -1.0, -1.0},
+};
+// NOLINTEND(modernize-use-designated-initializers)
+
+static void applyKitRestoreKnobs(Pad& p, const KitRestoreKnobs& r) {
+    if (r.feedbackAmount >= 0.0)
+        p.feedbackAmount = r.feedbackAmount;
+    if (r.drive >= 0.0)
+        p.tsDriveAmount = r.drive;
+    if (r.filterEnvAmount >= 0.0)
+        p.tsFilterEnvAmount = r.filterEnvAmount;
+    if (r.filterEnvDecay >= 0.0)
+        p.tsFilterEnvDecay = r.filterEnvDecay;
+}
+
 int main(int argc, char* argv[]) {
     std::filesystem::path outputBase = "plugins/membrum/resources/presets/Kit Presets";
     if (argc > 1)
@@ -1131,6 +1182,17 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             restoreClamps += applyKitRestore(pad, restore, kit.name);
+        }
+        for (const auto& knobs : kKitRestoreKnobs) {
+            if (kit.name != knobs.kit)
+                continue;
+            auto& pad = pads[static_cast<std::size_t>(knobs.pad)];
+            if (pad.enabled < 0.5) {
+                std::cout << "  RESTORE KNOBS: " << kit.name << " pad " << knobs.pad
+                          << " is disabled\n";
+                return 1;
+            }
+            applyKitRestoreKnobs(pad, knobs);
         }
 
         // Fix plan T1.22: store base values that play these fields at the

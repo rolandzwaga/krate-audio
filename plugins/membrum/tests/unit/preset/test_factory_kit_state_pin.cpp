@@ -137,13 +137,14 @@ struct KitPin
     std::uint64_t digest;
 };
 
+// NOLINTBEGIN(modernize-use-designated-initializers) -- table rows
 const std::array<KitPin, 20> kKitPins{{
-    {"Acoustic/Acoustic Studio Kit.vstpreset", 18040, 0xd5a0b1f8bf9843ffULL},
+    {"Acoustic/Acoustic Studio Kit.vstpreset", 18040, 0x41fa486cd02ddb43ULL},
     {"Acoustic/Jazz Brushes.vstpreset", 18040, 0x6b54d584e06e9642ULL},
     {"Acoustic/Orchestral.vstpreset", 18040, 0x00be15a1d2333a9eULL},
-    {"Acoustic/Rock Big Room.vstpreset", 18040, 0x1ede4bc0df3c2cf8ULL},
-    {"Acoustic/Vintage Wood.vstpreset", 18040, 0xedec0f8d5bef4e4eULL},
-    {"Electronic/808 Electronic Kit.vstpreset", 18040, 0xc26c2136b77a4789ULL},
+    {"Acoustic/Rock Big Room.vstpreset", 18040, 0xe510b2a2cbd157c6ULL},
+    {"Acoustic/Vintage Wood.vstpreset", 18040, 0x3ad80622918b364cULL},
+    {"Electronic/808 Electronic Kit.vstpreset", 18040, 0xce8aee0cfd291fe8ULL},
     {"Electronic/909 Drum Machine.vstpreset", 18040, 0x0b9a113e21c31ca3ULL},
     {"Electronic/LinnDrum CR-78.vstpreset", 18040, 0xf8ac3afd756c88beULL},
     {"Electronic/Modular West Coast.vstpreset", 18040, 0x5a43610646608796ULL},
@@ -153,12 +154,13 @@ const std::array<KitPin, 20> kKitPins{{
     {"Percussive/Latin Perc.vstpreset", 18040, 0xfc3d2bc347184c4eULL},
     {"Percussive/Tabla.vstpreset", 18040, 0xdcc589555acc8440ULL},
     {"Percussive/World Metal.vstpreset", 18040, 0x4c0226e2efa33648ULL},
-    {"Unnatural/Chaos Engine.vstpreset", 18040, 0x4e0fffd8ed7dd04bULL},
-    {"Unnatural/Drone and Sustain.vstpreset", 18040, 0xcbc8d7a530a9b214ULL},
+    {"Unnatural/Chaos Engine.vstpreset", 18040, 0x9cc366f67768e83eULL},
+    {"Unnatural/Drone and Sustain.vstpreset", 18040, 0xce07fa2dc1ac2bcaULL},
     {"Unnatural/Experimental FX Kit.vstpreset", 18040, 0x475d25972b09a762ULL},
     {"Unnatural/Ghost Bones.vstpreset", 18040, 0x72d713a8e95f70e1ULL},
     {"Unnatural/Glass Bell Garden.vstpreset", 18040, 0x06c0bfb6868fb2f6ULL},
 }};
+// NOLINTEND(modernize-use-designated-initializers)
 
 } // namespace
 

@@ -257,7 +257,11 @@ struct RuledEdit
 // pitch envelope (11, 12).
 // Fix plan T5.14: the Hand Drums udu (pad 13) sits about 4 semitones under the
 // djembe bass (46), its pitch envelope 118 -> 66 Hz (slots 11, 12; was 149 -> 85).
-constexpr std::array<RuledEdit, 138> kRuledEdits{{
+// Fix plan T5.14 round 2 (the generator's kKitRestoreKnobs): the Mallet /
+// Membrane toms' filter envelope (amount 8, decay 16), Feedback Amount (31) on
+// Chaos Engine 37, Drone and Sustain 45 / 47, and Chaos Engine 39's Drive (9).
+// NOLINTBEGIN(modernize-use-designated-initializers) -- table rows
+constexpr std::array<RuledEdit, 150> kRuledEdits{{
     {"Orchestral", 16, 20, 0.5f},
     {"Orchestral", 17, 20, 0.5f},
     {"Orchestral", 18, 20, 0.5f},
@@ -396,7 +400,20 @@ constexpr std::array<RuledEdit, 138> kRuledEdits{{
     {"Latin Perc", 27, 40, 0.03f},
     {"Hand Drums", 13, 11, 0.385426015f},
     {"Hand Drums", 13, 12, 0.259256959f},
+    {"Acoustic Studio Kit", 7, 8, 1.0f},
+    {"Acoustic Studio Kit", 7, 16, 0.45f},
+    {"Rock Big Room", 5, 8, 1.0f},
+    {"Rock Big Room", 5, 16, 0.60f},
+    {"Vintage Wood", 7, 8, 1.0f},
+    {"Vintage Wood", 7, 16, 0.45f},
+    {"808 Electronic Kit", 5, 8, 1.0f},
+    {"808 Electronic Kit", 5, 16, 0.45f},
+    {"Chaos Engine", 1, 31, 0.75f},
+    {"Chaos Engine", 3, 9, 0.0f},
+    {"Drone and Sustain", 9, 31, 1.0f},
+    {"Drone and Sustain", 11, 31, 1.0f},
 }};
+// NOLINTEND(modernize-use-designated-initializers)
 
 // Fix plan T5.14 (the phase-5 kit review rulings, 2026-11-25): every pad the
 // generator's kKitRestores moved back toward its pre-audit level, ring and
@@ -422,7 +439,7 @@ constexpr std::array<RestoredPad, 299> kRestoredPads{{
     {"Acoustic Studio Kit", 4, 1.0f, -1.0f, -1.0f, -1.0f, 0.144209906f, 0.980000019f, 1.0f, 1.02880359f, 0.163934723f},
     {"Acoustic Studio Kit", 5, 0.387337893f, -1.0f, 0.440739751f, -1.0f, 0.26674363f, -1.0f, -1.0f, 0.0647672191f, 0.174825072f},
     {"Acoustic Studio Kit", 6, 0.649131238f, -1.0f, -1.0f, -1.0f, 0.0446508527f, 0.479999989f, -1.0f, 0.710843563f, 0.0f},
-    {"Acoustic Studio Kit", 7, 0.606862068f, -1.0f, 0.371314436f, -1.0f, 0.277121246f, -1.0f, -1.0f, 0.0615573525f, 0.166666687f},
+    {"Acoustic Studio Kit", 7, 0.635462582f, -1.0f, 0.289939404f, -1.0f, 0.277121246f, -1.0f, -1.0f, 0.0615573525f, 0.166666687f},
     {"Acoustic Studio Kit", 8, 0.613068402f, -1.0f, -1.0f, -1.0f, 0.0444508791f, -1.0f, -1.0f, 0.56293124f, 0.0f},
     {"Acoustic Studio Kit", 9, 0.713000774f, -1.0f, -1.0f, -1.0f, 0.254510432f, 0.800000012f, 0.850000024f, 0.0687534288f, 0.184956968f},
     {"Acoustic Studio Kit", 10, 0.498118311f, -1.0f, 0.365848124f, -1.0f, 0.663685203f, -1.0f, -1.0f, 0.355341047f, 0.0f},
@@ -499,7 +516,7 @@ constexpr std::array<RestoredPad, 299> kRestoredPads{{
     {"Vintage Wood", 3, 1.0f, -1.0f, -1.0f, -1.0f, 0.138346806f, 0.910000026f, 1.0f, 0.951807022f, 0.210526094f},
     {"Vintage Wood", 5, 0.454040498f, -1.0f, 0.961220503f, -1.0f, 0.265219808f, -1.0f, -1.0f, 0.0652516037f, 0.176056489f},
     {"Vintage Wood", 6, 0.400251061f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
-    {"Vintage Wood", 7, 0.480944097f, -1.0f, 0.371314436f, -1.0f, 0.251001447f, -1.0f, -1.0f, 0.069938913f, 0.187969998f},
+    {"Vintage Wood", 7, 0.49214673f, -1.0f, 0.32499066f, -1.0f, 0.251001447f, -1.0f, -1.0f, 0.069938913f, 0.187969998f},
     {"Vintage Wood", 8, 0.361337781f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
     {"Vintage Wood", 9, 0.515340865f, -1.0f, 0.440739751f, -1.0f, 0.242397681f, -1.0f, -1.0f, 0.0729279369f, 0.195567101f},
     {"Vintage Wood", 10, 0.470254004f, -1.0f, -1.0f, -1.0f, 0.379015177f, -1.0f, -1.0f, 0.36315307f, 0.0f},
@@ -513,7 +530,7 @@ constexpr std::array<RestoredPad, 299> kRestoredPads{{
     {"808 Electronic Kit", 2, -1.0f, -1.0f, 0.779172659f, -1.0f, 0.376879841f, -1.0f, -1.0f, 0.20067364f, 0.0556173958f},
     {"808 Electronic Kit", 3, 0.612483799f, -1.0f, -1.0f, -1.0f, 0.52952069f, -1.0f, -1.0f, 0.714682877f, 0.329670578f},
     {"808 Electronic Kit", 4, -1.0f, -1.0f, 0.793637335f, -1.0f, 0.349592298f, -1.0f, -1.0f, 0.156556442f, 0.0436299704f},
-    {"808 Electronic Kit", 5, 1.0f, -1.0f, 0.371314436f, -1.0f, 0.481065691f, -1.0f, -1.0f, 0.138863176f, 0.137362704f},
+    {"808 Electronic Kit", 5, 1.0f, -1.0f, 0.299940169f, -1.0f, 0.481065691f, -1.0f, -1.0f, 0.138863176f, 0.137362704f},
     {"808 Electronic Kit", 6, 0.716244459f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
     {"808 Electronic Kit", 7, 1.0f, -1.0f, -1.0f, -1.0f, 0.512398005f, 0.49000001f, -1.0f, 0.17911844f, 0.118906006f},
     {"808 Electronic Kit", 8, 0.525245905f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
