@@ -156,8 +156,8 @@ for (let i = 0; i < phases.length; ++i) {
         mode, phase: i, ref, label, configure_s: cfg.secs, build_s: build.secs,
         configure_rc: cfg.rc, build_rc: build.rc, warning_check_rc: warn.rc,
         warning_check: warn.out.trim().split(/\r?\n/).slice(-3).join(' | '),
-        // check-build-warnings.js does not recognise MSVC command-line warnings (D9025 "overriding '/Zi' with
-        // '/Z7'" is the one a launcher build can add), so they are counted here.
+        // The probed refs' check-build-warnings.js predates its MSVC command-line warning pattern (D9025 "overriding
+        // '/Zi' with '/Z7'" is the one a launcher build can add), so they are counted here.
         cl_command_line_warnings: cfg.rc === 0 ? new Set((fs.readFileSync(buildLog, 'utf8').match(/Command line warning D\d+ : [^\r\n]*/g) || [])).size : 0,
         disk_free_gb: diskFreeGb(),
         ccache: cached ? ccacheStats() : undefined,
