@@ -15,7 +15,8 @@
 //
 // SECOND RULE, NO OVERRIDE TOKEN: a heavy run ([long] cases, whole suites, timing suites) is blocked outright when
 // the change set holds no executable line. The change set is the working tree against HEAD (untracked files
-// included), or HEAD's own first-parent diff when the tree is clean; a command with --base <ref> is judged on the
+// included); when the tree is clean, the commits from the newest one the compiler sees up to HEAD (docs and comment
+// commits on top included, see changeSet); a command with --base <ref> is judged on the
 // working tree against <ref> instead. "No executable line" = every changed file is a
 // doc / spec / workflow text file, or a C/C++ file whose diff changes only comments, blank lines, static_asserts and
 // #include lines. "# gate-all-ok" does NOT pass this rule; only the user can, by starting Claude Code with
@@ -31,9 +32,10 @@
 // one exception: a test run when a changed doc file is read by a test (its name appears under a tests/ directory),
 // e.g. a MANUAL.md edit checked by test_docs_match_engine.cpp; its build is still blocked (the exe needs none).
 // A static_assert / #include change may build (only a compiler can check it) but runs no heavy test.
-// A stale build dir after a docs-only commit on top of unbuilt code: put "# change-base: <ref>" on the line (the
-// commit the build dir was last built from); the change set is then the working tree against <ref>, and still
-// needs a line the compiler sees.
+// A docs-only commit on top of a code commit: a clean tree's change set reaches back to that code commit, and a build
+// is blocked only when every target it names already has an output newer than that commit (it would rebuild nothing).
+// A build dir last built from some other commit: put "# change-base: <ref>" on the line; the change set is then the
+// working tree against <ref>, and still needs a line the compiler sees.
 // WHY: after a comment-only edit to tools/membrum_preset_generator.cpp I planned to regenerate every kit "to confirm
 // byte-identical output" (2026-11-28). A comment cannot change what a compiler or generator produces. The user
 // asked for a mechanical check that blocks any build or test on a comment-only change.
@@ -172,21 +174,10 @@ function docsReadByTests(repo, docs) {
     }
 }
 
-// { level, exec, prod, readers, files, reason } for the change set of `repo`. level: 0 = nothing the compiler sees,
-// 1 = compile-time only, 2 = executable. Exec / prod true when unsure (fail open). readers: a test reads a changed doc.
-// With `base` (the command's --base <ref> or # change-base: <ref>), the change set is the working tree against <ref>.
-function changeSet(repo, base) {
-    let range = [base || 'HEAD'];
-    let files = git(repo, ['diff', '--name-only', ...range]).split('\n').filter(Boolean);
-    const untracked = git(repo, ['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean);
-    files = files.concat(untracked);
-    if (files.length === 0 && !base) {
-        range = ['HEAD^1', 'HEAD'];
-        files = git(repo, ['diff', '--name-only', ...range]).split('\n').filter(Boolean);
-    }
-    // An explicit base with an empty diff: nothing changed. No base and no first-parent diff: unknown, fail open.
-    if (files.length === 0 && base) return { level: 0, exec: false, prod: false, readers: false, files, reason: `nothing changed against ${base}` };
-    if (files.length === 0) return { level: 2, exec: true, prod: true, readers: true, files, reason: 'no change set found' };
+// { level, exec, prod, readers, files, reason } for `files` changed over `range` (git diff arguments). level: 0 =
+// nothing the compiler sees, 1 = compile-time only, 2 = executable. Exec / prod true when unsure (fail open). readers: a
+// test reads a changed doc.
+function classify(repo, range, files, untracked) {
     let level = 0;
     const docs = [];
     for (const f of files) {
@@ -201,6 +192,90 @@ function changeSet(repo, base) {
     const readers = level < 2 && docs.length > 0 && docsReadByTests(repo, docs);
     const reason = level === 2 ? 'only test files changed' : level === 1 ? 'only static_asserts / #includes changed' : 'nothing the compiler sees changed';
     return { level, exec: level === 2, prod: false, readers, files, reason };
+}
+
+const filesIn = (repo, range) => git(repo, ['diff', '--name-only', ...range]).split('\n').filter(Boolean);
+
+// How far back a clean tree looks for the newest commit the compiler sees.
+const MAX_WALK = 50;
+
+// The change set of `repo`, as classify() returns it, plus `codeCommit` / `codeTimeMs` when it was found by walking
+// back past HEAD. With `base` (the command's --base <ref> or # change-base: <ref>), the working tree against <ref>.
+// A dirty tree: the working tree against HEAD (untracked files included). A clean tree: from HEAD back over the
+// commits that change nothing the compiler sees (docs, comments), up to and including the newest commit that does,
+// so a docs commit on top of an unbuilt code commit still shows the code (it used to show only HEAD's own diff and
+// blocked the build of that code, 2026-11-29). No such commit within MAX_WALK: HEAD's own diff.
+function changeSet(repo, base) {
+    const untracked = git(repo, ['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean);
+    if (base || filesIn(repo, ['HEAD']).length + untracked.length > 0) {
+        const range = [base || 'HEAD'];
+        const files = filesIn(repo, range).concat(untracked);
+        // An explicit base with an empty diff: nothing changed.
+        if (files.length === 0) return { level: 0, exec: false, prod: false, readers: false, files, reason: `nothing changed against ${base}` };
+        return classify(repo, range, files, untracked);
+    }
+    const commits = git(repo, ['log', '--first-parent', '-n', String(MAX_WALK), '--format=%H %ct', 'HEAD'])
+        .split('\n').filter(Boolean).map((l) => { const [hash, ct] = l.split(' '); return { hash, timeMs: Number(ct) * 1000 }; });
+    for (let i = 0; i < commits.length; i++) {
+        let own;
+        try {
+            const range = [`${commits[i].hash}^1`, commits[i].hash];
+            own = classify(repo, range, filesIn(repo, range), []);
+        } catch {
+            break; // a root commit has no parent
+        }
+        if (own.level === 0) continue;
+        if (i === 0) return own;  // HEAD itself is the newest commit the compiler sees
+        const range = [`${commits[i].hash}^1`, 'HEAD'];
+        return { ...classify(repo, range, filesIn(repo, range), []), codeCommit: commits[i].hash, codeTimeMs: commits[i].timeMs };
+    }
+    // No commit the compiler sees within MAX_WALK (or no history): HEAD's own diff, unknown = fail open.
+    try {
+        const range = ['HEAD^1', 'HEAD'];
+        const files = filesIn(repo, range);
+        if (files.length > 0) return classify(repo, range, files, []);
+    } catch {
+        // no parent
+    }
+    return { level: 2, exec: true, prod: true, readers: true, files: [], reason: 'no change set found' };
+}
+
+// The build dir and targets of a `cmake --build <dir> ... --target a b ...` line, or null.
+function buildTargets(line) {
+    if (typeof line !== 'string') return null;
+    const dir = line.match(/--build\s+(?:"([^"]+)"|'([^']+)'|(\S+))/);
+    const tgt = line.match(/--target((?:\s+(?!-)[^\s"';&|<>]+)+)/);  // up to the next option, pipe or redirection
+    if (!dir || !tgt) return null;
+    return { dir: dir[1] ?? dir[2] ?? dir[3], targets: tgt[1].trim().split(/\s+/) };
+}
+
+// The output files a build target writes into `dir` (a plugin bundle's binary, a test or tool executable).
+function targetArtifacts(dir, target) {
+    return [
+        path.join(dir, 'VST3', 'Release', `${target}.vst3`, 'Contents', 'x86_64-win', `${target}.vst3`),
+        path.join(dir, 'VST3', 'Release', `${target}.vst3`, 'Contents', 'x86_64-linux', `${target}.so`),
+        path.join(dir, 'bin', 'Release', `${target}.exe`),
+        path.join(dir, 'bin', 'Release', target),
+    ];
+}
+
+// True when every target already has an output newer than `codeTimeMs` (the newest commit the compiler sees), i.e.
+// the build would rebuild nothing. `mtimesByTarget`: for each target, the mtimes (ms) of its outputs that exist.
+function artifactsCurrent(mtimesByTarget, codeTimeMs) {
+    const targets = Object.keys(mtimesByTarget);
+    return targets.length > 0 && targets.every((t) => mtimesByTarget[t].some((ms) => ms > codeTimeMs));
+}
+
+// True when the build on `line` would only rebuild outputs that are already newer than `codeTimeMs`.
+function buildIsCurrent(line, repo, codeTimeMs) {
+    const b = buildTargets(line);
+    if (!b) return false; // no explicit targets: unknown, let it build
+    const dir = path.isAbsolute(toWinPath(b.dir)) ? toWinPath(b.dir) : path.join(repo, b.dir);
+    const mtimes = {};
+    for (const t of b.targets) {
+        mtimes[t] = targetArtifacts(dir, t).flatMap((p) => { try { return [fs.statSync(p).mtimeMs]; } catch { return []; } });
+    }
+    return artifactsCurrent(mtimes, codeTimeMs);
 }
 
 // Command position: start of a line or after ; & | (PowerShell "& 'exe'" included), optionally behind a path.
@@ -280,8 +355,10 @@ function repoOf(cmd, cwd) {
 function blocksNoExec(cmd, cwd) {
     if (typeof cmd !== 'string' || process.env.KRATE_ALLOW_HEAVY_TESTS === '1') return null;
     let heavy = null, build = null, test = null;
+    const buildLines = [];
     for (const line of cmd.split(/\r?\n/)) {
         heavy = heavy || heavyRun(line);
+        if (buildStep(line)) buildLines.push(line);
         build = build || buildStep(line);
         test = test || testRun(line);
     }
@@ -299,6 +376,11 @@ function blocksNoExec(cmd, cwd) {
         if (build) return { heavy: build, repo, files: cs.files, nothing: true };
         if ((test || heavy) && !cs.readers) return { heavy: test || heavy, repo, files: cs.files, nothing: true };
     }
+    // HEAD only adds docs or comments on top of the newest code commit: a build is needed only if that code was never
+    // built. Every requested target already newer than that commit = a rebuild of nothing.
+    if (cs.codeCommit && build && buildLines.every((l) => buildIsCurrent(l, repo, cs.codeTimeMs))) {
+        return { heavy: build, repo, files: cs.files, nothing: true, builtAfter: cs.codeCommit };
+    }
     if (!cs.exec && heavy) return { heavy, repo, files: cs.files, testOnly: false };
     if (!cs.exec) return null;
     if (cs.prod) return null;
@@ -314,11 +396,15 @@ An untouched case cannot change its verdict. Run the changed cases: node tools/r
 (--scope affected, the default, covers every changed test TU, including its [long] cases if the filter keeps them).
 "# gate-all-ok" does not pass this rule. Only the user can, by starting Claude Code with KRATE_ALLOW_HEAVY_TESTS=1.`;
 
-const MESSAGE_NOTHING = (b) => `BLOCKED by tools/hooks/guard-test-scope.js: ${b.heavy}, but the change set in ${b.repo}
+const MESSAGE_NOTHING = (b) => b.builtAfter ? `BLOCKED by tools/hooks/guard-test-scope.js: ${b.heavy}, but every requested target
+was already built after ${b.builtAfter.slice(0, 8)}, the newest commit the compiler sees; the commits since change only
+docs or comments. The build would rebuild nothing. If the build dir was built from another commit, put
+"# change-base: <that commit>" on the line.` : `BLOCKED by tools/hooks/guard-test-scope.js: ${b.heavy}, but the change set in ${b.repo}
 changes nothing a compiler sees (only comments, blank lines, docs, specs or workflow text):
   ${b.files.slice(0, 12).join('\n  ')}${b.files.length > 12 ? `\n  ... ${b.files.length - 12} more` : ''}
 A comment cannot change what a compiler, a generator or a test produces: no build, no regeneration, no render,
 no pluginval, no test. Commit it. (A test that reads a changed doc file may run; its exe needs no build.)
+A build dir last built from an older commit: put "# change-base: <that commit>" on the line.
 "# gate-all-ok" does not pass this rule. Only the user can, by starting Claude Code with KRATE_ALLOW_HEAVY_TESTS=1.`;
 
 const MESSAGE_NOEXEC = (b) => b.nothing ? MESSAGE_NOTHING(b) : b.testOnly ? MESSAGE_TESTONLY(b) : `BLOCKED by tools/hooks/guard-test-scope.js: ${b.heavy}, but the change set in ${b.repo}
@@ -423,8 +509,31 @@ function selfTestNoExec() {
     for (const c of notBuilds) if (buildStep(c)) { failed++; console.log(`FAIL (seen as build): ${c}`); }
     for (const c of tests) if (!testRun(c)) { failed++; console.log(`FAIL (test run not seen): ${c}`); }
     for (const c of notTests) if (testRun(c)) { failed++; console.log(`FAIL (seen as test run): ${c}`); }
+    // A clean tree whose HEAD adds only docs on top of a code commit: which targets a build names, and whether their
+    // outputs are already newer than that commit (2026-11-29: a docs commit blocked the build of an unbuilt fix).
+    const targetCases = [
+        ['"/c/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target Gradus Ruinae -- -m:2',
+            'build/windows-x64-release', ['Gradus', 'Ruinae']],
+        ["& 'C:/Program Files/CMake/bin/cmake.exe' --build F:/projects/iterum-laneb/build/windows-x64-release --config Release --target Membrum -- '-m:2'",
+            'F:/projects/iterum-laneb/build/windows-x64-release', ['Membrum']],
+        ['cmake --build build --target membrum_tests shared_tests > f:/tmp/b.log 2>&1', 'build', ['membrum_tests', 'shared_tests']],
+        ['"$CMAKE" --build build/windows-x64-release --config Release', null, null],
+    ];
+    for (const [line, dir, targets] of targetCases) {
+        const got = buildTargets(line);
+        const ok = dir === null ? got === null : got && got.dir === dir && got.targets.join(',') === targets.join(',');
+        if (!ok) { failed++; console.log(`FAIL (build targets ${JSON.stringify(got)}): ${line}`); }
+    }
+    const currentCases = [
+        [{ Gradus: [2000], Ruinae: [3000] }, 1000, true],   // both built after the code commit
+        [{ Gradus: [2000], Ruinae: [500] }, 1000, false],   // Ruinae built before it: stale
+        [{ Gradus: [2000], Ruinae: [] }, 1000, false],      // Ruinae never built
+        [{}, 1000, false],                                  // no targets: unknown, build
+        [{ x: [500, 1500] }, 1000, true],                   // any output newer counts
+    ];
+    for (const [mt, t, want] of currentCases) if (artifactsCurrent(mt, t) !== want) { failed++; console.log(`FAIL (current ${JSON.stringify(mt)} vs ${t}, want ${want})`); }
     const n = heavy.length + light.length + nonExec.length + exec.length + 1 + whole.length + notWhole.length + testPaths.length + prodPaths.length
-        + levels.length + builds.length + notBuilds.length + tests.length + notTests.length;
+        + levels.length + builds.length + notBuilds.length + tests.length + notTests.length + targetCases.length + currentCases.length;
     console.log(failed ? `guard-test-scope no-exec self-test: ${failed} FAILED` : `guard-test-scope no-exec self-test: ${n} cases OK`);
     return failed;
 }
@@ -484,4 +593,4 @@ if (require.main === module) {
     if (process.stdin.isTTY) process.exit(0);
 }
 
-module.exports = { blocks, violation, heavyRun, wholeSuiteRun, cxxDiffIsExecutable, cxxDiffLevel, buildStep, testRun, changeSet, blocksNoExec };
+module.exports = { blocks, violation, heavyRun, wholeSuiteRun, cxxDiffIsExecutable, cxxDiffLevel, buildStep, testRun, changeSet, blocksNoExec, buildTargets, artifactsCurrent };
