@@ -114,8 +114,9 @@ endif()
 # effective flag (the last one) stays what it was:
 #   - CMake's default /EHsc vs the SDK's Release /EHa (SMTG_PlatformToolset.cmake): /EHsc moves to the configurations
 #     the SDK leaves alone, so Release keeps the SDK's /EHa by itself;
-#   - the SDK's /W3 vs a target's own /W4, and the SDK's Release /Zi on plugin targets vs the /Z7 a compiler launcher
-#     needs: krate_msvc_drop_overridden_flags() at the end of this file takes the overridden copy out of each target.
+#   - the SDK's /W3 vs a target's own /W4, its /fp:fast vs a target's own /fp:precise, and its Release /Zi on plugin
+#     targets vs the /Z7 a compiler launcher needs: krate_msvc_drop_overridden_flags() at the end of this file takes
+#     the overridden copy out of each target. A per-source flag cannot be folded that way (dsp/tests, dsp_ieee_tests).
 if(MSVC AND NOT CMAKE_GENERATOR MATCHES "^Visual Studio")
     string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     add_compile_options("$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<CONFIG:Release>>>:/EHsc>")
@@ -1141,6 +1142,9 @@ function(krate_msvc_drop_overridden_flags dir)
         endif()
         if("/Z7" IN_LIST _opts)
             list(REMOVE_ITEM _opts "$<$<CONFIG:RELEASE>:/Zi>")
+        endif()
+        if("/fp:precise" IN_LIST _opts)
+            list(REMOVE_ITEM _opts "/fp:fast")
         endif()
         if(NOT _opts STREQUAL _before)
             set_property(TARGET ${_t} PROPERTY COMPILE_OPTIONS "${_opts}")

@@ -566,7 +566,10 @@ jobs:
         id: manifest
         shell: bash
         run: |
-          BIN="build/bin/${{ env.BUILD_TYPE }}"
+          # Executables land in build/bin itself: on Windows the SDK sets bin/ for every generator and leaves the
+          # Release/ subfolder to a multi-config one (SMTG_ConfigureCmakeGenerator.cmake), which Ninja is not.
+          # The bundles still land in build/VST3/Release.
+          BIN="build/bin"
           DSP="${{ needs.detect-changes.outputs.dsp }}"
           SHARED="${{ needs.detect-changes.outputs.shared }}"
           INFRA="${{ needs.detect-changes.outputs.infra }}"
@@ -618,7 +621,7 @@ jobs:
           name: test-bin-windows
           path: |
             build/test-manifest.txt
-            build/bin/${{ env.BUILD_TYPE }}/*_tests.exe
+            build/bin/*_tests.exe
           retention-days: 3
           if-no-files-found: error
 
@@ -665,7 +668,7 @@ jobs:
           # Resource guard: every bundle must ship editor.uidesc + moduleinfo.json.
           node tools/check-bundle.js "${BUNDLES[@]}"
           # SDK hosting validator (module load + instantiate + audio-process) on each.
-          VALIDATOR="build/bin/$CONFIG/validator.exe"
+          VALIDATOR="build/bin/validator.exe"  # build/bin itself under Ninja (see "Write test manifest")
           if [ -f "$VALIDATOR" ]; then
             for b in "${BUNDLES[@]}"; do echo "Validating $b"; "$VALIDATOR" -e "$b" || exit 1; done
           else
@@ -1617,7 +1620,8 @@ jobs:
       - name: Run shard
         shell: bash
         timeout-minutes: ${{ inputs.long-tests && 180 || 60 }}
-        run: node tools/ci-test-shard.js --os windows --bin "build/bin/${{ env.BUILD_TYPE }}" --manifest build/test-manifest.txt --shard ${{ matrix.shard }} --count 8 --long "${{ inputs.long-tests }}" --log-dir build/test-logs
+        # build/bin, not bin/Release: the Windows build is Ninja (build-windows, "Write test manifest").
+        run: node tools/ci-test-shard.js --os windows --bin "build/bin" --manifest build/test-manifest.txt --shard ${{ matrix.shard }} --count 8 --long "${{ inputs.long-tests }}" --log-dir build/test-logs
       # Failed assertions are also ::error annotations (file, line, test case, expansion); the full output is
       # this artifact, for when the annotations' ten-per-step cap is hit.
       - name: Upload shard log
