@@ -183,3 +183,38 @@ TEST_CASE("Vorago_EditorScreenshots", "[.][screenshots][site]") {
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
     std::cout << kShots.size() + 3 << " shots written to " << dir.string() << '\n';
 }
+
+// Review images of the whole editor at 125 / 150 / 175 / 200 % (specs/ui-zoom/plan.md step P.6): a context scaled by
+// the step draws what the frame zoom draws. Hidden; written to <temp>/vorago-zoom-shots (VORAGO_ZOOM_SHOTS_DIR), never
+// committed, nothing asserted on pixels.
+TEST_CASE("Vorago_ZoomShots", "[.][zoom-shots]") {
+    REQUIRE(Shots::initPlatformForShots());
+    const std::filesystem::path dir = Shots::shotsDir("VORAGO_ZOOM_SHOTS_DIR", "vorago-zoom-shots");
+
+    auto controller = Steinberg::owned(new Vorago::Controller());
+    REQUIRE(controller->initialize(nullptr) == Steinberg::kResultOk);
+    loadState(*controller, presetState(kPreset));
+    {
+        Krate::TestSupport::ensureVstguiInitialized();
+        const std::string uidesc = std::string(VORAGO_RESOURCES_DIR) + "/editor.uidesc";
+        auto* editor = new VSTGUI::VST3Editor(controller.get(), "editor", uidesc.c_str());
+        Steinberg::IPlugView* view = editor;
+        REQUIRE(view->attached(nullptr, Krate::TestSupport::nativePlatformType()) == Steinberg::kResultTrue);
+        VSTGUI::CFrame* cframe = editor->getFrame();
+        REQUIRE(cframe != nullptr);
+        VSTGUI::CViewContainer* root = cframe->getView(0) != nullptr ? cframe->getView(0)->asViewContainer() : nullptr;
+        REQUIRE(root != nullptr);
+        if (!root->isAttached()) {
+            root->attached(cframe);
+        }
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+        selectPage(root, 0);
+
+        CHECK(Shots::writeZoomShots(root, dir) == 4);
+
+        view->removed();
+        view->release();
+    }
+    REQUIRE(controller->terminate() == Steinberg::kResultOk);
+    std::cout << "zoom shots written to " << dir.string() << '\n';
+}

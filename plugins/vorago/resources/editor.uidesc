@@ -157,14 +157,17 @@
     <view class="CViewContainer" uidesc-label="header" origin="0, 0" size="1100, 36" transparent="true">
       <view class="CTextLabel" title="VORAGO" origin="14, 8" size="100, 20" font="title-font" font-color="accent" transparent="true" text-alignment="left" mouse-enabled="false"/>
       <view class="CView" custom-view-name="PresetBrowserButton" origin="124, 7" size="90, 22"/>
-      <view class="CTextLabel" title="Gain" origin="262, 11" size="36, 14" font="label-font" font-color="text-dim" transparent="true" text-alignment="right" mouse-enabled="false"/>
-      <view class="CSlider" control-tag="MasterGain" origin="302, 10" size="120, 16" orientation="horizontal" draw-frame="true" draw-back="true" draw-value="true" frame-color="accent" back-color="track" value-color="accent" tooltip="Master output level of the whole instrument"/>
-      <view class="CTextLabel" title="Voices" origin="440, 11" size="44, 14" font="label-font" font-color="text-dim" transparent="true" text-alignment="right" mouse-enabled="false"/>
-      <view class="COptionMenu" control-tag="Polyphony" origin="488, 9" size="60, 18" font="label-font" font-color="text" frame-color="accent" back-color="track" fill-color="track" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false" tooltip="Maximum number of simultaneous voices, 1 to 6"/>
-      <view class="CTextLabel" title="Seed" origin="566, 11" size="34, 14" font="label-font" font-color="text-dim" transparent="true" text-alignment="right" mouse-enabled="false"/>
-      <view class="COptionMenu" control-tag="Seed" origin="604, 9" size="80, 18" font="label-font" font-color="text" frame-color="accent" back-color="track" fill-color="track" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false" tooltip="Random seed for every stochastic process; re-rolls the texture"/>
-      <view class="CTextLabel" title="Saturation" origin="702, 11" size="70, 14" font="label-font" font-color="text-dim" transparent="true" text-alignment="right" mouse-enabled="false"/>
-      <view class="CSlider" control-tag="OutputSaturation" origin="776, 10" size="120, 16" orientation="horizontal" draw-frame="true" draw-back="true" draw-value="true" frame-color="accent" back-color="track" value-color="accent" tooltip="Soft output saturation before the final limiter"/>
+      <!-- Editor zoom (specs/ui-zoom): after PRESETS -->
+      <view class="CTextLabel" title="Zoom" origin="222, 11" size="40, 14" font="label-font" font-color="text-dim" transparent="true" text-alignment="right" mouse-enabled="false"/>
+      <view custom-view-name="ZoomMenu" class="COptionMenu" origin="266, 9" size="56, 18" font="label-font" font-color="text" frame-color="accent" back-color="track" fill-color="track" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false" tooltip="Editor zoom: 100 to 200 %. Remembered on this computer, not saved with the project."/>
+      <view class="CTextLabel" title="Gain" origin="336, 11" size="36, 14" font="label-font" font-color="text-dim" transparent="true" text-alignment="right" mouse-enabled="false"/>
+      <view class="CSlider" control-tag="MasterGain" origin="376, 10" size="90, 16" orientation="horizontal" draw-frame="true" draw-back="true" draw-value="true" frame-color="accent" back-color="track" value-color="accent" tooltip="Master output level of the whole instrument"/>
+      <view class="CTextLabel" title="Voices" origin="484, 11" size="44, 14" font="label-font" font-color="text-dim" transparent="true" text-alignment="right" mouse-enabled="false"/>
+      <view class="COptionMenu" control-tag="Polyphony" origin="532, 9" size="60, 18" font="label-font" font-color="text" frame-color="accent" back-color="track" fill-color="track" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false" tooltip="Maximum number of simultaneous voices, 1 to 6"/>
+      <view class="CTextLabel" title="Seed" origin="610, 11" size="34, 14" font="label-font" font-color="text-dim" transparent="true" text-alignment="right" mouse-enabled="false"/>
+      <view class="COptionMenu" control-tag="Seed" origin="648, 9" size="72, 18" font="label-font" font-color="text" frame-color="accent" back-color="track" fill-color="track" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false" tooltip="Random seed for every stochastic process; re-rolls the texture"/>
+      <view class="CTextLabel" title="Saturation" origin="738, 11" size="60, 14" font="label-font" font-color="text-dim" transparent="true" text-alignment="right" mouse-enabled="false"/>
+      <view class="CSlider" control-tag="OutputSaturation" origin="802, 10" size="90, 16" orientation="horizontal" draw-frame="true" draw-back="true" draw-value="true" frame-color="accent" back-color="track" value-color="accent" tooltip="Soft output saturation before the final limiter"/>
       <view class="CView" custom-view-name="CheckForUpdatesButton" origin="904, 7" size="110, 22"/>
       <view class="CView" custom-view-name="VersionLabel" origin="1024, 10" size="66, 16" mouse-enabled="false"/>
     </view>
