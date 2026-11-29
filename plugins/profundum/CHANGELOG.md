@@ -5,6 +5,12 @@ All notable changes to Profundum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-29
+
+### Changed
+
+- **Editor zoom: five steps, remembered** — The zoom has a 175 % step (100, 125, 150, 175 and 200 %), in the header, in the Settings tab and in the right-click **UI Zoom** menu, which all stay in step. Profundum now remembers the zoom on this computer, so every new Profundum opens at it; it was kept only for the session. It is still not saved with the project or presets. The MAIN / ADVANCED switch is a little narrower so the header zoom stays on screen at 200 % on a 1920 × 1080 display.
+
 ## [1.0.4] - 2026-11-25
 
 ### Fixed

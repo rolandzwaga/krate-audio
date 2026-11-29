@@ -22,8 +22,9 @@
 //   - every UI-only control: its session-tag attribute (a number, the D6 list) or
 //     its own tag >= kSessionTagBase becomes its tag, and this object becomes its
 //     listener BEFORE the tag is set, so the VST3Editor never binds it to a
-//     parameter. Two controls may share a tag (9300: header and SETTINGS zoom,
-//     user ruling 2026-10-23; 9200 / 9203 share the compare mapping);
+//     parameter. Two controls may share a mapping (9200 / 9203: the compare
+//     segments). The two zoom controls are the shared, untagged ZoomSegments
+//     (specs/ui-zoom), which this object never sees;
 //   - the controls bound to 300 - 306 (Lock dimming, FR-044) and the "Held at A" label;
 //   - the macro controls 100 - 103 (hover listeners, FR-060);
 //   - every control bound to an ID of a macro highlight set (ArcKnob guide colour,
@@ -33,7 +34,7 @@
 //   - the 412 CParamDisplay readout (FR-035), the endpoint name edits and captions.
 //
 // SESSION TAGS (>= kSessionTagBase) are never ParamIDs: valueChanged handles them
-// and controlBeginEdit / controlEndEdit swallow them, so a page, tab, zoom, compare,
+// and controlBeginEdit / controlEndEdit swallow them, so a page, tab, compare,
 // copy or name control produces no begin / perform / end edit. A compare click
 // never shows its own state: every compare segment is reset to the controller's
 // compareMode() at once (FR-041).
@@ -78,14 +79,16 @@ inline constexpr std::int32_t kNameATag = 9210;          ///< CTextEdit
 inline constexpr std::int32_t kNameBTag = 9211;
 inline constexpr std::int32_t kCaptionATag = 9220;       ///< CTextLabel, display only
 inline constexpr std::int32_t kCaptionBTag = 9221;
-inline constexpr std::int32_t kZoomTag = 9300;           ///< header and SETTINGS (one session step)
+// 9300 was the session zoom (header and SETTINGS); the zoom controls are the shared, untagged ZoomSegments since
+// specs/ui-zoom (R6-R9), so the number stays unused.
 inline constexpr std::int32_t kPresetBrowserTag = 9400;  ///< Phase 13: the header OutlineBrowserButton (FR-059)
 
-/// The 13 UI-only tags of plan 4.7 / D6, in table order, then the Phase 13 preset button.
-inline constexpr std::array<std::int32_t, 14> kSessionTags{
+/// The 12 UI-only tags of plan 4.7 / D6 left after the zoom's 9300 (specs/ui-zoom), in table order, then the
+/// Phase 13 preset button.
+inline constexpr std::array<std::int32_t, 13> kSessionTags{
     kPageStripTag,   kTabStripTag,         kCompareMainTag,      kCopyAToBMainTag, kCopyBToAMainTag,
     kCompareAdvancedTag, kCopyAToBAdvancedTag, kCopyBToAAdvancedTag, kNameATag,        kNameBTag,
-    kCaptionATag,    kCaptionBTag,         kZoomTag,             kPresetBrowserTag};
+    kCaptionATag,    kCaptionBTag,         kPresetBrowserTag};
 
 /// Plan 4.7: compare segment index 0 -> A, 1 -> A.B, 2 -> B.
 [[nodiscard]] constexpr CompareMode compareModeOfSegment(int index) noexcept {
@@ -139,7 +142,7 @@ public:
     void onCompareModeChanged(CompareMode m);
     /// FR-040 / FR-047: both captions and both name fields from the controller.
     void refreshCaptions();
-    /// The page and tab containers and every page, tab and zoom control from the controller's session state.
+    /// The page and tab containers and every page and tab control from the controller's session state.
     void showSessionState();
 
     // ---- Test reads (SC-009, SC-018, FR-044) ----
@@ -188,7 +191,6 @@ private:
     std::vector<VSTGUI::CControl*> pageStrips_;
     std::vector<VSTGUI::CControl*> tabStrips_;
     std::vector<VSTGUI::CControl*> compareSegments_;
-    std::vector<VSTGUI::CControl*> zoomControls_;
     std::array<VSTGUI::CTextEdit*, 2> nameEdits_{};
     std::array<VSTGUI::CTextLabel*, 2> captionLabels_{};
 

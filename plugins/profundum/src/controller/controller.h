@@ -67,6 +67,7 @@
 
 namespace Krate::Plugins {
 class ADSRDisplay;  // plugins/shared/src/ui/adsr_display.h; held by pointer only (Phase 12 T025)
+class KrateVST3Editor;    // plugins/shared/src/ui/krate_vst3_editor.h; configureEditorZoom (specs/ui-zoom)
 class PresetBrowserView;  // plugins/shared/src/ui/preset_browser_view.h; held by pointer only (Phase 13 T013)
 class UpdateBannerView;   // plugins/shared/src/ui/update_banner_view.h; held by pointer only
 }  // namespace Krate::Plugins
@@ -85,7 +86,8 @@ class ProfundumPanelSubController;   // ui/panel_sub_controller.h; held by point
 // ProfundumSpectrumFrame queue (Vorago controller.h:56-59 shape). The frame is cached on the UI thread whether or not
 // an editor is open; the VST3 MIDI-learn interface is NOT implemented (FR-098).
 // Phase 12 T026 (plan 4.6.2, 4.6.4, 4.6.7, 4.6.9; FR-014, FR-090 - FR-092): VST3EditorDelegate - the custom views,
-// the "ProfundumPanel" sub-controller, the 100 ms editor sync timer (open editor only) and the session zoom.
+// the "ProfundumPanel" sub-controller and the 100 ms editor sync timer (open editor only). The editor zoom is the
+// shared one (configureEditorZoom, specs/ui-zoom).
 class Controller : public Steinberg::Vst::EditControllerEx1,
                    public Steinberg::Vst::IMidiMapping,              // FR-050
                    public Steinberg::Vst::IDataExchangeReceiver,     // FR-076
@@ -93,8 +95,6 @@ class Controller : public Steinberg::Vst::EditControllerEx1,
 public:
     /// FR-090 (D-10): the editor sync period, ruled 100 ms (<= 100 ms).
     static constexpr std::uint32_t kEditorSyncIntervalMs = 100;
-    /// FR-014 (plan 4.6.9): the zoom steps 100 / 125 / 150 / 200 %.
-    static constexpr std::array<double, 4> kZoomSteps{1.0, 1.25, 1.5, 2.0};
     static constexpr int kNumPages = 2;  ///< Main, Advanced (session tag 9100)
     static constexpr int kNumTabs = 3;   ///< Sections, Modulation, Settings (session tag 9110)
 
@@ -112,6 +112,10 @@ public:
                                                         Steinberg::Vst::ParamValue valueNormalized,
                                                         Steinberg::Vst::String128 string) override;
     Steinberg::IPlugView* PLUGIN_API createView(Steinberg::FIDString name) override;
+    /// The editor zoom createView sets up (specs/ui-zoom/plan.md R6-R8): the shared zoom, remembered per computer
+    /// under "Profundum", and the SDK right-click "UI Zoom" menu with the same five steps (R8; onZoomChanged hands
+    /// a pick there to the shared step). The tests' headless editor calls it too.
+    static void configureEditorZoom(Krate::Plugins::KrateVST3Editor& editor);
     /// Phase 12 FR-076: the DataExchange fallback messages go to the receiver handler first. FR-025: kMsgEndpoint
     /// replaces a mirror, kMsgCompareMode sets the compare mode; others -> base.
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
@@ -154,25 +158,22 @@ public:
     /// "ProfundumPanel" -> a new UI::ProfundumPanelSubController (owned by the view tree); anything else -> nullptr.
     VSTGUI::IController* createSubController(VSTGUI::UTF8StringPtr name, const VSTGUI::IUIDescription* description,
                                              VSTGUI::VST3Editor* editor) override;
-    /// Stores the editor, adds the (closed) PresetBrowserView overlay to the frame once (Phase 13 FR-030), applies
-    /// the allowed zoom steps and the session zoom, starts the sync timer, refreshes the rings, the SPREAD model,
-    /// the captions and the dimming.
+    /// Stores the editor, adds the (closed) PresetBrowserView overlay to the frame once (Phase 13 FR-030), starts the
+    /// sync timer, refreshes the rings, the SPREAD model, the captions and the dimming. The zoom is the shared editor
+    /// zoom, applied before the editor opened (configureEditorZoom).
     void didOpen(VSTGUI::VST3Editor* editor) override;
     /// Closes the overlay if it is open and forgets it (the frame owns it), stops and releases the sync timer;
     /// forgets every view pointer (FR-091).
     void willClose(VSTGUI::VST3Editor* editor) override;
-    /// The editor's own zoom menu (allowed factors) keeps the session step and the zoom controls in step.
+    /// R8: a pick in the editor's own zoom menu becomes the shared zoom step (remembered, both controls follow).
     void onZoomChanged(VSTGUI::VST3Editor* editor, double newZoom) override;
 
-    // ---- Session UI state (never a parameter, never persisted; FR-009, FR-014, SC-017, SC-032) ----
+    // ---- Session UI state (never a parameter, never persisted; FR-009, SC-017) ----
+    // The zoom is no longer session state: it is the shared editor zoom, remembered per computer (specs/ui-zoom R6).
     [[nodiscard]] int activePage() const noexcept { return activePage_; }
     void setActivePage(int page) noexcept;  ///< clamps to [0, kNumPages)
     [[nodiscard]] int activeTab() const noexcept { return activeTab_; }
     void setActiveTab(int tab) noexcept;    ///< clamps to [0, kNumTabs)
-    [[nodiscard]] int zoomStep() const noexcept { return zoomIndex_; }
-    /// Plan 4.6.9: clamps and stores the step; with the editor open, setZoomFactor(kZoomSteps[step]). Writes no
-    /// parameter, no state and no message.
-    void setZoomStep(int step);
 
     /// The panel registers itself from its verifyView; it is forgotten in willClose and by its destructor.
     void registerPanel(UI::ProfundumPanelSubController* panel) noexcept { panel_ = panel; }
@@ -410,10 +411,9 @@ private:
     VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> editorSyncTimer_;
     int openGestures_ = 0;  // plan 4.6.4: beginEdit minus endEdit
     Steinberg::Vst::ParamID paramBeingSet_ = 0xFFFFFFFFu;  // the tag inside setParamNormalized (echo guard)
-    // Session UI state (never persisted): the page, the Advanced tab and the zoom step.
+    // Session UI state (never persisted): the page and the Advanced tab.
     int activePage_ = 0;
     int activeTab_ = 0;
-    int zoomIndex_ = 0;
 };
 
 }  // namespace Profundum

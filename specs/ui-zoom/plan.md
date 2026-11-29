@@ -440,7 +440,18 @@ Migrating replaces that with the shared code. Rulings made 2026-11-29:
    (section 3.3, last paragraph). A test drives the menu's command path (`VST3Editor::onCommandMenuItemSelected`,
    category "Zoom", `vst3editor.cpp:1574-1582`) and checks the store and both controls.
 4. **R9:** move the header zoom control left so it ends at or before x = 900; the probe runs with the default
-   900 x 450 limit. Re-pack the header at the P.1 design gate.
+   900 x 450 limit. Re-pack the header at the P.1 design gate. **Re-pack ruled 2026-11-29:** the MAIN / ADVANCED
+   page strip narrows 200 → 150 (560 to 710; 75 px per cell, "ADVANCED" is about 55 px); the ZOOM label and the
+   168 px segments move from x 780 to x 726, ending at 894. Nothing left of the page strip moves.
+
+**Done 2026-11-29.** `Controller::configureEditorZoom` (createView and the tests' `HeadlessEditor`) enables the shared
+zoom and sets the SDK menu's allowed factors to `kEditorZoomSteps`; `onZoomChanged` calls `setZoomStep(nearest)`. The
+session zoom is gone (`kZoomSteps`, `zoomIndex_`, `zoomStep`, `setZoomStep`, the sub-controller's 9300 handling; 13
+session tags). Both controls are `ZoomSegments` (`specs/ui-zoom/xslt/profundum-zoom.xsl`; the file's opening comment
+is outside the spliced elements and was copied from the XSLT output before the identity check). Red first:
+`Profundum_UiZoom` and `Profundum_EditorZoom` found 0 of 2 controls. `Profundum_UiZoom` drives both controls and the
+menu command (`ICommandMenuItemTarget::onCommandMenuItemSelected`, category "Zoom"); the layout test measures the
+untagged zoom controls like tagged ones (hit target, tooltip, overlap).
 
 The two existing controls are `CSegmentButton`s on session tag 9300. Replace both with the shared
 `ZoomSegments` view (header and SETTINGS tab, `expect.controls = 2`).

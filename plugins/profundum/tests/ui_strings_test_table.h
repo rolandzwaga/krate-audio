@@ -28,7 +28,7 @@ struct UiTooltip {
 };
 
 /// D1: every Main-region control (the header and page-main), by bound ID or session tag.
-inline constexpr std::array<UiTooltip, 26> kMainTooltips{{
+inline constexpr std::array<UiTooltip, 25> kMainTooltips{{
     UiTooltip{.tag = 1, .text = "Mono plays one note at a time, with glide and legato. Poly plays chords; the voice count is on the Advanced page."},
     UiTooltip{.tag = 100, .text = "Weight: more depth, more body and a louder anchor together. Centre is neutral."},
     UiTooltip{.tag = 101, .text = "Dark \xE2\x86\x94 Bright: moves the edge, the spectral shift and the character tone together. Centre is neutral."},
@@ -54,11 +54,10 @@ inline constexpr std::array<UiTooltip, 26> kMainTooltips{{
     UiTooltip{.tag = 9211, .text = "Name of endpoint B. Saved with the preset."},
     UiTooltip{.tag = 9220, .text = "How endpoint A sounds: shape, colour and force."},
     UiTooltip{.tag = 9221, .text = "How endpoint B sounds: shape, colour and force."},
-    UiTooltip{.tag = 9300, .text = "Editor zoom: 100, 125, 150 or 200 %. Kept for the session, not saved with the project."},
 }};
 
 /// D2 5.2: every Advanced control, by bound ID or session tag.
-inline constexpr std::array<UiTooltip, 80> kAdvancedTooltips{{
+inline constexpr std::array<UiTooltip, 79> kAdvancedTooltips{{
     UiTooltip{.tag = 0, .text = "Output Gain: final level after the limiter, from silence up to 0 dB. It only turns down, so it never pushes past the Output Ceiling."},
     UiTooltip{.tag = 2, .text = "Polyphony: how many notes can sound at once in Poly (1 to 8). Mono ignores it."},
     UiTooltip{.tag = 3, .text = "Output Ceiling: the highest true-peak level the output reaches (\xE2\x88\x92" "12 to 0 dBTP, default \xE2\x88\x92" "1). The limiter holds everything under it."},
@@ -138,8 +137,14 @@ inline constexpr std::array<UiTooltip, 80> kAdvancedTooltips{{
     UiTooltip{.tag = 9203, .text = "Compare: hear A, the morph, or B. Choosing A or B also edits that side."},
     UiTooltip{.tag = 9204, .text = "Copy A's sound to B. Names are not copied."},
     UiTooltip{.tag = 9205, .text = "Copy B's sound to A. Names are not copied."},
-    UiTooltip{.tag = 9300, .text = "Window size: 100, 125, 150 or 200 %. Kept for the session, not saved with the project."},
 }};
+
+/// The two editor zoom controls (specs/ui-zoom/plan.md R6-R9): shared ZoomSegments views, untagged (zoom is no
+/// parameter and no session tag), five steps, remembered per computer.
+inline constexpr const char* kZoomHeaderTooltip =
+    "Editor zoom: 100 to 200 %. Remembered on this computer, not saved with the project.";
+inline constexpr const char* kZoomSettingsTooltip =
+    "Window size: 100 to 200 %. Remembered on this computer, not saved with the project.";
 
 /// The display-only views and the dimming label (D1 3.2, D2 5.2).
 inline constexpr const char* kBarsMainTooltip = "Measured harmonics of the sound you hear, with the anchor in its own lane.";
@@ -167,7 +172,8 @@ inline constexpr std::array<const char*, 4> kForbiddenMainWords{"oscillator", "f
 inline constexpr std::array<const char*, 4> kBannedLabels{"Oversampling", "Quality", "Low-End Protection", "Parameter Curve"};
 
 /// D6 (interaction-automation.md 1.1; plan 4.7): the UI-only session tags.
-inline constexpr std::array<std::int32_t, 13> kD6UiOnlyTags{9100, 9110, 9200, 9201, 9202, 9203, 9204, 9205, 9210, 9211, 9220, 9221, 9300};
+/// The zoom's 9300 left the list with the shared editor zoom (specs/ui-zoom/plan.md R6-R9): its controls are untagged.
+inline constexpr std::array<std::int32_t, 12> kD6UiOnlyTags{9100, 9110, 9200, 9201, 9202, 9203, 9204, 9205, 9210, 9211, 9220, 9221};
 
 /// FR-011 / D1 3.1: the Main bound-ID set (no image-mode mirror, D1 5).
 inline constexpr std::array<std::int32_t, 17> kFr011MainIds{1, 100, 101, 103, 104, 105, 200, 201, 204, 300, 302, 400, 412, 500, 900, 1000, 1001};
@@ -197,7 +203,7 @@ struct SectionMember {
     const char* container;
     std::int32_t tag;
 };
-inline constexpr std::array<SectionMember, 81> kFr004Members{{
+inline constexpr std::array<SectionMember, 80> kFr004Members{{
     SectionMember{.container = "section-core-spectrum", .tag = 200},
     SectionMember{.container = "section-core-spectrum", .tag = 201},
     SectionMember{.container = "section-core-spectrum", .tag = 202},
@@ -278,13 +284,12 @@ inline constexpr std::array<SectionMember, 81> kFr004Members{{
     SectionMember{.container = "tab-modulation", .tag = 912},
     SectionMember{.container = "tab-modulation", .tag = 913},
     SectionMember{.container = "tab-modulation", .tag = 914},
-    SectionMember{.container = "tab-settings", .tag = 9300},
-}};
+}};  // the SETTINGS zoom control is untagged now; Profundum_UiZoom places it in tab-settings
 
 /// D7 1, 2, 4.
 inline constexpr double kDesignedWidth = 960.0;
 inline constexpr double kDesignedHeight = 600.0;
-inline constexpr std::array<double, 4> kD7ZoomSteps{1.0, 1.25, 1.5, 2.0};
+inline constexpr std::array<double, 5> kD7ZoomSteps{1.0, 1.25, 1.5, 1.75, 2.0};  // the shared steps (R7)
 inline constexpr double kMinFontPx = 10.0;
 inline constexpr double kMinHitTargetPx = 20.0;
 inline constexpr double kMinSegmentCellPx = 24.0;

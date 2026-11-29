@@ -61,8 +61,10 @@ reaches a nonlinear stage is **Anchor Fold Feed**, which you set yourself.
 
 ![The Main page](images/editor-main.png)
 
-The editor is a fixed 960 × 600 window with four zoom steps (100 %, 125 %, 150 % and 200 %). It has two pages that
-share one header.
+The editor is a fixed 960 × 600 window with five zoom steps (100 %, 125 %, 150 %, 175 % and 200 %). Profundum
+remembers the zoom on this computer, so every new Profundum opens at it; it is not saved with the project or presets.
+On high-resolution displays it scales on top of the system's own display scaling. Right-clicking the editor also
+offers the steps (**UI Zoom**). It has two pages that share one header.
 
 - **The header** — the **Voice Mode** switch (MONO / POLY), the **GLIDE** knob and its readout (the
   **Portamento** parameter), the **PRESETS** button, the MAIN / ADVANCED page switch and the zoom selector. The
@@ -136,7 +138,7 @@ compression left to take away. The Tight half acts at every Mass.
 | **GLIDE** (**Portamento**) | 0 – 10 000 ms | 0 ms | Time to slide between notes in Mono. The readout's unit follows **Glide Mode** |
 | **PRESETS** | — | — | Opens the preset browser (see *Presets*) |
 | **MAIN / ADVANCED** | — | Main | Switches page. The page and tab choice is not saved |
-| **ZOOM** | 100 / 125 / 150 / 200 % | 100 % | Editor size. The same control appears in the SETTINGS tab |
+| **ZOOM** | 100 / 125 / 150 / 175 / 200 % | 100 % | Editor size, remembered on this computer. The same control appears in the SETTINGS tab |
 
 ## The Main Page
 

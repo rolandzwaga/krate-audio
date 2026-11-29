@@ -161,42 +161,31 @@ TEST_CASE("Profundum_EditorSyncTimer", "[profundum][ui][lifecycle]") {
         CHECK(cf.controller->createView("other") == nullptr);
     }
 
-    SECTION("ZoomIsSessionState") {  // FR-014, SC-032 core (T027 adds the control arm)
+    // FR-014, SC-032 core. The zoom is the shared editor zoom since specs/ui-zoom (R6: remembered per computer, not
+    // per session; Profundum_EditorZoom checks the steps, the store and the reopen). It is still no parameter, no
+    // state and no message.
+    SECTION("ZoomIsNoParameterStateOrMessage") {
         ConnectedPair cp;
         P::Controller& ctl = *cp.cf.controller.get();
         const StateBytes state0 = writeV2Stream(*cp.fx.proc);
         const Steinberg::int32 paramCount0 = ctl.getParameterCount();
         REQUIRE(paramCount0 == 95);
-        constexpr std::array<double, 4> kExpected{1.0, 1.25, 1.5, 2.0};
-        STATIC_REQUIRE(P::Controller::kZoomSteps.size() == kExpected.size());
+        constexpr std::array<double, 5> kExpected{1.0, 1.25, 1.5, 1.75, 2.0};
+        STATIC_REQUIRE(Krate::Plugins::kEditorZoomSteps.size() == kExpected.size());
 
         cp.clearRecords();
         {
             HeadlessEditor ed(cp.cf.controller.get());
             REQUIRE(ed.editor() != nullptr);
             CHECK(ed.editor()->getZoomFactor() == 1.0);
-            for (int i = 0; i < 4; ++i) {
-                ctl.setZoomStep(i);
-                CHECK(ctl.zoomStep() == i);
+            for (int i = 0; i < 5; ++i) {
+                ed.editor()->setZoomStep(i);
+                CHECK(ed.editor()->zoomStep() == i);
                 CHECK(ed.editor()->getZoomFactor() == kExpected[static_cast<std::size_t>(i)]);
             }
-            ctl.setZoomStep(7);  // clamped
-            CHECK(ctl.zoomStep() == 3);
-            ctl.setZoomStep(-1);
-            CHECK(ctl.zoomStep() == 0);
-            CHECK(ed.editor()->getZoomFactor() == 1.0);
-            ctl.setZoomStep(2);
+            ed.editor()->setZoomStep(0);
         }
-        CHECK(ctl.zoomStep() == 2);  // session state survives the close
-        {
-            HeadlessEditor ed(cp.cf.controller.get());
-            REQUIRE(ed.editor() != nullptr);
-            CHECK(ed.editor()->getZoomFactor() == 1.5);  // didOpen re-applies the session step
-        }
-        ctl.setZoomStep(1);  // closed: stored only
-        CHECK(ctl.zoomStep() == 1);
 
-        // Zoom writes no parameter, no state and no message.
         CHECK(cp.toProcessor.records().empty());
         CHECK(cp.cf.handler.performEdits.empty());
         CHECK(ctl.getParameterCount() == paramCount0);
