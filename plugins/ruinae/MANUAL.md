@@ -59,6 +59,7 @@ The top bar is always visible regardless of which tab is active.
 - **SOUND | MOD | FX | SEQ** — Tab selector to switch between the four main sections
 - **Preset Browser** — Click the preset name to browse and load presets. Use the left/right arrows to step through presets sequentially.
 - **Save** — Save the current settings as a preset
+- **100% | 125% | 150% | 175% | 200%** — Editor zoom. Ruinae remembers the size on this computer, so every new Ruinae opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling. At 200 % the editor is 2800 × 1600 pixels, larger than most screens; the zoom buttons stay within the first 900 × 450 pixels, so you can always get back to a smaller size.
 - **Settings Gear** — Opens the settings drawer (see [Settings](#settings) below)
 - **Version** — Current plugin version (right side)
 

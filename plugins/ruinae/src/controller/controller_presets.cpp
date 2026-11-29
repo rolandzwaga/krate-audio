@@ -16,6 +16,7 @@
 #include "ui/save_preset_dialog_view.h"
 #include "ui/mod_matrix_grid.h"
 #include "ui/update_banner_view.h"
+#include "ui/zoom_control_view.h"
 #include "ui/outline_button.h"
 #include "vstgui/uidescription/uiattributes.h"
 
@@ -255,7 +256,7 @@ VSTGUI::CView* Controller::createCustomView(
     VSTGUI::UTF8StringPtr name,
     const VSTGUI::UIAttributes& attributes,
     const VSTGUI::IUIDescription* /*description*/,
-    VSTGUI::VST3Editor* /*editor*/) {
+    VSTGUI::VST3Editor* editor) {
 
     // Preset Browser Button (Spec 083)
     if (std::strcmp(name, "PresetBrowserButton") == 0) {
@@ -312,6 +313,11 @@ VSTGUI::CView* Controller::createCustomView(
     if (auto* shared = Krate::Plugins::createSharedEditorView(
             name, attributes, updateChecker_.get(), VERSION_STR, updateBannerView_)) {
         return shared;
+    }
+
+    // The editor zoom segment button (specs/ui-zoom), in the top bar right of Save.
+    if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor)) {
+        return zoom;
     }
 
     // ADSR Expand Buttons

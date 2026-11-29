@@ -7,7 +7,9 @@
 // every other byte and the original line endings:
 //   - one element: the element whose opening tag starts with <first prefix>;
 //   - a run: from the element starting with <first prefix> to the end of the element starting with <last prefix>
-//     (for a header made of loose root children, as in Seraphis).
+//     (for a header made of loose root children, as in Seraphis);
+//   - an insertion: when <last prefix> names an element the XSLT added, the original has none, so the original's
+//     part is just the first element and the run from the XSLT output replaces it (Ruinae: Save, then the zoom).
 // The caller then checks that the result serializes to exactly the XSLT output (specs/ui-zoom/plan.md step P.1).
 //
 // Usage: node specs/ui-zoom/xslt/splice-block.js <original> <xslt-output> <out> '<first prefix>' ['<last prefix>']
@@ -38,9 +40,9 @@ function elementEnd(text, begin) {
   throw new Error('element end not found');
 }
 
-function block(text) {
+function block(text, lastMayBeMissing) {
   const begin = findOnce(text, first);
-  const lastBegin = last ? findOnce(text, last) : begin;
+  const lastBegin = !last || (lastMayBeMissing && !text.includes(last)) ? begin : findOnce(text, last);
   if (lastBegin < begin) throw new Error('the last element comes before the first');
   return { begin, end: elementEnd(text, lastBegin) };
 }
@@ -48,8 +50,8 @@ function block(text) {
 const orig = fs.readFileSync(original, 'utf8');
 const xslt = fs.readFileSync(transformed, 'utf8').replace(/\r\n/g, '\n');
 const eol = orig.includes('\r\n') ? '\r\n' : '\n';
-const o = block(orig);
-const x = block(xslt);
+const o = block(orig, true);
+const x = block(xslt, false);
 const replacement = xslt.slice(x.begin, x.end).replace(/\n/g, eol);
 fs.writeFileSync(out, orig.slice(0, o.begin) + replacement + orig.slice(o.end));
 console.log(`spliced: ${o.end - o.begin} -> ${replacement.length} bytes`);

@@ -246,3 +246,37 @@ TEST_CASE("Ruinae_EditorScreenshots", "[.][screenshots][site]") {
     std::cout << kGroupShots.size() + kModSourceShots.size() + kModulationShots.size() + kDelayShots.size() + 11
               << " shots written to " << dir.string() << '\n';
 }
+
+// Review images for the editor zoom (specs/ui-zoom/plan.md step P.6): the SOUND tab at 125 % to 200 %, for soft
+// hairlines and clipped text. Never a gate: ruinae_tests.exe "Ruinae_ZoomShots" with RUINAE_ZOOM_SHOTS_DIR set
+// (default <temp>/ruinae-zoom-shots).
+TEST_CASE("Ruinae_ZoomShots", "[.][zoom-shots]") {
+    REQUIRE(Shots::initPlatformForShots());
+    const std::filesystem::path dir = Shots::shotsDir("RUINAE_ZOOM_SHOTS_DIR", "ruinae-zoom-shots");
+
+    auto controller = Steinberg::owned(new Ruinae::Controller());
+    REQUIRE(controller->initialize(nullptr) == Steinberg::kResultOk);
+    {
+        Krate::TestSupport::ensureVstguiInitialized();
+        const std::string uidesc = std::string(RUINAE_RESOURCES_DIR) + "/editor.uidesc";
+        auto* editor = new VSTGUI::VST3Editor(controller.get(), "editor", uidesc.c_str());
+        Steinberg::IPlugView* view = editor;
+        REQUIRE(view->attached(nullptr, Krate::TestSupport::nativePlatformType()) == Steinberg::kResultTrue);
+        VSTGUI::CFrame* cframe = editor->getFrame();
+        REQUIRE(cframe != nullptr);
+        VSTGUI::CViewContainer* root = cframe->getView(0) != nullptr ? cframe->getView(0)->asViewContainer() : nullptr;
+        REQUIRE(root != nullptr);
+        if (!root->isAttached()) {
+            root->attached(cframe);
+        }
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+        setTab(*controller, root, Tab::Sound);
+
+        CHECK(Shots::writeZoomShots(root, dir) == 4);
+
+        view->removed();
+        view->release();
+    }
+    REQUIRE(controller->terminate() == Steinberg::kResultOk);
+    std::cout << "zoom shots written to " << dir.string() << '\n';
+}

@@ -33,6 +33,7 @@
 // ==============================================================================
 
 #include "color_utils.h"
+#include "editor_zoom.h"
 
 #include "vstgui/lib/controls/ccontrol.h"
 #include "vstgui/lib/cviewcontainer.h"
@@ -754,10 +755,12 @@ private:
     [[nodiscard]] VSTGUI::CRect computePopupRect() const {
         // Convert control bounds from parent-local to frame coordinates.
         // getViewSize() is in parent coords, but the popup is added to CFrame
-        // and needs frame-absolute coordinates.
-        VSTGUI::CPoint frameOrigin(0, 0);
-        localToFrame(frameOrigin);
+        // and needs frame-absolute coordinates. A leaf view's localToFrame
+        // converts from its parent's coordinates, so it maps the control's
+        // own origin, not (0, 0) (that is the parent's corner).
         auto vs = getViewSize();
+        VSTGUI::CPoint frameOrigin(vs.left, vs.top);
+        localToFrame(frameOrigin);
         VSTGUI::CRect controlRect(
             frameOrigin.x, frameOrigin.y,
             frameOrigin.x + vs.getWidth(),
@@ -766,7 +769,7 @@ private:
         auto* frame = getFrame();
         VSTGUI::CRect frameRect;
         if (frame) {
-            frameRect = frame->getViewSize();
+            frameRect = frameDesignRect(*frame);  // the editor area; the frame's own size is the zoomed window
         } else {
             frameRect = VSTGUI::CRect(0, 0, 1920, 1080);
         }

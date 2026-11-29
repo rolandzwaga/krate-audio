@@ -11,6 +11,8 @@
 
 #include "ui/oscillator_type_selector.h"
 
+#include "vstgui/lib/cframe.h"
+
 using namespace Krate::Plugins;
 using namespace Krate::Plugins::OscWaveformIcons;
 using Catch::Approx;
@@ -260,4 +262,75 @@ TEST_CASE("hitTestPopupCell center of each cell returns correct index", "[osc_se
             REQUIRE(hitTestPopupCell(cx, cy) == expected);
         }
     }
+}
+
+// ==============================================================================
+// Editor zoom (specs/ui-zoom/plan.md 7.6)
+// ==============================================================================
+// The popup is placed in the frame's design coordinates, so it must be fitted to the design area, not to the zoomed
+// window. At 200 % a 400 x 200 editor is an 800 x 400 window: a popup fitted to the window opened below a control
+// near the bottom edge and ran past the editor.
+
+TEST_CASE("OscillatorTypeSelector popup stays inside the editor at 200 % zoom", "[osc_selector][zoom]") {
+    auto frame = VSTGUI::owned(new VSTGUI::CFrame(VSTGUI::CRect(0, 0, 400, 200), nullptr));
+    auto* root = new VSTGUI::CViewContainer(VSTGUI::CRect(0, 0, 400, 200));
+    // The selector sits in a panel, as in Ruinae, 28 px above the editor's bottom edge.
+    auto* panel = new VSTGUI::CViewContainer(VSTGUI::CRect(10, 150, 270, 172));
+    auto* selector = new OscillatorTypeSelector(VSTGUI::CRect(0, 0, 260, 22));
+    panel->addView(selector);
+    root->addView(panel);
+    frame->addView(root);
+    root->attached(frame.get());  // a headless frame never attaches its tree
+    REQUIRE(frame->setZoom(2.0));
+    REQUIRE(frame->getWidth() == Approx(800.0));
+
+    VSTGUI::CPoint where(20, 160);
+    selector->onMouseDown(where, VSTGUI::CButtonState(VSTGUI::kLButton));
+    REQUIRE(selector->isPopupOpen());
+
+    VSTGUI::CView* popup = nullptr;
+    frame->forEachChild([&popup, root](VSTGUI::CView* child) {
+        if (child != root) popup = child;
+    });
+    REQUIRE(popup != nullptr);
+    const VSTGUI::CRect r = popup->getViewSize();
+    CAPTURE(r.left, r.top, r.right, r.bottom);
+    CHECK(r.bottom <= 200.0);  // opens above the control: the space below it is 28 px
+    CHECK(r.top >= 0.0);
+
+    selector->onMouseDown(where, VSTGUI::CButtonState(VSTGUI::kLButton));  // closes it
+    REQUIRE_FALSE(selector->isPopupOpen());
+    root->removeAll();
+}
+
+// The popup opens under the selector itself. computePopupRect used to map the point (0, 0), which a leaf view's
+// localToFrame reads in its parent's coordinates, so the popup opened from the parent's corner: in Ruinae's OSC A
+// panel (selector at 16, 28) it sat 16 px left of the control and over it.
+TEST_CASE("OscillatorTypeSelector popup opens under the selector", "[osc_selector][popup]") {
+    auto frame = VSTGUI::owned(new VSTGUI::CFrame(VSTGUI::CRect(0, 0, 600, 400), nullptr));
+    auto* root = new VSTGUI::CViewContainer(VSTGUI::CRect(0, 0, 600, 400));
+    auto* panel = new VSTGUI::CViewContainer(VSTGUI::CRect(8, 40, 324, 205));
+    auto* selector = new OscillatorTypeSelector(VSTGUI::CRect(16, 28, 294, 56));
+    panel->addView(selector);
+    root->addView(panel);
+    frame->addView(root);
+    root->attached(frame.get());  // a headless frame never attaches its tree
+
+    VSTGUI::CPoint where(40, 40);
+    selector->onMouseDown(where, VSTGUI::CButtonState(VSTGUI::kLButton));
+    REQUIRE(selector->isPopupOpen());
+
+    VSTGUI::CView* popup = nullptr;
+    frame->forEachChild([&popup, root](VSTGUI::CView* child) {
+        if (child != root) popup = child;
+    });
+    REQUIRE(popup != nullptr);
+    const VSTGUI::CRect r = popup->getViewSize();
+    CAPTURE(r.left, r.top, r.right, r.bottom);
+    CHECK(r.left == Approx(8.0 + 16.0));         // the selector's left edge in the frame
+    CHECK(r.top == Approx(40.0 + 28.0 + 28.0));  // just below the selector
+
+    selector->onMouseDown(where, VSTGUI::CButtonState(VSTGUI::kLButton));  // closes it
+    REQUIRE_FALSE(selector->isPopupOpen());
+    root->removeAll();
 }

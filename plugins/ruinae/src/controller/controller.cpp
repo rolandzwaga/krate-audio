@@ -44,6 +44,7 @@
 #include "ui/preset_browser_view.h"
 #include "ui/save_preset_dialog_view.h"
 #include "ui/update_banner_view.h"
+#include "ui/editor_zoom.h"
 #include "ui/krate_vst3_editor.h"
 #include "update/ruinae_update_config.h"
 
@@ -381,6 +382,7 @@ Steinberg::tresult PLUGIN_API Controller::setState(Steinberg::IBStream* /*state*
 Steinberg::IPlugView* PLUGIN_API Controller::createView(Steinberg::FIDString name) {
     if (Steinberg::FIDStringsEqual(name, Steinberg::Vst::ViewType::kEditor)) {
         auto* editor = new RuinaeEditor(this, "editor", "editor.uidesc");
+        editor->enableZoom(makeRuinaeUpdateConfig().pluginName);
         return editor;
     }
     return nullptr;
@@ -500,7 +502,7 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     if (presetManager_) {
         auto* frame = editor->getFrame();
         if (frame) {
-            auto frameSize = frame->getViewSize();
+            const auto frameSize = Krate::Plugins::frameDesignRect(*frame);
             presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
                 frameSize, presetManager_.get(), getRuinaeTabLabels());
             frame->addView(presetBrowserView_);
@@ -520,7 +522,7 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     {
         auto* frame = editor->getFrame();
         if (frame && !adsrExpandedOverlay_) {
-            auto frameSize = frame->getViewSize();
+            const auto frameSize = Krate::Plugins::frameDesignRect(*frame);
             adsrExpandedOverlay_ = new Krate::Plugins::ADSRExpandedOverlayView(frameSize);
 
             // Wire the expanded display's callbacks

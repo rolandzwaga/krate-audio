@@ -306,7 +306,7 @@ coordinates and are confirmed or changed at each plugin's P.1 gate. "Reachable" 
 |---|---|---|---|---|
 | Gradus | 1100 x 816 | 2200 x 1632 | **Dropdown** labelled "Zoom", first control of the Pattern row at (8, 13) in that row, 56 x 18; every other control of the row moves right by 64 | **Ruled by the user 2026-11-29**: the UI is crowded, so a dropdown, left of Pattern, labelled like every control in the row. |
 | Innexus | 800 x 1035 | 1600 x 2070 | **Dropdown** labelled "Zoom" after the title, header (186, 15), 56 x 18; the title labels trimmed to 170 px | **Ruled by the user 2026-11-29.** The Load-to-Gain gap first proposed is taken by the Latency selector (Sidechain mode), so no segment button fits. |
-| Ruinae | 1400 x 800 | 2800 x 1600 | **Segments** in the header right of Save, about (640, y) | Free from Save to the settings gear. The settings drawer is not reachable at 200 %. |
+| Ruinae | 1400 x 800 | 2800 x 1600 | **Segments** (100/125/150/175/200 %), unlabelled, right of Save at (630, 8), 230 x 25, styled like the SOUND/MOD/FX/SEQ tabs; nothing else moves | **Ruled by the user 2026-11-29.** Free from Save (ends x 610) to the settings gear (x 1308). The settings drawer is not reachable at 200 %. |
 | Vorago | 1100 x 760 | 2200 x 1520 | **Dropdown** labelled "Zoom" (label-left, like Voices / Seed) right after PRESETS: label (222, 11, 40 x 14), menu (266, 9, 56 x 18). Room made by narrowing the Gain and Saturation sliders 120 → 90, the Seed menu 80 → 72 and the Saturation label 70 → 60, and shifting the controls after PRESETS right | **Ruled by the user 2026-11-29.** The gap after PRESETS is only 48 px and every header control carries a label. |
 | Disrumpo | 1000 x 830, resizable | 2000 x 1660 | **Dropdown** between "Check for Updates" and the version, about (535, y) | Dense header; about 70 px free there. |
 | Membrum | 1280 x 800 | 2560 x 1600 | **Dropdown** in the empty top strip above the Macros panel, about (650, 4) | No header; the "Advanced" button sits beyond x = 900. |
@@ -383,6 +383,17 @@ reorder them. Times are agent working time; add the 10-minute host test.
   modified shared headers, so run `tools/header-consumers.js` for the gate.
 - `plugins/shared/src/ui/mod_matrix_grid.h` has eight coordinate-conversion sites: audit each.
 - Largest editor (2800 x 1600 at 200 %): the review images matter most here.
+- **Done 2026-11-29.** Both selectors use `frameDesignRect`; regression cases "LfoShapeSelector / OscillatorTypeSelector
+  popup stays inside the editor at 200 % zoom" (`shared_tests`) were red before (popup bottom 266 in a 200 px
+  editor). Mod matrix audit: the four menus (`mod_matrix_grid.h:840-946`) pop up through
+  `COptionMenu::popup(frame, where)`, which adds the menu to the frame in design coordinates
+  (`coptionmenu.cpp:593-595`): zoom-safe; the other sites (`:264, 340, 398, 748`) are local layout. Not zoom
+  related, found here: both selectors open their popup from their *parent's* origin, not their own
+  (`computePopupRect` maps the parent-local point (0, 0)), so in Ruinae the popup sits 16 or 76 px left of the
+  control. Fixed on the user's instruction ("fix it now"): `computePopupRect` maps the control's own origin; cases
+  "LfoShapeSelector / OscillatorTypeSelector popup opens under the selector" were red before (left 8, expected 84 /
+  24). The mod matrix grid is a `CViewContainer`, whose `localToFrame` adds its own origin: not affected. `splice-block.js` gained the insertion form (the last prefix may name
+  an element only the XSLT output has).
 
 ### 7.7 Membrum (2 hours)
 
