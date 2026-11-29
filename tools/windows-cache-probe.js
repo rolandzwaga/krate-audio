@@ -10,15 +10,22 @@
 // touches widely included dsp/ headers too - is a measurement, and this is it.
 //
 // MODES (one per job of .github/workflows/windows-cache-probe.yml, on windows-2022 like ci.yml):
-//   baseline  today's ci.yml configuration (Visual Studio generator, KRATE_TEST_PCH=ON) building the LAST ref once.
-//   ccache    Ninja + ccache, precompiled headers off, /FS so parallel /Zi compiles can share a PDB. The refs are
-//             built in order on ONE cache, each into a wiped build/ like a fresh runner: the first fills the cache,
-//             each next one is measured on what the ones before left (a repeated ref = the identical-rebuild ceiling).
+//   baseline       today's ci.yml configuration (Visual Studio generator, KRATE_TEST_PCH=ON) building the LAST ref once.
+//   baseline-tmpd  the same with TMP/TEMP on the D: work drive: the hosted runner's C: is the slower disk, and cl.exe
+//                  writes its intermediate files to TMP (pip measured up to 30 %, actions/runner-images#8755).
+//   ccache         Ninja + ccache, precompiled headers off, /FS so parallel /Zi compiles can share a PDB. The refs are
+//                  built in order on ONE cache, each into a wiped build/ like a fresh runner: the first fills the cache,
+//                  each next one is measured on what the ones before left (a repeated ref = the identical-rebuild ceiling).
+//   ccache-pch     the same with the test PCH on: the ccache release notes list MSVC /Yc and /Fp support since 4.10 and
+//                  /Yu fixes after it (the 4.14 manual still says GCC/Clang only). The PCH is rebuilt on every fresh
+//                  build/, so the sloppiness that lets a /Yu compile hit on a newer .pch is set.
+// Probe v1 (run 46282238674): baseline 43.3 min; ccache PCH-off cold 48.3, #319 on adc19b9d's cache 34.7, identical 2.1.
 //
 // Each phase prints a `windows-cache-probe` notice annotation (readable through the check-runs API without log
-// access) and a row in the job summary; full logs go to <work>/probe-logs.
+// access) and a row in the job summary; full logs go to <work>/probe-logs. The ccache modes also write ccache's own
+// log per phase and annotate the most frequent reasons it gave for not caching or not using direct mode.
 //
-// Usage: node windows-cache-probe.js --mode baseline|ccache --refs "<ref> <ref> ..." --work <dir> [--ccache <exe>]
+// Usage: node windows-cache-probe.js --mode baseline|baseline-tmpd|ccache|ccache-pch --refs "<ref> ..." --work <dir> [--ccache <exe>]
 // Run a COPY outside the checkout: the probe checks out other refs, which replace this file.
 'use strict';
 const { spawnSync } = require('child_process');
@@ -32,10 +39,11 @@ const refs = opt('--refs', '').split(/\s+/).filter(Boolean);
 const work = path.resolve(opt('--work', process.env.RUNNER_TEMP || '.'));
 const ccache = opt('--ccache', 'ccache');
 const ROOT = process.cwd();
-if (!['baseline', 'ccache'].includes(mode) || refs.length === 0) {
-    console.error('usage: node windows-cache-probe.js --mode baseline|ccache --refs "<ref> ..." --work <dir> [--ccache <exe>]');
+if (!['baseline', 'baseline-tmpd', 'ccache', 'ccache-pch'].includes(mode) || refs.length === 0) {
+    console.error('usage: node windows-cache-probe.js --mode baseline|baseline-tmpd|ccache|ccache-pch --refs "<ref> ..." --work <dir> [--ccache <exe>]');
     process.exit(2);
 }
+const cached = mode.startsWith('ccache');
 const logDir = path.join(work, 'probe-logs');
 fs.mkdirSync(logDir, { recursive: true });
 
@@ -48,16 +56,25 @@ const TARGETS = [
 ];
 const fwd = (p) => p.replace(/\\/g, '/');  // CMake -D values: a backslash would read as an escape
 const deps = fwd(path.join(work, '_deps'));  // FetchContent sources survive the build/ wipes, as ci.yml's cache keeps them
-const env = mode === 'ccache'
+const env = cached
     ? { CCACHE_DIR: path.join(work, 'ccache'), CCACHE_MAXSIZE: '20G', CCACHE_BASEDIR: ROOT }
     : {};
-const configureArgs = mode === 'baseline'
+// A /Yu compile includes the .pch the same build just wrote: without these ccache refuses direct mode on a file
+// newer than the compile start, and pch_defines/time_macros are the PCH settings the ccache manual asks for.
+if (mode === 'ccache-pch') env.CCACHE_SLOPPINESS = 'pch_defines,time_macros,include_file_mtime,include_file_ctime';
+if (mode === 'baseline-tmpd') {
+    const tmp = path.join(work, 'tmp');
+    fs.mkdirSync(tmp, { recursive: true });
+    Object.assign(env, { TMP: tmp, TEMP: tmp });
+}
+const configureArgs = !cached
     ? ['-S', '.', '-B', 'build', '-G', 'Visual Studio 17 2022', '-A', 'x64', '-DKRATE_TEST_PCH=ON', `-DFETCHCONTENT_BASE_DIR=${deps}`]
     : ['-S', '.', '-B', 'build', '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
         `-DCMAKE_C_COMPILER_LAUNCHER=${fwd(ccache)}`, `-DCMAKE_CXX_COMPILER_LAUNCHER=${fwd(ccache)}`,
-        '-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON', '-DCMAKE_C_FLAGS_INIT=/FS', '-DCMAKE_CXX_FLAGS_INIT=/FS',
+        ...(mode === 'ccache-pch' ? ['-DKRATE_TEST_PCH=ON'] : ['-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON']),
+        '-DCMAKE_C_FLAGS_INIT=/FS', '-DCMAKE_CXX_FLAGS_INIT=/FS',
         `-DFETCHCONTENT_BASE_DIR=${deps}`];
-const buildArgs = mode === 'baseline'
+const buildArgs = !cached
     ? ['--build', 'build', '--config', 'Release', '--parallel', '--target', ...TARGETS]
     : ['--build', 'build', '--parallel', '--target', ...TARGETS];
 
@@ -92,6 +109,20 @@ function ccacheStats() {
         cache_gb: Number(((stats.cache_size_kibibyte || 0) / 1048576).toFixed(2)), all: stats };
 }
 
+// The most frequent reasons in ccache's own log for not caching a compile or not using direct mode, with the
+// timestamp/pid prefix stripped and paths folded so identical reasons from different files count together.
+function ccacheReasons(logFile) {
+    if (!fs.existsSync(logFile)) return {};
+    const counts = new Map();
+    for (const line of fs.readFileSync(logFile, 'utf8').split(/\r?\n/)) {
+        const msg = line.replace(/^\[[^\]]*\]\s*/, '');
+        if (!/unsupported|too hard|too new|disabling direct mode|falling back|not caching|can't use|cannot use|failed/i.test(msg)) continue;
+        const key = msg.replace(/[A-Za-z]:[\\/][^\s"']+/g, '<path>').replace(/"[^"]*"/g, '"<..>"').slice(0, 160);
+        counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return Object.fromEntries([...counts].sort((a, b) => b[1] - a[1]).slice(0, 8));
+}
+
 function diskFreeGb() {
     try { const s = fs.statfsSync(ROOT); return Number(((s.bavail * s.bsize) / 1e9).toFixed(1)); } catch { return null; }
 }
@@ -102,18 +133,20 @@ if (summary) {
     fs.appendFileSync(summary, `### Windows cache probe: ${mode}\n\n| phase | configure | build | hit rate | uncacheable | cache | disk free | warning check |\n|---|---|---|---|---|---|---|---|\n`);
 }
 
-const phases = mode === 'baseline' ? [refs[refs.length - 1]] : refs;
-if (mode === 'ccache') must(run(ccache, ['--version']), 'ccache --version');
+const phases = !cached ? [refs[refs.length - 1]] : refs;
+if (cached) must(run(ccache, ['--version']), 'ccache --version');
 for (let i = 0; i < phases.length; ++i) {
     const ref = phases[i];
     const label = mode === 'baseline' ? `VS generator + PCH (today's ci.yml), ${ref}`
-        : i === 0 ? `cold cache, ${ref}`
-            : ref === phases[i - 1] ? `identical rebuild, ${ref}` : `${ref} on the cache ${phases[i - 1]} left`;
+        : mode === 'baseline-tmpd' ? `VS generator + PCH, TMP on D:, ${ref}`
+            : i === 0 ? `cold cache, ${ref}`
+                : ref === phases[i - 1] ? `identical rebuild, ${ref}` : `${ref} on the cache ${phases[i - 1]} left`;
     console.log(`::group::${label}`);
     must(run('git', ['checkout', '--force', '--detach', ref]), `git checkout ${ref}`);
     must(run('git', ['submodule', 'update', '--init', '--recursive', '--force']), `submodule update at ${ref}`);
     fs.rmSync(path.join(ROOT, 'build'), { recursive: true, force: true, maxRetries: 5, retryDelay: 2000 });
-    if (mode === 'ccache') run(ccache, ['--zero-stats']);
+    const ccacheLog = path.join(logDir, `${mode}-${i}-${ref}-ccache.log`);
+    if (cached) { run(ccache, ['--zero-stats']); env.CCACHE_LOGFILE = ccacheLog; }
     const cfgLog = path.join(logDir, `${mode}-${i}-${ref}-configure.log`);
     const buildLog = path.join(logDir, `${mode}-${i}-${ref}-build.log`);
     const cfg = run('cmake', configureArgs, cfgLog);
@@ -127,7 +160,8 @@ for (let i = 0; i < phases.length; ++i) {
         // '/Z7'" is the one a launcher build can add), so they are counted here.
         cl_command_line_warnings: cfg.rc === 0 ? new Set((fs.readFileSync(buildLog, 'utf8').match(/Command line warning D\d+ : [^\r\n]*/g) || [])).size : 0,
         disk_free_gb: diskFreeGb(),
-        ccache: mode === 'ccache' ? ccacheStats() : undefined,
+        ccache: cached ? ccacheStats() : undefined,
+        ccache_reasons: cached ? ccacheReasons(ccacheLog) : undefined,
     };
     console.log(JSON.stringify(result, null, 2));
     console.log('::endgroup::');

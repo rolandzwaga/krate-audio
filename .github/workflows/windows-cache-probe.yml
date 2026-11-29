@@ -1,10 +1,12 @@
 name: Windows cache probe
 
 # Measures whether a compiler cache can shorten the Windows CI build before ci.yml adopts one (tools/windows-cache-probe.js
-# has the reasoning). Two jobs on the ci.yml runner image, side by side:
-#   baseline  today's ci.yml Windows configuration building the last ref once;
-#   ccache    Ninja + ccache (precompiled headers off) building every ref in order on one cache, each into a fresh
-#             build/: the first ref fills the cache, each next one is measured on it.
+# has the reasoning and the v1 numbers). Jobs on the ci.yml runner image, side by side:
+#   baseline       today's ci.yml Windows configuration building the last ref once (the control);
+#   baseline-tmpd  the same with TMP/TEMP on the D: work drive;
+#   ccache-pch     Ninja + ccache with the test PCH on, building every ref in order on one cache, each into a fresh
+#                  build/: the first ref fills the cache, each next one is measured on it.
+# (ccache with precompiled headers off, the v1 job, stays available as mode `ccache` in the script.)
 # The default refs: adc19b9d fills the cache, 39cd8aa5 (#319: dsp/ headers, shared, three plugins) is the slow-PR
 # case, and 39cd8aa5 again is the identical-rebuild ceiling.
 #
@@ -41,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [baseline, ccache]
+        mode: [baseline, baseline-tmpd, ccache-pch]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,11 +53,11 @@ jobs:
 
       # Ninja needs the MSVC developer environment (without it CMake finds MinGW; #35 used the same action).
       - name: Setup MSVC
-        if: matrix.mode == 'ccache'
+        if: startsWith(matrix.mode, 'ccache')
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
 
       - name: Install ccache
-        if: matrix.mode == 'ccache'
+        if: startsWith(matrix.mode, 'ccache')
         shell: pwsh
         run: |
           $zip = "$env:RUNNER_TEMP\ccache.zip"
