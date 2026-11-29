@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Reopening the editor on Linux crashed the host, opened it black or drew it without text** *(shared editor)* — The GUI library closes its display connection when the last editor closes but left its drawing state for that connection behind; a later editor could inherit it, and the host aborted or the editor drew without its labels (seen in Carla and Ardour). That state is now cleared before the connection closes. The editor also stayed black after a reopen until its window was moved, because display events already received were not handled until new ones arrived; they are now handled while the editor is open.
+- **Clicking outside the expanded envelope editor did nothing, or reached the controls behind it** *(shared editor)* — A click on the dimmed backdrop around the expanded ADSR editor was meant to close it, but never did, and a click that missed the panel's own controls went through to the editor underneath. A backdrop click now closes the expanded editor, and no click passes through it. Its Close button matches the other action buttons.
 
 ## [1.0.8] - 2026-11-24
 
