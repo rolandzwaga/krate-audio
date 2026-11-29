@@ -8100,6 +8100,12 @@ xrun, Bench8 11.77 % (budget 12 %), NoiseBody 0.82 % (budget 1.25 %); an A/B bui
 worse (Stress16 90.6 %, 58 xruns), which shows load, not code, dominated. No budget was relaxed. The timing cases stay
 unverified until they run on an idle machine.
 
+**Timing verdict (2026-11-29, idle machine, user's go-ahead):** total CPU 3-4 %, WSL VM not running, 2 min settle,
+the 6 Membrum timing cases on HEAD d770fd85 pinned to the performance cores (`tools/pin-perf-cores.ps1`, log
+`f:/tmp/membrum-fix/idle-cpu-1.log`): "All tests passed (514 assertions in 6 test cases)". Benchmark144 worst 1.007 %
+(FMImpulse + String, budget 1.25 %); NoiseBody 0.771 % (budget 1.25 %); Bench8 9.024 % (budget 12.0 %, 0 xruns);
+Stress16 27.564 %, 0 xruns. The evening's reds were load, as the A/B suggested. No budget relaxed.
+
 **State at the close:**
 - Code-complete: every task of phases 1-8 is committed or ruled (T8.7 last, 7c1bec95; T8.5 79ec950c).
 - Gates on the final production code: full non-[long] membrum gate at 7c1bec95 (989 cases, its one red fixed and the
