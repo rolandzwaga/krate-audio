@@ -192,15 +192,15 @@ private:
     [[nodiscard]] bool pushRequest(int p) noexcept;
     // Every gain of one config: `gains` at velocity 1.0 and, for an FMImpulse
     // config, `velTable` (body gain), `velRefTable` (tension reference,
-    // T4.14) and `velResTable` (resonance make-up, T3.4: measured on its
-    // grid, interpolated between) at every velocity step. Stops early and returns false once `stillCurrent()` reports the
-    // request superseded.
+    // T4.14), `velResTable` (resonance make-up, T3.4: measured on its
+    // grid, interpolated between) and `velShellTable` (shell gain) at every velocity step. Stops early and returns false
+    // once `stillCurrent()` reports the request superseded.
     // T4.39: `refProbe` (null at 48 kHz) measures the 48 kHz levels first.
     template <typename StillCurrent>
     static bool measureAll(DrumVoice& probe, DrumVoice* refProbe, const PadConfig& cfg,
                            StrikeNormGains& gains,
                            VelocityTable& velTable, VelocityTable& velRefTable,
-                           VelocityTable& velResTable,
+                           VelocityTable& velResTable, VelocityTable& velShellTable,
                            const StillCurrent& stillCurrent) noexcept;
 
     // Allocated in the constructor (host thread).
@@ -224,12 +224,15 @@ private:
     // T4.13: which strike-level curve points of gains_ are current (bit k =
     // levelCurve[k]); all of them once a full measurement is adopted.
     std::array<std::uint32_t, kNumPads>   levelSteps_{};
-    // FMImpulse pads (T1.18): body gain, tension reference (T4.14) and
-    // resonance make-up (T3.4) per velocity step, and which steps hold a
-    // current measurement (all of them once valid_ is set).
+    // FMImpulse pads (T1.18): body gain, tension reference (T4.14),
+    // resonance make-up (T3.4) and shell gain per velocity step, and which
+    // steps hold a current measurement (all of them once valid_ is set). The
+    // shell gain follows the step too: a per-pad shell played the gain of
+    // whichever step was measured last (macOS CI, 0.0138 vs 0.0332).
     std::array<VelocityTable, kNumPads>                     velBody_{};
     std::array<VelocityTable, kNumPads>                     velRef_{};
     std::array<VelocityTable, kNumPads>                     velRes_{};
+    std::array<VelocityTable, kNumPads>                     velShell_{};
     std::array<std::array<bool, kVelocitySteps>, kNumPads>  velValid_{};
     double                                keyRate_            = 0.0;
     std::uint32_t                         inlineMeasureCount_ = 0;
@@ -246,6 +249,7 @@ private:
     std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelBody_{};
     std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelRef_{};
     std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelRes_{};
+    std::array<std::array<std::atomic<float>, kVelocitySteps>, kNumPads> resultVelShell_{};
     std::atomic<std::uint32_t>                       workerMeasureCount_{0};
 
     // Worker lifecycle (setup / host thread).

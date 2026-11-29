@@ -133,6 +133,7 @@ template <typename StillCurrent>
 bool StrikeNormTable::measureAll(DrumVoice& probe, DrumVoice* refProbe, const PadConfig& cfg,
                                  StrikeNormGains& gains, VelocityTable& velTable,
                                  VelocityTable& velRefTable, VelocityTable& velResTable,
+                                 VelocityTable& velShellTable,
                                  const StillCurrent& stillCurrent) noexcept
 {
     const bool followsVelocity = DrumVoice::strikeNormFollowsVelocity(cfg.exciterType);
@@ -173,9 +174,10 @@ bool StrikeNormTable::measureAll(DrumVoice& probe, DrumVoice* refProbe, const Pa
             stepRef = &stepReference;
         }
         gains = measure(probe, cfg, stepVelocity, 0u, grid, stepRef);
-        velTable[static_cast<std::size_t>(k)]    = gains.body;
-        velRefTable[static_cast<std::size_t>(k)] = gains.refEnergy;
-        velResTable[static_cast<std::size_t>(k)] = gains.resonance;
+        velTable[static_cast<std::size_t>(k)]      = gains.body;
+        velRefTable[static_cast<std::size_t>(k)]   = gains.refEnergy;
+        velResTable[static_cast<std::size_t>(k)]   = gains.resonance;
+        velShellTable[static_cast<std::size_t>(k)] = gains.shell;
     }
     for (int k = 1; k < kVelocitySteps; ++k)
     {
@@ -219,7 +221,7 @@ void StrikeNormTable::prepare(double sampleRate,
             ticket_[i] = nextTicket(ticket_[i]);
             (void)measureAll(*inlineProbe_, referenceRateProbes_ ? inlineRefProbe_.get() : nullptr,
                              pads[i], gains_[i], velBody_[i], velRef_[i],
-                             velRes_[i], []() noexcept { return true; });
+                             velRes_[i], velShell_[i], []() noexcept { return true; });
             velValid_[i].fill(true);
             valid_[i]  = true;
             levelSteps_[i] = DrumVoice::kAllStrikeLevelSteps;
@@ -291,9 +293,10 @@ void StrikeNormTable::syncPad(int p, const PadConfig& cfg) noexcept
             for (int k = 1; k < kVelocitySteps; ++k)
             {
                 const auto ki = static_cast<std::size_t>(k);
-                velBody_[i][ki] = resultVelBody_[i][ki].load(std::memory_order_relaxed);
-                velRef_[i][ki]  = resultVelRef_[i][ki].load(std::memory_order_relaxed);
-                velRes_[i][ki]  = resultVelRes_[i][ki].load(std::memory_order_relaxed);
+                velBody_[i][ki]  = resultVelBody_[i][ki].load(std::memory_order_relaxed);
+                velRef_[i][ki]   = resultVelRef_[i][ki].load(std::memory_order_relaxed);
+                velRes_[i][ki]   = resultVelRes_[i][ki].load(std::memory_order_relaxed);
+                velShell_[i][ki] = resultVelShell_[i][ki].load(std::memory_order_relaxed);
             }
         }
         velValid_[i].fill(true);
@@ -327,11 +330,11 @@ StrikeNormGains StrikeNormTable::gainsForNoteOn(int pad, const PadConfig& cfg,
             velBody_[i][ki]  = g.body;
             velRef_[i][ki]   = g.refEnergy;
             velRes_[i][ki]   = g.resonance;
-            gains_[i].shell  = g.shell;
+            velShell_[i][ki] = g.shell;
             velValid_[i][ki] = true;
             ++inlineMeasureCount_;
         }
-        return {.body = velBody_[i][ki], .shell = gains_[i].shell, .refEnergy = velRef_[i][ki],
+        return {.body = velBody_[i][ki], .shell = velShell_[i][ki], .refEnergy = velRef_[i][ki],
                 .resonance = velRes_[i][ki]};
     }
     // T4.13: the strike-level points this note's velocity is interpolated
@@ -391,8 +394,9 @@ bool StrikeNormTable::drainOnce() noexcept
         VelocityTable velTable{};
         VelocityTable velRefTable{};
         VelocityTable velResTable{};
+        VelocityTable velShellTable{};
         if (!measureAll(*workerProbe_, referenceRateProbes_ ? workerRefProbe_.get() : nullptr,
-                        req.cfg, g, velTable, velRefTable, velResTable,
+                        req.cfg, g, velTable, velRefTable, velResTable, velShellTable,
                         [this, i, &req]() noexcept {
                             return latestTicket_[i].load(std::memory_order_acquire) == req.ticket;
                         }))
@@ -405,6 +409,7 @@ bool StrikeNormTable::drainOnce() noexcept
                 resultVelBody_[i][ki].store(velTable[ki], std::memory_order_relaxed);
                 resultVelRef_[i][ki].store(velRefTable[ki], std::memory_order_relaxed);
                 resultVelRes_[i][ki].store(velResTable[ki], std::memory_order_relaxed);
+                resultVelShell_[i][ki].store(velShellTable[ki], std::memory_order_relaxed);
             }
         }
         resultBody_[i].store(g.body, std::memory_order_relaxed);

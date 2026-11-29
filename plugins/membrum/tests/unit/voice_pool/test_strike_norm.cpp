@@ -642,15 +642,9 @@ TEST_CASE("StrikeNormTable: worker thread against the audio thread under random 
             it = std::prev(refs.end());
         }
         // Every body, String included since T2.11, is a strike-norm
-        // measurement. A note-on's gains come from the worker or from the
-        // voice's inline measurement, two separately compiled copies of the
-        // probe; under -ffast-math (macOS arm64) they differ in the last
-        // digits (1 of 4410 note-ons beyond 1e-6 on CI; MSVC vs clang-cl
-        // already 6e-6 on one pad). 1e-4 (0.0009 dB) is far below any
-        // meaningful step, and a race (another config's gains, a torn write)
-        // differs by percent.
-        const bool bodyOk = rec.gains.body == Catch::Approx(it->gains.body).epsilon(1e-4);
-        const bool shellOk = rec.gains.shell == Catch::Approx(it->gains.shell).epsilon(1e-4);
+        // measurement.
+        const bool bodyOk = rec.gains.body == Catch::Approx(it->gains.body).epsilon(1e-6);
+        const bool shellOk = rec.gains.shell == Catch::Approx(it->gains.shell).epsilon(1e-6);
         if (!bodyOk || !shellOk)
         {
             if (++mismatches <= 5)
@@ -765,5 +759,64 @@ TEST_CASE("StrikeNormTable: an FMImpulse pad serves every MIDI velocity from its
         CHECK(hitGain(*pool, 36, 37.0f / 127.0f) == Catch::Approx(refGain(37)).epsilon(1e-6));
         CHECK(hitGain(*pool, 36, 1.0f) == Catch::Approx(refGain(127)).epsilon(1e-6));
         CHECK(table.inlineMeasureCount() == inline0 + 2u);
+    }
+}
+
+// The shell gain of an FMImpulse pad follows the velocity step, like its body
+// gain (T1.18). The table kept one shell gain per pad, so a note played the
+// shell gain of whichever step was measured last: macOS CI's threading case
+// read 0.0138 against 0.0332 on an FMImpulse / Plate pad.
+TEST_CASE("StrikeNormTable: an FMImpulse pad's shell gain follows the velocity step",
+          "[voice_pool][strike_norm][velocity]")
+{
+    constexpr double kSr = 48000.0;
+    constexpr int kBlock = 64;
+    PadConfig fm;
+    fm.exciterType = ExciterType::FMImpulse;
+    fm.bodyModel = BodyModelType::Plate;
+    fm.size = 0.2f;
+    fm.material = 0.2f;
+    // A shell whose real-drive cap (T4.29, shellRealDriveCap) binds: only then
+    // does the shell gain depend on velocity (step 38 reads 0.49x step 127).
+    fm.secondaryEnabled = 1.0f;
+    fm.secondarySize = 0.2f;
+    fm.couplingStrength = 1.0f;
+    std::vector<float> l(kBlock);
+    std::vector<float> r(kBlock);
+
+    auto probe = preparedVoice(kSr);
+    auto refShell = [&](int k) {
+        return StrikeNormTable::measure(*probe, fm, static_cast<float>(k) / 127.0f).shell;
+    };
+    auto hitShell = [&](VoicePool& pool, float velocity) {
+        pool.noteOn(36, velocity);
+        const int slot = activeSlotFor(pool, 36);
+        REQUIRE(slot >= 0);
+        const float shell = pool.mainVoiceRef(slot).lastStrikeNormGains().shell;
+        pool.processBlock(l.data(), r.data(), kBlock);
+        pool.noteOff(36);
+        return shell;
+    };
+    // Not vacuous: the two steps' shell gains differ.
+    INFO("shell gain at step 38 " << refShell(38) << ", at step 127 " << refShell(127));
+    REQUIRE(std::fabs(refShell(38) / refShell(127) - 1.0f) > 0.01f);
+
+    SECTION("prepared table")
+    {
+        auto pool = std::make_unique<VoicePool>();
+        pool->padConfigMut(0) = fm;
+        pool->prepare(kSr, kBlock);
+        CHECK(hitShell(*pool, 38.0f / 127.0f) == Catch::Approx(refShell(38)).epsilon(1e-6));
+        CHECK(hitShell(*pool, 1.0f) == Catch::Approx(refShell(127)).epsilon(1e-6));
+    }
+    SECTION("inline measurements before the table")
+    {
+        auto pool = std::make_unique<VoicePool>();
+        pool->prepare(kSr, kBlock);
+        pool->strikeNorm().setManualConsumer(true);
+        pool->padConfigMut(0) = fm;
+        CHECK(hitShell(*pool, 1.0f) == Catch::Approx(refShell(127)).epsilon(1e-6));
+        CHECK(hitShell(*pool, 38.0f / 127.0f) == Catch::Approx(refShell(38)).epsilon(1e-6));
+        CHECK(hitShell(*pool, 1.0f) == Catch::Approx(refShell(127)).epsilon(1e-6));
     }
 }
