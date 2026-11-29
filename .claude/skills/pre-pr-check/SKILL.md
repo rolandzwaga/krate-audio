@@ -30,9 +30,12 @@ Not covered: the macOS leg (Apple clang, fast-math, AU targets). For a change th
    only with the user's approval, as always.
 2. **Plan:** `node tools/pre-pr-check.js --plan`. Show the user the `targets`, `recompile`, `tests` and `installs`
    lines.
-3. **Ask the user to unload every plugin under `installs`.** Building a plugin target installs it; a loaded plugin
-   locks the bundle and the install deletes `Resources/` (white 200 px editor). Wait for "go" / "install".
-4. **Run:** `node tools/pre-pr-check.js` with `run_in_background: true`. Do not run another build, test run, tidy or
+3. **Ask the user to unload every plugin under `installs`** (remove it from every host, or close the host).
+   Building a plugin target installs it; a loaded plugin locks the bundle and the install deletes `Resources/` (white
+   200 px editor). Wait for "go" / "install" / "unloaded".
+4. **Run:** `node tools/pre-pr-check.js --unloaded` with `run_in_background: true`; without plugins to install,
+   plain `node tools/pre-pr-check.js`. A run that builds plugins refuses to start without `--unloaded`, so never
+   pass it before the user has confirmed: it is the user's answer, not a formality. Do not run another build, test run, tidy or
    WSL job beside it. Its last line is `PRE-PR GREEN <sha>` or `PRE-PR RED <sha>: <steps> (logs: <dir>)`.
 5. **Red:** read the named step's detail and its log in the logs directory, fix every finding at its source, commit,
    and run it again. **The rerun resumes:**

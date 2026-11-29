@@ -157,7 +157,7 @@ if (process.argv[2] === '--self-test') selfTest();
         'CI rebuilds every changed target from scratch and fails on any compiler warning; a local incremental\n' +
         'build hides the warnings of files it compiled earlier. Load the pre-pr-check skill, then:\n\n' +
         '  node tools/pre-pr-check.js --plan    # what it builds and installs; ask the user to unload those plugins\n' +
-        '  node tools/pre-pr-check.js           # run it (background); green writes the record this hook reads\n\n' +
+        '  node tools/pre-pr-check.js --unloaded   # once the user confirmed; background; green writes the record\n\n' +
         'Only the user can skip it (KRATE_ALLOW_UNCHECKED_PUSH=1 in Claude Code\'s environment).\n');
     process.exit(2);
 })();

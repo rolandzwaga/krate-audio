@@ -20,11 +20,12 @@
 // `gh pr create` unless that record is green for HEAD. After a green run, the next run on a descendant of that
 // HEAD (same base) only re-touches and re-tests what changed since then; --full starts over from the base.
 //
-// Building a plugin target installs it into the VST3 folder, so --plan lists the plugins the user must unload.
+// Building a plugin target installs it into the VST3 folder, so --plan lists the plugins the user must unload, and a
+// run that builds any refuses to start without --unloaded (passed only after the user confirmed it).
 //
 // Usage:
 //   node tools/pre-pr-check.js --plan [--base <ref>] [--full]   # what it would check, build and install
-//   node tools/pre-pr-check.js [--base <ref>] [--full]          # run it (long: run in the background)
+//   node tools/pre-pr-check.js [--unloaded] [--base <ref>] [--full]   # run it (long: run in the background)
 //   node tools/pre-pr-check.js --self-test
 //   --base  what the PR is measured against (default: merge-base of HEAD and origin/main)
 // Exit codes: 0 = green, 1 = red, 2 = usage / precondition.
@@ -145,6 +146,15 @@ function warnedFiles(checkerOutput, root) {
     return [...files];
 }
 
+/// Why the run must not start, or null. A plugin target installs its bundle into the VST3 folder; a host that still
+/// has the plugin loaded locks the DLL and the copy fails half-way with Resources/ already deleted (a white 200 px
+/// editor). So a run that builds plugins needs --unloaded, passed only after the user confirmed they are unloaded.
+function installRefusal(plan, unloaded) {
+    if (unloaded || !plan.bundles.length) return null;
+    return `REFUSED: this run builds and installs ${plan.bundles.join(', ')}. Ask the user to unload them (remove them ` +
+        'from every host, or close the host), and after they confirm, run again with --unloaded.';
+}
+
 // ------------------------------------------------------------------------------------------------------------------
 // Self-test
 // ------------------------------------------------------------------------------------------------------------------
@@ -192,7 +202,14 @@ function selfTest() {
 
     const rel = 'plugins/shared/src/ui/arp_lane_header.h';
     const linuxRoot = `/mnt/${ROOT[0].toLowerCase()}${ROOT.slice(2).replace(/\\/g, '/')}`;
-    check('warned: none', warnedFiles('check-build-warnings: OK (no warnings in a.log)\n', ROOT), []);
+    const gradus = planFor(['plugins/gradus/src/ui/x.h'], ci);
+    const testsOnly = planFor(['dsp/include/krate/dsp/core/a.h'], { ...ci, plugins: [] });
+    check('installs without --unloaded -> refused', installRefusal(gradus, false) !== null, true);
+    check('refusal names the plugin', /Gradus/.test(installRefusal(gradus, false) || ''), true);
+    check('installs with --unloaded -> runs', installRefusal(gradus, true), null);
+    check('no plugin built -> runs', installRefusal(testsOnly, false), null);
+    check('nothing built -> runs', installRefusal(planFor(['README.md'], ci), false), null);
+    check('warned: none',warnedFiles('check-build-warnings: OK (no warnings in a.log)\n', ROOT), []);
     check('warned: windows relative + linux absolute, deduplicated', warnedFiles([
         `::error file=${rel},line=12::${rel}:12: warning C4244: '=': conversion  (windows-build.log:40)`,
         `::error file=${linuxRoot}/${rel},line=12::${linuxRoot}/${rel}:12: warning unused [-Wunused]  (linux-build.log:9)`,
@@ -220,14 +237,15 @@ const mmss = (ms) => `${Math.floor(ms / 60000)}m${String(Math.round((ms % 60000)
 const short = (sha) => String(sha).slice(0, 8);
 
 function parseArgs(argv) {
-    const o = { plan: false, full: false, base: null };
+    const o = { plan: false, full: false, unloaded: false, base: null };
     for (let i = 0; i < argv.length; ++i) {
         const a = argv[i];
         if (a === '--plan') o.plan = true;
         else if (a === '--full') o.full = true;
+        else if (a === '--unloaded') o.unloaded = true;
         else if (a === '--base' && argv[i + 1]) o.base = argv[++i];
         else {
-            console.log(`usage: unknown argument ${a} (node tools/pre-pr-check.js [--plan] [--base <ref>] [--full])`);
+            console.log(`usage: unknown argument ${a} (node tools/pre-pr-check.js [--plan] [--unloaded] [--base <ref>] [--full])`);
             process.exit(2);
         }
     }
@@ -317,6 +335,12 @@ function main() {
     console.log(`  linux     ${plan.targets.length ? `the same targets in ${LINUX_TREE} (WSL), after the Windows build` : 'none'}`);
     console.log(`  installs  ${plan.bundles.join(', ') || 'none'}${plan.bundles.length ? '  <- the user must unload these plugins first' : ''}`);
     if (o.plan) process.exit(0);
+
+    const refusal = installRefusal(plan, o.unloaded);
+    if (refusal) {
+        console.log(`\n${refusal}`);
+        process.exit(2);
+    }
 
     if (git(['status', '--porcelain', '--untracked-files=no'])) {
         console.log('\nREFUSED: tracked files have uncommitted changes. A PR carries commits; commit (or stash) first.');
