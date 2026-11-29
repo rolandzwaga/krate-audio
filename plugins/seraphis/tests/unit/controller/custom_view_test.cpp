@@ -53,6 +53,7 @@
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/cbuttons.h"
 #include "vstgui/lib/controls/ccontrol.h"
+#include "vstgui/lib/controls/cparamdisplay.h"  // a plain CControl standing in for the Blend / Tilt sliders
 // T024 arm 1's own negative control: CTextLabel is the transitive-CView base the
 // scan's allowlist deliberately does NOT carry.
 #include "vstgui/lib/controls/ctextlabel.h"
@@ -351,7 +352,11 @@ TEST_CASE("Seraphis_CloudView_GesturesEmitTheRightEditMessage", "[cloud_view][ph
     }
 
     // --- (2) ALT + vertical drag: amplitude moves, ratio carried through -----
+    // Carried from the display mirror AS IT IS NOW: drag (1) went through the
+    // gesture path, so the mirror already holds (1)'s ratio, not the seed's.
     {
+        const float carriedRatio = controller.slotMirror(1).ratios[3];
+        CHECK(carriedRatio != Catch::Approx(mirror.ratios[3]).margin(1e-6));  // (1) really moved it
         VSTGUI::CPoint p = downAt;
         REQUIRE(view->onMouseDown(p, altLeft) == VSTGUI::kMouseEventHandled);
         VSTGUI::CPoint moved(downAt.x, downAt.y + 55.0);
@@ -362,7 +367,7 @@ TEST_CASE("Seraphis_CloudView_GesturesEmitTheRightEditMessage", "[cloud_view][ph
         const Seraphis::UI::EditMessage& m = controller.lastSentEditMessageForTest();
         CHECK(static_cast<unsigned>(m.kind) == 1u);  // NOT kind 2
         CHECK(static_cast<unsigned>(m.index) == 3u);
-        CHECK(m.a == Catch::Approx(mirror.ratios[3]).margin(1e-6));
+        CHECK(m.a == Catch::Approx(carriedRatio).margin(1e-6));
         CHECK(m.b == Catch::Approx(view->amplitudeFromYForTest(downAt.y + 55.0)).margin(1e-6));
     }
 
@@ -418,9 +423,12 @@ TEST_CASE("Seraphis_CloudView_GesturesEmitTheRightEditMessage", "[cloud_view][ph
                                                          // unconditional mask
     }
 
-    // Five gestures, five messages: a mouse-up that followed a drag must NOT
-    // also emit a click.
-    CHECK(controller.editMessageSendCountForTest() == 5u);
+    // Five gestures: each of the three drags is a throttled gesture (its first
+    // value goes out at once, then the unconditional flush at mouse-up repeats
+    // it, the one duplicate FR-048 accepts) and each click is one message: 8. A
+    // mouse-up that followed a drag must NOT also emit a click.
+    CHECK(controller.editMessageSendCountForTest() == 8u);
+    CHECK_FALSE(controller.editGestureActiveForTest());  // every drag closed its gesture
 }
 
 // =============================================================================
@@ -465,6 +473,119 @@ TEST_CASE("Seraphis_CloudView_EditModeDrawsTheSlotWhileSilent",
     const std::size_t invalidsBefore = view->invalidCountForTest();
     view->setSelectedSlot(2);
     CHECK(view->invalidCountForTest() == invalidsBefore + 1u);
+
+    controller.terminate();
+}
+
+// =============================================================================
+// Regression (user, Seraphis zoom host test 2026-11-29; specs/ui-zoom/plan.md section 10): "I can only drag the
+// partial horizontally, not vertically" - at 100 % too. In silence Edit mode draws the selected slot from the
+// controller's display mirror, but the drag sent its edits through the raw sendEditMessage, which never touches the
+// mirror (only the gesture path, onEditGestureValue, does: FR-046 clause 3). The processor took the ratio, the
+// display did not, so the partial snapped back on release. A later Alt drag then carried the STALE ratio along and
+// undid the earlier edit on the processor too.
+// =============================================================================
+TEST_CASE("Seraphis_CloudView_VerticalDragKeepsThePartialWhereItWasDropped", "[cloud_view][phase11]") {
+    Seraphis::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);  // seeds slotMirror_
+    auto view = makeView(controller);
+    view->setMode(CloudView::Mode::Edit);
+    view->renderForTest();
+
+    const Krate::DSP::SpectralState before = controller.slotMirror(0);
+    REQUIRE(before.numPartials > 4);
+    const std::vector<CloudView::DrawnPoint> points = view->drawnPointsForTest();
+    REQUIRE(points.size() == static_cast<std::size_t>(before.numPartials));
+
+    // Drag partial 3 straight up, halfway to partial 4: inside setPartial's monotone window, so the ratio lands
+    // exactly where it was dropped.
+    const VSTGUI::CPoint downAt(points[3].x, points[3].y);
+    const VSTGUI::CCoord dropY = (points[3].y + points[4].y) * 0.5;
+    REQUIRE(points[3].y - dropY > Seraphis::UI::kClickSlopPx);  // a drag, not a click
+    const VSTGUI::CButtonState left(VSTGUI::kLButton);
+    VSTGUI::CPoint p = downAt;
+    REQUIRE(view->onMouseDown(p, left) == VSTGUI::kMouseEventHandled);
+    VSTGUI::CPoint moved(downAt.x, dropY);
+    view->onMouseMoved(moved, left);
+    VSTGUI::CPoint up = moved;
+    view->onMouseUp(up, left);
+
+    // The edit went out (the processor half was never the bug) ...
+    const Seraphis::UI::EditMessage& sent = controller.lastSentEditMessageForTest();
+    REQUIRE(static_cast<unsigned>(sent.kind) == 1u);
+    REQUIRE(static_cast<unsigned>(sent.index) == 3u);
+    const float droppedRatio = view->hzFromYForTest(dropY) / Seraphis::UI::kFallbackReferenceHz;
+    CHECK(sent.a == Catch::Approx(droppedRatio).epsilon(1e-5));
+
+    // ... and the display mirror took it, so the redrawn partial stays where it was dropped.
+    CHECK(controller.slotMirror(0).ratios[3] == Catch::Approx(droppedRatio).epsilon(1e-5));
+    view->renderForTest();
+    REQUIRE(view->pointsDrawnForTest() == points.size());
+    CHECK(view->drawnPointsForTest()[3].y == Catch::Approx(dropY).margin(0.5));
+    CHECK(view->drawnPointsForTest()[4].y == Catch::Approx(points[4].y).margin(1e-9));  // its neighbour stays
+
+    // An Alt drag of the same partial now carries the NEW ratio, not the one from before the first drag.
+    const VSTGUI::CPoint again(view->drawnPointsForTest()[3].x, view->drawnPointsForTest()[3].y);
+    const VSTGUI::CButtonState altLeft(VSTGUI::kLButton | VSTGUI::kAlt);
+    p = again;
+    REQUIRE(view->onMouseDown(p, altLeft) == VSTGUI::kMouseEventHandled);
+    VSTGUI::CPoint lower(again.x, again.y + 30.0);
+    view->onMouseMoved(lower, altLeft);
+    up = lower;
+    view->onMouseUp(up, altLeft);
+    const Seraphis::UI::EditMessage& amp = controller.lastSentEditMessageForTest();
+    CHECK(static_cast<unsigned>(amp.kind) == 1u);
+    CHECK(amp.a == Catch::Approx(droppedRatio).epsilon(1e-5));
+    CHECK(amp.a != Catch::Approx(before.ratios[3]).epsilon(1e-5));
+
+    controller.terminate();
+}
+
+// =============================================================================
+// Regression (2026-11-29, the same root cause as the vertical drag above): the Blend A->B and Tilt sliders sent their
+// edits through the raw sendEditMessage, so the controller's display mirror never took them (FR-046 clause 3) and
+// the silent Edit-mode constellation, which draws the selected slot from that mirror, ignored both. Each slider
+// gesture must go through the gesture path: the mirror follows, the value is throttled and flushed at the end.
+// =============================================================================
+TEST_CASE("Seraphis_EditSliders_MoveTheDisplayedSlot", "[cloud_view][phase11]") {
+    Krate::TestSupport::ensureVstguiInitialized();  // the stand-in control takes VSTGUI's default font
+    Seraphis::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    controller.setSlotMirror(0, Krate::DSP::makeFactoryState(Krate::DSP::SpectralStateId::Bell));
+    controller.setSlotMirror(1, Krate::DSP::makeFactoryState(Krate::DSP::SpectralStateId::Organ));
+    REQUIRE(controller.selectedSlot() == 0);
+    REQUIRE(controller.blendSourceSlot() == 1);
+
+    Seraphis::UI::SeraphisEditSubController sub(&controller, nullptr);
+    const auto drive = [&sub](VSTGUI::CControl* control, float value) {
+        sub.controlBeginEdit(control);
+        control->setValueNormalized(value);
+        sub.valueChanged(control);
+        sub.controlEndEdit(control);
+    };
+
+    SECTION("Tilt: the slot carries the tilt the slider set") {
+        auto tilt = VSTGUI::owned(new VSTGUI::CParamDisplay(VSTGUI::CRect(0, 0, 40, 20)));
+        tilt->setTag(Seraphis::UI::kTiltTag);
+        drive(tilt, 0.75f);  // -12 + 0.75 * 24 = +6 dB/oct
+        CHECK(controller.lastSentEditMessageForTest().kind == 5u);
+        CHECK(controller.slotMirror(0).tiltDbPerOct == Catch::Approx(6.0f).margin(1e-4));
+        CHECK_FALSE(controller.editGestureActiveForTest());
+    }
+
+    SECTION("Blend: the slot becomes the blend of its pristine self and slot B") {
+        const Krate::DSP::SpectralState slotA = controller.slotMirror(0);
+        const Krate::DSP::SpectralState slotB = controller.slotMirror(1);
+        REQUIRE(slotA.ratios[3] != Catch::Approx(slotB.ratios[3]).epsilon(1e-4));
+        auto blend = VSTGUI::owned(new VSTGUI::CParamDisplay(VSTGUI::CRect(0, 0, 40, 20)));
+        blend->setTag(Seraphis::UI::kBlendTag);
+        drive(blend, 1.0f);  // all the way to B
+        CHECK(controller.lastSentEditMessageForTest().kind == 4u);
+        const Krate::DSP::SpectralState expected = Krate::DSP::blendStates(slotA, slotB, 1.0f);
+        CHECK(controller.slotMirror(0).ratios[3] == Catch::Approx(expected.ratios[3]).epsilon(1e-5));
+        CHECK(controller.slotMirror(0).ratios[3] != Catch::Approx(slotA.ratios[3]).epsilon(1e-4));
+        CHECK_FALSE(controller.editGestureActiveForTest());
+    }
 
     controller.terminate();
 }

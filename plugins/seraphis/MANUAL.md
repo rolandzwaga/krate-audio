@@ -90,7 +90,8 @@ slot's spectrum at a reference pitch, so the display is never empty.
 Flip the toggle to **EDIT** and the constellation becomes editable:
 
 - **Drag a partial** vertically to change its frequency ratio, horizontally to change its stereo
-  position; drag its size to reshape amplitude.
+  position; hold **Alt** while dragging vertically to change its amplitude instead. A partial moves
+  only between its two neighbours, so the partials keep their order.
 - **Click a partial** to mask or unmask it. A masked partial keeps drawing as a hollow ring so it
   remains a click target.
 - **Blend A to B** — a slider that blends the edited spectral state from slot A toward slot B.

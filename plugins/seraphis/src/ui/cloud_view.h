@@ -225,8 +225,13 @@ private:
     /// renderForTest().
     void emit(VSTGUI::CDrawContext* context) const;
 
-    /// Emit one EditMessage through the controller, if there is one.
+    /// The EditMessage for the selected slot.
+    [[nodiscard]] UI::EditMessage message(std::uint8_t kind, std::uint16_t index, float a, float b) const;
+    /// Emit one immediate EditMessage (a click: the mask toggle) through the controller, if there is one.
     void send(std::uint8_t kind, std::uint16_t index, float a, float b) const;
+    /// Stream one drag value through the controller's gesture path (throttle, display mirror, FR-046 clause 3,
+    /// FR-048); the first value of a drag opens the gesture.
+    void streamDrag(std::uint8_t kind, std::uint16_t index, float a, float b);
 
     Controller* controller_ = nullptr;
 

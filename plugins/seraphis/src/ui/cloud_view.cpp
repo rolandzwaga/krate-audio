@@ -442,17 +442,36 @@ int CloudView::hitTestForTest(const VSTGUI::CPoint& p) const noexcept {
 // Gestures (FR-028)
 // ==============================================================================
 
-void CloudView::send(std::uint8_t kind, std::uint16_t index, float a, float b) const {
-    if (controller_ == nullptr) {
-        return;
-    }
+EditMessage CloudView::message(std::uint8_t kind, std::uint16_t index, float a, float b) const {
     EditMessage m{};
     m.kind = kind;
     m.slot = static_cast<std::uint8_t>(selectedSlot_);
     m.index = index;
     m.a = a;
     m.b = b;
-    controller_->sendEditMessage(m);
+    return m;
+}
+
+void CloudView::send(std::uint8_t kind, std::uint16_t index, float a, float b) const {
+    if (controller_ == nullptr) {
+        return;
+    }
+    controller_->sendEditMessage(message(kind, index, a, b));
+}
+
+// A drag is a gesture (FR-048): its values go through the controller's gesture path, which throttles them, flushes
+// the last one at mouse-up and applies each to the display mirror (FR-046 clause 3). The raw sendEditMessage skipped
+// the mirror, so in silence a dragged partial snapped back to its old ratio and a later Alt drag carried that stale
+// ratio back to the processor (user, 2026-11-29).
+void CloudView::streamDrag(std::uint8_t kind, std::uint16_t index, float a, float b) {
+    if (controller_ == nullptr) {
+        return;
+    }
+    if (!gestureEmitted_) {
+        controller_->beginEditGesture();
+    }
+    controller_->onEditGestureValue(message(kind, index, a, b));
+    gestureEmitted_ = true;
 }
 
 VSTGUI::CMouseEventResult CloudView::onMouseDown(VSTGUI::CPoint& where,
@@ -499,18 +518,17 @@ VSTGUI::CMouseEventResult CloudView::onMouseMoved(VSTGUI::CPoint& where,
             (controller_ != nullptr) ? controller_->slotMirror(selectedSlot_) : emptyState();
         if ((buttons.getModifierState() & VSTGUI::kAlt) != 0) {
             // Alt + vertical: amplitude moves, ratio is carried through unchanged.
-            send(1u, index, mirror.ratios[mirrorIndex], amplitudeFromY(where.y));
+            streamDrag(1u, index, mirror.ratios[mirrorIndex], amplitudeFromY(where.y));
         } else {
             // Plain vertical: ratio moves, amplitude is carried through unchanged.
             // referenceHz() is the UNDETUNED f0, never frequencyHz[i].
             const float newRatio = hzFromY(where.y) / referenceHz();
-            send(1u, index, newRatio, mirror.amplitudes[mirrorIndex]);
+            streamDrag(1u, index, newRatio, mirror.amplitudes[mirrorIndex]);
         }
     } else {
-        send(2u, index, positionFromX(where.x), 0.0f);
+        streamDrag(2u, index, positionFromX(where.x), 0.0f);
     }
 
-    gestureEmitted_ = true;
     invalid();
     return VSTGUI::kMouseEventHandled;
 }
@@ -531,6 +549,8 @@ VSTGUI::CMouseEventResult CloudView::onMouseUp(VSTGUI::CPoint& where,
         const std::uint64_t bit = 1ull << static_cast<unsigned>(dragIndex_);
         const bool masked = (currentFrame().maskBits & bit) != 0ull;
         send(3u, static_cast<std::uint16_t>(dragIndex_), masked ? 0.0f : 1.0f, 0.0f);
+    } else if (gestureEmitted_ && controller_ != nullptr) {
+        controller_->endEditGesture();  // the unconditional flush of the value the drag was released at
     }
 
     dragging_ = false;

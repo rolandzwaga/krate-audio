@@ -331,6 +331,13 @@ public:
     void onEditGestureValue(const UI::EditMessage& m);
     void endEditGesture();
 
+    /// An immediate (non-gesture) edit that the display mirror must also take: the Blend slider's kind 7, which
+    /// latches the pristine A the gesture's kind 4 values blend from. Applied to slotMirror_ and sent unthrottled.
+    void sendEditAndMirror(const UI::EditMessage& m) {
+        applyEditToMirror(m);
+        sendEditMessage(m);
+    }
+
     [[nodiscard]] bool editGestureActiveForTest() const noexcept {
         return editThrottle_.active;
     }

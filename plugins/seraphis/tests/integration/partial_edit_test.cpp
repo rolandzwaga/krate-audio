@@ -1376,7 +1376,9 @@ TEST_CASE("Seraphis_EditMode_AuthoringWorksWithoutANote", "[partial_edit][phase1
 
         ArmResult result;
         result.message = controller.lastSentEditMessageForTest();
-        REQUIRE(controller.editMessageSendCountForTest() == 1u);
+        // A drag is a throttled gesture (2026-11-29): its one value goes out at once, and the unconditional flush
+        // at mouse-up repeats it (the one duplicate FR-048 accepts). Both carry the same edit.
+        REQUIRE(controller.editMessageSendCountForTest() == 2u);
 
         // Through the SHIPPING wire, into a processor, and read back what was
         // actually STORED - the quantity SC-024 is written about.
