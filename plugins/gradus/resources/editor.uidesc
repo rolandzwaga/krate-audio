@@ -593,32 +593,14 @@
                   tooltip="Enable built-in audition synth"
                   transparent="true"/>
 
-            <view class="CTextLabel" origin="78, 2" size="28, 10"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Vol"/>
-            <view class="ArcKnob" origin="78, 3" size="28, 28"
-                  control-tag="AuditionVolume" default-value="0.7"
-                  arc-color="arp.bottombar.neutral" guide-color="knob-guide"
-                  popup-position="top"
-                  tooltip="Audition volume"/>
+            <view class="CTextLabel" origin="78, 12" size="22, 10" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="right" transparent="true" title="Vol"/>
+            <view class="ArcKnob" origin="102, 3" size="28, 28" control-tag="AuditionVolume" default-value="0.7" arc-color="arp.bottombar.neutral" guide-color="knob-guide" popup-position="top" tooltip="Audition volume"/>
 
-            <view class="CTextLabel" origin="116, 2" size="40, 10"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Wave"/>
-            <view class="COptionMenu" origin="116, 9" size="56, 18"
-                  control-tag="AuditionWaveform" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Audition waveform"/>
+            <view class="CTextLabel" origin="140, 12" size="30, 10" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="right" transparent="true" title="Wave"/>
+            <view class="COptionMenu" origin="172, 8" size="56, 18" control-tag="AuditionWaveform" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Audition waveform"/>
 
-            <view class="CTextLabel" origin="182, 2" size="36, 10"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Decay"/>
-            <view class="ArcKnob" origin="186, 3" size="28, 28"
-                  control-tag="AuditionDecay" default-value="0.5"
-                  arc-color="arp.bottombar.neutral" guide-color="knob-guide"
-                  popup-position="top"
-                  tooltip="Audition decay time"/>
+            <view class="CTextLabel" origin="238, 12" size="32, 10" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="right" transparent="true" title="Decay"/>
+            <view class="ArcKnob" origin="272, 3" size="28, 28" control-tag="AuditionDecay" default-value="0.5" arc-color="arp.bottombar.neutral" guide-color="knob-guide" popup-position="top" tooltip="Audition decay time"/>
 
             <!-- Manual update check -->
             <view custom-view-name="CheckForUpdatesButton" origin="764, 6" size="110, 22"/>

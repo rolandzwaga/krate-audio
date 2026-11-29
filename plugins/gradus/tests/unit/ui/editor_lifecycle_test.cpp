@@ -17,7 +17,14 @@
 #include <terminate_with_editor_open_probe.h>
 
 #include "controller/controller.h"
+#include "plugin_ids.h"
 
+#include "vstgui/lib/controls/ccontrol.h"
+#include "vstgui/lib/controls/ctextlabel.h"
+#include "vstgui/lib/cviewcontainer.h"
+
+#include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -175,4 +182,78 @@ TEST_CASE("Gradus: opening the preset browser after the controller terminates wi
             controller.openPresetBrowser();  // the Presets button's action
             CHECK(controller.getPresetManager() != nullptr);
         });
+}
+
+namespace {
+
+/// The container directly holding the control tagged @p tag under @p container, or nullptr.
+VSTGUI::CViewContainer* containerOfTag(VSTGUI::CViewContainer* container, std::int32_t tag) {
+    VSTGUI::CViewContainer* found = nullptr;
+    container->forEachChild([&](VSTGUI::CView* child) {
+        if (found != nullptr) return;
+        if (auto* control = dynamic_cast<VSTGUI::CControl*>(child);
+            control != nullptr && control->getTag() == tag && dynamic_cast<VSTGUI::CTextLabel*>(child) == nullptr) {
+            found = container;
+        } else if (auto* sub = child->asViewContainer()) {
+            found = containerOfTag(sub, tag);
+        }
+    });
+    return found;
+}
+
+}  // namespace
+
+// Regression (found in the zoom review images, specs/ui-zoom/plan.md section 10): the footer's "Vol", "Wave" and
+// "Decay" captions (y 2-12) were drawn over their knobs and menu (which started at y 3 and y 9), so the arcs cut
+// through the text. Ruled 2026-11-29: each caption sits to the LEFT of its control, on its centre line, and the
+// knobs and the menu keep their size.
+TEST_CASE("Gradus footer captions sit clear of their audition controls", "[gradus][ui]")
+{
+    Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    Krate::TestSupport::ensureVstguiInitialized();
+    {
+        const std::string uidesc = std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc";
+        auto* editor = new VSTGUI::VST3Editor(&controller, "editor", uidesc.c_str());
+        Steinberg::IPlugView* view = editor;
+        REQUIRE(view->attached(nullptr, Krate::TestSupport::nativePlatformType()) == Steinberg::kResultTrue);
+        REQUIRE(editor->getFrame() != nullptr);
+
+        struct Captioned {
+            const char* caption;
+            std::int32_t tag;
+        };
+        for (const Captioned item : {Captioned{"Vol", Gradus::kAuditionVolumeId},
+                                     Captioned{"Wave", Gradus::kAuditionWaveformId},
+                                     Captioned{"Decay", Gradus::kAuditionDecayId}}) {
+            CAPTURE(item.caption);
+            VSTGUI::CViewContainer* footer = containerOfTag(editor->getFrame(), item.tag);
+            REQUIRE(footer != nullptr);
+            const VSTGUI::CView* control = nullptr;
+            const VSTGUI::CView* caption = nullptr;
+            footer->forEachChild([&](VSTGUI::CView* child) {
+                if (auto* label = dynamic_cast<VSTGUI::CTextLabel*>(child)) {
+                    if (label->getText() == item.caption) caption = child;
+                } else if (auto* c = dynamic_cast<VSTGUI::CControl*>(child); c != nullptr && c->getTag() == item.tag) {
+                    control = child;
+                }
+            });
+            REQUIRE(control != nullptr);
+            REQUIRE(caption != nullptr);
+            const VSTGUI::CRect c = control->getViewSize();
+            const VSTGUI::CRect t = caption->getViewSize();
+            CAPTURE(t.left, t.top, t.right, t.bottom, c.left, c.top, c.right, c.bottom);
+            CHECK(t.right <= c.left);  // the caption sits left of its control, not on it
+            CHECK(std::abs(t.getCenter().y - c.getCenter().y) <= 1.0);  // on the control's centre line
+            CHECK(c.top >= 0.0);
+            CHECK(c.bottom <= footer->getViewSize().getHeight());  // and the control still fits the footer
+            if (item.tag != Gradus::kAuditionWaveformId) {
+                CHECK(c.getWidth() == 28.0);  // the knobs keep their size
+            }
+        }
+
+        view->removed();
+        view->release();
+    }
+    controller.terminate();
 }

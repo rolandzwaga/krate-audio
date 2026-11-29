@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Editor zoom** — A **Zoom** menu, the first control of the top row, sets the editor to 100, 125, 150, 175 or 200 %. Gradus remembers the size on this computer, so every new Gradus opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling.
 
+### Fixed
+
+- **The audition captions were drawn over their controls** — In the footer, "Vol", "Wave" and "Decay" sat on top of the volume knob, the waveform menu and the decay knob, so the knob arcs cut through the text. Each caption now sits to the left of its control, and the knobs and menu keep their size.
+
 ## [1.10.9] - 2026-11-25
 
 ### Fixed

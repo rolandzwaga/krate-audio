@@ -13,15 +13,24 @@
 // The caller then checks that the result serializes to exactly the XSLT output (specs/ui-zoom/plan.md step P.1).
 // `--from=<prefix>` starts every search at the (unique) tag starting with <prefix>, for an element that repeats
 // verbatim in several templates (Membrum's ModeToggleButton); the elements are then the first ones after it.
+// `--out-first=<prefix>` / `--out-last=<prefix>` find the run in the XSLT output by other prefixes, for a run whose
+// first or last element the stylesheet moved, so its opening tag no longer starts the same way (Gradus's footer).
 //
-// Usage: node specs/ui-zoom/xslt/splice-block.js [--from=<anchor prefix>] <original> <xslt-output> <out>
-//          '<first prefix>' ['<last prefix>']
+// Usage: node specs/ui-zoom/xslt/splice-block.js [--from=<anchor prefix>] [--out-first=<prefix>] [--out-last=<prefix>]
+//          <original> <xslt-output> <out> '<first prefix>' ['<last prefix>']
 const fs = require('fs');
 
 const args = process.argv.slice(2);
-const fromArg = args.find((a) => a.startsWith('--from='));
-const anchor = fromArg ? fromArg.slice('--from='.length) : null;
-const [original, transformed, out, first, last] = args.filter((a) => a !== fromArg);
+const option = (name) => {
+  const arg = args.find((a) => a.startsWith(`--${name}=`));
+  return arg ? arg.slice(name.length + 3) : null;
+};
+const anchor = option('from');
+const outFirst = option('out-first');
+const outLast = option('out-last');
+const [original, transformed, out, origFirst, origLast] = args.filter((a) => !a.startsWith('--'));
+let first = origFirst;
+let last = origLast;
 if (!first) {
   console.error(
     'usage: splice-block.js [--from=<anchor prefix>] <original> <xslt-output> <out> <first prefix> [<last prefix>]');
@@ -76,6 +85,8 @@ const orig = fs.readFileSync(original, 'utf8');
 const xslt = fs.readFileSync(transformed, 'utf8').replace(/\r\n/g, '\n');
 const eol = orig.includes('\r\n') ? '\r\n' : '\n';
 const o = block(orig, true);
+first = outFirst ?? origFirst;
+last = outLast ?? origLast;
 const x = block(xslt, false);
 const replacement = xslt.slice(x.begin, x.end).replace(/\n/g, eol);
 fs.writeFileSync(out, orig.slice(0, o.begin) + replacement + orig.slice(o.end));
