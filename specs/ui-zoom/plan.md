@@ -269,7 +269,7 @@ Every plugin phase follows these nine steps. Section 7 lists what is specific to
 
 | Step | Work | Verify |
 |---|---|---|
-| P.1 | **Design gate (user decides, R4).** Place the proposed control in the `.uidesc` (by XSLT, the repo convention for `.uidesc` changes), render the editor headlessly at 100 % and show the user the header crop. The user confirms or changes the control type and position. | User's answer recorded in section 7. |
+| P.1 | **Design gate (user decides, R4).** Read the header in the `.uidesc` (not only the screenshot: hidden views such as Innexus's Latency selector take space too), propose a control type and position; the user confirms or changes it. Then place it with an XSLT stylesheet `specs/ui-zoom/xslt/<plugin>-zoom.xsl`, applied to one element only: `npx xslt3` to a temp file, `node specs/ui-zoom/xslt/splice-block.js <uidesc> <xslt-out> <spliced> '<opening-tag prefix>'`, then prove the splice with `npx xslt3 -xsl:specs/ui-zoom/xslt/identity.xsl` on the spliced file and `cmp` against the XSLT output (a whole-file XSLT pass reformats hundreds of unrelated lines). | User's answer recorded in section 6; `cmp` identical. |
 | P.2 | **Failing test first.** Add `<Plugin>_EditorZoom` to the plugin's editor test file; it calls `exerciseEditorZoom`. | Red: no zoom control in the tree. |
 | P.3 | **Wire the controller.** (a) `createView`: `editor->enableZoom("<PluginName>")`. (b) `createCustomView`: `if (auto* z = Krate::Plugins::createZoomControlView(name, attributes, editor)) return z;` beside the `createSharedEditorView` call. (c) Replace every `frame->getViewSize()` with `Krate::Plugins::frameDesignRect(*frame)` (sites in section 7). | Builds with zero warnings. |
 | P.4 | **Zoom audit of the plugin's own views.** Review each site section 7 lists for the plugin, and grep its `src/` for `getViewSize()` on a frame, `getCurrentMouseLocation`, `COffscreenContext`, `requestResize` and `setEditorSizeConstrains`. A value that is compared with or added to child coordinates must be in design coordinates. | Each site noted as safe or fixed, with a test for each fix. |
@@ -305,7 +305,7 @@ coordinates and are confirmed or changed at each plugin's P.1 gate. "Reachable" 
 | Plugin | Editor | At 200 % | Proposal | Why |
 |---|---|---|---|---|
 | Gradus | 1100 x 816 | 2200 x 1632 | **Dropdown** labelled "Zoom", first control of the Pattern row at (8, 13) in that row, 56 x 18; every other control of the row moves right by 64 | **Ruled by the user 2026-11-29**: the UI is crowded, so a dropdown, left of Pattern, labelled like every control in the row. |
-| Innexus | 800 x 1035 | 1600 x 2070 | **Segments** in the header between Load and Gain, about (460, 10) | About 240 px free there. |
+| Innexus | 800 x 1035 | 1600 x 2070 | **Dropdown** labelled "Zoom" after the title, header (186, 15), 56 x 18; the title labels trimmed to 170 px | **Ruled by the user 2026-11-29.** The Load-to-Gain gap first proposed is taken by the Latency selector (Sidechain mode), so no segment button fits. |
 | Ruinae | 1400 x 800 | 2800 x 1600 | **Segments** in the header right of Save, about (640, y) | Free from Save to the settings gear. The settings drawer is not reachable at 200 %. |
 | Vorago | 1100 x 760 | 2200 x 1520 | **Dropdown** between PRESETS and Gain, about (216, y), 54 x 18 | Header is full; this gap is about 60 px. |
 | Disrumpo | 1000 x 830, resizable | 2000 x 1660 | **Dropdown** between "Check for Updates" and the version, about (535, y) | Dense header; about 70 px free there. |

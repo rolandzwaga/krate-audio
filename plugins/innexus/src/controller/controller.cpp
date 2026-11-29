@@ -24,6 +24,8 @@
 #include "ui/save_preset_dialog_view.h"
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
+#include "ui/editor_zoom.h"
+#include "ui/zoom_control_view.h"
 #include "display/shared_display_bridge.h"
 #include "display/display_bridge_log.h"
 
@@ -927,7 +929,10 @@ Steinberg::IPlugView* PLUGIN_API Controller::createView(Steinberg::FIDString nam
 {
     if (std::strcmp(name, Steinberg::Vst::ViewType::kEditor) == 0)
     {
-        return new Krate::Plugins::KrateVST3Editor(this, "Editor", "editor.uidesc");
+        auto* editor = new Krate::Plugins::KrateVST3Editor(this, "Editor", "editor.uidesc");
+        // Editor zoom, remembered per computer beside the update checker's state (specs/ui-zoom/plan.md 7.2).
+        editor->enableZoom(makeInnexusUpdateConfig().pluginName);
+        return editor;
     }
     return nullptr;
 }
@@ -939,7 +944,7 @@ VSTGUI::CView* Controller::createCustomView(
     VSTGUI::UTF8StringPtr name,
     const VSTGUI::UIAttributes& attributes,
     const VSTGUI::IUIDescription* /*description*/,
-    VSTGUI::VST3Editor* /*editor*/)
+    VSTGUI::VST3Editor* editor)
 {
     if (!name)
         return nullptr;
@@ -1026,6 +1031,10 @@ VSTGUI::CView* Controller::createCustomView(
     if (auto* shared = Krate::Plugins::createSharedEditorView(
             name, attributes, updateChecker_.get(), VERSION_STR, updateBannerView_))
         return shared;
+
+    // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h).
+    if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor))
+        return zoom;
     if (viewName == "PresetBrowserButton")
         return createPresetButton(viewRect, true);
     if (viewName == "SavePresetButton")
@@ -1099,7 +1108,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
     // Create preset browser and save dialog overlay views
     if (auto* frame = editor->getFrame())
     {
-        auto frameSize = frame->getViewSize();
+        // The editor area in unzoomed coordinates (the frame's own size is the zoomed window).
+        auto frameSize = Krate::Plugins::frameDesignRect(*frame);
 
         if (presetManager_) {
             if (!presetBrowserView_) {

@@ -58,7 +58,7 @@ const PLUGINS_DIR = path.join(REPO_ROOT, 'plugins');
 const SHARED_VIEWS = ['UpdateBanner', 'CheckForUpdatesButton', 'VersionLabel'];
 
 // Plugins that have finished their zoom phase (specs/ui-zoom/plan.md section 5). Add a plugin when its phase lands.
-const ZOOM_PLUGINS = ['gradus'];
+const ZOOM_PLUGINS = ['gradus', 'innexus'];
 const ZOOM_VIEWS = ['ZoomSegments', 'ZoomMenu'];
 
 // --self-test points lintPlugin at its generated fixture tree.
