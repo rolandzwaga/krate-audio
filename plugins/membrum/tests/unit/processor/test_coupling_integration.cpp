@@ -44,7 +44,6 @@ using Catch::Approx;
 // Helpers
 // =============================================================================
 
-static constexpr double kTestSampleRate = CouplingIntegrationFixture::kDefaultSampleRate;
 static constexpr int32 kTestBlockSize = CouplingIntegrationFixture::kDefaultBlockSize;
 
 // =============================================================================

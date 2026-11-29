@@ -129,7 +129,7 @@ public:
         if (sendToController != 0)
         {
             ++sent;
-            std::memcpy(&lastSent, storage.data(), sizeof(Membrum::MetersBlock));
+            std::memcpy(static_cast<void*>(&lastSent), storage.data(), sizeof(Membrum::MetersBlock));
         }
         return kResultTrue;
     }

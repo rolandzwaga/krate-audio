@@ -450,7 +450,10 @@ void VoicePool::processBlock(float* outL, float* outR,
     // -60 dBFS, so the voice length depended on the host block size and a
     // 1-16 sample host cut hits at their onset. The per-block peak below
     // only feeds voice stealing (currentLevel).
-    for (int slot = 0; slot < maxPolyphony_; ++slot)
+    // setMaxPolyphony clamps to kMaxVoices; the min states that bound for GCC's
+    // -Warray-bounds, which cannot see it through the meta_ indexing below.
+    const int activeSlots = std::min(maxPolyphony_, kMaxVoices);
+    for (int slot = 0; slot < activeSlots; ++slot)
     {
         if (mainVoice(slot).isActive())
         {

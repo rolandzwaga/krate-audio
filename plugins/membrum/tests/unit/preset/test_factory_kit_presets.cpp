@@ -166,9 +166,14 @@ TEST_CASE("Factory kit presets: every .vstpreset under resources/ parses as a "
         CHECK(perFolder[i] == 5);
     }
 
-    // Twenty distinct kits: no two component-state chunks are byte-identical.
-    std::sort(componentStates.begin(), componentStates.end());
-    CHECK(std::adjacent_find(componentStates.begin(), componentStates.end()) == componentStates.end());
+    // Twenty distinct kits: no two component-state chunks are byte-identical. Compared
+    // pairwise: std::sort on byte vectors trips GCC 13's -Wstringop-overread false positive.
+    for (std::size_t a = 0; a < componentStates.size(); ++a)
+        for (std::size_t b = a + 1; b < componentStates.size(); ++b)
+        {
+            INFO("component states " << a << " and " << b);
+            CHECK(componentStates[a] != componentStates[b]);
+        }
 }
 
 // ------------------------------------------------------------------------------

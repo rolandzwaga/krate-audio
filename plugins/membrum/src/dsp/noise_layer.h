@@ -348,7 +348,10 @@ private:
     {
         if (!oversampled_)
             return filter_.process(noise_.process());
-        std::array<float, 2> twoX{};
+        // The decimator runs at factor 2 (two samples used); the buffer is sized for
+        // kMaxFactor because downsample()'s factor-4 branch, which never runs here, reads 4
+        // (GCC -Warray-bounds).
+        std::array<float, Krate::DSP::PolyphaseHalfbandOversampler::kMaxFactor> twoX{};
         twoX[0] = filter_.process(noise_.process());
         twoX[1] = filter_.process(noise_.process());
         return decimator_.downsample(twoX.data());

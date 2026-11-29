@@ -830,7 +830,7 @@ TEST_CASE("Phase 8E: equally loud strikes glide equally, and glide scales with s
         const float mallet = tomGlideMedian(ExciterType::Mallet);
         INFO("Mallet glide " << mallet << " st");
         REQUIRE(mallet > 0.0f);
-        for (const auto [exciter, name] : {std::pair{ExciterType::Impulse, "Impulse"},
+        for (const auto& [exciter, name] : {std::pair{ExciterType::Impulse, "Impulse"},
                                            std::pair{ExciterType::NoiseBurst, "NoiseBurst"},
                                            std::pair{ExciterType::FMImpulse, "FMImpulse"},
                                            std::pair{ExciterType::Clap, "Clap"}})
@@ -842,7 +842,7 @@ TEST_CASE("Phase 8E: equally loud strikes glide equally, and glide scales with s
         }
         // Sustained drives: no single strike peak to normalise against.
         const float cap = 12.0f * std::log2(DrumVoice::kTensionPitchModMax);
-        for (const auto [exciter, name] : {std::pair{ExciterType::Friction, "Friction"},
+        for (const auto& [exciter, name] : {std::pair{ExciterType::Friction, "Friction"},
                                            std::pair{ExciterType::Feedback, "Feedback"}})
         {
             const float g = tomGlide(exciter);
@@ -856,7 +856,7 @@ TEST_CASE("Phase 8E: equally loud strikes glide equally, and glide scales with s
     {
         std::array<Membrum::PadConfig, Membrum::kNumPads> kit{};
         Membrum::DefaultKit::apply(kit);
-        for (const auto [pad, name] : {std::pair{0, "Kick"}, std::pair{5, "Low Floor Tom"},
+        for (const auto& [pad, name] : {std::pair{0, "Kick"}, std::pair{5, "Low Floor Tom"},
                                        std::pair{11, "Low-Mid Tom"}})
         {
             const Membrum::PadConfig cfg = kit[static_cast<std::size_t>(pad)];

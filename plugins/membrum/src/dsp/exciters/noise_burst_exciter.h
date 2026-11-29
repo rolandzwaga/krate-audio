@@ -179,8 +179,9 @@ struct NoiseBurstExciter
         }
         if (!oversampled_)
             return step();
-        // T4.39: two steps at twice the host rate, decimated.
-        std::array<float, 2> twoX{};
+        // T4.39: two steps at twice the host rate, decimated. Sized for the decimator's
+        // kMaxFactor: its factor-4 branch, which never runs here, reads 4 (GCC -Warray-bounds).
+        std::array<float, Krate::DSP::PolyphaseHalfbandOversampler::kMaxFactor> twoX{};
         twoX[0] = step();
         twoX[1] = step();
         return decimator_.downsample(twoX.data());

@@ -588,11 +588,14 @@ public:
             }
             else
             {
-                // T4.39: the oversampled chain of processSample().
-                std::array<float, 2> up{};
+                // T4.39: the oversampled chain of processSample(). The oversamplers run at
+                // factor 2 (two samples used); the buffers are sized for kMaxFactor because
+                // the factor-4 branch, which never runs here, touches 4 (GCC -Warray-bounds).
+                constexpr std::size_t kBuf = Krate::DSP::PolyphaseHalfbandOversampler::kMaxFactor;
+                std::array<float, kBuf> up{};
                 interpolator_.upsample(input, up.data());
-                std::array<float, 2> q{};
-                std::array<float, 2> b{};
+                std::array<float, kBuf> q{};
+                std::array<float, kBuf> b{};
                 for (std::size_t j = 0; j < 2; ++j)
                 {
                     const float x = driveFold_(up[j], driveAmount_, driveMakeup_, foldAmount_,
@@ -798,7 +801,8 @@ private:
                 filter_.setCutoff(modCutoff);
             }
         }
-        std::array<float, 2> up{};
+        // Sized for kMaxFactor: upsample()'s factor-4 branch, which never runs here, writes 4.
+        std::array<float, Krate::DSP::PolyphaseHalfbandOversampler::kMaxFactor> up{};
         oversampler_.upsample(bodyOutput, up.data());
         for (float& s : up)
         {

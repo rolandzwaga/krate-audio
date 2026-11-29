@@ -100,7 +100,7 @@ protected:
 // Variant that tags each note event with noteId = pitch (used by MPE / voice-id
 // tracking tests). addNoteOn/addNoteOff are non-virtual but call the virtual
 // noteIdFor(), so aliasing to this type yields pitch-tagged events.
-class EventListNoteIdEqPitch : public EventList {
+class EventListNoteIdEqPitch final : public EventList {
 protected:
     Steinberg::int32 noteIdFor(Steinberg::int16 pitch) const override {
         return pitch;

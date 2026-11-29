@@ -504,7 +504,7 @@ void primeWarm(ProcessorRig& rig, int key, int baseNote, const Ctx& c, double va
         // note-off, so a priming hit whose context sends none is released after
         // kPrimeNoteOffSamples (200 ms), or it would never fall silent.
         const int primeOff = c.noteOffAt >= 0 ? c.noteOffAt : kPrimeNoteOffSamples;
-        appendHit(prime, baseNote, Ctx{.noteOffAt = primeOff, .velocity = c.velocity}, 0);
+        appendHit(prime, baseNote, Ctx{.pad = {}, .glob = {}, .noteOffAt = primeOff, .velocity = c.velocity}, 0);
         const auto primed = render(rig, prime, cap, true);
         REQUIRE(primed.nonFinite == 0);
         INFO("priming hit " << h << " of " << keyName(key) << " = " << value << " on note " << baseNote
