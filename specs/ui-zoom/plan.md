@@ -311,7 +311,7 @@ coordinates and are confirmed or changed at each plugin's P.1 gate. "Reachable" 
 | Disrumpo | 1000 x 830, resizable | 2000 x 1660 | **Dropdown** between "Check for Updates" and the version, about (535, y) | Dense header; about 70 px free there. |
 | Membrum | 1280 x 800 | 2560 x 1600 | **Dropdown** in the empty top strip above the Macros panel, about (650, 4) | No header; the "Advanced" button sits beyond x = 900. |
 | Iterum | 940 x 608 | 1880 x 1216 | **Dropdown**; position open | The header is the logo plus ten mode tabs. Candidates: under the logo, or narrow the tab strip by about 56 px. The footer is off-screen at 175 % and 200 % on 1080p. |
-| Seraphis | 1000 x 700 | 2000 x 1400 | **Dropdown**; position open | The header has no 54 px gap; it needs a small re-pack (for example the three freeze toggles closer together). |
+| Seraphis | 1000 x 700 | 2000 x 1400 | **Dropdown** labelled "Zoom" right after the wordmark: label (118, 9, 28 x 14), menu (148, 7, 50 x 18). Re-pack: wordmark box 112 → 100, Gain slider 110 → 80, Voices menu 56 → 50, Limit 70 → 60, the three header freeze toggles 88/90/88 → 80; the controls between shift; version and PRESETS stay | **Ruled by the user 2026-11-29.** The header is packed edge to edge and every control carries a label. |
 | Profundum | 960 x 600 | 1920 x 1200 | Keep its **segments** (header and SETTINGS tab), now five cells in the same 168 px (R7); header control moved left to end at or before x = 900 (R9) | Already shipped and ratified; rulings R6-R9 made 2026-11-29. |
 
 ## 7. Plugin phases
@@ -449,7 +449,16 @@ accessibility-scaling.md` (D7), `MANUAL.md` (lines 64-73 and 505), `CHANGELOG.md
 | macOS and Linux differ | Not testable on the Windows box | `check-portability.js` per phase; the zoom path is plain VSTGUI with no platform code. Unverified on those systems until CI or a tester runs it. |
 | A zoomed editor larger than the screen | Small displays | R3 placement rule, enforced by the probe. |
 
-## 10. What is not in this plan
+## 10. Parked: found during the roll-out, not caused by zoom
+
+Picked up after the last plugin phase (user, 2026-11-29: "first we'll fix all the UI scaling").
+
+| Found | Plugin | Issue |
+|---|---|---|
+| Seraphis host test | Seraphis | In EDIT mode a partial only drags horizontally (stereo position); a vertical drag (frequency ratio, per `MANUAL.md` "Edit mode") does nothing, at 100 % too. `CloudView::onMouseMoved` does send the ratio edit (`plugins/seraphis/src/ui/cloud_view.cpp:496-508`), so the loss is further on. Start with a failing test. |
+| Gradus zoom review images | Gradus | In the audition footer the "Vol" and "Decay" labels overlap their knobs (already in the committed `hero.png` before zoom). |
+
+## 11. What is not in this plan
 
 - Free drag-to-resize of the fixed-size editors (`AspectRatioVST3Editor` exists in the SDK for that).
 - A screen-size-aware cap of the offered steps.

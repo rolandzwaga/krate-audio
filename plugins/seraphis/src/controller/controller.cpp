@@ -49,6 +49,8 @@
 // ruling is superseded; the controller now owns an UpdateChecker like Iterum.
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
+#include "ui/editor_zoom.h"
+#include "ui/zoom_control_view.h"
 #include "update/seraphis_update_config.h"
 
 namespace Seraphis {
@@ -442,7 +444,10 @@ tresult PLUGIN_API Controller::getParamStringByValue(
 
 IPlugView* PLUGIN_API Controller::createView(FIDString name) {
     if (FIDStringsEqual(name, Vst::ViewType::kEditor)) {
-        return new Krate::Plugins::KrateVST3Editor(this, "editor", "editor.uidesc");
+        auto* editor = new Krate::Plugins::KrateVST3Editor(this, "editor", "editor.uidesc");
+        // Editor zoom, remembered per computer beside the update checker's state (specs/ui-zoom/plan.md 7.4).
+        editor->enableZoom(makeSeraphisUpdateConfig().pluginName);
+        return editor;
     }
     return nullptr;
 }
@@ -454,7 +459,7 @@ IPlugView* PLUGIN_API Controller::createView(FIDString name) {
 VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name,
                                             const VSTGUI::UIAttributes& attributes,
                                             const VSTGUI::IUIDescription* /*description*/,
-                                            VSTGUI::VST3Editor* /*editor*/) {
+                                            VSTGUI::VST3Editor* editor) {
     if (name == nullptr) {
         return nullptr;
     }
@@ -487,6 +492,11 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name,
     if (auto* shared = Krate::Plugins::createSharedEditorView(name, attributes, updateChecker_.get(), VERSION_STR,
                                                               updateBannerView_)) {
         return shared;
+    }
+    // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h). It carries no session-tag,
+    // so SeraphisEditSubController leaves it alone.
+    if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor)) {
+        return zoom;
     }
     if (std::strcmp(name, "PresetButton") == 0) {
         return new Krate::Plugins::OutlineBrowserButton(viewRect, nullptr, -1, "PRESETS");
@@ -619,7 +629,7 @@ void Controller::togglePresetBrowser() {
     std::vector<std::string> tabLabels = makeSeraphisPresetTabLabels();
 
     presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-        frame->getViewSize(), presetManager_.get(), std::move(tabLabels));
+        Krate::Plugins::frameDesignRect(*frame), presetManager_.get(), std::move(tabLabels));
     frame->addView(presetBrowserView_);
     presetBrowserView_->open();
 }

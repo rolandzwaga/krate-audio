@@ -171,3 +171,44 @@ TEST_CASE("Seraphis_EditorScreenshots", "[.][screenshots][site]") {
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
     std::cout << kDrawerShots.size() + 6 << " shots written to " << dir.string() << '\n';
 }
+
+// Review images of the whole editor at 125 / 150 / 175 / 200 % (specs/ui-zoom/plan.md step P.6): a context scaled by
+// the step draws what the frame zoom draws. Hidden; written to <temp>/seraphis-zoom-shots (SERAPHIS_ZOOM_SHOTS_DIR),
+// never committed, nothing asserted on pixels.
+TEST_CASE("Seraphis_ZoomShots", "[.][zoom-shots]") {
+    REQUIRE(Shots::initPlatformForShots());
+    const std::filesystem::path dir = Shots::shotsDir("SERAPHIS_ZOOM_SHOTS_DIR", "seraphis-zoom-shots");
+    const SeraphisTest::PresetFile preset = SeraphisTest::parseVstPreset(SeraphisTest::factoryPresetRoot() / kPresetPath);
+    REQUIRE_FALSE(preset.comp.empty());
+    Seraphis::CloudFrame frame = liveFrame(preset.comp);
+
+    auto controller = Steinberg::owned(new Seraphis::Controller());
+    REQUIRE(controller->initialize(nullptr) == Steinberg::kResultOk);
+    REQUIRE(controller->setComponentState(streamOf(preset.comp)) == Steinberg::kResultOk);
+    deliver(*controller, frame);
+    {
+        Krate::TestSupport::ensureVstguiInitialized();
+        const std::string uidesc = std::string(SERAPHIS_RESOURCES_DIR) + "/editor.uidesc";
+        auto* editor = new VSTGUI::VST3Editor(controller.get(), "editor", uidesc.c_str());
+        Steinberg::IPlugView* view = editor;
+        REQUIRE(view->attached(nullptr, Krate::TestSupport::nativePlatformType()) == Steinberg::kResultTrue);
+        VSTGUI::CFrame* cframe = editor->getFrame();
+        REQUIRE(cframe != nullptr);
+        VSTGUI::CViewContainer* root = cframe->getView(0) != nullptr ? cframe->getView(0)->asViewContainer() : nullptr;
+        REQUIRE(root != nullptr);
+        if (!root->isAttached()) {
+            root->attached(cframe);
+        }
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+        Seraphis::UI::DrawerContainer* drawer = controller->drawer();
+        REQUIRE(drawer != nullptr);
+        drawer->setOpen(false);
+
+        CHECK(Shots::writeZoomShots(root, dir) == 4);
+
+        view->removed();
+        view->release();
+    }
+    REQUIRE(controller->terminate() == Steinberg::kResultOk);
+    std::cout << "zoom shots written to " << dir.string() << '\n';
+}

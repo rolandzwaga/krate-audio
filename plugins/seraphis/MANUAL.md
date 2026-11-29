@@ -51,8 +51,8 @@ their own sections below.
 
 ![The Seraphis editor](images/hero.png)
 
-The editor is a fixed 1000 × 700 window built *organism-first*: the entire window is a live view of
-the sound, and the controls orbit it.
+The editor is a fixed 1000 × 700 window, shown at 100 to 200 % (the **Zoom** menu in the header), built
+*organism-first*: the entire window is a live view of the sound, and the controls orbit it.
 
 - **The constellation** — the whole central area is the **cloud view**: one point per partial of the
   loudest sounding voice, drawn live at 30 Hz. Horizontal position is the partial's stereo
@@ -61,8 +61,8 @@ the sound, and the controls orbit it.
 - **Five macro rings** — large ring knobs anchored in the corners and bottom-centre:
   Dream (top-left), Bloom (top-right), Gravity (bottom-left), Dissolve (bottom-right),
   Entropy (bottom-centre).
-- **The header bar** — master gain, polyphony, soft-limit toggle, seed selector, three freeze
-  switches (Atmosphere, Aether, Spectral), and the preset browser button.
+- **The header bar** — editor zoom, master gain, polyphony, soft-limit toggle, seed selector, three
+  freeze switches (Atmosphere, Aether, Spectral), and the preset browser button.
 - **The drawer** — a pull-up panel along the bottom edge holding every deep parameter across seven
   tabs: **Cloud, Morph, Body, Atmos, Aether, FX, Life/Env**. Click the **DEEP** handle (chevron) to
   open or close it. Every parameter stays automatable from the host whether or not the drawer is
@@ -184,6 +184,7 @@ up toward **stone**.
 
 | Control | Range | Default | Notes |
 |---|---|---|---|
+| **Zoom** | 100 – 200 % | 100 % | Editor size: 100, 125, 150, 175 or 200 %. Seraphis remembers it on this computer, so the next Seraphis you open uses the same size; it is not saved with the project or presets. At 200 % the editor is 2000 × 1400 pixels, larger than a 1080p screen; the Zoom menu stays at the top left, so you can always switch back |
 | **Gain** | 0 – 200 % (−80 dB … +6 dB) | unity (centre) | Overall output level of the whole instrument |
 | **Voices** | 1 – 16 | 8 | Maximum simultaneous voices |
 | **Limit** | on/off | on | Tape-style output saturation. **The true-peak limiter always stays on** — this toggle only adds or removes the tape colouration in front of it |

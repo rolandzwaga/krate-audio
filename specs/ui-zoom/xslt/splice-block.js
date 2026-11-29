@@ -1,33 +1,48 @@
 #!/usr/bin/env node
-// splice-block.js - apply an XSLT result to ONE element of a .uidesc without reformatting the rest of the file.
+// splice-block.js - apply an XSLT result to ONE element, or to one run of sibling elements, of a .uidesc without
+// reformatting the rest of the file.
 //
 // An XSLT pass serializes every tag on one line, so running a stylesheet over a whole editor.uidesc rewrites hundreds
-// of unrelated multi-line tags. This copies the changed element (found by the opening-tag prefix `start`) from the
-// XSLT output into the original file, keeping every other byte and the original line endings. The caller then checks
-// that the result serializes to exactly the XSLT output (see specs/ui-zoom/plan.md, section 5 step P.3).
+// of unrelated multi-line tags. This copies the changed part from the XSLT output into the original file, keeping
+// every other byte and the original line endings:
+//   - one element: the element whose opening tag starts with <first prefix>;
+//   - a run: from the element starting with <first prefix> to the end of the element starting with <last prefix>
+//     (for a header made of loose root children, as in Seraphis).
+// The caller then checks that the result serializes to exactly the XSLT output (specs/ui-zoom/plan.md step P.1).
 //
-// Usage: node specs/ui-zoom/xslt/splice-block.js <original> <xslt-output> <out> '<opening-tag prefix>'
+// Usage: node specs/ui-zoom/xslt/splice-block.js <original> <xslt-output> <out> '<first prefix>' ['<last prefix>']
 const fs = require('fs');
 
-const [original, transformed, out, start] = process.argv.slice(2);
-if (!start) {
-  console.error('usage: splice-block.js <original> <xslt-output> <out> <opening-tag prefix>');
+const [original, transformed, out, first, last] = process.argv.slice(2);
+if (!first) {
+  console.error('usage: splice-block.js <original> <xslt-output> <out> <first prefix> [<last prefix>]');
   process.exit(2);
 }
 
-/// [begin, end) of the element whose opening tag starts with `start`, matched against nested <view> / </view>.
-function block(text) {
-  const begin = text.indexOf(start);
-  if (begin < 0 || text.indexOf(start, begin + 1) >= 0) throw new Error(`"${start}" not found exactly once`);
+function findOnce(text, prefix) {
+  const at = text.indexOf(prefix);
+  if (at < 0 || text.indexOf(prefix, at + 1) >= 0) throw new Error(`"${prefix}" not found exactly once`);
+  return at;
+}
+
+/// The end of the element whose opening tag starts at `begin`, matched against nested <view> / </view>.
+function elementEnd(text, begin) {
   const tag = /<view\b[^>]*?(\/?)>|<\/view>/g;
   tag.lastIndex = begin;
   let depth = 0;
   for (let m = tag.exec(text); m; m = tag.exec(text)) {
     if (m[0] === '</view>') depth--;
     else if (m[1] !== '/') depth++;
-    if (depth === 0) return { begin, end: m.index + m[0].length };
+    if (depth === 0) return m.index + m[0].length;
   }
-  throw new Error(`end of "${start}" not found`);
+  throw new Error('element end not found');
+}
+
+function block(text) {
+  const begin = findOnce(text, first);
+  const lastBegin = last ? findOnce(text, last) : begin;
+  if (lastBegin < begin) throw new Error('the last element comes before the first');
+  return { begin, end: elementEnd(text, lastBegin) };
 }
 
 const orig = fs.readFileSync(original, 'utf8');
