@@ -468,6 +468,11 @@ accessibility-scaling.md` (D7), `MANUAL.md` (lines 64-73 and 505), `CHANGELOG.md
    plugin ships.
 3. `specs/_architecture_/` shared-UI reference: add the three new shared files.
 
+**Done 2026-11-29.** The lint's `ZOOM_PLUGINS` list is gone: rules 5-7 apply to every plugin directory (self-test: 12
+cases, "a plugin without zoom fails every zoom rule" replaces the unlisted-plugin cases). Root `CLAUDE.md` names the
+zoom in the editor baseline; `specs/_architecture_/plugin-architecture.md` has an "Editor Zoom" section (the shared
+files, the probe, the `frameDesignRect` / `frameWindowSize` rule).
+
 ## 9. Risks
 
 | Risk | Where it shows | Handling |
@@ -488,6 +493,22 @@ Picked up after the last plugin phase (user, 2026-11-29: "first we'll fix all th
 |---|---|---|
 | Seraphis host test | Seraphis | In EDIT mode a partial only drags horizontally (stereo position); a vertical drag (frequency ratio, per `MANUAL.md` "Edit mode") does nothing, at 100 % too. `CloudView::onMouseMoved` does send the ratio edit (`plugins/seraphis/src/ui/cloud_view.cpp:496-508`), so the loss is further on. Start with a failing test. |
 | Gradus zoom review images | Gradus | In the audition footer the "Vol" and "Decay" labels overlap their knobs (already in the committed `hero.png` before zoom). |
+
+**Both fixed 2026-11-29.**
+- Seraphis: the cause was not the processor. `CloudView` sent its drag values through the raw `sendEditMessage`,
+  which never touches the controller's display mirror; only the gesture path (`beginEditGesture` /
+  `onEditGestureValue` / `endEditGesture`, FR-046 clause 3, FR-048) does, and nothing called it. In silence the
+  view draws the slot from that mirror, so a dragged partial snapped back, and a later Alt drag carried the stale
+  ratio to the processor and undid the edit. The drag now runs through the gesture path. Red first:
+  `Seraphis_CloudView_VerticalDragKeepsThePartialWhereItWasDropped` (mirror 4.0 after a drop at 4.47). A partial
+  still moves only between its neighbours (`setPartial`'s monotone window, by design); the manual now says so.
+  The Blend and Tilt sliders (`edit_sub_controller.cpp`) bypassed the gesture path the same way; fixed too on the
+  user's go-ahead: their begin / value / end now run through it, and Blend's kind 7 goes through the new
+  `Controller::sendEditAndMirror` so the mirror latches the same pristine A. Red first:
+  `Seraphis_EditSliders_MoveTheDisplayedSlot` (mirror tilt 0 after +6 dB/oct; slot unchanged after a full blend).
+- Gradus: captions moved left of their controls (ruled), knobs and menu keep their size
+  (`specs/ui-zoom/xslt/gradus-footer.xsl`; `splice-block.js` gained `--out-first` / `--out-last`). Red first:
+  "Gradus footer captions sit clear of their audition controls".
 
 ## 11. What is not in this plan
 

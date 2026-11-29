@@ -145,6 +145,13 @@ each was found months later by someone looking.
   `VersionLabel`; never a hand-filled tag-9999 text label.
 - The editor lifecycle test calls `Krate::TestSupport::openEditorAndCountSharedViews`
   (`tests/test_helpers/shared_editor_views_probe.h`).
+- **And the editor zoom** (100-200 %, remembered per computer, never a parameter; `specs/ui-zoom/plan.md`):
+  `createView` calls `editor->enableZoom(make<Plugin>UpdateConfig().pluginName)` on the `KrateVST3Editor`;
+  `createCustomView` calls `Krate::Plugins::createZoomControlView(name, attributes, editor)`; `editor.uidesc` places a
+  `ZoomSegments` or `ZoomMenu` view (no tag, no `segment-names`) inside the top-left 900 x 450, which stays on screen at
+  200 %. Anything sized from the frame uses `frameDesignRect(*frame)` (a resize request: `frameWindowSize`), never
+  `frame->getViewSize()`, the zoomed window. The editor test calls `Krate::TestSupport::exerciseEditorZoom`
+  (`tests/test_helpers/editor_zoom_probe.h`).
 - Gated in CI by `tools/lint-plugin-editor-baseline.js`, which walks every `plugins/` directory.
 
 ### krateaudio.com Is Generated and Linted, Never Hand-Assembled

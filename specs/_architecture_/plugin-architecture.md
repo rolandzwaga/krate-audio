@@ -626,7 +626,8 @@ class OscillatorTypeSelector : public VSTGUI::CControl,
 - Popup overlay: 260x94px, 5x2 grid of 48x40px cells with waveform icons and labels
 - 10 programmatic waveform icons (no bitmaps) via CGraphicsPath
 - Identity color support: OSC A = blue rgb(100,180,255), OSC B = orange rgb(255,140,100)
-- Smart popup positioning with 4-corner fallback (below-left, below-right, above-left, above-right)
+- Smart popup positioning with 4-corner fallback (below-left, below-right, above-left, above-right), from the control's
+  own rectangle, fitted to the editor's design area (`frameDesignRect`) at any zoom (2026-11-29)
 - Click cell to select, click outside or press Escape to dismiss
 - Scroll wheel auditioning: cycle through types without opening popup, wraps 0-9
 - Keyboard navigation: Enter/Space to open, arrow keys to navigate grid, Enter/Space to confirm
@@ -648,6 +649,41 @@ class OscillatorTypeSelector : public VSTGUI::CControl,
 **When to use:** When you need a type selector with visual waveform icons and rapid auditioning (scroll wheel) support. Reusable for any plugin that needs oscillator type selection with visual feedback.
 
 **Consumers:** Ruinae OSC A/B type selectors (Spec 050). Control testbench demo instances.
+
+### Editor Zoom (specs/ui-zoom)
+**Paths:** [editor_zoom.h](../../plugins/shared/src/ui/editor_zoom.h) + [editor_zoom_store.cpp](../../plugins/shared/src/ui/editor_zoom_store.cpp),
+[krate_vst3_editor.h](../../plugins/shared/src/ui/krate_vst3_editor.h), [zoom_control_view.h](../../plugins/shared/src/ui/zoom_control_view.h);
+test probe [editor_zoom_probe.h](../../tests/test_helpers/editor_zoom_probe.h) | **Since:** 2026-11-29 (every plugin)
+
+Five editor zoom steps (100, 125, 150, 175, 200 %), remembered per plugin per computer in
+`getAppSettingsDirectory(pluginName)/ui_state.json` as `{"zoom_percent": 150}`; never a parameter, never in the state.
+
+```cpp
+// editor_zoom.h
+inline constexpr std::array<double, 5> kEditorZoomSteps;
+int nearestEditorZoomStep(double factor);
+CRect frameDesignRect(const CFrame&);                  // the frame in design (unzoomed) coordinates
+CPoint frameWindowSize(const CFrame&, CPoint design);  // a design size in window pixels (requestResize)
+int  loadEditorZoomStep(const std::string& pluginName);
+void saveEditorZoomStep(const std::string& pluginName, int step);
+
+// krate_vst3_editor.h (KrateVST3Editor : VST3Editor)
+void enableZoom(std::string pluginName);  // createView, before open: applies the stored step
+void setZoomStep(int step);               // reverts if the host refuses the resize; stores; refreshes the controls
+
+// zoom_control_view.h
+CView* createZoomControlView(name, attributes, VST3Editor*);  // "ZoomSegments" | "ZoomMenu", else nullptr
+```
+
+**Rules:** a zoomed `CFrame` carries a scale transform, so `frame->getViewSize()` is the zoomed window while children
+use design coordinates. Size an overlay or a popup bound with `frameDesignRect`; ask the host for a size with
+`frameWindowSize`. The controls are untagged (`ZoomSegmentButton`, `ZoomOptionMenu`), placed in the top-left 900 x 450,
+and styled per plugin through the uidesc `class` attributes. The shared code never sets `setAllowedZoomFactors` (it
+adds a "UI Zoom" item to every right-click); only Profundum does (ruling R8), and its `onZoomChanged` forwards a pick to
+`setZoomStep`. Gated by `tools/lint-plugin-editor-baseline.js` (rules 5-7) and per plugin by
+`Krate::TestSupport::exerciseEditorZoom`.
+
+**Consumers:** all nine plugins. Plan, rulings and per-plugin placements: `specs/ui-zoom/plan.md`.
 
 ### Factory Preset Generator
 
