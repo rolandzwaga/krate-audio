@@ -365,6 +365,8 @@
       </view>
       <view class="CViewContainer" origin="640, 0" size="400, 800" background-color="bg-primary" background-color-draw-style="filled" transparent="false" mouse-enabled="true">
         <view class="UIViewSwitchContainer" origin="0, 0" size="400, 800" background-color="bg-primary" background-color-draw-style="filled" template-names="SelectedPadSimple,SelectedPadAdvanced" template-switch-control="UiMode" animation-style="fade" animation-time="120" transparent="false" mouse-enabled="true"/>
+        <!-- Editor zoom (specs/ui-zoom): over the selected-pad panel's top strip, left of its mode toggle -->
+        <view class="CSegmentButton" custom-view-name="ZoomSegments" origin="8, 4" size="240, 20" font="label-font" text-color="text-secondary" text-color-highlighted="accent" frame-color="accent" frame-width="1" round-radius="3" transparent="true" tooltip="Editor zoom: 100 to 200 %. Remembered on this computer, not saved with the project."/>
       </view>
       <view class="CViewContainer" origin="1040, 0" size="240, 800" background-color="bg-panel" background-color-draw-style="filled" transparent="false" mouse-enabled="true">
         <!-- Hidden CControl proxy so UIViewSwitchContainer's template-switch-control

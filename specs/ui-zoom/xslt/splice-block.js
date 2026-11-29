@@ -11,19 +11,37 @@
 //   - an insertion: when <last prefix> names an element the XSLT added, the original has none, so the original's
 //     part is just the first element and the run from the XSLT output replaces it (Ruinae: Save, then the zoom).
 // The caller then checks that the result serializes to exactly the XSLT output (specs/ui-zoom/plan.md step P.1).
+// `--from=<prefix>` starts every search at the (unique) tag starting with <prefix>, for an element that repeats
+// verbatim in several templates (Membrum's ModeToggleButton); the elements are then the first ones after it.
 //
-// Usage: node specs/ui-zoom/xslt/splice-block.js <original> <xslt-output> <out> '<first prefix>' ['<last prefix>']
+// Usage: node specs/ui-zoom/xslt/splice-block.js [--from=<anchor prefix>] <original> <xslt-output> <out>
+//          '<first prefix>' ['<last prefix>']
 const fs = require('fs');
 
-const [original, transformed, out, first, last] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const fromArg = args.find((a) => a.startsWith('--from='));
+const anchor = fromArg ? fromArg.slice('--from='.length) : null;
+const [original, transformed, out, first, last] = args.filter((a) => a !== fromArg);
 if (!first) {
-  console.error('usage: splice-block.js <original> <xslt-output> <out> <first prefix> [<last prefix>]');
+  console.error(
+    'usage: splice-block.js [--from=<anchor prefix>] <original> <xslt-output> <out> <first prefix> [<last prefix>]');
   process.exit(2);
 }
 
-function findOnce(text, prefix) {
-  const at = text.indexOf(prefix);
-  if (at < 0 || text.indexOf(prefix, at + 1) >= 0) throw new Error(`"${prefix}" not found exactly once`);
+/// Where the searches start: 0, or the anchor tag, which must occur exactly once.
+function searchStart(text) {
+  if (!anchor) return 0;
+  const at = text.indexOf(anchor);
+  if (at < 0 || text.indexOf(anchor, at + 1) >= 0) throw new Error(`anchor "${anchor}" not found exactly once`);
+  return at;
+}
+
+/// The prefix's position: the only one in the file, or (with an anchor) the first one after the anchor.
+function findOnce(text, prefix, start) {
+  const at = text.indexOf(prefix, start);
+  if (at < 0 || (!anchor && text.indexOf(prefix, at + 1) >= 0)) {
+    throw new Error(`"${prefix}" not found exactly once`);
+  }
   return at;
 }
 
@@ -41,8 +59,15 @@ function elementEnd(text, begin) {
 }
 
 function block(text, lastMayBeMissing) {
-  const begin = findOnce(text, first);
-  const lastBegin = !last || (lastMayBeMissing && !text.includes(last)) ? begin : findOnce(text, last);
+  const start = searchStart(text);
+  const begin = findOnce(text, first, start);
+  // With an anchor, the last element belongs to this run only when it follows the first one directly: the
+  // element after the first (whitespace and comments skipped) must be it.
+  const next = /<view\b/g;
+  next.lastIndex = elementEnd(text, begin);
+  const following = next.exec(text);
+  const lastHere = last && (anchor ? following !== null && text.startsWith(last, following.index) : text.includes(last));
+  const lastBegin = !last || (lastMayBeMissing && !lastHere) ? begin : findOnce(text, last, begin);
   if (lastBegin < begin) throw new Error('the last element comes before the first');
   return { begin, end: elementEnd(text, lastBegin) };
 }

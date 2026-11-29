@@ -1008,6 +1008,12 @@
       "detail": "FieldsetContainer Meter at 4,532,232,98 / CTextLabel PresetStatus at 8,610,224,14",
       "count": 1,
       "reason": "Decorative FieldsetContainer frame drawn behind the controls of its group; the frame is transparent and draws only its outline and title (MB-195)."
+    },
+    {
+      "template": "EditorDefault",
+      "detail": "UIViewSwitchContainer at 0,0,400,800 / CSegmentButton ZoomSegments at 8,4,240,20",
+      "count": 1,
+      "reason": "The editor zoom control (specs/ui-zoom/plan.md 7.7) sits over the empty top strip of both selected-pad templates, left of their mode toggle; it is drawn after the switch container, so it stays on top and takes its own clicks."
     }
   ]
 }
