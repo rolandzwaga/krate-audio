@@ -418,6 +418,15 @@ jobs:
     if: ${{ !inputs.sanitize && !inputs.long-tests }}  # the sanitizer and long-tests lanes are Linux only
     outputs:
       has-tests: ${{ steps.manifest.outputs.has_tests }}
+    # ccache for MSVC (see "Configure CMake"). The full Windows target set fills ~1 GB, so the 500M the Linux and
+    # macOS jobs use would evict half of it. The PCH sloppiness lets a /Yu compile hit on the .pch each fresh build/
+    # writes (the ccache manual's PCH settings, plus the include-file times the new .pch fails otherwise).
+    env:
+      CCACHE_MAXSIZE: 2G
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+      CCACHE_VERSION: 4.14.3
+      CCACHE_SHA256: c845c3d65be81954c75659145a522a793a27586bf940c5dcfe18af33fa1a67dd
 
     steps:
       - name: Checkout
@@ -426,28 +435,59 @@ jobs:
           submodules: recursive
 
       # Cache CMake FetchContent downloads
-      # Key includes repo name to prevent cache pollution after repo rename
+      # Key includes repo name to prevent cache pollution after repo rename. The generator is in the key: FetchContent
+      # sub-builds configured by another generator make CMake fail.
       - name: Cache FetchContent
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/_deps
-          key: fetchcontent-${{ github.repository }}-${{ runner.os }}-vs-${{ hashFiles('CMakeLists.txt', 'dsp/CMakeLists.txt', 'plugins/shared/CMakeLists.txt', 'plugins/iterum/CMakeLists.txt', 'plugins/disrumpo/CMakeLists.txt', 'plugins/ruinae/CMakeLists.txt', 'plugins/innexus/CMakeLists.txt', 'plugins/gradus/CMakeLists.txt', 'plugins/membrum/CMakeLists.txt', 'plugins/seraphis/CMakeLists.txt', 'plugins/vorago/CMakeLists.txt', 'plugins/profundum/CMakeLists.txt', 'tests/CMakeLists.txt') }}
+          key: fetchcontent-${{ github.repository }}-${{ runner.os }}-ninja-${{ hashFiles('CMakeLists.txt', 'dsp/CMakeLists.txt', 'plugins/shared/CMakeLists.txt', 'plugins/iterum/CMakeLists.txt', 'plugins/disrumpo/CMakeLists.txt', 'plugins/ruinae/CMakeLists.txt', 'plugins/innexus/CMakeLists.txt', 'plugins/gradus/CMakeLists.txt', 'plugins/membrum/CMakeLists.txt', 'plugins/seraphis/CMakeLists.txt', 'plugins/vorago/CMakeLists.txt', 'plugins/profundum/CMakeLists.txt', 'tests/CMakeLists.txt') }}
           restore-keys: |
-            fetchcontent-${{ github.repository }}-${{ runner.os }}-vs-
+            fetchcontent-${{ github.repository }}-${{ runner.os }}-ninja-
 
-      # Note: sccache/ccache with Ninja causes PDB conflicts with VSTGUI's /Zi flag
-      # Visual Studio generator handles PDB files correctly via mspdbsrv.exe
-      # VS 2022 generator matches the windows-2022 runner pinned above (see note).
-      # KRATE_TEST_PCH: Catch2 + STL precompiled per test executable
-      # (cmake/KrateTestPch.cmake). The test TUs are 70 % of this build and
-      # nothing can be cached between runs here; measured on dsp_systems_tests
-      # at four compile processes: 115 s without, 87 s with.
+      # Ninja needs the MSVC developer environment (without it CMake finds MinGW).
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+
+      # ccache from its release zip, pinned and hash-checked (Chocolatey's is unpinned and ccache-action calls its
+      # Windows support experimental). 4.13+ supports MSVC officially, 4.10+ its /Yc and /Yu precompiled headers.
+      - name: Install ccache
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\ccache.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/ccache-$env:CCACHE_VERSION-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:CCACHE_SHA256) { throw "ccache $env:CCACHE_VERSION zip: SHA-256 mismatch" }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          $exe = "$env:RUNNER_TEMP\ccache-$env:CCACHE_VERSION-windows-x86_64\ccache.exe" -replace '\\', '/'
+          "CCACHE_EXE=$exe" >> $env:GITHUB_ENV
+          "CCACHE_DIR=$env:RUNNER_TEMP\ccache" >> $env:GITHUB_ENV
+
+      # Every run starts from main's newest cache; only main saves one (after the build, below). The repo's Actions
+      # cache is past its 10 GB limit already (Linux and macOS save a copy per run), so a ~1 GB copy per PR run
+      # would evict main's.
+      - name: Restore ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-windows-msvc-${{ github.run_id }}
+          restore-keys: |
+            ccache-windows-msvc-
+
+      # Ninja + ccache (measured by .github/workflows/windows-cache-probe.yml, 2026-11-29: the VS generator built the
+      # full target set in 39.8 min; ccache 31.8 cold, 24.0 for #319 on its parent's cache, 2.3 for an identical
+      # rebuild). The VS generator cannot use a compiler launcher. /Zi cannot be cached, so a launcher build turns it
+      # into /Z7 everywhere (root CMakeLists.txt, cmake/msvc-launcher/), and Ninja's repeated flags are folded so cl
+      # prints no D9025 (root CMakeLists.txt, "one value per flag"). VS 2022's MSVC matches the pinned runner.
+      # KRATE_TEST_PCH: Catch2 + STL precompiled per test executable (cmake/KrateTestPch.cmake); measured on
+      # dsp_systems_tests at four compile processes: 115 s without, 87 s with. ccache caches those compiles too.
       - name: Configure CMake
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DKRATE_TEST_PCH=ON
+        shell: pwsh
+        run: |
+          & $env:CCACHE_EXE --zero-stats
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} -DKRATE_TEST_PCH=ON "-DCMAKE_C_COMPILER_LAUNCHER=$env:CCACHE_EXE" "-DCMAKE_CXX_COMPILER_LAUNCHER=$env:CCACHE_EXE"
 
-      # Build all changed targets in a single cmake invocation.
-      # MSBuild's --parallel flag builds independent targets concurrently,
-      # avoiding the overhead of re-parsing the solution file per invocation.
+      # Build all changed targets in a single cmake invocation: Ninja schedules every compile of every
+      # selected target in one pool.
       - name: Build All Targets
         shell: bash
         run: |
@@ -496,6 +536,20 @@ jobs:
           else
             echo "No targets to build"
           fi
+
+      # Hits, misses and the reasons a compile was not cached, for this run only (zeroed at configure).
+      - name: ccache statistics
+        if: always()
+        shell: pwsh
+        run: '& $env:CCACHE_EXE --show-stats --verbose'
+
+      # Saved after a failed build too: every entry in it is a finished compile.
+      - name: Save ccache
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-windows-msvc-${{ github.run_id }}
 
       # Zero compiler warnings (CLAUDE.md "Compiler Warnings"): nothing builds with /WX, so the build log is checked.
       - name: Compiler warning check

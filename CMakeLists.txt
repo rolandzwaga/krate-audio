@@ -101,6 +101,24 @@ if(MSVC AND (CMAKE_CXX_COMPILER_LAUNCHER OR CMAKE_C_COMPILER_LAUNCHER))
     string(REPLACE "/Zi" "/Z7" CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
     string(REPLACE "/Zi" "/Z7" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
     string(REPLACE "/Zi" "/Z7" CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS_RELWITHDEBINFO}")
+    # VSTGUI appends /Zi to CMAKE_CXX_FLAGS in its own directory (vstgui_init.cmake), which no target option can take
+    # back: a module of the same name, found first, includes it and swaps the flag (cmake/msvc-launcher/).
+    list(PREPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake/msvc-launcher")
+endif()
+
+# ==============================================================================
+# MSVC with a single-config generator (Ninja): one value per flag
+# ==============================================================================
+# Visual Studio folds a repeated flag into one MSBuild setting; Ninja hands cl.exe every copy, and cl prints
+# "Command line warning D9025 : overriding 'X' with 'Y'" per compile, which check-build-warnings.js fails on. The
+# effective flag (the last one) stays what it was:
+#   - CMake's default /EHsc vs the SDK's Release /EHa (SMTG_PlatformToolset.cmake): /EHsc moves to the configurations
+#     the SDK leaves alone, so Release keeps the SDK's /EHa by itself;
+#   - the SDK's /W3 vs a target's own /W4, and the SDK's Release /Zi on plugin targets vs the /Z7 a compiler launcher
+#     needs: krate_msvc_drop_overridden_flags() at the end of this file takes the overridden copy out of each target.
+if(MSVC AND NOT CMAKE_GENERATOR MATCHES "^Visual Studio")
+    string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+    add_compile_options("$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<CONFIG:Release>>>:/EHsc>")
 endif()
 
 # ==============================================================================
@@ -1102,6 +1120,39 @@ option(VSTWORK_BUILD_KRATE_RENDER "Build the tools/krate-render offline render C
 
 if(VSTWORK_BUILD_KRATE_RENDER)
     add_subdirectory(tools/krate-render)
+endif()
+
+# ==============================================================================
+# MSVC + Ninja: drop the flag copies a later one overrides
+# ==============================================================================
+# See "one value per flag" near the top. Runs last, once every target exists: the SDK's /W3 reaches a target through
+# the directory options when it is created, its Release /Zi through smtg_add_vst3plugin, and the /W4 or /Z7 that
+# overrides them comes after (krate_plugin_set_warnings, plugins/shared).
+function(krate_msvc_drop_overridden_flags dir)
+    get_property(_targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(_t IN LISTS _targets)
+        get_target_property(_opts ${_t} COMPILE_OPTIONS)
+        if(NOT _opts)
+            continue()
+        endif()
+        set(_before "${_opts}")
+        if("/W4" IN_LIST _opts)
+            list(REMOVE_ITEM _opts "/W3")
+        endif()
+        if("/Z7" IN_LIST _opts)
+            list(REMOVE_ITEM _opts "$<$<CONFIG:RELEASE>:/Zi>")
+        endif()
+        if(NOT _opts STREQUAL _before)
+            set_property(TARGET ${_t} PROPERTY COMPILE_OPTIONS "${_opts}")
+        endif()
+    endforeach()
+    get_property(_subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
+    foreach(_d IN LISTS _subdirs)
+        krate_msvc_drop_overridden_flags("${_d}")
+    endforeach()
+endfunction()
+if(MSVC AND NOT CMAKE_GENERATOR MATCHES "^Visual Studio")
+    krate_msvc_drop_overridden_flags("${CMAKE_SOURCE_DIR}")
 endif()
 
 # ==============================================================================

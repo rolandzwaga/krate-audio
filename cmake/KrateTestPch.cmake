@@ -3,8 +3,8 @@
 # ==============================================================================
 # The CI Windows build is 70 % test translation units (1093 of 1571 in the CI
 # target closure, measured 2026-10-09), each re-parsing Catch2 and the standard
-# library. Nothing between runs can be cached on the GitHub Windows runner, but
-# a PCH needs no cache: measured on dsp_systems_tests (98 TUs, clean, MSVC
+# library. A PCH needs no cache between runs (the Windows CI job's ccache, since
+# 2026-11-29, stores these compiles too): measured on dsp_systems_tests (98 TUs, clean, MSVC
 # 2022, capped to four compile processes like the 4-vCPU runner) 115 s without
 # and 87 s with.
 #
