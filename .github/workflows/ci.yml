@@ -336,6 +336,15 @@ jobs:
       - name: Commit hook target self-test
         run: node tools/hooks/commit-target.js --self-test
 
+      # The pre-PR check (tools/pre-pr-check.js) reads its target selection from this file; its self-test fails when
+      # the parse no longer finds the nine plugins, the dsp / shared suites or the change filters. guard-pre-pr.js
+      # blocks git push / gh pr create without a green record for HEAD (a Windows leg once failed on warnings after
+      # ~1 h, 2026-11-29).
+      - name: Pre-PR check self-tests
+        run: |
+          node tools/pre-pr-check.js --self-test
+          node tools/hooks/guard-pre-pr.js --self-test
+
       # Identifiers that compile on Windows and Linux but not on macOS: VSTGUI's
       # platform macros (MAC / WINDOWS / LINUX) used as names, and names at
       # global or anonymous-namespace scope that MacTypes.h also declares

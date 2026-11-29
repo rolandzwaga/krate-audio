@@ -59,6 +59,12 @@ function segments(cmd) {
 
 /// The directory the first `git ... commit` in cmd runs in, or null when cmd runs no git commit.
 function commitDir(cmd, startDir, opts = {}) {
+    return commandDir(cmd, startDir, opts, { git: (sub) => sub === 'commit' });
+}
+
+/// The directory the first matching command in cmd runs in, or null when none matches. match.git(subcommand, rest)
+/// judges a `git [options] <subcommand> <rest...>`; match.gh(words) a `gh <words...>`.
+function commandDir(cmd, startDir, opts = {}, match = {}) {
     const platform = opts.platform || process.platform;
     const p = platform === 'win32' ? path.win32 : path.posix;
     const home = opts.home || os.homedir();
@@ -80,14 +86,19 @@ function commitDir(cmd, startDir, opts = {}) {
             cwd = resolve(cwd, d ?? home);
             continue;
         }
-        if (!head || !/^git(\.exe)?$/i.test(p.basename(head.replace(/\\/g, '/')))) continue;
+        const tool = head && p.basename(head.replace(/\\/g, '/'));
+        if (match.gh && tool && /^gh(\.exe)?$/i.test(tool)) {
+            if (match.gh(words.slice(i + 1))) return cwd;
+            continue;
+        }
+        if (!match.git || !tool || !/^git(\.exe)?$/i.test(tool)) continue;
         let dir = cwd;
         for (let j = i + 1; j < words.length; ++j) {
             const w = words[j];
             if (w === '-C') dir = resolve(dir, words[++j] ?? '.');
             else if (w === '-c') ++j;
             else if (w.startsWith('-')) continue;
-            else if (w === 'commit') return dir;
+            else if (match.git(w, words.slice(j + 1))) return dir;
             else break;
         }
     }
@@ -142,6 +153,6 @@ function selfTest() {
     process.exit(failed ? 1 : 0);
 }
 
-module.exports = { commitRoot, commitDir };
+module.exports = { commitRoot, commitDir, commandDir };
 
 if (require.main === module && process.argv.includes('--self-test')) selfTest();

@@ -453,7 +453,11 @@ Skip for docs-only, CI config, or test-only changes.
 
 All code must compile with ZERO warnings, third-party targets included (silence those per target in
 `CMakeLists.txt`, never globally). Gated in CI by `tools/check-build-warnings.js` on every build log, all three OSes.
-Common fixes:
+An incremental build prints a file's warnings only in the run that compiles it, so a clean local log proves nothing:
+before calling a branch ready for a PR, and before any push, run the **`pre-pr-check` skill**
+(`tools/pre-pr-check.js`: rebuilds the branch's changed files on Windows and in WSL, checks both logs, plus lints,
+validator, affected tests, clang-tidy). `tools/hooks/guard-pre-pr.js` blocks `git push` / `gh pr create` until it is
+green for HEAD (a Windows CI leg failed on warnings after ~1 h, 2026-11-29). Common fixes:
 
 | Warning | Fix |
 |---------|-----|

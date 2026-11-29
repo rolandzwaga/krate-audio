@@ -267,20 +267,9 @@ function runGate(root, script, args, env) {
     }
 }
 
-(async () => {
-    let payload;
-    try {
-        payload = JSON.parse(await readStdin());
-    } catch {
-        process.exit(0);
-    }
-
-    const cmd = (payload && payload.tool_input && payload.tool_input.command) || '';
-    if (!cmd || !isGitCommit(cmd)) process.exit(0);
-
-    // The worktree the command commits in, which need not be the one this hook was loaded from.
-    const root = commitRoot(cmd, payload.cwd, repoRoot());
-    const staged = stagedPaths(root);
+/// Runs every gate on root's staged tree; `staged` (the changed paths) decides which workflow suites run.
+/// Returns the failure report, or null when every gate passed.
+function runAllGates(root, staged) {
     const triggered = (s) => {
         const filters = pushPathFilters(root, s.workflow);
         return staged.some((p) => filters.some((re) => re.test(p)));
@@ -328,10 +317,10 @@ function runGate(root, script, args, env) {
     }
 
     if (stale.length === 0 && lintFailures.length === 0 && suiteFailures.length === 0 && fmtFailures.length === 0) {
-        process.exit(0);
+        return null;
     }
 
-    let msg = 'BLOCKED: cheap CI gates fail on this tree, so the push will go red.\n\n';
+    let msg = '';
 
     if (stale.length > 0) {
         msg +=
@@ -355,7 +344,46 @@ function runGate(root, script, args, env) {
         msg += `${f.check.workflow} rustfmt check failed  (cd ${f.check.cwd} && cargo ${f.check.args.join(' ')}; ` +
                `fix: cargo ${fix})\n\n${f.out}\n\n`;
     }
+    return msg;
+}
 
-    process.stderr.write(msg);
+// `node tools/hooks/guard-ci-gates.js --branch <base>`: the same gates on HEAD, with every path changed since <base>
+// as the changed set (tools/pre-pr-check.js runs it before a PR). Exit 0 = green, 1 = a gate failed, 2 = usage.
+if (process.argv[2] === '--branch') {
+    const base = process.argv[3];
+    if (!base) {
+        console.log('usage: node tools/hooks/guard-ci-gates.js --branch <base-ref>');
+        process.exit(2);
+    }
+    const root = repoRoot();
+    let changed;
+    try {
+        changed = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], { cwd: root, maxBuffer: 64 << 20 })
+            .toString().split(/\r?\n/).filter(Boolean);
+    } catch (err) {
+        console.log(`cannot diff ${base}...HEAD: ${err.message}`);
+        process.exit(2);
+    }
+    const msg = runAllGates(root, changed);
+    console.log(msg === null ? `commit gates green on HEAD (${changed.length} paths changed since ${base})` : msg);
+    process.exit(msg === null ? 0 : 1);
+}
+
+(async () => {
+    let payload;
+    try {
+        payload = JSON.parse(await readStdin());
+    } catch {
+        process.exit(0);
+    }
+
+    const cmd = (payload && payload.tool_input && payload.tool_input.command) || '';
+    if (!cmd || !isGitCommit(cmd)) process.exit(0);
+
+    // The worktree the command commits in, which need not be the one this hook was loaded from.
+    const root = commitRoot(cmd, payload.cwd, repoRoot());
+    const msg = runAllGates(root, stagedPaths(root));
+    if (msg === null) process.exit(0);
+    process.stderr.write(`BLOCKED: cheap CI gates fail on this tree, so the push will go red.\n\n${msg}`);
     process.exit(2);
 })();
