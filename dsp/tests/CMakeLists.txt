@@ -983,16 +983,6 @@ target_link_libraries(dsp_ieee_tests
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(dsp_ieee_tests PRIVATE -fno-fast-math -fno-finite-math-only -ffp-contract=off)
 endif()
-# MSVC builds this target /fp:fast. These TUs compare an optimised path against a frozen copy of the original; that is
-# an IEEE claim: under /fp:fast MSVC reassociated ring_splice_search_test.cpp's frozen energy sum (one ulp off at a
-# periodic input, score 0.99999999999999933 vs 1).
-if(MSVC)
-    set_source_files_properties(unit/core/ring_splice_search_test.cpp
-                                unit/processors/harmonic_oscillator_bank_pan_cache_test.cpp
-                                unit/primitives/crossfading_delay_line_tap_cache_test.cpp
-                                PROPERTIES COMPILE_OPTIONS "/fp:precise")
-endif()
-
 target_compile_definitions(dsp_ieee_tests
     PRIVATE
         KRATE_DSP_AETHER_TEST_HOOKS
@@ -1000,6 +990,30 @@ target_compile_definitions(dsp_ieee_tests
         VORAGO_P1_HARNESS_DIR="${CMAKE_BINARY_DIR}/vorago_p1/")
 
 target_compile_features(dsp_ieee_tests PRIVATE cxx_std_20)
+
+# MSVC builds this target /fp:fast. These TUs compare an optimised path against a frozen copy of the original; that is
+# an IEEE claim: under /fp:fast MSVC reassociated ring_splice_search_test.cpp's frozen energy sum (one ulp off at a
+# periodic input, score 0.99999999999999933 vs 1).
+# They build /fp:precise as their own object library, swapped in for them in the target's sources (the list above stays
+# the one place they are named, which tools/lint-nonfinite-symbols.js and tools/tsan-scope.js read). A per-source
+# /fp:precise on top of the target's /fp:fast made cl print D9025 under Ninja, which the CI warning check fails on and
+# /wd cannot silence; a target's own /fp:precise replaces the SDK's /fp:fast there instead (root CMakeLists.txt,
+# krate_msvc_drop_overridden_flags). Under the Visual Studio generator the last /fp wins, as before.
+if(MSVC)
+    set(_ieee_fp_precise
+        unit/core/ring_splice_search_test.cpp
+        unit/processors/harmonic_oscillator_bank_pan_cache_test.cpp
+        unit/primitives/crossfading_delay_line_tap_cache_test.cpp)
+    add_library(dsp_ieee_tests_fp_precise OBJECT ${_ieee_fp_precise})
+    target_link_libraries(dsp_ieee_tests_fp_precise PRIVATE KrateDSP Catch2::Catch2 test_helpers hwy)
+    target_compile_definitions(dsp_ieee_tests_fp_precise PRIVATE $<TARGET_PROPERTY:dsp_ieee_tests,COMPILE_DEFINITIONS>)
+    target_compile_features(dsp_ieee_tests_fp_precise PRIVATE cxx_std_20)
+    target_compile_options(dsp_ieee_tests_fp_precise PRIVATE /fp:precise)
+    get_target_property(_ieee_sources dsp_ieee_tests SOURCES)
+    list(REMOVE_ITEM _ieee_sources ${_ieee_fp_precise})
+    list(APPEND _ieee_sources $<TARGET_OBJECTS:dsp_ieee_tests_fp_precise>)
+    set_property(TARGET dsp_ieee_tests PROPERTY SOURCES "${_ieee_sources}")
+endif()
 
 
 # ==============================================================================

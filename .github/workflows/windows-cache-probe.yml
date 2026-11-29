@@ -1,0 +1,82 @@
+name: Windows cache probe
+
+# Measures whether a compiler cache can shorten the Windows CI build before ci.yml adopts one (tools/windows-cache-probe.js
+# has the reasoning and the v1 numbers). Jobs on the ci.yml runner image, side by side:
+#   baseline       today's ci.yml Windows configuration building the last ref once (the control);
+#   baseline-tmpd  the same with TMP/TEMP on the D: work drive;
+#   ccache-pch     Ninja + ccache with the test PCH on, building every ref in order on one cache, each into a fresh
+#                  build/: the first ref fills the cache, each next one is measured on it.
+# (ccache with precompiled headers off, the v1 job, stays available as mode `ccache` in the script.)
+# The default refs: adc19b9d fills the cache, 39cd8aa5 (#319: dsp/ headers, shared, three plugins) is the slow-PR
+# case, and 39cd8aa5 again is the identical-rebuild ceiling.
+#
+# Not a gate and not on any PR path. Results: the job summaries, `windows-cache-probe` notice annotations, and the
+# probe-logs artifacts. Runs by dispatch, or by pushing to the probe/windows-cache branch (a workflow_dispatch
+# workflow cannot be dispatched until it is on the default branch).
+on:
+  workflow_dispatch:
+    inputs:
+      refs:
+        description: 'Refs built in order on one cache (space-separated): the first fills it, each next one is measured'
+        type: string
+        default: 'adc19b9d 39cd8aa5 39cd8aa5'
+  push:
+    branches: [probe/windows-cache]
+
+concurrency:
+  group: windows-cache-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PROBE_REFS: ${{ inputs.refs || 'adc19b9d 39cd8aa5 39cd8aa5' }}
+  CCACHE_VERSION: 4.14.3
+  CCACHE_SHA256: c845c3d65be81954c75659145a522a793a27586bf940c5dcfe18af33fa1a67dd
+
+jobs:
+  probe:
+    name: Windows build probe (${{ matrix.mode }})
+    runs-on: windows-2022  # the ci.yml Windows image (VS 2022 / MSVC v143)
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [baseline, baseline-tmpd, ccache-pch]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # the probe checks out the refs it measures
+          submodules: recursive
+
+      # Ninja needs the MSVC developer environment (without it CMake finds MinGW; #35 used the same action).
+      - name: Setup MSVC
+        if: startsWith(matrix.mode, 'ccache')
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+
+      - name: Install ccache
+        if: startsWith(matrix.mode, 'ccache')
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\ccache.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/ccache-$env:CCACHE_VERSION-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:CCACHE_SHA256) { throw "ccache $env:CCACHE_VERSION zip: SHA-256 mismatch" }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+
+      # The probe checks out other refs, which replace tools/: it runs from a copy.
+      - name: Probe
+        shell: pwsh
+        run: |
+          Copy-Item tools/windows-cache-probe.js $env:RUNNER_TEMP
+          node "$env:RUNNER_TEMP\windows-cache-probe.js" --mode ${{ matrix.mode }} --refs "$env:PROBE_REFS" --work "$env:RUNNER_TEMP" --ccache "$env:RUNNER_TEMP\ccache-$env:CCACHE_VERSION-windows-x86_64\ccache.exe"
+
+      - name: Upload probe logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-logs-${{ matrix.mode }}
+          path: ${{ runner.temp }}/probe-logs
+          retention-days: 7
+          if-no-files-found: warn

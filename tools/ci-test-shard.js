@@ -32,6 +32,9 @@
 //   --log-dir   also write everything this shard prints to <dir>/<os>-shard<i>.log (uploaded as an artifact)
 //   --skip-presets  do not mirror the Windows factory-preset install (local runs: the build already did it)
 //
+// TIMES ARE ANNOTATED TOO: each shard posts its units' measured seconds as a `ci-test-times` notice, and warns once
+// when an estimate is more than 2x off; node tools/refresh-ci-test-times.js --run <id> rewrites the times file.
+//
 // FAILURES ARE ANNOTATED: every failed Catch2 assertion becomes a ::error annotation (file, line, test case,
 // expression and expansion) and the failed test-case names go into one ::notice. The annotations are readable
 // through the check-runs API with a token that cannot download job logs, so a red shard names its failing
@@ -81,7 +84,9 @@ function parseCatch2Failures(text) {
     }
     return out;
 }
-module.exports = { parseCatch2Failures };
+// Title of the per-shard timing annotation that tools/refresh-ci-test-times.js reads back.
+const kTimesTitle = 'ci-test-times';
+module.exports = { parseCatch2Failures, kTimesTitle };
 if (require.main !== module) return;
 
 const args = process.argv.slice(2);
@@ -109,10 +114,13 @@ if (logDir) {
 const emit = (s) => { process.stdout.write(s); if (logFile !== null) fs.writeSync(logFile, s); };
 const log = (line) => emit(`${line}\n`);
 
-// Per-push lane: how many Catch2 shards each executable is cut into. Everything else runs whole. Keep a unit under
-// about ten minutes on a GitHub runner; when a suite grows past that, raise its count here and refresh the times.
+// Per-push lane: the minimum number of Catch2 shards each executable is cut into. On top of that a suite is cut into
+// ceil(measured seconds / kTargetUnitSeconds) slices, so a suite that grows gets more slices as soon as its time is
+// refreshed (node tools/refresh-ci-test-times.js --run <id>), without an edit here. membrum_tests ran as one 1743 s
+// unit beside ~300 s shards on run 46259731904 (2026-11-29) because its entry said 31 s and nothing cut it.
 // (The long lane deals single test cases instead: see "cut the units".)
 const kSuiteShards = { dsp_systems_tests: 6, vorago_tests: 2, seraphis_tests: 2 };
+const kTargetUnitSeconds = 300;
 
 // Per-push: everything except perf/benchmark and the [long] renders (those run nightly, and always locally).
 // Nightly: ONLY the [long] renders, minus the Vorago factory sweep, which has its own sharded nightly job.
@@ -182,8 +190,8 @@ for (const suite of suites) {
             continue;
         }
     }
-    const k = longLane ? 1 : (kSuiteShards[suite] || 1);
     const total = laneTimes[suite] !== undefined ? laneTimes[suite] : 60;  // unknown suite: assume a minute
+    const k = longLane ? 1 : Math.max(kSuiteShards[suite] || 1, Math.ceil(total / kTargetUnitSeconds));
     for (let idx = 0; idx < k; ++idx) {
         units.push({ suite, idx, k, est: total / k });
     }
@@ -341,7 +349,7 @@ const property = (s) => annotation(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
         }
         const wall = (Date.now() - t0) / 1000;
         log('::endgroup::');
-        results.push({ name: describe(u), rc, wall });
+        results.push({ name: describe(u), rc, wall, unit: u });
         if (rc !== 0) {
             failed += 1;
             log(`::error::FAILED ${describe(u)} (exit ${rc}, ${wall.toFixed(0)} s)`);
@@ -366,6 +374,21 @@ const property = (s) => annotation(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
     log(`total ${results.reduce((a, r) => a + r.wall, 0).toFixed(0)} s, ${failed} failed`);
     if (failedCases.length > 0) {
         log(`::notice title=${failedCases.length} failed test case(s) on ${osName} shard ${shardIndex}::${annotation(failedCases.join('\n'))}`);
+    }
+    // Measured seconds per unit, as an annotation: readable through the check-runs API with a token that cannot
+    // download logs or artifacts. tools/refresh-ci-test-times.js --run <id> rewrites ci-test-times.json from them.
+    if (!dryRun) {
+        const lane = longLane ? 'long' : sanitizeLane ? 'sanitize' : 'per-push';
+        // Passing suite/slice units only: a crash cuts a run short, and long-lane case units have their own times.
+        const units = results.filter((r) => r.unit.name === undefined && r.rc === 0).map((r) => ({
+            suite: r.unit.suite, idx: r.unit.idx || 0, k: r.unit.k || 1, wall: Math.round(r.wall), est: Math.round(r.unit.est),
+        }));
+        log(`::notice title=${kTimesTitle}::${annotation(JSON.stringify({ os: osName, lane, shard: shardIndex, count: shardCount, units }))}`);
+        // Estimates more than 2x and two minutes off unbalance the shards: say so once, with the fix.
+        const stale = units.filter((x) => Math.abs(x.wall - x.est) > Math.max(120, x.est));
+        if (stale.length > 0) {
+            log(`::warning::stale tools/ci-test-times.json (measured vs estimated s): ${stale.map((x) => `${x.suite}${x.k > 1 ? ` [${x.idx + 1}/${x.k}]` : ''} ${x.wall} vs ${x.est}`).join(', ')} - run node tools/refresh-ci-test-times.js --run ${process.env.GITHUB_RUN_ID || '<run id>'} and commit the result`);
+        }
     }
     if (logFile !== null) fs.closeSync(logFile);
     process.exit(failed === 0 ? 0 : 1);
