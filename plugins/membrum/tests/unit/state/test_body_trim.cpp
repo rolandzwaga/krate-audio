@@ -122,7 +122,13 @@ double bodyPeak(const PadConfig& cfg, double sampleRate, bool oldLevel)
     voice->setSuppliedStrikeNormGains(gains);
     voice->noteOn(1.0f);
 
-    const int total = static_cast<int>(0.3 * sampleRate);
+    // The strike: the first 50 ms. The level factor Body Trim cancels is applied at the strike.
+    // A longer window let a pad's later build-up decide the peak: Experimental FX Kit pad 28
+    // (Mode Inject held with no note-off, Nonlinear Coupling 0.85) decays to 0.07 by 90 ms and
+    // builds back to 0.41 by 0.3 s, and that build-up diverges between floating-point modes (the
+    // same config peaked 0.9 dB apart on MSVC and the clang-cl -ffast-math proxy; 1.0 dB red on
+    // macOS) while its strike matched to 0.02 dB.
+    const int total = static_cast<int>(0.05 * sampleRate);
     std::vector<float> out(kBlock);
     float peak = 0.0f;
     for (int pos = 0; pos < total; pos += kBlock)

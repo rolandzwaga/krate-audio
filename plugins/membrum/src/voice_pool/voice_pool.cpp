@@ -170,6 +170,11 @@ void VoicePool::noteOn(std::uint8_t midiNote, float velocity) noexcept
     if (padConfigs_[static_cast<std::size_t>(padIndex)].enabled < 0.5f)
         return;
 
+    // A pad whose config holds a NaN or Inf does not play: under -ffast-math such a value need not
+    // reach the voice's NaN rail, and the voice could sound forever (hasNonFiniteField).
+    if (hasNonFiniteField(padConfigs_[static_cast<std::size_t>(padIndex)]))
+        return;
+
     // FR-171: note-on sequence = (choke) -> (steal) -> allocator -> DrumVoice.
     // Step 1: choke group iteration (processChokeGroups fast-releases every
     // Active or releasing voice in the new note's choke group).

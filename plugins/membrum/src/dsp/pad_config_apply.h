@@ -20,7 +20,10 @@
 
 #include "drum_voice.h"
 #include "pad_config.h"
+#include "pad_field_table.h"
 #include "tone_shaper.h"
+
+#include <krate/dsp/core/db_utils.h>
 
 #include <algorithm>
 #include <cmath>
@@ -82,6 +85,18 @@ inline void applyLivePadField(DrumVoice& v, const PadConfig& cfg, int offset) no
     case kPadNoiseLayerMix:     v.setNoiseLayerMix(cfg.noiseLayerMix); break;
     default: break;
     }
+}
+
+/// True when any per-pad field of `cfg` is NaN or Inf. A NaN that reaches the voice's arithmetic
+/// is undefined under -ffast-math (the macOS build): there it need not propagate to the voice's
+/// NaN rail, and a NaN-config voice played a finite tail that never fell 60 dB below its own peak,
+/// so it never retired (macOS CI, "NaN barrier"). VoicePool::noteOn does not start such a pad.
+/// Classified with detail::isFinite, which fast-math cannot fold.
+[[nodiscard]] inline bool hasNonFiniteField(const PadConfig& cfg) noexcept
+{
+    return std::ranges::any_of(kPadFields, [&cfg](const PadFieldDesc& f) {
+        return f.member != nullptr && !Krate::DSP::detail::isFinite(cfg.*(f.member));
+    });
 }
 
 inline void applyPadConfigToVoice(DrumVoice& v, const PadConfig& cfg) noexcept

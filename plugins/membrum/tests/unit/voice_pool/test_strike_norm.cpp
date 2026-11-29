@@ -642,9 +642,15 @@ TEST_CASE("StrikeNormTable: worker thread against the audio thread under random 
             it = std::prev(refs.end());
         }
         // Every body, String included since T2.11, is a strike-norm
-        // measurement.
-        const bool bodyOk = rec.gains.body == Catch::Approx(it->gains.body).epsilon(1e-6);
-        const bool shellOk = rec.gains.shell == Catch::Approx(it->gains.shell).epsilon(1e-6);
+        // measurement. A note-on's gains come from the worker or from the
+        // voice's inline measurement, two separately compiled copies of the
+        // probe; under -ffast-math (macOS arm64) they differ in the last
+        // digits (1 of 4410 note-ons beyond 1e-6 on CI; MSVC vs clang-cl
+        // already 6e-6 on one pad). 1e-4 (0.0009 dB) is far below any
+        // meaningful step, and a race (another config's gains, a torn write)
+        // differs by percent.
+        const bool bodyOk = rec.gains.body == Catch::Approx(it->gains.body).epsilon(1e-4);
+        const bool shellOk = rec.gains.shell == Catch::Approx(it->gains.shell).epsilon(1e-4);
         if (!bodyOk || !shellOk)
         {
             if (++mismatches <= 5)
