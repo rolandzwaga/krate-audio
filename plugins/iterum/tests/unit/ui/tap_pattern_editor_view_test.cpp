@@ -19,6 +19,8 @@
 
 #include <vstgui/lib/cbuttonstate.h>
 #include <vstgui/lib/cframe.h>
+#include <vstgui/lib/cviewcontainer.h>
+#include <vstgui/lib/controls/ctextlabel.h>
 #include <vstgui/lib/events.h>
 #include <vstgui/lib/vstkeycode.h>
 
@@ -610,4 +612,34 @@ TEST_CASE("read-only mode ignores mouse down and double-click", "[iterum][ui][ta
         CHECK(rig.view->getTapTimeRatio(i) == kDefaultCustomTimeRatios[i]);
         CHECK(rig.view->getTapLevel(i) == Approx(1.0f));
     }
+}
+
+// Editor zoom (specs/ui-zoom/plan.md 7.5): the hover readout is placed in the frame's design coordinates and must be
+// clamped to the design area, not to the zoomed window. At 200 % the window is 1704 px wide, so a readout of the
+// rightmost tap clamped to the window ran past the editor's right edge.
+TEST_CASE("the hover readout stays inside the editor at 200 % zoom", "[iterum][ui][tap-editor][zoom]") {
+    ViewRig rig;
+    rig.view->setTapTimeRatio(3, 1.0f);  // the last tap at the plot's right end, x 844
+
+    auto frame = VSTGUI::owned(new VSTGUI::CFrame(VSTGUI::CRect(0, 0, 852, 140), nullptr));
+    auto* root = new VSTGUI::CViewContainer(VSTGUI::CRect(0, 0, 852, 140));
+    root->addView(rig.view.get());
+    rig.view->remember();  // the container takes a reference; the rig keeps its own
+    frame->addView(root);
+    root->attached(frame.get());  // a headless frame never attaches its tree
+    REQUIRE(frame->setZoom(2.0));
+    REQUIRE(frame->getWidth() == Approx(1704.0));
+
+    rig.move(xOf(1.0f), kBodyY, 0);
+    VSTGUI::CTextLabel* readout = nullptr;
+    frame->forEachChild([&readout](VSTGUI::CView* child) {
+        if (auto* label = dynamic_cast<VSTGUI::CTextLabel*>(child)) readout = label;
+    });
+    REQUIRE(readout != nullptr);
+    CAPTURE(readout->getViewSize().left, readout->getViewSize().right);
+    CHECK(readout->getViewSize().right <= 852.0);
+    CHECK(readout->getViewSize().left >= 0.0);
+
+    rig.move(0.0, 0.0, 0);  // off every tap: the readout goes
+    root->removeAll();
 }

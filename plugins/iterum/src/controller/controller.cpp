@@ -17,6 +17,8 @@
 #include "ui/tap_pattern_editor.h"
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
+#include "ui/editor_zoom.h"
+#include "ui/zoom_control_view.h"
 
 #include "public.sdk/source/vst/vstparameters.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
@@ -385,6 +387,8 @@ Steinberg::IPlugView* PLUGIN_API Controller::createView(
             "Editor",                       // viewName (matches uidesc)
             "editor.uidesc"                 // UIDescription file
         );
+        // Editor zoom, remembered per computer beside the update checker's state (specs/ui-zoom/plan.md 7.5).
+        editor->enableZoom(makeIterumUpdateConfig().pluginName);
 
         return editor;
     }
@@ -815,6 +819,11 @@ VSTGUI::CView* Controller::createCustomView(
         return shared;
     }
 
+    // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h).
+    if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor)) {
+        return zoom;
+    }
+
     return nullptr;
 }
 
@@ -985,7 +994,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
             // The view is initially hidden and shown via openPresetBrowser().
             // =====================================================================
             if (presetManager_) {
-                auto frameSize = frame->getViewSize();
+                // The editor area in unzoomed coordinates (the frame's own size is the zoomed window).
+                auto frameSize = Krate::Plugins::frameDesignRect(*frame);
                 presetBrowserView_ = new Krate::Plugins::PresetBrowserView(frameSize, presetManager_.get(), getIterumTabLabels());
                 frame->addView(presetBrowserView_);
 
@@ -1012,8 +1022,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
 
             if (auto* frame = editor->getFrame()) {
                 log << "Frame exists\n";
-                auto size = frame->getViewSize();
-                log << "Frame size: " << size.getWidth() << "x" << size.getHeight() << "\n";
+                auto size = Krate::Plugins::frameDesignRect(*frame);
+                log << "Frame size (unzoomed): " << size.getWidth() << "x" << size.getHeight() << "\n";
                 log << "Frame has " << frame->getNbViews() << " child views\n";
 
                 // Log full view hierarchy

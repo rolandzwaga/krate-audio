@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include "ui/editor_zoom.h"  // plugins/shared/src/ui: frameDesignRect
+
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/events.h"
 #include "vstgui/lib/cgraphicstransform.h"
@@ -651,7 +653,8 @@ void TapPatternEditor::showReadout(size_t tapIndex) {
     VSTGUI::CPoint anchor(getViewSize().left + timeRatioToX(ratio), getViewSize().top + barTop - kHandleAbove - 6.0f);
     localToFrame(anchor);
     VSTGUI::CRect rect(anchor.x - width / 2.0, anchor.y - kHeight, anchor.x + width / 2.0, anchor.y);
-    const VSTGUI::CRect bounds = frame->getViewSize();
+    // The frame's design area: the readout lives in design coordinates, the frame's own size is the zoomed window.
+    const VSTGUI::CRect bounds = Krate::Plugins::frameDesignRect(*frame);
     if (rect.left < bounds.left) rect.offset(bounds.left - rect.left, 0);
     if (rect.right > bounds.right) rect.offset(bounds.right - rect.right, 0);
     if (rect.top < bounds.top) rect.offset(0, bounds.top - rect.top);

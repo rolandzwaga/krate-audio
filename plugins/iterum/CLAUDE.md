@@ -48,4 +48,9 @@ abbreviations (`Mod` not `Modulation`); inconsistent terms (`Mix` not `DryWet`).
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' approval_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js approval_tests
   ```
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Iterum.vst3"`
+- **Editor zoom** (`specs/ui-zoom/`): the `ZoomMenu` dropdown between the logo and the mode tabs; `createView` calls
+  `enableZoom`, the preset browser and save dialog are sized with `frameDesignRect`, and the tap editor clamps its
+  hover readout to `frameDesignRect` (never `frame->getViewSize()`, the zoomed window). Tests `Iterum_EditorZoom`,
+  "the hover readout stays inside the editor at 200 % zoom"; review images `plugin_tests.exe "Iterum_ZoomShots"`
+  (hidden).
 - **UI:** `resources/editor.uidesc`.

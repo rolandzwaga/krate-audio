@@ -39,13 +39,16 @@ engine's chain, including what sits inside each feedback loop.
 
 ![The Iterum editor in Tape mode](images/hero.png)
 
-The editor is a fixed 940 × 608 window in three parts.
+The editor is a fixed 940 × 608 window in three parts, shown at 100 to 200 % (the **Zoom** menu in the header).
 
-![The header: the mode selector](images/header.png)
+![The header: the zoom menu and the mode selector](images/header.png)
 
-- **The header** holds the **Mode** selector: ten buttons, Granular, Spectral, Shimmer, Tape, BBD, Digital, PingPong,
-  Reverse, MultiTap and Freeze. A new instance starts in **Digital**. When an update is available, a banner appears over
-  the header with a **Download** button and a dismiss button.
+- **The header** holds the **Zoom** menu and the **Mode** selector. **Zoom** sets the editor size: 100, 125, 150, 175
+  or 200 %. Iterum remembers it on this computer, so the next Iterum you open uses the same size; it is not saved with
+  the project or presets. At 200 % the editor is 1880 × 1216 pixels, larger than a 1080p screen; the Zoom menu stays at
+  the top left, so you can always switch back. The **Mode** selector has ten buttons, Granular, Spectral, Shimmer, Tape,
+  BBD, Digital, PingPong, Reverse, MultiTap and Freeze. A new instance starts in **Digital**. When an update is
+  available, a banner appears over the header with a **Download** button and a dismiss button.
 - **The mode panel** in the middle shows the controls of the selected mode.
 - **The footer** holds the output **Gain** knob, the version number, **Check for Updates**, **Save Preset** and
   **Presets**.
