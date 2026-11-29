@@ -58,7 +58,7 @@ const PLUGINS_DIR = path.join(REPO_ROOT, 'plugins');
 const SHARED_VIEWS = ['UpdateBanner', 'CheckForUpdatesButton', 'VersionLabel'];
 
 // Plugins that have finished their zoom phase (specs/ui-zoom/plan.md section 5). Add a plugin when its phase lands.
-const ZOOM_PLUGINS = [];
+const ZOOM_PLUGINS = ['gradus'];
 const ZOOM_VIEWS = ['ZoomSegments', 'ZoomMenu'];
 
 // --self-test points lintPlugin at its generated fixture tree.
@@ -101,7 +101,8 @@ function lintZoom(dir, plugin, zoomPlugins, controller, uidesc, tests) {
   for (const file of filesUnder(path.join(dir, 'src'), ['.cpp', '.h'])) {
     const lines = read(file).split('\n');
     lines.forEach((line, i) => {
-      if (/(\bframe\s*->|getFrame\s*\(\s*\)\s*->)\s*getViewSize\s*\(/.test(line)) {
+      const code = line.replace(/\/\/.*$/, '');  // a comment may name the call it replaced
+      if (/(\bframe\s*->|getFrame\s*\(\s*\)\s*->)\s*getViewSize\s*\(/.test(code)) {
         problems.push(`${path.relative(dir, file).replace(/\\/g, '/')}:${i + 1} sizes from the zoomed frame ` +
           '(getViewSize); use Krate::Plugins::frameDesignRect(*frame)');
       }
@@ -236,6 +237,7 @@ function selfTest() {
     ['missing createZoomControlView', { controller: controllerOk.replace('Krate::Plugins::createZoomControlView(name, attributes, editor);', '') }, ['zp'], 1, 'createZoomControlView'],
     ['sizing from the zoomed frame', { controller: `${controllerOk}\nauto s = frame->getViewSize();` }, ['zp'], 1, 'controller.cpp:5'],
     ['sizing from getFrame()', { controller: `${controllerOk}\nauto s = getFrame ()->getViewSize ();` }, ['zp'], 1, 'getViewSize'],
+    ['a comment naming the old call is fine', { controller: `${controllerOk}\n// frame->getViewSize() is the zoomed window` }, ['zp'], 0, null],
     ['a zoom view with segment-names', { uidesc: uidescWith(zoomView.replace('/>', ' segment-names="a,b"/>')) }, ['zp'], 1, 'segment-names'],
     ['a zoom view with a control-tag', { uidesc: uidescWith(zoomView.replace('/>', ' control-tag="Gain"/>')) }, ['zp'], 1, 'control-tag'],
     ['a zoom view with a session-tag', { uidesc: uidescWith(zoomView.replace('/>', ' session-tag="9300"/>')) }, ['zp'], 1, 'session-tag'],

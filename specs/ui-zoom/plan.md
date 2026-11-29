@@ -304,7 +304,7 @@ coordinates and are confirmed or changed at each plugin's P.1 gate. "Reachable" 
 
 | Plugin | Editor | At 200 % | Proposal | Why |
 |---|---|---|---|---|
-| Gradus | 1100 x 816 | 2200 x 1632 | **Segments** in the header row, right of the Source menu, about (500, 8), 190 x 20 | The header is empty from x = 490 to the right edge. The footer has room too but is off-screen at 200 % on a 1080p display. |
+| Gradus | 1100 x 816 | 2200 x 1632 | **Dropdown** labelled "Zoom", first control of the Pattern row at (8, 13) in that row, 56 x 18; every other control of the row moves right by 64 | **Ruled by the user 2026-11-29**: the UI is crowded, so a dropdown, left of Pattern, labelled like every control in the row. |
 | Innexus | 800 x 1035 | 1600 x 2070 | **Segments** in the header between Load and Gain, about (460, 10) | About 240 px free there. |
 | Ruinae | 1400 x 800 | 2800 x 1600 | **Segments** in the header right of Save, about (640, y) | Free from Save to the settings gear. The settings drawer is not reachable at 200 %. |
 | Vorago | 1100 x 760 | 2200 x 1520 | **Dropdown** between PRESETS and Gain, about (216, y), 54 x 18 | Header is full; this gap is about 60 px. |

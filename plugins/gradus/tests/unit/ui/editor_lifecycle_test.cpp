@@ -11,6 +11,7 @@
 // here as hard failures.
 
 #include <editor_lifecycle_harness.h>
+#include <editor_zoom_probe.h>
 #include <shared_editor_views_probe.h>
 #include <registered_defaults_probe.h>
 #include <terminate_with_editor_open_probe.h>
@@ -57,6 +58,20 @@ TEST_CASE("Gradus editor carries the shared update and version views",
     CHECK(count.checkButtons == 1);
     CHECK(count.versionLabels == 1);
     CHECK(count.legacyTagged == 0);
+
+    controller.terminate();
+}
+
+// Editor zoom (specs/ui-zoom/plan.md section 7.1): one "Zoom" dropdown, the first control of the Pattern row, drives
+// the five steps; it is reachable at 200 %, remembered per computer, and never a parameter.
+// tools/lint-plugin-editor-baseline.js requires this case once Gradus is in ZOOM_PLUGINS.
+TEST_CASE("Gradus_EditorZoom", "[gradus][controller][ui][zoom]")
+{
+    ::Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::exerciseEditorZoom(controller, std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc",
+                                           {.pluginName = "Gradus", .templateName = "editor", .controls = 1});
 
     controller.terminate();
 }

@@ -18,3 +18,6 @@ Auto-loads when working under `plugins/gradus/`. Root `CLAUDE.md` still applies.
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' gradus_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js gradus_tests
   ```
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Gradus.vst3"`
+- **Editor zoom** (`specs/ui-zoom/`): the `ZoomMenu` dropdown, first control of the Pattern row; `createView` calls
+  `enableZoom`, overlays are sized with `frameDesignRect`, never `frame->getViewSize()`. Test `Gradus_EditorZoom`;
+  review images `gradus_tests.exe "Gradus_ZoomShots"` (hidden).

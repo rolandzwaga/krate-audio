@@ -34,8 +34,9 @@ The interface is organized into three zones:
 
 ![Control row 1](images/control-row-1.png)
 
-The first control row holds the core arp settings:
+The first control row holds the editor zoom and the core arp settings:
 
+- **Zoom** — Editor size: 100, 125, 150, 175 or 200 %. Gradus remembers it on this computer, so the next Gradus you open uses the same size; it is not saved with the project. At 200 % the editor is 2200 × 1632 pixels, larger than a 1080p screen; the Zoom menu stays in the top-left corner, so you can always switch back.
 - **Pattern** — Selects the arp mode (see [Arp Modes](#arp-modes) below)
 - **Octaves** — Octave range (1-4). Higher values spread the held notes across more octaves.
 - **Oct Mode** — How octaves are traversed: Sequential (up through each octave), Ping-Pong (up then down), or Random
