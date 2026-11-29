@@ -14,6 +14,12 @@ Auto-loads when working under `plugins/disrumpo/`. Root `CLAUDE.md` still applie
   ```
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Disrumpo.vst3"`
 - **UI:** `resources/editor.uidesc` (custom views: morph pad, spectrum).
+- **Editor zoom** (`specs/ui-zoom/`): the labelled `ZoomMenu` in the header after the title; `createView` calls
+  `enableZoom`. The editor is resizable and sizes itself (didOpen, the mod panel toggle): `requestResize` takes window
+  pixels, so both pass the design size through `frameWindowSize`; overlays use `frameDesignRect`, never
+  `frame->getViewSize()` (the zoomed window). A zoom pick keeps a dragged size, scaled (user ruling). Tests
+  `Disrumpo_EditorZoom`, "keeps its zoom when it opens and when the mod panel toggles", "keeps a dragged size,
+  scaled"; review images `disrumpo_tests.exe "Disrumpo_ZoomShots"` (hidden).
 - **Processor is split (D2):** `processor.cpp` (core: lifecycle/process/bus/morph/solo),
   `processor_state.cpp` (getState/setState), `processor_params.cpp` (shape-slot map +
   processParameterChanges), `processor_messaging.cpp` (connect/disconnect/spectrum/mod-offset).

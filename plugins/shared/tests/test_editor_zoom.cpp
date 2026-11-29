@@ -184,6 +184,17 @@ TEST_CASE("EditorZoom: designRectOf undoes the frame scale", "[editor-zoom]") {
     }
 }
 
+// What VST3Editor::requestResize takes: the window, so a design size times the zoom (Disrumpo sizes its own editor).
+TEST_CASE("EditorZoom: windowSizeOf applies the frame scale to a design size", "[editor-zoom]") {
+    for (const double factor : kEditorZoomSteps) {
+        CAPTURE(factor);
+        const VSTGUI::CPoint window = Krate::Plugins::windowSizeOf(VSTGUI::CPoint(kDesignWidth, kDesignHeight),
+                                                                   VSTGUI::CGraphicsTransform().scale(factor, factor));
+        CHECK(window.x == Catch::Approx(kDesignWidth * factor));
+        CHECK(window.y == Catch::Approx(kDesignHeight * factor));
+    }
+}
+
 // ------------------------------------------------------------------------------
 // Store: ui_state.json in the plugin's settings directory
 // ------------------------------------------------------------------------------

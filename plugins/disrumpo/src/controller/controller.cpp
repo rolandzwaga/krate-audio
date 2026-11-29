@@ -32,7 +32,9 @@
 #include "ui/preset_browser_view.h"
 #include "ui/save_preset_dialog_view.h"
 #include "ui/update_banner_view.h"
+#include "ui/editor_zoom.h"
 #include "ui/krate_vst3_editor.h"
+#include "ui/zoom_control_view.h"
 #include "update/disrumpo_update_config.h"
 #include "platform/accessibility_helper.h"
 #include "midi/midi_cc_manager.h"
@@ -866,6 +868,7 @@ void Controller::notifyMidiMappingChanged() {
 Steinberg::IPlugView* PLUGIN_API Controller::createView(Steinberg::FIDString name) {
     if (std::strcmp(name, Steinberg::Vst::ViewType::kEditor) == 0) {
         auto* editor = new Krate::Plugins::KrateVST3Editor(this, "editor", "editor.uidesc");
+        editor->enableZoom(makeDisrumpoUpdateConfig().pluginName);
 
         {
             auto* mpParam = getParameterObject(
@@ -1407,6 +1410,11 @@ VSTGUI::CView* Controller::createCustomView(
         return shared;
     }
 
+    // The editor zoom dropdown (specs/ui-zoom), in the header after the title.
+    if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor)) {
+        return zoom;
+    }
+
     return nullptr;
 }
 
@@ -1488,7 +1496,9 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
         auto* mpParam = getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalModPanelVisible));
         if (mpParam && mpParam->getNormalized() >= 0.5)
             initHeight += ModPanelToggleController::kModPanelHeight;
-        editor->requestResize(VSTGUI::CPoint(initWidth, initHeight));
+        // requestResize takes window pixels: the design size times the zoom the editor opened at.
+        if (auto* frame = editor->getFrame())
+            editor->requestResize(Krate::Plugins::frameWindowSize(*frame, VSTGUI::CPoint(initWidth, initHeight)));
     }
 
     {
@@ -1581,7 +1591,7 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     if (presetManager_) {
         auto* frame = editor->getFrame();
         if (frame) {
-            auto frameSize = frame->getViewSize();
+            const auto frameSize = Krate::Plugins::frameDesignRect(*frame);
             presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
                 frameSize, presetManager_.get(), getDisrumpoTabLabels());
             frame->addView(presetBrowserView_);

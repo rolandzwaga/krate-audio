@@ -249,7 +249,9 @@ inline void exerciseEditorZoom(Steinberg::Vst::EditController& controller, const
         CHECK(ed.editor->zoomEnabled());
         CHECK(ed.editor->zoomStep() == 0);
         CHECK_FALSE(ed.editor->offersContextZoomMenu());
-        const VSTGUI::CRect design = ed.root()->getViewSize();
+        // The editor's area as it opened, which a zoom scales: the template's size, or the size the editor gave
+        // itself in didOpen (Disrumpo, resizable, opens at 1000 x 600 from a 1000 x 830 template).
+        const VSTGUI::CRect design = Krate::Plugins::frameDesignRect(*ed.frame());
 
         // 1. The controls.
         const std::vector<VSTGUI::CControl*> controls = ed.zoomControls();
@@ -297,7 +299,7 @@ inline void exerciseEditorZoom(Steinberg::Vst::EditController& controller, const
     {
         detail::ZoomProbeEditor ed(controller, uidescAbsolutePath, expect, host);
         REQUIRE(ed.attached);
-        const VSTGUI::CRect design = ed.root()->getViewSize();
+        const VSTGUI::CRect design = ed.root()->getViewSize();  // width only: a resizable editor may set its height
         CHECK(ed.editor->zoomStep() == 3);
         CHECK(ed.frameScale() == Catch::Approx(kEditorZoomSteps[3]));
         CHECK(ed.frame()->getWidth() == Catch::Approx(design.getWidth() * kEditorZoomSteps[3]));

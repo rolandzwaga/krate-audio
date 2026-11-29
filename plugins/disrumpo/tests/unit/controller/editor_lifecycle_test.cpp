@@ -7,6 +7,7 @@
 // AddressSanitizer or valgrind to catch UAF regressions as hard failures.
 
 #include <editor_lifecycle_harness.h>
+#include <editor_zoom_probe.h>
 #include <registered_defaults_probe.h>
 #include <shared_editor_views_probe.h>
 
@@ -190,6 +191,94 @@ TEST_CASE("Disrumpo editor carries the shared update and version views",
     CHECK(count.versionLabels == 1);
     CHECK(count.legacyTagged == 0);
 
+    controller.terminate();
+}
+
+// Editor zoom (specs/ui-zoom/plan.md): one ZoomMenu control in the reachable 900 x 450 area, every step resizes the
+// frame and is remembered, a refused resize reverts, and no zoom pick reaches the host as a parameter edit.
+TEST_CASE("Disrumpo_EditorZoom", "[disrumpo][controller][ui][zoom]")
+{
+    ::Disrumpo::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::exerciseEditorZoom(controller, std::string(DISRUMPO_RESOURCES_DIR) + "/editor.uidesc",
+                                           {.pluginName = "Disrumpo", .templateName = "editor", .controls = 1});
+
+    controller.terminate();
+}
+
+// Editor zoom (specs/ui-zoom/plan.md 7.8): the editor sizes itself in two places, and both ask the host for a window
+// size, which is the design size times the zoom. didOpen sets 1000 x 600 (+ 230 with the mod panel) and the mod panel
+// toggle sets the height; both used to ask for the unzoomed size, so an editor opened or toggled at 150 % shrank.
+TEST_CASE("Disrumpo editor keeps its zoom when it opens and when the mod panel toggles",
+          "[disrumpo][controller][ui][zoom]")
+{
+    ::Disrumpo::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    const auto modPanelId = Disrumpo::makeGlobalParamId(Disrumpo::GlobalParamType::kGlobalModPanelVisible);
+    controller.setParamNormalized(modPanelId, 0.0);
+
+    Krate::TestSupport::ensureVstguiInitialized();
+    Krate::TestSupport::ScopedInMemoryEditorZoomStore memory;
+    Krate::Plugins::saveEditorZoomStep("Disrumpo", 2);  // 150 %
+    Krate::TestSupport::StubPlugFrame host;
+    {
+        Krate::TestSupport::detail::ZoomProbeEditor ed(
+            controller, std::string(DISRUMPO_RESOURCES_DIR) + "/editor.uidesc",
+            {.pluginName = "Disrumpo", .templateName = "editor"}, host);
+        REQUIRE(ed.attached);
+        REQUIRE(ed.editor->zoomStep() == 2);
+        CHECK(ed.frameScale() == Catch::Approx(1.5));
+        CHECK(ed.frame()->getWidth() == Catch::Approx(1000.0 * 1.5));
+        CHECK(ed.frame()->getHeight() == Catch::Approx(600.0 * 1.5));
+
+        controller.setParamNormalized(modPanelId, 1.0);  // show the mod panel
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+        CHECK(ed.frame()->getWidth() == Catch::Approx(1000.0 * 1.5));
+        CHECK(ed.frame()->getHeight() == Catch::Approx(830.0 * 1.5));
+
+        controller.setParamNormalized(modPanelId, 0.0);  // and hide it
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+        CHECK(ed.frame()->getWidth() == Catch::Approx(1000.0 * 1.5));
+        CHECK(ed.frame()->getHeight() == Catch::Approx(600.0 * 1.5));
+    }
+    controller.terminate();
+}
+
+// Ruled by the user 2026-11-29 (specs/ui-zoom/plan.md section 6): after a drag to a custom size, a zoom pick keeps
+// that size, scaled, and the editor area stays the dragged one.
+TEST_CASE("Disrumpo editor keeps a dragged size, scaled, when the zoom changes", "[disrumpo][controller][ui][zoom]")
+{
+    ::Disrumpo::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    controller.setParamNormalized(
+        Disrumpo::makeGlobalParamId(Disrumpo::GlobalParamType::kGlobalModPanelVisible), 0.0);
+
+    Krate::TestSupport::ensureVstguiInitialized();
+    Krate::TestSupport::ScopedInMemoryEditorZoomStore memory;  // starts at 100 %
+    Krate::TestSupport::StubPlugFrame host;
+    {
+        Krate::TestSupport::detail::ZoomProbeEditor ed(
+            controller, std::string(DISRUMPO_RESOURCES_DIR) + "/editor.uidesc",
+            {.pluginName = "Disrumpo", .templateName = "editor"}, host);
+        REQUIRE(ed.attached);
+        const auto controls = ed.zoomControls();
+        REQUIRE(controls.size() == 1u);
+
+        Steinberg::ViewRect dragged(0, 0, 1200, 700);  // the user drags the window corner
+        Steinberg::IPlugView* view = ed.editor;
+        REQUIRE(view->onSize(&dragged) == Steinberg::kResultTrue);
+        REQUIRE(ed.frame()->getWidth() == Catch::Approx(1200.0));
+        REQUIRE(ed.frame()->getHeight() == Catch::Approx(700.0));
+
+        Krate::TestSupport::detail::pick(controls.front(), 2);  // 150 %
+        CHECK(ed.editor->zoomStep() == 2);
+        CHECK(ed.frame()->getWidth() == Catch::Approx(1200.0 * 1.5));
+        CHECK(ed.frame()->getHeight() == Catch::Approx(700.0 * 1.5));
+        const VSTGUI::CRect area = Krate::Plugins::frameDesignRect(*ed.frame());
+        CHECK(area.getWidth() == Catch::Approx(1200.0));
+        CHECK(area.getHeight() == Catch::Approx(700.0));
+    }
     controller.terminate();
 }
 

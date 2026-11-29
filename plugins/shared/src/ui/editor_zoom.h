@@ -9,7 +9,8 @@
 //
 // A zoomed frame carries a scale transform: frame->getViewSize() is in zoomed pixels while every child view uses the
 // unzoomed design coordinates. Code that sizes a child from the frame (an overlay, a popup bound) uses
-// frameDesignRect(), never frame->getViewSize().
+// frameDesignRect(), never frame->getViewSize(); code that asks the host for a size (requestResize) passes the design
+// size through frameWindowSize().
 //
 // UI thread only. Nothing here is reachable from the audio thread.
 // ==============================================================================
@@ -54,6 +55,20 @@ inline constexpr int kEditorZoomStepCount = static_cast<int>(kEditorZoomSteps.si
 /// when the editor opens sets the transform without updating getZoom() (vst3editor.cpp:2079-2081).
 [[nodiscard]] inline VSTGUI::CRect frameDesignRect(const VSTGUI::CFrame& frame) {
     return designRectOf(frame.getViewSize(), frame.getTransform());
+}
+
+/// `designSize` with the scale of `transform` applied: the window size for an editor area of that design size.
+[[nodiscard]] inline VSTGUI::CPoint windowSizeOf(const VSTGUI::CPoint& designSize,
+                                                const VSTGUI::CGraphicsTransform& transform) {
+    VSTGUI::CRect window(0, 0, designSize.x, designSize.y);
+    transform.transform(window);
+    return {window.getWidth(), window.getHeight()};
+}
+
+/// The window size for an editor area of `designSize` in `frame`: what VST3Editor::requestResize takes, since it asks
+/// the host for window pixels. An editor that sizes itself (Disrumpo) passes its design size through this.
+[[nodiscard]] inline VSTGUI::CPoint frameWindowSize(const VSTGUI::CFrame& frame, const VSTGUI::CPoint& designSize) {
+    return windowSizeOf(designSize, frame.getTransform());
 }
 
 /// The remembered step for `pluginName`; 0 (100 %) when nothing is stored or the file is unreadable or invalid.

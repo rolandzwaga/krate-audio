@@ -266,3 +266,32 @@ TEST_CASE("Disrumpo_SiteScreenshots", "[.][screenshots][site]") {
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
     std::cout << "site and manual shots written to " << dir.string() << '\n';
 }
+
+// Review images for the editor zoom (specs/ui-zoom/plan.md step P.6): the editor at 125 % to 200 %, for soft hairlines
+// and clipped text. Never a gate: disrumpo_tests.exe "Disrumpo_ZoomShots" with DISRUMPO_ZOOM_SHOTS_DIR set (default
+// <temp>/disrumpo-zoom-shots).
+TEST_CASE("Disrumpo_ZoomShots", "[.][zoom-shots]") {
+    namespace Shots = ::Krate::TestSupport::Screenshots;
+    REQUIRE(Shots::initPlatformForShots());
+    const std::filesystem::path dir = Shots::shotsDir("DISRUMPO_ZOOM_SHOTS_DIR", "disrumpo-zoom-shots");
+
+    auto controller = Steinberg::owned(new Disrumpo::Controller());
+    REQUIRE(controller->initialize(nullptr) == Steinberg::kResultOk);
+    {
+        Disrumpo::TestSupport::HeadlessEditor editor(*controller);
+        REQUIRE(editor.ready());
+        VSTGUI::CFrame* frame = editor.frame();
+        VSTGUI::CViewContainer* root = frame->getView(0) != nullptr ? frame->getView(0)->asViewContainer() : nullptr;
+        REQUIRE(root != nullptr);
+        if (!root->isAttached()) {
+            root->attached(frame);
+        }
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+
+        CHECK(Shots::writeZoomShots(root, dir) == 4);
+
+        editor.close();
+    }
+    REQUIRE(controller->terminate() == Steinberg::kResultOk);
+    std::cout << "zoom shots written to " << dir.string() << '\n';
+}
