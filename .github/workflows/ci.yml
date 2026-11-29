@@ -285,6 +285,11 @@ jobs:
           node tools/lint-serial-test-runs.js --self-test
           node tools/lint-serial-test-runs.js
 
+      # The tool that rewrites tools/ci-test-times.json from the shards' ci-test-times annotations: a wrong merge
+      # would unbalance every shard matrix (a stale table made one 34 min Windows shard beside 12 min ones, 2026-11-29).
+      - name: CI test-times refresh self-test
+        run: node tools/refresh-ci-test-times.js --self-test
+
       # Catches a per-push TEST_CASE that asserts on its own wall clock without the [wallclock] tag. Sharded gates
       # load every core; such a case reads 1.5-2x slower there and goes red on untouched code (Profundum render
       # guards 17-23 s against a 15 s bar, a Seraphis per-block budget, 2026-10-26). tools/run-gate.js runs
