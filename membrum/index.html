@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Membrum – Free Drum Synthesizer VST3 Plugin | Krate Audio</title>
-    <meta name="description" content="Free open-source physical-modelling drum synth VST3 plugin: 32 pads, 6 exciters, 6 body models, 20 factory kits, no samples. Windows, macOS, Linux.">
+    <meta name="description" content="Free open-source physical-modelling drum synth VST3 plugin: 32 pads, 7 exciters, 6 body models, 20 factory kits, no samples. Windows, macOS, Linux.">
     <link rel="canonical" href="https://krateaudio.com/membrum/">
     <meta property="og:title" content="Membrum – Free Drum Synthesizer VST3 Plugin">
-    <meta property="og:description" content="Free open-source physical-modelling drum synth VST3 plugin: 32 pads, 6 exciters, 6 body models, 20 factory kits, no samples. Windows, macOS, Linux.">
+    <meta property="og:description" content="Free open-source physical-modelling drum synth VST3 plugin: 32 pads, 7 exciters, 6 body models, 20 factory kits, no samples. Windows, macOS, Linux.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://krateaudio.com/membrum/">
     <meta name="robots" content="index, follow, max-image-preview:large">
@@ -48,7 +48,7 @@
           "@type": "SoftwareApplication",
           "@id": "https://krateaudio.com/membrum/#software",
           "name": "Membrum",
-          "description": "Free open-source physical-modelling drum synth VST3 plugin: 32 pads, 6 exciters, 6 body models, 20 factory kits, no samples. Windows, macOS, Linux.",
+          "description": "Free open-source physical-modelling drum synth VST3 plugin: 32 pads, 7 exciters, 6 body models, 20 factory kits, no samples. Windows, macOS, Linux.",
           "url": "https://krateaudio.com/membrum/",
           "applicationCategory": "MultimediaApplication",
           "applicationSubCategory": "Audio Plugin",
@@ -71,7 +71,7 @@
           },
           "screenshot": "https://krateaudio.com/membrum/images/hero.png",
           "releaseNotes": "https://github.com/rolandzwaga/krate-audio/blob/main/plugins/membrum/CHANGELOG.md",
-          "dateModified": "2026-11-24T18:16:20+01:00"
+          "dateModified": "2026-11-29T14:19:35+01:00"
         },
         {
           "@type": "BreadcrumbList",
@@ -148,7 +148,7 @@
 
         <section class="overview">
             <h2>Overview</h2>
-            <p>Membrum is a 32-pad drum machine that synthesises every hit from first principles &mdash; no samples. Each pad pairs one of six excitation types (impulse, mallet, noise burst, friction, FM impulse, feedback) with one of six body models (membrane, plate, shell, string, bell, noise body). The bodies are modal resonator banks tuned with research-backed mode ratios (Bessel for membranes, Chladni for plates and bells), with per-mode damping, air-loading correction, mode scatter, and head/shell coupling layered on top.</p>
+            <p>Membrum is a 32-pad drum machine that synthesises every hit from first principles &mdash; no samples. Each pad pairs one of seven excitation types (impulse, mallet, noise burst, friction, FM impulse, feedback, clap) with one of six body models (membrane, plate, shell, string, bell, noise body), giving 42 base voice fabrics. The bodies are modal resonator banks tuned with research-backed mode ratios (Bessel for membranes, Hibberts&rsquo; church-bell partials for bells), with per-mode damping, air-loading correction, mode scatter, and a feedforward head/shell bank layered on top.</p>
             <p>On top of the modal core, every pad carries a parallel filtered-noise layer, a raised-cosine attack click, a Tone Shaper chain (drive, wavefolder, SVF filter with envelope, scripted pitch envelope), an Unnatural Zone (mode stretch, decay skew, mode inject, nonlinear coupling, material morph), and a nonlinear tension modulation that reproduces the tom-tom &ldquo;kerthump&rdquo; pitch glide. Five per-pad macros (Tightness, Brightness, Body Size, Punch, Complexity) collapse all of that into single-knob sound shaping. 20 factory kits across Acoustic, Electronic, Percussive, and Unnatural subcategories ship out of the box.</p>
         </section>
 
@@ -156,40 +156,41 @@
             <h2>Features</h2>
             <ul>
                 <li><strong>32-pad grid (4&times;8)</strong> &mdash; MIDI notes 36&ndash;67 mapped to a 4-row, 8-column pad layout with per-pad glow reflecting voice activity, level, and category color coding</li>
-                <li><strong>6 exciter types</strong> &mdash; Impulse, Mallet, Noise Burst, Friction, FM Impulse, and Feedback (with energy limiter). Velocity-controlled spectral response: soft hits dark, hard hits bright</li>
-                <li><strong>6 body models</strong> &mdash; Membrane (48-mode Bessel), Plate (48 modes), Shell (32 modes), String (waveguide), Bell (16 Chladni modes), and Noise Body (40 modes + broadband layer)</li>
+                <li><strong>7 exciter types</strong> &mdash; Impulse, Mallet, Noise Burst, Friction, FM Impulse, Feedback (with energy limiter), and Clap. Velocity-controlled spectral response: soft hits dark, hard hits bright</li>
+                <li><strong>6 body models</strong> &mdash; Membrane (48-mode Bessel), Plate (48 modes), Shell (32 free-free bar partials), String (waveguide), Bell (16 Hibberts bell partials), and Noise Body (64 modes + broadband layer)</li>
                 <li><strong>Per-mode damping law</strong> &mdash; Chaigne-Askenfelt (1993) `R_k = b1 + b3&middot;f&sup2;` so the same body can dial from metallic ring (low b3) to woody thump (high b3) without touching the fundamental</li>
-                <li><strong>Air-loading correction</strong> &mdash; Rossing-tabulated low-mode frequency depression for realistic kick / tom sub-bass; per-pad blend between pure Bessel and full Rossing curve</li>
-                <li><strong>Head &harr; shell coupling</strong> &mdash; Optional second modal bank (24 shell modes) running in parallel with bidirectional energy exchange. Stability-clamped two-bank feedback loop; closes the &ldquo;no body weight&rdquo; gap on kicks and toms</li>
-                <li><strong>Nonlinear tension modulation</strong> &mdash; Energy-dependent pitch glide reproducing the 808 / acoustic-tom &ldquo;kerthump&rdquo;: 20 ms energy follower drives block-rate frequency scale, depth scaled by velocity&sup2;</li>
-                <li><strong>Parallel noise + click layers</strong> &mdash; Always-on filtered noise alongside the modal body plus a 2&ndash;5 ms raised-cosine attack click. Per-pad mix, cutoff, resonance, color, decay, and contact time</li>
-                <li><strong>Tone Shaper</strong> &mdash; Per-pad signal-shaping chain: drive (alias-safe waveshaper) &rarr; wavefolder &rarr; DC blocker &rarr; SVF filter (LP/HP/BP) with dedicated 4-stage filter envelope, plus absolute-Hz pitch envelope (start, end, time, exp/lin curve) for 808-style transient sweeps</li>
+                <li><strong>Air-loading correction</strong> &mdash; Fletcher &amp; Rossing air-loaded membrane mode frequencies (the low modes sit below the in-vacuo Bessel ratios); per-pad blend between pure Bessel and the full air-loaded curve</li>
+                <li><strong>Head &harr; shell coupling</strong> &mdash; Optional second modal bank (24 free-free bar partials) driven by the body and mixed in additively. Feedforward only, with no return path into the body, so the pair cannot self-oscillate; closes the &ldquo;no body weight&rdquo; gap on kicks and toms</li>
+                <li><strong>Nonlinear tension modulation</strong> &mdash; Energy-dependent pitch glide reproducing the 808 / acoustic-tom &ldquo;kerthump&rdquo;: the head&rsquo;s modal energy sets a pitch factor on the control grid (32 samples at 48 kHz), so soft hits barely bend and a full-velocity hit starts about 1.5 semitones sharp on a Membrane and glides down</li>
+                <li><strong>Parallel noise + click layers</strong> &mdash; Always-on filtered noise alongside the modal body plus a 2&ndash;5 ms raised-cosine attack click, both summed with the body before Mode Inject and the Tone Shaper. Per-pad mix, cutoff, resonance, color, decay, and contact time</li>
+                <li><strong>Tone Shaper</strong> &mdash; Per-pad signal-shaping chain: drive (reciprocal-square-root waveshaper, oversampled) &rarr; wavefolder &rarr; SVF filter (LP/HP/BP) with dedicated 4-stage filter envelope, plus absolute-Hz pitch envelope (start, end, time, exp/lin curve) for 808-style transient sweeps</li>
                 <li><strong>Unnatural Zone</strong> &mdash; Mode Stretch (0.5&ndash;2.0), Decay Skew (&plusmn;1), Mode Inject with phase randomisation, Nonlinear Coupling with energy limiter, and Material Morph (2-point envelope, 10&ndash;2000 ms)</li>
                 <li><strong>5 per-pad macros</strong> &mdash; Tightness, Brightness, Body Size, Punch, and Complexity. Each maps to a curated set of underlying parameters via incremental delta application; underlying parameters remain independently automatable</li>
                 <li><strong>Per-pad enabled toggle</strong> &mdash; Click the bottom-right power glyph on any pad to silence it without touching its parameters; disabled pads silently short-circuit at note-on (no allocator, no choke)</li>
                 <li><strong>Acoustic / Extended UI mode</strong> &mdash; Session-scoped toggle that filters the selected-pad panel to natural-drum essentials or the full extended parameter set. All parameters remain reachable via host automation regardless of mode</li>
                 <li><strong>Up to 16-voice polyphony</strong> &mdash; Configurable max polyphony (4&ndash;16) with three voice-stealing policies: Oldest (allocator-driven), Quietest (amplitude scan), and Priority (highest-pitch stolen first, protects kick/snare). 5 ms exponential fast-release prevents click on steal/choke (peak click &le; -30 dBFS)</li>
                 <li><strong>8 choke groups</strong> &mdash; SoundFont 2.04 Exclusive Class semantics: hi-hats and other choke-paired pads cut each other on note-on with cross-group isolation</li>
-                <li><strong>Multi-output routing</strong> &mdash; 16 stereo output buses; per-pad bus assignment lets you route ride / cymbals / drones to dedicated buses for separate DAW processing</li>
-                <li><strong>Coupling system</strong> &mdash; Global Coupling, Snare Buzz, Tom Resonance, and Coupling Delay knobs plus per-pad coupling amounts produce sympathetic resonance between pads (toms ring the snare wires, kick excites the floor tom, etc.)</li>
-                <li><strong>Master output gain</strong> &mdash; [-24..+12] dB range with 6 dB of default headroom; main bus only (aux buses pre-master)</li>
+                <li><strong>Multi-output routing</strong> &mdash; 16 stereo output buses; per-pad bus assignment sends ride / cymbals / drones to dedicated buses for separate DAW processing. An aux bus is a send: the pad also stays in the main mix, and the aux copy is taken after the pan and before coupling, the limiter and the master gain</li>
+                <li><strong>Coupling system</strong> &mdash; Global Coupling, Snare Buzz, Tom Resonance, and Coupling Delay knobs plus per-pad coupling amounts produce sympathetic resonance between pads (Snare Buzz: the kick rings the snare; Tom Resonance: toms ring other toms)</li>
+                <li><strong>Master output gain</strong> &mdash; [-24..+12] dB range with 6 dB of default headroom; main bus only (aux buses pre-master). The main bus ends in a -1 dBTP true-peak limiter with 1 ms look-ahead, reported to the host as latency</li>
                 <li><strong>Custom VSTGUI editor</strong> &mdash; 4&times;8 pad grid, selected-pad parameter panel with fieldset organisation, kit and per-pad preset browsers, voice-management UI, output-routing UI, coupling section with formatted value displays. Cross-platform via VSTGUI only</li>
                 <li><strong>20 factory kit presets</strong> &mdash; 5 each across Acoustic (Studio Kit, Jazz Brushes, Rock Big Room, Vintage Wood, Orchestral), Electronic (808, 909, LinnDrum CR-78, Modular West Coast, Trap Modern), Percussive (Hand Drums, Latin Perc, Tabla, World Metal, Cajon &amp; Frames), and Unnatural (Experimental FX, Glass Bell Garden, Drone &amp; Sustain, Chaos Engine, Ghost Bones)</li>
-                <li><strong>Real-time safe</strong> &mdash; Zero allocations on the audio thread; all DSP banks pre-allocated. ExciterBank and BodyBank pre-allocate every variant up front; voice switches via tagged-union dispatch with no virtual calls or per-sample branching</li>
+                <li><strong>Real-time safe</strong> &mdash; Zero allocations on the audio thread. ExciterBank and BodyBank prepare every variant once at setup; switching an exciter or a body only re-arms the selected instance, so it never allocates, frees or builds a table on the audio thread</li>
                 <li><strong>Cross-platform</strong> &mdash; VST3 (Windows, macOS, Linux) + Audio Unit (macOS), pluginval strictness 5 verified on Windows, auval verified on macOS</li>
             </ul>
         </section>
 
         <section class="features">
             <h2>Exciters</h2>
-            <p>Each pad picks one of six excitation models. All exciters scale spectral content with velocity so the same pad sounds darker when struck softly and brighter when struck hard.</p>
+            <p>Each pad picks one of seven excitation models. All exciters scale spectral content with velocity so the same pad sounds darker when struck softly and brighter when struck hard.</p>
             <ul>
-                <li><strong>Impulse</strong> &mdash; Single-sample velocity-scaled impulse for sharp, clean attacks. The reference exciter for kicks and rim shots</li>
-                <li><strong>Mallet</strong> &mdash; Raised-cosine contact pulse with velocity-controlled contact time. Longer attack with more body tone; the canonical tom and timpani exciter</li>
+                <li><strong>Impulse</strong> &mdash; A short, hard Hertz-contact pulse (about 3.8 ms at full velocity, 7 ms at velocity 0.1) for sharp, clean attacks. The reference exciter for kicks and rim shots</li>
+                <li><strong>Mallet</strong> &mdash; A softer Hertz-contact pulse whose contact time follows the mallet mass and the body&rsquo;s size. Longer attack with more body tone; the canonical tom and timpani exciter</li>
                 <li><strong>Noise Burst</strong> &mdash; Filtered-noise excitation with controllable burst duration. The basis for snares, hi-hats, cymbals, and brushes</li>
                 <li><strong>Friction</strong> &mdash; Bowed / scraped excitation with controllable pressure for sustained drones, singing bowls, and brush sweeps</li>
                 <li><strong>FM Impulse</strong> &mdash; Two-operator FM impulse with selectable carrier-modulator ratio for metallic, bell-like, and digital-cowbell tones</li>
                 <li><strong>Feedback</strong> &mdash; Self-exciting feedback loop with built-in energy limiter for chaotic, runaway-resonance percussion</li>
+                <li><strong>Clap</strong> &mdash; Four broadband noise bursts at 0, 10, 21 and 33 ms through a 2.2 kHz lowpass, the &ldquo;several hands not quite in sync&rdquo; flam; velocity opens a second lowpass for a sharper crack. The diffuse room tail comes from the Noise Layer</li>
             </ul>
         </section>
 
@@ -197,12 +198,12 @@
             <h2>Body Models</h2>
             <p>The body model determines how the exciter's energy maps to a pitched, resonant tail. Each model is a parallel modal resonator bank with research-backed mode ratios.</p>
             <ul>
-                <li><strong>Membrane</strong> &mdash; 48 Bessel-function modes for circular drum heads. Air-loading correction depresses the lowest modes for realistic kick and tom sub-bass. The reference body for kicks, snares, toms, and hand drums</li>
+                <li><strong>Membrane</strong> &mdash; 48 Bessel-function modes for circular drum heads. Air-loading correction moves the lowest modes to their air-loaded frequencies. The reference body for kicks, snares, toms, and hand drums</li>
                 <li><strong>Plate</strong> &mdash; 48 plate-mode ratios for rim shots, claves, cajón fronts, and side sticks. Higher modal density than membrane gives a denser, more inharmonic spectrum</li>
-                <li><strong>Shell</strong> &mdash; 32 cylindrical-shell modes. Often used as the secondary bank in head/shell coupling, but stand-alone for woody side sticks and cajóns</li>
-                <li><strong>String</strong> &mdash; Waveguide string body with mode-stretch control for tubular bells, mbiras, bowed drones, and tabla tanpura</li>
-                <li><strong>Bell</strong> &mdash; 16 Chladni-pattern bell modes with metallic damping (b3 = 0). FM-driven bells produce cowbells, agogos, crotales, and singing bowls</li>
-                <li><strong>Noise Body</strong> &mdash; 40-mode hybrid plus a broadband noise layer. The cymbal body: high inharmonic mode density for crashes, rides, and hi-hats with shimmer-tail noise mixed back into the modal sum</li>
+                <li><strong>Shell</strong> &mdash; 32 free-free bar partials (a glockenspiel-style bar, not a model of a drum shell). Also the secondary bank in head/shell coupling, and stand-alone for woody side sticks and cajóns</li>
+                <li><strong>String</strong> &mdash; Digital waveguide string body, with Strike Position as the pick position, for tubular bells, mbiras, bowed drones, and tabla tanpura</li>
+                <li><strong>Bell</strong> &mdash; 16 church-bell partials after Hibberts (hum, prime, tierce, quint, nominal), with damping that follows the Material control. FM-driven bells produce cowbells, agogos, crotales, and singing bowls</li>
+                <li><strong>Noise Body</strong> &mdash; 64 modes plus a broadband noise layer. The cymbal body: high inharmonic mode density for crashes, rides, and hi-hats with shimmer-tail noise mixed back into the modal sum</li>
             </ul>
         </section>
 
