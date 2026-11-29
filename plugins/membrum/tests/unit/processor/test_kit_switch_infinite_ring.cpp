@@ -21,23 +21,25 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "state/state_codec.h"
+#include "dsp/bodies/body_damping_encoding.h"
 #include "dsp/default_kit.h"
+#include "dsp/macro_offsets.h"
 #include "dsp/pad_config.h"
+#include "unit/state/vstpreset_chunk.h"
 
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "public.sdk/source/common/memorystream.h"
-#include "public.sdk/source/vst/vstpresetfile.h"
 
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <set>
-#include <fstream>
 #include <vector>
 
 using namespace Steinberg;
@@ -121,40 +123,8 @@ IPtr<MemoryStream> loadFactoryPreset(const std::string& subcat,
     const auto root = factoryPresetRoot();
     if (root.empty())
         return nullptr;
-    const auto path = root / subcat / (kitName + ".vstpreset");
-    if (!std::filesystem::exists(path))
-        return nullptr;
-
-    std::ifstream in(path, std::ios::binary);
-    if (!in)
-        return nullptr;
-    in.seekg(0, std::ios::end);
-    const auto size = static_cast<std::streamsize>(in.tellg());
-    in.seekg(0, std::ios::beg);
-    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
-    if (size > 0)
-        in.read(reinterpret_cast<char*>(bytes.data()), size);
-
-    // Parse the VST3 PresetFile header and extract the Comp chunk.
-    auto presetStream = owned(new MemoryStream(
-        reinterpret_cast<char*>(bytes.data()), static_cast<TSize>(bytes.size())));
-    presetStream->seek(0, IBStream::kIBSeekSet, nullptr);
-    PresetFile pf(presetStream);
-    if (!pf.readChunkList())
-        return nullptr;
-    const auto* compEntry = pf.getEntry(kComponentState);
-    if (compEntry == nullptr)
-        return nullptr;
-
-    auto out = owned(new MemoryStream());
-    presetStream->seek(compEntry->offset, IBStream::kIBSeekSet, nullptr);
-    std::vector<std::uint8_t> chunk(static_cast<std::size_t>(compEntry->size));
-    int32 got = 0;
-    presetStream->read(chunk.data(), static_cast<int32>(chunk.size()), &got);
-    int32 written = 0;
-    out->write(chunk.data(), static_cast<int32>(chunk.size()), &written);
-    out->seek(0, IBStream::kIBSeekSet, nullptr);
-    return out;
+    return Membrum::TestHelpers::componentChunkFromFile(
+        root / subcat / (kitName + ".vstpreset"));
 }
 
 // ---- Event list shims -------------------------------------------------------
@@ -189,6 +159,18 @@ public:
         e.noteOn.channel = 0;
         events_.push_back(e);
     }
+    // T6.11: a key release (a held Friction bow or Mode Inject plateau ends
+    // at its note-off).
+    void noteOff(int16 midi, int32 sampleOffset)
+    {
+        Event e{};
+        e.type = Event::kNoteOffEvent;
+        e.sampleOffset = sampleOffset;
+        e.noteOff.pitch = midi;
+        e.noteOff.velocity = 0.0f;
+        e.noteOff.channel = 0;
+        events_.push_back(e);
+    }
     void clear() { events_.clear(); }
 private:
     std::vector<Event> events_;
@@ -211,22 +193,17 @@ struct Fixture
     Membrum::Processor processor;
     std::array<float, kBlockSize> outL{};
     std::array<float, kBlockSize> outR{};
-    float* outChans[2];
-    AudioBusBuffers outBus{};
+    Membrum::TestRig::OutputBuses outBus;
     ProcessData data{};
     BlockNoteEvents events;
 
     Fixture()
     {
-        outChans[0] = outL.data();
-        outChans[1] = outR.data();
-        outBus.numChannels = 2;
-        outBus.channelBuffers32 = outChans;
+        outBus.bind(outL.data(), outR.data(), kBlockSize);
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = kBlockSize;
-        data.numOutputs = 1;
-        data.outputs = &outBus;
+        outBus.attach(data);
         data.inputEvents = &events;
 
         processor.initialize(nullptr);
@@ -437,7 +414,26 @@ TEST_CASE("Heavy-then-default kit switch decays to silence within 5 s",
 // ============================================================================
 namespace {
 
-void runPerPadSustainTest(const std::string& subcat, const std::string& kitName)
+// Fix plan T6.11 (user ruling 2026-11-25, T6.10 / MB-184): a Friction pad
+// bows and a modeInject > 0 pad holds its plateau until the note-off, so a
+// NoteOn-only hit on either sustains by design ("sustains until note-off").
+// Fix plan T8.5: judged on the config the voice PLAYS (macro offsets
+// applied). 14 factory pads store an inject amount their macros take to 0
+// (Jazz Brushes 36, 40, 41, 43, 45, 47, 48, 50; Rock Big Room 36; Vintage
+// Wood 36, 40, 43, 45, 47): they hold nothing and are swept like any pad.
+[[nodiscard]] bool sustainsUntilNoteOff(const PadSnapshot& p)
+{
+    Membrum::PadConfig stored;
+    Membrum::State::applyPadSnapshot(p, stored);
+    const Membrum::PadConfig played = Membrum::applyMacroOffsets(stored);
+    return played.exciterType == Membrum::ExciterType::Friction || played.modeInjectAmount > 0.0f;
+}
+
+// `noteOffAfterMs` < 0: NoteOn-only (pad-style host), and the pads that
+// sustain until a note-off are skipped. >= 0: a MIDI note-off follows every
+// hit after that time, and every enabled pad is swept (T6.11).
+void runPerPadSustainTest(const std::string& subcat, const std::string& kitName,
+                          double noteOffAfterMs = -1.0)
 {
     auto kitStream = loadFactoryPreset(subcat, kitName);
     if (!kitStream)
@@ -453,16 +449,17 @@ void runPerPadSustainTest(const std::string& subcat, const std::string& kitName)
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
     {
         // Skip pads disabled by the preset's Phase 8F enable toggle.
-        // PadSnapshot stores enabled in sound[51] (per state_codec layout).
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] < 0.5)
+        // PadSnapshot stores enabled in sound[Membrum::kSlotEnabled] (per state_codec layout).
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] < 0.5)
             continue;
 
-        // D3 (06-orchestralKit-fix-plan.md): Friction sustains WITHOUT
-        // note-off by design (bowed excitation) -- a NoteOn-only sweep
-        // would flag it as an infinite ring. Every other exciter must
-        // decay to silence on its own.
-        if (kit.pads[static_cast<std::size_t>(pad)].exciterType ==
-            Membrum::ExciterType::Friction)
+        // D3 (06-orchestralKit-fix-plan.md), T6.11: Friction and
+        // modeInject > 0 pads sustain until note-off by design (the
+        // documented contract) -- a NoteOn-only sweep would flag them as
+        // an infinite ring, so it skips them; the note-off sweep below
+        // covers them. Every other pad must decay to silence on its own.
+        if (noteOffAfterMs < 0.0
+            && sustainsUntilNoteOff(kit.pads[static_cast<std::size_t>(pad)]))
             continue;
 
         // Each pad gets a fresh Processor so leftover state from the prior
@@ -475,6 +472,10 @@ void runPerPadSustainTest(const std::string& subcat, const std::string& kitName)
         f.events.noteOn(midi, 0);
         f.renderBlock();
 
+        // T6.11: the note-off, `noteOffAfterMs` after the note-on.
+        const long noteOffSample = noteOffAfterMs >= 0.0
+            ? std::lround(noteOffAfterMs * 0.001 * kSampleRate) : -1;
+        long rendered = kBlockSize;
         const int blocksPerWin = blocksPerSecond();
         float winPeaks[10] = {};
         for (int win = 0; win < 10; ++win)
@@ -482,13 +483,17 @@ void runPerPadSustainTest(const std::string& subcat, const std::string& kitName)
             float winPeak = 0.0f;
             for (int i = 0; i < blocksPerWin; ++i)
             {
+                if (noteOffSample >= rendered && noteOffSample < rendered + kBlockSize)
+                    f.events.noteOff(midi, static_cast<int32>(noteOffSample - rendered));
                 f.renderBlock();
+                rendered += kBlockSize;
                 winPeak = std::max(winPeak, f.blockPeak());
             }
             winPeaks[win] = winPeak;
         }
 
-        INFO(kitName << " pad " << pad << " (MIDI " << midi << ") peaks:"
+        INFO(kitName << " pad " << pad << " (MIDI " << midi << ", note-off after "
+             << noteOffAfterMs << " ms; < 0: none) peaks:"
              << " s1=" << winPeaks[0] << " s2=" << winPeaks[1]
              << " s3=" << winPeaks[2] << " s4=" << winPeaks[3]
              << " s5=" << winPeaks[4] << " s6=" << winPeaks[5]
@@ -548,8 +553,11 @@ TEST_CASE("Per-pad single hit decays to silence on Orchestral",
 // reports; the remaining kits were never swept, and several ship
 // modeInject > 0 pads whose pre-D2 undamped plateau (~-20 dBFS) sat above
 // the -60 dBFS voice auto-release threshold -- i.e. they rang forever on
-// note-on-only (pad-style) hosts with zero test coverage. Friction pads are
-// skipped inside the sweep (design-sustain without note-off).
+// note-on-only (pad-style) hosts with zero test coverage.
+// Fix plan T6.11: a Friction pad bows and a modeInject > 0 pad holds its
+// plateau until the note-off, so the NoteOn-only sweep skips both; the note-off
+// sweeps (a MIDI note-off 200 ms after each hit) cover every enabled pad of
+// every kit, Friction and inject pads included, against the same checks.
 // ============================================================================
 // One TEST_CASE per subcategory rather than a single all-kits loop. The
 // sweep is the heaviest case in the suite (~25 s natively, and memcheck
@@ -561,7 +569,9 @@ TEST_CASE("Per-pad single hit decays to silence on Orchestral",
 // this list is exhaustive by construction.
 namespace {
 
-void sweepSubcategory(const std::string& subcat, int minKits)
+// `noteOffAfterMs` as runPerPadSustainTest; with a note-off every kit of the
+// subcategory is swept (the dedicated cases above are NoteOn-only).
+void sweepSubcategory(const std::string& subcat, int minKits, double noteOffAfterMs = -1.0)
 {
     const auto root = factoryPresetRoot();
     if (root.empty())
@@ -589,10 +599,10 @@ void sweepSubcategory(const std::string& subcat, int minKits)
         if (file.path().extension() != ".vstpreset")
             continue;
         const std::string kitName = file.path().stem().string();
-        if (covered.contains(kitName))
+        if (noteOffAfterMs < 0.0 && covered.contains(kitName))
             continue;
         INFO("sweeping " << subcat << "/" << kitName);
-        runPerPadSustainTest(subcat, kitName);
+        runPerPadSustainTest(subcat, kitName, noteOffAfterMs);
         ++swept;
     }
     // A shrinking roster here means presets went missing, not that
@@ -628,6 +638,33 @@ TEST_CASE("Per-pad single hit decays to silence on every Unnatural kit (NoteOn-o
     sweepSubcategory("Unnatural", 5);
 }
 
+// T6.11: every pad of every kit, a MIDI note-off 200 ms after the hit.
+constexpr double kSweepNoteOffMs = 200.0;
+
+TEST_CASE("Per-pad hit with a note-off at 200 ms decays to silence on every Acoustic kit",
+          "[membrum][processor][infinite_ring][regression][factory][per_pad][all_kits][note_off][long]")
+{
+    sweepSubcategory("Acoustic", 5, kSweepNoteOffMs);
+}
+
+TEST_CASE("Per-pad hit with a note-off at 200 ms decays to silence on every Electronic kit",
+          "[membrum][processor][infinite_ring][regression][factory][per_pad][all_kits][note_off][long]")
+{
+    sweepSubcategory("Electronic", 5, kSweepNoteOffMs);
+}
+
+TEST_CASE("Per-pad hit with a note-off at 200 ms decays to silence on every Percussive kit",
+          "[membrum][processor][infinite_ring][regression][factory][per_pad][all_kits][note_off][long]")
+{
+    sweepSubcategory("Percussive", 5, kSweepNoteOffMs);
+}
+
+TEST_CASE("Per-pad hit with a note-off at 200 ms decays to silence on every Unnatural kit",
+          "[membrum][processor][infinite_ring][regression][factory][per_pad][all_kits][note_off][long]")
+{
+    sweepSubcategory("Unnatural", 5, kSweepNoteOffMs);
+}
+
 // ============================================================================
 // Rapid-hit reproduction (the actual user recipe): no kit switch, just
 // hammer multiple pads on a single kit and let the audio settle. The user
@@ -652,7 +689,7 @@ void runRapidHitSingleKitTest(const std::string& subcat,
     // Build the list of enabled pads.
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5)
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)
             enabled.push_back(static_cast<int16>(36 + pad));
     REQUIRE(!enabled.empty());
 
@@ -670,6 +707,12 @@ void runRapidHitSingleKitTest(const std::string& subcat,
                         /*velocity*/ 1.0f);
         f.renderBlock();
     }
+    // T6.11: the keys come up with the first quiet block. A note-off acts
+    // only on a sustaining exciter or plateau (Friction and modeInject > 0
+    // hold until it by design, a Feedback loop is released by it); FR-114
+    // leaves every other pad's hit alone.
+    for (const int16 midi : enabled)
+        f.events.noteOff(midi, 0);
 
     // 10 s of quiet, per-second peak.
     const int blocksPerWin = blocksPerSecond();
@@ -780,7 +823,7 @@ void runRapidHitWithVelocityVariation(const std::string& subcat,
 
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5)
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)
             enabled.push_back(static_cast<int16>(36 + pad));
     REQUIRE(!enabled.empty());
 
@@ -804,6 +847,10 @@ void runRapidHitWithVelocityVariation(const std::string& subcat,
                         /*velocity*/ velocities[i % numVels]);
         f.renderBlock();
     }
+    // T6.11: the keys come up with the first quiet block (see
+    // runRapidHitSingleKitTest).
+    for (const int16 midi : enabled)
+        f.events.noteOff(midi, 0);
 
     const int blocksPerWin = blocksPerSecond();
     float winPeaks[10] = {};
@@ -868,7 +915,7 @@ void runRapidNoteOnOffPairs(const std::string& subcat,
 
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5)
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)
             enabled.push_back(static_cast<int16>(36 + pad));
     REQUIRE(!enabled.empty());
 
@@ -1159,8 +1206,7 @@ struct EnvFixture
     Membrum::Processor processor;
     std::vector<float> outL;
     std::vector<float> outR;
-    float* outChans[2];
-    AudioBusBuffers outBus{};
+    Membrum::TestRig::OutputBuses outBus;
     ProcessData data{};
     BlockNoteEvents events;
     int blockSize;
@@ -1169,15 +1215,11 @@ struct EnvFixture
     {
         outL.assign(bs, 0.0f);
         outR.assign(bs, 0.0f);
-        outChans[0] = outL.data();
-        outChans[1] = outR.data();
-        outBus.numChannels = 2;
-        outBus.channelBuffers32 = outChans;
+        outBus.bind(outL.data(), outR.data(), bs);
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = bs;
-        data.numOutputs = 1;
-        data.outputs = &outBus;
+        outBus.attach(data);
         data.inputEvents = &events;
 
         processor.initialize(nullptr);
@@ -1614,7 +1656,7 @@ TEST_CASE("Kick→snare on multi-bus configuration",
 // we think it should be.
 // ============================================================================
 TEST_CASE("Diagnostic: dump installed Jazz Brushes snare params",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1623,28 +1665,28 @@ TEST_CASE("Diagnostic: dump installed Jazz Brushes snare params",
     const auto& snare = kit.pads[2];
     WARN("Snare exciter=" << static_cast<int>(snare.exciterType)
          << " body=" << static_cast<int>(snare.bodyModel));
-    WARN("material=" << snare.sound[0]
-         << " size="     << snare.sound[1]
-         << " decay="    << snare.sound[2]
-         << " strike="   << snare.sound[3]
-         << " level="    << snare.sound[4]);
-    WARN("bodyDampingB1=" << snare.sound[42]
-         << " bodyDampingB3=" << snare.sound[43]
-         << " airLoading="    << snare.sound[44]
-         << " modeScatter="   << snare.sound[45]);
-    WARN("couplingStrength=" << snare.sound[46]
-         << " secondaryEnabled="  << snare.sound[47]
-         << " secondarySize="     << snare.sound[48]
-         << " secondaryMaterial=" << snare.sound[49]
-         << " tensionModAmt="     << snare.sound[50]);
-    WARN("decaySkew=" << snare.sound[20]
-         << " modeStretch=" << snare.sound[19]
-         << " modeInjectAmount=" << snare.sound[21]
-         << " nonlinearCoupling=" << snare.sound[22]);
-    WARN("noiseLayerMix=" << snare.sound[34]
-         << " noiseLayerCutoff=" << snare.sound[35]
-         << " noiseLayerResonance=" << snare.sound[36]
-         << " noiseLayerDecay=" << snare.sound[37]);
+    WARN("material=" << snare.sound[Membrum::kSlotMaterial]
+         << " size="     << snare.sound[Membrum::kSlotSize]
+         << " decay="    << snare.sound[Membrum::kSlotDecay]
+         << " strike="   << snare.sound[Membrum::kSlotStrikePosition]
+         << " level="    << snare.sound[Membrum::kSlotLevel]);
+    WARN("bodyDampingB1=" << snare.sound[Membrum::kSlotBodyDampingB1]
+         << " bodyDampingB3=" << snare.sound[Membrum::kSlotBodyDampingB3]
+         << " airLoading="    << snare.sound[Membrum::kSlotAirLoading]
+         << " modeScatter="   << snare.sound[Membrum::kSlotModeScatter]);
+    WARN("couplingStrength=" << snare.sound[Membrum::kSlotCouplingStrength]
+         << " secondaryEnabled="  << snare.sound[Membrum::kSlotSecondaryEnabled]
+         << " secondarySize="     << snare.sound[Membrum::kSlotSecondarySize]
+         << " secondaryMaterial=" << snare.sound[Membrum::kSlotSecondaryMaterial]
+         << " tensionModAmt="     << snare.sound[Membrum::kSlotTensionModAmt]);
+    WARN("decaySkew=" << snare.sound[Membrum::kSlotDecaySkew]
+         << " modeStretch=" << snare.sound[Membrum::kSlotModeStretch]
+         << " modeInjectAmount=" << snare.sound[Membrum::kSlotModeInjectAmount]
+         << " nonlinearCoupling=" << snare.sound[Membrum::kSlotNonlinearCoupling]);
+    WARN("noiseLayerMix=" << snare.sound[Membrum::kSlotNoiseLayerMix]
+         << " noiseLayerCutoff=" << snare.sound[Membrum::kSlotNoiseLayerCutoff]
+         << " noiseLayerResonance=" << snare.sound[Membrum::kSlotNoiseLayerResonance]
+         << " noiseLayerDecay=" << snare.sound[Membrum::kSlotNoiseLayerDecay]);
 }
 
 // ============================================================================
@@ -1674,7 +1716,7 @@ TEST_CASE("Recipe: JB → Tabla → JB never produces tonal output on any pad",
         REQUIRE(Membrum::State::readKitBlob(blob, kit) == kResultOk);
         std::vector<int16> pads;
         for (int p = 0; p < Membrum::kNumPads; ++p)
-            if (kit.pads[static_cast<std::size_t>(p)].sound[51] >= 0.5)
+            if (kit.pads[static_cast<std::size_t>(p)].sound[Membrum::kSlotEnabled] >= 0.5)
                 pads.push_back(static_cast<int16>(36 + p));
         return pads;
     };
@@ -1687,22 +1729,6 @@ TEST_CASE("Recipe: JB → Tabla → JB never produces tonal output on any pad",
         blob->seek(0, IBStream::kIBSeekSet, nullptr);
         f.processor.setState(blob);
     };
-
-    auto checkPhase = [&](const char* phase,
-                          const std::vector<int16>& pads)
-    {
-        for (int16 midi : pads)
-        {
-            // Each pad gets its own fresh Fixture so prior pads can't
-            // mask state. We re-do the recipe up to the current phase
-            // for each pad (slow but correct).
-            // The recipe phases are baked into the caller; here we
-            // just hit one pad per fixture.
-            (void)phase;
-            (void)midi;
-        }
-    };
-    (void)checkPhase;
 
     // Run the actual recipe on a single shared fixture. Tone-detection
     // happens on each pad as it's hit -- if ANY pad produces a sustained
@@ -1761,48 +1787,65 @@ TEST_CASE("Recipe: JB → Tabla → JB never produces tonal output on any pad",
 // Tests the modal bank in isolation -- if THIS sustains, the bug is in
 // modal_resonator_bank, not in any preset feature.
 // ============================================================================
-TEST_CASE("Diagnostic: minimal Membrane body at low b1 should decay",
-          "[membrum][processor][infinite_ring][regression][diag]")
+TEST_CASE("Minimal Membrane body at low b1 decays to silence",
+          "[membrum][processor][infinite_ring][regression]")
 {
     KitSnapshot kit = makeKitFromDefaults();
     // Override pad 0 with a minimal config.
     auto& p = kit.pads[0];
     p.exciterType = Membrum::ExciterType::Impulse;
     p.bodyModel   = Membrum::BodyModelType::Membrane;
-    // sound[0]=material, sound[1]=size, sound[2]=decay, sound[3]=strikePos,
-    // sound[4]=level. Defaults from defaultPad.
-    p.sound[0]  = 0.30;   // material
-    p.sound[1]  = 0.72;   // size
-    p.sound[2]  = 0.55;   // decay
-    p.sound[3]  = 0.50;   // strikePosition
-    p.sound[4]  = 0.82;   // level
+    // sound[Membrum::kSlotMaterial]=material, sound[Membrum::kSlotSize]=size, sound[Membrum::kSlotDecay]=decay, sound[Membrum::kSlotStrikePosition]=strikePos,
+    // sound[Membrum::kSlotLevel]=level. Defaults from defaultPad.
+    p.sound[Membrum::kSlotMaterial]  = 0.30;   // material
+    p.sound[Membrum::kSlotSize]  = 0.72;   // size
+    p.sound[Membrum::kSlotDecay]  = 0.55;   // decay
+    p.sound[Membrum::kSlotStrikePosition]  = 0.50;   // strikePosition
+    p.sound[Membrum::kSlotLevel]  = 0.82;   // level
     // Disable everything else
-    p.sound[42] = 0.18;   // bodyDampingB1
-    p.sound[43] = 0.05;   // bodyDampingB3
-    p.sound[44] = 0.0;    // airLoading
-    p.sound[45] = 0.0;    // modeScatter
-    p.sound[46] = 0.0;    // couplingStrength → no Phase 8D
-    p.sound[47] = 0.0;    // secondaryEnabled
-    p.sound[50] = 0.0;    // tensionModAmt → no Phase 8E
+    // bodyDampingB1 / B3 (sound[Membrum::kSlotBodyDampingB1] / [43]) are stored relative to the pad's
+    // derived law since T1.23. This case was written against the absolute
+    // legacy law (b1 = 0.2 + 0.18 * 49.8 s^-1, b3 = 0.05 * 1e-3 s), so encode
+    // that law against the pad it plays on, set below once the pad is complete.
+    p.sound[Membrum::kSlotAirLoading] = 0.0;    // airLoading
+    p.sound[Membrum::kSlotModeScatter] = 0.0;    // modeScatter
+    p.sound[Membrum::kSlotCouplingStrength] = 0.0;    // couplingStrength → no Phase 8D
+    p.sound[Membrum::kSlotSecondaryEnabled] = 0.0;    // secondaryEnabled
+    p.sound[Membrum::kSlotTensionModAmt] = 0.0;    // tensionModAmt → no Phase 8E
     // Phase 1-6 morph + UN zone
-    p.sound[19] = 0.333;  // modeStretch (1.0 in [-1,+1] → unity)
-    p.sound[20] = 0.5;    // decaySkew (norm 0.5 = 0 in [-1,+1])
-    p.sound[21] = 0.0;    // modeInjectAmount
-    p.sound[22] = 0.0;    // nonlinearCoupling
-    p.sound[23] = 0.0;    // morphEnabled
-    p.sound[34] = 0.0;    // noiseLayerMix
-    p.sound[39] = 0.0;    // clickLayerMix
+    p.sound[Membrum::kSlotModeStretch] = 0.333;  // modeStretch (1.0 in [-1,+1] → unity)
+    p.sound[Membrum::kSlotDecaySkew] = 0.5;    // decaySkew (norm 0.5 = 0 in [-1,+1])
+    p.sound[Membrum::kSlotModeInjectAmount] = 0.0;    // modeInjectAmount
+    p.sound[Membrum::kSlotNonlinearCoupling] = 0.0;    // nonlinearCoupling
+    p.sound[Membrum::kSlotMorphEnabled] = 0.0;    // morphEnabled
+    p.sound[Membrum::kSlotNoiseLayerMix] = 0.0;    // noiseLayerMix
+    p.sound[Membrum::kSlotClickLayerMix] = 0.0;    // clickLayerMix
     // ToneShaper: bypass everything. setting filter cutoff to max & no env.
-    p.sound[5]  = 0.0;    // tsFilterType (LP)
-    p.sound[6]  = 1.0;    // tsFilterCutoff (max → bypass)
-    p.sound[7]  = 0.0;    // tsFilterResonance
-    p.sound[8]  = 0.5;    // tsFilterEnvAmount (norm 0.5 = 0 in [-1,+1])
-    p.sound[9]  = 0.0;    // tsDriveAmount
-    p.sound[10] = 0.0;    // tsFoldAmount
-    p.sound[11] = 0.0;    // tsPitchEnvStart
-    p.sound[12] = 0.0;    // tsPitchEnvEnd
-    p.sound[13] = 0.0;    // tsPitchEnvTime → pitch env disabled
-    p.sound[51] = 1.0;    // enabled
+    p.sound[Membrum::kSlotTSFilterType]  = 0.0;    // tsFilterType (LP)
+    p.sound[Membrum::kSlotTSFilterCutoff]  = 1.0;    // tsFilterCutoff (max → bypass)
+    p.sound[Membrum::kSlotTSFilterResonance]  = 0.0;    // tsFilterResonance
+    p.sound[Membrum::kSlotTSFilterEnvAmount]  = 0.5;    // tsFilterEnvAmount (norm 0.5 = 0 in [-1,+1])
+    p.sound[Membrum::kSlotTSDriveAmount]  = 0.0;    // tsDriveAmount
+    p.sound[Membrum::kSlotTSFoldAmount] = 0.0;    // tsFoldAmount
+    p.sound[Membrum::kSlotTSPitchEnvStart] = 0.0;    // tsPitchEnvStart
+    p.sound[Membrum::kSlotTSPitchEnvEnd] = 0.0;    // tsPitchEnvEnd
+    p.sound[Membrum::kSlotTSPitchEnvTime] = 0.0;    // tsPitchEnvTime → pitch env disabled
+    p.sound[Membrum::kSlotEnabled] = 1.0;    // enabled
+
+    {
+        Membrum::PadConfig played{};
+        played.bodyModel      = p.bodyModel;
+        played.material       = static_cast<float>(p.sound[Membrum::kSlotMaterial]);
+        played.size           = static_cast<float>(p.sound[Membrum::kSlotSize]);
+        played.decay          = static_cast<float>(p.sound[Membrum::kSlotDecay]);
+        played.strikePosition = static_cast<float>(p.sound[Membrum::kSlotStrikePosition]);
+        played.level          = static_cast<float>(p.sound[Membrum::kSlotLevel]);
+        played.modeStretch    = static_cast<float>(p.sound[Membrum::kSlotModeStretch]);
+        played.decaySkew      = static_cast<float>(p.sound[Membrum::kSlotDecaySkew]);
+        const auto norms = Membrum::Bodies::encodeLegacyBodyDamping(played, 0.18, 0.05);
+        p.sound[Membrum::kSlotBodyDampingB1] = static_cast<double>(norms.b1);
+        p.sound[Membrum::kSlotBodyDampingB3] = static_cast<double>(norms.b3);
+    }
 
     Fixture f;
     f.processor.setState(blobStream(kit));
@@ -1811,23 +1854,26 @@ TEST_CASE("Diagnostic: minimal Membrane body at low b1 should decay",
     f.renderBlock();
 
     const int blocksPer100ms = blocksPerSecond() / 10;
+    float winPeak[12] = {};
     for (int t = 0; t < 12; ++t)
     {
-        float winPeak = 0.0f;
         for (int i = 0; i < blocksPer100ms; ++i)
         {
             f.renderBlock();
-            winPeak = std::max(winPeak, f.blockPeak());
+            winPeak[t] = std::max(winPeak[t], f.blockPeak());
         }
-        WARN("t=" << (t + 1) * 100 << "ms peak=" << winPeak);
+        INFO("t=" << (t + 1) * 100 << "ms peak=" << winPeak[t]);
     }
+    INFO("first window peak=" << winPeak[0] << " last window peak=" << winPeak[11]);
+    CHECK(winPeak[11] < 1.0e-3f);
+    CHECK(winPeak[11] * 10.0f < winPeak[0]);
 }
 
 // ============================================================================
 // Diagnostic: HHOpen (pad 10) on Jazz Brushes -- find the tone source.
 // ============================================================================
 TEST_CASE("Diagnostic: HHOpen frequency profile",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1877,7 +1923,7 @@ TEST_CASE("Diagnostic: HHOpen frequency profile",
 // Diagnostic: hit a single tom on Jazz Brushes and trace its decay.
 // ============================================================================
 TEST_CASE("Diagnostic: single Jazz Brushes tom decay trace",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1913,7 +1959,7 @@ TEST_CASE("Diagnostic: single Jazz Brushes tom decay trace",
 // User reports a "monotonous tone" sustaining on hat / snare / crash hits.
 // ============================================================================
 TEST_CASE("Diagnostic: hat hit dominant-frequency capture",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1947,7 +1993,7 @@ TEST_CASE("Diagnostic: hat hit dominant-frequency capture",
 // comes from cross-pad voice stealing or accumulated state.
 // ============================================================================
 TEST_CASE("Diagnostic: alternating two pads on Jazz Brushes",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -1982,7 +2028,7 @@ TEST_CASE("Diagnostic: alternating two pads on Jazz Brushes",
 // residual state.
 // ============================================================================
 TEST_CASE("Diagnostic: rapid self-hit on Jazz Brushes tom decay trace",
-          "[membrum][processor][infinite_ring][regression][factory][diag]")
+          "[membrum][processor][infinite_ring][regression][factory][.diag]")
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
@@ -2042,7 +2088,7 @@ TEST_CASE("Stress: 50 iterations of rapid hits + quiet on Jazz Brushes",
     REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
-        if (kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5)
+        if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)
             enabled.push_back(static_cast<int16>(36 + pad));
     REQUIRE(!enabled.empty());
 
@@ -2116,6 +2162,11 @@ TEST_CASE("Factory-preset kit switch decays to silence within 5 s",
     f.processor.setState(kitB);
 
     f.rapidHit(padCycle, /*count=*/40);
+    // T6.11: Drone and Sustain's Friction and modeInject > 0 pads sustain
+    // until their note-off by design; the keys come up with the first quiet
+    // block (see runRapidHitSingleKitTest).
+    for (const int16 midi : padCycle)
+        f.events.noteOff(midi, 0);
 
     const int blocksPerWin = blocksPerSecond();
     float winPeaks[10] = {};

@@ -25,7 +25,7 @@ TEST_CASE("Global CRS: returns a finite RefineResult on Kick render") {
     ctx.target = std::span<const float>(target.data(), target.size());
     ctx.sampleRate = sr;
     ctx.initial = ground;
-    ctx.optimisable = { 2, 3, 4 };  // material, size, decay
+    ctx.optimisable = { Membrum::kPadMaterial, Membrum::kPadSize, Membrum::kPadDecay };
     ctx.maxEvals = 30;              // tiny budget for CI
 
     const auto r = MembrumFit::refineGlobalCRS(ctx, voice);

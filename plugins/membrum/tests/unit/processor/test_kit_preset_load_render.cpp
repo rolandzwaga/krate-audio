@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "dsp/pad_config.h"
 
@@ -91,23 +92,17 @@ struct Fixture
     NoteEventList events;
     std::array<float, kBlockSize> outL{};
     std::array<float, kBlockSize> outR{};
-    float* outChans[2];
-    AudioBusBuffers outBus{};
+    Membrum::TestRig::OutputBuses outBus;
     ProcessData data{};
 
     Fixture()
     {
-        outChans[0] = outL.data();
-        outChans[1] = outR.data();
-        outBus.numChannels = 2;
-        outBus.channelBuffers32 = outChans;
-        outBus.silenceFlags = 0;
+        outBus.bind(outL.data(), outR.data(), kBlockSize);
 
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = kBlockSize;
-        data.numOutputs = 1;
-        data.outputs = &outBus;
+        outBus.attach(data);
         data.numInputs = 0;
         data.inputs = nullptr;
         data.inputParameterChanges = nullptr;
@@ -280,7 +275,10 @@ TEST_CASE("Kit-preset load: per-pad pitch envelope reaches the modal bank "
     // Read back the bank's mode 0 frequency for one pad. Triggers a noteOn,
     // runs one block (configures the bank), and inspects the active voice.
     auto bankMode0Hz = [&](int16 midi) -> float {
-        // Drain any prior voice tails so they don't bleed in.
+        // Drain any prior voice tails so they don't bleed in. A note-off does
+        // not shorten a drum hit (FR-114, fix plan T2.9), so render until the
+        // prior voice has retired through its own auto-release (capped at
+        // 20 s, the retirement guarantee of test_voice_retirement.cpp).
         for (int n = 36; n <= 67; ++n) {
             fix.events.clear();
             fix.events.noteOn(static_cast<int16>(n), 0.0f);
@@ -288,6 +286,10 @@ TEST_CASE("Kit-preset load: per-pad pitch envelope reaches the modal bank "
         }
         fix.events.clear();
         for (int b = 0; b < 50; ++b) fix.processBlock();
+        const int retireCap = static_cast<int>(20.0 * kSampleRate / kBlockSize);
+        for (int b = 0; b < retireCap && fix.processor.voicePoolForTest().isAnyVoiceActive(); ++b)
+            fix.processBlock();
+        REQUIRE_FALSE(fix.processor.voicePoolForTest().isAnyVoiceActive());
         fix.events.clear();
         fix.events.noteOn(midi, 1.0f);
         fix.processBlock();

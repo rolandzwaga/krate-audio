@@ -132,3 +132,42 @@ TEST_CASE("DrumVoice::naturalFundamentalHz tracks the active body type",
     REQUIRE(f0AfterNoteOn(BodyModelType::NoiseBody)
             == Approx(kBaseNoiseBody * decay).epsilon(1e-5));
 }
+
+TEST_CASE("naturalFundamentalHz: NoiseBody's Noise Cloud selects the 1500 Hz or the 250 Hz law",
+          "[drum_voice][natural_fundamental][physics][noise_body]")
+{
+    // Fix plan T4.11 (MB-213, user ruling 2026-11-25 (C)): Sparse keeps
+    // f0 = 1500 x 0.1^size, Dense is f0 = 250 x 0.1^size (25 .. 250 Hz; the
+    // (2,0) range of Fletcher & Rossing 1998, Table 20.1, starts at about
+    // 25 Hz). Expected values typed from the laws: at size 0.5,
+    // 1500 x sqrt(0.1) = 474.342 Hz and 250 x sqrt(0.1) = 79.057 Hz.
+    constexpr float kSparseHz = 474.342f;
+    constexpr float kDenseHz  = 79.057f;
+    CHECK(naturalFundamentalHz(BodyModelType::NoiseBody, kSize, false)
+          == Approx(kSparseHz).epsilon(1e-5));
+    CHECK(naturalFundamentalHz(BodyModelType::NoiseBody, kSize, true)
+          == Approx(kDenseHz).epsilon(1e-5));
+    CHECK(naturalFundamentalHz(BodyModelType::NoiseBody, 0.0f, true)
+          == Approx(250.0f).epsilon(1e-6));
+    CHECK(naturalFundamentalHz(BodyModelType::NoiseBody, 1.0f, true)
+          == Approx(25.0f).epsilon(1e-5));
+    // Every other body ignores the cloud.
+    CHECK(naturalFundamentalHz(BodyModelType::Plate, kSize, true)
+          == naturalFundamentalHz(BodyModelType::Plate, kSize, false));
+
+    // The voice reads the pad's cloud (DrumVoice::setNoiseCloud, through
+    // applyPadConfigToVoice in the plugin).
+    for (const float cloud : {0.0f, 1.0f})
+    {
+        Membrum::DrumVoice voice;
+        voice.prepare(kSampleRate, 0u);
+        voice.setSize(kSize);
+        voice.setExciterType(ExciterType::NoiseBurst);
+        voice.setBodyModel(BodyModelType::NoiseBody);
+        voice.setNoiseCloud(cloud);
+        voice.noteOn(kVelocity);
+        INFO("noise cloud " << cloud);
+        CHECK(voice.getNaturalFundamentalHz()
+              == Approx(cloud >= 0.5f ? kDenseHz : kSparseHz).epsilon(1e-5));
+    }
+}

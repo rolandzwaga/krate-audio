@@ -15,10 +15,20 @@
 #include "dsp/default_kit.h"
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
+#include "plugin_ids.h"
+#include "processor/processor.h"
+#include "membrum_processor_rig.h"
 
+#include "vst_event_list.h"
+#include "vst_param_changes.h"
+
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
+
+#include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
+#include <vector>
+#include <krate/dsp/core/db_utils.h>
 
 using namespace Membrum;
 using Catch::Approx;
@@ -26,14 +36,11 @@ using Catch::Approx;
 // Helper: pad index from MIDI note
 static constexpr int pad(int midiNote) { return midiNote - 36; }
 
-// Helper: check float is finite (no NaN, no Inf) using bit manipulation
-// (safe under -ffast-math)
+// NaN/Inf check that survives -ffast-math: the shared detail::isFinite reads the bits through db_utils.h's
+// barrier. A local memcpy + mask (this helper's old body) is folded to "finite" by newer Apple clang.
 static bool isFiniteBits(float v)
 {
-    std::uint32_t bits = 0;
-    std::memcpy(&bits, &v, sizeof(bits));
-    // IEEE 754: exponent bits 23-30 all set = Inf or NaN
-    return (bits & 0x7F800000u) != 0x7F800000u;
+    return ::Krate::DSP::detail::isFinite(v);
 }
 
 TEST_CASE("DefaultKit::apply initializes all 32 pads", "[default_kit]")
@@ -174,6 +181,95 @@ TEST_CASE("DefaultKit Hat choke group 1 - MIDI 42, 44, 46", "[default_kit]")
     REQUIRE(pads[pad(42)].chokeGroup == 1);  // Closed hi-hat
     REQUIRE(pads[pad(44)].chokeGroup == 1);  // Pedal hi-hat
     REQUIRE(pads[pad(46)].chokeGroup == 1);  // Open hi-hat
+}
+
+// T2.7 (MB-116): the default kit is installed through the canonical kit
+// apply, which also fills the choke table the note-on reads. Before the fix
+// only cfg.chokeGroup was set, so on a fresh instance (no setState) the closed
+// hat did not cut the open hat: -23.79 dB 20 ms after the choke (audit probe
+// choke:openhat46-by-42), against -175 dB after setState(getState()).
+TEST_CASE("DefaultKit: hi-hats choke on a fresh instance (FR-032)", "[default_kit][choke]")
+{
+    using namespace Steinberg;
+    using namespace Steinberg::Vst;
+
+    constexpr double kSR = 48000.0;
+    constexpr int    kBS = 32;
+    constexpr int    kChokeAt = 9600;   // 200 ms
+    constexpr int    kWin     = 960;    // 20 ms
+    constexpr int    kTotal   = kChokeAt + 2 * kWin;
+
+    Processor proc;
+    REQUIRE(proc.initialize(nullptr) == kResultOk);
+
+    // The fresh instance plays exactly the default kit (same sound as before).
+    std::array<PadConfig, kNumPads> expected{};
+    DefaultKit::apply(expected);
+    for (int i = 0; i < kNumPads; ++i)
+    {
+        INFO("pad " << i);
+        CHECK(proc.voicePoolForTest().padConfig(i) == expected[static_cast<std::size_t>(i)]);
+    }
+
+    ProcessSetup setup{};
+    setup.processMode        = kRealtime;
+    setup.symbolicSampleSize = kSample32;
+    setup.maxSamplesPerBlock = kBS;
+    setup.sampleRate         = kSR;
+    REQUIRE(proc.setupProcessing(setup) == kResultOk);
+    REQUIRE(proc.setActive(true) == kResultOk);
+
+    std::array<float, kBS> left{};
+    std::array<float, kBS> right{};
+    Membrum::TestRig::OutputBuses bus(left.data(), right.data(), kBS);
+    Krate::Test::EventList events;
+    Krate::Test::ParameterChanges params;
+    ProcessData data{};
+    data.processMode           = kRealtime;
+    data.symbolicSampleSize    = kSample32;
+    data.numSamples            = kBS;
+    bus.attach(data);
+    data.inputParameterChanges = &params;
+    data.inputEvents           = &events;
+
+    std::vector<float> out;
+    out.reserve(static_cast<std::size_t>(kTotal));
+    for (int start = 0; start < kTotal; start += kBS)
+    {
+        if (start == 0)
+        {
+            // Closed hat silent, so the window after the choke holds only
+            // what is left of the open hat.
+            params.addChange(static_cast<ParamID>(padParamId(pad(42), kPadLevel)), 0.0);
+            events.addNoteOn(46, 1.0f, 0);
+        }
+        if (start == kChokeAt)
+            events.addNoteOn(42, 1.0f, 0);
+        left.fill(0.0f);
+        right.fill(0.0f);
+        REQUIRE(proc.process(data) == kResultOk);
+        events.clear();
+        params.clear();
+        for (int s = 0; s < kBS; ++s)
+            out.push_back(0.5f * (left[static_cast<std::size_t>(s)]
+                                  + right[static_cast<std::size_t>(s)]));
+    }
+
+    auto rmsDb = [&out](int from, int count) {
+        double sum = 0.0;
+        for (int s = from; s < from + count; ++s)
+            sum += static_cast<double>(out[static_cast<std::size_t>(s)])
+                 * static_cast<double>(out[static_cast<std::size_t>(s)]);
+        return 10.0 * std::log10(std::max(sum / count, 1e-30));
+    };
+    const double before = rmsDb(kChokeAt - kWin, kWin);
+    const double after  = rmsDb(kChokeAt + kWin, kWin);
+    INFO("open hat before the choke " << before << " dB, 20 ms after " << after << " dB");
+    REQUIRE(before > -90.0);           // the open hat still rings (about -65 dB)
+    CHECK(after <= before - 60.0);
+
+    REQUIRE(proc.setActive(false) == kResultOk);
+    REQUIRE(proc.terminate() == kResultOk);
 }
 
 TEST_CASE("DefaultKit non-hat pads have choke group 0", "[default_kit]")

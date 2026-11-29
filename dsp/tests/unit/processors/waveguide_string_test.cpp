@@ -2296,3 +2296,42 @@ TEST_CASE("ScatteringJunction interface - characteristicImpedance accessible",
     Krate::DSP::WaveguideString::PluckJunction pj;
     REQUIRE(pj.characteristicImpedance == Approx(1.0f));
 }
+
+TEST_CASE("WaveguideString - noise burst lowpass is opt-in: default bit-identical, lower cutoff darker (T4.38)",
+          "[processors][waveguide][T438]")
+{
+    const auto render = [](bool set, float hz) {
+        Krate::DSP::WaveguideString ws;
+        ws.prepare(kSampleRate);
+        ws.prepareVoice(0);
+        ws.setDecay(1.0f);
+        ws.setBrightness(0.5f);
+        if (set)
+            ws.setNoiseBurstLowpass(hz);
+        ws.noteOn(220.0f, 0.8f);
+        std::vector<float> out(4096);
+        for (auto& s : out)
+            s = ws.process(0.0f);
+        return out;
+    };
+    // First-difference energy over energy: a brightness measure.
+    const auto brightness = [](const std::vector<float>& x) {
+        double e = 0.0;
+        double d = 0.0;
+        for (size_t i = 1; i < x.size(); ++i) {
+            e += static_cast<double>(x[i]) * static_cast<double>(x[i]);
+            const double dx = static_cast<double>(x[i]) - static_cast<double>(x[i - 1]);
+            d += dx * dx;
+        }
+        return e > 0.0 ? d / e : 0.0;
+    };
+
+    const auto untouched = render(false, 0.0f);
+    REQUIRE(render(true, Krate::DSP::WaveguideString::kDefaultBurstLowpassHz) == untouched);
+
+    const double bDefault = brightness(untouched);
+    const double bDark = brightness(render(true, 500.0f));
+    INFO("brightness (first-difference / energy) at 5000 Hz " << bDefault << ", at 500 Hz " << bDark);
+    REQUIRE(bDefault > 0.0);
+    CHECK(bDark < 0.5 * bDefault);
+}

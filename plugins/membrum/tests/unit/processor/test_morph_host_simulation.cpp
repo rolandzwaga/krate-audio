@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
@@ -37,6 +38,14 @@ namespace {
 // Parameter-change mocks consolidated into tests/test_helpers/vst_param_changes.h
 using PV = Krate::Test::ParamValueQueue;
 using PC = Krate::Test::ParameterChanges;
+
+// The editor's Material Morph controls are bound to selected-pad proxies; the
+// controller sends their edits on the selected pad's per-pad ID (T1.20,
+// MB-072), which is what a host hands the processor. Pad 0 is selected here.
+ParamID pad0(int offset)
+{
+    return static_cast<ParamID>(Membrum::padParamId(0, offset));
+}
 
 
 
@@ -95,11 +104,7 @@ std::vector<float> renderAfterEvent(Membrum::Processor& processor,
                                      Setup setupPerBlock)
 {
     std::vector<float> outL(bs, 0.0f), outR(bs, 0.0f);
-    float* chans[2] = { outL.data(), outR.data() };
-    AudioBusBuffers bus{};
-    bus.numChannels = 2;
-    bus.channelBuffers32 = chans;
-    bus.silenceFlags = 0;
+    Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), bs);
 
     std::vector<float> all;
     all.reserve(static_cast<std::size_t>(blocks) * bs);
@@ -119,8 +124,7 @@ std::vector<float> renderAfterEvent(Membrum::Processor& processor,
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = bs;
-        data.numOutputs = 1;
-        data.outputs = &bus;
+        bus.attach(data);
         data.numInputs = 0;
         data.inputEvents = &events;
         data.inputParameterChanges = (paramChanges.getParameterCount() > 0)
@@ -161,10 +165,7 @@ TEST_CASE("Morph host-sim 2 (AuditionPad message path): user clicks pad in edito
 
     auto render = [&](bool firstHit, float morphStart, float morphEnd) {
         std::vector<float> outL(bs, 0.0f), outR(bs, 0.0f);
-        float* chans[2] = { outL.data(), outR.data() };
-        AudioBusBuffers bus{};
-        bus.numChannels = 2;
-        bus.channelBuffers32 = chans;
+        Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), bs);
 
         std::vector<float> samples;
         samples.reserve(static_cast<std::size_t>(blocksPerHit) * bs);
@@ -180,11 +181,11 @@ TEST_CASE("Morph host-sim 2 (AuditionPad message path): user clicks pad in edito
                 if (firstHit)
                 {
                     paramChanges.add(Membrum::kSelectedPadId,  0.0);
-                    paramChanges.add(Membrum::kMorphEnabledId, 1.0);
+                    paramChanges.add(pad0(Membrum::kPadMorphEnabled), 1.0);
                 }
                 paramChanges.add(Membrum::kSelectedPadId, 0.0);
-                paramChanges.add(Membrum::kMorphStartId,  morphStart);
-                paramChanges.add(Membrum::kMorphEndId,    morphEnd);
+                paramChanges.add(pad0(Membrum::kPadMorphStart),  morphStart);
+                paramChanges.add(pad0(Membrum::kPadMorphEnd),    morphEnd);
                 // Send the IMessage BEFORE process() -- matches the editor's
                 // synchronous sendMessage() pattern.
                 sendAuditionPadMessage(processor, 36);
@@ -197,8 +198,7 @@ TEST_CASE("Morph host-sim 2 (AuditionPad message path): user clicks pad in edito
             data.processMode = kRealtime;
             data.symbolicSampleSize = kSample32;
             data.numSamples = bs;
-            data.numOutputs = 1;
-            data.outputs = &bus;
+            bus.attach(data);
             data.numInputs = 0;
             data.inputEvents = &events;  // empty
             data.inputParameterChanges = (paramChanges.getParameterCount() > 0)
@@ -252,9 +252,9 @@ TEST_CASE("Morph host-sim: XY-then-hit reproduces audibility through Processor::
             if (blockIdx == 0)
             {
                 pc.add(Membrum::kSelectedPadId,   0.0);   // pad index 0 / 31
-                pc.add(Membrum::kMorphEnabledId,  1.0);   // ON
-                pc.add(Membrum::kMorphStartId,    0.0);   // woody
-                pc.add(Membrum::kMorphEndId,      1.0);   // -> metallic
+                pc.add(pad0(Membrum::kPadMorphEnabled),  1.0);   // ON
+                pc.add(pad0(Membrum::kPadMorphStart),    0.0);   // woody
+                pc.add(pad0(Membrum::kPadMorphEnd),      1.0);   // -> metallic
             }
         });
 
@@ -264,8 +264,8 @@ TEST_CASE("Morph host-sim: XY-then-hit reproduces audibility through Processor::
             if (blockIdx == 0)
             {
                 pc.add(Membrum::kSelectedPadId, 0.0);
-                pc.add(Membrum::kMorphStartId, 1.0);      // metallic
-                pc.add(Membrum::kMorphEndId,   0.0);      // -> woody
+                pc.add(pad0(Membrum::kPadMorphStart), 1.0);      // metallic
+                pc.add(pad0(Membrum::kPadMorphEnd),   0.0);      // -> woody
             }
         });
 

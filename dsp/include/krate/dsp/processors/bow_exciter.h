@@ -110,6 +110,8 @@ public:
         float tauSamples = static_cast<float>(sampleRate) * 0.01f;
         energyAlpha_ = 1.0f / (1.0f + tauSamples);
 
+        updateNoiseRateScale();
+
         // Oversampling downsample LPF (FR-022)
         // Prepare at 2x rate, cutoff at Nyquist/2 = sampleRate/4
         // (anti-alias before decimation from 2x to 1x)
@@ -143,6 +145,38 @@ public:
         downsampleLpf_.reset();
         prevFeedbackVelocity_ = 0.0f;
     }
+
+    /// @brief Set the rosin-jitter noise generator's state (opt-in, per voice
+    /// or per hit). 0 maps to the default seed. reset() still restores the
+    /// default 12345, so a caller that never calls this keeps its stream.
+    void setNoiseSeed(uint32_t seed) noexcept
+    {
+        noiseState_ = seed != 0 ? seed : 12345u;
+    }
+
+    /// @brief Opt-in (Membrum audit fix plan T4.39): hold the rosin noise's
+    /// share of the force at its 48 kHz level at every sample rate.
+    ///
+    /// The bow force is a waveform in time, so the band energy a resonator
+    /// integrates from it per sample grows with the sample count (fs), while
+    /// the rosin noise, white at a fixed per-sample level, grows only with its
+    /// square root: its share of the force fell 3 dB per doubling of the rate
+    /// (Membrum's Friction pads read -2.5 to -2.8 dB in the 4-16 kHz octaves
+    /// at 96 kHz against 48 kHz). Enabled, at a rate other than 48 kHz the
+    /// noise is scaled by sqrt(fs / 48 kHz), the law fix plan T4.28 gave
+    /// ImpactExciter's contact noise; at 48 kHz, and without the opt-in, the
+    /// noise is untouched (a branch), so every other consumer (Innexus) is
+    /// bit-identical. The factor is relative to the host rate, also with the
+    /// 2x oversampled junction. Takes effect at once and survives prepare().
+    void setRateReferencedNoise(bool enabled) noexcept
+    {
+        rateReferencedNoise_ = enabled;
+        updateNoiseRateScale();
+    }
+    [[nodiscard]] bool getRateReferencedNoise() const noexcept { return rateReferencedNoise_; }
+
+    /// @brief The 48 kHz reference rate of setRateReferencedNoise().
+    static constexpr double kNoiseRefRate = 48000.0;
 
     // ===== Note Events =====
 
@@ -308,6 +342,9 @@ private:
                         + (1.0f - noiseHpCoeff_) * rawNoise;
         float hpNoise = rawNoise - noiseHpState_;
         float noiseJitter = hpNoise * kRosinNoiseDepth;
+        // setRateReferencedNoise: a branch, so the default path is exact.
+        if (noiseRateScale_ != 1.0f)
+            noiseJitter *= noiseRateScale_;
 
         float jitter = lfoJitter + noiseJitter;
 
@@ -331,6 +368,15 @@ private:
         return force;
     }
 
+    /// setRateReferencedNoise's factor for the prepared rate: exactly 1 at
+    /// 48 kHz and without the opt-in (a branch).
+    void updateNoiseRateScale() noexcept
+    {
+        noiseRateScale_ = (rateReferencedNoise_ && sampleRate_ > 0.0 && sampleRate_ != kNoiseRefRate)
+            ? static_cast<float>(std::sqrt(sampleRate_ / kNoiseRefRate))
+            : 1.0f;
+    }
+
     // Parameters
     float pressure_{kDefaultPressure};
     float speed_{kDefaultSpeed};
@@ -352,6 +398,8 @@ private:
     uint32_t noiseState_{12345};
     float noiseHpState_{0.0f};
     float noiseHpCoeff_{0.0f};
+    bool rateReferencedNoise_{false};  // setRateReferencedNoise
+    float noiseRateScale_{1.0f};       // its factor at the prepared rate
 
     // Bow hair LPF (FR-009)
     OnePoleLP hairLpf_;

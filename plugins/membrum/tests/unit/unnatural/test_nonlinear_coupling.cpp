@@ -20,21 +20,22 @@
 
 #include <allocation_detector.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdint>
-#include <cstring>
 #include <vector>
+#include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/primitives/fft.h>
 
 namespace {
 
 constexpr double kSampleRate = 44100.0;
 
+// NaN/Inf check that survives -ffast-math: the shared detail::isFinite reads the bits through db_utils.h's
+// barrier. A local memcpy + mask (this helper's old body) is folded to "finite" by newer Apple clang.
 inline bool isFiniteSample(float x) noexcept
 {
-    std::uint32_t bits = 0;
-    std::memcpy(&bits, &x, sizeof(bits));
-    return (bits & 0x7F800000u) != 0x7F800000u;
+    return ::Krate::DSP::detail::isFinite(x);
 }
 
 // Spectral centroid over a 128-bin linear grid.
@@ -381,6 +382,154 @@ TEST_CASE("UnnaturalZone NonlinearCoupling -- brightening is delayed after onset
     const double hardRatio = hard.earlyRms / std::max(1e-9, hard.lateRms);
     const double softRatio = soft.earlyRms / std::max(1e-9, soft.lateRms);
     CHECK(softRatio <= hardRatio + 0.05);
+}
+
+// ==============================================================================
+// T4.15 (MB-234, MB-061) -- the stage changes timbre, not level. Before the
+// fix the small-signal gain was 1 + amount*(drive - 1): an in-phase expander
+// (+5.2 / +4.3 dB on a Plate, +6.0 dB on a membrane at amount 1, v 1) that
+// barely moved the spectrum. The voice setup was renderVoice's in
+// test_coupling_no_homogenization.cpp (Impulse, material 0.6, size 0.5,
+// decay 0.8, strike 0.33, level 0.2); since T4.25 it is the strike ceiling's
+// reference configuration (see renderCouplingVoice), Impulse, level 0.2,
+// rendered at 48 kHz in 256-sample blocks.
+// ==============================================================================
+
+namespace {
+
+constexpr double kLevelSr      = 48000.0;
+constexpr int    kLevelRenderN = 14400;  // 300 ms at 48 kHz
+
+std::vector<float> renderCouplingVoice(Membrum::BodyModelType body, float amount)
+{
+    Membrum::DrumVoice voice;
+    voice.prepare(kLevelSr);
+    voice.setBodyModel(body);
+    voice.setExciterType(Membrum::ExciterType::Impulse);
+    // T4.25 (user ruling 2026-11-26): the strike ceiling's reference
+    // configuration (DrumVoice kRef*: Material 0.5, Size 0.5, Decay 0.3,
+    // Strike Position 0.3, Air Loading 0.6, derived damping), where the body's
+    // level factor is 1, so the case reads the coupling stage alone (was
+    // Material 0.6, Decay 0.8, Strike Position 0.33, Air Loading 0).
+    voice.setMaterial(0.5f);
+    voice.setSize(0.5f);
+    voice.setDecay(0.3f);
+    voice.setStrikePosition(0.3f);
+    voice.setAirLoading(0.6f);
+    voice.setLevel(0.2f);
+    voice.unnaturalZone().nonlinearCoupling.setAmount(amount);
+    voice.noteOn(1.0f);
+
+    constexpr int kBlock = 256;
+    std::vector<float> buf(static_cast<std::size_t>(((kLevelRenderN + kBlock - 1) / kBlock) * kBlock), 0.0f);
+    for (std::size_t off = 0; off < buf.size(); off += kBlock)
+        voice.processBlock(buf.data() + off, kBlock);
+    buf.resize(static_cast<std::size_t>(kLevelRenderN));
+    return buf;
+}
+
+double energyOf(const std::vector<float>& x, int start, int end)
+{
+    double e = 0.0;
+    for (int i = start; i < end; ++i)
+        e += static_cast<double>(x[static_cast<std::size_t>(i)]) * x[static_cast<std::size_t>(i)];
+    return e;
+}
+
+float peakOf(const std::vector<float>& x)
+{
+    float p = 0.0f;
+    for (float s : x) p = std::max(p, std::abs(s));
+    return p;
+}
+
+// Fraction of the (Hann-windowed) power spectrum of x[start, start+len) that
+// lies above 4 kHz. len is zero-padded to the power-of-two fftSize.
+double hfFraction(const std::vector<float>& x, int start, int len, std::size_t fftSize)
+{
+    std::vector<float> in(fftSize, 0.0f);
+    for (int i = 0; i < len; ++i)
+    {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979323846 * i / (len - 1));
+        in[static_cast<std::size_t>(i)] =
+            static_cast<float>(w * x[static_cast<std::size_t>(start + i)]);
+    }
+    Krate::DSP::FFT fft;
+    fft.prepare(fftSize);
+    std::vector<Krate::DSP::Complex> spec(fftSize / 2 + 1);
+    fft.forward(in.data(), spec.data());
+    double hi = 0.0, tot = 0.0;
+    for (std::size_t k = 1; k < spec.size(); ++k)
+    {
+        const double p = static_cast<double>(spec[k].real) * spec[k].real +
+                         static_cast<double>(spec[k].imag) * spec[k].imag;
+        tot += p;
+        if (static_cast<double>(k) * kLevelSr / static_cast<double>(fftSize) > 4000.0)
+            hi += p;
+    }
+    return tot > 0.0 ? hi / tot : 0.0;
+}
+
+} // namespace
+
+TEST_CASE("UnnaturalZone NonlinearCoupling -- changes timbre, not level (MB-234, MB-061)",
+          "[UnnaturalZone][NonlinearCoupling][level]")
+{
+    SECTION("(a) Plate: level within 0.5 dB, HF fraction up >= 3 dB, added brightening blooms after 10 ms")
+    {
+        const auto off = renderCouplingVoice(Membrum::BodyModelType::Plate, 0.0f);
+        const auto on  = renderCouplingVoice(Membrum::BodyModelType::Plate, 1.0f);
+
+        const double energyDb =
+            10.0 * std::log10(energyOf(on, 0, kLevelRenderN) /
+                              std::max(energyOf(off, 0, kLevelRenderN), 1e-30));
+
+        // 30-200 ms window.
+        const int ws = 1440, we = 9600;
+        const double hfOff = hfFraction(off, ws, we - ws, 16384);
+        const double hfOn  = hfFraction(on,  ws, we - ws, 16384);
+        const double hfGainDb = 10.0 * std::log10(std::max(hfOn, 1e-30) / std::max(hfOff, 1e-30));
+
+        // Delayed bloom of the ADDED brightening (ruling 2026-11-25, option A):
+        // per 5 ms frame over 0-300 ms, the amount-1 HF fraction divided by the
+        // amount-0 HF fraction. The absolute fraction of this dark Plate always
+        // peaks in the strike frame, so the bloom is read on the ratio.
+        constexpr int kFrame = 240;
+        int peakFrame = 0;
+        double peakRatio = -1.0;
+        for (int f = 0; f + kFrame <= kLevelRenderN; f += kFrame)
+        {
+            const double frOn  = hfFraction(on,  f, kFrame, 256);
+            const double frOff = hfFraction(off, f, kFrame, 256);
+            const double ratio = frOn / std::max(frOff, 1e-30);
+            if (ratio > peakRatio) { peakRatio = ratio; peakFrame = f; }
+        }
+        const double peakMs = 1000.0 * peakFrame / kLevelSr;
+
+        INFO("Plate energy 0-300 ms on/off = " << energyDb << " dB (baseline +4.3 to +5.2 dB)");
+        INFO("Plate HF fraction 30-200 ms off=" << hfOff << " on=" << hfOn << " -> " << hfGainDb << " dB");
+        INFO("Plate on/off HF-fraction ratio peaks (" << peakRatio
+             << ") in the frame starting at " << peakMs << " ms");
+        CHECK(std::abs(energyDb) <= 0.5);
+        CHECK(hfGainDb >= 3.0);
+        CHECK(peakMs > 10.0);
+    }
+
+    SECTION("(b) Membrane: peak within 1.5 dB, energy within 0.5 dB")
+    {
+        const auto off = renderCouplingVoice(Membrum::BodyModelType::Membrane, 0.0f);
+        const auto on  = renderCouplingVoice(Membrum::BodyModelType::Membrane, 1.0f);
+
+        const double peakDb = 20.0 * std::log10(static_cast<double>(peakOf(on)) /
+                                                std::max(static_cast<double>(peakOf(off)), 1e-30));
+        const double energyDb =
+            10.0 * std::log10(energyOf(on, 0, kLevelRenderN) /
+                              std::max(energyOf(off, 0, kLevelRenderN), 1e-30));
+        INFO("Membrane peak on/off = " << peakDb << " dB, energy on/off = " << energyDb
+             << " dB (baseline +6.0 dB)");
+        CHECK(std::abs(peakDb) <= 1.5);
+        CHECK(std::abs(energyDb) <= 0.5);
+    }
 }
 
 // ==============================================================================

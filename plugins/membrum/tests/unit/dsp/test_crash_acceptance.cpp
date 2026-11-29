@@ -24,6 +24,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 
 #include <krate/dsp/primitives/fft.h>
 
@@ -32,6 +33,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 using namespace Steinberg;
@@ -67,7 +69,10 @@ private:
 };
 
 // Render a single note through a fresh default-kit Processor into a mono buffer.
-std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
+// `hit` is the pad's hit number: since T2.23 (MB-025) each hit of a pad plays
+// its own noise (hitNoiseSeed(pad, hit count)).
+std::vector<float> renderMono(int16 midi, float velocity, double seconds,
+                              std::uint32_t hit = 0) {
     Membrum::Processor proc;
     proc.initialize(nullptr);
     ProcessSetup setup{};
@@ -77,12 +82,10 @@ std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
     setup.sampleRate = kSampleRate;
     proc.setupProcessing(setup);
     proc.setActive(true);
+    proc.voicePoolForTest().setPadHitCountForTest(midi - 36, hit);
 
     std::vector<float> outL(kBlock), outR(kBlock);
-    float* chans[2] = {outL.data(), outR.data()};
-    AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = chans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), kBlock);
 
     NoteEventList events;
     events.noteOn(midi, velocity);
@@ -90,8 +93,7 @@ std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
-    data.numOutputs = 1;
-    data.outputs = &outBus;
+    outBus.attach(data);
     data.numSamples = kBlock;
 
     const auto total = static_cast<size_t>(seconds * kSampleRate);
@@ -163,6 +165,32 @@ Spectro analyze(const std::vector<float>& mono, double sr) {
         s.band.push_back(b);
     }
     return s;
+}
+
+// T2.23 (MB-025, user ruling 2026-11-25): every hit of a pad plays its own
+// noise, so a bar inside the hit-to-hit spread is read on the power mean of
+// kHits hits (hit numbers 0..kHits-1): per hop, each band's energy averaged
+// over the hits.
+constexpr std::uint32_t kHits = 8;
+
+Spectro analyzeHits(int16 midi, float velocity, double seconds) {
+    Spectro mean;
+    for (std::uint32_t h = 0; h < kHits; ++h) {
+        const Spectro s = analyze(renderMono(midi, velocity, seconds, h), kSampleRate);
+        if (h == 0) {
+            mean = s;
+            continue;
+        }
+        for (size_t k = 0; k < mean.total.size(); ++k) {
+            mean.total[k] += s.total[k];
+            for (size_t b = 0; b < mean.band[k].size(); ++b) mean.band[k][b] += s.band[k][b];
+        }
+    }
+    for (size_t k = 0; k < mean.total.size(); ++k) {
+        mean.total[k] /= static_cast<double>(kHits);
+        for (auto& e : mean.band[k]) e /= static_cast<double>(kHits);
+    }
+    return mean;
 }
 
 // Time (s) for a band's energy to fall 60 dB below its post-onset peak. Returns
@@ -257,8 +285,9 @@ TEST_CASE("Crash AC-1: wash sustains ~1.5 s", "[membrum][crash][acceptance]") {
 }
 
 TEST_CASE("Crash AC-2: bloom -- HF fraction rises after onset", "[membrum][crash][acceptance]") {
-    auto mono = renderMono(kCrashNote, 1.0f, 4.0);
-    auto s = analyze(mono, kSampleRate);
+    // Power mean of kHits hits (T2.23): one hit's noise moves the HF fraction
+    // of a 25 ms hop by more than the 5 % bloom bar.
+    const auto s = analyzeHits(kCrashNote, 1.0f, 4.0);
     const double hfEarly = hfRatioAt(s, 0.005);           // ~onset
     auto [hfPeak, hfPeakT] = hfRatioPeak(s, 0.020, 0.600); // exclude click
     INFO("hfEarly=" << hfEarly << " hfPeak=" << hfPeak << " @t=" << hfPeakT << "s");

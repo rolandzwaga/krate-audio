@@ -2,9 +2,11 @@
 // Layer 2: DSP Processor - WaveguideString
 // ==============================================================================
 // Digital waveguide string resonator with EKS extensions.
-// Two-segment delay loop with dispersion allpass cascade,
-// Thiran fractional delay, weighted one-zero loss filter,
-// and DC blocker. Velocity wave convention for Phase 4 bow readiness.
+// Two-segment delay loop with dispersion allpass cascade, a fractional-delay
+// read (linear interpolation by default; a first-order Thiran allpass when
+// opted in with setLoopInterpolation), weighted one-zero loss filter (a
+// one-pole designed from decay times in seconds when opted in with
+// setHighFrequencyDecay), and DC blocker. Velocity wave convention for Phase 4 bow readiness.
 //
 // Layer 2 (processors) | Namespace: Krate::DSP
 // Spec: 129-waveguide-string-resonance
@@ -13,7 +15,8 @@
 // - Principle II: Real-Time Safety (noexcept, no allocations in process)
 // - Principle III: Modern C++ (RAII, C++20)
 // - Principle IX: Layer 2 (depends on Layer 0, Layer 1)
-// - Principle X: DSP Constraints (allpass interpolation in feedback loop)
+// - Principle X: DSP Constraints (allpass interpolation in feedback loop:
+//   opt-in, LoopInterpolation::Allpass; the default read is linear)
 // - Principle XII: Test-First Development
 // ==============================================================================
 
@@ -26,6 +29,7 @@
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/core/xorshift32.h>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
@@ -47,6 +51,8 @@ public:
     static constexpr float kEnergyFloor = 1e-20f;
     static constexpr float kDcBlockerCutoffHz = 3.5f;
     static constexpr float kMinFrequency = 20.0f;
+    /// FR-014: the noteOn noise burst's one-pole lowpass cutoff (default).
+    static constexpr float kDefaultBurstLowpassHz = 5000.0f;
 
     // =========================================================================
     // ScatteringJunction Interface (FR-017)
@@ -118,6 +124,23 @@ public:
         controlAlpha_ = std::exp(-1.0f / (0.005f * sr));
         perceptualAlpha_ = std::exp(-1.0f / (0.030f * sr));
 
+        // The Allpass loop's rho depends on the sample rate (see process()).
+        rhoCacheValid_ = false;
+        // Allpass loop: a retune() ramps the read over 2 ms (rampAllpassTap),
+        // longer than a typical 64-sample control step, so successive retunes
+        // join into one continuous length trajectory.
+        allpassRampSamples_ = std::max(1, static_cast<int>(std::lround(0.002 * sampleRate)));
+        allpassRampRemaining_ = 0;
+        // While a ramp moves, the loop is read through the windowed sinc
+        // (readGlideSinc), faded in and out over 0.5 ms and held for 0.5 ms
+        // after the ramp: the allpass's coefficient transient decays as
+        // |a|^n with |a| <= 1/3, below 1e-11 after the 24 samples at 48 kHz.
+        glideMixStep_ = 1.0f / static_cast<float>(
+            std::max(1, static_cast<int>(std::lround(0.0005 * sampleRate))));
+        glideHoldSamples_ = std::max(1, static_cast<int>(std::lround(0.0005 * sampleRate)));
+        glideMix_ = 0.0f;
+        glideHold_ = 0;
+        glideSinc_ = glideSincTable().data();  // built here, off the audio thread
         prepared_ = true;
     }
 
@@ -171,11 +194,24 @@ public:
         // inside kCompletionThreshold). A sustained string therefore paid two
         // transcendentals per sample for a constant. The cache is keyed on the
         // exact float inputs, so any movement of either smoother misses it and
-        // recomputes.
+        // recomputes. With setHighFrequencyDecay() the one-pole's coefficient
+        // is recomputed with rho (same keys; a change of the HF target
+        // invalidates the cache), so a glide or a decay change keeps it matched.
         if (!rhoCacheValid_ || smoothedLogFreq != cachedLogFreq_
             || smoothedDecay != cachedDecay_) {
             const float smoothedFreq = std::exp2(smoothedLogFreq);
             cachedRho_ = computeRho(smoothedFreq, smoothedDecay);
+            if (hfDecayEnabled_)
+                cachedLossA_ = designLossCoeff(smoothedFreq, smoothedDecay);
+            if (loopInterpolation_ == LoopInterpolation::Allpass) {
+                // With a unity-gain read, the in-loop DC blocker is the only
+                // other gain in the loop: above a few times its 3.5 Hz cutoff
+                // it passes 1/sqrt(R) > 1 (+0.18 neper/s at 800 Hz / 48 kHz,
+                // a 4 s T60 measured 4.47 s). Divide it out at f0 so the
+                // loop gain at f0 is rho, the decay the caller set.
+                cachedRho_ /= computeDcBlockerMagnitude(smoothedFreq,
+                                                        static_cast<float>(sampleRate_));
+            }
             cachedLogFreq_ = smoothedLogFreq;
             cachedDecay_ = smoothedDecay;
             rhoCacheValid_ = true;
@@ -184,11 +220,43 @@ public:
         float S = smoothedBrightness * 0.5f; // map [0,1] -> [0,0.5]
 
         // --- Waveguide delay loop (FR-002, FR-004, FR-038) ---
-        // Read from bridge delay with linear fractional interpolation.
-        // Linear interpolation provides exact fractional delay at all
-        // frequencies (unlike allpass which has frequency-dependent delay),
-        // ensuring sub-cent pitch accuracy (SC-001).
-        float feedback = bridgeSideDelay_.readLinear(bridgeDelayFloat_);
+        // Linear (default): linear interpolation is the one-zero FIR
+        // (1-d) + d z^-1, whose gain falls to cos(w/2) at d = 0.5, so inside
+        // the loop it damps the upper partials by a d-dependent amount on
+        // every round trip, and its delay is exact only at DC (J.O. Smith,
+        // Physical Audio Signal Processing, "Fractional Delay Filtering by
+        // Linear Interpolation" and "Delay-Line Interpolation"). It stays the
+        // default because Seraphis FR-084 / SC-014 pin the default render.
+        // Allpass (opt-in): a first-order Thiran allpass through a precomputed
+        // tap, unity gain at every frequency (same sources). After a retune()
+        // the tap's delay ramps to the new length (see retune()); while it
+        // moves, the loop is read through a windowed sinc instead
+        // (readGlideSinc), crossfaded in and out.
+        float feedback = 0.0f;
+        if (loopInterpolation_ == LoopInterpolation::Allpass) {
+            const bool moving = allpassRampRemaining_ > 0;
+            if (moving) {
+                allpassReadDelay_ = (--allpassRampRemaining_ == 0)
+                    ? allpassRampTarget_
+                    : allpassReadDelay_ + allpassRampStep_;
+                bridgeAllpassTap_ = bridgeSideDelay_.makeAllpassTap(allpassReadDelay_);
+            }
+            // The allpass runs every sample, so its state is its own output
+            // history when the read hands back to it.
+            feedback = bridgeSideDelay_.readAllpass(bridgeAllpassTap_);
+            if (moving) {
+                glideHold_ = glideHoldSamples_;
+                glideMix_ = std::min(1.0f, glideMix_ + glideMixStep_);
+            } else if (glideHold_ > 0) {
+                --glideHold_;
+            } else if (glideMix_ > 0.0f) {
+                glideMix_ = std::max(0.0f, glideMix_ - glideMixStep_);
+            }
+            if (glideMix_ > 0.0f)
+                feedback += glideMix_ * (readGlideSinc(allpassReadDelay_, feedback) - feedback);
+        } else {
+            feedback = bridgeSideDelay_.readLinear(bridgeDelayFloat_);
+        }
 
         // Summing junction: feedback + excitation (FR-038 output tap point)
         float junction = feedback + excitation;
@@ -209,13 +277,23 @@ public:
                 x = dispersionFilter.process(x);
         }
 
-        // Loss filter: H(z) = rho * [(1-S) + S * z^-1] (FR-005, R-003)
-        float lossOutput = rho * ((1.0f - S) * x + S * lossState_);
-        lossState_ = x;
+        float lossOutput = 0.0f;
+        if (hfDecayEnabled_) {
+            // One-pole loss filter (setHighFrequencyDecay, T4.4 / MB-209):
+            // H(z) = rho (1 + a) / (1 + a z^-1); lossState_ holds the
+            // previous OUTPUT.
+            lossOutput = rho * (1.0f + cachedLossA_) * x - cachedLossA_ * lossState_;
+        } else {
+            // Loss filter: H(z) = rho * [(1-S) + S * z^-1] (FR-005, R-003)
+            lossOutput = rho * ((1.0f - S) * x + S * lossState_);
+            lossState_ = x;
+        }
 
         // Energy floor clamp (FR-036)
         if (std::abs(lossOutput) < kEnergyFloor)
             lossOutput = 0.0f;
+        if (hfDecayEnabled_)
+            lossState_ = lossOutput;
 
         // Write filtered signal into bridge-side delay (completes the loop)
         bridgeSideDelay_.write(lossOutput);
@@ -280,6 +358,134 @@ public:
         pickPosition_ = std::clamp(position, 0.0f, 1.0f);
     }
 
+    /// Cutoff (Hz) of the one-pole lowpass that shapes noteOn()'s noise burst
+    /// (opt-in, default kDefaultBurstLowpassHz, the fixed FR-014 cutoff every
+    /// pre-existing caller renders with). Clamped to [20 Hz, 0.45 fs] at
+    /// noteOn(). Takes effect at the next noteOn(). (Membrum audit T4.38: a
+    /// bowed string's burst follows the bow's velocity brightness.)
+    void setNoiseBurstLowpass(float hz) noexcept
+    {
+        burstLowpassHz_ = hz;
+    }
+
+    /// Fractional-delay read of the loop.
+    enum class LoopInterpolation : std::uint8_t { Linear, Allpass };
+
+    /// @brief Choose how the loop reads its fractional delay (opt-in).
+    ///
+    /// Linear (default) is the read every pre-existing caller renders with;
+    /// it stays bit-identical (Seraphis FR-084 / SC-014).
+    ///
+    /// Allpass reads the loop through the first-order string-tuning allpass
+    /// of the Extended Karplus-Strong algorithm (J.O. Smith, Physical Audio
+    /// Signal Processing, "Extended Karplus-Strong Algorithm"; Jaffe & Smith,
+    /// "Extensions of the Karplus-Strong Plucked-String Algorithm", Computer
+    /// Music Journal 7(2), 1983), with the fraction kept in [0.5, 1.5)
+    /// (DelayLine::makeAllpassTap). Its gain is 1 at every frequency, so the
+    /// loop no longer damps upper partials by an amount that depends on the
+    /// loop length's fraction of a sample. noteOn() and retune() then set the
+    /// loop length from the exact resonance budget retune() documents
+    ///     D = period - 1 - dLoss - dDisp - dDC
+    /// (every in-loop phase delay at f0, no empirical factors), and realise D
+    /// with the allpass's own phase delay at f0; rho is divided by the
+    /// DC blocker's gain at f0 so the loop gain at f0 is exactly rho.
+    ///
+    /// Meant to be called once, after prepare() and before noteOn(). Switched
+    /// mid-note, the read changes at once (the allpass tap is built for the
+    /// current loop length); the exact budget applies from the next noteOn()
+    /// or retune().
+    void setLoopInterpolation(LoopInterpolation mode) noexcept
+    {
+        loopInterpolation_ = mode;
+        rhoCacheValid_ = false;
+        if (mode == LoopInterpolation::Allpass && prepared_)
+            configureAllpassTap(bridgeDelayFloat_, frequency_, static_cast<float>(sampleRate_));
+    }
+
+    [[nodiscard]] LoopInterpolation getLoopInterpolation() const noexcept
+    {
+        return loopInterpolation_;
+    }
+
+    /// @brief Set the loop's high-frequency decay in seconds (opt-in; Membrum
+    /// audit T4.4, MB-209).
+    ///
+    /// The default loss filter rho * ((1 - S) + S z^-1) has a fixed S
+    /// (setBrightness) and acts once per period, so the decay in seconds of a
+    /// partial at a fixed frequency scales with f0 and with the sample rate
+    /// (J.O. Smith, CCRMA REALSIMPLE, "One-Zero String Damping Filter"): the
+    /// 4 kHz partial of a 200 Hz string with S = 0.5 rang 0.445 / 0.491 /
+    /// 1.443 s at 44.1 / 48 / 96 kHz. Once this is called, the loss filter is
+    /// the one-pole g (1 + a) / (1 + a z^-1) (designOnePoleLossCoeff): rho at
+    /// DC, as before, and a per-period gain of 10^(-3 / (f0 t60AtRefSeconds))
+    /// at `refHz`, redesigned whenever f0 or the decay moves, so a partial at
+    /// `refHz` decays in `t60AtRefSeconds` at every f0 and every rate. The
+    /// brightness is then ignored. `refHz` is clamped to [20 Hz, 0.45 fs].
+    /// Call it before noteOn(); a call while the string rings takes effect on
+    /// the next sample (unsmoothed).
+    void setHighFrequencyDecay(float t60AtRefSeconds, float refHz) noexcept
+    {
+        const float maxRef = static_cast<float>(sampleRate_) * 0.45f;
+        const float ref = std::clamp(refHz, kMinFrequency, std::max(kMinFrequency, maxRef));
+        if (!hfDecayEnabled_ || t60AtRefSeconds != hfT60Ref_ || ref != hfRefHz_)
+            rhoCacheValid_ = false;
+        hfDecayEnabled_ = true;
+        hfT60Ref_ = t60AtRefSeconds;
+        hfRefHz_ = ref;
+    }
+
+    /// @brief Return to the default one-zero (brightness) loss filter.
+    void clearHighFrequencyDecay() noexcept
+    {
+        if (hfDecayEnabled_)
+            rhoCacheValid_ = false;
+        hfDecayEnabled_ = false;
+    }
+
+    /// @brief Coefficient `a` of the one-pole loss filter
+    /// H(z) = g (1 + a) / (1 + a z^-1), g = rho = 10^(-3 / (f0 t60)), whose
+    /// gain is rho at DC and rho * r at `refHz`, r = 10^(-3 / (f0 t60AtRef))
+    /// / rho: the per-period gain that decays a partial at `refHz` in
+    /// `t60AtRef` seconds when the filter acts once per period (J.O. Smith,
+    /// Physical Audio Signal Processing, "Loop Filter Identification":
+    /// |H(w_k)| = 10^(-3 / (f0 T60(f_k)))). Chaigne & Askenfelt, "Numerical
+    /// simulations of piano strings I", JASA 95(2), 1994, give the damping as
+    /// sigma = b1 + b3 w^2 in physical frequency, independent of the sampling
+    /// grid; a decay set in seconds at a physical frequency keeps that
+    /// property. The one-pole loss-filter form g (1 + a) / (1 + a z^-1)
+    /// designed from the T60 at DC and at a high frequency is the one the
+    /// audit attributes to Valimaki and colleagues (report MB-209); the audit
+    /// did not open that paper, so it is not cited here as read.
+    ///
+    /// Derivation: |H|^2 / rho^2 = (1 + a)^2 / (1 + 2 a cos w + a^2) = r^2
+    /// gives A a^2 + 2 B a + A = 0 with A = 1 - r^2, B = 1 - r^2 cos w,
+    /// w = 2 pi refHz / sr. Its root in (-1, 0] is
+    /// a = (-B + sqrt(B^2 - A^2)) / A, evaluated here as the algebraically
+    /// equal -A / (B + sqrt(B^2 - A^2)), which does not cancel as r -> 1.
+    /// A target at or above the DC T60 (r >= 1) asks for no extra loss and
+    /// returns exactly 0 by a branch.
+    [[nodiscard]] static float designOnePoleLossCoeff(float f0, float sr, float t60,
+                                                      float t60AtRef, float refHz) noexcept
+    {
+        if (!(t60AtRef < t60))
+            return 0.0f;  // r >= 1 (or a non-finite input): no extra loss
+        const double f0d = std::max(static_cast<double>(f0), 1.0);
+        const double t60d = std::max(static_cast<double>(t60), 0.001);
+        const double refT = std::max(static_cast<double>(t60AtRef), 0.001);
+        // r^2 = 10^(-6 / (f0 t60AtRef)) / 10^(-6 / (f0 t60))
+        const double r2 = std::pow(10.0, -6.0 / f0d * (1.0 / refT - 1.0 / t60d));
+        if (!(r2 < 1.0))
+            return 0.0f;
+        const double w = 2.0 * std::numbers::pi * static_cast<double>(refHz)
+                       / std::max(static_cast<double>(sr), 1.0);
+        const double A = 1.0 - r2;
+        const double B = 1.0 - r2 * std::cos(w);
+        const double den = B + std::sqrt(std::max(0.0, B * B - A * A));
+        if (!(den > 0.0))
+            return 0.0f;
+        return static_cast<float>(std::clamp(-A / den, -0.999, 0.0));
+    }
+
     // =========================================================================
     // Note Lifecycle (called by voice engine)
     // =========================================================================
@@ -321,10 +527,14 @@ public:
         // Step 3: Compute phase delays of in-loop filters at f0
         float period = sr / f0;
 
-        float dLoss = computeLossPhaseDelay(f0, sr, S);
+        float dLoss = computeLoopLossPhaseDelay(f0, sr, S);
         float dDisp = computeDispersionPhaseDelay(f0, sr);
 
-        // Step 4: Compute delay for linear-interpolated delay read.
+        // Step 4: Compute the delay of the loop read.
+        // LINEAR PATH ONLY (the default): the empirical factors below belong
+        // to the linear read and are kept bit-identical (FR-084 / SC-014).
+        // They omit the DC blocker's phase lead, which leaves the fundamental
+        // up to +12 cents sharp at 80 Hz (see the comment above retune()).
         // Both loss and dispersion compensations use the same empirical 0.55
         // factor, as both are in-loop allpass-like filters whose standalone
         // phase delay overestimates the effective loop contribution with
@@ -334,11 +544,18 @@ public:
         // overestimates the effective pitch contribution in the feedback loop
         // with linear interpolation. Factor calibrated for < 5 cent accuracy
         // across stiffness range with B <= 0.002 (FR-007, analytical approach).
-        float D = period - 1.0f - 0.55f * dLoss - 0.96f * dDisp;
+        // ALLPASS PATH: the exact budget (computeExactBudget), realised by the
+        // allpass tap at f0 (configureAllpassTap).
+        const bool allpassLoop = (loopInterpolation_ == LoopInterpolation::Allpass);
+        float D = allpassLoop
+            ? computeExactBudget(f0, sr, S)
+            : period - 1.0f - 0.55f * dLoss - 0.96f * dDisp;
 
         // Clamp to valid range
         float maxD = static_cast<float>(bridgeSideDelay_.maxDelaySamples());
         bridgeDelayFloat_ = std::clamp(D, static_cast<float>(kMinDelaySamples), maxD);
+        if (allpassLoop)
+            configureAllpassTap(bridgeDelayFloat_, f0, sr);
 
         // Store integer equivalent for excitation fill and debug
         auto bridgeN = static_cast<size_t>(std::round(bridgeDelayFloat_));
@@ -392,10 +609,18 @@ public:
 
         // Loop gain at f0 (FR-027)
         float wGain = 2.0f * std::numbers::pi_v<float> * f0 / sr;
-        float lossGainAtF0 = rho * std::sqrt(
-            (1.0f - S) * (1.0f - S)
-            + 2.0f * S * (1.0f - S) * std::cos(wGain)
-            + S * S);
+        float lossGainAtF0 = 0.0f;
+        if (hfDecayEnabled_) {
+            // One-pole: |H(w0)| = rho (1 + a) / sqrt(1 + 2 a cos w0 + a^2).
+            const float a = designLossCoeff(f0, decayTime_);
+            lossGainAtF0 = rho * (1.0f + a)
+                / std::sqrt(std::max(1.0f + 2.0f * a * std::cos(wGain) + a * a, 1e-12f));
+        } else {
+            lossGainAtF0 = rho * std::sqrt(
+                (1.0f - S) * (1.0f - S)
+                + 2.0f * S * (1.0f - S) * std::cos(wGain)
+                + S * S);
+        }
         float gTotal = std::max(lossGainAtF0, 0.001f); // avoid div by zero
         excitationGain_ = freqScale / gTotal;
 
@@ -412,8 +637,16 @@ public:
         // Fixed cutoff ensures consistent excitation energy injection.
         // Velocity controls amplitude; spectral brightness comes from the
         // loss filter's frequency-dependent damping in the feedback loop.
-        constexpr float lpCutoff = 5000.0f;
-        float lpAlpha = std::exp(-2.0f * std::numbers::pi_v<float> * lpCutoff / sr);
+        // setNoiseBurstLowpass (opt-in, T4.38) moves the cutoff; at the
+        // default a branch keeps the original constant expression.
+        constexpr float lpCutoff = kDefaultBurstLowpassHz;
+        float lpAlpha = 0.0f;
+        if (burstLowpassHz_ == kDefaultBurstLowpassHz) {
+            lpAlpha = std::exp(-2.0f * std::numbers::pi_v<float> * lpCutoff / sr);
+        } else {
+            const float cutoff = std::clamp(burstLowpassHz_, kMinFrequency, maxF);
+            lpAlpha = std::exp(-2.0f * std::numbers::pi_v<float> * cutoff / sr);
+        }
         float lpState = 0.0f;
 
         // Generate noise into bridge delay line (single-loop design)
@@ -511,7 +744,8 @@ public:
     /// stiffness 1.0). noteOn() itself is left exactly as it was: FR-084 and
     /// SC-014 require every pre-existing path to be bit-identical, so the two
     /// entry points differ by 0.56 cents at the same pitch, in the retune's
-    /// favour.
+    /// favour. (With the opt-in LoopInterpolation::Allpass, noteOn() uses
+    /// this exact budget too: computeExactBudget.)
     void retune(float f0) noexcept
     {
         if (!prepared_ || f0 < kMinFrequency)
@@ -523,16 +757,24 @@ public:
 
         // Stored brightness, mapped exactly as noteOn() maps it.
         const float S = brightness_ * 0.5f;
-        const float period = sr / f0;
-        const float dLoss = computeLossPhaseDelay(f0, sr, S);
-        // Frozen cascade, evaluated at the NEW f0 (FR-081).
-        const float dDisp = computeDispersionPhaseDelay(f0, sr);
-        // Signed: negative (phase lead) at every audio frequency.
-        const float dDC = computeDcBlockerPhaseDelay(f0, sr);
-        const float D = period - 1.0f - dLoss - dDisp - dDC;
+        // Frozen cascade, evaluated at the NEW f0 (FR-081), inside the budget.
+        const float D = computeExactBudget(f0, sr, S);
 
+        const bool wasRinging = bridgeDelayFloat_ >= static_cast<float>(kMinDelaySamples);
         const float maxD = static_cast<float>(bridgeSideDelay_.maxDelaySamples());
         bridgeDelayFloat_ = std::clamp(D, static_cast<float>(kMinDelaySamples), maxD);
+        // Allpass loop: move the tap to the new length, ramped while the loop
+        // rings (rampAllpassTap). The delay line's allpass state is kept (the
+        // loop keeps ringing). While the ramp moves, process() reads the loop
+        // through the windowed sinc (readGlideSinc): a moving allpass read
+        // leaves a transient on every sample and jumps the content near
+        // Nyquist, which a loop with little high-frequency loss recirculates.
+        if (loopInterpolation_ == LoopInterpolation::Allpass) {
+            if (wasRinging)
+                rampAllpassTap(bridgeDelayFloat_, f0, sr);
+            else
+                configureAllpassTap(bridgeDelayFloat_, f0, sr);
+        }
 
         const auto bridgeN = static_cast<size_t>(std::round(bridgeDelayFloat_));
         bridgeDelaySamples_ = std::clamp(bridgeN, kMinDelaySamples,
@@ -600,6 +842,191 @@ private:
         return std::pow(10.0f, exponent);
     }
 
+    /// The loop's exact resonance budget at f0 (FR-080 amended; the long
+    /// comment above retune() derives and measures it): the delay-line read
+    /// must supply the period minus the write/read sample and minus the phase
+    /// delay at f0 of every other in-loop element (loss filter, dispersion
+    /// cascade, DC blocker; the DC blocker's is a signed lead).
+    [[nodiscard]] float computeExactBudget(float f0, float sr, float S) const noexcept
+    {
+        const float period = sr / f0;
+        const float dLoss = computeLoopLossPhaseDelay(f0, sr, S);
+        const float dDisp = computeDispersionPhaseDelay(f0, sr);
+        // Signed: negative (phase lead) at every audio frequency.
+        const float dDC = computeDcBlockerPhaseDelay(f0, sr);
+        return period - 1.0f - dLoss - dDisp - dDC;
+    }
+
+    /// The allpass tap delay that realises a loop-read delay of `D` samples
+    /// AT f0. The tap is z^-index0 (a + z^-1) / (1 + a z^-1)
+    /// (DelayLine::makeAllpassTap), whose delay is exactly D at DC but whose
+    /// phase delay at f0 is index0 + computeThiranPhaseDelay(a, w0). One
+    /// correction step moves the tap to D minus that error; what remains is
+    /// the error's own change across the step, second order in it (measured
+    /// through WaveguideString_AllpassLoop_TuningWithin2Cents: every grid
+    /// point lands within 0.1 cent of f0 once the estimator's own bias is
+    /// taken out).
+    [[nodiscard]] float computeAllpassReadDelay(float D, float f0, float sr) const noexcept
+    {
+        const float w0 = 2.0f * std::numbers::pi_v<float> * f0 / sr;
+        const auto tap = bridgeSideDelay_.makeAllpassTap(D);
+        const float realised = static_cast<float>(tap.index0)
+                             + computeThiranPhaseDelay(tap.coeff, w0);
+        return D - (realised - D);
+    }
+
+    /// Set the allpass read to loop-read delay `D` at f0 at once (note onset).
+    void configureAllpassTap(float D, float f0, float sr) noexcept
+    {
+        allpassReadDelay_ = computeAllpassReadDelay(D, f0, sr);
+        allpassRampTarget_ = allpassReadDelay_;
+        allpassRampStep_ = 0.0f;
+        allpassRampRemaining_ = 0;
+        glideMix_ = 0.0f;
+        glideHold_ = 0;
+        bridgeAllpassTap_ = bridgeSideDelay_.makeAllpassTap(allpassReadDelay_);
+    }
+
+    /// Ramp the allpass read to loop-read delay `D` at f0 over
+    /// allpassRampSamples_ samples (retune()), starting from where the read
+    /// is now. A retune that stepped the read would jump the read pointer by
+    /// the change of length (11 samples per 64-sample step on an 800 -> 100 Hz
+    /// glide over 120 ms): a discontinuity of about 0.15 of the amplitude,
+    /// which the loop then recirculates once per period. Ramped, the length
+    /// moves continuously and only the read speed changes. While it moves,
+    /// process() reads the loop through readGlideSinc.
+    void rampAllpassTap(float D, float f0, float sr) noexcept
+    {
+        allpassRampTarget_ = computeAllpassReadDelay(D, f0, sr);
+        allpassRampRemaining_ = allpassRampSamples_;
+        allpassRampStep_ = (allpassRampTarget_ - allpassReadDelay_)
+                         / static_cast<float>(allpassRampSamples_);
+    }
+
+    // Windowed-sinc read for a moving loop length (Membrum audit T4.3,
+    // MB-210). A first-order allpass is a fractional delay only well below
+    // Nyquist: its phase delay at Nyquist is a whole sample for every
+    // coefficient (H(-1) = -1), so while the read moves, the content near
+    // Nyquist jumps by a sample at every crossing of the tap's fraction, and
+    // the coefficient's own movement leaves a transient on every sample
+    // (Valimaki, Laakso & Mackenzie, "Elimination of transients in
+    // time-varying allpass fractional delay filters with application to
+    // digital waveguide modeling", ICMC 1995). A loop that keeps its upper
+    // partials (brightness 0) recirculates each of those errors: an
+    // 800 -> 100 Hz glide struck by an exciter with energy near Nyquist read
+    // 59 ClickDetector detections in 400 ms, against 0 for the same loop and
+    // length trajectory read through a band-limited (windowed-sinc)
+    // interpolator. The sinc is a time-invariant FIR at every fraction (no
+    // state, so a moving delay leaves no transient) and flat to near Nyquist
+    // (J.O. Smith, Physical Audio Signal Processing, "Bandlimited
+    // Interpolation"), unlike a low-order Lagrange read, whose gain at high
+    // frequencies swings with the fraction. It costs 16 multiply-adds a
+    // sample and runs only while a retune ramp moves (plus the 0.5 ms hold
+    // and fade); a still loop is read by the allpass alone.
+    static constexpr int kGlideSincHalf = 8;                     // taps per side
+    static constexpr int kGlideSincTaps = 2 * kGlideSincHalf;    // 16
+    static constexpr int kGlideSincPhases = 256;                 // rows over one sample
+    static constexpr double kGlideSincKaiserBeta = 8.0;
+
+    using GlideSincTable = std::array<float, static_cast<size_t>(kGlideSincPhases + 1)
+                                                 * static_cast<size_t>(kGlideSincTaps)>;
+
+    /// Row p (fraction p / kGlideSincPhases), tap m: the Kaiser-windowed sinc
+    /// h(fraction - (m - kGlideSincHalf + 1)), cutoff at Nyquist, each row
+    /// normalised to unit gain at DC (the loop gain at DC stays exactly that
+    /// of the allpass). Built once, on the first prepare().
+    [[nodiscard]] static const GlideSincTable& glideSincTable() noexcept
+    {
+        static const GlideSincTable table = [] {
+            GlideSincTable t{};
+            const auto besselI0 = [](double x) {
+                double sum = 1.0;
+                double term = 1.0;
+                for (int k = 1; k < 40; ++k) {
+                    const double q = x / (2.0 * static_cast<double>(k));
+                    term *= q * q;
+                    sum += term;
+                }
+                return sum;
+            };
+            const double i0Beta = besselI0(kGlideSincKaiserBeta);
+            for (int p = 0; p <= kGlideSincPhases; ++p) {
+                const double frac = static_cast<double>(p) / static_cast<double>(kGlideSincPhases);
+                double rowSum = 0.0;
+                std::array<double, kGlideSincTaps> row{};
+                for (int m = 0; m < kGlideSincTaps; ++m) {
+                    const double x = frac - static_cast<double>(m - kGlideSincHalf + 1);
+                    const double r = x / static_cast<double>(kGlideSincHalf);
+                    double h = 0.0;
+                    if (std::abs(r) < 1.0) {
+                        const double sinc = (std::abs(x) < 1e-12)
+                            ? 1.0
+                            : std::sin(std::numbers::pi * x) / (std::numbers::pi * x);
+                        const double w = besselI0(kGlideSincKaiserBeta
+                                                  * std::sqrt(std::max(0.0, 1.0 - r * r)))
+                                       / i0Beta;
+                        h = sinc * w;
+                    }
+                    row[static_cast<size_t>(m)] = h;
+                    rowSum += h;
+                }
+                for (int m = 0; m < kGlideSincTaps; ++m)
+                    t[static_cast<size_t>(p) * static_cast<size_t>(kGlideSincTaps)
+                      + static_cast<size_t>(m)] =
+                        static_cast<float>(row[static_cast<size_t>(m)] / rowSum);
+            }
+            return t;
+        }();
+        return table;
+    }
+
+    /// The loop read at delay `d` through the windowed sinc (rows linearly
+    /// interpolated). Returns `fallback` (the allpass read) when the 16 taps
+    /// do not fit inside the delay line (a loop shorter than about 8 samples).
+    [[nodiscard]] float readGlideSinc(float d, float fallback) const noexcept
+    {
+        const float i0f = std::floor(d);
+        const auto i0 = static_cast<long>(i0f);
+        if (glideSinc_ == nullptr || i0 < kGlideSincHalf - 1
+            || i0 + kGlideSincHalf > static_cast<long>(bridgeSideDelay_.maxDelaySamples()))
+            return fallback;
+        const float pos = (d - i0f) * static_cast<float>(kGlideSincPhases);
+        const int p = std::min(static_cast<int>(pos), kGlideSincPhases - 1);
+        const float u = pos - static_cast<float>(p);
+        const float* row0 = glideSinc_ + static_cast<size_t>(p) * static_cast<size_t>(kGlideSincTaps);
+        const float* row1 = row0 + kGlideSincTaps;
+        // The taps read delays i0 - (kGlideSincHalf - 1) (>= 0, checked
+        // above) to i0 + kGlideSincHalf.
+        const auto first = static_cast<size_t>(i0 - (kGlideSincHalf - 1));
+        float acc = 0.0f;
+        for (int m = 0; m < kGlideSincTaps; ++m) {
+            const float h = row0[m] + u * (row1[m] - row0[m]);
+            acc += h * bridgeSideDelay_.read(first + static_cast<size_t>(m));
+        }
+        return acc;
+    }
+
+    /// |H(e^{jw})| of the in-loop DC blocker H(z) = (1 - z^-1) / (1 - R z^-1)
+    /// at f0, with the R DCBlocker::prepare() computes (float, then clamped):
+    /// |H|^2 = 4 sin^2(w/2) / ((1 - R)^2 + 4 R sin^2(w/2)).
+    /// Evaluated in double in the sin^2 form: 1 - cos(w) in float loses about
+    /// 0.4 % at 80 Hz / 96 kHz, which is a 0.2 % gain error on every pass of
+    /// the loop. Called only when rho is recomputed.
+    [[nodiscard]] static float computeDcBlockerMagnitude(float f0, float sr) noexcept
+    {
+        float Rf = std::exp(-2.0f * std::numbers::pi_v<float> * kDcBlockerCutoffHz / sr);
+        Rf = std::clamp(Rf, 0.9f, 0.9999f);
+        const auto R = static_cast<double>(Rf);
+        const double s = std::sin(std::numbers::pi * static_cast<double>(f0)
+                                  / static_cast<double>(sr));
+        const double s2 = s * s;
+        const double num = 4.0 * s2;
+        const double den = (1.0 - R) * (1.0 - R) + 4.0 * R * s2;
+        if (!(num > 0.0) || !(den > 0.0))
+            return 1.0f;
+        return static_cast<float>(std::sqrt(num / den));
+    }
+
     /// Compute loss filter phase delay at f0 (FR-007)
     /// H(z) = rho * [(1-S) + S*z^{-1}]
     /// Phase depends only on S, not rho (rho is real).
@@ -616,6 +1043,38 @@ private:
         float phase = std::atan2(-S * sinW, (1.0f - S) + S * cosW);
         // Phase delay = -phase / w (in samples)
         return std::max(-phase / w0, 0.0f);
+    }
+
+    /// One-pole loss coefficient for `f0` and DC T60 `t60` at this string's
+    /// sample rate and HF target (setHighFrequencyDecay).
+    [[nodiscard]] float designLossCoeff(float f0, float t60) const noexcept
+    {
+        const float sr = static_cast<float>(sampleRate_);
+        return designOnePoleLossCoeff(f0, sr, t60, hfT60Ref_,
+                                      std::min(hfRefHz_, sr * 0.45f));
+    }
+
+    /// Phase delay at f0, in samples, of the loss filter in use: the one-pole
+    /// rho (1 + a) / (1 + a z^-1) when setHighFrequencyDecay() is set
+    /// (designed for f0 and the stored decay), else the one-zero
+    /// (computeLossPhaseDelay, unchanged).
+    [[nodiscard]] float computeLoopLossPhaseDelay(float f0, float sr, float S) const noexcept
+    {
+        if (!hfDecayEnabled_)
+            return computeLossPhaseDelay(f0, sr, S);
+        return computeOnePolePhaseDelay(f0, sr, designLossCoeff(f0, decayTime_));
+    }
+
+    /// Phase delay at f0 of H(z) = g (1 + a) / (1 + a z^-1):
+    /// arg H = -arg(1 + a e^{-jw}) = atan2(a sin w, 1 + a cos w), so the phase
+    /// delay is -atan2(a sin w0, 1 + a cos w0) / w0, positive for a < 0
+    /// (-a / (1 + a) samples at DC).
+    [[nodiscard]] static float computeOnePolePhaseDelay(float f0, float sr, float a) noexcept
+    {
+        if (a == 0.0f) return 0.0f;
+        const float w0 = 2.0f * std::numbers::pi_v<float> * f0 / sr;
+        if (w0 < 1e-10f) return -a / (1.0f + a);
+        return -std::atan2(a * std::sin(w0), 1.0f + a * std::cos(w0)) / w0;
     }
 
     /// Compute DC blocker phase delay at f0
@@ -840,8 +1299,21 @@ private:
     Biquad dispersionFilters_[kMaxDispersionSections];
     DCBlocker dcBlocker_;
 
-    // Fractional delay is handled by DelayLine::readLinear() in process()
-    // (linear interpolation; see the comment at the bridge delay read)
+    // Fractional delay is handled in process() by DelayLine::readLinear()
+    // (default) or, with LoopInterpolation::Allpass, by DelayLine::readAllpass()
+    // through this precomputed tap (see the comment at the bridge delay read).
+    DelayLine::AllpassTap bridgeAllpassTap_{};
+    float allpassReadDelay_ = 0.0f;   // delay the tap realises now
+    float allpassRampTarget_ = 0.0f;  // delay a retune() ramp moves to
+    float allpassRampStep_ = 0.0f;    // per-sample increment of that ramp
+    int allpassRampRemaining_ = 0;    // samples left in the ramp
+    int allpassRampSamples_ = 96;     // retune ramp length, 2 ms (prepare())
+    // Windowed-sinc read of a moving loop (readGlideSinc, T4.3 / MB-210).
+    const float* glideSinc_ = nullptr; // glideSincTable() (prepare())
+    float glideMix_ = 0.0f;            // weight of the sinc read, 0..1
+    float glideMixStep_ = 1.0f / 24.0f; // per-sample fade step, 0.5 ms (prepare())
+    int glideHold_ = 0;                // samples left before the fade-out
+    int glideHoldSamples_ = 24;        // hold after a ramp, 0.5 ms (prepare())
 
     // Smoothers
     OnePoleSmoother frequencySmoother_;
@@ -853,7 +1325,13 @@ private:
     float cachedLogFreq_ = 0.0f;
     float cachedDecay_ = 0.0f;
     float cachedRho_ = 0.0f;
+    float cachedLossA_ = 0.0f;  // one-pole coefficient (setHighFrequencyDecay)
     bool rhoCacheValid_ = false;
+
+    // Opt-in one-pole loss filter (setHighFrequencyDecay, T4.4 / MB-209).
+    bool hfDecayEnabled_ = false;
+    float hfT60Ref_ = 1.0f;     // T60 at hfRefHz_, seconds
+    float hfRefHz_ = 4000.0f;   // reference frequency, clamped to 0.45 fs
 
     // Energy followers (FR-023)
     float controlEnergy_ = 0.0f;
@@ -866,11 +1344,12 @@ private:
     float stiffness_ = 0.0f;
     float frozenPickPosition_ = kDefaultPickPosition;
     float frozenStiffness_ = 0.0f;
+    float burstLowpassHz_ = kDefaultBurstLowpassHz;  // setNoiseBurstLowpass (T4.38)
 
     // Delay lengths (computed at note onset)
     size_t nutDelaySamples_ = 0;
     size_t bridgeDelaySamples_ = 0;  // integer approx (for excitation fill)
-    float bridgeDelayFloat_ = 0.0f;  // fractional delay for readLinear()
+    float bridgeDelayFloat_ = 0.0f;  // fractional loop-read delay (both reads)
     float totalLoopDelay_ = 0.0f;
 
     // Excitation
@@ -886,6 +1365,7 @@ private:
     float decayTime_ = 0.5f;
     float brightness_ = 0.5f;
     bool prepared_ = false;
+    LoopInterpolation loopInterpolation_ = LoopInterpolation::Linear;
 };
 
 } // namespace Krate::DSP

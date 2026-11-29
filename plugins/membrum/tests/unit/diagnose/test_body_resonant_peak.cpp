@@ -16,6 +16,9 @@
 // question for the N-1 fix is whether F is STABLE (a static per-body / analytic
 // constant suffices) or VARIES with decay (a configure-time MEASURED
 // normalization is required). It is read-only: no production code is changed.
+//
+// Hidden design spike (leading-dot tags): the shipped budget is asserted in
+// test_body_headroom_budget.cpp.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -38,7 +41,7 @@ namespace {
 
 constexpr double kSR    = 48000.0;
 constexpr int    kRender = 24000;  // 0.5 s
-constexpr float  kBodyHeadroom = 0.25f;  // matches drum_voice.h
+constexpr float  kBodyHeadroom = Membrum::DrumVoice::kBodyHeadroom;
 
 VoiceCommonParams makeParams(float decay, float modeStretch)
 {
@@ -129,7 +132,7 @@ std::vector<float> sustainedExc(float f0)
 
 } // namespace
 
-TEST_CASE("N-1 spike: modal body resonant peak vs Sum|a_k| bound", "[diagnose_n1]")
+TEST_CASE("N-1 spike: modal body resonant peak vs Sum|a_k| bound", "[.diagnose_n1]")
 {
     struct BodyCase { const char* name; BodyModelType type; };
     const BodyCase bodies[] = {
@@ -182,7 +185,7 @@ TEST_CASE("N-1 spike: modal body resonant peak vs Sum|a_k| bound", "[diagnose_n1
 // glide in semitones across velocity for the tom config used by
 // test_per_mode_damping, so kTensionEnergyScale can be set to the ~1-2 semitone
 // design target (Avanzini-Marogna-Bank).
-TEST_CASE("N-1 tension: glide in semitones vs velocity", "[diagnose_n1_tension]")
+TEST_CASE("N-1 tension: glide in semitones vs velocity", "[.diagnose_n1_tension]")
 {
     auto peakF0 = [](float velocity) {
         Membrum::DrumVoice v;
@@ -221,7 +224,7 @@ TEST_CASE("N-1 tension: glide in semitones vs velocity", "[diagnose_n1_tension]"
 // STATIC per-body constant, or whether it varies enough that a configure-time
 // MEASURED-strike normalization is required. One axis varied at a time; the
 // others held at the makeParams default.
-TEST_CASE("N-1 spike: F_strike across material/size/strikePos", "[diagnose_n1_axes]")
+TEST_CASE("N-1 spike: F_strike across material/size/strikePos", "[.diagnose_n1_axes]")
 {
     struct BodyCase { const char* name; BodyModelType type; };
     const BodyCase bodies[] = {

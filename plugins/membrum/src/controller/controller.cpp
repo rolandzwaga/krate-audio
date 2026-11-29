@@ -7,15 +7,18 @@
 #include "dsp/pad_config.h"
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
+#include "state/default_kit_snapshot.h"
 #include "state/state_codec.h"
 #include "controller_state_codec.h"
+#include "proxy_mappings.h"
+#include "pad_param_specs.h"
 #include "ui/pad_grid_view.h"
 #include "ui/kit_meters_view.h"
 #include "ui/polyphony_slider.h"
 #include "ui/pitch_envelope_display.h"  // shared PitchEnvelopeDisplay (Krate::Plugins)
 #include "ui/xy_morph_pad.h"             // shared XYMorphPad (Krate::Plugins)
 #include "ui/adsr_display.h"             // shared ADSRDisplay   (Krate::Plugins)
-#include "ui/adsr_expanded_overlay.h"    // Membrum::UI::ADSRExpandedOverlayView
+#include "ui/adsr_expanded_overlay.h"    // Krate::Plugins::ADSRExpandedOverlayView
 #include "ui/membrum_buttons.h"          // Membrum::UI::IconExpandActionButton + shared OutlineActionButton
 #include "preset/membrum_preset_config.h"
 
@@ -39,7 +42,7 @@
 #include "vstgui/plugin-bindings/vst3editor.h"
 #include "vstgui/uidescription/uiattributes.h"
 
-#include "../ui/membrum_buttons.h"
+#include "ui/ui_mode.h"
 #include "../ui/preset_inline_browser_view.h"
 #include "vstgui/lib/controls/ctextlabel.h"
 #include "vstgui/lib/controls/ccontrol.h"
@@ -49,6 +52,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -71,190 +76,52 @@ Controller::Controller() = default;
 Controller::~Controller() = default;
 
 // ==============================================================================
-// Global proxy parameter mapping table
-// Maps each global parameter ID to its corresponding PadParamOffset.
+// Global proxy parameter mapping table: kProxyMappings (proxy_mappings.h)
+// maps each global parameter ID to its corresponding PadParamOffset.
 // ==============================================================================
 namespace {
 
-struct ProxyMapping
+/// Row of `tag` in kProxyMappings, or -1 when it is not a proxy.
+int proxyRowIndex(ParamID tag) noexcept
 {
-    ParamID globalId;
-    int     padOffset;
-};
+    return proxyMappingRow(tag);
+}
 
-constexpr ProxyMapping kProxyMappings[] = {
-    {.globalId = kMaterialId,                   .padOffset = kPadMaterial },
-    {.globalId = kSizeId,                       .padOffset = kPadSize },
-    {.globalId = kDecayId,                      .padOffset = kPadDecay },
-    {.globalId = kStrikePositionId,             .padOffset = kPadStrikePosition },
-    {.globalId = kLevelId,                      .padOffset = kPadLevel },
-    {.globalId = kExciterTypeId,                .padOffset = kPadExciterType },
-    {.globalId = kBodyModelId,                  .padOffset = kPadBodyModel },
-    {.globalId = kExciterFMRatioId,             .padOffset = kPadFMRatio },
-    {.globalId = kExciterFeedbackAmountId,      .padOffset = kPadFeedbackAmount },
-    {.globalId = kExciterNoiseBurstDurationId,  .padOffset = kPadNoiseBurstDuration },
-    {.globalId = kExciterFrictionPressureId,    .padOffset = kPadFrictionPressure },
-    {.globalId = kToneShaperFilterTypeId,       .padOffset = kPadTSFilterType },
-    {.globalId = kToneShaperFilterCutoffId,     .padOffset = kPadTSFilterCutoff },
-    {.globalId = kToneShaperFilterResonanceId,  .padOffset = kPadTSFilterResonance },
-    {.globalId = kToneShaperFilterEnvAmountId,  .padOffset = kPadTSFilterEnvAmount },
-    {.globalId = kToneShaperDriveAmountId,      .padOffset = kPadTSDriveAmount },
-    {.globalId = kToneShaperFoldAmountId,       .padOffset = kPadTSFoldAmount },
-    {.globalId = kToneShaperPitchEnvStartId,    .padOffset = kPadTSPitchEnvStart },
-    {.globalId = kToneShaperPitchEnvEndId,      .padOffset = kPadTSPitchEnvEnd },
-    {.globalId = kToneShaperPitchEnvTimeId,     .padOffset = kPadTSPitchEnvTime },
-    {.globalId = kToneShaperPitchEnvCurveId,    .padOffset = kPadTSPitchEnvCurve },
-    {.globalId = kToneShaperFilterEnvAttackId,  .padOffset = kPadTSFilterEnvAttack },
-    {.globalId = kToneShaperFilterEnvDecayId,   .padOffset = kPadTSFilterEnvDecay },
-    {.globalId = kToneShaperFilterEnvSustainId, .padOffset = kPadTSFilterEnvSustain },
-    {.globalId = kToneShaperFilterEnvReleaseId, .padOffset = kPadTSFilterEnvRelease },
-    {.globalId = kUnnaturalModeStretchId,       .padOffset = kPadModeStretch },
-    {.globalId = kUnnaturalDecaySkewId,         .padOffset = kPadDecaySkew },
-    {.globalId = kUnnaturalModeInjectAmountId,  .padOffset = kPadModeInjectAmount },
-    {.globalId = kUnnaturalNonlinearCouplingId, .padOffset = kPadNonlinearCoupling },
-    {.globalId = kMorphEnabledId,               .padOffset = kPadMorphEnabled },
-    {.globalId = kMorphStartId,                 .padOffset = kPadMorphStart },
-    {.globalId = kMorphEndId,                   .padOffset = kPadMorphEnd },
-    {.globalId = kMorphDurationMsId,            .padOffset = kPadMorphDuration },
-    {.globalId = kMorphCurveId,                 .padOffset = kPadMorphCurve },
-    {.globalId = kChokeGroupId,                 .padOffset = kPadChokeGroup },
-    // Phase 8 (US7 / FR-065): Output Bus selector proxy.
-    {.globalId = kOutputBusId,                  .padOffset = kPadOutputBus },
-    // Phase 7: parallel noise layer + always-on click transient
-    {.globalId = kNoiseLayerMixId,              .padOffset = kPadNoiseLayerMix },
-    {.globalId = kNoiseLayerCutoffId,           .padOffset = kPadNoiseLayerCutoff },
-    {.globalId = kNoiseLayerResonanceId,        .padOffset = kPadNoiseLayerResonance },
-    {.globalId = kNoiseLayerDecayId,            .padOffset = kPadNoiseLayerDecay },
-    {.globalId = kNoiseLayerColorId,            .padOffset = kPadNoiseLayerColor },
-    {.globalId = kClickLayerMixId,              .padOffset = kPadClickLayerMix },
-    {.globalId = kClickLayerContactMsId,        .padOffset = kPadClickLayerContactMs },
-    {.globalId = kClickLayerBrightnessId,       .padOffset = kPadClickLayerBrightness },
-    // Phase 8A: per-mode damping law overrides (offsets 50, 51).
-    {.globalId = kBodyDampingB1Id,              .padOffset = kPadBodyDampingB1 },
-    {.globalId = kBodyDampingB3Id,              .padOffset = kPadBodyDampingB3 },
-    // Phase 8C: air-loading + per-mode scatter (offsets 52, 53).
-    {.globalId = kAirLoadingId,                 .padOffset = kPadAirLoading },
-    {.globalId = kModeScatterId,                .padOffset = kPadModeScatter },
-    // Phase 8D: head <-> shell coupling (offsets 54-57).
-    {.globalId = kCouplingStrengthId,           .padOffset = kPadCouplingStrength },
-    {.globalId = kSecondaryEnabledId,           .padOffset = kPadSecondaryEnabled },
-    {.globalId = kSecondarySizeId,              .padOffset = kPadSecondarySize },
-    {.globalId = kSecondaryMaterialId,          .padOffset = kPadSecondaryMaterial },
-    // Phase 8E: nonlinear tension modulation (offset 58).
-    {.globalId = kTensionModAmtId,              .padOffset = kPadTensionModAmt },
-    // Phase 8F: per-pad enable toggle (offset 59).
-    {.globalId = kPadEnabledId,                 .padOffset = kPadEnabled },
-    // Phase 10: three-point pitch envelope extension (offsets 60-63).
-    {.globalId = kPitchEnvKneeEnabledId,        .padOffset = kPadTSPitchEnvKneeEnabled },
-    {.globalId = kPitchEnvMidPitchId,           .padOffset = kPadTSPitchEnvMidPitch },
-    {.globalId = kPitchEnvMidFractionId,        .padOffset = kPadTSPitchEnvMidFraction },
-    {.globalId = kPitchEnvCurve2Id,             .padOffset = kPadTSPitchEnvCurve2 },
-    // M-9: per-pad pan (offset 64).
-    {.globalId = kPadPanId,                     .padOffset = kPadPan },
-    // Wire coupling (offset 65).
-    {.globalId = kWireCouplingId,               .padOffset = kPadWireCoupling },
-};
-
-// Per-pad parameter name table
-struct PadParamSpec
+const ProxyMapping* findProxyMapping(ParamID tag) noexcept
 {
-    int         offset;
-    const char* name;
-    bool        isDiscrete;
-    int         stepCount;  // 0 for continuous
-    double      defaultValue;
-};
+    const int row = proxyRowIndex(tag);
+    return row >= 0 ? &kProxyMappings[static_cast<std::size_t>(row)] : nullptr;
+}
 
-const PadParamSpec kPadParamSpecs[] = {
-    {.offset = kPadExciterType,        .name = "Exciter Type",        .isDiscrete = true,  .stepCount = 5, .defaultValue = 0.0 },
-    {.offset = kPadBodyModel,          .name = "Body Model",          .isDiscrete = true,  .stepCount = 5, .defaultValue = 0.0 },
-    {.offset = kPadMaterial,           .name = "Material",            .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadSize,               .name = "Size",                .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadDecay,              .name = "Decay",               .isDiscrete = false, .stepCount = 0, .defaultValue = 0.3 },
-    {.offset = kPadStrikePosition,     .name = "Strike Position",     .isDiscrete = false, .stepCount = 0, .defaultValue = 0.3 },
-    {.offset = kPadLevel,              .name = "Level",               .isDiscrete = false, .stepCount = 0, .defaultValue = 0.8 },
-    {.offset = kPadTSFilterType,       .name = "Filter Type",         .isDiscrete = true,  .stepCount = 2, .defaultValue = 0.0 },
-    {.offset = kPadTSFilterCutoff,     .name = "Filter Cutoff",       .isDiscrete = false, .stepCount = 0, .defaultValue = 1.0 },
-    {.offset = kPadTSFilterResonance,  .name = "Filter Resonance",    .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSFilterEnvAmount,  .name = "Filter Env Amount",   .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadTSDriveAmount,      .name = "Drive Amount",        .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSFoldAmount,       .name = "Fold Amount",         .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSPitchEnvStart,    .name = "PitchEnv Start",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSPitchEnvEnd,      .name = "PitchEnv End",        .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSPitchEnvTime,     .name = "PitchEnv Time",       .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSPitchEnvCurve,    .name = "PitchEnv Curve",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadTSFilterEnvAttack,  .name = "Filter Env Atk",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSFilterEnvDecay,   .name = "Filter Env Dec",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.1 },
-    {.offset = kPadTSFilterEnvSustain, .name = "Filter Env Sus",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadTSFilterEnvRelease, .name = "Filter Env Rel",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.1 },
-    {.offset = kPadModeStretch,        .name = "Mode Stretch",        .isDiscrete = false, .stepCount = 0, .defaultValue = 0.333333 },
-    {.offset = kPadDecaySkew,          .name = "Decay Skew",          .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadModeInjectAmount,   .name = "Mode Inject",         .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadNonlinearCoupling,  .name = "Nonlinear Coupling",  .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadMorphEnabled,       .name = "Morph Enabled",       .isDiscrete = true,  .stepCount = 1, .defaultValue = 0.0 },
-    {.offset = kPadMorphStart,         .name = "Morph Start",         .isDiscrete = false, .stepCount = 0, .defaultValue = 1.0 },
-    {.offset = kPadMorphEnd,           .name = "Morph End",           .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadMorphDuration,      .name = "Morph Duration",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.095477 },
-    {.offset = kPadMorphCurve,         .name = "Morph Curve",         .isDiscrete = true,  .stepCount = 1, .defaultValue = 0.0 },
-    {.offset = kPadChokeGroup,         .name = "Choke Group",         .isDiscrete = true,  .stepCount = 8, .defaultValue = 0.0 },
-    {.offset = kPadOutputBus,          .name = "Output Bus",          .isDiscrete = true,  .stepCount = 15, .defaultValue = 0.0 },
-    {.offset = kPadFMRatio,            .name = "FM Ratio",            .isDiscrete = false, .stepCount = 0, .defaultValue = 0.133333 },
-    {.offset = kPadFeedbackAmount,     .name = "Feedback Amount",     .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadNoiseBurstDuration, .name = "NoiseBurst Duration", .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadFrictionPressure,   .name = "Friction Pressure",   .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    // Phase 6 (US4 / T044): per-pad coupling amount (offset 36)
-    {.offset = kPadCouplingAmount,     .name = "Coupling Amount",     .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    // Phase 6 (US1 / T026): per-pad macros (offsets 37-41), FR-072 naming
-    {.offset = kPadMacroTightness,     .name = "Tightness",           .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadMacroBrightness,    .name = "Brightness",          .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadMacroBodySize,      .name = "Body Size",           .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadMacroPunch,         .name = "Punch",               .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadMacroComplexity,    .name = "Complexity",          .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    // Phase 7 (parallel noise layer + always-on click transient)
-    {.offset = kPadNoiseLayerMix,        .name = "Noise Mix",           .isDiscrete = false, .stepCount = 0, .defaultValue = 0.35 },
-    {.offset = kPadNoiseLayerCutoff,     .name = "Noise Cutoff",        .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadNoiseLayerResonance,  .name = "Noise Resonance",     .isDiscrete = false, .stepCount = 0, .defaultValue = 0.2 },
-    {.offset = kPadNoiseLayerDecay,      .name = "Noise Decay",         .isDiscrete = false, .stepCount = 0, .defaultValue = 0.3 },
-    {.offset = kPadNoiseLayerColor,      .name = "Noise Color",         .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadClickLayerMix,        .name = "Click Mix",           .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadClickLayerContactMs,  .name = "Click Contact",       .isDiscrete = false, .stepCount = 0, .defaultValue = 0.3 },
-    {.offset = kPadClickLayerBrightness, .name = "Click Brightness",    .isDiscrete = false, .stepCount = 0, .defaultValue = 0.6 },
-    // Phase 8A: per-mode damping law. Default 0.5 = neutral override:
-    //   b1 norm 0.5 -> 25 s^-1 (mid-tight)
-    //   b3 norm 0.5 -> 4e-5 s (Hz convention; equivalent to legacy brightness=0.5)
-    // The effective override only kicks in once the host/user actively
-    // writes a value; DrumVoice stores -1.0f sentinel by default, preserving
-    // Phase 1 bit-identity for untouched pads (see DrumVoice::bodyDampingB1_).
-    {.offset = kPadBodyDampingB1,        .name = "Body Damping b1",     .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadBodyDampingB3,        .name = "Body Damping b3",     .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    // Phase 8C (air-loading + per-mode scatter).
-    {.offset = kPadAirLoading,           .name = "Air Loading",         .isDiscrete = false, .stepCount = 0, .defaultValue = 0.6 },
-    {.offset = kPadModeScatter,          .name = "Mode Scatter",        .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    // Phase 8D (head <-> shell coupling).
-    {.offset = kPadCouplingStrength,     .name = "Coupling Strength",   .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    {.offset = kPadSecondaryEnabled,     .name = "Secondary Enabled",   .isDiscrete = true,  .stepCount = 1, .defaultValue = 0.0 },
-    {.offset = kPadSecondarySize,        .name = "Secondary Size",      .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadSecondaryMaterial,    .name = "Secondary Material",  .isDiscrete = false, .stepCount = 0, .defaultValue = 0.4 },
-    // Phase 8E (nonlinear tension modulation / pitch glide).
-    {.offset = kPadTensionModAmt,        .name = "Tension Mod",         .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-    // Phase 8F (per-pad enable toggle).
-    {.offset = kPadEnabled,              .name = "Pad Enabled",         .isDiscrete = true,  .stepCount = 1, .defaultValue = 1.0 },
-    // Phase 10 (three-point pitch envelope extension).
-    {.offset = kPadTSPitchEnvKneeEnabled,.name = "PitchEnv Knee",       .isDiscrete = true,  .stepCount = 1, .defaultValue = 0.0 },
-    {.offset = kPadTSPitchEnvMidPitch,   .name = "PitchEnv Mid",        .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadTSPitchEnvMidFraction,.name = "PitchEnv Mid Frac",   .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    {.offset = kPadTSPitchEnvCurve2,     .name = "PitchEnv Curve2",     .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    // M-9: per-pad pan (offset 64). 0.5 = center.
-    {.offset = kPadPan,                  .name = "Pan",                 .isDiscrete = false, .stepCount = 0, .defaultValue = 0.5 },
-    // Wire coupling (offset 65). 0 = legacy independent buzz.
-    {.offset = kPadWireCoupling,         .name = "Wire Coupling",       .isDiscrete = false, .stepCount = 0, .defaultValue = 0.0 },
-};
+/// The proxy row bound to a pad-parameter offset, or nullptr when the offset
+/// has no selected-pad proxy.
+const ProxyMapping* findProxyMappingForPadOffset(int padOffset) noexcept
+{
+    for (const auto& mapping : kProxyMappings)
+    {
+        if (mapping.padOffset == padOffset)
+            return &mapping;
+    }
+    return nullptr;
+}
 
-constexpr int kPadParamSpecCount =
-    static_cast<int>(sizeof(kPadParamSpecs) / sizeof(kPadParamSpecs[0]));
+/// MB-101 / MB-157: the pad-parameter offsets the pad grid draws from: the
+/// category glyph (exciter, body, pitch-envelope time), the CG / BUS
+/// indicators and the enable glyph.
+constexpr bool padOffsetShownOnGrid(int padOffset) noexcept
+{
+    return padOffset == kPadExciterType || padOffset == kPadBodyModel
+        || padOffset == kPadTSPitchEnvTime || padOffset == kPadChokeGroup
+        || padOffset == kPadOutputBus || padOffset == kPadEnabled;
+}
 
-static_assert(kPadParamSpecCount == kPadActiveParamCountV12,
-              "Pad param specs must match active param count (66 after wire-coupling)");
+// MB-072 / MB-163: the selected-pad proxies and Selected Pad are UI-only
+// binding targets, registered hidden and without kCanAutomate. A gesture on a
+// proxy reaches the host on the selected pad's per-pad ID (see beginEdit /
+// performEdit / endEdit), so automation is recorded on, and plays back to, the
+// pad that was edited. Not kIsReadOnly: the grid's Selected Pad performEdit
+// must still reach the processor (it saves selectedPadIndex in the kit blob).
+constexpr int32 kProxyParamFlags = ParameterInfo::kIsHidden;
 
 // Helper: convert narrow string to TChar buffer
 void narrowToTChar(const char* src, TChar* dst, int maxLen)
@@ -265,6 +132,76 @@ void narrowToTChar(const char* src, TChar* dst, int maxLen)
     dst[i] = 0;
 }
 
+// Fix plan T6.3 (MB-079 / MB-111): every per-pad parameter and every
+// selected-pad proxy is registered from one spec row (pad_param_specs.h,
+// proxy_mappings.h); the default is padParamDefaultNorm, the PadConfig{}
+// encoding, so a proxy's reset value is its per-pad twin's registration
+// default.
+
+/// A StringListParameter with the given entries and normalised default.
+StringListParameter* makeListParameter(const TChar* title, ParamID id, const TChar* unit,
+                                       std::span<const char* const> names, double defaultNorm,
+                                       int32 flags)
+{
+    auto* list = new StringListParameter(title, id, unit, flags | ParameterInfo::kIsList);
+    for (const char* name : names)
+    {
+        String128 entry{};
+        narrowToTChar(name, entry, 128);
+        list->appendString(entry);
+    }
+    list->getInfo().defaultNormalizedValue = defaultNorm;
+    list->setNormalized(defaultNorm);
+    return list;
+}
+
+/// A RangeParameter over [0, 1] (continuous) or [0, steps] (stepped).
+RangeParameter* makeRangeParameter(const TChar* title, ParamID id, const TChar* unit,
+                                   int steps, double defaultNorm, int32 flags)
+{
+    const double maxPlain = steps > 0 ? static_cast<double>(steps) : 1.0;
+    return new RangeParameter(title, id, unit, 0.0, maxPlain, defaultNorm * maxPlain, steps,
+                              flags);
+}
+
+/// The selected-pad proxy of kProxyMappings[row]: hidden, not automatable
+/// (kProxyParamFlags); default and step count from its per-pad row.
+Parameter* makeProxyParameter(std::size_t row)
+{
+    const ProxyMapping& m = kProxyMappings[row];
+    const PadParamSpec& spec = *padParamSpecForOffset(m.padOffset);
+    TChar title[64];
+    narrowToTChar(m.title != nullptr ? m.title : spec.name, title, 64);
+    TChar unitBuf[16] = {0};
+    const TChar* unit = nullptr;
+    if (m.unit != nullptr)
+    {
+        narrowToTChar(m.unit, unitBuf, 16);
+        unit = unitBuf;
+    }
+    const double defaultNorm = padParamDefaultNorm(m.padOffset);
+    if (!m.list.empty())
+        return makeListParameter(title, m.globalId, unit, m.list, defaultNorm, kProxyParamFlags);
+    return makeRangeParameter(title, m.globalId, unit, padParamStepCount(spec), defaultNorm,
+                              kProxyParamFlags);
+}
+
+/// The per-pad parameter of `spec` on `pad`: automatable, titled "Pad NN <name>".
+Parameter* makePadParameter(int pad, const PadParamSpec& spec)
+{
+    const auto paramId = static_cast<ParamID>(padParamId(pad, spec.offset));
+    char nameBuf[64];
+    std::snprintf(nameBuf, sizeof(nameBuf), "Pad %02d %s", pad + 1, spec.name);
+    TChar title[64];
+    narrowToTChar(nameBuf, title, 64);
+    const double defaultNorm = padParamDefaultNorm(spec.offset);
+    if (!spec.list.empty())
+        return makeListParameter(title, paramId, nullptr, spec.list, defaultNorm,
+                                 ParameterInfo::kCanAutomate);
+    return makeRangeParameter(title, paramId, nullptr, padParamStepCount(spec), defaultNorm,
+                              ParameterInfo::kCanAutomate);
+}
+
 // PadSnapshot <-> Controller-param bridging and KitSnapshot encode/decode
 // live in `controller_state_codec.{h,cpp}` (Membrum::ControllerState namespace)
 // so all three kit-level codec entry points share a single source of truth
@@ -272,194 +209,27 @@ void narrowToTChar(const char* src, TChar* dst, int maxLen)
 
 } // namespace
 
+int Controller::selectedPadProxyOffset(ParamID tag) noexcept
+{
+    const auto* mapping = findProxyMapping(tag);
+    return mapping != nullptr ? mapping->padOffset : -1;
+}
+
 tresult PLUGIN_API Controller::initialize(FUnknown* context)
 {
     auto result = EditControllerEx1::initialize(context);
     if (result != kResultOk)
         return result;
 
-    // ---- Phase 1 parameters (global proxy, unchanged) ----
-    parameters.addParameter(
-        new RangeParameter(STR16("Material"), kMaterialId, nullptr,
-                           0.0, 1.0, 0.5, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Size"), kSizeId, nullptr,
-                           0.0, 1.0, 0.5, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Resonance"), kDecayId, nullptr,
-                           0.0, 1.0, 0.3, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Strike Point"), kStrikePositionId, nullptr,
-                           0.0, 1.0, 0.3, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Level"), kLevelId, STR16("dB"),
-                           0.0, 1.0, 0.8, 0, ParameterInfo::kCanAutomate));
-
-    // ---- Phase 2 selectors (global proxy) ----
-    {
-        auto* excList = new StringListParameter(
-            STR16("Exciter Type"), kExciterTypeId, nullptr,
-            ParameterInfo::kCanAutomate | ParameterInfo::kIsList);
-        excList->appendString(STR16("Impulse"));
-        excList->appendString(STR16("Mallet"));
-        excList->appendString(STR16("NoiseBurst"));
-        excList->appendString(STR16("Friction"));
-        excList->appendString(STR16("FMImpulse"));
-        excList->appendString(STR16("Feedback"));
-        excList->appendString(STR16("Clap"));
-        parameters.addParameter(excList);
-    }
-    {
-        auto* bodyList = new StringListParameter(
-            STR16("Body Model"), kBodyModelId, nullptr,
-            ParameterInfo::kCanAutomate | ParameterInfo::kIsList);
-        bodyList->appendString(STR16("Membrane"));
-        bodyList->appendString(STR16("Plate"));
-        bodyList->appendString(STR16("Shell"));
-        bodyList->appendString(STR16("String"));
-        bodyList->appendString(STR16("Bell"));
-        bodyList->appendString(STR16("NoiseBody"));
-        parameters.addParameter(bodyList);
-    }
-
-    // ---- Phase 2 continuous parameters (global proxy) ----
-    struct Phase2ParamSpec
-    {
-        ParamID     id;
-        const char* name;
-        double      defaultValue;
-        const char* unit;
-    };
-
-    static const Phase2ParamSpec kPhase2Specs[] = {
-        {.id = kExciterFMRatioId,            .name = "Exciter FM Ratio",            .defaultValue = 0.133333, .unit = nullptr },
-        {.id = kExciterFeedbackAmountId,     .name = "Exciter Feedback Amount",     .defaultValue = 0.0,      .unit = nullptr },
-        {.id = kExciterNoiseBurstDurationId, .name = "Exciter NoiseBurst Duration", .defaultValue = 0.230769, .unit = "ms" },
-        // Audit finding 10: proxy default aligned to the per-pad default (0.0,
-        // pad_config.h:216) so a fresh instance displays the value the DSP
-        // actually uses. Friction Pressure amount=0 reproduces legacy
-        // velocity-only behaviour, so this changes initial display only.
-        {.id = kExciterFrictionPressureId,   .name = "Exciter Friction Pressure",   .defaultValue = 0.0,      .unit = nullptr },
-        {.id = kToneShaperFilterCutoffId,    .name = "Tone Shaper Filter Cutoff",   .defaultValue = 1.0,      .unit = "Hz" },
-        {.id = kToneShaperFilterResonanceId, .name = "Tone Shaper Filter Resonance",.defaultValue = 0.0,      .unit = nullptr },
-        {.id = kToneShaperFilterEnvAmountId, .name = "Tone Shaper Filter Env Amt",  .defaultValue = 0.5,      .unit = nullptr },
-        {.id = kToneShaperDriveAmountId,     .name = "Tone Shaper Drive",           .defaultValue = 0.0,      .unit = nullptr },
-        {.id = kToneShaperFoldAmountId,      .name = "Tone Shaper Fold",            .defaultValue = 0.0,      .unit = nullptr },
-        {.id = kToneShaperPitchEnvStartId,   .name = "Tone Shaper PitchEnv Start",  .defaultValue = 0.070721, .unit = "Hz" },
-        {.id = kToneShaperPitchEnvEndId,     .name = "Tone Shaper PitchEnv End",    .defaultValue = 0.0,      .unit = "Hz" },
-        {.id = kToneShaperPitchEnvTimeId,    .name = "Tone Shaper PitchEnv Time",   .defaultValue = 0.0,      .unit = "ms" },
-        {.id = kToneShaperFilterEnvAttackId,  .name = "Tone Shaper Filter Atk",     .defaultValue = 0.0,      .unit = "ms" },
-        {.id = kToneShaperFilterEnvDecayId,   .name = "Tone Shaper Filter Dec",     .defaultValue = 0.1,      .unit = "ms" },
-        {.id = kToneShaperFilterEnvSustainId, .name = "Tone Shaper Filter Sus",     .defaultValue = 0.0,      .unit = nullptr },
-        {.id = kToneShaperFilterEnvReleaseId, .name = "Tone Shaper Filter Rel",     .defaultValue = 0.1,      .unit = "ms" },
-        {.id = kUnnaturalModeStretchId,       .name = "Mode Stretch",               .defaultValue = 0.333333, .unit = nullptr },
-        {.id = kUnnaturalDecaySkewId,         .name = "Decay Skew",                 .defaultValue = 0.5,      .unit = nullptr },
-        {.id = kUnnaturalModeInjectAmountId,  .name = "Mode Inject",                .defaultValue = 0.0,      .unit = nullptr },
-        {.id = kUnnaturalNonlinearCouplingId, .name = "Nonlinear Coupling",         .defaultValue = 0.0,      .unit = nullptr },
-        // Audit finding 11: kMorphEnabledId is a boolean toggle and is
-        // registered separately below with stepCount=1 (not in this
-        // stepCount=0 continuous batch).
-        {.id = kMorphStartId,      .name = "Morph Start",     .defaultValue = 1.0,      .unit = nullptr },
-        {.id = kMorphEndId,        .name = "Morph End",       .defaultValue = 0.0,      .unit = nullptr },
-        {.id = kMorphDurationMsId, .name = "Morph Duration",  .defaultValue = 0.095477, .unit = "ms" },
-    };
-
-    for (const auto& spec : kPhase2Specs)
-    {
-        TChar titleBuf[64];
-        narrowToTChar(spec.name, titleBuf, 64);
-
-        TChar unitBuf[16] = {0};
-        const TChar* unitPtr = nullptr;
-        if (spec.unit != nullptr)
-        {
-            narrowToTChar(spec.unit, unitBuf, 16);
-            unitPtr = unitBuf;
-        }
-        parameters.addParameter(
-            new RangeParameter(titleBuf, spec.id, unitPtr,
-                               0.0, 1.0, spec.defaultValue, 0,
-                               ParameterInfo::kCanAutomate));
-    }
-
-    // Audit finding 11: Morph Enabled is a boolean toggle, so it must expose
-    // a single step (stepCount=1) to the host instead of a continuous range,
-    // matching its per-pad target (kPadMorphEnabled, controller.cpp:179).
-    // Kept as a RangeParameter (not switched to StringListParameter) so the
-    // registered VST3 parameter type is unchanged for hosts that cache param
-    // metadata; the ToggleButton snaps to 0/1 and DSP thresholds at 0.5.
-    parameters.addParameter(
-        new RangeParameter(STR16("Morph Enabled"), kMorphEnabledId, nullptr,
-                           0.0, 1.0, 0.0, /*stepCount=*/1,
-                           ParameterInfo::kCanAutomate));
-
-    // Morph Curve selector (binary: Linear / Exponential). Registered as a
-    // StringListParameter so the Advanced template's COptionMenu can populate
-    // its dropdown entries. The DSP side treats the normalised value as a
-    // threshold at 0.5 (see processor.cpp / material_morph.h setCurve()).
-    {
-        auto* curveList = new StringListParameter(
-            STR16("Morph Curve"), kMorphCurveId, nullptr,
-            ParameterInfo::kCanAutomate | ParameterInfo::kIsList);
-        curveList->appendString(STR16("Linear"));
-        curveList->appendString(STR16("Exponential"));
-        parameters.addParameter(curveList);
-    }
-
-    // Tone Shaper Filter Type selector (LP / HP / BP). Same story as Morph
-    // Curve: the UI binds a COptionMenu to this tag, so it must be a
-    // StringListParameter. The processor decodes the normalised value via
-    // std::clamp(static_cast<int>(v * 3.0f), 0, 2), which matches the
-    // StringListParameter's index -> normalised mapping (0->0.0, 1->0.5, 2->1.0).
-    {
-        auto* filterTypeList = new StringListParameter(
-            STR16("Tone Shaper Filter Type"), kToneShaperFilterTypeId, nullptr,
-            ParameterInfo::kCanAutomate | ParameterInfo::kIsList);
-        filterTypeList->appendString(STR16("Lowpass"));
-        filterTypeList->appendString(STR16("Highpass"));
-        filterTypeList->appendString(STR16("Bandpass"));
-        parameters.addParameter(filterTypeList);
-    }
-
-    // Tone Shaper Pitch Envelope segment-1 curve amount.
-    // Phase 10: promoted from a 2-option StringList (Exp/Lin) to a continuous
-    // RangeParameter. Norm 0.5 = linear (curveAmount 0); norm 0 = fast initial
-    // drop (curveAmount -1, classic 808 exponential decay shape); norm 1 = slow
-    // start / fast end (curveAmount +1). Drives the editor's drag-the-segment
-    // handle for segment 1; also serves as the single-segment curve when the
-    // knee toggle is OFF.
-    parameters.addParameter(
-        new RangeParameter(STR16("Tone Shaper PitchEnv Curve"),
-                           kToneShaperPitchEnvCurveId, nullptr,
-                           0.0, 1.0, 0.5, 0,
-                           ParameterInfo::kCanAutomate));
-
-    // ---- Phase 10: three-point pitch envelope ----
-    // Knee toggle: float-as-bool. >= 0.5 = ON enables the middle breakpoint,
-    // < 0.5 = OFF preserves the legacy 1-segment Start -> End shape.
-    {
-        auto* kneeList = new StringListParameter(
-            STR16("PitchEnv Knee"), kPitchEnvKneeEnabledId, nullptr,
-            ParameterInfo::kCanAutomate | ParameterInfo::kIsList);
-        kneeList->appendString(STR16("Off"));
-        kneeList->appendString(STR16("On"));
-        parameters.addParameter(kneeList);
-    }
-    // Mid pitch: same 0..1 -> 20..2000 Hz log mapping as Start/End.
-    parameters.addParameter(
-        new RangeParameter(STR16("PitchEnv Mid"), kPitchEnvMidPitchId, STR16("Hz"),
-                           0.0, 1.0, 0.5, 0,
-                           ParameterInfo::kCanAutomate));
-    // Mid fraction: portion of total time spent in segment 1.
-    parameters.addParameter(
-        new RangeParameter(STR16("PitchEnv Mid Fraction"), kPitchEnvMidFractionId, nullptr,
-                           0.0, 1.0, 0.5, 0,
-                           ParameterInfo::kCanAutomate));
-    // Segment-2 curve amount (same encoding as the Phase-2 curve param).
-    parameters.addParameter(
-        new RangeParameter(STR16("PitchEnv Curve 2"), kPitchEnvCurve2Id, nullptr,
-                           0.0, 1.0, 0.5, 0,
-                           ParameterInfo::kCanAutomate));
+    // ---- Selected-pad proxies (proxy_mappings.h), in the table's order ----
+    // Every selected-pad proxy is registered with kProxyParamFlags: a UI-only
+    // binding target, hidden and not automatable (MB-072 / MB-163). The rows
+    // before Choke Group come first; Choke Group follows Voice Stealing and
+    // the rows from Output Bus on follow UI Mode.
+    const auto chokeRow = static_cast<std::size_t>(proxyMappingRow(kChokeGroupId));
+    const auto busRow = static_cast<std::size_t>(proxyMappingRow(kOutputBusId));
+    for (std::size_t row = 0; row < chokeRow; ++row)
+        parameters.addParameter(makeProxyParameter(row));
 
     // ---- Phase 3 parameters (polyphony / stealing / choke) ----
     parameters.addParameter(
@@ -475,33 +245,18 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
         stealList->appendString(STR16("Priority"));
         parameters.addParameter(stealList);
     }
-    // Audit finding 17: register as a StringListParameter so the bound
-    // COptionMenu (ChokeGroupSel, tag 252) shows "None"/"CG1".."CG8" instead
-    // of raw "0".."8", matching the sibling OutputBus selector. The 9 entries
-    // yield stepCount=8 and the SDK ToNormalized/FromNormalized mapping is
-    // bit-identical to the previous RangeParameter(0..8, stepCount=8), so the
-    // normalized wire value and the per-pad proxy sync are unchanged.
-    {
-        auto* chokeList = new StringListParameter(
-            STR16("Choke Group"), kChokeGroupId, nullptr,
-            ParameterInfo::kCanAutomate | ParameterInfo::kIsList);
-        chokeList->appendString(STR16("None"));
-        chokeList->appendString(STR16("CG1"));
-        chokeList->appendString(STR16("CG2"));
-        chokeList->appendString(STR16("CG3"));
-        chokeList->appendString(STR16("CG4"));
-        chokeList->appendString(STR16("CG5"));
-        chokeList->appendString(STR16("CG6"));
-        chokeList->appendString(STR16("CG7"));
-        chokeList->appendString(STR16("CG8"));
-        parameters.addParameter(chokeList);
-    }
+    // Audit finding 17: Choke Group is a StringListParameter so the bound
+    // COptionMenu (ChokeGroupSel, tag 252) shows "None"/"CG1".."CG8"; its 9
+    // entries give the per-pad twin's stepCount 8.
+    parameters.addParameter(makeProxyParameter(chokeRow));
 
     // ---- Phase 4: kSelectedPadId ----
+    // Editor state, not sound: hidden and not automatable (MB-072), like the
+    // proxies it steers; its performEdit still reaches the processor.
     parameters.addParameter(
         new RangeParameter(STR16("Selected Pad"), kSelectedPadId, nullptr,
                            0.0, 31.0, 0.0, /*stepCount=*/31,
-                           ParameterInfo::kCanAutomate));
+                           kProxyParamFlags));
 
     // ---- Phase 5: Cross-Pad Coupling parameters ----
     // Coupling sends: register with [0, 100] + "%" so the ArcKnob popup and
@@ -559,170 +314,44 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
         parameters.addParameter(uiModeList);
     }
 
-    // ---- Phase 6 (US7 / T074): Output Bus selector proxy (FR-065) ----
-    // Global Phase 4 selected-pad proxy: forwards to kPadOutputBus of the
-    // currently selected pad. Registered as a 16-entry StringListParameter
-    // (Main, Aux 1..Aux 15) so the host and the COptionMenu populate entries
-    // automatically.
-    //
-    // Audit finding 19: this proxy is a StringListParameter while the per-pad
-    // target (kPadOutputBus) is a stepped RangeParameter(stepCount=15). The
-    // asymmetry is INTENTIONAL and functionally safe: both ends share
-    // stepCount=15/min=0 and the SDK ToNormalized/FromNormalized mapping is
-    // bit-identical, so the normalized wire value round-trips exactly. The
-    // proxy is a StringList purely so the bound COptionMenu shows friendly
-    // labels (the same reason ChokeGroup was converted in finding 17); the
-    // per-pad target stays a RangeParameter because swapping the type on 32
-    // already-registered per-pad ParamIDs would disturb DAWs that cache
-    // parameter metadata, for zero functional gain. Do not "unify" the types.
-    {
-        auto* outputBusList = new StringListParameter(
-            STR16("Output Bus"), kOutputBusId, nullptr,
-            ParameterInfo::kCanAutomate | ParameterInfo::kIsList);
-        outputBusList->appendString(STR16("Main"));
-        for (int i = 1; i < kMaxOutputBuses; ++i)
-        {
-            char nameBuf[16];
-            std::snprintf(nameBuf, sizeof(nameBuf), "Aux %d", i);
-            TChar titleBuf[16];
-            narrowToTChar(nameBuf, titleBuf, 16);
-            outputBusList->appendString(titleBuf);
-        }
-        parameters.addParameter(outputBusList);
-    }
+    // ---- Output Bus (FR-065) and the later selected-pad proxies ----
+    // Audit finding 19: the Output Bus proxy is a 16-entry StringListParameter
+    // (Main, Aux 1..Aux 15) while kPadOutputBus is a stepped RangeParameter
+    // (stepCount 15); the normalised mapping is bit-identical. Do not "unify"
+    // the types (proxy_mappings.h).
+    for (std::size_t row = busRow; row < std::size(kProxyMappings); ++row)
+        parameters.addParameter(makeProxyParameter(row));
 
-    // ---- Phase 7 global proxies: parallel noise layer + click transient ----
-    parameters.addParameter(
-        new RangeParameter(STR16("Noise Mix"), kNoiseLayerMixId, nullptr,
-                           0.0, 1.0, 0.35, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Noise Cutoff"), kNoiseLayerCutoffId, STR16("Hz"),
-                           0.0, 1.0, 0.5, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Noise Resonance"), kNoiseLayerResonanceId, nullptr,
-                           0.0, 1.0, 0.2, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Noise Decay"), kNoiseLayerDecayId, STR16("ms"),
-                           0.0, 1.0, 0.3, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Noise Color"), kNoiseLayerColorId, nullptr,
-                           0.0, 1.0, 0.5, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Click Mix"), kClickLayerMixId, nullptr,
-                           0.0, 1.0, 0.5, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Click Contact"), kClickLayerContactMsId, STR16("ms"),
-                           0.0, 1.0, 0.3, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Click Brightness"), kClickLayerBrightnessId, nullptr,
-                           0.0, 1.0, 0.6, 0, ParameterInfo::kCanAutomate));
-
-    // ---- Phase 8A global proxies: per-mode damping law ----
-    parameters.addParameter(
-        new RangeParameter(STR16("Body Damping b1"), kBodyDampingB1Id, nullptr,
-                           0.0, 1.0, 0.5, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Body Damping b3"), kBodyDampingB3Id, nullptr,
-                           0.0, 1.0, 0.5, 0, ParameterInfo::kCanAutomate));
-
-    // ---- Phase 8C global proxies: air-loading + per-mode scatter ----
-    parameters.addParameter(
-        new RangeParameter(STR16("Air Loading"), kAirLoadingId, nullptr,
-                           0.0, 1.0, 0.6, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Mode Scatter"), kModeScatterId, nullptr,
-                           0.0, 1.0, 0.0, 0, ParameterInfo::kCanAutomate));
-
-    // ---- Phase 8D global proxies: head <-> shell coupling ----
-    parameters.addParameter(
-        new RangeParameter(STR16("Coupling Strength"), kCouplingStrengthId, nullptr,
-                           0.0, 1.0, 0.0, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Secondary Enabled"), kSecondaryEnabledId, nullptr,
-                           0.0, 1.0, 0.0, 1, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Secondary Size"), kSecondarySizeId, nullptr,
-                           0.0, 1.0, 0.5, 0, ParameterInfo::kCanAutomate));
-    parameters.addParameter(
-        new RangeParameter(STR16("Secondary Material"), kSecondaryMaterialId, nullptr,
-                           0.0, 1.0, 0.4, 0, ParameterInfo::kCanAutomate));
-
-    // ---- Phase 8E global proxy: nonlinear tension modulation ----
-    parameters.addParameter(
-        new RangeParameter(STR16("Tension Mod"), kTensionModAmtId, nullptr,
-                           0.0, 1.0, 0.0, 0, ParameterInfo::kCanAutomate));
-
-    // ---- Phase 8F global proxy: per-pad enable toggle ----
-    // Discrete float-as-bool. Default 1.0 = enabled.
-    parameters.addParameter(
-        new RangeParameter(STR16("Pad Enabled"), kPadEnabledId, nullptr,
-                           0.0, 1.0, 1.0, /*stepCount=*/1, ParameterInfo::kCanAutomate));
-
-    // ---- M-9 global proxy: per-pad pan ----
-    // Continuous [0, 1], default 0.5 = center.
-    parameters.addParameter(
-        new RangeParameter(STR16("Pan"), kPadPanId, nullptr,
-                           0.0, 1.0, 0.5, 0, ParameterInfo::kCanAutomate));
-
-    // ---- Wire-coupling global proxy: buzz-follows-body depth ----
-    // Continuous [0, 1], default 0.0 = independent buzz (legacy).
-    parameters.addParameter(
-        new RangeParameter(STR16("Wire Coupling"), kWireCouplingId, nullptr,
-                           0.0, 1.0, 0.0, 0, ParameterInfo::kCanAutomate));
-
-    // ---- Phase 4/7/8A..8F/M-9/wire: 2112 per-pad parameters (32 pads x 66 offsets) ----
+    // ---- Per-pad parameters (pad_param_specs.h): 32 pads x 70 offsets ----
     for (int pad = 0; pad < kNumPads; ++pad)
     {
         for (const auto& spec : kPadParamSpecs)
-        {
-            const auto paramId = static_cast<ParamID>(padParamId(pad, spec.offset));
+            parameters.addParameter(makePadParameter(pad, spec));
+    }
 
-            // Build parameter name: "Pad NN ParamName"
-            char nameBuf[64];
-            std::snprintf(nameBuf, sizeof(nameBuf), "Pad %02d %s", pad + 1, spec.name);
-            TChar titleBuf[64];
-            narrowToTChar(nameBuf, titleBuf, 64);
-
-            if (spec.isDiscrete && spec.offset == kPadExciterType)
-            {
-                auto* list = new StringListParameter(
-                    titleBuf, paramId, nullptr, ParameterInfo::kCanAutomate | ParameterInfo::kIsList);
-                list->appendString(STR16("Impulse"));
-                list->appendString(STR16("Mallet"));
-                list->appendString(STR16("NoiseBurst"));
-                list->appendString(STR16("Friction"));
-                list->appendString(STR16("FMImpulse"));
-                list->appendString(STR16("Feedback"));
-                list->appendString(STR16("Clap"));
-                parameters.addParameter(list);
-            }
-            else if (spec.isDiscrete && spec.offset == kPadBodyModel)
-            {
-                auto* list = new StringListParameter(
-                    titleBuf, paramId, nullptr, ParameterInfo::kCanAutomate | ParameterInfo::kIsList);
-                list->appendString(STR16("Membrane"));
-                list->appendString(STR16("Plate"));
-                list->appendString(STR16("Shell"));
-                list->appendString(STR16("String"));
-                list->appendString(STR16("Bell"));
-                list->appendString(STR16("NoiseBody"));
-                parameters.addParameter(list);
-            }
-            else if (spec.isDiscrete)
-            {
-                parameters.addParameter(
-                    new RangeParameter(titleBuf, paramId, nullptr,
-                                       0.0, static_cast<double>(spec.stepCount), spec.defaultValue,
-                                       spec.stepCount, ParameterInfo::kCanAutomate));
-            }
-            else
-            {
-                parameters.addParameter(
-                    new RangeParameter(titleBuf, paramId, nullptr,
-                                       0.0, 1.0, spec.defaultValue, 0,
-                                       ParameterInfo::kCanAutomate));
-            }
-        }
+    // T2.7 (MB-090): a fresh controller shows the kit a fresh processor plays
+    // (Processor::initialize installs the default kit), through the same
+    // apply setComponentState uses. Each per-pad parameter's default becomes
+    // its default-kit value too, so reset-to-default lands on the kit. The
+    // global proxies keep their registered defaults.
+    {
+        const auto kit = Membrum::State::makeDefaultKitSnapshot();
+        Membrum::ControllerState::ParamSetter setKitValue =
+            [this](ParamID id, double v) {
+                EditControllerEx1::setParamNormalized(id, v);
+                if (padIndexFromParamId(static_cast<int>(id)) >= 0)
+                {
+                    if (auto* param = getParameterObject(id))
+                        param->getInfo().defaultNormalizedValue = v;
+                }
+            };
+        Membrum::ControllerState::applySnapshot(kit, setKitValue,
+                                                {.applySelectedPad = true});
+        for (std::size_t p = 0; p < padParamless_.size(); ++p)
+            padParamless_[p] =
+                Membrum::ControllerState::paramlessFieldsFromSnapshot(kit.pads[p].sound);
+        selectedPadIndex_ = kit.selectedPadIndex;
+        syncGlobalProxyFromPad(selectedPadIndex_);
     }
 
     // ==========================================================================
@@ -743,14 +372,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     kitPresetManager_->setLoadProvider(
         [this](Steinberg::IBStream* stream,
                const Krate::Plugins::PresetInfo& info) -> bool {
-            const bool ok = kitPresetLoadProvider(stream);
-            kitPresetLoadFailed_ = !ok;
-            if (ok) {
-                lastKitPresetName_ = info.name;
-                if (kitInlineBrowser_)
-                    kitInlineBrowser_->setCurrentPresetName(info.name);
-            }
-            return ok;
+            return kitPresetLoadProvider(stream, info);
         });
 
     padPresetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
@@ -766,14 +388,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
             // FR-042 / FR-061: per-pad load applies sound params only; the
             // pad keeps its routing, coupling, macros, enable state and pan.
             // The processor's apply resyncs the pad's macro cache (R-203).
-            const bool ok = padPresetLoadProvider(stream);
-            padPresetLoadFailed_ = !ok;
-            if (ok) {
-                lastPadPresetName_ = info.name;
-                if (padInlineBrowser_)
-                    padInlineBrowser_->setCurrentPresetName(info.name);
-            }
-            return ok;
+            return padPresetLoadProvider(stream, info);
         });
 
     // Update checker
@@ -798,17 +413,17 @@ tresult PLUGIN_API Controller::setParamNormalized(ParamID tag, ParamValue value)
     if (tag == static_cast<ParamID>(kMorphEnabledId))
         requestViewRefresh(kRefreshMorphControls);
 
-    // Body model gate for the pitch-envelope section: the envelope only
-    // retargets f0 on Membrane bodies (drum_voice.h:486), so dim/disable the
-    // controls when any other body type is selected. Fires on the global proxy
-    // tag whether the change came from the user, automation, preset load, or
-    // syncGlobalProxyFromPad's pad-switch sync.
-    if (tag == static_cast<ParamID>(kBodyModelId))
+    // MB-085: the context-only controls (exciter-secondary knobs, Air, Tens,
+    // the shell knobs, the noise-layer knobs and Wire) follow the exciter,
+    // the body, 2nd, Shell and the noise mix. Re-dim them when any of those
+    // proxies moves (user, automation, preset load, the MB-099 mirror).
+    if (tag == static_cast<ParamID>(kExciterTypeId)
+        || tag == static_cast<ParamID>(kBodyModelId)
+        || tag == static_cast<ParamID>(kSecondaryEnabledId)
+        || tag == static_cast<ParamID>(kCouplingStrengthId)
+        || tag == static_cast<ParamID>(kNoiseLayerMixId))
     {
-        // Same gate hides the Material Morph power toggle on non-Membrane
-        // bodies (drum_voice.h:1238): the morph's body-mapper refresh is
-        // Membrane-only, so the toggle would enable an inert section.
-        requestViewRefresh(kRefreshPitchEnvControls | kRefreshMorphToggleVis);
+        requestViewRefresh(kRefreshContextControls);
     }
 
     // Tone Shaper filter-envelope display: repaint the curve whenever any of
@@ -838,6 +453,20 @@ tresult PLUGIN_API Controller::setParamNormalized(ParamID tag, ParamValue value)
     {
         requestViewRefresh(kRefreshPitchEnvDisplay);
     }
+    // MB-083: Size stops setting the pitch while the envelope's Time is > 0.
+    if (tag == static_cast<ParamID>(kToneShaperPitchEnvTimeId))
+        requestViewRefresh(kRefreshSizePitch);
+
+    // MB-098: the Material Morph XY pad draws its own cursor from X / Y it
+    // holds itself; move it on every source of change (automation, a per-pad
+    // write for the selected pad through the MB-099 mirror below, the pad's
+    // own Y edit). Pad selection and state loads reach it through
+    // syncGlobalProxyFromPad.
+    if (tag == static_cast<ParamID>(kMorphStartId)
+        || tag == static_cast<ParamID>(kMorphEndId))
+    {
+        requestViewRefresh(kRefreshMorphPad);
+    }
 
     // If we're in the middle of a pad switch, don't recurse.
     if (suppressProxyForward_)
@@ -847,19 +476,22 @@ tresult PLUGIN_API Controller::setParamNormalized(ParamID tag, ParamValue value)
     if (tag == kSelectedPadId)
     {
         // Convert normalized [0,1] to pad index [0,31]
-        selectedPadIndex_ = std::clamp(
-            static_cast<int>(value * 31.0 + 0.5), 0, 31);
-        syncGlobalProxyFromPad(selectedPadIndex_);
+        selectedPadIndex_ = stepFromNormalized(value, 31);
         // Audit finding 6: the grid highlight is otherwise only moved by a
         // mouse-down, so host automation / a remote selection change would
-        // leave it stale. Push the new index into the grid (null-guarded;
-        // setSelectedPadIndex bounds-checks and no-ops when unchanged).
-        if (padGridView_ != nullptr)
-            padGridView_->setSelectedPadIndex(selectedPadIndex_);
+        // leave it stale. The sync requests kRefreshPadGrid, which moves the
+        // highlight on the UI thread (MB-157).
+        syncGlobalProxyFromPad(selectedPadIndex_);
+        // MB-103: the pad browser shows the newly selected pad's preset.
+        requestViewRefresh(kRefreshPresetBrowserNames);
         return result;
     }
 
-    // Handle global proxy param change: forward to selected pad's per-pad param
+    // Handle global proxy param change: forward to selected pad's per-pad param.
+    // The proxies are UI-only binding targets (MB-072 / MB-163): this mirror
+    // keeps the controller's per-pad value in step with the control, and the
+    // gesture itself reaches the host and the processor on the per-pad ID
+    // (beginEdit / performEdit / endEdit below). The processor ignores proxy IDs.
     for (const auto& mapping : kProxyMappings)
     {
         if (mapping.globalId == tag)
@@ -871,17 +503,11 @@ tresult PLUGIN_API Controller::setParamNormalized(ParamID tag, ParamValue value)
             EditControllerEx1::setParamNormalized(padId, value);
             suppressProxyForward_ = false;
 
-            // FR-065 (spec 141, Phase 8 / US7): when the Output Bus proxy
-            // changes, refresh the pad grid so its "BUS{N}" indicator picks
-            // up the new value live via IDependent-style invalidation.
-            // Same treatment for Choke Group keeps the "CG{N}" indicator in
-            // sync without a per-pad tag scan.
-            if ((mapping.globalId == kOutputBusId
-                 || mapping.globalId == kChokeGroupId)
-                && padGridView_ != nullptr)
-            {
-                padGridView_->notifyMetaChanged(selectedPadIndex_);
-            }
+            // Spec 141 FR-011 (MB-101 / MB-157): the pad grid draws the
+            // category glyph, the CG / BUS indicators and the enable glyph
+            // from these fields; refresh it on the UI thread.
+            if (padOffsetShownOnGrid(mapping.padOffset))
+                requestViewRefresh(kRefreshPadGrid);
             // FR-066: when the Output Bus proxy changes, refresh the warning
             // tooltip on the Output Bus selector in case the new selection
             // targets an inactive aux bus.
@@ -891,35 +517,104 @@ tresult PLUGIN_API Controller::setParamNormalized(ParamID tag, ParamValue value)
         }
     }
 
-    // Direct per-pad Output Bus / Choke Group edit (e.g. from automation
-    // targeting a specific pad's per-pad parameter, not the global proxy):
-    // refresh the grid's BUS / CG indicator for that pad.
+    // MB-099: a per-pad write for the selected pad (host automation, a generic
+    // editor, host undo) refreshes the proxy the editor's control and displays
+    // are bound to. Through the derived setter, so the refresh hooks above run
+    // for the proxy tag; suppressProxyForward_ stops it forwarding back.
     const int padOffset = padOffsetFromParamId(static_cast<int>(tag));
     if (padOffset >= 0
-        && (padOffset == kPadOutputBus || padOffset == kPadChokeGroup)
-        && padGridView_ != nullptr)
+        && padIndexFromParamId(static_cast<int>(tag)) == selectedPadIndex_)
     {
-        const int padIdx = padIndexFromParamId(static_cast<int>(tag));
-        if (padIdx >= 0)
-            padGridView_->notifyMetaChanged(padIdx);
+        if (const auto* mapping = findProxyMappingForPadOffset(padOffset))
+        {
+            suppressProxyForward_ = true;
+            setParamNormalized(mapping->globalId, value);
+            suppressProxyForward_ = false;
+            if (mapping->globalId == kOutputBusId)
+                updateOutputBusTooltip();
+        }
     }
 
-    // Phase 8F: per-pad enable toggle. Push the new value into the grid
-    // view so the cell dim / power glyph state tracks every source of
-    // change (user click on the glyph, host automation, preset load).
-    if (padOffset == kPadEnabled && padGridView_ != nullptr)
-    {
-        const int padIdx = padIndexFromParamId(static_cast<int>(tag));
-        if (padIdx >= 0)
-            padGridView_->setPadEnabled(padIdx, value >= 0.5);
-    }
+    // Direct per-pad edit of a field the grid draws (automation targeting a
+    // pad's per-pad parameter, the grid's enable glyph): the category glyph,
+    // the CG / BUS indicators (spec 141 FR-011) and the Phase 8F enable state
+    // follow every source of change. Applied on the UI thread (MB-157).
+    if (padOffsetShownOnGrid(padOffset))
+        requestViewRefresh(kRefreshPadGrid);
 
     return result;
 }
 
 // ==============================================================================
+// Edit gestures -- MB-072 / MB-163: a proxy gesture edits the per-pad ID
+// ==============================================================================
+// VST3Editor (and the custom views) bracket a control edit on its proxy tag
+// with beginEdit / performEdit / endEdit. The host must record it on the pad
+// that was edited, so a proxy tag is replaced by the per-pad ID of the pad
+// selected at beginEdit; that pad stays the target until endEdit. A
+// performEdit without a beginEdit targets the selected pad.
+
+tresult Controller::beginEdit(ParamID tag)
+{
+    static_assert(std::size(kProxyMappings) == kSelectedPadProxyCount,
+                  "kSelectedPadProxyCount must match the proxy table");
+    const int row = proxyRowIndex(tag);
+    if (row < 0)
+        return EditControllerEx1::beginEdit(tag);
+    const auto r = static_cast<std::size_t>(row);
+    proxyGesturePad_[r] = selectedPadIndex_;
+    return EditControllerEx1::beginEdit(static_cast<ParamID>(
+        padParamId(selectedPadIndex_, kProxyMappings[r].padOffset)));
+}
+
+tresult Controller::performEdit(ParamID tag, ParamValue valueNormalized)
+{
+    const int row = proxyRowIndex(tag);
+    if (row < 0)
+        return EditControllerEx1::performEdit(tag, valueNormalized);
+    const auto r = static_cast<std::size_t>(row);
+    const int pad = proxyGesturePad_[r] >= 0 ? proxyGesturePad_[r] : selectedPadIndex_;
+    return EditControllerEx1::performEdit(
+        static_cast<ParamID>(padParamId(pad, kProxyMappings[r].padOffset)),
+        valueNormalized);
+}
+
+tresult Controller::endEdit(ParamID tag)
+{
+    const int row = proxyRowIndex(tag);
+    if (row < 0)
+        return EditControllerEx1::endEdit(tag);
+    const auto r = static_cast<std::size_t>(row);
+    const int pad = proxyGesturePad_[r] >= 0 ? proxyGesturePad_[r] : selectedPadIndex_;
+    proxyGesturePad_[r] = -1;
+    return EditControllerEx1::endEdit(
+        static_cast<ParamID>(padParamId(pad, kProxyMappings[r].padOffset)));
+}
+
+// ==============================================================================
 // activateBus -- FR-043: track bus activation for Output Bus param validity
 // ==============================================================================
+//
+// T2.31 (MB-100), FR-043 decision: the production source of bus activation is
+// MetersBlock::busActiveMask, applied by applyBusActivationMask() below. It
+// updates busActive_ and the Output Bus tooltip (FR-066) only; it does NOT run
+// the reset-to-Main loop of notifyBusActivation(). FR-043's audible purpose is
+// already met by the processor: every voice is always written to the main bus
+// and an inactive aux bus is skipped (VoicePool::processBlock, the
+// busActive[bus] check). The loop writes EditControllerEx1::setParamNormalized
+// without performEdit, so it would split the controller's value from the
+// processor's, and it would permanently rewrite a user's saved routing
+// whenever a host toggles a bus. notifyBusActivation() keeps that loop for the
+// tests that call it; wiring it into production needs a user ruling.
+
+void Controller::applyBusActivationMask(std::uint16_t mask) noexcept
+{
+    for (std::size_t b = 0; b < busActive_.size(); ++b)
+        busActive_[b] = ((mask >> b) & 1u) != 0;
+    busActive_[0] = true;  // FR-043: bus 0 is always active
+    appliedBusActiveMask_ = mask;
+    updateOutputBusTooltip();
+}
 
 void Controller::notifyBusActivation(int32 busIndex, bool active)
 {
@@ -976,29 +671,16 @@ void Controller::syncGlobalProxyFromPad(int padIndex)
     // The sync loop above calls the base class setter directly, which bypasses
     // the derived setParamNormalized() override and its per-tag hooks. Reflect
     // the freshly-synced state onto every gated section/display so the visuals
-    // track pad selection: Material Morph dim/enable + toggle visibility, the
-    // filter- and pitch-envelope displays, and the pitch-env Body gate. Routed
+    // track pad selection: Material Morph dim/enable, the filter- and
+    // pitch-envelope displays, the context-only control dimming, and the pad
+    // grid (selection highlight, enable flags, category glyphs and CG / BUS
+    // indicators, which the load paths write through the base setter). Routed
     // through requestViewRefresh so a non-compliant host calling
-    // setComponentState off the UI thread defers the mutation (finding 12).
+    // setComponentState off the UI thread defers the mutation (finding 12,
+    // MB-157).
     requestViewRefresh(kRefreshMorphControls | kRefreshFilterEnvDisplay
-                       | kRefreshPitchEnvDisplay | kRefreshPitchEnvControls
-                       | kRefreshMorphToggleVis);
-}
-
-void Controller::forwardGlobalToPad(ParamID globalId, ParamValue value)
-{
-    for (const auto& mapping : kProxyMappings)
-    {
-        if (mapping.globalId == globalId)
-        {
-            const auto padId = static_cast<ParamID>(
-                padParamId(selectedPadIndex_, mapping.padOffset));
-            suppressProxyForward_ = true;
-            EditControllerEx1::setParamNormalized(padId, value);
-            suppressProxyForward_ = false;
-            return;
-        }
-    }
+                       | kRefreshPitchEnvDisplay | kRefreshContextControls
+                       | kRefreshMorphPad | kRefreshPadGrid | kRefreshSizePitch);
 }
 
 IPlugView* PLUGIN_API Controller::createView(const char* name)
@@ -1019,7 +701,7 @@ VSTGUI::CView* Controller::createCustomView(
     VSTGUI::UTF8StringPtr name,
     const VSTGUI::UIAttributes& attributes,
     const VSTGUI::IUIDescription* /*description*/,
-    VSTGUI::VST3Editor* /*editor*/)
+    VSTGUI::VST3Editor* editor)
 {
     if (!name)
         return nullptr;
@@ -1047,10 +729,19 @@ VSTGUI::CView* Controller::createCustomView(
         // publisher each audio block; onDataExchangeBlocksReceived() re-applies
         // those buckets to `padGlowMirror_` so the view's existing 30 Hz
         // snapshot()-based polling path lights up pads in sync with audio.
+        //
+        // MB-101: the meta provider reads gridMeta_, the controller's decode
+        // of each pad's exciter, body, pitch-envelope time, choke group and
+        // output bus, so the grid draws the category glyph and the CG / BUS
+        // indicators (spec 141 FR-011 (c)(d)(e)). kRefreshPadGrid keeps it
+        // current; padConfigFor bounds-checks the index first.
+        refreshGridMeta();
         auto* view = new UI::PadGridView(
             viewRect,
             /*glowPublisher*/ &padGlowMirror_,
-            /*metaProvider*/ [](int) -> const PadConfig* { return nullptr; });
+            /*metaProvider*/ [this](int pad) -> const PadConfig* {
+                return &gridMeta_[static_cast<std::size_t>(pad)];
+            });
 
         // FR-012: clicking a pad drives kSelectedPadId through the standard
         // beginEdit/performEdit/endEdit sequence.
@@ -1156,11 +847,15 @@ VSTGUI::CView* Controller::createCustomView(
     }
     if (std::strcmp(name, "PolyphonySlider") == 0)
     {
-        // Horizontal integer slider for kMaxPolyphonyId. Tagged so VST3Editor
-        // routes valueChanged() through the standard parameter pipeline.
+        // Horizontal integer slider for kMaxPolyphonyId. The uidesc declares it
+        // as a plain CView, so no control creator sets its listener: set the
+        // editor here, so VST3Editor::verifyView binds its
+        // ParameterChangeListener (edits reach setParamNormalized + performEdit,
+        // and the slider follows automation, kit loads and setComponentState).
         auto* view = new UI::PolyphonySliderView(viewRect, kMaxPolyphonyId);
         view->setValueNormalized(
             static_cast<float>(getParamNormalized(kMaxPolyphonyId)));
+        view->setListener(editor);
         return view;
     }
     if (std::strcmp(name, "ModeToggleButton") == 0)
@@ -1170,17 +865,26 @@ VSTGUI::CView* Controller::createCustomView(
         // take you), and vice versa.
         auto* view = new UI::OutlineActionButton(
             viewRect,
-            getParamNormalized(kUiModeId) >= 0.5 ? "Simple" : "Advanced");
-        view->setAction([this, view]() {
-            const auto cur = getParamNormalized(kUiModeId);
-            const auto next = cur >= 0.5 ? 0.0 : 1.0;
-            beginEdit(kUiModeId);
-            performEdit(kUiModeId, next);
-            setParamNormalized(kUiModeId, next);
-            endEdit(kUiModeId);
-            view->setTitle(next >= 0.5 ? "Simple" : "Advanced");
+            UI::uiModeFromNormalized(static_cast<float>(getParamNormalized(kUiModeId)))
+                    == UI::UiMode::Advanced ? "Simple" : "Advanced");
+        // No title update after the write: setParamNormalized reaches the
+        // selected-pad UIViewSwitchContainer, which destroys this very button
+        // with its outgoing template (and builds a new one with the right label)
+        // before the call returns. The action closure dies with the button, so
+        // `this` is copied to a local first and neither the button nor a capture
+        // is touched afterwards (a use-after-free found by "Membrum editor
+        // survives Simple/Advanced toggles while open" under ASan).
+        view->setAction([this]() {
+            Controller* const self = this;
+            const auto cur = self->getParamNormalized(kUiModeId);
+            const double next = UI::uiModeToNormalized(
+                UI::uiModeFromNormalized(static_cast<float>(cur)) == UI::UiMode::Advanced
+                    ? UI::UiMode::Simple : UI::UiMode::Advanced);
+            self->beginEdit(kUiModeId);
+            self->performEdit(kUiModeId, next);
+            self->setParamNormalized(kUiModeId, next);
+            self->endEdit(kUiModeId);
         });
-        modeToggleButton_ = view;
         return view;
     }
     // Expand button for the Tone Shaper filter envelope. Clicking opens the
@@ -1211,7 +915,7 @@ VSTGUI::CView* Controller::createCustomView(
                 if (kitPresetBrowserView_ && !kitPresetBrowserView_->isOpen())
                     kitPresetBrowserView_->open();
             });
-        view->setCurrentPresetName(lastKitPresetName_);
+        view->setCurrentPreset(lastKitPresetName_, lastKitPresetPath_);
         kitInlineBrowser_ = view;
         return view;
     }
@@ -1224,7 +928,8 @@ VSTGUI::CView* Controller::createCustomView(
                 if (padPresetBrowserView_ && !padPresetBrowserView_->isOpen())
                     padPresetBrowserView_->open();
             });
-        view->setCurrentPresetName(lastPadPresetName_);
+        const auto pad = static_cast<std::size_t>(std::clamp(selectedPadIndex_, 0, kNumPads - 1));
+        view->setCurrentPreset(padPresetNames_[pad], padPresetPaths_[pad]);
         padInlineBrowser_ = view;
         return view;
     }
@@ -1311,44 +1016,17 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
         // Simple<->Advanced template switch (or any other rebuild) does not
         // strand it at its hard-coded constructor defaults.
         updatePitchEnvelopeDisplay();
-        // Apply the current Body gate so the freshly-built display starts in
-        // the right dim/enabled state (e.g. when the selected pad's body is
-        // not Membrane).
-        updatePitchEnvControlsEnabled();
     }
 
-    // Pitch-envelope Knee menu (Advanced template only). Cached by control-tag
-    // so updatePitchEnvControlsEnabled() can cascade the Body gate across the
-    // whole section. Tagged here separately from the Material Morph block to
-    // keep the conditional simple.
+    // MB-085: a context-only control starts dimmed or live for the selected
+    // pad as the template (re)builds; no pointer is cached.
     if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(view))
-    {
-        if (ctrl->getTag() == static_cast<int32>(kPitchEnvKneeEnabledId))
-        {
-            pitchEnvKneeView_ = ctrl;
-            ctrl->registerViewListener(this);
-            updatePitchEnvControlsEnabled();
-        }
-    }
-
-    // "Knee" label sits next to the PitchEnvKneeEnabled menu in the Advanced
-    // template; dim it alongside the rest of the pitch-env section. It is the
-    // only CTextLabel in the uidesc with this title, so a title match is
-    // unambiguous.
-    if (auto* label = dynamic_cast<VSTGUI::CTextLabel*>(view))
-    {
-        VSTGUI::UTF8StringPtr t = label->getText();
-        if (t != nullptr && std::strcmp(t, "Knee") == 0)
-        {
-            pitchEnvKneeLabel_ = label;
-            label->registerViewListener(this);
-            updatePitchEnvControlsEnabled();
-        }
-    }
+        applyContextControlState(ctrl);
 
     // MaterialMorph XY pad (Advanced template). The shared XYMorphPad drives
     // its X-axis via the CControl tag (MaterialMorph -> kMorphStartId) and its
-    // Y-axis through a direct performEdit() on this edit controller. The
+    // Y-axis through setParamNormalized() + performEdit() on this edit
+    // controller; updateMorphPadPosition() moves its cursor afterwards. The
     // secondary-tag="MorphEnd" attribute wires Y to kMorphEndId via the
     // ViewCreator; the controller pointer must be wired here.
     // Track whether any Material Morph view was just cached so we can apply
@@ -1389,12 +1067,6 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
             ctrl->registerViewListener(this);
             morphViewCached = true;
         }
-        else if (tag == static_cast<int32>(kMorphEnabledId))
-        {
-            morphEnabledToggleView_ = ctrl;
-            ctrl->registerViewListener(this);
-            updateMorphEnabledToggleVisibility();
-        }
     }
 
     // "Dur" label sits next to the MorphDuration knob; dim it alongside the
@@ -1414,9 +1086,33 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
     if (morphViewCached)
         updateMorphControlsEnabled();
 
+    // MB-083 (fix plan T5.4): the Size knob and its label, by control tag and
+    // by the exact title "Size" (never the "Body Size" macro label), so the
+    // freshly built template shows whether Size sets the pitch.
+    bool sizeViewCached = false;
+    if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(view);
+        ctrl != nullptr && ctrl->getTag() == static_cast<int32>(kSizeId))
+    {
+        sizeKnobView_ = ctrl;
+        ctrl->registerViewListener(this);
+        sizeViewCached = true;
+    }
+    if (auto* label = dynamic_cast<VSTGUI::CTextLabel*>(view))
+    {
+        VSTGUI::UTF8StringPtr t = label->getText();
+        if (t != nullptr && std::strcmp(t, "Size") == 0)
+        {
+            sizeLabelView_ = label;
+            label->registerViewListener(this);
+            sizeViewCached = true;
+        }
+    }
+    if (sizeViewCached)
+        updateSizePitchIndicator();
+
     // Tone Shaper Filter ADSR display (Advanced template). Membrum's filter
-    // envelope uses asymmetric linear ranges: attack x500 ms, decay/release
-    // x2000 ms (see processor.cpp:72-75). The shared ADSRDisplay exposes
+    // envelope times are decoded cubically with asymmetric maxima: attack
+    // n^3 x 500 ms, decay/release n^3 x 2000 ms (see dsp/pad_config_apply.h). The shared ADSRDisplay exposes
     // per-segment max-time setters so its cubic drag->callback encoding lines
     // up with these ranges; we configure them here, wire the param IDs, and
     // forward edits back to the host via performEdit().
@@ -1466,29 +1162,15 @@ void Controller::viewWillDelete(VSTGUI::CView* view)
 
     if (view == outputBusSelView_)         outputBusSelView_         = nullptr;
     if (view == pitchEnvelopeDisplay_)     pitchEnvelopeDisplay_     = nullptr;
-    if (view == pitchEnvKneeView_)         pitchEnvKneeView_         = nullptr;
-    if (view == pitchEnvKneeLabel_)        pitchEnvKneeLabel_        = nullptr;
     if (view == xyMorphPad_)               xyMorphPad_               = nullptr;
     if (view == morphDurationView_)        morphDurationView_        = nullptr;
     if (view == morphCurveView_)           morphCurveView_           = nullptr;
     if (view == morphDurLabel_)            morphDurLabel_            = nullptr;
-    if (view == morphEnabledToggleView_)   morphEnabledToggleView_   = nullptr;
     if (view == filterEnvDisplay_)         filterEnvDisplay_         = nullptr;
+    if (view == sizeKnobView_)             sizeKnobView_             = nullptr;
+    if (view == sizeLabelView_)            sizeLabelView_            = nullptr;
 
     view->unregisterViewListener(this);
-}
-
-void Controller::pushKitEnabledToGrid(
-    const Membrum::State::KitSnapshot& kit) noexcept
-{
-    if (padGridView_ == nullptr)
-        return;
-    for (int pad = 0; pad < kNumPads; ++pad)
-    {
-        // Slot 51 of PadSnapshot::sound is the per-pad enable flag (Phase 8F).
-        padGridView_->setPadEnabled(
-            pad, kit.pads[static_cast<std::size_t>(pad)].sound[51] >= 0.5);
-    }
 }
 
 void Controller::didOpen(VSTGUI::VST3Editor* editor)
@@ -1511,7 +1193,7 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
     // sub-controller is needed for it.
     pollTimer_ = VSTGUI::owned(new VSTGUI::CVSTGUITimer(
         [this](VSTGUI::CVSTGUITimer* /*timer*/) {
-            // T046: read the last cached MetersBlock and push its values
+            // T046 / T2.31: push the MetersBlocks folded since the last tick
             // into the kit-column meter / CPU views. PadGridView drives its
             // own 30 Hz poll against PadGlowPublisher.
             if (activeEditor_ == nullptr)
@@ -1519,19 +1201,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
             // Audit finding 12: drain any view refreshes queued by an
             // off-UI-thread setParamNormalized()/setComponentState() and apply
             // them here on the UI thread.
-            const auto pending =
-                pendingViewRefresh_.exchange(0, std::memory_order_relaxed);
-            if (pending != 0)
-                applyViewRefresh(pending);
-            updateMeterViews(cachedMeters_);
-            // Belt-and-braces refresh of the Material Morph power-toggle
-            // visibility. UIViewSwitchContainer's animated template swap can
-            // strand the freshly-built toggle in the wrong visibility state
-            // even though verifyView already called the helper -- some hosts
-            // run the swap after our delegate hook returns. The poll tick
-            // catches that within ~33 ms; the helper is a no-op when the
-            // cached pointer is null or the toggle state already matches.
-            updateMorphEnabledToggleVisibility();
+            drainPendingViewRefresh();
+            consumeMetersForUiTick();
         },
         33 /* ~30 Hz */,
         true /* start immediately */));
@@ -1590,7 +1261,7 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
     // shape stays synchronised.
     if (filterEnvOverlay_ == nullptr)
     {
-        filterEnvOverlay_ = new Membrum::UI::ADSRExpandedOverlayView(frameSize);
+        filterEnvOverlay_ = new Krate::Plugins::ADSRExpandedOverlayView(frameSize, "Filter Envelope");
         filterEnvOverlayDisplay_ = filterEnvOverlay_->getDisplay();
         if (filterEnvOverlayDisplay_ != nullptr)
         {
@@ -1627,12 +1298,13 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
     // Same for the pitch-envelope display in whichever template was just
     // built (Simple or Advanced).
     updatePitchEnvelopeDisplay();
-    // Apply the Body gate to the freshly-built pitch-env section so it opens
-    // in the correct dim/enabled state for the selected pad's body type.
-    updatePitchEnvControlsEnabled();
-    // And hide the Material Morph toggle if the selected pad is currently on
-    // a non-Membrane body.
-    updateMorphEnabledToggleVisibility();
+    // MB-083: Size's dim and label for the selected pad's pitch envelope.
+    updateSizePitchIndicator();
+    // Dim the context-only controls for the selected pad's exciter, body,
+    // shell and noise settings, and re-dim them whenever VST3Editor's
+    // parameter listener re-enables one (see update()).
+    updateContextControlsEnabled();
+    setContextParamDependency(true);
 
     // Start update check and banner polling
     if (updateChecker_)
@@ -1658,6 +1330,7 @@ void Controller::willClose(VSTGUI::VST3Editor* /*editor*/)
         updateBannerView_ = nullptr;
     }
     activeEditor_      = nullptr;
+    setContextParamDependency(false);
     // Audit finding 12: drop any queued view refreshes and forget the UI thread
     // id so a refresh queued against this (now torn-down) editor cannot leak
     // into a freshly-opened one. didOpen() re-applies all sections directly.
@@ -1674,6 +1347,8 @@ void Controller::willClose(VSTGUI::VST3Editor* /*editor*/)
     morphDurationView_       = nullptr;
     morphCurveView_          = nullptr;
     morphDurLabel_           = nullptr;
+    sizeKnobView_            = nullptr;
+    sizeLabelView_           = nullptr;
     filterEnvDisplay_        = nullptr;
     filterEnvOverlay_        = nullptr;
     filterEnvOverlayDisplay_ = nullptr;
@@ -1714,28 +1389,61 @@ void PLUGIN_API Controller::onDataExchangeBlocksReceived(
     Steinberg::Vst::DataExchangeBlock* blocks,
     Steinberg::TBool /*onBackgroundThread*/)
 {
-    // Use the most recent block (Innexus pattern); older blocks are stale.
+    // T2.31 (MB-065 / MB-102): fold every block into pendingMeters_ until the
+    // next UI tick consumes it: the max of the peaks and of each pad's glow
+    // bucket (a drum transient sits in one block of many), the last value of
+    // the voice count, CPU load and bus mask. cachedMeters_ keeps the last
+    // block received.
+    bool received = false;
     for (Steinberg::uint32 i = 0; i < numBlocks; ++i)
     {
         if (blocks[i].data != nullptr
             && blocks[i].size >= sizeof(MetersBlock))
         {
             std::memcpy(&cachedMeters_, blocks[i].data, sizeof(MetersBlock));
+            pendingMeters_.peakL = std::max(pendingMeters_.peakL, cachedMeters_.peakL);
+            pendingMeters_.peakR = std::max(pendingMeters_.peakR, cachedMeters_.peakR);
+            for (int pad = 0; pad < kNumPads; ++pad)
+            {
+                pendingMeters_.padGlowBuckets[pad] = std::max(
+                    pendingMeters_.padGlowBuckets[pad], cachedMeters_.padGlowBuckets[pad]);
+            }
+            pendingMeters_.activeVoices  = cachedMeters_.activeVoices;
+            pendingMeters_.cpuPermille   = cachedMeters_.cpuPermille;
+            pendingMeters_.busActiveMask = cachedMeters_.busActiveMask;
+            received = true;
         }
     }
+    if (!received)
+        return;
 
-    // Mirror the processor's pad-glow buckets into our controller-side
-    // publisher so PadGridView's polling path picks them up. The publish API
-    // wants a float amplitude; bucket/31 round-trips back to the same bucket
-    // on the next snapshot().
+    if (pendingMeters_.busActiveMask != appliedBusActiveMask_)
+        applyBusActivationMask(pendingMeters_.busActiveMask);
+
+    // Mirror the folded pad-glow buckets into our controller-side publisher
+    // so PadGridView's polling path picks them up. The publish API wants a
+    // float amplitude; bucket/31 round-trips back to the same bucket on the
+    // next snapshot().
     for (int pad = 0; pad < kNumPads; ++pad)
     {
-        const std::uint8_t bucket = cachedMeters_.padGlowBuckets[pad];
+        const std::uint8_t bucket = pendingMeters_.padGlowBuckets[pad];
         const float amp = (bucket == 0)
                         ? 0.0f
                         : static_cast<float>(bucket) / 31.0f;
         padGlowMirror_.publish(pad, amp);
     }
+}
+
+void Controller::consumeMetersForUiTick() noexcept
+{
+    updateMeterViews(pendingMeters_);
+    lastPushedMeters_ = pendingMeters_;
+    // The next tick shows only what arrives after this one; voice count, CPU
+    // load and bus mask keep their last values.
+    pendingMeters_.peakL = 0.0f;
+    pendingMeters_.peakR = 0.0f;
+    std::fill(std::begin(pendingMeters_.padGlowBuckets),
+              std::end(pendingMeters_.padGlowBuckets), std::uint8_t{0});
 }
 
 // ==============================================================================
@@ -1754,6 +1462,12 @@ tresult PLUGIN_API Controller::notify(Steinberg::Vst::IMessage* message)
     // DataExchange fallback payload.
     if (dataExchangeReceiver_.onMessage(message))
         return kResultOk;
+
+    // T4.36 (MB-284): the processor's migrated Body Trims of a load saved
+    // before the strike ceiling, measured at the host rate.
+    if (const char* id = message->getMessageID();
+        id != nullptr && std::strcmp(id, "BodyTrimMigrated") == 0)
+        return receiveBodyTrims(message) ? kResultOk : kResultFalse;
 
     return EditControllerEx1::notify(message);
 }

@@ -94,8 +94,13 @@ TEST_CASE("Membrum Controller registers all Phase 2 parameters",
     //           128 (32 pads x 4 per-pad offsets) = 2115.
     // M-9:      +1 (kPadPanId proxy) + 32 (32 pads x 1 pan) = 2148.
     // wire:     +1 (kWireCouplingId proxy) + 32 (32 pads x 1 wireCoupling) = 2181.
+    // MB-071:   +6 (Coupling Amount + 5 macro selected-pad proxies) = 2187.
+    // T4.7:     +1 (kKettleId proxy) + 32 (32 pads x 1 kettle) = 2220.
+    // T4.36:    +1 (kBodyTrimId proxy) + 32 (32 pads x 1 body trim) = 2253.
+    // T4.11:    +1 (kNoiseCloudId proxy) + 32 (32 pads x 1 noise cloud) = 2286.
+    // T4.20:    +1 (kHeadCouplingId proxy) + 32 (32 pads x 1 head coupling) = 2319.
     int32 paramCount = controller.getParameterCount();
-    CHECK(paramCount == 2181);
+    CHECK(paramCount == 2319);
 
     REQUIRE(controller.terminate() == kResultOk);
 }
@@ -199,6 +204,9 @@ TEST_CASE("Membrum state round-trip preserves all parameter values",
         pad0.strikePosition = 0.9f;
         pad0.level          = 0.6f;
     }
+    // MB-001: the pad was written straight into the engine; republish it for
+    // getState.
+    processor.publishPadConfigsForTest();
 
     // Save state -> load into a fresh processor -> round-trip values.
     auto* saveStream = new MemoryStream();
@@ -210,6 +218,15 @@ TEST_CASE("Membrum state round-trip preserves all parameter values",
     REQUIRE(loader.setupProcessing(setup) == kResultOk);
     REQUIRE(loader.setActive(true) == kResultOk);
     REQUIRE(loader.setState(saveStream) == kResultOk);
+    {
+        // MB-001: a load on an active processor applies in the next block
+        // (one block without output buses).
+        ProcessData data{};
+        data.processMode = kRealtime;
+        data.symbolicSampleSize = kSample32;
+        data.numSamples = 64;
+        loader.process(data);
+    }
 
     const auto& loaded = loader.voicePoolForTest().padConfig(0);
     CHECK(loaded.material       == Approx(0.2f).margin(1e-6f));
@@ -274,6 +291,9 @@ TEST_CASE("Membrum Controller setComponentState syncs parameters",
         pad0.strikePosition = 0.9f;
         pad0.level          = 0.6f;
     }
+    // MB-001: the pad was written straight into the engine; republish it for
+    // getState.
+    processor.publishPadConfigsForTest();
 
     auto* stream = new MemoryStream();
     REQUIRE(processor.getState(stream) == kResultOk);

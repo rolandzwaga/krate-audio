@@ -2,8 +2,8 @@
 // Per-pad preset save/load tests (Phase 6 / T039)
 // ==============================================================================
 // Verifies:
-//   - Pad preset StateProvider produces 460-byte blob (Phase 10)
-//     (version int32 + exciterType int32 + bodyModel int32 + 56 float64)
+//   - Pad preset StateProvider produces a 516-byte blob
+//     (version int32 + exciterType int32 + bodyModel int32 + 62 float64)
 //   - Pad preset LoadProvider applies to selected pad only, other 31 unchanged
 //   - Choke group and output bus are NOT modified by pad preset load
 //   - Pad preset loaded onto pad 15 matches original pad 1 sound params
@@ -17,6 +17,7 @@
 #include "controller/controller.h"
 #include "processor/processor.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 #include "state/state_codec.h"
 #include "dsp/default_kit.h"
 #include "dsp/pad_config.h"
@@ -48,9 +49,9 @@ using Catch::Approx;
 
 namespace {
 
-constexpr int64 kPadPresetBytes = 484;  // version(4) + exciter(4) + body(4) + 59*float64(472) (wire-coupling)
+constexpr int64 kPadPresetBytes = 516;  // version(4) + exciter(4) + body(4) + 63*float64(504) (T4.7 Kettle, T4.36 Body Trim, T4.11 Noise Cloud, T4.20 Head Coupling)
 
-/// Number of sound params serialized as float64.
+/// Number of sound params a version-5 blob (buildPadPresetBlob) serializes as float64.
 constexpr int kPadPresetSoundParamCount = 59;  // wire-coupling: added wireCoupling at index 58
 
 /// Build a pad preset blob manually for testing load.
@@ -72,10 +73,10 @@ MemoryStream* buildPadPresetBlob(int32 exciterType, int32 bodyModel,
 } // namespace
 
 // ==============================================================================
-// T039: Pad preset StateProvider produces exactly 460 bytes (56 sound slots, Phase 10).
+// T039: Pad preset StateProvider produces exactly 516 bytes (63 sound slots).
 // ==============================================================================
 
-TEST_CASE("Pad preset: StateProvider produces exactly 460 bytes",
+TEST_CASE("Pad preset: StateProvider produces exactly 516 bytes",
           "[membrum][preset][pad_preset]")
 {
     Membrum::Controller controller;
@@ -98,7 +99,7 @@ TEST_CASE("Pad preset: StateProvider produces exactly 460 bytes",
     REQUIRE(controller.terminate() == kResultOk);
 }
 
-TEST_CASE("Pad preset: blob format is version + exciterType + bodyModel + 56 float64",
+TEST_CASE("Pad preset: blob format is version + exciterType + bodyModel + 60 float64",
           "[membrum][preset][pad_preset]")
 {
     Membrum::Controller controller;
@@ -130,7 +131,7 @@ TEST_CASE("Pad preset: blob format is version + exciterType + bodyModel + 56 flo
 
     int32 version = 0;
     stream->read(&version, sizeof(version), nullptr);
-    CHECK(version == 5);  // wire-coupling codec version
+    CHECK(version == Membrum::State::kPadBlobVersion);  // 6 since fix plan T1.22
 
     int32 exciterTypeI32 = -1;
     stream->read(&exciterTypeI32, sizeof(exciterTypeI32), nullptr);
@@ -414,20 +415,56 @@ constexpr int32  kPpBlockSize  = 256;
 constexpr double kPpSampleRate = 48000.0;
 
 // A host's component handler: records every performEdit the controller sends,
-// so the test can forward them to the processor as a host would.
-class PpRecordingHandler final : public IComponentHandler
+// so the test can forward them to the processor as a host would, and counts
+// the edit gestures, restartComponent flag words and setDirty calls.
+class PpRecordingHandler final : public IComponentHandler, public IComponentHandler2
 {
 public:
     std::vector<std::pair<ParamID, ParamValue>> edits;
+    int beginEdits = 0;
+    int endEdits = 0;
+    std::vector<int32> restartFlags;
+    std::vector<bool> dirtyCalls;
 
-    tresult PLUGIN_API beginEdit(ParamID /*id*/) override { return kResultOk; }
+    tresult PLUGIN_API beginEdit(ParamID /*id*/) override
+    {
+        ++beginEdits;
+        return kResultOk;
+    }
     tresult PLUGIN_API performEdit(ParamID id, ParamValue value) override
     {
         edits.emplace_back(id, value);
         return kResultOk;
     }
-    tresult PLUGIN_API endEdit(ParamID /*id*/) override { return kResultOk; }
-    tresult PLUGIN_API restartComponent(int32 /*flags*/) override { return kResultOk; }
+    tresult PLUGIN_API endEdit(ParamID /*id*/) override
+    {
+        ++endEdits;
+        return kResultOk;
+    }
+    tresult PLUGIN_API restartComponent(int32 flags) override
+    {
+        restartFlags.push_back(flags);
+        return kResultOk;
+    }
+
+    // IComponentHandler2
+    tresult PLUGIN_API setDirty(TBool state) override
+    {
+        dirtyCalls.push_back(state != 0);
+        return kResultOk;
+    }
+    tresult PLUGIN_API requestOpenEditor(FIDString /*name*/) override { return kResultOk; }
+    tresult PLUGIN_API startGroupEdit() override { return kResultOk; }
+    tresult PLUGIN_API finishGroupEdit() override { return kResultOk; }
+
+    void resetCounts()
+    {
+        edits.clear();
+        beginEdits = 0;
+        endEdits = 0;
+        restartFlags.clear();
+        dirtyCalls.clear();
+    }
 
     tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override
     {
@@ -435,6 +472,11 @@ public:
             FUnknownPrivate::iidEqual(iid, FUnknown::iid))
         {
             *obj = static_cast<IComponentHandler*>(this);
+            return kResultOk;
+        }
+        if (FUnknownPrivate::iidEqual(iid, IComponentHandler2::iid))
+        {
+            *obj = static_cast<IComponentHandler2*>(this);
             return kResultOk;
         }
         *obj = nullptr;
@@ -463,17 +505,13 @@ void processPpBlock(Membrum::Processor& proc, IParameterChanges* changes)
 {
     std::array<float, kPpBlockSize> outL{};
     std::array<float, kPpBlockSize> outR{};
-    std::array<float*, 2> chans{outL.data(), outR.data()};
-    AudioBusBuffers bus{};
-    bus.numChannels = 2;
-    bus.channelBuffers32 = chans.data();
+    Membrum::TestRig::OutputBuses bus(outL.data(), outR.data(), kPpBlockSize);
 
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
     data.numSamples = kPpBlockSize;
-    data.numOutputs = 1;
-    data.outputs = &bus;
+    bus.attach(data);
     data.inputParameterChanges = changes;
     proc.process(data);
 }
@@ -532,11 +570,11 @@ Membrum::State::KitSnapshot ppStartKit()
     kit.selectedPadIndex = kPpTargetPad;
 
     auto& target = kit.pads[kPpTargetPad];
-    target.sound[51] = 0.0;   // enabled: off
-    target.sound[56] = 0.0;   // pan: hard left
-    target.sound[42] = 0.4;   // bodyDampingB1: explicit
-    target.sound[43] = 0.3;   // bodyDampingB3: explicit
-    target.sound[57] = 1.0;   // noiseLayerGain
+    target.sound[Membrum::kSlotEnabled] = 0.0;   // enabled: off
+    target.sound[Membrum::kSlotPan] = 0.0;   // pan: hard left
+    target.sound[Membrum::kSlotBodyDampingB1] = 0.4;   // bodyDampingB1: explicit
+    target.sound[Membrum::kSlotBodyDampingB3] = 0.3;   // bodyDampingB3: explicit
+    target.sound[Membrum::kSlotNoiseLayerGain] = 1.0;   // noiseLayerGain
     target.macros = {0.3, 0.7, 0.6, 0.4, 0.55};
     return kit;
 }
@@ -548,12 +586,12 @@ Membrum::State::PadPresetSnapshot ppPreset()
     std::array<Membrum::PadConfig, Membrum::kNumPads> pads;
     Membrum::DefaultKit::apply(pads);
     auto preset = Membrum::State::toPadPresetSnapshot(pads[1]);
-    preset.sound[0]  = 0.25;  // material
-    preset.sound[51] = 1.0;   // enabled
-    preset.sound[56] = 0.5;   // pan: centre
-    preset.sound[42] = -1.0;  // bodyDampingB1: sentinel
-    preset.sound[43] = -1.0;  // bodyDampingB3: sentinel
-    preset.sound[57] = 3.0;   // noiseLayerGain
+    preset.sound[Membrum::kSlotMaterial]  = 0.25;  // material
+    preset.sound[Membrum::kSlotEnabled] = 1.0;   // enabled
+    preset.sound[Membrum::kSlotPan] = 0.5;   // pan: centre
+    preset.sound[Membrum::kSlotBodyDampingB1] = -1.0;  // bodyDampingB1: sentinel
+    preset.sound[Membrum::kSlotBodyDampingB3] = -1.0;  // bodyDampingB3: sentinel
+    preset.sound[Membrum::kSlotNoiseLayerGain] = 3.0;   // noiseLayerGain
     return preset;
 }
 
@@ -628,6 +666,39 @@ struct PadPresetPair
     }
 };
 
+// The state a browser pad load must reach: the start kit with the target pad
+// set by the processor-side helper, loaded through setState, one block.
+std::vector<char> ppReferenceStateBytes(const Membrum::State::PadPresetSnapshot& preset)
+{
+    auto refKit = ppStartKit();
+    {
+        Membrum::PadConfig cfg;
+        Membrum::State::applyPadSnapshot(refKit.pads[kPpTargetPad], cfg);
+        Membrum::State::applyPadPresetSnapshot(preset, cfg);
+        refKit.pads[kPpTargetPad] = Membrum::State::toPadSnapshot(cfg);
+    }
+    auto reference = makePpProcessor(nullptr);
+    {
+        const auto bytes = ppKitBytes(refKit);
+        MemoryStream stream(const_cast<char*>(bytes.data()),
+                            static_cast<TSize>(bytes.size()));
+        REQUIRE(reference->setState(&stream) == kResultOk);
+    }
+    processPpBlock(*reference, nullptr);
+    auto state = ppProcessorStateBytes(*reference);
+    reference->setActive(false);
+    reference->terminate();
+    return state;
+}
+
+std::size_t ppFirstDifference(const std::vector<char>& a, const std::vector<char>& b)
+{
+    std::size_t i = 0;
+    while (i < std::min(a.size(), b.size()) && a[i] == b[i])
+        ++i;
+    return i;
+}
+
 } // namespace
 
 TEST_CASE("Pad preset load keeps the target pad's enabled and pan",
@@ -655,20 +726,20 @@ TEST_CASE("Pad preset load keeps the target pad's enabled and pan",
 
     // ... and in the processor.
     const auto kit = ppProcessorKit(*pair.proc);
-    CHECK(kit.pads[kPpTargetPad].sound[51] == 0.0);
-    CHECK(kit.pads[kPpTargetPad].sound[56] == 0.0);
+    CHECK(kit.pads[kPpTargetPad].sound[Membrum::kSlotEnabled] == 0.0);
+    CHECK(kit.pads[kPpTargetPad].sound[Membrum::kSlotPan] == 0.0);
 }
 
 TEST_CASE("Pad preset load applies noiseLayerGain", "[membrum][presets][pad]")
 {
     PadPresetPair pair;
-    REQUIRE(ppProcessorKit(*pair.proc).pads[kPpTargetPad].sound[57] == 1.0);
+    REQUIRE(ppProcessorKit(*pair.proc).pads[kPpTargetPad].sound[Membrum::kSlotNoiseLayerGain] == 1.0);
 
     REQUIRE(pair.browserLoad(ppPadPresetBytes(ppPreset())));
     pair.forwardEditsAndProcess();
 
     const auto kit = ppProcessorKit(*pair.proc);
-    CHECK(kit.pads[kPpTargetPad].sound[57] == Approx(3.0).margin(1e-6));
+    CHECK(kit.pads[kPpTargetPad].sound[Membrum::kSlotNoiseLayerGain] == Approx(3.0).margin(1e-6));
 }
 
 TEST_CASE("Browser pad load leaves the processor in the same state as applyPadPresetSnapshot",
@@ -680,34 +751,121 @@ TEST_CASE("Browser pad load leaves the processor in the same state as applyPadPr
     REQUIRE(pair.browserLoad(ppPadPresetBytes(preset)));
     pair.forwardEditsAndProcess();
 
-    // Reference: the start kit with the target pad set by the processor-side
-    // helper, loaded through setState.
-    auto refKit = ppStartKit();
-    {
-        Membrum::PadConfig cfg;
-        Membrum::State::applyPadSnapshot(refKit.pads[kPpTargetPad], cfg);
-        Membrum::State::applyPadPresetSnapshot(preset, cfg);
-        refKit.pads[kPpTargetPad] = Membrum::State::toPadSnapshot(cfg);
-    }
-    auto reference = makePpProcessor(nullptr);
-    {
-        const auto bytes = ppKitBytes(refKit);
-        MemoryStream stream(const_cast<char*>(bytes.data()),
-                            static_cast<TSize>(bytes.size()));
-        REQUIRE(reference->setState(&stream) == kResultOk);
-    }
-    processPpBlock(*reference, nullptr);
-
     const auto got = ppProcessorStateBytes(*pair.proc);
-    const auto want = ppProcessorStateBytes(*reference);
-    std::size_t firstDiff = 0;
-    while (firstDiff < std::min(got.size(), want.size()) &&
-           got[firstDiff] == want[firstDiff])
-        ++firstDiff;
+    const auto want = ppReferenceStateBytes(preset);
     INFO("browser-loaded state " << got.size() << " bytes, reference "
-         << want.size() << " bytes, first difference at byte " << firstDiff);
+         << want.size() << " bytes, first difference at byte "
+         << ppFirstDifference(got, want));
     CHECK(got == want);
+}
 
-    reference->setActive(false);
-    reference->terminate();
+TEST_CASE("Pad browser load sends no parameter edits", "[presets][pad][state]")
+{
+    const auto preset = ppPreset();
+
+    PadPresetPair pair;
+    pair.handler.resetCounts();
+    REQUIRE(pair.browserLoad(ppPadPresetBytes(preset)));
+
+    INFO("performEdit " << pair.handler.edits.size() << ", beginEdit "
+         << pair.handler.beginEdits << ", endEdit " << pair.handler.endEdits);
+    CHECK(pair.handler.edits.empty());
+    CHECK(pair.handler.beginEdits == 0);
+    CHECK(pair.handler.endEdits == 0);
+
+    const auto& flags = pair.handler.restartFlags;
+    const auto valuesRestarts = std::count_if(flags.begin(), flags.end(),
+        [](int32 f) { return (f & kParamValuesChanged) != 0; });
+    CHECK(valuesRestarts == 1);
+    const auto& dirty = pair.handler.dirtyCalls;
+    CHECK(std::find(dirty.begin(), dirty.end(), true) != dirty.end());
+
+    // The UI still mirrors the load.
+    const auto materialId = static_cast<ParamID>(
+        Membrum::padParamId(kPpTargetPad, Membrum::kPadMaterial));
+    CHECK(pair.controller.getParamNormalized(materialId) == Approx(0.25).margin(1e-6));
+
+    pair.forwardEditsAndProcess();
+    const auto got = ppProcessorStateBytes(*pair.proc);
+    const auto want = ppReferenceStateBytes(preset);
+    INFO("first state difference at byte " << ppFirstDifference(got, want));
+    CHECK(got == want);
+}
+
+// ==============================================================================
+// Pad preset SAVE from the controller (MB-087, MB-162, MB-030, MB-043, MB-166,
+// MB-139)
+// ==============================================================================
+// padPresetStateProvider builds the blob from the controller. noiseLayerGain
+// (sound[Membrum::kSlotNoiseLayerGain]) and the body-damping -1 sentinel (kSlotBodyDampingB1 / B3) come from the
+// controller's mirror of the loaded state, so a saved pad reloads unchanged.
+// ==============================================================================
+
+TEST_CASE("Pad preset saved from the controller reloads to the processor's pad config",
+          "[presets][pad][save]")
+{
+    int pad = -1;
+    SECTION("pad 2 (note 38, noiseLayerGain 6.2)") { pad = 2; }
+    SECTION("pad 5 (note 41, body-damping B1 sentinel)") { pad = 5; }
+    REQUIRE(pad >= 0);
+
+    auto p1 = makePpProcessor(nullptr);
+    processPpBlock(*p1, nullptr);
+    const auto bytes0 = ppProcessorStateBytes(*p1);
+
+    std::vector<char> saved;
+    {
+        HostApplication host;
+        Membrum::Controller controller;
+        REQUIRE(controller.initialize(&host) == kResultOk);
+        {
+            MemoryStream stream(const_cast<char*>(bytes0.data()),
+                                static_cast<TSize>(bytes0.size()));
+            REQUIRE(controller.setComponentState(&stream) == kResultOk);
+        }
+        controller.setParamNormalized(Membrum::kSelectedPadId,
+                                      static_cast<double>(pad) / 31.0);
+        IBStream* s = controller.padPresetStateProvider();
+        REQUIRE(s != nullptr);
+        std::array<char, 4096> chunk{};
+        int32 bytesRead = 0;
+        while (s->read(chunk.data(), static_cast<int32>(chunk.size()), &bytesRead) ==
+                   kResultOk &&
+               bytesRead > 0)
+        {
+            saved.insert(saved.end(), chunk.data(), chunk.data() + bytesRead);
+        }
+        s->release();
+        controller.terminate();
+    }
+    REQUIRE_FALSE(saved.empty());
+
+    auto p2 = makePpProcessor(nullptr);
+    {
+        auto msg = Steinberg::owned(new HostMessage());
+        msg->setMessageID("LoadPadPreset");
+        auto* attrs = msg->getAttributes();
+        REQUIRE(attrs != nullptr);
+        attrs->setBinary("bytes", saved.data(),
+                         static_cast<Steinberg::uint32>(saved.size()));
+        attrs->setInt("pad", static_cast<Steinberg::int64>(pad));
+        REQUIRE(p2->notify(msg) == kResultOk);
+    }
+    processPpBlock(*p2, nullptr);
+    const auto bytes1 = ppProcessorStateBytes(*p2);
+
+    const auto& want = p1->voicePoolForTest().padConfig(pad);
+    const auto& got = p2->voicePoolForTest().padConfig(pad);
+    INFO("pad " << pad << ": noiseLayerGain " << want.noiseLayerGain << " -> "
+         << got.noiseLayerGain << ", bodyDampingB1 " << want.bodyDampingB1 << " -> "
+         << got.bodyDampingB1 << ", bodyDampingB3 " << want.bodyDampingB3 << " -> "
+         << got.bodyDampingB3 << "; first state difference at byte "
+         << ppFirstDifference(bytes1, bytes0));
+    const bool identical = (bytes1 == bytes0);
+    CHECK(identical);
+
+    p1->setActive(false);
+    p1->terminate();
+    p2->setActive(false);
+    p2->terminate();
 }

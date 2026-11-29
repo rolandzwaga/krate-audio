@@ -2,8 +2,8 @@
 // Membrum Processor Tests -- Phase 4 (User Story 2) + Phase 5 (User Story 3)
 // ==============================================================================
 // T029: MIDI note produces drum sound, non-36 notes ignored, velocity 0 = note-off,
-//       note-off triggers release (not abrupt cut), rapid retrigger, zero-length blocks,
-//       ADSR default values behavioral test.
+//       note-off leaves the hit to its natural decay (FR-114), rapid retrigger,
+//       zero-length blocks, ADSR default values behavioral test.
 // T043: Velocity response -- amplitude difference, spectral centroid, edge cases, NaN check
 //
 // FR-010, FR-011, FR-012, FR-013, FR-014, FR-037, FR-038
@@ -16,19 +16,22 @@
 #include "dsp/drum_voice.h"
 #include "dsp/membrane_modes.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 
+#include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/processors/modal_resonator_bank.h>
 
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstevents.h"
+#include "public.sdk/source/common/memorystream.h"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
-#include <cstring>
-#include <cstdint>
+#include <cstdlib>
 #include <numeric>
+#include <utility>
 #include <vector>
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
@@ -69,7 +72,7 @@ struct MembrumTestFixture
     std::vector<float> outL;
     std::vector<float> outR;
     float* outChannels[2];
-    AudioBusBuffers outputBus{};
+    Membrum::TestRig::OutputBuses outputBus;
     ProcessData data{};
 
     int32 blockSize;
@@ -83,15 +86,12 @@ struct MembrumTestFixture
         outChannels[0] = outL.data();
         outChannels[1] = outR.data();
 
-        outputBus.numChannels = 2;
-        outputBus.channelBuffers32 = outChannels;
-        outputBus.silenceFlags = 0;
+        outputBus.bind(outL.data(), outR.data(), bs);
 
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = bs;
-        data.numOutputs = 1;
-        data.outputs = &outputBus;
+        outputBus.attach(data);
         data.numInputs = 0;
         data.inputs = nullptr;
         data.inputParameterChanges = nullptr;
@@ -224,40 +224,65 @@ TEST_CASE("Membrum: Velocity 0 note-on treated as note-off (FR-013)",
 }
 
 // =============================================================================
-// T029(d): Note-off triggers release, output does not instantly drop to zero
+// T029(d): Note-off leaves the hit to its natural decay
 // =============================================================================
+// FR-013 and FR-038 (Phase 1) said a note-off starts the amp envelope's
+// release. FR-114 (Phase 3) supersedes them for percussion voices (user ruling
+// 2026-11-25, fix plan T2.9): a MIDI note-off releases only a sustaining
+// exciter, so on the default kick (Impulse) it leaves the hit unchanged.
 
-TEST_CASE("Membrum: Note-off triggers natural decay, not abrupt cut (FR-013)",
-          "[membrum][processor][midi]")
+// Note 36 at velocity 100/127 in block 0; a note-off at the start of block
+// `noteOffBlock` when it is >= 0. Returns `numBlocks` blocks of the left channel.
+static std::vector<float> renderKickWithNoteOff(int32 blockSize, int numBlocks, int noteOffBlock)
 {
-    MembrumTestFixture fix(512);
-
-    // Trigger note
-    fix.events.addNoteOn(36, 100.0f / 127.0f);
-    fix.processBlock();
-    float peakDuring = fix.peakAmplitude();
-    REQUIRE(peakDuring > 0.0f); // Sanity: sound is playing
-
-    // Send note-off
-    fix.events.clear();
-    fix.events.addNoteOff(36);
-    fix.processBlock();
-
-    // After note-off, output should still be non-zero (release phase active)
-    float peakAfterOff = fix.peakAmplitude();
-    REQUIRE(peakAfterOff > 0.0f);
-
-    // Process ~100ms more of audio (about 4410 samples at 44.1kHz)
-    // Sound should still be present (R=300ms)
-    int blocksFor100ms = static_cast<int>(0.1 * kTestSampleRate / 512.0);
-    float peakLater = 0.0f;
-    for (int b = 0; b < blocksFor100ms; ++b)
+    MembrumTestFixture fix(blockSize);
+    std::vector<float> out;
+    out.reserve(static_cast<size_t>(numBlocks) * static_cast<size_t>(blockSize));
+    for (int b = 0; b < numBlocks; ++b)
     {
         fix.events.clear();
+        if (b == 0)
+            fix.events.addNoteOn(36, 100.0f / 127.0f);
+        if (b == noteOffBlock)
+            fix.events.addNoteOff(36);
         fix.processBlock();
-        peakLater = std::max(peakLater, fix.peakAmplitude());
+        out.insert(out.end(), fix.outL.begin(), fix.outL.end());
     }
-    REQUIRE(peakLater > 0.0f);
+    return out;
+}
+
+// Largest |a - b| and the peak of a over [from, end).
+static std::pair<float, float> maxDiffAndPeak(const std::vector<float>& a,
+                                              const std::vector<float>& b,
+                                              size_t from)
+{
+    float maxDiff = 0.0f;
+    float peak = 0.0f;
+    for (size_t i = from; i < a.size(); ++i)
+    {
+        maxDiff = std::max(maxDiff, std::abs(a[i] - b[i]));
+        peak = std::max(peak, std::abs(a[i]));
+    }
+    return {maxDiff, peak};
+}
+
+TEST_CASE("Membrum: Note-off leaves the hit to its natural decay (FR-013 superseded by FR-114)",
+          "[membrum][processor][midi]")
+{
+    constexpr int32 bs = 512;
+    const int numBlocks = static_cast<int>(0.6 * kTestSampleRate / bs);  // ~600 ms
+    const auto held = renderKickWithNoteOff(bs, numBlocks, -1);
+    const auto released = renderKickWithNoteOff(bs, numBlocks, 1);
+
+    // The hit still sounds well after the note-off ...
+    const size_t from100ms = static_cast<size_t>(0.1 * kTestSampleRate);
+    const auto [maxDiff, peakLater] = maxDiffAndPeak(held, released, 0);
+    const float peakAfter100ms = maxDiffAndPeak(held, released, from100ms).second;
+    INFO("peak " << peakLater << ", peak after 100 ms " << peakAfter100ms
+                 << ", largest difference with / without the note-off " << maxDiff);
+    REQUIRE(peakAfter100ms > 0.001f);
+    // ... and is the same hit as without the note-off.
+    REQUIRE(maxDiff == 0.0f);
 }
 
 // =============================================================================
@@ -336,54 +361,28 @@ TEST_CASE("Membrum: Retrigger while active restarts voice (FR-014)",
 // T029(h): ADSR default values behavioral test (FR-038)
 // =============================================================================
 
-TEST_CASE("Membrum: ADSR defaults -- release phase active after note-off (FR-038)",
+TEST_CASE("Membrum: ADSR defaults -- a note-off at 100 ms leaves the hit unchanged (FR-038 superseded by FR-114)",
           "[membrum][processor][adsr]")
 {
-    // Use 128-sample blocks for finer time resolution
+    // 128-sample blocks: the note-off lands at ~100 ms. FR-114 supersedes
+    // FR-038's release-on-note-off for percussion voices (see T029(d)).
     constexpr int32 bs = 128;
-    MembrumTestFixture fix(bs);
+    const int blocksTo100ms = static_cast<int>(0.1 * kTestSampleRate / static_cast<double>(bs));
+    const int numBlocks = static_cast<int>(0.7 * kTestSampleRate / static_cast<double>(bs));
+    const auto held = renderKickWithNoteOff(bs, numBlocks, -1);
+    const auto released = renderKickWithNoteOff(bs, numBlocks, blocksTo100ms);
 
-    // Trigger note at t=0
-    fix.events.addNoteOn(36, 100.0f / 127.0f);
-    fix.processBlock();
-
-    // Process until ~100ms (about 4410 samples = ~34 blocks of 128)
-    int blocksTo100ms = static_cast<int>(0.1 * kTestSampleRate / static_cast<double>(bs));
-    for (int b = 1; b < blocksTo100ms; ++b)
-    {
-        fix.events.clear();
-        fix.processBlock();
-    }
-
-    // Send note-off at ~100ms
-    fix.events.clear();
-    fix.events.addNoteOff(36);
-    fix.processBlock();
-
-    // Process until ~200ms total (~100ms after note-off, well within R=300ms release)
-    int blocksTo200ms = blocksTo100ms;
-    float peakAt200ms = 0.0f;
-    for (int b = 0; b < blocksTo200ms; ++b)
-    {
-        fix.events.clear();
-        fix.processBlock();
-        peakAt200ms = std::max(peakAt200ms, fix.peakAmplitude());
-    }
-    // Output MUST still be non-zero at 200ms (release phase still active)
-    REQUIRE(peakAt200ms > 0.0f);
-
-    // Process until ~600ms total (~500ms after note-off, well past R=300ms)
-    int blocksTo600ms = static_cast<int>(0.4 * kTestSampleRate / static_cast<double>(bs));
-    float peakAt600ms = 0.0f;
-    for (int b = 0; b < blocksTo600ms; ++b)
-    {
-        fix.events.clear();
-        fix.processBlock();
-        peakAt600ms = std::max(peakAt600ms, fix.peakAmplitude());
-    }
-
-    // By 600ms, output should be near-silent (< -60 dBFS = 0.001)
-    REQUIRE(peakAt600ms < 0.001f);
+    // 500 ms after the note-off the kick still rings (the old release had it
+    // below -60 dBFS by then), and the whole render equals the held note.
+    const size_t from500msAfterOff =
+        static_cast<size_t>(blocksTo100ms) * static_cast<size_t>(bs)
+        + static_cast<size_t>(0.5 * kTestSampleRate);
+    const auto [maxDiff, peak] = maxDiffAndPeak(held, released, 0);
+    const float peakLate = maxDiffAndPeak(held, released, from500msAfterOff).second;
+    INFO("peak " << peak << ", peak from ~500 ms " << peakLate
+                 << ", largest difference with / without the note-off " << maxDiff);
+    REQUIRE(peakLate > 0.001f);
+    REQUIRE(maxDiff == 0.0f);
 }
 
 // =============================================================================
@@ -415,20 +414,16 @@ TEST_CASE("Membrum: Stereo output is mono duplicated to both channels (FR-012)",
 // Helpers for Phase 5 (User Story 3) -- velocity response tests
 // =============================================================================
 
-// NaN detection via bit manipulation (safe with -ffast-math)
+// NaN / Inf checks that survive -ffast-math: the shared detail::isNaN / isInf read the bits through db_utils.h's
+// barrier. A local memcpy + mask (these helpers' old bodies) is folded to "finite" by newer Apple clang.
 static bool isNaNBits(float val)
 {
-    uint32_t bits = 0;
-    std::memcpy(&bits, &val, sizeof(bits));
-    return (bits & 0x7F800000u) == 0x7F800000u && (bits & 0x007FFFFFu) != 0;
+    return ::Krate::DSP::detail::isNaN(val);
 }
 
-// Inf detection via bit manipulation (safe with -ffast-math)
 static bool isInfBits(float val)
 {
-    uint32_t bits = 0;
-    std::memcpy(&bits, &val, sizeof(bits));
-    return (bits & 0x7FFFFFFFu) == 0x7F800000u;
+    return ::Krate::DSP::detail::isInf(val);
 }
 
 // Peak amplitude in dBFS
@@ -514,16 +509,18 @@ TEST_CASE("Membrum: Velocity 127 is louder than velocity 30 (SC-005)",
 }
 
 // =============================================================================
-// Gain-staging Step 1: the main-bus true-peak limiter is ZERO-latency, so the
-// processor reports no plugin latency and the main/aux output buses stay
-// sample-aligned (no host delay compensation needed).
+// Gain-staging Step 1, T4.26 (MB-241, user ruling 2026-11-25): the main-bus
+// true-peak limiter runs 1 ms of look-ahead, so the processor reports it as
+// plugin latency (the aux buses are delayed to match:
+// test_bus_limiter_lookahead.cpp).
 // =============================================================================
-TEST_CASE("Membrum: bus limiter adds no latency",
+TEST_CASE("Membrum: bus limiter latency is its 1 ms look-ahead",
           "[membrum][processor][gain_staging][latency]")
 {
     MembrumTestFixture fx;  // setupProcessing() at kTestSampleRate
     INFO("reported latency = " << fx.processor.getLatencySamples());
-    REQUIRE(fx.processor.getLatencySamples() == 0u);
+    REQUIRE(fx.processor.getLatencySamples()
+            == static_cast<Steinberg::uint32>(std::lround(1.0e-3 * kTestSampleRate)));
 }
 
 // =============================================================================
@@ -533,23 +530,9 @@ TEST_CASE("Membrum: bus limiter adds no latency",
 TEST_CASE("Membrum: Velocity 30 and velocity 127 produce distinct spectra (SC-005)",
           "[membrum][processor][velocity]")
 {
-    // Phase 11 (spec 145) re-baseline: the modal bank no longer soft-clips
-    // its summed output, so the saturation-induced harmonic enrichment that
-    // previously pushed the centroid UP at high velocity is gone. The
-    // exciter's velocity-dependent brightness (Impulse: 0.15..0.40) still
-    // produces a measurable centroid difference, but in the LINEAR regime
-    // the strike envelope decays before averaging over the 2048-sample
-    // window so the centroid difference can be either direction (typically
-    // soft hits average BRIGHTER because the higher-frequency exciter
-    // tail dominates relative to the longer-decaying body). The Klatzky /
-    // Aramaki perceptual literature confirms damping is the dominant
-    // material cue; velocity-brightness coupling is a side-channel and
-    // weakly identifiable in 46 ms windows without exciter-level
-    // velocity->hardness modulation (Phase 12+ would add that).
-    //
-    // Replace the strict "high > low" assertion with "the spectra are not
-    // identical" -- preserves SC-005's intent (vel 30 != vel 127 in timbre)
-    // while accepting the post-saturation linear regime.
+    // The 46 ms window of this case checks direction only (an inversion fails);
+    // the SC-005 2x criterion is asserted by the case in
+    // integration/test_velocity_timbre.cpp, which measures the instrument.
     constexpr int N = 2048;
     auto samplesLow = collectSamples(30.0f / 127.0f, N);
     auto samplesHigh = collectSamples(127.0f / 127.0f, N);
@@ -563,10 +546,8 @@ TEST_CASE("Membrum: Velocity 30 and velocity 127 produce distinct spectra (SC-00
 
     REQUIRE(centroidLow > 0.0f);  // Sanity: non-zero
     REQUIRE(centroidHigh > 0.0f);
-    // At least 10 % spread either direction -- the spectra are *audibly*
-    // distinct, even if the direction depends on the integration window.
     const float ratio = centroidHigh / centroidLow;
-    REQUIRE((ratio < 0.9f || ratio > 1.1f));
+    REQUIRE(ratio > 1.0f);
 }
 
 // =============================================================================
@@ -642,6 +623,13 @@ TEST_CASE("Membrum: No NaN or Inf in output (SC-007, velocity=64, default params
 using TestParamValueQueue = Krate::Test::ParamValueQueue;
 using TestParameterChanges = Krate::Test::ParameterChanges;
 
+// The controller sends an edit of a selected-pad control on the selected
+// pad's per-pad ID; the processor ignores the proxy IDs (T1.20, MB-072).
+// These cases play pad 0 (note 36), the selected pad by default.
+static ParamID pad0Param(int offset)
+{
+    return static_cast<ParamID>(Membrum::padParamId(0, offset));
+}
 
 
 
@@ -656,8 +644,8 @@ static std::vector<float> collectSamples(float velocity, int numSamples,
     int32 bs = static_cast<int32>(numSamples);
     MembrumTestFixture fix(bs, sampleRate);
     TestParameterChanges paramChanges;
-    paramChanges.addChange(Membrum::kNoiseLayerMixId, 0.0);
-    paramChanges.addChange(Membrum::kClickLayerMixId, 0.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadNoiseLayerMix), 0.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadClickLayerMix), 0.0);
     fix.data.inputParameterChanges = &paramChanges;
     fix.events.addNoteOn(36, velocity);
     fix.processBlock();
@@ -777,8 +765,8 @@ TEST_CASE("Membrum: Material 1.0 (metallic) has higher spectral decay ratio than
 {
     constexpr int totalSamples = 8192;
 
-    auto samplesWoody = collectMultiBlockWithParam(Membrum::kMaterialId, 0.0f, totalSamples);
-    auto samplesMetallic = collectMultiBlockWithParam(Membrum::kMaterialId, 1.0f, totalSamples);
+    auto samplesWoody = collectMultiBlockWithParam(pad0Param(Membrum::kPadMaterial), 0.0f, totalSamples);
+    auto samplesMetallic = collectMultiBlockWithParam(pad0Param(Membrum::kPadMaterial), 1.0f, totalSamples);
 
     // Compare RMS of last 512 vs first 512 samples (spectral decay ratio)
     float woodyFirst = rmsRange(samplesWoody, 0, 512);
@@ -812,8 +800,26 @@ TEST_CASE("Membrum: Size 0.0 peak > 400 Hz, Size 1.0 peak < 100 Hz (FR-033)",
 {
     constexpr int N = 4096;
 
-    auto samplesSmall = collectSamplesWithParam(Membrum::kSizeId, 0.0f, N);
-    auto samplesLarge = collectSamplesWithParam(Membrum::kSizeId, 1.0f, N);
+    // Measure the body: pad 0's pitch envelope (the default kick's 32 Hz
+    // sweep) and the noise and click layers are switched off in the same
+    // block, so the dominant frequency is the body's (T1.6 rulings,
+    // 2026-11-24; collectSamples above silences the layers the same way).
+    const auto collectBodyOnly = [](float size) {
+        MembrumTestFixture fix(static_cast<int32>(N), kTestSampleRate);
+        TestParameterChanges paramChanges;
+        paramChanges.addChange(pad0Param(Membrum::kPadSize), static_cast<ParamValue>(size));
+        paramChanges.addChange(
+            static_cast<ParamID>(Membrum::padParamId(0, Membrum::kPadTSPitchEnvTime)), 0.0);
+        paramChanges.addChange(pad0Param(Membrum::kPadNoiseLayerMix), 0.0);
+        paramChanges.addChange(pad0Param(Membrum::kPadClickLayerMix), 0.0);
+        fix.data.inputParameterChanges = &paramChanges;
+        fix.events.addNoteOn(36, 100.0f / 127.0f);
+        fix.processBlock();
+        return std::vector<float>(fix.outL.begin(), fix.outL.end());
+    };
+
+    auto samplesSmall = collectBodyOnly(0.0f);
+    auto samplesLarge = collectBodyOnly(1.0f);
 
     float freqSmall = dominantFrequency(samplesSmall, N, kTestSampleRate);
     float freqLarge = dominantFrequency(samplesLarge, N, kTestSampleRate);
@@ -911,9 +917,9 @@ static std::vector<float> collectSamplesStrikePosNoLayers(float strikePos,
     MembrumTestFixture fix(bs, sampleRate);
 
     TestParameterChanges paramChanges;
-    paramChanges.addChange(Membrum::kNoiseLayerMixId, 0.0);
-    paramChanges.addChange(Membrum::kClickLayerMixId, 0.0);
-    paramChanges.addChange(Membrum::kStrikePositionId, static_cast<ParamValue>(strikePos));
+    paramChanges.addChange(pad0Param(Membrum::kPadNoiseLayerMix), 0.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadClickLayerMix), 0.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadStrikePosition), static_cast<ParamValue>(strikePos));
     fix.data.inputParameterChanges = &paramChanges;
 
     fix.events.addNoteOn(36, 100.0f / 127.0f);
@@ -960,7 +966,7 @@ TEST_CASE("Membrum: Level 0.0 produces all-zero output (FR-036)",
           "[membrum][processor][params]")
 {
     constexpr int N = 2048;
-    auto samples = collectSamplesWithParam(Membrum::kLevelId, 0.0f, N);
+    auto samples = collectSamplesWithParam(pad0Param(Membrum::kPadLevel), 0.0f, N);
 
     float peak = 0.0f;
     for (float s : samples)
@@ -981,11 +987,11 @@ TEST_CASE("Membrum: No NaN/Inf at all-zero params (SC-007)",
 
     // Set all params to 0.0
     TestParameterChanges paramChanges;
-    paramChanges.addChange(Membrum::kMaterialId, 0.0);
-    paramChanges.addChange(Membrum::kSizeId, 0.0);
-    paramChanges.addChange(Membrum::kDecayId, 0.0);
-    paramChanges.addChange(Membrum::kStrikePositionId, 0.0);
-    paramChanges.addChange(Membrum::kLevelId, 0.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadMaterial), 0.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadSize), 0.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadDecay), 0.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadStrikePosition), 0.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadLevel), 0.0);
     fix.data.inputParameterChanges = &paramChanges;
 
     fix.events.addNoteOn(36, 100.0f / 127.0f);
@@ -1011,11 +1017,11 @@ TEST_CASE("Membrum: No NaN/Inf at all-max params (SC-007)",
 
     // Set all params to 1.0
     TestParameterChanges paramChanges;
-    paramChanges.addChange(Membrum::kMaterialId, 1.0);
-    paramChanges.addChange(Membrum::kSizeId, 1.0);
-    paramChanges.addChange(Membrum::kDecayId, 1.0);
-    paramChanges.addChange(Membrum::kStrikePositionId, 1.0);
-    paramChanges.addChange(Membrum::kLevelId, 1.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadMaterial), 1.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadSize), 1.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadDecay), 1.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadStrikePosition), 1.0);
+    paramChanges.addChange(pad0Param(Membrum::kPadLevel), 1.0);
     fix.data.inputParameterChanges = &paramChanges;
 
     fix.events.addNoteOn(36, 100.0f / 127.0f);
@@ -1101,6 +1107,172 @@ TEST_CASE("Membrum: Extreme sample rate 192000 Hz -- no crash or NaN",
     REQUIRE_FALSE(hasNaN);
     REQUIRE_FALSE(hasInf);
     REQUIRE(fix.peakAmplitude() > 0.0f);
+}
+
+// =============================================================================
+// Fix plan T2.12 (MB-171): the default kick's pitch does not depend on the
+// sample rate. The tension glide is driven by the bank's modal energy, which
+// grows with the square of the rate; the voice normalises it to 44.1 kHz.
+// =============================================================================
+
+namespace {
+
+// 4 s of the default kit's kick (note 36, velocity 1.0, block 512), with the
+// pad's tension as in the kit or at 0.
+std::vector<float> renderSrKick(double sampleRate, bool tensionZero)
+{
+    constexpr int32 bs = 512;
+    MembrumTestFixture fix(bs, sampleRate);
+    TestParameterChanges paramChanges;
+    if (tensionZero)
+        paramChanges.addChange(pad0Param(Membrum::kPadTensionModAmt), 0.0);
+    fix.data.inputParameterChanges = &paramChanges;
+    fix.events.addNoteOn(36, 1.0f);
+    fix.processBlock();
+    fix.data.inputParameterChanges = nullptr;
+    fix.events.clear();
+    std::vector<float> all(fix.outL.begin(), fix.outL.end());
+    const auto total = static_cast<size_t>(4.0 * sampleRate);
+    while (all.size() < total)
+    {
+        fix.processBlock();
+        all.insert(all.end(), fix.outL.begin(), fix.outL.end());
+    }
+    return all;
+}
+
+constexpr double kSrKickTwoPi = 6.283185307179586;
+
+// DTFT magnitude of an already windowed segment at one frequency.
+double srKickDtftMag(const std::vector<double>& seg, double f, double sampleRate)
+{
+    const double w = kSrKickTwoPi * f / sampleRate;
+    const double c = std::cos(w);
+    const double s = std::sin(w);
+    double re = 1.0;
+    double im = 0.0;
+    double ar = 0.0;
+    double ai = 0.0;
+    for (const double v : seg)
+    {
+        ar += v * re;
+        ai -= v * im;
+        const double nr = re * c - im * s;
+        im = re * s + im * c;
+        re = nr;
+    }
+    return std::sqrt(ar * ar + ai * ai);
+}
+
+// Fundamental of the kick in the 80-580 ms window (the audit probe's window):
+// a 10-cent grid over 30-400 Hz, then a golden-section refinement.
+double srKickFundamentalHz(const std::vector<float>& x, double sampleRate)
+{
+    const auto start = static_cast<size_t>(0.08 * sampleRate);
+    const auto len   = static_cast<size_t>(0.5 * sampleRate);
+    REQUIRE(x.size() >= start + len);
+    std::vector<double> seg(len);
+    for (size_t i = 0; i < len; ++i)
+        seg[i] = static_cast<double>(x[start + i])
+                 * (0.5 - 0.5 * std::cos(kSrKickTwoPi * static_cast<double>(i)
+                                         / static_cast<double>(len - 1)));
+    double bestF = 30.0;
+    double bestM = -1.0;
+    constexpr int kGridSteps = 448;  // 30 Hz * 2^(448 * 10 / 1200) = 398 Hz
+    for (int k = 0; k <= kGridSteps; ++k)
+    {
+        const double f = 30.0 * std::pow(2.0, static_cast<double>(k) * 10.0 / 1200.0);
+        const double m = srKickDtftMag(seg, f, sampleRate);
+        if (m > bestM) { bestM = m; bestF = f; }
+    }
+    double lo = bestF * std::pow(2.0, -10.0 / 1200.0);
+    double hi = bestF * std::pow(2.0, 10.0 / 1200.0);
+    constexpr double kGolden = 0.6180339887;
+    for (int it = 0; it < 40; ++it)
+    {
+        const double a = hi - kGolden * (hi - lo);
+        const double b = lo + kGolden * (hi - lo);
+        if (srKickDtftMag(seg, a, sampleRate) > srKickDtftMag(seg, b, sampleRate))
+            hi = b;
+        else
+            lo = a;
+    }
+    return 0.5 * (lo + hi);
+}
+
+// Time (s) until the 10 ms RMS envelope stays 60 dB below its maximum
+// (the audit probe's decay60). -1 = never within the render.
+double srKickDecay60(const std::vector<float>& x, double sampleRate)
+{
+    const auto win = static_cast<size_t>(sampleRate * 0.01);
+    const size_t nw = x.size() / win;
+    std::vector<double> r(nw, 0.0);
+    double mx = 0.0;
+    for (size_t w = 0; w < nw; ++w)
+    {
+        double sq = 0.0;
+        for (size_t i = 0; i < win; ++i)
+            sq += static_cast<double>(x[w * win + i]) * static_cast<double>(x[w * win + i]);
+        r[w] = std::sqrt(sq / static_cast<double>(win));
+        mx = std::max(mx, r[w]);
+    }
+    const double thr = mx * 1.0e-3;
+    size_t last = 0;
+    for (size_t w = 0; w < nw; ++w)
+        if (r[w] > thr) last = w;
+    if (last + 1 >= nw)
+        return -1.0;
+    return static_cast<double>(last + 1) * static_cast<double>(win) / sampleRate;
+}
+
+} // namespace
+
+TEST_CASE("Membrum: default kick pitch does not depend on the sample rate",
+          "[membrum][processor][sample_rate]")
+{
+    const std::array<double, 4> rates{44100.0, 48000.0, 96000.0, 192000.0};
+    std::array<double, 4> fOn{}, fOff{}, ratio{};
+    for (size_t i = 0; i < rates.size(); ++i)
+    {
+        const auto on  = renderSrKick(rates[i], false);
+        const auto off = renderSrKick(rates[i], true);
+        fOn[i]  = srKickFundamentalHz(on, rates[i]);
+        fOff[i] = srKickFundamentalHz(off, rates[i]);
+        const double dOn  = srKickDecay60(on, rates[i]);
+        const double dOff = srKickDecay60(off, rates[i]);
+        INFO("sr " << rates[i] << ": f0 tension on " << fOn[i] << " Hz, off " << fOff[i]
+             << " Hz; decay60 on " << dOn << " s, off " << dOff << " s");
+        REQUIRE(dOn > 0.0);
+        REQUIRE(dOff > 0.0);
+        ratio[i] = dOn / dOff;
+    }
+    auto spreadCents = [](const std::array<double, 4>& f) {
+        double lo = 0.0;
+        double hi = 0.0;
+        for (const double v : f)
+        {
+            const double c = 1200.0 * std::log2(v / f[0]);
+            lo = std::min(lo, c);
+            hi = std::max(hi, c);
+        }
+        return hi - lo;
+    };
+    const double offSpread = spreadCents(fOff);
+    const double onSpread  = spreadCents(fOn);
+    const double ratioSpread =
+        *std::max_element(ratio.begin(), ratio.end())
+        / *std::min_element(ratio.begin(), ratio.end()) - 1.0;
+    INFO("f0 tension on (Hz) " << fOn[0] << " / " << fOn[1] << " / " << fOn[2] << " / " << fOn[3]
+         << ", spread " << onSpread << " cents");
+    INFO("f0 tension 0 (Hz) " << fOff[0] << " / " << fOff[1] << " / " << fOff[2] << " / "
+         << fOff[3] << ", spread " << offSpread << " cents");
+    INFO("decay60 ratio on/off " << ratio[0] << " / " << ratio[1] << " / " << ratio[2] << " / "
+         << ratio[3] << ", spread " << ratioSpread * 100.0 << " %");
+    // The tension-0 control must itself be rate-independent (T1.11's control
+    // grid); otherwise the tension measurement below means nothing.
+    REQUIRE(offSpread <= 5.0);
+    CHECK(onSpread <= 5.0);
+    CHECK(ratioSpread <= 0.10);
 }
 
 // =============================================================================
@@ -1227,24 +1399,259 @@ TEST_CASE("Membrum: SC-003 CPU budget -- single voice < 0.5% CPU at 44.1 kHz",
     REQUIRE(durationMs < 50.0);
 }
 
-TEST_CASE("Phase 8C: kAirLoadingId processor dispatch routes to selected pad",
-          "[membrum][processor][phase8c][wiring]")
+// The Phase 8C case "kAirLoadingId processor dispatch routes to selected pad"
+// pinned the processor-side proxy routing that T1.20 removed (MB-072, MB-131);
+// "Selected-pad proxy: the processor ignores a proxy ID"
+// (unit/vst/test_proxy_automation.cpp) replaces it.
+
+// =============================================================================
+// T1.14 (MB-051 / MB-089 / MB-141): note events start at their sampleOffset, a
+// zero-sample process() call still applies flushed parameters and events, and
+// the render does not depend on the host block size.
+// =============================================================================
+
+namespace {
+
+constexpr double kTimingSampleRate = 48000.0;
+
+struct TimedNote
 {
-    MembrumTestFixture fix;
+    long  pos      = 0;    // absolute sample position
+    int16 pitch    = 36;
+    float velocity = 1.0f; // 0 = note-off event
+};
 
-    // Start: pad 0 selected. Default airLoading from PadConfig = 0.6.
-    const float before = fix.processor.voicePoolForTest().padConfig(0).airLoading;
+// A deterministic pad (noise and click layers off), as in the audit probes.
+Membrum::PadConfig detPad(Membrum::BodyModelType b = Membrum::BodyModelType::Membrane,
+                          Membrum::ExciterType e = Membrum::ExciterType::Impulse,
+                          float size = 0.5f)
+{
+    Membrum::PadConfig c;
+    c.bodyModel = b;
+    c.exciterType = e;
+    c.size = size;
+    c.noiseLayerMix = 0.0f;
+    c.clickLayerMix = 0.0f;
+    return c;
+}
 
-    // Send a parameter change for kAirLoadingId = 1.0.
-    TestParameterChanges paramChanges;
-    paramChanges.addChange(Membrum::kAirLoadingId, 1.0);
-    fix.data.inputParameterChanges = &paramChanges;
-    fix.processBlock();
+// Renders `total` samples of the left output in the fixture's block size, each
+// note placed into the block that holds it at sampleOffset = pos % blockSize.
+std::vector<float> renderTimedNotes(MembrumTestFixture& fix,
+                                    const std::vector<TimedNote>& notes,
+                                    long total)
+{
+    std::vector<float> out;
+    out.reserve(static_cast<size_t>(total));
+    const long bs = fix.blockSize;
+    for (long start = 0; start < total; start += bs)
+    {
+        fix.events.clear();
+        for (const auto& n : notes)
+        {
+            if (n.pos < start || n.pos >= start + bs)
+                continue;
+            const auto off = static_cast<int32>(n.pos - start);
+            if (n.velocity > 0.0f)
+                fix.events.addNoteOn(n.pitch, n.velocity, off);
+            else
+                fix.events.addNoteOff(n.pitch, off);
+        }
+        fix.processBlock();
+        const long n = std::min(bs, total - start);
+        out.insert(out.end(), fix.outL.begin(), fix.outL.begin() + n);
+    }
+    fix.events.clear();
+    return out;
+}
+
+long firstIndexAbove(const std::vector<float>& x, double thr, size_t from = 0)
+{
+    for (size_t i = from; i < x.size(); ++i)
+        if (std::abs(static_cast<double>(x[i])) > thr)
+            return static_cast<long>(i);
+    return -1;
+}
+
+long lastIndexAtOrAbove(const std::vector<float>& x, double thr)
+{
+    for (size_t i = x.size(); i > 0; --i)
+        if (std::abs(static_cast<double>(x[i - 1])) >= thr)
+            return static_cast<long>(i - 1);
+    return -1;
+}
+
+} // namespace
+
+TEST_CASE("Membrum: Note-on starts at its Event::sampleOffset",
+          "[membrum][processor][timing]")
+{
+    constexpr int32 kBs = 512;
+    for (const int32 off : {0, 1, 100, 300, 511})
+    {
+        MembrumTestFixture fix(kBs, kTimingSampleRate);
+        fix.processor.voicePoolForTest().padConfigMut(0) = detPad();
+        const auto out = renderTimedNotes(fix, {{off, 36, 1.0f}}, 2L * kBs);
+        // T4.26: every output is delayed by the bus limiter's look-ahead,
+        // which the processor reports as latency.
+        const auto latency = static_cast<long>(fix.processor.getLatencySamples());
+        const long first = firstIndexAbove(out, 1e-9) - latency;
+        INFO("sampleOffset " << off << ": first sample above 1e-9 at " << first
+                             << " (latency " << latency << " removed)");
+        REQUIRE(first >= off);
+        REQUIRE(first <= off + 2);
+    }
+}
+
+TEST_CASE("Membrum: Two hits in one block start at their own offsets",
+          "[membrum][processor][timing]")
+{
+    constexpr int32 kBs = 512;
+    long latency = 0;
+    auto render = [&latency](const std::vector<TimedNote>& notes) {
+        MembrumTestFixture fix(kBs, kTimingSampleRate);
+        fix.processor.voicePoolForTest().padConfigMut(0) = detPad();
+        fix.processor.voicePoolForTest().padConfigMut(2) = detPad();
+        latency = static_cast<long>(fix.processor.getLatencySamples());
+        return renderTimedNotes(fix, notes, 2L * kBs);
+    };
+    const auto a = render({{0, 36, 1.0f}, {256, 38, 1.0f}});
+    const auto b = render({{0, 36, 1.0f}});
+    REQUIRE(a.size() == b.size());
+
+    long firstDiff = -1;
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        if (std::abs(static_cast<double>(a[i]) - static_cast<double>(b[i])) > 1e-9)
+        {
+            // T4.26: the output is delayed by the reported latency.
+            firstDiff = static_cast<long>(i) - latency;
+            break;
+        }
+    }
+    INFO("first sample where the second hit shows: " << firstDiff
+                                                    << " (latency " << latency << " removed)");
+    REQUIRE(firstDiff >= 256);
+    REQUIRE(firstDiff <= 258);
+}
+
+TEST_CASE("Membrum: A note-off in the same block as its note-on does not mute the hit",
+          "[membrum][processor][timing]")
+{
+    constexpr int32 kBs = 512;
+    auto render = [](const std::vector<TimedNote>& notes) {
+        MembrumTestFixture fix(kBs, kTimingSampleRate);
+        return renderTimedNotes(fix, notes, kBs);
+    };
+    const auto withOff    = render({{0, 36, 1.0f}, {400, 36, 0.0f}});
+    const auto withoutOff = render({{0, 36, 1.0f}});
+
+    double maxDiff = 0.0;
+    double peak = 0.0;
+    for (size_t i = 0; i < 400; ++i)
+    {
+        maxDiff = std::max(maxDiff, std::abs(static_cast<double>(withOff[i])
+                                             - static_cast<double>(withoutOff[i])));
+        peak = std::max(peak, std::abs(static_cast<double>(withoutOff[i])));
+    }
+    INFO("samples 0-399: max |difference| " << maxDiff << ", peak " << peak);
+    REQUIRE(peak > 1e-3);  // the hit sounds before the note-off
+    REQUIRE(maxDiff <= 1e-9);
+}
+
+TEST_CASE("Membrum: Render is invariant to the host block size",
+          "[membrum][processor][timing]")
+{
+    const std::vector<TimedNote> notes = {
+        {0, 36, 1.0f},     {3001, 38, 0.8f},  {7003, 41, 0.9f},  {12345, 43, 0.7f},
+        {20000, 36, 0.6f}, {26011, 38, 1.0f}, {33333, 41, 0.5f}, {40000, 43, 0.9f}};
+    const long total = static_cast<long>(4.0 * kTimingSampleRate);
+    const std::array<int32, 5> sizes = {32, 64, 256, 1024, 4096};
+
+    std::vector<std::vector<float>> renders;
+    for (const int32 bs : sizes)
+    {
+        MembrumTestFixture fix(bs, kTimingSampleRate);
+        auto& pool = fix.processor.voicePoolForTest();
+        // Notes 36 (default kick, pitch envelope) and 38 (default snare) keep
+        // the default kit; 41 is a String, 43 a NoiseBody.
+        pool.padConfigMut(5).bodyModel   = Membrum::BodyModelType::String;
+        pool.padConfigMut(5).exciterType = Membrum::ExciterType::Impulse;
+        pool.padConfigMut(7).bodyModel   = Membrum::BodyModelType::NoiseBody;
+        pool.padConfigMut(7).exciterType = Membrum::ExciterType::Mallet;
+        renders.push_back(renderTimedNotes(fix, notes, total));
+    }
+
+    constexpr double kTailThreshold = 3.16e-5;  // -90 dBFS
+    for (size_t i = 0; i < sizes.size(); ++i)
+    {
+        for (size_t j = i + 1; j < sizes.size(); ++j)
+        {
+            const auto& x = renders[i];
+            const auto& y = renders[j];
+            REQUIRE(x.size() == y.size());
+            double sumSq = 0.0;
+            double maxDiff = 0.0;
+            for (size_t s = 0; s < x.size(); ++s)
+            {
+                const double d = static_cast<double>(x[s]) - static_cast<double>(y[s]);
+                sumSq += d * d;
+                maxDiff = std::max(maxDiff, std::abs(d));
+            }
+            const double rms = std::sqrt(sumSq / static_cast<double>(x.size()));
+            const double rmsDb = 20.0 * std::log10(std::max(rms, 1e-30));
+            const long tailX = lastIndexAtOrAbove(x, kTailThreshold);
+            const long tailY = lastIndexAtOrAbove(y, kTailThreshold);
+            INFO("block " << sizes[i] << " vs " << sizes[j] << ": RMS difference "
+                 << rmsDb << " dBFS, max |difference| " << maxDiff
+                 << ", last sample >= -90 dBFS at " << tailX << " / " << tailY);
+            CHECK(rmsDb <= -80.0);
+            CHECK(tailX >= 0);
+            CHECK(std::labs(tailX - tailY) <= 32);
+        }
+    }
+}
+
+TEST_CASE("Membrum: A zero-sample process call applies flushed parameters and events",
+          "[membrum][processor][state]")
+{
+    MembrumTestFixture fix(512, kTimingSampleRate);
+    const auto materialId =
+        static_cast<ParamID>(Membrum::padParamId(3, Membrum::kPadMaterial));
+
+    TestParameterChanges flush;
+    flush.addChange(materialId, 0.83);
+    fix.events.clear();
+    fix.events.addNoteOn(36, 1.0f);
+
+    fix.data.numSamples = 0;
+    fix.data.numOutputs = 0;
+    fix.data.outputs = nullptr;
+    fix.data.inputParameterChanges = &flush;
+    REQUIRE(fix.processor.process(fix.data) == kResultOk);
+
     fix.data.inputParameterChanges = nullptr;
+    fix.data.numSamples = fix.blockSize;
+    fix.outputBus.attach(fix.data);
+    fix.events.clear();
 
-    // Verify the processor routed the change to the selected pad.
-    const float after = fix.processor.voicePoolForTest().padConfig(0).airLoading;
-    INFO("airLoading before=" << before << " after=" << after);
-    CHECK(after == Approx(1.0f).margin(1e-4f));
-    CHECK(before != after);
+    CHECK(fix.processor.voicePoolForTest().padConfig(3).material
+          == Approx(0.83f).margin(1e-6f));
+
+    // The flushed change survives a state round trip.
+    MemoryStream stream;
+    REQUIRE(fix.processor.getState(&stream) == kResultOk);
+    stream.seek(0, IBStream::kIBSeekSet, nullptr);
+    {
+        MembrumTestFixture fix2(512, kTimingSampleRate);
+        REQUIRE(fix2.processor.setState(&stream) == kResultOk);
+        fix2.processBlock();  // the audio thread adopts the loaded state
+        CHECK(fix2.processor.voicePoolForTest().padConfig(3).material
+              == Approx(0.83f).margin(1e-6f));
+    }
+
+    // The flushed note sounds in the next normal block.
+    fix.processBlock();
+    INFO("first block after the flush: peak " << fix.peakAmplitude());
+    REQUIRE(fix.peakAmplitude() > 1e-3f);
 }

@@ -16,7 +16,7 @@ This document is the in-plugin contract between `Membrum::Processor` and `Membru
 Called **once** from `Membrum::Processor::setupProcessing` and whenever the host changes sample rate or block size. This is the **only** method that may allocate memory — it allocates the stereo scratch buffer (`float[2][maxBlockSize]`) via `std::make_unique<float[]>`. All subsequent calls on the audio thread MUST be allocation-free.
 
 **Pre-conditions**:
-- `sampleRate ∈ [22050, 192000]` (implementation clamps if outside).
+- `sampleRate` is the host rate, used as given (no clamp): the pool runs at the same rate as the processor's coupling engine, coupling delay and bus limiter (MB-016).
 - `maxBlockSize ∈ [1, kVoicePoolMaxBlock]` where `kVoicePoolMaxBlock = 2048`.
 
 **Post-conditions**:
@@ -63,7 +63,7 @@ Called **once** from `Membrum::Processor::setupProcessing` and whenever the host
 
 ### `void VoicePool::noteOff(std::uint8_t midiNote) noexcept`
 
-**Behavior** (FR-114): percussion is no-op for note-off at the voice level. The pool calls `allocator_.noteOff(midiNote)` purely for allocator bookkeeping, but **does not** gate the amp envelope off on the matching `DrumVoice`. The voice continues decaying naturally until its amp envelope reaches the silence threshold, at which point `VoicePool::processBlock` observes `!voices_[i].isActive()` and calls `allocator_.voiceFinished(i)` to free the slot (FR-115).
+**Behavior** (FR-114): percussion is no-op for note-off at the voice level. The pool calls `allocator_.noteOff(midiNote)` purely for allocator bookkeeping, but **does not** gate the amp envelope off on the matching `DrumVoice`. The voice continues decaying naturally until its amp envelope reaches the silence threshold, at which point `VoicePool::processBlock` observes `!voices_[i].isActive()` and calls `allocator_.voiceFinished(i)` to free the slot (FR-115). Since the 2026-11-25 ruling (Membrum audit fix plan T2.9) the pool also calls `DrumVoice::releaseExciter()` on the matching voice, which releases a sustaining exciter (Friction's bow) and is a no-op for every other exciter; the voice retires through its own auto-release.
 
 **Invariants**: no allocation, no locks, no exceptions, `noexcept`.
 

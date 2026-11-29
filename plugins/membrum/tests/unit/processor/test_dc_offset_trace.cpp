@@ -11,6 +11,7 @@
 #include "dsp/exciters/mallet_exciter.h"
 #include "dsp/voice_common_params.h"
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 
 #include "plugin_ids.h"
 #include "dsp/pad_config.h"
@@ -384,10 +385,7 @@ TEST_CASE("Default-cfg toms: render MIDI 41-50 with no preset loaded",
     constexpr int kBlock = 1024;
     std::array<float, kBlock> outL{};
     std::array<float, kBlock> outR{};
-    float* outChans[2] = {outL.data(), outR.data()};
-    Steinberg::Vst::AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = outChans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), static_cast<int>(outL.size()));
 
     struct EvList : Steinberg::Vst::IEventList {
         Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void**) override
@@ -413,8 +411,7 @@ TEST_CASE("Default-cfg toms: render MIDI 41-50 with no preset loaded",
     d.processMode = Steinberg::Vst::kRealtime;
     d.symbolicSampleSize = Steinberg::Vst::kSample32;
     d.numSamples = kBlock;
-    d.numOutputs = 1;
-    d.outputs = &outBus;
+    outBus.attach(d);
     d.inputEvents = &ev;
 
     auto runBlock = [&]() {
@@ -543,10 +540,7 @@ TEST_CASE("808 .vstpreset via Processor::setState: per-tom rendered pitch",
     constexpr int kBlock = 1024; // match DAW block size
     std::array<float, kBlock> outL{};
     std::array<float, kBlock> outR{};
-    float* outChans[2] = {outL.data(), outR.data()};
-    Steinberg::Vst::AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = outChans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), static_cast<int>(outL.size()));
 
     struct EvList : Steinberg::Vst::IEventList {
         Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void**) override
@@ -572,8 +566,7 @@ TEST_CASE("808 .vstpreset via Processor::setState: per-tom rendered pitch",
     d.processMode = Steinberg::Vst::kRealtime;
     d.symbolicSampleSize = Steinberg::Vst::kSample32;
     d.numSamples = kBlock;
-    d.numOutputs = 1;
-    d.outputs = &outBus;
+    outBus.attach(d);
     d.inputEvents = &ev;
 
     auto runBlock = [&]() {
@@ -847,10 +840,7 @@ TEST_CASE("808 toms: per-pad mode 0 readback through real load path",
     constexpr int kBlock = 256;
     std::array<float, kBlock> outL{};
     std::array<float, kBlock> outR{};
-    float* outChans[2] = {outL.data(), outR.data()};
-    Steinberg::Vst::AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = outChans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), static_cast<int>(outL.size()));
 
     struct Q final : Steinberg::Vst::IParamValueQueue {
         Q(Steinberg::Vst::ParamID i, Steinberg::Vst::ParamValue v) : id(i), val(v) {}
@@ -904,8 +894,7 @@ TEST_CASE("808 toms: per-pad mode 0 readback through real load path",
     d.processMode = Steinberg::Vst::kRealtime;
     d.symbolicSampleSize = Steinberg::Vst::kSample32;
     d.numSamples = kBlock;
-    d.numOutputs = 1;
-    d.outputs = &outBus;
+    outBus.attach(d);
     d.inputEvents = &ev;
 
     auto runBlock = [&](Steinberg::Vst::IParameterChanges* pc = nullptr) {
@@ -1104,10 +1093,7 @@ TEST_CASE("Processor full path: trace DC offset (high tom +0.04 mean repro)",
     constexpr int kBlock = 256;
     std::array<float, kBlock> outL{};
     std::array<float, kBlock> outR{};
-    float* outChans[2] = {outL.data(), outR.data()};
-    Steinberg::Vst::AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = outChans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), static_cast<int>(outL.size()));
 
     struct Q final : Steinberg::Vst::IParamValueQueue {
         Q(Steinberg::Vst::ParamID i, Steinberg::Vst::ParamValue v) : id(i), val(v) {}
@@ -1161,8 +1147,7 @@ TEST_CASE("Processor full path: trace DC offset (high tom +0.04 mean repro)",
     d.processMode = Steinberg::Vst::kRealtime;
     d.symbolicSampleSize = Steinberg::Vst::kSample32;
     d.numSamples = kBlock;
-    d.numOutputs = 1;
-    d.outputs = &outBus;
+    outBus.attach(d);
     d.inputEvents = &ev;
 
     auto runBlock = [&](Steinberg::Vst::IParameterChanges* pc = nullptr) {
@@ -1323,10 +1308,7 @@ TEST_CASE("Processor full path: trace DC offset",
     constexpr int kBlock = 256;
     std::array<float, kBlock> outL{};
     std::array<float, kBlock> outR{};
-    float* outChans[2] = {outL.data(), outR.data()};
-    Steinberg::Vst::AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = outChans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), static_cast<int>(outL.size()));
 
     // Build a minimal IEventList stand-in inline.
     struct Events : Steinberg::Vst::IEventList {
@@ -1353,8 +1335,7 @@ TEST_CASE("Processor full path: trace DC offset",
     d.processMode = Steinberg::Vst::kRealtime;
     d.symbolicSampleSize = Steinberg::Vst::kSample32;
     d.numSamples = kBlock;
-    d.numOutputs = 1;
-    d.outputs = &outBus;
+    outBus.attach(d);
     d.inputEvents = &ev;
 
     auto runBlock = [&]() {

@@ -314,6 +314,12 @@ jobs:
           node tools/lint-test-scope.js --self-test
           node tools/lint-test-scope.js
 
+      # The commit hooks (guard-ci-gates.js, guard-portability.js, guard-changelog.js) judge the worktree a commit
+      # runs in (`cd <worktree> && git commit`, `git -C <worktree> commit`), not the checkout the hook was loaded
+      # from: a second worktree's commit was blocked for the first one's staged work (2026-11-26).
+      - name: Commit hook target self-test
+        run: node tools/hooks/commit-target.js --self-test
+
       # Identifiers that compile on Windows and Linux but not on macOS: VSTGUI's
       # platform macros (MAC / WINDOWS / LINUX) used as names, and names at
       # global or anonymous-namespace scope that MacTypes.h also declares

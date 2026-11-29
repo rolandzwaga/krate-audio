@@ -15,29 +15,29 @@
 // never inside `DrumVoice`.
 //
 // Two-slot crossfade technique (plan.md Architecture): to keep the old voice
-// audible during its 5 ms fade, the pool holds a shadow
-// `std::array<DrumVoice, kMaxVoices>` + shadow meta array and renders both
-// arrays each block. One fade-out is in flight per slot at a time.
+// audible during its 5 ms fade, each slot owns a second (shadow) DrumVoice +
+// shadow meta entry, and the pool renders both roles each block. One
+// fade-out is in flight per slot at a time. A steal or choke hands the
+// sounding voice to the shadow role by exchanging two indices, never by
+// moving a DrumVoice (audit MB-005).
 //
 // ------------------------------------------------------------------
 // sizeof(DrumVoice) decision (plan.md Open Question #1)
 // ------------------------------------------------------------------
-// Measured on MSVC x64 Release (Phase 3.0, test_voice_pool_scaffold.cpp):
-//   sizeof(DrumVoice) = 224 096 bytes (~218.8 KiB)
-//   32 * sizeof(DrumVoice) = ~6.84 MiB
+// Measured on MSVC x64 Release (test_voice_pool_scaffold.cpp, re-measured
+// 2026-11-24 by audit T2.5):
+//   sizeof(DrumVoice) = 276 576 bytes (~270.1 KiB)
+//   32 * sizeof(DrumVoice) = ~8.44 MiB
 //
 // Decision: per the plan's criteria (`sizeof > 32768` -> fallback), Phase 3
 // takes the **per-slot single-fade reservation** path: exactly one fade-out
-// in flight per slot at a time. `voices_[16]` + `releasingVoices_[16]` are
-// both declared here so Phase 3.2's fast-release ramp can crossfade without
-// touching `DrumVoice` (FR-194), but `VoicePool::beginFastRelease` will
-// reject re-entry on a slot that is already `FastReleasing` (FR-127) --
-// ensuring the shadow footprint stays bounded at `kMaxVoices` entries.
-// The ~6.84 MiB peak is accepted as the Phase 3 memory cost; see
-// `plan.md §Complexity Tracking` for the full rationale.
-//
-// Phase 3.0: scaffolding only -- all methods are stubs. Real bodies land in
-// Phases 3.1 (allocator integration) and 3.2 (fast-release ramp).
+// in flight per slot at a time. 16 main + 16 shadow voices are held here so
+// Phase 3.2's fast-release ramp can crossfade without touching `DrumVoice`
+// (FR-194), and a slot holds one fade at a time: `VoicePool::beginFastRelease`
+// either leaves an in-flight fade alone (FR-127) or, when forced (T2.6),
+// replaces it with the newer voice and truncates the older tail -- ensuring
+// the shadow footprint stays bounded at `kMaxVoices` entries. The ~8.4 MiB heap peak is accepted
+// as the memory cost; see `plan.md §Complexity Tracking` for the rationale.
 //
 // FR references:
 //   FR-110, FR-111, FR-112, FR-114, FR-115, FR-116, FR-117, FR-120..125,
@@ -46,6 +46,7 @@
 // ==============================================================================
 
 #include "choke_group_table.h"
+#include "strike_norm_table.h"
 #include "voice_meta.h"
 #include "voice_stealing_policy.h"
 
@@ -54,7 +55,6 @@
 #include "../dsp/exciter_type.h"
 #include "../dsp/pad_config.h"
 
-#include <krate/dsp/systems/sympathetic_resonance.h>
 #include <krate/dsp/systems/voice_allocator.h>
 
 #include <array>
@@ -112,9 +112,10 @@ public:
     /// Processor drops notes outside that range before calling this.
     void noteOn(std::uint8_t midiNote, float velocity) noexcept;
 
-    /// Percussion note-off: bookkeeping only (FR-114). The voice continues
-    /// decaying naturally until its amp envelope hits the silence threshold,
-    /// at which point `processBlock` frees the slot.
+    /// Percussion note-off (FR-114): allocator bookkeeping, plus the release
+    /// of a sustaining exciter (Friction's bow). The voice continues decaying
+    /// naturally until its own auto-release retires it, at which point
+    /// `processBlock` frees the slot.
     void noteOff(std::uint8_t midiNote) noexcept;
 
     // ------------------------------------------------------------------
@@ -123,18 +124,46 @@ public:
 
     /// Render every active and fast-releasing voice into `outL` / `outR`.
     /// Legacy overload (Phase 3 compat) -- routes all audio to main only.
-    void processBlock(float* outL, float* outR, int numSamples) noexcept;
+    /// Forwards to the multi-bus overload with one bus (one renderer).
+    /// `feedOffset`: see the multi-bus overload.
+    void processBlock(float* outL, float* outR, int numSamples,
+                      int feedOffset = 0) noexcept;
 
     /// FR-044: Extended processBlock with multi-bus output support.
     /// auxL/auxR: arrays of [numOutputBuses] buffer pointers.
     /// busActive: boolean array indicating which buses are active.
     /// After rendering each voice, audio is accumulated to main (always) and
     /// to auxL[pad.outputBus]/auxR[pad.outputBus] if the bus is active and > 0.
+    /// T4.1 (MB-232, MB-258): each voice's pre-pan output is also summed into
+    /// its pad's source buffer, `sourceBuffers()[pad][feedOffset, feedOffset
+    /// + numSamples)`; a caller that renders one host block in segments
+    /// passes each segment's start (the first segment is 0) so the buffers
+    /// cover the whole block. T2.27 (MB-066): pre-pan, so a pad's coupling
+    /// drive does not depend on its pan.
     void processBlock(float* outL, float* outR,
                       float** auxL, float** auxR,
                       const bool* busActive,
                       int numOutputBuses,
-                      int numSamples) noexcept;
+                      int numSamples,
+                      int feedOffset = 0) noexcept;
+
+    /// T4.1: per-pad pre-pan voice sums of the current host block (main and
+    /// fast-releasing voices), the coupling receivers' sources. Pad i's
+    /// buffer is valid over the block where bit i of `activeSourceMask()` is
+    /// set; a pad without a sounding voice in the block has its bit clear.
+    [[nodiscard]] const float* const* sourceBuffers() const noexcept
+    {
+        return sourcePtrs_.data();
+    }
+
+    /// T4.1: bit i set = pad i had a sounding voice in the current host
+    /// block (reset at each block's first segment, feedOffset 0).
+    [[nodiscard]] std::uint32_t activeSourceMask() const noexcept { return activeSourceMask_; }
+
+    /// M-9: the equal-power per-pad pan law, referenced to unity at centre.
+    /// `panNorm` in [0, 1], 0.5 = centre (exactly 1.0 on both sides, by a
+    /// branch). gainL^2 + gainR^2 == 2: a hard pan is +3 dB on one side.
+    static void equalPowerPanGains(float panNorm, float& gainL, float& gainR) noexcept;
 
     // ------------------------------------------------------------------
     // Configuration -- audio thread via `processParameterChanges`
@@ -147,10 +176,6 @@ public:
     /// FR-120 -- stores the policy; takes effect on the next `noteOn`.
     /// Currently-sounding voices are NOT disturbed (FR-152).
     void setVoiceStealingPolicy(VoiceStealingPolicy p) noexcept;
-
-    /// FR-138 -- writes the same `group` value into all 32 entries of the
-    /// `ChokeGroupTable` (Phase 3 single-pad template per Clarification Q1).
-    void setChokeGroup(std::uint8_t group) noexcept;
 
     // ------------------------------------------------------------------
     // Per-pad configuration (Phase 4 -- replaces SharedParams)
@@ -179,15 +204,19 @@ public:
         return padConfigs_;
     }
 
+    /// T2.23 (MB-025), tests only: set a pad's hit count, so a test can give
+    /// two hits it compares the same noise seed (hitNoiseSeed(pad, count)).
+    void setPadHitCountForTest(int padIndex, std::uint32_t count) noexcept
+    {
+        if (padIndex >= 0 && padIndex < kNumPads)
+            padHitCount_[static_cast<std::size_t>(padIndex)] = count;
+    }
+
     // ------------------------------------------------------------------
-    // Direct-forward helpers for Phase 2 param changes that live inside the
-    // DrumVoice sub-components (ToneShaper / UnnaturalZone / MaterialMorph).
-    // Phase 3.1 keeps parameter behaviour bit-identical to Phase 2 by
-    // broadcasting parameter changes to every main slot -- tests at
-    // maxPolyphony=1 (FR-187) require this so only slot 0 is touched, and
-    // at higher polyphony every sounding voice sees the same edit. Since
-    // DrumVoice state is already written on the audio thread from the
-    // Processor's atomics, the broadcast is allocation-free.
+    // Test-only direct access to every main slot: `fn` runs once per main
+    // voice (tests use it to inspect voices). The production path does not
+    // use it: a write made through it is overwritten at the next noteOn by
+    // applyPadConfigToSlot.
     // ------------------------------------------------------------------
     template <typename Fn>
     // Called once per voice, so fn is not forwarded: forwarding could move from it after the first call.
@@ -214,43 +243,20 @@ public:
     [[nodiscard]] const VoiceMeta& releasingMeta(int slot) const noexcept;
 
     // ------------------------------------------------------------------
-    // State (non-audio thread)
-    // ------------------------------------------------------------------
-
-    /// FR-141 -- serializes the 32-entry choke-group assignments block for
-    /// `getState`.
-    [[nodiscard]] std::array<std::uint8_t, ChokeGroupTable::kSize>
-    getChokeGroupAssignments() const noexcept;
-
-    /// FR-144 -- loads the 32-entry table during `setState`, clamping each
-    /// byte to [0, 8].
-    void loadChokeGroupAssignments(
-        const std::array<std::uint8_t, ChokeGroupTable::kSize>& in) noexcept;
-
-    // ------------------------------------------------------------------
-    // Query helpers (Phase 3.0 stubs)
+    // Query helpers
     // ------------------------------------------------------------------
 
     [[nodiscard]] int  maxPolyphony() const noexcept { return maxPolyphony_; }
     [[nodiscard]] bool isAnyVoiceActive() const noexcept;
 
-    /// Hard wipe of every main + shadow voice slot's DSP state plus the
-    /// allocator and metadata. Called by `Processor::setState` on kit
-    /// load so per-voice integrators / envelopes / banks from the prior
-    /// kit can't bleed into the new kit's first hits. Per-pad params are
-    /// re-applied by the next noteOn; this just wipes the audio state.
-    void resetAllVoicesForKitSwitch() noexcept;
-
-    // ------------------------------------------------------------------
-    // Phase 5: Coupling engine integration
-    // ------------------------------------------------------------------
-
-    /// Set the coupling engine pointer (called from Processor::setupProcessing).
-    /// When non-null, noteOn/noteOff hooks forward partial info to the engine.
-    void setCouplingEngine(Krate::DSP::SympatheticResonance* engine) noexcept
-    {
-        couplingEngine_ = engine;
-    }
+    /// Kit load (T2.3, MB-054): every sounding main voice moves to its shadow
+    /// role and fades out over the 5 ms fast release (forced), instead of
+    /// being cut. The voice left in each main role is wiped
+    /// (`DrumVoice::resetForKitSwitch`) so no envelope / bank / filter state
+    /// of the prior kit reaches the new kit's first hits; shadows already
+    /// fading keep fading. Clears the main metadata, resets the allocator and
+    /// re-applies the voice count. Audio thread, allocation-free.
+    void fadeOutAllVoicesForKitSwitch() noexcept;
 
     // ------------------------------------------------------------------
     // Direct read access for the forEachMainVoice helper (unique_ptr
@@ -258,6 +264,14 @@ public:
     // header-defined template below can reach it).
     // ------------------------------------------------------------------
     [[nodiscard]] DrumVoice& mainVoiceRef(int slot) noexcept;
+
+    /// Read access to the voice in a slot's shadow (fast-release) role.
+    [[nodiscard]] const DrumVoice& releasingVoiceRef(int slot) const noexcept;
+
+    /// T1.6: per-pad strike-normalisation gains, measured off the note-on
+    /// path (prepare / worker thread). The Processor starts and stops its
+    /// worker; tests use its counters and drainOnce().
+    [[nodiscard]] StrikeNormTable& strikeNorm() noexcept { return strikeNorm_; }
 
 private:
     // ------------------------------------------------------------------
@@ -267,24 +281,39 @@ private:
     /// Processor-layer-only Quietest victim selection (FR-122 / Clarification
     /// Q3). Returns the index of the Active slot with the lowest
     /// `currentLevel`, tiebreaking by oldest `noteOnSampleCount` (FR-128).
-    /// Returns -1 when no Active slot exists.
+    /// Slots triggered in the current block (not yet rendered, no measured
+    /// level) are skipped. Returns -1 when no candidate slot exists.
     [[nodiscard]] int selectQuietestActiveSlot() const noexcept;
 
-    /// Phase 3.2 hook — snapshot a main slot into the shadow slot and start
-    /// the fast-release ramp. Phase 3.1 provides a scaffolding body that
-    /// transitions `releasingMeta_[slot]` to `FastReleasing`; Phase 3.2
-    /// replaces it with the full exponential decay.
+    /// Phase 3.2 hook — hand a slot's main voice to its shadow role (an
+    /// index exchange, no DrumVoice moves: audit MB-005) and start the
+    /// fast-release ramp on it.
     ///
-    /// `force` (audit M-8): the default (false) keeps the FR-127 idempotent
-    /// short-circuit — a re-entrant call on a slot already FastReleasing
-    /// leaves the in-flight fade alone (used by the choke-completeness
-    /// re-scan). When true, a re-steal whose shadow is still busy from a
-    /// PRIOR steal re-snapshots the CURRENT (full-amplitude) main voice into
-    /// the shadow, so it fades smoothly and only the older, already-attenuated
-    /// tail is truncated — instead of hard-overwriting the ringing main voice
-    /// with the incoming note's attack (a click). The voice-steal path passes
-    /// true; choke and poly-shrink keep the idempotent default.
-    void beginFastRelease(int slot, bool force = false) noexcept;
+    /// `force` (audit M-8, T2.6): the default (false) keeps the FR-127
+    /// idempotent short-circuit — a re-entrant call on a slot already
+    /// FastReleasing leaves the in-flight fade alone; only the
+    /// choke-completeness re-scan uses it. When true, a release whose shadow
+    /// is still busy from a PRIOR release re-snapshots the CURRENT
+    /// (full-amplitude) main voice into the shadow, so it fades smoothly and
+    /// only the older, already-attenuated tail is truncated. Every caller
+    /// that releases a sounding main voice passes true: steal, choke,
+    /// Quietest pre-steal, polyphony shrink and kit load all mark the slot
+    /// Free afterwards, and an early return would leave the voice ringing
+    /// unramped in that Free slot or hard-overwritten by the next NoteOn.
+    ///
+    /// The voice left in the main role is always inactive: an idle voice is
+    /// left as it is, and the forced case's old shadow (still sounding) is
+    /// wiped with `DrumVoice::resetForKitSwitch`. A finished fade wipes its
+    /// shadow too (applyFastRelease), so a Free slot never holds a rendering
+    /// voice (T2.6, MB-053).
+    ///
+    /// `linear` (T2.3, kit load): the shadow fades with a linear gain ramp
+    /// from 1 to 0 over kFastReleaseSecs and its body is NOT fast-damped.
+    /// The exponential ramp plus fastReleaseDamp drops the voice by ~16 % in
+    /// its first sample, a step of -16 dB at a crest; a kit load cuts every
+    /// sounding voice at once, at any phase, so its fade must stay under the
+    /// -30 dB step bound relative to the voices' level.
+    void beginFastRelease(int slot, bool force = false, bool linear = false) noexcept;
 
     /// Phase 3.2 hook — per-sample exponential decay applied to `scratch`
     /// with `releasingMeta_[slot].fastReleaseGain`. Returns the number of
@@ -300,44 +329,68 @@ private:
                                        float* scratch,
                                        int numSamples) noexcept;
 
-    /// Phase 3.3 hook — iterates active + releasing slots on note-on and
-    /// fast-releases any voice sharing the choke group of `newNote`. Phase
-    /// 3.1 stub is a no-op; Phase 3.3 fills in the body.
+    /// Iterates active + releasing slots on note-on and fast-releases any
+    /// voice sharing the choke group of `newNote` (group 0 = no choke).
     void processChokeGroups(std::uint8_t newNote) noexcept;
 
     /// Apply pad N's configuration to a voice slot at noteOn time.
     /// Called internally by noteOn() using the midiNote-to-pad mapping.
     void applyPadConfigToSlot(int slot, int padIndex) noexcept;
 
+    /// Fix plan T5.5 (MB-076): push one live field (isLivePadField) of pad
+    /// N's config, with its macro offsets, into every sounding main voice of
+    /// that pad. Fading (shadow) voices keep what they were struck with.
+    /// Audio thread: no allocation, no lock.
+    void forwardLiveField(int padIndex, int offset) noexcept;
+
+    /// T4.1: adds `n` samples of a voice's pre-pan output, starting at the
+    /// host-block position `start`, into the source buffer of the pad that
+    /// played `originatingNote` (the first contribution of the block zeroes
+    /// the buffer up to it).
+    void addToPadSource(std::uint8_t originatingNote, const float* x,
+                        int start, int n) noexcept;
+
     /// M-9: equal-power per-pad pan gains for a voice, looked up from the
     /// voice's originating note. `gainL`/`gainR` default to unity (center) for
-    /// notes outside the pad range. The law is referenced to unity-at-center so
-    /// a default (pan 0.5) pad reproduces the legacy mono-duplication mix
-    /// exactly (gainL == gainR == 1.0); hard-panned pads reach +3 dB on one
+    /// notes outside the pad range. The law (`equalPowerPanGains`) is
+    /// referenced to unity-at-center: a default (pan 0.5) pad gets exactly
+    /// gainL == gainR == 1.0 by a branch; hard-panned pads reach +3 dB on one
     /// side (constant power: gainL^2 + gainR^2 == 2).
     void panGainsForNote(std::uint8_t originatingNote,
                          float& gainL, float& gainR) const noexcept;
 
 
-    // ------------------------------------------------------------------
-    // Main voice storage (FR-110) -- always sized `kMaxVoices`; the active
-    // count is `maxPolyphony_`, controlled by `allocator_.setVoiceCount`.
-    // Heap-allocated via unique_ptr in the constructor so the 32 * 220 KiB
-    // DrumVoice footprint does not blow up the stack when VoicePool is an
-    // owning member of Processor. All pointer targets are fully constructed
-    // by the time `prepare()` runs; no audio-thread allocation occurs after
-    // construction (FR-116).
-    // ------------------------------------------------------------------
-    std::unique_ptr<std::array<DrumVoice, kMaxVoices>> voicesPtr_;
-    std::array<VoiceMeta, kMaxVoices>                  meta_{};
+    /// The voice in a slot's main (sounding) role.
+    [[nodiscard]] DrumVoice& mainVoice(int slot) noexcept;
+
+    /// The voice in a slot's shadow (fast-release) role.
+    [[nodiscard]] DrumVoice& shadowVoice(int slot) noexcept;
 
     // ------------------------------------------------------------------
-    // Shadow voice storage for the two-array fast-release crossfade. One
-    // fade-out in flight per slot at a time. See `voice_pool.h` comment at
-    // top for the fallback decision criteria.
+    // Voice storage (FR-110): 2 * kMaxVoices DrumVoices, 16 main + 16
+    // shadow. Heap-allocated via unique_ptr in the constructor so the
+    // 32 * ~270 KiB DrumVoice footprint does not blow up the stack when
+    // VoicePool is an owning member of Processor. All voices are fully
+    // constructed by the time `prepare()` runs; no audio-thread allocation
+    // occurs after construction (FR-116).
+    //
+    // A slot's two roles are reached through `mainIndex_` / `shadowIndex_`.
+    // `beginFastRelease` exchanges the two indices of a slot (audit MB-005)
+    // instead of moving two whole DrumVoice objects, so a voice never
+    // changes address. Each slot's pair stays {slot, slot + kMaxVoices}.
+    // The active count is `maxPolyphony_`, controlled by
+    // `allocator_.setVoiceCount`.
     // ------------------------------------------------------------------
-    std::unique_ptr<std::array<DrumVoice, kMaxVoices>> releasingVoicesPtr_;
-    std::array<VoiceMeta, kMaxVoices>                  releasingMeta_{};
+    static constexpr std::size_t kVoiceStorageCount =
+        2 * static_cast<std::size_t>(kMaxVoices);
+    std::unique_ptr<std::array<DrumVoice, kVoiceStorageCount>> voiceStoragePtr_;
+    std::array<std::uint8_t, kMaxVoices>                   mainIndex_{};
+    std::array<std::uint8_t, kMaxVoices>                   shadowIndex_{};
+    std::array<VoiceMeta, kMaxVoices>                      meta_{};
+
+    // Shadow metadata for the fast-release crossfade. One fade-out in
+    // flight per slot at a time.
+    std::array<VoiceMeta, kMaxVoices>                      releasingMeta_{};
 
     // ------------------------------------------------------------------
     // Allocator + choke table
@@ -346,16 +399,20 @@ private:
     ChokeGroupTable            chokeGroups_{}; // FR-130
 
     // ------------------------------------------------------------------
-    // Scratch buffers -- FR-117 / Clarification Q4. Mono, because DrumVoice
-    // is mono. The right-channel scratch is reserved for a future stereo
-    // DrumVoice (Phase 4+).
+    // Scratch buffer -- FR-117 / Clarification Q4. One mono buffer, because
+    // DrumVoice is mono.
     // ------------------------------------------------------------------
     std::unique_ptr<float[]> scratchL_{};
-    std::unique_ptr<float[]> scratchR_{};
+    // T4.1: per-pad pre-pan voice sums (kNumPads x maxBlockSize_), the
+    // coupling receivers' sources (T2.27, MB-066: pre-pan).
+    std::unique_ptr<float[]> sources_{};
+    std::array<float*, kNumPads> sourcePtrs_{};
+    std::uint32_t activeSourceMask_ = 0;
 
     int    maxBlockSize_   = 0;
     double sampleRate_     = 44100.0;
-    float  fastReleaseK_   = 0.0f;  // exp(-1 / (tau * sampleRate))
+    float  fastReleaseK_   = 0.0f;  // exp(-kFastReleaseLnFloor / (kFastReleaseSecs * sampleRate))
+    float  linearFadeStep_ = 0.0f;  // T2.3: 1 / (kFastReleaseSecs * sampleRate)
 
     int                  maxPolyphony_  = 8;                           // FR-111
     VoiceStealingPolicy  stealingPolicy_= VoiceStealingPolicy::Oldest; // FR-120
@@ -367,10 +424,12 @@ private:
     // ------------------------------------------------------------------
     std::array<PadConfig, kNumPads> padConfigs_{};
 
-    // ------------------------------------------------------------------
-    // Phase 5: Coupling engine (owned by Processor, non-owning pointer).
-    // ------------------------------------------------------------------
-    Krate::DSP::SympatheticResonance* couplingEngine_ = nullptr;
+    // T2.23 (MB-025): hits per pad since prepare(); with the pad index it
+    // seeds every noise source of the hit (hitNoiseSeed, dsp/hit_seed.h).
+    std::array<std::uint32_t, kNumPads> padHitCount_{};
+
+    // T1.6: per-pad strike-norm gains (probe voices live on the heap).
+    StrikeNormTable strikeNorm_;
 };
 
 // ------------------------------------------------------------------
@@ -384,8 +443,11 @@ private:
 //       + sizeof(Krate::DSP::VoiceAllocator)
 //       + sizeof(ChokeGroupTable)
 //       + 1 KiB slack for bookkeeping scalars and unique_ptr header fields.
-// Note that the two `unique_ptr<std::array<DrumVoice, 16>>` heap blocks are
-// intentionally included in the 32-slot budget (16 main + 16 shadow = 32).
+// `sizeof(VoicePool)` holds only the `unique_ptr`s to the DrumVoice storage
+// (voiceStoragePtr_, 16 main + 16 shadow) and the other heap blocks, so the
+// 32 * sizeof(DrumVoice) term never constrains anything: the assert bounds
+// the inline members (VoiceMeta arrays, allocator, choke table, padConfigs_)
+// and cannot catch a heap-owning member.
 // ------------------------------------------------------------------
 constexpr std::size_t kVoicePoolSizeLimit =
     32 * sizeof(DrumVoice) + 32 * sizeof(VoiceMeta)

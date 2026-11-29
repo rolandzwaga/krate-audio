@@ -10,7 +10,8 @@
 //   [int32 stealPolicy]
 //   For each of 32 pads:
 //     [int32 exciterType][int32 bodyModel]
-//     [57 x float64 sound, with choke/bus mirrored at indices 28/29]
+//     [kSoundSlotCount x float64 sound (dsp/sound_slots.h), with choke/bus
+//      mirrored at kSlotChokeGroup / kSlotOutputBus]
 //     [uint8 chokeGroup][uint8 outputBus]
 //   [int32 selectedPadIndex]
 //   [4 x float64: globalCoupling, snareBuzz, tomResonance, couplingDelayMs]
@@ -24,8 +25,10 @@
 // ==============================================================================
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -33,131 +36,28 @@
 #include <string>
 #include <vector>
 
+#include "dsp/bodies/body_damping_encoding.h"
+#include "dsp/macro_offsets.h"
+#include "dsp/sound_slots.h"
+#include "membrum_preset_generator_pad.h"
+
+using namespace MembrumPresetGen;
+
 // ==============================================================================
 // Constants matching plugins/membrum/src/state/state_codec.h
 // ==============================================================================
 
 constexpr int kNumPads           = 32;
-constexpr int kVersion           = 5;  // wire-coupling: 59-slot sound array (added wireCoupling)
-constexpr int kSoundSlotsPerPad  = 59;
+constexpr int kVersion           = 7;  // T1.22: version 6, 59-slot sound array; sound fields are base values the macros offset.
+                                       // T1.23: body damping b1 / b3 relative to the derived law (same version 6)
+                                       // T4.7: slot 59 Kettle appended (same version 6, 60 slots)
+                                       // T4.36: version 7, slot 60 Body Trim appended (61 slots)
+                                       // T4.11: slot 61 Noise Cloud appended (same version 7, 62 slots)
+                                       // T4.20: slot 62 Head Coupling appended (same version 7, 63 slots)
+                                       // T6.1: slots named by dsp/sound_slots.h (Membrum::kSoundSlotCount)
 
 // kProcessorUID(0x4D656D62, 0x72756D50, 0x726F6331, 0x00000136)
 const char kClassIdAscii[33] = "4D656D6272756D50726F633100000136";
-
-enum ExciterType : int {
-    Impulse    = 0,
-    Mallet     = 1,
-    NoiseBurst = 2,
-    Friction   = 3,
-    FMImpulse  = 4,
-    Feedback   = 5,
-    Clap       = 6,  // multi-burst hand-clap flam (HAND-CLAP-PLAN)
-};
-
-enum BodyModelType : int {
-    Membrane  = 0,
-    Plate     = 1,
-    Shell     = 2,
-    String    = 3,
-    Bell      = 4,
-    NoiseBody = 5,
-};
-
-// Filter type normalised values used by a few kits.
-namespace FilterType {
-    constexpr double LP = 0.0;
-    constexpr double HP = 0.5;
-    constexpr double BP = 1.0;
-}
-
-// ==============================================================================
-// Pad data -- mirrors the JS object shape one-for-one. Each field maps to a
-// fixed slot in PadSnapshot::sound (see state_codec.h for the index map).
-// ==============================================================================
-
-struct Pad {
-    int    exciterType = ExciterType::Impulse;
-    int    bodyModel   = BodyModelType::Membrane;
-
-    // Phase 1 core
-    double material = 0.5, size = 0.5, decay = 0.3, strikePosition = 0.3, level = 0.8;
-    // Phase 2 tone shaper
-    double tsFilterType = 0.0, tsFilterCutoff = 1.0, tsFilterResonance = 0.0;
-    double tsFilterEnvAmount = 0.5, tsDriveAmount = 0.0, tsFoldAmount = 0.0;
-    double tsPitchEnvStart = 0.0, tsPitchEnvEnd = 0.0, tsPitchEnvTime = 0.0;
-    // Phase 10: tsPitchEnvCurve is now a continuous segment-1 curve amount.
-    // Norm 0.5 -> curveAmount 0 (linear); 0.15 -> curveAmount -0.7 (matches the
-    // old StringList "Exp" / EnvCurve::Logarithmic decay shape); 0.5 -> linear
-    // (matches old "Lin"). Defaults to 0.15 to preserve the historical
-    // exponential drop shape -- per-preset overrides explicit-set as needed.
-    double tsPitchEnvCurve = 0.15;
-    double tsFilterEnvAttack = 0.0, tsFilterEnvDecay = 0.1;
-    double tsFilterEnvSustain = 0.0, tsFilterEnvRelease = 0.1;
-    // Unnatural zone
-    double modeStretch = 0.333333, decaySkew = 0.5;
-    double modeInjectAmount = 0.0, nonlinearCoupling = 0.0;
-    // Material morph
-    double morphEnabled = 0.0, morphStart = 1.0, morphEnd = 0.0;
-    double morphDuration = 0.095477, morphCurve = 0.0;
-    // Routing (uint8 below is authoritative; doubles mirrored on wire).
-    int    chokeGroup = 0, outputBus = 0;
-    // Exciter secondary
-    double fmRatio = 0.5, feedbackAmount = 0.0;
-    double noiseBurstDuration = 0.5, frictionPressure = 0.0;
-    // Phase 5 per-pad coupling participation
-    double couplingAmount = 0.5;
-    // Phase 6 macros (neutral)
-    double macroTightness = 0.5, macroBrightness = 0.5, macroBodySize = 0.5;
-    double macroPunch = 0.5, macroComplexity = 0.5;
-
-    // Phase 7 noise layer (always-on filtered noise running parallel to the
-    // modal body; great for snare/hat realism, can be muted by mix=0).
-    double noiseLayerMix       = 0.35;
-    double noiseLayerCutoff    = 0.5;
-    double noiseLayerResonance = 0.2;
-    double noiseLayerDecay     = 0.3;
-    double noiseLayerColor     = 0.5;
-    // Snare-body fix: per-pad wire-buzz gain multiplier (default 1.0 = the
-    // -18 dBFS accent ceiling). Snares push this up so the wire reaches
-    // near-body level. Serialized at sound[57].
-    double noiseLayerGain      = 1.0;
-    // Wire coupling: buzz-follows-body depth (0 = independent buzz, legacy).
-    // Serialized at sound[58].
-    double wireCoupling        = 0.0;
-    // Phase 7 attack click transient (raised-cosine filtered-noise burst).
-    double clickLayerMix        = 0.5;
-    double clickLayerContactMs  = 0.3;
-    double clickLayerBrightness = 0.6;
-    // Phase 8A per-mode damping. The PadConfig sentinel (-1.0 = "let mapper
-    // derive") cannot survive the controller's normalised parameter system,
-    // so write explicit mid-range defaults. b1=0.40 -> ~0.35 s decay floor;
-    // b3=0.40 -> moderate woody high-mode damping.
-    double bodyDampingB1 = 0.40;
-    double bodyDampingB3 = 0.40;
-    // Phase 8C air-loading + modeScatter. 0.6 is the realistic membrane
-    // default (Rossing 1982); modeScatter=0 keeps pure ratios.
-    double airLoading  = 0.6;
-    double modeScatter = 0.0;
-    // Phase 8D head/shell coupling (off by default).
-    double couplingStrength  = 0.0;
-    double secondaryEnabled  = 0.0;
-    double secondarySize     = 0.5;
-    double secondaryMaterial = 0.4;
-    // Phase 8E nonlinear tension modulation depth.
-    double tensionModAmt = 0.0;
-    // Phase 8F per-pad enable toggle (1.0 = on).
-    double enabled = 1.0;
-
-    // Phase 10: three-point pitch envelope extension. Defaults: knee OFF,
-    // mid pitch at the midpoint of the 20..2000 Hz log scale (norm 0.5),
-    // mid fraction 0.5, segment-2 curve linear (norm 0.5 -> curveAmount 0).
-    double tsPitchEnvKneeEnabled = 0.0;
-    double tsPitchEnvMidPitch    = 0.5;
-    double tsPitchEnvMidFraction = 0.5;
-    double tsPitchEnvCurve2      = 0.5;
-    // M-9: per-pad pan. 0.5 = center (equal-power, unity to both channels).
-    double pan = 0.5;
-};
 
 struct OverrideEntry {
     std::uint8_t src;
@@ -217,6 +117,182 @@ std::vector<Pad> defaultPads() {
     return std::vector<Pad>(kNumPads);
 }
 
+// Fix plan T1.22 (MB-084): a pad's macros are offsets on its stored base
+// fields (plugins/membrum/src/dsp/macro_offsets.h). A kit below is written as
+// the fields each pad plays plus its macro positions; replace the fields with
+// the base values that play them at those positions (storeBaseFields below).
+
+// The macro targets and macros of `p`, as the pad plays them today.
+Membrum::PadConfig playedConfig(const Pad& p) {
+    Membrum::PadConfig played;
+    played.material           = static_cast<float>(p.material);
+    played.size               = static_cast<float>(p.size);
+    played.decay              = static_cast<float>(p.decay);
+    played.tsFilterCutoff     = static_cast<float>(p.tsFilterCutoff);
+    played.tsPitchEnvStart    = static_cast<float>(p.tsPitchEnvStart);
+    played.tsPitchEnvTime     = static_cast<float>(p.tsPitchEnvTime);
+    played.modeStretch        = static_cast<float>(p.modeStretch);
+    played.decaySkew          = static_cast<float>(p.decaySkew);
+    played.modeInjectAmount   = static_cast<float>(p.modeInjectAmount);
+    played.nonlinearCoupling  = static_cast<float>(p.nonlinearCoupling);
+    played.noiseBurstDuration = static_cast<float>(p.noiseBurstDuration);
+    played.couplingAmount     = static_cast<float>(p.couplingAmount);
+    played.macroTightness     = static_cast<float>(p.macroTightness);
+    played.macroBrightness    = static_cast<float>(p.macroBrightness);
+    played.macroBodySize      = static_cast<float>(p.macroBodySize);
+    played.macroPunch         = static_cast<float>(p.macroPunch);
+    played.macroComplexity    = static_cast<float>(p.macroComplexity);
+    return played;
+}
+
+// Macro resets per macro (Tightness, Brightness, Body Size, Punch, Complexity).
+struct MacroResets {
+    int tightness = 0, brightness = 0, bodySize = 0, punch = 0, complexity = 0;
+    [[nodiscard]] int total() const {
+        return tightness + brightness + bodySize + punch + complexity;
+    }
+};
+
+// Fix plan T1.22, user ruling 2026-11-24 (option A): a field the kit writes
+// that no base in [0, 1] reproduces at the pad's macro positions (for example
+// modeInjectAmount 0 under Brightness or Complexity above 0.5) has its driving
+// macro(s) set back to 0.5. Those macro positions never reached the sound
+// (MB-084), so the kit plays exactly what it played; every other macro keeps
+// its position. Repeats until every field is reproducible.
+MacroResets resetUnreproducibleMacros(Pad& p) {
+    MacroResets resets;
+    for (;;) {
+        const Membrum::PadConfig played = playedConfig(p);
+        const auto d = Membrum::MacroOffsetsDetail::fieldDeltas(
+            played, played.tsPitchEnvTime > 0.0f);
+        // Mirrors baseFromEffective: the base of `field` is field - delta.
+        const auto outside = [](float field, float delta) {
+            if (delta == 0.0f)
+                return false;
+            const float raw = field - delta;
+            return raw < 0.0f || raw > 1.0f;
+        };
+        const bool timeOutside = d.tsPitchEnvTimeMul != 1.0f &&
+                                 played.tsPitchEnvTime / d.tsPitchEnvTimeMul > 1.0f;
+
+        // Field -> the macros that drive it (dsp/macro_offsets.h fieldDeltas).
+        const bool tight = outside(played.material, d.material) ||
+                           outside(played.decay, d.decay) ||
+                           outside(played.decaySkew, d.decaySkew);
+        const bool bright = outside(played.tsFilterCutoff, d.tsFilterCutoff) ||
+                            outside(played.modeInjectAmount, d.modeInjectAmount);
+        const bool body = outside(played.size, d.size) ||
+                          outside(played.modeStretch, d.modeStretch) ||
+                          outside(played.decay, d.decay);
+        const bool punch = outside(played.tsPitchEnvStart, d.tsPitchEnvStart) ||
+                           outside(played.noiseBurstDuration, d.noiseBurstDuration) ||
+                           timeOutside;
+        const bool complexity = outside(played.couplingAmount, d.couplingAmount) ||
+                                outside(played.nonlinearCoupling, d.nonlinearCoupling) ||
+                                outside(played.modeInjectAmount, d.modeInjectAmount);
+
+        bool changed = false;
+        const auto reset = [&changed](bool hit, double& macro, int& count) {
+            if (hit && macro != 0.5) {
+                macro = 0.5;
+                ++count;
+                changed = true;
+            }
+        };
+        reset(tight, p.macroTightness, resets.tightness);
+        reset(bright, p.macroBrightness, resets.brightness);
+        reset(body, p.macroBodySize, resets.bodySize);
+        reset(punch, p.macroPunch, resets.punch);
+        reset(complexity, p.macroComplexity, resets.complexity);
+        if (!changed)
+            return resets;
+    }
+}
+
+// Fix plan T1.23: the authored (absolute) body damping of `p`, re-encoded as
+// the stored values relative to the law the pad's body derives from the fields
+// it plays (its authored fields: the macro positions that remain reproduce
+// them). Call before storeBaseFields. Returns true when the authored law falls
+// outside the encoding's range (the nearest end is stored).
+bool encodeBodyDamping(Pad& p) {
+    Membrum::PadConfig played;
+    played.bodyModel      = static_cast<Membrum::BodyModelType>(p.bodyModel);
+    played.material       = static_cast<float>(p.material);
+    played.size           = static_cast<float>(p.size);
+    played.decay          = static_cast<float>(p.decay);
+    played.strikePosition = static_cast<float>(p.strikePosition);
+    played.level          = static_cast<float>(p.level);
+    played.modeStretch    = static_cast<float>(p.modeStretch);
+    played.decaySkew      = static_cast<float>(p.decaySkew);
+    played.airLoading     = static_cast<float>(p.airLoading);
+    played.modeScatter    = static_cast<float>(p.modeScatter);
+    played.morphEnabled   = static_cast<float>(p.morphEnabled);
+    played.morphStart     = static_cast<float>(p.morphStart);
+    played.morphCurve     = static_cast<float>(p.morphCurve);
+    // Fix plan T5.14: an authored value past the legacy form's ends (b1 above
+    // 50 s^-1 or b3 above 1 ms, only through kKitRestores) is encoded as the
+    // absolute law it names; inside [0, 1] this is encodeLegacyBodyDamping's
+    // own conversion, so every other pad stores the same bytes.
+    const bool pastLegacy = p.bodyDampingB1 > 1.0 || p.bodyDampingB3 > 1.0;
+    const auto norms = pastLegacy
+        ? Membrum::Bodies::encodeBodyDampingFromAbsolute(
+              Membrum::Bodies::bodyParamsFromPad(played), played.bodyModel,
+              0.2f + static_cast<float>(p.bodyDampingB1) * 49.8f,
+              static_cast<float>(p.bodyDampingB3) * 1.0e-3f)
+        : Membrum::Bodies::encodeLegacyBodyDamping(played, p.bodyDampingB1, p.bodyDampingB3);
+    p.bodyDampingB1 = static_cast<double>(norms.b1);
+    p.bodyDampingB3 = static_cast<double>(norms.b3);
+    return norms.clipped;
+}
+
+// Replaces the fields of `p` with the base values that play them at its macro
+// positions. Returns the number of fields whose base fell outside [0, 1]
+// (those cannot be reproduced; zero after resetUnreproducibleMacros).
+int storeBaseFields(Pad& p) {
+    const Membrum::PadConfig played = playedConfig(p);
+
+    int clamped = 0;
+    const Membrum::PadConfig base = Membrum::baseFromEffective(played, &clamped);
+    if (clamped > 0) {
+        // Name each field the base cannot reproduce at this macro position.
+        const Membrum::PadConfig plays = Membrum::applyMacroOffsets(base);
+        const auto report = [](const char* name, float want, float got) {
+            if (std::abs(want - got) > 1e-6f)
+                std::cout << "    " << name << ": written " << want << ", plays " << got << "\n";
+        };
+        report("material",           played.material,           plays.material);
+        report("size",               played.size,               plays.size);
+        report("decay",              played.decay,              plays.decay);
+        report("tsFilterCutoff",     played.tsFilterCutoff,     plays.tsFilterCutoff);
+        report("tsPitchEnvStart",    played.tsPitchEnvStart,    plays.tsPitchEnvStart);
+        report("tsPitchEnvTime",     played.tsPitchEnvTime,     plays.tsPitchEnvTime);
+        report("modeStretch",        played.modeStretch,        plays.modeStretch);
+        report("decaySkew",          played.decaySkew,          plays.decaySkew);
+        report("modeInjectAmount",   played.modeInjectAmount,   plays.modeInjectAmount);
+        report("nonlinearCoupling",  played.nonlinearCoupling,  plays.nonlinearCoupling);
+        report("noiseBurstDuration", played.noiseBurstDuration, plays.noiseBurstDuration);
+        report("couplingAmount",     played.couplingAmount,     plays.couplingAmount);
+    }
+    // A field the macros do not move keeps its authored double.
+    const auto storeBase = [](double& field, float playedValue, float baseValue) {
+        if (baseValue != playedValue)
+            field = static_cast<double>(baseValue);
+    };
+    storeBase(p.material,           played.material,           base.material);
+    storeBase(p.size,               played.size,               base.size);
+    storeBase(p.decay,              played.decay,              base.decay);
+    storeBase(p.tsFilterCutoff,     played.tsFilterCutoff,     base.tsFilterCutoff);
+    storeBase(p.tsPitchEnvStart,    played.tsPitchEnvStart,    base.tsPitchEnvStart);
+    storeBase(p.tsPitchEnvTime,     played.tsPitchEnvTime,     base.tsPitchEnvTime);
+    storeBase(p.modeStretch,        played.modeStretch,        base.modeStretch);
+    storeBase(p.decaySkew,          played.decaySkew,          base.decaySkew);
+    storeBase(p.modeInjectAmount,   played.modeInjectAmount,   base.modeInjectAmount);
+    storeBase(p.nonlinearCoupling,  played.nonlinearCoupling,  base.nonlinearCoupling);
+    storeBase(p.noiseBurstDuration, played.noiseBurstDuration, base.noiseBurstDuration);
+    storeBase(p.couplingAmount,     played.couplingAmount,     base.couplingAmount);
+    return clamped;
+}
+
 // ==============================================================================
 // Binary blob writer
 // ==============================================================================
@@ -244,53 +320,100 @@ void writePadToBuffer(std::vector<std::uint8_t>& buf, const Pad& p) {
     writeI32(buf, p.exciterType);
     writeI32(buf, p.bodyModel);
 
-    // 57 x float64 -- layout matches PadSnapshot::sound.
-    const double sound[kSoundSlotsPerPad] = {
-        // [0..27] Phase 1-6 contiguous block.
-        p.material, p.size, p.decay, p.strikePosition, p.level,
-        p.tsFilterType, p.tsFilterCutoff, p.tsFilterResonance,
-        p.tsFilterEnvAmount, p.tsDriveAmount, p.tsFoldAmount,
-        p.tsPitchEnvStart, p.tsPitchEnvEnd, p.tsPitchEnvTime,
-        p.tsPitchEnvCurve,
-        p.tsFilterEnvAttack, p.tsFilterEnvDecay,
-        p.tsFilterEnvSustain, p.tsFilterEnvRelease,
-        p.modeStretch, p.decaySkew, p.modeInjectAmount,
-        p.nonlinearCoupling,
-        p.morphEnabled, p.morphStart, p.morphEnd,
-        p.morphDuration, p.morphCurve,
-        // [28..29] choke/bus float64 mirrors.
-        static_cast<double>(p.chokeGroup), static_cast<double>(p.outputBus),
-        // [30..33] exciter secondary block.
-        p.fmRatio, p.feedbackAmount,
-        p.noiseBurstDuration, p.frictionPressure,
-        // [34..38] Phase 7 noise layer.
-        p.noiseLayerMix, p.noiseLayerCutoff,
-        p.noiseLayerResonance, p.noiseLayerDecay, p.noiseLayerColor,
-        // [39..41] Phase 7 click layer.
-        p.clickLayerMix, p.clickLayerContactMs, p.clickLayerBrightness,
-        // [42..43] Phase 8A body damping.
-        p.bodyDampingB1, p.bodyDampingB3,
-        // [44..45] Phase 8C air-loading + scatter.
-        p.airLoading, p.modeScatter,
-        // [46..49] Phase 8D head/shell coupling.
-        p.couplingStrength, p.secondaryEnabled,
-        p.secondarySize, p.secondaryMaterial,
-        // [50] Phase 8E tension modulation.
-        p.tensionModAmt,
-        // [51] Phase 8F per-pad enable.
-        p.enabled,
-        // [52..55] Phase 10 three-point pitch envelope extension.
-        p.tsPitchEnvKneeEnabled,
-        p.tsPitchEnvMidPitch,
-        p.tsPitchEnvMidFraction,
-        p.tsPitchEnvCurve2,
-        // [56] M-9 per-pad pan.
-        p.pan,
-        // [57] snare-body fix: per-pad noise-layer gain.
-        p.noiseLayerGain,
-        // [58] wire coupling: buzz-follows-body depth.
-        p.wireCoupling,
+    // kSoundSlotCount x float64 -- layout matches PadSnapshot::sound, each
+    // value written by its named slot (dsp/sound_slots.h, fix plan T6.1). A
+    // slot written twice or never stops the generator.
+    std::array<double, Membrum::kSoundSlotCount> sound{};
+    std::array<bool, Membrum::kSoundSlotCount> written{};
+    const auto put = [&sound, &written](Membrum::SoundSlot slot, double value) {
+        if (written[slot]) {
+            std::cerr << "membrum_preset_generator: sound slot " << static_cast<int>(slot)
+                      << " written twice\n";
+            std::exit(1);
+        }
+        written[slot] = true;
+        sound[slot] = value;
     };
+    // Phase 1-6.
+    put(Membrum::kSlotMaterial,              p.material);
+    put(Membrum::kSlotSize,                  p.size);
+    put(Membrum::kSlotDecay,                 p.decay);
+    put(Membrum::kSlotStrikePosition,        p.strikePosition);
+    put(Membrum::kSlotLevel,                 p.level);
+    put(Membrum::kSlotTSFilterType,          p.tsFilterType);
+    put(Membrum::kSlotTSFilterCutoff,        p.tsFilterCutoff);
+    put(Membrum::kSlotTSFilterResonance,     p.tsFilterResonance);
+    put(Membrum::kSlotTSFilterEnvAmount,     p.tsFilterEnvAmount);
+    put(Membrum::kSlotTSDriveAmount,         p.tsDriveAmount);
+    put(Membrum::kSlotTSFoldAmount,          p.tsFoldAmount);
+    put(Membrum::kSlotTSPitchEnvStart,       p.tsPitchEnvStart);
+    put(Membrum::kSlotTSPitchEnvEnd,         p.tsPitchEnvEnd);
+    put(Membrum::kSlotTSPitchEnvTime,        p.tsPitchEnvTime);
+    put(Membrum::kSlotTSPitchEnvCurve,       p.tsPitchEnvCurve);
+    put(Membrum::kSlotTSFilterEnvAttack,     p.tsFilterEnvAttack);
+    put(Membrum::kSlotTSFilterEnvDecay,      p.tsFilterEnvDecay);
+    put(Membrum::kSlotTSFilterEnvSustain,    p.tsFilterEnvSustain);
+    put(Membrum::kSlotTSFilterEnvRelease,    p.tsFilterEnvRelease);
+    put(Membrum::kSlotModeStretch,           p.modeStretch);
+    put(Membrum::kSlotDecaySkew,             p.decaySkew);
+    put(Membrum::kSlotModeInjectAmount,      p.modeInjectAmount);
+    put(Membrum::kSlotNonlinearCoupling,     p.nonlinearCoupling);
+    put(Membrum::kSlotMorphEnabled,          p.morphEnabled);
+    put(Membrum::kSlotMorphStart,            p.morphStart);
+    put(Membrum::kSlotMorphEnd,              p.morphEnd);
+    put(Membrum::kSlotMorphDuration,         p.morphDuration);
+    put(Membrum::kSlotMorphCurve,            p.morphCurve);
+    // Choke / bus float64 mirrors (the uint8 fields below are authoritative).
+    put(Membrum::kSlotChokeGroup,            static_cast<double>(p.chokeGroup));
+    put(Membrum::kSlotOutputBus,             static_cast<double>(p.outputBus));
+    // Exciter secondary block.
+    put(Membrum::kSlotFMRatio,               p.fmRatio);
+    put(Membrum::kSlotFeedbackAmount,        p.feedbackAmount);
+    put(Membrum::kSlotNoiseBurstDuration,    p.noiseBurstDuration);
+    put(Membrum::kSlotFrictionPressure,      p.frictionPressure);
+    // Phase 7 noise layer and click layer.
+    put(Membrum::kSlotNoiseLayerMix,         p.noiseLayerMix);
+    put(Membrum::kSlotNoiseLayerCutoff,      p.noiseLayerCutoff);
+    put(Membrum::kSlotNoiseLayerResonance,   p.noiseLayerResonance);
+    put(Membrum::kSlotNoiseLayerDecay,       p.noiseLayerDecay);
+    put(Membrum::kSlotNoiseLayerColor,       p.noiseLayerColor);
+    put(Membrum::kSlotClickLayerMix,         p.clickLayerMix);
+    put(Membrum::kSlotClickLayerContactMs,   p.clickLayerContactMs);
+    put(Membrum::kSlotClickLayerBrightness,  p.clickLayerBrightness);
+    // Phase 8A body damping, 8C air-loading + scatter, 8D head/shell coupling,
+    // 8E tension modulation, 8F per-pad enable.
+    put(Membrum::kSlotBodyDampingB1,         p.bodyDampingB1);
+    put(Membrum::kSlotBodyDampingB3,         p.bodyDampingB3);
+    put(Membrum::kSlotAirLoading,            p.airLoading);
+    put(Membrum::kSlotModeScatter,           p.modeScatter);
+    put(Membrum::kSlotCouplingStrength,      p.couplingStrength);
+    put(Membrum::kSlotSecondaryEnabled,      p.secondaryEnabled);
+    put(Membrum::kSlotSecondarySize,         p.secondarySize);
+    put(Membrum::kSlotSecondaryMaterial,     p.secondaryMaterial);
+    put(Membrum::kSlotTensionModAmt,         p.tensionModAmt);
+    put(Membrum::kSlotEnabled,               p.enabled);
+    // Phase 10 three-point pitch envelope extension.
+    put(Membrum::kSlotTSPitchEnvKneeEnabled, p.tsPitchEnvKneeEnabled);
+    put(Membrum::kSlotTSPitchEnvMidPitch,    p.tsPitchEnvMidPitch);
+    put(Membrum::kSlotTSPitchEnvMidFraction, p.tsPitchEnvMidFraction);
+    put(Membrum::kSlotTSPitchEnvCurve2,      p.tsPitchEnvCurve2);
+    // M-9 pan, snare-body noise-layer gain, wire coupling.
+    put(Membrum::kSlotPan,                   p.pan);
+    put(Membrum::kSlotNoiseLayerGain,        p.noiseLayerGain);
+    put(Membrum::kSlotWireCoupling,          p.wireCoupling);
+    // Fix plan T4.7 Kettle, T4.36 Body Trim (norm of -30..+30 dB), T4.11
+    // Noise Cloud, T4.20 Head Coupling.
+    put(Membrum::kSlotKettle,                p.kettle);
+    put(Membrum::kSlotBodyTrim,
+        static_cast<double>(Membrum::bodyTrimNormFromDb(static_cast<float>(p.bodyTrimDb))));
+    put(Membrum::kSlotNoiseCloud,            p.noiseCloud);
+    put(Membrum::kSlotHeadCoupling,          p.headCoupling);
+    for (std::size_t i = 0; i < written.size(); ++i) {
+        if (!written[i]) {
+            std::cerr << "membrum_preset_generator: sound slot " << i << " never written\n";
+            std::exit(1);
+        }
+    }
     for (double v : sound)
         writeF64(buf, v);
 
@@ -432,6 +555,547 @@ Kit ghostBonesKit();
 // Main
 // ==============================================================================
 
+// Fix plan T4.11 (MB-213, user ruling 2026-11-25 (C)): the NoiseBody pads that
+// take the Dense mode cloud (f0 = 250 x 0.1^size): the hats, rides and crashes
+// (splash, china, ride bell, suspended cymbal and swell included). Every other
+// NoiseBody pad (claps, tambourines, shakers, cabasas, maracas, guiros, the
+// Friction chaos pads) keeps Sparse (the 1500 Hz law), as does every kit not
+// listed. main() refuses an entry that is not a NoiseBody pad.
+struct DenseNoiseCloudPads {
+    const char*      kit;
+    std::vector<int> pads;
+};
+const std::vector<DenseNoiseCloudPads> kDenseNoiseCloudPads = {
+    {"Acoustic Studio Kit", {6, 8, 10, 13, 19, 21}},  // hats, crash 1, splash, crash 2
+    {"Jazz Brushes",        {6, 8, 10, 15, 17, 18}},  // hats, crash (ride slot), splash, swell
+    {"Rock Big Room",       {6, 8, 10, 13, 16, 17}},  // hats, crash 1, china, splash
+    {"Vintage Wood",        {6, 8, 10, 13, 16}},      // hats, crash 1, crash 2
+    {"Orchestral",          {6, 8, 10, 19}},          // suspended cymbals (struck, pedal, roll, splash)
+    {"808 Electronic Kit",  {6, 8, 10, 13, 15, 21}},  // hats, crash 1, ride, crash 2
+    {"909 Drum Machine",    {6, 8, 10, 13}},          // hats, crash
+    {"LinnDrum CR-78",      {6, 8, 10, 13}},          // hats, crash
+    {"Trap Modern",         {6, 10, 13, 15}},         // closed / open hat, crash 1, crash 2
+};
+
+// Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): one pad alone must
+// leave the main bus's -1 dBTP limiter idle. After the engine's shell cap, these
+// pads still read above -1.5 dBTP (worst 4x true peak of hits 0-31 at velocity
+// 127, pan applied, "No <category> factory pad reaches the bus limiter on a
+// velocity-127 hit"), so their Level comes down by the dB given, to about
+// -1.6 dBTP. Level is a linear gain after the tone shaper, so it moves the
+// pad's level, not its timbre. main() refuses an entry on a disabled pad.
+struct LimiterHeadroomTrim {
+    const char* kit;
+    int         pad;
+    double      levelDb;
+};
+const std::vector<LimiterHeadroomTrim> kLimiterHeadroomTrims = {
+    {"Acoustic Studio Kit", 2, -1.2},   {"Acoustic Studio Kit", 5, -3.1},
+    {"Acoustic Studio Kit", 7, -1.3},   {"Acoustic Studio Kit", 15, -0.7},
+    {"Acoustic Studio Kit", 17, -0.6},  {"Jazz Brushes", 5, -1.4},
+    {"Jazz Brushes", 17, -1.1},         {"Rock Big Room", 5, -2.9},
+    {"Rock Big Room", 7, -2.3},         {"Rock Big Room", 9, -0.9},
+    {"Rock Big Room", 17, -0.5},        {"Rock Big Room", 20, -0.8},
+    {"Vintage Wood", 5, -1.1},          {"Vintage Wood", 15, -0.7},
+    {"Orchestral", 1, -0.6},            {"Orchestral", 2, -3.0},
+    {"Orchestral", 15, -0.7},           {"909 Drum Machine", 8, -0.4},
+    {"909 Drum Machine", 10, -0.7},     {"LinnDrum CR-78", 0, -1.2},
+    {"Hand Drums", 12, -1.2},           {"Latin Perc", 5, -0.2},
+    {"Latin Perc", 19, -0.7},           {"Tabla", 21, -1.2},
+    {"World Metal", 28, -1.7},          {"Cajon and Frames", 8, -0.5},
+    {"Experimental FX Kit", 6, -1.5},   {"Experimental FX Kit", 8, -0.9},
+    {"Experimental FX Kit", 10, -2.5},  {"Glass Bell Garden", 27, -1.0},
+    {"Glass Bell Garden", 28, -0.5},    {"Glass Bell Garden", 30, -1.1},
+    {"Glass Bell Garden", 31, -2.4},    {"Ghost Bones", 15, -0.2},
+    // Fix plan T4.5 (MB-031): with Mode Stretch 1.0 neutral these pads rose
+    // above -1.5 dBTP (Orchestral 37 -1.63 -> -0.69, Rock Big Room 52 -1.90 ->
+    // -0.50, Latin Perc 56 -2.04 -> +0.59, Experimental FX 44 -1.68 -> -1.28,
+    // Glass Bell Garden 67 -1.67 -> -1.15); the same rule brings them back to
+    // about -1.6 dBTP. An entry for a pad already listed above stacks on it.
+    {"Orchestral", 1, -0.9},            {"Rock Big Room", 16, -1.1},
+    {"Latin Perc", 20, -2.2},           {"Experimental FX Kit", 8, -0.3},
+    {"Glass Bell Garden", 31, -0.5},
+};
+
+// Fix plan T5.14 (user rulings at the phase-5 kit review, 2026-11-25): the
+// engine fixes of phases 1-5 moved most factory pads (mostly 7-22 dB quieter:
+// their old level came from the in-loop soft clip and the Friction / String /
+// Feedback gain defects the fixes removed; Feedback 2-5x darker, FM pads darker,
+// String pads ringing 2-2.6x longer). Each entry brings one pad back to its
+// pre-audit sound (specs/membrum-audit/probes/kit-pads.csv: rms500 within 1 dB,
+// decay60 and centroid within x1.25, velocity 100, 48 kHz), through kit data
+// only, never by undoing an engine fix. Measured with the audit's kit-quality
+// probe; a pad whose velocity-127 hit would reach the bus limiter stops short
+// of its old level (worst of 32 hits <= -1.5 dBTP, T4.29's rule). Pads whose
+// change was a task's purpose are not listed (T5.1 / T6.11 Friction and Mode
+// Inject pads, T5.7 EFX hats, T5.9 pedal hats, T5.10 909 kick, T5.11 Tabla,
+// T5.12 Latin Perc, T5.13 Acoustic Studio crash 2, World Metal 48, EFX 55).
+//   levelDb  Level change in dB; above Level 1.0 the rest goes to Body Trim
+//            (the body path's gain, T4.36).
+//   ring     ring-time factor: the authored body damping b1 and b3 are divided
+//            by it (String: Decay moves by log10(ring), its decade law,
+//            string_mapper.h), the noise-layer decay moves by log100(ring)
+//            (its 20..2000 ms law, noise_layer.h).
+//   bright   tone-shaper cutoff factor (any filter type).
+//   click    the click-layer mix, when >= 0: brightness where the low-pass
+//            is already open, or velocity timbre (T8.4: a strong click made
+//            a harder hit darker on some pads).
+//   clickBright  the click-layer brightness, when >= 0.
+//   noise    the noise-layer mix, when >= 0 (velocity timbre, as click).
+// Fix plan T8.7 (user ruling 2026-11-28, on the retirement fourth stop):
+// Drone and Sustain 27 (Mallet / String) rings 0.85x. Under the auto-release
+// 60 dB below the tail's peak sample its full-velocity hit retired 7.3-7.8 s
+// after the note-on (hits 0-7), so the per-pad infinite-ring sweeps read s8
+// (7-8 s) 4.99e-4 against 1e-4; at 0.85 it retires by 6.46-6.86 s on every hit
+// (s8 0). A ring near the ruling's 5 % (0.95, 0.93, 0.90) still sounded past
+// 7 s on some hits.
+struct KitRestore {
+    const char* kit;
+    int         pad;
+    double      levelDb;
+    double      ring;
+    double      bright;
+    double      click;
+    double      clickBright;
+    double      noise;
+};
+// NOLINTBEGIN(modernize-use-designated-initializers,modernize-use-std-numbers) -- generated table
+// (T5.14 tuning runs); a factor near a std::numbers constant is a measured value, not that constant
+const std::vector<KitRestore> kKitRestores = {
+    // T5.14-TABLE-BEGIN
+    {"808 Electronic Kit", 0, -0.7, 0.842, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 1, 13.5, 0.602, 1.000, 0.94, 1.00, -1.00},
+    {"808 Electronic Kit", 2, 7.1, 0.899, 0.866, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 3, -2.1, 0.910, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 4, 5.6, 1.146, 0.957, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 5, 2.5, 0.728, 0.00794, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 6, -0.4, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 7, 8.0, 0.841, 1.000, 0.49, -1.00, -1.00},
+    {"808 Electronic Kit", 8, -0.4, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 9, 8.8, 0.823, 1.000, 0.37, -1.00, -1.00},
+    {"808 Electronic Kit", 10, -6.9, 1.451, 0.565, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 11, 13.0, 0.840, 0.013, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 12, 12.8, 0.881, 0.071, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 13, 1.4, 0.689, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 14, 11.0, 0.875, 0.269, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 15, -2.6, 2.411, 1.000, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 20, 16.7, 0.347, 0.333, -1.00, -1.00, -1.00},
+    {"808 Electronic Kit", 21, -0.5, 0.563, 1.000, 0.68, 1.00, -1.00},
+    {"808 Electronic Kit", 23, -0.9, 0.888, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 2, -0.4, 0.811, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 4, 6.5, 0.607, 1.000, 0.98, 1.00, -1.00},
+    {"909 Drum Machine", 5, 9.3, 0.636, 1.000, 0.73, 1.00, -1.00},
+    {"909 Drum Machine", 6, -4.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 7, 6.4, 0.682, 1.000, 0.38, -1.00, -1.00},
+    {"909 Drum Machine", 8, -4.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 9, 3.7, 0.893, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 10, -3.7, 0.783, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 11, 12.9, 0.861, 1.000, 0.82, 1.00, -1.00},
+    {"909 Drum Machine", 12, 15.8, 0.347, 0.361, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 13, 1.0, 0.759, 1.000, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 14, 2.6, 1.592, 0.340, -1.00, -1.00, -1.00},
+    {"909 Drum Machine", 15, -2.3, 0.910, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 0, -2.4, 0.863, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 1, 13.2, 0.631, 1.000, 0.95, 1.00, -1.00},
+    {"Acoustic Studio Kit", 2, 1.0, 1.000, 1.000, 0.55, -1.00, 0.45},
+    {"Acoustic Studio Kit", 3, -2.3, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 4, 6.9, 0.488, 1.000, 0.98, 1.00, -1.00},
+    {"Acoustic Studio Kit", 5, -3.2, 0.858, 0.021, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 6, -0.9, 0.775, 1.000, 0.48, -1.00, -1.00},
+    {"Acoustic Studio Kit", 7, -0.7, 0.900, 0.00741, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 8, -0.9, 0.889, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 9, -1.0, 0.811, 1.000, 0.80, 0.85, -1.00},
+    {"Acoustic Studio Kit", 10, -3.2, 0.846, 0.313, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 11, -3.0, 0.874, 0.613, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 12, -0.8, 0.822, 1.000, 0.80, 1.00, -1.00},
+    {"Acoustic Studio Kit", 13, 0.2, 0.903, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 14, -1.0, 0.805, 1.000, 0.73, -1.00, -1.00},
+    {"Acoustic Studio Kit", 15, 1.8, 2.018, 0.295, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 17, -4.7, 2.902, 0.796, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 18, 1.2, 0.864, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 19, 2.0, 0.855, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 20, 15.5, 0.332, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 22, -0.8, 0.794, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 23, 1.9, 1.574, 1.000, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 24, 11.9, 0.835, 1.000, 0.88, 1.00, -1.00},
+    {"Acoustic Studio Kit", 25, 8.6, 0.856, 1.000, 0.87, 0.88, -1.00},
+    {"Acoustic Studio Kit", 26, 6.3, 1.000, 0.472, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 27, 3.9, 1.000, 0.623, -1.00, -1.00, -1.00},
+    {"Acoustic Studio Kit", 28, 15.5, 0.331, 1.000, 0.91, 1.00, -1.00},
+    {"Cajon and Frames", 0, 0.8, 0.757, 1.000, 0.50, -1.00, -1.00},
+    {"Cajon and Frames", 2, 3.5, 0.759, 1.000, 0.94, 1.00, -1.00},
+    {"Cajon and Frames", 5, 5.6, 1.000, 0.279, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 6, -1.0, 0.890, 1.000, 0.25, -1.00, -1.00},
+    {"Cajon and Frames", 7, 5.1, 0.846, 0.734, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 8, -0.5, 0.818, 1.000, 0.94, 0.99, -1.00},
+    {"Cajon and Frames", 9, 3.6, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 10, 0.0, 0.688, 1.000, 0.80, -1.00, -1.00},
+    {"Cajon and Frames", 11, 10.4, 0.894, 1.000, 0.77, -1.00, -1.00},
+    {"Cajon and Frames", 12, 9.9, 1.000, 0.340, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 13, 7.0, 0.223, 1.000, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 14, 5.2, 1.000, 0.689, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 15, 12.9, 0.288, 0.313, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 16, 13.7, 0.368, 1.000, 0.82, 1.00, -1.00},
+    {"Cajon and Frames", 18, 4.5, 0.781, 1.000, -1.00, -1.00, -1.00},
+    {"Cajon and Frames", 19, 1.4, 0.804, 1.000, 0.94, 1.00, -1.00},
+    {"Chaos Engine", 0, -0.7, 0.417, 1.000, 0.74, 1.00, -1.00},
+    {"Chaos Engine", 1, 0.0, 1.355, 2.703, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 2, 4.9, 0.488, 1.000, 0.76, 1.00, -1.00},
+    {"Chaos Engine", 3, 0.0, 1.387, 5.858, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 4, 14.2, 1.558, 1.000, 0.72, 1.00, -1.00},
+    {"Chaos Engine", 6, 6.7, 1.585, 0.350, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 7, 16.9, 1.838, 0.611, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 8, 21.0, 1.719, 0.223, -1.00, -1.00, -1.00},
+    {"Chaos Engine", 9, 5.6, 0.368, 1.000, 0.72, 1.00, -1.00},
+    {"Chaos Engine", 10, 5.9, 0.670, 1.000, 0.72, 1.00, -1.00},
+    {"Chaos Engine", 11, 7.1, 0.670, 1.000, 0.72, 1.00, -1.00},
+    {"Drone and Sustain", 8, 0.0, 1.944, 1.347, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 9, 0.0, 2.021, 1.745, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 10, 0.0, 8.089, 1.722, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 11, 0.0, 1.838, 1.654, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 12, 0.0, 10.403, 1.837, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 13, 0.0, 2.521, 1.606, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 20, 18.4, 0.890, 2.382, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 21, 2.9, 0.336, 2.382, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 22, 15.2, 1.000, 1.574, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 24, 3.3, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 25, 4.7, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 26, 4.7, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 27, 4.1, 0.850, 0.724, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 28, -1.6, 1.000, 0.222, -1.00, -1.00, -1.00},
+    {"Drone and Sustain", 29, -1.1, 0.901, 0.190, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 0, 2.1, 0.403, 1.000, 0.78, -1.00, -1.00},
+    {"Experimental FX Kit", 2, 0.0, 0.578, 3.981, -1.00, -1.00, 0.10},
+    {"Experimental FX Kit", 4, 8.1, 0.586, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 5, 3.2, 0.784, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 7, 3.5, 0.782, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 9, 5.1, 0.694, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 11, 5.7, 0.645, 1.000, 0.55, -1.00, -1.00},
+    {"Experimental FX Kit", 12, 6.0, 0.421, 1.000, 0.75, -1.00, -1.00},
+    {"Experimental FX Kit", 13, 9.5, 0.908, 0.302, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 14, 2.9, 0.625, 1.000, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 29, 21.3, 1.087, 2.382, -1.00, -1.00, -1.00},
+    {"Experimental FX Kit", 30, -1.0, 0.884, 1.000, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 0, 15.8, 1.041, 4.139, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 2, 21.8, 1.273, 2.382, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 3, 3.0, 0.347, 1.807, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 4, 10.5, 0.978, 9.649, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 5, 3.4, 0.284, 1.194, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 6, 20.5, 0.860, 1.247, 0.06, -1.00, -1.00},
+    {"Ghost Bones", 7, 3.2, 0.417, 0.789, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 8, -0.6, 0.800, 1.000, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 9, -1.9, 0.811, 1.000, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 10, 11.2, 0.856, 0.939, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 12, 18.4, 1.000, 1.238, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 13, 5.3, 0.428, 0.598, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 14, 13.1, 1.105, 1.026, -1.00, -1.00, -1.00},
+    {"Ghost Bones", 15, 4.5, 0.331, 0.521, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 0, 6.5, 0.871, 1.000, 0.15, -1.00, -1.00},
+    {"Glass Bell Garden", 1, 6.5, 1.000, 0.637, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 2, 6.0, 0.906, 1.000, 0.12, -1.00, -1.00},
+    {"Glass Bell Garden", 3, 4.8, 1.000, 1.000, 0.55, -1.00, -1.00},
+    {"Glass Bell Garden", 4, 4.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 5, 2.7, 1.165, 1.000, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 11, 2.4, 0.881, 0.221, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 14, 5.3, 1.000, 0.118, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 15, 13.6, 1.445, 0.295, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 21, 8.3, 1.214, 0.013, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 22, 20.6, 1.008, 2.735, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 23, 4.1, 0.867, 2.382, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 24, 15.2, 1.100, 1.574, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 27, 4.2, 0.757, 0.293, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 28, 1.3, 0.752, 0.436, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 29, 2.0, 0.745, 0.581, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 30, 6.6, 0.769, 0.349, -1.00, -1.00, -1.00},
+    {"Glass Bell Garden", 31, 5.9, 0.830, 0.389, -1.00, -1.00, -1.00},
+    {"Hand Drums", 1, 0.8, 0.884, 1.000, -1.00, -1.00, -1.00},
+    {"Hand Drums", 2, 5.7, 0.861, 1.000, 0.76, -1.00, -1.00},
+    {"Hand Drums", 3, 6.7, 0.892, 1.000, 0.80, -1.00, -1.00},
+    {"Hand Drums", 4, 1.1, 0.791, 1.000, 0.94, 1.00, -1.00},
+    {"Hand Drums", 5, 1.8, 0.870, 1.000, -1.00, -1.00, -1.00},
+    {"Hand Drums", 6, 11.7, 0.945, 1.000, 0.82, 1.00, -1.00},
+    {"Hand Drums", 7, 2.8, 0.715, 1.000, 0.94, 1.00, -1.00},
+    {"Hand Drums", 8, 8.2, 0.903, 1.000, 0.82, 0.80, -1.00},
+    {"Hand Drums", 9, 2.9, 0.736, 1.000, 0.94, 1.00, -1.00},
+    {"Hand Drums", 11, 4.0, 1.000, 0.603, -1.00, -1.00, -1.00},
+    {"Hand Drums", 12, 0.3, 0.715, 1.000, 0.94, 1.00, -1.00},
+    {"Hand Drums", 14, 6.4, 0.869, 1.000, 0.75, -1.00, -1.00},
+    {"Jazz Brushes", 1, 8.5, 0.545, 1.000, 0.88, 1.00, -1.00},
+    {"Jazz Brushes", 2, -3.8, 0.872, 2.223, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 3, -4.3, 0.875, 22.387, 0.60, 1.00, -1.00},
+    {"Jazz Brushes", 6, -4.8, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 8, -4.8, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 10, -2.4, 0.695, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 13, 1.3, 1.698, 0.673, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 15, -3.1, 0.828, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 16, 12.4, 1.695, 0.283, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 17, 0.9, 1.939, 1.000, -1.00, -1.00, -1.00},
+    {"Jazz Brushes", 18, -0.9, 0.739, 1.000, 0.60, 1.00, -1.00},
+    {"Jazz Brushes", 19, 14.7, 0.737, 1.000, 0.95, 1.00, -1.00},
+    {"Jazz Brushes", 20, 3.8, 0.753, 1.000, -1.00, -1.00, -1.00},
+    {"Latin Perc", 0, 15.5, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Latin Perc", 2, 7.8, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Latin Perc", 4, 2.6, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Latin Perc", 5, 0.0, 1.000, 1.000, 0.65, -1.00, 0.00},
+    {"LinnDrum CR-78", 1, 6.0, 0.552, 1.000, 0.98, 1.00, -1.00},
+    {"LinnDrum CR-78", 3, -1.8, 0.899, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 5, 2.6, 0.707, 1.000, 0.38, -1.00, -1.00},
+    {"LinnDrum CR-78", 6, -4.4, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 7, 3.3, 0.884, 0.810, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 8, -4.4, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 9, 4.0, 0.873, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 10, -2.7, 0.828, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 11, 6.9, 0.781, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 12, 8.7, 0.692, 1.000, 0.77, 0.55, -1.00},
+    {"LinnDrum CR-78", 13, 2.0, 0.861, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 14, 9.5, 0.689, 1.000, 0.77, 0.82, -1.00},
+    {"LinnDrum CR-78", 15, 8.7, 1.520, 0.185, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 16, 3.1, 0.814, 0.816, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 17, 7.5, 0.541, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 18, 5.3, 0.782, 0.725, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 19, 6.6, 0.526, 1.000, 0.70, -1.00, -1.00},
+    {"LinnDrum CR-78", 20, 4.9, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 21, 12.6, 0.861, 1.000, 0.82, 1.00, -1.00},
+    {"LinnDrum CR-78", 22, 3.6, 0.822, 0.721, -1.00, -1.00, -1.00},
+    {"LinnDrum CR-78", 24, 3.9, 0.776, 1.000, 0.49, -1.00, -1.00},
+    {"Modular West Coast", 0, 0.0, 1.000, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 3, 10.5, 0.578, 1.000, 0.96, 1.00, -1.00},
+    {"Modular West Coast", 4, 11.8, 0.546, 1.000, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 5, 1.5, 0.057, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 6, 5.6, 1.000, 0.414, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 7, 0.0, 0.468, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 8, 2.0, 1.000, 0.588, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 9, 7.9, 0.670, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 10, 6.5, 1.000, 0.263, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 11, 0.0, 0.375, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 12, 10.6, 0.670, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 14, 0.0, 0.050, 1.000, 0.72, 1.00, -1.00},
+    {"Modular West Coast", 15, 8.8, 0.050, 1.000, 0.80, 1.00, -1.00},
+    {"Modular West Coast", 16, 10.9, 1.000, 0.448, -1.00, -1.00, -1.00},
+    {"Modular West Coast", 17, 10.2, 0.545, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 0, 2.4, 0.843, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 1, -6.2, 0.732, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 2, 4.8, 1.013, 0.703, -1.00, -1.00, 0.30},
+    {"Orchestral", 3, 13.7, 0.605, 1.000, 0.90, 1.00, -1.00},
+    {"Orchestral", 4, -1.1, 0.767, 0.013, -1.00, -1.00, -1.00},
+    {"Orchestral", 5, 1.5, 0.813, 0.162, -1.00, -1.00, -1.00},
+    {"Orchestral", 6, 0.6, 2.030, 0.768, -1.00, -1.00, -1.00},
+    {"Orchestral", 7, 3.7, 0.878, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 8, 1.1, 2.063, 0.478, -1.00, -1.00, -1.00},
+    {"Orchestral", 9, 7.3, 0.873, 0.742, -1.00, -1.00, -1.00},
+    {"Orchestral", 10, 2.4, 0.740, 1.000, -1.00, -1.00, -1.00},
+    {"Orchestral", 11, 12.4, 0.911, 0.169, -1.00, -1.00, -1.00},
+    {"Orchestral", 12, 18.0, 0.849, 0.013, -1.00, -1.00, -1.00},
+    {"Orchestral", 13, 1.7, 1.347, 0.255, -1.00, -1.00, -1.00},
+    {"Orchestral", 14, 15.9, 0.986, 0.319, -1.00, -1.00, -1.00},
+    {"Orchestral", 15, 3.4, 0.715, 0.315, -1.00, -1.00, -1.00},
+    {"Orchestral", 16, 9.3, 0.765, 1.192, -1.00, -1.00, -1.00},
+    {"Orchestral", 17, 1.3, 0.890, 0.749, -1.00, -1.00, -1.00},
+    {"Orchestral", 18, 24.0, 1.000, 1.000, 0.98, 1.00, -1.00},
+    {"Orchestral", 19, 2.3, 0.899, 0.173, -1.00, -1.00, -1.00},
+    {"Orchestral", 23, 4.3, 0.200, 0.728, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 1, 13.2, 0.631, 1.000, 0.94, 1.00, -1.00},
+    {"Rock Big Room", 2, 5.6, 1.150, 0.436, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 3, -2.6, 0.899, 1.000, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 4, 9.8, 0.840, 1.000, 0.98, 1.00, -1.00},
+    {"Rock Big Room", 5, -2.5, 0.727, 0.013, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 6, -5.5, 0.822, 1.000, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 7, -1.4, 0.787, 1.000, 0.82, 1.00, -1.00},
+    {"Rock Big Room", 8, -2.5, 0.818, 1.000, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 9, -2.4, 0.856, 0.025, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 10, -1.0, 0.884, 0.831, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 11, -1.8, 0.877, 0.017, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 12, -0.7, 0.833, 1.000, 0.82, 0.99, -1.00},
+    {"Rock Big Room", 13, 1.6, 0.908, 0.789, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 14, 0.0, 0.898, 1.000, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 15, -3.5, 1.519, 0.329, -1.00, -1.00, -1.00},
+    {"Rock Big Room", 17, 1.2, 0.630, 1.000, 0.72, 1.00, -1.00},
+    {"Rock Big Room", 18, 7.8, 1.000, 1.000, 0.73, -1.00, -1.00},
+    {"Rock Big Room", 20, 0.4, 0.860, 0.821, -1.00, -1.00, -1.00},
+    {"Trap Modern", 1, 5.7, 0.700, 1.000, 0.94, 1.00, -1.00},
+    {"Trap Modern", 2, -1.3, 0.648, 0.876, -1.00, -1.00, 0.10},
+    {"Trap Modern", 3, 16.4, 0.347, 0.355, -1.00, -1.00, -1.00},
+    {"Trap Modern", 4, 6.5, 0.607, 1.000, 0.98, 1.00, -1.00},
+    {"Trap Modern", 6, -3.1, 0.847, 1.000, -1.00, -1.00, -1.00},
+    {"Trap Modern", 8, -2.3, 0.910, 1.000, -1.00, -1.00, -1.00},
+    {"Trap Modern", 10, -1.8, 0.887, 1.000, -1.00, -1.00, -1.00},
+    {"Trap Modern", 13, 4.2, 1.324, 0.803, -1.00, -1.00, -1.00},
+    {"Trap Modern", 16, 1.4, 0.785, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 1, 13.8, 0.388, 1.000, 0.91, 1.00, -1.00},
+    {"Vintage Wood", 2, 4.3, 1.000, 0.565, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 3, 6.4, 0.475, 1.000, 0.91, 1.00, -1.00},
+    {"Vintage Wood", 5, -3.6, 0.852, 0.765, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 6, -5.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 7, -4.0, 0.798, 0.00944, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 8, -5.1, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 9, -3.6, 0.767, 0.021, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 10, -3.7, 0.828, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 11, -1.7, 0.863, 0.021, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 12, -1.3, 0.873, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 14, -0.9, 0.894, 1.000, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 15, 1.8, 2.018, 0.295, -1.00, -1.00, -1.00},
+    {"Vintage Wood", 17, 7.8, 0.764, 1.000, 0.85, 0.82, -1.00},
+    {"World Metal", 0, 4.5, 0.902, 1.000, 0.06, -1.00, -1.00},
+    {"World Metal", 1, 3.7, 1.000, 0.817, -1.00, -1.00, -1.00},
+    {"World Metal", 2, 4.0, 0.897, 1.000, 0.06, -1.00, -1.00},
+    {"World Metal", 3, 3.8, 0.907, 1.000, 0.67, -1.00, -1.00},
+    {"World Metal", 4, 3.5, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 5, 2.0, 0.910, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 6, 1.1, 0.907, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 7, 1.0, 0.899, 0.821, -1.00, -1.00, -1.00},
+    {"World Metal", 8, 4.8, 0.469, 0.794, -1.00, -1.00, -1.00},
+    {"World Metal", 9, 6.3, 0.383, 0.694, -1.00, -1.00, -1.00},
+    {"World Metal", 10, 6.4, 0.332, 0.598, -1.00, -1.00, -1.00},
+    {"World Metal", 11, 5.1, 0.288, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 13, -1.0, 1.000, 1.000, 0.77, 0.86, -1.00},
+    {"World Metal", 14, 6.5, 1.000, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 16, 9.4, 0.449, 1.000, 0.91, 1.00, -1.00},
+    {"World Metal", 17, 6.2, 0.675, 1.000, 0.91, 1.00, -1.00},
+    {"World Metal", 18, 6.9, 0.846, 1.000, 0.76, 0.90, -1.00},
+    {"World Metal", 19, 10.7, 1.046, 0.013, -1.00, -1.00, -1.00},
+    {"World Metal", 20, 3.2, 0.912, 0.022, -1.00, -1.00, -1.00},
+    {"World Metal", 21, 24.0, 0.695, 1.000, 0.98, 1.00, -1.00},
+    {"World Metal", 22, 5.9, 0.209, 0.648, -1.00, -1.00, -1.00},
+    {"World Metal", 23, 7.6, 0.237, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 24, 11.6, 0.321, 0.414, -1.00, -1.00, -1.00},
+    {"World Metal", 25, 16.7, 0.977, 0.449, -1.00, -1.00, -1.00},
+    {"World Metal", 26, -1.2, 0.893, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 27, 13.3, 0.333, 1.000, 0.80, 1.00, -1.00},
+    {"World Metal", 28, 0.8, 1.624, 0.289, -1.00, -1.00, -1.00},
+    {"World Metal", 29, 17.5, 0.599, 0.099, -1.00, -1.00, -1.00},
+    {"World Metal", 30, -1.2, 0.887, 1.000, -1.00, -1.00, -1.00},
+    {"World Metal", 31, 4.6, 1.000, 0.153, -1.00, -1.00, -1.00},
+    // T5.14-TABLE-END
+};
+// NOLINTEND(modernize-use-designated-initializers,modernize-use-std-numbers)
+
+// Applies one kKitRestores entry. Returns the number of factors that ran out
+// of range (each named on stdout); main() reports them.
+static int applyKitRestore(Pad& p, const KitRestore& r, const std::string& kit) {
+    int clamped = 0;
+    const auto report = [&](const char* what, double v) {
+        ++clamped;
+        std::cout << "  RESTORE CLAMP: " << kit << " pad " << r.pad << " " << what << " " << v
+                  << "\n";
+    };
+    const auto clampNorm = [&](double v, const char* what) {
+        if (v < 0.0 || v > 1.0)
+            report(what, v);
+        return std::clamp(v, 0.0, 1.0);
+    };
+    double lin = p.level * std::pow(10.0, r.levelDb / 20.0);
+    if (lin > 1.0) {
+        p.bodyTrimDb += 20.0 * std::log10(lin);
+        lin = 1.0;
+        if (p.bodyTrimDb > 30.0) {
+            report("bodyTrimDb", p.bodyTrimDb);
+            p.bodyTrimDb = 30.0;
+        }
+    }
+    p.level = lin;
+    if (r.ring != 1.0) {
+        if (p.bodyModel == BodyModelType::String) {
+            p.decay = clampNorm(p.decay + std::log10(r.ring), "decay");
+        } else {
+            // The authored b1 / b3 divided by `ring`. The authored form may pass
+            // its legacy ends here (b1 above 50 s^-1, b3 above 1 ms; see
+            // encodeBodyDamping); a law the relative encoding cannot store
+            // keeps the largest fraction of the factor (in log terms) that
+            // still encodes.
+            const double b1n = p.bodyDampingB1;
+            const double b3n = p.bodyDampingB3;
+            const auto at = [&](double t) {
+                Pad c = p;
+                const double b1 = (0.2 + 49.8 * b1n) / std::pow(r.ring, t);
+                c.bodyDampingB1 = std::max(0.0, (b1 - 0.2) / 49.8);
+                c.bodyDampingB3 = b3n / std::pow(r.ring, t);
+                return c;
+            };
+            const auto encodable = [](Pad c) { return !encodeBodyDamping(c); };
+            double t = 1.0;
+            if (!encodable(at(1.0))) {
+                double lo = 0.0;
+                double hi = 1.0;
+                for (int i = 0; i < 24; ++i) {
+                    const double mid = 0.5 * (lo + hi);
+                    (encodable(at(mid)) ? lo : hi) = mid;
+                }
+                t = lo;
+                report("ring: the damping encodes only this fraction of the factor:", t);
+            }
+            const Pad c = at(t);
+            if ((0.2 + 49.8 * b1n) / std::pow(r.ring, t) < 0.2)
+                report("b1 below 0.2 s^-1", (0.2 + 49.8 * b1n) / std::pow(r.ring, t));
+            p.bodyDampingB1 = c.bodyDampingB1;
+            p.bodyDampingB3 = c.bodyDampingB3;
+        }
+        p.noiseLayerDecay = clampNorm(p.noiseLayerDecay + std::log(r.ring) / std::log(100.0),
+                                      "noiseLayerDecay");
+    }
+    if (r.bright != 1.0) {
+        const double hz = 20.0 * std::pow(1000.0, p.tsFilterCutoff) * r.bright;
+        p.tsFilterCutoff = clampNorm(std::log(hz / 20.0) / std::log(1000.0), "cutoff");
+    }
+    if (r.click >= 0.0)
+        p.clickLayerMix = r.click;
+    if (r.clickBright >= 0.0)
+        p.clickLayerBrightness = r.clickBright;
+    if (r.noise >= 0.0)
+        p.noiseLayerMix = r.noise;
+    return clamped;
+}
+
+// Fix plan T5.14 round 2 (user ruling 2026-11-28, pre-authorized, on the
+// round-1 stop): restore knobs kKitRestores does not carry, applied after it.
+//   feedbackAmount  Feedback pads (Q2): the loop's sustain (feedback_exciter.h).
+//                   Body Trim stays off these pads: the regulated loop holds the
+//                   body at its threshold whatever the trim, so trim moves nothing.
+//   drive           tone-shaper Drive on Feedback pads (Q2, the loop's drive
+//                   stage): 0 gives back the 0.5 dB its make-up takes (Chaos
+//                   Engine 39). Experimental FX Kit 38 keeps its 0.30: without
+//                   it the pad's worst velocity-127 hit reads +0.19 dBTP.
+//   filterEnvAmount, filterEnvDecay  the Mallet / Membrane toms (Q3): a lower
+//                   cutoff (kKitRestores' bright) darkens the tail, and the
+//                   filter envelope reopens the cutoff on the strike, so the
+//                   strike keeps its level. Sustain stays 0 (the default).
+//                   The envelope alone moves nothing at the default 2 ms
+//                   decay. Rock Big Room 41 stays x1.30 brighter: its modes
+//                   all sit above the cutoff, which then only scales them.
+// -1 keeps the authored value. Measured with the audit's kit-quality probe;
+// a Feedback pad still 18-33 dB under its pre-audit rms500 has no knob left
+// (Feedback Amount already 1.0, Level 1.0) and is accepted with its numbers.
+struct KitRestoreKnobs {
+    const char* kit;
+    int         pad;
+    double      feedbackAmount;
+    double      drive;
+    double      filterEnvAmount;
+    double      filterEnvDecay;
+};
+// NOLINTBEGIN(modernize-use-designated-initializers) -- table rows
+const std::vector<KitRestoreKnobs> kKitRestoreKnobs = {
+    {"Acoustic Studio Kit", 7, -1.0, -1.0, 1.00, 0.45},
+    {"Rock Big Room", 5, -1.0, -1.0, 1.00, 0.60},
+    {"Vintage Wood", 7, -1.0, -1.0, 1.00, 0.45},
+    {"808 Electronic Kit", 5, -1.0, -1.0, 1.00, 0.45},
+    {"Chaos Engine", 1, 0.75, -1.0, -1.0, -1.0},
+    {"Chaos Engine", 3, -1.0, 0.00, -1.0, -1.0},
+    {"Drone and Sustain", 9, 1.00, -1.0, -1.0, -1.0},
+    {"Drone and Sustain", 11, 1.00, -1.0, -1.0, -1.0},
+};
+// NOLINTEND(modernize-use-designated-initializers)
+
+static void applyKitRestoreKnobs(Pad& p, const KitRestoreKnobs& r) {
+    if (r.feedbackAmount >= 0.0)
+        p.feedbackAmount = r.feedbackAmount;
+    if (r.drive >= 0.0)
+        p.tsDriveAmount = r.drive;
+    if (r.filterEnvAmount >= 0.0)
+        p.tsFilterEnvAmount = r.filterEnvAmount;
+    if (r.filterEnvDecay >= 0.0)
+        p.tsFilterEnvDecay = r.filterEnvDecay;
+}
+
 int main(int argc, char* argv[]) {
     std::filesystem::path outputBase = "plugins/membrum/resources/presets/Kit Presets";
     if (argc > 1)
@@ -471,6 +1135,12 @@ int main(int argc, char* argv[]) {
     };
 
     int generated = 0;
+    int clippedDamping = 0;
+    double minB1 = 1.0, maxB1 = 0.0, minB3 = 1.0, maxB3 = 0.0;
+    int totalClampedPads = 0;
+    int totalKept = 0;
+    int restoreClamps = 0;
+    MacroResets totalResets;
     for (const auto& kit : kits) {
         const auto dir = outputBase / kit.subdir;
         std::filesystem::create_directories(dir);
@@ -480,17 +1150,137 @@ int main(int argc, char* argv[]) {
         if (!kit.crafted.empty())
             disableUncraftedPads(pads, kit.crafted);
 
+        // Fix plan T4.11: the Dense mode cloud on the kit's hats and cymbals.
+        for (const auto& entry : kDenseNoiseCloudPads) {
+            if (kit.name != entry.kit)
+                continue;
+            for (const int i : entry.pads) {
+                auto& pad = pads[static_cast<std::size_t>(i)];
+                if (pad.bodyModel != BodyModelType::NoiseBody) {
+                    std::cout << "  NOISE CLOUD: " << kit.name << " pad " << i
+                              << " is not a NoiseBody pad\n";
+                    return 1;
+                }
+                pad.noiseCloud = 1.0;
+            }
+        }
+
+        // Fix plan T4.29: the limiter-headroom Level trims.
+        for (const auto& trim : kLimiterHeadroomTrims) {
+            if (kit.name != trim.kit)
+                continue;
+            auto& pad = pads[static_cast<std::size_t>(trim.pad)];
+            if (pad.enabled < 0.5) {
+                std::cout << "  LIMITER TRIM: " << kit.name << " pad " << trim.pad
+                          << " is disabled\n";
+                return 1;
+            }
+            pad.level *= std::pow(10.0, trim.levelDb / 20.0);
+        }
+
+        // Fix plan T5.14: the pre-audit level, ring and brightness.
+        for (const auto& restore : kKitRestores) {
+            if (kit.name != restore.kit)
+                continue;
+            auto& pad = pads[static_cast<std::size_t>(restore.pad)];
+            if (pad.enabled < 0.5) {
+                std::cout << "  RESTORE: " << kit.name << " pad " << restore.pad
+                          << " is disabled\n";
+                return 1;
+            }
+            restoreClamps += applyKitRestore(pad, restore, kit.name);
+        }
+        for (const auto& knobs : kKitRestoreKnobs) {
+            if (kit.name != knobs.kit)
+                continue;
+            auto& pad = pads[static_cast<std::size_t>(knobs.pad)];
+            if (pad.enabled < 0.5) {
+                std::cout << "  RESTORE KNOBS: " << kit.name << " pad " << knobs.pad
+                          << " is disabled\n";
+                return 1;
+            }
+            applyKitRestoreKnobs(pad, knobs);
+        }
+
+        // Fix plan T1.22: store base values that play these fields at the
+        // kit's macro positions, after setting back to 0.5 the macros whose
+        // position no base reproduces (option A, user ruling 2026-11-24).
+        int clampedPads = 0;
+        MacroResets kitResets;
+        int keptMacros = 0;
+        for (std::size_t i = 0; i < pads.size(); ++i) {
+            const MacroResets r = resetUnreproducibleMacros(pads[i]);
+            kitResets.tightness  += r.tightness;
+            kitResets.brightness += r.brightness;
+            kitResets.bodySize   += r.bodySize;
+            kitResets.punch      += r.punch;
+            kitResets.complexity += r.complexity;
+            for (const double m : {pads[i].macroTightness, pads[i].macroBrightness,
+                                   pads[i].macroBodySize, pads[i].macroPunch,
+                                   pads[i].macroComplexity}) {
+                if (m != 0.5)
+                    ++keptMacros;
+            }
+            const double authoredB1 = pads[i].bodyDampingB1;
+            const double authoredB3 = pads[i].bodyDampingB3;
+            const bool dampingClipped = encodeBodyDamping(pads[i]);
+            minB1 = std::min(minB1, pads[i].bodyDampingB1);
+            maxB1 = std::max(maxB1, pads[i].bodyDampingB1);
+            minB3 = std::min(minB3, pads[i].bodyDampingB3);
+            maxB3 = std::max(maxB3, pads[i].bodyDampingB3);
+            if (dampingClipped) {
+                ++clippedDamping;
+                std::cout << "  DAMPING CLIPPED: " << kit.name << " pad " << i
+                          << " (body " << pads[i].bodyModel << "): authored b1 " << authoredB1
+                          << " b3 " << authoredB3 << " -> stored " << pads[i].bodyDampingB1
+                          << " / " << pads[i].bodyDampingB3 << "\n";
+            }
+            if (storeBaseFields(pads[i]) > 0) {
+                ++clampedPads;
+                std::cout << "  CLAMPED: " << kit.name << " pad " << i
+                          << ": the base of each field listed above falls outside [0, 1]\n";
+            }
+        }
+
         const auto blob = writeKitBlob(pads, kit.opts);
         const auto path = dir / (kit.name + ".vstpreset");
 
         if (writeVstPreset(path, blob, kit.name, kit.subdir)) {
-            std::cout << "  Wrote " << blob.size() << " bytes to " << path.string() << "\n";
+            std::cout << "  Wrote " << blob.size() << " bytes to " << path.string()
+                      << " (" << clampedPads << " pads clamped; macros kept "
+                      << keptMacros << ", reset " << kitResets.total()
+                      << ": Tightness " << kitResets.tightness
+                      << ", Brightness " << kitResets.brightness
+                      << ", Body Size " << kitResets.bodySize
+                      << ", Punch " << kitResets.punch
+                      << ", Complexity " << kitResets.complexity << ")\n";
             ++generated;
         }
+        totalClampedPads += clampedPads;
+        totalKept += keptMacros;
+        totalResets.tightness  += kitResets.tightness;
+        totalResets.brightness += kitResets.brightness;
+        totalResets.bodySize   += kitResets.bodySize;
+        totalResets.punch      += kitResets.punch;
+        totalResets.complexity += kitResets.complexity;
     }
 
     std::cout << "\nGenerated " << generated << " of " << kits.size()
               << " factory kit presets." << std::endl;
+    std::cout << "Body damping (T1.23): stored b1 in [" << minB1 << ", " << maxB1
+              << "], b3 in [" << minB3 << ", " << maxB3 << "]; " << clippedDamping
+              << " pads outside the encoding's range" << std::endl;
+    if (clippedDamping > 0)
+        return 1;
+    std::cout << "Kit restores (T5.14): " << kKitRestores.size() << " pads, " << restoreClamps
+              << " factors out of range\n";
+    std::cout << "Clamped pads: " << totalClampedPads << "; non-neutral macros kept "
+              << totalKept << ", reset " << totalResets.total()
+              << " (Tightness " << totalResets.tightness
+              << ", Brightness " << totalResets.brightness
+              << ", Body Size " << totalResets.bodySize
+              << ", Punch " << totalResets.punch
+              << ", Complexity " << totalResets.complexity << ")" << std::endl;
     return generated == static_cast<int>(kits.size()) ? 0 : 1;
 }
 
@@ -917,24 +1707,29 @@ Kit acousticKit() {
     pads[21].exciterType = ExciterType::NoiseBurst;
     pads[21].bodyModel   = BodyModelType::NoiseBody;
     pads[21].material = 0.90;
-    pads[21].size = 0.40;
-    pads[21].decay = 0.75;
+    pads[21].size = 0.50;
+    pads[21].decay = 1.00;
     pads[21].strikePosition = 0.32;
-    pads[21].level = 0.72;
-    // Crash 2 = darker/larger sister of crash 1 (lower cutoff, White noise).
+    pads[21].level = 0.54;
+    // Crash 2 = darker/larger sister of crash 1 (MB-192, fix plan T5.13): a
+    // larger plate, half crash 1's low-mode damping (authored b1 0.030 against
+    // 0.060: 1.69 against 3.19 s^-1; encodeBodyDamping stores it relative to
+    // the derived law, T1.23), a darker and longer wash (noise cutoff 0.55,
+    // full Decay and noise decay, a louder wash) at crash 2's former peak
+    // (Level 0.54). Measured at 100/127: centroid 0.78x crash 1's, decay
+    // 1.32x, bandDist 8.7 dB (test_factory_kit_sameness.cpp).
     pads[21].modeStretch = 0.60;
     pads[21].modeInjectAmount = 0.0;
     pads[21].nonlinearCoupling = 0.35;
     pads[21].modeScatter = 0.35;
     pads[21].decaySkew = 0.56;
-    pads[21].strikePosition = 0.32;
-    pads[21].bodyDampingB1 = 0.060;
+    pads[21].bodyDampingB1 = 0.030;
     pads[21].bodyDampingB3 = 0.00008;
     pads[21].noiseLayerMix    = 0.90;
-    pads[21].noiseLayerCutoff = 0.80;
-    pads[21].noiseLayerColor  = 0.70;  // White
-    pads[21].noiseLayerDecay  = 0.90;
-    pads[21].noiseLayerGain   = 3.5;
+    pads[21].noiseLayerCutoff = 0.55;
+    pads[21].noiseLayerColor  = 0.62;  // White
+    pads[21].noiseLayerDecay  = 1.00;
+    pads[21].noiseLayerGain   = 6.5;
     pads[21].clickLayerMix        = 0.30;
     pads[21].clickLayerBrightness = 0.45;
     pads[21].airLoading = 0.0;
@@ -1246,11 +2041,26 @@ Kit electronicKit() {
     pads[6].airLoading       = 0.0;
     pads[6].pan = 0.55;
 
-    pads[8] = pads[6];
-    pads[8].material = 0.88; pads[8].size = 0.12; pads[8].decay = 0.06;
-    pads[8].level = 0.70; pads[8].noiseLayerDecay = 0.07;
-    pads[8].bodyDampingB1 = 0.72;
-    pads[8].decaySkew = 0.5;   // pedal: neutral
+    // Pedal hat (fix plan T5.9, MB-187): its own foot-closed "chick", darker
+    // (material, noise cutoff and colour), shorter (b1, noise decay), quieter
+    // and a slightly larger body than the closed hat.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel = BodyModelType::NoiseBody;
+    pads[8].material = 0.72; pads[8].size = 0.13; pads[8].decay = 0.05;
+    pads[8].level = 0.55;
+    pads[8].chokeGroup = 1;
+    pads[8].noiseBurstDuration = (3.0 - 2.0) / 13.0;
+    pads[8].noiseLayerMix    = 0.85;
+    pads[8].noiseLayerCutoff = 0.80;
+    pads[8].noiseLayerColor  = 0.70;
+    pads[8].noiseLayerDecay  = 0.06;
+    pads[8].noiseLayerResonance = 0.20;
+    pads[8].modeScatter = 0.35; pads[8].modeStretch = 0.45;
+    pads[8].decaySkew = 0.55;  // the closed hat's tilt: neutral rings longer than it
+    pads[8].clickLayerMix    = 0.0;
+    pads[8].bodyDampingB1 = 0.85; pads[8].bodyDampingB3 = 0.0;
+    pads[8].airLoading       = 0.0;
+    pads[8].pan = 0.55;
 
     pads[10] = pads[6];
     pads[10].material = 0.90; pads[10].size = 0.20; pads[10].decay = 0.50;
@@ -1448,23 +2258,34 @@ Kit experimentalKit() {
     pads[4].macroBrightness = 0.85; pads[4].pan = 0.55;
 
     // ---- Metal hats (Bell/NoiseBurst, choke 1) ----
-    pads[6].exciterType = ExciterType::NoiseBurst;
-    pads[6].bodyModel = BodyModelType::Bell;
-    pads[6].material = 0.95; pads[6].size = 0.10; pads[6].decay = 0.08;
-    pads[6].level = 0.70; pads[6].chokeGroup = 1;
-    pads[6].morphEnabled = 1.0; pads[6].morphStart = 0.95; pads[6].morphEnd = 0.30;
-    pads[6].morphDuration = 0.30; pads[6].morphCurve = 0.5;
-    pads[6].modeScatter = 0.45; pads[6].bodyDampingB3 = 0.0;
-    pads[6].noiseLayerMix = 0.55; pads[6].noiseLayerCutoff = 0.90;
-    pads[6].noiseLayerColor = 0.85; // violet
-    pads[6].clickLayerMix = 0.20; pads[6].clickLayerBrightness = 0.92;
-    pads[6].pan = 0.58;
-
-    pads[8] = pads[6];
-    pads[8].decay = 0.04;
-
-    pads[10] = pads[6];
-    pads[10].decay = 0.60; pads[10].noiseLayerDecay = 0.55;
+    // Fix plan T5.7 (MB-186): closed (42), pedal (44) and open (46) are three
+    // hats, each written on its own pad: the body ring (authored b1) and the
+    // noise tail set the length, short and tight on the closed hat, shortest,
+    // darker and quieter on the pedal, long on the open hat.
+    for (const int p : {6, 8, 10}) {
+        pads[p].exciterType = ExciterType::NoiseBurst;
+        pads[p].bodyModel = BodyModelType::Bell;
+        pads[p].material = 0.95; pads[p].size = 0.10; pads[p].chokeGroup = 1;
+        pads[p].morphEnabled = 1.0; pads[p].morphStart = 0.95; pads[p].morphEnd = 0.30;
+        pads[p].morphDuration = 0.30; pads[p].morphCurve = 0.5;
+        pads[p].modeScatter = 0.45; pads[p].bodyDampingB3 = 0.0;
+        pads[p].noiseLayerMix = 0.55;
+        pads[p].noiseLayerColor = 0.85; // violet
+        pads[p].clickLayerMix = 0.20; pads[p].clickLayerBrightness = 0.92;
+        pads[p].pan = 0.58;
+    }
+    // Closed hat.
+    pads[6].decay = 0.08; pads[6].level = 0.70;
+    pads[6].bodyDampingB1 = 0.55;
+    pads[6].noiseLayerCutoff = 0.90; pads[6].noiseLayerDecay = 0.26;
+    // Pedal hat: darker and quieter.
+    pads[8].decay = 0.04; pads[8].level = 0.62;
+    pads[8].bodyDampingB1 = 0.85;
+    pads[8].noiseLayerCutoff = 0.65; pads[8].noiseLayerDecay = 0.08;
+    // Open hat.
+    pads[10].decay = 0.60; pads[10].level = 0.70;
+    pads[10].bodyDampingB1 = 0.06;
+    pads[10].noiseLayerCutoff = 0.90; pads[10].noiseLayerDecay = 0.90;
 
     // ---- Inharmonic Plate Toms (Plate/Mallet, pitch-env kerthump) ----
     const int    tomPads[]  = {5, 7, 9, 11, 12, 14};
@@ -1496,7 +2317,11 @@ Kit experimentalKit() {
     pads[13].bodyModel = BodyModelType::Bell;
     pads[13].material = 0.92; pads[13].size = 0.42; pads[13].decay = 0.78;
     pads[13].strikePosition = 0.32; pads[13].level = 0.72; pads[13].fmRatio = 0.45;
-    pads[13].modeStretch = 0.45; pads[13].decaySkew = 0.65; pads[13].modeScatter = 0.55;
+    // decaySkew neutral (fix plan T4.8, user ruling 2026-11-25, option A): the
+    // old 0.65 was authored for the amplitude tilt; as a per-mode decay tilt
+    // it shortened the high modes until per-pad Decay no longer doubled the
+    // modal ring (Body damping factory-kit case, 2x bar).
+    pads[13].modeStretch = 0.45; pads[13].decaySkew = 0.50; pads[13].modeScatter = 0.55;
     pads[13].nonlinearCoupling = 0.45;
     pads[13].noiseLayerMix = 0.50; pads[13].noiseLayerCutoff = 0.92;
     pads[13].noiseLayerColor = 0.85; pads[13].noiseLayerDecay = 0.72;
@@ -1657,6 +2482,18 @@ Kit experimentalKit() {
     pads[31].bodyDampingB1 = 0.30; pads[31].bodyDampingB3 = 0.0;
     pads[31].outputBus = 1; pads[31].pan = 0.70;
 
+    // T1.16 (MB-017): the Feedback exciter now runs strike-normalised below the
+    // clip rail and Feedback Amount sets its sustain. Amount and level retuned
+    // toward each pad's old decay and rms500 (kit-quality probe, velocity 100);
+    // the levels stop where the pad would reach the bus limiter (pad 18 and 21).
+    pads[2].feedbackAmount  = 0.80; pads[2].level  = 1.00;
+    pads[15].feedbackAmount = 0.45; pads[15].level = 1.00;
+    pads[18].feedbackAmount = 0.45; pads[18].level = 0.90;
+    pads[21].feedbackAmount = 0.45; pads[21].level = 0.60;
+    pads[24].feedbackAmount = 0.45; pads[24].level = 1.00;
+    pads[25].feedbackAmount = 0.55; pads[25].level = 1.00;
+    pads[27].feedbackAmount = 0.55; pads[27].level = 1.00;
+
     k.opts.maxPolyphony   = 16;
     k.opts.globalCoupling = 0.30;
     // crafted left empty: all 32 pads stay live (FX-kit design).
@@ -1771,7 +2608,8 @@ Kit jazzBrushesKit() {
     pads[4].macroComplexity = 0.40;
     pads[4].pan = 0.52;
 
-    // Hi-hats (closed pan 0.40, inherited by pedal/open copies)
+    // Hi-hats (closed pan 0.40, inherited by the open copy; the pedal is
+    // written on its own)
     pads[6].exciterType = ExciterType::NoiseBurst;
     pads[6].bodyModel   = BodyModelType::NoiseBody;
     pads[6].material = 0.85; pads[6].size = 0.13; pads[6].decay = 0.07;
@@ -1784,9 +2622,21 @@ Kit jazzBrushesKit() {
     pads[6].macroBrightness = 0.55; pads[6].macroTightness = 0.70;
     pads[6].pan = 0.40;
 
-    pads[8] = pads[6];
-    pads[8].decay = 0.05; pads[8].noiseLayerDecay = 0.06;
-    pads[8].bodyDampingB1 = 0.70;
+    // Pedal hat (fix plan T5.9, MB-189): its own foot-closed "chick", darker
+    // (material, noise cutoff and colour, click brightness), shorter (b1,
+    // noise decay), quieter and a slightly larger body than the closed hat.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel   = BodyModelType::NoiseBody;
+    pads[8].material = 0.65; pads[8].size = 0.17; pads[8].decay = 0.05;
+    pads[8].level = 0.61; pads[8].chokeGroup = 1;
+    pads[8].noiseLayerMix = 0.85; pads[8].noiseLayerCutoff = 0.66;
+    pads[8].noiseLayerColor = 0.50; pads[8].noiseLayerDecay = 0.06;
+    pads[8].clickLayerMix = 0.18; pads[8].clickLayerContactMs = 0.10;
+    pads[8].clickLayerBrightness = 0.45;
+    pads[8].airLoading = 0.0; pads[8].modeScatter = 0.70;
+    pads[8].bodyDampingB3 = 0.0; pads[8].bodyDampingB1 = 0.80;
+    pads[8].macroBrightness = 0.55; pads[8].macroTightness = 0.70;
+    pads[8].pan = 0.40;
 
     pads[10] = pads[6];
     pads[10].decay = 0.55; pads[10].noiseLayerDecay = 0.78;
@@ -1876,7 +2726,7 @@ Kit jazzBrushesKit() {
     pads[15].bodyModel   = BodyModelType::NoiseBody;
     pads[15].material = 0.92; pads[15].size = 0.32; pads[15].decay = 0.65;
     pads[15].level = 0.70;
-    pads[15].modeStretch = 0.55; pads[15].modeInjectAmount = 0.0; // inject off: 1/k modes ring ~2s undamped (infinite-ring regression)
+    pads[15].modeStretch = 0.55; pads[15].modeInjectAmount = 0.0; // inject off: inject holds a flat plateau until note-off (infinite-ring regression)
     pads[15].nonlinearCoupling = 0.30; pads[15].decaySkew = 0.60;
     pads[15].modeScatter = 0.60; pads[15].airLoading = 0.0;
     pads[15].bodyDampingB3 = 0.30; pads[15].bodyDampingB1 = 0.40;
@@ -2379,10 +3229,22 @@ Kit vintageWoodKit() {
     pads[6].airLoading = 0.0; pads[6].modeScatter = 0.70;
     pads[6].bodyDampingB3 = 0.0; pads[6].bodyDampingB1 = 0.55;
     pads[6].macroBrightness = 0.40;
-    pads[6].pan = 0.62;   // R (inherited by pedal/open copies)
+    pads[6].pan = 0.62;   // R (inherited by the open copy)
 
-    pads[8] = pads[6];
-    pads[8].decay = 0.05; pads[8].noiseLayerDecay = 0.06;
+    // Pedal hat (fix plan T5.9, MB-190): its own foot-closed "chick", darker
+    // (material, noise cutoff and colour, click brightness), shorter (b1,
+    // noise decay), quieter and a slightly larger body than the closed hat.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel = BodyModelType::NoiseBody;
+    pads[8].material = 0.65; pads[8].size = 0.17; pads[8].decay = 0.05;
+    pads[8].level = 0.65; pads[8].chokeGroup = 1;
+    pads[8].noiseLayerMix = 0.85; pads[8].noiseLayerCutoff = 0.60;
+    pads[8].noiseLayerColor = 0.40; pads[8].noiseLayerDecay = 0.06;
+    pads[8].clickLayerMix = 0.20; pads[8].clickLayerBrightness = 0.45;
+    pads[8].airLoading = 0.0; pads[8].modeScatter = 0.70;
+    pads[8].bodyDampingB3 = 0.0; pads[8].bodyDampingB1 = 0.80;
+    pads[8].macroBrightness = 0.40;
+    pads[8].pan = 0.62;
 
     pads[10] = pads[6];
     pads[10].decay = 0.45; pads[10].noiseLayerDecay = 0.42;
@@ -2546,8 +3408,8 @@ Kit orchestralKit() {
     pads[0].secondaryEnabled = 0.0;
     pads[0].tensionModAmt    = 0.16;
     pads[0].modeScatter      = 0.06;
-    pads[0].modeInjectAmount = 0.0;   // inject rings UNDAMPED (no envelope) --
-                                      // the flat ~-20 dBFS plateau read as a
+    pads[0].modeInjectAmount = 0.0;   // inject holds a flat plateau until note-off --
+                                      // the ~-20 dBFS plateau read as a
                                       // synth bass note; archetype mandates 0
     pads[0].clickLayerMix       = 0.32; pads[0].clickLayerContactMs = 0.40;
     pads[0].clickLayerBrightness = 0.32;
@@ -2626,7 +3488,7 @@ Kit orchestralKit() {
     // Timpani toms -- the SAME instrument as pad 0, 6 tunings. airLoading
     // 1.00 (matches pad 0; full loading is the (m,1) pitch-fusion trick),
     // strikePosition 0.83 edge strike (lifts the pitch-carrying (1,1) mode),
-    // modeInject 0 (rings undamped -- the old 0.10-0.12 plateau read as a
+    // modeInject 0 (holds until note-off -- the old 0.10-0.12 plateau read as a
     // synth bass note), level 0.82, per-mode decaySkew tilt + pan row sweep.
     // Pad 12 (MIDI 48, GM Hi-Mid Tom) is a 6th tuning inserted between 11
     // and 14 so GM tom fills run clean across 41/43/45/47/48/50 (the
@@ -2679,7 +3541,10 @@ Kit orchestralKit() {
     pads[18].material = 0.95; pads[18].size = 0.085; pads[18].decay = 0.85;
     pads[18].level = 0.72;   // archetype value (0.65 was clip-dodging leftover)
     pads[18].strikePosition = 0.18;   // free-end antinode
-    pads[18].modeStretch = 0.62; pads[18].decaySkew = 0.40;
+    // decaySkew neutral (fix plan T4.8, user ruling 2026-11-25, option A):
+    // the old 0.40 was authored for the amplitude tilt; under the per-mode
+    // decay law (phys -0.20) the upper partials outlive the 8 s silence bar.
+    pads[18].modeStretch = 0.62; pads[18].decaySkew = 0.50;
     pads[18].modeScatter = 0.12;
     pads[18].clickLayerMix = 0.95; pads[18].clickLayerContactMs = 0.10;
     pads[18].clickLayerBrightness = 0.97;
@@ -2748,14 +3613,21 @@ Kit orchestralKit() {
     // lines (Bell topped out at ~1.36 kHz -> measured ZERO energy 2-8 kHz).
     // size 0.92 -> Plate f0 ~96 Hz (gong band; Plate has no sub-fundamental
     // hum partials, so size compensates). Bright violet wash at ~7 kHz per
-    // the archetype; ~0.4 s morph bloom; inject 0 (rings undamped).
+    // the archetype; ~0.4 s morph bloom; inject 0 (it would hold until note-off).
     pads[13].exciterType = ExciterType::Mallet;
     pads[13].bodyModel = BodyModelType::Plate;
     pads[13].material = 0.85; pads[13].size = 0.95; pads[13].decay = 0.95;
     // size 0.95: measured lowest partial 113.9 Hz at 0.92 (stretch warp on
     // top of the f0 law); 0.95 lands it in the 90-105 Hz gong band.
     pads[13].level = 0.82;
-    pads[13].strikePosition = 0.60;
+    // Fix plan T8.7 (user ruling 2026-11-28, on the retirement fourth stop):
+    // struck at 0.35, was 0.60. At 0.60 the onset's peak sample sat 5.5 dB
+    // over its loudest 10 ms RMS frame, so the auto-release (60 dB under the
+    // tail's peak sample) ended the tail at 0.93x its natural decay (T8.5's
+    // rule (b), bar 0.9, no margin); at 0.35 the crest is 4.4 dB and it reads
+    // 0.953-0.959 over hits 0-7. The click mix, its contact time and the
+    // noise mix do not move the peak (the body's own strike sets it).
+    pads[13].strikePosition = 0.35;
     pads[13].modeStretch = 0.62;
     pads[13].nonlinearCoupling = 0.80;   // bloom
     pads[13].modeInjectAmount = 0.0;
@@ -2813,12 +3685,15 @@ Kit orchestralKit() {
     // semantics; several docs carried the inverted sign). HP at ~780 Hz
     // removes the residual hum after the body+layers sum. b1 0.04:
     // T60 ~3.2 s principal ring (0.30 choked it at 0.46 s).
+    // Fix plan T4.8 (user ruling 2026-11-25, option A): decaySkew now tilts
+    // per-mode DECAY, not amplitude; 0.35 let the upper partials ring past
+    // the 8 s silence bar, so both crotales (16 copies 17) sit at neutral 0.50.
     pads[17].exciterType = ExciterType::Mallet;
     pads[17].bodyModel = BodyModelType::Bell;
     pads[17].material = 0.92; pads[17].size = 0.12; pads[17].decay = 0.85;
     pads[17].level = 0.72;
     pads[17].strikePosition = 0.50;
-    pads[17].decaySkew = 0.35;
+    pads[17].decaySkew = 0.50;
     pads[17].tsFilterType = FilterType::HP;
     pads[17].tsFilterCutoff = 0.53;   // ~780 Hz
     pads[17].clickLayerMix = 0.42; pads[17].clickLayerContactMs = 0.20;
@@ -2929,7 +3804,13 @@ Kit nineOhNineKit() {
     pads[0].material = 0.18; pads[0].size = 0.78; pads[0].decay = 0.22;
     pads[0].level = 0.85;
     pads[0].tsPitchEnvStart = toLogNorm(180);
-    pads[0].tsPitchEnvEnd   = toLogNorm(55);
+    // End 62 Hz (was 55; fix plan T5.10, MB-239): at 55 the 909 kick settled
+    // at 54.6 Hz, 0.57 semitone from Trap Modern's "Sub 808" (56.4 Hz, its
+    // strongest partial over 250-300 ms), so the two kicks shared one pitch.
+    // No peer-reviewed measurement supports exact TR-909 numbers (Reid, "Synth
+    // Secrets: Practical Bass Drum Synthesis", backs only a large downward
+    // sweep): 62 Hz is chosen for distinctness, not taken from a source.
+    pads[0].tsPitchEnvEnd   = toLogNorm(62);
     pads[0].tsPitchEnvTime  = 0.04;
     pads[0].tsPitchEnvCurve = 0.15;
     pads[0].tsDriveAmount   = 0.20;
@@ -3017,9 +3898,22 @@ Kit nineOhNineKit() {
     pads[6].bodyDampingB3 = 0.0; pads[6].bodyDampingB1 = 0.65;
     pads[6].pan = 0.58;
 
-    pads[8] = pads[6];
-    pads[8].decay = 0.04; pads[8].noiseLayerDecay = 0.05;
-    pads[8].bodyDampingB1 = 0.78;
+    // Pedal hat (fix plan T5.9, MB-188): a real TR-909 has no pedal voice; pad
+    // 44 gets its own foot-closed "chick" (user ruling, pre-authorized
+    // 2026-11-28): darker (material, a smaller and darker noise layer),
+    // shorter (b1, noise decay), quieter and a slightly larger body.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel = BodyModelType::NoiseBody;
+    pads[8].material = 0.60; pads[8].size = 0.14; pads[8].decay = 0.04;
+    pads[8].level = 0.62; pads[8].chokeGroup = 1;
+    pads[8].noiseBurstDuration = 0.10;
+    pads[8].noiseLayerMix = 0.65; pads[8].noiseLayerCutoff = 0.75;
+    pads[8].noiseLayerResonance = 0.12;
+    pads[8].noiseLayerColor = 0.70; pads[8].noiseLayerDecay = 0.05;
+    pads[8].clickLayerMix = 0.0;
+    pads[8].airLoading = 0.0; pads[8].modeScatter = 0.0;
+    pads[8].bodyDampingB3 = 0.0; pads[8].bodyDampingB1 = 0.85;
+    pads[8].pan = 0.58;
 
     pads[10] = pads[6];
     pads[10].decay = 0.42; pads[10].noiseLayerDecay = 0.40;
@@ -3230,8 +4124,21 @@ Kit linnDrumKit() {
     pads[6].airLoading = 0.0;
     pads[6].bodyDampingB3 = 0.0; pads[6].bodyDampingB1 = 0.55;
 
-    pads[8] = pads[6];
-    pads[8].decay = 0.06; pads[8].noiseLayerDecay = 0.07;
+    // Pedal hat (fix plan T5.9, MB-191): its own foot-closed "chick". The
+    // closed hat is already dark, so the pedal's darker colour comes from a
+    // low-pass at about 5.8 kHz (20 * 1000^0.82 Hz) with the darker material,
+    // noise and click; shorter (b1, noise decay), quieter and a slightly
+    // larger body than the closed hat.
+    pads[8].exciterType = ExciterType::NoiseBurst;
+    pads[8].bodyModel = BodyModelType::NoiseBody;
+    pads[8].material = 0.60; pads[8].size = 0.16; pads[8].decay = 0.06;
+    pads[8].level = 0.65; pads[8].chokeGroup = 1;
+    pads[8].noiseLayerMix = 0.78; pads[8].noiseLayerCutoff = 0.53;
+    pads[8].noiseLayerColor = 0.35; pads[8].noiseLayerDecay = 0.07;
+    pads[8].clickLayerMix = 0.18; pads[8].clickLayerBrightness = 0.45;
+    pads[8].tsFilterType = FilterType::LP; pads[8].tsFilterCutoff = 0.82;
+    pads[8].airLoading = 0.0;
+    pads[8].bodyDampingB3 = 0.0; pads[8].bodyDampingB1 = 0.80;
 
     pads[10] = pads[6];
     pads[10].decay = 0.40; pads[10].noiseLayerDecay = 0.38;
@@ -3576,9 +4483,9 @@ Kit modularWestCoastKit() {
     pads[10].noiseLayerDecay = 0.48;
 
     // Toms (inharmonic plates). decaySkew 0.40 (FIX: was neutral 0.50 — applies
-    // the real M-5 per-mode tilt the plan claimed). tensionMod 0.45 is INERT on
-    // Plate (Membrane-only); the kerthump comes from the pitch env. Pan sweeps
-    // L->R across the row.
+    // the real M-5 per-mode tilt the plan claimed). tensionMod 0.45 drives the
+    // Plate's downward gong glide (fix plan T4.24, MB-235; it was inert before);
+    // the kerthump comes from the pitch env. Pan sweeps L->R across the row.
     const int    tomPads[] = {5, 7, 9, 11, 12, 14};
     const double tomPan[]  = {0.30, 0.38, 0.46, 0.54, 0.62, 0.70};
     for (int i = 0; i < 6; ++i) {
@@ -3729,6 +4636,15 @@ Kit modularWestCoastKit() {
     pads[19].clickLayerMix = 0.0;
     pads[19].bodyDampingB1 = 0.25; pads[19].bodyDampingB3 = 0.20;
     pads[19].outputBus = 1; pads[19].pan = 0.28;
+
+    // T1.16 (MB-017): the Feedback exciter now runs strike-normalised below the
+    // clip rail and Feedback Amount sets its sustain. Amount and level retuned
+    // toward each pad's old decay and rms500 (kit-quality probe, velocity 100).
+    pads[0].feedbackAmount  = 1.00; pads[0].level  = 1.00;
+    pads[7].feedbackAmount  = 1.00; pads[7].level  = 1.00;
+    pads[11].feedbackAmount = 1.00; pads[11].level = 1.00;
+    pads[14].feedbackAmount = 1.00; pads[14].level = 1.00;
+    pads[18].feedbackAmount = 0.55; pads[18].level = 1.00;
 
     k.opts.maxPolyphony    = 12;
     k.opts.stealingPolicy  = 1;
@@ -3962,7 +4878,9 @@ Kit handDrumsKit() {
 
     // 100% Membrane+Impulse pitched hand-drum ensemble. Cross-kit
     // duplicates (cajon/woodblock/frame/shaker) removed; pads 3/5/7/9/11
-    // re-cast as hand-drum articulations + new voices on 1/13/14/15.
+    // re-cast as hand-drum articulations + new voices on 1/13/14/15. Latin
+    // Perc's congas and bongos are its own Latin tuning, not copies of
+    // pads 0/2/4/6/8 (fix plan T5.12, MB-194).
     // NEW axes per plan: pan spread, decaySkew tilt (0.38 dry -> 0.62 deep),
     // modeInject 1/k on deep voices, NLC bloom on open/tone/bass (0 on
     // slaps/tips), tensionMod 0 on chokes -> 0.45 on the udu hand-bend.
@@ -4183,8 +5101,11 @@ Kit handDrumsKit() {
     pads[13].bodyModel = BodyModelType::Membrane;
     pads[13].material = 0.30; pads[13].size = 0.78; pads[13].decay = 0.42;
     pads[13].level = 0.82; pads[13].strikePosition = 0.45;
-    pads[13].tsPitchEnvStart = toLogNorm(149);
-    pads[13].tsPitchEnvEnd   = toLogNorm(85);
+    // Fix plan T5.14: the bloop sits about 4 semitones under the Djembe bass
+    // (46); at 149 -> 85 Hz the two were one sound (band distance 1.10 dB,
+    // centroid ratio 1.009, the kit-quality probe's near-duplicate rule).
+    pads[13].tsPitchEnvStart = toLogNorm(118);
+    pads[13].tsPitchEnvEnd   = toLogNorm(66);
     pads[13].tsPitchEnvTime  = 0.05;
     pads[13].airLoading = 0.70; pads[13].modeScatter = 0.18;
     pads[13].modeInjectAmount = 0.14; pads[13].decaySkew = 0.60;
@@ -4251,20 +5172,31 @@ Kit latinPercKit() {
     Kit k{"Latin Perc", "Percussive", defaultPads(), {}, {}};
     auto& pads = k.pads;
 
-    // Latin Perc -- 28 distinct voices, family-grouped. Key corrections:
+    // Latin Perc -- 28 voices, family-grouped; no two pads render as
+    // near-duplicates and none duplicates a Hand Drums pad (fix plan T5.12,
+    // checked by test_factory_kit_sameness.cpp). Key corrections:
     // clave/triangle Bell->Shell (free-free bar) with b3=0.70 wood override
-    // on claves/castanets; timbales de-duplicated; cowbell feedback no-op
-    // removed; pandeiro b1/b3 set explicit (metallic shimmer). Exact per-pad
-    // values reconstructed from the cited archetypes + sibling kits within
-    // the plan's documented semantics (no structured table in repo).
+    // on claves/castanets, whose clicks are at 0.45 so the shell carries the
+    // pitch; timbales de-duplicated; cowbell feedback no-op removed; pandeiro
+    // b1/b3 set explicit (metallic shimmer); cabasa bright and short, shaker
+    // dark and long. Exact per-pad values reconstructed from the cited
+    // archetypes + sibling kits within the plan's documented semantics (no
+    // structured table in repo).
 
-    // Bongo Macho hi (0) -- Membrane/Impulse
+    // Pads 0-4 are the Latin tuning of the congas and bongos (fix plan T5.12,
+    // MB-194): higher, tighter heads than Hand Drums (Size 0.05 smaller, End
+    // pitch 2-3 semitones higher) struck nearer the edge (strikePosition
+    // 0.45), Level 1.00 (the smaller head and the outer strike play about
+    // 2 dB quieter). They used to copy Hand Drums pads 6, 8, 2, 0 and 4 field
+    // for field.
+
+    // Bongo Macho hi (0) -- Membrane/Impulse, 416 Hz (Hand Drums macho 350)
     pads[0].exciterType = ExciterType::Impulse;
     pads[0].bodyModel = BodyModelType::Membrane;
-    pads[0].material = 0.55; pads[0].size = 0.32; pads[0].decay = 0.28;
-    pads[0].level = 0.80; pads[0].strikePosition = 0.30;
-    pads[0].tsPitchEnvStart = toLogNorm(420);
-    pads[0].tsPitchEnvEnd   = toLogNorm(350);
+    pads[0].material = 0.55; pads[0].size = 0.27; pads[0].decay = 0.28;
+    pads[0].level = 1.00; pads[0].strikePosition = 0.45;
+    pads[0].tsPitchEnvStart = toLogNorm(500);
+    pads[0].tsPitchEnvEnd   = toLogNorm(416);
     pads[0].tsPitchEnvTime  = 0.04;
     pads[0].airLoading = 0.42; pads[0].modeScatter = 0.10;
     pads[0].decaySkew = 0.46; pads[0].nonlinearCoupling = 0.12;
@@ -4277,21 +5209,35 @@ Kit latinPercKit() {
     pads[0].bodyDampingB1 = 0.30; pads[0].bodyDampingB3 = 0.10;
     pads[0].pan = 0.60;
 
-    // Bongo Hembra lo (1)
-    pads[1] = pads[0];
-    pads[1].size = 0.40; pads[1].decay = 0.32;
-    pads[1].tsPitchEnvStart = toLogNorm(340);
-    pads[1].tsPitchEnvEnd   = toLogNorm(280);
+    // Bongo Hembra lo (1) -- 314 Hz (Hand Drums hembra 280); lighter air
+    // loading (0.28) and a darker click (0.55) keep it apart from Hand Drums
+    // hembra 44, bongo hi 42 and tan-tan 50 around it
+    pads[1].exciterType = ExciterType::Impulse;
+    pads[1].bodyModel = BodyModelType::Membrane;
+    pads[1].material = 0.55; pads[1].size = 0.35; pads[1].decay = 0.32;
+    pads[1].level = 1.00; pads[1].strikePosition = 0.45;
+    pads[1].tsPitchEnvStart = toLogNorm(380);
+    pads[1].tsPitchEnvEnd   = toLogNorm(314);
+    pads[1].tsPitchEnvTime  = 0.04;
+    pads[1].airLoading = 0.28; pads[1].modeScatter = 0.10;
     pads[1].decaySkew = 0.50; pads[1].nonlinearCoupling = 0.14;
+    pads[1].couplingStrength = 0.25; pads[1].secondaryEnabled = 1.0;
+    pads[1].secondarySize = 0.30; pads[1].secondaryMaterial = 0.40;
+    pads[1].tensionModAmt = 0.22;
+    pads[1].clickLayerMix = 0.55; pads[1].clickLayerContactMs = 0.15;
+    pads[1].clickLayerBrightness = 0.55;
+    pads[1].noiseLayerMix = 0.10; pads[1].noiseLayerColor = 0.40;
+    pads[1].bodyDampingB1 = 0.30; pads[1].bodyDampingB3 = 0.10;
     pads[1].pan = 0.56;
 
-    // Conga Hi open (2)
+    // Conga Hi open (2) -- 236 Hz (Hand Drums conga hi 210), tighter head
+    // (b1 0.42, b3 0.22) than Hand Drums quinto 39 and tan-tan 50 above it
     pads[2].exciterType = ExciterType::Impulse;
     pads[2].bodyModel = BodyModelType::Membrane;
-    pads[2].material = 0.50; pads[2].size = 0.50; pads[2].decay = 0.32;
-    pads[2].level = 0.80; pads[2].strikePosition = 0.30;
-    pads[2].tsPitchEnvStart = toLogNorm(280);
-    pads[2].tsPitchEnvEnd   = toLogNorm(210);
+    pads[2].material = 0.50; pads[2].size = 0.45; pads[2].decay = 0.32;
+    pads[2].level = 1.00; pads[2].strikePosition = 0.45;
+    pads[2].tsPitchEnvStart = toLogNorm(315);
+    pads[2].tsPitchEnvEnd   = toLogNorm(236);
     pads[2].tsPitchEnvTime  = 0.04;
     pads[2].airLoading = 0.50; pads[2].modeScatter = 0.10;
     pads[2].decaySkew = 0.50; pads[2].nonlinearCoupling = 0.14;
@@ -4301,16 +5247,16 @@ Kit latinPercKit() {
     pads[2].clickLayerMix = 0.55; pads[2].clickLayerContactMs = 0.16;
     pads[2].clickLayerBrightness = 0.65;
     pads[2].noiseLayerMix = 0.12; pads[2].noiseLayerColor = 0.45;
-    pads[2].bodyDampingB1 = 0.30; pads[2].bodyDampingB3 = 0.10;
+    pads[2].bodyDampingB1 = 0.42; pads[2].bodyDampingB3 = 0.22;
     pads[2].pan = 0.44;
 
-    // Conga Lo open (3)
+    // Conga Lo open (3) -- 178 Hz (Hand Drums tumba 150)
     pads[3].exciterType = ExciterType::Impulse;
     pads[3].bodyModel = BodyModelType::Membrane;
-    pads[3].material = 0.45; pads[3].size = 0.62; pads[3].decay = 0.40;
-    pads[3].level = 0.80; pads[3].strikePosition = 0.45;
-    pads[3].tsPitchEnvStart = toLogNorm(200);
-    pads[3].tsPitchEnvEnd   = toLogNorm(150);
+    pads[3].material = 0.45; pads[3].size = 0.57; pads[3].decay = 0.40;
+    pads[3].level = 1.00; pads[3].strikePosition = 0.45;
+    pads[3].tsPitchEnvStart = toLogNorm(238);
+    pads[3].tsPitchEnvEnd   = toLogNorm(178);
     pads[3].tsPitchEnvTime  = 0.04;
     pads[3].airLoading = 0.55; pads[3].modeScatter = 0.10;
     pads[3].modeInjectAmount = 0.10; pads[3].decaySkew = 0.60;
@@ -4325,11 +5271,12 @@ Kit latinPercKit() {
     pads[3].macroBodySize = 0.55;
     pads[3].pan = 0.40;
 
-    // Conga Slap (4)
+    // Conga Slap (4) -- no pitch envelope: the smaller head (Size 0.45, Hand
+    // Drums slap 0.50) sets the higher pitch; shorter (b1 0.55)
     pads[4].exciterType = ExciterType::Impulse;
     pads[4].bodyModel = BodyModelType::Membrane;
-    pads[4].material = 0.55; pads[4].size = 0.50; pads[4].decay = 0.18;
-    pads[4].level = 0.85; pads[4].strikePosition = 0.10;
+    pads[4].material = 0.55; pads[4].size = 0.45; pads[4].decay = 0.18;
+    pads[4].level = 1.00; pads[4].strikePosition = 0.45;
     pads[4].airLoading = 0.40; pads[4].modeScatter = 0.30;
     pads[4].decaySkew = 0.40;
     pads[4].couplingStrength = 0.20; pads[4].secondaryEnabled = 1.0;
@@ -4338,7 +5285,7 @@ Kit latinPercKit() {
     pads[4].clickLayerMix = 0.85; pads[4].clickLayerContactMs = 0.10;
     pads[4].clickLayerBrightness = 0.85;
     pads[4].noiseLayerMix = 0.15; pads[4].noiseLayerColor = 0.40;
-    pads[4].bodyDampingB1 = 0.45; pads[4].bodyDampingB3 = 0.10;
+    pads[4].bodyDampingB1 = 0.55; pads[4].bodyDampingB3 = 0.10;
     pads[4].macroPunch = 0.85;
     pads[4].pan = 0.42;
 
@@ -4408,24 +5355,39 @@ Kit latinPercKit() {
     pads[10].size = 0.22; pads[10].fmRatio = 0.55; pads[10].decay = 0.35;
     pads[10].pan = 0.40;
 
-    // Clave Hi (11) -- Bell -> Shell (free-free bar), b3=0.70 dry-wood override
+    // Clave Hi (11) -- Bell -> Shell (free-free bar), b3=0.70 dry-wood override.
+    // Click 0.45 so the shell carries the pitch (fix plan T5.12, MB-193: at
+    // 0.92 one click dominated both claves and the castanets); Size 0.06 puts
+    // the bar at 1306 Hz, Clave Lo (0.30) at 752 Hz, the castanets (0.12)
+    // between them; the claves' click is darker (0.60 / 0.50) than the
+    // castanets' (0.90).
     pads[11].exciterType = ExciterType::Impulse;
     pads[11].bodyModel = BodyModelType::Shell;
-    pads[11].material = 0.85; pads[11].size = 0.10; pads[11].decay = 0.12;
+    pads[11].material = 0.85; pads[11].size = 0.06; pads[11].decay = 0.12;
     pads[11].level = 0.80; pads[11].strikePosition = 0.85;  // free-end antinode
     pads[11].modeStretch = 0.50; pads[11].decaySkew = 0.45;
     pads[11].modeScatter = 0.10;
-    pads[11].clickLayerMix = 0.92; pads[11].clickLayerContactMs = 0.06;
-    pads[11].clickLayerBrightness = 0.92;
+    pads[11].clickLayerMix = 0.45; pads[11].clickLayerContactMs = 0.06;
+    pads[11].clickLayerBrightness = 0.60;
     pads[11].noiseLayerMix = 0.0;
     pads[11].airLoading = 0.0;
     pads[11].bodyDampingB3 = 0.70; pads[11].bodyDampingB1 = 0.40;
     pads[11].macroBrightness = 0.85;
     pads[11].pan = 0.34;
 
-    // Clave Lo (12)
-    pads[12] = pads[11];
-    pads[12].size = 0.16; pads[12].decay = 0.16;
+    // Clave Lo (12) -- the larger bar, written out (it used to copy pad 11)
+    pads[12].exciterType = ExciterType::Impulse;
+    pads[12].bodyModel = BodyModelType::Shell;
+    pads[12].material = 0.85; pads[12].size = 0.30; pads[12].decay = 0.16;
+    pads[12].level = 0.80; pads[12].strikePosition = 0.85;  // free-end antinode
+    pads[12].modeStretch = 0.50; pads[12].decaySkew = 0.45;
+    pads[12].modeScatter = 0.10;
+    pads[12].clickLayerMix = 0.45; pads[12].clickLayerContactMs = 0.06;
+    pads[12].clickLayerBrightness = 0.50;
+    pads[12].noiseLayerMix = 0.0;
+    pads[12].airLoading = 0.0;
+    pads[12].bodyDampingB3 = 0.70; pads[12].bodyDampingB1 = 0.40;
+    pads[12].macroBrightness = 0.85;
     pads[12].pan = 0.38;
 
     // Woodblock Hi (13) -- Plate/Impulse (free-plate Chladni)
@@ -4461,32 +5423,35 @@ Kit latinPercKit() {
     pads[15].bodyDampingB3 = 0.0; pads[15].bodyDampingB1 = 0.45;
     pads[15].pan = 0.44;
 
-    // Cabasa (16) -- NoiseBody, PhISEM broad (reso 0.16, r=0.7)
+    // Cabasa (16) -- NoiseBody, PhISEM broad (reso 0.16, r=0.7); the bright,
+    // short beaded scrape of the pair (the shaker is darker and longer;
+    // fix plan T5.12, MB-193)
     pads[16].exciterType = ExciterType::NoiseBurst;
     pads[16].bodyModel = BodyModelType::NoiseBody;
     pads[16].material = 0.85; pads[16].size = 0.10; pads[16].decay = 0.10;
     pads[16].level = 0.65;
-    pads[16].noiseBurstDuration = 0.25;
-    pads[16].noiseLayerMix = 0.85; pads[16].noiseLayerCutoff = 0.73;
+    pads[16].noiseBurstDuration = 0.15;
+    pads[16].noiseLayerMix = 0.85; pads[16].noiseLayerCutoff = 0.85;
     pads[16].noiseLayerResonance = 0.16;
-    pads[16].noiseLayerColor = 0.75; pads[16].noiseLayerDecay = 0.10;
+    pads[16].noiseLayerColor = 0.85; pads[16].noiseLayerDecay = 0.07;
     pads[16].clickLayerMix = 0.0;
     pads[16].airLoading = 0.0; pads[16].modeScatter = 0.30;
-    pads[16].bodyDampingB3 = 0.0; pads[16].bodyDampingB1 = 0.55;
+    pads[16].bodyDampingB3 = 0.0; pads[16].bodyDampingB1 = 0.70;
     pads[16].pan = 0.56;
 
-    // Hand Shaker (17) -- NoiseBody, PhISEM mid
+    // Hand Shaker (17) -- NoiseBody, PhISEM mid; darker and longer than the
+    // cabasa (fix plan T5.12, MB-193)
     pads[17].exciterType = ExciterType::NoiseBurst;
     pads[17].bodyModel = BodyModelType::NoiseBody;
-    pads[17].material = 0.82; pads[17].size = 0.12; pads[17].decay = 0.12;
+    pads[17].material = 0.68; pads[17].size = 0.12; pads[17].decay = 0.12;
     pads[17].level = 0.66;
-    pads[17].noiseBurstDuration = 0.35;
-    pads[17].noiseLayerMix = 0.85; pads[17].noiseLayerCutoff = 0.70;
+    pads[17].noiseBurstDuration = 0.45;
+    pads[17].noiseLayerMix = 0.85; pads[17].noiseLayerCutoff = 0.50;
     pads[17].noiseLayerResonance = 0.28;
-    pads[17].noiseLayerColor = 0.72; pads[17].noiseLayerDecay = 0.12;
+    pads[17].noiseLayerColor = 0.50; pads[17].noiseLayerDecay = 0.28;
     pads[17].clickLayerMix = 0.0;
     pads[17].airLoading = 0.0; pads[17].modeScatter = 0.36;
-    pads[17].bodyDampingB3 = 0.0; pads[17].bodyDampingB1 = 0.50;
+    pads[17].bodyDampingB3 = 0.0; pads[17].bodyDampingB1 = 0.25;
     pads[17].pan = 0.50;
 
     // Guiro (18) -- NoiseBody/Friction scrape
@@ -4568,13 +5533,14 @@ Kit latinPercKit() {
     pads[22].macroBrightness = 0.85;
     pads[22].pan = 0.66;
 
-    // Conga Bass center (23) -- deep open conga + 1/k weight
+    // Conga Bass center (23) -- deep open conga + 1/k weight, 134 Hz below
+    // the Latin tumba 39 (178 Hz) and Hand Drums tumba 36 (150 Hz)
     pads[23].exciterType = ExciterType::Impulse;
     pads[23].bodyModel = BodyModelType::Membrane;
-    pads[23].material = 0.42; pads[23].size = 0.60; pads[23].decay = 0.42;
+    pads[23].material = 0.42; pads[23].size = 0.66; pads[23].decay = 0.42;
     pads[23].level = 0.82; pads[23].strikePosition = 0.50;
-    pads[23].tsPitchEnvStart = toLogNorm(200);
-    pads[23].tsPitchEnvEnd   = toLogNorm(150);
+    pads[23].tsPitchEnvStart = toLogNorm(178);
+    pads[23].tsPitchEnvEnd   = toLogNorm(134);
     pads[23].tsPitchEnvTime  = 0.05;
     pads[23].airLoading = 0.58; pads[23].modeScatter = 0.12;
     pads[23].modeInjectAmount = 0.12; pads[23].decaySkew = 0.60;
@@ -4645,15 +5611,17 @@ Kit latinPercKit() {
     pads[26].bodyDampingB1 = 0.34; pads[26].bodyDampingB3 = 0.10;
     pads[26].pan = 0.50;
 
-    // Castanets (27) -- Shell/Impulse dry-wood click pair, choke group 2
+    // Castanets (27) -- Shell/Impulse dry-wood click pair, choke group 2.
+    // Brighter material and a shorter contact than the claves, the shell
+    // (Size 0.12) between Clave Hi and Clave Lo, click 0.45 (fix plan T5.12)
     pads[27].exciterType = ExciterType::Impulse;
     pads[27].bodyModel = BodyModelType::Shell;
-    pads[27].material = 0.80; pads[27].size = 0.06; pads[27].decay = 0.08;
+    pads[27].material = 0.90; pads[27].size = 0.12; pads[27].decay = 0.08;
     pads[27].level = 0.76; pads[27].strikePosition = 0.85;
     pads[27].chokeGroup = 2;
     pads[27].modeStretch = 0.50; pads[27].decaySkew = 0.42;
     pads[27].modeScatter = 0.10;
-    pads[27].clickLayerMix = 0.92; pads[27].clickLayerContactMs = 0.06;
+    pads[27].clickLayerMix = 0.45; pads[27].clickLayerContactMs = 0.03;
     pads[27].clickLayerBrightness = 0.90;
     pads[27].noiseLayerMix = 0.0;
     pads[27].airLoading = 0.0;
@@ -4673,7 +5641,7 @@ Kit tablaKit() {
     Kit k{"Tabla", "Percussive", defaultPads(), {}, {}};
     auto& pads = k.pads;
 
-    // Full N/S-Indian classical ensemble: 30 distinct pads (was 10, 5 clones).
+    // Full N/S-Indian classical ensemble: 32 distinct pads (was 10, 5 clones).
     // Tabla bol set (0-8), Dholak/Mridangam/Ghatam/Kanjira/Daf, a pitched
     // tarang melodic row, Manjira/Tingsha (Bell), Chimta (NoiseBody),
     // Khartal (Shell), and a 2-string Tanpura drone (String/Friction, aux1).
@@ -4714,7 +5682,11 @@ Kit tablaKit() {
     // Dayan 'Na' open tone (2) -- syahi 1/k via ModeInject 0.30
     pads[2].exciterType = ExciterType::Impulse;
     pads[2].bodyModel = BodyModelType::Membrane;
-    pads[2].material = 0.50; pads[2].size = 0.42; pads[2].decay = 0.58;
+    // Size 0.46 (was 0.42): with the pitch envelope active Size no longer
+    // sets the pitch, but it still places the ModeInject partials; at 0.42 Na
+    // shared them with tarang 17 and Dhin 23 and rendered as their
+    // near-duplicate (fix plan T5.11, MB-185).
+    pads[2].material = 0.50; pads[2].size = 0.46; pads[2].decay = 0.58;
     pads[2].level = 0.80; pads[2].strikePosition = 0.40;
     pads[2].tsPitchEnvStart = toLogNorm(420);
     pads[2].tsPitchEnvEnd   = toLogNorm(380);
@@ -4733,6 +5705,7 @@ Kit tablaKit() {
 
     // Dayan 'Tin' edge (3)
     pads[3] = pads[2];
+    pads[3].size = 0.42;   // Tin keeps the size it had before Na's moved (T5.11)
     pads[3].decay = 0.22; pads[3].strikePosition = 0.10;
     pads[3].modeInjectAmount = 0.20; pads[3].decaySkew = 0.40;
     pads[3].clickLayerMix = 0.85; pads[3].clickLayerBrightness = 0.85;
@@ -4771,10 +5744,29 @@ Kit tablaKit() {
     pads[5].bodyDampingB1 = 0.45; pads[5].bodyDampingB3 = 0.05;
     pads[5].pan = 0.58;
 
-    // Bayan 'Ge' extreme gliss (6)
-    pads[6] = pads[0];
-    pads[6].decay = 0.85; pads[6].tensionModAmt = 0.85;
+    // Bayan 'Ge' extreme gliss (6) -- the open bass with the wrist pressed
+    // down hard: a wider, longer glide than Dha/Ge (0) (280 -> 40 Hz over
+    // Time 0.45 against 180 -> 70 Hz over 0.20), struck nearer the edge,
+    // Level 0.92 so it sits within 0.7 dB of pad 0's rms500 (fix plan T5.11,
+    // MB-185: was a copy of pad 0 with Decay changes).
+    pads[6].exciterType = ExciterType::Impulse;
+    pads[6].bodyModel = BodyModelType::Membrane;
+    pads[6].material = 0.30; pads[6].size = 0.72; pads[6].decay = 0.85;
+    pads[6].level = 0.92; pads[6].strikePosition = 0.35;
+    pads[6].tsPitchEnvStart = toLogNorm(280);
+    pads[6].tsPitchEnvEnd   = toLogNorm(40);
+    pads[6].tsPitchEnvTime  = 0.45;
+    pads[6].airLoading = 0.62; pads[6].modeScatter = 0.10;
+    pads[6].couplingStrength = 0.32; pads[6].secondaryEnabled = 1.0;
+    pads[6].secondarySize = 0.45; pads[6].secondaryMaterial = 0.40;
+    pads[6].tensionModAmt = 0.85;
+    pads[6].clickLayerMix = 0.45; pads[6].clickLayerContactMs = 0.18;
+    pads[6].clickLayerBrightness = 0.45;
+    pads[6].noiseLayerMix = 0.10; pads[6].noiseLayerColor = 0.42;
+    pads[6].bodyDampingB1 = 0.30; pads[6].bodyDampingB3 = 0.05;
     pads[6].decaySkew = 0.65;
+    pads[6].macroComplexity = 0.70;
+    pads[6].pan = 0.42;
 
     // Dayan 'Ti' damped edge (7)
     pads[7] = pads[3];
@@ -5003,10 +5995,27 @@ Kit tablaKit() {
     pads[22].bodyDampingB3 = 0.70; pads[22].bodyDampingB1 = 0.40;  // dry wood
     pads[22].pan = 0.38;
 
-    // Tabla 'Dhin' composite (23) -- open dayan with ring
-    pads[23] = pads[2];
-    pads[23].decay = 0.62; pads[23].strikePosition = 0.42;
-    pads[23].tensionModAmt = 0.20; pads[23].decaySkew = 0.62;
+    // Tabla 'Dhin' composite (23) -- open dayan with ring: Na's pitch on a
+    // smaller head (Size 0.38: its own ModeInject partials), a low, strong
+    // shell ring (the bayan's share) and darker breath (fix plan T5.11,
+    // MB-185: was a copy of pad 2 with small Decay / strike changes).
+    pads[23].exciterType = ExciterType::Impulse;
+    pads[23].bodyModel = BodyModelType::Membrane;
+    pads[23].material = 0.50; pads[23].size = 0.38; pads[23].decay = 0.62;
+    pads[23].level = 0.80; pads[23].strikePosition = 0.42;
+    pads[23].tsPitchEnvStart = toLogNorm(420);
+    pads[23].tsPitchEnvEnd   = toLogNorm(380);
+    pads[23].tsPitchEnvTime  = 0.04;
+    pads[23].airLoading = 0.45; pads[23].modeScatter = 0.05;
+    pads[23].modeInjectAmount = 0.30; pads[23].decaySkew = 0.62;
+    pads[23].couplingStrength = 0.60; pads[23].secondaryEnabled = 1.0;
+    pads[23].secondarySize = 0.90; pads[23].secondaryMaterial = 0.30;
+    pads[23].tensionModAmt = 0.20;
+    pads[23].clickLayerMix = 0.55; pads[23].clickLayerContactMs = 0.12;
+    pads[23].clickLayerBrightness = 0.78;
+    pads[23].noiseLayerMix = 0.20; pads[23].noiseLayerColor = 0.30;
+    pads[23].bodyDampingB1 = 0.30; pads[23].bodyDampingB3 = 0.05;
+    pads[23].nonlinearCoupling = 0.20;
     pads[23].pan = 0.50;
 
     // Tanpura drone Sa (24) -- String/Friction, aux bus 1
@@ -5075,9 +6084,29 @@ Kit tablaKit() {
     pads[29].clickLayerContactMs = 0.28; pads[29].clickLayerBrightness = 0.38;
     pads[29].pan = 0.40;
 
-    // Dayan-tarang spare (30) + Bayan-tarang spare (31) -- optional
-    pads[30] = pads[17];
+    // Dayan-tarang top (30): its own pitch, continuing the 300 / 360 / 430 /
+    // 500 Hz row (16 / 17 / 18 / 27) upward (fix plan T5.11, MB-185: was a
+    // copy of pad 17).
+    pads[30].exciterType = ExciterType::Impulse;
+    pads[30].bodyModel = BodyModelType::Membrane;
+    pads[30].material = 0.52; pads[30].size = 0.24;
+    pads[30].decay = 0.55; pads[30].level = 0.78;
+    pads[30].strikePosition = 0.40;
+    pads[30].tsPitchEnvStart = toLogNorm(590);
+    pads[30].tsPitchEnvEnd   = toLogNorm(555);
+    pads[30].tsPitchEnvTime  = 0.03;
+    pads[30].airLoading = 0.45; pads[30].modeScatter = 0.05;
+    pads[30].modeInjectAmount = 0.30; pads[30].decaySkew = 0.58;
+    pads[30].couplingStrength = 0.32; pads[30].secondaryEnabled = 1.0;
+    pads[30].secondarySize = 0.35; pads[30].secondaryMaterial = 0.45;
+    pads[30].tensionModAmt = 0.12;
+    pads[30].clickLayerMix = 0.45; pads[30].clickLayerContactMs = 0.14;
+    pads[30].clickLayerBrightness = 0.72;
+    pads[30].noiseLayerMix = 0.06; pads[30].noiseLayerColor = 0.45;
+    pads[30].bodyDampingB1 = 0.28; pads[30].bodyDampingB3 = 0.05;
     pads[30].pan = 0.50;
+
+    // Bayan-tarang spare (31) -- optional
     pads[31] = pads[26];
     pads[31].size = 0.62;
     pads[31].pan = 0.44;
@@ -5637,7 +6666,11 @@ Kit cajonFramesKit() {
     pads[16].clickLayerBrightness = 0.82;
     pads[16].noiseLayerMix = 0.0;
     pads[16].airLoading = 0.0;
-    pads[16].bodyDampingB3 = 0.70;
+    // Fix plan T4.32 (MB-280, user ruling 2026-11-26, option A): b3 was 0.70;
+    // under T4.12's Hertz contact the ring at Decay 0.2 lasted about 5 ms, less
+    // than one 10 ms frame of the Decay measurement. 0.17 rings past 10 ms at
+    // Decay 0.2 on every hit and keeps the 2x Decay range (3.0-3.6x).
+    pads[16].bodyDampingB3 = 0.17;
     pads[16].pan = 0.36;
 
     // Guiro (17) -- NoiseBody/Friction scrape (no beater click)
@@ -5923,6 +6956,14 @@ Kit glassBellGardenKit() {
         pads[25].frictionPressure = 0.30;
     }
 
+    // Fix plan T4.32 (MB-280, user ruling 2026-11-26, option A, extending
+    // T4.8's): the FM bells 11 (Decay Skew 0.68) and 23 (0.81) put their audible
+    // modes at the 8x per-mode decay clamp, shorter than the FMImpulse
+    // envelope, so per-pad Decay moved their ring 1.86x / 1.44x. Neutral skew
+    // reads 3.60x / 3.25x.
+    pads[11].decaySkew = 0.50;
+    pads[23].decaySkew = 0.50;
+
     // --- Bell-tree glissando cascade 27-31 (NoiseBurst, choke 1, aux 1) ---
     {
         const double size[] = {0.34, 0.28, 0.22, 0.16, 0.10};
@@ -6066,7 +7107,7 @@ Kit droneSustainKit() {
             pads[p].tsFilterEnvRelease = 0.65;
             pads[p].modeScatter = 0.40;
             pads[p].airLoading = 0.0;
-            pads[p].tensionModAmt = 0.0; // no-op on Plate/Shell (removed)
+            pads[p].tensionModAmt = 0.0; // no glide (a Plate glides when > 0, T4.24)
             pads[p].couplingStrength = 0.30; pads[p].secondaryEnabled = 0.0;
             pads[p].noiseLayerMix = 0.30; pads[p].noiseLayerColor = 0.70; // White
             pads[p].noiseLayerCutoff = 0.55; pads[p].noiseLayerDecay = 0.85;
@@ -6106,6 +7147,13 @@ Kit droneSustainKit() {
             pads[p].macroComplexity = 0.85;
             pads[p].outputBus = 1; pads[p].pan = pan[i];
         }
+        // Fix plan T4.32 (MB-280, user ruling 2026-11-26, option A: kit data):
+        // the two smallest bowls 14 and 18 kept the default b3 0.40, whose
+        // f^2 damping at their pitch ended the body ring inside the Friction
+        // bow (about 45 ms at Decay 0.2, 85 ms at 0.8: 1.88x / 1.87x). b3 0.20
+        // gives 2.71-2.89x / 2.56-2.77x over 8 hits.
+        pads[14].bodyDampingB3 = 0.20;
+        pads[18].bodyDampingB3 = 0.20;
     }
 
     // --- Ghost Tones 20,22 (Bell/Mallet) + 21 (String/FMImpulse) + 23 (String/Friction) ---
@@ -6216,6 +7264,24 @@ Kit droneSustainKit() {
             pads[p].pan = pan[i];
         }
     }
+
+    // T1.16 (MB-017): the Feedback exciter now runs strike-normalised below the
+    // clip rail and Feedback Amount sets its sustain. Amount and level retuned
+    // toward each pad's old decay and rms500 (kit-quality probe, velocity 100).
+    pads[8].feedbackAmount  = 1.00; pads[8].level  = 1.00;
+    pads[9].feedbackAmount  = 0.70; pads[9].level  = 1.00;
+    pads[10].feedbackAmount = 1.00; pads[10].level = 1.00;
+    pads[11].feedbackAmount = 0.90; pads[11].level = 1.00;
+    pads[12].feedbackAmount = 1.00; pads[12].level = 1.00;
+    pads[13].feedbackAmount = 1.00; pads[13].level = 1.00;
+
+    // Fix plan T4.8 (user ruling 2026-11-25, option A): Decay Skew no longer
+    // biases the derived decay time, so pad 12's derived law sits lower and
+    // the family's authored b1 0.30 (15.14 s^-1) lies past the relative
+    // encoding's end (stored 1 plays 14.23 s^-1). 0.28 (14.14 s^-1) is the
+    // nearest authored value inside the range: within 0.6 % of what the
+    // clipped encoding already played.
+    pads[12].bodyDampingB1 = 0.28;
 
     k.opts.maxPolyphony    = 8;
     k.opts.stealingPolicy  = 1;
@@ -6478,6 +7544,14 @@ Kit chaosEngineKit() {
     pads[17].outputBus = 2; pads[17].macroComplexity = 0.85;
     pads[17].couplingAmount = 0.78; pads[17].pan = 0.50;
 
+    // T1.16 (MB-017): the Feedback exciter now runs strike-normalised below the
+    // clip rail and Feedback Amount sets its sustain. Amount and level retuned
+    // toward each pad's old decay and rms500 (kit-quality probe, velocity 100).
+    pads[1].feedbackAmount  = 0.70; pads[1].level  = 1.00;
+    pads[3].feedbackAmount  = 1.00; pads[3].level  = 1.00;
+    pads[12].feedbackAmount = 0.55; pads[12].level = 1.00;
+    pads[13].feedbackAmount = 0.55; pads[13].level = 1.00;
+
     k.opts.maxPolyphony    = 12;
     k.opts.stealingPolicy  = 2;
     k.opts.globalCoupling  = 0.80;
@@ -6602,6 +7676,15 @@ Kit ghostBonesKit() {
             // left unset — inherent no-ops on the WaveguideString body.
         }
     }
+
+    // Fix plan T4.32 (MB-280, user ruling 2026-11-26, option A, extending
+    // T4.8's): Decay Skew 0.78-0.82 was authored for the old amplitude tilt; as
+    // a per-mode decay scale it puts the audible modes at the 8x clamp, shorter
+    // than the exciter's own envelope, so per-pad Decay no longer doubled the
+    // ring (36 / 40 / 44 / 45 / 48 read 1.99 / 1.12 / 1.00 / 1.07 / 1.98).
+    // Neutral skew reads 2.61 / 3.61 / 3.77 / 2.99 / 2.39-2.60.
+    for (const int p : {0, 4, 8, 9, 12})
+        pads[p].decaySkew = 0.50;
 
     k.opts.maxPolyphony    = 12;
     k.opts.globalCoupling  = 0.78;

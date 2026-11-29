@@ -1,25 +1,27 @@
 // ==============================================================================
 // State Round-Trip Tests -- Membrum Phase 6 UI (spec 141)
 //
-// Covers FR-082 (MacroMapper::reapplyAll after load), FR-084 (bit-exact
-// round-trip of state blobs including macros), and session-scoped param
-// exclusion (kUiModeId never in IBStream).
+// Covers FR-082 (macros after a load: offsets on the loaded base values, fix
+// plan T1.22), FR-084 (bit-exact round-trip of state blobs including macros),
+// and session-scoped param exclusion (kUiModeId never in IBStream).
 //
-// All legacy version migration logic was dropped in the pre-release codec
-// reset -- only kCurrentStateVersion (= 1) is accepted on read. Test cases
-// retain the historical "v6" naming in the file name for git history; the
-// assertions all target the current format.
+// Writers write kCurrentStateVersion (7). Readers accept it and every version
+// a released build wrote: 1 (v0.9.0, v0.9.1), 2 (v0.10.1, v0.10.2) and 5
+// (v0.12.0 - v0.12.5), and the development version 6, each mapped into the
+// current layout (fix plan T1.22, T2.8, T4.36). The version-5 migration is pinned in test_macro_offsets.cpp, the
+// codec-level version 1 / 2 read paths in test_state_codec.cpp.
 // ==============================================================================
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "controller/controller.h"
+#include "dsp/macro_offsets.h"
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
-#include "processor/macro_mapper.h"
 #include "processor/processor.h"
 #include "voice_pool/voice_pool.h"
+#include "unit/state/vstpreset_chunk.h"
 
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstevents.h"
@@ -31,6 +33,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <vector>
 
 using namespace Steinberg;
@@ -63,6 +66,17 @@ struct V6Fixture
         processor.setActive(false);
         processor.terminate();
     }
+
+    // MB-001: a load on an active processor applies in the next process()
+    // block. One block without output buses.
+    void processEmptyBlock()
+    {
+        ProcessData data{};
+        data.processMode = kRealtime;
+        data.symbolicSampleSize = kSample32;
+        data.numSamples = 128;
+        processor.process(data);
+    }
 };
 
 // Append raw bytes helper.
@@ -93,16 +107,21 @@ std::vector<std::uint8_t> readAllBytes(MemoryStream& stream)
     return out;
 }
 
+std::filesystem::path goldenDir()
+{
+    return std::filesystem::path(MEMBRUM_RESOURCES_DIR) / ".." / "tests" / "golden";
+}
+
 } // namespace
 
 // ==============================================================================
-// kCurrentStateVersion sanity check (pinned at 3 by the M-9 per-pad pan update).
+// kCurrentStateVersion sanity check (7 since fix plan T4.36).
 // ==============================================================================
 
-TEST_CASE("State (FR-080): kCurrentStateVersion is 5",
+TEST_CASE("State (FR-080): kCurrentStateVersion is 7",
           "[phase6_state][state_v6][state]")
 {
-    STATIC_REQUIRE(Membrum::kCurrentStateVersion == 5);
+    STATIC_REQUIRE(Membrum::kCurrentStateVersion == 7);
 }
 
 // ==============================================================================
@@ -145,12 +164,16 @@ TEST_CASE("State (FR-084): round-trip preserves non-default macros",
     // First save, then load into fx -- this reapplies macros so the underlying
     // params are self-consistent with the macro-derived targets. Any
     // subsequent save-load-save pair must then be byte-exact (FR-084).
+    // MB-001: the pads were written straight into the engine; republish them
+    // for getState.
+    fx.processor.publishPadConfigsForTest();
     MemoryStream s0;
     REQUIRE(fx.processor.getState(&s0) == kResultOk);
 
     V6Fixture fx1;
     s0.seek(0, IBStream::kIBSeekSet, nullptr);
     REQUIRE(fx1.processor.setState(&s0) == kResultOk);
+    fx1.processEmptyBlock();
 
     // Verify reloaded PadConfigs carry the expected macro values.
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
@@ -187,11 +210,11 @@ TEST_CASE("State (FR-084): blob wraps macros + sound slots + master gain, no ove
     REQUIRE(fx.processor.getState(&stream) == kResultOk);
     auto bytes = readAllBytes(stream);
 
-    // Layout (see state_codec.h, wire-coupling update):
-    //   12 (header) + 32 * 482 (per-pad block: 4 exc + 4 body + 59*8 sound + 2 routing)
+    // Layout (see state_codec.h, fix plan T4.20 update):
+    //   12 (header) + 32 * 514 (per-pad block: 4 exc + 4 body + 63*8 sound + 2 routing)
     //   + 4 (selPad) + 32 (4 globals) + 256 (32 coupling amounts)
-    //   + 1280 (160 macros) + 8 (master gain) = 17016 bytes.
-    CHECK(bytes.size() == 17016u);
+    //   + 1280 (160 macros) + 8 (master gain) = 18040 bytes.
+    CHECK(bytes.size() == 18040u);
 
     // Version field is the first 4 bytes and must equal kCurrentStateVersion.
     int32 version = 0;
@@ -200,26 +223,101 @@ TEST_CASE("State (FR-084): blob wraps macros + sound slots + master gain, no ove
 }
 
 // ==============================================================================
-// Version rejection: only kCurrentStateVersion is accepted; everything else
-// (legacy or future) returns kResultFalse.
+// Version rejection: kCurrentStateVersion and the released versions 1, 2 and
+// 5 are read (versions 1 and 2 only from a well-formed blob of their layout,
+// see the next case); every version no release wrote (3, 4) or newer than the
+// current one returns kResultFalse and leaves the previous kit as it was.
 // ==============================================================================
 
-TEST_CASE("State: setState rejects every version other than kCurrentStateVersion",
+TEST_CASE("State: setState rejects every version it cannot map",
           "[phase6_state][state_v6][state]")
 {
     V6Fixture fx;
-    for (int32 v : {0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 99, -1})
+    // A previous kit that is not the default one.
+    fx.processor.voicePoolForTest().padConfigsArray()[0].material = 0.123f;
+    fx.processor.publishPadConfigsForTest();
+    MemoryStream beforeStream;
+    REQUIRE(fx.processor.getState(&beforeStream) == kResultOk);
+    const auto before = readAllBytes(beforeStream);
+
+    for (int32 v : {0, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 99, -1})
     {
         std::vector<std::uint8_t> buf;
         appendBytes(buf, &v, sizeof(v));
         // Pad out with zeros to look like a plausibly-sized blob.
-        buf.resize(128, std::uint8_t{0});
+        buf.resize(17016, std::uint8_t{0});
 
         MemoryStream stream;
         loadIntoStream(stream, buf);
         INFO("rejecting version " << v);
         CHECK(fx.processor.setState(&stream) == kResultFalse);
+        fx.processEmptyBlock();
+
+        MemoryStream afterStream;
+        REQUIRE(fx.processor.getState(&afterStream) == kResultOk);
+        CHECK(readAllBytes(afterStream) == before);
     }
+}
+
+// ==============================================================================
+// Fix plan T2.8 (MB-088, MB-119, MB-153): a project or kit saved by a released
+// 0.9.x or 0.10.x build loads on both sides instead of falling back to the
+// default kit.
+// ==============================================================================
+
+TEST_CASE("State: setState and setComponentState load a kit saved by v0.10.2",
+          "[state][migration]")
+{
+    const char* fileName = nullptr;
+    int32 version = 0;
+    std::size_t slots = 0;
+    SECTION("v0.10.2 (blob version 2)")
+    {
+        fileName = "kit_v2_v0.10.2_acoustic_studio.vstpreset";
+        version = 2;
+        slots = 56;
+    }
+    SECTION("v0.9.0 (blob version 1)")
+    {
+        fileName = "kit_v1_v0.9.0_acoustic_studio.vstpreset";
+        version = 1;
+        slots = 52;
+    }
+
+    auto chunk = Membrum::TestHelpers::componentChunkFromFile(goldenDir() / fileName);
+    REQUIRE(chunk != nullptr);
+    const auto bytes = readAllBytes(*chunk);
+    int32 storedVersion = 0;
+    std::memcpy(&storedVersion, bytes.data(), sizeof(storedVersion));
+    REQUIRE(storedVersion == version);
+    // Pad 1's material: header (12) + pad 0's block (4 + 4 + slots x 8 + 2)
+    // + pad 1's exciter and body (8); sound slot 0.
+    const std::size_t materialAt = 12 + (8 + slots * 8 + 2) + 8;
+    double rawMaterial = 0.0;
+    std::memcpy(&rawMaterial, bytes.data() + materialAt, sizeof(rawMaterial));
+
+    V6Fixture fx;
+    chunk->seek(0, IBStream::kIBSeekSet, nullptr);
+    REQUIRE(fx.processor.setState(chunk) == kResultOk);
+    fx.processEmptyBlock();
+    CHECK(fx.processor.voicePoolForTest().padConfig(1).material ==
+          Approx(rawMaterial).margin(1e-6));
+
+    MemoryStream saved;
+    REQUIRE(fx.processor.getState(&saved) == kResultOk);
+    const auto savedBytes = readAllBytes(saved);
+    int32 savedVersion = 0;
+    std::memcpy(&savedVersion, savedBytes.data(), sizeof(savedVersion));
+    CHECK(savedVersion == Membrum::kCurrentStateVersion);
+
+    Membrum::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    chunk->seek(0, IBStream::kIBSeekSet, nullptr);
+    CHECK(controller.setComponentState(chunk) == kResultOk);
+    CHECK(controller.getParamNormalized(static_cast<ParamID>(
+              Membrum::padParamId(1, Membrum::kPadMaterial))) ==
+          Approx(rawMaterial).margin(1e-6));
+    REQUIRE(controller.terminate() == kResultOk);
 }
 
 // ==============================================================================
@@ -235,55 +333,44 @@ TEST_CASE("State (FR-082): session-scoped params are not on the wire",
     REQUIRE(fx.processor.getState(&stream) == kResultOk);
     auto bytes = readAllBytes(stream);
 
-    // Expected size: 17016 bytes (see FR-084 test, wire-coupling update). If
+    // Expected size: 18040 bytes (see FR-084 test, fix plan T4.20 update). If
     // kUiModeId had leaked into the processor blob it would add 4 bytes.
-    CHECK(bytes.size() == 17016u);
+    CHECK(bytes.size() == 18040u);
 }
 
 // ==============================================================================
-// FR-082: MacroMapper::reapplyAll() is invoked after a v6 load with
-// non-neutral macros -- verified indirectly by observing an underlying
-// target parameter (cfg.couplingAmount on pad 0) change away from its
-// loaded value toward the macro-derived value.
+// FR-082 (fix plan T1.22): after a load, a non-neutral macro offsets the
+// loaded base value. The stored couplingAmount stays the base on every
+// save-load cycle; the pad plays base + the Complexity offset.
 // ==============================================================================
 
 TEST_CASE("State: macro-driven couplingAmount survives save-load",
           "[phase6_state][state_v6][state]")
 {
-    // Phase 8G: setState no longer "fixes" inconsistent saved state by calling
-    // reapplyAll. With incremental MacroMapper, reapplyAll on load would drift
-    // bytes on every save-load cycle (each load layers another delta on top
-    // of the saved post-macro values). The contract now is: saved state is
-    // loaded verbatim. To exercise macro-derived couplingAmount, we let the
-    // MacroMapper apply Complexity properly first, then verify save+load
-    // round-trips what was rendered to cfg.
     V6Fixture fx;
 
     auto& pads = fx.processor.voicePoolForTest().padConfigsArray();
+    pads[0].couplingAmount = 0.5f;
     pads[0].macroComplexity = 1.0f;
-    Membrum::MacroMapper mapper;
-    Membrum::RegisteredDefaultsTable defaults{};
-    defaults.byOffset[Membrum::kPadCouplingAmount]    = 0.5f;
-    defaults.byOffset[Membrum::kPadNonlinearCoupling] = 0.0f;
-    defaults.byOffset[Membrum::kPadModeInjectAmount]  = 0.0f;
-    mapper.prepare(defaults);
-    mapper.apply(0, pads[0]);
-
-    const float renderedCoupling = pads[0].couplingAmount;
+    const float renderedCoupling = Membrum::applyMacroOffsets(pads[0]).couplingAmount;
     REQUIRE(renderedCoupling > 0.5f); // Complexity=1.0 should boost above base.
 
+    // MB-001: the pad was written straight into the engine; republish it.
+    fx.processor.publishPadConfigsForTest();
     MemoryStream stream;
     REQUIRE(fx.processor.getState(&stream) == kResultOk);
 
     V6Fixture fx2;
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     REQUIRE(fx2.processor.setState(&stream) == kResultOk);
+    fx2.processEmptyBlock();
 
     const auto& p0 = fx2.processor.voicePoolForTest().padConfig(0);
-    CHECK(p0.couplingAmount  == Approx(renderedCoupling).margin(1e-6f));
+    CHECK(p0.couplingAmount  == 0.5f);  // the stored base, not re-baked
     CHECK(p0.macroComplexity == Approx(1.0f).margin(1e-7f));
+    CHECK(Membrum::applyMacroOffsets(p0).couplingAmount ==
+          Approx(renderedCoupling).margin(1e-6f));
 }
 
-// (SC-006 v5-blob audio parity test removed along with the v5->v6 migration
-// code path; with a single on-wire version there is no cross-version audio
-// comparison to perform.)
+// (The version-5 migration, its sound and its macro positions, is pinned in
+// test_macro_offsets.cpp.)

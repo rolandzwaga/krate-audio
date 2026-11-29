@@ -3,10 +3,13 @@
 // ==============================================================================
 // ExciterBank -- Phase 2 swap-in exciter dispatcher (data-model.md §2.7)
 // ==============================================================================
-// Holds all 7 exciter alternatives in a std::variant, dispatches via
-// std::visit, and implements the deferred-swap pattern (setExciterType writes
+// Holds one resident instance of each of the 7 exciter alternatives, all
+// prepared in prepare() (setup thread), and dispatches to the current one with
+// a single switch per call. Deferred-swap pattern: setExciterType writes
 // pendingType_ only; the swap happens inside trigger() if pendingType_ differs
-// from currentType_).
+// from currentType_. A swap only re-arms the selected instance to its
+// post-prepare state, so it never allocates, frees or builds a wavetable on
+// the audio thread (MB-002 / MB-020).
 // ==============================================================================
 
 #include "exciter_type.h"
@@ -19,29 +22,90 @@
 #include "exciters/noise_burst_exciter.h"
 
 #include <cstdint>
+#include <memory>
+#include <tuple>
 #include <utility>
-#include <type_traits>
-#include <variant>
 
 namespace Membrum {
 
 class ExciterBank
 {
-public:
-    ExciterBank() noexcept : active_(std::in_place_type<ImpulseExciter>) {}
+    // Declared ahead of the public members: a function with a deduced return
+    // type must be defined before it is used, also inside the class.
+    using Alternatives = std::tuple<
+        ImpulseExciter,
+        MalletExciter,
+        NoiseBurstExciter,
+        FrictionExciter,
+        FMImpulseExciter,
+        FeedbackExciter,
+        ClapExciter>;
 
+    // One switch on currentType_ per call; currentType_ is never kCount
+    // (applyPendingSwap maps it to Impulse).
+    template <typename Self, typename Fn>
+    static decltype(auto) dispatchOn(Self& self, Fn&& fn) noexcept
+    {
+        auto& a = self.alternatives_;
+        switch (self.currentType_)
+        {
+        case ExciterType::Mallet:     return std::forward<Fn>(fn)(std::get<MalletExciter>(a));
+        case ExciterType::NoiseBurst: return std::forward<Fn>(fn)(std::get<NoiseBurstExciter>(a));
+        case ExciterType::Friction:   return std::forward<Fn>(fn)(std::get<FrictionExciter>(a));
+        case ExciterType::FMImpulse:  return std::forward<Fn>(fn)(std::get<FMImpulseExciter>(a));
+        case ExciterType::Feedback:   return std::forward<Fn>(fn)(std::get<FeedbackExciter>(a));
+        case ExciterType::Clap:       return std::forward<Fn>(fn)(std::get<ClapExciter>(a));
+        case ExciterType::Impulse:
+        case ExciterType::kCount:     break;
+        }
+        return std::forward<Fn>(fn)(std::get<ImpulseExciter>(a));
+    }
+
+    template <typename Fn>
+    decltype(auto) dispatch(Fn&& fn) noexcept { return dispatchOn(*this, std::forward<Fn>(fn)); }
+
+    template <typename Fn>
+    decltype(auto) dispatch(Fn&& fn) const noexcept { return dispatchOn(*this, std::forward<Fn>(fn)); }
+
+public:
+    ExciterBank() noexcept = default;
+
+    /// Setup thread only: prepares every alternative (FMImpulse builds its
+    /// operator wavetables here, Impulse / Mallet size their comb delay).
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
-        sampleRate_ = sampleRate;
         voiceId_    = voiceId;
-        std::visit([sampleRate, voiceId](auto& e) noexcept {
-            e.prepare(sampleRate, voiceId);
-        }, active_);
+        // Start every alternative from its constructed state, so each is
+        // prepared exactly once, as a freshly swapped-in alternative used to
+        // be. A second prepare() is not idempotent for every alternative
+        // (Krate::DSP::SVF keeps the mix targets of the mode it had at its
+        // previous prepare()), and the host prepares at least twice
+        // (initialize, setupProcessing, setActive). The fresh tuple lives on
+        // the heap: at ~186 KB it is too large for a host thread's stack.
+        const auto fresh = std::make_unique<Alternatives>();
+        alternatives_ = std::move(*fresh);
+        std::apply([sampleRate, voiceId](auto&... e) noexcept {
+            (e.prepare(sampleRate, voiceId), ...);
+        }, alternatives_);
+        replaySecondaryParams();
     }
 
     void reset() noexcept
     {
-        std::visit([](auto& e) noexcept { e.reset(); }, active_);
+        dispatch([](auto& e) noexcept { e.reset(); });
+    }
+
+    /// Re-arm EVERY alternative to its post-prepare state, allocation-free
+    /// (the same re-arm a type swap performs; reset() alone keeps the
+    /// Impulse / Mallet RNG position). The strike-norm probe voice calls it
+    /// before each measurement, so a config always measures the same value
+    /// whatever the probe measured before (T1.6).
+    void restartAll() noexcept
+    {
+        const std::uint32_t vid = voiceId_;
+        std::apply([vid](auto&... e) noexcept { (rearm(e, vid), ...); },
+                   alternatives_);
+        replaySecondaryParams();
     }
 
     // Deferred: stores pendingType_ only. Swap happens at next trigger().
@@ -50,30 +114,56 @@ public:
         pendingType_ = type;
     }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h). Every later
+    /// trigger() hands it to the selected exciter, after the type swap, so an
+    /// exciter the swap selects gets it too. FMImpulse has no noise source.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed;
+        hasHitSeed_ = true;
+    }
+
     void trigger(float velocity) noexcept
     {
         if (pendingType_ != currentType_)
             applyPendingSwap();
-        std::visit([velocity](auto& e) noexcept { e.trigger(velocity); }, active_);
+        if (hasHitSeed_)
+        {
+            const std::uint32_t seed = hitSeed_;
+            dispatch([seed](auto& e) noexcept {
+                if constexpr (requires { e.setHitSeed(seed); })
+                    e.setHitSeed(seed);
+            });
+        }
+        dispatch([velocity](auto& e) noexcept { e.trigger(velocity); });
+    }
+
+    /// T4.13 (MB-229): the active exciter's strike level at `velocity`
+    /// relative to a full-velocity strike (each exciter's own level law: the
+    /// pulse area for Impulse / Mallet / FMImpulse, the burst amplitude for
+    /// NoiseBurst / Clap, 1 for the sustained Friction and Feedback drives).
+    /// Read after trigger(), which applies the deferred type swap.
+    [[nodiscard]] float strikeLevel(float velocity) const noexcept
+    {
+        return dispatch([velocity](const auto& e) noexcept { return e.strikeLevel(velocity); });
     }
 
     void release() noexcept
     {
-        std::visit([](auto& e) noexcept { e.release(); }, active_);
+        dispatch([](auto& e) noexcept { e.release(); });
     }
 
     [[nodiscard]] float process(float bodyFeedback) noexcept
     {
-        return std::visit(
-            [bodyFeedback](auto& e) noexcept { return e.process(bodyFeedback); },
-            active_);
+        return dispatch(
+            [bodyFeedback](auto& e) noexcept { return e.process(bodyFeedback); });
     }
 
     // Block-level entry point (research.md §1 / T043 / FR-001, FR-002):
-    // performs exactly ONE std::visit dispatch per block, with the inner
-    // sample loop running inside the visitor lambda. This is the hot path the
-    // audio thread must use; the per-sample process() above is preserved for
-    // unit tests that drive exciters sample-by-sample.
+    // performs exactly ONE dispatch per block, with the inner sample loop
+    // running inside the visitor lambda. This is the hot path the audio
+    // thread must use; the per-sample process() above is preserved for unit
+    // tests that drive exciters sample-by-sample.
     //
     //   out            : pointer to numSamples floats to overwrite
     //   bodyFeedback   : pointer to numSamples floats (one feedback sample per
@@ -84,38 +174,35 @@ public:
                       const float* bodyFeedback,
                       int numSamples) noexcept
     {
-        std::visit(
-            [out, bodyFeedback, numSamples](auto& e) noexcept {
-                if (bodyFeedback != nullptr)
-                {
-                    for (int i = 0; i < numSamples; ++i)
-                        out[i] = e.process(bodyFeedback[i]);
-                }
-                else
-                {
-                    for (int i = 0; i < numSamples; ++i)
-                        out[i] = e.process(0.0f);
-                }
-            },
-            active_);
+        dispatch([out, bodyFeedback, numSamples](auto& e) noexcept {
+            if (bodyFeedback != nullptr)
+            {
+                for (int i = 0; i < numSamples; ++i)
+                    out[i] = e.process(bodyFeedback[i]);
+            }
+            else
+            {
+                for (int i = 0; i < numSamples; ++i)
+                    out[i] = e.process(0.0f);
+            }
+        });
     }
 
-    // Single-visit helper: invokes `fn` with a reference to the currently
+    // Single-dispatch helper: invokes `fn` with a reference to the currently
     // active exciter alternative. Callers can then process an entire block
-    // (or any other multi-sample operation) using direct typed calls, so
-    // the std::variant dispatch happens exactly ONCE per block per voice
-    // (research.md §1 / T043 / FR-001, FR-002). Used by DrumVoice::processBlock
-    // to run the exciter×body inner sample loop without a per-sample visit.
+    // (or any other multi-sample operation) using direct typed calls, so the
+    // type dispatch happens exactly ONCE per block per voice (research.md §1 /
+    // T043 / FR-001, FR-002). Used by DrumVoice::processBlock to run the
+    // exciter×body inner sample loop without a per-sample dispatch.
     template <typename Fn>
     void withActive(Fn&& fn) noexcept
     {
-        std::visit([&fn](auto& e) noexcept { std::forward<Fn>(fn)(e); }, active_);
+        dispatch([&fn](auto& e) noexcept { std::forward<Fn>(fn)(e); });
     }
 
     [[nodiscard]] bool isActive() const noexcept
     {
-        return std::visit([](const auto& e) noexcept { return e.isActive(); },
-                          active_);
+        return dispatch([](const auto& e) noexcept { return e.isActive(); });
     }
 
     [[nodiscard]] ExciterType getCurrentType() const noexcept { return currentType_; }
@@ -129,132 +216,134 @@ public:
         return pendingNoiseBurstContactNorm_;
     }
 
+    /// Cached secondary exciter params, read by DrumVoice's strike-norm cache
+    /// key (MB-021: each one changes the probed strike peak).
+    [[nodiscard]] float getPendingFMRatioNorm() const noexcept { return pendingFMRatioNorm_; }
+    [[nodiscard]] float getPendingFrictionNorm() const noexcept { return pendingFrictionNorm_; }
+    [[nodiscard]] float getPendingFeedbackNorm() const noexcept { return pendingFeedbackNorm_; }
+
     /// Phase 7: forward the normalized noise-burst contact-time parameter to
-    /// the NoiseBurst exciter if it is (or is about to be) the active variant.
-    /// Safe to call regardless of which exciter is currently active -- other
-    /// variants have no equivalent setter and the call is ignored.
+    /// the NoiseBurst exciter. Cached so a later swap re-applies it.
     void setNoiseBurstContactMs(float normalized) noexcept
     {
         pendingNoiseBurstContactNorm_ = normalized;
-        if (std::holds_alternative<NoiseBurstExciter>(active_))
-            std::get<NoiseBurstExciter>(active_).setContactMs(normalized);
+        std::get<NoiseBurstExciter>(alternatives_).setContactMs(normalized);
     }
 
     /// Phase 4 (audit finding 3): forward the normalized FM Ratio parameter to
-    /// the FMImpulse exciter if it is (or is about to be) the active variant.
-    /// Cached so a later variant swap re-applies the host's value.
+    /// the FMImpulse exciter. Cached so a later swap re-applies the host's value.
     void setFMRatio(float normalized) noexcept
     {
         pendingFMRatioNorm_ = normalized;
-        if (std::holds_alternative<FMImpulseExciter>(active_))
-            std::get<FMImpulseExciter>(active_).setModulatorRatio(normalized);
+        std::get<FMImpulseExciter>(alternatives_).setModulatorRatio(normalized);
     }
 
     /// Phase 4 (audit finding 4): forward the normalized Feedback Amount
-    /// parameter to the Feedback exciter if it is (or is about to be) active.
+    /// parameter to the Feedback exciter.
     void setFeedbackAmount(float normalized) noexcept
     {
         pendingFeedbackNorm_ = normalized;
-        if (std::holds_alternative<FeedbackExciter>(active_))
-            std::get<FeedbackExciter>(active_).setFeedbackAmount(normalized);
+        std::get<FeedbackExciter>(alternatives_).setFeedbackAmount(normalized);
+    }
+
+    /// T4.30 (MB-278): the body the Feedback exciter's loop closes over, read
+    /// from the configured bank at note-on (selectMode = true) and on every
+    /// mode push during the note (FeedbackExciter::setLoopBody). Kept across a
+    /// type swap (reset() leaves it).
+    void setFeedbackLoopBody(const float* epsilon, const float* radius, const float* inputGain,
+                             int numModes, float outputGain, bool selectMode) noexcept
+    {
+        std::get<FeedbackExciter>(alternatives_).setLoopBody(epsilon, radius, inputGain,
+                                                             numModes, outputGain, selectMode);
     }
 
     /// Phase 4 (audit finding 5): forward the normalized Friction Pressure
-    /// parameter to the Friction exciter if it is (or is about to be) active.
+    /// parameter to the Friction exciter.
     void setFrictionPressure(float normalized) noexcept
     {
         pendingFrictionNorm_ = normalized;
-        if (std::holds_alternative<FrictionExciter>(active_))
-            std::get<FrictionExciter>(active_).setPressure(normalized);
+        std::get<FrictionExciter>(alternatives_).setPressure(normalized);
+    }
+
+    /// Fix plan T6.11: the resident Friction exciter, so the voice can arm
+    /// its held bow for a note and route the body's velocity to it while it
+    /// holds. Read it only while getCurrentType() is Friction.
+    [[nodiscard]] FrictionExciter& frictionExciter() noexcept
+    {
+        return std::get<FrictionExciter>(alternatives_);
     }
 
     /// D4 (06-orchestralKit-fix-plan.md): forward the body-size contact hint
-    /// to the Mallet exciter if it is (or is about to be) the active variant.
-    /// Cached so a later variant swap re-applies it.
+    /// to the Mallet exciter. Cached so a later swap re-applies it.
     void setMalletBodySizeHint(float sizeNorm) noexcept
     {
         pendingMalletSizeHint_ = sizeNorm;
-        if (std::holds_alternative<MalletExciter>(active_))
-            std::get<MalletExciter>(active_).setBodySizeHint(sizeNorm);
+        std::get<MalletExciter>(alternatives_).setBodySizeHint(sizeNorm);
+    }
+
+    /// MB-249: forward the struck body's relative contact stiffness
+    /// (DrumVoice::contactStiffnessFor) to both impact exciters (Impulse and
+    /// Mallet). Cached so a later swap re-applies it.
+    void setContactStiffness(float kRel) noexcept
+    {
+        pendingContactStiffness_ = kRel;
+        std::get<ImpulseExciter>(alternatives_).setContactStiffness(kRel);
+        std::get<MalletExciter>(alternatives_).setContactStiffness(kRel);
+    }
+
+    /// T1.18 (MB-261): forward the body's natural fundamental to the
+    /// FMImpulse exciter's carrier sweep. Cached so a later swap re-applies it.
+    void setFMReferenceFrequencyHz(float hz) noexcept
+    {
+        pendingFMReferenceHz_ = hz;
+        std::get<FMImpulseExciter>(alternatives_).setReferenceFrequencyHz(hz);
     }
 
 private:
-    using Variant = std::variant<
-        ImpulseExciter,
-        MalletExciter,
-        NoiseBurstExciter,
-        FrictionExciter,
-        FMImpulseExciter,
-        FeedbackExciter,
-        ClapExciter>;
+    // Re-arm one alternative to its post-prepare state without allocating: an
+    // alternative with restart() re-seeds what its reset() keeps (Impulse /
+    // Mallet: the ImpactExciter RNG); every other alternative's reset()
+    // already restores its full post-prepare state.
+    template <typename E>
+    static void rearm(E& e, std::uint32_t vid) noexcept
+    {
+        if constexpr (requires { e.restart(vid); })
+            e.restart(vid);
+        else
+            e.reset();
+    }
 
-    // std::visit throws bad_variant_access only on a valueless variant, and a variant only becomes valueless when an
-    // emplace throws. Every alternative is nothrow default-constructible (applyPendingSwap only default-emplaces), so
-    // the visits on the audio path cannot throw (.clang-tidy ignores bad_variant_access for that reason).
-    static_assert([]<typename... T>(std::variant<T...>*) {
-        return (std::is_nothrow_default_constructible_v<T> && ...);
-    }(static_cast<Variant*>(nullptr)), "a throwing alternative constructor could leave the variant valueless");
+    void replaySecondaryParams() noexcept
+    {
+        std::get<NoiseBurstExciter>(alternatives_).setContactMs(pendingNoiseBurstContactNorm_);
+        std::get<FMImpulseExciter>(alternatives_).setModulatorRatio(pendingFMRatioNorm_);
+        std::get<FMImpulseExciter>(alternatives_).setReferenceFrequencyHz(pendingFMReferenceHz_);
+        std::get<FeedbackExciter>(alternatives_).setFeedbackAmount(pendingFeedbackNorm_);
+        std::get<FrictionExciter>(alternatives_).setPressure(pendingFrictionNorm_);
+        std::get<MalletExciter>(alternatives_).setBodySizeHint(pendingMalletSizeHint_);
+        std::get<ImpulseExciter>(alternatives_).setContactStiffness(pendingContactStiffness_);
+        std::get<MalletExciter>(alternatives_).setContactStiffness(pendingContactStiffness_);
+    }
 
     void applyPendingSwap() noexcept
     {
-        // Emplace the new alternative in-place (no heap), then prepare it so
-        // per-voice state and sample rate are valid before trigger().
-        switch (pendingType_)
-        {
-        case ExciterType::Impulse:
-            active_.emplace<ImpulseExciter>();
-            break;
-        case ExciterType::Mallet:
-            active_.emplace<MalletExciter>();
-            break;
-        case ExciterType::NoiseBurst:
-            active_.emplace<NoiseBurstExciter>();
-            break;
-        case ExciterType::Friction:
-            active_.emplace<FrictionExciter>();
-            break;
-        case ExciterType::FMImpulse:
-            active_.emplace<FMImpulseExciter>();
-            break;
-        case ExciterType::Feedback:
-            active_.emplace<FeedbackExciter>();
-            break;
-        case ExciterType::Clap:
-            active_.emplace<ClapExciter>();
-            break;
-        case ExciterType::kCount:
-            // Invalid — clamp back to Impulse.
-            active_.emplace<ImpulseExciter>();
-            pendingType_ = ExciterType::Impulse;
-            break;
-        }
+        if (pendingType_ == ExciterType::kCount)
+            pendingType_ = ExciterType::Impulse;  // Invalid -- clamp back to Impulse.
         currentType_ = pendingType_;
 
-        const double sr        = sampleRate_;
+        // Re-arm the resident alternative to its post-prepare state without
+        // allocating (see rearm()).
         const std::uint32_t vid = voiceId_;
-        std::visit([sr, vid](auto& e) noexcept { e.prepare(sr, vid); }, active_);
+        dispatch([vid](auto& e) noexcept { rearm(e, vid); });
 
-        // Phase 7: replay the last cached contact-ms into the freshly-swapped
-        // exciter so the NoiseBurst variant does not forget the host's
-        // automation value across a type swap.
-        if (std::holds_alternative<NoiseBurstExciter>(active_))
-            std::get<NoiseBurstExciter>(active_).setContactMs(pendingNoiseBurstContactNorm_);
-        // Replay the secondary exciter parameters into the freshly-swapped
-        // exciter so their host automation values survive a type swap.
-        if (std::holds_alternative<FMImpulseExciter>(active_))
-            std::get<FMImpulseExciter>(active_).setModulatorRatio(pendingFMRatioNorm_);
-        if (std::holds_alternative<FeedbackExciter>(active_))
-            std::get<FeedbackExciter>(active_).setFeedbackAmount(pendingFeedbackNorm_);
-        if (std::holds_alternative<FrictionExciter>(active_))
-            std::get<FrictionExciter>(active_).setPressure(pendingFrictionNorm_);
-        if (std::holds_alternative<MalletExciter>(active_))
-            std::get<MalletExciter>(active_).setBodySizeHint(pendingMalletSizeHint_);
+        // Replay the secondary exciter parameters so their host automation
+        // values survive a type swap.
+        replaySecondaryParams();
     }
 
-    Variant      active_;
+    Alternatives alternatives_{};
     ExciterType  currentType_ = ExciterType::Impulse;
     ExciterType  pendingType_ = ExciterType::Impulse;
-    double       sampleRate_  = 44100.0;
     float        pendingNoiseBurstContactNorm_ = 0.5f;  // Phase 7: cached across swaps.
     // Secondary exciter params, cached across swaps. Defaults reproduce the
     // historical hardcoded values: FM ratio 1.4 (norm 0.13333), feedback and
@@ -263,7 +352,11 @@ private:
     float        pendingFeedbackNorm_ = 0.0f;
     float        pendingFrictionNorm_ = 0.0f;
     float        pendingMalletSizeHint_ = 1.0f;  // D4: neutral = legacy mass
+    float        pendingContactStiffness_ = 1.0f;  // MB-249: neutral = unscaled contact
+    float        pendingFMReferenceHz_  = 400.0f;  // T1.18: FMImpulse carrier reference
     std::uint32_t voiceId_    = 0;
+    std::uint32_t hitSeed_    = 0;      // T2.23: per-hit noise seed
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

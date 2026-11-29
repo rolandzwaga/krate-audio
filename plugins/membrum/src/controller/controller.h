@@ -8,8 +8,10 @@
 #include "public.sdk/source/vst/utility/dataexchange.h"
 #include "pluginterfaces/vst/ivstdataexchange.h"
 #include "pluginterfaces/vst/ivstmessage.h"
+#include "controller/controller_state_codec.h"
 #include "dsp/pad_config.h"
 #include "dsp/pad_glow_publisher.h"
+#include "preset/preset_info.h"
 #include "processor/meters_block.h"
 
 #include "vstgui/plugin-bindings/vst3editor.h"
@@ -19,6 +21,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <thread>
@@ -34,9 +37,8 @@ class UpdateBannerView;
 
 namespace Steinberg { class IBStream; }  // NOLINT(cppcoreguidelines-virtual-class-destructor): SDK interface
 
-namespace Membrum::State { struct KitSnapshot; }
-namespace Membrum::UI { class PadGridView; class KitMetersView; class InlinePresetBrowserView; class ADSRExpandedOverlayView; }
-namespace Krate::Plugins { class PitchEnvelopeDisplay; class XYMorphPad; class ADSRDisplay; class OutlineActionButton; }
+namespace Membrum::UI { class PadGridView; class KitMetersView; class InlinePresetBrowserView; }
+namespace Krate::Plugins { class PitchEnvelopeDisplay; class XYMorphPad; class ADSRDisplay; class ADSRExpandedOverlayView; }
 
 namespace VSTGUI { class CTextLabel; class CControl; }  // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI classes
 
@@ -92,9 +94,27 @@ public:
     // outputBusSelView_, ...}, and the next setParamNormalized() crashes.
     void viewWillDelete(VSTGUI::CView* view) override;
 
+    // IDependent: while the editor is open the controller depends on the
+    // context-only proxies (MB-085). VST3Editor's ParameterChangeListener
+    // re-enables the mouse on every control of a parameter that changes (and
+    // on each control it binds while a template builds), so each change queues
+    // kRefreshContextControls for the poll timer, which re-dims after the
+    // listener has run. Forwards to EditControllerEx1::update.
+    void PLUGIN_API update(Steinberg::FUnknown* changedUnknown,
+                           Steinberg::int32 message) override;
+
     // Phase 4: Override setParamNormalized to implement proxy logic
     Steinberg::tresult PLUGIN_API setParamNormalized(Steinberg::Vst::ParamID tag,
                                                       Steinberg::Vst::ParamValue value) override;
+
+    // MB-072 / MB-163: the selected-pad proxies are UI-only binding targets.
+    // A gesture on a proxy tag (VST3Editor controls, the custom views) is sent
+    // to the host on the selected pad's per-pad ID, latched at beginEdit so a
+    // gesture never splits across pads; every other tag passes through.
+    Steinberg::tresult beginEdit(Steinberg::Vst::ParamID tag) override;
+    Steinberg::tresult performEdit(Steinberg::Vst::ParamID tag,
+                                   Steinberg::Vst::ParamValue valueNormalized) override;
+    Steinberg::tresult endEdit(Steinberg::Vst::ParamID tag) override;
 
     // Override to produce human-readable value-popup strings for the ArcKnobs
     // in the Acoustic view (Hz / dB / bipolar % / Wood-Metal labels, etc.).
@@ -105,10 +125,13 @@ public:
         Steinberg::Vst::String128 string) override;
 
     // Phase 4: Track bus activation state (FR-043).
-    // Note: In VST3 separate-component mode, activateBus is only called on the
-    // processor (IComponent). The controller can be notified via IMessage or
-    // by the host syncing component state. This method is provided for testing
-    // and can be called when bus activation changes are communicated.
+    // In VST3 separate-component mode, activateBus is only called on the
+    // processor (IComponent). The production source is the processor's
+    // MetersBlock::busActiveMask, applied in onDataExchangeBlocksReceived()
+    // through applyBusActivationMask() (T2.31; busActive_ and the FR-066
+    // tooltip only). This single-bus setter also resets pads routed to a
+    // deactivated bus to Main; only tests call it (see the FR-043 decision
+    // above its definition in controller.cpp).
     void notifyBusActivation(Steinberg::int32 busIndex, bool active);
 
     /// Query whether a specific output bus is currently active.
@@ -125,12 +148,29 @@ public:
     [[nodiscard]] bool padPresetLoadFailed() const noexcept { return padPresetLoadFailed_; }
 
     // Phase 4: kit preset providers (FR-052)
-    /// Produces a 9036-byte kit preset blob (v4 without selectedPadIndex)
+    /// Produces the kit preset blob (State::writeKitBlob, current version,
+    /// including selectedPadIndex)
     Steinberg::IBStream* kitPresetStateProvider();
     /// Loads a kit preset blob: sends it to the processor ("LoadPresetState",
-    /// the setState path) and mirrors it into the controller params with
-    /// performEdit (R-202)
+    /// the setState path, the only apply), mirrors it into the controller
+    /// params with the plain setter (no performEdit, MB-152) and tells the
+    /// host through restartComponent(kParamValuesChanged) and setDirty
     bool kitPresetLoadProvider(Steinberg::IBStream* stream);
+    /// What the PresetManager's load provider calls: the load above, then, on
+    /// success, the kit entry of the inline browser (MB-103). A kit load
+    /// replaces every pad's sound, so it clears every pad's entry.
+    bool kitPresetLoadProvider(Steinberg::IBStream* stream,
+                               const Krate::Plugins::PresetInfo& info);
+
+    /// MB-103 test-only: the names the inline browsers cycle from.
+    [[nodiscard]] const std::string& lastKitPresetNameForTest() const noexcept
+    {
+        return lastKitPresetName_;
+    }
+    [[nodiscard]] const std::string& padPresetNameForTest(int pad) const noexcept
+    {
+        return padPresetNames_[static_cast<std::size_t>(pad)];
+    }
 
     // Phase 6 (T046): IDataExchangeReceiver for MetersBlock.
     void PLUGIN_API queueOpened(
@@ -154,31 +194,111 @@ public:
 
     // Test-only accessors for cached meters.
     [[nodiscard]] const MetersBlock& cachedMetersForTest() const noexcept { return cachedMeters_; }
+    /// T2.31: the meter values the last UI tick pushed into the views.
+    [[nodiscard]] const MetersBlock& lastPushedMetersForTest() const noexcept { return lastPushedMeters_; }
+    /// T2.31: the controller-side glow mirror PadGridView polls.
+    [[nodiscard]] const PadGlowPublisher& padGlowMirrorForTest() const noexcept { return padGlowMirror_; }
 
-    /// Test-only: returns true when the currently-selected pad's BodyModel is
-    /// Membrane. Several UI gates share this predicate (pitch-envelope section
-    /// dim, Material Morph toggle visibility) because the corresponding DSP
-    /// paths are Membrane-only. The accessor lets unit tests assert the
-    /// decision without a live editor frame populating the cached view
-    /// pointers. Not const because EditController::getParamNormalized() is not
-    /// const in the SDK.
-    [[nodiscard]] bool isMembraneBodySelectedForTest() noexcept;
+    /// T2.31 (MB-065 / MB-102): the poll timer's meter step. Pushes the
+    /// meters folded since the previous tick into the kit-column views, then
+    /// clears the folded peaks and glow buckets. UI thread.
+    void consumeMetersForUiTick() noexcept;
+    [[nodiscard]] int selectedPadIndexForTest() const noexcept { return selectedPadIndex_; }
+
+    /// MB-085: true when the control bound to `tag` acts on the selected pad's
+    /// sound in its current context. Context-only controls: FM / FB / Burst /
+    /// Press (202-205) only on their own exciter; Air (302) and Tens (308)
+    /// only on Membrane; Shell (304) only with 2nd on; 2Sz / 2Mat (306 / 307)
+    /// only with 2nd on and Shell > 0; noise Cutf / Res / Dec / Color
+    /// (291-294) only at noise mix > 0; Wire (326) only at noise mix > 0 on a
+    /// body other than String. Every other tag is live. Reads only the
+    /// selected-pad proxies; used by the editor's dimming and by tests. Not
+    /// const because EditController::getParamNormalized() is not const.
+    [[nodiscard]] bool isContextControlLiveForTest(Steinberg::Vst::ParamID tag) noexcept;
+
+    /// MB-083 (fix plan T5.4, ruling 2B): true while the selected pad's
+    /// PitchEnv Time is above 0. The envelope is absolute Hz, so the body's
+    /// pitch then comes from Start / End and Size sets only the decay and the
+    /// strike (drum_voice.h setPitchRatio: pitchHz / naturalFundamentalHz_).
+    /// Reads the selected-pad proxy with the processor's decode
+    /// (pad_config_apply.h: Time ms = norm * 500, active when > 0). The editor
+    /// dims the Size knobs and relabels them from it. Not const because
+    /// EditController::getParamNormalized() is not const.
+    [[nodiscard]] bool isSizePitchOverriddenForTest() noexcept;
+
+    /// Test-only: applies the view refreshes queued for the poll timer, as its
+    /// next tick does (no timer runs in a headless test).
+    void drainPendingViewRefreshForTest() noexcept { drainPendingViewRefresh(); }
+
+    /// Test-only: reads and clears the deferred view-refresh word (filled when
+    /// setParamNormalized runs off the UI thread, as in a test); true when the
+    /// pitch-envelope display refresh was queued.
+    [[nodiscard]] bool takePitchEnvDisplayRefreshForTest() noexcept
+    {
+        return (pendingViewRefresh_.exchange(0) & kRefreshPitchEnvDisplay) != 0;
+    }
+
+    /// The pad-parameter offset a selected-pad proxy ID stands for, or -1 when
+    /// `tag` is not a proxy. The proxies are UI-only binding targets: a
+    /// gesture on one is sent to the host on the selected pad's per-pad ID.
+    [[nodiscard]] static int selectedPadProxyOffset(Steinberg::Vst::ParamID tag) noexcept;
 
     // Phase 4: pad preset providers (FR-060 through FR-063)
-    /// Produces a 284-byte pad preset blob for the currently selected pad
+    /// Produces the pad preset blob (State::writePadPresetBlob) for the
+    /// currently selected pad
     Steinberg::IBStream* padPresetStateProvider();
     /// Loads a pad preset blob onto the selected pad: sends it to the
-    /// processor ("LoadPadPreset", State::applyPadPresetSnapshot) and mirrors
-    /// it into the controller params with performEdit (R-203)
+    /// processor ("LoadPadPreset", State::applyPadPresetSnapshot, the only
+    /// apply), mirrors it into the controller params with the plain setter
+    /// (no performEdit, MB-152) and tells the host through
+    /// restartComponent(kParamValuesChanged) and setDirty
     bool padPresetLoadProvider(Steinberg::IBStream* stream);
+    /// What the PresetManager's load provider calls: the load above, then, on
+    /// success, the loaded pad's entry of the inline browser (MB-103).
+    bool padPresetLoadProvider(Steinberg::IBStream* stream,
+                               const Krate::Plugins::PresetInfo& info);
 
 private:
     // Phase 4: selected pad proxy logic helpers
     void syncGlobalProxyFromPad(int padIndex);
-    void forwardGlobalToPad(Steinberg::Vst::ParamID globalId,
-                            Steinberg::Vst::ParamValue value);
+
 
     int selectedPadIndex_ = 0;
+    // Number of rows in the selected-pad proxy table (controller.cpp,
+    // kProxyMappings; a static_assert there keeps the two in step).
+    static constexpr std::size_t kSelectedPadProxyCount = 70;
+    // Pad latched at beginEdit per proxy-table row; -1 while no gesture is
+    // open on that proxy.
+    std::array<int, kSelectedPadProxyCount> proxyGesturePad_ = [] {
+        std::array<int, kSelectedPadProxyCount> pads{};
+        pads.fill(-1);
+        return pads;
+    }();
+    // MB-087: per-pad mirror of the sound fields no parameter holds
+    // (noiseLayerGain, the body-damping sentinel), filled by every load path
+    // and read by the kit and pad preset save providers.
+    std::array<ControllerState::PadParamlessFields, kNumPads> padParamless_{};
+
+    // Fix plan T4.36 (MB-284): a load saved before the strike ceiling shows
+    // the Body Trims the processor migrated at the host rate
+    // ("BodyTrimMigrated"); the controller computes none itself. The message
+    // can arrive before the load path mirrors the blob (a host's setState) or
+    // after it (a state loaded before setupProcessing), so both sides are
+    // kept and matched by State::bodyTrimMigrationKey.
+    std::uint64_t bodyTrimAwaitKey_ = 0;      ///< key of the newest such load mirrored
+    std::uint32_t bodyTrimAwaitMask_ = 0;     ///< its pads still showing 0 dB
+    std::uint64_t bodyTrimReceivedKey_ = 0;   ///< key of the newest message
+    std::uint32_t bodyTrimReceivedMask_ = 0;  ///< pads that message carries
+    std::array<double, kNumPads> bodyTrimReceived_{};
+    /// A load path mirrored a blob: `pads` (bit p = pad p) await their trims
+    /// under `key` when it was saved before the ceiling, else stop waiting.
+    void awaitBodyTrims(bool savedBeforeCeiling, std::uint64_t key, std::uint32_t pads) noexcept;
+    /// Shows the received trims of the awaited pads; true when one changed.
+    bool applyReceivedBodyTrims() noexcept;
+    /// notify("BodyTrimMigrated"): stores the processor's trims and shows
+    /// those of an awaited load. False on a malformed message.
+    bool receiveBodyTrims(Steinberg::Vst::IMessage* message);
+
     bool suppressProxyForward_ = false;  // prevent re-entrancy during pad switch
     std::array<bool, kMaxOutputBuses> busActive_ = {true}; // bus 0 always active
 
@@ -199,6 +319,18 @@ private:
     // owned by VSTGUI's view tree; zeroed in willClose().
     Membrum::UI::PadGridView*        padGridView_    = nullptr;
 
+    // MB-101: what the pad grid draws for each pad, decoded from the
+    // controller's own per-pad parameters by refreshGridMeta(): exciterType,
+    // bodyModel and tsPitchEnvTime (the category glyph), chokeGroup and
+    // outputBus (the CG / BUS indicators). The grid's meta provider returns
+    // &gridMeta_[pad]. Written on the UI thread only (createCustomView,
+    // kRefreshPadGrid).
+    std::array<PadConfig, kNumPads>  gridMeta_{};
+
+    /// Decode gridMeta_ from the per-pad parameters with the processor's
+    /// decodes; nothing crosses into the processor.
+    void refreshGridMeta() noexcept;
+
     // Phase 6 (T046): cached view pointers (lifetime owned by VSTGUI view
     // tree; zeroed in willClose()). The KitMetersView is constructed from
     // createCustomView; the CPU label is a CTextLabel discovered via
@@ -212,22 +344,11 @@ private:
     // willClose().
     Krate::Plugins::PitchEnvelopeDisplay* pitchEnvelopeDisplay_ = nullptr;
 
-    // Pitch-envelope auxiliary controls cached so updatePitchEnvControlsEnabled()
-    // can dim/disable the entire section when the selected pad's BodyModel is
-    // not Membrane (pitch envelope only retargets f0 on Membrane bodies; see
-    // drum_voice.h:486). The Knee menu + label live only in the Advanced
-    // template, so the pointers may be null when the Simple template is shown.
-    VSTGUI::CControl*    pitchEnvKneeView_  = nullptr;
-    VSTGUI::CTextLabel*  pitchEnvKneeLabel_ = nullptr;
-
-    // Mode toggle button (Acoustic / Extended). Lifetime owned by VSTGUI view tree.
-    Krate::Plugins::OutlineActionButton*  modeToggleButton_ = nullptr;
-
     VSTGUI::CTextLabel*              cpuLabel_       = nullptr;
 
     // T060/T062 (Phase 6 / US5): active-voices readout label. Discovered in
     // verifyView() by the title prefix "ActiveVoices". Updated on the 30 Hz
-    // timer from cachedMeters_.activeVoices. Tolerant of a missing label.
+    // timer from the last received activeVoices. Tolerant of a missing label.
     VSTGUI::CTextLabel*              activeVoicesLabel_ = nullptr;
 
     // T056: small status label surfacing preset load failures. Discovered in
@@ -253,18 +374,21 @@ private:
     VSTGUI::CControl*                morphCurveView_       = nullptr;
     VSTGUI::CTextLabel*              morphDurLabel_        = nullptr;
 
-    // MorphEnabled power-button toggle (Advanced template). Hidden when the
-    // selected pad's BodyModel is not Membrane, since Material Morph's mode
-    // refresh path only supports Membrane bodies (drum_voice.h:1238). Hiding
-    // the toggle prevents users enabling a section that would be silently
-    // inert on Plate / Shell / String / Bell / NoiseBody.
-    VSTGUI::CControl*                morphEnabledToggleView_ = nullptr;
+    // MB-083 (fix plan T5.4): the Size knob (control-tag kSizeId) and its
+    // label (exact title "Size", never the "Body Size" macro label) of the
+    // Simple and Extended templates, cached in verifyView(). Only one template
+    // exists at a time (UIViewSwitchContainer), so the newest built wins, as
+    // for outputBusSelView_. Owned by VSTGUI; zeroed in viewWillDelete() and
+    // willClose().
+    VSTGUI::CControl*                sizeKnobView_         = nullptr;
+    VSTGUI::CTextLabel*              sizeLabelView_        = nullptr;
 
     // Tone Shaper Filter ADSR display (Advanced template). Cached in
     // verifyView() so setParamNormalized() / syncGlobalProxyFromPad can push
     // the current attack/decay/sustain/release values into the display.
-    // Membrum's filter envelope uses asymmetric linear ranges (attack x500 ms,
-    // decay/release x2000 ms, see processor.cpp:72-75). The shared
+    // Membrum's filter envelope times are decoded cubically with asymmetric
+    // maxima (attack n^3 x 500 ms, decay/release n^3 x 2000 ms, see
+    // dsp/pad_config_apply.h). The shared
     // ADSRDisplay accepts per-segment max-time overrides via setAttackMaxMs /
     // setDecayMaxMs / setReleaseMaxMs, which align its cubic drag->normalised
     // encoding with those DSP ranges so drag edits round-trip correctly.
@@ -274,8 +398,8 @@ private:
     // FilterEnvExpandButton in the inline section; the overlay hosts its own
     // large ADSRDisplay wired to the same param IDs and max-time ranges as
     // the inline display. Owned by the frame; nulled in willClose.
-    Membrum::UI::ADSRExpandedOverlayView* filterEnvOverlay_         = nullptr;
-    Krate::Plugins::ADSRDisplay*          filterEnvOverlayDisplay_  = nullptr;
+    Krate::Plugins::ADSRExpandedOverlayView* filterEnvOverlay_         = nullptr;
+    Krate::Plugins::ADSRDisplay*             filterEnvOverlayDisplay_  = nullptr;
 
     /// Reflect the current kMorphEnabledId value onto the cached Material
     /// Morph views: ON -> alpha 1.0, mouse enabled; OFF -> alpha 0.35, mouse
@@ -284,22 +408,21 @@ private:
     /// setParamNormalized on kMorphEnabledId writes.
     void updateMorphControlsEnabled() noexcept;
 
-    /// Reflect the current kBodyModelId selection (per the global proxy that
-    /// tracks the selected pad) onto the cached pitch-envelope views: dim and
-    /// disable mouse when the selected body is not Membrane, since the pitch
-    /// envelope only retargets the modal bank's f0 for Membrane bodies (see
-    /// drum_voice.h:486). Tolerant of missing views. Called from didOpen,
-    /// verifyView, syncGlobalProxyFromPad, and setParamNormalized on
-    /// kBodyModelId writes.
-    void updatePitchEnvControlsEnabled() noexcept;
+    /// MB-085: walk the open editor's view tree and apply
+    /// applyContextControlState() to every CControl. Caches no view pointer,
+    /// so a template swap cannot leave a dangling one. No-op without an open
+    /// editor. Called from didOpen and through kRefreshContextControls.
+    void updateContextControlsEnabled() noexcept;
 
-    /// Hide the Material Morph power toggle when the selected pad's BodyModel
-    /// is not Membrane. Material Morph's body-mapper refresh is Membrane-only
-    /// (drum_voice.h:1238), so on other bodies the toggle would be inert; we
-    /// hide rather than dim so the user cannot turn the section on at all.
-    /// Tolerant of a missing view. Called from the same sites as
-    /// updatePitchEnvControlsEnabled().
-    void updateMorphEnabledToggleVisibility() noexcept;
+    /// For a context-only control (see isContextControlLiveForTest): alpha 1.0
+    /// and mouse on when live, alpha 0.35 and mouse off when not; invalid()
+    /// only when either changed. Leaves every other control untouched.
+    void applyContextControlState(VSTGUI::CControl* control) noexcept;
+
+    /// Add (didOpen) or remove (willClose) the controller as a dependent of
+    /// the context-only proxy Parameter objects; see update().
+    void setContextParamDependency(bool on) noexcept;
+    bool contextParamDependency_ = false;
 
     /// Push the current tone-shaper filter-envelope norm values into the
     /// cached ADSRDisplay, converting to true DSP milliseconds (attack x500,
@@ -315,6 +438,27 @@ private:
     /// UIViewSwitchContainer rebuilds the template. Tolerant of a null display.
     void updatePitchEnvelopeDisplay() noexcept;
 
+    /// MB-098: place the Material Morph XY pad's cursor at the current
+    /// kMorphStartId / kMorphEndId values (the selected pad's, through the
+    /// proxies), so it follows pad selection, automation and preset loads and
+    /// the pad's relative edits (wheel, Escape) start from the shown pad.
+    /// Leaves the cursor alone while the user drags it. Tolerant of a null pad.
+    void updateMorphPadPosition() noexcept;
+
+    /// MB-083 (kRefreshSizePitch): while isSizePitchOverriddenForTest() holds,
+    /// the cached Size knob is drawn at alpha 0.6 (never mouse-disabled: Size
+    /// still sets the decay and the strike) and its label reads "Size (decay)"
+    /// with a tooltip; otherwise alpha 1.0, "Size" and no tooltip. Tolerant of
+    /// null views.
+    void updateSizePitchIndicator() noexcept;
+
+    /// MB-103: push the kit entry and the selected pad's entry into the two
+    /// inline browsers. Tolerant of null views. UI thread.
+    void updatePresetBrowserNames() noexcept;
+
+    /// MB-103: forget every browser-loaded preset (kit and all pads).
+    void clearPresetBrowserEntries() noexcept;
+
     /// Audit finding 12: view mutations triggered by the SDK-`[UI-thread]`
     /// callbacks setParamNormalized() / setComponentState() are applied
     /// immediately when we are on the UI thread (the compliant-host case) and
@@ -325,25 +469,29 @@ private:
     enum ViewRefreshFlags : std::uint32_t  // NOLINT(cppcoreguidelines-use-enum-class,performance-enum-size)
     {
         kRefreshMorphControls    = 1u << 0,
-        kRefreshPitchEnvControls = 1u << 1,
-        kRefreshMorphToggleVis   = 1u << 2,
+        kRefreshContextControls  = 1u << 1,
+        kRefreshPadGrid          = 1u << 2,
         kRefreshFilterEnvDisplay = 1u << 3,
         kRefreshPitchEnvDisplay  = 1u << 4,
+        kRefreshMorphPad         = 1u << 5,
+        kRefreshPresetBrowserNames = 1u << 6,
+        kRefreshSizePitch        = 1u << 7,
     };
 
-    /// Apply now (UI thread) or queue for the poll timer (other thread).
+    /// Apply now (UI thread, or no editor open) or queue for the poll timer
+    /// (another thread while an editor is open).
     void requestViewRefresh(std::uint32_t flags) noexcept;
 
     /// Invoke the helper for each set bit. Always runs on the UI thread.
     void applyViewRefresh(std::uint32_t flags) noexcept;
 
-    /// Phase 8F: push the per-pad enable flags from a freshly-loaded
-    /// KitSnapshot into the PadGridView mirror. Both load paths
-    /// (setComponentState, kitPresetLoadProvider) write through setters
-    /// that bypass the derived setParamNormalized override, so the per-pad
-    /// enable hook in the override never fires during preset load --
-    /// hence this explicit push. Tolerant of a null grid view.
-    void pushKitEnabledToGrid(const Membrum::State::KitSnapshot& kit) noexcept;
+    /// Take the queued refresh word and apply it; the poll timer's tick.
+    void drainPendingViewRefresh() noexcept;
+
+    /// MB-101 / MB-157 (kRefreshPadGrid): refreshGridMeta(), then push the
+    /// selected pad and the 32 enable flags into the grid and invalidate it.
+    /// Spec 141 FR-011 / Phase 8F. Tolerant of a null grid view.
+    void updatePadGrid() noexcept;
 
     /// Phase 8 (T074 / US7 / FR-066): push a warning tooltip onto the cached
     /// Output Bus selector view when the selected aux bus index >= 1 and the
@@ -355,9 +503,26 @@ private:
     int                              presetStatusClearTicks_ = 0;
 
     // Phase 6 (T046): last MetersBlock received via DataExchange. Updated on
-    // the UI thread by onDataExchangeBlocksReceived(); read by the 30 Hz
-    // poll timer to push values into the Kit Column meter/CPU views.
+    // the UI thread by onDataExchangeBlocksReceived(); read by tests. The
+    // 30 Hz poll timer pushes pendingMeters_ (the fold) instead.
     MetersBlock                      cachedMeters_{};
+
+    // T2.31: every block received since the last UI tick, folded (max of the
+    // peaks and glow buckets, last voice count / CPU / bus mask). Consumed and
+    // its peaks cleared by consumeMetersForUiTick(). UI thread only.
+    MetersBlock                      pendingMeters_{};
+
+    // T2.31: what the last UI tick pushed (read by tests).
+    MetersBlock                      lastPushedMeters_{};
+
+    // T2.31: the bus mask last applied to busActive_ (bus 0 only at start,
+    // matching busActive_'s initial value).
+    std::uint16_t                    appliedBusActiveMask_ = 1;
+
+    /// T2.31 (MB-100): set busActive_ from a MetersBlock bus mask (bus 0
+    /// always active) and refresh the Output Bus tooltip. Runs no FR-043
+    /// reset-to-Main loop (see the decision in controller.cpp).
+    void applyBusActivationMask(std::uint16_t mask) noexcept;
 
     // Controller-side mirror of the processor's PadGlowPublisher. The real
     // publisher lives on the audio thread inside the Processor; the UI cannot
@@ -403,8 +568,14 @@ private:
     // sync.
     Membrum::UI::InlinePresetBrowserView* kitInlineBrowser_ = nullptr;
     Membrum::UI::InlinePresetBrowserView* padInlineBrowser_ = nullptr;
+    // MB-103: the preset each browser last loaded, by name (the label) and path
+    // (what Prev / Next cycle from). Pad entries are per pad: the pad browser
+    // shows the selected pad's. A kit load, a project load and a pad switch
+    // keep them true to what the pad actually holds.
     std::string lastKitPresetName_;
-    std::string lastPadPresetName_;
+    std::filesystem::path lastKitPresetPath_;
+    std::array<std::string, kNumPads> padPresetNames_{};
+    std::array<std::filesystem::path, kNumPads> padPresetPaths_{};
 
     // T056: latched flag indicating the most recent PresetManager load failed
     // (e.g. malformed/truncated blob). Tests can poll this; UI surfaces it via

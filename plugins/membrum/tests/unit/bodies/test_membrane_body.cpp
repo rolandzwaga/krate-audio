@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "body_test_helpers.h"
+#include "dsp/bodies/membrane_mapper.h"
 #include "dsp/drum_voice.h"
 #include "dsp/exciter_bank.h"
 #include "dsp/exciter_type.h"
@@ -290,6 +291,107 @@ TEST_CASE("MembraneBody: Strike Position sweep changes first-5 mode weights "
 }
 
 // ==============================================================================
+// Fix plan T4.18 (MB-011, MB-037): evaluateBesselJ converges over the whole
+// strike range. The mapper evaluates J_m at x = j_mn * 0.9 * strikePos, up to
+// 17.65 at strikePos 1.0, where a 21-term power series is truncated, not merely
+// imprecise (mode 46 gave 0.533 against the true 0.176).
+// ==============================================================================
+namespace {
+
+// Independent reference: the integral representation
+//   J_m(x) = (1/pi) * integral_0^pi cos(m*tau - x*sin(tau)) dtau
+// (Abramowitz & Stegun, Handbook of Mathematical Functions, 1964, eq. 9.1.21),
+// 20000-point midpoint rule in double.
+double besselJReference(int m, double x)
+{
+    constexpr int    kPoints = 20000;
+    constexpr double kPi     = 3.14159265358979323846;
+    const double     h       = kPi / kPoints;
+    double           sum     = 0.0;
+    for (int i = 0; i < kPoints; ++i)
+    {
+        const double tau = (static_cast<double>(i) + 0.5) * h;
+        sum += std::cos(static_cast<double>(m) * tau - x * std::sin(tau));
+    }
+    return sum * h / kPi;
+}
+
+} // namespace
+
+TEST_CASE("Membrane modes: evaluateBesselJ converges over the whole strike range (MB-011, MB-037)",
+          "[membrum][body][membrane][BodyModes]")
+{
+    SECTION("(i) Abramowitz & Stegun Table 9.1 anchors within 1e-5")
+    {
+        // Typed from A&S Table 9.1 (J0, J1 at x = 1, 5, 10).
+        CHECK(Membrum::evaluateBesselJ(0, 1.0f)  == Approx(0.7651976866).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(1, 1.0f)  == Approx(0.4400505857).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(0, 5.0f)  == Approx(-0.1775967713).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(1, 5.0f)  == Approx(-0.3275791376).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(0, 10.0f) == Approx(-0.2459357645).margin(1e-5));
+        CHECK(Membrum::evaluateBesselJ(1, 10.0f) == Approx(0.0434727462).margin(1e-5));
+    }
+
+    SECTION("(ii) every tabulated j_mn is a zero of J_m")
+    {
+        for (std::size_t k = 0; k < Membrum::kMembraneBesselZeros.size(); ++k)
+        {
+            INFO("mode " << k << " m = " << Membrum::kMembraneBesselOrder[k]
+                         << " j = " << Membrum::kMembraneBesselZeros[k]);
+            CHECK(std::abs(Membrum::evaluateBesselJ(Membrum::kMembraneBesselOrder[k],
+                                                    Membrum::kMembraneBesselZeros[k])) < 1e-4);
+        }
+    }
+
+    SECTION("(iii) within 1e-3 of the integral reference at every mode and strike position")
+    {
+        constexpr std::array<float, 6> kStrikePositions{0.3f, 0.75f, 0.9f, 0.95f, 0.99f, 1.0f};
+        for (const float s : kStrikePositions)
+        {
+            double worst     = 0.0;
+            int    worstMode = -1;
+            for (std::size_t k = 0; k < Membrum::kMembraneBesselZeros.size(); ++k)
+            {
+                const int   m = Membrum::kMembraneBesselOrder[k];
+                const float x = Membrum::kMembraneBesselZeros[k] * 0.9f * s;
+                const double err = std::abs(static_cast<double>(Membrum::evaluateBesselJ(m, x)) -
+                                            besselJReference(m, static_cast<double>(x)));
+                if (err > worst)
+                {
+                    worst     = err;
+                    worstMode = static_cast<int>(k);
+                }
+            }
+            INFO("strikePos " << s << ": worst |error| " << worst << " at mode " << worstMode);
+            CHECK(worst < 1e-3);
+        }
+    }
+
+    SECTION("(iv) mode 46 (m = 1) at strikePos 1.0 is 0.176, and no longer the loudest mode")
+    {
+        REQUIRE(Membrum::kMembraneBesselOrder[46] == 1);
+        const float j46 = std::abs(
+            Membrum::evaluateBesselJ(1, Membrum::kMembraneBesselZeros[46] * 0.9f * 1.0f));
+        CHECK(j46 == Approx(0.176).margin(0.002));
+
+        int   loudest      = -1;
+        float loudestValue = -1.0f;
+        for (std::size_t k = 0; k < Membrum::kMembraneBesselZeros.size(); ++k)
+        {
+            const float v = std::abs(Membrum::evaluateBesselJ(
+                Membrum::kMembraneBesselOrder[k], Membrum::kMembraneBesselZeros[k] * 0.9f));
+            if (v > loudestValue)
+            {
+                loudestValue = v;
+                loudest      = static_cast<int>(k);
+            }
+        }
+        INFO("loudest mode at strikePos 1.0: " << loudest << " |J| = " << loudestValue);
+        CHECK(loudest != 46);
+    }
+}
+
+// ==============================================================================
 // Phase 6 (T080 / US4-4): Material sweep -> decay tilt changes monotonically.
 // At low Material, high modes decay faster (spectral tilt darker over time).
 // At high Material, modes decay more uniformly (less tilt).
@@ -356,6 +458,107 @@ TEST_CASE("MembraneBody: Material sweep changes decay tilt monotonically (US4-4)
     REQUIRE(tiltHigh > 0.0f);
     // Monotonic: high Material keeps more high-mode energy in the tail.
     CHECK(tiltHigh > tiltLow);
+}
+
+// ==============================================================================
+// MB-200 / MB-246 (T4.17): Mode Scatter is an inharmonicity dither, not a
+// doublet model. Law (ModalResonatorBank): f_k *= 1 + C * sin(k * kScatterD),
+// C = scatter * 0.10, kScatterD = pi * (phi - 1) = 1.9416. Mode 0 (the (0,1)
+// fundamental) never moves and no mode is added.
+// ==============================================================================
+TEST_CASE("MembraneBody: Mode Scatter detunes single partials and never moves (0,1) (MB-200, MB-246)",
+          "[membrum][body][membrane][BodyModes]")
+{
+    constexpr double kSR = 44100.0;
+
+    auto measure = [&](float scatter, float& f0, float& f1, int& active) {
+        Membrum::DrumVoice v;
+        v.prepare(kSR, 256);
+        v.setMaterial(0.0f);
+        v.setSize(0.5f);
+        v.setDecay(0.3f);
+        v.setStrikePosition(0.3f);
+        v.setLevel(0.8f);
+        v.setAirLoading(0.0f);
+        v.setModeScatter(scatter);
+        v.setExciterType(Membrum::ExciterType::Mallet);
+        v.setBodyModel(Membrum::BodyModelType::Membrane);
+        v.setTensionModAmt(0.0f);
+        v.setNoiseLayerMix(0.0f);
+        v.setClickLayerMix(0.0f);
+        v.noteOn(1.0f);
+        auto& bank = v.getBodyBankForTest().getSharedBank();
+        f0     = bank.getModeFrequency(0);
+        f1     = bank.getModeFrequency(1);
+        active = bank.getNumActiveModes();
+    };
+
+    float f0Off = 0.0f, f1Off = 0.0f, f0On = 0.0f, f1On = 0.0f;
+    int   nOff = 0, nOn = 0;
+    measure(0.0f, f0Off, f1Off, nOff);
+    measure(1.0f, f0On, f1On, nOn);
+
+    CHECK(f0On == f0Off);   // (0,1) never moves
+    CHECK(nOn == nOff);     // no mode is added: no doublet
+    // 1 + 0.10 * sin(1.9416) = 1.0932 (typed from the documented law).
+    CHECK(f1On / f1Off == Approx(1.0932).epsilon(0.001));
+}
+
+// ==============================================================================
+// MB-201 (fix plan T4.16): membrane stiffness follows the stiff-membrane
+// dispersion omega^2 = c^2 k^2 + kappa^2 k^4 (S. Bilbao, Numerical Sound
+// Synthesis, Wiley 2009, ch. 11-12), so f_mn = f_ideal * sqrt(1 + beta j_mn^2):
+// it grows with the mode's own wavenumber j_mn, not with its sorted index.
+// Normalised to (0,1): f_k / (f_0 ratio_k) = sqrt(1 + Bm (ratio_k^2 - 1)),
+// Bm = kMembraneStiffnessMax * material^2 at neutral Mode Stretch.
+// Expected ratios are typed from the Bessel zeros of Abramowitz and Stegun,
+// Handbook of Mathematical Functions, Table 9.5, not read from the code:
+//   index 0  (0,1) j 2.4048    index 1  (1,1) j 3.8317
+//   index 9  (5,1) j 8.7715    index 23 (4,3) j 14.3725
+//   index 46 (1,6) j 19.6159
+// (indices checked against kMembraneBesselOrder / kMembraneBesselRadial).
+// kMembraneStiffnessMax is typed as 0.0050 (the plan's sizing: +3 % on (5,1)
+// at material 1).
+// ==============================================================================
+TEST_CASE("MembraneMapper: stiffness follows the membrane wavenumber law (MB-201)",
+          "[membrum][body][membrane][BodyModes]")
+{
+    constexpr double kStiffnessMax = 0.0050;
+    constexpr double kJ01          = 2.4048;
+    struct ModeRef { int index; double j; };
+    constexpr std::array<ModeRef, 4> kModes{{
+        {1, 3.8317}, {9, 8.7715}, {23, 14.3725}, {46, 19.6159}}};
+
+    for (const float material : {0.0f, 0.5f, 1.0f})
+    {
+        auto p         = makeDefaultParams();
+        p.material     = material;
+        p.airLoading   = 0.0f;
+        p.modeScatter  = 0.0f;
+        p.decaySkew    = 0.0f;
+        p.modeStretch  = 1.0f;   // neutral (T3.5 / T4.5)
+        const auto r   = Membrum::Bodies::MembraneMapper::map(p, 0.0f);
+
+        INFO("material " << material << " stretch " << r.stretch);
+        // The bank's stiff-string warp is off at neutral Mode Stretch.
+        CHECK(r.stretch == 0.0f);
+
+        // Stiffness keeps the Size-derived (0,1) pitch.
+        const double f0Expected = 500.0 * std::pow(0.1, static_cast<double>(p.size));
+        CHECK(static_cast<double>(r.frequencies[0]) == Approx(f0Expected).epsilon(1e-6));
+
+        const double m2 = static_cast<double>(material) * static_cast<double>(material);
+        for (const auto& mode : kModes)
+        {
+            const double ratio    = mode.j / kJ01;
+            const double measured = static_cast<double>(r.frequencies[mode.index]) /
+                                    (static_cast<double>(r.frequencies[0]) * ratio);
+            const double expected = std::sqrt(1.0 + kStiffnessMax * m2 * (ratio * ratio - 1.0));
+            INFO("mode " << mode.index << " measured " << measured
+                 << " expected " << expected);
+            CHECK(measured == Approx(expected).epsilon(0.001));
+        }
+    }
 }
 
 // ==============================================================================

@@ -1,11 +1,12 @@
 // ==============================================================================
 // Coupling Integration Tests -- Signal chain, noteOn/noteOff hooks
 // ==============================================================================
-// T018: Signal chain wiring -- noteOn with couplingEngine_ set causes noteOn on
-// SympatheticResonance; process() with global coupling > 0 adds non-zero energy
-// to output; process() with global coupling = 0 adds zero energy (SC-001);
-// mono sum (L+R)/2 feeds delay then engine (not raw L or R);
-// SC-002: kick + snare buzz produces audible coupling contribution.
+// T018: Signal chain wiring -- process() with global coupling > 0 adds non-zero
+// energy to output; process() with global coupling = 0 adds zero energy
+// (SC-001); the pre-pan voice outputs drive the receivers (T2.27: not the
+// panned L/R); SC-002: a kick with Snare Buzz makes the idle snares answer.
+// Fix plan T4.1: coupling is a receiver model (PadReceiverBank); its own cases
+// are in test_coupling_receivers.cpp, SC-008 among them.
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -16,10 +17,9 @@
 #include "dsp/pad_category.h"
 #include "dsp/coupling_matrix.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 
-#include <krate/dsp/systems/sympathetic_resonance.h>
 #include <krate/dsp/primitives/delay_line.h>
-#include <krate/dsp/primitives/fft.h>
 
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstevents.h"
@@ -29,9 +29,12 @@
 #include <cstring>
 #include <cstdint>
 #include <numeric>
+#include <utility>
 #include <vector>
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
+#include "../bodies/body_test_helpers.h"
+#include "coupling_integration_fixture.h"
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -41,142 +44,7 @@ using Catch::Approx;
 // Helpers
 // =============================================================================
 
-static constexpr double kTestSampleRate = 44100.0;
-static constexpr int32 kTestBlockSize = 512;
-
-static ProcessSetup makeSetup(double sampleRate = kTestSampleRate,
-                              int32 blockSize = kTestBlockSize)
-{
-    ProcessSetup setup{};
-    setup.processMode = kRealtime;
-    setup.symbolicSampleSize = kSample32;
-    setup.maxSamplesPerBlock = blockSize;
-    setup.sampleRate = sampleRate;
-    return setup;
-}
-
-// Simple EventList for sending MIDI events in tests
-// IEventList mock consolidated into tests/test_helpers/vst_event_list.h
-using CouplingTestEventList = Krate::Test::EventListNoteIdEqPitch;
-
-
-// Minimal parameter change queue for setting a single parameter
-// Parameter-change mocks consolidated into tests/test_helpers/vst_param_changes.h
-using SingleParamQueue = Krate::Test::ParamValueQueue;
-using MultiParamChanges = Krate::Test::ParameterChanges;
-
-
-
-
-// Test fixture for coupling integration tests
-struct CouplingIntegrationFixture
-{
-    Membrum::Processor processor;
-    CouplingTestEventList events;
-
-    std::vector<float> outL;
-    std::vector<float> outR;
-    float* outChannels[2];
-    AudioBusBuffers outputBus{};
-    ProcessData data{};
-
-    int32 blockSize;
-
-    explicit CouplingIntegrationFixture(int32 bs = kTestBlockSize,
-                                        double sampleRate = kTestSampleRate)
-        : outL(static_cast<size_t>(bs), 0.0f)
-        , outR(static_cast<size_t>(bs), 0.0f)
-        , blockSize(bs)
-    {
-        outChannels[0] = outL.data();
-        outChannels[1] = outR.data();
-
-        outputBus.numChannels = 2;
-        outputBus.channelBuffers32 = outChannels;
-        outputBus.silenceFlags = 0;
-
-        data.processMode = kRealtime;
-        data.symbolicSampleSize = kSample32;
-        data.numSamples = bs;
-        data.numOutputs = 1;
-        data.outputs = &outputBus;
-        data.numInputs = 0;
-        data.inputs = nullptr;
-        data.inputParameterChanges = nullptr;
-        data.outputParameterChanges = nullptr;
-        data.inputEvents = &events;
-        data.outputEvents = nullptr;
-        data.processContext = nullptr;
-
-        processor.initialize(nullptr);
-        auto setup = makeSetup(sampleRate, bs);
-        processor.setupProcessing(setup);
-        processor.setActive(true);
-    }
-
-    ~CouplingIntegrationFixture()
-    {
-        processor.setActive(false);
-        processor.terminate();
-    }
-
-    void clearBuffers()
-    {
-        std::fill(outL.begin(), outL.end(), 0.0f);
-        std::fill(outR.begin(), outR.end(), 0.0f);
-    }
-
-    void processBlock()
-    {
-        clearBuffers();
-        processor.process(data);
-    }
-
-    void setParam(ParamID id, ParamValue value)
-    {
-        MultiParamChanges changes;
-        changes.add(id, value);
-        data.inputParameterChanges = &changes;
-        // Process a silent block to apply the parameter
-        clearBuffers();
-        events.clear();
-        processor.process(data);
-        data.inputParameterChanges = nullptr;
-    }
-
-    float peakAmplitude() const
-    {
-        float peak = 0.0f;
-        for (size_t i = 0; i < outL.size(); ++i)
-            peak = std::max(peak, std::max(std::abs(outL[i]), std::abs(outR[i])));
-        return peak;
-    }
-
-    double rmsEnergy() const
-    {
-        double sum = 0.0;
-        for (size_t i = 0; i < outL.size(); ++i)
-        {
-            sum += static_cast<double>(outL[i]) * outL[i];
-            sum += static_cast<double>(outR[i]) * outR[i];
-        }
-        return sum / (2.0 * static_cast<double>(outL.size()));
-    }
-
-    // Process multiple blocks and collect L channel samples
-    std::vector<float> processNBlocks(int numBlocks)
-    {
-        std::vector<float> result;
-        result.reserve(static_cast<size_t>(numBlocks) * static_cast<size_t>(blockSize));
-        for (int b = 0; b < numBlocks; ++b)
-        {
-            processBlock();
-            result.insert(result.end(), outL.begin(), outL.end());
-            events.clear();
-        }
-        return result;
-    }
-};
+static constexpr int32 kTestBlockSize = CouplingIntegrationFixture::kDefaultBlockSize;
 
 // =============================================================================
 // Tests
@@ -240,11 +108,13 @@ TEST_CASE("Coupling integration: global coupling = 0 adds zero coupling energy (
 TEST_CASE("Coupling integration: SC-002 kick triggers audible snare buzz",
           "[coupling]")
 {
+    // T4.1: the kick is struck with Snare Buzz 1, so the idle snares answer;
+    // the coupling component (Global Coupling 1 minus 0) is their answer.
     CouplingIntegrationFixture fix;
 
-    // Enable coupling: global 100%, snare buzz 50%
+    // Enable coupling: global 100%, snare buzz 100%
     fix.setParam(Membrum::kGlobalCouplingId, 1.0);
-    fix.setParam(Membrum::kSnareBuzzId, 0.5);
+    fix.setParam(Membrum::kSnareBuzzId, 1.0);
 
     // Trigger kick (MIDI 36)
     fix.events.addNoteOn(36, 1.0f);
@@ -258,7 +128,7 @@ TEST_CASE("Coupling integration: SC-002 kick triggers audible snare buzz",
     // Now run without coupling for comparison
     CouplingIntegrationFixture fixNoCoupling;
     fixNoCoupling.setParam(Membrum::kGlobalCouplingId, 0.0);
-    fixNoCoupling.setParam(Membrum::kSnareBuzzId, 0.5);
+    fixNoCoupling.setParam(Membrum::kSnareBuzzId, 1.0);
 
     fixNoCoupling.events.addNoteOn(36, 1.0f);
     auto samplesNoCoupling = fixNoCoupling.processNBlocks(20);
@@ -284,10 +154,11 @@ TEST_CASE("Coupling integration: SC-002 kick triggers audible snare buzz",
     }
 }
 
-TEST_CASE("Coupling integration: mono sum (L+R)/2 feeds delay then engine",
+TEST_CASE("Coupling integration: pre-pan voice outputs feed the receivers then the delay",
           "[coupling]")
 {
-    // This test verifies the signal chain order: mono sum -> delay read -> delay write -> engine
+    // This test verifies the signal chain order: per-pad pre-pan voice
+    // outputs (T2.27, T4.1: VoicePool::sourceBuffers) -> receivers -> delay
     // We verify this indirectly by checking the coupling output is consistent
     // with the expected signal flow
     CouplingIntegrationFixture fix;
@@ -305,6 +176,57 @@ TEST_CASE("Coupling integration: mono sum (L+R)/2 feeds delay then engine",
         energy += static_cast<double>(s) * s;
 
     CHECK(energy > 0.0);
+}
+
+// =============================================================================
+// T2.27 (MB-066): the coupling engine is driven by the pre-pan voice sum, so a
+// hard-panned pad excites sympathetic resonance exactly as much as a centred
+// one. Before, the feed was (outL + outR) / 2 after the pan: 3 dB lower at a
+// hard pan.
+// =============================================================================
+TEST_CASE("Coupling integration: coupling excitation does not depend on pad pan",
+          "[coupling][pan]")
+{
+    constexpr double kRate = 48000.0;
+    const auto renderTrace = [&](float pan)
+    {
+        CouplingIntegrationFixture fix(kTestBlockSize, kRate);
+        fix.setParam(Membrum::kGlobalCouplingId, 1.0);
+        fix.setParam(Membrum::kSnareBuzzId, 1.0);  // T4.1: the kick drives the snares
+        fix.processor.voicePoolForTest().setPadConfigField(0, Membrum::kPadPan, pan);
+
+        fix.events.addNoteOn(36, 1.0f);
+        const int numBlocks = static_cast<int>(std::ceil(0.2 * kRate / kTestBlockSize));
+        std::vector<float> trace;
+        trace.reserve(static_cast<std::size_t>(numBlocks));
+        for (int b = 0; b < numBlocks; ++b)
+        {
+            fix.processBlock();
+            fix.events.clear();
+            trace.push_back(fix.processor.energyEnvelopeForTest());
+        }
+        return trace;
+    };
+
+    const std::vector<float> centre = renderTrace(0.5f);
+    const std::vector<float> left   = renderTrace(0.0f);
+    REQUIRE(centre.size() == left.size());
+    REQUIRE(*std::max_element(centre.begin(), centre.end()) > 0.0f);
+
+    int mismatches = 0;
+    double worstRel = 0.0;
+    for (std::size_t i = 0; i < centre.size(); ++i)
+    {
+        const double a = centre[i];
+        const double b = left[i];
+        const double scale = std::max(std::abs(a), std::abs(b));
+        const double rel = scale > 0.0 ? std::abs(a - b) / scale : 0.0;
+        worstRel = std::max(worstRel, rel);
+        if (rel > 1e-6)
+            ++mismatches;
+    }
+    CAPTURE(worstRel, centre.back(), left.back());
+    CHECK(mismatches == 0);
 }
 
 // =============================================================================
@@ -342,6 +264,45 @@ TEST_CASE("Phase 4: classifyPad identifies Tom pads from default kit configurati
     hat.exciterType = Membrum::ExciterType::NoiseBurst;
     hat.bodyModel   = Membrum::BodyModelType::NoiseBody;
     CHECK(Membrum::classifyPad(hat) == Membrum::PadCategory::HatCymbal);
+}
+
+// Fix plan T3.3 (MB-183): the default kit's snares (Impulse + the noise layer as
+// wires) receive Snare Buzz from the kick, and an edit of a field the classifier
+// reads (pitch-envelope end, wire coupling) reclassifies the pad at once.
+TEST_CASE("Coupling integration: categories follow the default snares and pitch-end / wire edits",
+          "[coupling][pad_category]")
+{
+    CouplingIntegrationFixture fix;
+    for (int pad = 0; pad < Membrum::kNumPads; ++pad)
+        fix.setParam(static_cast<ParamID>(Membrum::padParamId(pad, Membrum::kPadCouplingAmount)),
+                     1.0);
+    fix.setParam(Membrum::kSnareBuzzId, 1.0);
+    fix.setParam(Membrum::kTomResonanceId, 1.0);
+    constexpr float kFull = Membrum::CouplingMatrix::kMaxCoefficient;
+
+    // Kick (pad 0) -> default snares (pads 2 and 4).
+    {
+        const auto& m = fix.processor.couplingMatrixForTest();
+        CHECK(m.getEffectiveGain(0, 2) == Approx(kFull));
+        CHECK(m.getEffectiveGain(0, 4) == Approx(kFull));
+        CHECK(m.getEffectiveGain(2, 5) == 0.0f); // a snare is not a tom
+    }
+
+    // Pad 0's pitch envelope now settles at ~318 Hz: no longer a kick, a tom.
+    fix.setParam(static_cast<ParamID>(Membrum::padParamId(0, Membrum::kPadTSPitchEnvEnd)), 0.6);
+    {
+        const auto& m = fix.processor.couplingMatrixForTest();
+        CHECK(m.getEffectiveGain(0, 2) == 0.0f);
+        CHECK(m.getEffectiveGain(0, 5) == Approx(kFull));
+    }
+
+    // Wire coupling on: the pad has snare wires, so it is a snare.
+    fix.setParam(static_cast<ParamID>(Membrum::padParamId(0, Membrum::kPadWireCoupling)), 0.5);
+    {
+        const auto& m = fix.processor.couplingMatrixForTest();
+        CHECK(m.getEffectiveGain(0, 5) == 0.0f);
+        CHECK(m.getEffectiveGain(5, 0) == 0.0f);
+    }
 }
 
 TEST_CASE("Phase 4: Tom Resonance knob at 50% yields Tom->Tom effectiveGain = 0.025 "
@@ -515,225 +476,10 @@ TEST_CASE("Phase 4: padCategories_ updates when pad body model / exciter / pitch
     }
 }
 
-TEST_CASE("Phase 4: SC-008 frequency-selective coupling via modal coincidence -- "
-          "mode-coincident toms couple >= 12 dB more than mode-gap toms",
-          "[coupling][phase4]")
-{
-    // SC-008: A receiver drum whose fundamental coincides with one of the
-    // driver's first 4 modal partials (mode-coincident tuning) MUST produce
-    // at least 12 dB more coupling energy at that frequency than a receiver
-    // whose fundamental falls in a gap between the driver's modes (mode-gap
-    // tuning).
-    //
-    // Physics rationale: membrane modes are inharmonic -- Bessel ratios
-    // 1.0, 1.594, 2.136, 2.296 (Rossing & Fletcher, Physics of Musical
-    // Instruments; Cook, PhISM 1996). Musical intervals (octave, tritone)
-    // DO NOT predict coupling between inharmonic bodies because the modal
-    // spectrum does not line up at 2:1 or sqrt(2):1 ratios. What predicts
-    // coupling strength is modal coincidence -- how near a receiver's
-    // resonator frequency lies to one of the driver's actively driven
-    // modes.
-    //
-    // Setup: Pad 5 (driver, Tom) is struck. Pad 9 (receiver, Tom) is also
-    // struck at very low velocity so its partials register with the
-    // SympatheticResonance engine (the engine tracks active voices). Pad 9's
-    // Size is the variable under test:
-    //   Mode-coincident: pad 9 f0 lands on pad 5's 2nd modal partial
-    //                    (f0 * 1.594 ~= 158.9 Hz at pad5 size=0.7).
-    //   Mode-gap:        pad 9 f0 lands in the gap between pad 5's 1st and
-    //                    2nd modal partials (~130 Hz -- far from any pad 5
-    //                    resonator).
-    // Running the same MIDI sequence with coupling on vs off and subtracting
-    // isolates the coupling-engine contribution (direct voice audio cancels).
-
-    auto runConfig = [](float pad9Size, bool couplingOn) {
-        CouplingIntegrationFixture fix;
-
-        // Tune pad 5 and pad 9 (both default-kit Toms).
-        const int pad5SizeId = Membrum::padParamId(5, Membrum::kPadSize);
-        const int pad9SizeId = Membrum::padParamId(9, Membrum::kPadSize);
-        fix.setParam(static_cast<Steinberg::Vst::ParamID>(pad5SizeId), 0.7);
-        fix.setParam(static_cast<Steinberg::Vst::ParamID>(pad9SizeId), pad9Size);
-
-        // The tom-depth fix gives the default toms a pitch envelope whose END is
-        // an ABSOLUTE frequency (the natural f0 of the pad's DEFAULT size). This
-        // test tunes the receiver's frequency via Size, so that pitch env -- which
-        // would otherwise pin the sounding pitch to its fixed end and make both
-        // Size configs collapse to the same frequency -- must be cleared on both
-        // pads for Size to govern f0. They remain Mallet Toms (Rule 0).
-        const int pad5PitchTimeId = Membrum::padParamId(5, Membrum::kPadTSPitchEnvTime);
-        const int pad9PitchTimeId = Membrum::padParamId(9, Membrum::kPadTSPitchEnvTime);
-        fix.setParam(static_cast<Steinberg::Vst::ParamID>(pad5PitchTimeId), 0.0);
-        fix.setParam(static_cast<Steinberg::Vst::ParamID>(pad9PitchTimeId), 0.0);
-
-        if (couplingOn) {
-            fix.setParam(Membrum::kGlobalCouplingId, 1.0);
-            fix.setParam(Membrum::kTomResonanceId,   1.0);
-        } else {
-            fix.setParam(Membrum::kGlobalCouplingId, 0.0);
-            fix.setParam(Membrum::kTomResonanceId,   0.0);
-        }
-
-        // Strike ONLY pad 5 (MIDI 41). Pad 9's Size parameter configures
-        // its expected natural frequency for the test observation -- we
-        // look for spectral energy at pad 9's f0 in the coupling signal
-        // that originated from pad 5's modal excitation. Identical MIDI
-        // sequence is used for coupling-on and coupling-off runs so the
-        // on-off diff isolates the coupling-engine output only.
-        fix.events.addNoteOn(41, 1.0f, 0);
-        // Process ~80 blocks = 40960 samples (~0.93s) to capture resonator ring-out.
-        return fix.processNBlocks(80);
-    };
-
-    // Pad 5 fundamental at Size=0.7: f0 = 500 * 0.1^0.7 ~= 99.76 Hz.
-    // Pad 5 inharmonic membrane modes (Bessel ratios 1.0, 1.594, 2.136,
-    // 2.296) land at approximately: {99.8, 158.9, 213.1, 229.0} Hz.
-    //
-    // Mode-coincident: tune pad 9 f0 onto pad 5's 2nd modal partial
-    //                  (~158.9 Hz). Size = log10(500 / 158.9) ~= 0.498.
-    //
-    // Mode-gap: tune pad 9 f0 BETWEEN pad 5's 1st and 2nd partials at
-    //           ~130 Hz (no pad 5 resonator is anywhere nearby).
-    //           Size = log10(500 / 130) ~= 0.585.
-    constexpr float kModeCoincidentSize = 0.498f;
-    constexpr float kModeGapSize        = 0.585f;
-
-    auto coincidentOn  = runConfig(kModeCoincidentSize, true);
-    auto coincidentOff = runConfig(kModeCoincidentSize, false);
-    auto gapOn         = runConfig(kModeGapSize,        true);
-    auto gapOff        = runConfig(kModeGapSize,        false);
-
-    REQUIRE(coincidentOn.size() == coincidentOff.size());
-    REQUIRE(gapOn.size()        == gapOff.size());
-
-    // Isolate the coupling contribution: diff = on - off.
-    auto couplingDiff = [](const std::vector<float>& on,
-                            const std::vector<float>& off) {
-        std::vector<float> diff(on.size());
-        for (size_t i = 0; i < on.size(); ++i)
-            diff[i] = on[i] - off[i];
-        return diff;
-    };
-
-    const auto coincidentCoupling = couplingDiff(coincidentOn, coincidentOff);
-    const auto gapCoupling        = couplingDiff(gapOn,        gapOff);
-
-    // Sanity: both configurations must produce a measurable coupling signal.
-    auto rms = [](const std::vector<float>& v) {
-        double sq = 0.0;
-        for (float s : v) sq += static_cast<double>(s) * s;
-        return std::sqrt(sq / static_cast<double>(v.size()));
-    };
-    REQUIRE(rms(coincidentCoupling) > 1e-9);
-    REQUIRE(rms(gapCoupling)        > 1e-9);
-
-    // Spectral analysis via FFT. Use tail samples (after exciters have decayed,
-    // so the signal is dominated by sympathetic-resonator ringing).
-    constexpr size_t kFFTSize = 8192;
-    // Skip the first ~500 ms so the exciter/body transients have mostly
-    // settled and the residual signal is driven by the resonator bank only.
-    constexpr size_t kSkipSamples = 22050; // ~0.5 s
-    REQUIRE(coincidentCoupling.size() >= kSkipSamples + kFFTSize);
-
-    auto spectralPeakEnergyHz = [&](const std::vector<float>& x,
-                                     float centerHz,
-                                     float halfWidthHz) {
-        // Use a tail region past kSkipSamples to focus on resonator ring-out.
-        const size_t start = std::max<size_t>(kSkipSamples, x.size() - kFFTSize);
-        std::vector<float> windowed(kFFTSize);
-        for (size_t i = 0; i < kFFTSize; ++i) {
-            const float w = 0.5f * (1.0f - std::cos(2.0f * 3.14159265358979f *
-                                    static_cast<float>(i) /
-                                    static_cast<float>(kFFTSize)));
-            windowed[i] = x[start + i] * w;
-        }
-        Krate::DSP::FFT fft;
-        fft.prepare(kFFTSize);
-        std::vector<Krate::DSP::Complex> spectrum(kFFTSize / 2 + 1);
-        fft.forward(windowed.data(), spectrum.data());
-
-        const double binHz =
-            kTestSampleRate / static_cast<double>(kFFTSize);
-        const int lo = std::max(0, static_cast<int>(
-            std::floor((centerHz - halfWidthHz) / binHz)));
-        const int hi = std::min(static_cast<int>(kFFTSize / 2),
-            static_cast<int>(std::ceil((centerHz + halfWidthHz) / binHz)));
-        // Return the PEAK bin energy within the window (not the sum). This
-        // makes the measurement robust to windowing side-lobes and captures
-        // the resonator spectral line itself.
-        double peak = 0.0;
-        for (int k = lo; k <= hi; ++k) {
-            const double e =
-                static_cast<double>(spectrum[static_cast<size_t>(k)].real) *
-                    spectrum[static_cast<size_t>(k)].real +
-                static_cast<double>(spectrum[static_cast<size_t>(k)].imag) *
-                    spectrum[static_cast<size_t>(k)].imag;
-            if (e > peak) peak = e;
-        }
-        return peak;
-    };
-
-    // Runtime-measured frequencies (no hardcoded strings).
-    const float pad5F0             = 500.0f * std::pow(0.1f, 0.7f);
-    const float pad5Mode2          = pad5F0 * 1.594f; // Bessel ratio
-    const float pad9CoincidentF0   = 500.0f * std::pow(0.1f, kModeCoincidentSize);
-    const float pad9GapF0          = 500.0f * std::pow(0.1f, kModeGapSize);
-
-    INFO("pad5 f0 (1st mode):       " << pad5F0           << " Hz");
-    INFO("pad5 2nd modal partial:   " << pad5Mode2        << " Hz");
-    INFO("pad9 f0 (mode-coincident): " << pad9CoincidentF0 << " Hz "
-         "(placed on pad5's 2nd mode)");
-    INFO("pad9 f0 (mode-gap):        " << pad9GapF0        << " Hz "
-         "(placed between pad5's 1st and 2nd modes)");
-
-    // Measure spectral energy at pad 9's fundamental in a narrow band (~ bin
-    // resolution 5.4 Hz at SR 44.1 kHz, FFT 8192). Use +/- 8 Hz to capture
-    // the peak and a couple of adjacent bins (covers windowing smear).
-    const float kHalfWidthHz = 8.0f;
-    const double coincidentEnergy =
-        spectralPeakEnergyHz(coincidentCoupling, pad9CoincidentF0, kHalfWidthHz);
-    const double gapEnergy =
-        spectralPeakEnergyHz(gapCoupling,        pad9GapF0,        kHalfWidthHz);
-
-    // Sanity: energy at pad 5's own fundamental and 2nd mode should be
-    // comparable across cases (both runs have the same driver).
-    const double coincidentAtMode1 =
-        spectralPeakEnergyHz(coincidentCoupling, pad5F0,    kHalfWidthHz);
-    const double gapAtMode1 =
-        spectralPeakEnergyHz(gapCoupling,        pad5F0,    kHalfWidthHz);
-    const double coincidentAtMode2 =
-        spectralPeakEnergyHz(coincidentCoupling, pad5Mode2, kHalfWidthHz);
-    const double gapAtMode2 =
-        spectralPeakEnergyHz(gapCoupling,        pad5Mode2, kHalfWidthHz);
-
-    INFO("mode-coincident energy at pad9 f0 ("   << pad9CoincidentF0
-         << " Hz): " << coincidentEnergy);
-    INFO("mode-gap energy at pad9 f0 ("          << pad9GapF0
-         << " Hz): " << gapEnergy);
-    INFO("mode-coincident energy at pad5 1st mode (" << pad5F0
-         << " Hz): " << coincidentAtMode1);
-    INFO("mode-gap energy at pad5 1st mode ("        << pad5F0
-         << " Hz): " << gapAtMode1);
-    INFO("mode-coincident energy at pad5 2nd mode (" << pad5Mode2
-         << " Hz): " << coincidentAtMode2);
-    INFO("mode-gap energy at pad5 2nd mode ("        << pad5Mode2
-         << " Hz): " << gapAtMode2);
-
-    REQUIRE(coincidentEnergy > 0.0);
-    REQUIRE(gapEnergy        > 0.0);
-
-    // SC-008: the mode-coincident case must have at least 12 dB more
-    // coupling energy at the receiver tom's fundamental than the mode-gap
-    // case. This is frequency selectivity via modal coincidence: the
-    // resonator tuned to pad 9's f0 is driven strongly when pad 9's f0
-    // aligns with pad 5's 2nd modal partial (which the driver excites), and
-    // weakly when pad 9's f0 falls in a spectral gap between pad 5's modes.
-    const double ratioDb =
-        10.0 * std::log10(coincidentEnergy / gapEnergy);
-    INFO("mode-coincident / mode-gap coupling-energy ratio at pad9 f0 (dB): "
-         << ratioDb);
-    CHECK(ratioDb >= 12.0);
-}
+// SC-008 (frequency-selective coupling via modal coincidence) is rewritten by
+// fix plan T4.1 as "SC-008: coupling peaks at the never-struck receiver's own
+// mode" in test_coupling_receivers.cpp: the old case struck only pad 5, so
+// the energy it measured was pad 5's own partial (MB-232, MB-258).
 
 TEST_CASE("Coupling integration: velocity scaling produces proportionally less coupling",
           "[coupling]")
@@ -833,29 +579,33 @@ TEST_CASE("Phase 6 (T042): per-pad coupling amount change triggers matrix recomp
     CHECK(fix.processor.couplingMatrixForTest().getEffectiveGain(7, 9) > 0.0f);
 }
 
-TEST_CASE("Phase 6 (T042): pad with couplingAmount=0 excluded from noteOn resonator registration (FR-023)",
+TEST_CASE("Phase 6 (T042): pad with couplingAmount=0 excluded as a coupling source (FR-023)",
           "[coupling][phase6]")
 {
-    CouplingIntegrationFixture fix;
-    fix.setParam(Membrum::kGlobalCouplingId, 1.0);
-    fix.setParam(Membrum::kSnareBuzzId, 1.0);
+    // T4.1: pad 0 (MIDI 36) is the default kit's only Kick, so it is the
+    // only source the matrix routes to the snares.
+    const auto kickRingsSnares = [](bool kickCouples)
+    {
+        CouplingIntegrationFixture fix;
+        fix.setParam(Membrum::kGlobalCouplingId, 1.0);
+        fix.setParam(Membrum::kSnareBuzzId, 1.0);
+        if (!kickCouples)
+            fix.setParam(static_cast<ParamID>(
+                             Membrum::padParamId(0, Membrum::kPadCouplingAmount)),
+                         0.0);
+        // The snare (pad 2) has a receiver only while a source is routed to it.
+        CHECK(fix.processor.receiversForTest().isPadReceiving(2) == kickCouples);
+        REQUIRE_FALSE(fix.processor.receiversForTest().isRinging());
 
-    // Set kick pad (pad 0, MIDI 36) couplingAmount = 0.0.
-    const auto pad0CouplingId = static_cast<ParamID>(
-        Membrum::padParamId(0, Membrum::kPadCouplingAmount));
-    fix.setParam(pad0CouplingId, 0.0);
+        fix.events.addNoteOn(36, 1.0f);
+        (void)fix.processNBlocks(2);
+        return fix.processor.receiversForTest().isRinging();
+    };
 
-    const int before = fix.processor.couplingEngineForTest()
-                          .getActiveResonatorCount();
-
-    fix.events.addNoteOn(36, 1.0f);
-    (void)fix.processNBlocks(2);
-
-    // With coupling amount zero on the source pad, noteOn MUST NOT register
-    // any resonators in the coupling engine (FR-023 CPU optimization).
-    const int after = fix.processor.couplingEngineForTest()
-                         .getActiveResonatorCount();
-    CHECK(after == before);
+    // With its default amount the kick's hit rings the snares; with coupling
+    // amount zero on the source pad its hit drives no receiver (FR-023).
+    CHECK(kickRingsSnares(true));
+    CHECK_FALSE(kickRingsSnares(false));
 }
 
 TEST_CASE("Phase 6 (T042): pad with couplingAmount=0 excluded as receiver (zero sympathetic energy)",
@@ -877,4 +627,394 @@ TEST_CASE("Phase 6 (T042): pad with couplingAmount=0 excluded as receiver (zero 
         INFO("src=" << src << " dst=7 must be 0 when pad 7 amount = 0");
         CHECK(m.getEffectiveGain(src, 7) == 0.0f);
     }
+
+    // T4.1: so pad 7 has no receiver, while the other toms keep theirs.
+    CHECK_FALSE(fix.processor.receiversForTest().isPadReceiving(7));
+    CHECK(fix.processor.receiversForTest().isPadReceiving(9));
+}
+
+// =============================================================================
+// T2.26 (MB-015): the coupling energy limiter's release is a time in seconds,
+// so it is the same in milliseconds at every host rate; its attack is a peak
+// hold, so the -20 dBFS cap holds from the first sample.
+// =============================================================================
+TEST_CASE("Coupling integration: energy-limiter release time is the same in milliseconds at 44.1 and 192 kHz",
+          "[coupling][sample-rate]")
+{
+    for (const double rate : {44100.0, 192000.0})
+    {
+        INFO("sample rate " << rate);
+        {
+            CouplingIntegrationFixture fix(kTestBlockSize, rate);
+            for (int i = 0; i < 64; ++i)
+                (void)fix.processor.applyEnergyLimiterForTest(1.0f);
+            const float peak = fix.processor.energyEnvelopeForTest();
+            REQUIRE(peak > 0.0f);
+            const float target = peak * std::exp(-1.0f);
+
+            int count = 0;
+            const int maxCount = static_cast<int>(rate * 2.0);
+            while (fix.processor.energyEnvelopeForTest() > target && count < maxCount)
+            {
+                (void)fix.processor.applyEnergyLimiterForTest(0.0f);
+                ++count;
+            }
+            const double releaseMs = 1000.0 * static_cast<double>(count) / rate;
+            CAPTURE(peak, count, releaseMs);
+            CHECK(std::abs(releaseMs - 226.7) <= 0.05 * 226.7);
+        }
+        {
+            CouplingIntegrationFixture fix(kTestBlockSize, rate);
+            constexpr double kTwoPi = 6.283185307179586;
+            const int n = static_cast<int>(rate * 0.5);
+            float maxOut = 0.0f;
+            for (int i = 0; i < n; ++i)
+            {
+                const auto x = static_cast<float>(
+                    0.5 * std::sin(kTwoPi * 100.0 * static_cast<double>(i) / rate));
+                maxOut = std::max(maxOut,
+                                  std::abs(fix.processor.applyEnergyLimiterForTest(x)));
+            }
+            CAPTURE(maxOut);
+            CHECK(maxOut <= 0.1f);  // the -20 dBFS cap
+        }
+    }
+}
+
+// =============================================================================
+// T2.26 (MB-064, MB-182): with Global Coupling on, the main bus is flagged
+// silent once no voice and no coupling resonator is left and the block is
+// silent; the idle coupling loop stops after its hold.
+// =============================================================================
+TEST_CASE("Coupling integration: main bus is flagged silent once voices and coupling resonators have decayed",
+          "[coupling][silence]")
+{
+    constexpr double kRate = 48000.0;
+    constexpr int32 kBlock = 256;
+    CouplingIntegrationFixture fix(kBlock, kRate);
+    fix.setParam(Membrum::kGlobalCouplingId, 1.0);
+
+    fix.events.addNoteOn(36, 1.0f);
+    const int totalBlocks = static_cast<int>(std::ceil(10.0 * kRate / kBlock));
+    const int lastSecondStart = totalBlocks - static_cast<int>(std::ceil(kRate / kBlock));
+    int unflagged = 0;
+    int nonZero = 0;
+    for (int b = 0; b < totalBlocks; ++b)
+    {
+        fix.outputBus.main().silenceFlags = 0;
+        fix.processBlock();
+        fix.events.clear();
+        if (b < lastSecondStart)
+            continue;
+        if (fix.outputBus.main().silenceFlags != 3)
+            ++unflagged;
+        const bool allZero =
+            std::all_of(fix.outL.begin(), fix.outL.end(), [](float v) { return v == 0.0f; })
+            && std::all_of(fix.outR.begin(), fix.outR.end(), [](float v) { return v == 0.0f; });
+        if (!allZero)
+            ++nonZero;
+    }
+    CAPTURE(totalBlocks - lastSecondStart);
+    CHECK(unflagged == 0);
+    CHECK(nonZero == 0);
+}
+
+TEST_CASE("Coupling integration: idle processor with coupling on reports silence",
+          "[coupling][silence]")
+{
+    constexpr double kRate = 48000.0;
+    constexpr int32 kBlock = 256;
+    CouplingIntegrationFixture fix(kBlock, kRate);
+    fix.setParam(Membrum::kGlobalCouplingId, 1.0);
+
+    const int totalBlocks = static_cast<int>(std::ceil(5.0 * kRate / kBlock));
+    const int after200ms = static_cast<int>(std::ceil(0.2 * kRate / kBlock));
+    int flagged = 0;
+    int unflaggedAfter200ms = 0;
+    for (int b = 0; b < totalBlocks; ++b)
+    {
+        fix.outputBus.main().silenceFlags = 0;
+        fix.processBlock();
+        if (fix.outputBus.main().silenceFlags == 3)
+            ++flagged;
+        else if (b >= after200ms)
+            ++unflaggedAfter200ms;
+    }
+    CAPTURE(flagged, totalBlocks, unflaggedAfter200ms);
+    CHECK(static_cast<double>(flagged) >= 0.95 * static_cast<double>(totalBlocks));
+    CHECK(unflaggedAfter200ms == 0);
+}
+
+// =============================================================================
+// T2.28 (MB-016): the voice pool runs at the host rate. Pad 0 (default kick)
+// with tension modulation, pitch envelope, noise and click layers off is
+// sample-rate invariant inside 44.1-192 kHz; outside that range its pitch must
+// not move either (a private [22050, 192000] clamp detuned it by the ratio).
+// =============================================================================
+namespace {
+
+double renderPad0Fundamental(double rate)
+{
+    CouplingIntegrationFixture fix(kTestBlockSize, rate);
+    auto& pool = fix.processor.voicePoolForTest();
+    pool.setPadConfigField(0, Membrum::kPadTensionModAmt, 0.0f);
+    pool.setPadConfigField(0, Membrum::kPadTSPitchEnvTime, 0.0f);
+    pool.setPadConfigField(0, Membrum::kPadNoiseLayerMix, 0.0f);
+    pool.setPadConfigField(0, Membrum::kPadClickLayerMix, 0.0f);
+
+    fix.events.addNoteOn(36, 1.0f);
+    const int numBlocks = static_cast<int>(std::ceil(rate / kTestBlockSize));
+    const std::vector<float> out = fix.processNBlocks(numBlocks);
+    const auto nonFinite = std::count_if(out.begin(), out.end(), [](float s) {
+        return !Krate::DSP::detail::isFinite(s);
+    });
+    REQUIRE(nonFinite == 0);
+    return membrum_body_tests::findPeakFrequency(out.data(),
+                                                 static_cast<int>(rate),
+                                                 rate, 60.0, 100.0, 2048);
+}
+
+} // namespace
+
+TEST_CASE("Processor: pad pitch is the same at 384 kHz and 16 kHz as inside the clamp range",
+          "[processor][sample-rate]")
+{
+    const std::pair<double, double> pairs[] = {{192000.0, 384000.0}, {44100.0, 16000.0}};
+    for (const auto& [inside, outside] : pairs)
+    {
+        const double fInside = renderPad0Fundamental(inside);
+        const double fOutside = renderPad0Fundamental(outside);
+        const double cents = 1200.0 * std::log2(fOutside / fInside);
+        INFO("rates " << inside << " vs " << outside);
+        CAPTURE(fInside, fOutside, cents);
+        CHECK(std::abs(cents) <= 5.0);
+    }
+}
+
+// MB-140 / T8.1: hosts pass every declared output bus, so production runs the
+// multi-bus VoicePool::processBlock overload; the mono overload is the one a
+// single-bus fixture runs. The two must agree on the main bus.
+TEST_CASE("Mono and multi-bus render paths are equivalent on the main bus",
+          "[coupling][processor][multi-bus]")
+{
+    using namespace Membrum::TestRig;
+    constexpr double kRate = 48000.0;
+    constexpr int kBlock = 256;
+    constexpr int kSamples = 15 * 48000; // the plan renders 3 s; the 36 retriggered at 2.13 s still rings then
+
+    ProcessorRig mono(kRate, kBlock, 1);
+    ProcessorRig multi(kRate, kBlock, Membrum::kMaxOutputBuses);
+
+    const std::vector<RigEvent> events{
+        paramAt(0, Membrum::kGlobalCouplingId, 1.0),
+        onAt(0, 36, 100.0f / 127.0f),
+        onAt(77, 38, 100.0f / 127.0f),
+        onAt(130, 42, 100.0f / 127.0f),
+        onAt(10 * kBlock + 5, 41, 100.0f / 127.0f),
+        onAt(400 * kBlock, 36, 100.0f / 127.0f),
+    };
+    const RigRender rm = render(mono, events, kSamples, false);
+    const RigRender rb = render(multi, events, kSamples, false);
+
+    REQUIRE(rm.L.size() == rb.L.size());
+    float maxL = 0.0f;
+    float maxR = 0.0f;
+    float peak = 0.0f;
+    for (std::size_t i = 0; i < rm.L.size(); ++i)
+    {
+        maxL = std::max(maxL, std::abs(rm.L[i] - rb.L[i]));
+        maxR = std::max(maxR, std::abs(rm.R[i] - rb.R[i]));
+        peak = std::max(peak, std::max(std::abs(rm.L[i]), std::abs(rm.R[i])));
+    }
+    CAPTURE(maxL, maxR, peak);
+    CHECK(peak > 0.01f); // the comparison is not between two silences
+    CHECK(maxL <= 1.0e-6f);
+    CHECK(maxR <= 1.0e-6f);
+
+    for (ProcessorRig* rig : {&mono, &multi})
+    {
+        CHECK(rig->proc->voicePoolForTest().getActiveVoiceCount() == 0);
+        for (int slot = 0; slot < Membrum::kMaxVoices; ++slot)
+            CHECK(rig->proc->voicePoolForTest().voiceMeta(slot).state == Membrum::VoiceSlotState::Free);
+    }
+    // T4.1: the coupling receivers are in the same state on both paths.
+    CHECK(mono.proc->receiversForTest().isRinging()
+          == multi.proc->receiversForTest().isRinging());
+}
+
+// =============================================================================
+// Fix plan T5.2 (MB-169, MB-170, MB-259): Global Coupling has an audible range,
+// and Coupling Delay sets when the sympathetic return starts.
+// Default kit, 48 kHz, block 256: tom note 45 (pad 9) struck at velocity 1.0,
+// tom note 47 (pad 11) never struck; Global Coupling and Tom Resonance at 1.0,
+// every Coupling Amount at its default. The coupling component is the render
+// with Global Coupling on minus the same render with it off.
+// MB-169 (ruling A, 2026-11-27): pad 11 is tuned to pad 9 (its Size and its
+// pitch envelope take pad 9's values), as SC-008 tunes its receiver: an
+// unstruck drum answers strongly only where its modes line up with the struck
+// drum's spectrum (Fletcher & Rossing, The Physics of Musical Instruments,
+// 2nd ed., 1998, section 18.10). The default pair sits a major third apart.
+// =============================================================================
+namespace {
+
+constexpr double kT52Rate = 48000.0;
+constexpr int32 kT52Block = 256;
+constexpr int kT52Samples = 48000;  // 1 s
+
+struct TomPairRender
+{
+    std::vector<float> mid;  // (L + R) / 2, kT52Samples long
+    float rxF0 = 0.0f;       // pad 11's lowest receiver mode
+    float srcF0 = 0.0f;      // pad 9's lowest receiver mode (its resting f0)
+};
+
+/// `tuneToPad9`: pad 11 takes pad 9's Size and pitch envelope. `hitCount`:
+/// pad 9's hit count before the strike (it selects the per-hit noise seed;
+/// coupling on and off use the same one, so their difference is coupling only).
+TomPairRender renderTomPair(double global, double delayNorm, bool tuneToPad9 = false,
+                            std::uint32_t hitCount = 0)
+{
+    CouplingIntegrationFixture fix(kT52Block, kT52Rate);
+    Krate::Test::ParameterChanges changes;
+    changes.add(Membrum::kGlobalCouplingId, global);
+    changes.add(Membrum::kTomResonanceId, 1.0);
+    changes.add(Membrum::kCouplingDelayId, delayNorm);
+    if (tuneToPad9)
+    {
+        const Membrum::PadConfig& p9 = fix.processor.voicePoolForTest().padConfig(9);
+        const auto id11 = [](int offset) {
+            return static_cast<ParamID>(Membrum::padParamId(11, offset));
+        };
+        changes.add(id11(Membrum::kPadSize), p9.size);
+        changes.add(id11(Membrum::kPadTSPitchEnvStart), p9.tsPitchEnvStart);
+        changes.add(id11(Membrum::kPadTSPitchEnvEnd), p9.tsPitchEnvEnd);
+        changes.add(id11(Membrum::kPadTSPitchEnvTime), p9.tsPitchEnvTime);
+    }
+    fix.data.inputParameterChanges = &changes;
+    fix.processBlock();
+    fix.data.inputParameterChanges = nullptr;
+
+    TomPairRender out;
+    out.rxF0 = fix.processor.receiversForTest().modeFrequency(11, 0);
+    out.srcF0 = fix.processor.receiversForTest().modeFrequency(9, 0);
+    out.mid.reserve(static_cast<std::size_t>(kT52Samples + kT52Block));
+    fix.processor.voicePoolForTest().setPadHitCountForTest(9, hitCount);
+    fix.events.addNoteOn(45, 1.0f);
+    while (static_cast<int>(out.mid.size()) < kT52Samples)
+    {
+        fix.processBlock();
+        fix.events.clear();
+        for (std::size_t i = 0; i < fix.outL.size(); ++i)
+            out.mid.push_back(0.5f * (fix.outL[i] + fix.outR[i]));
+    }
+    out.mid.resize(static_cast<std::size_t>(kT52Samples));
+    return out;
+}
+
+/// Energy of `x` in [centre x (1 - halfWidth), centre x (1 + halfWidth)], by
+/// Parseval over the exact DFT bins of the whole window: 2 |X_k|^2 / N per bin.
+double bandEnergy(const std::vector<float>& x, double centreHz, double halfWidth)
+{
+    const int n = static_cast<int>(x.size());
+    const double binHz = kT52Rate / static_cast<double>(n);
+    const auto kLo = static_cast<int>(std::ceil(centreHz * (1.0 - halfWidth) / binHz));
+    const auto kHi = static_cast<int>(std::floor(centreHz * (1.0 + halfWidth) / binHz));
+    double e = 0.0;
+    for (int k = kLo; k <= kHi; ++k)
+    {
+        const double m = membrum_body_tests::goertzelMag(x.data(), n, kT52Rate,
+                                                         static_cast<double>(k) * binHz);
+        e += m * m;
+    }
+    return 2.0 * e / static_cast<double>(n);
+}
+
+double totalEnergy(const std::vector<float>& x)
+{
+    double e = 0.0;
+    for (const float s : x)
+        e += static_cast<double>(s) * s;
+    return e;
+}
+
+std::vector<float> couplingComponent(const TomPairRender& on, const TomPairRender& off)
+{
+    std::vector<float> d(on.mid.size());
+    for (std::size_t i = 0; i < d.size(); ++i)
+        d[i] = on.mid[i] - off.mid[i];
+    return d;
+}
+
+/// First sample whose magnitude is above -60 dB relative to the signal's peak.
+int onsetSample(const std::vector<float>& x)
+{
+    float peak = 0.0f;
+    for (const float s : x)
+        peak = std::max(peak, std::abs(s));
+    const float threshold = peak * 1.0e-3f;
+    for (std::size_t i = 0; i < x.size(); ++i)
+        if (std::abs(x[i]) > threshold)
+            return static_cast<int>(i);
+    return -1;
+}
+
+} // namespace
+
+TEST_CASE("Coupling integration: Global Coupling at 1.0 rings a coupled tom pair audibly (MB-169)",
+          "[coupling][MB169]")
+{
+    // Pad 11 tuned to pad 9 (ruling A). Eight takes, each with its own hit
+    // count (per-hit noise seed); the reading is the power mean of the eight
+    // band / dry ratios, the spread the range of the per-take readings.
+    constexpr int kTakes = 8;
+    double ratioSum = 0.0;
+    double takeMinDb = 1e300;
+    double takeMaxDb = -1e300;
+    float rxF0 = 0.0f;
+    float srcF0 = 0.0f;
+    for (int t = 0; t < kTakes; ++t)
+    {
+        const auto hits = static_cast<std::uint32_t>(t);
+        const TomPairRender on  = renderTomPair(1.0, 0.0, true, hits);
+        const TomPairRender off = renderTomPair(0.0, 0.0, true, hits);
+        REQUIRE(on.rxF0 > 0.0f);
+        rxF0 = on.rxF0;
+        srcF0 = on.srcF0;
+
+        const std::vector<float> component = couplingComponent(on, off);
+        const double eDry = totalEnergy(off.mid);
+        REQUIRE(eDry > 0.0);
+        const double ratio = bandEnergy(component, on.rxF0, 0.03) / eDry;
+        const double takeDb = 10.0 * std::log10(std::max(ratio, 1e-300));
+        UNSCOPED_INFO("take " << t << ": band " << takeDb << " dB, component "
+                      << 10.0 * std::log10(std::max(totalEnergy(component) / eDry, 1e-300))
+                      << " dB");
+        ratioSum += ratio;
+        takeMinDb = std::min(takeMinDb, takeDb);
+        takeMaxDb = std::max(takeMaxDb, takeDb);
+    }
+    const double bandDb = 10.0 * std::log10(std::max(ratioSum / kTakes, 1e-300));
+    const double spreadDb = takeMaxDb - takeMinDb;
+    CAPTURE(rxF0, srcF0, bandDb, takeMinDb, takeMaxDb, spreadDb);
+    // The receiver sits on pad 9's resting fundamental (within 1 %).
+    CHECK(std::abs(rxF0 - srcF0) <= 0.01f * srcF0);
+    // MB-169: the unstruck tom's answer at its lowest mode is at least -30 dB
+    // relative to the dry hit's energy over the same 1 s.
+    CHECK(bandDb >= -30.0);
+}
+
+TEST_CASE("Coupling integration: Coupling Delay sets the onset of the sympathetic return (MB-170, MB-259)",
+          "[coupling][MB170]")
+{
+    const TomPairRender off = renderTomPair(0.0, 0.0);
+    const std::vector<float> c0 = couplingComponent(renderTomPair(1.0, 0.0), off);  // 0.5 ms
+    const std::vector<float> c1 = couplingComponent(renderTomPair(1.0, 1.0), off);  // 2.0 ms
+    const int onset0 = onsetSample(c0);
+    const int onset1 = onsetSample(c1);
+    REQUIRE(onset0 >= 0);
+    REQUIRE(onset1 >= 0);
+    const int shift = onset1 - onset0;
+    const int expected = static_cast<int>(std::lround(0.0015 * kT52Rate));  // 72
+    CAPTURE(onset0, onset1, shift, expected);
+    CHECK(std::abs(shift - expected) <= 1);
 }

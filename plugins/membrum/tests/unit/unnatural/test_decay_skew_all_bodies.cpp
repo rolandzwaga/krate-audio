@@ -1,18 +1,18 @@
 // ==============================================================================
-// Decay Skew per-mode tilt -- all modal bodies (audit finding M-5)
+// Decay Skew per-mode decay -- all modal bodies (fix plan T4.8, MB-236)
 // ==============================================================================
-// Audit §2 MEDIUM M-5: "decaySkew degrades to a +/-30% global decay nudge for
-// Plate/Shell/Bell/NoiseBody". Only the Membrane mapper applied the per-mode
-// amplitude tilt ratio^(-decaySkew); the other four bodies got only a scalar
-// [0.7,1.3] bias on the GLOBAL decay time, which scales every mode equally and
-// therefore leaves the high/low spectral BALANCE unchanged (near-JND, no tilt).
+// Decay Skew tilts the per-mode DECAY, not the amplitudes: every modal mapper
+// sets a per-mode decay-rate scale s_k = clamp((f_k / f_0)^(2 * decaySkew),
+// 1/8, 8) (membrane_mapper.h kDecaySkewRateExponent, kDecaySkewMaxModeTilt),
+// which the bank multiplies onto the whole decay rate of mode k. The T60 of
+// mode k is therefore multiplied by m_k = 1 / s_k: at decaySkew = -1 the high
+// modes ring longer than the low ones, at +1 they die faster.
 //
-// These tests assert the per-mode tilt at the mapper level (deterministic, no
-// audio): with decaySkew = -1 the high-mode / low-mode amplitude ratio must
-// grow by ~ratio[HI]/ratio[LO] relative to decaySkew = 0, and with
-// decaySkew = +1 it must shrink. decaySkew == 0 must stay bit-identical to the
-// untilted result (FR-055 default-off guarantee, enforced by the mapper's
-// `if (decaySkew != 0)` guard).
+// These tests assert that at the mapper level (deterministic, no audio), at
+// the bars and the lo / hi mode indices of the amplitude-tilt cases they
+// replace (audit M-5): the hi / lo T60-multiplier ratio is above 2 at
+// decaySkew = -1 and below 0.6 at +1, and the amplitudes no longer move with
+// the skew. decaySkew == 0 sets no scale at all (FR-055 default-off guarantee).
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -46,19 +46,42 @@ Membrum::VoiceCommonParams makeParams(float decaySkew)
     return p;
 }
 
-// high-mode / low-mode amplitude ratio for a MapperResult.
-double hiLoRatio(const Membrum::Bodies::MapperResult& r, int loIdx, int hiIdx)
+/// T60 multiplier of mode k: 1 / decayRateScale[k] (1 without a scale).
+double t60Multiplier(const Membrum::Bodies::MapperResult& r, int k)
 {
-    return static_cast<double>(r.amplitudes[hiIdx]) /
-           static_cast<double>(r.amplitudes[loIdx]);
+    if (!r.hasDecayRateScale)
+        return 1.0;
+    return 1.0 / static_cast<double>(r.decayRateScale[k]);
+}
+
+/// hi-mode / lo-mode T60-multiplier ratio of a MapperResult.
+double hiLoMultiplierRatio(const Membrum::Bodies::MapperResult& r, int loIdx, int hiIdx)
+{
+    return t60Multiplier(r, hiIdx) / t60Multiplier(r, loIdx);
+}
+
+/// The skew moves no amplitude: the arrays at -1, 0 and +1 are identical.
+void checkAmplitudesUntilted(const Membrum::Bodies::MapperResult& rNeg,
+                             const Membrum::Bodies::MapperResult& rZero,
+                             const Membrum::Bodies::MapperResult& rPos)
+{
+    REQUIRE(rNeg.numPartials == rZero.numPartials);
+    REQUIRE(rPos.numPartials == rZero.numPartials);
+    for (int k = 0; k < rZero.numPartials; ++k)
+    {
+        INFO("mode " << k);
+        CHECK(rNeg.amplitudes[k] == rZero.amplitudes[k]);
+        CHECK(rPos.amplitudes[k] == rZero.amplitudes[k]);
+    }
 }
 
 } // namespace
 
 // ------------------------------------------------------------------------------
-// Plate: ratio[0]=1.0, ratio[8]=12.5 -> decaySkew=-1 must boost hi/lo by ~12.5x.
+// Plate: kPlateRatios[0] = 1.0, kPlateRatios[8] = 5.2701 -> (5.27)^2 = 27.8,
+// clamped to the 8x bound.
 // ------------------------------------------------------------------------------
-TEST_CASE("DecaySkew per-mode tilt -- Plate", "[UnnaturalZone][DecaySkew][Plate]")
+TEST_CASE("DecaySkew per-mode decay -- Plate", "[UnnaturalZone][DecaySkew][Plate]")
 {
     using Membrum::Bodies::PlateMapper;
     constexpr int kLo = 0, kHi = 8;
@@ -67,19 +90,19 @@ TEST_CASE("DecaySkew per-mode tilt -- Plate", "[UnnaturalZone][DecaySkew][Plate]
     const auto rNeg  = PlateMapper::map(makeParams(-1.0f), 0.0f);
     const auto rPos  = PlateMapper::map(makeParams(1.0f), 0.0f);
 
-    const double base = hiLoRatio(rZero, kLo, kHi);
-    INFO("hi/lo: skew0=" << base << " skew-1=" << hiLoRatio(rNeg, kLo, kHi)
-         << " skew+1=" << hiLoRatio(rPos, kLo, kHi));
+    INFO("hi/lo T60 multiplier: skew-1=" << hiLoMultiplierRatio(rNeg, kLo, kHi)
+         << " skew+1=" << hiLoMultiplierRatio(rPos, kLo, kHi));
 
-    // Negative skew shifts energy UP (high modes louder); positive shifts DOWN.
-    CHECK(hiLoRatio(rNeg, kLo, kHi) > base * 2.0);
-    CHECK(hiLoRatio(rPos, kLo, kHi) < base * 0.6);
+    // Negative skew lengthens the high modes; positive shortens them.
+    CHECK(hiLoMultiplierRatio(rNeg, kLo, kHi) > 2.0);
+    CHECK(hiLoMultiplierRatio(rPos, kLo, kHi) < 0.6);
+    checkAmplitudesUntilted(rNeg, rZero, rPos);
 }
 
 // ------------------------------------------------------------------------------
-// Shell: ratio[0]=1.0, ratio[7]=31.87 -> very strong tilt.
+// Shell: kShellRatios[0] = 1.0, kShellRatios[7] = 31.87 -> very strong skew.
 // ------------------------------------------------------------------------------
-TEST_CASE("DecaySkew per-mode tilt -- Shell", "[UnnaturalZone][DecaySkew][Shell]")
+TEST_CASE("DecaySkew per-mode decay -- Shell", "[UnnaturalZone][DecaySkew][Shell]")
 {
     using Membrum::Bodies::ShellMapper;
     constexpr int kLo = 0, kHi = 7;
@@ -88,25 +111,24 @@ TEST_CASE("DecaySkew per-mode tilt -- Shell", "[UnnaturalZone][DecaySkew][Shell]
     const auto rNeg  = ShellMapper::map(makeParams(-1.0f), 0.0f);
     const auto rPos  = ShellMapper::map(makeParams(1.0f), 0.0f);
 
-    const double base = hiLoRatio(rZero, kLo, kHi);
-    INFO("hi/lo: skew0=" << base << " skew-1=" << hiLoRatio(rNeg, kLo, kHi)
-         << " skew+1=" << hiLoRatio(rPos, kLo, kHi));
+    INFO("hi/lo T60 multiplier: skew-1=" << hiLoMultiplierRatio(rNeg, kLo, kHi)
+         << " skew+1=" << hiLoMultiplierRatio(rPos, kLo, kHi));
 
-    CHECK(hiLoRatio(rNeg, kLo, kHi) > base * 2.0);
-    CHECK(hiLoRatio(rPos, kLo, kHi) < base * 0.6);
+    CHECK(hiLoMultiplierRatio(rNeg, kLo, kHi) > 2.0);
+    CHECK(hiLoMultiplierRatio(rPos, kLo, kHi) < 0.6);
 
-    // Bound check (kDecaySkewMaxModeTilt): shell's ratio[7]=31.87 would, without
-    // the per-mode tilt clamp, boost the high mode ~32x and collapse the
-    // normalised spectrum onto one partial. The clamp caps the high-mode factor
-    // at 8x, so the hi/lo boost must stay well under the unclamped 32x.
-    CHECK(hiLoRatio(rNeg, kLo, kHi) < base * 9.0);
+    // Bound check (kDecaySkewMaxModeTilt): shell's ratio[7] = 31.87 would,
+    // without the clamp, stretch the high mode's T60 about 1000x. The clamp
+    // caps the per-mode decay-rate multiplier at 8x.
+    CHECK(hiLoMultiplierRatio(rNeg, kLo, kHi) < 9.0);
+    checkAmplitudesUntilted(rNeg, rZero, rPos);
 }
 
 // ------------------------------------------------------------------------------
-// Bell: ratio[0]=0.25 (hum), ratio[15]=12.0 -> tilt is relative to the nominal
-// partial (ratio 1.0), so the hum is cut and the high partials boosted.
+// Bell: kBellRatios[0] = 0.25 (hum, the body's lowest mode), kBellRatios[15]
+// = 12.0: the skew pivots on the hum.
 // ------------------------------------------------------------------------------
-TEST_CASE("DecaySkew per-mode tilt -- Bell", "[UnnaturalZone][DecaySkew][Bell]")
+TEST_CASE("DecaySkew per-mode decay -- Bell", "[UnnaturalZone][DecaySkew][Bell]")
 {
     using Membrum::Bodies::BellMapper;
     constexpr int kLo = 0, kHi = 15;
@@ -115,18 +137,18 @@ TEST_CASE("DecaySkew per-mode tilt -- Bell", "[UnnaturalZone][DecaySkew][Bell]")
     const auto rNeg  = BellMapper::map(makeParams(-1.0f), 0.0f);
     const auto rPos  = BellMapper::map(makeParams(1.0f), 0.0f);
 
-    const double base = hiLoRatio(rZero, kLo, kHi);
-    INFO("hi/lo: skew0=" << base << " skew-1=" << hiLoRatio(rNeg, kLo, kHi)
-         << " skew+1=" << hiLoRatio(rPos, kLo, kHi));
+    INFO("hi/lo T60 multiplier: skew-1=" << hiLoMultiplierRatio(rNeg, kLo, kHi)
+         << " skew+1=" << hiLoMultiplierRatio(rPos, kLo, kHi));
 
-    CHECK(hiLoRatio(rNeg, kLo, kHi) > base * 2.0);
-    CHECK(hiLoRatio(rPos, kLo, kHi) < base * 0.6);
+    CHECK(hiLoMultiplierRatio(rNeg, kLo, kHi) > 2.0);
+    CHECK(hiLoMultiplierRatio(rPos, kLo, kHi) < 0.6);
+    checkAmplitudesUntilted(rNeg, rZero, rPos);
 }
 
 // ------------------------------------------------------------------------------
 // NoiseBody: shares the plate ratio table on its modal layer.
 // ------------------------------------------------------------------------------
-TEST_CASE("DecaySkew per-mode tilt -- NoiseBody",
+TEST_CASE("DecaySkew per-mode decay -- NoiseBody",
           "[UnnaturalZone][DecaySkew][NoiseBody]")
 {
     using Membrum::Bodies::NoiseBodyMapper;
@@ -136,20 +158,19 @@ TEST_CASE("DecaySkew per-mode tilt -- NoiseBody",
     const auto rNeg  = NoiseBodyMapper::map(makeParams(-1.0f), 0.0f);
     const auto rPos  = NoiseBodyMapper::map(makeParams(1.0f), 0.0f);
 
-    const double base = hiLoRatio(rZero.modal, kLo, kHi);
-    INFO("hi/lo: skew0=" << base << " skew-1=" << hiLoRatio(rNeg.modal, kLo, kHi)
-         << " skew+1=" << hiLoRatio(rPos.modal, kLo, kHi));
+    INFO("hi/lo T60 multiplier: skew-1=" << hiLoMultiplierRatio(rNeg.modal, kLo, kHi)
+         << " skew+1=" << hiLoMultiplierRatio(rPos.modal, kLo, kHi));
 
-    CHECK(hiLoRatio(rNeg.modal, kLo, kHi) > base * 2.0);
-    CHECK(hiLoRatio(rPos.modal, kLo, kHi) < base * 0.6);
+    CHECK(hiLoMultiplierRatio(rNeg.modal, kLo, kHi) > 2.0);
+    CHECK(hiLoMultiplierRatio(rPos.modal, kLo, kHi) < 0.6);
+    checkAmplitudesUntilted(rNeg.modal, rZero.modal, rPos.modal);
 }
 
 // ------------------------------------------------------------------------------
-// Default-off guarantee: decaySkew == 0 must leave amplitudes bit-identical to
-// the untilted path (the mapper guards the tilt behind `decaySkew != 0`). We
-// assert the hi/lo ratio equals the raw frequency-independent strike amplitudes
-// (no ratio^0 contamination) by checking skew=0 against a tiny perturbation that
-// the tilt would otherwise have already moved.
+// Default-off guarantee: decaySkew == 0 sets no decay-rate scale (the bank gets
+// the plain law) and leaves amplitudes untilted. A nonzero skew must actually
+// set a scale that moves at least one mode, proving the skew = 0 path is a
+// real (not vacuous) bypass.
 // ------------------------------------------------------------------------------
 TEST_CASE("DecaySkew per-mode tilt -- decaySkew==0 leaves amplitudes untilted",
           "[UnnaturalZone][DecaySkew][DefaultsOff]")
@@ -159,12 +180,13 @@ TEST_CASE("DecaySkew per-mode tilt -- decaySkew==0 leaves amplitudes untilted",
     const auto b = PlateMapper::map(makeParams(0.0f), 0.0f);
     for (int k = 0; k < PlateMapper::kModeCount; ++k)
         CHECK(a.amplitudes[k] == Approx(b.amplitudes[k]).margin(1e-9f));
+    CHECK_FALSE(a.hasDecayRateScale);
+    CHECK(a.decayRateScaleOrNull() == nullptr);
 
-    // And a nonzero skew must actually move at least one amplitude, proving the
-    // skew=0 path is a real (not vacuous) bypass.
     const auto skewed = PlateMapper::map(makeParams(-1.0f), 0.0f);
+    REQUIRE(skewed.hasDecayRateScale);
     bool moved = false;
     for (int k = 0; k < PlateMapper::kModeCount; ++k)
-        if (std::abs(skewed.amplitudes[k] - a.amplitudes[k]) > 1e-4f) { moved = true; break; }
+        if (std::abs(skewed.decayRateScale[k] - 1.0f) > 1e-4f) { moved = true; break; }
     CHECK(moved);
 }

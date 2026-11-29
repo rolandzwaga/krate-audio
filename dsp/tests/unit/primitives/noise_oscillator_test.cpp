@@ -700,7 +700,7 @@ TEST_CASE("High sample rates (192kHz) produce valid output", "[noise_oscillator]
 // Vorago Phase 2 (specs/vorago-phase2-noise-organism): FR-098 / SC-011 (v)
 // ==============================================================================
 // NoiseColor::Velvet and NoiseColor::RadioStatic exist in the enum
-// (core/pattern_freeze_types.h:124-135) but have no `case` in the colour switch
+// (core/noise_color.h) but have no `case` in the colour switch
 // of NoiseOscillator::process() (noise_oscillator.h:241-267) - both fall through
 // `default:` and render plain White. This case pins the defect and the fix:
 //   - neither colour may be bit-identical to White any more;

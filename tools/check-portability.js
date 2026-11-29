@@ -72,15 +72,39 @@ function discoverGeneratedIncludes() {
             'eigen3-src',                         // tools/membrum-fit (Eigen)
             'cli11-src/include',                  // tools/membrum-fit (CLI11)
         ];
+        const borrowed = fetchContentSourceDirs(path.dirname(deps));
         for (const c of candidates) {
             const p = path.join(deps, c);
             // Forward slashes: these are handed to g++ inside WSL, where a
             // Windows-style backslash path is not a path at all.
-            if (fs.existsSync(p)) found.push(`${rel}/${c}`);
+            if (fs.existsSync(p)) {
+                found.push(`${rel}/${c}`);
+                continue;
+            }
+            // A second git worktree's build borrows another checkout's sources
+            // (FETCHCONTENT_SOURCE_DIR_<NAME>), so it has no <name>-src here.
+            const [src, ...sub] = c.split('/');
+            const dir = borrowed.get(src);
+            if (dir && fs.existsSync(path.join(dir, ...sub))) found.push(toWsl(path.posix.join(dir.replace(/\\/g, '/'), ...sub)));
         }
         if (found.length) break; // one build tree is enough
     }
     return found;
+}
+
+/// FETCHCONTENT_SOURCE_DIR_<NAME> entries of a build tree's CMakeCache.txt, keyed "<name>-src".
+function fetchContentSourceDirs(buildDir) {
+    const out = new Map();
+    let text;
+    try {
+        text = fs.readFileSync(path.join(buildDir, 'CMakeCache.txt'), 'utf8');
+    } catch {
+        return out;
+    }
+    for (const m of text.matchAll(/^FETCHCONTENT_SOURCE_DIR_(\w+):PATH=(.*\S)\s*$/gm)) {
+        out.set(`${m[1].toLowerCase()}-src`, m[2]);
+    }
+    return out;
 }
 
 // Per-plugin include roots and the compile definitions their targets set.
@@ -264,9 +288,13 @@ function haveWsl() {
 /// Translate the repo root to its WSL mount point, rather than hard-coding a
 /// path that only works on one machine.
 function wslRoot() {
-    const drive = ROOT[0].toLowerCase();
-    const rest = ROOT.slice(2).replace(/\\/g, '/');
-    return `/mnt/${drive}${rest}`;
+    return toWsl(ROOT);
+}
+
+/// An absolute Windows path (F:\x or F:/x) as WSL sees it (/mnt/f/x); anything else unchanged.
+function toWsl(p) {
+    if (!/^[A-Za-z]:/.test(p)) return p;
+    return `/mnt/${p[0].toLowerCase()}${p.slice(2).replace(/\\/g, '/')}`;
 }
 
 function checkFile(file, generated) {

@@ -7,6 +7,8 @@
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
 
+#include <array>
+
 TEST_CASE("Per-pad pitch envelope reaches the voice's toneShaper", "[voice_pool][phase8f]")
 {
     Membrum::VoicePool pool;
@@ -66,6 +68,48 @@ TEST_CASE("Per-pad pitch envelope reaches the voice's toneShaper", "[voice_pool]
     CHECK_THAT(pad5Start, WithinAbs(1000.0f, 5.0f));
     CHECK_THAT(pad5End,   WithinAbs(250.0f,  2.0f));
     CHECK_THAT(pad5Time,  WithinAbs(50.0f,   1.0f));
+}
+
+// Fix plan T5.4 (MB-083, ruling 2B: the envelope stays absolute Hz). A pad that
+// only raises PitchEnv Time from PadConfig{} sweeps the spec's defaults, Start
+// 160 Hz to End 50 Hz (specs/137-membrum-phase2-exciters-bodies/spec.md
+// :274-275), and settles at End. Start = End = 20 Hz once collapsed it there.
+TEST_CASE("Per-pad pitch env: raising Time alone does not retune a default pad to 20 Hz",
+          "[voice_pool][pitch_env]")
+{
+    Membrum::VoicePool pool;
+    pool.prepare(48000.0, 256);
+    pool.setMaxPolyphony(8);
+
+    const Membrum::PadConfig def{};
+    REQUIRE(def.bodyModel == Membrum::BodyModelType::Membrane);
+    pool.setPadConfigField(0, Membrum::kPadTSPitchEnvTime, 0.2f); // 100 ms
+
+    pool.noteOn(36, 1.0f);
+    std::array<float, 256> outL{};
+    std::array<float, 256> outR{};
+    constexpr int kBlocks = (48000 * 400 / 1000 + 255) / 256; // 400 ms
+    for (int i = 0; i < kBlocks; ++i)
+    {
+        outL.fill(0.0f);
+        outR.fill(0.0f);
+        pool.processBlock(outL.data(), outR.data(), static_cast<int>(outL.size()));
+    }
+
+    int sounding = 0;
+    float settledHz = 0.0f;
+    pool.forEachMainVoice([&](Membrum::DrumVoice& v) {
+        if (!v.isActive())
+            return;
+        ++sounding;
+        settledHz = v.bodyBank().getSharedBank().getModeFrequency(0);
+    });
+    REQUIRE(sounding == 1);
+
+    INFO("settled body fundamental " << settledHz << " Hz");
+    CHECK(settledHz >= 40.0f);
+    using Catch::Matchers::WithinRel;
+    CHECK_THAT(settledHz, WithinRel(50.0f, 0.01f));
 }
 
 // Phase 8F: prove that two pads with different `size` and pitchEnv produce

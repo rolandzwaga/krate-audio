@@ -22,6 +22,7 @@
 
 #include "../voice_common_params.h"
 #include "membrane_mapper.h"  // for MapperResult
+#include "mode_stretch.h"
 #include "shell_modes.h"
 
 #include <krate/dsp/processors/modal_resonator_bank.h>
@@ -57,40 +58,26 @@ struct ShellMapper
         // so the Decay knob retains meaningful RT60 range across high modes.
         r.brightness = 0.85f + 0.15f * params.material;
 
-        const float stretchNorm = std::clamp(
-            (params.modeStretch - 0.5f) * (1.0f / 1.5f), 0.0f, 1.0f);
-        r.stretch = stretchNorm;
+        // Mode Stretch: exactly 0 at 1.0 (physical), so the partials stay on
+        // the free-free bar series (mode_stretch.h, fix plan T4.5).
+        r.stretch = stretchAboveUnity(params.modeStretch);
 
         // Metallic beam but kept modest so the 10x Decay knob scale stays
         // below the bank's internal 5 s clamp.
         const float baseDecayTime =
             lerp(0.15f, 0.8f, params.material) * (1.0f + 0.1f * params.size);
 
-        const float skewBias = 1.0f - 0.3f * params.decaySkew;
         r.decayTime =
             baseDecayTime *
-            std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay)) *
-            skewBias;
-
-        // Per-mode amplitude tilt for Decay Skew (audit M-5): the scalar bias
-        // scales global decay equally for every mode; boost high modes by
-        // ratio^(-decaySkew) to actually re-balance the spectrum. decaySkew == 0
-        // is bit-identical (guarded), preserving the default-off path.
-        if (params.decaySkew != 0.0f)
-        {
-            for (int k = 0; k < kModeCount; ++k)
-            {
-                const float ratio = kShellRatios[k];
-                if (ratio > 0.0f)
-                    r.amplitudes[k] *= std::clamp(
-                        std::exp(-params.decaySkew * std::log(ratio)),
-                        1.0f / kDecaySkewMaxModeTilt, kDecaySkewMaxModeTilt);
-            }
-        }
+            std::exp(lerp(std::log(0.3f), std::log(3.0f), params.decay));
 
         r.numPartials = kModeCount;
         r.scatter     = std::clamp(params.modeScatter, 0.0f, 1.0f);
         r.damping     = dampingLawFromParams(params, r.decayTime, r.brightness);
+
+        // Decay Skew: per-mode decay tilt (fix plan T4.8, membrane_mapper.h
+        // applyDecaySkew); decaySkew == 0 sets nothing.
+        applyDecaySkew(r, params.decaySkew);
         return r;
     }
 

@@ -4,78 +4,21 @@
 #  include <nlopt.h>
 #endif
 
+#include "dsp/pad_field_table.h"
+
+#include <cassert>
 #include <cstring>
 #include <stdexcept>
 
 namespace MembrumFit {
 
 namespace {
-// Layout: PadConfig fields treated as a flat float array. Indices 0/1 are
-// discrete enums and not optimised here; indices 2..58 map the continuous
-// float fields of PadConfig in offset order -- material(2), size(3),
-// decay(4), ..., macroComplexity(41), noiseLayerMix(42), ..., tensionModAmt(58).
-// Matches pad_config.h PadParamOffset enum.
+// The PadConfig float member behind a PadParamOffset, from the plugin's pad
+// field table; nullptr for the selectors, the uint8 choke / bus rows and
+// unknown offsets.
 float* fieldPtr(Membrum::PadConfig& c, ParamIndex idx) {
-    switch (idx) {
-        case  2: return &c.material;
-        case  3: return &c.size;
-        case  4: return &c.decay;
-        case  5: return &c.strikePosition;
-        case  6: return &c.level;
-        case  7: return &c.tsFilterType;
-        case  8: return &c.tsFilterCutoff;
-        case  9: return &c.tsFilterResonance;
-        case 10: return &c.tsFilterEnvAmount;
-        case 11: return &c.tsDriveAmount;
-        case 12: return &c.tsFoldAmount;
-        case 13: return &c.tsPitchEnvStart;
-        case 14: return &c.tsPitchEnvEnd;
-        case 15: return &c.tsPitchEnvTime;
-        case 16: return &c.tsPitchEnvCurve;
-        case 17: return &c.tsFilterEnvAttack;
-        case 18: return &c.tsFilterEnvDecay;
-        case 19: return &c.tsFilterEnvSustain;
-        case 20: return &c.tsFilterEnvRelease;
-        case 21: return &c.modeStretch;
-        case 22: return &c.decaySkew;
-        case 23: return &c.modeInjectAmount;
-        case 24: return &c.nonlinearCoupling;
-        case 25: return &c.morphEnabled;
-        case 26: return &c.morphStart;
-        case 27: return &c.morphEnd;
-        case 28: return &c.morphDuration;
-        case 29: return &c.morphCurve;
-        case 32: return &c.fmRatio;
-        case 33: return &c.feedbackAmount;
-        case 34: return &c.noiseBurstDuration;
-        case 35: return &c.frictionPressure;
-        case 36: return &c.couplingAmount;
-        case 37: return &c.macroTightness;
-        case 38: return &c.macroBrightness;
-        case 39: return &c.macroBodySize;
-        case 40: return &c.macroPunch;
-        case 41: return &c.macroComplexity;
-        // Phase 7 (noise + click layer) -- offsets 42..49.
-        case 42: return &c.noiseLayerMix;
-        case 43: return &c.noiseLayerCutoff;
-        case 44: return &c.noiseLayerResonance;
-        case 45: return &c.noiseLayerDecay;
-        case 46: return &c.noiseLayerColor;
-        case 47: return &c.clickLayerMix;
-        case 48: return &c.clickLayerContactMs;
-        case 49: return &c.clickLayerBrightness;
-        // Phase 8 (per-mode damping, air-loading, coupling, tension) -- 50..58.
-        case 50: return &c.bodyDampingB1;
-        case 51: return &c.bodyDampingB3;
-        case 52: return &c.airLoading;
-        case 53: return &c.modeScatter;
-        case 54: return &c.couplingStrength;
-        case 55: return &c.secondaryEnabled;
-        case 56: return &c.secondarySize;
-        case 57: return &c.secondaryMaterial;
-        case 58: return &c.tensionModAmt;
-        default: return nullptr;
-    }
+    const Membrum::PadFieldDesc* row = Membrum::padFieldForOffset(idx);
+    return (row != nullptr && row->member != nullptr) ? &(c.*row->member) : nullptr;
 }
 }  // namespace
 
@@ -85,6 +28,7 @@ std::vector<float> padConfigToVector(const Membrum::PadConfig& cfg,
     Membrum::PadConfig c = cfg;
     for (std::size_t i = 0; i < indices.size(); ++i) {
         const float* p = fieldPtr(c, indices[i]);
+        assert(p != nullptr && "offset has no float PadConfig member");
         out[i] = p ? *p : 0.0f;
     }
     return out;
@@ -94,7 +38,9 @@ void vectorToPadConfig(std::span<const float> x,
                        std::span<const ParamIndex> indices,
                        Membrum::PadConfig& cfg) {
     for (std::size_t i = 0; i < indices.size(); ++i) {
-        if (float* p = fieldPtr(cfg, indices[i])) {
+        float* p = fieldPtr(cfg, indices[i]);
+        assert(p != nullptr && "offset has no float PadConfig member");
+        if (p != nullptr) {
             *p = std::clamp(x[i], 0.0f, 1.0f);
         }
     }

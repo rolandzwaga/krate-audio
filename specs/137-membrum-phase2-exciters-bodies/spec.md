@@ -538,7 +538,7 @@ Anything not listed here and not explicitly covered by Phase 2's FRs is **implic
 | FR-013 | MET | `plugins/membrum/src/dsp/exciters/friction_exciter.h` (BowExciter struck mode wrapper); test `test_friction_exciter.cpp` |
 | FR-014 | MET | `plugins/membrum/src/dsp/exciters/fm_impulse_exciter.h` (FMOperator wrapper, 1.4 ratio); test `test_fm_impulse_exciter.cpp`; `plugin_ids.h:52` `kExciterFMRatioId` exposes ratio |
 | FR-015 | MET | `plugins/membrum/src/dsp/exciters/feedback_exciter.h:51, 60-62, 123-128` (SVF filter, TanhADAA saturation, RMS-envelope energy limiter); test `test_feedback_exciter.cpp` |
-| FR-016 | MET | Test `Velocity mapping: all 6 exciters have centroid ratio >= 2.0 (SC-004)` (`test_velocity_mapping.cpp:59`) |
+| FR-016 | NOT MET (instrument level) | Excitation level: `Velocity mapping: all 7 exciters have centroid ratio >= 2.0 (SC-004)` (`test_velocity_mapping.cpp:62`); the bare Clap exciter reads 1.283 (known-red, T4.33). Instrument level (the clause that a velocity-127 hit is measurably brighter): NOT MET. Processor-level readings (`plugins/membrum/tests/integration/test_velocity_timbre.cpp`, case `Velocity timbre (SC-005): a vel 127 hit is brighter than vel 30 through the processor`, 16 buses, 48 kHz, block 256, untruncated 200 ms centroid), ratio centroid(vel 127) / centroid(vel 30): Impulse/Membrane size 0.2 0.759, size 0.85 1.269 (pitch envelope time 0), Mallet/Membrane with pitch envelope 0.269, NoiseBurst/Membrane snare 7.098, Impulse/Bell 1.243, Friction/String 1.040, Clap/NoiseBody 0.688. Only 1 of 7 reaches 2x; three are inverted (< 1.0; engine task T4.38, known-red). |
 | FR-017 | MET | `plugin_ids.h:50` `kExciterTypeId` + `test_state_roundtrip_v2.cpp:70, 137` bit-exact round-trip for all 34 parameters |
 | FR-020 | MET | `plugins/membrum/src/dsp/membrane_modes.h` preserved; `plugins/membrum/src/dsp/bodies/membrane_body.h`; test `test_membrane_body.cpp` |
 | FR-021 | MET | `plate_modes.h`, `plate_body.h`, `plate_mapper.h`; test `test_plate_body.cpp:70` checks ratios `{1, 2.5, 4, 5, 6.5, 8.5, 9, 10}` within ±3% |
@@ -596,7 +596,7 @@ Anything not listed here and not explicitly covered by Phase 2's FRs is **implic
 | SC-001 | MET | `test_exciter_body_matrix.cpp:148-185` covers all 36 combos, asserts non-silent, no NaN/Inf, peak ≤ 0 dBFS across 500 ms |
 | SC-002 | MET | Per-body tolerance: Membrane ±2% (`test_membrane_body.cpp:69`), Plate ±3% (`test_plate_body.cpp:71`), Shell ±3% (`test_shell_body.cpp:64`), String ±1% (`test_string_body.cpp:67`), Bell ±3% (`test_bell_body.cpp:68`) |
 | SC-003 | MET | `test_benchmark_144.cpp:51` `kBudgetPercent = 1.25` enforced on 143/144 cells; Phase 9 waiver for Feedback+NoiseBody+TS+UN documented at `:350-362`, gated at 2.0% hard ceiling |
-| SC-004 | MET | `test_velocity_mapping.cpp:83` `CHECK(r.ratio >= 2.0f)` for all 6 exciter types |
+| SC-004 | PARTIAL | `test_velocity_mapping.cpp:87` `CHECK(r.ratio >= 2.0f)` is asserted for all 7 exciter types (Clap added by T8.4); the bare Clap exciter reads 1.283, known-red, T4.33. 2x stays the exciter-level bar; the instrument readings are in FR-016. |
 | SC-005 | MET | `test_phase1_regression.cpp:172` `CHECK(rmsDb <= -90.0)`; golden present |
 | SC-006 | MET | `test_state_roundtrip_v2.cpp:70, 137, 250` — 34 parameters bit-exact + Phase 1 backward compat |
 | SC-007 | MET | Sample-rate sweep {22050, 44100, 48000, 96000, 192000} in all 6 body tests and `test_exciter_bank.cpp:176`, `ExciterBodyMatrix: sample-rate sweep` (`:173`) |

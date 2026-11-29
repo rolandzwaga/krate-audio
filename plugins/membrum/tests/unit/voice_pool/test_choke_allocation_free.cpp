@@ -20,19 +20,19 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <vector>
+#include <krate/dsp/core/db_utils.h>
 
 namespace {
 
 constexpr double kSampleRate = 44100.0;
 constexpr int    kBlockSize  = 128;
 
+// NaN/Inf check that survives -ffast-math: the shared detail::isFinite reads the bits through db_utils.h's
+// barrier. A local memcpy + mask (this helper's old body) is folded to "finite" by newer Apple clang.
 inline bool isFiniteSample(float x) noexcept
 {
-    std::uint32_t bits = 0;
-    std::memcpy(&bits, &x, sizeof(bits));
-    return (bits & 0x7F800000u) != 0x7F800000u;
+    return ::Krate::DSP::detail::isFinite(x);
 }
 
 } // namespace
@@ -47,7 +47,8 @@ TEST_CASE("VoicePool choke: 1000 alternations allocation-free + finite",
     Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.3f, 0.3f, 0.8f);
     Membrum::TestHelpers::setAllPadsExciterType(pool, Membrum::ExciterType::Impulse);
     Membrum::TestHelpers::setAllPadsBodyModel(pool, Membrum::BodyModelType::Membrane);
-    pool.setChokeGroup(1);  // both 42 and 46 in group 1
+    for (int p = 0; p < Membrum::kNumPads; ++p)  // both 42 and 46 in group 1
+        pool.setPadConfigField(p, Membrum::kPadChokeGroup, 1.0f / 8.0f);
 
     std::vector<float> outL(kBlockSize, 0.0f);
     std::vector<float> outR(kBlockSize, 0.0f);

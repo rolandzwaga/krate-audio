@@ -8,7 +8,7 @@
 // ==============================================================================
 
 #include "controller.h"
-#include "adsr_expanded_overlay.h"
+#include "ui/adsr_expanded_overlay.h"
 #include "plugin_ids.h"
 #include "version.h"
 #include "preset/ruinae_preset_config.h"

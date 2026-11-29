@@ -17,7 +17,7 @@
 ## Mapping rationale
 
 - **Membrane + NoiseBurst**: a snare is a struck circular membrane with a noisy stick/wire contact — only the membrane mapper offers Bessel inharmonic modes, air-loading and the Membrane-only tension glide.
-- **Size 0.40 → 199 Hz** places the body on the measured (0,1) fundamental. **Mode Scatter 0.28** reproduces the (0,1)/(1,1) mode splitting; **Mode Stretch left neutral** because Bessel ratios are already the correct inharmonic set (no Mode Inject — an integer series would make it pitched/tom-like).
+- **Size 0.40 → 199 Hz** places the body on the measured (0,1) fundamental. **Mode Scatter 0.28** detunes (1,1) +2.6 % and (2,1) -1.9 % as an inharmonicity colour (it splits no mode; real pairs come from head-to-head air coupling); **Mode Stretch left neutral** because Bessel ratios are already the correct inharmonic set (no Mode Inject — an integer series would make it pitched/tom-like).
 - **Decay 0.28 + b1 override 30 s⁻¹** make the head a short tat (snares-on damping); the **noise layer (mix 0.82, violet, ~10.9 kHz LP, ~290 ms)** carries the audible "shhh" tail — this is the wire buzz and most of the sound.
 - **Click layer (mix 0.92, ~2.5 ms, ~6.6 kHz)** is the stick crack; it also half-feeds the body to excite high modes.
 - **Filter env +0.44 / 65 ms** brightens the attack then closes — the SoS velocity-driven LP sweep. **Nonlinear Coupling 0.22** makes hard hits crackier (velocity-sensitive).

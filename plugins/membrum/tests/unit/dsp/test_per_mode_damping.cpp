@@ -5,11 +5,12 @@
 //   1. The ModalResonatorBank DampingLaw overload produces per-mode radii
 //      matching R_k = exp(-(b1 + b3 * f_k^2) / sampleRate).
 //   2. updateDampingLaw() mutates radii without touching frequency state.
-//   3. MembraneMapper::dampingLawFromParams() falls back to the legacy
-//      decayTime/brightness derivation when bodyDampingB1/B3 are sentinels
-//      (-1.0f), preserving Phase 1 bit-identity.
-//   4. Non-sentinel overrides yield the advertised [0.2, 50] s^-1 and
-//      [0, 8e-5] s*rad^-2 ranges.
+//   3. MembraneMapper::dampingLawFromParams() returns the legacy
+//      decayTime/brightness derivation when bodyDampingB1/B3 are at
+//      kBodyDampingDerived (0.5), preserving Phase 1 bit-identity.
+//   4. Other values scale b1 (x1/64 .. x64, floor 0.2 s^-1) and offset b3
+//      (-2.5e-3 .. +2.5e-3 s, floor 0, then scaled by Decay) relative to that law
+//      (fix plan T1.23).
 //   5. A Membrane voice swept by bodyDampingB3 retains the same fundamental
 //      (no pitch shift) but produces lower high-mode energy as b3 rises --
 //      the "material axis" the plan exit gate calls for.
@@ -19,8 +20,12 @@
 #include <catch2/catch_approx.hpp>
 
 #include "dsp/bodies/membrane_mapper.h"
+#include "dsp/default_kit.h"
 #include "dsp/drum_voice.h"
+#include "dsp/hit_seed.h"
+#include "dsp/membrane_modes.h"
 #include "dsp/pad_config.h"
+#include "dsp/pad_config_apply.h"
 #include "dsp/voice_common_params.h"
 #include "controller/controller.h"
 #include "plugin_ids.h"
@@ -31,6 +36,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <memory>
+#include <utility>
 #include <vector>
 
 using Catch::Approx;
@@ -110,12 +118,13 @@ TEST_CASE("Phase 8A: updateDampingLaw changes radii, preserves frequencies",
     }
 }
 
-TEST_CASE("Phase 8A: dampingLawFromParams returns legacy law for sentinel overrides",
+TEST_CASE("Phase 8A: dampingLawFromParams returns legacy law at the derived value",
           "[phase8a][mapper][damping]")
 {
+    // Fix plan T1.23: no sentinel; kBodyDampingDerived (0.5) is the derived law.
     VoiceCommonParams p{};
-    p.bodyDampingB1 = -1.0f;
-    p.bodyDampingB3 = -1.0f;
+    p.bodyDampingB1 = Membrum::kBodyDampingDerived;
+    p.bodyDampingB3 = Membrum::kBodyDampingDerived;
 
     const float legacyDecayTime = 0.5f;
     const float legacyBrightness = 0.25f;
@@ -128,42 +137,47 @@ TEST_CASE("Phase 8A: dampingLawFromParams returns legacy law for sentinel overri
     CHECK(law.b3 == Approx(legacy.b3).margin(1e-10f));
 }
 
-TEST_CASE("Phase 8A: dampingLawFromParams denormalises non-sentinel overrides",
+TEST_CASE("Phase 8A: dampingLawFromParams scales and offsets the derived law",
           "[phase8a][mapper][damping]")
 {
+    // Fix plan T1.23: derived law at decayTime 0.5 s, brightness 0.5 is
+    // b1 = 2 s^-1, b3 = 2e-5 s. b1 spans x1/64 .. x64 (floor 0.2 s^-1), b3
+    // spans -2.5e-3 .. +2.5e-3 s around it (floor 0). At Decay 0.5 Decay's factor
+    // on an overridden b3 is 1 (ruling (a'), membrane_mapper.h).
     VoiceCommonParams p{};
+    p.decay = 0.5f;
 
-    SECTION("bodyDampingB1=0.0 -> 0.2 s^-1 floor")
+    SECTION("bodyDampingB1=0.0 -> 2/64 s^-1, floored at 0.2 s^-1")
     {
         p.bodyDampingB1 = 0.0f;
-        p.bodyDampingB3 = -1.0f;  // keep legacy b3
+        p.bodyDampingB3 = Membrum::kBodyDampingDerived;
         const auto law = dampingLawFromParams(p, 0.5f, 0.5f);
         CHECK(law.b1 == Approx(0.2f).margin(1e-5f));
     }
-    SECTION("bodyDampingB1=1.0 -> 50 s^-1")
+    SECTION("bodyDampingB1=1.0 -> 2 x 64 = 128 s^-1")
     {
         p.bodyDampingB1 = 1.0f;
-        p.bodyDampingB3 = -1.0f;
+        p.bodyDampingB3 = Membrum::kBodyDampingDerived;
         const auto law = dampingLawFromParams(p, 0.5f, 0.5f);
-        CHECK(law.b1 == Approx(50.0f).margin(1e-4f));
+        CHECK(law.b1 == Approx(128.0f).epsilon(1e-5f));
     }
     SECTION("bodyDampingB3=0.0 -> 0")
     {
-        p.bodyDampingB1 = -1.0f;
+        p.bodyDampingB1 = Membrum::kBodyDampingDerived;
         p.bodyDampingB3 = 0.0f;
         const auto law = dampingLawFromParams(p, 0.5f, 0.5f);
         CHECK(law.b3 == Approx(0.0f).margin(1e-12f));
     }
-    SECTION("bodyDampingB3=1.0 -> 1e-3 s*rad^-2")
+    SECTION("bodyDampingB3=1.0 -> 2e-5 + 2.5e-3 s (Hz convention)")
     {
-        p.bodyDampingB1 = -1.0f;
+        p.bodyDampingB1 = Membrum::kBodyDampingDerived;
         p.bodyDampingB3 = 1.0f;
         const auto law = dampingLawFromParams(p, 0.5f, 0.5f);
-        CHECK(law.b3 == Approx(1.0e-3f).margin(1e-9f));
+        CHECK(law.b3 == Approx(2.52e-3f).margin(1e-9f));
     }
 }
 
-TEST_CASE("Phase 8A: Membrane mapper preserves Phase 1 decayTime/brightness on sentinel",
+TEST_CASE("Phase 8A: Membrane mapper preserves Phase 1 decayTime/brightness at the derived value",
           "[phase8a][mapper][membrane][bit_identity]")
 {
     VoiceCommonParams p{};
@@ -174,9 +188,9 @@ TEST_CASE("Phase 8A: Membrane mapper preserves Phase 1 decayTime/brightness on s
     p.level          = 0.8f;
     p.modeStretch    = 1.0f;
     p.decaySkew      = 0.0f;
-    // Sentinel: no damping law override.
-    p.bodyDampingB1  = -1.0f;
-    p.bodyDampingB3  = -1.0f;
+    // The derived law exactly (fix plan T1.23; formerly the -1 sentinel).
+    p.bodyDampingB1  = Membrum::kBodyDampingDerived;
+    p.bodyDampingB3  = Membrum::kBodyDampingDerived;
 
     const auto result = MembraneMapper::map(p, /*pitchHz*/ 0.0f);
     const auto legacy = ModalResonatorBank::dampingLawFromLegacy(
@@ -204,7 +218,7 @@ TEST_CASE("Phase 8A: raising bodyDampingB3 attenuates high modes without moving 
     pLow.bodyDampingB3 = 0.0f;   // zero frequency-squared damping
 
     VoiceCommonParams pHigh = pLow;
-    pHigh.bodyDampingB3    = 1.0f; // full 8e-5 high-mode damping
+    pHigh.bodyDampingB3    = 1.0f; // derived b3 + 1e-3 s high-mode damping
 
     const auto rLow  = MembraneMapper::map(pLow,  0.0f);
     const auto rHigh = MembraneMapper::map(pHigh, 0.0f);
@@ -272,8 +286,9 @@ double renderVoice500msRms(float b1Norm, float b3Norm)
 TEST_CASE("Phase 8A.5: held-note b1 sweep yields a clearly-audible RMS delta",
           "[phase8a][drum_voice][audio]")
 {
-    const double rmsLo = renderVoice500msRms(0.0f, -1.0f);   // b1 = 0.2
-    const double rmsHi = renderVoice500msRms(1.0f, -1.0f);   // b1 = 50
+    // b1 at x1/64 (floored at 0.2 s^-1) vs x64 of the derived law; b3 derived.
+    const double rmsLo = renderVoice500msRms(0.0f, Membrum::kBodyDampingDerived);
+    const double rmsHi = renderVoice500msRms(1.0f, Membrum::kBodyDampingDerived);
     INFO("rmsLo=" << rmsLo << " rmsHi=" << rmsHi
          << " ratio=" << (rmsHi > 0 ? rmsLo / rmsHi : -1));
     REQUIRE(rmsLo > 1e-4);
@@ -483,9 +498,9 @@ TEST_CASE("Phase 8E: Tom tension modulation drifts pitch vs velocity",
 {
     using Membrum::DrumVoice;
     // Render in 256-sample blocks and track the PEAK mode-0 frequency
-    // across the first 200 ms so we catch the glide around the energy
-    // peak (the energy follower's tau is ~20 ms, so pitchMod tends to
-    // peak between t=20 ms and t=80 ms).
+    // across the first 200 ms so we catch the glide at the energy peak
+    // (fix plan T4.14: no follower, so pitchMod peaks within the strike's
+    // first few ms and relaxes with the modal energy).
     auto peakTomF0 = [](float velocity) {
         DrumVoice v;
         v.prepare(44100.0, 0u);
@@ -503,7 +518,7 @@ TEST_CASE("Phase 8E: Tom tension modulation drifts pitch vs velocity",
         float peakF0 = 0.0f;
         for (int b = 0; b < blocks; ++b) {
             v.processBlock(buf.data(), kBlock);
-            peakF0 = std::max(peakF0, bank.getModeFrequency(0));
+            peakF0 = std::max(peakF0, bank.getLiveModeFrequency(0));
         }
         return peakF0;
     };
@@ -525,6 +540,59 @@ TEST_CASE("Phase 8E: Tom tension modulation drifts pitch vs velocity",
     // silently collapse it again (the bug N-1 exposed) or blow it up.
     CHECK(highGlideSemis > 1.0f);
     CHECK(highGlideSemis < 2.5f);
+}
+
+// Fix plan T2.12 (MB-033): the glide above was calibrated at 44.1 kHz, and the
+// modal energy that drives it grows with the square of the sample rate (the
+// bank injects per sample with no 1/sr factor). Same setup and measurement as
+// the 44.1 kHz case, with the block length scaled so every rate renders the
+// same ~200 ms in the same number of blocks.
+TEST_CASE("Phase 8E: tension glide depth does not depend on the sample rate",
+          "[phase8e][drum_voice][tension][sample_rate]")
+{
+    using Membrum::DrumVoice;
+    auto peakTomF0 = [](double sampleRate, float velocity) {
+        DrumVoice v;
+        v.prepare(sampleRate, 0u);
+        v.setMaterial(0.4f); v.setSize(0.5f); v.setDecay(0.5f);
+        v.setStrikePosition(0.3f); v.setLevel(0.8f);
+        v.setExciterType(Membrum::ExciterType::Mallet);
+        v.setBodyModel(Membrum::BodyModelType::Membrane);
+        v.setTensionModAmt(1.0f);
+        v.setNoiseLayerMix(0.0f); v.setClickLayerMix(0.0f);
+        v.noteOn(velocity);
+        auto& bank = v.getBodyBankForTest().getSharedBank();
+        const int block = static_cast<int>(std::lround(256.0 * sampleRate / 44100.0));
+        std::vector<float> buf(static_cast<size_t>(block), 0.0f);
+        const int blocks = 35;  // ~200 ms at every rate
+        float peakF0 = 0.0f;
+        for (int b = 0; b < blocks; ++b) {
+            v.processBlock(buf.data(), block);
+            peakF0 = std::max(peakF0, bank.getLiveModeFrequency(0));
+        }
+        return peakF0;
+    };
+    auto glideSemis = [&](double sampleRate) {
+        const float baseF0 = peakTomF0(sampleRate, 0.02f);
+        const float highF0 = peakTomF0(sampleRate, 1.0f);
+        REQUIRE(baseF0 > 40.0f);
+        REQUIRE(highF0 > 40.0f);
+        return 12.0f * std::log2(highF0 / baseF0);
+    };
+
+    const float ref = glideSemis(44100.0);
+    INFO("44.1 kHz glide = " << ref << " semitones");
+    REQUIRE(ref > 1.0f);
+    REQUIRE(ref < 2.5f);
+    for (const double sr : {22050.0, 96000.0, 192000.0})
+    {
+        const float g = glideSemis(sr);
+        INFO("sr = " << sr << " Hz: glide = " << g << " semitones, ratio to 44.1 kHz = "
+             << g / ref);
+        CHECK(std::fabs(g / ref - 1.0f) <= 0.20f);
+        CHECK(g > 1.0f);
+        CHECK(g < 2.5f);
+    }
 }
 
 // Phase 8E + audit "tension slow-path": the same velocity-dependent pitch
@@ -561,7 +629,7 @@ TEST_CASE("Phase 8E: tension glide also fires on the slow (Feedback) path",
         float peakF0 = 0.0f;
         for (int b = 0; b < blocks; ++b) {
             v.processBlock(buf.data(), kBlock);
-            peakF0 = std::max(peakF0, bank.getModeFrequency(0));
+            peakF0 = std::max(peakF0, bank.getLiveModeFrequency(0));
         }
         return peakF0;
     };
@@ -572,6 +640,424 @@ TEST_CASE("Phase 8E: tension glide also fires on the slow (Feedback) path",
     REQUIRE(tensionOffF0 > 40.0f);
     REQUIRE(tensionOnF0 > 40.0f);
     CHECK(tensionOnF0 > tensionOffF0 * 1.02f);
+}
+
+namespace {
+
+// Fix plan T4.14: mode 0's target frequency after every `block`-sample block
+// of a voice already struck, with the voice-time position at each block end.
+struct Mode0Trace
+{
+    std::vector<int>   pos;
+    std::vector<float> hz;
+};
+
+Mode0Trace traceMode0(Membrum::DrumVoice& v, int block, double seconds, double sr)
+{
+    Mode0Trace t;
+    const int total = static_cast<int>(seconds * sr);
+    std::vector<float> buf(static_cast<std::size_t>(block), 0.0f);
+    auto& bank = v.getBodyBankForTest().getSharedBank();
+    for (int done = 0; done < total; done += block)
+    {
+        v.processBlock(buf.data(), block);
+        t.pos.push_back(done + block);
+        t.hz.push_back(bank.getModeFrequency(0));
+    }
+    return t;
+}
+
+// The generic tom of the Phase 8E cases (material 0.4, size 0.5, decay 0.5,
+// strike 0.3, no noise or click layer).
+void setupGenericTom(Membrum::DrumVoice& v, Membrum::ExciterType exciter, float tensionAmt,
+                     double sr)
+{
+    v.prepare(sr, 0u);
+    v.setMaterial(0.4f); v.setSize(0.5f); v.setDecay(0.5f);
+    v.setStrikePosition(0.3f); v.setLevel(0.8f);
+    v.setExciterType(exciter);
+    v.setBodyModel(Membrum::BodyModelType::Membrane);
+    v.setTensionModAmt(tensionAmt);
+    v.setNoiseLayerMix(0.0f); v.setClickLayerMix(0.0f);
+}
+
+// The glide in semitones: the largest ratio, read for read, of mode 0 with the
+// tension knob as configured over the same voice with the knob at 0, across
+// 200 ms in 256-sample blocks. Read for read, so a pad's pitch envelope (which
+// both renders share) cancels and only the tension factor remains.
+// `hitSeed` (T2.23, MB-025), when non-zero, is the hit's noise seed, given to
+// both renders; 0 keeps each voice's own first hit.
+template <typename Configure>
+float tensionGlideSemis(const Configure& configure, float velocity, std::uint32_t hitSeed = 0)
+{
+    constexpr double kSr = 44100.0;
+    auto on  = std::make_unique<Membrum::DrumVoice>();
+    auto off = std::make_unique<Membrum::DrumVoice>();
+    configure(*on, false);
+    configure(*off, true);
+    if (hitSeed != 0)
+    {
+        on->setHitSeed(hitSeed);
+        off->setHitSeed(hitSeed);
+    }
+    on->noteOn(velocity);
+    off->noteOn(velocity);
+    const Mode0Trace a = traceMode0(*on, 256, 0.2, kSr);
+    const Mode0Trace b = traceMode0(*off, 256, 0.2, kSr);
+    float glide = 0.0f;
+    for (std::size_t i = 0; i < a.hz.size(); ++i)
+    {
+        REQUIRE(a.hz[i] > 0.0f);
+        REQUIRE(b.hz[i] > 0.0f);
+        glide = std::max(glide, 12.0f * std::log2(a.hz[i] / b.hz[i]));
+    }
+    return glide;
+}
+
+} // namespace
+
+// Fix plan T4.14 (MB-222): a struck membrane starts at its tension-modulated
+// (highest) frequency and glides down as the energy decays (Marogna, Avanzini
+// & Bank, DAFx-10; Kirby & Sandler, DAFx-20 Sec. 3.3). The 20 ms follower made
+// it start at nominal and peak 30-50 ms after the strike.
+TEST_CASE("Phase 8E: tension glide starts high and falls (MB-222)", "[phase8e][drum_voice][audio]")
+{
+    using Membrum::DrumVoice;
+    constexpr double kSr = 44100.0;
+    auto render = [&](int block) {
+        auto v = std::make_unique<DrumVoice>();
+        setupGenericTom(*v, Membrum::ExciterType::Impulse, 1.0f, kSr);
+        v->noteOn(1.0f);
+        return traceMode0(*v, block, 0.33, kSr);
+    };
+    const Mode0Trace t32 = render(32);
+    REQUIRE(t32.hz.size() > 10);
+
+    // The read at the first block end at or after `ms`.
+    auto at = [&t32](double ms) {
+        const int p = static_cast<int>(std::ceil(ms * 1.0e-3 * kSr));
+        for (std::size_t i = 0; i < t32.pos.size(); ++i)
+            if (t32.pos[i] >= p)
+                return t32.hz[i];
+        return t32.hz.back();
+    };
+
+    const auto maxIt = std::max_element(t32.hz.begin(), t32.hz.end());
+    const auto maxIdx = static_cast<std::size_t>(std::distance(t32.hz.begin(), maxIt));
+    const double maxMs = 1.0e3 * static_cast<double>(t32.pos[maxIdx]) / kSr;
+    const float f0Nominal = t32.hz.back();
+    INFO("max " << *maxIt << " Hz at " << maxMs << " ms; f(5 ms) " << at(5.0) << ", f(30 ms) "
+         << at(30.0) << ", f(100 ms) " << at(100.0) << ", f(300 ms) " << at(300.0)
+         << " Hz; glide at the max " << 12.0f * std::log2(*maxIt / f0Nominal) << " st");
+    CHECK(maxMs <= 5.0);
+
+    float worstRise = 0.0f;
+    double worstRiseMs = 0.0;
+    const int fiveMs = static_cast<int>(std::ceil(0.005 * kSr));
+    for (std::size_t i = 1; i < t32.hz.size(); ++i)
+    {
+        if (t32.pos[i - 1] < fiveMs)
+            continue;
+        const float rise = 12.0f * std::log2(t32.hz[i] / t32.hz[i - 1]);
+        if (rise > worstRise)
+        {
+            worstRise = rise;
+            worstRiseMs = 1.0e3 * static_cast<double>(t32.pos[i]) / kSr;
+        }
+    }
+    INFO("largest rise between reads after 5 ms: " << worstRise << " st at " << worstRiseMs << " ms");
+    CHECK(worstRise <= 0.02f);
+
+    // Ruling (2026-11-25): from 5 ms, the plan's own peak bound. The Impulse
+    // tom's 3.77 ms contact is still delivering energy at 2 ms, so the
+    // energy-driven pitch is still rising there.
+    CHECK(at(5.0) > at(30.0));
+    CHECK(at(30.0) > at(100.0));
+    CHECK(at(100.0) > at(300.0));
+
+    // The same voice in 1024-sample blocks: the glide runs on the voice's own
+    // control grid, so each 1024 read equals the 32 read at that position.
+    const Mode0Trace t1024 = render(1024);
+    float worstCents = 0.0f;
+    for (std::size_t i = 0; i < t1024.pos.size(); ++i)
+    {
+        const auto j = static_cast<std::size_t>(t1024.pos[i] / 32 - 1);
+        if (j >= t32.hz.size())
+            break;
+        REQUIRE(t32.pos[j] == t1024.pos[i]);
+        worstCents = std::max(worstCents, std::fabs(1200.0f * std::log2(t1024.hz[i] / t32.hz[j])));
+    }
+    INFO("block 1024 against block 32: " << worstCents << " cents");
+    CHECK(worstCents <= 5.0f);
+}
+
+// Fix plan T4.14 (MB-223): the glide is driven by the modal energy relative to
+// a full-velocity strike of the same configuration, so equally loud strikes
+// glide equally whatever the exciter, and the glide follows the strike energy
+// (E ~ v^2, Marogna, Avanzini & Bank, DAFx-10 eq. 20).
+TEST_CASE("Phase 8E: equally loud strikes glide equally, and glide scales with strike energy (MB-223)",
+          "[phase8e][drum_voice][audio]")
+{
+    using Membrum::DrumVoice;
+    using Membrum::ExciterType;
+    constexpr double kSr = 44100.0;
+    auto tomGlide = [&](ExciterType exciter) {
+        return tensionGlideSemis(
+            [exciter](DrumVoice& v, bool knobOff) {
+                setupGenericTom(v, exciter, knobOff ? 0.0f : 1.0f, kSr);
+            },
+            1.0f);
+    };
+    // T2.23 (MB-025, user ruling 2026-11-25): every hit plays its own noise, and
+    // a noise exciter's strike energy, so its glide, moves from hit to hit
+    // around the strike-norm probe's mean; the glide is the median of pad 0's
+    // first kHits hits (hitNoiseSeed(0, h)).
+    constexpr std::uint32_t kHits = 8;
+    auto tomGlideMedian = [&](ExciterType exciter) {
+        std::vector<float> g;
+        for (std::uint32_t h = 0; h < kHits; ++h)
+            g.push_back(tensionGlideSemis(
+                [exciter](DrumVoice& v, bool knobOff) {
+                    setupGenericTom(v, exciter, knobOff ? 0.0f : 1.0f, kSr);
+                },
+                1.0f, Membrum::hitNoiseSeed(0, h)));
+        std::sort(g.begin(), g.end());
+        return 0.5f * (g[(g.size() - 1) / 2] + g[g.size() / 2]);
+    };
+
+    SECTION("(a) every exciter at full velocity glides like the Mallet")
+    {
+        const float mallet = tomGlideMedian(ExciterType::Mallet);
+        INFO("Mallet glide " << mallet << " st");
+        REQUIRE(mallet > 0.0f);
+        for (const auto& [exciter, name] : {std::pair{ExciterType::Impulse, "Impulse"},
+                                           std::pair{ExciterType::NoiseBurst, "NoiseBurst"},
+                                           std::pair{ExciterType::FMImpulse, "FMImpulse"},
+                                           std::pair{ExciterType::Clap, "Clap"}})
+        {
+            const float g = tomGlideMedian(exciter);
+            INFO(name << " glide " << g << " st (median of " << kHits << " hits), "
+                      << 100.0f * (g / mallet - 1.0f) << " % from Mallet");
+            CHECK(std::fabs(g / mallet - 1.0f) <= 0.30f);
+        }
+        // Sustained drives: no single strike peak to normalise against.
+        const float cap = 12.0f * std::log2(DrumVoice::kTensionPitchModMax);
+        for (const auto& [exciter, name] : {std::pair{ExciterType::Friction, "Friction"},
+                                           std::pair{ExciterType::Feedback, "Feedback"}})
+        {
+            const float g = tomGlide(exciter);
+            INFO(name << " glide " << g << " st (cap " << cap << ")");
+            CHECK(g > 0.0f);
+            CHECK(g <= cap + 1.0e-4f);
+        }
+    }
+
+    SECTION("(b) default-kit membranes: half velocity glides about a quarter as far")
+    {
+        std::array<Membrum::PadConfig, Membrum::kNumPads> kit{};
+        Membrum::DefaultKit::apply(kit);
+        for (const auto& [pad, name] : {std::pair{0, "Kick"}, std::pair{5, "Low Floor Tom"},
+                                       std::pair{11, "Low-Mid Tom"}})
+        {
+            const Membrum::PadConfig cfg = kit[static_cast<std::size_t>(pad)];
+            REQUIRE(cfg.bodyModel == Membrum::BodyModelType::Membrane);
+            REQUIRE(cfg.tensionModAmt > 0.0f);
+            // Fix plan T4.43: read with the pad's pitch envelope off (the
+            // 2026-11-25 ruling's precedent for the Kick's fundamental in
+            // test_strike_velocity_law.cpp). The envelope's depth now follows
+            // the strike energy too, so a half-velocity Kick starts its sweep
+            // at 50 + 0.25 x 110 Hz instead of 160 Hz, where the strike puts
+            // more energy into the head than at the full-velocity start the
+            // tension reference is measured at: with the envelope on, the
+            // Kick read 0.43-0.49 over hits 0..7 (0.19-0.20 off). This case
+            // pins the tension law's energy scaling; the envelope's own
+            // velocity depth is pinned in test_pitch_env_all_bodies.cpp.
+            const auto configure = [&cfg](DrumVoice& v, bool knobOff) {
+                v.prepare(kSr, 0u);
+                Membrum::PadConfig c = cfg;
+                c.tsPitchEnvTime = 0.0f;
+                if (knobOff)
+                    c.tensionModAmt = 0.0f;
+                Membrum::applyPadConfigToVoice(v, c);
+            };
+            const float full = tensionGlideSemis(configure, 1.0f);
+            const float half = tensionGlideSemis(configure, 0.5f);
+            INFO(name << " (pad " << pad << "): glide v 1.0 " << full << " st, v 0.5 " << half
+                 << " st, ratio " << half / full);
+            REQUIRE(full > 0.0f);
+            // Ruling (2026-11-25): band [0.10, 0.40]. The ratio follows the
+            // strike energy ratio of T4.12's contact law (0.123 for the
+            // Low-Mid Tom), not exactly v^2 = 0.25.
+            CHECK(half / full >= 0.10f);
+            CHECK(half / full <= 0.40f);
+        }
+    }
+}
+
+// Fix plan T4.23 (MB-224): a hard knee on the tension pitch factor holds a flat
+// detune plateau while the energy that drives the glide keeps falling (the
+// audit measured, on the pre-T4.14 follower code, size 1.0 at +3.01 st from
+// 20 to 100 ms and the generic tom at 96 kHz at +3.01 st from 10 to 200 ms,
+// both at kTensionPitchModMax). The membrane law has no knee: the pitch ratio
+// is sqrt(1 + Tqs / T0) with Tqs linear in the energy (Marogna, Avanzini &
+// Bank, DAFx-10, eq. 7a with c^2 = T / sigma, and eq. 20), so the pitch keeps
+// falling with the energy. Generic tom, Mallet, knob 1, velocity 1, 32-sample
+// blocks. A plateau is a run of reads longer than 5 ms over which the glide's
+// driver (the modal amplitude^2, T4.14) falls block over block, by at least
+// 10 % in all, while mode 0 stays within 0.01 st of the run's first read and
+// is still at least 0.25 st above the same voice at knob 0 (read for read).
+// Under sqrt(1 + c E) a 10 % energy fall at a 0.25 st glide moves the pitch by
+// 0.025 st, so the curved law never qualifies; its slow tail (a 0.3 st glide
+// falling ~3 % over 6 ms, 0.0098 st) is not a plateau.
+TEST_CASE("Phase 8E: tension glide has no flat plateau while modal energy falls (MB-224)",
+          "[phase8e][drum_voice][audio][MB224]")
+{
+    using Membrum::DrumVoice;
+    constexpr int    kBlock      = 32;
+    constexpr float  kFlatSt     = 0.01f;
+    constexpr double kMaxFlatMs  = 5.0;
+    constexpr float  kDetunedSt  = 0.25f;
+    constexpr float  kEnergyFall = 0.9f;
+    struct Run { float size; double sr; };
+    for (const Run run : {Run{0.2f, 44100.0}, Run{0.4f, 44100.0}, Run{0.6f, 44100.0},
+                          Run{0.8f, 44100.0}, Run{1.0f, 44100.0}, Run{0.5f, 96000.0}})
+    {
+        auto on  = std::make_unique<DrumVoice>();
+        auto off = std::make_unique<DrumVoice>();
+        setupGenericTom(*on, Membrum::ExciterType::Mallet, 1.0f, run.sr);
+        setupGenericTom(*off, Membrum::ExciterType::Mallet, 0.0f, run.sr);
+        on->setSize(run.size);
+        off->setSize(run.size);
+        on->noteOn(1.0f);
+        off->noteOn(1.0f);
+        auto& bankOn  = on->getBodyBankForTest().getSharedBank();
+        auto& bankOff = off->getBodyBankForTest().getSharedBank();
+
+        const auto blocks = static_cast<std::size_t>(0.3 * run.sr) / kBlock;
+        std::vector<float> buf(kBlock, 0.0f);
+        std::vector<float> st, glide, ampSq;
+        for (std::size_t b = 0; b < blocks; ++b)
+        {
+            on->processBlock(buf.data(), kBlock);
+            off->processBlock(buf.data(), kBlock);
+            const float fOn  = bankOn.getModeFrequency(0);
+            const float fOff = bankOff.getModeFrequency(0);
+            REQUIRE(fOn > 0.0f);
+            REQUIRE(fOff > 0.0f);
+            st.push_back(12.0f * std::log2(fOn));
+            glide.push_back(12.0f * std::log2(fOn / fOff));
+            ampSq.push_back(bankOn.getModalAmplitudeSq());
+        }
+
+        double worstMs = 0.0, worstStartMs = 0.0;
+        float worstGlide = 0.0f, worstFall = 1.0f;
+        for (std::size_t s = 0; s < blocks; ++s)
+        {
+            std::size_t e = s;
+            while (e + 1 < blocks && ampSq[e + 1] < ampSq[e]
+                   && std::fabs(st[e + 1] - st[s]) <= kFlatSt)
+                ++e;
+            if (e == s || ampSq[s] <= 0.0f)
+                continue;
+            const float fall = ampSq[e] / ampSq[s];
+            const double ms = 1.0e3 * static_cast<double>((e - s) * kBlock) / run.sr;
+            if (glide[s] >= kDetunedSt && fall <= kEnergyFall && ms > worstMs)
+            {
+                worstMs      = ms;
+                worstStartMs = 1.0e3 * static_cast<double>((s + 1) * kBlock) / run.sr;
+                worstGlide   = glide[s];
+                worstFall    = fall;
+            }
+        }
+        const float peakGlide = *std::max_element(glide.begin(), glide.end());
+        INFO("size " << run.size << ", " << run.sr << " Hz: peak glide " << peakGlide
+             << " st; longest plateau " << worstMs << " ms from " << worstStartMs
+             << " ms at glide " << worstGlide << " st, amplitude^2 x" << worstFall);
+        CHECK(worstMs <= kMaxFlatMs);
+    }
+}
+
+// Fix plan T4.24 (MB-235, VERIFY-FIRST): a struck flat gong glides in pitch
+// with its vibration amplitude. Large flat-centred opera gongs harden and glide
+// DOWN "by as much as three semitones" (Chaigne, Touze & Thomas, "Nonlinear
+// vibrations and chaos in gongs and cymbals", Acoust. Sci. & Tech. 26(5),
+// 2005, sec. 4.1); a soft hit stays at its pitch. Plate (and NoiseBody), Impulse,
+// size 0.5, decay 0.8, no noise or click layer, tension knob 1, 44.1 kHz,
+// 64-sample blocks for 600 ms; mode 0 read at 20 ms and at 500 ms. Velocity 1:
+// at least 1 semitone apart, higher at 20 ms (NoiseBody: the mean of 8 hits).
+// Velocity 0.3: under 0.2 semitone.
+TEST_CASE("Phase 8E: Plate pitch glide follows strike energy (MB-235)",
+          "[phase8e][drum_voice][audio][MB235][physics]")
+{
+    using Membrum::DrumVoice;
+    constexpr double kSr = 44100.0;
+    // Mode 0 at 20 ms and at 500 ms: the read at the first block end at or
+    // after each time. `hitSeed`, when non-zero, is the hit's noise seed.
+    auto glideSt = [&](Membrum::BodyModelType body, float velocity, std::uint32_t hitSeed = 0) {
+        auto v = std::make_unique<DrumVoice>();
+        setupGenericTom(*v, Membrum::ExciterType::Impulse, 1.0f, kSr);
+        v->setBodyModel(body);
+        v->setSize(0.5f);
+        v->setDecay(0.8f);
+        if (hitSeed != 0)
+            v->setHitSeed(hitSeed);
+        v->noteOn(velocity);
+        const Mode0Trace t = traceMode0(*v, 64, 0.6, kSr);
+        auto at = [&](double ms) {
+            const int p = static_cast<int>(std::ceil(ms * 1.0e-3 * kSr));
+            for (std::size_t i = 0; i < t.pos.size(); ++i)
+                if (t.pos[i] >= p)
+                    return t.hz[i];
+            return t.hz.back();
+        };
+        const float f20 = at(20.0);
+        const float f500 = at(500.0);
+        REQUIRE(f20 > 0.0f);
+        REQUIRE(f500 > 0.0f);
+        const float st = 12.0f * std::log2(f20 / f500);
+        INFO("velocity " << velocity << ": f(20 ms) " << f20 << " Hz, f(500 ms) " << f500
+             << " Hz, glide " << st << " st");
+        return st;
+    };
+
+    SECTION("Coded depth is the source's three semitones")
+    {
+        // PHYSICS: Chaigne, Touze & Thomas 2005 sec. 4.1, "as much as three
+        // semitones": c = 2^(3 / 6) - 1 = 0.41421 (typed, not computed by the
+        // code under test), within the 1.19 safety rail (+3.01 st).
+        CHECK(DrumVoice::kGongGlideRatioAtFullStrike == Catch::Approx(0.41421f).margin(1e-4f));
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::Plate)
+              == DrumVoice::kGongGlideRatioAtFullStrike);
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::NoiseBody)
+              == DrumVoice::kGongGlideRatioAtFullStrike);
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::Bell) == 0.0f);
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::Shell) == 0.0f);
+        CHECK(DrumVoice::energyGlideDepth(Membrum::BodyModelType::String) == 0.0f);
+    }
+
+    SECTION("Plate")
+    {
+        const float hard = glideSt(Membrum::BodyModelType::Plate, 1.0f);
+        const float soft = glideSt(Membrum::BodyModelType::Plate, 0.3f);
+        INFO("Plate glide (f(20 ms) over f(500 ms)): velocity 1.0 " << hard << " st, velocity 0.3 "
+             << soft << " st");
+        CHECK(hard >= 1.0f);
+        CHECK(std::fabs(soft) < 0.2f);
+    }
+
+    SECTION("NoiseBody")
+    {
+        // The NoiseBody's noise makes one hit's glide vary with its seed
+        // (1.20-1.67 st over 8 seeds, 0.88 at worst over 32), so the
+        // velocity-1 reading is the mean of 8 hits with fixed seeds.
+        float sum = 0.0f;
+        for (std::uint32_t s = 1; s <= 8; ++s)
+            sum += glideSt(Membrum::BodyModelType::NoiseBody, 1.0f, s * 0x9E3779B1u);
+        const float hard = sum / 8.0f;
+        INFO("NoiseBody glide (f(20 ms) over f(500 ms)): velocity 1.0, mean of 8 hits " << hard
+             << " st");
+        CHECK(hard >= 1.0f);
+    }
 }
 
 TEST_CASE("Phase 8C: VoicePool stores airLoading through setPadConfigField",
@@ -703,4 +1189,212 @@ TEST_CASE("Phase 8A.5: b3 sweep produces audible energy change",
     // peak + decay combined -- it relaxed from ~0.49 to ~0.51 (-5.8 dB), still
     // far beyond the documented ">3 dB" (ratio < 0.707) perceptual contract.
     CHECK(totalRatio < 0.55);
+}
+
+// ==============================================================================
+// Membrum audit fix plan T4.7 (MB-252, MB-217): membrane radiation damping keyed
+// by mode order, scaled by the per-pad Kettle amount (user ruling 2026-11-25,
+// option B). The default tom's b3 (MB-255) moved to T5.8.
+// ==============================================================================
+namespace {
+
+/// T60 (s) of a mode whose per-sample radius is R at sample rate fs.
+double t60FromRadius(float radius, double fs)
+{
+    return 6.9078 / (-std::log(static_cast<double>(radius)) * fs);
+}
+
+/// A bare Membrane voice (Impulse, no scatter) struck once at 48 kHz.
+void strikeMembrane(Membrum::DrumVoice& v, float material, float size, float decay,
+                    float airLoading, float kettle)
+{
+    v.prepare(48000.0, 0u);
+    v.setMaterial(material);
+    v.setSize(size);
+    v.setDecay(decay);
+    v.setStrikePosition(0.3f);
+    v.setLevel(0.8f);
+    v.setExciterType(Membrum::ExciterType::Impulse);
+    v.setBodyModel(Membrum::BodyModelType::Membrane);
+    v.setAirLoading(airLoading);
+    v.setKettle(kettle);
+    v.setModeScatter(0.0f);
+    v.noteOn(1.0f);
+}
+
+/// Every installed mode's radius target is exp(-(b1 + b3 f^2 + e_k) / fs) with
+/// e_k = kettle * kMembraneRadiationRate11 * kMembraneRadiationWeight[k].
+void checkRadiiFollowLaw(Krate::DSP::ModalResonatorBank& bank, float kettle, double fs)
+{
+    const auto law = bank.getDampingLaw();
+    REQUIRE(bank.getNumModes() == 48);
+    for (int k = 0; k < bank.getNumModes(); ++k)
+    {
+        const double f = bank.getModeFrequency(k);
+        if (f <= 0.0)
+            continue;
+        const double extra = static_cast<double>(kettle) * Membrum::kMembraneRadiationRate11
+                             * Membrum::kMembraneRadiationWeight[static_cast<std::size_t>(k)];
+        const double expected = std::exp(
+            -(static_cast<double>(law.b1) + static_cast<double>(law.b3) * f * f + extra) / fs);
+        INFO("mode " << k << " f " << f << " kettle " << kettle);
+        CHECK(bank.getRadiusTargets()[k] == Approx(expected).epsilon(1e-6));
+    }
+}
+
+} // namespace
+
+TEST_CASE("Phase 8C: Kettle adds a mode-order radiation term (F&R Table 18.4)",
+          "[phase8c][drum_voice][damping][radiation][kettle]")
+{
+    using Membrum::DrumVoice;
+    constexpr double kFs = 48000.0;
+    // Mode index -> (m,n): 0 (0,1), 1 (1,1), 2 (2,1), 3 (0,2).
+
+    SECTION("Kettle 1")
+    {
+        DrumVoice v;
+        // Material 1: the legacy law's b3 is 0, so only b1 and the new term
+        // remain. Air Loading at PadConfig's default 0.6.
+        strikeMembrane(v, 1.0f, 0.5f, 0.5f, 0.6f, 1.0f);
+        const auto& bank = v.getBodyBankForTest().getSharedBank();
+        const double t01 = t60FromRadius(bank.getRadiusTargets()[0], kFs);
+        const double t11 = t60FromRadius(bank.getRadiusTargets()[1], kFs);
+        const double t21 = t60FromRadius(bank.getRadiusTargets()[2], kFs);
+        const double t02 = t60FromRadius(bank.getRadiusTargets()[3], kFs);
+        INFO("T60 (0,1) " << t01 << " s, (1,1) " << t11 << " s, (2,1) " << t21
+             << " s, (0,2) " << t02 << " s; (1,1)/(0,1) " << t11 / t01
+             << ", (2,1)/(1,1) " << t21 / t11 << ", (0,2)/(1,1) " << t02 / t11);
+        CHECK(t11 > 2.0 * t01);
+        CHECK(t21 >= t11);
+        CHECK(t02 < t11);
+    }
+
+    SECTION("Kettle 0 keeps the plain law, at any Air Loading")
+    {
+        for (const float air : {0.0f, 0.6f, 1.0f})
+        {
+            DrumVoice v;
+            strikeMembrane(v, 1.0f, 0.5f, 0.5f, air, 0.0f);
+            checkRadiiFollowLaw(v.getBodyBankForTest().getSharedBank(), 0.0f, kFs);
+        }
+    }
+
+    SECTION("calibration: T60(1,1)/T60(0,1) = 5.75 on the Table 18.4 drum")
+    {
+        // Fletcher & Rossing 1998 Table 18.4 (26-in timpani with kettle,
+        // after Christian et al. 1984): (01) 0.4 s, (11) 2.3 s -> 5.75.
+        // Material 1, Decay 1, Size 0.74 ((1,1) ~ 145 Hz at Air Loading 1), Kettle 1.
+        DrumVoice v;
+        strikeMembrane(v, 1.0f, 0.74f, 1.0f, 1.0f, 1.0f);
+        const auto& bank = v.getBodyBankForTest().getSharedBank();
+        const double t01 = t60FromRadius(bank.getRadiusTargets()[0], kFs);
+        const double t11 = t60FromRadius(bank.getRadiusTargets()[1], kFs);
+        INFO("(1,1) " << bank.getModeFrequency(1) << " Hz; T60 (0,1) " << t01
+             << " s, (1,1) " << t11 << " s, ratio " << t11 / t01);
+        CHECK(t11 / t01 == Approx(5.75).epsilon(0.02));
+    }
+
+    SECTION("weights match Packer 1993 Table 6.1 (Christian et al. 1984)")
+    {
+        // Radiation-only T60 (s), 64-cm drum, 5360 N/m, typed from the source;
+        // weight g = T60(1,1) / T60(m,n).
+        struct Row { int index; const char* mode; double t60; };
+        constexpr Row kRows[] = {
+            {0, "(0,1)", 0.06}, {1, "(1,1)", 0.8}, {2, "(2,1)", 1.8}, {4, "(3,1)", 4.6},
+            {6, "(4,1)", 10.5}, {9, "(5,1)", 16.2}, {3, "(0,2)", 0.2}, {8, "(0,3)", 0.1},
+            {5, "(1,2)", 0.2}, {7, "(2,2)", 0.8},
+        };
+        for (const auto& row : kRows)
+        {
+            const auto i = static_cast<std::size_t>(row.index);
+            INFO(row.mode << " index " << row.index);
+            CHECK(Membrum::kMembraneBesselOrder[i] == row.mode[1] - '0');
+            CHECK(Membrum::kMembraneBesselRadial[i] == row.mode[3] - '0');
+            CHECK(Membrum::kMembraneRadiationWeight[i] == Approx(0.8 / row.t60).epsilon(1e-3));
+        }
+    }
+}
+
+TEST_CASE("Kettle reaches the bank through the pad config and rides every retune",
+          "[drum_voice][damping][radiation][kettle]")
+{
+    // Fix plan T4.7: PadConfig::kettle -> applyPadConfigToVoice -> the
+    // Membrane mapper, and the term stays on the bank when the pitch envelope
+    // retunes the modes (DrumVoice::pushModes) and on a live edit.
+    constexpr double kFs = 48000.0;
+    Membrum::PadConfig cfg{};
+    cfg.material = 1.0f;
+    cfg.kettle = 0.5f;
+    cfg.tsPitchEnvStart = 0.6f;  // 20 * 100^0.6 = 318 Hz
+    cfg.tsPitchEnvEnd = 0.3f;    // 80 Hz
+    cfg.tsPitchEnvTime = 0.4f;   // 200 ms
+
+    Membrum::DrumVoice v;
+    v.prepare(kFs, 0u);
+    Membrum::applyPadConfigToVoice(v, cfg);
+    v.noteOn(1.0f);
+    auto& bank = v.getBodyBankForTest().getSharedBank();
+
+    SECTION("at note-on")
+    {
+        checkRadiiFollowLaw(bank, 0.5f, kFs);
+    }
+
+    SECTION("after the pitch envelope has retuned the modes")
+    {
+        const float f0AtNoteOn = bank.getModeFrequency(0);
+        std::vector<float> out(4800, 0.0f);
+        v.processBlock(out.data(), static_cast<int>(out.size()));
+        INFO("(0,1) " << f0AtNoteOn << " Hz at note-on, " << bank.getModeFrequency(0)
+             << " Hz after 100 ms");
+        REQUIRE(bank.getModeFrequency(0) < 0.9f * f0AtNoteOn);  // a retune happened
+        checkRadiiFollowLaw(bank, 0.5f, kFs);
+    }
+
+    SECTION("a live Kettle edit while the voice rings")
+    {
+        v.setKettle(1.0f);
+        checkRadiiFollowLaw(bank, 1.0f, kFs);
+        v.setKettle(0.0f);
+        checkRadiiFollowLaw(bank, 0.0f, kFs);
+    }
+}
+
+TEST_CASE("Kettle: per-pad field, proxy and per-pad parameter are wired",
+          "[voice_pool][controller][wiring][kettle]")
+{
+    // Fix plan T4.7: setPadConfigField(kPadKettle) stores the pad's Kettle;
+    // the controller registers the Kettle proxy (kKettleId) and pad 0's
+    // per-pad Kettle parameter, both defaulting to 0 (the plain damping law).
+    Membrum::VoicePool pool;
+    pool.prepare(44100.0, 256);
+    pool.setMaxPolyphony(4);
+    CHECK(pool.padConfig(3).kettle == 0.0f);
+    pool.setPadConfigField(3, Membrum::kPadKettle, 0.7f);
+    CHECK(pool.padConfig(3).kettle == Approx(0.7f).margin(1e-6f));
+    CHECK(Membrum::padOffsetFromParamId(Membrum::padParamId(3, Membrum::kPadKettle))
+          == Membrum::kPadKettle);
+
+    Membrum::Controller ctl;
+    REQUIRE(ctl.initialize(nullptr) == Steinberg::kResultOk);
+    bool proxyFound = false;
+    bool perPadFound = false;
+    const auto perPadId = static_cast<Steinberg::Vst::ParamID>(
+        Membrum::padParamId(0, Membrum::kPadKettle));
+    const Steinberg::int32 n = ctl.getParameterCount();
+    for (Steinberg::int32 i = 0; i < n; ++i)
+    {
+        Steinberg::Vst::ParameterInfo pi{};
+        REQUIRE(ctl.getParameterInfo(i, pi) == Steinberg::kResultOk);
+        if (pi.id == Membrum::kKettleId || pi.id == perPadId)
+        {
+            CHECK(pi.defaultNormalizedValue == 0.0);
+            proxyFound = proxyFound || pi.id == Membrum::kKettleId;
+            perPadFound = perPadFound || pi.id == perPadId;
+        }
+    }
+    CHECK(proxyFound);
+    CHECK(perPadFound);
+    ctl.terminate();
 }

@@ -19,8 +19,8 @@
 // IMPORTANT (CLAUDE.md / testing-guide ANTI-PATTERNS #13):
 //   - No REQUIRE/CHECK inside the sample-processing loops. Metrics are
 //     collected once per combination, asserts fire after the loop.
-//   - NaN/Inf is checked by bit manipulation (std::isnan broken under
-//     -ffast-math on MSVC).
+//   - NaN/Inf is checked by Krate::DSP::detail::isFinite (std::isnan and a
+//     local bit-mask are both folded under -ffast-math).
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -32,13 +32,12 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <krate/dsp/core/db_utils.h>
 
 namespace {
 
@@ -86,12 +85,11 @@ constexpr const char* bodyName(Membrum::BodyModelType t) noexcept
     }
 }
 
-// Bit-manipulation NaN/Inf check (see CLAUDE.md Cross-Platform Compatibility).
+// NaN/Inf check that survives -ffast-math: the shared detail::isFinite reads the bits through db_utils.h's
+// barrier. A local memcpy + mask (this helper's old body) is folded to "finite" by newer Apple clang.
 inline bool isNaNOrInfBits(float x) noexcept
 {
-    std::uint32_t bits = 0;
-    std::memcpy(&bits, &x, sizeof(bits));
-    return (bits & 0x7F800000u) == 0x7F800000u;
+    return !::Krate::DSP::detail::isFinite(x);
 }
 
 // Configure the voice for the (exciter, body, toneShaper, unnatural) cell.
@@ -347,20 +345,9 @@ TEST_CASE("Benchmark144: every combination under 1.25% CPU",
 
     // Hard asserts: (a) 2.0% ceiling, (b) 1.25% budget. Print the failing
     // combination's label via INFO so it appears in Catch2's failure output.
-    //
-    // Phase 9 WAIVER (Feedback + NoiseBody + TS + UN): measured 1.35–1.51%
-    // across multiple runs. This single combination is the absolute worst
-    // case — slowest exciter (FeedbackExciter requires strict per-sample
-    // bodyPrevOut feedback per research.md §3, forcing DrumVoice's slow
-    // path) × heaviest body (NoiseBody at 32 modes plus noise layer) ×
-    // full Tone Shaper × full Unnatural Zone. Meeting 1.25% exactly on
-    // this cell would require either relaxing FeedbackExciter feedback
-    // semantics to block-rate (changes feedback character) or adding a
-    // ModalResonatorBank API to decouple smoothCoefficients from
-    // processSample (cross-layer change). The waiver limit is set to
-    // the US7-3 hard ceiling of 2.0% for this single cell. All other
-    // 167/168 cells remain gated on the 1.25% budget.
-    constexpr double kFeedbackNoiseBodyTsUnWaiverPct = 2.00;  // = hard ceiling
+    // Every one of the 168 cells is gated on the budget (T3.6, MB-274: the
+    // Phase 9 waiver for Feedback + NoiseBody + TS + UN is gone; that cell
+    // read 0.83-0.90 % in three pinned runs).
     for (const auto& r : results)
     {
         const std::string label =
@@ -368,18 +355,9 @@ TEST_CASE("Benchmark144: every combination under 1.25% CPU",
             + " ts=" + (r.toneShaperOn ? "on" : "off")
             + " un=" + (r.unnaturalOn  ? "on" : "off");
 
-        const bool isWaivedCell =
-            (r.ex == Membrum::ExciterType::Feedback) &&
-            (r.body == Membrum::BodyModelType::NoiseBody) &&
-            r.toneShaperOn && r.unnaturalOn;
-
         INFO("combo=" << label << " cpu=" << r.cpuPercent << "%");
         CHECK_FALSE(r.hasNaNOrInf);
         CHECK(r.cpuPercent <= kHardCeilingPct);   // US7-3 ceiling
-
-        if (isWaivedCell)
-            CHECK(r.cpuPercent <= kFeedbackNoiseBodyTsUnWaiverPct);
-        else
-            CHECK(r.cpuPercent <= kBudgetPercent); // SC-003 / FR-070
+        CHECK(r.cpuPercent <= kBudgetPercent);    // SC-003 / FR-070
     }
 }

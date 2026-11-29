@@ -1851,3 +1851,41 @@ TEST_CASE("BowExciter trigger maps velocity to maxVelocity", "[processors][bow_e
         REQUIRE(avgHigh > avgLow);
     }
 }
+
+// T2.23 (MB-025): an opt-in per-voice noise seed. Two exciters prepared
+// identically, one seeded, render different rosin jitter; a caller that never
+// calls the setter keeps the historical stream (every case above unchanged).
+TEST_CASE("BowExciter setNoiseSeed gives distinct jitter streams and the default stream is unchanged",
+          "[processors][bow_exciter]")
+{
+    BowExciter seeded;
+    BowExciter plain;
+    for (BowExciter* b : {&seeded, &plain}) {
+        b->prepare(44100.0);
+        b->setPressure(0.3f);
+        b->setSpeed(0.5f);
+        b->setPosition(0.13f);
+    }
+    seeded.setNoiseSeed(0x1234u);
+    seeded.trigger(0.8f);
+    plain.trigger(0.8f);
+
+    const auto outSeeded = runFeedbackLoop(seeded, 4096);
+    const auto outPlain  = runFeedbackLoop(plain, 4096);
+
+    float maxDiff = 0.0f;
+    for (size_t i = 0; i < outSeeded.size(); ++i)
+        maxDiff = std::max(maxDiff, std::abs(outSeeded[i] - outPlain[i]));
+    INFO("seeded vs default maxdiff " << maxDiff);
+    CHECK(maxDiff > 0.0f);
+
+    // The default stream: a third exciter, never seeded, matches `plain`.
+    BowExciter plain2;
+    plain2.prepare(44100.0);
+    plain2.setPressure(0.3f);
+    plain2.setSpeed(0.5f);
+    plain2.setPosition(0.13f);
+    plain2.trigger(0.8f);
+    const auto outPlain2 = runFeedbackLoop(plain2, 4096);
+    CHECK(outPlain2 == outPlain);
+}

@@ -11,7 +11,13 @@
 //   (b) the envelope follows setDecaySeconds();
 //   (c) the amount == 0 exact-bypass contract (FR-052) is preserved;
 //   (d) at the DrumVoice level, an inject-heavy short-decay voice must reach
-//       silence instead of ringing forever on NoteOn-only hosts.
+//       silence once its note is released.
+// Fix plan T6.11 (user ruling 2026-11-25, T6.10 / MB-184): a DrumVoice note
+// holds the series as a flat plateau until its note-off (ModeInject::hold /
+// release), so a NoteOn-only hit rings on by design (pinned in
+// test_sustained_bow_and_inject.cpp). (a) and (b) pin the bare ModeInject,
+// which decays from trigger() unless held (DrumVoice's strike probes play it
+// that way); (d) releases the note at 200 ms.
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -96,7 +102,7 @@ TEST_CASE("ModeInject amount==0 exact bypass survives the envelope", "[unnatural
         REQUIRE(inject.process() == 0.0f);
 }
 
-TEST_CASE("DrumVoice with heavy modeInject reaches silence on NoteOn-only", "[unnatural][modeinject][D2]")
+TEST_CASE("DrumVoice with heavy modeInject reaches silence after its note-off", "[unnatural][modeinject][D2]")
 {
     Membrum::DrumVoice voice;
     voice.prepare(kSampleRate, /*voiceId*/ 11);
@@ -110,21 +116,28 @@ TEST_CASE("DrumVoice with heavy modeInject reaches silence on NoteOn-only", "[un
     voice.setClickLayerMix(0.0f);
     voice.unnaturalZone().modeInject.setAmount(0.6f);
 
-    voice.noteOn(1.0f);         // NoteOn ONLY -- no noteOff (pad-style host)
+    voice.noteOn(1.0f);
 
+    // T6.11: the MIDI note-off (VoicePool::noteOff -> releaseExciter) at
+    // 200 ms ends the plateau; the series then decays with its T60 law.
     const std::size_t total = static_cast<std::size_t>(kSampleRate * 6.0);
+    const std::size_t noteOffAt = static_cast<std::size_t>(kSampleRate * 0.2);
     std::vector<float> out(total, 0.0f);
     std::size_t offset = 0;
     while (offset < total)
     {
-        const std::size_t n = std::min<std::size_t>(512, total - offset);
+        if (offset == noteOffAt)
+            voice.releaseExciter();
+        std::size_t n = std::min<std::size_t>(512, total - offset);
+        if (offset < noteOffAt)
+            n = std::min(n, noteOffAt - offset);
         voice.processBlock(out.data() + offset, static_cast<int>(n));
         offset += n;
     }
 
     const std::size_t win = static_cast<std::size_t>(kSampleRate * 0.5);
     const double tailDb = rmsDb(out, total - win, total);
-    INFO("6 s NoteOn-only tail " << tailDb << " dBFS");
+    INFO("6 s tail after a note-off at 200 ms " << tailDb << " dBFS");
     // Pre-D2 this sat at a flat ~-20..-30 dBFS plateau forever.
     REQUIRE(tailDb < -60.0);
 }

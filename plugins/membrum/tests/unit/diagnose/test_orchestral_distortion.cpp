@@ -1,16 +1,17 @@
-// Diagnostic: render orchestral timpani kick (pad 0) at velocity 1.0 and
-// report peak amplitude. The user reports distortion that doesn't respond
-// to preset-level cuts. This bypasses preset loading and configures the
-// processor directly so we can see what the post-chain softClip is doing.
+// Regression guard: render orchestral timpani kick (pad 0) at velocity 1.0
+// through seven bisect scenarios and assert that none clips or goes
+// non-finite at the voice-pool output. This bypasses preset loading and
+// configures the processor directly so the post-chain softClip is visible.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "voice_pool/voice_pool.h"
 #include "dsp/pad_config.h"
 
+#include <krate/dsp/core/db_utils.h>
+
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <vector>
 
 using namespace Membrum;
@@ -53,7 +54,8 @@ void configureTimpaniKick(VoicePool& pool, float level)
 
 } // namespace
 
-TEST_CASE("Orchestral timpani kick: bisect distortion source", "[diagnose_orch]")
+TEST_CASE("Orchestral timpani kick: no bisect scenario clips at the voice-pool output",
+          "[membrum][voice_pool][gain_staging]")
 {
     constexpr double kSR = 48000.0;
     constexpr int    kBlock = 64;
@@ -100,10 +102,12 @@ TEST_CASE("Orchestral timpani kick: bisect distortion source", "[diagnose_orch]"
         float peak = 0.0f;
         double sumSq = 0.0;
         int    samplesNearClip = 0;
+        int    nonFinite = 0;
 
         for (int s = 0; s < kTotalSamples; s += kBlock) {
             pool.processBlock(outL.data(), outR.data(), kBlock);
             for (int i = 0; i < kBlock; ++i) {
+                if (!Krate::DSP::detail::isFinite(outL[i])) { ++nonFinite; continue; }
                 const float a = std::abs(outL[i]);
                 peak = std::max(peak, a);
                 sumSq += outL[i] * outL[i];
@@ -112,10 +116,11 @@ TEST_CASE("Orchestral timpani kick: bisect distortion source", "[diagnose_orch]"
         }
         const float rms = static_cast<float>(std::sqrt(sumSq / kTotalSamples));
 
-        std::printf("[diagnose_orch] %-18s peak=%.4f  rms=%.4f  "
-                    "samples>=0.99: %d  %s\n",
-                    sc.name, static_cast<double>(peak),
-                    static_cast<double>(rms), samplesNearClip,
-                    samplesNearClip > 50 ? "CLIPPING" : "clean");
+        INFO("scenario " << sc.name << " peak=" << peak << " rms=" << rms
+             << " samples>=0.99: " << samplesNearClip
+             << " nonFinite: " << nonFinite);
+        CHECK(samplesNearClip == 0);
+        CHECK(peak < 0.99f);
+        CHECK(nonFinite == 0);
     }
 }

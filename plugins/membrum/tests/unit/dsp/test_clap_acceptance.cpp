@@ -22,6 +22,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 
 #include <krate/dsp/primitives/fft.h>
 
@@ -31,6 +32,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <string>
 #include <vector>
 
 using namespace Steinberg;
@@ -66,7 +70,10 @@ private:
 };
 
 // Render a single note through a fresh default-kit Processor into a mono buffer.
-std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
+// `hit` is the pad's hit number: since T2.23 (MB-025) each hit of a pad plays
+// its own noise (hitNoiseSeed(pad, hit count)).
+std::vector<float> renderMono(int16 midi, float velocity, double seconds,
+                              std::uint32_t hit = 0) {
     Membrum::Processor proc;
     proc.initialize(nullptr);
     ProcessSetup setup{};
@@ -76,12 +83,10 @@ std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
     setup.sampleRate = kSampleRate;
     proc.setupProcessing(setup);
     proc.setActive(true);
+    proc.voicePoolForTest().setPadHitCountForTest(midi - 36, hit);
 
     std::vector<float> outL(kBlock), outR(kBlock);
-    float* chans[2] = {outL.data(), outR.data()};
-    AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = chans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), kBlock);
 
     NoteEventList events;
     events.noteOn(midi, velocity);
@@ -89,11 +94,17 @@ std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
-    data.numOutputs = 1;
-    data.outputs = &outBus;
+    outBus.attach(data);
     data.numSamples = kBlock;
 
-    const auto total = static_cast<size_t>(seconds * kSampleRate);
+    // T4.26: the output is delayed by the bus limiter's look-ahead (reported
+    // latency); render that much more and drop it, so the buffer starts at the hit.
+    const auto latency = static_cast<size_t>(proc.getLatencySamples());
+    // The same whole-block length as before, starting at the hit.
+    const auto blocks = (static_cast<size_t>(seconds * kSampleRate) + static_cast<size_t>(kBlock) - 1)
+                      / static_cast<size_t>(kBlock);
+    const auto length = blocks * static_cast<size_t>(kBlock);
+    const auto total = length + latency;
     std::vector<float> mono;
     mono.reserve(total);
     size_t done = 0;
@@ -110,6 +121,8 @@ std::vector<float> renderMono(int16 midi, float velocity, double seconds) {
     }
     proc.setActive(false);
     proc.terminate();
+    mono.erase(mono.begin(), mono.begin() + static_cast<std::ptrdiff_t>(latency));
+    mono.resize(length);
     return mono;
 }
 
@@ -199,6 +212,54 @@ AvgSpectrum averageSpectrum(const std::vector<float>& mono, double sr) {
         frames = 1;
     }
     for (auto& p : out.power) p /= static_cast<double>(frames);
+    return out;
+}
+
+// T2.23 (MB-025, user ruling 2026-11-25): every hit of a pad plays its own
+// noise, so the spectral bars are read on the power mean of kHits hits (hit
+// numbers 0..kHits-1), not on one noise realisation. `peakPowerMeanDb` is the
+// same hits' peaks as a power mean, in dBFS.
+constexpr std::uint32_t kHits = 8;
+
+struct HitsMean {
+    AvgSpectrum spectrum;
+    double peakPowerMeanDb = -180.0;
+};
+
+HitsMean meanOverHits(int16 midi, float velocity, double seconds) {
+    HitsMean m;
+    double peakSq = 0.0;
+    for (std::uint32_t h = 0; h < kHits; ++h) {
+        const auto mono = renderMono(midi, velocity, seconds, h);
+        double p = 0.0;
+        for (float v : mono) p = std::max(p, std::fabs(static_cast<double>(v)));
+        peakSq += p * p;
+        const auto s = averageSpectrum(mono, kSampleRate);
+        if (h == 0) {
+            m.spectrum = s;
+        } else {
+            for (size_t k = 0; k < s.power.size(); ++k) m.spectrum.power[k] += s.power[k];
+        }
+    }
+    for (auto& p : m.spectrum.power) p /= static_cast<double>(kHits);
+    m.peakPowerMeanDb = 20.0 * std::log10(std::max(1e-9, std::sqrt(peakSq / kHits)));
+    return m;
+}
+
+// The smoothed envelopes of hits 0..hits-1 (kHits by default) as a power
+// mean, sample by sample.
+std::vector<float> meanEnvelopeOverHits(int16 midi, float velocity, double seconds,
+                                        std::uint32_t hits = kHits) {
+    std::vector<double> acc;
+    for (std::uint32_t h = 0; h < hits; ++h) {
+        const auto env = smoothedEnvelope(renderMono(midi, velocity, seconds, h), kSampleRate);
+        if (acc.empty()) acc.assign(env.size(), 0.0);
+        for (size_t i = 0; i < env.size(); ++i)
+            acc[i] += static_cast<double>(env[i]) * env[i];
+    }
+    std::vector<float> out(acc.size());
+    for (size_t i = 0; i < acc.size(); ++i)
+        out[i] = static_cast<float>(std::sqrt(acc[i] / hits));
     return out;
 }
 
@@ -300,17 +361,12 @@ double fitT60(const std::vector<double>& rmsDb, double hopSec, double fromSec,
     return 60.0 / -slope;
 }
 
-double overallPeak(const std::vector<float>& mono) {
-    double p = 0.0;
-    for (float v : mono) p = std::max(p, std::fabs(static_cast<double>(v)));
-    return p;
-}
-
 }  // namespace
 
 TEST_CASE("CLAP multi-burst count", "[membrum][clap][acceptance]") {
-    auto mono = renderMono(kClapNote, 0.9f, 0.6);
-    auto env = smoothedEnvelope(mono, kSampleRate);
+    // Counted on the power-mean envelope of kHits hits (T2.23): one hit's
+    // noise can add a tail peak that reads as a fifth burst.
+    auto env = meanEnvelopeOverHits(kClapNote, 0.9f, 0.6);
     auto peaks = burstPeaks(env, kSampleRate, 0.045, 0.25, 0.005);
 
     INFO("burst peaks in first 45 ms: " << peaks.size());
@@ -344,8 +400,8 @@ TEST_CASE("CLAP multi-burst count", "[membrum][clap][acceptance]") {
 }
 
 TEST_CASE("CLAP no discrete partial", "[membrum][clap][acceptance]") {
-    auto mono = renderMono(kClapNote, 0.9f, 0.6);
-    auto spec = averageSpectrum(mono, kSampleRate);
+    // Power mean of kHits hits (T2.23): one hit's noise scatters the flatness.
+    const auto spec = meanOverHits(kClapNote, 0.9f, 0.6).spectrum;
 
     const double flatness = spectralFlatness(spec, 500.0, 6000.0);
     INFO("spectral flatness 500 Hz - 6 kHz = " << flatness);
@@ -414,10 +470,13 @@ TEST_CASE("CLAP diffuse tail, no ring", "[membrum][clap][acceptance]") {
 TEST_CASE("CLAP velocity response", "[membrum][clap][acceptance]") {
     constexpr std::array<float, 4> kVels = {0.25f, 0.5f, 0.75f, 1.0f};
     std::array<double, 4> peakDb{}, centroid{};
+    // Each velocity's peak and centroid are read on the power mean of kHits
+    // hits (T2.23): one hit's noise moves the centroid by more than a
+    // velocity step does.
     for (size_t v = 0; v < kVels.size(); ++v) {
-        auto mono = renderMono(kClapNote, kVels[v], 0.6);
-        peakDb[v] = 20.0 * std::log10(std::max(1e-9, overallPeak(mono)));
-        centroid[v] = spectralCentroid(averageSpectrum(mono, kSampleRate));
+        const auto m = meanOverHits(kClapNote, kVels[v], 0.6);
+        peakDb[v] = m.peakPowerMeanDb;
+        centroid[v] = spectralCentroid(m.spectrum);
         INFO("vel " << kVels[v] << ": peak " << peakDb[v] << " dBFS, centroid "
              << centroid[v] << " Hz");
     }
@@ -433,12 +492,29 @@ TEST_CASE("CLAP velocity response", "[membrum][clap][acceptance]") {
         REQUIRE(centroid[v] >= centroid[v - 1]);
     }
 
-    // Burst TIMING is velocity-independent: same burst count soft and hard.
-    auto softEnv = smoothedEnvelope(renderMono(kClapNote, 0.25f, 0.6), kSampleRate);
-    auto hardEnv = smoothedEnvelope(renderMono(kClapNote, 1.0f, 0.6), kSampleRate);
+    // Burst TIMING is velocity-independent: same burst count soft and hard,
+    // counted on the power-mean envelope of kBurstHits hits (T2.23). Fix plan
+    // T8.7 (user ruling 2026-11-28, Q2 (a)): 64 hits, not kHits; the 8-hit
+    // envelopes left the hard clap's fourth burst on the 0.25 count threshold
+    // whichever 8 hits were read.
+    constexpr std::uint32_t kBurstHits = 64;
+    auto softEnv = meanEnvelopeOverHits(kClapNote, 0.25f, 0.6, kBurstHits);
+    auto hardEnv = meanEnvelopeOverHits(kClapNote, 1.0f, 0.6, kBurstHits);
     const auto softPeaks = burstPeaks(softEnv, kSampleRate, 0.045, 0.25, 0.005);
     const auto hardPeaks = burstPeaks(hardEnv, kSampleRate, 0.045, 0.25, 0.005);
     INFO("burst count soft=" << softPeaks.size() << " hard=" << hardPeaks.size());
+    // Every envelope peak down to 0.15 of the first 45 ms peak, with its time
+    // and height (the count threshold is 0.25).
+    const auto heights = [](const std::vector<float>& env) {
+        const size_t n = std::min(env.size(), static_cast<size_t>(0.045 * kSampleRate));
+        const float top = *std::max_element(env.begin(), env.begin() + static_cast<std::ptrdiff_t>(n));
+        std::string s;
+        for (size_t p : burstPeaks(env, kSampleRate, 0.045, 0.15, 0.005))
+            s += " " + std::to_string(static_cast<double>(p) / kSampleRate * 1000.0) + " ms "
+               + std::to_string(env[p] / top);
+        return s;
+    };
+    INFO("burst heights soft" << heights(softEnv) << "; hard" << heights(hardEnv));
     REQUIRE(softPeaks.size() == hardPeaks.size());
     REQUIRE(softPeaks.size() >= 3);
     REQUIRE(softPeaks.size() <= 4);

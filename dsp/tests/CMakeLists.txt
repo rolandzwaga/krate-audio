@@ -45,6 +45,7 @@ add_executable(dsp_core_tests
     unit/core/chebyshev_test.cpp
     unit/core/test_wavefold_math.cpp
     unit/core/pattern_freeze_types_test.cpp
+    unit/core/noise_color_test.cpp
     unit/core/test_euclidean_pattern.cpp
     unit/core/filter_design_test.cpp
     unit/core/filter_tables_test.cpp
@@ -315,6 +316,7 @@ add_executable(dsp_processors_tests
     unit/processors/bow_waveguide_coupling_test.cpp
     unit/processors/body_resonance_tests.cpp
     unit/processors/test_modal_bank_frequency.cpp
+    unit/processors/test_modal_bank_rate_invariance.cpp
     unit/processors/brownian_drift_test.cpp
     unit/processors/breathing_modulator_test.cpp
     unit/processors/tidal_modulator_test.cpp
@@ -326,6 +328,8 @@ add_executable(dsp_processors_tests
     unit/processors/entropy_processor_test.cpp
     # Seraphis Phase 4 (specs/seraphis-phase4-continuous-body): shared Layer 2 amendments
     unit/processors/waveguide_string_retune_test.cpp
+    # Membrum audit T4.4 (MB-209): opt-in one-pole loss filter, HF decay in seconds
+    unit/processors/waveguide_string_hf_decay_test.cpp
     unit/processors/diffusion_network_zeromod_test.cpp
     # Vorago Phase 1 (specs/vorago-phase1-events-modulation)
     unit/processors/perlin_noise_source_test.cpp

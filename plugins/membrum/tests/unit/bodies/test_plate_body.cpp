@@ -50,11 +50,19 @@ TEST_CASE("PlateBody: configureForNoteOn + processSample is allocation-free",
 // equal the free-plate Chladni value of the (m,n) pair stored at the SAME index
 // in kPlateIndices, normalized to the (2,0) fundamental:
 //     ratio = ((m + 2n)^P * (1 + kappa*n)) / ((2)^P)        P=1.7, kappa=0.11
+// P = 1.7 is a design choice inside the published 1.4-2.4 range for cymbals,
+// handbells and church bells (Chladni's law as summarised from Fletcher &
+// Rossing 1998 p. 680 and Rossing & Fletcher pp. 73-74; the audit read the
+// summary, not those pages); the earlier attribution to Rossing & Peterson
+// could not be traced (Wilbur & Rossing 1996, ASA 5pMU8, gives the per-family
+// law f = C_n (m+2n)^P_n with no numeric exponent).
 // (the old simply-supported (m^2+n^2)/2 ladder described a PINNED plate, not a
-// struck free-edged cymbal, and carried exact degenerate repeats). The two
-// arrays MUST stay in lock-step: the resonator bank reads frequency from
-// kPlateRatios[k] and strike amplitude from kPlateIndices[k] (this also feeds
-// NoiseBody). This pure-data check guards both arrays at every index.
+// struck free-edged cymbal, and carried exact degenerate repeats). The arrays
+// MUST stay in lock-step: the resonator bank reads frequency from
+// kPlateRatios[k]; Plate's strike amplitude comes from the radial shape of
+// kPlateIndices[k] (kPlateRadialShape, fix plan T4.9) and NoiseBody's from its
+// pre-T4.9 sweep over kPlateIndices[k]. This pure-data check guards both
+// arrays at every index.
 // ==============================================================================
 TEST_CASE("PlateModes: kPlateRatios == free-plate Chladni (m+2n) of kPlateIndices "
           "at every index (signal-path audit Plate ratios)",
@@ -86,13 +94,13 @@ TEST_CASE("PlateModes: kPlateRatios == free-plate Chladni (m+2n) of kPlateIndice
 
 // ==============================================================================
 // Signal-path audit §3-B (free-plate strike model): EVERY plate mode must
-// respond to the Strike Position control. The free-plate mode shape is
-//   phi(r,theta) = R_{mn}(r) * cos(m*theta)
-// and the knob sweeps BOTH the strike radius and azimuth, so no mode is parked
-// at a permanent node (the old simply-supported model nulled every even-n mode
-// at the y=0.5 line for all strike positions). This checks computePlateAmplitude
-// directly so the mapper floor cannot mask the result. Pre-fix (rectangular
-// sin(m*pi*x)*sin(n*pi*y)) several modes were constant or zero across the sweep.
+// respond to the Strike Position control. The strike weight is the free-plate
+// radial shape R_mn(rho) (fix plan T4.9, MB-204: azimuth does not select modes
+// on an axisymmetric plate) and the knob sweeps the strike radius from the
+// centre to near the edge, so no mode is parked at a permanent node (the old
+// simply-supported model nulled every even-n mode at the y=0.5 line for all
+// strike positions). This checks computePlateAmplitude directly so the mapper
+// floor cannot mask the result.
 // ==============================================================================
 TEST_CASE("PlateModes: every mode responds to Strike Position "
           "(signal-path audit free-plate strike)",
@@ -121,6 +129,115 @@ TEST_CASE("PlateModes: every mode responds to Strike Position "
     }
 }
 
+// ==============================================================================
+// Fix plan T4.9 (MB-204): the strike weight is the free circular plate's
+// radial shape R_mn evaluated at the strike radius rho = 0.05 + 0.9*strikePos,
+// not cos(m*theta)*cos(n*pi*rho). Expected behaviour from the literature:
+//   - edge strikes are rich in (m,0) modes, centre strikes are not (Rossing
+//     2001, Acoust. Sci. & Tech. 22(3) sec. 6.1: "In the n = 0 modes, the
+//     center of the cymbal vibrates very little");
+//   - the (0,1) nodal circle sits at r = 0.680 (free edge, Poisson ratio 0.3;
+//     the audit's solve of Leissa's free-edge equations, report section 5);
+//   - the (2,0) fundamental is never nulled over strikePos [0.2, 1].
+// Checked on computePlateAmplitude directly so the mapper floor cannot mask it.
+// ==============================================================================
+TEST_CASE("PlateModes: strike weight is the free-plate radial shape R_mn(rho)",
+          "[body][plate][modes][strike]")
+{
+    using Membrum::Bodies::computePlateAmplitude;
+    using Membrum::Bodies::kPlateIndices;
+    using Membrum::Bodies::kPlateMaxModeCount;
+
+    SECTION("every (m,0) mode is stronger at the edge than near the centre")
+    {
+        for (int k = 0; k < kPlateMaxModeCount; ++k)
+        {
+            if (kPlateIndices[k].n != 0)
+                continue;
+            const float edge   = std::abs(computePlateAmplitude(k, 1.0f));
+            const float centre = std::abs(computePlateAmplitude(k, 0.2f));
+            INFO("index " << k << " (m=" << kPlateIndices[k].m
+                 << ", n=0) |w(1.0)|=" << edge << " |w(0.2)|=" << centre);
+            CHECK(edge > centre);
+        }
+    }
+
+    SECTION("the (0,1) weight has its minimum on the nodal circle rho = 0.680")
+    {
+        REQUIRE(kPlateIndices[1].m == 0);
+        REQUIRE(kPlateIndices[1].n == 1);
+        float bestS = 0.0f;
+        float bestW = 1e9f;
+        for (int i = 0; i <= 200; ++i)
+        {
+            const float s = static_cast<float>(i) / 200.0f;
+            const float w = std::abs(computePlateAmplitude(1, s));
+            if (w < bestW)
+            {
+                bestW = w;
+                bestS = s;
+            }
+        }
+        const float rho = 0.05f + 0.9f * bestS;
+        INFO("(0,1) minimum at strikePos " << bestS << " -> rho " << rho
+             << " |w|=" << bestW);
+        CHECK(rho == Approx(0.680).margin(0.03));
+    }
+
+    SECTION("the (2,0) fundamental never falls to zero over strikePos [0.2, 1]")
+    {
+        REQUIRE(kPlateIndices[0].m == 2);
+        REQUIRE(kPlateIndices[0].n == 0);
+        for (int i = 0; i <= 80; ++i)
+        {
+            const float s = 0.2f + 0.8f * static_cast<float>(i) / 80.0f;
+            INFO("strikePos " << s);
+            CHECK(std::abs(computePlateAmplitude(0, s)) > 0.01f);
+        }
+    }
+}
+
+// ==============================================================================
+// Fix plan T4.9 (MB-204): the radial shape table is the free circular plate
+// solution. The (0,1) free-edge eigenvalue at Poisson ratio 0.3 is
+// lambda^2 = 9.003 (value from the audit's solve of Leissa's free-edge
+// equations, report section 5; Leissa 1969, NASA SP-160, sec. 2.1.3 itself was
+// not opened by the audit). Mode (m,n) has n nodal circles, so its sampled
+// radial shape changes sign exactly n times on rho in (0, 1).
+// ==============================================================================
+TEST_CASE("PlateModes: radial shape table holds the free-plate solution",
+          "[body][plate][modes][table]")
+{
+    using Membrum::Bodies::kPlateFlatLambdaSq;
+    using Membrum::Bodies::kPlateIndices;
+    using Membrum::Bodies::kPlateMaxModeCount;
+    using Membrum::Bodies::kPlateRadialSamples;
+    using Membrum::Bodies::kPlateRadialShape;
+
+    REQUIRE(kPlateIndices[1].m == 0);
+    REQUIRE(kPlateIndices[1].n == 1);
+    CHECK(kPlateFlatLambdaSq[1] == Approx(9.003).epsilon(0.005));
+    REQUIRE(kPlateRadialSamples == 33);
+
+    for (int k = 0; k < kPlateMaxModeCount; ++k)
+    {
+        int changes = 0;
+        float prev = 0.0f;
+        for (int i = 0; i < kPlateRadialSamples; ++i)
+        {
+            const float v = kPlateRadialShape[k][i];
+            if (v == 0.0f)
+                continue;
+            if (prev != 0.0f && ((v < 0.0f) != (prev < 0.0f)))
+                ++changes;
+            prev = v;
+        }
+        INFO("index " << k << " (m=" << kPlateIndices[k].m
+             << ", n=" << kPlateIndices[k].n << ") sign changes=" << changes);
+        CHECK(changes == kPlateIndices[k].n);
+    }
+}
+
 TEST_CASE("PlateBody: first 8 partial ratios within +/-3% (SC-002, US2-2)",
           "[membrum][body][plate][modes][BodyModes]")
 {
@@ -131,10 +248,13 @@ TEST_CASE("PlateBody: first 8 partial ratios within +/-3% (SC-002, US2-2)",
     auto params = makeDefaultParams();
     params.size   = 0.7f;   // f0 = 800 * 0.1^0.7 ≈ 159.2 Hz
     params.decay  = 0.9f;
-    params.strikePos = 0.37f;
-    // Measure the PURE Chladni ratios: neutralise the modeStretch warp
-    // (modeStretch 0.5 -> stretchNorm 0) which otherwise pushes high modes sharp.
-    params.modeStretch = 0.5f;
+    // Strike on the (0,1) nodal circle (rho 0.68, fix plan T4.9): with the
+    // free-plate radial weights a strike at 0.37 (rho 0.38) makes (0,1) at
+    // 1.11 x f0 four times stronger than the (2,0) fundamental, and the f0
+    // search window [0.7, 1.3] x f0 then finds (0,1) instead.
+    params.strikePos = 0.7f;
+    // Mode Stretch stays at its default 1.0, which leaves the plate on its
+    // pure Chladni ratios (fix plan T4.5, MB-031).
 
     std::vector<float> buf(kN, 0.0f);
     runBodyImpulse(bank, Membrum::BodyModelType::Plate, params, kSR,
@@ -371,7 +491,10 @@ TEST_CASE("PlateBody: Material sweep changes decay tilt monotonically (US4-4)",
     auto base = makeDefaultParams();
     base.size      = 0.5f;      // f0 ~ 252 Hz
     base.decay     = 0.9f;
-    base.strikePos = 0.37f;
+    // On the (0,1) nodal circle (rho 0.68, fix plan T4.9): at 0.37 (rho 0.38)
+    // the free-plate radial weights make (0,1), 28 Hz above the lowHz probe,
+    // 4.3x stronger than the (2,0) mode the probe measures.
+    base.strikePos = 0.7f;
 
     const double f0     = 800.0 * std::pow(0.1, 0.5);
     const double lowHz  = f0 * Membrum::Bodies::kPlateRatios[0];

@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include <krate/dsp/core/pattern_freeze_types.h>
+#include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/core/random.h>
 #include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/primitives/pink_noise_filter.h>
@@ -53,7 +53,7 @@ namespace Krate::DSP {
 /// - No I/O
 ///
 /// @par Dependencies
-/// Layer 0: random.h (Xorshift32), pattern_freeze_types.h (NoiseColor)
+/// Layer 0: random.h (Xorshift32), noise_color.h (NoiseColor)
 /// Layer 1: pink_noise_filter.h (PinkNoiseFilter), biquad.h (Biquad)
 ///
 /// @par Usage

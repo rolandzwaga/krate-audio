@@ -72,6 +72,20 @@ TEST_CASE("Phase 3 params: controller exposes Phase 2 count + 3",
 
     constexpr int kWireGlobals          = 1;
     constexpr int kWirePerPadParams     = 32 * 1;
+    // MB-071 adds the Coupling Amount and five macro selected-pad proxies.
+    constexpr int kMacroProxyGlobals    = 6;
+    // Fix plan T4.7: the Kettle proxy and 32 per-pad Kettle parameters.
+    constexpr int kKettleGlobals        = 1;
+    constexpr int kKettlePerPadParams   = 32 * 1;
+    // Fix plan T4.36: the Body Trim proxy and 32 per-pad Body Trim parameters.
+    constexpr int kBodyTrimGlobals      = 1;
+    constexpr int kBodyTrimPerPadParams = 32 * 1;
+    // Fix plan T4.11: the Noise Cloud proxy and 32 per-pad Noise Cloud parameters.
+    constexpr int kNoiseCloudGlobals      = 1;
+    constexpr int kNoiseCloudPerPadParams = 32 * 1;
+    // Fix plan T4.20: the Head Coupling proxy and 32 per-pad Head Coupling parameters.
+    constexpr int kHeadCouplingGlobals      = 1;
+    constexpr int kHeadCouplingPerPadParams = 32 * 1;
     CHECK(controller.getParameterCount() ==
           kPhase2ParameterCount + kPhase3NewParameters + 1 + 32 * 36
           + kPhase5NewParameters + kPhase6US4Parameters
@@ -86,7 +100,12 @@ TEST_CASE("Phase 3 params: controller exposes Phase 2 count + 3",
           + kPhase9Globals
           + kPhase10Globals + kPhase10PerPadParams
           + kM9Globals + kM9PerPadParams
-          + kWireGlobals + kWirePerPadParams);
+          + kWireGlobals + kWirePerPadParams
+          + kMacroProxyGlobals
+          + kKettleGlobals + kKettlePerPadParams
+          + kBodyTrimGlobals + kBodyTrimPerPadParams
+          + kNoiseCloudGlobals + kNoiseCloudPerPadParams
+          + kHeadCouplingGlobals + kHeadCouplingPerPadParams);
 
     REQUIRE(controller.terminate() == kResultOk);
 }

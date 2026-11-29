@@ -8,18 +8,25 @@
 // velocity. This satisfies acceptance scenario US1-2 ("softer, rounded hit").
 //
 // Velocity mapping (FR-011 mapped to ImpactExciter's [0,1] hardness range):
-//   hardness   = lerp(0.05, 0.45, velocity)   -- softer than Impulse (0.3..0.8)
-//   mass       = lerp(0.6,  0.3,  velocity)   -- heavier mass at low vel
-//                                                 → longer contact duration
-//                                                   (spec FR-011: 8 ms → 1 ms)
-//   brightness = lerp(-0.8, -0.1, velocity)   -- darker than Impulse (0.15..0.4)
+//   hardness   = lerp(0.1, 0.6, velocity)     -- softer than Impulse (0.3..0.8)
+//   brightness = lerp(-0.5, -0.2, velocity)   -- darker than Impulse (0.15..0.4)
+//   mass       = 0.3 * min(size / 0.5, 1)^3   -- body-size hint (D4), no
+//                                                velocity term
 //   position   = 0.0
 //   f0         = 0.0 (comb disabled)
 //
 // Rationale:
-//   ImpactExciter::trigger derives:
-//     - pulse duration T from mass (Hertzian scaling)
-//       → heavier mass → longer contact (matches FR-011 soft-hit duration)
+//   ImpactExciter::trigger, with ImpactContactModel::Hertz (audit T4.12,
+//   MB-225 / MB-248 / MB-250), derives:
+//     - contact time T from mass (T ~ m^0.4), stiffness (T ~ k^-0.4, k from
+//       hardness) and impact speed (T ~ u^-0.2, u = 0.1 + 0.9 v): Hertz's
+//       exponents (K. L. Johnson, Contact Mechanics, CUP 1985, ch. 11; A. He &
+//       J. S. Wettlaufer, "Hertz beyond belief", Soft Matter 10, 2014, eq. 1a).
+//       Nominal contact at size >= 0.5: about 7.9 ms (v 0.1) to 4.2 ms (v 1),
+//       inside the drumhead range (A. Wagner, KTH MSc thesis 2006, Fig. 4.7:
+//       3-7.5 ms; S. Dahl, Acoust. Sci. & Tech. 32(5), 2011: 5-8 ms at mf);
+//     - the pulse area (impulse to the low modes) proportional to velocity
+//       (impulse = m v (1 + e), Johnson 1985 ch. 11);
 //     - SVF cutoff from hardness and brightness
 //       → lower hardness + brightness → lower cutoff → lower centroid
 //   The ImpactExciter class does not expose a raw mallet alpha exponent;
@@ -40,13 +47,31 @@ struct MalletExciter
 {
     Krate::DSP::ImpactExciter core_;
 
+    /// Effective hardness of a full-velocity hit, written as trigger() and
+    /// ImpactExciter form it: lerp(0.1, 0.6, 1) plus FR-018's 0.1 x velocity
+    /// (T4.38).
+    static constexpr float kFullVelocityHardness = (0.1f + (0.6f - 0.1f) * 1.0f) + 1.0f * 0.1f;
+
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
         core_.prepare(sampleRate, voiceId);
+        core_.setContactModel(Krate::DSP::ImpactContactModel::Hertz);
+        // Fix plan T4.38 (Q1): the contact noise is a fixed fraction of the
+        // pulse, FR-011's level at this exciter's full-velocity effective
+        // hardness, so a full-velocity hit keeps it.
+        core_.setContactNoiseHardness(kFullVelocityHardness);
         core_.reset();
     }
 
     void reset() noexcept { core_.reset(); }
+
+    /// Re-arm to the post-prepare state when ExciterBank selects this type
+    /// again (audio thread); see ImpulseExciter::restart. The body-size hint
+    /// is a host parameter and is kept.
+    void restart(std::uint32_t voiceId) noexcept
+    {
+        core_.restart(voiceId);
+    }
 
     /// D4 (06-orchestralKit-fix-plan.md): body-size contact hint. The fixed
     /// mass 0.3 gives a ~9.5 ms base Hertzian contact -- right for drums,
@@ -64,6 +89,22 @@ struct MalletExciter
     void setBodySizeHint(float sizeNorm) noexcept
     {
         bodySizeHint_ = std::clamp(sizeNorm, 0.0f, 1.0f);
+    }
+
+    /// MB-249: the struck body's relative stiffness at the strike point
+    /// (DrumVoice::contactStiffnessFor); shortens the contact as k^-0.4 on
+    /// top of the D4 mass term above (Hertz: T ~ (m / k)^(2/5)).
+    void setContactStiffness(float kRel) noexcept
+    {
+        core_.setContactStiffness(kRel);
+    }
+
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// re-seeds the ImpactExciter RNG from it. Without one the RNG runs on.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 0x1A7Cu;
+        hasHitSeed_ = true;
     }
 
     void trigger(float velocity) noexcept
@@ -87,7 +128,17 @@ struct MalletExciter
         // 0.5-2 ms small-metal class.
         const float t    = std::min(bodySizeHint_ / 0.5f, 1.0f);
         const float mass = 0.3f * t * t * t;
+        if (hasHitSeed_)
+            core_.reseed(hitSeed_);
         core_.trigger(velocity, hardness, mass, brightness, 0.0f, 0.0f);
+    }
+
+    /// T4.13 (MB-229): the level a strike at `velocity` delivers, relative to
+    /// a full-velocity strike: the Hertz pulse area, proportional to velocity
+    /// (see the header). DrumVoice scales the parallel noise layer by it.
+    [[nodiscard]] static float strikeLevel(float velocity) noexcept
+    {
+        return velocity;
     }
 
     void release() noexcept
@@ -107,6 +158,8 @@ struct MalletExciter
 
 private:
     float bodySizeHint_ = 1.0f;  // D4: neutral -> legacy fixed mass 0.3
+    std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 0x1A7C
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

@@ -59,6 +59,13 @@ double renderHitEnergy(float morphEnabled, float morphStart, float morphEnd)
     pool.setPadConfigField(0, kPadMorphEnd,      morphEnd);
     pool.setPadConfigField(0, kPadMorphDuration, 0.095477f);  // ~200 ms
 
+    // Pin Air Loading to 0 (pure Bessel ratios) so the measurement isolates
+    // the material morph, as the Phase 8C cases isolate air loading. At the
+    // PadConfig default 0.6 the Fletcher & Rossing mode table (fix plan T4.6)
+    // moves the overtones, and because every strike is peak-normalised the
+    // energy difference is non-monotonic in airLoading (2.98 % at 0.6).
+    pool.setPadConfigField(0, kPadAirLoading, 0.0f);
+
     // Zero the always-on click + noise layers so the body output dominates
     // the energy measurement (they would otherwise mask the body's modal
     // amplitude with material-independent click/noise energy).

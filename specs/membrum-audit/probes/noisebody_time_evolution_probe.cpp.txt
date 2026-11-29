@@ -1,0 +1,128 @@
+// ==============================================================================
+// noisebody_time_evolution_probe.cpp -- MB-215 verification case (fix plan
+// T4.11 step 1 (c)), saved for T4.24's verification-then-ruling (NoiseBody
+// time evolution); not a committed test (user ruling 2026-11-25 on T4.11).
+//
+// Default-kit Cymbal pad (DefaultKit::applyTemplate(DrumTemplate::Cymbal),
+// after T4.11: Dense cloud, Strike Position 1.0) in a DrumVoice at 48 kHz,
+// 400 ms at velocity 1.0 and 0.25. Checks typed from Fletcher & Rossing 1998,
+// sec. 20.3 (after Rossing & Shepherd 1983): the 3-5 kHz band builds up over
+// tens of ms, the low band hands its energy upward, a harder strike is
+// brighter.
+//
+// Measured on the T4.11 code (all three red, MB-215 confirmed):
+//   3-5 kHz 32.23 dB at 5 ms, 32.10 dB at 75 ms: build-up -0.13 dB (bar >= 6)
+//   < 700 Hz 14.84 dB at 0 ms, 7.09 dB at 200 ms: drop 7.76 dB (bar >= 10)
+//   centroid (first 50 ms) 7856.9 Hz at velocity 1.0, 8155.6 Hz at 0.25:
+//   ratio 0.963 (bar > 1.2)
+// The fix the finding needs (an energy-transfer term inside the body,
+// Chaigne, Touze & Thomas 2005) reverses a documented non-goal
+// (plugins/membrum/CRASH-REDESIGN-PLAN.md) and is a new model feature: the
+// user rules on it in T4.24.
+//
+// To run: copy to plugins/membrum/tests/audit/<name>.cpp, add it to the
+// membrum_tests source list, build, run the case by name; then remove both.
+// ==============================================================================
+#include <catch2/catch_test_macros.hpp>
+
+#include "dsp/default_kit.h"
+#include "dsp/drum_voice.h"
+#include "dsp/pad_config_apply.h"
+
+#include <audio_features.h>
+
+#include <krate/dsp/primitives/fft.h>
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <vector>
+
+namespace {
+
+std::unique_ptr<Membrum::DrumVoice> cymbalVoice(double sampleRate)
+{
+    Membrum::PadConfig cfg{};
+    Membrum::DefaultKit::applyTemplate(cfg, Membrum::DrumTemplate::Cymbal);
+    auto v = std::make_unique<Membrum::DrumVoice>();
+    v->prepare(sampleRate, 0u);
+    Membrum::applyPadConfigToVoice(*v, cfg);
+    return v;
+}
+
+std::vector<float> renderVoice(Membrum::DrumVoice& v, float velocity, int numSamples)
+{
+    v.noteOn(velocity);
+    std::vector<float> out(static_cast<size_t>(numSamples), 0.0f);
+    constexpr int kBlock = 64;
+    for (int pos = 0; pos < numSamples; pos += kBlock)
+        v.processBlock(out.data() + pos, std::min(kBlock, numSamples - pos));
+    return out;
+}
+
+// Band level (dB, Hann-windowed power) of the 10 ms window starting at tSec.
+// No shared band-level helper exists (spectral_analysis.h, signal_metrics.h and
+// body_test_helpers.h have none), so this one is local.
+double bandLevelDb(const std::vector<float>& x, double sr, double tSec,
+                   double loHz, double hiHz)
+{
+    constexpr size_t kFft = 2048;
+    const auto n     = static_cast<size_t>(0.010 * sr);
+    const auto start = static_cast<size_t>(tSec * sr);
+    Krate::DSP::FFT fft;
+    fft.prepare(kFft);
+    std::vector<float> frame(kFft, 0.0f);
+    for (size_t i = 0; i < n && start + i < x.size(); ++i)
+    {
+        const double w = 0.5 * (1.0 - std::cos(2.0 * 3.14159265358979 *
+                                               static_cast<double>(i) /
+                                               static_cast<double>(n - 1)));
+        frame[i] = static_cast<float>(x[start + i] * w);
+    }
+    std::vector<Krate::DSP::Complex> spec(kFft / 2 + 1);
+    fft.forward(frame.data(), spec.data());
+    const double binHz = sr / static_cast<double>(kFft);
+    double e = 0.0;
+    for (size_t k = 1; k < spec.size(); ++k)
+    {
+        const double f = static_cast<double>(k) * binHz;
+        if (f >= loHz && f < hiHz)
+        {
+            const double m = spec[k].magnitude();
+            e += m * m;
+        }
+    }
+    return 10.0 * std::log10(std::max(e, 1.0e-30));
+}
+
+} // namespace
+
+TEST_CASE("NoiseBody crash: 3-5 kHz builds up and the low band hands energy upward (F&R 20.3)",
+          "[body][noise_body][crash]")
+{
+    constexpr double kSR = 48000.0;
+    constexpr int    kN  = static_cast<int>(0.400 * kSR);
+
+    auto hardVoice = cymbalVoice(kSR);
+    const auto hard = renderVoice(*hardVoice, 1.0f, kN);
+    auto softVoice = cymbalVoice(kSR);
+    const auto soft = renderVoice(*softVoice, 0.25f, kN);
+
+    const double mid5   = bandLevelDb(hard, kSR, 0.005, 3000.0, 5000.0);
+    const double mid75  = bandLevelDb(hard, kSR, 0.075, 3000.0, 5000.0);
+    const double low0   = bandLevelDb(hard, kSR, 0.000, 0.0, 700.0);
+    const double low200 = bandLevelDb(hard, kSR, 0.200, 0.0, 700.0);
+
+    const auto first50 = [&](const std::vector<float>& x) {
+        return std::vector<float>(x.begin(), x.begin() + static_cast<long>(0.050 * kSR));
+    };
+    const double cHard = Krate::Test::extractAudioFeatures(first50(hard), kSR).centroidHz;
+    const double cSoft = Krate::Test::extractAudioFeatures(first50(soft), kSR).centroidHz;
+
+    INFO("3-5 kHz: " << mid5 << " dB at 5 ms, " << mid75 << " dB at 75 ms; "
+         << "<700 Hz: " << low0 << " dB at 0 ms, " << low200 << " dB at 200 ms; "
+         << "centroid(50 ms) vel 1.0 " << cHard << " Hz, vel 0.25 " << cSoft << " Hz");
+    CHECK(mid75 - mid5 >= 6.0);
+    CHECK(low0 - low200 >= 10.0);
+    CHECK(cHard / std::max(cSoft, 1.0) > 1.2);
+}

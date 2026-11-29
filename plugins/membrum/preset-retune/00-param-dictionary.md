@@ -62,8 +62,8 @@ All values are NORMALIZED [0,1] on-wire/preset representation unless stated. Per
 | 53 | Mode Scatter | [0,15%] freq dither | 0.0 | modal only |
 | 54 | Coupling Strength | feedforward head->shell drive | 0.0 | modal + Secondary on |
 | 55 | Secondary Enabled | bool >=0.5 | 0.0 | (needs strength>0) |
-| 56 | Secondary Size | shell f0 = head*(1-norm*0.75) | 0.5 | secondary on |
-| 57 | Secondary Material | shell b1/b3 | 0.4 | secondary on |
+| 56 | Secondary Size | shell beam mode 1 = head*2.268*2^(1-2*norm) (2.27x at 0.5) | 0.5 | secondary on |
+| 57 | Secondary Material | shell b1/b3, both fall as norm rises (like Material) | 0.4 | secondary on |
 | 58 | Tension Mod | energy pitch glide (max +3 st) | 0.0 | MEMBRANE only |
 | 59 | Pad Enabled | bool >=0.5; OFF early-returns noteOn | 1.0 | all |
 | 60 | PitchEnv Knee | bool >=0.5 (3-point env) | 0.0 | all (Time>0) |

@@ -29,7 +29,7 @@ TEST_CASE("BOBYQA: never increases loss vs initial point") {
     ctx.target = std::span<const float>(target.data(), target.size());
     ctx.sampleRate = sr;
     ctx.initial = start;
-    ctx.optimisable = { 2, 3, 4 };  // material, size, decay
+    ctx.optimisable = { Membrum::kPadMaterial, Membrum::kPadSize, Membrum::kPadDecay };
     ctx.maxEvals = 30;
 
     const auto r = MembrumFit::refineBOBYQA(ctx, voice);
@@ -101,8 +101,13 @@ TEST_CASE("BOBYQA: 14D Phase-8 refinement never increases loss") {
     ctx.sampleRate = sr;
     ctx.initial = start;
     // 6 original + 8 Phase 8 continuous = 14D.
-    ctx.optimisable = { 2, 3, 4, 8, 9, 15,
-                        50, 51, 52, 53, 54, 56, 57, 58 };
+    ctx.optimisable = { Membrum::kPadMaterial, Membrum::kPadSize, Membrum::kPadDecay,
+                        Membrum::kPadTSFilterCutoff, Membrum::kPadTSFilterResonance,
+                        Membrum::kPadTSPitchEnvTime,
+                        Membrum::kPadBodyDampingB1, Membrum::kPadBodyDampingB3,
+                        Membrum::kPadAirLoading, Membrum::kPadModeScatter,
+                        Membrum::kPadCouplingStrength, Membrum::kPadSecondarySize,
+                        Membrum::kPadSecondaryMaterial, Membrum::kPadTensionModAmt };
     ctx.maxEvals = 150;  // (n+2)(n+1)/2 = 120 initial + a little room.
 
     const auto r = MembrumFit::refineBOBYQA(ctx, voice);

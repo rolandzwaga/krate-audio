@@ -58,15 +58,15 @@ digraph MembrumSignalFlow {
         fontcolor="#2A6030";
         penwidth=2;
 
-        param_changes [label="processParameterChanges\nDenormalise &amp; dispatch\nGlobal proxies fan out\nto all 32 pads", shape=box, fillcolor="#A8DCA8"];
+        param_changes [label="processParameterChanges\nDenormalise &amp; dispatch\nSelected-pad proxies are UI-only:\nthe controller writes the selected\npad's own per-pad IDs", shape=box, fillcolor="#A8DCA8"];
 
-        macro_mapper [label="MacroMapper\n5 macros per pad:\nTightness, Brightness,\nBody Size, Punch, Complexity\n\nIncremental delta application:\n(linDelta(new) - linDelta(old))\nonto cfg.field directly\n(neutral macros = no-op)", shape=box, fillcolor="#A8DCA8"];
+        macro_mapper [label="MacroMapper\n5 macros per pad:\nTightness, Brightness,\nBody Size, Punch, Complexity\n\nOffsets on stored base values:\neffective = clamp01(base + deltas)\nat note-on; stored fields never\nchange (neutral macros = no-op)", shape=box, fillcolor="#A8DCA8"];
 
         pad_configs [label="32 PadConfig snapshots\n+ enabled flag (Phase 8F)\n+ chokeGroup (0-8)\n+ outputBus (0-15)\n+ couplingAmount (0-1)", shape=box, fillcolor="#A8DCA8"];
 
         param_changes -> macro_mapper [style=dashed, color="#2A6030", label="macro\nchanges"];
         param_changes -> pad_configs [style=dashed, color="#2A6030", label="direct\nparam writes"];
-        macro_mapper -> pad_configs [style=dashed, color="#2A6030", label="incremental\ndelta"];
+        macro_mapper -> pad_configs [style=dashed, color="#2A6030", label="macro\noffsets"];
     }
 
     host_params -> param_changes [style=dashed, label="atomic\nreads"];
@@ -120,12 +120,13 @@ digraph MembrumSignalFlow {
 
             exciter_switch [label="Exciter Type\nTagged-union dispatch\n(no virtual calls,\nno per-sample branching)", shape=diamond, fillcolor="#E8D080"];
 
-            ex_impulse [label="Impulse\nVelocity-scaled\nsingle-sample impulse", shape=box, fillcolor="#E8D080"];
-            ex_mallet [label="Mallet\nRaised-cosine contact\nVelocity = contact time", shape=box, fillcolor="#E8D080"];
+            ex_impulse [label="Impulse\nHertz-contact pulse\n3.8 ms (v 1) - 7 ms (v 0.1)", shape=box, fillcolor="#E8D080"];
+            ex_mallet [label="Mallet\nSofter Hertz-contact pulse\nContact = mallet mass + size", shape=box, fillcolor="#E8D080"];
             ex_noise [label="Noise Burst\nFiltered-noise burst\nDuration parameter", shape=box, fillcolor="#E8D080"];
             ex_friction [label="Friction\nBowed/scraped exciter\nPressure parameter", shape=box, fillcolor="#E8D080"];
             ex_fm [label="FM Impulse\n2-op FM impulse\nCarrier:mod ratio", shape=box, fillcolor="#E8D080"];
             ex_feedback [label="Feedback\nSelf-exciting loop\nEnergy limiter", shape=box, fillcolor="#E8D080"];
+            ex_clap [label="Clap\n4 noise bursts (0 / 10 / 21 / 33 ms)\n2.2 kHz lowpass, velocity crack", shape=box, fillcolor="#E8D080"];
 
             exciter_switch -> ex_impulse [style=dashed];
             exciter_switch -> ex_mallet [style=dashed];
@@ -133,6 +134,7 @@ digraph MembrumSignalFlow {
             exciter_switch -> ex_friction [style=dashed];
             exciter_switch -> ex_fm [style=dashed];
             exciter_switch -> ex_feedback [style=dashed];
+            exciter_switch -> ex_clap [style=dashed];
         }
 
         // -------- Body (modal resonator) --------
@@ -146,10 +148,10 @@ digraph MembrumSignalFlow {
 
             membrane [label="Membrane\n48 Bessel modes\n(circular drum head)", shape=box, fillcolor="#DBC878"];
             plate [label="Plate\n48 plate-mode ratios", shape=box, fillcolor="#DBC878"];
-            shell [label="Shell\n32 cylindrical modes", shape=box, fillcolor="#DBC878"];
-            string [label="String\nWaveguide model\n(stiffness + pick pos)", shape=box, fillcolor="#DBC878"];
-            bell [label="Bell\n16 Chladni modes\nMetallic damping (b3=0)", shape=box, fillcolor="#DBC878"];
-            noise_body [label="Noise Body\n40 modes + broadband\n(cymbal hash)", shape=box, fillcolor="#DBC878"];
+            shell [label="Shell\n32 free-free bar partials", shape=box, fillcolor="#DBC878"];
+            string [label="String\nWaveguide model\n(strike pos = pick pos)", shape=box, fillcolor="#DBC878"];
+            bell [label="Bell\n16 Hibberts bell partials\nDamping follows Material", shape=box, fillcolor="#DBC878"];
+            noise_body [label="Noise Body\n64 modes + broadband\n(cymbal hash)", shape=box, fillcolor="#DBC878"];
 
             body_switch -> membrane [style=dashed];
             body_switch -> plate [style=dashed];
@@ -168,11 +170,11 @@ digraph MembrumSignalFlow {
 
             damping [label="Per-mode Damping (8A)\nR_k = b1 + b3 &middot; f^2\nChaigne-Askenfelt 1993\nMetallic ring &harr; woody thump", shape=box, fillcolor="#E8C868"];
 
-            air_load [label="Air Loading + Scatter (8C)\nRossing-tabulated low-mode\nfrequency depression\n+ sinusoidal mode dither", shape=box, fillcolor="#E8C868"];
+            air_load [label="Air Loading + Scatter (8C)\nFletcher &amp; Rossing air-loaded\nlow-mode frequencies\n+ sinusoidal mode dither", shape=box, fillcolor="#E8C868"];
 
-            secondary [label="Secondary Modal Bank (8D)\n24 shell modes\nBidirectional energy exchange\nwith primary at block rate\nStability-clamped &lt; 0.25", shape=box, fillcolor="#E8C868"];
+            secondary [label="Secondary Modal Bank (8D)\n24 free-free bar partials\nFeedforward: driven by the body,\nmixed in additively (no return path)\nCoupling strength 0 - 1", shape=box, fillcolor="#E8C868"];
 
-            tension [label="Tension Modulation (8E)\n20 ms energy follower\ndrives block-rate\nfrequency scale\nDepth scaled by velocity^2", shape=box, fillcolor="#E8C868"];
+            tension [label="Tension Modulation (8E)\nModal energy read on the\ncontrol grid sets the\nfrequency scale\nAmount x kTensionRatio x energy", shape=box, fillcolor="#E8C868"];
         }
 
         // -------- Parallel layers (Phase 7) --------
@@ -186,6 +188,9 @@ digraph MembrumSignalFlow {
 
             click_layer [label="Click Layer\n2-5 ms raised-cosine\nfiltered-noise burst\nMix, contact ms, brightness", shape=box, fillcolor="#C49EE0"];
         }
+
+        // -------- Sum of body + layers (before the chain below) --------
+        voice_sum [label="Sum\nbody (+ shell) + Noise Layer\n+ Click Layer (full amplitude)", shape=box, fillcolor="#6AABEA"];
 
         // -------- Unnatural Zone --------
         subgraph cluster_unnatural {
@@ -210,39 +215,39 @@ digraph MembrumSignalFlow {
 
             pitch_env [label="Pitch Envelope\nAbsolute Hz start/end/time\nExp/lin curve\n808-style transient sweep", shape=box, fillcolor="#7BAFD4"];
 
-            drive [label="Drive\nAlias-safe waveshaper", shape=box, fillcolor="#7BAFD4"];
+            drive [label="Drive\nx / sqrt(x^2 + 1) waveshaper\n(2x oversampled below 88.2 kHz)", shape=box, fillcolor="#7BAFD4"];
             wavefolder [label="Wavefolder", shape=box, fillcolor="#7BAFD4"];
-            dc_block [label="DC Blocker", shape=box, fillcolor="#7BAFD4"];
             svf [label="SVF Filter\nLP / HP / BP\n+ 4-stage envelope", shape=box, fillcolor="#7BAFD4"];
 
             drive -> wavefolder [penwidth=2, color="#2A5080"];
-            wavefolder -> dc_block [penwidth=2, color="#2A5080"];
-            dc_block -> svf [penwidth=2, color="#2A5080"];
+            wavefolder -> svf [penwidth=2, color="#2A5080"];
         }
 
         // -------- Amp envelope --------
         amp_env [label="Amp Envelope\nADSR with hold-during-gate\nDecoupled from voice lifetime\nso retrigger doesn't cut tail", shape=box, fillcolor="#6AABEA"];
 
         // -------- Internal voice wiring --------
-        exciter_switch -> body_switch [penwidth=2, color="#8B6914", label="excitation\n+ body feedback"];
+        exciter_switch -> body_switch [penwidth=2, color="#8B6914", label="excitation"];
         body_switch -> damping [penwidth=2, color="#8B6914", style=dashed, label="per-mode\nR_k modifier"];
         body_switch -> air_load [penwidth=2, color="#8B6914", style=dashed, label="freq\nmodifier"];
-        body_switch -> secondary [penwidth=2, color="#8B6914", label="primary\noutput"];
-        secondary -> body_switch [style=dashed, color="#8B6914", label="shell\nfeedback"];
-        body_switch -> tension [style=dashed, color="#8B6914", label="energy\nfollower"];
+        body_switch -> secondary [penwidth=2, color="#8B6914", label="body\noutput\n(feedforward)"];
+        secondary -> voice_sum [penwidth=2, color="#8B6914", label="additive\nmix"];
+        body_switch -> tension [style=dashed, color="#8B6914", label="modal\nenergy"];
         tension -> body_switch [style=dashed, color="#8B6914", label="freq\nscale"];
 
-        body_switch -> mode_inject [penwidth=2, color="#2A5080", label="modal\noutput"];
+        body_switch -> voice_sum [penwidth=2, color="#2A5080", label="modal\noutput"];
+        voice_sum -> mode_inject [penwidth=2, color="#2A5080"];
         mode_inject -> nl_coupling [penwidth=2, color="#2A5080"];
         nl_coupling -> drive [penwidth=2, color="#2A5080"];
 
-        pitch_env -> body_switch [style=dashed, color="#888888", label="per-sample\nfundamental"];
+        pitch_env -> body_switch [style=dashed, color="#888888", label="fundamental\n(control grid)"];
         morph -> body_switch [style=dashed, color="#888888", label="material\nmix"];
         mode_stretch -> body_switch [style=dashed, color="#888888"];
         decay_skew -> body_switch [style=dashed, color="#888888"];
 
-        noise_layer -> svf [penwidth=2, color="#6B3B9F", style=dashed, label="parallel\nadd"];
-        click_layer -> svf [penwidth=2, color="#6B3B9F", style=dashed, label="parallel\nadd"];
+        noise_layer -> voice_sum [penwidth=2, color="#6B3B9F", style=dashed, label="parallel\nadd"];
+        click_layer -> voice_sum [penwidth=2, color="#6B3B9F", style=dashed, label="parallel\nadd"];
+        click_layer -> exciter_switch [style=dashed, color="#6B3B9F", label="also into the\nexcitation\n(half amplitude)"];
 
         svf -> amp_env [penwidth=2, color="#2A5080"];
     }
@@ -261,17 +266,20 @@ digraph MembrumSignalFlow {
         color="#666666";
         bgcolor="#F0F0F0";
 
-        bus_select [label="outputBus selector\n(per pad, 0-15)\nbus 0 = main stereo\nbus 1-15 = aux", shape=diamond, fillcolor="#AAAAAA"];
+        pad_pan [label="Pad Pan\nequal-power,\nlatched at note-on", shape=box, fillcolor="#AAAAAA"];
 
-        main_accum [label="Main Bus Accumulator\nsum into outL / outR", shape=box, fillcolor="#888888", fontcolor="white"];
+        bus_select [label="outputBus selector\n(per pad, 0-15)\nbus 0 = main stereo only\nbus 1-15 = main + send", shape=diamond, fillcolor="#AAAAAA"];
+
+        main_accum [label="Main Bus Accumulator\nsum into outL / outR\n(every voice, always)", shape=box, fillcolor="#888888", fontcolor="white"];
 
         aux_accum [label="Aux Bus Accumulators\nauxL[1..15] / auxR[1..15]\n(active &amp; non-empty buses\nonly)", shape=box, fillcolor="#888888", fontcolor="white"];
 
-        bus_select -> main_accum [penwidth=2, label="bus = 0"];
-        bus_select -> aux_accum [penwidth=2, label="bus &gt; 0"];
+        pad_pan -> main_accum [penwidth=2, label="every voice"];
+        pad_pan -> bus_select [penwidth=2];
+        bus_select -> aux_accum [penwidth=2, label="bus &gt; 0 and active:\nsend (additional copy)"];
     }
 
-    amp_env -> bus_select [penwidth=2, color="#2A5080", label="voice\nsample"];
+    amp_env -> pad_pan [penwidth=2, color="#2A5080", label="voice\nsample"];
 
     // =========================================================================
     // SYMPATHETIC RESONANCE / COUPLING
@@ -285,19 +293,22 @@ digraph MembrumSignalFlow {
         fontcolor="#A02050";
         penwidth=2;
 
-        coupling_matrix [label="CouplingMatrix\nGlobal coupling amount\n+ Snare Buzz (kicks-&gt;snare)\n+ Tom Resonance (toms-&gt;toms)\n+ per-pad couplingAmount\n-&gt; effectiveGain[src][dst]", shape=box, fillcolor="#E88AAA"];
+        coupling_matrix [label="CouplingMatrix\nGlobal coupling amount\n+ Snare Buzz (kick-&gt;snare)\n+ Tom Resonance (toms-&gt;toms)\n+ per-pad couplingAmount\n(scales sender and receiver)", shape=box, fillcolor="#E88AAA"];
+
+        symp_engine [label="Coupling receivers\nPre-pan pad outputs -&gt; matrix\n-&gt; unstruck pads' resonators", shape=box, fillcolor="#E88AAA"];
 
         coupling_delay [label="Coupling Delay\n0.5 - 2.0 ms\n(propagation delay)", shape=box, fillcolor="#E88AAA"];
 
-        symp_engine [label="SympatheticResonance\nMono sum -&gt; matrix\n-&gt; per-pad excitation\n-&gt; energy limiter\n(caps below -20 dBFS)", shape=box, fillcolor="#E88AAA"];
+        coupling_limiter [label="Energy limiter\n(caps below -20 dBFS)", shape=box, fillcolor="#E88AAA"];
 
-        coupling_matrix -> symp_engine [style=dashed, color="#A02050", label="effectiveGain"];
-        coupling_delay -> symp_engine [penwidth=2, color="#A02050"];
+        coupling_matrix -> symp_engine [style=dashed, color="#A02050", label="drive per\nsender / receiver"];
+        symp_engine -> coupling_delay [penwidth=2, color="#A02050"];
+        coupling_delay -> coupling_limiter [penwidth=2, color="#A02050"];
     }
 
     pad_configs -> coupling_matrix [style=dashed, color="#2A6030", label="couplingAmount\nper pad"];
-    main_accum -> coupling_delay [penwidth=2, color="#A02050", label="mono sum\nof voices"];
-    symp_engine -> main_accum [penwidth=2, color="#A02050", label="add back\nto L/R", constraint=false];
+    amp_env -> symp_engine [penwidth=2, color="#A02050", label="pre-pan\npad outputs"];
+    coupling_limiter -> main_accum [penwidth=2, color="#A02050", label="added to\nmain L/R", constraint=false];
 
     // =========================================================================
     // OUTPUT CHAIN
@@ -311,18 +322,24 @@ digraph MembrumSignalFlow {
         fontcolor="#444444";
         penwidth=2;
 
-        master_gain [label="Master Output Gain\n[-24 .. +12] dB\nMain bus only\n(aux buses pre-master)", shape=box, fillcolor="#888888", fontcolor="white"];
+        bus_limiter [label="Main-Bus True-Peak Limiter\n-1 dBTP, 1 ms look-ahead\n(reported to the host as latency)", shape=box, fillcolor="#888888", fontcolor="white"];
 
-        meters [label="Meters Block\nPeak / RMS publisher\n(lock-free DataExchange\nfor UI)", shape=box, fillcolor="#AAAAAA", fontcolor="white"];
+        aux_delay [label="Aux Delay\n1 ms (the limiter's look-ahead)\nkeeps every bus sample-aligned", shape=box, fillcolor="#888888", fontcolor="white"];
+
+        master_gain [label="Master Output Gain\n[-24 .. +12] dB\nMain bus only, after the limiter\n(aux buses pre-master)", shape=box, fillcolor="#888888", fontcolor="white"];
+
+        meters [label="Meters Block\nPeak publisher\n(plus active voices, CPU, pad glow;\nlock-free DataExchange for UI)", shape=box, fillcolor="#AAAAAA", fontcolor="white"];
 
         output_main [label="Audio Output\nMain Stereo L / R", shape=invhouse, fillcolor="#CCDDEE"];
         output_aux [label="Audio Output\nAux Buses 1-15\n(stereo pairs)", shape=invhouse, fillcolor="#CCDDEE"];
     }
 
-    main_accum -> master_gain [penwidth=2, color="#2A5080"];
+    main_accum -> bus_limiter [penwidth=2, color="#2A5080", label="voices + coupling\nreturn"];
+    bus_limiter -> master_gain [penwidth=2, color="#2A5080"];
     master_gain -> meters [penwidth=2, color="#2A5080"];
     meters -> output_main [penwidth=2, color="#2A5080"];
-    aux_accum -> output_aux [penwidth=2, color="#2A5080", label="pre-master\n(no master\ngain applied)"];
+    aux_accum -> aux_delay [penwidth=2, color="#2A5080", label="post-pan, pre-coupling,\npre-limiter, pre-master"];
+    aux_delay -> output_aux [penwidth=2, color="#2A5080"];
 
     // =========================================================================
     // UI DATA PIPELINE
@@ -335,7 +352,7 @@ digraph MembrumSignalFlow {
 
         glow_publisher [label="PadGlowPublisher\nPer-pad voice activity\n+ level + category color\n(drives 4x8 grid glow)", shape=box, fillcolor="#DDDDDD"];
 
-        meter_publisher [label="MetersBlock DataExchange\nPeak / RMS,\nUI-side per-block data\npiggybacked here", shape=box, fillcolor="#DDDDDD"];
+        meter_publisher [label="MetersBlock DataExchange\nPeak,\nUI-side per-block data\npiggybacked here", shape=box, fillcolor="#DDDDDD"];
     }
 
     amp_env -> glow_publisher [style=dashed, color="#888888", label="per-voice\nlevel"];
@@ -354,16 +371,17 @@ digraph MembrumSignalFlow {
         rates [label=<
             <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="4">
             <TR><TD ALIGN="LEFT"><B>Parameters:</B></TD><TD ALIGN="LEFT">Per-block (atomic reads, dispatched via processParameterChanges)</TD></TR>
-            <TR><TD ALIGN="LEFT"><B>MacroMapper:</B></TD><TD ALIGN="LEFT">Per-block on macro change (incremental delta into PadConfig)</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>MacroMapper:</B></TD><TD ALIGN="LEFT">At note-on (offsets on the stored PadConfig; stored fields never change)</TD></TR>
             <TR><TD ALIGN="LEFT"><B>Voice allocation:</B></TD><TD ALIGN="LEFT">Per-event (note-on / note-off) on the audio thread</TD></TR>
             <TR><TD ALIGN="LEFT"><B>Per-mode damping:</B></TD><TD ALIGN="LEFT">Per-mode (R_k applied at body update; recomputed on b1/b3 change)</TD></TR>
             <TR><TD ALIGN="LEFT"><B>Air loading:</B></TD><TD ALIGN="LEFT">Per-block (frequency table lookup applied on body update)</TD></TR>
-            <TR><TD ALIGN="LEFT"><B>Head/shell coupling:</B></TD><TD ALIGN="LEFT">Per-block energy exchange between primary and secondary banks</TD></TR>
-            <TR><TD ALIGN="LEFT"><B>Tension modulation:</B></TD><TD ALIGN="LEFT">Per-sample energy follower; per-block frequency scale</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>Head/shell coupling:</B></TD><TD ALIGN="LEFT">Feedforward: the body's output drives the secondary bank, mixed in additively</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>Tension modulation:</B></TD><TD ALIGN="LEFT">Control grid (32 samples at 48 kHz): modal energy -&gt; frequency scale</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>Control grid:</B></TD><TD ALIGN="LEFT">Pitch envelope, tension, Material Morph and the wire follower refresh every 32 samples at 48 kHz (voice time, independent of the host block)</TD></TR>
             <TR><TD ALIGN="LEFT"><B>Modal synthesis:</B></TD><TD ALIGN="LEFT">Per-sample (Gordon-Smith resonator bank, all modes in parallel)</TD></TR>
-            <TR><TD ALIGN="LEFT"><B>Tone Shaper:</B></TD><TD ALIGN="LEFT">Per-sample (drive -&gt; wavefolder -&gt; DC -&gt; SVF + envelope)</TD></TR>
-            <TR><TD ALIGN="LEFT"><B>Coupling:</B></TD><TD ALIGN="LEFT">Per-block global (mono sum -&gt; delay -&gt; matrix -&gt; limiter -&gt; mix back)</TD></TR>
-            <TR><TD ALIGN="LEFT"><B>Master gain:</B></TD><TD ALIGN="LEFT">Per-block (atomic) on main bus only</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>Tone Shaper:</B></TD><TD ALIGN="LEFT">Per-sample (drive -&gt; wavefolder -&gt; SVF + envelope; 2x oversampled below 88.2 kHz)</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>Coupling:</B></TD><TD ALIGN="LEFT">Global (pre-pan pad outputs -&gt; matrix -&gt; receivers -&gt; delay -&gt; limiter -&gt; mix back)</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>Master gain:</B></TD><TD ALIGN="LEFT">Per-block (atomic) on main bus only, after the -1 dBTP limiter</TD></TR>
             <TR><TD ALIGN="LEFT"><B>UI publishers:</B></TD><TD ALIGN="LEFT">Lock-free SPSC (audio thread writer, UI thread reader)</TD></TR>
             <TR><TD ALIGN="LEFT"><B>Voice modes:</B></TD><TD ALIGN="LEFT">4-16 polyphony; 3 stealing policies (Oldest / Quietest / Priority)</TD></TR>
             <TR><TD ALIGN="LEFT"><B>Choke groups:</B></TD><TD ALIGN="LEFT">8 groups (+ group 0 = none); 5 ms exp fast-release on group conflict</TD></TR>

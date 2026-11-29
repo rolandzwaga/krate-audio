@@ -4,26 +4,37 @@
 // Membrum state codec -- ONE on-wire format for kit/state save & load.
 //
 // This header is the single source of truth for the Membrum plugin's
-// persisted state layout. Both Processor::getState/setState and the
-// Controller kit/pad preset providers route through the same write/read
-// helpers to eliminate the previous 4-6x duplication of the pad-sound-
-// parameter serialisation block.
+// persisted state layout. Every writer and reader goes through the helpers
+// below, and they differ only in where the snapshot comes from:
+// Processor::getState fills it from the processor's published pad configs,
+// the Controller's kit and pad preset providers from its parameter values
+// (ControllerState::buildSnapshot / buildPadSnapshotFromParams, in
+// controller_state_codec.cpp, plus the paramless mirror). The reads
+// (Processor::setState, Controller::setComponentState and the preset load
+// providers) use readKitBlob / readPadPresetBlob.
 //
-// Current version: v3 (M-9). The plugin has not shipped, so there is no
-// legacy state to support -- the codec emits and accepts a single version.
-// PadSnapshot::sound carries 57 slots (M-9 added per-pad pan at index 56).
+// Current version: 7 (kBlobVersion). PadSnapshot::sound carries 63 slots.
+// Released builds wrote 1 (v0.9.0, v0.9.1; 52 slots), 2 (v0.10.1, v0.10.2;
+// 56 slots) and 5 (v0.12.0 - v0.12.5; 59 slots); development builds wrote 6
+// (60 slots) before the strike ceiling. All four are read and mapped into the
+// current meaning. 3 and 4 were never released and are rejected.
 // ==============================================================================
 
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
 #include "dsp/pad_config.h"
+#include "dsp/sound_slots.h"
 
 #include "pluginterfaces/base/ftypes.h"
 #include "pluginterfaces/base/ibstream.h"
 
 #include <array>
 #include <cstdint>
+#include <memory>
+#include <tuple>
 #include <vector>
+
+namespace Membrum { class DrumVoice; }
 
 namespace Membrum::State {
 
@@ -32,10 +43,11 @@ namespace Membrum::State {
 // runtime Processor / Controller classes.
 // ============================================================================
 
-/// Per-pad snapshot matching the on-wire layout. 44 float64 sound params
-/// cover offsets 2-35, 42-49 and 50-51 from PadConfig (chokeGroup and
-/// outputBus at indices 28-29 are redundantly expressed as float64 -- the
-/// authoritative uint8 values below are the ones applied on load).
+/// Per-pad snapshot matching the on-wire layout. The float64 sound params
+/// (kSoundSlotCount slots, the index map below) are the PadConfig offsets
+/// they name (chokeGroup and outputBus at indices 28-29 are redundantly
+/// expressed as float64 -- the authoritative uint8 values below are the ones
+/// applied on load).
 struct PadSnapshot
 {
     ExciterType   exciterType{};
@@ -57,7 +69,12 @@ struct PadSnapshot
     // index 56       -> offset 64     (pan)                   [M-9]
     // index 57       -> noiseLayerGain (per-pad wire-buzz level) [snare-body fix]
     // index 58       -> wireCoupling (buzz-follows-body depth)   [wire-coupling]
-    std::array<double, 59> sound{};
+    // index 59       -> offset 66     (kettle)                [fix plan T4.7]
+    // index 60       -> offset 67     (bodyTrim)              [fix plan T4.36]
+    // index 61       -> offset 68     (noiseCloud)            [fix plan T4.11]
+    // index 62       -> offset 69     (headCoupling)          [fix plan T4.20]
+    // Named by dsp/sound_slots.h; one row per slot in dsp/pad_field_table.h.
+    std::array<double, kSoundSlotCount> sound{};
 
     std::uint8_t chokeGroup{0};       ///< Authoritative (uint8) on load.
     std::uint8_t outputBus{0};        ///< Authoritative (uint8) on load.
@@ -82,13 +99,20 @@ struct KitSnapshot
     double                           masterGainNorm{0.5};
 
     // Session-scoped (kit-preset only; NOT written to processor IBStream
-    // state). uiMode: 0=Acoustic, 1=Extended. Kit authors may design for a
-    // specific UI mode, so uiMode persists in the kit preset.
+    // state). uiMode: 0=Simple, 1=Advanced (the kUiModeId labels). Kit
+    // authors may design for a specific UI mode, so uiMode persists in the
+    // kit preset.
     int                              uiMode{0};
 
     // When true on write: uiMode is emitted.
     // When true on read: uiMode was present in the blob.
     bool                             hasSession{false};
+
+    // Read only (never written): the blob was saved before the strike ceiling
+    // (any version before kBlobVersion), so every pad's Body Trim still has to
+    // be migrated at the host's sample rate (fix plan T4.36; the processor
+    // does it, BodyTrimMigration). Its trim slots then hold the neutral norm.
+    bool                             savedBeforeCeiling{false};
 };
 
 /// Per-pad preset snapshot. Narrower slice than PadSnapshot -- excludes
@@ -97,16 +121,69 @@ struct PadPresetSnapshot
 {
     ExciterType   exciterType{};
     BodyModelType bodyModel{};
-    std::array<double, 59> sound{}; ///< Same layout as PadSnapshot::sound (M-9: index 56 = pan; index 57 = noiseLayerGain; index 58 = wireCoupling). Indices 28-29 (chokeGroup/outputBus float64) and index 51 (kit-level enabled flag) are written but ignored on load -- per-pad presets must not carry routing or per-pad-mute data.
+    std::array<double, kSoundSlotCount> sound{}; ///< Same layout as PadSnapshot::sound (M-9: index 56 = pan; index 57 = noiseLayerGain; index 58 = wireCoupling; index 59 = kettle; index 60 = bodyTrim; index 61 = noiseCloud; index 62 = headCoupling). Indices 28-29 (chokeGroup/outputBus float64) and index 51 (kit-level enabled flag) are written but ignored on load -- per-pad presets must not carry routing or per-pad-mute data.
+    /// Read only (never written): saved before the strike ceiling, so the
+    /// Body Trim still has to be migrated (KitSnapshot::savedBeforeCeiling).
+    bool savedBeforeCeiling{false};
 };
 
 // ============================================================================
-// On-wire version constants. Single current format -- no legacy versions are
-// accepted on read. Bumping these is a breaking change.
+// On-wire version constants. Writers write the current version; a version a
+// released build wrote is read and mapped into the current meaning, any other
+// version is rejected.
+//   1: 52-slot sound array, pad presets 51 slots (released v0.9.0, v0.9.1).
+//   2: 56-slot sound array (released v0.10.1, v0.10.2).
+//      readKitBlob and readPadPresetBlob map a version-1 or -2 pad onto the
+//      version-5 meaning (fix plan T2.8): the slots it lacks get the value
+//      that reproduces the old build (knee off, pan centre, noiseLayerGain 1,
+//      wireCoupling 0), version 1's pitch-envelope curve (Exp / Lin) and
+//      linear filter-envelope times are converted, and FM Ratio, Feedback
+//      Amount and Friction Pressure, which those builds never applied, are
+//      set to what they played (ratio 1.4, 0, 0). The version-5 migration
+//      below then applies.
+//   3, 4: never released; rejected.
+//   5: wire-coupling, 59-slot sound array (released v0.12.0 - v0.12.5). A
+//      pad's macro-target sound fields hold what the pad played: the macro
+//      deltas already baked in.
+//   6: same layout (fix plan T1.22); a pad's sound fields are BASE values and
+//      its macros are offsets on them (dsp/macro_offsets.h). readKitBlob maps
+//      a version-5 kit's fields to bases with baseFromEffective, so it keeps
+//      its macro positions and its sound. Pad presets carry no macros.
+//      Body damping b1 / b3 (kSlotBodyDampingB1 / B3, fix plan T1.23) are
+//      relative to the pad's derived law (0.5 = derived); version 5 stored
+//      them absolute (b1 = 0.2 + n * 49.8 s^-1, b3 = n * 1e-3 s, -1 = derive),
+//      so readKitBlob and readPadPresetBlob re-encode a version-5 blob's two
+//      slots against the fields the pad played.
+//      Fix plan T4.7 appended slot 59 (Kettle, the Membrane's radiation
+//      damping amount) to this unreleased layout: 60 slots. A version-1, -2
+//      or -5 blob loads it as 0, the value that plays the old damping law.
+//   7: fix plan T4.36 (MB-284) appended slot 60 (Body Trim, the dB gain on
+//      the body path after the strike ceiling of T4.25): 61 slots. Every
+//      older version was saved before the ceiling: readKitBlob and
+//      readPadPresetBlob load its trims as 0 dB and set savedBeforeCeiling.
+//      The processor then gives each such pad the trim that keeps its old
+//      body level, measured at the host's sample rate (BodyTrimMigration;
+//      user ruling 2026-11-26), and sends it to the controller.
+//      Fix plan T4.11 (MB-213) appended slot 61 (Noise Cloud, NoiseBody's
+//      mode cloud: 0 Sparse, 1 Dense) to this unreleased layout: 62 slots.
+//      No release wrote version 7 (git ls-remote: the newest tag,
+//      membrum/v0.12.5, writes 5), so the version stays; every older blob
+//      loads it as 0, Sparse, the 1500 Hz law it played.
+//      Fix plan T4.20 (MB-231) appended slot 62 (Head Coupling, the
+//      Membrane's two-mass head pairs) the same way: 63 slots. Version 7 is
+//      still unreleased (newest tag membrum/v0.12.5, 2026-11-27); every older
+//      blob loads it as 0, no head pair, the head it played.
 // ============================================================================
 
-constexpr Steinberg::int32 kBlobVersion    = 5;  // wire-coupling: 59-slot sound array (added wireCoupling)
-constexpr Steinberg::int32 kPadBlobVersion = 5;  // wire-coupling: 59-slot sound array (added wireCoupling)
+constexpr Steinberg::int32 kBlobVersion    = 7;
+constexpr Steinberg::int32 kPadBlobVersion = 7;
+
+/// Sound-slot indices of the version-7 fields (PadSnapshot::sound). Body Trim
+/// is no longer the last slot since T4.11 appended Noise Cloud (and T4.20
+/// Head Coupling), so code that writes a migrated trim names its slot.
+constexpr std::size_t kBodyTrimSoundSlot  = kSlotBodyTrim;
+constexpr std::size_t kNoiseCloudSoundSlot = kSlotNoiseCloud;
+constexpr std::size_t kHeadCouplingSoundSlot = kSlotHeadCoupling;
 
 // ============================================================================
 // Blob codec -- one format for full kit/state.
@@ -117,7 +194,8 @@ constexpr Steinberg::int32 kPadBlobVersion = 5;  // wire-coupling: 59-slot sound
 //   Per pad (32 times):
 //     [int32 exciterType]
 //     [int32 bodyModel]
-//     [57 x float64 sound (see PadSnapshot)]
+//     [63 x float64 sound (see PadSnapshot); 52 in version 1, 56 in 2, 59 in 5,
+//      60 in 6]
 //     [uint8 chokeGroup]
 //     [uint8 outputBus]
 //   [int32 selectedPadIndex]
@@ -129,8 +207,9 @@ constexpr Steinberg::int32 kPadBlobVersion = 5;  // wire-coupling: 59-slot sound
 //     [int32 uiMode]
 //
 // writeKitBlob: always succeeds for a valid stream.
-// readKitBlob:  accepts only kBlobVersion. Returns kResultFalse on any other
-//               version or on a short read.
+// readKitBlob:  accepts kBlobVersion, the released versions 1, 2 and 5 and
+//               the development version 6 (mapped as above). Returns kResultFalse on any other version
+//               or on a short read, and then leaves `kit` as it was.
 //               uiMode is OPTIONAL on read -- if the stream is exhausted
 //               after the master-gain field, kit.hasSession=false and uiMode
 //               stays at its default.
@@ -145,12 +224,18 @@ Steinberg::tresult readKitBlob(Steinberg::IBStream* stream,
 // ============================================================================
 // Per-pad preset codec.
 // Layout:
-//   [int32 version == kPadBlobVersion]
+//   [int32 version == kPadBlobVersion; 1, 2, 5 or 6 on read]
 //   [int32 exciterType]
 //   [int32 bodyModel]
-//   [57 x float64 sound]
-// Total: 468 bytes.
+//   [63 x float64 sound; 51 in version 1, 56 in 2, 59 in 5, 60 in 6]
+// Total: 516 bytes (12 + 8 x the slot count in older versions). A rejected
+// or short blob leaves `pad` as it was.
 // ============================================================================
+
+static_assert(3 * sizeof(Steinberg::int32)
+                      + std::tuple_size_v<decltype(PadPresetSnapshot::sound)> * sizeof(double)
+                  == 516,
+              "pad preset blob size stated above");
 
 Steinberg::tresult writePadPresetBlob(Steinberg::IBStream* stream,
                                       const PadPresetSnapshot& pad);
@@ -169,5 +254,52 @@ void applyPadSnapshot(const PadSnapshot& snap, PadConfig& cfg) noexcept;
 /// Applies sound-only fields; chokeGroup, outputBus, couplingAmount and
 /// macros are left untouched per FR-061.
 void applyPadPresetSnapshot(const PadPresetSnapshot& snap, PadConfig& cfg) noexcept;
+
+// ============================================================================
+// Body Trim migration of a blob saved before the strike ceiling (fix plan
+// T4.36, MB-284; user ruling 2026-11-26).
+// ============================================================================
+
+/// The configuration a loaded pad plays, which its migrated trim is measured
+/// on: a kit pad with its macro offsets applied; a pad preset carries no
+/// macros, so its fields are what it played.
+[[nodiscard]] PadConfig bodyTrimMigrationConfig(const PadSnapshot& pad) noexcept;
+[[nodiscard]] PadConfig bodyTrimMigrationConfig(const PadPresetSnapshot& pad) noexcept;
+
+/// The identity of a loaded blob's sound, so the controller matches the
+/// processor's migrated trims to the load it mirrored (FNV-1a over every
+/// pad's exciter, body and sound slots as read).
+[[nodiscard]] std::uint64_t bodyTrimMigrationKey(const KitSnapshot& kit) noexcept;
+[[nodiscard]] std::uint64_t bodyTrimMigrationKey(const PadPresetSnapshot& pad) noexcept;
+
+/// The Body Trim that gives a pad saved before the strike ceiling its old body
+/// level at `sampleRate`. The ceiling multiplies a note's per-configuration
+/// body gain by the configuration's level factor; the trim multiplies the
+/// body's output gain after it, so -20 log10(factor) dB plays the old gain.
+/// The factor is measured as VoicePool's StrikeNormTable measures a pad's
+/// gains (the same probe voice id, a fresh probe strike at velocity 1 under
+/// the same denormal mode). One probe voice serves every pad of a load.
+/// Fix plan T4.39: StrikeNormTable plays every rate with the level factor
+/// measured at DrumVoice::kLevelReferenceRate (48 kHz), so this probe runs
+/// there too and the trim is the same at every `sampleRate`.
+/// Message thread only: it allocates the probe and renders strikes.
+class BodyTrimMigration
+{
+public:
+    explicit BodyTrimMigration(double sampleRate);
+    ~BodyTrimMigration();
+    BodyTrimMigration(const BodyTrimMigration&) = delete;
+    BodyTrimMigration& operator=(const BodyTrimMigration&) = delete;
+    BodyTrimMigration(BodyTrimMigration&&) = delete;
+    BodyTrimMigration& operator=(BodyTrimMigration&&) = delete;
+
+    /// The trim norm for `played` (bodyTrimMigrationConfig). A factor of
+    /// exactly 1 (the String body, or a configuration the ceiling did not
+    /// move) is the neutral norm; the result is clamped to the trim range.
+    [[nodiscard]] double trimNormFor(const PadConfig& played) noexcept;
+
+private:
+    std::unique_ptr<DrumVoice> probe_;
+};
 
 } // namespace Membrum::State

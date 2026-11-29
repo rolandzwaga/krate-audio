@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "dsp/pad_config.h"
 
@@ -23,10 +24,9 @@
 #include "pluginterfaces/vst/ivstevents.h"
 
 #include <allocation_detector.h>
+#include <krate/dsp/core/db_utils.h>
 
 #include <cmath>
-#include <cstdint>
-#include <cstring>
 #include <vector>
 #include "vst_param_changes.h"
 
@@ -88,12 +88,7 @@ TEST_CASE("Extreme macro automation at block rate produces clean audio, zero all
     // Output buffer scaffolding
     std::vector<float> outL(static_cast<std::size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<std::size_t>(kBlockSize), 0.0f);
-    float* channels[2] = { outL.data(), outR.data() };
-
-    AudioBusBuffers outputBus{};
-    outputBus.numChannels      = 2;
-    outputBus.channelBuffers32 = channels;
-    outputBus.silenceFlags     = 0;
+    Membrum::TestRig::OutputBuses outputBus(outL.data(), outR.data(), kBlockSize);
 
     EmptyEventList events;
     MultiChangeQueue paramChanges;
@@ -102,8 +97,7 @@ TEST_CASE("Extreme macro automation at block rate produces clean audio, zero all
     data.processMode         = kRealtime;
     data.symbolicSampleSize  = kSample32;
     data.numSamples          = kBlockSize;
-    data.numOutputs          = 1;
-    data.outputs             = &outputBus;
+    outputBus.attach(data);
     data.numInputs           = 0;
     data.inputs              = nullptr;
     data.inputEvents         = &events;
@@ -121,8 +115,8 @@ TEST_CASE("Extreme macro automation at block rate produces clean audio, zero all
     };
 
     // Warm-up: run a handful of full-workload blocks (note-on, param changes,
-    // recomputeCouplingMatrix) so every lazy allocation (MacroMapper defaults
-    // cache, voice pool first-steal allocations, coupling matrix scratch) is
+    // recomputeCouplingMatrix) so every lazy allocation (voice pool
+    // first-steal allocations, coupling matrix scratch) is
     // already done before allocation tracking starts.
     Event noteOn{};
     noteOn.type = Event::kNoteOnEvent;
@@ -197,15 +191,11 @@ TEST_CASE("Extreme macro automation at block rate produces clean audio, zero all
 
         for (int i = 0; i < kBlockSize; ++i)
         {
-            // NaN / Inf check via bit manipulation -- avoids std::isnan which
-            // may be stripped under -ffast-math. Per project policy we rely
-            // on float-bit inspection; MSVC defaults are fine.
-            std::uint32_t bits = 0;
-            std::memcpy(&bits, &outL[static_cast<std::size_t>(i)], sizeof(bits));
-            const std::uint32_t exp  = (bits >> 23) & 0xFFu;
-            const std::uint32_t mant = bits & 0x7FFFFFu;
-            if (exp == 0xFFu && mant != 0u) sawNaN = true;
-            if (exp == 0xFFu && mant == 0u) sawInf = true;
+            // NaN / Inf check through detail::isNaN / isInf, which read the bits through db_utils.h's barrier:
+            // std::isnan and a local memcpy + mask are both folded under -ffast-math by newer Apple clang.
+            const float s = outL[static_cast<std::size_t>(i)];
+            if (::Krate::DSP::detail::isNaN(s)) sawNaN = true;
+            if (::Krate::DSP::detail::isInf(s)) sawInf = true;
 
             const double a = std::abs(static_cast<double>(outL[static_cast<std::size_t>(i)]));
             if (a > maxAbsSample) maxAbsSample = a;

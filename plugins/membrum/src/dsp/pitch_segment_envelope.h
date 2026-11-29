@@ -46,7 +46,15 @@ public:
     {
         phaseSamples_ = 0;
         active_       = totalSamples_ > 0;
+        depth_        = 1.0f;
     }
+
+    /// Fix plan T4.43: this note's sweep depth in [0, 1], the fraction of the
+    /// configured excursion from End the note plays: every output is
+    /// End + depth x (configured value - End), so the sweep keeps its shape
+    /// and time and settles on End. 1 (the default, reset by noteOn()) is the
+    /// configured envelope, bit-identical by a branch in process().
+    void setDepth(float depth) noexcept { depth_ = std::clamp(depth, 0.0f, 1.0f); }
 
     void noteOff() noexcept
     {
@@ -130,6 +138,8 @@ public:
         if (active_)
             ++phaseSamples_;
 
+        if (depth_ < 1.0f)
+            out = endValue_ + depth_ * (out - endValue_);
         return out;
     }
 
@@ -157,6 +167,7 @@ private:
     int   totalSamples_ = 0;
     int   phaseSamples_ = 0;
     float endValue_     = 0.0f;
+    float depth_        = 1.0f;  // T4.43: this note's sweep depth
     bool  active_       = false;
 };
 

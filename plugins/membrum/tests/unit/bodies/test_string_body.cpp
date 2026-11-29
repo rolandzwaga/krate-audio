@@ -16,6 +16,7 @@
 #include "dsp/exciter_type.h"
 
 #include <allocation_detector.h>
+#include <reverb_metrics.h>
 
 #include <algorithm>
 #include <array>
@@ -349,10 +350,21 @@ TEST_CASE("StringBody: Material sweep changes decay tilt monotonically (US4-4)",
         std::vector<float> buf(kN, 0.0f);
         runBodyImpulse(bank, Membrum::BodyModelType::String, p, kSR,
                        buf.data(), kN);
+        // Measure each partial at its own peak (within +/-2 % of k x f0),
+        // not at exactly k x f0: the in-loop DC blocker's phase lead makes
+        // the partials slightly compressed (the 5th sits about 4.7 cents
+        // below 5 x the 1st), and over this 0.4 s window the Goertzel bin
+        // has its first null 2.5 Hz away. Once the String is tuned to f0
+        // (T4.2, MB-211) the 5th partial lands near that null of the bin at
+        // exactly 5 x f0.
+        const double peakLow = findPeakFrequency(
+            buf.data() + tailStart, tailLength, kSR, lowHz * 0.98, lowHz * 1.02, 401);
+        const double peakHigh = findPeakFrequency(
+            buf.data() + tailStart, tailLength, kSR, highHz * 0.98, highHz * 1.02, 401);
         const float magLow =
-            goertzelWindowMag(buf.data(), tailStart, tailLength, kSR, lowHz);
+            goertzelWindowMag(buf.data(), tailStart, tailLength, kSR, peakLow);
         const float magHigh =
-            goertzelWindowMag(buf.data(), tailStart, tailLength, kSR, highHz);
+            goertzelWindowMag(buf.data(), tailStart, tailLength, kSR, peakHigh);
         return magHigh / std::max(magLow, 1e-9f);
     };
 
@@ -407,4 +419,236 @@ TEST_CASE("StringBody: DrumVoice with Level=0 produces silent output (US4-5)",
     INFO("String Level=0 peakAbs=" << peakAbs);
     CHECK(allFinite);
     CHECK(peakAbs == 0.0f);
+}
+
+// ==============================================================================
+// T2.11 (MB-035, MB-212): the note velocity reaches the string, and the loop
+// stays linear (its in-loop soft clip never engages on a strike).
+// ==============================================================================
+namespace {
+
+// `n` samples of an Impulse exciter struck at `velocity`.
+std::vector<float> impulseExcitation(double sr, float velocity, int n)
+{
+    Membrum::ExciterBank ex;
+    ex.prepare(sr, 0u);
+    ex.setExciterType(Membrum::ExciterType::Impulse);
+    ex.trigger(velocity);
+    std::vector<float> out(static_cast<size_t>(n));
+    for (auto& x : out)
+        x = ex.process(0.0f);
+    return out;
+}
+
+// A freshly prepared StringBody (voice id 0, so every instance writes the same
+// burst noise) at `size`, struck at `velocity` and driven by `excitation`.
+std::vector<float> renderStringBody(double sr, float size, float velocity,
+                                    const std::vector<float>& excitation)
+{
+    Krate::DSP::ModalResonatorBank unused;
+    Membrum::StringBody body;
+    body.prepare(sr, 0u);
+    auto p = makeDefaultParams();
+    p.size = size;
+    body.setNoteVelocity(velocity);
+    body.configureForNoteOn(unused, p, 0.0f);
+    std::vector<float> out(excitation.size());
+    for (size_t i = 0; i < excitation.size(); ++i)
+        out[i] = body.processSample(unused, excitation[i]);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("String body: velocity scales the string and the loop stays linear",
+          "[string_body][velocity]")
+{
+    constexpr double kSR = 48000.0;
+    constexpr int    kN  = static_cast<int>(kSR * 0.1);  // first 100 ms
+
+    float size = 1.0f;  // 80 Hz: the hottest loop (largest excitation gain)
+    SECTION("Size 1 (80 Hz)") { size = 1.0f; }
+    SECTION("Size 0.5 (253 Hz)") { size = 0.5f; }
+    SECTION("Size 0 (800 Hz)") { size = 0.0f; }
+
+    const auto exc = impulseExcitation(kSR, 1.0f, kN);
+    std::vector<float> excQuiet(exc.size());
+    for (size_t i = 0; i < exc.size(); ++i)
+        excQuiet[i] = exc[i] * 0.01f;
+
+    const auto loud  = renderStringBody(kSR, size, 1.0f, exc);
+    const auto quiet = renderStringBody(kSR, size, 0.01f, excQuiet);
+
+    double sig = 0.0;
+    double err = 0.0;
+    for (size_t i = 0; i < loud.size(); ++i)
+    {
+        const double d = static_cast<double>(loud[i]) - 100.0 * static_cast<double>(quiet[i]);
+        sig += static_cast<double>(loud[i]) * static_cast<double>(loud[i]);
+        err += d * d;
+    }
+    REQUIRE(sig > 0.0);
+    const double errDb = 10.0 * std::log10(std::max(err, 1.0e-30) / sig);
+    INFO("Size " << size << ": |v1 - 100 x v0.01| relative to v1 = " << errDb << " dB");
+    CHECK(errDb <= -40.0);
+}
+
+TEST_CASE("String body: a velocity-0.24 strike peaks at least 6 dB below velocity 1.0",
+          "[string_body][velocity]")
+{
+    constexpr double kSR = 48000.0;
+    constexpr int    kN  = static_cast<int>(kSR * 0.1);
+
+    auto peakOf = [](const std::vector<float>& x) {
+        float p = 0.0f;
+        for (float s : x)
+            p = std::max(p, std::abs(s));
+        return p;
+    };
+    const float pLoud  = peakOf(renderStringBody(kSR, 0.5f, 1.0f,
+                                                 impulseExcitation(kSR, 1.0f, kN)));
+    const float pQuiet = peakOf(renderStringBody(kSR, 0.5f, 0.24f,
+                                                 impulseExcitation(kSR, 0.24f, kN)));
+    REQUIRE(pQuiet > 0.0f);
+    const double dropDb = 20.0 * std::log10(static_cast<double>(pLoud / pQuiet));
+    INFO("peak v1 " << pLoud << ", v0.24 " << pQuiet << ", drop " << dropDb << " dB");
+    CHECK(dropDb >= 6.0);
+}
+
+// ==============================================================================
+// T4.2 (MB-208): the String loop is read through an allpass, so Material 1
+// (flat loop gain) keeps its upper harmonics whatever fraction of a sample
+// the loop length has. With the linear read the 10th harmonic of an f0 near
+// 800 Hz rang 0.108-0.161 s at every non-integer loop length against 4 s.
+// ==============================================================================
+TEST_CASE("StringBody: Material 1 keeps its upper harmonics at every Size near 800 Hz",
+          "[string_body]")
+{
+    constexpr double kSR  = 48000.0;
+    constexpr int    kN   = static_cast<int>(kSR * 6.0);
+    constexpr int    kHop = 480;  // 10 ms
+
+    const std::array<double, 8> f0s{790.0, 795.0, 800.0, 805.0,
+                                    810.0, 815.0, 820.0, 826.0};
+    for (const double f0 : f0s)
+    {
+        Membrum::BodyBank bank;
+        auto p = makeDefaultParams();
+        p.material = 1.0f;
+        p.decay    = 0.5f;  // T60 = lerp(0.5, 4, 1) * exp(0) = 4 s (string_mapper.h)
+        p.size     = static_cast<float>(std::log10(800.0 / f0));  // f0 = 800 * 0.1^size
+        std::vector<float> buf(static_cast<size_t>(kN), 0.0f);
+        runBodyImpulse(bank, Membrum::BodyModelType::String, p, kSR, buf.data(), kN);
+
+        const double measuredF0 = findPeakFrequency(
+            buf.data(), static_cast<int>(kSR), kSR, f0 * 0.98, f0 * 1.02, 401);
+        const double h10 = 10.0 * measuredF0;
+
+        std::vector<double> energy;
+        for (int start = 0; start + kHop <= kN; start += kHop)
+        {
+            const double m = static_cast<double>(
+                goertzelWindowMag(buf.data(), start, kHop, kSR, h10));
+            energy.push_back(m * m);
+        }
+        const double t60 = Krate::DSP::TestUtils::schroederT60(
+            energy, static_cast<double>(kHop) / kSR);
+        INFO("f0 " << f0 << " Hz (measured " << measuredF0 << "): 10th harmonic T60 "
+             << t60 << " s, set 4 s");
+        CHECK(t60 >= 4.0 * 0.85);
+        CHECK(t60 <= 4.0 * 1.15);
+    }
+}
+
+// ==============================================================================
+// T4.4 (MB-209): the String's high-frequency decay is set in seconds, from
+// Material, and no longer scales with f0 (Size) and the sample rate. Today's
+// fixed S = 0.5 (1 - material) is the anchor: a 200 Hz String at 48 kHz
+// decays at 4 kHz as it did.
+// ==============================================================================
+TEST_CASE("StringMapper: HF decay law reproduces the 48 kHz / 200 Hz anchor",
+          "[string_body]")
+{
+    // Dhf(m) = -2000 log10(1 - 4 S (1 - S) sin^2(pi / 12)), S = 0.5 (1 - m):
+    // 200 periods a second times the one-zero's loss per period at 4 kHz /
+    // 48 kHz. Values typed from that law.
+    using Membrum::Bodies::StringMapper;
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(0.0f)  == Approx(60.2249).margin(1e-3));
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(0.25f) == Approx(56.3360).margin(1e-3));
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(0.5f)  == Approx(44.7727).margin(1e-3));
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(0.75f) == Approx(25.8362).margin(1e-3));
+    CHECK(StringMapper::hfExtraDecayRateDbPerSecond(1.0f)  == Approx(0.0).margin(1e-3));
+}
+
+namespace {
+
+// T60 of the String partial nearest 4 kHz: Goertzel per 10 ms hop at the
+// partial's measured frequency, then Schroeder backward integration.
+double stringPartialNear4kT60(double sr, float size)
+{
+    const int n   = static_cast<int>(sr * 2.0);
+    const int hop = static_cast<int>(std::lround(sr * 0.01));
+
+    Membrum::BodyBank bank;
+    auto p = makeDefaultParams();
+    p.material = 0.0f;
+    p.decay    = 0.5f;
+    p.size     = size;
+    std::vector<float> buf(static_cast<size_t>(n), 0.0f);
+    runBodyImpulse(bank, Membrum::BodyModelType::String, p, sr, buf.data(), n);
+
+    const double f0 = 800.0 * std::pow(0.1, static_cast<double>(size));
+    const double measuredF0 = findPeakFrequency(
+        buf.data(), static_cast<int>(sr * 0.5), sr, f0 * 0.98, f0 * 1.02, 401);
+    const double k = std::max(1.0, std::round(4000.0 / measuredF0));
+    const double partial = findPeakFrequency(
+        buf.data(), static_cast<int>(sr * 0.5), sr,
+        k * measuredF0 * 0.99, k * measuredF0 * 1.01, 401);
+
+    std::vector<double> energy;
+    for (int start = 0; start + hop <= n; start += hop)
+    {
+        const double m = static_cast<double>(
+            goertzelWindowMag(buf.data(), start, hop, sr, partial));
+        energy.push_back(m * m);
+    }
+    const double t60 = Krate::DSP::TestUtils::schroederT60(
+        energy, static_cast<double>(hop) / sr);
+    INFO("sr " << sr << ", size " << size << ": f0 " << measuredF0
+         << " Hz, partial " << partial << " Hz, T60 " << t60 << " s");
+    CHECK(t60 > 0.0);
+    return t60;
+}
+
+} // namespace
+
+TEST_CASE("StringBody: HF decay is the same at 44.1, 48 and 96 kHz and across Size",
+          "[string_body]")
+{
+    // Material 0, Decay 0.5: T60 = 0.5 * exp(lerp(ln 0.3, ln 3, 0.5))
+    // = 0.5 * sqrt(0.9) = 0.474342 s (string_mapper.h); the mapper's HF
+    // target is 60 / (60 / 0.474342 + 60.2249) = 0.321344 s.
+    // Baseline before T4.4 (one-zero with a fixed S): 0.445 / 0.491 / 1.443 s
+    // at 44.1 / 48 / 96 kHz (MB-209, measured at T60 4 s).
+    constexpr double kTarget = 0.321344;
+    constexpr float  kSize200Hz = 0.60206f;  // 800 * 0.1^0.60206 = 200 Hz
+
+    const double t441 = stringPartialNear4kT60(44100.0, kSize200Hz);
+    const double t48  = stringPartialNear4kT60(48000.0, kSize200Hz);
+    const double t96  = stringPartialNear4kT60(96000.0, kSize200Hz);
+    const double t48Size0 = stringPartialNear4kT60(48000.0, 0.0f);  // 800 Hz
+
+    INFO("4 kHz partial T60 at 44.1 / 48 / 96 kHz: " << t441 << " / " << t48 << " / "
+         << t96 << " s; Size 0 at 48 kHz: " << t48Size0 << " s; target " << kTarget << " s");
+    const double lo = std::min({t441, t48, t96});
+    const double hi = std::max({t441, t48, t96});
+    REQUIRE(lo > 0.0);
+    CHECK(hi / lo <= 1.15);
+    for (const double t : {t441, t48, t96})
+    {
+        CHECK(t >= kTarget * 0.85);
+        CHECK(t <= kTarget * 1.15);
+    }
+    REQUIRE(t48Size0 > 0.0);
+    CHECK(std::max(t48, t48Size0) / std::min(t48, t48Size0) <= 1.15);
 }

@@ -90,8 +90,9 @@ TEST_CASE("PadConfig default-constructed has correct defaults", "[pad_config]")
     CHECK(pad.tsFilterEnvAmount == Catch::Approx(0.5f).margin(1e-6f));
     CHECK(pad.tsDriveAmount == Catch::Approx(0.0f).margin(1e-6f));
     CHECK(pad.tsFoldAmount == Catch::Approx(0.0f).margin(1e-6f));
-    CHECK(pad.tsPitchEnvStart == Catch::Approx(0.0f).margin(1e-6f));
-    CHECK(pad.tsPitchEnvEnd == Catch::Approx(0.0f).margin(1e-6f));
+    // MB-083 (fix plan T5.4): the spec's 160 Hz and 50 Hz, 20 * 100^n Hz.
+    CHECK(pad.tsPitchEnvStart == Catch::Approx(0.451545f).margin(1e-6f));
+    CHECK(pad.tsPitchEnvEnd == Catch::Approx(0.198970f).margin(1e-6f));
     CHECK(pad.tsPitchEnvTime == Catch::Approx(0.0f).margin(1e-6f));
     CHECK(pad.tsPitchEnvCurve == Catch::Approx(0.0f).margin(1e-6f));
     CHECK(pad.tsFilterEnvAttack == Catch::Approx(0.0f).margin(1e-6f));
@@ -250,9 +251,17 @@ TEST_CASE("padOffsetFromParamId rejects reserved offsets", "[pad_config]")
 
     // M-9: offset 64 is active (per-pad pan).
     CHECK(padOffsetFromParamId(kPadBaseId + 64) == 64);
-    // Wire coupling: offset 65 is now active; reserved range is offsets 66..127.
+    // Wire coupling: offset 65 is active.
     CHECK(padOffsetFromParamId(kPadBaseId + 65) == 65);
-    CHECK(padOffsetFromParamId(kPadBaseId + 66) == -1);  // first reserved offset
+    // Fix plan T4.7: offset 66 (Kettle) is active. Fix plan T4.36: offset 67
+    // (Body Trim) is active. Fix plan T4.11: offset 68 (Noise Cloud) is
+    // active. Fix plan T4.20: offset 69 (Head Coupling) is active; reserved
+    // range is 70..127.
+    CHECK(padOffsetFromParamId(kPadBaseId + 66) == 66);
+    CHECK(padOffsetFromParamId(kPadBaseId + 67) == 67);
+    CHECK(padOffsetFromParamId(kPadBaseId + 68) == 68);
+    CHECK(padOffsetFromParamId(kPadBaseId + 69) == 69);
+    CHECK(padOffsetFromParamId(kPadBaseId + 70) == -1);  // first reserved offset
     CHECK(padOffsetFromParamId(kPadBaseId + 127) == -1); // last reserved offset
 }
 

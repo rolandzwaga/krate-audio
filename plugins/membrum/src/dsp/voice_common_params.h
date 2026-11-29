@@ -10,6 +10,12 @@
 
 namespace Membrum {
 
+/// The Body Damping b1 / b3 value that plays the law the body derives from
+/// Decay / Material / Size exactly. The encoding (b1 a factor, b3 an offset
+/// relative to that derived law) is defined once, next to
+/// Bodies::dampingLawFromParams in bodies/membrane_mapper.h (fix plan T1.23).
+inline constexpr float kBodyDampingDerived = 0.5f;
+
 struct VoiceCommonParams
 {
     // Phase 1 parameters
@@ -20,7 +26,7 @@ struct VoiceCommonParams
     float level      = 0.0f;   // [0, 1]
 
     // Phase 2 additions (passed to body mappers)
-    float modeStretch = 1.0f;  // [0.5, 2.0]   default 1.0 (no stretch)
+    float modeStretch = 1.0f;  // [0.5, 2.0]   default 1.0 (no bank stretch on any body; Membrane stiffness comes from Material, T4.16)
     float decaySkew   = 0.0f;  // [-1.0, 1.0]  default 0.0 (uniform decay)
 
     // Phase 7: parallel noise layer + always-on click transient.
@@ -35,19 +41,32 @@ struct VoiceCommonParams
     float clickLayerContactMs  = 0.3f;
     float clickLayerBrightness = 0.6f;
 
-    // Phase 8A: per-mode damping law overrides (normalized [0, 1]).
-    // Sentinel -1.0f means "derive from decay/material" -- the mapper will
-    // fall back to the legacy decayTime/brightness derivation for Phase 1
-    // bit-identity.
-    float bodyDampingB1        = -1.0f;
-    float bodyDampingB3        = -1.0f;
+    // Phase 8A: per-mode damping law, normalized [0, 1], relative to the law
+    // the mapper derives from decay/material (bodies/membrane_mapper.h).
+    // kBodyDampingDerived (0.5) plays the derived law exactly.
+    float bodyDampingB1        = kBodyDampingDerived;
+    float bodyDampingB3        = kBodyDampingDerived;
 
-    // Phase 8C: air-loading correction + per-mode scatter.
-    //   airLoading: [0, 1] applied as f_k *= (1 - airLoading * curve[k]).
-    //   modeScatter: [0, 1] -> [0, 0.15] passed to the bank's existing
-    //                sinusoidal dither via MapperResult::scatter.
+    // Phase 8C: air-loading ratio morph + per-mode scatter.
+    //   airLoading: [0, 1] applied by MembraneMapper as
+    //               f_k = f0 * ratio_k * (1 + airLoading * (kAirLoadingTargetScale[k] - 1))
+    //               (membrane_modes.h).
+    //   modeScatter: [0, 1] -> per-mode dither of up to +/-10 % (C = scatter * 0.10
+    //                in ModalResonatorBank), passed via MapperResult::scatter.
     float airLoading           = 0.0f;
     float modeScatter          = 0.0f;
+
+    // Fix plan T4.7: Kettle [0, 1], scales the Membrane's radiation damping
+    // keyed by mode order (MembraneMapper, membrane_modes.h). 0 = none.
+    float kettle               = 0.0f;
+
+    // Fix plan T4.11: NoiseBody's mode cloud, >= 0.5 = Dense (the 250 Hz law),
+    // else Sparse (the 1500 Hz law); NoiseBodyMapper only.
+    float noiseCloud           = 0.0f;
+
+    // Fix plan T4.20: Head Coupling [0, 1], the Membrane's two-mass head pairs
+    // (MembraneMapper, applyHeadPairs). 0 = none.
+    float headCoupling         = 0.0f;
 
     // Phase 8D: secondary-body mapping parameters.
     float secondarySize        = 0.5f;

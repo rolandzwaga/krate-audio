@@ -9,16 +9,34 @@
 // post-body / pre-ModeInject inside DrumVoice. Independent of body choice.
 //
 // Signal path:
-//   NoiseOscillator -> SVF bandpass -> ADSR envelope -> mix
+//   NoiseOscillator -> SVF (Bandpass after prepare(); DrumVoice sets Lowpass)
+//   -> ADSR envelope -> mix x strike level (trigger())
+//
+// Oversampling (fix plan T4.39, user ruling Q1 (A), 2026-11-27): below
+// kOversampleBelowRate (88.2 kHz) the noise source and the SVF run at twice
+// the host rate and a polyphase IIR halfband decimator brings the layer back
+// to the host rate. The SVF's bilinear (TPT) response is pulled toward its
+// zero at the host Nyquist, so at 48 kHz a Lowpass or Bandpass layer lost its
+// top octave against a 96 kHz render (Acoustic Studio Kit 38's noise layer
+// about 1.9 dB, Latin Perc 55 / 56's NoiseBody wash, a 5.75 kHz Bandpass,
+// about 6 dB in 11-22 kHz, T4.39's stage captures). At twice the rate the
+// layer is the one a 96 kHz render plays. The envelope and the bloom sweep
+// run at the host rate; the level table and the gains are read at the
+// internal rate.
 // ==============================================================================
 
-#include <krate/dsp/core/pattern_freeze_types.h>
+#include "dsp/level_calibration.h"
+
+#include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/primitives/adsr_envelope.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
+#include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/primitives/svf.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 namespace Membrum {
@@ -30,23 +48,33 @@ struct NoiseLayerParams
     float cutoff     = 0.5f;   // log 40..18000 Hz
     float resonance  = 0.2f;   // 0.3..5.0
     float decay      = 0.3f;   // exp 20..2000 ms
-    float color      = 0.5f;   // 0=Brown, 0.33=Pink, 0.66=White, 1=Violet
+    float color      = 0.5f;   // 0 = Brown, < 0.25 Brown, < 0.55 Pink, < 0.80 White, else Violet
 };
 
 class NoiseLayer
 {
 public:
+    /// T4.39: host rates below this run the noise and the SVF at twice the rate.
+    static constexpr double kOversampleBelowRate = 88200.0;
+
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
         sampleRate_ = sampleRate;
-        noise_.prepare(sampleRate);
+        oversampled_ = sampleRate < kOversampleBelowRate;
+        internalRate_ = oversampled_ ? 2.0 * sampleRate : sampleRate;
+        decimator_.setFactor(2);
+        noise_.prepare(internalRate_);
         noise_.setSeed(voiceId + 1u);
         noise_.setColor(Krate::DSP::NoiseColor::White);
+        colour_ = Krate::DSP::NoiseColor::White;
 
-        filter_.prepare(sampleRate);
+        filter_.prepare(internalRate_);
         filter_.setMode(Krate::DSP::SVFMode::Bandpass);
         filter_.setCutoff(2000.0f);
         filter_.setResonance(0.7f);
+        filterMode_ = Krate::DSP::SVFMode::Bandpass;
+        buildLevelTable();
+        rateGain_ = 1.0f;
 
         envelope_.prepare(static_cast<float>(sampleRate));
         envelope_.setAttack(0.5f);
@@ -59,32 +87,47 @@ public:
     {
         noise_.reset();
         filter_.reset();
+        decimator_.reset();
         envelope_.reset();
-        mix_ = 0.0f;
+        mix_    = 0.0f;
+        outMix_ = 0.0f;
     }
 
     /// Override the filter mode. Default after prepare() is Bandpass; the
-    /// parallel layer in DrumVoice switches to Lowpass for cymbal/hat
-    /// presets where a BP+white-noise output reads as a pitched tone at
-    /// the cutoff -- Lowpass has no spectral peak, so the output is
-    /// broadband cymbal hash without coloration.
+    /// parallel layer in DrumVoice switches to Lowpass, where a BP+white-noise
+    /// output reads as a pitched tone at the cutoff. The Lowpass is not
+    /// peak-free: above Q 0.707 (resonance norm above about 0.087) it peaks at
+    /// the cutoff (about +2.7 dB at the default 0.2, +14 dB at 1.0), a broad
+    /// hump used on purpose (the clap formant, the Tonal "wah" buzz; prior
+    /// audit L-6, MB-155). Its level is calibrated to stay constant across Q
+    /// (standaloneGain()).
+    ///
+    /// Not real-time when the mode changes: it rebuilds the level table for
+    /// the new filter shape (T2.13, T2.14). Call it from prepare paths.
     void setFilterMode(Krate::DSP::SVFMode mode) noexcept
     {
         filter_.setMode(mode);
+        if (mode != filterMode_)
+        {
+            filterMode_ = mode;
+            buildLevelTable();
+        }
     }
 
     /// Apply normalized params to the component. Safe to call between notes.
     void configure(const NoiseLayerParams& p) noexcept
     {
-        mix_ = std::clamp(p.mix, 0.0f, 1.0f);
+        mix_    = std::clamp(p.mix, 0.0f, 1.0f);
+        outMix_ = mix_;
 
-        noise_.setColor(denormColor(p.color));
+        colour_ = denormColor(p.color);
+        noise_.setColor(colour_);
 
         const float cutoffHz = denormCutoff(p.cutoff);
         const float reso     = denormResonance(p.resonance);
         filter_.setCutoff(cutoffHz);
         filter_.setResonance(reso);
-        standaloneGain_ = computeStandaloneGain(cutoffHz);
+        updateGains(p.cutoff, p.resonance);
         bloomActive_    = false;  // configure() disables bloom (bit-identical)
 
         const float decayMs = denormDecayMs(p.decay);
@@ -96,17 +139,21 @@ public:
 
     /// Apply already-denormalized values directly. Used by consumers that
     /// produce raw Hz / ms values (e.g., NoiseBody's mapper path). Leaves
-    /// the noise color at whatever setColor() was last called with.
+    /// the noise color at whatever setColor() was last called with; the
+    /// gains (rateGain(), standaloneGain()) are read for the colour of the
+    /// last configure() (White after prepare(), which is what NoiseBody
+    /// plays), at the Hz and Q converted back to the knob norms.
     void configureRaw(float cutoffHz,
                       float resonance,
                       float attackMs,
                       float decayMs,
                       float mix) noexcept
     {
-        mix_ = std::clamp(mix, 0.0f, 1.0f);
+        mix_    = std::clamp(mix, 0.0f, 1.0f);
+        outMix_ = mix_;
         filter_.setCutoff(cutoffHz);
         filter_.setResonance(resonance);
-        standaloneGain_ = computeStandaloneGain(cutoffHz);
+        updateGains(cutoffNormFromHz(cutoffHz), resonanceNormFromQ(resonance));
         bloomActive_    = false;  // configureRaw() disables bloom (bit-identical)
         envelope_.setAttack(attackMs);
         envelope_.setDecay(decayMs);
@@ -121,6 +168,9 @@ public:
     /// early wash is DARK, brightness BUILDS over the first tens of ms (delayed
     /// HF onset), then the tail darkens again. Call AFTER configure()/
     /// configureRaw() (which disable bloom). trigger() re-arms it from startHz.
+    /// The gains (standaloneGain(), rateGain()) stay the ones of the base
+    /// cutoff set by configure() / configureRaw(); the sweep does not move
+    /// them (T2.14).
     void configureBloom(float startHz, float peakHz, float endHz,
                         float riseMs, float fallMs) noexcept
     {
@@ -150,15 +200,36 @@ public:
     /// need to override color at a finer granularity than configure() allows.
     [[nodiscard]] Krate::DSP::NoiseOscillator& oscillator() noexcept { return noise_; }
 
+    /// T2.23 (MB-025): this hit's noise seed (hit_seed.h); the next trigger()
+    /// re-seeds the noise from it.
+    void setHitSeed(std::uint32_t seed) noexcept
+    {
+        hitSeed_    = seed ^ 1u;
+        hasHitSeed_ = true;
+    }
+
     /// Gate the envelope. Called once at noteOn after configure().
     ///
-    /// Also re-seeds the internal PRNG and resets the bandpass filter so a
-    /// reused voice (after steal/choke) produces a bit-identical output to a
-    /// pristine voice at the same slot (FR-124 bit-identity).
-    void trigger(float /*velocity*/) noexcept
+    /// `levelGain` (clamped to [0, 1]) scales the layer for this hit: DrumVoice
+    /// passes the selected exciter's strike level (ExciterBank::strikeLevel),
+    /// so the layer follows the same velocity law as the body it partners
+    /// (fix plan T4.13, MB-229, MB-178: the layer used to drop velocity and
+    /// grew against the body on soft hits). NoiseBody plays the layer as part
+    /// of its own body and passes 1.
+    ///
+    /// Also re-seeds the internal PRNG from the hit seed (the prepare() seed
+    /// when none was set) and resets the filter, so the layer depends only on
+    /// the seed: consecutive hits of a pad differ, and a reused voice (after
+    /// steal / choke) renders what a pristine voice renders for the same pad
+    /// and hit number (T2.23, MB-025).
+    void trigger(float levelGain) noexcept
     {
+        levelGain_ = std::clamp(levelGain, 0.0f, 1.0f);
+        if (hasHitSeed_)
+            noise_.setSeed(hitSeed_);
         noise_.reset();
         filter_.reset();
+        decimator_.reset();  // T4.39
         envelope_.reset();
         envelope_.gate(true);
         if (bloomActive_) {
@@ -169,25 +240,24 @@ public:
         }
     }
 
-    /// Per-sample output. Returns the layer's natural amplitude (bandpass-
-    /// filtered white noise shaped by ADSR). Consumers that mix the layer
-    /// directly into the output bus (e.g. DrumVoice's parallel noise path)
-    /// should multiply by `kStandaloneOutputGain` to calibrate the layer
-    /// against the modal body's peak. NoiseBody's hybrid body retains its
-    /// original balance by calling processSample() unscaled.
+    /// Per-sample output. Returns the layer's natural amplitude (filtered
+    /// noise of the configured colour shaped by the ADSR, times mix and the
+    /// trigger's level gain). Consumers that mix the layer directly into the
+    /// output bus (e.g. DrumVoice's parallel noise path) multiply by
+    /// standaloneGain() to calibrate the layer against the modal body's
+    /// peak. NoiseBody's hybrid body retains its original balance by calling
+    /// processSample() unscaled.
     [[nodiscard]] float processSample() noexcept
     {
-        if (bloomActive_) stepBloom();
-        if (mix_ <= 0.0f) {
-            (void)noise_.process();
-            (void)filter_.process(0.0f);
-            (void)envelope_.process();
+        // Mix 0 is silent and mix_ only changes in configure*() before the
+        // next trigger(), which resets noise, filter and envelope and re-arms
+        // bloom: skipping them here is output-identical (MB-048).
+        if (mix_ <= 0.0f)
             return 0.0f;
-        }
-        const float n   = noise_.process();
-        const float f   = filter_.process(n);
+        if (bloomActive_) stepBloom();
+        const float f   = filteredNoise();
         const float env = envelope_.process();
-        return mix_ * env * f;
+        return outMix_ * levelGain_ * env * f;
     }
 
     /// Block-rate output into `out`. Additive behavior is the caller's
@@ -196,38 +266,97 @@ public:
     void processBlock(float* out, int numSamples) noexcept
     {
         if (mix_ <= 0.0f) {
-            for (int i = 0; i < numSamples; ++i) {
-                if (bloomActive_) stepBloom();
-                (void)noise_.process();
-                (void)filter_.process(0.0f);
-                (void)envelope_.process();
-                out[i] = 0.0f;
+            // Silent: nothing advances (see processSample(), MB-048).
+            std::fill(out, out + numSamples, 0.0f);
+            return;
+        }
+        // T6.11 cost follow-up: below kOversampleBelowRate the layer runs
+        // stage by stage over up to kStageBlock samples (noise and SVF in
+        // sample order with the bloom, then the decimator, then the
+        // envelope): the same values as processSample() per sample, since
+        // the decimator and the envelope keep their own state.
+        if (oversampled_) {
+            for (int start = 0; start < numSamples; start += kStageBlock) {
+                const std::ptrdiff_t m = std::min(kStageBlock, numSamples - start);
+                float* const twoX = stageScratch_.data();
+                for (std::ptrdiff_t i = 0; i < m; ++i) {
+                    if (bloomActive_) stepBloom();
+                    twoX[2 * i]     = filter_.process(noise_.process());
+                    twoX[2 * i + 1] = filter_.process(noise_.process());
+                }
+                float* const y = out + start;
+                for (std::ptrdiff_t i = 0; i < m; ++i)
+                    y[i] = decimator_.downsample(twoX + 2 * i);
+                for (std::ptrdiff_t i = 0; i < m; ++i) {
+                    const float env = envelope_.process();
+                    y[i] = outMix_ * levelGain_ * env * y[i];
+                }
             }
             return;
         }
         for (int i = 0; i < numSamples; ++i) {
             if (bloomActive_) stepBloom();
-            const float n   = noise_.process();
-            const float f   = filter_.process(n);
+            const float f   = filteredNoise();
             const float env = envelope_.process();
-            out[i] = mix_ * env * f;
+            out[i] = outMix_ * levelGain_ * env * f;
         }
+    }
+
+    /// Fix plan T5.5 (MB-076): a live Mix edit on a sounding hit. It scales
+    /// the output only, so riding the mix to 0 and back keeps the envelope's
+    /// time. The layer runs (and so can be heard) only when its configured
+    /// mix was above 0 at the trigger: a layer that was off at the strike
+    /// stays off until the next configure() and trigger().
+    void setLiveMix(float mix) noexcept
+    {
+        outMix_ = mix_ > 0.0f ? std::clamp(mix, 0.0f, 1.0f) : 0.0f;
     }
 
     [[nodiscard]] float mix() const noexcept { return mix_; }
     [[nodiscard]] bool  isActive() const noexcept { return mix_ > 0.0f && envelope_.isActive(); }
 
-    /// Cutoff-compensated standalone gain for the direct-to-output path in
-    /// DrumVoice. kStandaloneOutputGain was calibrated at a single cutoff
-    /// (norm 0.5, ~849 Hz); a 2nd-order lowpass passes white-noise energy
-    /// roughly proportional to bandwidth, so a preset running a higher cutoff
-    /// (e.g. the snare's 0.72 -> ~3.2 kHz) ships several dB hotter than the
-    /// calibration assumed. This returns the gain that holds the layer at its
-    /// calibrated ~-18 dBFS peak across cutoffs. Computed once per configure()
-    /// (control-rate), so the audio hot loop just reads the cached value.
+    /// Standalone gain for the direct-to-output path in DrumVoice: holds the
+    /// layer's energy at the calibration point's level (Pink, cutoff norm
+    /// 0.5, resonance norm 0.3, Lowpass, 48 kHz: kStandaloneOutputGain,
+    /// ~-18 dBFS peak) for every colour, cutoff, resonance and sample rate
+    /// (T2.14: MB-046, MB-230; it replaces the white-noise sqrt(fcRef / fc)
+    /// law, which held only for White, and T2.13's separate rate factor).
+    /// It is kStandaloneOutputGain * sqrt(E_ref / E), with E the output
+    /// energy of the layer's own colour through its own filter at the internal
+    /// rate (T4.39: twice the host rate below kOversampleBelowRate), read from
+    /// the level table. Computed once per configure() /
+    /// configureRaw() (control rate); the audio loop reads the cached value.
     [[nodiscard]] float standaloneGain() const noexcept { return standaloneGain_; }
 
+    /// Factor that holds the layer's energy at its 48 kHz level at the
+    /// internal rate, for the colour, cutoff and resonance of the last
+    /// configure() / configureRaw() and the current filter mode (T2.13,
+    /// MB-172; exactly 1 where the internal rate is 48 kHz, which since T4.39
+    /// is no host rate: 48 kHz runs at 96 kHz inside, as a 96 kHz host does,
+    /// so both play the same factor). Already part of standaloneGain();
+    /// NoiseBody, which plays the layer at its natural amplitude, applies it
+    /// on its own. A bloom sweep keeps the factor of the base cutoff.
+    [[nodiscard]] float rateGain() const noexcept { return rateGain_; }
+
+    /// T4.39: true when the noise and the SVF run at twice the host rate.
+    [[nodiscard]] bool isOversampled() const noexcept { return oversampled_; }
+
 private:
+    /// T4.39: one host-rate sample of filtered noise: the noise through the
+    /// SVF at the internal rate, decimated when that is twice the host rate.
+    [[nodiscard]] float filteredNoise() noexcept
+    {
+        if (!oversampled_)
+            return filter_.process(noise_.process());
+        // The decimator runs at factor 2 (two samples used); the buffer is sized for
+        // kMaxFactor because downsample()'s factor-4 branch, which never runs here, reads 4
+        // (GCC -Warray-bounds).
+        std::array<float, Krate::DSP::PolyphaseHalfbandOversampler::kMaxFactor> twoX{};
+        twoX[0] = filter_.process(noise_.process());
+        twoX[1] = filter_.process(noise_.process());
+        return decimator_.downsample(twoX.data());
+    }
+
     /// Samples between bloom cutoff updates. Control-rate (0.33 ms @ 48 kHz),
     /// far below audibility for a 30+ ms sweep, so the audio hot loop only
     /// touches the SVF cutoff once per 16 samples.
@@ -261,18 +390,167 @@ private:
         filter_.setCutoff(bloomFcCur_);
     }
 
-    /// Reference cutoff the kStandaloneOutputGain constant was measured at
-    /// (NoiseLayerParams::cutoff == 0.5 -> ~849 Hz).
-    [[nodiscard]] static float calibrationCutoffHz() noexcept { return denormCutoff(0.5f); }
+    // Level table (T2.14: MB-046, MB-230; T2.13: MB-172). For each colour
+    // (Brown, Pink, White, Violet) on a grid of cutoff norm x resonance norm
+    // (each 0..1 in equal steps), the log output amplitude 0.5 ln(E) of the
+    // layer's own noise colour through its own filter (current mode) at the
+    // current sample rate, E from LevelCalibration::svfNoisePower (the colour
+    // spectra as NoiseOscillator codes them through the TPT SVF response; see
+    // level_calibration.h). Built in prepare() / setFilterMode(), read
+    // bilinearly in log energy at configure() (O(1), no allocation).
+    static constexpr int kLevelCutoffPoints    = 33;
+    static constexpr int kLevelResonancePoints = 9;
+    static constexpr std::size_t kLevelTableSize =
+        static_cast<std::size_t>(LevelCalibration::kNumColours)
+        * static_cast<std::size_t>(kLevelCutoffPoints) * static_cast<std::size_t>(kLevelResonancePoints);
+    using LevelTable = std::array<float, kLevelTableSize>;
 
-    /// kStandaloneOutputGain * sqrt(fcRef / fc), clamped to +/-12 dB so the
-    /// square-root bandwidth law can't blow up at the extreme cutoff ends.
-    [[nodiscard]] static float computeStandaloneGain(float cutoffHz) noexcept
+    // Floor on the table's energy (no log of ~0) and cap on the gain over
+    // kStandaloneOutputGain. The cap is +100 dB (1e5): Violet through the
+    // lowest cutoff (40 Hz) at resonance 0 needs +95.7 dB at 192 kHz (+70 dB
+    // at 48 kHz; Violet at cutoff norm 0.1 needs +62 dB at 48 kHz), so every
+    // knob setting at every rate up to 192 kHz reaches the calibrated level;
+    // the cap only guards a degenerate (near-zero) energy.
+    static constexpr double kLevelEnergyFloor = 1.0e-30;
+    static constexpr float  kMaxLogGainOverCalibration = 11.512925f;  // ln(1e5)
+
+    [[nodiscard]] static constexpr std::size_t levelIndex(int colour, int cut, int res) noexcept
     {
-        const float fc    = std::max(cutoffHz, 1.0f);
-        const float ratio = std::clamp(std::sqrt(calibrationCutoffHz() / fc),
-                                       0.25f, 4.0f);
-        return kStandaloneOutputGain * ratio;
+        const auto cutRow = static_cast<std::size_t>(colour) * static_cast<std::size_t>(kLevelCutoffPoints)
+                          + static_cast<std::size_t>(cut);
+        return cutRow * static_cast<std::size_t>(kLevelResonancePoints) + static_cast<std::size_t>(res);
+    }
+
+    static void fillLevelTable(LevelTable& t, double sampleRate, Krate::DSP::SVFMode mode) noexcept
+    {
+        for (int j = 0; j < kLevelCutoffPoints; ++j)
+        {
+            const double fc = static_cast<double>(denormCutoff(
+                static_cast<float>(j) / static_cast<float>(kLevelCutoffPoints - 1)));
+            for (int r = 0; r < kLevelResonancePoints; ++r)
+            {
+                const double q = static_cast<double>(denormResonance(
+                    static_cast<float>(r) / static_cast<float>(kLevelResonancePoints - 1)));
+                const auto p = LevelCalibration::svfNoisePower(sampleRate, fc, q, mode);
+                for (int c = 0; c < LevelCalibration::kNumColours; ++c)
+                    t[levelIndex(c, j, r)] = static_cast<float>(
+                        0.5 * std::log(std::max(p[static_cast<std::size_t>(c)], kLevelEnergyFloor)));
+            }
+        }
+    }
+
+    /// The 48 kHz level table of a filter mode (Lowpass, or Bandpass; any
+    /// other mode as Lowpass, as svfNoisePower treats it), built once per
+    /// process on first use (from prepare()).
+    [[nodiscard]] static const LevelTable& calibrationLevelTable(Krate::DSP::SVFMode mode) noexcept
+    {
+        static const LevelTable lowpass = [] {
+            LevelTable t{};
+            fillLevelTable(t, kLevelCalibrationSampleRate, Krate::DSP::SVFMode::Lowpass);
+            return t;
+        }();
+        static const LevelTable bandpass = [] {
+            LevelTable t{};
+            fillLevelTable(t, kLevelCalibrationSampleRate, Krate::DSP::SVFMode::Bandpass);
+            return t;
+        }();
+        return mode == Krate::DSP::SVFMode::Bandpass ? bandpass : lowpass;
+    }
+
+    /// 0.5 ln(E_ref): the calibration point's log amplitude (Pink, cutoff norm
+    /// 0.5, resonance norm 0.3, Lowpass, 48 kHz), where kStandaloneOutputGain
+    /// was measured (gain_staging_balance_test.cpp). Evaluated exactly, not
+    /// interpolated.
+    [[nodiscard]] static float calibrationLogAmplitude() noexcept
+    {
+        static const float logAmp = [] {
+            const auto p = LevelCalibration::svfNoisePower(
+                kLevelCalibrationSampleRate, static_cast<double>(denormCutoff(0.5f)),
+                static_cast<double>(denormResonance(0.3f)), Krate::DSP::SVFMode::Lowpass);
+            return static_cast<float>(0.5 * std::log(p[static_cast<std::size_t>(
+                LevelCalibration::colourIndex(Krate::DSP::NoiseColor::Pink))]));
+        }();
+        return logAmp;
+    }
+
+    /// T4.39: the level table of a filter mode at 96 kHz, the internal rate of
+    /// a 48 kHz and of a 96 kHz host, built once per process on first use.
+    [[nodiscard]] static const LevelTable& twiceCalibrationLevelTable(Krate::DSP::SVFMode mode) noexcept
+    {
+        static const LevelTable lowpass = [] {
+            LevelTable t{};
+            fillLevelTable(t, 2.0 * kLevelCalibrationSampleRate, Krate::DSP::SVFMode::Lowpass);
+            return t;
+        }();
+        static const LevelTable bandpass = [] {
+            LevelTable t{};
+            fillLevelTable(t, 2.0 * kLevelCalibrationSampleRate, Krate::DSP::SVFMode::Bandpass);
+            return t;
+        }();
+        return mode == Krate::DSP::SVFMode::Bandpass ? bandpass : lowpass;
+    }
+
+    void buildLevelTable() noexcept
+    {
+        // T4.39: the table of the internal rate.
+        rateUnity_ = internalRate_ == kLevelCalibrationSampleRate;
+        const LevelTable& calibration = calibrationLevelTable(filterMode_);
+        (void)calibrationLogAmplitude();  // first use here, not at note-on
+        if (rateUnity_)
+            levelTable_ = calibration;
+        else if (internalRate_ == 2.0 * kLevelCalibrationSampleRate)
+            levelTable_ = twiceCalibrationLevelTable(filterMode_);
+        else
+            fillLevelTable(levelTable_, internalRate_, filterMode_);
+    }
+
+    /// Bilinear interpolation of a level table for the stored colour.
+    [[nodiscard]] float interpolateLevel(const LevelTable& t, float cutoffNorm,
+                                         float resonanceNorm) const noexcept
+    {
+        const int   c  = LevelCalibration::colourIndex(colour_);
+        const float x  = std::clamp(cutoffNorm, 0.0f, 1.0f) * static_cast<float>(kLevelCutoffPoints - 1);
+        const float y  = std::clamp(resonanceNorm, 0.0f, 1.0f) * static_cast<float>(kLevelResonancePoints - 1);
+        const int   j0 = std::min(static_cast<int>(x), kLevelCutoffPoints - 2);
+        const int   r0 = std::min(static_cast<int>(y), kLevelResonancePoints - 2);
+        const float fx = x - static_cast<float>(j0);
+        const float fy = y - static_cast<float>(r0);
+        const float l00 = t[levelIndex(c, j0, r0)];
+        const float l01 = t[levelIndex(c, j0, r0 + 1)];
+        const float l10 = t[levelIndex(c, j0 + 1, r0)];
+        const float l11 = t[levelIndex(c, j0 + 1, r0 + 1)];
+        const float l0  = l00 + fy * (l01 - l00);
+        const float l1  = l10 + fy * (l11 - l10);
+        return l0 + fx * (l1 - l0);
+    }
+
+    /// Sets standaloneGain_ = kStandaloneOutputGain * sqrt(E_ref / E) (capped)
+    /// and rateGain_ = sqrt(E_48k / E) (exactly 1 at a 48 kHz internal rate by
+    /// the branch) for the stored colour at these knob norms.
+    void updateGains(float cutoffNorm, float resonanceNorm) noexcept
+    {
+        const float logAmp = interpolateLevel(levelTable_, cutoffNorm, resonanceNorm);
+        const float logGain = std::min(calibrationLogAmplitude() - logAmp,
+                                       kMaxLogGainOverCalibration);
+        standaloneGain_ = kStandaloneOutputGain * std::exp(logGain);
+        rateGain_ = rateUnity_
+            ? 1.0f
+            : std::exp(interpolateLevel(calibrationLevelTable(filterMode_), cutoffNorm, resonanceNorm)
+                       - logAmp);
+    }
+
+    /// Inverse of denormCutoff() (configureRaw() takes Hz).
+    static float cutoffNormFromHz(float hz) noexcept
+    {
+        constexpr float kMinHz = 40.0f;
+        constexpr float kMaxHz = 18000.0f;
+        return std::log(std::max(hz, kMinHz) / kMinHz) / std::log(kMaxHz / kMinHz);
+    }
+
+    /// Inverse of denormResonance() (configureRaw() takes Q).
+    static float resonanceNormFromQ(float q) noexcept
+    {
+        return (q - 0.3f) / (5.0f - 0.3f);
     }
 
     static float denormCutoff(float norm) noexcept
@@ -313,21 +591,48 @@ private:
     // used by NoiseBody's hybrid-body delegation, which keeps the primitive's
     // natural amplitude). Gain-staging Step 4 (H-2): the layer is a transient
     // ACCENT and must sit ~6 dB UNDER the modal body's strike-peak budget
-    // (kBodyHeadroom = -6 dBFS), i.e. a ~-18 dBFS layer peak at mix=1.0 AND at
-    // the reference cutoff (norm 0.5). This constant is the reference-cutoff
-    // calibration; standaloneGain() applies the per-preset cutoff correction on
-    // top of it. Verified by gain_staging_balance_test.cpp.
+    // (kBodyHeadroom = -6 dBFS), i.e. a ~-18 dBFS layer peak at mix=1.0 at the
+    // calibration point (Pink, cutoff norm 0.5, resonance norm 0.3). The
+    // -18 dBFS target is a gain-staging design choice of the prior audit
+    // (H-2), not a physical body-to-noise ratio (MB-230); per-pad
+    // noiseLayerGain sets each pad's balance. This constant is the
+    // calibration point's gain; standaloneGain() holds that level at every
+    // colour, cutoff, resonance and rate (T2.14). Verified by
+    // gain_staging_balance_test.cpp.
 public:
     static constexpr float kStandaloneOutputGain = 0.243f;  // raw peak ~0.518 -> ~-18 dBFS @ fcRef
 private:
 
-    [[maybe_unused]] double      sampleRate_ = 44100.0;
+    double                       sampleRate_ = 44100.0;
+    // T4.39: the rate the noise and the SVF run at (twice the host rate below
+    // kOversampleBelowRate) and the halfband decimator back to the host rate.
+    double                       internalRate_ = 44100.0;
+    bool                         oversampled_  = false;
+    Krate::DSP::PolyphaseHalfbandOversampler decimator_{};
+    // processBlock(): host samples per stage pass, and their noise at the
+    // internal rate.
+    static constexpr int         kStageBlock = 64;
+    std::array<float, std::size_t{2} * kStageBlock> stageScratch_{};
     Krate::DSP::NoiseOscillator  noise_;
     Krate::DSP::SVF              filter_;
     Krate::DSP::ADSREnvelope     envelope_;
     float                        mix_ = 0.0f;
-    // Cutoff-compensated standalone gain, refreshed by configure()/configureRaw().
+    // T5.5: the mix the output plays: mix_ after configure*(), moved by
+    // setLiveMix() while the hit sounds.
+    float                        outMix_ = 0.0f;
+    float                        levelGain_ = 1.0f;  // this hit's strike level (trigger())
+    // Level-calibrated standalone gain, refreshed by configure()/configureRaw().
     float                        standaloneGain_ = kStandaloneOutputGain;
+
+    // Level calibration (T2.13, T2.14): the decoded colour of the last
+    // configure() (White after prepare()), the filter mode the table was built
+    // for, the table at the current rate and the rate factor of the last
+    // configure*().
+    Krate::DSP::NoiseColor       colour_     = Krate::DSP::NoiseColor::White;
+    Krate::DSP::SVFMode          filterMode_ = Krate::DSP::SVFMode::Bandpass;
+    bool                         rateUnity_  = true;
+    float                        rateGain_   = 1.0f;
+    LevelTable                   levelTable_{};
 
     // Bloom (cutoff-envelope) state. Inactive by default -> bit-identical.
     bool  bloomActive_   = false;
@@ -339,6 +644,9 @@ private:
     float bloomEndHz_    = 0.0f;
     float bloomRiseCoef_ = 0.0f;
     float bloomFallCoef_ = 0.0f;
+
+    std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 1
+    bool          hasHitSeed_ = false;
 };
 
 } // namespace Membrum

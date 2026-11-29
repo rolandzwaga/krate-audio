@@ -14,6 +14,7 @@
 #include "controller/controller.h"
 #include "processor/processor.h"
 #include "plugin_ids.h"
+#include "membrum_processor_rig.h"
 #include "dsp/pad_config.h"
 #include "dsp/coupling_matrix.h"
 #include "dsp/exciter_type.h"
@@ -58,24 +59,18 @@ struct StateFixture
     Membrum::Processor processor;
     std::vector<float> outL;
     std::vector<float> outR;
-    float* outCh[2];
-    AudioBusBuffers outBus{};
+    Membrum::TestRig::OutputBuses outBus;
     ProcessData data{};
 
     StateFixture()
         : outL(128, 0.0f), outR(128, 0.0f)
     {
-        outCh[0] = outL.data();
-        outCh[1] = outR.data();
-        outBus.numChannels = 2;
-        outBus.channelBuffers32 = outCh;
-        outBus.silenceFlags = 0;
+        outBus.bind(outL.data(), outR.data(), 128);
 
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = 128;
-        data.numOutputs = 1;
-        data.outputs = &outBus;
+        outBus.attach(data);
 
         processor.initialize(nullptr);
         ProcessSetup setup{};
@@ -114,15 +109,15 @@ struct StateFixture
 } // namespace
 
 // ==============================================================================
-// kCurrentStateVersion sanity check. Pre-release reset pins this at 1; the
-// previous "FR-050 / >= 5" assertion no longer applies because legacy state
-// support has been dropped.
+// kCurrentStateVersion sanity check: the current format version is 7 (fix
+// plan T4.36). The released versions 1, 2 and 5 and the development version 6
+// are read and mapped (state/state_codec.h).
 // ==============================================================================
 
-TEST_CASE("kCurrentStateVersion is the pinned pre-release value",
+TEST_CASE("kCurrentStateVersion is the current format version",
           "[coupling_state][phase7][state]")
 {
-    STATIC_REQUIRE(Membrum::kCurrentStateVersion == 5);
+    STATIC_REQUIRE(Membrum::kCurrentStateVersion == 7);
 }
 
 // ==============================================================================
@@ -169,6 +164,8 @@ TEST_CASE("Phase 7 (SC-005): state v5 round-trip with non-default globals + "
     StateFixture fx2;
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     REQUIRE(fx2.processor.setState(&stream) == kResultOk);
+    // MB-001: a load on an active processor applies in the next block.
+    fx2.processor.process(fx2.data);
 
     // ---- Verify globals round-tripped ----
     // We can't read the atomics directly, but we can read them back via
@@ -245,11 +242,11 @@ TEST_CASE("Phase 6 (T044b): per-pad preset excludes couplingAmount (FR-022)",
     IBStream* stream = controller.padPresetStateProvider();
     REQUIRE(stream != nullptr);
 
-    // Verify blob size is exactly 484 bytes (wire-coupling: 4 (version) + 2 * int32
-    // + 59 * float64). Offset 36 (couplingAmount) is NOT part of this format.
+    // Verify blob size is exactly 516 bytes (fix plan T4.20: 4 (version) + 2 * int32
+    // + 62 * float64). Offset 36 (couplingAmount) is NOT part of this format.
     int64 end = 0;
     stream->seek(0, IBStream::kIBSeekEnd, &end);
-    CHECK(end == 484);
+    CHECK(end == 516);
     stream->seek(0, IBStream::kIBSeekSet, nullptr);
 
     // Now change the pad's couplingAmount to a different value before reload.

@@ -29,6 +29,7 @@
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
 #include "processor/processor.h"
+#include "membrum_processor_rig.h"
 #include "audio_features.h"
 
 #include <krate/dsp/primitives/fft.h>
@@ -101,10 +102,7 @@ std::vector<float> renderNoteMono(Steinberg::int16 midi, double seconds, int blo
 
     std::vector<float> outL(static_cast<std::size_t>(block));
     std::vector<float> outR(static_cast<std::size_t>(block));
-    float* chans[2] = {outL.data(), outR.data()};
-    AudioBusBuffers outBus{};
-    outBus.numChannels = 2;
-    outBus.channelBuffers32 = chans;
+    Membrum::TestRig::OutputBuses outBus(outL.data(), outR.data(), static_cast<int>(block));
 
     NoteEventList events;
     events.noteOn(midi);
@@ -112,8 +110,7 @@ std::vector<float> renderNoteMono(Steinberg::int16 midi, double seconds, int blo
     ProcessData data{};
     data.processMode = kRealtime;
     data.symbolicSampleSize = kSample32;
-    data.numOutputs = 1;
-    data.outputs = &outBus;
+    outBus.attach(data);
     data.numSamples = block;
 
     const auto totalSamples = static_cast<std::size_t>(seconds * kSampleRate);
@@ -291,11 +288,14 @@ TEST_CASE("Tom pitch env glides DOWN onto natural f0", "[tom_depth]") {
         REQUIRE(endHz   == Approx(f0).epsilon(0.05));           // END == natural f0
         REQUIRE(startHz > endHz);                               // DOWNWARD glide
         REQUIRE(startHz < f0 * 1.15f);                          // subtle, not a boing
-        // PadConfig stores the NORMALIZED b3 (denorm b3 = norm*1e-3 in mapper).
-        REQUIRE(c.bodyDampingB3 == Approx(0.15f));              // Fix B (norm)
+        // Fix B: the tom plays b3 = 0.10 * 1e-3 s (0.15 until fix plan T5.8,
+        // MB-255). PadConfig stores it relative to the pad's derived law (fix
+        // plan T1.23), so check the law it plays.
+        const auto law = Membrum::Bodies::playedBodyDamping(c);
+        REQUIRE(law.b3 == Approx(0.10e-3f).margin(1e-9f));      // Fix B
         REQUIRE(c.tensionModAmt == Approx(0.25f));              // Fix A.2
-        // bodyDampingB1 must stay sentinel so the fundamental keeps its long ring.
-        REQUIRE(c.bodyDampingB1 < 0.0f);
+        // bodyDampingB1 stays the derived law so the fundamental keeps its long ring.
+        REQUIRE(c.bodyDampingB1 == Membrum::kBodyDampingDerived);
     }
 }
 
