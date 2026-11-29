@@ -27,20 +27,42 @@
 //      (tests/test_helpers/shared_editor_views_probe.h), which proves the
 //      built editor really holds the three views.
 //
+// Editor zoom (specs/ui-zoom/plan.md section 3.6) is a ratchet while it rolls out
+// plugin by plugin: a plugin in ZOOM_PLUGINS, or one whose editor.uidesc already
+// places a zoom control, must keep the whole wiring:
+//   5. the controller calls enableZoom( (createView) and createZoomControlView(
+//      (createCustomView), and no src/ file sizes anything from the zoomed frame
+//      (frame->getViewSize() / getFrame()->getViewSize(); use frameDesignRect);
+//   6. editor.uidesc places at least one ZoomSegments or ZoomMenu view, and none
+//      carries segment-names, control-tag or session-tag (the entries come from
+//      the code; the control is bound to no parameter);
+//   7. a test calls Krate::TestSupport::exerciseEditorZoom
+//      (tests/test_helpers/editor_zoom_probe.h).
+// When every plugin is in ZOOM_PLUGINS the list becomes "every plugin".
+//
 // Usage:
 //   node tools/lint-plugin-editor-baseline.js               # report, exit 1 on violations
-//   node tools/lint-plugin-editor-baseline.js --root <dir>  # lint another tree (self-test)
+//   node tools/lint-plugin-editor-baseline.js --root <dir>  # lint another tree
+//   node tools/lint-plugin-editor-baseline.js --self-test   # check the zoom rules on generated fixtures
 //
 // Exit codes: 0 = clean, 1 = violations found, 2 = internal error.
 // =============================================================================
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const rootArg = process.argv.indexOf('--root');
 const REPO_ROOT = rootArg > 0 ? path.resolve(process.argv[rootArg + 1]) : path.resolve(__dirname, '..');
 const PLUGINS_DIR = path.join(REPO_ROOT, 'plugins');
 const SHARED_VIEWS = ['UpdateBanner', 'CheckForUpdatesButton', 'VersionLabel'];
+
+// Plugins that have finished their zoom phase (specs/ui-zoom/plan.md section 5). Add a plugin when its phase lands.
+const ZOOM_PLUGINS = [];
+const ZOOM_VIEWS = ['ZoomSegments', 'ZoomMenu'];
+
+// --self-test points lintPlugin at its generated fixture tree.
+const PLUGINS_DIR_OVERRIDE = { dir: null };
 
 function read(file) {
   return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
@@ -63,8 +85,53 @@ function count(text, needle) {
   return n;
 }
 
-function lintPlugin(plugin) {
-  const dir = path.join(PLUGINS_DIR, plugin);
+/// The zoom rules (5-7) for one plugin; [] when the plugin is not (yet) zoomed.
+function lintZoom(dir, plugin, zoomPlugins, controller, uidesc, tests) {
+  const placed = uidesc === null ? 0 : ZOOM_VIEWS.reduce((n, v) => n + count(uidesc, `custom-view-name="${v}"`), 0);
+  if (!zoomPlugins.includes(plugin) && placed === 0) return [];
+  const problems = [];
+
+  // 5. The controller, and no sizing from the zoomed frame anywhere in src/.
+  if (!controller.includes('enableZoom(')) {
+    problems.push('controller does not call enableZoom("<PluginName>") on the editor in createView');
+  }
+  if (!controller.includes('createZoomControlView(')) {
+    problems.push('controller does not build the zoom controls with Krate::Plugins::createZoomControlView in createCustomView');
+  }
+  for (const file of filesUnder(path.join(dir, 'src'), ['.cpp', '.h'])) {
+    const lines = read(file).split('\n');
+    lines.forEach((line, i) => {
+      if (/(\bframe\s*->|getFrame\s*\(\s*\)\s*->)\s*getViewSize\s*\(/.test(line)) {
+        problems.push(`${path.relative(dir, file).replace(/\\/g, '/')}:${i + 1} sizes from the zoomed frame ` +
+          '(getViewSize); use Krate::Plugins::frameDesignRect(*frame)');
+      }
+    });
+  }
+
+  // 6. The layout.
+  if (uidesc === null) {
+    problems.push('missing resources/editor.uidesc');
+  } else {
+    if (placed === 0) problems.push('editor.uidesc places no ZoomSegments or ZoomMenu view');
+    const zoomTag = /<view\b[^>]*custom-view-name="(?:ZoomSegments|ZoomMenu)"[^>]*>/g;
+    for (const match of uidesc.matchAll(zoomTag)) {
+      for (const attr of ['segment-names', 'control-tag', 'session-tag']) {
+        if (match[0].includes(`${attr}=`)) {
+          problems.push(`a zoom view in editor.uidesc carries ${attr} (the steps come from the code; zoom is no parameter)`);
+        }
+      }
+    }
+  }
+
+  // 7. The runtime test.
+  if (!tests.some((text) => text.includes('exerciseEditorZoom('))) {
+    problems.push('no test calls Krate::TestSupport::exerciseEditorZoom (add <Plugin>_EditorZoom to the editor test)');
+  }
+  return problems;
+}
+
+function lintPlugin(plugin, zoomPlugins = ZOOM_PLUGINS) {
+  const dir = path.join(PLUGINS_DIR_OVERRIDE.dir || PLUGINS_DIR, plugin);
   const problems = [];
 
   // 1. The update config.
@@ -112,12 +179,88 @@ function lintPlugin(plugin) {
   }
 
   // 4. The runtime test.
-  const tests = filesUnder(path.join(dir, 'tests'), ['.cpp']);
-  if (!tests.some((f) => read(f).includes('openEditorAndCountSharedViews('))) {
+  const tests = filesUnder(path.join(dir, 'tests'), ['.cpp']).map(read);
+  if (!tests.some((text) => text.includes('openEditorAndCountSharedViews('))) {
     problems.push('no test calls Krate::TestSupport::openEditorAndCountSharedViews (add the case to the editor lifecycle test)');
   }
 
+  // 5-7. Editor zoom.
+  const uidesc = fs.existsSync(uidescPath) ? read(uidescPath) : null;
+  problems.push(...lintZoom(dir, plugin, zoomPlugins, controller, uidesc, tests));
+
   return problems;
+}
+
+// --self-test: a generated plugin with the full baseline, then one zoom defect at a time.
+function selfTest() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-editor-baseline-'));
+  const write = (rel, text) => {
+    const file = path.join(root, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  const controllerOk = [
+    'std::make_unique<Krate::Plugins::UpdateChecker>(); Krate::Plugins::createSharedEditorView(',
+    'checkForUpdate(false); startPolling(); stopPolling();',
+    'editor->enableZoom("Zp"); Krate::Plugins::createZoomControlView(name, attributes, editor);',
+    'auto r = Krate::Plugins::frameDesignRect(*frame);',
+  ].join('\n');
+  const zoomView = '<view custom-view-name="ZoomMenu" class="COptionMenu" origin="200, 4" size="54, 18"/>';
+  const uidescWith = (zoom) => `<template name="editor">\n${zoom}\n` +
+    '<view custom-view-name="CheckForUpdatesButton"/>\n<view custom-view-name="VersionLabel"/>\n' +
+    '<view custom-view-name="UpdateBanner"/>\n</template>\n';
+  const make = ({ controller = controllerOk, uidesc = uidescWith(zoomView), test = 'exerciseEditorZoom(' } = {}) => {
+    fs.rmSync(path.join(root, 'plugins'), { recursive: true, force: true });
+    write('plugins/zp/CMakeLists.txt', '');
+    write('plugins/zp/src/update/zp_update_config.h', 'versions.json');
+    write('plugins/zp/src/controller/controller.cpp', controller);
+    write('plugins/zp/resources/editor.uidesc', uidesc);
+    write('plugins/zp/tests/editor_test.cpp', `openEditorAndCountSharedViews(); ${test}`);
+  };
+  const run = (zoomPlugins) => {
+    const saved = PLUGINS_DIR_OVERRIDE.dir;
+    PLUGINS_DIR_OVERRIDE.dir = path.join(root, 'plugins');
+    try {
+      return lintPlugin('zp', zoomPlugins);
+    } finally {
+      PLUGINS_DIR_OVERRIDE.dir = saved;
+    }
+  };
+
+  const cases = [
+    ['fully wired zoom plugin is clean', {}, ['zp'], 0, null],
+    ['a plugin without zoom is not checked', { uidesc: uidescWith(''), controller: 'std::make_unique<Krate::Plugins::UpdateChecker>(); Krate::Plugins::createSharedEditorView( checkForUpdate( startPolling( stopPolling(', test: '' }, [], 0, null],
+    ['a listed plugin without a zoom view', { uidesc: uidescWith('') }, ['zp'], 1, 'places no ZoomSegments'],
+    ['an unlisted plugin with a zoom view is checked', { test: '' }, [], 1, 'exerciseEditorZoom'],
+    ['missing enableZoom', { controller: controllerOk.replace('editor->enableZoom("Zp"); ', '') }, ['zp'], 1, 'enableZoom'],
+    ['missing createZoomControlView', { controller: controllerOk.replace('Krate::Plugins::createZoomControlView(name, attributes, editor);', '') }, ['zp'], 1, 'createZoomControlView'],
+    ['sizing from the zoomed frame', { controller: `${controllerOk}\nauto s = frame->getViewSize();` }, ['zp'], 1, 'controller.cpp:5'],
+    ['sizing from getFrame()', { controller: `${controllerOk}\nauto s = getFrame ()->getViewSize ();` }, ['zp'], 1, 'getViewSize'],
+    ['a zoom view with segment-names', { uidesc: uidescWith(zoomView.replace('/>', ' segment-names="a,b"/>')) }, ['zp'], 1, 'segment-names'],
+    ['a zoom view with a control-tag', { uidesc: uidescWith(zoomView.replace('/>', ' control-tag="Gain"/>')) }, ['zp'], 1, 'control-tag'],
+    ['a zoom view with a session-tag', { uidesc: uidescWith(zoomView.replace('/>', ' session-tag="9300"/>')) }, ['zp'], 1, 'session-tag'],
+  ];
+
+  let failed = 0;
+  try {
+    for (const [name, fixture, zoomPlugins, expected, needle] of cases) {
+      make(fixture);
+      const problems = run(zoomPlugins);
+      const ok = problems.length === expected && (needle === null || problems.some((p) => p.includes(needle)));
+      if (!ok) {
+        failed++;
+        console.error(`self-test FAILED: ${name}: expected ${expected} problem(s)${needle ? ` naming "${needle}"` : ''}, got:`);
+        for (const p of problems) console.error(`    ${p}`);
+      }
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  if (failed > 0) {
+    console.error(`lint-plugin-editor-baseline --self-test: ${failed} of ${cases.length} case(s) failed`);
+    process.exit(1);
+  }
+  console.log(`lint-plugin-editor-baseline --self-test: OK - ${cases.length} cases`);
 }
 
 function main() {
@@ -150,7 +293,8 @@ function main() {
 }
 
 try {
-  main();
+  if (process.argv.includes('--self-test')) selfTest();
+  else main();
 } catch (err) {
   console.error(`lint-plugin-editor-baseline: internal error: ${err.stack || err}`);
   process.exit(2);

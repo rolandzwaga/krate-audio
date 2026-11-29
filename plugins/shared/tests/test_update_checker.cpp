@@ -3,20 +3,21 @@
 #include "update/update_checker.h"
 #include "platform/preset_paths.h"
 
+#include <scoped_settings_dir.h>
+
 #include <algorithm>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <optional>
-#include <random>
 #include <string>
-#include <system_error>
 #include <thread>
 #include <vector>
 
 using Krate::Plugins::UpdateChecker;
 using Krate::Plugins::UpdateCheckerConfig;
+using Krate::TestSupport::kSettingsEnvVar;
+using Krate::TestSupport::readEnv;
+using Krate::TestSupport::ScopedSettingsDirRedirect;
 
 // ==============================================================================
 // Settings-dir redirect: UpdateChecker reads and writes
@@ -27,49 +28,6 @@ using Krate::Plugins::UpdateCheckerConfig;
 
 namespace {
 
-#ifdef _WIN32
-constexpr const char* kSettingsEnvVar = "APPDATA";          // preset_paths.cpp: getAppSettingsDirectory, _WIN32
-#elif defined(__APPLE__)
-constexpr const char* kSettingsEnvVar = "HOME";             // preset_paths.cpp: getAppSettingsDirectory, __APPLE__
-#else
-constexpr const char* kSettingsEnvVar = "XDG_CONFIG_HOME";  // preset_paths.cpp: getAppSettingsDirectory, Linux
-#endif
-
-std::optional<std::string> readEnv(const char* name) {
-#ifdef _MSC_VER
-    // getenv_s instead of std::getenv avoids C4996.
-    std::size_t len = 0;
-    if (getenv_s(&len, nullptr, 0, name) != 0 || len == 0u) {
-        return std::nullopt;
-    }
-    std::string value(len, '\0');
-    if (getenv_s(&len, value.data(), value.size(), name) != 0 || len == 0u) {
-        return std::nullopt;
-    }
-    value.resize(len - 1u);  // len counts the terminating null
-    return value;
-#else
-    const char* v = std::getenv(name);
-    if (v == nullptr) {
-        return std::nullopt;
-    }
-    return std::string(v);
-#endif
-}
-
-void writeEnv(const char* name, const std::optional<std::string>& value) {
-#ifdef _WIN32
-    // An empty value removes the variable.
-    _putenv_s(name, value ? value->c_str() : "");
-#else
-    if (value) {
-        setenv(name, value->c_str(), 1);
-    } else {
-        unsetenv(name);
-    }
-#endif
-}
-
 /// True when every component of root (lexically normalised) is a prefix of p's.
 bool isUnder(const std::filesystem::path& p, const std::filesystem::path& root) {
     const auto np = p.lexically_normal();
@@ -79,41 +37,6 @@ bool isUnder(const std::filesystem::path& p, const std::filesystem::path& root) 
     }
     return std::mismatch(nr.begin(), nr.end(), np.begin(), np.end()).first == nr.end();
 }
-
-/// Redirects the settings root that getAppSettingsDirectory reads to a fresh temp directory for its lifetime.
-class ScopedSettingsDirRedirect {
-public:
-    ScopedSettingsDirRedirect() {
-        std::random_device rd;
-        constexpr const char* kHex = "0123456789abcdef";
-        std::string suffix;
-        for (int i = 0; i < 16; ++i) {
-            suffix += kHex[rd() & 0xFu];
-        }
-        root_ = std::filesystem::temp_directory_path() / ("krate-update-test-" + suffix);
-        std::filesystem::create_directories(root_);
-        previous_ = readEnv(kSettingsEnvVar);
-        writeEnv(kSettingsEnvVar, root_.string());
-    }
-
-    // Declared before every checker in its scope, so each checker's destructor joins its worker before the restore.
-    ~ScopedSettingsDirRedirect() {
-        writeEnv(kSettingsEnvVar, previous_);
-        std::error_code ec;
-        std::filesystem::remove_all(root_, ec);
-    }
-
-    ScopedSettingsDirRedirect(const ScopedSettingsDirRedirect&) = delete;
-    ScopedSettingsDirRedirect& operator=(const ScopedSettingsDirRedirect&) = delete;
-    ScopedSettingsDirRedirect(ScopedSettingsDirRedirect&&) = delete;
-    ScopedSettingsDirRedirect& operator=(ScopedSettingsDirRedirect&&) = delete;
-
-    [[nodiscard]] const std::filesystem::path& root() const { return root_; }
-
-private:
-    std::filesystem::path root_;
-    std::optional<std::string> previous_;
-};
 
 }  // namespace
 
@@ -488,7 +411,7 @@ TEST_CASE("UpdateChecker - one v2 plugin among eight v1 plugins is read as v1", 
 
     const auto envBefore = readEnv(kSettingsEnvVar);
     {
-        ScopedSettingsDirRedirect settings;  // declared before every checker (its destructor comment, :97)
+        ScopedSettingsDirRedirect settings;  // declared before every checker (its destructor comment, scoped_settings_dir.h)
         for (const auto& name : names) {
             INFO("plugin " << name);
             const auto settingsDir = Krate::Plugins::Platform::getAppSettingsDirectory(name);

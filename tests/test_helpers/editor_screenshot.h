@@ -267,6 +267,18 @@ enum class CardFit : std::uint8_t { Cover, Contain };
     return rect;
 }
 
+/// Review images of the editor at the zoom steps above 100 % (specs/ui-zoom/plan.md step P.6): zoom-125.png ..
+/// zoom-200.png in @p dir. A draw context scaled by the step is what the frame zoom does, so they show soft hairlines
+/// and clipped text without a host. Not committed, not asserted on. Returns how many were written.
+inline int writeZoomShots(VSTGUI::CViewContainer* root, const std::filesystem::path& dir) {
+    int written = 0;
+    for (const int percent : {125, 150, 175, 200}) {
+        const auto file = dir / ("zoom-" + std::to_string(percent) + ".png");
+        written += writeShot(root, root->getViewSize(), file, percent / 100.0) > 0 ? 1 : 0;
+    }
+    return written;
+}
+
 /// card.png: @p region of the editor (in root coordinates, as currently shown) at 600 x 315. Returns the PNG's size.
 inline std::size_t writeCard(VSTGUI::CViewContainer* root, const std::filesystem::path& dir,
                              const VSTGUI::CRect& region, CardFit fit = CardFit::Cover) {

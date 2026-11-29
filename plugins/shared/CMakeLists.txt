@@ -54,6 +54,11 @@ add_library(KratePluginsShared STATIC
     # Editor every createView returns (Linux: host run loop bridge, below)
     src/ui/krate_vst3_editor.h
 
+    # Editor zoom: steps, ui_state.json store, the ZoomSegments / ZoomMenu controls (specs/ui-zoom)
+    src/ui/editor_zoom.h
+    src/ui/editor_zoom_store.cpp
+    src/ui/zoom_control_view.h
+
     # Display Data Bridge (SharedDisplayBridge — Tier 3 visualizer fallback)
     src/display/shared_display_bridge.h
     src/display/shared_display_bridge.cpp

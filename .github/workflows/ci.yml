@@ -221,8 +221,12 @@ jobs:
       # with a runtime test that counts them. Walks every plugins/ directory, so
       # a new plugin is held to it from its first push. Gradus and Membrum
       # shipped without the update check and Innexus never started it.
-      - name: Plugin editor baseline lint (update check + version label)
-        run: node tools/lint-plugin-editor-baseline.js
+      # It also holds each plugin that has editor zoom (specs/ui-zoom) to the full
+      # zoom wiring; the self-test checks those rules on generated fixtures.
+      - name: Plugin editor baseline lint (update check + version label + zoom)
+        run: |
+          node tools/lint-plugin-editor-baseline.js --self-test
+          node tools/lint-plugin-editor-baseline.js
       # The AUv2 .component's Info.plist is generated from au-info.plist.in so
       # CFBundleVersion / AudioComponents version follow version.json (Ruinae
       # audit R-191). Reads the template; a configured tree's generated plist too.
