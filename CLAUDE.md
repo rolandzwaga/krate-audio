@@ -282,6 +282,12 @@ with the red behind each rule: `dsp/CLAUDE.md` "The macOS leg builds with -ffast
 allocation-detector probe with `TestHelpers::allocateObservably()`, since clang elides a local container that never
 escapes (`tools/lint-allocation-probes.js`). Both went red on macOS only, 2026-11-14.
 
+**A COptionMenu popped up from code takes its pick in the completion callback**
+(`menu->popup(frame, where, [](COptionMenu* m) { m->getLastResult(); ... })`), never by reading the menu after
+`popup()` returns: that blocks only for native menus (Windows, macOS). Linux always uses VSTGUI's GenericOptionMenu,
+which returns at once, so every pick was lost in the Gradus / Ruinae sequencer lanes (user report, 2026-11-29). A
+headless test frame has no platform menu at all, so no Windows test can see it. Gated by `tools/lint-option-menu-popup.js`.
+
 **Linux test harnesses have no run loop:** `Timer::create` returns nullptr without an injected run-loop factory, so an
 SDK path that needs a Timer (the DataExchange `IMessage` fallback) never runs in a bare test. Real hosts inject one.
 Gate such non-vacuity checks on Linux instead of asserting them.

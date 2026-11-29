@@ -417,7 +417,7 @@ public:
 
         // Right-click in header area: open copy/paste context menu
         if (buttons.isRightButton() && headerRect.pointInside(where)) {
-            if (header_.handleRightClick(where, headerRect, getFrame())) {
+            if (header_.handleRightClick(where, headerRect, getFrame(), this)) {
                 return VSTGUI::kMouseEventHandled;
             }
         }
@@ -428,7 +428,7 @@ public:
         // Delegate header interaction
         VSTGUI::CPoint framePoint(where);
         localToFrame(framePoint);
-        if (header_.handleMouseDown(where, framePoint, headerRect, getFrame())) {
+        if (header_.handleMouseDown(where, framePoint, headerRect, getFrame(), this)) {
             if (isCollapsed() != wasCollapsed && collapseCallback_) {
                 collapseCallback_();
             }
@@ -497,12 +497,15 @@ public:
             menu->setCurrent(static_cast<int32_t>(currentCond));
         }
 
-        // Show popup
+        // Show popup. The pick arrives in the completion callback, never by reading the menu after popup() returns:
+        // on Linux VSTGUI's GenericOptionMenu returns at once and calls back after the user picks, so reading the
+        // index right away dropped every pick (user report 2026-11-29; tools/lint-option-menu-popup.js). The callback
+        // keeps this lane alive until it has run.
         menu->setListener(nullptr);
-        menu->popup(getFrame(), frameWhere);
-
-        int selectedIndex = menu->getCurrentIndex();
-        if (selectedIndex >= 0 && selectedIndex < kConditionCount) {
+        menu->popup(getFrame(), frameWhere,
+                    [this, self = VSTGUI::shared(this), step](VSTGUI::COptionMenu* m) {
+            const int selectedIndex = m->getLastResult();  // -1 when dismissed
+            if (selectedIndex < 0 || selectedIndex >= kConditionCount) return;
             if (beginEditCallback_ && stepConditionBaseParamId_ != 0) {
                 beginEditCallback_(stepConditionBaseParamId_ + static_cast<uint32_t>(step));
             }
@@ -517,9 +520,10 @@ public:
             if (endEditCallback_ && stepConditionBaseParamId_ != 0) {
                 endEditCallback_(stepConditionBaseParamId_ + static_cast<uint32_t>(step));
             }
-        }
+            setDirty(true);
+        });
 
-        menu->forget();
+        menu->forget();  // the frame holds the menu while it is open
         setDirty(true);
         return VSTGUI::kMouseEventHandled;
     }

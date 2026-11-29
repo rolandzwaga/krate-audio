@@ -513,7 +513,7 @@ public:
 
         // Right-click in header area: open copy/paste context menu
         if (buttons.isRightButton() && headerRect.pointInside(where)) {
-            if (header_.handleRightClick(where, headerRect, getFrame())) {
+            if (header_.handleRightClick(where, headerRect, getFrame(), this)) {
                 return VSTGUI::kMouseEventHandled;
             }
         }
@@ -524,7 +524,7 @@ public:
         // Delegate header interaction to ArpLaneHeader
         VSTGUI::CPoint framePoint(where);
         localToFrame(framePoint);
-        if (header_.handleMouseDown(where, framePoint, headerRect, getFrame())) {
+        if (header_.handleMouseDown(where, framePoint, headerRect, getFrame(), this)) {
             // If collapse state changed, fire the collapse callback
             if (isCollapsed() != wasCollapsed && collapseCallback_) {
                 collapseCallback_();

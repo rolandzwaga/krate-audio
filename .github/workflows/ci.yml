@@ -227,6 +227,13 @@ jobs:
         run: |
           node tools/lint-plugin-editor-baseline.js --self-test
           node tools/lint-plugin-editor-baseline.js
+      # A COptionMenu popped up from code takes its pick in the completion
+      # callback: on Linux popup() returns before the user picks, so a pick read
+      # right after it is lost (Gradus sequencer dropdowns, 2026-11-29).
+      - name: Option menu popup lint (pick in the callback)
+        run: |
+          node tools/lint-option-menu-popup.js --self-test
+          node tools/lint-option-menu-popup.js
       # The AUv2 .component's Info.plist is generated from au-info.plist.in so
       # CFBundleVersion / AudioComponents version follow version.json (Ruinae
       # audit R-191). Reads the template; a configured tree's generated plist too.
