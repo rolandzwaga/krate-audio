@@ -5,11 +5,11 @@ All notable changes to Membrum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0] - 2026-11-29
 
 ### Added
 
-- **Three new per-pad controls: Body Trim, Noise Cloud and Head Coupling** — Body Trim sets a pad's body level in dB after the strike normalisation. Noise Cloud gives hats and cymbals a dense, sample-rate-independent shimmer with no partial above 19 kHz. Head Coupling couples the two heads of a drum. Projects and kits saved with earlier versions load with each pad's Body Trim set to reproduce its old level, and Noise Cloud and Head Coupling off. The saved-state format is now version 7 (it was 5); older states load, newer states are refused by older Membrum versions.
+- **Four new per-pad controls: Body Trim, Kettle, Noise Cloud and Head Coupling** — Body Trim sets a pad's body level in dB after the strike normalisation. Kettle (Body Physics) gives a membrane the longer, kettle-loaded ring of a timpani. Noise Cloud gives hats and cymbals a dense, sample-rate-independent shimmer with no partial above 19 kHz. Head Coupling couples the two heads of a drum. Projects and kits saved with earlier versions load with each pad's Body Trim set to reproduce its old level, and Kettle, Noise Cloud and Head Coupling off. The saved-state format is now version 7 (it was 5); older states load, newer states are refused by older Membrum versions.
 
 ### Changed
 
@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A held Friction note bows the body** — A held note on a Friction pad now drives a stick-slip bow against the body until note-off; Mode Inject holds its level until note-off as well.
 - **Sample rate no longer changes the sound** — Pads now sound the same at 44.1, 48 and 96 kHz: pitch, decay, level, spectrum and the held bow's timing no longer depend on the host's rate.
 - **Tone-shaper resonance shapes the timbre, not the level** — Turning up the tone shaper's resonance no longer makes a pad louder; one make-up gain after the filter keeps the level. Its 5 Hz DC blocker is gone, so no pad gets a sub-audio tail.
+- **Membrum now reports 1 ms of latency** — The output limiter looks 1 ms ahead, so loud hits no longer reach its ceiling sample by sample. Hosts compensate it (44, 48 or 96 samples at 44.1, 48 or 96 kHz); the aux outputs are delayed to stay aligned with the main output.
+- **Per-pad Decay always changes the ring, and Body Damping edits are exact** — The body-damping controls had a hidden "default" value, so writing back the displayed value could change a pad's decay (the default kick 1.27 s -> 0.25 s) and a small nudge could jump it. Every value now means one damping, and Decay scales the ring of every modal pad by at least 2x across its range. Material Morph now also moves the damping.
 
 ### Fixed
 
@@ -35,13 +37,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Feedback pads could clip or never stop** — The Feedback exciter's loop stays below the clip rail and below unity gain, and its voice retires.
 - **Raising the pitch envelope's Time could drop a pad to 20 Hz** — It no longer does, and the editor shows when Size does not set a pad's pitch.
 - **Loading a kit could carry over the previous kit's ringing** — Kit switches fade the old kit out; a hi-hat choke works on a fresh instance without loading a state first.
-
-## [0.12.6] - 2026-11-24
-
-### Fixed
-
+- **Morph End set on the XY morph pad was lost** — Dragging the pad changed what you heard, but the parameter stayed put, so the value was missing from saved kits and automation. The pad now sets the parameter, and its cursor follows pad selection, automation and preset loads.
+- **The editor's readouts and indicators were wrong** — Filter-envelope times, Size and the pitch-envelope controls now read in the units and laws the engine uses (a Decay of 0.5 shows 250 ms, not 1.00 s; Size shows the body's fundamental). The pad grid shows each pad's category, choke group and output bus. Controls dim only where the engine ignores them. Meters no longer miss peaks between screen updates, and fall smoothly.
+- **The Max Polyphony slider and the inline kit and pad browsers misbehaved** — Dragging the slider changed nothing (Membrum stayed at 8 voices); it now sets the polyphony and follows automation and loads. The browsers step through presets in order, and a project load no longer shows a stale kit or pad name.
+- **Switching between Simple and Advanced view could crash the host** — The toggle button used itself after the view swap had deleted it.
+- **A pad's tail could jump between outputs, and pan and coupling were slightly off** — Pan and output bus are now fixed for the life of a note, centre pan is exactly unity, and a panned pad no longer excites coupling more weakly. At sample rates outside 22-192 kHz Membrum played out of tune; it now runs at the host's rate. The top of the cutoff knob bypassed only the lowpass, so a highpass no longer jumps 9.6 dB there.
+- **Mode Inject could clip at full amount** — It is now scaled to the body's level (peak -8.6 dBFS at amount 1 instead of 0 dBFS with clipped samples). Pads that use it, mostly on Tabla and the Experimental FX Kit, are quieter, with shorter tails.
 - **Reopening the editor on Linux crashed the host, opened it black or drew it without text** *(shared editor)* — The GUI library closes its display connection when the last editor closes but left its drawing state for that connection behind; a later editor could inherit it, and the host aborted or the editor drew without its labels (seen in Carla and Ardour). That state is now cleared before the connection closes. The editor also stayed black after a reopen until its window was moved, because display events already received were not handled until new ones arrived; they are now handled while the editor is open.
-
 - **Opening the editor crashed Carla on Linux** *(shared editor)* — Carla hands a plugin its event loop only through the editor window, which left the GUI library without one, so opening the editor crashed the host. The editor now takes the event loop from its own window, keeps it working while several instances have their editors open, and lets go of it when the last editor closes. Hosts that worked before are unaffected.
 
 ## [0.12.5] - 2026-11-23
