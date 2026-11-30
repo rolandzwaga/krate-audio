@@ -314,8 +314,8 @@ inline void loadBBDParams(BBDParams& params, Steinberg::IBStreamer& streamer) {
 // Controller State Sync (from IBStreamer)
 // ==============================================================================
 // Template function that reads stream values and calls a callback with
-// (paramId, normalizedValue). This allows both syncBBDParamsToController
-// and loadComponentStateWithNotify to use the same parsing logic.
+// (paramId, normalizedValue). syncBBDParamsToController uses it (from setComponentState,
+// which a preset-browser load also runs).
 // ==============================================================================
 
 template<typename SetParamFunc>

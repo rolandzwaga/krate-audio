@@ -101,8 +101,8 @@ public:
     /// Restore processor state (called by host for project load)
     Steinberg::tresult PLUGIN_API setState(Steinberg::IBStream* state) override;
 
-    /// "LoadPresetState" (binary "bytes"): a preset-browser load. The bytes take the
-    /// setState path, so a browser load and a host load apply the same way (R-209)
+    /// The shared preset state messages (preset_state_transport.h): a save asks for getState's bytes, a
+    /// preset-browser load takes the setState path, so a browser load and a host load apply the same way
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     // ===========================================================================

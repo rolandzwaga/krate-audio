@@ -15,12 +15,12 @@
 // ==============================================================================
 
 #include "public.sdk/source/vst/vsteditcontroller.h"
-#include "public.sdk/source/common/memorystream.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 #include "preset/preset_manager.h"
 #include "update/update_checker.h"
 #include "controller/tap_editor_param_bridge.h"
 
+#include <filesystem>
 #include <memory>
 
 namespace Krate::Plugins {
@@ -68,6 +68,9 @@ public:
 
     /// Restore controller-specific state
     Steinberg::tresult PLUGIN_API setState(Steinberg::IBStream* state) override;
+
+    /// The processor's preset state replies (KratePresetStateBytes) go to the preset manager
+    Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     /// Create the plugin editor (UI)
     /// Constitution Principle V: Use VSTGUI UIDescription
@@ -136,6 +139,14 @@ public:
     /// Get the preset manager instance
     Krate::Plugins::PresetManager* getPresetManager() const { return presetManager_.get(); }
 
+    /// Test only: rebuilds the preset manager over @p userDir / @p factoryDir (the state-paths probe never writes
+    /// to the real preset folders). Never with an editor open: its views hold the old manager.
+    Krate::Plugins::PresetManager* presetManagerForTest(std::filesystem::path userDir,
+                                                        std::filesystem::path factoryDir) {
+        createPresetManager(std::move(userDir), std::move(factoryDir));
+        return presetManager_.get();
+    }
+
     // ===========================================================================
     // Custom Pattern Editor (Spec 046)
     // ===========================================================================
@@ -147,7 +158,7 @@ public:
     /// Reset the active custom taps to the even division of the playable length at 0 dB (design 3.4)
     void resetPatternToDefault() const;
 
-    /// True while setComponentState / loadComponentStateWithNotify loads parameters in bulk
+    /// True while setComponentState loads parameters in bulk
     [[nodiscard]] bool isBulkParamLoad() const { return bulkParamLoad_; }
 
     /// The tap pattern editor of the open MultiTap panel, looked up by its tag (920) on every call; null when no
@@ -157,12 +168,6 @@ public:
     /// Test counters of the pushes into the tap editor: full pushes, and per-id pushes outside a full push
     [[nodiscard]] size_t tapEditorFullPushCountForTest() const { return tapEditorFullPushCount_; }
     [[nodiscard]] size_t tapEditorIdPushCountForTest() const { return tapEditorIdPushCount_; }
-
-    /// Create a memory stream containing the current component state
-    /// Used for preset saving - serializes controller's parameter values
-    /// in the same format as Processor::getState()
-    /// @return New MemoryStream (caller must release), or nullptr on failure
-    Steinberg::MemoryStream* createComponentStateStream();
 
     // ===========================================================================
     // Factory
@@ -255,7 +260,7 @@ private:
     // ==========================================================================
 
     /// Guard flag: when true, setParamNormalized() skips per-param view updates.
-    /// Set during bulk parameter loads (setComponentState, loadComponentStateWithNotify)
+    /// Set during bulk parameter loads (setComponentState)
     /// to avoid thousands of individual invalidRect() calls that crash VSTGUI.
     bool bulkParamLoad_ = false;
 
@@ -285,20 +290,16 @@ private:
     /// Called once after bulk parameter loads instead of per-param updates.
     void syncAllViews();
 
+    /// Builds the preset manager and its save / load wiring (empty paths: the platform preset folders)
+    void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
+
     // ==========================================================================
-    // Preset Loading Helpers
+    // Edit Helpers
     // ==========================================================================
 
     /// Edit a parameter with full notification (beginEdit + setParamNormalized + performEdit + endEdit)
-    /// Used when loading presets to notify the host of parameter changes
+    /// Used by the tap editor's Copy to notify the host of parameter changes
     void editParamWithNotify(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value);
-
-    /// Load component state from stream with host notification (the preset browser's load)
-    /// Hands the bytes to the processor ("LoadPresetState", binary "bytes"; its setState runs on them),
-    /// then parses them as setComponentState() does, with performEdit for the host's automation and undo
-    /// @param state Stream containing component state in Processor::getState() format
-    /// @return true on success
-    bool loadComponentStateWithNotify(Steinberg::IBStream* state);
 };
 
 } // namespace Iterum

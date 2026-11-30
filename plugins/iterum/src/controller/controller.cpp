@@ -11,6 +11,7 @@
 
 #include "preset/preset_manager.h"
 #include "preset/iterum_preset_config.h"
+#include "preset/preset_state_transport.h"
 #include "update/iterum_update_config.h"
 #include "ui/preset_browser_view.h"
 #include "ui/save_preset_dialog_view.h"
@@ -21,7 +22,6 @@
 #include "ui/zoom_control_view.h"
 
 #include "public.sdk/source/vst/vstparameters.h"
-#include "pluginterfaces/vst/ivstcomponent.h"
 
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/platform/iplatformframe.h"
@@ -31,7 +31,6 @@
 #include "vstgui/uidescription/uiviewswitchcontainer.h"
 #include "vstgui/uidescription/uiattributes.h"
 
-#include <array>
 #include <vector>
 #include <atomic>
 
@@ -222,27 +221,35 @@ Steinberg::tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     // ==========================================================================
     // Preset Manager (Spec 042)
     // ==========================================================================
-    // Create PresetManager for preset browsing/scanning.
-    // Note: We pass nullptr for processor since the controller doesn't have
-    // direct access to it. We provide a state provider callback for saving.
-    presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(makeIterumPresetConfig());
-
-    // Set state provider callback for preset saving
-    presetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
-        return this->createComponentStateStream();
-    });
-
-    // Set load provider callback for preset loading
-    presetManager_->setLoadProvider(
-        [this](Steinberg::IBStream* state,
-               const Krate::Plugins::PresetInfo& /*info*/) -> bool {
-            return this->loadComponentStateWithNotify(state);
-        });
+    createPresetManager({}, {});
 
     // Update checker
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeIterumUpdateConfig());
 
     return Steinberg::kResultTrue;
+}
+
+void Controller::createPresetManager(std::filesystem::path userDirOverride,
+                                     std::filesystem::path factoryDirOverride) {
+    // One state writer, one apply path (specs/state-path-audit): a save writes the processor's own getState bytes,
+    // asked for by message (hosts do not answer IComponent on their handler); a load runs the processor's setState
+    // and mirrors the same bytes through setComponentState, with no performEdit replay.
+    presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
+        makeIterumPresetConfig(), std::move(userDirOverride), std::move(factoryDirOverride));
+    presetManager_->setStateRequester(
+        [this](std::uint32_t requestId) { return Krate::Plugins::requestProcessorState(*this, requestId); });
+    presetManager_->setLoadProvider(
+        [this](Steinberg::IBStream* state, const Krate::Plugins::PresetInfo& /*info*/) -> bool {
+            return Krate::Plugins::loadPresetStateSinglePath(
+                *this, state, [this](Steinberg::IBStream* mirror) { return setComponentState(mirror); });
+        });
+}
+
+Steinberg::tresult PLUGIN_API Controller::notify(Steinberg::Vst::IMessage* message) {
+    if (presetManager_ && Krate::Plugins::forwardStateBytes(message, *presetManager_)) {
+        return Steinberg::kResultOk;
+    }
+    return EditControllerEx1::notify(message);
 }
 
 Steinberg::tresult PLUGIN_API Controller::terminate() {
@@ -1312,31 +1319,7 @@ void Controller::pushPresetPatternToTapEditor(TapPatternEditor& view) {
 }
 
 // ==============================================================================
-// State Serialization for Preset Saving
-// ==============================================================================
-
-Steinberg::MemoryStream* Controller::createComponentStateStream() {
-    // Delegate to host via IComponent::getState() -- does NOT re-serialize
-    // parameters from the controller. This guarantees the saved stream matches
-    // Processor::getState() byte-for-byte (and avoids drift bugs such as the
-    // legacy hand-written Freeze block, which wrote hardcoded placeholders
-    // instead of the live freeze parameters). Caller owns the returned stream.
-    Steinberg::FUnknownPtr<Steinberg::Vst::IComponent> component(getComponentHandler());
-    if (!component)
-        return nullptr;
-
-    auto* stream = new Steinberg::MemoryStream();
-    if (component->getState(stream) != Steinberg::kResultOk) {
-        stream->release();
-        return nullptr;
-    }
-
-    stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
-    return stream;
-}
-
-// ==============================================================================
-// Preset Loading Helpers
+// Edit Helpers
 // ==============================================================================
 
 void Controller::editParamWithNotify(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value) {
@@ -1352,92 +1335,10 @@ void Controller::editParamWithNotify(Steinberg::Vst::ParamID id, Steinberg::Vst:
     endEdit(id);
 }
 
-bool Controller::loadComponentStateWithNotify(Steinberg::IBStream* state) {
-    // ==========================================================================
-    // Load component state with host notification
-    // Uses the same loadXxxParamsToController template functions as setComponentState
-    // to ensure parsing logic is never duplicated
-    // ==========================================================================
-
-    if (!state) {
-        return false;
-    }
-
-    // Read the whole stream first (an IBStream may not seek): the processor gets
-    // these bytes, and the parse below reads the same buffer
-    std::vector<char> bytes;
-    {
-        constexpr Steinberg::int32 kChunkSize = 4096;
-        std::array<char, kChunkSize> chunk{};
-        Steinberg::int32 bytesRead = 0;
-        while (state->read(chunk.data(), kChunkSize, &bytesRead) == Steinberg::kResultTrue && bytesRead > 0) {
-            bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + bytesRead);
-        }
-    }
-    if (bytes.empty()) {
-        return false;
-    }
-
-    // One preset-load path (R-209): the processor runs setState on these bytes,
-    // exactly as on a host load
-    if (auto msg = Steinberg::owned(allocateMessage())) {
-        msg->setMessageID("LoadPresetState");
-        if (auto* attrs = msg->getAttributes()) {
-            attrs->setBinary("bytes", bytes.data(), static_cast<Steinberg::uint32>(bytes.size()));
-            sendMessage(msg);
-        }
-    }
-
-    bulkParamLoad_ = true;  // Suppress per-param view updates during bulk load
-    FrameInvalidationGuard frameGuard(activeEditor_);  // Suppress VSTGUI invalidRect
-
-    // The edits tell the host (automation, undo, dirty flag) and the UI the new
-    // values; they carry the values the processor already holds
-    Steinberg::MemoryStream memStream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
-    Steinberg::IBStreamer streamer(&memStream, kLittleEndian);
-    Steinberg::int32 intVal = 0;
-    float floatVal = 0.0f;
-
-    // Lambda to call editParamWithNotify (captures this)
-    auto setParamWithNotify = [this](Steinberg::Vst::ParamID id, double val) {
-        editParamWithNotify(id, val);
-    };
-
-    // Global parameters (not part of mode params, handled directly)
-    if (streamer.readFloat(floatVal)) {
-        editParamWithNotify(kGainId, static_cast<double>(floatVal / 2.0f));
-    }
-    if (streamer.readInt32(intVal)) {
-        editParamWithNotify(kModeId, static_cast<double>(intVal) / 9.0);
-    }
-
-    // All mode params use the shared template functions
-    // This ensures loadComponentStateWithNotify and syncXxxParamsToController
-    // use identical parsing logic - eliminating the bug class where they get out of sync
-    loadGranularParamsToController(streamer, setParamWithNotify);
-    loadSpectralParamsToController(streamer, setParamWithNotify);
-    loadFreezeParamsToController(streamer, setParamWithNotify);
-    loadReverseParamsToController(streamer, setParamWithNotify);
-    loadShimmerParamsToController(streamer, setParamWithNotify);
-    loadTapeParamsToController(streamer, setParamWithNotify);
-    loadBBDParamsToController(streamer, setParamWithNotify);
-    loadDigitalParamsToController(streamer, setParamWithNotify);
-    loadPingPongParamsToController(streamer, setParamWithNotify);
-    loadMultiTapParamsToController(streamer, setParamWithNotify);
-    loadTapeSyncParamsToController(streamer, setParamWithNotify);
-    loadMultiTapLengthParamsToController(streamer, setParamWithNotify);
-    loadFreezeCaptureParamsToController(streamer, setParamWithNotify);  // the last fields
-
-    bulkParamLoad_ = false;  // Re-enable per-param view updates
-    syncAllViews();           // Single batch sync of all custom views
-
-    return true;
-}
-
 // ==============================================================================
 // Bulk Parameter Load - Batch View Sync
 // ==============================================================================
-// Called once after bulk parameter loads (setComponentState, loadComponentStateWithNotify)
+// Called once after a bulk parameter load (setComponentState, which a preset-browser load also runs)
 // to sync all custom views from current parameter state. Replaces thousands of
 // per-param invalidRect() calls with a single full-frame repaint.
 

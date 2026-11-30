@@ -432,8 +432,8 @@ inline void loadDigitalParams(DigitalParams& params, Steinberg::IBStreamer& stre
 // Controller State Sync (from IBStreamer)
 // ==============================================================================
 // Template function that reads stream values and calls a callback with
-// (paramId, normalizedValue). This allows both syncDigitalParamsToController
-// and loadComponentStateWithNotify to use the same parsing logic.
+// (paramId, normalizedValue). syncDigitalParamsToController uses it (from setComponentState,
+// which a preset-browser load also runs).
 // ==============================================================================
 
 template<typename SetParamFunc>
