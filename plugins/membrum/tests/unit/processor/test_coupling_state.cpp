@@ -12,6 +12,7 @@
 #include <catch2/catch_approx.hpp>
 
 #include "controller/controller.h"
+#include "preset_save_support.h"
 #include "processor/processor.h"
 #include "plugin_ids.h"
 #include "membrum_processor_rig.h"
@@ -225,8 +226,9 @@ TEST_CASE("Phase 7 (SC-005): state v5 round-trip with non-default globals + "
 TEST_CASE("Phase 6 (T044b): per-pad preset excludes couplingAmount (FR-022)",
           "[coupling][phase6][preset]")
 {
-    Membrum::Controller controller;
-    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    // A preset load reaches the processor first (state-path-audit T5): a connected pair.
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& controller = pair.ctrl;
 
     // Select pad 2 and set a distinctive couplingAmount we want to preserve.
     const int pad = 2;
@@ -239,7 +241,7 @@ TEST_CASE("Phase 6 (T044b): per-pad preset excludes couplingAmount (FR-022)",
     REQUIRE(couplingBeforeSave == Approx(0.9).margin(1e-6));
 
     // Save the per-pad preset stream.
-    IBStream* stream = controller.padPresetStateProvider();
+    IBStream* stream = Membrum::TestHelpers::newStreamOfBytes(Membrum::TestHelpers::padPresetFromControllerParams(controller, controller.selectedPadIndexForTest()));
     REQUIRE(stream != nullptr);
 
     // Verify blob size is exactly 516 bytes (fix plan T4.20: 4 (version) + 2 * int32
@@ -264,5 +266,4 @@ TEST_CASE("Phase 6 (T044b): per-pad preset excludes couplingAmount (FR-022)",
     CHECK(couplingAfterLoad != Approx(0.9).margin(1e-6));
 
     stream->release();
-    REQUIRE(controller.terminate() == kResultOk);
 }

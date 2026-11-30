@@ -203,6 +203,7 @@ add_executable(membrum_tests
     unit/ui/test_inline_preset_browser.cpp
     unit/preset/test_kit_uimode_roundtrip.cpp
     unit/preset/test_kit_browser_load.cpp
+    unit/preset/test_preset_state_paths.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     integration/test_editor_asan_lifecycle.cpp
     integration/test_param_audibility.cpp
     integration/test_velocity_timbre.cpp

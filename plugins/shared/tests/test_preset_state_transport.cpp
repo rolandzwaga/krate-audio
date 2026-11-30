@@ -103,6 +103,12 @@ public:
         std::string bytes;
     };
     std::vector<SubLoad> subLoads;  // sub-presets (Ruinae arp-only, Membrum pad) the loader was given
+    bool hasSubPresetWriter = true;
+    struct SubSave {
+        std::int64_t kind;
+        std::int64_t arg;
+    };
+    std::vector<SubSave> subSaves;  // sub-preset saves (Membrum kit / pad) the writer was asked for
 
     tresult PLUGIN_API getState(Steinberg::IBStream* stream) override {
         Steinberg::int32 written = 0;
@@ -122,7 +128,16 @@ public:
                 return kResultOk;
             };
         }
-        if (Krate::Plugins::handlePresetStateMessage(*this, message, result, loader)) {
+        Krate::Plugins::SubPresetWriter writer;
+        if (hasSubPresetWriter) {
+            writer = [this](std::int64_t kind, std::int64_t arg, Steinberg::IBStream* out) {
+                subSaves.push_back({.kind = kind, .arg = arg});
+                std::string bytes = "sub-preset-" + std::to_string(kind) + "-" + std::to_string(arg);
+                Steinberg::int32 written = 0;
+                return out->write(bytes.data(), static_cast<Steinberg::int32>(bytes.size()), &written);
+            };
+        }
+        if (Krate::Plugins::handlePresetStateMessage(*this, message, result, loader, writer)) {
             return result;
         }
         return AudioEffect::notify(message);
@@ -448,6 +463,31 @@ TEST_CASE("Krate_PresetSaveFailsWhenStateRequestCannotBeSent", "[preset][shared]
     CHECK_FALSE(manager.hasPendingSave());
     CHECK_FALSE(manager.getLastError().empty());
     CHECK(filesUnder(dirs.user()).empty());
+}
+
+TEST_CASE("Krate_PresetSaveCarriesSubPresetKind", "[preset][shared][state-paths]") {
+    // Membrum's kit and pad presets: the processor writes them (its SubPresetWriter), the controller only stores the
+    // reply.
+    const TransportDirs dirs;
+    TransportPair pair(dirs);
+    pair.manager.setStateRequester([&pair](std::uint32_t id) {
+        return Krate::Plugins::requestProcessorState(pair.controller, id,
+                                                     Krate::Plugins::PresetSaveKind{.kind = 2, .arg = 7});
+    });
+
+    SECTION("the processor's writer gets the kind and the argument; its bytes are the preset") {
+        REQUIRE(pair.manager.savePreset("Pad", "Alpha"));
+        REQUIRE(pair.processor.subSaves.size() == 1U);
+        CHECK(pair.processor.subSaves[0].kind == 2);
+        CHECK(pair.processor.subSaves[0].arg == 7);
+        CHECK(componentChunkOf(dirs.user() / "Alpha" / "Pad.vstpreset") == "sub-preset-2-7");
+    }
+    SECTION("a processor without a writer refuses the kind: no file") {
+        pair.processor.hasSubPresetWriter = false;
+        CHECK_FALSE(pair.manager.savePreset("Pad", "Alpha"));
+        CHECK_FALSE(pair.manager.hasPendingSave());
+        CHECK(filesUnder(dirs.user()).empty());
+    }
 }
 
 TEST_CASE("Krate_StateRequestIdsAreUniqueAcrossManagers", "[preset][shared][state-paths]") {

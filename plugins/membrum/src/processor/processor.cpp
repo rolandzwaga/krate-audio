@@ -12,6 +12,7 @@
 
 #include "processor.h"
 #include "plugin_ids.h"
+#include "preset/preset_state_transport.h"
 #include "dsp/exciter_type.h"
 #include "dsp/body_model_type.h"
 #include "dsp/macro_offsets.h"
@@ -1005,7 +1006,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
 // ==============================================================================
 // Preset-load hand-off (MB-001)
 // ==============================================================================
-// setState, notify("LoadPresetState") and notify("LoadPadPreset") run on the
+// setState and the kit- and pad-preset loads (notify) run on the
 // host's message thread while process() may run on the audio thread, so none
 // of them writes the voice pool, the pad configs, the allocator or the
 // coupling engine.
@@ -1115,7 +1116,11 @@ tresult PLUGIN_API Processor::getState(IBStream* state)
 {
     if (!state)
         return kResultFalse;
+    return State::writeKitBlob(state, snapshotForSave());
+}
 
+State::KitSnapshot Processor::snapshotForSave()
+{
     // A load, setActive or setupProcessing on another thread finishes first;
     // process() never waits.
     const std::scoped_lock lifecycle(lifecycleMutex_);
@@ -1214,7 +1219,38 @@ tresult PLUGIN_API Processor::getState(IBStream* state)
     }
 
     kit.hasSession = false;
-    return State::writeKitBlob(state, kit);
+    return kit;
+}
+
+tresult Processor::writeSubPreset(Steinberg::int64 kind, Steinberg::int64 arg, IBStream* out)
+{
+    if (out == nullptr)
+        return kResultFalse;
+    if (kind == kKitPresetKind)
+    {
+        // A kit preset is the kit getState saves, plus the session-scoped UI
+        // mode only kit presets persist (FR-030 / FR-072).
+        State::KitSnapshot kit = snapshotForSave();
+        kit.hasSession = true;
+        kit.uiMode = arg >= 1 ? 1 : 0;
+        return State::writeKitBlob(out, kit);
+    }
+    if (kind == kPadPresetKind)
+    {
+        if (arg < 0 || arg >= kNumPads)
+            return kResultFalse;
+        // The pad's sound slice of the kit getState saves (no choke, bus,
+        // coupling or macros; enable and pan are written but ignored on load,
+        // FR-061).
+        const State::KitSnapshot kit = snapshotForSave();
+        const auto& pad = kit.pads[static_cast<std::size_t>(arg)];
+        State::PadPresetSnapshot preset;
+        preset.exciterType = pad.exciterType;
+        preset.bodyModel   = pad.bodyModel;
+        std::copy_n(pad.sound.begin(), preset.sound.size(), preset.sound.begin());
+        return State::writePadPresetBlob(out, preset);
+    }
+    return kNotImplemented;
 }
 
 tresult PLUGIN_API Processor::setState(IBStream* state)
@@ -1761,8 +1797,8 @@ tresult PLUGIN_API Processor::disconnect(IConnectionPoint* other)
 }
 
 // ==============================================================================
-// notify() -- IMessage handler: the audition-pad messages and the kit- and
-// pad-preset browser loads (LoadPresetState, LoadPadPreset); everything else
+// notify() -- IMessage handler: the audition-pad messages and the shared
+// preset state messages (saves, kit- and pad-preset loads); everything else
 // delegates to the SDK base.
 // ==============================================================================
 tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* message)
@@ -1805,74 +1841,69 @@ tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* message)
         return auditionQueue_.push(word) ? kResultOk : kResultFalse;
     }
 
-    // LoadPresetState: a kit-preset browser load (R-202). The controller hands
-    // over the kit blob; it takes the same parse and apply as setState, so the
-    // voice and coupling flushes, noiseLayerGain, the body-damping sentinel and
-    // the macro cache resync all run. FR-052: a kit load keeps the selected pad.
-    // MB-001: parsed here (message thread), applied by the next process().
-    if (std::strcmp(id, "LoadPresetState") == 0)
+    // The shared preset state messages (state-path-audit T1, T3, T5): a save
+    // asks for getState's bytes, or for a kit or pad preset this processor
+    // writes itself; a kit or pad preset load takes its one apply below.
     {
-        auto* attrs = message->getAttributes();
-        if (attrs == nullptr) return kResultFalse;
-        const void* data = nullptr;
-        Steinberg::uint32 size = 0;
-        if (attrs->getBinary("bytes", data, size) != kResultOk || data == nullptr)
-            return kResultFalse;
-
-        const auto* first = static_cast<const char*>(data);
-        std::vector<char> bytes(first, first + size);
-        Steinberg::MemoryStream stream(bytes.data(),
-                                       static_cast<Steinberg::TSize>(bytes.size()));
-        State::KitSnapshot kit;
-        if (State::readKitBlob(&stream, kit) != kResultOk)
-            return kResultFalse;
-        BodyTrimReport report;  // T4.36, as in setState
-        publishLoad([this, &kit, &report](PendingLoad& load) {
-            report = migrateKitBodyTrims(kit);
-            load.hasKit = true;
-            load.kit = kit;
-            load.keepSelectedPad = true;
-            load.hasPadPreset.fill(false);  // a kit replaces unapplied pad presets
-        });
-        sendBodyTrimReport(report);
-        return kResultOk;
-    }
-
-    // LoadPadPreset: a pad-preset browser load (R-203). The controller hands
-    // over the pad blob and the target pad; State::applyPadPresetSnapshot is
-    // the one apply (sound fields incl. noiseLayerGain and the body-damping
-    // sentinel; FR-061 keeps choke, bus, coupling, macros, enabled and pan).
-    if (std::strcmp(id, "LoadPadPreset") == 0)
-    {
-        auto* attrs = message->getAttributes();
-        if (attrs == nullptr) return kResultFalse;
-        const void* data = nullptr;
-        Steinberg::uint32 size = 0;
-        Steinberg::int64 pad = -1;
-        if (attrs->getBinary("bytes", data, size) != kResultOk || data == nullptr ||
-            attrs->getInt("pad", pad) != kResultOk || pad < 0 || pad >= kNumPads)
-            return kResultFalse;
-
-        const auto* first = static_cast<const char*>(data);
-        std::vector<char> bytes(first, first + size);
-        Steinberg::MemoryStream stream(bytes.data(),
-                                       static_cast<Steinberg::TSize>(bytes.size()));
-        State::PadPresetSnapshot preset;
-        if (State::readPadPresetBlob(&stream, preset) != kResultOk)
-            return kResultFalse;
-        // MB-001: applied by the next process(), after a pending kit.
-        const auto padIdx = static_cast<std::size_t>(pad);
-        BodyTrimReport report;  // T4.36: a preset saved before the ceiling
-        publishLoad([this, &preset, &report, padIdx](PendingLoad& load) {
-            report = migratePadPresetBodyTrim(static_cast<int>(padIdx), preset);
-            load.hasPadPreset[padIdx] = true;
-            load.padPresets[padIdx] = preset;
-        });
-        sendBodyTrimReport(report);
-        return kResultOk;
+        tresult presetResult = kResultFalse;
+        const auto loadPreset = [this](Steinberg::int64 kind, Steinberg::int64 arg, IBStream* stream) {
+            if (kind == kKitPresetKind)
+                return loadKitPreset(stream);
+            if (kind == kPadPresetKind)
+                return loadPadPreset(arg, stream);
+            return static_cast<tresult>(kNotImplemented);
+        };
+        const auto writePreset = [this](Steinberg::int64 kind, Steinberg::int64 arg, IBStream* out) {
+            return writeSubPreset(kind, arg, out);
+        };
+        if (Krate::Plugins::handlePresetStateMessage(*this, message, presetResult, loadPreset, writePreset))
+            return presetResult;
     }
 
     return AudioEffect::notify(message);
+}
+
+// A kit-preset browser load (R-202): the same parse and apply as setState, so
+// the voice and coupling flushes, noiseLayerGain, the body-damping sentinel and
+// the macro cache resync all run. FR-052: a kit load keeps the selected pad.
+// MB-001: parsed here (message thread), applied by the next process().
+tresult Processor::loadKitPreset(IBStream* stream)
+{
+    State::KitSnapshot kit;
+    if (stream == nullptr || State::readKitBlob(stream, kit) != kResultOk)
+        return kResultFalse;
+    BodyTrimReport report;  // T4.36, as in setState
+    publishLoad([this, &kit, &report](PendingLoad& load) {
+        report = migrateKitBodyTrims(kit);
+        load.hasKit = true;
+        load.kit = kit;
+        load.keepSelectedPad = true;
+        load.hasPadPreset.fill(false);  // a kit replaces unapplied pad presets
+    });
+    sendBodyTrimReport(report);
+    return kResultOk;
+}
+
+// A pad-preset browser load (R-203) into @p pad: State::applyPadPresetSnapshot
+// is the one apply (sound fields incl. noiseLayerGain and the body-damping
+// sentinel; FR-061 keeps choke, bus, coupling, macros, enabled and pan).
+tresult Processor::loadPadPreset(Steinberg::int64 pad, IBStream* stream)
+{
+    if (stream == nullptr || pad < 0 || pad >= kNumPads)
+        return kResultFalse;
+    State::PadPresetSnapshot preset;
+    if (State::readPadPresetBlob(stream, preset) != kResultOk)
+        return kResultFalse;
+    // MB-001: applied by the next process(), after a pending kit.
+    const auto padIdx = static_cast<std::size_t>(pad);
+    BodyTrimReport report;  // T4.36: a preset saved before the ceiling
+    publishLoad([this, &preset, &report, padIdx](PendingLoad& load) {
+        report = migratePadPresetBodyTrim(static_cast<int>(padIdx), preset);
+        load.hasPadPreset[padIdx] = true;
+        load.padPresets[padIdx] = preset;
+    });
+    sendBodyTrimReport(report);
+    return kResultOk;
 }
 
 } // namespace Membrum

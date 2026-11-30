@@ -88,9 +88,10 @@ public:
     Steinberg::tresult PLUGIN_API connect(Steinberg::Vst::IConnectionPoint* other) override;
     Steinberg::tresult PLUGIN_API disconnect(Steinberg::Vst::IConnectionPoint* other) override;
 
-    // Handles the controller's IMessages: "AuditionPad", "AuditionPadOff",
-    // "LoadPresetState" and "LoadPadPreset" (processor.cpp). Any other ID goes
-    // to AudioEffect::notify.
+    // Handles the controller's IMessages: "AuditionPad", "AuditionPadOff" and
+    // the shared preset state messages (preset_state_transport.h: getState for
+    // a save, the kit- and pad-preset saves and loads as kKitPresetKind /
+    // kPadPresetKind). Any other ID goes to AudioEffect::notify.
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     // Test-only accessors (Phase 4)
@@ -98,6 +99,12 @@ public:
     const VoicePool& voicePoolForTest() const noexcept { return voicePool_; }
     void setSelectedPadIndexForTest(int idx) noexcept { selectedPadIndex_.store(idx); }
     int selectedPadIndexForTest() const noexcept { return selectedPadIndex_.load(); }
+    /// Test only: the kit / pad preset the processor writes for a save
+    /// (kKitPresetKind with the UI mode, kPadPresetKind with the pad).
+    Steinberg::tresult writeSubPresetForTest(Steinberg::int64 kind, Steinberg::int64 arg, Steinberg::IBStream* out)
+    {
+        return writeSubPreset(kind, arg, out);
+    }
 
     /// Test-only: a test that wrote pad configs straight through
     /// voicePoolForTest() (behind the audio thread's back) republishes them so
@@ -132,8 +139,27 @@ private:
     /// for the next call, so a click shorter than one block still sounds.
     void consumePendingAudition();
 
+    /// The kit getState saves (session fields off): the current pads and
+    /// globals, a pending load folded in, the pending Body Trim migration
+    /// measured at the current rate (T4.36). getState and the kit- and
+    /// pad-preset writers all save from it, so a preset holds exactly what a
+    /// project would (state-path-audit T3).
+    [[nodiscard]] State::KitSnapshot snapshotForSave();
+
+    /// A kit-preset browser load (kKitPresetKind, R-202): the same parse and
+    /// apply as setState, keeping the selected pad (FR-052).
+    Steinberg::tresult loadKitPreset(Steinberg::IBStream* stream);
+
+    /// A pad-preset browser load (kPadPresetKind, R-203) into @p pad.
+    Steinberg::tresult loadPadPreset(Steinberg::int64 pad, Steinberg::IBStream* stream);
+
+    /// A kit- or pad-preset save (state-path-audit T3): the kit getState saves
+    /// with the session fields on and @p arg as the UI mode, or pad @p arg's
+    /// sound as a pad preset.
+    Steinberg::tresult writeSubPreset(Steinberg::int64 kind, Steinberg::int64 arg, Steinberg::IBStream* out);
+
     /// Applies a parsed kit: the one apply that setState and a kit-preset
-    /// browser load ("LoadPresetState", R-202) share. Fades the sounding
+    /// browser load (loadKitPreset, R-202) share. Fades the sounding
     /// voices and the coupling tail out over 5 ms, then flushes the coupling
     /// engine (T2.3); installs every pad and global. Runs only through consumePendingLoad (MB-001): on the audio
     /// thread, or while processing is stopped.
@@ -168,7 +194,7 @@ private:
     void applyPadPresetSnapshot(int pad, const State::PadPresetSnapshot& preset);
 
     // ---- Preset-load hand-off (MB-001) ----------------------------------
-    // notify("LoadPresetState" / "LoadPadPreset") and setState run on the
+    // The kit- and pad-preset loads (notify) and setState run on the
     // host's message thread. They never write the engine while processing is
     // active: each parses into pendingLoad_ and publishes it through
     // pendingSlot_; process() applies it at its top, before the block's
@@ -302,7 +328,7 @@ private:
     // does not read it: the per-pad dispatch addresses a pad by its own
     // parameter IDs, and the global proxies are not routed through it.
     // Written by processParameterChanges (kSelectedPadId) and installKit;
-    // read by getState and notify("LoadPresetState"), which keeps it across a
+    // read by getState and the kit-preset load (notify), which keeps it across a
     // kit-preset load. The atomic makes those cross-thread accesses safe.
     std::atomic<int> selectedPadIndex_{0};
 

@@ -18,6 +18,8 @@
 #include "ui/xy_morph_pad.h"
 
 #include "unit/controller/recording_component_handler.h"
+#include "preset_save_support.h"
+#include "processor/processor.h"
 
 #include <editor_lifecycle_harness.h>
 #include <editor_screenshot.h>
@@ -153,12 +155,13 @@ TEST_CASE("XYMorphPad: a vertical drag sets Morph End on the proxy, the selected
         CHECK(controller->getParamNormalized(padId(kPad, Membrum::kPadMorphEnd))
               == Approx(y).margin(1e-6));
 
-        Steinberg::IBStream* blob = controller->padPresetStateProvider();
-        REQUIRE(blob != nullptr);
-        blob->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+        // The pad preset the processor writes once the host has handed it the
+        // drag's edits (a pad preset save is the processor's own,
+        // state-path-audit T3).
+        auto blob = Membrum::TestHelpers::streamOfBytes(
+            Membrum::TestHelpers::padPresetFromControllerParams(*controller, kPad));
         Membrum::State::PadPresetSnapshot snap;
         CHECK(Membrum::State::readPadPresetBlob(blob, snap) == Steinberg::kResultOk);
-        blob->release();
         CHECK(snap.sound[Membrum::kSlotMorphEnd] == Approx(y).margin(1e-6)); // slot kSlotMorphEnd = offset 27 = morphEnd
     }
     controller->setComponentHandler(nullptr);
@@ -168,8 +171,19 @@ TEST_CASE("XYMorphPad: a vertical drag sets Morph End on the proxy, the selected
 TEST_CASE("XYMorphPad: the cursor follows pad selection, automation and preset loads", "[ui][morph]")
 {
     Steinberg::UpdateHandler::instance();
+    // A preset load reaches the processor first (state-path-audit T5): a host
+    // context and a connected processor.
+    Steinberg::Vst::HostApplication host;
+    Membrum::Processor processor;
+    REQUIRE(processor.initialize(&host) == Steinberg::kResultOk);
     auto controller = Steinberg::owned(new Membrum::Controller());
-    REQUIRE(controller->initialize(nullptr) == Steinberg::kResultOk);
+    REQUIRE(controller->initialize(&host) == Steinberg::kResultOk);
+    auto* procConn = static_cast<Steinberg::Vst::IConnectionPoint*>(
+        static_cast<Steinberg::Vst::AudioEffect*>(&processor));
+    auto* ctrlConn = static_cast<Steinberg::Vst::IConnectionPoint*>(
+        static_cast<Steinberg::Vst::EditControllerEx1*>(controller.get()));
+    REQUIRE(controller->connect(procConn) == Steinberg::kResultOk);
+    REQUIRE(processor.connect(ctrlConn) == Steinberg::kResultOk);
 
     constexpr int kPadA = 1;
     constexpr int kPadB = 2;
@@ -188,11 +202,10 @@ TEST_CASE("XYMorphPad: the cursor follows pad selection, automation and preset l
     source->setParamNormalized(padId(kPresetPad, Membrum::kPadMorphStart), 0.55);
     source->setParamNormalized(padId(kPresetPad, Membrum::kPadMorphEnd), 0.25);
     source->setParamNormalized(Membrum::kSelectedPadId, padNorm(kPresetPad));
-    Steinberg::IBStream* padPreset = source->padPresetStateProvider();
-    REQUIRE(padPreset != nullptr);
+    auto padPreset = Membrum::TestHelpers::streamOfBytes(
+        Membrum::TestHelpers::padPresetFromControllerParams(*source, kPresetPad));
     source->setParamNormalized(Membrum::kSelectedPadId, padNorm(kStatePad));
-    Steinberg::IBStream* kit = source->kitPresetStateProvider();
-    REQUIRE(kit != nullptr);
+    auto kit = Membrum::TestHelpers::streamOfBytes(Membrum::TestHelpers::kitPresetFromControllerParams(*source));
     {
         AdvancedEditor editor(*controller);
         auto* pad = editor.pad();
@@ -245,10 +258,11 @@ TEST_CASE("XYMorphPad: the cursor follows pad selection, automation and preset l
         CHECK(pad->getMorphX() == Approx(0.44).margin(1e-6));
         CHECK(pad->getMorphY() == Approx(0.77).margin(1e-6));
     }
-    kit->release();
-    padPreset->release();
     REQUIRE(source->terminate() == Steinberg::kResultOk);
+    processor.disconnect(ctrlConn);
+    controller->disconnect(procConn);
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
+    REQUIRE(processor.terminate() == Steinberg::kResultOk);
 }
 
 TEST_CASE("XYMorphPad: a wheel nudge after a pad switch edits from the new pad's values", "[ui][morph]")

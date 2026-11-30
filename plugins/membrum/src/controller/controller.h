@@ -147,14 +147,30 @@ public:
     [[nodiscard]] bool kitPresetLoadFailed() const noexcept { return kitPresetLoadFailed_; }
     [[nodiscard]] bool padPresetLoadFailed() const noexcept { return padPresetLoadFailed_; }
 
-    // Phase 4: kit preset providers (FR-052)
-    /// Produces the kit preset blob (State::writeKitBlob, current version,
-    /// including selectedPadIndex)
-    Steinberg::IBStream* kitPresetStateProvider();
-    /// Loads a kit preset blob: sends it to the processor ("LoadPresetState",
-    /// the setState path, the only apply), mirrors it into the controller
-    /// params with the plain setter (no performEdit, MB-152) and tells the
-    /// host through restartComponent(kParamValuesChanged) and setDirty
+    /// Test only: rebuild the kit / pad preset manager over @p userDir and
+    /// @p factoryDir (the state-paths probe never writes to the real preset
+    /// folders). Never with an editor open: its views hold the old manager.
+    Krate::Plugins::PresetManager* kitPresetManagerForTest(std::filesystem::path userDir,
+                                                           std::filesystem::path factoryDir)
+    {
+        createKitPresetManager(std::move(userDir), std::move(factoryDir));
+        return kitPresetManager_.get();
+    }
+    Krate::Plugins::PresetManager* padPresetManagerForTest(std::filesystem::path userDir,
+                                                           std::filesystem::path factoryDir)
+    {
+        createPadPresetManager(std::move(userDir), std::move(factoryDir));
+        return padPresetManager_.get();
+    }
+
+    // Phase 4: kit preset providers (FR-052). A kit preset save is the
+    // processor's own (kKitPresetKind, state-path-audit T3): the controller
+    // only stores the reply and writes no blob.
+    /// Loads a kit preset blob through the shared single path: the processor
+    /// applies it (kKitPresetKind, the setState path, the only apply), the
+    /// controller mirrors it into its params with the plain setter (no
+    /// performEdit, MB-152), the host hears restartComponent(kParamValuesChanged)
+    /// and setDirty
     bool kitPresetLoadProvider(Steinberg::IBStream* stream);
     /// What the PresetManager's load provider calls: the load above, then, on
     /// success, the kit entry of the inline browser (MB-103). A kit load
@@ -243,15 +259,14 @@ public:
     /// gesture on one is sent to the host on the selected pad's per-pad ID.
     [[nodiscard]] static int selectedPadProxyOffset(Steinberg::Vst::ParamID tag) noexcept;
 
-    // Phase 4: pad preset providers (FR-060 through FR-063)
-    /// Produces the pad preset blob (State::writePadPresetBlob) for the
-    /// currently selected pad
-    Steinberg::IBStream* padPresetStateProvider();
-    /// Loads a pad preset blob onto the selected pad: sends it to the
-    /// processor ("LoadPadPreset", State::applyPadPresetSnapshot, the only
-    /// apply), mirrors it into the controller params with the plain setter
-    /// (no performEdit, MB-152) and tells the host through
-    /// restartComponent(kParamValuesChanged) and setDirty
+    // Phase 4: pad preset providers (FR-060 through FR-063). A pad preset
+    // save is the processor's own (kPadPresetKind with the selected pad,
+    // state-path-audit T3): the controller only stores the reply.
+    /// Loads a pad preset blob onto the selected pad through the shared single
+    /// path: the processor applies it (kPadPresetKind,
+    /// State::applyPadPresetSnapshot, the only apply), the controller mirrors
+    /// it into its params with the plain setter (no performEdit, MB-152), the
+    /// host hears restartComponent(kParamValuesChanged) and setDirty
     bool padPresetLoadProvider(Steinberg::IBStream* stream);
     /// What the PresetManager's load provider calls: the load above, then, on
     /// success, the loaded pad's entry of the inline browser (MB-103).
@@ -274,11 +289,6 @@ private:
         pads.fill(-1);
         return pads;
     }();
-    // MB-087: per-pad mirror of the sound fields no parameter holds
-    // (noiseLayerGain, the body-damping sentinel), filled by every load path
-    // and read by the kit and pad preset save providers.
-    std::array<ControllerState::PadParamlessFields, kNumPads> padParamless_{};
-
     // Fix plan T4.36 (MB-284): a load saved before the strike ceiling shows
     // the Body Trims the processor migrated at the host rate
     // ("BodyTrimMigrated"); the controller computes none itself. The message
@@ -549,6 +559,11 @@ private:
     // ==========================================================================
     std::unique_ptr<Krate::Plugins::PresetManager> kitPresetManager_;
     std::unique_ptr<Krate::Plugins::PresetManager> padPresetManager_;
+
+    /// Build the kit / pad preset manager and its save / load wiring (empty
+    /// paths: the platform preset folders).
+    void createKitPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
+    void createPadPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
     Krate::Plugins::PresetBrowserView*    kitPresetBrowserView_ = nullptr;
     Krate::Plugins::PresetBrowserView*    padPresetBrowserView_ = nullptr;
     Krate::Plugins::SavePresetDialogView* kitSaveDialogView_    = nullptr;

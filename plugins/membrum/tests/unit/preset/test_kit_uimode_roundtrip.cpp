@@ -18,6 +18,7 @@
 #include "controller/controller.h"
 #include "plugin_ids.h"
 #include "dsp/pad_config.h"
+#include "preset_save_support.h"
 
 #include "public.sdk/source/common/memorystream.h"
 #include "pluginterfaces/base/ibstream.h"
@@ -50,12 +51,13 @@ TEST_CASE("Kit preset v5: uiMode=Extended round-trips through save/load",
     // Set uiMode=Extended (1.0 normalised, since kUiModeId is a 2-step list).
     saver.setParamNormalized(Membrum::kUiModeId, 1.0);
 
-    IBStream* stream = saver.kitPresetStateProvider();
-    REQUIRE(stream != nullptr);
+    // The kit preset the processor writes for this controller (state-path-audit T3).
+    auto stream = Membrum::TestHelpers::streamOfBytes(Membrum::TestHelpers::kitPresetFromControllerParams(saver));
 
-    // Load into a fresh controller whose uiMode is Acoustic by default.
-    Membrum::Controller loader;
-    REQUIRE(loader.initialize(nullptr) == kResultOk);
+    // Load into a fresh controller whose uiMode is Acoustic by default (a load
+    // reaches the processor first, so it has one).
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& loader = pair.ctrl;
     CHECK(loader.getParamNormalized(Membrum::kUiModeId) == Approx(0.0));
 
     stream->seek(0, IBStream::kIBSeekSet, nullptr);
@@ -64,8 +66,6 @@ TEST_CASE("Kit preset v5: uiMode=Extended round-trips through save/load",
 
     CHECK(loader.getParamNormalized(Membrum::kUiModeId) == Approx(1.0));
 
-    stream->release();
-    REQUIRE(loader.terminate() == kResultOk);
     REQUIRE(saver.terminate() == kResultOk);
 }
 
@@ -98,11 +98,11 @@ TEST_CASE("Kit preset v5: per-pad macros round-trip through save/load",
         saver.setParamNormalized(macroParamId(e.pad, Membrum::kPadMacroComplexity), e.complexity);
     }
 
-    IBStream* stream = saver.kitPresetStateProvider();
-    REQUIRE(stream != nullptr);
+    // The kit preset the processor writes for this controller (state-path-audit T3).
+    auto stream = Membrum::TestHelpers::streamOfBytes(Membrum::TestHelpers::kitPresetFromControllerParams(saver));
 
-    Membrum::Controller loader;
-    REQUIRE(loader.initialize(nullptr) == kResultOk);
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& loader = pair.ctrl;
 
     stream->seek(0, IBStream::kIBSeekSet, nullptr);
     bool ok = loader.kitPresetLoadProvider(stream);
@@ -122,8 +122,6 @@ TEST_CASE("Kit preset v5: per-pad macros round-trip through save/load",
               == Approx(e.complexity).margin(1e-6));
     }
 
-    stream->release();
-    REQUIRE(loader.terminate() == kResultOk);
     REQUIRE(saver.terminate() == kResultOk);
 }
 
@@ -140,8 +138,9 @@ TEST_CASE("Kit preset v5: per-pad macros round-trip through save/load",
 TEST_CASE("Per-pad preset load preserves outputBus and couplingAmount",
           "[membrum][preset][pad_preset][pad_isolation]")
 {
-    Membrum::Controller controller;
-    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    // A pad preset load reaches the processor first (state-path-audit T5).
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& controller = pair.ctrl;
 
     constexpr int kPad = 5;
 
@@ -193,5 +192,4 @@ TEST_CASE("Per-pad preset load preserves outputBus and couplingAmount",
     CHECK(controller.getParamNormalized(matId) == Approx(0.7).margin(1e-6));
 
     stream->release();
-    REQUIRE(controller.terminate() == kResultOk);
 }

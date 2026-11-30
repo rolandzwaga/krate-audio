@@ -7,9 +7,8 @@
 // persisted state layout. Every writer and reader goes through the helpers
 // below, and they differ only in where the snapshot comes from:
 // Processor::getState fills it from the processor's published pad configs,
-// the Controller's kit and pad preset providers from its parameter values
-// (ControllerState::buildSnapshot / buildPadSnapshotFromParams, in
-// controller_state_codec.cpp, plus the paramless mirror). The reads
+// and so do the processor's kit and pad preset writers (state-path-audit T3:
+// no controller code encodes a state). The reads
 // (Processor::setState, Controller::setComponentState and the preset load
 // providers) use readKitBlob / readPadPresetBlob.
 //

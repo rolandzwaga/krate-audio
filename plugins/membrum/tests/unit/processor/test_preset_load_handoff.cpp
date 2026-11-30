@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "preset_save_support.h"
 #include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "state/state_codec.h"
@@ -203,21 +204,14 @@ void hostLoad(Membrum::Processor& proc, const std::vector<char>& bytes)
 
 tresult sendKitMessage(Membrum::Processor& proc, const std::vector<char>& bytes)
 {
-    auto msg = Steinberg::owned(new HostMessage());
-    msg->setMessageID("LoadPresetState");
-    msg->getAttributes()->setBinary("bytes", bytes.data(),
-                                    static_cast<uint32>(bytes.size()));
+    auto msg = Membrum::TestHelpers::presetLoadMessage(bytes, Membrum::kKitPresetKind);
     return proc.notify(msg);
 }
 
 tresult sendPadPresetMessage(Membrum::Processor& proc,
                              const std::vector<char>& bytes, int pad)
 {
-    auto msg = Steinberg::owned(new HostMessage());
-    msg->setMessageID("LoadPadPreset");
-    msg->getAttributes()->setBinary("bytes", bytes.data(),
-                                    static_cast<uint32>(bytes.size()));
-    msg->getAttributes()->setInt("pad", static_cast<int64>(pad));
+    auto msg = Membrum::TestHelpers::presetLoadMessage(bytes, Membrum::kPadPresetKind, pad);
     return proc.notify(msg);
 }
 
@@ -435,10 +429,7 @@ TEST_CASE("Kit loads on a message thread while process() runs leave the engine c
         for (int i = 0; i < kLoads; ++i)
         {
             const auto& bytes = kits[static_cast<std::size_t>(i % 2)];
-            auto msg = Steinberg::owned(new HostMessage());
-            msg->setMessageID("LoadPresetState");
-            msg->getAttributes()->setBinary("bytes", bytes.data(),
-                                            static_cast<uint32>(bytes.size()));
+            auto msg = Membrum::TestHelpers::presetLoadMessage(bytes, Membrum::kKitPresetKind);
             if (proc->notify(msg) == kResultOk)
                 sent.fetch_add(1, std::memory_order_relaxed);
             std::this_thread::sleep_for(std::chrono::milliseconds(2));

@@ -13,6 +13,7 @@
 #include "dsp/pad_config.h"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace Membrum {
 
@@ -32,6 +33,13 @@ static const Steinberg::FUID kProcessorUID(0x4D656D62, 0x72756D50, 0x726F6331, 0
 
 // Controller Component ID
 static const Steinberg::FUID kControllerUID(0x4D656D62, 0x72756D43, 0x74726C31, 0x00000136);
+
+// The preset kinds of the shared preset state transport (Krate::Plugins::PresetLoadKind / PresetSaveKind;
+// specs/state-path-audit T3). The processor writes and applies both itself:
+// - kit preset: save arg = the UI mode to store (0 Simple, 1 Advanced); a load keeps the selected pad (FR-052).
+// - pad preset: arg = the pad; a load applies its sound fields only (FR-061).
+inline constexpr int64_t kKitPresetKind = 1;
+inline constexpr int64_t kPadPresetKind = 2;
 
 // VST3 subcategories: Instrument|Drum
 static constexpr auto kSubCategories = "Instrument|Drum";

@@ -50,14 +50,17 @@ Steinberg::IPtr<Steinberg::MemoryStream> copyToStream(const void* data, std::siz
 
 }  // namespace
 
-bool requestProcessorState(Steinberg::Vst::EditController& controller, std::uint32_t requestId) {
+bool requestProcessorState(Steinberg::Vst::EditController& controller, std::uint32_t requestId,
+                           PresetSaveKind kind) {
     Steinberg::IPtr<Steinberg::Vst::IMessage> message = Steinberg::owned(controller.allocateMessage());
     Steinberg::Vst::IAttributeList* attributes = message ? message->getAttributes() : nullptr;
     if (attributes == nullptr) {
         return false;  // no host context to build a message with
     }
     message->setMessageID(kPresetRequestStateMsgId);
-    if (attributes->setInt(kPresetRequestIdAttr, static_cast<Steinberg::int64>(requestId)) != Steinberg::kResultOk) {
+    if (attributes->setInt(kPresetRequestIdAttr, static_cast<Steinberg::int64>(requestId)) != Steinberg::kResultOk ||
+        attributes->setInt(kPresetSaveKindAttr, kind.kind) != Steinberg::kResultOk ||
+        attributes->setInt(kPresetSaveArgAttr, kind.arg) != Steinberg::kResultOk) {
         return false;
     }
     return controller.sendMessage(message) == Steinberg::kResultOk;
@@ -79,7 +82,8 @@ bool forwardStateBytes(Steinberg::Vst::IMessage* message, PresetManager& manager
 }
 
 bool handlePresetStateMessage(Steinberg::Vst::Component& processor, Steinberg::Vst::IMessage* message,
-                              Steinberg::tresult& result, const SubPresetLoader& subPresetLoader) {
+                              Steinberg::tresult& result, const SubPresetLoader& subPresetLoader,
+                              const SubPresetWriter& subPresetWriter) {
     if (isMessage(message, kPresetRequestStateMsgId)) {
         Steinberg::Vst::IAttributeList* attributes = message->getAttributes();
         Steinberg::int64 requestId = 0;
@@ -87,9 +91,19 @@ bool handlePresetStateMessage(Steinberg::Vst::Component& processor, Steinberg::V
             result = Steinberg::kInvalidArgument;
             return true;
         }
+        Steinberg::int64 kind = PresetSaveKind::kFullState;
+        Steinberg::int64 arg = 0;
+        attributes->getInt(kPresetSaveKindAttr, kind);  // absent: the full state
+        attributes->getInt(kPresetSaveArgAttr, arg);
         auto state = Steinberg::owned(new Steinberg::MemoryStream());
-        if (processor.getState(state) != Steinberg::kResultOk) {
-            result = Steinberg::kResultFalse;
+        Steinberg::tresult written = Steinberg::kNotImplemented;
+        if (kind == PresetSaveKind::kFullState) {
+            written = processor.getState(state);
+        } else if (subPresetWriter) {
+            written = subPresetWriter(kind, arg, state);
+        }
+        if (written != Steinberg::kResultOk) {
+            result = written == Steinberg::kNotImplemented ? Steinberg::kNotImplemented : Steinberg::kResultFalse;
             return true;
         }
         Steinberg::IPtr<Steinberg::Vst::IMessage> reply = Steinberg::owned(processor.allocateMessage());
