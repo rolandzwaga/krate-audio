@@ -27,6 +27,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -680,4 +681,174 @@ TEST_CASE("Krate_SinglePathLoadThroughPresetManager", "[preset][shared][state-pa
     REQUIRE(pair.manager.loadPreset(list.front()));
     CHECK(pair.processor.received == "processor-state-v1");
     CHECK(mirrored == std::vector<std::string>{"processor-state-v1"});
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The preset state cap (orchestrator ruling, 2026-11-30): the browser never writes a preset it cannot load, and never
+// reads an over-cap Comp chunk into memory. Host getState / setState stay uncapped.
+// ---------------------------------------------------------------------------------------------------------------------
+
+namespace {
+
+/// A .vstpreset at @p path whose Comp chunk is @p comp, written directly (the manager refuses to write an over-cap one).
+void writePresetWithComponentChunk(const fs::path& path, const std::string& comp) {
+    fs::create_directories(path.parent_path());
+    auto* file = Steinberg::Vst::FileStream::open(path.string().c_str(), "wb");
+    REQUIRE(file != nullptr);
+    const bool saved =
+        Steinberg::Vst::PresetFile::savePreset(file, transportConfig().processorUID, streamOf(comp), nullptr);
+    file->release();
+    REQUIRE(saved);
+}
+
+const std::string kCapText = std::to_string(Krate::Plugins::kMaxPresetStateBytes);
+
+}  // namespace
+
+TEST_CASE("Krate_PresetStateCap_LoadOverCapIsRefusedBeforeTheProcessor", "[preset][shared][state-paths]") {
+    const TransportDirs dirs;
+    TransportPair pair(dirs);
+    const std::string overCap(Krate::Plugins::kMaxPresetStateBytes + 1, 'x');
+    const std::string atCap(Krate::Plugins::kMaxPresetStateBytes, 'y');
+    int mirrored = 0;
+    const auto mirror = [&mirrored](Steinberg::IBStream*) {
+        ++mirrored;
+        return kResultOk;
+    };
+
+    SECTION("the preset manager refuses the file with an error naming the size and the cap") {
+        int provided = 0;
+        pair.manager.setLoadProvider([&](Steinberg::IBStream* stream, const Krate::Plugins::PresetInfo&) {
+            ++provided;
+            return Krate::Plugins::loadPresetStateSinglePath(pair.controller, stream, mirror);
+        });
+        writePresetWithComponentChunk(dirs.user() / "Alpha" / "Huge.vstpreset", overCap);
+        const auto list = pair.manager.scanPresets();
+        REQUIRE(list.size() == 1U);
+        CHECK_FALSE(pair.manager.loadPreset(list.front()));
+        const std::string error = pair.manager.getLastError();
+        INFO(error);
+        CHECK(error.find("too large") != std::string::npos);
+        CHECK(error.find(std::to_string(overCap.size())) != std::string::npos);
+        CHECK(error.find(kCapText) != std::string::npos);
+        CHECK(provided == 0);
+        CHECK(pair.processor.setStateCalls == 0);
+        CHECK(mirrored == 0);
+        CHECK(pair.handler.restarts.empty());
+    }
+    SECTION("the single path refuses an over-cap stream without sending it") {
+        CHECK_FALSE(Krate::Plugins::loadPresetStateSinglePath(pair.controller, streamOf(overCap), mirror));
+        CHECK(pair.processor.setStateCalls == 0);
+        CHECK(mirrored == 0);
+        CHECK(pair.handler.restarts.empty());
+    }
+    SECTION("the processor's handler refuses an over-cap load message") {
+        auto message = Steinberg::owned(new Steinberg::Vst::HostMessage());
+        message->setMessageID(Krate::Plugins::kPresetLoadStateMsgId);
+        REQUIRE(message->getAttributes()->setBinary(Krate::Plugins::kPresetStateAttr, overCap.data(),
+                                                    static_cast<Steinberg::uint32>(overCap.size())) == kResultOk);
+        CHECK(pair.processor.notify(message) != kResultOk);
+        CHECK(pair.processor.setStateCalls == 0);
+    }
+    SECTION("a state of exactly the cap loads") {
+        REQUIRE(Krate::Plugins::loadPresetStateSinglePath(pair.controller, streamOf(atCap), mirror));
+        CHECK(pair.processor.setStateCalls == 1);
+        CHECK(pair.processor.received.size() == atCap.size());
+        CHECK(mirrored == 1);
+    }
+}
+
+TEST_CASE("Krate_PresetStateCap_SaveOverCapWritesNoFile", "[preset][shared][state-paths]") {
+    const TransportDirs dirs;
+
+    SECTION("an immediate reply") {
+        TransportPair pair(dirs);
+        pair.processor.state.assign(Krate::Plugins::kMaxPresetStateBytes + 1, 'x');
+        CHECK_FALSE(pair.manager.savePreset("Huge", "Alpha"));
+        const std::string error = pair.manager.getLastError();
+        INFO(error);
+        CHECK(error.find("too large") != std::string::npos);
+        CHECK(error.find(std::to_string(pair.processor.state.size())) != std::string::npos);
+        CHECK(error.find(kCapText) != std::string::npos);
+        CHECK(filesUnder(dirs.user()).empty());
+    }
+    SECTION("a late reply") {
+        TransportPair pair(dirs, /*lateReplies*/ true);
+        pair.processor.state.assign(Krate::Plugins::kMaxPresetStateBytes + 1, 'x');
+        bool completed = true;
+        CHECK_FALSE(pair.manager.savePreset("Huge", "Alpha", "", [&completed](bool ok) { completed = ok; }));
+        pair.queue.deliver();
+        CHECK_FALSE(completed);
+        CHECK(pair.manager.getLastError().find("too large") != std::string::npos);
+        CHECK(filesUnder(dirs.user()).empty());
+    }
+    SECTION("a state of exactly the cap saves") {
+        TransportPair pair(dirs);
+        pair.processor.state.assign(Krate::Plugins::kMaxPresetStateBytes, 'y');
+        REQUIRE(pair.manager.savePreset("AtCap", "Alpha"));
+        CHECK(componentChunkOf(dirs.user() / "Alpha" / "AtCap.vstpreset").size() == pair.processor.state.size());
+    }
+}
+
+TEST_CASE("Krate_PresetStateCap_SaveDialogShowsTheError", "[preset][shared][state-paths][ui]") {
+    Krate::TestSupport::ensureVstguiInitialized();
+    const TransportDirs dirs;
+    TransportPair pair(dirs);
+    pair.processor.state.assign(Krate::Plugins::kMaxPresetStateBytes + 1, 'x');
+
+    Krate::Plugins::PresetBrowserView view(VSTGUI::CRect(0, 0, 960, 600), &pair.manager, {"All", "Alpha", "Beta"});
+    view.openWithSaveDialog("Alpha");
+    press(view, Krate::Plugins::kSaveDialogSaveTag);
+
+    const std::string error = pair.manager.getLastError();
+    INFO(error);
+    REQUIRE(error.find("too large") != std::string::npos);
+    auto* dialog = holderOfLabelContaining(view, error);
+    REQUIRE(dialog != nullptr);
+    CHECK(dialog->isVisible());
+    CHECK(filesUnder(dirs.user()).empty());
+    view.close();
+}
+
+TEST_CASE("Krate_PresetBrowserShowsLoadError", "[preset][shared][state-paths][ui]") {
+    // A refused browser load shows the manager's error in the browser (the description area, in the save dialog's
+    // error colour), and the browser stays open on it.
+    Krate::TestSupport::ensureVstguiInitialized();
+    const TransportDirs dirs;
+    TransportPair pair(dirs);
+    pair.manager.setLoadProvider([&pair](Steinberg::IBStream* stream, const Krate::Plugins::PresetInfo&) {
+        return Krate::Plugins::loadPresetStateSinglePath(pair.controller, stream,
+                                                         [](Steinberg::IBStream*) { return kResultOk; });
+    });
+
+    SECTION("an over-cap preset") {
+        writePresetWithComponentChunk(dirs.user() / "Alpha" / "Huge.vstpreset",
+                                      std::string(Krate::Plugins::kMaxPresetStateBytes + 1, 'x'));
+    }
+    SECTION("a preset the processor refuses") {
+        REQUIRE(pair.manager.savePreset("Refused", "Alpha"));
+        pair.processor.acceptLoad = false;
+    }
+
+    Krate::Plugins::PresetBrowserView view(VSTGUI::CRect(0, 0, 960, 600), &pair.manager, {"All", "Alpha", "Beta"});
+    view.open("Alpha");
+    view.onPresetSelected(0);
+    view.onPresetDoubleClicked(0);
+
+    const std::string error = pair.manager.getLastError();
+    INFO(error);
+    REQUIRE_FALSE(error.empty());
+    CHECK(view.isOpen());
+    std::string shown = view.descriptionTextForTest();
+    std::replace(shown.begin(), shown.end(), '\n', ' ');  // the area wraps long text into lines
+    INFO(shown);
+    CHECK(shown.find("Load failed") != std::string::npos);
+    CHECK(shown.find(error) != std::string::npos);
+    CHECK(view.loadErrorShownForTest());
+
+    // Selecting a preset again shows its description, no longer the error.
+    view.onPresetSelected(0);
+    CHECK_FALSE(view.loadErrorShownForTest());
+    CHECK(view.descriptionTextForTest().find("Load failed") == std::string::npos);
+    view.close();
 }

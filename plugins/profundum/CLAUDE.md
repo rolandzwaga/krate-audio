@@ -137,10 +137,11 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
 - **Browser:** the header `PresetBrowserButton` custom view is one `OutlineBrowserButton` ("PRESETS") that opens the
   shared `PresetBrowserView` overlay (added in `didOpen`, removed in `willClose`; tabs "All" + the seven categories). No
   current-preset name, no previous / next, no new state. A preset load does **not** go through per-parameter host edits:
-  the controller sends the whole component stream as **`kMsgLoadPresetState`** (`"ProfundumLoadPresetState"`,
-  ctl → proc, binary `"state"` of at most 4096 bytes, `plugin_ids.h`), `Processor::notify` applies it through the
-  `setState` body, and the controller then mirrors the same bytes and calls `restartComponent(kParamValuesChanged)`. That
-  is how the seed, the morph runtime block and the endpoint names reach the processor.
+  the controller sends the whole component stream as the shared preset load message (`loadPresetStateSinglePath`,
+  `plugins/shared/src/preset/preset_state_transport.h`), `Processor::notify` applies it through `setState`, and the
+  controller then mirrors the same bytes and calls `restartComponent(kParamValuesChanged)` and `setDirty`. That is how
+  the seed, the morph runtime block and the endpoint names reach the processor. A save asks the processor for its
+  `getState` bytes by message (`requestProcessorState`).
   `Processor::setEngineSeamsForTest(const ProfundumEngineSeams&)` (P-11) is a test-only hook: the engine observer seams
   (`dsp/include/krate/dsp/systems/profundum_engine_observer.h`) applied at the next `setupProcessing`; default all off.
 - **Tests:** `profundum_tests` (namespace `ProfundumPluginTest`; every case carries `[profundum]`). The timed CPU

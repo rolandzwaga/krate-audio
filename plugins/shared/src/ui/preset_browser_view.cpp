@@ -43,7 +43,8 @@ constexpr const char* kSavingText = "Saving...";  // T1: waiting for the process
 constexpr uint32_t kPendingSavePollMs = 100;       // how often a waiting save checks its timeout
 constexpr VSTGUI::CColor kDialogTitleColor(255, 255, 255);
 constexpr VSTGUI::CColor kDialogBodyColor(200, 200, 200);
-constexpr VSTGUI::CColor kDialogErrorColor(255, 110, 110);  // T0: a failed save or overwrite
+constexpr VSTGUI::CColor kDialogErrorColor(255, 110, 110);  // T0: a failed save or overwrite; a refused load
+constexpr VSTGUI::CColor kDescriptionColor(170, 170, 175);  // FR-065: the description area's text
 
 /// FR-065: @p text wrapped to the description label's width in its own font, at most Layout::kDescriptionLines lines.
 std::string layoutDescription(const VSTGUI::CTextLabel& label, const std::string& text) {
@@ -383,6 +384,15 @@ void PresetBrowserView::onPresetDoubleClicked(int rowIndex) {
     if (presetManager_->loadPreset(*preset)) {
         close();
     } else {
+        // The browser stays open and shows why in its description area, in the save dialog's error colour, until
+        // the next selection (state-path-audit: a refused load is visible, like a refused save).
+        if (descriptionLabel_) {
+            const std::string shown = "Load failed: " + presetManager_->getLastError();
+            descriptionLabel_->setText(VSTGUI::UTF8String(layoutDescription(*descriptionLabel_, shown)));
+            descriptionLabel_->setTooltipText(shown.c_str());
+            descriptionLabel_->setFontColor(kDialogErrorColor);
+            loadErrorShown_ = true;
+        }
         std::string error = "Preset load failed: " + presetManager_->getLastError();
         error += " | Path: " + preset->path.string() + "\n";
 #ifdef _WIN32
@@ -531,7 +541,7 @@ void PresetBrowserView::createChildViews() {
         VSTGUI::CRect(browserLeft, innerBottom - Layout::kDescriptionHeight, browserRight, innerBottom));
     descriptionLabel_->setBackColor(VSTGUI::CColor(0, 0, 0, 0));
     descriptionLabel_->setFrameColor(VSTGUI::CColor(0, 0, 0, 0));
-    descriptionLabel_->setFontColor(VSTGUI::CColor(170, 170, 175));
+    descriptionLabel_->setFontColor(kDescriptionColor);
     descriptionLabel_->setHoriAlign(VSTGUI::kLeftText);
     // Mouse-enabled so the full-text tooltip shows: CFrame::checkMouseViews hands CTooltipSupport only the view that
     // getViewAt(deep, mouseEnabled) finds. The label handles no mouse event itself.
@@ -601,6 +611,8 @@ void PresetBrowserView::updateButtonStates() {
     if (descriptionLabel_) {  // FR-065: up to three wrapped lines shown, the full text as the tooltip
         descriptionLabel_->setText(VSTGUI::UTF8String(layoutDescription(*descriptionLabel_, description)));
         descriptionLabel_->setTooltipText(description.empty() ? nullptr : description.c_str());
+        descriptionLabel_->setFontColor(kDescriptionColor);  // a shown load error ends here
+        loadErrorShown_ = false;
     }
 
     if (deleteButton_) {

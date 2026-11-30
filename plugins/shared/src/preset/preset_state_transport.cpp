@@ -8,6 +8,7 @@
 #include "public.sdk/source/vst/vstcomponent.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
+#include <algorithm>
 #include <cstring>
 #include <vector>
 
@@ -20,12 +21,13 @@ bool isMessage(Steinberg::Vst::IMessage* message, const char* id) {
            std::strcmp(message->getMessageID(), id) == 0;
 }
 
-/// Every byte left in @p stream. A short read that still delivered bytes (FileStream answers kResultFalse at the
-/// end) keeps them.
-std::vector<char> readRemaining(Steinberg::IBStream* stream) {
+/// Every byte left in @p stream, but never more than kMaxPresetStateBytes + 1: a longer stream stops there, so the
+/// caller sees it is over the cap without reading all of it. A short read that still delivered bytes (FileStream
+/// answers kResultFalse at the end) keeps them.
+std::vector<char> readRemainingUpToCap(Steinberg::IBStream* stream) {
     std::vector<char> bytes;
     char chunk[4096];
-    for (;;) {
+    while (bytes.size() <= kMaxPresetStateBytes) {
         Steinberg::int32 got = 0;
         const Steinberg::tresult r = stream->read(chunk, static_cast<Steinberg::int32>(sizeof(chunk)), &got);
         if (got > 0) {
@@ -37,6 +39,22 @@ std::vector<char> readRemaining(Steinberg::IBStream* stream) {
     }
     return bytes;
 }
+
+/// A MemoryStream that doubles its block when a write outgrows it. The SDK's grows by 4 KB per realloc, so a
+/// multi-MB getState (Innexus with a long analysis) reallocated and copied thousands of times on the message thread.
+class GrowingMemoryStream final : public Steinberg::MemoryStream {
+public:
+    Steinberg::tresult PLUGIN_API write(void* buffer, Steinberg::int32 numBytes,
+                                        Steinberg::int32* numBytesWritten) override {
+        const Steinberg::TSize needed = static_cast<Steinberg::TSize>(cursor) + numBytes;
+        if (ownMemory && numBytes > 0 && needed > memorySize) {
+            const Steinberg::TSize used = size;
+            setSize(std::max(needed, memorySize * 2));  // one realloc to the larger block
+            setSize(used);  // the stream's size back; setSize never shrinks the block
+        }
+        return MemoryStream::write(buffer, numBytes, numBytesWritten);
+    }
+};
 
 /// An owned memory stream holding a copy of @p size bytes at @p data, positioned at its start.
 Steinberg::IPtr<Steinberg::MemoryStream> copyToStream(const void* data, std::size_t size) {
@@ -95,7 +113,7 @@ bool handlePresetStateMessage(Steinberg::Vst::Component& processor, Steinberg::V
         Steinberg::int64 arg = 0;
         attributes->getInt(kPresetSaveKindAttr, kind);  // absent: the full state
         attributes->getInt(kPresetSaveArgAttr, arg);
-        auto state = Steinberg::owned(new Steinberg::MemoryStream());
+        auto state = Steinberg::owned(new GrowingMemoryStream());
         Steinberg::tresult written = Steinberg::kNotImplemented;
         if (kind == PresetSaveKind::kFullState) {
             written = processor.getState(state);
@@ -124,7 +142,7 @@ bool handlePresetStateMessage(Steinberg::Vst::Component& processor, Steinberg::V
         const void* data = nullptr;
         Steinberg::uint32 size = 0;
         if (attributes == nullptr || attributes->getBinary(kPresetStateAttr, data, size) != Steinberg::kResultOk ||
-            data == nullptr || size == 0) {
+            data == nullptr || size == 0 || size > kMaxPresetStateBytes) {
             result = Steinberg::kInvalidArgument;
             return true;
         }
@@ -150,9 +168,9 @@ bool loadPresetStateSinglePath(Steinberg::Vst::EditController& controller, Stein
     if (state == nullptr) {
         return false;
     }
-    const std::vector<char> bytes = readRemaining(state);
-    if (bytes.empty()) {
-        return false;
+    const std::vector<char> bytes = readRemainingUpToCap(state);
+    if (bytes.empty() || bytes.size() > kMaxPresetStateBytes) {
+        return false;  // nothing to load, or over the preset cap: nothing is sent
     }
 
     // 1. The processor first: its setState is the host-load path, so a preset applies exactly as a project does.

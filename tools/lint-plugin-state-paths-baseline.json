@@ -1,25 +1,15 @@
 {
   "probe": [
-    "plugins/profundum",
-    "plugins/vorago"
   ],
   "state-request": [
-    "plugins/profundum",
-    "plugins/vorago"
   ],
   "processor-handler": [
-    "plugins/profundum",
-    "plugins/vorago"
   ],
   "no-icomponent-query": [
-    "plugins/profundum/src/controller/controller.cpp",
-    "plugins/vorago/src/controller/controller.cpp"
   ],
   "controller-state-writer": [
   ],
   "load-single-path": [
-    "plugins/profundum/src/controller/controller.cpp",
-    "plugins/vorago/src/controller/controller.cpp"
   ],
   "one-reader": [
     "plugins/disrumpo",

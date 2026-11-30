@@ -49,6 +49,8 @@ add_executable(vorago_tests
     unit/controller/editor_layout_test.cpp
     unit/controller/editor_screenshot_test.cpp
     integration/preset_browser_test.cpp
+    # state-path-audit: one state writer, one apply path (the shared probe)
+    integration/preset_state_paths_test.cpp
     # Phase 14 (specs/vorago-phase14-presets-release)
     integration/ecosystem_rule_probe_test.cpp
     unit/ecosystem_roster_test.cpp

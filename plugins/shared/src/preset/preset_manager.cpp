@@ -1,4 +1,5 @@
 #include "preset_manager.h"
+#include "preset_state_transport.h"
 #include "../platform/preset_paths.h"
 
 #include "public.sdk/source/common/memorystream.h"
@@ -7,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <cctype>
@@ -17,6 +19,13 @@
 namespace Krate::Plugins {
 
 namespace {
+
+/// "<what>: N bytes (the limit is M bytes, 16 MiB)": the error a refused over-cap preset save or load shows.
+std::string stateTooLargeError(const char* what, std::uint64_t bytes) {
+    return std::string(what) + ": " + std::to_string(bytes) + " bytes (the limit is " +
+           std::to_string(kMaxPresetStateBytes) + " bytes, " + std::to_string(kMaxPresetStateBytes / (std::size_t{1024} * 1024)) +
+           " MiB)";
+}
 
 // FR-065: the five XML entities, so a description round-trips through the Info chunk's Comment attribute.
 std::string xmlEscapeAttribute(const std::string& text) {
@@ -261,7 +270,10 @@ bool PresetManager::loadPreset(const PresetInfo& preset) {
         if (seekOk) {
             // Get the entry for component state chunk
             const auto* entry = presetFile.getEntry(Steinberg::Vst::kComponentState);
-            if (entry) {
+            if (entry && std::cmp_greater(entry->size, kMaxPresetStateBytes)) {
+                // Refused before a byte of it is read: nothing reaches the load provider or the processor.
+                lastError_ = stateTooLargeError("Preset state too large", static_cast<std::uint64_t>(entry->size));
+            } else if (entry) {
                 // Create a read-only stream for just the component state chunk
                 auto componentStream = Steinberg::owned(
                     new Steinberg::Vst::ReadOnlyBStream(stream, entry->offset, entry->size));
@@ -445,6 +457,18 @@ void PresetManager::pollPendingSave(std::chrono::steady_clock::time_point now) {
 // overwrite leaves the old bytes as they were.
 bool PresetManager::writePresetFile(const std::filesystem::path& target, const std::string& xml,
                                     Steinberg::IBStream& componentStream, const char* failureMessage) {
+    // The browser never writes a preset it cannot load: an over-cap state is refused before any file is opened.
+    Steinberg::int64 start = 0;
+    Steinberg::int64 end = 0;
+    if (componentStream.tell(&start) == Steinberg::kResultOk &&
+        componentStream.seek(0, Steinberg::IBStream::kIBSeekEnd, &end) == Steinberg::kResultOk) {
+        componentStream.seek(start, Steinberg::IBStream::kIBSeekSet, nullptr);
+        if (end - start > static_cast<Steinberg::int64>(kMaxPresetStateBytes)) {
+            lastError_ = stateTooLargeError("State too large for a preset", static_cast<std::uint64_t>(end - start));
+            return false;
+        }
+    }
+
     std::filesystem::path tempPath = target;
     tempPath += ".tmp";  // ".tmp" extension: the scan lists only ".vstpreset" files
 
