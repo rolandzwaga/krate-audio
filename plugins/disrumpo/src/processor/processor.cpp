@@ -52,23 +52,9 @@ Processor::Processor() {
     sharedDisplay_.meters = &sharedMeters_;
     sharedDisplay_.modOffsets = &sharedModOffsets_;
 
-    // Morph cache defaults matching Controller defaults. Set once here, never
-    // in setupProcessing, so a restored patch survives re-preparation (D-046).
-    constexpr DistortionCommonParams kDefaultCommon{.drive = 1.0f, .mix = 1.0f, .toneHz = 4000.0f};
-    for (auto& cache : bandMorphCache_) {
-        cache.nodes[0] = MorphNode(0, 0.0f, 0.0f, DistortionType::SoftClip);
-        cache.nodes[0].commonParams = kDefaultCommon;
-        cache.nodes[1] = MorphNode(1, 1.0f, 0.0f, DistortionType::SoftClip);
-        cache.nodes[1].commonParams = kDefaultCommon;
-        cache.nodes[2] = MorphNode(2, 0.0f, 1.0f, DistortionType::SoftClip);
-        cache.nodes[2].commonParams = kDefaultCommon;
-        cache.nodes[3] = MorphNode(3, 1.0f, 1.0f, DistortionType::SoftClip);
-        cache.nodes[3].commonParams = kDefaultCommon;
-        for (int n = 0; n < kMaxMorphNodes; ++n) {
-            cache.nodes[static_cast<size_t>(n)].linePos = kDefaultNodeLinePos[n];  // the Line Pos defaults
-        }
-        cache.activeNodeCount = kDefaultActiveNodes;
-    }
+    // Morph cache defaults matching Controller defaults: BandMorphCache's own (defaultMorphNodes(),
+    // processor/component_state.h). Set once at construction, never in setupProcessing, so a restored
+    // patch survives re-preparation (D-046).
 
     // Rungler Rate starts on its registered default (osc 2 at 1.5x, as the parameter sets it). The
     // Rungler's own 200 Hz lies outside the parameter's 0.1-50 Hz, so a fresh instance's state stored

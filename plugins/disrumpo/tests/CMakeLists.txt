@@ -86,6 +86,8 @@ add_executable(disrumpo_tests
     unit/preset/state_writer_pin_test.cpp
     # The reader's normalized -> plain conversions, one copy (state-path audit T4, route C)
     unit/preset/state_reader_conversions_test.cpp
+    # A default ComponentState is a fresh processor's state (state-path audit T4, route C)
+    unit/preset/component_state_defaults_test.cpp
 
     # Unit tests - Preset Integration (010-preset-system)
     unit/controller/preset_integration_test.cpp
