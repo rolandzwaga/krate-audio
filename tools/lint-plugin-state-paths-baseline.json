@@ -10,7 +10,6 @@
   "controller-state-writer": [
   ],
   "load-single-path": [
-    "plugins/gradus/src/controller/controller.cpp"
   ],
   "generator": [
     "tools/disrumpo_preset_generator.cpp",

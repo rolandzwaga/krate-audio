@@ -215,9 +215,7 @@ void loadSequencerNoteLaneFromStream(Steinberg::IBStreamer& streamer, SetParamFn
 template<typename SetParamFn>
 void Controller::loadFullState(Steinberg::IBStreamer& streamer, SetParamFn setParam)
 {
-    suppressMarkovPresetLoad_ = true;
     loadArpParamsToController(streamer, setParam);
-    suppressMarkovPresetLoad_ = false;
     // Processor::setState forces MIDI mode (the arp is always on in Gradus);
     // the controller holds the same value.
     setParam(kArpOperatingModeId, static_cast<double>(kArpMIDI) / 3.0);
