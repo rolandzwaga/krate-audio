@@ -604,16 +604,6 @@ std::vector<uint8_t> asV13WithNoLinks(const std::vector<uint8_t>& v12) {
     return out;
 }
 
-std::vector<uint8_t> streamBytes(Steinberg::IBStream* s) {
-    Steinberg::int64 sz = 0;
-    s->seek(0, Steinberg::IBStream::kIBSeekEnd, &sz);
-    s->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
-    std::vector<uint8_t> out(static_cast<size_t>(sz));
-    Steinberg::int32 got = 0;
-    if (sz > 0) s->read(out.data(), static_cast<Steinberg::int32>(sz), &got);
-    return out;
-}
-
 constexpr size_t kSweepMorphLinkOffset = kCrossoverOffset + (kBands - 1) * 4 + 14;
 
 }  // namespace
@@ -710,7 +700,9 @@ TEST_CASE("Morph link modes round-trip through processor state",
     }
 }
 
-TEST_CASE("Morph link modes survive the controller's preset parser and writer",
+// The controller's preset writer this case also covered is gone (state-path-audit T2): a preset is the processor's
+// own getState, pinned byte for byte by preset_browser_load_test.cpp and the state-paths probe.
+TEST_CASE("Morph link modes survive the controller's preset parser",
           "[disrumpo][state][STATE-COMPAT][D-137]") {
     std::vector<uint8_t> a;
     {
@@ -728,38 +720,11 @@ TEST_CASE("Morph link modes survive the controller's preset parser and writer",
     }
     const double xLinkNorm = ctrl.getParamNormalized(makeBandParamId(1, BandParamType::kBandMorphXLink));
     const double yLinkNorm = ctrl.getParamNormalized(makeBandParamId(1, BandParamType::kBandMorphYLink));
-    std::vector<uint8_t> written;
-    {
-        auto* out = ctrl.createComponentStateStream();
-        REQUIRE(out != nullptr);
-        written = streamBytes(out);
-        out->release();
-    }
     ctrl.terminate();
 
-    const PatchView pw = decodePatch(written);
-    std::printf("D-137 controller: band1 X link norm %.6f Y link norm %.6f; preset stream version=%d "
-                "links b0..b3 x=%d,%d,%d,%d y=%d,%d,%d,%d\n",
-                xLinkNorm, yLinkNorm, pw.version, pw.bands[0].xLink, pw.bands[1].xLink, pw.bands[2].xLink,
-                pw.bands[3].xLink, pw.bands[0].yLink, pw.bands[1].yLink, pw.bands[2].yLink, pw.bands[3].yLink);
+    std::printf("D-137 controller: band1 X link norm %.6f Y link norm %.6f\n", xLinkNorm, yLinkNorm);
     CHECK(std::fabs(xLinkNorm - 6.0 / 7.0) < 1e-9);
     CHECK(std::fabs(yLinkNorm - 5.0 / 7.0) < 1e-9);
-    REQUIRE(pw.version == 13);
-
-    std::vector<uint8_t> d;
-    {
-        Rig fresh(48000.0);
-        REQUIRE(setStateBytes(*fresh.p, written));
-        d = getStateBytes(*fresh.p);
-    }
-    const PatchView pd = decodePatch(d);
-    for (size_t band = 0; band < kBands; ++band) {
-        INFO("band " << band);
-        CHECK(pw.bands[band].xLink == kWantXLink[band]);
-        CHECK(pw.bands[band].yLink == kWantYLink[band]);
-        CHECK(pd.bands[band].xLink == kWantXLink[band]);
-        CHECK(pd.bands[band].yLink == kWantYLink[band]);
-    }
 }
 
 // -----------------------------------------------------------------------------

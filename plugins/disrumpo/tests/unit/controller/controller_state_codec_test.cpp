@@ -1,11 +1,13 @@
 // =============================================================================
 // Controller <-> processor state codec (fix plan T1.17)
 // =============================================================================
-// The controller writes user presets (createComponentStateStream), reads
-// processor streams (setComponentState / parseComponentState) and maps
+// The controller reads processor streams (setComponentState / parseComponentState) and maps
 // crossover and sweep-frequency normalized values to Hz for the host and the
 // dividers. These cases pin all of that against the processor, which is the
 // reference: D-085, D-117, D-053, D-052, D-086, D-051, D-101 (frequency half).
+// User presets are the processor's own getState since state-path-audit T2 (the
+// controller writer and its round-trip case are gone; preset_browser_load_test.cpp
+// and the state-paths probe pin a browser save byte for byte).
 //
 // The reference mappings below are written out here on purpose (double
 // precision, straight from the processor's documented formulas), so the cases
@@ -52,9 +54,6 @@ constexpr size_t kCrossoverOffset = 4 + 3 * 4 + 4 + static_cast<size_t>(kMaxBand
 
 double refCrossoverHzToNorm(double hz) {
     return (std::log10(hz) - std::log10(20.0)) / (std::log10(20000.0) - std::log10(20.0));
-}
-double refCrossoverNormToHz(double norm) {
-    return std::pow(10.0, std::log10(20.0) + norm * (std::log10(20000.0) - std::log10(20.0)));
 }
 double refSweepHzToNorm(double hz) {
     return (std::log2(hz) - std::log2(20.0)) / (std::log2(20000.0) - std::log2(20.0));
@@ -125,63 +124,10 @@ std::vector<uint8_t> readPresetComponent(const std::string& path) {
     return {};
 }
 
-constexpr Steinberg::Vst::ParamID kSourceId = makeRoutingParamId(0, 0);
-constexpr Steinberg::Vst::ParamID kNodesId = makeBandParamId(0, BandParamType::kBandActiveNodes);
-constexpr Steinberg::Vst::ParamID kModeId = makeBandParamId(0, BandParamType::kBandMorphMode);
-constexpr Steinberg::Vst::ParamID kSmoothingId = makeBandParamId(0, BandParamType::kBandMorphSmoothing);
 constexpr Steinberg::Vst::ParamID kCrossover0Id = makeCrossoverParamId(0);
 constexpr Steinberg::Vst::ParamID kSweepFreqId = makeSweepParamId(SweepParamType::kSweepFrequency);
 
 }  // namespace
-
-TEST_CASE("Controller preset stream round-trips through the processor", "[disrumpo][state][D-117][D-085]") {
-    Controller c;
-    REQUIRE(c.initialize(nullptr) == Steinberg::kResultOk);
-    c.setParamNormalized(kSourceId, 1.0);           // index 13 of 14: Transient
-    c.setParamNormalized(kNodesId, 0.0);           // 1 node
-    c.setParamNormalized(kModeId, 1.0);            // mode 2 (2D Radial)
-    c.setParamNormalized(kSmoothingId, 0.2);       // 100 ms
-    c.setParamNormalized(kCrossover0Id, refCrossoverHzToNorm(1000.0));
-
-    auto* presetStream = c.createComponentStateStream();
-    REQUIRE(presetStream != nullptr);
-    const auto preset = drain(presetStream);
-    presetStream->release();
-
-    std::vector<uint8_t> session;
-    {
-        Rig rig(44100.0);
-        REQUIRE(setStateBytes(*rig.p, preset));
-        session = getStateBytes(*rig.p);
-    }
-    REQUIRE(session.size() > kCrossoverOffset + 4);
-    const double processorCrossoverHz = readFloatAt(session, kCrossoverOffset);
-
-    Controller c2;
-    REQUIRE(c2.initialize(nullptr) == Steinberg::kResultOk);
-    auto* sessionStream = streamOf(session);
-    REQUIRE(c2.setComponentState(sessionStream) == Steinberg::kResultOk);
-    sessionStream->release();
-
-    const auto source = std::lround(c2.getParamNormalized(kSourceId) * 13.0);
-    const auto nodes = std::lround(c2.getParamNormalized(kNodesId) * 3.0) + 1;
-    const auto mode = std::lround(c2.getParamNormalized(kModeId) * 2.0);
-    const double smoothingMs = c2.getParamNormalized(kSmoothingId) * 500.0;
-    const double crossoverHz = refCrossoverNormToHz(c2.getParamNormalized(kCrossover0Id));
-    std::printf("T1.17 round trip: source %ld, nodes %ld, mode %ld, smoothing %.3f ms, crossover processor %.2f Hz, "
-                "controller %.2f Hz\n",
-                source, nodes, mode, smoothingMs, processorCrossoverHz, crossoverHz);
-
-    CHECK(source == 13);
-    CHECK(nodes == 1);
-    CHECK(mode == 2);
-    CHECK(std::fabs(smoothingMs - 100.0) < 0.5);  // continuous parameter: 0.5 ms tolerance
-    CHECK(std::fabs(processorCrossoverHz - 1000.0) < 1.0);
-    CHECK(std::fabs(crossoverHz - 1000.0) < 1.0);
-
-    c2.terminate();
-    c.terminate();
-}
 
 TEST_CASE("Crossover normalized<->Hz mapping is log10 everywhere", "[disrumpo][state][D-086][D-051]") {
     Rig rig(48000.0);

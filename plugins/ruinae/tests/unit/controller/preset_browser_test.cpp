@@ -3,16 +3,17 @@
 // =============================================================================
 // Spec 083: Ruinae Preset Browser
 // Tests for controller-level preset browser wiring:
-// - editParamWithNotify sequence (beginEdit/setParamNormalized/performEdit/endEdit)
-// - createComponentStateStream returns valid stream (via stateProvider)
-// - loadComponentStateWithNotify round-trip (via loadProvider)
-// - stateProvider/loadProvider callback wiring in initialize()
+// - loadComponentStateWithNotify round-trip (via loadProvider): the processor
+//   applies the state, the controller mirrors it, no performEdit replay
+//   (state-path-audit T5)
+// - state requester / loadProvider callback wiring in initialize()
 // - openPresetBrowser/closePresetBrowser toggle guards
+// The save half (the processor's getState bytes, asked for by message) is the
+// state-paths probe's (preset_state_paths_test.cpp).
 //
-// Strategy: Private methods (editParamWithNotify, createComponentStateStream,
-// loadComponentStateWithNotify) are tested indirectly. We create a real
-// Processor, serialize its state, then load it through the controller's
-// loadProvider callback by overriding the PresetManager callbacks after init.
+// Strategy: loadComponentStateWithNotify is protected; a subclass exposes it.
+// We create a real Processor, serialize its state, then load it through the
+// controller, connected to a processor as a host connects them.
 // =============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -131,9 +132,7 @@ static Steinberg::MemoryStream* createProcessorStateStream() {
 // This allows us to call the private method from tests without complex mocking.
 class TestableController : public Ruinae::Controller {
 public:
-    using Ruinae::Controller::editParamWithNotify;
     using Ruinae::Controller::loadComponentStateWithNotify;
-    using Ruinae::Controller::createComponentStateStream;
 };
 
 // Processor ready for getState/notify, as a host sets it up.
@@ -303,96 +302,6 @@ TEST_CASE("Preset browser test file compiles and runs", "[preset browser]") {
 }
 
 // =============================================================================
-// T008: editParamWithNotify calls beginEdit/setParamNormalized/performEdit/endEdit
-// =============================================================================
-
-TEST_CASE("editParamWithNotify calls begin/set/perform/end in order",
-          "[preset browser][editParam]") {
-    TestableController controller;
-    controller.initialize(nullptr);
-
-    auto* handler = new MockComponentHandler();
-    controller.setComponentHandler(handler);
-
-    const auto paramId = static_cast<Steinberg::Vst::ParamID>(Ruinae::kDelayEnabledId);
-    const double testValue = 0.75;
-
-    controller.editParamWithNotify(paramId, testValue);
-
-    // Verify the call sequence: beginEdit, performEdit, endEdit
-    REQUIRE(handler->records.size() == 3);
-    CHECK(handler->records[0].action == EditRecord::Action::Begin);
-    CHECK(handler->records[0].id == paramId);
-    CHECK(handler->records[1].action == EditRecord::Action::Perform);
-    CHECK(handler->records[1].id == paramId);
-    CHECK(handler->records[1].value == Approx(testValue));
-    CHECK(handler->records[2].action == EditRecord::Action::End);
-    CHECK(handler->records[2].id == paramId);
-
-    // Verify setParamNormalized was also called (value should match on controller)
-    CHECK(controller.getParamNormalized(paramId) == Approx(testValue));
-
-    controller.setComponentHandler(nullptr);
-    controller.terminate();
-    handler->release();
-}
-
-TEST_CASE("editParamWithNotify clamps value to [0.0, 1.0]",
-          "[preset browser][editParam]") {
-    TestableController controller;
-    controller.initialize(nullptr);
-
-    auto* handler = new MockComponentHandler();
-    controller.setComponentHandler(handler);
-
-    const auto paramId = static_cast<Steinberg::Vst::ParamID>(Ruinae::kDelayEnabledId);
-
-    SECTION("value above 1.0 is clamped to 1.0") {
-        controller.editParamWithNotify(paramId, 1.5);
-        REQUIRE(handler->records.size() == 3);
-        CHECK(handler->records[1].value == Approx(1.0));
-        CHECK(controller.getParamNormalized(paramId) == Approx(1.0));
-    }
-
-    SECTION("value below 0.0 is clamped to 0.0") {
-        controller.editParamWithNotify(paramId, -0.5);
-        REQUIRE(handler->records.size() == 3);
-        CHECK(handler->records[1].value == Approx(0.0));
-        CHECK(controller.getParamNormalized(paramId) == Approx(0.0));
-    }
-
-    controller.setComponentHandler(nullptr);
-    controller.terminate();
-    handler->release();
-}
-
-// =============================================================================
-// T009: createComponentStateStream
-// =============================================================================
-// Without a host providing IComponent, createComponentStateStream returns nullptr.
-
-TEST_CASE("createComponentStateStream returns nullptr without IComponent host",
-          "[preset browser][stateStream]") {
-    TestableController controller;
-    controller.initialize(nullptr);
-
-    // No component handler set -- should return nullptr
-    auto* stream = controller.createComponentStateStream();
-    CHECK(stream == nullptr);
-
-    // With a handler that does NOT support IComponent queryInterface
-    auto* handler = new MockComponentHandler();
-    controller.setComponentHandler(handler);
-
-    stream = controller.createComponentStateStream();
-    CHECK(stream == nullptr);
-
-    controller.setComponentHandler(nullptr);
-    controller.terminate();
-    handler->release();
-}
-
-// =============================================================================
 // T010: loadComponentStateWithNotify round-trip
 // =============================================================================
 
@@ -477,7 +386,10 @@ TEST_CASE("Truncated state changes no controller parameter",
 
     // The bulk-load flag is not left set: a following edit reaches the handler
     // and the parameter as a normal edit does.
-    controller.editParamWithNotify(Ruinae::kDelayEnabledId, 1.0);
+    controller.beginEdit(Ruinae::kDelayEnabledId);
+    controller.setParamNormalized(Ruinae::kDelayEnabledId, 1.0);
+    controller.performEdit(Ruinae::kDelayEnabledId, 1.0);
+    controller.endEdit(Ruinae::kDelayEnabledId);
     REQUIRE(handler->records.size() == 3);
     CHECK(handler->records[1].action == EditRecord::Action::Perform);
     CHECK(controller.getParamNormalized(Ruinae::kDelayEnabledId) == Approx(1.0));
@@ -487,10 +399,18 @@ TEST_CASE("Truncated state changes no controller parameter",
     handler->release();
 }
 
+// state-path-audit T5 (F5): a browser load applies the preset once, through the
+// processor's setState, and tells the host once; it replays no parameter
+// through begin/perform/endEdit, which the host would hand back to
+// processParameterChanges as a second apply.
 TEST_CASE("loadComponentStateWithNotify succeeds with valid v1 processor state",
           "[preset browser][loadState][roundtrip]") {
+    Steinberg::Vst::HostApplication hostApp;
+    auto proc = makeReadyProcessor(&hostApp);
     TestableController controller;
-    controller.initialize(nullptr);
+    REQUIRE(controller.initialize(&hostApp) == Steinberg::kResultOk);
+    REQUIRE(controller.connect(proc.get()) == Steinberg::kResultOk);
+    REQUIRE(proc->connect(&controller) == Steinberg::kResultOk);
 
     auto* handler = new MockComponentHandler();
     controller.setComponentHandler(handler);
@@ -501,27 +421,16 @@ TEST_CASE("loadComponentStateWithNotify succeeds with valid v1 processor state",
 
     bool result = controller.loadComponentStateWithNotify(stateStream);
     CHECK(result == true);
-
-    // editParamWithNotify should have been called many times.
-    // Each call produces 3 records (begin, perform, end).
-    // We expect records.size() > 0 and to be a multiple of 3.
-    CHECK(handler->records.size() > 0);
-    CHECK(handler->records.size() % 3 == 0);
-
-    // Verify the pattern: every triple is begin/perform/end
-    for (size_t i = 0; i + 2 < handler->records.size(); i += 3) {
-        CHECK(handler->records[i].action == EditRecord::Action::Begin);
-        CHECK(handler->records[i + 1].action == EditRecord::Action::Perform);
-        CHECK(handler->records[i + 2].action == EditRecord::Action::End);
-        // IDs should match within the triple
-        CHECK(handler->records[i].id == handler->records[i + 1].id);
-        CHECK(handler->records[i].id == handler->records[i + 2].id);
-    }
+    CHECK(handler->records.empty());
 
     stateStream->release();
+    proc->disconnect(&controller);
+    controller.disconnect(proc.get());
     controller.setComponentHandler(nullptr);
     controller.terminate();
     handler->release();
+    proc->setActive(false);
+    proc->terminate();
 }
 
 // R-124 / R-040: a browser load (loadComponentStateWithNotify, the PresetManager's
@@ -715,17 +624,13 @@ TEST_CASE("stateProvider is wired after initialize()",
     auto* pm = controller.getPresetManager();
     REQUIRE(pm != nullptr);
 
-    // After T019, the stateProvider should be wired.
-    // We verify this by attempting to save a preset. The PresetManager calls
-    // the stateProvider to get the stream. Without a valid host, it returns
-    // nullptr, but the important thing is it does NOT crash (meaning the
-    // callback IS set, it just can't produce a stream without IComponent).
-    //
-    // If stateProvider was not set, savePreset would fail with a different
-    // error (no state provider).
+    // The save is wired (state-path-audit T1: a state requester that asks the
+    // processor for its getState bytes by message). Without a host context and
+    // a connected processor the request cannot be sent, so the save fails
+    // cleanly, writes no file and does not crash.
     bool saveResult = pm->savePreset("test_probe", "All");
-    // Save should fail (no valid stream from provider) but not crash
     CHECK(saveResult == false);
+    CHECK_FALSE(pm->hasPendingSave());
 
     controller.terminate();
 }

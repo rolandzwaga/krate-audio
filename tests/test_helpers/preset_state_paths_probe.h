@@ -81,6 +81,9 @@ struct PresetStatePathsHooks {
     /// Optional: state the processor holds outside getState's bytes (Seraphis: the audio-side spectral slots), checked
     /// after both loads (browser-loaded processor first).
     std::function<void(Processor& browserLoaded, Processor& hostLoaded)> checkAudioSideEqual;
+    /// Optional: blanks identity bytes that name the processor rather than the patch (Disrumpo's instance ID,
+    /// which a host load adopts and a browser load keeps), before the browser-load vs host-load comparison.
+    std::function<void(std::string& state)> normalizeStateForCompare;
     double sampleRate = 48000.0;
     Steinberg::int32 blockSize = 256;
     std::uint32_t seed = 0x5EED5A7E;
@@ -531,8 +534,14 @@ void checkPresetStatePaths(const PresetStatePathsHooks<Controller, Processor>& h
         }
 
         {
+            std::string browserState = browser.getState();
+            std::string hostState = host.getState();
+            if (hooks.normalizeStateForCompare) {
+                hooks.normalizeStateForCompare(browserState);
+                hooks.normalizeStateForCompare(hostState);
+            }
             INFO("one apply path: browser load and host load must leave the same processor state");
-            CHECK(browser.getState() == host.getState());
+            CHECK(browserState == hostState);
         }
         {
             const std::vector<std::string> differences = browser.parameterDifferences(host);

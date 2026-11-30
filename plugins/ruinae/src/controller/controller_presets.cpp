@@ -2,9 +2,8 @@
 // Controller: Preset Browser & Preset Loading
 // ==============================================================================
 // Extracted from controller.cpp - handles preset browser open/close methods,
-// createCustomView(), createComponentStateStream(),
-// loadComponentStateWithNotify(), editParamWithNotify(), and the button classes
-// used by createCustomView().
+// createCustomView(), loadComponentStateWithNotify() (the preset browser's
+// load), and the button classes used by createCustomView().
 // ==============================================================================
 
 #include "controller.h"
@@ -12,6 +11,7 @@
 #include "plugin_ids.h"
 #include "version.h"
 #include "preset/ruinae_preset_config.h"
+#include "preset/preset_state_transport.h"
 #include "ui/preset_browser_view.h"
 #include "ui/save_preset_dialog_view.h"
 #include "ui/mod_matrix_grid.h"
@@ -59,7 +59,6 @@
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
-#include "pluginterfaces/vst/ivstcomponent.h"
 #include "vstgui/lib/controls/coptionmenu.h"
 #include "vstgui/lib/controls/ioptionmenulistener.h"
 
@@ -356,81 +355,20 @@ VSTGUI::CView* Controller::createCustomView(
 // Preset Loading Helpers
 // ==============================================================================
 
-Steinberg::MemoryStream* Controller::createComponentStateStream() {
-    // Delegate to host via IComponent::getState() -- does NOT re-serialize
-    // parameters from controller. Caller owns the returned stream.
-    Steinberg::FUnknownPtr<Steinberg::Vst::IComponent> component(getComponentHandler());
-    if (!component)
-        return nullptr;
-
-    auto* stream = new Steinberg::MemoryStream();
-    if (component->getState(stream) != Steinberg::kResultOk) {
-        stream->release();
-        return nullptr;
-    }
-
-    stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
-    return stream;
-}
-
 bool Controller::loadComponentStateWithNotify(Steinberg::IBStream* state, bool arpOnly) {
-    if (!state)
-        return false;
-
-    // Read the whole stream first (an IBStream may not seek): the processor
-    // gets these bytes, and loadStateCore below reads the same buffer.
-    std::vector<char> bytes;
-    {
-        constexpr Steinberg::int32 kChunkSize = 4096;
-        char chunk[kChunkSize];
-        Steinberg::int32 bytesRead = 0;
-        while (state->read(chunk, kChunkSize, &bytesRead) == Steinberg::kResultTrue &&
-               bytesRead > 0) {
-            bytes.insert(bytes.end(), chunk, chunk + bytesRead);
-        }
-    }
-    if (bytes.empty())
-        return false;
-
-    Steinberg::MemoryStream memStream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
-    Steinberg::IBStreamer streamer(&memStream, kLittleEndian);
-
-    Steinberg::int32 version = 0;
-    if (!streamer.readInt32(version) || version < 1 || version > Ruinae::kCurrentStateVersion)
-        return false;
-
-    // Cut inside the required prefix: rejected before the processor gets it
-    // and before any parameter is edited (R-076)
-    if (!Ruinae::isRequiredStatePrefixComplete(bytes.data(), bytes.size(), version))
-        return false;
-
-    // One preset-load path (R-196): the processor parses and applies these
-    // bytes exactly as in setState (parameters, voice routes, engine and arp
-    // reset, arp MIDI-out NoteOffs); arpOnly replaces only its arp pack.
-    if (auto msg = Steinberg::owned(allocateMessage())) {
-        msg->setMessageID("LoadPresetState");
-        if (auto* attrs = msg->getAttributes()) {
-            attrs->setBinary("bytes", bytes.data(), static_cast<Steinberg::uint32>(bytes.size()));
-            attrs->setInt("arpOnly", arpOnly ? 1 : 0);
-            sendMessage(msg);
-        }
-    }
-
-    bulkParamLoad_ = true;
-    FrameInvalidationGuard frameGuard(activeEditor_);
-
-    // The edits tell the host (automation, undo, dirty flag) and the UI the new
-    // values; they carry the values the processor already holds.
-    SetParamFunc setParam = [this](Steinberg::Vst::ParamID id, double value) {
-        editParamWithNotify(id, value);
-    };
-
-    bool ok = loadStateCore(streamer, version, setParam, arpOnly);
-
-    bulkParamLoad_ = false;
-    syncAllViews();
-
-    return ok;
+    // One preset-load path (R-196, state-path-audit T5): the processor parses
+    // and applies these bytes exactly as in setState (parameters, voice routes,
+    // engine and arp reset, arp MIDI-out NoteOffs; arpOnly replaces only its arp
+    // pack). The controller mirrors the same bytes through applyComponentState
+    // and the host hears one restartComponent + setDirty, with no performEdit
+    // replay that would apply the preset a second time.
+    return Krate::Plugins::loadPresetStateSinglePath(
+        *this, state,
+        [this, arpOnly](Steinberg::IBStream* mirror) {
+            return applyComponentState(mirror, arpOnly, /*refuseUnreadable=*/true);
+        },
+        Krate::Plugins::PresetLoadKind{
+            .kind = arpOnly ? kPresetLoadArpOnlyKind : Krate::Plugins::PresetLoadKind::kFullState});
 }
 
 bool Controller::loadStateCore(Steinberg::IBStreamer& streamer,
@@ -616,15 +554,6 @@ bool Controller::loadStateFields(Steinberg::IBStreamer& streamer,
     loadAmpVelocityAmountToController(streamer, synthSetter, version);
 
     return true;
-}
-
-void Controller::editParamWithNotify(Steinberg::Vst::ParamID id,
-                                     Steinberg::Vst::ParamValue value) {
-    value = std::max(0.0, std::min(1.0, value));
-    beginEdit(id);
-    setParamNormalized(id, value);
-    performEdit(id, value);
-    endEdit(id);
 }
 
 } // namespace Ruinae

@@ -325,8 +325,8 @@ inline void loadPingPongParams(PingPongParams& params, Steinberg::IBStreamer& st
 // Controller State Sync (from IBStreamer)
 // ==============================================================================
 // Template function that reads stream values and calls a callback with
-// (paramId, normalizedValue). This allows both syncPingPongParamsToController
-// and loadComponentStateWithNotify to use the same parsing logic.
+// (paramId, normalizedValue). syncPingPongParamsToController uses it (from setComponentState,
+// which a preset-browser load also runs).
 // ==============================================================================
 
 template<typename SetParamFunc>

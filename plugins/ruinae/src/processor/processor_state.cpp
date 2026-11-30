@@ -31,6 +31,10 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state) {
 }
 
 Steinberg::tresult PLUGIN_API Processor::setState(Steinberg::IBStream* state) {
+    return loadStateStream(state, false);
+}
+
+Steinberg::tresult Processor::loadStateStream(Steinberg::IBStream* state, bool arpOnly) {
     if (!state) return Steinberg::kResultTrue;
 
     // Read all bytes from the IBStream into a contiguous buffer.
@@ -45,7 +49,7 @@ Steinberg::tresult PLUGIN_API Processor::setState(Steinberg::IBStream* state) {
         bytes.insert(bytes.end(), chunk, chunk + bytesRead);
     }
 
-    return loadStateBytes(std::move(bytes), false);
+    return loadStateBytes(std::move(bytes), arpOnly);
 }
 
 namespace {
