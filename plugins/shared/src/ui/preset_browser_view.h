@@ -125,6 +125,7 @@ private:
 
     // Save dialog components (inline overlay)
     VSTGUI::CViewContainer* saveDialogOverlay_ = nullptr;
+    VSTGUI::CTextLabel* saveDialogTitleLabel_ = nullptr;  // shows the error when a save fails (T0)
     VSTGUI::CTextEdit* saveDialogNameField_ = nullptr;
     OutlineBrowserButton* saveDialogSaveButton_ = nullptr;
     OutlineBrowserButton* saveDialogCancelButton_ = nullptr;
@@ -142,6 +143,17 @@ private:
     OutlineBrowserButton* overwriteDialogConfirmButton_ = nullptr;
     OutlineBrowserButton* overwriteDialogCancelButton_ = nullptr;
     int overwriteTargetIndex_ = -1;
+
+    // T1: a save or overwrite waiting for the processor's state reply
+    enum class SaveDialogKind : std::uint8_t { None, Save, Overwrite };
+    SaveDialogKind waitingDialog_ = SaveDialogKind::None;
+    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> pendingSaveTimer_;
+    void handleSaveOutcome(bool saved, SaveDialogKind dialog);
+    void waitForSaveReply(SaveDialogKind dialog);
+    void onLateSaveFinished(bool saved);
+    void stopWaitingForSave();
+    void cancelWaitingSave();
+    void showSaveError(SaveDialogKind dialog);
 
     void createChildViews();
     void createDialogViews();

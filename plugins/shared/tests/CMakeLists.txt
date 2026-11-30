@@ -39,12 +39,18 @@ add_executable(shared_tests
     # that header, or the binary fails to link on duplicate symbols.
     test_allocation_detector.cpp
     test_preset_description.cpp   # FR-065 / SC-033 (Profundum Phase 13 T037)
+    test_preset_save_failure.cpp  # specs/state-path-audit T0 (F9)
+    test_preset_state_transport.cpp  # specs/state-path-audit T1 / T5 shared step
+    test_preset_state_paths_probe.cpp  # specs/state-path-audit T8 part A: the probe's own self-test
 
     # Stubs for GetPluginFactory and moduleHandle (needed by vstgui_support on Linux)
     vstgui_test_stubs.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp   # T037: component stream for savePreset
+    # state-path-audit T1: HostApplication gives the test pair a host context, so allocateMessage() works
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
 )
 
 target_link_libraries(shared_tests
@@ -70,6 +76,13 @@ target_compile_features(shared_tests PRIVATE cxx_std_20)
 # SDK source we cannot modify: memcpy / memset over PClassInfo structs (GCC -Wclass-memaccess).
 set_source_files_properties(${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
     PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:GNU>:-Wno-class-memaccess>")
+
+# SDK source we cannot modify: virtual destructors inside final classes in hostclasses.h (clang
+# -Wunnecessary-virtual-specifier, which -Wall enables; macOS CI). Probe: root CMakeLists.txt.
+if(KRATE_CXX_HAS_WUNNECESSARY_VIRTUAL_SPECIFIER)
+    set_source_files_properties(${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+        PROPERTIES COMPILE_OPTIONS "-Wno-unnecessary-virtual-specifier")
+endif()
 
 # Krate Manager Phase 3 (FR-046): the committed feed fixtures the "one v2 plugin among eight v1 plugins" case reads.
 target_compile_definitions(shared_tests

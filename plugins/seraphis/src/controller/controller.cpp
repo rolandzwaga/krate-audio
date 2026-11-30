@@ -165,7 +165,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
 void Controller::createPresetManager(std::filesystem::path userDirOverride,
                                      std::filesystem::path factoryDirOverride) {
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeSeraphisPresetConfig(), nullptr, this, std::move(userDirOverride),
+        makeSeraphisPresetConfig(), std::move(userDirOverride),
         std::move(factoryDirOverride));
     // Phase 12 hotfix (2026-08-05): the two provider callbacks WITHOUT WHICH the
     // browser is inert - loadPreset()/savePreset() fail their first guard when

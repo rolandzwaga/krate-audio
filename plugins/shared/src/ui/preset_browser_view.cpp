@@ -38,6 +38,13 @@ namespace Layout {
 
 namespace {
 
+constexpr const char* kSaveDialogTitle = "Save Preset";
+constexpr const char* kSavingText = "Saving...";  // T1: waiting for the processor's state reply
+constexpr uint32_t kPendingSavePollMs = 100;       // how often a waiting save checks its timeout
+constexpr VSTGUI::CColor kDialogTitleColor(255, 255, 255);
+constexpr VSTGUI::CColor kDialogBodyColor(200, 200, 200);
+constexpr VSTGUI::CColor kDialogErrorColor(255, 110, 110);  // T0: a failed save or overwrite
+
 /// FR-065: @p text wrapped to the description label's width in its own font, at most Layout::kDescriptionLines lines.
 std::string layoutDescription(const VSTGUI::CTextLabel& label, const std::string& text) {
     const VSTGUI::IFontPainter* painter = label.getFont() ? label.getFont()->getFontPainter() : nullptr;
@@ -67,6 +74,7 @@ PresetBrowserView::PresetBrowserView(const VSTGUI::CRect& size,
 }
 
 PresetBrowserView::~PresetBrowserView() {
+    cancelWaitingSave();
     stopSearchPolling();
     unregisterKeyboardHook();
     delete dataSource_;
@@ -112,6 +120,7 @@ void PresetBrowserView::openWithSaveDialog(const std::string& currentSubcategory
 }
 
 void PresetBrowserView::close() {
+    cancelWaitingSave();
     stopSearchPolling();
 
     if (searchDebouncer_.hasPendingFilter()) {
@@ -637,13 +646,13 @@ void PresetBrowserView::createDialogViews() {
         saveDialogOverlay_->setVisible(false);
 
         auto titleRect = VSTGUI::CRect(kPadding, 8.0f, kDialogWidth - kPadding, 26.0f);
-        auto* titleLabel = new VSTGUI::CTextLabel(titleRect, "Save Preset");
-        titleLabel->setFontColor(VSTGUI::CColor(255, 255, 255));
-        titleLabel->setBackColor(VSTGUI::CColor(0, 0, 0, 0));
-        titleLabel->setFrameColor(VSTGUI::CColor(0, 0, 0, 0));
+        saveDialogTitleLabel_ = new VSTGUI::CTextLabel(titleRect, kSaveDialogTitle);
+        saveDialogTitleLabel_->setFontColor(kDialogTitleColor);
+        saveDialogTitleLabel_->setBackColor(VSTGUI::CColor(0, 0, 0, 0));
+        saveDialogTitleLabel_->setFrameColor(VSTGUI::CColor(0, 0, 0, 0));
         auto titleFont = VSTGUI::makeOwned<VSTGUI::CFontDesc>("Arial", 12, VSTGUI::kBoldFace);
-        titleLabel->setFont(titleFont);
-        saveDialogOverlay_->addView(titleLabel);
+        saveDialogTitleLabel_->setFont(titleFont);
+        saveDialogOverlay_->addView(saveDialogTitleLabel_);
 
         auto fieldRect = VSTGUI::CRect(kPadding, 32.0f, kDialogWidth - kPadding, 32.0f + kFieldHeight);
         saveDialogNameField_ = new VSTGUI::CTextEdit(fieldRect, this, kSaveDialogNameFieldTag, "New Preset");
@@ -748,7 +757,7 @@ void PresetBrowserView::createDialogViews() {
 
         auto labelRect = VSTGUI::CRect(kPadding, 32.0f, kDialogWidth - kPadding, 50.0f);
         overwriteDialogLabel_ = new VSTGUI::CTextLabel(labelRect, "");
-        overwriteDialogLabel_->setFontColor(VSTGUI::CColor(200, 200, 200));
+        overwriteDialogLabel_->setFontColor(kDialogBodyColor);
         overwriteDialogLabel_->setBackColor(VSTGUI::CColor(0, 0, 0, 0));
         overwriteDialogLabel_->setFrameColor(VSTGUI::CColor(0, 0, 0, 0));
         auto labelFont = VSTGUI::makeOwned<VSTGUI::CFontDesc>("Arial", 11);
@@ -779,6 +788,10 @@ void PresetBrowserView::showSaveDialog() {
         if (saveDialogNameField_) {
             saveDialogNameField_->setText("New Preset");
         }
+        if (saveDialogTitleLabel_) {
+            saveDialogTitleLabel_->setText(kSaveDialogTitle);
+            saveDialogTitleLabel_->setFontColor(kDialogTitleColor);
+        }
         saveDialogOverlay_->setVisible(true);
         saveDialogVisible_ = true;
 
@@ -791,6 +804,7 @@ void PresetBrowserView::showSaveDialog() {
 }
 
 void PresetBrowserView::hideSaveDialog() {
+    cancelWaitingSave();
     if (saveDialogOverlay_) {
         saveDialogOverlay_->setVisible(false);
         saveDialogVisible_ = false;
@@ -828,10 +842,87 @@ void PresetBrowserView::onSaveDialogConfirm() {
         subcategory = tabLabels_[1];
     }
 
-    presetManager_->savePreset(name, subcategory, "");
+    const bool saved =
+        presetManager_->savePreset(name, subcategory, "", [this](bool ok) { onLateSaveFinished(ok); });
+    handleSaveOutcome(saved, SaveDialogKind::Save);
+}
 
-    hideSaveDialog();
-    refreshPresetList();
+// The outcome of a save or overwrite the user just confirmed: written (close the dialog), waiting for the processor's
+// reply (T1: "Saving..." until onLateSaveFinished), or failed (T0: stay open and say why, so the user never takes a
+// failed save for a saved preset).
+void PresetBrowserView::handleSaveOutcome(bool saved, SaveDialogKind dialog) {
+    if (saved) {
+        if (dialog == SaveDialogKind::Save) {
+            hideSaveDialog();
+        } else {
+            hideOverwriteDialog();
+        }
+        refreshPresetList();
+        return;
+    }
+    if (presetManager_->hasPendingSave()) {
+        waitForSaveReply(dialog);
+        return;
+    }
+    showSaveError(dialog);
+}
+
+void PresetBrowserView::waitForSaveReply(SaveDialogKind dialog) {
+    waitingDialog_ = dialog;
+    auto* label = (dialog == SaveDialogKind::Save) ? saveDialogTitleLabel_ : overwriteDialogLabel_;
+    if (label) {
+        label->setText(kSavingText);
+        label->setFontColor(kDialogBodyColor);
+    }
+    if (!pendingSaveTimer_) {
+        // Only the timeout needs it: the reply itself finishes the save through onLateSaveFinished.
+        pendingSaveTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
+            [this](VSTGUI::CVSTGUITimer* /*timer*/) {
+                if (presetManager_) {
+                    presetManager_->pollPendingSave();
+                }
+            },
+            kPendingSavePollMs, true);
+    }
+    invalid();
+}
+
+void PresetBrowserView::onLateSaveFinished(bool saved) {
+    const SaveDialogKind dialog = waitingDialog_;
+    stopWaitingForSave();
+    if (dialog != SaveDialogKind::None) {
+        handleSaveOutcome(saved, dialog);
+    }
+}
+
+void PresetBrowserView::cancelWaitingSave() {
+    if (waitingDialog_ == SaveDialogKind::None) {
+        return;
+    }
+    if (presetManager_) {
+        presetManager_->cancelPendingSave();  // a reply after Cancel writes nothing
+    }
+    stopWaitingForSave();
+}
+
+void PresetBrowserView::stopWaitingForSave() {
+    waitingDialog_ = SaveDialogKind::None;
+    if (pendingSaveTimer_) {
+        pendingSaveTimer_->stop();
+        pendingSaveTimer_ = nullptr;
+    }
+}
+
+void PresetBrowserView::showSaveError(SaveDialogKind dialog) {
+    if (dialog == SaveDialogKind::Save && saveDialogTitleLabel_) {
+        saveDialogTitleLabel_->setText(("Save failed: " + presetManager_->getLastError()).c_str());
+        saveDialogTitleLabel_->setFontColor(kDialogErrorColor);
+    } else if (dialog == SaveDialogKind::Overwrite && overwriteDialogLabel_) {
+        // The preset file still holds its old bytes.
+        overwriteDialogLabel_->setText(("Overwrite failed: " + presetManager_->getLastError()).c_str());
+        overwriteDialogLabel_->setFontColor(kDialogErrorColor);
+    }
+    invalid();
 }
 
 void PresetBrowserView::showConfirmDelete() {
@@ -887,6 +978,7 @@ void PresetBrowserView::showConfirmOverwrite() {
     if (overwriteDialogLabel_) {
         std::string labelText = "\"" + preset->name + "\"";
         overwriteDialogLabel_->setText(labelText.c_str());
+        overwriteDialogLabel_->setFontColor(kDialogBodyColor);
     }
 
     if (overwriteDialogOverlay_) {
@@ -896,6 +988,7 @@ void PresetBrowserView::showConfirmOverwrite() {
 }
 
 void PresetBrowserView::hideOverwriteDialog() {
+    cancelWaitingSave();
     if (overwriteDialogOverlay_) {
         overwriteDialogOverlay_->setVisible(false);
         overwriteTargetIndex_ = -1;
@@ -911,9 +1004,9 @@ void PresetBrowserView::onOverwriteDialogConfirm() {
 
     const PresetInfo* preset = dataSource_->getPresetAtRow(overwriteTargetIndex_);
     if (preset && !preset->isFactory) {
-        if (presetManager_->overwritePreset(*preset)) {
-            refreshPresetList();
-        }
+        const bool saved = presetManager_->overwritePreset(*preset, [this](bool ok) { onLateSaveFinished(ok); });
+        handleSaveOutcome(saved, SaveDialogKind::Overwrite);
+        return;
     }
 
     hideOverwriteDialog();

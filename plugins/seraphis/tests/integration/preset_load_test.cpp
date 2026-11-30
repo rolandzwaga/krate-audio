@@ -379,6 +379,145 @@ TEST_CASE("Seraphis_PresetLoad_OverrideBitsRestoredThenClearedByFactoryPreset",
 }
 
 // =============================================================================
+// 3b. F6 (specs/state-path-audit T6): a browser load and a host load of the
+//     same bytes must leave the processor holding the same edited slots
+// =============================================================================
+// Host load = Processor::setState() only, no parameter changes. Browser load =
+// loadComponentStateWithNotify(): the bytes reach setState() by message, then
+// every parameter is replayed through performEdit, and the host delivers those
+// edits to process() one block later. The replay includes the slot dropdowns
+// 409-412; the audit (report F6) suspects that their processParameterChanges
+// path re-seeds the four slots from the factory states, discarding the edited
+// payloads setState() just loaded.
+//
+// CONFIRMED (T6, 2026-11-30), second section only. process() runs
+// processParameterChanges() before it consumes setState()'s slot handoff, so
+// replayed dropdowns in the SAME block are overwritten by the handoff and the
+// edited payloads survive. When a block runs first, the handoff is consumed and
+// the force-push resets lastPushedSlotStateId_ to -1; the dropdowns arriving
+// next miss that compare and copy the factory states over the edited slots.
+// getState() still writes the edited payloads (it serializes the message-thread
+// authoring mirror), so the F5 byte check below passes while the audio side
+// plays factory states.
+// [!shouldfail] until T5 removes the replay for Seraphis: the case then passes,
+// Catch2 reports that as a failure, and T5 deletes the tag.
+TEST_CASE("Seraphis_PresetLoad_BrowserLoadKeepsEditedSlotsLikeHostLoad",
+          "[preset_load][state-paths][!shouldfail]") {
+    // --- Author all four slots on processor A --------------------------------
+    // The slot dropdowns move OFF their defaults first: refreshSpectralSlotFromFactory()
+    // re-seeds a slot only when its dropdown index differs from the last one it
+    // pushed, so a preset on the default dropdowns, loaded into a default
+    // processor, would never reach the suspected path.
+    constexpr int kStateCount = static_cast<int>(Krate::DSP::kSpectralStateCount);
+    ProcessorFixture author;
+    REQUIRE(author.prepare(44100.0, 512) == Steinberg::kResultOk);
+    std::array<double, 4> presetDropdowns{};
+    {
+        Seraphis::Controller defaults;
+        Steinberg::Vst::HostApplication defaultsHost;
+        REQUIRE(defaults.initialize(&defaultsHost) == Steinberg::kResultOk);
+        for (int s = 0; s < 4; ++s) {
+            const auto id = static_cast<Steinberg::Vst::ParamID>(Seraphis::kMorphState0Id + s);
+            const int defaultIndex = dropdownIndex(defaults.getParamNormalized(id), kStateCount);
+            const int index = (defaultIndex + 1 + s) % kStateCount;
+            REQUIRE(index != defaultIndex);
+            presetDropdowns[static_cast<std::size_t>(s)] =
+                static_cast<double>(index) / static_cast<double>(kStateCount - 1);
+            author.setParam(id, presetDropdowns[static_cast<std::size_t>(s)]);
+        }
+        defaults.terminate();
+    }
+    REQUIRE(author.processBlock(512) == Steinberg::kResultOk);
+    for (std::uint8_t s = 0; s < 4; ++s) {
+        sendEdit(*author.proc, 1, s, /*partial*/ 5, /*ratio*/ 3.21f + static_cast<float>(s), /*amp*/ 0.5f);
+        sendEdit(*author.proc, 1, s, /*partial*/ 9, /*ratio*/ 7.77f + static_cast<float>(s), /*amp*/ 0.25f);
+    }
+    REQUIRE(author.processBlock(512) == Steinberg::kResultOk);
+    std::array<SpectralState, 4> authored{};
+    for (int s = 0; s < 4; ++s) {
+        authored[static_cast<std::size_t>(s)] = author.proc->spectralSlotForTest(s);
+        bool matchesAFactoryState = false;
+        for (std::size_t i = 0; i < Krate::DSP::kSpectralStateCount; ++i) {
+            matchesAFactoryState = matchesAFactoryState
+                                   || statesEqual(authored[static_cast<std::size_t>(s)],
+                                                  Krate::DSP::makeFactoryState(
+                                                      static_cast<Krate::DSP::SpectralStateId>(i)));
+        }
+        INFO("slot " << s);
+        REQUIRE_FALSE(matchesAFactoryState);  // or the comparison below proves nothing
+    }
+    auto presetBytes = Steinberg::owned(new Steinberg::MemoryStream());
+    REQUIRE(author.proc->getState(presetBytes) == Steinberg::kResultOk);
+
+    // --- Host load: setState only, one block --------------------------------
+    ProcessorFixture host;
+    REQUIRE(host.prepare(44100.0, 512) == Steinberg::kResultOk);
+    REQUIRE(presetBytes->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
+    REQUIRE(host.proc->setState(presetBytes) == Steinberg::kResultOk);
+    REQUIRE(host.processBlock(512) == Steinberg::kResultOk);
+
+    // --- Browser load: the provider, then the replayed edits as the host
+    //     delivers them (one queue per parameter, the last value wins) --------
+    ConnectedPair pair;
+    REQUIRE(pair.up());
+    pair.handler.records.clear();
+    REQUIRE(presetBytes->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
+    REQUIRE(pair.ctrl.loadComponentStateWithNotify(presetBytes));
+    std::vector<std::pair<Steinberg::Vst::ParamID, Steinberg::Vst::ParamValue>> lastEdits;
+    for (const auto& r : pair.handler.records) {
+        if (r.action != EditRecord::Action::Perform) {
+            continue;
+        }
+        const auto it = std::ranges::find_if(lastEdits, [&r](const auto& e) { return e.first == r.id; });
+        if (it == lastEdits.end()) {
+            lastEdits.emplace_back(r.id, r.value);
+        } else {
+            it->second = r.value;
+        }
+    }
+    REQUIRE_FALSE(lastEdits.empty());
+    for (int s = 0; s < 4; ++s) {  // the suspected trigger: the slot dropdowns reach process() as changes
+        const auto id = static_cast<Steinberg::Vst::ParamID>(Seraphis::kMorphState0Id + s);
+        INFO("slot dropdown " << id);
+        const auto it = std::ranges::find_if(lastEdits, [id](const auto& e) { return e.first == id; });
+        REQUIRE(it != lastEdits.end());
+        REQUIRE(dropdownIndex(it->second, kStateCount)
+                == dropdownIndex(presetDropdowns[static_cast<std::size_t>(s)], kStateCount));
+    }
+    // The host's audio thread keeps running while the controller replays its
+    // 100+ edits, so the replay can reach process() in the block right after
+    // setState() or in a later one.
+    SECTION("the replayed edits arrive in the first block after the load") {}
+    SECTION("a block runs between the load and the replayed edits") {
+        REQUIRE(pair.fx.processBlock(512) == Steinberg::kResultOk);
+    }
+    for (const auto& [id, value] : lastEdits) {
+        pair.fx.setParam(id, value);
+    }
+    REQUIRE(pair.fx.processBlock(512) == Steinberg::kResultOk);
+    REQUIRE(pair.fx.processBlock(512) == Steinberg::kResultOk);  // let any staged slot push land
+
+    // --- F6: the edited slots survive both loads -----------------------------
+    for (int s = 0; s < 4; ++s) {
+        INFO("slot " << s);
+        CHECK(statesEqual(host.proc->spectralSlotForTest(s), authored[static_cast<std::size_t>(s)]));
+        CHECK(statesEqual(pair.fx.proc->spectralSlotForTest(s), authored[static_cast<std::size_t>(s)]));
+    }
+
+    // --- F5: both loads leave the processor with the same state bytes --------
+    auto hostState = Steinberg::owned(new Steinberg::MemoryStream());
+    auto browserState = Steinberg::owned(new Steinberg::MemoryStream());
+    REQUIRE(host.proc->getState(hostState) == Steinberg::kResultOk);
+    REQUIRE(pair.fx.proc->getState(browserState) == Steinberg::kResultOk);
+    REQUIRE(hostState->getSize() == browserState->getSize());
+    CHECK(std::memcmp(hostState->getData(), browserState->getData(),
+                      static_cast<std::size_t>(hostState->getSize()))
+          == 0);
+
+    pair.down();
+}
+
+// =============================================================================
 // 4. THE SAVE HALF - createComponentStateStream() is the processor's own bytes
 // =============================================================================
 TEST_CASE("Seraphis_PresetSave_StateStreamIsProcessorBytesWhenHostExposesComponent",

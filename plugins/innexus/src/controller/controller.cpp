@@ -898,7 +898,7 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
                                      std::filesystem::path factoryDirOverride)
 {
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeInnexusPresetConfig(), nullptr, this, std::move(userDirOverride),
+        makeInnexusPresetConfig(), std::move(userDirOverride),
         std::move(factoryDirOverride));
     presetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
         return createComponentStateStream();

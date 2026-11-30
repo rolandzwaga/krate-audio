@@ -245,7 +245,7 @@ TEST_CASE("Seraphis_EditorLifecycle", "[seraphis][controller][ui][lifecycle]") {
 
         // Both path overrides stay inside the repo, so nothing touches the
         // machine's real ProgramData/Library preset trees.
-        Krate::Plugins::PresetManager pm(cfg, nullptr, nullptr, presetsDir, presetsDir);
+        Krate::Plugins::PresetManager pm(cfg, presetsDir, presetsDir);
 
         // Phase 8's premise here was "ships no .vstpreset", so this asserted an
         // EMPTY scan. Phase 12 retires that premise by construction: the
@@ -276,7 +276,7 @@ TEST_CASE("Seraphis_EditorLifecycle", "[seraphis][controller][ui][lifecycle]") {
         REQUIRE(pm.getConfig().pluginName == "Seraphis");
 
         // Default (un-overridden) factory directory is per-plugin named.
-        Krate::Plugins::PresetManager def(cfg, nullptr, nullptr);
+        Krate::Plugins::PresetManager def(cfg);
         REQUIRE(toLower(def.getFactoryPresetDirectory().filename().string()) == "seraphis");
     }
 

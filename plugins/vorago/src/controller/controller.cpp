@@ -122,7 +122,7 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
     // Phase 13 (FR-072, FR-073): the browser
     // saves the processor's own getState bytes and loads with host edits.
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeVoragoPresetConfig(), nullptr, this, std::move(userDirOverride),
+        makeVoragoPresetConfig(), std::move(userDirOverride),
         std::move(factoryDirOverride));
     presetManager_->setStateProvider(
         [this]() -> IBStream* { return createComponentStateStream(); });

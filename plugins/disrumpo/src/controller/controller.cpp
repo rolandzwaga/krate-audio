@@ -124,7 +124,7 @@ Steinberg::tresult PLUGIN_API Controller::initialize(FUnknown* context) {
 
     // Preset Manager (Spec 010)
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeDisrumpoPresetConfig(), nullptr, this);
+        makeDisrumpoPresetConfig());
 
     presetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
         return this->createComponentStateStream();

@@ -286,7 +286,7 @@ Steinberg::tresult PLUGIN_API Controller::initialize(FUnknown* context) {
 void Controller::createPresetManager(std::filesystem::path userDirOverride,
                                      std::filesystem::path factoryDirOverride) {
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeRuinaePresetConfig(), nullptr, this, std::move(userDirOverride),
+        makeRuinaePresetConfig(), std::move(userDirOverride),
         std::move(factoryDirOverride));
 
     // Wire state provider callback for preset saving (Spec 083, FR-003)

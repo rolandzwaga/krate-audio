@@ -21,6 +21,11 @@ namespace {
     constexpr float kButtonGap = 12.0f;
     constexpr float kCategoryRowY = 82.0f;
     constexpr float kCategoryLabelWidth = 65.0f;
+    constexpr const char* kTitle = "Save Preset";
+    constexpr VSTGUI::CColor kTitleColor(255, 255, 255);
+    constexpr VSTGUI::CColor kErrorColor(255, 110, 110);  // T0: a failed save
+    constexpr const char* kSavingText = "Saving...";      // T1: waiting for the processor's state reply
+    constexpr uint32_t kPendingSavePollMs = 100;          // how often a waiting save checks its timeout
 }
 
 // =============================================================================
@@ -39,6 +44,7 @@ SavePresetDialogView::SavePresetDialogView(const VSTGUI::CRect& size, PresetMana
 }
 
 SavePresetDialogView::~SavePresetDialogView() {
+    cancelWaitingSave();
     unregisterKeyboardHook();
 }
 
@@ -56,6 +62,10 @@ void SavePresetDialogView::open(const std::string& currentSubcategory) {
     // Reset name field and focus it
     if (nameField_) {
         nameField_->setText("New Preset");
+    }
+    if (titleLabel_) {
+        titleLabel_->setText(kTitle);
+        titleLabel_->setFontColor(kTitleColor);
     }
 
     // Pre-select category dropdown to match current subcategory
@@ -79,6 +89,7 @@ void SavePresetDialogView::open(const std::string& currentSubcategory) {
 }
 
 void SavePresetDialogView::close() {
+    cancelWaitingSave();
     unregisterKeyboardHook();
     isOpen_ = false;
     setVisible(false);
@@ -170,9 +181,9 @@ void SavePresetDialogView::createDialogViews() {
 
     // Title
     auto titleRect = VSTGUI::CRect(kPadding, kPadding, kDialogWidth - kPadding, kPadding + 24.0f);
-    titleLabel_ = new VSTGUI::CTextLabel(titleRect, "Save Preset");
+    titleLabel_ = new VSTGUI::CTextLabel(titleRect, kTitle);
     titleLabel_->setFont(VSTGUI::makeOwned<VSTGUI::CFontDesc>("Arial", 14, VSTGUI::kBoldFace));
-    titleLabel_->setFontColor(VSTGUI::CColor(255, 255, 255));
+    titleLabel_->setFontColor(kTitleColor);
     titleLabel_->setBackColor(VSTGUI::CColor(0, 0, 0, 0));
     titleLabel_->setFrameColor(VSTGUI::CColor(0, 0, 0, 0));
     titleLabel_->setHoriAlign(VSTGUI::kLeftText);
@@ -283,9 +294,68 @@ void SavePresetDialogView::onSaveConfirm() {
     }
 
     // Save via preset manager using string subcategory
-    presetManager_->savePreset(name, currentSubcategory_, "");
+    const bool saved =
+        presetManager_->savePreset(name, currentSubcategory_, "", [this](bool ok) { onLateSaveFinished(ok); });
+    handleSaveOutcome(saved);
+}
 
-    close();
+// Written (close), waiting for the processor's reply (T1: "Saving..." until onLateSaveFinished), or failed (T0: stay
+// open and say why, so the user never takes a failed save for a saved preset).
+void SavePresetDialogView::handleSaveOutcome(bool saved) {
+    if (saved) {
+        close();
+        return;
+    }
+    if (presetManager_->hasPendingSave()) {
+        waitingForSave_ = true;
+        if (titleLabel_) {
+            titleLabel_->setText(kSavingText);
+            titleLabel_->setFontColor(kTitleColor);
+        }
+        if (!pendingSaveTimer_) {
+            // Only the timeout needs it: the reply itself finishes the save through onLateSaveFinished.
+            pendingSaveTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
+                [this](VSTGUI::CVSTGUITimer* /*timer*/) {
+                    if (presetManager_) {
+                        presetManager_->pollPendingSave();
+                    }
+                },
+                kPendingSavePollMs, true);
+        }
+        invalid();
+        return;
+    }
+    if (titleLabel_) {
+        titleLabel_->setText(("Save failed: " + presetManager_->getLastError()).c_str());
+        titleLabel_->setFontColor(kErrorColor);
+    }
+    invalid();
+}
+
+void SavePresetDialogView::onLateSaveFinished(bool saved) {
+    if (!waitingForSave_) {
+        return;
+    }
+    stopWaitingForSave();
+    handleSaveOutcome(saved);
+}
+
+void SavePresetDialogView::stopWaitingForSave() {
+    waitingForSave_ = false;
+    if (pendingSaveTimer_) {
+        pendingSaveTimer_->stop();
+        pendingSaveTimer_ = nullptr;
+    }
+}
+
+void SavePresetDialogView::cancelWaitingSave() {
+    if (!waitingForSave_) {
+        return;
+    }
+    if (presetManager_) {
+        presetManager_->cancelPendingSave();  // a reply after Cancel writes nothing
+    }
+    stopWaitingForSave();
 }
 
 // =============================================================================

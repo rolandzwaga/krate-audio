@@ -365,9 +365,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     // and both mirror it into the params (see the load providers below).
     // ==========================================================================
     kitPresetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        kitPresetConfig(),
-        /*processor*/   nullptr,
-        /*controller*/  this);
+        kitPresetConfig());
     kitPresetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
         return kitPresetStateProvider();
     });
@@ -378,9 +376,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
         });
 
     padPresetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        padPresetConfig(),
-        /*processor*/   nullptr,
-        /*controller*/  this);
+        padPresetConfig());
     padPresetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
         return padPresetStateProvider();
     });

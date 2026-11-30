@@ -35,7 +35,7 @@ TEST_CASE("Every Disrumpo factory preset has a description in the browser",
     std::error_code ec;
     fs::create_directories(emptyUser, ec);
 
-    Krate::Plugins::PresetManager manager(Disrumpo::makeDisrumpoPresetConfig(), nullptr, nullptr, emptyUser,
+    Krate::Plugins::PresetManager manager(Disrumpo::makeDisrumpoPresetConfig(), emptyUser,
                                           factory);
     const auto scanned = manager.scanPresets();
     REQUIRE(scanned.size() == kFactoryPresetCount);

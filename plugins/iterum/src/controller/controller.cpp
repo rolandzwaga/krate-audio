@@ -225,7 +225,7 @@ Steinberg::tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     // Create PresetManager for preset browsing/scanning.
     // Note: We pass nullptr for processor since the controller doesn't have
     // direct access to it. We provide a state provider callback for saving.
-    presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(makeIterumPresetConfig(), nullptr, this);
+    presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(makeIterumPresetConfig());
 
     // Set state provider callback for preset saving
     presetManager_->setStateProvider([this]() -> Steinberg::IBStream* {

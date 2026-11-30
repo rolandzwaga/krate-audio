@@ -26,7 +26,7 @@ TEST_CASE("Profundum_PresetDescriptions", "[profundum][preset][description]") {
     std::error_code ec;
     fs::create_directories(emptyUser, ec);
 
-    Krate::Plugins::PresetManager manager(Profundum::makeProfundumPresetConfig(), nullptr, nullptr, emptyUser, factory);
+    Krate::Plugins::PresetManager manager(Profundum::makeProfundumPresetConfig(), emptyUser, factory);
     const auto scanned = manager.scanPresets();
     const auto& defs = Profundum::PresetDefs::allPresets();
     REQUIRE(scanned.size() == defs.size());
