@@ -155,9 +155,8 @@ if (process.argv[2] === '--self-test') selfTest();
     process.stderr.write(
         `BLOCKED: no green pre-PR check for HEAD ${head.slice(0, 8)} (${problem}).\n\n` +
         'CI rebuilds every changed target from scratch and fails on any compiler warning; a local incremental\n' +
-        'build hides the warnings of files it compiled earlier. Load the pre-pr-check skill, then:\n\n' +
-        '  node tools/pre-pr-check.js --plan    # what it builds and installs; ask the user to unload those plugins\n' +
-        '  node tools/pre-pr-check.js --unloaded   # once the user confirmed; background; green writes the record\n\n' +
+        'build hides the warnings of files it compiled earlier. Do NOT start the check yourself: tell the user the\n' +
+        'push is blocked and wait. Run the pre-pr-check skill only when the user explicitly asks to prepare a PR.\n\n' +
         'Only the user can skip it (KRATE_ALLOW_UNCHECKED_PUSH=1 in Claude Code\'s environment).\n');
     process.exit(2);
 })();

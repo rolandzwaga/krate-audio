@@ -1,9 +1,14 @@
 ---
 name: pre-pr-check
-description: Verify a branch the way CI will before saying it is ready for a PR, before `gh pr create`, and before every `git push` (follow-up pushes to an open PR included). Runs tools/pre-pr-check.js - rebuilds every C/C++ file the branch changed with the log captured on Windows and on Linux (WSL, GCC) and fails on any compiler warning exactly as CI's check-build-warnings.js does, plus the commit-gate lints, the bundle validator, the affected test cases and clang-tidy. A hook (guard-pre-pr.js) blocks push and PR creation until the record is green for HEAD. Use whenever the words "ready for PR", "open a PR", "push", "create the PR" or "is this mergeable" come up.
+description: ONLY when the user EXPLICITLY asks to prepare a PR (e.g. "prepare a PR", "get this ready for a PR", "run the pre-PR check"). Never on your own initiative, never as a side effect of another request (rebase, commit, push, merge, a fix), never "to be safe". Runs tools/pre-pr-check.js - rebuilds every C/C++ file the branch changed on Windows and on Linux (WSL, GCC) and fails on any compiler warning exactly as CI's check-build-warnings.js does, plus the commit-gate lints, the bundle validator, the affected test cases and clang-tidy. A hook (guard-pre-pr.js) blocks push and PR creation until the record is green for HEAD.
 ---
 
 # Pre-PR check
+
+> **Run this ONLY when the user explicitly asks you to prepare a PR.** Not on your own initiative, not before or
+> after another request (rebase, commit, push, merge, a fix), not "just to be safe". When the hook blocks a push or a
+> `gh pr create`, tell the user it is blocked and wait for them to ask; do not start the check yourself. When the user
+> asks for anything else while a check is running (a rebase, say), stop the check and do what they asked, at once.
 
 A PR went up from a branch with compiler warnings nobody had checked. CI's Windows leg ran for about an hour and then
 failed on `tools/check-build-warnings.js` (2026-11-29). The cause is structural, not carelessness:
@@ -26,6 +31,7 @@ Not covered: the macOS leg (Apple clang, fast-math, AU targets). For a change th
 
 ## Procedure
 
+0. **The user explicitly asked to prepare a PR.** If not, stop here.
 1. **Everything committed.** The script refuses a tracked tree with uncommitted changes: a PR carries commits. Commit
    only with the user's approval, as always.
 2. **Plan:** `node tools/pre-pr-check.js --plan`. Show the user the `targets`, `recompile`, `tests` and `installs`
