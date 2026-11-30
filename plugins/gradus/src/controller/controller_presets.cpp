@@ -8,18 +8,13 @@
 #include "../parameters/arpeggiator_params.h"
 #include "../ui/speed_curve_editor.h"
 #include "../preset/gradus_preset_config.h"
+#include "preset/preset_state_transport.h"
 #include "ui/preset_browser_view.h"
 #include "ui/save_preset_dialog_view.h"
 #include "ui/outline_button.h"
 
-#include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
-#include "pluginterfaces/vst/ivstcomponent.h"
-#include "public.sdk/source/common/memorystream.h"
 
-#include <array>
-#include <cstring>
-#include <vector>
 
 namespace {
 
@@ -89,88 +84,18 @@ void Controller::openSavePresetDialog() {
 }
 
 // ==============================================================================
-// Preset Loading Helpers
+// Preset Loading
 // ==============================================================================
 
-Steinberg::MemoryStream* Controller::createComponentStateStream() {
-    Steinberg::FUnknownPtr<Steinberg::Vst::IComponent> component(getComponentHandler());
-    if (!component)
-        return nullptr;
-
-    auto* stream = new Steinberg::MemoryStream();
-    if (component->getState(stream) != Steinberg::kResultOk) {
-        stream->release();
-        return nullptr;
-    }
-
-    stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
-    return stream;
-}
-
 bool Controller::loadComponentStateWithNotify(Steinberg::IBStream* state) {
-    if (!state)
-        return false;
-
-    // Read the whole stream first (an IBStream may not seek): the processor
-    // gets these bytes, and loadFullState below reads the same buffer.
-    std::vector<char> bytes;
-    {
-        constexpr Steinberg::int32 kChunkSize = 4096;
-        std::array<char, kChunkSize> chunk{};
-        Steinberg::int32 bytesRead = 0;
-        while (state->read(chunk.data(), kChunkSize, &bytesRead) == Steinberg::kResultTrue &&
-               bytesRead > 0) {
-            bytes.insert(bytes.end(), chunk.data(), chunk.data() + bytesRead);
-        }
-    }
-    if (bytes.empty())
-        return false;
-
-    Steinberg::MemoryStream memStream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
-    Steinberg::IBStreamer streamer(&memStream, kLittleEndian);
-
-    // Accept the same versions the processor does (isLoadableStateVersion:
-    // v1 and v2 legacy, v3 current); the newer blocks are EOF-tolerant, so an
-    // older stream simply leaves those fields at their defaults. Anything else
-    // must be refused here too -- otherwise the processor keeps defaults while
-    // the controller parses the payload into its parameter cache and the two
-    // components disagree.
-    Steinberg::int32 version = 0;
-    if (!streamer.readInt32(version))
-        return false;
-    if (!isLoadableStateVersion(version))
-        return false;
-
-    // One preset-load path (R-206): the processor parses and applies these
-    // bytes in its setState, exactly as on a host load (speed curves and
-    // depths included).
-    if (auto msg = Steinberg::owned(allocateMessage())) {
-        msg->setMessageID("LoadPresetState");
-        if (auto* attrs = msg->getAttributes()) {
-            attrs->setBinary("bytes", bytes.data(), static_cast<Steinberg::uint32>(bytes.size()));
-            sendMessage(msg);
-        }
-    }
-
-    // The edits tell the host (automation, undo, dirty flag) and the UI the new
-    // values; they carry the values the processor already holds.
-    auto setParam = [this](Steinberg::Vst::ParamID id, double value) {
-        editParamWithNotify(id, value);
-    };
-    loadFullState(streamer, setParam);
-
-    // Audition params are session-only — not loaded from presets
-
-    return true;
-}
-
-void Controller::editParamWithNotify(Steinberg::Vst::ParamID id,
-                                     Steinberg::Vst::ParamValue value) {
-    value = std::max(0.0, std::min(1.0, value));
-    beginEdit(id);
-    setParamNormalized(id, value);
-    performEdit(id, value);
-    endEdit(id);
+    // One preset-load path (R-206, state-path-audit T5): the processor parses
+    // and applies these bytes in its setState, exactly as on a host load (speed
+    // curves and depths included); the controller mirrors the same bytes through
+    // setComponentState (the same version gate), and the host hears one
+    // restartComponent + setDirty. No performEdit replay. Audition params are
+    // session-only and not loaded from presets.
+    return Krate::Plugins::loadPresetStateSinglePath(
+        *this, state, [this](Steinberg::IBStream* mirror) { return setComponentState(mirror); });
 }
 
 } // namespace Gradus

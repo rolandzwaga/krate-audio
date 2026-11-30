@@ -28,6 +28,7 @@ add_executable(gradus_tests
 
     # Factory presets and v1 state streams load (1.10.5)
     unit/vst/factory_preset_load_test.cpp
+    unit/vst/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
     unit/vst/factory_preset_round_trip_test.cpp
 
