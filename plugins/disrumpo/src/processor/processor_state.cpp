@@ -7,6 +7,7 @@
 #include "state_codec.h"
 
 #include "dsp/sweep_morph_link.h"
+#include "dsp/sweep_envelope.h"
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
@@ -27,6 +28,12 @@
 
 namespace Disrumpo {
 
+// The codec's sweep envelope ranges are the envelope's own ends (state_codec.h cannot include the DSP header).
+static_assert(kSweepEnvAttackMsRange.min == kMinSweepEnvAttackMs &&
+              kSweepEnvAttackMsRange.min + kSweepEnvAttackMsRange.span == kMaxSweepEnvAttackMs);
+static_assert(kSweepEnvReleaseMsRange.min == kMinSweepEnvReleaseMs &&
+              kSweepEnvReleaseMsRange.min + kSweepEnvReleaseMsRange.span == kMaxSweepEnvReleaseMs);
+
 // ==============================================================================
 // Processor state persistence (getState / setState)
 // ==============================================================================
@@ -35,7 +42,7 @@ namespace Disrumpo {
 // while process() runs on the audio thread, so setState must not write the
 // crossovers, band processors, morph engines, sweep or mod engine.
 //
-// - pendingState_ (PendingState, a fixed-size member, no heap) holds a full
+// - pendingState_ (ComponentState, a fixed-size member, no heap) holds a full
 //   snapshot of the saved state. Only the thread that moved pendingSlot_ to
 //   kSlotWriting (setState / getState: the host's UI thread) writes or reads it;
 //   only the thread that moved it to kSlotApplying (process() on the audio thread,
@@ -82,7 +89,7 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state) {
                                                     std::memory_order_relaxed)) {
                 continue;
             }
-            const auto result = writeState(pendingState_, streamer);
+            const auto result = writeComponentState(pendingState_, instanceId_, streamer);
             pendingSlot_.store(kSlotReady, std::memory_order_release);
             return result;
         }
@@ -92,12 +99,12 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state) {
         std::this_thread::yield();  // being applied or written: wait for it
     }
 
-    auto live = std::make_unique<PendingState>();
+    auto live = std::make_unique<ComponentState>();
     captureState(*live);
-    return writeState(*live, streamer);
+    return writeComponentState(*live, instanceId_, streamer);
 }
 
-void Processor::captureState(PendingState& s) const noexcept {
+void Processor::captureState(ComponentState& s) const noexcept {
     s.inputGain = inputGain_.load(std::memory_order_relaxed);
     s.outputGain = outputGain_.load(std::memory_order_relaxed);
     s.globalMix = globalMix_.load(std::memory_order_relaxed);
@@ -171,7 +178,8 @@ void Processor::captureState(PendingState& s) const noexcept {
     s.morph = bandMorphCache_;
 }
 
-Steinberg::tresult Processor::writeState(const PendingState& s, Steinberg::IBStreamer& streamer) const {
+Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t instanceId,
+                                       Steinberg::IBStreamer& streamer) {
     // Write version first (MUST be first per FR-020)
     if (!streamer.writeInt32(kPresetVersion)) {
         return Steinberg::kResultFalse;
@@ -460,7 +468,7 @@ Steinberg::tresult Processor::writeState(const PendingState& s, Steinberg::IBStr
 
     // SharedDisplayBridge: the instance ID stays the stream's last 12 bytes (Tier 3 fallback)
     streamer.writeInt32(kInstanceIdMarker);
-    streamer.writeInt64(static_cast<Steinberg::int64>(instanceId_));
+    streamer.writeInt64(static_cast<Steinberg::int64>(instanceId));
 
     return Steinberg::kResultOk;
 }
@@ -519,7 +527,7 @@ Steinberg::tresult Processor::loadState(Steinberg::IBStream* state, bool adoptIn
     Steinberg::int64 trailerId = 0;
     {
         const bool deferred = active_.load(std::memory_order_acquire);
-        PendingState& s = pendingState_;
+        ComponentState& s = pendingState_;
         if (acquireStateSlot() != kSlotReady) {
             captureState(s);
             s.hasBands = false;
@@ -600,7 +608,7 @@ Steinberg::tresult Processor::loadState(Steinberg::IBStream* state, bool adoptIn
 }
 
 bool Processor::parseStateSections(Steinberg::IBStreamer& streamer, int32_t version,
-                                   PendingState& s) noexcept {
+                                   ComponentState& s) noexcept {
     // FR-038: Band management state (v2+)
     if (version >= 2) {
         // Read band count
@@ -703,14 +711,7 @@ bool Processor::parseStateSections(Steinberg::IBStreamer& streamer, int32_t vers
         if (streamer.readInt8(lfoSync))
             s.sweepLfoSync = (lfoSync != 0);
         if (streamer.readInt8(lfoNoteIndex)) {
-            int idx;
-            if (version <= 9) {
-                // v9: old 15-entry encoding (NoteValue*3+NoteModifier) → convert to 21-entry dropdown
-                idx = kOldNoteIdxToNewDropdown[std::clamp(static_cast<int>(static_cast<unsigned char>(lfoNoteIndex)), 0, 14)];
-            } else {
-                idx = std::clamp(static_cast<int>(static_cast<unsigned char>(lfoNoteIndex)), 0, kNoteValueCount - 1);
-            }
-            const auto mapping = Krate::DSP::getNoteValueFromDropdown(idx);
+            const auto mapping = noteFromStreamIndex(lfoNoteIndex, version);  // v9 and older: the old encoding
             s.sweepLfoNoteValue = mapping.note;
             s.sweepLfoNoteModifier = mapping.modifier;
         }
@@ -724,11 +725,9 @@ bool Processor::parseStateSections(Steinberg::IBStreamer& streamer, int32_t vers
         if (streamer.readInt8(envEnable))
             s.sweepEnvEnabled = (envEnable != 0);
         if (streamer.readFloat(envAttackNorm))
-            s.sweepEnvAttackMs = kMinSweepEnvAttackMs +
-                envAttackNorm * (kMaxSweepEnvAttackMs - kMinSweepEnvAttackMs);
+            s.sweepEnvAttackMs = kSweepEnvAttackMsRange.toPlain(envAttackNorm);
         if (streamer.readFloat(envReleaseNorm))
-            s.sweepEnvReleaseMs = kMinSweepEnvReleaseMs +
-                envReleaseNorm * (kMaxSweepEnvReleaseMs - kMinSweepEnvReleaseMs);
+            s.sweepEnvReleaseMs = kSweepEnvReleaseMsRange.toPlain(envReleaseNorm);
         if (streamer.readFloat(envSensitivity))
             s.sweepEnvSensitivity = envSensitivity;
 
@@ -783,13 +782,7 @@ bool Processor::parseStateSections(Steinberg::IBStreamer& streamer, int32_t vers
                 lfo->tempoSync = (sync != 0);
             Steinberg::int8 noteIdx = 0;
             if (streamer.readInt8(noteIdx)) {
-                int idx;
-                if (version <= 9) {
-                    idx = kOldNoteIdxToNewDropdown[std::clamp(static_cast<int>(static_cast<unsigned char>(noteIdx)), 0, 14)];
-                } else {
-                    idx = std::clamp(static_cast<int>(static_cast<unsigned char>(noteIdx)), 0, kNoteValueCount - 1);
-                }
-                const auto mapping = Krate::DSP::getNoteValueFromDropdown(idx);
+                const auto mapping = noteFromStreamIndex(noteIdx, version);
                 lfo->noteValue = mapping.note;
                 lfo->noteModifier = mapping.modifier;
             }
@@ -1108,7 +1101,7 @@ void Processor::consumePendingState() noexcept {
 }
 
 void Processor::applyPendingState() noexcept {
-    const PendingState& s = pendingState_;
+    const ComponentState& s = pendingState_;
 
     inputGain_.store(s.inputGain, std::memory_order_relaxed);
     outputGain_.store(s.outputGain, std::memory_order_relaxed);

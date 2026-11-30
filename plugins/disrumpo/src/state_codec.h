@@ -149,6 +149,15 @@ inline constexpr int kRunglerBitsCount = 13;       ///< 4..16 bits (stored as th
 
 inline constexpr int kFirstRenumberedModSource = 10;  ///< old SampleHold, now Rungler
 
+/// A stored LFO note index -> the note value and modifier setState applies. Version 9 and older stored the old
+/// 15-entry encoding (kOldNoteIdxToNewDropdown), newer streams the shared dropdown index; both are clamped.
+[[nodiscard]] constexpr Krate::DSP::NoteValueMapping noteFromStreamIndex(std::int8_t stored, int32_t version) noexcept {
+    const int raw = static_cast<int>(static_cast<unsigned char>(stored));
+    const int idx = (version <= 9) ? kOldNoteIdxToNewDropdown[std::clamp(raw, 0, 14)]
+                                   : std::clamp(raw, 0, kNoteValueCount - 1);
+    return Krate::DSP::getNoteValueFromDropdown(idx);
+}
+
 [[nodiscard]] constexpr int migrateModSourceIndex(int stored, int32_t version) noexcept {
     return (version <= 8 && stored >= kFirstRenumberedModSource) ? stored + 1 : stored;
 }
@@ -185,6 +194,10 @@ inline constexpr LinearRange kTransientAttackMsRange{.min = 0.5f, .span = 9.5f};
 inline constexpr LinearRange kTransientDecayMsRange{.min = 20.0f, .span = 180.0f};
 inline constexpr LinearRange kRunglerRateHzRange{.min = 0.1f, .span = 49.9f};
 inline constexpr LinearRange kMorphSmoothingMsRange{.min = 0.0f, .span = 500.0f};  ///< band Morph Smoothing
+/// Sweep envelope attack / release, stored normalized (the ends are dsp/sweep_envelope.h's kMin/kMaxSweepEnv*;
+/// processor_state.cpp asserts they agree).
+inline constexpr LinearRange kSweepEnvAttackMsRange{.min = 1.0f, .span = 99.0f};
+inline constexpr LinearRange kSweepEnvReleaseMsRange{.min = 10.0f, .span = 490.0f};
 
 /// Rungler Rate's registered default (normalized): a fresh processor starts there too (T1.38).
 inline constexpr float kRunglerRateDefaultNorm = 0.08f;
