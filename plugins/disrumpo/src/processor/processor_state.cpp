@@ -224,7 +224,8 @@ Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t in
     // Sweep Core (6 values). Frequency, width and intensity are the user's base values.
     if (!streamer.writeInt8(static_cast<Steinberg::int8>(s.sweepEnabled ? 1 : 0)))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat(normalizeSweepFrequency(s.sweepFrequencyHz)))
+    if (!streamer.writeFloat(storedNormFor(s.sweepFrequencyHz, normalizeSweepFrequency(s.sweepFrequencyHz),
+                                           [](float norm) { return denormalizeSweepFrequency(norm); })))
         return Steinberg::kResultFalse;
     if (!streamer.writeFloat(s.sweepWidthNorm))
         return Steinberg::kResultFalse;
@@ -239,7 +240,7 @@ Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t in
     if (!streamer.writeInt8(static_cast<Steinberg::int8>(s.sweepLfoEnabled ? 1 : 0)))
         return Steinberg::kResultFalse;
     // LFO Rate: denormalized Hz → normalized using inverse log formula
-    if (!streamer.writeFloat(lfoRateHzToNorm(s.sweepLfoRateHz))) return Steinberg::kResultFalse;
+    if (!streamer.writeFloat(lfoRateHzToStoredNorm(s.sweepLfoRateHz))) return Steinberg::kResultFalse;
     if (!streamer.writeInt8(static_cast<Steinberg::int8>(s.sweepLfoWaveform)))
         return Steinberg::kResultFalse;
     if (!streamer.writeFloat(s.sweepLfoDepth))
@@ -265,11 +266,9 @@ Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t in
     // Envelope (4 values)
     if (!streamer.writeInt8(static_cast<Steinberg::int8>(s.sweepEnvEnabled ? 1 : 0)))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat((s.sweepEnvAttackMs - kMinSweepEnvAttackMs) /
-                             (kMaxSweepEnvAttackMs - kMinSweepEnvAttackMs)))
+    if (!streamer.writeFloat(kSweepEnvAttackMsRange.toStoredNorm(s.sweepEnvAttackMs)))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat((s.sweepEnvReleaseMs - kMinSweepEnvReleaseMs) /
-                             (kMaxSweepEnvReleaseMs - kMinSweepEnvReleaseMs)))
+    if (!streamer.writeFloat(kSweepEnvReleaseMsRange.toStoredNorm(s.sweepEnvReleaseMs)))
         return Steinberg::kResultFalse;
     if (!streamer.writeFloat(s.sweepEnvSensitivity))
         return Steinberg::kResultFalse;
@@ -294,10 +293,10 @@ Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t in
     // LFO 1 and LFO 2 (7 values each: rate[float], shape[int8], phase[float],
     //         sync[int8], noteValue[int8], unipolar[int8], retrigger[int8])
     for (const ModLfoState* lfo : {&s.lfo1, &s.lfo2}) {
-        if (!streamer.writeFloat(lfoRateHzToNorm(lfo->rateHz))) return Steinberg::kResultFalse;
+        if (!streamer.writeFloat(lfoRateHzToStoredNorm(lfo->rateHz))) return Steinberg::kResultFalse;
         if (!streamer.writeInt8(static_cast<Steinberg::int8>(lfo->waveform)))
             return Steinberg::kResultFalse;
-        if (!streamer.writeFloat(kLfoPhaseDegRange.toNorm(lfo->phaseDeg)))
+        if (!streamer.writeFloat(kLfoPhaseDegRange.toStoredNorm(lfo->phaseDeg)))
             return Steinberg::kResultFalse;
         if (!streamer.writeInt8(static_cast<Steinberg::int8>(lfo->tempoSync ? 1 : 0)))
             return Steinberg::kResultFalse;
@@ -322,9 +321,9 @@ Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t in
     }
 
     // Envelope Follower (4 values: attack[float], release[float], sensitivity[float], source[int8])
-    if (!streamer.writeFloat(kEnvFollowerAttackMsRange.toNorm(s.envFollowerAttackMs)))
+    if (!streamer.writeFloat(kEnvFollowerAttackMsRange.toStoredNorm(s.envFollowerAttackMs)))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat(kEnvFollowerReleaseMsRange.toNorm(s.envFollowerReleaseMs)))
+    if (!streamer.writeFloat(kEnvFollowerReleaseMsRange.toStoredNorm(s.envFollowerReleaseMs)))
         return Steinberg::kResultFalse;
     if (!streamer.writeFloat(s.envFollowerSensitivity))
         return Steinberg::kResultFalse;
@@ -332,7 +331,7 @@ Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t in
         return Steinberg::kResultFalse;
 
     // Random (3 values: rate[float], smoothness[float], sync[int8])
-    if (!streamer.writeFloat(kRandomRateHzRange.toNorm(s.randomRateHz)))
+    if (!streamer.writeFloat(kRandomRateHzRange.toStoredNorm(s.randomRateHz)))
         return Steinberg::kResultFalse;
     if (!streamer.writeFloat(s.randomSmoothness))
         return Steinberg::kResultFalse;
@@ -342,7 +341,7 @@ Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t in
     // Chaos (3 values: model[int8], speed[float], coupling[float])
     if (!streamer.writeInt8(static_cast<Steinberg::int8>(s.chaosModel)))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat(kChaosSpeedRange.toNorm(s.chaosSpeed)))
+    if (!streamer.writeFloat(kChaosSpeedRange.toStoredNorm(s.chaosSpeed)))
         return Steinberg::kResultFalse;
     if (!streamer.writeFloat(s.chaosCoupling))
         return Steinberg::kResultFalse;
@@ -350,31 +349,31 @@ Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t in
     // Sample & Hold (3 values: source[int8], rate[float], slew[float])
     if (!streamer.writeInt8(static_cast<Steinberg::int8>(s.sampleHoldSource)))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat(kSampleHoldRateHzRange.toNorm(s.sampleHoldRateHz)))
+    if (!streamer.writeFloat(kSampleHoldRateHzRange.toStoredNorm(s.sampleHoldRateHz)))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat(kSampleHoldSlewMsRange.toNorm(s.sampleHoldSlewMs)))
+    if (!streamer.writeFloat(kSampleHoldSlewMsRange.toStoredNorm(s.sampleHoldSlewMs)))
         return Steinberg::kResultFalse;
 
     // Pitch Follower (4 values: minHz[float], maxHz[float], confidence[float], trackingSpeed[float])
-    if (!streamer.writeFloat(kPitchFollowerMinHzRange.toNorm(s.pitchFollowerMinHz)))
+    if (!streamer.writeFloat(kPitchFollowerMinHzRange.toStoredNorm(s.pitchFollowerMinHz)))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat(kPitchFollowerMaxHzRange.toNorm(s.pitchFollowerMaxHz)))
+    if (!streamer.writeFloat(kPitchFollowerMaxHzRange.toStoredNorm(s.pitchFollowerMaxHz)))
         return Steinberg::kResultFalse;
     if (!streamer.writeFloat(s.pitchFollowerConfidence))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat(kPitchFollowerTrackingMsRange.toNorm(s.pitchFollowerTrackingMs)))
+    if (!streamer.writeFloat(kPitchFollowerTrackingMsRange.toStoredNorm(s.pitchFollowerTrackingMs)))
         return Steinberg::kResultFalse;
 
     // Transient (3 values: sensitivity[float], attack[float], decay[float])
     if (!streamer.writeFloat(s.transientSensitivity))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat(kTransientAttackMsRange.toNorm(s.transientAttackMs)))
+    if (!streamer.writeFloat(kTransientAttackMsRange.toStoredNorm(s.transientAttackMs)))
         return Steinberg::kResultFalse;
-    if (!streamer.writeFloat(kTransientDecayMsRange.toNorm(s.transientDecayMs)))
+    if (!streamer.writeFloat(kTransientDecayMsRange.toStoredNorm(s.transientDecayMs)))
         return Steinberg::kResultFalse;
 
     // Rungler (v11+: 4 values: rate[float], depth[float], bits[int8], loop[int8])
-    if (!streamer.writeFloat(kRunglerRateHzRange.toNorm(s.runglerRateHz)))
+    if (!streamer.writeFloat(kRunglerRateHzRange.toStoredNorm(s.runglerRateHz)))
         return Steinberg::kResultFalse;
     if (!streamer.writeFloat(s.runglerDepth))
         return Steinberg::kResultFalse;

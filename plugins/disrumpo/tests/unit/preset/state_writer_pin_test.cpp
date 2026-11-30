@@ -87,9 +87,11 @@ TEST_CASE("Disrumpo component state bytes are pinned for a non-default state", "
     REQUIRE(bytes.size() > kInstanceIdTrailerBytes);
     const std::size_t pinned = bytes.size() - kInstanceIdTrailerBytes;
 
-    // Taken from getState before the writer moved (2026-11-30).
+    // Taken from getState before the writer moved (2026-11-30); re-taken once when the writer began storing
+    // normalized fields as values that reload exactly (state-path audit ruling A): the 2 bytes that moved are the
+    // sweep envelope release (offset 108) and the env follower release (offset 166), both still at their defaults.
     CHECK(bytes.size() == 18564u);
-    CHECK(fnv1a64(bytes, pinned) == 0x213cb2d6045f763dULL);
+    CHECK(fnv1a64(bytes, pinned) == 0x9c2915c17c97d275ULL);
 
     proc.setActive(static_cast<Steinberg::TBool>(false));
     proc.terminate();

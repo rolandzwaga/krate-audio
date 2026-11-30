@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 namespace Disrumpo {
 
@@ -163,6 +164,32 @@ inline constexpr int kFirstRenumberedModSource = 10;  ///< old SampleHold, now R
 }
 
 // ==============================================================================
+// Stored normalized values that reload exactly (state-path audit T4)
+// ==============================================================================
+// The state stores some plain values normalized: the writer maps plain -> norm, the reader norm -> plain. In float
+// the two need not be inverse, so such a value moved by an ulp on every save and reload. The writer therefore stores
+// a norm whose reader conversion gives the plain value back exactly: the direct inverse, or the nearest float next to
+// it that does. The reader is unchanged (existing states load as before) and a saved state is a fixed point.
+
+template <typename ToPlain>
+[[nodiscard]] inline float storedNormFor(float plain, float direct, ToPlain toPlain) noexcept {
+    if (toPlain(direct) == plain) return direct;
+    float down = direct;
+    float up = direct;
+    for (int i = 0; i < 16; ++i) {
+        down = std::nextafter(down, std::numeric_limits<float>::lowest());
+        if (toPlain(down) == plain) return down;
+        up = std::nextafter(up, std::numeric_limits<float>::max());
+        if (toPlain(up) == plain) return up;
+    }
+    return direct;  // no stored value reloads to `plain` (it is no reader output): the direct inverse
+}
+
+[[nodiscard]] inline float lfoRateHzToStoredNorm(float hz) noexcept {
+    return storedNormFor(hz, lfoRateHzToNorm(hz), [](float norm) { return lfoRateNormToHz(norm); });
+}
+
+// ==============================================================================
 // Linear ranges: plain = min + norm * span
 // ==============================================================================
 
@@ -171,6 +198,10 @@ struct LinearRange {
     float span;
     [[nodiscard]] constexpr float toPlain(float norm) const noexcept { return min + norm * span; }
     [[nodiscard]] constexpr float toNorm(float plain) const noexcept { return (plain - min) / span; }
+    /// For a value the state stores normalized: the norm toPlain turns back into @p plain exactly (storedNormFor).
+    [[nodiscard]] float toStoredNorm(float plain) const noexcept {
+        return storedNormFor(plain, toNorm(plain), [this](float norm) { return toPlain(norm); });
+    }
     /// For a value the state stores plain: the parameter path's normalized value back to the
     /// plain float in double, so plain -> normalized (double) -> plain is bit-exact (D-160).
     [[nodiscard]] constexpr float toPlainExact(double norm) const noexcept {
