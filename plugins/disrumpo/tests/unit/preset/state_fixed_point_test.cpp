@@ -96,6 +96,33 @@ TEST_CASE("Disrumpo factory presets are fixed points of load and save", "[disrum
     processor->terminate();
 }
 
+TEST_CASE("Disrumpo keeps an unused crossover's stored frequency", "[disrumpo][state]") {
+    // 3 bands: crossovers 0 and 1 run, crossover 2 is stored for a later band-count increase (D-022). The network
+    // spaces running crossovers half an octave apart and may hold the unused one elsewhere; the state must keep
+    // the stored value, so a preset reloads to itself.
+    constexpr std::size_t kBandCountOffset = 16;
+    constexpr std::size_t kCrossoverOffset[] = {64, 68, 72};
+    auto processor = std::make_unique<Disrumpo::Processor>();
+    REQUIRE(processor->initialize(nullptr) == Steinberg::kResultOk);
+    Steinberg::MemoryStream freshStream;
+    REQUIRE(processor->getState(&freshStream) == Steinberg::kResultOk);
+    std::vector<char> state(freshStream.getData(), freshStream.getData() + freshStream.getSize());
+    processor->terminate();
+
+    const std::int32_t bands = 3;
+    std::memcpy(state.data() + kBandCountOffset, &bands, sizeof(bands));
+    putFloat(state, kCrossoverOffset[0], 200.0f);
+    putFloat(state, kCrossoverOffset[1], 5000.0f);
+    putFloat(state, kCrossoverOffset[2], 6000.0f);
+
+    auto loader = std::make_unique<Disrumpo::Processor>();
+    REQUIRE(loader->initialize(nullptr) == Steinberg::kResultOk);
+    const auto saved = reload(*loader, state);
+    loader->terminate();
+    // The unused crossover's bytes come back as loaded
+    CHECK(std::vector<char>(saved.begin() + 72, saved.begin() + 76) == std::vector<char>(state.begin() + 72, state.begin() + 76));
+}
+
 TEST_CASE("Disrumpo stored normalized values reload to themselves (0 to 0.25)", "[disrumpo][state]") {
     checkStoredValuesReloadToThemselves(0, 25000);
 }

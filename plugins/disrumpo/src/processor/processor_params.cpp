@@ -745,6 +745,8 @@ void Processor::processParameterChanges(Steinberg::Vst::IParameterChanges* chang
                         const float freqHz = crossoverNormToHzExact(value);  // the state stores Hz (D-160)
                         crossoverL_.setCrossoverFrequency(static_cast<int>(index), freqHz);
                         crossoverR_.setCrossoverFrequency(static_cast<int>(index), freqHz);
+                        storedCrossoverHz_[index].store(freqHz, std::memory_order_relaxed);
+                        storedCrossoverSet_[index].store(true, std::memory_order_relaxed);
                     }
                 }
                 break;

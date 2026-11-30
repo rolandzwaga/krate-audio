@@ -200,6 +200,12 @@ private:
     CrossoverNetwork crossoverL_;
     CrossoverNetwork crossoverR_;
 
+    /// @brief The crossover frequency last set per index (state load or parameter), including the ones the band
+    /// count does not run (D-022). getState reports it for those: the network may hold an unused crossover where an
+    /// earlier spacing pushed it, so its running value is not what was stored (state-path audit T4, ruling B).
+    std::array<std::atomic<float>, kMaxBands - 1> storedCrossoverHz_{};
+    std::array<std::atomic<bool>, kMaxBands - 1> storedCrossoverSet_{};
+
     /// @brief Per-band state (gain, pan, solo, bypass, mute)
     std::array<BandState, kMaxBands> bandStates_{};
 

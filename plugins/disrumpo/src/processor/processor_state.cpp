@@ -111,7 +111,12 @@ void Processor::captureState(ComponentState& s) const noexcept {
     s.bandCount = bandCount_.load(std::memory_order_relaxed);
     s.bandStates = bandStates_;
     for (int c = 0; c < kMaxBands - 1; ++c) {
-        s.crossoverHz[static_cast<size_t>(c)] = crossoverL_.getCrossoverFrequency(c);
+        const auto i = static_cast<size_t>(c);
+        // A crossover the band count does not run: the value last set, not where the network holds it
+        const bool unused = c >= s.bandCount - 1;
+        s.crossoverHz[i] = (unused && storedCrossoverSet_[i].load(std::memory_order_relaxed))
+                               ? storedCrossoverHz_[i].load(std::memory_order_relaxed)
+                               : crossoverL_.getCrossoverFrequency(c);
     }
 
     // Sweep: frequency, width and intensity are the user's base values; the
@@ -1129,6 +1134,9 @@ void Processor::applyPendingState() noexcept {
             if (s.hasCrossover[static_cast<size_t>(c)]) {
                 crossoverL_.setCrossoverFrequency(c, s.crossoverHz[static_cast<size_t>(c)]);
                 crossoverR_.setCrossoverFrequency(c, s.crossoverHz[static_cast<size_t>(c)]);
+                storedCrossoverHz_[static_cast<size_t>(c)].store(s.crossoverHz[static_cast<size_t>(c)],
+                                                                 std::memory_order_relaxed);
+                storedCrossoverSet_[static_cast<size_t>(c)].store(true, std::memory_order_relaxed);
             }
         }
     }
