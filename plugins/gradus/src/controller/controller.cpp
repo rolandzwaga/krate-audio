@@ -6,6 +6,7 @@
 #include "../plugin_ids.h"
 #include "../version.h"
 #include "../parameters/arpeggiator_params.h"
+#include "../parameters/speed_curve_message.h"
 #include "../preset/gradus_preset_config.h"
 #include "../update/gradus_update_config.h"
 
@@ -31,8 +32,6 @@
 
 #include "public.sdk/source/common/memorystream.h"
 #include "base/source/fstreamer.h"
-
-#include <cstring>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -467,13 +466,6 @@ void Controller::sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& dat
     auto msg = Steinberg::owned(allocateMessage());
     if (!msg) return;
 
-    msg->setMessageID("SpeedCurveTable");
-    auto* attrs = msg->getAttributes();
-    if (!attrs) return;
-
-    attrs->setInt("lane", static_cast<Steinberg::int64>(laneIndex));
-    attrs->setInt("enabled", data.enabled ? 1 : 0);
-
     // Send depth value directly (bypasses parameter system which may not relay
     // programmatically-created knob values back to processParameterChanges).
     // Read from the lane's own parameter (engine order, like laneIndex): the
@@ -483,49 +475,7 @@ void Controller::sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& dat
         depthVal = static_cast<float>(getParamNormalized(
             static_cast<ParamID>(kArpVelocityLaneSpeedCurveDepthId + laneIndex)));
     }
-    // Encode depth as int64 (float bits) since IAttributeList has no setFloat
-    Steinberg::int64 depthBits = 0;
-    std::memcpy(&depthBits, &depthVal, sizeof(float));
-    attrs->setInt("depth", depthBits);
-
-    // Bake and send the lookup table
-    std::array<float, 256> table{};
-    data.bakeToTable(table);
-    attrs->setBinary("table", table.data(),
-        static_cast<Steinberg::uint32>(table.size() * sizeof(float)));
-
-    // Send curve point data for state serialization on the processor side
-    {
-        // Format: presetIndex(int32) + numPoints(int32) + points(6 floats each)
-        auto numPoints = static_cast<Steinberg::int32>(data.points.size());
-        const size_t curveSizeBytes = 2 * sizeof(Steinberg::int32)
-            + static_cast<size_t>(numPoints) * 6 * sizeof(float);
-        auto curveSize = static_cast<Steinberg::uint32>(curveSizeBytes);
-        std::vector<char> curveBlob(curveSize);
-        Steinberg::uint32 offset = 0;
-
-        auto writeInt = [&](Steinberg::int32 val) {
-            std::memcpy(curveBlob.data() + offset, &val, sizeof(val));
-            offset += sizeof(val);
-        };
-        auto writeFloat = [&](float val) {
-            std::memcpy(curveBlob.data() + offset, &val, sizeof(val));
-            offset += sizeof(val);
-        };
-
-        writeInt(data.presetIndex);
-        writeInt(numPoints);
-        for (const auto& pt : data.points) {
-            writeFloat(pt.x);
-            writeFloat(pt.y);
-            writeFloat(pt.cpLeftX);
-            writeFloat(pt.cpLeftY);
-            writeFloat(pt.cpRightX);
-            writeFloat(pt.cpRightY);
-        }
-
-        attrs->setBinary("curveData", curveBlob.data(), curveSize);
-    }
+    if (!fillSpeedCurveTableMessage(*msg, laneIndex, data, depthVal)) return;
 
     sendMessage(msg);
 }

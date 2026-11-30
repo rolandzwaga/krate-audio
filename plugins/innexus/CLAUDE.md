@@ -5,6 +5,9 @@ Auto-loads when working under `plugins/innexus/`. Root `CLAUDE.md` still applies
 - **Type:** harmonic analysis/resynthesis instrument (AU `aumu`). **Version:** see `version.json`.
 - **src skeleton:** `controller/ dsp/ engine/ parameters/ preset/ processor/ update/`
   (`dsp/` = sample analyzer + live analysis pipeline).
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** section bases — 200s = envelope (`kReleaseTimeId`=200, ...), 400s = harmonic
   (`kHarmonicLevelId`=400). Note `kPartialCountId`=202 is a **StringListParameter** ("48"/"64"/"80"/"96"),
   not a range. Pipeline: `plugin_ids.h → parameters/ → processor → controller → resources/editor.uidesc`.

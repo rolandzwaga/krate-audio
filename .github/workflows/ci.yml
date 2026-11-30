@@ -227,6 +227,15 @@ jobs:
         run: |
           node tools/lint-plugin-editor-baseline.js --self-test
           node tools/lint-plugin-editor-baseline.js
+      # Every plugin has one state writer (Processor::getState) and one apply
+      # path (Processor::setState) for host state, preset save/load and factory
+      # presets (specs/state-path-audit). Seven plugins saved presets only when
+      # the host answered IComponent, which real hosts do not: a 0-byte preset.
+      # Walks every plugins/ directory; the ratchet baseline only shrinks.
+      - name: Plugin state paths lint (one writer, one apply path)
+        run: |
+          node tools/lint-plugin-state-paths.js --self-test
+          node tools/lint-plugin-state-paths.js
       # A COptionMenu popped up from code takes its pick in the completion
       # callback: on Linux popup() returns before the user picks, so a pick read
       # right after it is lost (Gradus sequencer dropdowns, 2026-11-29).

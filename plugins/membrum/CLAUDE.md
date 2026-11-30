@@ -6,6 +6,9 @@ Auto-loads when working under `plugins/membrum/`. Root `CLAUDE.md` still applies
 - **src skeleton:** `controller/ dsp/ preset/ processor/ state/ update/ voice_pool/ ui/`
   — **no `parameters/` dir** (unlike the other plugins); `update/` holds `membrum_update_config.h`.
   `dsp/` splits into `dsp/{bodies,exciters,unnatural}/`; `state/` = state codec; `voice_pool/` = polyphony.
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** flat base 100 (`kMaterialId`=100, `kSizeId`=101, `kDecayId`=102, `kStrikePositionId`=103, ...).
   No `parameters/` helper dir, so the pipeline is:
   `plugin_ids.h → processor → controller → resources/editor.uidesc`.
