@@ -193,8 +193,49 @@ leaf `CLAUDE.md`.
 
 Estimate: 1 day (lint, self-test, probe, baseline, CI wiring).
 
-## Later: one decode for processor and controller (F7)
+## Phase 5: one state struct per plugin (user, 2026-11-30; starts after this run)
 
-Membrum's model (one codec decodes into a snapshot that both sides apply) removes the second parser. It is a
-per-plugin refactor of every parameter pack, so it is listed, not scheduled. Until then, Phase 2's equality test
-(browser load == host load) and the existing controller-mirror tests are the guard.
+Replaces "Later: one decode for processor and controller (F7)". It does not start until the guard baseline of this
+run is empty: it rewrites the same load code that lane A switches over per plugin.
+
+**Goal.** Per plugin: one plain state struct, one writer `writeComponentState(const State&, IBStream*)` and one
+reader `readComponentState(IBStream*, State&)`. Every version gate and migration lives in the reader, and nowhere
+else. Everything that touches the state format goes through those two functions:
+
+- `Processor::getState`: snapshot the processor's values into `State`, then the writer.
+- `Processor::setState`: the reader, then apply `State` to the processor.
+- `Controller::setComponentState` and the browser-load mirror: the reader, then one per-plugin `State` ->
+  normalized-parameter mapping.
+- Factory preset generators: fill `State`, writer, `setState`, one process block, `getState` (route C, already used
+  in this run).
+
+Model: Membrum (`KitSnapshot`, `state/state_codec.{h,cpp}`, `ControllerState::applySnapshot`).
+
+**Where each plugin starts (survey 2026-11-30).**
+
+| Plugin | Save side today | Load side today |
+|---|---|---|
+| Membrum | Snapshot struct + codec | One codec for processor and controller: conforms, verify only |
+| Disrumpo | `writeState(state struct)` | Processor parser + controller `parseComponentState` |
+| Ruinae | `writeStatePacks` over the pack struct | Processor `readStatePacks` + controller `loadStateFields` (migrations copied) |
+| Gradus | Pack struct + shared save prefix (writer extracted in this run) | Processor `loadArpParams` + controller `loadFullState` |
+| Iterum | Per-mode packs + save functions | Processor `load*Params` + controller `load*ParamsToController` |
+| Seraphis, Vorago, Profundum | Packs + save functions, a few loose fields | Processor loaders + controller loaders |
+| Innexus | 115 inline writes from processor members | Processor parser + controller `readComponentState` |
+
+**Tasks.**
+
+- **T9.0 Guard first.** Extend `tools/lint-plugin-state-paths.js` with a `one-reader` check: `Processor::setState` and
+  `Controller::setComponentState` (and the browser-load mirror) both reach the plugin's `readComponentState`, and no
+  other code under `src/` reads the component-state stream (controller-only `getState` / `setState` exempt, as in
+  the writer check). Self-test fixtures pass and fail; ratchet baseline for the 8 plugins that do not conform.
+- **T9.1-T9.8, one per plugin.** Red test first: one stream per historical state version, through the processor path
+  and the controller path, must give the same `State`, and `getState(setState(x))` is a fixed point. Then introduce
+  the struct, writer and reader, move every migration into the reader, and delete the duplicated parser (the
+  `load*ToController` family). The plugin's baseline entry goes in the same commit. Gate, pluginval, tidy as in this
+  run.
+  Order by risk: Disrumpo, Gradus, Ruinae, Iterum, Seraphis, Vorago, Profundum, Innexus (largest).
+- **T9.9 Membrum:** confirm it passes the `one-reader` check; fix only what the check names.
+
+**Estimate.** Half a day to 2 days per plugin, about 1.5-2 weeks. Lanes: per-plugin work is file-disjoint, so the
+two-lane setup of this run can be reused; decide when the phase starts.
