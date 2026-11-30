@@ -28,6 +28,8 @@ add_executable(gradus_tests
 
     # Factory presets and v1 state streams load (1.10.5)
     unit/vst/factory_preset_load_test.cpp
+    # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
+    unit/vst/factory_preset_round_trip_test.cpp
 
     # One preset-load path: browser load runs setState; speed-curve depth (T1.40)
     unit/vst/preset_browser_load_test.cpp
