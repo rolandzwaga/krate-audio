@@ -4,7 +4,6 @@
     "plugins/innexus",
     "plugins/membrum",
     "plugins/profundum",
-    "plugins/ruinae",
     "plugins/seraphis",
     "plugins/vorago"
   ],
@@ -13,7 +12,6 @@
     "plugins/innexus",
     "plugins/membrum",
     "plugins/profundum",
-    "plugins/ruinae",
     "plugins/seraphis",
     "plugins/vorago"
   ],
@@ -22,7 +20,6 @@
     "plugins/innexus",
     "plugins/membrum",
     "plugins/profundum",
-    "plugins/ruinae",
     "plugins/seraphis",
     "plugins/vorago"
   ],
@@ -30,7 +27,6 @@
     "plugins/gradus/src/controller/controller_presets.cpp",
     "plugins/innexus/src/controller/controller_presets.cpp",
     "plugins/profundum/src/controller/controller.cpp",
-    "plugins/ruinae/src/controller/controller_presets.cpp",
     "plugins/seraphis/src/controller/controller.cpp",
     "plugins/vorago/src/controller/controller.cpp"
   ],
@@ -42,7 +38,6 @@
     "plugins/innexus/src/controller/controller.cpp",
     "plugins/membrum/src/controller/controller.cpp",
     "plugins/profundum/src/controller/controller.cpp",
-    "plugins/ruinae/src/controller/controller.cpp",
     "plugins/seraphis/src/controller/controller.cpp",
     "plugins/vorago/src/controller/controller.cpp"
   ],

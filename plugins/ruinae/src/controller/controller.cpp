@@ -19,6 +19,7 @@
 #include "plugin_ids.h"
 #include "version.h"
 #include "preset/ruinae_preset_config.h"
+#include "preset/preset_state_transport.h"
 #include "ui/step_pattern_editor.h"
 #include "ui/arp_lane_editor.h"
 #include "ui/arp_lane_container.h"
@@ -289,10 +290,10 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
         makeRuinaePresetConfig(), std::move(userDirOverride),
         std::move(factoryDirOverride));
 
-    // Wire state provider callback for preset saving (Spec 083, FR-003)
-    presetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
-        return this->createComponentStateStream();
-    });
+    // Preset saving (Spec 083, FR-003; state-path-audit T1): the processor's own getState bytes, asked for by
+    // message (hosts do not answer IComponent on their component handler)
+    presetManager_->setStateRequester(
+        [this](std::uint32_t requestId) { return Krate::Plugins::requestProcessorState(*this, requestId); });
 
     // Wire load provider callback for preset loading (Spec 083, FR-003)
     // Arp-only presets (subcategory starting with "Arp") load only arpeggiator params
@@ -322,7 +323,11 @@ Steinberg::tresult PLUGIN_API Controller::terminate() {
 
 Steinberg::tresult PLUGIN_API Controller::setComponentState(
     Steinberg::IBStream* state) {
+    return applyComponentState(state, /*arpOnly=*/false, /*refuseUnreadable=*/false);
+}
 
+Steinberg::tresult Controller::applyComponentState(Steinberg::IBStream* state, bool arpOnly,
+                                                   bool refuseUnreadable) {
     if (!state)
         return Steinberg::kResultFalse;
 
@@ -341,12 +346,15 @@ Steinberg::tresult PLUGIN_API Controller::setComponentState(
     Steinberg::MemoryStream memStream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
     Steinberg::IBStreamer streamer(&memStream, kLittleEndian);
 
+    // An empty or unknown-version stream keeps the current values on a host
+    // load; a preset that is one is refused
+    const auto unreadable = refuseUnreadable ? Steinberg::kResultFalse : Steinberg::kResultTrue;
     Steinberg::int32 version = 0;
     if (!streamer.readInt32(version))
-        return Steinberg::kResultTrue; // Empty stream, keep defaults
+        return unreadable;
 
     if (version < 1 || version > Ruinae::kCurrentStateVersion)
-        return Steinberg::kResultTrue; // Unknown version, keep defaults
+        return unreadable;
 
     // Cut inside the required prefix: rejected before any parameter is set,
     // as Processor::setState rejects it (R-076)
@@ -360,12 +368,12 @@ Steinberg::tresult PLUGIN_API Controller::setComponentState(
         setParamNormalized(id, value);
     };
 
-    loadStateCore(streamer, version, setParam, /*arpOnly=*/false);
+    const bool ok = loadStateCore(streamer, version, setParam, arpOnly);
 
     bulkParamLoad_ = false;
     syncAllViews();
 
-    return Steinberg::kResultTrue;
+    return (ok || !refuseUnreadable) ? Steinberg::kResultTrue : Steinberg::kResultFalse;
 }
 
 Steinberg::tresult PLUGIN_API Controller::getState(Steinberg::IBStream* /*state*/) {
@@ -422,6 +430,9 @@ Steinberg::tresult PLUGIN_API Controller::getMidiControllerAssignment(
 Steinberg::tresult PLUGIN_API Controller::notify(Steinberg::Vst::IMessage* message) {
     if (!message)
         return Steinberg::kInvalidArgument;
+
+    if (presetManager_ && Krate::Plugins::forwardStateBytes(message, *presetManager_))
+        return Steinberg::kResultOk;
 
     if (strcmp(message->getMessageID(), "VoiceModRouteState") == 0) {
         auto* attrs = message->getAttributes();

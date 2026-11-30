@@ -238,7 +238,7 @@ public:
     // IMessage (Voice Route Communication, T085-T086)
     // ===========================================================================
 
-    /// Receive messages from controller (VoiceModRouteUpdate, LoadPresetState)
+    /// Receive messages from controller (VoiceModRouteUpdate, the shared preset state messages)
     Steinberg::tresult PLUGIN_API notify(
         Steinberg::Vst::IMessage* message) override;
 
@@ -529,8 +529,12 @@ private:
     /// Lock-free triple-buffer handing a preset load to the audio thread
     Steinberg::Vst::RTTransferT<PresetSnapshot> stateTransfer_;
 
-    /// The one preset-load path (R-196): setState and the controller's
-    /// "LoadPresetState" message both call it. Parses a whole component state
+    /// setState's stream reading, shared with the arp-only preset load (the
+    /// shared KratePresetLoadState with kPresetLoadArpOnlyKind)
+    Steinberg::tresult loadStateStream(Steinberg::IBStream* state, bool arpOnly);
+
+    /// The one preset-load path (R-196): setState and the controller's preset
+    /// load (KratePresetLoadState) both reach it. Parses a whole component state
     /// into the parameter atomics and the voice routes, then hands the reset to
     /// the audio thread. With `arpOnly` only the arp pack is stored; the rest
     /// is parsed into scratch and dropped. Message thread only (allocates).

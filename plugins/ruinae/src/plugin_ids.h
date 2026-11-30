@@ -13,6 +13,8 @@
 #include "pluginterfaces/base/funknown.h"
 #include "pluginterfaces/vst/vsttypes.h"
 
+#include <cstdint>
+
 namespace Ruinae {
 
 // State version for serialization (bump when format changes post-release)
@@ -29,6 +31,10 @@ static const Steinberg::FUID kProcessorUID(0xA3B7C1D5, 0x2E4F6A8B, 0x9C0D1E2F, 0
 // Controller Component ID
 // The edit controller component (runs on UI thread)
 static const Steinberg::FUID kControllerUID(0xD6C5B4A3, 0x8B6A4F2E, 0x2F1E0D9C, 0x6D5C4B3A);
+
+// The preset-browser load kind (Krate::Plugins::PresetLoadKind) of an arp-only preset (an "Arp" category): the
+// processor replaces only its arp pack (Processor::loadStateBytes with arpOnly, R-196).
+inline constexpr int64_t kPresetLoadArpOnlyKind = 1;
 
 // ==============================================================================
 // Parameter IDs
