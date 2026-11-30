@@ -680,8 +680,27 @@ set_target_properties(preset_generator PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 
+# The generator saves what Disrumpo::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for vorago_preset_generator.
 add_executable(disrumpo_preset_generator
     tools/disrumpo_preset_generator.cpp
+    plugins/disrumpo/src/dsp/distortion_adapter.cpp
+    plugins/disrumpo/src/dsp/morph_engine.cpp
+    plugins/disrumpo/src/processor/processor.cpp
+    plugins/disrumpo/src/processor/processor_state.cpp
+    plugins/disrumpo/src/processor/processor_params.cpp
+    plugins/disrumpo/src/processor/processor_messaging.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/disrumpo_preset_generator.cpp.
+    plugins/disrumpo/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(disrumpo_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(disrumpo_preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/disrumpo/src     # "processor/processor.h", "state_codec.h", "plugin_ids.h"
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(disrumpo_preset_generator PRIVATE cxx_std_20)
 set_target_properties(disrumpo_preset_generator PROPERTIES

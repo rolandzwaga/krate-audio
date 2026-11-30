@@ -90,6 +90,8 @@ add_executable(disrumpo_tests
     unit/preset/component_state_defaults_test.cpp
     # A saved state reloads to itself (state-path audit T4, route C)
     unit/preset/state_fixed_point_test.cpp
+    # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
+    unit/preset/factory_preset_round_trip_test.cpp
 
     # Unit tests - Preset Integration (010-preset-system)
     unit/controller/preset_integration_test.cpp
