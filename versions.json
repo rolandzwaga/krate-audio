@@ -279,29 +279,29 @@
       }
     },
     "Ruinae": {
-      "version": "1.1.2",
+      "version": "1.2.0",
       "download_url": "https://krateaudio.com/ruinae/",
       "release_notes": "",
-      "tag": "ruinae/v1.1.2",
-      "pub_date": "2026-11-29T14:47:42Z",
+      "tag": "ruinae/v1.2.0",
+      "pub_date": "2026-11-30T16:18:28Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/ruinae/v1.1.2",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/ruinae/v1.2.0",
       "description": "Chaos/Spectral Hybrid Synthesizer",
-      "notes_markdown": "### Fixed\n\n- **Reopening the editor on Linux crashed the host, opened it black or drew it without text** *(shared editor)* — The GUI library closes its display connection when the last editor closes but left its drawing state for that connection behind; a later editor could inherit it, and the host aborted or the editor drew without its labels (seen in Carla and Ardour). That state is now cleared before the connection closes. The editor also stayed black after a reopen until its window was moved, because display events already received were not handled until new ones arrived; they are now handled while the editor is open.\n- **Clicking outside the expanded envelope editor did nothing, or reached the controls behind it** *(shared editor)* — A click on the dimmed backdrop around the expanded ADSR editor was meant to close it, but never did, and a click that missed the panel's own controls went through to the editor underneath. A backdrop click now closes the expanded editor, and no click passes through it. Its Close button matches the other action buttons.\n- **Mixer Tilt set on the XY morph pad was lost** — Dragging the morph pad changed the Mixer Tilt you heard, but the parameter itself stayed where it was, so the tilt was missing from saved presets and host automation (a drag to 0.35 saved 0.0). The pad now sets the parameter.",
+      "notes_markdown": "### Added\n\n- **Editor zoom** — Buttons in the top bar, right of **Save**, set the editor to 100, 125, 150, 175 or 200 %. Ruinae remembers the size on this computer, so every new Ruinae opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling.\n\n### Fixed\n\n- **The oscillator and LFO shape pickers could open past the bottom of a zoomed editor** *(shared editor)* — The pickers chose where to open by the size of the zoomed window instead of the editor area, so at 200 % a picker near the bottom edge opened below its control and ran off the editor. They now fit the picker inside the editor at every zoom step.\n- **The oscillator and LFO shape pickers opened beside their control instead of under it** *(shared editor)* — Each picker opened from the corner of its panel rather than from its own button, so the OSC A and OSC B pickers opened 16 px to the left, over the button, and the LFO shape pickers 76 px to the left. They now open directly under (or above) the button you clicked.\n- **The arpeggiator lane dropdowns had no effect on Linux** *(shared editor)* — In the SEQ tab, the Condition, Steps, Speed, Chord and Inversion dropdowns opened, but a pick was lost and the old value stayed, as did a Copy / Paste pick in a lane's right-click menu. On Linux the menu returns before you pick, and the lanes read the value too early. They now take the pick when the menu reports it, on every system.\n- **The arpeggiator Speed dropdown showed 1.25x as \"1.2x\" and 1.75x as \"1.8x\"** *(shared editor)* — The values were right; only their labels were rounded. The dropdown and the lane header now show 1.25x and 1.75x, and the header readout is wide enough that its arrow no longer covers the \"x\".",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.1.2/Ruinae-1.1.2-macOS.pkg",
-          "size": 9286695,
-          "sha256": "c7112627af4d89203856a29e6ecf1dd190faa30a316d687fc5cdffd866ba8da8",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8AWTP0po+D7+i67g7dz7jomPEwH+kaA570GF4i+pH4BCLlqSBtvPhezpCIsR+gI5kXhUcXaxOExYWonhScF5gE=\ntrusted comment: krate:1:Ruinae:1.1.2:darwin-universal:Ruinae-1.1.2-macOS.pkg\nAv7cLs+sV4dK8Cfhszi8CAOdBK4sCWT8WeGFRYFcTzfEDo55Rwm69hkO3w7gagVygmHr1s6oZ9ezlAHIjmkzDw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.2.0/Ruinae-1.2.0-macOS.pkg",
+          "size": 9361942,
+          "sha256": "652624bd8d78bcadfdb53e4360a7f39c2e2a7238c76ddc9dd47de8450ee74fb7",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn52/nYiCyfZYtBc8VSSf3vcPcbkSMYHb2JIpfpBcrcZKZB/o0cHJCnfLmmh7ewzZv/PO8i23QFvVkzEeGmqTZwg=\ntrusted comment: krate:1:Ruinae:1.2.0:darwin-universal:Ruinae-1.2.0-macOS.pkg\nqbLPqZea/5m4OtUROCjU8BooQNr14RQcGkiVK+eGquI4RTC/jK1PX3s6XPDcE9MM/pKavo3jy0QHuHRj6UTKDw==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.1.2/Ruinae-1.1.2-Linux-x64.tar.gz",
-          "size": 2259473,
-          "sha256": "17e0ef89886ccf5c7c2a91acd50f0ec518f26cecbfa8899b410fae97c65f969f",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn3yew9Hjq2pOCsadzIKJOYhZWbo3lDs2i19vwYL+WASG+n3uAPlolo6Q9PPNxEDyWF6QDt2WWDPtaneJSvyIhA8=\ntrusted comment: krate:1:Ruinae:1.1.2:linux-x86_64:Ruinae-1.1.2-Linux-x64.tar.gz\nACyV+DZHjPAK9nllhw59hCymDIc0Pu34+wBJjwgOz3iPOfzjdKhE+Bk/C5PFxQu2mPsdHYCUzRGT/P/ARbgzCg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.2.0/Ruinae-1.2.0-Linux-x64.tar.gz",
+          "size": 2284331,
+          "sha256": "0a1b33fcb02d31072fec3b97edcd76f1bc9b5901afdf5a2a45fad84a3c5ba04f",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/IynlI0SiTCWk5aC3BrX2O+YNCvFhJGMSSyyqFgu9wdayFisOoNrgm0Quq/YMJ7wu+FqQNan7W7HkDe9Is0mQc=\ntrusted comment: krate:1:Ruinae:1.2.0:linux-x86_64:Ruinae-1.2.0-Linux-x64.tar.gz\nxLLWTWbgMJVasOnCVqnObwcMEb+v5P8s3EFEt105oAM1AEOG12xqrnXBRG5Nk8iCtirE6KXQVvy7W/Iz7yPXCA==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -310,10 +310,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.1.2/Ruinae-1.1.2-Windows-x64.exe",
-          "size": 3859886,
-          "sha256": "632dab956933ed98575903b37d88560039109074e3ae7ae38513a6d401a5b9bf",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/MaBXiJBZ++gfycteJrk3s0jPSFySY2wOIzk3CDE3uB4V64OBG5WHz9WD3p9wTXkSUZkryp0k5x0kOAnWQPqAs=\ntrusted comment: krate:1:Ruinae:1.1.2:windows-x86_64:Ruinae-1.1.2-Windows-x64.exe\naEuCjDqdp5fWzWwouoVsMo4nR0Tz8ru1i3Px+TogPY2Dj6M65+RcEBqflU65+29zW9s8P0IbYSOq/AcCeWxdAQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.2.0/Ruinae-1.2.0-Windows-x64.exe",
+          "size": 4160778,
+          "sha256": "df8ef0d2c81875fd71ecc8125754fb662a6f3aee6488d8fc76f271cc02675621",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0IIsDnESz3EHXDSNDUBsDMPSTrm4bHy/GhJNICdwzsI9Bf9f76DbLe0yqOG5sdkf7QjTULUnXwdG4PghLZC7go=\ntrusted comment: krate:1:Ruinae:1.2.0:windows-x86_64:Ruinae-1.2.0-Windows-x64.exe\nnB6LnLwVTvZjg6h2gMxDsO7tjh7SA4rBQEvgHPGR7EtNIsJ8jqhqBGIQE5vZ1+1hLjc5XolxUEZWuHDRdeYyDw==\n",
           "format": "inno-exe"
         }
       },
