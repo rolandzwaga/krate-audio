@@ -2150,19 +2150,19 @@ inline void loadArpParamsToController(
     // freeRate (float -> normalized: (rate - 0.5) / 49.5)
     if (streamer.readFloat(floatVal))
         setParam(kArpFreeRateId,
-            (std::clamp(static_cast<double>(floatVal), 0.5, 50.0) - 0.5) / 49.5);
+            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpFreeRateRange, floatVal));
     else return;
 
     // gateLength (float -> normalized: (len - 1) / 199)
     if (streamer.readFloat(floatVal))
         setParam(kArpGateLengthId,
-            (std::clamp(static_cast<double>(floatVal), 1.0, 200.0) - 1.0) / 199.0);
+            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpGateLengthRange, floatVal));
     else return;
 
     // swing (float -> normalized: swing / 75)
     if (streamer.readFloat(floatVal))
         setParam(kArpSwingId,
-            std::clamp(static_cast<double>(floatVal), 0.0, 75.0) / 75.0);
+            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSwingRange, floatVal));
     else return;
 
     // latchMode (int32 -> normalized: index / 2)
@@ -2231,7 +2231,7 @@ inline void loadArpParamsToController(
     // Slide time: float -> normalized: value / 500
     if (!streamer.readFloat(floatVal)) return;
     setParam(kArpSlideTimeId,
-        std::clamp(static_cast<double>(floatVal), 0.0, 500.0) / 500.0);
+        Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSlideTimeRange, floatVal));
 
     // --- Ratchet Lane (074-ratcheting) ---
     // EOF-safe: if ratchet data is missing (Phase 5 preset), keep controller defaults
