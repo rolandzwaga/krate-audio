@@ -10,6 +10,7 @@
 // ==============================================================================
 
 #include "processor.h"
+#include "parameters/state_ranges.h"
 #include "dsp/dual_stft_config.h"
 #include "dsp/physical_model_mixer.h"
 
@@ -1176,7 +1177,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     {
         // Speed: denormalize from [0,1] to [0.01, 10.0] Hz
         const float speedNorm = evolutionSpeed_.load(std::memory_order_relaxed);
-        const float speedPlain = 0.01f + speedNorm * (10.0f - 0.01f);
+        const float speedPlain = kEvolutionSpeedHzRange.toPlain(speedNorm);
         evolutionSpeedSmoother_.setTarget(speedPlain);
 
         const float depthVal = evolutionDepth_.load(std::memory_order_relaxed);
@@ -1215,7 +1216,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         else
         {
             const float rateNorm = mod1Rate_.load(std::memory_order_relaxed);
-            mod1RatePlain = 0.01f + rateNorm * (20.0f - 0.01f);
+            mod1RatePlain = kModRateHzRange.toPlain(rateNorm);
         }
         mod1RateSmoother_.setTarget(mod1RatePlain);
 
@@ -1224,8 +1225,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
         const float rangeStartNorm = mod1RangeStart_.load(std::memory_order_relaxed);
         const float rangeEndNorm = mod1RangeEnd_.load(std::memory_order_relaxed);
-        const int rangeStart = 1 + static_cast<int>(std::round(rangeStartNorm * 95.0f));
-        const int rangeEnd = 1 + static_cast<int>(std::round(rangeEndNorm * 95.0f));
+        const int rangeStart = kModPartialRange.toPartial(rangeStartNorm);
+        const int rangeEnd = kModPartialRange.toPartial(rangeEndNorm);
         mod1_.setRange(rangeStart, rangeEnd);
 
         const float targetNorm = mod1Target_.load(std::memory_order_relaxed);
@@ -1252,7 +1253,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         else
         {
             const float rateNorm = mod2Rate_.load(std::memory_order_relaxed);
-            mod2RatePlain = 0.01f + rateNorm * (20.0f - 0.01f);
+            mod2RatePlain = kModRateHzRange.toPlain(rateNorm);
         }
         mod2RateSmoother_.setTarget(mod2RatePlain);
 
@@ -1261,8 +1262,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
         const float rangeStartNorm = mod2RangeStart_.load(std::memory_order_relaxed);
         const float rangeEndNorm = mod2RangeEnd_.load(std::memory_order_relaxed);
-        const int rangeStart = 1 + static_cast<int>(std::round(rangeStartNorm * 95.0f));
-        const int rangeEnd = 1 + static_cast<int>(std::round(rangeEndNorm * 95.0f));
+        const int rangeStart = kModPartialRange.toPartial(rangeStartNorm);
+        const int rangeEnd = kModPartialRange.toPartial(rangeEndNorm);
         mod2_.setRange(rangeStart, rangeEnd);
 
         const float targetNorm = mod2Target_.load(std::memory_order_relaxed);

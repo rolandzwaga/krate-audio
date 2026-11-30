@@ -69,6 +69,8 @@ add_executable(innexus_tests
     unit/vst/state_writer_pin_test.cpp
     # A saved state reloads to itself (state-path audit T4, route C)
     unit/vst/state_fixed_point_test.cpp
+    # Innexus parameter ranges, one copy (state-path audit T4, route C)
+    unit/vst/state_ranges_test.cpp
 
     # --- Integration tests (real Processor, full pipeline) ---
 
