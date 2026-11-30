@@ -154,6 +154,25 @@ each was found months later by someone looking.
   (`tests/test_helpers/editor_zoom_probe.h`).
 - Gated in CI by `tools/lint-plugin-editor-baseline.js`, which walks every `plugins/` directory.
 
+### Every Plugin Has One State Writer and One Apply Path
+
+**`Processor::getState` is the only writer of component state, and `Processor::setState` the only apply path**, for
+host save/load, preset-browser save/load and the factory presets alike (`specs/state-path-audit/`). Seven plugins saved
+presets only when the host's component handler answered `IComponent`, which real hosts do not (a 0-byte preset in Plugin
+Buddy); Disrumpo and Membrum built presets from controller parameters; five generators hand-wrote the format; seven
+plugins applied a browser load twice through a `performEdit` replay.
+
+- Save: `PresetManager::setStateRequester` with `Krate::Plugins::requestProcessorState`, the controller's `notify`
+  calls `forwardStateBytes`, the processor's `notify` calls `handlePresetStateMessage`
+  (`plugins/shared/src/preset/preset_state_transport.h`). Never query `IComponent` on `getComponentHandler()`, never
+  write component state in the controller (only `Controller::getState`'s controller-only state).
+- Load: the load provider calls `loadPresetStateSinglePath`; no `performEdit` / `beginEdit` replay.
+- Factory presets: the generator drives the real `Processor` and writes its `getState` bytes
+  (`tools/vorago_preset_generator.cpp`), or calls the codec `Processor::getState` itself uses (Membrum).
+- Each plugin's tests call `Krate::TestSupport::checkPresetStatePaths` (`tests/test_helpers/preset_state_paths_probe.h`).
+- Gated in CI and the commit gate by `tools/lint-plugin-state-paths.js` (with `--self-test`), which walks every
+  `plugins/` directory; `tools/lint-plugin-state-paths-baseline.json` is a ratchet that only shrinks.
+
 ### krateaudio.com Is Generated and Linted, Never Hand-Assembled
 
 The site (landing pages, manuals, signal-flow pages, root index, sitemap, 404) is built only by `tools/gen-site.js`,

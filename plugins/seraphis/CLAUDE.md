@@ -16,6 +16,9 @@ Auto-loads when working under `plugins/seraphis/`. Root `CLAUDE.md` still applie
 - **Buses:** 1 event input, 1 stereo audio output, **no `addAudioInput()`**. `kSupportedNumChannels` is
   `02` and `au-info.plist` declares exactly `Inputs 0 / Outputs 2`; a mismatch between the bus layout and
   those two files is the documented AU `-10875` init failure.
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** flat base 0 with 100-ID section gaps. The **reserved map is load-bearing** — a later phase
   must claim its own band, never squat in another:
 

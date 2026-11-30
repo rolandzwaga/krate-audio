@@ -5,6 +5,9 @@ Auto-loads when working under `plugins/disrumpo/`. Root `CLAUDE.md` still applie
 - **Type:** multi-band distortion effect (Fx | Distortion). **Version:** see `version.json`.
 - **src skeleton:** `controller/ dsp/ preset/ processor/ update/` — **no `parameters/` dir**.
   Plugin-local DSP (morph engine, sweep, bands) lives in `dsp/`.
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** bit-packed hex scheme — `makeBandParamId(band, type)` (e.g. `0xF000`),
   `makeNodeParamId(...)` (e.g. `0x2101`). **Not** a flat range; do NOT try to range-parse it.
   Pipeline to add one: `plugin_ids.h → processor → controller → resources/editor.uidesc`.

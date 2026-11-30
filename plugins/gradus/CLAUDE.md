@@ -6,6 +6,9 @@ Auto-loads when working under `plugins/gradus/`. Root `CLAUDE.md` still applies.
   Extracted from Ruinae's arp section. **Version:** see `version.json`.
 - **src skeleton:** `controller/ dsp/ parameters/ preset/ processor/ ui/`
   (`dsp/` = minimal built-in audition voice).
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** arp base 3000 (`kArpBaseId`=3000 ... 3372). **These IDs are SHARED with Ruinae.**
   The shared SAVE prefix is unified in `plugins/shared/src/parameters/arp_params_common.h`
   (`Krate::Shared::saveArpParamsShared`) — Gradus's `saveArpParams` calls it, then appends its
