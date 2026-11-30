@@ -1,29 +1,24 @@
 {
   "probe": [
     "plugins/profundum",
-    "plugins/seraphis",
     "plugins/vorago"
   ],
   "state-request": [
     "plugins/profundum",
-    "plugins/seraphis",
     "plugins/vorago"
   ],
   "processor-handler": [
     "plugins/profundum",
-    "plugins/seraphis",
     "plugins/vorago"
   ],
   "no-icomponent-query": [
     "plugins/profundum/src/controller/controller.cpp",
-    "plugins/seraphis/src/controller/controller.cpp",
     "plugins/vorago/src/controller/controller.cpp"
   ],
   "controller-state-writer": [
   ],
   "load-single-path": [
     "plugins/profundum/src/controller/controller.cpp",
-    "plugins/seraphis/src/controller/controller.cpp",
     "plugins/vorago/src/controller/controller.cpp"
   ],
   "generator": [

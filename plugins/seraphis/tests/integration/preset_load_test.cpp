@@ -10,19 +10,19 @@
 // stayed open, and no control moved. This TU is the missing seam coverage:
 //
 //   1. the provider is wired and a browser-shaped loadPreset() call really
-//      applies the preset - to the HOST (begin/perform/endEdit per parameter)
-//      and to the PROCESSOR (full state, via ONE kind-8 EditMessage that
-//      carries the raw component-state stream and is applied by the
-//      processor's own setState() on the message thread);
+//      applies the preset - to the PROCESSOR (full state, via the shared
+//      preset load message, applied by the processor's own setState() on the
+//      message thread), to the CONTROLLER (setComponentState), and the HOST
+//      hears one restartComponent and no performEdit replay (state-path-audit
+//      T5);
 //   2. an AUTHORED spectral slot survives a save -> load round trip through a
 //      real .vstpreset container (the full-fidelity ruling, 2026-08-05);
 //   3. the [partials] override table is restored INCLUDING its override bits,
 //      and a factory preset (all-zero block) CLEARS stale overrides - the
 //      property the per-partial kinds 2/3 cannot express (kind 2 can only SET
-//      a pan-override bit, never clear it);
-//   4. the save half: createComponentStateStream() returns the processor's
-//      own getState() bytes when the host exposes IComponent through the
-//      component handler (the Innexus precedent), and null when it does not.
+//      a pan-override bit, never clear it).
+// The save half (the preset is the processor's getState bytes, under a handler
+// that does not answer IComponent) is preset_state_paths_test.cpp's probe.
 //
 // The pair is REAL on both sides: a real Processor (ProcessorFixture) and a
 // real Controller, connected controller->processor so sendMessage() lands in
@@ -45,14 +45,12 @@
 #include <public.sdk/source/vst/hosting/hostclasses.h>
 #include <public.sdk/source/vst/vstpresetfile.h>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace {
@@ -71,9 +69,8 @@ using SeraphisTest::ProcessorFixture;
 }
 
 // -----------------------------------------------------------------------------
-// Component handler stub: records begin/perform/endEdit, and (for the save
-// case) answers IComponent by FORWARDING the query to a real Processor - a
-// Processor IS an IComponent, so no method stubs are needed.
+// Component handler stub: records begin/perform/endEdit and restartComponent.
+// Like a real host's handler, it never answers IComponent.
 // -----------------------------------------------------------------------------
 struct EditRecord {
     enum class Action : std::uint8_t { Begin, Perform, End };
@@ -85,7 +82,7 @@ struct EditRecord {
 class MockComponentHandler final : public Steinberg::Vst::IComponentHandler {
 public:
     std::vector<EditRecord> records;
-    Steinberg::Vst::IComponent* componentTarget = nullptr;  // save case only
+    std::vector<Steinberg::int32> restarts;
 
     Steinberg::tresult PLUGIN_API beginEdit(Steinberg::Vst::ParamID id) override {
         records.push_back({.action = EditRecord::Action::Begin, .id = id, .value = 0.0});
@@ -100,23 +97,9 @@ public:
         records.push_back({.action = EditRecord::Action::End, .id = id, .value = 0.0});
         return Steinberg::kResultOk;
     }
-    Steinberg::tresult PLUGIN_API restartComponent(Steinberg::int32 /*flags*/) override {
+    Steinberg::tresult PLUGIN_API restartComponent(Steinberg::int32 flags) override {
+        restarts.push_back(flags);
         return Steinberg::kResultOk;
-    }
-
-    [[nodiscard]] std::size_t performCount() const noexcept {
-        std::size_t n = 0;
-        for (const auto& r : records) {
-            if (r.action == EditRecord::Action::Perform) {
-                ++n;
-            }
-        }
-        return n;
-    }
-    [[nodiscard]] bool sawPerform(Steinberg::Vst::ParamID id) const noexcept {
-        return std::ranges::any_of(records, [id](const EditRecord& r) {
-            return r.action == EditRecord::Action::Perform && r.id == id;
-        });
     }
 
     // FUnknown - stack-owned in every test, so ref counts are inert.
@@ -125,12 +108,6 @@ public:
             || Steinberg::FUnknownPrivate::iidEqual(iid, Steinberg::FUnknown::iid)) {
             *obj = static_cast<Steinberg::Vst::IComponentHandler*>(this);
             return Steinberg::kResultOk;
-        }
-        // The Innexus save precedent: the HOST'S handler is where the controller
-        // looks for IComponent. Forward the query to the real processor.
-        if (componentTarget != nullptr
-            && Steinberg::FUnknownPrivate::iidEqual(iid, Steinberg::Vst::IComponent::iid)) {
-            return componentTarget->queryInterface(iid, obj);
         }
         *obj = nullptr;
         return Steinberg::kNoInterface;
@@ -255,11 +232,10 @@ TEST_CASE("Seraphis_PresetLoad_BrowserLoadAppliesPresetToHostAndProcessor",
     INFO("loadPreset error: " << manager->getLastError());
     REQUIRE(loaded);
 
-    // --- The HOST heard about every parameter (undo / dirty / automation) ----
-    REQUIRE(pair.handler.performCount() >= 100);  // the surface is 107 params
-    REQUIRE(pair.handler.sawPerform(Seraphis::kMasterGainId));
-    REQUIRE(pair.handler.sawPerform(Seraphis::kPolyphonyId));
-    REQUIRE(pair.handler.sawPerform(Seraphis::kMorphState0Id));
+    // --- The HOST hears one restart, no edit replay (state-path-audit T5) -----
+    REQUIRE(pair.handler.records.empty());
+    REQUIRE(pair.handler.restarts.size() == 1);
+    REQUIRE((pair.handler.restarts.front() & Steinberg::Vst::kParamValuesChanged) != 0);
 
     // --- The CONTROLLER's params match the committed bytes -------------------
     const auto parsed = SeraphisTest::parseVstPreset(pick);
@@ -383,26 +359,20 @@ TEST_CASE("Seraphis_PresetLoad_OverrideBitsRestoredThenClearedByFactoryPreset",
 //     same bytes must leave the processor holding the same edited slots
 // =============================================================================
 // Host load = Processor::setState() only, no parameter changes. Browser load =
-// loadComponentStateWithNotify(): the bytes reach setState() by message, then
-// every parameter is replayed through performEdit, and the host delivers those
-// edits to process() one block later. The replay includes the slot dropdowns
-// 409-412; the audit (report F6) suspects that their processParameterChanges
-// path re-seeds the four slots from the factory states, discarding the edited
-// payloads setState() just loaded.
+// loadComponentStateWithNotify().
 //
-// CONFIRMED (T6, 2026-11-30), second section only. process() runs
-// processParameterChanges() before it consumes setState()'s slot handoff, so
-// replayed dropdowns in the SAME block are overwritten by the handoff and the
-// edited payloads survive. When a block runs first, the handoff is consumed and
-// the force-push resets lastPushedSlotStateId_ to -1; the dropdowns arriving
-// next miss that compare and copy the factory states over the edited slots.
-// getState() still writes the edited payloads (it serializes the message-thread
-// authoring mirror), so the F5 byte check below passes while the audio side
-// plays factory states.
-// [!shouldfail] until T5 removes the replay for Seraphis: the case then passes,
-// Catch2 reports that as a failure, and T5 deletes the tag.
+// CONFIRMED (T6, 2026-11-30), when a block ran between the load and the
+// replayed edits: the browser load used to replay every parameter through
+// performEdit, the host delivered those edits to process() later, and the slot
+// dropdowns 409-412 among them re-seeded the four slots from the factory states
+// over the edited payloads setState() had loaded (the handoff was consumed and
+// the force-push had reset lastPushedSlotStateId_ to -1). getState() still wrote
+// the edited payloads (it serializes the message-thread authoring mirror), so
+// the F5 byte check below passed while the audio side played factory states.
+// T5 removed the replay: the browser load sends no edits at all, in either
+// ordering.
 TEST_CASE("Seraphis_PresetLoad_BrowserLoadKeepsEditedSlotsLikeHostLoad",
-          "[preset_load][state-paths][!shouldfail]") {
+          "[preset_load][state-paths]") {
     // --- Author all four slots on processor A --------------------------------
     // The slot dropdowns move OFF their defaults first: refreshSpectralSlotFromFactory()
     // re-seeds a slot only when its dropdown index differs from the last one it
@@ -456,43 +426,19 @@ TEST_CASE("Seraphis_PresetLoad_BrowserLoadKeepsEditedSlotsLikeHostLoad",
     REQUIRE(host.proc->setState(presetBytes) == Steinberg::kResultOk);
     REQUIRE(host.processBlock(512) == Steinberg::kResultOk);
 
-    // --- Browser load: the provider, then the replayed edits as the host
-    //     delivers them (one queue per parameter, the last value wins) --------
+    // --- Browser load: the provider. It sends the host no edits, so nothing
+    //     reaches process() as a parameter change (T5) ----------------------
     ConnectedPair pair;
     REQUIRE(pair.up());
     pair.handler.records.clear();
     REQUIRE(presetBytes->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
     REQUIRE(pair.ctrl.loadComponentStateWithNotify(presetBytes));
-    std::vector<std::pair<Steinberg::Vst::ParamID, Steinberg::Vst::ParamValue>> lastEdits;
-    for (const auto& r : pair.handler.records) {
-        if (r.action != EditRecord::Action::Perform) {
-            continue;
-        }
-        const auto it = std::ranges::find_if(lastEdits, [&r](const auto& e) { return e.first == r.id; });
-        if (it == lastEdits.end()) {
-            lastEdits.emplace_back(r.id, r.value);
-        } else {
-            it->second = r.value;
-        }
-    }
-    REQUIRE_FALSE(lastEdits.empty());
-    for (int s = 0; s < 4; ++s) {  // the suspected trigger: the slot dropdowns reach process() as changes
+    REQUIRE(pair.handler.records.empty());
+    for (int s = 0; s < 4; ++s) {  // the controller mirrors the preset's dropdowns
         const auto id = static_cast<Steinberg::Vst::ParamID>(Seraphis::kMorphState0Id + s);
         INFO("slot dropdown " << id);
-        const auto it = std::ranges::find_if(lastEdits, [id](const auto& e) { return e.first == id; });
-        REQUIRE(it != lastEdits.end());
-        REQUIRE(dropdownIndex(it->second, kStateCount)
+        REQUIRE(dropdownIndex(pair.ctrl.getParamNormalized(id), kStateCount)
                 == dropdownIndex(presetDropdowns[static_cast<std::size_t>(s)], kStateCount));
-    }
-    // The host's audio thread keeps running while the controller replays its
-    // 100+ edits, so the replay can reach process() in the block right after
-    // setState() or in a later one.
-    SECTION("the replayed edits arrive in the first block after the load") {}
-    SECTION("a block runs between the load and the replayed edits") {
-        REQUIRE(pair.fx.processBlock(512) == Steinberg::kResultOk);
-    }
-    for (const auto& [id, value] : lastEdits) {
-        pair.fx.setParam(id, value);
     }
     REQUIRE(pair.fx.processBlock(512) == Steinberg::kResultOk);
     REQUIRE(pair.fx.processBlock(512) == Steinberg::kResultOk);  // let any staged slot push land
@@ -513,34 +459,6 @@ TEST_CASE("Seraphis_PresetLoad_BrowserLoadKeepsEditedSlotsLikeHostLoad",
     CHECK(std::memcmp(hostState->getData(), browserState->getData(),
                       static_cast<std::size_t>(hostState->getSize()))
           == 0);
-
-    pair.down();
-}
-
-// =============================================================================
-// 4. THE SAVE HALF - createComponentStateStream() is the processor's own bytes
-// =============================================================================
-TEST_CASE("Seraphis_PresetSave_StateStreamIsProcessorBytesWhenHostExposesComponent",
-          "[preset_load][phase12]") {
-    ConnectedPair pair;
-    REQUIRE(pair.up());
-
-    // Without IComponent on the handler, save has no source and must say so.
-    REQUIRE(pair.ctrl.createComponentStateStream() == nullptr);
-
-    // With it (the Innexus precedent), the stream is the processor's own bytes.
-    pair.handler.componentTarget = pair.fx.proc.get();
-    auto stream = Steinberg::owned(pair.ctrl.createComponentStateStream());
-    REQUIRE(stream != nullptr);
-
-    auto direct = Steinberg::owned(new Steinberg::MemoryStream());
-    REQUIRE(pair.fx.proc->getState(direct) == Steinberg::kResultOk);
-
-    REQUIRE(stream->getSize() == direct->getSize());
-    REQUIRE(std::cmp_equal(stream->getSize(), SeraphisTest::kSeraphisStateBytes));
-    REQUIRE(std::memcmp(stream->getData(), direct->getData(),
-                        static_cast<std::size_t>(direct->getSize()))
-            == 0);
 
     pair.down();
 }

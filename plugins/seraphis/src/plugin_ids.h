@@ -324,4 +324,11 @@ static_assert(kFxSaturationId >= kAetherParamRangeEnd &&
 static_assert(kStateVersion1 < kStateVersion2 && kStateVersion2 < kCurrentStateVersion,
               "FR-012 / FR-031: the state version chain must be strictly increasing");
 
+/// The one version gate (state-path-audit T7.1) for Processor::setState and
+/// Controller::setComponentState, and so for host and preset-browser loads alike:
+/// every shipped version, nothing older than version 1, nothing from the future.
+[[nodiscard]] constexpr bool isLoadableStateVersion(Steinberg::int32 version) noexcept {
+    return version >= kStateVersion1 && version <= kCurrentStateVersion;
+}
+
 }  // namespace Seraphis
