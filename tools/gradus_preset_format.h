@@ -1,14 +1,16 @@
 #pragma once
 
 // ==============================================================================
-// Gradus Preset Format Header
+// Gradus factory preset definitions: the data, never the bytes
 // ==============================================================================
-// Shared format definitions for the Gradus preset generator.
-// The arp state layout matches Ruinae's saveArpParams() binary order exactly,
-// enabling preset sharing between the two plugins.
+// The Gradus preset generator describes each factory preset with these structs,
+// in the units Gradus::ArpeggiatorParams stores (same field names). It writes no
+// state itself: tools/gradus_preset_generator.cpp copies a definition into a
+// Gradus::ArpeggiatorParams, encodes it with the processor's own writer
+// (Gradus::writeComponentState), loads that into the real Processor and saves
+// what Processor::getState returns (state-path audit T4, route C).
 //
-// When adding new fields to the processor state, update the corresponding
-// struct here AND its serialize() method.
+// A field the processor gains is added here and to the generator's copy.
 // ==============================================================================
 
 #include <vector>
@@ -18,29 +20,8 @@
 namespace GradusFormat {
 
 // ==============================================================================
-// Binary Writer (matches IBStreamer little-endian format)
-// ==============================================================================
-
-class BinaryWriter {
-public:
-    std::vector<uint8_t> data;
-
-    void writeInt32(int32_t val) {
-        auto bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-
-    void writeFloat(float val) {
-        auto bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-};
-
-// ==============================================================================
 // Constants
 // ==============================================================================
-
-static constexpr int32_t kStateVersion = 1;
 
 // Arp step flags (must match ArpStepFlags in arpeggiator_core.h)
 static constexpr int kStepActive = 0x01;
@@ -235,172 +216,6 @@ struct ArpState {
         for (auto& v : midiDelayGateScaleSteps) v = (1.0f - 0.1f) / 1.9f; // 1.0x
         for (auto& v : midiDelayActiveSteps) v = 0;       // inactive
     }
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt32(operatingMode);
-        w.writeInt32(mode);
-        w.writeInt32(octaveRange);
-        w.writeInt32(octaveMode);
-        w.writeInt32(tempoSync);
-        w.writeInt32(noteValue);
-        w.writeFloat(freeRate);
-        w.writeFloat(gateLength);
-        w.writeFloat(swing);
-        w.writeInt32(latchMode);
-        w.writeInt32(retrigger);
-
-        w.writeInt32(velocityLaneLength);
-        for (int i = 0; i < 32; ++i) w.writeFloat(velocityLaneSteps[i]);
-
-        w.writeInt32(gateLaneLength);
-        for (int i = 0; i < 32; ++i) w.writeFloat(gateLaneSteps[i]);
-
-        w.writeInt32(pitchLaneLength);
-        for (int i = 0; i < 32; ++i) w.writeInt32(pitchLaneSteps[i]);
-
-        w.writeInt32(modifierLaneLength);
-        for (int i = 0; i < 32; ++i) w.writeInt32(modifierLaneSteps[i]);
-        w.writeInt32(accentVelocity);
-        w.writeFloat(slideTime);
-
-        w.writeInt32(ratchetLaneLength);
-        for (int i = 0; i < 32; ++i) w.writeInt32(ratchetLaneSteps[i]);
-
-        w.writeInt32(euclideanEnabled);
-        w.writeInt32(euclideanHits);
-        w.writeInt32(euclideanSteps);
-        w.writeInt32(euclideanRotation);
-
-        w.writeInt32(conditionLaneLength);
-        for (int i = 0; i < 32; ++i) w.writeInt32(conditionLaneSteps[i]);
-        w.writeInt32(fillToggle);
-
-        w.writeFloat(spice);
-        w.writeFloat(humanize);
-
-        w.writeFloat(ratchetSwing);
-
-        w.writeInt32(scaleType);
-        w.writeInt32(rootNote);
-        w.writeInt32(scaleQuantizeInput);
-
-        w.writeInt32(midiOut);
-
-        w.writeInt32(chordLaneLength);
-        for (int i = 0; i < 32; ++i) w.writeInt32(chordLaneSteps[i]);
-
-        w.writeInt32(inversionLaneLength);
-        for (int i = 0; i < 32; ++i) w.writeInt32(inversionLaneSteps[i]);
-
-        w.writeInt32(voicingMode);
-
-        // Per-lane speed multipliers
-        w.writeFloat(velocityLaneSpeed);
-        w.writeFloat(gateLaneSpeed);
-        w.writeFloat(pitchLaneSpeed);
-        w.writeFloat(modifierLaneSpeed);
-        w.writeFloat(ratchetLaneSpeed);
-        w.writeFloat(conditionLaneSpeed);
-        w.writeFloat(chordLaneSpeed);
-        w.writeFloat(inversionLaneSpeed);
-
-        // v1.5 Features: Ratchet Decay, Strum, Per-Lane Swing
-        w.writeFloat(ratchetDecay);
-        w.writeFloat(strumTime);
-        w.writeInt32(strumDirection);
-        w.writeFloat(velocityLaneSwing);
-        w.writeFloat(gateLaneSwing);
-        w.writeFloat(pitchLaneSwing);
-        w.writeFloat(modifierLaneSwing);
-        w.writeFloat(ratchetLaneSwing);
-        w.writeFloat(conditionLaneSwing);
-        w.writeFloat(chordLaneSwing);
-        w.writeFloat(inversionLaneSwing);
-
-        // v1.5 Part 2: Velocity Curve, Transpose, Per-Lane Length Jitter
-        w.writeInt32(velocityCurveType);
-        w.writeFloat(velocityCurveAmount);
-        w.writeInt32(transpose);
-        w.writeInt32(velocityLaneJitter);
-        w.writeInt32(gateLaneJitter);
-        w.writeInt32(pitchLaneJitter);
-        w.writeInt32(modifierLaneJitter);
-        w.writeInt32(ratchetLaneJitter);
-        w.writeInt32(conditionLaneJitter);
-        w.writeInt32(chordLaneJitter);
-        w.writeInt32(inversionLaneJitter);
-
-        // v1.5 Part 3: Note Range Mapping
-        w.writeInt32(rangeLow);
-        w.writeInt32(rangeHigh);
-        w.writeInt32(rangeMode);
-
-        // v1.5 Part 3: Step Pinning
-        w.writeInt32(pinNote);
-        for (int i = 0; i < 32; ++i) w.writeInt32(pinFlags[i]);
-
-        // v1.6: Markov Chain
-        w.writeInt32(markovPreset);
-        for (int i = 0; i < 49; ++i) w.writeFloat(markovMatrix[i]);
-
-        // v1.6: Per-Lane Speed Curve Depth
-        w.writeFloat(velocityLaneSpeedCurveDepth);
-        w.writeFloat(gateLaneSpeedCurveDepth);
-        w.writeFloat(pitchLaneSpeedCurveDepth);
-        w.writeFloat(modifierLaneSpeedCurveDepth);
-        w.writeFloat(ratchetLaneSpeedCurveDepth);
-        w.writeFloat(conditionLaneSpeedCurveDepth);
-        w.writeFloat(chordLaneSpeedCurveDepth);
-        w.writeFloat(inversionLaneSpeedCurveDepth);
-
-        // v1.6: Per-Lane Speed Curve Point Data
-        for (int lane = 0; lane < 8; ++lane) {
-            const auto& curve = speedCurves[lane];
-            w.writeInt32(curve.enabled);
-            w.writeInt32(curve.presetIndex);
-            w.writeInt32(static_cast<int32_t>(curve.points.size()));
-            for (const auto& pt : curve.points) {
-                w.writeFloat(pt.x);
-                w.writeFloat(pt.y);
-                w.writeFloat(pt.cpLeftX);
-                w.writeFloat(pt.cpLeftY);
-                w.writeFloat(pt.cpRightX);
-                w.writeFloat(pt.cpRightY);
-            }
-        }
-
-        // v1.7: MIDI Delay Lane
-        w.writeInt32(midiDelayLaneLength);
-        for (int i = 0; i < 32; ++i) w.writeInt32(midiDelayTimeModeSteps[i]);
-        for (int i = 0; i < 32; ++i) w.writeFloat(midiDelayTimeSteps[i]);
-        for (int i = 0; i < 32; ++i) w.writeInt32(midiDelayFeedbackSteps[i]);
-        for (int i = 0; i < 32; ++i) w.writeFloat(midiDelayVelDecaySteps[i]);
-        for (int i = 0; i < 32; ++i) w.writeInt32(midiDelayPitchShiftSteps[i]);
-        for (int i = 0; i < 32; ++i) w.writeFloat(midiDelayGateScaleSteps[i]);
-        for (int i = 0; i < 32; ++i) w.writeInt32(midiDelayActiveSteps[i]);
-        w.writeFloat(midiDelayLaneSpeed);
-        w.writeFloat(midiDelayLaneSwing);
-        w.writeInt32(midiDelayLaneJitter);
-        w.writeFloat(midiDelayLaneSpeedCurveDepth);
-    }
-};
-
-// ==============================================================================
-// AuditionState (Gradus-specific)
-// ==============================================================================
-
-struct AuditionState {
-    int32_t enabled = 1;    // on
-    float volume = 0.7f;
-    int32_t waveform = 0;   // Sine
-    float decay = 200.0f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt32(enabled);
-        w.writeFloat(volume);
-        w.writeInt32(waveform);
-        w.writeFloat(decay);
-    }
 };
 
 // ==============================================================================
@@ -409,18 +224,6 @@ struct AuditionState {
 
 struct GradusPresetState {
     ArpState arp;
-
-    std::vector<uint8_t> serialize() const {
-        BinaryWriter w;
-
-        // 1. State version
-        w.writeInt32(kStateVersion);
-
-        // 2. Arp state (audition params are session-only, not in presets)
-        arp.serialize(w);
-
-        return w.data;
-    }
 };
 
 } // namespace GradusFormat

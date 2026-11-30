@@ -717,8 +717,25 @@ add_custom_target(generate_innexus_presets
     VERBATIM
 )
 
+# The generator saves what Gradus::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for vorago_preset_generator.
 add_executable(gradus_preset_generator
     tools/gradus_preset_generator.cpp
+    plugins/gradus/src/processor/processor.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/gradus_preset_generator.cpp.
+    plugins/gradus/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(gradus_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(gradus_preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/gradus/src       # "processor/processor.h", "parameters/component_state_writer.h"
+    ${CMAKE_SOURCE_DIR}/tools                    # gradus_preset_format.h
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(gradus_preset_generator PRIVATE cxx_std_20)
 set_target_properties(gradus_preset_generator PROPERTIES

@@ -4,6 +4,7 @@
 
 #include "processor.h"
 #include "../plugin_ids.h"
+#include "../parameters/component_state_writer.h"
 
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/core/db_utils.h>
@@ -468,21 +469,8 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
 
 tresult PLUGIN_API Processor::getState(IBStream* state)
 {
-    if (!state)
-        return kResultFalse;
-
-    IBStreamer streamer(state, kLittleEndian);
-
-    // 1. State version (bumped to 3 in spec 142 for Sequencer Note lane)
-    streamer.writeInt32(kCurrentStateVersion);
-
-    // 2. Arp params (audition params are session-only, not saved in presets)
-    saveArpParams(arpParams_, streamer);
-
-    // 3. Sequencer Note lane appendix (spec 142, v3)
-    saveSequencerNoteLaneParams(arpParams_, streamer);
-
-    return kResultOk;
+    // The one writer of the Gradus state layout (parameters/component_state_writer.h)
+    return writeComponentState(arpParams_, state);
 }
 
 tresult PLUGIN_API Processor::setState(IBStream* state)
