@@ -658,8 +658,22 @@ add_subdirectory(plugins/profundum)
 # ==============================================================================
 # Tools (Shared development tools)
 # ==============================================================================
+# The generator saves what Iterum::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for vorago_preset_generator.
 add_executable(preset_generator
     tools/preset_generator.cpp
+    plugins/iterum/src/processor/processor.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory and moduleHandle stubs
+    plugins/iterum/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/iterum/src       # "processor/processor.h", "parameters/component_state_writer.h"
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(preset_generator PRIVATE cxx_std_20)
 set_target_properties(preset_generator PROPERTIES

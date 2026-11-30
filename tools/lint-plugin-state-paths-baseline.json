@@ -59,7 +59,6 @@
   "generator": [
     "tools/disrumpo_preset_generator.cpp",
     "tools/innexus_preset_generator.cpp",
-    "tools/preset_generator.cpp",
     "tools/ruinae_preset_generator.cpp"
   ]
 }
