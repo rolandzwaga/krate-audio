@@ -65,6 +65,8 @@ add_executable(innexus_tests
     unit/vst/controller_state_tests.cpp
     # The component-state bytes are pinned (state-path audit T4, route C)
     unit/vst/state_writer_pin_test.cpp
+    # A saved state reloads to itself (state-path audit T4, route C)
+    unit/vst/state_fixed_point_test.cpp
 
     # --- Integration tests (real Processor, full pipeline) ---
 
