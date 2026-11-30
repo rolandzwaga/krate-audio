@@ -79,6 +79,11 @@ move the focused control by 1 % of its range (10 % with Shift, one step on stepp
 | Bands | Band Count | 1, 2, 3, 4 | 4 | Number of bands. Changing it dips the output for 5 ms to switch cleanly. |
 | OS Max | Oversample Max | 1x, 2x, 4x, 8x | 8x | The most oversampling any band may use (see below). |
 
+- **Zoom** sets the editor to 100, 125, 150, 175 or 200 %. Disrumpo remembers the size on this computer, so every new
+  Disrumpo opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of
+  the system's own display scaling. If you have dragged the window to another size, a zoom step keeps that size,
+  scaled. At 200 % the editor is 2000 × 1200 pixels (1660 tall with the modulation panel), larger than most screens;
+  the menu stays within the first 900 × 450 pixels, so you can always get back to a smaller size.
 - **Presets** opens the preset browser and **Save** opens the save dialog (see Presets).
 - **Check for Updates** reads "Checking..." and then "Up to date", or shows a banner with a **Download** button.
 - **IN / OUT meters** show the level after Input Gain and the final output. The clip light at the top of OUT reads the

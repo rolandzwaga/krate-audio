@@ -115,6 +115,7 @@ jobs:
             libcairo2-dev libgtkmm-3.0-dev libsqlite3-dev
           test -f /usr/include/X11/Xlib.h || { echo "libx11-dev did not install"; exit 1; }
 
+      # cache-budget: FetchContent _deps, ~0.6 GB (566 MB uncompressed, measured locally), one entry per key.
       - name: Cache FetchContent
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -196,6 +197,7 @@ jobs:
             libcairo2-dev libgtkmm-3.0-dev libsqlite3-dev
           test -f /usr/include/X11/Xlib.h || { echo "libx11-dev did not install"; exit 1; }
 
+      # cache-budget: FetchContent _deps, ~0.6 GB (566 MB uncompressed, measured locally), one entry per key.
       - name: Cache FetchContent
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

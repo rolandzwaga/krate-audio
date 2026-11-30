@@ -154,7 +154,7 @@ void SeraphisEditSubController::valueChanged(VSTGUI::CControl* control) {
         message.slot = static_cast<std::uint8_t>(owner_->selectedSlot());
         message.a = value;
         message.b = static_cast<float>(owner_->blendSourceSlot());
-        owner_->sendEditMessage(message);
+        owner_->onEditGestureValue(message);  // throttled, and the display mirror follows (FR-046 clause 3)
         return;
     }
     if (tag == kTiltTag) {
@@ -166,7 +166,7 @@ void SeraphisEditSubController::valueChanged(VSTGUI::CControl* control) {
         message.kind = static_cast<std::uint8_t>(5);
         message.slot = static_cast<std::uint8_t>(owner_->selectedSlot());
         message.a = kMinDb + value * (kMaxDb - kMinDb);
-        owner_->sendEditMessage(message);
+        owner_->onEditGestureValue(message);  // throttled, and the display mirror follows (FR-046 clause 3)
         return;
     }
 }
@@ -183,7 +183,14 @@ void SeraphisEditSubController::controlBeginEdit(VSTGUI::CControl* control) {
         message.kind = static_cast<std::uint8_t>(7);
         message.slot = static_cast<std::uint8_t>(owner_->selectedSlot());
         message.b = static_cast<float>(owner_->blendSourceSlot());
-        owner_->sendEditMessage(message);
+        owner_->sendEditAndMirror(message);  // the mirror latches the same pristine A
+    }
+    // Blend and Tilt are drag gestures (FR-048): their values stream through the controller's gesture path, which
+    // throttles them, applies each to the display mirror and flushes the last one in controlEndEdit. They used the raw
+    // sendEditMessage, so the silent Edit-mode constellation never showed them (2026-11-29).
+    if (control != nullptr && owner_ != nullptr &&
+        (control->getTag() == kBlendTag || control->getTag() == kTiltTag)) {
+        owner_->beginEditGesture();
     }
 
     if (control != nullptr && isSessionTag(control->getTag())) {
@@ -196,9 +203,13 @@ void SeraphisEditSubController::controlBeginEdit(VSTGUI::CControl* control) {
 
 void SeraphisEditSubController::controlEndEdit(VSTGUI::CControl* control) {
     // T018 OWNS THE TERMINAL FLUSH (FR-048, SC-027): the per-gesture EditThrottle
-    // and its unconditional gesture-end send land there, on the controller. This
-    // override exists now only so a session control never reaches the parent
+    // and its unconditional gesture-end send land there, on the controller; a
+    // Blend or Tilt gesture ends here. A session control never reaches the parent
     // controller's ParamID edit path.
+    if (control != nullptr && owner_ != nullptr &&
+        (control->getTag() == kBlendTag || control->getTag() == kTiltTag)) {
+        owner_->endEditGesture();
+    }
     if (control != nullptr && isSessionTag(control->getTag())) {
         return;
     }

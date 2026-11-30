@@ -34,6 +34,7 @@
 
 #include "test_helpers/editor_lifecycle_harness.h"
 #include <shared_editor_views_probe.h>
+#include <editor_zoom_probe.h>
 #include <registered_defaults_probe.h>
 #include <terminate_with_editor_open_probe.h>
 
@@ -293,6 +294,20 @@ TEST_CASE("Vorago editor carries the shared update and version views",
     CHECK(count.checkButtons == 1);
     CHECK(count.versionLabels == 1);
     CHECK(count.legacyTagged == 0);
+
+    controller.terminate();
+}
+
+// Editor zoom (specs/ui-zoom/plan.md section 7.3): one "Zoom" dropdown in the header, after PRESETS, drives the
+// five steps; it is reachable at 200 %, remembered per computer, and never a parameter.
+// tools/lint-plugin-editor-baseline.js requires this case once Vorago is in ZOOM_PLUGINS.
+TEST_CASE("Vorago_EditorZoom", "[vorago][controller][ui][zoom]")
+{
+    ::Vorago::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::exerciseEditorZoom(controller, std::string(VORAGO_RESOURCES_DIR) + "/editor.uidesc",
+                                           {.pluginName = "Vorago", .templateName = "editor", .controls = 1});
 
     controller.terminate();
 }

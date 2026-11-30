@@ -448,7 +448,7 @@ public:
 
         // Header right-click (context menu)
         if (buttons.isRightButton() && headerRect.pointInside(where)) {
-            if (header_.handleRightClick(localWhere, localHeaderRect, getFrame()))
+            if (header_.handleRightClick(localWhere, localHeaderRect, getFrame(), this))
                 return VSTGUI::kMouseDownEventHandledButDontNeedMovedOrUpEvents;
         }
 
@@ -462,7 +462,7 @@ public:
                 parent->localToFrame(framePoint);
             }
         }
-        if (header_.handleMouseDown(localWhere, framePoint, localHeaderRect, getFrame())) {
+        if (header_.handleMouseDown(localWhere, framePoint, localHeaderRect, getFrame(), this)) {
             if (isCollapsed() != wasCollapsed && collapseCallback_) collapseCallback_();
             setDirty(true);
             return VSTGUI::kMouseDownEventHandledButDontNeedMovedOrUpEvents;

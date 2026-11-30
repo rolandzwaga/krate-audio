@@ -14,6 +14,11 @@ Auto-loads when working under `plugins/membrum/`. Root `CLAUDE.md` still applies
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' membrum_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js membrum_tests
   ```
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Membrum.vst3"`
+- **Editor zoom** (`specs/ui-zoom/`): the `ZoomSegments` button over the selected-pad panel's top strip, a sibling
+  after its `UIViewSwitchContainer` in `EditorDefault` (never inside the two templates: a headless switch container
+  builds none, and a toggle would rebuild it). `createView` calls `enableZoom`; the browsers, save dialogs and filter
+  envelope overlay are sized with `frameDesignRect`, never `frame->getViewSize()`. Test `Membrum_EditorZoom`; review
+  images `membrum_tests.exe "Membrum_ZoomShots"` (hidden).
 
 ## Domain constraints (load-bearing — violating these breaks presets/tests)
 

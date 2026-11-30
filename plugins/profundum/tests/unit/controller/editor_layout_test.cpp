@@ -30,6 +30,7 @@
 #include "ui_strings_test_table.h"
 #include "ui_tree_helpers.h"
 
+#include "test_helpers/editor_zoom_probe.h"
 #include "test_helpers/uidesc_reachability.h"
 
 #include "controller/controller.h"
@@ -43,6 +44,7 @@
 #include "ui/preset_browser_view.h"  // plugins/shared/src/ui (Phase 13 T013 walker stop)
 #include "ui/spread_curve_view.h"
 #include "ui/update_banner_view.h"   // plugins/shared/src/ui: VersionLabel (FR-059 amendment)
+#include "ui/zoom_control_view.h"    // plugins/shared/src/ui: ZoomSegmentButton (specs/ui-zoom)
 
 // plugins/shared/src/ui
 #include "ui/adsr_display.h"
@@ -314,6 +316,10 @@ void walkBuilt(VSTGUI::CViewContainer* container, int containerIndex, VSTGUI::CP
 [[nodiscard]] bool isCustomView(const BuiltView& bv) {
     return dynamic_cast<P::UI::HarmonicBarView*>(bv.view) != nullptr ||
            dynamic_cast<P::UI::SpreadCurveView*>(bv.view) != nullptr;
+}
+/// The shared editor zoom controls (header and SETTINGS): untagged controls, measured like the tagged ones.
+[[nodiscard]] bool isZoomControl(const BuiltView& bv) {
+    return dynamic_cast<Krate::Plugins::ZoomSegmentButton*>(bv.view) != nullptr;
 }
 /// Exactly CParamDisplay: the P-8 display-only readout (not a CTextLabel, CTextEdit or COptionMenu).
 [[nodiscard]] bool isPlainReadout(const VSTGUI::CView* view) {
@@ -853,6 +859,8 @@ TEST_CASE("Profundum_UiLabels", "[profundum][ui]") {
             expected = kSpreadCurveTooltip;
         } else if (tag == P::UI::kPresetBrowserTag) {
             expected = kPresetButtonTooltip;  // Phase 13 T014
+        } else if (isZoomControl(bv)) {
+            expected = bv.under("tab-settings") ? kZoomSettingsTooltip : kZoomHeaderTooltip;
         } else if (tag >= 0) {
             expected = ruledTooltip(bv.advanced(), tag);
             if (expected == nullptr) {
@@ -1029,7 +1037,7 @@ TEST_CASE("Profundum_UiLayout", "[profundum][ui]") {
 
     std::vector<std::string> failures;
     for (std::size_t zi = 0; zi < kD7ZoomSteps.size(); ++zi) {
-        ctl.setZoomStep(static_cast<int>(zi));
+        ed.editor()->setZoomStep(static_cast<int>(zi));
         const double zoom = ed.editor()->getZoomFactor();
         REQUIRE(zoom == kD7ZoomSteps[zi]);
         const double frameW = kDesignedWidth * zoom;
@@ -1070,7 +1078,8 @@ TEST_CASE("Profundum_UiLayout", "[profundum][ui]") {
                     }
                 }
 
-                if (!isTaggedControl(bv) && !isCustomView(bv)) {
+                const bool measuredControl = isTaggedControl(bv) || isZoomControl(bv);
+                if (!measuredControl && !isCustomView(bv)) {
                     continue;
                 }
                 visibleTargets.push_back(i);
@@ -1085,11 +1094,11 @@ TEST_CASE("Profundum_UiLayout", "[profundum][ui]") {
                 if (r.left < 0.0 || r.top < 0.0 || r.right * zoom > frameW || r.bottom * zoom > frameH) {
                     failures.push_back("outside the frame: " + name);
                 }
-                if (isTaggedControl(bv) && tooltipOf(bv.view).empty()) {
+                if (measuredControl && tooltipOf(bv.view).empty()) {
                     failures.push_back("no tooltip: " + name);
                 }
                 // Hit targets (D7 2): labels and display-only readouts are not targets.
-                if (isTaggedControl(bv) && dynamic_cast<VSTGUI::CTextLabel*>(bv.view) == nullptr &&
+                if (measuredControl && dynamic_cast<VSTGUI::CTextLabel*>(bv.view) == nullptr &&
                     !isPlainReadout(bv.view)) {
                     if (const auto* segment = dynamic_cast<VSTGUI::CSegmentButton*>(bv.view)) {
                         const std::size_t n = segment->getSegments().size();
@@ -1124,7 +1133,7 @@ TEST_CASE("Profundum_UiLayout", "[profundum][ui]") {
             }
         }
     }
-    ctl.setZoomStep(0);
+    ed.editor()->setZoomStep(0);
     INFO(joinLines(failures));
     CHECK(failures.empty());
 
@@ -1180,16 +1189,18 @@ TEST_CASE("Profundum_UiLayout", "[profundum][ui]") {
             VSTGUI::CRect(310.0, 4.0, 436.0, 20.0),   // GLIDE
             VSTGUI::CRect(310.0, 22.0, 340.0, 52.0),  // NotePortamento knob
             VSTGUI::CRect(346.0, 26.0, 436.0, 46.0),  // NotePortamento readout (ends at x 436)
-            VSTGUI::CRect(560.0, 24.0, 760.0, 48.0),  // page strip (starts at x 560)
-            VSTGUI::CRect(780.0, 4.0, 948.0, 20.0),   // ZOOM
-            VSTGUI::CRect(780.0, 24.0, 948.0, 48.0),  // zoom-header
+            // specs/ui-zoom R9 (re-pack ruled 2026-11-29): the page strip 200 -> 150 and the zoom moved left 54, so the
+            // zoom ends at x 894, inside the 900 px still on screen at 200 %.
+            VSTGUI::CRect(560.0, 24.0, 710.0, 48.0),  // page strip (starts at x 560)
+            VSTGUI::CRect(726.0, 4.0, 894.0, 20.0),   // ZOOM
+            VSTGUI::CRect(726.0, 24.0, 894.0, 48.0),  // zoom-header
         }};
         const VSTGUI::CRect kButtonRect(452.0, 24.0, 548.0, 48.0);
         const VSTGUI::CRect kVersionRect(16.0, 40.0, 116.0, 54.0);  // FR-059 amendment: under the title
 
         VSTGUI::CControl* buttonAtStep0 = nullptr;
         for (std::size_t zi = 0; zi < kD7ZoomSteps.size(); ++zi) {
-            ctl.setZoomStep(static_cast<int>(zi));
+            ed.editor()->setZoomStep(static_cast<int>(zi));
             const double zoom = ed.editor()->getZoomFactor();
             REQUIRE(zoom == kD7ZoomSteps[zi]);
             CAPTURE(zoom);
@@ -1272,10 +1283,10 @@ TEST_CASE("Profundum_UiLayout", "[profundum][ui]") {
                 buttonAtStep0 = button.control();
             }
         }
-        ctl.setZoomStep(0);
+        ed.editor()->setZoomStep(0);
 
-        // The session tag list: 14 tags, 9400 last.
-        CHECK(P::UI::kSessionTags.size() == 14u);
+        // The session tag list: 13 tags (the zoom's 9300 left with the shared editor zoom), 9400 last.
+        CHECK(P::UI::kSessionTags.size() == 13u);
         CHECK(P::UI::kPresetBrowserTag == 9400);
         CHECK(P::UI::kSessionTags.back() == P::UI::kPresetBrowserTag);
         CHECK(std::find(P::UI::kSessionTags.begin(), P::UI::kSessionTags.end(), 9400) != P::UI::kSessionTags.end());
@@ -1620,18 +1631,21 @@ TEST_CASE("Profundum_UiMorphModPlacement", "[profundum][morphmod][ui]") {
 // SC-032 - zoom control
 // ==============================================================================
 
+// The shared editor zoom (specs/ui-zoom/plan.md R6-R9): two ZoomSegments controls (header and SETTINGS, ruled
+// 2026-10-23), untagged, five steps; a pick in either, or in the SDK right-click "UI Zoom" menu (kept, R8), zooms the
+// editor, is remembered and shows in both. Zoom writes no parameter, no edit, no message and no state.
 TEST_CASE("Profundum_UiZoom", "[profundum][ui]") {
     ConnectedPair cp;
     P::Controller& ctl = *cp.cf.controller.get();
     const StateBytes state0 = writeV2Stream(*cp.fx.proc);
     REQUIRE(ctl.getParameterCount() == 95);
-    CHECK(ctl.getParameterObject(static_cast<ParamID>(P::UI::kZoomTag)) == nullptr);  // bound to no registered ID
     cp.clearRecords();
 
     {
         HeadlessEditor ed(cp.cf.controller.get());
         REQUIRE(ed.editor() != nullptr);
         REQUIRE(ed.frame() != nullptr);
+        REQUIRE(ed.editor()->zoomEnabled());
 
         // One designed size, no other size offered.
         VSTGUI::CPoint minSize;
@@ -1640,18 +1654,17 @@ TEST_CASE("Profundum_UiZoom", "[profundum][ui]") {
         CHECK(minSize == VSTGUI::CPoint(kDesignedWidth, kDesignedHeight));
         CHECK(maxSize == VSTGUI::CPoint(kDesignedWidth, kDesignedHeight));
 
-        // The two zoom controls (header and SETTINGS, ruled 2026-10-23) carry the one session tag.
-        std::vector<VSTGUI::CSegmentButton*> zooms;
+        std::vector<Krate::Plugins::ZoomSegmentButton*> zooms;
         int inHeader = 0;
         int inSettings = 0;
         for (const BuiltView& bv : builtTree(ed.frame())) {
-            if (bv.tag() != P::UI::kZoomTag) {
+            auto* zoom = dynamic_cast<Krate::Plugins::ZoomSegmentButton*>(bv.view);
+            if (zoom == nullptr) {
                 continue;
             }
-            auto* segment = dynamic_cast<VSTGUI::CSegmentButton*>(bv.view);
-            REQUIRE(segment != nullptr);
-            CHECK(segment->getSegments().size() == kD7ZoomSteps.size());
-            zooms.push_back(segment);
+            CHECK(bv.tag() == -1);  // no parameter, no session tag
+            CHECK(zoom->getSegments().size() == kD7ZoomSteps.size());
+            zooms.push_back(zoom);
             if (bv.under("tab-settings")) {
                 ++inSettings;
             } else if (!bv.under("page-main") && !bv.under("page-advanced")) {
@@ -1662,17 +1675,32 @@ TEST_CASE("Profundum_UiZoom", "[profundum][ui]") {
         CHECK(inHeader == 1);
         CHECK(inSettings == 1);
 
-        for (VSTGUI::CSegmentButton* zoomControl : zooms) {
-            for (std::size_t i : {3u, 1u, 2u, 0u}) {
-                CAPTURE(i);
-                zoomControl->setSelectedSegment(static_cast<std::uint32_t>(i));
-                zoomControl->valueChanged();
-                CHECK(ed.editor()->getZoomFactor() == kD7ZoomSteps[i]);
-                CHECK(ctl.zoomStep() == static_cast<int>(i));
-                for (const VSTGUI::CSegmentButton* other : zooms) {
-                    CHECK(other->getSelectedSegment() == static_cast<std::uint32_t>(i));  // both show the one step
-                }
+        const auto showsEverywhere = [&](std::size_t step) {
+            CHECK(ed.editor()->getZoomFactor() == kD7ZoomSteps[step]);
+            CHECK(ed.editor()->zoomStep() == static_cast<int>(step));
+            CHECK(Krate::Plugins::loadEditorZoomStep("Profundum") == static_cast<int>(step));
+            for (const Krate::Plugins::ZoomSegmentButton* other : zooms) {
+                CHECK(other->getSelectedSegment() == static_cast<std::uint32_t>(step));  // both show the one step
             }
+        };
+        for (Krate::Plugins::ZoomSegmentButton* zoomControl : zooms) {
+            for (const std::size_t i : {3u, 1u, 4u, 2u, 0u}) {
+                CAPTURE(i);
+                zoomControl->setSelectedSegment(static_cast<std::uint32_t>(i));  // a click: edits around the change
+                showsEverywhere(i);
+            }
+        }
+
+        // R8: the right-click "UI Zoom" menu offers the five steps; its command (vst3editor.cpp:1574-1582) goes
+        // through onZoomChanged into the shared step, so it is remembered and both controls follow.
+        CHECK(ed.editor()->offersContextZoomMenu());
+        VSTGUI::ICommandMenuItemTarget* target = ed.editor();
+        for (const std::int32_t i : {3, 0}) {
+            CAPTURE(i);
+            auto item = VSTGUI::makeOwned<VSTGUI::CCommandMenuItem>(
+                VSTGUI::CCommandMenuItem::Desc{"zoom", i, target, "Zoom", "zoom"});
+            CHECK(target->onCommandMenuItemSelected(item));
+            showsEverywhere(static_cast<std::size_t>(i));
         }
     }
 
@@ -1680,4 +1708,13 @@ TEST_CASE("Profundum_UiZoom", "[profundum][ui]") {
     CHECK(cp.cf.handler.performEdits.empty());
     CHECK(cp.toProcessor.records().empty());
     CHECK(writeV2Stream(*cp.fx.proc) == state0);
+}
+
+// The shared zoom contract (tests/test_helpers/editor_zoom_probe.h): two controls in the 900 x 450 still on screen at
+// 200 % (R9), every step stored and shown, a reopen at the stored step, a refused resize reverts.
+TEST_CASE("Profundum_EditorZoom", "[profundum][ui][zoom]") {
+    ConnectedPair cp;
+    Krate::TestSupport::exerciseEditorZoom(*cp.cf.controller.get(),
+                                           std::string(PROFUNDUM_RESOURCES_DIR) + "/editor.uidesc",
+                                           {.pluginName = "Profundum", .templateName = "editor", .controls = 2});
 }

@@ -171,98 +171,45 @@
         <!-- ============================================================ -->
         <!-- 2. Control row 1 (y=36, h=32) — Dropdowns                  -->
         <!-- ============================================================ -->
-        <view class="CViewContainer" origin="0, 36" size="1100, 32"
-              transparent="true">
+        <view class="CViewContainer" origin="0, 36" size="1100, 32" transparent="true">
+            <!-- Editor zoom (specs/ui-zoom): first control of the row -->
+            <view class="CTextLabel" origin="8, 0" size="56, 12" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="center" transparent="true" title="Zoom"/>
+            <view custom-view-name="ZoomMenu" class="COptionMenu" origin="8, 13" size="56, 18" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Editor zoom: 100 to 200 %. Remembered on this computer, not saved with the project."/>
+
             <!-- Pattern -->
-            <view class="CTextLabel" origin="8, 0" size="48, 12"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Pattern"/>
-            <view class="COptionMenu" origin="8, 13" size="80, 18"
-                  control-tag="ArpMode" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Arp pattern mode"/>
+            <view class="CTextLabel" origin="72, 0" size="48, 12" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="center" transparent="true" title="Pattern"/>
+            <view class="COptionMenu" origin="72, 13" size="80, 18" control-tag="ArpMode" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Arp pattern mode"/>
 
             <!-- Octaves -->
-            <view class="CTextLabel" origin="96, 0" size="56, 12"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Octaves"/>
-            <view class="COptionMenu" origin="96, 13" size="56, 18"
-                  control-tag="ArpOctaveRange" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Octave range"/>
+            <view class="CTextLabel" origin="160, 0" size="56, 12" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="center" transparent="true" title="Octaves"/>
+            <view class="COptionMenu" origin="160, 13" size="56, 18" control-tag="ArpOctaveRange" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Octave range"/>
 
             <!-- Oct Mode -->
-            <view class="CTextLabel" origin="160, 0" size="64, 12"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Oct Mode"/>
-            <view class="COptionMenu" origin="160, 13" size="64, 18"
-                  control-tag="ArpOctaveMode" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Octave traversal mode"/>
+            <view class="CTextLabel" origin="224, 0" size="64, 12" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="center" transparent="true" title="Oct Mode"/>
+            <view class="COptionMenu" origin="224, 13" size="64, 18" control-tag="ArpOctaveMode" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Octave traversal mode"/>
 
             <!-- Latch -->
-            <view class="CTextLabel" origin="232, 0" size="56, 12"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Latch"/>
-            <view class="COptionMenu" origin="232, 13" size="56, 18"
-                  control-tag="ArpLatchMode" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Latch mode"/>
+            <view class="CTextLabel" origin="296, 0" size="56, 12" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="center" transparent="true" title="Latch"/>
+            <view class="COptionMenu" origin="296, 13" size="56, 18" control-tag="ArpLatchMode" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Latch mode"/>
 
             <!-- Retrigger -->
-            <view class="CTextLabel" origin="296, 0" size="64, 12"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Retrigger"/>
-            <view class="COptionMenu" origin="296, 13" size="64, 18"
-                  control-tag="ArpRetrigger" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Retrigger mode"/>
+            <view class="CTextLabel" origin="360, 0" size="64, 12" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="center" transparent="true" title="Retrigger"/>
+            <view class="COptionMenu" origin="360, 13" size="64, 18" control-tag="ArpRetrigger" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Retrigger mode"/>
 
             <!-- Scale -->
-            <view class="CTextLabel" origin="500, 0" size="80, 12"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Scale"/>
-            <view class="COptionMenu" origin="500, 13" size="80, 18"
-                  control-tag="ArpScaleType" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Scale type"/>
+            <view class="CTextLabel" origin="564, 0" size="80, 12" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="center" transparent="true" title="Scale"/>
+            <view class="COptionMenu" origin="564, 13" size="80, 18" control-tag="ArpScaleType" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Scale type"/>
 
             <!-- Root -->
-            <view class="CTextLabel" origin="588, 0" size="48, 12"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Root"/>
-            <view class="COptionMenu" origin="588, 13" size="48, 18"
-                  control-tag="ArpRootNote" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Root note"/>
+            <view class="CTextLabel" origin="652, 0" size="48, 12" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="center" transparent="true" title="Root"/>
+            <view class="COptionMenu" origin="652, 13" size="48, 18" control-tag="ArpRootNote" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Root note"/>
 
             <!-- Voicing -->
-            <view class="CTextLabel" origin="644, 0" size="72, 12"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Voicing"/>
-            <view class="COptionMenu" origin="644, 13" size="72, 18"
-                  control-tag="ArpVoicingMode" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Voicing mode"/>
+            <view class="CTextLabel" origin="708, 0" size="72, 12" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="center" transparent="true" title="Voicing"/>
+            <view class="COptionMenu" origin="708, 13" size="72, 18" control-tag="ArpVoicingMode" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Voicing mode"/>
 
             <!-- Scale Quantize Input toggle -->
-            <view class="ToggleButton" origin="810, 10" size="80, 18"
-                  control-tag="ArpScaleQuantizeInput"
-                  title="Quantize In"
-                  title-position="right"
-                  font="~ NormalFontSmaller"
-                  font-color="arpeggiator"
-                  text-color="arpeggiator"
-                  tooltip="Quantize input notes to scale"
-                  transparent="true"/>
+            <view class="ToggleButton" origin="874, 10" size="80, 18" control-tag="ArpScaleQuantizeInput" title="Quantize In" title-position="right" font="~ NormalFontSmaller" font-color="arpeggiator" text-color="arpeggiator" tooltip="Quantize input notes to scale" transparent="true"/>
         </view>
 
         <!-- ============================================================ -->
@@ -646,32 +593,14 @@
                   tooltip="Enable built-in audition synth"
                   transparent="true"/>
 
-            <view class="CTextLabel" origin="78, 2" size="28, 10"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Vol"/>
-            <view class="ArcKnob" origin="78, 3" size="28, 28"
-                  control-tag="AuditionVolume" default-value="0.7"
-                  arc-color="arp.bottombar.neutral" guide-color="knob-guide"
-                  popup-position="top"
-                  tooltip="Audition volume"/>
+            <view class="CTextLabel" origin="78, 12" size="22, 10" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="right" transparent="true" title="Vol"/>
+            <view class="ArcKnob" origin="102, 3" size="28, 28" control-tag="AuditionVolume" default-value="0.7" arc-color="arp.bottombar.neutral" guide-color="knob-guide" popup-position="top" tooltip="Audition volume"/>
 
-            <view class="CTextLabel" origin="116, 2" size="40, 10"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Wave"/>
-            <view class="COptionMenu" origin="116, 9" size="56, 18"
-                  control-tag="AuditionWaveform" default-value="0"
-                  font="~ NormalFontSmaller" font-color="text-menu"
-                  back-color="bg-dropdown" frame-color="frame-dropdown"
-                  tooltip="Audition waveform"/>
+            <view class="CTextLabel" origin="140, 12" size="30, 10" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="right" transparent="true" title="Wave"/>
+            <view class="COptionMenu" origin="172, 8" size="56, 18" control-tag="AuditionWaveform" default-value="0" font="~ NormalFontSmaller" font-color="text-menu" back-color="bg-dropdown" frame-color="frame-dropdown" tooltip="Audition waveform"/>
 
-            <view class="CTextLabel" origin="182, 2" size="36, 10"
-                  font="~ NormalFontSmaller" font-color="text-secondary"
-                  text-alignment="center" transparent="true" title="Decay"/>
-            <view class="ArcKnob" origin="186, 3" size="28, 28"
-                  control-tag="AuditionDecay" default-value="0.5"
-                  arc-color="arp.bottombar.neutral" guide-color="knob-guide"
-                  popup-position="top"
-                  tooltip="Audition decay time"/>
+            <view class="CTextLabel" origin="238, 12" size="32, 10" font="~ NormalFontSmaller" font-color="text-secondary" text-alignment="right" transparent="true" title="Decay"/>
+            <view class="ArcKnob" origin="272, 3" size="28, 28" control-tag="AuditionDecay" default-value="0.5" arc-color="arp.bottombar.neutral" guide-color="knob-guide" popup-position="top" tooltip="Audition decay time"/>
 
             <!-- Manual update check -->
             <view custom-view-name="CheckForUpdatesButton" origin="764, 6" size="110, 22"/>

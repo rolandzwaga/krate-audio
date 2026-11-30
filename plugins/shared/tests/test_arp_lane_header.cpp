@@ -191,3 +191,19 @@ TEST_CASE("ArpLaneHeader handleMouseDown with offset headerRect works correctly"
     REQUIRE(handled);
     REQUIRE(header.isCollapsed());
 }
+
+// Regression (2026-11-29, found while verifying the Linux dropdown fix): the Speed dropdown and the header readout
+// printed 1.25 as "1.2x" and 1.75 as "1.8x" ("%.2g" keeps two significant digits), so two of the ten entries named a
+// speed the lane does not run at.
+TEST_CASE("arpSpeedLabel names every Speed dropdown value exactly", "[arp_lane_header][speed]") {
+    CHECK(arpSpeedLabel(0.25f) == "0.25x");
+    CHECK(arpSpeedLabel(0.5f) == "0.5x");
+    CHECK(arpSpeedLabel(0.75f) == "0.75x");
+    CHECK(arpSpeedLabel(1.0f) == "1x");
+    CHECK(arpSpeedLabel(1.25f) == "1.25x");
+    CHECK(arpSpeedLabel(1.5f) == "1.5x");
+    CHECK(arpSpeedLabel(1.75f) == "1.75x");
+    CHECK(arpSpeedLabel(2.0f) == "2x");
+    CHECK(arpSpeedLabel(3.0f) == "3x");
+    CHECK(arpSpeedLabel(4.0f) == "4x");
+}

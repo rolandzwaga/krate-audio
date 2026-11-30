@@ -5,10 +5,14 @@
 // ==============================================================================
 // Header-only, every function inline, namespace ProfundumPluginTest.
 //
-//   - HeadlessEditor: RAII headless VST3Editor on resources/editor.uidesc, built
+//   - HeadlessEditor: RAII headless KrateVST3Editor on resources/editor.uidesc, built
 //     exactly as editor_lifecycle_test.cpp does (absolute uidesc path, then
 //     attached(nullptr, nativePlatformType()) builds the tree and fires didOpen);
-//     the destructor calls removed() (fires willClose) and release().
+//     the destructor calls removed() (fires willClose) and release(). Its zoom is set
+//     up as createView sets it up (Controller::configureEditorZoom: the shared editor
+//     zoom and the SDK right-click menu, specs/ui-zoom/plan.md R6-R8), with the zoom
+//     store in memory while any HeadlessEditor lives, so no test reads or writes the
+//     user's ui_state.json and every editor opens at 100 %.
 //   - collectBoundControls: copied from unit/controller/editor_lifecycle_test.cpp
 //     (every CControl with tag >= 0; CTextLabel IS-A CControl and keeps tag -1).
 //   - collectViewsOfType<T>: every descendant view that dynamic_casts to T.
@@ -24,6 +28,9 @@
 // ==============================================================================
 
 #include "test_helpers/editor_lifecycle_harness.h"
+#include "controller/controller.h"   // Controller::configureEditorZoom
+#include "ui/editor_zoom.h"
+#include "ui/krate_vst3_editor.h"
 #include "ui/preset_browser_view.h"  // plugins/shared/src/ui (Phase 13 T013 walker stop)
 
 #include "pluginterfaces/gui/iplugview.h"
@@ -51,11 +58,38 @@ namespace ProfundumPluginTest {
 // Headless editor (built tree)
 // ==============================================================================
 
+/// Keeps the editor zoom store in memory while at least one instance lives (HeadlessEditors may nest); the first
+/// instance starts it empty, the last one goes back to the file store.
+class SharedInMemoryZoomStore {
+public:
+    SharedInMemoryZoomStore() {
+        if (users()++ == 0) {
+            Krate::Plugins::useInMemoryEditorZoomStoreForTest(true);
+        }
+    }
+    ~SharedInMemoryZoomStore() {
+        if (--users() == 0) {
+            Krate::Plugins::useInMemoryEditorZoomStoreForTest(false);
+        }
+    }
+    SharedInMemoryZoomStore(const SharedInMemoryZoomStore&) = delete;
+    SharedInMemoryZoomStore& operator=(const SharedInMemoryZoomStore&) = delete;
+    SharedInMemoryZoomStore(SharedInMemoryZoomStore&&) = delete;
+    SharedInMemoryZoomStore& operator=(SharedInMemoryZoomStore&&) = delete;
+
+private:
+    static int& users() {
+        static int count = 0;
+        return count;
+    }
+};
+
 struct HeadlessEditor {
     explicit HeadlessEditor(Steinberg::Vst::EditController* controller) {
         Krate::TestSupport::ensureVstguiInitialized();
         const std::string uidescPath = std::string(PROFUNDUM_RESOURCES_DIR) + "/editor.uidesc";
-        editor_ = new VSTGUI::VST3Editor(controller, "editor", uidescPath.c_str());
+        editor_ = new Krate::Plugins::KrateVST3Editor(controller, "editor", uidescPath.c_str());
+        Profundum::Controller::configureEditorZoom(*editor_);
         Steinberg::IPlugView* view = editor_;
         attached_ = view->attached(nullptr, Krate::TestSupport::nativePlatformType()) ==
                     Steinberg::kResultTrue;
@@ -77,13 +111,14 @@ struct HeadlessEditor {
     HeadlessEditor(HeadlessEditor&&) = delete;
     HeadlessEditor& operator=(HeadlessEditor&&) = delete;
 
-    [[nodiscard]] VSTGUI::VST3Editor* editor() const { return editor_; }
+    [[nodiscard]] Krate::Plugins::KrateVST3Editor* editor() const { return editor_; }
     [[nodiscard]] VSTGUI::CFrame* frame() const {
         return editor_ == nullptr ? nullptr : editor_->getFrame();
     }
 
 private:
-    VSTGUI::VST3Editor* editor_ = nullptr;
+    SharedInMemoryZoomStore zoomStore_;  // declared first: lives longer than the editor
+    Krate::Plugins::KrateVST3Editor* editor_ = nullptr;
     bool attached_ = false;
 };
 

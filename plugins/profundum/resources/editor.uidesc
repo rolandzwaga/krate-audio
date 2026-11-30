@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <vstgui-ui-description version="1">
   <!-- Profundum editor, Phase 12 (specs/profundum-phase12-ui; task T027; plan section 4.12).
-       Fixed 960 x 600 (minSize = maxSize, D7); zoom 100 / 125 / 150 / 200 % through the UI-only
-       zoom segments (session tag 9300, header and SETTINGS, ruled 2026-10-23).
+       Fixed 960 x 600 (minSize = maxSize, D7); editor zoom 100 to 200 % through the shared ZoomSegments
+       (specs/ui-zoom; header and SETTINGS, ruled 2026-10-23; remembered per computer).
        header (0, 0, 960, 56) | page-main and page-advanced: SIBLING containers (0, 56, 960, 544),
        never a UIViewSwitchContainer; exactly one is visible (ProfundumPanel, session tag 9100).
        Main (D1): mass-group, morph-anchor = anchor-group + morph-band. Advanced (D2): tab strip
@@ -139,9 +139,9 @@
       <view class="CTextLabel" title="GLIDE" origin="310, 4" size="126, 16" font="small-font" font-color="text-dim" transparent="true" text-alignment="left" mouse-enabled="false"/>
       <view class="ArcKnob" control-tag="NotePortamento" origin="310, 22" size="30, 30" arc-color="accent" guide-color="track" mod-color="highlight" tooltip="Glide: time to slide between notes in Mono. The readout unit follows Glide Mode on the Advanced page."/>
       <view class="CParamDisplay" control-tag="NotePortamento" origin="346, 26" size="90, 20" font="label-font" font-color="text" transparent="true" text-alignment="right" tooltip="Glide: time to slide between notes in Mono. The readout unit follows Glide Mode on the Advanced page."/>
-      <view class="CSegmentButton" uidesc-label="page-strip" session-tag="9100" origin="560, 24" size="200, 24" style="horizontal" selection-mode="Single" font="small-font" text-color="text" text-color-highlighted="bg" frame-color="track" frame-width="1" round-radius="0" gradient="segment-off" gradient-highlighted="segment-on" segment-names="MAIN,ADVANCED" tooltip="Switch between the Main and Advanced pages."/>
-      <view class="CTextLabel" title="ZOOM" origin="780, 4" size="168, 16" font="small-font" font-color="text-dim" transparent="true" text-alignment="left" mouse-enabled="false"/>
-      <view class="CSegmentButton" uidesc-label="zoom-header" session-tag="9300" origin="780, 24" size="168, 24" style="horizontal" selection-mode="Single" font="small-font" text-color="text" text-color-highlighted="bg" frame-color="track" frame-width="1" round-radius="0" gradient="segment-off" gradient-highlighted="segment-on" segment-names="100%,125%,150%,200%" tooltip="Editor zoom: 100, 125, 150 or 200 %. Kept for the session, not saved with the project."/>
+      <view class="CSegmentButton" uidesc-label="page-strip" session-tag="9100" origin="560, 24" size="150, 24" style="horizontal" selection-mode="Single" font="small-font" text-color="text" text-color-highlighted="bg" frame-color="track" frame-width="1" round-radius="0" gradient="segment-off" gradient-highlighted="segment-on" segment-names="MAIN,ADVANCED" tooltip="Switch between the Main and Advanced pages."/>
+      <view class="CTextLabel" title="ZOOM" origin="726, 4" size="168, 16" font="small-font" font-color="text-dim" transparent="true" text-alignment="left" mouse-enabled="false"/>
+      <view class="CSegmentButton" uidesc-label="zoom-header" custom-view-name="ZoomSegments" origin="726, 24" size="168, 24" style="horizontal" selection-mode="Single" font="small-font" text-color="text" text-color-highlighted="bg" frame-color="track" frame-width="1" round-radius="0" gradient="segment-off" gradient-highlighted="segment-on" tooltip="Editor zoom: 100 to 200 %. Remembered on this computer, not saved with the project."/>
       <view class="CView" custom-view-name="VersionLabel" origin="16, 40" size="100, 14" mouse-enabled="false"/>
       <view class="CView" custom-view-name="PresetBrowserButton" origin="452, 24" size="96, 24" tooltip="Browse and load factory and user presets."/>
     </view>
@@ -421,7 +421,7 @@
       <view class="CViewContainer" uidesc-label="tab-settings" origin="0, 28" size="960, 516" background-color="panel" background-color-draw-style="filled" transparent="false">
         <view class="CTextLabel" title="SETTINGS" origin="12, 4" size="200, 16" font="section-font" font-color="accent" transparent="true" text-alignment="left" mouse-enabled="false"/>
         <view class="CTextLabel" title="Zoom" origin="12, 29" size="92, 16" font="small-font" font-color="text" transparent="true" text-alignment="left" mouse-enabled="false"/>
-        <view class="CSegmentButton" uidesc-label="zoom-settings" session-tag="9300" origin="112, 25" size="196, 24" style="horizontal" selection-mode="Single" font="small-font" text-color="text" text-color-highlighted="bg" frame-color="track" frame-width="1" round-radius="0" gradient="segment-off" gradient-highlighted="segment-on" segment-names="100%,125%,150%,200%" tooltip="Window size: 100, 125, 150 or 200 %. Kept for the session, not saved with the project."/>
+        <view class="CSegmentButton" uidesc-label="zoom-settings" custom-view-name="ZoomSegments" origin="112, 25" size="196, 24" style="horizontal" selection-mode="Single" font="small-font" text-color="text" text-color-highlighted="bg" frame-color="track" frame-width="1" round-radius="0" gradient="segment-off" gradient-highlighted="segment-on" tooltip="Window size: 100 to 200 %. Remembered on this computer, not saved with the project."/>
         <view class="CTextLabel" title="No host run loop: the spectrum view stays empty" origin="12, 58" size="500, 16" font="small-font" font-color="text" transparent="true" text-alignment="left" mouse-enabled="false"/>
         <view class="CTextLabel" title="Updates" origin="12, 89" size="92, 16" font="small-font" font-color="text" transparent="true" text-alignment="left" mouse-enabled="false"/>
         <view class="CView" custom-view-name="CheckForUpdatesButton" origin="112, 86" size="130, 22" tooltip="Check online for a newer Profundum version now. The editor also checks once a day when it opens."/>

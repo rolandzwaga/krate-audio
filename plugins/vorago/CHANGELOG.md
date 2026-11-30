@@ -5,6 +5,12 @@ All notable changes to Vorago will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-29
+
+### Added
+
+- **Editor zoom** — A **Zoom** menu in the header, right after the preset button, sets the editor to 100, 125, 150, 175 or 200 %. Vorago remembers the size on this computer, so every new Vorago opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling. The Gain and Saturation sliders are a little narrower to make room.
+
 ## [1.0.7] - 2026-11-25
 
 ### Fixed

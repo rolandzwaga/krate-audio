@@ -110,9 +110,13 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
   - **Sync timer:** while an editor is open, a VSTGUI `CVSTGUITimer` with period `kEditorSyncIntervalMs = 100` refreshes
     the views; it skips a tick while a gesture is open and is stopped in `willClose` / `terminate`. It is separate from
     the processor's 50 ms SDK timer.
-  - **Zoom:** steps 100 / 125 / 150 / 200 % (`Controller::kZoomSteps`), chosen in the header and in the SETTINGS tab
-    (session tag 9300) or the host's zoom menu, applied with `VST3Editor::setZoomFactor`. Zoom, page, tab and highlight
-    are **session state**: never persisted, never a parameter.
+  - **Zoom** (`specs/ui-zoom/`, rulings R6-R9): the shared editor zoom, five steps 100-200 %, remembered per computer
+    (never a parameter, never in the state). Two shared, untagged `ZoomSegments` (header, ending at x 894, and SETTINGS)
+    and the SDK right-click "UI Zoom" menu: `Controller::configureEditorZoom` (called by `createView` and by the tests'
+    `HeadlessEditor`) enables the zoom and sets the allowed factors; `onZoomChanged` hands a menu pick to
+    `KrateVST3Editor::setZoomStep`. Tag 9300 is retired. Tests `Profundum_EditorZoom` (the shared probe),
+    `Profundum_UiZoom` (both controls and the menu command). Page, tab and highlight are **session state**: never
+    persisted, never a parameter.
   - `IMidiLearn` is **not** implemented; MIDI learn is the host's.
   - **Manual and site screenshots:** `node tools/gen-screenshots.js profundum` rebuilds `profundum_tests` and runs the
     hidden `[site]` case (`tests/unit/controller/editor_screenshot_test.cpp`, which holds the shot list), writing the

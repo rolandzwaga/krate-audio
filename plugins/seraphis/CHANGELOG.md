@@ -5,6 +5,17 @@ All notable changes to Seraphis will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-29
+
+### Added
+
+- **Editor zoom** — A **Zoom** menu in the header, right after the SERAPHIS title, sets the editor to 100, 125, 150, 175 or 200 %. Seraphis remembers the size on this computer, so every new Seraphis opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling. The header's Gain slider, Voices menu, Limit switch and freeze switches are a little narrower to make room.
+
+### Fixed
+
+- **In Edit mode a partial dragged up or down jumped back when released** — The new ratio reached the sound, but the constellation kept drawing the old one, so with no note held the partial snapped back to where it started. A later Alt drag (amplitude) then sent that old ratio along and undid the edit. The constellation now keeps the partial where you dropped it, and an Alt drag keeps its ratio. A drag also sends its values at a steady rate instead of on every mouse move. A partial still moves only between its two neighbours: partials keep their order.
+- **The Blend A→B and Tilt sliders did not show in the constellation without a note held** — Both changed the sound, but the silent Edit-mode constellation kept drawing the slot as it was. It now follows both sliders, and they too send their values at a steady rate.
+
 ## [1.0.9] - 2026-11-25
 
 ### Fixed

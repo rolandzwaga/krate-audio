@@ -19,7 +19,8 @@
 // Phase 12 T024: refreshSpreadModel, the SPREAD model of the controller (FR-080, SC-014; plan 4.6.8).
 // Phase 12 T025: wireAdsrDisplay / adsrToRegistered, the ADSRDisplay law adapter (FR-034, SC-024; plan 4.6.10).
 // Phase 12 T026: VST3EditorDelegate (custom views, "ProfundumPanel"), the editor sync timer, the gesture count, the
-// session zoom / page / tab and the panel refresh hooks (FR-013, FR-014, FR-035, FR-044, FR-090 - FR-092; plan 4.6.2,
+// session page / tab (the zoom is the shared editor zoom since specs/ui-zoom) and the panel refresh hooks (FR-013,
+// FR-014, FR-035, FR-044, FR-090 - FR-092; plan 4.6.2,
 // 4.6.4, 4.6.7, 4.6.9). D-11 / P-4: the shared view creators are registered by the ui/*.h includes below, so the test
 // binary, which never compiles entry.cpp, builds the same view tree as the plugin.
 // Phase 13 T013: the PresetManager state / load providers, loadPresetStream (kMsgLoadPresetState, then the mirror),
@@ -54,7 +55,9 @@
 #include "ui/preset_browser_view.h"  // plugins/shared/src/ui (Phase 13 FR-030)
 #include "ui/spread_curve_view.h"
 #include "ui/update_banner_view.h"  // plugins/shared/src/ui: VersionLabel, UpdateBannerView, CheckForUpdatesButton
+#include "ui/editor_zoom.h"
 #include "ui/krate_vst3_editor.h"
+#include "ui/zoom_control_view.h"  // plugins/shared/src/ui: the "ZoomSegments" controls (specs/ui-zoom)
 #include "version.h"
 
 #include "pluginterfaces/vst/ivstattributes.h"
@@ -941,9 +944,19 @@ tresult PLUGIN_API Controller::getMidiControllerAssignment(int32 busIndex, int16
 
 IPlugView* PLUGIN_API Controller::createView(FIDString name) {
     if (FIDStringsEqual(name, Vst::ViewType::kEditor)) {
-        return new Krate::Plugins::KrateVST3Editor(this, "editor", "editor.uidesc");
+        auto* editor = new Krate::Plugins::KrateVST3Editor(this, "editor", "editor.uidesc");
+        configureEditorZoom(*editor);
+        return editor;
     }
     return nullptr;
+}
+
+void Controller::configureEditorZoom(Krate::Plugins::KrateVST3Editor& editor) {
+    editor.enableZoom(makeProfundumUpdateConfig().pluginName);
+    // R8: Profundum keeps the SDK right-click "UI Zoom" menu (no other right-click gesture of its own), with the
+    // shared steps; onZoomChanged hands a pick there to the shared step.
+    editor.setAllowedZoomFactors(
+        std::vector<double>(Krate::Plugins::kEditorZoomSteps.begin(), Krate::Plugins::kEditorZoomSteps.end()));
 }
 
 // ==============================================================================
@@ -980,7 +993,7 @@ tresult Controller::endEdit(ParamID tag) {
 // built from the attributes (Vorago controller.cpp:352-357).
 VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name, const VSTGUI::UIAttributes& attributes,
                                             const VSTGUI::IUIDescription* /*description*/,
-                                            VSTGUI::VST3Editor* /*editor*/) {
+                                            VSTGUI::VST3Editor* editor) {
     if (name == nullptr) {
         return nullptr;
     }
@@ -1018,6 +1031,10 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name, const VS
                                                               updateBannerView_)) {
         return shared;
     }
+    // The two editor zoom controls (header and SETTINGS; specs/ui-zoom R6-R9).
+    if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor)) {
+        return zoom;
+    }
     return nullptr;
 }
 
@@ -1037,15 +1054,11 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     // header button opens it; its own save dialog is the save path.
     VSTGUI::CFrame* frame = (editor != nullptr) ? editor->getFrame() : nullptr;
     if (frame != nullptr && presetManager_ != nullptr && presetBrowserView_ == nullptr) {
-        presetBrowserView_ =
-            new Krate::Plugins::PresetBrowserView(frame->getViewSize(), presetManager_.get(), presetTabLabels_);
+        presetBrowserView_ = new Krate::Plugins::PresetBrowserView(Krate::Plugins::frameDesignRect(*frame),
+                                                                   presetManager_.get(), presetTabLabels_);
         frame->addView(presetBrowserView_);
     }
-    if (editor != nullptr) {
-        // Plan 4.6.2 step 2: the session zoom survives a reopen.
-        editor->setAllowedZoomFactors(std::vector<double>(kZoomSteps.begin(), kZoomSteps.end()));
-        editor->setZoomFactor(kZoomSteps[static_cast<std::size_t>(zoomIndex_)]);
-    }
+    // The zoom is the shared editor zoom (createView, configureEditorZoom): the editor opened at the remembered step.
     // Plan 4.6.7 (D-10): the editor-side sync timer, open editor only (FR-090).
     stopEditorSyncTimer();
     editorSyncTimer_ = VSTGUI::owned(new VSTGUI::CVSTGUITimer(
@@ -1090,17 +1103,12 @@ void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
     activeEditor_ = nullptr;
 }
 
-// The editor's own zoom menu offers the allowed factors (vst3editor.cpp:867-883); a pick there becomes the session
-// step, and the zoom controls follow it.
-void Controller::onZoomChanged(VSTGUI::VST3Editor* /*editor*/, double newZoom) {
-    for (std::size_t i = 0; i < kZoomSteps.size(); ++i) {
-        if (kZoomSteps[i] == newZoom) {
-            zoomIndex_ = static_cast<int>(i);
-            if (panel_ != nullptr) {
-                panel_->showSessionState();
-            }
-            return;
-        }
+// R8 (specs/ui-zoom/plan.md section 7.9): the editor's own zoom menu offers the shared steps (vst3editor.cpp:867-883);
+// a pick there becomes the shared step, which is remembered and shown by both zoom controls. setZoomStep's own
+// setZoomFactor comes back here, and its re-entrancy guard ends it.
+void Controller::onZoomChanged(VSTGUI::VST3Editor* editor, double newZoom) {
+    if (auto* krateEditor = dynamic_cast<Krate::Plugins::KrateVST3Editor*>(editor)) {
+        krateEditor->setZoomStep(Krate::Plugins::nearestEditorZoomStep(newZoom));
     }
 }
 
@@ -1110,14 +1118,6 @@ void Controller::setActivePage(int page) noexcept {
 
 void Controller::setActiveTab(int tab) noexcept {
     activeTab_ = std::clamp(tab, 0, kNumTabs - 1);
-}
-
-// Plan 4.6.9: session state only; no parameter, no state, no message.
-void Controller::setZoomStep(int step) {
-    zoomIndex_ = std::clamp(step, 0, static_cast<int>(kZoomSteps.size()) - 1);
-    if (activeEditor_ != nullptr) {
-        activeEditor_->setZoomFactor(kZoomSteps[static_cast<std::size_t>(zoomIndex_)]);
-    }
 }
 
 // Phase 13 FR-030 / FR-059: the header button's action.

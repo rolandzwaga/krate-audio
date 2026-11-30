@@ -186,10 +186,6 @@ void ProfundumPanelSubController::collectSessionControl(VSTGUI::CControl* contro
             compareSegments_.push_back(control);
             showIndex(control, segmentOfCompareMode(owner_->compareMode()));
             break;
-        case kZoomTag:
-            zoomControls_.push_back(control);
-            showIndex(control, owner_->zoomStep());
-            break;
         case kNameATag:
         case kNameBTag:
             nameEdits_[tag == kNameATag ? 0u : 1u] = dynamic_cast<VSTGUI::CTextEdit*>(control);
@@ -328,10 +324,6 @@ void ProfundumPanelSubController::valueChanged(VSTGUI::CControl* control) {
                 const Endpoint e = tag == kNameATag ? Endpoint::A : Endpoint::B;
                 owner_->setEndpointName(e, edit->getText().getString());  // refreshes the captions and names
             }
-            break;
-        case kZoomTag:
-            owner_->setZoomStep(selectedIndexOf(control));
-            showSessionState();  // both zoom controls (header and SETTINGS) show the one session step
             break;
         case kPresetBrowserTag:  // Phase 13 FR-030 / FR-059 (Vorago :145-148): one valueChanged per press
             owner_->openPresetBrowser();
@@ -543,9 +535,6 @@ void ProfundumPanelSubController::showSessionState() {
     }
     for (VSTGUI::CControl* control : tabStrips_) {
         showIndex(control, owner_->activeTab());
-    }
-    for (VSTGUI::CControl* control : zoomControls_) {
-        showIndex(control, owner_->zoomStep());
     }
 }
 

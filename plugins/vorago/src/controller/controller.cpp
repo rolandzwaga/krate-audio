@@ -64,6 +64,8 @@
 // is superseded; the controller now owns an UpdateChecker like Iterum.
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
+#include "ui/editor_zoom.h"
+#include "ui/zoom_control_view.h"
 #include "update/vorago_update_config.h"
 
 namespace Vorago {
@@ -274,7 +276,10 @@ IPlugView* PLUGIN_API Controller::createView(FIDString name) {
     // Model plugins/seraphis/src/controller/controller.cpp:434-436. The custom
     // views and the sub-controller come from the VST3EditorDelegate hooks below.
     if (FIDStringsEqual(name, Vst::ViewType::kEditor)) {
-        return new Krate::Plugins::KrateVST3Editor(this, "editor", "editor.uidesc");
+        auto* editor = new Krate::Plugins::KrateVST3Editor(this, "editor", "editor.uidesc");
+        // Editor zoom, remembered per computer beside the update checker's state (specs/ui-zoom/plan.md 7.3).
+        editor->enableZoom(makeVoragoUpdateConfig().pluginName);
+        return editor;
     }
     return nullptr;
 }
@@ -346,7 +351,7 @@ tresult PLUGIN_API Controller::notify(IMessage* message) {
 VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name,
                                             const VSTGUI::UIAttributes& attributes,
                                             const VSTGUI::IUIDescription* /*description*/,
-                                            VSTGUI::VST3Editor* /*editor*/) {
+                                            VSTGUI::VST3Editor* editor) {
     if (name == nullptr) {
         return nullptr;
     }
@@ -368,6 +373,10 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name,
     if (auto* shared = Krate::Plugins::createSharedEditorView(name, attributes, updateChecker_.get(),
                                                               VERSION_STR, updateBannerView_)) {
         return shared;
+    }
+    // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h).
+    if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor)) {
+        return zoom;
     }
     if (std::strcmp(name, "PresetBrowserButton") == 0) {
         // Plan D-1: the shared outline button; VoragoPanelSubController gives it
@@ -395,7 +404,7 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     VSTGUI::CFrame* frame = (editor != nullptr) ? editor->getFrame() : nullptr;
     if (frame != nullptr && presetManager_ != nullptr && presetBrowserView_ == nullptr) {
         presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-            frame->getViewSize(), presetManager_.get(), makeVoragoPresetTabLabels());
+            Krate::Plugins::frameDesignRect(*frame), presetManager_.get(), makeVoragoPresetTabLabels());
         frame->addView(presetBrowserView_);
     }
 

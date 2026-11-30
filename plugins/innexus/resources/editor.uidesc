@@ -192,71 +192,35 @@
     <!-- HEADER SECTION (Y 0-50) - FR-002, FR-003, FR-005, FR-006       -->
     <!-- FR-007, FR-008                                                  -->
     <!-- ============================================================== -->
-    <view class="CViewContainer" origin="0, 0" size="800, 50"
-          background-color="bg-panel">
+    <view class="CViewContainer" origin="0, 0" size="800, 50" background-color="bg-panel">
 
       <!-- Plugin title -->
-      <view class="CTextLabel" origin="10, 8" size="200, 16"
-            text-alignment="left" font="title-font"
-            font-color="text-primary" back-color="~ TransparentCColor"
-            title="INNEXUS"/>
-      <view class="CTextLabel" origin="10, 26" size="200, 12"
-            text-alignment="left" font="value-font"
-            font-color="text-secondary" back-color="~ TransparentCColor"
-            title="Harmonic Resynthesis"/>
+      <view class="CTextLabel" origin="10, 8" size="170, 16" text-alignment="left" font="title-font" font-color="text-primary" back-color="~ TransparentCColor" title="INNEXUS"/>
+      <view class="CTextLabel" origin="10, 26" size="170, 12" text-alignment="left" font="value-font" font-color="text-secondary" back-color="~ TransparentCColor" title="Harmonic Resynthesis"/>
+
+      <!-- Editor zoom (specs/ui-zoom): after the title, before Source -->
+      <view class="CTextLabel" origin="186, 2" size="56, 10" text-alignment="center" font="value-font" font-color="text-secondary" back-color="~ TransparentCColor" title="Zoom"/>
+      <view custom-view-name="ZoomMenu" class="COptionMenu" origin="186, 14" size="56, 20" font="value-font" font-color="text-primary" back-color="bg-panel" frame-color="text-dim" tooltip="Editor zoom: 100 to 200 %. Remembered on this computer, not saved with the project."/>
 
       <!-- FR-006: Master Gain -->
-      <view class="ArcKnob" origin="700, 4" size="42, 42"
-            control-tag="MasterGain" default-value="0.8"
-            arc-color="accent"/>
-      <view class="CTextLabel" origin="698, 38" size="46, 10"
-            text-alignment="center" font="value-font"
-            font-color="text-secondary" back-color="~ TransparentCColor"
-            title="Gain"/>
-      <view class="CParamDisplay" origin="742, 14" size="50, 14"
-            control-tag="MasterGain" font="value-font"
-            font-color="text-primary" back-color="~ TransparentCColor"
-            text-alignment="left"/>
+      <view class="ArcKnob" origin="700, 4" size="42, 42" control-tag="MasterGain" default-value="0.8" arc-color="accent"/>
+      <view class="CTextLabel" origin="698, 38" size="46, 10" text-alignment="center" font="value-font" font-color="text-secondary" back-color="~ TransparentCColor" title="Gain"/>
+      <view class="CParamDisplay" origin="742, 14" size="50, 14" control-tag="MasterGain" font="value-font" font-color="text-primary" back-color="~ TransparentCColor" text-alignment="left"/>
 
       <!-- FR-007: Input Source selector (2 segments) -->
-      <view class="CTextLabel" origin="250, 2" size="130, 10"
-            text-alignment="center" font="value-font"
-            font-color="text-secondary" back-color="~ TransparentCColor"
-            title="Source"/>
-      <view class="CSegmentButton" origin="250, 12" size="130, 24"
-            control-tag="InputSource" default-value="0"
-            font="label-font" text-color="text-secondary"
-            text-color-highlighted="text-primary"
-            frame-color="text-dim" gradient="segment-bg"
-            gradient-highlighted="segment-bg-selected"
-            segment-names="Sample,Sidechain"
-            style="horizontal" round-radius="3"/>
+      <view class="CTextLabel" origin="250, 2" size="130, 10" text-alignment="center" font="value-font" font-color="text-secondary" back-color="~ TransparentCColor" title="Source"/>
+      <view class="CSegmentButton" origin="250, 12" size="130, 24" control-tag="InputSource" default-value="0" font="label-font" text-color="text-secondary" text-color-highlighted="text-primary" frame-color="text-dim" gradient="segment-bg" gradient-highlighted="segment-bg-selected" segment-names="Sample,Sidechain" style="horizontal" round-radius="3"/>
 
       <!-- Sample Load panel (visible only in Sample source mode) -->
-      <view class="CViewContainer" custom-view-name="SampleLoadContainer"
-            origin="390, 0" size="140, 50" transparent="true">
+      <view class="CViewContainer" custom-view-name="SampleLoadContainer" origin="390, 0" size="140, 50" transparent="true">
         <view custom-view-name="SampleLoadButton" origin="0, 4" size="50, 20"/>
-        <view class="CTextLabel" custom-view-name="SampleFilenameLabel"
-              origin="0, 28" size="140, 14"
-              text-alignment="left" font="value-font"
-              font-color="text-secondary" back-color="~ TransparentCColor"
-              text-truncation="head" title=""/>
+        <view class="CTextLabel" custom-view-name="SampleFilenameLabel" origin="0, 28" size="140, 14" text-alignment="left" font="value-font" font-color="text-secondary" back-color="~ TransparentCColor" text-truncation="head" title=""/>
       </view>
 
       <!-- FR-008: Latency Mode selector (sidechain only) -->
       <view class="CViewContainer" origin="540, 0" size="150, 40" transparent="true">
-        <view class="CTextLabel" origin="0, 2" size="150, 10"
-              text-alignment="center" font="value-font"
-              font-color="text-secondary" back-color="~ TransparentCColor"
-              title="Latency"/>
-        <view class="CSegmentButton" origin="0, 12" size="150, 24"
-              control-tag="LatencyMode" default-value="0"
-              font="label-font" text-color="text-secondary"
-              text-color-highlighted="text-primary"
-              frame-color="text-dim" gradient="segment-bg"
-              gradient-highlighted="segment-bg-selected"
-              segment-names="Low Latency,High Precision"
-              style="horizontal" round-radius="3"/>
+        <view class="CTextLabel" origin="0, 2" size="150, 10" text-alignment="center" font="value-font" font-color="text-secondary" back-color="~ TransparentCColor" title="Latency"/>
+        <view class="CSegmentButton" origin="0, 12" size="150, 24" control-tag="LatencyMode" default-value="0" font="label-font" text-color="text-secondary" text-color-highlighted="text-primary" frame-color="text-dim" gradient="segment-bg" gradient-highlighted="segment-bg-selected" segment-names="Low Latency,High Precision" style="horizontal" round-radius="3"/>
       </view>
     </view>
 

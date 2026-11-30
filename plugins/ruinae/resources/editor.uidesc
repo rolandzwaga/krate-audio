@@ -4339,6 +4339,9 @@
             <!-- Save button (Spec 083) -->
             <view custom-view-name="SavePresetButton" origin="550, 8" size="60, 25"/>
 
+            <!-- Editor zoom (specs/ui-zoom): right of Save, styled like the tab selector -->
+            <view custom-view-name="ZoomSegments" class="CSegmentButton" origin="630, 8" size="230, 25" font="~ NormalFont" text-color="text-secondary" text-color-highlighted="text-light" frame-color="frame-dropdown" gradient="Default TextButton Gradient" gradient-highlighted="Default TextButton Gradient Highlighted" round-radius="4" transparent="true" tooltip="Editor zoom: 100 to 200 %. Remembered on this computer, not saved with the project."/>
+
             <!-- Gear icon (toggles settings drawer) -->
             <view class="ToggleButton" origin="1308, 11" size="18, 18"
                   control-tag="ActionSettingsToggle"

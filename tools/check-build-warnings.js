@@ -29,12 +29,12 @@ const path = require('path');
 
 const PATTERNS = [
   // MSVC compile / MSBuild: path(line[,col]): warning CODE: message [project]
-  { re: /^\s*(.+?)\((\d+)(?:,(\d+))?\)\s*:\s*warning\s+([A-Z]+\d+)\s*:\s*(.*?)(?:\s+\[[^\]]+\])?\s*$/, file: 1, line: 2, code: 4, msg: 5 },
+  { re: /^\s*(.+?)\((\d+)(?:,(\d+))?\)\s*:\s*warning\s+([A-Z]+\d+)\s*:\s*(.*?)(?:\s+\[([^\]]+)\])?\s*$/, file: 1, line: 2, code: 4, msg: 5, project: 6 },
   // MSVC link: <tool or object> : warning LNKnnnn: message [project]
-  { re: /^\s*(.+?)\s+:\s+warning\s+(LNK\d+|MSB\d+)\s*:\s*(.*?)(?:\s+\[[^\]]+\])?\s*$/, file: 1, code: 2, msg: 3 },
+  { re: /^\s*(.+?)\s+:\s+warning\s+(LNK\d+|MSB\d+)\s*:\s*(.*?)(?:\s+\[([^\]]+)\])?\s*$/, file: 1, code: 2, msg: 3, project: 4 },
   // MSVC command line: cl : Command line warning D9025 : overriding '/Zi' with '/Z7' [project]. No source location; a
   // compiler launcher's /Z7 produced five of these in the 2026-11-29 Windows cache probe and nothing flagged them.
-  { re: /^\s*\S+\s*:\s*command line warning\s+(D\d+)\s*:\s*(.*?)(?:\s+\[[^\]]+\])?\s*$/i, code: 1, msg: 2 },
+  { re: /^\s*\S+\s*:\s*command line warning\s+(D\d+)\s*:\s*(.*?)(?:\s+\[([^\]]+)\])?\s*$/i, code: 1, msg: 2, project: 3 },
   // GCC / Clang: path:line:col: warning: message [-Wflag]
   { re: /^(.+?):(\d+):(?:(\d+):)?\s+warning:\s+(.*?)(?:\s+\[(-W[^\]]+)\])?\s*$/, file: 1, line: 2, msg: 4, code: 5 },
   // Tools without a source location (cc1, cc1plus, ld, libtool, ...) and Xcode: `[tool: ]warning: message`. Xcode
@@ -43,7 +43,9 @@ const PATTERNS = [
   { re: /^\s*(?:[\w./+-]+:\s*)*warning:\s+(.*?)\s*$/, msg: 1 },
 ];
 
-function parse(text) {
+/** The distinct warnings in text. perProject: a warning in two MSBuild projects counts once per project (the
+ *  warning ledger of tools/pre-pr-check.js needs the project; CI's count does not). */
+function parse(text, perProject = false) {
   const found = new Map();
   text.split(/\r?\n/).forEach((raw, i) => {
     const line = raw.replace(/\x1b\[[0-9;]*[mK]/g, '');
@@ -55,9 +57,10 @@ function parse(text) {
         line: p.line ? Number(m[p.line]) : 0,
         code: (p.code && m[p.code]) || '',
         msg: m[p.msg].trim(),
+        project: (p.project && m[p.project]) || '',
         logLine: i + 1,
       };
-      const key = `${w.file.replace(/\\/g, '/').toLowerCase()}|${w.line}|${w.code}|${w.msg}`;
+      const key = `${w.file.replace(/\\/g, '/').toLowerCase()}|${w.line}|${w.code}|${w.msg}${perProject ? `|${w.project}` : ''}`;
       if (!found.has(key)) found.set(key, w);
       break;
     }
@@ -137,9 +140,13 @@ function main() {
   return 0;
 }
 
-try {
-  process.exitCode = main();
-} catch (err) {
-  console.error(`check-build-warnings: internal error: ${err.stack || err}`);
-  process.exitCode = 2;
+module.exports = { parse };
+
+if (require.main === module) {
+  try {
+    process.exitCode = main();
+  } catch (err) {
+    console.error(`check-build-warnings: internal error: ${err.stack || err}`);
+    process.exitCode = 2;
+  }
 }

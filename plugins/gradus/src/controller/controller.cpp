@@ -18,6 +18,8 @@
 #include "ui/save_preset_dialog_view.h"
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
+#include "ui/editor_zoom.h"
+#include "ui/zoom_control_view.h"
 #include "../ui/ring_display.h"
 #include "../ui/detail_strip.h"
 #include "../ui/speed_curve_editor.h"
@@ -258,6 +260,8 @@ IPlugView* PLUGIN_API Controller::createView(FIDString name)
     if (FIDStringsEqual(name, ViewType::kEditor))
     {
         auto* view = new Krate::Plugins::KrateVST3Editor(this, "editor", "editor.uidesc");
+        // Editor zoom, remembered per computer beside the update checker's state (specs/ui-zoom/plan.md 7.1).
+        view->enableZoom(makeGradusUpdateConfig().pluginName);
         return view;
     }
     return nullptr;
@@ -267,7 +271,7 @@ VSTGUI::CView* Controller::createCustomView(
     VSTGUI::UTF8StringPtr name,
     const VSTGUI::UIAttributes& attributes,
     [[maybe_unused]] const VSTGUI::IUIDescription* description,
-    [[maybe_unused]] VSTGUI::VST3Editor* editor)
+    VSTGUI::VST3Editor* editor)
 {
     std::string viewName(name ? name : "");
     VSTGUI::CPoint origin(0, 0);
@@ -286,6 +290,10 @@ VSTGUI::CView* Controller::createCustomView(
     if (auto* shared = Krate::Plugins::createSharedEditorView(
             name, attributes, updateChecker_.get(), VERSION_STR, updateBannerView_))
         return shared;
+
+    // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h).
+    if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor))
+        return zoom;
 
     if (viewName == "RingDisplay") {
         auto* display = new RingDisplay(viewRect);
@@ -326,7 +334,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
 
     // Create preset browser and save dialog overlay views
     if (auto* frame = editor->getFrame()) {
-        auto frameSize = frame->getViewSize();
+        // The editor area in unzoomed coordinates: frame->getViewSize() is the zoomed window.
+        auto frameSize = Krate::Plugins::frameDesignRect(*frame);
 
         if (presetManager_) {
             if (!presetBrowserView_) {

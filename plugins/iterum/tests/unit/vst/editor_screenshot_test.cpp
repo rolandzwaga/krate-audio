@@ -269,3 +269,37 @@ TEST_CASE("Iterum_SiteScreenshots", "[.][screenshots][site]") {
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
     std::cout << "site and manual shots written to " << dir.string() << '\n';
 }
+
+// Review images of the whole editor at 125 / 150 / 175 / 200 % (specs/ui-zoom/plan.md step P.6): a context scaled by
+// the step draws what the frame zoom draws. Hidden; written to <temp>/iterum-zoom-shots (ITERUM_ZOOM_SHOTS_DIR), never
+// committed, nothing asserted on pixels.
+TEST_CASE("Iterum_ZoomShots", "[.][zoom-shots]") {
+    namespace Shots = ::Krate::TestSupport::Screenshots;
+    REQUIRE(Shots::initPlatformForShots());
+    const std::filesystem::path dir = Shots::shotsDir("ITERUM_ZOOM_SHOTS_DIR", "iterum-zoom-shots");
+
+    auto controller = Steinberg::owned(new Iterum::Controller());
+    REQUIRE(controller->initialize(nullptr) == Steinberg::kResultOk);
+    {
+        Krate::TestSupport::ensureVstguiInitialized();
+        const std::string uidescPath = std::string(ITERUM_RESOURCES_DIR) + "/editor.uidesc";
+        auto* editor = new VSTGUI::VST3Editor(controller.get(), "Editor", uidescPath.c_str());
+        Steinberg::IPlugView* view = editor;
+        REQUIRE(view->attached(nullptr, Krate::TestSupport::nativePlatformType()) == Steinberg::kResultTrue);
+        VSTGUI::CFrame* frame = editor->getFrame();
+        REQUIRE(frame != nullptr);
+        VSTGUI::CViewContainer* root = frame->getView(0) != nullptr ? frame->getView(0)->asViewContainer() : nullptr;
+        REQUIRE(root != nullptr);
+        if (!root->isAttached()) {
+            root->attached(frame);
+        }
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+
+        CHECK(Shots::writeZoomShots(root, dir) == 4);
+
+        view->removed();
+        view->release();
+    }
+    REQUIRE(controller->terminate() == Steinberg::kResultOk);
+    std::cout << "zoom shots written to " << dir.string() << '\n';
+}

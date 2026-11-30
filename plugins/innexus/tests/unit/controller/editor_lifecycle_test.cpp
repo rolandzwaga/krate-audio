@@ -7,6 +7,7 @@
 // AddressSanitizer or valgrind to catch UAF regressions as hard failures.
 
 #include <editor_lifecycle_harness.h>
+#include <editor_zoom_probe.h>
 #include <shared_editor_views_probe.h>
 #include <terminate_with_editor_open_probe.h>
 
@@ -42,6 +43,20 @@ TEST_CASE("Innexus editor open/close cycle is UAF- and leak-free",
         controller, "Editor",
         std::string(INNEXUS_RESOURCES_DIR) + "/editor.uidesc",
         /*cycles=*/3);
+
+    controller.terminate();
+}
+
+// Editor zoom (specs/ui-zoom/plan.md section 7.2): one "Zoom" dropdown in the header, after the title, drives the
+// five steps; it is reachable at 200 %, remembered per computer, and never a parameter.
+// tools/lint-plugin-editor-baseline.js requires this case once Innexus is in ZOOM_PLUGINS.
+TEST_CASE("Innexus_EditorZoom", "[innexus][controller][ui][zoom]")
+{
+    ::Innexus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::exerciseEditorZoom(controller, std::string(INNEXUS_RESOURCES_DIR) + "/editor.uidesc",
+                                           {.pluginName = "Innexus", .templateName = "Editor", .controls = 1});
 
     controller.terminate();
 }

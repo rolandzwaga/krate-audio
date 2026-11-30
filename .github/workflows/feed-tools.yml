@@ -96,6 +96,7 @@ jobs:
       - run: npm ci --prefix tools/feed-contract
 
       # A cold cargo install compiles rsign2 and its deps on every leg; the key pins the exact version.
+      # cache-budget: two rsign2 binaries, a few MB.
       - name: Cache rsign2
         id: rsign-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

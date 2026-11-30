@@ -5,6 +5,18 @@ All notable changes to Gradus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.0] - 2026-11-29
+
+### Added
+
+- **Editor zoom** — A **Zoom** menu, the first control of the top row, sets the editor to 100, 125, 150, 175 or 200 %. Gradus remembers the size on this computer, so every new Gradus opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling.
+
+### Fixed
+
+- **The audition captions were drawn over their controls** — In the footer, "Vol", "Wave" and "Decay" sat on top of the volume knob, the waveform menu and the decay knob, so the knob arcs cut through the text. Each caption now sits to the left of its control, and the knobs and menu keep their size.
+- **The sequencer lane dropdowns had no effect on Linux** *(shared editor)* — Probability, Steps, Speed, Chord and Inversion opened, but a pick was lost and the old value stayed, as did a Copy / Paste pick in a lane's right-click menu. On Linux the menu returns before you pick, and the lanes read the value too early. They now take the pick when the menu reports it, on every system.
+- **The Speed dropdown showed 1.25x as "1.2x" and 1.75x as "1.8x"** *(shared editor)* — The values were right; only their labels were rounded. The dropdown and the lane header now show 1.25x and 1.75x, and the header readout is wide enough that its arrow no longer covers the "x".
+
 ## [1.10.9] - 2026-11-25
 
 ### Fixed

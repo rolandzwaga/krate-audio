@@ -515,7 +515,10 @@
   </gradients>
   <template name="editor" class="CViewContainer" size="1000, 830" background-color="background-primary" minSize="834, 500" maxSize="1400, 870">
     <view class="CViewContainer" origin="0, 0" size="1000, 50" background-color="background-secondary">
-      <view class="CTextLabel" origin="20, 10" size="200, 30" title="Disrumpo" font="title-font" font-color="text-primary" text-alignment="left"/>
+      <view class="CTextLabel" origin="20, 10" size="110, 30" title="Disrumpo" font="title-font" font-color="text-primary" text-alignment="left"/>
+      <!-- Editor zoom (specs/ui-zoom): after the title, styled like Bands / OS Max -->
+      <view class="CTextLabel" origin="130, 5" size="60, 15" title="Zoom" font="small-font" font-color="text-secondary" text-alignment="center" mouse-enabled="false"/>
+      <view custom-view-name="ZoomMenu" class="COptionMenu" origin="130, 23" size="60, 20" font="value-font" font-color="text-primary" back-color="panel" frame-color="border" tooltip="Editor zoom: 100 to 200 %. Remembered on this computer, not saved with the project."/>
       <view custom-view-name="PresetBrowserButton" origin="250, 12" size="80, 25"/>
       <view custom-view-name="SavePresetButton" origin="340, 12" size="60, 25"/>
       <view custom-view-name="CheckForUpdatesButton" origin="420, 14" size="130, 22"/>

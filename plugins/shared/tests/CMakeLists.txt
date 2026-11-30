@@ -30,6 +30,7 @@ add_executable(shared_tests
     test_sustain_latch.cpp
     test_version_compare.cpp
     test_update_checker.cpp
+    test_editor_zoom.cpp             # specs/ui-zoom Phase 0: steps, store, KrateVST3Editor zoom, controls, probe
     test_shared_display_bridge.cpp
 
     # Seraphis Phase 12 (T013 / FR-028a). This TU is the SINGLE owner of the

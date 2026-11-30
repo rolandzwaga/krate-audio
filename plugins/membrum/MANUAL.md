@@ -120,6 +120,8 @@ The window is divided into three columns, each scrollable on small displays:
 
 The top-right of the selected-pad column carries an **Acoustic / Extended** toggle that filters the displayed parameter set. The toggle is *session-scoped* — it does not persist with plugin state and does not affect DSP or automation. All parameters remain reachable via host automation regardless of which mode is active.
 
+Left of that toggle, the **100% | 125% | 150% | 175% | 200%** buttons set the editor zoom. Membrum remembers the size on this computer, so every new Membrum opens at it; it is not saved with the project or kits. On high-resolution displays it scales on top of the system's own display scaling. At 200 % the editor is 2560 × 1600 pixels, larger than most screens; the zoom buttons stay within the first 900 × 450 pixels, so you can always get back to a smaller size.
+
 ---
 
 ## Pad Grid

@@ -8,9 +8,23 @@
 // every other platform and in every host that provides its run loop through setHostContext.
 // On Linux it also finishes cairo's state for VSTGUI's X connection when the last editor closes (x11_frame_lifecycle.h);
 // without it, reopening the editor crashed or drew it black or without text (GitHub #313, upstream VSTGUI #376/#377).
+//
+// Editor zoom (specs/ui-zoom/plan.md section 3.3): a plugin calls enableZoom(pluginName) right after constructing the
+// editor in createView. The remembered step (editor_zoom.h) is applied before the frame exists, so the editor opens at
+// that size in one step. The zoom controls (zoom_control_view.h) call setZoomStep. The editor never sets VST3Editor's
+// allowed zoom factors: those add a "UI Zoom" submenu to every right-click (vst3editor.cpp:864-888), and several
+// plugins use right-click for their own gestures.
 // ==============================================================================
 
+#include "ui/editor_zoom.h"
+
 #include "vstgui/plugin-bindings/vst3editor.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
 
 #if SMTG_OS_LINUX
 #include "ui/host_run_loop_bridge.h"
@@ -25,7 +39,75 @@ class KrateVST3Editor : public VSTGUI::VST3Editor {
 public:
     using VSTGUI::VST3Editor::VST3Editor;
 
+    /// Turns zoom on for this editor and applies the step remembered for `pluginName`. Call once, before the host
+    /// opens the editor (in createView, right after construction).
+    void enableZoom(std::string pluginName) {
+        zoomPluginName_ = std::move(pluginName);
+        zoomEnabled_ = true;
+        zoomStep_ = loadEditorZoomStep(zoomPluginName_);
+        setZoomFactor(kEditorZoomSteps[static_cast<std::size_t>(zoomStep_)]);
+    }
+
+    [[nodiscard]] bool zoomEnabled() const noexcept { return zoomEnabled_; }
+
+    /// The current step, an index into kEditorZoomSteps; 0 when zoom is not enabled.
+    [[nodiscard]] int zoomStep() const noexcept { return zoomStep_; }
+
+    /// True when VST3Editor would add its "UI Zoom" submenu to a right-click. Only Profundum turns it on (R8).
+    [[nodiscard]] bool offersContextZoomMenu() const noexcept { return !allowedZoomFactors.empty(); }
+
+    /// Applies `step` (clamped), checks that the frame took it, stores it and refreshes every zoom control. When the
+    /// host refuses the resize, the previous step stays: nothing is stored and the controls show the previous step.
+    /// Also stores and refreshes when the editor is already at that factor, which is the case when the zoom was set
+    /// outside the shared code (Profundum's right-click menu, whose onZoomChanged calls this).
+    void setZoomStep(int step) {
+        if (!zoomEnabled_ || inSetZoomStep_)
+            return;
+        inSetZoomStep_ = true;
+        step = std::clamp(step, 0, kEditorZoomStepCount - 1);
+        const double factor = kEditorZoomSteps[static_cast<std::size_t>(step)];
+        setZoomFactor(factor);
+        if (getFrame() != nullptr && !frameShowsFactor(factor)) {
+            // CFrame::setZoom restored its own transform, but VST3Editor already holds the new factor
+            // (vst3editor.cpp:605); put the previous one back so the two agree.
+            setZoomFactor(kEditorZoomSteps[static_cast<std::size_t>(zoomStep_)]);
+        } else {
+            zoomStep_ = step;
+            saveEditorZoomStep(zoomPluginName_, zoomStep_);
+        }
+        inSetZoomStep_ = false;
+        refreshZoomControls();
+    }
+
+    void registerZoomControl(IEditorZoomControl* control) {
+        if (control != nullptr && std::find(zoomControls_.begin(), zoomControls_.end(), control) == zoomControls_.end())
+            zoomControls_.push_back(control);
+    }
+
+    void unregisterZoomControl(IEditorZoomControl* control) {
+        zoomControls_.erase(std::remove(zoomControls_.begin(), zoomControls_.end(), control), zoomControls_.end());
+    }
+
+private:
+    [[nodiscard]] bool frameShowsFactor(double factor) const {
+        const double expected = factor * getContentScaleFactor();
+        return std::abs(getFrame()->getTransform().m11 - expected) < 1e-9;
+    }
+
+    void refreshZoomControls() {
+        const auto controls = zoomControls_;  // a refresh may not change the list, but never iterate a live one
+        for (IEditorZoomControl* control : controls)
+            control->refreshZoomDisplay();
+    }
+
+    std::string zoomPluginName_;
+    std::vector<IEditorZoomControl*> zoomControls_;  // non-owning; each control unregisters in removed()
+    int zoomStep_ = 0;
+    bool zoomEnabled_ = false;
+    bool inSetZoomStep_ = false;
+
 #if SMTG_OS_LINUX
+public:
     ~KrateVST3Editor() override { detachHostRunLoop(); }
 
 protected: // as in VSTGUIEditor; hosts call these through IPlugView

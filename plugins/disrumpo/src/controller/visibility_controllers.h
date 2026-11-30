@@ -21,6 +21,7 @@
 
 #include "controller/keyboard_shortcut_handler.h"
 #include "controller/views/spectrum_display.h"
+#include "ui/editor_zoom.h"
 
 #include <array>
 #include <atomic>
@@ -323,8 +324,8 @@ public:
             auto* frame = editor->getFrame();
             if (!frame) return;
 
-            auto currentRect = frame->getViewSize();
-            auto currentWidth = currentRect.getWidth();
+            // In design coordinates: the frame's own size is the zoomed window.
+            auto currentWidth = Krate::Plugins::frameDesignRect(*frame).getWidth();
             VSTGUI::CCoord newHeight = shouldShow
                 ? kBaseHeight + kModPanelHeight
                 : kBaseHeight;
@@ -335,7 +336,8 @@ public:
                 VSTGUI::CPoint(834, minH),
                 VSTGUI::CPoint(1400, maxH));
 
-            editor->requestResize(VSTGUI::CPoint(currentWidth, newHeight));
+            // requestResize takes window pixels: the design size times the zoom.
+            editor->requestResize(Krate::Plugins::frameWindowSize(*frame, VSTGUI::CPoint(currentWidth, newHeight)));
         }
     }
 

@@ -179,49 +179,29 @@
             cluster (RQ-2). The SERAPHIS wordmark and the preset button bind
             nothing and are not counted in the 110.
          ==================================================================== -->
-    <view class="CTextLabel" title="SERAPHIS" origin="12, 6" size="112, 20"
-          font="title-font" font-color="accent" transparent="true"
-          text-alignment="left" mouse-enabled="false"/>
+    <view class="CTextLabel" title="SERAPHIS" origin="12, 6" size="100, 20" font="title-font" font-color="accent" transparent="true" text-alignment="left" mouse-enabled="false"/>
 
-    <view class="CTextLabel" title="Gain" origin="130, 9" size="30, 14"
-          font="small-font" font-color="text-dim" transparent="true"
-          text-alignment="left" mouse-enabled="false"/>
-    <view class="CSlider" control-tag="MasterGain" origin="162, 9" size="110, 14"
-          orientation="horizontal" draw-frame="true" draw-back="true" draw-value="true"
-          frame-color="accent" back-color="track" value-color="accent" tooltip="Overall output level of the whole instrument, unity at centre"/>
+    <!-- Editor zoom (specs/ui-zoom): after the wordmark -->
+    <view class="CTextLabel" title="Zoom" origin="118, 9" size="28, 14" font="small-font" font-color="text-dim" transparent="true" text-alignment="left" mouse-enabled="false"/>
+    <view custom-view-name="ZoomMenu" class="COptionMenu" origin="148, 7" size="50, 18" font="label-font" font-color="text" frame-color="accent" back-color="track" fill-color="track" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false" tooltip="Editor zoom: 100 to 200 %. Remembered on this computer, not saved with the project."/>
 
-    <view class="CTextLabel" title="Voices" origin="284, 9" size="40, 14"
-          font="small-font" font-color="text-dim" transparent="true"
-          text-alignment="left" mouse-enabled="false"/>
-    <view class="COptionMenu" control-tag="Polyphony" origin="326, 7" size="56, 18"
-          font="label-font" font-color="text" frame-color="accent" back-color="track"
-          fill-color="track" frame-width="1" transparent="false"
-          style-3D-in="false" style-3D-out="false" tooltip="Maximum number of simultaneous voices, 1 to 16"/>
+    <view class="CTextLabel" title="Gain" origin="206, 9" size="30, 14" font="small-font" font-color="text-dim" transparent="true" text-alignment="left" mouse-enabled="false"/>
+    <view class="CSlider" control-tag="MasterGain" origin="238, 9" size="80, 14" orientation="horizontal" draw-frame="true" draw-back="true" draw-value="true" frame-color="accent" back-color="track" value-color="accent" tooltip="Overall output level of the whole instrument, unity at centre"/>
 
-    <view class="ToggleButton" control-tag="SoftLimit" origin="394, 7" size="70, 18"
-          title="Limit" title-position="right" font="small-font" font-color="text"
-          on-color="accent" off-color="toggle-off" tooltip="Tape-style output saturation; the peak limiter always stays on"/>
+    <view class="CTextLabel" title="Voices" origin="328, 9" size="40, 14" font="small-font" font-color="text-dim" transparent="true" text-alignment="left" mouse-enabled="false"/>
+    <view class="COptionMenu" control-tag="Polyphony" origin="370, 7" size="50, 18" font="label-font" font-color="text" frame-color="accent" back-color="track" fill-color="track" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false" tooltip="Maximum number of simultaneous voices, 1 to 16"/>
 
-    <view class="CTextLabel" title="Seed" origin="472, 9" size="32, 14"
-          font="small-font" font-color="text-dim" transparent="true"
-          text-alignment="left" mouse-enabled="false"/>
-    <view class="COptionMenu" control-tag="Seed" origin="506, 7" size="56, 18"
-          font="label-font" font-color="text" frame-color="accent" back-color="track"
-          fill-color="track" frame-width="1" transparent="false"
-          style-3D-in="false" style-3D-out="false" tooltip="Random seed for drift, grains and reverb; re-rolls the texture"/>
+    <view class="ToggleButton" control-tag="SoftLimit" origin="430, 7" size="60, 18" title="Limit" title-position="right" font="small-font" font-color="text" on-color="accent" off-color="toggle-off" tooltip="Tape-style output saturation; the peak limiter always stays on"/>
+
+    <view class="CTextLabel" title="Seed" origin="498, 9" size="32, 14" font="small-font" font-color="text-dim" transparent="true" text-alignment="left" mouse-enabled="false"/>
+    <view class="COptionMenu" control-tag="Seed" origin="532, 7" size="56, 18" font="label-font" font-color="text" frame-color="accent" back-color="track" fill-color="track" frame-width="1" transparent="false" style-3D-in="false" style-3D-out="false" tooltip="Random seed for drift, grains and reverb; re-rolls the texture"/>
 
     <!-- The freeze cluster: the ONLY three second bindings in the document.
          Shared ToggleButton (power icon), the same control every other Krate
          plugin uses for freezes (2026-08-04 consistency pass). -->
-    <view class="ToggleButton" control-tag="AtmosFreeze" origin="578, 7" size="88, 18"
-          title="Atmos Frz" title-position="right" font="small-font" font-color="text"
-          on-color="accent" off-color="toggle-off" tooltip="Suspend the atmosphere on its current material"/>
-    <view class="ToggleButton" control-tag="AetherFreeze" origin="670, 7" size="90, 18"
-          title="Aether Frz" title-position="right" font="small-font" font-color="text"
-          on-color="accent" off-color="toggle-off" tooltip="Hold the reverb tail forever, conserving its energy"/>
-    <view class="ToggleButton" control-tag="FxSpectralFreeze" origin="764, 7" size="88, 18"
-          title="Spec Frz" title-position="right" font="small-font" font-color="text"
-          on-color="accent" off-color="toggle-off" tooltip="Capture and hold the current spectrum indefinitely"/>
+    <view class="ToggleButton" control-tag="AtmosFreeze" origin="598, 7" size="80, 18" title="Atmos Frz" title-position="right" font="small-font" font-color="text" on-color="accent" off-color="toggle-off" tooltip="Suspend the atmosphere on its current material"/>
+    <view class="ToggleButton" control-tag="AetherFreeze" origin="682, 7" size="80, 18" title="Aether Frz" title-position="right" font="small-font" font-color="text" on-color="accent" off-color="toggle-off" tooltip="Hold the reverb tail forever, conserving its energy"/>
+    <view class="ToggleButton" control-tag="FxSpectralFreeze" origin="766, 7" size="80, 18" title="Spec Frz" title-position="right" font="small-font" font-color="text" on-color="accent" off-color="toggle-off" tooltip="Capture and hold the current spectrum indefinitely"/>
 
     <!-- Preset button: NO control-tag (FR-045 / D-5). The SHARED flat-outline
          renderer every other plugin's Presets button uses, instantiated by
@@ -229,8 +209,7 @@
          CControl, so verifyView() still assigns session tag 9000 + listener.
          One valueChanged per click. -->
     <view class="CView" custom-view-name="VersionLabel" origin="854, 9" size="42, 14" mouse-enabled="false"/>
-    <view class="CView" custom-view-name="PresetButton" session-tag="preset"
-          origin="898, 7" size="90, 18"/>
+    <view class="CView" custom-view-name="PresetButton" session-tag="preset" origin="898, 7" size="90, 18"/>
 
     <!-- ====================================================================
          3. THE FIVE MACRO RINGS, at C-1's anchors, over the constellation.

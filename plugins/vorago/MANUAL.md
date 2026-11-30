@@ -73,10 +73,11 @@ interactive diagram on the landing page shows every connection.
 
 ![The ecosystem view with a living colony](images/ecosystem.png)
 
-The editor is a fixed 1100 × 760 window built around the life of the sound.
+The editor is a fixed 1100 × 760 window built around the life of the sound, shown at 100 to 200 % (the
+**Zoom** menu in the header).
 
-- **The header bar** — the master **Gain** slider, the **Voices** selector, the **Seed** selector,
-  the **Saturation** slider and the preset browser button.
+- **The header bar** — the preset browser button, the **Zoom** menu, the master **Gain** slider, the
+  **Voices** selector, the **Seed** selector and the **Saturation** slider.
 - **The concept band** — twelve large macro rings, six on each side of the centre: Darkness, Age,
   Density, Movement, Gravity and Entropy on the left; Pressure, Weight, Fog, Life, Depth and Mass on
   the right. These are the intended playing surface.
@@ -232,6 +233,7 @@ all touch the sub level, and their offsets sum.
 
 | Control | Range | Default | Notes |
 |---|---|---|---|
+| **Zoom** | 100 – 200 % | 100 % | Editor size: 100, 125, 150, 175 or 200 %. Vorago remembers it on this computer, so the next Vorago you open uses the same size; it is not saved with the project or presets. At 200 % the editor is 2200 × 1520 pixels, larger than a 1080p screen; the Zoom menu stays at the top left, so you can always switch back |
 | **Gain** | 0 – 200 % | unity (centre) | Master output level of the whole instrument, smoothed |
 | **Voices** | 1 – 6 | 4 | Maximum simultaneous voices. 5 and 6 are offered deliberately as an opt-in cost: a Vorago voice is deep and expensive (see *Performance Notes*) |
 | **Seed** | Seed 1 – Seed 16 | Seed 1 | Reseeds every stochastic process — the cloud, noise, resonance, ecology, ecosystem and events of every voice, the ghost tap and the cavern. Changing it re-rolls the texture without moving a parameter |

@@ -130,6 +130,7 @@ The header is always visible at the top of the plugin window.
 | Control | Description |
 |---------|-------------|
 | **INNEXUS** | Plugin title (left side) |
+| **Zoom** | Editor size: 100, 125, 150, 175 or 200 %. Innexus remembers it on this computer, so the next Innexus you open uses the same size; it is not saved with the project. The editor is 1035 pixels tall at 100 %, so from 125 % up it is taller than a 1080p screen; the Zoom menu stays at the top left, so you can always switch back. |
 | **Source** | Input source selector: **Sample** (analyze a loaded audio file) or **Sidechain** (analyze live audio from the DAW's sidechain input) |
 | **Load** | Click to load a .wav or .aiff file for analysis. You can also drag and drop files directly onto the plugin window. |
 | **Filename** | Displays the name of the currently loaded sample |

@@ -5,6 +5,19 @@ All notable changes to Ruinae will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-11-29
+
+### Added
+
+- **Editor zoom** — Buttons in the top bar, right of **Save**, set the editor to 100, 125, 150, 175 or 200 %. Ruinae remembers the size on this computer, so every new Ruinae opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling.
+
+### Fixed
+
+- **The oscillator and LFO shape pickers could open past the bottom of a zoomed editor** *(shared editor)* — The pickers chose where to open by the size of the zoomed window instead of the editor area, so at 200 % a picker near the bottom edge opened below its control and ran off the editor. They now fit the picker inside the editor at every zoom step.
+- **The oscillator and LFO shape pickers opened beside their control instead of under it** *(shared editor)* — Each picker opened from the corner of its panel rather than from its own button, so the OSC A and OSC B pickers opened 16 px to the left, over the button, and the LFO shape pickers 76 px to the left. They now open directly under (or above) the button you clicked.
+- **The arpeggiator lane dropdowns had no effect on Linux** *(shared editor)* — In the SEQ tab, the Condition, Steps, Speed, Chord and Inversion dropdowns opened, but a pick was lost and the old value stayed, as did a Copy / Paste pick in a lane's right-click menu. On Linux the menu returns before you pick, and the lanes read the value too early. They now take the pick when the menu reports it, on every system.
+- **The arpeggiator Speed dropdown showed 1.25x as "1.2x" and 1.75x as "1.8x"** *(shared editor)* — The values were right; only their labels were rounded. The dropdown and the lane header now show 1.25x and 1.75x, and the header readout is wide enough that its arrow no longer covers the "x".
+
 ## [1.1.2] - 2026-11-25
 
 ### Fixed

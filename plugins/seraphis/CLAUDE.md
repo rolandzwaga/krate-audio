@@ -40,6 +40,11 @@ Auto-loads when working under `plugins/seraphis/`. Root `CLAUDE.md` still applie
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' seraphis_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js seraphis_tests
   ```
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Seraphis.vst3"`
+- **Editor zoom** (`specs/ui-zoom/`): the `ZoomMenu` dropdown in the header after the wordmark. It is a shared view
+  made by `createCustomView` (like the preset button), not a fourth Seraphis view class, and it carries no
+  `session-tag`, so `SeraphisEditSubController` never claims it. `createView` calls `enableZoom`; the preset browser
+  is sized with `frameDesignRect`. Test `Seraphis_EditorZoom`; review images `seraphis_tests.exe "Seraphis_ZoomShots"`
+  (hidden).
 
 ## The editor (`src/ui/`, Phase 11) — organism-first, three custom views
 

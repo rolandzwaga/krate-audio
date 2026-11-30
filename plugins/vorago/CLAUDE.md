@@ -115,6 +115,10 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' vorago_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js vorago_tests
   ```
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Vorago.vst3"`
+- **Editor zoom** (`specs/ui-zoom/`): the `ZoomMenu` dropdown in the header after PRESETS (a tag-less shared view:
+  `VoragoPanelSubController` never sees it, and `Vorago_UidescLayout` whitelists it); `createView` calls
+  `enableZoom`, the preset browser is sized with `frameDesignRect`. Test `Vorago_EditorZoom`; review images
+  `vorago_tests.exe "Vorago_ZoomShots"` (hidden).
 
 ## The live-macro push rule (P-10) — once per `process()`, never per slice
 

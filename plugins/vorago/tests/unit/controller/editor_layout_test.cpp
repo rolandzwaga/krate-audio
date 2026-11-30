@@ -1191,9 +1191,10 @@ TEST_CASE("Vorago_UidescLayout", "[vorago][controller][ui]") {
     const std::set<std::string> allowedClasses = {"CViewContainer", "CTextLabel", "CSlider",
                                                   "COptionMenu",    "CCheckBox",  "CSegmentButton",
                                                   "CView",          "ArcKnob"};
+    // ZoomMenu: the shared editor zoom dropdown (specs/ui-zoom/plan.md 7.3, ruled 2026-11-29).
     const std::set<std::string> allowedCustom = {"EcosystemView", "PresetBrowserButton",
                                                  "UpdateBanner", "CheckForUpdatesButton",
-                                                 "VersionLabel"};
+                                                 "VersionLabel", "ZoomMenu"};
     std::map<std::string, int> customCounts;
     for (const auto& n : scan.nodes) {
         const std::string cls = n.get("class");
@@ -1213,6 +1214,7 @@ TEST_CASE("Vorago_UidescLayout", "[vorago][controller][ui]") {
     REQUIRE(customCounts["UpdateBanner"] == 1);
     REQUIRE(customCounts["CheckForUpdatesButton"] == 1);
     REQUIRE(customCounts["VersionLabel"] == 1);
+    REQUIRE(customCounts["ZoomMenu"] == 1);
     for (const int ecosystem : findLabelled(scan, "ecosystem")) {
         REQUIRE(scan.nodes[static_cast<std::size_t>(ecosystem)].get("custom-view-name") ==
                 "EcosystemView");

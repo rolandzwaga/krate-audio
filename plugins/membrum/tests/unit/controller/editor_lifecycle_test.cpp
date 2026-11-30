@@ -8,6 +8,7 @@
 
 #include <editor_lifecycle_harness.h>
 #include <shared_editor_views_probe.h>
+#include <editor_zoom_probe.h>
 
 #include "controller/controller.h"
 #include "plugin_ids.h"
@@ -57,6 +58,20 @@ TEST_CASE("Membrum editor carries the shared update and version views",
     CHECK(count.checkButtons == 1);
     CHECK(count.versionLabels == 1);
     CHECK(count.legacyTagged == 0);
+
+    controller.terminate();
+}
+
+// Editor zoom (specs/ui-zoom/plan.md): one ZoomSegments control in the reachable 900 x 450 area (the selected-pad
+// panel shows one of its two templates, each carrying the control), every step resizes the frame and is remembered,
+// a refused resize reverts, and no zoom pick reaches the host as a parameter edit.
+TEST_CASE("Membrum_EditorZoom", "[membrum][controller][ui][zoom]")
+{
+    ::Membrum::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::exerciseEditorZoom(controller, std::string(MEMBRUM_RESOURCES_DIR) + "/editor.uidesc",
+                                           {.pluginName = "Membrum", .templateName = "EditorDefault", .controls = 1});
 
     controller.terminate();
 }

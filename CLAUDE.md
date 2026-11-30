@@ -145,6 +145,13 @@ each was found months later by someone looking.
   `VersionLabel`; never a hand-filled tag-9999 text label.
 - The editor lifecycle test calls `Krate::TestSupport::openEditorAndCountSharedViews`
   (`tests/test_helpers/shared_editor_views_probe.h`).
+- **And the editor zoom** (100-200 %, remembered per computer, never a parameter; `specs/ui-zoom/plan.md`):
+  `createView` calls `editor->enableZoom(make<Plugin>UpdateConfig().pluginName)` on the `KrateVST3Editor`;
+  `createCustomView` calls `Krate::Plugins::createZoomControlView(name, attributes, editor)`; `editor.uidesc` places a
+  `ZoomSegments` or `ZoomMenu` view (no tag, no `segment-names`) inside the top-left 900 x 450, which stays on screen at
+  200 %. Anything sized from the frame uses `frameDesignRect(*frame)` (a resize request: `frameWindowSize`), never
+  `frame->getViewSize()`, the zoomed window. The editor test calls `Krate::TestSupport::exerciseEditorZoom`
+  (`tests/test_helpers/editor_zoom_probe.h`).
 - Gated in CI by `tools/lint-plugin-editor-baseline.js`, which walks every `plugins/` directory.
 
 ### krateaudio.com Is Generated and Linted, Never Hand-Assembled
@@ -274,6 +281,12 @@ with the red behind each rule: `dsp/CLAUDE.md` "The macOS leg builds with -ffast
 (the order differs per library; write in key order, `tools/lint-unordered-serialization.js`), and allocate a test's
 allocation-detector probe with `TestHelpers::allocateObservably()`, since clang elides a local container that never
 escapes (`tools/lint-allocation-probes.js`). Both went red on macOS only, 2026-11-14.
+
+**A COptionMenu popped up from code takes its pick in the completion callback**
+(`menu->popup(frame, where, [](COptionMenu* m) { m->getLastResult(); ... })`), never by reading the menu after
+`popup()` returns: that blocks only for native menus (Windows, macOS). Linux always uses VSTGUI's GenericOptionMenu,
+which returns at once, so every pick was lost in the Gradus / Ruinae sequencer lanes (user report, 2026-11-29). A
+headless test frame has no platform menu at all, so no Windows test can see it. Gated by `tools/lint-option-menu-popup.js`.
 
 **Linux test harnesses have no run loop:** `Timer::create` returns nullptr without an injected run-loop factory, so an
 SDK path that needs a Timer (the DataExchange `IMessage` fallback) never runs in a bare test. Real hosts inject one.
@@ -440,7 +453,12 @@ Skip for docs-only, CI config, or test-only changes.
 
 All code must compile with ZERO warnings, third-party targets included (silence those per target in
 `CMakeLists.txt`, never globally). Gated in CI by `tools/check-build-warnings.js` on every build log, all three OSes.
-Common fixes:
+An incremental build prints a file's warnings only in the run that compiles it, so a clean local log proves nothing:
+when the user **explicitly asks to prepare a PR** (and only then, never on your own initiative), run the
+**`pre-pr-check` skill** (`tools/pre-pr-check.js`: lints, incremental Windows and WSL builds whose warnings go into a
+per-tree ledger that keeps earlier builds' warnings, bundle validator). `tools/hooks/guard-pre-pr.js` blocks `git push` /
+`gh pr create` until it is green for HEAD (a Windows CI leg failed on warnings after ~1 h, 2026-11-29); when it
+blocks, tell the user and wait for them to ask for the check. Common fixes:
 
 | Warning | Fix |
 |---------|-----|

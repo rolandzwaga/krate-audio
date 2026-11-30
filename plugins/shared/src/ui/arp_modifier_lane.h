@@ -375,7 +375,7 @@ public:
 
         // Right-click in header area: open copy/paste context menu
         if (buttons.isRightButton() && headerRect.pointInside(where)) {
-            if (header_.handleRightClick(where, headerRect, getFrame())) {
+            if (header_.handleRightClick(where, headerRect, getFrame(), this)) {
                 return VSTGUI::kMouseEventHandled;
             }
         }
@@ -386,7 +386,7 @@ public:
         // Delegate header interaction
         VSTGUI::CPoint framePoint(where);
         localToFrame(framePoint);
-        if (header_.handleMouseDown(where, framePoint, headerRect, getFrame())) {
+        if (header_.handleMouseDown(where, framePoint, headerRect, getFrame(), this)) {
             if (isCollapsed() != wasCollapsed && collapseCallback_) {
                 collapseCallback_();
             }

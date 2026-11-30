@@ -19,11 +19,23 @@
 #include "vstgui/lib/platform/iplatformframe.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 #include <numbers>
 #include <string>
 
 namespace Krate::Plugins {
+
+/// The text of a lane speed multiplier, as the Speed dropdown lists it and the header shows it: "2x", "0.5x", "1.25x".
+/// "%g" keeps every digit the value has: "%.2g" (two significant digits) printed 1.25 as "1.2x" and 1.75 as "1.8x".
+[[nodiscard]] inline std::string arpSpeedLabel(float speed) {
+    char buf[24];  // "%dx" of any int and "%gx" of any float fit (GCC -Wformat-truncation)
+    if (speed == static_cast<float>(static_cast<int>(speed)))
+        snprintf(buf, sizeof(buf), "%dx", static_cast<int>(speed));
+    else
+        snprintf(buf, sizeof(buf), "%gx", static_cast<double>(speed));
+    return buf;
+}
 
 // ==============================================================================
 // TransformType - Enum for Lane Transform Operations (Phase 11c)
@@ -50,6 +62,11 @@ public:
     static constexpr float kLengthDropdownWidth = 28.0f;
     static constexpr float kSpeedLabelTextX = 140.0f;
     static constexpr float kSpeedLabelTextWidth = 56.0f;
+    /// The speed readout and its chevron. 36 wide so "1.25x" / "0.75x" fit beside the chevron (28 drew the chevron
+    /// over the "x"); the text is centred in the part left of the chevron.
+    static constexpr float kSpeedValueX = kSpeedLabelTextX + kSpeedLabelTextWidth + 2.0f;
+    static constexpr float kSpeedValueWidth = 36.0f;
+    static constexpr float kSpeedChevronSpace = 8.0f;
     static constexpr int kMinSteps = 1;
     static constexpr int kMaxSteps = 32;
 
@@ -215,9 +232,12 @@ public:
     // Right-Click Context Menu (Phase 11c - stub)
     // =========================================================================
 
+    /// @param owner  The lane view this header belongs to. The pick arrives in a callback that may run after this
+    ///               call returns (see openLengthDropdown), so the callback holds a reference to the owner.
     bool handleRightClick(const VSTGUI::CPoint& where,
                           const VSTGUI::CRect& headerRect,
-                          VSTGUI::CFrame* frame) {
+                          VSTGUI::CFrame* frame,
+                          VSTGUI::CView* owner = nullptr) {
         if (!frame) return false;
         if (!copyCallback_ && !pasteCallback_) return false;
         if (!headerRect.pointInside(where)) return false;
@@ -236,23 +256,17 @@ public:
         }
         menu->addEntry(pasteItem);
 
-        // Show popup (synchronous - blocks until menu dismissed)
         menu->setListener(nullptr);
-        menu->popup(frame, where);
-
-        int selectedIndex = menu->getCurrentIndex();
-        menu->forget();
-
-        if (selectedIndex == 0 && copyCallback_) {
-            copyCallback_();
-            return true;
-        }
-        if (selectedIndex == 1 && pasteEnabled_ && pasteCallback_) {
-            pasteCallback_();
-            return true;
-        }
-
-        return selectedIndex >= 0;
+        menu->popup(frame, where, [this, keepAlive = VSTGUI::shared(owner)](VSTGUI::COptionMenu* m) {
+            const int selectedIndex = m->getLastResult();  // -1 when dismissed
+            if (selectedIndex == 0 && copyCallback_) {
+                copyCallback_();
+            } else if (selectedIndex == 1 && pasteEnabled_ && pasteCallback_) {
+                pasteCallback_();
+            }
+        });
+        menu->forget();  // the frame holds the menu while it is open
+        return true;
     }
 
     // =========================================================================
@@ -380,18 +394,12 @@ public:
 
             context->setFontColor(labelColor);
 
-            char speedBuf[16];  // "%dx" of any int fits (GCC -Wformat-truncation)
-            if (speedMultiplier_ == static_cast<int>(speedMultiplier_))
-                snprintf(speedBuf, sizeof(speedBuf), "%dx", static_cast<int>(speedMultiplier_));
-            else
-                snprintf(speedBuf, sizeof(speedBuf), "%.2gx", speedMultiplier_);
+            const std::string speedText = arpSpeedLabel(speedMultiplier_);
 
-            static constexpr float kSpeedValueX = kSpeedLabelTextX + kSpeedLabelTextWidth + 2.0f;
-            static constexpr float kSpeedValueWidth = 28.0f;
             VSTGUI::CRect speedRect(headerRect.left + kSpeedValueX, headerRect.top + 1.0,
-                                     headerRect.left + kSpeedValueX + kSpeedValueWidth,
+                                     headerRect.left + kSpeedValueX + kSpeedValueWidth - kSpeedChevronSpace,
                                      headerRect.top + kHeight - 1.0);
-            context->drawString(VSTGUI::UTF8String(speedBuf), speedRect, VSTGUI::kCenterText);
+            context->drawString(VSTGUI::UTF8String(speedText), speedRect, VSTGUI::kCenterText);
 
             // Chevron triangle (same style as steps dropdown)
             float sTriX = static_cast<float>(headerRect.left) + kSpeedValueX + kSpeedValueWidth - 6.0f;
@@ -419,10 +427,12 @@ public:
     /// @param framePoint  Mouse position in frame coordinates — used for popup positioning.
     /// @param headerRect  The header rect in local coordinates.
     /// @param frame       The VSTGUI frame.
+    /// @param owner       The lane view this header belongs to (kept alive until a dropdown's pick arrives).
     bool handleMouseDown(const VSTGUI::CPoint& where,
                          const VSTGUI::CPoint& framePoint,
                          const VSTGUI::CRect& headerRect,
-                         VSTGUI::CFrame* frame) {
+                         VSTGUI::CFrame* frame,
+                         VSTGUI::CView* owner = nullptr) {
         if (!headerRect.pointInside(where)) {
             return false;
         }
@@ -441,14 +451,13 @@ public:
         // Length dropdown zone
         if (localX >= kLengthDropdownX &&
             localX < kLengthDropdownX + kLengthDropdownWidth) {
-            openLengthDropdown(framePoint, frame);
+            openLengthDropdown(framePoint, frame, owner);
             return true;
         }
 
         // Speed click zone (label + value)
-        static constexpr float kSpeedValueX = kSpeedLabelTextX + kSpeedLabelTextWidth + 2.0f;
-        if (localX >= kSpeedLabelTextX && localX < kSpeedValueX + 28.0f) {
-            openSpeedDropdown(framePoint, frame);
+        if (localX >= kSpeedLabelTextX && localX < kSpeedValueX + kSpeedValueWidth) {
+            openSpeedDropdown(framePoint, frame, owner);
             return true;
         }
 
@@ -494,8 +503,13 @@ private:
         context->drawGraphicsPath(path, VSTGUI::CDrawContext::kPathFilled);
     }
 
+    // The pick arrives in popup's completion callback, never by reading the menu after popup() returns: popup() blocks
+    // only where the platform menu is native (Windows, macOS). On Linux VSTGUI's GenericOptionMenu returns at once and
+    // calls back after the user picks, so reading the index right away saw the old value and dropped every pick
+    // (user report 2026-11-29: "the dropdowns work, but have no effect"; tools/lint-option-menu-popup.js).
     void openLengthDropdown(const VSTGUI::CPoint& where,
-                            VSTGUI::CFrame* frame) {
+                            VSTGUI::CFrame* frame,
+                            VSTGUI::CView* owner = nullptr) {
         if (!frame) return;
 
         // Create option menu with values kMinSteps through kMaxSteps
@@ -510,29 +524,25 @@ private:
         int currentIndex = numSteps_ - kMinSteps;
         menu->setCurrent(currentIndex);
 
-        // Show popup and handle selection
         menu->setListener(nullptr);
-        menu->popup(frame, where);
-
-        int selectedIndex = menu->getCurrentIndex();
-        if (selectedIndex >= 0) {
-            int newSteps = selectedIndex + kMinSteps;
-            if (newSteps != numSteps_) {
-                numSteps_ = newSteps;
-
-                // Notify via callback with normalized value
-                if (lengthParamCallback_ && lengthParamId_ != 0) {
-                    float normalized = static_cast<float>(newSteps - 1) / 31.0f;
-                    lengthParamCallback_(lengthParamId_, normalized);
-                }
+        menu->popup(frame, where, [this, keepAlive = VSTGUI::shared(owner)](VSTGUI::COptionMenu* m) {
+            const int selectedIndex = m->getLastResult();  // -1 when dismissed
+            if (selectedIndex < 0 || selectedIndex > kMaxSteps - kMinSteps) return;
+            const int newSteps = selectedIndex + kMinSteps;
+            if (newSteps == numSteps_) return;
+            numSteps_ = newSteps;
+            // Notify via callback with normalized value
+            if (lengthParamCallback_ && lengthParamId_ != 0) {
+                const float normalized = static_cast<float>(newSteps - 1) / 31.0f;
+                lengthParamCallback_(lengthParamId_, normalized);
             }
-        }
-
-        menu->forget();
+        });
+        menu->forget();  // the frame holds the menu while it is open
     }
 
     void openSpeedDropdown(const VSTGUI::CPoint& where,
-                            VSTGUI::CFrame* frame) {
+                            VSTGUI::CFrame* frame,
+                            VSTGUI::CView* owner = nullptr) {
         if (!frame) return;
 
         static constexpr float kSpeedValues[] = {
@@ -545,35 +555,26 @@ private:
 
         int currentIdx = 3; // default 1x
         for (int i = 0; i < kSpeedCount; ++i) {
-            char buf[16];  // "%dx" of any int fits (GCC -Wformat-truncation)
-            if (kSpeedValues[i] == static_cast<int>(kSpeedValues[i]))
-                snprintf(buf, sizeof(buf), "%dx", static_cast<int>(kSpeedValues[i]));
-            else
-                snprintf(buf, sizeof(buf), "%.2gx", kSpeedValues[i]);
-            menu->addEntry(buf);
+            menu->addEntry(arpSpeedLabel(kSpeedValues[i]).c_str());
             if (std::abs(kSpeedValues[i] - speedMultiplier_) < 0.01f)
                 currentIdx = i;
         }
         menu->setCurrent(currentIdx);
 
         menu->setListener(nullptr);
-        menu->popup(frame, where);
-
-        int selectedIndex = menu->getCurrentIndex();
-        if (selectedIndex >= 0 && selectedIndex < kSpeedCount) {
-            float newSpeed = kSpeedValues[selectedIndex];
-            if (std::abs(newSpeed - speedMultiplier_) > 0.01f) {
-                speedMultiplier_ = newSpeed;
-
-                if (speedParamCallback_ && speedParamId_ != 0) {
-                    float normalized = static_cast<float>(selectedIndex) /
-                        static_cast<float>(kSpeedCount - 1);
-                    speedParamCallback_(speedParamId_, normalized);
-                }
+        menu->popup(frame, where, [this, keepAlive = VSTGUI::shared(owner)](VSTGUI::COptionMenu* m) {
+            const int selectedIndex = m->getLastResult();  // -1 when dismissed
+            if (selectedIndex < 0 || selectedIndex >= kSpeedCount) return;
+            const float newSpeed = kSpeedValues[selectedIndex];
+            if (std::abs(newSpeed - speedMultiplier_) <= 0.01f) return;
+            speedMultiplier_ = newSpeed;
+            if (speedParamCallback_ && speedParamId_ != 0) {
+                const float normalized =
+                    static_cast<float>(selectedIndex) / static_cast<float>(kSpeedCount - 1);
+                speedParamCallback_(speedParamId_, normalized);
             }
-        }
-
-        menu->forget();
+        });
+        menu->forget();  // the frame holds the menu while it is open
     }
 
     // =========================================================================
