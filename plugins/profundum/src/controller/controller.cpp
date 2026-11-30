@@ -23,7 +23,7 @@
 // FR-014, FR-035, FR-044, FR-090 - FR-092; plan 4.6.2,
 // 4.6.4, 4.6.7, 4.6.9). D-11 / P-4: the shared view creators are registered by the ui/*.h includes below, so the test
 // binary, which never compiles entry.cpp, builds the same view tree as the plugin.
-// Phase 13 T013: the PresetManager state / load providers, loadPresetStream (kMsgLoadPresetState, then the mirror),
+// Phase 13 T013: the PresetManager save / load callbacks, loadPresetStream (the processor first, then the mirror),
 // the PresetBrowserView overlay and the "PresetBrowserButton" custom view (FR-030, FR-031, FR-032, FR-059; plan 4.6).
 // Phase 14 T012: the nine Morph Modulation parameters 1003-1011 (registration, display, state v3 mirror; FR-020,
 // FR-024; plan 4.11).
@@ -61,8 +61,7 @@
 #include "version.h"
 
 #include "pluginterfaces/vst/ivstattributes.h"
-#include "pluginterfaces/vst/ivstcomponent.h"
-#include "public.sdk/source/common/memorystream.h"
+#include "preset/preset_state_transport.h"
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/cpoint.h"
 #include "vstgui/lib/crect.h"
@@ -127,9 +126,10 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
                                      std::filesystem::path factoryDirOverride) {
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
         makeProfundumPresetConfig(), std::move(userDirOverride), std::move(factoryDirOverride));
-    // Phase 13 FR-031 (plan 4.6, Vorago controller.cpp:113-118): save the processor's own getState bytes; load the
-    // whole stream through the processor first (loadPresetStream).
-    presetManager_->setStateProvider([this]() -> IBStream* { return createComponentStateStream(); });
+    // Phase 13 FR-031, state-path-audit T1: save the processor's own getState bytes (asked for by message, the reply
+    // arrives in notify); load the whole stream through the processor first (loadPresetStream).
+    presetManager_->setStateRequester(
+        [this](std::uint32_t requestId) { return Krate::Plugins::requestProcessorState(*this, requestId); });
     presetManager_->setLoadProvider(
         [this](IBStream* stream, const Krate::Plugins::PresetInfo& /*info*/) { return loadPresetStream(stream); });
 }
@@ -258,84 +258,14 @@ void Controller::resetMorphModToRegisteredDefaults() {
     }
 }
 
-// Phase 13 FR-031 / FR-032 (plan 4.6 "Controller"): the processor is authoritative, so it receives the whole stream
-// first (kMsgLoadPresetState; its setState does the restore hand-off, the names and the controller sync); the mirror
-// then reads the same bytes. Nothing changes here when the message cannot be sent or the processor refuses it.
+// Phase 13 FR-031 / FR-032 (plan 4.6 "Controller"), state-path-audit T5: the shared single path. The processor is
+// authoritative, so it receives the whole stream first (its setState does the restore hand-off, the names and the
+// controller sync); the mirror then reads the same bytes through setComponentState, and the host hears one
+// restartComponent(kParamValuesChanged) + setDirty. Nothing changes here when the message cannot be sent (no host
+// context, no peer) or the processor refuses the stream (a future version).
 bool Controller::loadPresetStream(IBStream* stream) {
-    if (stream == nullptr) {
-        return false;
-    }
-    constexpr std::size_t kMaxPresetStateBytes = 4096;  // the processor's kMsgLoadPresetState bound
-    // One byte more than the bound, so an oversize chunk is seen without reading all of it.
-    std::vector<std::byte> bytes(kMaxPresetStateBytes + 1u);
-    std::size_t total = 0;
-    while (total < bytes.size()) {
-        int32 got = 0;
-        const tresult r = stream->read(bytes.data() + total, static_cast<int32>(bytes.size() - total), &got);
-        if (got > 0) {
-            total += static_cast<std::size_t>(got);  // a short read (FileStream: kResultFalse) still delivered bytes
-        }
-        if (r != kResultOk || got <= 0) {
-            break;
-        }
-    }
-    if (total < sizeof(int32) || total > kMaxPresetStateBytes) {
-        return false;
-    }
-    bytes.resize(total);
-    std::uint32_t versionWord = 0;  // the state is little-endian (IBStreamer kLittleEndian)
-    for (std::size_t i = 0; i < sizeof(versionWord); ++i) {
-        versionWord |= static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(bytes[i])) << (8u * i);
-    }
-    if (static_cast<int32>(versionWord) > kCurrentStateVersion) {
-        return false;
-    }
-
-    // 1. The processor first. No host context -> allocateMessage() is nullptr -> refused, mirror untouched.
-    IPtr<IMessage> msg = owned(allocateMessage());
-    IAttributeList* attrs = (msg.get() != nullptr) ? msg->getAttributes() : nullptr;
-    if (attrs == nullptr) {
-        return false;
-    }
-    msg->setMessageID(kMsgLoadPresetState);
-    if (attrs->setBinary("state", bytes.data(), static_cast<uint32>(bytes.size())) != kResultOk) {
-        return false;
-    }
-    if (sendMessage(msg) != kResultOk) {
-        return false;  // no peer, or the processor refused the stream: the mirror never runs ahead of it
-    }
-
-    // 2. The mirror, from the same bytes.
-    auto mirrorStream = owned(new MemoryStream());
-    int32 written = 0;
-    if (mirrorStream->write(bytes.data(), static_cast<int32>(bytes.size()), &written) != kResultOk ||
-        std::cmp_not_equal(written, bytes.size()) ||
-        mirrorStream->seek(0, IBStream::kIBSeekSet, nullptr) != kResultOk) {
-        return false;
-    }
-    const tresult mirrored = setComponentState(mirrorStream);
-
-    // 3. The host re-reads every parameter once.
-    if (componentHandler) {
-        componentHandler->restartComponent(kParamValuesChanged);
-    }
-    return mirrored == kResultOk;
-}
-
-// Phase 13 FR-031 (Vorago controller.cpp:152-168; Ruinae controller_presets.cpp:372-385): delegate to the processor
-// through the host's IComponent::getState, never re-serialise from the controller.
-IBStream* Controller::createComponentStateStream() {
-    FUnknownPtr<IComponent> component(getComponentHandler());
-    if (!component) {
-        return nullptr;
-    }
-    auto* stream = new MemoryStream();
-    if (component->getState(stream) != kResultOk) {
-        stream->release();
-        return nullptr;
-    }
-    stream->seek(0, IBStream::kIBSeekSet, nullptr);
-    return stream;
+    return Krate::Plugins::loadPresetStateSinglePath(
+        *this, stream, [this](IBStream* mirror) { return setComponentState(mirror); });
 }
 
 tresult PLUGIN_API Controller::getParamStringByValue(ParamID tag, ParamValue valueNormalized,
@@ -533,6 +463,10 @@ tresult PLUGIN_API Controller::notify(IMessage* message) {
     // Phase 12 FR-076 (plan 4.6.1): the SDK IMessage fallback ("DataExchange", "DataExchangeQueueOpened",
     // "DataExchangeQueueClosed") is decoded into the IDataExchangeReceiver methods below, before the Phase 11 dispatch.
     if (dataExchangeReceiver_.onMessage(message)) {
+        return kResultOk;
+    }
+    // The processor's reply to a preset save (state-path-audit T1).
+    if (presetManager_ && Krate::Plugins::forwardStateBytes(message, *presetManager_)) {
         return kResultOk;
     }
     const FIDString id = message->getMessageID();

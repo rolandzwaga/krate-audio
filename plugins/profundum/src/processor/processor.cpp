@@ -18,7 +18,7 @@
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
 #include "base/source/fstreamer.h"
-#include "public.sdk/source/common/memorystream.h"  // Phase 13 FR-031: kMsgLoadPresetState
+#include "preset/preset_state_transport.h"  // Phase 13 FR-031, state-path-audit: preset save / browser load
 // Phase 12 T020 (plan 4.4): DataExchangeHandler's definition (forward-declared in processor.h).
 #include "public.sdk/source/vst/utility/dataexchange.h"
 
@@ -715,6 +715,15 @@ tresult PLUGIN_API Processor::notify(IMessage* message) {
     if (message == nullptr) {
         return kInvalidArgument;
     }
+    // Phase 13 FR-031, state-path-audit: the shared preset state messages. A browser load hands over the whole
+    // component stream and setState applies it (the restore hand-off, the names, the compare reset and
+    // flushControllerSync), its result returned as is; a save asks for getState's bytes. Non-audio thread.
+    {
+        tresult result = kResultFalse;
+        if (Krate::Plugins::handlePresetStateMessage(*this, message, result)) {
+            return result;
+        }
+    }
     const FIDString id = message->getMessageID();
     IAttributeList* attrs = message->getAttributes();
     if (FIDStringsEqual(id, kMsgCopyEndpoint)) {
@@ -750,28 +759,6 @@ tresult PLUGIN_API Processor::notify(IMessage* message) {
             names_[e] = name;
         }
         return kResultOk;
-    } else if (FIDStringsEqual(id, kMsgLoadPresetState)) {
-        // Phase 13 FR-031 step 2 (plan 4.6): the whole component stream from the preset browser. Non-audio thread,
-        // so the stream may allocate here. setState does the restore hand-off, the names, the compare reset and
-        // flushControllerSync, so its result is returned as is.
-        constexpr uint32 kMaxPresetStateMessageBytes = 4096;  // the 610-byte v3 stream with headroom
-        const void* data = nullptr;
-        uint32 size = 0;
-        if (attrs == nullptr || attrs->getBinary("state", data, size) != kResultOk) {
-            return kResultFalse;
-        }
-        if (data == nullptr || size == 0 || size > kMaxPresetStateMessageBytes) {
-            return kResultFalse;
-        }
-        auto stream = owned(new MemoryStream());
-        int32 written = 0;
-        // IBStream::write takes a non-const void*; MemoryStream only reads from it.
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
-        if (stream->write(const_cast<void*>(data), static_cast<int32>(size), &written) != kResultOk ||
-            std::cmp_not_equal(written, size) || stream->seek(0, IBStream::kIBSeekSet, nullptr) != kResultOk) {
-            return kResultFalse;
-        }
-        return setState(stream);
     } else {
         return AudioEffect::notify(message);
     }

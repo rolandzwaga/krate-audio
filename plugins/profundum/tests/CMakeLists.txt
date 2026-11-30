@@ -51,6 +51,7 @@ add_executable(profundum_tests
     unit/preset/preset_description_test.cpp   # FR-065 / SC-033 (b) (T037)
     unit/manual_coverage_test.cpp
     integration/preset_browser_test.cpp
+    integration/preset_state_paths_test.cpp   # state-path-audit: the shared probe
     integration/preset_rt_test.cpp
     integration/preset_probe_test.cpp
     integration/preset_showcase_test.cpp
