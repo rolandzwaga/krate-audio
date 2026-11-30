@@ -3,6 +3,7 @@
 // ==============================================================================
 
 #include "processor.h"
+#include "parameters/state_ranges.h"
 
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
@@ -351,7 +352,7 @@ void Processor::processParameterChanges(
             {
                 // Log mapping: 0.01s to 5.0s
                 // normalized 0->0.01, 1->5.0: plain = 0.01 * 500^norm
-                auto decaySec = 0.01f * std::pow(500.0f, static_cast<float>(value));
+                auto decaySec = kResonanceDecayRange.toSeconds(static_cast<float>(value));
                 resonanceDecay_.store(std::clamp(decaySec, 0.01f, 5.0f));
                 break;
             }

@@ -57,7 +57,7 @@ const LINTS = [
     { script: 'lint-plugin-editor-baseline.js', args: ['--self-test'], what: 'plugin editor baseline lint self-test (zoom rules)' },
     { script: 'lint-plugin-editor-baseline.js', what: 'plugin editor missing a shared view (update banner, check button, version label) or zoom wiring' },
     { script: 'lint-plugin-state-paths.js', args: ['--self-test'], what: 'plugin state paths lint self-test' },
-    { script: 'lint-plugin-state-paths.js', what: 'plugin with a second state writer or apply path (preset save/load, generator), or a stale baseline entry' },
+    { script: 'lint-plugin-state-paths.js', what: 'plugin with a second state writer, reader or apply path (preset save/load, generator), or a stale baseline entry' },
     { script: 'lint-option-menu-popup.js', args: ['--self-test'], what: 'option menu popup lint self-test' },
     { script: 'lint-option-menu-popup.js', what: 'COptionMenu popup that reads its pick after popup() returns (lost on Linux)' },
     { script: 'lint-actions-cache-budget.js', args: ['--self-test'], what: 'actions cache budget lint self-test' },

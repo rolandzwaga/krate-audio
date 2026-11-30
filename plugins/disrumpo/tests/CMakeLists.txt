@@ -82,6 +82,16 @@ add_executable(disrumpo_tests
 
     # Unit tests - Preset Serialization (010-preset-system)
     unit/preset/serialization_round_trip_test.cpp
+    # The component-state bytes are pinned (state-path audit T4, route C)
+    unit/preset/state_writer_pin_test.cpp
+    # The reader's normalized -> plain conversions, one copy (state-path audit T4, route C)
+    unit/preset/state_reader_conversions_test.cpp
+    # A default ComponentState is a fresh processor's state (state-path audit T4, route C)
+    unit/preset/component_state_defaults_test.cpp
+    # A saved state reloads to itself (state-path audit T4, route C)
+    unit/preset/state_fixed_point_test.cpp
+    # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
+    unit/preset/factory_preset_round_trip_test.cpp
 
     # Unit tests - Preset Integration (010-preset-system)
     unit/controller/preset_integration_test.cpp

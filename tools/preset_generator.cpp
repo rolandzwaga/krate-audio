@@ -2,35 +2,25 @@
 // Factory Preset Generator for Iterum
 // ==============================================================================
 // Generates .vstpreset files for all delay modes with musically useful settings.
-// Run this tool once during development to create factory presets.
-//
-// Build: Add to CMakeLists.txt as a separate executable, or compile standalone:
-//   cl /EHsc /std:c++20 preset_generator.cpp -I../extern/vst3sdk /link
+// Each preset's Comp chunk is what the shipped Iterum::Processor::getState()
+// returns (state-path audit T4, route C); see "Definition -> Processor -> getState".
 // ==============================================================================
 
+#include "parameters/component_state_writer.h"  // ${CMAKE_SOURCE_DIR}/plugins/iterum/src
+#include "processor/processor.h"
+
+#include "public.sdk/source/common/memorystream.h"
+
+#include <algorithm>
 #include <iostream>
 #include <fstream>
+#include <iterator>
+#include <memory>
 #include <vector>
 #include <string>
 #include <filesystem>
 #include <cstdint>
 #include <cstring>
-
-// Simple binary writer that mimics IBStreamer for preset state
-class BinaryWriter {
-public:
-    std::vector<uint8_t> data;
-
-    void writeInt32(int32_t val) {
-        auto bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-
-    void writeFloat(float val) {
-        auto bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-};
 
 // ==============================================================================
 // Delay Mode Enum
@@ -280,261 +270,306 @@ struct PresetDef {
 };
 
 // ==============================================================================
-// State Serialization (matches processor.cpp format exactly)
+// Definition -> Processor -> getState (state-path audit T4, route C)
 // ==============================================================================
+// A definition is copied into the processor's own parameter packs (same names,
+// same stored units, no conversion, no clamping), encoded by the processor's
+// writer (Iterum::writeComponentState), loaded with Processor::setState, run for
+// one block, and saved with Processor::getState. The generator writes no state.
 
-void writeGranularState(BinaryWriter& w, const GranularPreset& p) {
-    w.writeFloat(p.grainSize);
-    w.writeFloat(p.density);
-    w.writeFloat(p.delayTime);
-    w.writeFloat(p.pitch);
-    w.writeFloat(p.pitchSpray);
-    w.writeFloat(p.positionSpray);
-    w.writeFloat(p.panSpray);
-    w.writeFloat(p.reverseProb);
-    w.writeInt32(p.freeze);
-    w.writeFloat(p.feedback);
-    w.writeFloat(p.dryWet);
-    w.writeInt32(p.envelopeType);
-    w.writeInt32(p.timeMode);
-    w.writeInt32(p.noteValue);
-    w.writeFloat(p.jitter);
-    w.writeInt32(p.pitchQuantMode);
-    w.writeFloat(p.texture);
-    w.writeFloat(p.stereoWidth);
+/// Stores @p value into the atomic @p to, in the atomic's own type (an int32 flag becomes a bool, as on load).
+template <typename Atomic, typename Value>
+void put(Atomic& to, Value value) {
+    to.store(static_cast<decltype(to.load())>(value), std::memory_order_relaxed);
 }
 
-void writeSpectralState(BinaryWriter& w, const SpectralPreset& p) {
-    w.writeInt32(p.fftSize);
-    w.writeFloat(p.baseDelay);
-    w.writeFloat(p.spread);
-    w.writeInt32(p.spreadDirection);
-    w.writeFloat(p.feedback);
-    w.writeFloat(p.feedbackTilt);
-    w.writeInt32(p.freeze);
-    w.writeFloat(p.diffusion);
-    w.writeFloat(p.dryWet);
-    w.writeInt32(p.spreadCurve);
-    w.writeFloat(p.stereoWidth);
-    w.writeInt32(p.timeMode);
-    w.writeInt32(p.noteValue);
+void copyGranular(const GranularPreset& from, Iterum::GranularParams& to) {
+    put(to.grainSize, from.grainSize);
+    put(to.density, from.density);
+    put(to.delayTime, from.delayTime);
+    put(to.pitch, from.pitch);
+    put(to.pitchSpray, from.pitchSpray);
+    put(to.positionSpray, from.positionSpray);
+    put(to.panSpray, from.panSpray);
+    put(to.reverseProb, from.reverseProb);
+    put(to.freeze, from.freeze);
+    put(to.feedback, from.feedback);
+    put(to.dryWet, from.dryWet);
+    put(to.envelopeType, from.envelopeType);
+    put(to.timeMode, from.timeMode);
+    put(to.noteValue, from.noteValue);
+    put(to.jitter, from.jitter);
+    put(to.pitchQuantMode, from.pitchQuantMode);
+    put(to.texture, from.texture);
+    put(to.stereoWidth, from.stereoWidth);
 }
 
-void writeShimmerState(BinaryWriter& w, const ShimmerPreset& p) {
-    // Order MUST match shimmer_params.h saveShimmerParams()
-    w.writeFloat(p.delayTime);
-    w.writeInt32(p.timeMode);
-    w.writeInt32(p.noteValue);
-    w.writeFloat(p.pitchSemitones);
-    w.writeFloat(p.pitchCents);
-    w.writeFloat(p.shimmerMix);
-    w.writeFloat(p.feedback);
-    w.writeFloat(1.0f);  // Legacy diffusionAmount slot (always 100%)
-    w.writeFloat(p.diffusionSize);
-    w.writeInt32(p.filterEnabled);
-    w.writeFloat(p.filterCutoff);
-    w.writeFloat(p.dryWet);
+void copySpectral(const SpectralPreset& from, Iterum::SpectralParams& to) {
+    put(to.fftSize, from.fftSize);
+    put(to.baseDelay, from.baseDelay);
+    put(to.spread, from.spread);
+    put(to.spreadDirection, from.spreadDirection);
+    put(to.feedback, from.feedback);
+    put(to.feedbackTilt, from.feedbackTilt);
+    put(to.freeze, from.freeze);
+    put(to.diffusion, from.diffusion);
+    put(to.dryWet, from.dryWet);
+    put(to.spreadCurve, from.spreadCurve);
+    put(to.stereoWidth, from.stereoWidth);
+    put(to.timeMode, from.timeMode);
+    put(to.noteValue, from.noteValue);
 }
 
-void writeTapeState(BinaryWriter& w, const TapePreset& p) {
-    // Order MUST match tape_params.h saveTapeParams() - GROUPED, not interleaved!
-    w.writeFloat(p.motorSpeed);
-    w.writeFloat(p.motorInertia);
-    w.writeFloat(p.wear);
-    w.writeFloat(p.saturation);
-    w.writeFloat(p.age);
-    w.writeInt32(p.spliceEnabled);
-    w.writeFloat(p.spliceIntensity);
-    w.writeFloat(p.feedback);
-    w.writeFloat(p.mix);
-    // Head enables (grouped)
-    w.writeInt32(p.head1Enabled);
-    w.writeInt32(p.head2Enabled);
-    w.writeInt32(p.head3Enabled);
-    // Head levels (grouped)
-    w.writeFloat(p.head1Level);
-    w.writeFloat(p.head2Level);
-    w.writeFloat(p.head3Level);
-    // Head pans (grouped)
-    w.writeFloat(p.head1Pan);
-    w.writeFloat(p.head2Pan);
-    w.writeFloat(p.head3Pan);
+void copyFreeze(const FreezePreset& from, Iterum::FreezeParams& to) {
+    put(to.dryWet, from.dryWet);
+    put(to.patternType, from.patternType);
+    put(to.sliceLengthMs, from.sliceLengthMs);
+    put(to.sliceMode, from.sliceMode);
+    put(to.euclideanSteps, from.euclideanSteps);
+    put(to.euclideanHits, from.euclideanHits);
+    put(to.euclideanRotation, from.euclideanRotation);
+    put(to.patternRate, from.patternRate);
+    put(to.granularDensity, from.granularDensity);
+    put(to.granularPositionJitter, from.granularPositionJitter);
+    put(to.granularSizeJitter, from.granularSizeJitter);
+    put(to.granularGrainSize, from.granularGrainSize);
+    put(to.droneVoiceCount, from.droneVoiceCount);
+    put(to.droneInterval, from.droneInterval);
+    put(to.droneDrift, from.droneDrift);
+    put(to.droneDriftRate, from.droneDriftRate);
+    put(to.noiseColor, from.noiseColor);
+    put(to.noiseBurstRate, from.noiseBurstRate);
+    put(to.noiseFilterType, from.noiseFilterType);
+    put(to.noiseFilterCutoff, from.noiseFilterCutoff);
+    put(to.noiseFilterSweep, from.noiseFilterSweep);
+    put(to.envelopeAttackMs, from.envelopeAttackMs);
+    put(to.envelopeReleaseMs, from.envelopeReleaseMs);
+    put(to.envelopeShape, from.envelopeShape);
+    put(to.hold, from.hold);
+    put(to.captureLength, from.captureLength);
+    put(to.dryMode, from.dryMode);
 }
 
-void writeBBDState(BinaryWriter& w, const BBDPreset& p) {
-    // Order MUST match bbd_params.h saveBBDParams()
-    w.writeFloat(p.delayTime);
-    w.writeInt32(p.timeMode);
-    w.writeInt32(p.noteValue);
-    w.writeFloat(p.feedback);
-    w.writeFloat(p.modulationDepth);
-    w.writeFloat(p.modulationRate);
-    w.writeFloat(p.age);
-    w.writeInt32(p.era);
-    w.writeFloat(p.mix);
+void copyReverse(const ReversePreset& from, Iterum::ReverseParams& to) {
+    put(to.chunkSize, from.chunkSize);
+    put(to.timeMode, from.timeMode);
+    put(to.noteValue, from.noteValue);
+    put(to.crossfade, from.crossfade);
+    put(to.playbackMode, from.playbackMode);
+    put(to.feedback, from.feedback);
+    put(to.filterEnabled, from.filterEnabled);
+    put(to.filterCutoff, from.filterCutoff);
+    put(to.filterType, from.filterType);
+    put(to.dryWet, from.dryWet);
 }
 
-void writeDigitalState(BinaryWriter& w, const DigitalPreset& p) {
-    // Order MUST match saveDigitalParams() in digital_params.h
-    w.writeFloat(p.delayTime);
-    w.writeInt32(p.timeMode);
-    w.writeInt32(p.noteValue);
-    w.writeFloat(p.feedback);
-    w.writeInt32(p.limiterCharacter);
-    w.writeInt32(p.era);
-    w.writeFloat(p.age);
-    w.writeFloat(p.modulationDepth);
-    w.writeFloat(p.modulationRate);
-    w.writeInt32(p.modulationWaveform);
-    w.writeFloat(p.mix);
-    w.writeFloat(p.width);
-    w.writeFloat(p.wavefoldAmount);
-    w.writeInt32(p.wavefoldType);
-    w.writeFloat(p.wavefoldSymmetry);
+void copyShimmer(const ShimmerPreset& from, Iterum::ShimmerParams& to) {
+    put(to.delayTime, from.delayTime);
+    put(to.timeMode, from.timeMode);
+    put(to.noteValue, from.noteValue);
+    put(to.pitchSemitones, from.pitchSemitones);
+    put(to.pitchCents, from.pitchCents);
+    put(to.shimmerMix, from.shimmerMix);
+    put(to.feedback, from.feedback);
+    put(to.diffusionSize, from.diffusionSize);
+    put(to.filterEnabled, from.filterEnabled);
+    put(to.filterCutoff, from.filterCutoff);
+    put(to.dryWet, from.dryWet);
 }
 
-void writePingPongState(BinaryWriter& w, const PingPongPreset& p) {
-    w.writeFloat(p.delayTime);
-    w.writeInt32(p.timeMode);
-    w.writeInt32(p.noteValue);
-    w.writeInt32(p.lrRatio);
-    w.writeFloat(p.feedback);
-    w.writeFloat(p.crossFeedback);
-    w.writeFloat(p.width);
-    w.writeFloat(p.modulationDepth);
-    w.writeFloat(p.modulationRate);
-    w.writeFloat(p.mix);
+void copyTape(const TapePreset& from, Iterum::TapeParams& to) {
+    put(to.motorSpeed, from.motorSpeed);
+    put(to.motorInertia, from.motorInertia);
+    put(to.wear, from.wear);
+    put(to.saturation, from.saturation);
+    put(to.age, from.age);
+    put(to.spliceEnabled, from.spliceEnabled);
+    put(to.spliceIntensity, from.spliceIntensity);
+    put(to.feedback, from.feedback);
+    put(to.mix, from.mix);
+    put(to.head1Enabled, from.head1Enabled);
+    put(to.head2Enabled, from.head2Enabled);
+    put(to.head3Enabled, from.head3Enabled);
+    put(to.head1Level, from.head1Level);
+    put(to.head2Level, from.head2Level);
+    put(to.head3Level, from.head3Level);
+    put(to.head1Pan, from.head1Pan);
+    put(to.head2Pan, from.head2Pan);
+    put(to.head3Pan, from.head3Pan);
+    put(to.timeMode, from.timeMode);
+    put(to.noteValue, from.noteValue);
 }
 
-void writeReverseState(BinaryWriter& w, const ReversePreset& p) {
-    // Order MUST match reverse_params.h saveReverseParams()
-    w.writeFloat(p.chunkSize);
-    w.writeInt32(p.timeMode);
-    w.writeInt32(p.noteValue);
-    w.writeFloat(p.crossfade);
-    w.writeInt32(p.playbackMode);
-    w.writeFloat(p.feedback);
-    w.writeInt32(p.filterEnabled);
-    w.writeFloat(p.filterCutoff);
-    w.writeInt32(p.filterType);
-    w.writeFloat(p.dryWet);
+void copyBBD(const BBDPreset& from, Iterum::BBDParams& to) {
+    put(to.delayTime, from.delayTime);
+    put(to.timeMode, from.timeMode);
+    put(to.noteValue, from.noteValue);
+    put(to.feedback, from.feedback);
+    put(to.modulationDepth, from.modulationDepth);
+    put(to.modulationRate, from.modulationRate);
+    put(to.age, from.age);
+    put(to.era, from.era);
+    put(to.mix, from.mix);
 }
 
-void writeMultiTapState(BinaryWriter& w, const MultiTapPreset& p) {
-    // Order MUST match multitap_params.h saveMultiTapParams()
-    w.writeInt32(p.noteValue);
-    w.writeInt32(p.noteModifier);
-    w.writeInt32(p.timingPattern);
-    w.writeInt32(p.spatialPattern);
-    w.writeInt32(p.tapCount);
-    w.writeFloat(p.feedback);
-    w.writeFloat(p.feedbackLPCutoff);
-    w.writeFloat(p.feedbackHPCutoff);
-    w.writeFloat(p.morphTime);
-    w.writeFloat(p.dryWet);
+void copyDigital(const DigitalPreset& from, Iterum::DigitalParams& to) {
+    put(to.delayTime, from.delayTime);
+    put(to.timeMode, from.timeMode);
+    put(to.noteValue, from.noteValue);
+    put(to.feedback, from.feedback);
+    put(to.limiterCharacter, from.limiterCharacter);
+    put(to.era, from.era);
+    put(to.age, from.age);
+    put(to.modulationDepth, from.modulationDepth);
+    put(to.modulationRate, from.modulationRate);
+    put(to.modulationWaveform, from.modulationWaveform);
+    put(to.mix, from.mix);
+    put(to.width, from.width);
+    put(to.wavefoldAmount, from.wavefoldAmount);
+    put(to.wavefoldType, from.wavefoldType);
+    put(to.wavefoldSymmetry, from.wavefoldSymmetry);
+}
 
-    // Custom Pattern Data (spec 046)
-    for (int i = 0; i < 16; ++i) {
-        w.writeFloat(p.customTimeRatios[i]);
+void copyPingPong(const PingPongPreset& from, Iterum::PingPongParams& to) {
+    put(to.delayTime, from.delayTime);
+    put(to.timeMode, from.timeMode);
+    put(to.noteValue, from.noteValue);
+    put(to.lrRatio, from.lrRatio);
+    put(to.feedback, from.feedback);
+    put(to.crossFeedback, from.crossFeedback);
+    put(to.width, from.width);
+    put(to.modulationDepth, from.modulationDepth);
+    put(to.modulationRate, from.modulationRate);
+    put(to.mix, from.mix);
+}
+
+void copyMultiTap(const MultiTapPreset& from, Iterum::MultiTapParams& to) {
+    put(to.noteValue, from.noteValue);
+    put(to.noteModifier, from.noteModifier);
+    put(to.timingPattern, from.timingPattern);
+    put(to.spatialPattern, from.spatialPattern);
+    put(to.tapCount, from.tapCount);
+    put(to.feedback, from.feedback);
+    put(to.feedbackLPCutoff, from.feedbackLPCutoff);
+    put(to.feedbackHPCutoff, from.feedbackHPCutoff);
+    put(to.morphTime, from.morphTime);
+    put(to.dryWet, from.dryWet);
+    for (size_t i = 0; i < std::size(from.customTimeRatios); ++i) {
+        put(to.customTimeRatios[i], from.customTimeRatios[i]);
     }
-    for (int i = 0; i < 16; ++i) {
-        w.writeFloat(p.customLevels[i]);
+    for (size_t i = 0; i < std::size(from.customLevels); ++i) {
+        put(to.customLevels[i], from.customLevels[i]);
     }
-
-    // Snap Division (spec 046)
-    w.writeInt32(p.snapDivision);
+    put(to.snapDivision, from.snapDivision);
+    put(to.customLength, from.customLength);
 }
 
-void writeFreezeState(BinaryWriter& w, const FreezePreset& p) {
-    // Order MUST match freeze_params.h saveFreezeParams()
+/// The preset's component state: what the real Processor's getState returns after loading the definition.
+bool buildComponentState(const PresetDef& preset, std::vector<uint8_t>& out, std::string& why) {
+    using namespace Steinberg;
+    out.clear();
 
-    // Core parameters
-    w.writeFloat(p.dryWet);
-    w.writeInt32(p.patternType);
-    w.writeFloat(p.sliceLengthMs);
-    w.writeInt32(p.sliceMode);
+    auto granular = std::make_unique<Iterum::GranularParams>();
+    auto spectral = std::make_unique<Iterum::SpectralParams>();
+    auto freeze = std::make_unique<Iterum::FreezeParams>();
+    auto reverse = std::make_unique<Iterum::ReverseParams>();
+    auto shimmer = std::make_unique<Iterum::ShimmerParams>();
+    auto tape = std::make_unique<Iterum::TapeParams>();
+    auto bbd = std::make_unique<Iterum::BBDParams>();
+    auto digital = std::make_unique<Iterum::DigitalParams>();
+    auto pingPong = std::make_unique<Iterum::PingPongParams>();
+    auto multiTap = std::make_unique<Iterum::MultiTapParams>();
+    copyGranular(preset.granular, *granular);
+    copySpectral(preset.spectral, *spectral);
+    copyFreeze(preset.freeze, *freeze);
+    copyReverse(preset.reverse, *reverse);
+    copyShimmer(preset.shimmer, *shimmer);
+    copyTape(preset.tape, *tape);
+    copyBBD(preset.bbd, *bbd);
+    copyDigital(preset.digital, *digital);
+    copyPingPong(preset.pingpong, *pingPong);
+    copyMultiTap(preset.multitap, *multiTap);
 
-    // Euclidean parameters
-    w.writeInt32(p.euclideanSteps);
-    w.writeInt32(p.euclideanHits);
-    w.writeInt32(p.euclideanRotation);
-    w.writeInt32(p.patternRate);
+    MemoryStream encoded;
+    if (Iterum::writeComponentState({.gain = preset.gain,
+                                     .mode = static_cast<int32>(preset.mode),
+                                     .granular = *granular,
+                                     .spectral = *spectral,
+                                     .freeze = *freeze,
+                                     .reverse = *reverse,
+                                     .shimmer = *shimmer,
+                                     .tape = *tape,
+                                     .bbd = *bbd,
+                                     .digital = *digital,
+                                     .pingPong = *pingPong,
+                                     .multiTap = *multiTap},
+                                    &encoded) != kResultOk) {
+        why = "writeComponentState failed";
+        return false;
+    }
+    encoded.seek(0, IBStream::kIBSeekSet, nullptr);
 
-    // Granular parameters
-    w.writeFloat(p.granularDensity);
-    w.writeFloat(p.granularPositionJitter);
-    w.writeFloat(p.granularSizeJitter);
-    w.writeFloat(p.granularGrainSize);
-
-    // Drone parameters
-    w.writeInt32(p.droneVoiceCount);
-    w.writeInt32(p.droneInterval);
-    w.writeFloat(p.droneDrift);
-    w.writeFloat(p.droneDriftRate);
-
-    // Noise parameters
-    w.writeInt32(p.noiseColor);
-    w.writeInt32(p.noiseBurstRate);
-    w.writeInt32(p.noiseFilterType);
-    w.writeFloat(p.noiseFilterCutoff);
-    w.writeFloat(p.noiseFilterSweep);
-
-    // Envelope parameters
-    w.writeFloat(p.envelopeAttackMs);
-    w.writeFloat(p.envelopeReleaseMs);
-    w.writeInt32(p.envelopeShape);
-}
-
-// The tails processor.cpp getState() writes after the ten mode packs, in this order
-void writeTapeSyncState(BinaryWriter& w, const TapePreset& p) {
-    // Order MUST match tape_params.h saveTapeSyncParams()
-    w.writeInt32(p.timeMode);
-    w.writeInt32(p.noteValue);
-}
-
-void writeMultiTapLengthState(BinaryWriter& w, const MultiTapPreset& p) {
-    // Order MUST match multitap_params.h saveMultiTapLengthParams()
-    w.writeInt32(p.customLength);
-}
-
-void writeFreezeCaptureState(BinaryWriter& w, const FreezePreset& p) {
-    // Order MUST match freeze_params.h saveFreezeCaptureParams()
-    w.writeInt32(p.hold);
-    w.writeInt32(p.captureLength);
-    w.writeInt32(p.dryMode);
-}
-
-// Write complete component state matching processor.cpp getState() format
-std::vector<uint8_t> buildComponentState(const PresetDef& preset) {
-    BinaryWriter w;
-
-    // 1. Global gain (1.0 unless a preset is level-matched)
-    w.writeFloat(preset.gain);
-
-    // 2. Current mode
-    w.writeInt32(static_cast<int32_t>(preset.mode));
-
-    // 3. All 10 mode parameter packs in order
-    // MUST match processor.cpp getState() order exactly!
-    // Order is by spec number: 034, 033, 031, 030, 029, 024, 025, 026, 027, 028
-
-    writeGranularState(w, preset.granular);   // spec 034
-    writeSpectralState(w, preset.spectral);   // spec 033
-    writeFreezeState(w, preset.freeze);       // spec 031
-    writeReverseState(w, preset.reverse);     // spec 030
-    writeShimmerState(w, preset.shimmer);     // spec 029
-    writeTapeState(w, preset.tape);           // spec 024
-    writeBBDState(w, preset.bbd);             // spec 025
-    writeDigitalState(w, preset.digital);     // spec 026
-    writePingPongState(w, preset.pingpong);   // spec 027
-    writeMultiTapState(w, preset.multitap);   // spec 028
-
-    // 4. The tails, after every mode pack (processor.cpp getState())
-    writeTapeSyncState(w, preset.tape);
-    writeMultiTapLengthState(w, preset.multitap);
-    writeFreezeCaptureState(w, preset.freeze);   // the last fields
-
-    return w.data;
+    constexpr int32 kBlock = 256;
+    Iterum::Processor processor;
+    if (processor.initialize(nullptr) != kResultOk) {
+        why = "Processor::initialize failed";
+        return false;
+    }
+    Vst::ProcessSetup setup{};
+    setup.processMode = Vst::kRealtime;
+    setup.symbolicSampleSize = Vst::kSample32;
+    setup.sampleRate = 48000.0;
+    setup.maxSamplesPerBlock = kBlock;
+    bool ok = processor.setupProcessing(setup) == kResultOk &&
+              processor.setActive(static_cast<TBool>(true)) == kResultOk;
+    if (ok && processor.setState(&encoded) != kResultOk) {
+        why = "Processor::setState refused the definition";
+        ok = false;
+    }
+    if (ok) {
+        std::vector<float> inL(kBlock, 0.0f), inR(kBlock, 0.0f), outL(kBlock, 0.0f), outR(kBlock, 0.0f);
+        float* inChannels[2] = {inL.data(), inR.data()};
+        float* outChannels[2] = {outL.data(), outR.data()};
+        Vst::AudioBusBuffers in{};
+        in.numChannels = 2;
+        in.channelBuffers32 = inChannels;
+        Vst::AudioBusBuffers outBus{};
+        outBus.numChannels = 2;
+        outBus.channelBuffers32 = outChannels;
+        Vst::ProcessData data{};
+        data.processMode = Vst::kRealtime;
+        data.symbolicSampleSize = Vst::kSample32;
+        data.numSamples = kBlock;
+        data.numInputs = 1;
+        data.inputs = &in;
+        data.numOutputs = 1;
+        data.outputs = &outBus;
+        if (processor.process(data) != kResultOk) {
+            why = "Processor::process failed";
+            ok = false;
+        }
+    }
+    if (ok) {
+        MemoryStream saved;
+        if (processor.getState(&saved) != kResultOk) {
+            why = "Processor::getState failed";
+            ok = false;
+        } else {
+            const auto* bytes = reinterpret_cast<const uint8_t*>(saved.getData());
+            out.assign(bytes, bytes + saved.getSize());
+            // The processor may normalize a definition on load (a clamp, a forced mode); say so, never hide it.
+            const auto* def = reinterpret_cast<const uint8_t*>(encoded.getData());
+            const std::vector<uint8_t> asDefined(def, def + encoded.getSize());
+            if (asDefined != out) {
+                const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
+                std::cerr << "NOTE: " << preset.name << ": the processor changed the definition, first at byte "
+                          << (at.first - asDefined.begin()) << std::endl;
+            }
+        }
+    }
+    processor.setActive(static_cast<TBool>(false));
+    processor.terminate();
+    return ok;
 }
 
 // ==============================================================================
@@ -588,7 +623,6 @@ bool writeVstPreset(const std::filesystem::path& path,
     // [48+N]  chunk list entries
 
     const int64_t kHeaderSize = 48;  // 4 + 4 + 32 + 8
-    const int64_t kChunkEntrySize = 20;  // 4 (id) + 8 (offset) + 8 (size)
 
     int64_t compDataOffset = kHeaderSize;
     int64_t compDataSize = static_cast<int64_t>(componentState.size());
@@ -1548,8 +1582,13 @@ int main(int argc, char* argv[]) {
     std::cout << "Generating " << presets.size() << " factory presets..." << std::endl;
 
     for (const auto& preset : presets) {
-        // Build component state
-        auto state = buildComponentState(preset);
+        // Build component state (the real Processor's getState)
+        std::vector<uint8_t> state;
+        std::string why;
+        if (!buildComponentState(preset, state, why)) {
+            std::cerr << "ERROR: " << preset.name << ": " << why << std::endl;
+            continue;
+        }
 
         // Mode subdirectory names (must match resources/presets/ structure)
         const char* modeNames[] = {

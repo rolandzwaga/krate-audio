@@ -1,11 +1,11 @@
 // ==============================================================================
 // Factory Preset Generator for Disrumpo
 // ==============================================================================
-// Generates .vstpreset files matching the Processor::getState() v8 binary format.
-// Run this tool once during development to create factory presets.
-//
-// Reference: plugins/disrumpo/src/processor/processor.cpp getState() (lines 441-712)
-// Reference: tools/preset_generator.cpp (Iterum pattern)
+// Each preset's Comp chunk is what the shipped Disrumpo::Processor::getState()
+// returns, minus the 12-byte instance-ID trailer (state-path audit T4, route C);
+// see "Definition -> Processor -> getState". The definitions keep the state
+// stream's units; the plugin's own reader conversions turn them into a
+// Disrumpo::ComponentState. Enums, ranges and ModDest come from the plugin.
 // ==============================================================================
 
 #include <iostream>
@@ -20,101 +20,44 @@
 #include <array>
 #include <exception>
 #include <iterator>
+#include <memory>
 #include <utility>
+
+#include "plugin_ids.h"                    // ${CMAKE_SOURCE_DIR}/plugins/disrumpo/src
+#include "processor/component_state.h"
+#include "processor/processor.h"
+#include "state_codec.h"
+#include "dsp/sweep_morph_link.h"
+
+#include "public.sdk/source/common/memorystream.h"
+
+// Satisfies moduleinit.cpp's `extern void* moduleHandle;` - the Disrumpo stub
+// (plugins/disrumpo/tests/vstgui_test_stubs.cpp) defines only GetPluginFactory.
+// NOLINTNEXTLINE(misc-use-internal-linkage,cppcoreguidelines-avoid-non-const-global-variables)
+void* moduleHandle = nullptr;
 
 namespace {
 
 // ==============================================================================
-// Binary Writer (matches IBStreamer little-endian format)
+// The plugin's constants and enums (one definition: plugin_ids.h, dsp/, KrateDSP)
 // ==============================================================================
 
-class BinaryWriter {
-public:
-    std::vector<uint8_t> data;
+constexpr int kMaxBands = Disrumpo::kMaxBands;
+constexpr int kMaxMorphNodes = Disrumpo::kMaxMorphNodes;
+constexpr size_t kMaxMacros = Krate::DSP::kMaxMacros;
+constexpr size_t kMaxModRoutings = Krate::DSP::kMaxModRoutings;
+constexpr int kShapeSlotCount = Disrumpo::MorphNode::kShapeSlotCount;
 
-    void writeInt32(int32_t val) {
-        const auto* bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-
-    void writeFloat(float val) {
-        const auto* bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-
-    void writeInt8(int8_t val) {
-        data.push_back(static_cast<uint8_t>(val));
-    }
-};
-
-// ==============================================================================
-// Constants (must match plugin_ids.h and DSP headers)
-// ==============================================================================
-
-constexpr int32_t kPresetVersion = 10;
-constexpr int kMaxBands = 4;
-constexpr int kMaxMorphNodes = 4;
-constexpr size_t kMaxMacros = 4;
-constexpr size_t kMaxModRoutings = 32;
-constexpr int kShapeSlotCount = 10;
-constexpr int kDistortionTypeCount = 26;
-// MorphPad node positions (dsp/morph_node.h kDefaultNodePosX / Y, kDefaultNodeLinePos, legacyNodeLinePos;
-// processor.h kNodePositionsMarker, "NPOS")
-constexpr int32_t kNodePositionsMarker = 0x4E504F53;
-constexpr float kDefaultNodePosX[4] = {0.0f, 1.0f, 0.0f, 1.0f};
-constexpr float kDefaultNodePosY[4] = {0.0f, 0.0f, 1.0f, 1.0f};
-constexpr float kDefaultNodeLinePos[4] = {0.0f, 1.0f, 0.5f, 0.75f};
-
-// The 1D line spot the plugin gives a node of a preset without positions: the band's active nodes evenly at
-// i / (N - 1) (where 1D Linear put them before line positions), an inactive node at its default
-constexpr float legacyNodeLinePos(int node, int activeCount) {
-    if (node >= activeCount) return kDefaultNodeLinePos[node];
-    return activeCount > 1 ? static_cast<float>(node) / static_cast<float>(activeCount - 1) : 0.0f;
-}
-
-// Distortion types (from distortion_types.h)
-enum class DistortionType : uint8_t {
-    SoftClip = 0, HardClip, Tube, Tape, Fuzz, AsymmetricFuzz,
-    SineFold, TriangleFold, SergeFold,
-    FullRectify, HalfRectify,
-    Bitcrush, SampleReduce, Quantize, Aliasing, BitwiseMangler,
-    Temporal,
-    RingSaturation, FeedbackDist, AllpassResonant,
-    Chaos, Formant, Granular, Spectral, Fractal, Stochastic
-};
-
-// Morph modes
-enum class MorphMode : uint8_t { Linear1D = 0, Planar2D, Radial2D };
-
-// Sweep falloff
-enum class SweepFalloff : uint8_t { Sharp = 0, Smooth = 1 };
-
-// Morph link modes
-enum class MorphLinkMode : uint8_t {
-    None = 0, SweepFreq, InverseSweep, EaseIn, EaseOut, HoldRise, Stepped, Custom
-};
-
-// Modulation sources (must match Krate::DSP::ModSource in modulation_types.h)
-enum class ModSource : uint8_t {
-    None = 0, LFO1, LFO2, EnvFollower, Random,
-    Macro1, Macro2, Macro3, Macro4,
-    Chaos, Rungler, SampleHold, PitchFollower, Transient
-};
-
-// Modulation curves
-enum class ModCurve : uint8_t { Linear = 0, Exponential, SCurve, Stepped };
-
-// LFO waveforms
-enum class Waveform : uint8_t { Sine = 0, Triangle, Saw, Square, SampleAndHold, SmoothRandom };
-
-// Chaos models
-enum class ChaosModel : uint8_t { Lorenz = 0, Rossler, Chua, Henon };
-
-// Envelope follower source
-enum class EnvFollowerSource : uint8_t { InputL = 0, InputR, Sum, Mid, Side };
-
-// Sample & Hold source
-enum class SHSource : uint8_t { Random = 0, LFO1, LFO2, External };
+using DistortionType = Disrumpo::DistortionType;
+using MorphMode = Disrumpo::MorphMode;
+using SweepFalloff = Disrumpo::SweepFalloff;
+using MorphLinkMode = Disrumpo::MorphLinkMode;
+using ModSource = Krate::DSP::ModSource;
+using ModCurve = Krate::DSP::ModCurve;
+using Waveform = Krate::DSP::Waveform;
+using ChaosModel = Krate::DSP::ChaosModel;
+using EnvFollowerSource = Krate::DSP::EnvFollowerSourceType;
+using SHSource = Krate::DSP::SampleHoldInputType;
 
 // ==============================================================================
 // Preset State Structs
@@ -282,193 +225,6 @@ struct DisrumpoPresetState {
 
     // Morph (v6+)
     std::array<BandMorphState, kMaxBands> bandMorph{};
-
-    // Serialize to binary matching getState() format exactly
-    std::vector<uint8_t> serialize() const {
-        BinaryWriter w;
-
-        // Version
-        w.writeInt32(kPresetVersion);
-
-        // Global params (v1+)
-        w.writeFloat(inputGain);
-        w.writeFloat(outputGain);
-        w.writeFloat(globalMix);
-
-        // Band count (v2+)
-        w.writeInt32(bandCount);
-
-        // Per-band state (4 bands always)
-        for (int b = 0; b < kMaxBands; ++b) {
-            const auto& bs = bands[static_cast<size_t>(b)];
-            w.writeFloat(bs.gainDb);
-            w.writeFloat(bs.pan);
-            w.writeInt8(static_cast<int8_t>(bs.solo ? 1 : 0));
-            w.writeInt8(static_cast<int8_t>(bs.bypass ? 1 : 0));
-            w.writeInt8(static_cast<int8_t>(bs.mute ? 1 : 0));
-        }
-
-        // Crossover frequencies (3 floats)
-        for (int c = 0; c < kMaxBands - 1; ++c) {
-            w.writeFloat(crossoverFreqs[static_cast<size_t>(c)]);
-        }
-
-        // === Sweep System (v4+) ===
-
-        // Sweep Core (6 values)
-        w.writeInt8(static_cast<int8_t>(sweep.enabled ? 1 : 0));
-        w.writeFloat(sweep.freqNorm);
-        w.writeFloat(sweep.widthNorm);
-        w.writeFloat(sweep.intensityNorm);
-        w.writeInt8(static_cast<int8_t>(sweep.falloff));
-        w.writeInt8(static_cast<int8_t>(sweep.morphLink));
-
-        // LFO (6 values)
-        w.writeInt8(static_cast<int8_t>(sweep.lfoEnabled ? 1 : 0));
-        w.writeFloat(sweep.lfoRateNorm);
-        w.writeInt8(static_cast<int8_t>(sweep.lfoWaveform));
-        w.writeFloat(sweep.lfoDepth);
-        w.writeInt8(static_cast<int8_t>(sweep.lfoSync ? 1 : 0));
-        w.writeInt8(sweep.lfoNoteIndex);
-
-        // Envelope (4 values)
-        w.writeInt8(static_cast<int8_t>(sweep.envEnabled ? 1 : 0));
-        w.writeFloat(sweep.envAttackNorm);
-        w.writeFloat(sweep.envReleaseNorm);
-        w.writeFloat(sweep.envSensitivity);
-
-        // Custom Curve
-        w.writeInt32(sweep.curvePointCount);
-        for (int32_t i = 0; i < sweep.curvePointCount; ++i) {
-            w.writeFloat(sweep.curvePoints[static_cast<size_t>(i * 2)]);     // x
-            w.writeFloat(sweep.curvePoints[static_cast<size_t>(i * 2 + 1)]); // y
-        }
-
-        // === Modulation System (v5+) ===
-
-        // LFO 1 (7 values)
-        w.writeFloat(modSources.lfo1RateNorm);
-        w.writeInt8(static_cast<int8_t>(modSources.lfo1Shape));
-        w.writeFloat(modSources.lfo1PhaseNorm);
-        w.writeInt8(static_cast<int8_t>(modSources.lfo1Sync ? 1 : 0));
-        w.writeInt8(modSources.lfo1NoteIndex);
-        w.writeInt8(static_cast<int8_t>(modSources.lfo1Unipolar ? 1 : 0));
-        w.writeInt8(static_cast<int8_t>(modSources.lfo1Retrigger ? 1 : 0));
-
-        // LFO 2 (7 values)
-        w.writeFloat(modSources.lfo2RateNorm);
-        w.writeInt8(static_cast<int8_t>(modSources.lfo2Shape));
-        w.writeFloat(modSources.lfo2PhaseNorm);
-        w.writeInt8(static_cast<int8_t>(modSources.lfo2Sync ? 1 : 0));
-        w.writeInt8(modSources.lfo2NoteIndex);
-        w.writeInt8(static_cast<int8_t>(modSources.lfo2Unipolar ? 1 : 0));
-        w.writeInt8(static_cast<int8_t>(modSources.lfo2Retrigger ? 1 : 0));
-
-        // Envelope Follower (4 values)
-        w.writeFloat(modSources.envAttackNorm);
-        w.writeFloat(modSources.envReleaseNorm);
-        w.writeFloat(modSources.envSensitivity);
-        w.writeInt8(static_cast<int8_t>(modSources.envSource));
-
-        // Random (3 values)
-        w.writeFloat(modSources.randomRateNorm);
-        w.writeFloat(modSources.randomSmoothness);
-        w.writeInt8(static_cast<int8_t>(modSources.randomSync ? 1 : 0));
-
-        // Chaos (3 values)
-        w.writeInt8(static_cast<int8_t>(modSources.chaosModel));
-        w.writeFloat(modSources.chaosSpeedNorm);
-        w.writeFloat(modSources.chaosCoupling);
-
-        // Sample & Hold (3 values)
-        w.writeInt8(static_cast<int8_t>(modSources.shSource));
-        w.writeFloat(modSources.shRateNorm);
-        w.writeFloat(modSources.shSlewNorm);
-
-        // Pitch Follower (4 values)
-        w.writeFloat(modSources.pitchMinNorm);
-        w.writeFloat(modSources.pitchMaxNorm);
-        w.writeFloat(modSources.pitchConfidence);
-        w.writeFloat(modSources.pitchTrackNorm);
-
-        // Transient (3 values)
-        w.writeFloat(modSources.transSensitivity);
-        w.writeFloat(modSources.transAttackNorm);
-        w.writeFloat(modSources.transDecayNorm);
-
-        // Macros (4 x 4 = 16 values)
-        for (size_t m = 0; m < kMaxMacros; ++m) {
-            w.writeFloat(macros[m].value);
-            w.writeFloat(macros[m].minOutput);
-            w.writeFloat(macros[m].maxOutput);
-            w.writeInt8(static_cast<int8_t>(macros[m].curve));
-        }
-
-        // Routings (32 x 4 values)
-        for (size_t r = 0; r < kMaxModRoutings; ++r) {
-            w.writeInt8(static_cast<int8_t>(routings[r].source));
-            w.writeInt32(routings[r].destParamId);
-            w.writeFloat(routings[r].amount);
-            w.writeInt8(static_cast<int8_t>(routings[r].curve));
-        }
-
-        // === Morph Node State (v6+) ===
-        for (int b = 0; b < kMaxBands; ++b) {
-            const auto& bm = bandMorph[static_cast<size_t>(b)];
-
-            w.writeFloat(bm.morphX);
-            w.writeFloat(bm.morphY);
-            w.writeInt8(static_cast<int8_t>(bm.morphMode));
-            w.writeInt8(static_cast<int8_t>(bm.activeNodeCount));
-            w.writeFloat(bm.morphSmoothing);
-
-            for (int n = 0; n < kMaxMorphNodes; ++n) {
-                const auto& mn = bm.nodes[static_cast<size_t>(n)];
-                w.writeInt8(static_cast<int8_t>(mn.type));
-                w.writeFloat(mn.drive);
-                w.writeFloat(mn.mix);
-                w.writeFloat(mn.toneHz);
-                w.writeFloat(mn.bias);
-                w.writeFloat(mn.folds);
-                w.writeFloat(mn.bitDepth);
-
-                // v9: Shape parameter slots (10 floats)
-                for (float slot : mn.shapeSlots) {
-                    w.writeFloat(slot);
-                }
-
-                // v9: Per-type shadow storage (26 types × 10 slots)
-                // Write default 0.5 for all types, except the active type
-                // gets the current shapeSlots values (so they're preserved on load)
-                int activeType = static_cast<int>(mn.type);
-                for (int t = 0; t < kDistortionTypeCount; ++t) {
-                    for (float slot : mn.shapeSlots) {
-                        w.writeFloat(t == activeType ? slot : 0.5f);
-                    }
-                }
-            }
-        }
-
-        // MorphPad node positions (Processor::getState's trailer block, tagged "NPOS"): only when the preset moves a
-        // node, so every preset that keeps the corners stays byte-identical
-        bool anyPosition = false;
-        for (const auto& bm : bandMorph) {
-            for (const auto& mn : bm.nodes) anyPosition = anyPosition || mn.hasPosition || mn.hasLinePos;
-        }
-        if (anyPosition) {
-            w.writeInt32(kNodePositionsMarker);
-            for (const auto& bm : bandMorph) {
-                for (int n = 0; n < kMaxMorphNodes; ++n) {
-                    const auto& mn = bm.nodes[static_cast<size_t>(n)];
-                    w.writeFloat(mn.hasPosition ? mn.posX : kDefaultNodePosX[n]);
-                    w.writeFloat(mn.hasPosition ? mn.posY : kDefaultNodePosY[n]);
-                    w.writeFloat(mn.hasLinePos ? mn.linePos : legacyNodeLinePos(n, bm.activeNodeCount));
-                }
-            }
-        }
-
-        return w.data;
-    }
 };
 
 // ==============================================================================
@@ -909,23 +665,23 @@ void addRouting(DisrumpoPresetState& s, size_t slot, ModSource src,
     }
 }
 
-// Modulation destination indices (matching plugin_ids.h ModDest namespace)
+// Modulation destination indices: the plugin's ModDest (plugin_ids.h), under the definitions' helper names
 namespace ModDest {
-    constexpr int32_t kInputGain = 0;
-    constexpr int32_t kOutputGain = 1;
-    constexpr int32_t kGlobalMix = 2;
-    constexpr int32_t kSweepFrequency = 3;
-    constexpr int32_t kSweepWidth = 4;
-    constexpr int32_t kSweepIntensity = 5;
-    constexpr int32_t kBandBase = 6;
-    constexpr int32_t kParamsPerBand = 6;
-    // Per band: +0=MorphX, +1=MorphY, +2=Drive, +3=Mix, +4=BandGain, +5=BandPan
-    constexpr int32_t bandMorphX(int band) { return kBandBase + band * kParamsPerBand + 0; }
-    constexpr int32_t bandMorphY(int band) { return kBandBase + band * kParamsPerBand + 1; }
-    constexpr int32_t bandDrive(int band)  { return kBandBase + band * kParamsPerBand + 2; }
-    constexpr int32_t bandMix(int band)    { return kBandBase + band * kParamsPerBand + 3; }
-    constexpr int32_t bandGain(int band)   { return kBandBase + band * kParamsPerBand + 4; }
-    constexpr int32_t bandPan(int band)    { return kBandBase + band * kParamsPerBand + 5; }
+    constexpr int32_t kInputGain = static_cast<int32_t>(Disrumpo::ModDest::kInputGain);
+    constexpr int32_t kOutputGain = static_cast<int32_t>(Disrumpo::ModDest::kOutputGain);
+    constexpr int32_t kGlobalMix = static_cast<int32_t>(Disrumpo::ModDest::kGlobalMix);
+    constexpr int32_t kSweepFrequency = static_cast<int32_t>(Disrumpo::ModDest::kSweepFrequency);
+    constexpr int32_t kSweepWidth = static_cast<int32_t>(Disrumpo::ModDest::kSweepWidth);
+    constexpr int32_t kSweepIntensity = static_cast<int32_t>(Disrumpo::ModDest::kSweepIntensity);
+    constexpr int32_t band(int b, uint32_t offset) {
+        return static_cast<int32_t>(Disrumpo::ModDest::bandParam(static_cast<uint8_t>(b), offset));
+    }
+    constexpr int32_t bandMorphX(int b) { return band(b, Disrumpo::ModDest::kBandMorphX); }
+    constexpr int32_t bandMorphY(int b) { return band(b, Disrumpo::ModDest::kBandMorphY); }
+    constexpr int32_t bandDrive(int b)  { return band(b, Disrumpo::ModDest::kBandDrive); }
+    constexpr int32_t bandMix(int b)    { return band(b, Disrumpo::ModDest::kBandMix); }
+    constexpr int32_t bandGain(int b)   { return band(b, Disrumpo::ModDest::kBandGain); }
+    constexpr int32_t bandPan(int b)    { return band(b, Disrumpo::ModDest::kBandPan); }
 }
 
 // ==============================================================================
@@ -1155,7 +911,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.crossoverFreqs[1] = 5000.0f;
         enableSweep(p.state, 0.7f, 0.12f, 0.9f);
         p.state.sweep.falloff = SweepFalloff::Sharp;
-        enableSweepLFO(p.state, 0.25f, 0.5f, Waveform::Saw);
+        enableSweepLFO(p.state, 0.25f, 0.5f, Waveform::Sawtooth);
         // Low: feedback dist with short delay
         setBandType(p.state.bandMorph[0], DistortionType::FeedbackDist, 3.5f, 3000.0f);
         shapeFeedback(p.state.bandMorph[0].nodes[0], 0.7f, 8.0f, 0.6f, 1, 0.4f, 2);
@@ -1180,7 +936,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.crossoverFreqs[1] = 1000.0f;
         p.state.crossoverFreqs[2] = 5000.0f;
         enableSweep(p.state, 0.5f, 0.8f, 0.35f, MorphLinkMode::EaseOut);
-        enableSweepLFO(p.state, 0.2f, 0.5f, Waveform::Saw);
+        enableSweepLFO(p.state, 0.2f, 0.5f, Waveform::Sawtooth);
         // Low: tape with flutter
         setMorphAB(p.state.bandMorph[0], DistortionType::Tape, DistortionType::Tube,
                    2.0f, 2.5f, 1500.0f, 2000.0f);
@@ -1238,7 +994,7 @@ std::vector<PresetDef> createAllPresets() {
         shapeBitcrush(p.state.bandMorph[2].nodes[1], 6.0f, 0.05f, 0, 0.35f);
         addRouting(p.state, 0, ModSource::LFO2, ModDest::bandDrive(1), 0.2f);
         p.state.modSources.lfo2RateNorm = 0.55f;
-        p.state.modSources.lfo2Shape = Waveform::SampleAndHold;
+        p.state.modSources.lfo2Shape = Waveform::SampleHold;
         p.state.bands[2].gainDb = -2.0f;
         presets.push_back(p);
     }
@@ -1252,7 +1008,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.crossoverFreqs[1] = 1500.0f;
         p.state.crossoverFreqs[2] = 6000.0f;
         enableSweep(p.state, 0.4f, 0.3f, 0.7f, MorphLinkMode::Stepped);
-        enableSweepLFO(p.state, 0.35f, 0.6f, Waveform::Saw);
+        enableSweepLFO(p.state, 0.35f, 0.6f, Waveform::Sawtooth);
         // Low: sine fold, low count
         setBandType(p.state.bandMorph[0], DistortionType::SineFold, 2.5f, 2000.0f);
         shapeSineFold(p.state.bandMorph[0].nodes[0], 2.0f, 0.0f, 0.2f);
@@ -1371,7 +1127,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.crossoverFreqs[1] = 1500.0f;
         p.state.crossoverFreqs[2] = 6000.0f;
         enableSweep(p.state, 0.5f, 0.5f, 0.45f);
-        enableSweepLFO(p.state, 0.5f, 0.7f, Waveform::SampleAndHold);
+        enableSweepLFO(p.state, 0.5f, 0.7f, Waveform::SampleHold);
         // Low: bitcrush 10-bit with dither
         setBandType(p.state.bandMorph[0], DistortionType::Bitcrush, 1.5f, 2500.0f);
         shapeBitcrush(p.state.bandMorph[0].nodes[0], 7.0f, 0.3f, 0, 0.1f);
@@ -2316,7 +2072,7 @@ std::vector<PresetDef> createAllPresets() {
         addRouting(p.state, 1, ModSource::LFO1, ModDest::bandDrive(1), 0.25f);
         p.state.modSources.envSensitivity = 0.8f;
         p.state.modSources.lfo1RateNorm = 0.6f;
-        p.state.modSources.lfo1Shape = Waveform::SampleAndHold;
+        p.state.modSources.lfo1Shape = Waveform::SampleHold;
         presets.push_back(p);
     }
     { // Modulated Edge: morph + LFO animated hard clip→fuzz
@@ -2341,7 +2097,7 @@ std::vector<PresetDef> createAllPresets() {
         addRouting(p.state, 1, ModSource::LFO2, ModDest::bandDrive(2), 0.3f);
         addRouting(p.state, 2, ModSource::EnvFollower, ModDest::bandDrive(0), 0.25f);
         p.state.modSources.lfo1RateNorm = 0.5f;
-        p.state.modSources.lfo1Shape = Waveform::Saw;
+        p.state.modSources.lfo1Shape = Waveform::Sawtooth;
         p.state.modSources.lfo2RateNorm = 0.7f;
         p.state.modSources.lfo2Shape = Waveform::Triangle;
         p.state.modSources.envSensitivity = 0.7f;
@@ -2399,7 +2155,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.modSources.lfo1RateNorm = 0.4f;
         p.state.modSources.lfo1Shape = Waveform::Triangle;
         p.state.modSources.lfo2RateNorm = 0.6f;
-        p.state.modSources.lfo2Shape = Waveform::Saw;
+        p.state.modSources.lfo2Shape = Waveform::Sawtooth;
         p.state.modSources.envSensitivity = 0.7f;
         presets.push_back(p);
     }
@@ -2425,7 +2181,7 @@ std::vector<PresetDef> createAllPresets() {
         addRouting(p.state, 2, ModSource::EnvFollower, ModDest::bandDrive(0), 0.2f);
         p.state.modSources.transSensitivity = 0.8f;
         p.state.modSources.lfo1RateNorm = 0.55f;
-        p.state.modSources.lfo1Shape = Waveform::SampleAndHold;
+        p.state.modSources.lfo1Shape = Waveform::SampleHold;
         p.state.modSources.envSensitivity = 0.7f;
         presets.push_back(p);
     }
@@ -2811,7 +2567,7 @@ std::vector<PresetDef> createAllPresets() {
         addRouting(p.state, 1, ModSource::LFO1, ModDest::bandDrive(2), 0.2f);
         p.state.modSources.transSensitivity = 0.7f;
         p.state.modSources.lfo1RateNorm = 0.6f;
-        p.state.modSources.lfo1Shape = Waveform::SampleAndHold;
+        p.state.modSources.lfo1Shape = Waveform::SampleHold;
         presets.push_back(p);
     }
     { // Temporal Snap: temporal on mids, hard clip kicks, aliasing cymbals
@@ -2917,7 +2673,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.modSources.shRateNorm = 0.5f;
         p.state.modSources.shSlewNorm = 0.2f;
         p.state.modSources.lfo1RateNorm = 0.7f;
-        p.state.modSources.lfo1Shape = Waveform::SampleAndHold;
+        p.state.modSources.lfo1Shape = Waveform::SampleHold;
         presets.push_back(p);
     }
     { // Transient Shape: transient controls mix/drive differently per band
@@ -2999,7 +2755,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.crossoverFreqs[1] = 1500.0f;
         p.state.crossoverFreqs[2] = 5000.0f;
         enableSweep(p.state, 0.5f, 0.6f, 0.5f);
-        enableSweepLFO(p.state, 0.4f, 0.7f, Waveform::SampleAndHold);
+        enableSweepLFO(p.state, 0.4f, 0.7f, Waveform::SampleHold);
         setBandType(p.state.bandMorph[0], DistortionType::Granular, 2.5f, 2000.0f);
         shapeGranular(p.state.bandMorph[0].nodes[0], 20.0f, 0.7f, 0.3f, 0.2f, 0.5f, 0.4f, 1, 2);
         setBandType(p.state.bandMorph[1], DistortionType::Spectral, 2.5f, 4500.0f);
@@ -3149,7 +2905,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.modSources.chaosSpeedNorm = 0.35f;
         p.state.modSources.chaosCoupling = 0.6f;
         p.state.modSources.lfo1RateNorm = 0.25f;
-        p.state.modSources.lfo1Shape = Waveform::Saw;
+        p.state.modSources.lfo1Shape = Waveform::Sawtooth;
         presets.push_back(p);
     }
     { // Bitwise Mangler: bitwise morph + aliasing + quantize per band
@@ -3171,7 +2927,7 @@ std::vector<PresetDef> createAllPresets() {
         addRouting(p.state, 1, ModSource::SampleHold, ModDest::bandDrive(0), 0.4f);
         addRouting(p.state, 2, ModSource::LFO2, ModDest::bandPan(2), 0.3f);
         p.state.modSources.lfo1RateNorm = 0.4f;
-        p.state.modSources.lfo1Shape = Waveform::Saw;
+        p.state.modSources.lfo1Shape = Waveform::Sawtooth;
         p.state.modSources.lfo2RateNorm = 0.6f;
         p.state.modSources.lfo2Shape = Waveform::Sine;
         p.state.modSources.shRateNorm = 0.35f;
@@ -3223,7 +2979,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.modSources.shRateNorm = 0.35f;
         p.state.modSources.shSlewNorm = 0.2f;
         p.state.modSources.lfo1RateNorm = 0.6f;
-        p.state.modSources.lfo1Shape = Waveform::SampleAndHold;
+        p.state.modSources.lfo1Shape = Waveform::SampleHold;
         p.state.bands[0].pan = -0.15f;
         p.state.bands[2].pan = 0.15f;
         presets.push_back(p);
@@ -3337,7 +3093,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.crossoverFreqs[0] = 250.0f;
         p.state.crossoverFreqs[1] = 4000.0f;
         enableSweep(p.state, 0.5f, 0.5f, 0.7f);
-        enableSweepLFO(p.state, 0.5f, 0.8f, Waveform::Saw);
+        enableSweepLFO(p.state, 0.5f, 0.8f, Waveform::Sawtooth);
         setBandType(p.state.bandMorph[0], DistortionType::SergeFold, 4.0f, 2500.0f);
         shapeSergeFold(p.state.bandMorph[0].nodes[0], 6.0f, -0.3f, 3, 0.15f, 0.5f, 0.05f);
         setBandType(p.state.bandMorph[1], DistortionType::SineFold, 3.5f, 5000.0f);
@@ -3350,7 +3106,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.modSources.lfo1RateNorm = 0.3f;
         p.state.modSources.lfo1Shape = Waveform::Triangle;
         p.state.modSources.lfo2RateNorm = 0.45f;
-        p.state.modSources.lfo2Shape = Waveform::Saw;
+        p.state.modSources.lfo2Shape = Waveform::Sawtooth;
         p.state.modSources.chaosSpeedNorm = 0.25f;
         p.state.bands[0].pan = -0.2f;
         p.state.bands[2].pan = 0.2f;
@@ -3379,7 +3135,7 @@ std::vector<PresetDef> createAllPresets() {
         p.state.modSources.lfo1RateNorm = 0.35f;
         p.state.modSources.lfo1Shape = Waveform::Sine;
         p.state.modSources.lfo2RateNorm = 0.5f;
-        p.state.modSources.lfo2Shape = Waveform::SampleAndHold;
+        p.state.modSources.lfo2Shape = Waveform::SampleHold;
         p.state.modSources.transSensitivity = 0.7f;
         p.state.modSources.chaosSpeedNorm = 0.3f;
         presets.push_back(p);
@@ -3988,7 +3744,7 @@ std::vector<PresetDef> createAllPresets() {
         addRouting(p.state, 0, ModSource::LFO1, ModDest::bandDrive(1), 0.3f);
         addRouting(p.state, 1, ModSource::Chaos, ModDest::bandDrive(2), 0.2f);
         p.state.modSources.lfo1RateNorm = 0.5f;
-        p.state.modSources.lfo1Shape = Waveform::SampleAndHold;
+        p.state.modSources.lfo1Shape = Waveform::SampleHold;
         p.state.modSources.chaosSpeedNorm = 0.3f;
         p.state.bands[0].pan = -0.15f;
         p.state.bands[2].pan = 0.15f;
@@ -4012,7 +3768,7 @@ std::vector<PresetDef> createAllPresets() {
         addRouting(p.state, 0, ModSource::LFO1, ModDest::bandMorphX(1), 0.5f);
         addRouting(p.state, 1, ModSource::Random, ModDest::bandDrive(1), 0.2f);
         p.state.modSources.lfo1RateNorm = 0.35f;
-        p.state.modSources.lfo1Shape = Waveform::Saw;
+        p.state.modSources.lfo1Shape = Waveform::Sawtooth;
         p.state.modSources.randomRateNorm = 0.25f;
         p.state.modSources.randomSmoothness = 0.4f;
         presets.push_back(p);
@@ -4276,9 +4032,256 @@ constexpr OutputTrim kOutputTrims[] = {
     {.preset = "Sweep/Wide_Sweep", .db = 8.2f},
 };
 
-/// Output Gain dB [-24, +24] -> normalized [0, 1] (the processor's kGainMinDb / kGainRangeDb)
+// ==============================================================================
+// Definition -> Processor -> getState (state-path audit T4, route C)
+// ==============================================================================
+// A definition (in the state stream's units) becomes a Disrumpo::ComponentState through the plugin's own reader
+// conversions (state_codec.h, sweep_morph_link.h, morph_node.h), is encoded by Disrumpo::writeComponentState, loaded
+// with Processor::setState, run for one block, and saved with Processor::getState. The 12-byte instance-ID trailer
+// is cut off (user ruling: a factory preset names no instance). The generator writes no state and clamps nothing.
+
+void copyDefinition(const DisrumpoPresetState& d, Disrumpo::ComponentState& s) {
+
+    // Every section a full stream carries
+    s.hasBands = true;
+    s.hasCrossover.fill(true);
+    s.hasSweep = true;
+    s.hasModulation = true;
+    s.hasMorph = true;
+
+    s.inputGain = d.inputGain;
+    s.outputGain = d.outputGain;
+    s.globalMix = d.globalMix;
+    s.bandCount = d.bandCount;
+    for (size_t b = 0; b < d.bands.size(); ++b) {
+        s.bandStates[b].gainDb = d.bands[b].gainDb;
+        s.bandStates[b].pan = d.bands[b].pan;
+        s.bandStates[b].solo = d.bands[b].solo;
+        s.bandStates[b].bypass = d.bands[b].bypass;
+        s.bandStates[b].mute = d.bands[b].mute;
+    }
+    for (size_t c = 0; c < d.crossoverFreqs.size(); ++c) {
+        s.crossoverHz[c] = d.crossoverFreqs[c];
+    }
+
+    // Sweep
+    const SweepState& sw = d.sweep;
+    s.sweepEnabled = sw.enabled;
+    s.sweepFrequencyHz = Disrumpo::denormalizeSweepFrequency(sw.freqNorm);
+    s.sweepWidthNorm = sw.widthNorm;
+    s.sweepIntensityNorm = sw.intensityNorm;
+    s.sweepFalloff = sw.falloff;
+    s.sweepMorphLink = sw.morphLink;
+    s.sweepLfoEnabled = sw.lfoEnabled;
+    s.sweepLfoRateHz = Disrumpo::lfoRateNormToHz(sw.lfoRateNorm);
+    s.sweepLfoWaveform = sw.lfoWaveform;
+    s.sweepLfoDepth = sw.lfoDepth;
+    s.sweepLfoSync = sw.lfoSync;
+    const auto sweepNote = Disrumpo::noteFromStreamIndex(sw.lfoNoteIndex, Disrumpo::kPresetVersion);
+    s.sweepLfoNoteValue = sweepNote.note;
+    s.sweepLfoNoteModifier = sweepNote.modifier;
+    s.sweepEnvEnabled = sw.envEnabled;
+    s.sweepEnvAttackMs = Disrumpo::kSweepEnvAttackMsRange.toPlain(sw.envAttackNorm);
+    s.sweepEnvReleaseMs = Disrumpo::kSweepEnvReleaseMsRange.toPlain(sw.envReleaseNorm);
+    s.sweepEnvSensitivity = sw.envSensitivity;
+    // The custom curve's points: the endpoints' y at x = 0 and 1, the points between added
+    s.customCurve.reset();
+    const int points = sw.curvePointCount;
+    if (points >= 1) {
+        s.customCurve.setBreakpoint(0, 0.0f, sw.curvePoints[1]);
+    }
+    for (int i = 1; i < points - 1; ++i) {
+        s.customCurve.addBreakpoint(sw.curvePoints[static_cast<size_t>(i * 2)],
+                                    sw.curvePoints[static_cast<size_t>(i * 2 + 1)]);
+    }
+    if (points >= 2) {
+        s.customCurve.setBreakpoint(s.customCurve.getBreakpointCount() - 1, 1.0f,
+                                    sw.curvePoints[static_cast<size_t>((points - 1) * 2 + 1)]);
+    }
+
+    // Modulation sources
+    const ModSourceState& m = d.modSources;
+    const auto lfo = [](float rateNorm, Waveform shape, float phaseNorm, bool sync, int8_t noteIndex, bool unipolar,
+                        bool retrigger) {
+        const auto note = Disrumpo::noteFromStreamIndex(noteIndex, Disrumpo::kPresetVersion);
+        return Disrumpo::ModLfoState{.rateHz = Disrumpo::lfoRateNormToHz(rateNorm),
+                           .waveform = shape,
+                           .phaseDeg = Disrumpo::kLfoPhaseDegRange.toPlain(phaseNorm),
+                           .tempoSync = sync,
+                           .noteValue = note.note,
+                           .noteModifier = note.modifier,
+                           .unipolar = unipolar,
+                           .retrigger = retrigger};
+    };
+    s.lfo1 = lfo(m.lfo1RateNorm, m.lfo1Shape, m.lfo1PhaseNorm, m.lfo1Sync, m.lfo1NoteIndex, m.lfo1Unipolar,
+                 m.lfo1Retrigger);
+    s.lfo2 = lfo(m.lfo2RateNorm, m.lfo2Shape, m.lfo2PhaseNorm, m.lfo2Sync, m.lfo2NoteIndex, m.lfo2Unipolar,
+                 m.lfo2Retrigger);
+    s.envFollowerAttackMs = Disrumpo::kEnvFollowerAttackMsRange.toPlain(m.envAttackNorm);
+    s.envFollowerReleaseMs = Disrumpo::kEnvFollowerReleaseMsRange.toPlain(m.envReleaseNorm);
+    s.envFollowerSensitivity = m.envSensitivity;
+    s.envFollowerSource = m.envSource;
+    s.randomRateHz = Disrumpo::kRandomRateHzRange.toPlain(m.randomRateNorm);
+    s.randomSmoothness = m.randomSmoothness;
+    s.randomTempoSync = m.randomSync;
+    s.chaosModel = m.chaosModel;
+    s.chaosSpeed = Disrumpo::kChaosSpeedRange.toPlain(m.chaosSpeedNorm);
+    s.chaosCoupling = m.chaosCoupling;
+    s.sampleHoldSource = m.shSource;
+    s.sampleHoldRateHz = Disrumpo::kSampleHoldRateHzRange.toPlain(m.shRateNorm);
+    s.sampleHoldSlewMs = Disrumpo::kSampleHoldSlewMsRange.toPlain(m.shSlewNorm);
+    s.pitchFollowerMinHz = Disrumpo::kPitchFollowerMinHzRange.toPlain(m.pitchMinNorm);
+    s.pitchFollowerMaxHz = Disrumpo::kPitchFollowerMaxHzRange.toPlain(m.pitchMaxNorm);
+    s.pitchFollowerConfidence = m.pitchConfidence;
+    s.pitchFollowerTrackingMs = Disrumpo::kPitchFollowerTrackingMsRange.toPlain(m.pitchTrackNorm);
+    s.transientSensitivity = m.transSensitivity;
+    s.transientAttackMs = Disrumpo::kTransientAttackMsRange.toPlain(m.transAttackNorm);
+    s.transientDecayMs = Disrumpo::kTransientDecayMsRange.toPlain(m.transDecayNorm);
+
+    for (size_t i = 0; i < d.macros.size(); ++i) {
+        s.macros[i] = Krate::DSP::MacroConfig{.value = d.macros[i].value,
+                                              .minOutput = d.macros[i].minOutput,
+                                              .maxOutput = d.macros[i].maxOutput,
+                                              .curve = d.macros[i].curve};
+    }
+    for (size_t i = 0; i < d.routings.size(); ++i) {
+        Krate::DSP::ModRouting r{};
+        r.source = d.routings[i].source;
+        r.destParamId = static_cast<uint32_t>(d.routings[i].destParamId);
+        r.amount = d.routings[i].amount;
+        r.curve = d.routings[i].curve;
+        r.active = (r.source != Krate::DSP::ModSource::None);
+        s.routings[i] = r;
+    }
+
+    // Morph: per band, then per node (positions: the definition's, else the plugin's defaults)
+    for (size_t b = 0; b < d.bandMorph.size(); ++b) {
+        const BandMorphState& bm = d.bandMorph[b];
+        Disrumpo::BandMorphCache& cache = s.morph[b];
+        cache.morphX = bm.morphX;
+        cache.morphY = bm.morphY;
+        cache.morphMode = bm.morphMode;
+        cache.activeNodeCount = bm.activeNodeCount;
+        cache.morphSmoothingMs = bm.morphSmoothing;
+        for (size_t n = 0; n < bm.nodes.size(); ++n) {
+            const MorphNodeState& def = bm.nodes[n];
+            Disrumpo::MorphNode& node = cache.nodes[n];
+            node.type = def.type;
+            node.commonParams.drive = def.drive;
+            node.commonParams.mix = def.mix;
+            node.commonParams.toneHz = def.toneHz;
+            node.params.bias = def.bias;
+            node.params.folds = def.folds;
+            node.params.bitDepth = def.bitDepth;
+            std::copy(std::begin(def.shapeSlots), std::end(def.shapeSlots), std::begin(node.shapeSlots));
+            const int index = static_cast<int>(n);
+            node.posX = def.hasPosition ? def.posX : Disrumpo::kDefaultNodePosX[n];
+            node.posY = def.hasPosition ? def.posY : Disrumpo::kDefaultNodePosY[n];
+            node.linePos = def.hasLinePos ? def.linePos : Disrumpo::legacyNodeLinePos(index, bm.activeNodeCount);
+            // The node's shape slots also seed its own type's shadow; the other types keep the 0.5 default
+            auto& shadow = cache.shapeShadow[n];
+            for (int t = 0; t < Disrumpo::kDistortionTypeCount; ++t) {
+                for (int sl = 0; sl < Disrumpo::MorphNode::kShapeSlotCount; ++sl) {
+                    shadow.typeSlots[t][sl] = (t == static_cast<int>(def.type)) ? def.shapeSlots[sl] : 0.5f;
+                }
+            }
+        }
+    }
+}
+
+/// The preset's component state: what the real Processor's getState returns after loading the definition, with
+/// the instance-ID trailer cut off. A NOTE says when the processor changed the definition on the way.
+bool buildComponentState(const DisrumpoPresetState& definition, const std::string& key, std::vector<uint8_t>& out,
+                         std::string& why) {
+    using namespace Steinberg;
+    out.clear();
+
+    auto state = std::make_unique<Disrumpo::ComponentState>();
+    copyDefinition(definition, *state);
+    MemoryStream encoded;
+    if (Disrumpo::writeComponentState(*state, 0, &encoded) != kResultOk) {
+        why = "writeComponentState failed";
+        return false;
+    }
+    encoded.seek(0, IBStream::kIBSeekSet, nullptr);
+
+    constexpr int32 kBlock = 256;
+    Disrumpo::Processor processor;
+    if (processor.initialize(nullptr) != kResultOk) {
+        why = "Processor::initialize failed";
+        return false;
+    }
+    Vst::ProcessSetup setup{};
+    setup.processMode = Vst::kRealtime;
+    setup.symbolicSampleSize = Vst::kSample32;
+    setup.sampleRate = 48000.0;
+    setup.maxSamplesPerBlock = kBlock;
+    bool ok = processor.setupProcessing(setup) == kResultOk &&
+              processor.setActive(static_cast<TBool>(true)) == kResultOk;
+    if (ok && processor.setState(&encoded) != kResultOk) {
+        why = "Processor::setState refused the definition";
+        ok = false;
+    }
+    if (ok) {
+        std::vector<float> inL(kBlock, 0.0f), inR(kBlock, 0.0f), outL(kBlock, 0.0f), outR(kBlock, 0.0f);
+        float* inChannels[2] = {inL.data(), inR.data()};
+        float* outChannels[2] = {outL.data(), outR.data()};
+        Vst::AudioBusBuffers in{};
+        in.numChannels = 2;
+        in.channelBuffers32 = inChannels;
+        Vst::AudioBusBuffers outBus{};
+        outBus.numChannels = 2;
+        outBus.channelBuffers32 = outChannels;
+        Vst::ProcessData data{};
+        data.processMode = Vst::kRealtime;
+        data.symbolicSampleSize = Vst::kSample32;
+        data.numSamples = kBlock;
+        data.numInputs = 1;
+        data.inputs = &in;
+        data.numOutputs = 1;
+        data.outputs = &outBus;
+        if (processor.process(data) != kResultOk) {
+            why = "Processor::process failed";
+            ok = false;
+        }
+    }
+    if (ok) {
+        MemoryStream saved;
+        if (processor.getState(&saved) != kResultOk) {
+            why = "Processor::getState failed";
+            ok = false;
+        } else {
+            const auto* bytes = reinterpret_cast<const uint8_t*>(saved.getData());
+            out.assign(bytes, bytes + saved.getSize());
+            // Cut the instance-ID trailer (marker + int64, the stream's last 12 bytes)
+            constexpr size_t kTrailer = 12;
+            int32_t marker = 0;
+            if (out.size() >= kTrailer) {
+                std::memcpy(&marker, out.data() + out.size() - kTrailer, sizeof(marker));
+            }
+            if (marker != Disrumpo::kInstanceIdMarker) {
+                why = "getState did not end with the instance-ID trailer";
+                ok = false;
+            } else {
+                out.resize(out.size() - kTrailer);
+                const auto* def = reinterpret_cast<const uint8_t*>(encoded.getData());
+                const std::vector<uint8_t> asDefined(def, def + encoded.getSize() - kTrailer);
+                if (asDefined != out) {
+                    const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
+                    std::cerr << "NOTE: " << key << ": the processor changed the definition, first at byte "
+                              << (at.first - asDefined.begin()) << '\n';
+                }
+            }
+        }
+    }
+    processor.setActive(static_cast<TBool>(false));
+    processor.terminate();
+    return ok;
+}
+
+/// Output Gain dB [-24, +24] -> normalized [0, 1], through the plugin's gain range (state_codec.h)
 float outputGainNorm(float db) {
-    return (db + 24.0f) / 48.0f;
+    return Disrumpo::kGainDbRange.toNorm(db);
 }
 
 // ==============================================================================
@@ -4325,7 +4328,12 @@ int run(int argc, char* argv[]) {
                 ++trimsApplied;
             }
         }
-        auto stateBytes = state.serialize();
+        std::vector<uint8_t> stateBytes;
+        std::string why;
+        if (!buildComponentState(state, key, stateBytes, why)) {
+            std::cerr << "ERROR: " << key << ": " << why << '\n';
+            continue;
+        }
 
         auto path = categoryDir / filename;
 

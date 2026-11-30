@@ -42,6 +42,8 @@ add_executable(plugin_tests
     unit/preset/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
     unit/preset/factory_preset_round_trip_test.cpp
+    # The component-state bytes are pinned (state-path audit T4, route C)
+    unit/preset/state_writer_pin_test.cpp
 
     # Processor tests
     unit/processor/mode_crossfade_tests.cpp

@@ -1,15 +1,27 @@
 // ==============================================================================
 // Factory Preset Generator for Innexus (v2)
 // ==============================================================================
-// Generates .vstpreset files matching the v2 Processor::getState() binary format.
+// Each preset's Comp chunk is what the shipped Innexus::Processor::getState()
+// returns, minus the 12-byte instance-ID trailer (state-path audit T4, route C;
+// a factory preset names no instance). A definition (tools/innexus_preset_format.h,
+// in the state stream's units) is copied into an Innexus::ComponentState,
+// encoded by the processor's own writer (Innexus::writeComponentState), loaded
+// with Processor::setState, run for one block, and saved with getState. The
+// generator writes no state and clamps nothing.
 // Every preset is designed to showcase multiple Innexus features working together.
-//
-// Reference: plugins/innexus/src/processor/processor_state.cpp getState()
 // ==============================================================================
 
 #include "innexus_preset_format.h"
 
+#include "processor/component_state.h"  // ${CMAKE_SOURCE_DIR}/plugins/innexus/src
+#include "processor/processor.h"
+#include "parameters/state_ranges.h"  // the plugin's own maps: authored units -> stored
+
+#include "public.sdk/source/common/memorystream.h"
+
 #include <iostream>
+#include <memory>
+#include <vector>
 #include <fstream>
 #include <string>
 #include <filesystem>
@@ -19,6 +31,13 @@
 #include <algorithm>
 
 using namespace InnexusFormat;
+using Innexus::kEvolutionSpeedHzRange;
+using Innexus::kModPartialRange;
+using Innexus::kModRateHzRange;
+
+// Satisfies moduleinit.cpp's `extern void* moduleHandle;` (the stub defines only GetPluginFactory).
+// NOLINTNEXTLINE(misc-use-internal-linkage,cppcoreguidelines-avoid-non-const-global-variables)
+void* moduleHandle = nullptr;
 
 // ==============================================================================
 // Constants
@@ -121,29 +140,6 @@ static constexpr float kVoiceMono = 0.0f;
 static constexpr float kVoice4 = 0.5f;
 static constexpr float kVoice8 = 1.0f;
 
-float normalizeRange(int partial) {
-    return static_cast<float>(std::clamp(partial, 1, 96) - 1) / 95.0f;
-}
-
-float normalizeEvoSpeed(float hz) {
-    if (hz <= 0.01f) return 0.0f;
-    if (hz >= 10.0f) return 1.0f;
-    return std::log(hz / 0.01f) / std::log(1000.0f);
-}
-
-float normalizeModRate(float hz) {
-    if (hz <= 0.01f) return 0.0f;
-    if (hz >= 20.0f) return 1.0f;
-    return std::log(hz / 0.01f) / std::log(2000.0f);
-}
-
-// Normalize resonance decay (log: plain = 0.01 * 500^norm)
-float normalizeResDecay(float seconds) {
-    if (seconds <= 0.01f) return 0.0f;
-    if (seconds >= 5.0f) return 1.0f;
-    return std::log(seconds / 0.01f) / std::log(500.0f);
-}
-
 // ==============================================================================
 // Preset Definitions by Category
 // ==============================================================================
@@ -172,10 +168,10 @@ std::vector<PresetDef> createAllPresets() {
         s.sympatheticDecay = 0.6f;
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveTri;
-        s.mod1Rate = normalizeModRate(0.15f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.15f);
         s.mod1Depth = 0.12f;
-        s.mod1RangeStart = normalizeRange(1);
-        s.mod1RangeEnd = normalizeRange(24);
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(24);
         s.mod1Target = kTargetPan;
         s.adsrAttackMs = 80.0f;
         s.adsrDecayMs = 200.0f;
@@ -201,16 +197,16 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f; // free
-        s.mod1Rate = normalizeModRate(0.08f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.08f);
         s.mod1Depth = 0.2f;
         s.mod1Target = kTargetPan;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = normalizeModRate(0.25f);
+        s.mod2Rate = kModRateHzRange.toNorm(0.25f);
         s.mod2Depth = 0.08f;
-        s.mod2RangeStart = normalizeRange(8);
-        s.mod2RangeEnd = normalizeRange(48);
+        s.mod2RangeStart = kModPartialRange.toNorm(8);
+        s.mod2RangeEnd = kModPartialRange.toNorm(48);
         s.mod2Target = kTargetFreq;
         s.sympatheticAmount = 0.15f;
         s.sympatheticDecay = 0.7f;
@@ -239,7 +235,7 @@ std::vector<PresetDef> createAllPresets() {
         s.warmth = 0.2f;
         s.physModelMix = 0.3f;
         s.exciterType = kExciterResidual;
-        s.resonanceDecay = normalizeResDecay(0.08f);
+        s.resonanceDecay = 0.08f;  // seconds
         s.resonanceBrightness = 0.65f;
         s.bodySize = 0.35f;
         s.bodyMaterial = 0.6f;
@@ -268,18 +264,18 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(2.5f);
+        s.mod1Rate = kModRateHzRange.toNorm(2.5f);
         s.mod1Depth = 0.2f;
-        s.mod1RangeStart = normalizeRange(1);
-        s.mod1RangeEnd = normalizeRange(16);
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(16);
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = normalizeModRate(0.4f);
+        s.mod2Rate = kModRateHzRange.toNorm(0.4f);
         s.mod2Depth = 0.15f;
-        s.mod2RangeStart = normalizeRange(16);
-        s.mod2RangeEnd = normalizeRange(64);
+        s.mod2RangeStart = kModPartialRange.toNorm(16);
+        s.mod2RangeEnd = kModPartialRange.toNorm(64);
         s.mod2Target = kTargetPan;
         s.voiceMode = kVoice4;
         s.adsrAmount = 0.4f;
@@ -306,7 +302,7 @@ std::vector<PresetDef> createAllPresets() {
         s.feedbackAmount = 0.25f;
         s.feedbackDecay = 0.4f;
         s.physModelMix = 0.2f;
-        s.resonanceDecay = normalizeResDecay(2.0f);
+        s.resonanceDecay = 2.0f;  // seconds
         s.resonanceBrightness = 0.4f;
         s.resonanceStretch = 0.15f;
         s.sympatheticAmount = 0.3f;
@@ -314,7 +310,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.03f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.03f);
         s.mod1Depth = 0.15f;
         s.mod1Target = kTargetAmp;
         s.partialCount = 1.0f; // 96 partials
@@ -340,7 +336,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterBow;
         s.physModelMix = 0.6f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = normalizeResDecay(1.5f);
+        s.resonanceDecay = 1.5f;  // seconds
         s.resonanceBrightness = 0.4f;
         s.waveguideStiffness = 0.15f;
         s.waveguidePickPosition = 0.2f;
@@ -373,7 +369,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.7f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = normalizeResDecay(0.8f);
+        s.resonanceDecay = 0.8f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.waveguideStiffness = 0.1f;
         s.waveguidePickPosition = 0.13f;
@@ -411,7 +407,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterBow;
         s.physModelMix = 0.4f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = normalizeResDecay(1.2f);
+        s.resonanceDecay = 1.2f;  // seconds
         s.resonanceBrightness = 0.45f;
         s.waveguideStiffness = 0.08f;
         s.bowPressure = 0.35f;
@@ -425,7 +421,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.12f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.12f);
         s.mod1Depth = 0.1f;
         s.mod1Target = kTargetPan;
         s.adsrAttackMs = 200.0f;
@@ -449,7 +445,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.5f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = normalizeResDecay(2.5f);
+        s.resonanceDecay = 2.5f;  // seconds
         s.resonanceBrightness = 0.7f;
         s.resonanceStretch = 0.25f;
         s.waveguideStiffness = 0.3f;
@@ -482,7 +478,7 @@ std::vector<PresetDef> createAllPresets() {
         s.harmonicFilterType = kFilterHighPartials;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.5f;
-        s.resonanceDecay = normalizeResDecay(1.8f);
+        s.resonanceDecay = 1.8f;  // seconds
         s.resonanceBrightness = 0.6f;
         s.resonanceStretch = 0.2f;
         s.impactHardness = 0.7f;
@@ -522,7 +518,7 @@ std::vector<PresetDef> createAllPresets() {
         s.transientEmphasisPlain = 0.8f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.75f;
-        s.resonanceDecay = normalizeResDecay(0.6f);
+        s.resonanceDecay = 0.6f;  // seconds
         s.resonanceBrightness = 0.5f;
         s.resonanceScatter = 0.15f;
         s.impactHardness = 0.35f;
@@ -556,7 +552,7 @@ std::vector<PresetDef> createAllPresets() {
         s.stereoSpread = 0.35f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.45f;
-        s.resonanceDecay = normalizeResDecay(0.9f);
+        s.resonanceDecay = 0.9f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.impactHardness = 0.6f;
         s.impactMass = 0.35f;
@@ -568,10 +564,10 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(4.8f);
+        s.mod1Rate = kModRateHzRange.toNorm(4.8f);
         s.mod1Depth = 0.08f;
-        s.mod1RangeStart = normalizeRange(1);
-        s.mod1RangeEnd = normalizeRange(8);
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(8);
         s.mod1Target = kTargetAmp;
         s.adsrAttackMs = 2.0f;
         s.adsrDecayMs = 600.0f;
@@ -593,7 +589,7 @@ std::vector<PresetDef> createAllPresets() {
         s.harmonicFilterType = kFilterHighPartials;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.6f;
-        s.resonanceDecay = normalizeResDecay(1.5f);
+        s.resonanceDecay = 1.5f;  // seconds
         s.resonanceBrightness = 0.75f;
         s.resonanceStretch = 0.3f;
         s.impactHardness = 0.8f;
@@ -629,7 +625,7 @@ std::vector<PresetDef> createAllPresets() {
         s.brightnessPlain = 0.6f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.8f;
-        s.resonanceDecay = normalizeResDecay(2.0f);
+        s.resonanceDecay = 2.0f;  // seconds
         s.resonanceBrightness = 0.7f;
         s.resonanceStretch = 0.4f;
         s.resonanceScatter = 0.2f;
@@ -670,7 +666,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(6.0f);
+        s.mod1Rate = kModRateHzRange.toNorm(6.0f);
         s.mod1Depth = 0.06f;
         s.mod1Target = kTargetFreq;
         s.adsrAttackMs = 20.0f;
@@ -697,7 +693,7 @@ std::vector<PresetDef> createAllPresets() {
         s.coupling = 0.4f;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.35f;
-        s.resonanceDecay = normalizeResDecay(0.3f);
+        s.resonanceDecay = 0.3f;  // seconds
         s.resonanceBrightness = 0.6f;
         s.bowPressure = 0.5f;
         s.bowSpeed = 0.65f;
@@ -727,7 +723,7 @@ std::vector<PresetDef> createAllPresets() {
         s.brightnessPlain = 0.25f;
         s.warmth = 0.3f;
         s.physModelMix = 0.25f;
-        s.resonanceDecay = normalizeResDecay(0.15f);
+        s.resonanceDecay = 0.15f;  // seconds
         s.resonanceBrightness = 0.5f;
         s.bodySize = 0.3f;
         s.bodyMaterial = 0.6f;
@@ -735,10 +731,10 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(5.5f);
+        s.mod1Rate = kModRateHzRange.toNorm(5.5f);
         s.mod1Depth = 0.06f;
-        s.mod1RangeStart = normalizeRange(1);
-        s.mod1RangeEnd = normalizeRange(4);
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(4);
         s.mod1Target = kTargetFreq;
         s.adsrAttackMs = 60.0f;
         s.adsrSustainLevel = 0.9f;
@@ -760,7 +756,7 @@ std::vector<PresetDef> createAllPresets() {
         s.entropy = 0.1f;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.3f;
-        s.resonanceDecay = normalizeResDecay(0.2f);
+        s.resonanceDecay = 0.2f;  // seconds
         s.resonanceBrightness = 0.45f;
         s.bowPressure = 0.4f;
         s.bowSpeed = 0.6f;
@@ -789,7 +785,7 @@ std::vector<PresetDef> createAllPresets() {
         s.stereoSpread = 0.35f;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.3f;
-        s.resonanceDecay = normalizeResDecay(0.4f);
+        s.resonanceDecay = 0.4f;  // seconds
         s.resonanceBrightness = 0.5f;
         s.bowPressure = 0.55f;
         s.bowSpeed = 0.5f;
@@ -801,7 +797,7 @@ std::vector<PresetDef> createAllPresets() {
         s.sympatheticDecay = 0.5f;
         s.voiceMode = kVoice4;
         s.evolutionEnable = 1.0f;
-        s.evolutionSpeed = normalizeEvoSpeed(0.08f);
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.08f);
         s.evolutionDepth = 0.2f;
         s.evolutionMode = kEvoPingPong;
         s.adsrAttackMs = 200.0f;
@@ -827,7 +823,7 @@ std::vector<PresetDef> createAllPresets() {
         s.stability = 0.4f;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.4f;
-        s.resonanceDecay = normalizeResDecay(0.5f);
+        s.resonanceDecay = 0.5f;  // seconds
         s.resonanceBrightness = 0.3f;
         s.bowPressure = 0.6f;
         s.bowSpeed = 0.35f;
@@ -840,10 +836,10 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.3f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.3f);
         s.mod1Depth = 0.15f;
-        s.mod1RangeStart = normalizeRange(1);
-        s.mod1RangeEnd = normalizeRange(6);
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(6);
         s.mod1Target = kTargetAmp;
         s.adsrAttackMs = 50.0f;
         s.adsrSustainLevel = 0.95f;
@@ -869,7 +865,7 @@ std::vector<PresetDef> createAllPresets() {
         s.transientEmphasisPlain = 0.5f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.85f;
-        s.resonanceDecay = normalizeResDecay(1.5f);
+        s.resonanceDecay = 1.5f;  // seconds
         s.resonanceBrightness = 0.7f;
         s.resonanceStretch = 0.5f;
         s.resonanceScatter = 0.3f;
@@ -905,7 +901,7 @@ std::vector<PresetDef> createAllPresets() {
         s.transientEmphasisPlain = 1.0f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.7f;
-        s.resonanceDecay = normalizeResDecay(0.25f);
+        s.resonanceDecay = 0.25f;  // seconds
         s.resonanceBrightness = 0.45f;
         s.impactHardness = 0.5f;
         s.impactMass = 0.6f;
@@ -937,7 +933,7 @@ std::vector<PresetDef> createAllPresets() {
         s.brightnessPlain = 0.4f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.9f;
-        s.resonanceDecay = normalizeResDecay(3.0f);
+        s.resonanceDecay = 3.0f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.resonanceStretch = 0.35f;
         s.resonanceScatter = 0.25f;
@@ -974,7 +970,7 @@ std::vector<PresetDef> createAllPresets() {
         s.transientEmphasisPlain = 1.2f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.8f;
-        s.resonanceDecay = normalizeResDecay(0.06f);
+        s.resonanceDecay = 0.06f;  // seconds
         s.resonanceBrightness = 0.5f;
         s.resonanceScatter = 0.1f;
         s.impactHardness = 0.65f;
@@ -1006,7 +1002,7 @@ std::vector<PresetDef> createAllPresets() {
         s.brightnessPlain = 0.45f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.6f;
-        s.resonanceDecay = normalizeResDecay(2.0f);
+        s.resonanceDecay = 2.0f;  // seconds
         s.resonanceBrightness = 0.7f;
         s.resonanceStretch = 0.6f;
         s.resonanceScatter = 0.45f;
@@ -1025,7 +1021,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.1f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.1f);
         s.mod1Depth = 0.1f;
         s.mod1Target = kTargetPan;
         s.adsrAttackMs = 1.0f;
@@ -1058,7 +1054,7 @@ std::vector<PresetDef> createAllPresets() {
         s.stereoSpread = 0.85f;
         s.detuneSpread = 0.2f;
         s.physModelMix = 0.2f;
-        s.resonanceDecay = normalizeResDecay(3.0f);
+        s.resonanceDecay = 3.0f;  // seconds
         s.resonanceBrightness = 0.4f;
         s.bodySize = 0.9f;
         s.bodyMaterial = 0.5f;
@@ -1069,16 +1065,16 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.04f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.04f);
         s.mod1Depth = 0.15f;
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = normalizeModRate(0.07f);
+        s.mod2Rate = kModRateHzRange.toNorm(0.07f);
         s.mod2Depth = 0.12f;
-        s.mod2RangeStart = normalizeRange(12);
-        s.mod2RangeEnd = normalizeRange(64);
+        s.mod2RangeStart = kModPartialRange.toNorm(12);
+        s.mod2RangeEnd = kModPartialRange.toNorm(64);
         s.mod2Target = kTargetPan;
         s.partialCount = 1.0f;
         presets.push_back(p);
@@ -1096,11 +1092,11 @@ std::vector<PresetDef> createAllPresets() {
         s.stereoSpread = 0.65f;
         s.detuneSpread = 0.18f;
         s.evolutionEnable = 1.0f;
-        s.evolutionSpeed = normalizeEvoSpeed(0.12f);
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.12f);
         s.evolutionDepth = 0.65f;
         s.evolutionMode = kEvoRandomWalk;
         s.physModelMix = 0.15f;
-        s.resonanceDecay = normalizeResDecay(1.0f);
+        s.resonanceDecay = 1.0f;  // seconds
         s.bodySize = 0.6f;
         s.bodyMix = 0.15f;
         s.sympatheticAmount = 0.2f;
@@ -1109,15 +1105,15 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveTri;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.18f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.18f);
         s.mod1Depth = 0.12f;
-        s.mod1RangeStart = normalizeRange(6);
-        s.mod1RangeEnd = normalizeRange(32);
+        s.mod1RangeStart = kModPartialRange.toNorm(6);
+        s.mod1RangeEnd = kModPartialRange.toNorm(32);
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveSine;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = normalizeModRate(0.3f);
+        s.mod2Rate = kModRateHzRange.toNorm(0.3f);
         s.mod2Depth = 0.08f;
         s.mod2Target = kTargetPan;
         s.adsrAttackMs = 300.0f;
@@ -1146,7 +1142,7 @@ std::vector<PresetDef> createAllPresets() {
         s.feedbackAmount = 0.4f;
         s.feedbackDecay = 0.45f;
         s.physModelMix = 0.25f;
-        s.resonanceDecay = normalizeResDecay(2.5f);
+        s.resonanceDecay = 2.5f;  // seconds
         s.resonanceBrightness = 0.35f;
         s.bodySize = 0.8f;
         s.bodyMaterial = 0.5f;
@@ -1156,7 +1152,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.025f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.025f);
         s.mod1Depth = 0.18f;
         s.mod1Target = kTargetAmp;
         s.partialCount = 1.0f;
@@ -1176,7 +1172,7 @@ std::vector<PresetDef> createAllPresets() {
         s.detuneSpread = 0.25f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.5f;
-        s.resonanceDecay = normalizeResDecay(3.5f);
+        s.resonanceDecay = 3.5f;  // seconds
         s.resonanceBrightness = 0.75f;
         s.resonanceStretch = 0.3f;
         s.impactHardness = 0.85f;
@@ -1191,13 +1187,13 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.05f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.05f);
         s.mod1Depth = 0.1f;
         s.mod1Target = kTargetFreq;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = normalizeModRate(0.08f);
+        s.mod2Rate = kModRateHzRange.toNorm(0.08f);
         s.mod2Depth = 0.15f;
         s.mod2Target = kTargetPan;
         s.partialCount = 1.0f;
@@ -1220,7 +1216,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterBow;
         s.physModelMix = 0.5f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = normalizeResDecay(2.5f);
+        s.resonanceDecay = 2.5f;  // seconds
         s.resonanceBrightness = 0.4f;
         s.waveguideStiffness = 0.1f;
         s.bowPressure = 0.2f;
@@ -1235,16 +1231,16 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.06f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.06f);
         s.mod1Depth = 0.12f;
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = normalizeModRate(0.1f);
+        s.mod2Rate = kModRateHzRange.toNorm(0.1f);
         s.mod2Depth = 0.1f;
-        s.mod2RangeStart = normalizeRange(8);
-        s.mod2RangeEnd = normalizeRange(48);
+        s.mod2RangeStart = kModPartialRange.toNorm(8);
+        s.mod2RangeEnd = kModPartialRange.toNorm(48);
         s.mod2Target = kTargetPan;
         s.adsrAttackMs = 500.0f;
         s.adsrSustainLevel = 0.95f;
@@ -1275,7 +1271,7 @@ std::vector<PresetDef> createAllPresets() {
         s.feedbackDecay = 0.35f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.6f;
-        s.resonanceDecay = normalizeResDecay(0.4f);
+        s.resonanceDecay = 0.4f;  // seconds
         s.resonanceBrightness = 0.65f;
         s.resonanceStretch = 0.6f;
         s.resonanceScatter = 0.5f;
@@ -1288,16 +1284,16 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveRSH;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(3.5f);
+        s.mod1Rate = kModRateHzRange.toNorm(3.5f);
         s.mod1Depth = 0.3f;
         s.mod1Target = kTargetFreq;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveSquare;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = normalizeModRate(1.8f);
+        s.mod2Rate = kModRateHzRange.toNorm(1.8f);
         s.mod2Depth = 0.25f;
-        s.mod2RangeStart = normalizeRange(1);
-        s.mod2RangeEnd = normalizeRange(32);
+        s.mod2RangeStart = kModPartialRange.toNorm(1);
+        s.mod2RangeEnd = kModPartialRange.toNorm(32);
         s.mod2Target = kTargetAmp;
         presets.push_back(p);
     }
@@ -1315,7 +1311,7 @@ std::vector<PresetDef> createAllPresets() {
         s.coupling = 0.55f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.7f;
-        s.resonanceDecay = normalizeResDecay(0.6f);
+        s.resonanceDecay = 0.6f;  // seconds
         s.resonanceBrightness = 0.6f;
         s.resonanceStretch = 0.45f;
         s.resonanceScatter = 0.4f;
@@ -1330,10 +1326,10 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSaw;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.8f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.8f);
         s.mod1Depth = 0.2f;
-        s.mod1RangeStart = normalizeRange(4);
-        s.mod1RangeEnd = normalizeRange(48);
+        s.mod1RangeStart = kModPartialRange.toNorm(4);
+        s.mod1RangeEnd = kModPartialRange.toNorm(48);
         s.mod1Target = kTargetAmp;
         s.adsrAttackMs = 2.0f;
         s.adsrDecayMs = 500.0f;
@@ -1355,7 +1351,7 @@ std::vector<PresetDef> createAllPresets() {
         s.harmonicFilterType = kFilterEvenOnly;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.7f;
-        s.resonanceDecay = normalizeResDecay(2.0f);
+        s.resonanceDecay = 2.0f;  // seconds
         s.resonanceBrightness = 0.65f;
         s.resonanceStretch = 0.35f;
         s.bowPressure = 0.25f;
@@ -1372,7 +1368,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.15f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.15f);
         s.mod1Depth = 0.1f;
         s.mod1Target = kTargetPan;
         s.partialCount = 1.0f;
@@ -1396,7 +1392,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterBow;
         s.physModelMix = 0.4f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = normalizeResDecay(1.0f);
+        s.resonanceDecay = 1.0f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.waveguideStiffness = 0.5f;
         s.waveguidePickPosition = 0.35f;
@@ -1408,17 +1404,17 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveRSH;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = normalizeModRate(0.6f);
+        s.mod1Rate = kModRateHzRange.toNorm(0.6f);
         s.mod1Depth = 0.25f;
         s.mod1Target = kTargetFreq;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveSaw;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = normalizeModRate(0.2f);
+        s.mod2Rate = kModRateHzRange.toNorm(0.2f);
         s.mod2Depth = 0.2f;
         s.mod2Target = kTargetAmp;
         s.evolutionEnable = 1.0f;
-        s.evolutionSpeed = normalizeEvoSpeed(0.08f);
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.08f);
         s.evolutionDepth = 0.7f;
         s.evolutionMode = kEvoRandomWalk;
         presets.push_back(p);
@@ -1439,7 +1435,7 @@ std::vector<PresetDef> createAllPresets() {
         s.entropy = 0.15f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.55f;
-        s.resonanceDecay = normalizeResDecay(0.35f);
+        s.resonanceDecay = 0.35f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.resonanceStretch = 0.2f;
         s.resonanceScatter = 0.2f;
@@ -1465,12 +1461,511 @@ std::vector<PresetDef> createAllPresets() {
         presets.push_back(p);
     }
 
+    // ========================================================================
+    // Presets that shipped without a definition (decoded from the shipped files by the processor:
+    // getState(setState(v1 preset)); state-path audit T4, user ruling 2026-11-30)
+    // ========================================================================
+    {
+        PresetDef p;
+        p.name = "Flute Breath";
+        p.category = "Brass and Winds";
+        auto& s = p.state;
+        s.masterGain = 0.5f;
+        s.residualLevelPlain = 1.4f;
+        s.brightnessPlain = 0.29999995f;
+        s.responsiveness = 0.6f;
+        s.warmth = 0.3f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Reed Buzz";
+        p.category = "Brass and Winds";
+        auto& s = p.state;
+        s.releaseTimeMs = 80.0f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.4f;
+        s.residualLevelPlain = 1.0f;
+        s.brightnessPlain = 0.20000005f;
+        s.harmonicFilterType = 1;
+        s.responsiveness = 0.7f;
+        s.warmth = 0.4f;
+        s.entropy = 0.1f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Woodwind Choir";
+        p.category = "Brass and Winds";
+        auto& s = p.state;
+        s.releaseTimeMs = 250.0f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.3f;
+        s.residualLevelPlain = 0.8f;
+        s.brightnessPlain = 0.100000024f;
+        s.stereoSpread = 0.5f;
+        s.detuneSpread = 0.12f;
+        s.warmth = 0.5f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Metallic Ring";
+        p.category = "Drums and Perc";
+        auto& s = p.state;
+        s.releaseTimeMs = 300.0f;
+        s.inharmonicityAmount = 0.5f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.8f;
+        s.residualLevelPlain = 0.4f;
+        s.brightnessPlain = 0.70000005f;
+        s.responsiveness = 0.6f;
+        s.coupling = 0.6f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Noise Burst";
+        p.category = "Drums and Perc";
+        auto& s = p.state;
+        s.releaseTimeMs = 40.0f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 0.3f;
+        s.residualLevelPlain = 2.0f;
+        s.transientEmphasisPlain = 1.5f;
+        s.responsiveness = 1.0f;
+        s.entropy = 0.3f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Tonal Percussion";
+        p.category = "Drums and Perc";
+        auto& s = p.state;
+        s.releaseTimeMs = 60.0f;
+        s.masterGain = 0.5f;
+        s.residualLevelPlain = 1.6f;
+        s.transientEmphasisPlain = 1.2f;
+        s.responsiveness = 0.9f;
+        s.stability = 0.3f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Field Recording";
+        p.category = "Found Sound";
+        auto& s = p.state;
+        s.releaseTimeMs = 500.0f;
+        s.inharmonicityAmount = 0.2f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 0.8f;
+        s.residualLevelPlain = 1.8f;
+        s.brightnessPlain = -0.100000024f;
+        s.stereoSpread = 0.6f;
+        s.mod1Enable = 1.0f;
+        s.mod1Waveform = 1.0f;
+        s.mod1Rate = kModRateHzRange.toNorm(0.5f);  // authored (decoded as the mis-scaled helper's value)
+        s.mod1Depth = 0.2f;
+        s.entropy = 0.2f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Glass Resonance";
+        p.category = "Found Sound";
+        auto& s = p.state;
+        s.releaseTimeMs = 400.0f;
+        s.inharmonicityAmount = 0.5f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.8f;
+        s.residualLevelPlain = 0.4f;
+        s.brightnessPlain = 0.5f;
+        s.harmonicFilterType = 2;
+        s.responsiveness = 0.4f;
+        s.stereoSpread = 0.4f;
+        s.warmth = 0.2f;
+        s.coupling = 0.8f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Mallet Bright";
+        p.category = "Keys";
+        auto& s = p.state;
+        s.inharmonicityAmount = 0.6f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.4f;
+        s.residualLevelPlain = 0.8f;
+        s.brightnessPlain = 0.6f;
+        s.transientEmphasisPlain = 0.7f;
+        s.responsiveness = 0.7f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Organ Sustain";
+        p.category = "Keys";
+        auto& s = p.state;
+        s.releaseTimeMs = 60.0f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.8f;
+        s.residualLevelPlain = 0.2f;
+        s.harmonicFilterType = 1;
+        s.responsiveness = 0.7f;
+        s.warmth = 0.3f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Piano Attack";
+        p.category = "Keys";
+        auto& s = p.state;
+        s.releaseTimeMs = 80.0f;
+        s.inharmonicityAmount = 0.85f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.2f;
+        s.residualLevelPlain = 1.2f;
+        s.transientEmphasisPlain = 1.0f;
+        s.responsiveness = 0.8f;
+        s.coupling = 0.6f;
+        s.stability = 0.5f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Ambient Wash";
+        p.category = "Pads and Drones";
+        auto& s = p.state;
+        s.releaseTimeMs = 2000.0f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.2f;
+        s.residualLevelPlain = 0.8f;
+        s.brightnessPlain = -0.19999999f;
+        s.responsiveness = 0.2f;
+        s.stereoSpread = 0.8f;
+        s.mod1Enable = 1.0f;
+        s.mod1Rate = kModRateHzRange.toNorm(0.1f);  // authored (decoded as the mis-scaled helper's value)
+        s.mod1Depth = 0.2f;
+        s.mod1Target = 1.0f;
+        s.warmth = 0.7f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Drone Engine";
+        p.category = "Pads and Drones";
+        auto& s = p.state;
+        s.releaseTimeMs = 3000.0f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.6f;
+        s.residualLevelPlain = 0.6f;
+        s.freeze = 1;
+        s.harmonicFilterType = 3;
+        s.responsiveness = 0.1f;
+        s.stereoSpread = 0.5f;
+        s.warmth = 0.8f;
+        s.coupling = 0.6f;
+        s.stability = 0.5f;
+        s.feedbackAmount = 0.4f;
+        s.feedbackDecay = 0.5f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Frozen Pad";
+        p.category = "Pads and Drones";
+        auto& s = p.state;
+        s.releaseTimeMs = 1000.0f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.4f;
+        s.freeze = 1;
+        s.responsiveness = 0.2f;
+        s.stereoSpread = 0.7f;
+        s.evolutionEnable = 1.0f;
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.03f);  // authored (decoded as the mis-scaled helper's value)
+        s.evolutionDepth = 0.4f;
+        s.detuneSpread = 0.15f;
+        s.warmth = 0.5f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Bowed Sustain";
+        p.category = "Strings";
+        auto& s = p.state;
+        s.releaseTimeMs = 250.0f;
+        s.inharmonicityAmount = 0.8f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.4f;
+        s.residualLevelPlain = 0.8f;
+        s.brightnessPlain = 0.100000024f;
+        s.warmth = 0.7f;
+        s.coupling = 0.4f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Cello Warmth";
+        p.category = "Strings";
+        auto& s = p.state;
+        s.releaseTimeMs = 300.0f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.3f;
+        s.residualLevelPlain = 0.9f;
+        s.brightnessPlain = -0.3f;
+        s.responsiveness = 0.4f;
+        s.warmth = 0.8f;
+        s.coupling = 0.5f;
+        s.stability = 0.4f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Guitar Harmonics";
+        p.category = "Strings";
+        auto& s = p.state;
+        s.releaseTimeMs = 120.0f;
+        s.inharmonicityAmount = 0.7f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.8f;
+        s.brightnessPlain = 0.39999998f;
+        s.harmonicFilterType = 4;
+        s.responsiveness = 0.6f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Plucked Decay";
+        p.category = "Strings";
+        auto& s = p.state;
+        s.releaseTimeMs = 150.0f;
+        s.inharmonicityAmount = 0.9f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.2f;
+        s.residualLevelPlain = 1.0f;
+        s.transientEmphasisPlain = 0.6f;
+        s.responsiveness = 0.7f;
+        s.coupling = 0.5f;
+        s.stability = 0.3f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+    {
+        PresetDef p;
+        p.name = "Vocal Freeze";
+        p.category = "Voice";
+        auto& s = p.state;
+        s.releaseTimeMs = 500.0f;
+        s.masterGain = 0.5f;
+        s.harmonicLevelPlain = 1.2f;
+        s.freeze = 1;
+        s.responsiveness = 0.3f;
+        s.stereoSpread = 0.5f;
+        s.evolutionEnable = 1.0f;
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.08f);  // authored (decoded as the mis-scaled helper's value)
+        s.evolutionDepth = 0.3f;
+        s.evolutionMode = 0.5f;
+        s.warmth = 0.4f;
+        s.resonanceDecay = 0.5f;
+        presets.push_back(p);
+    }
+
     return presets;
 }
 
 // ==============================================================================
 // Main
 // ==============================================================================
+
+// ==============================================================================
+// Definition -> Processor -> getState
+// ==============================================================================
+
+/// Copies a definition into the processor's state snapshot: the same names, the same (stream) units, no conversion.
+/// No sample path, no residual frames, no occupied memory slot (each slot keeps its default ADSR).
+void copyDefinition(const InnexusPresetState& d, Innexus::ComponentState& s) {
+    s.releaseTimeMs = d.releaseTimeMs;
+    s.inharmonicityAmount = d.inharmonicityAmount;
+    s.masterGain = d.masterGain;
+    s.bypass = d.bypass;
+    s.filePath = d.filePath;
+    s.harmonicLevelPlain = d.harmonicLevelPlain;
+    s.residualLevelPlain = d.residualLevelPlain;
+    s.brightnessPlain = d.brightnessPlain;
+    s.transientEmphasisPlain = d.transientEmphasisPlain;
+    s.inputSource = d.inputSource;
+    s.latencyMode = d.latencyMode;
+    s.freeze = d.freeze;
+    s.morphPosition = d.morphPosition;
+    s.harmonicFilterType = d.harmonicFilterType;
+    s.responsiveness = d.responsiveness;
+    s.selectedSlot = d.selectedSlot;
+    s.stereoSpread = d.stereoSpread;
+    s.evolutionEnable = d.evolutionEnable;
+    s.evolutionSpeed = d.evolutionSpeed;
+    s.evolutionDepth = d.evolutionDepth;
+    s.evolutionMode = d.evolutionMode;
+    s.mod1Enable = d.mod1Enable;
+    s.mod1Waveform = d.mod1Waveform;
+    s.mod1Rate = d.mod1Rate;
+    s.mod1Depth = d.mod1Depth;
+    s.mod1RangeStart = d.mod1RangeStart;
+    s.mod1RangeEnd = d.mod1RangeEnd;
+    s.mod1Target = d.mod1Target;
+    s.mod2Enable = d.mod2Enable;
+    s.mod2Waveform = d.mod2Waveform;
+    s.mod2Rate = d.mod2Rate;
+    s.mod2Depth = d.mod2Depth;
+    s.mod2RangeStart = d.mod2RangeStart;
+    s.mod2RangeEnd = d.mod2RangeEnd;
+    s.mod2Target = d.mod2Target;
+    s.detuneSpread = d.detuneSpread;
+    s.blendEnable = d.blendEnable;
+    for (size_t i = 0; i < s.blendSlotWeights.size(); ++i) s.blendSlotWeights[i] = d.blendSlotWeights[i];
+    s.blendLiveWeight = d.blendLiveWeight;
+    s.warmth = d.warmth;
+    s.coupling = d.coupling;
+    s.stability = d.stability;
+    s.entropy = d.entropy;
+    s.feedbackAmount = d.feedbackAmount;
+    s.feedbackDecay = d.feedbackDecay;
+    s.adsrAttackMs = d.adsrAttackMs;
+    s.adsrDecayMs = d.adsrDecayMs;
+    s.adsrSustainLevel = d.adsrSustainLevel;
+    s.adsrReleaseMs = d.adsrReleaseMs;
+    s.adsrAmount = d.adsrAmount;
+    s.adsrTimeScale = d.adsrTimeScale;
+    s.adsrAttackCurve = d.adsrAttackCurve;
+    s.adsrDecayCurve = d.adsrDecayCurve;
+    s.adsrReleaseCurve = d.adsrReleaseCurve;
+    s.partialCount = d.partialCount;
+    s.mod1RateSync = d.mod1RateSync;
+    s.mod1NoteValue = d.mod1NoteValue;
+    s.mod2RateSync = d.mod2RateSync;
+    s.mod2NoteValue = d.mod2NoteValue;
+    s.voiceMode = d.voiceMode;
+    s.physModelMix = d.physModelMix;
+    s.resonanceDecay = d.resonanceDecay;
+    s.resonanceBrightness = d.resonanceBrightness;
+    s.resonanceStretch = d.resonanceStretch;
+    s.resonanceScatter = d.resonanceScatter;
+    s.exciterType = d.exciterType;
+    s.impactHardness = d.impactHardness;
+    s.impactMass = d.impactMass;
+    s.impactBrightness = d.impactBrightness;
+    s.impactPosition = d.impactPosition;
+    s.resonanceType = d.resonanceType;
+    s.waveguideStiffness = d.waveguideStiffness;
+    s.waveguidePickPosition = d.waveguidePickPosition;
+    s.bowPressure = d.bowPressure;
+    s.bowSpeed = d.bowSpeed;
+    s.bowPosition = d.bowPosition;
+    s.bowOversampling = d.bowOversampling;
+    s.bodySize = d.bodySize;
+    s.bodyMaterial = d.bodyMaterial;
+    s.bodyMix = d.bodyMix;
+    s.sympatheticAmount = d.sympatheticAmount;
+    s.sympatheticDecay = d.sympatheticDecay;
+}
+
+/// The preset's component state: what the real Processor's getState returns after loading the definition, with the
+/// instance-ID trailer cut off. A NOTE says when the processor changed the definition on the way.
+bool buildComponentState(const InnexusPresetState& definition, const std::string& key, std::vector<uint8_t>& out,
+                         std::string& why) {
+    using namespace Steinberg;
+    out.clear();
+
+    auto state = std::make_unique<Innexus::ComponentState>();
+    copyDefinition(definition, *state);
+    MemoryStream encoded;
+    if (Innexus::writeComponentState(*state, 0, &encoded) != kResultOk) {
+        why = "writeComponentState failed";
+        return false;
+    }
+    encoded.seek(0, IBStream::kIBSeekSet, nullptr);
+
+    constexpr int32 kBlock = 256;
+    auto processor = std::make_unique<Innexus::Processor>();
+    if (processor->initialize(nullptr) != kResultOk) {
+        why = "Processor::initialize failed";
+        return false;
+    }
+    Vst::ProcessSetup setup{};
+    setup.processMode = Vst::kRealtime;
+    setup.symbolicSampleSize = Vst::kSample32;
+    setup.sampleRate = 48000.0;
+    setup.maxSamplesPerBlock = kBlock;
+    bool ok = processor->setupProcessing(setup) == kResultOk &&
+              processor->setActive(static_cast<TBool>(true)) == kResultOk;
+    if (ok && processor->setState(&encoded) != kResultOk) {
+        why = "Processor::setState refused the definition";
+        ok = false;
+    }
+    if (ok) {
+        std::vector<float> left(kBlock, 0.0f), right(kBlock, 0.0f);
+        float* channels[2] = {left.data(), right.data()};
+        Vst::AudioBusBuffers bus{};
+        bus.numChannels = 2;
+        bus.channelBuffers32 = channels;
+        Vst::ProcessData data{};
+        data.processMode = Vst::kRealtime;
+        data.symbolicSampleSize = Vst::kSample32;
+        data.numSamples = kBlock;
+        data.numOutputs = 1;
+        data.outputs = &bus;
+        if (processor->process(data) != kResultOk) {
+            why = "Processor::process failed";
+            ok = false;
+        }
+    }
+    if (ok) {
+        MemoryStream saved;
+        if (processor->getState(&saved) != kResultOk) {
+            why = "Processor::getState failed";
+            ok = false;
+        } else {
+            const auto* bytes = reinterpret_cast<const uint8_t*>(saved.getData());
+            out.assign(bytes, bytes + saved.getSize());
+            // Cut the instance-ID trailer (marker + int64, the stream's last 12 bytes)
+            constexpr size_t kTrailer = 12;
+            int32_t marker = 0;
+            if (out.size() >= kTrailer) std::memcpy(&marker, out.data() + out.size() - kTrailer, sizeof(marker));
+            if (marker != Innexus::kInstanceIdMarker) {
+                why = "getState did not end with the instance-ID trailer";
+                ok = false;
+            } else {
+                out.resize(out.size() - kTrailer);
+                const auto* def = reinterpret_cast<const uint8_t*>(encoded.getData());
+                const std::vector<uint8_t> asDefined(def, def + encoded.getSize() - kTrailer);
+                if (asDefined != out) {
+                    const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
+                    std::cerr << "NOTE: " << key << ": the processor changed the definition, first at byte "
+                              << (at.first - asDefined.begin()) << std::endl;
+                }
+            }
+        }
+    }
+    processor->setActive(static_cast<TBool>(false));
+    processor->terminate();
+    return ok;
+}
 
 int main(int argc, char* argv[]) {
     std::filesystem::path outputDir = "plugins/innexus/resources/presets";
@@ -1488,7 +1983,12 @@ int main(int argc, char* argv[]) {
               << " Innexus factory presets (v2)..." << std::endl;
 
     for (const auto& preset : presets) {
-        auto stateData = preset.state.serialize();
+        std::vector<uint8_t> stateData;
+        std::string why;
+        if (!buildComponentState(preset.state, preset.category + "/" + preset.name, stateData, why)) {
+            std::cerr << "ERROR: " << preset.category << "/" << preset.name << ": " << why << std::endl;
+            continue;
+        }
 
         auto categoryDir = outputDir / preset.category;
         std::filesystem::create_directories(categoryDir);

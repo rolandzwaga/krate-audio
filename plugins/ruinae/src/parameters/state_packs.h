@@ -149,6 +149,13 @@ void writeStatePacks(const Packs& packs, const ArpeggiatorParams& arp,
     saveAmpVelocityAmount(packs.ampEnvParams_, streamer);
 }
 
+/// writeStatePacks onto a stream: the preset generator's entry point.
+template <typename Packs>
+void writeStatePacks(const Packs& packs, const ArpeggiatorParams& arp, Steinberg::IBStream* stream) {
+    Steinberg::IBStreamer streamer(stream, kLittleEndian);
+    writeStatePacks(packs, arp, streamer);
+}
+
 /// Every pack of a component state except the arp, under the Processor's
 /// member names, at their defaults. `RouteTable` is the Processor's
 /// VoiceRouteTable for a scratch parse, or DefaultVoiceRoutes.

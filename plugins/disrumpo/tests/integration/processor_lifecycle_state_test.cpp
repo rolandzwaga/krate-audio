@@ -1080,7 +1080,9 @@ TEST_CASE("Bias, Folds and Bit Depth: the type's shape slot wins over the node p
     }
 }
 
-// D-118 (T5.01): the factory presets are v10 streams, written with 6 mod
+// D-118 (T5.01): the factory presets Disrumpo 1.2.0 shipped are v10 streams (kept as
+// fixtures/v10_factory_presets since the presets became getState output, state-path
+// audit T4), written with 6 mod
 // destinations per band (6 + band * 6 + param). Since v12 a band has 8
 // (Tone, Bias added), so setState must move every band destination to
 // 6 + band * 8 + param; a global or sweep destination (< 6) keeps its index.
@@ -1089,7 +1091,7 @@ TEST_CASE("v10 factory preset routing destinations migrate to the 8-per-band lay
           "[disrumpo][preset][state][migration][D-118]") {
     namespace fs = std::filesystem;
     std::vector<fs::path> presets;
-    for (const auto& e : fs::recursive_directory_iterator(DISRUMPO_RESOURCES_DIR "/presets"))
+    for (const auto& e : fs::recursive_directory_iterator(DISRUMPO_FIXTURES_DIR "/v10_factory_presets"))
         if (e.is_regular_file() && e.path().extension() == ".vstpreset") presets.push_back(e.path());
     std::sort(presets.begin(), presets.end());
     REQUIRE(presets.size() > size_t{100});
@@ -1114,7 +1116,7 @@ TEST_CASE("v10 factory preset routing destinations migrate to the 8-per-band lay
         const auto saved = getStateBytes(*rig.p);
         REQUIRE(readAt<int32_t>(saved, 0) == kPresetVersion);
 
-        const std::string name = fs::relative(path, DISRUMPO_RESOURCES_DIR "/presets").generic_string();
+        const std::string name = fs::relative(path, DISRUMPO_FIXTURES_DIR "/v10_factory_presets").generic_string();
         const size_t raw0 = morphOffset(comp) - kRoutingsSize;
         const size_t saved0 = morphOffset(saved) - kRoutingsSize;
         for (size_t r = 0; r < Krate::DSP::kMaxModRoutings; ++r) {

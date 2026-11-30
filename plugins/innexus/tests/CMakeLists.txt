@@ -63,6 +63,14 @@ add_executable(innexus_tests
 
     # Controller state round-trip (WI-4: sympathetic params + instance-id trailer)
     unit/vst/controller_state_tests.cpp
+    # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
+    unit/vst/factory_preset_round_trip_test.cpp
+    # The component-state bytes are pinned (state-path audit T4, route C)
+    unit/vst/state_writer_pin_test.cpp
+    # A saved state reloads to itself (state-path audit T4, route C)
+    unit/vst/state_fixed_point_test.cpp
+    # Innexus parameter ranges, one copy (state-path audit T4, route C)
+    unit/vst/state_ranges_test.cpp
 
     # --- Integration tests (real Processor, full pipeline) ---
 

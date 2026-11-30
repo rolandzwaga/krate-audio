@@ -1,14 +1,19 @@
 // ==============================================================================
 // Factory Preset Generator for Ruinae
 // ==============================================================================
-// Generates .vstpreset files matching the Processor::getState() binary format.
-// Run this tool once during development to create factory presets.
-//
-// Reference: plugins/ruinae/src/processor/processor.cpp getState() (lines 488-559)
-// Reference: tools/disrumpo_preset_generator.cpp (established pattern)
+// Each factory preset's definition (tools/ruinae_preset_format.h, in the state
+// stream's units) is copied into the processor's parameter packs
+// (RuinaeFormat::copyDefinition), encoded by the processor's own writer
+// (Ruinae::writeStatePacks), loaded into the real Processor, and the file holds
+// what Processor::getState returns: a factory preset is a fixed point of load
+// and save (state-path audit T4, route C).
 // ==============================================================================
 
 #include "ruinae_preset_format.h"
+
+#include "processor/processor.h"
+
+#include "public.sdk/source/common/memorystream.h"
 
 #include <iostream>
 #include <fstream>
@@ -18,8 +23,16 @@
 #include <cstring>
 #include <cmath>
 #include <algorithm>
+#include <memory>
+#include <vector>
 
 using namespace RuinaeFormat;
+
+// Satisfies moduleinit.cpp's `extern void* moduleHandle;` - the Ruinae stub
+// (plugins/ruinae/tests/vstgui_test_stubs.cpp) defines only GetPluginFactory.
+// MUST be a mutable global with external linkage (see the Vorago tool).
+// NOLINTNEXTLINE(misc-use-internal-linkage,cppcoreguidelines-avoid-non-const-global-variables)
+void* moduleHandle = nullptr;
 
 // ==============================================================================
 // Constants (preset-generator-specific)
@@ -10592,6 +10605,82 @@ std::vector<PresetDef> createAllPresets() {
 // Main
 // ==============================================================================
 
+// ==============================================================================
+// Component state: the processor's writer, then the real Processor
+// ==============================================================================
+
+/// The preset's component state: the definition encoded by the processor's own writer, loaded into the real
+/// Processor, one block processed, then what getState returns.
+bool buildComponentState(const RuinaePresetState& definition, std::vector<uint8_t>& out, std::string& why) {
+    using namespace Steinberg;
+    out.clear();
+
+    auto packs = std::make_unique<DefinitionPacks>();
+    auto arp = std::make_unique<Ruinae::ArpeggiatorParams>();
+    copyDefinition(definition, *packs, *arp);
+    MemoryStream encoded;
+    Ruinae::writeStatePacks(*packs, *arp, &encoded);
+    encoded.seek(0, IBStream::kIBSeekSet, nullptr);
+
+    constexpr int32 kBlock = 256;
+    auto processor = std::make_unique<Ruinae::Processor>();
+    if (processor->initialize(nullptr) != kResultOk) {
+        why = "Processor::initialize failed";
+        return false;
+    }
+    Vst::ProcessSetup setup{};
+    setup.processMode = Vst::kRealtime;
+    setup.symbolicSampleSize = Vst::kSample32;
+    setup.sampleRate = 48000.0;
+    setup.maxSamplesPerBlock = kBlock;
+    bool ok = processor->setupProcessing(setup) == kResultOk &&
+              processor->setActive(static_cast<TBool>(true)) == kResultOk;
+    if (ok && processor->setState(&encoded) != kResultOk) {
+        why = "Processor::setState refused the definition";
+        ok = false;
+    }
+    if (ok) {
+        // One block: the processor applies a loaded state on the audio thread.
+        std::vector<float> left(kBlock, 0.0f);
+        std::vector<float> right(kBlock, 0.0f);
+        float* channels[2] = {left.data(), right.data()};
+        Vst::AudioBusBuffers bus{};
+        bus.numChannels = 2;
+        bus.channelBuffers32 = channels;
+        Vst::ProcessData data{};
+        data.processMode = Vst::kRealtime;
+        data.symbolicSampleSize = Vst::kSample32;
+        data.numSamples = kBlock;
+        data.numOutputs = 1;
+        data.outputs = &bus;
+        if (processor->process(data) != kResultOk) {
+            why = "Processor::process failed";
+            ok = false;
+        }
+    }
+    if (ok) {
+        MemoryStream saved;
+        if (processor->getState(&saved) != kResultOk) {
+            why = "Processor::getState failed";
+            ok = false;
+        } else {
+            const auto* bytes = reinterpret_cast<const uint8_t*>(saved.getData());
+            out.assign(bytes, bytes + saved.getSize());
+            // The processor may normalize a definition on load (a clamp, a forced mode); say so, never hide it.
+            const auto* def = reinterpret_cast<const uint8_t*>(encoded.getData());
+            const std::vector<uint8_t> asDefined(def, def + encoded.getSize());
+            if (asDefined != out) {
+                const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
+                std::cerr << "NOTE: the processor changed the definition, first at byte "
+                          << (at.first - asDefined.begin()) << std::endl;
+            }
+        }
+    }
+    processor->setActive(static_cast<TBool>(false));
+    processor->terminate();
+    return ok;
+}
+
 int main(int argc, char* argv[]) {
     std::filesystem::path outputDir = "plugins/ruinae/resources/presets";
 
@@ -10608,7 +10697,12 @@ int main(int argc, char* argv[]) {
               << " Ruinae factory presets..." << std::endl;
 
     for (const auto& preset : presets) {
-        auto stateData = preset.state.serialize();
+        std::vector<uint8_t> stateData;
+        std::string why;
+        if (!buildComponentState(preset.state, stateData, why)) {
+            std::cerr << "ERROR: " << preset.category << "/" << preset.name << ": " << why << std::endl;
+            continue;
+        }
 
         auto categoryDir = outputDir / preset.category;
         std::filesystem::create_directories(categoryDir);

@@ -1,24 +1,14 @@
 // ==============================================================================
 // Factory Kit Preset Generator for Membrum
 // ==============================================================================
-// Generates .vstpreset files containing kit blobs in the v3 state codec
-// format produced by Membrum::State::writeKitBlob (see state_codec.{h,cpp}).
-//
-// On-wire layout (little-endian):
-//   [int32 version = 3]
-//   [int32 maxPolyphony]
-//   [int32 stealPolicy]
-//   For each of 32 pads:
-//     [int32 exciterType][int32 bodyModel]
-//     [kSoundSlotCount x float64 sound (dsp/sound_slots.h), with choke/bus
-//      mirrored at kSlotChokeGroup / kSlotOutputBus]
-//     [uint8 chokeGroup][uint8 outputBus]
-//   [int32 selectedPadIndex]
-//   [4 x float64: globalCoupling, snareBuzz, tomResonance, couplingDelayMs]
-//   [32 x float64 per-pad couplingAmount]
-//   [160 x float64 pad-major macros]
-//   [float64 masterGainNorm]
-//   Optional session field [int32 uiMode] when emitted.
+// Each kit definition (the Pad fields below, authored values turned into stored
+// ones through the plugin's own mappers) is copied into a
+// Membrum::State::KitSnapshot, encoded by the processor's own codec
+// (State::writeKitBlob), loaded into the real Processor (setState, one process
+// block), and the file holds what the processor's kit-preset writer returns
+// (kKitPresetKind with the kit's UI mode, the bytes a kit-preset save in the
+// plugin writes): a factory kit is a fixed point of load and save (state-path
+// audit T4, route C).
 //
 // Usage: membrum_preset_generator [output_dir]
 //   Default output_dir: plugins/membrum/resources/presets/Kit Presets/
@@ -34,27 +24,32 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <memory>
 #include <vector>
 
 #include "dsp/bodies/body_damping_encoding.h"
 #include "dsp/macro_offsets.h"
 #include "dsp/sound_slots.h"
 #include "membrum_preset_generator_pad.h"
+#include "plugin_ids.h"
+#include "processor/processor.h"
+#include "state/state_codec.h"
+
+#include "public.sdk/source/common/memorystream.h"
 
 using namespace MembrumPresetGen;
 
+// Satisfies moduleinit.cpp's `extern void* moduleHandle;` - the Membrum stub
+// (plugins/membrum/tests/vstgui_test_stubs.cpp) defines only GetPluginFactory.
+// MUST be a mutable global with external linkage (see the Vorago tool).
+// NOLINTNEXTLINE(misc-use-internal-linkage,cppcoreguidelines-avoid-non-const-global-variables)
+void* moduleHandle = nullptr;
+
 // ==============================================================================
-// Constants matching plugins/membrum/src/state/state_codec.h
+// Constants
 // ==============================================================================
 
 constexpr int kNumPads           = 32;
-constexpr int kVersion           = 7;  // T1.22: version 6, 59-slot sound array; sound fields are base values the macros offset.
-                                       // T1.23: body damping b1 / b3 relative to the derived law (same version 6)
-                                       // T4.7: slot 59 Kettle appended (same version 6, 60 slots)
-                                       // T4.36: version 7, slot 60 Body Trim appended (61 slots)
-                                       // T4.11: slot 61 Noise Cloud appended (same version 7, 62 slots)
-                                       // T4.20: slot 62 Head Coupling appended (same version 7, 63 slots)
-                                       // T6.1: slots named by dsp/sound_slots.h (Membrum::kSoundSlotCount)
 
 // kProcessorUID(0x4D656D62, 0x72756D50, 0x726F6331, 0x00000136)
 const char kClassIdAscii[33] = "4D656D6272756D50726F633100000136";
@@ -294,36 +289,19 @@ int storeBaseFields(Pad& p) {
 }
 
 // ==============================================================================
-// Binary blob writer
+// Definition -> the processor's state snapshot
 // ==============================================================================
 
-inline void writeI8 (std::vector<std::uint8_t>& b, std::uint8_t v) {
-    b.push_back(v);
-}
-inline void writeI16(std::vector<std::uint8_t>& b, std::uint16_t v) {
-    for (int i = 0; i < 2; ++i) b.push_back(static_cast<std::uint8_t>((v >> (i * 8)) & 0xFF));
-}
-inline void writeI32(std::vector<std::uint8_t>& b, std::int32_t v) {
-    auto* p = reinterpret_cast<const std::uint8_t*>(&v);
-    b.insert(b.end(), p, p + 4);
-}
-inline void writeF32(std::vector<std::uint8_t>& b, float v) {
-    auto* p = reinterpret_cast<const std::uint8_t*>(&v);
-    b.insert(b.end(), p, p + 4);
-}
-inline void writeF64(std::vector<std::uint8_t>& b, double v) {
-    auto* p = reinterpret_cast<const std::uint8_t*>(&v);
-    b.insert(b.end(), p, p + 8);
-}
-
-void writePadToBuffer(std::vector<std::uint8_t>& buf, const Pad& p) {
-    writeI32(buf, p.exciterType);
-    writeI32(buf, p.bodyModel);
+/// A pad definition as the codec's PadSnapshot: same fields, no conversion.
+Membrum::State::PadSnapshot toPadSnapshot(const Pad& p) {
+    Membrum::State::PadSnapshot snap;
+    snap.exciterType = static_cast<decltype(snap.exciterType)>(p.exciterType);
+    snap.bodyModel   = static_cast<decltype(snap.bodyModel)>(p.bodyModel);
 
     // kSoundSlotCount x float64 -- layout matches PadSnapshot::sound, each
     // value written by its named slot (dsp/sound_slots.h, fix plan T6.1). A
     // slot written twice or never stops the generator.
-    std::array<double, Membrum::kSoundSlotCount> sound{};
+    auto& sound = snap.sound;
     std::array<bool, Membrum::kSoundSlotCount> written{};
     const auto put = [&sound, &written](Membrum::SoundSlot slot, double value) {
         if (written[slot]) {
@@ -414,48 +392,105 @@ void writePadToBuffer(std::vector<std::uint8_t>& buf, const Pad& p) {
             std::exit(1);
         }
     }
-    for (double v : sound)
-        writeF64(buf, v);
-
-    writeI8(buf, static_cast<std::uint8_t>(p.chokeGroup));
-    writeI8(buf, static_cast<std::uint8_t>(p.outputBus));
+    snap.chokeGroup     = static_cast<std::uint8_t>(p.chokeGroup);
+    snap.outputBus      = static_cast<std::uint8_t>(p.outputBus);
+    snap.couplingAmount = p.couplingAmount;
+    snap.macros = {p.macroTightness, p.macroBrightness, p.macroBodySize, p.macroPunch, p.macroComplexity};
+    return snap;
 }
 
-std::vector<std::uint8_t> writeKitBlob(const std::vector<Pad>& pads, const KitOpts& opts) {
-    std::vector<std::uint8_t> buf;
-    buf.reserve(16384);
-
-    writeI32(buf, kVersion);
-    writeI32(buf, opts.maxPolyphony);
-    writeI32(buf, opts.stealingPolicy);
-
-    for (const auto& p : pads)
-        writePadToBuffer(buf, p);
-
-    writeI32(buf, opts.selectedPadIndex);
-    writeF64(buf, opts.globalCoupling);
-    writeF64(buf, opts.snareBuzz);
-    writeF64(buf, opts.tomResonance);
-    writeF64(buf, opts.couplingDelayMs);
-
-    for (const auto& p : pads)
-        writeF64(buf, p.couplingAmount);
-
-    // Macros, pad-major.
-    for (const auto& p : pads) {
-        writeF64(buf, p.macroTightness);
-        writeF64(buf, p.macroBrightness);
-        writeF64(buf, p.macroBodySize);
-        writeF64(buf, p.macroPunch);
-        writeF64(buf, p.macroComplexity);
+/// A kit definition as the codec's KitSnapshot, with its session UI mode.
+Membrum::State::KitSnapshot toKitSnapshot(const std::vector<Pad>& pads, const KitOpts& opts) {
+    if (pads.size() != static_cast<std::size_t>(kNumPads)) {
+        std::cerr << "membrum_preset_generator: a kit has " << pads.size() << " pads\n";
+        std::exit(1);
     }
+    Membrum::State::KitSnapshot kit;
+    kit.maxPolyphony        = opts.maxPolyphony;
+    kit.voiceStealingPolicy = opts.stealingPolicy;
+    for (std::size_t i = 0; i < pads.size(); ++i)
+        kit.pads[i] = toPadSnapshot(pads[i]);
+    kit.globalCoupling   = opts.globalCoupling;
+    kit.snareBuzz        = opts.snareBuzz;
+    kit.tomResonance     = opts.tomResonance;
+    kit.couplingDelayMs  = opts.couplingDelayMs;
+    kit.selectedPadIndex = opts.selectedPadIndex;
+    kit.masterGainNorm   = opts.masterGainNorm;
+    kit.uiMode           = opts.uiMode;
+    kit.hasSession       = opts.includeSession;
+    return kit;
+}
 
-    writeF64(buf, opts.masterGainNorm);
+/// The kit preset: the definition encoded by the processor's own codec, loaded into the real Processor, one block
+/// processed, then what the processor's kit-preset writer returns.
+bool buildKitPreset(const Membrum::State::KitSnapshot& definition, std::vector<std::uint8_t>& out, std::string& why) {
+    using namespace Steinberg;
+    out.clear();
 
-    if (opts.includeSession)
-        writeI32(buf, opts.uiMode);
+    MemoryStream encoded;
+    if (Membrum::State::writeKitBlob(&encoded, definition) != kResultOk) {
+        why = "State::writeKitBlob failed";
+        return false;
+    }
+    encoded.seek(0, IBStream::kIBSeekSet, nullptr);
 
-    return buf;
+    constexpr int32 kBlock = 256;
+    auto processor = std::make_unique<Membrum::Processor>();
+    if (processor->initialize(nullptr) != kResultOk) {
+        why = "Processor::initialize failed";
+        return false;
+    }
+    Vst::ProcessSetup setup{};
+    setup.processMode = Vst::kRealtime;
+    setup.symbolicSampleSize = Vst::kSample32;
+    setup.sampleRate = 48000.0;
+    setup.maxSamplesPerBlock = kBlock;
+    bool ok = processor->setupProcessing(setup) == kResultOk &&
+              processor->setActive(static_cast<TBool>(true)) == kResultOk;
+    if (ok && processor->setState(&encoded) != kResultOk) {
+        why = "Processor::setState refused the definition";
+        ok = false;
+    }
+    if (ok) {
+        // One block: the processor applies a loaded kit on the audio thread.
+        std::vector<float> left(kBlock, 0.0f);
+        std::vector<float> right(kBlock, 0.0f);
+        float* channels[2] = {left.data(), right.data()};
+        Vst::AudioBusBuffers bus{};
+        bus.numChannels = 2;
+        bus.channelBuffers32 = channels;
+        Vst::ProcessData data{};
+        data.processMode = Vst::kRealtime;
+        data.symbolicSampleSize = Vst::kSample32;
+        data.numSamples = kBlock;
+        data.numOutputs = 1;
+        data.outputs = &bus;
+        if (processor->process(data) != kResultOk) {
+            why = "Processor::process failed";
+            ok = false;
+        }
+    }
+    if (ok) {
+        MemoryStream saved;
+        if (processor->writeSubPresetForTest(Membrum::kKitPresetKind, definition.uiMode, &saved) != kResultOk) {
+            why = "the processor's kit-preset writer failed";
+            ok = false;
+        } else {
+            const auto* bytes = reinterpret_cast<const std::uint8_t*>(saved.getData());
+            out.assign(bytes, bytes + saved.getSize());
+            // The processor may normalize a definition on load (a clamp, a migration); say so, never hide it.
+            const auto* def = reinterpret_cast<const std::uint8_t*>(encoded.getData());
+            const std::vector<std::uint8_t> asDefined(def, def + encoded.getSize());
+            if (asDefined != out) {
+                const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
+                std::cerr << "NOTE: the processor changed the definition, first at byte "
+                          << (at.first - asDefined.begin()) << std::endl;
+            }
+        }
+    }
+    processor->setActive(static_cast<TBool>(false));
+    processor->terminate();
+    return ok;
 }
 
 // ==============================================================================
@@ -1242,7 +1277,12 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        const auto blob = writeKitBlob(pads, kit.opts);
+        std::vector<std::uint8_t> blob;
+        std::string why;
+        if (!buildKitPreset(toKitSnapshot(pads, kit.opts), blob, why)) {
+            std::cerr << "ERROR: " << kit.name << ": " << why << std::endl;
+            return 1;
+        }
         const auto path = dir / (kit.name + ".vstpreset");
 
         if (writeVstPreset(path, blob, kit.name, kit.subdir)) {

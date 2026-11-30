@@ -1,8 +1,8 @@
 // ==============================================================================
 // Factory presets come back from Processor::getState unchanged (state-path audit F4, fix plan T4.1)
 // ==============================================================================
-// tools/preset_generator.cpp writes the component state by hand. Every shipped preset, loaded into the real
-// Processor, must come back from getState byte for byte, so the generator cannot drift from the processor's format.
+// tools/preset_generator.cpp saves what Processor::getState returns. Every shipped preset, loaded into the real
+// Processor, must come back from getState byte for byte: a factory preset is a fixed point of load and save.
 
 #include "processor/processor.h"
 

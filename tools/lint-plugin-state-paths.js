@@ -19,7 +19,8 @@
 // under plugins/ (except shared), so a new plugin is checked from its first push.
 //
 // Checks per plugin:
-//   probe                    a test under tests/ calls checkPresetStatePaths(
+//   probe                    a test under tests/ calls checkPresetStatePaths(, and a
+//                            CMakeLists.txt of the plugin registers that test
 //   state-request            the controller saves through the processor:
 //                            setStateRequester( with requestProcessorState(,
 //                            forwardStateBytes( in notify, no setStateProvider( left
@@ -35,12 +36,29 @@
 //                            loadPresetStateSinglePath( and never performEdit( or
 //                            beginEdit( (the provider and the Controller::
 //                            functions it calls, 3 levels deep, overloads included)
+//   one-reader               (fix-plan Phase 5, T9.0) Processor::setState,
+//                            Controller::setComponentState and every browser-load
+//                            mirror reach the plugin's free readComponentState(
+//                            (a Controller / Processor member of that name does not
+//                            count), and no other code under src/ reads the
+//                            component-state stream: no IBStreamer read and no call
+//                            to the processor's reader codec (read/load/parse/decode
+//                            functions taking an IBStream / IBStreamer that
+//                            Processor::setState reaches, widened to their headers,
+//                            so the load*ToController parsers count). Exempt:
+//                            readComponentState and what it reaches, the codec's own
+//                            bodies and helpers, Controller::setState and what it
+//                            reaches (controller-only state)
 //   generator                tools/<plugin>_preset_generator.cpp (Iterum:
 //                            tools/preset_generator.cpp), when present, EITHER
 //                            includes the plugin's processor header and calls
-//                            getState(, OR calls the processor's state codec; and
-//                            no tools/ file it includes writes state by hand
-//                            (IBStreamer, BinaryWriter, serialize()
+//                            getState(, OR calls the processor's state codec,
+//                            resolved to the plugin (qualified, or its header
+//                            included); no tools/ file defines a function named
+//                            like the codec; and no tools/ file it includes writes
+//                            state by hand (IBStreamer, BinaryWriter, serialize(,
+//                            byte helpers such as writeI32 / writeF64, a byte vector
+//                            filled with push_back / insert)
 //
 // "The processor's state codec": the write/save/serialize/encode functions that
 // Processor::getState calls (following Processor:: members 3 levels deep),
@@ -52,6 +70,17 @@
 // directory for a plugin-wide check, else the file). A violation that is not
 // listed fails; a listed entry that is no longer violated fails too, so the
 // list only shrinks. Each fix deletes its own entries by hand.
+//
+// Exemptions (EXEMPTIONS below, never the baseline): a load-single-path
+// finding the static follow cannot rule out, but the behavioural probe does.
+// Keyed by plugin, check, file (the setLoadProvider file) and function (the
+// Controller member holding the beginEdit / performEdit), with a required
+// reason. Honoured only when that plugin's tests call checkPresetStatePaths;
+// an exemption that matches no finding is stale and fails, as does one
+// without a reason. A one-reader exemption names a sub-preset reader of the
+// codec (plugin, check 'one-reader', function, reason): it reads another
+// stream than the component state, so its calls are not findings; stale when
+// the function is no longer a reader of the codec.
 //
 // Usage:
 //   node tools/lint-plugin-state-paths.js                  # report, exit 1 on violations
@@ -73,11 +102,30 @@ const CHECKS = [
   'no-icomponent-query',
   'controller-state-writer',
   'load-single-path',
+  'one-reader',
   'generator',  // last: its block of the baseline belongs to the generator rewrites (T4)
 ];
 const BASELINE_NAME = 'lint-plugin-state-paths-baseline.json';
 const FOLLOW_DEPTH = 3;
+// A reader nests deeper (Ruinae: setState > loadStateStream > loadStateBytes > readStatePacks > the pack loaders).
+const READER_FOLLOW_DEPTH = 6;
+
+const EXEMPTIONS = [
+  {
+    plugin: 'membrum',
+    check: 'one-reader',
+    function: 'readPadPresetBlob',
+    reason: 'pad preset, not the component stream',
+  },
+];
+
+/// An exemption's baseline-style key: plugin, check, then the file and function it names.
+function exemptionKey(e) {
+  return [e.plugin, e.check, e.file, e.function].filter((part) => part !== undefined).join(' ');
+}
 const WRITE_NAME = /^(?:write|save|serialize|encode)/i;
+const READ_NAME = /^(?:read|load|parse|decode|deseriali[sz]e)/i;
+const READER = 'readComponentState';
 const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'return', 'sizeof', 'catch', 'alignof', 'decltype',
   'static_cast', 'reinterpret_cast', 'const_cast', 'dynamic_cast', 'new', 'delete', 'throw', 'co_return', 'else',
   'case', 'do', 'noexcept', 'static_assert', 'defined']);
@@ -147,6 +195,15 @@ function codeOnly(text) {
   return out.join('');
 }
 
+/// CMake text without its # comments (a commented-out source registers nothing).
+function codeOnlyCmake(text) {
+  return text.split('\n').map((line) => line.replace(/#.*$/, '')).join('\n');
+}
+
+function escapeRe(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /// Index of the bracket that closes the one at `open` (code from codeOnly), or -1.
 function matchBalanced(code, open) {
   const pairs = { '(': ')', '{': '}', '[': ']' };
@@ -202,9 +259,10 @@ function calledNames(text) {
   return names;
 }
 
-/// The text of `seeds` plus every `Class::` member body they reach, `depth` levels deep.
-function followMembers(code, className, seeds, depth) {
-  const texts = [...seeds];
+/// `seeds` plus every `Class::` member body they reach, `depth` levels deep, as { name, text } (name '(seed)' for a
+/// seed, else the member whose body the text is).
+function followMembersNamed(code, className, seeds, depth) {
+  const found = seeds.map((text) => ({ name: '(seed)', text }));
   const seen = new Set();
   let frontier = seeds;
   for (let level = 0; level < depth && frontier.length > 0; level++) {
@@ -213,44 +271,76 @@ function followMembers(code, className, seeds, depth) {
       for (const name of calledNames(text)) {
         if (seen.has(name)) continue;
         seen.add(name);
-        for (const [a, b] of functionBodies(code, className, name)) next.push(code.slice(a, b + 1));
+        for (const [a, b] of functionBodies(code, className, name)) {
+          const body = code.slice(a, b + 1);
+          next.push(body);
+          found.push({ name, text: body });
+        }
       }
     }
-    texts.push(...next);
     frontier = next;
   }
-  return texts;
+  return found;
 }
 
-/// The processor's state codec: write/save/serialize/encode functions Processor::getState reaches, widened to
-/// every such function declared in the headers that declare them.
-function processorCodec(root, pluginDir) {
+/// The text of `seeds` plus every `Class::` member body they reach, `depth` levels deep.
+function followMembers(code, className, seeds, depth) {
+  return followMembersNamed(code, className, seeds, depth).map((f) => f.text);
+}
+
+/// A state codec of the processor: the non-member functions named like `nameRe` that Processor::`member` reaches
+/// (following Processor:: members `depth` levels deep), widened to every such function declared in the headers that
+/// declare them. Returns name -> the include paths of those headers (relative to the plugin's src/ or
+/// plugins/shared/src; empty for a name no header declares). With `streamOnly` (the reader), a codec function also
+/// takes an IBStream / IBStreamer parameter and is never a Processor member, so atomics' load(), a route table's
+/// loadAll() or a member declared beside the parsers do not count.
+function processorCodecHeaders(root, pluginDir, member, nameRe, { depth = FOLLOW_DEPTH, streamOnly = false } = {}) {
   const processorCode = filesUnder(path.join(pluginDir, 'src', 'processor'), ['.cpp', '.h'])
     .map((f) => codeOnly(read(f))).join('\n');
-  const getState = functionBodies(processorCode, 'Processor', 'getState').map(([a, b]) => processorCode.slice(a, b + 1));
-  const reached = followMembers(processorCode, 'Processor', getState, FOLLOW_DEPTH).join('\n');
-  const direct = [...calledNames(reached)]
-    .filter((name) => WRITE_NAME.test(name))
-    .filter((name) => functionBodies(processorCode, 'Processor', name).length === 0);  // a member is no codec
-  if (direct.length === 0) return new Set();
+  const isMember = (name) => functionBodies(processorCode, 'Processor', name).length > 0;
+  const roots = [path.join(pluginDir, 'src'), path.join(root, 'plugins', 'shared', 'src')];
+  const headerCodes = roots.map((dir) => filesUnder(dir, ['.h']).map((h) => ({ dir, header: h, code: codeOnly(read(h)) })));
+  const allCode = streamOnly
+    ? [...headerCodes.flat().map((h) => h.code), ...filesUnder(path.join(pluginDir, 'src'), ['.cpp']).map((f) => codeOnly(read(f)))]
+      .join('\n')
+    : '';
+  const takesStream = (name) => {
+    for (const m of allCode.matchAll(new RegExp(`(?:\\w+|[>&*])\\s+(?:\\w+\\s*::\\s*)*${name}\\s*\\(`, 'g'))) {
+      const close = matchBalanced(allCode, m.index + m[0].length - 1);
+      if (close !== -1 && /\bIBStream(?:er)?\b/.test(allCode.slice(m.index, close))) return true;
+    }
+    return false;
+  };
+  const isCodec = (name) => nameRe.test(name) && !isMember(name) && (!streamOnly || takesStream(name));
+  const seeds = functionBodies(processorCode, 'Processor', member).map(([a, b]) => processorCode.slice(a, b + 1));
+  const reached = followMembers(processorCode, 'Processor', seeds, depth).join('\n');
+  const direct = [...calledNames(reached)].filter(isCodec);  // a member is no codec
+  if (streamOnly) {
+    // The reader's helpers a codec function calls (Ruinae: readStatePackFields > loadGlobalParams) are codec too.
+    const bodies = direct.flatMap((n) => anyBodies(allCode, n).map(([a, b]) => allCode.slice(a, b + 1)));
+    for (const name of followFreeNames(allCode, bodies, depth)) if (isCodec(name) && !direct.includes(name)) direct.push(name);
+  }
+  const codec = new Map();
+  if (direct.length === 0) return codec;
 
-  const headers = [
-    ...filesUnder(path.join(pluginDir, 'src'), ['.h']),
-    ...filesUnder(path.join(root, 'plugins', 'shared', 'src'), ['.h']),
-  ];
   const declared = (code) => {
     const names = [];
     for (const m of code.matchAll(/(\w+|[>&*])\s+((?:\w+\s*::\s*)*)([A-Za-z_]\w*)\s*\(/g)) {
-      if (!KEYWORDS.has(m[1]) && WRITE_NAME.test(m[3])) names.push(m[3]);
+      if (KEYWORDS.has(m[1]) || !nameRe.test(m[3])) continue;
+      if (streamOnly && !isCodec(m[3])) continue;
+      names.push(m[3]);
     }
     return names;
   };
-  const codec = new Set();
-  for (const header of headers) {
-    const names = declared(codeOnly(read(header)));
-    if (names.some((name) => direct.includes(name))) names.forEach((name) => codec.add(name));
+  const add = (name, include) => {
+    if (!codec.has(name)) codec.set(name, new Set());
+    if (include) codec.get(name).add(include);
+  };
+  for (const { dir, header, code } of headerCodes.flat()) {
+    const names = declared(code);
+    if (names.some((name) => direct.includes(name))) names.forEach((name) => add(name, rel(dir, header)));
   }
-  direct.forEach((name) => codec.add(name));
+  direct.forEach((name) => add(name, null));
   return codec;
 }
 
@@ -263,17 +353,60 @@ const ICOMPONENT_QUERY = [
   /queryInterface\s*\(\s*(?:Steinberg\s*::\s*)?(?:Vst\s*::\s*)?IComponent\s*::\s*iid\b/,
 ];
 const IBSTREAMER_WRITE = /(?:\.|->)\s*write(?:Int(?:8|16|32|64)u?|Float|Double|Bool|Char(?:8|16)|Str8|String8|(?:Float|Double|Int(?:16|32|64)u?)Array)\s*\(/;
-const HAND_WRITER = /\bIBStreamer\b|\bBinaryWriter\b|\bserialize\s*\(/;
+const IBSTREAMER_READ = /(?:\.|->)\s*read(?:Int(?:8|16|32|64)u?|Float|Double|Bool|Char(?:8|16)|Str8|String8|(?:Float|Double|Int(?:16|32|64)u?)Array)\s*\(/;
+
+/// Whether `line` declares or defines `name` (a type before it) rather than calling it.
+function isDeclaration(line, name) {
+  const m = new RegExp(`(\\w+|[>&*])\\s+((?:\\w+\\s*::\\s*)*)${name}\\s*\\(`).exec(line);
+  return m !== null && !KEYWORDS.has(m[1]);
+}
+
+/// Every body (free or `Any::`-qualified) of a function named `name` in `code`.
+function anyBodies(code, name) {
+  return [...functionBodies(code, null, name), ...functionBodies(code, '\\w+', name)];
+}
+
+/// The names of `seeds`' callees that have a body in `code` (free or qualified), `depth` levels deep.
+function followFreeNames(code, seeds, depth) {
+  const names = new Set();
+  let frontier = seeds;
+  for (let level = 0; level < depth && frontier.length > 0; level++) {
+    const next = [];
+    for (const text of frontier) {
+      for (const name of calledNames(text)) {
+        if (names.has(name)) continue;
+        const bodies = anyBodies(code, name);
+        if (bodies.length === 0) continue;
+        names.add(name);
+        next.push(...bodies.map(([a, b]) => code.slice(a, b + 1)));
+      }
+    }
+    frontier = next;
+  }
+  return names;
+}
+// A tools/ file that writes state bytes itself: an IBStreamer, a BinaryWriter, a serialize(), or byte helpers
+// (writeI32 / writeF64 / writeInt32 / writeFloat style). A byte vector filled by hand is BYTE_VECTOR_FILL.
+const HAND_WRITER = new RegExp([
+  /\bIBStreamer\b/.source,
+  /\bBinaryWriter\b/.source,
+  /\bserialize\s*\(/.source,
+  /\bwrite(?:I|U|Int|UInt|F)(?:8|16|32|64)u?\s*\(/.source,
+  /\bwrite(?:Float|Double)(?:32|64)?\s*\(/.source,
+].join('|'));
+const BYTE_VECTOR = /vector\s*<\s*(?:std\s*::\s*)?u?int8_t\s*>\s*&?\s*([A-Za-z_]\w*)\s*[;=({,)]/g;
+const byteVectorFill = (name) => new RegExp(`\\b${name}\\s*\\.\\s*(?:push_back|emplace_back|insert)\\s*\\(`);
 
 function generatorFile(root, plugin) {
   return path.join(root, 'tools', plugin === 'iterum' ? 'preset_generator.cpp' : `${plugin}_preset_generator.cpp`);
 }
 
 /// The generator and every quoted include it reaches in tools/, the plugin's tests/ and tests/test_helpers. An
-/// include of the plugin's src/ is recorded, not followed (the processor header itself declares getState).
+/// include of the plugin's src/ or plugins/shared/src is recorded, not followed (the processor header itself
+/// declares getState).
 function generatorChain(root, pluginDir, file) {
   const dirs = [path.join(root, 'tools'), path.join(pluginDir, 'tests'), path.join(root, 'tests', 'test_helpers')];
-  const srcDir = path.join(pluginDir, 'src');
+  const srcDirs = [path.join(pluginDir, 'src'), path.join(root, 'plugins', 'shared', 'src')];
   const chain = [];
   const srcIncludes = new Set();
   const visit = (f, depth) => {
@@ -285,7 +418,7 @@ function generatorChain(root, pluginDir, file) {
       if (!/^\s*#\s*include\b/.test(code[i])) return;
       const m = /^\s*#\s*include\s*[<"]([^">]+)[">]/.exec(line);
       if (!m) return;
-      if (fs.existsSync(path.join(srcDir, m[1]))) {
+      if (srcDirs.some((srcDir) => fs.existsSync(path.join(srcDir, m[1])))) {
         srcIncludes.add(m[1].replace(/\\/g, '/'));
         return;
       }
@@ -303,7 +436,7 @@ function generatorChain(root, pluginDir, file) {
 }
 
 /// Every problem of one plugin, as { check, entry, message }; `entry` is the baseline key.
-function lintPlugin(root, plugin) {
+function lintPlugin(root, plugin, exemptions = EXEMPTIONS) {
   const dir = path.join(root, 'plugins', plugin);
   const pluginEntry = rel(root, dir);
   const problems = [];
@@ -315,13 +448,24 @@ function lintPlugin(root, plugin) {
   const controllerCode = controllerCodes.map((c) => c.code).join('\n');
   const processorCode = filesUnder(path.join(dir, 'src', 'processor'), ['.cpp', '.h'])
     .map((f) => codeOnly(read(f))).join('\n');
-  const codec = processorCodec(root, dir);
+  const codecHeaders = processorCodecHeaders(root, dir, 'getState', WRITE_NAME);
+  const codec = new Set(codecHeaders.keys());
 
-  // probe
-  const tests = filesUnder(path.join(dir, 'tests'), ['.cpp', '.h']).map((f) => codeOnly(read(f)));
-  if (!tests.some((code) => /\bcheckPresetStatePaths\s*\(/.test(code))) {
+  // probe: a test calls the probe, and that test is registered in a CMakeLists.txt of the plugin (else it never
+  // runs: Innexus's registration was lost in a merge once).
+  const probeFiles = filesUnder(path.join(dir, 'tests'), ['.cpp'])
+    .filter((f) => /\bcheckPresetStatePaths\s*\(/.test(codeOnly(read(f))));
+  const cmakeText = [path.join(dir, 'CMakeLists.txt'), ...filesUnder(path.join(dir, 'tests'), ['.txt'])
+    .filter((f) => path.basename(f) === 'CMakeLists.txt')]
+    .filter((f) => fs.existsSync(f)).map((f) => codeOnlyCmake(read(f))).join('\n');
+  const registered = probeFiles.filter((f) => new RegExp(`(^|[\\s/"(])${escapeRe(path.basename(f))}([\\s")]|$)`, 'm').test(cmakeText));
+  const probed = registered.length > 0;
+  if (probeFiles.length === 0) {
     add('probe', pluginEntry, 'no test calls Krate::TestSupport::checkPresetStatePaths ' +
       '(tests/test_helpers/preset_state_paths_probe.h)');
+  } else if (!probed) {
+    add('probe', pluginEntry, `${probeFiles.map((f) => rel(root, f)).join(', ')} calls checkPresetStatePaths but ` +
+      'no CMakeLists.txt of the plugin registers it, so it never runs');
   }
 
   // state-request
@@ -389,24 +533,129 @@ function lintPlugin(root, plugin) {
     }
   }
 
-  // load-single-path
+  // load-single-path (an exemption names a member whose edits the probe proves never run during a load)
+  const mine = exemptions.filter((e) => e.plugin === plugin);
+  const used = new Set();
+  for (const e of mine) {
+    if (typeof e.reason !== 'string' || e.reason.trim() === '') {
+      add('exemption', exemptionKey(e), 'exemption has no reason; it is not honoured');
+    }
+  }
   for (const { file, code } of controllerCodes) {
     const problemsHere = [];
+    const entry = rel(root, file);
     for (const m of code.matchAll(/\bsetLoadProvider\s*\(/g)) {
       const open = m.index + m[0].length - 1;
       const close = matchBalanced(code, open);
       if (close === -1) continue;
       const line = code.slice(0, m.index).split('\n').length;
-      const reached = followMembers(controllerCode, 'Controller', [code.slice(open, close + 1)], FOLLOW_DEPTH).join('\n');
-      if (!/\bloadPresetStateSinglePath\s*\(/.test(reached)) {
+      const reached = followMembersNamed(controllerCode, 'Controller', [code.slice(open, close + 1)], FOLLOW_DEPTH);
+      if (!reached.some((f) => /\bloadPresetStateSinglePath\s*\(/.test(f.text))) {
         problemsHere.push(`setLoadProvider at line ${line} never reaches loadPresetStateSinglePath(`);
       }
-      const replay = [...new Set([...reached.matchAll(/\b(performEdit|beginEdit)\s*\(/g)].map((r) => r[1]))];
-      if (replay.length > 0) {
-        problemsHere.push(`setLoadProvider at line ${line} replays the preset through ${replay.join('/')}`);
+      const replaying = [...new Set(reached.filter((f) => /\b(performEdit|beginEdit)\s*\(/.test(f.text)).map((f) => f.name))];
+      const remaining = replaying.filter((fn) => {
+        const e = mine.find((x) => x.check === 'load-single-path' && x.file === entry && x.function === fn &&
+          typeof x.reason === 'string' && x.reason.trim() !== '');
+        if (!e) return true;
+        used.add(e);
+        return !probed;  // honoured only when the probe runs: it proves the edits stay silent during a load
+      });
+      if (remaining.length > 0) {
+        problemsHere.push(`setLoadProvider at line ${line} replays the preset through beginEdit/performEdit in ` +
+          `${remaining.map((fn) => (fn === '(seed)' ? 'the provider itself' : `Controller::${fn}`)).join(', ')}`);
       }
     }
-    if (problemsHere.length > 0) add('load-single-path', rel(root, file), problemsHere.join('; '));
+    if (problemsHere.length > 0) add('load-single-path', entry, problemsHere.join('; '));
+  }
+  for (const e of mine.filter((x) => x.check === 'load-single-path')) {
+    if (!used.has(e) && typeof e.reason === 'string' && e.reason.trim() !== '') {
+      add('exemption', exemptionKey(e),
+        'stale exemption: no load path reaches a beginEdit/performEdit in that function; delete it');
+    }
+  }
+
+  // one-reader: Processor::setState, Controller::setComponentState and every browser-load mirror reach
+  // readComponentState(, and no other code under src/ reads the component-state stream (an IBStreamer read, or a
+  // call to the processor's reader codec: the read/load/parse/decode functions Processor::setState reaches, widened
+  // to their headers). Exempt: readComponentState and what it reaches, the codec's own bodies, and
+  // Controller::setState with what it reaches (controller-only state).
+  {
+    // The plugin's reader is a free (or namespace-qualified) readComponentState, never a Controller / Processor
+    // member: Innexus's Controller::readComponentState is the controller's own parser.
+    const readerBodiesIn = (code) => [...functionBodies(code, null, READER),
+      ...functionBodies(code, '(?!Controller\\b|Processor\\b)\\w+', READER)];
+    const srcCodes = srcFiles.map((f) => ({ file: f, code: codeOnly(read(f)) }));
+    const srcCode = srcCodes.map((c) => c.code).join('\n');
+    const hasReader = readerBodiesIn(srcCode).length > 0;
+    const readerCall = new RegExp(`\\b${READER}\\s*\\(`);
+    const reaches = (code, className, member) => hasReader && followMembers(code, className,
+      functionBodies(code, className, member).map(([a, b]) => code.slice(a, b + 1)), FOLLOW_DEPTH)
+      .some((text) => readerCall.test(text));
+    const missing = [];
+    if (!reaches(processorCode, 'Processor', 'setState')) missing.push('Processor::setState');
+    if (!reaches(controllerCode, 'Controller', 'setComponentState')) missing.push('Controller::setComponentState');
+    for (const { file, code } of controllerCodes) {
+      for (const m of code.matchAll(/\bsetLoadProvider\s*\(/g)) {
+        const open = m.index + m[0].length - 1;
+        const close = matchBalanced(code, open);
+        if (close === -1) continue;
+        const reached = followMembers(controllerCode, 'Controller', [code.slice(open, close + 1)], FOLLOW_DEPTH);
+        if (!hasReader || !reached.some((text) => readerCall.test(text))) {
+          missing.push(`the browser-load mirror at ${rel(root, file)}:${code.slice(0, m.index).split('\n').length}`);
+        }
+      }
+    }
+    if (missing.length > 0) {
+      const memberOnly = !hasReader && /\b(?:Controller|Processor)\s*::\s*readComponentState\s*\(/.test(srcCode)
+        ? ` (src/ has no free ${READER}; a Controller / Processor member of that name is not the plugin's reader)` : '';
+      add('one-reader', pluginEntry, `${missing.join(', ')} never reach${missing.length === 1 ? 'es' : ''} ` +
+        `${READER}(${memberOnly}`);
+    }
+
+    const readerCodec = [...processorCodecHeaders(root, dir, 'setState', READ_NAME,
+      { depth: READER_FOLLOW_DEPTH, streamOnly: true }).keys()]
+      .filter((n) => n !== READER);
+    // A sub-preset reader (another stream, e.g. Membrum's pad preset) is exempt by name, with a reason.
+    const readerExemptions = mine.filter((e) => e.check === 'one-reader');
+    const exemptReaders = new Set();
+    for (const e of readerExemptions) {
+      if (typeof e.reason !== 'string' || e.reason.trim() === '') continue;  // reported above, not honoured
+      if (readerCodec.includes(e.function)) exemptReaders.add(e.function);
+      else add('exemption', exemptionKey(e), `stale exemption: ${e.function} is not a reader of the processor's state codec; delete it`);
+    }
+    const flaggedCodec = readerCodec.filter((n) => !exemptReaders.has(n));
+    const exemptNames = new Set(readerCodec);
+    // The reader and the codec's own bodies, with every helper they reach, are the reading itself.
+    const readingBodies = [...readerBodiesIn(srcCode), ...readerCodec.flatMap((n) => anyBodies(srcCode, n))]
+      .map(([a, b]) => srcCode.slice(a, b + 1));
+    followFreeNames(srcCode, readingBodies, READER_FOLLOW_DEPTH).forEach((n) => exemptNames.add(n));
+    const controllerOnly = followMembersNamed(controllerCode, 'Controller',
+      functionBodies(controllerCode, 'Controller', 'setState').map(([a, b]) => controllerCode.slice(a, b + 1)), FOLLOW_DEPTH);
+    const controllerOnlyMembers = new Set(['setState', ...controllerOnly.map((f) => f.name).filter((n) => n !== '(seed)')]);
+    followFreeNames(srcCode, controllerOnly.map((f) => f.text), FOLLOW_DEPTH)
+      .forEach((n) => { if (!readerCodec.includes(n)) exemptNames.add(n); });
+    exemptNames.delete(READER);  // only the free reader is exempt (readerBodiesIn), never a member of that name
+    for (const { file, code } of srcCodes) {
+      let masked = code;
+      const mask = ([a, b]) => {
+        masked = masked.slice(0, a) + masked.slice(a, b + 1).replace(/[^\n]/g, ' ') + masked.slice(b + 1);
+      };
+      readerBodiesIn(code).forEach(mask);
+      for (const name of exemptNames) anyBodies(code, name).forEach(mask);
+      for (const name of controllerOnlyMembers) functionBodies(code, 'Controller', name).forEach(mask);
+      const hits = [];
+      masked.split('\n').forEach((line, i) => {
+        const what = [];
+        if (IBSTREAMER_READ.test(line)) what.push('IBStreamer read');
+        what.push(...callsAny(line, flaggedCodec).filter((n) => !isDeclaration(line, n)));
+        if (what.length > 0) hits.push(`${i + 1} (${what.join(', ')})`);
+      });
+      if (hits.length > 0) {
+        add('one-reader', rel(root, file), `reads the component-state stream outside ${READER} at line ` +
+          `${hits.slice(0, 8).join(', ')}${hits.length > 8 ? `, ... (${hits.length} lines)` : ''}`);
+      }
+    }
   }
 
   // generator
@@ -416,23 +665,35 @@ function lintPlugin(root, plugin) {
     const codes = chain.map((f) => ({ file: f, code: codeOnly(read(f)) }));
     const all = codes.map((c) => c.code).join('\n');
     const drivesProcessor = srcIncludes.has('processor/processor.h') && /\bgetState\s*\(/.test(all);
-    const usesCodec = callsAny(all, codec).length > 0;
+    const toolsDir = path.join(root, 'tools') + path.sep;
+    const toolsCodes = codes.filter((c) => c.file.startsWith(toolsDir));
     const why = [];
+    // A codec call counts only when it resolves to the plugin: qualified (State::writeKitBlob) or its header
+    // included, and no tools/ file defines a function of that name (a hand writer named like the codec).
+    const shadowed = [...codec].sort().flatMap((name) => toolsCodes
+      .filter((c) => functionBodies(c.code, null, name).length > 0)
+      .map((c) => ({ name, file: c.file })));
+    for (const s of shadowed) {
+      why.push(`${rel(root, s.file)} defines its own ${s.name}( (named like the processor's codec, so it is not it)`);
+    }
+    const usesCodec = callsAny(all, codec).some((name) =>
+      !shadowed.some((s) => s.name === name) &&
+      (new RegExp(`::\\s*${name}\\s*\\(`).test(all) || [...codecHeaders.get(name)].some((h) => srcIncludes.has(h))));
     if (!drivesProcessor && !usesCodec) {
       why.push('neither drives the Processor (#include "processor/processor.h" and getState) nor calls ' +
-        `its state codec${codec.size > 0 ? ` (${[...codec].sort().join(', ')})` : ''}`);
+        `its state codec${codec.size > 0 ? ` (${[...codec].sort().join(', ')}, qualified or through its header)` : ''}`);
     }
-    const toolsDir = path.join(root, 'tools') + path.sep;
-    for (const { file, code } of codes) {
-      if (!file.startsWith(toolsDir)) continue;
+    for (const { file, code } of toolsCodes) {
       const lines = code.split('\n');
+      const byteVectors = [...new Set([...code.matchAll(BYTE_VECTOR)].map((m) => m[1]))];
       const hits = [];
       lines.forEach((line, i) => {
-        if (HAND_WRITER.test(line)) hits.push(i + 1);
+        if (HAND_WRITER.test(line) || byteVectors.some((v) => byteVectorFill(v).test(line))) hits.push(i + 1);
       });
       if (hits.length > 0) {
-        why.push(`${rel(root, file)} writes state by hand (IBStreamer / BinaryWriter / serialize) at line ` +
-          `${hits.slice(0, 5).join(', ')}${hits.length > 5 ? `, ... (${hits.length} lines)` : ''}`);
+        why.push(`${rel(root, file)} writes state by hand (IBStreamer / BinaryWriter / serialize / byte helpers / ` +
+          `a byte vector filled by hand) at line ${hits.slice(0, 5).join(', ')}` +
+          `${hits.length > 5 ? `, ... (${hits.length} lines)` : ''}`);
       }
     }
     if (why.length > 0) add('generator', rel(root, generator), why.join('; '));
@@ -451,8 +712,8 @@ function pluginsOf(root) {
     .sort();
 }
 
-function lintTree(root) {
-  return pluginsOf(root).flatMap((plugin) => lintPlugin(root, plugin));
+function lintTree(root, exemptions = EXEMPTIONS) {
+  return pluginsOf(root).flatMap((plugin) => lintPlugin(root, plugin, exemptions));
 }
 
 function baselineOf(problems) {
@@ -501,7 +762,23 @@ function selfTest() {
     '    if (Krate::Plugins::handlePresetStateMessage(*this, m, r)) return r;',
     '    return AudioEffect::notify(m);',
     '}',
+    'tresult PLUGIN_API Processor::setState(IBStream* state) {',
+    '    ZpState s;',
+    '    return readComponentState(state, s) ? apply(s) : kResultFalse;',
+    '}',
   ].join('\n');
+  // The plugin's one reader, and the pack parser it calls (a reader codec, widened to this header).
+  const stateHeader = [
+    'inline bool loadZpBlob(IBStreamer& r, Blob& b) { return r.readInt32(b.v); }',
+    'inline bool readComponentState(IBStream* s, ZpState& st) {',
+    '    IBStreamer r(s, kLittleEndian);',
+    '    return loadZpBlob(r, st.blob);',
+    '}',
+  ].join('\n');
+  const stateHeaderWithMirror = `${stateHeader}\n` +
+    'inline void loadZpBlobToController(IBStreamer& r, Controller& c) { int v = 0; r.readInt32(v); c.setParamNormalized(1, v); }\n';
+  const processorInline = processorOk.replace('    return readComponentState(state, s) ? apply(s) : kResultFalse;',
+    '    IBStreamer r(state, kLittleEndian); r.readInt32(s.blob.v);\n    return apply(s);');
   const codecHeader = [
     'namespace State {',
     'bool writeZpBlob(IBStream* s, const Blob& b);',
@@ -526,8 +803,37 @@ function selfTest() {
     '    IBStreamer s(state, kLittleEndian); s.writeInt32(ccBlobVersion_);',
     '    return kResultOk;',
     '}',
+    'tresult PLUGIN_API Controller::setState(IBStream* state) {',
+    '    IBStreamer s(state, kLittleEndian); s.readInt32(ccBlobVersion_);',
+    '    return kResultOk;',
+    '}',
+    'tresult PLUGIN_API Controller::setComponentState(IBStream* state) {',
+    '    ZpState s;',
+    '    if (!readComponentState(state, s)) return kResultFalse;',
+    '    mirror(s);',
+    '    return kResultOk;',
+    '}',
     '// a comment naming FUnknownPtr<IComponent> or streamer.writeFloat( is fine',
   ].join('\n');
+  const controllerOwnParser = controllerOk.replace(
+    '    if (!readComponentState(state, s)) return kResultFalse;\n    mirror(s);',
+    '    IBStreamer r(state, kLittleEndian);\n    loadZpBlobToController(r, *this);');
+  const controllerMirrorBypass = controllerOk.replace('[this](IBStream* b) { return setComponentState(b); }',
+    '[this](IBStream* b) { return applyPreset(b); }');
+  const applyPresetReads = 'bool Controller::applyPreset(IBStream* b) { IBStreamer r(b, kLittleEndian); return r.readInt32(x_); }\n';
+  const controllerMemberReader = controllerOk
+    .replace('    if (!readComponentState(state, s)) return kResultFalse;\n    mirror(s);',
+      '    if (readComponentState(state, s) != kResultOk) return kResultFalse;')
+    + '\ntresult Controller::readComponentState(IBStream* state, ZpState& s) { IBStreamer r(state, kLittleEndian); return r.readInt32(s.blob.v) ? kResultOk : kResultFalse; }\n';
+  // A sub-preset reader beside the component-state parser (Membrum's pad preset), called by the processor.
+  const stateHeaderWithPadReader = `${stateHeader}\n` +
+    'inline bool readZpPadBlob(IBStream* s, Pad& p) { IBStreamer r(s, kLittleEndian); return r.readInt32(p.v); }\n';
+  const processorPadLoad = `${processorOk}\ntresult Processor::loadPadPreset(IBStream* s) { Pad p; return readZpPadBlob(s, p) ? kResultOk : kResultFalse; }\n`;
+  const readerExemption = (overrides = {}) => ({
+    plugin: 'zp', check: 'one-reader', function: 'readZpPadBlob', reason: 'pad preset, not the component stream', ...overrides,
+  });
+  const processorDirectCodec = processorOk.replace('    return readComponentState(state, s) ? apply(s) : kResultFalse;',
+    '    IBStreamer r(state, kLittleEndian);\n    return loadZpBlob(r, s.blob) ? apply(s) : kResultFalse;');
   const hostHeader = '#include "processor/processor.h"\ninline void save(Zp::Processor& p, IBStream* s) { p.getState(s); }\n';
   const generatorA = '#include "zp_preset_host.h"\n// IBStreamer is not used here\nint main() { return 0; }\n';
   const generatorB = '#include "state/zp_codec.h"\nint main() { State::writeZpBlob(nullptr, Blob{}); }\n';
@@ -535,8 +841,30 @@ function selfTest() {
   const generatorNone = '#include "zp_preset_defs.h"\nint main() { writeMyOwnBytes(); }\n';
   const generatorHand = '#include "zp_preset_host.h"\n#include "zp_preset_format.h"\nint main() { return 0; }\n';
   const formatHeader = 'struct ZpState { std::vector<uint8_t> serialize() const; };\n';
+  // The old Membrum generator: its own writer named like the codec, filling a byte vector through byte helpers.
+  const generatorOldMembrum = [
+    '#include "zp_preset_defs.h"',
+    'inline void writeI32(std::vector<std::uint8_t>& b, std::int32_t v) {',
+    '    auto* p = reinterpret_cast<const std::uint8_t*>(&v); b.insert(b.end(), p, p + 4);',
+    '}',
+    'std::vector<std::uint8_t> writeZpBlob(const Pads& pads) {',
+    '    std::vector<std::uint8_t> buf;',
+    '    writeI32(buf, 7);',
+    '    return buf;',
+    '}',
+    'int main() { auto blob = writeZpBlob(pads); }',
+  ].join('\n');
+  // The new Membrum generator: the codec, qualified, then the processor's kit-preset writer (no getState).
+  const generatorNewMembrum = '#include "processor/processor.h"\n#include "state/zp_codec.h"\n' +
+    'int main() { Zp::Processor p; Zp::State::writeZpBlob(&in, kit); p.setState(&in); p.writeSubPresetForTest(1, 0, &out); }\n';
+  const generatorByteHelper = `${generatorA}inline void writeF64(std::vector<uint8_t>& b, double v) {}\n`;
+  const generatorByteVector = '#include "zp_preset_host.h"\nint main() { std::vector<std::uint8_t> bytes; bytes.push_back(7); }\n';
+  const generatorCodecUnresolved = '#include "zp_preset_defs.h"\nint main() { writeZpBlob(nullptr, Blob{}); }\n';
+  const generatorCodecByHeader = '#include "state/zp_codec.h"\nint main() { writeZpBlob(nullptr, Blob{}); }\n';
 
-  const make = ({ processor = processorOk, controller = controllerOk, extraController = '', test = 'checkPresetStatePaths(', generator = generatorA } = {}) => {
+  const testsCmakeOk = 'add_executable(zp_tests\n    state_test.cpp   # the probe\n)\n';
+  const make = ({ processor = processorOk, controller = controllerOk, extraController = '', test = 'checkPresetStatePaths(',
+    generator = generatorA, state = stateHeader, testsCmake = testsCmakeOk } = {}) => {
     fs.rmSync(path.join(root, 'plugins'), { recursive: true, force: true });
     fs.rmSync(path.join(root, 'tools'), { recursive: true, force: true });
     write('plugins/shared/src/preset/preset_state_transport.h', '');
@@ -544,6 +872,8 @@ function selfTest() {
     write('plugins/zp/src/processor/processor.h', 'class Processor { tresult getState(IBStream*); };');
     write('plugins/zp/src/processor/processor.cpp', processor);
     write('plugins/zp/src/state/zp_codec.h', codecHeader);
+    write('plugins/zp/src/state/zp_state.h', state);
+    write('plugins/zp/tests/CMakeLists.txt', testsCmake);
     write('plugins/zp/src/controller/controller.cpp', controller);
     if (extraController) write('plugins/zp/src/controller/controller_presets.cpp', extraController);
     write('plugins/zp/tests/state_test.cpp', `TEST_CASE("x") { Krate::TestSupport::${test}); }`);
@@ -553,6 +883,17 @@ function selfTest() {
     if (generator !== null) write('tools/zp_preset_generator.cpp', generator);
   };
 
+  // The load's mirror (setComponentState) reaches a member that fans one parameter out with edits, which the
+  // plugin suppresses during loads (the Gradus Markov preset case): 3 levels from the provider.
+  const silentFanOut = 'tresult Controller::setComponentState(IBStream* s) { setParamNormalized(9, 0.5); return kResultOk; }\n' +
+    'tresult Controller::setParamNormalized(ParamID id, ParamValue v) {\n' +
+    '    if (id == 9 && !suppressFanOut_) { beginEdit(10); performEdit(10, v); endEdit(10); }\n' +
+    '    return kResultOk;\n' +
+    '}\n';
+  const exemption = (overrides = {}) => ({
+    plugin: 'zp', check: 'load-single-path', file: 'plugins/zp/src/controller/controller.cpp',
+    function: 'setParamNormalized', reason: 'fan-out suppressed during loads; the probe proves 0 edits', ...overrides,
+  });
   const replayTwoDeep = controllerOk.replace(
     '    return Krate::Plugins::loadPresetStateSinglePath(',
     '    replayParams();\n    return Krate::Plugins::loadPresetStateSinglePath(') +
@@ -577,7 +918,7 @@ function selfTest() {
       '    if (Krate::Plugins::handlePresetStateMessage(*this, m, r)) return r;\n', '') },
     ['processor-handler plugins/zp'], 'handlePresetStateMessage'],
     ['no-icomponent-query: FUnknownPtr<IComponent>', { controller: query('FUnknownPtr<IComponent> c(getComponentHandler());') },
-      ['no-icomponent-query plugins/zp/src/controller/controller.cpp'], 'line 18'],
+      ['no-icomponent-query plugins/zp/src/controller/controller.cpp'], 'line 28'],
     ['no-icomponent-query: FUnknownPtr< Vst::IComponent >', { controller: query('FUnknownPtr< Vst::IComponent > c(getComponentHandler());') },
       ['no-icomponent-query plugins/zp/src/controller/controller.cpp'], 'IComponent'],
     ['no-icomponent-query: FUnknownPtr<Steinberg::Vst::IComponent>', { controller: query('FUnknownPtr<Steinberg :: Vst :: IComponent> c(getComponentHandler());') },
@@ -606,13 +947,63 @@ function selfTest() {
     ['load-single-path: provider in another file, overloaded member', { controller: controllerOk.replace(
       'bool Controller::loadPreset(IBStream* s) {\n    return Krate::Plugins::loadPresetStateSinglePath(*this, s, [this](IBStream* b) { return setComponentState(b); });\n}\n', ''),
     extraController: 'bool Controller::loadPreset(IBStream* s, int) { return true; }\n' +
-      'bool Controller::loadPreset(IBStream* s) { return Krate::Plugins::loadPresetStateSinglePath(*this, s, {}); }\n' }, [], null],
+      'bool Controller::loadPreset(IBStream* s) { return Krate::Plugins::loadPresetStateSinglePath(*this, s, ' +
+      '[this](IBStream* b) { return setComponentState(b); }); }\n' }, [], null],
+    ['probe: the probe test is not registered in CMake', { testsCmake: 'add_executable(zp_tests\n    # state_test.cpp\n    other_test.cpp\n)\n' },
+      ['probe plugins/zp'], 'never runs'],
+    ['one-reader: Processor::setState parses inline', { processor: processorInline },
+      ['one-reader plugins/zp', 'one-reader plugins/zp/src/processor/processor.cpp'], 'Processor::setState never reaches'],
+    ['one-reader: the controller keeps its own parser (load*ToController)',
+      { controller: controllerOwnParser, state: stateHeaderWithMirror },
+      ['one-reader plugins/zp', 'one-reader plugins/zp/src/controller/controller.cpp'], 'loadZpBlobToController'],
+    ['one-reader: the parser beside the reader is not a finding where it is defined',
+      { state: stateHeaderWithMirror }, [], null],
+    ['one-reader: the browser-load mirror bypasses the reader', { controller: controllerMirrorBypass, extraController: applyPresetReads },
+      ['one-reader plugins/zp', 'one-reader plugins/zp/src/controller/controller_presets.cpp'], 'browser-load mirror'],
+    ['one-reader: a stream read in a member Controller::setState does not reach', { extraController:
+      'void Controller::peekVersion(IBStream* s) { IBStreamer r(s, kLittleEndian); r.readInt32(v_); }\n' },
+    ['one-reader plugins/zp/src/controller/controller_presets.cpp'], 'IBStreamer read'],
+    ['one-reader: an exempt sub-preset reader passes',
+      { processor: processorPadLoad, state: stateHeaderWithPadReader, exemptions: [readerExemption()] }, [], null],
+    ['one-reader: the same sub-preset reader without an exemption fails',
+      { processor: processorPadLoad, state: stateHeaderWithPadReader },
+      ['one-reader plugins/zp/src/processor/processor.cpp'], 'readZpPadBlob'],
+    ['one-reader: a stale reader exemption fails', { exemptions: [readerExemption()] },
+      ['exemption zp one-reader readZpPadBlob'], 'stale exemption'],
+    ['one-reader: a reader exemption without a reason is not honoured',
+      { processor: processorPadLoad, state: stateHeaderWithPadReader, exemptions: [readerExemption({ reason: '' })] },
+      ['exemption zp one-reader readZpPadBlob', 'one-reader plugins/zp/src/processor/processor.cpp'], 'no reason'],
+    ['one-reader: a member named readComponentState is not the reader',
+      { controller: controllerMemberReader, processor: processorDirectCodec,
+        state: 'inline bool loadZpBlob(IBStreamer& r, Blob& b) { return r.readInt32(b.v); }\n' },
+      ['one-reader plugins/zp', 'one-reader plugins/zp/src/controller/controller.cpp',
+        'one-reader plugins/zp/src/processor/processor.cpp'], 'no free readComponentState'],
     ['generator: drives the Processor (branch 1)', { generator: generatorA }, [], null],
     ['generator: calls the processor codec (branch 2)', { generator: generatorB }, [], null],
     ['generator: calls the widened codec (branch 2, same header)', { generator: generatorBPad }, [], null],
     ['generator: neither branch', { generator: generatorNone }, ['generator tools/zp_preset_generator.cpp'], 'neither drives the Processor'],
     ['generator: a tools/ header writes by hand', { generator: generatorHand }, ['generator tools/zp_preset_generator.cpp'], 'zp_preset_format.h writes state by hand'],
     ['generator: none present, nothing checked', { generator: null }, [], null],
+    ['generator: the old Membrum shape (own codec-named writer, byte helpers)', { generator: generatorOldMembrum },
+      ['generator tools/zp_preset_generator.cpp'], 'defines its own writeZpBlob('],
+    ['generator: the new Membrum shape (codec qualified, kit-preset writer)', { generator: generatorNewMembrum }, [], null],
+    ['generator: byte helpers beside a driven Processor', { generator: generatorByteHelper },
+      ['generator tools/zp_preset_generator.cpp'], 'byte helpers'],
+    ['generator: a byte vector filled by hand', { generator: generatorByteVector },
+      ['generator tools/zp_preset_generator.cpp'], 'writes state by hand'],
+    ['generator: an unqualified codec call without its header', { generator: generatorCodecUnresolved },
+      ['generator tools/zp_preset_generator.cpp'], 'neither drives the Processor'],
+    ['generator: an unqualified codec call through its header', { generator: generatorCodecByHeader }, [], null],
+    ['exemption: honoured with the probe', { extraController: silentFanOut, exemptions: [exemption()] }, [], null],
+    ['exemption: without the probe it is not honoured', { extraController: silentFanOut, exemptions: [exemption()], test: 'somethingElse(' },
+      ['probe plugins/zp', 'load-single-path plugins/zp/src/controller/controller.cpp'], 'Controller::setParamNormalized'],
+    ['exemption: without it the fan-out is a finding', { extraController: silentFanOut },
+      ['load-single-path plugins/zp/src/controller/controller.cpp'], 'Controller::setParamNormalized'],
+    ['exemption: stale (no edit in that function)', { exemptions: [exemption()] },
+      ['exemption zp load-single-path plugins/zp/src/controller/controller.cpp setParamNormalized'], 'stale exemption'],
+    ['exemption: no reason', { extraController: silentFanOut, exemptions: [exemption({ reason: ' ' })] },
+      ['exemption zp load-single-path plugins/zp/src/controller/controller.cpp setParamNormalized',
+        'load-single-path plugins/zp/src/controller/controller.cpp'], 'no reason'],
   ];
 
   let failed = 0;
@@ -623,7 +1014,7 @@ function selfTest() {
   try {
     for (const [name, fixture, expected, needle] of cases) {
       make(fixture);
-      const problems = lintTree(root);
+      const problems = lintTree(root, fixture.exemptions || []);
       const got = problems.map((p) => `${p.check} ${p.entry}`).sort();
       const ok = JSON.stringify(got) === JSON.stringify([...expected].sort()) &&
         (needle === null || problems.some((p) => p.message.includes(needle)));

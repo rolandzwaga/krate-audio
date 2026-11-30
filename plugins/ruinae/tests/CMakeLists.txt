@@ -113,6 +113,7 @@ add_executable(ruinae_tests
 
     # Preset Format Compatibility Tests (generator ↔ processor)
     unit/preset_format_compat_test.cpp
+    unit/factory_preset_round_trip_test.cpp   # state-path audit T4: factory presets are fixed points of load and save
 
     # SC-004b: byte-identical MIDI regression after ArpeggiatorCore kNumLanes 9->10 (spec 142)
     unit/ruinae_byte_identical_post_lane10_test.cpp

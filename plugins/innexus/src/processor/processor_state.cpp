@@ -3,6 +3,7 @@
 // ==============================================================================
 
 #include "processor.h"
+#include "component_state.h"
 
 #include "pluginterfaces/base/ibstream.h"
 #include "base/source/fstreamer.h"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
 
 namespace Innexus {
 
@@ -22,51 +24,176 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state)
     if (!state)
         return Steinberg::kResultFalse;
 
+    // The snapshot holds the 8 memory slots (about 12 KB): off the stack
+    auto s = std::make_unique<ComponentState>();
+    captureState(*s);
+    // The one writer of the Innexus state layout (component_state.h)
+    return writeComponentState(*s, instanceId_, state);
+}
+
+void Processor::captureState(ComponentState& s) const
+{
+    constexpr auto kRelaxed = std::memory_order_relaxed;
+
+    // --- M1 parameters ---
+    s.releaseTimeMs = releaseTimeMs_.load(kRelaxed);
+    s.inharmonicityAmount = inharmonicityAmount_.load(kRelaxed);
+    s.masterGain = masterGain_.load(kRelaxed);
+    s.bypass = bypass_.load(kRelaxed);
+    s.filePath = loadedFilePath_;  // FR-056
+
+    // --- M2 parameters (FR-027): normalized -> plain for persistence (data-model.md) ---
+    s.harmonicLevelPlain = harmonicLevel_.load(kRelaxed) * 2.0f;             // plain 0.0-2.0
+    s.residualLevelPlain = residualLevel_.load(kRelaxed) * 2.0f;             // plain 0.0-2.0
+    s.brightnessPlain = residualBrightness_.load(kRelaxed) * 2.0f - 1.0f;    // plain -1.0 to +1.0
+    s.transientEmphasisPlain = transientEmphasis_.load(kRelaxed) * 2.0f;     // plain 0.0-2.0
+
+    // --- M2 residual frames (FR-027) ---
+    const SampleAnalysis* analysis = currentAnalysis_.load(std::memory_order_acquire);
+    if (analysis && !analysis->residualFrames.empty())
+    {
+        s.residualFrames = analysis->residualFrames;
+        s.analysisFFTSize = static_cast<std::int32_t>(analysis->analysisFFTSize);
+        s.analysisHopSize = static_cast<std::int32_t>(analysis->analysisHopSize);
+    }
+    else
+    {
+        s.residualFrames.clear();
+        s.analysisFFTSize = 0;
+        s.analysisHopSize = 0;
+    }
+
+    // --- M3 parameters (sidechain) ---
+    s.inputSource = inputSource_.load(kRelaxed) > 0.5f ? 1 : 0;
+    s.latencyMode = latencyMode_.load(kRelaxed) > 0.5f ? 1 : 0;
+
+    // --- M4 parameters (musical control) ---
+    s.freeze = freeze_.load(kRelaxed) > 0.5f ? std::int8_t{1} : std::int8_t{0};
+    s.morphPosition = morphPosition_.load(kRelaxed);
+    s.harmonicFilterType = static_cast<std::int32_t>(std::round(harmonicFilterType_.load(kRelaxed) * 4.0f));
+    s.responsiveness = responsiveness_.load(kRelaxed);
+
+    // --- M5 parameters (harmonic memory) ---
+    s.selectedSlot = std::clamp(static_cast<int>(std::round(memorySlot_.load(kRelaxed) * 7.0f)), 0, 7);
+    s.memorySlots = memorySlots_;  // FR-020b
+
+    // --- M6 parameters (creative extensions) ---
+    s.stereoSpread = stereoSpread_.load(kRelaxed);
+    s.evolutionEnable = evolutionEnable_.load(kRelaxed);
+    s.evolutionSpeed = evolutionSpeed_.load(kRelaxed);
+    s.evolutionDepth = evolutionDepth_.load(kRelaxed);
+    s.evolutionMode = evolutionMode_.load(kRelaxed);
+    s.mod1Enable = mod1Enable_.load(kRelaxed);
+    s.mod1Waveform = mod1Waveform_.load(kRelaxed);
+    s.mod1Rate = mod1Rate_.load(kRelaxed);
+    s.mod1Depth = mod1Depth_.load(kRelaxed);
+    s.mod1RangeStart = mod1RangeStart_.load(kRelaxed);
+    s.mod1RangeEnd = mod1RangeEnd_.load(kRelaxed);
+    s.mod1Target = mod1Target_.load(kRelaxed);
+    s.mod2Enable = mod2Enable_.load(kRelaxed);
+    s.mod2Waveform = mod2Waveform_.load(kRelaxed);
+    s.mod2Rate = mod2Rate_.load(kRelaxed);
+    s.mod2Depth = mod2Depth_.load(kRelaxed);
+    s.mod2RangeStart = mod2RangeStart_.load(kRelaxed);
+    s.mod2RangeEnd = mod2RangeEnd_.load(kRelaxed);
+    s.mod2Target = mod2Target_.load(kRelaxed);
+    s.detuneSpread = detuneSpread_.load(kRelaxed);
+    s.blendEnable = blendEnable_.load(kRelaxed);
+    for (size_t i = 0; i < s.blendSlotWeights.size(); ++i)
+        s.blendSlotWeights[i] = blendSlotWeights_[i].load(kRelaxed);
+    s.blendLiveWeight = blendLiveWeight_.load(kRelaxed);
+
+    // --- Harmonic Physics parameters ---
+    s.warmth = warmth_.load(kRelaxed);
+    s.coupling = coupling_.load(kRelaxed);
+    s.stability = stability_.load(kRelaxed);
+    s.entropy = entropy_.load(kRelaxed);
+
+    // --- Analysis Feedback Loop parameters ---
+    s.feedbackAmount = feedbackAmount_.load(kRelaxed);
+    s.feedbackDecay = feedbackDecay_.load(kRelaxed);
+
+    // --- ADSR Envelope Detection parameters ---
+    s.adsrAttackMs = adsrAttackMs_.load(kRelaxed);
+    s.adsrDecayMs = adsrDecayMs_.load(kRelaxed);
+    s.adsrSustainLevel = adsrSustainLevel_.load(kRelaxed);
+    s.adsrReleaseMs = adsrReleaseMs_.load(kRelaxed);
+    s.adsrAmount = adsrAmount_.load(kRelaxed);
+    s.adsrTimeScale = adsrTimeScale_.load(kRelaxed);
+    s.adsrAttackCurve = adsrAttackCurve_.load(kRelaxed);
+    s.adsrDecayCurve = adsrDecayCurve_.load(kRelaxed);
+    s.adsrReleaseCurve = adsrReleaseCurve_.load(kRelaxed);
+
+    // --- Partial Count, Modulator Tempo Sync, Voice Mode ---
+    s.partialCount = partialCount_.load(kRelaxed);
+    s.mod1RateSync = mod1RateSync_.load(kRelaxed);
+    s.mod1NoteValue = mod1NoteValue_.load(kRelaxed);
+    s.mod2RateSync = mod2RateSync_.load(kRelaxed);
+    s.mod2NoteValue = mod2NoteValue_.load(kRelaxed);
+    s.voiceMode = voiceMode_.load(kRelaxed);
+
+    // --- Physical Modelling parameters (Spec 127-132) ---
+    s.physModelMix = physModelMix_.load(kRelaxed);
+    s.resonanceDecay = resonanceDecay_.load(kRelaxed);
+    s.resonanceBrightness = resonanceBrightness_.load(kRelaxed);
+    s.resonanceStretch = resonanceStretch_.load(kRelaxed);
+    s.resonanceScatter = resonanceScatter_.load(kRelaxed);
+    s.exciterType = exciterType_.load(kRelaxed);
+    s.impactHardness = impactHardness_.load(kRelaxed);
+    s.impactMass = impactMass_.load(kRelaxed);
+    s.impactBrightness = impactBrightness_.load(kRelaxed);
+    s.impactPosition = impactPosition_.load(kRelaxed);
+    s.resonanceType = resonanceType_.load(kRelaxed);
+    s.waveguideStiffness = waveguideStiffness_.load(kRelaxed);
+    s.waveguidePickPosition = waveguidePickPosition_.load(kRelaxed);
+    s.bowPressure = bowPressure_.load(kRelaxed);
+    s.bowSpeed = bowSpeed_.load(kRelaxed);
+    s.bowPosition = bowPosition_.load(kRelaxed);
+    s.bowOversampling = bowOversampling_.load(kRelaxed);
+    s.bodySize = bodySize_.load(kRelaxed);
+    s.bodyMaterial = bodyMaterial_.load(kRelaxed);
+    s.bodyMix = bodyMix_.load(kRelaxed);
+    s.sympatheticAmount = sympatheticAmount_.load(kRelaxed);
+    s.sympatheticDecay = sympatheticDecay_.load(kRelaxed);
+}
+
+Steinberg::tresult writeComponentState(const ComponentState& s, std::uint64_t instanceId, Steinberg::IBStream* state)
+{
+    if (!state)
+        return Steinberg::kResultFalse;
+
     Steinberg::IBStreamer streamer(state, kLittleEndian);
 
     // Write state version -- v2 (removed timbral blend / cross-synthesis)
     streamer.writeInt32(2);
 
     // --- M1 parameters ---
-    streamer.writeFloat(releaseTimeMs_.load(std::memory_order_relaxed));
-    streamer.writeFloat(inharmonicityAmount_.load(std::memory_order_relaxed));
-    streamer.writeFloat(masterGain_.load(std::memory_order_relaxed));
-    streamer.writeFloat(bypass_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.releaseTimeMs);
+    streamer.writeFloat(s.inharmonicityAmount);
+    streamer.writeFloat(s.masterGain);
+    streamer.writeFloat(s.bypass);
 
     // Write sample file path (FR-056)
-    auto pathLen = static_cast<Steinberg::int32>(loadedFilePath_.size());
+    auto pathLen = static_cast<Steinberg::int32>(s.filePath.size());
     streamer.writeInt32(pathLen);
     if (pathLen > 0)
     {
-        state->write(
-            const_cast<char*>(loadedFilePath_.data()),
-            pathLen, nullptr);
+        state->write(const_cast<char*>(s.filePath.data()), pathLen, nullptr);
     }
 
-    // --- M2 parameters (FR-027) ---
-    const float harmLevelNorm = harmonicLevel_.load(std::memory_order_relaxed);
-    const float resLevelNorm = residualLevel_.load(std::memory_order_relaxed);
-    const float brightnessNorm = residualBrightness_.load(std::memory_order_relaxed);
-    const float transientEmpNorm = transientEmphasis_.load(std::memory_order_relaxed);
-
-    // Convert normalized to plain for persistence (data-model.md)
-    streamer.writeFloat(harmLevelNorm * 2.0f);           // plain 0.0-2.0
-    streamer.writeFloat(resLevelNorm * 2.0f);            // plain 0.0-2.0
-    streamer.writeFloat(brightnessNorm * 2.0f - 1.0f);   // plain -1.0 to +1.0
-    streamer.writeFloat(transientEmpNorm * 2.0f);        // plain 0.0-2.0
+    // --- M2 parameters (FR-027), plain ---
+    streamer.writeFloat(s.harmonicLevelPlain);
+    streamer.writeFloat(s.residualLevelPlain);
+    streamer.writeFloat(s.brightnessPlain);
+    streamer.writeFloat(s.transientEmphasisPlain);
 
     // --- M2 residual frames (FR-027) ---
-    const SampleAnalysis* analysis =
-        currentAnalysis_.load(std::memory_order_acquire);
-
-    if (analysis && !analysis->residualFrames.empty())
+    if (!s.residualFrames.empty())
     {
-        auto frameCount = static_cast<Steinberg::int32>(analysis->residualFrames.size());
-        streamer.writeInt32(frameCount);
-        streamer.writeInt32(static_cast<Steinberg::int32>(analysis->analysisFFTSize));
-        streamer.writeInt32(static_cast<Steinberg::int32>(analysis->analysisHopSize));
-
-        for (const auto& frame : analysis->residualFrames)
+        streamer.writeInt32(static_cast<Steinberg::int32>(s.residualFrames.size()));
+        streamer.writeInt32(s.analysisFFTSize);
+        streamer.writeInt32(s.analysisHopSize);
+        for (const auto& frame : s.residualFrames)
         {
             for (size_t b = 0; b < Krate::DSP::kResidualBands; ++b)
                 streamer.writeFloat(frame.bandEnergies[b]);
@@ -83,38 +210,28 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state)
     }
 
     // --- M3 parameters (sidechain) ---
-    streamer.writeInt32(static_cast<Steinberg::int32>(
-        inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0));
-    streamer.writeInt32(static_cast<Steinberg::int32>(
-        latencyMode_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0));
+    streamer.writeInt32(s.inputSource);
+    streamer.writeInt32(s.latencyMode);
 
     // --- M4 parameters (musical control) ---
-    streamer.writeInt8(freeze_.load(std::memory_order_relaxed) > 0.5f
-        ? static_cast<Steinberg::int8>(1) : static_cast<Steinberg::int8>(0));
-    streamer.writeFloat(morphPosition_.load(std::memory_order_relaxed));
-    streamer.writeInt32(static_cast<Steinberg::int32>(
-        std::round(harmonicFilterType_.load(std::memory_order_relaxed) * 4.0f)));
-    streamer.writeFloat(responsiveness_.load(std::memory_order_relaxed));
+    streamer.writeInt8(s.freeze);
+    streamer.writeFloat(s.morphPosition);
+    streamer.writeInt32(s.harmonicFilterType);
+    streamer.writeFloat(s.responsiveness);
 
     // --- M5 parameters (harmonic memory) ---
-    const int selectedSlot = std::clamp(
-        static_cast<int>(std::round(memorySlot_.load(std::memory_order_relaxed) * 7.0f)),
-        0, 7);
-    streamer.writeInt32(static_cast<Steinberg::int32>(selectedSlot));
+    streamer.writeInt32(s.selectedSlot);
 
     // Write all 8 memory slots (FR-020b)
-    for (int s = 0; s < 8; ++s)
+    for (const auto& slot : s.memorySlots)
     {
-        const auto& slot = memorySlots_[static_cast<size_t>(s)];
         streamer.writeInt8(slot.occupied ? static_cast<Steinberg::int8>(1)
                                         : static_cast<Steinberg::int8>(0));
-
         if (slot.occupied)
         {
             const auto& snap = slot.snapshot;
             streamer.writeFloat(snap.f0Reference);
             streamer.writeInt32(static_cast<Steinberg::int32>(snap.numPartials));
-
             for (size_t i = 0; i < Krate::DSP::kMaxPartials; ++i)
                 streamer.writeFloat(snap.relativeFreqs[i]);
             for (size_t i = 0; i < Krate::DSP::kMaxPartials; ++i)
@@ -123,10 +240,8 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state)
                 streamer.writeFloat(snap.phases[i]);
             for (size_t i = 0; i < Krate::DSP::kMaxPartials; ++i)
                 streamer.writeFloat(snap.inharmonicDeviation[i]);
-
             for (size_t i = 0; i < Krate::DSP::kResidualBands; ++i)
                 streamer.writeFloat(snap.residualBands[i]);
-
             streamer.writeFloat(snap.residualEnergy);
             streamer.writeFloat(snap.globalAmplitude);
             streamer.writeFloat(snap.spectralCentroid);
@@ -136,57 +251,55 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state)
 
     // --- M6 parameters (creative extensions) ---
     // Note: timbralBlend was removed in v2 (no longer written)
-    streamer.writeFloat(stereoSpread_.load(std::memory_order_relaxed));
-    streamer.writeFloat(evolutionEnable_.load(std::memory_order_relaxed));
-    streamer.writeFloat(evolutionSpeed_.load(std::memory_order_relaxed));
-    streamer.writeFloat(evolutionDepth_.load(std::memory_order_relaxed));
-    streamer.writeFloat(evolutionMode_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod1Enable_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod1Waveform_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod1Rate_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod1Depth_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod1RangeStart_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod1RangeEnd_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod1Target_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod2Enable_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod2Waveform_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod2Rate_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod2Depth_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod2RangeStart_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod2RangeEnd_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod2Target_.load(std::memory_order_relaxed));
-    streamer.writeFloat(detuneSpread_.load(std::memory_order_relaxed));
-    streamer.writeFloat(blendEnable_.load(std::memory_order_relaxed));
-    for (int i = 0; i < 8; ++i)
-        streamer.writeFloat(blendSlotWeights_[static_cast<size_t>(i)].load(
-            std::memory_order_relaxed));
-    streamer.writeFloat(blendLiveWeight_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.stereoSpread);
+    streamer.writeFloat(s.evolutionEnable);
+    streamer.writeFloat(s.evolutionSpeed);
+    streamer.writeFloat(s.evolutionDepth);
+    streamer.writeFloat(s.evolutionMode);
+    streamer.writeFloat(s.mod1Enable);
+    streamer.writeFloat(s.mod1Waveform);
+    streamer.writeFloat(s.mod1Rate);
+    streamer.writeFloat(s.mod1Depth);
+    streamer.writeFloat(s.mod1RangeStart);
+    streamer.writeFloat(s.mod1RangeEnd);
+    streamer.writeFloat(s.mod1Target);
+    streamer.writeFloat(s.mod2Enable);
+    streamer.writeFloat(s.mod2Waveform);
+    streamer.writeFloat(s.mod2Rate);
+    streamer.writeFloat(s.mod2Depth);
+    streamer.writeFloat(s.mod2RangeStart);
+    streamer.writeFloat(s.mod2RangeEnd);
+    streamer.writeFloat(s.mod2Target);
+    streamer.writeFloat(s.detuneSpread);
+    streamer.writeFloat(s.blendEnable);
+    for (const float weight : s.blendSlotWeights)
+        streamer.writeFloat(weight);
+    streamer.writeFloat(s.blendLiveWeight);
 
     // --- Harmonic Physics parameters ---
-    streamer.writeFloat(warmth_.load(std::memory_order_relaxed));
-    streamer.writeFloat(coupling_.load(std::memory_order_relaxed));
-    streamer.writeFloat(stability_.load(std::memory_order_relaxed));
-    streamer.writeFloat(entropy_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.warmth);
+    streamer.writeFloat(s.coupling);
+    streamer.writeFloat(s.stability);
+    streamer.writeFloat(s.entropy);
 
     // --- Analysis Feedback Loop parameters ---
-    streamer.writeFloat(feedbackAmount_.load(std::memory_order_relaxed));
-    streamer.writeFloat(feedbackDecay_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.feedbackAmount);
+    streamer.writeFloat(s.feedbackDecay);
 
     // --- ADSR Envelope Detection parameters ---
-    streamer.writeFloat(adsrAttackMs_.load(std::memory_order_relaxed));
-    streamer.writeFloat(adsrDecayMs_.load(std::memory_order_relaxed));
-    streamer.writeFloat(adsrSustainLevel_.load(std::memory_order_relaxed));
-    streamer.writeFloat(adsrReleaseMs_.load(std::memory_order_relaxed));
-    streamer.writeFloat(adsrAmount_.load(std::memory_order_relaxed));
-    streamer.writeFloat(adsrTimeScale_.load(std::memory_order_relaxed));
-    streamer.writeFloat(adsrAttackCurve_.load(std::memory_order_relaxed));
-    streamer.writeFloat(adsrDecayCurve_.load(std::memory_order_relaxed));
-    streamer.writeFloat(adsrReleaseCurve_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.adsrAttackMs);
+    streamer.writeFloat(s.adsrDecayMs);
+    streamer.writeFloat(s.adsrSustainLevel);
+    streamer.writeFloat(s.adsrReleaseMs);
+    streamer.writeFloat(s.adsrAmount);
+    streamer.writeFloat(s.adsrTimeScale);
+    streamer.writeFloat(s.adsrAttackCurve);
+    streamer.writeFloat(s.adsrDecayCurve);
+    streamer.writeFloat(s.adsrReleaseCurve);
 
     // Per-slot ADSR data (8 slots x 9 floats = 72 floats)
-    for (int i = 0; i < 8; ++i)
+    for (const auto& slot : s.memorySlots)
     {
-        const auto& slot = memorySlots_[static_cast<size_t>(i)];
         streamer.writeFloat(slot.adsrAttackMs);
         streamer.writeFloat(slot.adsrDecayMs);
         streamer.writeFloat(slot.adsrSustainLevel);
@@ -199,54 +312,54 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state)
     }
 
     // --- Partial Count parameter ---
-    streamer.writeFloat(partialCount_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.partialCount);
 
     // --- Modulator Tempo Sync parameters ---
-    streamer.writeFloat(mod1RateSync_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod1NoteValue_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod2RateSync_.load(std::memory_order_relaxed));
-    streamer.writeFloat(mod2NoteValue_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.mod1RateSync);
+    streamer.writeFloat(s.mod1NoteValue);
+    streamer.writeFloat(s.mod2RateSync);
+    streamer.writeFloat(s.mod2NoteValue);
 
     // --- Voice Mode parameter ---
-    streamer.writeFloat(voiceMode_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.voiceMode);
 
     // --- Physical Modelling parameters (Spec 127) ---
-    streamer.writeFloat(physModelMix_.load(std::memory_order_relaxed));
-    streamer.writeFloat(resonanceDecay_.load(std::memory_order_relaxed));
-    streamer.writeFloat(resonanceBrightness_.load(std::memory_order_relaxed));
-    streamer.writeFloat(resonanceStretch_.load(std::memory_order_relaxed));
-    streamer.writeFloat(resonanceScatter_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.physModelMix);
+    streamer.writeFloat(s.resonanceDecay);
+    streamer.writeFloat(s.resonanceBrightness);
+    streamer.writeFloat(s.resonanceStretch);
+    streamer.writeFloat(s.resonanceScatter);
 
     // --- Impact Exciter parameters (Spec 128) ---
-    streamer.writeFloat(exciterType_.load(std::memory_order_relaxed));
-    streamer.writeFloat(impactHardness_.load(std::memory_order_relaxed));
-    streamer.writeFloat(impactMass_.load(std::memory_order_relaxed));
-    streamer.writeFloat(impactBrightness_.load(std::memory_order_relaxed));
-    streamer.writeFloat(impactPosition_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.exciterType);
+    streamer.writeFloat(s.impactHardness);
+    streamer.writeFloat(s.impactMass);
+    streamer.writeFloat(s.impactBrightness);
+    streamer.writeFloat(s.impactPosition);
 
     // --- Waveguide String Resonance parameters (Spec 129) ---
-    streamer.writeFloat(resonanceType_.load(std::memory_order_relaxed));
-    streamer.writeFloat(waveguideStiffness_.load(std::memory_order_relaxed));
-    streamer.writeFloat(waveguidePickPosition_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.resonanceType);
+    streamer.writeFloat(s.waveguideStiffness);
+    streamer.writeFloat(s.waveguidePickPosition);
 
     // --- Bow Exciter parameters (Spec 130) ---
-    streamer.writeFloat(bowPressure_.load(std::memory_order_relaxed));
-    streamer.writeFloat(bowSpeed_.load(std::memory_order_relaxed));
-    streamer.writeFloat(bowPosition_.load(std::memory_order_relaxed));
-    streamer.writeFloat(bowOversampling_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.bowPressure);
+    streamer.writeFloat(s.bowSpeed);
+    streamer.writeFloat(s.bowPosition);
+    streamer.writeFloat(s.bowOversampling);
 
     // --- Body Resonance parameters (Spec 131) ---
-    streamer.writeFloat(bodySize_.load(std::memory_order_relaxed));
-    streamer.writeFloat(bodyMaterial_.load(std::memory_order_relaxed));
-    streamer.writeFloat(bodyMix_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.bodySize);
+    streamer.writeFloat(s.bodyMaterial);
+    streamer.writeFloat(s.bodyMix);
 
     // --- Sympathetic Resonance parameters (Spec 132) ---
-    streamer.writeFloat(sympatheticAmount_.load(std::memory_order_relaxed));
-    streamer.writeFloat(sympatheticDecay_.load(std::memory_order_relaxed));
+    streamer.writeFloat(s.sympatheticAmount);
+    streamer.writeFloat(s.sympatheticDecay);
 
     // SharedDisplayBridge: append instance ID for Tier 3 fallback
     streamer.writeInt32(kInstanceIdMarker);
-    streamer.writeInt64(static_cast<Steinberg::int64>(instanceId_));
+    streamer.writeInt64(static_cast<Steinberg::int64>(instanceId));
 
     return Steinberg::kResultOk;
 }
