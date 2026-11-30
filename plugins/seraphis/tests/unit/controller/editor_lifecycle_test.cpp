@@ -634,7 +634,11 @@ TEST_CASE("Seraphis: loading a preset from an open browser after the controller 
         },
         [&controller, &browser] {
             browser->onPresetDoubleClicked(0);
-            CHECK_FALSE(browser->isOpen());  // a successful load closes the browser
-            CHECK(controller.presetManagerForTest() != nullptr);
+            // The manager reads the file and runs the load provider. After terminate() there is no processor to send
+            // the state to, so the single-path load refuses it (the controller never runs ahead of the processor) and
+            // the browser stays open on the error, rather than closing on a load nothing applied (state-path-audit T5).
+            CHECK(browser->isOpen());
+            REQUIRE(controller.presetManagerForTest() != nullptr);
+            CHECK_FALSE(controller.presetManagerForTest()->getLastError().empty());
         });
 }

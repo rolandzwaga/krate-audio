@@ -1098,11 +1098,10 @@ TEST_CASE("Seraphis_FactoryPresets_BrowserScanFilesEveryPreset", "[seraphis][pre
     REQUIRE(!userDir.path().empty());
     REQUIRE(std::filesystem::is_directory(userDir.path()));
 
-    // Both overrides are the 4th and 5th constructor parameters
-    // (plugins/shared/src/preset/preset_manager.h:55-61). The processor and
-    // controller pointers are null on purpose: nothing below loads, saves or
-    // deletes a preset, and a real IComponent would drag the whole VST3 host
-    // surface into a case whose subject is the SCAN.
+    // Both overrides are the 2nd and 3rd constructor parameters
+    // (plugins/shared/src/preset/preset_manager.h:63). No state requester or
+    // load provider is wired: nothing below loads, saves or deletes a preset,
+    // and the case's subject is the SCAN.
     Krate::Plugins::PresetManager manager(Seraphis::makeSeraphisPresetConfig(),
                                           userDir.path(), SeraphisTest::factoryPresetRoot());
 
