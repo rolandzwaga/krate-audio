@@ -27,7 +27,6 @@
     "plugins/vorago/src/controller/controller.cpp"
   ],
   "generator": [
-    "tools/innexus_preset_generator.cpp",
     "tools/ruinae_preset_generator.cpp"
   ]
 }

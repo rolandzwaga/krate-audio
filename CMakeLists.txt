@@ -733,8 +733,31 @@ add_custom_target(generate_ruinae_presets
     VERBATIM
 )
 
+# The generator saves what Innexus::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for vorago_preset_generator.
 add_executable(innexus_preset_generator
     tools/innexus_preset_generator.cpp
+    plugins/innexus/src/processor/processor.cpp
+    plugins/innexus/src/processor/processor_params.cpp
+    plugins/innexus/src/processor/processor_state.cpp
+    plugins/innexus/src/processor/processor_midi.cpp
+    plugins/innexus/src/processor/processor_messages.cpp
+    plugins/innexus/src/dsp/sample_analyzer.cpp
+    plugins/innexus/src/dsp/live_analysis_pipeline.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/innexus_preset_generator.cpp.
+    plugins/innexus/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(innexus_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(innexus_preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/innexus/src      # "processor/processor.h", "processor/component_state.h"
+    ${CMAKE_SOURCE_DIR}/extern/dr_libs           # the sample analyzer's WAV reader
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(innexus_preset_generator PRIVATE cxx_std_20)
 set_target_properties(innexus_preset_generator PROPERTIES

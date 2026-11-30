@@ -1,13 +1,14 @@
 #pragma once
 
 // ==============================================================================
-// Innexus Preset Format Header (v2)
+// Innexus factory preset definitions: the data, never the bytes
 // ==============================================================================
-// Shared format definitions for the Innexus preset generator and compatibility
-// tests. The serialize() method must produce byte-identical output to
-// Processor::getState() in processor_state.cpp.
-//
-// Reference: plugins/innexus/src/processor/processor_state.cpp getState()
+// The Innexus preset generator describes each factory preset with this struct,
+// in the state stream's units, the same as Innexus::ComponentState (field for
+// field). It writes no state itself: tools/innexus_preset_generator.cpp copies a
+// definition into a ComponentState, encodes it with the processor's own writer
+// (Innexus::writeComponentState), loads that into the real Processor and saves
+// what Processor::getState returns (state-path audit T4, route C).
 // ==============================================================================
 
 #include <vector>
@@ -16,43 +17,6 @@
 #include <string>
 
 namespace InnexusFormat {
-
-// ==============================================================================
-// Binary Writer (matches IBStreamer little-endian format)
-// ==============================================================================
-
-class BinaryWriter {
-public:
-    std::vector<uint8_t> data;
-
-    void writeInt32(int32_t val) {
-        auto bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-
-    void writeInt64(int64_t val) {
-        auto bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 8);
-    }
-
-    void writeFloat(float val) {
-        auto bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-
-    void writeInt8(int8_t val) {
-        data.push_back(static_cast<uint8_t>(val));
-    }
-};
-
-// ==============================================================================
-// Constants
-// ==============================================================================
-
-static constexpr int32_t kStateVersion = 2;
-static constexpr size_t kMaxPartials = 96;
-static constexpr size_t kResidualBands = 16;
-static constexpr int32_t kInstanceIdMarker = 0x4B524154; // "KRAT"
 
 // ==============================================================================
 // Preset State (v2 — includes all physical modelling & voice parameters)
@@ -178,166 +142,6 @@ struct InnexusPresetState {
     // --- Sympathetic Resonance (Spec 132) ---
     float sympatheticAmount = 0.0f;     // 0-1
     float sympatheticDecay = 0.5f;      // 0-1
-
-    std::vector<uint8_t> serialize() const {
-        BinaryWriter w;
-
-        // 1. State version (v2)
-        w.writeInt32(kStateVersion);
-
-        // --- M1 parameters ---
-        w.writeFloat(releaseTimeMs);
-        w.writeFloat(inharmonicityAmount);
-        w.writeFloat(masterGain);
-        w.writeFloat(bypass);
-
-        // --- File path ---
-        auto pathLen = static_cast<int32_t>(filePath.size());
-        w.writeInt32(pathLen);
-        if (pathLen > 0) {
-            for (char c : filePath)
-                w.data.push_back(static_cast<uint8_t>(c));
-        }
-
-        // --- M2 parameters (plain values) ---
-        w.writeFloat(harmonicLevelPlain);
-        w.writeFloat(residualLevelPlain);
-        w.writeFloat(brightnessPlain);
-        w.writeFloat(transientEmphasisPlain);
-
-        // --- M2 residual frames (none for factory presets) ---
-        w.writeInt32(0); // residualFrameCount = 0
-        w.writeInt32(0); // analysisFFTSize
-        w.writeInt32(0); // analysisHopSize
-
-        // --- M3 parameters ---
-        w.writeInt32(inputSource);
-        w.writeInt32(latencyMode);
-
-        // --- M4 parameters ---
-        w.writeInt8(freeze);
-        w.writeFloat(morphPosition);
-        w.writeInt32(harmonicFilterType);
-        w.writeFloat(responsiveness);
-
-        // --- M5 parameters ---
-        w.writeInt32(selectedSlot);
-        // 8 empty memory slots
-        for (int s = 0; s < 8; ++s)
-            w.writeInt8(0); // not occupied
-
-        // --- M6 parameters (v2: no timbralBlend) ---
-        w.writeFloat(stereoSpread);
-        w.writeFloat(evolutionEnable);
-        w.writeFloat(evolutionSpeed);
-        w.writeFloat(evolutionDepth);
-        w.writeFloat(evolutionMode);
-        w.writeFloat(mod1Enable);
-        w.writeFloat(mod1Waveform);
-        w.writeFloat(mod1Rate);
-        w.writeFloat(mod1Depth);
-        w.writeFloat(mod1RangeStart);
-        w.writeFloat(mod1RangeEnd);
-        w.writeFloat(mod1Target);
-        w.writeFloat(mod2Enable);
-        w.writeFloat(mod2Waveform);
-        w.writeFloat(mod2Rate);
-        w.writeFloat(mod2Depth);
-        w.writeFloat(mod2RangeStart);
-        w.writeFloat(mod2RangeEnd);
-        w.writeFloat(mod2Target);
-        w.writeFloat(detuneSpread);
-        w.writeFloat(blendEnable);
-        for (int i = 0; i < 8; ++i)
-            w.writeFloat(blendSlotWeights[i]);
-        w.writeFloat(blendLiveWeight);
-
-        // --- Spec A: Harmonic Physics ---
-        w.writeFloat(warmth);
-        w.writeFloat(coupling);
-        w.writeFloat(stability);
-        w.writeFloat(entropy);
-
-        // --- Spec B: Analysis Feedback Loop ---
-        w.writeFloat(feedbackAmount);
-        w.writeFloat(feedbackDecay);
-
-        // --- ADSR Envelope Detection ---
-        w.writeFloat(adsrAttackMs);
-        w.writeFloat(adsrDecayMs);
-        w.writeFloat(adsrSustainLevel);
-        w.writeFloat(adsrReleaseMs);
-        w.writeFloat(adsrAmount);
-        w.writeFloat(adsrTimeScale);
-        w.writeFloat(adsrAttackCurve);
-        w.writeFloat(adsrDecayCurve);
-        w.writeFloat(adsrReleaseCurve);
-
-        // Per-slot ADSR data (8 slots x 9 floats = 72 floats, all defaults)
-        for (int s = 0; s < 8; ++s) {
-            w.writeFloat(10.0f);   // adsrAttackMs
-            w.writeFloat(100.0f);  // adsrDecayMs
-            w.writeFloat(1.0f);    // adsrSustainLevel
-            w.writeFloat(100.0f);  // adsrReleaseMs
-            w.writeFloat(0.0f);    // adsrAmount
-            w.writeFloat(1.0f);    // adsrTimeScale
-            w.writeFloat(0.0f);    // adsrAttackCurve
-            w.writeFloat(0.0f);    // adsrDecayCurve
-            w.writeFloat(0.0f);    // adsrReleaseCurve
-        }
-
-        // --- Partial Count ---
-        w.writeFloat(partialCount);
-
-        // --- Modulator Tempo Sync ---
-        w.writeFloat(mod1RateSync);
-        w.writeFloat(mod1NoteValue);
-        w.writeFloat(mod2RateSync);
-        w.writeFloat(mod2NoteValue);
-
-        // --- Voice Mode ---
-        w.writeFloat(voiceMode);
-
-        // --- Physical Modelling: Modal Resonator (Spec 127) ---
-        w.writeFloat(physModelMix);
-        w.writeFloat(resonanceDecay);
-        w.writeFloat(resonanceBrightness);
-        w.writeFloat(resonanceStretch);
-        w.writeFloat(resonanceScatter);
-
-        // --- Impact Exciter (Spec 128) ---
-        w.writeFloat(exciterType);
-        w.writeFloat(impactHardness);
-        w.writeFloat(impactMass);
-        w.writeFloat(impactBrightness);
-        w.writeFloat(impactPosition);
-
-        // --- Waveguide String (Spec 129) ---
-        w.writeFloat(resonanceType);
-        w.writeFloat(waveguideStiffness);
-        w.writeFloat(waveguidePickPosition);
-
-        // --- Bow Exciter (Spec 130) ---
-        w.writeFloat(bowPressure);
-        w.writeFloat(bowSpeed);
-        w.writeFloat(bowPosition);
-        w.writeFloat(bowOversampling);
-
-        // --- Body Resonance (Spec 131) ---
-        w.writeFloat(bodySize);
-        w.writeFloat(bodyMaterial);
-        w.writeFloat(bodyMix);
-
-        // --- Sympathetic Resonance (Spec 132) ---
-        w.writeFloat(sympatheticAmount);
-        w.writeFloat(sympatheticDecay);
-
-        // --- Instance ID marker (for SharedDisplayBridge) ---
-        w.writeInt32(kInstanceIdMarker);
-        w.writeInt64(0); // instanceId = 0 for factory presets
-
-        return w.data;
-    }
 };
 
 } // namespace InnexusFormat
