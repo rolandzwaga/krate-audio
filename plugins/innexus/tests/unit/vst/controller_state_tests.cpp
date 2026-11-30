@@ -451,6 +451,9 @@ TEST_CASE("Browser load leaves the processor in the same state as a host load",
     REQUIRE(pair.browserLoad(stateA));
     pair.forwardEditsAndProcess();
     REQUIRE(pair.browserLoad(stateB));
+    // One apply (state-path-audit T5, F5): no per-parameter edits for the host
+    // to hand back to processParameterChanges.
+    CHECK(pair.handler.edits.empty());
     pair.forwardEditsAndProcess();
 
     auto reference = makeProcessor();

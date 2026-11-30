@@ -263,7 +263,7 @@ Steinberg::tresult PLUGIN_API Processor::setState(Steinberg::IBStream* state)
     if (!streamer.readInt32(version))
         return Steinberg::kResultFalse;
 
-    if (version != 1 && version != 2)
+    if (!isLoadableStateVersion(version))
         return Steinberg::kResultFalse;
 
     float floatVal = 0.0f;

@@ -34,10 +34,6 @@
 #include <string>
 #include <utility>
 
-namespace Steinberg {
-class MemoryStream;
-}
-
 namespace Krate::Plugins {
 class ADSRDisplay;
 class ADSRExpandedOverlayView;
@@ -178,16 +174,9 @@ public:
         createPresetManager(std::move(userDir), std::move(factoryDir));
     }
 
-    /// Create a MemoryStream containing the current component state
-    Steinberg::MemoryStream* createComponentStateStream();
-
-    /// Preset-browser load: hands the stream to the processor's setState
-    /// ("LoadPresetState"), then mirrors every parameter via performEdit
+    /// Preset-browser load (state-path-audit T5): the processor applies the stream through its setState, the
+    /// controller mirrors the same bytes through setComponentState, the host hears one restartComponent + setDirty
     bool loadComponentStateWithNotify(Steinberg::IBStream* state);
-
-    /// Apply a single parameter with begin/perform/end edit notifications
-    void editParamWithNotify(Steinberg::Vst::ParamID id,
-                             Steinberg::Vst::ParamValue value);
 
     /// Get cached display data (test accessor)
     const DisplayData& getCachedDisplayData() const { return cachedDisplayData_; }

@@ -27,6 +27,14 @@ static const Steinberg::FUID kControllerUID(0xB4A3F2E1, 0x8F7E6D5C, 0x2D1C0B9A, 
 // VST3 subcategories: Instrument with sidechain capability
 static constexpr auto kSubCategories = "Instrument|Synth";
 
+// The state versions Processor::setState, Controller::setComponentState and the preset browser's load accept
+// (state-path-audit T7.2: one gate, so the two components never disagree on a stream). Every later block is
+// EOF-tolerant, so a version-1 stream loads with the newer fields at their defaults.
+[[nodiscard]] constexpr bool isLoadableStateVersion(Steinberg::int32 version) noexcept
+{
+    return version == 1 || version == 2;
+}
+
 // ==============================================================================
 // Parameter IDs
 // ==============================================================================

@@ -8,6 +8,7 @@
 #include "parameters/note_value_ui.h"
 #include "plugin_ids.h"
 #include "preset/innexus_preset_config.h"
+#include "preset/preset_state_transport.h"
 #include "update/innexus_update_config.h"
 #include "version.h"
 
@@ -897,11 +898,14 @@ Steinberg::tresult PLUGIN_API Controller::initialize(Steinberg::FUnknown* contex
 void Controller::createPresetManager(std::filesystem::path userDirOverride,
                                      std::filesystem::path factoryDirOverride)
 {
+    // One state writer, one apply path (specs/state-path-audit T1, T5): a save writes the processor's own getState
+    // bytes, asked for by message (hosts do not answer IComponent on their component handler); a load runs the
+    // processor's setState and mirrors the same bytes (loadComponentStateWithNotify), with no performEdit replay.
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
         makeInnexusPresetConfig(), std::move(userDirOverride),
         std::move(factoryDirOverride));
-    presetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
-        return createComponentStateStream();
+    presetManager_->setStateRequester([this](std::uint32_t requestId) {
+        return Krate::Plugins::requestProcessorState(*this, requestId);
     });
     presetManager_->setLoadProvider(
         [this](Steinberg::IBStream* stream,
@@ -1260,6 +1264,10 @@ Steinberg::tresult PLUGIN_API Controller::notify(
     // The DataExchangeReceiverHandler decodes fallback messages and calls
     // onDataExchangeBlocksReceived() above. Returns true if handled.
     if (dataExchangeReceiver_.onMessage(message))
+        return Steinberg::kResultOk;
+
+    // The processor's reply to a preset save (state-path-audit T1)
+    if (presetManager_ && Krate::Plugins::forwardStateBytes(message, *presetManager_))
         return Steinberg::kResultOk;
 
     // Sample file loaded notification from processor
