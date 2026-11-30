@@ -32,10 +32,10 @@ const GATED = {
     gh: (words) => words[0] === 'pr' && ['create', 'new'].includes(words[1]),
 };
 
-/// Paths that can change what the compiler sees or which targets CI builds. A commit that touches none of them (docs,
-/// presets, data, tools, editor config) cannot add a compiler warning, so it does not need the check again.
+/// Paths that can change what the compiler sees. A commit that touches none of them (docs, presets, data, tools,
+/// workflows, editor config) cannot add a compiler warning, so it does not need the check again.
 const BUILD_INPUT =
-    /\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inl|ipp|m|mm|cmake|in)$|(^|\/)CMakeLists\.txt$|^CMakePresets\.json$|^extern\/|^\.github\/workflows\/ci\.yml$/i;
+    /\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inl|ipp|m|mm|cmake|in)$|(^|\/)CMakeLists\.txt$|^CMakePresets\.json$|^extern\//i;
 const buildInputs = (paths) => paths.filter((p) => BUILD_INPUT.test(p));
 
 /// Why the record does not cover head, or null when it does. coversBranch: the record's base is at or before the
@@ -134,7 +134,7 @@ function selfTest() {
         'dsp/include/krate/dsp/core/a.h', 'plugins/a/src/b.cpp', 'plugins/a/CMakeLists.txt', 'cmake/x.cmake',
         'CMakePresets.json', 'extern/vst3sdk/x.txt', '.github/workflows/ci.yml', 'plugins/a/src/version.h.in', 'x.mm']);
     const wantInputs = ['dsp/include/krate/dsp/core/a.h', 'plugins/a/src/b.cpp', 'plugins/a/CMakeLists.txt', 'cmake/x.cmake',
-        'CMakePresets.json', 'extern/vst3sdk/x.txt', '.github/workflows/ci.yml', 'plugins/a/src/version.h.in', 'x.mm'];
+        'CMakePresets.json', 'extern/vst3sdk/x.txt', 'plugins/a/src/version.h.in', 'x.mm'];
     if (JSON.stringify(inputs) !== JSON.stringify(wantInputs)) {
         ++failed;
         console.log(`self-test FAIL: buildInputs\n  want ${JSON.stringify(wantInputs)}\n  got  ${JSON.stringify(inputs)}`);

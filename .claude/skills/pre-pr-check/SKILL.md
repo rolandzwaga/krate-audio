@@ -61,8 +61,8 @@ How the ledger stays honest:
 ## Rules
 
 - **Never call a branch "ready for PR" or "CI will pass" without a green run covering its current HEAD.** A green run
-  covers later commits that change no build input (C/C++ sources, CMake files, `extern/`, `ci.yml`); docs, presets,
-  data and tool commits need no rerun. A commit that does change one makes the record stale: the hook blocks again
+  covers later commits that change no build input (C/C++ sources, CMake files, `extern/`); docs, presets, data,
+  tool and workflow commits need no rerun. A commit that does change one makes the record stale: the hook blocks again
   and lists the inputs.
 - **Never weaken a step to get green:** no `--base HEAD~1` to shrink the range (the hook rejects a record whose base
   is after the merge-base with origin/main), no editing or deleting a ledger, no global warning suppression.

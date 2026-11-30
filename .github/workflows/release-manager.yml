@@ -152,10 +152,13 @@ jobs:
           if [ "${{ matrix.leg }}" = "macos-latest" ]; then rustup target add aarch64-apple-darwin x86_64-apple-darwin; fi
           rustc --version
 
+      # cache-budget: Cargo registry + git deps only, no target dirs (1.2-1.9 GB per OS evicted the plugins' Windows
+      # ccache from the shared 10 GB pool, 2026-11-30).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/krate-manager -> target
           key: release-${{ matrix.leg }}
+          cache-targets: false
 
       - name: npm ci
         working-directory: apps/krate-manager
@@ -822,10 +825,12 @@ jobs:
           if [ "$RUNNER_OS" = "macOS" ]; then rustup target add aarch64-apple-darwin x86_64-apple-darwin; fi
           rustc --version
 
+      # cache-budget: Cargo registry + git deps only, no target dirs (see the release leg's rust-cache above).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/krate-manager -> target
           key: e2e
+          cache-targets: false
 
       - name: npm ci
         working-directory: apps/krate-manager

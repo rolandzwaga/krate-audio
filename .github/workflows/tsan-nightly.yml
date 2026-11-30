@@ -95,12 +95,14 @@ jobs:
       - name: Make the address-space layout TSan-compatible
         run: sudo sysctl vm.mmap_rnd_bits=28
 
+      # cache-budget: ccache, at most CCACHE_MAXSIZE (500M); the action saves a new copy every run.
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
           key: linux-tsan-${{ env.BUILD_TYPE }}
           max-size: ${{ env.CCACHE_MAXSIZE }}
 
+      # cache-budget: FetchContent _deps, ~0.6 GB (566 MB uncompressed, measured locally), one entry per key.
       - name: Cache FetchContent
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

@@ -58,6 +58,8 @@ const LINTS = [
     { script: 'lint-plugin-editor-baseline.js', what: 'plugin editor missing a shared view (update banner, check button, version label) or zoom wiring' },
     { script: 'lint-option-menu-popup.js', args: ['--self-test'], what: 'option menu popup lint self-test' },
     { script: 'lint-option-menu-popup.js', what: 'COptionMenu popup that reads its pick after popup() returns (lost on Linux)' },
+    { script: 'lint-actions-cache-budget.js', args: ['--self-test'], what: 'actions cache budget lint self-test' },
+    { script: 'lint-actions-cache-budget.js', what: 'Actions cache step without a cache-budget note, or Rust target dirs cached (one shared 10 GB pool)' },
     { script: 'check-au-plist.js', what: 'AUv2 plist template missing or its version not version.json (a bump needs a CMake configure to regenerate it)' },
     { script: 'lint-nonfinite-symbols.js', what: 'std::isnan/isinf/isfinite or a non-finite constant in fast-math DSP code' },
     { script: 'lint-finite-bitmask.js', what: 'hand-written finiteness bitmask (Apple clang folds it)' },
