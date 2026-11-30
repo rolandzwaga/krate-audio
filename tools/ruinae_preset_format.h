@@ -1,54 +1,38 @@
 #pragma once
 
 // ==============================================================================
-// Ruinae Preset Format Header
+// Ruinae factory preset definitions: the data, never the bytes
 // ==============================================================================
-// Shared format definitions for the Ruinae preset generator and compatibility
-// tests. These structs and their serialize() methods must produce byte-identical
-// output to Processor::getState() in processor.cpp.
+// The Ruinae preset generator describes each factory preset with these structs,
+// in the state stream's units, member for member the same names as the
+// processor's parameter packs. It writes no state itself:
+// tools/ruinae_preset_generator.cpp copies a definition into the packs
+// (copyDefinition, below), encodes them with the processor's own writer
+// (Ruinae::writeStatePacks), loads that into the real Processor and saves what
+// Processor::getState returns (state-path audit T4, route C).
 //
-// When adding new fields to the processor state, update the corresponding
-// struct here AND its serialize() method. The preset_format_compat_test will
-// catch any drift.
+// A field added to the processor's state needs its member here (same name),
+// in copyDefinition and in plugins/ruinae/tests/unit/preset_definition_fields.h;
+// plugins/ruinae/tests/unit/preset_format_compat_test.cpp fails until it is.
 // ==============================================================================
 
-#include <vector>
-#include <cstdint>
+#include "parameters/arpeggiator_params.h"  // plugins/ruinae/src
+#include "parameters/state_packs.h"
+#include "ui/mod_matrix_types.h"           // plugins/shared/src
+
 #include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <stdexcept>
+#include <type_traits>
 
 namespace RuinaeFormat {
 
 // ==============================================================================
-// Binary Writer (matches IBStreamer little-endian format)
-// ==============================================================================
-
-class BinaryWriter {
-public:
-    std::vector<uint8_t> data;
-
-    void writeInt32(int32_t val) {
-        auto bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-
-    void writeFloat(float val) {
-        auto bytes = reinterpret_cast<const uint8_t*>(&val);
-        data.insert(data.end(), bytes, bytes + 4);
-    }
-
-    void writeInt8(int8_t val) {
-        data.push_back(static_cast<uint8_t>(val));
-    }
-};
-
-// ==============================================================================
 // Constants
 // ==============================================================================
-
-static constexpr int32_t kStateVersion = 9;
-
-// Trance gate state version marker (must match kTranceGateStateVersion in trance_gate_params.h)
-static constexpr int32_t kTranceGateStateVersion = 3;
 
 // Note value default index (1/8 note = index 10)
 static constexpr int kNoteValueDefaultIndex = 10;
@@ -70,15 +54,6 @@ struct GlobalState {
     int32_t softLimit = 1; // true
     float width = 1.0f;
     float spread = 0.0f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(masterGain);
-        w.writeInt32(voiceMode);
-        w.writeInt32(polyphony);
-        w.writeInt32(softLimit);
-        w.writeFloat(width);
-        w.writeFloat(spread);
-    }
 };
 
 struct OscState {
@@ -127,44 +102,6 @@ struct OscState {
     float spectralFormant = 0.0f;
     // Noise
     int32_t noiseColor = 0;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt32(type);
-        w.writeFloat(tuneSemitones);
-        w.writeFloat(fineCents);
-        w.writeFloat(level);
-        w.writeFloat(phase);
-        w.writeInt32(waveform);
-        w.writeFloat(pulseWidth);
-        w.writeFloat(phaseMod);
-        w.writeFloat(freqMod);
-        w.writeInt32(pdWaveform);
-        w.writeFloat(pdDistortion);
-        w.writeFloat(syncRatio);
-        w.writeInt32(syncWaveform);
-        w.writeInt32(syncMode);
-        w.writeFloat(syncAmount);
-        w.writeFloat(syncPulseWidth);
-        w.writeInt32(additivePartials);
-        w.writeFloat(additiveTilt);
-        w.writeFloat(additiveInharm);
-        w.writeInt32(chaosAttractor);
-        w.writeFloat(chaosAmount);
-        w.writeFloat(chaosCoupling);
-        w.writeInt32(chaosOutput);
-        w.writeFloat(particleScatter);
-        w.writeFloat(particleDensity);
-        w.writeFloat(particleLifetime);
-        w.writeInt32(particleSpawnMode);
-        w.writeInt32(particleEnvType);
-        w.writeFloat(particleDrift);
-        w.writeInt32(formantVowel);
-        w.writeFloat(formantMorph);
-        w.writeFloat(spectralPitch);
-        w.writeFloat(spectralTilt);
-        w.writeFloat(spectralFormant);
-        w.writeInt32(noiseColor);
-    }
 };
 
 struct MixerState {
@@ -172,13 +109,6 @@ struct MixerState {
     float position = 0.5f;
     float tilt = 0.0f;
     float shift = 0.5f; // 0.5 = no shift (Spectral Shift is audible from state v9)
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt32(mode);
-        w.writeFloat(position);
-        w.writeFloat(tilt);
-        w.writeFloat(shift);
-    }
 };
 
 struct FilterState {
@@ -205,32 +135,6 @@ struct FilterState {
     float selfOscExtMix = 0.5f;
     float selfOscShape = 0.0f;
     float selfOscRelease = 500.0f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt32(type);
-        w.writeFloat(cutoffHz);
-        w.writeFloat(resonance);
-        w.writeFloat(envAmount);
-        w.writeFloat(keyTrack);
-        w.writeInt32(ladderSlope);
-        w.writeFloat(ladderDrive);
-        w.writeFloat(formantMorph);
-        w.writeFloat(formantGender);
-        w.writeFloat(combDamping);
-        w.writeInt32(svfSlope);
-        w.writeFloat(svfDrive);
-        w.writeFloat(svfGain);
-        w.writeInt32(envSubType);
-        w.writeFloat(envSensitivity);
-        w.writeFloat(envDepth);
-        w.writeFloat(envAttack);
-        w.writeFloat(envRelease);
-        w.writeInt32(envDirection);
-        w.writeFloat(selfOscGlide);
-        w.writeFloat(selfOscExtMix);
-        w.writeFloat(selfOscShape);
-        w.writeFloat(selfOscRelease);
-    }
 };
 
 struct DistortionState {
@@ -258,33 +162,6 @@ struct DistortionState {
     float ringRatio = 0.1111f;        // normalized linear-mapped to 2.0
     int32_t ringWaveform = 0;         // 0-4 (Sine/Tri/Saw/Sq/Noise)
     float ringStereoSpread = 0.0f;    // 0-1
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt32(type);
-        w.writeFloat(drive);
-        w.writeFloat(character);
-        w.writeFloat(mix);
-        w.writeInt32(chaosModel);
-        w.writeFloat(chaosSpeed);
-        w.writeFloat(chaosCoupling);
-        w.writeInt32(spectralMode);
-        w.writeInt32(spectralCurve);
-        w.writeFloat(spectralBits);
-        w.writeFloat(grainSize);
-        w.writeFloat(grainDensity);
-        w.writeFloat(grainVariation);
-        w.writeFloat(grainJitter);
-        w.writeInt32(foldType);
-        w.writeInt32(tapeModel);
-        w.writeFloat(tapeSaturation);
-        w.writeFloat(tapeBias);
-        // Ring Modulator
-        w.writeFloat(ringFreq);
-        w.writeInt32(ringFreqMode);
-        w.writeFloat(ringRatio);
-        w.writeInt32(ringWaveform);
-        w.writeFloat(ringStereoSpread);
-    }
 };
 
 struct TranceGateState {
@@ -310,29 +187,6 @@ struct TranceGateState {
         for (auto& level : stepLevels)
             level = 1.0f;
     }
-
-    void serialize(BinaryWriter& w) const {
-        // v1 fields
-        w.writeInt32(enabled);
-        w.writeInt32(numSteps);
-        w.writeFloat(rateHz);
-        w.writeFloat(depth);
-        w.writeFloat(attackMs);
-        w.writeFloat(releaseMs);
-        w.writeInt32(tempoSync);
-        w.writeInt32(noteValue);
-        // v2 marker and fields
-        w.writeInt32(kTranceGateStateVersion);
-        w.writeInt32(euclideanEnabled);
-        w.writeInt32(euclideanHits);
-        w.writeInt32(euclideanRotation);
-        w.writeFloat(phaseOffset);
-        // 32 step levels
-        for (int i = 0; i < 32; ++i)
-            w.writeFloat(stepLevels[i]);
-        // Retrigger depth
-        w.writeFloat(retriggerDepth);
-    }
 };
 
 struct EnvelopeState {
@@ -356,29 +210,6 @@ struct EnvelopeState {
     float bezierReleaseCp1Y = 0.67f;
     float bezierReleaseCp2X = 0.67f;
     float bezierReleaseCp2Y = 0.33f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(attackMs);
-        w.writeFloat(decayMs);
-        w.writeFloat(sustain);
-        w.writeFloat(releaseMs);
-        w.writeFloat(attackCurve);
-        w.writeFloat(decayCurve);
-        w.writeFloat(releaseCurve);
-        w.writeFloat(bezierEnabled);
-        w.writeFloat(bezierAttackCp1X);
-        w.writeFloat(bezierAttackCp1Y);
-        w.writeFloat(bezierAttackCp2X);
-        w.writeFloat(bezierAttackCp2Y);
-        w.writeFloat(bezierDecayCp1X);
-        w.writeFloat(bezierDecayCp1Y);
-        w.writeFloat(bezierDecayCp2X);
-        w.writeFloat(bezierDecayCp2Y);
-        w.writeFloat(bezierReleaseCp1X);
-        w.writeFloat(bezierReleaseCp1Y);
-        w.writeFloat(bezierReleaseCp2X);
-        w.writeFloat(bezierReleaseCp2Y);
-    }
 };
 
 // AmpEnvParams: attack=10, decay=100, sustain=0.8, release=200
@@ -419,13 +250,6 @@ struct LFOBaseState {
     int32_t shape = 0;
     float depth = 1.0f;
     int32_t sync = 1; // true
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(rateHz);
-        w.writeInt32(shape);
-        w.writeFloat(depth);
-        w.writeInt32(sync);
-    }
 };
 
 struct LFOExtState {
@@ -436,16 +260,6 @@ struct LFOExtState {
     float fadeInMs = 0.0f;
     float symmetry = 0.5f;
     int32_t quantizeSteps = 0;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(phaseOffset);
-        w.writeInt32(retrigger);
-        w.writeInt32(noteValue);
-        w.writeInt32(unipolar);
-        w.writeFloat(fadeInMs);
-        w.writeFloat(symmetry);
-        w.writeInt32(quantizeSteps);
-    }
 };
 
 struct ChaosModState {
@@ -454,14 +268,6 @@ struct ChaosModState {
     float depth = 1.0f;
     int32_t sync = 0; // false
     int32_t noteValue = kNoteValueDefaultIndex;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(rateHz);
-        w.writeInt32(type);
-        w.writeFloat(depth);
-        w.writeInt32(sync);
-        w.writeInt32(noteValue);
-    }
 };
 
 struct ModMatrixSlotState {
@@ -476,18 +282,6 @@ struct ModMatrixSlotState {
 
 struct ModMatrixState {
     std::array<ModMatrixSlotState, 8> slots;
-
-    void serialize(BinaryWriter& w) const {
-        for (const auto& slot : slots) {
-            w.writeInt32(slot.source);
-            w.writeInt32(slot.dest);
-            w.writeFloat(slot.amount);
-            w.writeInt32(slot.curve);
-            w.writeFloat(slot.smoothMs);
-            w.writeInt32(slot.scale);
-            w.writeInt32(slot.bypass);
-        }
-    }
 };
 
 struct GlobalFilterState {
@@ -495,13 +289,6 @@ struct GlobalFilterState {
     int32_t type = 0;
     float cutoffHz = 1000.0f;
     float resonance = 0.707f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt32(enabled);
-        w.writeInt32(type);
-        w.writeFloat(cutoffHz);
-        w.writeFloat(resonance);
-    }
 };
 
 struct DelayState {
@@ -568,72 +355,6 @@ struct DelayState {
     float pingPongWidth = 100.0f;
     float pingPongModDepth = 0.0f;
     float pingPongModRateHz = 1.0f;
-
-    void serialize(BinaryWriter& w) const {
-        // Common
-        w.writeInt32(type);
-        w.writeFloat(timeMs);
-        w.writeFloat(feedback);
-        w.writeFloat(mix);
-        w.writeInt32(sync);
-        w.writeInt32(noteValue);
-        // Digital
-        w.writeInt32(digitalEra);
-        w.writeFloat(digitalAge);
-        w.writeInt32(digitalLimiter);
-        w.writeFloat(digitalModDepth);
-        w.writeFloat(digitalModRateHz);
-        w.writeInt32(digitalModWaveform);
-        w.writeFloat(digitalWidth);
-        w.writeFloat(digitalWavefoldAmt);
-        w.writeInt32(digitalWavefoldModel);
-        w.writeFloat(digitalWavefoldSym);
-        // Tape
-        w.writeFloat(tapeInertiaMs);
-        w.writeFloat(tapeWear);
-        w.writeFloat(tapeSaturation);
-        w.writeFloat(tapeAge);
-        w.writeInt32(tapeSpliceEnabled);
-        w.writeFloat(tapeSpliceIntensity);
-        w.writeInt32(tapeHead1Enabled);
-        w.writeFloat(tapeHead1Level);
-        w.writeFloat(tapeHead1Pan);
-        w.writeInt32(tapeHead2Enabled);
-        w.writeFloat(tapeHead2Level);
-        w.writeFloat(tapeHead2Pan);
-        w.writeInt32(tapeHead3Enabled);
-        w.writeFloat(tapeHead3Level);
-        w.writeFloat(tapeHead3Pan);
-        // Granular
-        w.writeFloat(granularSizeMs);
-        w.writeFloat(granularDensity);
-        w.writeFloat(granularPitch);
-        w.writeFloat(granularPitchSpray);
-        w.writeInt32(granularPitchQuant);
-        w.writeFloat(granularPosSpray);
-        w.writeFloat(granularReverseProb);
-        w.writeFloat(granularPanSpray);
-        w.writeFloat(granularJitter);
-        w.writeFloat(granularTexture);
-        w.writeFloat(granularWidth);
-        w.writeInt32(granularEnvelope);
-        w.writeInt32(granularFreeze);
-        // Spectral
-        w.writeInt32(spectralFFTSize);
-        w.writeFloat(spectralSpreadMs);
-        w.writeInt32(spectralDirection);
-        w.writeInt32(spectralCurve);
-        w.writeFloat(spectralTilt);
-        w.writeFloat(spectralDiffusion);
-        w.writeFloat(spectralWidth);
-        w.writeInt32(spectralFreeze);
-        // PingPong
-        w.writeInt32(pingPongRatio);
-        w.writeFloat(pingPongCrossFeed);
-        w.writeFloat(pingPongWidth);
-        w.writeFloat(pingPongModDepth);
-        w.writeFloat(pingPongModRateHz);
-    }
 };
 
 struct ReverbState {
@@ -646,18 +367,6 @@ struct ReverbState {
     int32_t freeze = 0; // false
     float modRateHz = 0.5f;
     float modDepth = 0.0f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(size);
-        w.writeFloat(damping);
-        w.writeFloat(width);
-        w.writeFloat(mix);
-        w.writeFloat(preDelayMs);
-        w.writeFloat(diffusion);
-        w.writeInt32(freeze);
-        w.writeFloat(modRateHz);
-        w.writeFloat(modDepth);
-    }
 };
 
 struct MonoModeState {
@@ -665,13 +374,6 @@ struct MonoModeState {
     int32_t legato = 0; // false
     float portamentoTimeMs = 0.0f;
     int32_t portaMode = 0;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt32(priority);
-        w.writeInt32(legato);
-        w.writeFloat(portamentoTimeMs);
-        w.writeInt32(portaMode);
-    }
 };
 
 struct VoiceRouteState {
@@ -683,17 +385,6 @@ struct VoiceRouteState {
     int8_t scale = 2;
     int8_t bypass = 0;
     int8_t active = 0;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt8(source);
-        w.writeInt8(destination);
-        w.writeFloat(amount);
-        w.writeInt8(curve);
-        w.writeFloat(smoothMs);
-        w.writeInt8(scale);
-        w.writeInt8(bypass);
-        w.writeInt8(active);
-    }
 };
 
 struct PhaserState {
@@ -707,19 +398,6 @@ struct PhaserState {
     int32_t waveform = 0;
     int32_t sync = 0; // false
     int32_t noteValue = kNoteValueDefaultIndex;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(rateHz);
-        w.writeFloat(depth);
-        w.writeFloat(feedback);
-        w.writeFloat(mix);
-        w.writeInt32(stages);
-        w.writeFloat(centerFreqHz);
-        w.writeFloat(stereoSpread);
-        w.writeInt32(waveform);
-        w.writeInt32(sync);
-        w.writeInt32(noteValue);
-    }
 };
 
 struct FlangerState {
@@ -731,17 +409,6 @@ struct FlangerState {
     int32_t waveform = 1; // Triangle
     int32_t sync = 0; // false
     int32_t noteValue = kNoteValueDefaultIndex;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(rateHz);
-        w.writeFloat(depth);
-        w.writeFloat(feedback);
-        w.writeFloat(mix);
-        w.writeFloat(stereoSpread);
-        w.writeInt32(waveform);
-        w.writeInt32(sync);
-        w.writeInt32(noteValue);
-    }
 };
 
 struct ChorusState {
@@ -754,27 +421,10 @@ struct ChorusState {
     int32_t waveform = 1; // Triangle
     int32_t sync = 0; // false
     int32_t noteValue = kNoteValueDefaultIndex;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(rateHz);
-        w.writeFloat(depth);
-        w.writeFloat(feedback);
-        w.writeFloat(mix);
-        w.writeFloat(stereoSpread);
-        w.writeInt32(voices);
-        w.writeInt32(waveform);
-        w.writeInt32(sync);
-        w.writeInt32(noteValue);
-    }
 };
 
 struct MacroState {
     float values[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-
-    void serialize(BinaryWriter& w) const {
-        for (int i = 0; i < 4; ++i)
-            w.writeFloat(values[i]);
-    }
 };
 
 struct RunglerState {
@@ -784,15 +434,6 @@ struct RunglerState {
     float filter = 0.0f;
     int32_t bits = 8;
     int32_t loopMode = 0; // false
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(osc1FreqHz);
-        w.writeFloat(osc2FreqHz);
-        w.writeFloat(depth);
-        w.writeFloat(filter);
-        w.writeInt32(bits);
-        w.writeInt32(loopMode);
-    }
 };
 
 struct SettingsState {
@@ -802,27 +443,12 @@ struct SettingsState {
     int32_t voiceAllocMode = 1; // Oldest
     int32_t voiceStealMode = 0; // Hard
     int32_t gainCompensation = 1; // true
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(pitchBendRangeSemitones);
-        w.writeInt32(velocityCurve);
-        w.writeFloat(tuningReferenceHz);
-        w.writeInt32(voiceAllocMode);
-        w.writeInt32(voiceStealMode);
-        w.writeInt32(gainCompensation);
-    }
 };
 
 struct EnvFollowerState {
     float sensitivity = 0.5f;
     float attackMs = 10.0f;
     float releaseMs = 100.0f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(sensitivity);
-        w.writeFloat(attackMs);
-        w.writeFloat(releaseMs);
-    }
 };
 
 struct SampleHoldState {
@@ -830,13 +456,6 @@ struct SampleHoldState {
     int32_t sync = 0; // false
     int32_t noteValue = kNoteValueDefaultIndex;
     float slewMs = 0.0f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(rateHz);
-        w.writeInt32(sync);
-        w.writeInt32(noteValue);
-        w.writeFloat(slewMs);
-    }
 };
 
 struct RandomState {
@@ -844,13 +463,6 @@ struct RandomState {
     int32_t sync = 0; // false
     int32_t noteValue = kNoteValueDefaultIndex;
     float smoothness = 0.0f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(rateHz);
-        w.writeInt32(sync);
-        w.writeInt32(noteValue);
-        w.writeFloat(smoothness);
-    }
 };
 
 struct PitchFollowerState {
@@ -858,35 +470,18 @@ struct PitchFollowerState {
     float maxHz = 2000.0f;
     float confidence = 0.5f;
     float speedMs = 50.0f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(minHz);
-        w.writeFloat(maxHz);
-        w.writeFloat(confidence);
-        w.writeFloat(speedMs);
-    }
 };
 
 struct TransientState {
     float sensitivity = 0.5f;
     float attackMs = 2.0f;
     float decayMs = 50.0f;
-
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(sensitivity);
-        w.writeFloat(attackMs);
-        w.writeFloat(decayMs);
-    }
 };
 
 // Voice LFO (version 9+, appended after the arp pack)
 struct VoiceLfoState {
     float rateHz = 1.0f;  // 0.01-50 Hz
     int32_t shape = 0;    // Waveform: 0=Sine
-    void serialize(BinaryWriter& w) const {
-        w.writeFloat(rateHz);
-        w.writeInt32(shape);
-    }
 };
 
 struct HarmonizerState {
@@ -904,24 +499,6 @@ struct HarmonizerState {
     float voicePan[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     float voiceDelayMs[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     float voiceDetuneCents[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-
-    void serialize(BinaryWriter& w) const {
-        w.writeInt32(harmonyMode);
-        w.writeInt32(key);
-        w.writeInt32(scale);
-        w.writeInt32(pitchShiftMode);
-        w.writeInt32(formantPreserve);
-        w.writeInt32(numVoices);
-        w.writeFloat(dryLevelDb);
-        w.writeFloat(wetLevelDb);
-        for (int v = 0; v < 4; ++v) {
-            w.writeInt32(voiceInterval[v]);
-            w.writeFloat(voiceLevelDb[v]);
-            w.writeFloat(voicePan[v]);
-            w.writeFloat(voiceDelayMs[v]);
-            w.writeFloat(voiceDetuneCents[v]);
-        }
-    }
 };
 
 struct ArpState {
@@ -1023,98 +600,6 @@ struct ArpState {
             step = 1;
         // Condition defaults to 0 (Always) via zero-init
     }
-
-    void serialize(BinaryWriter& w) const {
-        // 11 base params
-        w.writeInt32(operatingMode);
-        w.writeInt32(mode);
-        w.writeInt32(octaveRange);
-        w.writeInt32(octaveMode);
-        w.writeInt32(tempoSync);
-        w.writeInt32(noteValue);
-        w.writeFloat(freeRate);
-        w.writeFloat(gateLength);
-        w.writeFloat(swing);
-        w.writeInt32(latchMode);
-        w.writeInt32(retrigger);
-
-        // Velocity lane
-        w.writeInt32(velocityLaneLength);
-        for (int i = 0; i < 32; ++i)
-            w.writeFloat(velocityLaneSteps[i]);
-
-        // Gate lane
-        w.writeInt32(gateLaneLength);
-        for (int i = 0; i < 32; ++i)
-            w.writeFloat(gateLaneSteps[i]);
-
-        // Pitch lane
-        w.writeInt32(pitchLaneLength);
-        for (int i = 0; i < 32; ++i)
-            w.writeInt32(pitchLaneSteps[i]);
-
-        // Modifier lane
-        w.writeInt32(modifierLaneLength);
-        for (int i = 0; i < 32; ++i)
-            w.writeInt32(modifierLaneSteps[i]);
-        w.writeInt32(accentVelocity);
-        w.writeFloat(slideTime);
-
-        // Ratchet lane
-        w.writeInt32(ratchetLaneLength);
-        for (int i = 0; i < 32; ++i)
-            w.writeInt32(ratchetLaneSteps[i]);
-
-        // Euclidean
-        w.writeInt32(euclideanEnabled);
-        w.writeInt32(euclideanHits);
-        w.writeInt32(euclideanSteps);
-        w.writeInt32(euclideanRotation);
-
-        // Condition lane
-        w.writeInt32(conditionLaneLength);
-        for (int i = 0; i < 32; ++i)
-            w.writeInt32(conditionLaneSteps[i]);
-        w.writeInt32(fillToggle);
-
-        // Spice/Humanize
-        w.writeFloat(spice);
-        w.writeFloat(humanize);
-
-        // Ratchet swing
-        w.writeFloat(ratchetSwing);
-
-        // Scale mode (ARP scale mode, commit 17ef2af)
-        w.writeInt32(scaleType);
-        w.writeInt32(rootNote);
-        w.writeInt32(scaleQuantizeInput);
-
-        // MIDI output
-        w.writeInt32(midiOut);
-
-        // Chord lane (version 4+)
-        w.writeInt32(chordLaneLength);
-        for (int i = 0; i < 32; ++i)
-            w.writeInt32(chordLaneSteps[i]);
-
-        // Inversion lane (version 4+)
-        w.writeInt32(inversionLaneLength);
-        for (int i = 0; i < 32; ++i)
-            w.writeInt32(inversionLaneSteps[i]);
-
-        // Voicing mode (version 4+)
-        w.writeInt32(voicingMode);
-
-        // Per-lane speed multipliers (version 8+)
-        w.writeFloat(velocityLaneSpeed);
-        w.writeFloat(gateLaneSpeed);
-        w.writeFloat(pitchLaneSpeed);
-        w.writeFloat(modifierLaneSpeed);
-        w.writeFloat(ratchetLaneSpeed);
-        w.writeFloat(conditionLaneSpeed);
-        w.writeFloat(chordLaneSpeed);
-        w.writeFloat(inversionLaneSpeed);
-    }
 };
 
 // ==============================================================================
@@ -1189,85 +674,672 @@ struct RuinaePresetState {
 
     // Velocity > Amp [0, 1] (v9+, after the voice LFO)
     float ampVelocityAmount = 1.0f;
+};
 
-    std::vector<uint8_t> serialize() const {
-        BinaryWriter w;
+// ==============================================================================
+// The definition -> the processor's state packs (state-path audit T4, route C)
+// ==============================================================================
+// Ruinae::writeStatePacks, the writer Processor::getState calls, encodes these packs; the generator loads that
+// into the real Processor and saves what getState returns. Every member is stored into the pack member of the
+// same name, unconverted and unclamped (the processor clamps on load). Generated from the member declarations
+// above; plugins/ruinae/tests/unit/preset_format_compat_test.cpp checks it field by field.
 
-        // 1. State version
-        w.writeInt32(kStateVersion);
-
-        // 2-19. Synth parameter packs in order
-        global.serialize(w);
-        oscA.serialize(w);
-        oscB.serialize(w);
-        mixer.serialize(w);
-        filter.serialize(w);
-        distortion.serialize(w);
-        tranceGate.serialize(w);
-        ampEnv.serialize(w);
-        filterEnv.serialize(w);
-        modEnv.serialize(w);
-        lfo1.serialize(w);
-        lfo2.serialize(w);
-        chaosMod.serialize(w);
-        modMatrix.serialize(w);
-        globalFilter.serialize(w);
-        delay.serialize(w);
-        reverb.serialize(w);
-        w.writeInt32(reverbType); // 125-dual-reverb: reverb type after reverb params
-        monoMode.serialize(w);
-
-        // 20. Voice routes (16 x {i8, i8, f32, i8, f32, i8, i8, i8})
-        for (const auto& route : voiceRoutes)
-            route.serialize(w);
-
-        // 21. FX enable flags (2 x i8)
-        w.writeInt8(delayEnabled);
-        w.writeInt8(reverbEnabled);
-
-        // 22. Phaser params + modulation type
-        phaser.serialize(w);
-        w.writeInt8(modulationType);
-
-        // 22b. Flanger params (v6+)
-        flanger.serialize(w);
-
-        // 22c. Chorus params (v7+)
-        chorus.serialize(w);
-
-        // 23-24. Extended LFO params
-        lfo1Ext.serialize(w);
-        lfo2Ext.serialize(w);
-
-        // 25-26. Macro and Rungler
-        macros.serialize(w);
-        rungler.serialize(w);
-
-        // 27. Settings
-        settings.serialize(w);
-
-        // 28-32. Mod source params
-        envFollower.serialize(w);
-        sampleHold.serialize(w);
-        random.serialize(w);
-        pitchFollower.serialize(w);
-        transient.serialize(w);
-
-        // 33. Harmonizer + enable
-        harmonizer.serialize(w);
-        w.writeInt8(harmonizerEnabled);
-
-        // 34. Arpeggiator
-        arp.serialize(w);
-
-        // 35. Voice LFO rate + shape (v9+)
-        voiceLfo.serialize(w);
-
-        // 36. Velocity > Amp (v9+)
-        w.writeFloat(ampVelocityAmount);
-
-        return w.data;
+/// The definition's 16 voice routes, read by writeStatePacks through loadAll() as the Processor's
+/// VoiceRouteTable is.
+struct DefinitionVoiceRoutes {
+    std::array<Krate::Plugins::VoiceModRoute, Krate::Plugins::kMaxVoiceRoutes> routes{};
+    [[nodiscard]] std::array<Krate::Plugins::VoiceModRoute, Krate::Plugins::kMaxVoiceRoutes> loadAll() const noexcept {
+        return routes;
     }
 };
+
+using DefinitionPacks = Ruinae::StatePackSet<DefinitionVoiceRoutes>;
+
+namespace detail {
+
+template <typename T, typename U>
+void put(std::atomic<T>& to, const U& from) {
+    if constexpr (std::is_same_v<T, bool>) {
+        static_assert(std::is_integral_v<U>);
+        to.store(from != 0, std::memory_order_relaxed);
+    } else {
+        static_assert(std::is_floating_point_v<T> == std::is_floating_point_v<U>, "unit mismatch");
+        to.store(static_cast<T>(from), std::memory_order_relaxed);
+    }
+}
+
+template <typename T, typename U>
+void put(T& to, const U& from) {  // a plain member (the voice routes)
+    static_assert(std::is_floating_point_v<T> == std::is_floating_point_v<U>, "unit mismatch");
+    to = static_cast<T>(from);
+}
+
+template <typename To, typename From>
+void putArray(To& to, const From& from) {
+    if (std::size(to) != std::size(from)) throw std::logic_error("array length differs from the pack");
+    for (size_t i = 0; i < std::size(from); ++i) put(to[i], from[i]);
+}
+
+} // namespace detail
+
+/// Stores every definition field into \p p and \p a (the arp pack, saved separately by writeStatePacks).
+inline void copyDefinition(const RuinaePresetState& d, DefinitionPacks& p, Ruinae::ArpeggiatorParams& a) {
+    using detail::put;
+    using detail::putArray;
+    put(p.globalParams_.masterGain, d.global.masterGain);
+    put(p.globalParams_.voiceMode, d.global.voiceMode);
+    put(p.globalParams_.polyphony, d.global.polyphony);
+    put(p.globalParams_.softLimit, d.global.softLimit);
+    put(p.globalParams_.width, d.global.width);
+    put(p.globalParams_.spread, d.global.spread);
+    put(p.oscAParams_.type, d.oscA.type);
+    put(p.oscAParams_.tuneSemitones, d.oscA.tuneSemitones);
+    put(p.oscAParams_.fineCents, d.oscA.fineCents);
+    put(p.oscAParams_.level, d.oscA.level);
+    put(p.oscAParams_.phase, d.oscA.phase);
+    put(p.oscAParams_.waveform, d.oscA.waveform);
+    put(p.oscAParams_.pulseWidth, d.oscA.pulseWidth);
+    put(p.oscAParams_.phaseMod, d.oscA.phaseMod);
+    put(p.oscAParams_.freqMod, d.oscA.freqMod);
+    put(p.oscAParams_.pdWaveform, d.oscA.pdWaveform);
+    put(p.oscAParams_.pdDistortion, d.oscA.pdDistortion);
+    put(p.oscAParams_.syncRatio, d.oscA.syncRatio);
+    put(p.oscAParams_.syncWaveform, d.oscA.syncWaveform);
+    put(p.oscAParams_.syncMode, d.oscA.syncMode);
+    put(p.oscAParams_.syncAmount, d.oscA.syncAmount);
+    put(p.oscAParams_.syncPulseWidth, d.oscA.syncPulseWidth);
+    put(p.oscAParams_.additivePartials, d.oscA.additivePartials);
+    put(p.oscAParams_.additiveTilt, d.oscA.additiveTilt);
+    put(p.oscAParams_.additiveInharm, d.oscA.additiveInharm);
+    put(p.oscAParams_.chaosAttractor, d.oscA.chaosAttractor);
+    put(p.oscAParams_.chaosAmount, d.oscA.chaosAmount);
+    put(p.oscAParams_.chaosCoupling, d.oscA.chaosCoupling);
+    put(p.oscAParams_.chaosOutput, d.oscA.chaosOutput);
+    put(p.oscAParams_.particleScatter, d.oscA.particleScatter);
+    put(p.oscAParams_.particleDensity, d.oscA.particleDensity);
+    put(p.oscAParams_.particleLifetime, d.oscA.particleLifetime);
+    put(p.oscAParams_.particleSpawnMode, d.oscA.particleSpawnMode);
+    put(p.oscAParams_.particleEnvType, d.oscA.particleEnvType);
+    put(p.oscAParams_.particleDrift, d.oscA.particleDrift);
+    put(p.oscAParams_.formantVowel, d.oscA.formantVowel);
+    put(p.oscAParams_.formantMorph, d.oscA.formantMorph);
+    put(p.oscAParams_.spectralPitch, d.oscA.spectralPitch);
+    put(p.oscAParams_.spectralTilt, d.oscA.spectralTilt);
+    put(p.oscAParams_.spectralFormant, d.oscA.spectralFormant);
+    put(p.oscAParams_.noiseColor, d.oscA.noiseColor);
+    put(p.oscBParams_.type, d.oscB.type);
+    put(p.oscBParams_.tuneSemitones, d.oscB.tuneSemitones);
+    put(p.oscBParams_.fineCents, d.oscB.fineCents);
+    put(p.oscBParams_.level, d.oscB.level);
+    put(p.oscBParams_.phase, d.oscB.phase);
+    put(p.oscBParams_.waveform, d.oscB.waveform);
+    put(p.oscBParams_.pulseWidth, d.oscB.pulseWidth);
+    put(p.oscBParams_.phaseMod, d.oscB.phaseMod);
+    put(p.oscBParams_.freqMod, d.oscB.freqMod);
+    put(p.oscBParams_.pdWaveform, d.oscB.pdWaveform);
+    put(p.oscBParams_.pdDistortion, d.oscB.pdDistortion);
+    put(p.oscBParams_.syncRatio, d.oscB.syncRatio);
+    put(p.oscBParams_.syncWaveform, d.oscB.syncWaveform);
+    put(p.oscBParams_.syncMode, d.oscB.syncMode);
+    put(p.oscBParams_.syncAmount, d.oscB.syncAmount);
+    put(p.oscBParams_.syncPulseWidth, d.oscB.syncPulseWidth);
+    put(p.oscBParams_.additivePartials, d.oscB.additivePartials);
+    put(p.oscBParams_.additiveTilt, d.oscB.additiveTilt);
+    put(p.oscBParams_.additiveInharm, d.oscB.additiveInharm);
+    put(p.oscBParams_.chaosAttractor, d.oscB.chaosAttractor);
+    put(p.oscBParams_.chaosAmount, d.oscB.chaosAmount);
+    put(p.oscBParams_.chaosCoupling, d.oscB.chaosCoupling);
+    put(p.oscBParams_.chaosOutput, d.oscB.chaosOutput);
+    put(p.oscBParams_.particleScatter, d.oscB.particleScatter);
+    put(p.oscBParams_.particleDensity, d.oscB.particleDensity);
+    put(p.oscBParams_.particleLifetime, d.oscB.particleLifetime);
+    put(p.oscBParams_.particleSpawnMode, d.oscB.particleSpawnMode);
+    put(p.oscBParams_.particleEnvType, d.oscB.particleEnvType);
+    put(p.oscBParams_.particleDrift, d.oscB.particleDrift);
+    put(p.oscBParams_.formantVowel, d.oscB.formantVowel);
+    put(p.oscBParams_.formantMorph, d.oscB.formantMorph);
+    put(p.oscBParams_.spectralPitch, d.oscB.spectralPitch);
+    put(p.oscBParams_.spectralTilt, d.oscB.spectralTilt);
+    put(p.oscBParams_.spectralFormant, d.oscB.spectralFormant);
+    put(p.oscBParams_.noiseColor, d.oscB.noiseColor);
+    put(p.mixerParams_.mode, d.mixer.mode);
+    put(p.mixerParams_.position, d.mixer.position);
+    put(p.mixerParams_.tilt, d.mixer.tilt);
+    put(p.mixerParams_.shift, d.mixer.shift);
+    put(p.filterParams_.type, d.filter.type);
+    put(p.filterParams_.cutoffHz, d.filter.cutoffHz);
+    put(p.filterParams_.resonance, d.filter.resonance);
+    put(p.filterParams_.envAmount, d.filter.envAmount);
+    put(p.filterParams_.keyTrack, d.filter.keyTrack);
+    put(p.filterParams_.ladderSlope, d.filter.ladderSlope);
+    put(p.filterParams_.ladderDrive, d.filter.ladderDrive);
+    put(p.filterParams_.formantMorph, d.filter.formantMorph);
+    put(p.filterParams_.formantGender, d.filter.formantGender);
+    put(p.filterParams_.combDamping, d.filter.combDamping);
+    put(p.filterParams_.svfSlope, d.filter.svfSlope);
+    put(p.filterParams_.svfDrive, d.filter.svfDrive);
+    put(p.filterParams_.svfGain, d.filter.svfGain);
+    put(p.filterParams_.envSubType, d.filter.envSubType);
+    put(p.filterParams_.envSensitivity, d.filter.envSensitivity);
+    put(p.filterParams_.envDepth, d.filter.envDepth);
+    put(p.filterParams_.envAttack, d.filter.envAttack);
+    put(p.filterParams_.envRelease, d.filter.envRelease);
+    put(p.filterParams_.envDirection, d.filter.envDirection);
+    put(p.filterParams_.selfOscGlide, d.filter.selfOscGlide);
+    put(p.filterParams_.selfOscExtMix, d.filter.selfOscExtMix);
+    put(p.filterParams_.selfOscShape, d.filter.selfOscShape);
+    put(p.filterParams_.selfOscRelease, d.filter.selfOscRelease);
+    put(p.distortionParams_.type, d.distortion.type);
+    put(p.distortionParams_.drive, d.distortion.drive);
+    put(p.distortionParams_.character, d.distortion.character);
+    put(p.distortionParams_.mix, d.distortion.mix);
+    put(p.distortionParams_.chaosModel, d.distortion.chaosModel);
+    put(p.distortionParams_.chaosSpeed, d.distortion.chaosSpeed);
+    put(p.distortionParams_.chaosCoupling, d.distortion.chaosCoupling);
+    put(p.distortionParams_.spectralMode, d.distortion.spectralMode);
+    put(p.distortionParams_.spectralCurve, d.distortion.spectralCurve);
+    put(p.distortionParams_.spectralBits, d.distortion.spectralBits);
+    put(p.distortionParams_.grainSize, d.distortion.grainSize);
+    put(p.distortionParams_.grainDensity, d.distortion.grainDensity);
+    put(p.distortionParams_.grainVariation, d.distortion.grainVariation);
+    put(p.distortionParams_.grainJitter, d.distortion.grainJitter);
+    put(p.distortionParams_.foldType, d.distortion.foldType);
+    put(p.distortionParams_.tapeModel, d.distortion.tapeModel);
+    put(p.distortionParams_.tapeSaturation, d.distortion.tapeSaturation);
+    put(p.distortionParams_.tapeBias, d.distortion.tapeBias);
+    put(p.distortionParams_.ringFreq, d.distortion.ringFreq);
+    put(p.distortionParams_.ringFreqMode, d.distortion.ringFreqMode);
+    put(p.distortionParams_.ringRatio, d.distortion.ringRatio);
+    put(p.distortionParams_.ringWaveform, d.distortion.ringWaveform);
+    put(p.distortionParams_.ringStereoSpread, d.distortion.ringStereoSpread);
+    put(p.tranceGateParams_.enabled, d.tranceGate.enabled);
+    put(p.tranceGateParams_.numSteps, d.tranceGate.numSteps);
+    put(p.tranceGateParams_.rateHz, d.tranceGate.rateHz);
+    put(p.tranceGateParams_.depth, d.tranceGate.depth);
+    put(p.tranceGateParams_.attackMs, d.tranceGate.attackMs);
+    put(p.tranceGateParams_.releaseMs, d.tranceGate.releaseMs);
+    put(p.tranceGateParams_.tempoSync, d.tranceGate.tempoSync);
+    put(p.tranceGateParams_.noteValue, d.tranceGate.noteValue);
+    put(p.tranceGateParams_.euclideanEnabled, d.tranceGate.euclideanEnabled);
+    put(p.tranceGateParams_.euclideanHits, d.tranceGate.euclideanHits);
+    put(p.tranceGateParams_.euclideanRotation, d.tranceGate.euclideanRotation);
+    put(p.tranceGateParams_.phaseOffset, d.tranceGate.phaseOffset);
+    putArray(p.tranceGateParams_.stepLevels, d.tranceGate.stepLevels);
+    put(p.tranceGateParams_.retriggerDepth, d.tranceGate.retriggerDepth);
+    put(p.ampEnvParams_.attackMs, d.ampEnv.attackMs);
+    put(p.ampEnvParams_.decayMs, d.ampEnv.decayMs);
+    put(p.ampEnvParams_.sustain, d.ampEnv.sustain);
+    put(p.ampEnvParams_.releaseMs, d.ampEnv.releaseMs);
+    put(p.ampEnvParams_.attackCurve, d.ampEnv.attackCurve);
+    put(p.ampEnvParams_.decayCurve, d.ampEnv.decayCurve);
+    put(p.ampEnvParams_.releaseCurve, d.ampEnv.releaseCurve);
+    put(p.ampEnvParams_.bezierEnabled, d.ampEnv.bezierEnabled);
+    put(p.ampEnvParams_.bezierAttackCp1X, d.ampEnv.bezierAttackCp1X);
+    put(p.ampEnvParams_.bezierAttackCp1Y, d.ampEnv.bezierAttackCp1Y);
+    put(p.ampEnvParams_.bezierAttackCp2X, d.ampEnv.bezierAttackCp2X);
+    put(p.ampEnvParams_.bezierAttackCp2Y, d.ampEnv.bezierAttackCp2Y);
+    put(p.ampEnvParams_.bezierDecayCp1X, d.ampEnv.bezierDecayCp1X);
+    put(p.ampEnvParams_.bezierDecayCp1Y, d.ampEnv.bezierDecayCp1Y);
+    put(p.ampEnvParams_.bezierDecayCp2X, d.ampEnv.bezierDecayCp2X);
+    put(p.ampEnvParams_.bezierDecayCp2Y, d.ampEnv.bezierDecayCp2Y);
+    put(p.ampEnvParams_.bezierReleaseCp1X, d.ampEnv.bezierReleaseCp1X);
+    put(p.ampEnvParams_.bezierReleaseCp1Y, d.ampEnv.bezierReleaseCp1Y);
+    put(p.ampEnvParams_.bezierReleaseCp2X, d.ampEnv.bezierReleaseCp2X);
+    put(p.ampEnvParams_.bezierReleaseCp2Y, d.ampEnv.bezierReleaseCp2Y);
+    put(p.filterEnvParams_.attackMs, d.filterEnv.attackMs);
+    put(p.filterEnvParams_.decayMs, d.filterEnv.decayMs);
+    put(p.filterEnvParams_.sustain, d.filterEnv.sustain);
+    put(p.filterEnvParams_.releaseMs, d.filterEnv.releaseMs);
+    put(p.filterEnvParams_.attackCurve, d.filterEnv.attackCurve);
+    put(p.filterEnvParams_.decayCurve, d.filterEnv.decayCurve);
+    put(p.filterEnvParams_.releaseCurve, d.filterEnv.releaseCurve);
+    put(p.filterEnvParams_.bezierEnabled, d.filterEnv.bezierEnabled);
+    put(p.filterEnvParams_.bezierAttackCp1X, d.filterEnv.bezierAttackCp1X);
+    put(p.filterEnvParams_.bezierAttackCp1Y, d.filterEnv.bezierAttackCp1Y);
+    put(p.filterEnvParams_.bezierAttackCp2X, d.filterEnv.bezierAttackCp2X);
+    put(p.filterEnvParams_.bezierAttackCp2Y, d.filterEnv.bezierAttackCp2Y);
+    put(p.filterEnvParams_.bezierDecayCp1X, d.filterEnv.bezierDecayCp1X);
+    put(p.filterEnvParams_.bezierDecayCp1Y, d.filterEnv.bezierDecayCp1Y);
+    put(p.filterEnvParams_.bezierDecayCp2X, d.filterEnv.bezierDecayCp2X);
+    put(p.filterEnvParams_.bezierDecayCp2Y, d.filterEnv.bezierDecayCp2Y);
+    put(p.filterEnvParams_.bezierReleaseCp1X, d.filterEnv.bezierReleaseCp1X);
+    put(p.filterEnvParams_.bezierReleaseCp1Y, d.filterEnv.bezierReleaseCp1Y);
+    put(p.filterEnvParams_.bezierReleaseCp2X, d.filterEnv.bezierReleaseCp2X);
+    put(p.filterEnvParams_.bezierReleaseCp2Y, d.filterEnv.bezierReleaseCp2Y);
+    put(p.modEnvParams_.attackMs, d.modEnv.attackMs);
+    put(p.modEnvParams_.decayMs, d.modEnv.decayMs);
+    put(p.modEnvParams_.sustain, d.modEnv.sustain);
+    put(p.modEnvParams_.releaseMs, d.modEnv.releaseMs);
+    put(p.modEnvParams_.attackCurve, d.modEnv.attackCurve);
+    put(p.modEnvParams_.decayCurve, d.modEnv.decayCurve);
+    put(p.modEnvParams_.releaseCurve, d.modEnv.releaseCurve);
+    put(p.modEnvParams_.bezierEnabled, d.modEnv.bezierEnabled);
+    put(p.modEnvParams_.bezierAttackCp1X, d.modEnv.bezierAttackCp1X);
+    put(p.modEnvParams_.bezierAttackCp1Y, d.modEnv.bezierAttackCp1Y);
+    put(p.modEnvParams_.bezierAttackCp2X, d.modEnv.bezierAttackCp2X);
+    put(p.modEnvParams_.bezierAttackCp2Y, d.modEnv.bezierAttackCp2Y);
+    put(p.modEnvParams_.bezierDecayCp1X, d.modEnv.bezierDecayCp1X);
+    put(p.modEnvParams_.bezierDecayCp1Y, d.modEnv.bezierDecayCp1Y);
+    put(p.modEnvParams_.bezierDecayCp2X, d.modEnv.bezierDecayCp2X);
+    put(p.modEnvParams_.bezierDecayCp2Y, d.modEnv.bezierDecayCp2Y);
+    put(p.modEnvParams_.bezierReleaseCp1X, d.modEnv.bezierReleaseCp1X);
+    put(p.modEnvParams_.bezierReleaseCp1Y, d.modEnv.bezierReleaseCp1Y);
+    put(p.modEnvParams_.bezierReleaseCp2X, d.modEnv.bezierReleaseCp2X);
+    put(p.modEnvParams_.bezierReleaseCp2Y, d.modEnv.bezierReleaseCp2Y);
+    put(p.lfo1Params_.rateHz, d.lfo1.rateHz);
+    put(p.lfo1Params_.shape, d.lfo1.shape);
+    put(p.lfo1Params_.depth, d.lfo1.depth);
+    put(p.lfo1Params_.sync, d.lfo1.sync);
+    put(p.lfo2Params_.rateHz, d.lfo2.rateHz);
+    put(p.lfo2Params_.shape, d.lfo2.shape);
+    put(p.lfo2Params_.depth, d.lfo2.depth);
+    put(p.lfo2Params_.sync, d.lfo2.sync);
+    put(p.chaosModParams_.rateHz, d.chaosMod.rateHz);
+    put(p.chaosModParams_.type, d.chaosMod.type);
+    put(p.chaosModParams_.depth, d.chaosMod.depth);
+    put(p.chaosModParams_.sync, d.chaosMod.sync);
+    put(p.chaosModParams_.noteValue, d.chaosMod.noteValue);
+    put(p.modMatrixParams_.slots[0].source, d.modMatrix.slots[0].source);
+    put(p.modMatrixParams_.slots[0].dest, d.modMatrix.slots[0].dest);
+    put(p.modMatrixParams_.slots[0].amount, d.modMatrix.slots[0].amount);
+    put(p.modMatrixParams_.slots[0].curve, d.modMatrix.slots[0].curve);
+    put(p.modMatrixParams_.slots[0].smoothMs, d.modMatrix.slots[0].smoothMs);
+    put(p.modMatrixParams_.slots[0].scale, d.modMatrix.slots[0].scale);
+    put(p.modMatrixParams_.slots[0].bypass, d.modMatrix.slots[0].bypass);
+    put(p.modMatrixParams_.slots[1].source, d.modMatrix.slots[1].source);
+    put(p.modMatrixParams_.slots[1].dest, d.modMatrix.slots[1].dest);
+    put(p.modMatrixParams_.slots[1].amount, d.modMatrix.slots[1].amount);
+    put(p.modMatrixParams_.slots[1].curve, d.modMatrix.slots[1].curve);
+    put(p.modMatrixParams_.slots[1].smoothMs, d.modMatrix.slots[1].smoothMs);
+    put(p.modMatrixParams_.slots[1].scale, d.modMatrix.slots[1].scale);
+    put(p.modMatrixParams_.slots[1].bypass, d.modMatrix.slots[1].bypass);
+    put(p.modMatrixParams_.slots[2].source, d.modMatrix.slots[2].source);
+    put(p.modMatrixParams_.slots[2].dest, d.modMatrix.slots[2].dest);
+    put(p.modMatrixParams_.slots[2].amount, d.modMatrix.slots[2].amount);
+    put(p.modMatrixParams_.slots[2].curve, d.modMatrix.slots[2].curve);
+    put(p.modMatrixParams_.slots[2].smoothMs, d.modMatrix.slots[2].smoothMs);
+    put(p.modMatrixParams_.slots[2].scale, d.modMatrix.slots[2].scale);
+    put(p.modMatrixParams_.slots[2].bypass, d.modMatrix.slots[2].bypass);
+    put(p.modMatrixParams_.slots[3].source, d.modMatrix.slots[3].source);
+    put(p.modMatrixParams_.slots[3].dest, d.modMatrix.slots[3].dest);
+    put(p.modMatrixParams_.slots[3].amount, d.modMatrix.slots[3].amount);
+    put(p.modMatrixParams_.slots[3].curve, d.modMatrix.slots[3].curve);
+    put(p.modMatrixParams_.slots[3].smoothMs, d.modMatrix.slots[3].smoothMs);
+    put(p.modMatrixParams_.slots[3].scale, d.modMatrix.slots[3].scale);
+    put(p.modMatrixParams_.slots[3].bypass, d.modMatrix.slots[3].bypass);
+    put(p.modMatrixParams_.slots[4].source, d.modMatrix.slots[4].source);
+    put(p.modMatrixParams_.slots[4].dest, d.modMatrix.slots[4].dest);
+    put(p.modMatrixParams_.slots[4].amount, d.modMatrix.slots[4].amount);
+    put(p.modMatrixParams_.slots[4].curve, d.modMatrix.slots[4].curve);
+    put(p.modMatrixParams_.slots[4].smoothMs, d.modMatrix.slots[4].smoothMs);
+    put(p.modMatrixParams_.slots[4].scale, d.modMatrix.slots[4].scale);
+    put(p.modMatrixParams_.slots[4].bypass, d.modMatrix.slots[4].bypass);
+    put(p.modMatrixParams_.slots[5].source, d.modMatrix.slots[5].source);
+    put(p.modMatrixParams_.slots[5].dest, d.modMatrix.slots[5].dest);
+    put(p.modMatrixParams_.slots[5].amount, d.modMatrix.slots[5].amount);
+    put(p.modMatrixParams_.slots[5].curve, d.modMatrix.slots[5].curve);
+    put(p.modMatrixParams_.slots[5].smoothMs, d.modMatrix.slots[5].smoothMs);
+    put(p.modMatrixParams_.slots[5].scale, d.modMatrix.slots[5].scale);
+    put(p.modMatrixParams_.slots[5].bypass, d.modMatrix.slots[5].bypass);
+    put(p.modMatrixParams_.slots[6].source, d.modMatrix.slots[6].source);
+    put(p.modMatrixParams_.slots[6].dest, d.modMatrix.slots[6].dest);
+    put(p.modMatrixParams_.slots[6].amount, d.modMatrix.slots[6].amount);
+    put(p.modMatrixParams_.slots[6].curve, d.modMatrix.slots[6].curve);
+    put(p.modMatrixParams_.slots[6].smoothMs, d.modMatrix.slots[6].smoothMs);
+    put(p.modMatrixParams_.slots[6].scale, d.modMatrix.slots[6].scale);
+    put(p.modMatrixParams_.slots[6].bypass, d.modMatrix.slots[6].bypass);
+    put(p.modMatrixParams_.slots[7].source, d.modMatrix.slots[7].source);
+    put(p.modMatrixParams_.slots[7].dest, d.modMatrix.slots[7].dest);
+    put(p.modMatrixParams_.slots[7].amount, d.modMatrix.slots[7].amount);
+    put(p.modMatrixParams_.slots[7].curve, d.modMatrix.slots[7].curve);
+    put(p.modMatrixParams_.slots[7].smoothMs, d.modMatrix.slots[7].smoothMs);
+    put(p.modMatrixParams_.slots[7].scale, d.modMatrix.slots[7].scale);
+    put(p.modMatrixParams_.slots[7].bypass, d.modMatrix.slots[7].bypass);
+    put(p.globalFilterParams_.enabled, d.globalFilter.enabled);
+    put(p.globalFilterParams_.type, d.globalFilter.type);
+    put(p.globalFilterParams_.cutoffHz, d.globalFilter.cutoffHz);
+    put(p.globalFilterParams_.resonance, d.globalFilter.resonance);
+    put(p.delayParams_.type, d.delay.type);
+    put(p.delayParams_.timeMs, d.delay.timeMs);
+    put(p.delayParams_.feedback, d.delay.feedback);
+    put(p.delayParams_.mix, d.delay.mix);
+    put(p.delayParams_.sync, d.delay.sync);
+    put(p.delayParams_.noteValue, d.delay.noteValue);
+    put(p.delayParams_.digitalEra, d.delay.digitalEra);
+    put(p.delayParams_.digitalAge, d.delay.digitalAge);
+    put(p.delayParams_.digitalLimiter, d.delay.digitalLimiter);
+    put(p.delayParams_.digitalModDepth, d.delay.digitalModDepth);
+    put(p.delayParams_.digitalModRateHz, d.delay.digitalModRateHz);
+    put(p.delayParams_.digitalModWaveform, d.delay.digitalModWaveform);
+    put(p.delayParams_.digitalWidth, d.delay.digitalWidth);
+    put(p.delayParams_.digitalWavefoldAmt, d.delay.digitalWavefoldAmt);
+    put(p.delayParams_.digitalWavefoldModel, d.delay.digitalWavefoldModel);
+    put(p.delayParams_.digitalWavefoldSym, d.delay.digitalWavefoldSym);
+    put(p.delayParams_.tapeInertiaMs, d.delay.tapeInertiaMs);
+    put(p.delayParams_.tapeWear, d.delay.tapeWear);
+    put(p.delayParams_.tapeSaturation, d.delay.tapeSaturation);
+    put(p.delayParams_.tapeAge, d.delay.tapeAge);
+    put(p.delayParams_.tapeSpliceEnabled, d.delay.tapeSpliceEnabled);
+    put(p.delayParams_.tapeSpliceIntensity, d.delay.tapeSpliceIntensity);
+    put(p.delayParams_.tapeHead1Enabled, d.delay.tapeHead1Enabled);
+    put(p.delayParams_.tapeHead1Level, d.delay.tapeHead1Level);
+    put(p.delayParams_.tapeHead1Pan, d.delay.tapeHead1Pan);
+    put(p.delayParams_.tapeHead2Enabled, d.delay.tapeHead2Enabled);
+    put(p.delayParams_.tapeHead2Level, d.delay.tapeHead2Level);
+    put(p.delayParams_.tapeHead2Pan, d.delay.tapeHead2Pan);
+    put(p.delayParams_.tapeHead3Enabled, d.delay.tapeHead3Enabled);
+    put(p.delayParams_.tapeHead3Level, d.delay.tapeHead3Level);
+    put(p.delayParams_.tapeHead3Pan, d.delay.tapeHead3Pan);
+    put(p.delayParams_.granularSizeMs, d.delay.granularSizeMs);
+    put(p.delayParams_.granularDensity, d.delay.granularDensity);
+    put(p.delayParams_.granularPitch, d.delay.granularPitch);
+    put(p.delayParams_.granularPitchSpray, d.delay.granularPitchSpray);
+    put(p.delayParams_.granularPitchQuant, d.delay.granularPitchQuant);
+    put(p.delayParams_.granularPosSpray, d.delay.granularPosSpray);
+    put(p.delayParams_.granularReverseProb, d.delay.granularReverseProb);
+    put(p.delayParams_.granularPanSpray, d.delay.granularPanSpray);
+    put(p.delayParams_.granularJitter, d.delay.granularJitter);
+    put(p.delayParams_.granularTexture, d.delay.granularTexture);
+    put(p.delayParams_.granularWidth, d.delay.granularWidth);
+    put(p.delayParams_.granularEnvelope, d.delay.granularEnvelope);
+    put(p.delayParams_.granularFreeze, d.delay.granularFreeze);
+    put(p.delayParams_.spectralFFTSize, d.delay.spectralFFTSize);
+    put(p.delayParams_.spectralSpreadMs, d.delay.spectralSpreadMs);
+    put(p.delayParams_.spectralDirection, d.delay.spectralDirection);
+    put(p.delayParams_.spectralCurve, d.delay.spectralCurve);
+    put(p.delayParams_.spectralTilt, d.delay.spectralTilt);
+    put(p.delayParams_.spectralDiffusion, d.delay.spectralDiffusion);
+    put(p.delayParams_.spectralWidth, d.delay.spectralWidth);
+    put(p.delayParams_.spectralFreeze, d.delay.spectralFreeze);
+    put(p.delayParams_.pingPongRatio, d.delay.pingPongRatio);
+    put(p.delayParams_.pingPongCrossFeed, d.delay.pingPongCrossFeed);
+    put(p.delayParams_.pingPongWidth, d.delay.pingPongWidth);
+    put(p.delayParams_.pingPongModDepth, d.delay.pingPongModDepth);
+    put(p.delayParams_.pingPongModRateHz, d.delay.pingPongModRateHz);
+    put(p.reverbParams_.size, d.reverb.size);
+    put(p.reverbParams_.damping, d.reverb.damping);
+    put(p.reverbParams_.width, d.reverb.width);
+    put(p.reverbParams_.mix, d.reverb.mix);
+    put(p.reverbParams_.preDelayMs, d.reverb.preDelayMs);
+    put(p.reverbParams_.diffusion, d.reverb.diffusion);
+    put(p.reverbParams_.freeze, d.reverb.freeze);
+    put(p.reverbParams_.modRateHz, d.reverb.modRateHz);
+    put(p.reverbParams_.modDepth, d.reverb.modDepth);
+    put(p.reverbParams_.reverbType, d.reverbType);
+    put(p.monoModeParams_.priority, d.monoMode.priority);
+    put(p.monoModeParams_.legato, d.monoMode.legato);
+    put(p.monoModeParams_.portamentoTimeMs, d.monoMode.portamentoTimeMs);
+    put(p.monoModeParams_.portaMode, d.monoMode.portaMode);
+    put(p.voiceRoutes_.routes[0].source, d.voiceRoutes[0].source);
+    put(p.voiceRoutes_.routes[0].destination, d.voiceRoutes[0].destination);
+    put(p.voiceRoutes_.routes[0].amount, d.voiceRoutes[0].amount);
+    put(p.voiceRoutes_.routes[0].curve, d.voiceRoutes[0].curve);
+    put(p.voiceRoutes_.routes[0].smoothMs, d.voiceRoutes[0].smoothMs);
+    put(p.voiceRoutes_.routes[0].scale, d.voiceRoutes[0].scale);
+    put(p.voiceRoutes_.routes[0].bypass, d.voiceRoutes[0].bypass);
+    put(p.voiceRoutes_.routes[0].active, d.voiceRoutes[0].active);
+    put(p.voiceRoutes_.routes[1].source, d.voiceRoutes[1].source);
+    put(p.voiceRoutes_.routes[1].destination, d.voiceRoutes[1].destination);
+    put(p.voiceRoutes_.routes[1].amount, d.voiceRoutes[1].amount);
+    put(p.voiceRoutes_.routes[1].curve, d.voiceRoutes[1].curve);
+    put(p.voiceRoutes_.routes[1].smoothMs, d.voiceRoutes[1].smoothMs);
+    put(p.voiceRoutes_.routes[1].scale, d.voiceRoutes[1].scale);
+    put(p.voiceRoutes_.routes[1].bypass, d.voiceRoutes[1].bypass);
+    put(p.voiceRoutes_.routes[1].active, d.voiceRoutes[1].active);
+    put(p.voiceRoutes_.routes[2].source, d.voiceRoutes[2].source);
+    put(p.voiceRoutes_.routes[2].destination, d.voiceRoutes[2].destination);
+    put(p.voiceRoutes_.routes[2].amount, d.voiceRoutes[2].amount);
+    put(p.voiceRoutes_.routes[2].curve, d.voiceRoutes[2].curve);
+    put(p.voiceRoutes_.routes[2].smoothMs, d.voiceRoutes[2].smoothMs);
+    put(p.voiceRoutes_.routes[2].scale, d.voiceRoutes[2].scale);
+    put(p.voiceRoutes_.routes[2].bypass, d.voiceRoutes[2].bypass);
+    put(p.voiceRoutes_.routes[2].active, d.voiceRoutes[2].active);
+    put(p.voiceRoutes_.routes[3].source, d.voiceRoutes[3].source);
+    put(p.voiceRoutes_.routes[3].destination, d.voiceRoutes[3].destination);
+    put(p.voiceRoutes_.routes[3].amount, d.voiceRoutes[3].amount);
+    put(p.voiceRoutes_.routes[3].curve, d.voiceRoutes[3].curve);
+    put(p.voiceRoutes_.routes[3].smoothMs, d.voiceRoutes[3].smoothMs);
+    put(p.voiceRoutes_.routes[3].scale, d.voiceRoutes[3].scale);
+    put(p.voiceRoutes_.routes[3].bypass, d.voiceRoutes[3].bypass);
+    put(p.voiceRoutes_.routes[3].active, d.voiceRoutes[3].active);
+    put(p.voiceRoutes_.routes[4].source, d.voiceRoutes[4].source);
+    put(p.voiceRoutes_.routes[4].destination, d.voiceRoutes[4].destination);
+    put(p.voiceRoutes_.routes[4].amount, d.voiceRoutes[4].amount);
+    put(p.voiceRoutes_.routes[4].curve, d.voiceRoutes[4].curve);
+    put(p.voiceRoutes_.routes[4].smoothMs, d.voiceRoutes[4].smoothMs);
+    put(p.voiceRoutes_.routes[4].scale, d.voiceRoutes[4].scale);
+    put(p.voiceRoutes_.routes[4].bypass, d.voiceRoutes[4].bypass);
+    put(p.voiceRoutes_.routes[4].active, d.voiceRoutes[4].active);
+    put(p.voiceRoutes_.routes[5].source, d.voiceRoutes[5].source);
+    put(p.voiceRoutes_.routes[5].destination, d.voiceRoutes[5].destination);
+    put(p.voiceRoutes_.routes[5].amount, d.voiceRoutes[5].amount);
+    put(p.voiceRoutes_.routes[5].curve, d.voiceRoutes[5].curve);
+    put(p.voiceRoutes_.routes[5].smoothMs, d.voiceRoutes[5].smoothMs);
+    put(p.voiceRoutes_.routes[5].scale, d.voiceRoutes[5].scale);
+    put(p.voiceRoutes_.routes[5].bypass, d.voiceRoutes[5].bypass);
+    put(p.voiceRoutes_.routes[5].active, d.voiceRoutes[5].active);
+    put(p.voiceRoutes_.routes[6].source, d.voiceRoutes[6].source);
+    put(p.voiceRoutes_.routes[6].destination, d.voiceRoutes[6].destination);
+    put(p.voiceRoutes_.routes[6].amount, d.voiceRoutes[6].amount);
+    put(p.voiceRoutes_.routes[6].curve, d.voiceRoutes[6].curve);
+    put(p.voiceRoutes_.routes[6].smoothMs, d.voiceRoutes[6].smoothMs);
+    put(p.voiceRoutes_.routes[6].scale, d.voiceRoutes[6].scale);
+    put(p.voiceRoutes_.routes[6].bypass, d.voiceRoutes[6].bypass);
+    put(p.voiceRoutes_.routes[6].active, d.voiceRoutes[6].active);
+    put(p.voiceRoutes_.routes[7].source, d.voiceRoutes[7].source);
+    put(p.voiceRoutes_.routes[7].destination, d.voiceRoutes[7].destination);
+    put(p.voiceRoutes_.routes[7].amount, d.voiceRoutes[7].amount);
+    put(p.voiceRoutes_.routes[7].curve, d.voiceRoutes[7].curve);
+    put(p.voiceRoutes_.routes[7].smoothMs, d.voiceRoutes[7].smoothMs);
+    put(p.voiceRoutes_.routes[7].scale, d.voiceRoutes[7].scale);
+    put(p.voiceRoutes_.routes[7].bypass, d.voiceRoutes[7].bypass);
+    put(p.voiceRoutes_.routes[7].active, d.voiceRoutes[7].active);
+    put(p.voiceRoutes_.routes[8].source, d.voiceRoutes[8].source);
+    put(p.voiceRoutes_.routes[8].destination, d.voiceRoutes[8].destination);
+    put(p.voiceRoutes_.routes[8].amount, d.voiceRoutes[8].amount);
+    put(p.voiceRoutes_.routes[8].curve, d.voiceRoutes[8].curve);
+    put(p.voiceRoutes_.routes[8].smoothMs, d.voiceRoutes[8].smoothMs);
+    put(p.voiceRoutes_.routes[8].scale, d.voiceRoutes[8].scale);
+    put(p.voiceRoutes_.routes[8].bypass, d.voiceRoutes[8].bypass);
+    put(p.voiceRoutes_.routes[8].active, d.voiceRoutes[8].active);
+    put(p.voiceRoutes_.routes[9].source, d.voiceRoutes[9].source);
+    put(p.voiceRoutes_.routes[9].destination, d.voiceRoutes[9].destination);
+    put(p.voiceRoutes_.routes[9].amount, d.voiceRoutes[9].amount);
+    put(p.voiceRoutes_.routes[9].curve, d.voiceRoutes[9].curve);
+    put(p.voiceRoutes_.routes[9].smoothMs, d.voiceRoutes[9].smoothMs);
+    put(p.voiceRoutes_.routes[9].scale, d.voiceRoutes[9].scale);
+    put(p.voiceRoutes_.routes[9].bypass, d.voiceRoutes[9].bypass);
+    put(p.voiceRoutes_.routes[9].active, d.voiceRoutes[9].active);
+    put(p.voiceRoutes_.routes[10].source, d.voiceRoutes[10].source);
+    put(p.voiceRoutes_.routes[10].destination, d.voiceRoutes[10].destination);
+    put(p.voiceRoutes_.routes[10].amount, d.voiceRoutes[10].amount);
+    put(p.voiceRoutes_.routes[10].curve, d.voiceRoutes[10].curve);
+    put(p.voiceRoutes_.routes[10].smoothMs, d.voiceRoutes[10].smoothMs);
+    put(p.voiceRoutes_.routes[10].scale, d.voiceRoutes[10].scale);
+    put(p.voiceRoutes_.routes[10].bypass, d.voiceRoutes[10].bypass);
+    put(p.voiceRoutes_.routes[10].active, d.voiceRoutes[10].active);
+    put(p.voiceRoutes_.routes[11].source, d.voiceRoutes[11].source);
+    put(p.voiceRoutes_.routes[11].destination, d.voiceRoutes[11].destination);
+    put(p.voiceRoutes_.routes[11].amount, d.voiceRoutes[11].amount);
+    put(p.voiceRoutes_.routes[11].curve, d.voiceRoutes[11].curve);
+    put(p.voiceRoutes_.routes[11].smoothMs, d.voiceRoutes[11].smoothMs);
+    put(p.voiceRoutes_.routes[11].scale, d.voiceRoutes[11].scale);
+    put(p.voiceRoutes_.routes[11].bypass, d.voiceRoutes[11].bypass);
+    put(p.voiceRoutes_.routes[11].active, d.voiceRoutes[11].active);
+    put(p.voiceRoutes_.routes[12].source, d.voiceRoutes[12].source);
+    put(p.voiceRoutes_.routes[12].destination, d.voiceRoutes[12].destination);
+    put(p.voiceRoutes_.routes[12].amount, d.voiceRoutes[12].amount);
+    put(p.voiceRoutes_.routes[12].curve, d.voiceRoutes[12].curve);
+    put(p.voiceRoutes_.routes[12].smoothMs, d.voiceRoutes[12].smoothMs);
+    put(p.voiceRoutes_.routes[12].scale, d.voiceRoutes[12].scale);
+    put(p.voiceRoutes_.routes[12].bypass, d.voiceRoutes[12].bypass);
+    put(p.voiceRoutes_.routes[12].active, d.voiceRoutes[12].active);
+    put(p.voiceRoutes_.routes[13].source, d.voiceRoutes[13].source);
+    put(p.voiceRoutes_.routes[13].destination, d.voiceRoutes[13].destination);
+    put(p.voiceRoutes_.routes[13].amount, d.voiceRoutes[13].amount);
+    put(p.voiceRoutes_.routes[13].curve, d.voiceRoutes[13].curve);
+    put(p.voiceRoutes_.routes[13].smoothMs, d.voiceRoutes[13].smoothMs);
+    put(p.voiceRoutes_.routes[13].scale, d.voiceRoutes[13].scale);
+    put(p.voiceRoutes_.routes[13].bypass, d.voiceRoutes[13].bypass);
+    put(p.voiceRoutes_.routes[13].active, d.voiceRoutes[13].active);
+    put(p.voiceRoutes_.routes[14].source, d.voiceRoutes[14].source);
+    put(p.voiceRoutes_.routes[14].destination, d.voiceRoutes[14].destination);
+    put(p.voiceRoutes_.routes[14].amount, d.voiceRoutes[14].amount);
+    put(p.voiceRoutes_.routes[14].curve, d.voiceRoutes[14].curve);
+    put(p.voiceRoutes_.routes[14].smoothMs, d.voiceRoutes[14].smoothMs);
+    put(p.voiceRoutes_.routes[14].scale, d.voiceRoutes[14].scale);
+    put(p.voiceRoutes_.routes[14].bypass, d.voiceRoutes[14].bypass);
+    put(p.voiceRoutes_.routes[14].active, d.voiceRoutes[14].active);
+    put(p.voiceRoutes_.routes[15].source, d.voiceRoutes[15].source);
+    put(p.voiceRoutes_.routes[15].destination, d.voiceRoutes[15].destination);
+    put(p.voiceRoutes_.routes[15].amount, d.voiceRoutes[15].amount);
+    put(p.voiceRoutes_.routes[15].curve, d.voiceRoutes[15].curve);
+    put(p.voiceRoutes_.routes[15].smoothMs, d.voiceRoutes[15].smoothMs);
+    put(p.voiceRoutes_.routes[15].scale, d.voiceRoutes[15].scale);
+    put(p.voiceRoutes_.routes[15].bypass, d.voiceRoutes[15].bypass);
+    put(p.voiceRoutes_.routes[15].active, d.voiceRoutes[15].active);
+    put(p.delayEnabled_, d.delayEnabled);
+    put(p.reverbEnabled_, d.reverbEnabled);
+    put(p.phaserParams_.rateHz, d.phaser.rateHz);
+    put(p.phaserParams_.depth, d.phaser.depth);
+    put(p.phaserParams_.feedback, d.phaser.feedback);
+    put(p.phaserParams_.mix, d.phaser.mix);
+    put(p.phaserParams_.stages, d.phaser.stages);
+    put(p.phaserParams_.centerFreqHz, d.phaser.centerFreqHz);
+    put(p.phaserParams_.stereoSpread, d.phaser.stereoSpread);
+    put(p.phaserParams_.waveform, d.phaser.waveform);
+    put(p.phaserParams_.sync, d.phaser.sync);
+    put(p.phaserParams_.noteValue, d.phaser.noteValue);
+    put(p.modulationType_, d.modulationType);
+    put(p.flangerParams_.rateHz, d.flanger.rateHz);
+    put(p.flangerParams_.depth, d.flanger.depth);
+    put(p.flangerParams_.feedback, d.flanger.feedback);
+    put(p.flangerParams_.mix, d.flanger.mix);
+    put(p.flangerParams_.stereoSpread, d.flanger.stereoSpread);
+    put(p.flangerParams_.waveform, d.flanger.waveform);
+    put(p.flangerParams_.sync, d.flanger.sync);
+    put(p.flangerParams_.noteValue, d.flanger.noteValue);
+    put(p.chorusParams_.rateHz, d.chorus.rateHz);
+    put(p.chorusParams_.depth, d.chorus.depth);
+    put(p.chorusParams_.feedback, d.chorus.feedback);
+    put(p.chorusParams_.mix, d.chorus.mix);
+    put(p.chorusParams_.stereoSpread, d.chorus.stereoSpread);
+    put(p.chorusParams_.voices, d.chorus.voices);
+    put(p.chorusParams_.waveform, d.chorus.waveform);
+    put(p.chorusParams_.sync, d.chorus.sync);
+    put(p.chorusParams_.noteValue, d.chorus.noteValue);
+    put(p.lfo1Params_.phaseOffset, d.lfo1Ext.phaseOffset);
+    put(p.lfo1Params_.retrigger, d.lfo1Ext.retrigger);
+    put(p.lfo1Params_.noteValue, d.lfo1Ext.noteValue);
+    put(p.lfo1Params_.unipolar, d.lfo1Ext.unipolar);
+    put(p.lfo1Params_.fadeInMs, d.lfo1Ext.fadeInMs);
+    put(p.lfo1Params_.symmetry, d.lfo1Ext.symmetry);
+    put(p.lfo1Params_.quantizeSteps, d.lfo1Ext.quantizeSteps);
+    put(p.lfo2Params_.phaseOffset, d.lfo2Ext.phaseOffset);
+    put(p.lfo2Params_.retrigger, d.lfo2Ext.retrigger);
+    put(p.lfo2Params_.noteValue, d.lfo2Ext.noteValue);
+    put(p.lfo2Params_.unipolar, d.lfo2Ext.unipolar);
+    put(p.lfo2Params_.fadeInMs, d.lfo2Ext.fadeInMs);
+    put(p.lfo2Params_.symmetry, d.lfo2Ext.symmetry);
+    put(p.lfo2Params_.quantizeSteps, d.lfo2Ext.quantizeSteps);
+    putArray(p.macroParams_.values, d.macros.values);
+    put(p.runglerParams_.osc1FreqHz, d.rungler.osc1FreqHz);
+    put(p.runglerParams_.osc2FreqHz, d.rungler.osc2FreqHz);
+    put(p.runglerParams_.depth, d.rungler.depth);
+    put(p.runglerParams_.filter, d.rungler.filter);
+    put(p.runglerParams_.bits, d.rungler.bits);
+    put(p.runglerParams_.loopMode, d.rungler.loopMode);
+    put(p.settingsParams_.pitchBendRangeSemitones, d.settings.pitchBendRangeSemitones);
+    put(p.settingsParams_.velocityCurve, d.settings.velocityCurve);
+    put(p.settingsParams_.tuningReferenceHz, d.settings.tuningReferenceHz);
+    put(p.settingsParams_.voiceAllocMode, d.settings.voiceAllocMode);
+    put(p.settingsParams_.voiceStealMode, d.settings.voiceStealMode);
+    put(p.settingsParams_.gainCompensation, d.settings.gainCompensation);
+    put(p.envFollowerParams_.sensitivity, d.envFollower.sensitivity);
+    put(p.envFollowerParams_.attackMs, d.envFollower.attackMs);
+    put(p.envFollowerParams_.releaseMs, d.envFollower.releaseMs);
+    put(p.sampleHoldParams_.rateHz, d.sampleHold.rateHz);
+    put(p.sampleHoldParams_.sync, d.sampleHold.sync);
+    put(p.sampleHoldParams_.noteValue, d.sampleHold.noteValue);
+    put(p.sampleHoldParams_.slewMs, d.sampleHold.slewMs);
+    put(p.randomParams_.rateHz, d.random.rateHz);
+    put(p.randomParams_.sync, d.random.sync);
+    put(p.randomParams_.noteValue, d.random.noteValue);
+    put(p.randomParams_.smoothness, d.random.smoothness);
+    put(p.pitchFollowerParams_.minHz, d.pitchFollower.minHz);
+    put(p.pitchFollowerParams_.maxHz, d.pitchFollower.maxHz);
+    put(p.pitchFollowerParams_.confidence, d.pitchFollower.confidence);
+    put(p.pitchFollowerParams_.speedMs, d.pitchFollower.speedMs);
+    put(p.transientParams_.sensitivity, d.transient.sensitivity);
+    put(p.transientParams_.attackMs, d.transient.attackMs);
+    put(p.transientParams_.decayMs, d.transient.decayMs);
+    put(p.harmonizerParams_.harmonyMode, d.harmonizer.harmonyMode);
+    put(p.harmonizerParams_.key, d.harmonizer.key);
+    put(p.harmonizerParams_.scale, d.harmonizer.scale);
+    put(p.harmonizerParams_.pitchShiftMode, d.harmonizer.pitchShiftMode);
+    put(p.harmonizerParams_.formantPreserve, d.harmonizer.formantPreserve);
+    put(p.harmonizerParams_.numVoices, d.harmonizer.numVoices);
+    put(p.harmonizerParams_.dryLevelDb, d.harmonizer.dryLevelDb);
+    put(p.harmonizerParams_.wetLevelDb, d.harmonizer.wetLevelDb);
+    putArray(p.harmonizerParams_.voiceInterval, d.harmonizer.voiceInterval);
+    putArray(p.harmonizerParams_.voiceLevelDb, d.harmonizer.voiceLevelDb);
+    putArray(p.harmonizerParams_.voicePan, d.harmonizer.voicePan);
+    putArray(p.harmonizerParams_.voiceDelayMs, d.harmonizer.voiceDelayMs);
+    putArray(p.harmonizerParams_.voiceDetuneCents, d.harmonizer.voiceDetuneCents);
+    put(p.harmonizerEnabled_, d.harmonizerEnabled);
+    put(a.operatingMode, d.arp.operatingMode);
+    put(a.mode, d.arp.mode);
+    put(a.octaveRange, d.arp.octaveRange);
+    put(a.octaveMode, d.arp.octaveMode);
+    put(a.tempoSync, d.arp.tempoSync);
+    put(a.noteValue, d.arp.noteValue);
+    put(a.freeRate, d.arp.freeRate);
+    put(a.gateLength, d.arp.gateLength);
+    put(a.swing, d.arp.swing);
+    put(a.latchMode, d.arp.latchMode);
+    put(a.retrigger, d.arp.retrigger);
+    put(a.velocityLaneLength, d.arp.velocityLaneLength);
+    putArray(a.velocityLaneSteps, d.arp.velocityLaneSteps);
+    put(a.gateLaneLength, d.arp.gateLaneLength);
+    putArray(a.gateLaneSteps, d.arp.gateLaneSteps);
+    put(a.pitchLaneLength, d.arp.pitchLaneLength);
+    putArray(a.pitchLaneSteps, d.arp.pitchLaneSteps);
+    put(a.modifierLaneLength, d.arp.modifierLaneLength);
+    putArray(a.modifierLaneSteps, d.arp.modifierLaneSteps);
+    put(a.accentVelocity, d.arp.accentVelocity);
+    put(a.slideTime, d.arp.slideTime);
+    put(a.ratchetLaneLength, d.arp.ratchetLaneLength);
+    putArray(a.ratchetLaneSteps, d.arp.ratchetLaneSteps);
+    put(a.euclideanEnabled, d.arp.euclideanEnabled);
+    put(a.euclideanHits, d.arp.euclideanHits);
+    put(a.euclideanSteps, d.arp.euclideanSteps);
+    put(a.euclideanRotation, d.arp.euclideanRotation);
+    put(a.conditionLaneLength, d.arp.conditionLaneLength);
+    putArray(a.conditionLaneSteps, d.arp.conditionLaneSteps);
+    put(a.fillToggle, d.arp.fillToggle);
+    put(a.spice, d.arp.spice);
+    put(a.humanize, d.arp.humanize);
+    put(a.ratchetSwing, d.arp.ratchetSwing);
+    put(a.scaleType, d.arp.scaleType);
+    put(a.rootNote, d.arp.rootNote);
+    put(a.scaleQuantizeInput, d.arp.scaleQuantizeInput);
+    put(a.midiOut, d.arp.midiOut);
+    put(a.chordLaneLength, d.arp.chordLaneLength);
+    putArray(a.chordLaneSteps, d.arp.chordLaneSteps);
+    put(a.inversionLaneLength, d.arp.inversionLaneLength);
+    putArray(a.inversionLaneSteps, d.arp.inversionLaneSteps);
+    put(a.voicingMode, d.arp.voicingMode);
+    put(a.velocityLaneSpeed, d.arp.velocityLaneSpeed);
+    put(a.gateLaneSpeed, d.arp.gateLaneSpeed);
+    put(a.pitchLaneSpeed, d.arp.pitchLaneSpeed);
+    put(a.modifierLaneSpeed, d.arp.modifierLaneSpeed);
+    put(a.ratchetLaneSpeed, d.arp.ratchetLaneSpeed);
+    put(a.conditionLaneSpeed, d.arp.conditionLaneSpeed);
+    put(a.chordLaneSpeed, d.arp.chordLaneSpeed);
+    put(a.inversionLaneSpeed, d.arp.inversionLaneSpeed);
+    put(p.voiceLfoParams_.rateHz, d.voiceLfo.rateHz);
+    put(p.voiceLfoParams_.shape, d.voiceLfo.shape);
+    put(p.ampEnvParams_.velocityAmount, d.ampVelocityAmount);
+}
 
 } // namespace RuinaeFormat

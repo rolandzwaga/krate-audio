@@ -1,30 +1,33 @@
 // ==============================================================================
 // Unit Test: Preset Format Compatibility
 // ==============================================================================
-// Verifies that the preset generator's format header (ruinae_preset_format.h)
-// produces byte-identical output to the processor's getState(). This catches
-// drift between the two serialization paths — e.g., a field added to the
-// processor but missing from the format header.
+// The preset generator copies each definition (tools/ruinae_preset_format.h)
+// into the processor's parameter packs (RuinaeFormat::copyDefinition) and
+// encodes them with the processor's own writer (Ruinae::writeStatePacks); the
+// file holds what Processor::getState returns (state-path audit T4, route C).
+// These cases check that copy: the default definition writes the processor's
+// default state, every field reaches the pack member of its name, and
+// non-default values survive a load and save through the real Processor.
 //
 // These tests run in CI as part of ruinae_tests, gating releases.
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/catch_approx.hpp>
 
 #include "ruinae_preset_format.h"
+#include "unit/preset_definition_fields.h"
 
 #include "processor/processor.h"
 #include "plugin_ids.h"
 #include "drain_preset_transfer.h"
 
 #include "public.sdk/source/common/memorystream.h"
-#include "base/source/fstreamer.h"
 
+#include <algorithm>
+#include <memory>
+#include <sstream>
+#include <string>
 #include <vector>
-#include <cstring>
-
-using Catch::Approx;
 
 // =============================================================================
 // Helper: create and initialize a Processor
@@ -59,28 +62,56 @@ static std::vector<char> extractStreamBytes(Steinberg::MemoryStream& stream) {
 }
 
 // =============================================================================
+// Helper: a definition through the generator's path, up to the encoded bytes
+// =============================================================================
+
+static std::vector<char> encodeDefinition(const RuinaeFormat::RuinaePresetState& definition) {
+    auto packs = std::make_unique<RuinaeFormat::DefinitionPacks>();
+    auto arp = std::make_unique<Ruinae::ArpeggiatorParams>();
+    RuinaeFormat::copyDefinition(definition, *packs, *arp);
+    Steinberg::MemoryStream stream;
+    Ruinae::writeStatePacks(*packs, *arp, &stream);
+    return extractStreamBytes(stream);
+}
+
+static std::vector<char> processorDefaultState() {
+    auto proc = makeProcessor();
+    Steinberg::MemoryStream procStream;
+    REQUIRE(proc->getState(&procStream) == Steinberg::kResultTrue);
+    proc->terminate();
+    return extractStreamBytes(procStream);
+}
+
+/// "" when equal, else the first differing offset and both bytes.
+static std::string firstDifference(const std::vector<char>& a, const std::vector<char>& b) {
+    std::ostringstream s;
+    if (a.size() != b.size()) s << "sizes " << a.size() << " vs " << b.size() << "; ";
+    const size_t n = std::min(a.size(), b.size());
+    for (size_t i = 0; i < n; ++i) {
+        if (a[i] != b[i]) {
+            s << "first byte mismatch at offset " << i << " (definition=0x" << std::hex
+              << static_cast<int>(static_cast<uint8_t>(a[i])) << ", processor=0x"
+              << static_cast<int>(static_cast<uint8_t>(b[i])) << ")";
+            break;
+        }
+    }
+    return s.str();
+}
+
+// =============================================================================
 // Test 1: Default state size matches processor
 // =============================================================================
 
 TEST_CASE("Generator format size matches processor getState",
           "[preset-compat][format]") {
-    // Serialize default state using format header
-    RuinaeFormat::RuinaePresetState formatState;
-    auto formatBytes = formatState.serialize();
+    const auto formatBytes = encodeDefinition(RuinaeFormat::RuinaePresetState{});
+    const auto procBytes = processorDefaultState();
 
-    // Get default state from processor
-    auto proc = makeProcessor();
-    Steinberg::MemoryStream procStream;
-    REQUIRE(proc->getState(&procStream) == Steinberg::kResultTrue);
-    auto procBytes = extractStreamBytes(procStream);
-
-    // Size must match exactly — any difference means a field was added/removed
-    // in the processor but not in the format header (or vice versa)
-    INFO("Format header serialized " << formatBytes.size() << " bytes, "
+    // Size must match exactly: any difference means a field the processor
+    // writes is missing from the definition (or vice versa)
+    INFO("Definition encoded " << formatBytes.size() << " bytes, "
          "processor getState wrote " << procBytes.size() << " bytes");
     REQUIRE(formatBytes.size() == procBytes.size());
-
-    proc->terminate();
 }
 
 // =============================================================================
@@ -89,40 +120,11 @@ TEST_CASE("Generator format size matches processor getState",
 
 TEST_CASE("Generator format default bytes match processor getState",
           "[preset-compat][format]") {
-    // Serialize default state using format header
-    RuinaeFormat::RuinaePresetState formatState;
-    auto formatBytes = formatState.serialize();
-
-    // Get default state from processor
-    auto proc = makeProcessor();
-    Steinberg::MemoryStream procStream;
-    REQUIRE(proc->getState(&procStream) == Steinberg::kResultTrue);
-    auto procBytes = extractStreamBytes(procStream);
-
-    REQUIRE(formatBytes.size() == procBytes.size());
-
-    // Compare byte-for-byte — catches field reordering, different defaults,
-    // or serialization order mismatches
-    bool match = std::memcmp(
-        formatBytes.data(), procBytes.data(), formatBytes.size()) == 0;
-
-    if (!match) {
-        // Find first divergence point for a useful error message
-        for (size_t i = 0; i < formatBytes.size(); ++i) {
-            if (formatBytes[i] != static_cast<uint8_t>(procBytes[i])) {
-                INFO("First byte mismatch at offset " << i
-                     << " (format=0x" << std::hex
-                     << static_cast<int>(formatBytes[i])
-                     << ", processor=0x"
-                     << static_cast<int>(static_cast<uint8_t>(procBytes[i]))
-                     << ")");
-                REQUIRE(false);
-                break;
-            }
-        }
-    }
-
-    proc->terminate();
+    // The default definition must write the processor's default state: catches
+    // a definition default that differs from the pack's
+    const auto formatBytes = encodeDefinition(RuinaeFormat::RuinaePresetState{});
+    CHECK(firstDifference(formatBytes, processorDefaultState()) == "");
+    CHECK(firstDifference(formatBytes, Ruinae::defaultStateBytes()) == "");
 }
 
 // =============================================================================
@@ -131,7 +133,7 @@ TEST_CASE("Generator format default bytes match processor getState",
 
 TEST_CASE("Sentinel values survive round-trip through processor",
           "[preset-compat][format]") {
-    // Create format state with distinctive non-default values spread across
+    // Create a definition with distinctive non-default values spread across
     // ALL sections to detect field reordering or offset errors
     RuinaeFormat::RuinaePresetState formatState;
 
@@ -281,12 +283,12 @@ TEST_CASE("Sentinel values survive round-trip through processor",
     formatState.arp.humanize = 0.2f;
     formatState.arp.ratchetSwing = 65.0f;
 
-    // Serialize using format header
-    auto formatBytes = formatState.serialize();
+    // Encode through the generator's path
+    const auto formatBytes = encodeDefinition(formatState);
 
     // Feed into processor via setState
     Steinberg::MemoryStream loadStream;
-    loadStream.write(formatBytes.data(),
+    loadStream.write(const_cast<char*>(formatBytes.data()),
         static_cast<Steinberg::int32>(formatBytes.size()), nullptr);
     loadStream.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
 
@@ -297,32 +299,35 @@ TEST_CASE("Sentinel values survive round-trip through processor",
     // Read back via getState
     Steinberg::MemoryStream saveStream;
     REQUIRE(proc->getState(&saveStream) == Steinberg::kResultTrue);
-    auto procBytes = extractStreamBytes(saveStream);
+    const auto procBytes = extractStreamBytes(saveStream);
 
-    // Compare sizes first
-    REQUIRE(formatBytes.size() == procBytes.size());
-
-    // Compare byte-for-byte — if ANY sentinel value was written to the wrong
-    // offset, or the processor read it into the wrong field, the re-saved
-    // stream will differ from the original
-    bool match = std::memcmp(
-        formatBytes.data(), procBytes.data(), formatBytes.size()) == 0;
-
-    if (!match) {
-        // Find first divergence for debugging
-        for (size_t i = 0; i < formatBytes.size(); ++i) {
-            if (formatBytes[i] != static_cast<uint8_t>(procBytes[i])) {
-                INFO("First byte mismatch at offset " << i
-                     << " (format=0x" << std::hex
-                     << static_cast<int>(formatBytes[i])
-                     << ", processor=0x"
-                     << static_cast<int>(static_cast<uint8_t>(procBytes[i]))
-                     << ")");
-                REQUIRE(false);
-                break;
-            }
-        }
-    }
+    // If ANY sentinel value was written to the wrong offset, or the processor
+    // read it into the wrong field, the re-saved stream differs from the original
+    CHECK(firstDifference(formatBytes, procBytes) == "");
 
     proc->terminate();
+}
+
+// =============================================================================
+// Test 4: Every definition field reaches the pack member of its name
+// =============================================================================
+
+TEST_CASE("Every definition field reaches its pack member",
+          "[preset-compat][format]") {
+    // Each value gets a distinct sentinel (pass 1), then every value 0 (pass 2: a
+    // missed boolean whose pack default is true). preset_definition_fields.h is
+    // generated independently of copyDefinition, so a swapped or missed store
+    // shows up here by name.
+    for (const bool on : {true, false}) {
+        INFO((on ? "distinct sentinels" : "all zero"));
+        RuinaeFormat::RuinaePresetState definition;
+        RuinaeDefinitionFields::fillSentinels(definition, on);
+        auto packs = std::make_unique<RuinaeFormat::DefinitionPacks>();
+        auto arp = std::make_unique<Ruinae::ArpeggiatorParams>();
+        RuinaeFormat::copyDefinition(definition, *packs, *arp);
+        const auto mismatches = RuinaeDefinitionFields::collectFieldMismatches(definition, *packs, *arp);
+        std::string names;
+        for (const auto& n : mismatches) names += n + " ";
+        CHECK(names == "");
+    }
 }

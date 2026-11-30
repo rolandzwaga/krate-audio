@@ -716,8 +716,29 @@ add_custom_target(generate_disrumpo_presets
     VERBATIM
 )
 
+# The generator saves what Ruinae::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for gradus_preset_generator.
 add_executable(ruinae_preset_generator
     tools/ruinae_preset_generator.cpp
+    plugins/ruinae/src/processor/processor.cpp
+    plugins/ruinae/src/processor/processor_state.cpp
+    plugins/ruinae/src/processor/processor_params.cpp
+    plugins/ruinae/src/processor/processor_midi.cpp
+    plugins/ruinae/src/processor/processor_messaging.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/ruinae_preset_generator.cpp.
+    plugins/ruinae/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(ruinae_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(ruinae_preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/ruinae/src       # "processor/processor.h", "parameters/state_packs.h"
+    ${CMAKE_SOURCE_DIR}/tools                    # ruinae_preset_format.h
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(ruinae_preset_generator PRIVATE cxx_std_20)
 set_target_properties(ruinae_preset_generator PROPERTIES
