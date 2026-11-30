@@ -638,10 +638,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
     // Denormalize global gain/mix parameters
     // Input/Output Gain: normalized [0,1] → dB [-24,+24] → linear
-    constexpr float kGainMinDb = -24.0f;
-    constexpr float kGainRangeDb = 48.0f; // 24 - (-24)
-    const float inputGainDb = kGainMinDb + modInputGain * kGainRangeDb;
-    const float outputGainDb = kGainMinDb + modOutputGain * kGainRangeDb;
+    const float inputGainDb = kGainDbRange.toPlain(modInputGain);
+    const float outputGainDb = kGainDbRange.toPlain(modOutputGain);
     // Block-rate targets, smoothed per sample below (D-025); the first audio block
     // after activation starts at them (no ramp from a stale value)
     const float inputGainTarget = Krate::DSP::dbToGain(inputGainDb);

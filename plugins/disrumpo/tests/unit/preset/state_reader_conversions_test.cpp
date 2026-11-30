@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 TEST_CASE("Disrumpo sweep envelope times convert as setState read them", "[disrumpo][state]") {
@@ -25,6 +26,24 @@ TEST_CASE("Disrumpo sweep envelope times convert as setState read them", "[disru
               Disrumpo::kMinSweepEnvAttackMs + n * (Disrumpo::kMaxSweepEnvAttackMs - Disrumpo::kMinSweepEnvAttackMs));
         CHECK(Disrumpo::kSweepEnvReleaseMsRange.toPlain(n) ==
               Disrumpo::kMinSweepEnvReleaseMs + n * (Disrumpo::kMaxSweepEnvReleaseMs - Disrumpo::kMinSweepEnvReleaseMs));
+    }
+}
+
+TEST_CASE("Disrumpo gain range converts as the processor and the old preset trims did", "[disrumpo][state]") {
+    // The processor's gain stage: -24 dB + normalized * 48 dB.
+    constexpr std::array<float, 5> kNorm = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
+    for (const float n : kNorm) {
+        INFO("normalized " << n);
+        CHECK(Disrumpo::kGainDbRange.toPlain(n) == -24.0f + n * 48.0f);
+    }
+    // The factory presets' level trims: (dB + 24) / 48, within an ulp: fast-math may turn the test's own division
+    // into a multiplication (the regenerated presets prove the generator's bytes).
+    constexpr std::array<float, 6> kDb = {-2.1f, 0.0f, 4.7f, 6.9f, 9.7f, 10.0f};
+    for (const float db : kDb) {
+        INFO("trim " << db << " dB");
+        const float expected = (db + 24.0f) / 48.0f;
+        CHECK(std::abs(Disrumpo::kGainDbRange.toNorm(db) - expected) <=
+              std::abs(std::nextafter(expected, 2.0f) - expected));
     }
 }
 

@@ -194,6 +194,8 @@ inline constexpr LinearRange kTransientAttackMsRange{.min = 0.5f, .span = 9.5f};
 inline constexpr LinearRange kTransientDecayMsRange{.min = 20.0f, .span = 180.0f};
 inline constexpr LinearRange kRunglerRateHzRange{.min = 0.1f, .span = 49.9f};
 inline constexpr LinearRange kMorphSmoothingMsRange{.min = 0.0f, .span = 500.0f};  ///< band Morph Smoothing
+/// Input / Output Gain: normalized 0..1 <-> -24..+24 dB (the processor's gain stage; the factory presets' level trims)
+inline constexpr LinearRange kGainDbRange{.min = -24.0f, .span = 48.0f};
 /// Sweep envelope attack / release, stored normalized (the ends are dsp/sweep_envelope.h's kMin/kMaxSweepEnv*;
 /// processor_state.cpp asserts they agree).
 inline constexpr LinearRange kSweepEnvAttackMsRange{.min = 1.0f, .span = 99.0f};
