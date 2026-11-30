@@ -2,7 +2,6 @@
   "probe": [
     "plugins/gradus",
     "plugins/innexus",
-    "plugins/membrum",
     "plugins/profundum",
     "plugins/seraphis",
     "plugins/vorago"
@@ -10,7 +9,6 @@
   "state-request": [
     "plugins/gradus",
     "plugins/innexus",
-    "plugins/membrum",
     "plugins/profundum",
     "plugins/seraphis",
     "plugins/vorago"
@@ -18,7 +16,6 @@
   "processor-handler": [
     "plugins/gradus",
     "plugins/innexus",
-    "plugins/membrum",
     "plugins/profundum",
     "plugins/seraphis",
     "plugins/vorago"
@@ -31,12 +28,10 @@
     "plugins/vorago/src/controller/controller.cpp"
   ],
   "controller-state-writer": [
-    "plugins/membrum/src/controller/controller_state.cpp"
   ],
   "load-single-path": [
     "plugins/gradus/src/controller/controller.cpp",
     "plugins/innexus/src/controller/controller.cpp",
-    "plugins/membrum/src/controller/controller.cpp",
     "plugins/profundum/src/controller/controller.cpp",
     "plugins/seraphis/src/controller/controller.cpp",
     "plugins/vorago/src/controller/controller.cpp"

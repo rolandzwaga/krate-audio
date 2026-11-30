@@ -21,6 +21,7 @@
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
+#include "preset_save_support.h"
 #include "state/state_codec.h"
 
 #include "../bodies/body_test_helpers.h"
@@ -515,9 +516,7 @@ TEST_CASE("Receiver coupling allocates nothing on the audio thread",
     std::vector<char> bytes(static_cast<std::size_t>(size));
     int32 read = 0;
     stream.read(bytes.data(), static_cast<int32>(size), &read);
-    auto msg = Steinberg::owned(new HostMessage());
-    msg->setMessageID("LoadPresetState");
-    msg->getAttributes()->setBinary("bytes", bytes.data(), static_cast<uint32>(bytes.size()));
+    auto msg = Membrum::TestHelpers::presetLoadMessage(bytes, Membrum::kKitPresetKind);
     REQUIRE(fix.processor.notify(msg) == kResultOk);
     fix.events.addNoteOn(36, 1.0f);
     {

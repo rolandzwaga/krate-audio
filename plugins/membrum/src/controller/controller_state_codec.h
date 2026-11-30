@@ -5,12 +5,15 @@
 // ==============================================================================
 // This module is the single source of truth for translating between
 // `Membrum::State::KitSnapshot` (the on-wire data POD) and the controller's
-// VST3 parameter values. It is shared by all three kit-level entry points
-// on the controller side:
+// VST3 parameter values, in the one direction the controller needs: a loaded
+// state into its parameters. It is shared by both kit-level entry points on
+// the controller side:
 //
 //   * `Controller::setComponentState`    — host-driven DAW project load
 //   * `Controller::kitPresetLoadProvider` — controller-driven kit preset load
-//   * `Controller::kitPresetStateProvider` — controller-driven kit preset save
+//
+// Kit and pad preset saves are the processor's own (state-path-audit T3): no
+// controller code encodes a state.
 //
 // Side effects that depend on cached `Controller` state (PadGridView mirror,
 // `syncGlobalProxyFromPad`, `selectedPadIndex_` field, session-scoped uiMode)
@@ -24,45 +27,19 @@
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "pluginterfaces/vst/vsttypes.h"
 
-#include <array>
 #include <functional>
 
 namespace Membrum::ControllerState {
 
-/// The per-pad sound fields that no controller parameter can hold, mirrored
-/// from the last loaded state so a preset SAVE from the controller writes
-/// what the processor plays (MB-087, MB-162): `noiseLayerGain` (kSlotNoiseLayerGain,
-/// 0.1..16) has no ParamID. (Body damping b1 / b3 are ordinary parameter
-/// values since fix plan T1.23: 0.5 is the derived law, no sentinel.)
-/// The default is `PadConfig`'s (noiseLayerGain 1.0).
-struct PadParamlessFields {
-    double noiseLayerGain = 1.0;
-};
-
-/// Read the mirror fields of one pad from a snapshot's sound array (the
-/// layout of `PadSnapshot::sound` and `PadPresetSnapshot::sound`).
-[[nodiscard]] PadParamlessFields paramlessFieldsFromSnapshot(
-    const std::array<double, kSoundSlotCount>& sound) noexcept;
-
 /// Type-erased parameter writer. Every caller (setComponentState and the kit
 /// and pad preset load providers) passes a plain
 /// `EditControllerEx1::setParamNormalized`: the processor already holds the
-/// values (host setState, or the "LoadPresetState" / "LoadPadPreset"
-/// message), so a load performs no `beginEdit / performEdit / endEdit`
+/// values (host setState, or the shared preset load with kKitPresetKind /
+/// kPadPresetKind), so a load performs no `beginEdit / performEdit / endEdit`
 /// (MB-152). The preset load providers tell the host through
 /// `restartComponent(kParamValuesChanged)` and `setDirty` instead.
 using ParamSetter =
     std::function<void(Steinberg::Vst::ParamID, double)>;
-
-/// Encode a single pad's controller parameters into a `PadSnapshot`. The
-/// snapshot's slot layout matches the on-wire format defined in
-/// `state_codec.h`; see the comments on `Membrum::State::PadSnapshot::sound`.
-/// noiseLayerGain (kSlotNoiseLayerGain) comes from `paramless`, the controller's mirror
-/// of the loaded pad.
-[[nodiscard]] Membrum::State::PadSnapshot
-buildPadSnapshotFromParams(
-    const Steinberg::Vst::EditControllerEx1& ctrl, int pad,
-    const PadParamlessFields& paramless) noexcept;
 
 /// Apply a `PadSnapshot` to a single pad's controller parameters. Writes
 /// every active offset -- adding a new offset only requires adding its row to
@@ -86,22 +63,6 @@ void applyPadPresetSnapshotToParams(
     int pad,
     const Membrum::State::PadPresetSnapshot& preset,
     const ParamSetter& setter) noexcept;
-
-/// Encode the entire controller state into a `KitSnapshot`:
-///   * Polyphony / voice stealing
-///   * Phase 5 globals (globalCoupling / snareBuzz / tomResonance /
-///     couplingDelayMs)
-///   * `selectedPadIndex` (taken as a parameter because it lives outside
-///     the parameter system)
-///   * 32 per-pad snapshots, each with its `paramless` mirror entry
-///
-/// The snapshot's `hasSession`, `uiMode`, and `overrides` fields are NOT
-/// touched here -- callers fill them based on their context (kit-preset
-/// save sets `hasSession=true`; processor `getState` does not).
-[[nodiscard]] Membrum::State::KitSnapshot
-buildSnapshot(const Steinberg::Vst::EditControllerEx1& ctrl,
-              int selectedPadIndex,
-              const std::array<PadParamlessFields, kNumPads>& paramless) noexcept;
 
 /// Behavioural switches for `applySnapshot`. Both default to false; each
 /// call site enables only the parts it needs.

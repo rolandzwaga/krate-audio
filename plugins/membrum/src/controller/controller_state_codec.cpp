@@ -17,26 +17,15 @@
 #include "dsp/pad_field_table.h"
 
 #include <algorithm>
-#include <array>
 
 namespace Membrum::ControllerState {
 
 using Steinberg::Vst::ParamID;
-using Steinberg::Vst::EditControllerEx1;
 
 namespace {
 
 // Fix plan T6.1 (MB-092, MB-164): the offset <-> slot map is the field table
 // (dsp/pad_field_table.h), shared with the kit codec and VoicePool.
-
-// VST3 API does not declare `getParamNormalized` const, but it is logically
-// a read. Wrap the const_cast in one place so the rest of the file can stay
-// const-correct.
-double readParam(const EditControllerEx1& ctrl, ParamID id) noexcept
-{
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): SDK API limitation.
-    return const_cast<EditControllerEx1&>(ctrl).getParamNormalized(id);
-}
 
 [[nodiscard]] ParamID padId(int pad, int offset) noexcept
 {
@@ -75,68 +64,6 @@ double readParam(const EditControllerEx1& ctrl, ParamID id) noexcept
 // ==============================================================================
 // Per-pad bridging
 // ==============================================================================
-
-PadParamlessFields paramlessFieldsFromSnapshot(
-    const std::array<double, kSoundSlotCount>& sound) noexcept
-{
-    PadParamlessFields fields;
-    fields.noiseLayerGain = sound[kSlotNoiseLayerGain];
-    return fields;
-}
-
-Membrum::State::PadSnapshot
-buildPadSnapshotFromParams(const EditControllerEx1& ctrl, int pad,
-                           const PadParamlessFields& paramless) noexcept
-{
-    Membrum::State::PadSnapshot snap;
-
-    // Discrete selectors -- map normalised values to their integer enum.
-    const double excNorm = readParam(ctrl, padId(pad, kPadExciterType));
-    const int excI = std::clamp(
-        static_cast<int>(excNorm * static_cast<double>(ExciterType::kCount)),
-        0, static_cast<int>(ExciterType::kCount) - 1);
-    snap.exciterType = static_cast<ExciterType>(excI);
-
-    const double bodyNorm = readParam(ctrl, padId(pad, kPadBodyModel));
-    const int bodyI = std::clamp(
-        static_cast<int>(bodyNorm * static_cast<double>(BodyModelType::kCount)),
-        0, static_cast<int>(BodyModelType::kCount) - 1);
-    snap.bodyModel = static_cast<BodyModelType>(bodyI);
-
-    for (const auto& f : kPadFields)
-    {
-        if (f.padOffset < 0)
-            continue;  // no parameter: the paramless mirror below
-        const double norm = readParam(ctrl, padId(pad, f.padOffset));
-        const int steps = static_cast<int>(f.hi);
-        switch (f.storage)
-        {
-        case PadFieldStorage::Sound:
-            snap.sound[slotOf(f)] = norm;
-            break;
-        case PadFieldStorage::ChokeMirror:
-            // float64 mirror (denormalised) + authoritative uint8 (quantised).
-            snap.sound[slotOf(f)] = norm * static_cast<double>(f.hi);
-            snap.chokeGroup = static_cast<std::uint8_t>(stepFromNormalized(norm, steps));
-            break;
-        case PadFieldStorage::BusMirror:
-            snap.sound[slotOf(f)] = norm * static_cast<double>(f.hi);
-            snap.outputBus = static_cast<std::uint8_t>(stepFromNormalized(norm, steps));
-            break;
-        case PadFieldStorage::CouplingAmount:
-            snap.couplingAmount = norm;
-            break;
-        case PadFieldStorage::Macro:
-            snap.macros[static_cast<std::size_t>(f.macroIndex)] = norm;
-            break;
-        }
-    }
-
-    // The field no parameter holds (MB-087): noiseLayerGain.
-    snap.sound[kSlotNoiseLayerGain] = paramless.noiseLayerGain;
-
-    return snap;
-}
 
 void applyPadSnapshotToParams(
     int pad,
@@ -206,44 +133,6 @@ void applyPadPresetSnapshotToParams(
 // ==============================================================================
 // Kit-level bridging
 // ==============================================================================
-
-Membrum::State::KitSnapshot
-buildSnapshot(const EditControllerEx1& ctrl, int selectedPadIndex,
-              const std::array<PadParamlessFields, kNumPads>& paramless) noexcept
-{
-    Membrum::State::KitSnapshot kit;
-
-    // Polyphony: stored as normalised over [4, 16].
-    const double maxPolyNorm = readParam(ctrl, kMaxPolyphonyId);
-    kit.maxPolyphony = 4 + stepFromNormalized(maxPolyNorm, 12);
-
-    const double stealNorm = readParam(ctrl, kVoiceStealingId);
-    kit.voiceStealingPolicy = std::clamp(
-        static_cast<int>(stealNorm * 3.0), 0, 2);
-
-    // Phase 5 globals.
-    kit.globalCoupling = readParam(ctrl, kGlobalCouplingId);
-    kit.snareBuzz      = readParam(ctrl, kSnareBuzzId);
-    kit.tomResonance   = readParam(ctrl, kTomResonanceId);
-    // Coupling delay: param is normalised [0, 1] over [0.5, 2.0] ms range.
-    {
-        const double cdNorm = readParam(ctrl, kCouplingDelayId);
-        kit.couplingDelayMs = std::clamp(0.5 + cdNorm * 1.5, 0.5, 2.0);
-    }
-
-    // Phase 9: master gain stored as raw normalized [0, 1] over [-24, +12] dB.
-    kit.masterGainNorm = readParam(ctrl, kMasterGainId);
-
-    kit.selectedPadIndex = selectedPadIndex;
-
-    for (int pad = 0; pad < kNumPads; ++pad)
-    {
-        kit.pads[static_cast<std::size_t>(pad)] = buildPadSnapshotFromParams(
-            ctrl, pad, paramless[static_cast<std::size_t>(pad)]);
-    }
-
-    return kit;
-}
 
 void applySnapshot(const Membrum::State::KitSnapshot& kit,
                    const ParamSetter& setter,

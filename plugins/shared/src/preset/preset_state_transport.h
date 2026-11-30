@@ -72,20 +72,39 @@ struct PresetLoadKind {
 using SubPresetLoader =
     std::function<Steinberg::tresult(std::int64_t kind, std::int64_t arg, Steinberg::IBStream* state)>;
 
-/// Controller side: asks the processor for its getState bytes. False when the message could not be sent or the
-/// processor refused it; the reply arrives through forwardStateBytes.
-bool requestProcessorState(Steinberg::Vst::EditController& controller, std::uint32_t requestId);
+inline constexpr const char* kPresetSaveKindAttr = "saveKind";
+inline constexpr const char* kPresetSaveArgAttr = "saveArg";
+
+/// What a KratePresetRequestState asks for, symmetric to PresetLoadKind. kFullState is the processor's getState.
+/// Any other kind is a plugin's sub-preset (Membrum kit preset: arg = the UI mode; pad preset: arg = the pad), which
+/// the processor writes itself through the SubPresetWriter it passes to handlePresetStateMessage: the controller
+/// only stores the reply, never writes a state of its own.
+struct PresetSaveKind {
+    static constexpr std::int64_t kFullState = 0;
+    std::int64_t kind = kFullState;
+    std::int64_t arg = 0;
+};
+
+/// Processor side: writes the sub-preset of @p kind (never kFullState) into @p out, on the message thread.
+using SubPresetWriter =
+    std::function<Steinberg::tresult(std::int64_t kind, std::int64_t arg, Steinberg::IBStream* out)>;
+
+/// Controller side: asks the processor for its getState bytes (or, with @p kind, a sub-preset it writes). False when
+/// the message could not be sent or the processor refused it; the reply arrives through forwardStateBytes.
+bool requestProcessorState(Steinberg::Vst::EditController& controller, std::uint32_t requestId,
+                           PresetSaveKind kind = {});
 
 /// Controller side, first thing in notify(): hands a KratePresetStateBytes reply to @p manager.
 /// @return true when @p message was such a reply (handled), false for any other message.
 bool forwardStateBytes(Steinberg::Vst::IMessage* message, PresetManager& manager);
 
-/// Processor side, first thing in notify(): answers KratePresetRequestState with getState's bytes and applies
-/// KratePresetLoadState: a full state through setState (message thread, where hosts call both), a sub-preset through
-/// @p subPresetLoader (refused when there is none).
+/// Processor side, first thing in notify(): answers KratePresetRequestState with getState's bytes (a sub-preset kind:
+/// with @p subPresetWriter's) and applies KratePresetLoadState: a full state through setState (message thread, where
+/// hosts call both), a sub-preset through @p subPresetLoader. A sub-preset kind with no loader / writer is refused.
 /// @return true when @p message was one of the two (@p result then holds the answer for notify), false otherwise.
 bool handlePresetStateMessage(Steinberg::Vst::Component& processor, Steinberg::Vst::IMessage* message,
-                              Steinberg::tresult& result, const SubPresetLoader& subPresetLoader = {});
+                              Steinberg::tresult& result, const SubPresetLoader& subPresetLoader = {},
+                              const SubPresetWriter& subPresetWriter = {});
 
 /// The plugin's controller parser for a component state (usually its setComponentState).
 using StateMirror = std::function<Steinberg::tresult(Steinberg::IBStream*)>;

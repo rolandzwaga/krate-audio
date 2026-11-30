@@ -21,6 +21,7 @@
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
+#include "preset_save_support.h"
 #include "membrum_processor_rig.h"
 #include "state/state_codec.h"
 
@@ -337,12 +338,7 @@ void checkController(Membrum::Controller& c, Violations& v)
 
 void sendPadPreset(Rig& rig, const std::vector<char>& bytes, int pad)
 {
-    auto msg = Steinberg::owned(new HostMessage());
-    msg->setMessageID("LoadPadPreset");
-    auto* attrs = msg->getAttributes();
-    REQUIRE(attrs != nullptr);
-    attrs->setBinary("bytes", bytes.data(), static_cast<Steinberg::uint32>(bytes.size()));
-    attrs->setInt("pad", static_cast<Steinberg::int64>(pad));
+    auto msg = Membrum::TestHelpers::presetLoadMessage(bytes, Membrum::kPadPresetKind, pad);
     REQUIRE(rig.proc->notify(msg) == kResultOk);
     rig.block();
 }
@@ -396,8 +392,9 @@ TEST_CASE("State load: a NaN or Inf in any sound slot loads as a finite in-range
         REQUIRE(clean.count == 0);
     }
 
-    Membrum::Controller controller;
-    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    // A preset load reaches the processor first (state-path-audit T5): a connected pair.
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& controller = pair.ctrl;
 
     Violations procV;
     Violations ctrlV;
@@ -508,7 +505,6 @@ TEST_CASE("State load: a NaN or Inf in any sound slot loads as a finite in-range
                                            "parameter; first: "
                         << ctrlV.first);
     CHECK(ctrlV.count == 0);
-    controller.terminate();
 }
 
 // ------------------------------------------------------------------------------

@@ -7,7 +7,7 @@
 //
 // Fix plan T6.1 (MB-092, MB-146, MB-164): the kit codec (State::toPadSnapshot,
 // applyPadSnapshot, applyPadPresetSnapshot), the controller codec
-// (ControllerState::buildPadSnapshotFromParams, applyPadSnapshotToParams,
+// (ControllerState::applyPadSnapshotToParams,
 // applyPadPresetSnapshotToParams) and VoicePool::setPadConfigField all loop
 // over these rows, so a field is added in one place. The selectors (offsets 0
 // and 1) are not rows: they are enums, applied by setPadConfigSelector.
@@ -148,8 +148,8 @@ inline constexpr std::array kPadFields{
     PadFieldDetail::unit(kSlotTSPitchEnvCurve2,      kPadTSPitchEnvCurve2,      &PadConfig::tsPitchEnvCurve2),
     // FR-061: pan is positioning, not sound character.
     PadFieldDetail::unit(kSlotPan,                   kPadPan,                   &PadConfig::pan, true),
-    // No parameter holds noiseLayerGain (the controller mirrors it,
-    // ControllerState::PadParamlessFields); sanity-clamped to [0.1, 16].
+    // No parameter holds noiseLayerGain (a preset save is the processor's
+    // own, state-path-audit T3); sanity-clamped to [0.1, 16].
     PadFieldDesc{.padOffset = -1, .soundSlot = kSlotNoiseLayerGain,
                  .storage = PadFieldStorage::Sound, .member = &PadConfig::noiseLayerGain,
                  .clamp = PadFieldClamp::Range, .lo = 0.1f, .hi = 16.0f,

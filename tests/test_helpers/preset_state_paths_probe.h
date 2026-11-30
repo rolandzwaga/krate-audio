@@ -84,6 +84,9 @@ struct PresetStatePathsHooks {
     /// Optional: blanks identity bytes that name the processor rather than the patch (Disrumpo's instance ID,
     /// which a host load adopts and a browser load keeps), before the browser-load vs host-load comparison.
     std::function<void(std::string& state)> normalizeStateForCompare;
+    /// Optional: maps a saved preset's Comp chunk to the getState bytes it must equal (Membrum: a kit preset also
+    /// carries the session fields getState leaves out). Applied to the saved chunk in the one-writer checks.
+    std::function<void(std::string& chunk)> normalizePresetChunk;
     double sampleRate = 48000.0;
     Steinberg::int32 blockSize = 256;
     std::uint32_t seed = 0x5EED5A7E;
@@ -446,7 +449,11 @@ void checkPresetStatePaths(const PresetStatePathsHooks<Controller, Processor>& h
         savedPath = dirs.user() / sub / "Probe Immediate.vstpreset";
         savedState = a.getState();
         INFO("one writer: the preset's Comp chunk must be Processor::getState's bytes");
-        CHECK(componentChunkOf(savedPath) == savedState);
+        std::string chunk = componentChunkOf(savedPath);
+        if (hooks.normalizePresetChunk) {
+            hooks.normalizePresetChunk(chunk);
+        }
+        CHECK(chunk == savedState);
 
         // --- 2. No empty files: the state request cannot reach the processor ----------------------------------------
         const std::vector<char> before = readFile(savedPath);
@@ -480,7 +487,11 @@ void checkPresetStatePaths(const PresetStatePathsHooks<Controller, Processor>& h
         late.queue.deliver();
         CHECK_FALSE(manager->hasPendingSave());
         INFO("one writer (late reply): the preset's Comp chunk must be Processor::getState's bytes");
-        CHECK(componentChunkOf(dirs.user() / sub / "Probe Late.vstpreset") == late.getState());
+        std::string chunk = componentChunkOf(dirs.user() / sub / "Probe Late.vstpreset");
+        if (hooks.normalizePresetChunk) {
+            hooks.normalizePresetChunk(chunk);
+        }
+        CHECK(chunk == late.getState());
     }
 
     // --- 3 + 4. One apply path, one controller parser ---------------------------------------------------------------

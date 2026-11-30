@@ -63,10 +63,10 @@ struct ArpContinuousRange {
     double min;
     double max;
 };
-inline constexpr ArpContinuousRange kArpFreeRateRange{0.5, 50.0};     // Hz, kArpFreeRateId
-inline constexpr ArpContinuousRange kArpGateLengthRange{1.0, 200.0};  // %,  kArpGateLengthId
-inline constexpr ArpContinuousRange kArpSwingRange{0.0, 75.0};        // %,  kArpSwingId
-inline constexpr ArpContinuousRange kArpSlideTimeRange{0.0, 500.0};   // ms, kArpSlideTimeId
+inline constexpr ArpContinuousRange kArpFreeRateRange{.min = 0.5, .max = 50.0};     // Hz, kArpFreeRateId
+inline constexpr ArpContinuousRange kArpGateLengthRange{.min = 1.0, .max = 200.0};  // %,  kArpGateLengthId
+inline constexpr ArpContinuousRange kArpSwingRange{.min = 0.0, .max = 75.0};        // %,  kArpSwingId
+inline constexpr ArpContinuousRange kArpSlideTimeRange{.min = 0.0, .max = 500.0};   // ms, kArpSlideTimeId
 
 /// Normalized -> plain, unclamped, in double (the value text). A zero minimum adds nothing, so a -0.0 stays -0.0.
 [[nodiscard]] constexpr double arpContinuousPlain(ArpContinuousRange r, double normalized) {
