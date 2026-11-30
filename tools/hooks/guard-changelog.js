@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ==============================================================================
-// guard-changelog.js  —  PreToolUse hook (Bash)
+// guard-changelog.js  —  PreToolUse hook (Bash, PowerShell)
 // ==============================================================================
 // Release discipline: a commit whose message says "release X.Y.Z" for a plugin
 // MUST have the matching "## [X.Y.Z]" section already present in that plugin's
@@ -21,7 +21,18 @@
 
 const fs = require('fs');
 const path = require('path');
-const { commitRoot } = require('./commit-target');
+const { commitRoot, commitDir } = require('./commit-target');
+
+const ARG = String.raw`(?:"[^"]*"|'[^']*'|[^\s;&|]+)`;
+
+/// A path argument of the commit command (a -F message file), resolved where the commit runs.
+function resolveArg(cmd, cwd, arg) {
+    let p = /^(".*"|'.*')$/.test(arg) ? arg.slice(1, -1) : arg;
+    const drive = process.platform === 'win32' && /^\/([a-zA-Z])(\/.*)?$/.exec(p); // Git Bash spells F:/x as /f/x
+    if (drive) p = `${drive[1]}:${drive[2] || '/'}`;
+    const start = cwd || process.cwd();
+    return path.resolve(commitDir(cmd, start) || start, p);
+}
 
 function readStdin() {
     return new Promise((resolve) => {
@@ -33,9 +44,25 @@ function readStdin() {
     });
 }
 
+const MESSAGE_FILE = new RegExp(String.raw`(?:^|\s)(?:-[A-Za-z]*F|--file)(?:=|\s+)(${ARG})`);
+
+// The message of `git commit -F <file>` / `--file=<file>`, read where the commit runs (a relative path is relative
+// to the committing directory, which is a worktree for an agent in a fix lane). Agents commit this way because
+// heredocs are blocked, so without it this gate never saw their commits. '' when there is no readable file.
+function messageFromFile(cmd, cwd) {
+    const at = cmd.search(/\bgit\b[^\n]*?\bcommit\b/);
+    const m = at < 0 ? null : MESSAGE_FILE.exec(cmd.slice(at));
+    if (!m || m[1] === '-') return '';
+    try {
+        return fs.readFileSync(resolveArg(cmd, cwd, m[1]), 'utf8');
+    } catch {
+        return '';
+    }
+}
+
 // Extract the commit message text from a `git commit -m "..."` (or -m '...', or a
-// heredoc/@'...'@). Returns '' if this isn't a git commit or no message found.
-function extractCommitMessage(cmd) {
+// heredoc/@'...'@, or -F <file>). Returns '' if this isn't a git commit or no message found.
+function extractCommitMessage(cmd, cwd) {
     if (!/\bgit\b[^\n]*\bcommit\b/.test(cmd)) return '';
     // -m "..." or -m '...'
     const dq = cmd.match(/-m\s+"([\s\S]*?)"/);
@@ -47,7 +74,7 @@ function extractCommitMessage(cmd) {
     if (heredoc) return heredoc[1];
     const psHereString = cmd.match(/@'\r?\n([\s\S]*?)\r?\n'@/);
     if (psHereString) return psHereString[1];
-    return '';
+    return messageFromFile(cmd, cwd);
 }
 
 function repoRoot() {
@@ -89,7 +116,7 @@ function listPluginDirs(root) {
     const cmd = (payload && payload.tool_input && payload.tool_input.command) || '';
     if (!cmd) process.exit(0);
 
-    const msg = extractCommitMessage(cmd);
+    const msg = extractCommitMessage(cmd, payload && typeof payload.cwd === 'string' ? payload.cwd : null);
     if (!msg) process.exit(0);
 
     // Find "release X.Y.Z" (X.Y.Z, optionally with a -suffix)
