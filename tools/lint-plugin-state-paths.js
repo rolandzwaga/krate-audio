@@ -53,6 +53,14 @@
 // listed fails; a listed entry that is no longer violated fails too, so the
 // list only shrinks. Each fix deletes its own entries by hand.
 //
+// Exemptions (EXEMPTIONS below, never the baseline): a load-single-path
+// finding the static follow cannot rule out, but the behavioural probe does.
+// Keyed by plugin, check, file (the setLoadProvider file) and function (the
+// Controller member holding the beginEdit / performEdit), with a required
+// reason. Honoured only when that plugin's tests call checkPresetStatePaths;
+// an exemption that matches no finding is stale and fails, as does one
+// without a reason.
+//
 // Usage:
 //   node tools/lint-plugin-state-paths.js                  # report, exit 1 on violations
 //   node tools/lint-plugin-state-paths.js --root <dir>     # lint another tree
@@ -77,6 +85,17 @@ const CHECKS = [
 ];
 const BASELINE_NAME = 'lint-plugin-state-paths-baseline.json';
 const FOLLOW_DEPTH = 3;
+
+const EXEMPTIONS = [
+  {
+    plugin: 'gradus',
+    check: 'load-single-path',
+    file: 'plugins/gradus/src/controller/controller.cpp',
+    function: 'setParamNormalized',
+    reason: 'Markov preset fan-out in setParamNormalized is suppressed during loads by suppressMarkovPresetLoad_ ' +
+      '(loadFullState); Gradus_PresetStatePaths proves 0 edits per browser load.',
+  },
+];
 const WRITE_NAME = /^(?:write|save|serialize|encode)/i;
 const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'return', 'sizeof', 'catch', 'alignof', 'decltype',
   'static_cast', 'reinterpret_cast', 'const_cast', 'dynamic_cast', 'new', 'delete', 'throw', 'co_return', 'else',
@@ -202,9 +221,10 @@ function calledNames(text) {
   return names;
 }
 
-/// The text of `seeds` plus every `Class::` member body they reach, `depth` levels deep.
-function followMembers(code, className, seeds, depth) {
-  const texts = [...seeds];
+/// `seeds` plus every `Class::` member body they reach, `depth` levels deep, as { name, text } (name '(seed)' for a
+/// seed, else the member whose body the text is).
+function followMembersNamed(code, className, seeds, depth) {
+  const found = seeds.map((text) => ({ name: '(seed)', text }));
   const seen = new Set();
   let frontier = seeds;
   for (let level = 0; level < depth && frontier.length > 0; level++) {
@@ -213,13 +233,21 @@ function followMembers(code, className, seeds, depth) {
       for (const name of calledNames(text)) {
         if (seen.has(name)) continue;
         seen.add(name);
-        for (const [a, b] of functionBodies(code, className, name)) next.push(code.slice(a, b + 1));
+        for (const [a, b] of functionBodies(code, className, name)) {
+          const body = code.slice(a, b + 1);
+          next.push(body);
+          found.push({ name, text: body });
+        }
       }
     }
-    texts.push(...next);
     frontier = next;
   }
-  return texts;
+  return found;
+}
+
+/// The text of `seeds` plus every `Class::` member body they reach, `depth` levels deep.
+function followMembers(code, className, seeds, depth) {
+  return followMembersNamed(code, className, seeds, depth).map((f) => f.text);
 }
 
 /// The processor's state codec: write/save/serialize/encode functions Processor::getState reaches, widened to
@@ -303,7 +331,7 @@ function generatorChain(root, pluginDir, file) {
 }
 
 /// Every problem of one plugin, as { check, entry, message }; `entry` is the baseline key.
-function lintPlugin(root, plugin) {
+function lintPlugin(root, plugin, exemptions = EXEMPTIONS) {
   const dir = path.join(root, 'plugins', plugin);
   const pluginEntry = rel(root, dir);
   const problems = [];
@@ -319,7 +347,8 @@ function lintPlugin(root, plugin) {
 
   // probe
   const tests = filesUnder(path.join(dir, 'tests'), ['.cpp', '.h']).map((f) => codeOnly(read(f)));
-  if (!tests.some((code) => /\bcheckPresetStatePaths\s*\(/.test(code))) {
+  const probed = tests.some((code) => /\bcheckPresetStatePaths\s*\(/.test(code));
+  if (!probed) {
     add('probe', pluginEntry, 'no test calls Krate::TestSupport::checkPresetStatePaths ' +
       '(tests/test_helpers/preset_state_paths_probe.h)');
   }
@@ -389,24 +418,46 @@ function lintPlugin(root, plugin) {
     }
   }
 
-  // load-single-path
+  // load-single-path (an exemption names a member whose edits the probe proves never run during a load)
+  const mine = exemptions.filter((e) => e.plugin === plugin);
+  const used = new Set();
+  for (const e of mine) {
+    if (typeof e.reason !== 'string' || e.reason.trim() === '') {
+      add('exemption', `${e.plugin} ${e.check} ${e.file} ${e.function}`, 'exemption has no reason; it is not honoured');
+    }
+  }
   for (const { file, code } of controllerCodes) {
     const problemsHere = [];
+    const entry = rel(root, file);
     for (const m of code.matchAll(/\bsetLoadProvider\s*\(/g)) {
       const open = m.index + m[0].length - 1;
       const close = matchBalanced(code, open);
       if (close === -1) continue;
       const line = code.slice(0, m.index).split('\n').length;
-      const reached = followMembers(controllerCode, 'Controller', [code.slice(open, close + 1)], FOLLOW_DEPTH).join('\n');
-      if (!/\bloadPresetStateSinglePath\s*\(/.test(reached)) {
+      const reached = followMembersNamed(controllerCode, 'Controller', [code.slice(open, close + 1)], FOLLOW_DEPTH);
+      if (!reached.some((f) => /\bloadPresetStateSinglePath\s*\(/.test(f.text))) {
         problemsHere.push(`setLoadProvider at line ${line} never reaches loadPresetStateSinglePath(`);
       }
-      const replay = [...new Set([...reached.matchAll(/\b(performEdit|beginEdit)\s*\(/g)].map((r) => r[1]))];
-      if (replay.length > 0) {
-        problemsHere.push(`setLoadProvider at line ${line} replays the preset through ${replay.join('/')}`);
+      const replaying = [...new Set(reached.filter((f) => /\b(performEdit|beginEdit)\s*\(/.test(f.text)).map((f) => f.name))];
+      const remaining = replaying.filter((fn) => {
+        const e = mine.find((x) => x.check === 'load-single-path' && x.file === entry && x.function === fn &&
+          typeof x.reason === 'string' && x.reason.trim() !== '');
+        if (!e) return true;
+        used.add(e);
+        return !probed;  // honoured only when the probe runs: it proves the edits stay silent during a load
+      });
+      if (remaining.length > 0) {
+        problemsHere.push(`setLoadProvider at line ${line} replays the preset through beginEdit/performEdit in ` +
+          `${remaining.map((fn) => (fn === '(seed)' ? 'the provider itself' : `Controller::${fn}`)).join(', ')}`);
       }
     }
-    if (problemsHere.length > 0) add('load-single-path', rel(root, file), problemsHere.join('; '));
+    if (problemsHere.length > 0) add('load-single-path', entry, problemsHere.join('; '));
+  }
+  for (const e of mine) {
+    if (!used.has(e) && typeof e.reason === 'string' && e.reason.trim() !== '') {
+      add('exemption', `${e.plugin} ${e.check} ${e.file} ${e.function}`,
+        'stale exemption: no load path reaches a beginEdit/performEdit in that function; delete it');
+    }
   }
 
   // generator
@@ -451,8 +502,8 @@ function pluginsOf(root) {
     .sort();
 }
 
-function lintTree(root) {
-  return pluginsOf(root).flatMap((plugin) => lintPlugin(root, plugin));
+function lintTree(root, exemptions = EXEMPTIONS) {
+  return pluginsOf(root).flatMap((plugin) => lintPlugin(root, plugin, exemptions));
 }
 
 function baselineOf(problems) {
@@ -553,6 +604,17 @@ function selfTest() {
     if (generator !== null) write('tools/zp_preset_generator.cpp', generator);
   };
 
+  // The load's mirror (setComponentState) reaches a member that fans one parameter out with edits, which the
+  // plugin suppresses during loads (the Gradus Markov preset case): 3 levels from the provider.
+  const silentFanOut = 'tresult Controller::setComponentState(IBStream* s) { setParamNormalized(9, 0.5); return kResultOk; }\n' +
+    'tresult Controller::setParamNormalized(ParamID id, ParamValue v) {\n' +
+    '    if (id == 9 && !suppressFanOut_) { beginEdit(10); performEdit(10, v); endEdit(10); }\n' +
+    '    return kResultOk;\n' +
+    '}\n';
+  const exemption = (overrides = {}) => ({
+    plugin: 'zp', check: 'load-single-path', file: 'plugins/zp/src/controller/controller.cpp',
+    function: 'setParamNormalized', reason: 'fan-out suppressed during loads; the probe proves 0 edits', ...overrides,
+  });
   const replayTwoDeep = controllerOk.replace(
     '    return Krate::Plugins::loadPresetStateSinglePath(',
     '    replayParams();\n    return Krate::Plugins::loadPresetStateSinglePath(') +
@@ -613,6 +675,16 @@ function selfTest() {
     ['generator: neither branch', { generator: generatorNone }, ['generator tools/zp_preset_generator.cpp'], 'neither drives the Processor'],
     ['generator: a tools/ header writes by hand', { generator: generatorHand }, ['generator tools/zp_preset_generator.cpp'], 'zp_preset_format.h writes state by hand'],
     ['generator: none present, nothing checked', { generator: null }, [], null],
+    ['exemption: honoured with the probe', { extraController: silentFanOut, exemptions: [exemption()] }, [], null],
+    ['exemption: without the probe it is not honoured', { extraController: silentFanOut, exemptions: [exemption()], test: 'somethingElse(' },
+      ['probe plugins/zp', 'load-single-path plugins/zp/src/controller/controller.cpp'], 'Controller::setParamNormalized'],
+    ['exemption: without it the fan-out is a finding', { extraController: silentFanOut },
+      ['load-single-path plugins/zp/src/controller/controller.cpp'], 'Controller::setParamNormalized'],
+    ['exemption: stale (no edit in that function)', { exemptions: [exemption()] },
+      ['exemption zp load-single-path plugins/zp/src/controller/controller.cpp setParamNormalized'], 'stale exemption'],
+    ['exemption: no reason', { extraController: silentFanOut, exemptions: [exemption({ reason: ' ' })] },
+      ['exemption zp load-single-path plugins/zp/src/controller/controller.cpp setParamNormalized',
+        'load-single-path plugins/zp/src/controller/controller.cpp'], 'no reason'],
   ];
 
   let failed = 0;
@@ -623,7 +695,7 @@ function selfTest() {
   try {
     for (const [name, fixture, expected, needle] of cases) {
       make(fixture);
-      const problems = lintTree(root);
+      const problems = lintTree(root, fixture.exemptions || []);
       const got = problems.map((p) => `${p.check} ${p.entry}`).sort();
       const ok = JSON.stringify(got) === JSON.stringify([...expected].sort()) &&
         (needle === null || problems.some((p) => p.message.includes(needle)));

@@ -26,7 +26,6 @@
   "controller-state-writer": [
   ],
   "load-single-path": [
-    "plugins/gradus/src/controller/controller.cpp",
     "plugins/innexus/src/controller/controller.cpp",
     "plugins/profundum/src/controller/controller.cpp",
     "plugins/seraphis/src/controller/controller.cpp",
