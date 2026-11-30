@@ -347,58 +347,77 @@ bool PresetManager::savePreset(
     xml << "</MetaInfo>\n";
     std::string xmlStr = xml.str();
 
-    // Open file stream for writing
-    auto *stream = Steinberg::Vst::FileStream::open(presetPath.string().c_str(), "wb");
-    if (!stream) {
-        lastError_ = "Failed to create preset file: " + presetPath.string();
+    if (!writePresetFile(presetPath, xmlStr, useStateProvider, "Failed to save preset data")) {
+        return false;
+    }
+
+    lastError_.clear();
+    return true;
+}
+
+// T0 (F9): the component state is obtained before any file is opened, and the preset is written to a temporary file
+// next to the target that replaces it only once it is complete. A failed save therefore leaves no file, and a failed
+// overwrite leaves the old bytes as they were.
+bool PresetManager::writePresetFile(const std::filesystem::path& target, const std::string& xml, bool useStateProvider,
+                                    const char* failureMessage) {
+    Steinberg::IBStream* componentStream = nullptr;
+    if (useStateProvider) {
+        componentStream = stateProvider_();
+        if (componentStream == nullptr) {
+            lastError_ = "Failed to obtain component state";
+            return false;
+        }
+    }
+
+    std::filesystem::path tempPath = target;
+    tempPath += ".tmp";  // ".tmp" extension: the scan lists only ".vstpreset" files
+
+    auto* stream = Steinberg::Vst::FileStream::open(tempPath.string().c_str(), "wb");
+    if (stream == nullptr) {
+        if (componentStream != nullptr) {
+            componentStream->release();
+        }
+        lastError_ = "Failed to create preset file: " + tempPath.string();
         return false;
     }
 
     bool success = false;
-
-    if (useStateProvider) {
-        // Use state provider callback to get component state stream
-        Steinberg::IBStream* componentStream = stateProvider_();
-        if (!componentStream) {
-            stream->release();
-            lastError_ = "Failed to obtain component state";
-            return false;
-        }
-
-        // Use stream-based savePreset overload
+    if (componentStream != nullptr) {
         success = Steinberg::Vst::PresetFile::savePreset(
             stream,
             config_.processorUID,
             componentStream,
             nullptr,  // No controller stream needed
-            xmlStr.c_str(),
-            static_cast<Steinberg::int32>(xmlStr.size())
+            xml.c_str(),
+            static_cast<Steinberg::int32>(xml.size())
         );
-
         componentStream->release();
     } else {
-        // Use IComponent-based savePreset (original approach)
         success = Steinberg::Vst::PresetFile::savePreset(
             stream,
             config_.processorUID,
             processor_,
             controller_,
-            xmlStr.c_str(),
-            static_cast<Steinberg::int32>(xmlStr.size())
+            xml.c_str(),
+            static_cast<Steinberg::int32>(xml.size())
         );
     }
+    stream->release();  // closes the file, so the rename below can replace the target
 
-    stream->release();
-
+    std::error_code ec;
+    if (success) {
+        std::filesystem::rename(tempPath, target, ec);
+        success = !ec;
+    }
     if (!success) {
-        lastError_ = "Failed to save preset data";
-        // Try to clean up failed file
-        std::error_code ec;
-        std::filesystem::remove(presetPath, ec);
+        std::error_code removeEc;
+        std::filesystem::remove(tempPath, removeEc);
+        lastError_ = failureMessage;
+        if (ec) {
+            lastError_ += ": " + ec.message();
+        }
         return false;
     }
-
-    lastError_.clear();
     return true;
 }
 
@@ -436,48 +455,7 @@ bool PresetManager::overwritePreset(const PresetInfo& preset) {
     xml << "</MetaInfo>\n";
     std::string xmlStr = xml.str();
 
-    // Open file stream for writing (overwrites existing)
-    auto *stream = Steinberg::Vst::FileStream::open(preset.path.string().c_str(), "wb");
-    if (!stream) {
-        lastError_ = "Failed to open preset file for writing: " + preset.path.string();
-        return false;
-    }
-
-    bool success = false;
-
-    if (useStateProvider) {
-        Steinberg::IBStream* componentStream = stateProvider_();
-        if (!componentStream) {
-            stream->release();
-            lastError_ = "Failed to obtain component state";
-            return false;
-        }
-
-        success = Steinberg::Vst::PresetFile::savePreset(
-            stream,
-            config_.processorUID,
-            componentStream,
-            nullptr,
-            xmlStr.c_str(),
-            static_cast<Steinberg::int32>(xmlStr.size())
-        );
-
-        componentStream->release();
-    } else {
-        success = Steinberg::Vst::PresetFile::savePreset(
-            stream,
-            config_.processorUID,
-            processor_,
-            controller_,
-            xmlStr.c_str(),
-            static_cast<Steinberg::int32>(xmlStr.size())
-        );
-    }
-
-    stream->release();
-
-    if (!success) {
-        lastError_ = "Failed to overwrite preset data";
+    if (!writePresetFile(preset.path, xmlStr, useStateProvider, "Failed to overwrite preset data")) {
         return false;
     }
 

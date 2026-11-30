@@ -125,6 +125,7 @@ private:
 
     // Save dialog components (inline overlay)
     VSTGUI::CViewContainer* saveDialogOverlay_ = nullptr;
+    VSTGUI::CTextLabel* saveDialogTitleLabel_ = nullptr;  // shows the error when a save fails (T0)
     VSTGUI::CTextEdit* saveDialogNameField_ = nullptr;
     OutlineBrowserButton* saveDialogSaveButton_ = nullptr;
     OutlineBrowserButton* saveDialogCancelButton_ = nullptr;

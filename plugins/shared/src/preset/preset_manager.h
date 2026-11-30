@@ -142,6 +142,10 @@ private:
     std::filesystem::path userDirOverride_;
     std::filesystem::path factoryDirOverride_;
 
+    /// Writes the preset at @p target via a temporary file; on failure leaves @p target untouched and sets lastError_.
+    bool writePresetFile(const std::filesystem::path& target, const std::string& xml, bool useStateProvider,
+                         const char* failureMessage);
+
     // Scanning helpers
     void scanDirectory(const std::filesystem::path& dir, bool isFactory);
     PresetInfo parsePresetFile(const std::filesystem::path& path, bool isFactory) const;

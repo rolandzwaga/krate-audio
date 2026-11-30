@@ -38,6 +38,11 @@ namespace Layout {
 
 namespace {
 
+constexpr const char* kSaveDialogTitle = "Save Preset";
+constexpr VSTGUI::CColor kDialogTitleColor(255, 255, 255);
+constexpr VSTGUI::CColor kDialogBodyColor(200, 200, 200);
+constexpr VSTGUI::CColor kDialogErrorColor(255, 110, 110);  // T0: a failed save or overwrite
+
 /// FR-065: @p text wrapped to the description label's width in its own font, at most Layout::kDescriptionLines lines.
 std::string layoutDescription(const VSTGUI::CTextLabel& label, const std::string& text) {
     const VSTGUI::IFontPainter* painter = label.getFont() ? label.getFont()->getFontPainter() : nullptr;
@@ -637,13 +642,13 @@ void PresetBrowserView::createDialogViews() {
         saveDialogOverlay_->setVisible(false);
 
         auto titleRect = VSTGUI::CRect(kPadding, 8.0f, kDialogWidth - kPadding, 26.0f);
-        auto* titleLabel = new VSTGUI::CTextLabel(titleRect, "Save Preset");
-        titleLabel->setFontColor(VSTGUI::CColor(255, 255, 255));
-        titleLabel->setBackColor(VSTGUI::CColor(0, 0, 0, 0));
-        titleLabel->setFrameColor(VSTGUI::CColor(0, 0, 0, 0));
+        saveDialogTitleLabel_ = new VSTGUI::CTextLabel(titleRect, kSaveDialogTitle);
+        saveDialogTitleLabel_->setFontColor(kDialogTitleColor);
+        saveDialogTitleLabel_->setBackColor(VSTGUI::CColor(0, 0, 0, 0));
+        saveDialogTitleLabel_->setFrameColor(VSTGUI::CColor(0, 0, 0, 0));
         auto titleFont = VSTGUI::makeOwned<VSTGUI::CFontDesc>("Arial", 12, VSTGUI::kBoldFace);
-        titleLabel->setFont(titleFont);
-        saveDialogOverlay_->addView(titleLabel);
+        saveDialogTitleLabel_->setFont(titleFont);
+        saveDialogOverlay_->addView(saveDialogTitleLabel_);
 
         auto fieldRect = VSTGUI::CRect(kPadding, 32.0f, kDialogWidth - kPadding, 32.0f + kFieldHeight);
         saveDialogNameField_ = new VSTGUI::CTextEdit(fieldRect, this, kSaveDialogNameFieldTag, "New Preset");
@@ -748,7 +753,7 @@ void PresetBrowserView::createDialogViews() {
 
         auto labelRect = VSTGUI::CRect(kPadding, 32.0f, kDialogWidth - kPadding, 50.0f);
         overwriteDialogLabel_ = new VSTGUI::CTextLabel(labelRect, "");
-        overwriteDialogLabel_->setFontColor(VSTGUI::CColor(200, 200, 200));
+        overwriteDialogLabel_->setFontColor(kDialogBodyColor);
         overwriteDialogLabel_->setBackColor(VSTGUI::CColor(0, 0, 0, 0));
         overwriteDialogLabel_->setFrameColor(VSTGUI::CColor(0, 0, 0, 0));
         auto labelFont = VSTGUI::makeOwned<VSTGUI::CFontDesc>("Arial", 11);
@@ -778,6 +783,10 @@ void PresetBrowserView::showSaveDialog() {
     if (saveDialogOverlay_) {
         if (saveDialogNameField_) {
             saveDialogNameField_->setText("New Preset");
+        }
+        if (saveDialogTitleLabel_) {
+            saveDialogTitleLabel_->setText(kSaveDialogTitle);
+            saveDialogTitleLabel_->setFontColor(kDialogTitleColor);
         }
         saveDialogOverlay_->setVisible(true);
         saveDialogVisible_ = true;
@@ -828,7 +837,15 @@ void PresetBrowserView::onSaveDialogConfirm() {
         subcategory = tabLabels_[1];
     }
 
-    presetManager_->savePreset(name, subcategory, "");
+    if (!presetManager_->savePreset(name, subcategory, "")) {
+        // T0: stay open and say why, so the user never takes a failed save for a saved preset.
+        if (saveDialogTitleLabel_) {
+            saveDialogTitleLabel_->setText(("Save failed: " + presetManager_->getLastError()).c_str());
+            saveDialogTitleLabel_->setFontColor(kDialogErrorColor);
+        }
+        invalid();
+        return;
+    }
 
     hideSaveDialog();
     refreshPresetList();
@@ -887,6 +904,7 @@ void PresetBrowserView::showConfirmOverwrite() {
     if (overwriteDialogLabel_) {
         std::string labelText = "\"" + preset->name + "\"";
         overwriteDialogLabel_->setText(labelText.c_str());
+        overwriteDialogLabel_->setFontColor(kDialogBodyColor);
     }
 
     if (overwriteDialogOverlay_) {
@@ -911,9 +929,16 @@ void PresetBrowserView::onOverwriteDialogConfirm() {
 
     const PresetInfo* preset = dataSource_->getPresetAtRow(overwriteTargetIndex_);
     if (preset && !preset->isFactory) {
-        if (presetManager_->overwritePreset(*preset)) {
-            refreshPresetList();
+        if (!presetManager_->overwritePreset(*preset)) {
+            // T0: stay open and say why; the preset file still holds its old bytes.
+            if (overwriteDialogLabel_) {
+                overwriteDialogLabel_->setText(("Overwrite failed: " + presetManager_->getLastError()).c_str());
+                overwriteDialogLabel_->setFontColor(kDialogErrorColor);
+            }
+            invalid();
+            return;
         }
+        refreshPresetList();
     }
 
     hideOverwriteDialog();

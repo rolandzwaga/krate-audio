@@ -39,6 +39,7 @@ add_executable(shared_tests
     # that header, or the binary fails to link on duplicate symbols.
     test_allocation_detector.cpp
     test_preset_description.cpp   # FR-065 / SC-033 (Profundum Phase 13 T037)
+    test_preset_save_failure.cpp  # specs/state-path-audit T0 (F9)
 
     # Stubs for GetPluginFactory and moduleHandle (needed by vstgui_support on Linux)
     vstgui_test_stubs.cpp
