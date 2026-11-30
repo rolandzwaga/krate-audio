@@ -7,8 +7,8 @@
 // WHY: a PR was opened from a branch whose Windows build had compiler warnings nobody checked; CI's Windows leg
 // ran ~1 h and then failed on tools/check-build-warnings.js (2026-11-29). A local incremental build does not
 // print the warnings of files it compiled in an earlier run, so "it built" proves nothing. pre-pr-check.js
-// rebuilds every file the branch changed with the log captured (Windows, then Linux in WSL), checks both logs,
-// runs the commit-gate lints, the bundle validator, the affected tests and clang-tidy, and writes
+// builds incrementally (Windows, then Linux in WSL) and checks each tree's warning ledger, which keeps the warnings
+// of earlier builds; it also runs the commit-gate lints and the bundle validator, and writes
 // <git-dir>/krate-pre-pr.json. This hook reads that record: green and for HEAD, or the push is blocked.
 //
 // Not gated: dry runs (-n / --dry-run), deletions (--delete / -d / ":branch"). Override (the user only, never the
