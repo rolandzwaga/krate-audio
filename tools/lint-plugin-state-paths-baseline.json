@@ -1,24 +1,20 @@
 {
   "probe": [
-    "plugins/innexus",
     "plugins/profundum",
     "plugins/seraphis",
     "plugins/vorago"
   ],
   "state-request": [
-    "plugins/innexus",
     "plugins/profundum",
     "plugins/seraphis",
     "plugins/vorago"
   ],
   "processor-handler": [
-    "plugins/innexus",
     "plugins/profundum",
     "plugins/seraphis",
     "plugins/vorago"
   ],
   "no-icomponent-query": [
-    "plugins/innexus/src/controller/controller_presets.cpp",
     "plugins/profundum/src/controller/controller.cpp",
     "plugins/seraphis/src/controller/controller.cpp",
     "plugins/vorago/src/controller/controller.cpp"
@@ -27,7 +23,6 @@
   ],
   "load-single-path": [
     "plugins/gradus/src/controller/controller.cpp",
-    "plugins/innexus/src/controller/controller.cpp",
     "plugins/profundum/src/controller/controller.cpp",
     "plugins/seraphis/src/controller/controller.cpp",
     "plugins/vorago/src/controller/controller.cpp"
