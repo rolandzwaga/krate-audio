@@ -94,29 +94,29 @@
       }
     },
     "Innexus": {
-      "version": "1.0.9",
+      "version": "1.1.0",
       "download_url": "https://krateaudio.com/innexus/",
       "release_notes": "",
-      "tag": "innexus/v1.0.9",
-      "pub_date": "2026-11-29T15:04:15Z",
+      "tag": "innexus/v1.1.0",
+      "pub_date": "2026-11-30T16:35:54Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.0.9",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.1.0",
       "description": "Harmonic Analysis & Synthesis Engine",
-      "notes_markdown": "### Fixed\n\n- **Reopening the editor on Linux crashed the host, opened it black or drew it without text** *(shared editor)* — The GUI library closes its display connection when the last editor closes but left its drawing state for that connection behind; a later editor could inherit it, and the host aborted or the editor drew without its labels (seen in Carla and Ardour). That state is now cleared before the connection closes. The editor also stayed black after a reopen until its window was moved, because display events already received were not handled until new ones arrived; they are now handled while the editor is open.\n- **Clicking outside the expanded envelope editor did nothing, or reached the controls behind it** *(shared editor)* — A click on the dimmed backdrop around the expanded ADSR editor was meant to close it, but never did, and a click that missed the panel's own controls went through to the editor underneath. A backdrop click now closes the expanded editor, and no click passes through it. Its Close button matches the other action buttons.",
+      "notes_markdown": "### Added\n\n- **Editor zoom** — A **Zoom** menu in the header, after the title, sets the editor to 100, 125, 150, 175 or 200 %. Innexus remembers the size on this computer, so every new Innexus opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.0.9/Innexus-1.0.9-macOS.pkg",
-          "size": 7179199,
-          "sha256": "ef3137ed1d0f2965ab433053d93dbfc23fa0051ccaa9c5b2a742224912a40c64",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+G8rJi8NDNz32s4I7JbLvqLd9hH4/gwCObiyKUj6eOqUN5PbDJmGercC3a7euT5grSi8TrwW2Awmq4YroGsdQk=\ntrusted comment: krate:1:Innexus:1.0.9:darwin-universal:Innexus-1.0.9-macOS.pkg\n30cg9wo5aPMncKUvQLao6MXKvezkw2wAbRCIgloaFlRR/EBmLjNjUPhK2iaRDCZhFFX2kD/6X4rve6DjlvNlCw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.0/Innexus-1.1.0-macOS.pkg",
+          "size": 7237218,
+          "sha256": "48b624701aa185a4c806eab0c142fec63dbf02dae18e2f843834503d17e9dce6",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn4FuUURxPD6oHI+7oTe3x2VKAx4RhQEOvn7yw2coJB5Bk/fTn71o7dW1uAtyDR6QyuCFwaNZ4DfjJd09uYc9+Ao=\ntrusted comment: krate:1:Innexus:1.1.0:darwin-universal:Innexus-1.1.0-macOS.pkg\neX68xNTDdMo7vh8ExmSdTPL4JMKOrsI7M9RSUyervdRrCHXersMy59OTkTP0Bdvph7Cgw6Dz5JYhSNYvmwrhAA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.0.9/Innexus-1.0.9-Linux-x64.tar.gz",
-          "size": 1710520,
-          "sha256": "76fa40da0e06a8c26f3cf307a50768c31161fbc8b78c98f726c84ad0e061f263",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnyG6Wr7GJaZGR8NpTRtjUzTl6oCzYoo3m+7Dx696Ni2VWabjTZUN4Ky5I5UXFwc7Hz3CspUbYmMv97uWVmTE3gs=\ntrusted comment: krate:1:Innexus:1.0.9:linux-x86_64:Innexus-1.0.9-Linux-x64.tar.gz\noL45bKtuGv7O2AHEkCt53K48faJ6TmP/EM80RK3Nul6WDqyBkoEkMqxz+d9HIurxyr6GlOKByr4ZXI/HeRsrCg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.0/Innexus-1.1.0-Linux-x64.tar.gz",
+          "size": 1733798,
+          "sha256": "b243eebb884ac190ac0600f53c5162cf1e0746c873a84714c5fc7209d8d109c7",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0TSB3fUWRO39swhR06I9sVTPpQTJRJMT30Pt1MqEC9gwZPTgYkUJ1iudVPTVrRczcBJTLuPcxC6qfeSczFS3g4=\ntrusted comment: krate:1:Innexus:1.1.0:linux-x86_64:Innexus-1.1.0-Linux-x64.tar.gz\n6W6ARCS4/xpdtFRHVyBLMuUx3i7O6fqtTt3KB6EtiqUHQRt3XUBSa2tWg+ZEi9B+qhitUOA6oS6uPfVHsaRuBA==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -125,10 +125,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.0.9/Innexus-1.0.9-Windows-x64.exe",
-          "size": 3550730,
-          "sha256": "7165ba8f4774873144957643a28df00a429116b5145de8e8a5687afc4ad7dff4",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxCvQN5a/IFSMHGkW2Wl/3rzUv2fDBocs1R/c1tlBDhJsX5xG9/wc1MJ7bzvNUPBa+nFzyAQliabu7V58/u98QU=\ntrusted comment: krate:1:Innexus:1.0.9:windows-x86_64:Innexus-1.0.9-Windows-x64.exe\ncTUzAyTsOTAkE71woycck4cdrODX6vuFdmtMGDMkrsCVLBzsdwzhG9uix3R76y0X5LN3dT37Bx0m0nznmRWKCg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.0/Innexus-1.1.0-Windows-x64.exe",
+          "size": 3776759,
+          "sha256": "964c511eb1309139909f708327f278b921a57f39e5479564e8c9c159583df8ae",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9kS04wN+fMhidEpRbKuvWG6xGqtBe8HzZ8atRgMKJxs/PQ+JOBApivghrAqfVt9EKVN0eo3hXcHS/e2MFBYIQY=\ntrusted comment: krate:1:Innexus:1.1.0:windows-x86_64:Innexus-1.1.0-Windows-x64.exe\n1OJec+UcpbE60vpePg4FaysHumwotJsRJMkUkg0zU84YxmbCnyOMgjaT45GC9jiy+7ppgUKdMgl5LinJVan5Dg==\n",
           "format": "inno-exe"
         }
       },
