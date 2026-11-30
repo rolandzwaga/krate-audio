@@ -4,6 +4,7 @@
 
 #include "processor.h"
 #include "plugin_ids.h"
+#include "parameters/component_state_writer.h"
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/core/scoped_denormal_mode.h>
 
@@ -362,34 +363,20 @@ Steinberg::tresult PLUGIN_API Processor::setBusArrangements(
 Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state) {
     // Save processor state for project save
     // Constitution Principle I: This state will be sent to Controller
-
-    Steinberg::IBStreamer streamer(state, kLittleEndian);
-
-    // Save global parameters
-    float gain = gain_.load(std::memory_order_relaxed);
-    streamer.writeFloat(gain);
-
-    // Note: bypass removed - DAWs provide their own bypass functionality
-
-    Steinberg::int32 mode = mode_.load(std::memory_order_relaxed);
-    streamer.writeInt32(mode);
-
-    // Save mode-specific parameter packs
-    saveGranularParams(granularParams_, streamer);
-    saveSpectralParams(spectralParams_, streamer);
-    saveFreezeParams(freezeParams_, streamer);
-    saveReverseParams(reverseParams_, streamer);
-    saveShimmerParams(shimmerParams_, streamer);
-    saveTapeParams(tapeParams_, streamer);
-    saveBBDParams(bbdParams_, streamer);
-    saveDigitalParams(digitalParams_, streamer);
-    savePingPongParams(pingPongParams_, streamer);
-    saveMultiTapParams(multiTapParams_, streamer);
-    saveTapeSyncParams(tapeParams_, streamer);  // after every mode: see tape_params.h
-    saveMultiTapLengthParams(multiTapParams_, streamer);  // see multitap_params.h
-    saveFreezeCaptureParams(freezeParams_, streamer);  // the last fields: see freeze_params.h
-
-    return Steinberg::kResultTrue;
+    // The one writer of the Iterum state layout (parameters/component_state_writer.h)
+    return writeComponentState({.gain = gain_.load(std::memory_order_relaxed),
+                                .mode = mode_.load(std::memory_order_relaxed),
+                                .granular = granularParams_,
+                                .spectral = spectralParams_,
+                                .freeze = freezeParams_,
+                                .reverse = reverseParams_,
+                                .shimmer = shimmerParams_,
+                                .tape = tapeParams_,
+                                .bbd = bbdParams_,
+                                .digital = digitalParams_,
+                                .pingPong = pingPongParams_,
+                                .multiTap = multiTapParams_},
+                               state);
 }
 
 Steinberg::tresult PLUGIN_API Processor::setState(Steinberg::IBStream* state) {
