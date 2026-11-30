@@ -1,9 +1,7 @@
 {
   "probe": [
-    "plugins/disrumpo",
     "plugins/gradus",
     "plugins/innexus",
-    "plugins/iterum",
     "plugins/membrum",
     "plugins/profundum",
     "plugins/ruinae",
@@ -11,10 +9,8 @@
     "plugins/vorago"
   ],
   "state-request": [
-    "plugins/disrumpo",
     "plugins/gradus",
     "plugins/innexus",
-    "plugins/iterum",
     "plugins/membrum",
     "plugins/profundum",
     "plugins/ruinae",
@@ -22,10 +18,8 @@
     "plugins/vorago"
   ],
   "processor-handler": [
-    "plugins/disrumpo",
     "plugins/gradus",
     "plugins/innexus",
-    "plugins/iterum",
     "plugins/membrum",
     "plugins/profundum",
     "plugins/ruinae",
@@ -35,21 +29,17 @@
   "no-icomponent-query": [
     "plugins/gradus/src/controller/controller_presets.cpp",
     "plugins/innexus/src/controller/controller_presets.cpp",
-    "plugins/iterum/src/controller/controller.cpp",
     "plugins/profundum/src/controller/controller.cpp",
     "plugins/ruinae/src/controller/controller_presets.cpp",
     "plugins/seraphis/src/controller/controller.cpp",
     "plugins/vorago/src/controller/controller.cpp"
   ],
   "controller-state-writer": [
-    "plugins/disrumpo/src/controller/controller.cpp",
     "plugins/membrum/src/controller/controller_state.cpp"
   ],
   "load-single-path": [
-    "plugins/disrumpo/src/controller/controller.cpp",
     "plugins/gradus/src/controller/controller.cpp",
     "plugins/innexus/src/controller/controller.cpp",
-    "plugins/iterum/src/controller/controller.cpp",
     "plugins/membrum/src/controller/controller.cpp",
     "plugins/profundum/src/controller/controller.cpp",
     "plugins/ruinae/src/controller/controller.cpp",
