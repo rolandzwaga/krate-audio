@@ -22,6 +22,7 @@
 #include "innexus_voice.h"
 #include "controller/display_data.h"
 #include "dsp/sample_analysis.h"
+#include "processor/component_state.h"
 #include "dsp/sample_analyzer.h"
 #include "dsp/live_analysis_pipeline.h"
 #include "dsp/evolution_engine.h"
@@ -774,7 +775,8 @@ private:
     uint64_t instanceId_ = 0;
     SharedDisplay sharedDisplay_;
 
-    static constexpr Steinberg::int32 kInstanceIdMarker = 0x4B524154; // "KRAT"
+    /// @brief Live state -> the snapshot getState writes, in the stream's units (component_state.h)
+    void captureState(ComponentState& s) const;
 
     // =========================================================================
     // Processing State
