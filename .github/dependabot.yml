@@ -24,9 +24,11 @@ updates:
         patterns: ["*"]
 
   # Krate Manager Rust workspace plus the updater-refusals fixture, which declares the same crates and builds
-  # with --locked in manager-ci. group-by: dependency-name gives one PR per crate covering both directories, so
-  # the two manifests and lockfiles move together. tests/fixtures/clippy-guard depends on the workspace by path
-  # only: when a PR raises a workspace requirement, its Cargo.lock needs `cargo update -w` by hand before CI goes green.
+  # with --locked in manager-ci against its own lockfile. One PR a week per directory, each bumping every crate
+  # (group-by: dependency-name gave one PR per crate across both directories: four PRs in one week, 2026-11-30).
+  # Nothing compares the two lockfiles, so merging one PR before the other is safe.
+  # tests/fixtures/clippy-guard depends on the workspace by path only: when a PR raises a workspace requirement,
+  # its Cargo.lock needs `cargo update -w` by hand before CI goes green.
   # tauri-plugin-updater is pinned exactly (=2.14.1, specs/krate-manager-phase11 PD-2): its bump needs the error map
   # (map-errors) reviewed against the new variant list.
   - package-ecosystem: "cargo"
@@ -44,7 +46,6 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
-        group-by: "dependency-name"
 
   # Krate Manager front end and the feed-contract tooling. Minor and patch bumps are batched per directory;
   # majors get their own PRs.
