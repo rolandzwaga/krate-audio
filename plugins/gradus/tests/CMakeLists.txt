@@ -31,6 +31,8 @@ add_executable(gradus_tests
 
     # One preset-load path: browser load runs setState; speed-curve depth (T1.40)
     unit/vst/preset_browser_load_test.cpp
+    # The SpeedCurveTable message, byte for byte (state-path audit T4, ruling B)
+    unit/vst/speed_curve_message_test.cpp
 
     # Sequencer Note lane (lane 10) tests (spec 142, Phase 3)
     unit/processor/arpeggiator_core_sequencer_test.cpp
