@@ -1701,9 +1701,18 @@ TEST_CASE("Vorago_FactoryPresets_InfoMatchesSavePreset", "[vorago][preset]") {
                                             ? std::string(firstDef->description)
                                             : std::string("A probe of the Info bytes");
 
-        Krate::Plugins::PresetManager manager(
-            ::Vorago::makeVoragoPresetConfig(),
-            static_cast<Steinberg::Vst::IComponent*>(&host.processor()), nullptr, userDir.path());
+        // The component state is the processor's own getState (state-path-audit T7.4: the manager no longer takes
+        // an IComponent; a provider hands it the bytes).
+        Krate::Plugins::PresetManager manager(::Vorago::makeVoragoPresetConfig(), userDir.path());
+        manager.setStateProvider([&host]() -> Steinberg::IBStream* {
+            auto* stream = new Steinberg::MemoryStream();
+            if (host.processor().getState(stream) != Steinberg::kResultOk) {
+                stream->release();
+                return nullptr;
+            }
+            stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+            return stream;
+        });
 
         REQUIRE(manager.savePreset(name, category, description));
         const VoragoTest::PresetFile saved =
@@ -1747,7 +1756,7 @@ TEST_CASE("Vorago_FactoryPresets_BrowserScan", "[vorago][preset]") {
     INFO("temporary user preset directory: " << userDir.path().string());
     REQUIRE(!userDir.path().empty());
 
-    Krate::Plugins::PresetManager manager(::Vorago::makeVoragoPresetConfig(), nullptr, nullptr,
+    Krate::Plugins::PresetManager manager(::Vorago::makeVoragoPresetConfig(),
                                           userDir.path(), factoryPresetRoot());
     const Krate::Plugins::PresetManager::PresetList scanned = manager.scanPresets();
 

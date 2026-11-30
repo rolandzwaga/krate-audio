@@ -40,6 +40,8 @@ add_library(KratePluginsShared STATIC
     src/preset/preset_info.h
     src/preset/preset_manager.h
     src/preset/preset_manager.cpp
+    src/preset/preset_state_transport.h
+    src/preset/preset_state_transport.cpp
 
     # Update Checker
     src/update/update_checker_config.h

@@ -39,6 +39,8 @@ namespace Layout {
 namespace {
 
 constexpr const char* kSaveDialogTitle = "Save Preset";
+constexpr const char* kSavingText = "Saving...";  // T1: waiting for the processor's state reply
+constexpr uint32_t kPendingSavePollMs = 100;       // how often a waiting save checks its timeout
 constexpr VSTGUI::CColor kDialogTitleColor(255, 255, 255);
 constexpr VSTGUI::CColor kDialogBodyColor(200, 200, 200);
 constexpr VSTGUI::CColor kDialogErrorColor(255, 110, 110);  // T0: a failed save or overwrite
@@ -72,6 +74,7 @@ PresetBrowserView::PresetBrowserView(const VSTGUI::CRect& size,
 }
 
 PresetBrowserView::~PresetBrowserView() {
+    cancelWaitingSave();
     stopSearchPolling();
     unregisterKeyboardHook();
     delete dataSource_;
@@ -117,6 +120,7 @@ void PresetBrowserView::openWithSaveDialog(const std::string& currentSubcategory
 }
 
 void PresetBrowserView::close() {
+    cancelWaitingSave();
     stopSearchPolling();
 
     if (searchDebouncer_.hasPendingFilter()) {
@@ -800,6 +804,7 @@ void PresetBrowserView::showSaveDialog() {
 }
 
 void PresetBrowserView::hideSaveDialog() {
+    cancelWaitingSave();
     if (saveDialogOverlay_) {
         saveDialogOverlay_->setVisible(false);
         saveDialogVisible_ = false;
@@ -837,18 +842,87 @@ void PresetBrowserView::onSaveDialogConfirm() {
         subcategory = tabLabels_[1];
     }
 
-    if (!presetManager_->savePreset(name, subcategory, "")) {
-        // T0: stay open and say why, so the user never takes a failed save for a saved preset.
-        if (saveDialogTitleLabel_) {
-            saveDialogTitleLabel_->setText(("Save failed: " + presetManager_->getLastError()).c_str());
-            saveDialogTitleLabel_->setFontColor(kDialogErrorColor);
+    const bool saved =
+        presetManager_->savePreset(name, subcategory, "", [this](bool ok) { onLateSaveFinished(ok); });
+    handleSaveOutcome(saved, SaveDialogKind::Save);
+}
+
+// The outcome of a save or overwrite the user just confirmed: written (close the dialog), waiting for the processor's
+// reply (T1: "Saving..." until onLateSaveFinished), or failed (T0: stay open and say why, so the user never takes a
+// failed save for a saved preset).
+void PresetBrowserView::handleSaveOutcome(bool saved, SaveDialogKind dialog) {
+    if (saved) {
+        if (dialog == SaveDialogKind::Save) {
+            hideSaveDialog();
+        } else {
+            hideOverwriteDialog();
         }
-        invalid();
+        refreshPresetList();
         return;
     }
+    if (presetManager_->hasPendingSave()) {
+        waitForSaveReply(dialog);
+        return;
+    }
+    showSaveError(dialog);
+}
 
-    hideSaveDialog();
-    refreshPresetList();
+void PresetBrowserView::waitForSaveReply(SaveDialogKind dialog) {
+    waitingDialog_ = dialog;
+    auto* label = (dialog == SaveDialogKind::Save) ? saveDialogTitleLabel_ : overwriteDialogLabel_;
+    if (label) {
+        label->setText(kSavingText);
+        label->setFontColor(kDialogBodyColor);
+    }
+    if (!pendingSaveTimer_) {
+        // Only the timeout needs it: the reply itself finishes the save through onLateSaveFinished.
+        pendingSaveTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
+            [this](VSTGUI::CVSTGUITimer* /*timer*/) {
+                if (presetManager_) {
+                    presetManager_->pollPendingSave();
+                }
+            },
+            kPendingSavePollMs, true);
+    }
+    invalid();
+}
+
+void PresetBrowserView::onLateSaveFinished(bool saved) {
+    const SaveDialogKind dialog = waitingDialog_;
+    stopWaitingForSave();
+    if (dialog != SaveDialogKind::None) {
+        handleSaveOutcome(saved, dialog);
+    }
+}
+
+void PresetBrowserView::cancelWaitingSave() {
+    if (waitingDialog_ == SaveDialogKind::None) {
+        return;
+    }
+    if (presetManager_) {
+        presetManager_->cancelPendingSave();  // a reply after Cancel writes nothing
+    }
+    stopWaitingForSave();
+}
+
+void PresetBrowserView::stopWaitingForSave() {
+    waitingDialog_ = SaveDialogKind::None;
+    if (pendingSaveTimer_) {
+        pendingSaveTimer_->stop();
+        pendingSaveTimer_ = nullptr;
+    }
+}
+
+void PresetBrowserView::showSaveError(SaveDialogKind dialog) {
+    if (dialog == SaveDialogKind::Save && saveDialogTitleLabel_) {
+        saveDialogTitleLabel_->setText(("Save failed: " + presetManager_->getLastError()).c_str());
+        saveDialogTitleLabel_->setFontColor(kDialogErrorColor);
+    } else if (dialog == SaveDialogKind::Overwrite && overwriteDialogLabel_) {
+        // The preset file still holds its old bytes.
+        overwriteDialogLabel_->setText(("Overwrite failed: " + presetManager_->getLastError()).c_str());
+        overwriteDialogLabel_->setFontColor(kDialogErrorColor);
+    }
+    invalid();
 }
 
 void PresetBrowserView::showConfirmDelete() {
@@ -914,6 +988,7 @@ void PresetBrowserView::showConfirmOverwrite() {
 }
 
 void PresetBrowserView::hideOverwriteDialog() {
+    cancelWaitingSave();
     if (overwriteDialogOverlay_) {
         overwriteDialogOverlay_->setVisible(false);
         overwriteTargetIndex_ = -1;
@@ -929,16 +1004,9 @@ void PresetBrowserView::onOverwriteDialogConfirm() {
 
     const PresetInfo* preset = dataSource_->getPresetAtRow(overwriteTargetIndex_);
     if (preset && !preset->isFactory) {
-        if (!presetManager_->overwritePreset(*preset)) {
-            // T0: stay open and say why; the preset file still holds its old bytes.
-            if (overwriteDialogLabel_) {
-                overwriteDialogLabel_->setText(("Overwrite failed: " + presetManager_->getLastError()).c_str());
-                overwriteDialogLabel_->setFontColor(kDialogErrorColor);
-            }
-            invalid();
-            return;
-        }
-        refreshPresetList();
+        const bool saved = presetManager_->overwritePreset(*preset, [this](bool ok) { onLateSaveFinished(ok); });
+        handleSaveOutcome(saved, SaveDialogKind::Overwrite);
+        return;
     }
 
     hideOverwriteDialog();

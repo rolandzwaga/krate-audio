@@ -74,7 +74,7 @@ private:
 
 /// A manager over the test directories whose state provider returns a small component stream.
 Krate::Plugins::PresetManager makeDescManager(const DescTestDirs& dirs) {
-    Krate::Plugins::PresetManager manager(descTestConfig(), nullptr, nullptr, dirs.user(), dirs.factory());
+    Krate::Plugins::PresetManager manager(descTestConfig(), dirs.user(), dirs.factory());
     manager.setStateProvider([]() -> Steinberg::IBStream* {
         auto* stream = new Steinberg::MemoryStream();
         char payload[8] = {'d', 'e', 's', 'c', 't', 'e', 's', 't'};

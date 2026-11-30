@@ -126,7 +126,7 @@ void press(VSTGUI::IControlListener& listener, int32_t tag) {
 
 TEST_CASE("Krate_PresetSaveFailureLeavesNoFile", "[preset][shared][state-paths]") {
     const SaveFailDirs dirs;
-    Krate::Plugins::PresetManager manager(saveFailConfig(), nullptr, nullptr, dirs.user(), dirs.factory());
+    Krate::Plugins::PresetManager manager(saveFailConfig(), dirs.user(), dirs.factory());
     bool failing = true;
     installProvider(manager, failing, "first-state");
 
@@ -153,7 +153,7 @@ TEST_CASE("Krate_PresetSaveFailureLeavesNoFile", "[preset][shared][state-paths]"
 
 TEST_CASE("Krate_PresetOverwriteFailureKeepsOldBytes", "[preset][shared][state-paths]") {
     const SaveFailDirs dirs;
-    Krate::Plugins::PresetManager manager(saveFailConfig(), nullptr, nullptr, dirs.user(), dirs.factory());
+    Krate::Plugins::PresetManager manager(saveFailConfig(), dirs.user(), dirs.factory());
     bool failing = false;
     installProvider(manager, failing, "first-state");
     REQUIRE(manager.savePreset("Mine", "Alpha"));
@@ -173,14 +173,14 @@ TEST_CASE("Krate_PresetOverwriteFailureKeepsOldBytes", "[preset][shared][state-p
 
 TEST_CASE("Krate_PresetOverwriteSucceedsWithNewBytes", "[preset][shared][state-paths]") {
     const SaveFailDirs dirs;
-    Krate::Plugins::PresetManager manager(saveFailConfig(), nullptr, nullptr, dirs.user(), dirs.factory());
+    Krate::Plugins::PresetManager manager(saveFailConfig(), dirs.user(), dirs.factory());
     bool failing = false;
     installProvider(manager, failing, "first-state");
     REQUIRE(manager.savePreset("Mine", "Alpha"));
     const fs::path path = dirs.user() / "Alpha" / "Mine.vstpreset";
     const std::vector<char> before = readAll(path);
 
-    Krate::Plugins::PresetManager second(saveFailConfig(), nullptr, nullptr, dirs.user(), dirs.factory());
+    Krate::Plugins::PresetManager second(saveFailConfig(), dirs.user(), dirs.factory());
     installProvider(second, failing, "second-state-longer");
     const auto list = second.scanPresets();
     REQUIRE(list.size() == 1U);
@@ -195,7 +195,7 @@ TEST_CASE("Krate_PresetOverwriteSucceedsWithNewBytes", "[preset][shared][state-p
 TEST_CASE("Krate_PresetBrowserShowsSaveError", "[preset][shared][state-paths][ui]") {
     Krate::TestSupport::ensureVstguiInitialized();
     const SaveFailDirs dirs;
-    Krate::Plugins::PresetManager manager(saveFailConfig(), nullptr, nullptr, dirs.user(), dirs.factory());
+    Krate::Plugins::PresetManager manager(saveFailConfig(), dirs.user(), dirs.factory());
     bool failing = true;
     installProvider(manager, failing, "first-state");
 
@@ -222,7 +222,7 @@ TEST_CASE("Krate_PresetBrowserShowsSaveError", "[preset][shared][state-paths][ui
 TEST_CASE("Krate_PresetBrowserShowsOverwriteError", "[preset][shared][state-paths][ui]") {
     Krate::TestSupport::ensureVstguiInitialized();
     const SaveFailDirs dirs;
-    Krate::Plugins::PresetManager manager(saveFailConfig(), nullptr, nullptr, dirs.user(), dirs.factory());
+    Krate::Plugins::PresetManager manager(saveFailConfig(), dirs.user(), dirs.factory());
     bool failing = false;
     installProvider(manager, failing, "first-state");
     REQUIRE(manager.savePreset("Mine", "Alpha"));
@@ -249,7 +249,7 @@ TEST_CASE("Krate_PresetBrowserShowsOverwriteError", "[preset][shared][state-path
 TEST_CASE("Krate_SavePresetDialogShowsSaveError", "[preset][shared][state-paths][ui]") {
     Krate::TestSupport::ensureVstguiInitialized();
     const SaveFailDirs dirs;
-    Krate::Plugins::PresetManager manager(saveFailConfig(), nullptr, nullptr, dirs.user(), dirs.factory());
+    Krate::Plugins::PresetManager manager(saveFailConfig(), dirs.user(), dirs.factory());
     bool failing = true;
     installProvider(manager, failing, "first-state");
 

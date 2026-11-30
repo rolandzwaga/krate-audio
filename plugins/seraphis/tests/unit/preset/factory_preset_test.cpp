@@ -1103,7 +1103,7 @@ TEST_CASE("Seraphis_FactoryPresets_BrowserScanFilesEveryPreset", "[seraphis][pre
     // controller pointers are null on purpose: nothing below loads, saves or
     // deletes a preset, and a real IComponent would drag the whole VST3 host
     // surface into a case whose subject is the SCAN.
-    Krate::Plugins::PresetManager manager(Seraphis::makeSeraphisPresetConfig(), nullptr, nullptr,
+    Krate::Plugins::PresetManager manager(Seraphis::makeSeraphisPresetConfig(),
                                           userDir.path(), SeraphisTest::factoryPresetRoot());
 
     const Krate::Plugins::PresetManager::PresetList scanned = manager.scanPresets();

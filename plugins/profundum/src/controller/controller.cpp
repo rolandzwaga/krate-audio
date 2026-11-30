@@ -126,7 +126,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
 void Controller::createPresetManager(std::filesystem::path userDirOverride,
                                      std::filesystem::path factoryDirOverride) {
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeProfundumPresetConfig(), nullptr, this, std::move(userDirOverride), std::move(factoryDirOverride));
+        makeProfundumPresetConfig(), std::move(userDirOverride), std::move(factoryDirOverride));
     // Phase 13 FR-031 (plan 4.6, Vorago controller.cpp:113-118): save the processor's own getState bytes; load the
     // whole stream through the processor first (loadPresetStream).
     presetManager_->setStateProvider([this]() -> IBStream* { return createComponentStateStream(); });

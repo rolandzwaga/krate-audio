@@ -716,7 +716,7 @@ TEST_CASE("Profundum_FactoryPresetScan", "[profundum][browser]") {
     const std::filesystem::path factory = pbPresetsRoot();
     const PbTempDir user(std::filesystem::temp_directory_path() / ("profundum-scan-user-" + std::to_string(pbPid())));
     const Krate::Plugins::PresetManagerConfig config = ::Profundum::makeProfundumPresetConfig();
-    Krate::Plugins::PresetManager manager(config, nullptr, nullptr, user.path, factory);
+    Krate::Plugins::PresetManager manager(config, user.path, factory);
     CHECK(manager.getFactoryPresetDirectory() == factory);
 
     const Krate::Plugins::PresetManager::PresetList list = manager.scanPresets();
@@ -751,7 +751,7 @@ TEST_CASE("Profundum_InstalledPresetTree", "[profundum][browser][.install]") {
     const std::string programData = pbReadEnv("PROGRAMDATA");
     REQUIRE_FALSE(programData.empty());
     const Krate::Plugins::PresetManagerConfig config = ::Profundum::makeProfundumPresetConfig();
-    Krate::Plugins::PresetManager manager(config, nullptr, nullptr);
+    Krate::Plugins::PresetManager manager(config);
     const std::filesystem::path want = std::filesystem::path(programData) / "Krate Audio" / "Profundum";
     CHECK(manager.getFactoryPresetDirectory() == want);
 

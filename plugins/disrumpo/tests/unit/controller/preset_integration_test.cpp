@@ -67,7 +67,6 @@ public:
     Krate::Plugins::PresetManager createManager() {
         return Krate::Plugins::PresetManager(
             Disrumpo::makeDisrumpoPresetConfig(),
-            nullptr, nullptr,
             userDir_, factoryDir_);
     }
 
@@ -133,7 +132,7 @@ TEST_CASE("Disrumpo PresetManager configuration", "[disrumpo][preset][config]") 
 
 TEST_CASE("Disrumpo PresetManager uses platform dirs when no override", "[disrumpo][preset][config]") {
     Krate::Plugins::PresetManager manager(
-        Disrumpo::makeDisrumpoPresetConfig(), nullptr, nullptr);
+        Disrumpo::makeDisrumpoPresetConfig());
 
     SECTION("getUserPresetDirectory returns valid platform path") {
         auto path = manager.getUserPresetDirectory();

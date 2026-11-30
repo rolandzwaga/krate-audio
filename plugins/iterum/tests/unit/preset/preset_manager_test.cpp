@@ -77,7 +77,7 @@ public:
 
     // Create an isolated PresetManager for testing
     Krate::Plugins::PresetManager createManager() {
-        return Krate::Plugins::PresetManager(makeTestConfig(), nullptr, nullptr, userDir_, factoryDir_);
+        return Krate::Plugins::PresetManager(makeTestConfig(), userDir_, factoryDir_);
     }
 
 private:
@@ -298,7 +298,7 @@ TEST_CASE("PresetManager directory access", "[preset][manager][directory]") {
 
 TEST_CASE("PresetManager uses platform directories when no override", "[preset][manager][directory]") {
     // Create manager without overrides - should use platform defaults
-    Krate::Plugins::PresetManager manager(makeTestConfig(), nullptr, nullptr);
+    Krate::Plugins::PresetManager manager(makeTestConfig());
 
     SECTION("getUserPresetDirectory returns valid platform path") {
         auto path = manager.getUserPresetDirectory();
