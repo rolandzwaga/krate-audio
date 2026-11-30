@@ -60,7 +60,7 @@
           "publisher": {
             "@id": "https://krateaudio.com/#organization"
           },
-          "dateModified": "2026-11-20T15:01:23+01:00"
+          "dateModified": "2026-11-30T14:12:48+01:00"
         },
         {
           "@type": "BreadcrumbList",
@@ -463,7 +463,8 @@ Output ──────────── master gain → true-peak limiter (a
         <img src="images/hero.png" alt="The Seraphis editor" width="1000" height="700" loading="lazy" decoding="async">
         <figcaption aria-hidden="true">The Seraphis editor</figcaption>
         </figure>
-        <p>The editor is a fixed 1000 × 700 window built
+        <p>The editor is a fixed 1000 × 700 window, shown at 100 to 200
+        % (the <strong>Zoom</strong> menu in the header), built
         <em>organism-first</em>: the entire window is a live view of the
         sound, and the controls orbit it.</p>
         <ul>
@@ -478,9 +479,9 @@ Output ──────────── master gain → true-peak limiter (a
         anchored in the corners and bottom-centre: Dream (top-left),
         Bloom (top-right), Gravity (bottom-left), Dissolve
         (bottom-right), Entropy (bottom-centre).</li>
-        <li><strong>The header bar</strong> — master gain, polyphony,
-        soft-limit toggle, seed selector, three freeze switches
-        (Atmosphere, Aether, Spectral), and the preset browser
+        <li><strong>The header bar</strong> — editor zoom, master gain,
+        polyphony, soft-limit toggle, seed selector, three freeze
+        switches (Atmosphere, Aether, Spectral), and the preset browser
         button.</li>
         <li><strong>The drawer</strong> — a pull-up panel along the
         bottom edge holding every deep parameter across seven tabs:
@@ -522,7 +523,9 @@ Output ──────────── master gain → true-peak limiter (a
         <ul>
         <li><strong>Drag a partial</strong> vertically to change its
         frequency ratio, horizontally to change its stereo position;
-        drag its size to reshape amplitude.</li>
+        hold <strong>Alt</strong> while dragging vertically to change
+        its amplitude instead. A partial moves only between its two
+        neighbours, so the partials keep their order.</li>
         <li><strong>Click a partial</strong> to mask or unmask it. A
         masked partial keeps drawing as a hollow ring so it remains a
         click target.</li>
@@ -781,6 +784,17 @@ Output ──────────── master gain → true-peak limiter (a
         </tr>
         </thead>
         <tbody>
+        <tr>
+        <td><strong>Zoom</strong></td>
+        <td>100 – 200 %</td>
+        <td>100 %</td>
+        <td>Editor size: 100, 125, 150, 175 or 200 %. Seraphis remembers
+        it on this computer, so the next Seraphis you open uses the same
+        size; it is not saved with the project or presets. At 200 % the
+        editor is 2000 × 1400 pixels, larger than a 1080p screen; the
+        Zoom menu stays at the top left, so you can always switch
+        back</td>
+        </tr>
         <tr>
         <td><strong>Gain</strong></td>
         <td>0 – 200 % (−80 dB … +6 dB)</td>
