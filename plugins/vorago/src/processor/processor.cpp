@@ -17,9 +17,8 @@
 #include "processor/tail_estimate.h"
 
 #include "base/source/fstreamer.h"
-#include "pluginterfaces/vst/ivstattributes.h"
 #include "pluginterfaces/vst/ivstmessage.h"
-#include "public.sdk/source/common/memorystream.h"
+#include "preset/preset_state_transport.h"
 // Phase 13 FR-021: DataExchangeHandler's definition (forward-declared in processor.h).
 #include "public.sdk/source/vst/utility/dataexchange.h"
 #include "pluginterfaces/vst/ivstevents.h"
@@ -39,7 +38,6 @@
 #include <memory>
 #include <optional>
 #include <utility>
-#include <vector>
 
 namespace Vorago {
 
@@ -306,26 +304,18 @@ tresult PLUGIN_API Processor::disconnect(IConnectionPoint* other) {
     return AudioEffect::disconnect(other);
 }
 
-// R-205 (fix plan T1.39): a preset-browser load. The controller hands over the
-// whole component stream and setState loads it, so a browser load is a host load:
-// the same parse and migration, the sustain / pressure reset, the latch release
-// and the re-push. Message thread, like setState.
+// R-205 (fix plan T1.39), state-path-audit: the shared preset state messages. A
+// preset-browser load hands over the whole component stream and setState loads
+// it, so a browser load is a host load: the same parse and migration, the
+// sustain / pressure reset, the latch release and the re-push. A preset save asks
+// for getState's bytes. Message thread, like setState.
 tresult PLUGIN_API Processor::notify(IMessage* message) {
     if (message == nullptr) {
         return kInvalidArgument;
     }
-    if (std::strcmp(message->getMessageID(), kMsgLoadPresetState) == 0) {
-        IAttributeList* attrs = message->getAttributes();
-        const void* data = nullptr;
-        uint32 size = 0;
-        if (attrs == nullptr || attrs->getBinary(kMsgAttrPresetBytes, data, size) != kResultOk ||
-            data == nullptr || size == 0) {
-            return kResultFalse;
-        }
-        const auto* first = static_cast<const char*>(data);
-        std::vector<char> bytes(first, first + size);
-        MemoryStream stream(bytes.data(), static_cast<TSize>(bytes.size()));
-        return setState(&stream);
+    tresult result = kResultFalse;
+    if (Krate::Plugins::handlePresetStateMessage(*this, message, result)) {
+        return result;
     }
     return AudioEffect::notify(message);
 }

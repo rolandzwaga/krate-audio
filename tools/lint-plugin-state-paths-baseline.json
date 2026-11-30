@@ -1,26 +1,21 @@
 {
   "probe": [
-    "plugins/profundum",
-    "plugins/vorago"
+    "plugins/profundum"
   ],
   "state-request": [
-    "plugins/profundum",
-    "plugins/vorago"
+    "plugins/profundum"
   ],
   "processor-handler": [
-    "plugins/profundum",
-    "plugins/vorago"
+    "plugins/profundum"
   ],
   "no-icomponent-query": [
-    "plugins/profundum/src/controller/controller.cpp",
-    "plugins/vorago/src/controller/controller.cpp"
+    "plugins/profundum/src/controller/controller.cpp"
   ],
   "controller-state-writer": [
   ],
   "load-single-path": [
     "plugins/gradus/src/controller/controller.cpp",
-    "plugins/profundum/src/controller/controller.cpp",
-    "plugins/vorago/src/controller/controller.cpp"
+    "plugins/profundum/src/controller/controller.cpp"
   ],
   "generator": [
     "tools/disrumpo_preset_generator.cpp",

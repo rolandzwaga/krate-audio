@@ -21,8 +21,8 @@
 //     routes the session-tag controls (page strip, preset button) and captures
 //     the Gravity macro views (FR-043).
 //   - The PresetBrowserView overlay is built in didOpen and dropped in willClose;
-//     the preset providers save via IComponent::getState and load through the
-//     processor's setState plus host edits (FR-070 - FR-073, R-205).
+//     a preset save asks the processor for its getState bytes and a load runs
+//     the processor's setState (FR-070 - FR-072, R-205, state-path-audit).
 //   - IDependent observer of kResonanceAnchorModeId: the Gravity macro's label
 //     and tooltip show "inert" outside Hybrid (FR-080, FR-081). Display only.
 // ==============================================================================
@@ -121,15 +121,12 @@ public:
     void registerGravityViews(Krate::Plugins::ArcKnob* knob, VSTGUI::CTextLabel* label) noexcept;
     void refreshGravityDisplay() noexcept;  // FR-080
 
-    // Preset providers (FR-072, FR-073) - public for SC-023
-    /// The processor's own getState bytes via the host's IComponent; the caller
-    /// owns the result (null when the host exposes no IComponent).
-    [[nodiscard]] Steinberg::IBStream* createComponentStateStream();
-    /// The preset-browser load (R-205): sends the stream to the processor
-    /// (kMsgLoadPresetState, its setState runs on it), and mirrors it here as
-    /// setComponentState with one begin/perform/end edit per restored value.
+    // Preset load provider (FR-072, R-205, state-path-audit T5) - public for SC-023
+    /// The preset-browser load: the shared single path. The stream goes to the
+    /// processor (its setState runs on it) and is mirrored here through
+    /// setComponentState; the host hears restartComponent + setDirty, no edits.
     /// A rejected stream (no version word, a future version) reaches neither side.
-    bool loadComponentStateWithEdits(Steinberg::IBStream* state);
+    bool loadPresetState(Steinberg::IBStream* state);
 
     // Test seams
     [[nodiscard]] Krate::Plugins::PresetManager* presetManagerForTest() const noexcept {
