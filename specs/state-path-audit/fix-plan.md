@@ -223,6 +223,25 @@ Model: Membrum (`KitSnapshot`, `state/state_codec.{h,cpp}`, `ControllerState::ap
 | Seraphis, Vorago, Profundum | Packs + save functions, a few loose fields | Processor loaders + controller loaders |
 | Innexus | 115 inline writes from processor members | Processor parser + controller `readComponentState` |
 
+**One unit per field (user, 2026-11-30).** The saved state stores exactly the units the state struct holds:
+no conversion inside the writer or the reader for the current version. The only conversions left are (a) at the
+VST3 boundary (normalized parameter values in, controller mirror out) and (b) inside the reader's migration of an
+older state version. Today Iterum, Ruinae, Gradus, Seraphis, Vorago and Profundum store real units and Membrum stores
+normalized values, each with no conversion: they conform. Two do not:
+
+- **Innexus:** the processor holds harmonic level, residual level and residual brightness normalized, and the writer
+  converts them to plain (`norm * 2`, `norm * 2 - 1`; `processor_state.cpp:50-55`). The reader converts back, which is
+  why `getState(setState(x))` is not byte-stable for brightness (lane B, 2026-11-30).
+- **Disrumpo:** the processor holds plain units, but about 18 stream fields are normalized (sweep frequency, LFO rate,
+  envelope times, the modulation sources' rates and times); `loadState` and `writeState` convert in both directions.
+
+For those two, T9.x includes a format step: bump the state version, write the struct's own units, and move the
+old conversion into the reader's migration of every earlier version. Red test first: an old-version stream per
+version loads to the same values before and after, and the new version is a byte-stable fixed point. Factory
+presets are regenerated in the same commit (route C), and the shipped files change by design: compare against
+`getState(setState(old file))` as in this run. About half a day extra per plugin. The `one-reader` lint check does
+not cover this; the per-plugin fixed-point test does.
+
 **Tasks.**
 
 - **T9.0 Guard first.** Extend `tools/lint-plugin-state-paths.js` with a `one-reader` check: `Processor::setState` and
@@ -237,5 +256,5 @@ Model: Membrum (`KitSnapshot`, `state/state_codec.{h,cpp}`, `ControllerState::ap
   Order by risk: Disrumpo, Gradus, Ruinae, Iterum, Seraphis, Vorago, Profundum, Innexus (largest).
 - **T9.9 Membrum:** confirm it passes the `one-reader` check; fix only what the check names.
 
-**Estimate.** Half a day to 2 days per plugin, about 1.5-2 weeks. Lanes: per-plugin work is file-disjoint, so the
+**Estimate.** Half a day to 2 days per plugin, plus about half a day each for the Innexus and Disrumpo format step: about 2 weeks. Lanes: per-plugin work is file-disjoint, so the
 two-lane setup of this run can be reused; decide when the phase starts.
