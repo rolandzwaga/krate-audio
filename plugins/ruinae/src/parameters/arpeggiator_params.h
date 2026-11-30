@@ -1046,22 +1046,21 @@ inline void readArpParamsToController(
                 / (Parameters::kNoteValueDropdownCount - 1));
     else return;
 
-    // freeRate (float -> normalized: (rate - 0.5) / 49.5)
+    // freeRate, gateLength, swing: plain -> normalized through the shared units (in double, so the handler
+    // stores the same float back)
     if (readLoaded(streamer, floatVal, ArpLoad::kFreeRate))
         setParam(kArpFreeRateId,
-            static_cast<double>((floatVal - 0.5f) / 49.5f));
+            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpFreeRateRange, floatVal));
     else return;
 
-    // gateLength (float -> normalized: (len - 1) / 199)
     if (readLoaded(streamer, floatVal, ArpLoad::kGateLength))
         setParam(kArpGateLengthId,
-            static_cast<double>((floatVal - 1.0f) / 199.0f));
+            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpGateLengthRange, floatVal));
     else return;
 
-    // swing (float -> normalized: swing / 75)
     if (readLoaded(streamer, floatVal, ArpLoad::kSwing))
         setParam(kArpSwingId,
-            static_cast<double>(floatVal / 75.0f));
+            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSwingRange, floatVal));
     else return;
 
     // latchMode (int32 -> normalized: index / 2)
@@ -1127,10 +1126,10 @@ inline void readArpParamsToController(
     setParam(kArpAccentVelocityId,
         static_cast<double>(intVal) / 127.0);
 
-    // Slide time: float -> normalized: value / 500
+    // Slide time: plain -> normalized through the shared units
     if (!readLoaded(streamer, floatVal, ArpLoad::kSlideTime)) return;
     setParam(kArpSlideTimeId,
-        static_cast<double>(floatVal) / 500.0);
+        Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSlideTimeRange, floatVal));
 
     // --- Ratchet Lane (074-ratcheting) ---
     // EOF-safe: if ratchet data is missing (Phase 5 preset), keep controller defaults

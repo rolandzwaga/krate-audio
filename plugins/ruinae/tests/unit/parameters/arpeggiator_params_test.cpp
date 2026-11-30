@@ -24,6 +24,9 @@
 #include "test_helpers/arp_shared_prefix_golden.h"
 #include "test_helpers/arp_shared_handle_golden.h"
 
+#include <array>
+#include <atomic>
+#include <cmath>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -2996,6 +2999,96 @@ TEST_CASE("Every dropdown's step count equals its string table size", "[params]"
             param->toString(param->toNormalized(static_cast<ParamValue>(i)), s);
             INFO("entry " << i);
             CHECK(toU16(s) == toU16(d.strings[i]));
+        }
+    }
+}
+
+// =============================================================================
+// The controller parser's continuous arp values (state-path-audit, lane B finding)
+// =============================================================================
+// loadArpParamsToController must normalize Free Rate, Gate Length, Swing and
+// Slide Time so the handler (handleArpParamChange) stores the same float back:
+// the controller mirror then shows what the processor holds. A stored value out
+// of range must still give a normalized value inside [0, 1].
+
+namespace {
+
+struct RuinaeContinuousUnit {
+    const char* name;
+    ParamID id;
+    Krate::Shared::ArpContinuousRange range;
+    std::atomic<float> Ruinae::ArpeggiatorParams::* field;
+};
+
+const std::array<RuinaeContinuousUnit, 4> kRuinaeContinuousUnits{{
+    {"Free Rate", Ruinae::kArpFreeRateId, Krate::Shared::kArpFreeRateRange, &Ruinae::ArpeggiatorParams::freeRate},
+    {"Gate Length", Ruinae::kArpGateLengthId, Krate::Shared::kArpGateLengthRange,
+     &Ruinae::ArpeggiatorParams::gateLength},
+    {"Swing", Ruinae::kArpSwingId, Krate::Shared::kArpSwingRange, &Ruinae::ArpeggiatorParams::swing},
+    {"Slide Time", Ruinae::kArpSlideTimeId, Krate::Shared::kArpSlideTimeRange, &Ruinae::ArpeggiatorParams::slideTime},
+}};
+
+/// The normalized value the controller parser gives a stored @p value of @p unit (-1 when it sets none).
+double parsedNormalized(const RuinaeContinuousUnit& unit, float value) {
+    Ruinae::ArpeggiatorParams params;
+    (params.*unit.field).store(value);
+    MemoryStream stream;
+    {
+        IBStreamer writer(&stream, kLittleEndian);
+        Ruinae::saveArpParams(params, writer);
+    }
+    stream.seek(0, IBStream::kIBSeekSet, nullptr);
+    IBStreamer reader(&stream, kLittleEndian);
+    double parsed = -1.0;
+    Ruinae::loadArpParamsToController(reader, [&](ParamID id, double normalized) {
+        if (id == unit.id) parsed = normalized;
+    });
+    return parsed;
+}
+
+}  // namespace
+
+TEST_CASE("Ruinae arp parser: continuous values come back through the handler unchanged",
+          "[ruinae][params][state][state-paths]") {
+    constexpr int kSteps = 4000;
+    for (const RuinaeContinuousUnit& u : kRuinaeContinuousUnits) {
+        INFO(u.name);
+        int misses = 0;
+        float firstMiss = 0.0f;
+        float firstMissBack = 0.0f;
+        for (int i = 0; i <= kSteps; ++i) {
+            const auto stored =
+                static_cast<float>(u.range.min + (u.range.max - u.range.min) * static_cast<double>(i) / kSteps);
+            const double normalized = parsedNormalized(u, stored);
+            REQUIRE(normalized >= 0.0);
+            REQUIRE(normalized <= 1.0);
+            Ruinae::ArpeggiatorParams back;
+            Ruinae::handleArpParamChange(back, u.id, normalized);
+            const float again = (back.*u.field).load();
+            // One ulp: fast-math (macOS) may contract the double arithmetic.
+            const float ulp = std::abs(std::nextafter(stored, 1000.0f) - stored);
+            if (std::abs(again - stored) > ulp) {
+                if (misses == 0) {
+                    firstMiss = stored;
+                    firstMissBack = again;
+                }
+                ++misses;
+            }
+        }
+        INFO(misses << " of " << (kSteps + 1) << " stored values come back changed; first " << firstMiss
+                    << " -> " << firstMissBack);
+        CHECK(misses == 0);
+    }
+}
+
+TEST_CASE("Ruinae arp parser: an out-of-range stored value normalizes inside [0, 1]",
+          "[ruinae][params][state][state-paths]") {
+    for (const RuinaeContinuousUnit& u : kRuinaeContinuousUnits) {
+        for (const double plain : {u.range.min - 10.0, u.range.max * 2.0}) {
+            INFO(u.name << " stored " << plain);
+            const double normalized = parsedNormalized(u, static_cast<float>(plain));
+            CHECK(normalized >= 0.0);
+            CHECK(normalized <= 1.0);
         }
     }
 }
