@@ -107,8 +107,9 @@ public:
     Steinberg::tresult PLUGIN_API disconnect(
         Steinberg::Vst::IConnectionPoint* other) override;
 
-    /// "LoadPresetState" (binary "bytes"): a preset-browser load. The bytes take the
-    /// setState path (loadState), on the message thread like setState (R-204).
+    /// The shared preset state messages (preset_state_transport.h): a save asks for getState's bytes; a
+    /// preset-browser load takes the setState path (loadState, keeping this processor's instance ID), on the
+    /// message thread like setState (R-204).
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     // ===========================================================================

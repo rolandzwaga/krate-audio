@@ -32,6 +32,11 @@ static const Steinberg::FUID kProcessorUID(0xA1B2C3D4, 0xE5F67890, 0x12345678, 0
 // UUID generated specifically for Disrumpo (unique from Iterum)
 static const Steinberg::FUID kControllerUID(0xF0E1D2C3, 0xB4A59687, 0x78563412, 0xEFCDAB90);
 
+// The preset-browser load kind (Krate::Plugins::PresetLoadKind): a whole component state applied like setState,
+// except that the processor keeps its own SharedDisplayBridge instance ID (a preset names a patch, not a
+// processor; a host load adopts the stream's ID).
+inline constexpr int64_t kPresetLoadKeepInstanceIdKind = 1;
+
 // ==============================================================================
 // Parameter ID Encoding (FR-002, FR-003)
 // ==============================================================================

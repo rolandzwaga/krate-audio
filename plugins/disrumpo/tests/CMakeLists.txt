@@ -88,6 +88,7 @@ add_executable(disrumpo_tests
 
     # A browser preset load runs Processor::setState (fix plan T1.38, R-204)
     unit/controller/preset_browser_load_test.cpp
+    unit/controller/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
 
     # Editor open/close lifecycle regression (willClose UAF guard)
     unit/controller/editor_lifecycle_test.cpp
