@@ -14,6 +14,7 @@
 #include "processor/processor.h"
 
 #include <public.sdk/source/common/memorystream.h>
+#include <public.sdk/source/vst/hosting/hostclasses.h>
 #include <public.sdk/source/vst/vstpresetfile.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -72,8 +73,17 @@ TEST_CASE("Gradus factory presets load in the processor and the controller", "[g
         }
         REQUIRE(processor.terminate() == kResultOk);
 
+        // The preset browser's load reaches the processor first (state-path-audit T5): a host context and a
+        // connected processor.
+        HostApplication host;
+        Gradus::Processor browserProcessor;
+        REQUIRE(browserProcessor.initialize(&host) == kResultOk);
         Gradus::Controller controller;
-        REQUIRE(controller.initialize(nullptr) == kResultOk);
+        REQUIRE(controller.initialize(&host) == kResultOk);
+        auto* procConn = static_cast<IConnectionPoint*>(static_cast<AudioEffect*>(&browserProcessor));
+        auto* ctrlConn = static_cast<IConnectionPoint*>(static_cast<EditControllerEx1*>(&controller));
+        REQUIRE(controller.connect(procConn) == kResultOk);
+        REQUIRE(browserProcessor.connect(ctrlConn) == kResultOk);
         {
             IPtr<IBStream> stream = openPreset(file);
             REQUIRE(stream != nullptr);
@@ -87,7 +97,10 @@ TEST_CASE("Gradus factory presets load in the processor and the controller", "[g
             auto chunk = owned(new ReadOnlyBStream(stream, entry->offset, entry->size));
             CHECK(controller.loadComponentStateWithNotify(chunk));
         }
+        browserProcessor.disconnect(ctrlConn);
+        controller.disconnect(procConn);
         REQUIRE(controller.terminate() == kResultOk);
+        REQUIRE(browserProcessor.terminate() == kResultOk);
     }
 }
 

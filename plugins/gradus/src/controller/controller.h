@@ -22,7 +22,6 @@
 #include <utility>
 
 namespace Steinberg {
-class MemoryStream;
 class IBStreamer;
 }
 
@@ -115,10 +114,9 @@ public:
     void replacePresetManagerForTest(std::filesystem::path userDir, std::filesystem::path factoryDir) {
         createPresetManager(std::move(userDir), std::move(factoryDir));
     }
-    Steinberg::MemoryStream* createComponentStateStream();
+    /// The preset browser's load (state-path-audit T5): the processor applies the state through its setState, the
+    /// controller mirrors the same bytes through setComponentState, the host hears one restartComponent + setDirty
     bool loadComponentStateWithNotify(Steinberg::IBStream* state);
-    void editParamWithNotify(Steinberg::Vst::ParamID id,
-                             Steinberg::Vst::ParamValue value);
 
     // Shared state loading (single path for both host recall and preset browser)
     template<typename SetParamFn>

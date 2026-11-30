@@ -780,7 +780,7 @@ set_target_properties(gradus_preset_generator PROPERTIES
 add_custom_target(generate_gradus_presets
     COMMAND gradus_preset_generator "${CMAKE_SOURCE_DIR}/plugins/gradus/resources/presets"
     DEPENDS gradus_preset_generator
-    COMMENT "Generating Gradus factory presets (25 presets across 8 categories)"
+    COMMENT "Generating Gradus factory presets (60 presets across 11 categories)"
     VERBATIM
 )
 

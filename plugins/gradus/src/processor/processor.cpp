@@ -5,6 +5,7 @@
 #include "processor.h"
 #include "../plugin_ids.h"
 #include "../parameters/component_state_writer.h"
+#include "preset/preset_state_transport.h"
 
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/core/db_utils.h>
@@ -16,14 +17,12 @@
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
-#include "public.sdk/source/common/memorystream.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <vector>
 
 
 using namespace Steinberg;
@@ -544,19 +543,13 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
 {
     if (!message) return kResultFalse;
 
-    // A preset-browser load (R-206): the same parse and apply as a host load.
-    // Runs on the message thread, as setState does.
-    if (strcmp(message->getMessageID(), "LoadPresetState") == 0) {
-        auto* attrs = message->getAttributes();
-        if (!attrs) return kResultFalse;
-        const void* bytes = nullptr;
-        Steinberg::uint32 size = 0;
-        if (attrs->getBinary("bytes", bytes, size) != kResultOk || !bytes || size == 0)
-            return kResultFalse;
-        const auto* first = static_cast<const char*>(bytes);
-        std::vector<char> copy(first, first + size);
-        Steinberg::MemoryStream stream(copy.data(), static_cast<Steinberg::TSize>(copy.size()));
-        return setState(&stream);
+    // The shared preset state messages (state-path-audit): a save asks for
+    // getState's bytes; a preset-browser load (R-206) takes the same parse and
+    // apply as a host load. Both run on the message thread, as setState does.
+    {
+        tresult result = kResultFalse;
+        if (Krate::Plugins::handlePresetStateMessage(*this, message, result))
+            return result;
     }
 
     if (strcmp(message->getMessageID(), "SpeedCurveTable") == 0) {

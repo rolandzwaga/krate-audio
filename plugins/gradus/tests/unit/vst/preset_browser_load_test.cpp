@@ -297,8 +297,8 @@ struct BrowserPair {
 
 }  // namespace
 
-// R-206: one parse, one apply. The processor's state after a browser load (and the
-// edits the host relays) is byte for byte the state a host setState leaves.
+// R-206: one parse, one apply. The processor's state after a browser load is byte
+// for byte the state a host setState leaves, and the browser load relays no edits.
 TEST_CASE("Browser load leaves the processor in the same state as a host load",
           "[gradus][presets][state]") {
     const auto stateA = presetA();
@@ -309,7 +309,9 @@ TEST_CASE("Browser load leaves the processor in the same state as a host load",
     REQUIRE(pair.browserLoad(stateA));
     pair.block();
     REQUIRE(pair.browserLoad(stateB));
-    REQUIRE_FALSE(pair.handler.performed.empty());
+    // One apply (state-path-audit T5, F5): the host hears no per-parameter edits that would apply the preset a
+    // second time through processParameterChanges.
+    CHECK(pair.handler.performed.empty());
     pair.block();
 
     auto hostLoaded = makeReadyProcessor();
