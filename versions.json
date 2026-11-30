@@ -325,29 +325,29 @@
       }
     },
     "Seraphis": {
-      "version": "1.0.9",
+      "version": "1.1.0",
       "download_url": "https://krateaudio.com/seraphis/",
       "release_notes": "",
-      "tag": "seraphis/v1.0.9",
-      "pub_date": "2026-11-29T15:28:39Z",
+      "tag": "seraphis/v1.1.0",
+      "pub_date": "2026-11-30T17:33:59Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.0.9",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.1.0",
       "description": "Spectral Organism Synthesizer",
-      "notes_markdown": "### Fixed\n\n- **Reopening the editor on Linux crashed the host, opened it black or drew it without text** *(shared editor)* — The GUI library closes its display connection when the last editor closes but left its drawing state for that connection behind; a later editor could inherit it, and the host aborted or the editor drew without its labels (seen in Carla and Ardour). That state is now cleared before the connection closes. The editor also stayed black after a reopen until its window was moved, because display events already received were not handled until new ones arrived; they are now handled while the editor is open.",
+      "notes_markdown": "### Added\n\n- **Editor zoom** — A **Zoom** menu in the header, right after the SERAPHIS title, sets the editor to 100, 125, 150, 175 or 200 %. Seraphis remembers the size on this computer, so every new Seraphis opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling. The header's Gain slider, Voices menu, Limit switch and freeze switches are a little narrower to make room.\n\n### Fixed\n\n- **In Edit mode a partial dragged up or down jumped back when released** — The new ratio reached the sound, but the constellation kept drawing the old one, so with no note held the partial snapped back to where it started. A later Alt drag (amplitude) then sent that old ratio along and undid the edit. The constellation now keeps the partial where you dropped it, and an Alt drag keeps its ratio. A drag also sends its values at a steady rate instead of on every mouse move. A partial still moves only between its two neighbours: partials keep their order.\n- **The Blend A→B and Tilt sliders did not show in the constellation without a note held** — Both changed the sound, but the silent Edit-mode constellation kept drawing the slot as it was. It now follows both sliders, and they too send their values at a steady rate.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.0.9/Seraphis-1.0.9-macOS.pkg",
-          "size": 7329380,
-          "sha256": "f9aa9aab58efaa5bd7aa9fd06ac6d1524ee3388af347add849b93f6a86a726f4",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn4F3vchR4jgI28YbxNIgy/74BvJYQsMxih4J1G6dX7Y712x6a019WZYRKQK2dwFt9mRpbbQMUMJzfrj+ZEuifAA=\ntrusted comment: krate:1:Seraphis:1.0.9:darwin-universal:Seraphis-1.0.9-macOS.pkg\nGudz2IpS8MnJHdUh/yUuTArBy85seM7q4yzsv5al/j9U976DcODq8rwIJQ3Hab6rrNZpaavKvjUC4jEuSj/CDA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.0/Seraphis-1.1.0-macOS.pkg",
+          "size": 7387134,
+          "sha256": "7432fd6b18018183c9c12cc33dba7e7b70df34e1fb17b91eb719418ef169ee26",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/9W1WOrSUMeA7gJNrXVJRAmzlNMe4izhqohAgelR1ilArwuqF64PHa5ILEXbG2raZPpNhIy+qBP31UzWik+Lg0=\ntrusted comment: krate:1:Seraphis:1.1.0:darwin-universal:Seraphis-1.1.0-macOS.pkg\n+KqU+ytEFpEpsoGtiuooywT2oQmdpgFt0alCaxUIy8wHTNM8PjF1jxwKffUqH8gyQh+TC4ZFhpruarvqhFINAg==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.0.9/Seraphis-1.0.9-Linux-x64.tar.gz",
-          "size": 1745592,
-          "sha256": "723efb951295f0440fd3be425e4d28defe287a0db5a25b21ad193975f1088547",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+if8xpUoU7FO6XtU8N25e3m1zHTbR1xOY+uF6K8L/X1hBVH3EdR+/4vx8coXl4zZMONl76L4XVKb0eVdMnlIw0=\ntrusted comment: krate:1:Seraphis:1.0.9:linux-x86_64:Seraphis-1.0.9-Linux-x64.tar.gz\nz1rc5W+VGd59GJ/nmA3KihFp6Vek6wQZKrd/SM0JpDs6aKLMh3a4RlILfv9f2HHr9YhS7Vd3k9iEEGN3ho/DBg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.0/Seraphis-1.1.0-Linux-x64.tar.gz",
+          "size": 1766186,
+          "sha256": "cc02fd66ce4c1acc5db3f9954c314cc6ab80a00f7538cf30e618a8147b9cca1d",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnwIyFQus6K6dIxa0s6dqBbxJ8XS3eZC+hF1YxGlPAl1xae8VjRU3maaMNnWPIeMBNrcAgtrq7ecllvW8MnKi2QA=\ntrusted comment: krate:1:Seraphis:1.1.0:linux-x86_64:Seraphis-1.1.0-Linux-x64.tar.gz\n1dXek/tqBlKaJwx/SW2z8pkutx+zRzMRUiFVQKANH/mPUqFeYhyXpCK4vrIh7cuiQvJPUXNhw1iNV+ABKZYaAw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -356,10 +356,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.0.9/Seraphis-1.0.9-Windows-x64.exe",
-          "size": 3557314,
-          "sha256": "db035c8a7a593628192f2af89a1f36c811ea342af750827627fe5b8d27a96173",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn1bJmoOKE4YCG0/yT8hhG1VSY2PRK47oxc+ctQrSu6uSUfyYCG2Ya7ZkFlVszXhHsSSdsRjKpT/zltnxpl5VTgs=\ntrusted comment: krate:1:Seraphis:1.0.9:windows-x86_64:Seraphis-1.0.9-Windows-x64.exe\n40gXfZbSDpQJybSfU0zMCXNX91fcyclbppLOfxch5ikc4XKeaDWTwjMgUlJqFuxbcKFFPL8tQd1A8uX3BppdDw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.0/Seraphis-1.1.0-Windows-x64.exe",
+          "size": 3796565,
+          "sha256": "ebebc85e56e97a41706bb55a4b44fde0b6f85f0e9f21c1db1a880a419e72a94d",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnwHGX5f3khyrxW6A2MYfrq3YL89Ai5CRIDtg6QWngroCKYJh3bVmWGI83BDIYxUW1CLhn4+0RdljBfPurQ9bPA8=\ntrusted comment: krate:1:Seraphis:1.1.0:windows-x86_64:Seraphis-1.1.0-Windows-x64.exe\nFwvF0C4pgBwQTRdf8LP2TH7egU7xVSfOk6oQvYbyqaOodBwC19bg+iKwJoadgeB+hVgxVjmg8gBgQZKU6kRWDQ==\n",
           "format": "inno-exe"
         }
       },
