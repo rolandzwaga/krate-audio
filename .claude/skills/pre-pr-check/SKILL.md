@@ -49,7 +49,8 @@ How the ledger stays honest:
    Building a plugin target can relink and install it; a loaded plugin locks the bundle and the install deletes
    `Resources/` (white 200 px editor). Wait for "go" / "install" / "unloaded".
 4. **Run:** `node tools/pre-pr-check.js --unloaded` with `run_in_background: true`; without plugins to install,
-   plain `node tools/pre-pr-check.js`. A run that builds plugins refuses to start without `--unloaded`, so never
+   plain `node tools/pre-pr-check.js`. When the user says Windows is already good, `--linux-only` runs just the
+   Linux build + ledger (no lints, no Windows build, no bundles, nothing installed, no unload needed). A run that builds plugins refuses to start without `--unloaded`, so never
    pass it before the user has confirmed. Do not run another build or WSL job beside it. Its last line is
    `PRE-PR GREEN <sha>` or `PRE-PR RED <sha>: <steps> (logs: <dir>)`.
 5. **Red:** read the named step's detail (the ledger lists each warning, marked "from an earlier build" when this

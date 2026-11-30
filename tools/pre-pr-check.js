@@ -37,6 +37,7 @@
 //   node tools/pre-pr-check.js --self-test
 //   --base  what the PR is measured against (default: merge-base of HEAD and origin/main)
 //   --full  discard both ledgers and rebuild both trees clean
+//   --linux-only  only the Linux build + ledger (the user vouched for Windows); installs nothing, needs no unload
 // Exit codes: 0 = green, 1 = red, 2 = usage / precondition.
 // ==============================================================================
 'use strict';
@@ -313,15 +314,16 @@ const mmss = (ms) => `${Math.floor(ms / 60000)}m${String(Math.round((ms % 60000)
 const short = (sha) => String(sha).slice(0, 8);
 
 function parseArgs(argv) {
-    const o = { plan: false, full: false, unloaded: false, base: null };
+    const o = { plan: false, full: false, unloaded: false, linuxOnly: false, base: null };
     for (let i = 0; i < argv.length; ++i) {
         const a = argv[i];
         if (a === '--plan') o.plan = true;
         else if (a === '--full') o.full = true;
         else if (a === '--unloaded') o.unloaded = true;
+        else if (a === '--linux-only') o.linuxOnly = true;
         else if (a === '--base' && argv[i + 1]) o.base = argv[++i];
         else {
-            console.log(`usage: unknown argument ${a} (node tools/pre-pr-check.js [--plan] [--unloaded] [--base <ref>] [--full])`);
+            console.log(`usage: unknown argument ${a} (node tools/pre-pr-check.js [--plan] [--unloaded] [--linux-only] [--base <ref>] [--full])`);
             process.exit(2);
         }
     }
@@ -381,7 +383,7 @@ function main() {
     // Each tree: a ledger (incremental build) or none / --full (clean rebuild records the baseline).
     const winLedgerFile = path.join(ROOT, BUILD_DIR, LEDGER);
     const winLedgerAt = o.full ? null : mtimeOf(winLedgerFile);
-    const winOutside = building && winLedgerAt !== null && fs.existsSync(path.join(ROOT, BUILD_DIR))
+    const winOutside = building && !o.linuxOnly && winLedgerAt !== null && fs.existsSync(path.join(ROOT, BUILD_DIR))
         ? windowsObjectsNewerThan(path.join(ROOT, BUILD_DIR), winLedgerAt) : [];
     const linLedger = `${LINUX_TREE}/${LEDGER}`;
     const linProbe = building && !o.full
@@ -398,12 +400,13 @@ function main() {
     console.log(`  changed   ${branchPaths.length} paths on the branch`);
     console.log(`  CI areas  ${plan.areas.join(', ') || 'none (CI builds nothing)'}`);
     console.log(`  targets   ${plan.targets.join(' ') || 'none'}`);
-    console.log(`  windows   ${building ? mode(winLedgerAt === null, winOutside.length) : 'none'}`);
-    console.log(`  linux     ${building ? `${mode(linBaseline, linProbe)} (${LINUX_TREE}, ${LINUX_JOBS} jobs, after Windows)` : 'none'}`);
-    console.log(`  installs  ${plan.bundles.join(', ') || 'none'}${plan.bundles.length ? '  <- the user must unload these plugins first' : ''}`);
+    console.log(`  windows   ${o.linuxOnly ? 'skipped (--linux-only): no lints, build or bundles' : building ? mode(winLedgerAt === null, winOutside.length) : 'none'}`);
+    console.log(`  linux     ${building ? `${mode(linBaseline, linProbe)} (${LINUX_TREE}, ${LINUX_JOBS} jobs${o.linuxOnly ? '' : ', after Windows'})` : 'none'}`);
+    const installs = o.linuxOnly ? [] : plan.bundles;
+    console.log(`  installs  ${installs.join(', ') || 'none'}${installs.length ? '  <- the user must unload these plugins first' : ''}`);
     if (o.plan) process.exit(0);
 
-    const refusal = installRefusal(plan, o.unloaded);
+    const refusal = installRefusal(plan, o.unloaded || o.linuxOnly);
     if (refusal) {
         console.log(`\n${refusal}`);
         process.exit(2);
@@ -437,15 +440,21 @@ function main() {
     });
 
     // 1. The commit gate over the whole branch (cheap, always in full).
-    step('lints', () => {
-        const log = path.join(out, 'lints.log');
-        const s = runLogged(process.execPath, ['tools/hooks/guard-ci-gates.js', '--branch', base], log);
-        return s === 0 ? { status: 'green', log } : { status: 'red', log, detail: tail(log, 40) };
-    });
+    if (o.linuxOnly) {
+        skip('lints', '--linux-only');
+    } else {
+        step('lints', () => {
+            const log = path.join(out, 'lints.log');
+            const s = runLogged(process.execPath, ['tools/hooks/guard-ci-gates.js', '--branch', base], log);
+            return s === 0 ? { status: 'green', log } : { status: 'red', log, detail: tail(log, 40) };
+        });
+    }
 
     // 2. Windows: incremental build, warnings into the ledger.
     let windowsBuilt = false;
-    if (!building) {
+    if (o.linuxOnly) {
+        skip('windows build', '--linux-only');
+    } else if (!building) {
         skip('windows build', 'CI builds nothing for these paths');
     } else if (!fs.existsSync(path.join(ROOT, BUILD_DIR, 'CMakeCache.txt'))) {
         step('windows build', () => ({ status: 'red', detail: `${BUILD_DIR} is not configured: "${CMAKE}" --preset windows-x64-release` }));
@@ -467,7 +476,7 @@ function main() {
 
     // 3. What CI's "Validate + resource-check built bundles" step runs.
     if (!windowsBuilt || !plan.bundles.length) {
-        skip('bundles', plan.bundles.length ? 'needs a green Windows build' : 'no plugin built');
+        skip('bundles', o.linuxOnly ? '--linux-only' : plan.bundles.length ? 'needs a green Windows build' : 'no plugin built');
     } else {
         step('bundles', () => {
             const bundles = plan.bundles.map((b) => `${BUILD_DIR}/VST3/Release/${b}.vst3`);
@@ -518,7 +527,7 @@ function main() {
     const failed = steps.filter((s) => s.status === 'red').map((s) => s.name);
     const verdict = failed.length ? 'red' : 'green';
     fs.writeFileSync(recordFile, JSON.stringify({
-        head, base, branch, verdict, failed, when: new Date().toISOString(), logs: out,
+        head, base, branch, verdict, failed, linuxOnly: o.linuxOnly, when: new Date().toISOString(), logs: out,
         steps: steps.map(({ name, status, ms, log }) => ({ name, status, seconds: Math.round(ms / 1000), log })),
     }, null, 2));
 
