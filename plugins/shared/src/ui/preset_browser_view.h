@@ -100,6 +100,8 @@ public:
     /// FR-065 test read: the description area's shown text, its lines joined with '\n' (empty when no preset with one
     /// is selected).
     [[nodiscard]] std::string descriptionTextForTest() const;
+    /// True while the description area shows a refused load's error (in the error colour) instead of a description.
+    [[nodiscard]] bool loadErrorShownForTest() const { return loadErrorShown_; }
 
 private:
     PresetManager* presetManager_ = nullptr;
@@ -122,6 +124,7 @@ private:
     std::string currentSubcategoryFilter_;  // empty = "All"
     int selectedPresetIndex_ = -1;
     bool isOpen_ = false;
+    bool loadErrorShown_ = false;  // the description area shows "Load failed: ..." until the next selection
 
     // Save dialog components (inline overlay)
     VSTGUI::CViewContainer* saveDialogOverlay_ = nullptr;

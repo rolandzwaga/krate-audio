@@ -34,6 +34,7 @@
 
 #include "pluginterfaces/base/funknown.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 
@@ -58,6 +59,15 @@ inline constexpr const char* kPresetRequestIdAttr = "requestId";
 inline constexpr const char* kPresetStateAttr = "state";
 inline constexpr const char* kPresetLoadKindAttr = "loadKind";
 inline constexpr const char* kPresetLoadArgAttr = "loadArg";
+
+/// The largest component state a preset file may carry: the browser refuses to save a larger one and refuses to load
+/// one (PresetManager, loadPresetStateSinglePath, the processor's load handler), so it never writes a file it cannot
+/// load, and a corrupt multi-GB Comp chunk is never read into memory. Host getState / setState stay uncapped (the
+/// host is trusted). Every fixed-layout state is at most ~20 KB (largest factory preset 2026-11-30: Disrumpo, 19 KB).
+/// Innexus is the only unbounded one: getState writes every residual frame of the analysed sample, 69 B per 512-sample
+/// hop (16 bands x 4 B + total energy 4 B + transient flag 1 B), ~6.5 KB/s at 48 kHz, so 16 MiB is ~43 min of audio
+/// at 48 kHz (~22 min at 96 kHz). A longer analysis is saved with the project but not as a preset.
+inline constexpr std::size_t kMaxPresetStateBytes = std::size_t{16} * 1024 * 1024;
 
 /// What a KratePresetLoadState carries. kFullState is a whole component state, applied by setState. Any other kind is
 /// a plugin's sub-preset (Ruinae arp-only, Membrum kit / pad preset), applied by the SubPresetLoader the processor
