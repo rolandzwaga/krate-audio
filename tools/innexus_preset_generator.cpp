@@ -15,6 +15,7 @@
 
 #include "processor/component_state.h"  // ${CMAKE_SOURCE_DIR}/plugins/innexus/src
 #include "processor/processor.h"
+#include "parameters/state_ranges.h"  // the plugin's own maps: authored units -> stored
 
 #include "public.sdk/source/common/memorystream.h"
 
@@ -30,6 +31,9 @@
 #include <algorithm>
 
 using namespace InnexusFormat;
+using Innexus::kEvolutionSpeedHzRange;
+using Innexus::kModPartialRange;
+using Innexus::kModRateHzRange;
 
 // Satisfies moduleinit.cpp's `extern void* moduleHandle;` (the stub defines only GetPluginFactory).
 // NOLINTNEXTLINE(misc-use-internal-linkage,cppcoreguidelines-avoid-non-const-global-variables)
@@ -164,10 +168,10 @@ std::vector<PresetDef> createAllPresets() {
         s.sympatheticDecay = 0.6f;
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveTri;
-        s.mod1Rate = 0.3562801f;  // authored as normalizeModRate(0.15f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.15f);
         s.mod1Depth = 0.12f;
-        s.mod1RangeStart = 0.0f;  // authored as normalizeRange(1)
-        s.mod1RangeEnd = 0.24210528f;  // authored as normalizeRange(24)
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(24);
         s.mod1Target = kTargetPan;
         s.adsrAttackMs = 80.0f;
         s.adsrDecayMs = 200.0f;
@@ -193,16 +197,16 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f; // free
-        s.mod1Rate = 0.27357823f;  // authored as normalizeModRate(0.08f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.08f);
         s.mod1Depth = 0.2f;
         s.mod1Target = kTargetPan;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = 0.423486f;  // authored as normalizeModRate(0.25f)
+        s.mod2Rate = kModRateHzRange.toNorm(0.25f);
         s.mod2Depth = 0.08f;
-        s.mod2RangeStart = 0.073684216f;  // authored as normalizeRange(8)
-        s.mod2RangeEnd = 0.49473685f;  // authored as normalizeRange(48)
+        s.mod2RangeStart = kModPartialRange.toNorm(8);
+        s.mod2RangeEnd = kModPartialRange.toNorm(48);
         s.mod2Target = kTargetFreq;
         s.sympatheticAmount = 0.15f;
         s.sympatheticDecay = 0.7f;
@@ -231,7 +235,7 @@ std::vector<PresetDef> createAllPresets() {
         s.warmth = 0.2f;
         s.physModelMix = 0.3f;
         s.exciterType = kExciterResidual;
-        s.resonanceDecay = 0.33460543f;  // authored as normalizeResDecay(0.08f)
+        s.resonanceDecay = 0.08f;  // seconds
         s.resonanceBrightness = 0.65f;
         s.bodySize = 0.35f;
         s.bodyMaterial = 0.6f;
@@ -260,18 +264,18 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.7264218f;  // authored as normalizeModRate(2.5f)
+        s.mod1Rate = kModRateHzRange.toNorm(2.5f);
         s.mod1Depth = 0.2f;
-        s.mod1RangeStart = 0.0f;  // authored as normalizeRange(1)
-        s.mod1RangeEnd = 0.15789475f;  // authored as normalizeRange(16)
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(16);
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = 0.48532122f;  // authored as normalizeModRate(0.4f)
+        s.mod2Rate = kModRateHzRange.toNorm(0.4f);
         s.mod2Depth = 0.15f;
-        s.mod2RangeStart = 0.15789475f;  // authored as normalizeRange(16)
-        s.mod2RangeEnd = 0.66315794f;  // authored as normalizeRange(64)
+        s.mod2RangeStart = kModPartialRange.toNorm(16);
+        s.mod2RangeEnd = kModPartialRange.toNorm(64);
         s.mod2Target = kTargetPan;
         s.voiceMode = kVoice4;
         s.adsrAmount = 0.4f;
@@ -298,7 +302,7 @@ std::vector<PresetDef> createAllPresets() {
         s.feedbackAmount = 0.25f;
         s.feedbackDecay = 0.4f;
         s.physModelMix = 0.2f;
-        s.resonanceDecay = 0.85255855f;  // authored as normalizeResDecay(2.0f)
+        s.resonanceDecay = 2.0f;  // seconds
         s.resonanceBrightness = 0.4f;
         s.resonanceStretch = 0.15f;
         s.sympatheticAmount = 0.3f;
@@ -306,7 +310,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.14453708f;  // authored as normalizeModRate(0.03f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.03f);
         s.mod1Depth = 0.15f;
         s.mod1Target = kTargetAmp;
         s.partialCount = 1.0f; // 96 partials
@@ -332,7 +336,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterBow;
         s.physModelMix = 0.6f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = 0.80626726f;  // authored as normalizeResDecay(1.5f)
+        s.resonanceDecay = 1.5f;  // seconds
         s.resonanceBrightness = 0.4f;
         s.waveguideStiffness = 0.15f;
         s.waveguidePickPosition = 0.2f;
@@ -365,7 +369,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.7f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = 0.7051171f;  // authored as normalizeResDecay(0.8f)
+        s.resonanceDecay = 0.8f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.waveguideStiffness = 0.1f;
         s.waveguidePickPosition = 0.13f;
@@ -403,7 +407,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterBow;
         s.physModelMix = 0.4f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = 0.770361f;  // authored as normalizeResDecay(1.2f)
+        s.resonanceDecay = 1.2f;  // seconds
         s.resonanceBrightness = 0.45f;
         s.waveguideStiffness = 0.08f;
         s.bowPressure = 0.35f;
@@ -417,7 +421,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.32692257f;  // authored as normalizeModRate(0.12f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.12f);
         s.mod1Depth = 0.1f;
         s.mod1Target = kTargetPan;
         s.adsrAttackMs = 200.0f;
@@ -441,7 +445,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.5f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = 0.88846487f;  // authored as normalizeResDecay(2.5f)
+        s.resonanceDecay = 2.5f;  // seconds
         s.resonanceBrightness = 0.7f;
         s.resonanceStretch = 0.25f;
         s.waveguideStiffness = 0.3f;
@@ -474,7 +478,7 @@ std::vector<PresetDef> createAllPresets() {
         s.harmonicFilterType = kFilterHighPartials;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.5f;
-        s.resonanceDecay = 0.83560485f;  // authored as normalizeResDecay(1.8f)
+        s.resonanceDecay = 1.8f;  // seconds
         s.resonanceBrightness = 0.6f;
         s.resonanceStretch = 0.2f;
         s.impactHardness = 0.7f;
@@ -514,7 +518,7 @@ std::vector<PresetDef> createAllPresets() {
         s.transientEmphasisPlain = 0.8f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.75f;
-        s.resonanceDecay = 0.6588259f;  // authored as normalizeResDecay(0.6f)
+        s.resonanceDecay = 0.6f;  // seconds
         s.resonanceBrightness = 0.5f;
         s.resonanceScatter = 0.15f;
         s.impactHardness = 0.35f;
@@ -548,7 +552,7 @@ std::vector<PresetDef> createAllPresets() {
         s.stereoSpread = 0.35f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.45f;
-        s.resonanceDecay = 0.7240697f;  // authored as normalizeResDecay(0.9f)
+        s.resonanceDecay = 0.9f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.impactHardness = 0.6f;
         s.impactMass = 0.35f;
@@ -560,10 +564,10 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.8122438f;  // authored as normalizeModRate(4.8f)
+        s.mod1Rate = kModRateHzRange.toNorm(4.8f);
         s.mod1Depth = 0.08f;
-        s.mod1RangeStart = 0.0f;  // authored as normalizeRange(1)
-        s.mod1RangeEnd = 0.073684216f;  // authored as normalizeRange(8)
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(8);
         s.mod1Target = kTargetAmp;
         s.adsrAttackMs = 2.0f;
         s.adsrDecayMs = 600.0f;
@@ -585,7 +589,7 @@ std::vector<PresetDef> createAllPresets() {
         s.harmonicFilterType = kFilterHighPartials;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.6f;
-        s.resonanceDecay = 0.80626726f;  // authored as normalizeResDecay(1.5f)
+        s.resonanceDecay = 1.5f;  // seconds
         s.resonanceBrightness = 0.75f;
         s.resonanceStretch = 0.3f;
         s.impactHardness = 0.8f;
@@ -621,7 +625,7 @@ std::vector<PresetDef> createAllPresets() {
         s.brightnessPlain = 0.6f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.8f;
-        s.resonanceDecay = 0.85255855f;  // authored as normalizeResDecay(2.0f)
+        s.resonanceDecay = 2.0f;  // seconds
         s.resonanceBrightness = 0.7f;
         s.resonanceStretch = 0.4f;
         s.resonanceScatter = 0.2f;
@@ -662,7 +666,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.8416013f;  // authored as normalizeModRate(6.0f)
+        s.mod1Rate = kModRateHzRange.toNorm(6.0f);
         s.mod1Depth = 0.06f;
         s.mod1Target = kTargetFreq;
         s.adsrAttackMs = 20.0f;
@@ -689,7 +693,7 @@ std::vector<PresetDef> createAllPresets() {
         s.coupling = 0.4f;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.35f;
-        s.resonanceDecay = 0.54729074f;  // authored as normalizeResDecay(0.3f)
+        s.resonanceDecay = 0.3f;  // seconds
         s.resonanceBrightness = 0.6f;
         s.bowPressure = 0.5f;
         s.bowSpeed = 0.65f;
@@ -719,7 +723,7 @@ std::vector<PresetDef> createAllPresets() {
         s.brightnessPlain = 0.25f;
         s.warmth = 0.3f;
         s.physModelMix = 0.25f;
-        s.resonanceDecay = 0.43575558f;  // authored as normalizeResDecay(0.15f)
+        s.resonanceDecay = 0.15f;  // seconds
         s.resonanceBrightness = 0.5f;
         s.bodySize = 0.3f;
         s.bodyMaterial = 0.6f;
@@ -727,10 +731,10 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.8301538f;  // authored as normalizeModRate(5.5f)
+        s.mod1Rate = kModRateHzRange.toNorm(5.5f);
         s.mod1Depth = 0.06f;
-        s.mod1RangeStart = 0.0f;  // authored as normalizeRange(1)
-        s.mod1RangeEnd = 0.03157895f;  // authored as normalizeRange(4)
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(4);
         s.mod1Target = kTargetFreq;
         s.adsrAttackMs = 60.0f;
         s.adsrSustainLevel = 0.9f;
@@ -752,7 +756,7 @@ std::vector<PresetDef> createAllPresets() {
         s.entropy = 0.1f;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.3f;
-        s.resonanceDecay = 0.48204684f;  // authored as normalizeResDecay(0.2f)
+        s.resonanceDecay = 0.2f;  // seconds
         s.resonanceBrightness = 0.45f;
         s.bowPressure = 0.4f;
         s.bowSpeed = 0.6f;
@@ -781,7 +785,7 @@ std::vector<PresetDef> createAllPresets() {
         s.stereoSpread = 0.35f;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.3f;
-        s.resonanceDecay = 0.593582f;  // authored as normalizeResDecay(0.4f)
+        s.resonanceDecay = 0.4f;  // seconds
         s.resonanceBrightness = 0.5f;
         s.bowPressure = 0.55f;
         s.bowSpeed = 0.5f;
@@ -793,7 +797,7 @@ std::vector<PresetDef> createAllPresets() {
         s.sympatheticDecay = 0.5f;
         s.voiceMode = kVoice4;
         s.evolutionEnable = 1.0f;
-        s.evolutionSpeed = 0.30102998f;  // authored as normalizeEvoSpeed(0.08f)
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.08f);
         s.evolutionDepth = 0.2f;
         s.evolutionMode = kEvoPingPong;
         s.adsrAttackMs = 200.0f;
@@ -819,7 +823,7 @@ std::vector<PresetDef> createAllPresets() {
         s.stability = 0.4f;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.4f;
-        s.resonanceDecay = 0.6294883f;  // authored as normalizeResDecay(0.5f)
+        s.resonanceDecay = 0.5f;  // seconds
         s.resonanceBrightness = 0.3f;
         s.bowPressure = 0.6f;
         s.bowSpeed = 0.35f;
@@ -832,10 +836,10 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.44747284f;  // authored as normalizeModRate(0.3f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.3f);
         s.mod1Depth = 0.15f;
-        s.mod1RangeStart = 0.0f;  // authored as normalizeRange(1)
-        s.mod1RangeEnd = 0.05263158f;  // authored as normalizeRange(6)
+        s.mod1RangeStart = kModPartialRange.toNorm(1);
+        s.mod1RangeEnd = kModPartialRange.toNorm(6);
         s.mod1Target = kTargetAmp;
         s.adsrAttackMs = 50.0f;
         s.adsrSustainLevel = 0.95f;
@@ -861,7 +865,7 @@ std::vector<PresetDef> createAllPresets() {
         s.transientEmphasisPlain = 0.5f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.85f;
-        s.resonanceDecay = 0.80626726f;  // authored as normalizeResDecay(1.5f)
+        s.resonanceDecay = 1.5f;  // seconds
         s.resonanceBrightness = 0.7f;
         s.resonanceStretch = 0.5f;
         s.resonanceScatter = 0.3f;
@@ -897,7 +901,7 @@ std::vector<PresetDef> createAllPresets() {
         s.transientEmphasisPlain = 1.0f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.7f;
-        s.resonanceDecay = 0.51795316f;  // authored as normalizeResDecay(0.25f)
+        s.resonanceDecay = 0.25f;  // seconds
         s.resonanceBrightness = 0.45f;
         s.impactHardness = 0.5f;
         s.impactMass = 0.6f;
@@ -929,7 +933,7 @@ std::vector<PresetDef> createAllPresets() {
         s.brightnessPlain = 0.4f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.9f;
-        s.resonanceDecay = 0.91780245f;  // authored as normalizeResDecay(3.0f)
+        s.resonanceDecay = 3.0f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.resonanceStretch = 0.35f;
         s.resonanceScatter = 0.25f;
@@ -966,7 +970,7 @@ std::vector<PresetDef> createAllPresets() {
         s.transientEmphasisPlain = 1.2f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.8f;
-        s.resonanceDecay = 0.28831413f;  // authored as normalizeResDecay(0.06f)
+        s.resonanceDecay = 0.06f;  // seconds
         s.resonanceBrightness = 0.5f;
         s.resonanceScatter = 0.1f;
         s.impactHardness = 0.65f;
@@ -998,7 +1002,7 @@ std::vector<PresetDef> createAllPresets() {
         s.brightnessPlain = 0.45f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.6f;
-        s.resonanceDecay = 0.85255855f;  // authored as normalizeResDecay(2.0f)
+        s.resonanceDecay = 2.0f;  // seconds
         s.resonanceBrightness = 0.7f;
         s.resonanceStretch = 0.6f;
         s.resonanceScatter = 0.45f;
@@ -1017,7 +1021,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.30293575f;  // authored as normalizeModRate(0.1f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.1f);
         s.mod1Depth = 0.1f;
         s.mod1Target = kTargetPan;
         s.adsrAttackMs = 1.0f;
@@ -1050,7 +1054,7 @@ std::vector<PresetDef> createAllPresets() {
         s.stereoSpread = 0.85f;
         s.detuneSpread = 0.2f;
         s.physModelMix = 0.2f;
-        s.resonanceDecay = 0.91780245f;  // authored as normalizeResDecay(3.0f)
+        s.resonanceDecay = 3.0f;  // seconds
         s.resonanceBrightness = 0.4f;
         s.bodySize = 0.9f;
         s.bodyMaterial = 0.5f;
@@ -1061,16 +1065,16 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.18238549f;  // authored as normalizeModRate(0.04f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.04f);
         s.mod1Depth = 0.15f;
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = 0.25601038f;  // authored as normalizeModRate(0.07f)
+        s.mod2Rate = kModRateHzRange.toNorm(0.07f);
         s.mod2Depth = 0.12f;
-        s.mod2RangeStart = 0.11578948f;  // authored as normalizeRange(12)
-        s.mod2RangeEnd = 0.66315794f;  // authored as normalizeRange(64)
+        s.mod2RangeStart = kModPartialRange.toNorm(12);
+        s.mod2RangeEnd = kModPartialRange.toNorm(64);
         s.mod2Target = kTargetPan;
         s.partialCount = 1.0f;
         presets.push_back(p);
@@ -1088,11 +1092,11 @@ std::vector<PresetDef> createAllPresets() {
         s.stereoSpread = 0.65f;
         s.detuneSpread = 0.18f;
         s.evolutionEnable = 1.0f;
-        s.evolutionSpeed = 0.35972708f;  // authored as normalizeEvoSpeed(0.12f)
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.12f);
         s.evolutionDepth = 0.65f;
         s.evolutionMode = kEvoRandomWalk;
         s.physModelMix = 0.15f;
-        s.resonanceDecay = 0.7410234f;  // authored as normalizeResDecay(1.0f)
+        s.resonanceDecay = 1.0f;  // seconds
         s.bodySize = 0.6f;
         s.bodyMix = 0.15f;
         s.sympatheticAmount = 0.2f;
@@ -1101,15 +1105,15 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveTri;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.3802669f;  // authored as normalizeModRate(0.18f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.18f);
         s.mod1Depth = 0.12f;
-        s.mod1RangeStart = 0.05263158f;  // authored as normalizeRange(6)
-        s.mod1RangeEnd = 0.3263158f;  // authored as normalizeRange(32)
+        s.mod1RangeStart = kModPartialRange.toNorm(6);
+        s.mod1RangeEnd = kModPartialRange.toNorm(32);
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveSine;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = 0.44747284f;  // authored as normalizeModRate(0.3f)
+        s.mod2Rate = kModRateHzRange.toNorm(0.3f);
         s.mod2Depth = 0.08f;
         s.mod2Target = kTargetPan;
         s.adsrAttackMs = 300.0f;
@@ -1138,7 +1142,7 @@ std::vector<PresetDef> createAllPresets() {
         s.feedbackAmount = 0.4f;
         s.feedbackDecay = 0.45f;
         s.physModelMix = 0.25f;
-        s.resonanceDecay = 0.88846487f;  // authored as normalizeResDecay(2.5f)
+        s.resonanceDecay = 2.5f;  // seconds
         s.resonanceBrightness = 0.35f;
         s.bodySize = 0.8f;
         s.bodyMaterial = 0.5f;
@@ -1148,7 +1152,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.12055025f;  // authored as normalizeModRate(0.025f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.025f);
         s.mod1Depth = 0.18f;
         s.mod1Target = kTargetAmp;
         s.partialCount = 1.0f;
@@ -1168,7 +1172,7 @@ std::vector<PresetDef> createAllPresets() {
         s.detuneSpread = 0.25f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.5f;
-        s.resonanceDecay = 0.942607f;  // authored as normalizeResDecay(3.5f)
+        s.resonanceDecay = 3.5f;  // seconds
         s.resonanceBrightness = 0.75f;
         s.resonanceStretch = 0.3f;
         s.impactHardness = 0.85f;
@@ -1183,13 +1187,13 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.211743f;  // authored as normalizeModRate(0.05f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.05f);
         s.mod1Depth = 0.1f;
         s.mod1Target = kTargetFreq;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = 0.27357823f;  // authored as normalizeModRate(0.08f)
+        s.mod2Rate = kModRateHzRange.toNorm(0.08f);
         s.mod2Depth = 0.15f;
         s.mod2Target = kTargetPan;
         s.partialCount = 1.0f;
@@ -1212,7 +1216,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterBow;
         s.physModelMix = 0.5f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = 0.88846487f;  // authored as normalizeResDecay(2.5f)
+        s.resonanceDecay = 2.5f;  // seconds
         s.resonanceBrightness = 0.4f;
         s.waveguideStiffness = 0.1f;
         s.bowPressure = 0.2f;
@@ -1227,16 +1231,16 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.23572983f;  // authored as normalizeModRate(0.06f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.06f);
         s.mod1Depth = 0.12f;
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = 0.30293575f;  // authored as normalizeModRate(0.1f)
+        s.mod2Rate = kModRateHzRange.toNorm(0.1f);
         s.mod2Depth = 0.1f;
-        s.mod2RangeStart = 0.073684216f;  // authored as normalizeRange(8)
-        s.mod2RangeEnd = 0.49473685f;  // authored as normalizeRange(48)
+        s.mod2RangeStart = kModPartialRange.toNorm(8);
+        s.mod2RangeEnd = kModPartialRange.toNorm(48);
         s.mod2Target = kTargetPan;
         s.adsrAttackMs = 500.0f;
         s.adsrSustainLevel = 0.95f;
@@ -1267,7 +1271,7 @@ std::vector<PresetDef> createAllPresets() {
         s.feedbackDecay = 0.35f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.6f;
-        s.resonanceDecay = 0.593582f;  // authored as normalizeResDecay(0.4f)
+        s.resonanceDecay = 0.4f;  // seconds
         s.resonanceBrightness = 0.65f;
         s.resonanceStretch = 0.6f;
         s.resonanceScatter = 0.5f;
@@ -1280,16 +1284,16 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveRSH;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.77068913f;  // authored as normalizeModRate(3.5f)
+        s.mod1Rate = kModRateHzRange.toNorm(3.5f);
         s.mod1Depth = 0.3f;
         s.mod1Target = kTargetFreq;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveSquare;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = 0.6832027f;  // authored as normalizeModRate(1.8f)
+        s.mod2Rate = kModRateHzRange.toNorm(1.8f);
         s.mod2Depth = 0.25f;
-        s.mod2RangeStart = 0.0f;  // authored as normalizeRange(1)
-        s.mod2RangeEnd = 0.3263158f;  // authored as normalizeRange(32)
+        s.mod2RangeStart = kModPartialRange.toNorm(1);
+        s.mod2RangeEnd = kModPartialRange.toNorm(32);
         s.mod2Target = kTargetAmp;
         presets.push_back(p);
     }
@@ -1307,7 +1311,7 @@ std::vector<PresetDef> createAllPresets() {
         s.coupling = 0.55f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.7f;
-        s.resonanceDecay = 0.6588259f;  // authored as normalizeResDecay(0.6f)
+        s.resonanceDecay = 0.6f;  // seconds
         s.resonanceBrightness = 0.6f;
         s.resonanceStretch = 0.45f;
         s.resonanceScatter = 0.4f;
@@ -1322,10 +1326,10 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSaw;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.576514f;  // authored as normalizeModRate(0.8f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.8f);
         s.mod1Depth = 0.2f;
-        s.mod1RangeStart = 0.03157895f;  // authored as normalizeRange(4)
-        s.mod1RangeEnd = 0.49473685f;  // authored as normalizeRange(48)
+        s.mod1RangeStart = kModPartialRange.toNorm(4);
+        s.mod1RangeEnd = kModPartialRange.toNorm(48);
         s.mod1Target = kTargetAmp;
         s.adsrAttackMs = 2.0f;
         s.adsrDecayMs = 500.0f;
@@ -1347,7 +1351,7 @@ std::vector<PresetDef> createAllPresets() {
         s.harmonicFilterType = kFilterEvenOnly;
         s.exciterType = kExciterBow;
         s.physModelMix = 0.7f;
-        s.resonanceDecay = 0.85255855f;  // authored as normalizeResDecay(2.0f)
+        s.resonanceDecay = 2.0f;  // seconds
         s.resonanceBrightness = 0.65f;
         s.resonanceStretch = 0.35f;
         s.bowPressure = 0.25f;
@@ -1364,7 +1368,7 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveSine;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.3562801f;  // authored as normalizeModRate(0.15f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.15f);
         s.mod1Depth = 0.1f;
         s.mod1Target = kTargetPan;
         s.partialCount = 1.0f;
@@ -1388,7 +1392,7 @@ std::vector<PresetDef> createAllPresets() {
         s.exciterType = kExciterBow;
         s.physModelMix = 0.4f;
         s.resonanceType = kResonanceWaveguide;
-        s.resonanceDecay = 0.7410234f;  // authored as normalizeResDecay(1.0f)
+        s.resonanceDecay = 1.0f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.waveguideStiffness = 0.5f;
         s.waveguidePickPosition = 0.35f;
@@ -1400,17 +1404,17 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Enable = 1.0f;
         s.mod1Waveform = kWaveRSH;
         s.mod1RateSync = 0.0f;
-        s.mod1Rate = 0.5386656f;  // authored as normalizeModRate(0.6f)
+        s.mod1Rate = kModRateHzRange.toNorm(0.6f);
         s.mod1Depth = 0.25f;
         s.mod1Target = kTargetFreq;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveSaw;
         s.mod2RateSync = 0.0f;
-        s.mod2Rate = 0.3941285f;  // authored as normalizeModRate(0.2f)
+        s.mod2Rate = kModRateHzRange.toNorm(0.2f);
         s.mod2Depth = 0.2f;
         s.mod2Target = kTargetAmp;
         s.evolutionEnable = 1.0f;
-        s.evolutionSpeed = 0.30102998f;  // authored as normalizeEvoSpeed(0.08f)
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.08f);
         s.evolutionDepth = 0.7f;
         s.evolutionMode = kEvoRandomWalk;
         presets.push_back(p);
@@ -1431,7 +1435,7 @@ std::vector<PresetDef> createAllPresets() {
         s.entropy = 0.15f;
         s.exciterType = kExciterImpact;
         s.physModelMix = 0.55f;
-        s.resonanceDecay = 0.5720953f;  // authored as normalizeResDecay(0.35f)
+        s.resonanceDecay = 0.35f;  // seconds
         s.resonanceBrightness = 0.55f;
         s.resonanceStretch = 0.2f;
         s.resonanceScatter = 0.2f;
@@ -1566,7 +1570,7 @@ std::vector<PresetDef> createAllPresets() {
         s.stereoSpread = 0.6f;
         s.mod1Enable = 1.0f;
         s.mod1Waveform = 1.0f;
-        s.mod1Rate = 0.5146787f;
+        s.mod1Rate = kModRateHzRange.toNorm(0.5f);  // authored (decoded as the mis-scaled helper's value)
         s.mod1Depth = 0.2f;
         s.entropy = 0.2f;
         s.resonanceDecay = 0.5f;
@@ -1651,7 +1655,7 @@ std::vector<PresetDef> createAllPresets() {
         s.responsiveness = 0.2f;
         s.stereoSpread = 0.8f;
         s.mod1Enable = 1.0f;
-        s.mod1Rate = 0.30293575f;
+        s.mod1Rate = kModRateHzRange.toNorm(0.1f);  // authored (decoded as the mis-scaled helper's value)
         s.mod1Depth = 0.2f;
         s.mod1Target = 1.0f;
         s.warmth = 0.7f;
@@ -1691,7 +1695,7 @@ std::vector<PresetDef> createAllPresets() {
         s.responsiveness = 0.2f;
         s.stereoSpread = 0.7f;
         s.evolutionEnable = 1.0f;
-        s.evolutionSpeed = 0.15904042f;
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.03f);  // authored (decoded as the mis-scaled helper's value)
         s.evolutionDepth = 0.4f;
         s.detuneSpread = 0.15f;
         s.warmth = 0.5f;
@@ -1775,7 +1779,7 @@ std::vector<PresetDef> createAllPresets() {
         s.responsiveness = 0.3f;
         s.stereoSpread = 0.5f;
         s.evolutionEnable = 1.0f;
-        s.evolutionSpeed = 0.30102998f;
+        s.evolutionSpeed = kEvolutionSpeedHzRange.toNorm(0.08f);  // authored (decoded as the mis-scaled helper's value)
         s.evolutionDepth = 0.3f;
         s.evolutionMode = 0.5f;
         s.warmth = 0.4f;

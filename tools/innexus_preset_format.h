@@ -111,7 +111,7 @@ struct InnexusPresetState {
 
     // --- Physical Modelling: Modal Resonator (Spec 127) ---
     float physModelMix = 0.0f;          // 0-1: blend residual vs physical model
-    float resonanceDecay = 0.6295f;     // normalized (log: 0.01*500^norm = 0.5s)
+    float resonanceDecay = 0.5f;        // plain seconds (0.01-5), the processor's default
     float resonanceBrightness = 0.5f;   // 0-1
     float resonanceStretch = 0.0f;      // 0-1
     float resonanceScatter = 0.0f;      // 0-1
