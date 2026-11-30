@@ -1,26 +1,16 @@
 // =============================================================================
 // Factory Preset Mix Floor Test
 // =============================================================================
-// Loads every shipped .vstpreset the way a host does (the "Comp" chunk through the controller's sync functions, in
-// Processor::getState order) and checks the Mix of the preset's own mode: a factory preset at 0 % Mix plays only
+// Loads every shipped .vstpreset the way a host does (the "Comp" chunk through Iterum::readComponentState and the
+// controller's parameter mapping, as Controller::setComponentState does) and checks the Mix of the preset's own mode: a factory preset at 0 % Mix plays only
 // the dry signal, so the preset does nothing. Prints every preset's mode and Mix.
 //
 // ITERUM_PRESET_DIR points the case at another preset tree (e.g. the installed one) instead of the resources folder.
 // =============================================================================
 
-#include "parameters/granular_params.h"
-#include "parameters/spectral_params.h"
-#include "parameters/freeze_params.h"
-#include "parameters/reverse_params.h"
-#include "parameters/shimmer_params.h"
-#include "parameters/tape_params.h"
-#include "parameters/bbd_params.h"
-#include "parameters/digital_params.h"
-#include "parameters/pingpong_params.h"
-#include "parameters/multitap_params.h"
+#include "parameters/component_state.h"
 #include "plugin_ids.h"
 
-#include "base/source/fstreamer.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
@@ -116,25 +106,11 @@ TEST_CASE("Every factory preset carries an audible Mix on its own mode", "[prese
         REQUIRE(!chunk.empty());
 
         auto* stream = new MemoryStream(chunk.data(), static_cast<TSize>(chunk.size()));
-        IBStreamer streamer(stream, kLittleEndian);
         ParamStore store;
-        float gain = 0.0f;
-        int32 mode = -1;
-        REQUIRE(streamer.readFloat(gain));
-        REQUIRE(streamer.readInt32(mode));
-        Iterum::syncGranularParamsToController(streamer, store);
-        Iterum::syncSpectralParamsToController(streamer, store);
-        Iterum::syncFreezeParamsToController(streamer, store);
-        Iterum::syncReverseParamsToController(streamer, store);
-        Iterum::syncShimmerParamsToController(streamer, store);
-        Iterum::syncTapeParamsToController(streamer, store);
-        Iterum::syncBBDParamsToController(streamer, store);
-        Iterum::syncDigitalParamsToController(streamer, store);
-        Iterum::syncPingPongParamsToController(streamer, store);
-        Iterum::syncMultiTapParamsToController(streamer, store);
-        Iterum::syncTapeSyncParamsToController(streamer, store);
-        Iterum::syncMultiTapLengthParamsToController(streamer, store);
-        Iterum::syncFreezeCaptureParamsToController(streamer, store);
+        Iterum::ComponentState state;
+        REQUIRE(Iterum::readComponentState(stream, state) == kResultTrue);
+        Iterum::componentStateToController(state, [&](Vst::ParamID id, double value) { store.setParamNormalized(id, value); });
+        const int32 mode = state.mode;
         stream->release();
 
         ++presets;

@@ -6,7 +6,7 @@
 // returns (state-path audit T4, route C); see "Definition -> Processor -> getState".
 // ==============================================================================
 
-#include "parameters/component_state_writer.h"  // ${CMAKE_SOURCE_DIR}/plugins/iterum/src
+#include "parameters/component_state.h"  // ${CMAKE_SOURCE_DIR}/plugins/iterum/src
 #include "processor/processor.h"
 
 #include "public.sdk/source/common/memorystream.h"
@@ -15,7 +15,6 @@
 #include <iostream>
 #include <fstream>
 #include <iterator>
-#include <memory>
 #include <vector>
 #include <string>
 #include <filesystem>
@@ -113,7 +112,7 @@ struct TapePreset {
     int head3Enabled = 0;
     float head3Level = 0.5f;
     float head3Pan = 0.5f;
-    // Sync tail (tape_params.h saveTapeSyncParams, after every mode). Without the tail Tape loads on free time.
+    // Sync tail (tape_params.h writeTapeSyncState, after every mode). Without the tail Tape loads on free time.
     int timeMode = 0;               // 0=Free, 1=Synced
     int noteValue = 10;             // 0-20 (default: 1/8 = index 10)
 };
@@ -195,7 +194,7 @@ struct MultiTapPreset {
         1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f
     };
     int snapDivision = 14;          // 0-21 (off + 21 note values), default: 1/4
-    // Pattern Length tail (multitap_params.h saveMultiTapLengthParams). Without the tail: Free.
+    // Pattern Length tail (multitap_params.h writeMultiTapLengthState). Without the tail: Free.
     int customLength = 0;           // 0=Free, 1=1/8 ... 6=2/1
 };
 
@@ -238,7 +237,7 @@ struct FreezePreset {
     float envelopeReleaseMs = 100.0f;   // 0-2000ms
     int envelopeShape = 0;              // 0=Linear, 1=Exponential
 
-    // Capture tail (freeze_params.h saveFreezeCaptureParams, the last fields of the stream). The defaults are what
+    // Capture tail (freeze_params.h writeFreezeCaptureState, the last fields of the stream). The defaults are what
     // a stream without the tail loads as: Hold off, Capture 1/1, Dry = Mix.
     int hold = 0;                       // 0=Off, 1=On
     int captureLength = 2;              // 0=1/4, 1=1/2, 2=1/1, 3=2/1
@@ -272,18 +271,18 @@ struct PresetDef {
 // ==============================================================================
 // Definition -> Processor -> getState (state-path audit T4, route C)
 // ==============================================================================
-// A definition is copied into the processor's own parameter packs (same names,
-// same stored units, no conversion, no clamping), encoded by the processor's
-// writer (Iterum::writeComponentState), loaded with Processor::setState, run for
+// A definition is copied into the processor's ComponentState (same names, same
+// stored units, no conversion, no clamping), encoded by the processor's writer
+// (Iterum::writeComponentState), loaded with Processor::setState, run for
 // one block, and saved with Processor::getState. The generator writes no state.
 
-/// Stores @p value into the atomic @p to, in the atomic's own type (an int32 flag becomes a bool, as on load).
-template <typename Atomic, typename Value>
-void put(Atomic& to, Value value) {
-    to.store(static_cast<decltype(to.load())>(value), std::memory_order_relaxed);
+/// Stores @p value into @p to, in the field's own type (an int32 flag becomes a bool, as on load).
+template <typename Field, typename Value>
+void put(Field& to, Value value) {
+    to = static_cast<Field>(value);
 }
 
-void copyGranular(const GranularPreset& from, Iterum::GranularParams& to) {
+void copyGranular(const GranularPreset& from, Iterum::GranularState& to) {
     put(to.grainSize, from.grainSize);
     put(to.density, from.density);
     put(to.delayTime, from.delayTime);
@@ -304,7 +303,7 @@ void copyGranular(const GranularPreset& from, Iterum::GranularParams& to) {
     put(to.stereoWidth, from.stereoWidth);
 }
 
-void copySpectral(const SpectralPreset& from, Iterum::SpectralParams& to) {
+void copySpectral(const SpectralPreset& from, Iterum::SpectralState& to) {
     put(to.fftSize, from.fftSize);
     put(to.baseDelay, from.baseDelay);
     put(to.spread, from.spread);
@@ -320,7 +319,7 @@ void copySpectral(const SpectralPreset& from, Iterum::SpectralParams& to) {
     put(to.noteValue, from.noteValue);
 }
 
-void copyFreeze(const FreezePreset& from, Iterum::FreezeParams& to) {
+void copyFreeze(const FreezePreset& from, Iterum::FreezeState& to) {
     put(to.dryWet, from.dryWet);
     put(to.patternType, from.patternType);
     put(to.sliceLengthMs, from.sliceLengthMs);
@@ -350,7 +349,7 @@ void copyFreeze(const FreezePreset& from, Iterum::FreezeParams& to) {
     put(to.dryMode, from.dryMode);
 }
 
-void copyReverse(const ReversePreset& from, Iterum::ReverseParams& to) {
+void copyReverse(const ReversePreset& from, Iterum::ReverseState& to) {
     put(to.chunkSize, from.chunkSize);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -363,7 +362,7 @@ void copyReverse(const ReversePreset& from, Iterum::ReverseParams& to) {
     put(to.dryWet, from.dryWet);
 }
 
-void copyShimmer(const ShimmerPreset& from, Iterum::ShimmerParams& to) {
+void copyShimmer(const ShimmerPreset& from, Iterum::ShimmerState& to) {
     put(to.delayTime, from.delayTime);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -377,7 +376,7 @@ void copyShimmer(const ShimmerPreset& from, Iterum::ShimmerParams& to) {
     put(to.dryWet, from.dryWet);
 }
 
-void copyTape(const TapePreset& from, Iterum::TapeParams& to) {
+void copyTape(const TapePreset& from, Iterum::TapeState& to) {
     put(to.motorSpeed, from.motorSpeed);
     put(to.motorInertia, from.motorInertia);
     put(to.wear, from.wear);
@@ -400,7 +399,7 @@ void copyTape(const TapePreset& from, Iterum::TapeParams& to) {
     put(to.noteValue, from.noteValue);
 }
 
-void copyBBD(const BBDPreset& from, Iterum::BBDParams& to) {
+void copyBBD(const BBDPreset& from, Iterum::BBDState& to) {
     put(to.delayTime, from.delayTime);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -412,7 +411,7 @@ void copyBBD(const BBDPreset& from, Iterum::BBDParams& to) {
     put(to.mix, from.mix);
 }
 
-void copyDigital(const DigitalPreset& from, Iterum::DigitalParams& to) {
+void copyDigital(const DigitalPreset& from, Iterum::DigitalState& to) {
     put(to.delayTime, from.delayTime);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -430,7 +429,7 @@ void copyDigital(const DigitalPreset& from, Iterum::DigitalParams& to) {
     put(to.wavefoldSymmetry, from.wavefoldSymmetry);
 }
 
-void copyPingPong(const PingPongPreset& from, Iterum::PingPongParams& to) {
+void copyPingPong(const PingPongPreset& from, Iterum::PingPongState& to) {
     put(to.delayTime, from.delayTime);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -443,7 +442,7 @@ void copyPingPong(const PingPongPreset& from, Iterum::PingPongParams& to) {
     put(to.mix, from.mix);
 }
 
-void copyMultiTap(const MultiTapPreset& from, Iterum::MultiTapParams& to) {
+void copyMultiTap(const MultiTapPreset& from, Iterum::MultiTapState& to) {
     put(to.noteValue, from.noteValue);
     put(to.noteModifier, from.noteModifier);
     put(to.timingPattern, from.timingPattern);
@@ -469,41 +468,22 @@ bool buildComponentState(const PresetDef& preset, std::vector<uint8_t>& out, std
     using namespace Steinberg;
     out.clear();
 
-    auto granular = std::make_unique<Iterum::GranularParams>();
-    auto spectral = std::make_unique<Iterum::SpectralParams>();
-    auto freeze = std::make_unique<Iterum::FreezeParams>();
-    auto reverse = std::make_unique<Iterum::ReverseParams>();
-    auto shimmer = std::make_unique<Iterum::ShimmerParams>();
-    auto tape = std::make_unique<Iterum::TapeParams>();
-    auto bbd = std::make_unique<Iterum::BBDParams>();
-    auto digital = std::make_unique<Iterum::DigitalParams>();
-    auto pingPong = std::make_unique<Iterum::PingPongParams>();
-    auto multiTap = std::make_unique<Iterum::MultiTapParams>();
-    copyGranular(preset.granular, *granular);
-    copySpectral(preset.spectral, *spectral);
-    copyFreeze(preset.freeze, *freeze);
-    copyReverse(preset.reverse, *reverse);
-    copyShimmer(preset.shimmer, *shimmer);
-    copyTape(preset.tape, *tape);
-    copyBBD(preset.bbd, *bbd);
-    copyDigital(preset.digital, *digital);
-    copyPingPong(preset.pingpong, *pingPong);
-    copyMultiTap(preset.multitap, *multiTap);
+    Iterum::ComponentState definition;
+    definition.gain = preset.gain;
+    definition.mode = static_cast<int32>(preset.mode);
+    copyGranular(preset.granular, definition.granular);
+    copySpectral(preset.spectral, definition.spectral);
+    copyFreeze(preset.freeze, definition.freeze);
+    copyReverse(preset.reverse, definition.reverse);
+    copyShimmer(preset.shimmer, definition.shimmer);
+    copyTape(preset.tape, definition.tape);
+    copyBBD(preset.bbd, definition.bbd);
+    copyDigital(preset.digital, definition.digital);
+    copyPingPong(preset.pingpong, definition.pingPong);
+    copyMultiTap(preset.multitap, definition.multiTap);
 
     MemoryStream encoded;
-    if (Iterum::writeComponentState({.gain = preset.gain,
-                                     .mode = static_cast<int32>(preset.mode),
-                                     .granular = *granular,
-                                     .spectral = *spectral,
-                                     .freeze = *freeze,
-                                     .reverse = *reverse,
-                                     .shimmer = *shimmer,
-                                     .tape = *tape,
-                                     .bbd = *bbd,
-                                     .digital = *digital,
-                                     .pingPong = *pingPong,
-                                     .multiTap = *multiTap},
-                                    &encoded) != kResultOk) {
+    if (Iterum::writeComponentState(definition, &encoded) != kResultOk) {
         why = "writeComponentState failed";
         return false;
     }

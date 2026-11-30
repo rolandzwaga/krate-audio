@@ -44,6 +44,57 @@ struct ShimmerParams {
 };
 
 // ==============================================================================
+// ShimmerState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in ShimmerParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct ShimmerState {
+    float delayTime{500.0f};
+    int timeMode{1};
+    int noteValue{Parameters::kNoteValueDefaultIndex};
+    float pitchSemitones{12.0f};
+    float pitchCents{0.0f};
+    float shimmerMix{1.0f};
+    float feedback{0.4f};
+    float diffusionSize{50.0f};
+    bool filterEnabled{false};
+    float filterCutoff{4000.0f};
+    float dryWet{0.5f};
+};
+
+/// The saved fields of @p params.
+inline ShimmerState toShimmerState(const ShimmerParams& params) {
+    ShimmerState s;
+    s.delayTime = params.delayTime.load(std::memory_order_relaxed);
+    s.timeMode = params.timeMode.load(std::memory_order_relaxed);
+    s.noteValue = params.noteValue.load(std::memory_order_relaxed);
+    s.pitchSemitones = params.pitchSemitones.load(std::memory_order_relaxed);
+    s.pitchCents = params.pitchCents.load(std::memory_order_relaxed);
+    s.shimmerMix = params.shimmerMix.load(std::memory_order_relaxed);
+    s.feedback = params.feedback.load(std::memory_order_relaxed);
+    s.diffusionSize = params.diffusionSize.load(std::memory_order_relaxed);
+    s.filterEnabled = params.filterEnabled.load(std::memory_order_relaxed);
+    s.filterCutoff = params.filterCutoff.load(std::memory_order_relaxed);
+    s.dryWet = params.dryWet.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyShimmerState(const ShimmerState& s, ShimmerParams& params) {
+    params.delayTime.store(s.delayTime, std::memory_order_relaxed);
+    params.timeMode.store(s.timeMode, std::memory_order_relaxed);
+    params.noteValue.store(s.noteValue, std::memory_order_relaxed);
+    params.pitchSemitones.store(s.pitchSemitones, std::memory_order_relaxed);
+    params.pitchCents.store(s.pitchCents, std::memory_order_relaxed);
+    params.shimmerMix.store(s.shimmerMix, std::memory_order_relaxed);
+    params.feedback.store(s.feedback, std::memory_order_relaxed);
+    params.diffusionSize.store(s.diffusionSize, std::memory_order_relaxed);
+    params.filterEnabled.store(s.filterEnabled, std::memory_order_relaxed);
+    params.filterCutoff.store(s.filterCutoff, std::memory_order_relaxed);
+    params.dryWet.store(s.dryWet, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 // Called from Processor::processParameterChanges() when a shimmer param changes.
@@ -348,67 +399,65 @@ inline Steinberg::tresult formatShimmerParam(
 // Save/load shimmer parameters to/from stream.
 // ==============================================================================
 
-inline void saveShimmerParams(
-    const ShimmerParams& params,
+inline void writeShimmerState(const ShimmerState& state,
     Steinberg::IBStreamer& streamer)
 {
-    streamer.writeFloat(params.delayTime.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.timeMode.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noteValue.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.pitchSemitones.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.pitchCents.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.shimmerMix.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedback.load(std::memory_order_relaxed));
+    streamer.writeFloat(state.delayTime);
+    streamer.writeInt32(state.timeMode);
+    streamer.writeInt32(state.noteValue);
+    streamer.writeFloat(state.pitchSemitones);
+    streamer.writeFloat(state.pitchCents);
+    streamer.writeFloat(state.shimmerMix);
+    streamer.writeFloat(state.feedback);
     // Note: diffusionAmount parameter removed - always write 1.0 for stream compatibility
     streamer.writeFloat(1.0f);  // Legacy diffusionAmount slot (always 100%)
-    streamer.writeFloat(params.diffusionSize.load(std::memory_order_relaxed));
-    Steinberg::int32 filterEnabled = params.filterEnabled.load(std::memory_order_relaxed) ? 1 : 0;
+    streamer.writeFloat(state.diffusionSize);
+    Steinberg::int32 filterEnabled = state.filterEnabled ? 1 : 0;
     streamer.writeInt32(filterEnabled);
-    streamer.writeFloat(params.filterCutoff.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.dryWet.load(std::memory_order_relaxed));
+    streamer.writeFloat(state.filterCutoff);
+    streamer.writeFloat(state.dryWet);
 }
 
-inline void loadShimmerParams(
-    ShimmerParams& params,
+inline void readShimmerState(ShimmerState& state,
     Steinberg::IBStreamer& streamer)
 {
     Steinberg::int32 intVal = 0;
     float floatVal = 0.0f;
 
     if (streamer.readFloat(floatVal)) {
-        params.delayTime.store(floatVal, std::memory_order_relaxed);
+        state.delayTime = floatVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.timeMode.store(intVal, std::memory_order_relaxed);
+        state.timeMode = intVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.noteValue.store(intVal, std::memory_order_relaxed);
+        state.noteValue = intVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.pitchSemitones.store(floatVal, std::memory_order_relaxed);
+        state.pitchSemitones = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.pitchCents.store(floatVal, std::memory_order_relaxed);
+        state.pitchCents = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.shimmerMix.store(floatVal, std::memory_order_relaxed);
+        state.shimmerMix = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.feedback.store(floatVal, std::memory_order_relaxed);
+        state.feedback = floatVal;
     }
     // Legacy diffusionAmount slot - read and discard for stream compatibility
     streamer.readFloat(floatVal);  // Discard (diffusion is always 100%)
     if (streamer.readFloat(floatVal)) {
-        params.diffusionSize.store(floatVal, std::memory_order_relaxed);
+        state.diffusionSize = floatVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.filterEnabled.store(intVal != 0, std::memory_order_relaxed);
+        state.filterEnabled = intVal != 0;
     }
     if (streamer.readFloat(floatVal)) {
-        params.filterCutoff.store(floatVal, std::memory_order_relaxed);
+        state.filterCutoff = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.dryWet.store(floatVal, std::memory_order_relaxed);
+        state.dryWet = floatVal;
     }
 }
 
@@ -420,9 +469,7 @@ inline void loadShimmerParams(
 // ==============================================================================
 
 template<typename SetParamFunc>
-inline void loadShimmerParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void shimmerStateToController(const ShimmerState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -430,81 +477,59 @@ inline void loadShimmerParamsToController(
     float floatVal = 0.0f;
 
     // Delay Time: 10-5000ms -> normalized = (val-10)/4990
-    if (streamer.readFloat(floatVal)) {
-        setParam(kShimmerDelayTimeId,
-            static_cast<double>((floatVal - 10.0f) / 4990.0f));
-    }
+    floatVal = state.delayTime;
+    setParam(kShimmerDelayTimeId,
+        static_cast<double>((floatVal - 10.0f) / 4990.0f));
 
     // Time Mode: 0-1 -> normalized = val
-    if (streamer.readInt32(intVal)) {
-        setParam(kShimmerTimeModeId, intVal != 0 ? 1.0 : 0.0);
-    }
+    intVal = state.timeMode;
+    setParam(kShimmerTimeModeId, intVal != 0 ? 1.0 : 0.0);
 
     // Note Value: 0-19 -> normalized = val/19
-    if (streamer.readInt32(intVal)) {
-        setParam(kShimmerNoteValueId,
-            static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
-    }
+    intVal = state.noteValue;
+    setParam(kShimmerNoteValueId,
+        static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
 
     // Pitch Semitones: -24 to +24 -> normalized = (val+24)/48
-    if (streamer.readFloat(floatVal)) {
-        setParam(kShimmerPitchSemitonesId,
-            static_cast<double>((floatVal + 24.0f) / 48.0f));
-    }
+    floatVal = state.pitchSemitones;
+    setParam(kShimmerPitchSemitonesId,
+        static_cast<double>((floatVal + 24.0f) / 48.0f));
 
     // Pitch Cents: -100 to +100 -> normalized = (val+100)/200
-    if (streamer.readFloat(floatVal)) {
-        setParam(kShimmerPitchCentsId,
-            static_cast<double>((floatVal + 100.0f) / 200.0f));
-    }
+    floatVal = state.pitchCents;
+    setParam(kShimmerPitchCentsId,
+        static_cast<double>((floatVal + 100.0f) / 200.0f));
 
     // Shimmer Mix: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kShimmerPitchBlendId,
-            static_cast<double>(floatVal));
-    }
+    floatVal = state.shimmerMix;
+    setParam(kShimmerPitchBlendId,
+        static_cast<double>(floatVal));
 
     // Feedback: 0-1.2 -> normalized = val/1.2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kShimmerFeedbackId,
-            static_cast<double>(floatVal / 1.2f));
-    }
+    floatVal = state.feedback;
+    setParam(kShimmerFeedbackId,
+        static_cast<double>(floatVal / 1.2f));
 
-    // Legacy diffusionAmount slot - read and discard for stream compatibility
-    streamer.readFloat(floatVal);  // Discard (diffusion is always 100%)
+    // (The legacy diffusionAmount slot is not state: readShimmerState discards it.)
 
     // Diffusion Size: 0-100% -> normalized = val/100
-    if (streamer.readFloat(floatVal)) {
-        setParam(kShimmerDiffusionSizeId,
-            static_cast<double>(floatVal / 100.0f));
-    }
+    floatVal = state.diffusionSize;
+    setParam(kShimmerDiffusionSizeId,
+        static_cast<double>(floatVal / 100.0f));
 
     // Filter Enabled
-    if (streamer.readInt32(intVal)) {
-        setParam(kShimmerFilterEnabledId, intVal ? 1.0 : 0.0);
-    }
+    intVal = state.filterEnabled ? 1 : 0;
+    setParam(kShimmerFilterEnabledId, intVal ? 1.0 : 0.0);
 
     // Filter Cutoff: 20-20000Hz -> normalized = (val-20)/19980
-    if (streamer.readFloat(floatVal)) {
-        setParam(kShimmerFilterCutoffId,
-            static_cast<double>((floatVal - 20.0f) / 19980.0f));
-    }
+    floatVal = state.filterCutoff;
+    setParam(kShimmerFilterCutoffId,
+        static_cast<double>((floatVal - 20.0f) / 19980.0f));
 
     // Dry/Wet: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kShimmerMixId,
-            static_cast<double>(floatVal));
-    }
-}
-
-inline void syncShimmerParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadShimmerParamsToController(streamer,
-        [&controller](Steinberg::Vst::ParamID id, double normalizedValue) {
-            controller.setParamNormalized(id, normalizedValue);
-        });
+    floatVal = state.dryWet;
+    setParam(kShimmerMixId,
+        static_cast<double>(floatVal));
 }
 
 } // namespace Iterum

@@ -66,14 +66,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::DigitalParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::saveDigitalParams(params, writer);
+        Iterum::writeDigitalState(Iterum::toDigitalState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncDigitalParamsToController(reader, controller);
+        { Iterum::DigitalState state30; Iterum::readDigitalState(state30, reader); Iterum::digitalStateToController(state30, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -84,14 +84,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::BBDParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::saveBBDParams(params, writer);
+        Iterum::writeBBDState(Iterum::toBBDState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncBBDParamsToController(reader, controller);
+        { Iterum::BBDState state31; Iterum::readBBDState(state31, reader); Iterum::bbdStateToController(state31, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -102,14 +102,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::ShimmerParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::saveShimmerParams(params, writer);
+        Iterum::writeShimmerState(Iterum::toShimmerState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncShimmerParamsToController(reader, controller);
+        { Iterum::ShimmerState state32; Iterum::readShimmerState(state32, reader); Iterum::shimmerStateToController(state32, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -120,14 +120,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::ReverseParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::saveReverseParams(params, writer);
+        Iterum::writeReverseState(Iterum::toReverseState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncReverseParamsToController(reader, controller);
+        { Iterum::ReverseState state33; Iterum::readReverseState(state33, reader); Iterum::reverseStateToController(state33, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -138,14 +138,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::FreezeParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::saveFreezeParams(params, writer);
+        Iterum::writeFreezeState(Iterum::toFreezeState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncFreezeParamsToController(reader, controller);
+        { Iterum::FreezeState state34; Iterum::readFreezeState(state34, reader); Iterum::freezeStateToController(state34, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -156,14 +156,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::MultiTapParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::saveMultiTapParams(params, writer);
+        Iterum::writeMultiTapState(Iterum::toMultiTapState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncMultiTapParamsToController(reader, controller);
+        { Iterum::MultiTapState state35; Iterum::readMultiTapState(state35, reader); Iterum::multiTapStateToController(state35, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -174,14 +174,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::GranularParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::saveGranularParams(params, writer);
+        Iterum::writeGranularState(Iterum::toGranularState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncGranularParamsToController(reader, controller);
+        { Iterum::GranularState state36; Iterum::readGranularState(state36, reader); Iterum::granularStateToController(state36, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -192,14 +192,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::SpectralParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::saveSpectralParams(params, writer);
+        Iterum::writeSpectralState(Iterum::toSpectralState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncSpectralParamsToController(reader, controller);
+        { Iterum::SpectralState state37; Iterum::readSpectralState(state37, reader); Iterum::spectralStateToController(state37, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -210,14 +210,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::TapeParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::saveTapeParams(params, writer);
+        Iterum::writeTapeState(Iterum::toTapeState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncTapeParamsToController(reader, controller);
+        { Iterum::TapeState state38; Iterum::readTapeState(state38, reader); Iterum::tapeStateToController(state38, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -228,14 +228,14 @@ TEST_CASE("All modes consume exact bytes written", "[preset][consistency]") {
         Iterum::PingPongParams params;
         MemoryStream stream;
         IBStreamer writer(&stream, kLittleEndian);
-        Iterum::savePingPongParams(params, writer);
+        Iterum::writePingPongState(Iterum::toPingPongState(params), writer);
         int64 written = 0;
         stream.tell(&written);
 
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer reader(&stream, kLittleEndian);
         MockController controller;
-        Iterum::syncPingPongParamsToController(reader, controller);
+        { Iterum::PingPongState state39; Iterum::readPingPongState(state39, reader); Iterum::pingPongStateToController(state39, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
         int64 read = 0;
         stream.tell(&read);
 
@@ -265,13 +265,13 @@ TEST_CASE("Digital params roundtrip preserves values", "[preset][digital][roundt
     // Save to stream
     MemoryStream stream;
     IBStreamer writer(&stream, kLittleEndian);
-    Iterum::saveDigitalParams(params, writer);
+    Iterum::writeDigitalState(Iterum::toDigitalState(params), writer);
 
     // Read back via sync function
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     IBStreamer reader(&stream, kLittleEndian);
     MockController controller;
-    Iterum::syncDigitalParamsToController(reader, controller);
+    { Iterum::DigitalState state40; Iterum::readDigitalState(state40, reader); Iterum::digitalStateToController(state40, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
 
     // Verify key values
     // Note value normalization: index / (kNoteValueDropdownCount - 1) = index / 20
@@ -296,12 +296,12 @@ TEST_CASE("BBD params roundtrip preserves values", "[preset][bbd][roundtrip]") {
 
     MemoryStream stream;
     IBStreamer writer(&stream, kLittleEndian);
-    Iterum::saveBBDParams(params, writer);
+    Iterum::writeBBDState(Iterum::toBBDState(params), writer);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     IBStreamer reader(&stream, kLittleEndian);
     MockController controller;
-    Iterum::syncBBDParamsToController(reader, controller);
+    { Iterum::BBDState state41; Iterum::readBBDState(state41, reader); Iterum::bbdStateToController(state41, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
 
     constexpr double noteValDivisor = Iterum::Parameters::kNoteValueDropdownCount - 1;
     REQUIRE(controller.paramValues[Iterum::kBBDTimeModeId] == Approx(1.0).margin(0.001));
@@ -326,12 +326,12 @@ TEST_CASE("Shimmer params roundtrip preserves values", "[preset][shimmer][roundt
 
     MemoryStream stream;
     IBStreamer writer(&stream, kLittleEndian);
-    Iterum::saveShimmerParams(params, writer);
+    Iterum::writeShimmerState(Iterum::toShimmerState(params), writer);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     IBStreamer reader(&stream, kLittleEndian);
     MockController controller;
-    Iterum::syncShimmerParamsToController(reader, controller);
+    { Iterum::ShimmerState state42; Iterum::readShimmerState(state42, reader); Iterum::shimmerStateToController(state42, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
 
     constexpr double noteValDivisor = Iterum::Parameters::kNoteValueDropdownCount - 1;
     REQUIRE(controller.paramValues[Iterum::kShimmerTimeModeId] == Approx(1.0).margin(0.001));
@@ -355,12 +355,12 @@ TEST_CASE("MultiTap params roundtrip preserves values", "[preset][multitap][roun
 
     MemoryStream stream;
     IBStreamer writer(&stream, kLittleEndian);
-    Iterum::saveMultiTapParams(params, writer);
+    Iterum::writeMultiTapState(Iterum::toMultiTapState(params), writer);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     IBStreamer reader(&stream, kLittleEndian);
     MockController controller;
-    Iterum::syncMultiTapParamsToController(reader, controller);
+    { Iterum::MultiTapState state43; Iterum::readMultiTapState(state43, reader); Iterum::multiTapStateToController(state43, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
 
     // Note Value: 0-9 -> normalized = val/9
     REQUIRE(controller.paramValues[Iterum::kMultiTapNoteValueId] == Approx(4.0 / 9.0).margin(0.001));
@@ -384,12 +384,12 @@ TEST_CASE("Reverse params roundtrip preserves values", "[preset][reverse][roundt
 
     MemoryStream stream;
     IBStreamer writer(&stream, kLittleEndian);
-    Iterum::saveReverseParams(params, writer);
+    Iterum::writeReverseState(Iterum::toReverseState(params), writer);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     IBStreamer reader(&stream, kLittleEndian);
     MockController controller;
-    Iterum::syncReverseParamsToController(reader, controller);
+    { Iterum::ReverseState state44; Iterum::readReverseState(state44, reader); Iterum::reverseStateToController(state44, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
 
     constexpr double noteValDivisor = Iterum::Parameters::kNoteValueDropdownCount - 1;
     REQUIRE(controller.paramValues[Iterum::kReverseTimeModeId] == Approx(1.0).margin(0.001));
@@ -405,25 +405,25 @@ TEST_CASE("Freeze params roundtrip preserves values", "[preset][freeze][roundtri
 
     MemoryStream stream;
     IBStreamer writer(&stream, kLittleEndian);
-    Iterum::saveFreezeParams(params, writer);
+    Iterum::writeFreezeState(Iterum::toFreezeState(params), writer);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     IBStreamer reader(&stream, kLittleEndian);
     MockController controller;
-    Iterum::syncFreezeParamsToController(reader, controller);
+    { Iterum::FreezeState state45; Iterum::readFreezeState(state45, reader); Iterum::freezeStateToController(state45, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
 
     REQUIRE(controller.paramValues[Iterum::kFreezeMixId] == Approx(0.8).margin(0.001));
 }
 
 TEST_CASE("Tape sync params roundtrip preserves values", "[preset][tape][roundtrip]") {
-    // Tempo sync is stored after every mode's block (see saveTapeSyncParams)
+    // Tempo sync is stored after every mode's block (see writeTapeSyncState)
     Iterum::TapeParams params;
     params.timeMode.store(1);
     params.noteValue.store(13);  // 1/4
 
     MemoryStream stream;
     IBStreamer writer(&stream, kLittleEndian);
-    Iterum::saveTapeSyncParams(params, writer);
+    Iterum::writeTapeSyncState(Iterum::toTapeState(params), writer);
     int64 written = 0;
     stream.tell(&written);
 
@@ -431,14 +431,14 @@ TEST_CASE("Tape sync params roundtrip preserves values", "[preset][tape][roundtr
     IBStreamer processorReader(&stream, kLittleEndian);
     Iterum::TapeParams loaded;
     loaded.timeMode.store(0);
-    Iterum::loadTapeSyncParams(loaded, processorReader);
+    { auto loaded46 = Iterum::toTapeState(loaded); Iterum::readTapeSyncState(loaded46, processorReader); Iterum::applyTapeState(loaded46, loaded); }
     REQUIRE(loaded.timeMode.load() == 1);
     REQUIRE(loaded.noteValue.load() == 13);
 
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     IBStreamer controllerReader(&stream, kLittleEndian);
     MockController controller;
-    Iterum::syncTapeSyncParamsToController(controllerReader, controller);
+    { Iterum::TapeState state47; Iterum::readTapeSyncState(state47, controllerReader); Iterum::tapeSyncStateToController(state47, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
     int64 read = 0;
     stream.tell(&read);
 
@@ -456,12 +456,12 @@ TEST_CASE("A state saved before Tape had sync loads Tape on free time", "[preset
     IBStreamer processorReader(&stream, kLittleEndian);
     Iterum::TapeParams loaded;
     REQUIRE(loaded.timeMode.load() == 1);  // a fresh instance is synced
-    Iterum::loadTapeSyncParams(loaded, processorReader);
+    { auto loaded48 = Iterum::toTapeState(loaded); Iterum::readTapeSyncState(loaded48, processorReader); Iterum::applyTapeState(loaded48, loaded); }
     REQUIRE(loaded.timeMode.load() == 0);
 
     IBStreamer controllerReader(&stream, kLittleEndian);
     MockController controller;
     controller.paramValues[Iterum::kTapeTimeModeId] = 1.0;
-    Iterum::syncTapeSyncParamsToController(controllerReader, controller);
+    { Iterum::TapeState state49; Iterum::readTapeSyncState(state49, controllerReader); Iterum::tapeSyncStateToController(state49, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
     REQUIRE(controller.paramValues[Iterum::kTapeTimeModeId] == Approx(0.0));
 }

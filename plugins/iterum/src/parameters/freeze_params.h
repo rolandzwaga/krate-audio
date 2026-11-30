@@ -78,6 +78,114 @@ struct FreezeParams {
 };
 
 // ==============================================================================
+// FreezeState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in FreezeParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct FreezeState {
+    float dryWet{1.0f};
+    int patternType{static_cast<int>(Krate::DSP::kDefaultPatternType)};
+    float sliceLengthMs{Krate::DSP::PatternFreezeConstants::kDefaultSliceLengthMs};
+    int sliceMode{static_cast<int>(Krate::DSP::kDefaultSliceMode)};
+    int euclideanSteps{Krate::DSP::PatternFreezeConstants::kDefaultEuclideanSteps};
+    int euclideanHits{Krate::DSP::PatternFreezeConstants::kDefaultEuclideanHits};
+    int euclideanRotation{Krate::DSP::PatternFreezeConstants::kDefaultEuclideanRotation};
+    int patternRate{Parameters::kNoteValueDefaultIndex};
+    float granularDensity{Krate::DSP::PatternFreezeConstants::kDefaultGranularDensityHz};
+    float granularPositionJitter{Krate::DSP::PatternFreezeConstants::kDefaultPositionJitter};
+    float granularSizeJitter{Krate::DSP::PatternFreezeConstants::kDefaultSizeJitter};
+    float granularGrainSize{Krate::DSP::PatternFreezeConstants::kDefaultGranularGrainSizeMs};
+    int droneVoiceCount{Krate::DSP::PatternFreezeConstants::kDefaultDroneVoices};
+    int droneInterval{static_cast<int>(Krate::DSP::kDefaultPitchInterval)};
+    float droneDrift{Krate::DSP::PatternFreezeConstants::kDefaultDroneDrift};
+    float droneDriftRate{Krate::DSP::PatternFreezeConstants::kDefaultDroneDriftRateHz};
+    int noiseColor{static_cast<int>(Krate::DSP::kDefaultNoiseColor)};
+    int noiseBurstRate{Parameters::kNoteValueDefaultIndex};
+    int noiseFilterType{0};
+    float noiseFilterCutoff{Krate::DSP::PatternFreezeConstants::kDefaultNoiseFilterCutoffHz};
+    float noiseFilterSweep{Krate::DSP::PatternFreezeConstants::kDefaultNoiseFilterSweep};
+    float envelopeAttackMs{Krate::DSP::PatternFreezeConstants::kDefaultEnvelopeAttackMs};
+    float envelopeReleaseMs{Krate::DSP::PatternFreezeConstants::kDefaultEnvelopeReleaseMs};
+    int envelopeShape{static_cast<int>(Krate::DSP::kDefaultEnvelopeShape)};
+    int hold{0};
+    int captureLength{static_cast<int>(Krate::DSP::kDefaultCaptureLength)};
+    int dryMode{static_cast<int>(Krate::DSP::kDefaultDryMode)};
+};
+
+/// The saved fields of @p params.
+inline FreezeState toFreezeState(const FreezeParams& params) {
+    FreezeState s;
+    s.dryWet = params.dryWet.load(std::memory_order_relaxed);
+    s.patternType = params.patternType.load(std::memory_order_relaxed);
+    s.sliceLengthMs = params.sliceLengthMs.load(std::memory_order_relaxed);
+    s.sliceMode = params.sliceMode.load(std::memory_order_relaxed);
+    s.euclideanSteps = params.euclideanSteps.load(std::memory_order_relaxed);
+    s.euclideanHits = params.euclideanHits.load(std::memory_order_relaxed);
+    s.euclideanRotation = params.euclideanRotation.load(std::memory_order_relaxed);
+    s.patternRate = params.patternRate.load(std::memory_order_relaxed);
+    s.granularDensity = params.granularDensity.load(std::memory_order_relaxed);
+    s.granularPositionJitter = params.granularPositionJitter.load(std::memory_order_relaxed);
+    s.granularSizeJitter = params.granularSizeJitter.load(std::memory_order_relaxed);
+    s.granularGrainSize = params.granularGrainSize.load(std::memory_order_relaxed);
+    s.droneVoiceCount = params.droneVoiceCount.load(std::memory_order_relaxed);
+    s.droneInterval = params.droneInterval.load(std::memory_order_relaxed);
+    s.droneDrift = params.droneDrift.load(std::memory_order_relaxed);
+    s.droneDriftRate = params.droneDriftRate.load(std::memory_order_relaxed);
+    s.noiseColor = params.noiseColor.load(std::memory_order_relaxed);
+    s.noiseBurstRate = params.noiseBurstRate.load(std::memory_order_relaxed);
+    s.noiseFilterType = params.noiseFilterType.load(std::memory_order_relaxed);
+    s.noiseFilterCutoff = params.noiseFilterCutoff.load(std::memory_order_relaxed);
+    s.noiseFilterSweep = params.noiseFilterSweep.load(std::memory_order_relaxed);
+    s.envelopeAttackMs = params.envelopeAttackMs.load(std::memory_order_relaxed);
+    s.envelopeReleaseMs = params.envelopeReleaseMs.load(std::memory_order_relaxed);
+    s.envelopeShape = params.envelopeShape.load(std::memory_order_relaxed);
+    s.hold = params.hold.load(std::memory_order_relaxed);
+    s.captureLength = params.captureLength.load(std::memory_order_relaxed);
+    s.dryMode = params.dryMode.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyFreezeState(const FreezeState& s, FreezeParams& params) {
+    params.dryWet.store(s.dryWet, std::memory_order_relaxed);
+    params.patternType.store(s.patternType, std::memory_order_relaxed);
+    params.sliceLengthMs.store(s.sliceLengthMs, std::memory_order_relaxed);
+    params.sliceMode.store(s.sliceMode, std::memory_order_relaxed);
+    params.euclideanSteps.store(s.euclideanSteps, std::memory_order_relaxed);
+    params.euclideanHits.store(s.euclideanHits, std::memory_order_relaxed);
+    params.euclideanRotation.store(s.euclideanRotation, std::memory_order_relaxed);
+    params.patternRate.store(s.patternRate, std::memory_order_relaxed);
+    params.granularDensity.store(s.granularDensity, std::memory_order_relaxed);
+    params.granularPositionJitter.store(s.granularPositionJitter, std::memory_order_relaxed);
+    params.granularSizeJitter.store(s.granularSizeJitter, std::memory_order_relaxed);
+    params.granularGrainSize.store(s.granularGrainSize, std::memory_order_relaxed);
+    params.droneVoiceCount.store(s.droneVoiceCount, std::memory_order_relaxed);
+    params.droneInterval.store(s.droneInterval, std::memory_order_relaxed);
+    params.droneDrift.store(s.droneDrift, std::memory_order_relaxed);
+    params.droneDriftRate.store(s.droneDriftRate, std::memory_order_relaxed);
+    params.noiseColor.store(s.noiseColor, std::memory_order_relaxed);
+    params.noiseBurstRate.store(s.noiseBurstRate, std::memory_order_relaxed);
+    params.noiseFilterType.store(s.noiseFilterType, std::memory_order_relaxed);
+    params.noiseFilterCutoff.store(s.noiseFilterCutoff, std::memory_order_relaxed);
+    params.noiseFilterSweep.store(s.noiseFilterSweep, std::memory_order_relaxed);
+    params.envelopeAttackMs.store(s.envelopeAttackMs, std::memory_order_relaxed);
+    params.envelopeReleaseMs.store(s.envelopeReleaseMs, std::memory_order_relaxed);
+    params.envelopeShape.store(s.envelopeShape, std::memory_order_relaxed);
+    params.hold.store(s.hold, std::memory_order_relaxed);
+    params.captureLength.store(s.captureLength, std::memory_order_relaxed);
+    params.dryMode.store(s.dryMode, std::memory_order_relaxed);
+
+    // The normalized Hits / Rotation a later Steps change recomputes from (design 3.4)
+    const int steps = s.euclideanSteps;
+    if (steps > 1) {
+        params.euclideanHitsNorm.store(
+            static_cast<double>(s.euclideanHits - 1) / static_cast<double>(steps - 1), std::memory_order_relaxed);
+        params.euclideanRotationNorm.store(
+            static_cast<double>(s.euclideanRotation) / static_cast<double>(steps - 1), std::memory_order_relaxed);
+    }
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 
@@ -659,254 +767,123 @@ inline Steinberg::tresult formatFreezeParam(
 // State Persistence
 // ==============================================================================
 
-inline void saveFreezeParams(const FreezeParams& params, Steinberg::IBStreamer& streamer) {
+inline void writeFreezeState(const FreezeState& state, Steinberg::IBStreamer& streamer) {
     // Pattern Freeze state format (spec 069)
     // All parameters saved for full preset support
 
     // Core parameters
-    streamer.writeFloat(params.dryWet.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.patternType.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.sliceLengthMs.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.sliceMode.load(std::memory_order_relaxed));
+    streamer.writeFloat(state.dryWet);
+    streamer.writeInt32(state.patternType);
+    streamer.writeFloat(state.sliceLengthMs);
+    streamer.writeInt32(state.sliceMode);
 
     // Euclidean parameters
-    streamer.writeInt32(params.euclideanSteps.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.euclideanHits.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.euclideanRotation.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.patternRate.load(std::memory_order_relaxed));
+    streamer.writeInt32(state.euclideanSteps);
+    streamer.writeInt32(state.euclideanHits);
+    streamer.writeInt32(state.euclideanRotation);
+    streamer.writeInt32(state.patternRate);
 
     // Granular parameters
-    streamer.writeFloat(params.granularDensity.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.granularPositionJitter.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.granularSizeJitter.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.granularGrainSize.load(std::memory_order_relaxed));
+    streamer.writeFloat(state.granularDensity);
+    streamer.writeFloat(state.granularPositionJitter);
+    streamer.writeFloat(state.granularSizeJitter);
+    streamer.writeFloat(state.granularGrainSize);
 
     // Drone parameters
-    streamer.writeInt32(params.droneVoiceCount.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.droneInterval.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.droneDrift.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.droneDriftRate.load(std::memory_order_relaxed));
+    streamer.writeInt32(state.droneVoiceCount);
+    streamer.writeInt32(state.droneInterval);
+    streamer.writeFloat(state.droneDrift);
+    streamer.writeFloat(state.droneDriftRate);
 
     // Noise parameters
-    streamer.writeInt32(params.noiseColor.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noiseBurstRate.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noiseFilterType.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.noiseFilterCutoff.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.noiseFilterSweep.load(std::memory_order_relaxed));
+    streamer.writeInt32(state.noiseColor);
+    streamer.writeInt32(state.noiseBurstRate);
+    streamer.writeInt32(state.noiseFilterType);
+    streamer.writeFloat(state.noiseFilterCutoff);
+    streamer.writeFloat(state.noiseFilterSweep);
 
     // Envelope parameters
-    streamer.writeFloat(params.envelopeAttackMs.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.envelopeReleaseMs.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.envelopeShape.load(std::memory_order_relaxed));
+    streamer.writeFloat(state.envelopeAttackMs);
+    streamer.writeFloat(state.envelopeReleaseMs);
+    streamer.writeInt32(state.envelopeShape);
 }
 
-inline void loadFreezeParams(FreezeParams& params, Steinberg::IBStreamer& streamer) {
+inline void readFreezeState(FreezeState& state, Steinberg::IBStreamer& streamer) {
     Steinberg::int32 intVal = 0;
     float floatVal = 0.0f;
 
     // Core parameters
     if (streamer.readFloat(floatVal))
-        params.dryWet.store(floatVal, std::memory_order_relaxed);
+        state.dryWet = floatVal;
     if (streamer.readInt32(intVal))
-        params.patternType.store(intVal, std::memory_order_relaxed);
+        state.patternType = intVal;
     if (streamer.readFloat(floatVal))
-        params.sliceLengthMs.store(floatVal, std::memory_order_relaxed);
+        state.sliceLengthMs = floatVal;
     if (streamer.readInt32(intVal))
-        params.sliceMode.store(intVal, std::memory_order_relaxed);
+        state.sliceMode = intVal;
 
     // Euclidean parameters
     if (streamer.readInt32(intVal))
-        params.euclideanSteps.store(intVal, std::memory_order_relaxed);
+        state.euclideanSteps = intVal;
     if (streamer.readInt32(intVal))
-        params.euclideanHits.store(intVal, std::memory_order_relaxed);
+        state.euclideanHits = intVal;
     if (streamer.readInt32(intVal))
-        params.euclideanRotation.store(intVal, std::memory_order_relaxed);
+        state.euclideanRotation = intVal;
     if (streamer.readInt32(intVal))
-        params.patternRate.store(intVal, std::memory_order_relaxed);
+        state.patternRate = intVal;
 
     // Granular parameters
     if (streamer.readFloat(floatVal))
-        params.granularDensity.store(floatVal, std::memory_order_relaxed);
+        state.granularDensity = floatVal;
     if (streamer.readFloat(floatVal))
-        params.granularPositionJitter.store(floatVal, std::memory_order_relaxed);
+        state.granularPositionJitter = floatVal;
     if (streamer.readFloat(floatVal))
-        params.granularSizeJitter.store(floatVal, std::memory_order_relaxed);
+        state.granularSizeJitter = floatVal;
     if (streamer.readFloat(floatVal))
-        params.granularGrainSize.store(floatVal, std::memory_order_relaxed);
+        state.granularGrainSize = floatVal;
 
     // Drone parameters
     if (streamer.readInt32(intVal))
-        params.droneVoiceCount.store(intVal, std::memory_order_relaxed);
+        state.droneVoiceCount = intVal;
     if (streamer.readInt32(intVal))
-        params.droneInterval.store(intVal, std::memory_order_relaxed);
+        state.droneInterval = intVal;
     if (streamer.readFloat(floatVal))
-        params.droneDrift.store(floatVal, std::memory_order_relaxed);
+        state.droneDrift = floatVal;
     if (streamer.readFloat(floatVal))
-        params.droneDriftRate.store(floatVal, std::memory_order_relaxed);
+        state.droneDriftRate = floatVal;
 
     // Noise parameters
     if (streamer.readInt32(intVal))
-        params.noiseColor.store(intVal, std::memory_order_relaxed);
+        state.noiseColor = intVal;
     if (streamer.readInt32(intVal))
-        params.noiseBurstRate.store(intVal, std::memory_order_relaxed);
+        state.noiseBurstRate = intVal;
     if (streamer.readInt32(intVal))
-        params.noiseFilterType.store(intVal, std::memory_order_relaxed);
+        state.noiseFilterType = intVal;
     if (streamer.readFloat(floatVal))
-        params.noiseFilterCutoff.store(floatVal, std::memory_order_relaxed);
+        state.noiseFilterCutoff = floatVal;
     if (streamer.readFloat(floatVal))
-        params.noiseFilterSweep.store(floatVal, std::memory_order_relaxed);
+        state.noiseFilterSweep = floatVal;
 
     // Envelope parameters
     if (streamer.readFloat(floatVal))
-        params.envelopeAttackMs.store(floatVal, std::memory_order_relaxed);
+        state.envelopeAttackMs = floatVal;
     if (streamer.readFloat(floatVal))
-        params.envelopeReleaseMs.store(floatVal, std::memory_order_relaxed);
+        state.envelopeReleaseMs = floatVal;
     if (streamer.readInt32(intVal))
-        params.envelopeShape.store(intVal, std::memory_order_relaxed);
-
-    // The normalized Hits / Rotation a later Steps change recomputes from (design 3.4)
-    const int steps = params.euclideanSteps.load(std::memory_order_relaxed);
-    if (steps > 1) {
-        params.euclideanHitsNorm.store(
-            static_cast<double>(params.euclideanHits.load(std::memory_order_relaxed) - 1) /
-            static_cast<double>(steps - 1), std::memory_order_relaxed);
-        params.euclideanRotationNorm.store(
-            static_cast<double>(params.euclideanRotation.load(std::memory_order_relaxed)) /
-            static_cast<double>(steps - 1), std::memory_order_relaxed);
-    }
+        state.envelopeShape = intVal;
 }
 
 // ==============================================================================
 // State Synchronization (Controller -> Processor state sync)
 // ==============================================================================
 
-inline void syncFreezeParamsToController(
-    const FreezeParams& params,
-    Steinberg::Vst::IEditController* controller) {
-
-    using namespace Steinberg::Vst;
-
-    // Core parameters
-    controller->setParamNormalized(kFreezeMixId,
-        params.dryWet.load(std::memory_order_relaxed));
-
-    // Pattern type (4 types: 0-3)
-    controller->setParamNormalized(kFreezePatternTypeId,
-        params.patternType.load(std::memory_order_relaxed) / 3.0);
-
-    // Slice length (10-2000ms)
-    controller->setParamNormalized(kFreezeSliceLengthId,
-        (params.sliceLengthMs.load(std::memory_order_relaxed) -
-         Krate::DSP::PatternFreezeConstants::kMinSliceLengthMs) /
-        (Krate::DSP::PatternFreezeConstants::kMaxSliceLengthMs -
-         Krate::DSP::PatternFreezeConstants::kMinSliceLengthMs));
-
-    // Slice mode (0 or 1)
-    controller->setParamNormalized(kFreezeSliceModeId,
-        params.sliceMode.load(std::memory_order_relaxed) >= 1 ? 1.0 : 0.0);
-
-    // Euclidean parameters
-    controller->setParamNormalized(kFreezeEuclideanStepsId,
-        static_cast<double>(params.euclideanSteps.load(std::memory_order_relaxed) -
-                            Krate::DSP::PatternFreezeConstants::kMinEuclideanSteps) /
-        static_cast<double>(Krate::DSP::PatternFreezeConstants::kMaxEuclideanSteps -
-                            Krate::DSP::PatternFreezeConstants::kMinEuclideanSteps));
-
-    int steps = params.euclideanSteps.load(std::memory_order_relaxed);
-    controller->setParamNormalized(kFreezeEuclideanHitsId,
-        static_cast<double>(params.euclideanHits.load(std::memory_order_relaxed) - 1) /
-        static_cast<double>(steps - 1));
-
-    controller->setParamNormalized(kFreezeEuclideanRotationId,
-        static_cast<double>(params.euclideanRotation.load(std::memory_order_relaxed)) /
-        static_cast<double>(steps - 1));
-
-    controller->setParamNormalized(kFreezePatternRateId,
-        params.patternRate.load(std::memory_order_relaxed) /
-        static_cast<double>(Parameters::kNoteValueDropdownCount - 1));
-
-    // Granular parameters
-    controller->setParamNormalized(kFreezeGranularDensityId,
-        (params.granularDensity.load(std::memory_order_relaxed) -
-         Krate::DSP::PatternFreezeConstants::kMinGranularDensityHz) /
-        (Krate::DSP::PatternFreezeConstants::kMaxGranularDensityHz -
-         Krate::DSP::PatternFreezeConstants::kMinGranularDensityHz));
-
-    controller->setParamNormalized(kFreezeGranularPositionJitterId,
-        params.granularPositionJitter.load(std::memory_order_relaxed));
-
-    controller->setParamNormalized(kFreezeGranularSizeJitterId,
-        params.granularSizeJitter.load(std::memory_order_relaxed));
-
-    controller->setParamNormalized(kFreezeGranularGrainSizeId,
-        (params.granularGrainSize.load(std::memory_order_relaxed) -
-         Krate::DSP::PatternFreezeConstants::kMinGranularGrainSizeMs) /
-        (Krate::DSP::PatternFreezeConstants::kMaxGranularGrainSizeMs -
-         Krate::DSP::PatternFreezeConstants::kMinGranularGrainSizeMs));
-
-    // Drone parameters
-    controller->setParamNormalized(kFreezeDroneVoiceCountId,
-        static_cast<double>(params.droneVoiceCount.load(std::memory_order_relaxed) -
-                            Krate::DSP::PatternFreezeConstants::kMinDroneVoices) /
-        static_cast<double>(Krate::DSP::PatternFreezeConstants::kMaxDroneVoices -
-                            Krate::DSP::PatternFreezeConstants::kMinDroneVoices));
-
-    controller->setParamNormalized(kFreezeDroneIntervalId,
-        params.droneInterval.load(std::memory_order_relaxed) / 5.0);
-
-    controller->setParamNormalized(kFreezeDroneDriftId,
-        params.droneDrift.load(std::memory_order_relaxed));
-
-    controller->setParamNormalized(kFreezeDroneDriftRateId,
-        (params.droneDriftRate.load(std::memory_order_relaxed) -
-         Krate::DSP::PatternFreezeConstants::kMinDroneDriftRateHz) /
-        (Krate::DSP::PatternFreezeConstants::kMaxDroneDriftRateHz -
-         Krate::DSP::PatternFreezeConstants::kMinDroneDriftRateHz));
-
-    // Noise parameters
-    controller->setParamNormalized(kFreezeNoiseColorId,
-        params.noiseColor.load(std::memory_order_relaxed) / 7.0);
-
-    controller->setParamNormalized(kFreezeNoiseBurstRateId,
-        params.noiseBurstRate.load(std::memory_order_relaxed) /
-        static_cast<double>(Parameters::kNoteValueDropdownCount - 1));
-
-    controller->setParamNormalized(kFreezeNoiseFilterTypeId,
-        params.noiseFilterType.load(std::memory_order_relaxed) / 2.0);
-
-    // Noise filter cutoff (log scale: 20-20000Hz)
-    controller->setParamNormalized(kFreezeNoiseFilterCutoffId,
-        std::log(params.noiseFilterCutoff.load(std::memory_order_relaxed) / 20.0f) /
-        std::log(1000.0f));
-
-    controller->setParamNormalized(kFreezeNoiseFilterSweepId,
-        params.noiseFilterSweep.load(std::memory_order_relaxed));
-
-    // Envelope parameters
-    controller->setParamNormalized(kFreezeEnvelopeAttackId,
-        (params.envelopeAttackMs.load(std::memory_order_relaxed) -
-         Krate::DSP::PatternFreezeConstants::kMinEnvelopeAttackMs) /
-        (Krate::DSP::PatternFreezeConstants::kMaxEnvelopeAttackMs -
-         Krate::DSP::PatternFreezeConstants::kMinEnvelopeAttackMs));
-
-    controller->setParamNormalized(kFreezeEnvelopeReleaseId,
-        (params.envelopeReleaseMs.load(std::memory_order_relaxed) -
-         Krate::DSP::PatternFreezeConstants::kMinEnvelopeReleaseMs) /
-        (Krate::DSP::PatternFreezeConstants::kMaxEnvelopeReleaseMs -
-         Krate::DSP::PatternFreezeConstants::kMinEnvelopeReleaseMs));
-
-    controller->setParamNormalized(kFreezeEnvelopeShapeId,
-        params.envelopeShape.load(std::memory_order_relaxed) >= 1 ? 1.0 : 0.0);
-}
 
 // ==============================================================================
-// Controller State Sync (from IBStreamer) - Template Version
+// Controller State Sync (from the saved fields) - Template Version
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadFreezeParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void freezeStateToController(const FreezeState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -914,172 +891,137 @@ inline void loadFreezeParamsToController(
     float floatVal = 0.0f;
 
     // Core parameters - dryWet (0-1)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeMixId, static_cast<double>(floatVal));
-    }
+    floatVal = state.dryWet;
+    setParam(kFreezeMixId, static_cast<double>(floatVal));
 
     // Pattern type (0-3 -> normalize to 0-1)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezePatternTypeId, intVal / 3.0);
-    }
+    intVal = state.patternType;
+    setParam(kFreezePatternTypeId, intVal / 3.0);
 
     // Slice length (10-2000ms)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeSliceLengthId,
-            (floatVal - Krate::DSP::PatternFreezeConstants::kMinSliceLengthMs) /
-            (Krate::DSP::PatternFreezeConstants::kMaxSliceLengthMs -
-             Krate::DSP::PatternFreezeConstants::kMinSliceLengthMs));
-    }
+    floatVal = state.sliceLengthMs;
+    setParam(kFreezeSliceLengthId,
+        (floatVal - Krate::DSP::PatternFreezeConstants::kMinSliceLengthMs) /
+        (Krate::DSP::PatternFreezeConstants::kMaxSliceLengthMs -
+         Krate::DSP::PatternFreezeConstants::kMinSliceLengthMs));
 
     // Slice mode (0 or 1)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezeSliceModeId, intVal >= 1 ? 1.0 : 0.0);
-    }
+    intVal = state.sliceMode;
+    setParam(kFreezeSliceModeId, intVal >= 1 ? 1.0 : 0.0);
 
     // Euclidean steps (2-32)
     int steps = Krate::DSP::PatternFreezeConstants::kDefaultEuclideanSteps;
-    if (streamer.readInt32(intVal)) {
-        steps = intVal;
-        setParam(kFreezeEuclideanStepsId,
-            static_cast<double>(intVal - Krate::DSP::PatternFreezeConstants::kMinEuclideanSteps) /
-            static_cast<double>(Krate::DSP::PatternFreezeConstants::kMaxEuclideanSteps -
-                                Krate::DSP::PatternFreezeConstants::kMinEuclideanSteps));
-    }
+    intVal = state.euclideanSteps;
+    steps = intVal;
+    setParam(kFreezeEuclideanStepsId,
+        static_cast<double>(intVal - Krate::DSP::PatternFreezeConstants::kMinEuclideanSteps) /
+        static_cast<double>(Krate::DSP::PatternFreezeConstants::kMaxEuclideanSteps -
+                            Krate::DSP::PatternFreezeConstants::kMinEuclideanSteps));
 
     // Euclidean hits (1-steps)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezeEuclideanHitsId,
-            static_cast<double>(intVal - 1) / static_cast<double>(steps - 1));
-    }
+    intVal = state.euclideanHits;
+    setParam(kFreezeEuclideanHitsId,
+        static_cast<double>(intVal - 1) / static_cast<double>(steps - 1));
 
     // Euclidean rotation (0 to steps-1)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezeEuclideanRotationId,
-            static_cast<double>(intVal) / static_cast<double>(steps - 1));
-    }
+    intVal = state.euclideanRotation;
+    setParam(kFreezeEuclideanRotationId,
+        static_cast<double>(intVal) / static_cast<double>(steps - 1));
 
     // Pattern rate (note value index)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezePatternRateId,
-            intVal / static_cast<double>(Parameters::kNoteValueDropdownCount - 1));
-    }
+    intVal = state.patternRate;
+    setParam(kFreezePatternRateId,
+        intVal / static_cast<double>(Parameters::kNoteValueDropdownCount - 1));
 
     // Granular density (1-50 Hz)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeGranularDensityId,
-            (floatVal - Krate::DSP::PatternFreezeConstants::kMinGranularDensityHz) /
-            (Krate::DSP::PatternFreezeConstants::kMaxGranularDensityHz -
-             Krate::DSP::PatternFreezeConstants::kMinGranularDensityHz));
-    }
+    floatVal = state.granularDensity;
+    setParam(kFreezeGranularDensityId,
+        (floatVal - Krate::DSP::PatternFreezeConstants::kMinGranularDensityHz) /
+        (Krate::DSP::PatternFreezeConstants::kMaxGranularDensityHz -
+         Krate::DSP::PatternFreezeConstants::kMinGranularDensityHz));
 
     // Granular position jitter (0-1)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeGranularPositionJitterId, static_cast<double>(floatVal));
-    }
+    floatVal = state.granularPositionJitter;
+    setParam(kFreezeGranularPositionJitterId, static_cast<double>(floatVal));
 
     // Granular size jitter (0-1)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeGranularSizeJitterId, static_cast<double>(floatVal));
-    }
+    floatVal = state.granularSizeJitter;
+    setParam(kFreezeGranularSizeJitterId, static_cast<double>(floatVal));
 
     // Granular grain size (10-500ms)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeGranularGrainSizeId,
-            (floatVal - Krate::DSP::PatternFreezeConstants::kMinGranularGrainSizeMs) /
-            (Krate::DSP::PatternFreezeConstants::kMaxGranularGrainSizeMs -
-             Krate::DSP::PatternFreezeConstants::kMinGranularGrainSizeMs));
-    }
+    floatVal = state.granularGrainSize;
+    setParam(kFreezeGranularGrainSizeId,
+        (floatVal - Krate::DSP::PatternFreezeConstants::kMinGranularGrainSizeMs) /
+        (Krate::DSP::PatternFreezeConstants::kMaxGranularGrainSizeMs -
+         Krate::DSP::PatternFreezeConstants::kMinGranularGrainSizeMs));
 
     // Drone voice count (1-4)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezeDroneVoiceCountId,
-            static_cast<double>(intVal - Krate::DSP::PatternFreezeConstants::kMinDroneVoices) /
-            static_cast<double>(Krate::DSP::PatternFreezeConstants::kMaxDroneVoices -
-                                Krate::DSP::PatternFreezeConstants::kMinDroneVoices));
-    }
+    intVal = state.droneVoiceCount;
+    setParam(kFreezeDroneVoiceCountId,
+        static_cast<double>(intVal - Krate::DSP::PatternFreezeConstants::kMinDroneVoices) /
+        static_cast<double>(Krate::DSP::PatternFreezeConstants::kMaxDroneVoices -
+                            Krate::DSP::PatternFreezeConstants::kMinDroneVoices));
 
     // Drone interval (0-5)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezeDroneIntervalId, intVal / 5.0);
-    }
+    intVal = state.droneInterval;
+    setParam(kFreezeDroneIntervalId, intVal / 5.0);
 
     // Drone drift (0-1)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeDroneDriftId, static_cast<double>(floatVal));
-    }
+    floatVal = state.droneDrift;
+    setParam(kFreezeDroneDriftId, static_cast<double>(floatVal));
 
     // Drone drift rate (0.1-2.0 Hz)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeDroneDriftRateId,
-            (floatVal - Krate::DSP::PatternFreezeConstants::kMinDroneDriftRateHz) /
-            (Krate::DSP::PatternFreezeConstants::kMaxDroneDriftRateHz -
-             Krate::DSP::PatternFreezeConstants::kMinDroneDriftRateHz));
-    }
+    floatVal = state.droneDriftRate;
+    setParam(kFreezeDroneDriftRateId,
+        (floatVal - Krate::DSP::PatternFreezeConstants::kMinDroneDriftRateHz) /
+        (Krate::DSP::PatternFreezeConstants::kMaxDroneDriftRateHz -
+         Krate::DSP::PatternFreezeConstants::kMinDroneDriftRateHz));
 
     // Noise color (0-7)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezeNoiseColorId, intVal / 7.0);
-    }
+    intVal = state.noiseColor;
+    setParam(kFreezeNoiseColorId, intVal / 7.0);
 
     // Noise burst rate (note value index)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezeNoiseBurstRateId,
-            intVal / static_cast<double>(Parameters::kNoteValueDropdownCount - 1));
-    }
+    intVal = state.noiseBurstRate;
+    setParam(kFreezeNoiseBurstRateId,
+        intVal / static_cast<double>(Parameters::kNoteValueDropdownCount - 1));
 
     // Noise filter type (0-2)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezeNoiseFilterTypeId, intVal / 2.0);
-    }
+    intVal = state.noiseFilterType;
+    setParam(kFreezeNoiseFilterTypeId, intVal / 2.0);
 
     // Noise filter cutoff (20-20000 Hz, log scale)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeNoiseFilterCutoffId,
-            std::log(floatVal / 20.0f) / std::log(1000.0f));
-    }
+    floatVal = state.noiseFilterCutoff;
+    setParam(kFreezeNoiseFilterCutoffId,
+        std::log(floatVal / 20.0f) / std::log(1000.0f));
 
     // Noise filter sweep (0-1)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeNoiseFilterSweepId, static_cast<double>(floatVal));
-    }
+    floatVal = state.noiseFilterSweep;
+    setParam(kFreezeNoiseFilterSweepId, static_cast<double>(floatVal));
 
     // Envelope attack (0-500ms)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeEnvelopeAttackId,
-            (floatVal - Krate::DSP::PatternFreezeConstants::kMinEnvelopeAttackMs) /
-            (Krate::DSP::PatternFreezeConstants::kMaxEnvelopeAttackMs -
-             Krate::DSP::PatternFreezeConstants::kMinEnvelopeAttackMs));
-    }
+    floatVal = state.envelopeAttackMs;
+    setParam(kFreezeEnvelopeAttackId,
+        (floatVal - Krate::DSP::PatternFreezeConstants::kMinEnvelopeAttackMs) /
+        (Krate::DSP::PatternFreezeConstants::kMaxEnvelopeAttackMs -
+         Krate::DSP::PatternFreezeConstants::kMinEnvelopeAttackMs));
 
     // Envelope release (0-2000ms)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kFreezeEnvelopeReleaseId,
-            (floatVal - Krate::DSP::PatternFreezeConstants::kMinEnvelopeReleaseMs) /
-            (Krate::DSP::PatternFreezeConstants::kMaxEnvelopeReleaseMs -
-             Krate::DSP::PatternFreezeConstants::kMinEnvelopeReleaseMs));
-    }
+    floatVal = state.envelopeReleaseMs;
+    setParam(kFreezeEnvelopeReleaseId,
+        (floatVal - Krate::DSP::PatternFreezeConstants::kMinEnvelopeReleaseMs) /
+        (Krate::DSP::PatternFreezeConstants::kMaxEnvelopeReleaseMs -
+         Krate::DSP::PatternFreezeConstants::kMinEnvelopeReleaseMs));
 
     // Envelope shape (0 or 1)
-    if (streamer.readInt32(intVal)) {
-        setParam(kFreezeEnvelopeShapeId, intVal >= 1 ? 1.0 : 0.0);
-    }
-}
-
-// Wrapper that calls the template with a controller lambda
-inline void syncFreezeParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadFreezeParamsToController(streamer,
-        [&controller](Steinberg::Vst::ParamID paramId, double normalizedValue) {
-            controller.setParamNormalized(paramId, normalizedValue);
-        });
+    intVal = state.envelopeShape;
+    setParam(kFreezeEnvelopeShapeId, intVal >= 1 ? 1.0 : 0.0);
 }
 
 // ==============================================================================
 // Capture tail: the LAST fields of the state (specs/iterum-freeze/design.md 5.1)
 // ==============================================================================
-// Appended after saveMultiTapLengthParams (multitap_params.h), at the very end of Processor::getState, never inside
+// Appended after writeMultiTapLengthState (multitap_params.h), at the very end of Processor::getState, never inside
 // the Freeze block: int32 hold (0-1), int32 captureLength (0-3), int32 dryMode (0-1). A state without it was saved
 // before the Freeze redesign: it loads as Hold off, Capture 1/1, Dry = Mix, which keeps the saved Mix value's
 // crossfade meaning. Any later feature appends AFTER these three fields.
@@ -1087,13 +1029,13 @@ inline void syncFreezeParamsToController(
 inline constexpr int kFreezeLegacyCaptureLength = static_cast<int>(Krate::DSP::CaptureLength::Whole);
 inline constexpr int kFreezeLegacyDryMode = static_cast<int>(Krate::DSP::DryMode::Mix);
 
-inline void saveFreezeCaptureParams(const FreezeParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeInt32(params.hold.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.captureLength.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.dryMode.load(std::memory_order_relaxed));
+inline void writeFreezeCaptureState(const FreezeState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeInt32(state.hold);
+    streamer.writeInt32(state.captureLength);
+    streamer.writeInt32(state.dryMode);
 }
 
-inline void loadFreezeCaptureParams(FreezeParams& params, Steinberg::IBStreamer& streamer) {
+inline void readFreezeCaptureState(FreezeState& state, Steinberg::IBStreamer& streamer) {
     Steinberg::int32 hold = 0;
     Steinberg::int32 capture = kFreezeLegacyCaptureLength;
     Steinberg::int32 dry = kFreezeLegacyDryMode;
@@ -1103,38 +1045,20 @@ inline void loadFreezeCaptureParams(FreezeParams& params, Steinberg::IBStreamer&
         capture = kFreezeLegacyCaptureLength;
         dry = kFreezeLegacyDryMode;
     }
-    params.hold.store(std::clamp(static_cast<int>(hold), 0, 1), std::memory_order_relaxed);
-    params.captureLength.store(std::clamp(static_cast<int>(capture), 0, Krate::DSP::kCaptureLengthCount - 1),
-                               std::memory_order_relaxed);
-    params.dryMode.store(std::clamp(static_cast<int>(dry), 0, Krate::DSP::kDryModeCount - 1),
-                         std::memory_order_relaxed);
+    state.hold = std::clamp(static_cast<int>(hold), 0, 1);
+    state.captureLength = std::clamp(static_cast<int>(capture), 0, Krate::DSP::kCaptureLengthCount - 1);
+    state.dryMode = std::clamp(static_cast<int>(dry), 0, Krate::DSP::kDryModeCount - 1);
 }
 
 template <typename SetParamFunc>
-inline void loadFreezeCaptureParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam)
+inline void freezeCaptureStateToController(const FreezeState& state, SetParamFunc setParam)
 {
-    Steinberg::int32 hold = 0;
-    Steinberg::int32 capture = kFreezeLegacyCaptureLength;
-    Steinberg::int32 dry = kFreezeLegacyDryMode;
-    if (!streamer.readInt32(hold) || !streamer.readInt32(capture) || !streamer.readInt32(dry)) {
-        hold = 0;  // saved before the Freeze redesign: Hold off, Capture 1/1, Dry = Mix
-        capture = kFreezeLegacyCaptureLength;
-        dry = kFreezeLegacyDryMode;
-    }
-    const int captureIndex = std::clamp(static_cast<int>(capture), 0, Krate::DSP::kCaptureLengthCount - 1);
-    setParam(kFreezeHoldId, std::clamp(static_cast<int>(hold), 0, 1) == 1 ? 1.0 : 0.0);
+    // readFreezeCaptureState clamps these, and loads a state saved before the Freeze redesign as
+    // Hold off, Capture 1/1, Dry = Mix.
+    setParam(kFreezeHoldId, state.hold == 1 ? 1.0 : 0.0);
     setParam(kFreezeCaptureLengthId,
-             static_cast<double>(captureIndex) / static_cast<double>(Krate::DSP::kCaptureLengthCount - 1));
-    setParam(kFreezeDryModeId, std::clamp(static_cast<int>(dry), 0, Krate::DSP::kDryModeCount - 1) == 1 ? 1.0 : 0.0);
-}
-
-inline void syncFreezeCaptureParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadFreezeCaptureParamsToController(streamer, [&controller](Steinberg::Vst::ParamID id, double value) {
-        controller.setParamNormalized(id, value);
-    });
+             static_cast<double>(state.captureLength) / static_cast<double>(Krate::DSP::kCaptureLengthCount - 1));
+    setParam(kFreezeDryModeId, state.dryMode == 1 ? 1.0 : 0.0);
 }
 
 } // namespace Iterum

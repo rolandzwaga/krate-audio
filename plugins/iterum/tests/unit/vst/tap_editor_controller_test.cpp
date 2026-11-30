@@ -268,19 +268,19 @@ Steinberg::IPtr<Steinberg::MemoryStream> makeComponentState(const Iterum::MultiT
     Steinberg::IBStreamer s(stream, kLittleEndian);
     s.writeFloat(1.0f);                                                // gain
     s.writeInt32(static_cast<Steinberg::int32>(DelayMode::MultiTap));  // mode
-    saveGranularParams(GranularParams{}, s);
-    saveSpectralParams(SpectralParams{}, s);
-    saveFreezeParams(FreezeParams{}, s);
-    saveReverseParams(ReverseParams{}, s);
-    saveShimmerParams(ShimmerParams{}, s);
+    writeGranularState(toGranularState(GranularParams{}), s);
+    writeSpectralState(toSpectralState(SpectralParams{}), s);
+    writeFreezeState(toFreezeState(FreezeParams{}), s);
+    writeReverseState(toReverseState(ReverseParams{}), s);
+    writeShimmerState(toShimmerState(ShimmerParams{}), s);
     const TapeParams tape;
-    saveTapeParams(tape, s);
-    saveBBDParams(BBDParams{}, s);
-    saveDigitalParams(DigitalParams{}, s);
-    savePingPongParams(PingPongParams{}, s);
-    saveMultiTapParams(mt, s);
-    saveTapeSyncParams(tape, s);
-    if (withLength) saveMultiTapLengthParams(mt, s);
+    writeTapeState(toTapeState(tape), s);
+    writeBBDState(toBBDState(BBDParams{}), s);
+    writeDigitalState(toDigitalState(DigitalParams{}), s);
+    writePingPongState(toPingPongState(PingPongParams{}), s);
+    writeMultiTapState(toMultiTapState(mt), s);
+    writeTapeSyncState(toTapeState(tape), s);
+    if (withLength) writeMultiTapLengthState(toMultiTapState(mt), s);
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     return stream;
 }
