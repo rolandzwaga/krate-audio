@@ -32,11 +32,26 @@ const GATED = {
     gh: (words) => words[0] === 'pr' && ['create', 'new'].includes(words[1]),
 };
 
+/// Paths that can change what the compiler sees or which targets CI builds. A commit that touches none of them (docs,
+/// presets, data, tools, editor config) cannot add a compiler warning, so it does not need the check again.
+const BUILD_INPUT =
+    /\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inl|ipp|m|mm|cmake|in)$|(^|\/)CMakeLists\.txt$|^CMakePresets\.json$|^extern\/|^\.github\/workflows\/ci\.yml$/i;
+const buildInputs = (paths) => paths.filter((p) => BUILD_INPUT.test(p));
+
 /// Why the record does not cover head, or null when it does. coversBranch: the record's base is at or before the
 /// merge-base of HEAD and origin/main (a check with --base HEAD~1 must not unlock a push of the whole branch).
-function recordProblem(record, head, coversBranch = true) {
+/// laterInputs: when the record is for an earlier commit, the build inputs changed between it and HEAD ([] = none);
+/// null when the record's commit is not an ancestor of HEAD.
+function recordProblem(record, head, coversBranch = true, laterInputs = null) {
     if (!record) return 'no pre-PR check has run in this worktree';
-    if (record.head !== head) return `the last check ran on ${String(record.head).slice(0, 8)}, not HEAD ${head.slice(0, 8)}`;
+    if (record.head !== head) {
+        const at = String(record.head).slice(0, 8);
+        if (!laterInputs) return `the last check ran on ${at}, which is not an ancestor of HEAD ${head.slice(0, 8)}`;
+        if (laterInputs.length) {
+            const shown = laterInputs.slice(0, 5).join(', ') + (laterInputs.length > 5 ? `, +${laterInputs.length - 5} more` : '');
+            return `the commits after the last check (${at}) change build inputs: ${shown}`;
+        }
+    }
     if (!coversBranch) return `the check measured from ${String(record.base).slice(0, 8)}, after the branch's merge-base with origin/main`;
     if (record.verdict !== 'green') {
         return `the check on HEAD is ${record.verdict || 'unfinished'}${record.failed ? `: ${record.failed.join(', ')}` : ''}`;
@@ -100,14 +115,31 @@ function selfTest() {
         [{ head }, head, true],
         [{ head, verdict: 'green' }, head, true, false],
     ];
-    for (const [rec, h, wantProblem, covers = true] of records) {
-        const problem = recordProblem(rec, h, covers);
+    const older = 'c'.repeat(40);
+    records.push(
+        [{ head: older, verdict: 'green' }, head, false, true, []], // later commits touch no build input
+        [{ head: older, verdict: 'green' }, head, true, true, ['plugins/x/src/a.cpp']], // they do
+        [{ head: older, verdict: 'green' }, head, true, true, null], // record not an ancestor (rebased away)
+        [{ head: older, verdict: 'red' }, head, true, true, []], // red stays red
+    );
+    for (const [rec, h, wantProblem, covers = true, later = null] of records) {
+        const problem = recordProblem(rec, h, covers, later);
         if ((problem !== null) !== wantProblem) {
             ++failed;
             console.log(`self-test FAIL: record ${JSON.stringify(rec)}\n  want ${wantProblem ? 'a problem' : 'none'}, got ${problem}`);
         }
     }
-    const total = cases.length + records.length;
+    const inputs = buildInputs(['.serena/compile_commands.json', 'README.md', 'plugins/a/docs/x.md',
+        'plugins/a/resources/presets/p.vstpreset', 'tools/pre-pr-check.js', 'plugins/a/version.json',
+        'dsp/include/krate/dsp/core/a.h', 'plugins/a/src/b.cpp', 'plugins/a/CMakeLists.txt', 'cmake/x.cmake',
+        'CMakePresets.json', 'extern/vst3sdk/x.txt', '.github/workflows/ci.yml', 'plugins/a/src/version.h.in', 'x.mm']);
+    const wantInputs = ['dsp/include/krate/dsp/core/a.h', 'plugins/a/src/b.cpp', 'plugins/a/CMakeLists.txt', 'cmake/x.cmake',
+        'CMakePresets.json', 'extern/vst3sdk/x.txt', '.github/workflows/ci.yml', 'plugins/a/src/version.h.in', 'x.mm'];
+    if (JSON.stringify(inputs) !== JSON.stringify(wantInputs)) {
+        ++failed;
+        console.log(`self-test FAIL: buildInputs\n  want ${JSON.stringify(wantInputs)}\n  got  ${JSON.stringify(inputs)}`);
+    }
+    const total = cases.length + records.length + 1;
     console.log(failed ? `guard-pre-pr self-test: ${failed} of ${total} FAILED` : `guard-pre-pr self-test: ${total} cases OK`);
     process.exit(failed ? 1 : 0);
 }
@@ -150,7 +182,15 @@ if (process.argv[2] === '--self-test') selfTest();
             covers = typeof err.status === 'number' && err.status === 1 ? false : covers; // 1 = not an ancestor
         }
     }
-    const problem = recordProblem(record, head, covers);
+    // A green check on an earlier commit still covers HEAD when nothing after it changes a build input.
+    let laterInputs = null;
+    if (record && record.head && record.head !== head) {
+        try {
+            execFileSync('git', ['merge-base', '--is-ancestor', record.head, head], { cwd: dir, stdio: 'ignore' });
+            laterInputs = buildInputs(git(dir, ['diff', '--name-only', record.head, head]).split(/\r?\n/).filter(Boolean));
+        } catch { /* not an ancestor (or unknown commit): laterInputs stays null */ }
+    }
+    const problem = recordProblem(record, head, covers, laterInputs);
     if (problem === null) process.exit(0);
     process.stderr.write(
         `BLOCKED: no green pre-PR check for HEAD ${head.slice(0, 8)} (${problem}).\n\n` +
