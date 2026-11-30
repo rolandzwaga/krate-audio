@@ -828,9 +828,22 @@ add_custom_target(generate_gradus_presets
     VERBATIM
 )
 
+# The generator saves what Membrum::Processor's kit-preset writer returns (state-path audit T4, route C), so the
+# processor and its voice pool are compiled into it (not membrum_core, which carries the controller and UI).
 add_executable(membrum_preset_generator
     tools/membrum_preset_generator.cpp
+    plugins/membrum/src/processor/processor.cpp
+    plugins/membrum/src/voice_pool/voice_pool.cpp
+    plugins/membrum/src/voice_pool/strike_norm_table.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/membrum_preset_generator.cpp.
+    plugins/membrum/tests/vstgui_test_stubs.cpp
 )
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(membrum_preset_generator PRIVATE KrateDSP KratePluginsShared membrum_dsp membrum_preset_io sdk)
 target_compile_features(membrum_preset_generator PRIVATE cxx_std_20)
 # Fix plan T1.22: the generator stores base values through the plugin's own
 # macro-offset header (plugins/membrum/src/dsp/macro_offsets.h). T1.23: it
@@ -840,6 +853,7 @@ target_compile_features(membrum_preset_generator PRIVATE cxx_std_20)
 target_include_directories(membrum_preset_generator PRIVATE
     "${CMAKE_SOURCE_DIR}/plugins/membrum/src"
     "${CMAKE_SOURCE_DIR}/dsp/include"
+    "${vst3sdk_SOURCE_DIR}"
 )
 set_target_properties(membrum_preset_generator PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
