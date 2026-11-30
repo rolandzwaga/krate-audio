@@ -26,7 +26,7 @@
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { commitRoot } = require('./commit-target');
+const { commitRoot, commitDir } = require('./commit-target');
 
 // Generators whose output CI compares against the committed copy.
 const GENERATORS = [
@@ -240,16 +240,11 @@ function stagedTree(root) {
     }
 }
 
-/// True when the command is a real `git commit`. Excludes the read-only
-/// inspection forms, which have no reason to be gated.
+/// True when the command runs a real `git commit`: `commit` is the git subcommand after the global options, not any
+/// word on the line (`git add .claude/workflows/pre-commit-audit.js` was blocked as a commit, 2026-10-26). Parsed
+/// as shell words, so a quoted `git -C "<dir with a space>" commit` counts and `git log --grep commit` does not.
 function isGitCommit(cmd) {
-    // `commit` must be the git subcommand (after optional global options), not any word on the line:
-    // `git add .claude/workflows/pre-commit-audit.js` was blocked as a commit (2026-10-26).
-    if (!/\bgit(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+commit\b/.test(cmd)) return false;
-    // `git log`, `git show <commit>`, `git rev-parse` etc. can mention "commit"
-    // in a path or message without being a commit themselves.
-    if (/\bgit\s+(log|show|diff|rev-parse|rev-list|status|cherry)\b/.test(cmd)) return false;
-    return true;
+    return commitDir(cmd, repoRoot()) !== null;
 }
 
 /// Run a tools/ script and return its failure output, or null when it passed or

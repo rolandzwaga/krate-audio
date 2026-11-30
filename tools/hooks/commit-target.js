@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 
 /// The command's simple commands, as shell words, in order. Splits on && || ; | & ( ) and newlines outside quotes.
+/// A command substitution `$( ... )` stays inside its word: a cd in it does not move the commands after it.
 function segments(cmd) {
     const segs = [[]];
     let word = null; // null: no word in progress
@@ -42,8 +43,19 @@ function segments(cmd) {
             }
             word = (word ?? '') + s;
             i = j;
-        } else if (c === '\\' && i + 1 < cmd.length) {
+        } else if (c === '\\' && i + 1 < cmd.length && /[\s"'$`\\&|;()]/.test(cmd[i + 1])) {
+            // A bash escape. Before any other character a backslash is literal: an unquoted Windows path
+            // (git -C C:\x\lane commit) through the PowerShell tool.
             word = (word ?? '') + cmd[++i];
+        } else if (c === '$' && cmd[i + 1] === '(') {
+            let depth = 0;
+            let j = i + 1;
+            for (; j < cmd.length; ++j) {
+                if (cmd[j] === '(') ++depth;
+                else if (cmd[j] === ')' && --depth === 0) break;
+            }
+            word = (word ?? '') + cmd.slice(i, j + 1);
+            i = j;
         } else if ('&|;()\r\n'.includes(c)) {
             endWord();
             if (segs[segs.length - 1].length) segs.push([]);
@@ -78,10 +90,15 @@ function commandDir(cmd, startDir, opts = {}, match = {}) {
     let cwd = startDir;
     for (const words of segments(cmd)) {
         let i = 0;
+        while (words[i] === '{' || words[i] === '}') ++i; // brace groups
         if (words[i] === 'env') ++i;
-        while (i < words.length && /^[A-Za-z_]\w*=/.test(words[i])) ++i; // VAR=value prefixes
+        let workTree = null;
+        for (; i < words.length && /^[A-Za-z_]\w*=/.test(words[i]); ++i) { // VAR=value prefixes
+            if (words[i].startsWith('GIT_WORK_TREE=')) workTree = words[i].slice('GIT_WORK_TREE='.length);
+        }
         const head = words[i];
-        if (head === 'cd' || head === 'pushd') {
+        // bash cd / pushd and the PowerShell forms (a command can come through either shell tool).
+        if (head && /^(cd|pushd|chdir|sl|Set-Location|Push-Location)$/i.test(head)) {
             const d = words.slice(i + 1).find((w) => !w.startsWith('-'));
             cwd = resolve(cwd, d ?? home);
             continue;
@@ -96,9 +113,11 @@ function commandDir(cmd, startDir, opts = {}, match = {}) {
         for (let j = i + 1; j < words.length; ++j) {
             const w = words[j];
             if (w === '-C') dir = resolve(dir, words[++j] ?? '.');
-            else if (w === '-c') ++j;
+            else if (w === '--work-tree') workTree = words[++j] ?? null;
+            else if (w.startsWith('--work-tree=')) workTree = w.slice('--work-tree='.length);
+            else if (w === '-c' || w === '--git-dir' || w === '--namespace') ++j;
             else if (w.startsWith('-')) continue;
-            else if (match.git(w, words.slice(j + 1))) return dir;
+            else if (match.git(w, words.slice(j + 1))) return workTree ? resolve(dir, workTree) : dir;
             else break;
         }
     }
@@ -106,7 +125,8 @@ function commandDir(cmd, startDir, opts = {}, match = {}) {
 }
 
 /// Top level of the worktree a `git commit` command commits in. Starts from the session cwd (payloadCwd), follows
-/// `cd` / `pushd` and `git -C`, and falls back to fallbackRoot (the hook's own checkout) when that is not a git tree.
+/// `cd` / `pushd` / `Set-Location`, `git -C` and `--work-tree` / `GIT_WORK_TREE=`, and falls back to fallbackRoot
+/// (the hook's own checkout) when that is not a git tree.
 function commitRoot(cmd, payloadCwd, fallbackRoot) {
     const start = payloadCwd && fs.existsSync(payloadCwd) ? payloadCwd : fallbackRoot;
     const dir = commitDir(cmd, start) || start;
