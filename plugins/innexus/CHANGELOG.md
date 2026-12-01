@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.
 - **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows "Load failed: ..." in the browser.
 - **39 factory presets played with mis-scaled settings** — Their resonance decay, modulation rates and evolution speeds now play as designed; for example, a 0.15 Hz rate played at 7.13 Hz, and a 0.08 s decay rang for 0.33 s. Strings/Bowed_Cello is one of them.
+- **Changing Latency Mode, recalling a memory slot or finishing a sample analysis could cause dropouts** — Each of these allocated memory on the audio thread, which can glitch playback. The analysis for both latency modes is now prepared up front, so switching is instant and sounds exactly as before; the editor's ADSR display after a recall or an analysis updates from the message thread, up to 50 ms later.
 - **A saved project did not always reload exactly** — Residual brightness could come back a tiny amount off after a save and reload. It now comes back exactly.
 
 ### Changed
