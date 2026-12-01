@@ -173,6 +173,39 @@ plugins applied a browser load twice through a `performEdit` replay.
 - Gated in CI and the commit gate by `tools/lint-plugin-state-paths.js` (with `--self-test`), which walks every
   `plugins/` directory; `tools/lint-plugin-state-paths-baseline.json` is a ratchet that only shrinks.
 
+### Every Plugin's process() Is Allocation-Free, Proven Twice
+
+**`Processor::process()` and everything it reaches allocate nothing, lock nothing, throw nothing and do no I/O.** Two
+guards hold it: a runtime probe in every plugin's tests, and a static lint over the code `process()` can reach. Innexus
+allocated on the audio thread on a Latency Mode switch (a new STFT and YIN detector) and built two IMessages in
+`process()`; nothing caught it until both guards existed (2026-12-01).
+
+- Runtime probe: `Krate::TestSupport::checkProcessAllocatesNothing(hooks)` (`tests/test_helpers/process_allocation_probe.h`).
+  It drives the real Processor at 44.1 and 96 kHz through block sizes, transport and tempo changes, notes, the
+  MIDI-mapped controllers, every writable parameter at min / max / default, and every factory preset. It counts the
+  allocations inside each `process()` call only. Each plugin runs it in `tests/unit/process_allocation_test.cpp`
+  (`<Plugin>_ProcessAllocatesNothing`, `[rt][process-alloc]`).
+  **Limit: it counts operator new only.** `malloc`, `pffft_aligned_malloc` and the rest of the malloc family are
+  invisible to it.
+- Static lint: `tools/lint-audio-thread-allocations.js`. It reaches every function `process`,
+  `processParameterChanges` and `processEvents` call, across `plugins/<p>/src` (not controller / ui / preset /
+  update), `plugins/shared/src` and `dsp/include`. A call that can't be resolved to a class reaches every function of
+  that name (unsure = audio path).
+  - It flags: new, make_unique / make_shared, std containers / strings / functions built, container growth, string
+    concatenation, throw, locks, I/O, threads, the malloc family, `allocateMessage` / `sendMessage`, and a
+    `prepare()` / `setupProcessing()` / `setSampleRate()` call whose target allocates.
+  - `setupProcessing`, `setActive`, `prepare`, `setState`, `getState` and `notify` are never audio path; calling
+    one of them from audio-path code is.
+  - A line that is fine carries `rt-alloc-ok: <reason>` on itself or the line above. The reason names where the
+    capacity was reserved, e.g. "reserved to maxSlices in prepare()".
+  - `--why <fn>` prints the call chain that puts a function on the audio path; `--report` lists every hit with its
+    evidence.
+- Ratchets: `tools/lint-audio-thread-allocations-baseline.json` lists today's hits and only shrinks. An unlisted hit
+  fails, and so does a stale entry. `tools/lint-process-allocation-probe.js` fails a plugin whose tests don't call
+  `checkProcessAllocatesNothing(` in a registered test, so a new plugin is checked from its first push.
+- Gated in CI (`ci.yml`, "Audio-thread allocation lints") and in the commit gate (`tools/hooks/guard-ci-gates.js`),
+  both lints with `--self-test`.
+
 ### krateaudio.com Is Generated and Linted, Never Hand-Assembled
 
 The site (landing pages, manuals, signal-flow pages, root index, sitemap, 404) is built only by `tools/gen-site.js`,
@@ -248,6 +281,8 @@ every run for anything that can be optimised for time, memory or any other resou
 ## Real-Time Audio Thread Safety
 
 The audio thread has **hard real-time constraints**. No allocations, locks, exceptions, or I/O on audio thread. See `dsp-architecture` skill for details.
+Proven per plugin by the process() allocation probe and the static audio-thread lint (see "Every Plugin's process() Is
+Allocation-Free, Proven Twice").
 
 ## VST3 Architecture Separation
 
