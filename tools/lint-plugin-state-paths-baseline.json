@@ -12,10 +12,6 @@
   "load-single-path": [
   ],
   "one-reader": [
-    "plugins/gradus",
-    "plugins/gradus/src/controller/controller.cpp",
-    "plugins/gradus/src/controller/controller_state_helpers.h",
-    "plugins/gradus/src/processor/processor.cpp",
     "plugins/innexus",
     "plugins/innexus/src/controller/controller_state.cpp",
     "plugins/innexus/src/parameters/innexus_params.h",

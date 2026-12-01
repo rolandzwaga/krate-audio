@@ -32,6 +32,7 @@ class UpdateBannerView;
 } // namespace Krate::Plugins
 
 namespace Gradus {
+struct ArpeggiatorParams;  // parameters/arpeggiator_params.h
 class RingDisplay;
 class DetailStrip;
 class PinFlagStrip;
@@ -123,9 +124,9 @@ public:
     /// controller mirrors the same bytes through setComponentState, the host hears one restartComponent + setDirty
     bool loadComponentStateWithNotify(Steinberg::IBStream* state);
 
-    // Shared state loading (single path for both host recall and preset browser)
-    template<typename SetParamFn>
-    void loadFullState(Steinberg::IBStreamer& streamer, SetParamFn setParam);
+    /// A read state's speed curves -> the curve editors (ring order) and the pending curves for editors not yet
+    /// created. Part of setComponentState's apply, after applyArpStateToParams.
+    void applySpeedCurves(const ArpeggiatorParams& state);
 
     // --- Deferred UI sync (thread-safe setParamNormalized) ---
     // Dirty flags categorize which UI regions need syncing.
@@ -269,11 +270,6 @@ private:
     void sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& data);
     void showSpeedCurveForLane(int laneIndex);
 
-    // Shared state loading helpers (used by setComponentState + preset loading)
-    template<typename SetParamFn>
-    void loadSpeedCurvesFromStream(Steinberg::IBStreamer& streamer, SetParamFn setParam);
-    template<typename SetParamFn>
-    void loadMidiDelayFromStream(Steinberg::IBStreamer& streamer, SetParamFn setParam);
 
     // Clipboard for copy/paste
     Krate::Plugins::LaneClipboard clipboard_{};

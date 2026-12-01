@@ -3,7 +3,6 @@
 // ==============================================================================
 
 #include "controller.h"
-#include "controller_state_helpers.h"
 #include "../plugin_ids.h"
 #include "../parameters/arpeggiator_params.h"
 #include "../ui/speed_curve_editor.h"

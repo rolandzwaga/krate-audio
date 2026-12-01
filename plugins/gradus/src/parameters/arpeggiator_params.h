@@ -2104,358 +2104,320 @@ inline bool loadSequencerNoteLaneParams(
 }
 
 // =============================================================================
-// loadArpParamsToController: Controller-side state restore (FR-012)
+// applyArpStateToParams: the state -> the controller's normalized parameters
 // =============================================================================
+// The one mapping of a Gradus state onto its parameters (state-path audit Phase 5). The controller reads a component
+// state with readComponentState (component_state.h), the reader Processor::setState uses too, then maps it here;
+// it also derives every registered default from ArpeggiatorParams{} (a fresh processor) through this mapping, so the
+// two never disagree. Continuous values are normalized in double with the handler's constants, so the processor's
+// denormalization (handleArpParamChange) returns the stored float exactly.
 
 template<typename SetParamFunc>
-inline void loadArpParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void applyArpStateToParams(const ArpeggiatorParams& p, SetParamFunc setParam)
 {
-    Steinberg::int32 intVal = 0;
-    float floatVal = 0.0f;
+    using Steinberg::Vst::ParamID;
+    const auto load = [](const auto& atom) { return atom.load(std::memory_order_relaxed); };
+    const auto lengthNorm = [](int length) { return static_cast<double>(std::clamp(length, 1, 32) - 1) / 31.0; };
+    const auto unit = [](float v) { return static_cast<double>(std::clamp(v, 0.0f, 1.0f)); };
+    const auto onOff = [](bool on) { return on ? 1.0 : 0.0; };
 
-    // operatingMode (int32 -> normalized: index / 3)
-    if (streamer.readInt32(intVal)) {
-        int mode = std::clamp(intVal, 0, 3);
-        setParam(kArpOperatingModeId, static_cast<double>(mode) / 3.0);
-    }
-    else return;
+    setParam(kArpOperatingModeId, static_cast<double>(std::clamp(load(p.operatingMode), 0, 3)) / 3.0);
+    setParam(kArpModeId, static_cast<double>(std::clamp(load(p.mode), 0, 11)) / 11.0);
+    setParam(kArpOctaveRangeId, static_cast<double>(std::clamp(load(p.octaveRange), 1, 4) - 1) / 3.0);
+    setParam(kArpOctaveModeId, static_cast<double>(std::clamp(load(p.octaveMode), 0, 1)));
+    setParam(kArpTempoSyncId, onOff(load(p.tempoSync)));
+    setParam(kArpNoteValueId,
+        static_cast<double>(std::clamp(load(p.noteValue), 0, Parameters::kNoteValueDropdownCount - 1))
+            / (Parameters::kNoteValueDropdownCount - 1));
+    setParam(kArpFreeRateId,
+        Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpFreeRateRange, load(p.freeRate)));
+    setParam(kArpGateLengthId,
+        Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpGateLengthRange, load(p.gateLength)));
+    setParam(kArpSwingId, Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSwingRange, load(p.swing)));
+    setParam(kArpLatchModeId, static_cast<double>(std::clamp(load(p.latchMode), 0, 2)) / 2.0);
+    setParam(kArpRetriggerId, static_cast<double>(std::clamp(load(p.retrigger), 0, 2)) / 2.0);
 
-    // mode (int32 -> normalized: index / 11 for 12 entries)
-    if (streamer.readInt32(intVal))
-        setParam(kArpModeId, static_cast<double>(std::clamp(intVal, 0, 11)) / 11.0);
-    else return;
+    // Velocity, Gate and Pitch lanes
+    setParam(kArpVelocityLaneLengthId, lengthNorm(load(p.velocityLaneLength)));
+    for (int i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpVelocityLaneStep0Id + i), unit(load(p.velocityLaneSteps[static_cast<size_t>(i)])));
+    setParam(kArpGateLaneLengthId, lengthNorm(load(p.gateLaneLength)));
+    for (int i = 0; i < 32; ++i)  // [0.01, 2.0] -> (val - 0.01) / 1.99
+        setParam(static_cast<ParamID>(kArpGateLaneStep0Id + i),
+            (std::clamp(static_cast<double>(load(p.gateLaneSteps[static_cast<size_t>(i)])), 0.01, 2.0) - 0.01) / 1.99);
+    setParam(kArpPitchLaneLengthId, lengthNorm(load(p.pitchLaneLength)));
+    for (int i = 0; i < 32; ++i)  // [-24, +24] -> (val + 24) / 48
+        setParam(static_cast<ParamID>(kArpPitchLaneStep0Id + i),
+            static_cast<double>(std::clamp(load(p.pitchLaneSteps[static_cast<size_t>(i)]), -24, 24) + 24) / 48.0);
 
-    // octaveRange (int32 -> normalized: (range - 1) / 3)
-    if (streamer.readInt32(intVal))
-        setParam(kArpOctaveRangeId, static_cast<double>(std::clamp(intVal, 1, 4) - 1) / 3.0);
-    else return;
-
-    // octaveMode (int32 -> normalized: index / 1)
-    if (streamer.readInt32(intVal))
-        setParam(kArpOctaveModeId, static_cast<double>(std::clamp(intVal, 0, 1)));
-    else return;
-
-    // tempoSync (int32 -> bool -> normalized 0 or 1)
-    if (streamer.readInt32(intVal))
-        setParam(kArpTempoSyncId, intVal != 0 ? 1.0 : 0.0);
-    else return;
-
-    // noteValue (int32 -> normalized: index / 20)
-    if (streamer.readInt32(intVal))
-        setParam(kArpNoteValueId,
-            static_cast<double>(std::clamp(intVal, 0, Parameters::kNoteValueDropdownCount - 1))
-                / (Parameters::kNoteValueDropdownCount - 1));
-    else return;
-
-    // Continuous values are normalized in double with the handler's constants,
-    // so the processor's denormalization returns the stored float exactly.
-
-    // freeRate (float -> normalized: (rate - 0.5) / 49.5)
-    if (streamer.readFloat(floatVal))
-        setParam(kArpFreeRateId,
-            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpFreeRateRange, floatVal));
-    else return;
-
-    // gateLength (float -> normalized: (len - 1) / 199)
-    if (streamer.readFloat(floatVal))
-        setParam(kArpGateLengthId,
-            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpGateLengthRange, floatVal));
-    else return;
-
-    // swing (float -> normalized: swing / 75)
-    if (streamer.readFloat(floatVal))
-        setParam(kArpSwingId,
-            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSwingRange, floatVal));
-    else return;
-
-    // latchMode (int32 -> normalized: index / 2)
-    if (streamer.readInt32(intVal))
-        setParam(kArpLatchModeId, static_cast<double>(std::clamp(intVal, 0, 2)) / 2.0);
-    else return;
-
-    // retrigger (int32 -> normalized: index / 2)
-    if (streamer.readInt32(intVal))
-        setParam(kArpRetriggerId, static_cast<double>(std::clamp(intVal, 0, 2)) / 2.0);
-    else return;
-
-    // --- Velocity Lane (072-independent-lanes, US1) ---
-    // EOF-safe: if lane data is missing (Phase 3 preset), keep controller defaults
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpVelocityLaneLengthId,
-        static_cast<double>(std::clamp(intVal, 1, 32) - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!streamer.readFloat(floatVal)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpVelocityLaneStep0Id + i),
-            static_cast<double>(std::clamp(floatVal, 0.0f, 1.0f)));
-    }
-
-    // --- Gate Lane (072-independent-lanes, US2) ---
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpGateLaneLengthId,
-        static_cast<double>(std::clamp(intVal, 1, 32) - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!streamer.readFloat(floatVal)) return;
-        // Gate lane: [0.01, 2.0] -> normalized: (val - 0.01) / 1.99
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpGateLaneStep0Id + i),
-            (std::clamp(static_cast<double>(floatVal), 0.01, 2.0) - 0.01) / 1.99);
-    }
-
-    // --- Pitch Lane (072-independent-lanes, US3) ---
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpPitchLaneLengthId,
-        static_cast<double>(std::clamp(intVal, 1, 32) - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!streamer.readInt32(intVal)) return;
-        // Pitch lane: [-24, +24] -> normalized: (val + 24) / 48
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpPitchLaneStep0Id + i),
-            static_cast<double>(std::clamp(intVal, -24, 24) + 24) / 48.0);
-    }
-
-    // --- Modifier Lane (073-per-step-mods) ---
-    // EOF-safe: if modifier data is missing (Phase 4 preset), keep controller defaults
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpModifierLaneLengthId,
-        static_cast<double>(std::clamp(intVal, 1, 32) - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!streamer.readInt32(intVal)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpModifierLaneStep0Id + i),
-            static_cast<double>(std::clamp(intVal, 0, 255)) / 255.0);
-    }
-
-    // Accent velocity: int32 -> normalized: value / 127
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpAccentVelocityId,
-        static_cast<double>(std::clamp(intVal, 0, 127)) / 127.0);
-
-    // Slide time: float -> normalized: value / 500
-    if (!streamer.readFloat(floatVal)) return;
+    // Modifier lane, accent, slide
+    setParam(kArpModifierLaneLengthId, lengthNorm(load(p.modifierLaneLength)));
+    for (int i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpModifierLaneStep0Id + i),
+            static_cast<double>(std::clamp(load(p.modifierLaneSteps[static_cast<size_t>(i)]), 0, 255)) / 255.0);
+    setParam(kArpAccentVelocityId, static_cast<double>(std::clamp(load(p.accentVelocity), 0, 127)) / 127.0);
     setParam(kArpSlideTimeId,
-        Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSlideTimeRange, floatVal));
+        Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSlideTimeRange, load(p.slideTime)));
 
-    // --- Ratchet Lane (074-ratcheting) ---
-    // EOF-safe: if ratchet data is missing (Phase 5 preset), keep controller defaults
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpRatchetLaneLengthId,
-        static_cast<double>(std::clamp(intVal, 1, 32) - 1) / 31.0);
+    // Ratchet lane, Euclidean timing
+    setParam(kArpRatchetLaneLengthId, lengthNorm(load(p.ratchetLaneLength)));
+    for (int i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpRatchetLaneStep0Id + i),
+            static_cast<double>(std::clamp(load(p.ratchetLaneSteps[static_cast<size_t>(i)]), 1, 4) - 1) / 3.0);
+    setParam(kArpEuclideanEnabledId, onOff(load(p.euclideanEnabled)));
+    setParam(kArpEuclideanHitsId, static_cast<double>(std::clamp(load(p.euclideanHits), 0, 32)) / 32.0);
+    setParam(kArpEuclideanStepsId, static_cast<double>(std::clamp(load(p.euclideanSteps), 2, 32) - 2) / 30.0);
+    setParam(kArpEuclideanRotationId, static_cast<double>(std::clamp(load(p.euclideanRotation), 0, 31)) / 31.0);
 
-    for (int i = 0; i < 32; ++i) {
-        if (!streamer.readInt32(intVal)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpRatchetLaneStep0Id + i),
-            static_cast<double>(std::clamp(intVal, 1, 4) - 1) / 3.0);
-    }
+    // Condition lane, fill, spice / humanize, ratchet shuffle
+    setParam(kArpConditionLaneLengthId, lengthNorm(load(p.conditionLaneLength)));
+    for (int i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpConditionLaneStep0Id + i),
+            static_cast<double>(std::clamp(load(p.conditionLaneSteps[static_cast<size_t>(i)]), 0, 17)) / 17.0);
+    setParam(kArpFillToggleId, onOff(load(p.fillToggle)));
+    setParam(kArpSpiceId, unit(load(p.spice)));
+    setParam(kArpHumanizeId, unit(load(p.humanize)));
+    // diceTrigger is a transient action: never mapped
+    setParam(kArpRatchetSwingId, static_cast<double>(ratchetShuffleIndex(load(p.ratchetSwing))) / 2.0);
 
-    // --- Euclidean Timing (075-euclidean-timing) ---
-    // EOF-safe: if Euclidean data is missing (Phase 6 preset), keep controller defaults
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpEuclideanEnabledId, intVal != 0 ? 1.0 : 0.0);
-
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpEuclideanHitsId,
-        static_cast<double>(std::clamp(intVal, 0, 32)) / 32.0);
-
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpEuclideanStepsId,
-        static_cast<double>(std::clamp(intVal, 2, 32) - 2) / 30.0);
-
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpEuclideanRotationId,
-        static_cast<double>(std::clamp(intVal, 0, 31)) / 31.0);
-
-    // --- Condition Lane (076-conditional-trigs) ---
-    // EOF-safe: if condition data is missing (Phase 7 preset), keep controller defaults
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpConditionLaneLengthId,
-        static_cast<double>(std::clamp(intVal, 1, 32) - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!streamer.readInt32(intVal)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpConditionLaneStep0Id + i),
-            static_cast<double>(std::clamp(intVal, 0, 17)) / 17.0);
-    }
-
-    // Fill toggle
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpFillToggleId, intVal != 0 ? 1.0 : 0.0);
-
-    // --- Spice/Dice & Humanize (077-spice-dice-humanize) ---
-    // EOF-safe: if Spice/Humanize data is missing (Phase 8 preset), keep controller defaults
-    if (!streamer.readFloat(floatVal)) return;
-    setParam(kArpSpiceId, static_cast<double>(std::clamp(floatVal, 0.0f, 1.0f)));
-
-    if (!streamer.readFloat(floatVal)) return;
-    setParam(kArpHumanizeId, static_cast<double>(std::clamp(floatVal, 0.0f, 1.0f)));
-    // diceTrigger is NOT synced (transient action)
-
-    // --- Ratchet Shuffle (was continuous 50-75%, now snapped to 3 positions) ---
-    // Backward-compat: old presets store 50-75% float; map to nearest of
-    // {Even=50, Triplet=66.67, Dotted=75} → index 0/1/2 → normalized 0.0/0.5/1.0.
-    if (!streamer.readFloat(floatVal)) return;
-    setParam(kArpRatchetSwingId, static_cast<double>(ratchetShuffleIndex(floatVal)) / 2.0);
-
-    // --- Scale Mode (084-arp-scale-mode) ---
-    // EOF-safe: if scale data is missing (pre-scale-mode preset), keep controller defaults
-    Steinberg::int32 iv = 0;
-    if (streamer.readInt32(iv)) {
-        int enumVal = std::clamp(static_cast<int>(iv), 0, 15);
-        int uiIndex = kArpScaleEnumToDisplay[static_cast<size_t>(enumVal)];
+    // Scale mode (the state holds the ScaleType enum; the parameter lists the display order), MIDI out
+    {
+        const int enumVal = std::clamp(load(p.scaleType), 0, 15);
+        const int uiIndex = kArpScaleEnumToDisplay[static_cast<size_t>(enumVal)];
         setParam(kArpScaleTypeId, static_cast<double>(uiIndex) / (kArpScaleTypeCount - 1));
     }
-    if (streamer.readInt32(iv))
-        setParam(kArpRootNoteId, static_cast<double>(std::clamp(static_cast<int>(iv), 0, 11)) / (kArpRootNoteCount - 1));
-    if (streamer.readInt32(iv))
-        setParam(kArpScaleQuantizeInputId, iv != 0 ? 1.0 : 0.0);
+    setParam(kArpRootNoteId, static_cast<double>(std::clamp(load(p.rootNote), 0, 11)) / (kArpRootNoteCount - 1));
+    setParam(kArpScaleQuantizeInputId, onOff(load(p.scaleQuantizeInput)));
+    setParam(kArpMidiOutId, onOff(load(p.midiOut)));
 
-    // --- MIDI Output ---
-    if (streamer.readInt32(iv))
-        setParam(kArpMidiOutId, iv != 0 ? 1.0 : 0.0);
+    // Chord and inversion lanes, voicing
+    setParam(kArpChordLaneLengthId, lengthNorm(load(p.chordLaneLength)));
+    for (int i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpChordLaneStep0Id + i),
+            static_cast<double>(std::clamp(load(p.chordLaneSteps[static_cast<size_t>(i)]), 0, 4)) / 4.0);
+    setParam(kArpInversionLaneLengthId, lengthNorm(load(p.inversionLaneLength)));
+    for (int i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpInversionLaneStep0Id + i),
+            static_cast<double>(std::clamp(load(p.inversionLaneSteps[static_cast<size_t>(i)]), 0, 3)) / 3.0);
+    setParam(kArpVoicingModeId, static_cast<double>(std::clamp(load(p.voicingMode), 0, 3)) / 3.0);
 
-    // --- Chord Lane (arp-chord-lane) ---
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpChordLaneLengthId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), 1, 32) - 1) / 31.0);
-    for (int i = 0; i < 32; ++i) {
-        if (!streamer.readInt32(iv)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpChordLaneStep0Id + i),
-            static_cast<double>(std::clamp(static_cast<int>(iv), 0, 4)) / 4.0);
+    // Per-lane speed, swing, jitter and speed-curve depth (lane order: Vel, Gate, Pitch, Mod, Ratchet, Cond, Chord,
+    // Inv)
+    const std::array<const std::atomic<float>*, 8> speeds = {
+        &p.velocityLaneSpeed, &p.gateLaneSpeed, &p.pitchLaneSpeed, &p.modifierLaneSpeed,
+        &p.ratchetLaneSpeed, &p.conditionLaneSpeed, &p.chordLaneSpeed, &p.inversionLaneSpeed};
+    const std::array<const std::atomic<float>*, 8> swings = {
+        &p.velocityLaneSwing, &p.gateLaneSwing, &p.pitchLaneSwing, &p.modifierLaneSwing,
+        &p.ratchetLaneSwing, &p.conditionLaneSwing, &p.chordLaneSwing, &p.inversionLaneSwing};
+    const std::array<const std::atomic<int>*, 8> jitters = {
+        &p.velocityLaneJitter, &p.gateLaneJitter, &p.pitchLaneJitter, &p.modifierLaneJitter,
+        &p.ratchetLaneJitter, &p.conditionLaneJitter, &p.chordLaneJitter, &p.inversionLaneJitter};
+    const std::array<const std::atomic<float>*, 8> depths = {
+        &p.velocityLaneSpeedCurveDepth, &p.gateLaneSpeedCurveDepth, &p.pitchLaneSpeedCurveDepth,
+        &p.modifierLaneSpeedCurveDepth, &p.ratchetLaneSpeedCurveDepth, &p.conditionLaneSpeedCurveDepth,
+        &p.chordLaneSpeedCurveDepth, &p.inversionLaneSpeedCurveDepth};
+    static constexpr std::array<ParamID, 8> kSpeedIds = {
+        kArpVelocityLaneSpeedId, kArpGateLaneSpeedId, kArpPitchLaneSpeedId, kArpModifierLaneSpeedId,
+        kArpRatchetLaneSpeedId, kArpConditionLaneSpeedId, kArpChordLaneSpeedId, kArpInversionLaneSpeedId};
+    static constexpr std::array<ParamID, 8> kSwingIds = {
+        kArpVelocityLaneSwingId, kArpGateLaneSwingId, kArpPitchLaneSwingId, kArpModifierLaneSwingId,
+        kArpRatchetLaneSwingId, kArpConditionLaneSwingId, kArpChordLaneSwingId, kArpInversionLaneSwingId};
+    static constexpr std::array<ParamID, 8> kJitterIds = {
+        kArpVelocityLaneJitterId, kArpGateLaneJitterId, kArpPitchLaneJitterId, kArpModifierLaneJitterId,
+        kArpRatchetLaneJitterId, kArpConditionLaneJitterId, kArpChordLaneJitterId, kArpInversionLaneJitterId};
+    static constexpr std::array<ParamID, 8> kDepthIds = {
+        kArpVelocityLaneSpeedCurveDepthId, kArpGateLaneSpeedCurveDepthId, kArpPitchLaneSpeedCurveDepthId,
+        kArpModifierLaneSpeedCurveDepthId, kArpRatchetLaneSpeedCurveDepthId, kArpConditionLaneSpeedCurveDepthId,
+        kArpChordLaneSpeedCurveDepthId, kArpInversionLaneSpeedCurveDepthId};
+    for (size_t lane = 0; lane < 8; ++lane) {
+        setParam(kSpeedIds[lane], speedValueToNormalized(load(*speeds[lane])));
+        setParam(kSwingIds[lane], std::clamp(static_cast<double>(load(*swings[lane])), 0.0, 75.0) / 75.0);
+        setParam(kJitterIds[lane], static_cast<double>(std::clamp(load(*jitters[lane]), 0, 4)) / 4.0);
+        setParam(kDepthIds[lane], unit(load(*depths[lane])));
     }
 
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpInversionLaneLengthId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), 1, 32) - 1) / 31.0);
-    for (int i = 0; i < 32; ++i) {
-        if (!streamer.readInt32(iv)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpInversionLaneStep0Id + i),
-            static_cast<double>(std::clamp(static_cast<int>(iv), 0, 3)) / 3.0);
-    }
-
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpVoicingModeId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), 0, 3)) / 3.0);
-
-    // Per-lane speed multipliers
-    {
-        static constexpr Steinberg::Vst::ParamID kSpeedIds[] = {
-            kArpVelocityLaneSpeedId, kArpGateLaneSpeedId,
-            kArpPitchLaneSpeedId, kArpModifierLaneSpeedId,
-            kArpRatchetLaneSpeedId, kArpConditionLaneSpeedId,
-            kArpChordLaneSpeedId, kArpInversionLaneSpeedId
-        };
-        for (auto pid : kSpeedIds) {
-            if (streamer.readFloat(floatVal)) {
-                setParam(pid, speedValueToNormalized(floatVal));
-            }
-        }
-    }
-
-    // --- v1.5 Features (optional, backward compatible) ---
-    if (!streamer.readFloat(floatVal)) return;
-    setParam(kArpRatchetDecayId, std::clamp(static_cast<double>(floatVal), 0.0, 100.0) / 100.0);
-
-    if (!streamer.readFloat(floatVal)) return;
-    setParam(kArpStrumTimeId, std::clamp(static_cast<double>(floatVal), 0.0, 100.0) / 100.0);
-
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpStrumDirectionId, static_cast<double>(std::clamp(static_cast<int>(iv), 0, 3)) / 3.0);
-
-    {
-        static constexpr Steinberg::Vst::ParamID kSwingIds[] = {
-            kArpVelocityLaneSwingId, kArpGateLaneSwingId,
-            kArpPitchLaneSwingId, kArpModifierLaneSwingId,
-            kArpRatchetLaneSwingId, kArpConditionLaneSwingId,
-            kArpChordLaneSwingId, kArpInversionLaneSwingId
-        };
-        for (auto pid : kSwingIds) {
-            if (streamer.readFloat(floatVal)) {
-                setParam(pid, std::clamp(static_cast<double>(floatVal), 0.0, 75.0) / 75.0);
-            }
-        }
-    }
-
-    // --- v1.5 Part 2: Velocity Curve, Transpose, Per-Lane Length Jitter ---
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpVelocityCurveTypeId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), 0, 3)) / 3.0);
-    if (!streamer.readFloat(floatVal)) return;
+    // v1.5: ratchet decay, strum, velocity curve, transpose, note range, step pinning
+    setParam(kArpRatchetDecayId, std::clamp(static_cast<double>(load(p.ratchetDecay)), 0.0, 100.0) / 100.0);
+    setParam(kArpStrumTimeId, std::clamp(static_cast<double>(load(p.strumTime)), 0.0, 100.0) / 100.0);
+    setParam(kArpStrumDirectionId, static_cast<double>(std::clamp(load(p.strumDirection), 0, 3)) / 3.0);
+    setParam(kArpVelocityCurveTypeId, static_cast<double>(std::clamp(load(p.velocityCurveType), 0, 3)) / 3.0);
     setParam(kArpVelocityCurveAmountId,
-        std::clamp(static_cast<double>(floatVal), 0.0, 100.0) / 100.0);
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpTransposeId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), -24, 24) + 24) / 48.0);
+        std::clamp(static_cast<double>(load(p.velocityCurveAmount)), 0.0, 100.0) / 100.0);
+    setParam(kArpTransposeId, static_cast<double>(std::clamp(load(p.transpose), -24, 24) + 24) / 48.0);
+    setParam(kArpRangeLowId, static_cast<double>(std::clamp(load(p.rangeLow), 0, 127)) / 127.0);
+    setParam(kArpRangeHighId, static_cast<double>(std::clamp(load(p.rangeHigh), 0, 127)) / 127.0);
+    setParam(kArpRangeModeId, static_cast<double>(std::clamp(load(p.rangeMode), 0, 2)) / 2.0);
+    setParam(kArpPinNoteId, static_cast<double>(std::clamp(load(p.pinNote), 0, 127)) / 127.0);
+    for (int i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpPinFlagStep0Id + i), onOff(load(p.pinFlags[static_cast<size_t>(i)]) != 0));
 
-    {
-        static constexpr Steinberg::Vst::ParamID kJitterIds[] = {
-            kArpVelocityLaneJitterId, kArpGateLaneJitterId,
-            kArpPitchLaneJitterId, kArpModifierLaneJitterId,
-            kArpRatchetLaneJitterId, kArpConditionLaneJitterId,
-            kArpChordLaneJitterId, kArpInversionLaneJitterId
-        };
-        for (auto pid : kJitterIds) {
-            if (streamer.readInt32(iv)) {
-                setParam(pid,
-                    static_cast<double>(std::clamp(static_cast<int>(iv), 0, 4)) / 4.0);
-            }
-        }
-    }
+    // Markov chain: the preset selector (6 entries over 5 steps) and the 49 cells. setParamNormalized never writes
+    // cells from the preset (only the editor's pick does), so the order does not matter.
+    setParam(kArpMarkovPresetId, static_cast<double>(std::clamp(load(p.markovPreset), 0, 5)) / 5.0);
+    for (int i = 0; i < 49; ++i)
+        setParam(static_cast<ParamID>(kArpMarkovCell00Id + i), unit(load(p.markovMatrix[static_cast<size_t>(i)])));
 
-    // --- v1.5 Part 3: Note Range Mapping ---
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpRangeLowId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), 0, 127)) / 127.0);
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpRangeHighId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), 0, 127)) / 127.0);
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpRangeModeId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), 0, 2)) / 2.0);
-
-    // --- v1.5 Part 3: Step Pinning ---
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpPinNoteId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), 0, 127)) / 127.0);
+    // MIDI Delay lane
+    setParam(kArpMidiDelayLaneLengthId, lengthNorm(load(p.midiDelayLaneLength)));
     for (int i = 0; i < 32; ++i) {
-        if (!streamer.readInt32(iv)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpPinFlagStep0Id + i),
-            iv ? 1.0 : 0.0);
+        const auto s = static_cast<size_t>(i);
+        setParam(static_cast<ParamID>(kArpMidiDelayTimeModeStep0Id + i), onOff(load(p.midiDelayTimeModeSteps[s]) != 0));
+        setParam(static_cast<ParamID>(kArpMidiDelayTimeStep0Id + i), unit(load(p.midiDelayTimeSteps[s])));
+        setParam(static_cast<ParamID>(kArpMidiDelayFeedbackStep0Id + i),
+            static_cast<double>(std::clamp(load(p.midiDelayFeedbackSteps[s]), 0, 16)) / 16.0);
+        setParam(static_cast<ParamID>(kArpMidiDelayVelDecayStep0Id + i), unit(load(p.midiDelayVelDecaySteps[s])));
+        setParam(static_cast<ParamID>(kArpMidiDelayPitchShiftStep0Id + i),
+            static_cast<double>(std::clamp(load(p.midiDelayPitchShiftSteps[s]), -24, 24) + 24) / 48.0);
+        setParam(static_cast<ParamID>(kArpMidiDelayGateScaleStep0Id + i),
+            (std::clamp(static_cast<double>(load(p.midiDelayGateScaleSteps[s])), 0.1, 2.0) - 0.1) / 1.9);
+        setParam(static_cast<ParamID>(kArpMidiDelayActiveStep0Id + i), onOff(load(p.midiDelayActiveSteps[s]) != 0));
     }
+    setParam(kArpMidiDelayLaneSpeedId, speedValueToNormalized(load(p.midiDelayLaneSpeed)));
+    setParam(kArpMidiDelayLaneSwingId, std::clamp(static_cast<double>(load(p.midiDelayLaneSwing)), 0.0, 75.0) / 75.0);
+    setParam(kArpMidiDelayLaneJitterId, static_cast<double>(std::clamp(load(p.midiDelayLaneJitter), 0, 4)) / 4.0);
+    setParam(kArpMidiDelayLaneSpeedCurveDepthId, unit(load(p.midiDelayLaneSpeedCurveDepth)));
 
-    // --- Markov Chain Mode ---
-    // Preset selector normalized over 5 steps (6 entries); 49 cell floats.
-    // The Controller's setParamNormalized never writes cells from the preset
-    // (only the editor's pick does), so the preset value written here does not
-    // clobber the cell values loaded after it.
-    if (!streamer.readInt32(iv)) return;
-    setParam(kArpMarkovPresetId,
-        static_cast<double>(std::clamp(static_cast<int>(iv), 0, 5)) / 5.0);
-    for (int i = 0; i < 49; ++i) {
-        float f = 0.0f;
-        if (!streamer.readFloat(f)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpMarkovCell00Id + i),
-            static_cast<double>(std::clamp(f, 0.0f, 1.0f)));
+    // Sequencer Note lane (spec 142)
+    setParam(kArpSourceModeId, std::clamp(load(p.sourceMode), 0, 1) == 1 ? 1.0 : 0.0);
+    setParam(kArpSequencerNoteLaneLengthId, lengthNorm(load(p.seqNoteLaneLength)));
+    for (int i = 0; i < 32; ++i) {
+        const auto s = static_cast<size_t>(i);
+        setParam(static_cast<ParamID>(kArpSequencerNoteLaneStep0Id + i),
+            static_cast<double>(std::clamp(load(p.seqNoteLanePitches[s]), 0, 127)) / 127.0);
+        setParam(static_cast<ParamID>(kArpSequencerNoteLaneRestStep0Id + i), onOff(load(p.seqNoteLaneRestFlags[s]) != 0));
     }
+    setParam(kArpSequencerNoteLaneSpeedId, speedValueToNormalized(load(p.seqNoteLaneSpeed)));
+    setParam(kArpSequencerNoteLaneSwingId,
+        std::clamp(static_cast<double>(load(p.seqNoteLaneSwing)), 0.0, 75.0) / 75.0);
+    setParam(kArpSequencerNoteLaneJitterId, static_cast<double>(std::clamp(load(p.seqNoteLaneJitter), 0, 4)) / 4.0);
+    setParam(kArpSequencerNoteLaneSpeedCurveDepthId, unit(load(p.seqNoteLaneSpeedCurveDepth)));
+}
 
-    // --- Per-Lane Speed Curve Depth ---
+
+// =============================================================================
+// assignArpState: a read state -> the processor's live parameters
+// =============================================================================
+// Processor::setState reads a component state into a fresh ArpeggiatorParams (the defaults: a load is decided by the
+// stream alone) and copies it here, field by field, as stored (no normalized round trip). The speed curves are copied
+// under @p dst's curve lock; diceTrigger (a transient action) and speedCurveEnabledFlags (setState derives them from
+// the curves) are not state.
+
+inline void assignArpState(ArpeggiatorParams& dst, const ArpeggiatorParams& src)
+{
+    const auto cp = [](auto& to, const auto& from) { to.store(from.load(std::memory_order_relaxed), std::memory_order_relaxed); };
+    const auto cpAll = [&cp](auto& to, const auto& from) {
+        for (size_t i = 0; i < to.size(); ++i) cp(to[i], from[i]);
+    };
+    cp(dst.operatingMode, src.operatingMode);
+    cp(dst.mode, src.mode);
+    cp(dst.octaveRange, src.octaveRange);
+    cp(dst.octaveMode, src.octaveMode);
+    cp(dst.tempoSync, src.tempoSync);
+    cp(dst.noteValue, src.noteValue);
+    cp(dst.freeRate, src.freeRate);
+    cp(dst.gateLength, src.gateLength);
+    cp(dst.swing, src.swing);
+    cp(dst.latchMode, src.latchMode);
+    cp(dst.retrigger, src.retrigger);
+    cp(dst.velocityLaneLength, src.velocityLaneLength);
+    cpAll(dst.velocityLaneSteps, src.velocityLaneSteps);
+    cp(dst.gateLaneLength, src.gateLaneLength);
+    cpAll(dst.gateLaneSteps, src.gateLaneSteps);
+    cp(dst.pitchLaneLength, src.pitchLaneLength);
+    cpAll(dst.pitchLaneSteps, src.pitchLaneSteps);
+    cp(dst.modifierLaneLength, src.modifierLaneLength);
+    cpAll(dst.modifierLaneSteps, src.modifierLaneSteps);
+    cp(dst.accentVelocity, src.accentVelocity);
+    cp(dst.slideTime, src.slideTime);
+    cp(dst.ratchetLaneLength, src.ratchetLaneLength);
+    cpAll(dst.ratchetLaneSteps, src.ratchetLaneSteps);
+    cp(dst.euclideanEnabled, src.euclideanEnabled);
+    cp(dst.euclideanHits, src.euclideanHits);
+    cp(dst.euclideanSteps, src.euclideanSteps);
+    cp(dst.euclideanRotation, src.euclideanRotation);
+    cp(dst.conditionLaneLength, src.conditionLaneLength);
+    cpAll(dst.conditionLaneSteps, src.conditionLaneSteps);
+    cp(dst.fillToggle, src.fillToggle);
+    cp(dst.spice, src.spice);
+    cp(dst.humanize, src.humanize);
+    cp(dst.ratchetSwing, src.ratchetSwing);
+    cp(dst.scaleType, src.scaleType);
+    cp(dst.rootNote, src.rootNote);
+    cp(dst.scaleQuantizeInput, src.scaleQuantizeInput);
+    cp(dst.midiOut, src.midiOut);
+    cp(dst.chordLaneLength, src.chordLaneLength);
+    cpAll(dst.chordLaneSteps, src.chordLaneSteps);
+    cp(dst.inversionLaneLength, src.inversionLaneLength);
+    cpAll(dst.inversionLaneSteps, src.inversionLaneSteps);
+    cp(dst.voicingMode, src.voicingMode);
+    cp(dst.velocityLaneSpeed, src.velocityLaneSpeed);
+    cp(dst.gateLaneSpeed, src.gateLaneSpeed);
+    cp(dst.pitchLaneSpeed, src.pitchLaneSpeed);
+    cp(dst.modifierLaneSpeed, src.modifierLaneSpeed);
+    cp(dst.ratchetLaneSpeed, src.ratchetLaneSpeed);
+    cp(dst.conditionLaneSpeed, src.conditionLaneSpeed);
+    cp(dst.chordLaneSpeed, src.chordLaneSpeed);
+    cp(dst.inversionLaneSpeed, src.inversionLaneSpeed);
+    cp(dst.ratchetDecay, src.ratchetDecay);
+    cp(dst.strumTime, src.strumTime);
+    cp(dst.strumDirection, src.strumDirection);
+    cp(dst.velocityLaneSwing, src.velocityLaneSwing);
+    cp(dst.gateLaneSwing, src.gateLaneSwing);
+    cp(dst.pitchLaneSwing, src.pitchLaneSwing);
+    cp(dst.modifierLaneSwing, src.modifierLaneSwing);
+    cp(dst.ratchetLaneSwing, src.ratchetLaneSwing);
+    cp(dst.conditionLaneSwing, src.conditionLaneSwing);
+    cp(dst.chordLaneSwing, src.chordLaneSwing);
+    cp(dst.inversionLaneSwing, src.inversionLaneSwing);
+    cp(dst.velocityCurveType, src.velocityCurveType);
+    cp(dst.velocityCurveAmount, src.velocityCurveAmount);
+    cp(dst.transpose, src.transpose);
+    cp(dst.velocityLaneJitter, src.velocityLaneJitter);
+    cp(dst.gateLaneJitter, src.gateLaneJitter);
+    cp(dst.pitchLaneJitter, src.pitchLaneJitter);
+    cp(dst.modifierLaneJitter, src.modifierLaneJitter);
+    cp(dst.ratchetLaneJitter, src.ratchetLaneJitter);
+    cp(dst.conditionLaneJitter, src.conditionLaneJitter);
+    cp(dst.chordLaneJitter, src.chordLaneJitter);
+    cp(dst.inversionLaneJitter, src.inversionLaneJitter);
+    cp(dst.rangeLow, src.rangeLow);
+    cp(dst.rangeHigh, src.rangeHigh);
+    cp(dst.rangeMode, src.rangeMode);
+    cp(dst.pinNote, src.pinNote);
+    cpAll(dst.pinFlags, src.pinFlags);
+    cp(dst.markovPreset, src.markovPreset);
+    cpAll(dst.markovMatrix, src.markovMatrix);
+    cp(dst.velocityLaneSpeedCurveDepth, src.velocityLaneSpeedCurveDepth);
+    cp(dst.gateLaneSpeedCurveDepth, src.gateLaneSpeedCurveDepth);
+    cp(dst.pitchLaneSpeedCurveDepth, src.pitchLaneSpeedCurveDepth);
+    cp(dst.modifierLaneSpeedCurveDepth, src.modifierLaneSpeedCurveDepth);
+    cp(dst.ratchetLaneSpeedCurveDepth, src.ratchetLaneSpeedCurveDepth);
+    cp(dst.conditionLaneSpeedCurveDepth, src.conditionLaneSpeedCurveDepth);
+    cp(dst.chordLaneSpeedCurveDepth, src.chordLaneSpeedCurveDepth);
+    cp(dst.inversionLaneSpeedCurveDepth, src.inversionLaneSpeedCurveDepth);
+    cp(dst.midiDelayLaneLength, src.midiDelayLaneLength);
+    cpAll(dst.midiDelayTimeModeSteps, src.midiDelayTimeModeSteps);
+    cpAll(dst.midiDelayTimeSteps, src.midiDelayTimeSteps);
+    cpAll(dst.midiDelayFeedbackSteps, src.midiDelayFeedbackSteps);
+    cpAll(dst.midiDelayVelDecaySteps, src.midiDelayVelDecaySteps);
+    cpAll(dst.midiDelayPitchShiftSteps, src.midiDelayPitchShiftSteps);
+    cpAll(dst.midiDelayGateScaleSteps, src.midiDelayGateScaleSteps);
+    cpAll(dst.midiDelayActiveSteps, src.midiDelayActiveSteps);
+    cp(dst.midiDelayLaneSpeed, src.midiDelayLaneSpeed);
+    cp(dst.midiDelayLaneSwing, src.midiDelayLaneSwing);
+    cp(dst.midiDelayLaneJitter, src.midiDelayLaneJitter);
+    cp(dst.midiDelayLaneSpeedCurveDepth, src.midiDelayLaneSpeedCurveDepth);
+    cp(dst.sourceMode, src.sourceMode);
+    cp(dst.seqNoteLaneLength, src.seqNoteLaneLength);
+    cpAll(dst.seqNoteLanePitches, src.seqNoteLanePitches);
+    cpAll(dst.seqNoteLaneRestFlags, src.seqNoteLaneRestFlags);
+    cp(dst.seqNoteLaneSpeed, src.seqNoteLaneSpeed);
+    cp(dst.seqNoteLaneSwing, src.seqNoteLaneSwing);
+    cp(dst.seqNoteLaneJitter, src.seqNoteLaneJitter);
+    cp(dst.seqNoteLaneSpeedCurveDepth, src.seqNoteLaneSpeedCurveDepth);
     {
-        static constexpr Steinberg::Vst::ParamID kDepthIds[] = {
-            kArpVelocityLaneSpeedCurveDepthId,
-            kArpGateLaneSpeedCurveDepthId,
-            kArpPitchLaneSpeedCurveDepthId,
-            kArpModifierLaneSpeedCurveDepthId,
-            kArpRatchetLaneSpeedCurveDepthId,
-            kArpConditionLaneSpeedCurveDepthId,
-            kArpChordLaneSpeedCurveDepthId,
-            kArpInversionLaneSpeedCurveDepthId,
-        };
-        for (auto depthId : kDepthIds) {
-            float f = 0.0f;
-            if (!streamer.readFloat(f)) return;
-            setParam(depthId, static_cast<double>(std::clamp(f, 0.0f, 1.0f)));
-        }
+        std::scoped_lock lock(dst.speedCurveMutex_);
+        dst.speedCurves = src.speedCurves;
     }
 }
 

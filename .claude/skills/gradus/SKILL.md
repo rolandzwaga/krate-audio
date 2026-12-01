@@ -42,9 +42,13 @@ merges the arp events with scheduled geometric echoes into `combinedEvents_[512]
   because its clamp ranges diverge — **`mode` clamps 0-11 here vs 0-9 in Ruinae** — so it must NOT be unified.
 - **A cross-plugin byte-golden test guards shared-save identity.** Any change to the shared prefix order or
   fields must keep Gradus and Ruinae byte-identical or that test fails.
-- **State framing:** `int32 version` (=`kCurrentStateVersion`=3) precedes the payload; `setState` accepts
-  only version 2 or 3. Backward compat is EOF-driven (missing trailing lane → keep defaults); save tail
-  order must exactly mirror load tail order, field for field.
+- **State framing:** `int32 version` (=`kCurrentStateVersion`=3) precedes the payload; versions 1-3 load
+  (`isLoadableStateVersion`). One writer and one reader in `parameters/component_state.h`:
+  `readComponentState` is the only reader, for `Processor::setState` and `Controller::setComponentState` alike
+  (state-path audit Phase 5). Both read into a fresh `ArpeggiatorParams` (a load is decided by the stream alone:
+  a missing trailing lane takes its default, FR-039a); the processor copies it (`assignArpState`), the controller
+  maps it with `applyArpStateToParams`, which also sets every registered default. Save tail order must exactly
+  mirror load tail order, field for field.
 - **Fixed event-buffer capacities:** `arpEvents_ ≤ 128`, `combinedEvents_ ≤ 512`; `midiDelay_` enforces
   `outCount < maxOutput` internally. The engine is zero-heap / all-`noexcept` — fixed arrays only.
 - **`operatingMode` is always forced to `kArpMIDI`** after load and re-asserted every block — the arp is

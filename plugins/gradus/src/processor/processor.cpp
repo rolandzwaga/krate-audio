@@ -4,7 +4,7 @@
 
 #include "processor.h"
 #include "../plugin_ids.h"
-#include "../parameters/component_state_writer.h"
+#include "../parameters/component_state.h"
 #include "preset/preset_state_transport.h"
 
 #include <krate/dsp/core/block_context.h>
@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
 
 
 using namespace Steinberg;
@@ -468,7 +469,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
 
 tresult PLUGIN_API Processor::getState(IBStream* state)
 {
-    // The one writer of the Gradus state layout (parameters/component_state_writer.h)
+    // The one writer of the Gradus state layout (parameters/component_state.h)
     return writeComponentState(arpParams_, state);
 }
 
@@ -477,34 +478,15 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
     if (!state)
         return kResultFalse;
 
-    IBStreamer streamer(state, kLittleEndian);
-
-    // 1. Read state version and dispatch.
-    //    v1: Gradus 1.0-1.5 and every factory preset; same arp block as v2,
-    //        newer sections EOF to their defaults.
-    //    v2: legacy stream (no Sequencer Note lane appendix); EOF on the new
-    //        block leaves defaults in place (FR-039a).
-    //    v3: full v2 block + Sequencer Note lane appendix.
-    //   >v3: future-incompatible; reject defensively.
-    int32 version = 0;
-    if (!streamer.readInt32(version))
+    // The one reader (parameters/component_state.h), into a fresh state: a load is
+    // decided by the stream alone, so a section an older stream lacks takes its
+    // default (FR-039a) and a refused stream changes nothing. Message thread, so the
+    // fresh state may be allocated here.
+    auto loaded = std::make_unique<ArpeggiatorParams>();
+    makeFreshArpState(*loaded);
+    if (!readComponentState(state, *loaded))
         return kResultFalse;
-    if (!isLoadableStateVersion(version))
-        return kResultFalse;
-
-    // 2. Load arp params (v2 block; identical layout in v2 and v3 streams).
-    if (!loadArpParams(arpParams_, streamer))
-        return kResultFalse;
-
-    // 3. Load Sequencer Note lane appendix.
-    //    For v2 streams this hits EOF on the first field and leaves defaults
-    //    intact. For v3 streams it reads the appendix fully; a corrupt stream
-    //    returns false here.
-    if (!loadSequencerNoteLaneParams(arpParams_, streamer))
-        return kResultFalse;
-
-    // Force arp to MIDI mode (always on in Gradus)
-    arpParams_.operatingMode.store(kArpMIDI, std::memory_order_relaxed);
+    assignArpState(arpParams_, *loaded);
 
     // Bake speed curve tables from deserialized curve data and apply them, with
     // the loaded depths, to arpCore. A load (host or preset browser) has this one
