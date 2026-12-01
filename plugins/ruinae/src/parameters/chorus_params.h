@@ -41,9 +41,8 @@ inline bool loadChorusParams(RuinaeChorusParams& params,
 }
 
 template<typename SetParamFunc>
-inline void loadChorusParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    loadModEffectParamsToController(kChorusConfig, streamer, std::move(setParam));
+inline void applyChorusParamsToController(const RuinaeChorusParams& params, const SetParamFunc& setParam) {
+    applyModEffectParamsToController(kChorusConfig, params, setParam);
 }
 
 } // namespace Ruinae

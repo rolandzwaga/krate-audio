@@ -503,65 +503,49 @@ inline bool loadFilterParams(RuinaeFilterParams& params, Steinberg::IBStreamer& 
 }
 
 template<typename SetParamFunc>
-inline void loadFilterParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    Steinberg::int32 intVal = 0; float floatVal = 0.0f;
-    if (readLoaded(streamer, intVal, FilterLoad::kType))
-        setParam(kFilterTypeId, static_cast<double>(intVal) / (kFilterTypeCount - 1));
-    if (readLoaded(streamer, floatVal, FilterLoad::kCutoffHz)) {
+inline void applyFilterParamsToController(const RuinaeFilterParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    float floatVal = 0.0f;
+    setParam(kFilterTypeId, static_cast<double>(params.type.load(relaxed)) / (kFilterTypeCount - 1));
+    floatVal = params.cutoffHz.load(relaxed);
+    {
         double norm = (floatVal > 20.0f) ? std::log(floatVal / 20.0f) / std::log(1000.0f) : 0.0;
         setParam(kFilterCutoffId, std::clamp(norm, 0.0, 1.0));
     }
-    if (readLoaded(streamer, floatVal, FilterLoad::kResonance))
-        setParam(kFilterResonanceId, static_cast<double>((floatVal - 0.1f) / 29.9f));
-    if (readLoaded(streamer, floatVal, FilterLoad::kEnvAmount))
-        setParam(kFilterEnvAmountId, static_cast<double>((floatVal + 48.0f) / 96.0f));
-    if (readLoaded(streamer, floatVal, FilterLoad::kKeyTrack))
-        setParam(kFilterKeyTrackId, static_cast<double>(floatVal));
+    setParam(kFilterResonanceId, static_cast<double>((params.resonance.load(relaxed) - 0.1f) / 29.9f));
+    setParam(kFilterEnvAmountId, static_cast<double>((params.envAmount.load(relaxed) + 48.0f) / 96.0f));
+    setParam(kFilterKeyTrackId, static_cast<double>(params.keyTrack.load(relaxed)));
     // Type-specific
-    if (readLoaded(streamer, intVal, FilterLoad::kLadderSlope))
-        setParam(kFilterLadderSlopeId, static_cast<double>(intVal - 1) / 3.0);
-    if (readLoaded(streamer, floatVal, FilterLoad::kLadderDrive))
-        setParam(kFilterLadderDriveId, static_cast<double>(floatVal / 24.0f));
-    if (readLoaded(streamer, floatVal, FilterLoad::kFormantMorph))
-        setParam(kFilterFormantMorphId, static_cast<double>(floatVal / 4.0f));
-    if (readLoaded(streamer, floatVal, FilterLoad::kFormantGender))
-        setParam(kFilterFormantGenderId, static_cast<double>((floatVal + 1.0f) / 2.0f));
-    if (readLoaded(streamer, floatVal, FilterLoad::kCombDamping))
-        setParam(kFilterCombDampingId, static_cast<double>(floatVal));
+    setParam(kFilterLadderSlopeId, static_cast<double>(params.ladderSlope.load(relaxed) - 1) / 3.0);
+    setParam(kFilterLadderDriveId, static_cast<double>(params.ladderDrive.load(relaxed) / 24.0f));
+    setParam(kFilterFormantMorphId, static_cast<double>(params.formantMorph.load(relaxed) / 4.0f));
+    setParam(kFilterFormantGenderId, static_cast<double>((params.formantGender.load(relaxed) + 1.0f) / 2.0f));
+    setParam(kFilterCombDampingId, static_cast<double>(params.combDamping.load(relaxed)));
     // SVF-specific
-    if (readLoaded(streamer, intVal, FilterLoad::kSvfSlope))
-        setParam(kFilterSvfSlopeId, static_cast<double>(intVal - 1));
-    if (readLoaded(streamer, floatVal, FilterLoad::kSvfDrive))
-        setParam(kFilterSvfDriveId, static_cast<double>(floatVal / 24.0f));
-    // SVF gain
-    if (readLoaded(streamer, floatVal, FilterLoad::kSvfGain))
-        setParam(kFilterSvfGainId, static_cast<double>((floatVal + 24.0f) / 48.0f));
+    setParam(kFilterSvfSlopeId, static_cast<double>(params.svfSlope.load(relaxed) - 1));
+    setParam(kFilterSvfDriveId, static_cast<double>(params.svfDrive.load(relaxed) / 24.0f));
+    setParam(kFilterSvfGainId, static_cast<double>((params.svfGain.load(relaxed) + 24.0f) / 48.0f));
     // Envelope filter
-    if (readLoaded(streamer, intVal, FilterLoad::kEnvSubType))
-        setParam(kFilterEnvFltSubTypeId, static_cast<double>(intVal) / 2.0);
-    if (readLoaded(streamer, floatVal, FilterLoad::kEnvSensitivity))
-        setParam(kFilterEnvFltSensitivityId, static_cast<double>((floatVal + 24.0f) / 48.0f));
-    if (readLoaded(streamer, floatVal, FilterLoad::kEnvDepth))
-        setParam(kFilterEnvFltDepthId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, FilterLoad::kEnvAttack)) {
+    setParam(kFilterEnvFltSubTypeId, static_cast<double>(params.envSubType.load(relaxed)) / 2.0);
+    setParam(kFilterEnvFltSensitivityId, static_cast<double>((params.envSensitivity.load(relaxed) + 24.0f) / 48.0f));
+    setParam(kFilterEnvFltDepthId, static_cast<double>(params.envDepth.load(relaxed)));
+    floatVal = params.envAttack.load(relaxed);
+    {
         double norm = (floatVal > 0.1f) ? std::log(floatVal / 0.1) / std::log(5000.0) : 0.0;
         setParam(kFilterEnvFltAttackId, std::clamp(norm, 0.0, 1.0));
     }
-    if (readLoaded(streamer, floatVal, FilterLoad::kEnvRelease)) {
+    floatVal = params.envRelease.load(relaxed);
+    {
         double norm = (floatVal > 1.0f) ? std::log(static_cast<double>(floatVal)) / std::log(5000.0) : 0.0;
         setParam(kFilterEnvFltReleaseId, std::clamp(norm, 0.0, 1.0));
     }
-    if (readLoaded(streamer, intVal, FilterLoad::kEnvDirection))
-        setParam(kFilterEnvFltDirectionId, static_cast<double>(intVal));
+    setParam(kFilterEnvFltDirectionId, static_cast<double>(params.envDirection.load(relaxed)));
     // Self-oscillating filter
-    if (readLoaded(streamer, floatVal, FilterLoad::kSelfOscGlide))
-        setParam(kFilterSelfOscGlideId, static_cast<double>(floatVal / 5000.0f));
-    if (readLoaded(streamer, floatVal, FilterLoad::kSelfOscExtMix))
-        setParam(kFilterSelfOscExtMixId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, FilterLoad::kSelfOscShape))
-        setParam(kFilterSelfOscShapeId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, FilterLoad::kSelfOscRelease)) {
+    setParam(kFilterSelfOscGlideId, static_cast<double>(params.selfOscGlide.load(relaxed) / 5000.0f));
+    setParam(kFilterSelfOscExtMixId, static_cast<double>(params.selfOscExtMix.load(relaxed)));
+    setParam(kFilterSelfOscShapeId, static_cast<double>(params.selfOscShape.load(relaxed)));
+    floatVal = params.selfOscRelease.load(relaxed);
+    {
         double norm = (floatVal > 10.0f) ? std::log(floatVal / 10.0) / std::log(200.0) : 0.0;
         setParam(kFilterSelfOscReleaseId, std::clamp(norm, 0.0, 1.0));
     }

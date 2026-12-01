@@ -30,6 +30,18 @@
 #include <iterator>
 #include <string>
 #include <vector>
+#include <memory>
+
+namespace {
+/// The controller's load of one arp pack: the one reader (loadArpParams, which
+/// readComponentState runs), then the one mapping (applyArpParamsToController).
+template <typename SetParamFunc>
+void loadArpPackToController(Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
+    auto loaded = std::make_unique<Ruinae::ArpeggiatorParams>();
+    Ruinae::loadArpParams(*loaded, streamer);
+    Ruinae::applyArpParamsToController(*loaded, setParam);
+}
+}  // namespace
 
 using Catch::Approx;
 using namespace Steinberg;
@@ -495,7 +507,7 @@ TEST_CASE("ArpParams_LoadToController_NormalizesCorrectly", "[arp][params][state
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     {
         Steinberg::IBStreamer readStream(stream, kLittleEndian);
-        loadArpParamsToController(readStream, setParam);
+        loadArpPackToController(readStream, setParam);
     }
 
     // The 11 carried fields come first, in stream order. Every other serialized
@@ -3006,7 +3018,7 @@ TEST_CASE("Every dropdown's step count equals its string table size", "[params]"
 // =============================================================================
 // The controller parser's continuous arp values (state-path-audit, lane B finding)
 // =============================================================================
-// loadArpParamsToController must normalize Free Rate, Gate Length, Swing and
+// applyArpParamsToController must normalize Free Rate, Gate Length, Swing and
 // Slide Time so the handler (handleArpParamChange) stores the same float back:
 // the controller mirror then shows what the processor holds. A stored value out
 // of range must still give a normalized value inside [0, 1].
@@ -3040,7 +3052,7 @@ double parsedNormalized(const RuinaeContinuousUnit& unit, float value) {
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     IBStreamer reader(&stream, kLittleEndian);
     double parsed = -1.0;
-    Ruinae::loadArpParamsToController(reader, [&](ParamID id, double normalized) {
+    loadArpPackToController(reader, [&](ParamID id, double normalized) {
         if (id == unit.id) parsed = normalized;
     });
     return parsed;

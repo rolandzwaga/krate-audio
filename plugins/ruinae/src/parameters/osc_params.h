@@ -841,129 +841,57 @@ inline bool loadOscParams(OscParams& params, Steinberg::IBStreamer& streamer,
     return true;
 }
 
+/// One oscillator pack as normalized parameters from `base` (the controller's side of readComponentState)
 template<typename SetParamFunc>
-inline void loadOscParamsToController(
-    Steinberg::Vst::ParamID base, Steinberg::IBStreamer& streamer,
-    const SetParamFunc& setParam, Steinberg::int32 stateVersion = kCurrentStateVersion) {
-    Steinberg::int32 intVal = 0;
-    float floatVal = 0.0f;
+inline void applyOscParamsToController(Steinberg::Vst::ParamID base, const OscParams& params,
+                                       const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam((base + kOscTypeOffset), static_cast<double>(params.type.load(relaxed)) / (kOscTypeCount - 1));
+    setParam((base + kOscTuneOffset), static_cast<double>((params.tuneSemitones.load(relaxed) + 24.0f) / 48.0f));
+    setParam((base + kOscFineOffset), static_cast<double>((params.fineCents.load(relaxed) + 100.0f) / 200.0f));
+    setParam((base + kOscLevelOffset), static_cast<double>(params.level.load(relaxed)));
+    setParam((base + kOscPhaseOffset), static_cast<double>(params.phase.load(relaxed)));
 
-    // Existing fields
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscTypeOffset), static_cast<double>(OscLoad::kType(intVal)) / (kOscTypeCount - 1));
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscTuneOffset), static_cast<double>((OscLoad::kTune(floatVal) + 24.0f) / 48.0f));
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscFineOffset), static_cast<double>((OscLoad::kFine(floatVal) + 100.0f) / 200.0f));
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscLevelOffset), static_cast<double>(OscLoad::kLevel(floatVal)));
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscPhaseOffset), static_cast<double>(OscLoad::kPhase(floatVal)));
-
-    // Type-specific fields (068-osc-type-params)
-    // Reverse denormalization: convert DSP-domain values back to normalized [0,1]
-
-    // PolyBLEP: Waveform (int 0-4 -> normalized /4)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscWaveformOffset), static_cast<double>(OscLoad::kWaveform(intVal)) / 4.0);
-    // PolyBLEP: PulseWidth (0.01-0.99 -> normalized (pw-0.01)/0.98)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscPulseWidthOffset), static_cast<double>((OscLoad::kPulseWidth(floatVal) - 0.01f) / 0.98f));
-    // PhaseMod (-1 to +1 -> normalized (pm+1)/2)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscPhaseModOffset), static_cast<double>((OscLoad::kPhaseMod(floatVal) + 1.0f) / 2.0f));
-    // FreqMod (-1 to +1 -> normalized (fm+1)/2)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscFreqModOffset), static_cast<double>((OscLoad::kFreqMod(floatVal) + 1.0f) / 2.0f));
-
-    // PD: Waveform (int 0-7 -> normalized /7)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscPDWaveformOffset), static_cast<double>(OscLoad::kPDWaveform(intVal)) / 7.0);
-    // PD: Distortion (0-1 identity)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscPDDistortionOffset), static_cast<double>(OscLoad::kPDDistortion(floatVal)));
-
-    // Sync: Ratio (1-8 -> normalized (r-1)/7)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscSyncRatioOffset), static_cast<double>((OscLoad::kSyncRatio(floatVal) - 1.0f) / 7.0f));
-    // Sync: Waveform (int 0-4 -> normalized /4)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscSyncWaveformOffset), static_cast<double>(OscLoad::kSyncWaveform(intVal)) / 4.0);
-    // Sync: Mode (int 0-2 -> normalized /2)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscSyncModeOffset), static_cast<double>(OscLoad::kSyncMode(intVal)) / 2.0);
-    // Sync: Amount (0-1 identity)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscSyncAmountOffset), static_cast<double>(OscLoad::kSyncAmount(floatVal)));
-    // Sync: PulseWidth (0.01-0.99 -> normalized (pw-0.01)/0.98)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscSyncPulseWidthOffset), static_cast<double>((OscLoad::kSyncPulseWidth(floatVal) - 0.01f) / 0.98f));
-
-    // Additive: Partials (int 1-128 -> normalized (p-1)/127)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscAdditivePartialsOffset), static_cast<double>(OscLoad::kAdditivePartials(intVal) - 1) / 127.0);
-    // Additive: Tilt (-24 to +24 -> normalized (t+24)/48)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscAdditiveTiltOffset), static_cast<double>((OscLoad::kAdditiveTilt(floatVal) + 24.0f) / 48.0f));
-    // Additive: Inharmonicity (0-1 identity)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscAdditiveInharmOffset), static_cast<double>(OscLoad::kAdditiveInharm(floatVal)));
-
-    // Chaos: Attractor (int 0-4 -> normalized /4)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscChaosAttractorOffset), static_cast<double>(OscLoad::kChaosAttractor(intVal)) / 4.0);
-    // Chaos: Amount (0-1 identity)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscChaosAmountOffset), static_cast<double>(OscLoad::kChaosAmount(floatVal)));
-    // Chaos: Coupling (0-1 identity)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscChaosCouplingOffset), static_cast<double>(OscLoad::kChaosCoupling(floatVal)));
-    // Chaos: Output (int 0-2 -> normalized /2)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscChaosOutputOffset), static_cast<double>(OscLoad::kChaosOutput(intVal)) / 2.0);
-
-    // Particle: Scatter (0-12 -> normalized /12)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscParticleScatterOffset), static_cast<double>(OscLoad::kParticleScatter(floatVal) / 12.0f));
-    // Particle: Density (1-64 -> normalized (d-1)/63)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscParticleDensityOffset), static_cast<double>((OscLoad::kParticleDensity(floatVal) - 1.0f) / 63.0f));
-    // Particle: Lifetime (5-2000 -> normalized (lt-5)/1995)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscParticleLifetimeOffset), static_cast<double>((OscLoad::kParticleLifetime(floatVal) - 5.0f) / 1995.0f));
-    // Particle: SpawnMode (int 0-2 -> normalized /2)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscParticleSpawnModeOffset), static_cast<double>(OscLoad::kParticleSpawnMode(intVal)) / 2.0);
-    // Particle: EnvType (int 0-5 -> normalized /5)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscParticleEnvTypeOffset), static_cast<double>(OscLoad::kParticleEnvType(intVal)) / 5.0);
-    // Particle: Drift (0-1 identity)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscParticleDriftOffset), static_cast<double>(OscLoad::kParticleDrift(floatVal)));
-
-    // Formant: Vowel (int 0-4 -> normalized /4); A for states saved before it
-    // was audible (kFormantVowelAudibleStateVersion)
-    if (streamer.readInt32(intVal)) {
-        if (stateVersion < kFormantVowelAudibleStateVersion) intVal = 0;
-        setParam((base + kOscFormantVowelOffset), static_cast<double>(OscLoad::kFormantVowel(intVal)) / 4.0);
-    }
-    // Formant: Morph (0-4 -> normalized /4)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscFormantMorphOffset), static_cast<double>(OscLoad::kFormantMorph(floatVal) / 4.0f));
-
-    // Spectral: Pitch (-24 to +24 -> normalized (p+24)/48)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscSpectralPitchOffset), static_cast<double>((OscLoad::kSpectralPitch(floatVal) + 24.0f) / 48.0f));
-    // Spectral: Tilt (-12 to +12 -> normalized (t+12)/24)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscSpectralTiltOffset), static_cast<double>((OscLoad::kSpectralTilt(floatVal) + 12.0f) / 24.0f));
-    // Spectral: Formant (-12 to +12 -> normalized (f+12)/24)
-    if (streamer.readFloat(floatVal))
-        setParam((base + kOscSpectralFormantOffset), static_cast<double>((OscLoad::kSpectralFormant(floatVal) + 12.0f) / 24.0f));
-
-    // Noise: Color (int 0-5 -> normalized /5)
-    if (streamer.readInt32(intVal))
-        setParam((base + kOscNoiseColorOffset), static_cast<double>(OscLoad::kNoiseColor(intVal)) / 5.0);
+    // Type-specific fields (068-osc-type-params): DSP-domain values back to normalized [0,1]
+    // PolyBLEP: Waveform (int 0-4 -> /4), PulseWidth (0.01-0.99), PhaseMod and FreqMod (-1..+1)
+    setParam((base + kOscWaveformOffset), static_cast<double>(params.waveform.load(relaxed)) / 4.0);
+    setParam((base + kOscPulseWidthOffset), static_cast<double>((params.pulseWidth.load(relaxed) - 0.01f) / 0.98f));
+    setParam((base + kOscPhaseModOffset), static_cast<double>((params.phaseMod.load(relaxed) + 1.0f) / 2.0f));
+    setParam((base + kOscFreqModOffset), static_cast<double>((params.freqMod.load(relaxed) + 1.0f) / 2.0f));
+    // PD: Waveform (int 0-7 -> /7), Distortion (0-1 identity)
+    setParam((base + kOscPDWaveformOffset), static_cast<double>(params.pdWaveform.load(relaxed)) / 7.0);
+    setParam((base + kOscPDDistortionOffset), static_cast<double>(params.pdDistortion.load(relaxed)));
+    // Sync: Ratio (1-8), Waveform (/4), Mode (/2), Amount (identity), PulseWidth (0.01-0.99)
+    setParam((base + kOscSyncRatioOffset), static_cast<double>((params.syncRatio.load(relaxed) - 1.0f) / 7.0f));
+    setParam((base + kOscSyncWaveformOffset), static_cast<double>(params.syncWaveform.load(relaxed)) / 4.0);
+    setParam((base + kOscSyncModeOffset), static_cast<double>(params.syncMode.load(relaxed)) / 2.0);
+    setParam((base + kOscSyncAmountOffset), static_cast<double>(params.syncAmount.load(relaxed)));
+    setParam((base + kOscSyncPulseWidthOffset), static_cast<double>((params.syncPulseWidth.load(relaxed) - 0.01f) / 0.98f));
+    // Additive: Partials (1-128 -> (p-1)/127), Tilt (-24..+24), Inharmonicity (identity)
+    setParam((base + kOscAdditivePartialsOffset), static_cast<double>(params.additivePartials.load(relaxed) - 1) / 127.0);
+    setParam((base + kOscAdditiveTiltOffset), static_cast<double>((params.additiveTilt.load(relaxed) + 24.0f) / 48.0f));
+    setParam((base + kOscAdditiveInharmOffset), static_cast<double>(params.additiveInharm.load(relaxed)));
+    // Chaos: Attractor (/4), Amount and Coupling (identity), Output (/2)
+    setParam((base + kOscChaosAttractorOffset), static_cast<double>(params.chaosAttractor.load(relaxed)) / 4.0);
+    setParam((base + kOscChaosAmountOffset), static_cast<double>(params.chaosAmount.load(relaxed)));
+    setParam((base + kOscChaosCouplingOffset), static_cast<double>(params.chaosCoupling.load(relaxed)));
+    setParam((base + kOscChaosOutputOffset), static_cast<double>(params.chaosOutput.load(relaxed)) / 2.0);
+    // Particle: Scatter (/12), Density (1-64), Lifetime (5-2000), SpawnMode (/2), EnvType (/5), Drift
+    setParam((base + kOscParticleScatterOffset), static_cast<double>(params.particleScatter.load(relaxed) / 12.0f));
+    setParam((base + kOscParticleDensityOffset), static_cast<double>((params.particleDensity.load(relaxed) - 1.0f) / 63.0f));
+    setParam((base + kOscParticleLifetimeOffset), static_cast<double>((params.particleLifetime.load(relaxed) - 5.0f) / 1995.0f));
+    setParam((base + kOscParticleSpawnModeOffset), static_cast<double>(params.particleSpawnMode.load(relaxed)) / 2.0);
+    setParam((base + kOscParticleEnvTypeOffset), static_cast<double>(params.particleEnvType.load(relaxed)) / 5.0);
+    setParam((base + kOscParticleDriftOffset), static_cast<double>(params.particleDrift.load(relaxed)));
+    // Formant: Vowel (/4), Morph (0-4 -> /4)
+    setParam((base + kOscFormantVowelOffset), static_cast<double>(params.formantVowel.load(relaxed)) / 4.0);
+    setParam((base + kOscFormantMorphOffset), static_cast<double>(params.formantMorph.load(relaxed) / 4.0f));
+    // Spectral: Pitch (-24..+24), Tilt and Formant (-12..+12)
+    setParam((base + kOscSpectralPitchOffset), static_cast<double>((params.spectralPitch.load(relaxed) + 24.0f) / 48.0f));
+    setParam((base + kOscSpectralTiltOffset), static_cast<double>((params.spectralTilt.load(relaxed) + 12.0f) / 24.0f));
+    setParam((base + kOscSpectralFormantOffset), static_cast<double>((params.spectralFormant.load(relaxed) + 12.0f) / 24.0f));
+    // Noise: Color (/5)
+    setParam((base + kOscNoiseColorOffset), static_cast<double>(params.noiseColor.load(relaxed)) / 5.0);
 }
 
 } // namespace Ruinae

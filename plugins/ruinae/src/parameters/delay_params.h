@@ -908,78 +908,65 @@ inline bool loadDelayParams(RuinaeDelayParams& params, Steinberg::IBStreamer& st
 // =============================================================================
 
 template<typename SetParamFunc>
-inline void loadDelayParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    Steinberg::int32 iv = 0; float fv = 0.0f;
-
-    // Common
-    if (readLoaded(streamer, iv, DelayLoad::kType)) setParam(kDelayTypeId, static_cast<double>(iv) / (kDelayTypeCount - 1));
-    if (readLoaded(streamer, fv, DelayLoad::kTimeMs)) setParam(kDelayTimeId, static_cast<double>((fv - 1.0f) / 4999.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kFeedback)) setParam(kDelayFeedbackId, static_cast<double>(fv / 1.2f));
-    if (readLoaded(streamer, fv, DelayLoad::kMix)) setParam(kDelayMixId, static_cast<double>(fv));
-    if (streamer.readInt32(iv)) setParam(kDelaySyncId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, iv, DelayLoad::kNoteValue)) setParam(kDelayNoteValueId, static_cast<double>(iv) / (Parameters::kNoteValueDropdownCount - 1));
-
-    // Digital
-    if (readLoaded(streamer, iv, DelayLoad::kDigitalEra)) setParam(kDelayDigitalEraId, static_cast<double>(iv) / (kDigitalEraCount - 1));
-    if (readLoaded(streamer, fv, DelayLoad::kDigitalAge)) setParam(kDelayDigitalAgeId, static_cast<double>(fv));
-    if (readLoaded(streamer, iv, DelayLoad::kDigitalLimiter)) setParam(kDelayDigitalLimiterId, static_cast<double>(iv) / (kLimiterCharacterCount - 1));
-    if (readLoaded(streamer, fv, DelayLoad::kDigitalModDepth)) setParam(kDelayDigitalModDepthId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kDigitalModRateHz)) setParam(kDelayDigitalModRateId, static_cast<double>((fv - 0.1f) / 9.9f));
-    if (readLoaded(streamer, iv, DelayLoad::kDigitalModWaveform)) setParam(kDelayDigitalModWaveformId, static_cast<double>(iv) / (kWaveformCount - 1));
-    if (readLoaded(streamer, fv, DelayLoad::kDigitalWidth)) setParam(kDelayDigitalWidthId, static_cast<double>(fv / 200.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kDigitalWavefoldAmt)) setParam(kDelayDigitalWavefoldAmountId, static_cast<double>(fv / 100.0f));
-    if (readLoaded(streamer, iv, DelayLoad::kDigitalWavefoldModel)) setParam(kDelayDigitalWavefoldModelId, static_cast<double>(iv) / (kWavefolderModelCount - 1));
-    if (readLoaded(streamer, fv, DelayLoad::kDigitalWavefoldSym)) setParam(kDelayDigitalWavefoldSymmetryId, static_cast<double>((fv + 1.0f) / 2.0f));
-
-    // Tape
-    if (readLoaded(streamer, fv, DelayLoad::kTapeInertiaMs)) setParam(kDelayTapeMotorInertiaId, static_cast<double>((fv - 100.0f) / 900.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kTapeWear)) setParam(kDelayTapeWearId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kTapeSaturation)) setParam(kDelayTapeSaturationId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kTapeAge)) setParam(kDelayTapeAgeId, static_cast<double>(fv));
-    if (streamer.readInt32(iv)) setParam(kDelayTapeSpliceEnabledId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, fv, DelayLoad::kTapeSpliceIntensity)) setParam(kDelayTapeSpliceIntensityId, static_cast<double>(fv));
-    if (streamer.readInt32(iv)) setParam(kDelayTapeHead1EnabledId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, fv, DelayLoad::kTapeHead1Level)) setParam(kDelayTapeHead1LevelId, static_cast<double>((fv + 96.0f) / 102.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kTapeHead1Pan)) setParam(kDelayTapeHead1PanId, static_cast<double>((fv + 100.0f) / 200.0f));
-    if (streamer.readInt32(iv)) setParam(kDelayTapeHead2EnabledId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, fv, DelayLoad::kTapeHead2Level)) setParam(kDelayTapeHead2LevelId, static_cast<double>((fv + 96.0f) / 102.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kTapeHead2Pan)) setParam(kDelayTapeHead2PanId, static_cast<double>((fv + 100.0f) / 200.0f));
-    if (streamer.readInt32(iv)) setParam(kDelayTapeHead3EnabledId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, fv, DelayLoad::kTapeHead3Level)) setParam(kDelayTapeHead3LevelId, static_cast<double>((fv + 96.0f) / 102.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kTapeHead3Pan)) setParam(kDelayTapeHead3PanId, static_cast<double>((fv + 100.0f) / 200.0f));
-
-    // Granular
-    if (readLoaded(streamer, fv, DelayLoad::kGranularSizeMs)) setParam(kDelayGranularSizeId, static_cast<double>((fv - 10.0f) / 490.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kGranularDensity)) setParam(kDelayGranularDensityId, static_cast<double>((fv - 1.0f) / 99.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kGranularPitch)) setParam(kDelayGranularPitchId, static_cast<double>((fv + 24.0f) / 48.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kGranularPitchSpray)) setParam(kDelayGranularPitchSprayId, static_cast<double>(fv));
-    if (readLoaded(streamer, iv, DelayLoad::kGranularPitchQuant)) setParam(kDelayGranularPitchQuantId, static_cast<double>(iv) / (kPitchQuantModeCount - 1));
-    if (readLoaded(streamer, fv, DelayLoad::kGranularPosSpray)) setParam(kDelayGranularPositionSprayId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kGranularReverseProb)) setParam(kDelayGranularReverseProbId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kGranularPanSpray)) setParam(kDelayGranularPanSprayId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kGranularJitter)) setParam(kDelayGranularJitterId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kGranularTexture)) setParam(kDelayGranularTextureId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kGranularWidth)) setParam(kDelayGranularWidthId, static_cast<double>(fv));
-    if (readLoaded(streamer, iv, DelayLoad::kGranularEnvelope)) setParam(kDelayGranularEnvelopeId, static_cast<double>(iv) / (kGrainEnvelopeCount - 1));
-    if (streamer.readInt32(iv)) setParam(kDelayGranularFreezeId, iv != 0 ? 1.0 : 0.0);
-
-    // Spectral
-    if (readLoaded(streamer, iv, DelayLoad::kSpectralFFTSize)) setParam(kDelaySpectralFFTSizeId, static_cast<double>(iv) / (kFFTSizeCount - 1));
-    if (readLoaded(streamer, fv, DelayLoad::kSpectralSpreadMs)) setParam(kDelaySpectralSpreadId, static_cast<double>(fv / 2000.0f));
-    if (readLoaded(streamer, iv, DelayLoad::kSpectralDirection)) setParam(kDelaySpectralDirectionId, static_cast<double>(iv) / (kSpreadDirectionCount - 1));
-    if (readLoaded(streamer, iv, DelayLoad::kSpectralCurve)) setParam(kDelaySpectralCurveId, static_cast<double>(iv) / (kSpreadCurveCount - 1));
-    if (readLoaded(streamer, fv, DelayLoad::kSpectralTilt)) setParam(kDelaySpectralTiltId, static_cast<double>((fv + 1.0f) / 2.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kSpectralDiffusion)) setParam(kDelaySpectralDiffusionId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kSpectralWidth)) setParam(kDelaySpectralWidthId, static_cast<double>(fv));
-    if (streamer.readInt32(iv)) setParam(kDelaySpectralFreezeId, iv != 0 ? 1.0 : 0.0);
-
-    // PingPong
-    if (readLoaded(streamer, iv, DelayLoad::kPingPongRatio)) setParam(kDelayPingPongRatioId, static_cast<double>(iv) / (kLRRatioCount - 1));
-    if (readLoaded(streamer, fv, DelayLoad::kPingPongCrossFeed)) setParam(kDelayPingPongCrossFeedId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kPingPongWidth)) setParam(kDelayPingPongWidthId, static_cast<double>(fv / 200.0f));
-    if (readLoaded(streamer, fv, DelayLoad::kPingPongModDepth)) setParam(kDelayPingPongModDepthId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, DelayLoad::kPingPongModRateHz)) setParam(kDelayPingPongModRateId, static_cast<double>((fv - 0.1f) / 9.9f));
+inline void applyDelayParamsToController(const RuinaeDelayParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kDelayTypeId, static_cast<double>(params.type.load(relaxed)) / (kDelayTypeCount - 1));
+    setParam(kDelayTimeId, static_cast<double>((params.timeMs.load(relaxed) - 1.0f) / 4999.0f));
+    setParam(kDelayFeedbackId, static_cast<double>(params.feedback.load(relaxed) / 1.2f));
+    setParam(kDelayMixId, static_cast<double>(params.mix.load(relaxed)));
+    setParam(kDelaySyncId, params.sync.load(relaxed) ? 1.0 : 0.0);
+    setParam(kDelayNoteValueId, static_cast<double>(params.noteValue.load(relaxed)) / (Parameters::kNoteValueDropdownCount - 1));
+    setParam(kDelayDigitalEraId, static_cast<double>(params.digitalEra.load(relaxed)) / (kDigitalEraCount - 1));
+    setParam(kDelayDigitalAgeId, static_cast<double>(params.digitalAge.load(relaxed)));
+    setParam(kDelayDigitalLimiterId, static_cast<double>(params.digitalLimiter.load(relaxed)) / (kLimiterCharacterCount - 1));
+    setParam(kDelayDigitalModDepthId, static_cast<double>(params.digitalModDepth.load(relaxed)));
+    setParam(kDelayDigitalModRateId, static_cast<double>((params.digitalModRateHz.load(relaxed) - 0.1f) / 9.9f));
+    setParam(kDelayDigitalModWaveformId, static_cast<double>(params.digitalModWaveform.load(relaxed)) / (kWaveformCount - 1));
+    setParam(kDelayDigitalWidthId, static_cast<double>(params.digitalWidth.load(relaxed) / 200.0f));
+    setParam(kDelayDigitalWavefoldAmountId, static_cast<double>(params.digitalWavefoldAmt.load(relaxed) / 100.0f));
+    setParam(kDelayDigitalWavefoldModelId, static_cast<double>(params.digitalWavefoldModel.load(relaxed)) / (kWavefolderModelCount - 1));
+    setParam(kDelayDigitalWavefoldSymmetryId, static_cast<double>((params.digitalWavefoldSym.load(relaxed) + 1.0f) / 2.0f));
+    setParam(kDelayTapeMotorInertiaId, static_cast<double>((params.tapeInertiaMs.load(relaxed) - 100.0f) / 900.0f));
+    setParam(kDelayTapeWearId, static_cast<double>(params.tapeWear.load(relaxed)));
+    setParam(kDelayTapeSaturationId, static_cast<double>(params.tapeSaturation.load(relaxed)));
+    setParam(kDelayTapeAgeId, static_cast<double>(params.tapeAge.load(relaxed)));
+    setParam(kDelayTapeSpliceEnabledId, params.tapeSpliceEnabled.load(relaxed) ? 1.0 : 0.0);
+    setParam(kDelayTapeSpliceIntensityId, static_cast<double>(params.tapeSpliceIntensity.load(relaxed)));
+    setParam(kDelayTapeHead1EnabledId, params.tapeHead1Enabled.load(relaxed) ? 1.0 : 0.0);
+    setParam(kDelayTapeHead1LevelId, static_cast<double>((params.tapeHead1Level.load(relaxed) + 96.0f) / 102.0f));
+    setParam(kDelayTapeHead1PanId, static_cast<double>((params.tapeHead1Pan.load(relaxed) + 100.0f) / 200.0f));
+    setParam(kDelayTapeHead2EnabledId, params.tapeHead2Enabled.load(relaxed) ? 1.0 : 0.0);
+    setParam(kDelayTapeHead2LevelId, static_cast<double>((params.tapeHead2Level.load(relaxed) + 96.0f) / 102.0f));
+    setParam(kDelayTapeHead2PanId, static_cast<double>((params.tapeHead2Pan.load(relaxed) + 100.0f) / 200.0f));
+    setParam(kDelayTapeHead3EnabledId, params.tapeHead3Enabled.load(relaxed) ? 1.0 : 0.0);
+    setParam(kDelayTapeHead3LevelId, static_cast<double>((params.tapeHead3Level.load(relaxed) + 96.0f) / 102.0f));
+    setParam(kDelayTapeHead3PanId, static_cast<double>((params.tapeHead3Pan.load(relaxed) + 100.0f) / 200.0f));
+    setParam(kDelayGranularSizeId, static_cast<double>((params.granularSizeMs.load(relaxed) - 10.0f) / 490.0f));
+    setParam(kDelayGranularDensityId, static_cast<double>((params.granularDensity.load(relaxed) - 1.0f) / 99.0f));
+    setParam(kDelayGranularPitchId, static_cast<double>((params.granularPitch.load(relaxed) + 24.0f) / 48.0f));
+    setParam(kDelayGranularPitchSprayId, static_cast<double>(params.granularPitchSpray.load(relaxed)));
+    setParam(kDelayGranularPitchQuantId, static_cast<double>(params.granularPitchQuant.load(relaxed)) / (kPitchQuantModeCount - 1));
+    setParam(kDelayGranularPositionSprayId, static_cast<double>(params.granularPosSpray.load(relaxed)));
+    setParam(kDelayGranularReverseProbId, static_cast<double>(params.granularReverseProb.load(relaxed)));
+    setParam(kDelayGranularPanSprayId, static_cast<double>(params.granularPanSpray.load(relaxed)));
+    setParam(kDelayGranularJitterId, static_cast<double>(params.granularJitter.load(relaxed)));
+    setParam(kDelayGranularTextureId, static_cast<double>(params.granularTexture.load(relaxed)));
+    setParam(kDelayGranularWidthId, static_cast<double>(params.granularWidth.load(relaxed)));
+    setParam(kDelayGranularEnvelopeId, static_cast<double>(params.granularEnvelope.load(relaxed)) / (kGrainEnvelopeCount - 1));
+    setParam(kDelayGranularFreezeId, params.granularFreeze.load(relaxed) ? 1.0 : 0.0);
+    setParam(kDelaySpectralFFTSizeId, static_cast<double>(params.spectralFFTSize.load(relaxed)) / (kFFTSizeCount - 1));
+    setParam(kDelaySpectralSpreadId, static_cast<double>(params.spectralSpreadMs.load(relaxed) / 2000.0f));
+    setParam(kDelaySpectralDirectionId, static_cast<double>(params.spectralDirection.load(relaxed)) / (kSpreadDirectionCount - 1));
+    setParam(kDelaySpectralCurveId, static_cast<double>(params.spectralCurve.load(relaxed)) / (kSpreadCurveCount - 1));
+    setParam(kDelaySpectralTiltId, static_cast<double>((params.spectralTilt.load(relaxed) + 1.0f) / 2.0f));
+    setParam(kDelaySpectralDiffusionId, static_cast<double>(params.spectralDiffusion.load(relaxed)));
+    setParam(kDelaySpectralWidthId, static_cast<double>(params.spectralWidth.load(relaxed)));
+    setParam(kDelaySpectralFreezeId, params.spectralFreeze.load(relaxed) ? 1.0 : 0.0);
+    setParam(kDelayPingPongRatioId, static_cast<double>(params.pingPongRatio.load(relaxed)) / (kLRRatioCount - 1));
+    setParam(kDelayPingPongCrossFeedId, static_cast<double>(params.pingPongCrossFeed.load(relaxed)));
+    setParam(kDelayPingPongWidthId, static_cast<double>(params.pingPongWidth.load(relaxed) / 200.0f));
+    setParam(kDelayPingPongModDepthId, static_cast<double>(params.pingPongModDepth.load(relaxed)));
+    setParam(kDelayPingPongModRateId, static_cast<double>((params.pingPongModRateHz.load(relaxed) - 0.1f) / 9.9f));
 }
 
 } // namespace Ruinae

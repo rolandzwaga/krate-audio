@@ -16,6 +16,7 @@
 
 #include "public.sdk/source/common/memorystream.h"
 #include "base/source/fstreamer.h"
+#include <memory>
 
 using Catch::Approx;
 
@@ -189,7 +190,9 @@ TEST_CASE("Rungler params controller load maps values correctly", "[rungler_para
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     {
         Steinberg::IBStreamer streamer(stream, kLittleEndian);
-        Ruinae::loadRunglerParamsToController(streamer,
+        auto loaded = std::make_unique<Ruinae::RunglerParams>();
+        REQUIRE(Ruinae::loadRunglerParams(*loaded, streamer));
+        Ruinae::applyRunglerParamsToController(*loaded,
             [&](Steinberg::Vst::ParamID id, double value) {
                 calls.push_back({id, value});
             });

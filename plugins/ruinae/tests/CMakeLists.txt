@@ -38,6 +38,7 @@ add_executable(ruinae_tests
     unit/param_denorm_test.cpp
     unit/state_roundtrip_test.cpp
     unit/state_migration_test.cpp
+    unit/state_one_reader_test.cpp
     unit/controller_params_test.cpp
     unit/controller_display_test.cpp
 

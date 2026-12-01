@@ -86,13 +86,12 @@ inline bool loadMacroParams(MacroParams& params, Steinberg::IBStreamer& streamer
 }
 
 template<typename SetParamFunc>
-inline void loadMacroParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f;
-    if (readLoaded(streamer, fv, MacroLoad::kValue)) setParam(kMacro1ValueId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, MacroLoad::kValue)) setParam(kMacro2ValueId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, MacroLoad::kValue)) setParam(kMacro3ValueId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, MacroLoad::kValue)) setParam(kMacro4ValueId, static_cast<double>(fv));
+inline void applyMacroParamsToController(const MacroParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kMacro1ValueId, static_cast<double>(params.values[0].load(relaxed)));
+    setParam(kMacro2ValueId, static_cast<double>(params.values[1].load(relaxed)));
+    setParam(kMacro3ValueId, static_cast<double>(params.values[2].load(relaxed)));
+    setParam(kMacro4ValueId, static_cast<double>(params.values[3].load(relaxed)));
 }
 
 } // namespace Ruinae

@@ -236,18 +236,19 @@ inline bool loadReverbParams(RuinaeReverbParams& params, Steinberg::IBStreamer& 
 }
 
 template<typename SetParamFunc>
-inline void loadReverbParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f; Steinberg::int32 iv = 0;
-    if (readLoaded(streamer, fv, ReverbLoad::kSize)) setParam(kReverbSizeId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, ReverbLoad::kDamping)) setParam(kReverbDampingId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, ReverbLoad::kWidth)) setParam(kReverbWidthId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, ReverbLoad::kMix)) setParam(kReverbMixId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, ReverbLoad::kPreDelayMs)) setParam(kReverbPreDelayId, static_cast<double>(fv / 100.0f));
-    if (readLoaded(streamer, fv, ReverbLoad::kDiffusion)) setParam(kReverbDiffusionId, static_cast<double>(fv));
-    if (streamer.readInt32(iv)) setParam(kReverbFreezeId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, fv, ReverbLoad::kModRateHz)) setParam(kReverbModRateId, static_cast<double>(fv / 2.0f));
-    if (readLoaded(streamer, fv, ReverbLoad::kModDepth)) setParam(kReverbModDepthId, static_cast<double>(fv));
+inline void applyReverbParamsToController(const RuinaeReverbParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kReverbSizeId, static_cast<double>(params.size.load(relaxed)));
+    setParam(kReverbDampingId, static_cast<double>(params.damping.load(relaxed)));
+    setParam(kReverbWidthId, static_cast<double>(params.width.load(relaxed)));
+    setParam(kReverbMixId, static_cast<double>(params.mix.load(relaxed)));
+    setParam(kReverbPreDelayId, static_cast<double>(params.preDelayMs.load(relaxed) / 100.0f));
+    setParam(kReverbDiffusionId, static_cast<double>(params.diffusion.load(relaxed)));
+    setParam(kReverbFreezeId, params.freeze.load(relaxed) ? 1.0 : 0.0);
+    setParam(kReverbModRateId, static_cast<double>(params.modRateHz.load(relaxed) / 2.0f));
+    setParam(kReverbModDepthId, static_cast<double>(params.modDepth.load(relaxed)));
+    // Reverb type (125-dual-reverb, state version 5): StringListParameter, index / 1
+    setParam(kReverbTypeId, static_cast<double>(params.reverbType.load(relaxed)));
 }
 
 } // namespace Ruinae

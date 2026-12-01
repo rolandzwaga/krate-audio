@@ -102,17 +102,15 @@ inline bool loadMonoModeParams(MonoModeParams& params, Steinberg::IBStreamer& st
 }
 
 template<typename SetParamFunc>
-inline void loadMonoModeParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    Steinberg::int32 iv = 0; float fv = 0.0f;
-    if (readLoaded(streamer, iv, MonoModeLoad::kPriority)) setParam(kMonoPriorityId, static_cast<double>(iv) / (kMonoModeCount - 1));
-    if (streamer.readInt32(iv)) setParam(kMonoLegatoId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, fv, MonoModeLoad::kPortamentoTimeMs)) {
-        // Inverse of cubic: normalized = cbrt(ms / 5000)
-        double norm = (fv > 0.0f) ? std::cbrt(static_cast<double>(fv) / 5000.0) : 0.0;
-        setParam(kMonoPortamentoTimeId, std::clamp(norm, 0.0, 1.0));
-    }
-    if (readLoaded(streamer, iv, MonoModeLoad::kPortaMode)) setParam(kMonoPortaModeId, static_cast<double>(iv) / (kPortaModeCount - 1));
+inline void applyMonoModeParamsToController(const MonoModeParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kMonoPriorityId, static_cast<double>(params.priority.load(relaxed)) / (kMonoModeCount - 1));
+    setParam(kMonoLegatoId, params.legato.load(relaxed) ? 1.0 : 0.0);
+    // Inverse of cubic: normalized = cbrt(ms / 5000)
+    const float fv = params.portamentoTimeMs.load(relaxed);
+    const double norm = (fv > 0.0f) ? std::cbrt(static_cast<double>(fv) / 5000.0) : 0.0;
+    setParam(kMonoPortamentoTimeId, std::clamp(norm, 0.0, 1.0));
+    setParam(kMonoPortaModeId, static_cast<double>(params.portaMode.load(relaxed)) / (kPortaModeCount - 1));
 }
 
 } // namespace Ruinae

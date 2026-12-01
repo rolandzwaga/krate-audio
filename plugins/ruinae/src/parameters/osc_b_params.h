@@ -41,10 +41,8 @@ inline bool loadOscBParams(OscBParams& params, Steinberg::IBStreamer& streamer,
 }
 
 template<typename SetParamFunc>
-inline void loadOscBParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam,
-    Steinberg::int32 stateVersion = kCurrentStateVersion) {
-    loadOscParamsToController(kOscBTypeId, streamer, std::move(setParam), stateVersion);
+inline void applyOscBParamsToController(const OscBParams& params, const SetParamFunc& setParam) {
+    applyOscParamsToController(kOscBTypeId, params, setParam);
 }
 
 } // namespace Ruinae

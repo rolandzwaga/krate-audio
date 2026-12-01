@@ -439,19 +439,21 @@ inline bool loadHarmonizerParams(RuinaeHarmonizerParams& params, Steinberg::IBSt
 // =============================================================================
 
 template<typename SetParamFunc>
-inline void loadHarmonizerParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    Steinberg::int32 iv = 0; float fv = 0.0f;
+inline void applyHarmonizerParamsToController(const RuinaeHarmonizerParams& params,
+                                              const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
     // Global ints
-    if (readLoaded(streamer, iv, HarmonizerLoad::kHarmonyMode)) setParam(kHarmonizerHarmonyModeId, static_cast<double>(iv) / (kHarmonyModeCount - 1));
-    if (readLoaded(streamer, iv, HarmonizerLoad::kKey)) setParam(kHarmonizerKeyId, static_cast<double>(iv) / (kHarmonizerKeyCount - 1));
-    if (readLoaded(streamer, iv, HarmonizerLoad::kScale)) setParam(kHarmonizerScaleId, static_cast<double>(iv) / (kHarmonizerScaleCount - 1));
-    if (readLoaded(streamer, iv, HarmonizerLoad::kPitchShiftMode)) setParam(kHarmonizerPitchShiftModeId, static_cast<double>(iv) / (kHarmonizerPitchModeCount - 1));
-    if (streamer.readInt32(iv)) setParam(kHarmonizerFormantPreserveId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, iv, HarmonizerLoad::kNumVoices)) setParam(kHarmonizerNumVoicesId, static_cast<double>(iv - 1) / (kHarmonizerNumVoicesCount - 1));
+    setParam(kHarmonizerHarmonyModeId, static_cast<double>(params.harmonyMode.load(relaxed)) / (kHarmonyModeCount - 1));
+    setParam(kHarmonizerKeyId, static_cast<double>(params.key.load(relaxed)) / (kHarmonizerKeyCount - 1));
+    setParam(kHarmonizerScaleId, static_cast<double>(params.scale.load(relaxed)) / (kHarmonizerScaleCount - 1));
+    setParam(kHarmonizerPitchShiftModeId,
+             static_cast<double>(params.pitchShiftMode.load(relaxed)) / (kHarmonizerPitchModeCount - 1));
+    setParam(kHarmonizerFormantPreserveId, params.formantPreserve.load(relaxed) ? 1.0 : 0.0);
+    setParam(kHarmonizerNumVoicesId,
+             static_cast<double>(params.numVoices.load(relaxed) - 1) / (kHarmonizerNumVoicesCount - 1));
     // Global floats: dB -> norm: (plain + 60) / 66
-    if (readLoaded(streamer, fv, HarmonizerLoad::kDryLevelDb)) setParam(kHarmonizerDryLevelId, static_cast<double>((fv + 60.0f) / 66.0f));
-    if (readLoaded(streamer, fv, HarmonizerLoad::kWetLevelDb)) setParam(kHarmonizerWetLevelId, static_cast<double>((fv + 60.0f) / 66.0f));
+    setParam(kHarmonizerDryLevelId, static_cast<double>((params.dryLevelDb.load(relaxed) + 60.0f) / 66.0f));
+    setParam(kHarmonizerWetLevelId, static_cast<double>((params.wetLevelDb.load(relaxed) + 60.0f) / 66.0f));
     // Per-voice (4 voices)
     constexpr Steinberg::Vst::ParamID voiceIntervalIds[] = {
         kHarmonizerVoice1IntervalId, kHarmonizerVoice2IntervalId,
@@ -468,12 +470,12 @@ inline void loadHarmonizerParamsToController(
     constexpr Steinberg::Vst::ParamID voiceDetuneIds[] = {
         kHarmonizerVoice1DetuneId, kHarmonizerVoice2DetuneId,
         kHarmonizerVoice3DetuneId, kHarmonizerVoice4DetuneId};
-    for (int v = 0; v < 4; ++v) {
-        if (readLoaded(streamer, iv, HarmonizerLoad::kVoiceInterval)) setParam(voiceIntervalIds[v], static_cast<double>(iv + 24) / 48.0);
-        if (readLoaded(streamer, fv, HarmonizerLoad::kVoiceLevelDb)) setParam(voiceLevelIds[v], static_cast<double>((fv + 60.0f) / 66.0f));
-        if (readLoaded(streamer, fv, HarmonizerLoad::kVoicePan)) setParam(voicePanIds[v], static_cast<double>((fv + 1.0f) / 2.0f));
-        if (readLoaded(streamer, fv, HarmonizerLoad::kVoiceDelayMs)) setParam(voiceDelayIds[v], static_cast<double>(fv / 50.0f));
-        if (readLoaded(streamer, fv, HarmonizerLoad::kVoiceDetuneCents)) setParam(voiceDetuneIds[v], static_cast<double>((fv + 50.0f) / 100.0f));
+    for (size_t v = 0; v < 4; ++v) {
+        setParam(voiceIntervalIds[v], static_cast<double>(params.voiceInterval[v].load(relaxed) + 24) / 48.0);
+        setParam(voiceLevelIds[v], static_cast<double>((params.voiceLevelDb[v].load(relaxed) + 60.0f) / 66.0f));
+        setParam(voicePanIds[v], static_cast<double>((params.voicePan[v].load(relaxed) + 1.0f) / 2.0f));
+        setParam(voiceDelayIds[v], static_cast<double>(params.voiceDelayMs[v].load(relaxed) / 50.0f));
+        setParam(voiceDetuneIds[v], static_cast<double>((params.voiceDetuneCents[v].load(relaxed) + 50.0f) / 100.0f));
     }
 }
 

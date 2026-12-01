@@ -13,9 +13,10 @@
 // purpose: they were appended without version bumps, so a short tail cannot be
 // told from a legitimate older stream.
 //
-// Processor::readStatePacks reads the prefix through readRequiredStatePrefix,
-// and the validator runs the same function over scratch packs: one definition
-// of "truncated" for the processor and the controller.
+// The one reader (readComponentState) reads the prefix through
+// readRequiredStatePrefix, and the validator runs the same function over
+// scratch packs: one definition of "truncated" for the processor and the
+// controller.
 
 #include "parameters/global_params.h"
 #include "parameters/osc_a_params.h"

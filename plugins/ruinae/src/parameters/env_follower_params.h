@@ -171,19 +171,11 @@ inline bool loadEnvFollowerParams(EnvFollowerParams& params,
 }
 
 template<typename SetParamFunc>
-inline void loadEnvFollowerParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f;
-
-    // Sensitivity: already in [0,1] range
-    if (readLoaded(streamer, fv, EnvFollowerLoad::kSensitivity))
-        setParam(kEnvFollowerSensitivityId, static_cast<double>(fv));
-    // Attack: read ms, convert back to normalized
-    if (readLoaded(streamer, fv, EnvFollowerLoad::kAttackMs))
-        setParam(kEnvFollowerAttackId, envFollowerAttackToNormalized(fv));
-    // Release: read ms, convert back to normalized
-    if (readLoaded(streamer, fv, EnvFollowerLoad::kReleaseMs))
-        setParam(kEnvFollowerReleaseId, envFollowerReleaseToNormalized(fv));
+inline void applyEnvFollowerParamsToController(const EnvFollowerParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kEnvFollowerSensitivityId, static_cast<double>(params.sensitivity.load(relaxed)));
+    setParam(kEnvFollowerAttackId, envFollowerAttackToNormalized(params.attackMs.load(relaxed)));
+    setParam(kEnvFollowerReleaseId, envFollowerReleaseToNormalized(params.releaseMs.load(relaxed)));
 }
 
 } // namespace Ruinae

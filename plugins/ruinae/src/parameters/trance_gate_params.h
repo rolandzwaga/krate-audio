@@ -384,76 +384,26 @@ inline bool loadTranceGateParams(RuinaeTranceGateParams& params, Steinberg::IBSt
 }
 
 template<typename SetParamFunc>
-inline void loadTranceGateParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    Steinberg::int32 intVal = 0; float floatVal = 0.0f;
-
-    if (streamer.readInt32(intVal))
-        setParam(kTranceGateEnabledId, intVal != 0 ? 1.0 : 0.0);
-
-    int numStepsRaw = 0;
-    if (streamer.readInt32(numStepsRaw)) {
-        // Will be resolved after checking version marker
-    }
-
-    if (readLoaded(streamer, floatVal, TranceGateLoad::kRateHz))
-        setParam(kTranceGateRateId, static_cast<double>((floatVal - 0.1f) / 99.9f));
-    if (readLoaded(streamer, floatVal, TranceGateLoad::kDepth))
-        setParam(kTranceGateDepthId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, TranceGateLoad::kAttackMs))
-        setParam(kTranceGateAttackId, static_cast<double>((floatVal - 1.0f) / 19.0f));
-    if (readLoaded(streamer, floatVal, TranceGateLoad::kReleaseMs))
-        setParam(kTranceGateReleaseId, static_cast<double>((floatVal - 1.0f) / 49.0f));
-    if (streamer.readInt32(intVal))
-        setParam(kTranceGateTempoSyncId, intVal != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, intVal, TranceGateLoad::kNoteValue))
-        setParam(kTranceGateNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
-
-    // Try to read v2+ version marker
-    Steinberg::int32 versionMarker = 0;
-    if (streamer.readInt32(versionMarker) && versionMarker >= 2) {
-        // v2+: numStepsRaw is actual step count
-        int steps = TranceGateLoad::kNumSteps(numStepsRaw);
-        setParam(kTranceGateNumStepsId, static_cast<double>(steps - 2) / 30.0);
-
-        if (streamer.readInt32(intVal))
-            setParam(kTranceGateEuclideanEnabledId, intVal != 0 ? 1.0 : 0.0);
-        if (readLoaded(streamer, intVal, TranceGateLoad::kEuclideanHits))
-            setParam(kTranceGateEuclideanHitsId, static_cast<double>(intVal) / 32.0);
-        if (readLoaded(streamer, intVal, TranceGateLoad::kEuclideanRotation))
-            setParam(kTranceGateEuclideanRotationId, static_cast<double>(intVal) / 31.0);
-        if (readLoaded(streamer, floatVal, TranceGateLoad::kPhaseOffset))
-            setParam(kTranceGatePhaseOffsetId, static_cast<double>(floatVal));
-
-        for (int i = 0; i < 32; ++i) {
-            if (readLoaded(streamer, floatVal, TranceGateLoad::kStepLevel))
-                setParam(static_cast<Steinberg::Vst::ParamID>(kTranceGateStepLevel0Id + i),
-                         static_cast<double>(floatVal));
-        }
-
-        // v3: retrigger depth
-        if (versionMarker >= 3) {
-            if (readLoaded(streamer, floatVal, TranceGateLoad::kRetriggerDepth))
-                setParam(kTranceGateRetriggerDepthId, static_cast<double>(floatVal));
-        } else {
-            // Same reset as loadTranceGateParams: the browser path reaches the
-            // processor only through these edits.
-            setParam(kTranceGateRetriggerDepthId, 0.0);
-        }
-    } else {
-        // v1: numStepsRaw is dropdown index
-        int steps = numStepsFromIndex(numStepsRaw);
-        setParam(kTranceGateNumStepsId, static_cast<double>(steps - 2) / 30.0);
-
-        // v2+ fields take the defaults loadTranceGateParams stores
-        setParam(kTranceGateEuclideanEnabledId, 0.0);
-        setParam(kTranceGateEuclideanHitsId, 4.0 / 32.0);
-        setParam(kTranceGateEuclideanRotationId, 0.0);
-        setParam(kTranceGatePhaseOffsetId, 0.0);
-        setParam(kTranceGateRetriggerDepthId, 0.0);
-        for (int i = 0; i < 32; ++i)
-            setParam(static_cast<Steinberg::Vst::ParamID>(kTranceGateStepLevel0Id + i), 1.0);
-    }
+inline void applyTranceGateParamsToController(const RuinaeTranceGateParams& params,
+                                              const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kTranceGateEnabledId, params.enabled.load(relaxed) ? 1.0 : 0.0);
+    setParam(kTranceGateRateId, static_cast<double>((params.rateHz.load(relaxed) - 0.1f) / 99.9f));
+    setParam(kTranceGateDepthId, static_cast<double>(params.depth.load(relaxed)));
+    setParam(kTranceGateAttackId, static_cast<double>((params.attackMs.load(relaxed) - 1.0f) / 19.0f));
+    setParam(kTranceGateReleaseId, static_cast<double>((params.releaseMs.load(relaxed) - 1.0f) / 49.0f));
+    setParam(kTranceGateTempoSyncId, params.tempoSync.load(relaxed) ? 1.0 : 0.0);
+    setParam(kTranceGateNoteValueId,
+             static_cast<double>(params.noteValue.load(relaxed)) / (Parameters::kNoteValueDropdownCount - 1));
+    setParam(kTranceGateNumStepsId, static_cast<double>(params.numSteps.load(relaxed) - 2) / 30.0);
+    setParam(kTranceGateEuclideanEnabledId, params.euclideanEnabled.load(relaxed) ? 1.0 : 0.0);
+    setParam(kTranceGateEuclideanHitsId, static_cast<double>(params.euclideanHits.load(relaxed)) / 32.0);
+    setParam(kTranceGateEuclideanRotationId, static_cast<double>(params.euclideanRotation.load(relaxed)) / 31.0);
+    setParam(kTranceGatePhaseOffsetId, static_cast<double>(params.phaseOffset.load(relaxed)));
+    for (int i = 0; i < 32; ++i)
+        setParam(static_cast<Steinberg::Vst::ParamID>(kTranceGateStepLevel0Id + i),
+                 static_cast<double>(params.stepLevels[static_cast<size_t>(i)].load(relaxed)));
+    setParam(kTranceGateRetriggerDepthId, static_cast<double>(params.retriggerDepth.load(relaxed)));
 }
 
 } // namespace Ruinae
