@@ -776,7 +776,7 @@ add_executable(innexus_preset_generator
 # NO vstgui_support and NO Catch2: the generator must not pull either in.
 target_link_libraries(innexus_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
 target_include_directories(innexus_preset_generator PRIVATE
-    ${CMAKE_SOURCE_DIR}/plugins/innexus/src      # "processor/processor.h", "processor/component_state.h"
+    ${CMAKE_SOURCE_DIR}/plugins/innexus/src      # "processor/processor.h", "state/component_state.h"
     ${CMAKE_SOURCE_DIR}/extern/dr_libs           # the sample analyzer's WAV reader
     ${vst3sdk_SOURCE_DIR}
 )

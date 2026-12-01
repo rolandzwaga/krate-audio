@@ -67,6 +67,7 @@ add_executable(innexus_tests
     unit/vst/factory_preset_round_trip_test.cpp
     # The component-state bytes are pinned (state-path audit T4, route C)
     unit/vst/state_writer_pin_test.cpp
+    unit/vst/component_state_paths_test.cpp   # state-path Phase 5 T9.8: one state through both load paths
     # A saved state reloads to itself (state-path audit T4, route C)
     unit/vst/state_fixed_point_test.cpp
     # Innexus parameter ranges, one copy (state-path audit T4, route C)

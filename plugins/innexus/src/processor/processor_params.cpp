@@ -352,7 +352,7 @@ void Processor::processParameterChanges(
             {
                 // Log mapping: 0.01s to 5.0s
                 // normalized 0->0.01, 1->5.0: plain = 0.01 * 500^norm
-                auto decaySec = kResonanceDecayRange.toSeconds(static_cast<float>(value));
+                auto decaySec = ResonanceDecayRange::toSeconds(static_cast<float>(value));
                 resonanceDecay_.store(std::clamp(decaySec, 0.01f, 5.0f));
                 break;
             }

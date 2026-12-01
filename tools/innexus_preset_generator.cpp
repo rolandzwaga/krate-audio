@@ -13,7 +13,7 @@
 
 #include "innexus_preset_format.h"
 
-#include "processor/component_state.h"  // ${CMAKE_SOURCE_DIR}/plugins/innexus/src
+#include "state/component_state.h"  // ${CMAKE_SOURCE_DIR}/plugins/innexus/src
 #include "processor/processor.h"
 #include "parameters/state_ranges.h"  // the plugin's own maps: authored units -> stored
 
@@ -1798,18 +1798,20 @@ std::vector<PresetDef> createAllPresets() {
 // Definition -> Processor -> getState
 // ==============================================================================
 
-/// Copies a definition into the processor's state snapshot: the same names, the same (stream) units, no conversion.
-/// No sample path, no residual frames, no occupied memory slot (each slot keeps its default ADSR).
+/// Copies a definition into the processor's state snapshot: the same names and units, except the four M2 levels,
+/// authored plain (0..2, brightness -1..+1) and stored normalized (state version 3) through the plugin's own maps
+/// (parameters/state_ranges.h). No sample path, no residual frames, no occupied memory slot (each slot keeps its
+/// default ADSR).
 void copyDefinition(const InnexusPresetState& d, Innexus::ComponentState& s) {
     s.releaseTimeMs = d.releaseTimeMs;
     s.inharmonicityAmount = d.inharmonicityAmount;
     s.masterGain = d.masterGain;
     s.bypass = d.bypass;
     s.filePath = d.filePath;
-    s.harmonicLevelPlain = d.harmonicLevelPlain;
-    s.residualLevelPlain = d.residualLevelPlain;
-    s.brightnessPlain = d.brightnessPlain;
-    s.transientEmphasisPlain = d.transientEmphasisPlain;
+    s.harmonicLevel = Innexus::kLevelPlainRange.toNorm(d.harmonicLevelPlain);
+    s.residualLevel = Innexus::kLevelPlainRange.toNorm(d.residualLevelPlain);
+    s.residualBrightness = Innexus::kBrightnessPlainRange.toNorm(d.brightnessPlain);
+    s.transientEmphasis = Innexus::kLevelPlainRange.toNorm(d.transientEmphasisPlain);
     s.inputSource = d.inputSource;
     s.latencyMode = d.latencyMode;
     s.freeze = d.freeze;

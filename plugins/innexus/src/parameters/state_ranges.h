@@ -11,7 +11,12 @@
 // parameters are linear, so the factory presets played the wrong rates.
 //
 // The resonance decay is different: the state stores it in seconds; its log
-// map turns the parameter's normalized value into those seconds.
+// map turns the parameter's normalized value into those seconds (toSeconds),
+// and the controller shows a loaded state's seconds through its inverse (toNorm).
+//
+// The level and brightness maps are the plain units the state held before
+// version 3 (parameters/component_state.h migrates them) and the units the
+// factory preset definitions are authored in.
 // ==============================================================================
 
 #include <cmath>
@@ -27,10 +32,17 @@ struct LinearParamRange {
 };
 
 /// Modulator 1 / 2 rate (free running), Hz: RangeParameter(0.01, 20)
-inline constexpr LinearParamRange kModRateHzRange{0.01f, 20.0f};
+inline constexpr LinearParamRange kModRateHzRange{.min = 0.01f, .max = 20.0f};
 
 /// Evolution speed, Hz: RangeParameter(0.01, 10)
-inline constexpr LinearParamRange kEvolutionSpeedHzRange{0.01f, 10.0f};
+inline constexpr LinearParamRange kEvolutionSpeedHzRange{.min = 0.01f, .max = 10.0f};
+
+/// Harmonic level, residual level, transient emphasis: plain 0..2 (the state before version 3, and the factory
+/// definitions) <-> the processor's normalized value.
+inline constexpr LinearParamRange kLevelPlainRange{.min = 0.0f, .max = 2.0f};
+
+/// Residual brightness: plain -1..+1 (the state before version 3, and the factory definitions) <-> normalized.
+inline constexpr LinearParamRange kBrightnessPlainRange{.min = -1.0f, .max = 1.0f};
 
 /// Modulator range start / end: partial 1..96 in 95 steps
 struct PartialRange {
@@ -41,9 +53,10 @@ struct PartialRange {
 };
 inline constexpr PartialRange kModPartialRange{};
 
-/// Resonance decay: the parameter's normalized value -> seconds, 0.01 s * 500^norm (0.01 .. 5 s)
+/// Resonance decay: the parameter's normalized value <-> seconds, 0.01 s * 500^norm (0.01 .. 5 s)
 struct ResonanceDecayRange {
     [[nodiscard]] static float toSeconds(float norm) noexcept { return 0.01f * std::pow(500.0f, norm); }
+    [[nodiscard]] static float toNorm(float seconds) noexcept { return std::log(seconds / 0.01f) / std::log(500.0f); }
 };
 inline constexpr ResonanceDecayRange kResonanceDecayRange{};
 

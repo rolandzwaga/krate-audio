@@ -1225,8 +1225,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
         const float rangeStartNorm = mod1RangeStart_.load(std::memory_order_relaxed);
         const float rangeEndNorm = mod1RangeEnd_.load(std::memory_order_relaxed);
-        const int rangeStart = kModPartialRange.toPartial(rangeStartNorm);
-        const int rangeEnd = kModPartialRange.toPartial(rangeEndNorm);
+        const int rangeStart = PartialRange::toPartial(rangeStartNorm);
+        const int rangeEnd = PartialRange::toPartial(rangeEndNorm);
         mod1_.setRange(rangeStart, rangeEnd);
 
         const float targetNorm = mod1Target_.load(std::memory_order_relaxed);
@@ -1262,8 +1262,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
         const float rangeStartNorm = mod2RangeStart_.load(std::memory_order_relaxed);
         const float rangeEndNorm = mod2RangeEnd_.load(std::memory_order_relaxed);
-        const int rangeStart = kModPartialRange.toPartial(rangeStartNorm);
-        const int rangeEnd = kModPartialRange.toPartial(rangeEndNorm);
+        const int rangeStart = PartialRange::toPartial(rangeStartNorm);
+        const int rangeEnd = PartialRange::toPartial(rangeEndNorm);
         mod2_.setRange(rangeStart, rangeEnd);
 
         const float targetNorm = mod2Target_.load(std::memory_order_relaxed);

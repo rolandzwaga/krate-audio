@@ -178,7 +178,7 @@ TEST_CASE("StateV9: getState writes version 1",
     IBStreamer reader(&stream, kLittleEndian);
     int32 version = 0;
     REQUIRE(reader.readInt32(version));
-    REQUIRE(version == 2);
+    REQUIRE(version == Innexus::kCurrentStateVersion);  // 3 since state-path T9.8 (one unit per field)
 
     proc->setActive(false);
     proc->terminate();

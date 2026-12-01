@@ -190,14 +190,6 @@ public:
     }
 
 private:
-    /// The one controller parser of a component state (R-200): reads the
-    /// stream Processor::getState writes and hands each parameter value to
-    /// setParam (setParamNormalized on a host load, a performEdit on a
-    /// preset-browser load).
-    Steinberg::tresult readComponentState(
-        Steinberg::IBStream* state,
-        const std::function<void(Steinberg::Vst::ParamID, double)>& setParam);
-
     /// Timer callback for display updates (FR-049)
     void onDisplayTimerFired();
 
