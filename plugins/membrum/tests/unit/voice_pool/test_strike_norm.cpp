@@ -347,8 +347,10 @@ TEST_CASE("Strike norm: a pad's gain does not depend on which voice slot plays i
 // ------------------------------------------------------------------------------
 // (f) MB-003 (note-on cost)
 // ------------------------------------------------------------------------------
+// CPU lane only ([.perf][performance]; tools/run-cpu-tests.js): a shared CI runner read p99 109 us, max 1246 us
+// against the 66.7 us bar on unchanged Membrum code (macOS CI, 2026-12-01). The bar is unchanged.
 TEST_CASE("Strike norm: note-on cost on rotating pads stays under 10 % of a 64-sample block at 96 kHz",
-          "[voice_pool][strike_norm][wallclock]")
+          "[voice_pool][strike_norm][.perf][performance]")
 {
     constexpr double kSr = 96000.0;
     constexpr int kBlock = 64;
