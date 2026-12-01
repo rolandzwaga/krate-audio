@@ -132,10 +132,16 @@ function pluginFlagsFor(file) {
         }
         return flags;
     }
-    // The Profundum factory-preset generator lives in tools/ but compiles against the plugin
-    // (root CMakeLists.txt, profundum_preset_generator target): mirror its include roots.
-    if (file === 'tools/profundum_preset_generator.cpp') {
-        return ['-I plugins/profundum/src', '-I plugins/profundum/tests', '-I tests/test_helpers', '-I tools'];
+    // The factory-preset generators live in tools/ but compile against their plugin (root CMakeLists.txt,
+    // <plugin>_preset_generator targets; tools/preset_generator.cpp is Iterum's): mirror their include roots, the
+    // union of what the nine targets set. Before 2026-12-01 only Profundum's was mirrored, so a commit touching the
+    // others compiled nothing here and the gate blocked it.
+    const generator = file.match(/^tools\/(?:([a-z]+)_)?preset_generator\.cpp$/);
+    if (generator) {
+        const plugin = generator[1] || 'iterum';
+        const flags = [`-I plugins/${plugin}/src`, `-I plugins/${plugin}/tests`, '-I tests/test_helpers', '-I tools'];
+        if (plugin === 'innexus') flags.push('-I extern/dr_libs');  // the sample analyzer's WAV reader
+        return flags;
     }
     // tools/membrum-fit/CMakeLists.txt: src/ is PUBLIC, tests include "src/...", and both reach Membrum's "dsp/..."
     // headers through membrum_dsp. NLopt is optional there; compile the fallback path (no fetched nlopt.hpp needed).

@@ -19,8 +19,10 @@
 
 #include "public.sdk/source/common/memorystream.h"
 
+#include <exception>
 #include <iostream>
 #include <memory>
+#include <utility>
 #include <vector>
 #include <fstream>
 #include <string>
@@ -32,7 +34,6 @@
 
 using namespace InnexusFormat;
 using Innexus::kEvolutionSpeedHzRange;
-using Innexus::kModPartialRange;
 using Innexus::kModRateHzRange;
 
 // Satisfies moduleinit.cpp's `extern void* moduleHandle;` (the stub defines only GetPluginFactory).
@@ -50,19 +51,19 @@ const char kClassIdAscii[33] = "E1F2A3B45C6D7E8F9A0B1C2D3E4F5A6B";
 // VST3 Preset File Writer
 // ==============================================================================
 
-void writeLE32(std::ofstream& f, uint32_t val) {
+static void writeLE32(std::ofstream& f, uint32_t val) {
     f.write(reinterpret_cast<const char*>(&val), 4);
 }
 
-void writeLE64(std::ofstream& f, int64_t val) {
+static void writeLE64(std::ofstream& f, int64_t val) {
     f.write(reinterpret_cast<const char*>(&val), 8);
 }
 
-bool writeVstPreset(const std::filesystem::path& path,
+static bool writeVstPreset(const std::filesystem::path& path,
                     const std::vector<uint8_t>& componentState) {
     std::ofstream f(path, std::ios::binary);
     if (!f) {
-        std::cerr << "Failed to create: " << path << std::endl;
+        std::cerr << "Failed to create: " << path << '\n';
         return false;
     }
 
@@ -144,7 +145,7 @@ static constexpr float kVoice8 = 1.0f;
 // Preset Definitions by Category
 // ==============================================================================
 
-std::vector<PresetDef> createAllPresets() {
+static std::vector<PresetDef> createAllPresets() {
     std::vector<PresetDef> presets;
 
     // ========================================================================
@@ -170,8 +171,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1Waveform = kWaveTri;
         s.mod1Rate = kModRateHzRange.toNorm(0.15f);
         s.mod1Depth = 0.12f;
-        s.mod1RangeStart = kModPartialRange.toNorm(1);
-        s.mod1RangeEnd = kModPartialRange.toNorm(24);
+        s.mod1RangeStart = Innexus::PartialRange::toNorm(1);
+        s.mod1RangeEnd = Innexus::PartialRange::toNorm(24);
         s.mod1Target = kTargetPan;
         s.adsrAttackMs = 80.0f;
         s.adsrDecayMs = 200.0f;
@@ -205,8 +206,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod2RateSync = 0.0f;
         s.mod2Rate = kModRateHzRange.toNorm(0.25f);
         s.mod2Depth = 0.08f;
-        s.mod2RangeStart = kModPartialRange.toNorm(8);
-        s.mod2RangeEnd = kModPartialRange.toNorm(48);
+        s.mod2RangeStart = Innexus::PartialRange::toNorm(8);
+        s.mod2RangeEnd = Innexus::PartialRange::toNorm(48);
         s.mod2Target = kTargetFreq;
         s.sympatheticAmount = 0.15f;
         s.sympatheticDecay = 0.7f;
@@ -266,16 +267,16 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1RateSync = 0.0f;
         s.mod1Rate = kModRateHzRange.toNorm(2.5f);
         s.mod1Depth = 0.2f;
-        s.mod1RangeStart = kModPartialRange.toNorm(1);
-        s.mod1RangeEnd = kModPartialRange.toNorm(16);
+        s.mod1RangeStart = Innexus::PartialRange::toNorm(1);
+        s.mod1RangeEnd = Innexus::PartialRange::toNorm(16);
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveTri;
         s.mod2RateSync = 0.0f;
         s.mod2Rate = kModRateHzRange.toNorm(0.4f);
         s.mod2Depth = 0.15f;
-        s.mod2RangeStart = kModPartialRange.toNorm(16);
-        s.mod2RangeEnd = kModPartialRange.toNorm(64);
+        s.mod2RangeStart = Innexus::PartialRange::toNorm(16);
+        s.mod2RangeEnd = Innexus::PartialRange::toNorm(64);
         s.mod2Target = kTargetPan;
         s.voiceMode = kVoice4;
         s.adsrAmount = 0.4f;
@@ -566,8 +567,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1RateSync = 0.0f;
         s.mod1Rate = kModRateHzRange.toNorm(4.8f);
         s.mod1Depth = 0.08f;
-        s.mod1RangeStart = kModPartialRange.toNorm(1);
-        s.mod1RangeEnd = kModPartialRange.toNorm(8);
+        s.mod1RangeStart = Innexus::PartialRange::toNorm(1);
+        s.mod1RangeEnd = Innexus::PartialRange::toNorm(8);
         s.mod1Target = kTargetAmp;
         s.adsrAttackMs = 2.0f;
         s.adsrDecayMs = 600.0f;
@@ -733,8 +734,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1RateSync = 0.0f;
         s.mod1Rate = kModRateHzRange.toNorm(5.5f);
         s.mod1Depth = 0.06f;
-        s.mod1RangeStart = kModPartialRange.toNorm(1);
-        s.mod1RangeEnd = kModPartialRange.toNorm(4);
+        s.mod1RangeStart = Innexus::PartialRange::toNorm(1);
+        s.mod1RangeEnd = Innexus::PartialRange::toNorm(4);
         s.mod1Target = kTargetFreq;
         s.adsrAttackMs = 60.0f;
         s.adsrSustainLevel = 0.9f;
@@ -838,8 +839,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1RateSync = 0.0f;
         s.mod1Rate = kModRateHzRange.toNorm(0.3f);
         s.mod1Depth = 0.15f;
-        s.mod1RangeStart = kModPartialRange.toNorm(1);
-        s.mod1RangeEnd = kModPartialRange.toNorm(6);
+        s.mod1RangeStart = Innexus::PartialRange::toNorm(1);
+        s.mod1RangeEnd = Innexus::PartialRange::toNorm(6);
         s.mod1Target = kTargetAmp;
         s.adsrAttackMs = 50.0f;
         s.adsrSustainLevel = 0.95f;
@@ -1073,8 +1074,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod2RateSync = 0.0f;
         s.mod2Rate = kModRateHzRange.toNorm(0.07f);
         s.mod2Depth = 0.12f;
-        s.mod2RangeStart = kModPartialRange.toNorm(12);
-        s.mod2RangeEnd = kModPartialRange.toNorm(64);
+        s.mod2RangeStart = Innexus::PartialRange::toNorm(12);
+        s.mod2RangeEnd = Innexus::PartialRange::toNorm(64);
         s.mod2Target = kTargetPan;
         s.partialCount = 1.0f;
         presets.push_back(p);
@@ -1107,8 +1108,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1RateSync = 0.0f;
         s.mod1Rate = kModRateHzRange.toNorm(0.18f);
         s.mod1Depth = 0.12f;
-        s.mod1RangeStart = kModPartialRange.toNorm(6);
-        s.mod1RangeEnd = kModPartialRange.toNorm(32);
+        s.mod1RangeStart = Innexus::PartialRange::toNorm(6);
+        s.mod1RangeEnd = Innexus::PartialRange::toNorm(32);
         s.mod1Target = kTargetAmp;
         s.mod2Enable = 1.0f;
         s.mod2Waveform = kWaveSine;
@@ -1239,8 +1240,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod2RateSync = 0.0f;
         s.mod2Rate = kModRateHzRange.toNorm(0.1f);
         s.mod2Depth = 0.1f;
-        s.mod2RangeStart = kModPartialRange.toNorm(8);
-        s.mod2RangeEnd = kModPartialRange.toNorm(48);
+        s.mod2RangeStart = Innexus::PartialRange::toNorm(8);
+        s.mod2RangeEnd = Innexus::PartialRange::toNorm(48);
         s.mod2Target = kTargetPan;
         s.adsrAttackMs = 500.0f;
         s.adsrSustainLevel = 0.95f;
@@ -1292,8 +1293,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod2RateSync = 0.0f;
         s.mod2Rate = kModRateHzRange.toNorm(1.8f);
         s.mod2Depth = 0.25f;
-        s.mod2RangeStart = kModPartialRange.toNorm(1);
-        s.mod2RangeEnd = kModPartialRange.toNorm(32);
+        s.mod2RangeStart = Innexus::PartialRange::toNorm(1);
+        s.mod2RangeEnd = Innexus::PartialRange::toNorm(32);
         s.mod2Target = kTargetAmp;
         presets.push_back(p);
     }
@@ -1328,8 +1329,8 @@ std::vector<PresetDef> createAllPresets() {
         s.mod1RateSync = 0.0f;
         s.mod1Rate = kModRateHzRange.toNorm(0.8f);
         s.mod1Depth = 0.2f;
-        s.mod1RangeStart = kModPartialRange.toNorm(4);
-        s.mod1RangeEnd = kModPartialRange.toNorm(48);
+        s.mod1RangeStart = Innexus::PartialRange::toNorm(4);
+        s.mod1RangeEnd = Innexus::PartialRange::toNorm(48);
         s.mod1Target = kTargetAmp;
         s.adsrAttackMs = 2.0f;
         s.adsrDecayMs = 500.0f;
@@ -1802,7 +1803,7 @@ std::vector<PresetDef> createAllPresets() {
 /// authored plain (0..2, brightness -1..+1) and stored normalized (state version 3) through the plugin's own maps
 /// (parameters/state_ranges.h). No sample path, no residual frames, no occupied memory slot (each slot keeps its
 /// default ADSR).
-void copyDefinition(const InnexusPresetState& d, Innexus::ComponentState& s) {
+static void copyDefinition(const InnexusPresetState& d, Innexus::ComponentState& s) {
     s.releaseTimeMs = d.releaseTimeMs;
     s.inharmonicityAmount = d.inharmonicityAmount;
     s.masterGain = d.masterGain;
@@ -1889,7 +1890,7 @@ void copyDefinition(const InnexusPresetState& d, Innexus::ComponentState& s) {
 
 /// The preset's component state: what the real Processor's getState returns after loading the definition, with the
 /// instance-ID trailer cut off. A NOTE says when the processor changed the definition on the way.
-bool buildComponentState(const InnexusPresetState& definition, const std::string& key, std::vector<uint8_t>& out,
+static bool buildComponentState(const InnexusPresetState& definition, const std::string& key, std::vector<uint8_t>& out,
                          std::string& why) {
     using namespace Steinberg;
     out.clear();
@@ -1921,7 +1922,8 @@ bool buildComponentState(const InnexusPresetState& definition, const std::string
         ok = false;
     }
     if (ok) {
-        std::vector<float> left(kBlock, 0.0f), right(kBlock, 0.0f);
+        std::vector<float> left(kBlock, 0.0f);
+        std::vector<float> right(kBlock, 0.0f);
         float* channels[2] = {left.data(), right.data()};
         Vst::AudioBusBuffers bus{};
         bus.numChannels = 2;
@@ -1959,7 +1961,7 @@ bool buildComponentState(const InnexusPresetState& definition, const std::string
                 if (asDefined != out) {
                     const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
                     std::cerr << "NOTE: " << key << ": the processor changed the definition, first at byte "
-                              << (at.first - asDefined.begin()) << std::endl;
+                              << (at.first - asDefined.begin()) << '\n';
                 }
             }
         }
@@ -1969,7 +1971,7 @@ bool buildComponentState(const InnexusPresetState& definition, const std::string
     return ok;
 }
 
-int main(int argc, char* argv[]) {
+static int run(int argc, char* argv[]) {
     std::filesystem::path outputDir = "plugins/innexus/resources/presets";
 
     if (argc > 1) {
@@ -1982,13 +1984,13 @@ int main(int argc, char* argv[]) {
     int successCount = 0;
 
     std::cout << "Generating " << presets.size()
-              << " Innexus factory presets (v2)..." << std::endl;
+              << " Innexus factory presets (v2)..." << '\n';
 
     for (const auto& preset : presets) {
         std::vector<uint8_t> stateData;
         std::string why;
         if (!buildComponentState(preset.state, preset.category + "/" + preset.name, stateData, why)) {
-            std::cerr << "ERROR: " << preset.category << "/" << preset.name << ": " << why << std::endl;
+            std::cerr << "ERROR: " << preset.category << "/" << preset.name << ": " << why << '\n';
             continue;
         }
 
@@ -2012,15 +2014,29 @@ int main(int argc, char* argv[]) {
         if (writeVstPreset(path, stateData)) {
             std::cout << "  Created: " << preset.category << "/"
                       << filename << " (" << stateData.size() << " bytes)"
-                      << std::endl;
+                      << '\n';
             successCount++;
         }
     }
 
     std::cout << "\nGenerated " << successCount << " of " << presets.size()
-              << " presets." << std::endl;
+              << " presets." << '\n';
     std::cout << "Output directory: " << std::filesystem::absolute(outputDir)
-              << std::endl;
+              << '\n';
 
-    return (successCount == static_cast<int>(presets.size())) ? 0 : 1;
+    return std::cmp_equal(successCount, presets.size()) ? 0 : 1;
+}
+
+// Every statement is inside try / catch (...); bugprone-exception-escape still reports the
+// stream writes in the handlers as escaping (as tools/disrumpo_preset_generator.cpp).
+// NOLINTNEXTLINE(bugprone-exception-escape)
+int main(int argc, char* argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "ERROR: " << e.what() << '\n';
+    } catch (...) {
+        std::cerr << "ERROR: unknown exception" << '\n';
+    }
+    return 1;
 }

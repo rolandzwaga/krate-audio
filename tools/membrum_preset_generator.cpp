@@ -22,9 +22,11 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <exception>
 #include <iostream>
 #include <string>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "dsp/bodies/body_damping_encoding.h"
@@ -88,7 +90,7 @@ struct Kit {
 // Helpers
 // ==============================================================================
 
-double toLogNorm(double hz) {
+static double toLogNorm(double hz) {
     return std::log(hz / 20.0) / std::log(100.0);
 }
 
@@ -96,7 +98,7 @@ double toLogNorm(double hz) {
 // to bulk-loop "filler" pads (e.g. one perc patch repeated 19 times) wastes
 // user attention; better to silence them so re-enabling a slot is an
 // explicit "I want this pad" gesture.
-void disableUncraftedPads(std::vector<Pad>& pads, const std::vector<int>& crafted) {
+static void disableUncraftedPads(std::vector<Pad>& pads, const std::vector<int>& crafted) {
     std::vector<bool> keep(pads.size(), false);
     for (int i : crafted) {
         if (i >= 0 && static_cast<std::size_t>(i) < pads.size())
@@ -108,7 +110,7 @@ void disableUncraftedPads(std::vector<Pad>& pads, const std::vector<int>& crafte
     }
 }
 
-std::vector<Pad> defaultPads() {
+static std::vector<Pad> defaultPads() {
     return std::vector<Pad>(kNumPads);
 }
 
@@ -118,7 +120,7 @@ std::vector<Pad> defaultPads() {
 // the base values that play them at those positions (storeBaseFields below).
 
 // The macro targets and macros of `p`, as the pad plays them today.
-Membrum::PadConfig playedConfig(const Pad& p) {
+static Membrum::PadConfig playedConfig(const Pad& p) {
     Membrum::PadConfig played;
     played.material           = static_cast<float>(p.material);
     played.size               = static_cast<float>(p.size);
@@ -154,7 +156,7 @@ struct MacroResets {
 // macro(s) set back to 0.5. Those macro positions never reached the sound
 // (MB-084), so the kit plays exactly what it played; every other macro keeps
 // its position. Repeats until every field is reproducible.
-MacroResets resetUnreproducibleMacros(Pad& p) {
+static MacroResets resetUnreproducibleMacros(Pad& p) {
     MacroResets resets;
     for (;;) {
         const Membrum::PadConfig played = playedConfig(p);
@@ -209,7 +211,7 @@ MacroResets resetUnreproducibleMacros(Pad& p) {
 // it plays (its authored fields: the macro positions that remain reproduce
 // them). Call before storeBaseFields. Returns true when the authored law falls
 // outside the encoding's range (the nearest end is stored).
-bool encodeBodyDamping(Pad& p) {
+static bool encodeBodyDamping(Pad& p) {
     Membrum::PadConfig played;
     played.bodyModel      = static_cast<Membrum::BodyModelType>(p.bodyModel);
     played.material       = static_cast<float>(p.material);
@@ -243,7 +245,7 @@ bool encodeBodyDamping(Pad& p) {
 // Replaces the fields of `p` with the base values that play them at its macro
 // positions. Returns the number of fields whose base fell outside [0, 1]
 // (those cannot be reproduced; zero after resetUnreproducibleMacros).
-int storeBaseFields(Pad& p) {
+static int storeBaseFields(Pad& p) {
     const Membrum::PadConfig played = playedConfig(p);
 
     int clamped = 0;
@@ -293,7 +295,7 @@ int storeBaseFields(Pad& p) {
 // ==============================================================================
 
 /// A pad definition as the codec's PadSnapshot: same fields, no conversion.
-Membrum::State::PadSnapshot toPadSnapshot(const Pad& p) {
+static Membrum::State::PadSnapshot toPadSnapshot(const Pad& p) {
     Membrum::State::PadSnapshot snap;
     snap.exciterType = static_cast<decltype(snap.exciterType)>(p.exciterType);
     snap.bodyModel   = static_cast<decltype(snap.bodyModel)>(p.bodyModel);
@@ -400,7 +402,7 @@ Membrum::State::PadSnapshot toPadSnapshot(const Pad& p) {
 }
 
 /// A kit definition as the codec's KitSnapshot, with its session UI mode.
-Membrum::State::KitSnapshot toKitSnapshot(const std::vector<Pad>& pads, const KitOpts& opts) {
+static Membrum::State::KitSnapshot toKitSnapshot(const std::vector<Pad>& pads, const KitOpts& opts) {
     if (pads.size() != static_cast<std::size_t>(kNumPads)) {
         std::cerr << "membrum_preset_generator: a kit has " << pads.size() << " pads\n";
         std::exit(1);
@@ -423,7 +425,7 @@ Membrum::State::KitSnapshot toKitSnapshot(const std::vector<Pad>& pads, const Ki
 
 /// The kit preset: the definition encoded by the processor's own codec, loaded into the real Processor, one block
 /// processed, then what the processor's kit-preset writer returns.
-bool buildKitPreset(const Membrum::State::KitSnapshot& definition, std::vector<std::uint8_t>& out, std::string& why) {
+static bool buildKitPreset(const Membrum::State::KitSnapshot& definition, std::vector<std::uint8_t>& out, std::string& why) {
     using namespace Steinberg;
     out.clear();
 
@@ -484,7 +486,7 @@ bool buildKitPreset(const Membrum::State::KitSnapshot& definition, std::vector<s
             if (asDefined != out) {
                 const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
                 std::cerr << "NOTE: the processor changed the definition, first at byte "
-                          << (at.first - asDefined.begin()) << std::endl;
+                          << (at.first - asDefined.begin()) << '\n';
             }
         }
     }
@@ -497,34 +499,34 @@ bool buildKitPreset(const Membrum::State::KitSnapshot& definition, std::vector<s
 // VST3 .vstpreset writer (Comp + Info chunks).
 // ==============================================================================
 
-inline void writeLE32(std::ofstream& f, std::uint32_t v) {
+static inline void writeLE32(std::ofstream& f, std::uint32_t v) {
     f.write(reinterpret_cast<const char*>(&v), 4);
 }
-inline void writeLE64(std::ofstream& f, std::int64_t v) {
+static inline void writeLE64(std::ofstream& f, std::int64_t v) {
     f.write(reinterpret_cast<const char*>(&v), 8);
 }
 
-std::string buildInfoXml(const std::string& presetName, const std::string& subcat) {
+static std::string buildInfoXml(const std::string& presetName, const std::string& subcat) {
     std::string xml;
     xml += "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
     xml += "<MetaInfo>\n";
     xml += "  <Attr id=\"MediaType\" value=\"VstPreset\" type=\"string\"/>\n";
     xml += "  <Attr id=\"PlugInName\" value=\"Membrum/Kits\" type=\"string\"/>\n";
     xml += "  <Attr id=\"PlugInCategory\" value=\"Kit Presets\" type=\"string\"/>\n";
-    xml += "  <Attr id=\"Name\" value=\"" + presetName + "\" type=\"string\"/>\n";
-    xml += "  <Attr id=\"MusicalCategory\" value=\"" + subcat + "\" type=\"string\"/>\n";
-    xml += "  <Attr id=\"MusicalInstrument\" value=\"" + subcat + "\" type=\"string\"/>\n";
+    xml += R"(  <Attr id="Name" value=")" + presetName + "\" type=\"string\"/>\n";
+    xml += R"(  <Attr id="MusicalCategory" value=")" + subcat + "\" type=\"string\"/>\n";
+    xml += R"(  <Attr id="MusicalInstrument" value=")" + subcat + "\" type=\"string\"/>\n";
     xml += "</MetaInfo>\n";
     return xml;
 }
 
-bool writeVstPreset(const std::filesystem::path& path,
+static bool writeVstPreset(const std::filesystem::path& path,
                     const std::vector<std::uint8_t>& componentState,
                     const std::string& presetName,
                     const std::string& subcat) {
     std::ofstream f(path, std::ios::binary);
     if (!f) {
-        std::cerr << "Failed to create: " << path << std::endl;
+        std::cerr << "Failed to create: " << path << '\n';
         return false;
     }
 
@@ -532,9 +534,9 @@ bool writeVstPreset(const std::filesystem::path& path,
 
     constexpr std::int64_t kHeaderSize = 48;
     const std::int64_t compOffset = kHeaderSize;
-    const std::int64_t compSize   = static_cast<std::int64_t>(componentState.size());
+    const auto compSize   = static_cast<std::int64_t>(componentState.size());
     const std::int64_t infoOffset = compOffset + compSize;
-    const std::int64_t infoSize   = static_cast<std::int64_t>(info.size());
+    const auto infoSize   = static_cast<std::int64_t>(info.size());
     const std::int64_t listOffset = infoOffset + infoSize;
 
     // Header
@@ -565,26 +567,26 @@ bool writeVstPreset(const std::filesystem::path& path,
 // ==============================================================================
 // Forward declarations: kit builders (one per factory preset).
 // ==============================================================================
-Kit acousticKit();
-Kit electronicKit();
-Kit experimentalKit();
-Kit jazzBrushesKit();
-Kit rockBigRoomKit();
-Kit vintageWoodKit();
-Kit orchestralKit();
-Kit nineOhNineKit();
-Kit linnDrumKit();
-Kit modularWestCoastKit();
-Kit trapModernKit();
-Kit handDrumsKit();
-Kit latinPercKit();
-Kit tablaKit();
-Kit worldMetalKit();
-Kit cajonFramesKit();
-Kit glassBellGardenKit();
-Kit droneSustainKit();
-Kit chaosEngineKit();
-Kit ghostBonesKit();
+static Kit acousticKit();
+static Kit electronicKit();
+static Kit experimentalKit();
+static Kit jazzBrushesKit();
+static Kit rockBigRoomKit();
+static Kit vintageWoodKit();
+static Kit orchestralKit();
+static Kit nineOhNineKit();
+static Kit linnDrumKit();
+static Kit modularWestCoastKit();
+static Kit trapModernKit();
+static Kit handDrumsKit();
+static Kit latinPercKit();
+static Kit tablaKit();
+static Kit worldMetalKit();
+static Kit cajonFramesKit();
+static Kit glassBellGardenKit();
+static Kit droneSustainKit();
+static Kit chaosEngineKit();
+static Kit ghostBonesKit();
 
 // ==============================================================================
 // Main
@@ -601,15 +603,15 @@ struct DenseNoiseCloudPads {
     std::vector<int> pads;
 };
 const std::vector<DenseNoiseCloudPads> kDenseNoiseCloudPads = {
-    {"Acoustic Studio Kit", {6, 8, 10, 13, 19, 21}},  // hats, crash 1, splash, crash 2
-    {"Jazz Brushes",        {6, 8, 10, 15, 17, 18}},  // hats, crash (ride slot), splash, swell
-    {"Rock Big Room",       {6, 8, 10, 13, 16, 17}},  // hats, crash 1, china, splash
-    {"Vintage Wood",        {6, 8, 10, 13, 16}},      // hats, crash 1, crash 2
-    {"Orchestral",          {6, 8, 10, 19}},          // suspended cymbals (struck, pedal, roll, splash)
-    {"808 Electronic Kit",  {6, 8, 10, 13, 15, 21}},  // hats, crash 1, ride, crash 2
-    {"909 Drum Machine",    {6, 8, 10, 13}},          // hats, crash
-    {"LinnDrum CR-78",      {6, 8, 10, 13}},          // hats, crash
-    {"Trap Modern",         {6, 10, 13, 15}},         // closed / open hat, crash 1, crash 2
+    {.kit="Acoustic Studio Kit", .pads={6, 8, 10, 13, 19, 21}},  // hats, crash 1, splash, crash 2
+    {.kit="Jazz Brushes",        .pads={6, 8, 10, 15, 17, 18}},  // hats, crash (ride slot), splash, swell
+    {.kit="Rock Big Room",       .pads={6, 8, 10, 13, 16, 17}},  // hats, crash 1, china, splash
+    {.kit="Vintage Wood",        .pads={6, 8, 10, 13, 16}},      // hats, crash 1, crash 2
+    {.kit="Orchestral",          .pads={6, 8, 10, 19}},          // suspended cymbals (struck, pedal, roll, splash)
+    {.kit="808 Electronic Kit",  .pads={6, 8, 10, 13, 15, 21}},  // hats, crash 1, ride, crash 2
+    {.kit="909 Drum Machine",    .pads={6, 8, 10, 13}},          // hats, crash
+    {.kit="LinnDrum CR-78",      .pads={6, 8, 10, 13}},          // hats, crash
+    {.kit="Trap Modern",         .pads={6, 10, 13, 15}},         // closed / open hat, crash 1, crash 2
 };
 
 // Fix plan T4.29 (MB-277, user ruling 2026-11-27, Q1 (A)): one pad alone must
@@ -625,31 +627,31 @@ struct LimiterHeadroomTrim {
     double      levelDb;
 };
 const std::vector<LimiterHeadroomTrim> kLimiterHeadroomTrims = {
-    {"Acoustic Studio Kit", 2, -1.2},   {"Acoustic Studio Kit", 5, -3.1},
-    {"Acoustic Studio Kit", 7, -1.3},   {"Acoustic Studio Kit", 15, -0.7},
-    {"Acoustic Studio Kit", 17, -0.6},  {"Jazz Brushes", 5, -1.4},
-    {"Jazz Brushes", 17, -1.1},         {"Rock Big Room", 5, -2.9},
-    {"Rock Big Room", 7, -2.3},         {"Rock Big Room", 9, -0.9},
-    {"Rock Big Room", 17, -0.5},        {"Rock Big Room", 20, -0.8},
-    {"Vintage Wood", 5, -1.1},          {"Vintage Wood", 15, -0.7},
-    {"Orchestral", 1, -0.6},            {"Orchestral", 2, -3.0},
-    {"Orchestral", 15, -0.7},           {"909 Drum Machine", 8, -0.4},
-    {"909 Drum Machine", 10, -0.7},     {"LinnDrum CR-78", 0, -1.2},
-    {"Hand Drums", 12, -1.2},           {"Latin Perc", 5, -0.2},
-    {"Latin Perc", 19, -0.7},           {"Tabla", 21, -1.2},
-    {"World Metal", 28, -1.7},          {"Cajon and Frames", 8, -0.5},
-    {"Experimental FX Kit", 6, -1.5},   {"Experimental FX Kit", 8, -0.9},
-    {"Experimental FX Kit", 10, -2.5},  {"Glass Bell Garden", 27, -1.0},
-    {"Glass Bell Garden", 28, -0.5},    {"Glass Bell Garden", 30, -1.1},
-    {"Glass Bell Garden", 31, -2.4},    {"Ghost Bones", 15, -0.2},
+    {.kit="Acoustic Studio Kit", .pad=2, .levelDb=-1.2},   {.kit="Acoustic Studio Kit", .pad=5, .levelDb=-3.1},
+    {.kit="Acoustic Studio Kit", .pad=7, .levelDb=-1.3},   {.kit="Acoustic Studio Kit", .pad=15, .levelDb=-0.7},
+    {.kit="Acoustic Studio Kit", .pad=17, .levelDb=-0.6},  {.kit="Jazz Brushes", .pad=5, .levelDb=-1.4},
+    {.kit="Jazz Brushes", .pad=17, .levelDb=-1.1},         {.kit="Rock Big Room", .pad=5, .levelDb=-2.9},
+    {.kit="Rock Big Room", .pad=7, .levelDb=-2.3},         {.kit="Rock Big Room", .pad=9, .levelDb=-0.9},
+    {.kit="Rock Big Room", .pad=17, .levelDb=-0.5},        {.kit="Rock Big Room", .pad=20, .levelDb=-0.8},
+    {.kit="Vintage Wood", .pad=5, .levelDb=-1.1},          {.kit="Vintage Wood", .pad=15, .levelDb=-0.7},
+    {.kit="Orchestral", .pad=1, .levelDb=-0.6},            {.kit="Orchestral", .pad=2, .levelDb=-3.0},
+    {.kit="Orchestral", .pad=15, .levelDb=-0.7},           {.kit="909 Drum Machine", .pad=8, .levelDb=-0.4},
+    {.kit="909 Drum Machine", .pad=10, .levelDb=-0.7},     {.kit="LinnDrum CR-78", .pad=0, .levelDb=-1.2},
+    {.kit="Hand Drums", .pad=12, .levelDb=-1.2},           {.kit="Latin Perc", .pad=5, .levelDb=-0.2},
+    {.kit="Latin Perc", .pad=19, .levelDb=-0.7},           {.kit="Tabla", .pad=21, .levelDb=-1.2},
+    {.kit="World Metal", .pad=28, .levelDb=-1.7},          {.kit="Cajon and Frames", .pad=8, .levelDb=-0.5},
+    {.kit="Experimental FX Kit", .pad=6, .levelDb=-1.5},   {.kit="Experimental FX Kit", .pad=8, .levelDb=-0.9},
+    {.kit="Experimental FX Kit", .pad=10, .levelDb=-2.5},  {.kit="Glass Bell Garden", .pad=27, .levelDb=-1.0},
+    {.kit="Glass Bell Garden", .pad=28, .levelDb=-0.5},    {.kit="Glass Bell Garden", .pad=30, .levelDb=-1.1},
+    {.kit="Glass Bell Garden", .pad=31, .levelDb=-2.4},    {.kit="Ghost Bones", .pad=15, .levelDb=-0.2},
     // Fix plan T4.5 (MB-031): with Mode Stretch 1.0 neutral these pads rose
     // above -1.5 dBTP (Orchestral 37 -1.63 -> -0.69, Rock Big Room 52 -1.90 ->
     // -0.50, Latin Perc 56 -2.04 -> +0.59, Experimental FX 44 -1.68 -> -1.28,
     // Glass Bell Garden 67 -1.67 -> -1.15); the same rule brings them back to
     // about -1.6 dBTP. An entry for a pad already listed above stacks on it.
-    {"Orchestral", 1, -0.9},            {"Rock Big Room", 16, -1.1},
-    {"Latin Perc", 20, -2.2},           {"Experimental FX Kit", 8, -0.3},
-    {"Glass Bell Garden", 31, -0.5},
+    {.kit="Orchestral", .pad=1, .levelDb=-0.9},            {.kit="Rock Big Room", .pad=16, .levelDb=-1.1},
+    {.kit="Latin Perc", .pad=20, .levelDb=-2.2},           {.kit="Experimental FX Kit", .pad=8, .levelDb=-0.3},
+    {.kit="Glass Bell Garden", .pad=31, .levelDb=-0.5},
 };
 
 // Fix plan T5.14 (user rulings at the phase-5 kit review, 2026-11-25): the
@@ -1131,7 +1133,7 @@ static void applyKitRestoreKnobs(Pad& p, const KitRestoreKnobs& r) {
         p.tsFilterEnvDecay = r.filterEnvDecay;
 }
 
-int main(int argc, char* argv[]) {
+static int run(int argc, char* argv[]) {
     std::filesystem::path outputBase = "plugins/membrum/resources/presets/Kit Presets";
     if (argc > 1)
         outputBase = argv[1];
@@ -1171,7 +1173,10 @@ int main(int argc, char* argv[]) {
 
     int generated = 0;
     int clippedDamping = 0;
-    double minB1 = 1.0, maxB1 = 0.0, minB3 = 1.0, maxB3 = 0.0;
+    double minB1 = 1.0;
+    double maxB1 = 0.0;
+    double minB3 = 1.0;
+    double maxB3 = 0.0;
     int totalClampedPads = 0;
     int totalKept = 0;
     int restoreClamps = 0;
@@ -1280,7 +1285,7 @@ int main(int argc, char* argv[]) {
         std::vector<std::uint8_t> blob;
         std::string why;
         if (!buildKitPreset(toKitSnapshot(pads, kit.opts), blob, why)) {
-            std::cerr << "ERROR: " << kit.name << ": " << why << std::endl;
+            std::cerr << "ERROR: " << kit.name << ": " << why << '\n';
             return 1;
         }
         const auto path = dir / (kit.name + ".vstpreset");
@@ -1306,10 +1311,10 @@ int main(int argc, char* argv[]) {
     }
 
     std::cout << "\nGenerated " << generated << " of " << kits.size()
-              << " factory kit presets." << std::endl;
+              << " factory kit presets." << '\n';
     std::cout << "Body damping (T1.23): stored b1 in [" << minB1 << ", " << maxB1
               << "], b3 in [" << minB3 << ", " << maxB3 << "]; " << clippedDamping
-              << " pads outside the encoding's range" << std::endl;
+              << " pads outside the encoding's range" << '\n';
     if (clippedDamping > 0)
         return 1;
     std::cout << "Kit restores (T5.14): " << kKitRestores.size() << " pads, " << restoreClamps
@@ -1320,8 +1325,8 @@ int main(int argc, char* argv[]) {
               << ", Brightness " << totalResets.brightness
               << ", Body Size " << totalResets.bodySize
               << ", Punch " << totalResets.punch
-              << ", Complexity " << totalResets.complexity << ")" << std::endl;
-    return generated == static_cast<int>(kits.size()) ? 0 : 1;
+              << ", Complexity " << totalResets.complexity << ")" << '\n';
+    return std::cmp_equal(generated, kits.size()) ? 0 : 1;
 }
 
 // ==============================================================================
@@ -1329,7 +1334,7 @@ int main(int argc, char* argv[]) {
 // ==============================================================================
 
 Kit acousticKit() {
-    Kit k{"Acoustic Studio Kit", "Acoustic", defaultPads(), {}, {}};
+    Kit k{.name="Acoustic Studio Kit", .subdir="Acoustic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // ---- Pad 0: Acoustic Kick (Membrane/Mallet) ----
@@ -1955,7 +1960,7 @@ Kit acousticKit() {
     return k;
 }
 Kit electronicKit() {
-    Kit k{"808 Electronic Kit", "Electronic", defaultPads(), {}, {}};
+    Kit k{.name="808 Electronic Kit", .subdir="Electronic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // TR-808: sub-sine kick, boom-glide toms, two-tone snares, atonal hats,
@@ -2228,7 +2233,7 @@ Kit electronicKit() {
     return k;
 }
 Kit experimentalKit() {
-    Kit k{"Experimental FX Kit", "Unnatural", defaultPads(), {}, {}};
+    Kit k{.name="Experimental FX Kit", .subdir="Unnatural", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // Synthetic sound-design flagship. GM anchors kept; FX region individually
@@ -2540,7 +2545,7 @@ Kit experimentalKit() {
     return k;
 }
 Kit jazzBrushesKit() {
-    Kit k{"Jazz Brushes", "Acoustic", defaultPads(), {}, {}};
+    Kit k{.name="Jazz Brushes", .subdir="Acoustic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // Gentle sympathetic snare-buzz + tom-resonance for brush character. Kept
@@ -2897,7 +2902,7 @@ Kit jazzBrushesKit() {
     return k;
 }
 Kit rockBigRoomKit() {
-    Kit k{"Rock Big Room", "Acoustic", defaultPads(), {}, {}};
+    Kit k{.name="Rock Big Room", .subdir="Acoustic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // Big-room kick
@@ -3179,7 +3184,7 @@ Kit rockBigRoomKit() {
     return k;
 }
 Kit vintageWoodKit() {
-    Kit k{"Vintage Wood", "Acoustic", defaultPads(), {}, {}};
+    Kit k{.name="Vintage Wood", .subdir="Acoustic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // Wood-shell kick
@@ -3424,7 +3429,7 @@ Kit vintageWoodKit() {
     return k;
 }
 Kit orchestralKit() {
-    Kit k{"Orchestral", "Acoustic", defaultPads(), {}, {}};
+    Kit k{.name="Orchestral", .subdir="Acoustic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // Timpani low (kick slot, Membrane/Mallet). Single-head kettle drum:
@@ -3835,7 +3840,7 @@ Kit orchestralKit() {
     return k;
 }
 Kit nineOhNineKit() {
-    Kit k{"909 Drum Machine", "Electronic", defaultPads(), {}, {}};
+    Kit k{.name="909 Drum Machine", .subdir="Electronic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // 909 kick
@@ -4080,7 +4085,7 @@ Kit nineOhNineKit() {
 }
 
 Kit linnDrumKit() {
-    Kit k{"LinnDrum CR-78", "Electronic", defaultPads(), {}, {}};
+    Kit k{.name="LinnDrum CR-78", .subdir="Electronic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // LinnDrum kick
@@ -4405,7 +4410,7 @@ Kit linnDrumKit() {
 }
 
 Kit modularWestCoastKit() {
-    Kit k{"Modular West Coast", "Electronic", defaultPads(), {}, {}};
+    Kit k{.name="Modular West Coast", .subdir="Electronic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // West Coast kick
@@ -4697,7 +4702,7 @@ Kit modularWestCoastKit() {
 }
 
 Kit trapModernKit() {
-    Kit k{"Trap Modern", "Electronic", defaultPads(), {}, {}};
+    Kit k{.name="Trap Modern", .subdir="Electronic", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // Sub 808 kick (Membrane/Impulse) — tensionMod glide signature.
@@ -4913,7 +4918,7 @@ Kit trapModernKit() {
     return k;
 }
 Kit handDrumsKit() {
-    Kit k{"Hand Drums", "Percussive", defaultPads(), {}, {}};
+    Kit k{.name="Hand Drums", .subdir="Percussive", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // 100% Membrane+Impulse pitched hand-drum ensemble. Cross-kit
@@ -5209,7 +5214,7 @@ Kit handDrumsKit() {
     return k;
 }
 Kit latinPercKit() {
-    Kit k{"Latin Perc", "Percussive", defaultPads(), {}, {}};
+    Kit k{.name="Latin Perc", .subdir="Percussive", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // Latin Perc -- 28 voices, family-grouped; no two pads render as
@@ -5678,7 +5683,7 @@ Kit latinPercKit() {
     return k;
 }
 Kit tablaKit() {
-    Kit k{"Tabla", "Percussive", defaultPads(), {}, {}};
+    Kit k{.name="Tabla", .subdir="Percussive", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // Full N/S-Indian classical ensemble: 32 distinct pads (was 10, 5 clones).
@@ -6160,7 +6165,7 @@ Kit tablaKit() {
     return k;
 }
 Kit worldMetalKit() {
-    Kit k{"World Metal", "Percussive", defaultPads(), {}, {}};
+    Kit k{.name="World Metal", .subdir="Percussive", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // Tuned-metal idiophone kit. Kalimba scale-graded (no x8 sameness),
@@ -6174,7 +6179,8 @@ Kit worldMetalKit() {
     // instrument across a scale: pitch grade + center-out pan + decaySkew.
     const int    kalimbaPads[] = {0, 1, 2, 3, 4, 5, 6, 7, 30, 31};
     const double kalimbaMat[]  = {0.40, 0.46, 0.52, 0.58, 0.63, 0.69, 0.74, 0.80, 0.83, 0.86};
-    const double kalimbaSize[] = {0.485, 0.435, 0.385, 0.310, 0.260, 0.185, 0.135, 0.085, 0.05, 0.02};
+    // 0.435 is a tuned size, not log10(e) = 0.4343 (the std::numbers fix-it would change the kit).
+    const double kalimbaSize[] = {0.485, 0.435, 0.385, 0.310, 0.260, 0.185, 0.135, 0.085, 0.05, 0.02};  // NOLINT(modernize-use-std-numbers)
     const double kalimbaDec[]  = {0.60, 0.56, 0.52, 0.47, 0.43, 0.38, 0.34, 0.30, 0.28, 0.26};
     const double kalimbaPan[]  = {0.50, 0.38, 0.62, 0.30, 0.70, 0.25, 0.75, 0.50, 0.35, 0.65};
     for (int i = 0; i < 10; ++i) {
@@ -6462,7 +6468,7 @@ Kit worldMetalKit() {
     return k;
 }
 Kit cajonFramesKit() {
-    Kit k{"Cajon and Frames", "Percussive", defaultPads(), {}, {}};
+    Kit k{.name="Cajon and Frames", .subdir="Percussive", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // 18 crafted voices, 5 bodies. The 3 tabla-style clones (9/11/13)
@@ -6770,7 +6776,7 @@ Kit cajonFramesKit() {
     return k;
 }
 Kit glassBellGardenKit() {
-    Kit k{"Glass Bell Garden", "Unnatural", defaultPads(), {}, {}};
+    Kit k{.name="Glass Bell Garden", .subdir="Unnatural", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // All 32 pads are Bell (the only tuned long-ring resonator), voiced as 7
@@ -7036,7 +7042,7 @@ Kit glassBellGardenKit() {
 }
 
 Kit droneSustainKit() {
-    Kit k{"Drone and Sustain", "Unnatural", defaultPads(), {}, {}};
+    Kit k{.name="Drone and Sustain", .subdir="Unnatural", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // 32-pad layer-and-hold sustain instrument: 7 drone families. Morph
@@ -7333,7 +7339,7 @@ Kit droneSustainKit() {
 }
 
 Kit chaosEngineKit() {
-    Kit k{"Chaos Engine", "Unnatural", defaultPads(), {}, {}};
+    Kit k{.name="Chaos Engine", .subdir="Unnatural", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // 18 individually-crafted max-instability voices (was one fmod-ramped
@@ -7603,7 +7609,7 @@ Kit chaosEngineKit() {
 }
 
 Kit ghostBonesKit() {
-    Kit k{"Ghost Bones", "Unnatural", defaultPads(), {}, {}};
+    Kit k{.name="Ghost Bones", .subdir="Unnatural", .pads=defaultPads(), .opts={}, .crafted={}};
     auto& pads = k.pads;
 
     // 16-voice register-graded choir (low->high f0). Bell pads (even) run the
@@ -7732,4 +7738,18 @@ Kit ghostBonesKit() {
     k.opts.couplingDelayMs = 2.0;
     for (int i = 0; i < 16; ++i) k.crafted.push_back(i);
     return k;
+}
+
+// Every statement is inside try / catch (...); bugprone-exception-escape still reports the
+// stream writes in the handlers as escaping (as tools/disrumpo_preset_generator.cpp).
+// NOLINTNEXTLINE(bugprone-exception-escape)
+int main(int argc, char* argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "ERROR: " << e.what() << '\n';
+    } catch (...) {
+        std::cerr << "ERROR: unknown exception" << '\n';
+    }
+    return 1;
 }

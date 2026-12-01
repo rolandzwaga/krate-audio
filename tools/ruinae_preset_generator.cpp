@@ -15,6 +15,7 @@
 
 #include "public.sdk/source/common/memorystream.h"
 
+#include <exception>
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -24,6 +25,7 @@
 #include <cmath>
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include <vector>
 
 using namespace RuinaeFormat;
@@ -45,19 +47,19 @@ const char kClassIdAscii[33] = "A3B7C1D52E4F6A8B9C0D1E2F3A4B5C6D";
 // VST3 Preset File Writer
 // ==============================================================================
 
-void writeLE32(std::ofstream& f, uint32_t val) {
+static void writeLE32(std::ofstream& f, uint32_t val) {
     f.write(reinterpret_cast<const char*>(&val), 4);
 }
 
-void writeLE64(std::ofstream& f, int64_t val) {
+static void writeLE64(std::ofstream& f, int64_t val) {
     f.write(reinterpret_cast<const char*>(&val), 8);
 }
 
-bool writeVstPreset(const std::filesystem::path& path,
+static bool writeVstPreset(const std::filesystem::path& path,
                     const std::vector<uint8_t>& componentState) {
     std::ofstream f(path, std::ios::binary);
     if (!f) {
-        std::cerr << "Failed to create: " << path << std::endl;
+        std::cerr << "Failed to create: " << path << '\n';
         return false;
     }
 
@@ -100,52 +102,52 @@ struct PresetDef {
 // Arp Helper Functions (T020-T022)
 // ==============================================================================
 
-void setArpEnabled(RuinaePresetState& s, bool enabled) {
+static void setArpEnabled(RuinaePresetState& s, bool enabled) {
     s.arp.operatingMode = enabled ? 1 : 0;
 }
 
-void setArpMode(RuinaePresetState& s, int32_t mode) {
+static void setArpMode(RuinaePresetState& s, int32_t mode) {
     s.arp.mode = mode;
 }
 
-void setArpRate(RuinaePresetState& s, int32_t noteValueIndex) {
+static void setArpRate(RuinaePresetState& s, int32_t noteValueIndex) {
     s.arp.noteValue = noteValueIndex;
 }
 
-void setArpGateLength(RuinaePresetState& s, float gateLength) {
+static void setArpGateLength(RuinaePresetState& s, float gateLength) {
     s.arp.gateLength = gateLength;
 }
 
-void setArpSwing(RuinaePresetState& s, float swing) {
+static void setArpSwing(RuinaePresetState& s, float swing) {
     s.arp.swing = swing;
 }
 
-void setTempoSync(RuinaePresetState& s, bool tempoSync) {
+static void setTempoSync(RuinaePresetState& s, bool tempoSync) {
     s.arp.tempoSync = tempoSync ? 1 : 0;
 }
 
-void setVelocityLane(RuinaePresetState& s, int32_t length,
+static void setVelocityLane(RuinaePresetState& s, int32_t length,
                      const float* steps) {
     s.arp.velocityLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.velocityLaneSteps[i] = steps[i];
 }
 
-void setGateLane(RuinaePresetState& s, int32_t length,
+static void setGateLane(RuinaePresetState& s, int32_t length,
                  const float* steps) {
     s.arp.gateLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.gateLaneSteps[i] = steps[i];
 }
 
-void setPitchLane(RuinaePresetState& s, int32_t length,
+static void setPitchLane(RuinaePresetState& s, int32_t length,
                   const int32_t* steps) {
     s.arp.pitchLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.pitchLaneSteps[i] = steps[i];
 }
 
-void setModifierLane(RuinaePresetState& s, int32_t length,
+static void setModifierLane(RuinaePresetState& s, int32_t length,
                      const int32_t* steps, int32_t accentVelocity,
                      float slideTime) {
     s.arp.modifierLaneLength = std::clamp(length, 1, 32);
@@ -155,14 +157,14 @@ void setModifierLane(RuinaePresetState& s, int32_t length,
     s.arp.slideTime = slideTime;
 }
 
-void setRatchetLane(RuinaePresetState& s, int32_t length,
+static void setRatchetLane(RuinaePresetState& s, int32_t length,
                     const int32_t* steps) {
     s.arp.ratchetLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.ratchetLaneSteps[i] = steps[i];
 }
 
-void setConditionLane(RuinaePresetState& s, int32_t length,
+static void setConditionLane(RuinaePresetState& s, int32_t length,
                       const int32_t* steps, int32_t fillToggle) {
     s.arp.conditionLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
@@ -183,25 +185,25 @@ static constexpr int32_t kInv1st  = 1;
 static constexpr int32_t kInv2nd  = 2;
 static constexpr int32_t kInv3rd  = 3;
 
-void setChordLane(RuinaePresetState& s, int32_t length,
+static void setChordLane(RuinaePresetState& s, int32_t length,
                   const int32_t* steps) {
     s.arp.chordLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.chordLaneSteps[i] = steps[i];
 }
 
-void setInversionLane(RuinaePresetState& s, int32_t length,
+static void setInversionLane(RuinaePresetState& s, int32_t length,
                       const int32_t* steps) {
     s.arp.inversionLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.inversionLaneSteps[i] = steps[i];
 }
 
-void setVoicingMode(RuinaePresetState& s, int32_t mode) {
+static void setVoicingMode(RuinaePresetState& s, int32_t mode) {
     s.arp.voicingMode = mode;
 }
 
-void setEuclidean(RuinaePresetState& s, bool enabled, int32_t hits,
+static void setEuclidean(RuinaePresetState& s, bool enabled, int32_t hits,
                   int32_t steps, int32_t rotation) {
     s.arp.euclideanEnabled = enabled ? 1 : 0;
     s.arp.euclideanHits = hits;
@@ -273,7 +275,7 @@ static constexpr int kCurveExp    = 1;
 static constexpr int kCurveSCurve = 2;
 static constexpr int kCurveStepped = 3;
 
-void setModSlot(RuinaePresetState& s, int slot, int source, int dest,
+static void setModSlot(RuinaePresetState& s, int slot, int source, int dest,
                 float amount, int curve = 0, float smoothMs = 0.0f) {
     s.modMatrix.slots[slot].source = source;
     s.modMatrix.slots[slot].dest = dest;
@@ -285,7 +287,7 @@ void setModSlot(RuinaePresetState& s, int slot, int source, int dest,
 // Amounts are authored on the pre-v9 scales. Since state v9 a voice route to Filter
 // Resonance spans 10 Q instead of 1 Q (R-044), so its amount is divided by 10 here:
 // the factory presets keep the depth they were voiced with.
-void setVoiceRoute(RuinaePresetState& s, int slot, int source, int dest,
+static void setVoiceRoute(RuinaePresetState& s, int slot, int source, int dest,
                    float amount) {
     s.voiceRoutes[slot].source = static_cast<int8_t>(source);
     s.voiceRoutes[slot].destination = static_cast<int8_t>(dest);
@@ -298,7 +300,7 @@ void setVoiceRoute(RuinaePresetState& s, int slot, int source, int dest,
 // ==============================================================================
 
 // Warm pad: saw wave, low cutoff, slow attack/release, reverb on
-void setSynthPad(RuinaePresetState& s) {
+static void setSynthPad(RuinaePresetState& s) {
     s.oscA.waveform = 1;  // Sawtooth
     s.oscA.level = 0.7f;
     s.oscB.type = 0;
@@ -320,7 +322,7 @@ void setSynthPad(RuinaePresetState& s) {
 }
 
 // Punchy bass: sub oscillator, fast attack, mid-high filter
-void setSynthBass(RuinaePresetState& s) {
+static void setSynthBass(RuinaePresetState& s) {
     s.oscA.waveform = 1;  // Sawtooth
     s.oscA.level = 0.8f;
     s.oscA.tuneSemitones = -12.0f;  // One octave down
@@ -339,7 +341,7 @@ void setSynthBass(RuinaePresetState& s) {
 }
 
 // Bright lead: saw + slight detune, high cutoff
-void setSynthLead(RuinaePresetState& s) {
+static void setSynthLead(RuinaePresetState& s) {
     s.oscA.waveform = 1;  // Sawtooth
     s.oscA.level = 0.8f;
     s.oscB.type = 0;
@@ -357,7 +359,7 @@ void setSynthLead(RuinaePresetState& s) {
 }
 
 // Squelchy acid: saw, filter with env amount, fast decay, resonance up
-void setSynthAcid(RuinaePresetState& s) {
+static void setSynthAcid(RuinaePresetState& s) {
     s.oscA.waveform = 1;  // Sawtooth
     s.oscA.level = 0.9f;
     s.oscB.level = 0.0f;  // Single osc acid sound
@@ -405,7 +407,7 @@ static constexpr int32_t kCondProb75 = 4;
 static constexpr int32_t kCondProb90 = 5;
 static constexpr int32_t kCondFill   = 16;
 
-std::vector<PresetDef> createAllPresets() {
+static std::vector<PresetDef> createAllPresets() {
     std::vector<PresetDef> presets;
 
     // ==================== Classic Category (3 presets) ====================
@@ -10611,7 +10613,7 @@ std::vector<PresetDef> createAllPresets() {
 
 /// The preset's component state: the definition encoded by the processor's own writer, loaded into the real
 /// Processor, one block processed, then what getState returns.
-bool buildComponentState(const RuinaePresetState& definition, std::vector<uint8_t>& out, std::string& why) {
+static bool buildComponentState(const RuinaePresetState& definition, std::vector<uint8_t>& out, std::string& why) {
     using namespace Steinberg;
     out.clear();
 
@@ -10672,7 +10674,7 @@ bool buildComponentState(const RuinaePresetState& definition, std::vector<uint8_
             if (asDefined != out) {
                 const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
                 std::cerr << "NOTE: the processor changed the definition, first at byte "
-                          << (at.first - asDefined.begin()) << std::endl;
+                          << (at.first - asDefined.begin()) << '\n';
             }
         }
     }
@@ -10681,7 +10683,7 @@ bool buildComponentState(const RuinaePresetState& definition, std::vector<uint8_
     return ok;
 }
 
-int main(int argc, char* argv[]) {
+static int run(int argc, char* argv[]) {
     std::filesystem::path outputDir = "plugins/ruinae/resources/presets";
 
     if (argc > 1) {
@@ -10694,13 +10696,13 @@ int main(int argc, char* argv[]) {
     int successCount = 0;
 
     std::cout << "Generating " << presets.size()
-              << " Ruinae factory presets..." << std::endl;
+              << " Ruinae factory presets..." << '\n';
 
     for (const auto& preset : presets) {
         std::vector<uint8_t> stateData;
         std::string why;
         if (!buildComponentState(preset.state, stateData, why)) {
-            std::cerr << "ERROR: " << preset.category << "/" << preset.name << ": " << why << std::endl;
+            std::cerr << "ERROR: " << preset.category << "/" << preset.name << ": " << why << '\n';
             continue;
         }
 
@@ -10725,15 +10727,29 @@ int main(int argc, char* argv[]) {
         if (writeVstPreset(path, stateData)) {
             std::cout << "  Created: " << preset.category << "/"
                       << filename << " (" << stateData.size() << " bytes)"
-                      << std::endl;
+                      << '\n';
             successCount++;
         }
     }
 
     std::cout << "\nGenerated " << successCount << " of " << presets.size()
-              << " presets." << std::endl;
+              << " presets." << '\n';
     std::cout << "Output directory: " << std::filesystem::absolute(outputDir)
-              << std::endl;
+              << '\n';
 
-    return (successCount == static_cast<int>(presets.size())) ? 0 : 1;
+    return std::cmp_equal(successCount, presets.size()) ? 0 : 1;
+}
+
+// Every statement is inside try / catch (...); bugprone-exception-escape still reports the
+// stream writes in the handlers as escaping (as tools/disrumpo_preset_generator.cpp).
+// NOLINTNEXTLINE(bugprone-exception-escape)
+int main(int argc, char* argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "ERROR: " << e.what() << '\n';
+    } catch (...) {
+        std::cerr << "ERROR: unknown exception" << '\n';
+    }
+    return 1;
 }

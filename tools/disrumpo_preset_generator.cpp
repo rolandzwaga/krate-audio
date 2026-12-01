@@ -4223,7 +4223,10 @@ bool buildComponentState(const DisrumpoPresetState& definition, const std::strin
         ok = false;
     }
     if (ok) {
-        std::vector<float> inL(kBlock, 0.0f), inR(kBlock, 0.0f), outL(kBlock, 0.0f), outR(kBlock, 0.0f);
+        std::vector<float> inL(kBlock, 0.0f);
+        std::vector<float> inR(kBlock, 0.0f);
+        std::vector<float> outL(kBlock, 0.0f);
+        std::vector<float> outR(kBlock, 0.0f);
         float* inChannels[2] = {inL.data(), inR.data()};
         float* outChannels[2] = {outL.data(), outR.data()};
         Vst::AudioBusBuffers in{};

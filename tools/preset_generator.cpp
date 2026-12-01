@@ -12,9 +12,11 @@
 #include "public.sdk/source/common/memorystream.h"
 
 #include <algorithm>
+#include <exception>
 #include <iostream>
 #include <fstream>
 #include <iterator>
+#include <utility>
 #include <vector>
 #include <string>
 #include <filesystem>
@@ -24,7 +26,7 @@
 // ==============================================================================
 // Delay Mode Enum
 // ==============================================================================
-enum class DelayMode : int {
+enum class DelayMode : std::uint8_t {
     Granular = 0,
     Spectral = 1,
     Shimmer = 2,
@@ -251,7 +253,7 @@ struct FreezePreset {
 struct PresetDef {
     std::string name;
     std::string category;
-    DelayMode mode;
+    DelayMode mode = DelayMode::Granular;
 
     // Union-like storage for different preset types
     GranularPreset granular;
@@ -278,11 +280,11 @@ struct PresetDef {
 
 /// Stores @p value into @p to, in the field's own type (an int32 flag becomes a bool, as on load).
 template <typename Field, typename Value>
-void put(Field& to, Value value) {
+static void put(Field& to, Value value) {
     to = static_cast<Field>(value);
 }
 
-void copyGranular(const GranularPreset& from, Iterum::GranularState& to) {
+static void copyGranular(const GranularPreset& from, Iterum::GranularState& to) {
     put(to.grainSize, from.grainSize);
     put(to.density, from.density);
     put(to.delayTime, from.delayTime);
@@ -303,7 +305,7 @@ void copyGranular(const GranularPreset& from, Iterum::GranularState& to) {
     put(to.stereoWidth, from.stereoWidth);
 }
 
-void copySpectral(const SpectralPreset& from, Iterum::SpectralState& to) {
+static void copySpectral(const SpectralPreset& from, Iterum::SpectralState& to) {
     put(to.fftSize, from.fftSize);
     put(to.baseDelay, from.baseDelay);
     put(to.spread, from.spread);
@@ -319,7 +321,7 @@ void copySpectral(const SpectralPreset& from, Iterum::SpectralState& to) {
     put(to.noteValue, from.noteValue);
 }
 
-void copyFreeze(const FreezePreset& from, Iterum::FreezeState& to) {
+static void copyFreeze(const FreezePreset& from, Iterum::FreezeState& to) {
     put(to.dryWet, from.dryWet);
     put(to.patternType, from.patternType);
     put(to.sliceLengthMs, from.sliceLengthMs);
@@ -349,7 +351,7 @@ void copyFreeze(const FreezePreset& from, Iterum::FreezeState& to) {
     put(to.dryMode, from.dryMode);
 }
 
-void copyReverse(const ReversePreset& from, Iterum::ReverseState& to) {
+static void copyReverse(const ReversePreset& from, Iterum::ReverseState& to) {
     put(to.chunkSize, from.chunkSize);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -362,7 +364,7 @@ void copyReverse(const ReversePreset& from, Iterum::ReverseState& to) {
     put(to.dryWet, from.dryWet);
 }
 
-void copyShimmer(const ShimmerPreset& from, Iterum::ShimmerState& to) {
+static void copyShimmer(const ShimmerPreset& from, Iterum::ShimmerState& to) {
     put(to.delayTime, from.delayTime);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -376,7 +378,7 @@ void copyShimmer(const ShimmerPreset& from, Iterum::ShimmerState& to) {
     put(to.dryWet, from.dryWet);
 }
 
-void copyTape(const TapePreset& from, Iterum::TapeState& to) {
+static void copyTape(const TapePreset& from, Iterum::TapeState& to) {
     put(to.motorSpeed, from.motorSpeed);
     put(to.motorInertia, from.motorInertia);
     put(to.wear, from.wear);
@@ -399,7 +401,7 @@ void copyTape(const TapePreset& from, Iterum::TapeState& to) {
     put(to.noteValue, from.noteValue);
 }
 
-void copyBBD(const BBDPreset& from, Iterum::BBDState& to) {
+static void copyBBD(const BBDPreset& from, Iterum::BBDState& to) {
     put(to.delayTime, from.delayTime);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -411,7 +413,7 @@ void copyBBD(const BBDPreset& from, Iterum::BBDState& to) {
     put(to.mix, from.mix);
 }
 
-void copyDigital(const DigitalPreset& from, Iterum::DigitalState& to) {
+static void copyDigital(const DigitalPreset& from, Iterum::DigitalState& to) {
     put(to.delayTime, from.delayTime);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -429,7 +431,7 @@ void copyDigital(const DigitalPreset& from, Iterum::DigitalState& to) {
     put(to.wavefoldSymmetry, from.wavefoldSymmetry);
 }
 
-void copyPingPong(const PingPongPreset& from, Iterum::PingPongState& to) {
+static void copyPingPong(const PingPongPreset& from, Iterum::PingPongState& to) {
     put(to.delayTime, from.delayTime);
     put(to.timeMode, from.timeMode);
     put(to.noteValue, from.noteValue);
@@ -442,7 +444,7 @@ void copyPingPong(const PingPongPreset& from, Iterum::PingPongState& to) {
     put(to.mix, from.mix);
 }
 
-void copyMultiTap(const MultiTapPreset& from, Iterum::MultiTapState& to) {
+static void copyMultiTap(const MultiTapPreset& from, Iterum::MultiTapState& to) {
     put(to.noteValue, from.noteValue);
     put(to.noteModifier, from.noteModifier);
     put(to.timingPattern, from.timingPattern);
@@ -464,7 +466,7 @@ void copyMultiTap(const MultiTapPreset& from, Iterum::MultiTapState& to) {
 }
 
 /// The preset's component state: what the real Processor's getState returns after loading the definition.
-bool buildComponentState(const PresetDef& preset, std::vector<uint8_t>& out, std::string& why) {
+static bool buildComponentState(const PresetDef& preset, std::vector<uint8_t>& out, std::string& why) {
     using namespace Steinberg;
     out.clear();
 
@@ -507,7 +509,10 @@ bool buildComponentState(const PresetDef& preset, std::vector<uint8_t>& out, std
         ok = false;
     }
     if (ok) {
-        std::vector<float> inL(kBlock, 0.0f), inR(kBlock, 0.0f), outL(kBlock, 0.0f), outR(kBlock, 0.0f);
+        std::vector<float> inL(kBlock, 0.0f);
+        std::vector<float> inR(kBlock, 0.0f);
+        std::vector<float> outL(kBlock, 0.0f);
+        std::vector<float> outR(kBlock, 0.0f);
         float* inChannels[2] = {inL.data(), inR.data()};
         float* outChannels[2] = {outL.data(), outR.data()};
         Vst::AudioBusBuffers in{};
@@ -543,7 +548,7 @@ bool buildComponentState(const PresetDef& preset, std::vector<uint8_t>& out, std
             if (asDefined != out) {
                 const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
                 std::cerr << "NOTE: " << preset.name << ": the processor changed the definition, first at byte "
-                          << (at.first - asDefined.begin()) << std::endl;
+                          << (at.first - asDefined.begin()) << '\n';
             }
         }
     }
@@ -577,20 +582,20 @@ bool buildComponentState(const PresetDef& preset, std::vector<uint8_t>& out, std
 //   4 x uint32 printed as 8-char hex each = 32 chars
 const char kClassIdAscii[33] = "12345678123456781234567812345678";  // 32 chars + null
 
-void writeLE32(std::ofstream& f, uint32_t val) {
+static void writeLE32(std::ofstream& f, uint32_t val) {
     f.write(reinterpret_cast<const char*>(&val), 4);
 }
 
-void writeLE64(std::ofstream& f, int64_t val) {
+static void writeLE64(std::ofstream& f, int64_t val) {
     f.write(reinterpret_cast<const char*>(&val), 8);
 }
 
-bool writeVstPreset(const std::filesystem::path& path,
+static bool writeVstPreset(const std::filesystem::path& path,
                     const std::vector<uint8_t>& componentState,
-                    const PresetDef& preset) {
+                    const PresetDef&  /*preset*/) {
     std::ofstream f(path, std::ios::binary);
     if (!f) {
-        std::cerr << "Failed to create: " << path << std::endl;
+        std::cerr << "Failed to create: " << path << '\n';
         return false;
     }
 
@@ -634,7 +639,7 @@ bool writeVstPreset(const std::filesystem::path& path,
 // Preset Definitions - 10 per mode
 // ==============================================================================
 
-std::vector<PresetDef> createAllPresets() {
+static std::vector<PresetDef> createAllPresets() {
     std::vector<PresetDef> presets;
 
     // =========================================================================
@@ -643,61 +648,61 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Ambient";
         p.name = "Cloud Nine";
-        p.granular = {150.0f, 20.0f, 300.0f, 0.0f, 2.0f, 0.3f, 0.5f, 0.1f, 0, 0.4f, 0.5f, 1, 1, 10, 0.2f, 0, 0.7f, 0.8f};
+        p.granular = {.grainSize=150.0f, .density=20.0f, .delayTime=300.0f, .pitch=0.0f, .pitchSpray=2.0f, .positionSpray=0.3f, .panSpray=0.5f, .reverseProb=0.1f, .freeze=0, .feedback=0.4f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.2f, .pitchQuantMode=0, .texture=0.7f, .stereoWidth=0.8f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Drums";
         p.name = "Stutter Step";
-        p.granular = {30.0f, 40.0f, 125.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0.2f, 0.5f, 0, 1, 10, 0.0f, 0, 0.3f, 0.5f};
+        p.granular = {.grainSize=30.0f, .density=40.0f, .delayTime=125.0f, .pitch=0.0f, .pitchSpray=0.0f, .positionSpray=0.0f, .panSpray=0.0f, .reverseProb=0.0f, .freeze=0, .feedback=0.2f, .dryWet=0.5f, .envelopeType=0, .timeMode=1, .noteValue=10, .jitter=0.0f, .pitchQuantMode=0, .texture=0.3f, .stereoWidth=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Experimental";
         p.name = "Frozen Moment";
-        p.granular = {200.0f, 15.0f, 500.0f, 0.0f, 0.0f, 0.5f, 0.3f, 0.0f, 0, 0.8f, 0.5f, 1, 1, 10, 0.1f, 0, 0.8f, 0.6f};
+        p.granular = {.grainSize=200.0f, .density=15.0f, .delayTime=500.0f, .pitch=0.0f, .pitchSpray=0.0f, .positionSpray=0.5f, .panSpray=0.3f, .reverseProb=0.0f, .freeze=0, .feedback=0.8f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.1f, .pitchQuantMode=0, .texture=0.8f, .stereoWidth=0.6f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Experimental";
         p.name = "Grain Storm";
-        p.granular = {50.0f, 50.0f, 200.0f, -12.0f, 12.0f, 0.8f, 0.9f, 0.5f, 0, 0.6f, 0.5f, 2, 1, 10, 0.5f, 0, 0.4f, 1.0f};
+        p.granular = {.grainSize=50.0f, .density=50.0f, .delayTime=200.0f, .pitch=-12.0f, .pitchSpray=12.0f, .positionSpray=0.8f, .panSpray=0.9f, .reverseProb=0.5f, .freeze=0, .feedback=0.6f, .dryWet=0.5f, .envelopeType=2, .timeMode=1, .noteValue=10, .jitter=0.5f, .pitchQuantMode=0, .texture=0.4f, .stereoWidth=1.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Vocals";
         p.name = "Whisper Trail";
-        p.granular = {80.0f, 8.0f, 400.0f, 0.0f, 0.5f, 0.1f, 0.2f, 0.0f, 0, 0.3f, 0.5f, 1, 1, 10, 0.05f, 0, 0.6f, 0.4f};
+        p.granular = {.grainSize=80.0f, .density=8.0f, .delayTime=400.0f, .pitch=0.0f, .pitchSpray=0.5f, .positionSpray=0.1f, .panSpray=0.2f, .reverseProb=0.0f, .freeze=0, .feedback=0.3f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.05f, .pitchQuantMode=0, .texture=0.6f, .stereoWidth=0.4f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Experimental";
         p.name = "Time Warp";
-        p.granular = {300.0f, 5.0f, 1000.0f, -24.0f, 0.0f, 0.2f, 0.0f, 0.3f, 0, 0.5f, 0.5f, 1, 1, 10, 0.0f, 0, 0.9f, 0.3f};
+        p.granular = {.grainSize=300.0f, .density=5.0f, .delayTime=1000.0f, .pitch=-24.0f, .pitchSpray=0.0f, .positionSpray=0.2f, .panSpray=0.0f, .reverseProb=0.3f, .freeze=0, .feedback=0.5f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.0f, .pitchQuantMode=0, .texture=0.9f, .stereoWidth=0.3f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Rhythmic";
         p.name = "Grain Cascade";
-        p.granular = {60.0f, 25.0f, 250.0f, 0.0f, 0.0f, 0.0f, 0.7f, 0.0f, 0, 0.45f, 0.5f, 0, 1, 10, 0.0f, 0, 0.5f, 0.7f};
+        p.granular = {.grainSize=60.0f, .density=25.0f, .delayTime=250.0f, .pitch=0.0f, .pitchSpray=0.0f, .positionSpray=0.0f, .panSpray=0.7f, .reverseProb=0.0f, .freeze=0, .feedback=0.45f, .dryWet=0.5f, .envelopeType=0, .timeMode=1, .noteValue=10, .jitter=0.0f, .pitchQuantMode=0, .texture=0.5f, .stereoWidth=0.7f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Lo-Fi";
         p.name = "Lo-Fi Clouds";
-        p.granular = {120.0f, 12.0f, 350.0f, 0.0f, 1.0f, 0.4f, 0.3f, 0.2f, 0, 0.35f, 0.5f, 1, 1, 10, 0.3f, 0, 0.8f, 0.5f};
+        p.granular = {.grainSize=120.0f, .density=12.0f, .delayTime=350.0f, .pitch=0.0f, .pitchSpray=1.0f, .positionSpray=0.4f, .panSpray=0.3f, .reverseProb=0.2f, .freeze=0, .feedback=0.35f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.3f, .pitchQuantMode=0, .texture=0.8f, .stereoWidth=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Experimental";
         p.name = "Micro Slice";
-        p.granular = {10.0f, 50.0f, 100.0f, 0.0f, 3.0f, 0.0f, 0.4f, 0.0f, 0, 0.1f, 0.5f, 0, 1, 10, 0.0f, 0, 0.2f, 0.6f};
+        p.granular = {.grainSize=10.0f, .density=50.0f, .delayTime=100.0f, .pitch=0.0f, .pitchSpray=3.0f, .positionSpray=0.0f, .panSpray=0.4f, .reverseProb=0.0f, .freeze=0, .feedback=0.1f, .dryWet=0.5f, .envelopeType=0, .timeMode=1, .noteValue=10, .jitter=0.0f, .pitchQuantMode=0, .texture=0.2f, .stereoWidth=0.6f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Ambient";
         p.name = "Ambient Drift";
-        p.granular = {250.0f, 6.0f, 800.0f, 0.0f, 0.5f, 0.6f, 0.4f, 0.15f, 0, 0.55f, 0.5f, 1, 1, 10, 0.15f, 0, 0.85f, 0.7f};
+        p.granular = {.grainSize=250.0f, .density=6.0f, .delayTime=800.0f, .pitch=0.0f, .pitchSpray=0.5f, .positionSpray=0.6f, .panSpray=0.4f, .reverseProb=0.15f, .freeze=0, .feedback=0.55f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.15f, .pitchQuantMode=0, .texture=0.85f, .stereoWidth=0.7f};
         presets.push_back(p);
     }
 
@@ -707,13 +712,13 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Ambient";
         p.name = "Prism";
-        p.spectral = {1024, 300.0f, 500.0f, 0, 0.3f, 0.0f, 0, 0.4f, 0.5f, 0, 0.6f, 1, 10};
+        p.spectral = {.fftSize=1024, .baseDelay=300.0f, .spread=500.0f, .spreadDirection=0, .feedback=0.3f, .feedbackTilt=0.0f, .freeze=0, .diffusion=0.4f, .dryWet=0.5f, .spreadCurve=0, .stereoWidth=0.6f, .timeMode=1, .noteValue=10};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Experimental";
         p.name = "Frequency Cascade";
-        p.spectral = {2048, 200.0f, 800.0f, 1, 0.4f, 0.3f, 0, 0.3f, 0.5f, 1, 0.5f, 1, 10};
+        p.spectral = {.fftSize=2048, .baseDelay=200.0f, .spread=800.0f, .spreadDirection=1, .feedback=0.4f, .feedbackTilt=0.3f, .freeze=0, .diffusion=0.3f, .dryWet=0.5f, .spreadCurve=1, .stereoWidth=0.5f, .timeMode=1, .noteValue=10};
         // +2.66 dB: the Stereo Width fix (2026-11-13) left it 2.66 dB quieter
         p.gain = 1.3583f;
         presets.push_back(p);
@@ -721,7 +726,7 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Ambient";
         p.name = "Crystal Diffusion";
-        p.spectral = {1024, 400.0f, 300.0f, 2, 0.25f, 0.0f, 0, 0.7f, 0.5f, 0, 0.4f, 1, 10};
+        p.spectral = {.fftSize=1024, .baseDelay=400.0f, .spread=300.0f, .spreadDirection=2, .feedback=0.25f, .feedbackTilt=0.0f, .freeze=0, .diffusion=0.7f, .dryWet=0.5f, .spreadCurve=0, .stereoWidth=0.4f, .timeMode=1, .noteValue=10};
         // +0.96 dB: the Stereo Width fix (2026-11-13) left it 0.96 dB quieter
         p.gain = 1.1169f;
         presets.push_back(p);
@@ -729,43 +734,43 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Experimental";
         p.name = "Spectral Freeze";
-        p.spectral = {4096, 500.0f, 200.0f, 0, 0.6f, 0.0f, 1, 0.5f, 0.5f, 0, 0.3f, 1, 10};
+        p.spectral = {.fftSize=4096, .baseDelay=500.0f, .spread=200.0f, .spreadDirection=0, .feedback=0.6f, .feedbackTilt=0.0f, .freeze=1, .diffusion=0.5f, .dryWet=0.5f, .spreadCurve=0, .stereoWidth=0.3f, .timeMode=1, .noteValue=10};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Creative";
         p.name = "Resonant Sweep";
-        p.spectral = {1024, 350.0f, 600.0f, 0, 0.7f, 0.5f, 0, 0.2f, 0.5f, 1, 0.5f, 1, 10};
+        p.spectral = {.fftSize=1024, .baseDelay=350.0f, .spread=600.0f, .spreadDirection=0, .feedback=0.7f, .feedbackTilt=0.5f, .freeze=0, .diffusion=0.2f, .dryWet=0.5f, .spreadCurve=1, .stereoWidth=0.5f, .timeMode=1, .noteValue=10};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Subtle";
         p.name = "Ghost Frequencies";
-        p.spectral = {512, 250.0f, 100.0f, 0, 0.15f, 0.0f, 0, 0.1f, 0.5f, 0, 0.2f, 1, 10};
+        p.spectral = {.fftSize=512, .baseDelay=250.0f, .spread=100.0f, .spreadDirection=0, .feedback=0.15f, .feedbackTilt=0.0f, .freeze=0, .diffusion=0.1f, .dryWet=0.5f, .spreadCurve=0, .stereoWidth=0.2f, .timeMode=1, .noteValue=10};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Experimental";
         p.name = "Rainbow Scatter";
-        p.spectral = {2048, 300.0f, 1500.0f, 2, 0.35f, 0.0f, 0, 0.6f, 0.5f, 0, 1.0f, 1, 10};
+        p.spectral = {.fftSize=2048, .baseDelay=300.0f, .spread=1500.0f, .spreadDirection=2, .feedback=0.35f, .feedbackTilt=0.0f, .freeze=0, .diffusion=0.6f, .dryWet=0.5f, .spreadCurve=0, .stereoWidth=1.0f, .timeMode=1, .noteValue=10};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Stereo";
         p.name = "Mono to Wide";
-        p.spectral = {1024, 200.0f, 400.0f, 0, 0.2f, 0.0f, 0, 0.3f, 0.5f, 0, 1.0f, 1, 10};
+        p.spectral = {.fftSize=1024, .baseDelay=200.0f, .spread=400.0f, .spreadDirection=0, .feedback=0.2f, .feedbackTilt=0.0f, .freeze=0, .diffusion=0.3f, .dryWet=0.5f, .spreadCurve=0, .stereoWidth=1.0f, .timeMode=1, .noteValue=10};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Bass";
         p.name = "Low End Spread";
-        p.spectral = {4096, 400.0f, 300.0f, 0, 0.3f, -0.6f, 0, 0.2f, 0.5f, 1, 0.3f, 1, 10};
+        p.spectral = {.fftSize=4096, .baseDelay=400.0f, .spread=300.0f, .spreadDirection=0, .feedback=0.3f, .feedbackTilt=-0.6f, .freeze=0, .diffusion=0.2f, .dryWet=0.5f, .spreadCurve=1, .stereoWidth=0.3f, .timeMode=1, .noteValue=10};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Spectral; p.category = "Creative";
         p.name = "Treble Trail";
-        p.spectral = {1024, 350.0f, 500.0f, 1, 0.4f, 0.7f, 0, 0.4f, 0.5f, 0, 0.5f, 1, 10};
+        p.spectral = {.fftSize=1024, .baseDelay=350.0f, .spread=500.0f, .spreadDirection=1, .feedback=0.4f, .feedbackTilt=0.7f, .freeze=0, .diffusion=0.4f, .dryWet=0.5f, .spreadCurve=0, .stereoWidth=0.5f, .timeMode=1, .noteValue=10};
         presets.push_back(p);
     }
 
@@ -776,61 +781,61 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Ambient";
         p.name = "Heavenly";
-        p.shimmer = {800.0f, 12.0f, 0.0f, 1.0f, 0.6f, 50.0f, 0, 4000.0f, 0.5f, 1, 16};  // 1/2
+        p.shimmer = {.delayTime=800.0f, .pitchSemitones=12.0f, .pitchCents=0.0f, .shimmerMix=1.0f, .feedback=0.6f, .diffusionSize=50.0f, .filterEnabled=0, .filterCutoff=4000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=16};  // 1/2
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Dark";
         p.name = "Octave Below";
-        p.shimmer = {600.0f, -12.0f, 0.0f, 1.0f, 0.5f, 60.0f, 0, 4000.0f, 0.5f, 1, 15};  // 1/2T
+        p.shimmer = {.delayTime=600.0f, .pitchSemitones=-12.0f, .pitchCents=0.0f, .shimmerMix=1.0f, .feedback=0.5f, .diffusionSize=60.0f, .filterEnabled=0, .filterCutoff=4000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=15};  // 1/2T
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Creative";
         p.name = "Fifth Up";
-        p.shimmer = {500.0f, 7.0f, 0.0f, 0.8f, 0.45f, 45.0f, 0, 4000.0f, 0.5f, 1, 13};  // 1/4
+        p.shimmer = {.delayTime=500.0f, .pitchSemitones=7.0f, .pitchCents=0.0f, .shimmerMix=0.8f, .feedback=0.45f, .diffusionSize=45.0f, .filterEnabled=0, .filterCutoff=4000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Ambient";
         p.name = "Cathedral";
-        p.shimmer = {1500.0f, 12.0f, 0.0f, 1.0f, 0.75f, 70.0f, 0, 4000.0f, 0.5f, 1, 19};  // 1/1
+        p.shimmer = {.delayTime=1500.0f, .pitchSemitones=12.0f, .pitchCents=0.0f, .shimmerMix=1.0f, .feedback=0.75f, .diffusionSize=70.0f, .filterEnabled=0, .filterCutoff=4000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=19};  // 1/1
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Vocals";
         p.name = "Subtle Shine";
-        p.shimmer = {400.0f, 12.0f, 0.0f, 0.4f, 0.3f, 40.0f, 0, 4000.0f, 0.5f, 1, 13};  // 1/4
+        p.shimmer = {.delayTime=400.0f, .pitchSemitones=12.0f, .pitchCents=0.0f, .shimmerMix=0.4f, .feedback=0.3f, .diffusionSize=40.0f, .filterEnabled=0, .filterCutoff=4000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Dark";
         p.name = "Dark Shimmer";
-        p.shimmer = {700.0f, 12.0f, 0.0f, 1.0f, 0.55f, 55.0f, 1, 2000.0f, 0.5f, 1, 15};  // 1/2T
+        p.shimmer = {.delayTime=700.0f, .pitchSemitones=12.0f, .pitchCents=0.0f, .shimmerMix=1.0f, .feedback=0.55f, .diffusionSize=55.0f, .filterEnabled=1, .filterCutoff=2000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=15};  // 1/2T
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Bright";
         p.name = "Bright Stars";
-        p.shimmer = {600.0f, 12.0f, 0.0f, 1.0f, 0.5f, 50.0f, 1, 8000.0f, 0.5f, 1, 15};  // 1/2T
+        p.shimmer = {.delayTime=600.0f, .pitchSemitones=12.0f, .pitchCents=0.0f, .shimmerMix=1.0f, .feedback=0.5f, .diffusionSize=50.0f, .filterEnabled=1, .filterCutoff=8000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=15};  // 1/2T
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Experimental";
         p.name = "Infinite Rise";
-        p.shimmer = {1000.0f, 12.0f, 0.0f, 1.0f, 0.9f, 65.0f, 0, 4000.0f, 0.5f, 1, 16};  // 1/2
+        p.shimmer = {.delayTime=1000.0f, .pitchSemitones=12.0f, .pitchCents=0.0f, .shimmerMix=1.0f, .feedback=0.9f, .diffusionSize=65.0f, .filterEnabled=0, .filterCutoff=4000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=16};  // 1/2
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Creative";
         p.name = "Detune Wash";
-        p.shimmer = {550.0f, 0.0f, 15.0f, 0.7f, 0.4f, 50.0f, 0, 4000.0f, 0.5f, 1, 13};  // 1/4
+        p.shimmer = {.delayTime=550.0f, .pitchSemitones=0.0f, .pitchCents=15.0f, .shimmerMix=0.7f, .feedback=0.4f, .diffusionSize=50.0f, .filterEnabled=0, .filterCutoff=4000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Shimmer; p.category = "Vocals";
         p.name = "Vocal Halo";
-        p.shimmer = {450.0f, 12.0f, 0.0f, 0.6f, 0.35f, 45.0f, 1, 6000.0f, 0.5f, 1, 13};  // 1/4
+        p.shimmer = {.delayTime=450.0f, .pitchSemitones=12.0f, .pitchCents=0.0f, .shimmerMix=0.6f, .feedback=0.35f, .diffusionSize=45.0f, .filterEnabled=1, .filterCutoff=6000.0f, .dryWet=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
 
@@ -840,61 +845,61 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Vintage";
         p.name = "Worn Cassette";
-        p.tape = {0.98f, 0.6f, 0.7f, 0.4f, 0.8f, 0, 0.5f, 0.35f, 0.5f, 1, 1.0f, 0.0f, 0, 0.7f, -0.5f, 0, 0.5f, 0.5f};
+        p.tape = {.motorSpeed=0.98f, .motorInertia=0.6f, .wear=0.7f, .saturation=0.4f, .age=0.8f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.35f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Clean";
         p.name = "Studio Reel";
-        p.tape = {1.0f, 0.3f, 0.1f, 0.2f, 0.1f, 0, 0.5f, 0.4f, 0.5f, 1, 1.0f, 0.0f, 0, 0.7f, -0.5f, 0, 0.5f, 0.5f};
+        p.tape = {.motorSpeed=1.0f, .motorInertia=0.3f, .wear=0.1f, .saturation=0.2f, .age=0.1f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.4f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Lo-Fi";
         p.name = "VHS Memory";
-        p.tape = {0.95f, 0.7f, 0.85f, 0.5f, 0.9f, 1, 0.3f, 0.3f, 0.5f, 1, 1.0f, 0.0f, 0, 0.7f, -0.5f, 0, 0.5f, 0.5f};
+        p.tape = {.motorSpeed=0.95f, .motorInertia=0.7f, .wear=0.85f, .saturation=0.5f, .age=0.9f, .spliceEnabled=1, .spliceIntensity=0.3f, .feedback=0.3f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Classic";
         p.name = "Slapback Echo";
-        p.tape = {1.0f, 0.2f, 0.15f, 0.25f, 0.2f, 0, 0.5f, 0.1f, 0.5f, 1, 1.0f, 0.0f, 0, 0.7f, -0.5f, 0, 0.5f, 0.5f};
+        p.tape = {.motorSpeed=1.0f, .motorInertia=0.2f, .wear=0.15f, .saturation=0.25f, .age=0.2f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.1f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Warm";
         p.name = "Tape Saturation";
-        p.tape = {1.0f, 0.4f, 0.3f, 0.7f, 0.4f, 0, 0.5f, 0.45f, 0.5f, 1, 1.0f, 0.0f, 0, 0.7f, -0.5f, 0, 0.5f, 0.5f};
+        p.tape = {.motorSpeed=1.0f, .motorInertia=0.4f, .wear=0.3f, .saturation=0.7f, .age=0.4f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.45f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Experimental";
         p.name = "Splice Madness";
-        p.tape = {0.9f, 0.5f, 0.5f, 0.3f, 0.6f, 1, 0.9f, 0.4f, 0.5f, 1, 1.0f, 0.0f, 1, 0.8f, -0.7f, 1, 0.6f, 0.7f};
+        p.tape = {.motorSpeed=0.9f, .motorInertia=0.5f, .wear=0.5f, .saturation=0.3f, .age=0.6f, .spliceEnabled=1, .spliceIntensity=0.9f, .feedback=0.4f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=1, .head2Level=0.8f, .head2Pan=-0.7f, .head3Enabled=1, .head3Level=0.6f, .head3Pan=0.7f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Dub";
         p.name = "Vintage Dub";
-        p.tape = {0.97f, 0.55f, 0.45f, 0.35f, 0.55f, 0, 0.5f, 0.65f, 0.5f, 1, 1.0f, 0.0f, 1, 0.7f, 0.6f, 0, 0.5f, -0.6f};
+        p.tape = {.motorSpeed=0.97f, .motorInertia=0.55f, .wear=0.45f, .saturation=0.35f, .age=0.55f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.65f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=1, .head2Level=0.7f, .head2Pan=0.6f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=-0.6f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Drums";
         p.name = "Lo-Fi Groove";
-        p.tape = {1.0f, 0.35f, 0.4f, 0.45f, 0.5f, 0, 0.5f, 0.25f, 0.5f, 1, 1.0f, 0.0f, 0, 0.7f, -0.5f, 0, 0.5f, 0.5f};
+        p.tape = {.motorSpeed=1.0f, .motorInertia=0.35f, .wear=0.4f, .saturation=0.45f, .age=0.5f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.25f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Bass";
         p.name = "Warm Bass";
-        p.tape = {1.0f, 0.4f, 0.2f, 0.5f, 0.3f, 0, 0.5f, 0.3f, 0.5f, 1, 1.0f, 0.0f, 0, 0.7f, -0.5f, 0, 0.5f, 0.5f};
+        p.tape = {.motorSpeed=1.0f, .motorInertia=0.4f, .wear=0.2f, .saturation=0.5f, .age=0.3f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.3f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Vintage";
         p.name = "Old Radio";
-        p.tape = {0.92f, 0.65f, 0.8f, 0.55f, 0.95f, 1, 0.2f, 0.2f, 0.5f, 1, 1.0f, 0.0f, 0, 0.7f, -0.5f, 0, 0.5f, 0.5f};
+        p.tape = {.motorSpeed=0.92f, .motorInertia=0.65f, .wear=0.8f, .saturation=0.55f, .age=0.95f, .spliceEnabled=1, .spliceIntensity=0.2f, .feedback=0.2f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
 
@@ -904,61 +909,61 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Classic";
         p.name = "Classic Chorus";
-        p.bbd = {20.0f, 0.0f, 0.5f, 0.8f, 0.2f, 1, 0.5f, 1, 4};  // 1/32 (chorus)
+        p.bbd = {.delayTime=20.0f, .feedback=0.0f, .modulationDepth=0.5f, .modulationRate=0.8f, .age=0.2f, .era=1, .mix=0.5f, .timeMode=1, .noteValue=4};  // 1/32 (chorus)
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Vintage";
         p.name = "Space Echo";
-        p.bbd = {350.0f, 0.5f, 0.3f, 0.4f, 0.5f, 0, 0.5f, 1, 12};  // 1/4T
+        p.bbd = {.delayTime=350.0f, .feedback=0.5f, .modulationDepth=0.3f, .modulationRate=0.4f, .age=0.5f, .era=0, .mix=0.5f, .timeMode=1, .noteValue=12};  // 1/4T
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Warm";
         p.name = "Analog Dreams";
-        p.bbd = {280.0f, 0.45f, 0.4f, 0.6f, 0.4f, 1, 0.5f, 1, 10};  // 1/8
+        p.bbd = {.delayTime=280.0f, .feedback=0.45f, .modulationDepth=0.4f, .modulationRate=0.6f, .age=0.4f, .era=1, .mix=0.5f, .timeMode=1, .noteValue=10};  // 1/8
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Dark";
         p.name = "Dark Bucket";
-        p.bbd = {400.0f, 0.55f, 0.25f, 0.3f, 0.7f, 0, 0.5f, 1, 13};  // 1/4
+        p.bbd = {.delayTime=400.0f, .feedback=0.55f, .modulationDepth=0.25f, .modulationRate=0.3f, .age=0.7f, .era=0, .mix=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Creative";
         p.name = "Vintage Flange";
-        p.bbd = {8.0f, 0.3f, 0.7f, 0.2f, 0.3f, 0, 0.5f, 1, 4};  // 1/32 (flange)
+        p.bbd = {.delayTime=8.0f, .feedback=0.3f, .modulationDepth=0.7f, .modulationRate=0.2f, .age=0.3f, .era=0, .mix=0.5f, .timeMode=1, .noteValue=4};  // 1/32 (flange)
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Clean";
         p.name = "Clean Repeat";
-        p.bbd = {300.0f, 0.4f, 0.1f, 0.5f, 0.1f, 2, 0.5f, 1, 12};  // 1/4T
+        p.bbd = {.delayTime=300.0f, .feedback=0.4f, .modulationDepth=0.1f, .modulationRate=0.5f, .age=0.1f, .era=2, .mix=0.5f, .timeMode=1, .noteValue=12};  // 1/4T
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Lo-Fi";
         p.name = "Murky Depths";
-        p.bbd = {450.0f, 0.6f, 0.35f, 0.25f, 0.9f, 0, 0.5f, 1, 13};  // 1/4
+        p.bbd = {.delayTime=450.0f, .feedback=0.6f, .modulationDepth=0.35f, .modulationRate=0.25f, .age=0.9f, .era=0, .mix=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Stereo";
         p.name = "Subtle Widen";
-        p.bbd = {25.0f, 0.0f, 0.3f, 1.2f, 0.15f, 1, 0.5f, 1, 4};  // 1/32 (widening)
+        p.bbd = {.delayTime=25.0f, .feedback=0.0f, .modulationDepth=0.3f, .modulationRate=1.2f, .age=0.15f, .era=1, .mix=0.5f, .timeMode=1, .noteValue=4};  // 1/32 (widening)
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Drums";
         p.name = "Drum Pocket";
-        p.bbd = {120.0f, 0.2f, 0.15f, 0.7f, 0.25f, 1, 0.5f, 1, 7};  // 1/16
+        p.bbd = {.delayTime=120.0f, .feedback=0.2f, .modulationDepth=0.15f, .modulationRate=0.7f, .age=0.25f, .era=1, .mix=0.5f, .timeMode=1, .noteValue=7};  // 1/16
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::BBD; p.category = "Synth";
         p.name = "Synth Lead";
-        p.bbd = {220.0f, 0.35f, 0.25f, 0.5f, 0.35f, 1, 0.5f, 1, 10};  // 1/8
+        p.bbd = {.delayTime=220.0f, .feedback=0.35f, .modulationDepth=0.25f, .modulationRate=0.5f, .age=0.35f, .era=1, .mix=0.5f, .timeMode=1, .noteValue=10};  // 1/8
         presets.push_back(p);
     }
 
@@ -968,61 +973,61 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Clean";
         p.name = "Crystal Clear";
-        p.digital = {500.0f, 1, 10, 0.4f, 1, 2, 0.0f, 0.0f, 1.0f, 0, 0.5f, 100.0f};
+        p.digital = {.delayTime=500.0f, .timeMode=1, .noteValue=10, .feedback=0.4f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .modulationWaveform=0, .mix=0.5f, .width=100.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Stereo";
         p.name = "Ping Pong Lite";
-        p.digital = {375.0f, 1, 10, 0.35f, 1, 2, 0.0f, 0.0f, 1.0f, 0, 0.5f, 150.0f};
+        p.digital = {.delayTime=375.0f, .timeMode=1, .noteValue=10, .feedback=0.35f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .modulationWaveform=0, .mix=0.5f, .width=150.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Ambient";
         p.name = "Long Tail";
-        p.digital = {800.0f, 0, 10, 0.7f, 1, 2, 0.0f, 0.0f, 1.0f, 0, 0.5f, 100.0f};
+        p.digital = {.delayTime=800.0f, .timeMode=0, .noteValue=10, .feedback=0.7f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .modulationWaveform=0, .mix=0.5f, .width=100.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Rhythmic";
         p.name = "Rhythmic Sync";
-        p.digital = {500.0f, 1, 10, 0.45f, 1, 2, 0.0f, 0.0f, 1.0f, 0, 0.5f, 100.0f};
+        p.digital = {.delayTime=500.0f, .timeMode=1, .noteValue=10, .feedback=0.45f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .modulationWaveform=0, .mix=0.5f, .width=100.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Classic";
         p.name = "Dotted Eighth";
-        p.digital = {562.0f, 1, 11, 0.4f, 1, 2, 0.0f, 0.0f, 1.0f, 0, 0.5f, 100.0f};  // 1/8D
+        p.digital = {.delayTime=562.0f, .timeMode=1, .noteValue=11, .feedback=0.4f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .modulationWaveform=0, .mix=0.5f, .width=100.0f};  // 1/8D
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Subtle";
         p.name = "Subtle Room";
-        p.digital = {80.0f, 0, 10, 0.15f, 1, 2, 0.0f, 0.0f, 1.0f, 0, 0.5f, 100.0f};
+        p.digital = {.delayTime=80.0f, .timeMode=0, .noteValue=10, .feedback=0.15f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .modulationWaveform=0, .mix=0.5f, .width=100.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Creative";
         p.name = "Modulated Space";
-        p.digital = {450.0f, 1, 10, 0.5f, 1, 2, 0.0f, 0.3f, 0.8f, 0, 0.5f, 120.0f};
+        p.digital = {.delayTime=450.0f, .timeMode=1, .noteValue=10, .feedback=0.5f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.3f, .modulationRate=0.8f, .modulationWaveform=0, .mix=0.5f, .width=120.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Stereo";
         p.name = "Wide Stereo";
-        p.digital = {400.0f, 1, 10, 0.35f, 1, 2, 0.0f, 0.0f, 1.0f, 0, 0.5f, 180.0f};
+        p.digital = {.delayTime=400.0f, .timeMode=1, .noteValue=10, .feedback=0.35f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .modulationWaveform=0, .mix=0.5f, .width=180.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Vocals";
         p.name = "Clean Vocal";
-        p.digital = {350.0f, 1, 10, 0.25f, 1, 2, 0.0f, 0.0f, 1.0f, 0, 0.5f, 100.0f};
+        p.digital = {.delayTime=350.0f, .timeMode=1, .noteValue=10, .feedback=0.25f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .modulationWaveform=0, .mix=0.5f, .width=100.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Digital; p.category = "Drums";
         p.name = "Precise Hit";
-        p.digital = {125.0f, 1, 9, 0.2f, 1, 2, 0.0f, 0.0f, 1.0f, 0, 0.5f, 100.0f};  // 1/8T
+        p.digital = {.delayTime=125.0f, .timeMode=1, .noteValue=9, .feedback=0.2f, .limiterCharacter=1, .era=2, .age=0.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .modulationWaveform=0, .mix=0.5f, .width=100.0f};  // 1/8T
         presets.push_back(p);
     }
 
@@ -1032,61 +1037,61 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Stereo";
         p.name = "Wide Pong";
-        p.pingpong = {500.0f, 1, 10, 0, 0.5f, 1.0f, 200.0f, 0.0f, 1.0f, 0.5f};
+        p.pingpong = {.delayTime=500.0f, .timeMode=1, .noteValue=10, .lrRatio=0, .feedback=0.5f, .crossFeedback=1.0f, .width=200.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .mix=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Subtle";
         p.name = "Subtle Bounce";
-        p.pingpong = {375.0f, 1, 10, 0, 0.3f, 0.7f, 100.0f, 0.0f, 1.0f, 0.5f};
+        p.pingpong = {.delayTime=375.0f, .timeMode=1, .noteValue=10, .lrRatio=0, .feedback=0.3f, .crossFeedback=0.7f, .width=100.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .mix=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Rhythmic";
         p.name = "Rhythmic Tennis";
-        p.pingpong = {250.0f, 1, 9, 0, 0.45f, 1.0f, 150.0f, 0.0f, 1.0f, 0.5f};  // 1/8T
+        p.pingpong = {.delayTime=250.0f, .timeMode=1, .noteValue=9, .lrRatio=0, .feedback=0.45f, .crossFeedback=1.0f, .width=150.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .mix=0.5f};  // 1/8T
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Ambient";
         p.name = "Slow Motion";
-        p.pingpong = {1000.0f, 0, 10, 0, 0.6f, 1.0f, 180.0f, 0.0f, 1.0f, 0.5f};
+        p.pingpong = {.delayTime=1000.0f, .timeMode=0, .noteValue=10, .lrRatio=0, .feedback=0.6f, .crossFeedback=1.0f, .width=180.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .mix=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Creative";
         p.name = "Asymmetric";
-        p.pingpong = {400.0f, 1, 10, 1, 0.4f, 0.8f, 140.0f, 0.0f, 1.0f, 0.5f};
+        p.pingpong = {.delayTime=400.0f, .timeMode=1, .noteValue=10, .lrRatio=1, .feedback=0.4f, .crossFeedback=0.8f, .width=140.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .mix=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Creative";
         p.name = "Modulated Space";
-        p.pingpong = {450.0f, 1, 10, 0, 0.5f, 1.0f, 160.0f, 0.4f, 0.6f, 0.5f};
+        p.pingpong = {.delayTime=450.0f, .timeMode=1, .noteValue=10, .lrRatio=0, .feedback=0.5f, .crossFeedback=1.0f, .width=160.0f, .modulationDepth=0.4f, .modulationRate=0.6f, .mix=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Drums";
         p.name = "Tight Pocket";
-        p.pingpong = {125.0f, 1, 9, 0, 0.25f, 1.0f, 120.0f, 0.0f, 1.0f, 0.5f};  // 1/8T
+        p.pingpong = {.delayTime=125.0f, .timeMode=1, .noteValue=9, .lrRatio=0, .feedback=0.25f, .crossFeedback=1.0f, .width=120.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .mix=0.5f};  // 1/8T
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Guitar";
         p.name = "Guitar Spread";
-        p.pingpong = {375.0f, 1, 11, 0, 0.4f, 1.0f, 150.0f, 0.1f, 0.8f, 0.5f};  // 1/8D
+        p.pingpong = {.delayTime=375.0f, .timeMode=1, .noteValue=11, .lrRatio=0, .feedback=0.4f, .crossFeedback=1.0f, .width=150.0f, .modulationDepth=0.1f, .modulationRate=0.8f, .mix=0.5f};  // 1/8D
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Synth";
         p.name = "Synth Panorama";
-        p.pingpong = {333.0f, 1, 10, 2, 0.55f, 1.0f, 180.0f, 0.2f, 0.5f, 0.5f};
+        p.pingpong = {.delayTime=333.0f, .timeMode=1, .noteValue=10, .lrRatio=2, .feedback=0.55f, .crossFeedback=1.0f, .width=180.0f, .modulationDepth=0.2f, .modulationRate=0.5f, .mix=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::PingPong; p.category = "Vocals";
         p.name = "Vocal Depth";
-        p.pingpong = {300.0f, 1, 10, 0, 0.3f, 0.6f, 80.0f, 0.0f, 1.0f, 0.5f};
+        p.pingpong = {.delayTime=300.0f, .timeMode=1, .noteValue=10, .lrRatio=0, .feedback=0.3f, .crossFeedback=0.6f, .width=80.0f, .modulationDepth=0.0f, .modulationRate=1.0f, .mix=0.5f};
         presets.push_back(p);
     }
 
@@ -1096,61 +1101,61 @@ std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Ambient";
         p.name = "Ghostly";
-        p.reverse = {400.0f, 0.6f, 0, 0.3f, 0, 4000.0f, 0, 0.5f, 1, 13};  // 1/4
+        p.reverse = {.chunkSize=400.0f, .crossfade=0.6f, .playbackMode=0, .feedback=0.3f, .filterEnabled=0, .filterCutoff=4000.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Classic";
         p.name = "Backward Glance";
-        p.reverse = {500.0f, 0.5f, 0, 0.2f, 0, 4000.0f, 0, 0.5f, 1, 13};  // 1/4
+        p.reverse = {.chunkSize=500.0f, .crossfade=0.5f, .playbackMode=0, .feedback=0.2f, .filterEnabled=0, .filterCutoff=4000.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Creative";
         p.name = "Swell Up";
-        p.reverse = {800.0f, 0.7f, 0, 0.4f, 0, 4000.0f, 0, 0.5f, 1, 16};  // 1/2
+        p.reverse = {.chunkSize=800.0f, .crossfade=0.7f, .playbackMode=0, .feedback=0.4f, .filterEnabled=0, .filterCutoff=4000.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=16};  // 1/2
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Experimental";
         p.name = "Alternating Reality";
-        p.reverse = {600.0f, 0.55f, 1, 0.35f, 0, 4000.0f, 0, 0.5f, 1, 15};  // 1/2T
+        p.reverse = {.chunkSize=600.0f, .crossfade=0.55f, .playbackMode=1, .feedback=0.35f, .filterEnabled=0, .filterCutoff=4000.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=15};  // 1/2T
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Experimental";
         p.name = "Random Chaos";
-        p.reverse = {450.0f, 0.45f, 2, 0.25f, 0, 4000.0f, 0, 0.5f, 1, 13};  // 1/4
+        p.reverse = {.chunkSize=450.0f, .crossfade=0.45f, .playbackMode=2, .feedback=0.25f, .filterEnabled=0, .filterCutoff=4000.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Dark";
         p.name = "Filtered Ghost";
-        p.reverse = {550.0f, 0.55f, 0, 0.4f, 1, 2500.0f, 0, 0.5f, 1, 13};  // 1/4
+        p.reverse = {.chunkSize=550.0f, .crossfade=0.55f, .playbackMode=0, .feedback=0.4f, .filterEnabled=1, .filterCutoff=2500.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=13};  // 1/4
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Rhythmic";
         p.name = "Short Flip";
-        p.reverse = {200.0f, 0.4f, 0, 0.15f, 0, 4000.0f, 0, 0.5f, 1, 10};  // 1/8
+        p.reverse = {.chunkSize=200.0f, .crossfade=0.4f, .playbackMode=0, .feedback=0.15f, .filterEnabled=0, .filterCutoff=4000.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=10};  // 1/8
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Ambient";
         p.name = "Long Tail Reverse";
-        p.reverse = {1200.0f, 0.65f, 0, 0.5f, 0, 4000.0f, 0, 0.5f, 1, 19};  // 1/1
+        p.reverse = {.chunkSize=1200.0f, .crossfade=0.65f, .playbackMode=0, .feedback=0.5f, .filterEnabled=0, .filterCutoff=4000.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=19};  // 1/1
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Drums";
         p.name = "Drum Reverse";
-        p.reverse = {300.0f, 0.35f, 0, 0.1f, 0, 4000.0f, 0, 0.5f, 1, 12};  // 1/4T
+        p.reverse = {.chunkSize=300.0f, .crossfade=0.35f, .playbackMode=0, .feedback=0.1f, .filterEnabled=0, .filterCutoff=4000.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=12};  // 1/4T
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Reverse; p.category = "Vocals";
         p.name = "Vocal Spirit";
-        p.reverse = {700.0f, 0.6f, 0, 0.35f, 1, 5000.0f, 0, 0.5f, 1, 15};  // 1/2T
+        p.reverse = {.chunkSize=700.0f, .crossfade=0.6f, .playbackMode=0, .feedback=0.35f, .filterEnabled=1, .filterCutoff=5000.0f, .filterType=0, .dryWet=0.5f, .timeMode=1, .noteValue=15};  // 1/2T
         presets.push_back(p);
     }
 
@@ -1546,7 +1551,7 @@ std::vector<PresetDef> createAllPresets() {
 // Main
 // ==============================================================================
 
-int main(int argc, char* argv[]) {
+static int run(int argc, char* argv[]) {
     std::filesystem::path outputDir = "plugins/iterum/resources/presets";
 
     if (argc > 1) {
@@ -1559,14 +1564,14 @@ int main(int argc, char* argv[]) {
     auto presets = createAllPresets();
     int successCount = 0;
 
-    std::cout << "Generating " << presets.size() << " factory presets..." << std::endl;
+    std::cout << "Generating " << presets.size() << " factory presets..." << '\n';
 
     for (const auto& preset : presets) {
         // Build component state (the real Processor's getState)
         std::vector<uint8_t> state;
         std::string why;
         if (!buildComponentState(preset, state, why)) {
-            std::cerr << "ERROR: " << preset.name << ": " << why << std::endl;
+            std::cerr << "ERROR: " << preset.name << ": " << why << '\n';
             continue;
         }
 
@@ -1591,13 +1596,27 @@ int main(int argc, char* argv[]) {
         auto path = modeDir / filename;
 
         if (writeVstPreset(path, state, preset)) {
-            std::cout << "  Created: " << modeNames[static_cast<int>(preset.mode)] << "/" << filename << std::endl;
+            std::cout << "  Created: " << modeNames[static_cast<int>(preset.mode)] << "/" << filename << '\n';
             successCount++;
         }
     }
 
-    std::cout << "\nGenerated " << successCount << " of " << presets.size() << " presets." << std::endl;
-    std::cout << "Output directory: " << std::filesystem::absolute(outputDir) << std::endl;
+    std::cout << "\nGenerated " << successCount << " of " << presets.size() << " presets." << '\n';
+    std::cout << "Output directory: " << std::filesystem::absolute(outputDir) << '\n';
 
-    return (successCount == static_cast<int>(presets.size())) ? 0 : 1;
+    return std::cmp_equal(successCount, presets.size()) ? 0 : 1;
+}
+
+// Every statement is inside try / catch (...); bugprone-exception-escape still reports the
+// stream writes in the handlers as escaping (as tools/disrumpo_preset_generator.cpp).
+// NOLINTNEXTLINE(bugprone-exception-escape)
+int main(int argc, char* argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "ERROR: " << e.what() << '\n';
+    } catch (...) {
+        std::cerr << "ERROR: unknown exception" << '\n';
+    }
+    return 1;
 }
