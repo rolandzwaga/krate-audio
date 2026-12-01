@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **A preset or project that is cut short, or holds an invalid value, loads defaults for the affected settings** — Before, those settings kept whatever the instance had, so the same file could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree. The 43 factory presets are unchanged.
+- **A preset or project that is cut short, or holds an invalid value, loads defaults for the affected settings** — Before, those settings kept whatever the instance had, so the same file could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree. A file Vorago cannot read at all (from a newer version, or empty) is still refused and changes nothing. The 43 factory presets are unchanged.
 - **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.
 
 ## [1.1.0] - 2026-11-29
