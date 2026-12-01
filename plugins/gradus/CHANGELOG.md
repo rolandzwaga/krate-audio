@@ -5,6 +5,22 @@ All notable changes to Gradus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.1] - 2026-12-01
+
+### Fixed
+
+- **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.
+- **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.
+- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows "Load failed: ..." in the browser.
+- **Range Mode showed Wrap while Gradus ran Clamp** — The default is now Clamp on both sides, which is what Gradus already played.
+
+### Changed
+
+- **The Markov preset is no longer automatable** — Host automation and preset loads no longer rewrite the 49 matrix cells; only picking a preset in the Markov editor does. Editing a cell in the Markov editor switches the dropdown to Custom; host automation of a cell no longer changes the dropdown.
+- **An older preset without newer settings now loads those settings at their defaults** — Before, the missing settings kept whatever the instance had, so the same preset could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree. This also applies over an instance that had a pattern.
+- **Factory presets are rewritten in the current format** — Their content is unchanged.
+- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.
+
 ## [1.11.0] - 2026-11-29
 
 ### Added

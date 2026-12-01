@@ -5,6 +5,22 @@ All notable changes to Seraphis will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-01
+
+### Fixed
+
+- **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.
+- **A preset with edited morph slots could reset all four slots to factory** — Loaded from the browser while audio was running, such a preset could lose its slot edits. It now loads like a project.
+- **A preset with damaged spectral data kept playing the previous sound** — It now plays the factory state of the slot it selects, matching the dropdown.
+- **An old preset kept the previous sound's partial edits** — A preset saved before partial editing existed now loads with no partial edits, as it sounded when it was saved.
+- **A state with an invalid version loaded from the browser** — It is now refused there too, as it already was from a project.
+- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows "Load failed: ..." in the browser.
+
+### Changed
+
+- **An older preset or project without newer settings now loads those settings at their defaults** — Before, the missing settings kept whatever the instance had, so the same preset could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree.
+- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

@@ -5,6 +5,22 @@ All notable changes to Innexus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-01
+
+### Fixed
+
+- **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.
+- **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.
+- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows "Load failed: ..." in the browser.
+- **39 factory presets played with mis-scaled settings** — Their resonance decay, modulation rates and evolution speeds now play as designed; for example, a 0.15 Hz rate played at 7.13 Hz, and a 0.08 s decay rang for 0.33 s. Strings/Bowed_Cello is one of them.
+- **A saved project did not always reload exactly** — Residual brightness could come back a tiny amount off after a save and reload. It now comes back exactly.
+
+### Changed
+
+- **New state format** — Projects and presets saved with this version use state version 3. Older projects and presets load as before. Innexus 1.1.0 and earlier refuse version 3, so do not open a project saved with 1.1.1 in an older Innexus.
+- **An older preset or project without newer settings now loads those settings at their defaults** — Before, the missing settings kept whatever the instance had, so the same preset could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree.
+- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited. An analysis longer than about 40 minutes of audio can still be saved with the project, but not as a preset.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added
