@@ -592,27 +592,6 @@ function lintPlugin(root, plugin, exemptions = EXEMPTIONS) {
     const reaches = (code, className, member) => hasReader && followMembers(code, className,
       functionBodies(code, className, member).map(([a, b]) => code.slice(a, b + 1)), FOLLOW_DEPTH)
       .some((text) => readerCall.test(text));
-    const missing = [];
-    if (!reaches(processorCode, 'Processor', 'setState')) missing.push('Processor::setState');
-    if (!reaches(controllerCode, 'Controller', 'setComponentState')) missing.push('Controller::setComponentState');
-    for (const { file, code } of controllerCodes) {
-      for (const m of code.matchAll(/\bsetLoadProvider\s*\(/g)) {
-        const open = m.index + m[0].length - 1;
-        const close = matchBalanced(code, open);
-        if (close === -1) continue;
-        const reached = followMembers(controllerCode, 'Controller', [code.slice(open, close + 1)], FOLLOW_DEPTH);
-        if (!hasReader || !reached.some((text) => readerCall.test(text))) {
-          missing.push(`the browser-load mirror at ${rel(root, file)}:${code.slice(0, m.index).split('\n').length}`);
-        }
-      }
-    }
-    if (missing.length > 0) {
-      const memberOnly = !hasReader && /\b(?:Controller|Processor)\s*::\s*readComponentState\s*\(/.test(srcCode)
-        ? ` (src/ has no free ${READER}; a Controller / Processor member of that name is not the plugin's reader)` : '';
-      add('one-reader', pluginEntry, `${missing.join(', ')} never reach${missing.length === 1 ? 'es' : ''} ` +
-        `${READER}(${memberOnly}`);
-    }
-
     const readerCodec = [...processorCodecHeaders(root, dir, 'setState', READ_NAME,
       { depth: READER_FOLLOW_DEPTH, streamOnly: true }).keys()]
       .filter((n) => n !== READER);
@@ -624,6 +603,30 @@ function lintPlugin(root, plugin, exemptions = EXEMPTIONS) {
       if (readerCodec.includes(e.function)) exemptReaders.add(e.function);
       else add('exemption', exemptionKey(e), `stale exemption: ${e.function} is not a reader of the processor's state codec; delete it`);
     }
+    const missing = [];
+    if (!reaches(processorCode, 'Processor', 'setState')) missing.push('Processor::setState');
+    if (!reaches(controllerCode, 'Controller', 'setComponentState')) missing.push('Controller::setComponentState');
+    for (const { file, code } of controllerCodes) {
+      for (const m of code.matchAll(/\bsetLoadProvider\s*\(/g)) {
+        const open = m.index + m[0].length - 1;
+        const close = matchBalanced(code, open);
+        if (close === -1) continue;
+        const reached = followMembers(controllerCode, 'Controller', [code.slice(open, close + 1)], FOLLOW_DEPTH);
+        // A mirror that reaches an exempt sub-preset reader (Membrum's pad preset) loads that other stream, not the
+        // component state: it need not reach the component reader.
+        const subPreset = [...exemptReaders].some((n) => reached.some((text) => new RegExp(`\\b${n}\\s*\\(`).test(text)));
+        if (!subPreset && (!hasReader || !reached.some((text) => readerCall.test(text)))) {
+          missing.push(`the browser-load mirror at ${rel(root, file)}:${code.slice(0, m.index).split('\n').length}`);
+        }
+      }
+    }
+    if (missing.length > 0) {
+      const memberOnly = !hasReader && /\b(?:Controller|Processor)\s*::\s*readComponentState\s*\(/.test(srcCode)
+        ? ` (src/ has no free ${READER}; a Controller / Processor member of that name is not the plugin's reader)` : '';
+      add('one-reader', pluginEntry, `${missing.join(', ')} never reach${missing.length === 1 ? 'es' : ''} ` +
+        `${READER}(${memberOnly}`);
+    }
+
     const flaggedCodec = readerCodec.filter((n) => !exemptReaders.has(n));
     const exemptNames = new Set(readerCodec);
     // The reader and the codec's own bodies, with every helper they reach, are the reading itself.
@@ -829,6 +832,12 @@ function selfTest() {
   const stateHeaderWithPadReader = `${stateHeader}\n` +
     'inline bool readZpPadBlob(IBStream* s, Pad& p) { IBStreamer r(s, kLittleEndian); return r.readInt32(p.v); }\n';
   const processorPadLoad = `${processorOk}\ntresult Processor::loadPadPreset(IBStream* s) { Pad p; return readZpPadBlob(s, p) ? kResultOk : kResultFalse; }\n`;
+  // A second preset browser for pad presets: its mirror reads the pad preset, not the component state.
+  const padPresetMirror =
+    'void Controller::createPadPresets() { padPresets_->setLoadProvider([this](IBStream* s, const PresetInfo& i) { return loadPadPreset(s); }); }\n' +
+    'bool Controller::loadPadPreset(IBStream* s) {\n' +
+    '    return Krate::Plugins::loadPresetStateSinglePath(*this, s, [this](IBStream* b) { Pad p; return readZpPadBlob(b, p); });\n' +
+    '}\n';
   const readerExemption = (overrides = {}) => ({
     plugin: 'zp', check: 'one-reader', function: 'readZpPadBlob', reason: 'pad preset, not the component stream', ...overrides,
   });
@@ -968,6 +977,13 @@ function selfTest() {
     ['one-reader: the same sub-preset reader without an exemption fails',
       { processor: processorPadLoad, state: stateHeaderWithPadReader },
       ['one-reader plugins/zp/src/processor/processor.cpp'], 'readZpPadBlob'],
+    ['one-reader: a sub-preset mirror (through the exempt reader) need not reach the component reader',
+      { processor: processorPadLoad, state: stateHeaderWithPadReader, exemptions: [readerExemption()],
+        extraController: padPresetMirror }, [], null],
+    ['one-reader: the same sub-preset mirror without the exemption fails',
+      { processor: processorPadLoad, state: stateHeaderWithPadReader, extraController: padPresetMirror },
+      ['one-reader plugins/zp', 'one-reader plugins/zp/src/controller/controller_presets.cpp',
+        'one-reader plugins/zp/src/processor/processor.cpp'], 'browser-load mirror'],
     ['one-reader: a stale reader exemption fails', { exemptions: [readerExemption()] },
       ['exemption zp one-reader readZpPadBlob'], 'stale exemption'],
     ['one-reader: a reader exemption without a reason is not honoured',

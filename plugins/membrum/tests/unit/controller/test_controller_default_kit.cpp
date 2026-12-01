@@ -60,7 +60,7 @@ TEST_CASE("Controller: a fresh instance shows and defaults to the kit the proces
         auto saved = Membrum::TestHelpers::streamOfBytes(
             Membrum::TestHelpers::kitPresetFromControllerParams(controller));
         Membrum::State::KitSnapshot kit;
-        const auto readResult = Membrum::State::readKitBlob(saved, kit);
+        const auto readResult = Membrum::State::readComponentState(saved, kit);
         REQUIRE(readResult == kResultOk);
         kit.hasSession = false;
         MemoryStream ctrlState;

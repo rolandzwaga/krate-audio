@@ -1259,7 +1259,7 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
         return kResultFalse;
 
     State::KitSnapshot kit;
-    if (State::readKitBlob(state, kit) != kResultOk)
+    if (State::readComponentState(state, kit) != kResultOk)
         return kResultFalse;
 
     // A host load carries its selected pad. A kit replaces any pad preset not
@@ -1870,7 +1870,7 @@ tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* message)
 tresult Processor::loadKitPreset(IBStream* stream)
 {
     State::KitSnapshot kit;
-    if (stream == nullptr || State::readKitBlob(stream, kit) != kResultOk)
+    if (stream == nullptr || State::readComponentState(stream, kit) != kResultOk)
         return kResultFalse;
     BodyTrimReport report;  // T4.36, as in setState
     publishLoad([this, &kit, &report](PendingLoad& load) {

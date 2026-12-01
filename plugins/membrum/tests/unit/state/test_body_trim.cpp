@@ -211,7 +211,7 @@ KitSnapshot readKit(const std::vector<std::uint8_t>& bytes)
 {
     auto s = streamOf(bytes);
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(s, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(s, kit) == kResultOk);
     return kit;
 }
 
@@ -323,7 +323,7 @@ void checkFactoryCategory(const char* category)
         auto chunk = Membrum::TestHelpers::componentChunkFromFile(file);
         REQUIRE(chunk != nullptr);
         KitSnapshot shipped;
-        REQUIRE(Membrum::State::readKitBlob(chunk, shipped) == kResultOk);
+        REQUIRE(Membrum::State::readComponentState(chunk, shipped) == kResultOk);
 
         const auto v6 = asVersion6KitBlob(shipped);
         for (const double rate : kHostRates)
@@ -398,7 +398,7 @@ std::vector<std::uint8_t> acousticStudioV6()
         kitRoot() / "Acoustic" / "Acoustic Studio Kit.vstpreset");
     REQUIRE(chunk != nullptr);
     KitSnapshot shipped;
-    REQUIRE(Membrum::State::readKitBlob(chunk, shipped) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(chunk, shipped) == kResultOk);
     return asVersion6KitBlob(shipped);
 }
 
@@ -679,7 +679,7 @@ TEST_CASE("Body Trim: a state saved after the ceiling loads its trims unchanged 
         kitRoot() / "Acoustic" / "Acoustic Studio Kit.vstpreset");
     REQUIRE(chunk != nullptr);
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(chunk, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(chunk, kit) == kResultOk);
     for (int p = 0; p < Membrum::kNumPads; ++p)
     {
         // Every value, the neutral one included: none is re-migrated.

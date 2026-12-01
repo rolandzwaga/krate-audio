@@ -64,7 +64,7 @@ std::vector<char> kitPresetAfterLoad(const std::vector<char>& chunk, bool& loade
     State::KitSnapshot asFiled;
     {
         MemoryStream peek(in.data(), static_cast<TSize>(in.size()));
-        REQUIRE(State::readKitBlob(&peek, asFiled) == kResultOk);
+        REQUIRE(State::readComponentState(&peek, asFiled) == kResultOk);
         REQUIRE(asFiled.hasSession);
     }
     MemoryStream load(in.data(), static_cast<TSize>(in.size()));

@@ -375,7 +375,7 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
     stream.write(bytes.data(), static_cast<int32>(bytes.size()), nullptr);
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     Membrum::State::KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(&stream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(&stream, kit) == kResultOk);
     return kit;
 }
 

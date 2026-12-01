@@ -36,7 +36,7 @@ tresult PLUGIN_API Controller::setComponentState(IBStream* state)
         return kResultFalse;
 
     Membrum::State::KitSnapshot kit;
-    if (Membrum::State::readKitBlob(state, kit) != kResultOk)
+    if (Membrum::State::readComponentState(state, kit) != kResultOk)
         return kResultFalse;
 
     // Phase 6 (T027): session-scoped kUiModeId always resets to Acoustic
@@ -137,7 +137,7 @@ bool Controller::kitPresetLoadProvider(IBStream* stream)
         *this, stream,
         [this](IBStream* mirror) -> tresult {
             Membrum::State::KitSnapshot kit;
-            if (Membrum::State::readKitBlob(mirror, kit) != kResultOk)
+            if (Membrum::State::readComponentState(mirror, kit) != kResultOk)
                 return kResultFalse;
 
             // The processor's apply above is the only one (MB-152): mirror the

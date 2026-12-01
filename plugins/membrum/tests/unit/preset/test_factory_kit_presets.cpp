@@ -5,7 +5,7 @@
 //   1. Parse through the standard VST3 PresetFile loader.
 //   2. Carry Membrum's processor UID.
 //   3. Hold a component-state chunk that reads + round-trips bit-exact
-//      through readKitBlob / writeKitBlob.
+//      through readComponentState / writeKitBlob.
 //
 // Earlier revisions shipped raw KitSnapshot blobs with a .memkit extension.
 // Those are not VST3 presets (the shared PresetBrowserView scans only
@@ -39,7 +39,7 @@
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Membrum::State::KitSnapshot;
-using Membrum::State::readKitBlob;
+using Membrum::State::readComponentState;
 using Membrum::State::writeKitBlob;
 
 namespace {
@@ -118,7 +118,7 @@ TEST_CASE("Factory kit presets: every .vstpreset under resources/ parses as a "
         componentStream.seek(0, IBStream::kIBSeekSet, nullptr);
 
         KitSnapshot kit;
-        REQUIRE(readKitBlob(&componentStream, kit) == kResultOk);
+        REQUIRE(readComponentState(&componentStream, kit) == kResultOk);
 
         // Re-encode and require the bytes match the original component-state
         // chunk exactly. With a single supported on-wire version, every
@@ -865,7 +865,7 @@ KitSnapshot loadKitPresetFile(const std::filesystem::path& file)
     componentStream.write(comp.data(), static_cast<int32>(comp.size()), nullptr);
     componentStream.seek(0, IBStream::kIBSeekSet, nullptr);
     KitSnapshot kit;
-    REQUIRE(readKitBlob(&componentStream, kit) == kResultOk);
+    REQUIRE(readComponentState(&componentStream, kit) == kResultOk);
     return kit;
 }
 

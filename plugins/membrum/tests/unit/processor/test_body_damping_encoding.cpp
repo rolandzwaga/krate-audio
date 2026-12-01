@@ -721,14 +721,14 @@ TEST_CASE("Body damping: a version-5 state and pad preset keep the damping law t
         MemoryStream s;
         s.write(patched.data(), static_cast<int32>(patched.size()), nullptr);
         s.seek(0, IBStream::kIBSeekSet, nullptr);
-        REQUIRE(Membrum::State::readKitBlob(&s, raw) == kResultOk);
+        REQUIRE(Membrum::State::readComponentState(&s, raw) == kResultOk);
     }
     Membrum::State::KitSnapshot migrated;
     {
         MemoryStream s;
         s.write(bytes.data(), static_cast<int32>(bytes.size()), nullptr);
         s.seek(0, IBStream::kIBSeekSet, nullptr);
-        REQUIRE(Membrum::State::readKitBlob(&s, migrated) == kResultOk);
+        REQUIRE(Membrum::State::readComponentState(&s, migrated) == kResultOk);
     }
 
     int derivedPads = 0;

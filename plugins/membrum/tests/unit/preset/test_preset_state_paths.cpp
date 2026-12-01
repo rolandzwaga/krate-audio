@@ -35,7 +35,7 @@ void kitPresetAsState(std::string& chunk)
     in.write(chunk.data(), static_cast<Steinberg::int32>(chunk.size()), &written);
     in.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     Membrum::State::KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(&in, kit) == Steinberg::kResultOk);
+    REQUIRE(Membrum::State::readComponentState(&in, kit) == Steinberg::kResultOk);
     kit.hasSession = false;
     kit.uiMode = 0;
     Steinberg::MemoryStream out;

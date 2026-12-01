@@ -3,7 +3,7 @@
 // ==============================================================================
 // componentChunkFromFile -- the component-state chunk (the kit blob) of a
 // .vstpreset file on disk, in a MemoryStream that Processor::setState,
-// Controller::setComponentState and State::readKitBlob can read.
+// Controller::setComponentState and State::readComponentState can read.
 // ==============================================================================
 
 #include "public.sdk/source/common/memorystream.h"

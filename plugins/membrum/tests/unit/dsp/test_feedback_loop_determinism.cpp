@@ -15,7 +15,7 @@
 //
 // Harness (the audit kit-quality probe's metrics, specs/membrum-audit/probes/):
 // one heap DrumVoice per render, 48 kHz, blocks of 256, 2 s, the pad's PadConfig
-// from the factory .vstpreset through State::readKitBlob, State::applyPadSnapshot
+// from the factory .vstpreset through State::readComponentState, State::applyPadSnapshot
 // and applyPadConfigToVoice, velocity 100/127.
 // ==============================================================================
 
@@ -76,7 +76,7 @@ bool loadKitFile(const std::filesystem::path& path, Membrum::State::KitSnapshot&
     int32 w = 0;
     ms.write(comp.data(), static_cast<int32>(comp.size()), &w);
     ms.seek(0, IBStream::kIBSeekSet, nullptr);
-    return Membrum::State::readKitBlob(&ms, snap) == kResultOk;
+    return Membrum::State::readComponentState(&ms, snap) == kResultOk;
 }
 
 struct FeedbackPad

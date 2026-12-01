@@ -784,8 +784,8 @@ TEST_CASE("808 .vstpreset: decode and print tom params",
                           static_cast<Steinberg::int32>(compBytes.size()), &written);
     componentStream.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     Membrum::State::KitSnapshot kit;
-    if (Membrum::State::readKitBlob(&componentStream, kit) != Steinberg::kResultOk) {
-        std::printf("readKitBlob failed\n"); return;
+    if (Membrum::State::readComponentState(&componentStream, kit) != Steinberg::kResultOk) {
+        std::printf("readComponentState failed\n"); return;
     }
 
     Steinberg::int32 onDiskVersion = 0;

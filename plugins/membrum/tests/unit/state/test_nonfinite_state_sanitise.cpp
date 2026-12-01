@@ -216,7 +216,7 @@ Membrum::State::KitSnapshot kitFromBytes(const std::vector<char>& bytes)
     s.write(const_cast<char*>(bytes.data()), static_cast<int32>(bytes.size()), nullptr);
     s.seek(0, IBStream::kIBSeekSet, nullptr);
     Membrum::State::KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(&s, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(&s, kit) == kResultOk);
     return kit;
 }
 
