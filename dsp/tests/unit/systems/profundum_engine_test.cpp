@@ -2461,7 +2461,8 @@ TEST_CASE("VoiceEngine_DeterminismFingerprint", "[systems][profundum][voice-engi
 // on A_s (C-8) reaching Fold 100 by two paths: held at 100 from the note-on (A = B = Fold 100), and a morph ramp
 // 0 -> 100 over 500 ms issued at 0.5 s (A = Fold 0, B = Fold 100, nothing else differs). The steady level and h1 of
 // the Character tap (mid) over [3 s, 4 s), whole periods, and their differences (ramp - held) in dB, written to
-// evidence/h29-fold-path.txt beside Phase 8's ~0.13 dB. Recorded, not gated: the readings are checked finite by the
+// <f:/tmp or the OS temp dir>/profundum-evidence/h29-fold-path.txt (the committed evidence/h29-fold-path.txt is the
+// Phase 9 record) beside Phase 8's ~0.13 dB. Recorded, not gated: the readings are checked finite by the
 // bit test only.
 TEST_CASE("VoiceEngine_FoldPathRecord", "[systems][profundum][voice-engine][sc-011]") {
     enableFTZDAZ();
@@ -2518,7 +2519,18 @@ TEST_CASE("VoiceEngine_FoldPathRecord", "[systems][profundum][voice-engine][sc-0
         << "H29 DIFF (ramp - held) level_db=" << dLevel << " h1_db=" << dH1
         << " | Phase 8 reference: ~0.13 dB (spec H-29, Phase 8 handoff 9.12)\n";
     std::cout << out.str();
-    peWriteEvidence("h29-fold-path.txt", out.str());
+    // Scratch, not the repo: a gated case that rewrote the tracked evidence file left float last-digit noise in the
+    // working tree on every run (user, 2026-12-01). f:/tmp on the Windows dev box, the OS temp dir elsewhere.
+    {
+        const std::filesystem::path dir =
+            (std::filesystem::exists("f:/tmp") ? std::filesystem::path("f:/tmp")
+                                               : std::filesystem::temp_directory_path()) /
+            "profundum-evidence";
+        std::filesystem::create_directories(dir);
+        std::ofstream file(dir / "h29-fold-path.txt");
+        file << out.str();
+        CHECK(file.good());
+    }
     for (const double x : {h.levelDb, h.h1Db, r.levelDb, r.h1Db, dLevel, dH1})
         CHECK(peFinite(static_cast<float>(x)));
 }
