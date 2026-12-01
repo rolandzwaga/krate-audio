@@ -4,7 +4,8 @@ Draft for review. Nothing here is in a CHANGELOG or `version.json` yet. Every li
 `git log main..fix/state-paths` and cites it. Lines marked **check** need a decision or a fact verified before they
 go into a CHANGELOG.
 
-Vorago's Phase 5 task (T9.6) is not committed yet, so Vorago's section lists only what is on the branch today.
+The last two sections are not release notes: decisions the orchestrator took overnight for you to confirm, and the
+questions still waiting for you (from `F:\projects\state-paths-ledger.md`).
 
 ## All plugins (shared preset code)
 
@@ -111,7 +112,9 @@ Vorago's Phase 5 task (T9.6) is not committed yet, so Vorago's section lists onl
 - Fixed: saving a preset from the browser failed in hosts that don't expose the plugin's processor to its editor,
   leaving an empty file. (ea5b8871, b7726255)
 - Fixed: loading a preset from the browser no longer sends every parameter to the host as an edit. (ea5b8871)
-- **check:** T9.6 (one reader) is still in progress on lane B; add its lines when it lands.
+- No other user-visible change: the editor and the audio now read a saved state with one shared reader. A state
+  that is cut short or holds an invalid value keeps the instance's previous values on both sides, as Vorago's spec
+  requires today (see "Waiting for you" below). The 43 factory presets are unchanged. (b64dfa7e)
 
 ## Profundum
 
@@ -119,3 +122,60 @@ Vorago's Phase 5 task (T9.6) is not committed yet, so Vorago's section lists onl
   leaving an empty file. (5db3c510, b7726255)
 - Changed: loading a preset from the browser goes through the same path as a project load; the host sees one change.
   (5db3c510)
+
+## Decided overnight by the orchestrator, for you to confirm
+
+Each was taken while you slept, under the overnight rule (park questions, keep working). Each can be reversed.
+
+1. **Iterum:**
+   - `plugins/iterum/src/parameters/pattern_freeze_params.h` is deleted. Nothing included or compiled it (orphaned
+     since b8fcd9de), and the one-reader check named its stream reader.
+   - A field an older state lacks loads at its default in both the editor and the audio, instead of each keeping
+     its current value (the Ruinae R-212 precedent). (3ab09551)
+2. **Seraphis, damaged spectral payload:** a payload the stream lacks or that is rejected takes the factory state of
+   the slot the stream selects. Before, it took the factory state of the processor's current slot, so the sound did
+   not match the dropdown. (dc42f1b5)
+3. **Gradus Markov, the reverse direction:** you ruled that host automation and preset loads never fan the Markov
+   preset out to the cells. The orchestrator applied the same rule to the reverse direction: a cell edit flips the
+   preset to Custom only when made in the Markov editor, and host automation of a cell edits nothing. The
+   cell-direction test's red was not run on its own (said in the commit). (ddd33365)
+4. **Disrumpo Sweep Width default:** one constant, 2/7 normalized (exactly 1.5 octaves), for the editor and the audio.
+   Before: the editor used 2/7 and the audio 0.286. (8841f90a)
+5. **Ruinae Velocity > Amp:** a state without the field loads 0. That is the reader's migration rule: velocity never
+   reached the amp before, so old states keep their sound. (92238ef3)
+6. **Membrum pad presets and the lint:**
+   - The pad-preset reader (`readPadPresetBlob`) is exempt from the one-reader check: it reads a pad preset, not the
+     component state. (796f2aac)
+   - A preset-browser load that reaches such an exempt reader need not reach `readComponentState`. (05156171)
+7. **Final checks deferred to the end of Phase 5:** run-cpu-tests, pluginval for all 9 plugins, the Innexus
+   screenshots, the clang-cl fast-math proxy on disrumpo_tests and innexus_tests, and a final tidy `-Base main`.
+   (831c5a43)
+   - Done: the proxy on both suites, and pluginval for 8 plugins (Iterum, Disrumpo, Ruinae, Gradus, Seraphis,
+     Innexus, Membrum, Vorago).
+   - Still open: pluginval for Profundum (waits on its T9.7 ruling above), run-cpu-tests, the final tidy, the
+     screenshots.
+
+## Waiting for you
+
+1. **Profundum and Vorago: a field missing from a short or invalid state.** Keep the previous value, or load the
+   default?
+   - Every other plugin now loads defaults. The Profundum and Vorago specs say keep the previous value (Profundum
+     FR-044 / FR-045, SC-012, SC-013(c); Vorago C-7, FR-040 / FR-045, SC-010.4).
+   - Vorago is committed as keep-previous (b64dfa7e). Switching to defaults later: seed the reader with defaults and
+     rewrite about 1 h of tests.
+   - Profundum's one-reader task (T9.7) is parked as a stash ("T9.7 Profundum one-reader WIP"; its 73 presets are
+     byte-identical). Options:
+     - (a) defaults in both editor and audio, and amend the spec: 1-2 h, recommended by lane B and the orchestrator;
+     - (b) the reader starts from the current values: half a day, riskier;
+     - (c) a hybrid.
+2. **Seraphis, the partials block:** a preset from before Phase 11 has no partials block, so loading it keeps the
+   instance's partial edits on the new sound. That is committed (dc42f1b5). Resetting to no overrides instead costs
+   about 2-3 h: clear the partial positions in HarmonicCloud and the engine, in shared dsp/ code, plus a test.
+3. **Follow-ups to offer:**
+   - `tools/affected-tests.js`: treat a root-CMake line that only touches a tool target (its link or include lines)
+     as not build-wide. Every merge gate in this run had to work around it.
+   - `tools/*_preset_generator.cpp` are in no clang-tidy target.
+   - `tools/hooks/guard-test-scope.js` read a CMake source-list edit as "changes nothing a compiler sees" and blocked
+     a build.
+   - Slow shards to split: Membrum's slowest takes about 240 s (median about 50 s); Vorago's
+     Vorago_PresetSweep_ShortBounded about 203 s.
