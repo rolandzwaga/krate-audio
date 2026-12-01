@@ -325,29 +325,29 @@
       }
     },
     "Seraphis": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "download_url": "https://krateaudio.com/seraphis/",
       "release_notes": "",
-      "tag": "seraphis/v1.1.0",
-      "pub_date": "2026-11-30T17:33:59Z",
+      "tag": "seraphis/v1.1.1",
+      "pub_date": "2026-12-01T23:50:38Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.1.0",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.1.1",
       "description": "Spectral Organism Synthesizer",
-      "notes_markdown": "### Added\n\n- **Editor zoom** — A **Zoom** menu in the header, right after the SERAPHIS title, sets the editor to 100, 125, 150, 175 or 200 %. Seraphis remembers the size on this computer, so every new Seraphis opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling. The header's Gain slider, Voices menu, Limit switch and freeze switches are a little narrower to make room.\n\n### Fixed\n\n- **In Edit mode a partial dragged up or down jumped back when released** — The new ratio reached the sound, but the constellation kept drawing the old one, so with no note held the partial snapped back to where it started. A later Alt drag (amplitude) then sent that old ratio along and undid the edit. The constellation now keeps the partial where you dropped it, and an Alt drag keeps its ratio. A drag also sends its values at a steady rate instead of on every mouse move. A partial still moves only between its two neighbours: partials keep their order.\n- **The Blend A→B and Tilt sliders did not show in the constellation without a note held** — Both changed the sound, but the silent Edit-mode constellation kept drawing the slot as it was. It now follows both sliders, and they too send their values at a steady rate.",
+      "notes_markdown": "### Fixed\n\n- **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.\n- **A preset with edited morph slots could reset all four slots to factory** — Loaded from the browser while audio was running, such a preset could lose its slot edits. It now loads like a project.\n- **A preset with damaged spectral data kept playing the previous sound** — It now plays the factory state of the slot it selects, matching the dropdown.\n- **An old preset kept the previous sound's partial edits** — A preset saved before partial editing existed now loads with no partial edits, as it sounded when it was saved. Likewise, a preset with fewer partial pan edits than the instance had no longer keeps the extra ones.\n- **A state with an invalid version loaded from the browser** — It is now refused there too, as it already was from a project.\n- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows \"Load failed: ...\" in the browser.\n\n### Changed\n\n- **An older preset or project without newer settings now loads those settings at their defaults** — Before, the missing settings kept whatever the instance had, so the same preset could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree.\n- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.0/Seraphis-1.1.0-macOS.pkg",
-          "size": 7387134,
-          "sha256": "7432fd6b18018183c9c12cc33dba7e7b70df34e1fb17b91eb719418ef169ee26",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/9W1WOrSUMeA7gJNrXVJRAmzlNMe4izhqohAgelR1ilArwuqF64PHa5ILEXbG2raZPpNhIy+qBP31UzWik+Lg0=\ntrusted comment: krate:1:Seraphis:1.1.0:darwin-universal:Seraphis-1.1.0-macOS.pkg\n+KqU+ytEFpEpsoGtiuooywT2oQmdpgFt0alCaxUIy8wHTNM8PjF1jxwKffUqH8gyQh+TC4ZFhpruarvqhFINAg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.1/Seraphis-1.1.1-macOS.pkg",
+          "size": 7431688,
+          "sha256": "ad31a02f4d2bdd055ad558483ba079ec561a1dd4760a640f401c083d0aa271a1",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw1rWvuUoeAQf1999/gOLUEGlsLDBmXOTRdezJslohUSb5I2YUteMxGGLsDIH7aZHlAlfgBCW6j/gUL98ecStwc=\ntrusted comment: krate:1:Seraphis:1.1.1:darwin-universal:Seraphis-1.1.1-macOS.pkg\ns+JwEXnlulDAauKla361moUwkzNUGn8NQol2zq8YFQAScG9+6xaTSqAeQA7PpmAIz+6iHZPsqY0YrGtC6UuaBQ==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.0/Seraphis-1.1.0-Linux-x64.tar.gz",
-          "size": 1766186,
-          "sha256": "cc02fd66ce4c1acc5db3f9954c314cc6ab80a00f7538cf30e618a8147b9cca1d",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnwIyFQus6K6dIxa0s6dqBbxJ8XS3eZC+hF1YxGlPAl1xae8VjRU3maaMNnWPIeMBNrcAgtrq7ecllvW8MnKi2QA=\ntrusted comment: krate:1:Seraphis:1.1.0:linux-x86_64:Seraphis-1.1.0-Linux-x64.tar.gz\n1dXek/tqBlKaJwx/SW2z8pkutx+zRzMRUiFVQKANH/mPUqFeYhyXpCK4vrIh7cuiQvJPUXNhw1iNV+ABKZYaAw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.1/Seraphis-1.1.1-Linux-x64.tar.gz",
+          "size": 1771616,
+          "sha256": "19661bd0e05d7739a3ea326d674a532e831c4c566d0de32db8464a7ecf9f2283",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn2uF67OvFGQ0fH9tO7VhFiFqBE/k/2+GE/C4Djpw76GirCbTGmJhGUalot9FEIcKehONIcmq/pBVaq7U+OmVLQs=\ntrusted comment: krate:1:Seraphis:1.1.1:linux-x86_64:Seraphis-1.1.1-Linux-x64.tar.gz\nM+4j1LHnbwLCnc1+Yvlj4WkDJn2uuOgsdYbVyTf4zBq4QR1gArrlXc5YsZcIzqgnzT3TgVHpeSG8Mh9GYNx7DA==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -356,10 +356,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.0/Seraphis-1.1.0-Windows-x64.exe",
-          "size": 3796565,
-          "sha256": "ebebc85e56e97a41706bb55a4b44fde0b6f85f0e9f21c1db1a880a419e72a94d",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnwHGX5f3khyrxW6A2MYfrq3YL89Ai5CRIDtg6QWngroCKYJh3bVmWGI83BDIYxUW1CLhn4+0RdljBfPurQ9bPA8=\ntrusted comment: krate:1:Seraphis:1.1.0:windows-x86_64:Seraphis-1.1.0-Windows-x64.exe\nFwvF0C4pgBwQTRdf8LP2TH7egU7xVSfOk6oQvYbyqaOodBwC19bg+iKwJoadgeB+hVgxVjmg8gBgQZKU6kRWDQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.1/Seraphis-1.1.1-Windows-x64.exe",
+          "size": 3803205,
+          "sha256": "f873a1f604626de2dd38455ec5f7ed79b2b6de1d818da34049f6c2230fa328a9",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxD3mWI0nUv8GBLz4wBFlDGnWwM/eN0LsNDqwZOva5H6JIr5oqC/iHCwRvQIC8kOeUJLW+ZvIkZ6b+xGcHWCgwA=\ntrusted comment: krate:1:Seraphis:1.1.1:windows-x86_64:Seraphis-1.1.1-Windows-x64.exe\nLAzWGtArp2fVJXgub0EJOjUN9IsCTg3ZlX+tvqGgeTEDQ3n8DrFjrRRq9BESoBytSjmEwccO4/Seh4KIdzTuDQ==\n",
           "format": "inno-exe"
         }
       },
