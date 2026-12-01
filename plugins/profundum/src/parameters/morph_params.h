@@ -185,6 +185,36 @@ struct MorphControlParams {
     std::atomic<int> editTarget{kDefaultEditTarget};
 };
 
+// ==============================================================================
+// MorphControlState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in MorphControlParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct MorphControlState {
+    float position{kDefaultMorphPosition};
+    float rampMs{kDefaultMorphRampMs};
+    int anchorMorphMode{kDefaultAnchorMorphModeIndex};
+    int editTarget{kDefaultEditTarget};
+};
+
+/// The saved fields of @p params.
+inline MorphControlState toMorphControlState(const MorphControlParams& params) {
+    MorphControlState s;
+    s.position = params.position.load(std::memory_order_relaxed);
+    s.rampMs = params.rampMs.load(std::memory_order_relaxed);
+    s.anchorMorphMode = params.anchorMorphMode.load(std::memory_order_relaxed);
+    s.editTarget = params.editTarget.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyMorphControlState(const MorphControlState& s, MorphControlParams& params) {
+    params.position.store(s.position, std::memory_order_relaxed);
+    params.rampMs.store(s.rampMs, std::memory_order_relaxed);
+    params.anchorMorphMode.store(s.anchorMorphMode, std::memory_order_relaxed);
+    params.editTarget.store(s.editTarget, std::memory_order_relaxed);
+}
+
 /// Plan 4.2 / Risk R10: the engine's own position rule (BassMorphEngine::setPosition, bass_morph_engine.h:139-146),
 /// applied before storing, so the stored position is bit-identical to the engine's targetPosition().
 /// Non-finite -> previous; p < kDenormalThreshold (1e-15f: -0, negatives, denormals, tiny normals) -> +0;
@@ -289,33 +319,32 @@ inline Steinberg::tresult formatMorphControlParam(Steinberg::Vst::ParamID id, St
 }
 
 /// Spec bytes 68-83: position f32, ramp ms f32, Anchor Morph Mode i32, Edit Target i32 (16 bytes).
-inline void saveMorphControlParams(const MorphControlParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.position.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.rampMs.load(std::memory_order_relaxed));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.anchorMorphMode.load(std::memory_order_relaxed)));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.editTarget.load(std::memory_order_relaxed)));
+inline void writeMorphControlState(const MorphControlState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.position);
+    streamer.writeFloat(state.rampMs);
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.anchorMorphMode));
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.editTarget));
 }
 
-/// EOF-safe; false at the first failed read, every later field keeps its prior value (FR-044).
+/// EOF-safe; false at the first failed read, every later field keeps the value @p state holds (readComponentState
+/// starts it at the default, FR-044).
 /// Sanitising (FR-045 rules, global_params.h:177-212 precedent): the position goes through sanitizeMorphPosition
 /// (non-finite keeps); a non-finite ramp keeps, a finite one clamps to [5, 2000]; a mode outside [0, 2] or an Edit
 /// Target outside [0, 1] is not stored.
-inline bool loadMorphControlParams(MorphControlParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readMorphControlState(MorphControlState& state, Steinberg::IBStreamer& streamer) {
     float position = 0.0f;
     if (!streamer.readFloat(position)) {
         return false;
     }
-    params.position.store(sanitizeMorphPosition(position, params.position.load(std::memory_order_relaxed)),
-                          std::memory_order_relaxed);
+    state.position = sanitizeMorphPosition(position, state.position);
 
     float rampMs = 0.0f;
     if (!streamer.readFloat(rampMs)) {
         return false;
     }
     if (Krate::DSP::detail::isFinite(rampMs)) {
-        params.rampMs.store(std::clamp(rampMs, Krate::DSP::BassMorphEngine::kMinPositionRampMs,
-                                       Krate::DSP::BassMorphEngine::kMaxPositionRampMs),
-                            std::memory_order_relaxed);
+        state.rampMs = std::clamp(rampMs, Krate::DSP::BassMorphEngine::kMinPositionRampMs,
+                                       Krate::DSP::BassMorphEngine::kMaxPositionRampMs);
     }
 
     Steinberg::int32 mode = 0;
@@ -323,7 +352,7 @@ inline bool loadMorphControlParams(MorphControlParams& params, Steinberg::IBStre
         return false;
     }
     if (mode >= 0 && mode < kNumAnchorMorphModes) {
-        params.anchorMorphMode.store(static_cast<int>(mode), std::memory_order_relaxed);
+        state.anchorMorphMode = static_cast<int>(mode);
     }
 
     Steinberg::int32 target = 0;
@@ -331,58 +360,21 @@ inline bool loadMorphControlParams(MorphControlParams& params, Steinberg::IBStre
         return false;
     }
     if (target >= 0 && target < kNumEditTargets) {
-        params.editTarget.store(static_cast<int>(target), std::memory_order_relaxed);
+        state.editTarget = static_cast<int>(target);
     }
     return true;
 }
 
-/// FR-045: the loadMorphControlParams rules applied before normalising, then setParam(id, normalized). EOF-safe;
-/// returns at the first failed read. A non-finite float or an out-of-range enum makes NO call, so the parameter keeps
-/// its value. The caller wraps the 1001 call in its inStateLoad_ guard (plan 4.6).
+/// FR-045: every field of @p state, read and screened by readMorphControlState, as setParam(id, normalized). The
+/// caller wraps the 1001 call in its inStateLoad_ guard (plan 4.6).
 template <typename SetParamFunc>
-inline void loadMorphControlParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
-    float position = 0.0f;
-    if (!streamer.readFloat(position)) {
-        return;
-    }
-    if (Krate::DSP::detail::isFinite(position)) {
-        // previous is unused for a finite value; the non-finite case makes no call (keeps the displayed value).
-        setParam(kMorphPositionId, static_cast<double>(sanitizeMorphPosition(position, 0.0f)));
-    }
-
-    float rampMs = 0.0f;
-    if (!streamer.readFloat(rampMs)) {
-        return;
-    }
-    if (Krate::DSP::detail::isFinite(rampMs)) {
-        const float clamped = std::clamp(rampMs, Krate::DSP::BassMorphEngine::kMinPositionRampMs,
-                                         Krate::DSP::BassMorphEngine::kMaxPositionRampMs);
-        setParam(kMorphRampTimeId, normalizedFromPlain(kMorphRampLaw, static_cast<double>(clamped)));
-    }
-
-    Steinberg::int32 mode = 0;
-    if (!streamer.readInt32(mode)) {
-        return;
-    }
-    if (mode >= 0 && mode < kNumAnchorMorphModes) {
-        setParam(kMorphAnchorModeId, static_cast<double>(mode) / static_cast<double>(kNumAnchorMorphModes - 1));
-    }
-
-    Steinberg::int32 target = 0;
-    if (!streamer.readInt32(target)) {
-        return;
-    }
-    if (target >= 0 && target < kNumEditTargets) {
-        setParam(kMorphEditTargetId, static_cast<double>(target) / static_cast<double>(kNumEditTargets - 1));
-    }
-}
-
-/// FR-044 v1 load: position 0, ramp 40, Blend, Edit Target A.
-inline void resetMorphControlParams(MorphControlParams& params) noexcept {
-    params.position.store(kDefaultMorphPosition, std::memory_order_relaxed);
-    params.rampMs.store(kDefaultMorphRampMs, std::memory_order_relaxed);
-    params.anchorMorphMode.store(kDefaultAnchorMorphModeIndex, std::memory_order_relaxed);
-    params.editTarget.store(kDefaultEditTarget, std::memory_order_relaxed);
+inline void morphControlStateToController(const MorphControlState& state, SetParamFunc setParam) {
+    // readMorphControlState has already screened and clamped every field.
+    setParam(kMorphPositionId, static_cast<double>(state.position));
+    setParam(kMorphRampTimeId, normalizedFromPlain(kMorphRampLaw, static_cast<double>(state.rampMs)));
+    setParam(kMorphAnchorModeId,
+             static_cast<double>(state.anchorMorphMode) / static_cast<double>(kNumAnchorMorphModes - 1));
+    setParam(kMorphEditTargetId, static_cast<double>(state.editTarget) / static_cast<double>(kNumEditTargets - 1));
 }
 
 }  // namespace Profundum

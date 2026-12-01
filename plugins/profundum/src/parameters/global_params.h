@@ -58,6 +58,36 @@ struct GlobalParams {
     std::atomic<float> outputCeilingDb{kDefaultCeilingDb};  ///< [-12, 0] dBTP
 };
 
+// ==============================================================================
+// GlobalState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in GlobalParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct GlobalState {
+    float outputGain{kDefaultOutputGain};
+    int voiceMode{kDefaultVoiceModeIndex};
+    int polyphony{kDefaultPolyphony};
+    float outputCeilingDb{kDefaultCeilingDb};
+};
+
+/// The saved fields of @p params.
+inline GlobalState toGlobalState(const GlobalParams& params) {
+    GlobalState s;
+    s.outputGain = params.outputGain.load(std::memory_order_relaxed);
+    s.voiceMode = params.voiceMode.load(std::memory_order_relaxed);
+    s.polyphony = params.polyphony.load(std::memory_order_relaxed);
+    s.outputCeilingDb = params.outputCeilingDb.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyGlobalState(const GlobalState& s, GlobalParams& params) {
+    params.outputGain.store(s.outputGain, std::memory_order_relaxed);
+    params.voiceMode.store(s.voiceMode, std::memory_order_relaxed);
+    params.polyphony.store(s.polyphony, std::memory_order_relaxed);
+    params.outputCeilingDb.store(s.outputCeilingDb, std::memory_order_relaxed);
+}
+
 // ---- the ONE place each mapping is written (processor, controller and tests all call these) ----
 
 /// Plan 3.1. v already finite and in [0, 1]. Exactly 0 (-inf dB) at v <= 0 and
@@ -187,24 +217,24 @@ inline Steinberg::tresult formatGlobalParam(Steinberg::Vst::ParamID id,
 
 /// Plan 2.3 / 3.4: float outputGain, int32 voiceMode, int32 polyphony, float
 /// outputCeilingDb (16 bytes, little-endian through the caller's IBStreamer).
-inline void saveGlobalParams(const GlobalParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.outputGain.load(std::memory_order_relaxed));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.voiceMode.load(std::memory_order_relaxed)));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.polyphony.load(std::memory_order_relaxed)));
-    streamer.writeFloat(params.outputCeilingDb.load(std::memory_order_relaxed));
+inline void writeGlobalState(const GlobalState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.outputGain);
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.voiceMode));
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.polyphony));
+    streamer.writeFloat(state.outputCeilingDb);
 }
 
 /// EOF-safe; false at the first failed read, leaving every later field unchanged.
-/// FR-045 sanitising (plan 2.3): a non-finite float keeps its atomic (fast-math
+/// FR-045 sanitising (plan 2.3): a non-finite float is not stored (fast-math
 /// immune, db_utils.h:118); gain clamps to [0, 1]; voiceMode is stored only if it
 /// is 0 or 1; polyphony clamps to [1, 8]; the ceiling clamps to [-12, 0].
-inline bool loadGlobalParams(GlobalParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readGlobalState(GlobalState& state, Steinberg::IBStreamer& streamer) {
     float gain = 0.0f;
     if (!streamer.readFloat(gain)) {
         return false;
     }
     if (Krate::DSP::detail::isFinite(gain)) {
-        params.outputGain.store(std::clamp(gain, 0.0f, 1.0f), std::memory_order_relaxed);
+        state.outputGain = std::clamp(gain, 0.0f, 1.0f);
     }
 
     Steinberg::int32 mode = 0;
@@ -212,65 +242,35 @@ inline bool loadGlobalParams(GlobalParams& params, Steinberg::IBStreamer& stream
         return false;
     }
     if (mode == 0 || mode == 1) {
-        params.voiceMode.store(static_cast<int>(mode), std::memory_order_relaxed);
+        state.voiceMode = static_cast<int>(mode);
     }
 
     Steinberg::int32 poly = 0;
     if (!streamer.readInt32(poly)) {
         return false;
     }
-    params.polyphony.store(clampPolyphony(poly), std::memory_order_relaxed);
+    state.polyphony = clampPolyphony(poly);
 
     float ceilingDb = 0.0f;
     if (!streamer.readFloat(ceilingDb)) {
         return false;
     }
     if (Krate::DSP::detail::isFinite(ceilingDb)) {
-        params.outputCeilingDb.store(
-            std::clamp(ceilingDb, Engine::kMinCeilingDb, Engine::kMaxCeilingDb),
-            std::memory_order_relaxed);
+        state.outputCeilingDb = std::clamp(ceilingDb, Engine::kMinCeilingDb, Engine::kMaxCeilingDb);
     }
     return true;
 }
 
-/// FR-045 / FR-046 (plan 2.3): the loadGlobalParams rules applied BEFORE the
-/// field is normalised, then setParam(id, normalized). EOF-safe; returns at the
-/// first failed read. A non-finite float or an invalid voiceMode makes NO call, so
-/// the parameter keeps its value (Parameter::setNormalized would pass a NaN).
+/// FR-045 / FR-046 (plan 2.3): every field of @p state, read and screened by
+/// readGlobalState, as setParam(id, normalized), so no NaN ever reaches
+/// Parameter::setNormalized.
 template <typename SetParamFunc>
-inline void loadGlobalParamsToController(Steinberg::IBStreamer& streamer,
-                                         SetParamFunc setParam) {
-    float gain = 0.0f;
-    if (!streamer.readFloat(gain)) {
-        return;
-    }
-    if (Krate::DSP::detail::isFinite(gain)) {
-        setParam(kOutputGainId, outputGainToNormalized(std::clamp(gain, 0.0f, 1.0f)));
-    }
-
-    Steinberg::int32 mode = 0;
-    if (!streamer.readInt32(mode)) {
-        return;
-    }
-    if (mode == 0 || mode == 1) {
-        setParam(kVoiceModeId, static_cast<double>(mode));
-    }
-
-    Steinberg::int32 poly = 0;
-    if (!streamer.readInt32(poly)) {
-        return;
-    }
-    setParam(kPolyphonyId, static_cast<double>(clampPolyphony(poly) - 1) / 7.0);
-
-    float ceilingDb = 0.0f;
-    if (!streamer.readFloat(ceilingDb)) {
-        return;
-    }
-    if (Krate::DSP::detail::isFinite(ceilingDb)) {
-        setParam(kOutputCeilingId,
-                 ceilingToNormalized(
-                     std::clamp(ceilingDb, Engine::kMinCeilingDb, Engine::kMaxCeilingDb)));
-    }
+inline void globalStateToController(const GlobalState& state, SetParamFunc setParam) {
+    // readGlobalState has already screened and clamped every field.
+    setParam(kOutputGainId, outputGainToNormalized(state.outputGain));
+    setParam(kVoiceModeId, static_cast<double>(state.voiceMode));
+    setParam(kPolyphonyId, static_cast<double>(state.polyphony - 1) / 7.0);
+    setParam(kOutputCeilingId, ceilingToNormalized(state.outputCeilingDb));
 }
 
 }  // namespace Profundum

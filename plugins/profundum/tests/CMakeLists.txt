@@ -35,6 +35,7 @@ add_executable(profundum_tests
     integration/main_page_render_set_test.cpp   # [.listen] FR-006 render set (T010; P-1 ruling, spec FR-001)
     unit/spectrum_producer_test.cpp
     unit/state_v3_test.cpp
+    unit/component_state_paths_test.cpp   # state-path Phase 5 T9.7: one state through both load paths
     unit/controller/editor_layout_test.cpp
     unit/controller/morph_component_test.cpp
     unit/controller/macro_ui_test.cpp

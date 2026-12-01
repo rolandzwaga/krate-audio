@@ -12,7 +12,8 @@
 //   OlderStreamsLoad             SC-027 (b): a genuine v2 stream (v2StreamOf) and a v1 stream load; names A / B
 //   V3PrefixEqualsV2Body         SC-027 (c): bytes [4, 510) of the v3 save equal the v2 reference; fixed offsets
 //   DescriptorNotStored          SC-027 (e): a descriptor-relevant field moves only settings bytes
-//   ShortNameBlockKeepsPriorName a v3 stream cut at 530 keeps the prior names, the rest loads
+//   ShortNameBlockLoadsDefaultName a v3 stream cut at 530 loads the default names A / B, the rest loads
+//                                (user ruling 2026-12-01, state-path T9.7; it kept the prior names before)
 //   NotifyIsSanitised            R-13: the processor sanitises a notified name; an endpoint index of 2 is ignored
 // T028 (built tree, HeadlessEditor on a ConnectedPair):
 //   TextEditCommit               SC-027 (a) UI arm: a commit in the 9211 CTextEdit sends one kMsgEndpointName
@@ -21,7 +22,8 @@
 //
 // Profundum_StateV3MorphMod (Phase 14 T011; SC-013 processor arms; T012 adds the controller arm, ControllerArm): the 36-byte
 //   Morph Modulation block at [574, 610): round trip, v1 / v2 defaults, the 36 cuts, hostile values, no version
-//   bump, and the runtime blob's target = the base position while the modulation runs.
+//   bump, and the runtime blob's target = the base position while the modulation runs. A field a cut or a hostile
+//   value leaves unread loads its default (user ruling 2026-12-01, state-path T9.7; it kept the prior before).
 // ==============================================================================
 
 #include "profundum_test_fixture.h"
@@ -163,7 +165,7 @@ Steinberg::tresult loadControllerBytes(::Profundum::Controller& ctl, std::span<c
     return Krate::DSP::detail::morph_state_io::leafBitsEqual(x, y);
 }
 
-/// The v2 expectations of a v2 stream built from @p f, @p a, @p b, on a processor that loaded it (FR-044 keep):
+/// The v2 expectations of a v2 stream built from @p f, @p a, @p b, on a processor that loaded it (FR-044):
 /// globals, macros and both slots as stored, and bytes [4, 510) of its save equal to @p ref (the note, morph-control
 /// and seed fields at their pre-phase offsets, and the pending runtime blob, plan 4.5.2 precedence 1).
 void requireV2Restored(::Profundum::Processor& proc, const StateBytes& ref, const V2Fields& f, const MorphState& a,
@@ -652,7 +654,7 @@ TEST_CASE("Profundum_EndpointNames", "[profundum][ui][morph][state]") {
         CHECK(outside == 0u);
     }
 
-    SECTION("ShortNameBlockKeepsPriorName") {  // the Phase 11 truncation rule, extended to the name blocks
+    SECTION("ShortNameBlockLoadsDefaultName") {  // FR-044 defaults (user ruling 2026-12-01), extended to the names
         const MorphState a = randomValidMorphState(0x61Au);
         const MorphState b = randomValidMorphState(0x61Bu);
         ProcessorFixture src;
@@ -667,25 +669,27 @@ TEST_CASE("Profundum_EndpointNames", "[profundum][ui][morph][state]") {
         ProcessorFixture dst;
         notifyName(*dst.proc, Endpoint::A, "PRIOR A");
         notifyName(*dst.proc, Endpoint::B, "PRIOR B");
+        REQUIRE(dst.proc->endpointNameForTest(Endpoint::A).view() == "PRIOR A");  // teeth: a kept prior would show
         REQUIRE(loadStateBytes(*dst.proc, cut) == Steinberg::kResultOk);
-        CHECK(dst.proc->endpointNameForTest(Endpoint::A).view() == "PRIOR A");
-        CHECK(dst.proc->endpointNameForTest(Endpoint::B).view() == "PRIOR B");
+        CHECK(dst.proc->endpointNameForTest(Endpoint::A).view() == "A");
+        CHECK(dst.proc->endpointNameForTest(Endpoint::B).view() == "B");
         // The rest loads: both slots, and the whole v2 body (blob pending) equals the source's.
         CHECK(slotsOf(*dst.proc, Endpoint::A) == ::Profundum::leafBitsOf(a));
         CHECK(slotsOf(*dst.proc, Endpoint::B) == ::Profundum::leafBitsOf(b));
         const StateBytes after = writeV2Stream(*dst.proc);
         REQUIRE(after.size() == ::Profundum::kStateV3Bytes);
         CHECK(std::memcmp(after.data() + 4, full.data() + 4, ::Profundum::kStateNamesOffset - 4u) == 0);
-        CHECK(nameBlockIs(after, kNameBlockA, "PRIOR A"));
-        CHECK(nameBlockIs(after, kNameBlockB, "PRIOR B"));
+        CHECK(nameBlockIs(after, kNameBlockA, "A"));
+        CHECK(nameBlockIs(after, kNameBlockB, "B"));
 
         // The controller follows the same rule.
         ControllerFixture cf;
         cf.controller->setEndpointName(Endpoint::A, "PRIOR A");
         cf.controller->setEndpointName(Endpoint::B, "PRIOR B");
+        REQUIRE(cf.controller->endpointNameForTest(Endpoint::A).view() == "PRIOR A");  // teeth
         REQUIRE(loadControllerBytes(*cf.controller, cut) == Steinberg::kResultOk);
-        CHECK(cf.controller->endpointNameForTest(Endpoint::A).view() == "PRIOR A");
-        CHECK(cf.controller->endpointNameForTest(Endpoint::B).view() == "PRIOR B");
+        CHECK(cf.controller->endpointNameForTest(Endpoint::A).view() == "A");
+        CHECK(cf.controller->endpointNameForTest(Endpoint::B).view() == "B");
         CHECK(sameMorph(cf.controller->mirrorForTest(Endpoint::A), a));
         CHECK(sameMorph(cf.controller->mirrorForTest(Endpoint::B), b));
         // A full v3 stream replaces both.
@@ -945,9 +949,10 @@ void setMmNonDefaults(ProcessorFixture& fx) {
 
 // ---- T012 controller arm (FR-024) ----
 
-/// A Controller that counts its setParamNormalized calls on 1003 - 1011. setComponentState sets every stored value
-/// through the virtual setParamNormalized (its `set` lambda and setToRegisteredDefault), so a value the processor
-/// would not store shows up here as a missing call, even when it would not change the value.
+/// A Controller that counts its setParamNormalized calls on 1003 - 1011. setComponentState sets every field of the
+/// loaded state through the virtual setParamNormalized (its componentStateToController callback), the stream's value
+/// or the default, so a load that skipped a field shows up here as a missing call, even when it would not change the
+/// value.
 class MmCountingController final : public ::Profundum::Controller {
 public:
     Steinberg::tresult PLUGIN_API setParamNormalized(Steinberg::Vst::ParamID tag,
@@ -1081,7 +1086,9 @@ TEST_CASE("Profundum_StateV3MorphMod", "[profundum][morphmod][state]") {
         }
     }
 
-    SECTION("TruncatedKeepsPrior") {  // SC-013 (c), processor arm: the 36 cuts 574 ... 609
+    SECTION("TruncatedLoadsDefaults") {  // SC-013 (c), processor arm: the 36 cuts 590 ... 625
+        // FR-044 defaults (user ruling 2026-12-01, state-path T9.7): every field from the cut on loads its default
+        // over the prior Q (it kept Q before).
         std::size_t cuts = 0;
         for (std::size_t len = ::Profundum::kStateMorphModOffset; len < ::Profundum::kStateV3Bytes; ++len) {
             CAPTURE(len);
@@ -1092,7 +1099,7 @@ TEST_CASE("Profundum_StateV3MorphMod", "[profundum][morphmod][state]") {
             for (std::size_t i = 0; i < kMmFieldCount; ++i) {
                 CAPTURE(i);
                 const bool complete = mmAt(i) + 4u <= len;
-                CHECK(got[i] == (complete ? sw[i] : q[i]));
+                CHECK(got[i] == (complete ? sw[i] : defaults[i]));
             }
             ++cuts;
         }
@@ -1114,18 +1121,19 @@ TEST_CASE("Profundum_StateV3MorphMod", "[profundum][morphmod][state]") {
             }
         };
 
-        // NaN, +inf, -inf in each float field: not stored (the prior Q word stays).
+        // NaN, +inf, -inf in each float field: not stored, the field loads its default (FR-044, user ruling
+        // 2026-12-01; the prior Q word stayed before).
         constexpr std::array<std::uint32_t, 3> kNonFinite{0x7FC00000u, 0x7F800000u, 0xFF800000u};
         for (const std::size_t field : kMmFloatFields) {
             for (const std::uint32_t pattern : kNonFinite) {
                 CAPTURE(field, pattern);
                 StateBytes h = s;
                 patchU32(h, mmAt(field), pattern);
-                expectOnly(loadOverQ(h), field, q[field]);
+                expectOnly(loadOverQ(h), field, defaults[field]);
             }
         }
 
-        // Out-of-range list indices: not stored.
+        // Out-of-range list indices: not stored, the default.
         struct BadInt {
             std::size_t field;
             std::int32_t value;
@@ -1136,7 +1144,7 @@ TEST_CASE("Profundum_StateV3MorphMod", "[profundum][morphmod][state]") {
             CAPTURE(b.field, b.value);
             StateBytes h = s;
             patchI32(h, mmAt(b.field), b.value);
-            expectOnly(loadOverQ(h), b.field, q[b.field]);
+            expectOnly(loadOverQ(h), b.field, defaults[b.field]);
         }
 
         // Finite out-of-range floats clamp to the range edge.
@@ -1219,11 +1227,6 @@ TEST_CASE("Profundum_StateV3MorphMod", "[profundum][morphmod][state]") {
             }
         };
         constexpr std::array<bool, kMmFieldCount> kAll{true, true, true, true, true, true, true, true, true};
-        const auto allBut = [&](std::size_t field) {
-            std::array<bool, kMmFieldCount> a = kAll;
-            a[field] = false;
-            return a;
-        };
 
         // (a) the full stream: every field set once, the values follow S.
         const MmWords full = loadBoth(s);
@@ -1248,22 +1251,23 @@ TEST_CASE("Profundum_StateV3MorphMod", "[profundum][morphmod][state]") {
             }
         }
 
-        // (c) the 36 cuts: the complete fields are set once, every field from the cut on gets no call.
+        // (c) the 36 cuts: every field is set once, the complete ones to S, every field from the cut on to its default
+        //     (FR-044, user ruling 2026-12-01; it got no call and kept Q before).
         std::size_t cuts = 0;
         for (std::size_t len = ::Profundum::kStateMorphModOffset; len < ::Profundum::kStateV3Bytes; ++len) {
             CAPTURE(len);
             const StateBytes cut(s.begin(), s.begin() + static_cast<std::ptrdiff_t>(len));
-            static_cast<void>(loadBoth(cut));
-            std::array<bool, kMmFieldCount> complete{};
+            const MmWords got = loadBoth(cut);
             for (std::size_t i = 0; i < kMmFieldCount; ++i) {
-                complete[i] = mmAt(i) + 4u <= len;
+                CAPTURE(i);
+                CHECK(got[i] == (mmAt(i) + 4u <= len ? sw[i] : defaults[i]));
             }
-            expectSets(complete);
+            expectSets(kAll);
             ++cuts;
         }
         CHECK(cuts == 36u);
 
-        // (d) hostile values: a value the processor does not store makes no call; a clamped one is set once.
+        // (d) hostile values: a value the processor does not store loads the default; every field is set once.
         constexpr std::array<std::uint32_t, 3> kNonFinite{0x7FC00000u, 0x7F800000u, 0xFF800000u};
         for (const std::size_t field : kMmFloatFields) {
             for (const std::uint32_t pattern : kNonFinite) {
@@ -1271,8 +1275,8 @@ TEST_CASE("Profundum_StateV3MorphMod", "[profundum][morphmod][state]") {
                 StateBytes h = s;
                 patchU32(h, mmAt(field), pattern);
                 const MmWords got = loadBoth(h);
-                CHECK(got[field] == q[field]);
-                expectSets(allBut(field));
+                CHECK(got[field] == defaults[field]);
+                expectSets(kAll);
             }
         }
         struct BadInt {
@@ -1286,8 +1290,8 @@ TEST_CASE("Profundum_StateV3MorphMod", "[profundum][morphmod][state]") {
             StateBytes h = s;
             patchI32(h, mmAt(b.field), b.value);
             const MmWords got = loadBoth(h);
-            CHECK(got[b.field] == q[b.field]);
-            expectSets(allBut(b.field));
+            CHECK(got[b.field] == defaults[b.field]);
+            expectSets(kAll);
         }
         struct Clamp {
             std::size_t field;

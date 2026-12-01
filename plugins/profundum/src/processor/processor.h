@@ -201,7 +201,6 @@ private:
     void publishRestore(const RuntimeBlob& blob) noexcept;                  // FR-042 writer (setState only)
     void applyPendingRestore() noexcept;                                    // FR-042 reader (audio, one try)
     [[nodiscard]] bool readPendingRestore(RuntimeBlob& out) const noexcept;  // FR-041 precedence 1 (getState)
-    void resetNamesToDefaults();                                            // FR-047: v1 / v2 load (setState only)
     void publishSpectrumFrame() noexcept;                                   // Phase 12 FR-071 (audio thread)
 
     std::unique_ptr<Krate::DSP::ProfundumEngine> engine_;  // FR-022: heap only
