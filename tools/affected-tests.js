@@ -324,22 +324,32 @@ const STATE_ENTRY = /^(?:getState|setState|readComponentState|writeComponentStat
 //    `analyzer.process(...)` once made Innexus' Processor::process look like a state helper).
 const AUDIO_ENTRY = /^(?:process|processParameterChanges|processEvents|setupProcessing|setActive|setProcessing|setBusArrangements)$/;
 // 4. Everything else (dsp/, other tools, CMake, data files) seeds it as before.
-const CONTROL = /^(?:if|for|while|switch|catch|return|sizeof|alignof|decltype|static_assert|new|delete|throw)$/;
+const CONTROL = /^(?:if|for|while|switch|catch|return|sizeof|alignof|decltype|static_assert|new|delete|throw|constexpr)$/;
 
-// Per line of a C++ text: { fn, type, code } - the innermost enclosing function and type (null outside any) and the
-// line's code with comments and string contents removed. ok is false when the braces do not balance (an #if with a
-// brace in both branches, a macro that opens a scope): such a file is not attributed at all.
+// Per line of a C++ text: { fn, cls, type, code } - the innermost enclosing function, that function's class (its
+// `Type::` qualifier, else the type it is defined in; null for a free function), the innermost enclosing type (null
+// outside any) and the line's code with comments and string contents removed. ok is false when the braces do not
+// balance (an #if with a brace in both branches, a macro that opens a scope): such a file is not attributed at all.
 function cxxScopes(text) {
-    const scopeOf = (head) => {
+    const inner = (stack, kind) => { for (let k = stack.length - 1; k >= 0; --k) if (stack[k].kind === kind) return stack[k]; return null; };
+    const scopeOf = (head, stack) => {
         const h = head.replace(/\s+/g, ' ').trim();
         let m = h.match(/(?:^|\s)(?:struct|class|union|enum(?: class| struct)?) (?:alignas\([^)]*\) )?([A-Za-z_]\w*)[^()]*$/);
         if (m) return { kind: 'type', name: m[1] };
+        m = h.match(/(?:^|\s)namespace(?:\s+(?:[A-Za-z_]\w*::)*([A-Za-z_]\w*))?\s*$/);
+        if (m) return { kind: 'ns', name: m[1] || null };
         const sig = h.replace(/\)\s*(?:(?:const|noexcept|override|final|SMTG_OVERRIDE|&&?)\s*)*:(?!:).*$/, ')');  // ctor initializers
         m = sig.match(/(~?[A-Za-z_]\w*)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*(?:(?:const|noexcept(?:\([^)]*\))?|override|final|SMTG_OVERRIDE|&&?|->\s*[\w:<>,\s*&]+)\s*)*$/);
-        if (m && !CONTROL.test(m[1]) && !/(?:[=.\]]|->)\s*$/.test(sig.slice(0, m.index))) return { kind: 'fn', name: m[1].replace(/^~/, '') };
+        const before = m ? sig.slice(0, m.index) : '';
+        if (m && !CONTROL.test(m[1]) && !/(?:[=.\]]|->)\s*$/.test(before)) {
+            // The owner: an explicit Type:: qualifier, else the innermost enclosing type or named namespace.
+            const owner = before.match(/([A-Za-z_]\w*)\s*(?:<[^<>]*>)?\s*::\s*$/);
+            let scope = null;
+            for (let k = stack.length - 1; k >= 0 && !scope; --k) if (stack[k].kind === 'type' || (stack[k].kind === 'ns' && stack[k].name)) scope = stack[k];
+            return { kind: 'fn', name: m[1].replace(/^~/, ''), cls: owner ? owner[1] : (scope ? scope.name : null) };
+        }
         return { kind: 'block' };  // namespace, control statement, lambda, initializer list
     };
-    const inner = (stack, kind) => { for (let k = stack.length - 1; k >= 0; --k) if (stack[k].kind === kind) return stack[k].name; return null; };
     const lines = [];
     const stack = [];
     let head = '';
@@ -347,7 +357,9 @@ function cxxScopes(text) {
     let comment = false;
     let ok = true;
     text.split(/\r?\n/).forEach((line, i) => {
-        const l = { fn: inner(stack, 'fn'), type: inner(stack, 'type'), code: '' };
+        const fn = inner(stack, 'fn');
+        const type = inner(stack, 'type');
+        const l = { fn: fn ? fn.name : null, cls: fn ? fn.cls : null, type: type ? type.name : null, code: '' };
         lines.push(l);
         if (!comment && /^\s*#/.test(line)) { l.code = line.trim(); return; }
         let str = null;
@@ -360,9 +372,10 @@ function cxxScopes(text) {
             l.code += c;
             if (c === '"' || c === "'") { str = c; continue; }
             if (c === '{') {
-                const s = scopeOf(head);
+                const s = scopeOf(head, stack);
                 stack.push(s);
-                if (s.kind !== 'block') for (let k = headStart; k <= i; ++k) lines[k][s.kind] = s.name;
+                if (s.kind === 'fn' || s.kind === 'type') for (let k = headStart; k <= i; ++k) lines[k][s.kind] = s.name;
+                if (s.kind === 'fn') for (let k = headStart; k <= i; ++k) lines[k].cls = s.cls;
                 if (/\S/.test(head)) for (let k = headStart; k <= i; ++k) lines[k].stmt = head.replace(/\s+/g, ' ').trim();
                 head = '';
             } else if (c === '}') {
