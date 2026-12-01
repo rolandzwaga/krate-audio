@@ -36,7 +36,8 @@
 //
 // Usage: node tools/run-cpu-tests.js [target ...]     (default: all suites)
 //        SETTLE_MS=30000 node tools/run-cpu-tests.js  (longer cooldown)
-//        node tools/run-cpu-tests.js [--scope affected|all] [--base <ref>] [target ...]
+//        node tools/run-cpu-tests.js [--scope affected|all] [--base <ref>] [--no-long] [target ...]
+//        --no-long leaves out the [long] renders (minutes each, run strictly one at a time here).
 //
 // ONLY AFFECTED CASES BY DEFAULT (--scope affected): each suite runs only the timing cases whose defining source
 // file the change reaches (tools/affected-tests.js; changed vs --base, default HEAD). A suite with none is skipped.
@@ -60,10 +61,16 @@ const DEFAULT_TARGETS = [
 // Catch2 unions comma-separated tags. [!benchmark] and hidden [.perf] cases are
 // excluded from a default run, so they must be named explicitly to run at all.
 // Phase 14 R-6: the Vorago preset sweep never shares a CPU run
-const FILTER = '[performance],[perf],[.perf],[benchmark],[!benchmark],[long]~[vorago-sweep]';
+const ALL_TIMING_FILTER = '[performance],[perf],[.perf],[benchmark],[!benchmark],[long]~[vorago-sweep]';
+// --no-long: the timing cases without the multi-minute [long] renders (each alternative excludes them, since a
+// [performance] case may also be tagged [long]).
+const NO_LONG_FILTER = ['[performance]', '[perf]', '[.perf]', '[benchmark]', '[!benchmark]']
+  .map((t) => `${t}~[long]~[vorago-sweep]`).join(',');
 
 const argv = process.argv.slice(2);
 const optVal = (name) => { const i = argv.indexOf(name); if (i < 0) return null; const v = argv[i + 1]; argv.splice(i, 2); return v; };
+const optFlag = (name) => { const i = argv.indexOf(name); if (i < 0) return false; argv.splice(i, 1); return true; };
+const FILTER = optFlag('--no-long') ? NO_LONG_FILTER : ALL_TIMING_FILTER;
 const SCOPE = optVal('--scope') || (process.env.CI ? 'all' : 'affected');
 const BASE = optVal('--base') || 'HEAD';
 if (!['affected', 'all'].includes(SCOPE)) { console.log(`usage: --scope must be affected or all, got ${SCOPE}`); process.exit(2); }

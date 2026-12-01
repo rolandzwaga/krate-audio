@@ -24,7 +24,11 @@
 // under that CMakeLists' directory, or everything when the file is the root CMakeLists.txt, CMakePresets.json or under
 // cmake/ (build-wide). Source-list lines and test registrations reach nothing beyond the files they name, which are
 // changed files themselves (2026-11-23: an AU plist configure_file in cmake/KratePlugin.cmake and new test files in
-// test CMakeLists made a "build-wide" CPU lane of every suite).
+// test CMakeLists made a "build-wide" CPU lane of every suite). A configuration line inside a target command
+// (target_link_libraries, target_include_directories, set_target_properties, ...) whose targets are all executables
+// that same CMake file defines reaches only the files those executables compile, with no include propagation: nothing
+// links an executable (2026-12-01: the preset generators' link and include lines in the root CMakeLists.txt made every
+// suite's CPU lane build-wide).
 //
 // CLI (dry run, shows the reach):  node tools/affected-tests.js [--base <ref>]
 // ==============================================================================
@@ -45,19 +49,112 @@ const BUILD_CONFIG = /\b(add_compile_options|target_compile_options|add_compile_
 // A property set on named source files only: it reaches those files, not the directory.
 const FILE_SCOPED = /set_source_files_properties|PROPERTIES\s+COMPILE_(OPTIONS|DEFINITIONS|FLAGS)/;
 
-// The changed lines (+/-) of one CMake file vs base, comments and blanks dropped; an untracked file: all its lines.
-function cmakeChangedLines(file, base) {
-    let text;
-    try {
-        text = execFileSync('git', ['diff', '-U0', base, '--', file], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    } catch { text = ''; }
-    let lines;
-    if (text.trim()) {
-        lines = text.split(/\r?\n/).filter((l) => /^[-+]/.test(l) && !/^(\+\+\+|---)/.test(l)).map((l) => l.slice(1));
-    } else {
-        try { lines = fs.readFileSync(path.join(ROOT, file), 'utf8').split(/\r?\n/); } catch { lines = []; }
+// One CMake line without its comment: a '#' outside a quoted argument ("-W#pragma-messages" is not a comment).
+function stripCmakeComment(line) {
+    let quoted = false;
+    for (let i = 0; i < line.length; ++i) {
+        if (line[i] === '\\') ++i;
+        else if (line[i] === '"') quoted = !quoted;
+        else if (line[i] === '#' && !quoted) return line.slice(0, i);
     }
-    return lines.map((l) => l.replace(/#.*$/, '').trim()).filter(Boolean);
+    return line;
+}
+
+// The CMake commands of a text, comments dropped: [{ name, args, start, end }] (1-based lines, inclusive).
+function cmakeCommands(text) {
+    const cmds = [];
+    let cur = null;
+    let depth = 0;
+    text.split(/\r?\n/).forEach((raw, i) => {
+        const line = stripCmakeComment(raw);
+        let j = 0;
+        if (!cur) {
+            const m = /^\s*([A-Za-z_]\w*)\s*\(/.exec(line);
+            if (!m) return;
+            cur = { name: m[1].toLowerCase(), start: i + 1, body: '' };
+            j = m[0].length;
+            depth = 1;
+        }
+        for (; j < line.length; ++j) {
+            if (line[j] === '(') ++depth;
+            else if (line[j] === ')' && --depth === 0) break;
+            cur.body += line[j];
+        }
+        cur.body += ' ';
+        if (depth === 0) {
+            const args = cur.body.split(/\s+/).filter(Boolean).map((a) => a.replace(/^"|"$/g, ''));
+            cmds.push({ name: cur.name, args, start: cur.start, end: i + 1 });
+            cur = null;
+        }
+    });
+    return cmds;
+}
+
+// The add_executable targets of a command list -> the repo-relative files each compiles, or null when a source cannot
+// be resolved (a list variable, a generator expression, a directory variable other than the source dirs).
+function cmakeExecutables(cmds, dir) {
+    const out = new Map();
+    for (const c of cmds) {
+        if (c.name !== 'add_executable' || !c.args.length) continue;
+        let files = [];
+        for (const a of c.args.slice(1)) {
+            let m;
+            if (/^(WIN32|MACOSX_BUNDLE|EXCLUDE_FROM_ALL)$/.test(a)) continue;
+            if (/^(IMPORTED|ALIAS)$/.test(a)) { files = null; break; }
+            if ((m = /^\$\{(?:CMAKE_SOURCE_DIR|PROJECT_SOURCE_DIR)\}\/(.+)$/.exec(a))) files.push(path.posix.normalize(m[1]));
+            else if ((m = /^\$\{CMAKE_CURRENT_SOURCE_DIR\}\/(.+)$/.exec(a))) files.push(path.posix.normalize(dir + m[1]));
+            else if (/^\$\{[a-z0-9]\w*_SOURCE_DIR\}\//.test(a)) continue;  // a fetched dependency's file (vst3sdk_SOURCE_DIR)
+            else if (/[$<>]/.test(a)) { files = null; break; }
+            else files.push(path.posix.normalize(dir + a));
+        }
+        out.set(c.args[0], files);
+    }
+    return out;
+}
+
+// The targets a target command configures, or null for any other command.
+function commandTargets(cmd) {
+    if (cmd.name === 'set_target_properties') {
+        const k = cmd.args.indexOf('PROPERTIES');
+        return k > 0 ? cmd.args.slice(0, k) : null;
+    }
+    return /^target_/.test(cmd.name) && cmd.args.length ? [cmd.args[0]] : null;
+}
+
+// The changed lines (+/-) of one CMake file vs base, each with the command it sits in (the new text's for an added
+// line, the base text's for a removed one), and the file's add_executable targets in either text. Comments and blanks
+// dropped; an untracked file: all its lines.
+function cmakeChanges(file, base) {
+    const git = (args) => {
+        try { return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; }
+    };
+    const dir = path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file) + '/';
+    let newText = '';
+    try { newText = fs.readFileSync(path.join(ROOT, file), 'utf8'); } catch { newText = ''; }
+    const oldText = git(['show', `${base}:${file}`]);
+    const diff = git(['diff', '-U0', base, '--', file]);
+    const sides = { old: [oldText.split(/\r?\n/), cmakeCommands(oldText)], new: [newText.split(/\r?\n/), cmakeCommands(newText)] };
+    const picks = [];  // [side, 1-based line]
+    if (diff.trim()) {
+        for (const m of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
+            const oldCount = m[2] === undefined ? 1 : +m[2];
+            const newCount = m[4] === undefined ? 1 : +m[4];
+            for (let k = 0; k < oldCount; ++k) picks.push(['old', +m[1] + k]);
+            for (let k = 0; k < newCount; ++k) picks.push(['new', +m[3] + k]);
+        }
+    } else {
+        sides.new[0].forEach((_, k) => picks.push(['new', k + 1]));
+    }
+    const lines = picks.map(([side, no]) => {
+        const [text, cmds] = sides[side];
+        return { text: stripCmakeComment(text[no - 1] || '').trim(), cmd: cmds.find((c) => c.start <= no && no <= c.end) || null };
+    }).filter((l) => l.text);
+    const executables = cmakeExecutables(sides.old[1], dir);
+    for (const [target, files] of cmakeExecutables(sides.new[1], dir)) {
+        const prev = executables.get(target);
+        executables.set(target, prev === undefined ? files : (prev && files ? [...new Set([...prev, ...files])] : null));
+    }
+    return { lines, executables };
 }
 
 const norm = (p) => p.replace(/\\/g, '/');
@@ -119,13 +216,23 @@ function reach(base = 'HEAD', changedOverride = null) {
     const changed = changedOverride || changedFiles(base);
     const cmakeScopes = [];   // directories whose every source a compile-config CMake change reaches
     const namedByCmake = [];  // [dir, basename]: a file-scoped property (set_source_files_properties) names its files
+    const compiledBy = new Set();  // the files of executables a target-scoped configuration change reaches
     for (const f of changed.filter((c) => CMAKE_FILE.test(c))) {
-        const lines = cmakeChangedLines(f, base);
-        const config = lines.filter((l) => BUILD_CONFIG.test(l));
+        const { lines, executables } = cmakeChanges(f, base);
+        const exeFiles = (l) => {
+            const targets = l.cmd && commandTargets(l.cmd);
+            const files = targets ? targets.map((t) => executables.get(t)) : [];
+            return files.length && files.every(Array.isArray) ? files.flat() : null;
+        };
+        const config = lines.filter((l) => BUILD_CONFIG.test(l.text));
         if (!config.length) continue;
         const dir = path.posix.dirname(f) === '.' ? '' : path.posix.dirname(f) + '/';
-        if (config.every((l) => FILE_SCOPED.test(l))) {
-            for (const l of lines) for (const m of l.matchAll(/[\w${}./-]+\.(?:cpp|cc|cxx|h|hpp)\b/g)) namedByCmake.push([dir, path.posix.basename(m[0])]);
+        const wide = config.filter((l) => !FILE_SCOPED.test(l.text) && !exeFiles(l));
+        for (const l of config) if (!FILE_SCOPED.test(l.text)) for (const file of exeFiles(l) || []) compiledBy.add(file);
+        if (!wide.length) {
+            if (config.some((l) => FILE_SCOPED.test(l.text))) {
+                for (const l of lines) for (const m of l.text.matchAll(/[\w${}./-]+\.(?:cpp|cc|cxx|h|hpp)\b/g)) namedByCmake.push([dir, path.posix.basename(m[0])]);
+            }
             continue;
         }
         if (GLOBAL_CMAKE.test(f)) return { changed, buildWide: f, reached: null };
@@ -160,6 +267,7 @@ function reach(base = 'HEAD', changedOverride = null) {
     while (queue.length) {
         for (const up of g.includers.get(queue.pop()) || []) if (!reached.has(up)) { reached.add(up); queue.push(up); }
     }
+    for (const file of compiledBy) reached.add(file);
     return { changed, buildWide: null, reached };
 }
 
