@@ -75,8 +75,8 @@ while [[ $# -gt 0 ]]; do
             echo "                    (auto-detected if not specified)"
             echo "  --target TARGET   Target to analyze: all, dsp, shared, iterum, disrumpo,"
             echo "                    ruinae, innexus, gradus, membrum, seraphis, vorago,"
-            echo "                    profundum, membrum-fit"
-            echo "                    ('all' covers dsp + every plugin, not membrum-fit). Default: all"
+            echo "                    profundum, generators, membrum-fit"
+            echo "                    ('all' covers dsp + every plugin + generators, not membrum-fit). Default: all"
             echo "  --fix             Apply automatic fixes (use with caution)"
             echo "  --quiet           Suppress progress output"
             echo "  --parallel N      Number of parallel processes (default: $PARALLEL)"
@@ -143,8 +143,9 @@ if [[ $QUIET -eq 0 ]]; then
     info "Build directory: $BUILD_DIR"
 fi
 
-# Determine source directories
+# Determine source directories ($ROOT_SOURCE_DIRS: only the files directly in them)
 declare -a SOURCE_DIRS
+declare -a ROOT_SOURCE_DIRS=()
 case $TARGET in
     dsp)
         SOURCE_DIRS=("dsp/include" "dsp/tests")
@@ -183,6 +184,11 @@ case $TARGET in
         # Offline fitter tool, not a plugin: not part of `all`. Same file set as run-clang-tidy.ps1's case.
         SOURCE_DIRS=("tools/membrum-fit/src" "tools/membrum-fit/tests")
         ;;
+    generators)
+        # The factory-preset generators: the files directly in tools/. Same file set as run-clang-tidy.ps1's case.
+        SOURCE_DIRS=()
+        ROOT_SOURCE_DIRS=("tools")
+        ;;
     all)
         # MUST cover dsp + shared + EVERY plugin, or Linux/macOS pre-commit lint
         # silently skips code the .ps1 (and CI) would analyze. Keep in sync with
@@ -202,6 +208,7 @@ case $TARGET in
             "plugins/profundum/src"
             "plugins/profundum/tests"
         )
+        ROOT_SOURCE_DIRS=("tools")  # the preset generators, as the `generators` target
         ;;
     *)
         error "Unknown target: $TARGET"
@@ -216,6 +223,13 @@ for dir in "${SOURCE_DIRS[@]}"; do
         while IFS= read -r -d '' file; do
             SOURCE_FILES+=("$file")
         done < <(find "$dir" -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \) -print0 2>/dev/null)
+    fi
+done
+for dir in "${ROOT_SOURCE_DIRS[@]}"; do
+    if [[ -d "$dir" ]]; then
+        while IFS= read -r -d '' file; do
+            SOURCE_FILES+=("$file")
+        done < <(find "$dir" -maxdepth 1 -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \) -print0 2>/dev/null)
     fi
 done
 
@@ -234,7 +248,9 @@ SOURCE_FILES=("${COMPILED_FILES[@]}")
 # Default: only what changed (tools/tidy-changed-files.js: the changed .cpp files and one includer per changed
 # header, within this target's directories). --full analyzes everything.
 if [[ $FULL -eq 0 ]]; then
-    ROOTS=$(IFS=,; echo "${SOURCE_DIRS[*]}")
+    ROOT_LIST=("${SOURCE_DIRS[@]}")
+    for dir in "${ROOT_SOURCE_DIRS[@]}"; do ROOT_LIST+=("$dir!"); done  # "!" = non-recursive root
+    ROOTS=$(IFS=,; echo "${ROOT_LIST[*]}")
     SELECTED=$(node tools/tidy-changed-files.js --roots "$ROOTS" --base "$BASE" --compile-db "$BUILD_DIR/compile_commands.json") || {
         error "tools/tidy-changed-files.js failed"
         exit 1

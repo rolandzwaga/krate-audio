@@ -10,6 +10,7 @@
 // ==============================================================================
 
 #include "processor.h"
+#include "parameters/state_ranges.h"
 #include "dsp/dual_stft_config.h"
 #include "dsp/physical_model_mixer.h"
 
@@ -52,6 +53,10 @@ Processor::Processor() // NOLINT(cppcoreguidelines-pro-type-member-init) -- samp
 
 Processor::~Processor()
 {
+    // terminate() was skipped: never leave a timer pointing at a destroyed callback.
+    if (messageTimer_.get() != nullptr)
+        messageTimer_->stop();
+
     // Clean up analysis pointers (SC-010: all deletion happens here, never on audio thread)
     auto* current = currentAnalysis_.load(std::memory_order_acquire);
     if (current) {
@@ -93,6 +98,12 @@ Steinberg::tresult PLUGIN_API Processor::initialize(Steinberg::FUnknown* context
     Krate::Plugins::SharedDisplayBridge::instance().registerInstance(
         instanceId_, &sharedDisplay_);
 
+    // The sender of the controller messages process() requests (flushControllerMessages). Timer::create
+    // returns nullptr without a run loop (a bare Linux test, base/source/timer.cpp); notify() and setActive()
+    // flush then.
+    if (messageTimer_.get() == nullptr)
+        messageTimer_ = Steinberg::owned(Steinberg::Timer::create(this, kMessageTimerIntervalMs));
+
     KRATE_BRIDGE_LOG("Innexus::Processor::initialize() — id=0x%llx",
         static_cast<unsigned long long>(instanceId_));
 
@@ -107,6 +118,13 @@ Steinberg::tresult PLUGIN_API Processor::terminate()
     KRATE_BRIDGE_LOG("Innexus::Processor::terminate() — id=0x%llx",
         static_cast<unsigned long long>(instanceId_));
     Krate::Plugins::SharedDisplayBridge::instance().unregisterInstance(instanceId_);
+
+    // Released here, so no timer callback outlives the component.
+    if (messageTimer_.get() != nullptr)
+    {
+        messageTimer_->stop();
+        messageTimer_ = nullptr;
+    }
 
     sampleAnalyzer_.cancel();
 
@@ -132,6 +150,7 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
 {
     KRATE_BRIDGE_LOG("Innexus::Processor::setActive(%s)",
         state ? "true" : "false");
+    flushControllerMessages();  // a flush point when there is no message timer
     if (state)
     {
         // SC-010: Clean up any pending deletions from previous activation cycle
@@ -640,36 +659,9 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                     adsrDecayCurve_.store(ms.adsrDecayCurve, std::memory_order_relaxed);
                     adsrReleaseCurve_.store(ms.adsrReleaseCurve, std::memory_order_relaxed);
 
-                    // Send IMessage to Controller to update ADSR knob positions
-                    auto* msg = allocateMessage();
-                    if (msg)
-                    {
-                        msg->setMessageID("RecalledADSR");
-                        auto* attrs = msg->getAttributes();
-                        if (attrs)
-                        {
-                            attrs->setFloat("attackMs",
-                                static_cast<double>(ms.adsrAttackMs));
-                            attrs->setFloat("decayMs",
-                                static_cast<double>(ms.adsrDecayMs));
-                            attrs->setFloat("sustainLevel",
-                                static_cast<double>(ms.adsrSustainLevel));
-                            attrs->setFloat("releaseMs",
-                                static_cast<double>(ms.adsrReleaseMs));
-                            attrs->setFloat("amount",
-                                static_cast<double>(ms.adsrAmount));
-                            attrs->setFloat("timeScale",
-                                static_cast<double>(ms.adsrTimeScale));
-                            attrs->setFloat("attackCurve",
-                                static_cast<double>(ms.adsrAttackCurve));
-                            attrs->setFloat("decayCurve",
-                                static_cast<double>(ms.adsrDecayCurve));
-                            attrs->setFloat("releaseCurve",
-                                static_cast<double>(ms.adsrReleaseCurve));
-                        }
-                        sendMessage(msg);
-                        msg->release();
-                    }
+                    // The controller's ADSR knobs follow through a "RecalledADSR" message, sent from the message
+                    // thread (flushControllerMessages): allocating an IMessage here is not real-time safe.
+                    recalledAdsrPending_.store(true, std::memory_order_release);
                 }
             }
 
@@ -1176,7 +1168,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     {
         // Speed: denormalize from [0,1] to [0.01, 10.0] Hz
         const float speedNorm = evolutionSpeed_.load(std::memory_order_relaxed);
-        const float speedPlain = 0.01f + speedNorm * (10.0f - 0.01f);
+        const float speedPlain = kEvolutionSpeedHzRange.toPlain(speedNorm);
         evolutionSpeedSmoother_.setTarget(speedPlain);
 
         const float depthVal = evolutionDepth_.load(std::memory_order_relaxed);
@@ -1215,7 +1207,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         else
         {
             const float rateNorm = mod1Rate_.load(std::memory_order_relaxed);
-            mod1RatePlain = 0.01f + rateNorm * (20.0f - 0.01f);
+            mod1RatePlain = kModRateHzRange.toPlain(rateNorm);
         }
         mod1RateSmoother_.setTarget(mod1RatePlain);
 
@@ -1224,8 +1216,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
         const float rangeStartNorm = mod1RangeStart_.load(std::memory_order_relaxed);
         const float rangeEndNorm = mod1RangeEnd_.load(std::memory_order_relaxed);
-        const int rangeStart = 1 + static_cast<int>(std::round(rangeStartNorm * 95.0f));
-        const int rangeEnd = 1 + static_cast<int>(std::round(rangeEndNorm * 95.0f));
+        const int rangeStart = PartialRange::toPartial(rangeStartNorm);
+        const int rangeEnd = PartialRange::toPartial(rangeEndNorm);
         mod1_.setRange(rangeStart, rangeEnd);
 
         const float targetNorm = mod1Target_.load(std::memory_order_relaxed);
@@ -1252,7 +1244,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         else
         {
             const float rateNorm = mod2Rate_.load(std::memory_order_relaxed);
-            mod2RatePlain = 0.01f + rateNorm * (20.0f - 0.01f);
+            mod2RatePlain = kModRateHzRange.toPlain(rateNorm);
         }
         mod2RateSmoother_.setTarget(mod2RatePlain);
 
@@ -1261,8 +1253,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
         const float rangeStartNorm = mod2RangeStart_.load(std::memory_order_relaxed);
         const float rangeEndNorm = mod2RangeEnd_.load(std::memory_order_relaxed);
-        const int rangeStart = 1 + static_cast<int>(std::round(rangeStartNorm * 95.0f));
-        const int rangeEnd = 1 + static_cast<int>(std::round(rangeEndNorm * 95.0f));
+        const int rangeStart = PartialRange::toPartial(rangeStartNorm);
+        const int rangeEnd = PartialRange::toPartial(rangeEndNorm);
         mod2_.setRange(rangeStart, rangeEnd);
 
         const float targetNorm = mod2Target_.load(std::memory_order_relaxed);
@@ -2072,25 +2064,10 @@ void Processor::checkForNewAnalysis()
     if (!result)
         return;
 
-    // M2: Prepare residual synth for all voices if new analysis has residual data
-    if (result->analysisFFTSize > 0 && result->analysisHopSize > 0 &&
-        !result->residualFrames.empty())
-    {
-        for (auto& voice : voices_)
-        {
-            // WI-3: prepare() allocates (FFT setup + buffer resizes). Skip it on
-            // the audio thread when the voice is already prepared for these exact
-            // sizes — setActive() prepares all voices to kShortWindowConfig, which
-            // is what the analyzer always emits, so this is normally a no-op.
-            if (!voice.residualSynth.isPreparedFor(
-                    result->analysisFFTSize, result->analysisHopSize))
-            {
-                voice.residualSynth.prepare(
-                    result->analysisFFTSize, result->analysisHopSize,
-                    static_cast<float>(sampleRate_));
-            }
-        }
-    }
+    // M2: no residual-synth prepare here (it allocates: FFT setup, buffer resizes). The analyzer
+    // emits kShortWindowConfig sizes only (sample_analyzer.cpp), state residual frames load only at
+    // those sizes (state/component_state.h), and setActive() prepares every voice for them, so a
+    // finished analysis always finds its voices prepared.
 
     // Spec 124 FR-003: Auto-populate ADSR parameter values upon new sample load
     {
@@ -2111,29 +2088,9 @@ void Processor::checkForNewAnalysis()
         // Amount stays at 0.0 and the detected envelope is never applied.
         adsrAmount_.store(1.0f, std::memory_order_relaxed);
 
-        // T018: Send IMessage to Controller to update ADSR knob positions.
-        // The controller converts plain values back to normalized for display.
-        auto* msg = allocateMessage();
-        if (msg)
-        {
-            msg->setMessageID("DetectedADSR");
-            auto* attrs = msg->getAttributes();
-            if (attrs)
-            {
-                // Send plain values; controller will normalize
-                attrs->setFloat("attackMs",
-                    static_cast<double>(adsr.attackMs));
-                attrs->setFloat("decayMs",
-                    static_cast<double>(adsr.decayMs));
-                attrs->setFloat("sustainLevel",
-                    static_cast<double>(adsr.sustainLevel));
-                attrs->setFloat("releaseMs",
-                    static_cast<double>(adsr.releaseMs));
-                attrs->setFloat("amount", 1.0);
-            }
-            sendMessage(msg);
-            msg->release();
-        }
+        // T018: the controller's ADSR knobs follow through a "DetectedADSR" message, sent from the message thread
+        // (flushControllerMessages): this runs inside process(), where allocating an IMessage is not real-time safe.
+        detectedAdsrPending_.store(true, std::memory_order_release);
     }
 
     // Publish new analysis with release semantics

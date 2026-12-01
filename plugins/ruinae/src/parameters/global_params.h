@@ -227,29 +227,18 @@ inline bool loadGlobalParams(GlobalParams& params, Steinberg::IBStreamer& stream
 // Controller State Sync
 // ==============================================================================
 
+/// The Global pack as normalized parameters (the controller's side of readComponentState)
 template<typename SetParamFunc>
-inline void loadGlobalParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-
-    float floatVal = 0.0f;
-    Steinberg::int32 intVal = 0;
-
-    if (streamer.readFloat(floatVal))
-        setParam(kMasterGainId, static_cast<double>(GlobalLoad::kMasterGain(floatVal) / 2.0f));
-    if (streamer.readInt32(intVal))
-        setParam(kVoiceModeId, static_cast<double>(GlobalLoad::kVoiceMode(intVal)));
-    if (streamer.readInt32(intVal))
-        setParam(kPolyphonyId, (static_cast<double>(GlobalLoad::kPolyphony(intVal)) - 1.0) / 15.0);
-    if (streamer.readInt32(intVal))
-        setParam(kSoftLimitId, intVal != 0 ? 1.0 : 0.0);
-
+inline void applyGlobalParamsToController(const GlobalParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kMasterGainId, static_cast<double>(params.masterGain.load(relaxed) / 2.0f));
+    setParam(kVoiceModeId, static_cast<double>(params.voiceMode.load(relaxed)));
+    setParam(kPolyphonyId, (static_cast<double>(params.polyphony.load(relaxed)) - 1.0) / 15.0);
+    setParam(kSoftLimitId, params.softLimit.load(relaxed) ? 1.0 : 0.0);
     // Width: engine value (0-2) -> normalized (0-1)
-    if (streamer.readFloat(floatVal))
-        setParam(kWidthId, static_cast<double>(GlobalLoad::kWidth(floatVal) / 2.0f));
-
+    setParam(kWidthId, static_cast<double>(params.width.load(relaxed) / 2.0f));
     // Spread: stored value (0-1) = normalized (0-1)
-    if (streamer.readFloat(floatVal))
-        setParam(kSpreadId, static_cast<double>(GlobalLoad::kSpread(floatVal)));
+    setParam(kSpreadId, static_cast<double>(params.spread.load(relaxed)));
 }
 
 } // namespace Ruinae

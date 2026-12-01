@@ -13,6 +13,7 @@
 
 #include "controller/controller.h"
 #include "controller/custom_views.h"
+#include "processor/processor.h"
 #include "delay_mode.h"
 #include "plugin_ids.h"
 #include "parameters/bbd_params.h"
@@ -38,6 +39,7 @@
 
 #include "base/source/fstreamer.h"
 #include "public.sdk/source/common/memorystream.h"
+#include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/vstpresetfile.h"
 #include <base/source/updatehandler.h>
 #include <vstgui/lib/cframe.h>
@@ -50,6 +52,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -265,25 +268,25 @@ Steinberg::IPtr<Steinberg::MemoryStream> makeComponentState(const Iterum::MultiT
     Steinberg::IBStreamer s(stream, kLittleEndian);
     s.writeFloat(1.0f);                                                // gain
     s.writeInt32(static_cast<Steinberg::int32>(DelayMode::MultiTap));  // mode
-    saveGranularParams(GranularParams{}, s);
-    saveSpectralParams(SpectralParams{}, s);
-    saveFreezeParams(FreezeParams{}, s);
-    saveReverseParams(ReverseParams{}, s);
-    saveShimmerParams(ShimmerParams{}, s);
+    writeGranularState(toGranularState(GranularParams{}), s);
+    writeSpectralState(toSpectralState(SpectralParams{}), s);
+    writeFreezeState(toFreezeState(FreezeParams{}), s);
+    writeReverseState(toReverseState(ReverseParams{}), s);
+    writeShimmerState(toShimmerState(ShimmerParams{}), s);
     const TapeParams tape;
-    saveTapeParams(tape, s);
-    saveBBDParams(BBDParams{}, s);
-    saveDigitalParams(DigitalParams{}, s);
-    savePingPongParams(PingPongParams{}, s);
-    saveMultiTapParams(mt, s);
-    saveTapeSyncParams(tape, s);
-    if (withLength) saveMultiTapLengthParams(mt, s);
+    writeTapeState(toTapeState(tape), s);
+    writeBBDState(toBBDState(BBDParams{}), s);
+    writeDigitalState(toDigitalState(DigitalParams{}), s);
+    writePingPongState(toPingPongState(PingPongParams{}), s);
+    writeMultiTapState(toMultiTapState(mt), s);
+    writeTapeSyncState(toTapeState(tape), s);
+    if (withLength) writeMultiTapLengthState(toMultiTapState(mt), s);
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     return stream;
 }
 
 /// Writes @p componentState into a .vstpreset and loads it through the PresetManager's load provider, which is the
-/// controller's loadComponentStateWithNotify.
+/// controller's single-path load (setComponentState on the same bytes).
 bool loadThroughPresetManager(Iterum::Controller& controller, Steinberg::MemoryStream& componentState,
                               const char* name) {
     const auto dir = std::filesystem::temp_directory_path() / "iterum-tap-editor-test";
@@ -664,14 +667,33 @@ TEST_CASE("setComponentState of a stream without the Length tail sets 914 to 0.0
         CHECK(controller->getParamNormalized(kMultiTapCustomLengthId) == Approx(0.4));
     }
 
-    SECTION("loadComponentStateWithNotify (the preset browser's load)") {
+    SECTION("the preset browser's load") {
+        // A browser load goes to the processor first (state-path-audit T5), so this one runs on a connected pair
+        // with a host context, as a host builds it.
+        Steinberg::Vst::HostApplication host;
+        auto browserController = Steinberg::owned(new Controller());
+        REQUIRE(browserController->initialize(&host) == Steinberg::kResultOk);
+        auto processor = std::make_unique<Iterum::Processor>();  // heap: it holds every mode's DSP
+        REQUIRE(processor->initialize(&host) == Steinberg::kResultOk);
+        auto* procConn = static_cast<Steinberg::Vst::IConnectionPoint*>(
+            static_cast<Steinberg::Vst::AudioEffect*>(processor.get()));
+        auto* ctrlConn = static_cast<Steinberg::Vst::IConnectionPoint*>(
+            static_cast<Steinberg::Vst::EditControllerEx1*>(browserController.get()));
+        REQUIRE(ctrlConn->connect(procConn) == Steinberg::kResultOk);
+        REQUIRE(procConn->connect(ctrlConn) == Steinberg::kResultOk);
+
         auto without = makeComponentState(mt, false);
-        REQUIRE(loadThroughPresetManager(*controller, *without, "length-tail-absent"));
-        CHECK(controller->getParamNormalized(kMultiTapCustomLengthId) == 0.0);
+        REQUIRE(loadThroughPresetManager(*browserController, *without, "length-tail-absent"));
+        CHECK(browserController->getParamNormalized(kMultiTapCustomLengthId) == 0.0);
 
         auto with = makeComponentState(mt, true);
-        REQUIRE(loadThroughPresetManager(*controller, *with, "length-tail-present"));
-        CHECK(controller->getParamNormalized(kMultiTapCustomLengthId) == Approx(0.4));
+        REQUIRE(loadThroughPresetManager(*browserController, *with, "length-tail-present"));
+        CHECK(browserController->getParamNormalized(kMultiTapCustomLengthId) == Approx(0.4));
+
+        ctrlConn->disconnect(procConn);
+        procConn->disconnect(ctrlConn);
+        browserController->terminate();
+        processor->terminate();
     }
 
     controller->terminate();

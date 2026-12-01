@@ -4,6 +4,8 @@
 
 #include "processor.h"
 #include "../plugin_ids.h"
+#include "../parameters/component_state.h"
+#include "preset/preset_state_transport.h"
 
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/core/db_utils.h>
@@ -15,14 +17,13 @@
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
-#include "public.sdk/source/common/memorystream.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <vector>
+#include <memory>
 
 
 using namespace Steinberg;
@@ -468,21 +469,8 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
 
 tresult PLUGIN_API Processor::getState(IBStream* state)
 {
-    if (!state)
-        return kResultFalse;
-
-    IBStreamer streamer(state, kLittleEndian);
-
-    // 1. State version (bumped to 3 in spec 142 for Sequencer Note lane)
-    streamer.writeInt32(kCurrentStateVersion);
-
-    // 2. Arp params (audition params are session-only, not saved in presets)
-    saveArpParams(arpParams_, streamer);
-
-    // 3. Sequencer Note lane appendix (spec 142, v3)
-    saveSequencerNoteLaneParams(arpParams_, streamer);
-
-    return kResultOk;
+    // The one writer of the Gradus state layout (parameters/component_state.h)
+    return writeComponentState(arpParams_, state);
 }
 
 tresult PLUGIN_API Processor::setState(IBStream* state)
@@ -490,34 +478,15 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
     if (!state)
         return kResultFalse;
 
-    IBStreamer streamer(state, kLittleEndian);
-
-    // 1. Read state version and dispatch.
-    //    v1: Gradus 1.0-1.5 and every factory preset; same arp block as v2,
-    //        newer sections EOF to their defaults.
-    //    v2: legacy stream (no Sequencer Note lane appendix); EOF on the new
-    //        block leaves defaults in place (FR-039a).
-    //    v3: full v2 block + Sequencer Note lane appendix.
-    //   >v3: future-incompatible; reject defensively.
-    int32 version = 0;
-    if (!streamer.readInt32(version))
+    // The one reader (parameters/component_state.h), into a fresh state: a load is
+    // decided by the stream alone, so a section an older stream lacks takes its
+    // default (FR-039a) and a refused stream changes nothing. Message thread, so the
+    // fresh state may be allocated here.
+    auto loaded = std::make_unique<ArpeggiatorParams>();
+    makeFreshArpState(*loaded);
+    if (!readComponentState(state, *loaded))
         return kResultFalse;
-    if (!isLoadableStateVersion(version))
-        return kResultFalse;
-
-    // 2. Load arp params (v2 block; identical layout in v2 and v3 streams).
-    if (!loadArpParams(arpParams_, streamer))
-        return kResultFalse;
-
-    // 3. Load Sequencer Note lane appendix.
-    //    For v2 streams this hits EOF on the first field and leaves defaults
-    //    intact. For v3 streams it reads the appendix fully; a corrupt stream
-    //    returns false here.
-    if (!loadSequencerNoteLaneParams(arpParams_, streamer))
-        return kResultFalse;
-
-    // Force arp to MIDI mode (always on in Gradus)
-    arpParams_.operatingMode.store(kArpMIDI, std::memory_order_relaxed);
+    assignArpState(arpParams_, *loaded);
 
     // Bake speed curve tables from deserialized curve data and apply them, with
     // the loaded depths, to arpCore. A load (host or preset browser) has this one
@@ -556,19 +525,13 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
 {
     if (!message) return kResultFalse;
 
-    // A preset-browser load (R-206): the same parse and apply as a host load.
-    // Runs on the message thread, as setState does.
-    if (strcmp(message->getMessageID(), "LoadPresetState") == 0) {
-        auto* attrs = message->getAttributes();
-        if (!attrs) return kResultFalse;
-        const void* bytes = nullptr;
-        Steinberg::uint32 size = 0;
-        if (attrs->getBinary("bytes", bytes, size) != kResultOk || !bytes || size == 0)
-            return kResultFalse;
-        const auto* first = static_cast<const char*>(bytes);
-        std::vector<char> copy(first, first + size);
-        Steinberg::MemoryStream stream(copy.data(), static_cast<Steinberg::TSize>(copy.size()));
-        return setState(&stream);
+    // The shared preset state messages (state-path-audit): a save asks for
+    // getState's bytes; a preset-browser load (R-206) takes the same parse and
+    // apply as a host load. Both run on the message thread, as setState does.
+    {
+        tresult result = kResultFalse;
+        if (Krate::Plugins::handlePresetStateMessage(*this, message, result))
+            return result;
     }
 
     if (strcmp(message->getMessageID(), "SpeedCurveTable") == 0) {

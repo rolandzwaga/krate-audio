@@ -22,6 +22,7 @@
 #include "innexus_voice.h"
 #include "controller/display_data.h"
 #include "dsp/sample_analysis.h"
+#include "state/component_state.h"
 #include "dsp/sample_analyzer.h"
 #include "dsp/live_analysis_pipeline.h"
 #include "dsp/evolution_engine.h"
@@ -43,6 +44,7 @@
 #include <krate/dsp/core/midi_utils.h>
 #include <krate/dsp/core/pitch_utils.h>
 
+#include "base/source/timer.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
 #include "public.sdk/source/vst/utility/dataexchange.h"
 
@@ -55,7 +57,7 @@
 
 namespace Innexus {
 
-class Processor : public Steinberg::Vst::AudioEffect
+class Processor : public Steinberg::Vst::AudioEffect, public Steinberg::ITimerCallback
 {
 public:
     Processor();
@@ -64,6 +66,10 @@ public:
     // --- IAudioProcessor ---
     Steinberg::tresult PLUGIN_API initialize(Steinberg::FUnknown* context) override;
     Steinberg::tresult PLUGIN_API terminate() override;
+
+    /// The controller messages process() requested (a memory-slot recall's or a sample analysis's ADSR values),
+    /// sent from the message thread: allocating an IMessage on the audio thread is not real-time safe.
+    void onTimer(Steinberg::Timer* timer) override;
     Steinberg::tresult PLUGIN_API setActive(Steinberg::TBool state) override;
     Steinberg::tresult PLUGIN_API setupProcessing(
         Steinberg::Vst::ProcessSetup& newSetup) override;
@@ -116,6 +122,12 @@ public:
         auto* old = currentAnalysis_.exchange(analysis, std::memory_order_acq_rel);
         delete old;
     }
+
+    /// @brief Sends the pending controller messages now, as the timer does (TEST ONLY).
+    void flushControllerMessagesForTest() { flushControllerMessages(); }
+
+    /// @brief Whether the message timer exists (TEST ONLY): nullptr in a bare Linux test (no run loop).
+    [[nodiscard]] bool hasMessageTimerForTest() const noexcept { return messageTimer_.get() != nullptr; }
 
     /// @brief Get loaded file path (TEST ONLY, for state round-trip verification).
     const std::string& getLoadedFilePath() const { return loadedFilePath_; }
@@ -426,10 +438,9 @@ public:
     /// @brief Get const reference to the feedback buffer (TEST ONLY, for SC-006 verification).
     const std::array<float, 8192>& getFeedbackBuffer() const { return feedbackBuffer_; }
 
-    /// @brief Send display data to controller via IMessage.
-    /// Called at end of process() when output is produced.
-    /// RT-Safety Note: allocateMessage() is called on the audio thread --
-    /// this is the standard VST3 IMessage pattern used throughout the codebase.
+    /// @brief Send display data to controller: the shared display buffer (Tier 3)
+    /// and a DataExchange block (Tier 1/2), both pre-allocated.
+    /// Called at end of process() when output is produced; allocates nothing.
     void sendDisplayData(Steinberg::Vst::ProcessData& data);
 
 
@@ -442,6 +453,9 @@ private:
     void updateReleaseDecayCoeff(InnexusVoice& voice);
     void checkForNewAnalysis();
     void cleanupPendingDeletion();
+    /// Sends the controller messages process() requested (recalledAdsrPending_, detectedAdsrPending_). Message thread
+    /// only: the timer, notify() and setActive() (the flush points when Timer::create returns nullptr, Linux tests).
+    void flushControllerMessages();
     void applyModulatorAmplitude(bool mod1Enabled, bool mod2Enabled);
     void applyHarmonicPhysics() noexcept;
 
@@ -487,6 +501,14 @@ private:
     std::atomic<float> memoryRecall_{0.0f};           // momentary trigger
     float previousCaptureTrigger_ = 0.0f;
     float previousRecallTrigger_ = 0.0f;
+
+    // Controller messages process() requests and flushControllerMessages() sends (message thread). The values
+    // travel in the adsr* atomics; the flag is taken with exchange(false), so a request that lands during a send
+    // is sent next time, never lost.
+    std::atomic<bool> recalledAdsrPending_{false};   // Spec 124 FR-015: a memory-slot recall's 9 ADSR values
+    std::atomic<bool> detectedAdsrPending_{false};   // Spec 124 T018: a sample analysis's detected ADSR
+    Steinberg::IPtr<Steinberg::Timer> messageTimer_; // nullptr without a run loop (bare Linux tests)
+    static constexpr Steinberg::uint32 kMessageTimerIntervalMs = 50;
 
     // M6 Creative Extensions parameters (FR-043)
     // Stereo Output
@@ -774,7 +796,10 @@ private:
     uint64_t instanceId_ = 0;
     SharedDisplay sharedDisplay_;
 
-    static constexpr Steinberg::int32 kInstanceIdMarker = 0x4B524154; // "KRAT"
+    /// @brief Live state -> the snapshot getState writes, in the state's units (state/component_state.h)
+    void captureState(ComponentState& s) const;
+    /// @brief A loaded snapshot -> the live state (setState, after readComponentState)
+    void applyState(const ComponentState& s);
 
     // =========================================================================
     // Processing State

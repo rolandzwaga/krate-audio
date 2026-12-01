@@ -16,6 +16,7 @@
 #include "parameters/param_mapping.h"
 #include "parameters/space_params.h"
 #include "plugin_ids.h"
+#include "stream_to_controller.h"
 
 #include <krate/dsp/effects/cavern_verb.h>
 

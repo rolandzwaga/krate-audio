@@ -38,6 +38,18 @@
 #include <vector>
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
+#include <memory>
+
+namespace {
+/// The controller's load of one arp pack: the one reader (loadArpParams, which
+/// readComponentState runs), then the one mapping (applyArpParamsToController).
+template <typename SetParamFunc>
+void loadArpPackToController(Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
+    auto loaded = std::make_unique<Ruinae::ArpeggiatorParams>();
+    Ruinae::loadArpParams(*loaded, streamer);
+    Ruinae::applyArpParamsToController(*loaded, setParam);
+}
+}  // namespace
 
 using Catch::Approx;
 
@@ -2748,7 +2760,7 @@ TEST_CASE("RatchetParams_ApplyToEngine_ExpandWriteShrink", "[arp][integration][r
     CHECK(arp.ratchetLane().getStep(5) == 1);
 }
 
-// T075b: Controller state sync after load: after loadArpParamsToController loads
+// T075b: Controller state sync after load: after the controller loads
 // ratchet lane data, getParamNormalized returns correct values (FR-038)
 TEST_CASE("RatchetParams_ControllerSync_AfterLoad", "[arp][integration][ratchet][state]") {
     using namespace Ruinae;
@@ -2767,12 +2779,12 @@ TEST_CASE("RatchetParams_ControllerSync_AfterLoad", "[arp][integration][ratchet]
         saveArpParams(original, writer);
     }
 
-    // Read via loadArpParamsToController, capturing setParamNormalized calls
+    // Read via loadArpPackToController, capturing setParamNormalized calls
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     std::map<Steinberg::Vst::ParamID, double> capturedParams;
     {
         Steinberg::IBStreamer reader(stream, kLittleEndian);
-        loadArpParamsToController(reader,
+        loadArpPackToController(reader,
             [&capturedParams](Steinberg::Vst::ParamID id, double val) {
                 capturedParams[id] = val;
             });
@@ -3058,12 +3070,12 @@ TEST_CASE("EuclideanState_ControllerSync_AfterLoad", "[arp][integration][euclide
         saveArpParams(original, writer);
     }
 
-    // Load via loadArpParamsToController, capturing setParamNormalized calls
+    // Load via loadArpPackToController, capturing setParamNormalized calls
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     std::map<Steinberg::Vst::ParamID, double> capturedParams;
     {
         Steinberg::IBStreamer reader(stream, kLittleEndian);
-        loadArpParamsToController(reader,
+        loadArpPackToController(reader,
             [&capturedParams](Steinberg::Vst::ParamID id, double val) {
                 capturedParams[id] = val;
             });
@@ -3320,12 +3332,12 @@ TEST_CASE("ConditionState_ControllerSync_AfterLoad", "[arp][integration][conditi
         saveArpParams(original, writer);
     }
 
-    // Load via loadArpParamsToController, capturing setParamNormalized calls
+    // Load via loadArpPackToController, capturing setParamNormalized calls
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     std::map<Steinberg::Vst::ParamID, double> capturedParams;
     {
         Steinberg::IBStreamer reader(stream, kLittleEndian);
-        loadArpParamsToController(reader,
+        loadArpPackToController(reader,
             [&capturedParams](Steinberg::Vst::ParamID id, double val) {
                 capturedParams[id] = val;
             });
@@ -3554,12 +3566,12 @@ TEST_CASE("SpiceHumanize_ControllerSync_AfterLoad",
         saveArpParams(original, writer);
     }
 
-    // Read via loadArpParamsToController, capturing setParamNormalized calls
+    // Read via loadArpPackToController, capturing setParamNormalized calls
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     std::map<Steinberg::Vst::ParamID, double> capturedParams;
     {
         Steinberg::IBStreamer reader(stream, kLittleEndian);
-        loadArpParamsToController(reader,
+        loadArpPackToController(reader,
             [&capturedParams](Steinberg::Vst::ParamID id, double val) {
                 capturedParams[id] = val;
             });

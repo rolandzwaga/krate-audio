@@ -13,6 +13,9 @@
 
 #include "ui/markov_matrix_editor_logic.h"
 
+#include <array>
+#include <cstddef>
+
 using Catch::Approx;
 namespace Logic = Gradus::MarkovMatrixEditorLogic;
 
@@ -162,4 +165,37 @@ TEST_CASE("Gradus markov editor valueFromDragY handles degenerate cell",
     CHECK(Logic::valueFromDragY(100.0f, 100.0f, 100.0f) == Approx(0.0f));
     // Inverted cell (shouldn't happen but guard against it)
     CHECK(Logic::valueFromDragY(100.0f, 120.0f, 100.0f) == Approx(0.0f));
+}
+
+// -----------------------------------------------------------------------------
+// shownPresetIndex: the dropdown shows Custom when the cells no longer match (user ruling 2026-11-30)
+// -----------------------------------------------------------------------------
+
+TEST_CASE("Gradus markov editor shows Custom when the cells no longer match the preset",
+          "[gradus][markov][ui][state-paths]")
+{
+    // The cells exactly as a preset pick writes them: the preset's floats, stored as doubles and read back as floats.
+    auto cellsOf = [](Krate::DSP::MarkovPreset preset) {
+        std::array<float, Krate::DSP::kMarkovMatrixSize> cells{};
+        const auto& matrix = Krate::DSP::getMarkovPresetMatrix(preset);
+        for (std::size_t i = 0; i < cells.size(); ++i) {
+            cells[i] = static_cast<float>(static_cast<double>(matrix[i]));
+        }
+        return cells;
+    };
+
+    for (int p = 0; p <= 4; ++p) {
+        INFO("preset " << p);
+        CHECK(Logic::shownPresetIndex(p, cellsOf(static_cast<Krate::DSP::MarkovPreset>(p))) == p);
+    }
+
+    auto jazzEdited = cellsOf(Krate::DSP::MarkovPreset::Jazz);
+    jazzEdited[10] = 0.9f;  // host automation moved one cell
+    CHECK(Logic::shownPresetIndex(1, jazzEdited) == 5);
+
+    // Jazz selected while the cells hold Classical (a load or automation wrote them): Custom.
+    CHECK(Logic::shownPresetIndex(1, cellsOf(Krate::DSP::MarkovPreset::Classical)) == 5);
+
+    // Custom stays Custom, whatever the cells hold.
+    CHECK(Logic::shownPresetIndex(5, cellsOf(Krate::DSP::MarkovPreset::Uniform)) == 5);
 }

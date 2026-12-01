@@ -32,6 +32,11 @@ static const Steinberg::FUID kProcessorUID(0xA1B2C3D4, 0xE5F67890, 0x12345678, 0
 // UUID generated specifically for Disrumpo (unique from Iterum)
 static const Steinberg::FUID kControllerUID(0xF0E1D2C3, 0xB4A59687, 0x78563412, 0xEFCDAB90);
 
+// The preset-browser load kind (Krate::Plugins::PresetLoadKind): a whole component state applied like setState,
+// except that the processor keeps its own SharedDisplayBridge instance ID (a preset names a patch, not a
+// processor; a host load adopts the stream's ID).
+inline constexpr int64_t kPresetLoadKeepInstanceIdKind = 1;
+
 // ==============================================================================
 // Parameter ID Encoding (FR-002, FR-003)
 // ==============================================================================
@@ -715,8 +720,15 @@ constexpr const char* getMorphLinkModeName(MorphLinkMode mode) noexcept {
 // - v12: Band Tone/Bias modulation targets (kParamsPerBand 6→8, dest index migration)
 // - v13: Per-band Morph X/Y Link modes (2 int8 per band after morph smoothing;
 //        older streams load with both links None)
+// - v14: One unit per field (state-path audit Phase 5, T9.1): the 20 fields v13 stored
+//        normalized (sweep frequency, sweep LFO rate, sweep envelope times, LFO 1/2 rate
+//        and phase, the modulation sources' rates and times, Rungler rate) are stored in
+//        the state's own units (Hz, ms, degrees), same layout. readComponentState converts
+//        the normalized values of v13 and older.
 // ==============================================================================
-constexpr int32_t kPresetVersion = 13;
+constexpr int32_t kPresetVersion = 14;
+/// The first version that stores every field in the state's own units (v14).
+constexpr int32_t kStateVersionOwnUnits = 14;
 
 /// Migration table: old note index (v9, 15 entries) -> new dropdown index (v10, 21 entries).
 /// Old encoding: NoteValue * 3 + NoteModifier (Whole→Sixteenth, None/Dotted/Triplet).

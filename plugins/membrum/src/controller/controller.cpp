@@ -24,6 +24,7 @@
 
 #include "preset/preset_manager.h"
 #include "preset/preset_info.h"
+#include "preset/preset_state_transport.h"
 #include "ui/preset_browser_view.h"
 #include "ui/save_preset_dialog_view.h"
 #include "ui/update_banner_view.h"
@@ -349,40 +350,53 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
             };
         Membrum::ControllerState::applySnapshot(kit, setKitValue,
                                                 {.applySelectedPad = true});
-        for (std::size_t p = 0; p < padParamless_.size(); ++p)
-            padParamless_[p] =
-                Membrum::ControllerState::paramlessFieldsFromSnapshot(kit.pads[p].sound);
         selectedPadIndex_ = kit.selectedPadIndex;
         syncGlobalProxyFromPad(selectedPadIndex_);
     }
 
     // ==========================================================================
     // Phase 6 (T052..T056): create kit + per-pad PresetManager instances.
-    // Two managers, two roots, two browsers. Both use the controller as their
-    // VST3 sync target; the processor pointer is left null: a kit load sends
-    // the blob to the processor ("LoadPresetState", the setState path), a pad
-    // load sends its blob ("LoadPadPreset", State::applyPadPresetSnapshot),
-    // and both mirror it into the params (see the load providers below).
+    // Two managers, two roots, two browsers.
     // ==========================================================================
+    createKitPresetManager({}, {});
+    createPadPresetManager({}, {});
+
+    // Update checker
+    updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeMembrumUpdateConfig());
+
+    return kResultOk;
+}
+
+// One state writer (state-path-audit T3): a kit or pad preset save asks the
+// processor to write it (kKitPresetKind with the session UI mode, kPadPresetKind
+// with the selected pad); the controller writes no blob and only stores the
+// reply. A load goes through the shared single path (the load providers).
+void Controller::createKitPresetManager(std::filesystem::path userDirOverride,
+                                        std::filesystem::path factoryDirOverride)
+{
     kitPresetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        kitPresetConfig(),
-        /*processor*/   nullptr,
-        /*controller*/  this);
-    kitPresetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
-        return kitPresetStateProvider();
+        kitPresetConfig(), std::move(userDirOverride), std::move(factoryDirOverride));
+    kitPresetManager_->setStateRequester([this](std::uint32_t requestId) {
+        const bool advanced =
+            UI::uiModeFromNormalized(static_cast<float>(getParamNormalized(kUiModeId))) == UI::UiMode::Advanced;
+        return Krate::Plugins::requestProcessorState(
+            *this, requestId, Krate::Plugins::PresetSaveKind{.kind = kKitPresetKind, .arg = advanced ? 1 : 0});
     });
     kitPresetManager_->setLoadProvider(
         [this](Steinberg::IBStream* stream,
                const Krate::Plugins::PresetInfo& info) -> bool {
             return kitPresetLoadProvider(stream, info);
         });
+}
 
+void Controller::createPadPresetManager(std::filesystem::path userDirOverride,
+                                        std::filesystem::path factoryDirOverride)
+{
     padPresetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        padPresetConfig(),
-        /*processor*/   nullptr,
-        /*controller*/  this);
-    padPresetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
-        return padPresetStateProvider();
+        padPresetConfig(), std::move(userDirOverride), std::move(factoryDirOverride));
+    padPresetManager_->setStateRequester([this](std::uint32_t requestId) {
+        return Krate::Plugins::requestProcessorState(
+            *this, requestId, Krate::Plugins::PresetSaveKind{.kind = kPadPresetKind, .arg = selectedPadIndex_});
     });
     padPresetManager_->setLoadProvider(
         [this](Steinberg::IBStream* stream,
@@ -392,11 +406,6 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
             // The processor's apply resyncs the pad's macro cache (R-203).
             return padPresetLoadProvider(stream, info);
         });
-
-    // Update checker
-    updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeMembrumUpdateConfig());
-
-    return kResultOk;
 }
 
 // ==============================================================================
@@ -1470,6 +1479,15 @@ tresult PLUGIN_API Controller::notify(Steinberg::Vst::IMessage* message)
     // DataExchange fallback payload.
     if (dataExchangeReceiver_.onMessage(message))
         return kResultOk;
+
+    // The processor's reply to a kit- or pad-preset save (state-path-audit T3):
+    // each manager finishes the save whose request it made, and drops the other.
+    if (kitPresetManager_ && padPresetManager_ &&
+        Krate::Plugins::forwardStateBytes(message, *kitPresetManager_))
+    {
+        Krate::Plugins::forwardStateBytes(message, *padPresetManager_);
+        return kResultOk;
+    }
 
     // T4.36 (MB-284): the processor's migrated Body Trims of a load saved
     // before the strike ceiling, measured at the host rate.

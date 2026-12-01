@@ -39,6 +39,7 @@
 #include <cstring>
 #include <vector>
 #include "vst_event_list.h"
+#include "preset_save_support.h"
 
 using namespace Membrum;
 using namespace Steinberg;
@@ -120,16 +121,15 @@ TEST_CASE("Editor lifecycle: 100 full controller+processor cycles survive ASan",
             REQUIRE(ctl.setComponentState(&stateBlob) == kResultOk);
         }
 
-        // Preset load path: same kit preset provider the UI exercises.
+        // Preset load path: the same kit preset load provider the UI exercises.
+        // A kit load reaches the processor first (state-path-audit T5), so it
+        // runs on a connected pair, with the kit this controller would save.
         if ((cycle % 7) == 0)
         {
-            IBStream* kitStream = ctl.kitPresetStateProvider();
-            if (kitStream != nullptr)
-            {
-                kitStream->seek(0, IBStream::kIBSeekSet, nullptr);
-                ctl.kitPresetLoadProvider(kitStream);
-                kitStream->release();
-            }
+            Membrum::TestHelpers::ConnectedMembrum pair;
+            auto kitStream = Membrum::TestHelpers::streamOfBytes(
+                Membrum::TestHelpers::kitPresetFromControllerParams(ctl));
+            CHECK(pair.ctrl.kitPresetLoadProvider(kitStream));
         }
 
         // Drive a UI-mode parameter change on the controller. The Acoustic/

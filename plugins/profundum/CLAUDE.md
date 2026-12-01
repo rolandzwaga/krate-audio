@@ -22,6 +22,9 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
 - **Buses:** 1 event input, 1 stereo audio output, **no `addAudioInput()`**. `kSupportedNumChannels` is
   `02` and `au-info.plist` declares exactly `Inputs 0 / Outputs 2`; a mismatch between the bus layout and
   those two files is the documented AU `-10875` init failure.
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** flat base 0 with 100-ID section gaps. The **reserved map is load-bearing** — a later phase
   must claim its own band, never squat in another (code of record: the comment above
   `enum ParameterIDs` in `src/plugin_ids.h`, and the `k{Section}ParamRangeEnd` constants in it):
@@ -80,9 +83,11 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
   word 3. The hidden performance parameters (4–7) are never
   written or read. Version `> 3` → `kResultFalse`, nothing changed. A v1 (36-byte) stream loads the globals and macros
   and resets both endpoints, the note and morph-control fields, the seed and both names to their defaults. A v2 (526-byte)
-  stream loads everything but the names, which reset to the defaults `A` and `B`. A truncated stream keeps the prior
-  value of every field it does not hold completely (an endpoint needs all 209 bytes; a short or invalid name block keeps
-  that endpoint's prior name and stops the chain). An empty name is the default name. `setState` makes no engine call:
+  stream loads everything but the names, which reset to the defaults `A` and `B`. A truncated stream loads the default
+  of every field it does not hold completely, and so does a rejected endpoint or a hostile value (an endpoint needs all
+  209 bytes; a short or invalid name block stops the chain; user ruling 2026-12-01). One reader does it for the
+  processor and the controller: `parameters/component_state.h` (`readComponentState`, `writeComponentState`,
+  `componentStateToController`). An empty name is the default name. `setState` makes no engine call:
   the next `process()` applies the endpoints, then the morph-control fields, then the runtime blob only if its target,
   ramp and mode match. `process()` never touches the names; the processor holds them under `namesMutex_`, taken only by
   `notify`, `getState` and `setState`. A name edit in the editor sends **`kMsgEndpointName`**
@@ -134,10 +139,11 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
 - **Browser:** the header `PresetBrowserButton` custom view is one `OutlineBrowserButton` ("PRESETS") that opens the
   shared `PresetBrowserView` overlay (added in `didOpen`, removed in `willClose`; tabs "All" + the seven categories). No
   current-preset name, no previous / next, no new state. A preset load does **not** go through per-parameter host edits:
-  the controller sends the whole component stream as **`kMsgLoadPresetState`** (`"ProfundumLoadPresetState"`,
-  ctl → proc, binary `"state"` of at most 4096 bytes, `plugin_ids.h`), `Processor::notify` applies it through the
-  `setState` body, and the controller then mirrors the same bytes and calls `restartComponent(kParamValuesChanged)`. That
-  is how the seed, the morph runtime block and the endpoint names reach the processor.
+  the controller sends the whole component stream as the shared preset load message (`loadPresetStateSinglePath`,
+  `plugins/shared/src/preset/preset_state_transport.h`), `Processor::notify` applies it through `setState`, and the
+  controller then mirrors the same bytes and calls `restartComponent(kParamValuesChanged)` and `setDirty`. That is how
+  the seed, the morph runtime block and the endpoint names reach the processor. A save asks the processor for its
+  `getState` bytes by message (`requestProcessorState`).
   `Processor::setEngineSeamsForTest(const ProfundumEngineSeams&)` (P-11) is a test-only hook: the engine observer seams
   (`dsp/include/krate/dsp/systems/profundum_engine_observer.h`) applied at the next `setupProcessing`; default all off.
 - **Tests:** `profundum_tests` (namespace `ProfundumPluginTest`; every case carries `[profundum]`). The timed CPU

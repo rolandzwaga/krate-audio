@@ -17,7 +17,6 @@
 #include "base/source/fstreamer.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "public.sdk/source/vst/utility/dataexchange.h"
-#include "public.sdk/source/common/memorystream.h"
 #include "pluginterfaces/vst/ivstdataexchange.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "pluginterfaces/vst/ivstmidilearn.h"
@@ -41,6 +40,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -56,6 +56,8 @@ namespace Disrumpo {
 // Forward declarations
 class SpectrumDisplay;
 class DynamicNodeSelector;
+struct ComponentState;         // state/component_state.h
+struct ComponentStateTrailer;  // state/component_state.h
 class MorphPad;
 class SweepIndicator;
 
@@ -187,6 +189,14 @@ public:
     /// Get the preset manager instance
     Krate::Plugins::PresetManager* getPresetManager() const { return presetManager_.get(); }
 
+    /// Test only: rebuilds the preset manager over @p userDir / @p factoryDir (the state-paths probe never writes
+    /// to the real preset folders). Never with an editor open: its views hold the old manager.
+    Krate::Plugins::PresetManager* presetManagerForTest(std::filesystem::path userDir,
+                                                        std::filesystem::path factoryDir) {
+        createPresetManager(std::move(userDir), std::move(factoryDir));
+        return presetManager_.get();
+    }
+
     /// Test seam: every DynamicNodeSelector view the controller holds a raw pointer to (D-061).
     [[nodiscard]] std::vector<const VSTGUI::CView*> cachedNodeSelectorsForTest() const;
 
@@ -195,12 +205,6 @@ public:
 
     /// Test seam: the spectrum display of the open editor (nullptr when closed).
     [[nodiscard]] const SpectrumDisplay* spectrumDisplayForTest() const { return spectrumDisplay_; }
-
-    /// Create a memory stream containing the current component state
-    /// Used for preset saving - serializes controller's parameter values
-    /// in the same format as Processor::getState()
-    /// @return New MemoryStream (caller must release), or nullptr on failure
-    Steinberg::MemoryStream* createComponentStateStream();
 
     // ===========================================================================
     // IMidiMapping (FR-028, FR-029)
@@ -520,7 +524,7 @@ private:
     // ==========================================================================
 
     /// Guard flag: when true, per-param view updates are suppressed.
-    /// Set during bulk parameter loads (setComponentState, loadComponentStateWithNotify)
+    /// Set during bulk parameter loads (applyComponentState)
     /// to avoid thousands of individual invalidRect() calls that crash VSTGUI.
     bool bulkParamLoad_ = false;
 
@@ -554,24 +558,17 @@ private:
     // Preset Loading Helpers
     // ==========================================================================
 
-    /// Edit a parameter with full notification (beginEdit + setParamNormalized + performEdit + endEdit)
-    /// Used when loading presets to notify the host of parameter changes
-    void editParamWithNotify(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value);
+    /// Builds the preset manager and its save / load wiring (empty paths: the platform preset folders)
+    void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
 
-    /// Load component state from stream with host notification
-    /// Same parsing as setComponentState(), but calls performEdit to propagate changes to processor
-    /// @param state Stream containing component state in Processor::getState() format
-    /// @return true on success
-    bool loadComponentStateWithNotify(Steinberg::IBStream* state);
+    /// A component state -> the parameters: readComponentState (the one reader, state/component_state.h), then
+    /// applyStateToParams. setComponentState (a host load, which adopts the stream's instance ID) and a
+    /// preset-browser load (which keeps this controller's) both run it.
+    Steinberg::tresult applyComponentState(Steinberg::IBStream* state, bool adoptInstanceId);
 
-    template <typename ParamSetter>
-    bool parseComponentState(Steinberg::IBStreamer& streamer, int32_t version, ParamSetter&& setter);
-
-    /// After parseComponentState: the state trailer's tagged blocks in either order, the MorphPad node positions
-    /// (passed to @p setter; the corners for a state without them) and the instance ID (adopted when
-    /// @p adoptInstanceId)
-    template <typename ParamSetter>
-    void parseStateTrailer(Steinberg::IBStreamer& streamer, const ParamSetter& setter, bool adoptInstanceId);
+    /// The sections @p s carries -> the normalized parameters (the VST3 boundary's conversion), the shape shadow
+    /// storage and the selected-node proxies; the trailer's instance ID when @p adoptInstanceId.
+    void applyStateToParams(const ComponentState& s, const ComponentStateTrailer& trailer, bool adoptInstanceId);
 };
 
 } // namespace Disrumpo

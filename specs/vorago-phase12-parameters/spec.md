@@ -543,9 +543,13 @@ int32 version
 
 `setState` accepts versions 1 and 2; a version-1 stream loads the v1 block and leaves every Phase 12
 field at its registered default; a version `> 2` loads nothing and returns `kResultFalse`. Loading is
-EOF-safe per field (a failed read stops the load and leaves that field and all later ones unchanged),
-rejects non-finite floats (field unchanged, `detail::isFinite`), clamps finite floats to the plain range
-and clamps discrete indices into range. The controller mirror inverts every mapping.
+EOF-safe per field (a failed read stops the load, and that field and all later ones take their
+registered defaults), rejects non-finite floats (the field takes its registered default,
+`detail::isFinite`), clamps finite floats to the plain range and clamps discrete indices into range.
+Whatever the instance held before the load never survives it: a field the stream lacks or rejects
+loads its registered default in the processor and in the controller alike (amended 2026-12-01, user
+ruling 2026-12-01, state-path audit; "unchanged" kept the prior value before). The controller mirror
+inverts every mapping.
 
 ### C-8. The seed table
 
@@ -685,7 +689,10 @@ every latched note receives `engine_->noteOff`. No `dsp/` change.
 ### E. State and controller
 
 - **FR-040** `getState` / `setState` per C-7; `setComponentState` mirrors it through every pack's
-  `load…ParamsToController`.
+  `load…ParamsToController`. Since the state-path audit (T9.6) both read through the one reader,
+  `readComponentState` (`parameters/component_state.h`), into a fresh pack set at the registered
+  defaults, and the controller sets every persisted parameter from it (amended 2026-12-01, user ruling
+  2026-12-01).
 - **FR-041** Controller `initialize` registers every pack; `getParamStringByValue` formats every pack
   (dB, %, Hz, ms, s, labels).
 - **FR-045** Sustain and channel pressure are not written to state and are reset to 0 by `setState`.

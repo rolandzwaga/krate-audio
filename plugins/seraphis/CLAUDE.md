@@ -16,6 +16,9 @@ Auto-loads when working under `plugins/seraphis/`. Root `CLAUDE.md` still applie
 - **Buses:** 1 event input, 1 stereo audio output, **no `addAudioInput()`**. `kSupportedNumChannels` is
   `02` and `au-info.plist` declares exactly `Inputs 0 / Outputs 2`; a mismatch between the bus layout and
   those two files is the documented AU `-10875` init failure.
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** flat base 0 with 100-ID section gaps. The **reserved map is load-bearing** — a later phase
   must claim its own band, never squat in another:
 
@@ -130,20 +133,15 @@ message thread  Processor::notify() → applyEditMessage()
    │            rejection is the second line of defence, never the first.
    ├─ kinds 1/4/5 (ratio+amp, blend, tilt) → stageSlotEdit() → the Phase 9 three-buffer staging ring
    │                                          → spectralSlotsHandoff_ (release) → audio thread
-   ├─ kinds 2/3 (pan, mask)                → atomic override table + partialOverridesPending_ (release)
-   │                                          → audio thread does the fan-out
-   └─ kind 8 (PresetState, Phase 12 hotfix 2026-08-05) → SECOND binary attribute "state" = a whole
-                                              component-state stream → Processor::setState() on the
-                                              message thread (the project-load path). This is the
-                                              preset browser's LOAD transport: the controller's
-                                              loadComponentStateWithNotify() sends it, then replays
-                                              every param via beginEdit/performEdit/endEdit for the
-                                              host. Save = createComponentStateStream() (IComponent
-                                              query on the handler, Innexus precedent).
+   └─ kinds 2/3 (pan, mask)                → atomic override table + partialOverridesPending_ (release)
+                                              → audio thread does the fan-out
    ▼
 audio thread  process(): partialOverridesPending_.exchange(acquire) → repushPartialOverrides()
               → SeraphisEngine::setPartialPositionAllVoices / setPartialMaskAllVoices / clearPartialMaskAllVoices
 ```
+
+The preset browser does not use this channel: save and load take the shared preset state transport
+(`preset_state_transport.h`), and a browser load is applied by `Processor::setState`, the project-load path.
 
 - **The per-partial fan-outs are audio-thread-only.** They write `HarmonicCloud`'s pan/mask state, which
   `process()` also reads and writes. Calling them from the message thread is a data race — that is the

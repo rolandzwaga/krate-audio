@@ -444,7 +444,7 @@ void runPerPadSustainTest(const std::string& subcat, const std::string& kitName,
 
     // Decode the kit so we can iterate the enabled pads.
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
 
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
     {
@@ -684,7 +684,7 @@ void runRapidHitSingleKitTest(const std::string& subcat,
     }
 
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
 
     // Build the list of enabled pads.
     std::vector<int16> enabled;
@@ -819,7 +819,7 @@ void runRapidHitWithVelocityVariation(const std::string& subcat,
     }
 
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
 
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
@@ -911,7 +911,7 @@ void runRapidNoteOnOffPairs(const std::string& subcat,
     }
 
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
 
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
@@ -1440,25 +1440,32 @@ TEST_CASE("Kick→snare gap 1000ms vel 0.787",
 // statistical sampling across many trials with small timing variations.
 // If ANY iteration produces sustained sine, the worst-case window-run
 // is reported and the test fails.
+// The 60 iterations run as two test cases of 30 (iterations [0, 30) and
+// [30, 60) of the one LCG sequence): as one case they held a gate shard for
+// ~93 s against a ~50-90 s median.
 // ============================================================================
-TEST_CASE("Stress: kick-then-snare on Jazz Brushes (44.1 kHz, randomized)",
-          "[membrum][processor][infinite_ring][regression][factory][kick_snare][stress]")
+namespace {
+
+constexpr int kStressIterations = 60;
+
+void runJazzBrushesStress(int firstIteration, int endIteration)
 {
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
 
-    constexpr int kIterations = 60;
     int   worstRun         = 0;
     int   worstIter        = -1;
     int   worstGapBlocks   = -1;
     float worstVel         = 0.0f;
     float worstPeakAt2s    = 0.0f;
 
-    // Deterministic LCG -- reproducible random timings.
+    // Deterministic LCG -- reproducible random timings. The iterations before
+    // firstIteration draw their numbers and are skipped, so every iteration
+    // gets the same timings as in the one 60-iteration sequence.
     std::uint32_t rng = 1;
     auto next = [&]() { rng = rng * 1103515245u + 12345u; return rng; };
 
-    for (int it = 0; it < kIterations; ++it)
+    for (int it = 0; it < endIteration; ++it)
     {
         // Vary gap (0..400 ms), velocity (0.5..1.0), and a small "warmup"
         // render before the kick that nudges block phase relative to
@@ -1466,6 +1473,8 @@ TEST_CASE("Stress: kick-then-snare on Jazz Brushes (44.1 kHz, randomized)",
         const int   gapBlocks = static_cast<int>(next() % 70);  // 0..70 blocks ≈ 0..400 ms @ 44.1k/256
         const float velocity  = 0.5f + (next() % 1000) * 0.0005f;
         const int   warmupBlocks = static_cast<int>(next() % 8);
+        if (it < firstIteration)
+            continue;
 
         EnvFixture f(44100.0, 256);
         kitStream->seek(0, IBStream::kIBSeekSet, nullptr);
@@ -1533,6 +1542,20 @@ TEST_CASE("Stress: kick-then-snare on Jazz Brushes (44.1 kHz, randomized)",
     // Failing condition: ≥ 30 windows sustained = 3 s continuous sine
     // (the user's described "3-4 seconds" lower bound).
     CHECK(worstRun < 30);
+}
+
+} // namespace
+
+TEST_CASE("Stress: kick-then-snare on Jazz Brushes (44.1 kHz, randomized): iterations 1-30",
+          "[membrum][processor][infinite_ring][regression][factory][kick_snare][stress]")
+{
+    runJazzBrushesStress(0, kStressIterations / 2);
+}
+
+TEST_CASE("Stress: kick-then-snare on Jazz Brushes (44.1 kHz, randomized): iterations 31-60",
+          "[membrum][processor][infinite_ring][regression][factory][kick_snare][stress]")
+{
+    runJazzBrushesStress(kStressIterations / 2, kStressIterations);
 }
 
 // ============================================================================
@@ -1661,7 +1684,7 @@ TEST_CASE("Diagnostic: dump installed Jazz Brushes snare params",
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
     const auto& snare = kit.pads[2];
     WARN("Snare exciter=" << static_cast<int>(snare.exciterType)
          << " body=" << static_cast<int>(snare.bodyModel));
@@ -1713,7 +1736,7 @@ TEST_CASE("Recipe: JB → Tabla → JB never produces tonal output on any pad",
     {
         blob->seek(0, IBStream::kIBSeekSet, nullptr);
         KitSnapshot kit;
-        REQUIRE(Membrum::State::readKitBlob(blob, kit) == kResultOk);
+        REQUIRE(Membrum::State::readComponentState(blob, kit) == kResultOk);
         std::vector<int16> pads;
         for (int p = 0; p < Membrum::kNumPads; ++p)
             if (kit.pads[static_cast<std::size_t>(p)].sound[Membrum::kSlotEnabled] >= 0.5)
@@ -2085,7 +2108,7 @@ TEST_CASE("Stress: 50 iterations of rapid hits + quiet on Jazz Brushes",
     }
 
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
         if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)

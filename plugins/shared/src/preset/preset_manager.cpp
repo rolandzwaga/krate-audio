@@ -1,12 +1,14 @@
 #include "preset_manager.h"
+#include "preset_state_transport.h"
 #include "../platform/preset_paths.h"
 
-#include "pluginterfaces/vst/ivstcomponent.h"
-#include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/vstpresetfile.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <cctype>
@@ -17,6 +19,13 @@
 namespace Krate::Plugins {
 
 namespace {
+
+/// "<what>: N bytes (the limit is M bytes, 16 MiB)": the error a refused over-cap preset save or load shows.
+std::string stateTooLargeError(const char* what, std::uint64_t bytes) {
+    return std::string(what) + ": " + std::to_string(bytes) + " bytes (the limit is " +
+           std::to_string(kMaxPresetStateBytes) + " bytes, " + std::to_string(kMaxPresetStateBytes / (std::size_t{1024} * 1024)) +
+           " MiB)";
+}
 
 // FR-065: the five XML entities, so a description round-trips through the Info chunk's Comment attribute.
 std::string xmlEscapeAttribute(const std::string& text) {
@@ -82,18 +91,24 @@ std::string commentFromMetaXml(const std::string& xml) {
 
 constexpr Steinberg::int32 kMaxMetaInfoBytes = 1 << 20;  // a larger Info chunk is malformed; nothing is read
 
+/// A state request ID unique across every manager in the process (Membrum runs two on one controller), never 0.
+std::uint32_t nextStateRequestId() {
+    static std::atomic<std::uint32_t> counter{0};
+    std::uint32_t id = counter.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (id == 0) {
+        id = counter.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+    return id;
+}
+
 }  // namespace
 
 PresetManager::PresetManager(
     PresetManagerConfig config,
-    Steinberg::Vst::IComponent* processor,
-    Steinberg::Vst::IEditController* controller,
     std::filesystem::path userDirOverride,
     std::filesystem::path factoryDirOverride
 )
     : config_(std::move(config))
-    , processor_(processor)
-    , controller_(controller)
     , userDirOverride_(std::move(userDirOverride))
     , factoryDirOverride_(std::move(factoryDirOverride))
 {
@@ -227,10 +242,8 @@ bool PresetManager::loadPreset(const PresetInfo& preset) {
         return false;
     }
 
-    // Check if we can load via load provider (controller-only path)
-    bool useLoadProvider = ((processor_ == nullptr) && loadProvider_);
-    if (!processor_ && !loadProvider_) {
-        lastError_ = "No component or load provider available";
+    if (!loadProvider_) {
+        lastError_ = "No load provider available";
         return false;
     }
 
@@ -248,7 +261,7 @@ bool PresetManager::loadPreset(const PresetInfo& preset) {
 
     bool success = false;
 
-    if (useLoadProvider) {
+    {
         // Use PresetFile to parse the preset and extract component state
         Steinberg::Vst::PresetFile presetFile(stream);
         bool chunkListOk = presetFile.readChunkList();
@@ -257,7 +270,10 @@ bool PresetManager::loadPreset(const PresetInfo& preset) {
         if (seekOk) {
             // Get the entry for component state chunk
             const auto* entry = presetFile.getEntry(Steinberg::Vst::kComponentState);
-            if (entry) {
+            if (entry && std::cmp_greater(entry->size, kMaxPresetStateBytes)) {
+                // Refused before a byte of it is read: nothing reaches the load provider or the processor.
+                lastError_ = stateTooLargeError("Preset state too large", static_cast<std::uint64_t>(entry->size));
+            } else if (entry) {
                 // Create a read-only stream for just the component state chunk
                 auto componentStream = Steinberg::owned(
                     new Steinberg::Vst::ReadOnlyBStream(stream, entry->offset, entry->size));
@@ -273,14 +289,6 @@ bool PresetManager::loadPreset(const PresetInfo& preset) {
         } else {
             lastError_ = "Failed to seek to component state";
         }
-    } else {
-        // Standard VST3 loading with processor access
-        success = Steinberg::Vst::PresetFile::loadPreset(
-            stream,
-            config_.processorUID,
-            processor_,
-            controller_
-        );
     }
 
     stream->release();
@@ -298,7 +306,8 @@ bool PresetManager::loadPreset(const PresetInfo& preset) {
 bool PresetManager::savePreset(
     const std::string& name,
     const std::string& subcategory,
-    const std::string& description
+    const std::string& description,
+    SaveCompletion onLateCompletion
 ) {
     if (!isValidPresetName(name)) {
         lastError_ = "Invalid preset name";
@@ -306,9 +315,8 @@ bool PresetManager::savePreset(
     }
 
     // Check if we have a way to get the component state
-    bool useStateProvider = ((processor_ == nullptr) && stateProvider_);
-    if (!processor_ && !stateProvider_) {
-        lastError_ = "No component or state provider available";
+    if (!stateRequester_ && !stateProvider_) {
+        lastError_ = "No state requester or state provider available";
         return false;
     }
 
@@ -345,64 +353,159 @@ bool PresetManager::savePreset(
         xml << R"(  <Attr id="Comment" value=")" << xmlEscapeAttribute(description) << "\" type=\"string\"/>\n";
     }
     xml << "</MetaInfo>\n";
-    std::string xmlStr = xml.str();
 
-    // Open file stream for writing
-    auto *stream = Steinberg::Vst::FileStream::open(presetPath.string().c_str(), "wb");
-    if (!stream) {
-        lastError_ = "Failed to create preset file: " + presetPath.string();
+    return saveWithComponentState(presetPath, xml.str(), "Failed to save preset data", std::move(onLateCompletion));
+}
+
+// T1: with a state requester the bytes come from the processor's own getState, by message. A reply inside the request
+// (the usual case) finishes the save here; a later one finishes it in onStateBytes. Either way, nothing touches the
+// target until the bytes are in hand (T0).
+bool PresetManager::saveWithComponentState(const std::filesystem::path& target, std::string xml,
+                                           const char* failureMessage, SaveCompletion onLateCompletion) {
+    if (pendingSave_) {
+        lastError_ = "A preset save is still waiting for the processor";
         return false;
     }
 
-    bool success = false;
+    if (stateRequester_) {
+        const std::uint32_t requestId = nextStateRequestId();
+        pendingSave_ = PendingSave{.requestId = requestId,
+                                   .target = target,
+                                   .xml = std::move(xml),
+                                   .failureMessage = failureMessage,
+                                   .started = std::chrono::steady_clock::now(),
+                                   .completion = std::move(onLateCompletion)};
+        requestInFlight_ = true;
+        replyInsideRequestOk_ = false;
+        const bool sent = stateRequester_(requestId);
+        requestInFlight_ = false;
 
-    if (useStateProvider) {
-        // Use state provider callback to get component state stream
-        Steinberg::IBStream* componentStream = stateProvider_();
-        if (!componentStream) {
-            stream->release();
-            lastError_ = "Failed to obtain component state";
+        if (!pendingSave_ || pendingSave_->requestId != requestId) {
+            return replyInsideRequestOk_;  // answered inside the request; lastError_ is already set
+        }
+        if (!sent) {
+            pendingSave_.reset();
+            lastError_ = "Could not get the processor's state";
             return false;
         }
-
-        // Use stream-based savePreset overload
-        success = Steinberg::Vst::PresetFile::savePreset(
-            stream,
-            config_.processorUID,
-            componentStream,
-            nullptr,  // No controller stream needed
-            xmlStr.c_str(),
-            static_cast<Steinberg::int32>(xmlStr.size())
-        );
-
-        componentStream->release();
-    } else {
-        // Use IComponent-based savePreset (original approach)
-        success = Steinberg::Vst::PresetFile::savePreset(
-            stream,
-            config_.processorUID,
-            processor_,
-            controller_,
-            xmlStr.c_str(),
-            static_cast<Steinberg::int32>(xmlStr.size())
-        );
-    }
-
-    stream->release();
-
-    if (!success) {
-        lastError_ = "Failed to save preset data";
-        // Try to clean up failed file
-        std::error_code ec;
-        std::filesystem::remove(presetPath, ec);
+        lastError_ = "Waiting for the processor's state";
         return false;
     }
 
-    lastError_.clear();
+    Steinberg::IBStream* componentStream = stateProvider_();
+    if (componentStream == nullptr) {
+        lastError_ = "Failed to obtain component state";
+        return false;
+    }
+    const bool written = writePresetFile(target, xml, *componentStream, failureMessage);
+    componentStream->release();
+    if (written) {
+        lastError_.clear();
+    }
+    return written;
+}
+
+void PresetManager::onStateBytes(std::uint32_t requestId, const void* data, std::size_t size) {
+    if (!pendingSave_ || pendingSave_->requestId != requestId) {
+        return;  // a reply to a request this manager did not make, or one that timed out or was cancelled
+    }
+    PendingSave pending = std::move(*pendingSave_);
+    pendingSave_.reset();
+
+    bool written = false;
+    if (data == nullptr || size == 0) {
+        lastError_ = "The processor returned an empty state";  // never an empty preset (F9)
+    } else {
+        auto componentStream = Steinberg::owned(new Steinberg::MemoryStream());
+        std::vector<char> bytes(static_cast<const char*>(data), static_cast<const char*>(data) + size);
+        Steinberg::int32 copied = 0;
+        componentStream->write(bytes.data(), static_cast<Steinberg::int32>(bytes.size()), &copied);
+        componentStream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+        written = writePresetFile(pending.target, pending.xml, *componentStream, pending.failureMessage.c_str());
+        if (written) {
+            lastError_.clear();
+        }
+    }
+
+    if (requestInFlight_) {
+        replyInsideRequestOk_ = written;  // savePreset / overwritePreset return it
+        return;
+    }
+    if (pending.completion) {
+        pending.completion(written);
+    }
+}
+
+void PresetManager::pollPendingSave() {
+    pollPendingSave(std::chrono::steady_clock::now());
+}
+
+void PresetManager::pollPendingSave(std::chrono::steady_clock::time_point now) {
+    if (!pendingSave_ || now - pendingSave_->started < kStateReplyTimeout) {
+        return;
+    }
+    SaveCompletion completion = std::move(pendingSave_->completion);
+    pendingSave_.reset();
+    lastError_ = "The processor did not answer the save request";
+    if (completion) {
+        completion(false);
+    }
+}
+
+// T0 (F9): the component state is obtained before any file is opened, and the preset is written to a temporary file
+// next to the target that replaces it only once it is complete. A failed save therefore leaves no file, and a failed
+// overwrite leaves the old bytes as they were.
+bool PresetManager::writePresetFile(const std::filesystem::path& target, const std::string& xml,
+                                    Steinberg::IBStream& componentStream, const char* failureMessage) {
+    // The browser never writes a preset it cannot load: an over-cap state is refused before any file is opened.
+    Steinberg::int64 start = 0;
+    Steinberg::int64 end = 0;
+    if (componentStream.tell(&start) == Steinberg::kResultOk &&
+        componentStream.seek(0, Steinberg::IBStream::kIBSeekEnd, &end) == Steinberg::kResultOk) {
+        componentStream.seek(start, Steinberg::IBStream::kIBSeekSet, nullptr);
+        if (end - start > static_cast<Steinberg::int64>(kMaxPresetStateBytes)) {
+            lastError_ = stateTooLargeError("State too large for a preset", static_cast<std::uint64_t>(end - start));
+            return false;
+        }
+    }
+
+    std::filesystem::path tempPath = target;
+    tempPath += ".tmp";  // ".tmp" extension: the scan lists only ".vstpreset" files
+
+    auto* stream = Steinberg::Vst::FileStream::open(tempPath.string().c_str(), "wb");
+    if (stream == nullptr) {
+        lastError_ = "Failed to create preset file: " + tempPath.string();
+        return false;
+    }
+
+    bool success = Steinberg::Vst::PresetFile::savePreset(
+        stream,
+        config_.processorUID,
+        &componentStream,
+        nullptr,  // No controller stream needed
+        xml.c_str(),
+        static_cast<Steinberg::int32>(xml.size())
+    );
+    stream->release();  // closes the file, so the rename below can replace the target
+
+    std::error_code ec;
+    if (success) {
+        std::filesystem::rename(tempPath, target, ec);
+        success = !ec;
+    }
+    if (!success) {
+        std::error_code removeEc;
+        std::filesystem::remove(tempPath, removeEc);
+        lastError_ = failureMessage;
+        if (ec) {
+            lastError_ += ": " + ec.message();
+        }
+        return false;
+    }
     return true;
 }
 
-bool PresetManager::overwritePreset(const PresetInfo& preset) {
+bool PresetManager::overwritePreset(const PresetInfo& preset, SaveCompletion onLateCompletion) {
     if (preset.isFactory) {
         lastError_ = "Cannot overwrite factory presets";
         return false;
@@ -414,9 +517,8 @@ bool PresetManager::overwritePreset(const PresetInfo& preset) {
     }
 
     // Check if we have a way to get the component state
-    bool useStateProvider = ((processor_ == nullptr) && stateProvider_);
-    if (!processor_ && !stateProvider_) {
-        lastError_ = "No component or state provider available";
+    if (!stateRequester_ && !stateProvider_) {
+        lastError_ = "No state requester or state provider available";
         return false;
     }
 
@@ -434,55 +536,9 @@ bool PresetManager::overwritePreset(const PresetInfo& preset) {
         xml << R"(  <Attr id="Comment" value=")" << xmlEscapeAttribute(preset.description) << "\" type=\"string\"/>\n";
     }
     xml << "</MetaInfo>\n";
-    std::string xmlStr = xml.str();
 
-    // Open file stream for writing (overwrites existing)
-    auto *stream = Steinberg::Vst::FileStream::open(preset.path.string().c_str(), "wb");
-    if (!stream) {
-        lastError_ = "Failed to open preset file for writing: " + preset.path.string();
-        return false;
-    }
-
-    bool success = false;
-
-    if (useStateProvider) {
-        Steinberg::IBStream* componentStream = stateProvider_();
-        if (!componentStream) {
-            stream->release();
-            lastError_ = "Failed to obtain component state";
-            return false;
-        }
-
-        success = Steinberg::Vst::PresetFile::savePreset(
-            stream,
-            config_.processorUID,
-            componentStream,
-            nullptr,
-            xmlStr.c_str(),
-            static_cast<Steinberg::int32>(xmlStr.size())
-        );
-
-        componentStream->release();
-    } else {
-        success = Steinberg::Vst::PresetFile::savePreset(
-            stream,
-            config_.processorUID,
-            processor_,
-            controller_,
-            xmlStr.c_str(),
-            static_cast<Steinberg::int32>(xmlStr.size())
-        );
-    }
-
-    stream->release();
-
-    if (!success) {
-        lastError_ = "Failed to overwrite preset data";
-        return false;
-    }
-
-    lastError_.clear();
-    return true;
+    return saveWithComponentState(preset.path, xml.str(), "Failed to overwrite preset data",
+                                  std::move(onLateCompletion));
 }
 
 bool PresetManager::deletePreset(const PresetInfo& preset) {

@@ -1,8 +1,9 @@
 // ==============================================================================
 // Factory presets and v1 state streams load (regression, Gradus 1.10.5)
 // ==============================================================================
-// The factory .vstpreset files carry state version 1 (tools/gradus_preset_format.h), the version Gradus 1.0-1.5
-// wrote; its body is the v2 arp block. Until 1.8.0 every loader ignored the version word. Spec 142 (1.8.0) made the
+// The factory .vstpreset files carried state version 1, the version Gradus 1.0-1.5 wrote; its body is the v2 arp
+// block. (Since the state-path audit they are Processor::getState output, version 3; the v1 case below keeps old
+// projects covered.) Until 1.8.0 every loader ignored the version word. Spec 142 (1.8.0) made the
 // processor accept only 2 and 3, and the audit remediation (1.10.x) gave the controller the same gate, so no factory
 // preset loaded and neither did a project saved by Gradus 1.0-1.5. No test loaded a shipped preset, so nothing
 // noticed. These cases drive every shipped preset through each load path a host or the preset browser uses.
@@ -13,6 +14,7 @@
 #include "processor/processor.h"
 
 #include <public.sdk/source/common/memorystream.h>
+#include <public.sdk/source/vst/hosting/hostclasses.h>
 #include <public.sdk/source/vst/vstpresetfile.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -41,7 +43,7 @@ namespace {
     return owned(FileStream::open(file.string().c_str(), "rb"));
 }
 
-/// A v1 stream as Gradus 1.0-1.5 and the preset generator write it: version 1, then the arp block.
+/// A v1 stream as Gradus 1.0-1.5 wrote it: version 1, then the arp block.
 [[nodiscard]] IPtr<MemoryStream> v1Stream(const Gradus::ArpeggiatorParams& params) {
     auto stream = owned(new MemoryStream());
     IBStreamer writer(stream, kLittleEndian);
@@ -71,8 +73,17 @@ TEST_CASE("Gradus factory presets load in the processor and the controller", "[g
         }
         REQUIRE(processor.terminate() == kResultOk);
 
+        // The preset browser's load reaches the processor first (state-path-audit T5): a host context and a
+        // connected processor.
+        HostApplication host;
+        Gradus::Processor browserProcessor;
+        REQUIRE(browserProcessor.initialize(&host) == kResultOk);
         Gradus::Controller controller;
-        REQUIRE(controller.initialize(nullptr) == kResultOk);
+        REQUIRE(controller.initialize(&host) == kResultOk);
+        auto* procConn = static_cast<IConnectionPoint*>(static_cast<AudioEffect*>(&browserProcessor));
+        auto* ctrlConn = static_cast<IConnectionPoint*>(static_cast<EditControllerEx1*>(&controller));
+        REQUIRE(controller.connect(procConn) == kResultOk);
+        REQUIRE(browserProcessor.connect(ctrlConn) == kResultOk);
         {
             IPtr<IBStream> stream = openPreset(file);
             REQUIRE(stream != nullptr);
@@ -86,7 +97,10 @@ TEST_CASE("Gradus factory presets load in the processor and the controller", "[g
             auto chunk = owned(new ReadOnlyBStream(stream, entry->offset, entry->size));
             CHECK(controller.loadComponentStateWithNotify(chunk));
         }
+        browserProcessor.disconnect(ctrlConn);
+        controller.disconnect(procConn);
         REQUIRE(controller.terminate() == kResultOk);
+        REQUIRE(browserProcessor.terminate() == kResultOk);
     }
 }
 

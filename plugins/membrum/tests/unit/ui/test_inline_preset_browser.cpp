@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "controller/controller.h"
+#include "preset_save_support.h"
 #include "processor/processor.h"
 #include "plugin_ids.h"
 #include "preset/preset_info.h"
@@ -51,7 +52,7 @@ std::vector<char> blobBytes(IBStream* stream)
 
 std::vector<char> kitBlob(Membrum::Controller& controller)
 {
-    IBStream* s = controller.kitPresetStateProvider();
+    IBStream* s = Membrum::TestHelpers::newStreamOfBytes(Membrum::TestHelpers::kitPresetFromControllerParams(controller));
     REQUIRE(s != nullptr);
     auto bytes = blobBytes(s);
     s->release();
@@ -60,7 +61,7 @@ std::vector<char> kitBlob(Membrum::Controller& controller)
 
 std::vector<char> padBlob(Membrum::Controller& controller)
 {
-    IBStream* s = controller.padPresetStateProvider();
+    IBStream* s = Membrum::TestHelpers::newStreamOfBytes(Membrum::TestHelpers::padPresetFromControllerParams(controller, controller.selectedPadIndexForTest()));
     REQUIRE(s != nullptr);
     auto bytes = blobBytes(s);
     s->release();
@@ -108,8 +109,9 @@ TEST_CASE("Inline preset browser: Next from the second of two same-named presets
 TEST_CASE("Inline preset browser: a project load clears the kit name and a pad switch shows that pad's name",
           "[controller][preset_browser]")
 {
-    Membrum::Controller controller;
-    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    // A preset load reaches the processor first (state-path-audit T5): a connected pair.
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& controller = pair.ctrl;
 
     const auto kit = kitBlob(controller);
     REQUIRE_FALSE(kit.empty());
@@ -148,6 +150,4 @@ TEST_CASE("Inline preset browser: a project load clears the kit name and a pad s
     CHECK(controller.lastKitPresetNameForTest() == "Kit B");
     CHECK(controller.padPresetNameForTest(2).empty());
     CHECK(controller.padPresetNameForTest(5).empty());
-
-    REQUIRE(controller.terminate() == kResultOk);
 }

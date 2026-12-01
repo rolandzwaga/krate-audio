@@ -16,6 +16,7 @@
 #include "plugin_ids.h"
 
 #include "public.sdk/source/common/memorystream.h"
+#include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "base/source/fstreamer.h"
 
 #include <algorithm>
@@ -219,9 +220,9 @@ TEST_CASE("Controller round-trip: Processor save -> Controller load", "[controll
 // =============================================================================
 // A state older than a field does not carry it. Whichever path loads the state
 // (host: Processor::setState + Controller::setComponentState; preset browser:
-// Controller::loadComponentStateWithNotify, which reaches the processor only
-// through performEdit), that field must take its default, never the value the
-// previously loaded preset left behind.
+// Controller::loadComponentStateWithNotify, which sends the state to the
+// processor's setState and mirrors it), that field must take its default, never
+// the value the previously loaded preset left behind.
 
 namespace {
 
@@ -467,28 +468,32 @@ TEST_CASE("Legacy state loads identical values via setState and via the browser 
     loadIntoProcessor(*procA, legacy);
     loadIntoController(*ctrlA, legacy);
 
-    // (b) browser path: the controller loads the file and performEdits each
-    // parameter; the host forwards the edits to the processor.
+    // (b) browser path: the controller sends the file to the processor's
+    // setState (state-path-audit T5, one apply path) and mirrors it; any edit it
+    // still hands the host is forwarded to the processor as a host does.
     // (c) the same browser load into a fresh pair, as the reference for (b).
     struct Pair {
+        Steinberg::Vst::HostApplication hostApp;  // a host context, so the controller can message the processor
         std::unique_ptr<TestableProcessor> proc = makeTestableProcessor();
         BrowserLoadController* ctrl = new BrowserLoadController();
         EditForwardingHandler host;
     };
     auto browserLoad = [&legacy](Pair& pair) {
         pair.ctrl->setComponentHandler(&pair.host);
+        REQUIRE(pair.ctrl->connect(pair.proc.get()) == Steinberg::kResultOk);
         std::vector<char> bytes = legacy;
         Steinberg::MemoryStream stream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
         REQUIRE(pair.ctrl->loadComponentStateWithNotify(&stream));
         pair.proc->processParameterChanges(&pair.host.edits);
+        pair.ctrl->disconnect(pair.proc.get());
     };
     Pair b;
-    b.ctrl->initialize(nullptr);
+    b.ctrl->initialize(&b.hostApp);
     loadIntoProcessor(*b.proc, previous);
     loadIntoController(*b.ctrl, previous);
     browserLoad(b);
     Pair c;
-    c.ctrl->initialize(nullptr);
+    c.ctrl->initialize(&c.hostApp);
     browserLoad(c);
     auto* ctrlB = b.ctrl;
 

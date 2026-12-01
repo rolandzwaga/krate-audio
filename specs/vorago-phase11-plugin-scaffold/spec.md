@@ -587,8 +587,9 @@ param-type swaps on registered IDs, ever"* (roadmap line 559) applies from the m
 - **FR-045** `getState()` writes `int32 kCurrentStateVersion`, then `saveGlobalParams`, then
   `saveMacroParams`, via `Steinberg::IBStreamer(state, kLittleEndian)`.
 - **FR-046** `setState()` reads the version first and returns `kResultFalse` for a version greater
-  than `kCurrentStateVersion`. It loads the packs in the same order. A short or truncated stream leaves
-  the unread parameters at their current values and corrupts nothing.
+  than `kCurrentStateVersion`. It loads the packs in the same order. A short or truncated stream loads
+  the unread parameters at their registered defaults and corrupts nothing (amended 2026-12-01, user
+  ruling 2026-12-01, state-path audit; it left them at their current values before).
 - **FR-047** `Controller::setComponentState()` reads the same stream through the
   `load…ParamsToController` helpers, so every registered parameter updates when a preset loads.
 - **FR-048** `Controller::initialize()` MUST register exactly the fourteen parameters.
@@ -842,7 +843,8 @@ Each criterion gives its metric, its threshold, and the test or command that mea
   then `getState` → fresh `setState` → `getState`, and the two streams are **byte-identical**; (2) the
   default state's stream decodes to `gravity == 0.5f` and polyphony 4; (3) a stream with version
   `kCurrentStateVersion + 1` → `kResultFalse`, and the parameters are unchanged; (4) a stream cut after
-  the global block leaves the macros at their prior values; (5) the controller clause:
+  the global block loads the macros at their registered defaults (amended 2026-12-01, user ruling
+  2026-12-01; it left them at their prior values before); (5) the controller clause:
   `Controller::setComponentState` on stream (1) moves every registered parameter to the streamed value
   within `1e-6`. *(Roadmap line 537.)*
 - **SC-011 — Bus configuration is exactly instrument-shaped.** `Vorago_ProcessorBusSetup`: 1 event

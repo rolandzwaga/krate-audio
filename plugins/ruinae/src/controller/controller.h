@@ -31,7 +31,6 @@
 #include <array>
 #include <atomic>
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <cstdint>
 #include <utility>
@@ -63,6 +62,11 @@ class RandomModDisplay;
 }
 
 namespace Ruinae {
+
+template <typename RouteTable>
+struct StatePackSet;
+struct ScratchVoiceRoutes;
+using ScratchStatePacks = StatePackSet<ScratchVoiceRoutes>;  // parameters/component_state.h
 
 // ==============================================================================
 // Controller Class
@@ -620,38 +624,23 @@ protected:
     // ==========================================================================
     // Protected (not private) to enable test subclass access via `using` pattern.
 
-    /// Create a memory stream containing the current component state
-    /// Delegates to host via getComponentState() -- does NOT re-serialize
-    /// @return New MemoryStream (caller must release), or nullptr on failure
-    Steinberg::MemoryStream* createComponentStateStream();
-
-    /// Load component state from stream with host notification
-    /// Hands the bytes to the processor ("LoadPresetState": the same parse and
-    /// apply as Processor::setState, R-196), then mirrors setComponentState()
-    /// deserialization, but calls editParamWithNotify
+    /// The preset browser's load (state-path-audit T5, R-196): the processor applies the state through its
+    /// setState (arp-only: only its arp pack, kPresetLoadArpOnlyKind), the controller mirrors the same bytes
+    /// through applyComponentState, and the host hears one restartComponent + setDirty. No performEdit replay.
     /// @param state Stream containing component state in Processor::getState() format
     /// @param arpOnly If true, only arp parameters are applied; all others are read but discarded
-    /// @return true on success
+    /// @return true when the processor and the controller both accepted the state
     bool loadComponentStateWithNotify(Steinberg::IBStream* state, bool arpOnly = false);
 
-    /// Edit a parameter with full host notification
-    /// Sequence: beginEdit -> setParamNormalized -> performEdit -> endEdit
-    void editParamWithNotify(Steinberg::Vst::ParamID id,
-                             Steinberg::Vst::ParamValue value);
+    /// The one controller parser of a component state: setComponentState (a host load) and the preset
+    /// browser's mirror both run it. @p refuseUnreadable: an empty or unknown-version stream is refused (a
+    /// preset) instead of keeping the current values (a host load).
+    Steinberg::tresult applyComponentState(Steinberg::IBStream* state, bool arpOnly, bool refuseUnreadable);
 
-    /// Shared state deserialization logic used by both setComponentState and
-    /// loadComponentStateWithNotify. The setter callback determines whether
-    /// params are applied silently (host init) or with host notification
-    /// (preset browser). The default state is parsed first (R-212), so packs
-    /// the stream does not reach show their defaults; each parameter is then
-    /// set once, with its final value.
-    using SetParamFunc = std::function<void(Steinberg::Vst::ParamID, double)>;
-    bool loadStateCore(Steinberg::IBStreamer& streamer, Steinberg::int32 version,
-                       const SetParamFunc& setParam, bool arpOnly);
-
-    /// loadStateCore's parse of one stream after its version field
-    bool loadStateFields(Steinberg::IBStreamer& streamer, Steinberg::int32 version,
-                         const SetParamFunc& setParam, bool arpOnly);
+    /// The one state -> normalized-parameter mapping: what readComponentState read (every pack, the ones
+    /// the stream lacks at their defaults, R-212) set as parameters, and the voice routes cached and shown.
+    /// @p arpOnly: only the arp pack is applied.
+    void applyStateToParams(const ScratchStatePacks& packs, const ArpeggiatorParams& arp, bool arpOnly);
 };
 
 } // namespace Ruinae

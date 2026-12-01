@@ -55,6 +55,63 @@ struct SpectralParams {
 };
 
 // ==============================================================================
+// SpectralState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in SpectralParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct SpectralState {
+    int fftSize{1024};
+    float baseDelay{250.0f};
+    float spread{0.0f};
+    int spreadDirection{0};
+    float feedback{0.4f};
+    float feedbackTilt{0.0f};
+    bool freeze{false};
+    float diffusion{0.0f};
+    float dryWet{0.5f};
+    int spreadCurve{0};
+    float stereoWidth{0.0f};
+    int timeMode{1};
+    int noteValue{Parameters::kNoteValueDefaultIndex};
+};
+
+/// The saved fields of @p params.
+inline SpectralState toSpectralState(const SpectralParams& params) {
+    SpectralState s;
+    s.fftSize = params.fftSize.load(std::memory_order_relaxed);
+    s.baseDelay = params.baseDelay.load(std::memory_order_relaxed);
+    s.spread = params.spread.load(std::memory_order_relaxed);
+    s.spreadDirection = params.spreadDirection.load(std::memory_order_relaxed);
+    s.feedback = params.feedback.load(std::memory_order_relaxed);
+    s.feedbackTilt = params.feedbackTilt.load(std::memory_order_relaxed);
+    s.freeze = params.freeze.load(std::memory_order_relaxed);
+    s.diffusion = params.diffusion.load(std::memory_order_relaxed);
+    s.dryWet = params.dryWet.load(std::memory_order_relaxed);
+    s.spreadCurve = params.spreadCurve.load(std::memory_order_relaxed);
+    s.stereoWidth = params.stereoWidth.load(std::memory_order_relaxed);
+    s.timeMode = params.timeMode.load(std::memory_order_relaxed);
+    s.noteValue = params.noteValue.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applySpectralState(const SpectralState& s, SpectralParams& params) {
+    params.fftSize.store(s.fftSize, std::memory_order_relaxed);
+    params.baseDelay.store(s.baseDelay, std::memory_order_relaxed);
+    params.spread.store(s.spread, std::memory_order_relaxed);
+    params.spreadDirection.store(s.spreadDirection, std::memory_order_relaxed);
+    params.feedback.store(s.feedback, std::memory_order_relaxed);
+    params.feedbackTilt.store(s.feedbackTilt, std::memory_order_relaxed);
+    params.freeze.store(s.freeze, std::memory_order_relaxed);
+    params.diffusion.store(s.diffusion, std::memory_order_relaxed);
+    params.dryWet.store(s.dryWet, std::memory_order_relaxed);
+    params.spreadCurve.store(s.spreadCurve, std::memory_order_relaxed);
+    params.stereoWidth.store(s.stereoWidth, std::memory_order_relaxed);
+    params.timeMode.store(s.timeMode, std::memory_order_relaxed);
+    params.noteValue.store(s.noteValue, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 // Called from Processor::processParameterChanges() when a spectral param changes.
@@ -383,75 +440,73 @@ inline Steinberg::tresult formatSpectralParam(
 // Save/load spectral parameters to/from stream.
 // ==============================================================================
 
-inline void saveSpectralParams(
-    const SpectralParams& params,
+inline void writeSpectralState(const SpectralState& state,
     Steinberg::IBStreamer& streamer)
 {
-    streamer.writeInt32(params.fftSize.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.baseDelay.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.spread.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.spreadDirection.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedback.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedbackTilt.load(std::memory_order_relaxed));
-    Steinberg::int32 freeze = params.freeze.load(std::memory_order_relaxed) ? 1 : 0;
+    streamer.writeInt32(state.fftSize);
+    streamer.writeFloat(state.baseDelay);
+    streamer.writeFloat(state.spread);
+    streamer.writeInt32(state.spreadDirection);
+    streamer.writeFloat(state.feedback);
+    streamer.writeFloat(state.feedbackTilt);
+    Steinberg::int32 freeze = state.freeze ? 1 : 0;
     streamer.writeInt32(freeze);
-    streamer.writeFloat(params.diffusion.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.dryWet.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.spreadCurve.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.stereoWidth.load(std::memory_order_relaxed));
+    streamer.writeFloat(state.diffusion);
+    streamer.writeFloat(state.dryWet);
+    streamer.writeInt32(state.spreadCurve);
+    streamer.writeFloat(state.stereoWidth);
 
     // Tempo Sync (spec 041)
-    streamer.writeInt32(params.timeMode.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noteValue.load(std::memory_order_relaxed));
+    streamer.writeInt32(state.timeMode);
+    streamer.writeInt32(state.noteValue);
 }
 
-inline void loadSpectralParams(
-    SpectralParams& params,
+inline void readSpectralState(SpectralState& state,
     Steinberg::IBStreamer& streamer)
 {
     Steinberg::int32 intVal = 0;
     float floatVal = 0.0f;
 
     if (streamer.readInt32(intVal)) {
-        params.fftSize.store(intVal, std::memory_order_relaxed);
+        state.fftSize = intVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.baseDelay.store(floatVal, std::memory_order_relaxed);
+        state.baseDelay = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.spread.store(floatVal, std::memory_order_relaxed);
+        state.spread = floatVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.spreadDirection.store(intVal, std::memory_order_relaxed);
+        state.spreadDirection = intVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.feedback.store(floatVal, std::memory_order_relaxed);
+        state.feedback = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.feedbackTilt.store(floatVal, std::memory_order_relaxed);
+        state.feedbackTilt = floatVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.freeze.store(intVal != 0, std::memory_order_relaxed);
+        state.freeze = intVal != 0;
     }
     if (streamer.readFloat(floatVal)) {
-        params.diffusion.store(floatVal, std::memory_order_relaxed);
+        state.diffusion = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.dryWet.store(floatVal, std::memory_order_relaxed);
+        state.dryWet = floatVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.spreadCurve.store(intVal, std::memory_order_relaxed);
+        state.spreadCurve = intVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.stereoWidth.store(floatVal, std::memory_order_relaxed);
+        state.stereoWidth = floatVal;
     }
 
     // Tempo Sync (spec 041)
     if (streamer.readInt32(intVal)) {
-        params.timeMode.store(intVal, std::memory_order_relaxed);
+        state.timeMode = intVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.noteValue.store(intVal, std::memory_order_relaxed);
+        state.noteValue = intVal;
     }
 }
 
@@ -461,12 +516,10 @@ inline void loadSpectralParams(
 // Called from Controller::setComponentState() to sync processor state to UI.
 // ==============================================================================
 
-// Template function that reads spectral params from stream and calls setParam callback
+// Template function that maps the saved spectral fields to normalized values through setParam
 // SetParamFunc signature: void(Steinberg::Vst::ParamID paramId, double normalizedValue)
 template <typename SetParamFunc>
-inline void loadSpectralParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void spectralStateToController(const SpectralState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -474,90 +527,68 @@ inline void loadSpectralParamsToController(
     float floatVal = 0.0f;
 
     // FFT Size: 512=0, 1024=1, 2048=2, 4096=3 -> normalized = index/3
-    if (streamer.readInt32(intVal)) {
-        int index = 0;
-        if (intVal <= 512) index = 0;
-        else if (intVal <= 1024) index = 1;
-        else if (intVal <= 2048) index = 2;
-        else index = 3;
-        setParam(kSpectralFFTSizeId, static_cast<double>(index) / 3.0);
-    }
+    intVal = state.fftSize;
+    int index = 0;
+    if (intVal <= 512) index = 0;
+    else if (intVal <= 1024) index = 1;
+    else if (intVal <= 2048) index = 2;
+    else index = 3;
+    setParam(kSpectralFFTSizeId, static_cast<double>(index) / 3.0);
 
     // Base Delay: 0-2000ms -> normalized = val/2000
-    if (streamer.readFloat(floatVal)) {
-        setParam(kSpectralBaseDelayId, static_cast<double>(floatVal / 2000.0f));
-    }
+    floatVal = state.baseDelay;
+    setParam(kSpectralBaseDelayId, static_cast<double>(floatVal / 2000.0f));
 
     // Spread: 0-2000ms -> normalized = val/2000
-    if (streamer.readFloat(floatVal)) {
-        setParam(kSpectralSpreadId, static_cast<double>(floatVal / 2000.0f));
-    }
+    floatVal = state.spread;
+    setParam(kSpectralSpreadId, static_cast<double>(floatVal / 2000.0f));
 
     // Spread Direction: 0-4 -> normalized = val / 4
-    if (streamer.readInt32(intVal)) {
-        setParam(kSpectralSpreadDirectionId,
-                 static_cast<double>(std::clamp(intVal, 0, kSpectralSpreadDirectionCount - 1))
-                     / (kSpectralSpreadDirectionCount - 1));
-    }
+    intVal = state.spreadDirection;
+    setParam(kSpectralSpreadDirectionId,
+             static_cast<double>(std::clamp(intVal, 0, kSpectralSpreadDirectionCount - 1))
+                 / (kSpectralSpreadDirectionCount - 1));
 
     // Feedback: 0-1.2 -> normalized = val/1.2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kSpectralFeedbackId, static_cast<double>(floatVal / 1.2f));
-    }
+    floatVal = state.feedback;
+    setParam(kSpectralFeedbackId, static_cast<double>(floatVal / 1.2f));
 
     // Feedback Tilt: -1.0 to +1.0 -> normalized = (val+1)/2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kSpectralFeedbackTiltId, static_cast<double>((floatVal + 1.0f) / 2.0f));
-    }
+    floatVal = state.feedbackTilt;
+    setParam(kSpectralFeedbackTiltId, static_cast<double>((floatVal + 1.0f) / 2.0f));
 
     // Freeze: boolean
-    if (streamer.readInt32(intVal)) {
-        setParam(kSpectralFreezeId, intVal ? 1.0 : 0.0);
-    }
+    intVal = state.freeze ? 1 : 0;
+    setParam(kSpectralFreezeId, intVal ? 1.0 : 0.0);
 
     // Diffusion: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kSpectralDiffusionId, static_cast<double>(floatVal));
-    }
+    floatVal = state.diffusion;
+    setParam(kSpectralDiffusionId, static_cast<double>(floatVal));
 
     // Dry/Wet: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kSpectralMixId, static_cast<double>(floatVal));
-    }
+    floatVal = state.dryWet;
+    setParam(kSpectralMixId, static_cast<double>(floatVal));
 
     // Spread Curve: 0-5 -> normalized = val / 5
-    if (streamer.readInt32(intVal)) {
-        setParam(kSpectralSpreadCurveId,
-                 static_cast<double>(std::clamp(intVal, 0, kSpectralSpreadCurveCount - 1))
-                     / (kSpectralSpreadCurveCount - 1));
-    }
+    intVal = state.spreadCurve;
+    setParam(kSpectralSpreadCurveId,
+             static_cast<double>(std::clamp(intVal, 0, kSpectralSpreadCurveCount - 1))
+                 / (kSpectralSpreadCurveCount - 1));
 
     // Stereo Width: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kSpectralStereoWidthId, static_cast<double>(floatVal));
-    }
+    floatVal = state.stereoWidth;
+    setParam(kSpectralStereoWidthId, static_cast<double>(floatVal));
 
     // Tempo Sync (spec 041)
     // Time Mode: 0=Free, 1=Synced -> normalized = val (already 0 or 1)
-    if (streamer.readInt32(intVal)) {
-        setParam(kSpectralTimeModeId, static_cast<double>(intVal));
-    }
+    intVal = state.timeMode;
+    setParam(kSpectralTimeModeId, static_cast<double>(intVal));
 
     // Note Value: 0-19 -> normalized = val/19
-    if (streamer.readInt32(intVal)) {
-        setParam(kSpectralNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
-    }
+    intVal = state.noteValue;
+    setParam(kSpectralNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
 }
 
 // Convenience wrapper for EditControllerEx1
-inline void syncSpectralParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadSpectralParamsToController(streamer,
-        [&controller](Steinberg::Vst::ParamID paramId, double normalizedValue) {
-            controller.setParamNormalized(paramId, normalizedValue);
-        });
-}
 
 } // namespace Iterum

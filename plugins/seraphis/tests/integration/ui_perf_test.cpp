@@ -65,6 +65,7 @@
 #include "processor/cloud_frame.h"
 #include "processor/processor.h"
 #include "seraphis_test_fixture.h"
+#include "perf_paired_measure.h"
 #include "ui/edit_message.h"
 
 #include "plugin_ids.h"
@@ -817,6 +818,8 @@ TEST_CASE("Seraphis_Phase11_UsesNoPlatformApi", "[ui][phase11]") {
 
 namespace {
 
+namespace Perf = SeraphisTest::Perf;
+
 // -----------------------------------------------------------------------------
 // The anchors
 // -----------------------------------------------------------------------------
@@ -1023,99 +1026,10 @@ template <typename Prelude, typename Render>
     return best;
 }
 
-/// Two whole-process() configurations measured INSIDE ONE TRIAL LOOP, A then B in
-/// every trial, each keeping its own best-of-N.
-///
-/// WHY INTERLEAVED RATHER THAN TWO SEQUENTIAL CALLS. The SC-009 differential's
-/// bound is 0.10 point of one core - ~0.3 % of the measured quantity - which is
-/// well inside the drift two back-to-back best-of-16 windows can accumulate on a
-/// warm machine (the banner's own run-to-run band is ~1.0 point). Alternating the
-/// two configurations trial by trial makes any monotone drift common-mode: it
-/// lands in BOTH bests, and the delta subtracts it out.
-///
-/// THE OTHER TWO DIFFERENTIALS ARE MEASURED SEQUENTIALLY, AND WHAT THAT COSTS IS
-/// STATED RATHER THAN HIDDEN. SC-014 arm 7's two configurations are not free to
-/// toggle - panBits cannot be un-authored, there being no clearing EditMessage -
-/// so its baseline has to be the window before the overrides exist; SC-031's
-/// baseline is defined as the STATIC slot set, i.e. before any edit has been
-/// sent, for the same "measure the thing the criterion names" reason. Both
-/// deltas therefore carry the drift term this pairing removes, empirically
-/// +-1.5 points on this machine. That is why their bounds are 27x and 10x looser
-/// than SC-009's, and it is a real weakness of those two arms: a drift-favoured
-/// window can mask up to ~1.5 points of genuine marginal cost. A negative delta
-/// on either is evidence of the drift, not of a free feature.
-///
-/// THE WITHIN-TRIAL ORDER IS COUNTERBALANCED (A,B then B,A on alternating
-/// trials), and that is load-bearing rather than fussy. A FIXED order does not
-/// cancel drift, it CONVERTS it into a bias with a sign: the two sequential arms
-/// below both measured their SECOND window ~0.5 and ~1.5 points FASTER than their
-/// first on this machine, and a fixed A-then-B loop hands that whole trend to B.
-/// Measured: with a fixed order this differential read +0.95 points on a subject
-/// whose own two-pass cold data puts it inside the noise floor. Alternating gives
-/// each arm an equal number of first and second positions, so a monotone drift
-/// lands in both bests and subtracts out.
-///
-/// `enterA` / `enterB` run OUTSIDE the clock, once per window, and are the only
-/// thing that distinguishes the two arms.
-struct PairedNs {
-    double a = 0.0;
-    double b = 0.0;
-};
-
-template <typename Enter, typename Render>
-[[nodiscard]] double timedWindowNs(int blocksPerTrial, const Enter& enter, const Render& render) {
-    enter();
-    double ns = 0.0;
-    for (int b = 0; b < blocksPerTrial; ++b) {
-        const auto start = std::chrono::steady_clock::now();
-        render();
-        const auto end = std::chrono::steady_clock::now();
-        ns += std::chrono::duration<double, std::nano>(end - start).count();
-    }
-    return ns / static_cast<double>(blocksPerTrial);
-}
-
-template <typename EnterA, typename EnterB, typename Render>
-[[nodiscard]] PairedNs bestNsPerBlockPaired(int trials, int blocksPerTrial, const EnterA& enterA,
-                                            const EnterB& enterB, const Render& render) {
-    PairedNs out{.a = std::numeric_limits<double>::max(), .b = std::numeric_limits<double>::max()};
-    for (int trial = 0; trial < trials; ++trial) {
-        if ((trial % 2) == 0) {
-            out.a = std::min(out.a, timedWindowNs(blocksPerTrial, enterA, render));
-            out.b = std::min(out.b, timedWindowNs(blocksPerTrial, enterB, render));
-        } else {
-            out.b = std::min(out.b, timedWindowNs(blocksPerTrial, enterB, render));
-            out.a = std::min(out.a, timedWindowNs(blocksPerTrial, enterA, render));
-        }
-    }
-    return out;
-}
-
-/// The report row every DIFFERENTIAL arm prints (ruling (a), 2026-08-04). It
-/// carries the subject, the same-run baseline, the delta in both ns and points,
-/// and the bound - so a reader sees the marginal cost that IS this phase's, and
-/// the absolute figure that is Phase 11.5's, side by side and never conflated.
-[[nodiscard]] std::string deltaRow(const char* label, double subjectNs, double baselineNs,
-                                   double boundNs) {
-    const double deltaNs = subjectNs - baselineNs;
-    std::ostringstream os;
-    os << label << "\n"
-       << "  block budget : " << kBlockBudgetNs << " ns  (512 samples @ 48 kHz)\n"
-       << "  subject      : " << subjectNs << " ns/block  ("
-       << ((subjectNs / kBlockBudgetNs) * 100.0) << " % of one core)\n"
-       << "  same-run base: " << baselineNs << " ns/block  ("
-       << ((baselineNs / kBlockBudgetNs) * 100.0) << " % of one core)\n"
-       << "  DELTA        : " << deltaNs << " ns/block  ("
-       << ((deltaNs / kBlockBudgetNs) * 100.0) << " points)   <- THE CRITERION\n"
-       << "  bound        : " << boundNs << " ns/block  ("
-       << ((boundNs / kBlockBudgetNs) * 100.0) << " points)\n"
-       << "  headroom     : " << (boundNs - deltaNs) << " ns  ("
-       << (((boundNs - deltaNs) / kBlockBudgetNs) * 100.0) << " points)\n"
-       << "  ABSOLUTE (reported, NOT gated by this phase - roadmap Phase 11.5 owns it): "
-       << ((subjectNs / kBlockBudgetNs) * 100.0) << " % vs the 25 % ceiling "
-       << kFullPolyCeilingNs << " ns";
-    return os.str();
-}
+/// The three DIFFERENTIAL arms (SC-009(a), SC-014 arm 7, SC-031) are measured with
+/// perf_paired_measure.h: paired, interleaved windows and the MEDIAN of the per-pair
+/// differences (2026-12-01). The old estimator subtracted two best-of-16 minima
+/// taken seconds apart, and on this box each minimum moved +-300 us run to run.
 
 /// The baseline clause, in ONE place, and it is param_perf_test.cpp:2163-2175's
 /// verbatim shape: it GATES where the number is pinned and REPORTS where it is
@@ -1372,36 +1286,53 @@ TEST_CASE("Seraphis_CloudFrame_CpuBudget", "[.perf][phase11]") {
         audioSink += static_cast<double>(fx->audioL()[0])
                      + static_cast<double>(fx->audioR()[kBlockSize - 1u]);
     };
-    const auto openGate = [&]() { fx->proc->setCloudFrameGateForTest(true); };
-    const auto closeGate = [&]() { fx->proc->setCloudFrameGateForTest(false); };
+    // PAIRED PER BLOCK (perf_paired_measure.h, 2026-12-01): every pair is one
+    // gate-OPEN block and one gate-CLOSED block back to back, the order alternating,
+    // and the criterion is the MEDIAN of the per-pair differences. The producer has
+    // no gate-transition state (it reads the atomic once per process() call), so
+    // flipping the gate every block measures the producer and nothing else.
+    // kCloudFramePairs is the old loop's kPerfTrials x kPerfBlocksPerTrial blocks.
+    // Measured 2026-12-01: the 95 % interval is ~25 us wide against the 10.7 us
+    // bound, and 4x the pairs only narrowed it to ~18 us (the per-pair noise is
+    // correlated) at 2.7x the wall clock, while a +13.3 us injection read red more
+    // clearly at this count. 10.7 us (0.2 % of a ~5 ms block) is about the floor
+    // whole-process timing resolves on this box.
+    constexpr int kCloudFramePairs = kPerfTrials * kPerfBlocksPerTrial;
+    const auto openUnit = [&]() {
+        fx->proc->setCloudFrameGateForTest(true);
+        return Perf::timedNs(renderBlock);
+    };
+    const auto closedUnit = [&]() {
+        fx->proc->setCloudFrameGateForTest(false);
+        return Perf::timedNs(renderBlock);
+    };
 
     const std::size_t attemptsBefore = fx->proc->cloudFramePublishAttemptCountForTest();
-    const PairedNs paired =
-        bestNsPerBlockPaired(kPerfTrials, kPerfBlocksPerTrial, openGate, closeGate, renderBlock);
-    const double openGateNs = paired.a;
-    const double closedGateNs = paired.b;
+    const Perf::PairedResult paired =
+        Perf::pairedMedianDiff(kCloudFramePairs, 1, openUnit, closedUnit);
     const std::size_t attempts =
         fx->proc->cloudFramePublishAttemptCountForTest() - attemptsBefore;
     // Leave the gate as this case found it: arm (b) below measures the stage.
     fx->proc->setCloudFrameGateForTest(true);
 
-    WARN(deltaRow("SC-009(a) THE PRODUCER'S MARGINAL whole-process() COST: gate OPEN minus gate "
-                  "CLOSED, interleaved, same fixture (8 voices held, atmosphere FROZEN at mix "
-                  "1.0, richness 1.0, morph state count 4, effects at maxima, 48 kHz / 512)",
-                  openGateNs, closedGateNs, kProducerDeltaBoundNs));
+    WARN(Perf::pairedRow("SC-009(a) THE PRODUCER'S MARGINAL whole-process() COST: gate OPEN minus "
+                         "gate CLOSED, paired per block, same fixture (8 voices held, atmosphere "
+                         "FROZEN at mix 1.0, richness 1.0, morph state count 4, effects at maxima, "
+                         "48 kHz / 512)",
+                         paired, kProducerDeltaBoundNs, kBlockBudgetNs));
     INFO("publish attempts inside the timed region = " << attempts << ", skipped = "
                                                        << fx->proc
                                                               ->cloudFrameSkippedBlockCountForTest());
     // Every GATE-OPEN timed block published - half the paired loop's blocks, and
     // EXACTLY half: a figure taken with a producer that silently stopped running
     // would make the delta below trivially zero.
-    REQUIRE(attempts == static_cast<std::size_t>(kPerfTrials * kPerfBlocksPerTrial));
+    REQUIRE(attempts == static_cast<std::size_t>(kCloudFramePairs));
     // A 0 ns arm FAILS: it means the clock never ran, not that the block is free.
-    REQUIRE(openGateNs > 0.0);
-    REQUIRE(closedGateNs > 0.0);
+    REQUIRE(paired.subjectMedianNs > 0.0);
+    REQUIRE(paired.baseMedianNs > 0.0);
     // THE CRITERION, RESTATED (ruling (a)). If this fails, the producer gets
     // cheaper - never the bound.
-    REQUIRE((openGateNs - closedGateNs) <= kProducerDeltaBoundNs);
+    REQUIRE(paired.diff.median <= kProducerDeltaBoundNs);
 
     // -------------------------------------------------------------------------
     // (b) THE SNAPSHOT STAGE ALONE
@@ -1553,8 +1484,9 @@ TEST_CASE("Seraphis_CloudFrame_CostsNothingWhenClosed", "[.perf][phase11]") {
 // sweep takes and the one a ParamID-keyed tracker would be blind to.
 //
 // RESTATED 2026-08-04 (ruling (a)): the criterion is now the re-push's MARGINAL
-// whole-process() cost - this same Bloom sweep measured TWICE on one fixture,
-// once with all 64 pan overrides authored and once with NONE - against
+// whole-process() cost - this same Bloom sweep measured on two identical fixtures
+// paired per block (2026-12-01; perf_paired_measure.h), one with all 64 pan
+// overrides authored and one with NONE - against
 // kRepushDeltaBoundNs (2.68 points of one core). The baseline arm keeps the sweep,
 // so the macro-matrix apply(), the smoother travel and the tracker comparison are
 // in BOTH figures and cancel; what the delta isolates is the pan half of
@@ -1569,83 +1501,78 @@ TEST_CASE("Seraphis_CloudFrame_CostsNothingWhenClosed", "[.perf][phase11]") {
 // never a body that cannot unmask.
 // =============================================================================
 TEST_CASE("Seraphis_PartialOverrides_RepushWorstCase", "[.perf][phase11]") {
-    auto fx = std::make_unique<Fixture>();
-    REQUIRE(fx->prepare(kSr48, kBlock) == Steinberg::kResultOk);
-
-    fx->proc->setCloudFrameGateForTest(true);
-    bringToOperatingPoint(*fx);
-    requireOperatingPoint(*fx);
+    // TWO IDENTICAL FIXTURES, PAIRED PER BLOCK (perf_paired_measure.h, 2026-12-01).
+    // panBits cannot be un-authored (there is no clearing EditMessage), so the base
+    // cannot be this fixture later; it is a second fixture at the same operating
+    // point that never gets an override. Both take the SAME Bloom sweep value every
+    // block, each pair times one block of each (the order alternating), and the
+    // criterion is the median of the per-pair differences. The timed block count is
+    // the old two windows': 2 x kPerfTrials x kPerfBlocksPerTrial.
+    auto withPans = std::make_unique<Fixture>();
+    auto noPans = std::make_unique<Fixture>();
+    for (Fixture* f : {withPans.get(), noPans.get()}) {
+        REQUIRE(f->prepare(kSr48, kBlock) == Steinberg::kResultOk);
+        f->proc->setCloudFrameGateForTest(true);
+        bringToOperatingPoint(*f);
+        requireOperatingPoint(*f);
+    }
 
     // ---- The Bloom sweep ----------------------------------------------------
     // A DIFFERENT value every block: re-writing the identical value moves no
     // smoother, leaves the composed spread where it was and produces no re-push
     // at all (the mechanism effects_perf_test.cpp:1224-1229 records for the
-    // class-(b) smoothers).
-    std::size_t sweepStep = 0;
+    // class-(b) smoothers). The write is untimed; the clock brackets the render.
     double audioSink = 0.0;
-    const auto sweepBloom = [&]() {
-        const double v = static_cast<double>(sweepStep % 16u) / 15.0;
-        fx->setParam(Seraphis::kMacroBloomId, v);
-        ++sweepStep;
+    std::size_t stepWith = 0;
+    std::size_t stepNo = 0;
+    const auto sweptBlock = [&audioSink](Fixture& f, std::size_t& step) {
+        f.setParam(Seraphis::kMacroBloomId, static_cast<double>(step % 16u) / 15.0);
+        ++step;
+        return Perf::timedNs([&]() {
+            (void)f.processBlock(kBlock);
+            audioSink += static_cast<double>(f.audioL()[0])
+                         + static_cast<double>(f.audioR()[kBlockSize - 1u]);
+        });
     };
-    const auto renderBlock = [&]() {
-        (void)fx->processBlock(kBlock);
-        audioSink += static_cast<double>(fx->audioL()[0])
-                     + static_cast<double>(fx->audioR()[kBlockSize - 1u]);
-    };
 
-    // Warm the sweep itself: the first few blocks carry the macro smoothers'
-    // travel from their defaults, which is not the steady state being budgeted.
-    for (int b = 0; b < 64; ++b) {
-        sweepBloom();
-        renderBlock();
-    }
-
-    // ---- THE SAME-RUN BASELINE: the identical sweep, NO overrides authored ---
-    // Measured FIRST, before a single pan is authored, because panBits cannot be
-    // un-authored: there is no clearing EditMessage, and inventing one to run the
-    // arms in the other order would put a seam in the shipped processor that
-    // exists only for this measurement. The tracker still fires
-    // repushPartialOverrides() every slice here - it is the PAN half that panBits
-    // gates (processor.cpp:3415), and that is exactly the half this delta prices.
-    REQUIRE(fx->proc->lastPublishedFrameForTest().overriddenBits
-            == static_cast<std::uint64_t>(0));
-    const double noRepushNs =
-        bestNsPerBlock(kPerfTrials, kPerfBlocksPerTrial, sweepBloom, renderBlock);
-
-    // ---- 64 authored pans, i.e. EVERY bit of panBits set --------------------
+    // ---- 64 authored pans on ONE fixture, i.e. EVERY bit of its panBits -----
     // Distinct values per partial so nothing can be constant-folded, inside
     // [-1, +1] where kind 2 clamps anyway (processor.cpp:3719).
+    REQUIRE(noPans->proc->lastPublishedFrameForTest().overriddenBits
+            == static_cast<std::uint64_t>(0));
     for (std::size_t i = 0; i < Krate::DSP::HarmonicCloud::kMaxPartials; ++i) {
-        REQUIRE(sendEdit(*fx->proc, makeEdit(kEditPartialPan, static_cast<std::uint16_t>(i),
-                                             authoredPanFor(i)))
+        REQUIRE(sendEdit(*withPans->proc, makeEdit(kEditPartialPan, static_cast<std::uint16_t>(i),
+                                                   authoredPanFor(i)))
                 == Steinberg::kResultOk);
     }
     // The staging is consumed on the audio thread, so one block has to run before
     // the fan-out has happened at all.
-    REQUIRE(fx->processBlock(kBlock) == Steinberg::kResultOk);
+    REQUIRE(withPans->processBlock(kBlock) == Steinberg::kResultOk);
+    REQUIRE(noPans->processBlock(kBlock) == Steinberg::kResultOk);
     // All 64 bits, asserted rather than assumed - a partial surface here would
     // measure a fraction of the worst case and still pass. These are the
     // PROCESSOR's own staging bitmasks read back off the frame
     // (processor.cpp:4068-4072), i.e. what repushPartialOverrides() will iterate.
-    REQUIRE(fx->proc->lastPublishedFrameForTest().overriddenBits
+    REQUIRE(withPans->proc->lastPublishedFrameForTest().overriddenBits
             == ~static_cast<std::uint64_t>(0));
 
-    // Re-warm with the overrides in place, so the two figures differ by the
-    // fan-out and not by a transient.
+    // Warm the sweep on both: the first blocks carry the macro smoothers' travel
+    // from their defaults and the first re-pushes, not the steady state budgeted.
     for (int b = 0; b < 64; ++b) {
-        sweepBloom();
-        renderBlock();
+        (void)sweptBlock(*withPans, stepWith);
+        (void)sweptBlock(*noPans, stepNo);
     }
 
-    const double repushNs =
-        bestNsPerBlock(kPerfTrials, kPerfBlocksPerTrial, sweepBloom, renderBlock);
+    const auto withUnit = [&]() { return sweptBlock(*withPans, stepWith); };
+    const auto noUnit = [&]() { return sweptBlock(*noPans, stepNo); };
+    const Perf::PairedResult paired =
+        Perf::pairedMedianDiff(kPerfTrials * kPerfBlocksPerTrial, 1, withUnit, noUnit);
     gSink = gSink + audioSink;  // optimization barrier
 
-    WARN(deltaRow("SC-014 arm 7 THE RE-PUSH'S MARGINAL whole-process() COST: the same macro "
-                  "Bloom sweep with 64 pan overrides authored minus with none (2048 pan/mask "
-                  "writes per re-push, cos+sin per pan)",
-                  repushNs, noRepushNs, kRepushDeltaBoundNs));
+    WARN(Perf::pairedRow("SC-014 arm 7 THE RE-PUSH'S MARGINAL whole-process() COST: the same macro "
+                         "Bloom sweep with 64 pan overrides authored minus with none, two fixtures "
+                         "paired per block (2048 pan/mask writes per re-push, cos+sin per pan)",
+                         paired, kRepushDeltaBoundNs, kBlockBudgetNs));
 
     // THE FAN-OUT REALLY RAN, and this is the assertion that shows it rather than
     // the bitmask above: the bitmask is the processor's own message-thread record
@@ -1656,16 +1583,21 @@ TEST_CASE("Seraphis_PartialOverrides_RepushWorstCase", "[.perf][phase11]") {
     // a value still standing here is one the re-push put back. Read at SC-014's
     // own 0.01 band, on a partial whose authored pan is neither an endpoint nor
     // the default.
-    const Krate::DSP::SeraphisEngine& engine = *fx->proc->engineForTest();
+    const Krate::DSP::SeraphisEngine& engine = *withPans->proc->engineForTest();
     CHECK(static_cast<double>(engine.getVoice(0).cloud().getPartialPosition(kPannedPartial))
           == Approx(static_cast<double>(authoredPanFor(kPannedPartial))).margin(0.01));
-    REQUIRE(repushNs > 0.0);
-    REQUIRE(noRepushNs > 0.0);
+    // The base stayed a base: no override reached it across the timed region.
+    REQUIRE(noPans->proc->lastPublishedFrameForTest().overriddenBits
+            == static_cast<std::uint64_t>(0));
+    REQUIRE(stepWith == stepNo);  // both fixtures took the same sweep values
+    REQUIRE(paired.subjectMedianNs > 0.0);
+    REQUIRE(paired.baseMedianNs > 0.0);
     // THE CRITERION, RESTATED (ruling (a)). If this fails, the fan-out gets
     // cheaper (banner) - never the bound and never the ceiling.
-    REQUIRE((repushNs - noRepushNs) <= kRepushDeltaBoundNs);
+    REQUIRE(paired.diff.median <= kRepushDeltaBoundNs);
 
-    REQUIRE(fx->checkCanaries());
+    REQUIRE(withPans->checkCanaries());
+    REQUIRE(noPans->checkCanaries());
     REQUIRE(isFinitePerfValue(audioSink));
 }
 
@@ -1688,13 +1620,15 @@ TEST_CASE("Seraphis_PartialOverrides_RepushWorstCase", "[.perf][phase11]") {
 // 512 / 48 kHz, which is what kEditBlocksPerMessage below spells.
 //
 // RESTATED 2026-08-04 (ruling (a)): the criterion is now the gesture's MARGINAL
-// whole-process() cost - the same warm fixture measured TWICE, once with no
-// gesture at all and once with the 30 Hz drag in flight - against
-// kGestureDeltaBoundNs (1.00 point of one core). The no-gesture arm is measured
-// FIRST, before any EditMessage is sent, so the baseline is a genuinely static
-// slot set and the delta is the whole cost of D1/FR-033a: the relaxed gate's
-// buildSanitized pass plus the 0xFFFFu retry re-arm. The absolute figure is still
-// reported against the 25 % ceiling, which roadmap Phase 11.5 owns.
+// whole-process() cost - two identical warm fixtures paired per three-block window
+// (2026-12-01; perf_paired_measure.h), one with the 30 Hz drag in flight and one
+// that never receives an EditMessage - against kGestureDeltaBoundNs (1.00 point of
+// one core). The base is a genuinely static slot set and the delta is the whole
+// cost of D1/FR-033a: the relaxed gate's buildSanitized pass plus the 0xFFFFu retry
+// re-arm. A single fixture alternating "drag" and "no drag" windows would not do:
+// the retry re-arm keeps costing after a handoff, so it would leak into the base.
+// The absolute figure is still reported against the 25 % ceiling, which roadmap
+// Phase 11.5 owns.
 //
 // IF THIS FAILS, THE PUSH GETS CHEAPER, IN THIS ORDER: (1) narrow
 // spectralRetryMask_ at processor.cpp:3444 to the voices that can still reject -
@@ -1726,12 +1660,19 @@ constexpr std::uint16_t kDraggedPartial = 0;
 }  // namespace
 
 TEST_CASE("Seraphis_EditGestureInFlight_FitsTheBudget", "[.perf][phase11]") {
-    auto fx = std::make_unique<Fixture>();
-    REQUIRE(fx->prepare(kSr48, kBlock) == Steinberg::kResultOk);
-
-    fx->proc->setCloudFrameGateForTest(true);
-    bringToOperatingPoint(*fx);
-    requireOperatingPoint(*fx);
+    // TWO IDENTICAL FIXTURES, PAIRED PER THREE-BLOCK WINDOW (perf_paired_measure.h,
+    // 2026-12-01): `dragged` carries the 30 Hz drag, `still` never receives an
+    // EditMessage. A window is kEditBlocksPerMessage blocks, so every dragged window
+    // holds exactly one handoff. The timed block count per fixture is at least the
+    // old one window's kPerfTrials x kPerfBlocksPerTrial.
+    auto dragged = std::make_unique<Fixture>();
+    auto still = std::make_unique<Fixture>();
+    for (Fixture* f : {dragged.get(), still.get()}) {
+        REQUIRE(f->prepare(kSr48, kBlock) == Steinberg::kResultOk);
+        f->proc->setCloudFrameGateForTest(true);
+        bringToOperatingPoint(*f);
+        requireOperatingPoint(*f);
+    }
 
     // ---- The drag -----------------------------------------------------------
     // A DIFFERENT ratio every message: setState returns early without arming on
@@ -1757,58 +1698,57 @@ TEST_CASE("Seraphis_EditGestureInFlight_FitsTheBudget", "[.perf][phase11]") {
             m.b = 0.8f;  // amplitude - live by C-6, not a dead field
             // notify() is the MESSAGE thread and allocates a HostMessage, which
             // is why this is the PRELUDE and never inside the timed bracket.
-            (void)sendEdit(*fx->proc, m);
+            (void)sendEdit(*dragged->proc, m);
             ++editsSent;
         }
         ++blockIndex;
     };
-    const auto renderBlock = [&]() {
-        (void)fx->processBlock(kBlock);
-        audioSink += static_cast<double>(fx->audioL()[0])
-                     + static_cast<double>(fx->audioR()[kBlockSize - 1u]);
+    const auto render = [&audioSink](Fixture& f) {
+        (void)f.processBlock(kBlock);
+        audioSink += static_cast<double>(f.audioL()[0])
+                     + static_cast<double>(f.audioR()[kBlockSize - 1u]);
     };
-
-    // ---- THE SAME-RUN BASELINE: no gesture at all ---------------------------
-    // Measured FIRST, before a single EditMessage is sent, so it is the static
-    // slot set SC-009 covers - measured HERE, on THIS fixture, in THIS run, which
-    // is what makes the delta below the gesture's own cost rather than a second
-    // reading of the machine.
-    const auto noPrelude = []() noexcept {};
-    const std::size_t editsAtBaseline = fx->proc->editStageWriteCountForTest();
-    const double noGestureNs =
-        bestNsPerBlock(kPerfTrials, kPerfBlocksPerTrial, noPrelude, renderBlock);
-    // Nothing was in flight across the baseline window, asserted rather than
-    // assumed: a baseline that carried edits would understate the delta.
-    REQUIRE(fx->proc->editStageWriteCountForTest() == editsAtBaseline);
+    const auto draggedUnit = [&]() {
+        driveGesture();
+        return Perf::timedNs([&]() { render(*dragged); });
+    };
+    const auto stillUnit = [&]() { return Perf::timedNs([&]() { render(*still); }); };
 
     // Warm the gesture: the first handoffs also pay the authoring mirror's
-    // dropdown re-seed, which is not the steady state being budgeted.
-    const std::size_t handoffsAtStart = fx->proc->spectralHandoffConsumeCountForTest();
+    // dropdown re-seed, which is not the steady state being budgeted. The still
+    // fixture renders the same number of blocks.
+    const std::size_t stillEdits = still->proc->editStageWriteCountForTest();
+    const std::size_t handoffsAtStart = dragged->proc->spectralHandoffConsumeCountForTest();
     for (int b = 0; b < 64; ++b) {
-        driveGesture();
-        renderBlock();
+        (void)draggedUnit();
+        (void)stillUnit();
     }
     // The gesture is REALLY IN FLIGHT before anything is timed: message-thread
     // stages accepted, and the audio thread consumed them. Without both, this
     // case measures the same static slot set SC-009 already covers.
-    REQUIRE(fx->proc->editStageWriteCountForTest() >= editsSent);
-    REQUIRE(fx->proc->spectralHandoffConsumeCountForTest() > handoffsAtStart);
+    REQUIRE(dragged->proc->editStageWriteCountForTest() >= editsSent);
+    REQUIRE(dragged->proc->spectralHandoffConsumeCountForTest() > handoffsAtStart);
 
-    const std::size_t handoffsBefore = fx->proc->spectralHandoffConsumeCountForTest();
+    constexpr int kWindow = static_cast<int>(kEditBlocksPerMessage);
+    constexpr int kTimedBlocks = kPerfTrials * kPerfBlocksPerTrial;
+    constexpr int kPairs = (kTimedBlocks + kWindow - 1) / kWindow;
+    const std::size_t handoffsBefore = dragged->proc->spectralHandoffConsumeCountForTest();
     const std::size_t editsBefore = editsSent;
-    const double gestureNs =
-        bestNsPerBlock(kPerfTrials, kPerfBlocksPerTrial, driveGesture, renderBlock);
+    const Perf::PairedResult paired = Perf::pairedMedianDiff(kPairs, kWindow, draggedUnit, stillUnit);
     const std::size_t handoffs =
-        fx->proc->spectralHandoffConsumeCountForTest() - handoffsBefore;
+        dragged->proc->spectralHandoffConsumeCountForTest() - handoffsBefore;
     const std::size_t edits = editsSent - editsBefore;
     gSink = gSink + audioSink;  // optimization barrier
 
-    WARN(deltaRow("SC-031 THE IN-FLIGHT GESTURE'S MARGINAL whole-process() COST: a 30 Hz kind-1 "
-                  "partial drag (one stageSlotEdit handoff every ~3 blocks; ~4096 std::log2 per "
-                  "handoff) minus the same fixture with no gesture at all",
-                  gestureNs, noGestureNs, kGestureDeltaBoundNs));
+    WARN(Perf::pairedRow("SC-031 THE IN-FLIGHT GESTURE'S MARGINAL whole-process() COST: a 30 Hz "
+                         "kind-1 partial drag (one stageSlotEdit handoff per 3-block window; ~4096 "
+                         "std::log2 per handoff) minus an identical fixture with no gesture, paired "
+                         "per window",
+                         paired, kGestureDeltaBoundNs, kBlockBudgetNs));
     INFO("edits sent = " << edits << ", handoffs consumed = " << handoffs << ", over "
-                         << (kPerfTrials * kPerfBlocksPerTrial) << " timed blocks");
+                         << (kPairs * kWindow) << " timed dragged blocks");
+    // The base stayed static: not one EditMessage reached it.
+    REQUIRE(still->proc->editStageWriteCountForTest() == stillEdits);
     // THE MEASURED REGION REALLY CARRIED THE GESTURE, and this is the exact
     // invariant rather than a floor: each accepted kind-1 publishes exactly one
     // handoff (processor.cpp:3665-3669) and the audio thread consumes at most one
@@ -1816,18 +1756,17 @@ TEST_CASE("Seraphis_EditGestureInFlight_FitsTheBudget", "[.perf][phase11]") {
     // overwritten and the two counts must agree. An inequality here would mean
     // either the drag died (fewer edits) or handoffs were lost (fewer consumes) -
     // both of which turn this case back into the static slot set SC-009 covers.
-    REQUIRE(edits >= (static_cast<std::size_t>(kPerfTrials * kPerfBlocksPerTrial)
-                      / kEditBlocksPerMessage)
-                         - 1u);
+    REQUIRE(edits >= static_cast<std::size_t>(kPairs));
     REQUIRE(handoffs == edits);
-    REQUIRE(gestureNs > 0.0);
-    REQUIRE(noGestureNs > 0.0);
+    REQUIRE(paired.subjectMedianNs > 0.0);
+    REQUIRE(paired.baseMedianNs > 0.0);
     // THE CRITERION, RESTATED (ruling (a)). If this fails, the PUSH gets cheaper,
     // in the order the banner lists. The bound, the ceiling and the 30 Hz
     // throttle are all off the table.
-    REQUIRE((gestureNs - noGestureNs) <= kGestureDeltaBoundNs);
+    REQUIRE(paired.diff.median <= kGestureDeltaBoundNs);
 
-    REQUIRE(fx->checkCanaries());
+    REQUIRE(dragged->checkCanaries());
+    REQUIRE(still->checkCanaries());
     REQUIRE(isFinitePerfValue(audioSink));
 }
 

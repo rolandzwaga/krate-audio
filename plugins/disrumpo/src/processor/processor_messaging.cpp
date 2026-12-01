@@ -4,6 +4,7 @@
 
 #include "processor.h"
 #include "plugin_ids.h"
+#include "preset/preset_state_transport.h"
 
 #include "dsp/sweep_morph_link.h"
 
@@ -11,7 +12,6 @@
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstevents.h"
-#include "public.sdk/source/common/memorystream.h"
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
@@ -21,9 +21,8 @@
 
 #include <algorithm>  // for std::max, std::min, std::copy_n, std::fill
 #include <cmath>      // for std::log10, std::pow
-#include <cstring>    // for std::strcmp
+#include <cstdint>    // for the preset load kind
 #include <random>     // for instance ID generation
-#include <vector>     // for the LoadPresetState bytes
 
 namespace Disrumpo {
 
@@ -92,34 +91,22 @@ Steinberg::tresult PLUGIN_API Processor::disconnect(
 }
 
 // ==============================================================================
-// LoadPresetState: a preset-browser load (R-204)
+// The shared preset state messages (specs/state-path-audit)
 // ==============================================================================
-// The controller hands over the whole component state; it takes the setState
-// path (one parser, one hand-off, one apply), so the per-type shape shadows,
-// which are not parameters, reach the processor too. Runs on the message
-// thread, like setState.
+// A preset save asks for getState's bytes. A preset-browser load hands over the
+// whole component state; it takes the setState path (one parser, one hand-off,
+// one apply), so the per-type shape shadows, which are not parameters, reach the
+// processor too, and it keeps this processor's instance ID (R-204). Runs on the
+// message thread, like setState.
 
 Steinberg::tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* message)
 {
-    if (message == nullptr)
-        return Steinberg::kInvalidArgument;
-
-    if (std::strcmp(message->getMessageID(), "LoadPresetState") == 0)
-    {
-        auto* attrs = message->getAttributes();
-        if (attrs == nullptr)
-            return Steinberg::kResultFalse;
-
-        const void* data = nullptr;
-        Steinberg::uint32 size = 0;
-        if (attrs->getBinary("bytes", data, size) != Steinberg::kResultOk || data == nullptr || size == 0)
-            return Steinberg::kResultFalse;
-
-        const auto* first = static_cast<const char*>(data);
-        std::vector<char> bytes(first, first + size);
-        Steinberg::MemoryStream stream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
-        return loadState(&stream, false);
-    }
+    Steinberg::tresult result = Steinberg::kResultFalse;
+    const auto loadPreset = [this](std::int64_t kind, std::int64_t /*arg*/, Steinberg::IBStream* state) {
+        return kind == kPresetLoadKeepInstanceIdKind ? loadState(state, false) : Steinberg::kNotImplemented;
+    };
+    if (Krate::Plugins::handlePresetStateMessage(*this, message, result, loadPreset))
+        return result;
 
     return AudioEffect::notify(message);
 }

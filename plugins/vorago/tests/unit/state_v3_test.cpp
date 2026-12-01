@@ -9,9 +9,10 @@
 //     resets both knobs to their registered defaults 0.0 / -1.0, even from a
 //     non-default state.
 //   - Vorago_State_V3TruncatedKeepsPrefix: a v3 stream cut at 428 loads the v2
-//     prefix and leaves the knobs unchanged.
-//   - Vorago_State_V3NonFiniteKnobRejected: a NaN bit pattern at 428 leaves
-//     syncRate unchanged; selfAffinity still loads.
+//     prefix and the knobs at their registered defaults (user ruling 2026-12-01;
+//     it left them unchanged before).
+//   - Vorago_State_V3NonFiniteKnobRejected: a NaN bit pattern at 428 loads
+//     syncRate's default; selfAffinity still loads.
 //   - Vorago_State_V4Rejected: version 4 -> kResultFalse, nothing changed.
 //   - Vorago_ControllerState_V3AndV2: the controller's applyStateStream mirror.
 //
@@ -245,16 +246,19 @@ TEST_CASE("Vorago_State_V3TruncatedKeepsPrefix", "[vorago][state]") {
     REQUIRE(x.proc->setState(streamOf(yBytes, Vg::kStateV2Bytes)) == Steinberg::kResultOk);
     processOnce(x);
 
-    // The knobs are untouched...
-    REQUIRE(bitsOf(storedSyncRate(*x.proc)) == bitsOf(xSync));
-    REQUIRE(bitsOf(storedSelfAffinity(*x.proc)) == bitsOf(xAffinity));
+    // The knobs the cut leaves out load their registered defaults 0.0 / -1.0, not X's 0.4 / 1.2 (FR-045,
+    // user ruling 2026-12-01; they kept X's values before)...
+    REQUIRE(bitsOf(xSync) != bitsOf(0.0f));  // teeth: a kept prior would show
+    REQUIRE(bitsOf(xAffinity) != bitsOf(-1.0f));
+    REQUIRE(bitsOf(storedSyncRate(*x.proc)) == bitsOf(0.0f));
+    REQUIRE(bitsOf(storedSelfAffinity(*x.proc)) == bitsOf(-1.0f));
 
     // ...and every v2 field equals Y's.
     const std::vector<char> xAfter = stateBytes(*x.proc);
     REQUIRE(xAfter.size() == Vg::kStateV3Bytes);
     REQUIRE(std::memcmp(xAfter.data(), yBytes.data(), Vg::kStateV2Bytes) == 0);
-    REQUIRE(floatAt(xAfter, kSyncRateOffset) == Catch::Approx(0.4).margin(1e-6));
-    REQUIRE(floatAt(xAfter, kSelfAffinityOffset) == Catch::Approx(1.2).margin(1e-6));
+    REQUIRE(floatAt(xAfter, kSyncRateOffset) == 0.0f);
+    REQUIRE(floatAt(xAfter, kSelfAffinityOffset) == -1.0f);
 }
 
 TEST_CASE("Vorago_State_V3NonFiniteKnobRejected", "[vorago][state]") {
@@ -283,9 +287,12 @@ TEST_CASE("Vorago_State_V3NonFiniteKnobRejected", "[vorago][state]") {
     REQUIRE(dst.proc->setState(streamOf(bytes, bytes.size())) == Steinberg::kResultOk);
     processOnce(dst);
 
+    // The rejected syncRate loads its registered default 0.0, not dst's 0.1 (FR-045, user ruling 2026-12-01; it
+    // kept dst's value before).
     const float gotSync = storedSyncRate(*dst.proc);
     REQUIRE(Krate::DSP::detail::isFinite(gotSync));
-    REQUIRE(bitsOf(gotSync) == bitsOf(dstSync));
+    REQUIRE(bitsOf(dstSync) != bitsOf(0.0f));  // teeth: a kept prior would show
+    REQUIRE(bitsOf(gotSync) == bitsOf(0.0f));
     REQUIRE(bitsOf(storedSelfAffinity(*dst.proc)) == bitsOf(storedSelfAffinity(*src.proc)));
     REQUIRE(storedSelfAffinity(*dst.proc) == Catch::Approx(1.2).margin(1e-6));
 }

@@ -309,6 +309,8 @@
 // ==============================================================================
 
 #include "processor/processor.h"
+#include "perf_chain_calibrator.h"
+#include "perf_paired_measure.h"
 #include "seraphis_test_fixture.h"
 
 #include "engine/seraphis_engine_config.h"
@@ -372,6 +374,8 @@ using Krate::DSP::SpectralStateId;
 
 namespace {
 
+namespace Perf = SeraphisTest::Perf;
+
 // =============================================================================
 // Measurement basis
 // =============================================================================
@@ -405,17 +409,13 @@ constexpr double kMaxAdmissibleFullPolyNs = kFullPolyCeilingNs / kRegressionFact
 // -----------------------------------------------------------------------------
 // THE BASELINES. T028 pinned the four SC-008 figures as
 // ceil(worst-of-six x kBaselineHeadroom) over the BASELINE PROVENANCE dataset;
-// the 2026-08-02 cold dataset pinned SC-009's, ceiling-derived (banner). All
-// five now GATE.
+// the 2026-08-02 cold dataset pinned SC-009's, ceiling-derived (banner). The four
+// SC-008 baselines GATE; SC-009's absolute baseline is REPORTED since 2026-12-01,
+// and SC-009 gates its calibrated ratio (kFullPolyReferenceRatio).
 // -----------------------------------------------------------------------------
 
 /// T028: PINNED. The four SC-008 baselines are measured and now GATE.
 constexpr bool kSc008BaselinesPinned = true;
-
-/// PINNED 2026-08-02 from the seven-run cold-machine dataset (banner). SC-009's
-/// baseline comparison now GATES, alongside the ABSOLUTE 25 % ceiling and the
-/// non-zero-elapsed clause, which gated on every run before and after.
-constexpr bool kSc009BaselinePinned = true;
 
 /// PINNED (T028). SC-008 steady-state arm, ns per process()-entry pass.
 /// ceil(worst 91.95 x 1.05) = 97. The subject is a handful of scalar compares
@@ -550,6 +550,12 @@ static_assert(kMeasuredWorstPushNs * kBaselineHeadroom <= kMaxAdmissibleWorstCas
 
 constexpr int kPushTrials = 16;
 constexpr int kSteadyStateCallsPerTrial = 2000;  ///< the subject is sub-microsecond
+/// SC-008 arm 1's median-of-windows shape (2026-12-01): the same 32 000 calls as
+/// kPushTrials x kSteadyStateCallsPerTrial, cut into more, shorter windows.
+constexpr int kSteadyStateWindows = 160;
+constexpr int kSteadyStateCallsPerWindow = 200;
+static_assert(kSteadyStateWindows * kSteadyStateCallsPerWindow == kPushTrials * kSteadyStateCallsPerTrial,
+              "the median-of-windows arm times exactly the calls the best-of arm did");
 constexpr int kSteadyStateWarmupCalls = 4000;
 constexpr int kWorstCaseCallsPerTrial = 50;  ///< 4096 std::log2 per call
 constexpr int kWorstCaseWarmupCalls = 100;
@@ -654,19 +660,6 @@ template <typename Fn>
     return ((n % 2u) == 1u) ? v[n / 2u] : (0.5 * (v[(n / 2u) - 1u] + v[n / 2u]));
 }
 
-template <typename Fn>
-[[nodiscard]] double medianNsPerCall(int trials, const Fn& fn) {
-    std::vector<double> samples;
-    samples.reserve(static_cast<std::size_t>(trials));
-    for (int trial = 0; trial < trials; ++trial) {
-        const auto start = std::chrono::steady_clock::now();
-        fn();
-        const auto end = std::chrono::steady_clock::now();
-        // Recorded AFTER the timed region closes, so the push_back is never timed.
-        samples.push_back(std::chrono::duration<double, std::nano>(end - start).count());
-    }
-    return medianOf(std::move(samples));
-}
 
 /// ceil(measured x kBaselineHeadroom) - the recording convention, so T028 can
 /// read the number to check in straight off the report rather than recomputing
@@ -2075,27 +2068,54 @@ void applyFxTableTo(SpectralDelay& delay, Steinberg::Vst::ParamID overrideId,
     delay.snapParameters();
 }
 
-[[nodiscard]] double measureFxCandidateNs(FxProbe& probe, Steinberg::Vst::ParamID id,
-                                          double candidate) {
-    (*probe.delay).reset();  // the POINTEE's reset - allocation-free (spectral_delay.h:242)
-    applyFxTableTo(*probe.delay, id, candidate);
+/// THE INTERLEAVED SHAPE (2026-12-01, perf_paired_measure.h's rationale). The
+/// round-robin above still measured each arm in its own slice of wall time inside
+/// a round: one arm = a reset, a 200-chunk warm-up and 32 timed chunks, so an
+/// episode shorter than a round still landed on one arm. Now every candidate has
+/// its OWN SpectralDelay, configured and warmed ONCE, and a round times one short
+/// window of every candidate back to back, the starting candidate rotating per
+/// round. A window is one UNTIMED lead chunk (it re-warms that instance's cache
+/// after the other candidates ran) and kFxWindowChunks timed chunks. The score is
+/// unchanged: the median over rounds of each arm's time over the round's median.
+/// The timed chunk count per candidate is the old 11 rounds x 32 chunks.
+constexpr int kFxWindowChunks = 4;
+constexpr int kFxInterleavedRounds = (kFxProbeRounds * kFxProbeTrials) / kFxWindowChunks;
+static_assert(kFxInterleavedRounds * kFxWindowChunks == kFxProbeRounds * kFxProbeTrials,
+              "the interleaved probe times exactly the chunks per candidate the round-robin did");
 
+/// One send chunk through `probe`, its output drained into `sink`.
+void runFxChunk(FxProbe& probe, double& sink) noexcept {
+    std::copy(probe.noiseL.begin(), probe.noiseL.end(), probe.workL.begin());
+    std::copy(probe.noiseR.begin(), probe.noiseR.end(), probe.workR.begin());
+    probe.delay->process(probe.workL.data(), probe.workR.data(), kFxProbeChunkSamples, probe.ctx);
+    sink += static_cast<double>(probe.workL[0])
+            + static_cast<double>(probe.workR[kFxProbeChunkSamples - 1]);
+}
+
+/// A probe carrying the table's effects values with `id` set to `candidate`,
+/// warmed past the per-bin delay lines' fill (kFxProbeWarmupChunks).
+[[nodiscard]] std::unique_ptr<FxProbe> makeWarmFxCandidate(Steinberg::Vst::ParamID id, double candidate) {
+    auto probe = makeFxProbe();
+    applyFxTableTo(*probe->delay, id, candidate);
     double sink = 0.0;
-    const auto oneChunk = [&]() noexcept {
-        std::copy(probe.noiseL.begin(), probe.noiseL.end(), probe.workL.begin());
-        std::copy(probe.noiseR.begin(), probe.noiseR.end(), probe.workR.begin());
-        probe.delay->process(probe.workL.data(), probe.workR.data(), kFxProbeChunkSamples,
-                             probe.ctx);
-        sink += static_cast<double>(probe.workL[0])
-                + static_cast<double>(probe.workR[kFxProbeChunkSamples - 1]);
-    };
-
     for (int i = 0; i < kFxProbeWarmupChunks; ++i) {
-        oneChunk();
+        runFxChunk(*probe, sink);
     }
-    const double ns = medianNsPerCall(kFxProbeTrials, oneChunk);
     gSink = gSink + sink;  // optimization barrier
-    return ns;
+    return probe;
+}
+
+/// One window: an untimed lead chunk, then kFxWindowChunks timed chunks, per chunk.
+[[nodiscard]] double fxWindowNs(FxProbe& probe) {
+    double sink = 0.0;
+    runFxChunk(probe, sink);
+    const double ns = Perf::timedNs([&]() {
+        for (int i = 0; i < kFxWindowChunks; ++i) {
+            runFxChunk(probe, sink);
+        }
+    });
+    gSink = gSink + sink;  // optimization barrier
+    return ns / static_cast<double>(kFxWindowChunks);
 }
 
 /// One CPU-ambiguous row and the candidate set FR-038a clause 4 requires
@@ -2190,6 +2210,7 @@ TEST_CASE("Seraphis_ParameterPush_CpuBudget", "[.perf]") {
     // settled-check and the synced-rate comparison, and nothing else.
     // -------------------------------------------------------------------------
     double steadyStateNs = 0.0;
+    Perf::MedianCi steadyStateCi;
     {
         auto subject = std::make_unique<SteadyStateSubject>();
         subject->sm.configureAll(static_cast<float>(kSr48));
@@ -2216,14 +2237,23 @@ TEST_CASE("Seraphis_ParameterPush_CpuBudget", "[.perf]") {
             (void)subject->runEntryPass();
         }
 
+        // MEDIAN OF WINDOWS, not best-of (perf_paired_measure.h, 2026-12-01): a
+        // ~100 ns subject read as a minimum moved 25 % run to run with the clock's
+        // boost state. The median of kSteadyStateWindows windows reads the clock the
+        // machine sustains; the call count is the old 16 x 2000.
         std::size_t pushAccumulator = 0;
         const auto onePass = [&]() noexcept { pushAccumulator += subject->runEntryPass(); };
-        steadyStateNs = bestNsPerCall(kPushTrials, kSteadyStateCallsPerTrial, onePass);
+        steadyStateCi = Perf::medianNsPerCall(kSteadyStateWindows, kSteadyStateCallsPerWindow, onePass);
+        steadyStateNs = steadyStateCi.median;
         gSink = gSink + static_cast<double>(pushAccumulator);  // optimization barrier
     }
 
-    WARN(reportArm("SC-008 arm 1 - steady-state process() entry pass", steadyStateNs,
-                   kBaselineSteadyStateNs, kSteadyStateCeilingNs, kSc008BaselinesPinned));
+    WARN(reportArm("SC-008 arm 1 - steady-state process() entry pass (median of windows)",
+                   steadyStateNs, kBaselineSteadyStateNs, kSteadyStateCeilingNs,
+                   kSc008BaselinesPinned)
+         + "\n  95 % interval   : [" + std::to_string(steadyStateCi.lo) + ", "
+         + std::to_string(steadyStateCi.hi) + "] ns over " + std::to_string(steadyStateCi.n)
+         + " windows of " + std::to_string(kSteadyStateCallsPerWindow) + " calls");
     // An arm reporting 0 ns FAILS (plan sec. 7.8).
     REQUIRE(steadyStateNs > 0.0);
     // FR-057's absolute ceiling gates on every run, placeholder or not.
@@ -2517,6 +2547,56 @@ TEST_CASE("Seraphis_ParameterPush_CpuBudget", "[.perf]") {
 //
 // =============================================================================
 
+namespace {
+
+/// SC-009's CALIBRATED reference (user ruling 2026-12-01): chain ns per block /
+/// Perf::ChainCalibrator ns per unit, as the PIN-ERA code (3556381a, the commit
+/// kBaselineFullPolyNs was pinned with) reads it on today's machine.
+///
+/// PROVENANCE, 2026-12-01. The pin-era tree (a worktree at 3556381a) was patched
+/// with this case's exact procedure (the same two headers, the same 1600-pair
+/// paired loop) and run alternately with the tip, five runs each, one process at
+/// a time, pinned to the performance cores, nothing else running. MSVC
+/// 19.44.35230, Release, ChainCalibrator::kRepeat 15.
+///   pin ratio : 0.9569 0.9854 0.9639 0.9731 0.9731  -> MEDIAN 0.9731 (this constant)
+///   pin chain : 3.219 3.400 3.065 3.176 3.488 ms    (absolute spread 13 %)
+///   tip ratio : 0.9712 0.9948 0.9838 0.9862 0.9891 (the tip at the time: passes)
+///   tip chain : 3.177 3.494 3.164 3.364 3.436 ms    (absolute spread 10 %)
+/// The ratio's run-to-run spread is 2.4-2.9 %, the absolute one 10-13 %. The
+/// gate is 0.9731 x 1.15 = 1.1191; a +16 % chain slowdown injected into the pin
+/// build read 1.128 / 1.130 / 1.132 (RED 3/3), +18 % read 1.157 / 1.159.
+///
+/// TOOLCHAIN-SPECIFIC. The frozen calibrator cancels machine speed (clock,
+/// thermal state, memory), but a compiler upgrade can optimize it differently
+/// from the chain and move the ratio with no code change. The ratio was measured
+/// with kFullPolyReferenceToolchain; RE-MEASURE THE REFERENCE AFTER A TOOLCHAIN
+/// CHANGE (on the pin-era code, with this file's exact procedure). The case warns
+/// when the compiler it was built with differs.
+constexpr double kFullPolyReferenceRatio = 0.9731;
+constexpr bool kFullPolyReferencePinned = true;
+constexpr const char* kFullPolyReferenceToolchain = "MSVC 19.44.35230";
+
+/// The compiler this test was built with, in kFullPolyReferenceToolchain's form.
+[[nodiscard]] std::string buildToolchain() {
+    std::ostringstream os;
+#if defined(_MSC_FULL_VER) && !defined(__clang__)
+    os << "MSVC " << (_MSC_FULL_VER / 10000000) << "." << ((_MSC_FULL_VER / 100000) % 100) << "."
+       << (_MSC_FULL_VER % 100000);
+#elif defined(__clang__)
+    os << "clang " << __clang_major__ << "." << __clang_minor__ << "." << __clang_patchlevel__;
+#elif defined(__GNUC__)
+    os << "gcc " << __GNUC__ << "." << __GNUC_MINOR__ << "." << __GNUC_PATCHLEVEL__;
+#else
+    os << "unknown";
+#endif
+    return os.str();
+}
+/// Calibrator units run before the paired region (its delay network and FFT
+/// buffers warm, like the chain's kChainWarmupBlocks).
+constexpr int kChainCalibratorWarmupUnits = 64;
+
+}  // namespace
+
 TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
     // -------------------------------------------------------------------------
     // 0. Row 800 is CHOSEN FROM THE MEASUREMENT, never by hand. If another
@@ -2620,10 +2700,29 @@ TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
             == Catch::Approx(tableFloat(kCloudRichnessId)));
 
     // -------------------------------------------------------------------------
-    // 4. The measurement.
+    // 4. The measurement: the chain AND the frozen calibrator, paired per block
+    //    (one chain block, one calibrator unit, the order alternating), so a
+    //    clock or thermal change scales both halves of every pair. THE GATE is
+    //    the median of the per-pair ratios against the pin-era code's ratio
+    //    (kFullPolyReferenceRatio) x kRegressionFactor. The absolute figure (the
+    //    chain's median ns per block) is REPORTED against the 25 % ceiling so the
+    //    machine's drift stays visible; it no longer gates (user ruling
+    //    2026-12-01: the pin-era code itself reads 18-30 % over its 2026-08-03
+    //    figures on this machine today).
     // -------------------------------------------------------------------------
-    const double measuredNs = bestNsPerCall(kChainTrials, kChainBlocksPerTrial, run);
-    gSink = gSink + chainSink;  // optimization barrier
+    Perf::ChainCalibrator calibrator;
+    float calibratorSink = 0.0f;
+    for (int i = 0; i < kChainCalibratorWarmupUnits; ++i) {
+        calibratorSink += calibrator.run();
+    }
+    const auto chainUnit = [&]() { return Perf::timedNs(run); };
+    const auto calibratorUnit = [&]() {
+        return Perf::timedNs([&]() { calibratorSink += calibrator.run(); });
+    };
+    const Perf::RatioResult calibrated =
+        Perf::pairedMedianRatio(kChainTrials * kChainBlocksPerTrial, chainUnit, calibratorUnit);
+    const double measuredNs = calibrated.subjectMedianNs;
+    gSink = gSink + chainSink + static_cast<double>(calibratorSink);  // optimization barrier
 
     {
         std::ostringstream os;
@@ -2646,7 +2745,8 @@ TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
            << kRegressionFactor << " = "
            << ((kMaxAdmissibleFullPolyNs / kBlockBudgetNs) * 100.0) << " % of one core)\n"
            << "  baseline in use : " << kBaselineFullPolyNs
-           << " ns/block  (PINNED 2026-08-02, CEILING-DERIVED - gating)\n"
+           << " ns/block  (PINNED 2026-08-02, CEILING-DERIVED - REPORTED since 2026-12-01; the "
+              "gate is the calibrated ratio below)\n"
            << "  gate            : " << (kBaselineFullPolyNs * kRegressionFactor)
            << " ns/block  (x" << kRegressionFactor << ")\n"
            << "  this run would  : " << recordingBaselineFor(measuredNs)
@@ -2663,11 +2763,36 @@ TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
     }
 
     REQUIRE(measuredNs > 0.0);
-    // SC-009's 25 % ceiling. If this fails, the lever is the shipped voice count
-    // or Phase 9's own push cost - NEVER the 25 % ceiling, never a Phase 2/4/5/6
-    // gate.
-    REQUIRE(measuredNs <= kFullPolyCeilingNs);
-    checkAgainstBaseline("SC-009", measuredNs, kBaselineFullPolyNs, kSc009BaselinePinned);
+    REQUIRE(calibrated.referenceMedianNs > 0.0);
+    {
+        const double gate = kFullPolyReferenceRatio * kRegressionFactor;
+        std::ostringstream os;
+        os << "SC-009 CALIBRATED (THE GATE): chain / ChainCalibrator, median of " << calibrated.ratio.n
+           << " per-block pairs\n"
+           << "  chain       : " << calibrated.subjectMedianNs << " ns/block (median)\n"
+           << "  calibrator  : " << calibrated.referenceMedianNs << " ns/unit (median)\n"
+           << "  RATIO       : " << calibrated.ratio.median << "   95 % interval ["
+           << calibrated.ratio.lo << ", " << calibrated.ratio.hi << "]\n"
+           << "  reference   : " << kFullPolyReferenceRatio
+           << " (the pin-era code, 3556381a, on this machine; provenance at the constant)\n"
+           << "  gate        : " << gate << "  (reference x " << kRegressionFactor << ")\n"
+           << "  toolchain   : built with " << buildToolchain() << ", reference measured with "
+           << kFullPolyReferenceToolchain
+           << ((buildToolchain() == kFullPolyReferenceToolchain)
+                   ? "\n"
+                   : "  <- DIFFERENT: re-measure the reference after a toolchain change\n")
+           << "  ABSOLUTE    : " << measuredNs << " ns/block vs the 25 % ceiling " << kFullPolyCeilingNs
+           << " ns: " << ((measuredNs <= kFullPolyCeilingNs) ? "under" : "OVER")
+           << " (REPORTED, not gated - the machine's drift)";
+        WARN(os.str());
+        if (kFullPolyReferencePinned) {
+            // If this fails, the lever is the shipped voice count or Phase 9's own
+            // push cost - NEVER the reference ratio, never kRegressionFactor.
+            REQUIRE(calibrated.ratio.median <= gate);
+        } else {
+            WARN("SC-009: kFullPolyReferenceRatio NOT PINNED - reported, not gated.");
+        }
+    }
 
     // -------------------------------------------------------------------------
     // 4b. PHASE 11 / SC-009's "gate-open re-run", recorded in the transcript
@@ -2755,24 +2880,30 @@ TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
 // 2026-08-02 dataset in the banner); putting ~0.5 s of extra spectral work ahead
 // of it would spend part of that headroom on this file's own instrumentation.
 TEST_CASE("Seraphis_EffectsTable_IsTheWorstCase", "[.perf]") {
-    auto probe = makeFxProbe();
-
     for (const FxCandidateRow& row : kFxAmbiguousRows) {
         const double chosen = valueFor(row.id);
         double chosenScore = -1.0;
         double worstScore = 0.0;
         double worstValue = 0.0;
 
-        // ROUND-ROBIN over the row's candidates, kFxProbeRounds times. Each round
-        // is normalized by its OWN mean, so a machine-state episode that spans a
-        // round scales every arm in it and cancels out of the comparison.
+        // One warmed instance per candidate (makeWarmFxCandidate), then
+        // kFxInterleavedRounds rounds of one window per candidate, back to back,
+        // the starting candidate rotating. Each round is normalized by its OWN
+        // median, so a machine-state episode that spans a round scales every arm
+        // in it and cancels out of the comparison.
+        std::vector<std::unique_ptr<FxProbe>> probes;
+        probes.reserve(row.count);
+        for (std::size_t c = 0; c < row.count; ++c) {
+            probes.push_back(makeWarmFxCandidate(row.id, row.candidates[c]));
+        }
         std::vector<double> roundNs(row.count, 0.0);
         std::vector<std::vector<double>> ratios(row.count);
         std::vector<std::vector<double>> nsPerCandidate(row.count);
 
-        for (int r = 0; r < kFxProbeRounds; ++r) {
-            for (std::size_t c = 0; c < row.count; ++c) {
-                roundNs[c] = measureFxCandidateNs(*probe, row.id, row.candidates[c]);
+        for (int r = 0; r < kFxInterleavedRounds; ++r) {
+            for (std::size_t k = 0; k < row.count; ++k) {
+                const std::size_t c = (static_cast<std::size_t>(r) + k) % row.count;
+                roundNs[c] = fxWindowNs(*probes[c]);
             }
             // Normalized by the round's MEDIAN, not its mean: an episode that
             // disturbs a minority of a round's arms would move a mean and drag
@@ -2787,8 +2918,9 @@ TEST_CASE("Seraphis_EffectsTable_IsTheWorstCase", "[.perf]") {
 
         std::ostringstream os;
         os << "FR-038a clause 4 - most-expensive-end dataset, " << row.name
-           << "  (kNonDefaultTable carries " << chosen << "; " << kFxProbeRounds
-           << " interleaved rounds, per-round mean-normalized):";
+           << "  (kNonDefaultTable carries " << chosen << "; " << kFxInterleavedRounds
+           << " interleaved rounds of " << kFxWindowChunks
+           << "-chunk windows, one warmed instance per candidate, per-round median-normalized):";
 
         for (std::size_t c = 0; c < row.count; ++c) {
             const double candidate = row.candidates[c];

@@ -16,9 +16,10 @@
 //       94 other persisted fields at their registered defaults - in a fresh AND a
 //       pre-dirtied processor / controller (C-7);
 //   (3) truncation of the v2 stream at every length 0..427 into a fresh and a
-//       pre-dirtied instance;
+//       pre-dirtied instance: every field from the cut on loads its registered
+//       default (user ruling 2026-12-01, state-path T9.6 follow-up);
 //   (4) version kCurrentStateVersion + 1 -> kResultFalse, no atomic changed;
-//   (5) a NaN bit pattern in each float field in turn -> that field unchanged;
+//   (5) a NaN bit pattern in each float field in turn -> that field's default;
 //   (6) sustain / channel pressure are never serialized and are zeroed by setState.
 //
 // Built with -fno-fast-math (tests/CMakeLists.txt). The NaN payload is written as
@@ -671,7 +672,9 @@ TEST_CASE("Vorago_StateRoundTripV2", "[vorago][state]") {
                     if (f.offset + 4u <= cut) {
                         REQUIRE(after[k] == srcSnap[k]);  // before the cut: restored
                     } else {
-                        REQUIRE(after[k] == before[k]);  // from the cut on: unchanged
+                        // From the cut on: the registered default, also over a pre-dirtied instance
+                        // (FR-040 / FR-045, user ruling 2026-12-01; it kept the prior value before).
+                        REQUIRE(after[k] == defaultSnap[k]);
                     }
                 }
                 for (std::size_t k = 0; k < kNumIds; ++k) {
@@ -724,7 +727,9 @@ TEST_CASE("Vorago_StateRoundTripV2", "[vorago][state]") {
                 const std::size_t k = rowIndexOf(f.id);
                 INFO("checking ID " << f.id);
                 if (f.id == nanField.id) {
-                    REQUIRE(after[k] == before[k]);  // rejected: unchanged
+                    // Rejected: the registered default (user ruling 2026-12-01; it kept the prior before).
+                    REQUIRE(before[k] != defaultSnap[k]);  // teeth: a kept prior would show
+                    REQUIRE(after[k] == defaultSnap[k]);
                 } else {
                     REQUIRE(after[k] == srcSnap[k]);  // the rest loaded
                 }

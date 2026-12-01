@@ -197,16 +197,10 @@ inline bool loadMacroParams(MacroParams& params, Steinberg::IBStreamer& streamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadMacroParamsToController(Steinberg::IBStreamer& streamer,
-                                        SetParamFunc setParam) {
+inline void macroPackToController(const MacroParams& params, SetParamFunc setParam) {
     for (int i = 0; i < kNumMacroParams; ++i) {
-        float fv = 0.0f;
-        if (!streamer.readFloat(fv)) { return; }
-        if (Krate::DSP::detail::isFinite(fv)) {
-            setParam(static_cast<Steinberg::Vst::ParamID>(kMacroDarknessId) +
-                         static_cast<Steinberg::Vst::ParamID>(i),
-                     static_cast<double>(std::clamp(fv, 0.0f, 1.0f)));
-        }
+        setParam(static_cast<Steinberg::Vst::ParamID>(kMacroDarknessId) + static_cast<Steinberg::Vst::ParamID>(i),
+                 static_cast<double>(macroField(params, i).load(std::memory_order_relaxed)));
     }
 }
 

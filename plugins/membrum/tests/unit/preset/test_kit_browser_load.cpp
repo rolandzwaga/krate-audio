@@ -567,20 +567,31 @@ void loadComponentState(Membrum::Controller& controller, const std::vector<char>
     REQUIRE(controller.setComponentState(&stream) == kResultOk);
 }
 
-Membrum::State::KitSnapshot savedKitSnapshot(Membrum::Controller& controller)
+/// The kit preset the browser saves: the processor's own (state-path-audit T3),
+/// once the host has handed it the controller's pending edits.
+Membrum::State::KitSnapshot savedKitSnapshot(KitBrowserPair& pair)
 {
-    IBStream* saved = controller.kitPresetStateProvider();
-    REQUIRE(saved != nullptr);
+    pair.forwardEditsAndProcess();
+    MemoryStream saved;
+    REQUIRE(pair.proc->writeSubPresetForTest(Membrum::kKitPresetKind, 0, &saved) == kResultOk);
+    saved.seek(0, IBStream::kIBSeekSet, nullptr);
     Membrum::State::KitSnapshot kit;
-    const auto readResult = Membrum::State::readKitBlob(saved, kit);
-    saved->release();
-    REQUIRE(readResult == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(&saved, kit) == kResultOk);
     return kit;
+}
+
+/// One host-visible edit gesture on the controller, as a knob drag makes it.
+void gesture(Membrum::Controller& controller, ParamID id, double value)
+{
+    controller.beginEdit(id);
+    controller.setParamNormalized(id, value);
+    controller.performEdit(id, controller.getParamNormalized(id));
+    controller.endEdit(id);
 }
 
 } // namespace
 
-TEST_CASE("Kit preset saved from the controller reloads to the processor's own state",
+TEST_CASE("Kit preset saved from the browser reloads to the processor's own state",
           "[presets][state][save]")
 {
     std::vector<char> kit;
@@ -600,17 +611,13 @@ TEST_CASE("Kit preset saved from the controller reloads to the processor's own s
     processKbBlock(*p1, nullptr, none);
     const auto bytes0 = processorStateBytes(*p1);
 
+    // The kit preset save: the processor's own (state-path-audit T3).
     std::vector<char> saved;
     {
-        HostApplication host;
-        Membrum::Controller controller;
-        REQUIRE(controller.initialize(&host) == kResultOk);
-        loadComponentState(controller, bytes0);
-        IBStream* s = controller.kitPresetStateProvider();
-        REQUIRE(s != nullptr);
-        saved = readAllBytes(*s);
-        s->release();
-        controller.terminate();
+        MemoryStream s;
+        REQUIRE(p1->writeSubPresetForTest(Membrum::kKitPresetKind, 0, &s) == kResultOk);
+        s.seek(0, IBStream::kIBSeekSet, nullptr);
+        saved = readAllBytes(s);
     }
     REQUIRE_FALSE(saved.empty());
 
@@ -668,7 +675,7 @@ std::vector<float> renderKbHit(Membrum::Processor& proc, int16 note, int samples
 
 } // namespace
 
-TEST_CASE("Macro offsets: a controller-side kit save reproduces the processor's sound",
+TEST_CASE("Macro offsets: a kit preset save after a macro gesture reproduces the processor's sound",
           "[macro_mapper][macro_offsets][preset]")
 {
     KitBrowserPair pair;
@@ -687,12 +694,13 @@ TEST_CASE("Macro offsets: a controller-side kit save reproduces the processor's 
     REQUIRE(pair.proc->voicePoolForTest().padConfig(0).macroTightness ==
             Catch::Approx(0.8).margin(1e-6));
 
+    // The kit preset save: the processor's own (state-path-audit T3).
     std::vector<char> saved;
     {
-        IBStream* s = pair.controller.kitPresetStateProvider();
-        REQUIRE(s != nullptr);
-        saved = readAllBytes(*s);
-        s->release();
+        MemoryStream s;
+        REQUIRE(pair.proc->writeSubPresetForTest(Membrum::kKitPresetKind, 0, &s) == kResultOk);
+        s.seek(0, IBStream::kIBSeekSet, nullptr);
+        saved = readAllBytes(s);
     }
     REQUIRE_FALSE(saved.empty());
 
@@ -738,7 +746,7 @@ TEST_CASE("A derived-damping pad loaded after an explicit one saves as derived",
 
     SECTION("untouched")
     {
-        const auto saved = savedKitSnapshot(pair.controller);
+        const auto saved = savedKitSnapshot(pair);
         CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB1] == static_cast<double>(Membrum::kBodyDampingDerived));
         CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB3] == static_cast<double>(Membrum::kBodyDampingDerived));
         CHECK(saved.pads[1].sound[Membrum::kSlotNoiseLayerGain] == 0.75);
@@ -747,14 +755,17 @@ TEST_CASE("A derived-damping pad loaded after an explicit one saves as derived",
     SECTION("edited")
     {
         // A per-pad edit (VST3Editor, host automation) and a selected-pad
-        // proxy edit: each makes the pad's damping an explicit override.
-        pair.controller.setParamNormalized(b1Id, 0.3);
-        pair.controller.setParamNormalized(Membrum::kSelectedPadId, 5.0 / 31.0);
-        pair.controller.setParamNormalized(Membrum::kBodyDampingB3Id, 0.2);
+        // proxy edit: each makes the pad's damping an explicit override. The
+        // host carries both to the processor, whose kit the save writes.
+        gesture(pair.controller, b1Id, 0.3);
+        gesture(pair.controller, Membrum::kSelectedPadId, 5.0 / 31.0);
+        gesture(pair.controller, Membrum::kBodyDampingB3Id, 0.2);
 
-        const auto saved = savedKitSnapshot(pair.controller);
-        CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB1] == 0.3);
-        CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB3] == 0.2);
+        // The processor's pad fields are floats: the preset holds exactly the
+        // float it stores (state-path-audit T3, one writer).
+        const auto saved = savedKitSnapshot(pair);
+        CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB1] == static_cast<double>(0.3f));
+        CHECK(saved.pads[5].sound[Membrum::kSlotBodyDampingB3] == static_cast<double>(0.2f));
         CHECK(saved.pads[1].sound[Membrum::kSlotNoiseLayerGain] == 0.75);
     }
 }

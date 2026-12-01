@@ -217,19 +217,19 @@ inline bool loadPhaserParams(RuinaePhaserParams& params, Steinberg::IBStreamer& 
 // =============================================================================
 
 template<typename SetParamFunc>
-inline void loadPhaserParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f; Steinberg::int32 iv = 0;
-    if (readLoaded(streamer, fv, PhaserLoad::kRateHz)) setParam(kPhaserRateId, static_cast<double>((fv - 0.01f) / 19.99f));
-    if (readLoaded(streamer, fv, PhaserLoad::kDepth)) setParam(kPhaserDepthId, static_cast<double>(fv));
-    if (readLoaded(streamer, fv, PhaserLoad::kFeedback)) setParam(kPhaserFeedbackId, static_cast<double>((fv + 1.0f) / 2.0f));
-    if (readLoaded(streamer, fv, PhaserLoad::kMix)) setParam(kPhaserMixId, static_cast<double>(fv));
-    if (readLoaded(streamer, iv, PhaserLoad::kStages)) setParam(kPhaserStagesId, static_cast<double>(iv) / (kPhaserStagesCount - 1));
-    if (readLoaded(streamer, fv, PhaserLoad::kCenterFreqHz)) setParam(kPhaserCenterFreqId, static_cast<double>((fv - 100.0f) / 9900.0f));
-    if (readLoaded(streamer, fv, PhaserLoad::kStereoSpread)) setParam(kPhaserStereoSpreadId, static_cast<double>(fv / 360.0f));
-    if (readLoaded(streamer, iv, PhaserLoad::kWaveform)) setParam(kPhaserWaveformId, static_cast<double>(iv) / (kPhaserWaveformCount - 1));
-    if (streamer.readInt32(iv)) setParam(kPhaserSyncId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, iv, PhaserLoad::kNoteValue)) setParam(kPhaserNoteValueId, static_cast<double>(iv) / (Parameters::kNoteValueDropdownCount - 1));
+inline void applyPhaserParamsToController(const RuinaePhaserParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kPhaserRateId, static_cast<double>((params.rateHz.load(relaxed) - 0.01f) / 19.99f));
+    setParam(kPhaserDepthId, static_cast<double>(params.depth.load(relaxed)));
+    setParam(kPhaserFeedbackId, static_cast<double>((params.feedback.load(relaxed) + 1.0f) / 2.0f));
+    setParam(kPhaserMixId, static_cast<double>(params.mix.load(relaxed)));
+    setParam(kPhaserStagesId, static_cast<double>(params.stages.load(relaxed)) / (kPhaserStagesCount - 1));
+    setParam(kPhaserCenterFreqId, static_cast<double>((params.centerFreqHz.load(relaxed) - 100.0f) / 9900.0f));
+    setParam(kPhaserStereoSpreadId, static_cast<double>(params.stereoSpread.load(relaxed) / 360.0f));
+    setParam(kPhaserWaveformId, static_cast<double>(params.waveform.load(relaxed)) / (kPhaserWaveformCount - 1));
+    setParam(kPhaserSyncId, params.sync.load(relaxed) ? 1.0 : 0.0);
+    setParam(kPhaserNoteValueId,
+             static_cast<double>(params.noteValue.load(relaxed)) / (Parameters::kNoteValueDropdownCount - 1));
 }
 
 } // namespace Ruinae

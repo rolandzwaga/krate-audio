@@ -203,6 +203,8 @@ add_executable(membrum_tests
     unit/ui/test_inline_preset_browser.cpp
     unit/preset/test_kit_uimode_roundtrip.cpp
     unit/preset/test_kit_browser_load.cpp
+    unit/preset/test_preset_state_paths.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     integration/test_editor_asan_lifecycle.cpp
     integration/test_param_audibility.cpp
     integration/test_velocity_timbre.cpp
@@ -288,6 +290,8 @@ add_executable(membrum_tests
     unit/preset/test_factory_kit_presets.cpp
     # Fix plan T6.1: the processor state bytes of every factory kit are pinned
     unit/preset/test_factory_kit_state_pin.cpp
+    # State-path audit T4: every factory kit comes back from getState byte for byte
+    unit/preset/test_factory_kit_round_trip.cpp
     # Fix plan T5.7-T5.13: pads of a factory kit are not near-duplicates
     unit/preset/test_factory_kit_sameness.cpp
     # Fix plan T5.10 (MB-239): the 808, 909 and Trap kicks settle at distinct pitches

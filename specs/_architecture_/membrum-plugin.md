@@ -435,9 +435,9 @@ PresetManagerConfig padPresetConfig();
 ```
 
 **Controller preset providers:**
-- `kitPresetStateProvider()` -- produces a 9036-byte kit preset blob (v4 format without selectedPadIndex)
+- Save (kit and pad): `setStateRequester` with `Krate::Plugins::requestProcessorState`; the processor writes the
+  blob (`PresetSaveKind` `kKitPresetKind`, or `kPadPresetKind` with the selected pad as its argument)
 - `kitPresetLoadProvider(stream)` -- loads a kit preset blob and syncs all controller params
-- `padPresetStateProvider()` -- produces a 284-byte pad preset blob for the currently selected pad
 - `padPresetLoadProvider(stream)` -- loads a pad preset blob and applies to the currently selected pad only
 
 ---

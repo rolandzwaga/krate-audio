@@ -19,6 +19,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "processor/processor.h"
+#include "preset_save_support.h"
 #include "membrum_processor_rig.h"
 #include "plugin_ids.h"
 #include "state/state_codec.h"
@@ -132,7 +133,7 @@ Membrum::State::KitSnapshot parseKit(const std::vector<char>& bytes)
     stream.write(const_cast<char*>(bytes.data()), static_cast<int32>(bytes.size()), nullptr);
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
     Membrum::State::KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(&stream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(&stream, kit) == kResultOk);
     return kit;
 }
 
@@ -151,9 +152,7 @@ void hostLoad(Membrum::Processor& proc, const std::vector<char>& bytes)
 
 tresult sendKitMessage(Membrum::Processor& proc, const std::vector<char>& bytes)
 {
-    auto msg = owned(new HostMessage());
-    msg->setMessageID("LoadPresetState");
-    msg->getAttributes()->setBinary("bytes", bytes.data(), static_cast<uint32>(bytes.size()));
+    auto msg = Membrum::TestHelpers::presetLoadMessage(bytes, Membrum::kKitPresetKind);
     return proc.notify(msg);
 }
 

@@ -199,22 +199,13 @@ inline bool loadPitchFollowerParams(PitchFollowerParams& params,
 }
 
 template<typename SetParamFunc>
-inline void loadPitchFollowerParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f;
-
-    // Min Hz: read Hz, convert back to normalized
-    if (readLoaded(streamer, fv, PitchFollowerLoad::kMinHz))
-        setParam(kPitchFollowerMinHzId, pitchFollowerMinHzToNormalized(fv));
-    // Max Hz: read Hz, convert back to normalized
-    if (readLoaded(streamer, fv, PitchFollowerLoad::kMaxHz))
-        setParam(kPitchFollowerMaxHzId, pitchFollowerMaxHzToNormalized(fv));
-    // Confidence: already in [0,1] range
-    if (readLoaded(streamer, fv, PitchFollowerLoad::kConfidence))
-        setParam(kPitchFollowerConfidenceId, static_cast<double>(fv));
-    // Speed: read ms, convert back to normalized
-    if (readLoaded(streamer, fv, PitchFollowerLoad::kSpeedMs))
-        setParam(kPitchFollowerSpeedId, pitchFollowerSpeedToNormalized(fv));
+inline void applyPitchFollowerParamsToController(const PitchFollowerParams& params,
+                                                 const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kPitchFollowerMinHzId, pitchFollowerMinHzToNormalized(params.minHz.load(relaxed)));
+    setParam(kPitchFollowerMaxHzId, pitchFollowerMaxHzToNormalized(params.maxHz.load(relaxed)));
+    setParam(kPitchFollowerConfidenceId, static_cast<double>(params.confidence.load(relaxed)));
+    setParam(kPitchFollowerSpeedId, pitchFollowerSpeedToNormalized(params.speedMs.load(relaxed)));
 }
 
 } // namespace Ruinae

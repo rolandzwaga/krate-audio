@@ -5,9 +5,11 @@
 // only; Processor::setState never ran. Today setState stores only parameters, so
 // the audio matched, but any future non-parameter field, reset or version gate
 // would have applied on host loads alone. The browser load now hands the whole
-// component state to the processor ("LoadPresetState", binary "bytes"), whose
-// notify runs setState on it; the controller mirrors the same bytes with
-// performEdit for the host's automation, undo and dirty flag.
+// component state to the processor (the shared KratePresetLoadState, binary
+// "state"), whose notify runs setState on it; the controller mirrors the same
+// bytes through setComponentState and tells the host once
+// (restartComponent + setDirty). No performEdit replay: that applied the
+// preset a second time through processParameterChanges (state-path-audit F5).
 //
 // Every processor is heap-allocated: it holds every mode's DSP, and a stack
 // instance risks a stack overflow (Catch2 reports it as "Unknown exception").
@@ -19,6 +21,7 @@
 
 #include "preset/preset_info.h"
 #include "preset/preset_manager.h"
+#include "preset/preset_state_transport.h"
 
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
@@ -176,7 +179,7 @@ public:
         if (auto* attrs = message->getAttributes()) {
             const void* data = nullptr;
             uint32 size = 0;
-            if (attrs->getBinary("bytes", data, size) == kResultOk && data != nullptr) {
+            if (attrs->getBinary(Krate::Plugins::kPresetStateAttr, data, size) == kResultOk && data != nullptr) {
                 const auto* first = static_cast<const char*>(data);
                 r.bytes.assign(first, first + size);
             }
@@ -341,10 +344,14 @@ TEST_CASE("Browser load sends the preset bytes to the processor", "[iterum][pres
         REQUIRE(pair.browserLoad(*preset));
 
         // One message carrying exactly the preset's component state
-        REQUIRE(pair.spy.count("LoadPresetState") == 1u);
+        const std::string loadId = Krate::Plugins::kPresetLoadStateMsgId;
+        REQUIRE(pair.spy.count(loadId) == 1u);
         for (const auto& r : pair.spy.received) {
-            if (r.id == "LoadPresetState") CHECK(r.bytes == *preset);
+            if (r.id == loadId) CHECK(r.bytes == *preset);
         }
+
+        // One apply: the host hears no per-parameter edits (F5)
+        CHECK(pair.handler.edits.empty());
 
         HostedProcessor reference(nullptr);
         reference.setState(*preset);

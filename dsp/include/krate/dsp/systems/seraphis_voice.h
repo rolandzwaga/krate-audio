@@ -677,6 +677,7 @@ public:
     ///      which HarmonicCloud::process() reads and writes. Calling them from
     ///      the message thread is a data race.
     void setPartialPosition(std::size_t i, float p) noexcept { cloud_.setPartialPosition(i, p); }
+    void clearPartialPosition(std::size_t i) noexcept { cloud_.clearPartialPosition(i); }
     void setPartialMask(std::size_t i, bool active) noexcept { cloud_.setPartialMask(i, active); }
     void clearPartialMask() noexcept { cloud_.clearPartialMask(); }
 

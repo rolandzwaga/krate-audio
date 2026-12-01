@@ -1,0 +1,18 @@
+{
+  "probe": [
+  ],
+  "state-request": [
+  ],
+  "processor-handler": [
+  ],
+  "no-icomponent-query": [
+  ],
+  "controller-state-writer": [
+  ],
+  "load-single-path": [
+  ],
+  "one-reader": [
+  ],
+  "generator": [
+  ]
+}

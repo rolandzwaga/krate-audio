@@ -337,23 +337,14 @@ inline double envFieldToNormalized(const EnvField& field, float v) {
     }
 }
 
-// The same envFieldFromState sanitising as loadEnvParams (R-211).
+// Each field by its own map; the pack holds loadEnvParams's sanitised values (R-211).
 template <typename SetParamFunc>
-inline void loadEnvParamsToController(Steinberg::Vst::ParamID base,
-                                      Steinberg::IBStreamer& streamer,
-                                      const SetParamFunc& setParam,
-                                      const EnvParams& defaults) {
+inline void applyEnvParamsToController(Steinberg::Vst::ParamID base, const EnvParams& params,
+                                       const SetParamFunc& setParam) {
     const EnvField* fields = envFields();
-    float v = 0.0f;
-    for (int i = 0; i < kEnvFieldCount; ++i) {
-        if (streamer.readFloat(v)) {
-            const float def = (defaults.*fields[i].member).load(std::memory_order_relaxed);
-            setParam(base + fields[i].offset,
-                     envFieldToNormalized(fields[i], envFieldFromState(fields[i], v, def)));
-        } else {
-            return;
-        }
-    }
+    for (int i = 0; i < kEnvFieldCount; ++i)
+        setParam(base + fields[i].offset,
+                 envFieldToNormalized(fields[i], (params.*fields[i].member).load(std::memory_order_relaxed)));
 }
 
 // ============================================================================
@@ -396,8 +387,9 @@ inline bool loadAmpEnvParams(AmpEnvParams& params, Steinberg::IBStreamer& stream
     return loadEnvParams(params, streamer, AmpEnvParams{});
 }
 template <typename SetParamFunc>
-inline void loadAmpEnvParamsToController(Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    loadEnvParamsToController(kAmpEnvBaseId, streamer, setParam, AmpEnvParams{});
+inline void applyAmpEnvParamsToController(const AmpEnvParams& params, const SetParamFunc& setParam) {
+    applyEnvParamsToController(kAmpEnvBaseId, params, setParam);
+    setParam(kAmpEnvVelocityAmountId, static_cast<double>(params.velocityAmount.load(std::memory_order_relaxed)));
 }
 
 // Velocity > Amp: appended after the voice LFO (state version 9)
@@ -413,15 +405,6 @@ inline void loadAmpVelocityAmount(AmpEnvParams& params, Steinberg::IBStreamer& s
     params.velocityAmount.store(
         present ? finiteClamp(v, 0.0f, 1.0f, AmpEnvParams::kDefaultVelocityAmount) : 0.0f,
         std::memory_order_relaxed);
-}
-template <typename SetParamFunc>
-inline void loadAmpVelocityAmountToController(Steinberg::IBStreamer& streamer,
-                                              const SetParamFunc& setParam,
-                                              Steinberg::int32 version) {
-    AmpEnvParams params;
-    loadAmpVelocityAmount(params, streamer, version);
-    setParam(kAmpEnvVelocityAmountId,
-             static_cast<double>(params.velocityAmount.load(std::memory_order_relaxed)));
 }
 
 // ---- Filter envelope ----
@@ -445,8 +428,8 @@ inline bool loadFilterEnvParams(FilterEnvParams& params, Steinberg::IBStreamer& 
     return loadEnvParams(params, streamer, FilterEnvParams{});
 }
 template <typename SetParamFunc>
-inline void loadFilterEnvParamsToController(Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    loadEnvParamsToController(kFilterEnvBaseId, streamer, setParam, FilterEnvParams{});
+inline void applyFilterEnvParamsToController(const FilterEnvParams& params, const SetParamFunc& setParam) {
+    applyEnvParamsToController(kFilterEnvBaseId, params, setParam);
 }
 
 // ---- Mod envelope ----
@@ -470,8 +453,8 @@ inline bool loadModEnvParams(ModEnvParams& params, Steinberg::IBStreamer& stream
     return loadEnvParams(params, streamer, ModEnvParams{});
 }
 template <typename SetParamFunc>
-inline void loadModEnvParamsToController(Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    loadEnvParamsToController(kModEnvBaseId, streamer, setParam, ModEnvParams{});
+inline void applyModEnvParamsToController(const ModEnvParams& params, const SetParamFunc& setParam) {
+    applyEnvParamsToController(kModEnvBaseId, params, setParam);
 }
 
 } // namespace Ruinae

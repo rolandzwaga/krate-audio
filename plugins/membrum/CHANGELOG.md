@@ -5,6 +5,19 @@ All notable changes to Membrum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-01
+
+### Fixed
+
+- **A kit saved before audio started stored wrong Body Trim values** *(shared preset browser)* — Kit and pad presets are now written by the audio side, so they hold exactly what plays, on every pad.
+- **Loading a kit or pad preset sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change.
+- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows "Load failed: ..." in the browser.
+
+### Changed
+
+- **Factory kits are stored exactly as Membrum plays them** — No audible change.
+- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

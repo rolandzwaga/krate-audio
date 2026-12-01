@@ -3840,3 +3840,48 @@ TEST_CASE("SpectralDelay synced echo spacing is within one hop of the grid", "[s
         }
     }
 }
+
+// The FFT size switch runs inside process() (process -> reset -> startIncrementalReset -> applyFFTSize, once the wet
+// output has faded out) and re-prepares every active per-bin delay line at the new size's frame rate. prepare() sized
+// each line for the highest frame rate it can run at, so a switch shrinks it or regrows it within that capacity. This
+// covers every supported size in both directions, the largest regrow (4096 -> 512: every bin of the 512-point size
+// back to its highest frame rate) included, with every process() call counted.
+TEST_CASE("SpectralDelay FFT size switches inside process() allocate nothing, every size in both directions",
+          "[effects][spectral-delay]") {
+    SpectralDelay delay;
+    configureFftSwitchDelay(delay, 1024);
+    const std::vector<float> tone = makeFftSwitchTone(kFftSwitchBlock);
+    std::vector<float> l(kFftSwitchBlock);
+    std::vector<float> r(kFftSwitchBlock);
+    const BlockContext ctx = makeTestContext(kFftSwitchSampleRate);
+    {
+        TestHelpers::ThreadScopedAllocationScope probe;
+        TestHelpers::allocateObservably();
+        REQUIRE(probe.getAllocationCount() > 0u);  // the detector counts in this binary
+    }
+
+    std::size_t switches = 0;
+    std::size_t allocatingCalls = 0;
+    for (const std::size_t target : {std::size_t{4096}, std::size_t{512}, std::size_t{2048}, std::size_t{512},
+                                     std::size_t{4096}, std::size_t{1024}, std::size_t{512}}) {
+        CAPTURE(target);
+        delay.setFFTSize(target);
+        bool switched = false;
+        for (int block = 0; block < 400 && !switched; ++block) {
+            std::copy(tone.begin(), tone.end(), l.begin());
+            std::copy(tone.begin(), tone.end(), r.begin());
+            std::size_t allocations = 0;
+            {
+                TestHelpers::ThreadScopedAllocationScope counted;
+                delay.process(l.data(), r.data(), kFftSwitchBlock, ctx);
+                allocations = counted.getAllocationCount();
+            }
+            if (allocations > 0) ++allocatingCalls;
+            switched = delay.getFFTSize() == target;
+        }
+        REQUIRE(switched);  // non-vacuity: the switch ran inside a counted process() call
+        ++switches;
+    }
+    CHECK(switches == 7u);
+    CHECK(allocatingCalls == 0u);
+}

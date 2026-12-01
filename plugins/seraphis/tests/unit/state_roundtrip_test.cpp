@@ -364,7 +364,7 @@ TEST_CASE("Seraphis_StateRoundTrip", "[seraphis][state]") {
     // Without this, FR-047 has NO detector: a setComponentState() that returns
     // kResultOk without reading the stream, or that loads the two packs in the
     // wrong order, passes every other criterion in this file, and
-    // loadGlobalParamsToController / loadMacroParamsToController are never
+    // globalStateToController / macroStateToController are never
     // called by any test.
     SECTION("Controller::setComponentState refreshes all eight parameters") {
         const StatePayload seeded = nonDefaultPayload();

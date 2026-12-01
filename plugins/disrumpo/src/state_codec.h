@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 namespace Disrumpo {
 
@@ -149,8 +150,55 @@ inline constexpr int kRunglerBitsCount = 13;       ///< 4..16 bits (stored as th
 
 inline constexpr int kFirstRenumberedModSource = 10;  ///< old SampleHold, now Rungler
 
+/// A stored LFO note index -> the note value and modifier setState applies. Version 9 and older stored the old
+/// 15-entry encoding (kOldNoteIdxToNewDropdown), newer streams the shared dropdown index; both are clamped.
+[[nodiscard]] constexpr Krate::DSP::NoteValueMapping noteFromStreamIndex(std::int8_t stored, int32_t version) noexcept {
+    const int raw = static_cast<int>(static_cast<unsigned char>(stored));
+    const int idx = (version <= 9) ? kOldNoteIdxToNewDropdown[std::clamp(raw, 0, 14)]
+                                   : std::clamp(raw, 0, kNoteValueCount - 1);
+    return Krate::DSP::getNoteValueFromDropdown(idx);
+}
+
+/// A note value and modifier -> its shared dropdown index, as the state stores it and the note parameters list it
+/// (the default index when the pair is not in the dropdown).
+[[nodiscard]] constexpr int noteToStreamIndex(Krate::DSP::NoteValue note, Krate::DSP::NoteModifier modifier) noexcept {
+    for (int i = 0; i < Krate::DSP::kNoteValueDropdownCount; ++i) {
+        if (Krate::DSP::kNoteValueDropdownMapping[i].note == note &&
+            Krate::DSP::kNoteValueDropdownMapping[i].modifier == modifier) {
+            return i;
+        }
+    }
+    return Krate::DSP::kNoteValueDefaultIndex;
+}
+
 [[nodiscard]] constexpr int migrateModSourceIndex(int stored, int32_t version) noexcept {
     return (version <= 8 && stored >= kFirstRenumberedModSource) ? stored + 1 : stored;
+}
+
+// ==============================================================================
+// Stored normalized values that reload exactly (state-path audit T4)
+// ==============================================================================
+// The state stores some plain values normalized: the writer maps plain -> norm, the reader norm -> plain. In float
+// the two need not be inverse, so such a value moved by an ulp on every save and reload. The writer therefore stores
+// a norm whose reader conversion gives the plain value back exactly: the direct inverse, or the nearest float next to
+// it that does. The reader is unchanged (existing states load as before) and a saved state is a fixed point.
+
+template <typename ToPlain>
+[[nodiscard]] inline float storedNormFor(float plain, float direct, ToPlain toPlain) noexcept {
+    if (toPlain(direct) == plain) return direct;
+    float down = direct;
+    float up = direct;
+    for (int i = 0; i < 16; ++i) {
+        down = std::nextafter(down, std::numeric_limits<float>::lowest());
+        if (toPlain(down) == plain) return down;
+        up = std::nextafter(up, std::numeric_limits<float>::max());
+        if (toPlain(up) == plain) return up;
+    }
+    return direct;  // no stored value reloads to `plain` (it is no reader output): the direct inverse
+}
+
+[[nodiscard]] inline float lfoRateHzToStoredNorm(float hz) noexcept {
+    return storedNormFor(hz, lfoRateHzToNorm(hz), [](float norm) { return lfoRateNormToHz(norm); });
 }
 
 // ==============================================================================
@@ -162,6 +210,10 @@ struct LinearRange {
     float span;
     [[nodiscard]] constexpr float toPlain(float norm) const noexcept { return min + norm * span; }
     [[nodiscard]] constexpr float toNorm(float plain) const noexcept { return (plain - min) / span; }
+    /// For a value the state stores normalized: the norm toPlain turns back into @p plain exactly (storedNormFor).
+    [[nodiscard]] float toStoredNorm(float plain) const noexcept {
+        return storedNormFor(plain, toNorm(plain), [this](float norm) { return toPlain(norm); });
+    }
     /// For a value the state stores plain: the parameter path's normalized value back to the
     /// plain float in double, so plain -> normalized (double) -> plain is bit-exact (D-160).
     [[nodiscard]] constexpr float toPlainExact(double norm) const noexcept {
@@ -170,6 +222,12 @@ struct LinearRange {
 };
 
 inline constexpr LinearRange kSweepWidthOctRange{.min = 0.5f, .span = 3.5f};       ///< 0.5..4 octaves
+/// Sweep Width's default, normalized: 1.5 octaves, (1.5 - 0.5) / 3.5 = 2/7. The one value for a fresh processor
+/// (ComponentState, the processor's atomic) and the controller's registered default, so a state without a sweep
+/// section leaves the two equal (state-path audit Phase 5). Written as the float nearest 2/7 (0.2857142984867096),
+/// not as 2.0f / 7.0f: under /fp:fast MSVC folded static_cast<double>(2.0f / 7.0f) in double precision
+/// (0.2857142857142857), so the controller's default and the processor's float differed in the last bits.
+inline constexpr float kSweepWidthDefaultNorm = 0x1.24924ap-2f;
 inline constexpr LinearRange kSweepIntensityRange{.min = 0.0f, .span = 2.0f};      ///< 0..200 %
 inline constexpr LinearRange kLfoPhaseDegRange{.min = 0.0f, .span = 360.0f};
 inline constexpr LinearRange kEnvFollowerAttackMsRange{.min = 1.0f, .span = 99.0f};
@@ -185,6 +243,12 @@ inline constexpr LinearRange kTransientAttackMsRange{.min = 0.5f, .span = 9.5f};
 inline constexpr LinearRange kTransientDecayMsRange{.min = 20.0f, .span = 180.0f};
 inline constexpr LinearRange kRunglerRateHzRange{.min = 0.1f, .span = 49.9f};
 inline constexpr LinearRange kMorphSmoothingMsRange{.min = 0.0f, .span = 500.0f};  ///< band Morph Smoothing
+/// Input / Output Gain: normalized 0..1 <-> -24..+24 dB (the processor's gain stage; the factory presets' level trims)
+inline constexpr LinearRange kGainDbRange{.min = -24.0f, .span = 48.0f};
+/// Sweep envelope attack / release, stored normalized (the ends are dsp/sweep_envelope.h's kMin/kMaxSweepEnv*;
+/// processor_state.cpp asserts they agree).
+inline constexpr LinearRange kSweepEnvAttackMsRange{.min = 1.0f, .span = 99.0f};
+inline constexpr LinearRange kSweepEnvReleaseMsRange{.min = 10.0f, .span = 490.0f};
 
 /// Rungler Rate's registered default (normalized): a fresh processor starts there too (T1.38).
 inline constexpr float kRunglerRateDefaultNorm = 0.08f;

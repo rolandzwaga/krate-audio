@@ -105,6 +105,35 @@ const DOC_EXT = /\.(md|txt|html?|dot|svg|png|jpe?g|gif|css|tsv|csv|log)$/i;
 const CXX_EXT = /\.(h|hh|hpp|hxx|inl|c|cc|cpp|cxx)$/i;
 const DOC_DIR = /^(specs\/|\.claude\/|\.specify\/)/;
 const DOC_FILE = /(^|\/)(LANE-[AB]-HANDOFF\.md|CLAUDE\.md|README\.md|MANUAL\.md|CHANGELOG\.md)$/;
+// A CMake file is never a doc, although CMakeLists.txt ends in .txt: a source-list edit changes what is compiled.
+const CMAKE_FILE = /(^|\/)CMakeLists\.txt$|\.cmake$|(^|\/)CMakePresets\.json$/;
+
+// True for a doc / spec / workflow text file (nothing a compiler or a build reads).
+function isDocFile(f) {
+    return !CMAKE_FILE.test(f) && (DOC_DIR.test(f) || DOC_FILE.test(f) || DOC_EXT.test(f));
+}
+
+// 0 when a unified diff of a CMake file changes only comments and blank lines, else 2 (a build reads it).
+function cmakeDiffLevel(diffText) {
+    const code = (l) => {
+        let quoted = false;
+        for (let i = 0; i < l.length; ++i) {
+            if (l[i] === '\\') ++i;
+            else if (l[i] === '"') quoted = !quoted;
+            else if (l[i] === '#' && !quoted) return l.slice(0, i).trim();
+        }
+        return l.trim();
+    };
+    const minus = [], plus = [];
+    for (const l of diffText.split(/\r?\n/)) {
+        if (l.startsWith('---') || l.startsWith('+++')) continue;
+        if (l.startsWith('-')) minus.push(code(l.slice(1)));
+        else if (l.startsWith('+')) plus.push(code(l.slice(1)));
+    }
+    const a = minus.filter(Boolean).sort();
+    const b = plus.filter(Boolean).sort();
+    return a.length !== b.length || a.some((x, i) => x !== b[i]) ? 2 : 0;
+}
 
 // Code part of a C/C++ line: comments and whitespace removed. A "//" counts as a comment only outside quotes.
 function codePart(line) {
@@ -181,7 +210,9 @@ function classify(repo, range, files, untracked) {
     let level = 0;
     const docs = [];
     for (const f of files) {
-        if (DOC_DIR.test(f) || DOC_FILE.test(f) || DOC_EXT.test(f)) { docs.push(f); continue; }
+        if (isDocFile(f)) { docs.push(f); continue; }
+        if (CMAKE_FILE.test(f) && !untracked.includes(f)
+            && cmakeDiffLevel(git(repo, ['diff', '-U0', '--no-ext-diff', '--no-textconv', ...range, '--', f])) === 0) continue;
         if (CXX_EXT.test(f) && !untracked.includes(f)) {
             const l = cxxDiffLevel(git(repo, ['diff', '-U0', '--no-ext-diff', '--no-textconv', ...range, '--', f]));
             if (l < 2) { level = Math.max(level, l); continue; }
@@ -470,6 +501,19 @@ function selfTestNoExec() {
         [d(['    *out++ = a;'], ['    *out++ = b;']), 2],
     ];
     for (const [t, want] of levels) if (cxxDiffLevel(t) !== want) { failed++; console.log(`FAIL (level ${cxxDiffLevel(t)}, want ${want}):\n${t}`); }
+    // A CMake source-list edit is something a build reads, never a doc (CMakeLists.txt ends in .txt).
+    const docFiles = [['specs/x/spec.md', true], ['notes.txt', true], ['CMakeLists.txt', false],
+        ['plugins/seraphis/tests/CMakeLists.txt', false], ['cmake/KratePlugin.cmake', false], ['CMakePresets.json', false]];
+    for (const [f, want] of docFiles) if (isDocFile(f) !== want) { failed++; console.log(`FAIL (doc ${!want}, want ${want}): ${f}`); }
+    const cm = (minus, plus) => ['--- a/CMakeLists.txt', '+++ b/CMakeLists.txt', ...minus.map((l) => '-' + l), ...plus.map((l) => '+' + l)].join('\n');
+    const cmakeLevels = [
+        [cm([], ['    plugins/iterum/src/processor/processor.cpp']), 2],
+        [cm(['    tools/a.cpp'], ['    tools/b.cpp']), 2],
+        [cm([], ['# The generator saves what getState writes.', '']), 0],
+        [cm(['target_link_libraries(x PRIVATE a)  # old'], ['target_link_libraries(x PRIVATE a)  # new']), 0],
+        [cm(['check_cxx_compiler_flag("-W#a" X)'], ['check_cxx_compiler_flag("-W#b" X)']), 2],
+    ];
+    for (const [t, want] of cmakeLevels) if (cmakeDiffLevel(t) !== want) { failed++; console.log(`FAIL (cmake level ${cmakeDiffLevel(t)}, want ${want}):\n${t}`); }
     const builds = [
         '"/c/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target membrum_tests',
         "$env:PROGRAMDATA='F:/tmp/x'; & 'C:/Program Files/CMake/bin/cmake.exe' --build F:/projects/iterum-laneb/build/windows-x64-release --config Release --target Membrum -- '-m:2' '/nr:false'",
@@ -533,7 +577,7 @@ function selfTestNoExec() {
     ];
     for (const [mt, t, want] of currentCases) if (artifactsCurrent(mt, t) !== want) { failed++; console.log(`FAIL (current ${JSON.stringify(mt)} vs ${t}, want ${want})`); }
     const n = heavy.length + light.length + nonExec.length + exec.length + 1 + whole.length + notWhole.length + testPaths.length + prodPaths.length
-        + levels.length + builds.length + notBuilds.length + tests.length + notTests.length + targetCases.length + currentCases.length;
+        + levels.length + docFiles.length + cmakeLevels.length + builds.length + notBuilds.length + tests.length + notTests.length + targetCases.length + currentCases.length;
     console.log(failed ? `guard-test-scope no-exec self-test: ${failed} FAILED` : `guard-test-scope no-exec self-test: ${n} cases OK`);
     return failed;
 }

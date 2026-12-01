@@ -6,7 +6,10 @@
 #include "../plugin_ids.h"
 #include "../version.h"
 #include "../parameters/arpeggiator_params.h"
+#include "../parameters/component_state.h"
+#include "../parameters/speed_curve_message.h"
 #include "../preset/gradus_preset_config.h"
+#include "preset/preset_state_transport.h"
 #include "../update/gradus_update_config.h"
 
 #include "ui/arp_lane_editor.h"
@@ -26,13 +29,10 @@
 #include "../ui/speed_curve_data.h"
 #include "../ui/piano_roll_view.h"
 
-#include "controller_state_helpers.h"
 #include "vstgui/lib/controls/ccontrol.h"
 
 #include "public.sdk/source/common/memorystream.h"
 #include "base/source/fstreamer.h"
-
-#include <cstring>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -50,6 +50,22 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
 
     // Register Sequencer Note lane parameters (spec 142, Gradus-only)
     registerSequencerNoteLaneParams(parameters);
+
+    // Every state parameter's default is a fresh processor's value, through the one
+    // state -> parameter mapping (state-path audit Phase 5): the registrations' own
+    // defaults had drifted (Range Mode registered Wrap while the processor ran Clamp,
+    // and 145 values normalized by another formula), and a load of an older state
+    // leaves its missing sections at these defaults on both components.
+    {
+        auto fresh = std::make_unique<ArpeggiatorParams>();
+        makeFreshArpState(*fresh);
+        applyArpStateToParams(*fresh, [this](ParamID id, ParamValue value) {
+            if (Parameter* param = parameters.getParameter(id)) {
+                param->getInfo().defaultNormalizedValue = value;
+                param->setNormalized(value);
+            }
+        });
+    }
 
     // Audition sound parameters
     parameters.addParameter(STR16("Audition Enabled"), nullptr, 1,
@@ -81,11 +97,14 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
 void Controller::createPresetManager(std::filesystem::path userDirOverride,
                                      std::filesystem::path factoryDirOverride)
 {
+    // One state writer, one apply path (specs/state-path-audit T1, T5): a save writes the processor's own getState
+    // bytes, asked for by message (hosts do not answer IComponent on their component handler); a load runs the
+    // processor's setState and mirrors the same bytes (loadComponentStateWithNotify), with no performEdit replay.
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeGradusPresetConfig(), nullptr, this, std::move(userDirOverride),
+        makeGradusPresetConfig(), std::move(userDirOverride),
         std::move(factoryDirOverride));
-    presetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
-        return createComponentStateStream();
+    presetManager_->setStateRequester([this](std::uint32_t requestId) {
+        return Krate::Plugins::requestProcessorState(*this, requestId);
     });
     presetManager_->setLoadProvider(
         [this](Steinberg::IBStream* stream,
@@ -108,29 +127,32 @@ tresult PLUGIN_API Controller::setComponentState(IBStream* state)
     if (!state)
         return kResultFalse;
 
-    IBStreamer streamer(state, kLittleEndian);
-
-    // Accept the same versions the processor does (isLoadableStateVersion:
-    // v1 and v2 legacy, v3 current); the newer blocks are EOF-tolerant, so an
-    // older stream simply leaves those fields at their defaults. Anything else
-    // must be refused here too -- otherwise the processor keeps defaults while
-    // the controller parses the payload into its parameter cache and the two
-    // components disagree.
-    int32 version = 0;
-    if (!streamer.readInt32(version))
+    // The one reader (parameters/component_state.h), into a fresh state, as
+    // Processor::setState does: the same version gate, and a section an older
+    // stream lacks takes its default on both components. Then the one mapping.
+    auto loaded = std::make_unique<ArpeggiatorParams>();
+    makeFreshArpState(*loaded);
+    if (!readComponentState(state, *loaded))
         return kResultFalse;
-    if (!isLoadableStateVersion(version))
-        return kResultFalse;
-
-    // Single path for all state loading (arp params + speed curves + delay)
-    auto setParam = [this](ParamID id, ParamValue value) {
-        setParamNormalized(id, value);
-    };
-    loadFullState(streamer, setParam);
+    applyArpStateToParams(*loaded, [this](ParamID id, ParamValue value) { setParamNormalized(id, value); });
+    applySpeedCurves(*loaded);
 
     // Audition params are session-only — not restored from presets
 
     return kResultOk;
+}
+
+void Controller::applySpeedCurves(const ArpeggiatorParams& state)
+{
+    // The state holds engine-order lanes; the editors sit in ring order. Nothing is
+    // sent: the processor's setState applies the curves and depths of every load.
+    for (size_t ringIdx = 0; ringIdx < kSpeedCurveRingToEngineLane.size(); ++ringIdx) {
+        const SpeedCurveData& curve = state.speedCurves[kSpeedCurveRingToEngineLane[ringIdx]];
+        pendingSpeedCurves_[ringIdx] = curve;
+        if (speedCurveEditors_[ringIdx])
+            speedCurveEditors_[ringIdx]->setCurveData(curve);
+    }
+    hasPendingSpeedCurves_ = true;
 }
 
 // ==============================================================================
@@ -246,8 +268,9 @@ tresult PLUGIN_API Controller::notify(IMessage* message)
 {
     if (!message) return kResultFalse;
 
-    // The Gradus processor sends no IMessage at all -- messaging runs one way,
-    // controller to processor (speed-curve tables). Nothing to intercept here.
+    // The processor's only message: its reply to a preset save (state-path-audit T1).
+    if (presetManager_ && Krate::Plugins::forwardStateBytes(message, *presetManager_))
+        return kResultOk;
     return EditControllerEx1::notify(message);
 }
 
@@ -467,13 +490,6 @@ void Controller::sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& dat
     auto msg = Steinberg::owned(allocateMessage());
     if (!msg) return;
 
-    msg->setMessageID("SpeedCurveTable");
-    auto* attrs = msg->getAttributes();
-    if (!attrs) return;
-
-    attrs->setInt("lane", static_cast<Steinberg::int64>(laneIndex));
-    attrs->setInt("enabled", data.enabled ? 1 : 0);
-
     // Send depth value directly (bypasses parameter system which may not relay
     // programmatically-created knob values back to processParameterChanges).
     // Read from the lane's own parameter (engine order, like laneIndex): the
@@ -483,49 +499,7 @@ void Controller::sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& dat
         depthVal = static_cast<float>(getParamNormalized(
             static_cast<ParamID>(kArpVelocityLaneSpeedCurveDepthId + laneIndex)));
     }
-    // Encode depth as int64 (float bits) since IAttributeList has no setFloat
-    Steinberg::int64 depthBits = 0;
-    std::memcpy(&depthBits, &depthVal, sizeof(float));
-    attrs->setInt("depth", depthBits);
-
-    // Bake and send the lookup table
-    std::array<float, 256> table{};
-    data.bakeToTable(table);
-    attrs->setBinary("table", table.data(),
-        static_cast<Steinberg::uint32>(table.size() * sizeof(float)));
-
-    // Send curve point data for state serialization on the processor side
-    {
-        // Format: presetIndex(int32) + numPoints(int32) + points(6 floats each)
-        auto numPoints = static_cast<Steinberg::int32>(data.points.size());
-        const size_t curveSizeBytes = 2 * sizeof(Steinberg::int32)
-            + static_cast<size_t>(numPoints) * 6 * sizeof(float);
-        auto curveSize = static_cast<Steinberg::uint32>(curveSizeBytes);
-        std::vector<char> curveBlob(curveSize);
-        Steinberg::uint32 offset = 0;
-
-        auto writeInt = [&](Steinberg::int32 val) {
-            std::memcpy(curveBlob.data() + offset, &val, sizeof(val));
-            offset += sizeof(val);
-        };
-        auto writeFloat = [&](float val) {
-            std::memcpy(curveBlob.data() + offset, &val, sizeof(val));
-            offset += sizeof(val);
-        };
-
-        writeInt(data.presetIndex);
-        writeInt(numPoints);
-        for (const auto& pt : data.points) {
-            writeFloat(pt.x);
-            writeFloat(pt.y);
-            writeFloat(pt.cpLeftX);
-            writeFloat(pt.cpLeftY);
-            writeFloat(pt.cpRightX);
-            writeFloat(pt.cpRightY);
-        }
-
-        attrs->setBinary("curveData", curveBlob.data(), curveSize);
-    }
+    if (!fillSpeedCurveTableMessage(*msg, laneIndex, data, depthVal)) return;
 
     sendMessage(msg);
 }

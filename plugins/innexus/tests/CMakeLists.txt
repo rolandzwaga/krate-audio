@@ -9,6 +9,8 @@ add_executable(innexus_tests
 
     # VST3 validation and parameter tests
     unit/vst/innexus_vst_tests.cpp
+    unit/vst/preset_state_paths_test.cpp   # specs/state-path-audit: the shared probe and T7.2
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     unit/vst/musical_control_vst_tests.cpp
     unit/vst/harmonic_memory_vst_tests.cpp
     unit/vst/test_state_v6.cpp
@@ -62,6 +64,15 @@ add_executable(innexus_tests
 
     # Controller state round-trip (WI-4: sympathetic params + instance-id trailer)
     unit/vst/controller_state_tests.cpp
+    # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
+    unit/vst/factory_preset_round_trip_test.cpp
+    # The component-state bytes are pinned (state-path audit T4, route C)
+    unit/vst/state_writer_pin_test.cpp
+    unit/vst/component_state_paths_test.cpp   # state-path Phase 5 T9.8: one state through both load paths
+    # A saved state reloads to itself (state-path audit T4, route C)
+    unit/vst/state_fixed_point_test.cpp
+    # Innexus parameter ranges, one copy (state-path audit T4, route C)
+    unit/vst/state_ranges_test.cpp
 
     # --- Integration tests (real Processor, full pipeline) ---
 
@@ -215,6 +226,7 @@ target_include_directories(innexus_tests
 target_compile_definitions(innexus_tests
     PRIVATE
         INNEXUS_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        INNEXUS_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"  # state-path T9.8: the version-2 factory presets, frozen
 )
 
 target_compile_features(innexus_tests PRIVATE cxx_std_20)

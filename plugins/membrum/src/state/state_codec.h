@@ -7,11 +7,10 @@
 // persisted state layout. Every writer and reader goes through the helpers
 // below, and they differ only in where the snapshot comes from:
 // Processor::getState fills it from the processor's published pad configs,
-// the Controller's kit and pad preset providers from its parameter values
-// (ControllerState::buildSnapshot / buildPadSnapshotFromParams, in
-// controller_state_codec.cpp, plus the paramless mirror). The reads
+// and so do the processor's kit and pad preset writers (state-path-audit T3:
+// no controller code encodes a state). The reads
 // (Processor::setState, Controller::setComponentState and the preset load
-// providers) use readKitBlob / readPadPresetBlob.
+// providers) use readComponentState / readPadPresetBlob.
 //
 // Current version: 7 (kBlobVersion). PadSnapshot::sound carries 63 slots.
 // Released builds wrote 1 (v0.9.0, v0.9.1; 52 slots), 2 (v0.10.1, v0.10.2;
@@ -133,7 +132,7 @@ struct PadPresetSnapshot
 // version is rejected.
 //   1: 52-slot sound array, pad presets 51 slots (released v0.9.0, v0.9.1).
 //   2: 56-slot sound array (released v0.10.1, v0.10.2).
-//      readKitBlob and readPadPresetBlob map a version-1 or -2 pad onto the
+//      readComponentState and readPadPresetBlob map a version-1 or -2 pad onto the
 //      version-5 meaning (fix plan T2.8): the slots it lacks get the value
 //      that reproduces the old build (knee off, pan centre, noiseLayerGain 1,
 //      wireCoupling 0), version 1's pitch-envelope curve (Exp / Lin) and
@@ -146,20 +145,20 @@ struct PadPresetSnapshot
 //      pad's macro-target sound fields hold what the pad played: the macro
 //      deltas already baked in.
 //   6: same layout (fix plan T1.22); a pad's sound fields are BASE values and
-//      its macros are offsets on them (dsp/macro_offsets.h). readKitBlob maps
+//      its macros are offsets on them (dsp/macro_offsets.h). readComponentState maps
 //      a version-5 kit's fields to bases with baseFromEffective, so it keeps
 //      its macro positions and its sound. Pad presets carry no macros.
 //      Body damping b1 / b3 (kSlotBodyDampingB1 / B3, fix plan T1.23) are
 //      relative to the pad's derived law (0.5 = derived); version 5 stored
 //      them absolute (b1 = 0.2 + n * 49.8 s^-1, b3 = n * 1e-3 s, -1 = derive),
-//      so readKitBlob and readPadPresetBlob re-encode a version-5 blob's two
+//      so readComponentState and readPadPresetBlob re-encode a version-5 blob's two
 //      slots against the fields the pad played.
 //      Fix plan T4.7 appended slot 59 (Kettle, the Membrane's radiation
 //      damping amount) to this unreleased layout: 60 slots. A version-1, -2
 //      or -5 blob loads it as 0, the value that plays the old damping law.
 //   7: fix plan T4.36 (MB-284) appended slot 60 (Body Trim, the dB gain on
 //      the body path after the strike ceiling of T4.25): 61 slots. Every
-//      older version was saved before the ceiling: readKitBlob and
+//      older version was saved before the ceiling: readComponentState and
 //      readPadPresetBlob load its trims as 0 dB and set savedBeforeCeiling.
 //      The processor then gives each such pad the trim that keeps its old
 //      body level, measured at the host's sample rate (BodyTrimMigration;
@@ -207,7 +206,7 @@ constexpr std::size_t kHeadCouplingSoundSlot = kSlotHeadCoupling;
 //     [int32 uiMode]
 //
 // writeKitBlob: always succeeds for a valid stream.
-// readKitBlob:  accepts kBlobVersion, the released versions 1, 2 and 5 and
+// readComponentState: accepts kBlobVersion, the released versions 1, 2 and 5 and
 //               the development version 6 (mapped as above). Returns kResultFalse on any other version
 //               or on a short read, and then leaves `kit` as it was.
 //               uiMode is OPTIONAL on read -- if the stream is exhausted
@@ -218,8 +217,10 @@ constexpr std::size_t kHeadCouplingSoundSlot = kSlotHeadCoupling;
 Steinberg::tresult writeKitBlob(Steinberg::IBStream* stream,
                                 const KitSnapshot& kit);
 
-Steinberg::tresult readKitBlob(Steinberg::IBStream* stream,
-                               KitSnapshot& kit);
+/// The one reader of the Membrum component state (a kit blob): Processor::setState, the kit-preset load and
+/// Controller::setComponentState all read through it (state-path Phase 5, T9.9).
+Steinberg::tresult readComponentState(Steinberg::IBStream* stream,
+                                      KitSnapshot& kit);
 
 // ============================================================================
 // Per-pad preset codec.

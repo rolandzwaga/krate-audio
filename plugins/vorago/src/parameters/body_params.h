@@ -202,27 +202,16 @@ inline bool loadBodyParams(BodyParams& params, Steinberg::IBStreamer& streamer) 
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadBodyParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
-    const auto readAmount = [&streamer, &setParam](Steinberg::Vst::ParamID id) {
-        float v = 0.0f;
-        if (!streamer.readFloat(v))
-            return false;
-        if (Krate::DSP::detail::isFinite(v))
-            setParam(id, linearToNormalized(static_cast<double>(v), 0.0, 1.0));
-        return true;
+inline void bodyPackToController(const BodyParams& params, SetParamFunc setParam) {
+    const auto amount = [&setParam](Steinberg::Vst::ParamID id, const std::atomic<float>& field) {
+        setParam(id, linearToNormalized(static_cast<double>(field.load(std::memory_order_relaxed)), 0.0, 1.0));
     };
-    const auto readMaterial = [&streamer, &setParam](Steinberg::Vst::ParamID id) {
-        Steinberg::int32 i = 0;
-        if (!streamer.readInt32(i))
-            return false;
-        setParam(id, indexToNormalized(static_cast<int>(i), kNumBodyMaterialChoices));
-        return true;
-    };
-
-    [[maybe_unused]] const bool complete =
-        readAmount(kBodyBlendId) && readAmount(kBodyDampingId) &&
-        readAmount(kBodyResonanceId) && readAmount(kBodyMixId) &&
-        readMaterial(kBodyMaterialAId) && readMaterial(kBodyMaterialBId);
+    amount(kBodyBlendId, params.blend);
+    amount(kBodyDampingId, params.damping);
+    amount(kBodyResonanceId, params.resonance);
+    amount(kBodyMixId, params.mix);
+    setParam(kBodyMaterialAId, indexToNormalized(params.materialA.load(std::memory_order_relaxed), kNumBodyMaterialChoices));
+    setParam(kBodyMaterialBId, indexToNormalized(params.materialB.load(std::memory_order_relaxed), kNumBodyMaterialChoices));
 }
 
 }  // namespace Vorago

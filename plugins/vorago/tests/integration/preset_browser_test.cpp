@@ -2,28 +2,25 @@
 // Vorago Phase 13 - preset browser save/load round trip (SC-023)
 // ==============================================================================
 // T007 (specs/vorago-phase13-ui/tasks.md; plan 5.4, 5.5; FR-070 - FR-073).
-// Written RED: it does not compile until T014 adds presetBrowserViewForTest(),
-// createComponentStateStream() and loadComponentStateWithEdits().
 //
 // The pair is REAL on both sides: a real Processor (ProcessorFixture) and a real
-// Controller whose component handler records begin/perform/endEdit and answers
-// IComponent by FORWARDING the query to the processor (the shape of
-// plugins/seraphis/tests/integration/preset_load_test.cpp; the Innexus/Ruinae
-// precedent: the host's handler is where the controller looks for IComponent).
+// Controller connected to it, whose component handler records begin/perform/
+// endEdit and restartComponent and, like a real host's, never answers IComponent.
+// Saving (the preset is the processor's getState bytes) is
+// preset_state_paths_test.cpp's probe.
 //
 //   (1) headless editor open -> the browser view exists; clicking the built
 //       PresetBrowserButton (the full OutlineBrowserButton::onMouseDown
 //       begin/value/end triple, outline_button.h:117-129) opens it and reaches
 //       the host as 0 edits; closing the editor with the browser still open
 //       nulls the view pointer (R-2: there is no save dialog).
-//   (2) the state provider's stream is the processor's own getState bytes
-//       (kStateV3Bytes, 436).
+//   (2) the capture is the processor's own getState bytes (kStateV3Bytes, 436).
 //   (3) all non-hidden IDs (106 + the Phase 14 roster) are randomized with a
 //       seeded Xorshift32 (list IDs snapped to their steps), each to a value that
 //       differs from the capture.
-//   (4) the load provider restores the capture, telling the host exactly one
-//       Begin/Perform/End triple per ID; a second controller fed the same stream
-//       through setComponentState agrees.
+//   (4) the load provider restores the capture; the host hears one
+//       restartComponent and no edits (state-path-audit T5); a second controller
+//       fed the same stream through setComponentState agrees.
 //   (5) a future-version stream (4 since Phase 14) is rejected before any setter runs.
 //
 // NAMESPACE HAZARD (vorago_test_fixture.h): plugin types are spelled ::Vorago::.
@@ -51,7 +48,6 @@
 
 #include "pluginterfaces/base/smartpointer.h"
 #include "pluginterfaces/gui/iplugview.h"
-#include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
@@ -88,8 +84,9 @@ constexpr std::size_t kNumPersisted =
 constexpr double kValueTolerance = 1e-9;  // the Phase 12 state_v2_test.cpp tolerance
 
 // -----------------------------------------------------------------------------
-// Component handler stub: records begin/perform/endEdit and forwards an
-// IComponent query to the real processor. Stack-owned, so ref counts are inert.
+// Component handler stub: records begin/perform/endEdit and restartComponent;
+// like a real host's, it never answers IComponent. Stack-owned, so ref counts
+// are inert.
 // -----------------------------------------------------------------------------
 struct EditRecord {
     enum class Action : std::uint8_t { Begin, Perform, End };
@@ -101,7 +98,7 @@ struct EditRecord {
 class RecordingComponentHandler final : public Steinberg::Vst::IComponentHandler {
 public:
     std::vector<EditRecord> records;
-    Steinberg::Vst::IComponent* componentTarget = nullptr;
+    std::vector<Steinberg::int32> restarts;
 
     Steinberg::tresult PLUGIN_API beginEdit(ParamID id) override {
         records.push_back({.action = EditRecord::Action::Begin, .id = id, .value = 0.0});
@@ -115,7 +112,8 @@ public:
         records.push_back({.action = EditRecord::Action::End, .id = id, .value = 0.0});
         return Steinberg::kResultOk;
     }
-    Steinberg::tresult PLUGIN_API restartComponent(Steinberg::int32 /*flags*/) override {
+    Steinberg::tresult PLUGIN_API restartComponent(Steinberg::int32 flags) override {
+        restarts.push_back(flags);
         return Steinberg::kResultOk;
     }
 
@@ -124,10 +122,6 @@ public:
             Steinberg::FUnknownPrivate::iidEqual(iid, Steinberg::FUnknown::iid)) {
             *obj = static_cast<Steinberg::Vst::IComponentHandler*>(this);
             return Steinberg::kResultOk;
-        }
-        if (componentTarget != nullptr &&
-            Steinberg::FUnknownPrivate::iidEqual(iid, Steinberg::Vst::IComponent::iid)) {
-            return componentTarget->queryInterface(iid, obj);
         }
         *obj = nullptr;
         return Steinberg::kNoInterface;
@@ -197,6 +191,11 @@ struct PersistedParam {
     return stream;
 }
 
+/// The processor as the controller's connection peer, as a host connects them.
+[[nodiscard]] Steinberg::Vst::IConnectionPoint* connectionOf(::Vorago::Processor& proc) {
+    return static_cast<Steinberg::Vst::IConnectionPoint*>(static_cast<Steinberg::Vst::AudioEffect*>(&proc));
+}
+
 /// A seeded draw in [0, 1], snapped to the parameter's steps for list IDs.
 [[nodiscard]] ParamValue drawValue(Krate::DSP::Xorshift32& rng, Steinberg::int32 stepCount) {
     const double u = static_cast<double>(rng.nextUnipolar());
@@ -241,7 +240,7 @@ TEST_CASE("Vorago_PresetBrowser_SaveLoadRoundTrip", "[vorago][integration][prese
     auto ctrl = Steinberg::owned(new ::Vorago::Controller());
     REQUIRE(ctrl->initialize(&hostApp) == Steinberg::kResultOk);
     REQUIRE(ctrl->setComponentHandler(&handler) == Steinberg::kResultOk);
-    handler.componentTarget = fx.proc.get();
+    REQUIRE(ctrl->connect(connectionOf(*fx.proc)) == Steinberg::kResultOk);
 
     REQUIRE(std::cmp_equal(ctrl->getParameterCount(), kNumRegistered));
     const std::vector<PersistedParam> params = persistedParams(*ctrl);
@@ -323,23 +322,14 @@ TEST_CASE("Vorago_PresetBrowser_SaveLoadRoundTrip", "[vorago][integration][prese
     REQUIRE(handler.records.empty());  // setComponentState never talks to the host
 
     // ------------------------------------------------------------------------
-    // (2) The state provider's stream IS the processor's own bytes.
+    // (2) The capture IS the processor's own bytes.
     // ------------------------------------------------------------------------
     const std::map<ParamID, ParamValue> captured = snapshot(*ctrl, params);
 
-    Steinberg::IPtr<Steinberg::IBStream> saved = Steinberg::owned(ctrl->createComponentStateStream());
-    REQUIRE(saved != nullptr);
+    auto saved = Steinberg::owned(new Steinberg::MemoryStream());
+    REQUIRE(fx.proc->getState(saved) == Steinberg::kResultOk);
     const std::vector<char> savedBytes = streamBytes(saved);
-
-    std::vector<char> directBytes;
-    {
-        auto direct = Steinberg::owned(new Steinberg::MemoryStream());
-        REQUIRE(fx.proc->getState(direct) == Steinberg::kResultOk);
-        directBytes = streamBytes(direct);
-    }
     REQUIRE(savedBytes.size() == ::Vorago::kStateV3Bytes);
-    REQUIRE(directBytes.size() == ::Vorago::kStateV3Bytes);
-    REQUIRE(savedBytes == directBytes);
 
     // ------------------------------------------------------------------------
     // (3) Randomize every persisted ID to a value different from the capture.
@@ -364,40 +354,20 @@ TEST_CASE("Vorago_PresetBrowser_SaveLoadRoundTrip", "[vorago][integration][prese
     REQUIRE(handler.records.empty());  // setParamNormalized never talks to the host
 
     // ------------------------------------------------------------------------
-    // (4) The load provider restores the capture, one edit triple per ID.
+    // (4) The load provider restores the capture; the host hears one restart
+    //     and no edits (state-path-audit T5).
     // ------------------------------------------------------------------------
     REQUIRE(saved->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
-    REQUIRE(ctrl->loadComponentStateWithEdits(saved));
+    REQUIRE(ctrl->loadPresetState(saved));
 
     for (const PersistedParam& p : params) {
         INFO("id " << p.id);
         REQUIRE(std::fabs(ctrl->getParamNormalized(p.id) - captured.at(p.id)) <= kValueTolerance);
     }
 
-    REQUIRE(handler.records.size() == 3u * kNumPersisted);
-    {
-        std::set<ParamID> edited;
-        for (std::size_t i = 0; i + 2 < handler.records.size(); i += 3) {
-            const EditRecord& b = handler.records[i];
-            const EditRecord& perf = handler.records[i + 1];
-            const EditRecord& e = handler.records[i + 2];
-            INFO("triple " << i / 3 << " id " << b.id);
-            REQUIRE(b.action == EditRecord::Action::Begin);
-            REQUIRE(perf.action == EditRecord::Action::Perform);
-            REQUIRE(e.action == EditRecord::Action::End);
-            REQUIRE(perf.id == b.id);
-            REQUIRE(e.id == b.id);
-            // performEdit carries the value the controller stored for that ID.
-            REQUIRE(perf.value == ctrl->getParamNormalized(b.id));
-            REQUIRE(edited.insert(b.id).second);  // exactly one triple per ID
-        }
-        REQUIRE(edited.size() == kNumPersisted);
-        for (const PersistedParam& p : params) {
-            REQUIRE(edited.count(p.id) == 1u);
-        }
-        REQUIRE(!edited.contains(::Vorago::kSustainPedalId));
-        REQUIRE(!edited.contains(::Vorago::kChannelPressureId));
-    }
+    REQUIRE(handler.records.empty());
+    REQUIRE(handler.restarts.size() == 1u);
+    REQUIRE((handler.restarts.front() & Steinberg::Vst::kParamValuesChanged) != 0);
 
     // A second controller fed the same stream through setComponentState agrees.
     {
@@ -440,7 +410,7 @@ TEST_CASE("Vorago_PresetBrowser_SaveLoadRoundTrip", "[vorago][integration][prese
         auto future = streamOf(futureBytes);
 
         handler.records.clear();
-        REQUIRE_FALSE(ctrl->loadComponentStateWithEdits(future));
+        REQUIRE_FALSE(ctrl->loadPresetState(future));
         REQUIRE(handler.records.empty());
         for (const PersistedParam& p : params) {
             INFO("id " << p.id);
@@ -448,7 +418,7 @@ TEST_CASE("Vorago_PresetBrowser_SaveLoadRoundTrip", "[vorago][integration][prese
         }
     }
 
-    handler.componentTarget = nullptr;
+    REQUIRE(ctrl->disconnect(connectionOf(*fx.proc)) == Steinberg::kResultOk);
     REQUIRE(ctrl->terminate() == Steinberg::kResultOk);
 }
 
@@ -460,8 +430,9 @@ TEST_CASE("Vorago_PresetBrowser_SaveLoadRoundTrip", "[vorago][integration][prese
 // the version migration was written once in the processor and once in the
 // controller. The pair below is wired as a host wires it: the controller's peer
 // is the processor, the browser loads a .vstpreset file through the controller's
-// own PresetManager, and the edits the controller tells the host about reach the
-// processor in the next process() call.
+// own PresetManager, and any edits the controller told the host about would reach
+// the processor in the next process() call (since state-path-audit T5 there are
+// none).
 // ==============================================================================
 
 namespace {
@@ -534,7 +505,6 @@ struct BrowserPair {
         ctrl = Steinberg::owned(new ::Vorago::Controller());
         REQUIRE(ctrl->initialize(&hostApp) == Steinberg::kResultOk);
         REQUIRE(ctrl->setComponentHandler(&handler) == Steinberg::kResultOk);
-        handler.componentTarget = fx.proc.get();
         REQUIRE(ctrl->connect(processorConnection()) == Steinberg::kResultOk);
         ctrl->replacePresetManagerForTest(dir / "user", dir / "factory");
 
@@ -544,7 +514,6 @@ struct BrowserPair {
     }
     ~BrowserPair() {
         ctrl->disconnect(processorConnection());
-        handler.componentTarget = nullptr;
         ctrl->terminate();
         std::error_code ec;
         std::filesystem::remove_all(dir, ec);
@@ -555,8 +524,7 @@ struct BrowserPair {
     BrowserPair& operator=(BrowserPair&&) = delete;
 
     [[nodiscard]] Steinberg::Vst::IConnectionPoint* processorConnection() const {
-        return static_cast<Steinberg::Vst::IConnectionPoint*>(
-            static_cast<Steinberg::Vst::AudioEffect*>(fx.proc.get()));
+        return connectionOf(*fx.proc);
     }
 
     /// Writes `component` as a .vstpreset and loads it through the browser's manager.
@@ -656,11 +624,9 @@ TEST_CASE("Browser load leaves the processor in the same state as a host load",
     REQUIRE(pair.browserLoad(presetA));
     pair.block();
     REQUIRE(pair.browserLoad(presetB));
-    // Sustain and channel pressure are performance controllers, never a preset value.
-    for (const EditRecord& r : pair.handler.records) {
-        REQUIRE(r.id != ::Vorago::kSustainPedalId);
-        REQUIRE(r.id != ::Vorago::kChannelPressureId);
-    }
+    // One apply path (state-path-audit T5): the processor's setState, and no edit
+    // replay for the host to deliver to process() afterwards.
+    REQUIRE(pair.handler.records.empty());
     pair.block();
 
     VoragoTest::ProcessorFixture hostLoaded;
@@ -783,4 +749,94 @@ TEST_CASE("Old-version state migrates the same in controller and processor", "[v
         REQUIRE(migrated->terminate() == Steinberg::kResultOk);
         REQUIRE(reference->terminate() == Steinberg::kResultOk);
     }
+}
+
+// State-path Phase 5 (T9.6, defaults since the user ruling of 2026-12-01): a field
+// the stream does not carry (a short read, a non-finite float) loads its registered
+// default on BOTH sides, whatever the instance held before: a processor and a
+// controller loaded over a non-default `prior` land where a fresh processor that
+// loaded the same stream lands. Keeping the prior value (on either side) turns
+// this red.
+TEST_CASE("A short or non-finite stream loads the same defaults in controller and processor",
+          "[vorago][state]") {
+    Steinberg::Vst::HostApplication hostApp;
+    const auto makeController = [&hostApp] {
+        auto c = Steinberg::owned(new ::Vorago::Controller());
+        REQUIRE(c->initialize(&hostApp) == Steinberg::kResultOk);
+        return c;
+    };
+
+    auto probe = makeController();
+    const std::vector<PersistedParam> params = persistedParams(*probe);
+    REQUIRE(params.size() == kNumPersisted);
+    REQUIRE(probe->terminate() == Steinberg::kResultOk);
+
+    const std::vector<char> prior = randomizedState(0x7139E005u, params);
+    const std::vector<char> current = randomizedState(0x7139F006u, params);
+    REQUIRE(current.size() == ::Vorago::kStateV3Bytes);
+
+    struct Case {
+        const char* what;
+        std::vector<char> bytes;
+    };
+    std::vector<Case> cases;
+    for (const std::size_t cut : {std::size_t{40}, std::size_t{42}, std::size_t{200},
+                                  std::size_t{::Vorago::kStateV2Bytes},
+                                  std::size_t{::Vorago::kStateV3Bytes - 2u}}) {
+        std::vector<char> b = current;
+        b.resize(cut);
+        cases.push_back({.what = "cut", .bytes = std::move(b)});
+    }
+    {
+        // The first macro (byte 12, after version, gain and polyphony) as a quiet NaN.
+        std::vector<char> b = current;
+        constexpr std::uint32_t kQuietNaN = 0x7FC00000u;
+        for (std::size_t k = 0; k < 4; ++k) {
+            b[12 + k] = static_cast<char>((kQuietNaN >> (8u * k)) & 0xFFu);
+        }
+        cases.push_back({.what = "non-finite first macro", .bytes = std::move(b)});
+    }
+
+    auto full = makeController();
+    REQUIRE(full->setComponentState(streamOf(current)) == Steinberg::kResultOk);
+
+    for (const Case& c : cases) {
+        INFO(c.what << " at " << c.bytes.size() << " bytes");
+        VoragoTest::ProcessorFixture fx;
+        REQUIRE(fx.proc->setState(streamOf(prior)) == Steinberg::kResultOk);
+        REQUIRE(fx.proc->setState(streamOf(c.bytes)) == Steinberg::kResultOk);
+
+        auto loaded = makeController();
+        REQUIRE(loaded->setComponentState(streamOf(prior)) == Steinberg::kResultOk);
+        REQUIRE(loaded->setComponentState(streamOf(c.bytes)) == Steinberg::kResultOk);
+
+        auto reference = makeController();
+        REQUIRE(reference->setComponentState(streamOf(processorStateBytes(*fx.proc))) ==
+                Steinberg::kResultOk);
+
+        // A fresh processor (every field at its default) that loaded the same stream.
+        VoragoTest::ProcessorFixture fresh;
+        REQUIRE(fresh.proc->setState(streamOf(c.bytes)) == Steinberg::kResultOk);
+        auto freshRef = makeController();
+        REQUIRE(freshRef->setComponentState(streamOf(processorStateBytes(*fresh.proc))) ==
+                Steinberg::kResultOk);
+
+        std::size_t defaulted = 0;  // non-vacuity: the stream really left fields out
+        for (const PersistedParam& p : params) {
+            INFO("id " << p.id);
+            REQUIRE(std::fabs(loaded->getParamNormalized(p.id) -
+                              reference->getParamNormalized(p.id)) <= kValueTolerance);
+            REQUIRE(std::fabs(reference->getParamNormalized(p.id) -
+                              freshRef->getParamNormalized(p.id)) <= kValueTolerance);
+            if (std::fabs(freshRef->getParamNormalized(p.id) - full->getParamNormalized(p.id)) >
+                kValueTolerance) {
+                ++defaulted;
+            }
+        }
+        CHECK(defaulted > 0);
+        REQUIRE(loaded->terminate() == Steinberg::kResultOk);
+        REQUIRE(reference->terminate() == Steinberg::kResultOk);
+        REQUIRE(freshRef->terminate() == Steinberg::kResultOk);
+    }
+    REQUIRE(full->terminate() == Steinberg::kResultOk);
 }

@@ -6,6 +6,10 @@
 // slots per node) are not parameters, so they reached only the controller: the
 // processor kept the previous patch's shadows, a node-type change by automation
 // then loaded stale slots, and a project save wrote them.
+//
+// state-path-audit T2 / T5: a browser save writes the processor's own getState
+// (asked for by message; the controller's re-serializer is gone), and a browser
+// load runs setState once with no performEdit replay.
 // =============================================================================
 
 #include "../../test_support/disrumpo_rig.h"
@@ -17,6 +21,8 @@
 
 #include "preset/preset_info.h"
 #include "preset/preset_manager.h"
+
+#include "test_helpers/preset_state_paths_probe.h"  // componentChunkOf
 
 #include "base/source/fstreamer.h"
 #include "public.sdk/source/common/memorystream.h"
@@ -190,6 +196,8 @@ struct BrowserPair {
         auto* stream = new MemoryStream(state.data(), static_cast<TSize>(state.size()));
         REQUIRE(ctrl->setComponentState(stream) == kResultOk);
         stream->release();
+        // The controller's preset manager over this scratch directory, never the real preset folders
+        REQUIRE(ctrl->presetManagerForTest(dir / "user", dir / "factory") != nullptr);
     }
     ~BrowserPair() {
         proc->setActive(false);
@@ -260,17 +268,17 @@ struct BrowserPair {
         proc->process(d);
     }
 
-    std::vector<uint8_t> controllerSaveBytes() const {
-        auto* stream = ctrl->createComponentStateStream();
-        REQUIRE(stream != nullptr);
-        Steinberg::int64 size = 0;
-        stream->seek(0, IBStream::kIBSeekEnd, &size);
-        stream->seek(0, IBStream::kIBSeekSet, nullptr);
-        std::vector<uint8_t> out(static_cast<size_t>(size));
-        int32 got = 0;
-        if (size > 0) stream->read(out.data(), static_cast<int32>(size), &got);
-        stream->release();
-        return out;
+    /// A preset-browser save through the controller's own preset manager: the saved file's Comp chunk.
+    std::vector<uint8_t> browserSaveBytes() {
+        auto* manager = ctrl->getPresetManager();
+        const std::string sub = manager->getConfig().subcategoryNames.front();
+        const std::string name = "saved" + std::to_string(++presetCount);
+        const bool saved = manager->savePreset(name, sub);
+        INFO("savePreset error: " << manager->getLastError());
+        REQUIRE(saved);
+        const std::string chunk =
+            Krate::TestSupport::PresetStatePathsDetail::componentChunkOf(dir / "user" / sub / (name + ".vstpreset"));
+        return {chunk.begin(), chunk.end()};
     }
 };
 
@@ -349,8 +357,10 @@ TEST_CASE("Browser load leaves the processor in the same state as a host load", 
     BrowserPair pair;
     const auto ownId = getStateBytes(*pair.proc);
     REQUIRE(pair.browserLoad(stateA));
+    CHECK(pair.handler.edits.empty());  // one apply: no per-parameter replay for the host (F5)
     pair.forwardEditsAndProcess();
     REQUIRE(pair.browserLoad(stateB));
+    CHECK(pair.handler.edits.empty());
     pair.forwardEditsAndProcess();
 
     Rig reference(48000.0);
@@ -402,12 +412,11 @@ TEST_CASE("Browser save after a browser load writes the processor's state", "[di
     REQUIRE(pair.browserLoad(stateB));
     pair.forwardEditsAndProcess();
 
-    // Every field the processor holds, the per-type shape shadows included, with a tolerance far
-    // below any parameter's step for the floats the two sides compute separately
-    const auto saved = pair.controllerSaveBytes();
+    // One writer (state-path-audit T2, F2): the preset IS the processor's getState, byte for byte, the
+    // per-type shape shadows, the MorphPad node trailer and the instance ID included
+    const auto saved = pair.browserSaveBytes();
     const auto processor = getStateBytes(*pair.proc);
-    const auto mismatches = fieldDifferences(saved, processor, 1e-6);
     INFO("browser save " << saved.size() << " bytes, processor state " << processor.size() << " bytes, "
-                         << differences(saved, processor));
-    CHECK(mismatches == std::string());
+                         << differences(saved, processor) << "; fields: " << fieldDifferences(saved, processor, 0.0));
+    CHECK(saved == processor);
 }

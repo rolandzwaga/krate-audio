@@ -94,7 +94,6 @@ public:
     Krate::Plugins::PresetManager createManager() {
         return Krate::Plugins::PresetManager(
             Disrumpo::makeDisrumpoPresetConfig(),
-            nullptr, nullptr,
             userDir_, factoryDir_);
     }
 

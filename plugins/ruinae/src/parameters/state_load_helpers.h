@@ -26,9 +26,9 @@ namespace Ruinae {
 }
 
 /// A saved float field: the range its parameter handler produces and the
-/// default a non-finite value loads as. A pack defines one per field and both
-/// parsers, the processor's loadX and the controller's loadXToController, read
-/// the field through it, so the two cannot clamp differently (R-211).
+/// default a non-finite value loads as. A pack defines one per field and its
+/// loadX reads the field through it: the one reader (readComponentState) for
+/// the processor and the controller alike (R-211).
 struct LoadedFloat {
     float lo;
     float hi;
@@ -37,7 +37,7 @@ struct LoadedFloat {
 };
 
 /// A saved index or count field: the range its parameter handler produces,
-/// shared by both parsers like LoadedFloat.
+/// read like LoadedFloat.
 struct LoadedInt {
     int lo;
     int hi;

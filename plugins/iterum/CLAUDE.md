@@ -5,6 +5,9 @@ Auto-loads when working under `plugins/iterum/`. Root `CLAUDE.md` still applies.
 - **Type:** delay effect (Fx). **Version:** see `version.json` (edit ONLY that for bumps).
 - **src skeleton:** `controller/ parameters/ preset/ processor/ ui/ update/`
   (`parameters/` holds per-mode registration helpers; `ui/` holds the tap-pattern editor custom view).
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** mode-prefixed enum scheme `k{Mode}{Parameter}Id` (Granular base 100, Spectral, Shimmer,
   Tape, BBD, Digital, PingPong, Reverse, MultiTap, Freeze). Pipeline to add one:
   `plugin_ids.h → parameters/ → processor → controller → resources/editor.uidesc`.

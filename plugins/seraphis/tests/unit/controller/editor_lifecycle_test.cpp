@@ -245,7 +245,7 @@ TEST_CASE("Seraphis_EditorLifecycle", "[seraphis][controller][ui][lifecycle]") {
 
         // Both path overrides stay inside the repo, so nothing touches the
         // machine's real ProgramData/Library preset trees.
-        Krate::Plugins::PresetManager pm(cfg, nullptr, nullptr, presetsDir, presetsDir);
+        Krate::Plugins::PresetManager pm(cfg, presetsDir, presetsDir);
 
         // Phase 8's premise here was "ships no .vstpreset", so this asserted an
         // EMPTY scan. Phase 12 retires that premise by construction: the
@@ -276,7 +276,7 @@ TEST_CASE("Seraphis_EditorLifecycle", "[seraphis][controller][ui][lifecycle]") {
         REQUIRE(pm.getConfig().pluginName == "Seraphis");
 
         // Default (un-overridden) factory directory is per-plugin named.
-        Krate::Plugins::PresetManager def(cfg, nullptr, nullptr);
+        Krate::Plugins::PresetManager def(cfg);
         REQUIRE(toLower(def.getFactoryPresetDirectory().filename().string()) == "seraphis");
     }
 
@@ -634,7 +634,11 @@ TEST_CASE("Seraphis: loading a preset from an open browser after the controller 
         },
         [&controller, &browser] {
             browser->onPresetDoubleClicked(0);
-            CHECK_FALSE(browser->isOpen());  // a successful load closes the browser
-            CHECK(controller.presetManagerForTest() != nullptr);
+            // The manager reads the file and runs the load provider. After terminate() there is no processor to send
+            // the state to, so the single-path load refuses it (the controller never runs ahead of the processor) and
+            // the browser stays open on the error, rather than closing on a load nothing applied (state-path-audit T5).
+            CHECK(browser->isOpen());
+            REQUIRE(controller.presetManagerForTest() != nullptr);
+            CHECK_FALSE(controller.presetManagerForTest()->getLastError().empty());
         });
 }

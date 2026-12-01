@@ -476,65 +476,35 @@ inline bool loadDistortionParams(RuinaeDistortionParams& params, Steinberg::IBSt
 }
 
 template<typename SetParamFunc>
-inline void loadDistortionParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    Steinberg::int32 intVal = 0; float floatVal = 0.0f;
-
+inline void applyDistortionParamsToController(const RuinaeDistortionParams& params,
+                                              const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
     // Legacy fields
-    if (readLoaded(streamer, intVal, DistortionLoad::kType))
-        setParam(kDistortionTypeId, static_cast<double>(intVal) / (kDistortionTypeCount - 1));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kDrive))
-        setParam(kDistortionDriveId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kCharacter))
-        setParam(kDistortionCharacterId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kMix))
-        setParam(kDistortionMixId, static_cast<double>(floatVal));
-
-    // Type-specific fields (optional)
-    if (readLoaded(streamer, intVal, DistortionLoad::kChaosModel))
-        setParam(kDistortionChaosModelId, static_cast<double>(intVal) / (kChaosModelCount - 1));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kChaosSpeed))
-        setParam(kDistortionChaosSpeedId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kChaosCoupling))
-        setParam(kDistortionChaosCouplingId, static_cast<double>(floatVal));
-
-    if (readLoaded(streamer, intVal, DistortionLoad::kSpectralMode))
-        setParam(kDistortionSpectralModeId, static_cast<double>(intVal) / (kSpectralModeCount - 1));
-    if (readLoaded(streamer, intVal, DistortionLoad::kSpectralCurve))
-        setParam(kDistortionSpectralCurveId, static_cast<double>(intVal) / (kSpectralCurveCount - 1));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kSpectralBits))
-        setParam(kDistortionSpectralBitsId, static_cast<double>(floatVal));
-
-    if (readLoaded(streamer, floatVal, DistortionLoad::kGrainSize))
-        setParam(kDistortionGrainSizeId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kGrainDensity))
-        setParam(kDistortionGrainDensityId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kGrainVariation))
-        setParam(kDistortionGrainVariationId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kGrainJitter))
-        setParam(kDistortionGrainJitterId, static_cast<double>(floatVal));
-
-    if (readLoaded(streamer, intVal, DistortionLoad::kFoldType))
-        setParam(kDistortionFoldTypeId, static_cast<double>(intVal) / (kFoldTypeCount - 1));
-
-    if (readLoaded(streamer, intVal, DistortionLoad::kTapeModel))
-        setParam(kDistortionTapeModelId, static_cast<double>(intVal) / (kTapeModelCount - 1));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kTapeSaturation))
-        setParam(kDistortionTapeSaturationId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, floatVal, DistortionLoad::kTapeBias))
-        setParam(kDistortionTapeBiasId, static_cast<double>(floatVal));
-
-    // Ring Modulator (optional - old presets won't have these)
-    if (readLoaded(streamer, floatVal, DistortionLoad::kRingFreq))
-        setParam(kDistortionRingFreqId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, intVal, DistortionLoad::kRingFreqMode))
-        setParam(kDistortionRingFreqModeId, static_cast<double>(intVal) / 1.0);
-    if (readLoaded(streamer, floatVal, DistortionLoad::kRingRatio))
-        setParam(kDistortionRingRatioId, static_cast<double>(floatVal));
-    if (readLoaded(streamer, intVal, DistortionLoad::kRingWaveform))
-        setParam(kDistortionRingWaveformId, static_cast<double>(intVal) / 4.0);
-    if (readLoaded(streamer, floatVal, DistortionLoad::kRingStereoSpread))
-        setParam(kDistortionRingStereoSpreadId, static_cast<double>(floatVal));
+    setParam(kDistortionTypeId, static_cast<double>(params.type.load(relaxed)) / (kDistortionTypeCount - 1));
+    setParam(kDistortionDriveId, static_cast<double>(params.drive.load(relaxed)));
+    setParam(kDistortionCharacterId, static_cast<double>(params.character.load(relaxed)));
+    setParam(kDistortionMixId, static_cast<double>(params.mix.load(relaxed)));
+    // Type-specific fields
+    setParam(kDistortionChaosModelId, static_cast<double>(params.chaosModel.load(relaxed)) / (kChaosModelCount - 1));
+    setParam(kDistortionChaosSpeedId, static_cast<double>(params.chaosSpeed.load(relaxed)));
+    setParam(kDistortionChaosCouplingId, static_cast<double>(params.chaosCoupling.load(relaxed)));
+    setParam(kDistortionSpectralModeId, static_cast<double>(params.spectralMode.load(relaxed)) / (kSpectralModeCount - 1));
+    setParam(kDistortionSpectralCurveId, static_cast<double>(params.spectralCurve.load(relaxed)) / (kSpectralCurveCount - 1));
+    setParam(kDistortionSpectralBitsId, static_cast<double>(params.spectralBits.load(relaxed)));
+    setParam(kDistortionGrainSizeId, static_cast<double>(params.grainSize.load(relaxed)));
+    setParam(kDistortionGrainDensityId, static_cast<double>(params.grainDensity.load(relaxed)));
+    setParam(kDistortionGrainVariationId, static_cast<double>(params.grainVariation.load(relaxed)));
+    setParam(kDistortionGrainJitterId, static_cast<double>(params.grainJitter.load(relaxed)));
+    setParam(kDistortionFoldTypeId, static_cast<double>(params.foldType.load(relaxed)) / (kFoldTypeCount - 1));
+    setParam(kDistortionTapeModelId, static_cast<double>(params.tapeModel.load(relaxed)) / (kTapeModelCount - 1));
+    setParam(kDistortionTapeSaturationId, static_cast<double>(params.tapeSaturation.load(relaxed)));
+    setParam(kDistortionTapeBiasId, static_cast<double>(params.tapeBias.load(relaxed)));
+    // Ring Modulator
+    setParam(kDistortionRingFreqId, static_cast<double>(params.ringFreq.load(relaxed)));
+    setParam(kDistortionRingFreqModeId, static_cast<double>(params.ringFreqMode.load(relaxed)) / 1.0);
+    setParam(kDistortionRingRatioId, static_cast<double>(params.ringRatio.load(relaxed)));
+    setParam(kDistortionRingWaveformId, static_cast<double>(params.ringWaveform.load(relaxed)) / 4.0);
+    setParam(kDistortionRingStereoSpreadId, static_cast<double>(params.ringStereoSpread.load(relaxed)));
 }
 
 } // namespace Ruinae

@@ -45,15 +45,8 @@ inline bool loadLFO1ExtendedParams(LFO1Params& params, Steinberg::IBStreamer& st
 }
 
 template<typename SetParamFunc>
-inline void loadLFO1ParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    loadLFOParamsToController(kLFO1RateId, streamer, std::move(setParam));
-}
-
-template<typename SetParamFunc>
-inline void loadLFO1ExtendedParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    loadLFOExtendedParamsToController(kLFO1RateId, streamer, std::move(setParam));
+inline void applyLFO1ParamsToController(const LFO1Params& params, const SetParamFunc& setParam) {
+    applyLFOParamsToController(kLFO1RateId, params, setParam);
 }
 
 } // namespace Ruinae

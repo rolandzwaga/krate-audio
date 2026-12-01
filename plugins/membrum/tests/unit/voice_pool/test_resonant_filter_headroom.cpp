@@ -92,18 +92,13 @@ struct PadRef
     std::uint8_t note;
 };
 
-} // namespace
-
-TEST_CASE("Resonant tone-shaper pads stay under the bus limiter threshold pre-limiter",
-          "[voice_pool][gain_staging]")
+// One cited pad, both velocities, fresh and repeated hits. One TEST_CASE per pad
+// (the six below): as one case the six pads held a gate shard for ~131 s
+// against a ~50-90 s median.
+void checkPadStaysUnderLimiter(const PadRef& ref)
 {
-    // TestRig::kFactoryKits: 17 = Experimental FX Kit, 6 = 909 Drum Machine.
-    constexpr std::array<PadRef, 6> kPads{{
-        {17, 40}, {17, 52}, {17, 55}, {17, 58}, {17, 62}, {6, 38},
-    }};
     constexpr std::array<float, 2> kVelocities{100.0f / 127.0f, 1.0f};
 
-    for (const auto& ref : kPads)
     {
         const TestRig::FactoryKit factory = TestRig::loadFactoryKit(ref.kitIndex);
         REQUIRE(factory.ok);
@@ -152,6 +147,51 @@ TEST_CASE("Resonant tone-shaper pads stay under the bus limiter threshold pre-li
     }
     // Carries the per-pad worst peaks above (shown with -s or on a failure).
     SUCCEED("per-pad worst peaks above");
+}
+
+} // namespace
+
+// TestRig::kFactoryKits: 17 = Experimental FX Kit, 6 = 909 Drum Machine.
+TEST_CASE("Resonant tone-shaper pads stay under the bus limiter threshold pre-limiter: "
+          "Experimental FX Kit 40",
+          "[voice_pool][gain_staging]")
+{
+    checkPadStaysUnderLimiter({17, 40});
+}
+
+TEST_CASE("Resonant tone-shaper pads stay under the bus limiter threshold pre-limiter: "
+          "Experimental FX Kit 52",
+          "[voice_pool][gain_staging]")
+{
+    checkPadStaysUnderLimiter({17, 52});
+}
+
+TEST_CASE("Resonant tone-shaper pads stay under the bus limiter threshold pre-limiter: "
+          "Experimental FX Kit 55",
+          "[voice_pool][gain_staging]")
+{
+    checkPadStaysUnderLimiter({17, 55});
+}
+
+TEST_CASE("Resonant tone-shaper pads stay under the bus limiter threshold pre-limiter: "
+          "Experimental FX Kit 58",
+          "[voice_pool][gain_staging]")
+{
+    checkPadStaysUnderLimiter({17, 58});
+}
+
+TEST_CASE("Resonant tone-shaper pads stay under the bus limiter threshold pre-limiter: "
+          "Experimental FX Kit 62",
+          "[voice_pool][gain_staging]")
+{
+    checkPadStaysUnderLimiter({17, 62});
+}
+
+TEST_CASE("Resonant tone-shaper pads stay under the bus limiter threshold pre-limiter: "
+          "909 Drum Machine 38",
+          "[voice_pool][gain_staging]")
+{
+    checkPadStaysUnderLimiter({6, 38});
 }
 
 // Fix plan T3.4, user ruling (A) of 2026-11-26: the resonance make-up after the

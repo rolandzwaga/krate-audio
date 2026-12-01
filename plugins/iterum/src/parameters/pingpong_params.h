@@ -40,6 +40,54 @@ struct PingPongParams {
 };
 
 // ==============================================================================
+// PingPongState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in PingPongParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct PingPongState {
+    float delayTime{500.0f};
+    int timeMode{1};
+    int noteValue{Parameters::kNoteValueDefaultIndex};
+    int lrRatio{0};
+    float feedback{0.5f};
+    float crossFeedback{1.0f};
+    float width{100.0f};
+    float modulationDepth{0.0f};
+    float modulationRate{1.0f};
+    float mix{0.5f};
+};
+
+/// The saved fields of @p params.
+inline PingPongState toPingPongState(const PingPongParams& params) {
+    PingPongState s;
+    s.delayTime = params.delayTime.load(std::memory_order_relaxed);
+    s.timeMode = params.timeMode.load(std::memory_order_relaxed);
+    s.noteValue = params.noteValue.load(std::memory_order_relaxed);
+    s.lrRatio = params.lrRatio.load(std::memory_order_relaxed);
+    s.feedback = params.feedback.load(std::memory_order_relaxed);
+    s.crossFeedback = params.crossFeedback.load(std::memory_order_relaxed);
+    s.width = params.width.load(std::memory_order_relaxed);
+    s.modulationDepth = params.modulationDepth.load(std::memory_order_relaxed);
+    s.modulationRate = params.modulationRate.load(std::memory_order_relaxed);
+    s.mix = params.mix.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyPingPongState(const PingPongState& s, PingPongParams& params) {
+    params.delayTime.store(s.delayTime, std::memory_order_relaxed);
+    params.timeMode.store(s.timeMode, std::memory_order_relaxed);
+    params.noteValue.store(s.noteValue, std::memory_order_relaxed);
+    params.lrRatio.store(s.lrRatio, std::memory_order_relaxed);
+    params.feedback.store(s.feedback, std::memory_order_relaxed);
+    params.crossFeedback.store(s.crossFeedback, std::memory_order_relaxed);
+    params.width.store(s.width, std::memory_order_relaxed);
+    params.modulationDepth.store(s.modulationDepth, std::memory_order_relaxed);
+    params.modulationRate.store(s.modulationRate, std::memory_order_relaxed);
+    params.mix.store(s.mix, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 
@@ -273,66 +321,64 @@ inline Steinberg::tresult formatPingPongParam(
 // State Persistence
 // ==============================================================================
 
-inline void savePingPongParams(const PingPongParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.delayTime.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.timeMode.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noteValue.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.lrRatio.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedback.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.crossFeedback.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.width.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.modulationDepth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.modulationRate.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.mix.load(std::memory_order_relaxed));
+inline void writePingPongState(const PingPongState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.delayTime);
+    streamer.writeInt32(state.timeMode);
+    streamer.writeInt32(state.noteValue);
+    streamer.writeInt32(state.lrRatio);
+    streamer.writeFloat(state.feedback);
+    streamer.writeFloat(state.crossFeedback);
+    streamer.writeFloat(state.width);
+    streamer.writeFloat(state.modulationDepth);
+    streamer.writeFloat(state.modulationRate);
+    streamer.writeFloat(state.mix);
 }
 
-inline void loadPingPongParams(PingPongParams& params, Steinberg::IBStreamer& streamer) {
+inline void readPingPongState(PingPongState& state, Steinberg::IBStreamer& streamer) {
     float floatVal = 0.0f;
     Steinberg::int32 intVal = 0;
 
     streamer.readFloat(floatVal);
-    params.delayTime.store(floatVal, std::memory_order_relaxed);
+    state.delayTime = floatVal;
 
     streamer.readInt32(intVal);
-    params.timeMode.store(intVal, std::memory_order_relaxed);
+    state.timeMode = intVal;
 
     streamer.readInt32(intVal);
-    params.noteValue.store(intVal, std::memory_order_relaxed);
+    state.noteValue = intVal;
 
     streamer.readInt32(intVal);
-    params.lrRatio.store(intVal, std::memory_order_relaxed);
+    state.lrRatio = intVal;
 
     streamer.readFloat(floatVal);
-    params.feedback.store(floatVal, std::memory_order_relaxed);
+    state.feedback = floatVal;
 
     streamer.readFloat(floatVal);
-    params.crossFeedback.store(floatVal, std::memory_order_relaxed);
+    state.crossFeedback = floatVal;
 
     streamer.readFloat(floatVal);
-    params.width.store(floatVal, std::memory_order_relaxed);
+    state.width = floatVal;
 
     streamer.readFloat(floatVal);
-    params.modulationDepth.store(floatVal, std::memory_order_relaxed);
+    state.modulationDepth = floatVal;
 
     streamer.readFloat(floatVal);
-    params.modulationRate.store(floatVal, std::memory_order_relaxed);
+    state.modulationRate = floatVal;
 
     streamer.readFloat(floatVal);
-    params.mix.store(floatVal, std::memory_order_relaxed);
+    state.mix = floatVal;
 }
 
 // ==============================================================================
-// Controller State Sync (from IBStreamer)
+// Controller State Sync (from the saved fields)
 // ==============================================================================
-// Template function that reads stream values and calls a callback with
-// (paramId, normalizedValue). This allows both syncPingPongParamsToController
-// and loadComponentStateWithNotify to use the same parsing logic.
+// Template function that maps the saved fields to normalized values through a callback with
+// (paramId, normalizedValue). componentStateToController uses it (from setComponentState,
+// which a preset-browser load also runs).
 // ==============================================================================
 
 template<typename SetParamFunc>
-inline void loadPingPongParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void pingPongStateToController(const PingPongState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -340,64 +386,46 @@ inline void loadPingPongParamsToController(
     float floatVal = 0.0f;
 
     // Delay Time: 1-10000ms -> normalized = (val-1)/9999
-    if (streamer.readFloat(floatVal)) {
-        setParam(kPingPongDelayTimeId, static_cast<double>((floatVal - 1.0f) / 9999.0f));
-    }
+    floatVal = state.delayTime;
+    setParam(kPingPongDelayTimeId, static_cast<double>((floatVal - 1.0f) / 9999.0f));
 
     // Time Mode
-    if (streamer.readInt32(intVal)) {
-        setParam(kPingPongTimeModeId, intVal != 0 ? 1.0 : 0.0);
-    }
+    intVal = state.timeMode;
+    setParam(kPingPongTimeModeId, intVal != 0 ? 1.0 : 0.0);
 
     // Note Value: 0-19 -> normalized = val/19
-    if (streamer.readInt32(intVal)) {
-        setParam(kPingPongNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
-    }
+    intVal = state.noteValue;
+    setParam(kPingPongNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
 
     // L/R Ratio: 0-6 -> normalized = val/6
-    if (streamer.readInt32(intVal)) {
-        setParam(kPingPongLRRatioId, static_cast<double>(intVal) / 6.0);
-    }
+    intVal = state.lrRatio;
+    setParam(kPingPongLRRatioId, static_cast<double>(intVal) / 6.0);
 
     // Feedback: 0-1.2 -> normalized = val/1.2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kPingPongFeedbackId, static_cast<double>(floatVal / 1.2f));
-    }
+    floatVal = state.feedback;
+    setParam(kPingPongFeedbackId, static_cast<double>(floatVal / 1.2f));
 
     // Cross-Feedback: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kPingPongCrossFeedbackId, static_cast<double>(floatVal));
-    }
+    floatVal = state.crossFeedback;
+    setParam(kPingPongCrossFeedbackId, static_cast<double>(floatVal));
 
     // Width: 0-200 -> normalized = val/200
-    if (streamer.readFloat(floatVal)) {
-        setParam(kPingPongWidthId, static_cast<double>(floatVal / 200.0f));
-    }
+    floatVal = state.width;
+    setParam(kPingPongWidthId, static_cast<double>(floatVal / 200.0f));
 
     // Mod Depth: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kPingPongModDepthId, static_cast<double>(floatVal));
-    }
+    floatVal = state.modulationDepth;
+    setParam(kPingPongModDepthId, static_cast<double>(floatVal));
 
     // Mod Rate: 0.1-10Hz -> normalized = (val-0.1)/9.9
-    if (streamer.readFloat(floatVal)) {
-        setParam(kPingPongModRateId, static_cast<double>((floatVal - 0.1f) / 9.9f));
-    }
+    floatVal = state.modulationRate;
+    setParam(kPingPongModRateId, static_cast<double>((floatVal - 0.1f) / 9.9f));
 
     // Mix: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kPingPongMixId, static_cast<double>(floatVal));
-    }
+    floatVal = state.mix;
+    setParam(kPingPongMixId, static_cast<double>(floatVal));
 }
 
 // Convenience wrapper for setComponentState path
-inline void syncPingPongParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadPingPongParamsToController(streamer, [&](Steinberg::Vst::ParamID id, double val) {
-        controller.setParamNormalized(id, val);
-    });
-}
 
 } // namespace Iterum

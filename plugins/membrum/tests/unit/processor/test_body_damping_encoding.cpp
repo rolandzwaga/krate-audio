@@ -50,6 +50,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -437,32 +438,13 @@ TEST_CASE("Body damping: a 0.01 nudge of Body Damping b1 or b3 from the displaye
 // modal body (noise and click layers at 0, padDecayAt), per the user's ruling of
 // 2026-11-24, under which Decay also scales an overridden b3 (ruling (a')).
 // ------------------------------------------------------------------------------
-TEST_CASE("Body damping: per-pad Decay changes the modal ring of factory-kit pads",
-          "[body_damping][param_plumbing][preset]")
-{
-    SECTION("default kit snare 38 (explicit b1 0.60 / b3 0.40)")
-    {
-        const Decay lo = padDecayAt(nullptr, nullptr, 2, 0.2, 6.0);
-        const Decay hi = padDecayAt(nullptr, nullptr, 2, 0.8, 6.0);
-        INFO("decay60 " << lo.seconds << " s -> " << hi.seconds << " s");
-        CHECK(hi.seconds / lo.seconds >= 2.0);
-    }
+// One case per category (three pads each): as one case the twelve pads held a
+// gate shard for ~101 s against a ~50-90 s median.
+namespace {
 
-    static constexpr std::array<KitPad, 12> kPads{{
-        {"Acoustic", "Acoustic Studio Kit", 41, "Membrane tom"},
-        {"Acoustic", "Acoustic Studio Kit", 37, "Shell"},
-        {"Acoustic", "Acoustic Studio Kit", 51, "Bell"},
-        {"Electronic", "Modular West Coast", 38, "Plate"},
-        {"Electronic", "LinnDrum CR-78", 41, "Membrane tom"},
-        {"Electronic", "LinnDrum CR-78", 51, "Bell"},
-        {"Percussive", "Latin Perc", 60, "Membrane tom"},
-        {"Percussive", "Cajon and Frames", 36, "Plate"},
-        {"Percussive", "Latin Perc", 44, "Bell"},
-        {"Unnatural", "Experimental FX Kit", 55, "Membrane tom"},
-        {"Unnatural", "Experimental FX Kit", 41, "Plate"},
-        {"Unnatural", "Experimental FX Kit", 49, "Bell"},
-    }};
-    for (const auto& kp : kPads)
+void checkFactoryPadsDecayRing(std::span<const KitPad> pads)
+{
+    for (const auto& kp : pads)
     {
         CAPTURE(kp.kit, kp.note, kp.what);
         const int pad = kp.note - 36;
@@ -478,6 +460,60 @@ TEST_CASE("Body damping: per-pad Decay changes the modal ring of factory-kit pad
                         << (hi.capped ? " (capped)" : ""));
         CHECK(hi.seconds / lo.seconds >= 2.0);
     }
+}
+
+} // namespace
+
+TEST_CASE("Body damping: per-pad Decay changes the modal ring of factory-kit pads: Acoustic",
+          "[body_damping][param_plumbing][preset]")
+{
+    SECTION("default kit snare 38 (explicit b1 0.60 / b3 0.40)")
+    {
+        const Decay lo = padDecayAt(nullptr, nullptr, 2, 0.2, 6.0);
+        const Decay hi = padDecayAt(nullptr, nullptr, 2, 0.8, 6.0);
+        INFO("decay60 " << lo.seconds << " s -> " << hi.seconds << " s");
+        CHECK(hi.seconds / lo.seconds >= 2.0);
+    }
+
+    static constexpr std::array<KitPad, 3> kPads{{
+        {"Acoustic", "Acoustic Studio Kit", 41, "Membrane tom"},
+        {"Acoustic", "Acoustic Studio Kit", 37, "Shell"},
+        {"Acoustic", "Acoustic Studio Kit", 51, "Bell"},
+    }};
+    checkFactoryPadsDecayRing(kPads);
+}
+
+TEST_CASE("Body damping: per-pad Decay changes the modal ring of factory-kit pads: Electronic",
+          "[body_damping][param_plumbing][preset]")
+{
+    static constexpr std::array<KitPad, 3> kPads{{
+        {"Electronic", "Modular West Coast", 38, "Plate"},
+        {"Electronic", "LinnDrum CR-78", 41, "Membrane tom"},
+        {"Electronic", "LinnDrum CR-78", 51, "Bell"},
+    }};
+    checkFactoryPadsDecayRing(kPads);
+}
+
+TEST_CASE("Body damping: per-pad Decay changes the modal ring of factory-kit pads: Percussive",
+          "[body_damping][param_plumbing][preset]")
+{
+    static constexpr std::array<KitPad, 3> kPads{{
+        {"Percussive", "Latin Perc", 60, "Membrane tom"},
+        {"Percussive", "Cajon and Frames", 36, "Plate"},
+        {"Percussive", "Latin Perc", 44, "Bell"},
+    }};
+    checkFactoryPadsDecayRing(kPads);
+}
+
+TEST_CASE("Body damping: per-pad Decay changes the modal ring of factory-kit pads: Unnatural",
+          "[body_damping][param_plumbing][preset]")
+{
+    static constexpr std::array<KitPad, 3> kPads{{
+        {"Unnatural", "Experimental FX Kit", 55, "Membrane tom"},
+        {"Unnatural", "Experimental FX Kit", 41, "Plate"},
+        {"Unnatural", "Experimental FX Kit", 49, "Bell"},
+    }};
+    checkFactoryPadsDecayRing(kPads);
 }
 
 TEST_CASE("Body damping: per-pad Decay changes the modal ring of every factory-kit modal pad",
@@ -721,14 +757,14 @@ TEST_CASE("Body damping: a version-5 state and pad preset keep the damping law t
         MemoryStream s;
         s.write(patched.data(), static_cast<int32>(patched.size()), nullptr);
         s.seek(0, IBStream::kIBSeekSet, nullptr);
-        REQUIRE(Membrum::State::readKitBlob(&s, raw) == kResultOk);
+        REQUIRE(Membrum::State::readComponentState(&s, raw) == kResultOk);
     }
     Membrum::State::KitSnapshot migrated;
     {
         MemoryStream s;
         s.write(bytes.data(), static_cast<int32>(bytes.size()), nullptr);
         s.seek(0, IBStream::kIBSeekSet, nullptr);
-        REQUIRE(Membrum::State::readKitBlob(&s, migrated) == kResultOk);
+        REQUIRE(Membrum::State::readComponentState(&s, migrated) == kResultOk);
     }
 
     int derivedPads = 0;

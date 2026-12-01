@@ -158,21 +158,12 @@ inline bool loadBloomParams(BloomParams& params, Steinberg::IBStreamer& streamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadBloomParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
-    float v = 0.0f;
-
-    if (!streamer.readFloat(v)) { return; }
-    if (Krate::DSP::detail::isFinite(v)) {
-        setParam(kBloomDepthId,
-                 linearToNormalized(static_cast<double>(v), kBloomDepthMin, kBloomDepthMax));
-    }
-
-    if (!streamer.readFloat(v)) { return; }
-    if (Krate::DSP::detail::isFinite(v)) {
-        setParam(kBloomSpawnRateId,
-                 offsetLogToNormalized(static_cast<double>(v), kBloomSpawnRateMinHz,
-                                       kBloomSpawnRateMaxHz, kBloomSpawnRateEpsHz));
-    }
+inline void bloomPackToController(const BloomParams& params, SetParamFunc setParam) {
+    setParam(kBloomDepthId, linearToNormalized(static_cast<double>(params.depth.load(std::memory_order_relaxed)), kBloomDepthMin,
+                                               kBloomDepthMax));
+    setParam(kBloomSpawnRateId,
+             offsetLogToNormalized(static_cast<double>(params.spawnRateHz.load(std::memory_order_relaxed)), kBloomSpawnRateMinHz,
+                                   kBloomSpawnRateMaxHz, kBloomSpawnRateEpsHz));
 }
 
 }  // namespace Vorago

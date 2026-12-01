@@ -15,6 +15,7 @@
 #include <catch2/catch_approx.hpp>
 
 #include "controller/controller.h"
+#include "preset_save_support.h"
 #include "processor/processor.h"
 #include "plugin_ids.h"
 #include "membrum_processor_rig.h"
@@ -85,7 +86,7 @@ TEST_CASE("Pad preset: StateProvider produces exactly 516 bytes",
     // Set selected pad to pad 5 so we know which pad is being serialized
     controller.setParamNormalized(Membrum::kSelectedPadId, 5.0 / 31.0);
 
-    IBStream* stream = controller.padPresetStateProvider();
+    IBStream* stream = Membrum::TestHelpers::newStreamOfBytes(Membrum::TestHelpers::padPresetFromControllerParams(controller, controller.selectedPadIndexForTest()));
     REQUIRE(stream != nullptr);
 
     int64 pos = 0;
@@ -123,7 +124,7 @@ TEST_CASE("Pad preset: blob format is version + exciterType + bodyModel + 60 flo
     // Select pad 0
     controller.setParamNormalized(Membrum::kSelectedPadId, 0.0);
 
-    IBStream* stream = controller.padPresetStateProvider();
+    IBStream* stream = Membrum::TestHelpers::newStreamOfBytes(Membrum::TestHelpers::padPresetFromControllerParams(controller, controller.selectedPadIndexForTest()));
     REQUIRE(stream != nullptr);
 
     // Read back the blob
@@ -157,8 +158,9 @@ TEST_CASE("Pad preset: blob format is version + exciterType + bodyModel + 60 flo
 TEST_CASE("Pad preset: LoadProvider applies to selected pad only, others unchanged",
           "[membrum][preset][pad_preset]")
 {
-    Membrum::Controller controller;
-    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    // A preset load reaches the processor first (state-path-audit T5): a connected pair.
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& controller = pair.ctrl;
 
     // Set pad 5 material to a distinctive value
     const auto pad5MatId = static_cast<ParamID>(
@@ -190,7 +192,6 @@ TEST_CASE("Pad preset: LoadProvider applies to selected pad only, others unchang
     CHECK(controller.getParamNormalized(pad3MatId) == Approx(pad3Before).margin(1e-9));
 
     stream->release();
-    REQUIRE(controller.terminate() == kResultOk);
 }
 
 // ==============================================================================
@@ -200,8 +201,9 @@ TEST_CASE("Pad preset: LoadProvider applies to selected pad only, others unchang
 TEST_CASE("Pad preset: choke group and output bus are NOT modified by load",
           "[membrum][preset][pad_preset]")
 {
-    Membrum::Controller controller;
-    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    // A preset load reaches the processor first (state-path-audit T5): a connected pair.
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& controller = pair.ctrl;
 
     // Set pad 2 choke group to 5 and output bus to 3
     const auto pad2ChokeId = static_cast<ParamID>(
@@ -234,7 +236,6 @@ TEST_CASE("Pad preset: choke group and output bus are NOT modified by load",
     CHECK(controller.getParamNormalized(pad2BusId) == Approx(busBefore).margin(1e-9));
 
     stream->release();
-    REQUIRE(controller.terminate() == kResultOk);
 }
 
 // ==============================================================================
@@ -244,8 +245,9 @@ TEST_CASE("Pad preset: choke group and output bus are NOT modified by load",
 TEST_CASE("Pad preset: round-trip from pad 1 to pad 15 matches all sound params",
           "[membrum][preset][pad_preset]")
 {
-    Membrum::Controller controller;
-    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    // A preset load reaches the processor first (state-path-audit T5): a connected pair.
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& controller = pair.ctrl;
 
     // Configure pad 1 with distinctive values
     const int srcPad = 1;
@@ -280,7 +282,7 @@ TEST_CASE("Pad preset: round-trip from pad 1 to pad 15 matches all sound params"
 
     // Save pad preset from pad 1
     controller.setParamNormalized(Membrum::kSelectedPadId, 1.0 / 31.0);
-    IBStream* stream = controller.padPresetStateProvider();
+    IBStream* stream = Membrum::TestHelpers::newStreamOfBytes(Membrum::TestHelpers::padPresetFromControllerParams(controller, controller.selectedPadIndexForTest()));
     REQUIRE(stream != nullptr);
 
     // Load onto pad 15
@@ -313,7 +315,6 @@ TEST_CASE("Pad preset: round-trip from pad 1 to pad 15 matches all sound params"
           Approx(controller.getParamNormalized(bodyId)).margin(1e-6));
 
     stream->release();
-    REQUIRE(controller.terminate() == kResultOk);
 }
 
 // ==============================================================================
@@ -323,8 +324,9 @@ TEST_CASE("Pad preset: round-trip from pad 1 to pad 15 matches all sound params"
 TEST_CASE("Pad preset: truncated blob fails gracefully",
           "[membrum][preset][pad_preset]")
 {
-    Membrum::Controller controller;
-    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    // A preset load reaches the processor first (state-path-audit T5): a connected pair.
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& controller = pair.ctrl;
 
     // Build a truncated blob: only version + exciterType (8 bytes, missing bodyModel + sound params)
     auto* stream = new MemoryStream();
@@ -344,14 +346,14 @@ TEST_CASE("Pad preset: truncated blob fails gracefully",
     // ideally not apply partial state. We at least verify it didn't crash.
 
     stream->release();
-    REQUIRE(controller.terminate() == kResultOk);
 }
 
 TEST_CASE("Pad preset: wrong version fails gracefully",
           "[membrum][preset][pad_preset]")
 {
-    Membrum::Controller controller;
-    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    // A preset load reaches the processor first (state-path-audit T5): a connected pair.
+    Membrum::TestHelpers::ConnectedMembrum pair;
+    Membrum::Controller& controller = pair.ctrl;
 
     // Build a blob with version=99
     double soundParams[kPadPresetSoundParamCount] = {};
@@ -374,7 +376,6 @@ TEST_CASE("Pad preset: wrong version fails gracefully",
     CHECK_FALSE(ok);
 
     stream->release();
-    REQUIRE(controller.terminate() == kResultOk);
 }
 
 // ==============================================================================
@@ -536,7 +537,7 @@ Membrum::State::KitSnapshot ppProcessorKit(Membrum::Processor& proc)
     MemoryStream stream(const_cast<char*>(bytes.data()),
                         static_cast<TSize>(bytes.size()));
     Membrum::State::KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(&stream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(&stream, kit) == kResultOk);
     return kit;
 }
 
@@ -825,7 +826,7 @@ TEST_CASE("Pad preset saved from the controller reloads to the processor's pad c
         }
         controller.setParamNormalized(Membrum::kSelectedPadId,
                                       static_cast<double>(pad) / 31.0);
-        IBStream* s = controller.padPresetStateProvider();
+        IBStream* s = Membrum::TestHelpers::newStreamOfBytes(Membrum::TestHelpers::padPresetFromControllerParams(controller, controller.selectedPadIndexForTest()));
         REQUIRE(s != nullptr);
         std::array<char, 4096> chunk{};
         int32 bytesRead = 0;
@@ -842,13 +843,7 @@ TEST_CASE("Pad preset saved from the controller reloads to the processor's pad c
 
     auto p2 = makePpProcessor(nullptr);
     {
-        auto msg = Steinberg::owned(new HostMessage());
-        msg->setMessageID("LoadPadPreset");
-        auto* attrs = msg->getAttributes();
-        REQUIRE(attrs != nullptr);
-        attrs->setBinary("bytes", saved.data(),
-                         static_cast<Steinberg::uint32>(saved.size()));
-        attrs->setInt("pad", static_cast<Steinberg::int64>(pad));
+        auto msg = Membrum::TestHelpers::presetLoadMessage(saved, Membrum::kPadPresetKind, pad);
         REQUIRE(p2->notify(msg) == kResultOk);
     }
     processPpBlock(*p2, nullptr);

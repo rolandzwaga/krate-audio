@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ==============================================================================
-// guard-ci-gates.js  —  PreToolUse hook (Bash)
+// guard-ci-gates.js  —  PreToolUse hook (Bash, PowerShell)
 // ==============================================================================
 // Runs the cheap, deterministic CI gates before `git commit` and blocks when any
 // of them fails. Every check here costs milliseconds locally and a full CI
@@ -26,7 +26,7 @@
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { commitRoot } = require('./commit-target');
+const { commitRoot, commitDir } = require('./commit-target');
 
 // Generators whose output CI compares against the committed copy.
 const GENERATORS = [
@@ -56,6 +56,12 @@ const LINTS = [
     { script: 'lint-serial-test-runs.js', args: ['--self-test'], what: 'serial-test-run lint self-test' },
     { script: 'lint-plugin-editor-baseline.js', args: ['--self-test'], what: 'plugin editor baseline lint self-test (zoom rules)' },
     { script: 'lint-plugin-editor-baseline.js', what: 'plugin editor missing a shared view (update banner, check button, version label) or zoom wiring' },
+    { script: 'lint-plugin-state-paths.js', args: ['--self-test'], what: 'plugin state paths lint self-test' },
+    { script: 'lint-plugin-state-paths.js', what: 'plugin with a second state writer, reader or apply path (preset save/load, generator), or a stale baseline entry' },
+    { script: 'lint-process-allocation-probe.js', args: ['--self-test'], what: 'process allocation probe lint self-test' },
+    { script: 'lint-process-allocation-probe.js', what: 'plugin whose tests do not run the process() allocation probe' },
+    { script: 'lint-audio-thread-allocations.js', args: ['--self-test'], what: 'audio-thread allocation lint self-test' },
+    { script: 'lint-audio-thread-allocations.js', what: 'allocation, lock, throw, I/O or an allocating prepare() on the audio path (process() reach), or a stale baseline entry' },
     { script: 'lint-option-menu-popup.js', args: ['--self-test'], what: 'option menu popup lint self-test' },
     { script: 'lint-option-menu-popup.js', what: 'COptionMenu popup that reads its pick after popup() returns (lost on Linux)' },
     { script: 'lint-actions-cache-budget.js', args: ['--self-test'], what: 'actions cache budget lint self-test' },
@@ -234,16 +240,11 @@ function stagedTree(root) {
     }
 }
 
-/// True when the command is a real `git commit`. Excludes the read-only
-/// inspection forms, which have no reason to be gated.
+/// True when the command runs a real `git commit`: `commit` is the git subcommand after the global options, not any
+/// word on the line (`git add .claude/workflows/pre-commit-audit.js` was blocked as a commit, 2026-10-26). Parsed
+/// as shell words, so a quoted `git -C "<dir with a space>" commit` counts and `git log --grep commit` does not.
 function isGitCommit(cmd) {
-    // `commit` must be the git subcommand (after optional global options), not any word on the line:
-    // `git add .claude/workflows/pre-commit-audit.js` was blocked as a commit (2026-10-26).
-    if (!/\bgit(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+commit\b/.test(cmd)) return false;
-    // `git log`, `git show <commit>`, `git rev-parse` etc. can mention "commit"
-    // in a path or message without being a commit themselves.
-    if (/\bgit\s+(log|show|diff|rev-parse|rev-list|status|cherry)\b/.test(cmd)) return false;
-    return true;
+    return commitDir(cmd, repoRoot()) !== null;
 }
 
 /// Run a tools/ script and return its failure output, or null when it passed or

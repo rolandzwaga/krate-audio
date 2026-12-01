@@ -311,12 +311,12 @@ TEST_CASE("MultiTap Custom Pattern save/load round-trip", "[params][multitap][pe
 
         auto memStream = Steinberg::owned(new MemoryStream());
         IBStreamer saveStreamer(memStream, kLittleEndian);
-        saveMultiTapParams(original, saveStreamer);
+        writeMultiTapState(toMultiTapState(original), saveStreamer);
 
         memStream->seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer loadStreamer(memStream, kLittleEndian);
         MultiTapParams loaded;
-        loadMultiTapParams(loaded, loadStreamer);
+        { auto loaded12 = toMultiTapState(loaded); readMultiTapState(loaded12, loadStreamer); applyMultiTapState(loaded12, loaded); }
 
         for (size_t i = 0; i < kCustomPatternMaxTaps; ++i) {
             float expected = static_cast<float>(i) / 20.0f + 0.1f;
@@ -334,12 +334,12 @@ TEST_CASE("MultiTap Custom Pattern save/load round-trip", "[params][multitap][pe
 
         auto memStream = Steinberg::owned(new MemoryStream());
         IBStreamer saveStreamer(memStream, kLittleEndian);
-        saveMultiTapParams(original, saveStreamer);
+        writeMultiTapState(toMultiTapState(original), saveStreamer);
 
         memStream->seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer loadStreamer(memStream, kLittleEndian);
         MultiTapParams loaded;
-        loadMultiTapParams(loaded, loadStreamer);
+        { auto loaded13 = toMultiTapState(loaded); readMultiTapState(loaded13, loadStreamer); applyMultiTapState(loaded13, loaded); }
 
         for (size_t i = 0; i < kCustomPatternMaxTaps; ++i) {
             float expected = 1.0f - (static_cast<float>(i) / 20.0f);
@@ -372,12 +372,12 @@ TEST_CASE("MultiTap Custom Pattern save/load round-trip", "[params][multitap][pe
 
         auto memStream = Steinberg::owned(new MemoryStream());
         IBStreamer saveStreamer(memStream, kLittleEndian);
-        saveMultiTapParams(original, saveStreamer);
+        writeMultiTapState(toMultiTapState(original), saveStreamer);
 
         memStream->seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer loadStreamer(memStream, kLittleEndian);
         MultiTapParams loaded;
-        loadMultiTapParams(loaded, loadStreamer);
+        { auto loaded14 = toMultiTapState(loaded); readMultiTapState(loaded14, loadStreamer); applyMultiTapState(loaded14, loaded); }
 
         REQUIRE(loaded.noteValue.load(std::memory_order_relaxed) == 5);
         REQUIRE(loaded.noteModifier.load(std::memory_order_relaxed) == 1);
@@ -403,7 +403,7 @@ TEST_CASE("MultiTap Custom Pattern controller sync", "[params][multitap][persist
     using namespace Iterum;
     using namespace Steinberg;
 
-    SECTION("loadMultiTapParamsToController syncs custom pattern values") {
+    SECTION("multiTapStateToController syncs custom pattern values") {
         MultiTapParams params;
         params.timingPattern.store(19, std::memory_order_relaxed);
         params.tapCount.store(6, std::memory_order_relaxed);
@@ -415,7 +415,7 @@ TEST_CASE("MultiTap Custom Pattern controller sync", "[params][multitap][persist
 
         auto memStream = Steinberg::owned(new MemoryStream());
         IBStreamer saveStreamer(memStream, kLittleEndian);
-        saveMultiTapParams(params, saveStreamer);
+        writeMultiTapState(toMultiTapState(params), saveStreamer);
 
         std::map<Vst::ParamID, double> capturedParams;
         auto mockSetParam = [&capturedParams](Vst::ParamID id, double value) {
@@ -424,7 +424,7 @@ TEST_CASE("MultiTap Custom Pattern controller sync", "[params][multitap][persist
 
         memStream->seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer loadStreamer(memStream, kLittleEndian);
-        loadMultiTapParamsToController(loadStreamer, mockSetParam);
+        { MultiTapState state15; readMultiTapState(state15, loadStreamer); multiTapStateToController(state15, mockSetParam); }
 
         for (size_t i = 0; i < 6; ++i) {
             float expectedTime = static_cast<float>(i + 1) / 10.0f;
@@ -484,11 +484,11 @@ double parseCustom(Steinberg::Vst::ParamID id, const char* text, double lengthNo
 Steinberg::IPtr<Steinberg::MemoryStream> makeTail(const Iterum::MultiTapParams& mt, bool withLength) {
     auto stream = Steinberg::owned(new Steinberg::MemoryStream());
     Steinberg::IBStreamer s(stream, kLittleEndian);
-    Iterum::saveMultiTapParams(mt, s);
+    Iterum::writeMultiTapState(Iterum::toMultiTapState(mt), s);
     Iterum::TapeParams tape;
-    Iterum::saveTapeSyncParams(tape, s);
+    Iterum::writeTapeSyncState(Iterum::toTapeState(tape), s);
     if (withLength) {
-        Iterum::saveMultiTapLengthParams(mt, s);
+        Iterum::writeMultiTapLengthState(Iterum::toMultiTapState(mt), s);
     }
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     return stream;
@@ -551,10 +551,10 @@ TEST_CASE("Custom Length tail: absent loads Free, present round-trips 0..5", "[p
         auto stream = makeTail(saved, false);
         IBStreamer s(stream, kLittleEndian);
         MultiTapParams loaded;  // starts at 1/1
-        loadMultiTapParams(loaded, s);
+        { auto loaded16 = toMultiTapState(loaded); readMultiTapState(loaded16, s); applyMultiTapState(loaded16, loaded); }
         TapeParams tape;
-        loadTapeSyncParams(tape, s);
-        loadMultiTapLengthParams(loaded, s);
+        { auto loaded17 = toTapeState(tape); readTapeSyncState(loaded17, s); applyTapeState(loaded17, tape); }
+        { auto loaded18 = toMultiTapState(loaded); readMultiTapLengthState(loaded18, s); applyMultiTapState(loaded18, loaded); }
         REQUIRE(loaded.customLength.load() == 0);
     }
 
@@ -566,10 +566,10 @@ TEST_CASE("Custom Length tail: absent loads Free, present round-trips 0..5", "[p
             IBStreamer s(stream, kLittleEndian);
             MultiTapParams loaded;
             loaded.customLength.store(v == 3 ? 2 : 3);
-            loadMultiTapParams(loaded, s);
+            { auto loaded19 = toMultiTapState(loaded); readMultiTapState(loaded19, s); applyMultiTapState(loaded19, loaded); }
             TapeParams tape;
-            loadTapeSyncParams(tape, s);
-            loadMultiTapLengthParams(loaded, s);
+            { auto loaded20 = toTapeState(tape); readTapeSyncState(loaded20, s); applyTapeState(loaded20, tape); }
+            { auto loaded21 = toMultiTapState(loaded); readMultiTapLengthState(loaded21, s); applyMultiTapState(loaded21, loaded); }
             INFO("index " << v);
             REQUIRE(loaded.customLength.load() == v);
         }
@@ -599,7 +599,7 @@ TEST_CASE("Custom Length tail: absent loads Free, present round-trips 0..5", "[p
         stream->seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer r(stream, kLittleEndian);
         MultiTapParams loaded;
-        loadMultiTapLengthParams(loaded, r);
+        { auto loaded22 = toMultiTapState(loaded); readMultiTapLengthState(loaded22, r); applyMultiTapState(loaded22, loaded); }
         REQUIRE(loaded.customLength.load() == 5);
     }
 }
@@ -610,18 +610,18 @@ TEST_CASE("Custom Length controller sync", "[params][multitap][persistence]") {
 
     auto readTailInto = [](IBStreamer& s) {
         // Skip the MultiTap block and the Tape sync fields as the controller does.
-        loadMultiTapParamsToController(s, [](Vst::ParamID, double) {});
-        loadTapeSyncParamsToController(s, [](Vst::ParamID, double) {});
+        { MultiTapState state23; readMultiTapState(state23, s); multiTapStateToController(state23, [](Vst::ParamID, double) {}); }
+        { TapeState state24; readTapeSyncState(state24, s); tapeSyncStateToController(state24, [](Vst::ParamID, double) {}); }
     };
 
-    SECTION("loadMultiTapLengthParamsToController: absent -> 0.0, present v -> v / 5") {
+    SECTION("multiTapLengthStateToController: absent -> 0.0, present v -> v / 5") {
         {
             MultiTapParams saved;
             auto stream = makeTail(saved, false);
             IBStreamer s(stream, kLittleEndian);
             readTailInto(s);
             std::map<Vst::ParamID, double> captured;
-            loadMultiTapLengthParamsToController(s, [&](Vst::ParamID id, double v) { captured[id] = v; });
+            { MultiTapState state25; readMultiTapLengthState(state25, s); multiTapLengthStateToController(state25, [&](Vst::ParamID id, double v) { captured[id] = v; }); }
             REQUIRE(captured.count(kMultiTapCustomLengthId) == 1);
             REQUIRE(captured[kMultiTapCustomLengthId] == 0.0);
         }
@@ -632,13 +632,13 @@ TEST_CASE("Custom Length controller sync", "[params][multitap][persistence]") {
             IBStreamer s(stream, kLittleEndian);
             readTailInto(s);
             std::map<Vst::ParamID, double> captured;
-            loadMultiTapLengthParamsToController(s, [&](Vst::ParamID id, double value) { captured[id] = value; });
+            { MultiTapState state26; readMultiTapLengthState(state26, s); multiTapLengthStateToController(state26, [&](Vst::ParamID id, double value) { captured[id] = value; }); }
             INFO("index " << v);
             REQUIRE(captured[kMultiTapCustomLengthId] == Approx(static_cast<double>(v) / 5.0));
         }
     }
 
-    SECTION("syncMultiTapLengthParamsToController sets the controller's 914") {
+    SECTION("multiTapLengthStateToController sets the controller's 914") {
         auto controller = Steinberg::owned(new MultiTapOnlyController());
         {
             MultiTapParams saved;
@@ -646,7 +646,7 @@ TEST_CASE("Custom Length controller sync", "[params][multitap][persistence]") {
             auto stream = makeTail(saved, true);
             IBStreamer s(stream, kLittleEndian);
             readTailInto(s);
-            syncMultiTapLengthParamsToController(s, *controller);
+            { MultiTapState state27; readMultiTapLengthState(state27, s); multiTapLengthStateToController(state27, [&](Steinberg::Vst::ParamID id, double value) { controller->setParamNormalized(id, value); }); }
             REQUIRE(controller->getParamNormalized(kMultiTapCustomLengthId) == Approx(0.4));
         }
         {
@@ -654,7 +654,7 @@ TEST_CASE("Custom Length controller sync", "[params][multitap][persistence]") {
             auto stream = makeTail(saved, false);
             IBStreamer s(stream, kLittleEndian);
             readTailInto(s);
-            syncMultiTapLengthParamsToController(s, *controller);
+            { MultiTapState state28; readMultiTapLengthState(state28, s); multiTapLengthStateToController(state28, [&](Steinberg::Vst::ParamID id, double value) { controller->setParamNormalized(id, value); }); }
             REQUIRE(controller->getParamNormalized(kMultiTapCustomLengthId) == 0.0);
         }
     }

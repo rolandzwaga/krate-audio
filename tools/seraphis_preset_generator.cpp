@@ -63,8 +63,10 @@
 #include "public.sdk/source/vst/hosting/hostclasses.h"  // HostMessage (already a
                                                         // source of this target)
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -122,7 +124,7 @@ void writeLE64(std::ofstream& f, std::int64_t v) {
 [[nodiscard]] std::string seraphisClassIdAscii() {
     Steinberg::char8 buf[33] = {};
     Seraphis::kProcessorUID.toString(buf);
-    return std::string(buf, 32);
+    return {buf, 32};
 }
 
 // -----------------------------------------------------------------------------
@@ -267,17 +269,13 @@ void writeLE64(std::ofstream& f, std::int64_t v) {
 // A category is only writable if it is one of the seven the config declares -
 // otherwise the preset would land outside the directory set the browser scans.
 [[nodiscard]] bool isKnownCategory(std::string_view category) {
-    for (const std::string_view c : Seraphis::PresetDefs::kCategories) {
-        if (c == category) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(Seraphis::PresetDefs::kCategories,
+                               [category](std::string_view c) { return c == category; });
 }
 
 }  // namespace
 
-int main(int argc, char* argv[]) {
+static int run(int argc, char* argv[]) {
     std::filesystem::path outputBase = "plugins/seraphis/resources/presets";
     if (argc > 1) {
         outputBase = argv[1];
@@ -343,7 +341,21 @@ int main(int argc, char* argv[]) {
     }
 
     std::cout << "\nGenerated " << written << " of " << presets.size()
-              << " Seraphis factory presets." << std::endl;
+              << " Seraphis factory presets." << '\n';
 
     return failures == 0 ? 0 : 1;
+}
+
+// Every statement is inside try / catch (...); bugprone-exception-escape still reports the
+// stream writes in the handlers as escaping (as tools/disrumpo_preset_generator.cpp).
+// NOLINTNEXTLINE(bugprone-exception-escape)
+int main(int argc, char* argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "ERROR: " << e.what() << '\n';
+    } catch (...) {
+        std::cerr << "ERROR: unknown exception" << '\n';
+    }
+    return 1;
 }

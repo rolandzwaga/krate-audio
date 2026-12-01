@@ -50,6 +50,78 @@ struct GranularParams {
 };
 
 // ==============================================================================
+// GranularState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in GranularParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct GranularState {
+    float grainSize{100.0f};
+    float density{20.0f};
+    float delayTime{500.0f};
+    float pitch{0.0f};
+    float pitchSpray{0.0f};
+    float positionSpray{0.0f};
+    float panSpray{0.0f};
+    float reverseProb{0.0f};
+    bool freeze{false};
+    float feedback{0.4f};
+    float dryWet{0.5f};
+    int envelopeType{0};
+    int timeMode{1};
+    int noteValue{Parameters::kNoteValueDefaultIndex};
+    float jitter{0.5f};
+    int pitchQuantMode{0};
+    float texture{0.0f};
+    float stereoWidth{1.0f};
+};
+
+/// The saved fields of @p params.
+inline GranularState toGranularState(const GranularParams& params) {
+    GranularState s;
+    s.grainSize = params.grainSize.load(std::memory_order_relaxed);
+    s.density = params.density.load(std::memory_order_relaxed);
+    s.delayTime = params.delayTime.load(std::memory_order_relaxed);
+    s.pitch = params.pitch.load(std::memory_order_relaxed);
+    s.pitchSpray = params.pitchSpray.load(std::memory_order_relaxed);
+    s.positionSpray = params.positionSpray.load(std::memory_order_relaxed);
+    s.panSpray = params.panSpray.load(std::memory_order_relaxed);
+    s.reverseProb = params.reverseProb.load(std::memory_order_relaxed);
+    s.freeze = params.freeze.load(std::memory_order_relaxed);
+    s.feedback = params.feedback.load(std::memory_order_relaxed);
+    s.dryWet = params.dryWet.load(std::memory_order_relaxed);
+    s.envelopeType = params.envelopeType.load(std::memory_order_relaxed);
+    s.timeMode = params.timeMode.load(std::memory_order_relaxed);
+    s.noteValue = params.noteValue.load(std::memory_order_relaxed);
+    s.jitter = params.jitter.load(std::memory_order_relaxed);
+    s.pitchQuantMode = params.pitchQuantMode.load(std::memory_order_relaxed);
+    s.texture = params.texture.load(std::memory_order_relaxed);
+    s.stereoWidth = params.stereoWidth.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyGranularState(const GranularState& s, GranularParams& params) {
+    params.grainSize.store(s.grainSize, std::memory_order_relaxed);
+    params.density.store(s.density, std::memory_order_relaxed);
+    params.delayTime.store(s.delayTime, std::memory_order_relaxed);
+    params.pitch.store(s.pitch, std::memory_order_relaxed);
+    params.pitchSpray.store(s.pitchSpray, std::memory_order_relaxed);
+    params.positionSpray.store(s.positionSpray, std::memory_order_relaxed);
+    params.panSpray.store(s.panSpray, std::memory_order_relaxed);
+    params.reverseProb.store(s.reverseProb, std::memory_order_relaxed);
+    params.freeze.store(s.freeze, std::memory_order_relaxed);
+    params.feedback.store(s.feedback, std::memory_order_relaxed);
+    params.dryWet.store(s.dryWet, std::memory_order_relaxed);
+    params.envelopeType.store(s.envelopeType, std::memory_order_relaxed);
+    params.timeMode.store(s.timeMode, std::memory_order_relaxed);
+    params.noteValue.store(s.noteValue, std::memory_order_relaxed);
+    params.jitter.store(s.jitter, std::memory_order_relaxed);
+    params.pitchQuantMode.store(s.pitchQuantMode, std::memory_order_relaxed);
+    params.texture.store(s.texture, std::memory_order_relaxed);
+    params.stereoWidth.store(s.stereoWidth, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 // Called from Processor::processParameterChanges() when a granular param changes.
@@ -476,96 +548,94 @@ inline Steinberg::tresult formatGranularParam(
 // Save/load granular parameters to/from stream.
 // ==============================================================================
 
-inline void saveGranularParams(
-    const GranularParams& params,
+inline void writeGranularState(const GranularState& state,
     Steinberg::IBStreamer& streamer)
 {
-    streamer.writeFloat(params.grainSize.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.density.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.delayTime.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.pitch.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.pitchSpray.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.positionSpray.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.panSpray.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.reverseProb.load(std::memory_order_relaxed));
-    Steinberg::int32 freeze = params.freeze.load(std::memory_order_relaxed) ? 1 : 0;
+    streamer.writeFloat(state.grainSize);
+    streamer.writeFloat(state.density);
+    streamer.writeFloat(state.delayTime);
+    streamer.writeFloat(state.pitch);
+    streamer.writeFloat(state.pitchSpray);
+    streamer.writeFloat(state.positionSpray);
+    streamer.writeFloat(state.panSpray);
+    streamer.writeFloat(state.reverseProb);
+    Steinberg::int32 freeze = state.freeze ? 1 : 0;
     streamer.writeInt32(freeze);
-    streamer.writeFloat(params.feedback.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.dryWet.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.envelopeType.load(std::memory_order_relaxed));
+    streamer.writeFloat(state.feedback);
+    streamer.writeFloat(state.dryWet);
+    streamer.writeInt32(state.envelopeType);
     // Tempo sync parameters (spec 038) - appended for backward compatibility
-    streamer.writeInt32(params.timeMode.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noteValue.load(std::memory_order_relaxed));
+    streamer.writeInt32(state.timeMode);
+    streamer.writeInt32(state.noteValue);
     // Phase 2 parameters - appended for backward compatibility
-    streamer.writeFloat(params.jitter.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.pitchQuantMode.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.texture.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.stereoWidth.load(std::memory_order_relaxed));
+    streamer.writeFloat(state.jitter);
+    streamer.writeInt32(state.pitchQuantMode);
+    streamer.writeFloat(state.texture);
+    streamer.writeFloat(state.stereoWidth);
 }
 
-inline void loadGranularParams(
-    GranularParams& params,
+inline void readGranularState(GranularState& state,
     Steinberg::IBStreamer& streamer)
 {
     float floatVal = 0.0f;
     Steinberg::int32 intVal = 0;
 
     if (streamer.readFloat(floatVal)) {
-        params.grainSize.store(floatVal, std::memory_order_relaxed);
+        state.grainSize = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.density.store(floatVal, std::memory_order_relaxed);
+        state.density = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.delayTime.store(floatVal, std::memory_order_relaxed);
+        state.delayTime = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.pitch.store(floatVal, std::memory_order_relaxed);
+        state.pitch = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.pitchSpray.store(floatVal, std::memory_order_relaxed);
+        state.pitchSpray = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.positionSpray.store(floatVal, std::memory_order_relaxed);
+        state.positionSpray = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.panSpray.store(floatVal, std::memory_order_relaxed);
+        state.panSpray = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.reverseProb.store(floatVal, std::memory_order_relaxed);
+        state.reverseProb = floatVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.freeze.store(intVal != 0, std::memory_order_relaxed);
+        state.freeze = intVal != 0;
     }
     if (streamer.readFloat(floatVal)) {
-        params.feedback.store(floatVal, std::memory_order_relaxed);
+        state.feedback = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.dryWet.store(floatVal, std::memory_order_relaxed);
+        state.dryWet = floatVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.envelopeType.store(intVal, std::memory_order_relaxed);
+        state.envelopeType = intVal;
     }
     // Tempo sync parameters (spec 038) - optional for backward compatibility
     // If not present, defaults from struct initialization are used (Synced mode, 1/8 note)
     if (streamer.readInt32(intVal)) {
-        params.timeMode.store(intVal, std::memory_order_relaxed);
+        state.timeMode = intVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.noteValue.store(intVal, std::memory_order_relaxed);
+        state.noteValue = intVal;
     }
     // Phase 2 parameters - optional for backward compatibility
     if (streamer.readFloat(floatVal)) {
-        params.jitter.store(floatVal, std::memory_order_relaxed);
+        state.jitter = floatVal;
     }
     if (streamer.readInt32(intVal)) {
-        params.pitchQuantMode.store(intVal, std::memory_order_relaxed);
+        state.pitchQuantMode = intVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.texture.store(floatVal, std::memory_order_relaxed);
+        state.texture = floatVal;
     }
     if (streamer.readFloat(floatVal)) {
-        params.stereoWidth.store(floatVal, std::memory_order_relaxed);
+        state.stereoWidth = floatVal;
     }
 }
 
@@ -575,12 +645,10 @@ inline void loadGranularParams(
 // Called from Controller::setComponentState() to sync processor state to UI.
 // ==============================================================================
 
-// Template function that reads granular params from stream and calls setParam callback
+// Template function that maps the saved granular fields to normalized values through setParam
 // SetParamFunc signature: void(Steinberg::Vst::ParamID paramId, double normalizedValue)
 template<typename SetParamFunc>
-inline void loadGranularParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void granularStateToController(const GranularState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -588,114 +656,85 @@ inline void loadGranularParamsToController(
     int32 intVal = 0;
 
     // Grain Size: 10-500ms -> normalized = (val - 10) / 490
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularGrainSizeId,
-            static_cast<double>((floatVal - 10.0f) / 490.0f));
-    }
+    floatVal = state.grainSize;
+    setParam(kGranularGrainSizeId,
+        static_cast<double>((floatVal - 10.0f) / 490.0f));
 
     // Density: 1-100 -> normalized = (val - 1) / 99
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularDensityId,
-            static_cast<double>((floatVal - 1.0f) / 99.0f));
-    }
+    floatVal = state.density;
+    setParam(kGranularDensityId,
+        static_cast<double>((floatVal - 1.0f) / 99.0f));
 
     // Delay Time: 0-2000ms -> normalized = val / 2000
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularDelayTimeId,
-            static_cast<double>(floatVal / 2000.0f));
-    }
+    floatVal = state.delayTime;
+    setParam(kGranularDelayTimeId,
+        static_cast<double>(floatVal / 2000.0f));
 
     // Pitch: -24 to +24 -> normalized = (val + 24) / 48
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularPitchId,
-            static_cast<double>((floatVal + 24.0f) / 48.0f));
-    }
+    floatVal = state.pitch;
+    setParam(kGranularPitchId,
+        static_cast<double>((floatVal + 24.0f) / 48.0f));
 
     // Pitch Spray: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularPitchSprayId, static_cast<double>(floatVal));
-    }
+    floatVal = state.pitchSpray;
+    setParam(kGranularPitchSprayId, static_cast<double>(floatVal));
 
     // Position Spray: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularPositionSprayId, static_cast<double>(floatVal));
-    }
+    floatVal = state.positionSpray;
+    setParam(kGranularPositionSprayId, static_cast<double>(floatVal));
 
     // Pan Spray: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularPanSprayId, static_cast<double>(floatVal));
-    }
+    floatVal = state.panSpray;
+    setParam(kGranularPanSprayId, static_cast<double>(floatVal));
 
     // Reverse Probability: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularReverseProbId, static_cast<double>(floatVal));
-    }
+    floatVal = state.reverseProb;
+    setParam(kGranularReverseProbId, static_cast<double>(floatVal));
 
     // Freeze: boolean
-    if (streamer.readInt32(intVal)) {
-        setParam(kGranularFreezeId, intVal ? 1.0 : 0.0);
-    }
+    intVal = state.freeze ? 1 : 0;
+    setParam(kGranularFreezeId, intVal ? 1.0 : 0.0);
 
     // Feedback: 0-1.2 -> normalized = val / 1.2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularFeedbackId,
-            static_cast<double>(floatVal / 1.2f));
-    }
+    floatVal = state.feedback;
+    setParam(kGranularFeedbackId,
+        static_cast<double>(floatVal / 1.2f));
 
     // Dry/Wet: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularMixId, static_cast<double>(floatVal));
-    }
+    floatVal = state.dryWet;
+    setParam(kGranularMixId, static_cast<double>(floatVal));
 
     // Envelope Type: 0-3 -> normalized = val / 3
-    if (streamer.readInt32(intVal)) {
-        setParam(kGranularEnvelopeTypeId,
-            static_cast<double>(intVal) / 3.0);
-    }
+    intVal = state.envelopeType;
+    setParam(kGranularEnvelopeTypeId,
+        static_cast<double>(intVal) / 3.0);
 
     // Time Mode: 0-1 -> normalized = val / 1 (spec 038)
-    if (streamer.readInt32(intVal)) {
-        setParam(kGranularTimeModeId,
-            static_cast<double>(intVal));
-    }
+    intVal = state.timeMode;
+    setParam(kGranularTimeModeId,
+        static_cast<double>(intVal));
 
     // Note Value: 0-19 -> normalized = val / 19 (spec 038)
-    if (streamer.readInt32(intVal)) {
-        setParam(kGranularNoteValueId,
-            static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
-    }
+    intVal = state.noteValue;
+    setParam(kGranularNoteValueId,
+        static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
 
     // Jitter: 0-1 (already normalized) - Phase 2.1
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularJitterId, static_cast<double>(floatVal));
-    }
+    floatVal = state.jitter;
+    setParam(kGranularJitterId, static_cast<double>(floatVal));
 
     // Pitch Quantization: 0-4 -> normalized = val / 4 - Phase 2.2
-    if (streamer.readInt32(intVal)) {
-        setParam(kGranularPitchQuantId,
-            static_cast<double>(intVal) / 4.0);
-    }
+    intVal = state.pitchQuantMode;
+    setParam(kGranularPitchQuantId,
+        static_cast<double>(intVal) / 4.0);
 
     // Texture: 0-1 (already normalized) - Phase 2.3
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularTextureId, static_cast<double>(floatVal));
-    }
+    floatVal = state.texture;
+    setParam(kGranularTextureId, static_cast<double>(floatVal));
 
     // Stereo Width: 0-1 (already normalized) - Phase 2.4
-    if (streamer.readFloat(floatVal)) {
-        setParam(kGranularStereoWidthId, static_cast<double>(floatVal));
-    }
-}
-
-// Wrapper function for backward compatibility
-inline void syncGranularParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadGranularParamsToController(streamer,
-        [&controller](Steinberg::Vst::ParamID paramId, double normalizedValue) {
-            controller.setParamNormalized(paramId, normalizedValue);
-        });
+    floatVal = state.stereoWidth;
+    setParam(kGranularStereoWidthId, static_cast<double>(floatVal));
 }
 
 } // namespace Iterum

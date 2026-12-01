@@ -159,7 +159,7 @@ TEST_CASE("Profundum_EditorLifecycle", "[profundum][controller][ui][lifecycle]")
         std::size_t presetCount = 0;
         std::string firstSubcategory;
         {
-            Krate::Plugins::PresetManager pm(cfg, nullptr, nullptr, userDir, factoryDir);
+            Krate::Plugins::PresetManager pm(cfg, userDir, factoryDir);
             const auto presets = pm.scanPresets();
             presetCount = presets.size();
             if (!presets.empty()) {

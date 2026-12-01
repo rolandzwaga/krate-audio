@@ -56,6 +56,34 @@ inline constexpr int kLaneSpeedCount = 10;
 inline constexpr int kLaneSpeedDefault = 3; // index 3 = 1.0x
 static_assert(std::size(kLaneSpeedValues) == static_cast<std::size_t>(kLaneSpeedCount));
 
+/// Units of the continuous shared arp parameters that are registered as base Parameters (plain == normalized), so
+/// their units live only here. The handler, the formatter, each plugin's controller parser and the factory preset
+/// generators convert through these helpers, never through their own constants (state-path audit T4).
+struct ArpContinuousRange {
+    double min;
+    double max;
+};
+inline constexpr ArpContinuousRange kArpFreeRateRange{.min = 0.5, .max = 50.0};     // Hz, kArpFreeRateId
+inline constexpr ArpContinuousRange kArpGateLengthRange{.min = 1.0, .max = 200.0};  // %,  kArpGateLengthId
+inline constexpr ArpContinuousRange kArpSwingRange{.min = 0.0, .max = 75.0};        // %,  kArpSwingId
+inline constexpr ArpContinuousRange kArpSlideTimeRange{.min = 0.0, .max = 500.0};   // ms, kArpSlideTimeId
+
+/// Normalized -> plain, unclamped, in double (the value text). A zero minimum adds nothing, so a -0.0 stays -0.0.
+[[nodiscard]] constexpr double arpContinuousPlain(ArpContinuousRange r, double normalized) {
+    return r.min == 0.0 ? normalized * r.max : r.min + normalized * (r.max - r.min);
+}
+
+/// Normalized -> the float the handler stores, clamped to the range.
+[[nodiscard]] inline float arpContinuousStored(ArpContinuousRange r, double normalized) {
+    return std::clamp(static_cast<float>(arpContinuousPlain(r, normalized)), static_cast<float>(r.min),
+                      static_cast<float>(r.max));
+}
+
+/// Plain -> normalized, in double, so the handler's arpContinuousStored returns the stored float exactly.
+[[nodiscard]] constexpr double arpContinuousToNormalized(ArpContinuousRange r, double plain) {
+    return (std::clamp(plain, r.min, r.max) - r.min) / (r.max - r.min);
+}
+
 /// The deliberate per-plugin differences in handling the shared arp IDs.
 struct ArpSharedParamConfig {
     /// Entries in the Arp Mode list (Ruinae 10, Gradus 12).
@@ -95,15 +123,15 @@ inline bool handleArpParamChangeShared(P& params, Steinberg::Vst::ParamID id,
             return true;
         case Ids::kArpFreeRateId:
             // Continuous: 0-1 -> 0.5-50 Hz
-            params.freeRate.store(std::clamp(static_cast<float>(0.5 + value * 49.5), 0.5f, 50.0f), kRelaxed);
+            params.freeRate.store(arpContinuousStored(kArpFreeRateRange, value), kRelaxed);
             return true;
         case Ids::kArpGateLengthId:
             // Continuous: 0-1 -> 1-200 %
-            params.gateLength.store(std::clamp(static_cast<float>(1.0 + value * 199.0), 1.0f, 200.0f), kRelaxed);
+            params.gateLength.store(arpContinuousStored(kArpGateLengthRange, value), kRelaxed);
             return true;
         case Ids::kArpSwingId:
             // Continuous: 0-1 -> 0-75 %
-            params.swing.store(std::clamp(static_cast<float>(value * 75.0), 0.0f, 75.0f), kRelaxed);
+            params.swing.store(arpContinuousStored(kArpSwingRange, value), kRelaxed);
             return true;
         case Ids::kArpLatchModeId:     params.latchMode.store(listIndex(3), kRelaxed); return true;
         case Ids::kArpRetriggerId:     params.retrigger.store(listIndex(3), kRelaxed); return true;
@@ -120,7 +148,7 @@ inline bool handleArpParamChangeShared(P& params, Steinberg::Vst::ParamID id,
         case Ids::kArpAccentVelocityId:      params.accentVelocity.store(listIndex(128), kRelaxed); return true;
         case Ids::kArpSlideTimeId:
             // Continuous: 0-1 -> 0-500 ms
-            params.slideTime.store(std::clamp(static_cast<float>(value * 500.0), 0.0f, 500.0f), kRelaxed);
+            params.slideTime.store(arpContinuousStored(kArpSlideTimeRange, value), kRelaxed);
             return true;
 
         case Ids::kArpEuclideanEnabledId:  params.euclideanEnabled.store(value >= 0.5, kRelaxed); return true;
@@ -240,15 +268,15 @@ inline bool formatArpParamShared(Steinberg::Vst::ParamID id, Steinberg::Vst::Par
             write(text);
             return true;
         case Ids::kArpFreeRateId:
-            std::snprintf(text, sizeof(text), "%.1f Hz", 0.5 + value * 49.5);
+            std::snprintf(text, sizeof(text), "%.1f Hz", arpContinuousPlain(kArpFreeRateRange, value));
             write(text);
             return true;
         case Ids::kArpGateLengthId:
-            std::snprintf(text, sizeof(text), "%.0f%%", 1.0 + value * 199.0);
+            std::snprintf(text, sizeof(text), "%.0f%%", arpContinuousPlain(kArpGateLengthRange, value));
             write(text);
             return true;
         case Ids::kArpSwingId:
-            std::snprintf(text, sizeof(text), "%.0f%%", value * 75.0);
+            std::snprintf(text, sizeof(text), "%.0f%%", arpContinuousPlain(kArpSwingRange, value));
             write(text);
             return true;
         case Ids::kArpVelocityLaneLengthId:
@@ -269,7 +297,7 @@ inline bool formatArpParamShared(Steinberg::Vst::ParamID id, Steinberg::Vst::Par
             write(text);
             return true;
         case Ids::kArpSlideTimeId:
-            std::snprintf(text, sizeof(text), "%.0f ms", value * 500.0);
+            std::snprintf(text, sizeof(text), "%.0f ms", arpContinuousPlain(kArpSlideTimeRange, value));
             write(text);
             return true;
         case Ids::kArpEuclideanEnabledId:

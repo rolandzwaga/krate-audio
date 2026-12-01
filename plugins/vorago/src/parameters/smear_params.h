@@ -166,26 +166,13 @@ inline bool loadSmearParams(SmearParams& params, Steinberg::IBStreamer& streamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadSmearParamsToController(Steinberg::IBStreamer& streamer,
-                                        SetParamFunc setParam) {
-    const auto mirrorOne = [&streamer, &setParam](Steinberg::Vst::ParamID id, double mn,
-                                                  double mx) {
-        float v = 0.0f;
-        if (!streamer.readFloat(v))
-            return false;
-        // Same finite/clamp rule as loadSmearParams, so controller and processor agree.
-        if (Krate::DSP::detail::isFinite(v)) {
-            const float clamped = std::clamp(v, static_cast<float>(mn), static_cast<float>(mx));
-            setParam(id, linearToNormalized(static_cast<double>(clamped), mn, mx));
-        }
-        return true;
-    };
-
-    if (!mirrorOne(kSmearAmountId, kSmearAmountMin, kSmearAmountMax))
-        return;
-    if (!mirrorOne(kSmearDecoherenceId, kSmearDecoherenceMin, kSmearDecoherenceMax))
-        return;
-    mirrorOne(kSmearTiltId, kSmearTiltMin, kSmearTiltMax);
+inline void smearPackToController(const SmearParams& params, SetParamFunc setParam) {
+    setParam(kSmearAmountId, linearToNormalized(static_cast<double>(params.amount.load(std::memory_order_relaxed)), kSmearAmountMin,
+                                                kSmearAmountMax));
+    setParam(kSmearDecoherenceId, linearToNormalized(static_cast<double>(params.decoherence.load(std::memory_order_relaxed)),
+                                                     kSmearDecoherenceMin, kSmearDecoherenceMax));
+    setParam(kSmearTiltId,
+             linearToNormalized(static_cast<double>(params.tilt.load(std::memory_order_relaxed)), kSmearTiltMin, kSmearTiltMax));
 }
 
 }  // namespace Vorago

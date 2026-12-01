@@ -25,13 +25,10 @@
 #include "plugin_ids.h"
 
 #include "public.sdk/source/vst/vstparameters.h"
-#include "pluginterfaces/base/ibstream.h"
-#include "base/source/fstreamer.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <functional>
 
 namespace Innexus {
 
@@ -127,57 +124,6 @@ inline void registerInnexusParams(
         STR16("Inharmonicity"), STR16("%"), 0, 1.0,
         ParameterInfo::kCanAutomate,
         kInharmonicityAmountId);
-}
-
-// ==============================================================================
-// State Persistence
-// ==============================================================================
-
-inline void saveInnexusParams(
-    const InnexusParams& params,
-    Steinberg::IBStreamer& streamer)
-{
-    streamer.writeFloat(params.releaseTimeMs.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.inharmonicityAmount.load(std::memory_order_relaxed));
-}
-
-inline bool loadInnexusParams(
-    InnexusParams& params,
-    Steinberg::IBStreamer& streamer)
-{
-    float floatVal = 0.0f;
-
-    if (!streamer.readFloat(floatVal))
-        return false;
-    params.releaseTimeMs.store(
-        std::clamp(floatVal, 20.0f, 5000.0f),
-        std::memory_order_relaxed);
-
-    if (!streamer.readFloat(floatVal))
-        return false;
-    params.inharmonicityAmount.store(
-        std::clamp(floatVal, 0.0f, 1.0f),
-        std::memory_order_relaxed);
-
-    return true;
-}
-
-// Type alias for controller state loading
-using SetParamFunc = std::function<void(Steinberg::Vst::ParamID, double)>;
-
-inline void loadInnexusParamsToController(
-    Steinberg::IBStreamer& streamer,
-    const SetParamFunc& setParam)
-{
-    float floatVal = 0.0f;
-
-    // Release Time: engine value (ms) -> normalized
-    if (streamer.readFloat(floatVal))
-        setParam(kReleaseTimeId, releaseTimeToNormalized(floatVal));
-
-    // Inharmonicity: stored value (0-1) = normalized (0-1)
-    if (streamer.readFloat(floatVal))
-        setParam(kInharmonicityAmountId, static_cast<double>(floatVal));
 }
 
 } // namespace Innexus

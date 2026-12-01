@@ -35,6 +35,7 @@ add_executable(profundum_tests
     integration/main_page_render_set_test.cpp   # [.listen] FR-006 render set (T010; P-1 ruling, spec FR-001)
     unit/spectrum_producer_test.cpp
     unit/state_v3_test.cpp
+    unit/component_state_paths_test.cpp   # state-path Phase 5 T9.7: one state through both load paths
     unit/controller/editor_layout_test.cpp
     unit/controller/morph_component_test.cpp
     unit/controller/macro_ui_test.cpp
@@ -51,6 +52,8 @@ add_executable(profundum_tests
     unit/preset/preset_description_test.cpp   # FR-065 / SC-033 (b) (T037)
     unit/manual_coverage_test.cpp
     integration/preset_browser_test.cpp
+    integration/preset_state_paths_test.cpp   # state-path-audit: the shared probe
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     integration/preset_rt_test.cpp
     integration/preset_probe_test.cpp
     integration/preset_showcase_test.cpp

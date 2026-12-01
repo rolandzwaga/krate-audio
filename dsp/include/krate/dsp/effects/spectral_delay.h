@@ -716,11 +716,15 @@ private:
         const double frameRate = sampleRate_ / static_cast<double>(hopSize_);
         const float maxDelaySeconds = maxDelayMs_ / 1000.0f;
         const std::size_t numBins = std::min(activeNumBins(), binRealDelaysL_.size());
+        // Runs inside process() on an FFT size switch (process -> reset -> startIncrementalReset). Each
+        // line was prepared for the highest frame rate it can run at (prepare()), so DelayLine::prepare's
+        // resize shrinks or regrows within that capacity: "SpectralDelay FFT size switches inside
+        // process() allocate nothing, every size in both directions" (spectral_delay_test.cpp).
         for (std::size_t i = 0; i < numBins; ++i) {
-            binRealDelaysL_[i].prepare(frameRate, maxDelaySeconds);
-            binRealDelaysR_[i].prepare(frameRate, maxDelaySeconds);
-            binImagDelaysL_[i].prepare(frameRate, maxDelaySeconds);
-            binImagDelaysR_[i].prepare(frameRate, maxDelaySeconds);
+            binRealDelaysL_[i].prepare(frameRate, maxDelaySeconds);  // rt-alloc-ok: within capacity (above)
+            binRealDelaysR_[i].prepare(frameRate, maxDelaySeconds);  // rt-alloc-ok: within capacity (above)
+            binImagDelaysL_[i].prepare(frameRate, maxDelaySeconds);  // rt-alloc-ok: within capacity (above)
+            binImagDelaysR_[i].prepare(frameRate, maxDelaySeconds);  // rt-alloc-ok: within capacity (above)
         }
 
         // Configure parameter smoothers (50ms smoothing time for spectral processing)

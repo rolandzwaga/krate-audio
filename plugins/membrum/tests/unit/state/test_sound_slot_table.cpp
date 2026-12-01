@@ -4,7 +4,8 @@
 // A pad field travels through five routes: the kit codec (toPadSnapshot /
 // applyPadSnapshot), the pad-preset codec (applyPadPresetSnapshot), the audio-
 // thread parameter write (VoicePool::setPadConfigField) and the controller
-// codec (buildPadSnapshotFromParams / applyPadSnapshotToParams). The
+// codec (applyPadSnapshotToParams; a save is the processor's own since
+// state-path-audit T3). The
 // characterization case checks every slot through every route against an
 // oracle typed from the index comment of PadSnapshot::sound (state_codec.h),
 // not from the code under test.
@@ -12,7 +13,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "controller/controller.h"
 #include "controller/controller_state_codec.h"
 #include "dsp/pad_config.h"
 #include "dsp/pad_field_table.h"
@@ -184,9 +184,6 @@ TEST_CASE("Sound slot table: every slot round-trips through every route", "[stat
     Membrum::VoicePool pool;
     pool.prepare(48000.0, 256);
 
-    Membrum::Controller ctrl;
-    REQUIRE(ctrl.initialize(nullptr) == Steinberg::kResultOk);
-
     // The oracle covers every sound slot exactly once.
     std::array<int, std::tuple_size_v<decltype(State::PadSnapshot::sound)>> slotSeen{};
     for (const auto& row : kSlotOracle)
@@ -238,14 +235,9 @@ TEST_CASE("Sound slot table: every slot round-trips through every route", "[stat
             PadConfig cfg = pool.padConfig(kRoutePad);
             CHECK(fieldOf(cfg, row.field) == v);
         }
-        // Route 5: the controller codec, both directions.
+        // Route 5: the controller codec, a loaded state into the parameters (the
+        // save direction is the processor's own since state-path-audit T3).
         {
-            REQUIRE(ctrl.setParamNormalized(padId(row.offset), static_cast<double>(v)) ==
-                    Steinberg::kResultOk);
-            const auto built = CS::buildPadSnapshotFromParams(ctrl, kRoutePad, CS::PadParamlessFields{});
-            CHECK(built.sound[slot] - static_cast<double>(v) <= 1e-12);
-            CHECK(static_cast<double>(v) - built.sound[slot] <= 1e-12);
-
             State::PadSnapshot snap = State::toPadSnapshot(PadConfig{});
             snap.sound[slot] = static_cast<double>(v);
             Capture cap;
@@ -300,12 +292,6 @@ TEST_CASE("Sound slot table: every slot round-trips through every route", "[stat
             PadConfig pooled = pool.padConfig(kRoutePad);
             CHECK(fieldOf(pooled, row.field) == v);
 
-            REQUIRE(ctrl.setParamNormalized(padId(row.offset), static_cast<double>(v)) ==
-                    Steinberg::kResultOk);
-            auto built = CS::buildPadSnapshotFromParams(ctrl, kRoutePad, CS::PadParamlessFields{});
-            CHECK(kitValue(built) - static_cast<double>(v) <= 1e-12);
-            CHECK(static_cast<double>(v) - kitValue(built) <= 1e-12);
-
             Capture cap;
             CS::applyPadSnapshotToParams(kRoutePad, snap, cap.setter());
             CHECK(cap.count(padId(row.offset)) == 1);
@@ -357,18 +343,6 @@ TEST_CASE("Sound slot table: every slot round-trips through every route", "[stat
         CHECK(pool.padConfig(kRoutePad).chokeGroup == 5);
         CHECK(pool.padConfig(kRoutePad).outputBus == 11);
 
-        REQUIRE(ctrl.setParamNormalized(padId(Membrum::kPadChokeGroup), 5.0 / 8.0) ==
-                Steinberg::kResultOk);
-        REQUIRE(ctrl.setParamNormalized(padId(Membrum::kPadOutputBus), 11.0 / 15.0) ==
-                Steinberg::kResultOk);
-        const auto built = CS::buildPadSnapshotFromParams(ctrl, kRoutePad, CS::PadParamlessFields{});
-        CHECK(built.chokeGroup == 5);
-        CHECK(built.outputBus == 11);
-        CHECK(built.sound[28] - 5.0 <= 1e-12);
-        CHECK(5.0 - built.sound[28] <= 1e-12);
-        CHECK(built.sound[29] - 11.0 <= 1e-12);
-        CHECK(11.0 - built.sound[29] <= 1e-12);
-
         snap = State::toPadSnapshot(cfg);
         Capture cap;
         CS::applyPadSnapshotToParams(kRoutePad, snap, cap.setter());
@@ -382,7 +356,7 @@ TEST_CASE("Sound slot table: every slot round-trips through every route", "[stat
         CHECK(presetCap.count(padId(Membrum::kPadOutputBus)) == 0);
     }
 
-    SECTION("noiseLayerGain (slot 57, no parameter) keeps 6.2 through routes 1-3; the controller takes it from its mirror")
+    SECTION("noiseLayerGain (slot 57, no parameter) keeps 6.2 through routes 1-3")
     {
         PadConfig cfg;
         cfg.noiseLayerGain = 6.2f;
@@ -395,10 +369,6 @@ TEST_CASE("Sound slot table: every slot round-trips through every route", "[stat
         State::applyPadPresetSnapshot(State::toPadPresetSnapshot(cfg), presetLoaded);
         CHECK(presetLoaded.noiseLayerGain == 6.2f);
 
-        CS::PadParamlessFields paramless;
-        paramless.noiseLayerGain = 6.25;
-        CHECK(CS::buildPadSnapshotFromParams(ctrl, kRoutePad, paramless).sound[57] == 6.25);
-        CHECK(CS::paramlessFieldsFromSnapshot(snap.sound).noiseLayerGain == static_cast<double>(6.2f));
     }
 
     SECTION("applyPadSnapshot clamps every slot by its rule: [0, 1], and [0.1, 16] for noiseLayerGain")
@@ -420,7 +390,6 @@ TEST_CASE("Sound slot table: every slot round-trips through every route", "[stat
         }
     }
 
-    ctrl.terminate();
 }
 
 TEST_CASE("Sound slot table: every slot and pad offset appears exactly once", "[state_codec][slot_map]")

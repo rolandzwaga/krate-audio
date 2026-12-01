@@ -721,7 +721,7 @@
       "scope": "Krate::DSP::SpectralDelay",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/spectral_delay.h",
-      "line": 937
+      "line": 941
     },
     {
       "name": "DelayEngine",
@@ -801,7 +801,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1126
+      "line": 1137
     },
     {
       "name": "DroneHead",
@@ -1657,7 +1657,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1122
+      "line": 1133
     },
     {
       "name": "LangevinValues",
@@ -2825,7 +2825,7 @@
       "scope": "Krate::DSP::PartialTracker",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/partial_tracker.h",
-      "line": 957
+      "line": 958
     },
     {
       "name": "Rectifier",

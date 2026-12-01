@@ -45,6 +45,69 @@ struct DigitalParams {
 };
 
 // ==============================================================================
+// DigitalState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in DigitalParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct DigitalState {
+    float delayTime{500.0f};
+    int timeMode{1};
+    int noteValue{Parameters::kNoteValueDefaultIndex};
+    float feedback{0.4f};
+    int limiterCharacter{0};
+    int era{0};
+    float age{0.0f};
+    float modulationDepth{0.0f};
+    float modulationRate{1.0f};
+    int modulationWaveform{0};
+    float mix{0.5f};
+    float wavefoldAmount{0.0f};
+    float width{100.0f};
+    int wavefoldType{0};
+    float wavefoldSymmetry{0.0f};
+};
+
+/// The saved fields of @p params.
+inline DigitalState toDigitalState(const DigitalParams& params) {
+    DigitalState s;
+    s.delayTime = params.delayTime.load(std::memory_order_relaxed);
+    s.timeMode = params.timeMode.load(std::memory_order_relaxed);
+    s.noteValue = params.noteValue.load(std::memory_order_relaxed);
+    s.feedback = params.feedback.load(std::memory_order_relaxed);
+    s.limiterCharacter = params.limiterCharacter.load(std::memory_order_relaxed);
+    s.era = params.era.load(std::memory_order_relaxed);
+    s.age = params.age.load(std::memory_order_relaxed);
+    s.modulationDepth = params.modulationDepth.load(std::memory_order_relaxed);
+    s.modulationRate = params.modulationRate.load(std::memory_order_relaxed);
+    s.modulationWaveform = params.modulationWaveform.load(std::memory_order_relaxed);
+    s.mix = params.mix.load(std::memory_order_relaxed);
+    s.wavefoldAmount = params.wavefoldAmount.load(std::memory_order_relaxed);
+    s.width = params.width.load(std::memory_order_relaxed);
+    s.wavefoldType = params.wavefoldType.load(std::memory_order_relaxed);
+    s.wavefoldSymmetry = params.wavefoldSymmetry.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyDigitalState(const DigitalState& s, DigitalParams& params) {
+    params.delayTime.store(s.delayTime, std::memory_order_relaxed);
+    params.timeMode.store(s.timeMode, std::memory_order_relaxed);
+    params.noteValue.store(s.noteValue, std::memory_order_relaxed);
+    params.feedback.store(s.feedback, std::memory_order_relaxed);
+    params.limiterCharacter.store(s.limiterCharacter, std::memory_order_relaxed);
+    params.era.store(s.era, std::memory_order_relaxed);
+    params.age.store(s.age, std::memory_order_relaxed);
+    params.modulationDepth.store(s.modulationDepth, std::memory_order_relaxed);
+    params.modulationRate.store(s.modulationRate, std::memory_order_relaxed);
+    params.modulationWaveform.store(s.modulationWaveform, std::memory_order_relaxed);
+    params.mix.store(s.mix, std::memory_order_relaxed);
+    params.wavefoldAmount.store(s.wavefoldAmount, std::memory_order_relaxed);
+    params.width.store(s.width, std::memory_order_relaxed);
+    params.wavefoldType.store(s.wavefoldType, std::memory_order_relaxed);
+    params.wavefoldSymmetry.store(s.wavefoldSymmetry, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 
@@ -360,86 +423,84 @@ inline Steinberg::tresult formatDigitalParam(
 // State Persistence
 // ==============================================================================
 
-inline void saveDigitalParams(const DigitalParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.delayTime.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.timeMode.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noteValue.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedback.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.limiterCharacter.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.era.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.age.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.modulationDepth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.modulationRate.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.modulationWaveform.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.mix.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.width.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.wavefoldAmount.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.wavefoldType.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.wavefoldSymmetry.load(std::memory_order_relaxed));
+inline void writeDigitalState(const DigitalState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.delayTime);
+    streamer.writeInt32(state.timeMode);
+    streamer.writeInt32(state.noteValue);
+    streamer.writeFloat(state.feedback);
+    streamer.writeInt32(state.limiterCharacter);
+    streamer.writeInt32(state.era);
+    streamer.writeFloat(state.age);
+    streamer.writeFloat(state.modulationDepth);
+    streamer.writeFloat(state.modulationRate);
+    streamer.writeInt32(state.modulationWaveform);
+    streamer.writeFloat(state.mix);
+    streamer.writeFloat(state.width);
+    streamer.writeFloat(state.wavefoldAmount);
+    streamer.writeInt32(state.wavefoldType);
+    streamer.writeFloat(state.wavefoldSymmetry);
 }
 
-inline void loadDigitalParams(DigitalParams& params, Steinberg::IBStreamer& streamer) {
+inline void readDigitalState(DigitalState& state, Steinberg::IBStreamer& streamer) {
     float floatVal = 0.0f;
     Steinberg::int32 intVal = 0;
 
     streamer.readFloat(floatVal);
-    params.delayTime.store(floatVal, std::memory_order_relaxed);
+    state.delayTime = floatVal;
 
     streamer.readInt32(intVal);
-    params.timeMode.store(intVal, std::memory_order_relaxed);
+    state.timeMode = intVal;
 
     streamer.readInt32(intVal);
-    params.noteValue.store(intVal, std::memory_order_relaxed);
+    state.noteValue = intVal;
 
     streamer.readFloat(floatVal);
-    params.feedback.store(floatVal, std::memory_order_relaxed);
+    state.feedback = floatVal;
 
     streamer.readInt32(intVal);
-    params.limiterCharacter.store(intVal, std::memory_order_relaxed);
+    state.limiterCharacter = intVal;
 
     streamer.readInt32(intVal);
-    params.era.store(intVal, std::memory_order_relaxed);
+    state.era = intVal;
 
     streamer.readFloat(floatVal);
-    params.age.store(floatVal, std::memory_order_relaxed);
+    state.age = floatVal;
 
     streamer.readFloat(floatVal);
-    params.modulationDepth.store(floatVal, std::memory_order_relaxed);
+    state.modulationDepth = floatVal;
 
     streamer.readFloat(floatVal);
-    params.modulationRate.store(floatVal, std::memory_order_relaxed);
+    state.modulationRate = floatVal;
 
     streamer.readInt32(intVal);
-    params.modulationWaveform.store(intVal, std::memory_order_relaxed);
+    state.modulationWaveform = intVal;
 
     streamer.readFloat(floatVal);
-    params.mix.store(floatVal, std::memory_order_relaxed);
+    state.mix = floatVal;
 
     streamer.readFloat(floatVal);
-    params.width.store(floatVal, std::memory_order_relaxed);
+    state.width = floatVal;
 
     streamer.readFloat(floatVal);
-    params.wavefoldAmount.store(floatVal, std::memory_order_relaxed);
+    state.wavefoldAmount = floatVal;
 
     streamer.readInt32(intVal);
-    params.wavefoldType.store(intVal, std::memory_order_relaxed);
+    state.wavefoldType = intVal;
 
     streamer.readFloat(floatVal);
-    params.wavefoldSymmetry.store(floatVal, std::memory_order_relaxed);
+    state.wavefoldSymmetry = floatVal;
 }
 
 // ==============================================================================
-// Controller State Sync (from IBStreamer)
+// Controller State Sync (from the saved fields)
 // ==============================================================================
-// Template function that reads stream values and calls a callback with
-// (paramId, normalizedValue). This allows both syncDigitalParamsToController
-// and loadComponentStateWithNotify to use the same parsing logic.
+// Template function that maps the saved fields to normalized values through a callback with
+// (paramId, normalizedValue). componentStateToController uses it (from setComponentState,
+// which a preset-browser load also runs).
 // ==============================================================================
 
 template<typename SetParamFunc>
-inline void loadDigitalParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void digitalStateToController(const DigitalState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -447,89 +508,66 @@ inline void loadDigitalParamsToController(
     float floatVal = 0.0f;
 
     // Delay Time: 1-10000ms -> normalized = (val-1)/9999
-    if (streamer.readFloat(floatVal)) {
-        setParam(kDigitalDelayTimeId, static_cast<double>((floatVal - 1.0f) / 9999.0f));
-    }
+    floatVal = state.delayTime;
+    setParam(kDigitalDelayTimeId, static_cast<double>((floatVal - 1.0f) / 9999.0f));
 
     // Time Mode
-    if (streamer.readInt32(intVal)) {
-        setParam(kDigitalTimeModeId, intVal != 0 ? 1.0 : 0.0);
-    }
+    intVal = state.timeMode;
+    setParam(kDigitalTimeModeId, intVal != 0 ? 1.0 : 0.0);
 
     // Note Value: 0-19 -> normalized = val/19
-    if (streamer.readInt32(intVal)) {
-        setParam(kDigitalNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
-    }
+    intVal = state.noteValue;
+    setParam(kDigitalNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
 
     // Feedback: 0-1.2 -> normalized = val/1.2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kDigitalFeedbackId, static_cast<double>(floatVal / 1.2f));
-    }
+    floatVal = state.feedback;
+    setParam(kDigitalFeedbackId, static_cast<double>(floatVal / 1.2f));
 
     // Limiter Character: 0-2 -> normalized = val/2
-    if (streamer.readInt32(intVal)) {
-        setParam(kDigitalLimiterCharacterId, static_cast<double>(intVal) / 2.0);
-    }
+    intVal = state.limiterCharacter;
+    setParam(kDigitalLimiterCharacterId, static_cast<double>(intVal) / 2.0);
 
     // Era: 0-2 -> normalized = val/2
-    if (streamer.readInt32(intVal)) {
-        setParam(kDigitalEraId, static_cast<double>(intVal) / 2.0);
-    }
+    intVal = state.era;
+    setParam(kDigitalEraId, static_cast<double>(intVal) / 2.0);
 
     // Age: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kDigitalAgeId, static_cast<double>(floatVal));
-    }
+    floatVal = state.age;
+    setParam(kDigitalAgeId, static_cast<double>(floatVal));
 
     // Mod Depth: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kDigitalModDepthId, static_cast<double>(floatVal));
-    }
+    floatVal = state.modulationDepth;
+    setParam(kDigitalModDepthId, static_cast<double>(floatVal));
 
     // Mod Rate: 0.1-10Hz -> normalized = (val-0.1)/9.9
-    if (streamer.readFloat(floatVal)) {
-        setParam(kDigitalModRateId, static_cast<double>((floatVal - 0.1f) / 9.9f));
-    }
+    floatVal = state.modulationRate;
+    setParam(kDigitalModRateId, static_cast<double>((floatVal - 0.1f) / 9.9f));
 
     // Mod Waveform: 0-5 -> normalized = val/5
-    if (streamer.readInt32(intVal)) {
-        setParam(kDigitalModWaveformId, static_cast<double>(intVal) / 5.0);
-    }
+    intVal = state.modulationWaveform;
+    setParam(kDigitalModWaveformId, static_cast<double>(intVal) / 5.0);
 
     // Mix: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kDigitalMixId, static_cast<double>(floatVal));
-    }
+    floatVal = state.mix;
+    setParam(kDigitalMixId, static_cast<double>(floatVal));
 
     // Width: 0-200% -> normalized = val/200
-    if (streamer.readFloat(floatVal)) {
-        setParam(kDigitalWidthId, static_cast<double>(floatVal / 200.0f));
-    }
+    floatVal = state.width;
+    setParam(kDigitalWidthId, static_cast<double>(floatVal / 200.0f));
 
     // Wavefold Amount: 0-100% -> normalized = val/100
-    if (streamer.readFloat(floatVal)) {
-        setParam(kDigitalWavefoldAmountId, static_cast<double>(floatVal / 100.0f));
-    }
+    floatVal = state.wavefoldAmount;
+    setParam(kDigitalWavefoldAmountId, static_cast<double>(floatVal / 100.0f));
 
     // Wavefold Type: 0-3 -> normalized = val/3
-    if (streamer.readInt32(intVal)) {
-        setParam(kDigitalWavefoldTypeId, static_cast<double>(intVal) / 3.0);
-    }
+    intVal = state.wavefoldType;
+    setParam(kDigitalWavefoldTypeId, static_cast<double>(intVal) / 3.0);
 
     // Wavefold Symmetry: -1 to +1 -> normalized = (val+1)/2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kDigitalWavefoldSymmetryId, static_cast<double>((floatVal + 1.0f) / 2.0f));
-    }
+    floatVal = state.wavefoldSymmetry;
+    setParam(kDigitalWavefoldSymmetryId, static_cast<double>((floatVal + 1.0f) / 2.0f));
 }
 
 // Convenience wrapper for setComponentState path
-inline void syncDigitalParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadDigitalParamsToController(streamer, [&](Steinberg::Vst::ParamID id, double val) {
-        controller.setParamNormalized(id, val);
-    });
-}
 
 } // namespace Iterum

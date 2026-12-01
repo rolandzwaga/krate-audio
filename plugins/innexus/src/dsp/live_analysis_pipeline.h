@@ -107,9 +107,11 @@ public:
     /// Clear all pipeline state. Call when switching sources or on reset.
     void reset();
 
-    /// Reconfigure for a different latency mode.
+    /// Reconfigure for a different latency mode. Real-time safe: prepare() built
+    /// both YIN detectors and the long STFT, so this only selects between them
+    /// and resets the one it switches to (the state prepare() leaves).
     /// @param mode New latency mode
-    void setLatencyMode(LatencyMode mode);
+    void setLatencyMode(LatencyMode mode) noexcept;
 
     /// Enable or disable spectral coring residual computation.
     /// When disabled, coringEstimator_.estimateResidual() is skipped.
@@ -187,7 +189,13 @@ private:
     // Pipeline components
     // =========================================================================
     PreProcessingPipeline preProcessing_;
-    Krate::DSP::YinPitchDetector yin_{kShortWindowConfig.fftSize}; // default 1024 window
+    // Both YIN windows are prepared up front, so a Latency Mode change on the
+    // audio thread allocates nothing; activeYin() picks the mode's detector.
+    Krate::DSP::YinPitchDetector yinShort_{kShortWindowConfig.fftSize};      // Low Latency: 1024 window
+    Krate::DSP::YinPitchDetector yinLong_{kHighPrecisionYinWindowSize};      // High Precision: 4096 window
+    [[nodiscard]] Krate::DSP::YinPitchDetector& activeYin() noexcept {
+        return longStftActive_ ? yinLong_ : yinShort_;
+    }
     Krate::DSP::STFT shortStft_;
     Krate::DSP::STFT longStft_;
     Krate::DSP::SpectralBuffer shortSpectrum_;
@@ -204,6 +212,7 @@ private:
     // =========================================================================
     // YIN circular buffer
     // =========================================================================
+    // Sized for the larger (High Precision) window; yinWindowSize_ is the part in use.
     std::vector<float> yinBuffer_;
     std::vector<float> yinContiguousBuffer_; // Pre-allocated buffer for unwrapping circular YIN data (FR-008)
     size_t yinWriteIndex_ = 0;

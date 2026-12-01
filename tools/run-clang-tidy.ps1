@@ -28,6 +28,7 @@
       'disrumpo'  - Disrumpo plugin source
       'ruinae'    - Ruinae plugin source
       'innexus'   - Innexus plugin source
+      'generators' - the factory-preset generators (the .cpp files directly in tools/); part of 'all'
       'membrum-fit' - tools/membrum-fit offline fitter (src + tests); not part of 'all'
       'all'       - Everything
     Default: all
@@ -80,7 +81,7 @@
 param(
     [string]$BuildDir = "build/windows-x64-release",
     [switch]$Fix,
-    [ValidateSet("all", "dsp", "dsp-lib", "dsp-tests", "shared", "iterum", "disrumpo", "ruinae", "innexus", "gradus", "membrum", "seraphis", "vorago", "profundum", "membrum-fit")]
+    [ValidateSet("all", "dsp", "dsp-lib", "dsp-tests", "shared", "iterum", "disrumpo", "ruinae", "innexus", "gradus", "membrum", "seraphis", "vorago", "profundum", "generators", "membrum-fit")]
     [string]$Target = "all",
     [switch]$Quiet,
     [int]$Jobs = 0,
@@ -278,10 +279,20 @@ switch ($Target) {
         $IncludeDirs += "plugins/membrum/src"
         $IncludeDirs += "extern/dr_libs"
     }
+    "generators" {
+        # The factory-preset generators (tools/*_preset_generator.cpp, tools/preset_generator.cpp): the files directly
+        # in tools/, matching run-clang-tidy.sh's `generators)` case. Part of 'all'.
+        $RootSourceDirs += "tools"
+        $IncludeDirs += "dsp/include"
+        $IncludeDirs += "plugins/shared/src"
+        $IncludeDirs += "tools"
+        $IncludeDirs += "extern/vst3sdk"
+    }
     "all" {
         $SourceDirs += "dsp/include"
         $SourceDirs += "dsp/tests"
         $RootSourceDirs += "dsp"
+        $RootSourceDirs += "tools"            # the preset generators, as the `generators` target
         $SourceDirs += "plugins/shared/src"   # run-clang-tidy.sh's `all` covers it too
         $SourceDirs += "plugins/iterum/src"
         $SourceDirs += "plugins/disrumpo/src"
@@ -444,10 +455,11 @@ function Process-TidyOutput {
         return @{ Warnings = 0; Errors = 0; Lines = @() }
     }
 
-    # Filter to only our code paths (plugins/, dsp/ and tools/membrum-fit/; without the last, the membrum-fit target
-    # reported 0 warnings while clang-tidy printed them)
+    # Filter to only our code paths (plugins/, dsp/, tools/membrum-fit/ and the files directly in tools/; without the
+    # last two, the membrum-fit and generators targets reported 0 warnings while clang-tidy printed them)
     $OurLines = $Output -split "`n" | Where-Object {
-        ($_ -match "plugins[/\\]" -or $_ -match "dsp[/\\]" -or $_ -match "tools[/\\]membrum-fit[/\\]") -and
+        ($_ -match "plugins[/\\]" -or $_ -match "dsp[/\\]" -or $_ -match "tools[/\\]membrum-fit[/\\]" -or
+         $_ -match "tools[/\\][^/\\]+\.(cpp|h|hpp):") -and
         $_ -notmatch "Processing file" -and
         $_ -notmatch "Error while processing"
     }

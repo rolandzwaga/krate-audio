@@ -1,19 +1,28 @@
 // ==============================================================================
 // Factory Preset Generator for Gradus
 // ==============================================================================
-// Generates .vstpreset files matching the Processor::getState() binary format.
-// Run this tool once during development to create factory presets.
+// Each preset's Comp chunk is what the shipped Gradus::Processor::getState()
+// returns (state-path audit T4, route C): the definition (tools/gradus_preset_format.h,
+// in ArpeggiatorParams' stored units) is copied into a Gradus::ArpeggiatorParams,
+// encoded by the processor's own writer (Gradus::writeComponentState), loaded
+// with Processor::setState, run for one block, and saved with getState. No
+// second serializer exists here; the generator clamps nothing.
 //
 // Arp pattern data is ported directly from the Ruinae preset generator,
 // with all synth-specific code (oscillators, filters, effects, mod matrix,
 // voice routes, LFOs) removed.
 //
 // Reference: tools/ruinae_preset_generator.cpp (source of arp patterns)
-// Reference: tools/gradus_preset_format.h (Gradus binary format)
 // ==============================================================================
 
 #include "gradus_preset_format.h"
 
+#include "parameters/component_state.h"  // ${CMAKE_SOURCE_DIR}/plugins/gradus/src
+#include "processor/processor.h"
+
+#include "public.sdk/source/common/memorystream.h"
+
+#include <exception>
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -22,8 +31,19 @@
 #include <cstring>
 #include <cmath>
 #include <algorithm>
+#include <iterator>
+#include <memory>
+#include <mutex>
+#include <utility>
+#include <vector>
 
 using namespace GradusFormat;
+
+// Satisfies moduleinit.cpp's `extern void* moduleHandle;` - the Gradus stub
+// (plugins/gradus/tests/vstgui_test_stubs.cpp) defines only GetPluginFactory.
+// MUST be a mutable global with external linkage (see the Vorago tool).
+// NOLINTNEXTLINE(misc-use-internal-linkage,cppcoreguidelines-avoid-non-const-global-variables)
+void* moduleHandle = nullptr;
 
 // ==============================================================================
 // Constants (preset-generator-specific)
@@ -36,19 +56,19 @@ const char kClassIdAscii[33] = "7A1B2C3D4E5F6A7B8C9D0E1F2A3B4C5D";
 // VST3 Preset File Writer
 // ==============================================================================
 
-void writeLE32(std::ofstream& f, uint32_t val) {
+static void writeLE32(std::ofstream& f, uint32_t val) {
     f.write(reinterpret_cast<const char*>(&val), 4);
 }
 
-void writeLE64(std::ofstream& f, int64_t val) {
+static void writeLE64(std::ofstream& f, int64_t val) {
     f.write(reinterpret_cast<const char*>(&val), 8);
 }
 
-bool writeVstPreset(const std::filesystem::path& path,
+static bool writeVstPreset(const std::filesystem::path& path,
                     const std::vector<uint8_t>& componentState) {
     std::ofstream f(path, std::ios::binary);
     if (!f) {
-        std::cerr << "Failed to create: " << path << std::endl;
+        std::cerr << "Failed to create: " << path << '\n';
         return false;
     }
 
@@ -91,52 +111,52 @@ struct PresetDef {
 // Arp Helper Functions
 // ==============================================================================
 
-void setArpEnabled(GradusPresetState& s, bool enabled) {
+static void setArpEnabled(GradusPresetState& s, bool enabled) {
     s.arp.operatingMode = enabled ? 1 : 0;
 }
 
-void setArpMode(GradusPresetState& s, int32_t mode) {
+static void setArpMode(GradusPresetState& s, int32_t mode) {
     s.arp.mode = mode;
 }
 
-void setArpRate(GradusPresetState& s, int32_t noteValueIndex) {
+static void setArpRate(GradusPresetState& s, int32_t noteValueIndex) {
     s.arp.noteValue = noteValueIndex;
 }
 
-void setArpGateLength(GradusPresetState& s, float gateLength) {
+static void setArpGateLength(GradusPresetState& s, float gateLength) {
     s.arp.gateLength = gateLength;
 }
 
-void setArpSwing(GradusPresetState& s, float swing) {
+static void setArpSwing(GradusPresetState& s, float swing) {
     s.arp.swing = swing;
 }
 
-void setTempoSync(GradusPresetState& s, bool tempoSync) {
+static void setTempoSync(GradusPresetState& s, bool tempoSync) {
     s.arp.tempoSync = tempoSync ? 1 : 0;
 }
 
-void setVelocityLane(GradusPresetState& s, int32_t length,
+static void setVelocityLane(GradusPresetState& s, int32_t length,
                      const float* steps) {
     s.arp.velocityLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.velocityLaneSteps[i] = steps[i];
 }
 
-void setGateLane(GradusPresetState& s, int32_t length,
+static void setGateLane(GradusPresetState& s, int32_t length,
                  const float* steps) {
     s.arp.gateLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.gateLaneSteps[i] = steps[i];
 }
 
-void setPitchLane(GradusPresetState& s, int32_t length,
+static void setPitchLane(GradusPresetState& s, int32_t length,
                   const int32_t* steps) {
     s.arp.pitchLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.pitchLaneSteps[i] = steps[i];
 }
 
-void setModifierLane(GradusPresetState& s, int32_t length,
+static void setModifierLane(GradusPresetState& s, int32_t length,
                      const int32_t* steps, int32_t accentVelocity,
                      float slideTime) {
     s.arp.modifierLaneLength = std::clamp(length, 1, 32);
@@ -146,14 +166,14 @@ void setModifierLane(GradusPresetState& s, int32_t length,
     s.arp.slideTime = slideTime;
 }
 
-void setRatchetLane(GradusPresetState& s, int32_t length,
+static void setRatchetLane(GradusPresetState& s, int32_t length,
                     const int32_t* steps) {
     s.arp.ratchetLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.ratchetLaneSteps[i] = steps[i];
 }
 
-void setConditionLane(GradusPresetState& s, int32_t length,
+static void setConditionLane(GradusPresetState& s, int32_t length,
                       const int32_t* steps, int32_t fillToggle) {
     s.arp.conditionLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
@@ -174,25 +194,25 @@ static constexpr int32_t kInv1st  = 1;
 static constexpr int32_t kInv2nd  = 2;
 static constexpr int32_t kInv3rd  = 3;
 
-void setChordLane(GradusPresetState& s, int32_t length,
+static void setChordLane(GradusPresetState& s, int32_t length,
                   const int32_t* steps) {
     s.arp.chordLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.chordLaneSteps[i] = steps[i];
 }
 
-void setInversionLane(GradusPresetState& s, int32_t length,
+static void setInversionLane(GradusPresetState& s, int32_t length,
                       const int32_t* steps) {
     s.arp.inversionLaneLength = std::clamp(length, 1, 32);
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.inversionLaneSteps[i] = steps[i];
 }
 
-void setVoicingMode(GradusPresetState& s, int32_t mode) {
+static void setVoicingMode(GradusPresetState& s, int32_t mode) {
     s.arp.voicingMode = mode;
 }
 
-void setEuclidean(GradusPresetState& s, bool enabled, int32_t hits,
+static void setEuclidean(GradusPresetState& s, bool enabled, int32_t hits,
                   int32_t steps, int32_t rotation) {
     s.arp.euclideanEnabled = enabled ? 1 : 0;
     s.arp.euclideanHits = hits;
@@ -205,7 +225,7 @@ void setEuclidean(GradusPresetState& s, bool enabled, int32_t hits,
 // ==============================================================================
 
 // Per-lane speed multipliers (0.25x-4x, 10 discrete values)
-void setLaneSpeeds(GradusPresetState& s,
+static void setLaneSpeeds(GradusPresetState& s,
                    float vel, float gate, float pitch, float mod,
                    float ratchet, float cond, float chord, float inv) {
     s.arp.velocityLaneSpeed  = vel;
@@ -219,7 +239,7 @@ void setLaneSpeeds(GradusPresetState& s,
 }
 
 // Per-lane swing (0-75%)
-void setLaneSwings(GradusPresetState& s,
+static void setLaneSwings(GradusPresetState& s,
                    float vel, float gate, float pitch, float mod,
                    float ratchet, float cond, float chord, float inv) {
     s.arp.velocityLaneSwing  = vel;
@@ -233,7 +253,7 @@ void setLaneSwings(GradusPresetState& s,
 }
 
 // Per-lane length jitter (0-4 steps)
-void setLaneJitters(GradusPresetState& s,
+static void setLaneJitters(GradusPresetState& s,
                     int vel, int gate, int pitch, int mod,
                     int ratchet, int cond, int chord, int inv) {
     s.arp.velocityLaneJitter  = vel;
@@ -246,45 +266,45 @@ void setLaneJitters(GradusPresetState& s,
     s.arp.inversionLaneJitter = inv;
 }
 
-void setRatchetDecay(GradusPresetState& s, float percent) {
+static void setRatchetDecay(GradusPresetState& s, float percent) {
     s.arp.ratchetDecay = percent;
 }
 
-void setStrum(GradusPresetState& s, float timeMs, int direction) {
+static void setStrum(GradusPresetState& s, float timeMs, int direction) {
     s.arp.strumTime = timeMs;
     s.arp.strumDirection = direction;
 }
 
-void setRatchetShuffle(GradusPresetState& s, float percent) {
+static void setRatchetShuffle(GradusPresetState& s, float percent) {
     // 50=Even, 66.67=Triplet, 75=Dotted
     s.arp.ratchetSwing = percent;
 }
 
-void setVelocityCurve(GradusPresetState& s, int type, float amount) {
+static void setVelocityCurve(GradusPresetState& s, int type, float amount) {
     s.arp.velocityCurveType = type;
     s.arp.velocityCurveAmount = amount;
 }
 
-void setTranspose(GradusPresetState& s, int steps) {
+static void setTranspose(GradusPresetState& s, int steps) {
     s.arp.transpose = steps;
 }
 
-void setNoteRange(GradusPresetState& s, int low, int high, int mode) {
+static void setNoteRange(GradusPresetState& s, int low, int high, int mode) {
     s.arp.rangeLow = low;
     s.arp.rangeHigh = high;
     s.arp.rangeMode = mode;
 }
 
-void setPinNote(GradusPresetState& s, int midiNote) {
+static void setPinNote(GradusPresetState& s, int midiNote) {
     s.arp.pinNote = midiNote;
 }
 
-void setPinFlags(GradusPresetState& s, int length, const int* flags) {
+static void setPinFlags(GradusPresetState& s, int length, const int* flags) {
     for (int i = 0; i < length && i < 32; ++i)
         s.arp.pinFlags[i] = flags[i];
 }
 
-void setScale(GradusPresetState& s, int scaleType, int rootNote) {
+static void setScale(GradusPresetState& s, int scaleType, int rootNote) {
     s.arp.scaleType = scaleType;
     s.arp.rootNote = rootNote;
 }
@@ -382,7 +402,7 @@ static constexpr int32_t kCurveExpo     = 6;
 /// Enable a speed curve on a lane using a preset shape.
 /// Preset curves use simple 2-point (endpoint) geometry — the preset
 /// index tells the plugin to apply the built-in shape.
-void setSpeedCurve(GradusPresetState& s, int lane, bool enabled,
+static void setSpeedCurve(GradusPresetState& s, int lane, bool enabled,
                    int presetIdx, float depth) {
     if (lane < 0 || lane >= 8) return;
     auto& curve = s.arp.speedCurves[lane];
@@ -407,7 +427,7 @@ void setSpeedCurve(GradusPresetState& s, int lane, bool enabled,
 // ==============================================================================
 
 /// Set MIDI Delay lane length and speed.
-void setMidiDelayLane(GradusPresetState& s, int length, float speed = 1.0f,
+static void setMidiDelayLane(GradusPresetState& s, int length, float speed = 1.0f,
                       float swing = 0.0f, int jitter = 0) {
     s.arp.midiDelayLaneLength = std::clamp(length, 1, 32);
     s.arp.midiDelayLaneSpeed = speed;
@@ -418,7 +438,7 @@ void setMidiDelayLane(GradusPresetState& s, int length, float speed = 1.0f,
 /// Configure a single MIDI delay step.
 /// timeNorm: 0-1 (maps to 10-2000ms free or note index 0-29 synced)
 /// feedback: 0-16, velDecay: 0-1, pitchShift: -24 to +24, gateScale: 0-1 normalized
-void setMidiDelayStep(GradusPresetState& s, int step, bool active,
+static void setMidiDelayStep(GradusPresetState& s, int step, bool active,
                       bool synced, float timeNorm, int feedback,
                       float velDecay, int pitchShift, float gateScaleNorm) {
     if (step < 0 || step >= 32) return;
@@ -432,7 +452,7 @@ void setMidiDelayStep(GradusPresetState& s, int step, bool active,
 }
 
 /// Helper: note value index to normalized time value for synced delays
-float noteToDelayNorm(int noteIdx) {
+static float noteToDelayNorm(int noteIdx) {
     return static_cast<float>(std::clamp(noteIdx, 0, 29)) / 29.0f;
 }
 
@@ -440,7 +460,7 @@ float noteToDelayNorm(int noteIdx) {
 // Factory Preset Definitions
 // ==============================================================================
 
-std::vector<PresetDef> createAllPresets() {
+static std::vector<PresetDef> createAllPresets() {
     std::vector<PresetDef> presets;
 
     // Additional mode constants not in the header constants above
@@ -2963,10 +2983,225 @@ std::vector<PresetDef> createAllPresets() {
 }
 
 // ==============================================================================
+// Definition -> Processor -> getState
+// ==============================================================================
+
+/// Copies a definition into the processor's params struct: same names, same units, no conversion, no clamping.
+static void copyDefinition(const ArpState& d, Gradus::ArpeggiatorParams& p) {
+    constexpr auto kRelaxed = std::memory_order_relaxed;
+    const auto copy = [](auto& to, const auto& from) {
+        for (size_t i = 0; i < std::size(from); ++i) to[i].store(from[i], std::memory_order_relaxed);
+    };
+
+    p.operatingMode.store(d.operatingMode, kRelaxed);
+    p.mode.store(d.mode, kRelaxed);
+    p.octaveRange.store(d.octaveRange, kRelaxed);
+    p.octaveMode.store(d.octaveMode, kRelaxed);
+    p.tempoSync.store(d.tempoSync != 0, kRelaxed);
+    p.noteValue.store(d.noteValue, kRelaxed);
+    p.freeRate.store(d.freeRate, kRelaxed);
+    p.gateLength.store(d.gateLength, kRelaxed);
+    p.swing.store(d.swing, kRelaxed);
+    p.latchMode.store(d.latchMode, kRelaxed);
+    p.retrigger.store(d.retrigger, kRelaxed);
+
+    p.velocityLaneLength.store(d.velocityLaneLength, kRelaxed);
+    copy(p.velocityLaneSteps, d.velocityLaneSteps);
+    p.gateLaneLength.store(d.gateLaneLength, kRelaxed);
+    copy(p.gateLaneSteps, d.gateLaneSteps);
+    p.pitchLaneLength.store(d.pitchLaneLength, kRelaxed);
+    copy(p.pitchLaneSteps, d.pitchLaneSteps);
+    p.modifierLaneLength.store(d.modifierLaneLength, kRelaxed);
+    copy(p.modifierLaneSteps, d.modifierLaneSteps);
+    p.accentVelocity.store(d.accentVelocity, kRelaxed);
+    p.slideTime.store(d.slideTime, kRelaxed);
+    p.ratchetLaneLength.store(d.ratchetLaneLength, kRelaxed);
+    copy(p.ratchetLaneSteps, d.ratchetLaneSteps);
+
+    p.euclideanEnabled.store(d.euclideanEnabled != 0, kRelaxed);
+    p.euclideanHits.store(d.euclideanHits, kRelaxed);
+    p.euclideanSteps.store(d.euclideanSteps, kRelaxed);
+    p.euclideanRotation.store(d.euclideanRotation, kRelaxed);
+
+    p.conditionLaneLength.store(d.conditionLaneLength, kRelaxed);
+    copy(p.conditionLaneSteps, d.conditionLaneSteps);
+    p.fillToggle.store(d.fillToggle != 0, kRelaxed);
+    p.spice.store(d.spice, kRelaxed);
+    p.humanize.store(d.humanize, kRelaxed);
+    p.ratchetSwing.store(d.ratchetSwing, kRelaxed);
+    p.scaleType.store(d.scaleType, kRelaxed);
+    p.rootNote.store(d.rootNote, kRelaxed);
+    p.scaleQuantizeInput.store(d.scaleQuantizeInput != 0, kRelaxed);
+    p.midiOut.store(d.midiOut != 0, kRelaxed);
+
+    p.chordLaneLength.store(d.chordLaneLength, kRelaxed);
+    copy(p.chordLaneSteps, d.chordLaneSteps);
+    p.inversionLaneLength.store(d.inversionLaneLength, kRelaxed);
+    copy(p.inversionLaneSteps, d.inversionLaneSteps);
+    p.voicingMode.store(d.voicingMode, kRelaxed);
+
+    p.velocityLaneSpeed.store(d.velocityLaneSpeed, kRelaxed);
+    p.gateLaneSpeed.store(d.gateLaneSpeed, kRelaxed);
+    p.pitchLaneSpeed.store(d.pitchLaneSpeed, kRelaxed);
+    p.modifierLaneSpeed.store(d.modifierLaneSpeed, kRelaxed);
+    p.ratchetLaneSpeed.store(d.ratchetLaneSpeed, kRelaxed);
+    p.conditionLaneSpeed.store(d.conditionLaneSpeed, kRelaxed);
+    p.chordLaneSpeed.store(d.chordLaneSpeed, kRelaxed);
+    p.inversionLaneSpeed.store(d.inversionLaneSpeed, kRelaxed);
+
+    p.ratchetDecay.store(d.ratchetDecay, kRelaxed);
+    p.strumTime.store(d.strumTime, kRelaxed);
+    p.strumDirection.store(d.strumDirection, kRelaxed);
+    p.velocityLaneSwing.store(d.velocityLaneSwing, kRelaxed);
+    p.gateLaneSwing.store(d.gateLaneSwing, kRelaxed);
+    p.pitchLaneSwing.store(d.pitchLaneSwing, kRelaxed);
+    p.modifierLaneSwing.store(d.modifierLaneSwing, kRelaxed);
+    p.ratchetLaneSwing.store(d.ratchetLaneSwing, kRelaxed);
+    p.conditionLaneSwing.store(d.conditionLaneSwing, kRelaxed);
+    p.chordLaneSwing.store(d.chordLaneSwing, kRelaxed);
+    p.inversionLaneSwing.store(d.inversionLaneSwing, kRelaxed);
+
+    p.velocityCurveType.store(d.velocityCurveType, kRelaxed);
+    p.velocityCurveAmount.store(d.velocityCurveAmount, kRelaxed);
+    p.transpose.store(d.transpose, kRelaxed);
+    p.velocityLaneJitter.store(d.velocityLaneJitter, kRelaxed);
+    p.gateLaneJitter.store(d.gateLaneJitter, kRelaxed);
+    p.pitchLaneJitter.store(d.pitchLaneJitter, kRelaxed);
+    p.modifierLaneJitter.store(d.modifierLaneJitter, kRelaxed);
+    p.ratchetLaneJitter.store(d.ratchetLaneJitter, kRelaxed);
+    p.conditionLaneJitter.store(d.conditionLaneJitter, kRelaxed);
+    p.chordLaneJitter.store(d.chordLaneJitter, kRelaxed);
+    p.inversionLaneJitter.store(d.inversionLaneJitter, kRelaxed);
+
+    p.rangeLow.store(d.rangeLow, kRelaxed);
+    p.rangeHigh.store(d.rangeHigh, kRelaxed);
+    p.rangeMode.store(d.rangeMode, kRelaxed);
+    p.pinNote.store(d.pinNote, kRelaxed);
+    copy(p.pinFlags, d.pinFlags);
+    p.markovPreset.store(d.markovPreset, kRelaxed);
+    copy(p.markovMatrix, d.markovMatrix);
+
+    p.velocityLaneSpeedCurveDepth.store(d.velocityLaneSpeedCurveDepth, kRelaxed);
+    p.gateLaneSpeedCurveDepth.store(d.gateLaneSpeedCurveDepth, kRelaxed);
+    p.pitchLaneSpeedCurveDepth.store(d.pitchLaneSpeedCurveDepth, kRelaxed);
+    p.modifierLaneSpeedCurveDepth.store(d.modifierLaneSpeedCurveDepth, kRelaxed);
+    p.ratchetLaneSpeedCurveDepth.store(d.ratchetLaneSpeedCurveDepth, kRelaxed);
+    p.conditionLaneSpeedCurveDepth.store(d.conditionLaneSpeedCurveDepth, kRelaxed);
+    p.chordLaneSpeedCurveDepth.store(d.chordLaneSpeedCurveDepth, kRelaxed);
+    p.inversionLaneSpeedCurveDepth.store(d.inversionLaneSpeedCurveDepth, kRelaxed);
+    {
+        std::scoped_lock lock(p.speedCurveMutex_);
+        for (size_t lane = 0; lane < 8; ++lane) {
+            const auto& from = d.speedCurves[lane];
+            auto& to = p.speedCurves[lane];
+            to.enabled = from.enabled != 0;
+            to.presetIndex = from.presetIndex;
+            to.points.clear();
+            for (const auto& pt : from.points) {
+                Gradus::SpeedCurvePoint point;
+                point.x = pt.x;
+                point.y = pt.y;
+                point.cpLeftX = pt.cpLeftX;
+                point.cpLeftY = pt.cpLeftY;
+                point.cpRightX = pt.cpRightX;
+                point.cpRightY = pt.cpRightY;
+                to.points.push_back(point);
+            }
+        }
+    }
+
+    p.midiDelayLaneLength.store(d.midiDelayLaneLength, kRelaxed);
+    copy(p.midiDelayTimeModeSteps, d.midiDelayTimeModeSteps);
+    copy(p.midiDelayTimeSteps, d.midiDelayTimeSteps);
+    copy(p.midiDelayFeedbackSteps, d.midiDelayFeedbackSteps);
+    copy(p.midiDelayVelDecaySteps, d.midiDelayVelDecaySteps);
+    copy(p.midiDelayPitchShiftSteps, d.midiDelayPitchShiftSteps);
+    copy(p.midiDelayGateScaleSteps, d.midiDelayGateScaleSteps);
+    copy(p.midiDelayActiveSteps, d.midiDelayActiveSteps);
+    p.midiDelayLaneSpeed.store(d.midiDelayLaneSpeed, kRelaxed);
+    p.midiDelayLaneSwing.store(d.midiDelayLaneSwing, kRelaxed);
+    p.midiDelayLaneJitter.store(d.midiDelayLaneJitter, kRelaxed);
+    p.midiDelayLaneSpeedCurveDepth.store(d.midiDelayLaneSpeedCurveDepth, kRelaxed);
+}
+
+/// The preset's component state: the definition encoded by the processor's own writer, loaded into the real
+/// Processor, one block processed, then what getState returns.
+static bool buildComponentState(const ArpState& definition, std::vector<uint8_t>& out, std::string& why) {
+    using namespace Steinberg;
+    out.clear();
+
+    auto params = std::make_unique<Gradus::ArpeggiatorParams>();
+    copyDefinition(definition, *params);
+    MemoryStream encoded;
+    if (Gradus::writeComponentState(*params, &encoded) != kResultOk) {
+        why = "writeComponentState failed";
+        return false;
+    }
+    encoded.seek(0, IBStream::kIBSeekSet, nullptr);
+
+    constexpr int32 kBlock = 256;
+    Gradus::Processor processor;
+    if (processor.initialize(nullptr) != kResultOk) {
+        why = "Processor::initialize failed";
+        return false;
+    }
+    Vst::ProcessSetup setup{};
+    setup.processMode = Vst::kRealtime;
+    setup.symbolicSampleSize = Vst::kSample32;
+    setup.sampleRate = 48000.0;
+    setup.maxSamplesPerBlock = kBlock;
+    bool ok = processor.setupProcessing(setup) == kResultOk &&
+              processor.setActive(static_cast<TBool>(true)) == kResultOk;
+    if (ok && processor.setState(&encoded) != kResultOk) {
+        why = "Processor::setState refused the definition";
+        ok = false;
+    }
+    if (ok) {
+        std::vector<float> left(kBlock, 0.0f);
+        std::vector<float> right(kBlock, 0.0f);
+        float* channels[2] = {left.data(), right.data()};
+        Vst::AudioBusBuffers bus{};
+        bus.numChannels = 2;
+        bus.channelBuffers32 = channels;
+        Vst::ProcessData data{};
+        data.processMode = Vst::kRealtime;
+        data.symbolicSampleSize = Vst::kSample32;
+        data.numSamples = kBlock;
+        data.numOutputs = 1;
+        data.outputs = &bus;
+        if (processor.process(data) != kResultOk) {
+            why = "Processor::process failed";
+            ok = false;
+        }
+    }
+    if (ok) {
+        MemoryStream saved;
+        if (processor.getState(&saved) != kResultOk) {
+            why = "Processor::getState failed";
+            ok = false;
+        } else {
+            const auto* bytes = reinterpret_cast<const uint8_t*>(saved.getData());
+            out.assign(bytes, bytes + saved.getSize());
+            // The processor may normalize a definition on load (a clamp, a forced mode); say so, never hide it.
+            const auto* def = reinterpret_cast<const uint8_t*>(encoded.getData());
+            const std::vector<uint8_t> asDefined(def, def + encoded.getSize());
+            if (asDefined != out) {
+                const auto at = std::mismatch(asDefined.begin(), asDefined.end(), out.begin(), out.end());
+                std::cerr << "NOTE: the processor changed the definition, first at byte "
+                          << (at.first - asDefined.begin()) << '\n';
+            }
+        }
+    }
+    processor.setActive(static_cast<TBool>(false));
+    processor.terminate();
+    return ok;
+}
+
+// ==============================================================================
 // Main
 // ==============================================================================
 
-int main(int argc, char* argv[]) {
+static int run(int argc, char* argv[]) {
     std::filesystem::path outputDir = "plugins/gradus/resources/presets";
 
     if (argc > 1) {
@@ -2979,10 +3214,15 @@ int main(int argc, char* argv[]) {
     int successCount = 0;
 
     std::cout << "Generating " << presets.size()
-              << " Gradus factory presets..." << std::endl;
+              << " Gradus factory presets..." << '\n';
 
     for (const auto& preset : presets) {
-        auto stateData = preset.state.serialize();
+        std::vector<uint8_t> stateData;
+        std::string why;
+        if (!buildComponentState(preset.state.arp, stateData, why)) {
+            std::cerr << "ERROR: " << preset.category << "/" << preset.name << ": " << why << '\n';
+            continue;
+        }
 
         auto categoryDir = outputDir / preset.category;
         std::filesystem::create_directories(categoryDir);
@@ -3005,15 +3245,29 @@ int main(int argc, char* argv[]) {
         if (writeVstPreset(path, stateData)) {
             std::cout << "  Created: " << preset.category << "/"
                       << filename << " (" << stateData.size() << " bytes)"
-                      << std::endl;
+                      << '\n';
             successCount++;
         }
     }
 
     std::cout << "\nGenerated " << successCount << " of " << presets.size()
-              << " presets." << std::endl;
+              << " presets." << '\n';
     std::cout << "Output directory: " << std::filesystem::absolute(outputDir)
-              << std::endl;
+              << '\n';
 
-    return (successCount == static_cast<int>(presets.size())) ? 0 : 1;
+    return std::cmp_equal(successCount, presets.size()) ? 0 : 1;
+}
+
+// Every statement is inside try / catch (...); bugprone-exception-escape still reports the
+// stream writes in the handlers as escaping (as tools/disrumpo_preset_generator.cpp).
+// NOLINTNEXTLINE(bugprone-exception-escape)
+int main(int argc, char* argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "ERROR: " << e.what() << '\n';
+    } catch (...) {
+        std::cerr << "ERROR: unknown exception" << '\n';
+    }
+    return 1;
 }

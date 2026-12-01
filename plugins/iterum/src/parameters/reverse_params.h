@@ -41,6 +41,54 @@ struct ReverseParams {
 };
 
 // ==============================================================================
+// ReverseState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in ReverseParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct ReverseState {
+    float chunkSize{500.0f};
+    int timeMode{1};
+    int noteValue{Parameters::kNoteValueDefaultIndex};
+    float crossfade{0.5f};
+    int playbackMode{0};
+    float feedback{0.4f};
+    bool filterEnabled{false};
+    float filterCutoff{4000.0f};
+    int filterType{0};
+    float dryWet{0.5f};
+};
+
+/// The saved fields of @p params.
+inline ReverseState toReverseState(const ReverseParams& params) {
+    ReverseState s;
+    s.chunkSize = params.chunkSize.load(std::memory_order_relaxed);
+    s.timeMode = params.timeMode.load(std::memory_order_relaxed);
+    s.noteValue = params.noteValue.load(std::memory_order_relaxed);
+    s.crossfade = params.crossfade.load(std::memory_order_relaxed);
+    s.playbackMode = params.playbackMode.load(std::memory_order_relaxed);
+    s.feedback = params.feedback.load(std::memory_order_relaxed);
+    s.filterEnabled = params.filterEnabled.load(std::memory_order_relaxed);
+    s.filterCutoff = params.filterCutoff.load(std::memory_order_relaxed);
+    s.filterType = params.filterType.load(std::memory_order_relaxed);
+    s.dryWet = params.dryWet.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyReverseState(const ReverseState& s, ReverseParams& params) {
+    params.chunkSize.store(s.chunkSize, std::memory_order_relaxed);
+    params.timeMode.store(s.timeMode, std::memory_order_relaxed);
+    params.noteValue.store(s.noteValue, std::memory_order_relaxed);
+    params.crossfade.store(s.crossfade, std::memory_order_relaxed);
+    params.playbackMode.store(s.playbackMode, std::memory_order_relaxed);
+    params.feedback.store(s.feedback, std::memory_order_relaxed);
+    params.filterEnabled.store(s.filterEnabled, std::memory_order_relaxed);
+    params.filterCutoff.store(s.filterCutoff, std::memory_order_relaxed);
+    params.filterType.store(s.filterType, std::memory_order_relaxed);
+    params.dryWet.store(s.dryWet, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 
@@ -270,69 +318,67 @@ inline Steinberg::tresult formatReverseParam(
 // State Persistence
 // ==============================================================================
 
-inline void saveReverseParams(const ReverseParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.chunkSize.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.timeMode.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noteValue.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.crossfade.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.playbackMode.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedback.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.filterEnabled.load(std::memory_order_relaxed) ? 1 : 0);
-    streamer.writeFloat(params.filterCutoff.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.filterType.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.dryWet.load(std::memory_order_relaxed));
+inline void writeReverseState(const ReverseState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.chunkSize);
+    streamer.writeInt32(state.timeMode);
+    streamer.writeInt32(state.noteValue);
+    streamer.writeFloat(state.crossfade);
+    streamer.writeInt32(state.playbackMode);
+    streamer.writeFloat(state.feedback);
+    streamer.writeInt32(state.filterEnabled ? 1 : 0);
+    streamer.writeFloat(state.filterCutoff);
+    streamer.writeInt32(state.filterType);
+    streamer.writeFloat(state.dryWet);
 }
 
-inline void loadReverseParams(ReverseParams& params, Steinberg::IBStreamer& streamer) {
+inline void readReverseState(ReverseState& state, Steinberg::IBStreamer& streamer) {
     float chunkSize = 500.0f;
     streamer.readFloat(chunkSize);
-    params.chunkSize.store(chunkSize, std::memory_order_relaxed);
+    state.chunkSize = chunkSize;
 
     Steinberg::int32 timeMode = 0;
     streamer.readInt32(timeMode);
-    params.timeMode.store(timeMode, std::memory_order_relaxed);
+    state.timeMode = timeMode;
 
     Steinberg::int32 noteValue = 4;
     streamer.readInt32(noteValue);
-    params.noteValue.store(noteValue, std::memory_order_relaxed);
+    state.noteValue = noteValue;
 
     float crossfade = 50.0f;
     streamer.readFloat(crossfade);
-    params.crossfade.store(crossfade, std::memory_order_relaxed);
+    state.crossfade = crossfade;
 
     Steinberg::int32 playbackMode = 0;
     streamer.readInt32(playbackMode);
-    params.playbackMode.store(playbackMode, std::memory_order_relaxed);
+    state.playbackMode = playbackMode;
 
     float feedback = 0.0f;
     streamer.readFloat(feedback);
-    params.feedback.store(feedback, std::memory_order_relaxed);
+    state.feedback = feedback;
 
     Steinberg::int32 filterEnabled = 0;
     streamer.readInt32(filterEnabled);
-    params.filterEnabled.store(filterEnabled != 0, std::memory_order_relaxed);
+    state.filterEnabled = filterEnabled != 0;
 
     float filterCutoff = 4000.0f;
     streamer.readFloat(filterCutoff);
-    params.filterCutoff.store(filterCutoff, std::memory_order_relaxed);
+    state.filterCutoff = filterCutoff;
 
     Steinberg::int32 filterType = 0;
     streamer.readInt32(filterType);
-    params.filterType.store(filterType, std::memory_order_relaxed);
+    state.filterType = filterType;
 
     float dryWet = 0.5f;
     streamer.readFloat(dryWet);
-    params.dryWet.store(dryWet, std::memory_order_relaxed);
+    state.dryWet = dryWet;
 }
 
 // ==============================================================================
-// Controller State Sync (from IBStreamer)
+// Controller State Sync (from the saved fields)
 // ==============================================================================
 
 template<typename SetParamFunc>
-inline void loadReverseParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void reverseStateToController(const ReverseState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -340,72 +386,52 @@ inline void loadReverseParamsToController(
     float floatVal = 0.0f;
 
     // Chunk Size: 10-2000ms -> normalized = (val-10)/1990
-    if (streamer.readFloat(floatVal)) {
-        setParam(kReverseChunkSizeId,
-            static_cast<double>((floatVal - 10.0f) / 1990.0f));
-    }
+    floatVal = state.chunkSize;
+    setParam(kReverseChunkSizeId,
+        static_cast<double>((floatVal - 10.0f) / 1990.0f));
 
     // Time Mode: 0-1 -> normalized = val
-    if (streamer.readInt32(intVal)) {
-        setParam(kReverseTimeModeId, intVal != 0 ? 1.0 : 0.0);
-    }
+    intVal = state.timeMode;
+    setParam(kReverseTimeModeId, intVal != 0 ? 1.0 : 0.0);
 
     // Note Value: 0-19 -> normalized = val/19
-    if (streamer.readInt32(intVal)) {
-        setParam(kReverseNoteValueId,
-            static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
-    }
+    intVal = state.noteValue;
+    setParam(kReverseNoteValueId,
+        static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
 
     // Crossfade: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kReverseCrossfadeId,
-            static_cast<double>(floatVal));
-    }
+    floatVal = state.crossfade;
+    setParam(kReverseCrossfadeId,
+        static_cast<double>(floatVal));
 
     // Playback Mode: 0-2 -> normalized = val/2
-    if (streamer.readInt32(intVal)) {
-        setParam(kReversePlaybackModeId,
-            static_cast<double>(intVal) / 2.0);
-    }
+    intVal = state.playbackMode;
+    setParam(kReversePlaybackModeId,
+        static_cast<double>(intVal) / 2.0);
 
     // Feedback: 0-1.2 -> normalized = val/1.2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kReverseFeedbackId,
-            static_cast<double>(floatVal / 1.2f));
-    }
+    floatVal = state.feedback;
+    setParam(kReverseFeedbackId,
+        static_cast<double>(floatVal / 1.2f));
 
     // Filter Enabled
-    if (streamer.readInt32(intVal)) {
-        setParam(kReverseFilterEnabledId, intVal != 0 ? 1.0 : 0.0);
-    }
+    intVal = state.filterEnabled ? 1 : 0;
+    setParam(kReverseFilterEnabledId, intVal != 0 ? 1.0 : 0.0);
 
     // Filter Cutoff: 20-20000Hz (log scale) -> normalized = log(val/20)/log(1000)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kReverseFilterCutoffId,
-            std::log(floatVal / 20.0f) / std::log(1000.0f));
-    }
+    floatVal = state.filterCutoff;
+    setParam(kReverseFilterCutoffId,
+        std::log(floatVal / 20.0f) / std::log(1000.0f));
 
     // Filter Type: 0-2 -> normalized = val/2
-    if (streamer.readInt32(intVal)) {
-        setParam(kReverseFilterTypeId,
-            static_cast<double>(intVal) / 2.0);
-    }
+    intVal = state.filterType;
+    setParam(kReverseFilterTypeId,
+        static_cast<double>(intVal) / 2.0);
 
     // Dry/Wet: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kReverseMixId,
-            static_cast<double>(floatVal));
-    }
-}
-
-inline void syncReverseParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadReverseParamsToController(streamer,
-        [&controller](Steinberg::Vst::ParamID id, double normalizedValue) {
-            controller.setParamNormalized(id, normalizedValue);
-        });
+    floatVal = state.dryWet;
+    setParam(kReverseMixId,
+        static_cast<double>(floatVal));
 }
 
 } // namespace Iterum

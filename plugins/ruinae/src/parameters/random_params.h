@@ -144,24 +144,13 @@ inline bool loadRandomParams(RandomParams& params,
 }
 
 template<typename SetParamFunc>
-inline void loadRandomParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f;
-    Steinberg::int32 iv = 0;
-
-    // Rate: read Hz, convert back to normalized
-    if (readLoaded(streamer, fv, RandomLoad::kRateHz))
-        setParam(kRandomRateId, sampleHoldRateToNormalized(fv));
-    // Sync: read int32, convert to 0.0/1.0
-    if (streamer.readInt32(iv))
-        setParam(kRandomSyncId, iv != 0 ? 1.0 : 0.0);
-    // Note Value: read int32, convert to normalized
-    if (readLoaded(streamer, iv, RandomLoad::kNoteValue))
-        setParam(kRandomNoteValueId,
-            static_cast<double>(iv) / (Parameters::kNoteValueDropdownCount - 1));
-    // Smoothness: read float, direct [0,1]
-    if (readLoaded(streamer, fv, RandomLoad::kSmoothness))
-        setParam(kRandomSmoothnessId, static_cast<double>(fv));
+inline void applyRandomParamsToController(const RandomParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kRandomRateId, sampleHoldRateToNormalized(params.rateHz.load(relaxed)));
+    setParam(kRandomSyncId, params.sync.load(relaxed) ? 1.0 : 0.0);
+    setParam(kRandomNoteValueId,
+             static_cast<double>(params.noteValue.load(relaxed)) / (Parameters::kNoteValueDropdownCount - 1));
+    setParam(kRandomSmoothnessId, static_cast<double>(params.smoothness.load(relaxed)));
 }
 
 } // namespace Ruinae

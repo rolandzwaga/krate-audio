@@ -196,13 +196,13 @@ std::string formatFreeze(Steinberg::Vst::ParamID id, double value, double stepsN
 Steinberg::IPtr<Steinberg::MemoryStream> makeFreezeTail(const Iterum::FreezeParams& fp, bool withCapture) {
     auto stream = Steinberg::owned(new Steinberg::MemoryStream());
     Steinberg::IBStreamer s(stream, kLittleEndian);
-    Iterum::saveFreezeParams(fp, s);
+    Iterum::writeFreezeState(Iterum::toFreezeState(fp), s);
     Iterum::TapeParams tape;
-    Iterum::saveTapeSyncParams(tape, s);
+    Iterum::writeTapeSyncState(Iterum::toTapeState(tape), s);
     Iterum::MultiTapParams mt;
-    Iterum::saveMultiTapLengthParams(mt, s);
+    Iterum::writeMultiTapLengthState(Iterum::toMultiTapState(mt), s);
     if (withCapture) {
-        Iterum::saveFreezeCaptureParams(fp, s);
+        Iterum::writeFreezeCaptureState(Iterum::toFreezeState(fp), s);
     }
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     return stream;
@@ -210,19 +210,19 @@ Steinberg::IPtr<Steinberg::MemoryStream> makeFreezeTail(const Iterum::FreezePara
 
 /// Reads a makeFreezeTail stream up to the capture tail as Processor::setState does, then the tail.
 void loadFreezeTail(Iterum::FreezeParams& fp, Steinberg::IBStreamer& s) {
-    Iterum::loadFreezeParams(fp, s);
+    { auto loaded0 = Iterum::toFreezeState(fp); Iterum::readFreezeState(loaded0, s); Iterum::applyFreezeState(loaded0, fp); }
     Iterum::TapeParams tape;
-    Iterum::loadTapeSyncParams(tape, s);
+    { auto loaded1 = Iterum::toTapeState(tape); Iterum::readTapeSyncState(loaded1, s); Iterum::applyTapeState(loaded1, tape); }
     Iterum::MultiTapParams mt;
-    Iterum::loadMultiTapLengthParams(mt, s);
-    Iterum::loadFreezeCaptureParams(fp, s);
+    { auto loaded2 = Iterum::toMultiTapState(mt); Iterum::readMultiTapLengthState(loaded2, s); Iterum::applyMultiTapState(loaded2, mt); }
+    { auto loaded3 = Iterum::toFreezeState(fp); Iterum::readFreezeCaptureState(loaded3, s); Iterum::applyFreezeState(loaded3, fp); }
 }
 
 /// Skips a makeFreezeTail stream up to the capture tail as Controller::setComponentState does.
 void skipToFreezeCaptureTail(Steinberg::IBStreamer& s) {
-    Iterum::loadFreezeParamsToController(s, [](Steinberg::Vst::ParamID, double) {});
-    Iterum::loadTapeSyncParamsToController(s, [](Steinberg::Vst::ParamID, double) {});
-    Iterum::loadMultiTapLengthParamsToController(s, [](Steinberg::Vst::ParamID, double) {});
+    { Iterum::FreezeState state4; Iterum::readFreezeState(state4, s); Iterum::freezeStateToController(state4, [](Steinberg::Vst::ParamID, double) {}); }
+    { Iterum::TapeState state5; Iterum::readTapeSyncState(state5, s); Iterum::tapeSyncStateToController(state5, [](Steinberg::Vst::ParamID, double) {}); }
+    { Iterum::MultiTapState state6; Iterum::readMultiTapLengthState(state6, s); Iterum::multiTapLengthStateToController(state6, [](Steinberg::Vst::ParamID, double) {}); }
 }
 
 /// An EditControllerEx1 holding the Freeze parameters, for the sync wrapper.
@@ -411,7 +411,7 @@ TEST_CASE("Freeze capture tail: absent loads Hold off / 1/1 / Mix, present round
         stream->seek(0, IBStream::kIBSeekSet, nullptr);
         IBStreamer r(stream, kLittleEndian);
         FreezeParams loaded;
-        loadFreezeCaptureParams(loaded, r);
+        { auto loaded7 = toFreezeState(loaded); readFreezeCaptureState(loaded7, r); applyFreezeState(loaded7, loaded); }
         CHECK(loaded.hold.load() == 1);
         CHECK(loaded.captureLength.load() == 3);
         CHECK(loaded.dryMode.load() == 0);
@@ -428,7 +428,7 @@ TEST_CASE("Freeze capture controller sync", "[params][freeze][persistence]") {
         IBStreamer s(stream, kLittleEndian);
         skipToFreezeCaptureTail(s);
         std::map<Vst::ParamID, double> captured;
-        loadFreezeCaptureParamsToController(s, [&](Vst::ParamID id, double v) { captured[id] = v; });
+        { FreezeState state8; readFreezeCaptureState(state8, s); freezeCaptureStateToController(state8, [&](Vst::ParamID id, double v) { captured[id] = v; }); }
         REQUIRE(captured.count(kFreezeHoldId) == 1);
         REQUIRE(captured.count(kFreezeCaptureLengthId) == 1);
         REQUIRE(captured.count(kFreezeDryModeId) == 1);
@@ -449,7 +449,7 @@ TEST_CASE("Freeze capture controller sync", "[params][freeze][persistence]") {
                     IBStreamer s(stream, kLittleEndian);
                     skipToFreezeCaptureTail(s);
                     std::map<Vst::ParamID, double> captured;
-                    loadFreezeCaptureParamsToController(s, [&](Vst::ParamID id, double v) { captured[id] = v; });
+                    { FreezeState state9; readFreezeCaptureState(state9, s); freezeCaptureStateToController(state9, [&](Vst::ParamID id, double v) { captured[id] = v; }); }
                     INFO("hold " << hold << ", capture " << capture << ", dry " << dry);
                     CHECK(captured[kFreezeHoldId] == static_cast<double>(hold));
                     CHECK(captured[kFreezeCaptureLengthId] == Approx(static_cast<double>(capture) / 3.0).margin(1e-9));
@@ -470,7 +470,7 @@ TEST_CASE("Freeze capture tail reaches the controller", "[params][freeze][persis
         auto stream = makeFreezeTail(saved, true);
         IBStreamer s(stream, kLittleEndian);
         skipToFreezeCaptureTail(s);
-        syncFreezeCaptureParamsToController(s, *controller);
+        { FreezeState state10; readFreezeCaptureState(state10, s); freezeCaptureStateToController(state10, [&](Steinberg::Vst::ParamID id, double value) { controller->setParamNormalized(id, value); }); }
         CHECK(controller->getParamNormalized(kFreezeDryModeId) == 1.0);
     }
     {
@@ -478,7 +478,7 @@ TEST_CASE("Freeze capture tail reaches the controller", "[params][freeze][persis
         auto stream = makeFreezeTail(saved, false);
         IBStreamer s(stream, kLittleEndian);
         skipToFreezeCaptureTail(s);
-        syncFreezeCaptureParamsToController(s, *controller);
+        { FreezeState state11; readFreezeCaptureState(state11, s); freezeCaptureStateToController(state11, [&](Steinberg::Vst::ParamID id, double value) { controller->setParamNormalized(id, value); }); }
         CHECK(controller->getParamNormalized(kFreezeDryModeId) == 0.0);
     }
 }

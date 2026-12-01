@@ -361,48 +361,37 @@ inline bool loadNoiseParams(NoiseParams& params, Steinberg::IBStreamer& streamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadNoiseParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
+inline void noisePackToController(const NoiseParams& params, SetParamFunc setParam) {
     using Steinberg::Vst::ParamID;
-    using detail_noise::clampFinite;
-    using detail_noise::clampIndex;
-
-    // Returns false on a failed read; a non-finite value is skipped (no setParam).
-    const auto readF = [&](ParamID id, double mn, double mx, bool isLog) {
-        float v = 0.0f;
-        if (!streamer.readFloat(v))
-            return false;
-        if (Krate::DSP::detail::isFinite(v)) {
-            const double u = static_cast<double>(clampFinite(v, mn, mx));
-            setParam(id, isLog ? Krate::Plugins::logMapToNormalized(u, mn, mx)
-                               : linearToNormalized(u, mn, mx));
-        }
-        return true;
+    const auto value = [&setParam](ParamID id, const std::atomic<float>& field, double mn, double mx, bool isLog) {
+        const auto u = static_cast<double>(field.load(std::memory_order_relaxed));
+        setParam(id, isLog ? Krate::Plugins::logMapToNormalized(u, mn, mx) : linearToNormalized(u, mn, mx));
     };
-    const auto readI = [&](ParamID id, int count) {
-        Steinberg::int32 i = 0;
-        if (!streamer.readInt32(i))
-            return false;
-        setParam(id, indexToNormalized(clampIndex(i, count), count));
-        return true;
+    const auto index = [&setParam](ParamID id, const std::atomic<int>& field, int count) {
+        setParam(id, indexToNormalized(field.load(std::memory_order_relaxed), count));
     };
-
-    if (!readF(kNoiseLevelId, kNoiseLevelMinDb, kNoiseLevelMaxDb, false)) return;
-    if (!readF(kNoiseWakeId, 0.0, 1.0, false)) return;
-    if (!readF(kNoiseWanderRateId, kNoiseWanderMinHz, kNoiseWanderMaxHz, true)) return;
-    for (int s = 0; s < kNumNoiseSlots; ++s)
-        if (!readI(kNoiseSlot0ModelId + static_cast<ParamID>(s), kNumNoiseModelChoices)) return;
-    for (int s = 0; s < kNumNoiseSlots; ++s)
-        if (!readI(kNoiseSlot0TypeId + static_cast<ParamID>(s), kNumNoiseTypeChoices)) return;
-    for (int s = 0; s < kNumNoiseSlots; ++s)
-        if (!readF(kNoiseSlot0CombFundamentalId + static_cast<ParamID>(s), kNoiseCombMinHz,
-                   kNoiseCombMaxHz, true))
-            return;
-    for (int s = 0; s < kNumNoiseSlots; ++s)
-        if (!readF(kNoiseSlot0CombSpreadId + static_cast<ParamID>(s), 0.0, 1.0, false)) return;
-    for (int s = 0; s < kNumNoiseSlots; ++s)
-        if (!readF(kNoiseSlot0CombFeedbackId + static_cast<ParamID>(s), 0.0,
-                   kNoiseCombFeedbackMax, false))
-            return;
+    value(kNoiseLevelId, params.levelDb, kNoiseLevelMinDb, kNoiseLevelMaxDb, false);
+    value(kNoiseWakeId, params.wake, 0.0, 1.0, false);
+    value(kNoiseWanderRateId, params.wanderRateHz, kNoiseWanderMinHz, kNoiseWanderMaxHz, true);
+    // Stream order (saveNoiseParams): each per-slot field across the slots, then the next field.
+    constexpr auto kSlotCount = static_cast<std::size_t>(kNumNoiseSlots);
+    for (std::size_t s = 0; s < kSlotCount; ++s) {
+        index(kNoiseSlot0ModelId + static_cast<ParamID>(s), params.model[s], kNumNoiseModelChoices);
+    }
+    for (std::size_t s = 0; s < kSlotCount; ++s) {
+        index(kNoiseSlot0TypeId + static_cast<ParamID>(s), params.type[s], kNumNoiseTypeChoices);
+    }
+    for (std::size_t s = 0; s < kSlotCount; ++s) {
+        value(kNoiseSlot0CombFundamentalId + static_cast<ParamID>(s), params.combFundamentalHz[s], kNoiseCombMinHz,
+              kNoiseCombMaxHz, true);
+    }
+    for (std::size_t s = 0; s < kSlotCount; ++s) {
+        value(kNoiseSlot0CombSpreadId + static_cast<ParamID>(s), params.combSpread[s], 0.0, 1.0, false);
+    }
+    for (std::size_t s = 0; s < kSlotCount; ++s) {
+        value(kNoiseSlot0CombFeedbackId + static_cast<ParamID>(s), params.combFeedback[s], 0.0,
+              kNoiseCombFeedbackMax, false);
+    }
 }
 
 }  // namespace Vorago

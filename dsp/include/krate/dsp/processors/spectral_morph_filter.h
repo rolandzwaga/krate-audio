@@ -734,6 +734,8 @@ private:
     /// @brief Recompute the bin mapping table for spectral shift
     /// @note Called from setSpectralShift() and prepare()
     void recomputeShiftMapping(std::size_t numBins) noexcept {
+        // prepare() already sized shiftBinMapping_ through its own recomputeShiftMapping(numBins) call.
+        // rt-alloc-ok: same size as prepare() set; the audio-thread callers pass the same fftSize_ / 2 + 1
         shiftBinMapping_.resize(numBins);
 
         if (std::abs(spectralShift_) <= 0.001f) {

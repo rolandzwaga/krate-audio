@@ -9,9 +9,9 @@
 //
 // A state that ends at a pack boundary is legitimate (older versions wrote
 // fewer packs), so the packs it lacks load their defaults, never the previous
-// preset's values: Processor::readStatePacks and Controller::loadStateCore
-// both parse defaultStateBytes() before the stream. One layout, one set of
-// defaults, for both parsers.
+// preset's values: the one reader (readComponentState, component_state.h)
+// parses defaultStateBytes() before the stream. One layout, one set of
+// defaults.
 
 #include "parameters/global_params.h"
 #include "parameters/osc_a_params.h"
@@ -147,6 +147,13 @@ void writeStatePacks(const Packs& packs, const ArpeggiatorParams& arp,
 
     // Velocity > Amp (version 9+), after the voice LFO
     saveAmpVelocityAmount(packs.ampEnvParams_, streamer);
+}
+
+/// writeStatePacks onto a stream: the preset generator's entry point.
+template <typename Packs>
+void writeStatePacks(const Packs& packs, const ArpeggiatorParams& arp, Steinberg::IBStream* stream) {
+    Steinberg::IBStreamer streamer(stream, kLittleEndian);
+    writeStatePacks(packs, arp, streamer);
 }
 
 /// Every pack of a component state except the arp, under the Processor's

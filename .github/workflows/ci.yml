@@ -227,6 +227,28 @@ jobs:
         run: |
           node tools/lint-plugin-editor-baseline.js --self-test
           node tools/lint-plugin-editor-baseline.js
+      # Every plugin has one state writer (Processor::getState) and one apply
+      # path (Processor::setState) for host state, preset save/load and factory
+      # presets (specs/state-path-audit). Seven plugins saved presets only when
+      # the host answered IComponent, which real hosts do not: a 0-byte preset.
+      # Walks every plugins/ directory; the ratchet baseline only shrinks.
+      - name: Plugin state paths lint (one writer, one apply path)
+        run: |
+          node tools/lint-plugin-state-paths.js --self-test
+          node tools/lint-plugin-state-paths.js
+      # The audio thread must not allocate, lock, throw or do I/O (Innexus did,
+      # on a Latency Mode change and in two IMessages from process(), 2026-12-01).
+      # Two guards: every plugin's tests run the operator-new probe
+      # (tests/test_helpers/process_allocation_probe.h; the first lint checks each
+      # plugin has it), and a static lint over the code process() can reach covers
+      # what the probe cannot see (the malloc family, IMessage, prepare() calls).
+      # Its ratchet baseline only shrinks.
+      - name: Audio-thread allocation lints (runtime probe present, static reach)
+        run: |
+          node tools/lint-process-allocation-probe.js --self-test
+          node tools/lint-process-allocation-probe.js
+          node tools/lint-audio-thread-allocations.js --self-test
+          node tools/lint-audio-thread-allocations.js
       # A COptionMenu popped up from code takes its pick in the completion
       # callback: on Linux popup() returns before the user picks, so a pick read
       # right after it is lost (Gradus sequencer dropdowns, 2026-11-29).

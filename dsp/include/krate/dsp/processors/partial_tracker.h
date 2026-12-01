@@ -341,6 +341,7 @@ private:
         if (numPeaks_ <= kMaxTrackablePeaks) return;
 
         // Select the kMaxTrackablePeaks strongest peaks by amplitude.
+        // rt-alloc-ok: peakSelectIdx_ reserved to numBins_ in prepare(); numPeaks_ <= numBins_
         peakSelectIdx_.resize(static_cast<size_t>(numPeaks_));
         for (int i = 0; i < numPeaks_; ++i) {
             peakSelectIdx_[static_cast<size_t>(i)] = i;
@@ -353,7 +354,7 @@ private:
                              return peakAmps_[static_cast<size_t>(a)] >
                                     peakAmps_[static_cast<size_t>(b)];
                          });
-        peakSelectIdx_.resize(keep);
+        peakSelectIdx_.resize(keep);  // rt-alloc-ok: shrinks; reserved to numBins_ in prepare()
 
         // Sorting the selected INDICES restores the order the peaks were
         // appended in. Callers append low band before high (see

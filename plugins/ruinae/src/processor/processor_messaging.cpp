@@ -4,12 +4,13 @@
 
 #include "processor.h"
 #include "plugin_ids.h"
+#include "preset/preset_state_transport.h"
 
 #include <krate/dsp/systems/voice_mod_types.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
-#include <vector>
 
 namespace Ruinae {
 
@@ -98,22 +99,17 @@ Steinberg::tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* messag
         return Steinberg::kResultOk;
     }
 
-    // LoadPresetState: a preset-browser load (R-196). The controller hands over
-    // the whole component state; it takes the same path as setState.
-    if (strcmp(message->getMessageID(), "LoadPresetState") == 0) {
-        auto* attrs = message->getAttributes();
-        if (!attrs)
-            return Steinberg::kResultFalse;
-
-        const void* data = nullptr;
-        Steinberg::uint32 size = 0;
-        if (attrs->getBinary("bytes", data, size) != Steinberg::kResultOk || !data)
-            return Steinberg::kResultFalse;
-        Steinberg::int64 arpOnly = 0;
-        attrs->getInt("arpOnly", arpOnly);
-
-        const auto* first = static_cast<const char*>(data);
-        return loadStateBytes(std::vector<char>(first, first + size), arpOnly != 0);
+    // The shared preset state messages (state-path-audit): a save asks for
+    // getState's bytes; a preset-browser load (R-196) hands over the whole
+    // component state and takes the same path as setState (arp-only: only its
+    // arp pack).
+    {
+        Steinberg::tresult result = Steinberg::kResultFalse;
+        const auto loadArpOnly = [this](std::int64_t kind, std::int64_t /*arg*/, Steinberg::IBStream* state) {
+            return kind == kPresetLoadArpOnlyKind ? loadStateStream(state, true) : Steinberg::kNotImplemented;
+        };
+        if (Krate::Plugins::handlePresetStateMessage(*this, message, result, loadArpOnly))
+            return result;
     }
 
     // EditorState message: controller tells processor whether editor is open (Phase 11c)

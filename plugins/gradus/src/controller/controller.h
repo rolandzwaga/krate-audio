@@ -22,7 +22,6 @@
 #include <utility>
 
 namespace Steinberg {
-class MemoryStream;
 class IBStreamer;
 }
 
@@ -33,6 +32,7 @@ class UpdateBannerView;
 } // namespace Krate::Plugins
 
 namespace Gradus {
+struct ArpeggiatorParams;  // parameters/arpeggiator_params.h
 class RingDisplay;
 class DetailStrip;
 class PinFlagStrip;
@@ -60,6 +60,11 @@ public:
     Steinberg::tresult PLUGIN_API setParamNormalized(
         Steinberg::Vst::ParamID tag,
         Steinberg::Vst::ParamValue value) override;
+    /// The Markov matrix editor's parameter callback, between the editor's own beginEdit / endEdit: the user's edit
+    /// in the editor (user ruling 2026-11-30). A preset pick also writes the 49 matrix cells; a cell edit also flips
+    /// the preset to Custom. setParamNormalized never fans out, so host automation, setComponentState and preset loads
+    /// edit nothing. Public for the tests.
+    void onMarkovEditorEdit(Steinberg::Vst::ParamID paramId, double normalized);
     Steinberg::tresult PLUGIN_API getParamStringByValue(
         Steinberg::Vst::ParamID id,
         Steinberg::Vst::ParamValue valueNormalized,
@@ -115,14 +120,13 @@ public:
     void replacePresetManagerForTest(std::filesystem::path userDir, std::filesystem::path factoryDir) {
         createPresetManager(std::move(userDir), std::move(factoryDir));
     }
-    Steinberg::MemoryStream* createComponentStateStream();
+    /// The preset browser's load (state-path-audit T5): the processor applies the state through its setState, the
+    /// controller mirrors the same bytes through setComponentState, the host hears one restartComponent + setDirty
     bool loadComponentStateWithNotify(Steinberg::IBStream* state);
-    void editParamWithNotify(Steinberg::Vst::ParamID id,
-                             Steinberg::Vst::ParamValue value);
 
-    // Shared state loading (single path for both host recall and preset browser)
-    template<typename SetParamFn>
-    void loadFullState(Steinberg::IBStreamer& streamer, SetParamFn setParam);
+    /// A read state's speed curves -> the curve editors (ring order) and the pending curves for editors not yet
+    /// created. Part of setComponentState's apply, after applyArpStateToParams.
+    void applySpeedCurves(const ArpeggiatorParams& state);
 
     // --- Deferred UI sync (thread-safe setParamNormalized) ---
     // Dirty flags categorize which UI regions need syncing.
@@ -255,12 +259,6 @@ private:
 
     // Markov Chain mode editor (visible only when Markov arp mode active)
     MarkovMatrixEditor* markovEditor_ = nullptr;
-    // Guard against recursive loads when state recall fires setParamNormalized
-    // for kArpMarkovPresetId (otherwise it would overwrite cell values loaded
-    // from the same state blob).
-    bool suppressMarkovPresetLoad_ = false;
-    // Guard against cell-edit → preset-to-Custom ping-pong.
-    bool suppressMarkovCellEcho_ = false;
 
     // The speed-curve editors and depth knobs sit in ring/UI lane order (Vel,
     // Gate, Pitch, Mod, Cond, Ratchet, Chord, Inv); the engine, the state stream
@@ -272,11 +270,6 @@ private:
     void sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& data);
     void showSpeedCurveForLane(int laneIndex);
 
-    // Shared state loading helpers (used by setComponentState + preset loading)
-    template<typename SetParamFn>
-    void loadSpeedCurvesFromStream(Steinberg::IBStreamer& streamer, SetParamFn setParam);
-    template<typename SetParamFn>
-    void loadMidiDelayFromStream(Steinberg::IBStreamer& streamer, SetParamFn setParam);
 
     // Clipboard for copy/paste
     Krate::Plugins::LaneClipboard clipboard_{};

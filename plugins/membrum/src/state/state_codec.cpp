@@ -298,7 +298,7 @@ void applyPadSnapshot(const PadSnapshot& snap, PadConfig& cfg) noexcept
 
     // Fix plan T6.1: every float field through its row's clamp (T2.2: [0, 1],
     // noiseLayerGain [0.1, 16]; body damping relative since T1.23, a
-    // version-5 blob's absolute values were mapped by readKitBlob). The
+    // version-5 blob's absolute values were mapped by readComponentState). The
     // choke / bus float64 mirrors are skipped: the uint8 fields below win.
     for (const auto& f : kPadFields)
     {
@@ -512,7 +512,7 @@ tresult writeKitBlob(IBStream* stream, const KitSnapshot& kit)
 
 namespace {
 
-/// readKitBlob's body: writes `kit` as it reads, so the caller passes a copy.
+/// readComponentState's body: writes `kit` as it reads, so the caller passes a copy.
 tresult readKitBlobInto(IBStream* stream, KitSnapshot& kit)
 {
     IBStreamer streamer(stream, kLittleEndian);
@@ -648,7 +648,7 @@ tresult readKitBlobInto(IBStream* stream, KitSnapshot& kit)
 
 } // namespace
 
-tresult readKitBlob(IBStream* stream, KitSnapshot& kit)
+tresult readComponentState(IBStream* stream, KitSnapshot& kit)
 {
     if (!stream)
         return kResultFalse;

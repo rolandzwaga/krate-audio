@@ -154,6 +154,58 @@ each was found months later by someone looking.
   (`tests/test_helpers/editor_zoom_probe.h`).
 - Gated in CI by `tools/lint-plugin-editor-baseline.js`, which walks every `plugins/` directory.
 
+### Every Plugin Has One State Writer and One Apply Path
+
+**`Processor::getState` is the only writer of component state, and `Processor::setState` the only apply path**, for
+host save/load, preset-browser save/load and the factory presets alike (`specs/state-path-audit/`). Seven plugins saved
+presets only when the host's component handler answered `IComponent`, which real hosts do not (a 0-byte preset in Plugin
+Buddy); Disrumpo and Membrum built presets from controller parameters; five generators hand-wrote the format; seven
+plugins applied a browser load twice through a `performEdit` replay.
+
+- Save: `PresetManager::setStateRequester` with `Krate::Plugins::requestProcessorState`, the controller's `notify`
+  calls `forwardStateBytes`, the processor's `notify` calls `handlePresetStateMessage`
+  (`plugins/shared/src/preset/preset_state_transport.h`). Never query `IComponent` on `getComponentHandler()`, never
+  write component state in the controller (only `Controller::getState`'s controller-only state).
+- Load: the load provider calls `loadPresetStateSinglePath`; no `performEdit` / `beginEdit` replay.
+- Factory presets: the generator drives the real `Processor` and writes its `getState` bytes
+  (`tools/vorago_preset_generator.cpp`), or calls the codec `Processor::getState` itself uses (Membrum).
+- Each plugin's tests call `Krate::TestSupport::checkPresetStatePaths` (`tests/test_helpers/preset_state_paths_probe.h`).
+- Gated in CI and the commit gate by `tools/lint-plugin-state-paths.js` (with `--self-test`), which walks every
+  `plugins/` directory; `tools/lint-plugin-state-paths-baseline.json` is a ratchet that only shrinks.
+
+### Every Plugin's process() Is Allocation-Free, Proven Twice
+
+**`Processor::process()` and everything it reaches allocate nothing, lock nothing, throw nothing and do no I/O.** Two
+guards hold it: a runtime probe in every plugin's tests, and a static lint over the code `process()` can reach. Innexus
+allocated on the audio thread on a Latency Mode switch (a new STFT and YIN detector) and built two IMessages in
+`process()`; nothing caught it until both guards existed (2026-12-01).
+
+- Runtime probe: `Krate::TestSupport::checkProcessAllocatesNothing(hooks)` (`tests/test_helpers/process_allocation_probe.h`).
+  It drives the real Processor at 44.1 and 96 kHz through block sizes, transport and tempo changes, notes, the
+  MIDI-mapped controllers, every writable parameter at min / max / default, and every factory preset. It counts the
+  allocations inside each `process()` call only. Each plugin runs it in `tests/unit/process_allocation_test.cpp`
+  (`<Plugin>_ProcessAllocatesNothing`, `[rt][process-alloc]`).
+  **Limit: it counts operator new only.** `malloc`, `pffft_aligned_malloc` and the rest of the malloc family are
+  invisible to it.
+- Static lint: `tools/lint-audio-thread-allocations.js`. It reaches every function `process`,
+  `processParameterChanges` and `processEvents` call, across `plugins/<p>/src` (not controller / ui / preset /
+  update), `plugins/shared/src` and `dsp/include`. A call that can't be resolved to a class reaches every function of
+  that name (unsure = audio path).
+  - It flags: new, make_unique / make_shared, std containers / strings / functions built, container growth, string
+    concatenation, throw, locks, I/O, threads, the malloc family, `allocateMessage` / `sendMessage`, and a
+    `prepare()` / `setupProcessing()` / `setSampleRate()` call whose target allocates.
+  - `setupProcessing`, `setActive`, `prepare`, `setState`, `getState` and `notify` are never audio path; calling
+    one of them from audio-path code is.
+  - A line that is fine carries `rt-alloc-ok: <reason>` on itself or the line above. The reason names where the
+    capacity was reserved, e.g. "reserved to maxSlices in prepare()".
+  - `--why <fn>` prints the call chain that puts a function on the audio path; `--report` lists every hit with its
+    evidence.
+- Ratchets: `tools/lint-audio-thread-allocations-baseline.json` lists today's hits and only shrinks. An unlisted hit
+  fails, and so does a stale entry. `tools/lint-process-allocation-probe.js` fails a plugin whose tests don't call
+  `checkProcessAllocatesNothing(` in a registered test, so a new plugin is checked from its first push.
+- Gated in CI (`ci.yml`, "Audio-thread allocation lints") and in the commit gate (`tools/hooks/guard-ci-gates.js`),
+  both lints with `--self-test`.
+
 ### krateaudio.com Is Generated and Linted, Never Hand-Assembled
 
 The site (landing pages, manuals, signal-flow pages, root index, sitemap, 404) is built only by `tools/gen-site.js`,
@@ -229,6 +281,8 @@ every run for anything that can be optimised for time, memory or any other resou
 ## Real-Time Audio Thread Safety
 
 The audio thread has **hard real-time constraints**. No allocations, locks, exceptions, or I/O on audio thread. See `dsp-architecture` skill for details.
+Proven per plugin by the process() allocation probe and the static audio-thread lint (see "Every Plugin's process() Is
+Allocation-Free, Proven Twice").
 
 ## VST3 Architecture Separation
 
@@ -538,7 +592,10 @@ node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]'
 # When several agents/lanes run gates at the same time, give each a slice of the machine: --share <N>.
 
 # run-gate.js and run-cpu-tests.js run ONLY the cases the change reaches (--scope affected, the default;
-# `node tools/affected-tests.js [--base <ref>]` shows the reach). Committed work: --base main / --base <plugin>/vX.Y.Z.
+# `node tools/affected-tests.js [--base <ref>]` shows the reach). run-cpu-tests uses the narrower TIMING reach: state,
+# preset, controller and editor work never seeds it (a processor file only when a changed line can touch the audio
+# path); it prints `timing: yes/no (reason)` per changed file, dry run `node tools/affected-tests.js --timing --base <ref>`.
+# Committed work: --base main / --base <plugin>/vX.Y.Z.
 # Nothing changed = a usage error, never a vacuous green. A whole-suite run (--scope all, run-close-lanes.js, an
 # unselected ctest) needs "# gate-all-ok: <reason>" on the line: tools/hooks/guard-test-scope.js blocks it otherwise,
 # tools/lint-test-scope.js gates workflow text in CI. Under CI the default stays --scope all.
@@ -562,7 +619,7 @@ ctest --test-dir build/windows-x64-release -C Release -j 30 -R "<case name regex
 # because they assert wall-clock against audio time: any competing load -- another
 # suite, a build, clang-tidy, parallel agents -- inflates the number and produces a
 # false red on untouched code. Run them ONCE, alone, nothing else executing:
-node tools/run-cpu-tests.js              # the timing cases the change reaches, every suite, strictly one at a time
+node tools/run-cpu-tests.js --no-long    # the timing cases the change's timing reach selects, every suite, strictly one at a time ([long] renders left out)
 node tools/run-cpu-tests.js dsp_systems_tests   # or just the suites you name
 # Isolation has a SECOND clause: not concurrently, and not back-to-back either.
 # Sustained benchmarking heats the CPU and boost clocks drop -- measured here, the
@@ -617,9 +674,10 @@ node tools/run-gate.js --bin build-asan/bin/Debug --filter '~[performance]~[perf
 Run before every commit (canonical todo list step 6) and after significant refactoring:
 
 ```powershell
-./tools/run-clang-tidy.ps1 -Target <all|dsp|shared|iterum|disrumpo|ruinae|innexus|gradus|membrum|seraphis|vorago|profundum|membrum-fit> -BuildDir build/windows-ninja
+./tools/run-clang-tidy.ps1 -Target <all|dsp|shared|iterum|disrumpo|ruinae|innexus|gradus|membrum|seraphis|vorago|profundum|generators|membrum-fit> -BuildDir build/windows-ninja
 # Linux/macOS: ./tools/run-clang-tidy.sh --target <same roster>
 # membrum-fit (tools/membrum-fit, src + tests) is a separate target, not part of `all`.
+# generators (the factory-preset generators, the .cpp files directly in tools/) is part of `all` in both scripts.
 ```
 
 **It analyzes only what changed** (since HEAD; `-Base main` for the whole branch): the changed `.cpp` files plus one

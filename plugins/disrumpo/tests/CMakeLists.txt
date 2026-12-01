@@ -82,12 +82,25 @@ add_executable(disrumpo_tests
 
     # Unit tests - Preset Serialization (010-preset-system)
     unit/preset/serialization_round_trip_test.cpp
+    # The component-state bytes are pinned (state-path audit T4, route C)
+    unit/preset/state_writer_pin_test.cpp
+    # The reader's normalized -> plain conversions, one copy (state-path audit T4, route C)
+    unit/preset/state_reader_conversions_test.cpp
+    # A default ComponentState is a fresh processor's state (state-path audit T4, route C)
+    unit/preset/component_state_defaults_test.cpp
+    # A saved state reloads to itself (state-path audit T4, route C)
+    unit/preset/state_fixed_point_test.cpp
+    unit/preset/state_one_reader_test.cpp
+    # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
+    unit/preset/factory_preset_round_trip_test.cpp
 
     # Unit tests - Preset Integration (010-preset-system)
     unit/controller/preset_integration_test.cpp
 
     # A browser preset load runs Processor::setState (fix plan T1.38, R-204)
     unit/controller/preset_browser_load_test.cpp
+    unit/controller/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
 
     # Editor open/close lifecycle regression (willClose UAF guard)
     unit/controller/editor_lifecycle_test.cpp
@@ -121,6 +134,7 @@ add_executable(disrumpo_tests
     # core/state/params/messaging (D2)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_state.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/state/component_state.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_params.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_messaging.cpp
 

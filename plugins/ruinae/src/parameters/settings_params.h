@@ -146,21 +146,14 @@ inline bool loadSettingsParams(SettingsParams& params, Steinberg::IBStreamer& st
 }
 
 template<typename SetParamFunc>
-inline void loadSettingsParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    Steinberg::int32 iv = 0; float fv = 0.0f;
-    // Pitch Bend Range: inverse of (normalized * 24)
-    if (readLoaded(streamer, fv, SettingsLoad::kPitchBendRangeSemitones)) setParam(kSettingsPitchBendRangeId, static_cast<double>(fv) / 24.0);
-    // Velocity Curve: index / 3
-    if (readLoaded(streamer, iv, SettingsLoad::kVelocityCurve)) setParam(kSettingsVelocityCurveId, static_cast<double>(iv) / 3.0);
-    // Tuning Reference: inverse of (400 + normalized * 80)
-    if (readLoaded(streamer, fv, SettingsLoad::kTuningReferenceHz)) setParam(kSettingsTuningReferenceId, static_cast<double>((fv - 400.0f) / 80.0f));
-    // Voice Allocation: index / 3
-    if (readLoaded(streamer, iv, SettingsLoad::kVoiceAllocMode)) setParam(kSettingsVoiceAllocModeId, static_cast<double>(iv) / 3.0);
-    // Voice Steal: index / 1
-    if (readLoaded(streamer, iv, SettingsLoad::kVoiceStealMode)) setParam(kSettingsVoiceStealModeId, static_cast<double>(iv));
-    // Gain Compensation: bool -> 0.0 or 1.0
-    if (streamer.readInt32(iv)) setParam(kSettingsGainCompensationId, iv != 0 ? 1.0 : 0.0);
+inline void applySettingsParamsToController(const SettingsParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kSettingsPitchBendRangeId, static_cast<double>(params.pitchBendRangeSemitones.load(relaxed)) / 24.0);
+    setParam(kSettingsVelocityCurveId, static_cast<double>(params.velocityCurve.load(relaxed)) / 3.0);
+    setParam(kSettingsTuningReferenceId, static_cast<double>((params.tuningReferenceHz.load(relaxed) - 400.0f) / 80.0f));
+    setParam(kSettingsVoiceAllocModeId, static_cast<double>(params.voiceAllocMode.load(relaxed)) / 3.0);
+    setParam(kSettingsVoiceStealModeId, static_cast<double>(params.voiceStealMode.load(relaxed)));
+    setParam(kSettingsGainCompensationId, params.gainCompensation.load(relaxed) ? 1.0 : 0.0);
 }
 
 } // namespace Ruinae

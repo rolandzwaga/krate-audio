@@ -5,6 +5,9 @@ Auto-loads when working under `plugins/ruinae/`. Root `CLAUDE.md` still applies.
 - **Type:** synthesizer instrument (AU `aumu`). **Version:** see `version.json`.
 - **src skeleton:** `controller/ engine/ parameters/ preset/ processor/ update/`
   (`engine/` = synth engine, voice, effects chain).
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** section bases (Osc A base 100, ...). **Arp section IDs 3000–3387 are SHARED with Gradus**
   (3388–3445 are reserved for Gradus's v1.5 IDs, which Ruinae does not declare; `kArpEndId` stays 3445).
   The shared SAVE prefix, lane-speed table, handler and value text are unified in

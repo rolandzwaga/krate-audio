@@ -5,6 +5,24 @@ All notable changes to Disrumpo will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-01
+
+### Fixed
+
+- **Presets saved from the preset browser held no sound** *(shared preset browser)* — In every release since the preset system, up to and including 1.2.0, a preset saved from Disrumpo's browser was written without its state and failed to load. Presets saved that way cannot be recovered; new saves work in every host.
+- **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.
+- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows "Load failed: ..." in the browser.
+- **Saving and reloading nudged about 20 settings each time** — Sweep, LFO and modulation rates and times moved by a tiny amount on every save and reload. They now come back exactly.
+- **An unused crossover lost its frequency** — A crossover the current band count does not use now keeps its saved frequency (a 3-band preset's unused crossover came back as 7071 Hz instead of 6000 Hz).
+- **Bias, Folds and Bit Depth from older presets were lost after one save** — Presets made with older Disrumpo versions kept these settings for one load, then fell back to defaults after the next save and reload.
+- **The editor and the audio disagreed on Sweep Width for very old presets** — A preset without a sweep section now loads 1.5 octaves on both sides.
+
+### Changed
+
+- **New state format** — Projects and presets saved with this version store every setting in its own units. Older projects and presets load as before. Disrumpo 1.2.0 and earlier read the new format wrongly (sweep, LFO and modulation times and rates come back wrong), so do not open a project saved with 1.2.1 in an older Disrumpo.
+- **Factory presets are rewritten in the new format** — They sound the same.
+- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.
+
 ## [1.2.0] - 2026-11-29
 
 ### Added

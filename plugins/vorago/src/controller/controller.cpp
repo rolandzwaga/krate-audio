@@ -29,7 +29,7 @@
 #include "parameters/resonance_params.h"
 #include "parameters/smear_params.h"
 #include "parameters/space_params.h"
-#include "parameters/state_migration.h"
+#include "parameters/component_state.h"
 #include "parameters/sub_params.h"
 #include "plugin_ids.h"
 #include "preset/vorago_preset_config.h"
@@ -41,10 +41,8 @@
 #include "ui/preset_browser_view.h"
 
 #include "base/source/fstreamer.h"
-#include "pluginterfaces/vst/ivstattributes.h"
-#include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/ivstmessage.h"
-#include "public.sdk/source/common/memorystream.h"
+#include "preset/preset_state_transport.h"
 
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/ctextlabel.h"
@@ -119,16 +117,18 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
 
 void Controller::createPresetManager(std::filesystem::path userDirOverride,
                                      std::filesystem::path factoryDirOverride) {
-    // Phase 13 (FR-072, FR-073): the browser
-    // saves the processor's own getState bytes and loads with host edits.
+    // Phase 13 (FR-072), state-path-audit T1/T5: the browser saves the
+    // processor's own getState bytes (asked for by message, the reply arrives in
+    // notify) and loads through the processor's setState.
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeVoragoPresetConfig(), nullptr, this, std::move(userDirOverride),
+        makeVoragoPresetConfig(), std::move(userDirOverride),
         std::move(factoryDirOverride));
-    presetManager_->setStateProvider(
-        [this]() -> IBStream* { return createComponentStateStream(); });
+    presetManager_->setStateRequester([this](std::uint32_t requestId) {
+        return Krate::Plugins::requestProcessorState(*this, requestId);
+    });
     presetManager_->setLoadProvider(
         [this](IBStream* stream, const Krate::Plugins::PresetInfo& /*info*/) {
-            return loadComponentStateWithEdits(stream);
+            return loadPresetState(stream);
         });
 }
 
@@ -147,110 +147,31 @@ tresult PLUGIN_API Controller::terminate() {
 }
 
 tresult PLUGIN_API Controller::setComponentState(IBStream* state) {
-    // FR-073: the body lives in applyStateStream; this path talks to no host.
-    return applyStateStream(state, [this](ParamID id, double v) { setParamNormalized(id, v); });
+    // FR-073: this path talks to no host. FR-047 / FR-040, state-path Phase 5: the
+    // stream is read by readComponentState, the one reader Processor::setState uses
+    // (component_state.h), into a fresh pack set at the registered defaults, and
+    // every persisted parameter is set from it: a field the stream does not carry
+    // (a short read, a non-finite float) shows its default, as the processor loads
+    // it (FR-045, user ruling 2026-12-01).
+    auto loaded = std::make_unique<OwnedStatePacks>();
+    const StatePacks packs = loaded->refs();
+    const tresult result = readComponentState(state, packs);
+    if (result != kResultOk) {
+        return result;  // a refused stream (FR-046) changes nothing
+    }
+    componentStateToController(packs, [this](ParamID id, double v) { setParamNormalized(id, v); });
+    return kResultOk;
 }
 
-bool Controller::loadComponentStateWithEdits(IBStream* state) {
-    if (state == nullptr) {
-        return false;
-    }
-    // R-205: one load path. The stream is read once (an IBStream may not seek);
-    // the processor loads these bytes through its own setState, exactly as a host
-    // load (latch release, sustain / pressure reset, re-push).
-    std::vector<char> bytes;
-    {
-        constexpr int32 kChunkSize = 4096;
-        std::array<char, kChunkSize> chunk{};
-        int32 bytesRead = 0;
-        while (state->read(chunk.data(), kChunkSize, &bytesRead) == kResultOk && bytesRead > 0) {
-            bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + bytesRead);
-        }
-    }
-    MemoryStream memStream(bytes.data(), static_cast<TSize>(bytes.size()));
-
-    // FR-073: every restored value reaches the host as one Begin/Perform/End
-    // triple, carrying the (clamped) value setParamNormalized stored: automation,
-    // undo and the dirty flag. They equal what the processor holds after its
-    // setState. A stream with version > kCurrentStateVersion is rejected before
-    // any setter runs, and then the processor is not sent it either.
-    const tresult applied = applyStateStream(&memStream, [this](ParamID id, double v) {
-        beginEdit(id);
-        setParamNormalized(id, v);
-        performEdit(id, getParamNormalized(id));
-        endEdit(id);
-    });
-    if (applied != kResultOk) {
-        return false;
-    }
-
-    if (auto msg = owned(allocateMessage())) {
-        msg->setMessageID(kMsgLoadPresetState);
-        if (IAttributeList* attrs = msg->getAttributes()) {
-            attrs->setBinary(kMsgAttrPresetBytes, bytes.data(), static_cast<uint32>(bytes.size()));
-            sendMessage(msg);
-        }
-    }
-    return true;
-}
-
-IBStream* Controller::createComponentStateStream() {
-    // Ruinae controller_presets.cpp:372-385: delegate to the processor via the
-    // host's IComponent::getState - never re-serialize from the controller.
-    FUnknownPtr<IComponent> component(getComponentHandler());
-    if (!component) {
-        return nullptr;
-    }
-
-    auto* stream = new MemoryStream();
-    if (component->getState(stream) != kResultOk) {
-        stream->release();
-        return nullptr;
-    }
-
-    stream->seek(0, IBStream::kIBSeekSet, nullptr);
-    return stream;
-}
-
-template <typename SetParam>
-tresult Controller::applyStateStream(IBStream* state, const SetParam& setParam) {
-    // FR-047 / FR-040: the ...ToController helpers invert every processor mapping
-    // and are EOF-safe, in getState's write order (plan 4.9). The version handling
-    // and migration are loadStateStream's, the same function Processor::setState
-    // reads with (R-205). These loaders set each field as they read it and report
-    // true: after a failed read every later read fails too (the stream is at its
-    // end), matching the processor's short-circuit chain. `setParam` is the
-    // caller's setter (setComponentState: setParamNormalized; the load provider:
-    // with edits).
-    return loadStateStream(
-        state,
-        [&setParam](IBStreamer& in) {
-            loadGlobalParamsToController(in, setParam);
-            loadMacroParamsToController(in, setParam);
-            return true;
-        },
-        [&setParam](IBStreamer& in) {
-            loadGlobalParamsV2ExtToController(in, setParam);
-            loadCloudParamsToController(in, setParam);
-            loadNoiseParamsToController(in, setParam);
-            loadResonanceParamsToController(in, setParam);
-            loadEcologyParamsToController(in, setParam);
-            loadSubParamsToController(in, setParam);
-            loadSmearParamsToController(in, setParam);
-            loadEventsParamsToController(in, setParam);
-            loadEcosystemParamsToController(in, setParam);
-            loadBodyParamsToController(in, setParam);
-            loadSpaceParamsToController(in, setParam);
-            loadEnvelopeParamsToController(in, setParam);
-            loadBloomParamsToController(in, setParam);
-            loadGhostParamsToController(in, setParam);
-            loadLifeParamsToController(in, setParam);
-            return true;
-        },
-        [&setParam](IBStreamer& in) {
-            loadEcosystemParamsV3ExtToController(in, setParam);
-            return true;
-        });
+bool Controller::loadPresetState(IBStream* state) {
+    // R-205, state-path-audit T5: one load path. The bytes go to the processor,
+    // whose setState is the host-load path (latch release, sustain / pressure
+    // reset, re-push); this controller mirrors them through setComponentState (the
+    // same readComponentState version check and migration). A stream the processor
+    // refuses (a future version) reaches neither side. The host hears one
+    // restartComponent + setDirty, never a performEdit replay.
+    return Krate::Plugins::loadPresetStateSinglePath(
+        *this, state, [this](IBStream* mirror) { return setComponentState(mirror); });
 }
 
 tresult PLUGIN_API Controller::getParamStringByValue(ParamID tag, ParamValue valueNormalized,
@@ -336,9 +257,13 @@ void PLUGIN_API Controller::onDataExchangeBlocksReceived(DataExchangeUserContext
 
 tresult PLUGIN_API Controller::notify(IMessage* message) {
     // The IMessage fallback for hosts without the DataExchange API: the SDK
-    // helper decodes it into onDataExchangeBlocksReceived. Everything else goes
-    // to the base class unchanged.
+    // helper decodes it into onDataExchangeBlocksReceived. Then the preset-save
+    // reply; everything else goes to the base class unchanged.
     if (message != nullptr && dataExchangeReceiver_.onMessage(message)) {
+        return kResultOk;
+    }
+    // The processor's reply to a preset save (state-path-audit T1).
+    if (presetManager_ && Krate::Plugins::forwardStateBytes(message, *presetManager_)) {
         return kResultOk;
     }
     return EditControllerEx1::notify(message);

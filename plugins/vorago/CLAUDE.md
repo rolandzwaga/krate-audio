@@ -12,9 +12,13 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
   — `engine/` = `vorago_engine_config.h` (thin prepare-time config factories, no DSP);
   `parameters/` = one pack header per band (`global_params.h`, `macro_params.h`, `cloud_params.h` …
   `life_params.h`) plus `param_mapping.h` (tapers), `param_routes.h` (the route table) and
-  `state_migration.h` (`loadStateStream`: the one version check and migration, used by both
-  `Processor::setState` and `Controller::setComponentState`; a preset-browser load sends
-  `kMsgLoadPresetState` so the processor's `setState` runs on it too);
+  `component_state.h` (the state is the pack set, `StatePacks`; `writeComponentState` is the one writer,
+  `readComponentState` the one reader with the version check and migration, `componentStateToController` the
+  one mapping to normalized values, `handleParamChange` the processor's ID-band dispatch.
+  `Processor::setState` reads into a fresh default pack set and stores it into its packs with one
+  `copyComponentState`; `Controller::setComponentState` reads into a fresh default pack set and sets every parameter, so a field
+  a state lacks or rejects loads its default on both sides (user ruling 2026-12-01); a preset-browser load sends the
+  shared preset load message so the processor's `setState` runs on it too);
   `processor/sustain_latch.h` is the wrapper-side CC64 latch; `processor/ecosystem_frame.h` is the POD
   `EcosystemFrame` payload (shared by processor and controller) and `processor/ecosystem_frame_builder.h` its
   **processor-only** pure fill helpers; `ui/` holds `ecosystem_view.{h,cpp}` (`Vorago::UI::EcosystemView`, the
@@ -26,6 +30,9 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
 - **Buses:** 1 event input, 1 stereo audio output, **no `addAudioInput()`**. `kSupportedNumChannels` is
   `02` and `au-info.plist` declares exactly `Inputs 0 / Outputs 2`; a mismatch between the bus layout and
   those two files is the documented AU `-10875` init failure.
+- **State paths:** one writer (`Processor::getState`) and one apply path (`Processor::setState`) for host state,
+  preset save/load and factory presets; `checkPresetStatePaths` and `tools/lint-plugin-state-paths.js` hold it
+  (root `CLAUDE.md`, "Every Plugin Has One State Writer and One Apply Path").
 - **Param IDs:** flat base 0 with 100-ID section gaps. The **reserved map is load-bearing** — a later phase
   must claim its own band, never squat in another (code of record: the comment above
   `enum ParameterIDs` in `src/plugin_ids.h`, and the `k{Section}ParamRangeEnd` constants below it, which
@@ -91,9 +98,10 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
   | **v3 total** | | **436** |
 
   Packs are written in ascending ID band, fields in ID order. Load: version `> 3` → `kResultFalse`,
-  nothing changed; `≤ 1` → v1 block only, every Phase 12 field keeps its current value; `== 2` → the
-  pack chain, short-circuiting on EOF so a truncated stream restores its prefix and leaves the rest
-  unchanged; `== 3` → the same chain plus the 8-byte ecosystem rule-knob extension. Sustain pedal and
+  nothing changed; `≤ 1` → v1 block only, every Phase 12 field takes its registered default (C-7); `== 2` → the
+  pack chain, short-circuiting on EOF so a truncated stream restores its prefix and loads the rest at their
+  registered defaults, as does a non-finite float (user ruling 2026-12-01); `== 3` → the same chain plus the
+  8-byte ecosystem rule-knob extension. Sustain pedal and
   channel pressure are never written. The next format change appends after byte 436 — it never rewrites v3.
 - **Tests:** `vorago_tests` (the timed CPU cases — `Vorago_ProcessorCpu`, `Vorago_PresetCpu` — are hidden
   behind `[.perf]`; run them only via `node tools/run-cpu-tests.js vorago_tests`, alone). The factory-preset

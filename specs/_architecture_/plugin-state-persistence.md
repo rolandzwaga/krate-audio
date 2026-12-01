@@ -207,24 +207,14 @@ if (version >= 15) {
 // Pitch Follower: MinHz=80, MaxHz=2000, Confidence=0.5, Speed=50ms
 // Transient: Sensitivity=0.5, Attack=2ms, Decay=50ms
 
-// In Controller::setComponentState():
-if (version >= 13) {
-    loadMacroParamsToController(streamer, setParam);
-    loadRunglerParamsToController(streamer, setParam);
-}
-if (version >= 14) {
-    loadSettingsParamsToController(streamer, setParam);
-}
-if (version < 14) {
-    setParam(kSettingsGainCompensationId, 0.0);  // OFF for pre-spec-058 presets
-}
-if (version >= 15) {
-    loadEnvFollowerParamsToController(streamer, setParam);
-    loadSampleHoldParamsToController(streamer, setParam);
-    loadRandomParamsToController(streamer, setParam);
-    loadPitchFollowerParamsToController(streamer, setParam);
-    loadTransientParamsToController(streamer, setParam);
-}
+// The controller no longer parses the stream: Controller::setComponentState reads it through the
+// same readComponentState into scratch packs, then maps each pack (Controller::applyStateToParams):
+applyMacroParamsToController(packs.macroParams_, setParam);
+applyRunglerParamsToController(packs.runglerParams_, setParam);
+applySettingsParamsToController(packs.settingsParams_, setParam);
+applyEnvFollowerParamsToController(packs.envFollowerParams_, setParam);
+// ... one apply*ParamsToController per pack, so the controller shows exactly what the
+// processor loaded, migrations included.
 ```
 
 ---
@@ -494,7 +484,7 @@ The key distinction from other EOF-safe patterns: only the **first** Euclidean f
 
 ### Controller Sync
 
-When `loadArpParamsToController()` reads Euclidean data, it propagates values to the controller via `setParamNormalized()` with inverse mappings:
+When the controller applies the read arp pack (`applyArpParamsToController()`), it sets the Euclidean values via `setParamNormalized()` with inverse mappings:
 
 | Parameter | Inverse Mapping |
 |-----------|----------------|
@@ -559,7 +549,7 @@ The key distinction: only the **first** condition field (`conditionLaneLength`) 
 
 ### Controller Sync
 
-When `loadArpParamsToController()` reads condition data, it propagates values to the controller via `setParamNormalized()` with inverse mappings:
+When the controller applies the read arp pack (`applyArpParamsToController()`), it sets the condition values via `setParamNormalized()` with inverse mappings:
 
 | Parameter | Inverse Mapping |
 |-----------|----------------|
@@ -614,7 +604,7 @@ The key distinction: only the **first** Spice/Humanize field (`spice`) at EOF is
 
 ### Controller Sync
 
-When `loadArpParamsToController()` reads Spice/Humanize data, it propagates values to the controller via `setParamNormalized()`:
+When the controller applies the read arp pack (`applyArpParamsToController()`), it sets the Spice/Humanize values via `setParamNormalized()`:
 
 | Parameter | Inverse Mapping |
 |-----------|----------------|

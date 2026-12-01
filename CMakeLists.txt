@@ -658,16 +658,50 @@ add_subdirectory(plugins/profundum)
 # ==============================================================================
 # Tools (Shared development tools)
 # ==============================================================================
+# The generator saves what Iterum::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for vorago_preset_generator.
 add_executable(preset_generator
     tools/preset_generator.cpp
+    plugins/iterum/src/processor/processor.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory and moduleHandle stubs
+    plugins/iterum/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/iterum/src       # "processor/processor.h", "parameters/component_state_writer.h"
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(preset_generator PRIVATE cxx_std_20)
 set_target_properties(preset_generator PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 
+# The generator saves what Disrumpo::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for vorago_preset_generator.
 add_executable(disrumpo_preset_generator
     tools/disrumpo_preset_generator.cpp
+    plugins/disrumpo/src/dsp/distortion_adapter.cpp
+    plugins/disrumpo/src/dsp/morph_engine.cpp
+    plugins/disrumpo/src/processor/processor.cpp
+    plugins/disrumpo/src/processor/processor_state.cpp
+    plugins/disrumpo/src/state/component_state.cpp
+    plugins/disrumpo/src/processor/processor_params.cpp
+    plugins/disrumpo/src/processor/processor_messaging.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/disrumpo_preset_generator.cpp.
+    plugins/disrumpo/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(disrumpo_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(disrumpo_preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/disrumpo/src     # "processor/processor.h", "state_codec.h", "plugin_ids.h"
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(disrumpo_preset_generator PRIVATE cxx_std_20)
 set_target_properties(disrumpo_preset_generator PROPERTIES
@@ -683,8 +717,29 @@ add_custom_target(generate_disrumpo_presets
     VERBATIM
 )
 
+# The generator saves what Ruinae::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for gradus_preset_generator.
 add_executable(ruinae_preset_generator
     tools/ruinae_preset_generator.cpp
+    plugins/ruinae/src/processor/processor.cpp
+    plugins/ruinae/src/processor/processor_state.cpp
+    plugins/ruinae/src/processor/processor_params.cpp
+    plugins/ruinae/src/processor/processor_midi.cpp
+    plugins/ruinae/src/processor/processor_messaging.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/ruinae_preset_generator.cpp.
+    plugins/ruinae/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(ruinae_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(ruinae_preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/ruinae/src       # "processor/processor.h", "parameters/state_packs.h"
+    ${CMAKE_SOURCE_DIR}/tools                    # ruinae_preset_format.h
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(ruinae_preset_generator PRIVATE cxx_std_20)
 set_target_properties(ruinae_preset_generator PROPERTIES
@@ -700,8 +755,31 @@ add_custom_target(generate_ruinae_presets
     VERBATIM
 )
 
+# The generator saves what Innexus::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for vorago_preset_generator.
 add_executable(innexus_preset_generator
     tools/innexus_preset_generator.cpp
+    plugins/innexus/src/processor/processor.cpp
+    plugins/innexus/src/processor/processor_params.cpp
+    plugins/innexus/src/processor/processor_state.cpp
+    plugins/innexus/src/processor/processor_midi.cpp
+    plugins/innexus/src/processor/processor_messages.cpp
+    plugins/innexus/src/dsp/sample_analyzer.cpp
+    plugins/innexus/src/dsp/live_analysis_pipeline.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/innexus_preset_generator.cpp.
+    plugins/innexus/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(innexus_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(innexus_preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/innexus/src      # "processor/processor.h", "state/component_state.h"
+    ${CMAKE_SOURCE_DIR}/extern/dr_libs           # the sample analyzer's WAV reader
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(innexus_preset_generator PRIVATE cxx_std_20)
 set_target_properties(innexus_preset_generator PROPERTIES
@@ -717,8 +795,25 @@ add_custom_target(generate_innexus_presets
     VERBATIM
 )
 
+# The generator saves what Gradus::Processor::getState writes (state-path audit T4, route C), so the
+# processor is compiled into it, as for vorago_preset_generator.
 add_executable(gradus_preset_generator
     tools/gradus_preset_generator.cpp
+    plugins/gradus/src/processor/processor.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/gradus_preset_generator.cpp.
+    plugins/gradus/tests/vstgui_test_stubs.cpp
+)
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(gradus_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
+target_include_directories(gradus_preset_generator PRIVATE
+    ${CMAKE_SOURCE_DIR}/plugins/gradus/src       # "processor/processor.h", "parameters/component_state_writer.h"
+    ${CMAKE_SOURCE_DIR}/tools                    # gradus_preset_format.h
+    ${vst3sdk_SOURCE_DIR}
 )
 target_compile_features(gradus_preset_generator PRIVATE cxx_std_20)
 set_target_properties(gradus_preset_generator PROPERTIES
@@ -730,13 +825,26 @@ set_target_properties(gradus_preset_generator PROPERTIES
 add_custom_target(generate_gradus_presets
     COMMAND gradus_preset_generator "${CMAKE_SOURCE_DIR}/plugins/gradus/resources/presets"
     DEPENDS gradus_preset_generator
-    COMMENT "Generating Gradus factory presets (25 presets across 8 categories)"
+    COMMENT "Generating Gradus factory presets (60 presets across 11 categories)"
     VERBATIM
 )
 
+# The generator saves what Membrum::Processor's kit-preset writer returns (state-path audit T4, route C), so the
+# processor and its voice pool are compiled into it (not membrum_core, which carries the controller and UI).
 add_executable(membrum_preset_generator
     tools/membrum_preset_generator.cpp
+    plugins/membrum/src/processor/processor.cpp
+    plugins/membrum/src/voice_pool/voice_pool.cpp
+    plugins/membrum/src/voice_pool/strike_norm_table.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
+    # GetPluginFactory stub ONLY; moduleHandle is defined in tools/membrum_preset_generator.cpp.
+    plugins/membrum/tests/vstgui_test_stubs.cpp
 )
+# NO vstgui_support and NO Catch2: the generator must not pull either in.
+target_link_libraries(membrum_preset_generator PRIVATE KrateDSP KratePluginsShared membrum_dsp membrum_preset_io sdk)
 target_compile_features(membrum_preset_generator PRIVATE cxx_std_20)
 # Fix plan T1.22: the generator stores base values through the plugin's own
 # macro-offset header (plugins/membrum/src/dsp/macro_offsets.h). T1.23: it
@@ -746,6 +854,7 @@ target_compile_features(membrum_preset_generator PRIVATE cxx_std_20)
 target_include_directories(membrum_preset_generator PRIVATE
     "${CMAKE_SOURCE_DIR}/plugins/membrum/src"
     "${CMAKE_SOURCE_DIR}/dsp/include"
+    "${vst3sdk_SOURCE_DIR}"
 )
 set_target_properties(membrum_preset_generator PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
@@ -926,11 +1035,17 @@ add_executable(profundum_preset_generator
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
     # GetPluginFactory stub ONLY; moduleHandle is defined in tools/profundum_preset_generator.cpp.
     plugins/profundum/tests/vstgui_test_stubs.cpp
+    # Processor::notify forwards to the shared preset state transport (state-path audit T5), which needs the
+    # preset manager and its paths: compiled here as sources, since KratePluginsShared links VSTGUI.
+    plugins/shared/src/preset/preset_state_transport.cpp
+    plugins/shared/src/preset/preset_manager.cpp
+    plugins/shared/src/platform/preset_paths.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/vstpresetfile.cpp
 )
 
 # NO VSTGUI (neither vstgui nor vstgui_support) and NO Catch2 (SC-010): KratePluginsShared links
-# vstgui PUBLIC (plugins/shared/CMakeLists.txt), so it is NOT linked here; the generator needs only the
-# header-only plugins/shared/src/midi/sustain_latch.h (processor.h), added as an include directory below.
+# vstgui PUBLIC (plugins/shared/CMakeLists.txt), so it is NOT linked here; the generator needs the
+# header-only plugins/shared/src/midi/sustain_latch.h (processor.h) and the four preset sources above.
 # hwy: goertzel_bank_simd.cpp uses Highway directly.
 target_link_libraries(profundum_preset_generator PRIVATE KrateDSP hwy sdk)
 

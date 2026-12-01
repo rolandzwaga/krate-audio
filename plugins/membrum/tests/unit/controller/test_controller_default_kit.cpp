@@ -8,6 +8,7 @@
 #include "dsp/pad_config.h"
 #include "plugin_ids.h"
 #include "state/state_codec.h"
+#include "preset_save_support.h"
 
 #include "public.sdk/source/common/memorystream.h"
 #include "pluginterfaces/base/ibstream.h"
@@ -52,13 +53,14 @@ TEST_CASE("Controller: a fresh instance shows and defaults to the kit the proces
         REQUIRE(processor.getState(&procState) == kResultOk);
         const auto procBytes = streamBytes(procState);
 
-        // The controller's own save path (kit preset), written without the
-        // session-scoped uiMode the processor never writes.
-        IBStream* saved = controller.kitPresetStateProvider();
-        REQUIRE(saved != nullptr);
+        // The kit a processor writes once it holds every value the controller
+        // shows (a kit preset save is the processor's own, state-path-audit
+        // T3), compared without the session-scoped uiMode getState never
+        // writes.
+        auto saved = Membrum::TestHelpers::streamOfBytes(
+            Membrum::TestHelpers::kitPresetFromControllerParams(controller));
         Membrum::State::KitSnapshot kit;
-        const auto readResult = Membrum::State::readKitBlob(saved, kit);
-        saved->release();
+        const auto readResult = Membrum::State::readComponentState(saved, kit);
         REQUIRE(readResult == kResultOk);
         kit.hasSession = false;
         MemoryStream ctrlState;

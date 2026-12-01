@@ -149,7 +149,7 @@ bool loadFactoryKit(const char* category, const char* name, State::KitSnapshot& 
     int32 w = 0;
     ms.write(comp.data(), static_cast<int32>(comp.size()), &w);
     ms.seek(0, IBStream::kIBSeekSet, nullptr);
-    return State::readKitBlob(&ms, snap) == kResultOk;
+    return State::readComponentState(&ms, snap) == kResultOk;
 }
 
 // The audit limiter probe's neutralAll(): every post-bank stage neutral. Since

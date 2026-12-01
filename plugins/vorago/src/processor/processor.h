@@ -16,6 +16,7 @@
 #include "parameters/bloom_params.h"
 #include "parameters/body_params.h"
 #include "parameters/cloud_params.h"
+#include "parameters/component_state.h"
 #include "parameters/ecology_params.h"
 #include "parameters/ecosystem_params.h"
 #include "parameters/envelope_params.h"
@@ -93,8 +94,8 @@ public:
     // Phase 13 FR-021 (plan 4.2): the EcosystemFrame DataExchange lifecycle.
     Steinberg::tresult PLUGIN_API connect(Steinberg::Vst::IConnectionPoint* other) override;
     Steinberg::tresult PLUGIN_API disconnect(Steinberg::Vst::IConnectionPoint* other) override;
-    /// kMsgLoadPresetState (binary kMsgAttrPresetBytes): a preset-browser load runs
-    /// setState on the bytes (R-205). Message thread, like setState.
+    /// The shared preset state messages (preset_state_transport.h): a browser load
+    /// runs setState on the bytes (R-205), a save gets getState's. Message thread.
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     // ---- Phase 13 test seams (plan 4.1). Shipping logic branches only on the
@@ -216,6 +217,8 @@ private:
     void pushVoiceParams() noexcept;
     void pushMacroBases() noexcept;
     void markDirty(Steinberg::Vst::ParamID id) noexcept;
+    /// The processor's packs as the component state (component_state.h).
+    [[nodiscard]] StatePacks statePacks() noexcept;
     void collectPedalPoints(Steinberg::Vst::IParamValueQueue* queue,
                             Steinberg::int32 count) noexcept;
     void applyPedalPoint(const PedalPoint& p) noexcept;

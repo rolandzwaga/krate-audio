@@ -21,6 +21,7 @@
 #include "vstgui/lib/controls/coptionmenu.h"
 #include "outline_button.h"
 #include "vstgui/lib/controls/icontrollistener.h"
+#include "vstgui/lib/cvstguitimer.h"
 
 #include <string>
 #include <vector>
@@ -84,6 +85,14 @@ private:
 
     void createDialogViews();
     void onSaveConfirm();
+
+    // T1: a save waiting for the processor's state reply
+    bool waitingForSave_ = false;
+    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> pendingSaveTimer_;
+    void handleSaveOutcome(bool saved);
+    void onLateSaveFinished(bool saved);
+    void stopWaitingForSave();
+    void cancelWaitingSave();
 
     // Keyboard hook registration
     void registerKeyboardHook();

@@ -1244,8 +1244,10 @@ TEST_CASE("Version migration: v4 preset loads sweep with defaults for mod/morph"
     reader.readFloat(sweepIntensity);
 
     REQUIRE(sweepEnable == 1);
-    // Verify sweep freq/width/intensity round-trip (within tolerance due to normalize/denormalize)
-    REQUIRE_THAT(static_cast<double>(sweepFreq), Catch::Matchers::WithinAbs(0.8, 0.01));
+    // Verify sweep freq/width/intensity round-trip. The v4 stream stored the frequency normalized; from v14 the
+    // state stores it in Hz, so the saved value is the frequency that norm 0.8 names.
+    REQUIRE_THAT(static_cast<double>(sweepFreq),
+                 Catch::Matchers::WithinRel(static_cast<double>(sweepFreqNormToHz(0.8f)), 1e-4));
     REQUIRE_THAT(static_cast<double>(sweepWidth), Catch::Matchers::WithinAbs(0.4, 0.01));
     REQUIRE_THAT(static_cast<double>(sweepIntensity), Catch::Matchers::WithinAbs(0.7, 0.01));
 }

@@ -7,6 +7,7 @@ add_executable(seraphis_tests
     unit/processor_bus_test.cpp
     unit/param_denorm_test.cpp
     unit/state_roundtrip_test.cpp
+    unit/component_state_paths_test.cpp   # state-path Phase 5 T9.5: one state through both load paths
     unit/midi_event_test.cpp
     unit/lifecycle_test.cpp
     unit/controller/editor_lifecycle_test.cpp
@@ -63,6 +64,9 @@ add_executable(seraphis_tests
     # seam, which none of the above drives (they all call Processor::setState
     # directly). See the TU banner.
     integration/preset_load_test.cpp
+    # state-path-audit: one state writer, one apply path (the shared probe), T7.1
+    integration/preset_state_paths_test.cpp
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
 
     # SECOND compilation of every plugin .cpp (needed by the plugin-shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp

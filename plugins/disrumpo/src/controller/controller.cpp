@@ -9,11 +9,13 @@
 #include "controller/sub_controllers.h"
 #include "plugin_ids.h"
 #include "state_codec.h"
+#include "state/component_state.h"
 #include <krate/dsp/core/modulation_types.h>
 #include "version.h"
 #include "dsp/band_state.h"
 #include "dsp/shape_slot_descriptors.h"
 #include "preset/disrumpo_preset_config.h"
+#include "preset/preset_state_transport.h"
 #include "controller/views/spectrum_display.h"
 #include "controller/views/morph_pad.h"
 #include "controller/views/dynamic_node_selector.h"
@@ -123,23 +125,31 @@ Steinberg::tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     midiCCManager_ = std::make_unique<Krate::Plugins::MidiCCManager>();
 
     // Preset Manager (Spec 010)
-    presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeDisrumpoPresetConfig(), nullptr, this);
-
-    presetManager_->setStateProvider([this]() -> Steinberg::IBStream* {
-        return this->createComponentStateStream();
-    });
-
-    presetManager_->setLoadProvider(
-        [this](Steinberg::IBStream* state,
-               const Krate::Plugins::PresetInfo& /*info*/) -> bool {
-            return this->loadComponentStateWithNotify(state);
-        });
+    createPresetManager({}, {});
 
     // Update checker
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeDisrumpoUpdateConfig());
 
     return Steinberg::kResultTrue;
+}
+
+void Controller::createPresetManager(std::filesystem::path userDirOverride,
+                                     std::filesystem::path factoryDirOverride) {
+    // One state writer, one apply path (specs/state-path-audit T1, T2, T5): a save writes the processor's own
+    // getState bytes, asked for by message (the controller's re-serializer, which wrote an empty Comp chunk, is
+    // gone); a load runs the processor's loadState and mirrors the same bytes through the one parser, both keeping
+    // their own instance ID, with no performEdit replay.
+    presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
+        makeDisrumpoPresetConfig(), std::move(userDirOverride), std::move(factoryDirOverride));
+    presetManager_->setStateRequester(
+        [this](std::uint32_t requestId) { return Krate::Plugins::requestProcessorState(*this, requestId); });
+    presetManager_->setLoadProvider(
+        [this](Steinberg::IBStream* state, const Krate::Plugins::PresetInfo& /*info*/) -> bool {
+            return Krate::Plugins::loadPresetStateSinglePath(
+                *this, state,
+                [this](Steinberg::IBStream* mirror) { return applyComponentState(mirror, /*adoptInstanceId*/ false); },
+                Krate::Plugins::PresetLoadKind{.kind = kPresetLoadKeepInstanceIdKind});
+        });
 }
 
 Steinberg::tresult PLUGIN_API Controller::terminate() {
@@ -157,11 +167,13 @@ Steinberg::tresult PLUGIN_API Controller::terminate() {
 // ==============================================================================
 
 // ==============================================================================
-// Shared Component State Parser
+// State -> parameters (state-path audit Phase 5)
 // ==============================================================================
-// Single implementation of binary state parsing, parameterized by how each
-// parameter value is applied. setComponentState() passes setParamNormalized;
-// loadComponentStateWithNotify() passes editParamWithNotify.
+// The controller reads a component state with readComponentState (state/component_state.h), the one reader
+// Processor::setState uses too: every version gate and migration lives there. applyStateToParams then maps the
+// sections the stream carried onto the normalized parameters, the only conversion left on this side (the VST3
+// boundary). A section the stream did not carry leaves its parameters as they are, as the processor keeps its live
+// values for it.
 
 namespace {
 
@@ -171,475 +183,206 @@ Steinberg::Vst::ParamID customCurvePointParamId(int index, bool y) {
     return makeSweepParamId(static_cast<SweepParamType>(base + index * 2));
 }
 
+/// A linear range's value -> the normalized parameter that toPlain turns back into it exactly.
+double rangeNorm(const LinearRange& range, float plain) {
+    return static_cast<double>(range.toStoredNorm(plain));
+}
+
+double noteNorm(Krate::DSP::NoteValue note, Krate::DSP::NoteModifier modifier) {
+    return listIndexToNorm(noteToStreamIndex(note, modifier), kNoteValueCount);
+}
+
+double onOff(bool on) { return on ? 1.0 : 0.0; }
+
 }  // namespace
 
-template <typename ParamSetter>
-bool Controller::parseComponentState(Steinberg::IBStreamer& streamer, int32_t version,
-                                     ParamSetter&& setter) { // NOLINT(cppcoreguidelines-missing-std-forward): setter is intentionally used as callable without forwarding
+void Controller::applyStateToParams(const ComponentState& s, const ComponentStateTrailer& trailer,
+                                    bool adoptInstanceId) {
+    const auto set = [this](Steinberg::Vst::ParamID id, double value) { setParamNormalized(id, value); };
+
     // Global parameters (v1+)
-    float inputGain = 0.5f;
-    float outputGain = 0.5f;
-    float globalMix = 1.0f;
-
-    if (!streamer.readFloat(inputGain)) return false;
-    if (!streamer.readFloat(outputGain)) return false;
-    if (!streamer.readFloat(globalMix)) return false;
-
-    setter(makeGlobalParamId(GlobalParamType::kGlobalInputGain), inputGain);
-    setter(makeGlobalParamId(GlobalParamType::kGlobalOutputGain), outputGain);
-    setter(makeGlobalParamId(GlobalParamType::kGlobalMix), globalMix);
+    set(makeGlobalParamId(GlobalParamType::kGlobalInputGain), s.inputGain);
+    set(makeGlobalParamId(GlobalParamType::kGlobalOutputGain), s.outputGain);
+    set(makeGlobalParamId(GlobalParamType::kGlobalMix), s.globalMix);
 
     // Band management (v2+)
-    if (version >= 2) {
-        int32_t bandCount = 4;
-        if (streamer.readInt32(bandCount)) {
-            setter(makeGlobalParamId(GlobalParamType::kGlobalBandCount), listIndexToNorm(bandCount - 1, kMaxBands));
+    if (s.hasBands) {
+        set(makeGlobalParamId(GlobalParamType::kGlobalBandCount), listIndexToNorm(s.bandCount - 1, kMaxBands));
+        for (int b = 0; b < kMaxBands; ++b) {
+            const auto band = static_cast<uint8_t>(b);
+            const auto& bs = s.bandStates[static_cast<size_t>(b)];
+            if (auto* gainParam = getParameterObject(makeBandParamId(band, BandParamType::kBandGain)))
+                set(gainParam->getInfo().id, gainParam->toNormalized(bs.gainDb));
+            if (auto* panParam = getParameterObject(makeBandParamId(band, BandParamType::kBandPan)))
+                set(panParam->getInfo().id, panParam->toNormalized(bs.pan));
+            set(makeBandParamId(band, BandParamType::kBandSolo), onOff(bs.solo));
+            set(makeBandParamId(band, BandParamType::kBandBypass), onOff(bs.bypass));
+            set(makeBandParamId(band, BandParamType::kBandMute), onOff(bs.mute));
         }
-
-        constexpr int kV7MaxBands = 8;
-        const int streamBands = (version <= 7) ? kV7MaxBands : kMaxBands;
-        for (int b = 0; b < streamBands; ++b) {
-            float gain = 0.0f;
-            float pan = 0.0f;
-            Steinberg::int8 soloInt = 0;
-            Steinberg::int8 bypassInt = 0;
-            Steinberg::int8 muteInt = 0;
-
-            streamer.readFloat(gain);
-            streamer.readFloat(pan);
-            streamer.readInt8(soloInt);
-            streamer.readInt8(bypassInt);
-            streamer.readInt8(muteInt);
-
-            if (b < kMaxBands) {
-                auto* gainParam = getParameterObject(makeBandParamId(static_cast<uint8_t>(b), BandParamType::kBandGain));
-                if (gainParam)
-                    setter(gainParam->getInfo().id, gainParam->toNormalized(gain));
-                auto* panParam = getParameterObject(makeBandParamId(static_cast<uint8_t>(b), BandParamType::kBandPan));
-                if (panParam)
-                    setter(panParam->getInfo().id, panParam->toNormalized(pan));
-                setter(makeBandParamId(static_cast<uint8_t>(b), BandParamType::kBandSolo), soloInt != 0 ? 1.0 : 0.0);
-                setter(makeBandParamId(static_cast<uint8_t>(b), BandParamType::kBandBypass), bypassInt != 0 ? 1.0 : 0.0);
-                setter(makeBandParamId(static_cast<uint8_t>(b), BandParamType::kBandMute), muteInt != 0 ? 1.0 : 0.0);
-            }
-        }
-
-        const int streamCrossovers = (version <= 7) ? 7 : (kMaxBands - 1);
-        for (int i = 0; i < streamCrossovers; ++i) {
-            float freq = 1000.0f;
-            if (streamer.readFloat(freq)) {
-                if (i < kMaxBands - 1)
-                    setter(makeCrossoverParamId(static_cast<uint8_t>(i)), crossoverHzToNormExact(freq));
-            }
-        }
+    }
+    for (int c = 0; c < kMaxBands - 1; ++c) {
+        if (s.hasCrossover[static_cast<size_t>(c)])
+            set(makeCrossoverParamId(static_cast<uint8_t>(c)), crossoverHzToNormExact(s.crossoverHz[static_cast<size_t>(c)]));
     }
 
     // Sweep System (v4+)
-    if (version >= 4) {
-        Steinberg::int8 sweepEnable = 0;
-        float sweepFreqNorm = 0.566f;
-        float sweepWidthNorm = 0.286f;
-        float sweepIntensityNorm = 0.25f;
-        Steinberg::int8 sweepFalloff = 1;
-        Steinberg::int8 sweepMorphLink = 0;
+    if (s.hasSweep) {
+        set(makeSweepParamId(SweepParamType::kSweepEnable), onOff(s.sweepEnabled));
+        set(makeSweepParamId(SweepParamType::kSweepFrequency),
+            storedNormFor(s.sweepFrequencyHz, sweepFreqHzToNorm(s.sweepFrequencyHz),
+                          [](float norm) { return sweepFreqNormToHz(norm); }));
+        set(makeSweepParamId(SweepParamType::kSweepWidth), s.sweepWidthNorm);
+        set(makeSweepParamId(SweepParamType::kSweepIntensity), s.sweepIntensityNorm);
+        set(makeSweepParamId(SweepParamType::kSweepFalloff), onOff(s.sweepFalloff != SweepFalloff::Sharp));
+        set(makeSweepParamId(SweepParamType::kSweepMorphLink),
+            listIndexToNorm(static_cast<int>(s.sweepMorphLink), kMorphLinkModeCount));
 
-        if (streamer.readInt8(sweepEnable))
-            setter(makeSweepParamId(SweepParamType::kSweepEnable), sweepEnable != 0 ? 1.0 : 0.0);
-        if (streamer.readFloat(sweepFreqNorm))
-            setter(makeSweepParamId(SweepParamType::kSweepFrequency), sweepFreqNorm);
-        if (streamer.readFloat(sweepWidthNorm))
-            setter(makeSweepParamId(SweepParamType::kSweepWidth), sweepWidthNorm);
-        if (streamer.readFloat(sweepIntensityNorm))
-            setter(makeSweepParamId(SweepParamType::kSweepIntensity), sweepIntensityNorm);
-        if (streamer.readInt8(sweepFalloff))
-            setter(makeSweepParamId(SweepParamType::kSweepFalloff), sweepFalloff != 0 ? 1.0 : 0.0);
-        if (streamer.readInt8(sweepMorphLink))
-            setter(makeSweepParamId(SweepParamType::kSweepMorphLink), listIndexToNorm(sweepMorphLink, kMorphLinkModeCount));
+        set(makeSweepParamId(SweepParamType::kSweepLFOEnable), onOff(s.sweepLfoEnabled));
+        set(makeSweepParamId(SweepParamType::kSweepLFORate), lfoRateHzToStoredNorm(s.sweepLfoRateHz));
+        set(makeSweepParamId(SweepParamType::kSweepLFOWaveform),
+            listIndexToNorm(static_cast<int>(s.sweepLfoWaveform), kLfoShapeCount));
+        set(makeSweepParamId(SweepParamType::kSweepLFODepth), s.sweepLfoDepth);
+        set(makeSweepParamId(SweepParamType::kSweepLFOSync), onOff(s.sweepLfoSync));
+        set(makeSweepParamId(SweepParamType::kSweepLFONoteValue), noteNorm(s.sweepLfoNoteValue, s.sweepLfoNoteModifier));
 
-        // Sweep LFO
-        Steinberg::int8 lfoEnable = 0;
-        float lfoRateNorm = 0.606f;
-        Steinberg::int8 lfoWaveform = 0;
-        float lfoDepth = 0.0f;
-        Steinberg::int8 lfoSync = 0;
-        Steinberg::int8 lfoNoteIndex = 0;
-
-        if (streamer.readInt8(lfoEnable))
-            setter(makeSweepParamId(SweepParamType::kSweepLFOEnable), lfoEnable != 0 ? 1.0 : 0.0);
-        if (streamer.readFloat(lfoRateNorm))
-            setter(makeSweepParamId(SweepParamType::kSweepLFORate), lfoRateNorm);
-        if (streamer.readInt8(lfoWaveform))
-            setter(makeSweepParamId(SweepParamType::kSweepLFOWaveform), listIndexToNorm(lfoWaveform, kLfoShapeCount));
-        if (streamer.readFloat(lfoDepth))
-            setter(makeSweepParamId(SweepParamType::kSweepLFODepth), lfoDepth);
-        if (streamer.readInt8(lfoSync))
-            setter(makeSweepParamId(SweepParamType::kSweepLFOSync), lfoSync != 0 ? 1.0 : 0.0);
-        if (streamer.readInt8(lfoNoteIndex)) {
-            int noteIdx = static_cast<int>(static_cast<unsigned char>(lfoNoteIndex));
-            if (version <= 9)
-                noteIdx = kOldNoteIdxToNewDropdown[std::clamp(noteIdx, 0, 14)];
-            setter(makeSweepParamId(SweepParamType::kSweepLFONoteValue), listIndexToNorm(noteIdx, kNoteValueCount));
-        }
-
-        // Sweep Envelope
-        Steinberg::int8 envEnable = 0;
-        float envAttackNorm = 0.091f;
-        float envReleaseNorm = 0.184f;
-        float envSensitivity = 0.5f;
-
-        if (streamer.readInt8(envEnable))
-            setter(makeSweepParamId(SweepParamType::kSweepEnvEnable), envEnable != 0 ? 1.0 : 0.0);
-        if (streamer.readFloat(envAttackNorm))
-            setter(makeSweepParamId(SweepParamType::kSweepEnvAttack), envAttackNorm);
-        if (streamer.readFloat(envReleaseNorm))
-            setter(makeSweepParamId(SweepParamType::kSweepEnvRelease), envReleaseNorm);
-        if (streamer.readFloat(envSensitivity))
-            setter(makeSweepParamId(SweepParamType::kSweepEnvSensitivity), envSensitivity);
+        set(makeSweepParamId(SweepParamType::kSweepEnvEnable), onOff(s.sweepEnvEnabled));
+        set(makeSweepParamId(SweepParamType::kSweepEnvAttack), rangeNorm(kSweepEnvAttackMsRange, s.sweepEnvAttackMs));
+        set(makeSweepParamId(SweepParamType::kSweepEnvRelease), rangeNorm(kSweepEnvReleaseMsRange, s.sweepEnvReleaseMs));
+        set(makeSweepParamId(SweepParamType::kSweepEnvSensitivity), s.sweepEnvSensitivity);
 
         // Custom Curve: mirrored into the curve params, which the preset writer stores
-        int32_t pointCount = kMinBreakpoints;
-        if (streamer.readInt32(pointCount)) {
-            pointCount = std::clamp(pointCount, kMinBreakpoints, kMaxBreakpoints);
-            setter(makeSweepParamId(SweepParamType::kSweepCustomCurvePointCount),
-                   listIndexToNorm(pointCount - kMinBreakpoints, kMaxBreakpoints - kMinBreakpoints + 1));
-            for (int32_t i = 0; i < pointCount; ++i) {
-                float px = 0.0f;
-                float py = 0.0f;
-                const bool readX = streamer.readFloat(px);
-                const bool readY = streamer.readFloat(py);
-                if (readX)
-                    setter(customCurvePointParamId(i, false), static_cast<double>(px));
-                if (readY)
-                    setter(customCurvePointParamId(i, true), static_cast<double>(py));
-            }
+        const int pointCount = std::clamp(s.customCurve.getBreakpointCount(), kMinBreakpoints, kMaxBreakpoints);
+        set(makeSweepParamId(SweepParamType::kSweepCustomCurvePointCount),
+            listIndexToNorm(pointCount - kMinBreakpoints, kMaxBreakpoints - kMinBreakpoints + 1));
+        for (int i = 0; i < pointCount; ++i) {
+            const auto bp = s.customCurve.getBreakpoint(i);
+            set(customCurvePointParamId(i, false), static_cast<double>(bp.x));
+            set(customCurvePointParamId(i, true), static_cast<double>(bp.y));
         }
     }
 
     // Modulation System (v5+)
-    if (version >= 5) {
-        // LFO 1
-        float lfo1RateNorm = 0.5f;
-        if (streamer.readFloat(lfo1RateNorm))
-            setter(makeModParamId(ModParamType::kLFO1Rate), lfo1RateNorm);
-        Steinberg::int8 lfo1Shape = 0;
-        if (streamer.readInt8(lfo1Shape))
-            setter(makeModParamId(ModParamType::kLFO1Shape), listIndexToNorm(lfo1Shape, kLfoShapeCount));
-        float lfo1Phase = 0.0f;
-        if (streamer.readFloat(lfo1Phase))
-            setter(makeModParamId(ModParamType::kLFO1Phase), lfo1Phase);
-        Steinberg::int8 lfo1Sync = 0;
-        if (streamer.readInt8(lfo1Sync))
-            setter(makeModParamId(ModParamType::kLFO1Sync), lfo1Sync != 0 ? 1.0 : 0.0);
-        Steinberg::int8 lfo1NoteIdx = 0;
-        if (streamer.readInt8(lfo1NoteIdx)) {
-            int noteIdx = static_cast<int>(static_cast<unsigned char>(lfo1NoteIdx));
-            if (version <= 9)
-                noteIdx = kOldNoteIdxToNewDropdown[std::clamp(noteIdx, 0, 14)];
-            setter(makeModParamId(ModParamType::kLFO1NoteValue), listIndexToNorm(noteIdx, kNoteValueCount));
-        }
-        Steinberg::int8 lfo1Unipolar = 0;
-        if (streamer.readInt8(lfo1Unipolar))
-            setter(makeModParamId(ModParamType::kLFO1Unipolar), lfo1Unipolar != 0 ? 1.0 : 0.0);
-        Steinberg::int8 lfo1Retrigger = 1;
-        if (streamer.readInt8(lfo1Retrigger))
-            setter(makeModParamId(ModParamType::kLFO1Retrigger), lfo1Retrigger != 0 ? 1.0 : 0.0);
+    if (s.hasModulation) {
+        const auto lfo = [&](const ModLfoState& l, ModParamType rate, ModParamType shape, ModParamType phase,
+                             ModParamType sync, ModParamType note, ModParamType unipolar, ModParamType retrigger) {
+            set(makeModParamId(rate), lfoRateHzToStoredNorm(l.rateHz));
+            set(makeModParamId(shape), listIndexToNorm(static_cast<int>(l.waveform), kLfoShapeCount));
+            set(makeModParamId(phase), rangeNorm(kLfoPhaseDegRange, l.phaseDeg));
+            set(makeModParamId(sync), onOff(l.tempoSync));
+            set(makeModParamId(note), noteNorm(l.noteValue, l.noteModifier));
+            set(makeModParamId(unipolar), onOff(l.unipolar));
+            set(makeModParamId(retrigger), onOff(l.retrigger));
+        };
+        lfo(s.lfo1, ModParamType::kLFO1Rate, ModParamType::kLFO1Shape, ModParamType::kLFO1Phase,
+            ModParamType::kLFO1Sync, ModParamType::kLFO1NoteValue, ModParamType::kLFO1Unipolar,
+            ModParamType::kLFO1Retrigger);
+        lfo(s.lfo2, ModParamType::kLFO2Rate, ModParamType::kLFO2Shape, ModParamType::kLFO2Phase,
+            ModParamType::kLFO2Sync, ModParamType::kLFO2NoteValue, ModParamType::kLFO2Unipolar,
+            ModParamType::kLFO2Retrigger);
 
-        // LFO 2
-        float lfo2RateNorm = 0.5f;
-        if (streamer.readFloat(lfo2RateNorm))
-            setter(makeModParamId(ModParamType::kLFO2Rate), lfo2RateNorm);
-        Steinberg::int8 lfo2Shape = 0;
-        if (streamer.readInt8(lfo2Shape))
-            setter(makeModParamId(ModParamType::kLFO2Shape), listIndexToNorm(lfo2Shape, kLfoShapeCount));
-        float lfo2Phase = 0.0f;
-        if (streamer.readFloat(lfo2Phase))
-            setter(makeModParamId(ModParamType::kLFO2Phase), lfo2Phase);
-        Steinberg::int8 lfo2Sync = 0;
-        if (streamer.readInt8(lfo2Sync))
-            setter(makeModParamId(ModParamType::kLFO2Sync), lfo2Sync != 0 ? 1.0 : 0.0);
-        Steinberg::int8 lfo2NoteIdx = 0;
-        if (streamer.readInt8(lfo2NoteIdx)) {
-            int noteIdx = static_cast<int>(static_cast<unsigned char>(lfo2NoteIdx));
-            if (version <= 9)
-                noteIdx = kOldNoteIdxToNewDropdown[std::clamp(noteIdx, 0, 14)];
-            setter(makeModParamId(ModParamType::kLFO2NoteValue), listIndexToNorm(noteIdx, kNoteValueCount));
-        }
-        Steinberg::int8 lfo2Unipolar = 0;
-        if (streamer.readInt8(lfo2Unipolar))
-            setter(makeModParamId(ModParamType::kLFO2Unipolar), lfo2Unipolar != 0 ? 1.0 : 0.0);
-        Steinberg::int8 lfo2Retrigger = 1;
-        if (streamer.readInt8(lfo2Retrigger))
-            setter(makeModParamId(ModParamType::kLFO2Retrigger), lfo2Retrigger != 0 ? 1.0 : 0.0);
+        set(makeModParamId(ModParamType::kEnvFollowerAttack), rangeNorm(kEnvFollowerAttackMsRange, s.envFollowerAttackMs));
+        set(makeModParamId(ModParamType::kEnvFollowerRelease), rangeNorm(kEnvFollowerReleaseMsRange, s.envFollowerReleaseMs));
+        set(makeModParamId(ModParamType::kEnvFollowerSensitivity), s.envFollowerSensitivity);
+        set(makeModParamId(ModParamType::kEnvFollowerSource),
+            listIndexToNorm(static_cast<int>(s.envFollowerSource), kEnvFollowerSourceCount));
 
-        // Envelope Follower
-        float envAttackNorm = 0.0f;
-        if (streamer.readFloat(envAttackNorm))
-            setter(makeModParamId(ModParamType::kEnvFollowerAttack), envAttackNorm);
-        float envReleaseNorm = 0.0f;
-        if (streamer.readFloat(envReleaseNorm))
-            setter(makeModParamId(ModParamType::kEnvFollowerRelease), envReleaseNorm);
-        float envSensitivity = 0.5f;
-        if (streamer.readFloat(envSensitivity))
-            setter(makeModParamId(ModParamType::kEnvFollowerSensitivity), envSensitivity);
-        Steinberg::int8 envSource = 0;
-        if (streamer.readInt8(envSource))
-            setter(makeModParamId(ModParamType::kEnvFollowerSource), listIndexToNorm(envSource, kEnvFollowerSourceCount));
+        set(makeModParamId(ModParamType::kRandomRate), rangeNorm(kRandomRateHzRange, s.randomRateHz));
+        set(makeModParamId(ModParamType::kRandomSmoothness), s.randomSmoothness);
+        set(makeModParamId(ModParamType::kRandomSync), onOff(s.randomTempoSync));
 
-        // Random
-        float randomRateNorm = 0.0f;
-        if (streamer.readFloat(randomRateNorm))
-            setter(makeModParamId(ModParamType::kRandomRate), randomRateNorm);
-        float randomSmoothness = 0.0f;
-        if (streamer.readFloat(randomSmoothness))
-            setter(makeModParamId(ModParamType::kRandomSmoothness), randomSmoothness);
-        Steinberg::int8 randomSync = 0;
-        if (streamer.readInt8(randomSync))
-            setter(makeModParamId(ModParamType::kRandomSync), randomSync != 0 ? 1.0 : 0.0);
+        set(makeModParamId(ModParamType::kChaosModel), listIndexToNorm(static_cast<int>(s.chaosModel), kChaosModelCount));
+        set(makeModParamId(ModParamType::kChaosSpeed), rangeNorm(kChaosSpeedRange, s.chaosSpeed));
+        set(makeModParamId(ModParamType::kChaosCoupling), s.chaosCoupling);
 
-        // Chaos
-        Steinberg::int8 chaosModel = 0;
-        if (streamer.readInt8(chaosModel))
-            setter(makeModParamId(ModParamType::kChaosModel), listIndexToNorm(chaosModel, kChaosModelCount));
-        float chaosSpeedNorm = 0.0f;
-        if (streamer.readFloat(chaosSpeedNorm))
-            setter(makeModParamId(ModParamType::kChaosSpeed), chaosSpeedNorm);
-        float chaosCoupling = 0.0f;
-        if (streamer.readFloat(chaosCoupling))
-            setter(makeModParamId(ModParamType::kChaosCoupling), chaosCoupling);
+        set(makeModParamId(ModParamType::kSampleHoldSource),
+            listIndexToNorm(static_cast<int>(s.sampleHoldSource), kSampleHoldSourceCount));
+        set(makeModParamId(ModParamType::kSampleHoldRate), rangeNorm(kSampleHoldRateHzRange, s.sampleHoldRateHz));
+        set(makeModParamId(ModParamType::kSampleHoldSlew), rangeNorm(kSampleHoldSlewMsRange, s.sampleHoldSlewMs));
 
-        // Sample & Hold
-        Steinberg::int8 shSource = 0;
-        if (streamer.readInt8(shSource))
-            setter(makeModParamId(ModParamType::kSampleHoldSource), listIndexToNorm(shSource, kSampleHoldSourceCount));
-        float shRateNorm = 0.0f;
-        if (streamer.readFloat(shRateNorm))
-            setter(makeModParamId(ModParamType::kSampleHoldRate), shRateNorm);
-        float shSlewNorm = 0.0f;
-        if (streamer.readFloat(shSlewNorm))
-            setter(makeModParamId(ModParamType::kSampleHoldSlew), shSlewNorm);
+        set(makeModParamId(ModParamType::kPitchFollowerMinHz), rangeNorm(kPitchFollowerMinHzRange, s.pitchFollowerMinHz));
+        set(makeModParamId(ModParamType::kPitchFollowerMaxHz), rangeNorm(kPitchFollowerMaxHzRange, s.pitchFollowerMaxHz));
+        set(makeModParamId(ModParamType::kPitchFollowerConfidence), s.pitchFollowerConfidence);
+        set(makeModParamId(ModParamType::kPitchFollowerTrackingSpeed),
+            rangeNorm(kPitchFollowerTrackingMsRange, s.pitchFollowerTrackingMs));
 
-        // Pitch Follower
-        float pitchMinNorm = 0.0f;
-        if (streamer.readFloat(pitchMinNorm))
-            setter(makeModParamId(ModParamType::kPitchFollowerMinHz), pitchMinNorm);
-        float pitchMaxNorm = 0.0f;
-        if (streamer.readFloat(pitchMaxNorm))
-            setter(makeModParamId(ModParamType::kPitchFollowerMaxHz), pitchMaxNorm);
-        float pitchConfidence = 0.5f;
-        if (streamer.readFloat(pitchConfidence))
-            setter(makeModParamId(ModParamType::kPitchFollowerConfidence), pitchConfidence);
-        float pitchTrackNorm = 0.0f;
-        if (streamer.readFloat(pitchTrackNorm))
-            setter(makeModParamId(ModParamType::kPitchFollowerTrackingSpeed), pitchTrackNorm);
+        set(makeModParamId(ModParamType::kTransientSensitivity), s.transientSensitivity);
+        set(makeModParamId(ModParamType::kTransientAttack), rangeNorm(kTransientAttackMsRange, s.transientAttackMs));
+        set(makeModParamId(ModParamType::kTransientDecay), rangeNorm(kTransientDecayMsRange, s.transientDecayMs));
 
-        // Transient
-        float transSensitivity = 0.5f;
-        if (streamer.readFloat(transSensitivity))
-            setter(makeModParamId(ModParamType::kTransientSensitivity), transSensitivity);
-        float transAttackNorm = 0.0f;
-        if (streamer.readFloat(transAttackNorm))
-            setter(makeModParamId(ModParamType::kTransientAttack), transAttackNorm);
-        float transDecayNorm = 0.0f;
-        if (streamer.readFloat(transDecayNorm))
-            setter(makeModParamId(ModParamType::kTransientDecay), transDecayNorm);
-
-        // Rungler (v11+: 4 values: rate, depth, bits, loop)
-        // Controller doesn't use these but must read them to keep stream aligned
-        if (version >= 11) {
-            float runglerRateNorm = 0.0f;
-            streamer.readFloat(runglerRateNorm);
-            setter(makeModParamId(ModParamType::kRunglerRate), runglerRateNorm);
-            float runglerDepth = 0.5f;
-            streamer.readFloat(runglerDepth);
-            setter(makeModParamId(ModParamType::kRunglerDepth), runglerDepth);
-            Steinberg::int8 runglerBits = 8;
-            streamer.readInt8(runglerBits);
-            setter(makeModParamId(ModParamType::kRunglerBits), listIndexToNorm(runglerBits - 4, kRunglerBitsCount));
-            Steinberg::int8 runglerLoop = 0;
-            streamer.readInt8(runglerLoop);
-            setter(makeModParamId(ModParamType::kRunglerLoop), runglerLoop != 0 ? 1.0 : 0.0);
+        if (s.hasRungler) {
+            set(makeModParamId(ModParamType::kRunglerRate), rangeNorm(kRunglerRateHzRange, s.runglerRateHz));
+            set(makeModParamId(ModParamType::kRunglerDepth), s.runglerDepth);
+            set(makeModParamId(ModParamType::kRunglerBits),
+                listIndexToNorm(static_cast<int>(s.runglerBits) - 4, kRunglerBitsCount));
+            set(makeModParamId(ModParamType::kRunglerLoop), onOff(s.runglerLoop));
         }
 
-        // Macros
         constexpr ModParamType macroParams[4][4] = {
             {ModParamType::kMacro1Value, ModParamType::kMacro1Min, ModParamType::kMacro1Max, ModParamType::kMacro1Curve},
             {ModParamType::kMacro2Value, ModParamType::kMacro2Min, ModParamType::kMacro2Max, ModParamType::kMacro2Curve},
             {ModParamType::kMacro3Value, ModParamType::kMacro3Min, ModParamType::kMacro3Max, ModParamType::kMacro3Curve},
             {ModParamType::kMacro4Value, ModParamType::kMacro4Min, ModParamType::kMacro4Max, ModParamType::kMacro4Curve},
         };
-        for (const auto& macro : macroParams) {
-            float macroValue = 0.0f;
-            if (streamer.readFloat(macroValue))
-                setter(makeModParamId(macro[0]), macroValue);
-            float macroMin = 0.0f;
-            if (streamer.readFloat(macroMin))
-                setter(makeModParamId(macro[1]), macroMin);
-            float macroMax = 1.0f;
-            if (streamer.readFloat(macroMax))
-                setter(makeModParamId(macro[2]), macroMax);
-            Steinberg::int8 macroCurve = 0;
-            if (streamer.readInt8(macroCurve))
-                setter(makeModParamId(macro[3]), listIndexToNorm(macroCurve, Krate::DSP::kModCurveCount));
+        for (size_t m = 0; m < 4; ++m) {
+            const auto& macro = s.macros[m];
+            set(makeModParamId(macroParams[m][0]), macro.value);
+            set(makeModParamId(macroParams[m][1]), macro.minOutput);
+            set(makeModParamId(macroParams[m][2]), macro.maxOutput);
+            set(makeModParamId(macroParams[m][3]), listIndexToNorm(static_cast<int>(macro.curve), Krate::DSP::kModCurveCount));
         }
 
-        // Routing
+        constexpr auto kTotalDestsI = static_cast<int>(ModDest::kTotalDestinations);
         for (uint8_t r = 0; r < 32; ++r) {
-            Steinberg::int8 source = 0;
-            if (streamer.readInt8(source))  // v8 and older: pre-Rungler numbering (D-055)
-                setter(makeRoutingParamId(r, 0),
-                       listIndexToNorm(migrateModSourceIndex(source, version), kUIModSourceCount));
-            int32_t dest = 0;
-            if (streamer.readInt32(dest)) {
-                // v12: migrate dest indices from old 6-per-band to new 8-per-band layout
-                constexpr int32_t kBandBaseI = static_cast<int32_t>(ModDest::kBandBase);
-                constexpr int32_t kParamsPerBandI = static_cast<int32_t>(ModDest::kParamsPerBand);
-                constexpr int32_t kTotalDestsI = static_cast<int32_t>(ModDest::kTotalDestinations);
-                if (version <= 11 && dest >= kBandBaseI) {
-                    constexpr int32_t kOldParamsPerBand = 6;
-                    const int32_t bandRelative = dest - kBandBaseI;
-                    const int32_t oldBand = bandRelative / kOldParamsPerBand;
-                    const int32_t oldOffset = bandRelative % kOldParamsPerBand;
-                    dest = kBandBaseI
-                         + oldBand * kParamsPerBandI
-                         + oldOffset;
-                }
-                setter(makeRoutingParamId(r, 1), listIndexToNorm(dest, kTotalDestsI));
-            }
-            float amount = 0.0f;
-            if (streamer.readFloat(amount))
-                setter(makeRoutingParamId(r, 2), (static_cast<double>(amount) + 1.0) / 2.0);
-            Steinberg::int8 curve = 0;
-            if (streamer.readInt8(curve))
-                setter(makeRoutingParamId(r, 3), listIndexToNorm(curve, Krate::DSP::kModCurveCount));
+            const auto& routing = s.routings[r];
+            set(makeRoutingParamId(r, 0), listIndexToNorm(static_cast<int>(routing.source), kUIModSourceCount));
+            set(makeRoutingParamId(r, 1), listIndexToNorm(static_cast<int>(routing.destParamId), kTotalDestsI));
+            set(makeRoutingParamId(r, 2), (static_cast<double>(routing.amount) + 1.0) / 2.0);
+            set(makeRoutingParamId(r, 3), listIndexToNorm(static_cast<int>(routing.curve), Krate::DSP::kModCurveCount));
         }
     }
 
     // Morph Node State (v6+)
-    if (version >= 6) {
-        constexpr int kV7MorphBands = 8;
-        const int streamMorphBands = (version <= 7) ? kV7MorphBands : kMaxBands;
-        for (int b = 0; b < streamMorphBands; ++b) {
+    if (s.hasMorph) {
+        for (int b = 0; b < kMaxBands; ++b) {
             const auto band = static_cast<uint8_t>(b);
-
-            float morphX = 0.5f;
-            float morphY = 0.5f;
-            Steinberg::int8 morphMode = 0;
-            auto activeNodes = static_cast<Steinberg::int8>(kDefaultActiveNodes);
-            float morphSmoothing = 0.0f;
-
-            bool readMorphX = streamer.readFloat(morphX);
-            bool readMorphY = streamer.readFloat(morphY);
-            bool readMorphMode = streamer.readInt8(morphMode);
-            bool readActiveNodes = streamer.readInt8(activeNodes);
-            bool readMorphSmoothing = streamer.readFloat(morphSmoothing);
-
-            // v13: sweep -> morph link modes; older streams have none (None)
-            Steinberg::int8 xLink = 0;
-            Steinberg::int8 yLink = 0;
-            if (version >= 13) {
-                streamer.readInt8(xLink);
-                streamer.readInt8(yLink);
-            }
-
-            if (b < kMaxBands) {
-                setter(makeBandParamId(band, BandParamType::kBandMorphXLink), listIndexToNorm(xLink, kMorphLinkModeCount));
-                setter(makeBandParamId(band, BandParamType::kBandMorphYLink), listIndexToNorm(yLink, kMorphLinkModeCount));
-                if (readMorphX)
-                    setter(makeBandParamId(band, BandParamType::kBandMorphX), static_cast<double>(morphX));
-                if (readMorphY)
-                    setter(makeBandParamId(band, BandParamType::kBandMorphY), static_cast<double>(morphY));
-                if (readMorphMode)
-                    setter(makeBandParamId(band, BandParamType::kBandMorphMode), listIndexToNorm(morphMode, kMorphModeCount));
-                if (readActiveNodes)
-                    setter(makeBandParamId(band, BandParamType::kBandActiveNodes), listIndexToNorm(activeNodes - 1, kMaxMorphNodes));
-                // kMorphSmoothingMsRange.toNorm in double precision (the range starts at 0 ms)
-                static_assert(kMorphSmoothingMsRange.min == 0.0f);
-                if (readMorphSmoothing)
-                    setter(makeBandParamId(band, BandParamType::kBandMorphSmoothing),
-                           static_cast<double>(morphSmoothing) / static_cast<double>(kMorphSmoothingMsRange.span));
-            }
+            const auto& cache = s.morph[static_cast<size_t>(b)];
+            const auto& bs = s.bandStates[static_cast<size_t>(b)];
+            set(makeBandParamId(band, BandParamType::kBandMorphXLink), listIndexToNorm(static_cast<int>(bs.xLink), kMorphLinkModeCount));
+            set(makeBandParamId(band, BandParamType::kBandMorphYLink), listIndexToNorm(static_cast<int>(bs.yLink), kMorphLinkModeCount));
+            set(makeBandParamId(band, BandParamType::kBandMorphX), static_cast<double>(cache.morphX));
+            set(makeBandParamId(band, BandParamType::kBandMorphY), static_cast<double>(cache.morphY));
+            set(makeBandParamId(band, BandParamType::kBandMorphMode), listIndexToNorm(static_cast<int>(cache.morphMode), kMorphModeCount));
+            set(makeBandParamId(band, BandParamType::kBandActiveNodes), listIndexToNorm(cache.activeNodeCount - 1, kMaxMorphNodes));
+            // kMorphSmoothingMsRange.toNorm in double precision (the range starts at 0 ms)
+            static_assert(kMorphSmoothingMsRange.min == 0.0f);
+            set(makeBandParamId(band, BandParamType::kBandMorphSmoothing),
+                static_cast<double>(cache.morphSmoothingMs) / static_cast<double>(kMorphSmoothingMsRange.span));
 
             for (int n = 0; n < kMaxMorphNodes; ++n) {
                 const auto node = static_cast<uint8_t>(n);
-
-                Steinberg::int8 nodeType = 0;
-                float drive = 1.0f;
-                float mix = 1.0f;
-                float tone = 4000.0f;
-                float bias = 0.0f;
-                float folds = 1.0f;
-                float bitDepth = 16.0f;
-
-                bool rType = streamer.readInt8(nodeType);
-                bool rDrive = streamer.readFloat(drive);
-                bool rMix = streamer.readFloat(mix);
-                bool rTone = streamer.readFloat(tone);
-                bool rBias = streamer.readFloat(bias);
-                bool rFolds = streamer.readFloat(folds);
-                bool rBitDepth = streamer.readFloat(bitDepth);
-
-                if (b < kMaxBands) {
-                    if (rType)
-                        setter(makeNodeParamId(band, node, NodeParamType::kNodeType), listIndexToNorm(nodeType, kDistortionTypeCount));
-                    if (rDrive)
-                        setter(makeNodeParamId(band, node, NodeParamType::kNodeDrive), static_cast<double>(drive) / 10.0);
-                    if (rMix)
-                        setter(makeNodeParamId(band, node, NodeParamType::kNodeMix), static_cast<double>(mix));
-                    if (rTone)
-                        setter(makeNodeParamId(band, node, NodeParamType::kNodeTone), (static_cast<double>(tone) - 200.0) / 7800.0);
+                const auto& mn = cache.nodes[static_cast<size_t>(n)];
+                set(makeNodeParamId(band, node, NodeParamType::kNodeType), listIndexToNorm(static_cast<int>(mn.type), kDistortionTypeCount));
+                set(makeNodeParamId(band, node, NodeParamType::kNodeDrive), static_cast<double>(mn.commonParams.drive) / 10.0);
+                set(makeNodeParamId(band, node, NodeParamType::kNodeMix), static_cast<double>(mn.commonParams.mix));
+                set(makeNodeParamId(band, node, NodeParamType::kNodeTone),
+                    (static_cast<double>(mn.commonParams.toneHz) - 200.0) / 7800.0);
+                // Bias, Folds and Bit Depth as the node's type maps them from its slots (from v9; the reader
+                // applies the slots), so the node parameters mirror the slot that wins in the processor
+                // (follow-ups 34 and 87, user ruling 2026-11-09)
+                set(makeNodeParamId(band, node, NodeParamType::kNodeBias), (static_cast<double>(mn.params.bias) + 1.0) / 2.0);
+                set(makeNodeParamId(band, node, NodeParamType::kNodeFolds), nodeFoldsToNorm(mn.params.folds));
+                set(makeNodeParamId(band, node, NodeParamType::kNodeBitDepth), nodeBitDepthToNorm(mn.params.bitDepth));
+                // The shape slots (v8 and older: the reader's migration puts Bias, Folds and Bit Depth in them)
+                for (int sl = 0; sl < MorphNode::kShapeSlotCount; ++sl) {
+                    const auto shapeType = static_cast<NodeParamType>(static_cast<uint8_t>(NodeParamType::kNodeShape0) + sl);
+                    set(makeNodeParamId(band, node, shapeType), static_cast<double>(mn.shapeSlots[sl]));
                 }
-                // Bias, Folds and Bit Depth: before v9 as stored; from v9 after the shape slots,
-                // as the node's type maps them from its slots, so the node parameters mirror the
-                // slot that wins in the processor (follow-ups 34 and 87, user ruling 2026-11-09)
-                const auto emitDualParams = [&](float biasValue, float foldsValue, float bitDepthValue) {
-                    if (b >= kMaxBands) return;
-                    if (rBias)
-                        setter(makeNodeParamId(band, node, NodeParamType::kNodeBias),
-                               (static_cast<double>(biasValue) + 1.0) / 2.0);
-                    if (rFolds)
-                        setter(makeNodeParamId(band, node, NodeParamType::kNodeFolds), nodeFoldsToNorm(foldsValue));
-                    if (rBitDepth)
-                        setter(makeNodeParamId(band, node, NodeParamType::kNodeBitDepth),
-                               nodeBitDepthToNorm(bitDepthValue));
-                };
-                if (version < 9) {
-                    emitDualParams(bias, folds, bitDepth);
-                }
-
-                if (version >= 9) {
-                    std::array<float, MorphNode::kShapeSlotCount> slots{};
-                    for (int s = 0; s < 10; ++s) {
-                        float slotValue;
-                        if (streamer.readFloat(slotValue)) {
-                            slots[static_cast<size_t>(s)] = slotValue;
-                            if (b < kMaxBands) {
-                                auto shapeType = static_cast<NodeParamType>(
-                                    static_cast<uint8_t>(NodeParamType::kNodeShape0) + s);
-                                setter(makeNodeParamId(band, node, shapeType), static_cast<double>(slotValue));
-                            }
-                        }
-                    }
-                    DistortionParams mirrored;
-                    mirrored.bias = bias;
-                    mirrored.folds = folds;
-                    mirrored.bitDepth = bitDepth;
-                    applyShapeSlots(
-                        static_cast<DistortionType>(std::clamp(static_cast<int>(nodeType), 0, kDistortionTypeCount - 1)),
-                        slots.data(), mirrored);
-                    emitDualParams(mirrored.bias, mirrored.folds, mirrored.bitDepth);
-
-                    // NOLINTNEXTLINE(modernize-loop-convert)
-                    for (int t = 0; t < kDistortionTypeCount; ++t) {
-                        for (int s = 0; s < MorphNode::kShapeSlotCount; ++s) {
-                            float shadowValue;
-                            if (streamer.readFloat(shadowValue)) {
-                                if (b < kMaxBands) {
-                                    shapeShadowStorage_[b][n].typeSlots[t][s] = shadowValue;
-                                }
-                            }
-                        }
-                    }
-                }
+                shapeShadowStorage_[static_cast<size_t>(b)][static_cast<size_t>(n)] = cache.shapeShadow[static_cast<size_t>(n)];
+                // The MorphPad node positions: the state's, or (a state without them) the corners and the line spot
+                // 1D Linear gave the node then, as the reader sets them
+                set(makeNodeParamId(band, node, NodeParamType::kNodePosX), static_cast<double>(mn.posX));
+                set(makeNodeParamId(band, node, NodeParamType::kNodePosY), static_cast<double>(mn.posY));
+                set(makeNodeParamId(band, node, NodeParamType::kNodeLinePos), static_cast<double>(mn.linePos));
             }
         }
 
@@ -654,94 +397,42 @@ bool Controller::parseComponentState(Steinberg::IBStreamer& streamer, int32_t ve
 
             auto* nodeTypeParam = getParameterObject(makeNodeParamId(band, nodeIdx, NodeParamType::kNodeType));
             if (nodeTypeParam)
-                setter(makeBandParamId(band, BandParamType::kBandDisplayedType), nodeTypeParam->getNormalized());
+                set(makeBandParamId(band, BandParamType::kBandDisplayedType), nodeTypeParam->getNormalized());
 
             for (int i = 0; i < kNumDisplayedProxyParams; ++i) {
                 auto* actualParam = getParameterObject(makeNodeParamId(band, nodeIdx, kProxyIndexToNodeParam[i]));
                 if (actualParam)
-                    setter(makeBandParamId(band, kProxyIndexToBandParam[i]), actualParam->getNormalized());
+                    set(makeBandParamId(band, kProxyIndexToBandParam[i]), actualParam->getNormalized());
             }
         }
     }
 
-    return true;
-}
-
-template <typename ParamSetter>
-void Controller::parseStateTrailer(Steinberg::IBStreamer& streamer, const ParamSetter& setter, bool adoptInstanceId) {
-    // Unless the state carries positions (every state written before them): the corners, and the line spot
-    // 1D Linear gave each node then (even spacing over the band's active nodes, which parseComponentState has set)
-    constexpr auto kNodes = static_cast<size_t>(kMaxMorphNodes);
-    const auto slot = [](int b, int n) { return (static_cast<size_t>(b) * kNodes) + static_cast<size_t>(n); };
-    std::array<std::array<float, 3>, static_cast<size_t>(kMaxBands) * kNodes> nodePositions{};
-    for (int b = 0; b < kMaxBands; ++b) {
-        const double activeNorm = getParamNormalized(makeBandParamId(static_cast<uint8_t>(b), BandParamType::kBandActiveNodes));
-        const int activeCount = static_cast<int>(std::lround(activeNorm * 3.0)) + 1;  // "1" .. "4"
-        for (int n = 0; n < kMaxMorphNodes; ++n) {
-            nodePositions[slot(b, n)] = {kDefaultNodePosX[n], kDefaultNodePosY[n], legacyNodeLinePos(n, activeCount)};
-        }
-    }
-    // Tagged blocks in either order: the instance ID ("KRAT") and the node positions ("NPOS"); a factory
-    // preset carries only the positions
-    for (int block = 0; block < 2; ++block) {
-        Steinberg::int32 marker = 0;
-        if (!streamer.readInt32(marker)) break;
-        if (marker == kInstanceIdMarker) {
-            Steinberg::int64 storedId = 0;
-            if (!streamer.readInt64(storedId)) break;
-            if (adoptInstanceId) {
-                instanceId_ = static_cast<uint64_t>(storedId);
-                sharedDisplay_ = static_cast<SharedDisplay*>(
-                    Krate::Plugins::SharedDisplayBridge::instance().lookupInstance(instanceId_));
-                KRATE_BRIDGE_LOG("Disrumpo::Controller::setComponentState() — id=0x%llx, bridge=%s",
-                    static_cast<unsigned long long>(instanceId_),
-                    sharedDisplay_ ? "found" : "NOT found");
-            }
-        } else if (marker == kNodePositionsMarker) {
-            for (auto& pos : nodePositions) {
-                float x = 0.0f;
-                float y = 0.0f;
-                float line = 0.0f;
-                if (!streamer.readFloat(x) || !streamer.readFloat(y) || !streamer.readFloat(line)) break;
-                pos = {std::clamp(x, 0.0f, 1.0f), std::clamp(y, 0.0f, 1.0f), std::clamp(line, 0.0f, 1.0f)};
-            }
-        } else {
-            break;
-        }
-    }
-    for (int b = 0; b < kMaxBands; ++b) {
-        for (int n = 0; n < kMaxMorphNodes; ++n) {
-            const auto& pos = nodePositions[slot(b, n)];
-            const auto band = static_cast<uint8_t>(b);
-            const auto node = static_cast<uint8_t>(n);
-            setter(makeNodeParamId(band, node, NodeParamType::kNodePosX), pos[0]);
-            setter(makeNodeParamId(band, node, NodeParamType::kNodePosY), pos[1]);
-            setter(makeNodeParamId(band, node, NodeParamType::kNodeLinePos), pos[2]);
-        }
+    // SharedDisplayBridge: a host load adopts the state's instance ID
+    if (trailer.hasInstanceId && adoptInstanceId) {
+        instanceId_ = static_cast<uint64_t>(trailer.instanceId);
+        sharedDisplay_ = static_cast<SharedDisplay*>(
+            Krate::Plugins::SharedDisplayBridge::instance().lookupInstance(instanceId_));
+        KRATE_BRIDGE_LOG("Disrumpo::Controller::setComponentState() — id=0x%llx, bridge=%s",
+            static_cast<unsigned long long>(instanceId_),
+            sharedDisplay_ ? "found" : "NOT found");
     }
 }
 
 Steinberg::tresult PLUGIN_API Controller::setComponentState(Steinberg::IBStream* state) {
+    return applyComponentState(state, /*adoptInstanceId*/ true);
+}
+
+Steinberg::tresult Controller::applyComponentState(Steinberg::IBStream* state, bool adoptInstanceId) {
     if (!state) return Steinberg::kResultFalse;
 
-    Steinberg::IBStreamer streamer(state, kLittleEndian);
-    int32_t version = 0;
-    if (!streamer.readInt32(version)) return Steinberg::kResultFalse;
-    if (version < 1) return Steinberg::kResultFalse;
+    // The reader's seed is a fresh processor's state: a field a truncated section lacks maps to its default
+    auto s = std::make_unique<ComponentState>();
+    ComponentStateTrailer trailer;
+    if (readComponentState(state, *s, trailer) == ComponentStateRead::Refused) return Steinberg::kResultFalse;
 
     bulkParamLoad_ = true;
     FrameInvalidationGuard frameGuard(activeEditor_);
-
-    auto setter = [this](Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value) {
-        setParamNormalized(id, value);
-    };
-
-    if (!parseComponentState(streamer, version, setter))
-        return Steinberg::kResultFalse;
-
-    // The state trailer: the MorphPad node positions, then the SharedDisplayBridge instance ID
-    parseStateTrailer(streamer, setter, true);
-
+    applyStateToParams(*s, trailer, adoptInstanceId);
     bulkParamLoad_ = false;
     syncAllViews();
     return Steinberg::kResultOk;
@@ -1899,284 +1590,6 @@ void Controller::viewWillDelete(VSTGUI::CView* view) {
 }
 
 // ==============================================================================
-// State Serialization for Preset Saving
-// ==============================================================================
-// createComponentStateStream, editParamWithNotify, loadComponentStateWithNotify
-// are defined in state_serialization.cpp (or kept here if not yet split)
-// For now they remain in this file - see original lines 4812-5512.
-
-Steinberg::MemoryStream* Controller::createComponentStateStream() {
-    auto* stream = new Steinberg::MemoryStream();
-    Steinberg::IBStreamer streamer(stream, kLittleEndian);
-
-    auto getParamNorm = [this](Steinberg::Vst::ParamID id) -> float {
-        if (auto* param = getParameterObject(id)) return static_cast<float>(param->getNormalized());
-        return 0.0f;
-    };
-    auto getFloat = [this](Steinberg::Vst::ParamID id, float defaultVal) -> float {
-        if (auto* param = getParameterObject(id)) return static_cast<float>(param->toPlain(param->getNormalized()));
-        return defaultVal;
-    };
-    auto getInt8FromList = [this](Steinberg::Vst::ParamID id, int count) -> Steinberg::int8 {
-        if (auto* param = getParameterObject(id))
-            return static_cast<Steinberg::int8>(normToListIndex(param->getNormalized(), count));
-        return 0;
-    };
-    auto getBoolInt8 = [this](Steinberg::Vst::ParamID id) -> Steinberg::int8 {
-        if (auto* param = getParameterObject(id)) return static_cast<Steinberg::int8>(param->getNormalized() >= 0.5 ? 1 : 0);
-        return 0;
-    };
-
-    streamer.writeInt32(kPresetVersion);
-
-    // Global
-    streamer.writeFloat(getParamNorm(makeGlobalParamId(GlobalParamType::kGlobalInputGain)));
-    streamer.writeFloat(getParamNorm(makeGlobalParamId(GlobalParamType::kGlobalOutputGain)));
-    streamer.writeFloat(getParamNorm(makeGlobalParamId(GlobalParamType::kGlobalMix)));
-
-    streamer.writeInt32(getInt8FromList(makeGlobalParamId(GlobalParamType::kGlobalBandCount), kMaxBands) + 1);
-
-    for (int b = 0; b < kMaxBands; ++b) {
-        auto band = static_cast<uint8_t>(b);
-        streamer.writeFloat(getFloat(makeBandParamId(band, BandParamType::kBandGain), 0.0f));
-        streamer.writeFloat(getFloat(makeBandParamId(band, BandParamType::kBandPan), 0.0f));
-        streamer.writeInt8(getBoolInt8(makeBandParamId(band, BandParamType::kBandSolo)));
-        streamer.writeInt8(getBoolInt8(makeBandParamId(band, BandParamType::kBandBypass)));
-        streamer.writeInt8(getBoolInt8(makeBandParamId(band, BandParamType::kBandMute)));
-    }
-
-    for (int c = 0; c < kMaxBands - 1; ++c)
-        streamer.writeFloat(crossoverNormToHz(getParamNorm(makeCrossoverParamId(static_cast<uint8_t>(c)))));
-
-    // Sweep
-    streamer.writeInt8(getBoolInt8(makeSweepParamId(SweepParamType::kSweepEnable)));
-    streamer.writeFloat(getParamNorm(makeSweepParamId(SweepParamType::kSweepFrequency)));
-    streamer.writeFloat(getParamNorm(makeSweepParamId(SweepParamType::kSweepWidth)));
-    streamer.writeFloat(getParamNorm(makeSweepParamId(SweepParamType::kSweepIntensity)));
-    streamer.writeInt8(getBoolInt8(makeSweepParamId(SweepParamType::kSweepFalloff)));
-    streamer.writeInt8(getInt8FromList(makeSweepParamId(SweepParamType::kSweepMorphLink), kMorphLinkModeCount));
-    streamer.writeInt8(getBoolInt8(makeSweepParamId(SweepParamType::kSweepLFOEnable)));
-    streamer.writeFloat(getParamNorm(makeSweepParamId(SweepParamType::kSweepLFORate)));
-    streamer.writeInt8(getInt8FromList(makeSweepParamId(SweepParamType::kSweepLFOWaveform), kLfoShapeCount));
-    streamer.writeFloat(getParamNorm(makeSweepParamId(SweepParamType::kSweepLFODepth)));
-    streamer.writeInt8(getBoolInt8(makeSweepParamId(SweepParamType::kSweepLFOSync)));
-    streamer.writeInt8(getInt8FromList(makeSweepParamId(SweepParamType::kSweepLFONoteValue), kNoteValueCount));
-    streamer.writeInt8(getBoolInt8(makeSweepParamId(SweepParamType::kSweepEnvEnable)));
-    streamer.writeFloat(getParamNorm(makeSweepParamId(SweepParamType::kSweepEnvAttack)));
-    streamer.writeFloat(getParamNorm(makeSweepParamId(SweepParamType::kSweepEnvRelease)));
-    streamer.writeFloat(getParamNorm(makeSweepParamId(SweepParamType::kSweepEnvSensitivity)));
-    {
-        // Custom curve: the breakpoints parseComponentState mirrored into the curve params
-        const int pointCount =
-            kMinBreakpoints + getInt8FromList(makeSweepParamId(SweepParamType::kSweepCustomCurvePointCount),
-                                              kMaxBreakpoints - kMinBreakpoints + 1);
-        streamer.writeInt32(pointCount);
-        for (int i = 0; i < pointCount; ++i) {
-            streamer.writeFloat(getParamNorm(customCurvePointParamId(i, false)));
-            streamer.writeFloat(getParamNorm(customCurvePointParamId(i, true)));
-        }
-    }
-
-    // Modulation
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kLFO1Rate)));
-    streamer.writeInt8(getInt8FromList(makeModParamId(ModParamType::kLFO1Shape), kLfoShapeCount));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kLFO1Phase)));
-    streamer.writeInt8(getBoolInt8(makeModParamId(ModParamType::kLFO1Sync)));
-    streamer.writeInt8(getInt8FromList(makeModParamId(ModParamType::kLFO1NoteValue), kNoteValueCount));
-    streamer.writeInt8(getBoolInt8(makeModParamId(ModParamType::kLFO1Unipolar)));
-    streamer.writeInt8(getBoolInt8(makeModParamId(ModParamType::kLFO1Retrigger)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kLFO2Rate)));
-    streamer.writeInt8(getInt8FromList(makeModParamId(ModParamType::kLFO2Shape), kLfoShapeCount));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kLFO2Phase)));
-    streamer.writeInt8(getBoolInt8(makeModParamId(ModParamType::kLFO2Sync)));
-    streamer.writeInt8(getInt8FromList(makeModParamId(ModParamType::kLFO2NoteValue), kNoteValueCount));
-    streamer.writeInt8(getBoolInt8(makeModParamId(ModParamType::kLFO2Unipolar)));
-    streamer.writeInt8(getBoolInt8(makeModParamId(ModParamType::kLFO2Retrigger)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kEnvFollowerAttack)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kEnvFollowerRelease)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kEnvFollowerSensitivity)));
-    streamer.writeInt8(getInt8FromList(makeModParamId(ModParamType::kEnvFollowerSource), kEnvFollowerSourceCount));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kRandomRate)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kRandomSmoothness)));
-    streamer.writeInt8(getBoolInt8(makeModParamId(ModParamType::kRandomSync)));
-    streamer.writeInt8(getInt8FromList(makeModParamId(ModParamType::kChaosModel), kChaosModelCount));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kChaosSpeed)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kChaosCoupling)));
-    streamer.writeInt8(getInt8FromList(makeModParamId(ModParamType::kSampleHoldSource), kSampleHoldSourceCount));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kSampleHoldRate)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kSampleHoldSlew)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kPitchFollowerMinHz)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kPitchFollowerMaxHz)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kPitchFollowerConfidence)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kPitchFollowerTrackingSpeed)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kTransientSensitivity)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kTransientAttack)));
-    streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kTransientDecay)));
-
-    // Rungler (v11+: rate[float], depth[float], bits[int8], loop[int8])
-    {
-        float rateNorm = getParamNorm(makeModParamId(ModParamType::kRunglerRate));
-        streamer.writeFloat(rateNorm);
-        streamer.writeFloat(getParamNorm(makeModParamId(ModParamType::kRunglerDepth)));
-        // Bits: parameter has stepCount=12 (values 4-16), convert normalized to raw int
-        auto* bitsParam = getParameterObject(makeModParamId(ModParamType::kRunglerBits));
-        Steinberg::int8 bits = bitsParam ? static_cast<Steinberg::int8>(
-            4 + normToListIndex(bitsParam->getNormalized(), kRunglerBitsCount)) : 8;
-        streamer.writeInt8(bits);
-        streamer.writeInt8(getBoolInt8(makeModParamId(ModParamType::kRunglerLoop)));
-    }
-
-    constexpr ModParamType macroParams[4][4] = {
-        {ModParamType::kMacro1Value, ModParamType::kMacro1Min, ModParamType::kMacro1Max, ModParamType::kMacro1Curve},
-        {ModParamType::kMacro2Value, ModParamType::kMacro2Min, ModParamType::kMacro2Max, ModParamType::kMacro2Curve},
-        {ModParamType::kMacro3Value, ModParamType::kMacro3Min, ModParamType::kMacro3Max, ModParamType::kMacro3Curve},
-        {ModParamType::kMacro4Value, ModParamType::kMacro4Min, ModParamType::kMacro4Max, ModParamType::kMacro4Curve},
-    };
-    for (const auto& macro : macroParams) {
-        streamer.writeFloat(getParamNorm(makeModParamId(macro[0])));
-        streamer.writeFloat(getParamNorm(makeModParamId(macro[1])));
-        streamer.writeFloat(getParamNorm(makeModParamId(macro[2])));
-        streamer.writeInt8(getInt8FromList(makeModParamId(macro[3]), Krate::DSP::kModCurveCount));
-    }
-
-    for (uint8_t r = 0; r < 32; ++r) {
-        streamer.writeInt8(getInt8FromList(makeRoutingParamId(r, 0), kUIModSourceCount));
-        streamer.writeInt32(normToListIndex(getParamNorm(makeRoutingParamId(r, 1)),
-                                            static_cast<int>(ModDest::kTotalDestinations)));
-        float amountNorm = getParamNorm(makeRoutingParamId(r, 2));
-        streamer.writeFloat(amountNorm * 2.0f - 1.0f);
-        streamer.writeInt8(getInt8FromList(makeRoutingParamId(r, 3), Krate::DSP::kModCurveCount));
-    }
-
-    // Morph node state
-    for (int b = 0; b < kMaxBands; ++b) {
-        auto band = static_cast<uint8_t>(b);
-        streamer.writeFloat(getParamNorm(makeBandParamId(band, BandParamType::kBandMorphX)));
-        streamer.writeFloat(getParamNorm(makeBandParamId(band, BandParamType::kBandMorphY)));
-        streamer.writeInt8(getInt8FromList(makeBandParamId(band, BandParamType::kBandMorphMode), kMorphModeCount));
-        streamer.writeInt8(static_cast<Steinberg::int8>(
-            getInt8FromList(makeBandParamId(band, BandParamType::kBandActiveNodes), kMaxMorphNodes) + 1));
-        float smoothingNorm = getParamNorm(makeBandParamId(band, BandParamType::kBandMorphSmoothing));
-        streamer.writeFloat(kMorphSmoothingMsRange.toPlain(smoothingNorm));
-        streamer.writeInt8(getInt8FromList(makeBandParamId(band, BandParamType::kBandMorphXLink), kMorphLinkModeCount));
-        streamer.writeInt8(getInt8FromList(makeBandParamId(band, BandParamType::kBandMorphYLink), kMorphLinkModeCount));
-
-        for (int n = 0; n < kMaxMorphNodes; ++n) {
-            auto node = static_cast<uint8_t>(n);
-            const Steinberg::int8 typeIndex =
-                getInt8FromList(makeNodeParamId(band, node, NodeParamType::kNodeType), kDistortionTypeCount);
-            streamer.writeInt8(typeIndex);
-            float driveNorm = getParamNorm(makeNodeParamId(band, node, NodeParamType::kNodeDrive));
-            streamer.writeFloat(driveNorm * 10.0f);
-            streamer.writeFloat(getParamNorm(makeNodeParamId(band, node, NodeParamType::kNodeMix)));
-            float toneNorm = getParamNorm(makeNodeParamId(band, node, NodeParamType::kNodeTone));
-            streamer.writeFloat(toneNorm * 7800.0f + 200.0f);
-            std::array<float, MorphNode::kShapeSlotCount> slots{};
-            for (int s = 0; s < MorphNode::kShapeSlotCount; ++s) {
-                auto shapeType = static_cast<NodeParamType>(
-                    static_cast<uint8_t>(NodeParamType::kNodeShape0) + s);
-                slots[static_cast<size_t>(s)] = getParamNorm(makeNodeParamId(band, node, shapeType));
-            }
-            // Bias, Folds and Bit Depth as Processor::getState writes them (T1.38): the node parameters,
-            // Folds and Bit Depth on their steps, then the type's shape slots, which win (follow-ups 34, 87)
-            DistortionParams dual;
-            float biasNorm = getParamNorm(makeNodeParamId(band, node, NodeParamType::kNodeBias));
-            dual.bias = biasNorm * 2.0f - 1.0f;
-            dual.folds = nodeFoldsFromNorm(getParamNorm(makeNodeParamId(band, node, NodeParamType::kNodeFolds)));
-            dual.bitDepth = nodeBitDepthFromNorm(getParamNorm(makeNodeParamId(band, node, NodeParamType::kNodeBitDepth)));
-            applyShapeSlots(static_cast<DistortionType>(typeIndex), slots.data(), dual);
-            streamer.writeFloat(dual.bias);
-            streamer.writeFloat(dual.folds);
-            streamer.writeFloat(dual.bitDepth);
-
-            for (float slotValue : slots)
-                streamer.writeFloat(slotValue);
-
-            const auto& shadow = shapeShadowStorage_[b][n];
-            for (const auto& typeSlot : shadow.typeSlots) {
-                for (float slotValue : typeSlot)
-                    streamer.writeFloat(slotValue);
-            }
-        }
-    }
-
-    // The trailer, as Processor::getState writes it: the MorphPad node positions, then the instance ID
-    streamer.writeInt32(kNodePositionsMarker);
-    for (int b = 0; b < kMaxBands; ++b) {
-        for (int n = 0; n < kMaxMorphNodes; ++n) {
-            const auto band = static_cast<uint8_t>(b);
-            const auto node = static_cast<uint8_t>(n);
-            streamer.writeFloat(getParamNorm(makeNodeParamId(band, node, NodeParamType::kNodePosX)));
-            streamer.writeFloat(getParamNorm(makeNodeParamId(band, node, NodeParamType::kNodePosY)));
-            streamer.writeFloat(getParamNorm(makeNodeParamId(band, node, NodeParamType::kNodeLinePos)));
-        }
-    }
-    streamer.writeInt32(kInstanceIdMarker);
-    streamer.writeInt64(static_cast<Steinberg::int64>(instanceId_));
-
-    return stream;
-}
-
-void Controller::editParamWithNotify(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value) {
-    value = std::max(0.0, std::min(1.0, value));
-    beginEdit(id);
-    setParamNormalized(id, value);
-    performEdit(id, value);
-    endEdit(id);
-}
-
-bool Controller::loadComponentStateWithNotify(Steinberg::IBStream* state) {
-    if (!state) return false;
-
-    // Read the whole stream first (an IBStream may not seek): the processor gets
-    // these bytes, and the parse below reads the same buffer
-    std::vector<char> bytes;
-    {
-        constexpr Steinberg::int32 kChunkSize = 4096;
-        std::array<char, kChunkSize> chunk{};
-        Steinberg::int32 bytesRead = 0;
-        while (state->read(chunk.data(), kChunkSize, &bytesRead) == Steinberg::kResultTrue && bytesRead > 0) {
-            bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + bytesRead);
-        }
-    }
-    if (bytes.empty()) return false;
-
-    Steinberg::MemoryStream memStream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
-    Steinberg::IBStreamer streamer(&memStream, kLittleEndian);
-    int32_t version = 0;
-    if (!streamer.readInt32(version)) return false;
-    if (version < 1) return false;
-
-    // One preset-load path (R-204): the processor parses and applies these bytes
-    // exactly as in setState, the per-type shape shadows included
-    if (auto msg = Steinberg::owned(allocateMessage())) {
-        msg->setMessageID("LoadPresetState");
-        if (auto* attrs = msg->getAttributes()) {
-            attrs->setBinary("bytes", bytes.data(), static_cast<Steinberg::uint32>(bytes.size()));
-            sendMessage(msg);
-        }
-    }
-
-    bulkParamLoad_ = true;
-    FrameInvalidationGuard frameGuard(activeEditor_);
-
-    // The edits tell the host (automation, undo, dirty flag) and the UI the new
-    // values; they carry the values the processor already holds
-    auto setter = [this](Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value) {
-        editParamWithNotify(id, value);
-    };
-
-    bool ok = parseComponentState(streamer, version, setter);
-    if (ok) {
-        parseStateTrailer(streamer, setter, false);  // the MorphPad node positions (corners when absent)
-    }
-
-    bulkParamLoad_ = false;
-    syncAllViews();
-    return ok;
-}
-
-// ==============================================================================
 // Bulk Parameter Load - Batch View Sync
 // ==============================================================================
 
@@ -2243,6 +1656,7 @@ void PLUGIN_API Controller::onDataExchangeBlocksReceived(
 
 Steinberg::tresult PLUGIN_API Controller::notify(Steinberg::Vst::IMessage* message) {
     if (!message) return Steinberg::kInvalidArgument;
+    if (presetManager_ && Krate::Plugins::forwardStateBytes(message, *presetManager_)) return Steinberg::kResultOk;
     if (editorClosing_.load(std::memory_order_acquire))
         return Steinberg::Vst::EditControllerEx1::notify(message);
     if (dataExchangeReceiver_.onMessage(message)) return Steinberg::kResultOk;

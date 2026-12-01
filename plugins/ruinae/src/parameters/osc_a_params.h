@@ -41,10 +41,8 @@ inline bool loadOscAParams(OscAParams& params, Steinberg::IBStreamer& streamer,
 }
 
 template<typename SetParamFunc>
-inline void loadOscAParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam,
-    Steinberg::int32 stateVersion = kCurrentStateVersion) {
-    loadOscParamsToController(kOscATypeId, streamer, std::move(setParam), stateVersion);
+inline void applyOscAParamsToController(const OscAParams& params, const SetParamFunc& setParam) {
+    applyOscParamsToController(kOscATypeId, params, setParam);
 }
 
 } // namespace Ruinae

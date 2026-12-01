@@ -39,6 +39,51 @@ struct BBDParams {
 };
 
 // ==============================================================================
+// BBDState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in BBDParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct BBDState {
+    float delayTime{300.0f};
+    int timeMode{1};
+    int noteValue{Parameters::kNoteValueDefaultIndex};
+    float feedback{0.4f};
+    float modulationDepth{0.0f};
+    float modulationRate{0.5f};
+    float age{0.2f};
+    int era{0};
+    float mix{0.5f};
+};
+
+/// The saved fields of @p params.
+inline BBDState toBBDState(const BBDParams& params) {
+    BBDState s;
+    s.delayTime = params.delayTime.load(std::memory_order_relaxed);
+    s.timeMode = params.timeMode.load(std::memory_order_relaxed);
+    s.noteValue = params.noteValue.load(std::memory_order_relaxed);
+    s.feedback = params.feedback.load(std::memory_order_relaxed);
+    s.modulationDepth = params.modulationDepth.load(std::memory_order_relaxed);
+    s.modulationRate = params.modulationRate.load(std::memory_order_relaxed);
+    s.age = params.age.load(std::memory_order_relaxed);
+    s.era = params.era.load(std::memory_order_relaxed);
+    s.mix = params.mix.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyBBDState(const BBDState& s, BBDParams& params) {
+    params.delayTime.store(s.delayTime, std::memory_order_relaxed);
+    params.timeMode.store(s.timeMode, std::memory_order_relaxed);
+    params.noteValue.store(s.noteValue, std::memory_order_relaxed);
+    params.feedback.store(s.feedback, std::memory_order_relaxed);
+    params.modulationDepth.store(s.modulationDepth, std::memory_order_relaxed);
+    params.modulationRate.store(s.modulationRate, std::memory_order_relaxed);
+    params.age.store(s.age, std::memory_order_relaxed);
+    params.era.store(s.era, std::memory_order_relaxed);
+    params.mix.store(s.mix, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 
@@ -260,68 +305,66 @@ inline Steinberg::tresult formatBBDParam(
 // State Persistence
 // ==============================================================================
 
-inline void saveBBDParams(const BBDParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.delayTime.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.timeMode.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noteValue.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedback.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.modulationDepth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.modulationRate.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.age.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.era.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.mix.load(std::memory_order_relaxed));
+inline void writeBBDState(const BBDState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.delayTime);
+    streamer.writeInt32(state.timeMode);
+    streamer.writeInt32(state.noteValue);
+    streamer.writeFloat(state.feedback);
+    streamer.writeFloat(state.modulationDepth);
+    streamer.writeFloat(state.modulationRate);
+    streamer.writeFloat(state.age);
+    streamer.writeInt32(state.era);
+    streamer.writeFloat(state.mix);
 }
 
-inline void loadBBDParams(BBDParams& params, Steinberg::IBStreamer& streamer) {
+inline void readBBDState(BBDState& state, Steinberg::IBStreamer& streamer) {
     float delayTime = 300.0f;
     streamer.readFloat(delayTime);
-    params.delayTime.store(delayTime, std::memory_order_relaxed);
+    state.delayTime = delayTime;
 
     Steinberg::int32 timeMode = 0;
     streamer.readInt32(timeMode);
-    params.timeMode.store(timeMode, std::memory_order_relaxed);
+    state.timeMode = timeMode;
 
     Steinberg::int32 noteValue = 4;
     streamer.readInt32(noteValue);
-    params.noteValue.store(noteValue, std::memory_order_relaxed);
+    state.noteValue = noteValue;
 
     float feedback = 0.4f;
     streamer.readFloat(feedback);
-    params.feedback.store(feedback, std::memory_order_relaxed);
+    state.feedback = feedback;
 
     float modulationDepth = 0.0f;
     streamer.readFloat(modulationDepth);
-    params.modulationDepth.store(modulationDepth, std::memory_order_relaxed);
+    state.modulationDepth = modulationDepth;
 
     float modulationRate = 0.5f;
     streamer.readFloat(modulationRate);
-    params.modulationRate.store(modulationRate, std::memory_order_relaxed);
+    state.modulationRate = modulationRate;
 
     float age = 0.2f;
     streamer.readFloat(age);
-    params.age.store(age, std::memory_order_relaxed);
+    state.age = age;
 
     Steinberg::int32 era = 0;
     streamer.readInt32(era);
-    params.era.store(era, std::memory_order_relaxed);
+    state.era = era;
 
     float mix = 0.5f;
     streamer.readFloat(mix);
-    params.mix.store(mix, std::memory_order_relaxed);
+    state.mix = mix;
 }
 
 // ==============================================================================
-// Controller State Sync (from IBStreamer)
+// Controller State Sync (from the saved fields)
 // ==============================================================================
-// Template function that reads stream values and calls a callback with
-// (paramId, normalizedValue). This allows both syncBBDParamsToController
-// and loadComponentStateWithNotify to use the same parsing logic.
+// Template function that maps the saved fields to normalized values through a callback with
+// (paramId, normalizedValue). componentStateToController uses it (from setComponentState,
+// which a preset-browser load also runs).
 // ==============================================================================
 
 template<typename SetParamFunc>
-inline void loadBBDParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void bbdStateToController(const BBDState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -329,59 +372,42 @@ inline void loadBBDParamsToController(
     float floatVal = 0.0f;
 
     // Delay Time: 20-1000ms -> normalized = (val-20)/980
-    if (streamer.readFloat(floatVal)) {
-        setParam(kBBDDelayTimeId, static_cast<double>((floatVal - 20.0f) / 980.0f));
-    }
+    floatVal = state.delayTime;
+    setParam(kBBDDelayTimeId, static_cast<double>((floatVal - 20.0f) / 980.0f));
 
     // Time Mode: 0-1 -> normalized = val
-    if (streamer.readInt32(intVal)) {
-        setParam(kBBDTimeModeId, intVal != 0 ? 1.0 : 0.0);
-    }
+    intVal = state.timeMode;
+    setParam(kBBDTimeModeId, intVal != 0 ? 1.0 : 0.0);
 
     // Note Value: 0-19 -> normalized = val/19
-    if (streamer.readInt32(intVal)) {
-        setParam(kBBDNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
-    }
+    intVal = state.noteValue;
+    setParam(kBBDNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
 
     // Feedback: 0-1.2 -> normalized = val/1.2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kBBDFeedbackId, static_cast<double>(floatVal / 1.2f));
-    }
+    floatVal = state.feedback;
+    setParam(kBBDFeedbackId, static_cast<double>(floatVal / 1.2f));
 
     // Modulation Depth: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kBBDModDepthId, static_cast<double>(floatVal));
-    }
+    floatVal = state.modulationDepth;
+    setParam(kBBDModDepthId, static_cast<double>(floatVal));
 
     // Modulation Rate: 0.1-10Hz -> normalized = (val-0.1)/9.9
-    if (streamer.readFloat(floatVal)) {
-        setParam(kBBDModRateId, static_cast<double>((floatVal - 0.1f) / 9.9f));
-    }
+    floatVal = state.modulationRate;
+    setParam(kBBDModRateId, static_cast<double>((floatVal - 0.1f) / 9.9f));
 
     // Age: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kBBDAgeId, static_cast<double>(floatVal));
-    }
+    floatVal = state.age;
+    setParam(kBBDAgeId, static_cast<double>(floatVal));
 
     // Era: 0-3 -> normalized = val/3
-    if (streamer.readInt32(intVal)) {
-        setParam(kBBDEraId, static_cast<double>(intVal) / 3.0);
-    }
+    intVal = state.era;
+    setParam(kBBDEraId, static_cast<double>(intVal) / 3.0);
 
     // Mix: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kBBDMixId, static_cast<double>(floatVal));
-    }
+    floatVal = state.mix;
+    setParam(kBBDMixId, static_cast<double>(floatVal));
 }
 
 // Convenience wrapper for setComponentState path
-inline void syncBBDParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadBBDParamsToController(streamer, [&](Steinberg::Vst::ParamID id, double val) {
-        controller.setParamNormalized(id, val);
-    });
-}
 
 } // namespace Iterum

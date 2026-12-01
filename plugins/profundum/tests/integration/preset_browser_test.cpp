@@ -4,17 +4,18 @@
 // Profundum_LoadPresetStateMessage (FR-031, FR-032), browser lifecycle (FR-030, FR-059),
 // Profundum_PresetBrowserLoad (SC-013).
 //
-// T012 (plan 4.6 "Processor"): Profundum_LoadPresetStateMessage drives Processor::notify with a
-// kMsgLoadPresetState HostMessage carrying a whole v3 component stream as binary "state". The loaded
-// processor's getState must decode equal to a second fresh processor's setState(comp) -> getState, and every
-// refused message must leave getState byte-equal.
+// T012 (plan 4.6 "Processor"): Profundum_LoadPresetStateMessage drives Processor::notify with the shared preset
+// load message (Krate::Plugins::kPresetLoadStateMsgId, state-path-audit) carrying a whole v3 component stream as
+// binary "state". The loaded processor's getState must decode equal to a second fresh processor's setState(comp) ->
+// getState, and every refused message must leave getState byte-equal.
 //
 // T013 (plan 4.6 "Controller", "View factory"; FR-030, FR-031, FR-032, FR-059):
-//   Profundum_ControllerLoadPresetStream - Controller::loadPresetStream sends exactly one kMsgLoadPresetState, the
+//   Profundum_ControllerLoadPresetStream - Controller::loadPresetStream sends exactly one load message, the
 //     processor's getState then decodes equal to a fresh setState(comp), the host is told kParamValuesChanged and the
-//     controller shows the processor's Mass; oversize / future-version / hostless loads change nothing.
-//   Profundum_PresetBrowserSave - the state provider saves the processor's own getState bytes through the host's
-//     IComponent (PresetHostComponentHandler); without an IComponent the save fails (non-vacuity).
+//     controller shows the processor's Mass; future-version / hostless loads change nothing; an oversize stream
+//     loads as a host load of it does (state-path-audit ruling: no per-plugin cap).
+//   Profundum_PresetBrowserSave - the save asks the processor for its own getState bytes by message, under a handler
+//     that answers no IComponent (as real hosts build it); without a host context the save fails (non-vacuity).
 //   Profundum_PresetBrowserViewLifecycle - "PresetBrowserButton" is an OutlineBrowserButton, the overlay gets
 //     makeProfundumPresetTabLabels(), is added in didOpen (closed), opened by openPresetBrowser and dropped in
 //     willClose; no Profundum tree walker descends into it (re-cut 2026-10-24, the Vorago pattern).
@@ -32,13 +33,13 @@
 #include "plugin_ids.h"
 #include "preset/preset_info.h"
 #include "preset/preset_manager.h"
+#include "preset/preset_state_transport.h"
 #include "preset/profundum_preset_config.h"
 #include "ui/outline_button.h"
 #include "ui/preset_browser_view.h"
 
 #include <krate/dsp/systems/morph_state.h>
 
-#include <pluginterfaces/vst/ivstcomponent.h>
 #include <pluginterfaces/vst/ivsteditcontroller.h>
 #include <public.sdk/source/vst/hosting/hostclasses.h>
 #include <public.sdk/source/vst/vstpresetfile.h>
@@ -106,16 +107,16 @@ void lpsPatchName(StateBytes& b, std::size_t e, std::string_view name) {
     return comp;
 }
 
-/// A kMsgLoadPresetState message; @p withState false leaves out the "state" attribute.
+/// The shared preset load message; @p withState false leaves out the "state" attribute.
 [[nodiscard]] Steinberg::IPtr<Steinberg::Vst::HostMessage> lpsLoadMessage(std::span<const std::byte> bytes,
                                                                           bool withState = true) {
     auto msg = Steinberg::owned(new Steinberg::Vst::HostMessage());
-    msg->setMessageID(::Profundum::kMsgLoadPresetState);
+    msg->setMessageID(Krate::Plugins::kPresetLoadStateMsgId);
     if (withState) {
         Steinberg::Vst::IAttributeList* attrs = msg->getAttributes();
         REQUIRE(attrs != nullptr);
-        REQUIRE(attrs->setBinary("state", bytes.data(), static_cast<Steinberg::uint32>(bytes.size())) ==
-                Steinberg::kResultOk);
+        REQUIRE(attrs->setBinary(Krate::Plugins::kPresetStateAttr, bytes.data(),
+                                 static_cast<Steinberg::uint32>(bytes.size())) == Steinberg::kResultOk);
     }
     return msg;
 }
@@ -150,44 +151,6 @@ void lpsPatchName(StateBytes& b, std::size_t e, std::string_view name) {
     return static_cast<long>(getpid());
 #endif
 }
-
-/// A host's component handler: queryInterface(IComponent::iid) hands out the processor (with addRef), so the
-/// controller's createComponentStateStream (FUnknownPtr<IComponent>(getComponentHandler())) reaches it. Declared
-/// before the ConnectedPair, so it outlives the controller's reference to it.
-class PresetHostComponentHandler final : public Steinberg::Vst::IComponentHandler {
-public:
-    Steinberg::Vst::IComponent* component = nullptr;
-    std::vector<Steinberg::int32> restartFlags;
-
-    Steinberg::tresult PLUGIN_API beginEdit(Steinberg::Vst::ParamID /*id*/) override { return Steinberg::kResultOk; }
-    Steinberg::tresult PLUGIN_API performEdit(Steinberg::Vst::ParamID /*id*/,
-                                              Steinberg::Vst::ParamValue /*value*/) override {
-        return Steinberg::kResultOk;
-    }
-    Steinberg::tresult PLUGIN_API endEdit(Steinberg::Vst::ParamID /*id*/) override { return Steinberg::kResultOk; }
-    Steinberg::tresult PLUGIN_API restartComponent(Steinberg::int32 flags) override {
-        restartFlags.push_back(flags);
-        return Steinberg::kResultOk;
-    }
-
-    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID iid, void** obj) override {
-        if (Steinberg::FUnknownPrivate::iidEqual(iid, Steinberg::Vst::IComponentHandler::iid) ||
-            Steinberg::FUnknownPrivate::iidEqual(iid, Steinberg::FUnknown::iid)) {
-            *obj = static_cast<Steinberg::Vst::IComponentHandler*>(this);
-            return Steinberg::kResultOk;
-        }
-        if (component != nullptr && Steinberg::FUnknownPrivate::iidEqual(iid, Steinberg::Vst::IComponent::iid)) {
-            component->addRef();
-            *obj = component;
-            return Steinberg::kResultOk;
-        }
-        *obj = nullptr;
-        return Steinberg::kNoInterface;
-    }
-    // Owned by the test (never by the controller's IPtr): reference counting is a no-op.
-    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
-    Steinberg::uint32 PLUGIN_API release() override { return 1; }
-};
 
 /// Deletes the saved preset file on scope exit (through deletePreset; a plain remove if that refuses, e.g. the empty
 /// file a failed save leaves behind).
@@ -292,13 +255,27 @@ TEST_CASE("Profundum_LoadPresetStateMessage", "[profundum][browser]") {
         const bool unchanged = writeV2Stream(*fx->proc) == loaded;
         CHECK(unchanged);
     }
-    SECTION("size 4097") {
-        // A different stream at the front, so an accepted oversize message would change the state.
+    SECTION("an oversize stream loads as a host load of it does") {
+        // state-path-audit ruling (a): no per-plugin cap. setState reads its fixed layout and ignores the tail, for
+        // a browser load as for a host load. A different stream at the front, so the load visibly changes the state.
         StateBytes big = beforeLoad;
         big.resize(4097u, std::byte{0});
-        REQUIRE(lpsRefused(fx->proc->notify(lpsLoadMessage(big))));
-        const bool unchanged = writeV2Stream(*fx->proc) == loaded;
-        CHECK(unchanged);
+        REQUIRE(fx->proc->notify(lpsLoadMessage(big)) == Steinberg::kResultOk);
+        const StateBytes browserLoaded = writeV2Stream(*fx->proc);
+        const bool browserChanged = browserLoaded != loaded;
+        CHECK(browserChanged);
+
+        auto host = std::make_unique<ProcessorFixture>();
+        REQUIRE(host->prepare(kLpsFs, kLpsBlock) == Steinberg::kResultOk);
+        REQUIRE(loadStateBytes(*host->proc, big) == Steinberg::kResultOk);
+        const DecodedPresetState hostDecoded = lpsDecode(writeV2Stream(*host->proc));
+        const DecodedPresetState browserDecoded = lpsDecode(browserLoaded);
+        REQUIRE(hostDecoded.ok);
+        REQUIRE(browserDecoded.ok);
+        std::string oversizeWhere;
+        const bool agree = decodedEqual(browserDecoded, hostDecoded, 0.0, oversizeWhere);
+        INFO(oversizeWhere);
+        CHECK(agree);
     }
     SECTION("kMsgEndpointName still works afterwards") {
         auto msg = Steinberg::owned(new Steinberg::Vst::HostMessage());
@@ -345,7 +322,7 @@ TEST_CASE("Profundum_ControllerLoadPresetStream", "[profundum][browser]") {
         pair.cf.handler.restartFlags.clear();
 
         REQUIRE(ctl.loadPresetStream(memoryStreamOf(comp)));
-        CHECK(pair.toProcessor.count(::Profundum::kMsgLoadPresetState) == 1u);
+        CHECK(pair.toProcessor.count(Krate::Plugins::kPresetLoadStateMsgId) == 1u);
 
         const DecodedPresetState got = lpsDecode(writeV2Stream(*pair.fx.proc));
         REQUIRE(got.ok);
@@ -382,24 +359,34 @@ TEST_CASE("Profundum_ControllerLoadPresetStream", "[profundum][browser]") {
         CHECK(ctl.endpointName(Krate::DSP::BassMorphEngine::Endpoint::B).view() == "Load B");
     }
 
-    SECTION("a 4097-byte stream is refused") {
+    SECTION("an oversize stream: the browser load and a host load agree") {
+        // state-path-audit ruling (a): no per-plugin cap; setState ignores the tail on both paths.
+        StateBytes big = comp;
+        big.resize(4097u, std::byte{0});
+
+        auto ref = std::make_unique<ProcessorFixture>();
+        REQUIRE(ref->prepare(kLpsFs, kLpsBlock) == Steinberg::kResultOk);
+        REQUIRE(loadStateBytes(*ref->proc, big) == Steinberg::kResultOk);
+        const DecodedPresetState want = lpsDecode(writeV2Stream(*ref->proc));
+        REQUIRE(want.ok);
+
         ConnectedPair pair;
         REQUIRE(pair.fx.prepare(kLpsFs, kLpsBlock) == Steinberg::kResultOk);
         ::Profundum::Controller& ctl = *pair.cf.controller;
         pair.clearRecords();
         pair.cf.handler.restartFlags.clear();
-        const StateBytes procBefore = writeV2Stream(*pair.fx.proc);
-        const auto paramsBefore = pbParamSnapshot(ctl);
 
-        StateBytes big = comp;
-        big.resize(4097u, std::byte{0});
-        CHECK_FALSE(ctl.loadPresetStream(memoryStreamOf(big)));
-        CHECK(pair.toProcessor.records().empty());
-        CHECK(pair.cf.handler.restartFlags.empty());
-        const bool procUnchanged = writeV2Stream(*pair.fx.proc) == procBefore;
-        CHECK(procUnchanged);
-        const bool paramsUnchanged = pbParamSnapshot(ctl) == paramsBefore;
-        CHECK(paramsUnchanged);
+        REQUIRE(ctl.loadPresetStream(memoryStreamOf(big)));
+        CHECK(pair.toProcessor.count(Krate::Plugins::kPresetLoadStateMsgId) == 1u);
+        const DecodedPresetState got = lpsDecode(writeV2Stream(*pair.fx.proc));
+        REQUIRE(got.ok);
+        std::string where;
+        const bool same = decodedEqual(got, want, 0.0, where);
+        INFO(where);
+        CHECK(same);
+        CHECK(pbHasParamValuesChanged(pair.cf.handler.restartFlags));
+        CHECK(::Profundum::leafBitsOf(ctl.mirrorForTest(Krate::DSP::BassMorphEngine::Endpoint::A)) ==
+              ::Profundum::leafBitsOf(compDecoded.a));
     }
 
     SECTION("a future version is refused") {
@@ -414,7 +401,8 @@ TEST_CASE("Profundum_ControllerLoadPresetStream", "[profundum][browser]") {
         StateBytes future = comp;
         patchI32(future, 0, ::Profundum::kCurrentStateVersion + 1);
         CHECK_FALSE(ctl.loadPresetStream(memoryStreamOf(future)));
-        CHECK(pair.toProcessor.records().empty());
+        // Sent once and refused by the processor's setState (the one version gate); the mirror never ran.
+        CHECK(pair.toProcessor.count(Krate::Plugins::kPresetLoadStateMsgId) == 1u);
         CHECK(pair.cf.handler.restartFlags.empty());
         const bool procUnchanged = writeV2Stream(*pair.fx.proc) == procBefore;
         CHECK(procUnchanged);
@@ -441,12 +429,9 @@ TEST_CASE("Profundum_PresetBrowserSave", "[profundum][browser]") {
     const StateBytes comp = lpsMakeComp();
 
     SECTION("saves the processor's own getState bytes") {
-        PresetHostComponentHandler hostHandler;  // declared first: outlives the controller's reference
-        ConnectedPair pair;
-        hostHandler.component = pair.fx.proc.get();
+        ConnectedPair pair;  // the fixture's RecordingComponentHandler answers no IComponent, as real hosts
         REQUIRE(pair.fx.prepare(kLpsFs, kLpsBlock) == Steinberg::kResultOk);
         ::Profundum::Controller& ctl = *pair.cf.controller;
-        REQUIRE(ctl.setComponentHandler(&hostHandler) == Steinberg::kResultTrue);
 
         REQUIRE(ctl.loadPresetStream(memoryStreamOf(comp)));
 
@@ -478,18 +463,16 @@ TEST_CASE("Profundum_PresetBrowserSave", "[profundum][browser]") {
         CHECK(savedDecoded.names[1] == "Load B");
     }
 
-    SECTION("non-vacuity: no IComponent behind the handler -> the save fails") {
-        ConnectedPair pair;  // the fixture's RecordingComponentHandler answers no IComponent
-        REQUIRE(pair.fx.prepare(kLpsFs, kLpsBlock) == Steinberg::kResultOk);
-        ::Profundum::Controller& ctl = *pair.cf.controller;
-        REQUIRE(ctl.loadPresetStream(memoryStreamOf(comp)));
-
-        Krate::Plugins::PresetManager* manager = ctl.presetManagerForTest();
+    SECTION("non-vacuity: no host context, no processor -> the save fails and writes nothing") {
+        ControllerFixture bare;  // initialize(nullptr): allocateMessage() returns nullptr, so no request can go out
+        Krate::Plugins::PresetManager* manager = bare.controller->presetManagerForTest();
         REQUIRE(manager != nullptr);
         const std::string name = "Profundum Save Probe Vacuity " + std::to_string(pbPid());
         const std::filesystem::path path = manager->getUserPresetDirectory() / "Sub" / (name + ".vstpreset");
-        const PresetFileGuard guard(manager, path);  // a failed save can leave an empty file behind
+        const PresetFileGuard guard(manager, path);
         CHECK_FALSE(manager->savePreset(name, "Sub"));
+        std::error_code ec;
+        CHECK_FALSE(std::filesystem::exists(path, ec));  // state-path-audit T0: nothing is written without the bytes
     }
 }
 
@@ -643,7 +626,7 @@ struct PbTempDir {
 
 // SC-013 (FR-030 - FR-032, FR-059): every factory preset loads through PresetManager::loadPreset on a connected pair;
 // the processor then decodes equal to a fresh setState(Comp), the host hears kParamValuesChanged, and exactly one
-// kMsgLoadPresetState crosses per load.
+// shared preset load message crosses per load.
 TEST_CASE("Profundum_PresetBrowserLoad", "[profundum][browser]") {
     const std::vector<std::filesystem::path> files = pbCommittedPresetFiles();
     REQUIRE_FALSE(files.empty());
@@ -680,7 +663,7 @@ TEST_CASE("Profundum_PresetBrowserLoad", "[profundum][browser]") {
         const bool loaded = manager->loadPreset(info);
         INFO("PresetManager error: " << manager->getLastError());
         CHECK(loaded);
-        CHECK(pair.toProcessor.count(::Profundum::kMsgLoadPresetState) == 1u);
+        CHECK(pair.toProcessor.count(Krate::Plugins::kPresetLoadStateMsgId) == 1u);
         CHECK(pbHasParamValuesChanged(pair.cf.handler.restartFlags));
 
         const StateBytes after = writeV2Stream(*pair.fx.proc);
@@ -716,7 +699,7 @@ TEST_CASE("Profundum_FactoryPresetScan", "[profundum][browser]") {
     const std::filesystem::path factory = pbPresetsRoot();
     const PbTempDir user(std::filesystem::temp_directory_path() / ("profundum-scan-user-" + std::to_string(pbPid())));
     const Krate::Plugins::PresetManagerConfig config = ::Profundum::makeProfundumPresetConfig();
-    Krate::Plugins::PresetManager manager(config, nullptr, nullptr, user.path, factory);
+    Krate::Plugins::PresetManager manager(config, user.path, factory);
     CHECK(manager.getFactoryPresetDirectory() == factory);
 
     const Krate::Plugins::PresetManager::PresetList list = manager.scanPresets();
@@ -751,7 +734,7 @@ TEST_CASE("Profundum_InstalledPresetTree", "[profundum][browser][.install]") {
     const std::string programData = pbReadEnv("PROGRAMDATA");
     REQUIRE_FALSE(programData.empty());
     const Krate::Plugins::PresetManagerConfig config = ::Profundum::makeProfundumPresetConfig();
-    Krate::Plugins::PresetManager manager(config, nullptr, nullptr);
+    Krate::Plugins::PresetManager manager(config);
     const std::filesystem::path want = std::filesystem::path(programData) / "Krate Audio" / "Profundum";
     CHECK(manager.getFactoryPresetDirectory() == want);
 

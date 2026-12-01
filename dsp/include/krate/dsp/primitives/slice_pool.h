@@ -185,6 +185,7 @@ public:
         freeList_.clear();
         for (auto& slice : slices_) {
             slice.reset();
+            // rt-alloc-ok: freeList_ reserved to maxSlices in prepare(); it never holds more than the pool's slices
             freeList_.push_back(&slice);
         }
         activeCount_ = 0;
@@ -225,6 +226,7 @@ public:
         }
 
         slice->reset();
+        // rt-alloc-ok: freeList_ reserved to maxSlices in prepare(); only an active slice comes back
         freeList_.push_back(slice);
         --activeCount_;
     }

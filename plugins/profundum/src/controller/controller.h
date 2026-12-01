@@ -25,9 +25,9 @@
 // pull), and a reply that replaces the Edit Target endpoint AFTER the re-display
 // re-displays and restarts again.
 // FR-050: owns a PresetManager built from makeProfundumPresetConfig().
-// Phase 13 T013 (plan 4.6; FR-030, FR-031, FR-032, FR-059): the PresetManager's state provider saves the
-// processor's own getState bytes (through the host's IComponent) and its load provider is loadPresetStream, which
-// sends the whole stream to the processor (kMsgLoadPresetState) before it mirrors it. The PresetBrowserView overlay
+// Phase 13 T013 (plan 4.6; FR-030, FR-031, FR-032, FR-059), state-path-audit: the PresetManager's state requester
+// saves the processor's own getState bytes (asked for by message) and its load provider is loadPresetStream, which
+// sends the whole stream to the processor (the shared preset load message) before it mirrors it. The overlay
 // is built in didOpen (the frame owns it) and dropped in willClose; "PresetBrowserButton" is the shared
 // OutlineBrowserButton. No current-preset name, no previous / next, no new state.
 //
@@ -186,11 +186,12 @@ public:
     void refreshEndpointCaptions();
 
     // ---- Phase 13 preset browser (plan 4.6; FR-030, FR-031, FR-032, FR-059) ----
-    /// The PresetManager load provider. Reads the whole chunk; refuses one larger than 4096 bytes, shorter than the
-    /// version word or whose first int32 is above kCurrentStateVersion. Then sends kMsgLoadPresetState (binary
-    /// "state") to the processor, mirrors the same bytes through setComponentState and calls
-    /// restartComponent(kParamValuesChanged). False, with nothing changed, when no message can be allocated (no
-    /// host context) or the processor refuses it; otherwise true iff setComponentState returned kResultOk.
+    /// The PresetManager load provider, the shared loadPresetStateSinglePath (state-path-audit T5): sends the whole
+    /// chunk to the processor (its setState refuses a stream shorter than the version word or above
+    /// kCurrentStateVersion), mirrors the same bytes through setComponentState and calls
+    /// restartComponent(kParamValuesChanged) + setDirty. False, with nothing changed, when no message can be
+    /// allocated (no host context) or the processor refuses it; otherwise true iff setComponentState returned
+    /// kResultOk.
     bool loadPresetStream(Steinberg::IBStream* stream);
     /// Opens the overlay when it exists (an open editor) and is closed; otherwise a no-op.
     void openPresetBrowser();
@@ -329,12 +330,6 @@ private:
     [[nodiscard]] int editTargetIndex();
     /// 60 x EditControllerEx1::setParamNormalized from the selected mirror (no host notification).
     void redisplayEditTarget();
-    /// FR-044 v1 load: setParamNormalized(id, the registered defaultNormalizedValue).
-    void setToRegisteredDefault(Steinberg::Vst::ParamID id);
-    /// FR-047: both names back to "A" / "B" (a v1 or v2 load).
-    void resetNamesToDefaults();
-    /// Phase 14 FR-024: 1003 - 1011 back to their registered defaults (a v1 or v2 load).
-    void resetMorphModToRegisteredDefaults();
     /// Plan 4.6.4: true for 100 - 103 and every registered ID in kMacroTargetParamIds (the ring refresh hook).
     [[nodiscard]] static bool isMacroRingTrigger(Steinberg::Vst::ParamID tag) noexcept;
     /// Plan 4.6.4: true for 800 - 805 (Image Mode, Spread, Gravity, Crossover, Curve, Field Motion Depth).
@@ -349,9 +344,6 @@ private:
     void onEditorSyncTick();
     /// Stops and releases the sync timer (willClose, terminate).
     void stopEditorSyncTimer() noexcept;
-    /// Phase 13 FR-031 (Vorago controller.cpp:152-168): the processor's own getState bytes, through the host's
-    /// IComponent (the component handler); nullptr when the handler offers none. The caller releases the stream.
-    [[nodiscard]] Steinberg::IBStream* createComponentStateStream();
     /// Builds presetManager_ with its state/load providers. Empty paths keep the platform preset
     /// directories; replacePresetManagerForTest() passes temp ones.
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);

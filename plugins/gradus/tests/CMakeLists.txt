@@ -28,9 +28,20 @@ add_executable(gradus_tests
 
     # Factory presets and v1 state streams load (1.10.5)
     unit/vst/factory_preset_load_test.cpp
+    unit/vst/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
+    unit/vst/factory_preset_round_trip_test.cpp
+    unit/vst/state_one_reader_test.cpp   # specs/state-path-audit Phase 5: one reader (T9.2)
 
     # One preset-load path: browser load runs setState; speed-curve depth (T1.40)
     unit/vst/preset_browser_load_test.cpp
+    # The SpeedCurveTable message, byte for byte (state-path audit T4, ruling B)
+    unit/vst/speed_curve_message_test.cpp
+    # The units of the continuous shared arp parameters (state-path audit T4, ruling 2b)
+    unit/parameters/arp_continuous_units_test.cpp
+    # The component-state bytes are pinned (state-path audit T4, route C)
+    unit/vst/state_writer_pin_test.cpp
 
     # Sequencer Note lane (lane 10) tests (spec 142, Phase 3)
     unit/processor/arpeggiator_core_sequencer_test.cpp

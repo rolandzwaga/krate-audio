@@ -13,8 +13,12 @@
 #pragma once
 
 #include <krate/dsp/primitives/held_note_buffer.h>  // kMarkovMatrixDim, kMarkovMatrixSize
+#include <krate/dsp/processors/markov_matrices.h>   // getMarkovPresetMatrix (shownPresetIndex)
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
 
 namespace Gradus::MarkovMatrixEditorLogic {
 
@@ -118,6 +122,22 @@ struct CellRect {
     if (rel < 0.0f) return 0.0f;
     if (rel > 1.0f) return 1.0f;
     return rel;
+}
+
+/// The preset the editor's dropdown shows: the selected preset, or Custom (5) when the cells no longer match it
+/// (host automation or a state load changed them; neither flips the preset parameter, user ruling 2026-11-30).
+/// For display only: it is never written back as an edit.
+[[nodiscard]] inline int shownPresetIndex(
+    int presetIdx, const std::array<float, Krate::DSP::kMarkovMatrixSize>& cells) noexcept
+{
+    constexpr int kCustom = 5;
+    if (presetIdx < 0 || presetIdx >= kCustom) return kCustom;
+    const auto& matrix = Krate::DSP::getMarkovPresetMatrix(static_cast<Krate::DSP::MarkovPreset>(presetIdx));
+    constexpr float kTolerance = 1e-6f;  // the cells are the preset's floats, stored as doubles and read back
+    for (std::size_t i = 0; i < cells.size(); ++i) {
+        if (std::abs(cells[i] - matrix[i]) > kTolerance) return kCustom;
+    }
+    return presetIdx;
 }
 
 } // namespace Gradus::MarkovMatrixEditorLogic

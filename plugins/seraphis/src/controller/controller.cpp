@@ -3,6 +3,7 @@
 // ==============================================================================
 
 #include "controller/controller.h"
+#include "parameters/component_state.h"
 
 #include "parameters/aether_params.h"
 #include "parameters/atmosphere_params.h"
@@ -26,9 +27,7 @@
 #include "ui/outline_button.h"
 #include "ui/preset_browser_view.h"
 
-#include "base/source/fstreamer.h"
-#include "pluginterfaces/vst/ivstcomponent.h"
-#include "public.sdk/source/common/memorystream.h"
+#include "preset/preset_state_transport.h"
 
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/cpoint.h"
@@ -62,16 +61,11 @@ namespace {
 // ==============================================================================
 // Phase 11 FR-034a (plan 6.4, 7.3) - the [partials] block, CONTROLLER side
 // ==============================================================================
-// The mirror of Processor::savePartialOverrides(), which is the AUTHORITY for
-// this layout; the two are kept in step by Processor::getState's write order,
-// exactly as every other block in this chain is. 272 bytes:
+// The block is read by readComponentState (parameters/component_state.h), the
+// one reader the processor uses too; this seeds the cloud view's cached frame
+// from it.
 //
-//   | Offset | Size | Field                                     |
-//   |      0 |  256 | 64 x float pan, index order               |
-//   |    256 |    8 | uint64 panOverrideBits                    |
-//   |    264 |    8 | uint64 maskBits                           |
-//
-// WHY THE CONTROLLER READS IT AT ALL. Once audio is running the cloud view's
+// WHY THE CONTROLLER USES IT AT ALL. Once audio is running the cloud view's
 // override table arrives on the CloudFrame queue, which is authoritative. But
 // setComponentState() runs at project load, potentially long before the first
 // frame is published (C-2 clause 6 keeps the producer gated until an editor
@@ -79,43 +73,20 @@ namespace {
 // until the user opened the editor. Seeding the cached frame here closes that
 // window, and the next published frame simply overwrites it.
 //
-// It also keeps this chain's cursor in step with getState()'s write order - the
-// same reason loadMorphParamsToController consumes the four 541-byte payloads it
-// has nowhere to put. [partials] is LAST today; the next appended block would
-// read from the wrong offset without this.
-//
-// EOF-SAFE, like every loader above it: a version-1, version-2 or Phase-10
-// version-3 stream runs out before the block and every override stays absent -
-// no version-aware branch anywhere. Because the pan array is read BEFORE the two
-// masks, a partially truncated block leaves both masks 0 and every pan value
-// therefore unreferenced.
-void loadPartialOverridesToController(IBStreamer& streamer, CloudFrame& frame) {
-    std::array<float, 64> pan{};
-    for (float& value : pan) {
-        if (!streamer.readFloat(value)) {
-            return;
-        }
-    }
-    uint64 panOverrideBits = 0;
-    if (!streamer.readInt64u(panOverrideBits)) {
-        return;
-    }
-    uint64 maskBits = 0;
-    if (!streamer.readInt64u(maskBits)) {
-        return;
-    }
-
+// A version-1, version-2 or Phase-10 version-3 stream runs out before the block
+// and reads as no overrides, so the frame's are cleared.
+void applyPartialOverridesToFrame(const PartialOverridesState& partials, CloudFrame& frame) {
     // Only the AUTHORED pans are seeded. An un-authored slot keeps whatever the
     // frame already held, because a stored 0.0f there means "no override", not
     // "centred" - the processor's own re-push reads panOverrideBits the same way.
-    for (std::size_t i = 0; i < pan.size(); ++i) {
-        if (((panOverrideBits >> i) & 1u) != 0u) {
-            frame.position[i] = std::clamp(pan[i], -1.0f, 1.0f);
+    for (std::size_t i = 0; i < partials.pan.size(); ++i) {
+        if (((partials.panOverrideBits >> i) & 1u) != 0u) {
+            frame.position[i] = partials.pan[i];
         }
     }
-    frame.maskBits = static_cast<std::uint64_t>(maskBits);
+    frame.maskBits = partials.maskBits;
     // CloudFrame::overriddenBits is "pan AND/OR mask" (cloud_frame.h:36).
-    frame.overriddenBits = static_cast<std::uint64_t>(panOverrideBits) | frame.maskBits;
+    frame.overriddenBits = partials.panOverrideBits | frame.maskBits;
 }
 
 }  // namespace
@@ -165,15 +136,15 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
 void Controller::createPresetManager(std::filesystem::path userDirOverride,
                                      std::filesystem::path factoryDirOverride) {
     presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(
-        makeSeraphisPresetConfig(), nullptr, this, std::move(userDirOverride),
+        makeSeraphisPresetConfig(), std::move(userDirOverride),
         std::move(factoryDirOverride));
-    // Phase 12 hotfix (2026-08-05): the two provider callbacks WITHOUT WHICH the
-    // browser is inert - loadPreset()/savePreset() fail their first guard when
-    // the manager has neither a component nor a provider, the browser stays
-    // open on the failed load, and no control moves. Every other plugin in the
-    // monorepo wires both; Seraphis shipped Phase 12 without them.
-    presetManager_->setStateProvider(
-        [this]() -> Steinberg::IBStream* { return createComponentStateStream(); });
+    // Phase 12 hotfix (2026-08-05): without the save and load callbacks
+    // loadPreset()/savePreset() fail their first guard, the browser stays open
+    // on the failed load, and no control moves. Save asks the processor for its
+    // getState bytes (state-path-audit T1); the reply arrives in notify().
+    presetManager_->setStateRequester([this](std::uint32_t requestId) {
+        return Krate::Plugins::requestProcessorState(*this, requestId);
+    });
     presetManager_->setLoadProvider(
         [this](Steinberg::IBStream* stream, const Krate::Plugins::PresetInfo& /*info*/) {
             return loadComponentStateWithNotify(stream);
@@ -237,168 +208,47 @@ tresult PLUGIN_API Controller::setComponentState(IBStream* state) {
         return kResultFalse;
     }
 
-    IBStreamer streamer(state, kLittleEndian);
-
-    int32 version = 0;
-    if (!streamer.readInt32(version)) {
-        return kResultFalse;
-    }
-    if (version > kCurrentStateVersion) {
+    // The one reader of the Seraphis state layout (parameters/component_state.h):
+    // the same version gate and layout the processor loads with.
+    ComponentState loaded;
+    if (readComponentState(state, loaded) != kResultTrue) {
         return kResultFalse;
     }
 
-    applyComponentStreamBody(streamer,
-                             [this](Vst::ParamID id, double value) {
-                                 setParamNormalized(id, value);
-                             });
+    // The parameters first: the four dropdown values go through
+    // setParamNormalized's factory re-seed of slotMirror_ (FR-046), and each
+    // payload the stream carries then overwrites its entry, so a stream's own
+    // authored state always wins over the factory state its dropdown names
+    // (Phase 11 T018). A rejected payload shows whatever the mirror already held.
+    componentStateToController(loaded, [this](Vst::ParamID id, double value) {
+        setParamNormalized(id, value);
+    });
+    for (std::size_t s = 0; s < slotMirror_.size(); ++s) {
+        if (loaded.payloadLoaded[s]) {
+            slotMirror_[s] = loaded.payloads[s];
+        }
+    }
+    // Phase 11 FR-034a. The [partials] block carries NO parameter -
+    // drawer/mode/selection and the per-partial override table are session
+    // state, never a ParamID - so it seeds the cached frame. A stream without
+    // the block reads as no overrides and clears the frame's (ruling 2026-12-01).
+    applyPartialOverridesToFrame(loaded.partials, cachedCloudFrame_);
 
     return kResultOk;
 }
 
-// Phase 12 hotfix (2026-08-05): setComponentState()'s decode chain, extracted
-// VERBATIM so loadComponentStateWithNotify() cannot drift from it - the block
-// order below is the third copy of getState()'s write order in the codebase
-// (after the processor's own and the harness's), and it must never become four.
-void Controller::applyComponentStreamBody(
-    IBStreamer& streamer, const std::function<void(Vst::ParamID, double)>& setParam) {
-    // Order MUST match Processor::getState EXACTLY (plan 5.1's write order). The
-    // seed is its own trio positioned AFTER [macro] (FR-091a, global_params.h:
-    // 259-271), and loadMorphParamsToController consumes the four 541-byte
-    // payloads - decoding them into slotMirror_ since Phase 11 T018, and before
-    // that discarding them - without which the following [life]/[body]/[atmos]/
-    // [aether] blocks (55 parameters) would be read 2164 bytes off (plan 2.3.0).
-    // Every loader is EOF-safe, so a 36-byte version-1 stream stops after
-    // [macro] and leaves the remaining 99 parameters at their registered
-    // defaults (FR-093), and a version-2 stream stops before [effects] and
-    // leaves Phase 10's 16 at theirs (spec C-8).
-    loadGlobalParamsToController(streamer, setParam);      // 0, 1, 2
-    loadMacroParamsToController(streamer, setParam);       // 100-104
-    loadGlobalSeedToController(streamer, setParam);        // 3
-    loadCloudParamsToController(streamer, setParam);       // 200-210
-    // Phase 11 T018, FR-046 re-seed source 2. The four 541-byte payloads are no
-    // longer discarded: they land in slotMirror_, so a reloaded project shows
-    // the user's EDITED states rather than the factory states the dropdowns
-    // name. The ORDER inside that loader is load-bearing - it replays the four
-    // dropdown values through setParam (and therefore through
-    // setParamNormalized's factory re-seed) FIRST, then overwrites each entry
-    // with the stream's own payload, so the stream always wins.
-    loadMorphParamsToController(streamer, setParam, slotMirror_);  // 400-412 + payloads
-    loadLifeModParamsToController(streamer, setParam);     // 600-604, 700-704
-    loadBodyParamsToController(streamer, setParam);        // 800-812
-    loadAtmosphereParamsToController(streamer, setParam);  // 1000-1016
-    loadAetherParamsToController(streamer, setParam);      // 1200-1217
-    loadEffectsParamsToController(streamer, setParam);     // 1400-1443 (v3)
-    // Phase 11 FR-034a. The [partials] block, appended LAST by getState(). It
-    // carries NO parameter - drawer/mode/selection and the per-partial override
-    // table are session state, never a ParamID - so it takes the cached frame
-    // rather than setParam.
-    loadPartialOverridesToController(streamer, cachedCloudFrame_);  // [partials] (LAST)
-}
-
 // ==============================================================================
-// Phase 12 hotfix (2026-08-05) - preset browser load/save providers
+// Phase 12 hotfix (2026-08-05) - the preset browser's load provider
 // ==============================================================================
-// Shipped Phase 12 built the PresetManager with a null component and NO
-// callbacks, so loadPreset()/savePreset() failed their first guard and the
-// browser's double-click did nothing. These two are the missing halves; the
-// wiring is in initialize().
-
+// One apply path (state-path-audit T5): the bytes go to the processor, whose
+// setState() is the host-load path (spectral payloads, [partials] override bits,
+// authoring-mirror trackers, force-push), and this controller mirrors them with
+// setComponentState() (the same version gate and decode chain). The host hears
+// one restartComponent + setDirty; no performEdit replay, which re-seeded the
+// edited morph slots from the factory states one block later (F6).
 bool Controller::loadComponentStateWithNotify(IBStream* state) {
-    if (state == nullptr) {
-        return false;
-    }
-
-    // Read the stream ONCE into a buffer: it is both the kind-8 wire payload
-    // (the processor applies it with setState()) and the local decode source.
-    // The cap mirrors the wire format's own (edit_message.h); a stream past it
-    // is not a Seraphis state.
-    std::vector<char> bytes;
-    bytes.reserve(4096);
-    char chunk[4096];
-    Steinberg::int32 numRead = 0;
-    while (state->read(chunk, static_cast<Steinberg::int32>(sizeof(chunk)), &numRead)
-               == kResultOk
-           && numRead > 0) {
-        bytes.insert(bytes.end(), chunk, chunk + numRead);
-        if (bytes.size() > UI::kMaxPresetStateBytes) {
-            return false;
-        }
-    }
-    if (bytes.size() < sizeof(int32)) {
-        return false;
-    }
-
-    // The SAME version acceptance setState() applies: refuse only the future.
-    Steinberg::MemoryStream wrap(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
-    IBStreamer streamer(&wrap, kLittleEndian);
-    int32 version = 0;
-    if (!streamer.readInt32(version)) {
-        return false;
-    }
-    if (version < 1 || version > kCurrentStateVersion) {
-        return false;
-    }
-
-    // (1) THE PROCESSOR, full fidelity, ONE message: setState() over there is
-    // the project-load path, so spectral payloads, the [partials] override
-    // BITS, the authoring-mirror trackers and the force-push all behave exactly
-    // as on project load - things a per-parameter replay can never carry.
-    sendPresetStateMessage(bytes.data(), static_cast<Steinberg::uint32>(bytes.size()));
-
-    // (2) THE HOST AND THIS CONTROLLER: the shared decode chain, with every
-    // parameter replayed through the edit trio so the host records the change
-    // (undo, dirty flag, generic editors, automation touch) - the Ruinae/
-    // Innexus loadComponentStateWithNotify contract. setParamNormalized is the
-    // virtual, so the dropdown re-seed and the payload overwrite inside the
-    // chain behave exactly as in setComponentState().
-    applyComponentStreamBody(streamer, [this](Vst::ParamID id, double value) {
-        const double clamped = std::clamp(value, 0.0, 1.0);
-        setParamNormalized(id, clamped);
-        beginEdit(id);
-        performEdit(id, clamped);
-        endEdit(id);
-    });
-
-    return true;
-}
-
-Steinberg::MemoryStream* Controller::createComponentStateStream() {
-    // The Innexus precedent (controller_presets.cpp:98-111): the host's
-    // component handler is where a single-component host exposes IComponent.
-    // Hosts that do not are answered with null, which savePreset() reports as
-    // its no-source error - honest failure, never a drifted third serializer.
-    Steinberg::FUnknownPtr<Vst::IComponent> component(getComponentHandler());
-    if (!component) {
-        return nullptr;
-    }
-
-    auto* stream = new Steinberg::MemoryStream();
-    if (component->getState(stream) != kResultOk) {
-        stream->release();
-        return nullptr;
-    }
-    stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
-    return stream;
-}
-
-void Controller::sendPresetStateMessage(const void* data, Steinberg::uint32 size) {
-    UI::EditMessage m{};
-    m.kind = UI::kEditKindPresetState;
-    lastSentEditMessage_ = m;
-    ++editMessagesSent_;
-
-    Steinberg::Vst::IMessage* msg = allocateMessage();
-    if (msg == nullptr) {
-        return;  // no host context (headless): recording already happened
-    }
-    msg->setMessageID(UI::kSeraphisEditMessageId);
-    if (auto* attributes = msg->getAttributes()) {
-        attributes->setBinary(UI::kSeraphisEditAttributeId, &m,
-                              static_cast<Steinberg::uint32>(sizeof(m)));
-        attributes->setBinary(UI::kSeraphisStateAttributeId, data, size);
-    }
-    sendMessage(msg);
-    msg->release();
+    return Krate::Plugins::loadPresetStateSinglePath(
+        *this, state, [this](IBStream* mirror) { return setComponentState(mirror); });
 }
 
 tresult PLUGIN_API Controller::getParamStringByValue(
@@ -850,6 +700,11 @@ tresult PLUGIN_API Controller::notify(Vst::IMessage* message) {
     }
 
     if (dataExchangeReceiver_.onMessage(message)) {
+        return kResultOk;
+    }
+
+    // The processor's reply to a preset save (state-path-audit T1).
+    if (presetManager_ && Krate::Plugins::forwardStateBytes(message, *presetManager_)) {
         return kResultOk;
     }
 

@@ -3,16 +3,17 @@
 // ==============================================================================
 // Profundum_StateVersions (SC-012, plan 6.2), processor arms:
 //   V1ResetsPhase11Fields  arm 1: a v1 stream on a non-default prior P resets every Phase 11 field
-//   CutKeepsPrior          arm 2: a v2 stream cut at k = 0 ... 509 keeps every field after the cut
-//   Unchanged              arm 5: the synthesized runtime blob, version 3 refused, rejected endpoints kept
+//   CutLoadsDefaults       arm 2: a v2 stream cut at k = 0 ... 509 loads every field after the cut at its default
+//                          (user ruling 2026-12-01, state-path T9.7; it kept the prior value before)
+//   Unchanged              arm 5: the synthesized runtime blob, version 3 refused, rejected endpoints at default
 //   PerformanceResetOnLoad FR-046: setState re-centres the hidden Pitch Bend
-//   CutKeepsPrior also runs the twin-engine clause (T018): after one block the engine runtime equals that of a
+//   CutLoadsDefaults also runs the twin-engine clause (T018): after one block the engine runtime equals that of a
 //   twin with the same history that loaded the oracle's fields and a version-0xFF blob.
 //   FullStreamAppliesBlob  arm 3 (T018): a full stream's blob is pending before the block (precedence 1) and
 //                          applied by it (FR-042)
 // Profundum_StateRoundTripV2 (SC-010, processor part; T018) and Profundum_RestoreHandOffNoTear (FR-042 seqlock).
 // T019 adds the controller arms (FR-045): ControllerDisplaysB (SC-010 controller part), ControllerV1 (SC-012 arm 1
-// controller part) and ControllerCutKeepsPrior (SC-012 arm 4). Every controller load also checks the hidden 4 / 5 / 6 / 7
+// controller part) and ControllerCutLoadsDefaults (SC-012 arm 4). Every controller load also checks the hidden 4 / 5 / 6 / 7
 // re-centre (0.5 / 0 / 0 / 0) and that the load issues no restartComponent and no begin / perform / endEdit.
 //
 // Every layout offset comes from plugin_ids.h through the fixture (kV2*At, kState*Offset).
@@ -164,6 +165,24 @@ struct Field {
     f.push_back({.at = ::Profundum::kStateEndpointAOffset, .size = Krate::DSP::kMorphStateBytes});
     f.push_back({.at = ::Profundum::kStateEndpointBOffset, .size = Krate::DSP::kMorphStateBytes});
     return f;
+}
+
+/// The v2 fields of a fresh processor, every one at its default: what a field the stream does not carry loads
+/// (FR-044, user ruling 2026-12-01). The runtime blob is the synthesized one; no oracle compares it.
+[[nodiscard]] StateBytes defaultStream() {
+    ProcessorFixture fresh;
+    return writeV2Stream(*fresh.proc);
+}
+
+/// Teeth for the defaults oracle: P differs from the defaults in every field from the note block on (the
+/// globals and macros may sit at a default), so a load that kept P's value after the cut would show.
+void requirePriorDiffersFromDefaults(const StateBytes& prior, const std::vector<Field>& fields) {
+    const StateBytes d = defaultStream();
+    for (const Field& f : fields) {
+        if (f.at < kV2NoteAt) continue;
+        CAPTURE(f.at);
+        REQUIRE(std::memcmp(prior.data() + f.at, d.data() + f.at, f.size) != 0);
+    }
 }
 
 /// A non-default v2 stream S, different from P in every field (arm 2).
@@ -487,15 +506,16 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
         CHECK(mismatch == kStateRuntimeOffset);
     }
 
-    SECTION("CutKeepsPrior") {  // SC-012 arm 2 (FR-044 keep), k = 0 ... 509
+    SECTION("CutLoadsDefaults") {  // SC-012 arm 2 (FR-044 defaults, user ruling 2026-12-01), k = 0 ... 509
         ProcessorFixture source;  // never prepared: S's blob is the synthesized one
         const StateBytes s = withFields(withEndpoints(writeV2Stream(*source.proc), randomValidMorphState(0x13Au),
                                                       randomValidMorphState(0x13Bu)),
                                         fieldsS());
         REQUIRE(s.size() == kStateV3Bytes);
         const std::vector<Field> fields = fieldsBeforeBlob();
+        const StateBytes defaults = defaultStream();
 
-        // Teeth: S differs from P in every field but the version word.
+        // Teeth: S differs from P in every field but the version word, and P from the defaults from the note block on.
         {
             ProcessorFixture ref;
             makePriorStateP(ref);
@@ -504,6 +524,7 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
                 CAPTURE(fields[i].at);
                 REQUIRE(std::memcmp(s.data() + fields[i].at, pRef.data() + fields[i].at, fields[i].size) != 0);
             }
+            requirePriorDiffersFromDefaults(pRef, fields);
         }
 
         // T018 twin clause. The twin depends only on its input stream, which changes only at field edges, so its
@@ -523,8 +544,9 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
             const Steinberg::tresult r = loadStateBytes(*p.proc, cut);
             CHECK(r == (k < 4u ? Steinberg::kResultFalse : Steinberg::kResultOk));
 
-            // Before any block: the field oracle over bytes 0-489, P's last published blob over 490-509.
-            StateBytes expected = before;
+            // Before any block: the field oracle over bytes 0-489, P's last published blob over 490-509. A refused
+            // stream (k < 4) changes nothing; a loaded one sets every field it carries whole and defaults the rest.
+            StateBytes expected = k < 4u ? before : defaults;
             for (const Field& f : fields) {
                 if (f.at + f.size <= k) {
                     std::memcpy(expected.data() + f.at, s.data() + f.at, f.size);
@@ -679,7 +701,8 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
             CHECK(firstMismatch(after, before, 0, after.size()) == after.size());
         }
 
-        // (d) A flipped endpoint version byte, or a bool byte of 2, leaves that endpoint's slot at its prior value.
+        // (d) A flipped endpoint version byte, or a bool byte of 2, loads that endpoint's slot at its default,
+        //     MorphState{} (FR-044, user ruling 2026-12-01; it kept the prior value before).
         {
             const Krate::DSP::MorphState a0 = randomValidMorphState(0x31Au);
             const Krate::DSP::MorphState b0 = randomValidMorphState(0x31Bu);
@@ -687,6 +710,8 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
             const Krate::DSP::MorphState b1 = randomValidMorphState(0x31Du);
             REQUIRE(leafBitsOf(a0) != leafBitsOf(a1));
             REQUIRE(leafBitsOf(b0) != leafBitsOf(b1));
+            REQUIRE(leafBitsOf(a0) != kDefaultLeafBits);  // teeth: a kept prior would show
+            REQUIRE(leafBitsOf(b0) != kDefaultLeafBits);
 
             std::size_t boolLeaf = kNumLeaves;
             for (std::size_t i = 0; i < kNumLeaves; ++i) {
@@ -706,8 +731,8 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
                 StateBytes flipped = withEndpoints(base, a1, b1);
                 flipped[kStateEndpointAOffset] ^= std::byte{0xFF};
                 REQUIRE(loadStateBytes(*fx.proc, flipped) == Steinberg::kResultOk);
-                CHECK(slotsOf(*fx.proc, Endpoint::A) == leafBitsOf(a0));  // rejected: prior kept
-                CHECK(slotsOf(*fx.proc, Endpoint::B) == leafBitsOf(b1));  // the chain continued
+                CHECK(slotsOf(*fx.proc, Endpoint::A) == kDefaultLeafBits);  // rejected: the default
+                CHECK(slotsOf(*fx.proc, Endpoint::B) == leafBitsOf(b1));    // the chain continued
             }
             {
                 ProcessorFixture fx;
@@ -720,7 +745,7 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
                     std::byte{2};
                 REQUIRE(loadStateBytes(*fx.proc, badBool) == Steinberg::kResultOk);
                 CHECK(slotsOf(*fx.proc, Endpoint::A) == leafBitsOf(a1));
-                CHECK(slotsOf(*fx.proc, Endpoint::B) == leafBitsOf(b0));  // rejected: prior kept
+                CHECK(slotsOf(*fx.proc, Endpoint::B) == kDefaultLeafBits);  // rejected: the default
             }
         }
     }
@@ -756,7 +781,7 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
         CHECK(handlerSilent(cf.handler));
     }
 
-    SECTION("ControllerCutKeepsPrior") {  // SC-012 arm 4 (FR-044 keep, FR-045)
+    SECTION("ControllerCutLoadsDefaults") {  // SC-012 arm 4 (FR-044 defaults, user ruling 2026-12-01; FR-045)
         const StateBytes prior = priorStreamP();
         ProcessorFixture source;  // never prepared: the controller reads no blob
         const StateBytes s = withFields(withEndpoints(writeV2Stream(*source.proc), randomValidMorphState(0x13Au),
@@ -764,6 +789,8 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
                                         fieldsS());
         REQUIRE(s.size() == kStateV3Bytes);
         const std::vector<Field> fields = fieldsBeforeBlob();
+        const StateBytes defaults = defaultStream();
+        requirePriorDiffersFromDefaults(prior, fields);  // teeth: a kept prior would show
         // Teeth: S differs from P in every displayed field and in both endpoints.
         for (const Steinberg::Vst::ParamID id : kNoteMorphIds) {
             CAPTURE(id);
@@ -796,8 +823,9 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
             const StateBytes cut(s.begin(), s.begin() + static_cast<std::ptrdiff_t>(k));
             REQUIRE(loadControllerBytes(*cf.controller, cut) == Steinberg::kResultOk);
 
-            // The field oracle: fields fully inside [0, k) take S's bytes, all others P's (an endpoint needs all 201).
-            StateBytes expected = prior;
+            // The field oracle: fields fully inside [0, k) take S's bytes, all others their defaults (an endpoint
+            // needs all 209).
+            StateBytes expected = defaults;
             for (const Field& f : fields) {
                 if (f.at + f.size <= k) {
                     std::memcpy(expected.data() + f.at, s.data() + f.at, f.size);
@@ -806,7 +834,8 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
             checkAgainst(cf, expected);
         }
 
-        // A full S whose endpoint A version byte is flipped: A is rejected (keeps P's), everything else takes S.
+        // A full S whose endpoint A version byte is flipped: A is rejected (loads its default), everything else
+        // takes S.
         {
             ControllerFixture cf;
             holdPrior(cf, prior);
@@ -817,7 +846,7 @@ TEST_CASE("Profundum_StateVersions", "[profundum][state]") {
             REQUIRE(loadControllerBytes(*cf.controller, flipped) == Steinberg::kResultOk);
 
             StateBytes expected = s;
-            std::memcpy(expected.data() + kStateEndpointAOffset, prior.data() + kStateEndpointAOffset,
+            std::memcpy(expected.data() + kStateEndpointAOffset, defaults.data() + kStateEndpointAOffset,
                         Krate::DSP::kMorphStateBytes);
             checkAgainst(cf, expected);
         }

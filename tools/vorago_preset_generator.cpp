@@ -27,8 +27,10 @@
 #include "vorago_preset_defs.h"    // ${CMAKE_SOURCE_DIR}/tools
 #include "vorago_preset_host.h"    // ${CMAKE_SOURCE_DIR}/plugins/vorago/tests
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -62,7 +64,7 @@ void writeLE64(std::ofstream& f, std::int64_t v) {
 [[nodiscard]] std::string voragoClassIdAscii() {
     Steinberg::char8 buf[33] = {};
     ::Vorago::kProcessorUID.toString(buf);
-    return std::string(buf);
+    return {buf};
 }
 
 // .vstpreset layout (seraphis_preset_generator.cpp:224-265, duplicated so the
@@ -118,20 +120,14 @@ void writeLE64(std::ofstream& f, std::int64_t v) {
 
 // A preset may only land in one of the eight category directories the browser scans.
 [[nodiscard]] bool isKnownCategory(std::string_view category) {
-    if (category == Vorago::PresetDefs::kInitCategory) {
-        return true;
-    }
-    for (const std::string_view c : Vorago::PresetDefs::kCategories) {
-        if (c == category) {
-            return true;
-        }
-    }
-    return false;
+    return category == Vorago::PresetDefs::kInitCategory
+           || std::ranges::any_of(Vorago::PresetDefs::kCategories,
+                                  [category](std::string_view c) { return c == category; });
 }
 
 }  // namespace
 
-int main(int argc, char* argv[]) {
+static int run(int argc, char* argv[]) {
     std::filesystem::path outputBase = "plugins/vorago/resources/presets";
     if (argc > 1) {
         outputBase = argv[1];
@@ -200,7 +196,21 @@ int main(int argc, char* argv[]) {
         ++written;
     }
 
-    std::cout << "wrote " << written << " presets" << std::endl;
+    std::cout << "wrote " << written << " presets" << '\n';
 
     return failures == 0 ? 0 : 1;
+}
+
+// Every statement is inside try / catch (...); bugprone-exception-escape still reports the
+// stream writes in the handlers as escaping (as tools/disrumpo_preset_generator.cpp).
+// NOLINTNEXTLINE(bugprone-exception-escape)
+int main(int argc, char* argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "ERROR: " << e.what() << '\n';
+    } catch (...) {
+        std::cerr << "ERROR: unknown exception" << '\n';
+    }
+    return 1;
 }

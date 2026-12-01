@@ -26,6 +26,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "controller/controller.h"
+#include "preset/preset_manager.h"
 #include "dsp/drum_voice.h"
 #include "dsp/macro_offsets.h"
 #include "dsp/pad_config.h"
@@ -52,6 +53,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <random>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -209,7 +211,7 @@ KitSnapshot readKit(const std::vector<std::uint8_t>& bytes)
 {
     auto s = streamOf(bytes);
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(s, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(s, kit) == kResultOk);
     return kit;
 }
 
@@ -321,7 +323,7 @@ void checkFactoryCategory(const char* category)
         auto chunk = Membrum::TestHelpers::componentChunkFromFile(file);
         REQUIRE(chunk != nullptr);
         KitSnapshot shipped;
-        REQUIRE(Membrum::State::readKitBlob(chunk, shipped) == kResultOk);
+        REQUIRE(Membrum::State::readComponentState(chunk, shipped) == kResultOk);
 
         const auto v6 = asVersion6KitBlob(shipped);
         for (const double rate : kHostRates)
@@ -396,7 +398,7 @@ std::vector<std::uint8_t> acousticStudioV6()
         kitRoot() / "Acoustic" / "Acoustic Studio Kit.vstpreset");
     REQUIRE(chunk != nullptr);
     KitSnapshot shipped;
-    REQUIRE(Membrum::State::readKitBlob(chunk, shipped) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(chunk, shipped) == kResultOk);
     return asVersion6KitBlob(shipped);
 }
 
@@ -677,7 +679,7 @@ TEST_CASE("Body Trim: a state saved after the ceiling loads its trims unchanged 
         kitRoot() / "Acoustic" / "Acoustic Studio Kit.vstpreset");
     REQUIRE(chunk != nullptr);
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(chunk, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(chunk, kit) == kResultOk);
     for (int p = 0; p < Membrum::kNumPads; ++p)
     {
         // Every value, the neutral one included: none is re-migrated.
@@ -724,4 +726,102 @@ TEST_CASE("Body Trim: a state saved after the ceiling loads its trims unchanged 
     PadConfig loaded;
     Membrum::State::applyPadPresetSnapshot(preset, loaded);
     CHECK(loaded.bodyTrim == 0.8125f);
+}
+
+// ------------------------------------------------------------------------------
+// (d) state-path-audit T3 (F3): kit and pad presets are the processor's state
+// ------------------------------------------------------------------------------
+// A kit or pad preset save asks the processor to write it (kKitPresetKind /
+// kPadPresetKind); the controller writes no blob. A kit loaded before
+// setupProcessing waits for its Body Trim migration: the controller never holds
+// the migrated trims, so a preset built from its parameters lost them (all 32
+// pads on the old writer). The processor's own snapshot carries them, as its
+// getState does.
+
+namespace {
+
+/// The Comp chunk of a saved .vstpreset.
+std::vector<std::uint8_t> savedComponent(const std::filesystem::path& file)
+{
+    auto chunk = Membrum::TestHelpers::componentChunkFromFile(file);
+    REQUIRE(chunk != nullptr);
+    std::vector<std::uint8_t> bytes;
+    std::uint8_t buffer[4096];
+    Steinberg::int32 got = 0;
+    while (chunk->read(buffer, static_cast<Steinberg::int32>(sizeof(buffer)), &got) == kResultOk && got > 0)
+        bytes.insert(bytes.end(), buffer, buffer + got);
+    return bytes;
+}
+
+/// A unique temporary preset root, removed on destruction.
+struct TempPresetRoot
+{
+    std::filesystem::path root = std::filesystem::temp_directory_path() /
+                                 ("membrum_t3_" + std::to_string(std::random_device{}()));
+    TempPresetRoot() { std::filesystem::create_directories(root); }
+    ~TempPresetRoot()
+    {
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+    }
+    TempPresetRoot(const TempPresetRoot&) = delete;
+    TempPresetRoot& operator=(const TempPresetRoot&) = delete;
+    TempPresetRoot(TempPresetRoot&&) = delete;
+    TempPresetRoot& operator=(TempPresetRoot&&) = delete;
+};
+
+} // namespace
+
+TEST_CASE("Body Trim: kit and pad presets saved before setupProcessing keep the processor's trims (T3)",
+          "[membrum][body_trim][state][preset][state-paths]")
+{
+    const auto v6 = acousticStudioV6();
+    ConnectedPair pair;
+    REQUIRE(pair.proc.setState(streamOf(v6)) == kResultOk);
+    REQUIRE(pair.ctrl.setComponentState(streamOf(v6)) == kResultOk);
+    const KitSnapshot processor = processorKit(pair.proc);
+    const TempPresetRoot dirs;
+
+    SECTION("a kit preset is the processor's kit, with the session fields")
+    {
+        auto* manager = pair.ctrl.kitPresetManagerForTest(dirs.root / "user", dirs.root / "factory");
+        REQUIRE(manager != nullptr);
+        const std::string sub = manager->getConfig().subcategoryNames.front();
+        const bool saved = manager->savePreset("Kit", sub);
+        INFO("savePreset error: " << manager->getLastError());
+        REQUIRE(saved);
+        KitSnapshot kit = readKit(savedComponent(dirs.root / "user" / sub / "Kit.vstpreset"));
+        CHECK(kit.hasSession);
+        int moved = 0;
+        for (int p = 0; p < Membrum::kNumPads; ++p)
+        {
+            CAPTURE(p);
+            const auto i = static_cast<std::size_t>(p);
+            CHECK(kit.pads[i].sound == processor.pads[i].sound);
+            if (kit.pads[i].sound[kBodyTrimSlot] != Membrum::kBodyTrimNeutralNorm)
+                ++moved;
+        }
+        CHECK(moved > 0);  // the case reaches migrated trims, or it proves nothing
+    }
+
+    SECTION("a pad preset is the processor's pad sound")
+    {
+        constexpr int kPad = 3;
+        REQUIRE(pair.ctrl.setParamNormalized(Membrum::kSelectedPadId,
+                                             static_cast<double>(kPad) / (Membrum::kNumPads - 1)) == kResultOk);
+        REQUIRE(pair.ctrl.selectedPadIndexForTest() == kPad);
+        auto* manager = pair.ctrl.padPresetManagerForTest(dirs.root / "user", dirs.root / "factory");
+        REQUIRE(manager != nullptr);
+        const std::string sub = manager->getConfig().subcategoryNames.front();
+        const bool saved = manager->savePreset("Pad", sub);
+        INFO("savePreset error: " << manager->getLastError());
+        REQUIRE(saved);
+        const auto bytes = savedComponent(dirs.root / "user" / sub / "Pad.vstpreset");
+        Membrum::State::PadPresetSnapshot preset;
+        REQUIRE(Membrum::State::readPadPresetBlob(streamOf(bytes), preset) == kResultOk);
+        const auto& pad = processor.pads[static_cast<std::size_t>(kPad)];
+        CHECK(preset.exciterType == pad.exciterType);
+        CHECK(preset.bodyModel == pad.bodyModel);
+        CHECK(std::equal(preset.sound.begin(), preset.sound.end(), pad.sound.begin()));
+    }
 }

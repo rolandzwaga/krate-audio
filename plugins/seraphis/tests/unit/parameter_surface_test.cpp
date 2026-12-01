@@ -846,7 +846,7 @@ TEST_CASE("Seraphis_RegisteredDefaults_AreExact", "[seraphis][controller][params
     REQUIRE(controller.initialize(nullptr) == kResultOk);
 
     // --- global (0-3) --------------------------------------------------------
-    // saveGlobalParams writes float | int32 | int32; the seed is a SEPARATE,
+    // writeGlobalState writes float | int32 | int32; the seed is a SEPARATE,
     // explicitly-positioned int32 (global_params.h:260-276, plan §5.2). Both are
     // written back-to-back here because this case reads one pack at a time - the
     // stream-wide ordering is SC-010's subject, not this one's.
@@ -861,8 +861,8 @@ TEST_CASE("Seraphis_RegisteredDefaults_AreExact", "[seraphis][controller][params
                 Seraphis::handleGlobalParamChange(p, id, v);
             },
             [](const Seraphis::GlobalParams& p, IBStreamer& s) {
-                Seraphis::saveGlobalParams(p, s);
-                Seraphis::saveGlobalSeed(p, s);
+                Seraphis::writeGlobalState(Seraphis::toGlobalState(p), s);
+                Seraphis::writeGlobalSeedState(Seraphis::toGlobalState(p), s);
             },
             {{.id = Seraphis::kMasterGainId, .expected = 1.0f}},
             {{.id = Seraphis::kPolyphonyId, .expected = 8},
@@ -882,7 +882,7 @@ TEST_CASE("Seraphis_RegisteredDefaults_AreExact", "[seraphis][controller][params
                 Seraphis::handleMacroParamChange(p, id, v);
             },
             [](const Seraphis::MacroParams& p, IBStreamer& s) {
-                Seraphis::saveMacroParams(p, s);
+                Seraphis::writeMacroState(Seraphis::toMacroState(p), s);
             },
             {{.id = Seraphis::kMacroDreamId, .expected = 0.0f},
              {.id = Seraphis::kMacroBloomId, .expected = 0.0f},
@@ -907,7 +907,7 @@ TEST_CASE("Seraphis_RegisteredDefaults_AreExact", "[seraphis][controller][params
                 Seraphis::handleCloudParamChange(p, id, v);
             },
             [](const Seraphis::CloudParams& p, IBStreamer& s) {
-                Seraphis::saveCloudParams(p, s);
+                Seraphis::writeCloudState(Seraphis::toCloudState(p), s);
             },
             {{.id = Seraphis::kCloudRichnessId, .expected = 0.60f},
              {.id = Seraphis::kCloudInharmonicityId, .expected = 0.030f},
@@ -946,7 +946,7 @@ TEST_CASE("Seraphis_RegisteredDefaults_AreExact", "[seraphis][controller][params
                 Seraphis::handleMorphParamChange(p, id, v);
             },
             [](const Seraphis::MorphParams& p, IBStreamer& s) {
-                Seraphis::saveMorphParams(p, s);
+                Seraphis::writeMorphState(Seraphis::toMorphState(p), s);
             },
             {{.id = Seraphis::kMorphEntropyId, .expected = 0.20f},
              {.id = Seraphis::kMorphBloomId, .expected = 0.0f},
@@ -979,7 +979,7 @@ TEST_CASE("Seraphis_RegisteredDefaults_AreExact", "[seraphis][controller][params
                 Seraphis::handleLifeModParamChange(p, id, v);
             },
             [](const Seraphis::LifeModParams& p, IBStreamer& s) {
-                Seraphis::saveLifeModParams(p, s);
+                Seraphis::writeLifeModState(Seraphis::toLifeModState(p), s);
             },
             {{.id = Seraphis::kLifeSpatialDepthId, .expected = 0.35f},
              {.id = Seraphis::kLifeSpatialRateId, .expected = 0.1f},
@@ -1012,7 +1012,7 @@ TEST_CASE("Seraphis_RegisteredDefaults_AreExact", "[seraphis][controller][params
                 Seraphis::handleBodyParamChange(p, id, v);
             },
             [](const Seraphis::BodyParams& p, IBStreamer& s) {
-                Seraphis::saveBodyParams(p, s);
+                Seraphis::writeBodyState(Seraphis::toBodyState(p), s);
             },
             {{.id = Seraphis::kBodyResonanceId, .expected = 0.7f},
              {.id = Seraphis::kBodyDampingId, .expected = 0.25f},
@@ -1050,7 +1050,7 @@ TEST_CASE("Seraphis_RegisteredDefaults_AreExact", "[seraphis][controller][params
                 Seraphis::handleAtmosphereParamChange(p, id, v);
             },
             [](const Seraphis::AtmosphereParams& p, IBStreamer& s) {
-                Seraphis::saveAtmosphereParams(p, s);
+                Seraphis::writeAtmosphereState(Seraphis::toAtmosphereState(p), s);
             },
             {{.id = Seraphis::kAtmosLevelId, .expected = 0.5f},
              {.id = Seraphis::kAtmosBlurId, .expected = 0.0f},
@@ -1090,7 +1090,7 @@ TEST_CASE("Seraphis_RegisteredDefaults_AreExact", "[seraphis][controller][params
                 Seraphis::handleAetherParamChange(p, id, v);
             },
             [](const Seraphis::AetherParams& p, IBStreamer& s) {
-                Seraphis::saveAetherParams(p, s);
+                Seraphis::writeAetherState(Seraphis::toAetherState(p), s);
             },
             {{.id = Seraphis::kAetherMixId, .expected = 0.35f},
              {.id = Seraphis::kAetherSizeId, .expected = 0.50f},

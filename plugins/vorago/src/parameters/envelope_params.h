@@ -248,33 +248,18 @@ inline bool loadEnvelopeParams(EnvelopeParams& params, Steinberg::IBStreamer& st
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadEnvelopeParamsToController(Steinberg::IBStreamer& streamer,
-                                           SetParamFunc setParam) {
-    Steinberg::int32 m = 0;
-    if (!streamer.readInt32(m)) { return; }
-    setParam(kEnvelopeModeId, indexToNormalized(static_cast<int>(m), kNumEnvelopeModes));
-
-    constexpr Steinberg::Vst::ParamID kTimeIds[] = {kEnvelopeStage0TimeId, kEnvelopeStage1TimeId,
-                                                    kEnvelopeStage2TimeId, kEnvelopeStage3TimeId,
-                                                    kEnvelopeReleaseId};
-    for (const Steinberg::Vst::ParamID id : kTimeIds) {
-        float v = 0.0f;
-        if (!streamer.readFloat(v)) { return; }
-        if (Krate::DSP::detail::isFinite(v)) {
-            const float clamped = std::clamp(v, static_cast<float>(kEnvelopeTimeMinMs),
-                                             static_cast<float>(kEnvelopeTimeMaxMs));
-            setParam(id, detail::envelopeTimeToNormalized(static_cast<double>(clamped)));
-        }
-    }
-
-    float g = 0.0f;
-    if (!streamer.readFloat(g)) { return; }
-    if (Krate::DSP::detail::isFinite(g)) {
-        const float clamped = std::clamp(g, static_cast<float>(kGrowthDurationMinS),
-                                         static_cast<float>(kGrowthDurationMaxS));
-        setParam(kEnvelopeGrowthDurationId,
-                 detail::growthDurationToNormalized(static_cast<double>(clamped)));
-    }
+inline void envelopePackToController(const EnvelopeParams& params, SetParamFunc setParam) {
+    setParam(kEnvelopeModeId, indexToNormalized(params.mode.load(std::memory_order_relaxed), kNumEnvelopeModes));
+    const auto time = [&setParam](Steinberg::Vst::ParamID id, const std::atomic<float>& field) {
+        setParam(id, detail::envelopeTimeToNormalized(static_cast<double>(field.load(std::memory_order_relaxed))));
+    };
+    time(kEnvelopeStage0TimeId, params.stage0TimeMs);
+    time(kEnvelopeStage1TimeId, params.stage1TimeMs);
+    time(kEnvelopeStage2TimeId, params.stage2TimeMs);
+    time(kEnvelopeStage3TimeId, params.stage3TimeMs);
+    time(kEnvelopeReleaseId, params.releaseMs);
+    setParam(kEnvelopeGrowthDurationId,
+             detail::growthDurationToNormalized(static_cast<double>(params.growthDurationSeconds.load(std::memory_order_relaxed))));
 }
 
 }  // namespace Vorago

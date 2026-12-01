@@ -2,9 +2,8 @@
 // Controller: Preset Browser & Preset Loading
 // ==============================================================================
 // Extracted from controller.cpp - handles preset browser open/close methods,
-// createCustomView(), createComponentStateStream(),
-// loadComponentStateWithNotify(), editParamWithNotify(), and the button classes
-// used by createCustomView().
+// createCustomView(), loadComponentStateWithNotify() (the preset browser's
+// load), and the button classes used by createCustomView().
 // ==============================================================================
 
 #include "controller.h"
@@ -12,6 +11,7 @@
 #include "plugin_ids.h"
 #include "version.h"
 #include "preset/ruinae_preset_config.h"
+#include "preset/preset_state_transport.h"
 #include "ui/preset_browser_view.h"
 #include "ui/save_preset_dialog_view.h"
 #include "ui/mod_matrix_grid.h"
@@ -20,7 +20,7 @@
 #include "ui/outline_button.h"
 #include "vstgui/uidescription/uiattributes.h"
 
-// Parameter pack headers (for loadXxxParamsToController)
+// Parameter pack headers (for applyXxxParamsToController)
 #include "parameters/global_params.h"
 #include "parameters/osc_a_params.h"
 #include "parameters/osc_b_params.h"
@@ -54,20 +54,13 @@
 #include "parameters/transient_params.h"
 #include "parameters/voice_lfo_params.h"
 #include "parameters/arpeggiator_params.h"
-#include "parameters/state_prefix_validator.h"
-#include "parameters/state_packs.h"
+#include "parameters/component_state.h"
 
-#include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
-#include "pluginterfaces/vst/ivstcomponent.h"
 #include "vstgui/lib/controls/coptionmenu.h"
 #include "vstgui/lib/controls/ioptionmenulistener.h"
 
 #include <cstring>
-#include <functional>
-#include <unordered_map>
-#include <utility>
-#include <vector>
 
 namespace {
 
@@ -356,275 +349,86 @@ VSTGUI::CView* Controller::createCustomView(
 // Preset Loading Helpers
 // ==============================================================================
 
-Steinberg::MemoryStream* Controller::createComponentStateStream() {
-    // Delegate to host via IComponent::getState() -- does NOT re-serialize
-    // parameters from controller. Caller owns the returned stream.
-    Steinberg::FUnknownPtr<Steinberg::Vst::IComponent> component(getComponentHandler());
-    if (!component)
-        return nullptr;
-
-    auto* stream = new Steinberg::MemoryStream();
-    if (component->getState(stream) != Steinberg::kResultOk) {
-        stream->release();
-        return nullptr;
-    }
-
-    stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
-    return stream;
-}
-
 bool Controller::loadComponentStateWithNotify(Steinberg::IBStream* state, bool arpOnly) {
-    if (!state)
-        return false;
-
-    // Read the whole stream first (an IBStream may not seek): the processor
-    // gets these bytes, and loadStateCore below reads the same buffer.
-    std::vector<char> bytes;
-    {
-        constexpr Steinberg::int32 kChunkSize = 4096;
-        char chunk[kChunkSize];
-        Steinberg::int32 bytesRead = 0;
-        while (state->read(chunk, kChunkSize, &bytesRead) == Steinberg::kResultTrue &&
-               bytesRead > 0) {
-            bytes.insert(bytes.end(), chunk, chunk + bytesRead);
-        }
-    }
-    if (bytes.empty())
-        return false;
-
-    Steinberg::MemoryStream memStream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
-    Steinberg::IBStreamer streamer(&memStream, kLittleEndian);
-
-    Steinberg::int32 version = 0;
-    if (!streamer.readInt32(version) || version < 1 || version > Ruinae::kCurrentStateVersion)
-        return false;
-
-    // Cut inside the required prefix: rejected before the processor gets it
-    // and before any parameter is edited (R-076)
-    if (!Ruinae::isRequiredStatePrefixComplete(bytes.data(), bytes.size(), version))
-        return false;
-
-    // One preset-load path (R-196): the processor parses and applies these
-    // bytes exactly as in setState (parameters, voice routes, engine and arp
-    // reset, arp MIDI-out NoteOffs); arpOnly replaces only its arp pack.
-    if (auto msg = Steinberg::owned(allocateMessage())) {
-        msg->setMessageID("LoadPresetState");
-        if (auto* attrs = msg->getAttributes()) {
-            attrs->setBinary("bytes", bytes.data(), static_cast<Steinberg::uint32>(bytes.size()));
-            attrs->setInt("arpOnly", arpOnly ? 1 : 0);
-            sendMessage(msg);
-        }
-    }
-
-    bulkParamLoad_ = true;
-    FrameInvalidationGuard frameGuard(activeEditor_);
-
-    // The edits tell the host (automation, undo, dirty flag) and the UI the new
-    // values; they carry the values the processor already holds.
-    SetParamFunc setParam = [this](Steinberg::Vst::ParamID id, double value) {
-        editParamWithNotify(id, value);
-    };
-
-    bool ok = loadStateCore(streamer, version, setParam, arpOnly);
-
-    bulkParamLoad_ = false;
-    syncAllViews();
-
-    return ok;
+    // One preset-load path (R-196, state-path-audit T5): the processor parses
+    // and applies these bytes exactly as in setState (parameters, voice routes,
+    // engine and arp reset, arp MIDI-out NoteOffs; arpOnly replaces only its arp
+    // pack). The controller mirrors the same bytes through applyComponentState
+    // and the host hears one restartComponent + setDirty, with no performEdit
+    // replay that would apply the preset a second time.
+    return Krate::Plugins::loadPresetStateSinglePath(
+        *this, state,
+        [this, arpOnly](Steinberg::IBStream* mirror) {
+            return applyComponentState(mirror, arpOnly, /*refuseUnreadable=*/true);
+        },
+        Krate::Plugins::PresetLoadKind{
+            .kind = arpOnly ? kPresetLoadArpOnlyKind : Krate::Plugins::PresetLoadKind::kFullState});
 }
 
-bool Controller::loadStateCore(Steinberg::IBStreamer& streamer,
-                               Steinberg::int32 version,
-                               const SetParamFunc& setParam,
-                               bool arpOnly) {
-    // Collect the parse of the default state, then of the stream, and set each
-    // parameter once with its last value, in stream order (R-212): a stream
-    // that ends at a pack boundary shows defaults for the packs it lacks, as
-    // Processor::readStatePacks loads them, never the previous preset.
-    std::vector<std::pair<Steinberg::Vst::ParamID, double>> edits;
-    std::unordered_map<Steinberg::Vst::ParamID, size_t> editIndex;
-    const SetParamFunc collect = [&edits, &editIndex](Steinberg::Vst::ParamID id, double value) {
-        const auto [it, inserted] = editIndex.try_emplace(id, edits.size());
-        if (inserted)
-            edits.emplace_back(id, value);
-        else
-            edits[it->second].second = value;
-    };
-
-    std::vector<char> defaults = defaultStateBytes();
-    Steinberg::MemoryStream defaultStream(defaults.data(),
-                                          static_cast<Steinberg::TSize>(defaults.size()));
-    Steinberg::IBStreamer defaultStreamer(&defaultStream, kLittleEndian);
-    Steinberg::int32 defaultVersion = 0;
-    defaultStreamer.readInt32(defaultVersion);
-    loadStateFields(defaultStreamer, defaultVersion, collect, arpOnly);
-
-    const bool ok = loadStateFields(streamer, version, collect, arpOnly);
-    for (const auto& [id, value] : edits) setParam(id, value);
-    return ok;
-}
-
-bool Controller::loadStateFields(Steinberg::IBStreamer& streamer,
-                                 Steinberg::int32 version,
-                                 const SetParamFunc& setParam,
-                                 bool arpOnly) {
-    // When loading an arp-only preset, synth parameters are read but not applied.
-    // The no-op lambda discards values while the stream position still advances.
-    SetParamFunc synthSetter = arpOnly
-        ? SetParamFunc([](Steinberg::Vst::ParamID, double) {})
-        : setParam;
-
-    // Parameter packs in deterministic order (matching Processor::getState)
-    loadGlobalParamsToController(streamer, synthSetter);
-    loadOscAParamsToController(streamer, synthSetter, version);
-    loadOscBParamsToController(streamer, synthSetter, version);
-    loadMixerParamsToController(streamer, synthSetter, version);
-    loadFilterParamsToController(streamer, synthSetter);
-    loadDistortionParamsToController(streamer, synthSetter);
-    loadTranceGateParamsToController(streamer, synthSetter);
-    loadAmpEnvParamsToController(streamer, synthSetter);
-    loadFilterEnvParamsToController(streamer, synthSetter);
-    loadModEnvParamsToController(streamer, synthSetter);
-    loadLFO1ParamsToController(streamer, synthSetter);
-    loadLFO2ParamsToController(streamer, synthSetter);
-    loadChaosModParamsToController(streamer, synthSetter);
-    // Before v9 the LFO and Chaos depths never reached the audio (R-041, R-183):
-    // these states load full depth, as Processor::setState does.
-    if (version < 9) {
-        synthSetter(kLFO1DepthId, 1.0);
-        synthSetter(kLFO2DepthId, 1.0);
-        synthSetter(kChaosModDepthId, 1.0);
-    }
-    loadModMatrixParamsToController(streamer, synthSetter, version);
-    loadGlobalFilterParamsToController(streamer, synthSetter);
-    loadDelayParamsToController(streamer, synthSetter);
-    float reverbSize = ReverbLoad::kSize.def;
-    float reverbDamping = ReverbLoad::kDamping.def;
-    loadReverbParamsToController(streamer, [&](Steinberg::Vst::ParamID id, double value) {
-        if (id == kReverbSizeId) reverbSize = static_cast<float>(value);
-        if (id == kReverbDampingId) reverbDamping = static_cast<float>(value);
-        synthSetter(id, value);
-    });
-    // Reverb type (125-dual-reverb, state version 5)
-    if (version >= 5) {
-        Steinberg::int32 reverbType = 0;
-        if (streamer.readInt32(reverbType)) {
-            // StringListParameter: normalized value = index / stepCount = index / 1
-            synthSetter(kReverbTypeId, static_cast<double>(ReverbLoad::kType(reverbType)));
-            // Before v9 the Hall ignored its T60 map (R-220): the decay it had,
-            // as Processor::setState loads it
-            if (version < 9 && ReverbLoad::kType(reverbType) == 1) {
-                migratePreV9HallDecay(reverbSize, reverbDamping);
-                synthSetter(kReverbSizeId, static_cast<double>(reverbSize));
-                synthSetter(kReverbDampingId, static_cast<double>(reverbDamping));
-            }
-        }
-    } else {
-        // Backward compat: default to Plate
-        synthSetter(kReverbTypeId, 0.0);
-    }
-    loadMonoModeParamsToController(streamer, synthSetter);
-
-    // Voice routes — cache and apply to grid. The processor's reader:
-    // sanitised and migrated the same way (R-211).
-    for (int i = 0; i < 16; ++i) {
-        LoadedVoiceRoute loaded;
-        if (!readVoiceRoute(streamer, version, loaded))
-            return false;
-
-        if (!arpOnly) {
-            Krate::Plugins::ModRoute route;
-            route.source = static_cast<uint8_t>(loaded.source);
-            route.destination = static_cast<Krate::Plugins::ModDestination>(loaded.destination);
-            route.amount = loaded.amount;
-            route.curve = static_cast<uint8_t>(loaded.curve);
-            route.smoothMs = loaded.smoothMs;
-            route.scale = static_cast<uint8_t>(loaded.scale);
-            route.bypass = loaded.bypass;
-            route.active = loaded.active;
-            cachedVoiceRoutes_[static_cast<size_t>(i)] = route;
-
-            if (modMatrixGrid_) {
-                modMatrixGrid_->setVoiceRoute(i, route);
-            }
-        }
-    }
-
-    // FX enable flags (int8 -> 0.0/1.0)
-    Steinberg::int8 flag = 0;
-    if (!streamer.readInt8(flag)) return false;
-    synthSetter(kDelayEnabledId, flag ? 1.0 : 0.0);
-    if (!streamer.readInt8(flag)) return false;
-    synthSetter(kReverbEnabledId, flag ? 1.0 : 0.0);
-
-    // Phaser params + modulation type (int8: 0=None, 1=Phaser, 2=Flanger, 3=Chorus)
-    loadPhaserParamsToController(streamer, synthSetter);
-    // A state without the byte loads Phaser, as Processor::setState does.
-    if (!streamer.readInt8(flag)) flag = 1;
-    // Map int8 to StringListParameter normalized: index / stepCount = index / 3
-    synthSetter(kModulationTypeId, static_cast<double>(kModulationTypeLoad(flag)) / 3.0);
-
-    // A state written before an effect existed loads that effect's registered
-    // defaults: the values Processor::setState resets it to (kModEffectDefaults).
-    // The browser path reaches the processor only through these edits, so
-    // skipping them would keep the previous preset's values there.
-    const auto loadModEffectDefaults = [&](const ModEffectConfig& cfg) {
-        for (auto id = cfg.rateId(); id <= cfg.noteValueId(); ++id) {
-            if (const auto* param = getParameterObject(id))
-                synthSetter(id, param->getInfo().defaultNormalizedValue);
-        }
-    };
-
-    // Flanger params (version 6+)
-    if (version >= 6) {
-        loadFlangerParamsToController(streamer, synthSetter);
-    } else {
-        loadModEffectDefaults(kFlangerConfig);
-    }
-
-    // Chorus params (version 7+)
-    if (version >= 7) {
-        loadChorusParamsToController(streamer, synthSetter);
-    } else {
-        loadModEffectDefaults(kChorusConfig);
-    }
-
-    // Extended LFO, Macro, Rungler, Settings, Mod sources
-    loadLFO1ExtendedParamsToController(streamer, synthSetter);
-    loadLFO2ExtendedParamsToController(streamer, synthSetter);
-    loadMacroParamsToController(streamer, synthSetter);
-    loadRunglerParamsToController(streamer, synthSetter);
-    loadSettingsParamsToController(streamer, synthSetter);
-    loadEnvFollowerParamsToController(streamer, synthSetter);
-    loadSampleHoldParamsToController(streamer, synthSetter);
-    loadRandomParamsToController(streamer, synthSetter);
-    loadPitchFollowerParamsToController(streamer, synthSetter);
-    loadTransientParamsToController(streamer, synthSetter);
-    loadHarmonizerParamsToController(streamer, synthSetter);
-
-    // Harmonizer enable flag
-    if (!streamer.readInt8(flag)) return false;
-    synthSetter(kHarmonizerEnabledId, flag ? 1.0 : 0.0);
+void Controller::applyStateToParams(const ScratchStatePacks& packs, const ArpeggiatorParams& arp,
+                                    bool arpOnly) {
+    const auto setParam = [this](Steinberg::Vst::ParamID id, double value) { setParamNormalized(id, value); };
 
     // Arp params (includes all lane step data) - ALWAYS applied
-    loadArpParamsToController(streamer, setParam, version);
+    applyArpParamsToController(arp, setParam);
+    // An arp-only preset leaves the synth, the voice routes and the voice LFO alone
+    if (arpOnly) return;
 
-    // Voice LFO (version 9+); older states load 1 Hz Sine, as Processor::setState does
-    loadVoiceLfoParamsToController(streamer, synthSetter, version);
+    applyGlobalParamsToController(packs.globalParams_, setParam);
+    applyOscAParamsToController(packs.oscAParams_, setParam);
+    applyOscBParamsToController(packs.oscBParams_, setParam);
+    applyMixerParamsToController(packs.mixerParams_, setParam);
+    applyFilterParamsToController(packs.filterParams_, setParam);
+    applyDistortionParamsToController(packs.distortionParams_, setParam);
+    applyTranceGateParamsToController(packs.tranceGateParams_, setParam);
+    applyAmpEnvParamsToController(packs.ampEnvParams_, setParam);
+    applyFilterEnvParamsToController(packs.filterEnvParams_, setParam);
+    applyModEnvParamsToController(packs.modEnvParams_, setParam);
+    applyLFO1ParamsToController(packs.lfo1Params_, setParam);
+    applyLFO2ParamsToController(packs.lfo2Params_, setParam);
+    applyChaosModParamsToController(packs.chaosModParams_, setParam);
+    applyModMatrixParamsToController(packs.modMatrixParams_, setParam);
+    applyGlobalFilterParamsToController(packs.globalFilterParams_, setParam);
+    applyDelayParamsToController(packs.delayParams_, setParam);
+    applyReverbParamsToController(packs.reverbParams_, setParam);
+    applyMonoModeParamsToController(packs.monoModeParams_, setParam);
 
-    // Velocity > Amp (version 9+); older states load 0, as Processor::setState does
-    loadAmpVelocityAmountToController(streamer, synthSetter, version);
+    // Voice routes: cached and shown in the grid
+    const auto routes = packs.voiceRoutes_.loadAll();
+    for (size_t i = 0; i < routes.size(); ++i) {
+        const auto& loaded = routes[i];
+        Krate::Plugins::ModRoute route;
+        route.source = loaded.source;
+        route.destination = static_cast<Krate::Plugins::ModDestination>(loaded.destination);
+        route.amount = loaded.amount;
+        route.curve = loaded.curve;
+        route.smoothMs = loaded.smoothMs;
+        route.scale = loaded.scale;
+        route.bypass = loaded.bypass != 0;
+        route.active = loaded.active != 0;
+        cachedVoiceRoutes_[i] = route;
+        if (modMatrixGrid_) modMatrixGrid_->setVoiceRoute(static_cast<int>(i), route);
+    }
 
-    return true;
-}
-
-void Controller::editParamWithNotify(Steinberg::Vst::ParamID id,
-                                     Steinberg::Vst::ParamValue value) {
-    value = std::max(0.0, std::min(1.0, value));
-    beginEdit(id);
-    setParamNormalized(id, value);
-    performEdit(id, value);
-    endEdit(id);
+    // FX enable flags, the modulation effect type (StringListParameter: index / 3)
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kDelayEnabledId, packs.delayEnabled_.load(relaxed) ? 1.0 : 0.0);
+    setParam(kReverbEnabledId, packs.reverbEnabled_.load(relaxed) ? 1.0 : 0.0);
+    applyPhaserParamsToController(packs.phaserParams_, setParam);
+    setParam(kModulationTypeId, static_cast<double>(packs.modulationType_.load(relaxed)) / 3.0);
+    applyFlangerParamsToController(packs.flangerParams_, setParam);
+    applyChorusParamsToController(packs.chorusParams_, setParam);
+    applyMacroParamsToController(packs.macroParams_, setParam);
+    applyRunglerParamsToController(packs.runglerParams_, setParam);
+    applySettingsParamsToController(packs.settingsParams_, setParam);
+    applyEnvFollowerParamsToController(packs.envFollowerParams_, setParam);
+    applySampleHoldParamsToController(packs.sampleHoldParams_, setParam);
+    applyRandomParamsToController(packs.randomParams_, setParam);
+    applyPitchFollowerParamsToController(packs.pitchFollowerParams_, setParam);
+    applyTransientParamsToController(packs.transientParams_, setParam);
+    applyHarmonizerParamsToController(packs.harmonizerParams_, setParam);
+    setParam(kHarmonizerEnabledId, packs.harmonizerEnabled_.load(relaxed) ? 1.0 : 0.0);
+    applyVoiceLfoParamsToController(packs.voiceLfoParams_, setParam);
 }
 
 } // namespace Ruinae

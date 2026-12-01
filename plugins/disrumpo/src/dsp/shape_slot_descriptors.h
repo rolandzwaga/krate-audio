@@ -233,6 +233,18 @@ inline constexpr std::array<std::array<ShapeSlotDescriptor, kShapeSlotDescriptor
     }
 }
 
+/// The slot value shapeSlotFloat turns into @p plain (Norm / Linear / Bipolar), clamped to [0, 1]. The state
+/// reader's v8 migration puts a node's stored Bias, Folds and Bit Depth into the slots that set them.
+[[nodiscard]] inline float shapeSlotFromFloat(const ShapeSlotDescriptor& d, float plain) noexcept {
+    float v = plain;
+    switch (d.map) {
+        case SlotMap::Linear: v = d.span != 0.0f ? (plain - d.min) / d.span : 0.0f; break;
+        case SlotMap::Bipolar: v = d.span != 0.0f ? (plain + d.span) / (2.0f * d.span) : 0.5f; break;
+        default: break;
+    }
+    return std::clamp(v, 0.0f, 1.0f);
+}
+
 /// Entry index of an Index / Pow2 slot: int(v * (entries - 1) + 0.5).
 [[nodiscard]] inline int shapeSlotIndex(const ShapeSlotDescriptor& d, float v) noexcept {
     return static_cast<int>(v * d.span + 0.5f);

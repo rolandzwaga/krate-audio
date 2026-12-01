@@ -165,19 +165,11 @@ inline bool loadTransientParams(TransientParams& params,
 }
 
 template<typename SetParamFunc>
-inline void loadTransientParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f;
-
-    // Sensitivity: already in [0,1] range
-    if (readLoaded(streamer, fv, TransientLoad::kSensitivity))
-        setParam(kTransientSensitivityId, static_cast<double>(fv));
-    // Attack: read ms, convert back to normalized
-    if (readLoaded(streamer, fv, TransientLoad::kAttackMs))
-        setParam(kTransientAttackId, transientAttackToNormalized(fv));
-    // Decay: read ms, convert back to normalized
-    if (readLoaded(streamer, fv, TransientLoad::kDecayMs))
-        setParam(kTransientDecayId, transientDecayToNormalized(fv));
+inline void applyTransientParamsToController(const TransientParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kTransientSensitivityId, static_cast<double>(params.sensitivity.load(relaxed)));
+    setParam(kTransientAttackId, transientAttackToNormalized(params.attackMs.load(relaxed)));
+    setParam(kTransientDecayId, transientDecayToNormalized(params.decayMs.load(relaxed)));
 }
 
 } // namespace Ruinae
