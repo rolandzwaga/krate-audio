@@ -3,40 +3,30 @@
 // ==============================================================================
 // Seraphis - Spectral Morph / Entropy Parameters (ID 400-412)
 // ==============================================================================
-// The six-function contract (global_params.h:85, :124, :160, :202, :209, :232)
-// with ONE NAMED EXCEPTION, plan 2.3.0: both loaders diverge, because this pack's
-// state block carries the four 541-byte SpectralState payloads of spec C-8 and
-// FR-041b forbids a SpectralState inside an atomic pack.
+// The state functions work on MorphState, the thirteen saved scalars, with ONE
+// NAMED EXCEPTION: this pack's state block also carries the four 541-byte
+// SpectralState payloads of spec C-8, and FR-041b forbids a SpectralState
+// inside an atomic pack, so they live in ComponentState::payloads
+// (parameters/component_state.h), which reads and writes the whole state.
 //
-//   loadMorphParams(MorphParams&, IBStreamer&, std::array<SpectralState,4>&)
-//       PROCESSOR side. The third parameter is the payloads' destination - a
-//       Processor-owned staging buffer (plan 3.7), never a field here.
+//   writeMorphState / readMorphState
+//       The thirteen scalars only, 52 bytes. readComponentState calls
+//       readSpectralPayloads right after it; a caller reading [morph] alone
+//       (Phase 12's FR-025a typed decode) advances past the 2164 payload
+//       bytes itself.
 //
-//   loadMorphParams(MorphParams&, IBStreamer&)
-//       The SCALAR HALF of the above, split out so its thirteen-field order
-//       lives in one place. It reads 52 bytes and stops; the caller advances
-//       past the 2164 payload bytes itself. Phase 12's FR-025a typed decode is
-//       the reason it is public - see its banner at :393.
+//   saveSpectralPayloads / readSpectralPayloads
+//       The four payloads. The reader MUST CONSUME all 4 x 541 = 2164 payload
+//       bytes whatever happens to their contents: a reader that bailed out on a
+//       REJECTED record would leave the cursor short and the following
+//       [life]/[body]/[atmos]/[aether] blocks (55 parameters) would each be read
+//       from the wrong offset. It records which slots it loaded, so a rejected or
+//       absent payload falls back to the factory state its dropdown names.
 //
-//   loadMorphParamsToController(IBStreamer&, SetParamFunc,
-//                               std::array<SpectralState,4>& mirror)
-//       CONTROLLER side. PHASE 11 T018 (FR-046 re-seed source 2) gave it the
-//       third parameter and stopped it discarding the payloads: they now land in
-//       the controller's DISPLAY-ONLY slotMirror_, without which a reloaded
-//       project would draw the factory states the dropdowns name while the
-//       processor rendered the user's edited ones. The two-argument form is kept
-//       as an overload, so no other caller changes shape.
-//
-//       The body MUST STILL CONSUME all 4 x 541 = 2164 payload bytes whatever
-//       happens to their contents. A loader that stopped after the 13 scalars -
-//       or that bailed out of the payload loop on a REJECTED record - would
-//       leave the cursor short and the following [life]/[body]/[atmos]/[aether]
-//       blocks (55 parameters) would each be read from the wrong offset.
-//
-// saveMorphParams writes THE THIRTEEN SCALARS ONLY. It has no payload source by
-// construction (same FR-041b rule), so the caller writes the four payloads
-// immediately after it, exactly as it writes saveGlobalSeed after [macro]. See
-// plan 5.1's [morph] block and 5.4's encoder.
+//   morphStateToController
+//       The thirteen parameters. The payloads reach the controller's DISPLAY-ONLY
+//       slotMirror_ in Controller::setComponentState (Phase 11 T018, FR-046 re-seed
+//       source 2), after the dropdowns, so the stream's authored states win.
 // ==============================================================================
 
 #include "parameters/dropdown_mappings.h"  // kStateCountLabels, kSpectralStateLabels, ...
@@ -132,6 +122,56 @@ struct MorphParams {
                                           {kMorphSlotDefaultIndices[2]},
                                           {kMorphSlotDefaultIndices[3]}}};
 };
+
+// ==============================================================================
+// MorphState: the saved scalars, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for [morph] besides the four payloads (those
+// are ComponentState::payloads, parameters/component_state.h), in MorphParams'
+// units.
+struct MorphState {
+    float entropy{static_cast<float>(kMorphEntropyDefault)};
+    float bloom{static_cast<float>(kMorphBloomDefault)};
+    float position{static_cast<float>(kMorphPositionDefault)};
+    float travelRate{static_cast<float>(kMorphTravelRateDefault)};
+    float waypointSeconds{static_cast<float>(kMorphWaypointDefault)};
+    int travelMode{kMorphTravelModeDefaultIndex};
+    bool sync{kMorphSyncDefault};
+    int syncNote{kMorphSyncNoteDefaultIndex};
+    int stateCount{kMorphStateCountMin + kMorphStateCountDefaultIndex};
+    std::array<int, 4> slot{kMorphSlotDefaultIndices[0], kMorphSlotDefaultIndices[1],
+                            kMorphSlotDefaultIndices[2], kMorphSlotDefaultIndices[3]};
+};
+
+/// The saved scalars of @p params.
+inline MorphState toMorphState(const MorphParams& params) {
+    MorphState s;
+    s.entropy = params.entropy.load(std::memory_order_relaxed);
+    s.bloom = params.bloom.load(std::memory_order_relaxed);
+    s.position = params.position.load(std::memory_order_relaxed);
+    s.travelRate = params.travelRate.load(std::memory_order_relaxed);
+    s.waypointSeconds = params.waypointSeconds.load(std::memory_order_relaxed);
+    s.travelMode = params.travelMode.load(std::memory_order_relaxed);
+    s.sync = params.sync.load(std::memory_order_relaxed);
+    s.syncNote = params.syncNote.load(std::memory_order_relaxed);
+    s.stateCount = params.stateCount.load(std::memory_order_relaxed);
+    for (std::size_t i = 0; i < s.slot.size(); ++i) s.slot[i] = params.slot[i].load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyMorphState(const MorphState& s, MorphParams& params) {
+    params.entropy.store(s.entropy, std::memory_order_relaxed);
+    params.bloom.store(s.bloom, std::memory_order_relaxed);
+    params.position.store(s.position, std::memory_order_relaxed);
+    params.travelRate.store(s.travelRate, std::memory_order_relaxed);
+    params.waypointSeconds.store(s.waypointSeconds, std::memory_order_relaxed);
+    params.travelMode.store(s.travelMode, std::memory_order_relaxed);
+    params.sync.store(s.sync, std::memory_order_relaxed);
+    params.syncNote.store(s.syncNote, std::memory_order_relaxed);
+    params.stateCount.store(s.stateCount, std::memory_order_relaxed);
+    for (std::size_t i = 0; i < s.slot.size(); ++i) params.slot[i].store(s.slot[i], std::memory_order_relaxed);
+}
 
 // ==============================================================================
 // Parameter Change Handler (FR-017, FR-018)
@@ -346,32 +386,31 @@ inline Steinberg::tresult formatMorphParam(
 //
 // THE FOUR 541-BYTE PAYLOADS ARE NOT WRITTEN HERE. There is no payload source in
 // MorphParams by construction (FR-041b), so the caller writes them immediately
-// after this call, per plan 5.4's encoder. loadMorphParams below DOES read them,
+// after this call, per plan 5.4's encoder. readSpectralPayloads DOES read them,
 // because its third parameter supplies the destination the writer side lacks.
 
-inline void saveMorphParams(const MorphParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.entropy.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.bloom.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.position.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.travelRate.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.waypointSeconds.load(std::memory_order_relaxed));
+inline void writeMorphState(const MorphState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.entropy);
+    streamer.writeFloat(state.bloom);
+    streamer.writeFloat(state.position);
+    streamer.writeFloat(state.travelRate);
+    streamer.writeFloat(state.waypointSeconds);
 
     streamer.writeInt32(
-        static_cast<Steinberg::int32>(params.travelMode.load(std::memory_order_relaxed)));
-    streamer.writeInt32(params.sync.load(std::memory_order_relaxed) ? 1 : 0);
+        static_cast<Steinberg::int32>(state.travelMode));
+    streamer.writeInt32(state.sync ? 1 : 0);
     streamer.writeInt32(
-        static_cast<Steinberg::int32>(params.syncNote.load(std::memory_order_relaxed)));
+        static_cast<Steinberg::int32>(state.syncNote));
     streamer.writeInt32(
-        static_cast<Steinberg::int32>(params.stateCount.load(std::memory_order_relaxed)));
+        static_cast<Steinberg::int32>(state.stateCount));
 
-    for (const auto& slot : params.slot) {
-        streamer.writeInt32(
-            static_cast<Steinberg::int32>(slot.load(std::memory_order_relaxed)));
+    for (const int slot : state.slot) {
+        streamer.writeInt32(static_cast<Steinberg::int32>(slot));
     }
 }
 
 /// The WRITER half of plan 5.4's encoder, paired with the decoder inside
-/// loadMorphParams below so the two cannot drift apart.
+/// readSpectralPayloads below so the two cannot drift apart.
 ///
 /// @p source is the caller's message-thread-safe four-slot array (plan 3.7's
 /// published staging buffer, else factoryStates_[morphParams_.slot[i]]) - never
@@ -399,92 +438,74 @@ inline void saveSpectralPayloads(const std::array<Krate::DSP::SpectralState, 4>&
 /// SCALAR-ONLY loader: the THIRTEEN scalars of the [morph] block, 52 bytes, and
 /// not one byte more. The cursor is left at the first payload byte.
 ///
-/// This is the exact mirror of saveMorphParams (:346), which also writes the
-/// thirteen scalars only, so the pair cannot drift. The three-argument overload
-/// below calls it and then decodes the payloads, so the scalar order lives in
-/// ONE place.
+/// This is the exact mirror of writeMorphState, which also writes the thirteen
+/// scalars only, so the pair cannot drift.
 ///
 /// It exists as a public overload because Seraphis Phase 12's FR-025a requires a
 /// typed decode that reads the scalar packs through the shipped
-/// `load*Params(Params&, IBStreamer&)` free functions while ADVANCING PAST the
+/// `read*State(State&, IBStreamer&)` free functions while ADVANCING PAST the
 /// four 541-byte payload blocks by their known byte count, rather than decoding
 /// them here - FR-029 clause 5 decodes those separately, through
 /// `deserializeSpectralState`, with its own measured tolerance. A caller that
-/// uses this overload MUST advance the streamer by `4 * kSpectralStateBytes`
+/// reads [morph] alone MUST advance the streamer by `4 * kSpectralStateBytes`
 /// itself; every block after [morph] is read from the wrong offset otherwise.
 ///
 /// EOF-safe: a short stream leaves every unread scalar at its registered default
 /// and returns false.
-inline bool loadMorphParams(MorphParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readMorphState(MorphState& state, Steinberg::IBStreamer& streamer) {
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
     if (!streamer.readFloat(fv)) { return false; }
-    params.entropy.store(fv, std::memory_order_relaxed);
+    state.entropy = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.bloom.store(fv, std::memory_order_relaxed);
+    state.bloom = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.position.store(fv, std::memory_order_relaxed);
+    state.position = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.travelRate.store(fv, std::memory_order_relaxed);
+    state.travelRate = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.waypointSeconds.store(fv, std::memory_order_relaxed);
+    state.waypointSeconds = fv;
 
     if (!streamer.readInt32(iv)) { return false; }
-    params.travelMode.store(
-        std::clamp(static_cast<int>(iv), 0, static_cast<int>(kTravelModeLabels.size()) - 1),
-        std::memory_order_relaxed);
+    state.travelMode = std::clamp(static_cast<int>(iv), 0, static_cast<int>(kTravelModeLabels.size()) - 1);
     if (!streamer.readInt32(iv)) { return false; }
-    params.sync.store(iv != 0, std::memory_order_relaxed);
+    state.sync = iv != 0;
     if (!streamer.readInt32(iv)) { return false; }
-    params.syncNote.store(
-        std::clamp(static_cast<int>(iv), 0, static_cast<int>(kSyncNoteLabels.size()) - 1),
-        std::memory_order_relaxed);
+    state.syncNote = std::clamp(static_cast<int>(iv), 0, static_cast<int>(kSyncNoteLabels.size()) - 1);
     if (!streamer.readInt32(iv)) { return false; }
     // Clamped for the same reason clampPolyphony exists (global_params.h:65-73):
     // an out-of-range count from a corrupt stream must not reach the engine or
     // FR-042's change detector.
-    params.stateCount.store(
-        std::clamp(static_cast<int>(iv), kMorphStateCountMin, kMorphStateCountMax),
-        std::memory_order_relaxed);
+    state.stateCount = std::clamp(static_cast<int>(iv), kMorphStateCountMin, kMorphStateCountMax);
 
-    for (auto& slot : params.slot) {
+    for (int& slot : state.slot) {
         if (!streamer.readInt32(iv)) { return false; }
-        slot.store(
-            std::clamp(static_cast<int>(iv), 0,
-                       static_cast<int>(kSpectralStateLabels.size()) - 1),
-            std::memory_order_relaxed);
+        slot = std::clamp(static_cast<int>(iv), 0, static_cast<int>(kSpectralStateLabels.size()) - 1);
     }
 
     return true;
 }
 
-/// PROCESSOR-side loader. NAMED EXCEPTION to the six-function contract
-/// (plan 2.3.0): @p destination receives the four SpectralState payloads, which
-/// FR-041b forbids storing in MorphParams.
+/// The four 541-byte payloads that follow the [morph] scalars (plan 5.4's
+/// decoder), into @p payloads. @p loaded[s] is set only for a slot whose bytes
+/// were present AND accepted: deserializeSpectralState leaves its output
+/// BITWISE UNTOUCHED on rejection (spectral_state.h:274-286), so a bad slot is
+/// not a bad preset, and a slot that is not loaded takes the factory state its
+/// dropdown names (the processor) or keeps the controller's mirror entry.
 ///
-/// EOF-safe throughout: a short stream leaves every unread scalar at its
-/// registered default and every unread slot of @p destination bitwise untouched,
-/// and returns false - which is not an error, it is what a version-1 stream does.
-inline bool loadMorphParams(MorphParams& params,
-                            Steinberg::IBStreamer& streamer,
-                            std::array<Krate::DSP::SpectralState, 4>& destination) {
-    if (!loadMorphParams(params, streamer)) {
-        return false;
-    }
-
-    // --- the four payloads (plan 5.4's decoder) ------------------------------
+/// EOF-safe: a short stream stops here and returns false, which is not an error
+/// - it is what a version-1 stream does.
+inline bool readSpectralPayloads(std::array<Krate::DSP::SpectralState, 4>& payloads,
+                                 std::array<bool, 4>& loaded, Steinberg::IBStreamer& streamer) {
     std::array<std::byte, Krate::DSP::kSpectralStateBytes> buf{};
     const auto payloadBytes = static_cast<Steinberg::TSize>(buf.size());
-    for (auto& state : destination) {
+    for (std::size_t s = 0; s < payloads.size(); ++s) {
         if (streamer.readRaw(buf.data(), payloadBytes) != payloadBytes) {
-            return false;  // EOF-safe: this and every later slot stay factory.
+            return false;  // EOF-safe: this and every later slot stay unloaded.
         }
-        // deserializeSpectralState leaves `out` BITWISE UNTOUCHED on rejection
-        // (spectral_state.h:274-286), so a bad slot is not a bad preset.
-        (void) Krate::DSP::deserializeSpectralState(buf.data(), buf.size(), state);
+        loaded[s] = Krate::DSP::deserializeSpectralState(buf.data(), buf.size(), payloads[s]);
     }
-
     return true;
 }
 
@@ -499,103 +520,61 @@ inline bool loadMorphParams(MorphParams& params,
 // authored state always wins over the factory state its dropdown names.
 
 template <typename SetParamFunc>
-inline void loadMorphParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam,
-    std::array<Krate::DSP::SpectralState, 4>& mirror) {
+inline void morphStateToController(const MorphState& state, const SetParamFunc& setParam) {
 
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
-    if (streamer.readFloat(fv)) {
-        setParam(kMorphEntropyId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kMorphBloomId,
-                 std::clamp((static_cast<double>(fv) - kMorphBloomMin) /
-                                (kMorphBloomMax - kMorphBloomMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kMorphPositionId,
-                 std::clamp((static_cast<double>(fv) - kMorphPositionMin) /
-                                (kMorphPositionMax - kMorphPositionMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kMorphTravelRateId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kMorphTravelRateMin,
-                                                    kMorphTravelRateMax));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kMorphWaypointIntervalId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kMorphWaypointMin, kMorphWaypointMax));
-    }
+    fv = state.entropy;
+    setParam(kMorphEntropyId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.bloom;
+    setParam(kMorphBloomId,
+             std::clamp((static_cast<double>(fv) - kMorphBloomMin) /
+                            (kMorphBloomMax - kMorphBloomMin),
+                        0.0, 1.0));
+    fv = state.position;
+    setParam(kMorphPositionId,
+             std::clamp((static_cast<double>(fv) - kMorphPositionMin) /
+                            (kMorphPositionMax - kMorphPositionMin),
+                        0.0, 1.0));
+    fv = state.travelRate;
+    setParam(kMorphTravelRateId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kMorphTravelRateMin,
+                                                kMorphTravelRateMax));
+    fv = state.waypointSeconds;
+    setParam(kMorphWaypointIntervalId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kMorphWaypointMin, kMorphWaypointMax));
 
-    if (streamer.readInt32(iv)) {
-        setParam(kMorphTravelModeId,
-                 static_cast<double>(std::clamp(
-                     static_cast<int>(iv), 0,
-                     static_cast<int>(kTravelModeLabels.size()) - 1)) /
-                     static_cast<double>(kTravelModeLabels.size() - 1));
-    }
-    if (streamer.readInt32(iv)) {
-        setParam(kMorphSyncId, iv != 0 ? 1.0 : 0.0);
-    }
-    if (streamer.readInt32(iv)) {
-        setParam(kMorphSyncNoteId,
-                 static_cast<double>(std::clamp(
-                     static_cast<int>(iv), 0,
-                     static_cast<int>(kSyncNoteLabels.size()) - 1)) /
-                     static_cast<double>(kSyncNoteLabels.size() - 1));
-    }
-    if (streamer.readInt32(iv)) {
-        const int count = std::clamp(static_cast<int>(iv), kMorphStateCountMin,
-                                     kMorphStateCountMax);
-        setParam(kMorphStateCountId,
-                 static_cast<double>(count - kMorphStateCountMin) /
-                     static_cast<double>(kStateCountLabels.size() - 1));
-    }
+    iv = state.travelMode;
+    setParam(kMorphTravelModeId,
+             static_cast<double>(std::clamp(
+                 static_cast<int>(iv), 0,
+                 static_cast<int>(kTravelModeLabels.size()) - 1)) /
+                 static_cast<double>(kTravelModeLabels.size() - 1));
+    iv = state.sync ? 1 : 0;
+    setParam(kMorphSyncId, iv != 0 ? 1.0 : 0.0);
+    iv = state.syncNote;
+    setParam(kMorphSyncNoteId,
+             static_cast<double>(std::clamp(
+                 static_cast<int>(iv), 0,
+                 static_cast<int>(kSyncNoteLabels.size()) - 1)) /
+                 static_cast<double>(kSyncNoteLabels.size() - 1));
+    iv = state.stateCount;
+    const int count = std::clamp(static_cast<int>(iv), kMorphStateCountMin,
+                                 kMorphStateCountMax);
+    setParam(kMorphStateCountId,
+             static_cast<double>(count - kMorphStateCountMin) /
+                 static_cast<double>(kStateCountLabels.size() - 1));
     for (int i = 0; i < 4; ++i) {
-        if (!streamer.readInt32(iv)) { return; }
+        iv = state.slot[static_cast<std::size_t>(i)];
         setParam(static_cast<Steinberg::Vst::ParamID>(kMorphState0Id + i),
                  static_cast<double>(std::clamp(
                      static_cast<int>(iv), 0,
                      static_cast<int>(kSpectralStateLabels.size()) - 1)) /
                      static_cast<double>(kSpectralStateLabels.size() - 1));
     }
-
-    // --- THE PAYLOAD LOOP, and it is load-bearing ----------------------------
-    // Phase 11 T018: what used to be a discard now decodes into @p mirror. The
-    // 2164 bytes MUST still leave the cursor whatever the decode does, or the
-    // following [life]/[body]/[atmos]/[aether] blocks - 55 parameters - are read
-    // from the wrong offset (plan 2.3.0).
-    //
-    // THE RETURN VALUE IS IGNORED DELIBERATELY. deserializeSpectralState leaves
-    // `out` BITWISE UNTOUCHED on rejection (spectral_state.h:274-286), which is
-    // exactly the right display fallback - a corrupt payload shows whatever the
-    // mirror already held, and the cursor has still advanced the full 541 bytes.
-    // Bailing out here on a rejected record would desynchronise every parameter
-    // that follows.
-    std::array<std::byte, Krate::DSP::kSpectralStateBytes> scratch{};
-    const auto payloadBytes = static_cast<Steinberg::TSize>(scratch.size());
-    for (auto& state : mirror) {
-        if (streamer.readRaw(scratch.data(), payloadBytes) != payloadBytes) {
-            return;  // EOF-safe: this and every later slot keep their value.
-        }
-        (void) Krate::DSP::deserializeSpectralState(scratch.data(), scratch.size(), state);
-    }
-}
-
-/// The two-argument form, kept so no pre-Phase-11 caller changes shape: the
-/// payloads are consumed into a local mirror that is then thrown away, which is
-/// byte-for-byte the behaviour this function had before T018.
-template <typename SetParamFunc>
-inline void loadMorphParamsToController(
-    Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
-    std::array<Krate::DSP::SpectralState, 4> discarded{};
-    loadMorphParamsToController(streamer, setParam, discarded);
 }
 
 }  // namespace Seraphis

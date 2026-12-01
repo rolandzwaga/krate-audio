@@ -726,7 +726,7 @@ TEST_CASE("Seraphis_StateRoundTrip_IsExact", "[seraphis][state][v2]") {
     // is 55 parameters reading garbage from a 2164-byte-misaligned cursor, and
     // the parity assertion above cannot say which side drifted.
     // -------------------------------------------------------------------------
-    SECTION("loadMorphParamsToController consumes the same 2216 bytes the processor does") {
+    SECTION("the one [morph] reader consumes the 2216 bytes the writer wrote") {
         constexpr int64 kMorphBlockBytes = 52 + 4 * 541;  // 13 scalars + 4 payloads
         static_assert(kMorphBlockBytes == 2216, "plan 5.1's [morph] block is 2216 bytes");
 
@@ -734,7 +734,7 @@ TEST_CASE("Seraphis_StateRoundTrip_IsExact", "[seraphis][state][v2]") {
         StreamPtr s = makeStream();
         {
             IBStreamer w(s.get(), kLittleEndian);
-            Seraphis::saveMorphParams(driven.fx->proc->morphParamsForTest(), w);
+            Seraphis::writeMorphState(Seraphis::toMorphState(driven.fx->proc->morphParamsForTest()), w);
             std::array<Krate::DSP::SpectralState, 4> payload{};
             for (int slot = 0; slot < 4; ++slot) {
                 payload[static_cast<std::size_t>(slot)] =
@@ -744,26 +744,16 @@ TEST_CASE("Seraphis_StateRoundTrip_IsExact", "[seraphis][state][v2]") {
         }
         REQUIRE(s->getSize() == kMorphBlockBytes);
 
+        // readComponentState reads [morph] this way for the processor and the
+        // controller alike (parameters/component_state.h).
         rewindStream(*s);
-        int64 processorEnd = 0;
-        {
-            Seraphis::MorphParams sink{};
-            std::array<Krate::DSP::SpectralState, 4> destination{};
-            IBStreamer r(s.get(), kLittleEndian);
-            REQUIRE(Seraphis::loadMorphParams(sink, r, destination));
-            processorEnd = r.tell();
-        }
-
-        rewindStream(*s);
-        int64 controllerEnd = 0;
-        {
-            IBStreamer r(s.get(), kLittleEndian);
-            Seraphis::loadMorphParamsToController(r, [](Vst::ParamID, double) {});
-            controllerEnd = r.tell();
-        }
-
-        CHECK(processorEnd == kMorphBlockBytes);
-        CHECK(controllerEnd == processorEnd);
+        Seraphis::MorphState sink{};
+        std::array<Krate::DSP::SpectralState, 4> destination{};
+        std::array<bool, 4> loaded{};
+        IBStreamer r(s.get(), kLittleEndian);
+        REQUIRE(Seraphis::readMorphState(sink, r));
+        REQUIRE(Seraphis::readSpectralPayloads(destination, loaded, r));
+        CHECK(r.tell() == kMorphBlockBytes);
     }
 
     REQUIRE(controller.terminate() == kResultOk);
@@ -1020,7 +1010,7 @@ TEST_CASE("Seraphis_SpectralStateSlots_RoundTripExactly", "[seraphis][state][v2]
         CHECK(std::memcmp(&victim, &original, sizeof(Krate::DSP::SpectralState)) == 0);
     }
 
-    SECTION("A stream whose payloads are garbage leaves spectralSlots_ bitwise unchanged") {
+    SECTION("A stream whose payloads are garbage takes the factory states its slot IDs select") {
         SeraphisTest::ProcessorFixture source;
         REQUIRE(source.prepare(kSampleRate, kBlock) == kResultOk);
         // Slot 1 -> Choir (index 2), so the slot content is NOT the default.
@@ -1051,23 +1041,29 @@ TEST_CASE("Seraphis_SpectralStateSlots_RoundTripExactly", "[seraphis][state][v2]
         REQUIRE(target.prepare(kSampleRate, kBlock) == kResultOk);
         REQUIRE(target.processBlock(kBlock) == kResultOk);
 
-        std::array<Krate::DSP::SpectralState, 4> before{};
+        // The slot IDs the stream carries (slot 1 moved, the others their defaults).
+        std::array<Krate::DSP::SpectralState, 4> expected{};
         for (int slot = 0; slot < 4; ++slot) {
-            before[static_cast<std::size_t>(slot)] = target.proc->spectralSlotForTest(slot);
+            const int id = source.proc->morphParamsForTest().slot[static_cast<std::size_t>(slot)].load();
+            expected[static_cast<std::size_t>(slot)] =
+                Krate::DSP::makeFactoryState(static_cast<Krate::DSP::SpectralStateId>(id));
         }
+        // Slot 1 is not the target's default, so the old fallback (the target's own slot) would differ.
+        REQUIRE(source.proc->morphParamsForTest().slot[1].load() != Seraphis::kMorphSlotDefaultIndices[1]);
 
         rewindStream(*saved);
         REQUIRE(target.proc->setState(saved.get()) == kResultOk);
         REQUIRE(target.processBlock(kBlock) == kResultOk);
 
         // A rejected payload leaves the staging slot at the factory state the
-        // slot ID selects; nothing garbled ever reaches spectralSlots_.
+        // STREAM's slot ID selects (decided by the stream alone, so the slot's
+        // sound matches its dropdown); nothing garbled ever reaches spectralSlots_.
         for (int slot = 0; slot < 4; ++slot) {
             INFO("slot " << slot);
             const Krate::DSP::SpectralState& got = target.proc->spectralSlotForTest(slot);
             CHECK(got.numPartials > 0);
             CHECK(got.name[0] != '\0');
-            CHECK(spectralStatesEqual(got, before[static_cast<std::size_t>(slot)]));
+            CHECK(spectralStatesEqual(got, expected[static_cast<std::size_t>(slot)]));
         }
     }
 }

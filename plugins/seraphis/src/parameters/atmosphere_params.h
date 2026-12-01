@@ -107,6 +107,75 @@ struct AtmosphereParams {
 };
 
 // ==============================================================================
+// AtmosphereState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in AtmosphereParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct AtmosphereState {
+    float level{static_cast<float>(kAtmosLevelDefault)};
+    float blur{static_cast<float>(kAtmosBlurDefault)};
+    float density{static_cast<float>(kAtmosDensityDefault)};
+    float grainSeconds{static_cast<float>(kAtmosGrainSecondsDefault)};
+    float driftDepth{static_cast<float>(kAtmosDriftDepthDefault)};
+    float panSpread{static_cast<float>(kAtmosPanSpreadDefault)};
+    float decorrelation{static_cast<float>(kAtmosDecorrelationDefault)};
+    float freezeMix{static_cast<float>(kAtmosFreezeMixDefault)};
+    float driftSmoothness{static_cast<float>(kAtmosDriftSmoothnessDefault)};
+    float driftRangeSemitones{static_cast<float>(kAtmosDriftRangeDefault)};
+    float jitter{static_cast<float>(kAtmosJitterDefault)};
+    float positionSeconds{static_cast<float>(kAtmosPositionDefault)};
+    float positionSpread{static_cast<float>(kAtmosPositionSpreadDefault)};
+    float pitchSemitones{static_cast<float>(kAtmosPitchDefault)};
+    float pitchSpread{static_cast<float>(kAtmosPitchSpreadDefault)};
+    bool freeze{kAtmosFreezeDefault};
+    int grainEnvelope{kAtmosGrainEnvelopeDefaultIndex};
+};
+
+/// The saved fields of @p params.
+inline AtmosphereState toAtmosphereState(const AtmosphereParams& params) {
+    AtmosphereState s;
+    s.level = params.level.load(std::memory_order_relaxed);
+    s.blur = params.blur.load(std::memory_order_relaxed);
+    s.density = params.density.load(std::memory_order_relaxed);
+    s.grainSeconds = params.grainSeconds.load(std::memory_order_relaxed);
+    s.driftDepth = params.driftDepth.load(std::memory_order_relaxed);
+    s.panSpread = params.panSpread.load(std::memory_order_relaxed);
+    s.decorrelation = params.decorrelation.load(std::memory_order_relaxed);
+    s.freezeMix = params.freezeMix.load(std::memory_order_relaxed);
+    s.driftSmoothness = params.driftSmoothness.load(std::memory_order_relaxed);
+    s.driftRangeSemitones = params.driftRangeSemitones.load(std::memory_order_relaxed);
+    s.jitter = params.jitter.load(std::memory_order_relaxed);
+    s.positionSeconds = params.positionSeconds.load(std::memory_order_relaxed);
+    s.positionSpread = params.positionSpread.load(std::memory_order_relaxed);
+    s.pitchSemitones = params.pitchSemitones.load(std::memory_order_relaxed);
+    s.pitchSpread = params.pitchSpread.load(std::memory_order_relaxed);
+    s.freeze = params.freeze.load(std::memory_order_relaxed);
+    s.grainEnvelope = params.grainEnvelope.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyAtmosphereState(const AtmosphereState& s, AtmosphereParams& params) {
+    params.level.store(s.level, std::memory_order_relaxed);
+    params.blur.store(s.blur, std::memory_order_relaxed);
+    params.density.store(s.density, std::memory_order_relaxed);
+    params.grainSeconds.store(s.grainSeconds, std::memory_order_relaxed);
+    params.driftDepth.store(s.driftDepth, std::memory_order_relaxed);
+    params.panSpread.store(s.panSpread, std::memory_order_relaxed);
+    params.decorrelation.store(s.decorrelation, std::memory_order_relaxed);
+    params.freezeMix.store(s.freezeMix, std::memory_order_relaxed);
+    params.driftSmoothness.store(s.driftSmoothness, std::memory_order_relaxed);
+    params.driftRangeSemitones.store(s.driftRangeSemitones, std::memory_order_relaxed);
+    params.jitter.store(s.jitter, std::memory_order_relaxed);
+    params.positionSeconds.store(s.positionSeconds, std::memory_order_relaxed);
+    params.positionSpread.store(s.positionSpread, std::memory_order_relaxed);
+    params.pitchSemitones.store(s.pitchSemitones, std::memory_order_relaxed);
+    params.pitchSpread.store(s.pitchSpread, std::memory_order_relaxed);
+    params.freeze.store(s.freeze, std::memory_order_relaxed);
+    params.grainEnvelope.store(s.grainEnvelope, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler (FR-017, FR-018)
 // ==============================================================================
 
@@ -350,72 +419,70 @@ inline Steinberg::tresult formatAtmosphereParam(
 // ==============================================================================
 // 15 floats (1000-1007, 1009-1015) | 2 int32 (1008 freeze, 1016 grainEnvelope).
 
-inline void saveAtmosphereParams(const AtmosphereParams& params,
+inline void writeAtmosphereState(const AtmosphereState& state,
                                  Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.level.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.blur.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.density.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.grainSeconds.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.driftDepth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.panSpread.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.decorrelation.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.freezeMix.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.driftSmoothness.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.driftRangeSemitones.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.jitter.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.positionSeconds.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.positionSpread.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.pitchSemitones.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.pitchSpread.load(std::memory_order_relaxed));
+    streamer.writeFloat(state.level);
+    streamer.writeFloat(state.blur);
+    streamer.writeFloat(state.density);
+    streamer.writeFloat(state.grainSeconds);
+    streamer.writeFloat(state.driftDepth);
+    streamer.writeFloat(state.panSpread);
+    streamer.writeFloat(state.decorrelation);
+    streamer.writeFloat(state.freezeMix);
+    streamer.writeFloat(state.driftSmoothness);
+    streamer.writeFloat(state.driftRangeSemitones);
+    streamer.writeFloat(state.jitter);
+    streamer.writeFloat(state.positionSeconds);
+    streamer.writeFloat(state.positionSpread);
+    streamer.writeFloat(state.pitchSemitones);
+    streamer.writeFloat(state.pitchSpread);
 
-    streamer.writeInt32(params.freeze.load(std::memory_order_relaxed) ? 1 : 0);
+    streamer.writeInt32(state.freeze ? 1 : 0);
     streamer.writeInt32(
-        static_cast<Steinberg::int32>(params.grainEnvelope.load(std::memory_order_relaxed)));
+        static_cast<Steinberg::int32>(state.grainEnvelope));
 }
 
 /// EOF-safe (FR-093).
-inline bool loadAtmosphereParams(AtmosphereParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readAtmosphereState(AtmosphereState& state, Steinberg::IBStreamer& streamer) {
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
     if (!streamer.readFloat(fv)) { return false; }
-    params.level.store(fv, std::memory_order_relaxed);
+    state.level = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.blur.store(fv, std::memory_order_relaxed);
+    state.blur = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.density.store(fv, std::memory_order_relaxed);
+    state.density = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.grainSeconds.store(fv, std::memory_order_relaxed);
+    state.grainSeconds = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.driftDepth.store(fv, std::memory_order_relaxed);
+    state.driftDepth = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.panSpread.store(fv, std::memory_order_relaxed);
+    state.panSpread = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.decorrelation.store(fv, std::memory_order_relaxed);
+    state.decorrelation = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.freezeMix.store(fv, std::memory_order_relaxed);
+    state.freezeMix = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.driftSmoothness.store(fv, std::memory_order_relaxed);
+    state.driftSmoothness = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.driftRangeSemitones.store(fv, std::memory_order_relaxed);
+    state.driftRangeSemitones = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.jitter.store(fv, std::memory_order_relaxed);
+    state.jitter = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.positionSeconds.store(fv, std::memory_order_relaxed);
+    state.positionSeconds = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.positionSpread.store(fv, std::memory_order_relaxed);
+    state.positionSpread = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.pitchSemitones.store(fv, std::memory_order_relaxed);
+    state.pitchSemitones = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.pitchSpread.store(fv, std::memory_order_relaxed);
+    state.pitchSpread = fv;
 
     if (!streamer.readInt32(iv)) { return false; }
-    params.freeze.store(iv != 0, std::memory_order_relaxed);
+    state.freeze = iv != 0;
     if (!streamer.readInt32(iv)) { return false; }
-    params.grainEnvelope.store(
-        std::clamp(static_cast<int>(iv), 0,
-                   static_cast<int>(kGrainEnvelopeLabels.size()) - 1),
-        std::memory_order_relaxed);
+    state.grainEnvelope = std::clamp(static_cast<int>(iv), 0,
+                   static_cast<int>(kGrainEnvelopeLabels.size()) - 1);
 
     return true;
 }
@@ -425,85 +492,67 @@ inline bool loadAtmosphereParams(AtmosphereParams& params, Steinberg::IBStreamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadAtmosphereParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
+inline void atmosphereStateToController(const AtmosphereState& state, const SetParamFunc& setParam) {
 
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosLevelId,
-                 std::clamp((static_cast<double>(fv) - kAtmosLevelMin) /
-                                (kAtmosLevelMax - kAtmosLevelMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosBlurId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosDensityId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kAtmosDensityMin, kAtmosDensityMax));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosGrainSecondsId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kAtmosGrainSecondsMin,
-                                                    kAtmosGrainSecondsMax));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosDriftDepthId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosPanSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosDecorrelationId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosFreezeMixId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosDriftSmoothnessId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosDriftRangeId,
-                 std::clamp((static_cast<double>(fv) - kAtmosDriftRangeMin) /
-                                (kAtmosDriftRangeMax - kAtmosDriftRangeMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosJitterId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosPositionId,
-                 std::clamp((static_cast<double>(fv) - kAtmosPositionMin) /
-                                (kAtmosPositionMax - kAtmosPositionMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosPositionSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosPitchId,
-                 std::clamp((static_cast<double>(fv) - kAtmosPitchMin) /
-                                (kAtmosPitchMax - kAtmosPitchMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kAtmosPitchSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
+    fv = state.level;
+    setParam(kAtmosLevelId,
+             std::clamp((static_cast<double>(fv) - kAtmosLevelMin) /
+                            (kAtmosLevelMax - kAtmosLevelMin),
+                        0.0, 1.0));
+    fv = state.blur;
+    setParam(kAtmosBlurId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.density;
+    setParam(kAtmosDensityId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kAtmosDensityMin, kAtmosDensityMax));
+    fv = state.grainSeconds;
+    setParam(kAtmosGrainSecondsId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kAtmosGrainSecondsMin,
+                                                kAtmosGrainSecondsMax));
+    fv = state.driftDepth;
+    setParam(kAtmosDriftDepthId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.panSpread;
+    setParam(kAtmosPanSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.decorrelation;
+    setParam(kAtmosDecorrelationId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.freezeMix;
+    setParam(kAtmosFreezeMixId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.driftSmoothness;
+    setParam(kAtmosDriftSmoothnessId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.driftRangeSemitones;
+    setParam(kAtmosDriftRangeId,
+             std::clamp((static_cast<double>(fv) - kAtmosDriftRangeMin) /
+                            (kAtmosDriftRangeMax - kAtmosDriftRangeMin),
+                        0.0, 1.0));
+    fv = state.jitter;
+    setParam(kAtmosJitterId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.positionSeconds;
+    setParam(kAtmosPositionId,
+             std::clamp((static_cast<double>(fv) - kAtmosPositionMin) /
+                            (kAtmosPositionMax - kAtmosPositionMin),
+                        0.0, 1.0));
+    fv = state.positionSpread;
+    setParam(kAtmosPositionSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.pitchSemitones;
+    setParam(kAtmosPitchId,
+             std::clamp((static_cast<double>(fv) - kAtmosPitchMin) /
+                            (kAtmosPitchMax - kAtmosPitchMin),
+                        0.0, 1.0));
+    fv = state.pitchSpread;
+    setParam(kAtmosPitchSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
 
-    if (streamer.readInt32(iv)) {
-        setParam(kAtmosFreezeId, iv != 0 ? 1.0 : 0.0);
-    }
-    if (streamer.readInt32(iv)) {
-        setParam(kAtmosGrainEnvelopeId,
-                 static_cast<double>(std::clamp(
-                     static_cast<int>(iv), 0,
-                     static_cast<int>(kGrainEnvelopeLabels.size()) - 1)) /
-                     static_cast<double>(kGrainEnvelopeLabels.size() - 1));
-    }
+    iv = state.freeze ? 1 : 0;
+    setParam(kAtmosFreezeId, iv != 0 ? 1.0 : 0.0);
+    iv = state.grainEnvelope;
+    setParam(kAtmosGrainEnvelopeId,
+             static_cast<double>(std::clamp(
+                 static_cast<int>(iv), 0,
+                 static_cast<int>(kGrainEnvelopeLabels.size()) - 1)) /
+                 static_cast<double>(kGrainEnvelopeLabels.size() - 1));
 }
 
 }  // namespace Seraphis

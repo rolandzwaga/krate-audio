@@ -34,9 +34,6 @@
     "plugins/ruinae/src/controller/controller_presets.cpp",
     "plugins/ruinae/src/parameters/state_prefix_validator.h",
     "plugins/ruinae/src/processor/processor_state.cpp",
-    "plugins/seraphis",
-    "plugins/seraphis/src/controller/controller.cpp",
-    "plugins/seraphis/src/processor/processor.cpp",
     "plugins/vorago",
     "plugins/vorago/src/controller/controller.cpp",
     "plugins/vorago/src/processor/processor.cpp"

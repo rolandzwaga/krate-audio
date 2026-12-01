@@ -6,8 +6,8 @@
 // The six-function contract, as global_params.h implements it (line numbers as
 // of 2026-08-01; the NAMES are the stable citation, the numbers move whenever
 // that header grows): handleGlobalParamChange:85, registerGlobalParams:124,
-// formatGlobalParam:169, saveGlobalParams:211, loadGlobalParams:218,
-// loadGlobalParamsToController:240.
+// formatGlobalParam:169, writeGlobalState:211, readGlobalState:218,
+// globalStateToController:240.
 //
 // FIFTEEN of the eighteen rows are `lin [0,1]`; the exceptions are 1203 (log,
 // seconds), 1207 (lin, milliseconds) and 1204 (a toggle).
@@ -92,6 +92,78 @@ struct AetherParams {
     /// ID 1204. AE-routed; AetherReverb::setFreeze is a self-guarding latch.
     std::atomic<bool> freeze{kAetherFreezeDefault};
 };
+
+// ==============================================================================
+// AetherState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in AetherParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct AetherState {
+    float mix{static_cast<float>(kAetherMixDefault)};
+    float size{static_cast<float>(kAetherSizeDefault)};
+    float density{static_cast<float>(kAetherDensityDefault)};
+    float decaySeconds{static_cast<float>(kAetherDecayDefault)};
+    float dimensionality{static_cast<float>(kAetherDimensionalityDefault)};
+    float damping{static_cast<float>(kAetherDampingDefault)};
+    float preDelayMs{static_cast<float>(kAetherPreDelayDefault)};
+    float modDepth{static_cast<float>(kAetherModDepthDefault)};
+    float modSmoothness{static_cast<float>(kAetherModSmoothnessDefault)};
+    float shimmerOctave{static_cast<float>(kAetherShimmerOctaveDefault)};
+    float shimmerFifth{static_cast<float>(kAetherShimmerFifthDefault)};
+    float bloomSend{static_cast<float>(kAetherBloomSendDefault)};
+    float bloomDecay{static_cast<float>(kAetherBloomDecayDefault)};
+    float spectralDiffusion{static_cast<float>(kAetherSpectralDiffusionDefault)};
+    float sizeBreathDepth{static_cast<float>(kAetherSizeBreathDepthDefault)};
+    float tideDepth{static_cast<float>(kAetherTideDepthDefault)};
+    float width{static_cast<float>(kAetherWidthDefault)};
+    bool freeze{kAetherFreezeDefault};
+};
+
+/// The saved fields of @p params.
+inline AetherState toAetherState(const AetherParams& params) {
+    AetherState s;
+    s.mix = params.mix.load(std::memory_order_relaxed);
+    s.size = params.size.load(std::memory_order_relaxed);
+    s.density = params.density.load(std::memory_order_relaxed);
+    s.decaySeconds = params.decaySeconds.load(std::memory_order_relaxed);
+    s.dimensionality = params.dimensionality.load(std::memory_order_relaxed);
+    s.damping = params.damping.load(std::memory_order_relaxed);
+    s.preDelayMs = params.preDelayMs.load(std::memory_order_relaxed);
+    s.modDepth = params.modDepth.load(std::memory_order_relaxed);
+    s.modSmoothness = params.modSmoothness.load(std::memory_order_relaxed);
+    s.shimmerOctave = params.shimmerOctave.load(std::memory_order_relaxed);
+    s.shimmerFifth = params.shimmerFifth.load(std::memory_order_relaxed);
+    s.bloomSend = params.bloomSend.load(std::memory_order_relaxed);
+    s.bloomDecay = params.bloomDecay.load(std::memory_order_relaxed);
+    s.spectralDiffusion = params.spectralDiffusion.load(std::memory_order_relaxed);
+    s.sizeBreathDepth = params.sizeBreathDepth.load(std::memory_order_relaxed);
+    s.tideDepth = params.tideDepth.load(std::memory_order_relaxed);
+    s.width = params.width.load(std::memory_order_relaxed);
+    s.freeze = params.freeze.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyAetherState(const AetherState& s, AetherParams& params) {
+    params.mix.store(s.mix, std::memory_order_relaxed);
+    params.size.store(s.size, std::memory_order_relaxed);
+    params.density.store(s.density, std::memory_order_relaxed);
+    params.decaySeconds.store(s.decaySeconds, std::memory_order_relaxed);
+    params.dimensionality.store(s.dimensionality, std::memory_order_relaxed);
+    params.damping.store(s.damping, std::memory_order_relaxed);
+    params.preDelayMs.store(s.preDelayMs, std::memory_order_relaxed);
+    params.modDepth.store(s.modDepth, std::memory_order_relaxed);
+    params.modSmoothness.store(s.modSmoothness, std::memory_order_relaxed);
+    params.shimmerOctave.store(s.shimmerOctave, std::memory_order_relaxed);
+    params.shimmerFifth.store(s.shimmerFifth, std::memory_order_relaxed);
+    params.bloomSend.store(s.bloomSend, std::memory_order_relaxed);
+    params.bloomDecay.store(s.bloomDecay, std::memory_order_relaxed);
+    params.spectralDiffusion.store(s.spectralDiffusion, std::memory_order_relaxed);
+    params.sizeBreathDepth.store(s.sizeBreathDepth, std::memory_order_relaxed);
+    params.tideDepth.store(s.tideDepth, std::memory_order_relaxed);
+    params.width.store(s.width, std::memory_order_relaxed);
+    params.freeze.store(s.freeze, std::memory_order_relaxed);
+}
 
 // ==============================================================================
 // Parameter Change Handler (FR-017, FR-018)
@@ -271,70 +343,70 @@ inline Steinberg::tresult formatAetherParam(
 // ==============================================================================
 // 17 floats (1200-1203, 1205-1217) | 1 int32 (1204 freeze).
 
-inline void saveAetherParams(const AetherParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.mix.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.size.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.density.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.decaySeconds.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.dimensionality.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.damping.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.preDelayMs.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.modDepth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.modSmoothness.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.shimmerOctave.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.shimmerFifth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.bloomSend.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.bloomDecay.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.spectralDiffusion.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.sizeBreathDepth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.tideDepth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.width.load(std::memory_order_relaxed));
+inline void writeAetherState(const AetherState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.mix);
+    streamer.writeFloat(state.size);
+    streamer.writeFloat(state.density);
+    streamer.writeFloat(state.decaySeconds);
+    streamer.writeFloat(state.dimensionality);
+    streamer.writeFloat(state.damping);
+    streamer.writeFloat(state.preDelayMs);
+    streamer.writeFloat(state.modDepth);
+    streamer.writeFloat(state.modSmoothness);
+    streamer.writeFloat(state.shimmerOctave);
+    streamer.writeFloat(state.shimmerFifth);
+    streamer.writeFloat(state.bloomSend);
+    streamer.writeFloat(state.bloomDecay);
+    streamer.writeFloat(state.spectralDiffusion);
+    streamer.writeFloat(state.sizeBreathDepth);
+    streamer.writeFloat(state.tideDepth);
+    streamer.writeFloat(state.width);
 
-    streamer.writeInt32(params.freeze.load(std::memory_order_relaxed) ? 1 : 0);
+    streamer.writeInt32(state.freeze ? 1 : 0);
 }
 
 /// EOF-safe (FR-093).
-inline bool loadAetherParams(AetherParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readAetherState(AetherState& state, Steinberg::IBStreamer& streamer) {
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
     if (!streamer.readFloat(fv)) { return false; }
-    params.mix.store(fv, std::memory_order_relaxed);
+    state.mix = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.size.store(fv, std::memory_order_relaxed);
+    state.size = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.density.store(fv, std::memory_order_relaxed);
+    state.density = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.decaySeconds.store(fv, std::memory_order_relaxed);
+    state.decaySeconds = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.dimensionality.store(fv, std::memory_order_relaxed);
+    state.dimensionality = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.damping.store(fv, std::memory_order_relaxed);
+    state.damping = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.preDelayMs.store(fv, std::memory_order_relaxed);
+    state.preDelayMs = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.modDepth.store(fv, std::memory_order_relaxed);
+    state.modDepth = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.modSmoothness.store(fv, std::memory_order_relaxed);
+    state.modSmoothness = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.shimmerOctave.store(fv, std::memory_order_relaxed);
+    state.shimmerOctave = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.shimmerFifth.store(fv, std::memory_order_relaxed);
+    state.shimmerFifth = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.bloomSend.store(fv, std::memory_order_relaxed);
+    state.bloomSend = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.bloomDecay.store(fv, std::memory_order_relaxed);
+    state.bloomDecay = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.spectralDiffusion.store(fv, std::memory_order_relaxed);
+    state.spectralDiffusion = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.sizeBreathDepth.store(fv, std::memory_order_relaxed);
+    state.sizeBreathDepth = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.tideDepth.store(fv, std::memory_order_relaxed);
+    state.tideDepth = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.width.store(fv, std::memory_order_relaxed);
+    state.width = fv;
 
     if (!streamer.readInt32(iv)) { return false; }
-    params.freeze.store(iv != 0, std::memory_order_relaxed);
+    state.freeze = iv != 0;
 
     return true;
 }
@@ -344,8 +416,7 @@ inline bool loadAetherParams(AetherParams& params, Steinberg::IBStreamer& stream
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadAetherParamsToController(
-    Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
+inline void aetherStateToController(const AetherState& state, SetParamFunc setParam) {
 
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
@@ -354,37 +425,49 @@ inline void loadAetherParamsToController(
         setParam(id, std::clamp(static_cast<double>(plain), 0.0, 1.0));
     };
 
-    if (streamer.readFloat(fv)) { unitParam(kAetherMixId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherSizeId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherDensityId, fv); }
-    if (streamer.readFloat(fv)) {
-        setParam(kAetherDecayId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kAetherDecayMinSeconds,
-                                                    kAetherDecayMaxSeconds));
-    }
-    if (streamer.readFloat(fv)) { unitParam(kAetherDimensionalityId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherDampingId, fv); }
-    if (streamer.readFloat(fv)) {
-        setParam(kAetherPreDelayId,
-                 std::clamp((static_cast<double>(fv) - kAetherPreDelayMinMs) /
-                                (kAetherPreDelayMaxMs - kAetherPreDelayMinMs),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) { unitParam(kAetherModDepthId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherModSmoothnessId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherShimmerOctaveId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherShimmerFifthId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherBloomSendId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherBloomDecayId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherSpectralDiffusionId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherSizeBreathDepthId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherTideDepthId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kAetherWidthId, fv); }
+    fv = state.mix;
+    unitParam(kAetherMixId, fv);
+    fv = state.size;
+    unitParam(kAetherSizeId, fv);
+    fv = state.density;
+    unitParam(kAetherDensityId, fv);
+    fv = state.decaySeconds;
+    setParam(kAetherDecayId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kAetherDecayMinSeconds,
+                                                kAetherDecayMaxSeconds));
+    fv = state.dimensionality;
+    unitParam(kAetherDimensionalityId, fv);
+    fv = state.damping;
+    unitParam(kAetherDampingId, fv);
+    fv = state.preDelayMs;
+    setParam(kAetherPreDelayId,
+             std::clamp((static_cast<double>(fv) - kAetherPreDelayMinMs) /
+                            (kAetherPreDelayMaxMs - kAetherPreDelayMinMs),
+                        0.0, 1.0));
+    fv = state.modDepth;
+    unitParam(kAetherModDepthId, fv);
+    fv = state.modSmoothness;
+    unitParam(kAetherModSmoothnessId, fv);
+    fv = state.shimmerOctave;
+    unitParam(kAetherShimmerOctaveId, fv);
+    fv = state.shimmerFifth;
+    unitParam(kAetherShimmerFifthId, fv);
+    fv = state.bloomSend;
+    unitParam(kAetherBloomSendId, fv);
+    fv = state.bloomDecay;
+    unitParam(kAetherBloomDecayId, fv);
+    fv = state.spectralDiffusion;
+    unitParam(kAetherSpectralDiffusionId, fv);
+    fv = state.sizeBreathDepth;
+    unitParam(kAetherSizeBreathDepthId, fv);
+    fv = state.tideDepth;
+    unitParam(kAetherTideDepthId, fv);
+    fv = state.width;
+    unitParam(kAetherWidthId, fv);
 
-    if (streamer.readInt32(iv)) {
-        setParam(kAetherFreezeId, iv != 0 ? 1.0 : 0.0);
-    }
+    iv = state.freeze ? 1 : 0;
+    setParam(kAetherFreezeId, iv != 0 ? 1.0 : 0.0);
 }
 
 }  // namespace Seraphis

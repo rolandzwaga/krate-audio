@@ -10,6 +10,7 @@
 
 #include "engine/seraphis_engine_config.h"
 #include "parameters/dropdown_mappings.h"
+#include "parameters/component_state.h"
 #include "plugin_ids.h"
 
 // Phase 11 C-5 (plan 6.1, T010). THE ONE HEADER UNDER src/ui/ THE PROCESSOR MAY
@@ -20,7 +21,6 @@
 // direction.
 #include "ui/edit_message.h"
 
-#include "base/source/fstreamer.h"  // IBStreamer (getState/setState)
 #include "preset/preset_state_transport.h"  // preset save request / browser load (notify)
 
 #include "pluginterfaces/vst/ivstevents.h"            // IEventList / Vst::Event (FR-025, FR-031)
@@ -415,93 +415,15 @@ makeFactoryStateTable() {
 // ==============================================================================
 // Phase 11 FR-034a (plan 6.4) - the [partials] block
 // ==============================================================================
-// THE FORMAT VERSION DOES NOT MOVE. kCurrentStateVersion stays 3 (plugin_ids.h:
-// 27): this block is APPENDED LAST, after [effects], and read back by the same
-// EOF-safe, version-blind loader chain setState() already documents. A v1, a v2
-// or a Phase-10 v3 stream simply runs out before it and every override stays
-// absent; an older binary reading a Phase-11 stream ignores the tail.
-//
-// Layout, 272 bytes:
-//
-//   | Offset | Size | Field                                        |
-//   |      0 |  256 | 64 x float pan, index order (writeFloat)     |
-//   |    256 |    8 | uint64 panOverrideBits      (writeInt64u)    |
-//   |    264 |    8 | uint64 maskBits             (writeInt64u)    |
-//
-// The 64-BIT ACCESSORS ARE USED BECAUSE THEY EXIST: IBStreamer publicly inherits
-// FStreamer (extern/vst3sdk/base/source/fstreamer.h:202), which declares public
-// writeInt64u(uint64) / readInt64u(uint64&) at :103-104 - already used in this
-// codebase at plugins/disrumpo/src/processor/processor_state.cpp. Splitting each
-// mask into four int32s would be unmotivated work: two 64-bit masks are 16 bytes
-// either way.
-//
-// FR-094 (getState -> setState -> getState is byte-identical) survives by
-// construction: every field here is a STORED VALUE, never an arithmetic result -
-// the same argument Phase 9's [morph] payload uses.
-//
-// BOTH FUNCTIONS ARE MESSAGE-THREAD ONLY, and neither touches the engine. The
-// atomics are the same ones the C-5 edit channel writes (plan 6.2 kinds 2 and 3)
-// and the audio thread reads under partialOverridesPending_'s release/acquire
-// handshake; `relaxed` is correct here for exactly the same reason it is there.
-
-using PartialPanTable =
-    std::array<std::atomic<float>, Krate::DSP::HarmonicCloud::kMaxPartials>;
+// The block's format (64 pans, then the two 64-bit masks) lives in
+// parameters/component_state.h (readPartialOverrides / writeComponentState).
+// The atomics are the same ones the C-5 edit channel writes (plan 6.2 kinds 2
+// and 3) and the audio thread reads under partialOverridesPending_'s
+// release/acquire handshake; `relaxed` is correct for exactly that reason.
 
 static_assert(Krate::DSP::HarmonicCloud::kMaxPartials == 64,
               "FR-034a: the [partials] block is 64 pan floats + two 64-bit masks = 272 "
               "bytes; a wider cloud changes the block and needs a spec amendment");
-
-void savePartialOverrides(const PartialPanTable& pan, std::uint64_t panOverrideBits,
-                          std::uint64_t maskBits, IBStreamer& streamer) {
-    for (const std::atomic<float>& value : pan) {
-        streamer.writeFloat(value.load(std::memory_order_relaxed));
-    }
-    streamer.writeInt64u(static_cast<uint64>(panOverrideBits));
-    streamer.writeInt64u(static_cast<uint64>(maskBits));
-}
-
-/// @return true only when the WHOLE block was present. A short stream leaves
-///         every field it did not reach untouched and returns false, which is
-///         not an error: it is what makes a pre-Phase-11 stream load with the
-///         overrides absent rather than with garbage.
-///
-/// The pan array is read BEFORE the two masks on purpose: a PARTIALLY truncated
-/// block therefore leaves both masks 0, and every pan value is unreferenced
-/// (repushPartialOverrides() only pushes a pan whose panOverrideBits bit is
-/// set) - absent, not garbage.
-[[nodiscard]] bool loadPartialOverrides(PartialPanTable& pan,
-                                        std::atomic<std::uint64_t>& panOverrideBits,
-                                        std::atomic<std::uint64_t>& maskBits,
-                                        IBStreamer& streamer) {
-    for (std::atomic<float>& slot : pan) {
-        float value = 0.0f;
-        if (!streamer.readFloat(value)) {
-            return false;
-        }
-        // A stream is untrusted input. BIT PATTERN, never std::isnan: the macOS
-        // leg is -ffast-math (applyEditMessage() screens EditMessage::a the same
-        // way). std::clamp of a NaN would propagate it, and HarmonicCloud::
-        // setPartialPosition would then reject the push and leave the two
-        // surfaces disagreeing about what was stored.
-        if (Krate::DSP::detail::isNaN(value) || Krate::DSP::detail::isInf(value)) {
-            value = 0.0f;
-        }
-        slot.store(std::clamp(value, -1.0f, 1.0f), std::memory_order_relaxed);
-    }
-
-    uint64 storedPanBits = 0;
-    if (!streamer.readInt64u(storedPanBits)) {
-        return false;
-    }
-    uint64 storedMaskBits = 0;
-    if (!streamer.readInt64u(storedMaskBits)) {
-        return false;
-    }
-
-    panOverrideBits.store(static_cast<std::uint64_t>(storedPanBits), std::memory_order_relaxed);
-    maskBits.store(static_cast<std::uint64_t>(storedMaskBits), std::memory_order_relaxed);
-    return true;
-}
 
 }  // namespace
 
@@ -1789,65 +1711,53 @@ tresult PLUGIN_API Processor::setState(IBStream* state) {
         return kResultFalse;
     }
 
-    IBStreamer streamer(state, kLittleEndian);
-
-    // The version int32 is the ONE mandatory field. A stream too short to carry
-    // it is not a Seraphis state at all; a stream from a FUTURE version cannot
-    // be interpreted, and applying its bytes to the current layout would install
-    // garbage. Both are refused outright, before anything is stored (FR-093).
-    int32 version = 0;
-    if (!streamer.readInt32(version)) {
+    // The one reader of the Seraphis state layout (parameters/component_state.h).
+    // The version int32 is the ONE mandatory field: a stream too short to carry
+    // it, or from a FUTURE version, is refused before anything is stored
+    // (FR-093). Every older version is a strict prefix of the current layout, so
+    // there is no version-aware branch (Phase 10 C-8/FR-033): a short stream
+    // leaves every field it does not reach at its registered default.
+    ComponentState loaded;
+    if (readComponentState(state, loaded) != kResultTrue) {
         return kResultFalse;
-    }
-    if (!isLoadableStateVersion(version)) {
-        return kResultFalse;  // the future, or below version 1: refused, nothing mutated
     }
 
     // Plan 3.7 step 1. Pick a staging buffer that is neither published nor being
-    // copied, BEFORE any payload is read.
+    // copied, BEFORE any payload is written into it.
     const std::size_t w = pickStagingBuffer();
 
-    // The staging buffer is pre-seeded from the CURRENT slot selections, so a
-    // stream that stops before the payloads - every version-1 stream does, and
-    // so does any truncated v2 stream - publishes the FACTORY states rather than
-    // the zero-initialised array. A published all-zero SpectralState is valid
-    // (numPartials 0 skips the ratio loop) and would install four SILENT slots,
-    // which is strictly worse than the rejected-and-defaulted failure it would
-    // be mistaken for (plan 3.7).
+    applyGlobalState(loaded.global, globalParams_);
+    applyMacroState(loaded.macro, macroParams_);
+    applyCloudState(loaded.cloud, cloudParams_);
+    applyMorphState(loaded.morph, morphParams_);
+    applyLifeModState(loaded.life, lifeParams_);
+    applyBodyState(loaded.body, bodyParams_);
+    applyAtmosphereState(loaded.atmosphere, atmosParams_);
+    applyAetherState(loaded.aether, aetherParams_);
+    applyEffectsState(loaded.effects, effectsParams_);
+
+    // A payload the stream did not carry (every version-1 stream, a truncated
+    // v2) or that the decoder rejected takes the FACTORY state its dropdown
+    // names, never the zero-initialised array: a published all-zero
+    // SpectralState is valid (numPartials 0 skips the ratio loop) and would
+    // install four SILENT slots (plan 3.7).
     for (std::size_t s = 0; s < spectralSlotsStaging_[w].size(); ++s) {
-        const int stateId = morphParams_.slot[s].load(std::memory_order_relaxed);
-        spectralSlotsStaging_[w][s] = factoryStates_[clampFactoryIndex(stateId)];
+        spectralSlotsStaging_[w][s] =
+            loaded.payloadLoaded[s] ? loaded.payloads[s]
+                                    : factoryStates_[clampFactoryIndex(loaded.morph.slot[s])];
     }
 
-    // Order MUST match getState (and Controller::setComponentState) EXACTLY -
-    // plan 5.1's write order. Every loader is EOF-safe: a short stream leaves
-    // every unread field at its registered default and returns false, which is
-    // not an error here - a version-1 stream stops after [macro] and a truncated
-    // preset loads as far as it goes (FR-093).
-    //
-    // THAT IS WHY THERE IS NO VERSION-AWARE BRANCH (Phase 10 C-8/FR-033). A v1 or
-    // v2 stream simply runs out before the block that was appended after it, and
-    // every field of that block keeps its registered default - which by C-7 is the
-    // behaviour the older stream already had. `version` is read above only to
-    // refuse a FUTURE version, never to select a layout.
-    loadGlobalParams(globalParams_, streamer);   // [global]  12 B
-    loadMacroParams(macroParams_, streamer);     // [macro]   20 B
-    // ---- end of a version-1 stream: 36 B, a STRICT PREFIX of v2 ----
-    loadGlobalSeed(globalParams_, streamer);     // [seed]     4 B (FR-091a)
-    loadCloudParams(cloudParams_, streamer);     // [cloud]   44 B
-    loadMorphParams(morphParams_, streamer,      // [morph] 2216 B
-                    spectralSlotsStaging_[w]);
-    loadLifeModParams(lifeParams_, streamer);    // [life]    40 B
-    loadBodyParams(bodyParams_, streamer);       // [body]    52 B
-    loadAtmosphereParams(atmosParams_, streamer);// [atmos]   68 B
-    loadAetherParams(aetherParams_, streamer);   // [aether]  72 B
-    // ---- end of a version-2 stream: 2532 B, a STRICT PREFIX of v3 ----
-    loadEffectsParams(effectsParams_, streamer); // [effects] 64 B (v3)
-    // ---- end of a PHASE 10 stream: 2596 B, a STRICT PREFIX of what Phase 11 --
-    // ---- writes. The version int32 is ALREADY 3 in both (FR-034a).
-    const bool loadedPartialOverrides =                // [partials] 272 B (LAST)
-        loadPartialOverrides(partialPanStaging_, partialPanOverrideBits_, partialMaskBits_,
-                             streamer);
+    // Phase 11 FR-034a / plan 6.4. A WHOLE [partials] block replaces the
+    // override table; a stream that carried none leaves it exactly as it was,
+    // which is what "absent, not garbage" means.
+    const bool loadedPartialOverrides = loaded.partialsLoaded;
+    if (loadedPartialOverrides) {
+        for (std::size_t i = 0; i < partialPanStaging_.size(); ++i) {
+            partialPanStaging_[i].store(loaded.partials.pan[i], std::memory_order_relaxed);
+        }
+        partialPanOverrideBits_.store(loaded.partials.panOverrideBits, std::memory_order_relaxed);
+        partialMaskBits_.store(loaded.partials.maskBits, std::memory_order_relaxed);
+    }
 
     // Phase 11 plan 6.2a. setState() OVERWRITES the message-thread mirror
     // wholesale, from the buffer it has just filled - AFTER the load chain, not
@@ -1918,62 +1828,48 @@ tresult PLUGIN_API Processor::getState(IBStream* state) {
         return kResultFalse;
     }
 
-    IBStreamer streamer(state, kLittleEndian);
-
     // Phase 11 plan 6.2a. Reconcile the message-thread mirror with the 409-412
     // dropdowns BEFORE it is read below. getState() runs on the message thread,
     // exactly like setState() and notify(), so this is the same owner writing.
     syncAuthoringMirrorFromDropdowns();
 
-    streamer.writeInt32(kCurrentStateVersion);   //             4 B
+    ComponentState snapshot;
+    snapshot.global = toGlobalState(globalParams_);
+    snapshot.macro = toMacroState(macroParams_);
+    snapshot.cloud = toCloudState(cloudParams_);
+    snapshot.morph = toMorphState(morphParams_);
+    snapshot.life = toLifeModState(lifeParams_);
+    snapshot.body = toBodyState(bodyParams_);
+    snapshot.atmosphere = toAtmosphereState(atmosParams_);
+    snapshot.aether = toAetherState(aetherParams_);
+    snapshot.effects = toEffectsState(effectsParams_);
 
-    saveGlobalParams(globalParams_, streamer);   // [global]   12 B
-    saveMacroParams(macroParams_, streamer);     // [macro]    20 B
-    saveGlobalSeed(globalParams_, streamer);     // [seed]      4 B (FR-091a)
-    saveCloudParams(cloudParams_, streamer);     // [cloud]    44 B
-    saveMorphParams(morphParams_, streamer);     // [morph]    52 B of scalars
-
-    // ...and the four payloads that saveMorphParams has no source for (FR-041b).
-    std::array<Krate::DSP::SpectralState, 4> payloads{};
+    // The four payloads that MorphParams has no source for (FR-041b). The
+    // published staging buffer while a handoff is outstanding, else (Phase 11
+    // plan 6.2a) the message-thread authoring mirror, kept in step with the
+    // dropdowns by the sync above and with the stream by setState(); never the
+    // audio-thread-owned spectralSlots_.
     const int published = spectralSlotsHandoff_.load(std::memory_order_acquire);
     // The negative test runs FIRST, so the width comparison is size_t vs size_t
     // and never a signed/unsigned mix.
     const bool havePublished =
         published >= 0
         && static_cast<std::size_t>(published) < spectralSlotsStaging_.size();
-    //
-    // Phase 11 plan 6.2a. The FALLBACK source moves from the factory table to
-    // spectralSlotsAuthoring_, and that is an EXTENSION of this rule, not a
-    // third source: the mirror is the message thread's own copy of the same four
-    // payloads, kept in step with the dropdowns by the sync above and with the
-    // stream by setState(). Before Phase 11 the two agreed byte for byte (a slot
-    // had no source but its dropdown), so no pre-existing stream changes; with
-    // the edit channel in, this is what stops a partial edit from being lost the
-    // moment the audio thread consumes the handoff and clears it back to -1.
-    for (std::size_t s = 0; s < payloads.size(); ++s) {
-        payloads[s] = havePublished
-                          ? spectralSlotsStaging_[static_cast<std::size_t>(published)][s]
-                          : spectralSlotsAuthoring_[s];
+    for (std::size_t s = 0; s < snapshot.payloads.size(); ++s) {
+        snapshot.payloads[s] = havePublished
+                                   ? spectralSlotsStaging_[static_cast<std::size_t>(published)][s]
+                                   : spectralSlotsAuthoring_[s];
     }
-    saveSpectralPayloads(payloads, streamer);    // [morph]  2164 B of payload
 
-    saveLifeModParams(lifeParams_, streamer);    // [life]     40 B
-    saveBodyParams(bodyParams_, streamer);       // [body]     52 B
-    saveAtmosphereParams(atmosParams_, streamer);// [atmos]    68 B
-    saveAetherParams(aetherParams_, streamer);   // [aether]   72 B
-    // ---- Phase 10's ONE addition (C-8's strict-prefix property) -------------
-    saveEffectsParams(effectsParams_, streamer); // [effects]  64 B
+    // Phase 11 FR-034a: the message thread's own override table at this instant.
+    for (std::size_t i = 0; i < snapshot.partials.pan.size(); ++i) {
+        snapshot.partials.pan[i] = partialPanStaging_[i].load(std::memory_order_relaxed);
+    }
+    snapshot.partials.panOverrideBits = partialPanOverrideBits_.load(std::memory_order_relaxed);
+    snapshot.partials.maskBits = partialMaskBits_.load(std::memory_order_relaxed);
 
-    // ---- Phase 11 FR-034a's ONE addition, and it is now LAST ----------------
-    // Same strict-prefix property, same reason: the version int32 does NOT move.
-    // The two bitmasks are read here (relaxed) rather than passed in, so the
-    // block is a snapshot of the message thread's own table at this instant.
-    savePartialOverrides(partialPanStaging_,
-                         partialPanOverrideBits_.load(std::memory_order_relaxed),
-                         partialMaskBits_.load(std::memory_order_relaxed),
-                         streamer);              // [partials] 272 B
-
-    return kResultOk;
+    // The one writer of the Seraphis state layout (parameters/component_state.h)
+    return writeComponentState(snapshot, state) == kResultTrue ? kResultOk : kResultFalse;
 }
 
 // ==============================================================================

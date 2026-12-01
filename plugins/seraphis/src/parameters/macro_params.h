@@ -56,6 +56,39 @@ struct MacroParams {
 };
 
 // ==============================================================================
+// MacroState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in MacroParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct MacroState {
+    float dream{0.0f};
+    float bloom{0.0f};
+    float dissolve{0.0f};
+    float gravity{0.5f};
+    float entropy{0.0f};
+};
+
+/// The saved fields of @p params.
+inline MacroState toMacroState(const MacroParams& params) {
+    MacroState s;
+    s.dream = params.dream.load(std::memory_order_relaxed);
+    s.bloom = params.bloom.load(std::memory_order_relaxed);
+    s.dissolve = params.dissolve.load(std::memory_order_relaxed);
+    s.gravity = params.gravity.load(std::memory_order_relaxed);
+    s.entropy = params.entropy.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyMacroState(const MacroState& s, MacroParams& params) {
+    params.dream.store(s.dream, std::memory_order_relaxed);
+    params.bloom.store(s.bloom, std::memory_order_relaxed);
+    params.dissolve.store(s.dissolve, std::memory_order_relaxed);
+    params.gravity.store(s.gravity, std::memory_order_relaxed);
+    params.entropy.store(s.entropy, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 
@@ -120,28 +153,28 @@ inline Steinberg::tresult formatMacroParam(
 // State Persistence - 20 bytes (five floats)
 // ==============================================================================
 
-inline void saveMacroParams(const MacroParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.dream.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.bloom.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.dissolve.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.gravity.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.entropy.load(std::memory_order_relaxed));
+inline void writeMacroState(const MacroState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.dream);
+    streamer.writeFloat(state.bloom);
+    streamer.writeFloat(state.dissolve);
+    streamer.writeFloat(state.gravity);
+    streamer.writeFloat(state.entropy);
 }
 
 /// EOF-safe: a failed read leaves the atomic at its default and returns false.
-inline bool loadMacroParams(MacroParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readMacroState(MacroState& state, Steinberg::IBStreamer& streamer) {
     float fv = 0.0f;
 
     if (!streamer.readFloat(fv)) { return false; }
-    params.dream.store(fv, std::memory_order_relaxed);
+    state.dream = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.bloom.store(fv, std::memory_order_relaxed);
+    state.bloom = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.dissolve.store(fv, std::memory_order_relaxed);
+    state.dissolve = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.gravity.store(fv, std::memory_order_relaxed);
+    state.gravity = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.entropy.store(fv, std::memory_order_relaxed);
+    state.entropy = fv;
 
     return true;
 }
@@ -151,16 +184,20 @@ inline bool loadMacroParams(MacroParams& params, Steinberg::IBStreamer& streamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadMacroParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
+inline void macroStateToController(const MacroState& state, const SetParamFunc& setParam) {
 
     float fv = 0.0f;
 
-    if (streamer.readFloat(fv)) { setParam(kMacroDreamId, static_cast<double>(fv)); }
-    if (streamer.readFloat(fv)) { setParam(kMacroBloomId, static_cast<double>(fv)); }
-    if (streamer.readFloat(fv)) { setParam(kMacroDissolveId, static_cast<double>(fv)); }
-    if (streamer.readFloat(fv)) { setParam(kMacroGravityId, static_cast<double>(fv)); }
-    if (streamer.readFloat(fv)) { setParam(kMacroEntropyId, static_cast<double>(fv)); }
+    fv = state.dream;
+    setParam(kMacroDreamId, static_cast<double>(fv));
+    fv = state.bloom;
+    setParam(kMacroBloomId, static_cast<double>(fv));
+    fv = state.dissolve;
+    setParam(kMacroDissolveId, static_cast<double>(fv));
+    fv = state.gravity;
+    setParam(kMacroGravityId, static_cast<double>(fv));
+    fv = state.entropy;
+    setParam(kMacroEntropyId, static_cast<double>(fv));
 }
 
 }  // namespace Seraphis

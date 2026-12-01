@@ -42,13 +42,8 @@
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <utility>
-
-namespace Steinberg {
-class IBStreamer;
-}
 
 namespace Krate::Plugins {
 class PresetBrowserView;
@@ -339,7 +334,7 @@ public:
     /// never in process(), never read back from the processor. T018 added its
     /// two re-seed sources: the 409-412 dropdowns (setParamNormalized above,
     /// via makeFactoryState) and the state stream (setComponentState, via
-    /// loadMorphParamsToController's payload decode). T015 only needs to read
+    /// readComponentState's payload decode). T015 only needs to read
     /// it, because a gesture carries the field it is NOT moving through
     /// unchanged.
     [[nodiscard]] const Krate::DSP::SpectralState& slotMirror(int slot) const noexcept {
@@ -358,14 +353,6 @@ public:
 private:
     /// FR-046 re-seed source 1's body. `slot` is 0..3; anything else is dropped.
     void reseedSlotMirrorFromDropdown(int slot, Steinberg::Vst::ParamValue value) noexcept;
-
-    // --- Phase 12 hotfix (2026-08-05) -----------------------------------------
-    /// The ONE decode chain (getState order), run by setComponentState(), which
-    /// the preset browser's load mirrors through as well. The version int32 has
-    /// already been read and accepted by the caller.
-    void applyComponentStreamBody(
-        Steinberg::IBStreamer& streamer,
-        const std::function<void(Steinberg::Vst::ParamID, double)>& setParam);
 
     /// FR-046 clause 3. Apply one authoring gesture value to slotMirror_, using
     /// the SAME Layer 2 mutator Processor::applyEditMessage will apply

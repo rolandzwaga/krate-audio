@@ -670,7 +670,7 @@ TEST_CASE("Seraphis_ParamFlowReachesEngine", "[seraphis][integration]") {
     //
     // MEASURED SENSITIVITY, recorded so nobody over-reads this section: with the
     // shipped code there are TWO clamps between a hand-written stream and the
-    // detector - loadGlobalParams() clamps on the way in
+    // detector - readGlobalState() clamps on the way in
     // (parameters/global_params.h:176) and pushGlobalParams() clamps on the way
     // out - and handleGlobalParamChange() clamps the automation route too
     // (:86-88). There is therefore NO public API through which an out-of-range

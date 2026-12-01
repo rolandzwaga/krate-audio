@@ -299,7 +299,7 @@ void forEachDecodedPreset(const std::vector<std::filesystem::path>& files,
 // mantissa fields as integers (db_utils.h:54-58, :175) and are unaffected - which
 // is exactly why THIS TU is compiled with -fno-fast-math
 // (plugins/seraphis/tests/CMakeLists.txt:177). It is the same pair
-// loadPartialOverrides screens untrusted stream floats with (processor.cpp:482).
+// readPartialOverrides screens untrusted stream floats with (parameters/component_state.h).
 [[nodiscard]] bool isFiniteFloat(float value) {
     return !Krate::DSP::detail::isNaN(value) && !Krate::DSP::detail::isInf(value);
 }
@@ -545,7 +545,7 @@ TEST_CASE("Seraphis_PresetSupport_DecodeConsumesWholeStream", "[seraphis][preset
     // FR-006a. A fresh Processor has never seen an EditMessage, so both
     // bitmasks are zero at the source (processor.cpp:1911-1914). Asserting it
     // here pins the RAW read: decodePresetState deliberately does NOT go through
-    // loadPartialOverrides, whose clamping would mask a corrupt block.
+    // readPartialOverrides, whose clamping would mask a corrupt block.
     REQUIRE(st.panOverrideBits == 0u);
     REQUIRE(st.maskBits == 0u);
 }
@@ -1392,7 +1392,7 @@ TEST_CASE("Seraphis_FactoryPresets_RespectVoiceBudget", "[seraphis][preset]") {
     INFO("presets root: " << SeraphisTest::factoryPresetRoot().string());
     REQUIRE(!files.empty());
 
-    // C-5. The value read here is the one loadGlobalParams stored through
+    // C-5. The value read here is the one readGlobalState stored through
     // clampPolyphony (global_params.h:226-228), i.e. the value the plugin will
     // actually run at - not the raw stream int32 and not a re-derivation of
     // handleGlobalParamChange's `clamp(value*15 + 1 + 0.5, 1, 16)`.
@@ -1740,7 +1740,7 @@ TEST_CASE("Seraphis_FactoryPresets_PartialsBlockMatchesDefs", "[seraphis][preset
             }
 
             // --- [partials] 272 B: FR-006a + FR-009's range clause -------------
-            // Read RAW by decodePresetState - NOT through loadPartialOverrides,
+            // Read RAW by decodePresetState - NOT through readPartialOverrides,
             // whose NaN scrub and [-1, 1] clamp (processor.cpp:482-485) would
             // turn the assertions below into tautologies that pass on a corrupt
             // preset (preset_test_support.h banner rule 3).
