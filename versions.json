@@ -186,29 +186,29 @@
       }
     },
     "Membrum": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "download_url": "https://krateaudio.com/membrum/",
       "release_notes": "",
-      "tag": "membrum/v1.1.0",
-      "pub_date": "2026-11-30T17:02:39Z",
+      "tag": "membrum/v1.1.1",
+      "pub_date": "2026-12-01T23:20:50Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/membrum/v1.1.0",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/membrum/v1.1.1",
       "description": "Synthesized Drum Machine",
-      "notes_markdown": "### Added\n\n- **Editor zoom** — Buttons at the top of the selected-pad column, left of the Advanced button, set the editor to 100, 125, 150, 175 or 200 %. Membrum remembers the size on this computer, so every new Membrum opens at it; it is not saved with the project or kits. On high-resolution displays it scales on top of the system's own display scaling.",
+      "notes_markdown": "### Fixed\n\n- **A kit saved before audio started stored wrong Body Trim values** *(shared preset browser)* — Kit and pad presets are now written by the audio side, so they hold exactly what plays, on every pad.\n- **Loading a kit or pad preset sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change.\n- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows \"Load failed: ...\" in the browser.\n\n### Changed\n\n- **Factory kits are stored exactly as Membrum plays them** — No audible change.\n- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.0/Membrum-1.1.0-macOS.pkg",
-          "size": 7947335,
-          "sha256": "7135be0ac5a75aa7f6862fa2d6b5f2e214a1179283f53cb414b1307b03376060",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8ObSL8nvyRoR1hozxHaLXxlNJd7pWaaER3mkDZN34QrBeyzsYgEgwdb7fsGDicC9ElwOKu8b1rWGJ82JFkUWgA=\ntrusted comment: krate:1:Membrum:1.1.0:darwin-universal:Membrum-1.1.0-macOS.pkg\nfgAmOIUGDf8Mwv52td7hCvyzJf6LqlmuGp0Ki1hwkC7rflbUwX5yNB5ly6dxYJwHZDzkD1dnm52D01K7VsrkAg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.1/Membrum-1.1.1-macOS.pkg",
+          "size": 7982151,
+          "sha256": "63d3bc059541447d7fa81d8f5a97dd08680bd0ef6cf4dfb62a16cba53d7e3378",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn7c9lnViT1FUxMGRwiPTXtDydrrJ+HO9seCJztaN+yTuJOFz/jQuwd1ijS7eC7Rs2SnxGf+zqvthVD1LD85gtAU=\ntrusted comment: krate:1:Membrum:1.1.1:darwin-universal:Membrum-1.1.1-macOS.pkg\nTYwiyhfDOy8nzjnbP84eA4B5AjUwKrflboovsAcSViKb9X830d5ZXvGZfk2WBM3Wz8h7cMYCcs0QlC/Kv6UNDg==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.0/Membrum-1.1.0-Linux-x64.tar.gz",
-          "size": 1834255,
-          "sha256": "3193699f7fcf8816806b8f3fa827fdcb2e779b4f04191be0c22ea98bc5fa6d64",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5WShjbbZpVrd2qlCKLR3jBVvy7WlnEy1vdBERSrkoaf8U3Rgv5mOI9gxZU8KrcFZhpq5tLd49cMcu7ZKoW8xAU=\ntrusted comment: krate:1:Membrum:1.1.0:linux-x86_64:Membrum-1.1.0-Linux-x64.tar.gz\nrKHyVsViTkBK97b6ykngbbYIcpUARSqwHAbENXMByzEcy5om/45zl4bj4tU8/ewCWwjoW77P7Lf7p442LEsdBQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.1/Membrum-1.1.1-Linux-x64.tar.gz",
+          "size": 1835012,
+          "sha256": "b3b0c76ad0eb5ebd188d9ae43c4dd5edcfb8d3eea73edc4430fdc6d23a9ea4a1",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8+5moVS7WGvE5Ny3D2ZSf53ocuY6CLMOA7B4fmtQyS4AyqxDF3Gx8C3/LYozJFJ86/ilThuUPb1+cqd7lQ6wwU=\ntrusted comment: krate:1:Membrum:1.1.1:linux-x86_64:Membrum-1.1.1-Linux-x64.tar.gz\ntbhnIB8nzsg9CziJ7RDmqjxKm90XEyLFdS0ftSzjiCdZbIVLW6+E+AQ4Q7U/pkS/xcInAWxHQR6tg1AfBmG/DA==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -217,10 +217,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.0/Membrum-1.1.0-Windows-x64.exe",
-          "size": 3808413,
-          "sha256": "fd613a255585c464ef31ea7bf7970cda50630c1b03c40e3e1dfa4ec3cccdc6bd",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/zDmjSAT2APMnbHC1f2F1YqAkt0zEozUEo2AbNj+7u+lQtxzldan3i46EOk9Rn4/30dI9doh5PUImAQqymFEg8=\ntrusted comment: krate:1:Membrum:1.1.0:windows-x86_64:Membrum-1.1.0-Windows-x64.exe\nikmwfQ7gZo4NN6kJ1V5HMf+aCYIBIso5WjHm8dsovwucl7LVyTgEaDhPRjW8IKEdXi26tqE09zs803hcEYQjBA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.1/Membrum-1.1.1-Windows-x64.exe",
+          "size": 3813766,
+          "sha256": "333729c3ec9b29f3cb6594fdcb8256a06111c49c2e7af74424b26a159326b342",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw9yXkC8ip58prcTZrSuDA2iUdN6QgpR9SKZU/2X4A7WBTcmzJapgoHe68phYJvuYBJrMU27FeL4HB41MNwErAM=\ntrusted comment: krate:1:Membrum:1.1.1:windows-x86_64:Membrum-1.1.1-Windows-x64.exe\nVM7oBMrZsOI2d4WE3pHlOQY3ZK8vmoX3iV96vlITmRnr23qZRtyg69tga1orRzs86dCEgJWcYMuunRIL7k8PDw==\n",
           "format": "inno-exe"
         }
       },
