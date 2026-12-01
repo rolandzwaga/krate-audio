@@ -53,6 +53,10 @@ Processor::Processor() // NOLINT(cppcoreguidelines-pro-type-member-init) -- samp
 
 Processor::~Processor()
 {
+    // terminate() was skipped: never leave a timer pointing at a destroyed callback.
+    if (messageTimer_.get() != nullptr)
+        messageTimer_->stop();
+
     // Clean up analysis pointers (SC-010: all deletion happens here, never on audio thread)
     auto* current = currentAnalysis_.load(std::memory_order_acquire);
     if (current) {
@@ -94,6 +98,12 @@ Steinberg::tresult PLUGIN_API Processor::initialize(Steinberg::FUnknown* context
     Krate::Plugins::SharedDisplayBridge::instance().registerInstance(
         instanceId_, &sharedDisplay_);
 
+    // The sender of the controller messages process() requests (flushControllerMessages). Timer::create
+    // returns nullptr without a run loop (a bare Linux test, base/source/timer.cpp); notify() and setActive()
+    // flush then.
+    if (messageTimer_.get() == nullptr)
+        messageTimer_ = Steinberg::owned(Steinberg::Timer::create(this, kMessageTimerIntervalMs));
+
     KRATE_BRIDGE_LOG("Innexus::Processor::initialize() — id=0x%llx",
         static_cast<unsigned long long>(instanceId_));
 
@@ -108,6 +118,13 @@ Steinberg::tresult PLUGIN_API Processor::terminate()
     KRATE_BRIDGE_LOG("Innexus::Processor::terminate() — id=0x%llx",
         static_cast<unsigned long long>(instanceId_));
     Krate::Plugins::SharedDisplayBridge::instance().unregisterInstance(instanceId_);
+
+    // Released here, so no timer callback outlives the component.
+    if (messageTimer_.get() != nullptr)
+    {
+        messageTimer_->stop();
+        messageTimer_ = nullptr;
+    }
 
     sampleAnalyzer_.cancel();
 
@@ -133,6 +150,7 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
 {
     KRATE_BRIDGE_LOG("Innexus::Processor::setActive(%s)",
         state ? "true" : "false");
+    flushControllerMessages();  // a flush point when there is no message timer
     if (state)
     {
         // SC-010: Clean up any pending deletions from previous activation cycle
@@ -641,36 +659,9 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                     adsrDecayCurve_.store(ms.adsrDecayCurve, std::memory_order_relaxed);
                     adsrReleaseCurve_.store(ms.adsrReleaseCurve, std::memory_order_relaxed);
 
-                    // Send IMessage to Controller to update ADSR knob positions
-                    auto* msg = allocateMessage();
-                    if (msg)
-                    {
-                        msg->setMessageID("RecalledADSR");
-                        auto* attrs = msg->getAttributes();
-                        if (attrs)
-                        {
-                            attrs->setFloat("attackMs",
-                                static_cast<double>(ms.adsrAttackMs));
-                            attrs->setFloat("decayMs",
-                                static_cast<double>(ms.adsrDecayMs));
-                            attrs->setFloat("sustainLevel",
-                                static_cast<double>(ms.adsrSustainLevel));
-                            attrs->setFloat("releaseMs",
-                                static_cast<double>(ms.adsrReleaseMs));
-                            attrs->setFloat("amount",
-                                static_cast<double>(ms.adsrAmount));
-                            attrs->setFloat("timeScale",
-                                static_cast<double>(ms.adsrTimeScale));
-                            attrs->setFloat("attackCurve",
-                                static_cast<double>(ms.adsrAttackCurve));
-                            attrs->setFloat("decayCurve",
-                                static_cast<double>(ms.adsrDecayCurve));
-                            attrs->setFloat("releaseCurve",
-                                static_cast<double>(ms.adsrReleaseCurve));
-                        }
-                        sendMessage(msg);
-                        msg->release();
-                    }
+                    // The controller's ADSR knobs follow through a "RecalledADSR" message, sent from the message
+                    // thread (flushControllerMessages): allocating an IMessage here is not real-time safe.
+                    recalledAdsrPending_.store(true, std::memory_order_release);
                 }
             }
 
@@ -2112,29 +2103,9 @@ void Processor::checkForNewAnalysis()
         // Amount stays at 0.0 and the detected envelope is never applied.
         adsrAmount_.store(1.0f, std::memory_order_relaxed);
 
-        // T018: Send IMessage to Controller to update ADSR knob positions.
-        // The controller converts plain values back to normalized for display.
-        auto* msg = allocateMessage();
-        if (msg)
-        {
-            msg->setMessageID("DetectedADSR");
-            auto* attrs = msg->getAttributes();
-            if (attrs)
-            {
-                // Send plain values; controller will normalize
-                attrs->setFloat("attackMs",
-                    static_cast<double>(adsr.attackMs));
-                attrs->setFloat("decayMs",
-                    static_cast<double>(adsr.decayMs));
-                attrs->setFloat("sustainLevel",
-                    static_cast<double>(adsr.sustainLevel));
-                attrs->setFloat("releaseMs",
-                    static_cast<double>(adsr.releaseMs));
-                attrs->setFloat("amount", 1.0);
-            }
-            sendMessage(msg);
-            msg->release();
-        }
+        // T018: the controller's ADSR knobs follow through a "DetectedADSR" message, sent from the message thread
+        // (flushControllerMessages): this runs inside process(), where allocating an IMessage is not real-time safe.
+        detectedAdsrPending_.store(true, std::memory_order_release);
     }
 
     // Publish new analysis with release semantics

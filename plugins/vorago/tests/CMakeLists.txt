@@ -51,6 +51,7 @@ add_executable(vorago_tests
     integration/preset_browser_test.cpp
     # state-path-audit: one state writer, one apply path (the shared probe)
     integration/preset_state_paths_test.cpp
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     # Phase 14 (specs/vorago-phase14-presets-release)
     integration/ecosystem_rule_probe_test.cpp
     unit/ecosystem_roster_test.cpp

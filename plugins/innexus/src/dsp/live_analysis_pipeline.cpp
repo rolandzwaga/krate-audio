@@ -37,9 +37,10 @@ void LiveAnalysisPipeline::prepare(double sampleRate, LatencyMode mode)
         yinWindowSize_ = kShortWindowConfig.fftSize; // 1024 for low latency
     }
 
-    // Reconstruct YIN with the correct window size
-    yin_ = Krate::DSP::YinPitchDetector(yinWindowSize_);
-    yin_.prepare(sampleRate);
+    // Both YIN detectors, whichever mode is active: setLatencyMode() runs on the
+    // audio thread and must not allocate (process_allocation_probe.h).
+    yinShort_.prepare(sampleRate);
+    yinLong_.prepare(sampleRate);
 
     // Short STFT (always active)
     shortStft_.prepare(
@@ -48,16 +49,14 @@ void LiveAnalysisPipeline::prepare(double sampleRate, LatencyMode mode)
         kShortWindowConfig.windowType);
     shortSpectrum_.prepare(kShortWindowConfig.fftSize);
 
-    // Long STFT (only in HighPrecision mode)
+    // Long STFT: prepared in either mode for the same reason, used only in
+    // HighPrecision mode.
     longStftActive_ = (mode == LatencyMode::HighPrecision);
-    if (longStftActive_)
-    {
-        longStft_.prepare(
-            kLongWindowConfig.fftSize,
-            kLongWindowConfig.hopSize,
-            kLongWindowConfig.windowType);
-        longSpectrum_.prepare(kLongWindowConfig.fftSize);
-    }
+    longStft_.prepare(
+        kLongWindowConfig.fftSize,
+        kLongWindowConfig.hopSize,
+        kLongWindowConfig.windowType);
+    longSpectrum_.prepare(kLongWindowConfig.fftSize);
 
     // Subharmonic validator (Hermes 1988) — prepared per-frame in runAnalysis()
     // to match whichever spectrum (short or long) is available.
@@ -84,9 +83,9 @@ void LiveAnalysisPipeline::prepare(double sampleRate, LatencyMode mode)
     // Multi-source sieve
     multiSourceSieve_.prepare(sampleRate);
 
-    // YIN circular buffer
-    yinBuffer_.resize(yinWindowSize_, 0.0f);
-    yinContiguousBuffer_.resize(yinWindowSize_, 0.0f);
+    // YIN circular buffer, sized for the larger window (see setLatencyMode)
+    yinBuffer_.assign(kHighPrecisionYinWindowSize, 0.0f);
+    yinContiguousBuffer_.assign(kHighPrecisionYinWindowSize, 0.0f);
     yinWriteIndex_ = 0;
     yinBufferFilled_ = false;
 
@@ -171,7 +170,8 @@ void LiveAnalysisPipeline::reset()
         return;
 
     preProcessing_.reset();
-    yin_.reset();
+    yinShort_.reset();
+    yinLong_.reset();
     shortStft_.reset();
     if (longStftActive_)
         longStft_.reset();
@@ -194,7 +194,14 @@ void LiveAnalysisPipeline::reset()
 // ==============================================================================
 // Set Latency Mode
 // ==============================================================================
-void LiveAnalysisPipeline::setLatencyMode(LatencyMode mode)
+// Runs on the audio thread (processParameterChanges): no allocation. prepare()
+// built both YIN detectors, the long STFT and YIN buffers of the larger window,
+// so a switch selects them and resets the one it switches to. reset() leaves the
+// state a fresh prepare() leaves (STFT: input cleared, indices 0; YIN: no
+// previous F0), and the YIN window restarts empty (write index 0, not filled),
+// so it is rewritten in full before the next detection: the analysis after a
+// switch is the one a re-prepared detector gave.
+void LiveAnalysisPipeline::setLatencyMode(LatencyMode mode) noexcept
 {
     if (mode == latencyMode_)
         return;
@@ -204,19 +211,12 @@ void LiveAnalysisPipeline::setLatencyMode(LatencyMode mode)
     if (mode == LatencyMode::HighPrecision && !longStftActive_)
     {
         // Activate long STFT
-        longStft_.prepare(
-            kLongWindowConfig.fftSize,
-            kLongWindowConfig.hopSize,
-            kLongWindowConfig.windowType);
-        longSpectrum_.prepare(kLongWindowConfig.fftSize);
+        longStft_.reset();
         longStftActive_ = true;
 
         // Expand YIN window
         yinWindowSize_ = kHighPrecisionYinWindowSize;
-        yin_ = Krate::DSP::YinPitchDetector(yinWindowSize_);
-        yin_.prepare(static_cast<double>(sampleRate_));
-        yinBuffer_.resize(yinWindowSize_, 0.0f);
-        yinContiguousBuffer_.resize(yinWindowSize_, 0.0f);
+        yinLong_.reset();
         yinWriteIndex_ = 0;
         yinBufferFilled_ = false;
     }
@@ -227,10 +227,7 @@ void LiveAnalysisPipeline::setLatencyMode(LatencyMode mode)
 
         // Shrink YIN window back
         yinWindowSize_ = kShortWindowConfig.fftSize;
-        yin_ = Krate::DSP::YinPitchDetector(yinWindowSize_);
-        yin_.prepare(static_cast<double>(sampleRate_));
-        yinBuffer_.resize(yinWindowSize_, 0.0f);
-        yinContiguousBuffer_.resize(yinWindowSize_, 0.0f);
+        yinShort_.reset();
         yinWriteIndex_ = 0;
         yinBufferFilled_ = false;
     }
@@ -330,7 +327,7 @@ void LiveAnalysisPipeline::runAnalysis()
         {
             yinContiguousBuffer_[i] = yinBuffer_[(yinWriteIndex_ + i) % yinWindowSize_];
         }
-        f0 = yin_.detect(yinContiguousBuffer_.data(), yinWindowSize_);
+        f0 = activeYin().detect(yinContiguousBuffer_.data(), yinWindowSize_);
 
         // Subharmonic validation (Hermes 1988): correct YIN octave errors.
         // Use the long spectrum when available — its finer bin spacing

@@ -204,6 +204,7 @@ add_executable(membrum_tests
     unit/preset/test_kit_uimode_roundtrip.cpp
     unit/preset/test_kit_browser_load.cpp
     unit/preset/test_preset_state_paths.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     integration/test_editor_asan_lifecycle.cpp
     integration/test_param_audibility.cpp
     integration/test_velocity_timbre.cpp

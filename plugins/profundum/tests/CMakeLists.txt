@@ -53,6 +53,7 @@ add_executable(profundum_tests
     unit/manual_coverage_test.cpp
     integration/preset_browser_test.cpp
     integration/preset_state_paths_test.cpp   # state-path-audit: the shared probe
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     integration/preset_rt_test.cpp
     integration/preset_probe_test.cpp
     integration/preset_showcase_test.cpp
