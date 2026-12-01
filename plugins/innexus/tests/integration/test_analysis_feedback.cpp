@@ -634,8 +634,9 @@ TEST_CASE("Analysis Feedback: SC-003 decay=0.5 reaches silence within 60 seconds
 // =============================================================================
 
 TEST_CASE("Analysis Feedback: SC-008 feedback mixing has negligible CPU overhead",
-          "[analysis_feedback][SC-008][wallclock]")
+          "[analysis_feedback][SC-008][.perf][performance]")
 {
+    // CPU lane only (tools/run-cpu-tests.js): a 1 % bar between two separate stopwatch runs on a shared CI runner.
     // Part (b): Coarse timing sanity check.
     // Run 1000 blocks with feedback=0.0 (baseline) and 1000 blocks with
     // feedback=1.0 (active). The average block time difference must be
