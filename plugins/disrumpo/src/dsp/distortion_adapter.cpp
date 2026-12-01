@@ -227,6 +227,11 @@ void DistortionAdapter::setProcessingRate(double rate) noexcept {
     setParams(typeParams_);
 }
 
+// Runs inside process() when a band's clock factor changes (BandProcessor::beginLaneSpan -> setClockFactor ->
+// setProcessingRate, D-009 / D-138). prepare() runs it at the maximum rate first, so every buffer below (DelayLine,
+// Oversampler) holds its largest size and a later rate stays within that capacity; the other prepare()s only derive
+// coefficients. Proved by "Disrumpo: an oversampling factor switch inside process() allocates nothing" and
+// "Disrumpo: DistortionAdapter::setProcessingRate allocates nothing for any type and rate" (process_allocation_test).
 void DistortionAdapter::prepareRateDependent(double rate) noexcept {
     sampleRate_ = rate;
     const auto blockSize = static_cast<size_t>(maxBlockSize_);
@@ -240,7 +245,7 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
 
     // Saturation-category processors
     for (auto& stage : tube_) {
-        stage.prepare(rate, blockSize);
+        stage.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
     }
     tape_.prepare(rate, blockSize);
     fuzz_.prepare(rate, blockSize);
@@ -267,15 +272,15 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
 
     // Hybrid-category processors
     ringSaturation_.prepare(rate);
-    feedbackDist_.prepare(rate, blockSize);
-    allpassSaturator_.prepare(rate, blockSize);
+    feedbackDist_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
+    allpassSaturator_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
 
     // Digital continued
     aliasing_.prepare(rate, blockSize);
     bitwiseMangler_.prepare(rate);
 
     // Experimental-category processors (Spectral: see prepare())
-    chaos_.prepare(rate, blockSize);
+    chaos_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
     formant_.prepare(rate, blockSize);
     granular_.prepare(rate, blockSize);
     fractal_.prepare(rate, blockSize);
