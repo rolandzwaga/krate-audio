@@ -197,7 +197,9 @@ TEST_CASE("Seraphis: every historical state layout gives one state through the p
             INFO("seed " << seed << ", layout " << name);
             const Bytes viaProcessor = processorPath(stream);
             const Bytes viaController = controllerPath(stream);
-            CHECK(stateDifference(viaProcessor, viaController) == "");
+            const std::string difference = stateDifference(viaProcessor, viaController);
+            INFO(difference);
+            CHECK(difference.empty());
             // getState(setState(x)) is a fixed point, byte for byte.
             CHECK(processorPath(viaProcessor) == viaProcessor);
         }
