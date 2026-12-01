@@ -690,12 +690,13 @@ inline void saveArpParams(
 // A state that carries the arp pack defines every serialized field: a field the
 // pack does not carry (gated by the state version, or after an EOF early
 // return) takes its default, never the value the previous preset left behind.
-// Both load paths apply the same rule (loadArpParams for the processor,
-// loadArpParamsToController for the controller), so a legacy preset loads the
-// same values through the host and through the preset browser. A state that
-// ends before the pack leaves the arp untouched, like every other tail pack.
+// loadArpParams is the one reader of the pack (readComponentState runs it for the
+// processor and the controller alike), so a legacy preset loads the same values
+// through the host and through the preset browser. A state that
+// ends before the pack loads the arp at its defaults, like every other tail pack
+// (readComponentState's default pass, R-212).
 
-// Saved-field ranges, read by both parsers (R-211)
+// Saved-field ranges, read by loadArpParams (R-211)
 namespace ArpLoad {
 inline constexpr LoadedInt kMode{.lo = 0, .hi = 9};
 inline constexpr LoadedInt kOctaveRange{.lo = 1, .hi = 4};
@@ -990,305 +991,109 @@ inline bool loadArpParams(
 }
 
 // =============================================================================
-// loadArpParamsToController: Controller-side state restore (FR-012)
+// applyArpParamsToController: the arp pack as parameters (FR-012)
 // =============================================================================
 
-namespace detail {
-
-/// Controller mirror of readArpParams: calls setParam for each field the
-/// stream carries, and for no other.
+/// The arp pack as normalized parameters (the controller's side of readComponentState).
+/// diceTrigger is not mapped (a transient action, never saved).
 template<typename SetParamFunc>
-inline void readArpParamsToController(
-    Steinberg::IBStreamer& streamer,
-    const SetParamFunc& setParam,
-    Steinberg::int32 stateVersion)
-{
-    Steinberg::int32 intVal = 0;
-    float floatVal = 0.0f;
+inline void applyArpParamsToController(const ArpeggiatorParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    using Steinberg::Vst::ParamID;
+    const auto lengthNorm = [](int length) { return static_cast<double>(length - 1) / 31.0; };
 
-    // operatingMode (int32 -> normalized: index / 3)
-    if (streamer.readInt32(intVal)) {
-        int mode;
-        if (stateVersion < 3) {
-            // v2 migration: old boolean enabled (0/1) -> operating mode (Off/MIDI)
-            mode = intVal != 0 ? kArpMIDI : kArpOff;
-        } else {
-            mode = std::clamp(intVal, 0, 3);
-        }
-        setParam(kArpOperatingModeId, static_cast<double>(mode) / 3.0);
-    }
-    else return;
-
-    // mode (int32 -> normalized: index / 9)
-    if (readLoaded(streamer, intVal, ArpLoad::kMode))
-        setParam(kArpModeId, static_cast<double>(intVal) / 9.0);
-    else return;
-
-    // octaveRange (int32 -> normalized: (range - 1) / 3)
-    if (readLoaded(streamer, intVal, ArpLoad::kOctaveRange))
-        setParam(kArpOctaveRangeId, static_cast<double>(intVal - 1) / 3.0);
-    else return;
-
-    // octaveMode (int32 -> normalized: index / 1)
-    if (readLoaded(streamer, intVal, ArpLoad::kOctaveMode))
-        setParam(kArpOctaveModeId, static_cast<double>(intVal));
-    else return;
-
-    // tempoSync (int32 -> bool -> normalized 0 or 1)
-    if (streamer.readInt32(intVal))
-        setParam(kArpTempoSyncId, intVal != 0 ? 1.0 : 0.0);
-    else return;
-
-    // noteValue (int32 -> normalized: index / 20)
-    if (readLoaded(streamer, intVal, ArpLoad::kNoteValue))
-        setParam(kArpNoteValueId,
-            static_cast<double>(intVal)
-                / (Parameters::kNoteValueDropdownCount - 1));
-    else return;
-
+    setParam(kArpOperatingModeId, static_cast<double>(params.operatingMode.load(relaxed)) / 3.0);
+    setParam(kArpModeId, static_cast<double>(params.mode.load(relaxed)) / 9.0);
+    setParam(kArpOctaveRangeId, static_cast<double>(params.octaveRange.load(relaxed) - 1) / 3.0);
+    setParam(kArpOctaveModeId, static_cast<double>(params.octaveMode.load(relaxed)));
+    setParam(kArpTempoSyncId, params.tempoSync.load(relaxed) ? 1.0 : 0.0);
+    setParam(kArpNoteValueId,
+             static_cast<double>(params.noteValue.load(relaxed)) / (Parameters::kNoteValueDropdownCount - 1));
     // freeRate, gateLength, swing: plain -> normalized through the shared units (in double, so the handler
     // stores the same float back)
-    if (readLoaded(streamer, floatVal, ArpLoad::kFreeRate))
-        setParam(kArpFreeRateId,
-            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpFreeRateRange, floatVal));
-    else return;
+    setParam(kArpFreeRateId, Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpFreeRateRange,
+                                                                      params.freeRate.load(relaxed)));
+    setParam(kArpGateLengthId, Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpGateLengthRange,
+                                                                        params.gateLength.load(relaxed)));
+    setParam(kArpSwingId, Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSwingRange,
+                                                                   params.swing.load(relaxed)));
+    setParam(kArpLatchModeId, static_cast<double>(params.latchMode.load(relaxed)) / 2.0);
+    setParam(kArpRetriggerId, static_cast<double>(params.retrigger.load(relaxed)) / 2.0);
 
-    if (readLoaded(streamer, floatVal, ArpLoad::kGateLength))
-        setParam(kArpGateLengthId,
-            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpGateLengthRange, floatVal));
-    else return;
-
-    if (readLoaded(streamer, floatVal, ArpLoad::kSwing))
-        setParam(kArpSwingId,
-            Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSwingRange, floatVal));
-    else return;
-
-    // latchMode (int32 -> normalized: index / 2)
-    if (readLoaded(streamer, intVal, ArpLoad::kLatchMode))
-        setParam(kArpLatchModeId, static_cast<double>(intVal) / 2.0);
-    else return;
-
-    // retrigger (int32 -> normalized: index / 2)
-    if (readLoaded(streamer, intVal, ArpLoad::kRetrigger))
-        setParam(kArpRetriggerId, static_cast<double>(intVal) / 2.0);
-    else return;
-
-    // --- Velocity Lane (072-independent-lanes, US1) ---
-    // EOF-safe: if lane data is missing (Phase 3 preset), keep controller defaults
-    if (!readLoaded(streamer, intVal, ArpLoad::kLaneLength)) return;
-    setParam(kArpVelocityLaneLengthId,
-        static_cast<double>(intVal - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!readLoaded(streamer, floatVal, ArpLoad::kVelocityStep)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpVelocityLaneStep0Id + i),
-            static_cast<double>(floatVal));
-    }
-
-    // --- Gate Lane (072-independent-lanes, US2) ---
-    if (!readLoaded(streamer, intVal, ArpLoad::kLaneLength)) return;
-    setParam(kArpGateLaneLengthId,
-        static_cast<double>(intVal - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!readLoaded(streamer, floatVal, ArpLoad::kGateStep)) return;
-        // Gate lane: [0.01, 2.0] -> normalized: (val - 0.01) / 1.99
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpGateLaneStep0Id + i),
-            static_cast<double>((floatVal - 0.01f) / 1.99f));
-    }
-
-    // --- Pitch Lane (072-independent-lanes, US3) ---
-    if (!readLoaded(streamer, intVal, ArpLoad::kLaneLength)) return;
-    setParam(kArpPitchLaneLengthId,
-        static_cast<double>(intVal - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!readLoaded(streamer, intVal, ArpLoad::kPitchStep)) return;
-        // Pitch lane: [-24, +24] -> normalized: (val + 24) / 48
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpPitchLaneStep0Id + i),
-            static_cast<double>(intVal + 24) / 48.0);
-    }
-
-    // --- Modifier Lane (073-per-step-mods) ---
-    // EOF-safe: if modifier data is missing (Phase 4 preset), keep controller defaults
-    if (!readLoaded(streamer, intVal, ArpLoad::kLaneLength)) return;
-    setParam(kArpModifierLaneLengthId,
-        static_cast<double>(intVal - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!readLoaded(streamer, intVal, ArpLoad::kModifierStep)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpModifierLaneStep0Id + i),
-            static_cast<double>(intVal) / 255.0);
-    }
-
-    // Accent velocity: int32 -> normalized: value / 127
-    if (!readLoaded(streamer, intVal, ArpLoad::kAccentVelocity)) return;
-    setParam(kArpAccentVelocityId,
-        static_cast<double>(intVal) / 127.0);
-
-    // Slide time: plain -> normalized through the shared units
-    if (!readLoaded(streamer, floatVal, ArpLoad::kSlideTime)) return;
-    setParam(kArpSlideTimeId,
-        Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSlideTimeRange, floatVal));
-
-    // --- Ratchet Lane (074-ratcheting) ---
-    // EOF-safe: if ratchet data is missing (Phase 5 preset), keep controller defaults
-    if (!readLoaded(streamer, intVal, ArpLoad::kLaneLength)) return;
-    setParam(kArpRatchetLaneLengthId,
-        static_cast<double>(intVal - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!readLoaded(streamer, intVal, ArpLoad::kRatchetStep)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpRatchetLaneStep0Id + i),
-            static_cast<double>(intVal - 1) / 3.0);
-    }
-
-    // --- Euclidean Timing (075-euclidean-timing) ---
-    // EOF-safe: if Euclidean data is missing (Phase 6 preset), keep controller defaults
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpEuclideanEnabledId, intVal != 0 ? 1.0 : 0.0);
-
-    if (!readLoaded(streamer, intVal, ArpLoad::kEuclideanHits)) return;
-    setParam(kArpEuclideanHitsId,
-        static_cast<double>(intVal) / 32.0);
-
-    if (!readLoaded(streamer, intVal, ArpLoad::kEuclideanSteps)) return;
-    setParam(kArpEuclideanStepsId,
-        static_cast<double>(intVal - 2) / 30.0);
-
-    if (!readLoaded(streamer, intVal, ArpLoad::kEuclideanRotation)) return;
-    setParam(kArpEuclideanRotationId,
-        static_cast<double>(intVal) / 31.0);
-
-    // --- Condition Lane (076-conditional-trigs) ---
-    // EOF-safe: if condition data is missing (Phase 7 preset), keep controller defaults
-    if (!readLoaded(streamer, intVal, ArpLoad::kLaneLength)) return;
-    setParam(kArpConditionLaneLengthId,
-        static_cast<double>(intVal - 1) / 31.0);
-
-    for (int i = 0; i < 32; ++i) {
-        if (!readLoaded(streamer, intVal, ArpLoad::kConditionStep)) return;
-        setParam(static_cast<Steinberg::Vst::ParamID>(kArpConditionLaneStep0Id + i),
-            static_cast<double>(intVal) / 17.0);
-    }
-
-    // Fill toggle
-    if (!streamer.readInt32(intVal)) return;
-    setParam(kArpFillToggleId, intVal != 0 ? 1.0 : 0.0);
-
-    // --- Spice/Dice & Humanize (077-spice-dice-humanize) ---
-    // EOF-safe: if Spice/Humanize data is missing (Phase 8 preset), keep controller defaults
-    if (!readLoaded(streamer, floatVal, ArpLoad::kSpice)) return;
-    setParam(kArpSpiceId, static_cast<double>(floatVal));
-
-    if (!readLoaded(streamer, floatVal, ArpLoad::kHumanize)) return;
-    setParam(kArpHumanizeId, static_cast<double>(floatVal));
-    // diceTrigger is NOT synced (transient action)
-
-    // --- Ratchet Swing (078-ratchet-swing) ---
-    // EOF-safe: if ratchet swing data is missing (Phase 9 preset), keep controller default
-    if (!readLoaded(streamer, floatVal, ArpLoad::kRatchetSwing)) return;
-    // float [50, 75] -> normalized: (val - 50) / 25
-    setParam(kArpRatchetSwingId,
-        static_cast<double>((floatVal - 50.0f) / 25.0f));
-
-    // --- Scale Mode (084-arp-scale-mode) ---
-    // EOF-safe: if scale data is missing (pre-scale-mode preset), keep controller defaults
-    Steinberg::int32 iv = 0;
-    if (readLoaded(streamer, iv, ArpLoad::kScaleType)) {
-        int enumVal = iv;
-        int uiIndex = kArpScaleEnumToDisplay[static_cast<size_t>(enumVal)];
-        setParam(kArpScaleTypeId, static_cast<double>(uiIndex) / (kArpScaleTypeCount - 1));
-    }
-    if (readLoaded(streamer, iv, ArpLoad::kRootNote))
-        setParam(kArpRootNoteId, static_cast<double>(iv) / (kArpRootNoteCount - 1));
-    if (streamer.readInt32(iv))
-        setParam(kArpScaleQuantizeInputId, iv != 0 ? 1.0 : 0.0);
-
-    // --- MIDI Output (version 2+) ---
-    if (stateVersion >= 2) {
-        if (streamer.readInt32(iv))
-            setParam(kArpMidiOutId, iv != 0 ? 1.0 : 0.0);
-    }
-
-    // --- Chord Lane (arp-chord-lane, version 4+) ---
-    if (stateVersion >= 4) {
-        if (!readLoaded(streamer, iv, ArpLoad::kLaneLength)) return;
-        setParam(kArpChordLaneLengthId,
-            static_cast<double>(iv - 1) / 31.0);
-        for (int i = 0; i < 32; ++i) {
-            if (!readLoaded(streamer, iv, ArpLoad::kChordStep)) return;
-            setParam(static_cast<Steinberg::Vst::ParamID>(kArpChordLaneStep0Id + i),
-                static_cast<double>(iv) / 4.0);
+    // Velocity lane
+    setParam(kArpVelocityLaneLengthId, lengthNorm(params.velocityLaneLength.load(relaxed)));
+    for (size_t i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpVelocityLaneStep0Id + i),
+                 static_cast<double>(params.velocityLaneSteps[i].load(relaxed)));
+    // Gate lane: [0.01, 2.0] -> (val - 0.01) / 1.99
+    setParam(kArpGateLaneLengthId, lengthNorm(params.gateLaneLength.load(relaxed)));
+    for (size_t i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpGateLaneStep0Id + i),
+                 static_cast<double>((params.gateLaneSteps[i].load(relaxed) - 0.01f) / 1.99f));
+    // Pitch lane: [-24, +24] -> (val + 24) / 48
+    setParam(kArpPitchLaneLengthId, lengthNorm(params.pitchLaneLength.load(relaxed)));
+    for (size_t i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpPitchLaneStep0Id + i),
+                 static_cast<double>(params.pitchLaneSteps[i].load(relaxed) + 24) / 48.0);
+    // Modifier lane, accent velocity (/127), slide time (shared units)
+    setParam(kArpModifierLaneLengthId, lengthNorm(params.modifierLaneLength.load(relaxed)));
+    for (size_t i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpModifierLaneStep0Id + i),
+                 static_cast<double>(params.modifierLaneSteps[i].load(relaxed)) / 255.0);
+    setParam(kArpAccentVelocityId, static_cast<double>(params.accentVelocity.load(relaxed)) / 127.0);
+    setParam(kArpSlideTimeId, Krate::Shared::arpContinuousToNormalized(Krate::Shared::kArpSlideTimeRange,
+                                                                       params.slideTime.load(relaxed)));
+    // Ratchet lane: [1, 4] -> (val - 1) / 3
+    setParam(kArpRatchetLaneLengthId, lengthNorm(params.ratchetLaneLength.load(relaxed)));
+    for (size_t i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpRatchetLaneStep0Id + i),
+                 static_cast<double>(params.ratchetLaneSteps[i].load(relaxed) - 1) / 3.0);
+    // Euclidean timing
+    setParam(kArpEuclideanEnabledId, params.euclideanEnabled.load(relaxed) ? 1.0 : 0.0);
+    setParam(kArpEuclideanHitsId, static_cast<double>(params.euclideanHits.load(relaxed)) / 32.0);
+    setParam(kArpEuclideanStepsId, static_cast<double>(params.euclideanSteps.load(relaxed) - 2) / 30.0);
+    setParam(kArpEuclideanRotationId, static_cast<double>(params.euclideanRotation.load(relaxed)) / 31.0);
+    // Condition lane, fill toggle
+    setParam(kArpConditionLaneLengthId, lengthNorm(params.conditionLaneLength.load(relaxed)));
+    for (size_t i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpConditionLaneStep0Id + i),
+                 static_cast<double>(params.conditionLaneSteps[i].load(relaxed)) / 17.0);
+    setParam(kArpFillToggleId, params.fillToggle.load(relaxed) ? 1.0 : 0.0);
+    // Spice, humanize, ratchet swing ([50, 75] -> (val - 50) / 25)
+    setParam(kArpSpiceId, static_cast<double>(params.spice.load(relaxed)));
+    setParam(kArpHumanizeId, static_cast<double>(params.humanize.load(relaxed)));
+    setParam(kArpRatchetSwingId, static_cast<double>((params.ratchetSwing.load(relaxed) - 50.0f) / 25.0f));
+    // Scale mode: the stored enum value shown at its display index
+    const int uiIndex = kArpScaleEnumToDisplay[static_cast<size_t>(params.scaleType.load(relaxed))];
+    setParam(kArpScaleTypeId, static_cast<double>(uiIndex) / (kArpScaleTypeCount - 1));
+    setParam(kArpRootNoteId, static_cast<double>(params.rootNote.load(relaxed)) / (kArpRootNoteCount - 1));
+    setParam(kArpScaleQuantizeInputId, params.scaleQuantizeInput.load(relaxed) ? 1.0 : 0.0);
+    setParam(kArpMidiOutId, params.midiOut.load(relaxed) ? 1.0 : 0.0);
+    // Chord and inversion lanes, voicing mode
+    setParam(kArpChordLaneLengthId, lengthNorm(params.chordLaneLength.load(relaxed)));
+    for (size_t i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpChordLaneStep0Id + i),
+                 static_cast<double>(params.chordLaneSteps[i].load(relaxed)) / 4.0);
+    setParam(kArpInversionLaneLengthId, lengthNorm(params.inversionLaneLength.load(relaxed)));
+    for (size_t i = 0; i < 32; ++i)
+        setParam(static_cast<ParamID>(kArpInversionLaneStep0Id + i),
+                 static_cast<double>(params.inversionLaneSteps[i].load(relaxed)) / 3.0);
+    setParam(kArpVoicingModeId, static_cast<double>(params.voicingMode.load(relaxed)) / 3.0);
+    // Per-lane speed multipliers: the stored (snapped) speed as its index
+    const std::pair<ParamID, const std::atomic<float>*> speeds[] = {
+        {kArpVelocityLaneSpeedId, &params.velocityLaneSpeed}, {kArpGateLaneSpeedId, &params.gateLaneSpeed},
+        {kArpPitchLaneSpeedId, &params.pitchLaneSpeed}, {kArpModifierLaneSpeedId, &params.modifierLaneSpeed},
+        {kArpRatchetLaneSpeedId, &params.ratchetLaneSpeed}, {kArpConditionLaneSpeedId, &params.conditionLaneSpeed},
+        {kArpChordLaneSpeedId, &params.chordLaneSpeed}, {kArpInversionLaneSpeedId, &params.inversionLaneSpeed},
+    };
+    for (const auto& [pid, speedAtom] : speeds) {
+        const float speed = speedAtom->load(relaxed);
+        int idx = kLaneSpeedDefault;
+        for (int si = 0; si < kLaneSpeedCount; ++si) {
+            if (kLaneSpeedValues[si] == speed) idx = si;
         }
-
-        if (!readLoaded(streamer, iv, ArpLoad::kLaneLength)) return;
-        setParam(kArpInversionLaneLengthId,
-            static_cast<double>(iv - 1) / 31.0);
-        for (int i = 0; i < 32; ++i) {
-            if (!readLoaded(streamer, iv, ArpLoad::kInversionStep)) return;
-            setParam(static_cast<Steinberg::Vst::ParamID>(kArpInversionLaneStep0Id + i),
-                static_cast<double>(iv) / 3.0);
-        }
-
-        if (!readLoaded(streamer, iv, ArpLoad::kVoicingMode)) return;
-        setParam(kArpVoicingModeId,
-            static_cast<double>(iv) / 3.0);
+        setParam(pid, static_cast<double>(idx) / (kLaneSpeedCount - 1));
     }
-
-    // Per-lane speed multipliers (version 8+)
-    if (stateVersion >= 8) {
-        static constexpr Steinberg::Vst::ParamID kSpeedIds[] = {
-            kArpVelocityLaneSpeedId, kArpGateLaneSpeedId,
-            kArpPitchLaneSpeedId, kArpModifierLaneSpeedId,
-            kArpRatchetLaneSpeedId, kArpConditionLaneSpeedId,
-            kArpChordLaneSpeedId, kArpInversionLaneSpeedId
-        };
-        for (auto pid : kSpeedIds) {
-            if (streamer.readFloat(floatVal)) {
-                // The speed loadArpParams stores (snapLaneSpeed), as its index
-                const float speed = snapLaneSpeed(floatVal);
-                int idx = kLaneSpeedDefault;
-                for (int si = 0; si < kLaneSpeedCount; ++si) {
-                    if (kLaneSpeedValues[si] == speed) idx = si;
-                }
-                setParam(pid, static_cast<double>(idx) / (kLaneSpeedCount - 1));
-            }
-        }
-    }
-}
-
-} // namespace detail
-
-/// The controller side of loadArpParams: the fields the stream carries, then
-/// every other serialized field at the default the processor resets it to (one
-/// edit per parameter, so the browser path sends each value once).
-template<typename SetParamFunc>
-inline void loadArpParamsToController(
-    Steinberg::IBStreamer& streamer,
-    const SetParamFunc& setParam,
-    Steinberg::int32 stateVersion = kCurrentStateVersion)
-{
-    if (!detail::arpPackFollows(streamer))
-        return;
-
-    std::vector<Steinberg::Vst::ParamID> loaded;
-    detail::readArpParamsToController(streamer,
-        [&](Steinberg::Vst::ParamID id, double value) {
-            loaded.push_back(id);
-            setParam(id, value);
-        },
-        stateVersion);
-
-    Steinberg::MemoryStream defaultsStream;
-    detail::writeDefaultArpPack(defaultsStream);
-    Steinberg::IBStreamer defaults(&defaultsStream, kLittleEndian);
-    detail::readArpParamsToController(defaults,
-        [&](Steinberg::Vst::ParamID id, double value) {
-            if (std::find(loaded.begin(), loaded.end(), id) == loaded.end())
-                setParam(id, value);
-        },
-        kCurrentStateVersion);
 }
 
 } // namespace Ruinae

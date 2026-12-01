@@ -451,9 +451,8 @@ inline bool readVoiceRoute(Steinberg::IBStreamer& streamer, Steinberg::int32 ver
 }
 
 template<typename SetParamFunc>
-inline void loadModMatrixParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam, Steinberg::int32 version) {
-    Steinberg::int32 iv = 0; float fv = 0.0f;
+inline void applyModMatrixParamsToController(const ModMatrixParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
     const Steinberg::Vst::ParamID srcIds[] = {
         kModMatrixSlot0SourceId, kModMatrixSlot1SourceId, kModMatrixSlot2SourceId,
         kModMatrixSlot3SourceId, kModMatrixSlot4SourceId, kModMatrixSlot5SourceId,
@@ -490,30 +489,15 @@ inline void loadModMatrixParamsToController(
         kModMatrixSlot6BypassId, kModMatrixSlot7BypassId,
     };
 
-    for (int i = 0; i < 8; ++i) {
-        // Base
-        if (streamer.readInt32(iv))
-            setParam(srcIds[i], static_cast<double>(ModMatrixLoad::kSource(iv)) / (kModSourceCount - 1));
-        if (streamer.readInt32(iv))
-            setParam(dstIds[i], static_cast<double>(ModMatrixLoad::kDest(iv)) / (kModDestCount - 1));
-        // The amount is set after the scale is known: states older than v9 migrate it.
-        float amount = 0.0f;
-        const bool hasAmount = streamer.readFloat(amount);
-        amount = ModMatrixLoad::kAmount(amount);
-        // Detail
-        if (streamer.readInt32(iv))
-            setParam(curveIds[i], static_cast<double>(ModMatrixLoad::kCurve(iv)) / (kModCurveCount - 1));
-        if (streamer.readFloat(fv))
-            setParam(smoothIds[i], static_cast<double>(ModMatrixLoad::kSmoothMs(fv) / 100.0f));
-        if (streamer.readInt32(iv)) {
-            const int scale = ModMatrixLoad::kScale(iv);
-            setParam(scaleIds[i], static_cast<double>(scale) / (kModScaleCount - 1));
-            if (version < 9) amount = preV9RouteAmount(amount, scale);
-        }
-        if (hasAmount)
-            setParam(amtIds[i], static_cast<double>((amount + 1.0f) / 2.0f));
-        if (streamer.readInt32(iv))
-            setParam(bypassIds[i], iv != 0 ? 1.0 : 0.0);
+    for (size_t i = 0; i < 8; ++i) {
+        const auto& slot = params.slots[i];
+        setParam(srcIds[i], static_cast<double>(slot.source.load(relaxed)) / (kModSourceCount - 1));
+        setParam(dstIds[i], static_cast<double>(slot.dest.load(relaxed)) / (kModDestCount - 1));
+        setParam(amtIds[i], static_cast<double>((slot.amount.load(relaxed) + 1.0f) / 2.0f));
+        setParam(curveIds[i], static_cast<double>(slot.curve.load(relaxed)) / (kModCurveCount - 1));
+        setParam(smoothIds[i], static_cast<double>(slot.smoothMs.load(relaxed) / 100.0f));
+        setParam(scaleIds[i], static_cast<double>(slot.scale.load(relaxed)) / (kModScaleCount - 1));
+        setParam(bypassIds[i], slot.bypass.load(relaxed) != 0 ? 1.0 : 0.0);
     }
 }
 

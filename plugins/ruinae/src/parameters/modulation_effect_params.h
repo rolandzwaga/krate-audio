@@ -207,7 +207,7 @@ inline void registerModEffectParams(Steinberg::Vst::ParameterContainer& paramete
     using namespace Steinberg::Vst;
 
     // Normalized forms of kModEffectDefaults, by the same maps the controller's
-    // state restore uses (loadModEffectParamsToController).
+    // state restore uses (applyModEffectParamsToController).
     const double defaultRate =
         static_cast<double>((kModEffectDefaults.rateHz - 0.05f) / cfg.rateSpan());
 
@@ -359,25 +359,20 @@ inline bool loadModEffectParams(const ModEffectConfig& cfg,
 // Controller State Restore
 // =============================================================================
 
-template<typename SetParamFunc>
-inline void loadModEffectParamsToController(
-    const ModEffectConfig& cfg, Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    const ModEffectLoad load = modEffectLoad(cfg);
-    float fv = 0.0f; Steinberg::int32 iv = 0;
-    if (readLoaded(streamer, fv, load.rateHz))
-        setParam(cfg.rateId(), static_cast<double>((fv - 0.05f) / cfg.rateSpan()));
-    if (readLoaded(streamer, fv, load.depth)) setParam(cfg.depthId(), static_cast<double>(fv));
-    if (readLoaded(streamer, fv, load.feedback)) setParam(cfg.feedbackId(), static_cast<double>((fv + 1.0f) / 2.0f));
-    if (readLoaded(streamer, fv, load.mix)) setParam(cfg.mixId(), static_cast<double>(fv));
-    if (readLoaded(streamer, fv, load.stereoSpread)) setParam(cfg.stereoSpreadId(), static_cast<double>(fv / 360.0f));
-    if (cfg.hasVoices) {
-        if (readLoaded(streamer, iv, load.voices)) setParam(cfg.voicesId(), static_cast<double>(iv - 1) / 3.0);
-    }
-    if (readLoaded(streamer, iv, load.waveform)) setParam(cfg.waveformId(), static_cast<double>(iv) / 1.0);
-    if (streamer.readInt32(iv)) setParam(cfg.syncId(), iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, iv, load.noteValue))
-        setParam(cfg.noteValueId(),
-                 static_cast<double>(iv) / (Parameters::kNoteValueDropdownCount - 1));
+template<typename Params, typename SetParamFunc>
+inline void applyModEffectParamsToController(const ModEffectConfig& cfg, const Params& params,
+                                             const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(cfg.rateId(), static_cast<double>((params.rateHz.load(relaxed) - 0.05f) / cfg.rateSpan()));
+    setParam(cfg.depthId(), static_cast<double>(params.depth.load(relaxed)));
+    setParam(cfg.feedbackId(), static_cast<double>((params.feedback.load(relaxed) + 1.0f) / 2.0f));
+    setParam(cfg.mixId(), static_cast<double>(params.mix.load(relaxed)));
+    setParam(cfg.stereoSpreadId(), static_cast<double>(params.stereoSpread.load(relaxed) / 360.0f));
+    if (cfg.hasVoices) setParam(cfg.voicesId(), static_cast<double>(params.voices.load(relaxed) - 1) / 3.0);
+    setParam(cfg.waveformId(), static_cast<double>(params.waveform.load(relaxed)) / 1.0);
+    setParam(cfg.syncId(), params.sync.load(relaxed) ? 1.0 : 0.0);
+    setParam(cfg.noteValueId(),
+             static_cast<double>(params.noteValue.load(relaxed)) / (Parameters::kNoteValueDropdownCount - 1));
 }
 
 } // namespace Ruinae

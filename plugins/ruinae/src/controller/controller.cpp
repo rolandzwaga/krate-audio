@@ -83,9 +83,8 @@
 #include "parameters/transient_params.h"
 #include "parameters/voice_lfo_params.h"
 #include "parameters/arpeggiator_params.h"
-#include "parameters/state_prefix_validator.h"
+#include "parameters/component_state.h"
 
-#include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
@@ -331,8 +330,7 @@ Steinberg::tresult Controller::applyComponentState(Steinberg::IBStream* state, b
     if (!state)
         return Steinberg::kResultFalse;
 
-    // Read the whole stream first (an IBStream may not seek): the truncation
-    // check and loadStateCore read the same buffer.
+    // Read the whole stream first (an IBStream may not seek)
     std::vector<char> bytes;
     {
         constexpr Steinberg::int32 kChunkSize = 4096;
@@ -343,37 +341,29 @@ Steinberg::tresult Controller::applyComponentState(Steinberg::IBStream* state, b
             bytes.insert(bytes.end(), chunk, chunk + bytesRead);
         }
     }
-    Steinberg::MemoryStream memStream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
-    Steinberg::IBStreamer streamer(&memStream, kLittleEndian);
-
-    // An empty or unknown-version stream keeps the current values on a host
-    // load; a preset that is one is refused
-    const auto unreadable = refuseUnreadable ? Steinberg::kResultFalse : Steinberg::kResultTrue;
-    Steinberg::int32 version = 0;
-    if (!streamer.readInt32(version))
-        return unreadable;
-
-    if (version < 1 || version > Ruinae::kCurrentStateVersion)
-        return unreadable;
-
-    // Cut inside the required prefix: rejected before any parameter is set,
-    // as Processor::setState rejects it (R-076)
-    if (!Ruinae::isRequiredStatePrefixComplete(bytes.data(), bytes.size(), version))
-        return Steinberg::kResultFalse;
+    // The one reader (readComponentState), as Processor::setState reads it
+    const auto packs = std::make_unique<ScratchStatePacks>();
+    const auto arp = std::make_unique<ArpeggiatorParams>();
+    switch (readComponentState(bytes.data(), bytes.size(), *packs, *arp)) {
+        case ComponentStateRead::Ignored:
+            // An empty or unknown-version stream keeps the current values on a
+            // host load; a preset that is one is refused
+            return refuseUnreadable ? Steinberg::kResultFalse : Steinberg::kResultTrue;
+        case ComponentStateRead::Refused:
+            // Cut inside the required prefix: rejected before any parameter is
+            // set, as Processor::setState rejects it (R-076)
+            return Steinberg::kResultFalse;
+        case ComponentStateRead::Loaded:
+            break;
+    }
 
     bulkParamLoad_ = true;
     FrameInvalidationGuard frameGuard(activeEditor_);
-
-    SetParamFunc setParam = [this](Steinberg::Vst::ParamID id, double value) {
-        setParamNormalized(id, value);
-    };
-
-    const bool ok = loadStateCore(streamer, version, setParam, arpOnly);
-
+    applyStateToParams(*packs, *arp, arpOnly);
     bulkParamLoad_ = false;
     syncAllViews();
 
-    return (ok || !refuseUnreadable) ? Steinberg::kResultTrue : Steinberg::kResultFalse;
+    return Steinberg::kResultTrue;
 }
 
 Steinberg::tresult PLUGIN_API Controller::getState(Steinberg::IBStream* /*state*/) {

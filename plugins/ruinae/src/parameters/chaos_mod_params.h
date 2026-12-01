@@ -122,15 +122,14 @@ inline bool loadChaosModParams(ChaosModParams& params, Steinberg::IBStreamer& st
 }
 
 template<typename SetParamFunc>
-inline void loadChaosModParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f; Steinberg::int32 iv = 0;
-    if (streamer.readFloat(fv)) setParam(kChaosModRateId, chaosSpeedToNormalized(ChaosModLoad::kRate(fv)));
-    if (streamer.readInt32(iv)) setParam(kChaosModTypeId, static_cast<double>(ChaosModLoad::kType(iv)) / (kChaosTypeCount - 1));
-    if (streamer.readFloat(fv)) setParam(kChaosModDepthId, static_cast<double>(ChaosModLoad::kDepth(fv)));
-    // New fields - optional for backward compat
-    if (streamer.readInt32(iv)) setParam(kChaosModSyncId, iv != 0 ? 1.0 : 0.0);
-    if (streamer.readInt32(iv)) setParam(kChaosModNoteValueId, static_cast<double>(ChaosModLoad::kNoteValue(iv)) / (Parameters::kNoteValueDropdownCount - 1));
+inline void applyChaosModParamsToController(const ChaosModParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kChaosModRateId, chaosSpeedToNormalized(params.rateHz.load(relaxed)));
+    setParam(kChaosModTypeId, static_cast<double>(params.type.load(relaxed)) / (kChaosTypeCount - 1));
+    setParam(kChaosModDepthId, static_cast<double>(params.depth.load(relaxed)));
+    setParam(kChaosModSyncId, params.sync.load(relaxed) ? 1.0 : 0.0);
+    setParam(kChaosModNoteValueId,
+             static_cast<double>(params.noteValue.load(relaxed)) / (Parameters::kNoteValueDropdownCount - 1));
 }
 
 } // namespace Ruinae

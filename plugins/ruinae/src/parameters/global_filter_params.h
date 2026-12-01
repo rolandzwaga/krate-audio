@@ -106,16 +106,14 @@ inline bool loadGlobalFilterParams(GlobalFilterParams& params, Steinberg::IBStre
 }
 
 template<typename SetParamFunc>
-inline void loadGlobalFilterParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    Steinberg::int32 iv = 0; float fv = 0.0f;
-    if (streamer.readInt32(iv)) setParam(kGlobalFilterEnabledId, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, iv, GlobalFilterLoad::kType)) setParam(kGlobalFilterTypeId, static_cast<double>(iv) / (kGlobalFilterTypeCount - 1));
-    if (readLoaded(streamer, fv, GlobalFilterLoad::kCutoffHz)) {
-        double norm = (fv > 20.0f) ? std::log(fv / 20.0f) / std::log(1000.0f) : 0.0;
-        setParam(kGlobalFilterCutoffId, std::clamp(norm, 0.0, 1.0));
-    }
-    if (readLoaded(streamer, fv, GlobalFilterLoad::kResonance)) setParam(kGlobalFilterResonanceId, static_cast<double>((fv - 0.1f) / 29.9f));
+inline void applyGlobalFilterParamsToController(const GlobalFilterParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kGlobalFilterEnabledId, params.enabled.load(relaxed) ? 1.0 : 0.0);
+    setParam(kGlobalFilterTypeId, static_cast<double>(params.type.load(relaxed)) / (kGlobalFilterTypeCount - 1));
+    const float fv = params.cutoffHz.load(relaxed);
+    const double norm = (fv > 20.0f) ? std::log(fv / 20.0f) / std::log(1000.0f) : 0.0;
+    setParam(kGlobalFilterCutoffId, std::clamp(norm, 0.0, 1.0));
+    setParam(kGlobalFilterResonanceId, static_cast<double>((params.resonance.load(relaxed) - 0.1f) / 29.9f));
 }
 
 } // namespace Ruinae

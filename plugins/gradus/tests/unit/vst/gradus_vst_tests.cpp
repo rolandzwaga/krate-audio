@@ -8,6 +8,7 @@
 #include "processor/processor.h"
 #include "controller/controller.h"
 #include "parameters/arpeggiator_params.h"
+#include "parameters/component_state.h"
 #include "plugin_ids.h"
 
 #include "pluginterfaces/vst/ivstparameterchanges.h"
@@ -763,7 +764,7 @@ TEST_CASE("Gradus MIDI delay controller state round-trip",
           "[gradus][vst][delay][state]")
 {
     // Simulate full controller-side state restore: save from processor params,
-    // then load via loadArpParamsToController + speed curves + delay lambda.
+    // then load through the one reader and the one state -> parameter mapping.
     using namespace Steinberg;
     using namespace Steinberg::Vst;
 
@@ -780,81 +781,20 @@ TEST_CASE("Gradus MIDI delay controller state round-trip",
     writer.writeInt32(Gradus::kCurrentStateVersion);
     Gradus::saveArpParams(src, writer);
 
-    // Load controller side: skip version, run loadArpParamsToController,
-    // read speed curves, read delay params
+    // Load controller side: the one reader, then the one state -> parameter mapping
     stream->seek(0, IBStream::kIBSeekSet, nullptr);
-    IBStreamer reader(stream, kLittleEndian);
-
-    int32 version = 0;
-    REQUIRE(reader.readInt32(version));
+    auto loaded = std::make_unique<Gradus::ArpeggiatorParams>();
+    Gradus::makeFreshArpState(*loaded);
+    REQUIRE(Gradus::readComponentState(stream, *loaded));
 
     // Collect params set by controller
     std::map<ParamID, double> params;
-    auto setParam = [&](ParamID id, double value) {
-        params[id] = value;
-    };
-    Gradus::loadArpParamsToController(reader, setParam);
+    Gradus::applyArpStateToParams(*loaded, [&](ParamID id, double value) { params[id] = value; });
 
-    // Skip speed curve point data (mirrors controller.cpp lines 115-157)
-    for (int lane = 0; lane < 8; ++lane) {
-        int32 enabledInt = 0, presetIdx = 0, numPoints = 0;
-        if (!reader.readInt32(enabledInt)) break;
-        if (!reader.readInt32(presetIdx)) break;
-        if (!reader.readInt32(numPoints)) break;
-        numPoints = std::clamp(numPoints, int32{0}, int32{64});
-        for (int32 p = 0; p < numPoints; ++p) {
-            float dummy;
-            reader.readFloat(dummy); reader.readFloat(dummy);
-            reader.readFloat(dummy); reader.readFloat(dummy);
-            reader.readFloat(dummy); reader.readFloat(dummy);
-        }
-    }
-
-    // Read delay params (mirrors controller.cpp lambda at lines 162-230)
-    {
-        int32 iv = 0;
-        float fv = 0.0f;
-        bool ok = reader.readInt32(iv);
-        REQUIRE(ok);  // Lane length must be readable
-        CHECK(std::clamp(static_cast<int>(iv), 1, 32) == 4);
-
-        // Read 32 time modes
-        for (int i = 0; i < 32; ++i) {
-            REQUIRE(reader.readInt32(iv));
-        }
-        // Read 32 times
-        for (int i = 0; i < 32; ++i) {
-            REQUIRE(reader.readFloat(fv));
-        }
-        // Read 32 feedback
-        for (int i = 0; i < 32; ++i) {
-            REQUIRE(reader.readInt32(iv));
-            if (i == 0) CHECK(iv == 8);
-        }
-        // Read 32 vel decay
-        for (int i = 0; i < 32; ++i) {
-            REQUIRE(reader.readFloat(fv));
-        }
-        // Read 32 pitch shift
-        for (int i = 0; i < 32; ++i) {
-            REQUIRE(reader.readInt32(iv));
-            if (i == 0) CHECK(iv == 7);
-        }
-        // Read 32 gate scale
-        for (int i = 0; i < 32; ++i) {
-            REQUIRE(reader.readFloat(fv));
-        }
-        // Read 32 active flags
-        for (int i = 0; i < 32; ++i) {
-            REQUIRE(reader.readInt32(iv));
-            if (i == 0) CHECK(iv == 1);
-        }
-        // Read metadata
-        REQUIRE(reader.readFloat(fv));  // speed
-        REQUIRE(reader.readFloat(fv));  // swing
-        REQUIRE(reader.readInt32(iv));  // jitter
-        REQUIRE(reader.readFloat(fv));  // curve depth
-    }
+    CHECK(params[Gradus::kArpMidiDelayLaneLengthId] == Approx(3.0 / 31.0));
+    CHECK(params[static_cast<ParamID>(Gradus::kArpMidiDelayFeedbackStep0Id)] == Approx(8.0 / 16.0));
+    CHECK(params[static_cast<ParamID>(Gradus::kArpMidiDelayPitchShiftStep0Id)] == Approx((7.0 + 24.0) / 48.0));
+    CHECK(params[static_cast<ParamID>(Gradus::kArpMidiDelayActiveStep0Id)] == 1.0);
 
     stream->release();
 }

@@ -17,6 +17,7 @@
 #include "base/source/fstreamer.h"
 
 #include <vector>
+#include <memory>
 
 using Catch::Approx;
 
@@ -241,7 +242,9 @@ TEST_CASE("Settings params controller load maps values correctly", "[settings_pa
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     {
         Steinberg::IBStreamer streamer(stream, kLittleEndian);
-        Ruinae::loadSettingsParamsToController(streamer,
+        auto loaded = std::make_unique<Ruinae::SettingsParams>();
+        REQUIRE(Ruinae::loadSettingsParams(*loaded, streamer));
+        Ruinae::applySettingsParamsToController(*loaded,
             [&](Steinberg::Vst::ParamID id, double value) {
                 calls.push_back({id, value});
             });

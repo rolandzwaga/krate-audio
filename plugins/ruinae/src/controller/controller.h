@@ -31,7 +31,6 @@
 #include <array>
 #include <atomic>
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <cstdint>
 #include <utility>
@@ -63,6 +62,11 @@ class RandomModDisplay;
 }
 
 namespace Ruinae {
+
+template <typename RouteTable>
+struct StatePackSet;
+struct ScratchVoiceRoutes;
+using ScratchStatePacks = StatePackSet<ScratchVoiceRoutes>;  // parameters/component_state.h
 
 // ==============================================================================
 // Controller Class
@@ -633,16 +637,10 @@ protected:
     /// preset) instead of keeping the current values (a host load).
     Steinberg::tresult applyComponentState(Steinberg::IBStream* state, bool arpOnly, bool refuseUnreadable);
 
-    /// Shared state deserialization logic used by applyComponentState (a host load and a preset load).
-    /// The default state is parsed first (R-212), so packs the stream does not reach show their defaults;
-    /// each parameter is then set once, with its final value.
-    using SetParamFunc = std::function<void(Steinberg::Vst::ParamID, double)>;
-    bool loadStateCore(Steinberg::IBStreamer& streamer, Steinberg::int32 version,
-                       const SetParamFunc& setParam, bool arpOnly);
-
-    /// loadStateCore's parse of one stream after its version field
-    bool loadStateFields(Steinberg::IBStreamer& streamer, Steinberg::int32 version,
-                         const SetParamFunc& setParam, bool arpOnly);
+    /// The one state -> normalized-parameter mapping: what readComponentState read (every pack, the ones
+    /// the stream lacks at their defaults, R-212) set as parameters, and the voice routes cached and shown.
+    /// @p arpOnly: only the arp pack is applied.
+    void applyStateToParams(const ScratchStatePacks& packs, const ArpeggiatorParams& arp, bool arpOnly);
 };
 
 } // namespace Ruinae

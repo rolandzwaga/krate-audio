@@ -160,24 +160,13 @@ inline bool loadSampleHoldParams(SampleHoldParams& params,
 }
 
 template<typename SetParamFunc>
-inline void loadSampleHoldParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f;
-    Steinberg::int32 iv = 0;
-
-    // Rate: read Hz, convert back to normalized
-    if (readLoaded(streamer, fv, SampleHoldLoad::kRateHz))
-        setParam(kSampleHoldRateId, sampleHoldRateToNormalized(fv));
-    // Sync: read int32, convert to 0.0/1.0
-    if (streamer.readInt32(iv))
-        setParam(kSampleHoldSyncId, iv != 0 ? 1.0 : 0.0);
-    // Note Value: read int32, convert to normalized
-    if (readLoaded(streamer, iv, SampleHoldLoad::kNoteValue))
-        setParam(kSampleHoldNoteValueId,
-            static_cast<double>(iv) / (Parameters::kNoteValueDropdownCount - 1));
-    // Slew: read ms, convert back to normalized
-    if (readLoaded(streamer, fv, SampleHoldLoad::kSlewMs))
-        setParam(kSampleHoldSlewId, sampleHoldSlewToNormalized(fv));
+inline void applySampleHoldParamsToController(const SampleHoldParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kSampleHoldRateId, sampleHoldRateToNormalized(params.rateHz.load(relaxed)));
+    setParam(kSampleHoldSyncId, params.sync.load(relaxed) ? 1.0 : 0.0);
+    setParam(kSampleHoldNoteValueId,
+             static_cast<double>(params.noteValue.load(relaxed)) / (Parameters::kNoteValueDropdownCount - 1));
+    setParam(kSampleHoldSlewId, sampleHoldSlewToNormalized(params.slewMs.load(relaxed)));
 }
 
 } // namespace Ruinae

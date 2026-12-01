@@ -137,22 +137,12 @@ inline bool loadMixerParams(MixerParams& params, Steinberg::IBStreamer& streamer
 }
 
 template<typename SetParamFunc>
-inline void loadMixerParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam,
-    Steinberg::int32 stateVersion = kCurrentStateVersion) {
-    Steinberg::int32 intVal = 0; float floatVal = 0.0f;
-    if (streamer.readInt32(intVal))
-        setParam(kMixerModeId, static_cast<double>(MixerLoad::kMode(intVal)) / (kMixModeCount - 1));
-    if (streamer.readFloat(floatVal))
-        setParam(kMixerPositionId, static_cast<double>(MixerLoad::kPosition(floatVal)));
-    if (streamer.readFloat(floatVal)) {
-        double normalized = (static_cast<double>(MixerLoad::kTilt(floatVal)) + 12.0) / 24.0;
-        setParam(kMixerTiltId, normalized);
-    }
-    if (streamer.readFloat(floatVal)) {
-        if (stateVersion < kMixerShiftAudibleStateVersion) floatVal = kMixerShiftNeutral;
-        setParam(kMixerShiftId, static_cast<double>(MixerLoad::kShift(floatVal)));
-    }
+inline void applyMixerParamsToController(const MixerParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(kMixerModeId, static_cast<double>(params.mode.load(relaxed)) / (kMixModeCount - 1));
+    setParam(kMixerPositionId, static_cast<double>(params.position.load(relaxed)));
+    setParam(kMixerTiltId, (static_cast<double>(params.tilt.load(relaxed)) + 12.0) / 24.0);
+    setParam(kMixerShiftId, static_cast<double>(params.shift.load(relaxed)));
 }
 
 } // namespace Ruinae

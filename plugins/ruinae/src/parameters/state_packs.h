@@ -9,9 +9,9 @@
 //
 // A state that ends at a pack boundary is legitimate (older versions wrote
 // fewer packs), so the packs it lacks load their defaults, never the previous
-// preset's values: Processor::readStatePacks and Controller::loadStateCore
-// both parse defaultStateBytes() before the stream. One layout, one set of
-// defaults, for both parsers.
+// preset's values: the one reader (readComponentState, component_state.h)
+// parses defaultStateBytes() before the stream. One layout, one set of
+// defaults.
 
 #include "parameters/global_params.h"
 #include "parameters/osc_a_params.h"

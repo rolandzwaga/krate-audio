@@ -12,18 +12,9 @@
   "load-single-path": [
   ],
   "one-reader": [
-    "plugins/gradus",
-    "plugins/gradus/src/controller/controller.cpp",
-    "plugins/gradus/src/controller/controller_state_helpers.h",
-    "plugins/gradus/src/processor/processor.cpp",
     "plugins/profundum",
     "plugins/profundum/src/controller/controller.cpp",
-    "plugins/profundum/src/processor/processor.cpp",
-    "plugins/ruinae",
-    "plugins/ruinae/src/controller/controller.cpp",
-    "plugins/ruinae/src/controller/controller_presets.cpp",
-    "plugins/ruinae/src/parameters/state_prefix_validator.h",
-    "plugins/ruinae/src/processor/processor_state.cpp"
+    "plugins/profundum/src/processor/processor.cpp"
   ],
   "generator": [
   ]

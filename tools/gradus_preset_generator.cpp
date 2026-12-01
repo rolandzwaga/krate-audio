@@ -17,7 +17,7 @@
 
 #include "gradus_preset_format.h"
 
-#include "parameters/component_state_writer.h"  // ${CMAKE_SOURCE_DIR}/plugins/gradus/src
+#include "parameters/component_state.h"  // ${CMAKE_SOURCE_DIR}/plugins/gradus/src
 #include "processor/processor.h"
 
 #include "public.sdk/source/common/memorystream.h"

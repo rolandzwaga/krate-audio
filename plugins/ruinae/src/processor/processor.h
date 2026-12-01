@@ -540,20 +540,10 @@ private:
     /// is parsed into scratch and dropped. Message thread only (allocates).
     Steinberg::tresult loadStateBytes(std::vector<char> bytes, bool arpOnly);
 
-    /// The parser behind loadStateBytes: reads every pack of a component state
-    /// into `packs` (this processor, or scratch with the same member names),
-    /// the arp pack into `arp`. False when the stream is not a state this
-    /// version reads or ends before the voice routes; nothing is handed on then.
-    /// Every pack is first set to its default (defaultStateBytes), so packs the
-    /// stream does not reach load defaults, never the previous preset (R-212).
+    /// The one reader (parameters/component_state.h) stores into this processor's packs
     template <typename Packs>
-    static bool readStatePacks(Packs& packs, ArpeggiatorParams& arp,
-                               Steinberg::IBStreamer& streamer);
-
-    /// readStatePacks after the version field: the packs a `version` stream holds
-    template <typename Packs>
-    static bool readStatePackFields(Packs& packs, ArpeggiatorParams& arp,
-                                    Steinberg::IBStreamer& streamer, Steinberg::int32 version);
+    friend bool readComponentStateFields(Packs& packs, ArpeggiatorParams& arp,
+                                         Steinberg::IBStreamer& streamer, Steinberg::int32 version);
 
     /// Reads the required prefix into this processor's packs (R-076)
     template <typename Packs>

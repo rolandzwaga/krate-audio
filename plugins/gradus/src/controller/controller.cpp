@@ -6,6 +6,7 @@
 #include "../plugin_ids.h"
 #include "../version.h"
 #include "../parameters/arpeggiator_params.h"
+#include "../parameters/component_state.h"
 #include "../parameters/speed_curve_message.h"
 #include "../preset/gradus_preset_config.h"
 #include "preset/preset_state_transport.h"
@@ -28,7 +29,6 @@
 #include "../ui/speed_curve_data.h"
 #include "../ui/piano_roll_view.h"
 
-#include "controller_state_helpers.h"
 #include "vstgui/lib/controls/ccontrol.h"
 
 #include "public.sdk/source/common/memorystream.h"
@@ -50,6 +50,22 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
 
     // Register Sequencer Note lane parameters (spec 142, Gradus-only)
     registerSequencerNoteLaneParams(parameters);
+
+    // Every state parameter's default is a fresh processor's value, through the one
+    // state -> parameter mapping (state-path audit Phase 5): the registrations' own
+    // defaults had drifted (Range Mode registered Wrap while the processor ran Clamp,
+    // and 145 values normalized by another formula), and a load of an older state
+    // leaves its missing sections at these defaults on both components.
+    {
+        auto fresh = std::make_unique<ArpeggiatorParams>();
+        makeFreshArpState(*fresh);
+        applyArpStateToParams(*fresh, [this](ParamID id, ParamValue value) {
+            if (Parameter* param = parameters.getParameter(id)) {
+                param->getInfo().defaultNormalizedValue = value;
+                param->setNormalized(value);
+            }
+        });
+    }
 
     // Audition sound parameters
     parameters.addParameter(STR16("Audition Enabled"), nullptr, 1,
@@ -111,29 +127,32 @@ tresult PLUGIN_API Controller::setComponentState(IBStream* state)
     if (!state)
         return kResultFalse;
 
-    IBStreamer streamer(state, kLittleEndian);
-
-    // Accept the same versions the processor does (isLoadableStateVersion:
-    // v1 and v2 legacy, v3 current); the newer blocks are EOF-tolerant, so an
-    // older stream simply leaves those fields at their defaults. Anything else
-    // must be refused here too -- otherwise the processor keeps defaults while
-    // the controller parses the payload into its parameter cache and the two
-    // components disagree.
-    int32 version = 0;
-    if (!streamer.readInt32(version))
+    // The one reader (parameters/component_state.h), into a fresh state, as
+    // Processor::setState does: the same version gate, and a section an older
+    // stream lacks takes its default on both components. Then the one mapping.
+    auto loaded = std::make_unique<ArpeggiatorParams>();
+    makeFreshArpState(*loaded);
+    if (!readComponentState(state, *loaded))
         return kResultFalse;
-    if (!isLoadableStateVersion(version))
-        return kResultFalse;
-
-    // Single path for all state loading (arp params + speed curves + delay)
-    auto setParam = [this](ParamID id, ParamValue value) {
-        setParamNormalized(id, value);
-    };
-    loadFullState(streamer, setParam);
+    applyArpStateToParams(*loaded, [this](ParamID id, ParamValue value) { setParamNormalized(id, value); });
+    applySpeedCurves(*loaded);
 
     // Audition params are session-only — not restored from presets
 
     return kResultOk;
+}
+
+void Controller::applySpeedCurves(const ArpeggiatorParams& state)
+{
+    // The state holds engine-order lanes; the editors sit in ring order. Nothing is
+    // sent: the processor's setState applies the curves and depths of every load.
+    for (size_t ringIdx = 0; ringIdx < kSpeedCurveRingToEngineLane.size(); ++ringIdx) {
+        const SpeedCurveData& curve = state.speedCurves[kSpeedCurveRingToEngineLane[ringIdx]];
+        pendingSpeedCurves_[ringIdx] = curve;
+        if (speedCurveEditors_[ringIdx])
+            speedCurveEditors_[ringIdx]->setCurveData(curve);
+    }
+    hasPendingSpeedCurves_ = true;
 }
 
 // ==============================================================================

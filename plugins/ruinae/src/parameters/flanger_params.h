@@ -41,9 +41,8 @@ inline bool loadFlangerParams(RuinaeFlangerParams& params,
 }
 
 template<typename SetParamFunc>
-inline void loadFlangerParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    loadModEffectParamsToController(kFlangerConfig, streamer, std::move(setParam));
+inline void applyFlangerParamsToController(const RuinaeFlangerParams& params, const SetParamFunc& setParam) {
+    applyModEffectParamsToController(kFlangerConfig, params, setParam);
 }
 
 } // namespace Ruinae

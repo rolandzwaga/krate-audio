@@ -206,29 +206,16 @@ inline bool loadRunglerParams(RunglerParams& params,
 }
 
 template<typename SetParamFunc>
-inline void loadRunglerParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f;
-    Steinberg::int32 iv = 0;
-
-    // Osc1 freq: read Hz, convert back to normalized
-    if (readLoaded(streamer, fv, RunglerLoad::kOsc1FreqHz))
-        setParam(kRunglerOsc1FreqId, runglerFreqToNormalized(fv));
-    // Osc2 freq: read Hz, convert back to normalized
-    if (readLoaded(streamer, fv, RunglerLoad::kOsc2FreqHz))
-        setParam(kRunglerOsc2FreqId, runglerFreqToNormalized(fv));
-    // Depth: already in [0,1] range
-    if (readLoaded(streamer, fv, RunglerLoad::kDepth))
-        setParam(kRunglerDepthId, static_cast<double>(fv));
-    // Filter: already in [0,1] range
-    if (readLoaded(streamer, fv, RunglerLoad::kFilter))
-        setParam(kRunglerFilterId, static_cast<double>(fv));
-    // Bits: read int32, convert back to normalized
-    if (readLoaded(streamer, iv, RunglerLoad::kBits))
-        setParam(kRunglerBitsId, runglerBitsToNormalized(static_cast<int>(iv)));
-    // Loop mode: read int32, 0 or 1
-    if (streamer.readInt32(iv))
-        setParam(kRunglerLoopModeId, iv != 0 ? 1.0 : 0.0);
+inline void applyRunglerParamsToController(const RunglerParams& params, const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    // Osc freqs: Hz back to normalized
+    setParam(kRunglerOsc1FreqId, runglerFreqToNormalized(params.osc1FreqHz.load(relaxed)));
+    setParam(kRunglerOsc2FreqId, runglerFreqToNormalized(params.osc2FreqHz.load(relaxed)));
+    // Depth and filter: already in [0,1] range
+    setParam(kRunglerDepthId, static_cast<double>(params.depth.load(relaxed)));
+    setParam(kRunglerFilterId, static_cast<double>(params.filter.load(relaxed)));
+    setParam(kRunglerBitsId, runglerBitsToNormalized(params.bits.load(relaxed)));
+    setParam(kRunglerLoopModeId, params.loopMode.load(relaxed) ? 1.0 : 0.0);
 }
 
 } // namespace Ruinae

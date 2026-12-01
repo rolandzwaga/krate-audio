@@ -300,27 +300,23 @@ inline bool loadLFOExtendedParams(LFOParams& params, Steinberg::IBStreamer& stre
     return true;
 }
 
+/// One LFO pack (its base and extended fields) as normalized parameters from `base`
 template<typename SetParamFunc>
-inline void loadLFOParamsToController(
-    Steinberg::Vst::ParamID base, Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f; Steinberg::int32 iv = 0;
-    if (readLoaded(streamer, fv, LFOLoad::kRateHz)) setParam(base + kLFORateOffset, lfoRateToNormalized(fv));
-    if (readLoaded(streamer, iv, LFOLoad::kShape)) setParam(base + kLFOShapeOffset, static_cast<double>(iv) / (kWaveformCount - 1));
-    if (readLoaded(streamer, fv, LFOLoad::kDepth)) setParam(base + kLFODepthOffset, static_cast<double>(fv));
-    if (streamer.readInt32(iv)) setParam(base + kLFOSyncOffset, iv != 0 ? 1.0 : 0.0);
-}
-
-template<typename SetParamFunc>
-inline void loadLFOExtendedParamsToController(
-    Steinberg::Vst::ParamID base, Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-    float fv = 0.0f; Steinberg::int32 iv = 0;
-    if (readLoaded(streamer, fv, LFOLoad::kPhaseOffset)) setParam(base + kLFOPhaseOffsetOffset, static_cast<double>(fv) / 360.0);
-    if (streamer.readInt32(iv)) setParam(base + kLFORetriggerOffset, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, iv, LFOLoad::kNoteValue)) setParam(base + kLFONoteValueOffset, static_cast<double>(iv) / (Parameters::kNoteValueDropdownCount - 1));
-    if (streamer.readInt32(iv)) setParam(base + kLFOUnipolarOffset, iv != 0 ? 1.0 : 0.0);
-    if (readLoaded(streamer, fv, LFOLoad::kFadeInMs)) setParam(base + kLFOFadeInOffset, lfoFadeInToNormalized(fv));
-    if (readLoaded(streamer, fv, LFOLoad::kSymmetry)) setParam(base + kLFOSymmetryOffset, static_cast<double>(fv));
-    if (readLoaded(streamer, iv, LFOLoad::kQuantizeSteps)) setParam(base + kLFOQuantizeOffset, lfoQuantizeToNormalized(iv));
+inline void applyLFOParamsToController(Steinberg::Vst::ParamID base, const LFOParams& params,
+                                       const SetParamFunc& setParam) {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    setParam(base + kLFORateOffset, lfoRateToNormalized(params.rateHz.load(relaxed)));
+    setParam(base + kLFOShapeOffset, static_cast<double>(params.shape.load(relaxed)) / (kWaveformCount - 1));
+    setParam(base + kLFODepthOffset, static_cast<double>(params.depth.load(relaxed)));
+    setParam(base + kLFOSyncOffset, params.sync.load(relaxed) ? 1.0 : 0.0);
+    setParam(base + kLFOPhaseOffsetOffset, static_cast<double>(params.phaseOffset.load(relaxed)) / 360.0);
+    setParam(base + kLFORetriggerOffset, params.retrigger.load(relaxed) ? 1.0 : 0.0);
+    setParam(base + kLFONoteValueOffset,
+             static_cast<double>(params.noteValue.load(relaxed)) / (Parameters::kNoteValueDropdownCount - 1));
+    setParam(base + kLFOUnipolarOffset, params.unipolar.load(relaxed) ? 1.0 : 0.0);
+    setParam(base + kLFOFadeInOffset, lfoFadeInToNormalized(params.fadeInMs.load(relaxed)));
+    setParam(base + kLFOSymmetryOffset, static_cast<double>(params.symmetry.load(relaxed)));
+    setParam(base + kLFOQuantizeOffset, lfoQuantizeToNormalized(params.quantizeSteps.load(relaxed)));
 }
 
 } // namespace Ruinae

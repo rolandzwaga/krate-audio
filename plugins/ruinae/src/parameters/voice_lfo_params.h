@@ -109,10 +109,7 @@ inline void loadVoiceLfoParams(VoiceLfoParams& params, Steinberg::IBStreamer& st
 }
 
 template<typename SetParamFunc>
-inline void loadVoiceLfoParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam, Steinberg::int32 version) {
-    VoiceLfoParams params;
-    loadVoiceLfoParams(params, streamer, version);
+inline void applyVoiceLfoParamsToController(const VoiceLfoParams& params, const SetParamFunc& setParam) {
     setParam(kVoiceLfoRateId, lfoRateToNormalized(params.rateHz.load(std::memory_order_relaxed)));
     setParam(kVoiceLfoShapeId,
              static_cast<double>(params.shape.load(std::memory_order_relaxed)) / (kWaveformCount - 1));
