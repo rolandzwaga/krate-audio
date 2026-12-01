@@ -557,7 +557,10 @@ node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]'
 # When several agents/lanes run gates at the same time, give each a slice of the machine: --share <N>.
 
 # run-gate.js and run-cpu-tests.js run ONLY the cases the change reaches (--scope affected, the default;
-# `node tools/affected-tests.js [--base <ref>]` shows the reach). Committed work: --base main / --base <plugin>/vX.Y.Z.
+# `node tools/affected-tests.js [--base <ref>]` shows the reach). run-cpu-tests uses the narrower TIMING reach: state,
+# preset, controller and editor work never seeds it (a processor file only when a changed line can touch the audio
+# path); it prints `timing: yes/no (reason)` per changed file, dry run `node tools/affected-tests.js --timing --base <ref>`.
+# Committed work: --base main / --base <plugin>/vX.Y.Z.
 # Nothing changed = a usage error, never a vacuous green. A whole-suite run (--scope all, run-close-lanes.js, an
 # unselected ctest) needs "# gate-all-ok: <reason>" on the line: tools/hooks/guard-test-scope.js blocks it otherwise,
 # tools/lint-test-scope.js gates workflow text in CI. Under CI the default stays --scope all.
@@ -581,7 +584,7 @@ ctest --test-dir build/windows-x64-release -C Release -j 30 -R "<case name regex
 # because they assert wall-clock against audio time: any competing load -- another
 # suite, a build, clang-tidy, parallel agents -- inflates the number and produces a
 # false red on untouched code. Run them ONCE, alone, nothing else executing:
-node tools/run-cpu-tests.js              # the timing cases the change reaches, every suite, strictly one at a time
+node tools/run-cpu-tests.js --no-long    # the timing cases the change's timing reach selects, every suite, strictly one at a time ([long] renders left out)
 node tools/run-cpu-tests.js dsp_systems_tests   # or just the suites you name
 # Isolation has a SECOND clause: not concurrently, and not back-to-back either.
 # Sustained benchmarking heats the CPU and boost clocks drop -- measured here, the
@@ -636,9 +639,10 @@ node tools/run-gate.js --bin build-asan/bin/Debug --filter '~[performance]~[perf
 Run before every commit (canonical todo list step 6) and after significant refactoring:
 
 ```powershell
-./tools/run-clang-tidy.ps1 -Target <all|dsp|shared|iterum|disrumpo|ruinae|innexus|gradus|membrum|seraphis|vorago|profundum|membrum-fit> -BuildDir build/windows-ninja
+./tools/run-clang-tidy.ps1 -Target <all|dsp|shared|iterum|disrumpo|ruinae|innexus|gradus|membrum|seraphis|vorago|profundum|generators|membrum-fit> -BuildDir build/windows-ninja
 # Linux/macOS: ./tools/run-clang-tidy.sh --target <same roster>
 # membrum-fit (tools/membrum-fit, src + tests) is a separate target, not part of `all`.
+# generators (the factory-preset generators, the .cpp files directly in tools/) is part of `all` in both scripts.
 ```
 
 **It analyzes only what changed** (since HEAD; `-Base main` for the whole branch): the changed `.cpp` files plus one
