@@ -1,0 +1,556 @@
+export const meta = {
+  name: 'block-rate-fix',
+  description: 'Execute one phase of the block size and sample rate audit fix plan with independent tasks running at the same time in git worktree lanes: a preflight loads the task records from the briefs (specs/block-rate-audit/tasks/), each lane has its own build tree (system installs OFF), tasks that touch different functions run together (red test, fix, capped build, sharded gate, pluginval, tidy, reference-sound compare), a Sonnet reviewer checks each diff against the brief and the shared-code design and commits it in the lane, an integrator merges each wave into the main checkout, runs the merged build, gate, pluginval and the CPU lane for CPU-flagged tasks, and leaves the result STAGED. Two reds escalate once to Fable. Nothing is committed on the working branch.',
+  whenToUse: 'When executing the block-rate audit fix plan one phase at a time, after .claude/workflows/block-rate-audit.js has written specs/block-rate-audit/{report.md,shared-design.md,fix-plan.md} and one brief per task under specs/block-rate-audit/tasks/. args: { phase: N, tasks?: ["T1.3", ...] (run only these), start_at?: "T1.7", skip?: ["T1.9"], lanes?: 1-4 (default 3), notes?: {"T1.7": "context for a relaunch"} }. It runs only on a FINISHED audit (tools/audit-fix-tasks.js --complete). The main checkout must have no uncommitted tracked changes when the run starts (commit the previous phase\'s staged work first). User rulings go in the Ruling column of the plan\'s "Tasks that stop for the user\'s ruling" table: a task that needs a ruling before it starts and has none is held with everything that depends on it, while the rest of the phase runs. Accepted work ends STAGED in the main checkout; the main loop commits. A task that waits for the user to accept its result stays on a branch block-rate-fix/<task> in its lane.',
+  phases: [
+    { title: 'Preflight', detail: 'task records from the briefs, recorded rulings, a clean main checkout, tasks already committed', model: 'sonnet' },
+    { title: 'Lanes', detail: 'one git worktree with its own build tree per lane, system installs OFF', model: 'sonnet' },
+    { title: 'Implement', detail: 'up to <lanes> independent tasks at once, each in its lane, on the model its brief names' },
+    { title: 'Review', detail: 'diff vs brief and shared-design.md, red-first evidence, no relaxed bar or baseline growth, flag obligations; commits the task in its lane', model: 'sonnet' },
+    { title: 'Integrate', detail: 'per wave: cherry-pick into the main checkout, regenerate artifacts, merged build + gate + pluginval + CPU lane; left staged', model: 'opus' },
+    { title: 'Escalate', detail: 'a task red twice gets one Fable attempt', model: 'fable' },
+  ],
+}
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+const MAIN = 'f:/projects/iterum'
+const AUDIT = 'specs/block-rate-audit'
+const PLAN = `${AUDIT}/fix-plan.md`
+const TASKS_DIR = `${AUDIT}/tasks`
+const REPORT = `${AUDIT}/report.md`
+const DESIGN = `${AUDIT}/shared-design.md`
+const LANE_ROOT = 'f:/wt/block-rate-fix'
+const LOG_ROOT = 'f:/tmp/block-rate-fix'
+const CMAKE = '"C:/Program Files/CMake/bin/cmake.exe"'
+const BUILD_DIR = 'build/windows-x64-release'
+const GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]'"
+const A = (args && typeof args === 'object') ? args : {}
+const LANES = Math.min(4, Math.max(1, Number(A.lanes) || 3))
+const TIDY_JOBS = LANES >= 4 ? 3 : 4
+const lanePath = n => `${LANE_ROOT}/lane${n}`
+const TARGETS = `iterum: plugin_tests + approval_tests (for any DSP / output change), bundle Iterum; disrumpo: disrumpo_tests, Disrumpo; ruinae: ruinae_tests, Ruinae; innexus: innexus_tests, Innexus; gradus: gradus_tests, Gradus; membrum: membrum_tests, Membrum; seraphis: seraphis_tests, Seraphis; vorago: vorago_tests, Vorago; profundum: profundum_tests, Profundum; dsp/include/krate/dsp/<layer>: dsp_<layer>_tests (dsp_ieee_tests too when an IEEE TU includes the header); plugins/shared: shared_tests; tests/test_helpers: every test target whose TUs include the helper`
+// A Krate plugin module loaded in a running host: building its bundle target would overwrite the installed copy under
+// the host (a locked install deletes Resources/: white 200 px editor, 2026-11-29). Lanes build with installs OFF; only the
+// main checkout's build installs.
+const HOST_CHECK = `Before building any bundle target IN THE MAIN CHECKOUT, run  tasklist /m <Name>.vst3  for each bundle you are about to build (one command each, e.g.  tasklist /m Iterum.vst3 ). If any process is listed, a host has that plugin loaded: do NOT build that bundle and do NOT run its pluginval; report it as "host has <Name> loaded: bundle build and pluginval deferred to the user" (the tests still build and run).`
+
+// ---------------------------------------------------------------------------
+// Schemas
+// ---------------------------------------------------------------------------
+const TASK_RECORD = {
+  type: 'object',
+  required: ['task_id', 'phase', 'title', 'finding_ids', 'prerequisites', 'flags', 'model', 'exclusive', 'ruling', 'ruling_question', 'estimate_min', 'touches', 'creates'],
+  properties: {
+    task_id: { type: 'string' },
+    phase: { type: 'integer' },
+    title: { type: 'string' },
+    finding_ids: { type: 'array', items: { type: 'string' } },
+    prerequisites: { type: 'array', items: { type: 'string' } },
+    flags: { type: 'array', items: { type: 'string' } },
+    model: { type: 'string', enum: ['opus', 'sonnet'] },
+    exclusive: { type: 'boolean' },
+    ruling: { type: 'string', enum: ['none', 'before', 'after_verification', 'after_result'] },
+    ruling_question: { type: 'string' },
+    estimate_min: { type: 'number' },
+    touches: { type: 'array', items: { type: 'object', required: ['file', 'symbols'], properties: { file: { type: 'string' }, symbols: { type: 'array', items: { type: 'string' } } } } },
+    creates: { type: 'array', items: { type: 'string' } },
+  },
+}
+
+const PREFLIGHT_SCHEMA = {
+  type: 'object',
+  required: ['tool_ok', 'tool_output', 'tasks', 'clean', 'dirty', 'head', 'committed', 'rulings'],
+  properties: {
+    tool_ok: { type: 'boolean', description: 'node tools/audit-fix-tasks.js exited 0' },
+    tool_output: { type: 'string', description: 'when it did not exit 0: its stderr lines verbatim; otherwise ""' },
+    tasks: { type: 'array', items: TASK_RECORD, description: 'the task records the tool printed, copied field for field' },
+    clean: { type: 'boolean', description: 'the main checkout has no staged or unstaged change to a tracked file' },
+    dirty: { type: 'array', items: { type: 'string' } },
+    head: { type: 'string', description: 'git rev-parse HEAD of the main checkout (full sha)' },
+    committed: { type: 'array', items: { type: 'string' }, description: 'task ids (selected tasks and their prerequisites) that a block-rate commit on this branch already names' },
+    rulings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['task', 'recorded', 'ruling'],
+        properties: { task: { type: 'string' }, recorded: { type: 'boolean' }, ruling: { type: 'string' } },
+      },
+    },
+  },
+}
+
+const LANE_SCHEMA = {
+  type: 'object',
+  required: ['lane', 'ready', 'problem', 'summary'],
+  properties: {
+    lane: { type: 'integer' },
+    ready: { type: 'boolean', description: 'the worktree exists, is clean, is configured with both system-install options OFF, and has a compile database' },
+    problem: { type: 'string' },
+    summary: { type: 'string' },
+  },
+}
+
+const IMPL_SCHEMA = {
+  type: 'object',
+  properties: {
+    status: { type: 'string', enum: ['done', 'refuted', 'blocked', 'failed'] },
+    blocker_kind: { type: 'string', enum: ['none', 'needs_user', 'prerequisite', 'threshold_unmet', 'scope', 'environment', 'other'] },
+    red_evidence: { type: 'string', description: 'step 1: the failing assertion line(s) of the new test, or the block-rate test red after deleting the baseline rows, on UNCHANGED production code, verbatim with the command; for refuted: the passing line' },
+    gate_line: { type: 'string', description: 'the verbatim last line of the run-gate.js command (GATE GREEN ... / GATE RED ...)' },
+    pluginval: { type: 'string', description: 'per plugin whose sources changed: exit code and verdict, or "not required" with the reason' },
+    tidy: { type: 'string', description: 'clang-tidy targets run and their totals, or "not required"' },
+    findings_outcome: { type: 'string', description: 'one line per finding id of the task (and per finding the brief says this task resolves in its plugin): fixed (file:line, test, rows now passing with numbers) or refuted (test, passing output)' },
+    baseline_rows_removed: { type: 'string', description: 'the baseline rows this task deleted, per plugin, or "none"; a task never adds a row' },
+    reference_sound: { type: 'string', description: 'REFERENCE-SOUND: the compare-block-rate-fingerprints.js output (rows beyond the tolerances, each marked "purpose" when it is the finding\'s stated purpose, or "other"); "not REFERENCE-SOUND" otherwise' },
+    flag_obligations: { type: 'string', description: 'per flag on the task, what its obligations required and the verbatim result lines; "none" when the task has no flag' },
+    ruling_needed: { type: 'string', description: 'empty when none. Otherwise the question the user must rule on before this task is merged, with the evidence and your recommended answer' },
+    files: { type: 'array', items: { type: 'string' }, description: 'every repo file this attempt changed or created (repo-relative); never a temporary file' },
+    touched_outside_record: { type: 'string', description: 'every function you edited that the task record does not name, with the reason; "none" otherwise' },
+    private_code_removed: { type: 'string', description: 'for a task that adopts a shared component: the plugin-local code it replaced and deleted (file:symbol), and the grep that shows no copy is left; "n/a" otherwise' },
+    tests_added: { type: 'array', items: { type: 'string' } },
+    deviations: { type: 'string', description: 'everything done differently from the brief or the design, and why; "none" if none' },
+    blocker: { type: 'string' },
+    notes: { type: 'string', description: 'facts the main loop needs for the commit message (consumers per CROSS-PLUGIN, CPU cases left to the integrator, load-only reds)' },
+    callers_checked: { type: 'string', description: 'per function whose behaviour or signature changed: "Symbol (file): N callers -> list; how each is covered". Or "Serena unavailable: Grep used". "none" only when no function changed.' },
+  },
+  required: ['status', 'blocker_kind', 'red_evidence', 'gate_line', 'findings_outcome', 'baseline_rows_removed', 'reference_sound', 'flag_obligations', 'ruling_needed', 'files', 'touched_outside_record', 'private_code_removed', 'deviations', 'notes', 'callers_checked'],
+}
+
+const REVIEW_SCHEMA = {
+  type: 'object',
+  properties: {
+    ok: { type: 'boolean' },
+    problems: { type: 'array', items: { type: 'string' } },
+    commit: { type: 'string', description: 'the full sha of the commit you made in the lane (only when ok), else ""' },
+    files: { type: 'array', items: { type: 'string' } },
+    summary: { type: 'string' },
+  },
+  required: ['ok', 'problems', 'commit', 'files', 'summary'],
+}
+
+const INTEGRATE_SCHEMA = {
+  type: 'object',
+  properties: {
+    integrated: { type: 'array', items: { type: 'string' } },
+    rejected: { type: 'array', items: { type: 'object', required: ['task', 'reason'], properties: { task: { type: 'string' }, reason: { type: 'string' } } } },
+    snapshot: { type: 'string', description: 'the full sha that holds the main checkout\'s state after this wave (git stash create, or HEAD when nothing is staged)' },
+    main_ok: { type: 'boolean', description: 'the main checkout builds and its merged gate is GREEN with everything that is staged now' },
+    gate_line: { type: 'string' },
+    pluginval: { type: 'string', description: 'per plugin: exit code and verdict, "deferred: host has it loaded", or "not required"' },
+    cpu_lane: { type: 'string', description: 'the run-cpu-tests.js result lines for CPU-flagged tasks, or "not required"' },
+    conflicts: { type: 'array', items: { type: 'string' } },
+    summary: { type: 'string' },
+  },
+  required: ['integrated', 'rejected', 'snapshot', 'main_ok', 'gate_line', 'pluginval', 'cpu_lane', 'conflicts', 'summary'],
+}
+
+// ---------------------------------------------------------------------------
+// Prompts
+// ---------------------------------------------------------------------------
+const CONTEXT = `Repository: ${MAIN} (Krate Audio monorepo, VST3 SDK + VSTGUI, C++20). Nine plugins under plugins/ (iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum) on the shared KrateDSP library (dsp/include/krate/dsp/) and plugins/shared/.
+An audit of how the plugins behave across host block sizes and sample rates (${REPORT}) produced a shared-code design (${DESIGN}), a fix plan (${PLAN}) and ONE BRIEF PER TASK under ${TASKS_DIR}/. THE BARS (user rulings 2026-12-02, final): B1 the render at any block size 1..8192 (and varying sizes) nulls against the 512-sample render to -80 dB, events at their sample offsets; B2 44.1, 48, 88.2, 96, 176.4, 192 kHz all work and do the same thing in physical units; B3 44.1 kHz is the voicing reference, other rates are brought to it and the 44.1 kHz sound stays; B4 no crash, NaN, allocation or silence at any rate x block, zero-length blocks and live re-configuration work. SHARED CODE FIRST (the user's requirement): a pattern that occurs in more than one plugin is fixed once in dsp/ or plugins/shared and adopted by every affected plugin; no plugin keeps or grows a private copy of what a shared component does.
+This run executes tasks of that plan IN PARALLEL: up to ${LANES} at a time, each in its own git worktree ("lane") with its own build tree, on a base that holds every task accepted so far. A reviewer commits each finished task in its lane; an integrator then merges the lane commits into the main checkout, where they are left staged.`
+
+function laneFacts(n) {
+  const L = lanePath(n)
+  return `YOUR LANE: ${L} (lane ${n} of ${LANES}). It is a full checkout of the repository with its own build tree ${L}/${BUILD_DIR} and its own compile database ${L}/build/windows-ninja. EVERYTHING you do happens there:
+- Files: Read / Edit / Write / Grep / Glob with paths under ${L.replace(/\//g, '\\')}\\ (Windows backslashes for those tools). NEVER edit, stage or build anything under ${MAIN}: other agents and the integrator own it.
+- Shell commands: start every command with  cd "${L}" &&  (git may use  git -C "${L}"  instead). Run the repo's tools as the lane's own copies (node tools/...).
+- Other lanes run other tasks right now, possibly in the same files. Stay inside the functions your task record names.`
+}
+
+const READ_FIRST = n => `READ FIRST (in your lane):
+1. Your brief ${lanePath(n)}/${TASKS_DIR}/<task id>.md, whole. It is self-contained: the task record (json block at the top), the findings with their evidence, the design component it builds or adopts, the code anchors, the failing test, the fix, the acceptance check and the scope. Do not read other tasks' briefs.
+2. In ${lanePath(n)}/${PLAN}: the sections "## How to execute a task", "## Flags" and "## Parallel execution" (find each with Grep for its heading and read that section only).
+3. In ${lanePath(n)}/${DESIGN}: the section(s) your brief names. The design wins over a brief that contradicts it only where the brief says so; otherwise report the contradiction in deviations.
+Anchors carry line numbers from the audited commit; earlier tasks moved lines. Find the quoted snippet with Grep; never edit by line number alone.`
+
+const overrides = n => {
+  const L = lanePath(n)
+  return `LANE OVERRIDES OF THE PLAN (these win over the plan text and the brief):
+- Step 6 "Commit" is REPLACED: do NOT commit, do NOT stage, stash, amend or push. Leave your changes uncommitted in the lane; a reviewer commits them there.
+- Targets: ${TARGETS}. Find what your change reaches with  cd "${L}" && node tools/affected-tests.js  (the test TUs in reach name their targets by directory) and build those targets plus the bundle of every plugin whose src/ or resources/ you changed.
+- Build, capped and without MSBuild node reuse:  cd "${L}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <targets> -- -m:2 /nr:false  > ${LOG_ROOT}/<task>/build.log 2>&1 . The first build in a lane is cold and slow; that is expected. The lane is configured with -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF: it never writes a system folder, and must not be reconfigured otherwise. Zero warnings.
+- Gate, with this run's share of the machine:  cd "${L}" && node tools/run-gate.js --share ${LANES} --filter ${GATE_FILTER} --out ${LOG_ROOT}/<task>/gate <exes>  (it runs the cases your uncommitted changes reach). Always pass --out. A [long] case your task adds or whose baseline rows it removes runs once more by its name.
+- pluginval, per plugin whose sources changed:  ${MAIN}/tools/pluginval.exe --strictness-level 5 --validate "${L}/${BUILD_DIR}/VST3/Release/<Name>.vst3"  (the lane's bundle; the exit code is the verdict).
+- clang-tidy:  cd "${L}" && pwsh -NoProfile -File ./tools/run-clang-tidy.ps1 -Target <plugin|dsp|shared> -BuildDir build/windows-ninja -Jobs ${TIDY_JOBS}  once per area your diff touches (it analyzes only your changes; never a whole-target sweep). Phantom warnings from a stale compile database: reconfigure the lane's ninja preset once (installs OFF), then re-run.
+- Timing cases ([performance], [perf], [benchmark]) and tools/run-cpu-tests.js need an idle machine: never run them in a lane. A CPU-flagged task says so in notes; the integrator runs the CPU lane after the merge.
+- REFERENCE-SOUND: before your first production edit, build and run the plugin's reference-fingerprint case (the hidden case the guard task added; its name is in the brief or grep the plugin's block_rate_test.cpp for "fingerprint") and keep its CSV under ${LOG_ROOT}/<task>/before.csv; after the fix, again to after.csv; then  node tools/compare-block-rate-fingerprints.js ${LOG_ROOT}/<task>/before.csv ${LOG_ROOT}/<task>/after.csv  and put its output in reference_sound, each row marked "purpose" (the finding's stated purpose: a per-block step that is now smooth) or "other". An "other" row goes into ruling_needed after the task is finished. If the guard task has not landed yet (no such case), say so: that is a prerequisite blocker.
+- BASELINE: delete the plugin's baseline rows (plugins/<key>/tests/block_rate_baseline.txt) that your fix makes pass, and only those; never add a row, never loosen a bar, a block size, a rate or a scenario. A row your fix should fix and does not: the task is not done.
+- Generated artifacts: before you return, run  cd "${L}" && node tools/gen-repo-map.js --check ,  node tools/gen-symbols.js --check  and  node tools/gen-specs-index.js --check ; regenerate each stale one and list it in files.
+- After any run of dsp_systems_tests:  git -C "${L}" status --porcelain specs/  and restore every changed file under specs/profundum-*/evidence/ with git checkout (those cases rewrite their evidence CSVs).
+- SCOPE (this is what makes parallel work safe): edit only the functions and files your task record's touches / creates name ("+" = only ADD lines there). A small, clearly necessary edit elsewhere: make it and report it in touched_outside_record. More than that: status "blocked", blocker_kind "scope", naming the functions, without leaving half a fix behind. Never reformat, reorder or tidy code you are not fixing.
+- SHARED CODE: a fix in dsp/include, plugins/shared or tests/test_helpers only when the record names that file; then list every consumer (grep -rl over plugins/, dsp/ and tests/) in notes and build and gate every executable they belong to. An adoption task DELETES the plugin-local code the shared component replaces (private_code_removed, with the grep). Never add plugin-local logic that duplicates a shared component; if the shared component cannot serve this plugin as the design says, status "blocked", blocker_kind "scope", with the reason.
+- A red gate case your change cannot reach: run that one case by name once. Green alone + a wall-clock assertion = load from the other lanes: record it in notes. Red alone = yours to fix, or status "failed" with the evidence. Never call a failure "pre-existing" and move on.`
+}
+
+const EXEC_RULES = `EXECUTION RULES:
+- ONE heavy job at a time IN YOUR LANE: your build, gate, pluginval, clang-tidy and WSL tools never overlap each other. The caps above keep the machine usable; never widen them.
+- Every long command runs in the FOREGROUND (Bash timeout 600000) with stdout+stderr redirected to a log under ${LOG_ROOT}/<task id>/, then tail that log. Never re-run a slow command to re-read its output. A cold build may exceed one 600 s call: then run the same command again (it continues incrementally), never in the background.
+- NEVER use run_in_background, the Monitor tool, sleep, or polling. NEVER run find /c, find /, du or any disk-wide walk. Never run tools/clean-test-output.js. Never run wsl --shutdown or anything that stops or restarts WSL.
+- CALLER CHECK (before editing): load Serena once with ToolSearch "select:mcp__serena__find_symbol,mcp__serena__find_referencing_symbols,mcp__serena__get_symbols_overview". Serena indexes the MAIN checkout (equal to your lane's base for existing code): look callers up there, then edit in your lane. For EVERY function whose behaviour or signature you change, run find_referencing_symbols (header and .cpp both) and account for every caller; confirm an empty answer with Grep. Report in callers_checked. Only if Serena is absent or errors, Grep and say so.
+- New files with the Write tool (no heredocs). Read a file before editing it. Before creating any class or struct, grep dsp/ and plugins/ for the name (ODR). Node.js for any helper script, never Python. One git operation per command, never chained. Factory presets change only through their generator; never hand-edit a .vstpreset, never copy into an install folder. Never touch a version.json.
+- The bars and the brief's thresholds are final. Never relax a threshold, weaken an assertion, tag a test hidden, shrink a workload or grow a baseline to get green. If a bar cannot be met, stop with status "blocked", blocker_kind "threshold_unmet", and the measured numbers. Nothing is removed (control, interaction, parameter, preset, feature) unless the brief says so and the user ruled on it. Real-time rules hold on every audio-thread path.
+- VERIFY-FIRST (PLAUSIBLE findings): if the new test PASSES on unchanged code, keep the test, change no production code for that finding, record it as refuted.
+- Finish every step of the plan loop (1 red test, 2 fix, 3 capped build with zero warnings, 4 sharded gate GREEN, 5 pluginval + clang-tidy, generated artifacts in sync, every flag obligation) before returning "done". Return via StructuredOutput the moment you have the results.`
+
+function rulingNote(t, recorded) {
+  if (recorded) return `\n\nRULING RECORDED BY THE USER for ${t.task_id} (final: build this option, never ask again): ${recorded}`
+  if (t.ruling === 'after_verification') {
+    return `\n\nRULING AFTER VERIFICATION (question: ${t.ruling_question}): run your VERIFY-FIRST test(s) first. If the finding is refuted, finish as refuted. If it is confirmed, no ruling is recorded for ${t.task_id}: stop with status "blocked", blocker_kind "needs_user": keep the verification test in the lane, change no production code, and put the measured result, the question and your recommended answer in blocker.`
+  }
+  if (t.ruling === 'after_result') {
+    return `\n\nRULING AFTER THE RESULT (question: ${t.ruling_question}): finish the task completely, then ALWAYS fill ruling_needed with the evidence (the reference-sound table) and the question; the task then waits on its lane branch for the user instead of being merged.`
+  }
+  return ''
+}
+
+function implPrompt(t, n, base, attempt, feedback, ctx) {
+  const L = lanePath(n)
+  const prepare = attempt === 1 && !ctx.redo
+    ? `PREPARE THE LANE (first, one command at a time): (1)  git -C "${L}" status --porcelain  — if it lists anything, discard those leftovers of an earlier task with  git -C "${L}" reset --hard  then  git -C "${L}" clean -fd  (build/ is ignored and survives). (2)  git -C "${L}" checkout --detach ${base}  — your base: the main checkout with every task accepted so far. (3)  git -C "${L}" submodule update --init --recursive . (4)  mkdir -p ${LOG_ROOT}/${t.task_id} .`
+    : ctx.redo
+      ? `THIS TASK IS BEING REDONE ON A NEW BASE. Its earlier commit ${ctx.redo.commit} passed review but was backed out when the wave was merged: ${ctx.redo.reason}\nPREPARE THE LANE (one command at a time): (1)  git -C "${L}" reset --hard  then  git -C "${L}" clean -fd . (2)  git -C "${L}" checkout --detach ${base} . (3)  git -C "${L}" cherry-pick -n ${ctx.redo.commit}  (resolve conflicts keeping the other tasks' code), then  git -C "${L}" reset  so nothing is staged. (4) Re-run the whole loop on this base.`
+      : `THIS IS ATTEMPT ${attempt}. A previous attempt did not pass. Its report and the reviewer's problems:\n${feedback}\nThe lane still holds that attempt's uncommitted changes. Inspect them with  git -C "${L}" status --porcelain  and  git -C "${L}" diff ; continue from them or restore single files with  git -C "${L}" checkout -- <file> . Fix every listed problem.`
+  const note = A.notes && A.notes[t.task_id] ? `\n\nNOTE FROM THE MAIN LOOP (relaunch): ${A.notes[t.task_id]}` : ''
+  const done = `\n\nYour base already contains these tasks: ${ctx.done.length ? ctx.done.join(', ') : '(none)'}. Your prerequisites: ${t.prerequisites.length ? t.prerequisites.join(', ') : '(none)'}.`
+  return `${CONTEXT}\n\nYOUR TASK: ${t.task_id} — ${t.title} (fix-plan phase ${t.phase}).\nTASK RECORD: ${JSON.stringify(t)}${done}${note}${rulingNote(t, ctx.ruling)}\n\n${laneFacts(n)}\n\n${prepare}\n\n${READ_FIRST(n).replace('<task id>', t.task_id)}\n\n${overrides(n).replace(/<task>/g, t.task_id)}\n\n${EXEC_RULES}`
+}
+
+function reviewPrompt(t, n, base, impl) {
+  const L = lanePath(n)
+  return `${CONTEXT}\n\nYou are the REVIEWER for task ${t.task_id} — ${t.title}, implemented in lane ${n}: ${L}. The lane's base is ${base}; everything uncommitted there is this task's work.\nTASK RECORD: ${JSON.stringify(t)}\nThe implementer reported:\n${JSON.stringify(impl, null, 2)}\n
+Read the brief ${L}/${TASKS_DIR}/${t.task_id}.md, the "## Flags" section of ${L}/${PLAN}, and the section(s) of ${L}/${DESIGN} the brief names. Then inspect the work:  git -C "${L}" status --porcelain  and  git -C "${L}" diff  plus every untracked file in the implementer's file list. Use paths under ${L}; never read or touch ${MAIN}.
+Check, and list every violation as a concrete problem with file:line:
+1. Scope: every changed function is named by the record's touches ("+" = added lines only) or justified in touched_outside_record as small and necessary. A reformatted, reordered or "improved" region outside the fix, a whitespace-only hunk, a temporary file, a changed specs/profundum-*/evidence/ file, a hand-edited .vstpreset, a touched version.json are problems.
+2. Shared code first: the fix lives where the design puts it. Plugin-local logic that duplicates a shared component (an own smoother, event splitter, parameter-queue reader, tempo conversion, sub-block loop next to the shared one) is a problem. An adoption task that leaves the replaced private code in place is a problem (grep for it). A shared-file change the record does not name is a problem; one it names must list every consumer in notes and the gate must have run their executables.
+3. Red first: the test(s) the brief names exist with the named TEST_CASE and tags, and red_evidence is a credible failing assertion on unchanged code. For a refuted finding: a passing line and NO production change for it.
+4. Nothing relaxed: no bar, tolerance, block-size list, rate list or scenario loosened or dropped; no baseline row ADDED (git diff of plugins/*/tests/block_rate_baseline.txt shows only deletions, and each deleted row is one the task fixes); no weakened or deleted assertion, no hidden tag, no shrunk workload; nothing removed the brief does not name.
+5. Plan conformance: the fix matches the brief, the design and any recorded ruling; deviations are justified.
+6. Flag obligations: flag_obligations covers every flag with result lines; REFERENCE-SOUND has a real compare output in reference_sound and every "other" row is in ruling_needed; CROSS-PLUGIN consumers gated; STATE-COMPAT, THREADING, MACOS, UI, PRESET-IMPACT obligations as the plan defines them.
+7. Real-time safety on audio-thread paths (no allocation, lock, exception or I/O added; capacities reserved in prepare), layer rules for dsp/ headers, macOS fast-math rules, std::llround for musical time.
+8. Evidence: gate_line ends GATE GREEN; pluginval exit 0 for every plugin whose sources changed; clang-tidy 0 warnings when required; findings_outcome has a line per finding.
+9. Callers (quick check, no Serena): for every function whose behaviour or signature changed, a files-only grep (grep -rlw <name>) compared with callers_checked. An unaccounted caller whose contract breaks is a problem.
+Do NOT edit any file and do NOT re-run builds or gates. You may run git and grep/read commands.
+If and only if there are no problems, COMMIT THE TASK IN THE LANE, one command at a time: (1)  git -C "${L}" add -- <file> <file> ...  (exactly this task's files; never git add -A or git add .). (2) Write the commit message with the Write tool to ${LOG_ROOT}/${t.task_id}/commit-msg.txt : first line "fix(<plugin or shared area>): block-rate audit ${t.task_id}, <the title, shortened to fit 72 characters>", a blank line, one line per finding with what was fixed or refuted, the baseline rows removed, then a blank line and "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>". (3)  git -C "${L}" commit -F ${LOG_ROOT}/${t.task_id}/commit-msg.txt . If a hook BLOCKS the commit, do not work around it: report ok=false with the hook's output. (4)  git -C "${L}" branch -f block-rate-fix/${t.task_id} HEAD . (5)  git -C "${L}" rev-parse HEAD  -> commit. Never amend, never push.
+Report ok=true with the commit sha and its file list, or ok=false, commit "", and the problems.`
+}
+
+function feedbackOf(impl, review) {
+  const parts = []
+  if (impl) parts.push(`IMPLEMENTER REPORT:\n${JSON.stringify(impl, null, 2)}`)
+  else parts.push('IMPLEMENTER: returned nothing (agent died or was skipped).')
+  if (review) parts.push(`REVIEWER PROBLEMS:\n- ${(review.problems || []).join('\n- ') || '(none)'}`)
+  return parts.join('\n\n')
+}
+
+// ---------------------------------------------------------------------------
+// Preflight
+// ---------------------------------------------------------------------------
+const phaseNum = Number(A.phase)
+const wantTasks = Array.isArray(A.tasks) && A.tasks.length ? A.tasks.map(String) : null
+if (!wantTasks && !(phaseNum >= 1)) throw new Error('args.phase must be a phase number (or pass args.tasks). Example: {"phase": 1}')
+const selector = wantTasks ? `--tasks ${wantTasks.join(',')}` : `--phase ${phaseNum}`
+
+phase('Preflight')
+const pf = await agent(`Read-only check in ${MAIN} (the main checkout of the Krate Audio monorepo). Run each command separately and report exactly what it shows; edit nothing.
+1. TASK RECORDS:  cd "${MAIN}" && node tools/audit-fix-tasks.js ${TASKS_DIR} --complete ${selector}  . It validates every brief and checks that the audit ran to its end, and prints one line of JSON, {"tasks":[...]}. Do not drop --complete and do not repair anything. Exit code 0: copy every task record into tasks, field for field, changing nothing. Any other exit code: tool_ok=false, tasks=[], its stderr lines verbatim in tool_output; then skip steps 3 and 4.
+2. CLEAN CHECKOUT:  git -C "${MAIN}" status --porcelain --untracked-files=no  . No output = clean. Otherwise list the lines in dirty. Also  git -C "${MAIN}" rev-parse HEAD  -> head.
+3. ALREADY COMMITTED: for every task id in the records AND every id on their prerequisites lines:  git -C "${MAIN}" log --oneline -i --all-match --grep "block-rate" --grep "<id as a regular expression with the dot escaped, followed by a word boundary, e.g. T1\\.3\\b>" origin/main..HEAD  (read the subject lines: T1.3 is not T1.31). List the ids that have such a commit in committed.
+4. RULINGS: in ${MAIN}/${PLAN} find the table under the line "Tasks that stop for the user's ruling" (grep for that phrase and read the table). Columns: Task | When | Question | Default this plan assumes | Ruling; a row can name several tasks. For every task record whose "ruling" is not "none", report whether a user ruling is RECORDED: the Ruling cell is non-empty and is not "ask", "-", "None" or similar. The "Default" column is NOT a ruling. Also accept a line starting "**Ruling" in the task's own brief (first 40 lines). Give the ruling text verbatim.`, {
+  label: 'preflight',
+  phase: 'Preflight',
+  schema: PREFLIGHT_SCHEMA,
+  model: 'sonnet',
+  agentType: 'general-purpose',
+})
+const stopEarly = (reason, extra = {}) => ({ phase: A.phase ?? null, stopped_at: 'preflight', reason, nothing_changed: true, ...extra })
+if (!pf) return stopEarly('the preflight agent returned nothing')
+if (!pf.tool_ok) return stopEarly(`the block-rate audit is not finished or its task briefs do not validate (node tools/audit-fix-tasks.js ${TASKS_DIR} --complete lists why)`, { tool_output: pf.tool_output })
+if (!pf.clean) return stopEarly('the main checkout has uncommitted changes to tracked files: commit them first', { dirty: pf.dirty })
+if (!/^[0-9a-f]{40}$/.test(String(pf.head).trim())) return stopEarly(`the preflight did not return a commit sha for HEAD: ${pf.head}`)
+
+const ID_RE = /^T(\d+)\.(\d+)$/
+const badRecords = pf.tasks.filter(t => !ID_RE.test(t.task_id) || !Array.isArray(t.touches) || !Array.isArray(t.creates) || !Array.isArray(t.prerequisites)).map(t => String(t.task_id))
+if (badRecords.length) return stopEarly(`malformed task records came back from the preflight: ${badRecords.join(', ')}`)
+if (wantTasks) {
+  const missing = wantTasks.filter(id => !pf.tasks.some(t => t.task_id === id))
+  if (missing.length) return stopEarly(`unknown task ids: ${missing.join(', ')}`)
+} else if (pf.tasks.some(t => t.phase !== phaseNum)) {
+  return stopEarly(`the preflight returned tasks outside phase ${phaseNum}`)
+}
+const idOrder = (a, b) => { const x = ID_RE.exec(a.task_id), y = ID_RE.exec(b.task_id); return x[1] - y[1] || x[2] - y[2] }
+let list = [...pf.tasks].sort(idOrder)
+const committed = new Set((pf.committed || []).map(String))
+const alreadyDone = list.filter(t => committed.has(t.task_id)).map(t => t.task_id)
+if (alreadyDone.length) log(`Already committed, skipped: ${alreadyDone.join(', ')}`)
+list = list.filter(t => !committed.has(t.task_id))
+if (A.start_at) {
+  const i = list.findIndex(t => t.task_id === String(A.start_at))
+  if (i < 0) return stopEarly(`start_at ${A.start_at} is not in the selected list`)
+  if (i > 0) log(`start_at ${A.start_at}: skipping ${list.slice(0, i).map(t => t.task_id).join(', ')}`)
+  list = list.slice(i)
+}
+const skip = Array.isArray(A.skip) ? A.skip.map(String) : []
+if (skip.length) {
+  log(`Skipping by request: ${skip.join(', ')}`)
+  list = list.filter(t => !skip.includes(t.task_id))
+}
+if (!list.length) return stopEarly('nothing to do: every selected task is already committed or skipped', { already_committed: alreadyDone })
+const rulingOf = new Map((pf.rulings || []).filter(r => r.recorded && String(r.ruling).trim()).map(r => [r.task, String(r.ruling).trim()]))
+
+// ---------------------------------------------------------------------------
+// Scheduling: two tasks collide when they create the same file or edit the same (file, symbol); "*" is the whole
+// file, "+" never collides. Colliding tasks run in task-id order.
+// ---------------------------------------------------------------------------
+const collide = (a, b) => {
+  if (a.creates.some(f => b.creates.includes(f))) return true
+  return a.touches.some(x => b.touches.some(y => y.file === x.file && (x.symbols.includes('*') || y.symbols.includes('*') || x.symbols.some(s => s !== '+' && y.symbols.includes(s)))))
+}
+const state = new Map(list.map(t => [t.task_id, 'pending']))
+const held = new Map()
+const results = new Map()
+const redo = new Map()
+const redone = new Set()
+const done = () => [...committed, ...list.filter(t => state.get(t.task_id) === 'accepted').map(t => t.task_id)]
+const isDone = id => committed.has(id) || state.get(id) === 'accepted'
+const inList = id => state.has(id)
+
+for (const t of list) {
+  if (t.ruling === 'before' && !rulingOf.has(t.task_id)) {
+    state.set(t.task_id, 'blocked')
+    results.set(t.task_id, { id: t.task_id, outcome: 'blocked', blocker_kind: 'needs_user', blocker: `no ruling recorded: ${t.ruling_question}`, attempts: [] })
+    log(`${t.task_id}: needs a ruling before it starts and none is recorded: ${t.ruling_question}`)
+  }
+}
+
+function settleHeld() {
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const t of list) {
+      if (state.get(t.task_id) !== 'pending') continue
+      const stuck = s => s && s !== 'pending' && s !== 'accepted'
+      const by = t.prerequisites.find(p => (inList(p) ? stuck(state.get(p)) : !committed.has(p)))
+        || (list.slice(0, list.indexOf(t)).find(u => stuck(state.get(u.task_id)) && collide(t, u)) || {}).task_id
+      if (by) {
+        state.set(t.task_id, 'held')
+        held.set(t.task_id, by)
+        changed = true
+      }
+    }
+  }
+}
+
+function nextWave() {
+  settleHeld()
+  const wave = []
+  for (const t of list) {
+    if (wave.length >= LANES) break
+    if (state.get(t.task_id) !== 'pending') continue
+    if (!t.prerequisites.every(isDone)) continue
+    if (list.slice(0, list.indexOf(t)).some(u => state.get(u.task_id) === 'pending' && collide(t, u))) continue
+    if (t.exclusive) {
+      if (wave.length === 0) return [t]
+      continue
+    }
+    if (wave.every(w => !collide(t, w))) wave.push(t)
+  }
+  return wave
+}
+
+// ---------------------------------------------------------------------------
+// Lanes: long-lived worktrees, each with its own build tree.
+// ---------------------------------------------------------------------------
+phase('Lanes')
+log(`block-rate-fix: ${list.length} task(s), ${LANES} lane(s): ${list.map(t => `${t.task_id}(${t.model}${t.exclusive ? ', alone' : ''})`).join(' ')}`)
+let base = String(pf.head).trim()
+const laneSetup = await parallel(
+  Array.from({ length: Math.min(LANES, list.length) }, (_, i) => i + 1).map(n => () =>
+    agent(`You prepare lane ${n}: a git worktree of ${MAIN} at ${lanePath(n)} in which coding agents fix one task at a time, with its own build tree. Other agents prepare the other lanes at the same time. Capture every long command to a log under ${LOG_ROOT}/lanes/lane${n}/ (create it) and read the log; FOREGROUND only (Bash timeout 600000); never run_in_background, sleep or polling. One git operation per command. Never touch a file under ${MAIN} except through git worktree.
+1. WORKTREE. If  git -C "${MAIN}" worktree list  does not list ${lanePath(n)}:  git -C "${MAIN}" worktree add --detach "${lanePath(n)}" ${base}  (create ${LANE_ROOT} first). If it is listed:  git -C "${lanePath(n)}" status --porcelain ; leftovers are discarded with  git -C "${lanePath(n)}" reset --hard  then  git -C "${lanePath(n)}" clean -fd  (build/ survives; this is the only place a reset is allowed), then  git -C "${lanePath(n)}" checkout --detach ${base} .
+2. SUBMODULES:  git -C "${lanePath(n)}" submodule update --init --recursive .
+3. CONFIGURE, only when ${lanePath(n)}/${BUILD_DIR}/CMakeCache.txt is missing or does not hold both VSTWORK_COPY_TO_VST3_FOLDER:BOOL=OFF and VSTWORK_INSTALL_PRESETS:BOOL=OFF:  cd "${lanePath(n)}" && ${CMAKE} --preset windows-x64-release -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF  (if the configure fails on git, add -DGIT_EXECUTABLE="C:/Program Files/Git/cmd/git.exe"). Both must be OFF: a lane build must never write the system VST3 or preset folders.
+4. COMPILE DATABASE for clang-tidy, only when ${lanePath(n)}/build/windows-ninja/compile_commands.json is missing: configure the ninja preset in the lane as .claude/skills/clang-tidy-setup/SKILL.md describes (${CMAKE} --list-presets shows the name), with the same two options OFF.
+Do NOT build targets here: each task builds what it needs (the first build in a lane is cold).
+Report ready=true only when all four are in place; otherwise the failing command and its last output lines in problem.`, {
+      label: `lane${n}:setup`,
+      phase: 'Lanes',
+      schema: LANE_SCHEMA,
+      model: 'sonnet',
+      agentType: 'build-test-runner',
+    }),
+  ),
+)
+const lanes = laneSetup.map((r, i) => ({ n: i + 1, ready: !!(r && r.ready) })).filter(l => l.ready).map(l => l.n)
+const laneProblems = laneSetup.map((r, i) => (r && r.ready ? null : `lane ${i + 1}: ${r ? r.problem : 'the setup agent returned nothing'}`)).filter(Boolean)
+if (laneProblems.length) log(`Lane setup problems: ${laneProblems.join(' | ')}`)
+if (!lanes.length) return stopEarly('no lane could be prepared', { lane_problems: laneProblems, nothing_changed: false })
+
+// ---------------------------------------------------------------------------
+// One task in one lane: attempts 1 and 2 on the record's model, attempt 3 on Fable.
+// ---------------------------------------------------------------------------
+async function runTask(t, n, taskBase) {
+  const plan = [
+    { model: t.model, phaseName: 'Implement' },
+    { model: t.model, phaseName: 'Implement' },
+    { model: 'fable', phaseName: 'Escalate' },
+  ]
+  const attempts = []
+  const ctx = { done: done(), ruling: rulingOf.get(t.task_id) || '', redo: redo.get(t.task_id) || null }
+  let feedback = null
+  for (let i = 0; i < plan.length; i++) {
+    const a = i + 1
+    const impl = await agent(implPrompt(t, n, taskBase, a, feedback, i === 0 ? ctx : { ...ctx, redo: null }), {
+      label: `impl:${t.task_id}:lane${n}:a${a}:${plan[i].model}`,
+      phase: plan[i].phaseName,
+      schema: IMPL_SCHEMA,
+      model: plan[i].model,
+      agentType: 'general-purpose',
+    })
+    let review = null
+    if (impl && (impl.status === 'done' || impl.status === 'refuted')) {
+      review = await agent(reviewPrompt(t, n, taskBase, impl), {
+        label: `review:${t.task_id}:lane${n}:a${a}`,
+        phase: 'Review',
+        schema: REVIEW_SCHEMA,
+        model: 'sonnet',
+        agentType: 'general-purpose',
+      })
+    }
+    attempts.push({ attempt: a, model: plan[i].model, impl, review })
+    if (review && review.ok && /^[0-9a-f]{40}$/.test(String(review.commit).trim())) {
+      const ruling = String(impl.ruling_needed || '').trim()
+      log(`${t.task_id}: ${impl.status} on attempt ${a} (${plan[i].model}) in lane ${n}; commit ${String(review.commit).slice(0, 9)}${ruling ? '; WAITS FOR A RULING, not merged' : ''}`)
+      return { id: t.task_id, outcome: ruling ? 'parked' : impl.status, lane: n, commit: String(review.commit).trim(), model: plan[i].model, attempts }
+    }
+    if (impl && impl.status === 'blocked' && ['needs_user', 'prerequisite', 'scope', 'environment'].includes(impl.blocker_kind)) {
+      log(`${t.task_id}: blocked (${impl.blocker_kind}) on attempt ${a}: ${impl.blocker}`)
+      return { id: t.task_id, outcome: 'blocked', blocker_kind: impl.blocker_kind, blocker: impl.blocker, lane: n, model: plan[i].model, attempts }
+    }
+    feedback = feedbackOf(impl, review)
+    log(`${t.task_id}: attempt ${a} (${plan[i].model}) not accepted: ${impl ? impl.status : 'no result'}${review ? `, reviewer: ${(review.problems || []).length} problem(s)` : ''}`)
+  }
+  return { id: t.task_id, outcome: 'failed', lane: n, model: 'fable', attempts }
+}
+
+// ---------------------------------------------------------------------------
+// Main loop: wave by wave, then one integrator per wave.
+// ---------------------------------------------------------------------------
+const last = r => r.attempts[r.attempts.length - 1] || {}
+const waves = []
+let stopped = null
+for (let w = 1; ; w++) {
+  const wave = nextWave().slice(0, lanes.length)
+  if (!wave.length) break
+  phase('Implement')
+  log(`Wave ${w}: ${wave.map((t, i) => `${t.task_id} -> lane ${lanes[i]}`).join(', ')} (base ${base.slice(0, 9)})`)
+  const ran = await parallel(wave.map((t, i) => () => runTask(t, lanes[i], base)))
+  const ready = []
+  ran.forEach((r, i) => {
+    const t = wave[i]
+    const res = r || { id: t.task_id, outcome: 'failed', lane: lanes[i], attempts: [] }
+    results.set(t.task_id, res)
+    if (res.outcome === 'done' || res.outcome === 'refuted') ready.push({ t, res })
+    else state.set(t.task_id, res.outcome === 'parked' ? 'parked' : res.outcome === 'blocked' ? 'blocked' : 'failed')
+  })
+  waves.push({ wave: w, base, tasks: wave.map(t => t.task_id) })
+  if (!ready.length) continue
+
+  const cpuTasks = ready.filter(({ t }) => t.flags.includes('CPU')).map(({ t }) => t.task_id)
+  phase('Integrate')
+  const integ = await agent(`${CONTEXT}\n\nYou are the INTEGRATOR for wave ${w}. Lanes are idle while you work, so the machine is yours; you work in the MAIN checkout ${MAIN} and nowhere else. It holds, STAGED, every task accepted in earlier waves; you add this wave's tasks and leave everything staged. Never commit, push or amend; never touch a lane's files. One git operation per command; long commands in the FOREGROUND (Bash timeout 600000; a long build may need the same command again) with output under ${LOG_ROOT}/wave${w}/ (create it), then read the log.
+
+THIS WAVE'S TASKS, in merge order (each reviewed and committed in its lane on base ${base}):
+${ready.map(({ t, res }) => `- ${t.task_id} — ${t.title}\n  commit ${res.commit} (lane ${res.lane}); touches: ${JSON.stringify(t.touches)}; creates: ${JSON.stringify(t.creates)}; edited outside the record: ${last(res).impl ? last(res).impl.touched_outside_record : 'unknown'}; flags: ${t.flags.join(', ') || 'none'}; brief: ${TASKS_DIR}/${t.task_id}.md`).join('\n')}
+
+PROCEDURE:
+1. Before each task, note a restore point:  git -C "${MAIN}" stash create  prints a sha of the current state (no output = nothing staged yet: the restore point is HEAD, ${String(pf.head).trim()}).
+2. Apply the task without committing:  git -C "${MAIN}" cherry-pick -n <its commit> .
+3. CONFLICTS. specs/_architecture_/symbols.json, repo-map.json and specs/INDEX.md: take either side and git add (regenerated in step 5). Baseline files (plugins/*/tests/block_rate_baseline.txt): keep every deletion of both tasks. Lines ADDED by two tasks at one place: keep both. A real overlap inside a function: read both briefs' "2. Fix" and "Scope" sections and both diffs and merge so BOTH fixes hold; if you cannot be certain, back this task out (step 7) and reject it with the exact file:line. Stage every resolved file.
+4. After the last task: nothing unmerged ( git status --porcelain  has no "UU" / "AA") and everything staged.
+5. Regenerate and stage:  cd "${MAIN}" && node tools/gen-repo-map.js ,  node tools/gen-symbols.js ,  node tools/gen-specs-index.js , then git add the files that changed.
+6. MERGED BUILD AND GATE. Targets: ${TARGETS}. The reach of everything staged:  cd "${MAIN}" && node tools/affected-tests.js  (test TUs in reach -> their targets). ${HOST_CHECK} Build those test targets plus the bundles of the plugins whose sources changed:  cd "${MAIN}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <targets> -- -m:4 /nr:false  — zero errors and zero warnings (a failed post-build copy into a system folder is not an error). Then  cd "${MAIN}" && node tools/run-gate.js --filter ${GATE_FILTER} --out ${LOG_ROOT}/wave${w}/gate <those test executables>  and quote its last line in gate_line. pluginval per changed plugin (unless deferred by the host check):  ${MAIN}/tools/pluginval.exe --strictness-level 5 --validate "${MAIN}/${BUILD_DIR}/VST3/Release/<Name>.vst3"  (exit code is the verdict).
+6b. CPU LANE: ${cpuTasks.length ? `the tasks ${cpuTasks.join(', ')} change per-sample or per-block work. After the gate (nothing else running):  cd "${MAIN}" && node tools/run-cpu-tests.js --no-long  > ${LOG_ROOT}/wave${w}/cpu.log 2>&1  (it runs the timing cases the staged change reaches, one suite at a time). A red budget: re-run that suite alone once after a 60 s idle (sleep is allowed here only); red twice = the task that changed that plugin's process path is the culprit (step 7). Never relax a budget. Quote the result lines in cpu_lane.` : 'not required (no CPU-flagged task in this wave): write "not required".'}
+7. A RED MERGED RESULT (build error, red case, pluginval, a twice-red budget): find which task of THIS wave causes it (run the red case by name; read the assertion against each diff). A wall-clock assertion green when run alone is load: say so. A small, certain interaction repair (both fixes right, a shared expected value or a merge slip): repair it in the main checkout, stage it, describe it in conflicts. Otherwise BACK THE CULPRIT OUT:  git -C "${MAIN}" read-tree -u --reset <restore point before it> , re-apply the LATER tasks of this wave (step 2), repeat steps 5-6b, and report the task in rejected with the failing case and file:line. Never weaken a test, relax a bar, add a baseline row or delete a fix to get green; never leave the main checkout red: if it stays red with every task of this wave backed out, report main_ok=false and stop.
+8. Finally:  git -C "${MAIN}" status --porcelain  shows only staged changes (and untracked files that were there before). Then  git -C "${MAIN}" stash create  -> snapshot (if it prints nothing, git rev-parse HEAD), and keep it reachable:  git -C "${MAIN}" update-ref refs/block-rate-fix/base <snapshot> .
+Report integrated, rejected, snapshot, main_ok, the gate line, pluginval, cpu_lane and every conflict.`, {
+    label: `integrate:wave${w}`,
+    phase: 'Integrate',
+    schema: INTEGRATE_SCHEMA,
+    model: 'opus',
+    agentType: 'general-purpose',
+  })
+  const okSha = integ && /^[0-9a-f]{40}$/.test(String(integ.snapshot).trim())
+  if (!integ || !integ.main_ok || !okSha) {
+    stopped = { wave: w, reason: !integ ? 'the integrator returned nothing: inspect the main checkout before relaunching' : !integ.main_ok ? `the main checkout is not green after merging: ${integ.summary}` : `the integrator returned no usable snapshot sha: ${integ.snapshot}`, integrator: integ || null, tasks_of_wave: ready.map(x => x.t.task_id) }
+    for (const { t } of ready) state.set(t.task_id, 'failed')
+    log(`STOPPED in wave ${w}: ${stopped.reason}`)
+    break
+  }
+  base = String(integ.snapshot).trim()
+  waves[waves.length - 1].integration = { integrated: integ.integrated, rejected: integ.rejected, gate_line: integ.gate_line, pluginval: integ.pluginval, cpu_lane: integ.cpu_lane, conflicts: integ.conflicts, snapshot: base }
+  for (const { t, res } of ready) {
+    const rej = (integ.rejected || []).find(x => x.task === t.task_id)
+    if (!rej && (integ.integrated || []).includes(t.task_id)) {
+      state.set(t.task_id, 'accepted')
+      redo.delete(t.task_id)
+    } else if (!redone.has(t.task_id)) {
+      redone.add(t.task_id)
+      redo.set(t.task_id, { commit: res.commit, reason: rej ? rej.reason : 'the integrator did not report this task as integrated' })
+      log(`${t.task_id}: backed out at merge, queued again on the new base: ${rej ? rej.reason : 'not reported as integrated'}`)
+    } else {
+      state.set(t.task_id, 'failed')
+      results.set(t.task_id, { ...res, outcome: 'failed', merge_rejection: rej ? rej.reason : 'not integrated' })
+      log(`${t.task_id}: backed out at merge a second time: failed`)
+    }
+  }
+}
+settleHeld()
+
+// ---------------------------------------------------------------------------
+// Report
+// ---------------------------------------------------------------------------
+const idsIn = s => list.filter(t => state.get(t.task_id) === s).map(t => t.task_id)
+const detail = id => {
+  const r = results.get(id) || { attempts: [] }
+  const f = last(r)
+  return {
+    id,
+    state: state.get(id),
+    outcome: r.outcome || null,
+    lane: r.lane || null,
+    commit: r.commit || null,
+    accepted_on: r.commit ? `attempt ${f.attempt} (${f.model})` : null,
+    escalated_to_fable: r.attempts.some(a => a.model === 'fable'),
+    redone_after_merge: redone.has(id),
+    blocker_kind: r.blocker_kind || null,
+    blocker: r.blocker || r.merge_rejection || null,
+    ruling_needed: f.impl ? (f.impl.ruling_needed || '') : '',
+    held_by: held.get(id) || null,
+    final: f.impl || null,
+    review: f.review || null,
+    earlier_attempts: r.attempts.slice(0, -1).map(a => ({ attempt: a.attempt, model: a.model, status: a.impl ? a.impl.status : null, problems: a.review ? a.review.problems : null })),
+  }
+}
+return {
+  phase: A.phase ?? null,
+  lanes: lanes.length,
+  lane_problems: laneProblems,
+  stopped: stopped,
+  staged_in_main: idsIn('accepted'),
+  waiting_for_ruling: idsIn('parked').map(id => ({ id, branch: `block-rate-fix/${id}`, lane: (results.get(id) || {}).lane, question: detail(id).ruling_needed })),
+  blocked: idsIn('blocked').map(id => ({ id, kind: detail(id).blocker_kind, blocker: detail(id).blocker })),
+  failed: idsIn('failed'),
+  held: idsIn('held').map(id => ({ id, waits_for: held.get(id) })),
+  not_started: idsIn('pending'),
+  already_committed: alreadyDone,
+  waves: waves,
+  reference_sound_tables: list
+    .filter(t => ['accepted', 'parked'].includes(state.get(t.task_id)))
+    .map(t => ({ id: t.task_id, table: (last(results.get(t.task_id) || { attempts: [] }).impl || {}).reference_sound || '' }))
+    .filter(x => x.table && !/^not REFERENCE-SOUND/i.test(x.table)),
+  details: list.map(t => detail(t.task_id)),
+}
