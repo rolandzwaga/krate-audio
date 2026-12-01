@@ -262,8 +262,8 @@ TEST_CASE("Profundum_LoadPresetStateMessage", "[profundum][browser]") {
         big.resize(4097u, std::byte{0});
         REQUIRE(fx->proc->notify(lpsLoadMessage(big)) == Steinberg::kResultOk);
         const StateBytes browserLoaded = writeV2Stream(*fx->proc);
-        const bool changed = browserLoaded != loaded;
-        CHECK(changed);
+        const bool browserChanged = browserLoaded != loaded;
+        CHECK(browserChanged);
 
         auto host = std::make_unique<ProcessorFixture>();
         REQUIRE(host->prepare(kLpsFs, kLpsBlock) == Steinberg::kResultOk);
