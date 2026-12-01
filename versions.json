@@ -140,29 +140,29 @@
       }
     },
     "Iterum": {
-      "version": "1.2.0",
+      "version": "1.2.1",
       "download_url": "https://krateaudio.com/iterum/",
       "release_notes": "",
-      "tag": "iterum/v1.2.0",
-      "pub_date": "2026-11-30T15:32:39Z",
+      "tag": "iterum/v1.2.1",
+      "pub_date": "2026-12-01T20:33:35Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/iterum/v1.2.0",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/iterum/v1.2.1",
       "description": "Multi-Mode Delay",
-      "notes_markdown": "### Added\n\n- **Editor zoom** — A **Zoom** menu in the header, between the ITERUM logo and the mode buttons, sets the editor to 100, 125, 150, 175 or 200 %. Iterum remembers the size on this computer, so every new Iterum opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling. The ten mode buttons are a little narrower to make room.",
+      "notes_markdown": "### Fixed\n\n- **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.\n- **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.\n- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows \"Load failed: ...\" in the browser.\n\n### Changed\n\n- **An older preset or project without newer settings now loads those settings at their defaults** — Before, the missing settings kept whatever the instance had, so the same preset could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree.\n- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.0/Iterum-1.2.0-macOS.pkg",
-          "size": 7953711,
-          "sha256": "899d4d9f7681911836eb0fa3a323a14eb94c0ad253bb300e7d8809c036ff9485",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrny6YX6s6mlxtMzonNViN0rzFXAHB284lNofdSEKYYHdP4E19/c4JiwWfSr3jcoO/iEr1gRps3svD1UxJAhtYzAA=\ntrusted comment: krate:1:Iterum:1.2.0:darwin-universal:Iterum-1.2.0-macOS.pkg\nJk7EFWaGzVNu4pPaCq2s2VHAx5Lz4n9zkMJO3MfKW8TS5z99OdDhlfUw8aXjfmE3E1HnqvHnKyBAI2ITPy+aCQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.1/Iterum-1.2.1-macOS.pkg",
+          "size": 7989112,
+          "sha256": "5cba3090a98a4db05c95920e6eabe10be7c11fa5fb66df8333127831d6e82f29",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8z5pJde1AleYAH9x4MRI+XIzhk9a0BlRIS0Zqz0WZcxvNqjv3ZM6k+bcRyh8Xu6NaeZm4twic+zRvSeMaCuawI=\ntrusted comment: krate:1:Iterum:1.2.1:darwin-universal:Iterum-1.2.1-macOS.pkg\nQ57SsfSZfx+BEotW0Mqi3cx3VaYchRrfIFCdWgwrEQNX2Y6nAg8c1CDb5auJsMiOa0wHzUdBc9kgkKt2q1VQDg==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.0/Iterum-1.2.0-Linux-x64.tar.gz",
-          "size": 1740185,
-          "sha256": "c81107e72bcb893f6a7d6aa6c75846ac526a51ead7435740d90adb9b341a21c2",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn3TTakB5krUrAkAQLiZ0qVQ0dhoQlmCuYM6mN7OM2SGYqvPfs0agwblyA/O7gQzWioRdOOwGPY8XuwWGs4EC3AQ=\ntrusted comment: krate:1:Iterum:1.2.0:linux-x86_64:Iterum-1.2.0-Linux-x64.tar.gz\nlNh8x5c6CyFwu0JL2ZDhh4qiV8yWfrON2JKCeiY1qenYtVBQIwfDsyqM3OuEjP3D4Nljz/iPer/aDZG6TfayCg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.1/Iterum-1.2.1-Linux-x64.tar.gz",
+          "size": 1747556,
+          "sha256": "894eac760d00ead4949b8b639a68c6b9233442c03796f47eca0010cc15129f5f",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn1bxli58jGnHDypcdhI0fsd9H2qTvFF2MItss2vv8hUV85brUDSLu7eKtueJY4ALZLIXYEpfAZnhqJwPXejRXAA=\ntrusted comment: krate:1:Iterum:1.2.1:linux-x86_64:Iterum-1.2.1-Linux-x64.tar.gz\nZO0wo94i+MPZgIdDegFOSiTccFu9/2q7je1WmU83SHVA+QCx/XZVt8q/dZDX0ms2yCA7RFoXLrWjrjnGoyv0AA==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -171,10 +171,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.0/Iterum-1.2.0-Windows-x64.exe",
-          "size": 3820842,
-          "sha256": "6d7ff3d81ed0f9ce6ab6413bf76cfdc4e470da48d8dd5a59d1e6c1c9a57d64e7",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnwN2ZpBoU8g1ox1+wL3I82l1GNMmoSklXw8SyJtBxvOx8U84a/leZlgo6TPm+eqBluIuZsaeG8qJQF+r7JZj9Ao=\ntrusted comment: krate:1:Iterum:1.2.0:windows-x86_64:Iterum-1.2.0-Windows-x64.exe\n+UyPfLd/8ZmDIfhDnsvHbO4giIfK2+cvKTCB1ArmBuwb9bPEAbfjyw50iEFNd+e5Ws0rJNPX8GLXS96UZJnOBw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.1/Iterum-1.2.1-Windows-x64.exe",
+          "size": 3825335,
+          "sha256": "26894b67bd47377c129dc60bd58790f66dc6204a5d036b53537c380ae0052707",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/LuHtwH/5WwnN3mAWdSUP3Cp1kLGeZXUm59ETCQnPRfPNLZAFh05iLNpL6DN0B7mq+N69+qBy3XALJZPIdwNwE=\ntrusted comment: krate:1:Iterum:1.2.1:windows-x86_64:Iterum-1.2.1-Windows-x64.exe\nuJQYklrDXpBbO7Su6kAzu5i2YFRYYeWNIZhCvhRxkiXykKUBlNd2lraRPXig0wA64CZEgvcnY3nBB5ZZsCoeDw==\n",
           "format": "inno-exe"
         }
       },
