@@ -66,6 +66,7 @@ add_executable(seraphis_tests
     integration/preset_load_test.cpp
     # state-path-audit: one state writer, one apply path (the shared probe), T7.1
     integration/preset_state_paths_test.cpp
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
 
     # SECOND compilation of every plugin .cpp (needed by the plugin-shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp

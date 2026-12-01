@@ -40,6 +40,7 @@ add_executable(plugin_tests
     # A browser load runs the processor's setState ([iterum][presets][state]; fix plan T1.41, R-209)
     unit/preset/preset_browser_load_test.cpp
     unit/preset/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
     unit/preset/factory_preset_round_trip_test.cpp
     # The component-state bytes are pinned (state-path audit T4, route C)

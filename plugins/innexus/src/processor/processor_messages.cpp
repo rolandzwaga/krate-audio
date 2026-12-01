@@ -191,8 +191,64 @@ void Processor::sendDisplayData(Steinberg::Vst::ProcessData& data)
 // ==============================================================================
 // notify() -- IMessage handler (FR-029: JSON import via IMessage)
 // ==============================================================================
+// ==============================================================================
+// Controller messages process() requested (message thread)
+// ==============================================================================
+// process() must not allocate an IMessage; it sets a pending flag and leaves the
+// values in the adsr* atomics. exchange(false) takes the flag before the values
+// are read, so a request that lands during this send is sent on the next flush.
+void Processor::onTimer(Steinberg::Timer* /*timer*/)
+{
+    flushControllerMessages();
+}
+
+void Processor::flushControllerMessages()
+{
+    constexpr auto kRelaxed = std::memory_order_relaxed;
+    const auto send = [this](const char* id, auto fill) {
+        auto* msg = allocateMessage();
+        if (!msg)
+            return;
+        msg->setMessageID(id);
+        if (auto* attrs = msg->getAttributes())
+            fill(*attrs);
+        sendMessage(msg);
+        msg->release();
+    };
+
+    if (recalledAdsrPending_.exchange(false, std::memory_order_acq_rel))
+    {
+        // Spec 124 FR-015: the recalled slot's 9 ADSR values, as process() stored them.
+        send("RecalledADSR", [this](Steinberg::Vst::IAttributeList& attrs) {
+            attrs.setFloat("attackMs", static_cast<double>(adsrAttackMs_.load(kRelaxed)));
+            attrs.setFloat("decayMs", static_cast<double>(adsrDecayMs_.load(kRelaxed)));
+            attrs.setFloat("sustainLevel", static_cast<double>(adsrSustainLevel_.load(kRelaxed)));
+            attrs.setFloat("releaseMs", static_cast<double>(adsrReleaseMs_.load(kRelaxed)));
+            attrs.setFloat("amount", static_cast<double>(adsrAmount_.load(kRelaxed)));
+            attrs.setFloat("timeScale", static_cast<double>(adsrTimeScale_.load(kRelaxed)));
+            attrs.setFloat("attackCurve", static_cast<double>(adsrAttackCurve_.load(kRelaxed)));
+            attrs.setFloat("decayCurve", static_cast<double>(adsrDecayCurve_.load(kRelaxed)));
+            attrs.setFloat("releaseCurve", static_cast<double>(adsrReleaseCurve_.load(kRelaxed)));
+        });
+    }
+
+    if (detectedAdsrPending_.exchange(false, std::memory_order_acq_rel))
+    {
+        // Spec 124 T018: a sample analysis's detected ADSR (plain values; the controller normalizes).
+        send("DetectedADSR", [this](Steinberg::Vst::IAttributeList& attrs) {
+            attrs.setFloat("attackMs", static_cast<double>(adsrAttackMs_.load(kRelaxed)));
+            attrs.setFloat("decayMs", static_cast<double>(adsrDecayMs_.load(kRelaxed)));
+            attrs.setFloat("sustainLevel", static_cast<double>(adsrSustainLevel_.load(kRelaxed)));
+            attrs.setFloat("releaseMs", static_cast<double>(adsrReleaseMs_.load(kRelaxed)));
+            attrs.setFloat("amount", static_cast<double>(adsrAmount_.load(kRelaxed)));
+        });
+    }
+}
+
 Steinberg::tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* message)
 {
+    flushControllerMessages();  // a flush point when there is no message timer
+
     if (!message)
         return Steinberg::kInvalidArgument;
 

@@ -102,6 +102,7 @@ add_executable(ruinae_tests
     # Preset Browser Tests (083-ruinae-preset-browser)
     unit/controller/preset_browser_test.cpp
     unit/controller/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
+    unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
 
     # Chord/Inversion Lane Disabled State Tests (arp-chord-lane)
     unit/controller/chord_lane_disabled_test.cpp
