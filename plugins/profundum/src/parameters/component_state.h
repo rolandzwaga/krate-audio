@@ -131,13 +131,13 @@ inline void readStateTail(Steinberg::IBStreamer& s, Steinberg::int32 version, Co
         return;  // a version-2 stream has no names and no Morph Modulation block
     }
     // Plan 4.5: a short or invalid name block stops the chain; an empty name is the default.
-    for (std::size_t e = 0; e < out.names.size(); ++e) {
+    for (EndpointName& slot : out.names) {
         EndpointName name{};
         if (!readEndpointName(s, name)) {
             return;
         }
         if (name.length != 0u) {
-            out.names[e] = name;
+            slot = name;
         }
     }
     static_cast<void>(readMorphModState(out.morphMod, s));  // Phase 14 C-10: after the names
