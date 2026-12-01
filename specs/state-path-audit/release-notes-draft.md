@@ -82,6 +82,12 @@ done that day, and what still waits for you (nothing).
   instance's previous values. (214bdf7f)
 - Limit: analyses longer than about 40 minutes of audio can be saved with the project but not as a preset (16 MB
   preset limit). (64d69ad7)
+- Fixed: switching Latency Mode no longer allocates memory on the audio thread (a possible dropout). Both pitch
+  detectors and the long analysis window are now prepared up front. The analysis is unchanged: a render with three
+  Latency Mode switches is byte-identical before and after. Cost: about 469 KB more memory per instance in Low
+  Latency mode (about 46 KB in High Precision). (f157adfd)
+- Fixed: Memory Recall on an occupied slot, and a finished sample analysis, no longer build a message to the editor
+  on the audio thread. The editor's ADSR knobs now follow up to 50 ms later. (f157adfd)
 - **check:** as for Disrumpo, confirm how an earlier Innexus handles a version-3 state. (214bdf7f)
 
 ## Membrum
@@ -127,6 +133,23 @@ done that day, and what still waits for you (nothing).
   or that holds an invalid value (including a rejected morph endpoint or a short name block), now loads its default
   on both sides, instead of keeping the instance's previous value. A state refused as a whole still changes nothing.
   The 73 factory presets are byte-identical. (5f86cb86, your ruling of 2026-12-01)
+
+## Audio-thread allocation guard (all plugins; developer-facing)
+
+Two checks, wired into CI and the commit gate (00b17ab8):
+
+- A runtime probe in every plugin's tests proves that `process()` allocates nothing. It drives the real processor
+  through block sizes, transport changes, notes, MIDI controllers, every parameter at its extremes and every
+  factory preset, at 44.1 and 96 kHz. A lint fails a plugin that does not run it. Eight plugins passed on the first
+  run; Innexus failed and is fixed (above). Limit: the probe counts operator new only. (f157adfd)
+- A static lint follows the code `process()` can reach and flags what the probe cannot see: malloc-family calls,
+  messages built on the audio thread, and `prepare()` calls that allocate. It also flags allocation, locks, throw
+  and I/O. A line known to be fine carries an `rt-alloc-ok: <reason>` marker; five such lines in shared DSP code
+  grow only within capacity reserved in `prepare()`. (63162eee, cb32b9cb)
+- Its baseline lists 11 entries still open, which lane B is settling:
+  - 6 in shared DSP code (Spectral Delay and AmpChannel `prepare()` calls), probably not on the audio path;
+  - 4 in Disrumpo (buffers prepared on a clock-factor change);
+  - 1 in Innexus (a `prepare()` that runs only if the analyzer emits a different FFT size).
 
 ## Decided overnight by the orchestrator, confirmed by you on 2026-12-01
 
