@@ -309,6 +309,7 @@
 // ==============================================================================
 
 #include "processor/processor.h"
+#include "perf_paired_measure.h"
 #include "seraphis_test_fixture.h"
 
 #include "engine/seraphis_engine_config.h"
@@ -371,6 +372,8 @@ using Krate::DSP::SpectralState;
 using Krate::DSP::SpectralStateId;
 
 namespace {
+
+namespace Perf = SeraphisTest::Perf;
 
 // =============================================================================
 // Measurement basis
@@ -550,6 +553,12 @@ static_assert(kMeasuredWorstPushNs * kBaselineHeadroom <= kMaxAdmissibleWorstCas
 
 constexpr int kPushTrials = 16;
 constexpr int kSteadyStateCallsPerTrial = 2000;  ///< the subject is sub-microsecond
+/// SC-008 arm 1's median-of-windows shape (2026-12-01): the same 32 000 calls as
+/// kPushTrials x kSteadyStateCallsPerTrial, cut into more, shorter windows.
+constexpr int kSteadyStateWindows = 160;
+constexpr int kSteadyStateCallsPerWindow = 200;
+static_assert(kSteadyStateWindows * kSteadyStateCallsPerWindow == kPushTrials * kSteadyStateCallsPerTrial,
+              "the median-of-windows arm times exactly the calls the best-of arm did");
 constexpr int kSteadyStateWarmupCalls = 4000;
 constexpr int kWorstCaseCallsPerTrial = 50;  ///< 4096 std::log2 per call
 constexpr int kWorstCaseWarmupCalls = 100;
@@ -654,19 +663,6 @@ template <typename Fn>
     return ((n % 2u) == 1u) ? v[n / 2u] : (0.5 * (v[(n / 2u) - 1u] + v[n / 2u]));
 }
 
-template <typename Fn>
-[[nodiscard]] double medianNsPerCall(int trials, const Fn& fn) {
-    std::vector<double> samples;
-    samples.reserve(static_cast<std::size_t>(trials));
-    for (int trial = 0; trial < trials; ++trial) {
-        const auto start = std::chrono::steady_clock::now();
-        fn();
-        const auto end = std::chrono::steady_clock::now();
-        // Recorded AFTER the timed region closes, so the push_back is never timed.
-        samples.push_back(std::chrono::duration<double, std::nano>(end - start).count());
-    }
-    return medianOf(std::move(samples));
-}
 
 /// ceil(measured x kBaselineHeadroom) - the recording convention, so T028 can
 /// read the number to check in straight off the report rather than recomputing
@@ -2075,27 +2071,54 @@ void applyFxTableTo(SpectralDelay& delay, Steinberg::Vst::ParamID overrideId,
     delay.snapParameters();
 }
 
-[[nodiscard]] double measureFxCandidateNs(FxProbe& probe, Steinberg::Vst::ParamID id,
-                                          double candidate) {
-    (*probe.delay).reset();  // the POINTEE's reset - allocation-free (spectral_delay.h:242)
-    applyFxTableTo(*probe.delay, id, candidate);
+/// THE INTERLEAVED SHAPE (2026-12-01, perf_paired_measure.h's rationale). The
+/// round-robin above still measured each arm in its own slice of wall time inside
+/// a round: one arm = a reset, a 200-chunk warm-up and 32 timed chunks, so an
+/// episode shorter than a round still landed on one arm. Now every candidate has
+/// its OWN SpectralDelay, configured and warmed ONCE, and a round times one short
+/// window of every candidate back to back, the starting candidate rotating per
+/// round. A window is one UNTIMED lead chunk (it re-warms that instance's cache
+/// after the other candidates ran) and kFxWindowChunks timed chunks. The score is
+/// unchanged: the median over rounds of each arm's time over the round's median.
+/// The timed chunk count per candidate is the old 11 rounds x 32 chunks.
+constexpr int kFxWindowChunks = 4;
+constexpr int kFxInterleavedRounds = (kFxProbeRounds * kFxProbeTrials) / kFxWindowChunks;
+static_assert(kFxInterleavedRounds * kFxWindowChunks == kFxProbeRounds * kFxProbeTrials,
+              "the interleaved probe times exactly the chunks per candidate the round-robin did");
 
+/// One send chunk through `probe`, its output drained into `sink`.
+void runFxChunk(FxProbe& probe, double& sink) noexcept {
+    std::copy(probe.noiseL.begin(), probe.noiseL.end(), probe.workL.begin());
+    std::copy(probe.noiseR.begin(), probe.noiseR.end(), probe.workR.begin());
+    probe.delay->process(probe.workL.data(), probe.workR.data(), kFxProbeChunkSamples, probe.ctx);
+    sink += static_cast<double>(probe.workL[0])
+            + static_cast<double>(probe.workR[kFxProbeChunkSamples - 1]);
+}
+
+/// A probe carrying the table's effects values with `id` set to `candidate`,
+/// warmed past the per-bin delay lines' fill (kFxProbeWarmupChunks).
+[[nodiscard]] std::unique_ptr<FxProbe> makeWarmFxCandidate(Steinberg::Vst::ParamID id, double candidate) {
+    auto probe = makeFxProbe();
+    applyFxTableTo(*probe->delay, id, candidate);
     double sink = 0.0;
-    const auto oneChunk = [&]() noexcept {
-        std::copy(probe.noiseL.begin(), probe.noiseL.end(), probe.workL.begin());
-        std::copy(probe.noiseR.begin(), probe.noiseR.end(), probe.workR.begin());
-        probe.delay->process(probe.workL.data(), probe.workR.data(), kFxProbeChunkSamples,
-                             probe.ctx);
-        sink += static_cast<double>(probe.workL[0])
-                + static_cast<double>(probe.workR[kFxProbeChunkSamples - 1]);
-    };
-
     for (int i = 0; i < kFxProbeWarmupChunks; ++i) {
-        oneChunk();
+        runFxChunk(*probe, sink);
     }
-    const double ns = medianNsPerCall(kFxProbeTrials, oneChunk);
     gSink = gSink + sink;  // optimization barrier
-    return ns;
+    return probe;
+}
+
+/// One window: an untimed lead chunk, then kFxWindowChunks timed chunks, per chunk.
+[[nodiscard]] double fxWindowNs(FxProbe& probe) {
+    double sink = 0.0;
+    runFxChunk(probe, sink);
+    const double ns = Perf::timedNs([&]() {
+        for (int i = 0; i < kFxWindowChunks; ++i) {
+            runFxChunk(probe, sink);
+        }
+    });
+    gSink = gSink + sink;  // optimization barrier
+    return ns / static_cast<double>(kFxWindowChunks);
 }
 
 /// One CPU-ambiguous row and the candidate set FR-038a clause 4 requires
@@ -2190,6 +2213,7 @@ TEST_CASE("Seraphis_ParameterPush_CpuBudget", "[.perf]") {
     // settled-check and the synced-rate comparison, and nothing else.
     // -------------------------------------------------------------------------
     double steadyStateNs = 0.0;
+    Perf::MedianCi steadyStateCi;
     {
         auto subject = std::make_unique<SteadyStateSubject>();
         subject->sm.configureAll(static_cast<float>(kSr48));
@@ -2216,14 +2240,23 @@ TEST_CASE("Seraphis_ParameterPush_CpuBudget", "[.perf]") {
             (void)subject->runEntryPass();
         }
 
+        // MEDIAN OF WINDOWS, not best-of (perf_paired_measure.h, 2026-12-01): a
+        // ~100 ns subject read as a minimum moved 25 % run to run with the clock's
+        // boost state. The median of kSteadyStateWindows windows reads the clock the
+        // machine sustains; the call count is the old 16 x 2000.
         std::size_t pushAccumulator = 0;
         const auto onePass = [&]() noexcept { pushAccumulator += subject->runEntryPass(); };
-        steadyStateNs = bestNsPerCall(kPushTrials, kSteadyStateCallsPerTrial, onePass);
+        steadyStateCi = Perf::medianNsPerCall(kSteadyStateWindows, kSteadyStateCallsPerWindow, onePass);
+        steadyStateNs = steadyStateCi.median;
         gSink = gSink + static_cast<double>(pushAccumulator);  // optimization barrier
     }
 
-    WARN(reportArm("SC-008 arm 1 - steady-state process() entry pass", steadyStateNs,
-                   kBaselineSteadyStateNs, kSteadyStateCeilingNs, kSc008BaselinesPinned));
+    WARN(reportArm("SC-008 arm 1 - steady-state process() entry pass (median of windows)",
+                   steadyStateNs, kBaselineSteadyStateNs, kSteadyStateCeilingNs,
+                   kSc008BaselinesPinned)
+         + "\n  95 % interval   : [" + std::to_string(steadyStateCi.lo) + ", "
+         + std::to_string(steadyStateCi.hi) + "] ns over " + std::to_string(steadyStateCi.n)
+         + " windows of " + std::to_string(kSteadyStateCallsPerWindow) + " calls");
     // An arm reporting 0 ns FAILS (plan sec. 7.8).
     REQUIRE(steadyStateNs > 0.0);
     // FR-057's absolute ceiling gates on every run, placeholder or not.
@@ -2755,24 +2788,30 @@ TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
 // 2026-08-02 dataset in the banner); putting ~0.5 s of extra spectral work ahead
 // of it would spend part of that headroom on this file's own instrumentation.
 TEST_CASE("Seraphis_EffectsTable_IsTheWorstCase", "[.perf]") {
-    auto probe = makeFxProbe();
-
     for (const FxCandidateRow& row : kFxAmbiguousRows) {
         const double chosen = valueFor(row.id);
         double chosenScore = -1.0;
         double worstScore = 0.0;
         double worstValue = 0.0;
 
-        // ROUND-ROBIN over the row's candidates, kFxProbeRounds times. Each round
-        // is normalized by its OWN mean, so a machine-state episode that spans a
-        // round scales every arm in it and cancels out of the comparison.
+        // One warmed instance per candidate (makeWarmFxCandidate), then
+        // kFxInterleavedRounds rounds of one window per candidate, back to back,
+        // the starting candidate rotating. Each round is normalized by its OWN
+        // median, so a machine-state episode that spans a round scales every arm
+        // in it and cancels out of the comparison.
+        std::vector<std::unique_ptr<FxProbe>> probes;
+        probes.reserve(row.count);
+        for (std::size_t c = 0; c < row.count; ++c) {
+            probes.push_back(makeWarmFxCandidate(row.id, row.candidates[c]));
+        }
         std::vector<double> roundNs(row.count, 0.0);
         std::vector<std::vector<double>> ratios(row.count);
         std::vector<std::vector<double>> nsPerCandidate(row.count);
 
-        for (int r = 0; r < kFxProbeRounds; ++r) {
-            for (std::size_t c = 0; c < row.count; ++c) {
-                roundNs[c] = measureFxCandidateNs(*probe, row.id, row.candidates[c]);
+        for (int r = 0; r < kFxInterleavedRounds; ++r) {
+            for (std::size_t k = 0; k < row.count; ++k) {
+                const std::size_t c = (static_cast<std::size_t>(r) + k) % row.count;
+                roundNs[c] = fxWindowNs(*probes[c]);
             }
             // Normalized by the round's MEDIAN, not its mean: an episode that
             // disturbs a minority of a round's arms would move a mean and drag
@@ -2787,8 +2826,9 @@ TEST_CASE("Seraphis_EffectsTable_IsTheWorstCase", "[.perf]") {
 
         std::ostringstream os;
         os << "FR-038a clause 4 - most-expensive-end dataset, " << row.name
-           << "  (kNonDefaultTable carries " << chosen << "; " << kFxProbeRounds
-           << " interleaved rounds, per-round mean-normalized):";
+           << "  (kNonDefaultTable carries " << chosen << "; " << kFxInterleavedRounds
+           << " interleaved rounds of " << kFxWindowChunks
+           << "-chunk windows, one warmed instance per candidate, per-round median-normalized):";
 
         for (std::size_t c = 0; c < row.count; ++c) {
             const double candidate = row.candidates[c];
