@@ -1,16 +1,20 @@
 #pragma once
 
 // ==============================================================================
-// Disrumpo component state: the one writer and its snapshot
+// Disrumpo component state: the one writer, the one reader, and their snapshot
 // ==============================================================================
 // ComponentState is everything Processor::getState saves and setState restores,
-// in the setters' units. writeComponentState is the only code that writes the
-// Disrumpo component-state layout: Processor::getState calls it, and so does the
-// factory preset generator (tools/disrumpo_preset_generator.cpp), which loads the
-// bytes into the real Processor and saves what getState returns (state-path audit
-// T4, route C). Moved out of Processor; its initializers are a fresh processor's
-// state (component_state_defaults_test pins writeComponentState(ComponentState{})
-// against a fresh Processor::getState).
+// in the setters' units, which are also the stream's units (v14, one unit per
+// field). writeComponentState is the only code that writes the Disrumpo
+// component-state layout: Processor::getState calls it, and so does the factory
+// preset generator (tools/disrumpo_preset_generator.cpp), which loads the bytes
+// into the real Processor and saves what getState returns (state-path audit T4,
+// route C). readComponentState is the only code that reads it: Processor::setState
+// and Controller::setComponentState (host and preset-browser loads) both call it,
+// and every version gate and migration lives in it (state-path audit Phase 5).
+// Neutral (no processor or controller type), so both components include it. Its
+// initializers are a fresh processor's state (component_state_defaults_test pins
+// writeComponentState(ComponentState{}) against a fresh Processor::getState).
 // ==============================================================================
 
 #include "dsp/band_state.h"
@@ -158,6 +162,33 @@ inline Steinberg::tresult writeComponentState(const ComponentState& s, std::uint
                                               Steinberg::IBStream* stream) {
     Steinberg::IBStreamer streamer(stream, kLittleEndian);
     return writeComponentState(s, instanceId, streamer);
+}
+
+/// How far readComponentState got.
+enum class ComponentStateRead : std::uint8_t {
+    Refused,      ///< no version word, a version below 1, or no global parameters: nothing was written to the state
+    GlobalsOnly,  ///< the stream ended before the band count: only the three globals were read
+    Complete,     ///< every section the version carries was read (an unreadable field keeps its seeded value)
+};
+
+/// What a stream carries besides the state: the SharedDisplayBridge instance ID of its trailer.
+struct ComponentStateTrailer {
+    bool hasInstanceId = false;
+    std::int64_t instanceId = 0;
+};
+
+/// Stream -> snapshot: the one reader of the Disrumpo component state (state-path audit Phase 5). @p s is the seed:
+/// every field the stream does not carry (an older version's missing sections, a truncated field) keeps its value,
+/// and the section flags say which sections it set. Every version gate and migration lives here, and nowhere else:
+/// v13 and older store 20 fields normalized (converted here), v9 and older the old note encoding, v8 and older the
+/// pre-Rungler modulation sources, v11 and older 6 modulation destinations per band, v7 and older 8 bands and 7
+/// crossovers, v12 and older no morph link modes. A future version is read as the current one.
+ComponentStateRead readComponentState(Steinberg::IBStreamer& streamer, ComponentState& s, ComponentStateTrailer& trailer);
+
+/// The same, from @p stream (little-endian).
+inline ComponentStateRead readComponentState(Steinberg::IBStream* stream, ComponentState& s, ComponentStateTrailer& trailer) {
+    Steinberg::IBStreamer streamer(stream, kLittleEndian);
+    return readComponentState(streamer, s, trailer);
 }
 
 }  // namespace Disrumpo

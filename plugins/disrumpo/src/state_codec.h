@@ -159,6 +159,18 @@ inline constexpr int kFirstRenumberedModSource = 10;  ///< old SampleHold, now R
     return Krate::DSP::getNoteValueFromDropdown(idx);
 }
 
+/// A note value and modifier -> its shared dropdown index, as the state stores it and the note parameters list it
+/// (the default index when the pair is not in the dropdown).
+[[nodiscard]] constexpr int noteToStreamIndex(Krate::DSP::NoteValue note, Krate::DSP::NoteModifier modifier) noexcept {
+    for (int i = 0; i < Krate::DSP::kNoteValueDropdownCount; ++i) {
+        if (Krate::DSP::kNoteValueDropdownMapping[i].note == note &&
+            Krate::DSP::kNoteValueDropdownMapping[i].modifier == modifier) {
+            return i;
+        }
+    }
+    return Krate::DSP::kNoteValueDefaultIndex;
+}
+
 [[nodiscard]] constexpr int migrateModSourceIndex(int stored, int32_t version) noexcept {
     return (version <= 8 && stored >= kFirstRenumberedModSource) ? stored + 1 : stored;
 }

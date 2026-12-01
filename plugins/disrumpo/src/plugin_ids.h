@@ -720,8 +720,15 @@ constexpr const char* getMorphLinkModeName(MorphLinkMode mode) noexcept {
 // - v12: Band Tone/Bias modulation targets (kParamsPerBand 6→8, dest index migration)
 // - v13: Per-band Morph X/Y Link modes (2 int8 per band after morph smoothing;
 //        older streams load with both links None)
+// - v14: One unit per field (state-path audit Phase 5, T9.1): the 20 fields v13 stored
+//        normalized (sweep frequency, sweep LFO rate, sweep envelope times, LFO 1/2 rate
+//        and phase, the modulation sources' rates and times, Rungler rate) are stored in
+//        the state's own units (Hz, ms, degrees), same layout. readComponentState converts
+//        the normalized values of v13 and older.
 // ==============================================================================
-constexpr int32_t kPresetVersion = 13;
+constexpr int32_t kPresetVersion = 14;
+/// The first version that stores every field in the state's own units (v14).
+constexpr int32_t kStateVersionOwnUnits = 14;
 
 /// Migration table: old note index (v9, 15 entries) -> new dropdown index (v10, 21 entries).
 /// Old encoding: NoteValue * 3 + NoteModifier (Whole→Sixteenth, None/Dotted/Triplet).

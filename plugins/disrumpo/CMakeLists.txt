@@ -23,6 +23,7 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/processor/processor.h
     src/processor/processor.cpp
     src/processor/processor_state.cpp
+    src/state/component_state.cpp
     src/processor/processor_params.cpp
     src/processor/processor_messaging.cpp
 

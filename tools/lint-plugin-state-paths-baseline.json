@@ -12,9 +12,6 @@
   "load-single-path": [
   ],
   "one-reader": [
-    "plugins/disrumpo",
-    "plugins/disrumpo/src/controller/controller.cpp",
-    "plugins/disrumpo/src/processor/processor_state.cpp",
     "plugins/gradus",
     "plugins/gradus/src/controller/controller.cpp",
     "plugins/gradus/src/controller/controller_state_helpers.h",

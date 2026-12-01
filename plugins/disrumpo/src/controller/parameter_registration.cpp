@@ -442,7 +442,7 @@ void Controller::registerModulationParams() {
 
     parameters.addParameter(STR16("LFO 1 Unipolar"), nullptr, 1, 0.0,
         Steinberg::Vst::ParameterInfo::kCanAutomate, makeModParamId(ModParamType::kLFO1Unipolar));
-    // On, as a fresh processor runs it (processor/component_state.h ModLfoState::retrigger)
+    // On, as a fresh processor runs it (state/component_state.h ModLfoState::retrigger)
     parameters.addParameter(STR16("LFO 1 Retrigger"), nullptr, 1, 1.0,
         Steinberg::Vst::ParameterInfo::kCanAutomate, makeModParamId(ModParamType::kLFO1Retrigger));
 
@@ -471,7 +471,7 @@ void Controller::registerModulationParams() {
 
     parameters.addParameter(STR16("LFO 2 Unipolar"), nullptr, 1, 0.0,
         Steinberg::Vst::ParameterInfo::kCanAutomate, makeModParamId(ModParamType::kLFO2Unipolar));
-    // On, as a fresh processor runs it (processor/component_state.h ModLfoState::retrigger)
+    // On, as a fresh processor runs it (state/component_state.h ModLfoState::retrigger)
     parameters.addParameter(STR16("LFO 2 Retrigger"), nullptr, 1, 1.0,
         Steinberg::Vst::ParameterInfo::kCanAutomate, makeModParamId(ModParamType::kLFO2Retrigger));
 

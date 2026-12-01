@@ -90,6 +90,7 @@ add_executable(disrumpo_tests
     unit/preset/component_state_defaults_test.cpp
     # A saved state reloads to itself (state-path audit T4, route C)
     unit/preset/state_fixed_point_test.cpp
+    unit/preset/state_one_reader_test.cpp
     # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
     unit/preset/factory_preset_round_trip_test.cpp
 
@@ -132,6 +133,7 @@ add_executable(disrumpo_tests
     # core/state/params/messaging (D2)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_state.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/state/component_state.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_params.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_messaging.cpp
 
