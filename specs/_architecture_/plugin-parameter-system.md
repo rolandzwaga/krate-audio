@@ -22,7 +22,7 @@ void registerGlobalParams(...);          // Register in Controller with names/un
 tresult formatGlobalParam(...);          // Display formatting ("0.0 dB", "440 Hz")
 void saveGlobalParams(...);              // Serialize to IBStreamer
 bool loadGlobalParams(...);              // Deserialize from IBStreamer
-void loadGlobalParamsToController(...);  // Sync Controller display from state
+void applyGlobalParamsToController(...); // Controller: the read pack as normalized parameters
 ```
 
 ### Data Flow
@@ -40,7 +40,8 @@ Controller::initialize()
   -> registerXxxParams(parameters)                    [register with names/units/defaults]
 
 Controller::setComponentState()
-  -> loadXxxParamsToController(streamer, setParam)    [sync display from preset]
+  -> readComponentState(bytes, packs, arp)            [the one reader, as Processor::setState]
+  -> applyXxxParamsToController(pack, setParam)       [sync display from the read state]
 
 Controller::getParamStringByValue()
   -> formatXxxParam(id, value, string)                [display formatting]
@@ -684,8 +685,8 @@ struct ArpeggiatorParams {
 | `registerArpParams(parameters)` | Register all 11 parameters with `kCanAutomate` flag and readable names | `Controller::initialize()` |
 | `formatArpParam(id, valueNormalized, string)` | Produce human-readable display strings for each parameter | `Controller::getParamStringByValue()` |
 | `saveArpParams(params, streamer)` | Serialize 11 fields to IBStreamer in fixed order | `Processor::getState()` |
-| `loadArpParams(params, streamer)` | Deserialize 11 fields from IBStreamer; returns false gracefully on truncated stream (backward compat) | `Processor::setState()` |
-| `loadArpParamsToController(streamer, setParam)` | Read 11 fields and call `setParam(id, normalizedValue)` for each, converting plain to normalized | `Controller::setComponentState()` |
+| `loadArpParams(params, streamer)` | Deserialize 11 fields from IBStreamer; returns false gracefully on truncated stream (backward compat) | `readComponentState()` (processor and controller) |
+| `applyArpParamsToController(params, setParam)` | Call `setParam(id, normalizedValue)` for each field of the read pack, converting plain to normalized | `Controller::applyStateToParams()` |
 
 ### Parameter Details
 
@@ -1421,15 +1422,16 @@ To add a new parameter section, follow these steps:
    - `registerMyParams()` -- register with names, units, defaults
    - `formatMyParam()` -- display formatting
    - `saveMyParams()` / `loadMyParams()` -- binary serialization
-   - `loadMyParamsToController()` -- controller sync with inverse mappings
+   - `applyMyParamsToController()` -- the read pack as normalized parameters (inverse mappings)
 3. **Wire to Processor** (`processor.h` + `processor.cpp`):
    - Add `MyParams myParams_` field
    - Handle in `processParameterChanges()` ID range check
    - Forward in `applyParamsToEngine()`
-   - Save/load in `getState()` / `setState()` with version guard
+   - Write in `writeStatePacks()` (`state_packs.h`), read in `readComponentStateFields()`
+     (`component_state.h`) with version guard
 4. **Wire to Controller** (`controller.cpp`):
    - Register in `initialize()`
-   - Load in `setComponentState()` with version guard
+   - Map in `applyStateToParams()` (the reader already applied the version guard)
    - Format in `getParamStringByValue()`
 5. **Bump state version** in `plugin_ids.h` and add version guard: `if (version >= N) { ... }`
 6. **Add control-tags** in `editor.uidesc` for UI binding
