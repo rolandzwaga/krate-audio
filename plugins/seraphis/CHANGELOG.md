@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.
 - **A preset with edited morph slots could reset all four slots to factory** — Loaded from the browser while audio was running, such a preset could lose its slot edits. It now loads like a project.
 - **A preset with damaged spectral data kept playing the previous sound** — It now plays the factory state of the slot it selects, matching the dropdown.
-- **An old preset kept the previous sound's partial edits** — A preset saved before partial editing existed now loads with no partial edits, as it sounded when it was saved.
+- **An old preset kept the previous sound's partial edits** — A preset saved before partial editing existed now loads with no partial edits, as it sounded when it was saved. Likewise, a preset with fewer partial pan edits than the instance had no longer keeps the extra ones.
 - **A state with an invalid version loaded from the browser** — It is now refused there too, as it already was from a project.
 - **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows "Load failed: ..." in the browser.
 
