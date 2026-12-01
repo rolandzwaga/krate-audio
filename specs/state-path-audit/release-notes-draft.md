@@ -150,10 +150,25 @@ Each was taken while you slept, under the overnight rule (park questions, keep w
 7. **Final checks deferred to the end of Phase 5:** run-cpu-tests, pluginval for all 9 plugins, the Innexus
    screenshots, the clang-cl fast-math proxy on disrumpo_tests and innexus_tests, and a final tidy `-Base main`.
    (831c5a43)
-   - Done: the proxy on both suites, and pluginval for 8 plugins (Iterum, Disrumpo, Ruinae, Gradus, Seraphis,
-     Innexus, Membrum, Vorago).
-   - Still open: pluginval for Profundum (waits on its T9.7 ruling above), run-cpu-tests, the final tidy, the
-     screenshots.
+   - Done:
+     - the fast-math proxy on both suites;
+     - pluginval for 8 plugins (Iterum, Disrumpo, Ruinae, Gradus, Seraphis, Innexus, Membrum, Vorago);
+     - the Innexus screenshots (04242515): only the Decay knob moved, 806 ms -> 1.50 s, as 7af0c081 predicted;
+     - the final tidy `-Base main`: 0 after one fix (436c8c35).
+   - CPU timing pass, `[long]` excluded (those run nightly), on the cases this branch reaches, one suite at a time:
+     - Green: Iterum, Disrumpo, Ruinae, Innexus, Membrum, Vorago.
+     - Seraphis: red cases, but **no branch defect**. The evidence:
+       - The suite was red twice in a row on this branch. Edit gesture in flight: 226 and 230 µs against a 107 µs
+         budget, plus Full polyphony and Cloud frame.
+       - A/B against main, alternating: Full polyphony, Cloud frame and Parameter push are red on main too. Edit
+         gesture was green on main (−1, −42 µs) and red on the branch.
+       - Bisect over four builds, single case: every build swings widely, including the one before any Seraphis
+         change (−157 to +187 µs). The branch and the last bisect point have identical Seraphis code and showed the
+         same spread over 4 alternating pairs.
+       - Full suite, the pre-change build against this branch, 3 runs each: Edit gesture green in all 6. The
+         remaining reds land on both builds.
+       - The early reds came right after the 41-minute Vorago run.
+   - Still open: pluginval, tidy and the timing cases for Profundum (they wait on its ruling, below).
 
 ## Waiting for you
 
@@ -179,3 +194,13 @@ Each was taken while you slept, under the overnight rule (park questions, keep w
      a build.
    - Slow shards to split: Membrum's slowest takes about 240 s (median about 50 s); Vorago's
      Vorago_PresetSweep_ShortBounded about 203 s.
+   - Seraphis Edit gesture in flight (`ui_perf_test.cpp:1828`): the test subtracts two best-of-trials timings, and
+     its run-to-run spread (about −175 to +420 µs) is wider than its 107 µs budget. Measure it with more trials or a
+     median of differences. Never loosen the budget.
+   - Seraphis timing cases that fail on main or on the pre-change build: Full polyphony (1-2 % over), Cloud frame
+     difference, the Parameter push regression check, `ui_perf_test.cpp:1666` and `param_perf_test.cpp:2830`.
+   - The Vorago CPU suite takes 41 minutes (Vorago_PresetCpu and Vorago_ProcessorCpu).
+   - `tools/run-cpu-tests.js` cannot leave out `[long]`: its filter includes them, and a build-wide change runs them
+     all, one after another (63 minutes once). This pass used a scratchpad copy of its loop with `[long]`
+     excluded. A switch to exclude them, or narrowing what counts as build-wide (the root-CMake follow-up above),
+     would fix it.
