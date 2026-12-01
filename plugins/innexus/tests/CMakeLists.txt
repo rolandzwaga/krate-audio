@@ -225,6 +225,7 @@ target_include_directories(innexus_tests
 target_compile_definitions(innexus_tests
     PRIVATE
         INNEXUS_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        INNEXUS_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"  # state-path T9.8: the version-2 factory presets, frozen
 )
 
 target_compile_features(innexus_tests PRIVATE cxx_std_20)

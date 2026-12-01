@@ -6,8 +6,8 @@
 // the processor), must give the same state; getState(setState(x)) is a byte fixed point; and the one reader, written
 // back by the one writer, gives the processor's state.
 //
-// Versions: the shipped factory presets are version-2 streams (plain M2 levels); a processor saves version 3 (one
-// unit per field). The states are compared as decoded ComponentStates, field by field: a float may differ by the
+// Versions: a processor saves version 3 (one unit per field), as do the shipped factory presets; the factory presets
+// as they shipped before (version 2, plain M2 levels) are frozen under tests/fixtures/v2_factory_presets. The states are compared as decoded ComponentStates, field by field: a float may differ by the
 // normalize / denormalize round trip of the controller path (a relative 2e-5). The instance-ID trailer is each
 // processor's own and is not compared.
 
@@ -257,16 +257,21 @@ Bytes withoutTrailer(const Bytes& bytes) {
     return {bytes.begin(), bytes.end() - static_cast<std::ptrdiff_t>(kInstanceIdTrailerBytes)};
 }
 
-/// Version 3 (two seeded states) and version 2 (every shipped factory preset).
+/// Version 3 (two seeded states, every shipped factory preset) and version 2 (the factory presets as they shipped
+/// before the format step, frozen under tests/fixtures).
 std::vector<std::pair<std::string, Bytes>> streams() {
     std::vector<std::pair<std::string, Bytes>> out{{"seeded 1 (v3)", seededState(1)},
                                                    {"seeded 2 (v3)", seededState(2)}};
-    const std::filesystem::path root = std::filesystem::path(INNEXUS_RESOURCES_DIR) / "presets";
-    for (const auto& file : Krate::TestSupport::findFactoryPresets(root)) {
-        out.emplace_back(file.lexically_relative(root).generic_string() + " (shipped)",
-                         Krate::TestSupport::readComponentChunk(file));
-    }
-    REQUIRE(out.size() > 2u);
+    const auto add = [&out](const std::filesystem::path& root, const char* label) {
+        const auto files = Krate::TestSupport::findFactoryPresets(root);
+        REQUIRE(files.size() == 54u);
+        for (const auto& file : files) {
+            out.emplace_back(file.lexically_relative(root).generic_string() + label,
+                             Krate::TestSupport::readComponentChunk(file));
+        }
+    };
+    add(std::filesystem::path(INNEXUS_RESOURCES_DIR) / "presets", " (shipped, v3)");
+    add(std::filesystem::path(INNEXUS_FIXTURES_DIR) / "v2_factory_presets", " (fixture, v2)");
     return out;
 }
 
@@ -292,5 +297,24 @@ TEST_CASE("Innexus: readComponentState gives the processor's state for every ver
         REQUIRE(Innexus::writeComponentState(state, state.instanceId, &written) == kResultOk);
         const Bytes bytes(written.getData(), written.getData() + written.getSize());
         CHECK(withoutTrailer(bytes) == withoutTrailer(processorPath(stream)));
+    }
+}
+
+TEST_CASE("Innexus: a version-2 factory preset migrates to the version-3 file it became", "[innexus][state][preset]") {
+    const std::filesystem::path v2Root = std::filesystem::path(INNEXUS_FIXTURES_DIR) / "v2_factory_presets";
+    const std::filesystem::path v3Root = std::filesystem::path(INNEXUS_RESOURCES_DIR) / "presets";
+    const auto files = Krate::TestSupport::findFactoryPresets(v2Root);
+    REQUIRE(files.size() == 54u);
+    for (const auto& v2File : files) {
+        const auto rel = v2File.lexically_relative(v2Root);
+        INFO(rel.generic_string());
+        const Innexus::ComponentState migrated = decode(Krate::TestSupport::readComponentChunk(v2File));
+        const Innexus::ComponentState current = decode(Krate::TestSupport::readComponentChunk(v3Root / rel));
+        CHECK(stateDifference(migrated, current) == "");
+        // The four M2 levels, exactly (the migration's arithmetic is the generator's).
+        CHECK(migrated.harmonicLevel == current.harmonicLevel);
+        CHECK(migrated.residualLevel == current.residualLevel);
+        CHECK(migrated.residualBrightness == current.residualBrightness);
+        CHECK(migrated.transientEmphasis == current.transientEmphasis);
     }
 }
