@@ -48,6 +48,7 @@
 
 #include "plugin_ids.h"
 
+#include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 
 #include <pluginterfaces/base/smartpointer.h>       // Steinberg::owned
@@ -1054,6 +1055,130 @@ TEST_CASE("Seraphis_PartialOverrides_SurviveClearingEvents", "[partial_edit][pha
     CHECK(static_cast<double>(frame.position[kPanPartial])
           == Approx(static_cast<double>(kAuthoredPan)).margin(kPanTolerance));
     CHECK(fx.checkCanaries());
+}
+
+// =============================================================================
+// State-path audit (user ruling 2026-12-01): a state with no [partials] block -
+// anything saved before Phase 11 - CLEARS the instance's partial edits. A load
+// is decided by the stream alone, so the edits made before it must not survive.
+//
+// The stream is this processor's own state cut before the block, so every
+// parameter (spread, seed) is unchanged and no clearing event fires: only the
+// absent block can remove the overrides. Observed on the engine (every voice
+// slot, the sounding voice's mask), the published frame and the next save.
+// =============================================================================
+TEST_CASE("Seraphis_PartialOverrides_AStateWithoutTheBlockClearsThem", "[partial_edit][phase11][state]") {
+    // Phase 10's stream ends after [effects]: 2596 bytes (state_v3_test.cpp).
+    constexpr Steinberg::int64 kEffectsEndBytes = 2596;
+
+    ProcessorFixture fx;
+    REQUIRE(fx.prepare(kSampleRate, kBlock) == Steinberg::kResultOk);
+    REQUIRE(fx.proc->engineForTest() != nullptr);
+    const Krate::DSP::SeraphisEngine& engine = *fx.proc->engineForTest();
+    fx.proc->setCloudFrameGateForTest(true);
+    conditionForSpectralIsolation(fx);
+    fx.setParam(Seraphis::kPolyphonyId, polyphonyNorm(1));
+
+    fx.pushEvent(Steinberg::Vst::Event::kNoteOnEvent, 60, kHostVelocity, 0);
+    for (std::size_t b = 0; b < kSettleBlocks; ++b) {
+        REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+    }
+    const Seraphis::CloudFrame& frame = fx.proc->lastPublishedFrameForTest();
+    REQUIRE(static_cast<std::size_t>(frame.partialCount) > kNeighbourPartial);
+
+    // The seeded scatter each voice slot's pan must return to (every slot draws
+    // its own), and NON-VACUITY: the sounding voice's is not the authored value.
+    std::array<double, kVoiceSlots> scatter{};
+    for (std::size_t v = 0; v < kVoiceSlots; ++v) {
+        scatter[v] = static_cast<double>(engine.getVoice(v).cloud().getPartialPosition(kPanPartial));
+    }
+    const std::size_t voice = soundingVoice(engine);
+    REQUIRE(std::abs(scatter[voice] - static_cast<double>(kAuthoredPan)) > 4.0 * kPanTolerance);
+
+    REQUIRE(sendEdit(*fx.proc, makeEdit(kEditPartialPan, 0,
+                                        static_cast<std::uint16_t>(kPanPartial), kAuthoredPan,
+                                        0.0f))
+            == Steinberg::kResultOk);
+    REQUIRE(sendEdit(*fx.proc, makeEdit(kEditPartialMask, 0,
+                                        static_cast<std::uint16_t>(kMaskPartial), 1.0f, 0.0f))
+            == Steinberg::kResultOk);
+    REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+    REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+    checkAuthoredPanOnEveryVoice(engine, "after the edit");
+    checkMaskHeldOnSoundingVoice(engine, soundingVoice(engine), "after the edit");
+
+    // This instance's state, cut before the [partials] block.
+    Steinberg::MemoryStream full;
+    REQUIRE(fx.proc->getState(&full) == Steinberg::kResultOk);
+    REQUIRE(full.getSize() > kEffectsEndBytes);
+    Steinberg::MemoryStream preBlock(full.getData(), static_cast<Steinberg::TSize>(kEffectsEndBytes));
+    REQUIRE(fx.proc->setState(&preBlock) == Steinberg::kResultOk);
+    REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+    REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+
+    for (std::size_t v = 0; v < kVoiceSlots; ++v) {
+        INFO("voice " << v);
+        CHECK(static_cast<double>(engine.getVoice(v).cloud().getPartialPosition(kPanPartial))
+              == Approx(scatter[v]).margin(kPanTolerance));
+    }
+    REQUIRE(soundingVoice(engine) == voice);
+    INFO("sounding voice " << voice);
+    CHECK(engine.getVoice(voice).cloud().getPartialTargetAmplitude(kMaskPartial) > 0.0f);
+    CHECK(frame.maskBits == 0u);
+    CHECK(frame.overriddenBits == 0u);
+    CHECK(static_cast<double>(frame.position[kPanPartial])
+          == Approx(scatter[voice]).margin(kPanTolerance));
+
+    // ...and the next save carries no override.
+    Steinberg::MemoryStream saved;
+    REQUIRE(fx.proc->getState(&saved) == Steinberg::kResultOk);
+    REQUIRE(saved.getSize() == full.getSize());
+    std::uint64_t panBits = 1;
+    std::uint64_t maskBits = 1;
+    std::memcpy(&panBits, saved.getData() + kEffectsEndBytes + (64 * sizeof(float)), sizeof(panBits));
+    std::memcpy(&maskBits, saved.getData() + kEffectsEndBytes + (64 * sizeof(float)) + sizeof(panBits),
+                sizeof(maskBits));
+    CHECK(panBits == 0u);
+    CHECK(maskBits == 0u);
+    CHECK(fx.checkCanaries());
+}
+
+// The editor half of the same ruling: the controller's cached frame drops the
+// overrides a state without the block does not carry.
+TEST_CASE("Seraphis_PartialOverrides_AStateWithoutTheBlockClearsTheEditorFrame",
+          "[partial_edit][phase11][state]") {
+    constexpr Steinberg::int64 kEffectsEndBytes = 2596;
+
+    // A state carrying one pan and one mask override, written by the processor.
+    Steinberg::MemoryStream full;
+    {
+        Seraphis::Processor source;
+        REQUIRE(sendEdit(source, makeEdit(kEditPartialPan, 0, static_cast<std::uint16_t>(kPanPartial),
+                                          kAuthoredPan, 0.0f))
+                == Steinberg::kResultOk);
+        REQUIRE(sendEdit(source, makeEdit(kEditPartialMask, 0,
+                                          static_cast<std::uint16_t>(kMaskPartial), 1.0f, 0.0f))
+                == Steinberg::kResultOk);
+        REQUIRE(source.getState(&full) == Steinberg::kResultOk);
+    }
+
+    Steinberg::Vst::HostApplication host;
+    auto ctrl = Steinberg::owned(new Seraphis::Controller());
+    REQUIRE(ctrl->initialize(&host) == Steinberg::kResultOk);
+
+    full.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+    REQUIRE(ctrl->setComponentState(&full) == Steinberg::kResultOk);
+    // NON-VACUITY: the overrides reached the frame.
+    REQUIRE(ctrl->cachedCloudFrame().maskBits == (std::uint64_t{1} << kMaskPartial));
+    REQUIRE(ctrl->cachedCloudFrame().overriddenBits
+            == ((std::uint64_t{1} << kMaskPartial) | (std::uint64_t{1} << kPanPartial)));
+
+    Steinberg::MemoryStream preBlock(full.getData(), static_cast<Steinberg::TSize>(kEffectsEndBytes));
+    REQUIRE(ctrl->setComponentState(&preBlock) == Steinberg::kResultOk);
+    CHECK(ctrl->cachedCloudFrame().maskBits == 0u);
+    CHECK(ctrl->cachedCloudFrame().overriddenBits == 0u);
+
+    ctrl->terminate();
 }
 
 // =============================================================================

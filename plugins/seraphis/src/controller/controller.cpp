@@ -73,8 +73,8 @@ namespace {
 // until the user opened the editor. Seeding the cached frame here closes that
 // window, and the next published frame simply overwrites it.
 //
-// Only a WHOLE block is applied: a version-1, version-2 or Phase-10 version-3
-// stream runs out before it and every override stays absent.
+// A version-1, version-2 or Phase-10 version-3 stream runs out before the block
+// and reads as no overrides, so the frame's are cleared.
 void applyPartialOverridesToFrame(const PartialOverridesState& partials, CloudFrame& frame) {
     // Only the AUTHORED pans are seeded. An un-authored slot keeps whatever the
     // frame already held, because a stored 0.0f there means "no override", not
@@ -230,10 +230,9 @@ tresult PLUGIN_API Controller::setComponentState(IBStream* state) {
     }
     // Phase 11 FR-034a. The [partials] block carries NO parameter -
     // drawer/mode/selection and the per-partial override table are session
-    // state, never a ParamID - so it seeds the cached frame.
-    if (loaded.partialsLoaded) {
-        applyPartialOverridesToFrame(loaded.partials, cachedCloudFrame_);
-    }
+    // state, never a ParamID - so it seeds the cached frame. A stream without
+    // the block reads as no overrides and clears the frame's (ruling 2026-12-01).
+    applyPartialOverridesToFrame(loaded.partials, cachedCloudFrame_);
 
     return kResultOk;
 }

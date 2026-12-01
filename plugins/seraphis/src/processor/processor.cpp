@@ -1747,17 +1747,15 @@ tresult PLUGIN_API Processor::setState(IBStream* state) {
                                     : factoryStates_[clampFactoryIndex(loaded.morph.slot[s])];
     }
 
-    // Phase 11 FR-034a / plan 6.4. A WHOLE [partials] block replaces the
-    // override table; a stream that carried none leaves it exactly as it was,
-    // which is what "absent, not garbage" means.
-    const bool loadedPartialOverrides = loaded.partialsLoaded;
-    if (loadedPartialOverrides) {
-        for (std::size_t i = 0; i < partialPanStaging_.size(); ++i) {
-            partialPanStaging_[i].store(loaded.partials.pan[i], std::memory_order_relaxed);
-        }
-        partialPanOverrideBits_.store(loaded.partials.panOverrideBits, std::memory_order_relaxed);
-        partialMaskBits_.store(loaded.partials.maskBits, std::memory_order_relaxed);
+    // Phase 11 FR-034a / plan 6.4. The stream's [partials] block replaces the
+    // override table. A stream that carries none (anything saved before Phase
+    // 11) reads as no overrides and CLEARS the instance's partial edits: a load
+    // is decided by the stream alone (user ruling 2026-12-01).
+    for (std::size_t i = 0; i < partialPanStaging_.size(); ++i) {
+        partialPanStaging_[i].store(loaded.partials.pan[i], std::memory_order_relaxed);
     }
+    partialPanOverrideBits_.store(loaded.partials.panOverrideBits, std::memory_order_relaxed);
+    partialMaskBits_.store(loaded.partials.maskBits, std::memory_order_relaxed);
 
     // Phase 11 plan 6.2a. setState() OVERWRITES the message-thread mirror
     // wholesale, from the buffer it has just filled - AFTER the load chain, not
@@ -1793,13 +1791,9 @@ tresult PLUGIN_API Processor::setState(IBStream* state) {
     // runs on the MESSAGE thread, and repushPartialOverrides() writes
     // HarmonicCloud state process() concurrently reads and writes, so calling
     // the fan-out from here would be a data race - exactly what plan 6.2's
-    // kinds 2 and 3 defer for.
-    //
-    // Published only on a WHOLE block: a stream that carried none leaves the
-    // table exactly as it was, which is what "absent, not garbage" means.
-    if (loadedPartialOverrides) {
-        partialOverridesPending_.store(true, std::memory_order_release);
-    }
+    // kinds 2 and 3 defer for. Published on every load, so an absent block's
+    // cleared table reaches the voices too.
+    partialOverridesPending_.store(true, std::memory_order_release);
     return kResultOk;
 }
 
@@ -3433,10 +3427,13 @@ void Processor::pushSpectralStatesIfPending() noexcept {
 // positionOverridden_[i] (harmonic_cloud.h:1069-1079), so pushing an
 // un-authored partial would install an override that the seeded FR-021 scatter
 // never asked for. A partial with no authored pan must be left to the scatter,
-// which is what the panBits test preserves.
+// which is what the panBits test preserves. A pan the previous re-push installed
+// and the table no longer carries (a state load that dropped it) is cleared back
+// to the scatter.
 void Processor::repushPartialOverrides() noexcept {
     const std::uint64_t panBits = partialPanOverrideBits_.load(std::memory_order_relaxed);
     const std::uint64_t maskBits = partialMaskBits_.load(std::memory_order_relaxed);
+    const std::uint64_t droppedPanBits = pushedPanBits_ & ~panBits;
 
     for (std::size_t i = 0; i < Krate::DSP::HarmonicCloud::kMaxPartials; ++i) {
         const bool masked = ((maskBits >> i) & 1u) != 0u;
@@ -3445,8 +3442,11 @@ void Processor::repushPartialOverrides() noexcept {
         if (((panBits >> i) & 1u) != 0u) {
             engine_->setPartialPositionAllVoices(
                 i, partialPanStaging_[i].load(std::memory_order_relaxed));
+        } else if (((droppedPanBits >> i) & 1u) != 0u) {
+            engine_->clearPartialPositionAllVoices(i);
         }
     }
+    pushedPanBits_ = panBits;
 }
 
 // FR-041b (plan 3.7 steps 3-4). spectralSlotsConsuming_ is stored BEFORE the

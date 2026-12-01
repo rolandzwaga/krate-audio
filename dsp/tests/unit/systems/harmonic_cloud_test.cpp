@@ -5152,3 +5152,35 @@ TEST_CASE("HarmonicCloud_SeededRenderIsReproducible") {
          << kDifferentSeedMinMetricError);
     REQUIRE(diffRight.worstMetricRelativeError > kDifferentSeedMinMetricError);
 }
+
+// =============================================================================
+// clearPartialPosition: the override is dropped and the partial returns to the
+// seeded scatter at the current spread; out of range is a no-op.
+// =============================================================================
+TEST_CASE("HarmonicCloud_ClearPartialPositionRestoresTheScatter") {
+    HarmonicCloud cloud;
+    cloud.prepare(48000.0);
+    cloud.setSeed(0x5C012AB1u);
+    cloud.setStereoSpread(0.75f);
+
+    std::array<float, HarmonicCloud::kMaxPartials> scatter{};
+    for (std::size_t i = 0; i < HarmonicCloud::kMaxPartials; ++i) {
+        scatter[i] = cloud.getPartialPosition(i);
+    }
+    // NON-VACUITY: the authored position differs from the scatter.
+    REQUIRE(scatter[5] != 0.9f);
+
+    cloud.setPartialPosition(5, 0.9f);
+    cloud.setPartialPosition(6, -0.9f);
+    REQUIRE(cloud.getPartialPosition(5) == 0.9f);
+
+    cloud.clearPartialPosition(5);
+    CHECK(cloud.getPartialPosition(5) == scatter[5]);
+    CHECK(cloud.getPartialPosition(6) == -0.9f);  // only the named partial
+
+    // Out of range is a no-op.
+    cloud.clearPartialPosition(HarmonicCloud::kMaxPartials);
+    cloud.clearPartialPosition(HarmonicCloud::kMaxPartials + 17u);
+    CHECK(cloud.getPartialPosition(5) == scatter[5]);
+    CHECK(cloud.getPartialPosition(6) == -0.9f);
+}

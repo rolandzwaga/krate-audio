@@ -1079,6 +1079,17 @@ public:
         updatePanGains(index);
     }
 
+    /// @brief Drop one partial's `setPartialPosition` override: it returns to the
+    ///        FR-021 seeded scatter at the current spread. Out of range is a no-op.
+    void clearPartialPosition(std::size_t index) noexcept {
+        if (index >= kMaxPartials) {
+            return;
+        }
+        positionOverridden_[index] = false;
+        panPosition_[index] = stereoSpread_ * positionScatter_[index];
+        updatePanGains(index);
+    }
+
     /// @brief Mask a partial in or out. `active == false` forces its target amplitude
     ///        to zero at the END of the amplitude chain, so FR-014's smoother still
     ///        applies and masking cannot click.

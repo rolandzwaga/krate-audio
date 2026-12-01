@@ -1560,6 +1560,10 @@ private:
     /// before it reads them; consume-and-clear is what makes an edit that arrives
     /// DURING a fan-out picked up next call rather than lost or applied twice.
     std::atomic<bool> partialOverridesPending_{false};
+    /// The pan bits the last repushPartialOverrides() installed on the voices, so
+    /// the next one can clear the pans the table no longer carries (a load that
+    /// drops an override). Written and read only where the fan-out runs.
+    std::uint64_t pushedPanBits_ = 0;
 
     /// Phase 11 FR-030's stereo-spread clearing event, keyed on the COMPOSED
     /// value and NEVER on ParamID 207.

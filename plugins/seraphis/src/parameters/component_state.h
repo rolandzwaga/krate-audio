@@ -22,7 +22,8 @@
 // leaves every field it does not reach at the ComponentState's default (FR-093,
 // Phase 10 C-8). A payload that is absent or rejected is not loaded (the
 // processor takes the factory state its dropdown names), and a [partials] block
-// that is not whole is not loaded (the override table stays as it was).
+// that is not whole reads as no overrides: a state saved before Phase 11 clears
+// the instance's partial edits (user ruling 2026-12-01).
 // ==============================================================================
 
 #include "parameters/aether_params.h"
@@ -70,8 +71,7 @@ struct ComponentState {
     AtmosphereState atmosphere;
     AetherState aether;
     EffectsState effects;
-    PartialOverridesState partials;
-    bool partialsLoaded = false;  ///< the whole [partials] block was present
+    PartialOverridesState partials;  ///< all clear unless the whole block was present
 };
 
 /// Writes @p source as a Seraphis component state into @p state. Every payload
@@ -168,7 +168,7 @@ inline Steinberg::tresult readComponentState(Steinberg::IBStream* state, Compone
     // ---- end of a version-2 stream: 2532 B, a STRICT PREFIX of v3 ----
     (void) readEffectsState(read.effects, streamer);    // [effects] (v3)
     // ---- end of a PHASE 10 stream: 2596 B ----
-    read.partialsLoaded = readPartialOverrides(read.partials, streamer);  // [partials] (LAST)
+    (void) readPartialOverrides(read.partials, streamer);  // [partials] (LAST)
 
     out = read;
     return Steinberg::kResultTrue;

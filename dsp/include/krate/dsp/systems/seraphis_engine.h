@@ -869,6 +869,14 @@ public:
         }
     }
 
+    /// @brief Drop partial `index`'s position override on EVERY slot: it returns
+    ///        to the seeded scatter (a state that carries no override for it).
+    void clearPartialPositionAllVoices(std::size_t index) noexcept {
+        for (std::size_t v = 0; v < kMaxVoices; ++v) {
+            voices_[v].clearPartialPosition(index);
+        }
+    }
+
     /// @brief FR-031. Mask partial `index` in (`active == true`) or out
     ///        (`active == false`) on EVERY slot.
     void setPartialMaskAllVoices(std::size_t index, bool active) noexcept {
