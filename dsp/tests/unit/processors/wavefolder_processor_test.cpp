@@ -739,7 +739,8 @@ TEST_CASE("US5: mix=0.0 produces output identical to input (bypass)", "[wavefold
     }
 }
 
-TEST_CASE("US5: mix=0.0 skips wavefolder AND DC blocker", "[wavefolder_processor][US5][FR-028][wallclock]") {
+TEST_CASE("US5: mix=0.0 skips wavefolder AND DC blocker", "[wavefolder_processor][US5][FR-028][.perf][performance]") {
+    // CPU lane only (tools/run-cpu-tests.js): one bypass-vs-wet stopwatch comparison flips on a shared CI runner.
     // Verify efficiency - the DC blocker state should not change when mix=0
 
     WavefolderProcessor folder;

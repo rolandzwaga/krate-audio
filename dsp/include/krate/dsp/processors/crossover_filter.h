@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -120,8 +121,11 @@ struct BiquadSectionD {
 /// Uses 4 cascaded Butterworth biquads (2 LP + 2 HP) for LR4 characteristic.
 ///
 /// @par Thread Safety
-/// Parameter setters are thread-safe (atomic). Processing methods are not
-/// thread-safe and must only be called from the audio thread.
+/// The parameter setters (setCrossoverFrequency, setSmoothingTime,
+/// setTrackingMode) only store an atomic and may be called from any thread
+/// while process() runs: process() applies a new frequency target or smoothing
+/// time to its smoother before advancing it. prepare(), reset() and the
+/// processing methods are audio-thread (or processing-stopped) only.
 ///
 /// @par Real-Time Safety
 /// All processing methods are noexcept and allocation-free after prepare().
@@ -171,6 +175,8 @@ public:
         , sampleRate_(other.sampleRate_)
         , lastCoefficientFreq_(other.lastCoefficientFreq_)
         , prepared_(other.prepared_)
+        , appliedTargetBits_(other.appliedTargetBits_)
+        , appliedSmoothingBits_(other.appliedSmoothingBits_)
         , crossoverFrequency_(other.crossoverFrequency_.load(std::memory_order_relaxed))
         , smoothingTimeMs_(other.smoothingTimeMs_.load(std::memory_order_relaxed))
         , trackingMode_(other.trackingMode_.load(std::memory_order_relaxed)) {
@@ -185,6 +191,8 @@ public:
             frequencySmoother_ = other.frequencySmoother_;
             sampleRate_ = other.sampleRate_;
             lastCoefficientFreq_ = other.lastCoefficientFreq_;
+            appliedTargetBits_ = other.appliedTargetBits_;
+            appliedSmoothingBits_ = other.appliedSmoothingBits_;
             crossoverFrequency_.store(other.crossoverFrequency_.load(std::memory_order_relaxed),
                                       std::memory_order_relaxed);
             smoothingTimeMs_.store(other.smoothingTimeMs_.load(std::memory_order_relaxed),
@@ -215,11 +223,14 @@ public:
         const float srFloat = static_cast<float>(sampleRate);
         const float smoothMs = smoothingTimeMs_.load(std::memory_order_relaxed);
         frequencySmoother_.configure(smoothMs, srFloat);
+        appliedSmoothingBits_ = std::bit_cast<std::uint32_t>(smoothMs);
 
         // Get clamped frequency and snap smoother to it
-        const float freq = clampFrequency(crossoverFrequency_.load(std::memory_order_relaxed));
+        const float stored = crossoverFrequency_.load(std::memory_order_relaxed);
+        const float freq = clampFrequency(stored);
         frequencySmoother_.snapTo(freq);
         lastCoefficientFreq_ = freq;
+        appliedTargetBits_ = std::bit_cast<std::uint32_t>(stored);
 
         // Initialize all 4 biquads with Butterworth Q
         updateCoefficients(freq);
@@ -256,11 +267,10 @@ public:
     /// Changes are smoothed over the configured smoothing time.
     ///
     /// @param hz Crossover frequency in Hz
-    /// @note Thread-safe (atomic write)
+    /// @note Thread-safe (atomic write): the next process() sets the smoother's
+    ///       target, so the smoother is only ever touched on the audio thread.
     void setCrossoverFrequency(float hz) noexcept {
-        const float clamped = clampFrequency(hz);
-        crossoverFrequency_.store(clamped, std::memory_order_relaxed);
-        frequencySmoother_.setTarget(clamped);
+        crossoverFrequency_.store(clampFrequency(hz), std::memory_order_relaxed);
     }
 
     /// @brief Set parameter smoothing time.
@@ -269,12 +279,10 @@ public:
     /// Default is 5ms which prevents audible clicks.
     ///
     /// @param ms Smoothing time in milliseconds (default 5ms)
-    /// @note Thread-safe
+    /// @note Thread-safe (atomic write): the next process() (or prepare())
+    ///       reconfigures the smoother.
     void setSmoothingTime(float ms) noexcept {
         smoothingTimeMs_.store(ms, std::memory_order_relaxed);
-        if (prepared_) {
-            frequencySmoother_.configure(ms, static_cast<float>(sampleRate_));
-        }
     }
 
     /// @brief Set coefficient recalculation strategy.
@@ -341,6 +349,11 @@ public:
             return CrossoverLR4Outputs{.low = 0.0f, .high = 0.0f};
         }
 
+        // Apply what the setters stored (any thread) to the smoother, here on the
+        // audio thread. Compared by bit pattern: each change applies once, a NaN
+        // included (OnePoleSmoother::setTarget's NaN reset runs once, as before).
+        applyStoredParameters();
+
         // Update frequency from smoother
         const float currentFreq = frequencySmoother_.process();
 
@@ -402,6 +415,23 @@ public:
     }
 
 private:
+    /// @brief The setters' stored frequency target and smoothing time, applied to
+    /// frequencySmoother_ when they changed since the last apply (or prepare()).
+    void applyStoredParameters() noexcept {
+        const float target = crossoverFrequency_.load(std::memory_order_relaxed);
+        const auto targetBits = std::bit_cast<std::uint32_t>(target);
+        if (targetBits != appliedTargetBits_) {
+            frequencySmoother_.setTarget(target);
+            appliedTargetBits_ = targetBits;
+        }
+        const float smoothMs = smoothingTimeMs_.load(std::memory_order_relaxed);
+        const auto smoothingBits = std::bit_cast<std::uint32_t>(smoothMs);
+        if (smoothingBits != appliedSmoothingBits_) {
+            frequencySmoother_.configure(smoothMs, static_cast<float>(sampleRate_));
+            appliedSmoothingBits_ = smoothingBits;
+        }
+    }
+
     /// @brief Clamp frequency to valid range based on current sample rate.
     [[nodiscard]] float clampFrequency(float freq) const noexcept {
         const float maxFreq = static_cast<float>(sampleRate_) * kMaxFrequencyRatio;
@@ -452,6 +482,9 @@ private:
     double sampleRate_ = 44100.0;
     float lastCoefficientFreq_ = kDefaultFrequency;
     bool prepared_ = false;
+    // What frequencySmoother_ last received from the stored atomics (audio thread).
+    std::uint32_t appliedTargetBits_ = std::bit_cast<std::uint32_t>(kDefaultFrequency);
+    std::uint32_t appliedSmoothingBits_ = std::bit_cast<std::uint32_t>(kDefaultSmoothingMs);
 
     // Atomic parameters for thread-safe UI/audio thread interaction
     std::atomic<float> crossoverFrequency_{kDefaultFrequency};
