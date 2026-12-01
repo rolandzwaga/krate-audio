@@ -1,11 +1,11 @@
 # State-path audit: release-notes draft
 
-Draft for review. Nothing here is in a CHANGELOG or `version.json` yet. Every line comes from a commit message in
-`git log main..fix/state-paths` and cites it. Lines marked **check** need a decision or a fact verified before they
-go into a CHANGELOG.
+Every line comes from a commit message in `git log main..fix/state-paths` and cites it. The CHANGELOG entries and
+version bumps were written from this draft (fff9a1eb, 903a8ca4, c4345215). Lines marked **check** need a fact
+verified before release.
 
-The last two sections are not release notes: decisions the orchestrator took overnight for you to confirm, and the
-questions still waiting for you (from `F:\projects\state-paths-ledger.md`).
+The last three sections are not release notes: the overnight decisions you confirmed on 2026-12-01, the follow-ups
+done that day, and what still waits for you (nothing).
 
 ## All plugins (shared preset code)
 
@@ -112,9 +112,10 @@ questions still waiting for you (from `F:\projects\state-paths-ledger.md`).
 - Fixed: saving a preset from the browser failed in hosts that don't expose the plugin's processor to its editor,
   leaving an empty file. (ea5b8871, b7726255)
 - Fixed: loading a preset from the browser no longer sends every parameter to the host as an edit. (ea5b8871)
-- No other user-visible change: the editor and the audio now read a saved state with one shared reader. A state
-  that is cut short or holds an invalid value keeps the instance's previous values on both sides, as Vorago's spec
-  requires today (see "Waiting for you" below). The 43 factory presets are unchanged. (b64dfa7e)
+- Changed: the editor and the audio read a saved state with one shared reader (b64dfa7e). A field that a cut-short
+  state lacks, or that holds an invalid value, now loads its default on both sides, instead of keeping the
+  instance's previous value. A state refused as a whole (no version, a future version) still changes nothing. The 43
+  factory presets are byte-identical. (0a99aac7, your ruling of 2026-12-01)
 
 ## Profundum
 
@@ -122,10 +123,15 @@ questions still waiting for you (from `F:\projects\state-paths-ledger.md`).
   leaving an empty file. (5db3c510, b7726255)
 - Changed: loading a preset from the browser goes through the same path as a project load; the host sees one change.
   (5db3c510)
+- Changed: the editor and the audio read a saved state with one shared reader. A field that a cut-short state lacks,
+  or that holds an invalid value (including a rejected morph endpoint or a short name block), now loads its default
+  on both sides, instead of keeping the instance's previous value. A state refused as a whole still changes nothing.
+  The 73 factory presets are byte-identical. (5f86cb86, your ruling of 2026-12-01)
 
-## Decided overnight by the orchestrator, for you to confirm
+## Decided overnight by the orchestrator, confirmed by you on 2026-12-01
 
-Each was taken while you slept, under the overnight rule (park questions, keep working). Each can be reversed.
+Each was taken while you slept, under the overnight rule (park questions, keep working). You confirmed all seven,
+with no reversal.
 
 1. **Iterum:**
    - `plugins/iterum/src/parameters/pattern_freeze_params.h` is deleted. Nothing included or compiled it (orphaned
@@ -157,50 +163,34 @@ Each was taken while you slept, under the overnight rule (park questions, keep w
      - the final tidy `-Base main`: 0 after one fix (436c8c35).
    - CPU timing pass, `[long]` excluded (those run nightly), on the cases this branch reaches, one suite at a time:
      - Green: Iterum, Disrumpo, Ruinae, Innexus, Membrum, Vorago.
-     - Seraphis: red cases, but **no branch defect**. The evidence:
-       - The suite was red twice in a row on this branch. Edit gesture in flight: 226 and 230 µs against a 107 µs
-         budget, plus Full polyphony and Cloud frame.
-       - A/B against main, alternating: Full polyphony, Cloud frame and Parameter push are red on main too. Edit
-         gesture was green on main (−1, −42 µs) and red on the branch.
-       - Bisect over four builds, single case: every build swings widely, including the one before any Seraphis
-         change (−157 to +187 µs). The branch and the last bisect point have identical Seraphis code and showed the
-         same spread over 4 alternating pairs.
-       - Full suite, the pre-change build against this branch, 3 runs each: Edit gesture green in all 6. The
-         remaining reds land on both builds.
-       - The early reds came right after the 41-minute Vorago run.
-   - Still open: pluginval, tidy and the timing cases for Profundum (they wait on its ruling, below).
+     - Seraphis: red timing cases with no branch defect. Edit gesture passed all 6 full-suite runs on this branch
+       and on the pre-change build; the other reds fail on main too. You called them flaky machine results.
+   - After your rulings, on the merged branch (9673dece, lane B at 894309c2):
+     - pluginval Profundum and Vorago: exit 0;
+     - tidy `-Base main`: Vorago 0, Profundum 0 after one fix (6600b836);
+     - merge gate GREEN (profundum 128, vorago 109, membrum 65 cases).
+   - No CPU run for Profundum or anything else on this branch: you ruled that preset-loading changes don't touch
+     `process()`.
+
+## Follow-ups done on 2026-12-01 (you picked them)
+
+- Profundum and Vorago load defaults for a missing or invalid field (5f86cb86, 0a99aac7; above).
+- Seraphis: a state without the partials block clears the partial edits (e13a4699; above).
+- `tools/affected-tests.js`: a root-CMake line that only touches a tool executable's link or include lines is no
+  longer build-wide (b3ca8db7).
+- `tools/run-cpu-tests.js --no-long` leaves out the `[long]` renders (b3ca8db7). It now uses a timing reach: state,
+  preset, controller and editor work never triggers a timing run, and each changed file is printed with
+  `timing: yes/no (reason)` (c61c787a).
+- `tools/hooks/guard-test-scope.js` no longer reads a CMake source-list edit as "nothing a compiler sees"
+  (445d20d8).
+- The preset generators have a clang-tidy target, `generators` (part of `all`); its 358 warnings are fixed and the
+  generators still write the committed presets byte for byte (cd0c34e8).
+- The slowest Membrum and Vorago gate shards are split into smaller cases (894309c2).
+- CLAUDE.md describes the timing reach, `--no-long` and the generators target (6bfcd69f).
+
+The timing follow-ups (the Seraphis Edit gesture measurement, the Seraphis cases red on main, the 41-minute Vorago
+CPU suite) are dropped: you called them flaky machine results that passed before.
 
 ## Waiting for you
 
-1. **Profundum and Vorago: a field missing from a short or invalid state.** Keep the previous value, or load the
-   default?
-   - Every other plugin now loads defaults. The Profundum and Vorago specs say keep the previous value (Profundum
-     FR-044 / FR-045, SC-012, SC-013(c); Vorago C-7, FR-040 / FR-045, SC-010.4).
-   - Vorago is committed as keep-previous (b64dfa7e). Switching to defaults later: seed the reader with defaults and
-     rewrite about 1 h of tests.
-   - Profundum's one-reader task (T9.7) is parked as a stash ("T9.7 Profundum one-reader WIP"; its 73 presets are
-     byte-identical). Options:
-     - (a) defaults in both editor and audio, and amend the spec: 1-2 h, recommended by lane B and the orchestrator;
-     - (b) the reader starts from the current values: half a day, riskier;
-     - (c) a hybrid.
-2. **Seraphis, the partials block:** a preset from before Phase 11 has no partials block, so loading it keeps the
-   instance's partial edits on the new sound. That is committed (dc42f1b5). Resetting to no overrides instead costs
-   about 2-3 h: clear the partial positions in HarmonicCloud and the engine, in shared dsp/ code, plus a test.
-3. **Follow-ups to offer:**
-   - `tools/affected-tests.js`: treat a root-CMake line that only touches a tool target (its link or include lines)
-     as not build-wide. Every merge gate in this run had to work around it.
-   - `tools/*_preset_generator.cpp` are in no clang-tidy target.
-   - `tools/hooks/guard-test-scope.js` read a CMake source-list edit as "changes nothing a compiler sees" and blocked
-     a build.
-   - Slow shards to split: Membrum's slowest takes about 240 s (median about 50 s); Vorago's
-     Vorago_PresetSweep_ShortBounded about 203 s.
-   - Seraphis Edit gesture in flight (`ui_perf_test.cpp:1828`): the test subtracts two best-of-trials timings, and
-     its run-to-run spread (about −175 to +420 µs) is wider than its 107 µs budget. Measure it with more trials or a
-     median of differences. Never loosen the budget.
-   - Seraphis timing cases that fail on main or on the pre-change build: Full polyphony (1-2 % over), Cloud frame
-     difference, the Parameter push regression check, `ui_perf_test.cpp:1666` and `param_perf_test.cpp:2830`.
-   - The Vorago CPU suite takes 41 minutes (Vorago_PresetCpu and Vorago_ProcessorCpu).
-   - `tools/run-cpu-tests.js` cannot leave out `[long]`: its filter includes them, and a build-wide change runs them
-     all, one after another (63 minutes once). This pass used a scratchpad copy of its loop with `[long]`
-     excluded. A switch to exclude them, or narrowing what counts as build-wide (the root-CMake follow-up above),
-     would fix it.
+Nothing.
