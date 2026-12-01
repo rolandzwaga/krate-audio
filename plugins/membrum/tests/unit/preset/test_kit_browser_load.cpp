@@ -576,7 +576,7 @@ Membrum::State::KitSnapshot savedKitSnapshot(KitBrowserPair& pair)
     REQUIRE(pair.proc->writeSubPresetForTest(Membrum::kKitPresetKind, 0, &saved) == kResultOk);
     saved.seek(0, IBStream::kIBSeekSet, nullptr);
     Membrum::State::KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(&saved, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(&saved, kit) == kResultOk);
     return kit;
 }
 

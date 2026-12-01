@@ -548,7 +548,7 @@ inline FactoryKit loadFactoryKit(int index)
     int32 w = 0;
     ms.write(k.comp.data(), static_cast<int32>(k.comp.size()), &w);
     ms.seek(0, IBStream::kIBSeekSet, nullptr);
-    k.ok = (Membrum::State::readKitBlob(&ms, k.snap) == kResultOk);
+    k.ok = (Membrum::State::readComponentState(&ms, k.snap) == kResultOk);
     return k;
 }
 

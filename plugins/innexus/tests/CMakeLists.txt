@@ -67,6 +67,7 @@ add_executable(innexus_tests
     unit/vst/factory_preset_round_trip_test.cpp
     # The component-state bytes are pinned (state-path audit T4, route C)
     unit/vst/state_writer_pin_test.cpp
+    unit/vst/component_state_paths_test.cpp   # state-path Phase 5 T9.8: one state through both load paths
     # A saved state reloads to itself (state-path audit T4, route C)
     unit/vst/state_fixed_point_test.cpp
     # Innexus parameter ranges, one copy (state-path audit T4, route C)
@@ -224,6 +225,7 @@ target_include_directories(innexus_tests
 target_compile_definitions(innexus_tests
     PRIVATE
         INNEXUS_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        INNEXUS_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"  # state-path T9.8: the version-2 factory presets, frozen
 )
 
 target_compile_features(innexus_tests PRIVATE cxx_std_20)

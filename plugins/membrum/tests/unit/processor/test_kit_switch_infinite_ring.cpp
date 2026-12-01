@@ -444,7 +444,7 @@ void runPerPadSustainTest(const std::string& subcat, const std::string& kitName,
 
     // Decode the kit so we can iterate the enabled pads.
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
 
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
     {
@@ -684,7 +684,7 @@ void runRapidHitSingleKitTest(const std::string& subcat,
     }
 
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
 
     // Build the list of enabled pads.
     std::vector<int16> enabled;
@@ -819,7 +819,7 @@ void runRapidHitWithVelocityVariation(const std::string& subcat,
     }
 
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
 
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
@@ -911,7 +911,7 @@ void runRapidNoteOnOffPairs(const std::string& subcat,
     }
 
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
 
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
@@ -1661,7 +1661,7 @@ TEST_CASE("Diagnostic: dump installed Jazz Brushes snare params",
     auto kitStream = loadFactoryPreset("Acoustic", "Jazz Brushes");
     if (!kitStream) { WARN("preset missing"); return; }
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
     const auto& snare = kit.pads[2];
     WARN("Snare exciter=" << static_cast<int>(snare.exciterType)
          << " body=" << static_cast<int>(snare.bodyModel));
@@ -1713,7 +1713,7 @@ TEST_CASE("Recipe: JB → Tabla → JB never produces tonal output on any pad",
     {
         blob->seek(0, IBStream::kIBSeekSet, nullptr);
         KitSnapshot kit;
-        REQUIRE(Membrum::State::readKitBlob(blob, kit) == kResultOk);
+        REQUIRE(Membrum::State::readComponentState(blob, kit) == kResultOk);
         std::vector<int16> pads;
         for (int p = 0; p < Membrum::kNumPads; ++p)
             if (kit.pads[static_cast<std::size_t>(p)].sound[Membrum::kSlotEnabled] >= 0.5)
@@ -2085,7 +2085,7 @@ TEST_CASE("Stress: 50 iterations of rapid hits + quiet on Jazz Brushes",
     }
 
     KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(kitStream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(kitStream, kit) == kResultOk);
     std::vector<int16> enabled;
     for (int pad = 0; pad < Membrum::kNumPads; ++pad)
         if (kit.pads[static_cast<std::size_t>(pad)].sound[Membrum::kSlotEnabled] >= 0.5)

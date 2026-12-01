@@ -13,7 +13,7 @@
 //
 // Harness (the audit limiter probe's, specs/membrum-audit/probes/
 // audit_limiter_probe.cpp.txt): one heap DrumVoice per render, 48 kHz, blocks of
-// 256, the pad's PadConfig from the factory .vstpreset through State::readKitBlob,
+// 256, the pad's PadConfig from the factory .vstpreset through State::readComponentState,
 // State::applyPadSnapshot and applyPadConfigToVoice.
 // ==============================================================================
 
@@ -72,7 +72,7 @@ bool loadKit(const char* category, const char* name, Membrum::State::KitSnapshot
     int32 w = 0;
     ms.write(comp.data(), static_cast<int32>(comp.size()), &w);
     ms.seek(0, IBStream::kIBSeekSet, nullptr);
-    return Membrum::State::readKitBlob(&ms, snap) == kResultOk;
+    return Membrum::State::readComponentState(&ms, snap) == kResultOk;
 }
 
 struct Meas

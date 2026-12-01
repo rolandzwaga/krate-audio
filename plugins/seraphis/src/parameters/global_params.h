@@ -8,8 +8,8 @@
 // kSeedId, plus TWO deliberate divergences:
 //   1. clampPolyphony() (see below);
 //   2. the seed's state functions are a SEPARATE, explicitly-positioned trio
-//      (saveGlobalSeed / loadGlobalSeed / loadGlobalSeedToController) written
-//      AFTER the [macro] block, NOT a fourth field inside saveGlobalParams -
+//      (writeGlobalSeedState / readGlobalSeedState / globalSeedStateToController) written
+//      AFTER the [macro] block, NOT a fourth field inside writeGlobalState -
 //      see the banner above them (FR-091a, plan section 5.2).
 // ==============================================================================
 
@@ -55,9 +55,39 @@ struct GlobalParams {
     /// kEngineSeed == kReverbSeed == 1u survives as the registered default.
     ///
     /// It is stored and persisted SEPARATELY from the three fields above - see
-    /// saveGlobalSeed / loadGlobalSeed at the bottom of this header.
+    /// writeGlobalSeedState / readGlobalSeedState at the bottom of this header.
     std::atomic<int> seedIndex{0};
 };
+
+// ==============================================================================
+// GlobalState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in GlobalParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct GlobalState {
+    float masterGain{1.0f};
+    int polyphony{8};
+    bool softLimit{true};
+    int seedIndex{0};  ///< FR-091a, its own block after [macro] (writeGlobalSeedState)
+};
+
+/// The saved fields of @p params.
+inline GlobalState toGlobalState(const GlobalParams& params) {
+    GlobalState s;
+    s.masterGain = params.masterGain.load(std::memory_order_relaxed);
+    s.polyphony = params.polyphony.load(std::memory_order_relaxed);
+    s.softLimit = params.softLimit.load(std::memory_order_relaxed);
+    s.seedIndex = params.seedIndex.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyGlobalState(const GlobalState& s, GlobalParams& params) {
+    params.masterGain.store(s.masterGain, std::memory_order_relaxed);
+    params.polyphony.store(s.polyphony, std::memory_order_relaxed);
+    params.softLimit.store(s.softLimit, std::memory_order_relaxed);
+    params.seedIndex.store(s.seedIndex, std::memory_order_relaxed);
+}
 
 // ==============================================================================
 // The ONE conversion into the engine's polyphony domain
@@ -198,7 +228,7 @@ inline Steinberg::tresult formatGlobalParam(
 // State Persistence - 12 bytes (float + int32 + int32)
 // ==============================================================================
 // THE SHAPE OF THIS BLOCK IS FROZEN AT PHASE 8's THREE FIELDS (FR-091a). The
-// Phase 9 seed is NOT written here and MUST NOT be: loadGlobalParams is a fixed
+// Phase 9 seed is NOT written here and MUST NOT be: readGlobalState is a fixed
 // three-field sequential reader with no version parameter, so a v2 reader that
 // consumed a fourth field here would eat `dream`'s four bytes as `seed` on every
 // version-1 stream, shift the whole [macro] block by one field, and hit EOF
@@ -208,27 +238,26 @@ inline Steinberg::tresult formatGlobalParam(
 // [macro] (plan section 5.2).
 // ==============================================================================
 
-inline void saveGlobalParams(const GlobalParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.masterGain.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.polyphony.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.softLimit.load(std::memory_order_relaxed) ? 1 : 0);
+inline void writeGlobalState(const GlobalState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.masterGain);
+    streamer.writeInt32(state.polyphony);
+    streamer.writeInt32(state.softLimit ? 1 : 0);
 }
 
 /// EOF-safe: a failed read leaves the atomic at its default and returns false.
-inline bool loadGlobalParams(GlobalParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readGlobalState(GlobalState& state, Steinberg::IBStreamer& streamer) {
     float floatVal = 1.0f;
     Steinberg::int32 intVal = 0;
 
     if (!streamer.readFloat(floatVal)) { return false; }
-    params.masterGain.store(floatVal, std::memory_order_relaxed);
+    state.masterGain = floatVal;
 
     if (!streamer.readInt32(intVal)) { return false; }
     // clampPolyphony, NOT the raw stream value - see the banner above.
-    params.polyphony.store(static_cast<int>(clampPolyphony(intVal)),
-                           std::memory_order_relaxed);
+    state.polyphony = static_cast<int>(clampPolyphony(intVal));
 
     if (!streamer.readInt32(intVal)) { return false; }
-    params.softLimit.store(intVal != 0, std::memory_order_relaxed);
+    state.softLimit = intVal != 0;
 
     return true;
 }
@@ -238,22 +267,18 @@ inline bool loadGlobalParams(GlobalParams& params, Steinberg::IBStreamer& stream
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadGlobalParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
+inline void globalStateToController(const GlobalState& state, const SetParamFunc& setParam) {
 
     float floatVal = 0.0f;
     Steinberg::int32 intVal = 0;
 
-    if (streamer.readFloat(floatVal)) {
-        setParam(kMasterGainId, static_cast<double>(floatVal) / 2.0);
-    }
-    if (streamer.readInt32(intVal)) {
-        setParam(kPolyphonyId,
-                 (static_cast<double>(clampPolyphony(intVal)) - 1.0) / 15.0);
-    }
-    if (streamer.readInt32(intVal)) {
-        setParam(kSoftLimitId, intVal != 0 ? 1.0 : 0.0);
-    }
+    floatVal = state.masterGain;
+    setParam(kMasterGainId, static_cast<double>(floatVal) / 2.0);
+    intVal = state.polyphony;
+    setParam(kPolyphonyId,
+             (static_cast<double>(clampPolyphony(intVal)) - 1.0) / 15.0);
+    intVal = state.softLimit ? 1 : 0;
+    setParam(kSoftLimitId, intVal != 0 ? 1.0 : 0.0);
 }
 
 // ==============================================================================
@@ -265,40 +290,31 @@ inline void loadGlobalParamsToController(
 // (plan section 5.1) - so a v1 stream loads correctly and the seed simply stays
 // at its registered default of index 0.
 //
-// Neither loadGlobalParams nor loadGlobalParamsToController gains a version
+// Neither readGlobalState nor globalStateToController gains a version
 // parameter: with this placement neither needs one, and a version-aware
 // fixed-sequence reader is exactly the failure mode C-8 records.
 // ==============================================================================
 
-inline void saveGlobalSeed(const GlobalParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeInt32(
-        static_cast<Steinberg::int32>(params.seedIndex.load(std::memory_order_relaxed)));
+inline void writeGlobalSeedState(const GlobalState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.seedIndex));
 }
 
 /// EOF-safe: a failed read leaves seedIndex at its default (0) and returns
 /// false, which is not an error - it is exactly what a version-1 stream does.
-inline bool loadGlobalSeed(GlobalParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readGlobalSeedState(GlobalState& state, Steinberg::IBStreamer& streamer) {
     Steinberg::int32 intVal = 0;
 
     if (!streamer.readInt32(intVal)) { return false; }
     // Clamped, for the same reason clampPolyphony exists: an out-of-range index
     // from a corrupt stream must not reach kSeedValues[] or FR-042's detector.
-    params.seedIndex.store(std::clamp(static_cast<int>(intVal), 0, 15),
-                           std::memory_order_relaxed);
+    state.seedIndex = std::clamp(static_cast<int>(intVal), 0, 15);
 
     return true;
 }
 
 template <typename SetParamFunc>
-inline void loadGlobalSeedToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
-
-    Steinberg::int32 intVal = 0;
-
-    if (streamer.readInt32(intVal)) {
-        setParam(kSeedId,
-                 static_cast<double>(std::clamp(static_cast<int>(intVal), 0, 15)) / 15.0);
-    }
+inline void globalSeedStateToController(const GlobalState& state, const SetParamFunc& setParam) {
+    setParam(kSeedId, static_cast<double>(state.seedIndex) / 15.0);
 }
 
 }  // namespace Seraphis

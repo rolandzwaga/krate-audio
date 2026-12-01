@@ -109,6 +109,7 @@ static void logViewHierarchy(VSTGUI::CView* view, std::ofstream& log, int depth 
 #endif
 
 #include "parameters/bbd_params.h"
+#include "parameters/component_state.h"
 #include "parameters/digital_params.h"
 #include "parameters/freeze_params.h"
 #include "parameters/granular_params.h"
@@ -275,44 +276,19 @@ Steinberg::tresult PLUGIN_API Controller::setComponentState(
         return Steinberg::kResultFalse;
     }
 
-    Steinberg::IBStreamer streamer(state, kLittleEndian);
+    // The one reader of the Iterum state layout (parameters/component_state.h), every layout and
+    // migration in it, then one mapping to normalized parameters
+    ComponentState loaded;
+    if (readComponentState(state, loaded) != Steinberg::kResultTrue) {
+        return Steinberg::kResultFalse;
+    }
 
     bulkParamLoad_ = true;  // Suppress per-param view updates during bulk load
     FrameInvalidationGuard frameGuard(activeEditor_);  // Suppress VSTGUI invalidRect
 
-    // Read global parameters (must match Processor::getState order)
-    float gain = 0.5f;
-    if (streamer.readFloat(gain)) {
-        // Convert from linear gain to normalized parameter value
-        // gain range: 0.0 to 2.0, normalized = gain / 2.0
-        setParamNormalized(kGainId, static_cast<double>(gain / 2.0f));
-    }
-
-    // Note: bypass removed - DAWs provide their own bypass functionality
-
-    Steinberg::int32 mode = 0;
-    if (streamer.readInt32(mode)) {
-        // Convert mode index (0-9) to normalized (0.0-1.0)
-        setParamNormalized(kModeId, static_cast<double>(mode) / 9.0);
-    }
-
-    // ==========================================================================
-    // Sync mode-specific parameters (order MUST match Processor::getState)
-    // ==========================================================================
-
-    syncGranularParamsToController(streamer, *this);  // Granular Delay (spec 034)
-    syncSpectralParamsToController(streamer, *this);  // Spectral Delay (spec 033)
-    syncFreezeParamsToController(streamer, *this);    // Freeze Mode (spec 031)
-    syncReverseParamsToController(streamer, *this);   // Reverse Delay (spec 030)
-    syncShimmerParamsToController(streamer, *this);   // Shimmer Delay (spec 029)
-    syncTapeParamsToController(streamer, *this);      // Tape Delay (spec 024)
-    syncBBDParamsToController(streamer, *this);       // BBD Delay (spec 025)
-    syncDigitalParamsToController(streamer, *this);   // Digital Delay (spec 026)
-    syncPingPongParamsToController(streamer, *this);  // PingPong Delay (spec 027)
-    syncMultiTapParamsToController(streamer, *this);  // MultiTap Delay (spec 028)
-    syncTapeSyncParamsToController(streamer, *this);  // Tape tempo sync (after every mode)
-    syncMultiTapLengthParamsToController(streamer, *this);  // MultiTap Custom Length
-    syncFreezeCaptureParamsToController(streamer, *this);  // Freeze Hold / Capture / Dry Mode (the last fields)
+    componentStateToController(loaded, [this](Steinberg::Vst::ParamID id, double normalized) {
+        setParamNormalized(id, normalized);
+    });
 
     bulkParamLoad_ = false;  // Re-enable per-param view updates
     syncAllViews();           // Single batch sync of all custom views

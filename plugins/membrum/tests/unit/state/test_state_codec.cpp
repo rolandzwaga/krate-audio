@@ -32,7 +32,7 @@ using Membrum::State::KitSnapshot;
 using Membrum::State::PadSnapshot;
 using Membrum::State::PadPresetSnapshot;
 using Membrum::State::writeKitBlob;
-using Membrum::State::readKitBlob;
+using Membrum::State::readComponentState;
 using Membrum::State::writePadPresetBlob;
 using Membrum::State::readPadPresetBlob;
 using Membrum::State::toPadSnapshot;
@@ -367,7 +367,7 @@ void checkReleasedKitFixture(const char* fileName, int32 version)
     const std::size_t n = kitSlotsOf(version);
 
     KitSnapshot got;
-    REQUIRE(readKitBlob(chunk, got) == kResultOk);
+    REQUIRE(readComponentState(chunk, got) == kResultOk);
 
     CHECK(got.maxPolyphony == std::clamp(static_cast<int>(raw.maxPoly), 4, 16));
     CHECK(got.voiceStealingPolicy == std::clamp(static_cast<int>(raw.steal), 0, 2));
@@ -433,7 +433,7 @@ void checkReleasedKitFixture(const char* fileName, int32 version)
     MemoryStream v5Stream;
     writeRawKit(v5Stream, asV5);
     KitSnapshot viaV5;
-    REQUIRE(readKitBlob(&v5Stream, viaV5) == kResultOk);
+    REQUIRE(readComponentState(&v5Stream, viaV5) == kResultOk);
     CHECK(kitsEquivalent(got, viaV5, 1e-12));
 }
 
@@ -474,7 +474,7 @@ TEST_CASE("state_codec: kit blob round-trip preserves populated snapshot",
     stream.seek(0, IBStream::kIBSeekSet, nullptr);
 
     KitSnapshot dst;
-    REQUIRE(readKitBlob(&stream, dst) == kResultOk);
+    REQUIRE(readComponentState(&stream, dst) == kResultOk);
 
     CHECK(dst.maxPolyphony        == src.maxPolyphony);
     CHECK(dst.voiceStealingPolicy == src.voiceStealingPolicy);
@@ -495,7 +495,7 @@ TEST_CASE("state_codec: kit blob round-trip preserves populated snapshot",
     CHECK(dst.uiMode == 0);
 }
 
-TEST_CASE("state_codec: readKitBlob accepts the released versions 1, 2, 5, the development version 6 and the current one and rejects every other",
+TEST_CASE("state_codec: readComponentState accepts the released versions 1, 2, 5, the development version 6 and the current one and rejects every other",
           "[state_codec][migration]")
 {
     // Released builds wrote version 1 (membrum/v0.9.0, v0.9.1), 2
@@ -509,7 +509,7 @@ TEST_CASE("state_codec: readKitBlob accepts the released versions 1, 2, 5, the d
         MemoryStream stream;
         writeRawKit(stream, makeRawKit(version));
         KitSnapshot dst;
-        CHECK(readKitBlob(&stream, dst) == kResultOk);
+        CHECK(readComponentState(&stream, dst) == kResultOk);
     }
 
     // No release wrote 3 or 4, and nothing newer than the current version
@@ -523,7 +523,7 @@ TEST_CASE("state_codec: readKitBlob accepts the released versions 1, 2, 5, the d
         writeRawKit(stream, raw);
         const KitSnapshot before = makePopulatedKit();
         KitSnapshot dst = before;
-        CHECK(readKitBlob(&stream, dst) == kResultFalse);
+        CHECK(readComponentState(&stream, dst) == kResultFalse);
         CHECK(kitsEquivalent(dst, before));
     }
 }
@@ -627,7 +627,7 @@ TEST_CASE("state_codec: uiMode is optional on read, round-trips when written",
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
 
         KitSnapshot dst;
-        REQUIRE(readKitBlob(&stream, dst) == kResultOk);
+        REQUIRE(readComponentState(&stream, dst) == kResultOk);
         CHECK(dst.hasSession);
         CHECK(dst.uiMode == 1);
     }
@@ -643,7 +643,7 @@ TEST_CASE("state_codec: uiMode is optional on read, round-trips when written",
 
         KitSnapshot dst;
         dst.uiMode = 0;
-        REQUIRE(readKitBlob(&stream, dst) == kResultOk);
+        REQUIRE(readComponentState(&stream, dst) == kResultOk);
         CHECK(!dst.hasSession);
         CHECK(dst.uiMode == 0);
     }
@@ -850,7 +850,7 @@ TEST_CASE("state_codec: Kettle (slot 59) round-trips at the current version and 
         REQUIRE(writeKitBlob(&stream, kit) == kResultOk);
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         KitSnapshot back;
-        REQUIRE(readKitBlob(&stream, back) == kResultOk);
+        REQUIRE(readComponentState(&stream, back) == kResultOk);
         Membrum::PadConfig loaded;
         applyPadSnapshot(back.pads[4], loaded);
         CHECK(loaded.kettle == 0.37f);
@@ -875,7 +875,7 @@ TEST_CASE("state_codec: Kettle (slot 59) round-trips at the current version and 
             KitSnapshot dst;
             for (auto& pad : dst.pads)
                 pad.sound[Membrum::kSlotKettle] = 0.9;  // a read must overwrite it
-            REQUIRE(readKitBlob(&stream, dst) == kResultOk);
+            REQUIRE(readComponentState(&stream, dst) == kResultOk);
             for (const auto& pad : dst.pads)
                 CHECK(pad.sound[Membrum::kSlotKettle] == 0.0);
 
@@ -900,7 +900,7 @@ TEST_CASE("state_codec: Kettle (slot 59) round-trips at the current version and 
         stream.write(bytes.data(), static_cast<int32>(bytes.size()), nullptr);
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         KitSnapshot kit;
-        REQUIRE(readKitBlob(&stream, kit) == kResultOk);
+        REQUIRE(readComponentState(&stream, kit) == kResultOk);
         for (std::size_t p = 0; p < kit.pads.size(); ++p)
         {
             INFO("pad " << p);
@@ -929,7 +929,7 @@ TEST_CASE("state_codec: Noise Cloud (slot 61) round-trips at the current version
         REQUIRE(writeKitBlob(&stream, kit) == kResultOk);
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         KitSnapshot back;
-        REQUIRE(readKitBlob(&stream, back) == kResultOk);
+        REQUIRE(readComponentState(&stream, back) == kResultOk);
         Membrum::PadConfig loaded;
         applyPadSnapshot(back.pads[9], loaded);
         CHECK(loaded.noiseCloud == 1.0f);
@@ -959,7 +959,7 @@ TEST_CASE("state_codec: Noise Cloud (slot 61) round-trips at the current version
             KitSnapshot dst;
             for (auto& pad : dst.pads)
                 pad.sound[Membrum::kSlotNoiseCloud] = 0.9;  // a read must overwrite it
-            REQUIRE(readKitBlob(&stream, dst) == kResultOk);
+            REQUIRE(readComponentState(&stream, dst) == kResultOk);
             for (const auto& pad : dst.pads)
                 CHECK(pad.sound[Membrum::kSlotNoiseCloud] == 0.0);
 
@@ -991,7 +991,7 @@ TEST_CASE("state_codec: Head Coupling (slot 62) round-trips at the current versi
         REQUIRE(writeKitBlob(&stream, kit) == kResultOk);
         stream.seek(0, IBStream::kIBSeekSet, nullptr);
         KitSnapshot back;
-        REQUIRE(readKitBlob(&stream, back) == kResultOk);
+        REQUIRE(readComponentState(&stream, back) == kResultOk);
         Membrum::PadConfig loaded;
         applyPadSnapshot(back.pads[4], loaded);
         CHECK(loaded.headCoupling == 0.75f);
@@ -1021,7 +1021,7 @@ TEST_CASE("state_codec: Head Coupling (slot 62) round-trips at the current versi
             KitSnapshot dst;
             for (auto& pad : dst.pads)
                 pad.sound[Membrum::kSlotHeadCoupling] = 0.9;  // a read must overwrite it
-            REQUIRE(readKitBlob(&stream, dst) == kResultOk);
+            REQUIRE(readComponentState(&stream, dst) == kResultOk);
             for (const auto& pad : dst.pads)
             {
                 CHECK(pad.sound[Membrum::kSlotHeadCoupling] == 0.0);

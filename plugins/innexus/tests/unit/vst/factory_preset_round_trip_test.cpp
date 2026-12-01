@@ -5,7 +5,7 @@
 // (a factory preset names no instance). Every shipped preset, loaded into the real Processor, must come back from
 // getState byte for byte with that trailer cut the same way: a factory preset is a fixed point of load and save.
 
-#include "processor/component_state.h"
+#include "state/component_state.h"
 #include "processor/processor.h"
 
 #include "factory_preset_round_trip.h"

@@ -120,6 +120,74 @@ struct MultiTapParams {
 };
 
 // ==============================================================================
+// MultiTapState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in MultiTapParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct MultiTapState {
+    int noteValue{Parameters::kNoteValueDefaultIndex};
+    int noteModifier{0};
+    int timingPattern{2};
+    int spatialPattern{2};
+    int tapCount{4};
+    int snapDivision{14};
+    float feedback{0.5f};
+    float feedbackLPCutoff{20000.0f};
+    float feedbackHPCutoff{20.0f};
+    float morphTime{500.0f};
+    float dryWet{0.5f};
+    int customLength{kCustomLengthDefaultIndex};
+    std::array<float, kCustomPatternMaxTaps> customTimeRatios{};
+    std::array<float, kCustomPatternMaxTaps> customLevels{};
+
+    MultiTapState() {
+        for (size_t i = 0; i < kCustomPatternMaxTaps; ++i) {
+            customTimeRatios[i] = kDefaultCustomTimeRatios[i];
+            // Default: full level (1.0)
+            customLevels[i] = 1.0f;
+        }
+    }
+};
+
+/// The saved fields of @p params.
+inline MultiTapState toMultiTapState(const MultiTapParams& params) {
+    MultiTapState s;
+    s.noteValue = params.noteValue.load(std::memory_order_relaxed);
+    s.noteModifier = params.noteModifier.load(std::memory_order_relaxed);
+    s.timingPattern = params.timingPattern.load(std::memory_order_relaxed);
+    s.spatialPattern = params.spatialPattern.load(std::memory_order_relaxed);
+    s.tapCount = params.tapCount.load(std::memory_order_relaxed);
+    s.snapDivision = params.snapDivision.load(std::memory_order_relaxed);
+    s.feedback = params.feedback.load(std::memory_order_relaxed);
+    s.feedbackLPCutoff = params.feedbackLPCutoff.load(std::memory_order_relaxed);
+    s.feedbackHPCutoff = params.feedbackHPCutoff.load(std::memory_order_relaxed);
+    s.morphTime = params.morphTime.load(std::memory_order_relaxed);
+    s.dryWet = params.dryWet.load(std::memory_order_relaxed);
+    s.customLength = params.customLength.load(std::memory_order_relaxed);
+    for (size_t i = 0; i < s.customTimeRatios.size(); ++i) s.customTimeRatios[i] = params.customTimeRatios[i].load(std::memory_order_relaxed);
+    for (size_t i = 0; i < s.customLevels.size(); ++i) s.customLevels[i] = params.customLevels[i].load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyMultiTapState(const MultiTapState& s, MultiTapParams& params) {
+    params.noteValue.store(s.noteValue, std::memory_order_relaxed);
+    params.noteModifier.store(s.noteModifier, std::memory_order_relaxed);
+    params.timingPattern.store(s.timingPattern, std::memory_order_relaxed);
+    params.spatialPattern.store(s.spatialPattern, std::memory_order_relaxed);
+    params.tapCount.store(s.tapCount, std::memory_order_relaxed);
+    params.snapDivision.store(s.snapDivision, std::memory_order_relaxed);
+    params.feedback.store(s.feedback, std::memory_order_relaxed);
+    params.feedbackLPCutoff.store(s.feedbackLPCutoff, std::memory_order_relaxed);
+    params.feedbackHPCutoff.store(s.feedbackHPCutoff, std::memory_order_relaxed);
+    params.morphTime.store(s.morphTime, std::memory_order_relaxed);
+    params.dryWet.store(s.dryWet, std::memory_order_relaxed);
+    params.customLength.store(s.customLength, std::memory_order_relaxed);
+    for (size_t i = 0; i < s.customTimeRatios.size(); ++i) params.customTimeRatios[i].store(s.customTimeRatios[i], std::memory_order_relaxed);
+    for (size_t i = 0; i < s.customLevels.size(); ++i) params.customLevels[i].store(s.customLevels[i], std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 
@@ -527,93 +595,91 @@ inline Steinberg::tresult parseMultiTapParam(
 // State Persistence
 // ==============================================================================
 
-inline void saveMultiTapParams(const MultiTapParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeInt32(params.noteValue.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noteModifier.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.timingPattern.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.spatialPattern.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.tapCount.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedback.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedbackLPCutoff.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedbackHPCutoff.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.morphTime.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.dryWet.load(std::memory_order_relaxed));
+inline void writeMultiTapState(const MultiTapState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeInt32(state.noteValue);
+    streamer.writeInt32(state.noteModifier);
+    streamer.writeInt32(state.timingPattern);
+    streamer.writeInt32(state.spatialPattern);
+    streamer.writeInt32(state.tapCount);
+    streamer.writeFloat(state.feedback);
+    streamer.writeFloat(state.feedbackLPCutoff);
+    streamer.writeFloat(state.feedbackHPCutoff);
+    streamer.writeFloat(state.morphTime);
+    streamer.writeFloat(state.dryWet);
 
     // Custom Pattern Data (spec 046)
     for (size_t i = 0; i < kCustomPatternMaxTaps; ++i) {
-        streamer.writeFloat(params.customTimeRatios[i].load(std::memory_order_relaxed));
+        streamer.writeFloat(state.customTimeRatios[i]);
     }
     for (size_t i = 0; i < kCustomPatternMaxTaps; ++i) {
-        streamer.writeFloat(params.customLevels[i].load(std::memory_order_relaxed));
+        streamer.writeFloat(state.customLevels[i]);
     }
 
     // Snap Division (spec 046 - grid snapping)
-    streamer.writeInt32(params.snapDivision.load(std::memory_order_relaxed));
+    streamer.writeInt32(state.snapDivision);
 }
 
-inline void loadMultiTapParams(MultiTapParams& params, Steinberg::IBStreamer& streamer) {
+inline void readMultiTapState(MultiTapState& state, Steinberg::IBStreamer& streamer) {
     float floatVal = 0.0f;
     Steinberg::int32 intVal = 0;
 
     streamer.readInt32(intVal);
-    params.noteValue.store(intVal, std::memory_order_relaxed);
+    state.noteValue = intVal;
 
     streamer.readInt32(intVal);
-    params.noteModifier.store(intVal, std::memory_order_relaxed);
+    state.noteModifier = intVal;
 
     streamer.readInt32(intVal);
-    params.timingPattern.store(intVal, std::memory_order_relaxed);
+    state.timingPattern = intVal;
 
     streamer.readInt32(intVal);
-    params.spatialPattern.store(intVal, std::memory_order_relaxed);
+    state.spatialPattern = intVal;
 
     streamer.readInt32(intVal);
-    params.tapCount.store(intVal, std::memory_order_relaxed);
+    state.tapCount = intVal;
 
     streamer.readFloat(floatVal);
-    params.feedback.store(floatVal, std::memory_order_relaxed);
+    state.feedback = floatVal;
 
     streamer.readFloat(floatVal);
-    params.feedbackLPCutoff.store(floatVal, std::memory_order_relaxed);
+    state.feedbackLPCutoff = floatVal;
 
     streamer.readFloat(floatVal);
-    params.feedbackHPCutoff.store(floatVal, std::memory_order_relaxed);
+    state.feedbackHPCutoff = floatVal;
 
     streamer.readFloat(floatVal);
-    params.morphTime.store(floatVal, std::memory_order_relaxed);
+    state.morphTime = floatVal;
 
     streamer.readFloat(floatVal);
-    params.dryWet.store(floatVal, std::memory_order_relaxed);
+    state.dryWet = floatVal;
 
     // Custom Pattern Data (spec 046) - read if available for backward compatibility
     // Old presets without custom pattern data will retain defaults
     for (size_t i = 0; i < kCustomPatternMaxTaps; ++i) {
         if (streamer.readFloat(floatVal)) {
-            params.customTimeRatios[i].store(floatVal, std::memory_order_relaxed);
+            state.customTimeRatios[i] = floatVal;
         }
     }
     for (size_t i = 0; i < kCustomPatternMaxTaps; ++i) {
         if (streamer.readFloat(floatVal)) {
-            params.customLevels[i].store(floatVal, std::memory_order_relaxed);
+            state.customLevels[i] = floatVal;
         }
     }
 
     // Snap Division (spec 046 - grid snapping) - read if available
     if (streamer.readInt32(intVal)) {
-        params.snapDivision.store(intVal, std::memory_order_relaxed);
+        state.snapDivision = intVal;
     }
 }
 
 // ==============================================================================
-// Controller State Sync (from IBStreamer)
+// Controller State Sync (from the saved fields)
 // ==============================================================================
 
-// Template function that reads MultiTap params from streamer and calls setParam callback
+// Template function that maps the saved MultiTap fields to normalized values through setParam
 // SetParamFunc signature: void(Steinberg::Vst::ParamID paramId, double normalizedValue)
 template<typename SetParamFunc>
-inline void loadMultiTapParamsToController(
-    Steinberg::IBStreamer& streamer,
-    SetParamFunc setParam)
+inline void multiTapStateToController(const MultiTapState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -621,139 +687,100 @@ inline void loadMultiTapParamsToController(
     float floatVal = 0.0f;
 
     // Note Value: 0-9 -> normalized = val/9
-    if (streamer.readInt32(intVal)) {
-        setParam(kMultiTapNoteValueId,
-            static_cast<double>(intVal) / 9.0);
-    }
+    intVal = state.noteValue;
+    setParam(kMultiTapNoteValueId,
+        static_cast<double>(intVal) / 9.0);
 
     // Note Modifier: 0-2 -> normalized = val/2
-    if (streamer.readInt32(intVal)) {
-        setParam(kMultiTapNoteModifierId,
-            static_cast<double>(intVal) / 2.0);
-    }
+    intVal = state.noteModifier;
+    setParam(kMultiTapNoteModifierId,
+        static_cast<double>(intVal) / 2.0);
 
     // Timing Pattern: 0-19 -> normalized = val/19
-    if (streamer.readInt32(intVal)) {
-        setParam(kMultiTapTimingPatternId,
-            static_cast<double>(intVal) / 19.0);
-    }
+    intVal = state.timingPattern;
+    setParam(kMultiTapTimingPatternId,
+        static_cast<double>(intVal) / 19.0);
 
     // Spatial Pattern: 0-6 -> normalized = val/6
-    if (streamer.readInt32(intVal)) {
-        setParam(kMultiTapSpatialPatternId,
-            static_cast<double>(intVal) / 6.0);
-    }
+    intVal = state.spatialPattern;
+    setParam(kMultiTapSpatialPatternId,
+        static_cast<double>(intVal) / 6.0);
 
     // Tap Count: 2-16 -> normalized = (val-2)/14
-    if (streamer.readInt32(intVal)) {
-        setParam(kMultiTapTapCountId,
-            static_cast<double>(intVal - 2) / 14.0);
-    }
+    intVal = state.tapCount;
+    setParam(kMultiTapTapCountId,
+        static_cast<double>(intVal - 2) / 14.0);
 
     // Feedback: 0-1.1 -> normalized = val/1.1
-    if (streamer.readFloat(floatVal)) {
-        setParam(kMultiTapFeedbackId,
-            static_cast<double>(floatVal / 1.1f));
-    }
+    floatVal = state.feedback;
+    setParam(kMultiTapFeedbackId,
+        static_cast<double>(floatVal / 1.1f));
 
     // Feedback LP Cutoff: 20-20000Hz (log) -> normalized = log(val/20)/log(1000)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kMultiTapFeedbackLPCutoffId,
-            std::log(floatVal / 20.0f) / std::log(1000.0f));
-    }
+    floatVal = state.feedbackLPCutoff;
+    setParam(kMultiTapFeedbackLPCutoffId,
+        std::log(floatVal / 20.0f) / std::log(1000.0f));
 
     // Feedback HP Cutoff: 20-20000Hz (log) -> normalized = log(val/20)/log(1000)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kMultiTapFeedbackHPCutoffId,
-            std::log(floatVal / 20.0f) / std::log(1000.0f));
-    }
+    floatVal = state.feedbackHPCutoff;
+    setParam(kMultiTapFeedbackHPCutoffId,
+        std::log(floatVal / 20.0f) / std::log(1000.0f));
 
     // Morph Time: 50-2000ms -> normalized = (val-50)/1950
-    if (streamer.readFloat(floatVal)) {
-        setParam(kMultiTapMorphTimeId,
-            static_cast<double>((floatVal - 50.0f) / 1950.0f));
-    }
+    floatVal = state.morphTime;
+    setParam(kMultiTapMorphTimeId,
+        static_cast<double>((floatVal - 50.0f) / 1950.0f));
 
     // Dry/Wet: 0-1 (already normalized)
-    if (streamer.readFloat(floatVal)) {
-        setParam(kMultiTapMixId,
-            static_cast<double>(floatVal));
-    }
+    floatVal = state.dryWet;
+    setParam(kMultiTapMixId,
+        static_cast<double>(floatVal));
 
     // Custom Pattern Time Ratios (spec 046) - already normalized 0-1
     for (size_t i = 0; i < kCustomPatternMaxTaps; ++i) {
-        if (streamer.readFloat(floatVal)) {
-            setParam(kMultiTapCustomTime0Id + static_cast<Steinberg::Vst::ParamID>(i),
-                static_cast<double>(floatVal));
-        }
+        floatVal = state.customTimeRatios[i];
+        setParam(kMultiTapCustomTime0Id + static_cast<Steinberg::Vst::ParamID>(i),
+            static_cast<double>(floatVal));
     }
 
     // Custom Pattern Levels (spec 046) - already normalized 0-1
     for (size_t i = 0; i < kCustomPatternMaxTaps; ++i) {
-        if (streamer.readFloat(floatVal)) {
-            setParam(kMultiTapCustomLevel0Id + static_cast<Steinberg::Vst::ParamID>(i),
-                static_cast<double>(floatVal));
-        }
+        floatVal = state.customLevels[i];
+        setParam(kMultiTapCustomLevel0Id + static_cast<Steinberg::Vst::ParamID>(i),
+            static_cast<double>(floatVal));
     }
 
     // Snap Division (spec 046): 0-21 -> normalized = val/21
-    if (streamer.readInt32(intVal)) {
-        setParam(kMultiTapSnapDivisionId,
-            static_cast<double>(intVal) / 21.0);
-    }
-}
-
-// Wrapper that uses the template with EditControllerEx1::setParamNormalized
-inline void syncMultiTapParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadMultiTapParamsToController(streamer,
-        [&controller](Steinberg::Vst::ParamID paramId, double normalizedValue) {
-            controller.setParamNormalized(paramId, normalizedValue);
-        });
+    intVal = state.snapDivision;
+    setParam(kMultiTapSnapDivisionId,
+        static_cast<double>(intVal) / 21.0);
 }
 
 // ==============================================================================
 // Custom Length: the last field of the state (specs/iterum-tap-editor/design.md 7.1)
 // ==============================================================================
-// Appended after saveTapeSyncParams, at the very end of Processor::getState, never inside the MultiTap block. A
+// Appended after writeTapeSyncState, at the very end of Processor::getState, never inside the MultiTap block. A
 // state without it was saved before Pattern Length existed, when every custom pattern was a ratio of 5 s: it loads
 // as Free, so it plays the same milliseconds as before.
 
-inline void saveMultiTapLengthParams(const MultiTapParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeInt32(params.customLength.load(std::memory_order_relaxed));
+inline void writeMultiTapLengthState(const MultiTapState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeInt32(state.customLength);
 }
 
-inline void loadMultiTapLengthParams(MultiTapParams& params, Steinberg::IBStreamer& streamer) {
+inline void readMultiTapLengthState(MultiTapState& state, Steinberg::IBStreamer& streamer) {
     Steinberg::int32 intVal = 0;
     if (!streamer.readInt32(intVal)) {
-        params.customLength.store(0, std::memory_order_relaxed);  // saved before Pattern Length: Free
+        state.customLength = 0;  // saved before Pattern Length: Free
         return;
     }
-    params.customLength.store(std::clamp(static_cast<int>(intVal), 0, kCustomLengthMaxIndex),
-                              std::memory_order_relaxed);
+    state.customLength = std::clamp(static_cast<int>(intVal), 0, kCustomLengthMaxIndex);
 }
 
 template <typename SetParamFunc>
-inline void loadMultiTapLengthParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam)
+inline void multiTapLengthStateToController(const MultiTapState& state, SetParamFunc setParam)
 {
-    Steinberg::int32 intVal = 0;
-    if (!streamer.readInt32(intVal)) {
-        setParam(kMultiTapCustomLengthId, 0.0);  // saved before Pattern Length: Free
-        return;
-    }
-    const int index = std::clamp(static_cast<int>(intVal), 0, kCustomLengthMaxIndex);
-    setParam(kMultiTapCustomLengthId, static_cast<double>(index) / kCustomLengthMaxIndex);
-}
-
-inline void syncMultiTapLengthParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadMultiTapLengthParamsToController(streamer, [&controller](Steinberg::Vst::ParamID id, double value) {
-        controller.setParamNormalized(id, value);
-    });
+    // readMultiTapLengthState clamps it, and loads a state saved before Pattern Length as Free.
+    setParam(kMultiTapCustomLengthId, static_cast<double>(state.customLength) / kCustomLengthMaxIndex);
 }
 
 } // namespace Iterum

@@ -126,6 +126,63 @@ struct BodyParams {
 };
 
 // ==============================================================================
+// BodyState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in BodyParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct BodyState {
+    float resonance{static_cast<float>(kBodyResonanceDefault)};
+    float damping{static_cast<float>(kBodyDampingDefault)};
+    float keyTracking{static_cast<float>(kBodyKeyTrackingDefault)};
+    float drive{static_cast<float>(kBodyDriveDefault)};
+    float mix{static_cast<float>(kBodyMixDefault)};
+    float cloudMix{static_cast<float>(kBodyCloudMixDefault)};
+    float cloudDecaySec{static_cast<float>(kBodyCloudDecayDefault)};
+    float cloudSize{static_cast<float>(kBodyCloudSizeDefault)};
+    float cloudDamping{static_cast<float>(kBodyCloudDampingDefault)};
+    float width{static_cast<float>(kBodyWidthDefault)};
+    int material{kBodyMaterialDefaultIndex};
+    bool inputAgc{kBodyInputAgcDefault};
+    bool resonatorBypass{kBodyResonatorBypassDefault};
+};
+
+/// The saved fields of @p params.
+inline BodyState toBodyState(const BodyParams& params) {
+    BodyState s;
+    s.resonance = params.resonance.load(std::memory_order_relaxed);
+    s.damping = params.damping.load(std::memory_order_relaxed);
+    s.keyTracking = params.keyTracking.load(std::memory_order_relaxed);
+    s.drive = params.drive.load(std::memory_order_relaxed);
+    s.mix = params.mix.load(std::memory_order_relaxed);
+    s.cloudMix = params.cloudMix.load(std::memory_order_relaxed);
+    s.cloudDecaySec = params.cloudDecaySec.load(std::memory_order_relaxed);
+    s.cloudSize = params.cloudSize.load(std::memory_order_relaxed);
+    s.cloudDamping = params.cloudDamping.load(std::memory_order_relaxed);
+    s.width = params.width.load(std::memory_order_relaxed);
+    s.material = params.material.load(std::memory_order_relaxed);
+    s.inputAgc = params.inputAgc.load(std::memory_order_relaxed);
+    s.resonatorBypass = params.resonatorBypass.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyBodyState(const BodyState& s, BodyParams& params) {
+    params.resonance.store(s.resonance, std::memory_order_relaxed);
+    params.damping.store(s.damping, std::memory_order_relaxed);
+    params.keyTracking.store(s.keyTracking, std::memory_order_relaxed);
+    params.drive.store(s.drive, std::memory_order_relaxed);
+    params.mix.store(s.mix, std::memory_order_relaxed);
+    params.cloudMix.store(s.cloudMix, std::memory_order_relaxed);
+    params.cloudDecaySec.store(s.cloudDecaySec, std::memory_order_relaxed);
+    params.cloudSize.store(s.cloudSize, std::memory_order_relaxed);
+    params.cloudDamping.store(s.cloudDamping, std::memory_order_relaxed);
+    params.width.store(s.width, std::memory_order_relaxed);
+    params.material.store(s.material, std::memory_order_relaxed);
+    params.inputAgc.store(s.inputAgc, std::memory_order_relaxed);
+    params.resonatorBypass.store(s.resonatorBypass, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler (FR-017, FR-018)
 // ==============================================================================
 
@@ -347,59 +404,57 @@ inline Steinberg::tresult formatBodyParam(
 // ==============================================================================
 // 10 floats (801-810) | 3 int32 (800 material, 811 agc, 812 bypass).
 
-inline void saveBodyParams(const BodyParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.resonance.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.damping.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.keyTracking.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.drive.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.mix.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.cloudMix.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.cloudDecaySec.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.cloudSize.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.cloudDamping.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.width.load(std::memory_order_relaxed));
+inline void writeBodyState(const BodyState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.resonance);
+    streamer.writeFloat(state.damping);
+    streamer.writeFloat(state.keyTracking);
+    streamer.writeFloat(state.drive);
+    streamer.writeFloat(state.mix);
+    streamer.writeFloat(state.cloudMix);
+    streamer.writeFloat(state.cloudDecaySec);
+    streamer.writeFloat(state.cloudSize);
+    streamer.writeFloat(state.cloudDamping);
+    streamer.writeFloat(state.width);
 
     streamer.writeInt32(
-        static_cast<Steinberg::int32>(params.material.load(std::memory_order_relaxed)));
-    streamer.writeInt32(params.inputAgc.load(std::memory_order_relaxed) ? 1 : 0);
-    streamer.writeInt32(params.resonatorBypass.load(std::memory_order_relaxed) ? 1 : 0);
+        static_cast<Steinberg::int32>(state.material));
+    streamer.writeInt32(state.inputAgc ? 1 : 0);
+    streamer.writeInt32(state.resonatorBypass ? 1 : 0);
 }
 
 /// EOF-safe (FR-093).
-inline bool loadBodyParams(BodyParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readBodyState(BodyState& state, Steinberg::IBStreamer& streamer) {
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
     if (!streamer.readFloat(fv)) { return false; }
-    params.resonance.store(fv, std::memory_order_relaxed);
+    state.resonance = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.damping.store(fv, std::memory_order_relaxed);
+    state.damping = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.keyTracking.store(fv, std::memory_order_relaxed);
+    state.keyTracking = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.drive.store(fv, std::memory_order_relaxed);
+    state.drive = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.mix.store(fv, std::memory_order_relaxed);
+    state.mix = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.cloudMix.store(fv, std::memory_order_relaxed);
+    state.cloudMix = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.cloudDecaySec.store(fv, std::memory_order_relaxed);
+    state.cloudDecaySec = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.cloudSize.store(fv, std::memory_order_relaxed);
+    state.cloudSize = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.cloudDamping.store(fv, std::memory_order_relaxed);
+    state.cloudDamping = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.width.store(fv, std::memory_order_relaxed);
+    state.width = fv;
 
     if (!streamer.readInt32(iv)) { return false; }
-    params.material.store(
-        std::clamp(static_cast<int>(iv), 0,
-                   static_cast<int>(kBodyMaterialLabels.size()) - 1),
-        std::memory_order_relaxed);
+    state.material = std::clamp(static_cast<int>(iv), 0,
+                   static_cast<int>(kBodyMaterialLabels.size()) - 1);
     if (!streamer.readInt32(iv)) { return false; }
-    params.inputAgc.store(iv != 0, std::memory_order_relaxed);
+    state.inputAgc = iv != 0;
     if (!streamer.readInt32(iv)) { return false; }
-    params.resonatorBypass.store(iv != 0, std::memory_order_relaxed);
+    state.resonatorBypass = iv != 0;
 
     return true;
 }
@@ -409,86 +464,72 @@ inline bool loadBodyParams(BodyParams& params, Steinberg::IBStreamer& streamer) 
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadBodyParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
+inline void bodyStateToController(const BodyState& state, const SetParamFunc& setParam) {
 
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyResonanceId,
-                 std::clamp((static_cast<double>(fv) - kBodyResonanceMin) /
-                                (kBodyResonanceMax - kBodyResonanceMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyDampingId,
-                 std::clamp((static_cast<double>(fv) - kBodyDampingMin) /
-                                (kBodyDampingMax - kBodyDampingMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyKeyTrackingId,
-                 std::clamp((static_cast<double>(fv) - kBodyKeyTrackingMin) /
-                                (kBodyKeyTrackingMax - kBodyKeyTrackingMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyDriveId,
-                 std::clamp((static_cast<double>(fv) - kBodyDriveMin) /
-                                (kBodyDriveMax - kBodyDriveMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyMixId,
-                 std::clamp((static_cast<double>(fv) - kBodyMixMin) /
-                                (kBodyMixMax - kBodyMixMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyCloudMixId,
-                 std::clamp((static_cast<double>(fv) - kBodyCloudMixMin) /
-                                (kBodyCloudMixMax - kBodyCloudMixMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyCloudDecayId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kBodyCloudDecayMin,
-                                                    kBodyCloudDecayMax));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyCloudSizeId,
-                 std::clamp((static_cast<double>(fv) - kBodyCloudSizeMin) /
-                                (kBodyCloudSizeMax - kBodyCloudSizeMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyCloudDampingId,
-                 std::clamp((static_cast<double>(fv) - kBodyCloudDampingMin) /
-                                (kBodyCloudDampingMax - kBodyCloudDampingMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kBodyWidthId,
-                 std::clamp((static_cast<double>(fv) - kBodyWidthMin) /
-                                (kBodyWidthMax - kBodyWidthMin),
-                            0.0, 1.0));
-    }
+    fv = state.resonance;
+    setParam(kBodyResonanceId,
+             std::clamp((static_cast<double>(fv) - kBodyResonanceMin) /
+                            (kBodyResonanceMax - kBodyResonanceMin),
+                        0.0, 1.0));
+    fv = state.damping;
+    setParam(kBodyDampingId,
+             std::clamp((static_cast<double>(fv) - kBodyDampingMin) /
+                            (kBodyDampingMax - kBodyDampingMin),
+                        0.0, 1.0));
+    fv = state.keyTracking;
+    setParam(kBodyKeyTrackingId,
+             std::clamp((static_cast<double>(fv) - kBodyKeyTrackingMin) /
+                            (kBodyKeyTrackingMax - kBodyKeyTrackingMin),
+                        0.0, 1.0));
+    fv = state.drive;
+    setParam(kBodyDriveId,
+             std::clamp((static_cast<double>(fv) - kBodyDriveMin) /
+                            (kBodyDriveMax - kBodyDriveMin),
+                        0.0, 1.0));
+    fv = state.mix;
+    setParam(kBodyMixId,
+             std::clamp((static_cast<double>(fv) - kBodyMixMin) /
+                            (kBodyMixMax - kBodyMixMin),
+                        0.0, 1.0));
+    fv = state.cloudMix;
+    setParam(kBodyCloudMixId,
+             std::clamp((static_cast<double>(fv) - kBodyCloudMixMin) /
+                            (kBodyCloudMixMax - kBodyCloudMixMin),
+                        0.0, 1.0));
+    fv = state.cloudDecaySec;
+    setParam(kBodyCloudDecayId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kBodyCloudDecayMin,
+                                                kBodyCloudDecayMax));
+    fv = state.cloudSize;
+    setParam(kBodyCloudSizeId,
+             std::clamp((static_cast<double>(fv) - kBodyCloudSizeMin) /
+                            (kBodyCloudSizeMax - kBodyCloudSizeMin),
+                        0.0, 1.0));
+    fv = state.cloudDamping;
+    setParam(kBodyCloudDampingId,
+             std::clamp((static_cast<double>(fv) - kBodyCloudDampingMin) /
+                            (kBodyCloudDampingMax - kBodyCloudDampingMin),
+                        0.0, 1.0));
+    fv = state.width;
+    setParam(kBodyWidthId,
+             std::clamp((static_cast<double>(fv) - kBodyWidthMin) /
+                            (kBodyWidthMax - kBodyWidthMin),
+                        0.0, 1.0));
 
-    if (streamer.readInt32(iv)) {
-        setParam(kBodyMaterialId,
-                 static_cast<double>(std::clamp(
-                     static_cast<int>(iv), 0,
-                     static_cast<int>(kBodyMaterialLabels.size()) - 1)) /
-                     static_cast<double>(kBodyMaterialLabels.size() - 1));
-    }
-    if (streamer.readInt32(iv)) {
-        setParam(kBodyInputAgcId, iv != 0 ? 1.0 : 0.0);
-    }
-    if (streamer.readInt32(iv)) {
-        setParam(kBodyResonatorBypassId, iv != 0 ? 1.0 : 0.0);
-    }
+    iv = state.material;
+    setParam(kBodyMaterialId,
+             static_cast<double>(std::clamp(
+                 static_cast<int>(iv), 0,
+                 static_cast<int>(kBodyMaterialLabels.size()) - 1)) /
+                 static_cast<double>(kBodyMaterialLabels.size() - 1));
+    iv = state.inputAgc ? 1 : 0;
+    setParam(kBodyInputAgcId, iv != 0 ? 1.0 : 0.0);
+    iv = state.resonatorBypass ? 1 : 0;
+    setParam(kBodyResonatorBypassId, iv != 0 ? 1.0 : 0.0);
 }
 
 }  // namespace Seraphis

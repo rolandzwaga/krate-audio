@@ -29,7 +29,7 @@
 //    drifted, which a bare `size() == 2868` cannot.
 //
 // 3. THE `[partials]` BLOCK IS THE ONE HAND-READ STEP, AND IT IS READ RAW.
-//    loadPartialOverrides (processor.cpp:468-500) scrubs non-finites to 0.0f and
+//    readPartialOverrides (parameters/component_state.h) scrubs non-finites to 0.0f and
 //    clamps into [-1, 1] before storing. The harness must see the bytes AS
 //    STORED to be able to assert FR-009's range clause and FR-006a's
 //    block-matches-defs rule at all - through the shipped loader those two
@@ -479,6 +479,17 @@ inline void decodeSpectralPayloads(const std::vector<std::uint8_t>& comp,
                                    static_cast<Steinberg::TSize>(borrowed.size()));
     Steinberg::IBStreamer streamer(&stream, kLittleEndian);
 
+    // The plain states the shipped readers fill, stored into the decoded packs at the end.
+    Seraphis::GlobalState global;
+    Seraphis::MacroState macro;
+    Seraphis::CloudState cloud;
+    Seraphis::MorphState morph;
+    Seraphis::LifeModState life;
+    Seraphis::BodyState body;
+    Seraphis::AtmosphereState atmos;
+    Seraphis::AetherState aether;
+    Seraphis::EffectsState effects;
+
     // THE TRIPWIRE. Asserting only the 2868-byte total would pass a decode in
     // which two adjacent blocks were mis-sized in opposite directions; asserting
     // after EVERY step names the one that moved.
@@ -503,16 +514,16 @@ inline void decodeSpectralPayloads(const std::vector<std::uint8_t>& comp,
     }
     out.version = version;
 
-    if (!step("[global]", 16, Seraphis::loadGlobalParams(out.global, streamer))) {
+    if (!step("[global]", 16, Seraphis::readGlobalState(global, streamer))) {
         return false;
     }
-    if (!step("[macro]", 36, Seraphis::loadMacroParams(out.macro, streamer))) {
+    if (!step("[macro]", 36, Seraphis::readMacroState(macro, streamer))) {
         return false;
     }
-    if (!step("[seed]", 40, Seraphis::loadGlobalSeed(out.global, streamer))) {
+    if (!step("[seed]", 40, Seraphis::readGlobalSeedState(global, streamer))) {
         return false;
     }
-    if (!step("[cloud]", 84, Seraphis::loadCloudParams(out.cloud, streamer))) {
+    if (!step("[cloud]", 84, Seraphis::readCloudState(cloud, streamer))) {
         return false;
     }
     // FR-025a, LITERALLY: the SCALAR overload reads the thirteen [morph] scalars
@@ -520,7 +531,7 @@ inline void decodeSpectralPayloads(const std::vector<std::uint8_t>& comp,
     // payloads are then HAND-SKIPPED by their known byte count. They are not
     // decoded here; decodeSpectralPayloads() below does that separately, through
     // deserializeSpectralState, which is what FR-029 clause 5 asks for.
-    if (!step("[morph scalars]", 136, Seraphis::loadMorphParams(out.morph, streamer))) {
+    if (!step("[morph scalars]", 136, Seraphis::readMorphState(morph, streamer))) {
         return false;
     }
     const std::int64_t afterSkip =
@@ -529,25 +540,34 @@ inline void decodeSpectralPayloads(const std::vector<std::uint8_t>& comp,
     if (!step("[morph payloads] (hand-skipped)", 2300, afterSkip >= 0)) {
         return false;
     }
-    if (!step("[life]", 2340, Seraphis::loadLifeModParams(out.life, streamer))) {
+    if (!step("[life]", 2340, Seraphis::readLifeModState(life, streamer))) {
         return false;
     }
-    if (!step("[body]", 2392, Seraphis::loadBodyParams(out.body, streamer))) {
+    if (!step("[body]", 2392, Seraphis::readBodyState(body, streamer))) {
         return false;
     }
-    if (!step("[atmos]", 2460, Seraphis::loadAtmosphereParams(out.atmos, streamer))) {
+    if (!step("[atmos]", 2460, Seraphis::readAtmosphereState(atmos, streamer))) {
         return false;
     }
-    if (!step("[aether]", 2532, Seraphis::loadAetherParams(out.aether, streamer))) {
+    if (!step("[aether]", 2532, Seraphis::readAetherState(aether, streamer))) {
         return false;
     }
-    if (!step("[effects]", 2596, Seraphis::loadEffectsParams(out.effects, streamer))) {
+    if (!step("[effects]", 2596, Seraphis::readEffectsState(effects, streamer))) {
         return false;
     }
+    Seraphis::applyGlobalState(global, out.global);
+    Seraphis::applyMacroState(macro, out.macro);
+    Seraphis::applyCloudState(cloud, out.cloud);
+    Seraphis::applyMorphState(morph, out.morph);
+    Seraphis::applyLifeModState(life, out.life);
+    Seraphis::applyBodyState(body, out.body);
+    Seraphis::applyAtmosphereState(atmos, out.atmos);
+    Seraphis::applyAetherState(aether, out.aether);
+    Seraphis::applyEffectsState(effects, out.effects);
 
     // --- [partials]: the ONE hand-read block, and it is read RAW ---------------
-    // Same readFloat / readInt64u calls loadPartialOverrides uses
-    // (processor.cpp:472-499), into plain fields with NO clamping and NO NaN
+    // Same readFloat / readInt64u calls readPartialOverrides uses
+    // (parameters/component_state.h), into plain fields with NO clamping and NO NaN
     // scrub - see rule 3 in the file banner.
     for (std::size_t i = 0; i < out.partialPan.size(); ++i) {
         float value = 0.0f;

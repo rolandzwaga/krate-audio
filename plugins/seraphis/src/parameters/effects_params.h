@@ -6,8 +6,8 @@
 // The six-function contract, in the shape aether_params.h implements it (line
 // numbers as of 2026-08-02; the NAMES are the stable citation, the numbers move
 // whenever that header grows): handleAetherParamChange:100, registerAetherParams:161,
-// formatAetherParam:221, saveAetherParams:274, loadAetherParams:297,
-// loadAetherParamsToController:347, over a struct of std::atomic<> fields at :73.
+// formatAetherParam:221, writeAetherState:274, readAetherState:297,
+// aetherStateToController:347, over a struct of std::atomic<> fields at :73.
 //
 // UNLIKE aether_params.h, EVERY range constant this pack needs is PUBLIC on its
 // DSP component, so nothing here is re-typed by hand: each named constant below
@@ -140,6 +140,72 @@ struct EffectsParams {
     std::atomic<float> wanderRate{kFxWanderRateDefault};            ///< 1442
     std::atomic<float> azimuthDepth{kFxAzimuthDepthDefault};        ///< 1443
 };
+
+// ==============================================================================
+// EffectsState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in EffectsParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct EffectsState {
+    float saturation{kFxSaturationDefault};
+    float delayMix{kFxDelayMixDefault};
+    float delayTimeMs{kFxDelayTimeDefault};
+    float delaySpreadMs{kFxDelaySpreadDefault};
+    float delayFeedback{kFxDelayFeedbackDefault};
+    float delayTilt{kFxDelayTiltDefault};
+    float delayDiffusion{kFxDelayDiffusionDefault};
+    float delayWidth{kFxDelayWidthDefault};
+    float width{kFxWidthDefault};
+    float wanderDepth{kFxWanderDepthDefault};
+    float wanderRate{kFxWanderRateDefault};
+    float azimuthDepth{kFxAzimuthDepthDefault};
+    int spreadDirection{kFxDelaySpreadDirectionDefault};
+    bool delaySync{kFxDelaySyncDefault};
+    int delaySyncNote{kFxDelaySyncNoteDefault};
+    bool spectralFreeze{kFxSpectralFreezeDefault};
+};
+
+/// The saved fields of @p params.
+inline EffectsState toEffectsState(const EffectsParams& params) {
+    EffectsState s;
+    s.saturation = params.saturation.load(std::memory_order_relaxed);
+    s.delayMix = params.delayMix.load(std::memory_order_relaxed);
+    s.delayTimeMs = params.delayTimeMs.load(std::memory_order_relaxed);
+    s.delaySpreadMs = params.delaySpreadMs.load(std::memory_order_relaxed);
+    s.delayFeedback = params.delayFeedback.load(std::memory_order_relaxed);
+    s.delayTilt = params.delayTilt.load(std::memory_order_relaxed);
+    s.delayDiffusion = params.delayDiffusion.load(std::memory_order_relaxed);
+    s.delayWidth = params.delayWidth.load(std::memory_order_relaxed);
+    s.width = params.width.load(std::memory_order_relaxed);
+    s.wanderDepth = params.wanderDepth.load(std::memory_order_relaxed);
+    s.wanderRate = params.wanderRate.load(std::memory_order_relaxed);
+    s.azimuthDepth = params.azimuthDepth.load(std::memory_order_relaxed);
+    s.spreadDirection = params.spreadDirection.load(std::memory_order_relaxed);
+    s.delaySync = params.delaySync.load(std::memory_order_relaxed);
+    s.delaySyncNote = params.delaySyncNote.load(std::memory_order_relaxed);
+    s.spectralFreeze = params.spectralFreeze.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyEffectsState(const EffectsState& s, EffectsParams& params) {
+    params.saturation.store(s.saturation, std::memory_order_relaxed);
+    params.delayMix.store(s.delayMix, std::memory_order_relaxed);
+    params.delayTimeMs.store(s.delayTimeMs, std::memory_order_relaxed);
+    params.delaySpreadMs.store(s.delaySpreadMs, std::memory_order_relaxed);
+    params.delayFeedback.store(s.delayFeedback, std::memory_order_relaxed);
+    params.delayTilt.store(s.delayTilt, std::memory_order_relaxed);
+    params.delayDiffusion.store(s.delayDiffusion, std::memory_order_relaxed);
+    params.delayWidth.store(s.delayWidth, std::memory_order_relaxed);
+    params.width.store(s.width, std::memory_order_relaxed);
+    params.wanderDepth.store(s.wanderDepth, std::memory_order_relaxed);
+    params.wanderRate.store(s.wanderRate, std::memory_order_relaxed);
+    params.azimuthDepth.store(s.azimuthDepth, std::memory_order_relaxed);
+    params.spreadDirection.store(s.spreadDirection, std::memory_order_relaxed);
+    params.delaySync.store(s.delaySync, std::memory_order_relaxed);
+    params.delaySyncNote.store(s.delaySyncNote, std::memory_order_relaxed);
+    params.spectralFreeze.store(s.spectralFreeze, std::memory_order_relaxed);
+}
 
 // ==============================================================================
 // Parameter Change Handler (FR-018)
@@ -408,84 +474,79 @@ inline Steinberg::tresult formatEffectsParam(
 // 12 floats in C-6 table order (1400, 1410, 1411, 1412, 1414, 1415, 1416, 1417,
 // 1440, 1441, 1442, 1443) | 4 int32 (1413, 1419, 1418, 1430).
 //
-// THIS ORDER IS FIXED HERE and mirrored exactly by loadEffectsParams and
-// loadEffectsParamsToController below. The block is appended AFTER every
+// THIS ORDER IS FIXED HERE and mirrored exactly by readEffectsState and
+// effectsStateToController below. The block is appended AFTER every
 // version-2 field, so a version-2 stream stays a strict byte prefix of a
 // version-3 stream and the EOF-safe loader chain migrates with no version-aware
 // branch (C-8).
 
-inline void saveEffectsParams(const EffectsParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.saturation.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.delayMix.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.delayTimeMs.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.delaySpreadMs.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.delayFeedback.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.delayTilt.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.delayDiffusion.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.delayWidth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.width.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.wanderDepth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.wanderRate.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.azimuthDepth.load(std::memory_order_relaxed));
+inline void writeEffectsState(const EffectsState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.saturation);
+    streamer.writeFloat(state.delayMix);
+    streamer.writeFloat(state.delayTimeMs);
+    streamer.writeFloat(state.delaySpreadMs);
+    streamer.writeFloat(state.delayFeedback);
+    streamer.writeFloat(state.delayTilt);
+    streamer.writeFloat(state.delayDiffusion);
+    streamer.writeFloat(state.delayWidth);
+    streamer.writeFloat(state.width);
+    streamer.writeFloat(state.wanderDepth);
+    streamer.writeFloat(state.wanderRate);
+    streamer.writeFloat(state.azimuthDepth);
 
     streamer.writeInt32(
-        static_cast<Steinberg::int32>(params.spreadDirection.load(std::memory_order_relaxed)));
+        static_cast<Steinberg::int32>(state.spreadDirection));
     streamer.writeInt32(
-        static_cast<Steinberg::int32>(params.delaySyncNote.load(std::memory_order_relaxed)));
-    streamer.writeInt32(params.delaySync.load(std::memory_order_relaxed) ? 1 : 0);
-    streamer.writeInt32(params.spectralFreeze.load(std::memory_order_relaxed) ? 1 : 0);
+        static_cast<Steinberg::int32>(state.delaySyncNote));
+    streamer.writeInt32(state.delaySync ? 1 : 0);
+    streamer.writeInt32(state.spectralFreeze ? 1 : 0);
 }
 
 /// EOF-safe: every read is guarded, a short stream returns false, and every
 /// unread field is left at its C-6 default - which by C-7 is the behaviour a
 /// version-1 or version-2 stream already had, so `false` here is not an error.
-inline bool loadEffectsParams(EffectsParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readEffectsState(EffectsState& state, Steinberg::IBStreamer& streamer) {
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
     if (!streamer.readFloat(fv)) { return false; }
-    params.saturation.store(fv, std::memory_order_relaxed);
+    state.saturation = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.delayMix.store(fv, std::memory_order_relaxed);
+    state.delayMix = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.delayTimeMs.store(fv, std::memory_order_relaxed);
+    state.delayTimeMs = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.delaySpreadMs.store(fv, std::memory_order_relaxed);
+    state.delaySpreadMs = fv;
     if (!streamer.readFloat(fv)) { return false; }
     // Re-clamped for the same reason handleEffectsParamChange clamps it: a
     // corrupt or hand-edited blob must not reach FR-016a's compensation divide
     // with a value the registered range cannot produce (spec Edge cases).
-    params.delayFeedback.store(std::clamp(fv, 0.0f, kFxDelayFeedbackMax),
-                               std::memory_order_relaxed);
+    state.delayFeedback = std::clamp(fv, 0.0f, kFxDelayFeedbackMax);
     if (!streamer.readFloat(fv)) { return false; }
-    params.delayTilt.store(fv, std::memory_order_relaxed);
+    state.delayTilt = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.delayDiffusion.store(fv, std::memory_order_relaxed);
+    state.delayDiffusion = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.delayWidth.store(fv, std::memory_order_relaxed);
+    state.delayWidth = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.width.store(fv, std::memory_order_relaxed);
+    state.width = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.wanderDepth.store(fv, std::memory_order_relaxed);
+    state.wanderDepth = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.wanderRate.store(fv, std::memory_order_relaxed);
+    state.wanderRate = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.azimuthDepth.store(fv, std::memory_order_relaxed);
+    state.azimuthDepth = fv;
 
     if (!streamer.readInt32(iv)) { return false; }
-    params.spreadDirection.store(
-        std::clamp(static_cast<int>(iv), 0,
-                   static_cast<int>(kFxSpreadDirectionLabels.size()) - 1),
-        std::memory_order_relaxed);
+    state.spreadDirection = std::clamp(static_cast<int>(iv), 0,
+                   static_cast<int>(kFxSpreadDirectionLabels.size()) - 1);
     if (!streamer.readInt32(iv)) { return false; }
-    params.delaySyncNote.store(
-        std::clamp(static_cast<int>(iv), 0,
-                   static_cast<int>(kFxDelaySyncNoteLabels.size()) - 1),
-        std::memory_order_relaxed);
+    state.delaySyncNote = std::clamp(static_cast<int>(iv), 0,
+                   static_cast<int>(kFxDelaySyncNoteLabels.size()) - 1);
     if (!streamer.readInt32(iv)) { return false; }
-    params.delaySync.store(iv != 0, std::memory_order_relaxed);
+    state.delaySync = iv != 0;
     if (!streamer.readInt32(iv)) { return false; }
-    params.spectralFreeze.store(iv != 0, std::memory_order_relaxed);
+    state.spectralFreeze = iv != 0;
 
     return true;
 }
@@ -495,8 +556,7 @@ inline bool loadEffectsParams(EffectsParams& params, Steinberg::IBStreamer& stre
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadEffectsParamsToController(
-    Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
+inline void effectsStateToController(const EffectsState& state, SetParamFunc setParam) {
 
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
@@ -505,63 +565,61 @@ inline void loadEffectsParamsToController(
         setParam(id, std::clamp(static_cast<double>(plain), 0.0, 1.0));
     };
 
-    if (streamer.readFloat(fv)) { unitParam(kFxSaturationId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kFxDelayMixId, fv); }
-    if (streamer.readFloat(fv)) {
-        setParam(kFxDelayTimeId,
-                 std::clamp((static_cast<double>(fv) - kFxDelayTimeMinMs) /
-                                (static_cast<double>(kFxDelayTimeMaxMs) - kFxDelayTimeMinMs),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kFxDelaySpreadId,
-                 std::clamp((static_cast<double>(fv) - kFxDelaySpreadMinMs) /
-                                (static_cast<double>(kFxDelaySpreadMaxMs) - kFxDelaySpreadMinMs),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kFxDelayFeedbackId,
-                 std::clamp(static_cast<double>(fv) / static_cast<double>(kFxDelayFeedbackMax),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kFxDelayTiltId,
-                 std::clamp((static_cast<double>(fv) - kFxDelayTiltMin) /
-                                (static_cast<double>(kFxDelayTiltMax) - kFxDelayTiltMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) { unitParam(kFxDelayDiffusionId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kFxDelayWidthId, fv); }
-    if (streamer.readFloat(fv)) {
-        setParam(kFxWidthId,
-                 std::clamp((static_cast<double>(fv) - kFxWidthMinPercent) /
-                                (static_cast<double>(kFxWidthMaxPercent) - kFxWidthMinPercent),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) { unitParam(kFxWanderDepthId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kFxWanderRateId, fv); }
-    if (streamer.readFloat(fv)) { unitParam(kFxAzimuthDepthId, fv); }
+    fv = state.saturation;
+    unitParam(kFxSaturationId, fv);
+    fv = state.delayMix;
+    unitParam(kFxDelayMixId, fv);
+    fv = state.delayTimeMs;
+    setParam(kFxDelayTimeId,
+             std::clamp((static_cast<double>(fv) - kFxDelayTimeMinMs) /
+                            (static_cast<double>(kFxDelayTimeMaxMs) - kFxDelayTimeMinMs),
+                        0.0, 1.0));
+    fv = state.delaySpreadMs;
+    setParam(kFxDelaySpreadId,
+             std::clamp((static_cast<double>(fv) - kFxDelaySpreadMinMs) /
+                            (static_cast<double>(kFxDelaySpreadMaxMs) - kFxDelaySpreadMinMs),
+                        0.0, 1.0));
+    fv = state.delayFeedback;
+    setParam(kFxDelayFeedbackId,
+             std::clamp(static_cast<double>(fv) / static_cast<double>(kFxDelayFeedbackMax),
+                        0.0, 1.0));
+    fv = state.delayTilt;
+    setParam(kFxDelayTiltId,
+             std::clamp((static_cast<double>(fv) - kFxDelayTiltMin) /
+                            (static_cast<double>(kFxDelayTiltMax) - kFxDelayTiltMin),
+                        0.0, 1.0));
+    fv = state.delayDiffusion;
+    unitParam(kFxDelayDiffusionId, fv);
+    fv = state.delayWidth;
+    unitParam(kFxDelayWidthId, fv);
+    fv = state.width;
+    setParam(kFxWidthId,
+             std::clamp((static_cast<double>(fv) - kFxWidthMinPercent) /
+                            (static_cast<double>(kFxWidthMaxPercent) - kFxWidthMinPercent),
+                        0.0, 1.0));
+    fv = state.wanderDepth;
+    unitParam(kFxWanderDepthId, fv);
+    fv = state.wanderRate;
+    unitParam(kFxWanderRateId, fv);
+    fv = state.azimuthDepth;
+    unitParam(kFxAzimuthDepthId, fv);
 
-    if (streamer.readInt32(iv)) {
-        setParam(kFxDelaySpreadDirectionId,
-                 static_cast<double>(std::clamp(
-                     static_cast<int>(iv), 0,
-                     static_cast<int>(kFxSpreadDirectionLabels.size()) - 1)) /
-                     static_cast<double>(kFxSpreadDirectionLabels.size() - 1));
-    }
-    if (streamer.readInt32(iv)) {
-        setParam(kFxDelaySyncNoteId,
-                 static_cast<double>(std::clamp(
-                     static_cast<int>(iv), 0,
-                     static_cast<int>(kFxDelaySyncNoteLabels.size()) - 1)) /
-                     static_cast<double>(kFxDelaySyncNoteLabels.size() - 1));
-    }
-    if (streamer.readInt32(iv)) {
-        setParam(kFxDelaySyncId, iv != 0 ? 1.0 : 0.0);
-    }
-    if (streamer.readInt32(iv)) {
-        setParam(kFxSpectralFreezeId, iv != 0 ? 1.0 : 0.0);
-    }
+    iv = state.spreadDirection;
+    setParam(kFxDelaySpreadDirectionId,
+             static_cast<double>(std::clamp(
+                 static_cast<int>(iv), 0,
+                 static_cast<int>(kFxSpreadDirectionLabels.size()) - 1)) /
+                 static_cast<double>(kFxSpreadDirectionLabels.size() - 1));
+    iv = state.delaySyncNote;
+    setParam(kFxDelaySyncNoteId,
+             static_cast<double>(std::clamp(
+                 static_cast<int>(iv), 0,
+                 static_cast<int>(kFxDelaySyncNoteLabels.size()) - 1)) /
+                 static_cast<double>(kFxDelaySyncNoteLabels.size() - 1));
+    iv = state.delaySync;
+    setParam(kFxDelaySyncId, iv != 0 ? 1.0 : 0.0);
+    iv = state.spectralFreeze;
+    setParam(kFxSpectralFreezeId, iv != 0 ? 1.0 : 0.0);
 }
 
 }  // namespace Seraphis

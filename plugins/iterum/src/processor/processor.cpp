@@ -4,12 +4,11 @@
 
 #include "processor.h"
 #include "plugin_ids.h"
-#include "parameters/component_state_writer.h"
+#include "parameters/component_state.h"
 #include "preset/preset_state_transport.h"
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/core/scoped_denormal_mode.h>
 
-#include "base/source/fstreamer.h"
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
@@ -361,54 +360,42 @@ Steinberg::tresult PLUGIN_API Processor::setBusArrangements(
 Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state) {
     // Save processor state for project save
     // Constitution Principle I: This state will be sent to Controller
-    // The one writer of the Iterum state layout (parameters/component_state_writer.h)
-    return writeComponentState({.gain = gain_.load(std::memory_order_relaxed),
-                                .mode = mode_.load(std::memory_order_relaxed),
-                                .granular = granularParams_,
-                                .spectral = spectralParams_,
-                                .freeze = freezeParams_,
-                                .reverse = reverseParams_,
-                                .shimmer = shimmerParams_,
-                                .tape = tapeParams_,
-                                .bbd = bbdParams_,
-                                .digital = digitalParams_,
-                                .pingPong = pingPongParams_,
-                                .multiTap = multiTapParams_},
-                               state);
+    // The one writer of the Iterum state layout (parameters/component_state.h)
+    ComponentState snapshot;
+    snapshot.gain = gain_.load(std::memory_order_relaxed);
+    snapshot.mode = mode_.load(std::memory_order_relaxed);
+    snapshot.granular = toGranularState(granularParams_);
+    snapshot.spectral = toSpectralState(spectralParams_);
+    snapshot.freeze = toFreezeState(freezeParams_);
+    snapshot.reverse = toReverseState(reverseParams_);
+    snapshot.shimmer = toShimmerState(shimmerParams_);
+    snapshot.tape = toTapeState(tapeParams_);
+    snapshot.bbd = toBBDState(bbdParams_);
+    snapshot.digital = toDigitalState(digitalParams_);
+    snapshot.pingPong = toPingPongState(pingPongParams_);
+    snapshot.multiTap = toMultiTapState(multiTapParams_);
+    return writeComponentState(snapshot, state);
 }
 
 Steinberg::tresult PLUGIN_API Processor::setState(Steinberg::IBStream* state) {
-    // Restore processor state for project load
-
-    Steinberg::IBStreamer streamer(state, kLittleEndian);
-
-    // Restore global parameters
-    float gain = 1.0f;
-    if (streamer.readFloat(gain)) {
-        gain_.store(gain, std::memory_order_relaxed);
+    // Restore processor state for project load: the one reader of the Iterum state layout
+    // (parameters/component_state.h), every layout and migration in it
+    ComponentState loaded;
+    if (readComponentState(state, loaded) != Steinberg::kResultTrue) {
+        return Steinberg::kResultFalse;
     }
-
-    // Note: bypass removed - DAWs provide their own bypass functionality
-
-    Steinberg::int32 mode = 0;
-    if (streamer.readInt32(mode)) {
-        mode_.store(mode, std::memory_order_relaxed);
-    }
-
-    // Restore mode-specific parameter packs
-    loadGranularParams(granularParams_, streamer);
-    loadSpectralParams(spectralParams_, streamer);
-    loadFreezeParams(freezeParams_, streamer);
-    loadReverseParams(reverseParams_, streamer);
-    loadShimmerParams(shimmerParams_, streamer);
-    loadTapeParams(tapeParams_, streamer);
-    loadBBDParams(bbdParams_, streamer);
-    loadDigitalParams(digitalParams_, streamer);
-    loadPingPongParams(pingPongParams_, streamer);
-    loadMultiTapParams(multiTapParams_, streamer);
-    loadTapeSyncParams(tapeParams_, streamer);  // absent in states from before Tape sync
-    loadMultiTapLengthParams(multiTapParams_, streamer);  // absent in states from before Pattern Length: Free
-    loadFreezeCaptureParams(freezeParams_, streamer);  // absent before the Freeze redesign: Hold off, 1/1, Mix
+    gain_.store(loaded.gain, std::memory_order_relaxed);
+    mode_.store(loaded.mode, std::memory_order_relaxed);
+    applyGranularState(loaded.granular, granularParams_);
+    applySpectralState(loaded.spectral, spectralParams_);
+    applyFreezeState(loaded.freeze, freezeParams_);
+    applyReverseState(loaded.reverse, reverseParams_);
+    applyShimmerState(loaded.shimmer, shimmerParams_);
+    applyTapeState(loaded.tape, tapeParams_);
+    applyBBDState(loaded.bbd, bbdParams_);
+    applyDigitalState(loaded.digital, digitalParams_);
+    applyPingPongState(loaded.pingPong, pingPongParams_);
+    applyMultiTapState(loaded.multiTap, multiTapParams_);
 
     return Steinberg::kResultTrue;
 }

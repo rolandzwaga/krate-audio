@@ -416,7 +416,7 @@ int storedEnabledPadCount(int kit)
     ms.write(const_cast<std::uint8_t*>(comp.data()), static_cast<int32>(comp.size()), &w);
     ms.seek(0, IBStream::kIBSeekSet, nullptr);
     Membrum::State::KitSnapshot snap;
-    REQUIRE(Membrum::State::readKitBlob(&ms, snap) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(&ms, snap) == kResultOk);
     int n = 0;
     for (const auto& p : snap.pads)
         if (p.sound[Membrum::kSlotEnabled] >= 0.5)

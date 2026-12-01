@@ -7,6 +7,7 @@ add_executable(seraphis_tests
     unit/processor_bus_test.cpp
     unit/param_denorm_test.cpp
     unit/state_roundtrip_test.cpp
+    unit/component_state_paths_test.cpp   # state-path Phase 5 T9.5: one state through both load paths
     unit/midi_event_test.cpp
     unit/lifecycle_test.cpp
     unit/controller/editor_lifecycle_test.cpp

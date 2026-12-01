@@ -31,9 +31,9 @@
 // 1. THE EXPECTED BYTES ARE DERIVED, NOT TRANSCRIBED. Arm (a) compares the
 //    [effects] block the PROCESSOR wrote against one produced by driving a local
 //    EffectsParams through the pack's own handleEffectsParamChange + the pack's
-//    own saveEffectsParams with the SAME normalized values. That is what makes
+//    own writeEffectsState with the SAME normalized values. That is what makes
 //    the assertion about T008's new code - the dispatch rung in
-//    processParameterChanges() and the saveEffectsParams() call in getState() -
+//    processParameterChanges() and the writeEffectsState() call in getState() -
 //    rather than a second hand-copy of effects_params.h's denormalization
 //    arithmetic, which would drift the first time a range moved.
 //    NON-VACUITY is asserted separately and per field: every one of the 16
@@ -207,7 +207,7 @@ void rewindStream(MemoryStream& s) { s.seek(0, IBStream::kIBSeekSet, nullptr); }
 // =============================================================================
 // The [effects] block, read straight out of a stream by offset
 // =============================================================================
-// Field order is saveEffectsParams()' order (effects_params.h:417-437), which is
+// Field order is writeEffectsState()' order (effects_params.h:417-437), which is
 // C-6's table order with the four discrete rows collected at the end:
 //   floats  1400 1410 1411 1412 1414 1415 1416 1417 1440 1441 1442 1443
 //   int32s  1413 1419 1418 1430
@@ -287,7 +287,7 @@ void applyDrivenRows(Seraphis::EffectsParams& params, bool quietWander) {
     StreamPtr s = makeStream();
     {
         IBStreamer w(s.get(), kLittleEndian);
-        Seraphis::saveEffectsParams(params, w);
+        Seraphis::writeEffectsState(Seraphis::toEffectsState(params), w);
     }
     REQUIRE(s->getSize() == kEffectsBlockBytes);
     return decodeEffectsBlock(s->getData());
@@ -299,7 +299,7 @@ void applyDrivenRows(Seraphis::EffectsParams& params, bool quietWander) {
     StreamPtr s = makeStream();
     {
         IBStreamer w(s.get(), kLittleEndian);
-        Seraphis::saveEffectsParams(params, w);
+        Seraphis::writeEffectsState(Seraphis::toEffectsState(params), w);
     }
     REQUIRE(s->getSize() == kEffectsBlockBytes);
     return decodeEffectsBlock(s->getData());
@@ -412,7 +412,7 @@ template struct PrivateMemberBinder<GlobalMsAccess, &Seraphis::Processor::global
 // Phase 11 FR-034a - the appended [partials] block, read out of a stream
 // =============================================================================
 // Layout, 272 bytes, appended LAST (after [effects]) with kCurrentStateVersion
-// UNCHANGED at 3 - Processor::savePartialOverrides() is the authority:
+// UNCHANGED at 3 - writeComponentState (parameters/component_state.h) is the authority:
 //
 //   | Offset | Size | Field                                       |
 //   |      0 |  256 | 64 x float pan, index order                 |
@@ -1265,8 +1265,9 @@ TEST_CASE("Seraphis_SlotDropdown_DiscardsOnlyThatSlot", "[seraphis][state][phase
 // =============================================================================
 // SC-016 arm 2 (T018) - FR-046 source 2: the mirror re-seeds from the STREAM
 // =============================================================================
-// This is the sole justification for the loadMorphParamsToController signature
-// change: before it, the four 541-byte payloads went into a scratch buffer and
+// This is why the controller applies the stream's payloads to its mirror (once the
+// loadMorphParamsToController signature change, now Controller::setComponentState):
+// before it, the four 541-byte payloads went into a scratch buffer and
 // were dropped, so a reloaded project showed the FACTORY states in the cloud
 // view while the processor rendered the user's edited ones.
 //

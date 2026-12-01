@@ -289,11 +289,11 @@ TEST_CASE("Tape head Level readout and state load follow the processor's dB mapp
 
         Steinberg::MemoryStream stream;
         Steinberg::IBStreamer writer(&stream, kLittleEndian);
-        saveTapeParams(p, writer);
+        writeTapeState(toTapeState(p), writer);
         stream.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
         Steinberg::IBStreamer reader(&stream, kLittleEndian);
         std::map<ParamID, ParamValue> loaded;
-        loadTapeParamsToController(reader, [&](ParamID id, ParamValue v) { loaded[id] = v; });
+        { TapeState state29; readTapeState(state29, reader); tapeStateToController(state29, [&](ParamID id, ParamValue v) { loaded[id] = v; }); }
 
         for (std::size_t i = 0; i < ids.size(); ++i) {
             INFO("head " << i + 1);

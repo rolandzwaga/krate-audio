@@ -89,6 +89,54 @@ struct LifeModParams {
 };
 
 // ==============================================================================
+// LifeModState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in LifeModParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct LifeModState {
+    float spatialDepth{static_cast<float>(kLifeSpatialDepthDefault)};
+    float spatialRateHz{static_cast<float>(kLifeSpatialRateDefault)};
+    float spatialCoupling{static_cast<float>(kLifeSpatialCouplingDefault)};
+    float spatialGrowth{static_cast<float>(kLifeSpatialGrowthDefault)};
+    float voiceWidthPercent{static_cast<float>(kLifeVoiceWidthDefault)};
+    float growthDurationSec{static_cast<float>(kEnvGrowthDurationDefault)};
+    float stage0Ms{static_cast<float>(kEnvStage0MsDefault)};
+    float stage1Ms{static_cast<float>(kEnvStage1MsDefault)};
+    float releaseMs{static_cast<float>(kEnvReleaseMsDefault)};
+    int envMode{kEnvModeDefaultIndex};
+};
+
+/// The saved fields of @p params.
+inline LifeModState toLifeModState(const LifeModParams& params) {
+    LifeModState s;
+    s.spatialDepth = params.spatialDepth.load(std::memory_order_relaxed);
+    s.spatialRateHz = params.spatialRateHz.load(std::memory_order_relaxed);
+    s.spatialCoupling = params.spatialCoupling.load(std::memory_order_relaxed);
+    s.spatialGrowth = params.spatialGrowth.load(std::memory_order_relaxed);
+    s.voiceWidthPercent = params.voiceWidthPercent.load(std::memory_order_relaxed);
+    s.growthDurationSec = params.growthDurationSec.load(std::memory_order_relaxed);
+    s.stage0Ms = params.stage0Ms.load(std::memory_order_relaxed);
+    s.stage1Ms = params.stage1Ms.load(std::memory_order_relaxed);
+    s.releaseMs = params.releaseMs.load(std::memory_order_relaxed);
+    s.envMode = params.envMode.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyLifeModState(const LifeModState& s, LifeModParams& params) {
+    params.spatialDepth.store(s.spatialDepth, std::memory_order_relaxed);
+    params.spatialRateHz.store(s.spatialRateHz, std::memory_order_relaxed);
+    params.spatialCoupling.store(s.spatialCoupling, std::memory_order_relaxed);
+    params.spatialGrowth.store(s.spatialGrowth, std::memory_order_relaxed);
+    params.voiceWidthPercent.store(s.voiceWidthPercent, std::memory_order_relaxed);
+    params.growthDurationSec.store(s.growthDurationSec, std::memory_order_relaxed);
+    params.stage0Ms.store(s.stage0Ms, std::memory_order_relaxed);
+    params.stage1Ms.store(s.stage1Ms, std::memory_order_relaxed);
+    params.releaseMs.store(s.releaseMs, std::memory_order_relaxed);
+    params.envMode.store(s.envMode, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler (FR-017, FR-018)
 // ==============================================================================
 
@@ -279,50 +327,48 @@ inline Steinberg::tresult formatLifeModParam(
 // ==============================================================================
 // 9 floats (600-604, 701-704) | 1 int32 (700 envMode).
 
-inline void saveLifeModParams(const LifeModParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.spatialDepth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.spatialRateHz.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.spatialCoupling.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.spatialGrowth.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.voiceWidthPercent.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.growthDurationSec.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.stage0Ms.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.stage1Ms.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.releaseMs.load(std::memory_order_relaxed));
+inline void writeLifeModState(const LifeModState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.spatialDepth);
+    streamer.writeFloat(state.spatialRateHz);
+    streamer.writeFloat(state.spatialCoupling);
+    streamer.writeFloat(state.spatialGrowth);
+    streamer.writeFloat(state.voiceWidthPercent);
+    streamer.writeFloat(state.growthDurationSec);
+    streamer.writeFloat(state.stage0Ms);
+    streamer.writeFloat(state.stage1Ms);
+    streamer.writeFloat(state.releaseMs);
 
     streamer.writeInt32(
-        static_cast<Steinberg::int32>(params.envMode.load(std::memory_order_relaxed)));
+        static_cast<Steinberg::int32>(state.envMode));
 }
 
 /// EOF-safe (FR-093).
-inline bool loadLifeModParams(LifeModParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readLifeModState(LifeModState& state, Steinberg::IBStreamer& streamer) {
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
     if (!streamer.readFloat(fv)) { return false; }
-    params.spatialDepth.store(fv, std::memory_order_relaxed);
+    state.spatialDepth = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.spatialRateHz.store(fv, std::memory_order_relaxed);
+    state.spatialRateHz = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.spatialCoupling.store(fv, std::memory_order_relaxed);
+    state.spatialCoupling = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.spatialGrowth.store(fv, std::memory_order_relaxed);
+    state.spatialGrowth = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.voiceWidthPercent.store(fv, std::memory_order_relaxed);
+    state.voiceWidthPercent = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.growthDurationSec.store(fv, std::memory_order_relaxed);
+    state.growthDurationSec = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.stage0Ms.store(fv, std::memory_order_relaxed);
+    state.stage0Ms = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.stage1Ms.store(fv, std::memory_order_relaxed);
+    state.stage1Ms = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.releaseMs.store(fv, std::memory_order_relaxed);
+    state.releaseMs = fv;
 
     if (!streamer.readInt32(iv)) { return false; }
-    params.envMode.store(
-        std::clamp(static_cast<int>(iv), 0,
-                   static_cast<int>(kEnvelopeModeLabels.size()) - 1),
-        std::memory_order_relaxed);
+    state.envMode = std::clamp(static_cast<int>(iv), 0,
+                   static_cast<int>(kEnvelopeModeLabels.size()) - 1);
 
     return true;
 }
@@ -332,64 +378,53 @@ inline bool loadLifeModParams(LifeModParams& params, Steinberg::IBStreamer& stre
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadLifeModParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
+inline void lifeModStateToController(const LifeModState& state, const SetParamFunc& setParam) {
 
     float fv = 0.0f;
     Steinberg::int32 iv = 0;
 
-    if (streamer.readFloat(fv)) {
-        setParam(kLifeSpatialDepthId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kLifeSpatialRateId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kLifeSpatialRateMin,
-                                                    kLifeSpatialRateMax));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kLifeSpatialCouplingId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kLifeSpatialGrowthId,
-                 std::clamp((static_cast<double>(fv) - kLifeGrowthMin) /
-                                (kLifeGrowthMax - kLifeGrowthMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kLifeVoiceWidthId,
-                 std::clamp((static_cast<double>(fv) - kLifeVoiceWidthMin) /
-                                (kLifeVoiceWidthMax - kLifeVoiceWidthMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kEnvGrowthDurationId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kEnvGrowthDurationMin,
-                                                    kEnvGrowthDurationMax));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kEnvStage0MsId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kEnvStageTimeMinMs, kEnvStageTimeMaxMs));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kEnvStage1MsId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kEnvStageTimeMinMs, kEnvStageTimeMaxMs));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kEnvReleaseMsId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kEnvStageTimeMinMs, kEnvStageTimeMaxMs));
-    }
-    if (streamer.readInt32(iv)) {
-        setParam(kEnvModeId,
-                 static_cast<double>(std::clamp(
-                     static_cast<int>(iv), 0,
-                     static_cast<int>(kEnvelopeModeLabels.size()) - 1)) /
-                     static_cast<double>(kEnvelopeModeLabels.size() - 1));
-    }
+    fv = state.spatialDepth;
+    setParam(kLifeSpatialDepthId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.spatialRateHz;
+    setParam(kLifeSpatialRateId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kLifeSpatialRateMin,
+                                                kLifeSpatialRateMax));
+    fv = state.spatialCoupling;
+    setParam(kLifeSpatialCouplingId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.spatialGrowth;
+    setParam(kLifeSpatialGrowthId,
+             std::clamp((static_cast<double>(fv) - kLifeGrowthMin) /
+                            (kLifeGrowthMax - kLifeGrowthMin),
+                        0.0, 1.0));
+    fv = state.voiceWidthPercent;
+    setParam(kLifeVoiceWidthId,
+             std::clamp((static_cast<double>(fv) - kLifeVoiceWidthMin) /
+                            (kLifeVoiceWidthMax - kLifeVoiceWidthMin),
+                        0.0, 1.0));
+    fv = state.growthDurationSec;
+    setParam(kEnvGrowthDurationId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kEnvGrowthDurationMin,
+                                                kEnvGrowthDurationMax));
+    fv = state.stage0Ms;
+    setParam(kEnvStage0MsId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kEnvStageTimeMinMs, kEnvStageTimeMaxMs));
+    fv = state.stage1Ms;
+    setParam(kEnvStage1MsId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kEnvStageTimeMinMs, kEnvStageTimeMaxMs));
+    fv = state.releaseMs;
+    setParam(kEnvReleaseMsId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kEnvStageTimeMinMs, kEnvStageTimeMaxMs));
+    iv = state.envMode;
+    setParam(kEnvModeId,
+             static_cast<double>(std::clamp(
+                 static_cast<int>(iv), 0,
+                 static_cast<int>(kEnvelopeModeLabels.size()) - 1)) /
+                 static_cast<double>(kEnvelopeModeLabels.size() - 1));
 }
 
 }  // namespace Seraphis

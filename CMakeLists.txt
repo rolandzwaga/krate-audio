@@ -777,7 +777,7 @@ add_executable(innexus_preset_generator
 # NO vstgui_support and NO Catch2: the generator must not pull either in.
 target_link_libraries(innexus_preset_generator PRIVATE KrateDSP KratePluginsShared sdk)
 target_include_directories(innexus_preset_generator PRIVATE
-    ${CMAKE_SOURCE_DIR}/plugins/innexus/src      # "processor/processor.h", "processor/component_state.h"
+    ${CMAKE_SOURCE_DIR}/plugins/innexus/src      # "processor/processor.h", "state/component_state.h"
     ${CMAKE_SOURCE_DIR}/extern/dr_libs           # the sample analyzer's WAV reader
     ${vst3sdk_SOURCE_DIR}
 )
@@ -1035,11 +1035,17 @@ add_executable(profundum_preset_generator
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
     # GetPluginFactory stub ONLY; moduleHandle is defined in tools/profundum_preset_generator.cpp.
     plugins/profundum/tests/vstgui_test_stubs.cpp
+    # Processor::notify forwards to the shared preset state transport (state-path audit T5), which needs the
+    # preset manager and its paths: compiled here as sources, since KratePluginsShared links VSTGUI.
+    plugins/shared/src/preset/preset_state_transport.cpp
+    plugins/shared/src/preset/preset_manager.cpp
+    plugins/shared/src/platform/preset_paths.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/vstpresetfile.cpp
 )
 
 # NO VSTGUI (neither vstgui nor vstgui_support) and NO Catch2 (SC-010): KratePluginsShared links
-# vstgui PUBLIC (plugins/shared/CMakeLists.txt), so it is NOT linked here; the generator needs only the
-# header-only plugins/shared/src/midi/sustain_latch.h (processor.h), added as an include directory below.
+# vstgui PUBLIC (plugins/shared/CMakeLists.txt), so it is NOT linked here; the generator needs the
+# header-only plugins/shared/src/midi/sustain_latch.h (processor.h) and the four preset sources above.
 # hwy: goertzel_bank_simd.cpp uses Highway directly.
 target_link_libraries(profundum_preset_generator PRIVATE KrateDSP hwy sdk)
 

@@ -57,6 +57,84 @@ struct TapeParams {
 };
 
 // ==============================================================================
+// TapeState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in TapeParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct TapeState {
+    float motorSpeed{500.0f};
+    int timeMode{1};
+    int noteValue{Parameters::kNoteValueDefaultIndex};
+    float motorInertia{300.0f};
+    float wear{0.3f};
+    float saturation{0.5f};
+    float age{0.3f};
+    bool spliceEnabled{false};
+    float spliceIntensity{0.5f};
+    float feedback{0.4f};
+    float mix{0.5f};
+    bool head1Enabled{true};
+    bool head2Enabled{false};
+    bool head3Enabled{false};
+    float head1Level{1.0f};
+    float head2Level{1.0f};
+    float head3Level{1.0f};
+    float head1Pan{0.0f};
+    float head2Pan{0.0f};
+    float head3Pan{0.0f};
+};
+
+/// The saved fields of @p params.
+inline TapeState toTapeState(const TapeParams& params) {
+    TapeState s;
+    s.motorSpeed = params.motorSpeed.load(std::memory_order_relaxed);
+    s.timeMode = params.timeMode.load(std::memory_order_relaxed);
+    s.noteValue = params.noteValue.load(std::memory_order_relaxed);
+    s.motorInertia = params.motorInertia.load(std::memory_order_relaxed);
+    s.wear = params.wear.load(std::memory_order_relaxed);
+    s.saturation = params.saturation.load(std::memory_order_relaxed);
+    s.age = params.age.load(std::memory_order_relaxed);
+    s.spliceEnabled = params.spliceEnabled.load(std::memory_order_relaxed);
+    s.spliceIntensity = params.spliceIntensity.load(std::memory_order_relaxed);
+    s.feedback = params.feedback.load(std::memory_order_relaxed);
+    s.mix = params.mix.load(std::memory_order_relaxed);
+    s.head1Enabled = params.head1Enabled.load(std::memory_order_relaxed);
+    s.head2Enabled = params.head2Enabled.load(std::memory_order_relaxed);
+    s.head3Enabled = params.head3Enabled.load(std::memory_order_relaxed);
+    s.head1Level = params.head1Level.load(std::memory_order_relaxed);
+    s.head2Level = params.head2Level.load(std::memory_order_relaxed);
+    s.head3Level = params.head3Level.load(std::memory_order_relaxed);
+    s.head1Pan = params.head1Pan.load(std::memory_order_relaxed);
+    s.head2Pan = params.head2Pan.load(std::memory_order_relaxed);
+    s.head3Pan = params.head3Pan.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyTapeState(const TapeState& s, TapeParams& params) {
+    params.motorSpeed.store(s.motorSpeed, std::memory_order_relaxed);
+    params.timeMode.store(s.timeMode, std::memory_order_relaxed);
+    params.noteValue.store(s.noteValue, std::memory_order_relaxed);
+    params.motorInertia.store(s.motorInertia, std::memory_order_relaxed);
+    params.wear.store(s.wear, std::memory_order_relaxed);
+    params.saturation.store(s.saturation, std::memory_order_relaxed);
+    params.age.store(s.age, std::memory_order_relaxed);
+    params.spliceEnabled.store(s.spliceEnabled, std::memory_order_relaxed);
+    params.spliceIntensity.store(s.spliceIntensity, std::memory_order_relaxed);
+    params.feedback.store(s.feedback, std::memory_order_relaxed);
+    params.mix.store(s.mix, std::memory_order_relaxed);
+    params.head1Enabled.store(s.head1Enabled, std::memory_order_relaxed);
+    params.head2Enabled.store(s.head2Enabled, std::memory_order_relaxed);
+    params.head3Enabled.store(s.head3Enabled, std::memory_order_relaxed);
+    params.head1Level.store(s.head1Level, std::memory_order_relaxed);
+    params.head2Level.store(s.head2Level, std::memory_order_relaxed);
+    params.head3Level.store(s.head3Level, std::memory_order_relaxed);
+    params.head1Pan.store(s.head1Pan, std::memory_order_relaxed);
+    params.head2Pan.store(s.head2Pan, std::memory_order_relaxed);
+    params.head3Pan.store(s.head3Pan, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler
 // ==============================================================================
 
@@ -470,49 +548,49 @@ inline Steinberg::tresult formatTapeParam(
 // State Persistence
 // ==============================================================================
 
-inline void saveTapeParams(const TapeParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.motorSpeed.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.motorInertia.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.wear.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.saturation.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.age.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.spliceEnabled.load(std::memory_order_relaxed) ? 1 : 0);
-    streamer.writeFloat(params.spliceIntensity.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.feedback.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.mix.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.head1Enabled.load(std::memory_order_relaxed) ? 1 : 0);
-    streamer.writeInt32(params.head2Enabled.load(std::memory_order_relaxed) ? 1 : 0);
-    streamer.writeInt32(params.head3Enabled.load(std::memory_order_relaxed) ? 1 : 0);
-    streamer.writeFloat(params.head1Level.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.head2Level.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.head3Level.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.head1Pan.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.head2Pan.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.head3Pan.load(std::memory_order_relaxed));
+inline void writeTapeState(const TapeState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.motorSpeed);
+    streamer.writeFloat(state.motorInertia);
+    streamer.writeFloat(state.wear);
+    streamer.writeFloat(state.saturation);
+    streamer.writeFloat(state.age);
+    streamer.writeInt32(state.spliceEnabled ? 1 : 0);
+    streamer.writeFloat(state.spliceIntensity);
+    streamer.writeFloat(state.feedback);
+    streamer.writeFloat(state.mix);
+    streamer.writeInt32(state.head1Enabled ? 1 : 0);
+    streamer.writeInt32(state.head2Enabled ? 1 : 0);
+    streamer.writeInt32(state.head3Enabled ? 1 : 0);
+    streamer.writeFloat(state.head1Level);
+    streamer.writeFloat(state.head2Level);
+    streamer.writeFloat(state.head3Level);
+    streamer.writeFloat(state.head1Pan);
+    streamer.writeFloat(state.head2Pan);
+    streamer.writeFloat(state.head3Pan);
 }
 
-inline void loadTapeParams(TapeParams& params, Steinberg::IBStreamer& streamer) {
+inline void readTapeState(TapeState& state, Steinberg::IBStreamer& streamer) {
     float floatVal = 0.0f;
     Steinberg::int32 intVal = 0;
 
-    if (streamer.readFloat(floatVal)) params.motorSpeed.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.motorInertia.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.wear.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.saturation.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.age.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readInt32(intVal)) params.spliceEnabled.store(intVal != 0, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.spliceIntensity.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.feedback.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.mix.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readInt32(intVal)) params.head1Enabled.store(intVal != 0, std::memory_order_relaxed);
-    if (streamer.readInt32(intVal)) params.head2Enabled.store(intVal != 0, std::memory_order_relaxed);
-    if (streamer.readInt32(intVal)) params.head3Enabled.store(intVal != 0, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.head1Level.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.head2Level.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.head3Level.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.head1Pan.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.head2Pan.store(floatVal, std::memory_order_relaxed);
-    if (streamer.readFloat(floatVal)) params.head3Pan.store(floatVal, std::memory_order_relaxed);
+    if (streamer.readFloat(floatVal)) state.motorSpeed = floatVal;
+    if (streamer.readFloat(floatVal)) state.motorInertia = floatVal;
+    if (streamer.readFloat(floatVal)) state.wear = floatVal;
+    if (streamer.readFloat(floatVal)) state.saturation = floatVal;
+    if (streamer.readFloat(floatVal)) state.age = floatVal;
+    if (streamer.readInt32(intVal)) state.spliceEnabled = intVal != 0;
+    if (streamer.readFloat(floatVal)) state.spliceIntensity = floatVal;
+    if (streamer.readFloat(floatVal)) state.feedback = floatVal;
+    if (streamer.readFloat(floatVal)) state.mix = floatVal;
+    if (streamer.readInt32(intVal)) state.head1Enabled = intVal != 0;
+    if (streamer.readInt32(intVal)) state.head2Enabled = intVal != 0;
+    if (streamer.readInt32(intVal)) state.head3Enabled = intVal != 0;
+    if (streamer.readFloat(floatVal)) state.head1Level = floatVal;
+    if (streamer.readFloat(floatVal)) state.head2Level = floatVal;
+    if (streamer.readFloat(floatVal)) state.head3Level = floatVal;
+    if (streamer.readFloat(floatVal)) state.head1Pan = floatVal;
+    if (streamer.readFloat(floatVal)) state.head2Pan = floatVal;
+    if (streamer.readFloat(floatVal)) state.head3Pan = floatVal;
 }
 
 // Tempo sync came after the state layout was fixed, so its two fields go at the very
@@ -520,29 +598,29 @@ inline void loadTapeParams(TapeParams& params, Steinberg::IBStreamer& streamer) 
 // field for field. A state that ends before them comes from a Tape delay that ran
 // on Motor Speed, so it loads as Free.
 
-inline void saveTapeSyncParams(const TapeParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeInt32(params.timeMode.load(std::memory_order_relaxed));
-    streamer.writeInt32(params.noteValue.load(std::memory_order_relaxed));
+inline void writeTapeSyncState(const TapeState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeInt32(state.timeMode);
+    streamer.writeInt32(state.noteValue);
 }
 
-inline void loadTapeSyncParams(TapeParams& params, Steinberg::IBStreamer& streamer) {
+inline void readTapeSyncState(TapeState& state, Steinberg::IBStreamer& streamer) {
     Steinberg::int32 intVal = 0;
     if (!streamer.readInt32(intVal)) {
-        params.timeMode.store(0, std::memory_order_relaxed);
+        state.timeMode = 0;
         return;
     }
-    params.timeMode.store(intVal != 0 ? 1 : 0, std::memory_order_relaxed);
-    if (streamer.readInt32(intVal)) params.noteValue.store(intVal, std::memory_order_relaxed);
+    state.timeMode = intVal != 0 ? 1 : 0;
+    if (streamer.readInt32(intVal)) state.noteValue = intVal;
 }
 
 // ==============================================================================
-// Controller State Sync (from IBStreamer)
+// Controller State Sync (from the saved fields)
 // ==============================================================================
 
-// Template function that reads tape params from streamer and calls setParam callback
+// Template function that maps the saved tape fields to normalized values through setParam
 // SetParamFunc signature: void(Steinberg::Vst::ParamID, double normalizedValue)
 template <typename SetParamFunc>
-inline void loadTapeParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam)
+inline void tapeStateToController(const TapeState& state, SetParamFunc setParam)
 {
     using namespace Steinberg;
 
@@ -550,119 +628,74 @@ inline void loadTapeParamsToController(Steinberg::IBStreamer& streamer, SetParam
     float floatVal = 0.0f;
 
     // Motor Speed: 20-2000ms -> normalized = (val-20)/1980
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeMotorSpeedId, static_cast<double>((floatVal - 20.0f) / 1980.0f));
-    }
+    floatVal = state.motorSpeed;
+    setParam(kTapeMotorSpeedId, static_cast<double>((floatVal - 20.0f) / 1980.0f));
 
     // Motor Inertia: 100-1000ms -> normalized = (val-100)/900
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeMotorInertiaId, static_cast<double>((floatVal - 100.0f) / 900.0f));
-    }
+    floatVal = state.motorInertia;
+    setParam(kTapeMotorInertiaId, static_cast<double>((floatVal - 100.0f) / 900.0f));
 
     // Wear: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeWearId, static_cast<double>(floatVal));
-    }
+    floatVal = state.wear;
+    setParam(kTapeWearId, static_cast<double>(floatVal));
 
     // Saturation: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeSaturationId, static_cast<double>(floatVal));
-    }
+    floatVal = state.saturation;
+    setParam(kTapeSaturationId, static_cast<double>(floatVal));
 
     // Age: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeAgeId, static_cast<double>(floatVal));
-    }
+    floatVal = state.age;
+    setParam(kTapeAgeId, static_cast<double>(floatVal));
 
     // Splice Enabled
-    if (streamer.readInt32(intVal)) {
-        setParam(kTapeSpliceEnabledId, intVal != 0 ? 1.0 : 0.0);
-    }
+    intVal = state.spliceEnabled ? 1 : 0;
+    setParam(kTapeSpliceEnabledId, intVal != 0 ? 1.0 : 0.0);
 
     // Splice Intensity: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeSpliceIntensityId, static_cast<double>(floatVal));
-    }
+    floatVal = state.spliceIntensity;
+    setParam(kTapeSpliceIntensityId, static_cast<double>(floatVal));
 
     // Feedback: 0-1.2 -> normalized = val/1.2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeFeedbackId, static_cast<double>(floatVal / 1.2f));
-    }
+    floatVal = state.feedback;
+    setParam(kTapeFeedbackId, static_cast<double>(floatVal / 1.2f));
 
     // Mix: 0-1 -> normalized = val
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeMixId, static_cast<double>(floatVal));
-    }
+    floatVal = state.mix;
+    setParam(kTapeMixId, static_cast<double>(floatVal));
 
     // Head enables
-    if (streamer.readInt32(intVal)) {
-        setParam(kTapeHead1EnabledId, intVal != 0 ? 1.0 : 0.0);
-    }
-    if (streamer.readInt32(intVal)) {
-        setParam(kTapeHead2EnabledId, intVal != 0 ? 1.0 : 0.0);
-    }
-    if (streamer.readInt32(intVal)) {
-        setParam(kTapeHead3EnabledId, intVal != 0 ? 1.0 : 0.0);
-    }
+    intVal = state.head1Enabled ? 1 : 0;
+    setParam(kTapeHead1EnabledId, intVal != 0 ? 1.0 : 0.0);
+    intVal = state.head2Enabled ? 1 : 0;
+    setParam(kTapeHead2EnabledId, intVal != 0 ? 1.0 : 0.0);
+    intVal = state.head3Enabled ? 1 : 0;
+    setParam(kTapeHead3EnabledId, intVal != 0 ? 1.0 : 0.0);
 
     // Head levels: linear -> dB -> normalized, inverting handleTapeParamChange (-30 to +6 dB)
-    if (streamer.readFloat(floatVal)) {
-        double dB = (floatVal <= 0.0f) ? -30.0 : 20.0 * std::log10(floatVal);
-        setParam(kTapeHead1LevelId, std::clamp((dB + 30.0) / 36.0, 0.0, 1.0));
-    }
-    if (streamer.readFloat(floatVal)) {
-        double dB = (floatVal <= 0.0f) ? -30.0 : 20.0 * std::log10(floatVal);
-        setParam(kTapeHead2LevelId, std::clamp((dB + 30.0) / 36.0, 0.0, 1.0));
-    }
-    if (streamer.readFloat(floatVal)) {
-        double dB = (floatVal <= 0.0f) ? -30.0 : 20.0 * std::log10(floatVal);
-        setParam(kTapeHead3LevelId, std::clamp((dB + 30.0) / 36.0, 0.0, 1.0));
-    }
+    const auto levelNormalized = [](float linear) {
+        const double dB = (linear <= 0.0f) ? -30.0 : 20.0 * std::log10(linear);
+        return std::clamp((dB + 30.0) / 36.0, 0.0, 1.0);
+    };
+    setParam(kTapeHead1LevelId, levelNormalized(state.head1Level));
+    setParam(kTapeHead2LevelId, levelNormalized(state.head2Level));
+    setParam(kTapeHead3LevelId, levelNormalized(state.head3Level));
 
     // Head pans: -1 to +1 -> normalized = (val+1)/2
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeHead1PanId, static_cast<double>((floatVal + 1.0f) / 2.0f));
-    }
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeHead2PanId, static_cast<double>((floatVal + 1.0f) / 2.0f));
-    }
-    if (streamer.readFloat(floatVal)) {
-        setParam(kTapeHead3PanId, static_cast<double>((floatVal + 1.0f) / 2.0f));
-    }
+    floatVal = state.head1Pan;
+    setParam(kTapeHead1PanId, static_cast<double>((floatVal + 1.0f) / 2.0f));
+    floatVal = state.head2Pan;
+    setParam(kTapeHead2PanId, static_cast<double>((floatVal + 1.0f) / 2.0f));
+    floatVal = state.head3Pan;
+    setParam(kTapeHead3PanId, static_cast<double>((floatVal + 1.0f) / 2.0f));
 }
 
-// Wrapper that calls the template with controller's setParamNormalized
-inline void syncTapeParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadTapeParamsToController(streamer, [&controller](Steinberg::Vst::ParamID id, double value) {
-        controller.setParamNormalized(id, value);
-    });
-}
-
-// Reads the tempo-sync fields at the end of the state (see saveTapeSyncParams)
+// Reads the tempo-sync fields at the end of the state (see writeTapeSyncState)
 template <typename SetParamFunc>
-inline void loadTapeSyncParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam)
+inline void tapeSyncStateToController(const TapeState& state, SetParamFunc setParam)
 {
-    Steinberg::int32 intVal = 0;
-    if (!streamer.readInt32(intVal)) {
-        setParam(kTapeTimeModeId, 0.0);  // saved before sync: Free
-        return;
-    }
-    setParam(kTapeTimeModeId, intVal != 0 ? 1.0 : 0.0);
-    if (streamer.readInt32(intVal)) {
-        setParam(kTapeNoteValueId, static_cast<double>(intVal) / (Parameters::kNoteValueDropdownCount - 1));
-    }
-}
-
-inline void syncTapeSyncParamsToController(
-    Steinberg::IBStreamer& streamer,
-    Steinberg::Vst::EditControllerEx1& controller)
-{
-    loadTapeSyncParamsToController(streamer, [&controller](Steinberg::Vst::ParamID id, double value) {
-        controller.setParamNormalized(id, value);
-    });
+    // readTapeSyncState loads a state saved before Tape sync as Free time.
+    setParam(kTapeTimeModeId, state.timeMode != 0 ? 1.0 : 0.0);
+    setParam(kTapeNoteValueId, static_cast<double>(state.noteValue) / (Parameters::kNoteValueDropdownCount - 1));
 }
 
 } // namespace Iterum

@@ -83,9 +83,10 @@ TEST_CASE("Innexus component state bytes are pinned for a non-default state", "[
     REQUIRE(bytes.size() > kInstanceIdTrailerBytes);
     const std::size_t pinned = bytes.size() - kInstanceIdTrailerBytes;
 
-    // Taken from getState before the writer moved (2026-11-30).
+    // Taken from getState after the T9.8 format step (2026-12-01): version 3, the M2 levels normalized (0.75 /
+    // 0.25 / 0.25 where version 2 wrote 1.5 / 0.5 / -0.5); the size is unchanged.
     CHECK(bytes.size() == 677u);
-    CHECK(fnv1a64(bytes, pinned) == 0x40531ca341cb720eULL);
+    CHECK(fnv1a64(bytes, pinned) == 0x7a216af7762ff95dULL);
 
     proc.setActive(static_cast<Steinberg::TBool>(false));
     proc.terminate();

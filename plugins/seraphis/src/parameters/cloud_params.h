@@ -94,6 +94,57 @@ struct CloudParams {
 };
 
 // ==============================================================================
+// CloudState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in CloudParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct CloudState {
+    float richness{static_cast<float>(kCloudRichnessDefault)};
+    float inharmonicity{static_cast<float>(kCloudInharmonicityDefault)};
+    float tiltDbPerOct{static_cast<float>(kCloudTiltDefault)};
+    float mutation{static_cast<float>(kCloudMutationDefault)};
+    float gravity{static_cast<float>(kCloudGravityDefault)};
+    float driftDepthCents{static_cast<float>(kCloudDriftDepthDefault)};
+    float driftSmoothness{static_cast<float>(kCloudDriftSmoothnessDefault)};
+    float stereoSpread{static_cast<float>(kCloudStereoSpreadDefault)};
+    float attackSec{static_cast<float>(kCloudAttackDefault)};
+    float decaySec{static_cast<float>(kCloudDecayDefault)};
+    float envOffsetSpread{static_cast<float>(kCloudEnvOffsetSpreadDefault)};
+};
+
+/// The saved fields of @p params.
+inline CloudState toCloudState(const CloudParams& params) {
+    CloudState s;
+    s.richness = params.richness.load(std::memory_order_relaxed);
+    s.inharmonicity = params.inharmonicity.load(std::memory_order_relaxed);
+    s.tiltDbPerOct = params.tiltDbPerOct.load(std::memory_order_relaxed);
+    s.mutation = params.mutation.load(std::memory_order_relaxed);
+    s.gravity = params.gravity.load(std::memory_order_relaxed);
+    s.driftDepthCents = params.driftDepthCents.load(std::memory_order_relaxed);
+    s.driftSmoothness = params.driftSmoothness.load(std::memory_order_relaxed);
+    s.stereoSpread = params.stereoSpread.load(std::memory_order_relaxed);
+    s.attackSec = params.attackSec.load(std::memory_order_relaxed);
+    s.decaySec = params.decaySec.load(std::memory_order_relaxed);
+    s.envOffsetSpread = params.envOffsetSpread.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyCloudState(const CloudState& s, CloudParams& params) {
+    params.richness.store(s.richness, std::memory_order_relaxed);
+    params.inharmonicity.store(s.inharmonicity, std::memory_order_relaxed);
+    params.tiltDbPerOct.store(s.tiltDbPerOct, std::memory_order_relaxed);
+    params.mutation.store(s.mutation, std::memory_order_relaxed);
+    params.gravity.store(s.gravity, std::memory_order_relaxed);
+    params.driftDepthCents.store(s.driftDepthCents, std::memory_order_relaxed);
+    params.driftSmoothness.store(s.driftSmoothness, std::memory_order_relaxed);
+    params.stereoSpread.store(s.stereoSpread, std::memory_order_relaxed);
+    params.attackSec.store(s.attackSec, std::memory_order_relaxed);
+    params.decaySec.store(s.decaySec, std::memory_order_relaxed);
+    params.envOffsetSpread.store(s.envOffsetSpread, std::memory_order_relaxed);
+}
+
+// ==============================================================================
 // Parameter Change Handler (FR-017, FR-018)
 // ==============================================================================
 
@@ -283,47 +334,47 @@ inline Steinberg::tresult formatCloudParam(
 // State Persistence - 44 bytes (11 floats, plan 5.1's [cloud] block order)
 // ==============================================================================
 
-inline void saveCloudParams(const CloudParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeFloat(params.richness.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.inharmonicity.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.tiltDbPerOct.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.mutation.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.gravity.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.driftDepthCents.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.driftSmoothness.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.stereoSpread.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.attackSec.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.decaySec.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.envOffsetSpread.load(std::memory_order_relaxed));
+inline void writeCloudState(const CloudState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeFloat(state.richness);
+    streamer.writeFloat(state.inharmonicity);
+    streamer.writeFloat(state.tiltDbPerOct);
+    streamer.writeFloat(state.mutation);
+    streamer.writeFloat(state.gravity);
+    streamer.writeFloat(state.driftDepthCents);
+    streamer.writeFloat(state.driftSmoothness);
+    streamer.writeFloat(state.stereoSpread);
+    streamer.writeFloat(state.attackSec);
+    streamer.writeFloat(state.decaySec);
+    streamer.writeFloat(state.envOffsetSpread);
 }
 
 /// EOF-safe: a failed read leaves this and every later atomic at its registered
 /// default and returns false, which is not an error (FR-093).
-inline bool loadCloudParams(CloudParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readCloudState(CloudState& state, Steinberg::IBStreamer& streamer) {
     float fv = 0.0f;
 
     if (!streamer.readFloat(fv)) { return false; }
-    params.richness.store(fv, std::memory_order_relaxed);
+    state.richness = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.inharmonicity.store(fv, std::memory_order_relaxed);
+    state.inharmonicity = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.tiltDbPerOct.store(fv, std::memory_order_relaxed);
+    state.tiltDbPerOct = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.mutation.store(fv, std::memory_order_relaxed);
+    state.mutation = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.gravity.store(fv, std::memory_order_relaxed);
+    state.gravity = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.driftDepthCents.store(fv, std::memory_order_relaxed);
+    state.driftDepthCents = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.driftSmoothness.store(fv, std::memory_order_relaxed);
+    state.driftSmoothness = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.stereoSpread.store(fv, std::memory_order_relaxed);
+    state.stereoSpread = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.attackSec.store(fv, std::memory_order_relaxed);
+    state.attackSec = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.decaySec.store(fv, std::memory_order_relaxed);
+    state.decaySec = fv;
     if (!streamer.readFloat(fv)) { return false; }
-    params.envOffsetSpread.store(fv, std::memory_order_relaxed);
+    state.envOffsetSpread = fv;
 
     return true;
 }
@@ -333,60 +384,48 @@ inline bool loadCloudParams(CloudParams& params, Steinberg::IBStreamer& streamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadCloudParamsToController(
-    Steinberg::IBStreamer& streamer, const SetParamFunc& setParam) {
+inline void cloudStateToController(const CloudState& state, const SetParamFunc& setParam) {
 
     float fv = 0.0f;
 
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudRichnessId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudInharmonicityId,
-                 std::clamp((static_cast<double>(fv) - kCloudInharmonicityMin) /
-                                (kCloudInharmonicityMax - kCloudInharmonicityMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudTiltId,
-                 std::clamp((static_cast<double>(fv) - kCloudTiltMin) /
-                                (kCloudTiltMax - kCloudTiltMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudMutationId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudGravityId,
-                 std::clamp((static_cast<double>(fv) - kCloudGravityMin) /
-                                (kCloudGravityMax - kCloudGravityMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudDriftDepthId,
-                 std::clamp((static_cast<double>(fv) - kCloudDriftDepthMin) /
-                                (kCloudDriftDepthMax - kCloudDriftDepthMin),
-                            0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudDriftSmoothnessId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudStereoSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudAttackId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kCloudAttackMin, kCloudAttackMax));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudDecayId,
-                 Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
-                                                    kCloudDecayMin, kCloudDecayMax));
-    }
-    if (streamer.readFloat(fv)) {
-        setParam(kCloudEnvOffsetSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
-    }
+    fv = state.richness;
+    setParam(kCloudRichnessId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.inharmonicity;
+    setParam(kCloudInharmonicityId,
+             std::clamp((static_cast<double>(fv) - kCloudInharmonicityMin) /
+                            (kCloudInharmonicityMax - kCloudInharmonicityMin),
+                        0.0, 1.0));
+    fv = state.tiltDbPerOct;
+    setParam(kCloudTiltId,
+             std::clamp((static_cast<double>(fv) - kCloudTiltMin) /
+                            (kCloudTiltMax - kCloudTiltMin),
+                        0.0, 1.0));
+    fv = state.mutation;
+    setParam(kCloudMutationId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.gravity;
+    setParam(kCloudGravityId,
+             std::clamp((static_cast<double>(fv) - kCloudGravityMin) /
+                            (kCloudGravityMax - kCloudGravityMin),
+                        0.0, 1.0));
+    fv = state.driftDepthCents;
+    setParam(kCloudDriftDepthId,
+             std::clamp((static_cast<double>(fv) - kCloudDriftDepthMin) /
+                            (kCloudDriftDepthMax - kCloudDriftDepthMin),
+                        0.0, 1.0));
+    fv = state.driftSmoothness;
+    setParam(kCloudDriftSmoothnessId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.stereoSpread;
+    setParam(kCloudStereoSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
+    fv = state.attackSec;
+    setParam(kCloudAttackId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kCloudAttackMin, kCloudAttackMax));
+    fv = state.decaySec;
+    setParam(kCloudDecayId,
+             Krate::Plugins::logMapToNormalized(static_cast<double>(fv),
+                                                kCloudDecayMin, kCloudDecayMax));
+    fv = state.envOffsetSpread;
+    setParam(kCloudEnvOffsetSpreadId, std::clamp(static_cast<double>(fv), 0.0, 1.0));
 }
 
 }  // namespace Seraphis

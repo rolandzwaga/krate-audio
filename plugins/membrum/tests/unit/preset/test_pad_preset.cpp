@@ -537,7 +537,7 @@ Membrum::State::KitSnapshot ppProcessorKit(Membrum::Processor& proc)
     MemoryStream stream(const_cast<char*>(bytes.data()),
                         static_cast<TSize>(bytes.size()));
     Membrum::State::KitSnapshot kit;
-    REQUIRE(Membrum::State::readKitBlob(&stream, kit) == kResultOk);
+    REQUIRE(Membrum::State::readComponentState(&stream, kit) == kResultOk);
     return kit;
 }
 
