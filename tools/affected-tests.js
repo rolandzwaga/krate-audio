@@ -363,11 +363,14 @@ function cxxScopes(text) {
                 const s = scopeOf(head);
                 stack.push(s);
                 if (s.kind !== 'block') for (let k = headStart; k <= i; ++k) lines[k][s.kind] = s.name;
+                if (/\S/.test(head)) for (let k = headStart; k <= i; ++k) lines[k].stmt = head.replace(/\s+/g, ' ').trim();
                 head = '';
             } else if (c === '}') {
                 if (!stack.pop()) ok = false;
                 head = '';
             } else if (c === ';') {
+                // Every line of a multi-line statement carries the whole statement ("using T =" / "std::array<...>;").
+                if (/\S/.test(head)) for (let k = headStart; k <= i; ++k) lines[k].stmt = head.replace(/\s+/g, ' ').trim();
                 head = '';
             } else {
                 if (!/\S/.test(head) && /\S/.test(c)) headStart = i;
@@ -466,7 +469,7 @@ function statePath(tree, srcDir) {
         if (!c || /^#/.test(c) || /^static_assert\b/.test(c)) return [true, ''];
         if (l.fn) return [isFn(l.fn), `in ${l.fn}`];
         if (/^(?:public|private|protected)\s*:$|^namespace\b|^extern "C"|^\}[\s;]*$|^using namespace\b|^template\s*</.test(c)) return [true, ''];
-        const d = declaredName(c);
+        const d = declaredName(l.stmt || c);
         if (l.type && (!d || d.kind === 'id') && isType(l.type)) return [true, `type ${l.type}`];
         if (d) return [decl(d), `${d.kind === 'fn' ? 'declaration of' : d.kind === 'type' ? 'type' : 'variable'} ${d.name}`];
         return [false, `an unplaced line "${c.slice(0, 40)}"`];
@@ -488,6 +491,9 @@ function classifyCxxChange(file, oldTree, newTree, diffText) {
             for (let k = 0; k < count; ++k) {
                 const l = sides[side][0].lines[start + k - 1];
                 if (!l) { off.add('a changed line outside the parsed text'); continue; }
+                // A REMOVED declaration outside any function changes no generated code by itself: whatever used it
+                // changed too, and those lines are judged on their own.
+                if (side === 'old' && !l.fn) { on.add(''); continue; }
                 const [ok, why] = sides[side][1].line(l);
                 (ok ? on : off).add(why);
             }
@@ -498,11 +504,20 @@ function classifyCxxChange(file, oldTree, newTree, diffText) {
     return { timing: false, reason: `state path only${on.size ? `: ${[...on].slice(0, 4).join(', ')}${on.size > 4 ? ', ...' : ''}` : ''}` };
 }
 
+// { timing, reason } for a changed CMake file's changed lines ([{ text }]): only a compile / link configuration line
+// can change what a timing case measures; test registrations and source lists cannot.
+function cmakeTimingVerdict(lines) {
+    const config = lines.filter((l) => BUILD_CONFIG.test(l.text));
+    return config.length
+        ? { timing: true, reason: `CMake compile / link configuration: ${config[0].text.slice(0, 60)}` }
+        : { timing: false, reason: 'CMake source lists / test registrations only' };
+}
+
 // { timing, reason } for one changed file: does it seed the timing reach?
 function timingVerdict(file, base, head) {
     const exempt = TIMING_EXEMPT.find(([re]) => re.test(file));
     if (exempt) return { timing: false, reason: exempt[1] };
-    if (CMAKE_FILE.test(file)) return { timing: true, reason: 'CMake, judged by its changed lines' };
+    if (CMAKE_FILE.test(file)) return cmakeTimingVerdict(cmakeChanges(file, base, head).lines);
     if (TEST_PATH.test(file) && SRC.test(file)) {
         return /\.(cpp|cc|cxx)$/i.test(file) && TIMING_TAG.test(fileAt(head, file))
             ? { timing: true, reason: 'a timing TU' } : { timing: false, reason: 'a test file, not a timing TU' };
@@ -644,6 +659,28 @@ function selfTest() {
         ['an #include', insert(1, '#include <cmath>'), false],
         ['unbalanced braces (parse doubt)', edit(23, '    if (x) {'), true],
     ];
+    // A removed two-line type alias at namespace scope: neither its name nor its continuation ("std::array<...>;", once
+    // read as a variable named "array" that process uses) seeds timing. Lane B, main..f072be35, Seraphis.
+    const ALIASED = [...BASE.slice(0, 2), 'using Table =', '    std::array<int, 4>;', ...BASE.slice(2)];
+    ALIASED[18 + 2] = '    std::array<int, 4> scratch{}; return sharedHelper(onlyFromProcess(x)) * gain_ * gScale + scratch[0];';  // line 19, in process
+    attempt('(b) a removed two-line alias', () => {
+        const oldText = ALIASED.join('\n');
+        const newText = ALIASED.filter((_, i) => i !== 2 && i !== 3).join('\n');
+        const v = classifyCxxChange(FILE, treeAt(null, { ...CONTROLLER, [FILE]: oldText }), treeAt(null, { ...CONTROLLER, [FILE]: newText }),
+            oneHunkDiff(oldText, newText));
+        check(v.timing === false, `(b) a removed two-line alias: timing ${v.timing}, want false (${v.reason})`);
+    });
+    // A test CMakeLists change that only registers tests or lists sources seeds no timing; a compile option does.
+    const cmakeCases = [
+        [['unit/component_state_paths_test.cpp   # T9.5', 'integration/preset_state_paths_test.cpp'], false],
+        [['target_compile_options(seraphis_tests PRIVATE -O3)'], true],
+    ];
+    for (const [texts, want] of cmakeCases) {
+        attempt(`(b) CMake ${texts[0]}`, () => {
+            const v = cmakeTimingVerdict(texts.map((text) => ({ text, cmd: null })));
+            check(v.timing === want, `(b) CMake "${texts[0]}": timing ${v.timing}, want ${want} (${v.reason})`);
+        });
+    }
     for (const [what, lines, want] of cases) {
         attempt(`(b) ${what}`, () => {
             const oldText = BASE.join('\n');
@@ -657,7 +694,7 @@ function selfTest() {
     return failed;
 }
 
-module.exports = { changedFiles, reach, listCases, isAffected, dataTokens };
+module.exports = { changedFiles, reach, listCases, isAffected, dataTokens, cxxScopes };
 
 if (require.main === module) {
     const argv = process.argv.slice(2);
