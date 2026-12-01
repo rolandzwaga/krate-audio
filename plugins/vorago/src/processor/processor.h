@@ -16,6 +16,7 @@
 #include "parameters/bloom_params.h"
 #include "parameters/body_params.h"
 #include "parameters/cloud_params.h"
+#include "parameters/component_state.h"
 #include "parameters/ecology_params.h"
 #include "parameters/ecosystem_params.h"
 #include "parameters/envelope_params.h"
@@ -216,6 +217,8 @@ private:
     void pushVoiceParams() noexcept;
     void pushMacroBases() noexcept;
     void markDirty(Steinberg::Vst::ParamID id) noexcept;
+    /// The processor's packs as the component state (component_state.h).
+    [[nodiscard]] StatePacks statePacks() noexcept;
     void collectPedalPoints(Steinberg::Vst::IParamValueQueue* queue,
                             Steinberg::int32 count) noexcept;
     void applyPedalPoint(const PedalPoint& p) noexcept;

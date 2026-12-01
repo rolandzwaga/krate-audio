@@ -28,6 +28,7 @@
 #include "parameters/macro_params.h"
 #include "plugin_ids.h"
 #include "vorago_test_fixture.h"
+#include "stream_to_controller.h"
 
 #include <vst_param_changes.h>
 

@@ -111,16 +111,12 @@ inline bool loadEventsParams(EventsParams& params, Steinberg::IBStreamer& stream
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadEventsParamsToController(Steinberg::IBStreamer& streamer,
-                                         SetParamFunc setParam) {
-    float s = 1.0f;
-    if (!streamer.readFloat(s)) { return; }
-    if (Krate::DSP::detail::isFinite(s)) {
-        setParam(kEventsRateScaleId,
-                 Krate::Plugins::logMapToNormalized(
-                     std::clamp(static_cast<double>(s), kEventsRateScaleMin, kEventsRateScaleMax),
-                     kEventsRateScaleMin, kEventsRateScaleMax));
-    }
+inline void eventsPackToController(const EventsParams& params, SetParamFunc setParam) {
+    setParam(kEventsRateScaleId,
+             Krate::Plugins::logMapToNormalized(
+                 std::clamp(static_cast<double>(params.eventRateScale.load(std::memory_order_relaxed)), kEventsRateScaleMin,
+                            kEventsRateScaleMax),
+                 kEventsRateScaleMin, kEventsRateScaleMax));
 }
 
 }  // namespace Vorago

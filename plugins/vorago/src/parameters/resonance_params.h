@@ -242,32 +242,12 @@ inline bool loadResonanceParams(ResonanceParams& params, Steinberg::IBStreamer& 
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadResonanceParamsToController(Steinberg::IBStreamer& streamer,
-                                            SetParamFunc setParam) {
-    float f = 0.0f;
-    Steinberg::int32 i = 0;
-
-    if (!streamer.readFloat(f)) { return; }
-    if (Krate::DSP::detail::isFinite(f)) {
-        setParam(kResonanceGravityId,
-                 resonanceGravityToNormalized(static_cast<double>(clampResonanceGravity(f))));
-    }
-
-    if (!streamer.readFloat(f)) { return; }
-    if (Krate::DSP::detail::isFinite(f)) {
-        setParam(kResonanceMixId,
-                 resonanceMixToNormalized(static_cast<double>(clampResonanceMix(f))));
-    }
-
-    if (!streamer.readFloat(f)) { return; }
-    if (Krate::DSP::detail::isFinite(f)) {
-        setParam(kResonanceWanderRateId, resonanceWanderRateToNormalized(
-                                             static_cast<double>(clampResonanceWanderRate(f))));
-    }
-
-    if (!streamer.readInt32(i)) { return; }
-    setParam(kResonanceAnchorModeId,
-             indexToNormalized(clampResonanceAnchorMode(i), kNumResonanceAnchorModes));
+inline void resonancePackToController(const ResonanceParams& params, SetParamFunc setParam) {
+    setParam(kResonanceGravityId, resonanceGravityToNormalized(static_cast<double>(params.gravity.load(std::memory_order_relaxed))));
+    setParam(kResonanceMixId, resonanceMixToNormalized(static_cast<double>(params.mix.load(std::memory_order_relaxed))));
+    setParam(kResonanceWanderRateId,
+             resonanceWanderRateToNormalized(static_cast<double>(params.wanderRateHz.load(std::memory_order_relaxed))));
+    setParam(kResonanceAnchorModeId, indexToNormalized(params.anchorMode.load(std::memory_order_relaxed), kNumResonanceAnchorModes));
 }
 
 }  // namespace Vorago

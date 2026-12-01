@@ -148,9 +148,6 @@ public:
     }
 
 private:
-    template <typename SetParam>
-    Steinberg::tresult applyStateStream(Steinberg::IBStream* state, const SetParam& setParam);
-
     /// Builds presetManager_ with its state/load providers. Empty paths keep the platform preset
     /// directories; replacePresetManagerForTest() passes temp ones.
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);

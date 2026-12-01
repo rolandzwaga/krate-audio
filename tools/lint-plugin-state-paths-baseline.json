@@ -23,10 +23,7 @@
     "plugins/ruinae/src/controller/controller.cpp",
     "plugins/ruinae/src/controller/controller_presets.cpp",
     "plugins/ruinae/src/parameters/state_prefix_validator.h",
-    "plugins/ruinae/src/processor/processor_state.cpp",
-    "plugins/vorago",
-    "plugins/vorago/src/controller/controller.cpp",
-    "plugins/vorago/src/processor/processor.cpp"
+    "plugins/ruinae/src/processor/processor_state.cpp"
   ],
   "generator": [
   ]

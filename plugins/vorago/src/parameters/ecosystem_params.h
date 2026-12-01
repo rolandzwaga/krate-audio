@@ -163,15 +163,9 @@ inline bool loadEcosystemParams(EcosystemParams& params, Steinberg::IBStreamer& 
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadEcosystemParamsToController(Steinberg::IBStreamer& streamer,
-                                            SetParamFunc setParam) {
-    float d = 0.0f;
-    if (!streamer.readFloat(d)) { return; }
-    if (Krate::DSP::detail::isFinite(d)) {
-        setParam(kEcosystemDepthId,
-                 linearToNormalized(static_cast<double>(d), kEcosystemDepthMin,
-                                    kEcosystemDepthMax));
-    }
+inline void ecosystemPackToController(const EcosystemParams& params, SetParamFunc setParam) {
+    setParam(kEcosystemDepthId, linearToNormalized(static_cast<double>(params.depth.load(std::memory_order_relaxed)),
+                                                   kEcosystemDepthMin, kEcosystemDepthMax));
 }
 
 // ==============================================================================
@@ -207,22 +201,12 @@ inline bool loadEcosystemParamsV3Ext(EcosystemParams& params, Steinberg::IBStrea
 }
 
 template <typename SetParamFunc>
-inline void loadEcosystemParamsV3ExtToController(Steinberg::IBStreamer& streamer,
-                                                 SetParamFunc setParam) {
-    float sync = 0.0f;
-    if (!streamer.readFloat(sync)) { return; }
-    if (Krate::DSP::detail::isFinite(sync)) {
-        setParam(kEcosystemSyncRateId,
-                 linearToNormalized(static_cast<double>(sync), kEcosystemSyncRateMin,
-                                    kEcosystemSyncRateMax));
-    }
-    float affinity = 0.0f;
-    if (!streamer.readFloat(affinity)) { return; }
-    if (Krate::DSP::detail::isFinite(affinity)) {
-        setParam(kEcosystemSelfAffinityId,
-                 linearToNormalized(static_cast<double>(affinity), kEcosystemSelfAffinityMin,
-                                    kEcosystemSelfAffinityMax));
-    }
+inline void ecosystemV3ExtPackToController(const EcosystemParams& params, SetParamFunc setParam) {
+    setParam(kEcosystemSyncRateId, linearToNormalized(static_cast<double>(params.syncRate.load(std::memory_order_relaxed)),
+                                                      kEcosystemSyncRateMin, kEcosystemSyncRateMax));
+    setParam(kEcosystemSelfAffinityId,
+             linearToNormalized(static_cast<double>(params.selfAffinity.load(std::memory_order_relaxed)), kEcosystemSelfAffinityMin,
+                                kEcosystemSelfAffinityMax));
 }
 
 }  // namespace Vorago

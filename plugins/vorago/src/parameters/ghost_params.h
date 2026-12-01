@@ -163,22 +163,14 @@ inline bool loadGhostParams(GhostParams& params, Steinberg::IBStreamer& streamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadGhostParamsToController(Steinberg::IBStreamer& streamer,
-                                        SetParamFunc setParam) {
-    float f = 0.0f;
-    Steinberg::int32 i = 0;
-
-    constexpr std::array<Steinberg::Vst::ParamID, 3> kFloatIds = {
-        kGhostPeakLevelId, kGhostBlurId, kGhostReverseProbabilityId};
-    for (const Steinberg::Vst::ParamID id : kFloatIds) {
-        if (!streamer.readFloat(f)) { return; }
-        if (Krate::DSP::detail::isFinite(f)) {
-            setParam(id, linearToNormalized(static_cast<double>(f), 0.0, 1.0));
-        }
-    }
-
-    if (!streamer.readInt32(i)) { return; }
-    setParam(kGhostEventTriggersId, indexToNormalized(static_cast<int>(i), kGhostEventTriggersCount));
+inline void ghostPackToController(const GhostParams& params, SetParamFunc setParam) {
+    const auto unit = [&setParam](Steinberg::Vst::ParamID id, const std::atomic<float>& field) {
+        setParam(id, linearToNormalized(static_cast<double>(field.load(std::memory_order_relaxed)), 0.0, 1.0));
+    };
+    unit(kGhostPeakLevelId, params.peakLevel);
+    unit(kGhostBlurId, params.blur);
+    unit(kGhostReverseProbabilityId, params.reverseProbability);
+    setParam(kGhostEventTriggersId, indexToNormalized(params.eventTriggers.load(std::memory_order_relaxed), kGhostEventTriggersCount));
 }
 
 }  // namespace Vorago
