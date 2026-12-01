@@ -229,9 +229,15 @@ Open findings:
 - Parameter push, arm 1 (~100 ns, gate 111.55 ns) cannot resolve a ~15 ns regression run to run on this machine:
   the CPU clock moves it about 20 ns between processes, whatever the estimator.
 - The cloud-frame bound (10.7 µs, 0.2 % of a block) is about the floor whole-process timing resolves here.
-- Parameter push, arm 2, fails its absolute ceiling (about 58 µs against 53.3 µs) in every run.
-- Full polyphony reads 2.81-3.42 ms against its 2.667 ms ceiling, and the calibrator reads about 1.3x its pin-time
-  level too. You ruled a pin-era A/B (arm 2 included), which lane B runs.
+- Parameter push, arm 2: my runs read about 58 µs against its 53.3 µs ceiling, but lane B's pin-era A/B reads about
+  40 µs on every build (pin, pre-change and tip); the 58 µs was load.
+
+Full polyphony: lane B's pin-era A/B showed the reds were the machine, not the code (the August code itself reads
+18-30 % slower today). The case now gates the chain's time divided by a frozen synthetic DSP calibrator measured
+in the same run, against the ratio the August code reads today, times the unchanged 1.15 (64eeb45e). Run to run
+the ratio moves 2.4-2.9 % where the absolute time moved 10-13 %. The August code and today's code both pass; a
+16 % slowdown goes red. The absolute figure is still printed against the 25 % ceiling (today: over), and the
+reference must be re-measured after a compiler change.
 
 ## Waiting for you
 
