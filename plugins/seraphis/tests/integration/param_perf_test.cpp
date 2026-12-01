@@ -309,6 +309,7 @@
 // ==============================================================================
 
 #include "processor/processor.h"
+#include "perf_chain_calibrator.h"
 #include "perf_paired_measure.h"
 #include "seraphis_test_fixture.h"
 
@@ -408,17 +409,13 @@ constexpr double kMaxAdmissibleFullPolyNs = kFullPolyCeilingNs / kRegressionFact
 // -----------------------------------------------------------------------------
 // THE BASELINES. T028 pinned the four SC-008 figures as
 // ceil(worst-of-six x kBaselineHeadroom) over the BASELINE PROVENANCE dataset;
-// the 2026-08-02 cold dataset pinned SC-009's, ceiling-derived (banner). All
-// five now GATE.
+// the 2026-08-02 cold dataset pinned SC-009's, ceiling-derived (banner). The four
+// SC-008 baselines GATE; SC-009's absolute baseline is REPORTED since 2026-12-01,
+// and SC-009 gates its calibrated ratio (kFullPolyReferenceRatio).
 // -----------------------------------------------------------------------------
 
 /// T028: PINNED. The four SC-008 baselines are measured and now GATE.
 constexpr bool kSc008BaselinesPinned = true;
-
-/// PINNED 2026-08-02 from the seven-run cold-machine dataset (banner). SC-009's
-/// baseline comparison now GATES, alongside the ABSOLUTE 25 % ceiling and the
-/// non-zero-elapsed clause, which gated on every run before and after.
-constexpr bool kSc009BaselinePinned = true;
 
 /// PINNED (T028). SC-008 steady-state arm, ns per process()-entry pass.
 /// ceil(worst 91.95 x 1.05) = 97. The subject is a handful of scalar compares
@@ -2550,6 +2547,56 @@ TEST_CASE("Seraphis_ParameterPush_CpuBudget", "[.perf]") {
 //
 // =============================================================================
 
+namespace {
+
+/// SC-009's CALIBRATED reference (user ruling 2026-12-01): chain ns per block /
+/// Perf::ChainCalibrator ns per unit, as the PIN-ERA code (3556381a, the commit
+/// kBaselineFullPolyNs was pinned with) reads it on today's machine.
+///
+/// PROVENANCE, 2026-12-01. The pin-era tree (a worktree at 3556381a) was patched
+/// with this case's exact procedure (the same two headers, the same 1600-pair
+/// paired loop) and run alternately with the tip, five runs each, one process at
+/// a time, pinned to the performance cores, nothing else running. MSVC
+/// 19.44.35230, Release, ChainCalibrator::kRepeat 15.
+///   pin ratio : 0.9569 0.9854 0.9639 0.9731 0.9731  -> MEDIAN 0.9731 (this constant)
+///   pin chain : 3.219 3.400 3.065 3.176 3.488 ms    (absolute spread 13 %)
+///   tip ratio : 0.9712 0.9948 0.9838 0.9862 0.9891 (the tip at the time: passes)
+///   tip chain : 3.177 3.494 3.164 3.364 3.436 ms    (absolute spread 10 %)
+/// The ratio's run-to-run spread is 2.4-2.9 %, the absolute one 10-13 %. The
+/// gate is 0.9731 x 1.15 = 1.1191; a +16 % chain slowdown injected into the pin
+/// build read 1.128 / 1.130 / 1.132 (RED 3/3), +18 % read 1.157 / 1.159.
+///
+/// TOOLCHAIN-SPECIFIC. The frozen calibrator cancels machine speed (clock,
+/// thermal state, memory), but a compiler upgrade can optimize it differently
+/// from the chain and move the ratio with no code change. The ratio was measured
+/// with kFullPolyReferenceToolchain; RE-MEASURE THE REFERENCE AFTER A TOOLCHAIN
+/// CHANGE (on the pin-era code, with this file's exact procedure). The case warns
+/// when the compiler it was built with differs.
+constexpr double kFullPolyReferenceRatio = 0.9731;
+constexpr bool kFullPolyReferencePinned = true;
+constexpr const char* kFullPolyReferenceToolchain = "MSVC 19.44.35230";
+
+/// The compiler this test was built with, in kFullPolyReferenceToolchain's form.
+[[nodiscard]] std::string buildToolchain() {
+    std::ostringstream os;
+#if defined(_MSC_FULL_VER) && !defined(__clang__)
+    os << "MSVC " << (_MSC_FULL_VER / 10000000) << "." << ((_MSC_FULL_VER / 100000) % 100) << "."
+       << (_MSC_FULL_VER % 100000);
+#elif defined(__clang__)
+    os << "clang " << __clang_major__ << "." << __clang_minor__ << "." << __clang_patchlevel__;
+#elif defined(__GNUC__)
+    os << "gcc " << __GNUC__ << "." << __GNUC_MINOR__ << "." << __GNUC_PATCHLEVEL__;
+#else
+    os << "unknown";
+#endif
+    return os.str();
+}
+/// Calibrator units run before the paired region (its delay network and FFT
+/// buffers warm, like the chain's kChainWarmupBlocks).
+constexpr int kChainCalibratorWarmupUnits = 64;
+
+}  // namespace
+
 TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
     // -------------------------------------------------------------------------
     // 0. Row 800 is CHOSEN FROM THE MEASUREMENT, never by hand. If another
@@ -2653,10 +2700,29 @@ TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
             == Catch::Approx(tableFloat(kCloudRichnessId)));
 
     // -------------------------------------------------------------------------
-    // 4. The measurement.
+    // 4. The measurement: the chain AND the frozen calibrator, paired per block
+    //    (one chain block, one calibrator unit, the order alternating), so a
+    //    clock or thermal change scales both halves of every pair. THE GATE is
+    //    the median of the per-pair ratios against the pin-era code's ratio
+    //    (kFullPolyReferenceRatio) x kRegressionFactor. The absolute figure (the
+    //    chain's median ns per block) is REPORTED against the 25 % ceiling so the
+    //    machine's drift stays visible; it no longer gates (user ruling
+    //    2026-12-01: the pin-era code itself reads 18-30 % over its 2026-08-03
+    //    figures on this machine today).
     // -------------------------------------------------------------------------
-    const double measuredNs = bestNsPerCall(kChainTrials, kChainBlocksPerTrial, run);
-    gSink = gSink + chainSink;  // optimization barrier
+    Perf::ChainCalibrator calibrator;
+    float calibratorSink = 0.0f;
+    for (int i = 0; i < kChainCalibratorWarmupUnits; ++i) {
+        calibratorSink += calibrator.run();
+    }
+    const auto chainUnit = [&]() { return Perf::timedNs(run); };
+    const auto calibratorUnit = [&]() {
+        return Perf::timedNs([&]() { calibratorSink += calibrator.run(); });
+    };
+    const Perf::RatioResult calibrated =
+        Perf::pairedMedianRatio(kChainTrials * kChainBlocksPerTrial, chainUnit, calibratorUnit);
+    const double measuredNs = calibrated.subjectMedianNs;
+    gSink = gSink + chainSink + static_cast<double>(calibratorSink);  // optimization barrier
 
     {
         std::ostringstream os;
@@ -2679,7 +2745,8 @@ TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
            << kRegressionFactor << " = "
            << ((kMaxAdmissibleFullPolyNs / kBlockBudgetNs) * 100.0) << " % of one core)\n"
            << "  baseline in use : " << kBaselineFullPolyNs
-           << " ns/block  (PINNED 2026-08-02, CEILING-DERIVED - gating)\n"
+           << " ns/block  (PINNED 2026-08-02, CEILING-DERIVED - REPORTED since 2026-12-01; the "
+              "gate is the calibrated ratio below)\n"
            << "  gate            : " << (kBaselineFullPolyNs * kRegressionFactor)
            << " ns/block  (x" << kRegressionFactor << ")\n"
            << "  this run would  : " << recordingBaselineFor(measuredNs)
@@ -2696,11 +2763,36 @@ TEST_CASE("Seraphis_FullPoly_CpuBudget_WithFullSurface", "[.perf]") {
     }
 
     REQUIRE(measuredNs > 0.0);
-    // SC-009's 25 % ceiling. If this fails, the lever is the shipped voice count
-    // or Phase 9's own push cost - NEVER the 25 % ceiling, never a Phase 2/4/5/6
-    // gate.
-    REQUIRE(measuredNs <= kFullPolyCeilingNs);
-    checkAgainstBaseline("SC-009", measuredNs, kBaselineFullPolyNs, kSc009BaselinePinned);
+    REQUIRE(calibrated.referenceMedianNs > 0.0);
+    {
+        const double gate = kFullPolyReferenceRatio * kRegressionFactor;
+        std::ostringstream os;
+        os << "SC-009 CALIBRATED (THE GATE): chain / ChainCalibrator, median of " << calibrated.ratio.n
+           << " per-block pairs\n"
+           << "  chain       : " << calibrated.subjectMedianNs << " ns/block (median)\n"
+           << "  calibrator  : " << calibrated.referenceMedianNs << " ns/unit (median)\n"
+           << "  RATIO       : " << calibrated.ratio.median << "   95 % interval ["
+           << calibrated.ratio.lo << ", " << calibrated.ratio.hi << "]\n"
+           << "  reference   : " << kFullPolyReferenceRatio
+           << " (the pin-era code, 3556381a, on this machine; provenance at the constant)\n"
+           << "  gate        : " << gate << "  (reference x " << kRegressionFactor << ")\n"
+           << "  toolchain   : built with " << buildToolchain() << ", reference measured with "
+           << kFullPolyReferenceToolchain
+           << ((buildToolchain() == kFullPolyReferenceToolchain)
+                   ? "\n"
+                   : "  <- DIFFERENT: re-measure the reference after a toolchain change\n")
+           << "  ABSOLUTE    : " << measuredNs << " ns/block vs the 25 % ceiling " << kFullPolyCeilingNs
+           << " ns: " << ((measuredNs <= kFullPolyCeilingNs) ? "under" : "OVER")
+           << " (REPORTED, not gated - the machine's drift)";
+        WARN(os.str());
+        if (kFullPolyReferencePinned) {
+            // If this fails, the lever is the shipped voice count or Phase 9's own
+            // push cost - NEVER the reference ratio, never kRegressionFactor.
+            REQUIRE(calibrated.ratio.median <= gate);
+        } else {
+            WARN("SC-009: kFullPolyReferenceRatio NOT PINNED - reported, not gated.");
+        }
+    }
 
     // -------------------------------------------------------------------------
     // 4b. PHASE 11 / SC-009's "gate-open re-run", recorded in the transcript

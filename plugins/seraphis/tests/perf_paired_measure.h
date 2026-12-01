@@ -127,6 +127,47 @@ template <typename SubjectUnit, typename BaseUnit>
     return out;
 }
 
+struct RatioResult {
+    MedianCi ratio;               ///< subject / reference, per pair: THE STATISTIC
+    double subjectMedianNs = 0;   ///< per unit, reported
+    double referenceMedianNs = 0; ///< per unit, reported
+};
+
+/// Like pairedMedianDiff, but the statistic is the median of the per-pair RATIOS
+/// subject / reference (a machine-normalized reading: a clock or thermal change
+/// that scales both units cancels in each pair).
+template <typename SubjectUnit, typename ReferenceUnit>
+[[nodiscard]] RatioResult pairedMedianRatio(int pairs, const SubjectUnit& subjectUnit,
+                                            const ReferenceUnit& referenceUnit) {
+    std::vector<double> ratios;
+    std::vector<double> subject;
+    std::vector<double> reference;
+    ratios.reserve(static_cast<std::size_t>(pairs));
+    subject.reserve(static_cast<std::size_t>(pairs));
+    reference.reserve(static_cast<std::size_t>(pairs));
+    for (int p = 0; p < pairs; ++p) {
+        double s = 0.0;
+        double r = 0.0;
+        if ((p % 2) == 0) {
+            s = subjectUnit();
+            r = referenceUnit();
+        } else {
+            r = referenceUnit();
+            s = subjectUnit();
+        }
+        if (r > 0.0) {
+            ratios.push_back(s / r);
+        }
+        subject.push_back(s);
+        reference.push_back(r);
+    }
+    RatioResult out;
+    out.ratio = medianWithCi(std::move(ratios));
+    out.subjectMedianNs = median(std::move(subject));
+    out.referenceMedianNs = median(std::move(reference));
+    return out;
+}
+
 /// The median over `windows` windows of `callsPerWindow` calls each, per call.
 template <typename Fn>
 [[nodiscard]] MedianCi medianNsPerCall(int windows, int callsPerWindow, const Fn& fn) {
