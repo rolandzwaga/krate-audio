@@ -156,7 +156,8 @@ function scan(allFiles) {
             let cls = null;
             let q;
             if ((q = before.match(/([A-Za-z_]\w*)\s*(?:<[^<>]*>)?\s*::\s*$/))) cls = q[1];
-            else if ((q = before.match(/([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(?:\.|->)\s*$/))) {
+            else if ((q = before.match(/([A-Za-z_]\w*)\s*(?:\[[^\]]*\]|\(\s*\))?\s*(?:\.|->)\s*$/))) {
+                // obj. / obj[i]. / getter(). : the declared (or returned) type names the class
                 cls = q[1] === 'this' ? l.cls : classOfType(declaredType(f, q[1]));
             } else if (l.cls && bodies.get(m[1])?.has(l.cls)) {
                 cls = l.cls;  // an unqualified call in a member finds its own class's method first (and its own signature)
@@ -344,6 +345,7 @@ function selfTest() {
         'plugins/zq/src/processor/processor.h': [
             'class Processor {',
             '    Yin yin_;',
+            '    Yin& activeYin() noexcept { return yin_; }',
             '    Pipeline pipeline_;',
             '    unsigned bits_ = 0;',
             '};',
@@ -377,6 +379,8 @@ function selfTest() {
             ['    GrainEnvelope::generate(table_, 4);'], []],
         ['obj.name( with obj\'s declared type (yin_.detect, not EnvelopeDetector::detect)',
             ['    float f0 = yin_.detect(d.in);'], []],
+        ['getter().name( with the getter\'s return type (activeYin().detect, not EnvelopeDetector::detect)',
+            ['    float f0 = activeYin().detect(d.in);'], []],
         ['an unresolvable receiver keeps the wide reach (unsure = audio path)',
             ['    float f0 = mystery_.detect(d.in);'], ['detect:std container constructed']],
         ['a prepare() called from audio-path code (the Innexus setLatencyMode pattern)',
