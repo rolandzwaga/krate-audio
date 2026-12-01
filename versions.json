@@ -94,41 +94,41 @@
       }
     },
     "Innexus": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "download_url": "https://krateaudio.com/innexus/",
       "release_notes": "",
-      "tag": "innexus/v1.1.0",
-      "pub_date": "2026-11-30T16:35:54Z",
+      "tag": "innexus/v1.1.1",
+      "pub_date": "2026-12-01T22:27:17Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.1.0",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.1.1",
       "description": "Harmonic Analysis & Synthesis Engine",
-      "notes_markdown": "### Added\n\n- **Editor zoom** — A **Zoom** menu in the header, after the title, sets the editor to 100, 125, 150, 175 or 200 %. Innexus remembers the size on this computer, so every new Innexus opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling.",
+      "notes_markdown": "### Fixed\n\n- **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.\n- **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.\n- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows \"Load failed: ...\" in the browser.\n- **39 factory presets played with mis-scaled settings** — Their resonance decay, modulation rates and evolution speeds now play as designed; for example, a 0.15 Hz rate played at 7.13 Hz, and a 0.08 s decay rang for 0.33 s. Strings/Bowed_Cello is one of them.\n- **Changing Latency Mode, recalling a memory slot or finishing a sample analysis could cause dropouts** — Each of these allocated memory on the audio thread, which can glitch playback. The analysis for both latency modes is now prepared up front, so switching is instant and sounds exactly as before; the editor's ADSR display after a recall or an analysis updates from the message thread, up to 50 ms later.\n- **A saved project did not always reload exactly** — Residual brightness could come back a tiny amount off after a save and reload. It now comes back exactly.\n\n### Changed\n\n- **New state format** — Projects and presets saved with this version use state version 3. Older projects and presets load as before. Innexus 1.1.0 and earlier refuse version 3, so do not open a project saved with 1.1.1 in an older Innexus.\n- **An older preset or project without newer settings now loads those settings at their defaults** — Before, the missing settings kept whatever the instance had, so the same preset could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree.\n- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited. An analysis longer than about 40 minutes of audio can still be saved with the project, but not as a preset.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.0/Innexus-1.1.0-macOS.pkg",
-          "size": 7237218,
-          "sha256": "48b624701aa185a4c806eab0c142fec63dbf02dae18e2f843834503d17e9dce6",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn4FuUURxPD6oHI+7oTe3x2VKAx4RhQEOvn7yw2coJB5Bk/fTn71o7dW1uAtyDR6QyuCFwaNZ4DfjJd09uYc9+Ao=\ntrusted comment: krate:1:Innexus:1.1.0:darwin-universal:Innexus-1.1.0-macOS.pkg\neX68xNTDdMo7vh8ExmSdTPL4JMKOrsI7M9RSUyervdRrCHXersMy59OTkTP0Bdvph7Cgw6Dz5JYhSNYvmwrhAA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.1/Innexus-1.1.1-macOS.pkg",
+          "size": 7284501,
+          "sha256": "d2e9e5d13b6e94a1b7065db907ef4e487f51561f9f45b3d1bb265183c6c6ab82",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn58MAsP7/2a3fr3Drl82LmIvXerPvGS1jlZ9KalVO1Hh6+dL6ePznv2KwIFBRmhtU7SHeQCcdxbxzGihPy0VmAE=\ntrusted comment: krate:1:Innexus:1.1.1:darwin-universal:Innexus-1.1.1-macOS.pkg\nI+TtHYsLrusIIAXhhSu2WksV2zvR0z4C7D0HeZPULZmxARUC0TLfetEHCpd15HHmpnXJBrKRS3IiNYBVldzUCA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.0/Innexus-1.1.0-Linux-x64.tar.gz",
-          "size": 1733798,
-          "sha256": "b243eebb884ac190ac0600f53c5162cf1e0746c873a84714c5fc7209d8d109c7",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0TSB3fUWRO39swhR06I9sVTPpQTJRJMT30Pt1MqEC9gwZPTgYkUJ1iudVPTVrRczcBJTLuPcxC6qfeSczFS3g4=\ntrusted comment: krate:1:Innexus:1.1.0:linux-x86_64:Innexus-1.1.0-Linux-x64.tar.gz\n6W6ARCS4/xpdtFRHVyBLMuUx3i7O6fqtTt3KB6EtiqUHQRt3XUBSa2tWg+ZEi9B+qhitUOA6oS6uPfVHsaRuBA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.1/Innexus-1.1.1-Linux-x64.tar.gz",
+          "size": 1743770,
+          "sha256": "49b5ea6c2cf76bbc80e2c972579098bfacc93627fc7d5d80cebd8c993441c748",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5VsLsUr6YmXxetR+WRG91xy1hvtAE3xiaa6NBsRF7z3DcsLErqLbjQeyrT/qkBFRIfQyJCKc7bAX08u6H0ImAs=\ntrusted comment: krate:1:Innexus:1.1.1:linux-x86_64:Innexus-1.1.1-Linux-x64.tar.gz\n+mIhlo4Rmi1FsSu3Zfv7LUCXUkq9Ek0b1rOXbTXIhgtqvEU3nNpQVDfEBBVbcJullMWbalJmnPgH1fSM/ILmAw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
-            "files": 52,
-            "sha256": "046547ba15e2c71ce9bac9dd537655a2fb73472fb0ca20285a5f83aaf7b3c05c"
+            "files": 71,
+            "sha256": "75ac8bb9c18539a77fd2e4c5f7810a735216a50936c5e06d4b1fb2aab37ebc10"
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.0/Innexus-1.1.0-Windows-x64.exe",
-          "size": 3776759,
-          "sha256": "964c511eb1309139909f708327f278b921a57f39e5479564e8c9c159583df8ae",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9kS04wN+fMhidEpRbKuvWG6xGqtBe8HzZ8atRgMKJxs/PQ+JOBApivghrAqfVt9EKVN0eo3hXcHS/e2MFBYIQY=\ntrusted comment: krate:1:Innexus:1.1.0:windows-x86_64:Innexus-1.1.0-Windows-x64.exe\n1OJec+UcpbE60vpePg4FaysHumwotJsRJMkUkg0zU84YxmbCnyOMgjaT45GC9jiy+7ppgUKdMgl5LinJVan5Dg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.1/Innexus-1.1.1-Windows-x64.exe",
+          "size": 3784706,
+          "sha256": "845247bcc01ec17fbbde75e7390eaadca1d5cc3d1f0432b35c5ba19c6dcbe39d",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9iS98qmSHCtUhB/yyuRKD7LMXoAs9CDTrs8/PceDmhUlQUAUj0ZtnnlANVA/GLmZwtvMZ8fOhA9+QLl1UAFMAc=\ntrusted comment: krate:1:Innexus:1.1.1:windows-x86_64:Innexus-1.1.1-Windows-x64.exe\njY/fVs0i+Lgz/rseRFSEfU91mDN2CrSHeDGtQ6ets7hips7u8EU+Zc2wLJfah3gQub+yr072L87gOj8Ga6FvCA==\n",
           "format": "inno-exe"
         }
       },
