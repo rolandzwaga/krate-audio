@@ -147,8 +147,34 @@ TEST_CASE("No Percussive factory pad reaches the bus limiter on a velocity-127 h
     checkKits(10, 14);
 }
 
-TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit",
+// The Unnatural kits run one case each: as one case they held a gate shard for
+// ~115 s against a ~50-90 s median.
+TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Chaos Engine",
           "[voice_pool][gain_staging][limiter]")
 {
-    checkKits(15, 19);
+    checkKits(15, 15);
+}
+
+TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Drone and Sustain",
+          "[voice_pool][gain_staging][limiter]")
+{
+    checkKits(16, 16);
+}
+
+TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Experimental FX Kit",
+          "[voice_pool][gain_staging][limiter]")
+{
+    checkKits(17, 17);
+}
+
+TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Ghost Bones",
+          "[voice_pool][gain_staging][limiter]")
+{
+    checkKits(18, 18);
+}
+
+TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Glass Bell Garden",
+          "[voice_pool][gain_staging][limiter]")
+{
+    checkKits(19, 19);
 }
