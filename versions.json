@@ -2,29 +2,29 @@
   "schema_version": 2,
   "plugins": {
     "Disrumpo": {
-      "version": "1.2.0",
+      "version": "1.2.1",
       "download_url": "https://krateaudio.com/disrumpo/",
       "release_notes": "",
-      "tag": "disrumpo/v1.2.0",
-      "pub_date": "2026-11-30T16:01:59Z",
+      "tag": "disrumpo/v1.2.1",
+      "pub_date": "2026-12-01T21:35:03Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/disrumpo/v1.2.0",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/disrumpo/v1.2.1",
       "description": "Multiband Morphing Distortion",
-      "notes_markdown": "### Added\n\n- **Editor zoom** — A **Zoom** menu in the header, after the Disrumpo title, sets the editor to 100, 125, 150, 175 or 200 %. Disrumpo remembers the size on this computer, so every new Disrumpo opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling. If you have dragged the window to another size, a zoom step keeps that size, scaled, and the drag limits scale with it.",
+      "notes_markdown": "### Fixed\n\n- **Presets saved from the preset browser held no sound** *(shared preset browser)* — In every release since the preset system, up to and including 1.2.0, a preset saved from Disrumpo's browser was written without its state and failed to load. Presets saved that way cannot be recovered; new saves work in every host.\n- **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.\n- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows \"Load failed: ...\" in the browser.\n- **Saving and reloading nudged about 20 settings each time** — Sweep, LFO and modulation rates and times moved by a tiny amount on every save and reload. They now come back exactly.\n- **An unused crossover lost its frequency** — A crossover the current band count does not use now keeps its saved frequency (a 3-band preset's unused crossover came back as 7071 Hz instead of 6000 Hz).\n- **Bias, Folds and Bit Depth from older presets were lost after one save** — Presets made with older Disrumpo versions kept these settings for one load, then fell back to defaults after the next save and reload.\n- **The editor and the audio disagreed on Sweep Width for very old presets** — A preset without a sweep section now loads 1.5 octaves on both sides.\n\n### Changed\n\n- **New state format** — Projects and presets saved with this version store every setting in its own units. Older projects and presets load as before. Disrumpo 1.2.0 and earlier read the new format wrongly (sweep, LFO and modulation times and rates come back wrong), so do not open a project saved with 1.2.1 in an older Disrumpo.\n- **Factory presets are rewritten in the new format** — They sound the same.\n- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.0/Disrumpo-1.2.0-macOS.pkg",
-          "size": 8460212,
-          "sha256": "7c7537557383db6ebdc1379cec3736adc2b5adc7a3dcd7cbd61cb8494a7f551c",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn39QWODHJ2tz9gUM2YxwAq6BQJHmNtHqrGGcmk2Dc2vDWULQu9LlVHDNfPZiNfJK8XRTpHF62w6sRLgF+IW/Kgs=\ntrusted comment: krate:1:Disrumpo:1.2.0:darwin-universal:Disrumpo-1.2.0-macOS.pkg\nLcTT7cnm3QKum7rFwKLsb7TP/2BuNnkXFqlS+m9VBr00tHbCcuFzdIYl1wCB9PC6Y7HBhv4vXDJNdB40NbfKCA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.1/Disrumpo-1.2.1-macOS.pkg",
+          "size": 8418657,
+          "sha256": "c103ba4bfd4058e4da8912d2f20459d6b7f101b1ee223a9cf1c762ae4f11295d",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5WeAx7EOuaxcuO2bdoUNoPO0zzBKFWonqtmEZopNaqfZTKjpzOG4EDLBPQc2YmIPvwzpOFiZ0pFHUdz9ek92Aw=\ntrusted comment: krate:1:Disrumpo:1.2.1:darwin-universal:Disrumpo-1.2.1-macOS.pkg\nZhHL3haBIqP38rfDsmiAFLpoRRInPQDXMsAv26SEPRUksCnz8ktam5beNpxZ+Vs/VWJHTOXLZuDFF97003m0AA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.0/Disrumpo-1.2.0-Linux-x64.tar.gz",
-          "size": 1851280,
-          "sha256": "a6b1245e5f7069d857034fe8f535ae5c456c05bf17815991afeb5a41ff5611b2",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8xvgq4cOTRokCWOY1y/Nv/1i4H9IN9tHZtGLK2mtA0hEwGUS+cak7MvuTjei+gPGZs+qmlV6qn3wlKM4OZehQM=\ntrusted comment: krate:1:Disrumpo:1.2.0:linux-x86_64:Disrumpo-1.2.0-Linux-x64.tar.gz\n3OpF6BegRd8cMLLqeYguGuvi3oZOx/yByVpKZR1mRK0OJ1gyWWFIiz6lvtT3oFQoSJbDk7xKWvfdmE6vRTveAA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.1/Disrumpo-1.2.1-Linux-x64.tar.gz",
+          "size": 1847846,
+          "sha256": "e0cefc6dcbe85db738ff8c04f799efacbb29c90cb29b01e2f89d35ff7a8ba65d",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8vlNkJpM9cWr3o84nmsKl451nvOsjDQaJ6VAVo0///cSnfunmX3bc1tZwMtORfhtafIm60tF2YzKvIg+sV3gQE=\ntrusted comment: krate:1:Disrumpo:1.2.1:linux-x86_64:Disrumpo-1.2.1-Linux-x64.tar.gz\nPaaqHWuvqRDXyqlPKak9gIvnc3NKacQyyaeC4EmsqnJIVkU4a7Pbn0EWrcqrS5J79iy6K9mLbps96+BNqsfQAg==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -33,10 +33,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.0/Disrumpo-1.2.0-Windows-x64.exe",
-          "size": 3826107,
-          "sha256": "279be4203d67f4f8417edf5d9e41d8bbc8d43bf8f2c995c58c06b34912624754",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn00kO+8TGWHIAezdQIG7rlbjJPNl5rpRklACwIcNGV0oN7er0ghmAMNtsvTN0NVIpiRGmWhoJ3OrdvE6omIbTwk=\ntrusted comment: krate:1:Disrumpo:1.2.0:windows-x86_64:Disrumpo-1.2.0-Windows-x64.exe\nBjgtRSaE/Li2IuZomh2yQP7UyLTvK+vqLNpWwnYIHRCUpmQ0kVxyu4LKvdRCdcinAQR4mb5+CamGa9aY5jTmCQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.1/Disrumpo-1.2.1-Windows-x64.exe",
+          "size": 3834317,
+          "sha256": "bd04425ab72d10b1e1f2743deec9f19dc1714bdbb0ee7dfaf27af0228d3ad9a2",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnwq4wvmMt8IwixxUtpoL67j0wSCrWg/pCjswHeto/Mw4qcUiRDwPUbegxCNeIoBY2Tg5cCMq21xF5sEN1kkS0AQ=\ntrusted comment: krate:1:Disrumpo:1.2.1:windows-x86_64:Disrumpo-1.2.1-Windows-x64.exe\niw1luUiNAjgN2iiKgCV5dgZgBsGF1AOn82j5oimIkC/J44eiXN+ds8Fb/TTEqsfxfKqWY3KLEDl7PU84KwLHAA==\n",
           "format": "inno-exe"
         }
       },
