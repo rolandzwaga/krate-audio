@@ -7,11 +7,11 @@
 // the processor's own or a controller's scratch copy, as Ruinae's pack set).
 // Everything that touches the component-state format goes through here:
 // - Processor::getState: writeComponentState over its packs.
-// - Processor::setState: readComponentState into its packs.
+// - Processor::setState: readComponentState into a fresh pack set, then
+//   copyComponentState into its packs.
 // - Controller::setComponentState (and so the preset browser's load mirror):
-//   scratch packs seeded from the controller's current parameters through the
-//   processor's own maps (handleParamChange), readComponentState into them, then
-//   componentStateToController for every parameter the load changed.
+//   readComponentState into a fresh pack set, then componentStateToController for
+//   every parameter.
 // Neither a processor nor a controller header: both include it.
 //
 // Layout (plugin_ids.h, CLAUDE.md "State"): int32 version, the 60-byte v1 block
@@ -22,11 +22,10 @@
 //     never been another layout); every v2 field takes its REGISTERED DEFAULT,
 //     whatever was held before (C-7 / FR-040).
 //   - version < 3: both v3 fields take their registered default (FR-072).
-//   - A short read stops the chain: the fields from there on keep the value the
-//     packs held (the processor's current values, or the controller's), and a
-//     non-finite float keeps its field (FR-040 / FR-045, SC-010.4). This seed is
-//     the only difference between keeping the current values and loading
-//     defaults (a fresh pack set).
+//   - A short read stops the chain, and a non-finite float is not stored: those
+//     fields keep the value the packs held. Both loads read into a fresh pack set,
+//     so that value is the registered default whatever the instance held before
+//     (FR-040 / FR-045, SC-010.4; user ruling 2026-12-01).
 // A missing block is fed from default-constructed packs, serialized into stack
 // memory and read back through the same pack loaders, so the defaults pass the
 // same clamps as a stored value. No allocation.
@@ -249,6 +248,19 @@ inline Steinberg::tresult readComponentState(Steinberg::IBStream* state, const S
         assert(defaultsLoaded);
     }
     return Steinberg::kResultOk;
+}
+
+/// Every field of @p from stored into @p to once, through a current-version copy on the stack: the processor's
+/// setState reads into a fresh pack set at the registered defaults and copies it into its own packs with this, so
+/// a field the stream lacks or rejects loads its default whatever the processor held (FR-040 / FR-045, user ruling
+/// 2026-12-01) and no field passes through a default on its way while process() runs. No allocation.
+inline void copyComponentState(const StatePacks& from, const StatePacks& to) {
+    std::array<char, kStateV3Bytes> bytes{};
+    Steinberg::MemoryStream copy(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
+    static_cast<void>(writeComponentState(from, &copy));
+    copy.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+    [[maybe_unused]] const Steinberg::tresult copied = readComponentState(&copy, to);
+    assert(copied == Steinberg::kResultOk);
 }
 
 /// Every persisted parameter @p p holds, as normalized values through @p setParam(ParamID, double).
