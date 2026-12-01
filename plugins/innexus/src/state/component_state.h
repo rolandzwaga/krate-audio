@@ -26,6 +26,7 @@
 // the SharedDisplayBridge Tier 3 fallback: not state, carried alongside.
 // ==============================================================================
 
+#include "dsp/dual_stft_config.h"         // kShortWindowConfig: the residual frames' analysis sizes
 #include "parameters/innexus_params.h"  // releaseTimeToNormalized
 #include "parameters/state_ranges.h"
 #include "plugin_ids.h"
@@ -42,6 +43,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Innexus {
@@ -388,7 +390,14 @@ inline Steinberg::tresult readComponentState(Steinberg::IBStream* state, Compone
             if (readOk)
                 frames.push_back(frame);
         }
-        if (readOk && !frames.empty())
+        // Taken only at the analyzer's sizes (kShortWindowConfig, the only sizes SampleAnalyzer has
+        // ever written): the voices' residual synths are prepared for them off the audio thread, and
+        // frames that claim other sizes (a state this plugin never wrote) would make the next sample
+        // load re-prepare every voice inside process(). Rejected frames load as none (read whole, so
+        // the fields after them stay aligned).
+        const bool analyzerSizes = std::cmp_equal(fftSize, kShortWindowConfig.fftSize) &&
+                                   std::cmp_equal(hopSize, kShortWindowConfig.hopSize);
+        if (readOk && !frames.empty() && analyzerSizes)
         {
             s.residualFrames = std::move(frames);
             s.analysisFFTSize = fftSize;

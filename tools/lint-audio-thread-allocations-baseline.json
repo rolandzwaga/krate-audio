@@ -1,13 +1,1 @@
-[
-  "dsp/include/krate/dsp/effects/spectral_delay.h | applyFFTSize | setup call | binImagDelaysL_[i].prepare(frameRate, maxDelaySeconds);",
-  "dsp/include/krate/dsp/effects/spectral_delay.h | applyFFTSize | setup call | binImagDelaysR_[i].prepare(frameRate, maxDelaySeconds);",
-  "dsp/include/krate/dsp/effects/spectral_delay.h | applyFFTSize | setup call | binRealDelaysL_[i].prepare(frameRate, maxDelaySeconds);",
-  "dsp/include/krate/dsp/effects/spectral_delay.h | applyFFTSize | setup call | binRealDelaysR_[i].prepare(frameRate, maxDelaySeconds);",
-  "dsp/include/krate/dsp/systems/amp_channel.h | configureOversampler | setup call | oversampler2x_.prepare(sampleRate_, maxBlockSize_,",
-  "dsp/include/krate/dsp/systems/amp_channel.h | configureOversampler | setup call | oversampler4x_.prepare(sampleRate_, maxBlockSize_,",
-  "plugins/disrumpo/src/dsp/distortion_adapter.cpp | prepareRateDependent | setup call | allpassSaturator_.prepare(rate, blockSize);",
-  "plugins/disrumpo/src/dsp/distortion_adapter.cpp | prepareRateDependent | setup call | chaos_.prepare(rate, blockSize);",
-  "plugins/disrumpo/src/dsp/distortion_adapter.cpp | prepareRateDependent | setup call | feedbackDist_.prepare(rate, blockSize);",
-  "plugins/disrumpo/src/dsp/distortion_adapter.cpp | prepareRateDependent | setup call | stage.prepare(rate, blockSize);",
-  "plugins/innexus/src/processor/processor.cpp | checkForNewAnalysis | setup call | voice.residualSynth.prepare("
-]
+[]

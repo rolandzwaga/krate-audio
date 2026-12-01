@@ -2064,25 +2064,10 @@ void Processor::checkForNewAnalysis()
     if (!result)
         return;
 
-    // M2: Prepare residual synth for all voices if new analysis has residual data
-    if (result->analysisFFTSize > 0 && result->analysisHopSize > 0 &&
-        !result->residualFrames.empty())
-    {
-        for (auto& voice : voices_)
-        {
-            // WI-3: prepare() allocates (FFT setup + buffer resizes). Skip it on
-            // the audio thread when the voice is already prepared for these exact
-            // sizes — setActive() prepares all voices to kShortWindowConfig, which
-            // is what the analyzer always emits, so this is normally a no-op.
-            if (!voice.residualSynth.isPreparedFor(
-                    result->analysisFFTSize, result->analysisHopSize))
-            {
-                voice.residualSynth.prepare(
-                    result->analysisFFTSize, result->analysisHopSize,
-                    static_cast<float>(sampleRate_));
-            }
-        }
-    }
+    // M2: no residual-synth prepare here (it allocates: FFT setup, buffer resizes). The analyzer
+    // emits kShortWindowConfig sizes only (sample_analyzer.cpp), state residual frames load only at
+    // those sizes (state/component_state.h), and setActive() prepares every voice for them, so a
+    // finished analysis always finds its voices prepared.
 
     // Spec 124 FR-003: Auto-populate ADSR parameter values upon new sample load
     {

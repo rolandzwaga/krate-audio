@@ -170,10 +170,12 @@ public:
     /// @param maxBlockSize Maximum block size in samples
     void prepare(double sampleRate, size_t maxBlockSize) noexcept;
 
-    /// @brief Reset all internal state without reallocation.
+    /// @brief Reset all internal state.
     ///
     /// Clears filter state and snaps smoothers to current targets.
-    /// Also applies pending oversampling factor changes (FR-027).
+    /// Also applies pending oversampling factor changes (FR-027): that prepares the
+    /// new factor's oversampler, which allocates. Without a pending factor change it
+    /// does not allocate. Call it off the audio thread after setOversamplingFactor().
     void reset() noexcept;
 
     // =========================================================================
@@ -750,11 +752,16 @@ inline void AmpChannel::updateBrightCap() noexcept {
     );
 }
 
+// Its only callers are prepare() and reset() (a pending setOversamplingFactor(), FR-027); process()
+// never calls it. AmpChannel is used by no plugin, so no audio thread reaches it today; an owner
+// calls reset() off the audio thread when it changes the factor (reset() documents the allocation).
 inline void AmpChannel::configureOversampler() noexcept {
     if (currentOversamplingFactor_ == 2) {
+        // rt-alloc-ok: only prepare() and reset() call this (see above), never process()
         oversampler2x_.prepare(sampleRate_, maxBlockSize_,
             OversamplingQuality::Economy, OversamplingMode::ZeroLatency);
     } else if (currentOversamplingFactor_ == 4) {
+        // rt-alloc-ok: only prepare() and reset() call this (see above), never process()
         oversampler4x_.prepare(sampleRate_, maxBlockSize_,
             OversamplingQuality::Economy, OversamplingMode::ZeroLatency);
     }
