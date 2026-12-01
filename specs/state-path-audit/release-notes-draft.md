@@ -104,8 +104,8 @@ questions still waiting for you (from `F:\projects\state-paths-ledger.md`).
   keeping whatever the instance had before. (dc42f1b5)
 - Minor: a state with an invalid version (0 or negative) is now refused from the browser as well as from a project.
   (f3a60f4a)
-- **check (open question):** a preset from before Phase 11 has no partials block, so loading it keeps the
-  instance's partial edits on the new sound. Not settled; parked for your ruling. (dc42f1b5)
+- Changed: loading a preset or project saved before the partial editor existed now clears the instance's per-partial
+  pan and mute edits, in the sound and in the editor, instead of keeping them on the new sound. (e13a4699)
 
 ## Vorago
 
