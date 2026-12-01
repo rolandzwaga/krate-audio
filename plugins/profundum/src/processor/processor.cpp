@@ -10,6 +10,7 @@
 #include "processor/processor.h"
 
 #include "engine/profundum_engine_config.h"
+#include "parameters/component_state.h"
 #include "parameters/endpoint_names.h"
 #include "parameters/sound_param_table.h"
 #include "plugin_ids.h"
@@ -17,7 +18,6 @@
 #include "pluginterfaces/vst/ivstattributes.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
-#include "base/source/fstreamer.h"
 #include "preset/preset_state_transport.h"  // Phase 13 FR-031, state-path-audit: preset save / browser load
 // Phase 12 T020 (plan 4.4): DataExchangeHandler's definition (forward-declared in processor.h).
 #include "public.sdk/source/vst/utility/dataexchange.h"
@@ -111,7 +111,7 @@ static_assert(std::string_view(Krate::DSP::BassMorphEngine::kLawTable[kLeafAmpRe
 
 using EndpointBlob = std::array<std::byte, Krate::DSP::kMorphStateBytes>;
 
-// FR-040: one endpoint slot as its 209-byte serializeMorphState blob (201 before Phase 15). Every slot word is written through a
+// FR-025 / FR-040: one endpoint slot as its 209-byte serializeMorphState blob (the endpoint sync message) (201 before Phase 15). Every slot word is written through a
 // leaf law, so the assembled state is always valid (plan 1.1 consequence); should serialisation ever fail, the
 // MorphState{} blob is written instead so the layout stays fixed.
 [[nodiscard]] EndpointBlob serializeSlot(const EndpointParams& slot) noexcept {
@@ -120,40 +120,6 @@ using EndpointBlob = std::array<std::byte, Krate::DSP::kMorphStateBytes>;
         static_cast<void>(Krate::DSP::serializeMorphState(MorphState{}, buf.data(), buf.size()));
     }
     return buf;
-}
-
-// FR-044 (plan 4.5.3): the v2 chain after the global and macro blocks. Each step runs only if every earlier
-// one read completely; a short read stops the chain, so every later field keeps its prior value. A rejected
-// endpoint (all 209 bytes read) keeps its prior value and the chain continues. Atomics only: no engine call.
-// Returns true, with @p blob filled, only when the chain reached and completely read the 20-byte runtime blob
-// (FR-042: the caller hands it to the audio thread; any earlier stop means "cancel").
-[[nodiscard]] bool loadV2Tail(IBStreamer& s, NoteParams& note, MorphControlParams& morph,
-                              std::atomic<std::uint32_t>& seed, std::array<EndpointParams, 2>& endpoints,
-                              Processor::RuntimeBlob& blob) noexcept {
-    if (!loadNoteParams(note, s)) {
-        return false;
-    }
-    if (!loadMorphControlParams(morph, s)) {
-        return false;
-    }
-    uint32 seedValue = 0;
-    if (!s.readInt32u(seedValue)) {
-        return false;
-    }
-    seed.store(seedValue, std::memory_order_relaxed);
-    for (EndpointParams& slot : endpoints) {
-        EndpointBlob buf{};
-        if (s.readRaw(buf.data(), static_cast<TSize>(buf.size())) != static_cast<TSize>(buf.size())) {
-            return false;
-        }
-        MorphState decoded{};
-        if (Krate::DSP::deserializeMorphState(buf.data(), buf.size(), decoded)) {
-            slot.store(leafBitsOf(decoded));
-            slot.dirty.store(true, std::memory_order_relaxed);
-            slot.syncPending.store(true, std::memory_order_relaxed);
-        }
-    }
-    return s.readRaw(blob.data(), static_cast<TSize>(blob.size())) == static_cast<TSize>(blob.size());
 }
 
 // Phase 12 FR-047 (plan 4.5): names_ index 0 / 1 -> Endpoint A / B.
@@ -594,66 +560,30 @@ uint32 PLUGIN_API Processor::getTailSamples() {
 }
 
 // FR-040 / FR-042 / FR-044 / FR-046 (plan 4.5.3). Touches the atomics only: NO engine call. The next
-// process() (or setupProcessing) applies the loaded values. A future version is refused before any field is
-// read. A v1 stream (a Phase 10 project) loads its globals and macros and RESETS every Phase 11 field; a v2
-// stream cut short keeps the prior value of every field after the cut (loadV2Tail).
+// process() (or setupProcessing) applies the loaded values. The one reader (parameters/component_state.h) refuses a
+// future version before any field is read, and gives every field the stream does not carry (a v1 stream's Phase 11
+// fields, a v2 stream's names and Morph Modulation block, anything after a cut) its default.
 tresult PLUGIN_API Processor::setState(IBStream* state) {
-    if (state == nullptr) {
+    ComponentState loaded;
+    if (readComponentState(state, loaded) != kResultTrue) {
         return kResultFalse;
     }
-    IBStreamer s(state, kLittleEndian);
-    int32 version = 0;
-    if (!s.readInt32(version)) {
-        return kResultFalse;
+    applyGlobalState(loaded.global, globalParams_);
+    applyMacroState(loaded.macro, macroParams_);
+    applyNoteState(loaded.note, noteParams_);
+    applyMorphControlState(loaded.morph, morphParams_);
+    applyMorphModState(loaded.morphMod, morphModParams_);
+    seed_.store(loaded.seed, std::memory_order_relaxed);
+    for (std::size_t e = 0; e < endpoints_.size(); ++e) {
+        endpoints_[e].store(leafBitsOf(loaded.endpoints[e]));
+        endpoints_[e].dirty.store(true, std::memory_order_relaxed);
     }
-    if (version > kCurrentStateVersion) {
-        return kResultFalse;
-    }
-    const bool v1BodyComplete = loadGlobalParams(globalParams_, s) && loadMacroParams(macroParams_, s);
-    // Phase 12 T019 (R-11): only a v1 (or older) stream resets; v2 and v3 both run the v2 chain. The Phase 11
-    // test `version < kCurrentStateVersion` would reset every v2 project once the current version is 3.
-    if (version <= kStateV1Version) {
-        // FR-044 v1: every Phase 11 field takes its default, whatever the instance held before.
-        for (EndpointParams& slot : endpoints_) {
-            slot.store(kDefaultLeafBits);
-            slot.dirty.store(true, std::memory_order_relaxed);
-        }
-        resetNoteParams(noteParams_);
-        resetMorphControlParams(morphParams_);  // position 0, ramp 40, Blend, Edit Target A
-        seed_.store(Krate::DSP::ProfundumEngine::kDefaultSeed, std::memory_order_relaxed);
-        publishRestore(RuntimeBlob{});  // cancel: a blob pending from an earlier setState is dropped
-        resetNamesToDefaults();         // FR-047: a v1 stream has no names
-        resetMorphModParams(morphModParams_);  // Phase 14 C-10: a v1 stream has no Morph Modulation block
-    } else {
-        // FR-042: the loaded blob is handed to the audio thread; a chain stopped before it cancels instead
-        // (five zero words: version byte 0, never passed to the engine).
-        RuntimeBlob blob{};
-        const bool blobRead =
-            v1BodyComplete && loadV2Tail(s, noteParams_, morphParams_, seed_, endpoints_, blob);
-        publishRestore(blobRead ? blob : RuntimeBlob{});
-        if (version == kStateV2Version) {
-            resetNamesToDefaults();                // FR-047: a v2 stream has no names
-            resetMorphModParams(morphModParams_);  // Phase 14 C-10: nor a Morph Modulation block
-        } else if (blobRead) {
-            // v3 (plan 4.5): the two name blocks follow the runtime blob. A short or invalid block keeps that
-            // endpoint's prior name and stops the chain (the Phase 11 truncation rule); a chain cut before the
-            // blob keeps both prior names.
-            bool namesRead = true;
-            for (std::size_t e = 0; e < names_.size(); ++e) {
-                EndpointName name{};
-                if (!readEndpointName(s, name)) {
-                    namesRead = false;
-                    break;
-                }
-                const std::scoped_lock lock(namesMutex_);
-                names_[e] = nameOrDefault(name, endpointOfIndex(e));
-            }
-            // Phase 14 C-10: the Morph Modulation block follows the names. A chain stopped earlier keeps every
-            // field; a cut inside the block keeps every field from the cut on.
-            if (namesRead) {
-                static_cast<void>(loadMorphModParams(morphModParams_, s));
-            }
-        }
+    // FR-042: the loaded blob is handed to the audio thread; a stream that did not carry it whole cancels instead
+    // (five zero words: version byte 0, never passed to the engine).
+    publishRestore(loaded.runtimeLoaded ? loaded.runtime : RuntimeBlob{});
+    {
+        const std::scoped_lock lock(namesMutex_);
+        names_ = loaded.names;
     }
     // Always, for both versions (FR-033, FR-046, FR-052, FR-025): the compare resets to A.B, and both endpoints
     // and the compare mode are reported to the controller.
@@ -675,16 +605,16 @@ tresult PLUGIN_API Processor::getState(IBStream* state) {
     if (state == nullptr) {
         return kResultFalse;
     }
-    IBStreamer s(state, kLittleEndian);
-    s.writeInt32(kCurrentStateVersion);
-    saveGlobalParams(globalParams_, s);
-    saveMacroParams(macroParams_, s);
-    saveNoteParams(noteParams_, s);
-    saveMorphControlParams(morphParams_, s);
-    s.writeInt32u(seed_.load(std::memory_order_relaxed));
-    for (const EndpointParams& slot : endpoints_) {
-        const EndpointBlob buf = serializeSlot(slot);
-        s.writeRaw(buf.data(), static_cast<TSize>(buf.size()));
+    ComponentState snapshot;
+    snapshot.global = toGlobalState(globalParams_);
+    snapshot.macro = toMacroState(macroParams_);
+    snapshot.note = toNoteState(noteParams_);
+    snapshot.morph = toMorphControlState(morphParams_);
+    snapshot.morphMod = toMorphModState(morphModParams_);
+    snapshot.seed = seed_.load(std::memory_order_relaxed);
+    // FR-040: the endpoints come from the slots, never from the engine.
+    for (std::size_t e = 0; e < endpoints_.size(); ++e) {
+        snapshot.endpoints[e] = morphStateFromLeafBits(endpoints_[e].load());
     }
     // Plan 4.5.2 precedence 1 -> 2 -> 3: a loaded blob the audio thread has not yet applied and published
     // (so load-then-save is byte-stable), else the last blob published while the compare was A.B, else the
@@ -693,17 +623,15 @@ tresult PLUGIN_API Processor::getState(IBStream* state) {
     if (!readPendingRestore(blob) && !readPublishedRuntime(blob)) {
         blob = synthesizedRuntimeBlob();
     }
-    s.writeRaw(blob.data(), static_cast<TSize>(blob.size()));
-    // Phase 12 FR-047 (plan 4.5): v3 appends the two 32-byte name blocks after the runtime blob.
-    std::array<EndpointName, 2> names{};
+    snapshot.runtime = blob;
     {
         const std::scoped_lock lock(namesMutex_);
-        names = names_;
+        snapshot.names = names_;
     }
-    for (const EndpointName& name : names) {
-        static_cast<void>(writeEndpointName(s, name));
+    // The one writer of the Profundum state layout (parameters/component_state.h)
+    if (writeComponentState(snapshot, state) != kResultTrue) {
+        return kResultFalse;
     }
-    saveMorphModParams(morphModParams_, s);  // Phase 14 C-10: the 36-byte block after the names (610 bytes)
     flushControllerSync();  // FR-025: a flush point (the Linux path has no timer)
     return kResultOk;
 }
@@ -770,13 +698,6 @@ tresult PLUGIN_API Processor::notify(IMessage* message) {
 EndpointName Processor::endpointNameForTest(Krate::DSP::BassMorphEngine::Endpoint e) const {
     const std::scoped_lock lock(namesMutex_);
     return names_[e == Krate::DSP::BassMorphEngine::Endpoint::B ? 1u : 0u];
-}
-
-// FR-047 (plan 4.5): a v1 or v2 stream carries no names, so both become "A" / "B". setState only.
-void Processor::resetNamesToDefaults() {
-    const std::scoped_lock lock(namesMutex_);
-    names_[0] = defaultEndpointName(Krate::DSP::BassMorphEngine::Endpoint::A);
-    names_[1] = defaultEndpointName(Krate::DSP::BassMorphEngine::Endpoint::B);
 }
 
 // FR-025: the 50 ms SDK timer (Windows / macOS), on the thread that created it; never the audio thread.

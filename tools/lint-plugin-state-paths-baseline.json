@@ -12,9 +12,6 @@
   "load-single-path": [
   ],
   "one-reader": [
-    "plugins/profundum",
-    "plugins/profundum/src/controller/controller.cpp",
-    "plugins/profundum/src/processor/processor.cpp"
   ],
   "generator": [
   ]

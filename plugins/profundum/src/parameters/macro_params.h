@@ -82,6 +82,34 @@ static_assert(Krate::DSP::ProfundumMacroValues{}.weight == Krate::DSP::Profundum
     }
 }
 
+// ==============================================================================
+// MacroState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in MacroParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct MacroState {
+    /// macroField order: Weight, Dark/Bright, Tight/Loose, Clean/Violent.
+    std::array<float, kNumMacroParams> values{
+        Krate::DSP::ProfundumMacroMatrix::kNeutral, Krate::DSP::ProfundumMacroMatrix::kNeutral,
+        Krate::DSP::ProfundumMacroMatrix::kNeutral, Krate::DSP::ProfundumMacroMatrix::kNeutral};
+};
+
+/// The saved fields of @p params.
+inline MacroState toMacroState(const MacroParams& params) {
+    MacroState s;
+    for (int i = 0; i < kNumMacroParams; ++i) {
+        s.values[static_cast<std::size_t>(i)] = macroField(params, i).load(std::memory_order_relaxed);
+    }
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyMacroState(const MacroState& s, MacroParams& params) {
+    for (int i = 0; i < kNumMacroParams; ++i) {
+        macroField(params, i).store(s.values[static_cast<std::size_t>(i)], std::memory_order_relaxed);
+    }
+}
+
 /// The engine-side snapshot (relaxed loads), handed to ProfundumEngine::setMacros (engine.h:371).
 [[nodiscard]] inline Krate::DSP::ProfundumMacroValues macroValues(const MacroParams& p) noexcept {
     Krate::DSP::ProfundumMacroValues v;
@@ -141,43 +169,36 @@ inline Steinberg::tresult formatMacroParam(Steinberg::Vst::ParamID id,
 }
 
 /// Plan 2.4 / 3.4: four floats in ProfundumMacro order (16 bytes).
-inline void saveMacroParams(const MacroParams& params, Steinberg::IBStreamer& streamer) {
+inline void writeMacroState(const MacroState& state, Steinberg::IBStreamer& streamer) {
     for (int i = 0; i < kNumMacroParams; ++i) {
-        streamer.writeFloat(macroField(params, i).load(std::memory_order_relaxed));
+        streamer.writeFloat(state.values[static_cast<std::size_t>(i)]);
     }
 }
 
 /// EOF-safe; false at the first failed read, leaving every later field unchanged.
 /// FR-045: a non-finite value keeps its atomic (db_utils.h:118); a finite one is
 /// clamped to [0, 1].
-inline bool loadMacroParams(MacroParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readMacroState(MacroState& state, Steinberg::IBStreamer& streamer) {
     for (int i = 0; i < kNumMacroParams; ++i) {
         float value = 0.0f;
         if (!streamer.readFloat(value)) {
             return false;
         }
         if (Krate::DSP::detail::isFinite(value)) {
-            macroField(params, i).store(std::clamp(value, 0.0f, 1.0f), std::memory_order_relaxed);
+            state.values[static_cast<std::size_t>(i)] = std::clamp(value, 0.0f, 1.0f);
         }
     }
     return true;
 }
 
-/// FR-045 / FR-046 (plan 2.4): EOF-safe; a non-finite value makes NO call, a
-/// finite one is clamped to [0, 1] and set as the normalized value.
+/// FR-045 / FR-046 (plan 2.4): every macro of @p state, read and screened by
+/// readMacroState, set as its normalized value.
 template <typename SetParamFunc>
-inline void loadMacroParamsToController(Steinberg::IBStreamer& streamer,
-                                        SetParamFunc setParam) {
+inline void macroStateToController(const MacroState& state, SetParamFunc setParam) {
     for (int i = 0; i < kNumMacroParams; ++i) {
-        float value = 0.0f;
-        if (!streamer.readFloat(value)) {
-            return;
-        }
-        if (Krate::DSP::detail::isFinite(value)) {
-            setParam(static_cast<Steinberg::Vst::ParamID>(kMacroWeightId) +
-                         static_cast<Steinberg::Vst::ParamID>(i),
-                     static_cast<double>(std::clamp(value, 0.0f, 1.0f)));
-        }
+        // readMacroState has already screened and clamped every value.
+        setParam(static_cast<Steinberg::Vst::ParamID>(kMacroWeightId) + static_cast<Steinberg::Vst::ParamID>(i),
+                 static_cast<double>(state.values[static_cast<std::size_t>(i)]));
     }
 }
 

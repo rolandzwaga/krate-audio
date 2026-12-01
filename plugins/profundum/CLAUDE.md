@@ -83,9 +83,11 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
   word 3. The hidden performance parameters (4–7) are never
   written or read. Version `> 3` → `kResultFalse`, nothing changed. A v1 (36-byte) stream loads the globals and macros
   and resets both endpoints, the note and morph-control fields, the seed and both names to their defaults. A v2 (526-byte)
-  stream loads everything but the names, which reset to the defaults `A` and `B`. A truncated stream keeps the prior
-  value of every field it does not hold completely (an endpoint needs all 209 bytes; a short or invalid name block keeps
-  that endpoint's prior name and stops the chain). An empty name is the default name. `setState` makes no engine call:
+  stream loads everything but the names, which reset to the defaults `A` and `B`. A truncated stream loads the default
+  of every field it does not hold completely, and so does a rejected endpoint or a hostile value (an endpoint needs all
+  209 bytes; a short or invalid name block stops the chain; user ruling 2026-12-01). One reader does it for the
+  processor and the controller: `parameters/component_state.h` (`readComponentState`, `writeComponentState`,
+  `componentStateToController`). An empty name is the default name. `setState` makes no engine call:
   the next `process()` applies the endpoints, then the morph-control fields, then the runtime blob only if its target,
   ramp and mode match. `process()` never touches the names; the processor holds them under `namesMutex_`, taken only by
   `notify`, `getState` and `setState`. A name edit in the editor sends **`kMsgEndpointName`**

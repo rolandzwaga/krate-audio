@@ -25,8 +25,8 @@
 //      417 Pitch Bend Range [0, 24] st, 24 steps, default 2
 //    Entry points: handleNoteParamChange(NoteParams&, ...), registerNoteParams
 //    (410-417 ONLY; the E rows register through registerNoteSoundRows),
-//    formatNoteParam(id, v, glideModeIndex, string), saveNoteParams,
-//    loadNoteParams, loadNoteParamsToController, resetNoteParams, pushNoteParams.
+//    formatNoteParam(id, v, glideModeIndex, string), writeNoteState,
+//    readNoteState, noteStateToController, pushNoteParams.
 //
 // FR-054: the registered IDs in 400-499 are exactly {400-403, 410-417, 420-426}.
 // ==============================================================================
@@ -244,6 +244,48 @@ struct NoteParams {
     std::atomic<float> bendRangeSt{Krate::DSP::ProfundumEngine::kDefaultBendRangeSt};  // profundum_engine.h:112
 };
 
+// ==============================================================================
+// NoteState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in NoteParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct NoteState {
+    int monoPriority{static_cast<int>(NoteMonoMode::LastNote)};
+    int legato{0};
+    float portamentoMs{0.0f};
+    int portamentoMode{static_cast<int>(NotePortaMode::Always)};
+    int glideMode{static_cast<int>(NoteGlideMode::ConstantTime)};
+    int memoryMode{static_cast<int>(NoteMemoryMode::AlwaysRetrigger)};
+    int retrigger{static_cast<int>(NoteRetriggerMode::Reset)};
+    float bendRangeSt{Krate::DSP::ProfundumEngine::kDefaultBendRangeSt};
+};
+
+/// The saved fields of @p params.
+inline NoteState toNoteState(const NoteParams& params) {
+    NoteState s;
+    s.monoPriority = params.monoPriority.load(std::memory_order_relaxed);
+    s.legato = params.legato.load(std::memory_order_relaxed);
+    s.portamentoMs = params.portamentoMs.load(std::memory_order_relaxed);
+    s.portamentoMode = params.portamentoMode.load(std::memory_order_relaxed);
+    s.glideMode = params.glideMode.load(std::memory_order_relaxed);
+    s.memoryMode = params.memoryMode.load(std::memory_order_relaxed);
+    s.retrigger = params.retrigger.load(std::memory_order_relaxed);
+    s.bendRangeSt = params.bendRangeSt.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyNoteState(const NoteState& s, NoteParams& params) {
+    params.monoPriority.store(s.monoPriority, std::memory_order_relaxed);
+    params.legato.store(s.legato, std::memory_order_relaxed);
+    params.portamentoMs.store(s.portamentoMs, std::memory_order_relaxed);
+    params.portamentoMode.store(s.portamentoMode, std::memory_order_relaxed);
+    params.glideMode.store(s.glideMode, std::memory_order_relaxed);
+    params.memoryMode.store(s.memoryMode, std::memory_order_relaxed);
+    params.retrigger.store(s.retrigger, std::memory_order_relaxed);
+    params.bendRangeSt.store(s.bendRangeSt, std::memory_order_relaxed);
+}
+
 /// Plan 4.2. v is already finite and in [0, 1] (processParameterChanges). IDs outside 410-417 store nothing.
 inline void handleNoteParamChange(NoteParams& params, Steinberg::Vst::ParamID id,
                                   Steinberg::Vst::ParamValue v) noexcept {
@@ -346,17 +388,17 @@ inline Steinberg::tresult formatNoteParam(Steinberg::Vst::ParamID id, double v, 
 
 /// Spec state bytes 36-67: priority i32, legato i32, portamento ms f32, portamento mode i32, glide mode i32,
 /// Note Memory mode i32, retrigger i32, bend range f32 (32 bytes).
-inline void saveNoteParams(const NoteParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.monoPriority.load(std::memory_order_relaxed)));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.legato.load(std::memory_order_relaxed)));
-    streamer.writeFloat(params.portamentoMs.load(std::memory_order_relaxed));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.portamentoMode.load(std::memory_order_relaxed)));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.glideMode.load(std::memory_order_relaxed)));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.memoryMode.load(std::memory_order_relaxed)));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.retrigger.load(std::memory_order_relaxed)));
-    streamer.writeFloat(params.bendRangeSt.load(std::memory_order_relaxed));
+inline void writeNoteState(const NoteState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.monoPriority));
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.legato));
+    streamer.writeFloat(state.portamentoMs);
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.portamentoMode));
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.glideMode));
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.memoryMode));
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.retrigger));
+    streamer.writeFloat(state.bendRangeSt);
 }
-static_assert(kStateNoteBlockBytes == std::size_t{7 * 4 + 4}, "saveNoteParams writes 8 four-byte fields");
+static_assert(kStateNoteBlockBytes == std::size_t{7 * 4 + 4}, "writeNoteState writes 8 four-byte fields");
 
 namespace note_params_detail {
 
@@ -377,24 +419,24 @@ namespace note_params_detail {
 /// EOF-safe; false at the first failed read, leaving every later field unchanged (FR-044). Sanitising follows
 /// global_params.h:189-226: a non-finite float keeps its atomic, a finite float is clamped to its range, an enum
 /// index outside [0, maxIndex] is not stored.
-inline bool loadNoteParams(NoteParams& params, Steinberg::IBStreamer& streamer) {
+inline bool readNoteState(NoteState& state, Steinberg::IBStreamer& streamer) {
     using note_params_detail::indexInRange;
 
-    auto readIndex = [&streamer](std::atomic<int>& field, int maxIndex) -> bool {
+    auto readIndex = [&streamer](int& field, int maxIndex) -> bool {
         Steinberg::int32 v = 0;
         if (!streamer.readInt32(v)) {
             return false;
         }
         if (indexInRange(v, maxIndex)) {
-            field.store(static_cast<int>(v), std::memory_order_relaxed);
+            field = static_cast<int>(v);
         }
         return true;
     };
 
-    if (!readIndex(params.monoPriority, kMaxMonoPriorityIndex)) {
+    if (!readIndex(state.monoPriority, kMaxMonoPriorityIndex)) {
         return false;
     }
-    if (!readIndex(params.legato, kMaxLegatoIndex)) {
+    if (!readIndex(state.legato, kMaxLegatoIndex)) {
         return false;
     }
 
@@ -403,19 +445,19 @@ inline bool loadNoteParams(NoteParams& params, Steinberg::IBStreamer& streamer) 
         return false;
     }
     if (Krate::DSP::detail::isFinite(portaMs)) {
-        params.portamentoMs.store(note_params_detail::clampPortamentoMs(portaMs), std::memory_order_relaxed);
+        state.portamentoMs = note_params_detail::clampPortamentoMs(portaMs);
     }
 
-    if (!readIndex(params.portamentoMode, kMaxPortamentoModeIndex)) {
+    if (!readIndex(state.portamentoMode, kMaxPortamentoModeIndex)) {
         return false;
     }
-    if (!readIndex(params.glideMode, kMaxGlideModeIndex)) {
+    if (!readIndex(state.glideMode, kMaxGlideModeIndex)) {
         return false;
     }
-    if (!readIndex(params.memoryMode, kMaxNoteMemoryIndex)) {
+    if (!readIndex(state.memoryMode, kMaxNoteMemoryIndex)) {
         return false;
     }
-    if (!readIndex(params.retrigger, kMaxNoteRetriggerIndex)) {
+    if (!readIndex(state.retrigger, kMaxNoteRetriggerIndex)) {
         return false;
     }
 
@@ -424,78 +466,26 @@ inline bool loadNoteParams(NoteParams& params, Steinberg::IBStreamer& streamer) 
         return false;
     }
     if (Krate::DSP::detail::isFinite(bendSt)) {
-        params.bendRangeSt.store(note_params_detail::clampBendRangeSt(bendSt), std::memory_order_relaxed);
+        state.bendRangeSt = note_params_detail::clampBendRangeSt(bendSt);
     }
     return true;
 }
 
-/// FR-045 / FR-046: the loadNoteParams rules applied BEFORE normalising, then setParam(id, normalized).
-/// EOF-safe; returns at the first failed read. A non-finite float or an out-of-range index makes NO call.
+/// FR-045 / FR-046: every field of @p state, read and screened by readNoteState, as setParam(id, normalized).
 template <typename SetParamFunc>
-inline void loadNoteParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
-    using note_params_detail::indexInRange;
-
-    auto readIndex = [&streamer, &setParam](Steinberg::Vst::ParamID id, int maxIndex) -> bool {
-        Steinberg::int32 v = 0;
-        if (!streamer.readInt32(v)) {
-            return false;
-        }
-        if (indexInRange(v, maxIndex)) {
-            setParam(id, static_cast<double>(v) / static_cast<double>(maxIndex));
-        }
-        return true;
+inline void noteStateToController(const NoteState& state, SetParamFunc setParam) {
+    // readNoteState has already screened every index and clamped every value.
+    const auto index = [&setParam](Steinberg::Vst::ParamID id, int value, int maxIndex) {
+        setParam(id, static_cast<double>(value) / static_cast<double>(maxIndex));
     };
-
-    if (!readIndex(kNoteMonoPriorityId, kMaxMonoPriorityIndex)) {
-        return;
-    }
-    if (!readIndex(kNoteLegatoId, kMaxLegatoIndex)) {
-        return;
-    }
-
-    float portaMs = 0.0f;
-    if (!streamer.readFloat(portaMs)) {
-        return;
-    }
-    if (Krate::DSP::detail::isFinite(portaMs)) {
-        setParam(kNotePortamentoId,
-                 normalizedFromPlain(kPortamentoLaw,
-                                     static_cast<double>(note_params_detail::clampPortamentoMs(portaMs))));
-    }
-
-    if (!readIndex(kNotePortamentoModeId, kMaxPortamentoModeIndex)) {
-        return;
-    }
-    if (!readIndex(kNoteGlideModeId, kMaxGlideModeIndex)) {
-        return;
-    }
-    if (!readIndex(kNoteMemoryId, kMaxNoteMemoryIndex)) {
-        return;
-    }
-    if (!readIndex(kNoteRetriggerId, kMaxNoteRetriggerIndex)) {
-        return;
-    }
-
-    float bendSt = 0.0f;
-    if (!streamer.readFloat(bendSt)) {
-        return;
-    }
-    if (Krate::DSP::detail::isFinite(bendSt)) {
-        setParam(kNotePitchBendRangeId, static_cast<double>(note_params_detail::clampBendRangeSt(bendSt)) /
-                                            static_cast<double>(kBendRangeSteps));
-    }
-}
-
-/// FR-044 (v1 load) / plan 4.2: the engine's Settings defaults.
-inline void resetNoteParams(NoteParams& params) noexcept {
-    params.monoPriority.store(static_cast<int>(NoteMonoMode::LastNote), std::memory_order_relaxed);
-    params.legato.store(0, std::memory_order_relaxed);
-    params.portamentoMs.store(0.0f, std::memory_order_relaxed);
-    params.portamentoMode.store(static_cast<int>(NotePortaMode::Always), std::memory_order_relaxed);
-    params.glideMode.store(static_cast<int>(NoteGlideMode::ConstantTime), std::memory_order_relaxed);
-    params.memoryMode.store(static_cast<int>(NoteMemoryMode::AlwaysRetrigger), std::memory_order_relaxed);
-    params.retrigger.store(static_cast<int>(NoteRetriggerMode::Reset), std::memory_order_relaxed);
-    params.bendRangeSt.store(Krate::DSP::ProfundumEngine::kDefaultBendRangeSt, std::memory_order_relaxed);
+    index(kNoteMonoPriorityId, state.monoPriority, kMaxMonoPriorityIndex);
+    index(kNoteLegatoId, state.legato, kMaxLegatoIndex);
+    setParam(kNotePortamentoId, normalizedFromPlain(kPortamentoLaw, static_cast<double>(state.portamentoMs)));
+    index(kNotePortamentoModeId, state.portamentoMode, kMaxPortamentoModeIndex);
+    index(kNoteGlideModeId, state.glideMode, kMaxGlideModeIndex);
+    index(kNoteMemoryId, state.memoryMode, kMaxNoteMemoryIndex);
+    index(kNoteRetriggerId, state.retrigger, kMaxNoteRetriggerIndex);
+    setParam(kNotePitchBendRangeId, static_cast<double>(state.bendRangeSt) / static_cast<double>(kBendRangeSteps));
 }
 
 /// FR-014: the eight change-only setters (profundum_engine.h:331-362). Each enum is range-checked before its

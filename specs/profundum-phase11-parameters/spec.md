@@ -393,17 +393,22 @@ per band. Phase 11 therefore defines a **new test-only helper**, `plugins/profun
     endpoints stay `MorphState{}`.
   - A version above 2 is refused before any field is read (Phase 10 rule, `processor.cpp:287–289`).
   - A v2 stream cut short applies every field whose bytes were **completely** read before the cut. **Every field after
-    the cut keeps its prior in-memory value; nothing is reset to its default.** In particular:
-    - a 4-byte field split by the cut is discarded;
-    - an endpoint whose 201 bytes are incomplete is unchanged;
+    the cut loads its default; nothing keeps its prior in-memory value** (amended 2026-12-01, user ruling 2026-12-01,
+    state-path audit T9.7; it read "keeps its prior in-memory value" before). In particular:
+    - a 4-byte field split by the cut loads its default;
+    - an endpoint whose 209 bytes are incomplete is `MorphState{}`;
     - a missing or short runtime blob is ignored, so FR-042 step 3 is skipped and the explicit morph-control fields that
       were read stand.
   - An endpoint blob that `deserializeMorphState` rejects (`morph_state.h:574`: bad version, bool byte > 1, out-of-box
-    value) leaves that endpoint unchanged.
+    value) loads that endpoint as `MorphState{}`, and a field value the load rules do not store (a non-finite float, an
+    out-of-range index) loads that field's default (amended 2026-12-01, user ruling 2026-12-01).
+  - One reader applies these rules for the processor and the controller: `readComponentState`
+    (`parameters/component_state.h`, state-path audit T9.7).
 - **FR-045** `Controller::setComponentState` mirrors the stream:
   - it decodes both endpoints into the mirror;
   - it displays the Edit-Target endpoint's 60 E-parameters and every other registered value;
-  - it applies the FR-044 rules identically.
+  - it applies the FR-044 rules identically, through the same reader: a field the stream lacks or rejects shows its
+    default in the editor exactly as the processor loads it (amended 2026-12-01, user ruling 2026-12-01).
 - **FR-046** All 76 new parameters are covered by the save / load / mirror paths. The hidden Pitch Bend, Sustain Pedal, Mod Wheel and Channel Pressure
   are reset to centre / up / 0 / 0 on `setState` and are never read from a stream.
 
@@ -604,9 +609,11 @@ Every case lives in `profundum_tests` unless named otherwise. The test names are
     v2 state (every field differs from both its default and the cut stream's value). Each load completes without a crash
     or an allocation on the audio thread. After one block, `getState` shows, field by field:
     - every field completely inside the cut has the stream's value;
-    - every field after the cut, or split by it, has its **prior** value (FR-044), not the default;
-    - an endpoint with fewer than 201 bytes is the prior endpoint;
+    - every field after the cut, or split by it, has its **default** (FR-044), not the prior value (amended 2026-12-01,
+      user ruling 2026-12-01; the prior non-default P is what shows a kept value);
+    - an endpoint with fewer than 209 bytes is `MorphState{}`;
     - when the runtime blob is short, the explicit morph-control fields that were read stand.
+    - The controller arm loads the same cuts over a controller holding P and displays the same defaults (FR-045).
   - **Pre-render blob.** `getState` on a prepared processor that has rendered no block writes, at bytes 490–509, exactly
     the FR-041 synthesized blob (version, target = p = the registered position, p_a = `curve(mode, position)`, mode, ramp,
     selection mask all-A, Anchor selection A), compared byte-for-byte with a blob built from those fields; run in each of
@@ -614,7 +621,8 @@ Every case lives in `profundum_tests` unless named otherwise. The test names are
   - **Pending loaded blob** (FR-041). `setState` of a v2 stream S, then `getState` before any block: bytes 490–509 equal
     S's runtime blob byte-for-byte (load-then-save is byte-stable).
   - Version 3 → `kResultFalse` with no field changed.
-  - A flipped endpoint version byte or bool byte > 1 leaves that endpoint at its prior value.
+  - A flipped endpoint version byte or bool byte > 1 loads that endpoint as `MorphState{}` (amended 2026-12-01, user
+    ruling 2026-12-01; it left the prior value before).
 - **SC-013 — Copy** (`Profundum_CopyEndpoint`). After `copyEndpoint(A)` and one block:
   - the processor's B equals A (`leafBitsEqual`) and so does the controller mirror, which was replaced from the processor's destination-endpoint message (FR-030, FR-025) and not copied locally;
   - `setDirty(true)` was observed exactly once on a test component handler;

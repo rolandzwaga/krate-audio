@@ -330,12 +330,6 @@ private:
     [[nodiscard]] int editTargetIndex();
     /// 60 x EditControllerEx1::setParamNormalized from the selected mirror (no host notification).
     void redisplayEditTarget();
-    /// FR-044 v1 load: setParamNormalized(id, the registered defaultNormalizedValue).
-    void setToRegisteredDefault(Steinberg::Vst::ParamID id);
-    /// FR-047: both names back to "A" / "B" (a v1 or v2 load).
-    void resetNamesToDefaults();
-    /// Phase 14 FR-024: 1003 - 1011 back to their registered defaults (a v1 or v2 load).
-    void resetMorphModToRegisteredDefaults();
     /// Plan 4.6.4: true for 100 - 103 and every registered ID in kMacroTargetParamIds (the ring refresh hook).
     [[nodiscard]] static bool isMacroRingTrigger(Steinberg::Vst::ParamID tag) noexcept;
     /// Plan 4.6.4: true for 800 - 805 (Image Mode, Spread, Gravity, Crossover, Curve, Field Motion Depth).

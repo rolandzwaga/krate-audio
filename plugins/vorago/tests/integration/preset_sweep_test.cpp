@@ -3,7 +3,8 @@
 // ==============================================================================
 // Registered by T003 (specs/vorago-phase14-presets-release/tasks.md).
 //
-// T031 - Vorago_PresetSweep_ShortBounded (FR-034, SC-014; per-push). The short
+// T031 - Vorago_PresetSweep_ShortBounded (FR-034, SC-014; per-push; four test cases,
+// "part 1 of 4" .. "part 4 of 4", each a quarter of the presets). The short
 // load-time guard: for the default surface (no setState) and every definition in
 // allPresets() (Comp built through the C-4 drive, buildPresetComponentState), four
 // streaming renders on a fresh PresetHost:
@@ -73,13 +74,27 @@ constexpr std::array<ShortCase, 4> kShortCases{{
     {.label = "kCpuNotes chord, poly 4, 8 s @ 48 kHz", .sr = 48000.0, .seconds = 8.0, .chord = true},
 }};
 
-}  // namespace
+// The sweep is one case cut into kShortSweepParts test cases (part k takes every
+// kShortSweepParts-th preset slot from k), so run-gate deals them into different
+// shards: one case of 44 x 4 renders held a shard for ~203 s against a ~50 s
+// median. Together the parts render and check exactly what the single case did.
+constexpr std::size_t kShortSweepParts = 4;
 
-TEST_CASE("Vorago_PresetSweep_ShortBounded", "[vorago][preset]") {
-    // Preset slot 0 is the default surface (empty comp: no setState).
-    std::vector<std::string> names{"<default surface>"};
-    std::vector<std::vector<std::uint8_t>> comps(1);
-    for (const PD::VoragoPresetDef& d : PD::allPresets()) {
+void runShortBoundedSweep(std::size_t part) {
+    // Preset slot 0 is the default surface (empty comp: no setState); slot i + 1 is
+    // allPresets()[i].
+    std::vector<std::string> names;
+    std::vector<std::vector<std::uint8_t>> comps;
+    if (part == 0) {
+        names.emplace_back("<default surface>");
+        comps.emplace_back();
+    }
+    const auto& defs = PD::allPresets();
+    for (std::size_t i = 0; i < defs.size(); ++i) {
+        if ((i + 1) % kShortSweepParts != part) {
+            continue;
+        }
+        const PD::VoragoPresetDef& d = defs[i];
         std::vector<std::uint8_t> comp;
         std::string why;
         const bool built = VoragoTest::buildPresetComponentState(d, comp, why);
@@ -88,6 +103,7 @@ TEST_CASE("Vorago_PresetSweep_ShortBounded", "[vorago][preset]") {
         names.emplace_back(d.name);
         comps.push_back(std::move(comp));
     }
+    REQUIRE_FALSE(comps.empty());
 
     const std::size_t numJobs = comps.size() * kShortCases.size();
     std::vector<VoragoTest::SweepCapture> results(numJobs);
@@ -123,6 +139,15 @@ TEST_CASE("Vorago_PresetSweep_ShortBounded", "[vorago][preset]") {
         }
     }
 }
+
+}  // namespace
+
+static_assert(kShortSweepParts == 4, "one TEST_CASE per part below");
+
+TEST_CASE("Vorago_PresetSweep_ShortBounded part 1 of 4", "[vorago][preset]") { runShortBoundedSweep(0); }
+TEST_CASE("Vorago_PresetSweep_ShortBounded part 2 of 4", "[vorago][preset]") { runShortBoundedSweep(1); }
+TEST_CASE("Vorago_PresetSweep_ShortBounded part 3 of 4", "[vorago][preset]") { runShortBoundedSweep(2); }
+TEST_CASE("Vorago_PresetSweep_ShortBounded part 4 of 4", "[vorago][preset]") { runShortBoundedSweep(3); }
 
 // ==============================================================================
 // T033 - records and sharding (plan 5.8 rows Record / Sharding; per-push).

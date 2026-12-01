@@ -15,8 +15,9 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
   `component_state.h` (the state is the pack set, `StatePacks`; `writeComponentState` is the one writer,
   `readComponentState` the one reader with the version check and migration, `componentStateToController` the
   one mapping to normalized values, `handleParamChange` the processor's ID-band dispatch.
-  `Processor::setState` reads into its packs; `Controller::setComponentState` reads into scratch packs
-  seeded from its current values and sets only the parameters the load changed; a preset-browser load sends the
+  `Processor::setState` reads into a fresh default pack set and stores it into its packs with one
+  `copyComponentState`; `Controller::setComponentState` reads into a fresh default pack set and sets every parameter, so a field
+  a state lacks or rejects loads its default on both sides (user ruling 2026-12-01); a preset-browser load sends the
   shared preset load message so the processor's `setState` runs on it too);
   `processor/sustain_latch.h` is the wrapper-side CC64 latch; `processor/ecosystem_frame.h` is the POD
   `EcosystemFrame` payload (shared by processor and controller) and `processor/ecosystem_frame_builder.h` its
@@ -97,9 +98,10 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
   | **v3 total** | | **436** |
 
   Packs are written in ascending ID band, fields in ID order. Load: version `> 3` → `kResultFalse`,
-  nothing changed; `≤ 1` → v1 block only, every Phase 12 field keeps its current value; `== 2` → the
-  pack chain, short-circuiting on EOF so a truncated stream restores its prefix and leaves the rest
-  unchanged; `== 3` → the same chain plus the 8-byte ecosystem rule-knob extension. Sustain pedal and
+  nothing changed; `≤ 1` → v1 block only, every Phase 12 field takes its registered default (C-7); `== 2` → the
+  pack chain, short-circuiting on EOF so a truncated stream restores its prefix and loads the rest at their
+  registered defaults, as does a non-finite float (user ruling 2026-12-01); `== 3` → the same chain plus the
+  8-byte ecosystem rule-knob extension. Sustain pedal and
   channel pressure are never written. The next format change appends after byte 436 — it never rewrites v3.
 - **Tests:** `vorago_tests` (the timed CPU cases — `Vorago_ProcessorCpu`, `Vorago_PresetCpu` — are hidden
   behind `[.perf]`; run them only via `node tools/run-cpu-tests.js vorago_tests`, alone). The factory-preset

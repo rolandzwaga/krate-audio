@@ -5,13 +5,14 @@
 //   ByteIdentical36  getState -> fresh setState -> getState: v2 size (510 B, T017), bytes 4-35 (the v1 body) memcmp 0
 //   DefaultDecode    a default processor's stream, field by field (little-endian), v1 body ends at byte 36
 //   FutureVersion    version kCurrentStateVersion + 1 -> kResultFalse, nothing moves
-//   Truncated        a stream cut at byte 20 loads the globals, keeps the macros
-//   Hostile          clamps, invalid voice modes, NaN / +Inf per float field
+//   Truncated        a stream cut at byte 20 loads the globals, the macros load their defaults
+//   Hostile          clamps; an invalid voice mode or a NaN / +Inf float loads that field's default
+//                    (FR-044, user ruling 2026-12-01, state-path T9.7; both kept the prior value before)
 // T017 render arm (SC-011.5; FR-024, FR-028, FR-045):
 //   HostileGainKeepsCeiling  gain 4.0 stored as 1.0; a Poly kChord8 at macros 1.0 stays under -1 dBTP
 // T012 controller sections (SC-011.6; FR-045 controller side, FR-046):
 //   ControllerMirror         ByteIdentical36 -> setComponentState, gain inverse points, v2 refused
-//   ControllerMirrorHostile  the Hostile streams on a controller: exact clamps, invalid fields make no call
+//   ControllerMirrorHostile  the Hostile streams on a controller: exact clamps, invalid fields show their defaults
 //
 // Built with -fno-fast-math (tests/CMakeLists.txt); the non-finite payloads are
 // bit patterns through a volatile (makeNaN / makePosInf, FR-062). Comparing two
@@ -112,6 +113,22 @@ Steinberg::IPtr<Steinberg::MemoryStream> writeFields(const StreamFields& f) {
     REQUIRE(std::cmp_equal(stream->getSize(), ::Profundum::kStateV1Bytes));
     rewindStream(*stream);
     return stream;
+}
+
+// The defaults a field the stream lacks or rejects loads (FR-044, user ruling 2026-12-01): the source's own
+// GlobalState{} / MacroState{}.
+StreamFields defaultFields() {
+    const ::Profundum::GlobalState g{};
+    const ::Profundum::MacroState m{};
+    StreamFields f;
+    f.gain = g.outputGain;
+    f.voiceMode = g.voiceMode;
+    f.polyphony = g.polyphony;
+    f.ceilingDb = g.outputCeilingDb;
+    for (std::size_t i = 0; i < f.macros.size(); ++i) {
+        f.macros[i] = m.values[i];
+    }
+    return f;
 }
 
 // The snapshot a processor holds after loading @p f in full, assuming every
@@ -315,10 +332,12 @@ TEST_CASE("Profundum_StateRoundTrip", "[profundum][state]") {
         REQUIRE(std::cmp_equal(written, kCut));
         rewindStream(*cut);
 
+        const Snapshot defaults = loadedSnapshot(defaultFields());
+        REQUIRE(before.macroBits != defaults.macroBits);  // teeth: a kept prior would show
         REQUIRE(fx.proc->setState(cut) == Steinberg::kResultOk);
 
         Snapshot expected = loadedSnapshot(f);
-        expected.macroBits = before.macroBits;  // the macros are unchanged
+        expected.macroBits = defaults.macroBits;  // the macros the cut leaves out load their defaults
         CHECK(snapshot(*fx.proc) == expected);
     }
 
@@ -330,7 +349,7 @@ TEST_CASE("Profundum_StateRoundTrip", "[profundum][state]") {
         struct Case {
             const char* name;
             StreamFields fields;
-            Keep keep;       // the field whose known value must survive
+            Keep keep;       // the rejected field, which loads its default (FR-044, user ruling 2026-12-01)
             int macroIndex;  // for Keep::Macro
             // The sanitised value of the corrupted field (when keep == None).
             int expectPoly;
@@ -360,20 +379,20 @@ TEST_CASE("Profundum_StateRoundTrip", "[profundum][state]") {
         add("gain 4 -> 1", [](StreamFields& f) { f.gain = 4.0f; }, Keep::None, -1, bp, 1.0f, bc, 0.0f, -1);
         add("gain -1 -> 0", [](StreamFields& f) { f.gain = -1.0f; }, Keep::None, -1, bp, 0.0f, bc, 0.0f, -1);
         add("macro 5 -> 1", [](StreamFields& f) { f.macros[2] = 5.0f; }, Keep::None, -1, bp, bg, bc, 1.0f, 2);
-        add("voiceMode 7 kept", [](StreamFields& f) { f.voiceMode = 7; }, Keep::VoiceMode, -1, bp, bg, bc, 0.0f, -1);
-        add("voiceMode -1 kept", [](StreamFields& f) { f.voiceMode = -1; }, Keep::VoiceMode, -1, bp, bg, bc, 0.0f, -1);
+        add("voiceMode 7 -> default", [](StreamFields& f) { f.voiceMode = 7; }, Keep::VoiceMode, -1, bp, bg, bc, 0.0f, -1);
+        add("voiceMode -1 -> default", [](StreamFields& f) { f.voiceMode = -1; }, Keep::VoiceMode, -1, bp, bg, bc, 0.0f, -1);
 
         const float nan = makeNaN();
         const float inf = makePosInf();
         for (int k = 0; k < 2; ++k) {
             const float bad = (k == 0) ? nan : inf;
             const bool isNan = (k == 0);
-            add(isNan ? "gain NaN kept" : "gain +Inf kept",
+            add(isNan ? "gain NaN -> default" : "gain +Inf -> default",
                 [bad](StreamFields& f) { f.gain = bad; }, Keep::Gain, -1, bp, bg, bc, 0.0f, -1);
-            add(isNan ? "ceiling NaN kept" : "ceiling +Inf kept",
+            add(isNan ? "ceiling NaN -> default" : "ceiling +Inf -> default",
                 [bad](StreamFields& f) { f.ceilingDb = bad; }, Keep::Ceiling, -1, bp, bg, bc, 0.0f, -1);
             for (int i = 0; i < 4; ++i) {
-                add(isNan ? "macro NaN kept" : "macro +Inf kept",
+                add(isNan ? "macro NaN -> default" : "macro +Inf -> default",
                     [bad, i](StreamFields& f) { f.macros[static_cast<std::size_t>(i)] = bad; },
                     Keep::Macro, i, bp, bg, bc, 0.0f, -1);
             }
@@ -397,14 +416,27 @@ TEST_CASE("Profundum_StateRoundTrip", "[profundum][state]") {
                 expected.macroBits[static_cast<std::size_t>(c.expectMacroIndex)] =
                     bitsOf(c.expectMacro);
             }
+            // The rejected field loads its default; teeth: the known value differs from it, so a kept prior shows.
+            const Snapshot defaults = loadedSnapshot(defaultFields());
             switch (c.keep) {
-                case Keep::Gain: expected.gainBits = known.gainBits; break;
-                case Keep::VoiceMode: expected.voiceMode = known.voiceMode; break;
-                case Keep::Ceiling: expected.ceilingBits = known.ceilingBits; break;
-                case Keep::Macro:
-                    expected.macroBits[static_cast<std::size_t>(c.macroIndex)] =
-                        known.macroBits[static_cast<std::size_t>(c.macroIndex)];
+                case Keep::Gain:
+                    REQUIRE(known.gainBits != defaults.gainBits);
+                    expected.gainBits = defaults.gainBits;
                     break;
+                case Keep::VoiceMode:
+                    REQUIRE(known.voiceMode != defaults.voiceMode);
+                    expected.voiceMode = defaults.voiceMode;
+                    break;
+                case Keep::Ceiling:
+                    REQUIRE(known.ceilingBits != defaults.ceilingBits);
+                    expected.ceilingBits = defaults.ceilingBits;
+                    break;
+                case Keep::Macro: {
+                    const auto m = static_cast<std::size_t>(c.macroIndex);
+                    REQUIRE(known.macroBits[m] != defaults.macroBits[m]);
+                    expected.macroBits[m] = defaults.macroBits[m];
+                    break;
+                }
                 case Keep::None: break;
             }
             CHECK(snapshot(*fx.proc) == expected);
@@ -493,7 +525,7 @@ TEST_CASE("Profundum_StateRoundTrip", "[profundum][state]") {
             const char* name;
             StreamFields fields;
             std::size_t index;  // into kAllIds: the corrupted field
-            bool keep;          // true: that ID must keep its known value
+            bool keep;          // true: the field is rejected and that ID shows its default (FR-044, 2026-12-01)
             double exact;       // otherwise: its exact normalized value
         };
 
@@ -513,20 +545,20 @@ TEST_CASE("Profundum_StateRoundTrip", "[profundum][state]") {
         add("gain 4 -> 1.0", [](StreamFields& f) { f.gain = 4.0f; }, 0, false, 1.0);
         add("gain -1 -> 0.0", [](StreamFields& f) { f.gain = -1.0f; }, 0, false, 0.0);
         add("macro 5 -> 1.0", [](StreamFields& f) { f.macros[2] = 5.0f; }, 6, false, 1.0);
-        add("voiceMode 7 kept", [](StreamFields& f) { f.voiceMode = 7; }, 1, true, 0.0);
-        add("voiceMode -1 kept", [](StreamFields& f) { f.voiceMode = -1; }, 1, true, 0.0);
+        add("voiceMode 7 -> default", [](StreamFields& f) { f.voiceMode = 7; }, 1, true, 0.0);
+        add("voiceMode -1 -> default", [](StreamFields& f) { f.voiceMode = -1; }, 1, true, 0.0);
 
         const float nan = makeNaN();
         const float inf = makePosInf();
         for (int k = 0; k < 2; ++k) {
             const float bad = (k == 0) ? nan : inf;
             const bool isNan = (k == 0);
-            add(isNan ? "gain NaN kept" : "gain +Inf kept",
+            add(isNan ? "gain NaN -> default" : "gain +Inf -> default",
                 [bad](StreamFields& f) { f.gain = bad; }, 0, true, 0.0);
-            add(isNan ? "ceiling NaN kept" : "ceiling +Inf kept",
+            add(isNan ? "ceiling NaN -> default" : "ceiling +Inf -> default",
                 [bad](StreamFields& f) { f.ceilingDb = bad; }, 3, true, 0.0);
             for (int i = 0; i < 4; ++i) {
-                add(isNan ? "macro NaN kept" : "macro +Inf kept",
+                add(isNan ? "macro NaN -> default" : "macro +Inf -> default",
                     [bad, i](StreamFields& f) { f.macros[static_cast<std::size_t>(i)] = bad; },
                     4 + static_cast<std::size_t>(i), true, 0.0);
             }
@@ -534,6 +566,7 @@ TEST_CASE("Profundum_StateRoundTrip", "[profundum][state]") {
         REQUIRE(cases.size() == 9u + 2u * 6u);
 
         const Normalized baseNorm = normalizedOf(base);
+        const Normalized defaultNorm = normalizedOf(defaultFields());
         for (const CCase& cc : cases) {
             CAPTURE(cc.name, cc.index);
             MirrorController c;
@@ -549,7 +582,8 @@ TEST_CASE("Profundum_StateRoundTrip", "[profundum][state]") {
                 CAPTURE(i, got[i]);
                 if (i == cc.index) {
                     if (cc.keep) {
-                        CHECK(std::fabs(got[i] - known[i]) <= 1e-12);
+                        REQUIRE(std::fabs(known[i] - defaultNorm[i]) > 1e-6);  // teeth: a kept prior would show
+                        CHECK(std::fabs(got[i] - defaultNorm[i]) <= 1e-12);
                     } else {
                         CHECK(got[i] == cc.exact);
                     }

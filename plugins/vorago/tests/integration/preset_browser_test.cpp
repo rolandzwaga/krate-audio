@@ -751,11 +751,13 @@ TEST_CASE("Old-version state migrates the same in controller and processor", "[v
     }
 }
 
-// State-path Phase 5 (T9.6): a field the stream does not carry (a short read, a
-// non-finite float) keeps its prior value on BOTH sides. The controller reads
-// through the processor's reader into packs seeded from its own values, so the
-// two agree; seeding those packs at the defaults instead turns this red.
-TEST_CASE("A short or non-finite stream keeps the same fields in controller and processor",
+// State-path Phase 5 (T9.6, defaults since the user ruling of 2026-12-01): a field
+// the stream does not carry (a short read, a non-finite float) loads its registered
+// default on BOTH sides, whatever the instance held before: a processor and a
+// controller loaded over a non-default `prior` land where a fresh processor that
+// loaded the same stream lands. Keeping the prior value (on either side) turns
+// this red.
+TEST_CASE("A short or non-finite stream loads the same defaults in controller and processor",
           "[vorago][state]") {
     Steinberg::Vst::HostApplication hostApp;
     const auto makeController = [&hostApp] {
@@ -812,19 +814,29 @@ TEST_CASE("A short or non-finite stream keeps the same fields in controller and 
         REQUIRE(reference->setComponentState(streamOf(processorStateBytes(*fx.proc))) ==
                 Steinberg::kResultOk);
 
-        std::size_t kept = 0;  // non-vacuity: the stream really left fields at `prior`
+        // A fresh processor (every field at its default) that loaded the same stream.
+        VoragoTest::ProcessorFixture fresh;
+        REQUIRE(fresh.proc->setState(streamOf(c.bytes)) == Steinberg::kResultOk);
+        auto freshRef = makeController();
+        REQUIRE(freshRef->setComponentState(streamOf(processorStateBytes(*fresh.proc))) ==
+                Steinberg::kResultOk);
+
+        std::size_t defaulted = 0;  // non-vacuity: the stream really left fields out
         for (const PersistedParam& p : params) {
             INFO("id " << p.id);
             REQUIRE(std::fabs(loaded->getParamNormalized(p.id) -
                               reference->getParamNormalized(p.id)) <= kValueTolerance);
-            if (std::fabs(reference->getParamNormalized(p.id) - full->getParamNormalized(p.id)) >
+            REQUIRE(std::fabs(reference->getParamNormalized(p.id) -
+                              freshRef->getParamNormalized(p.id)) <= kValueTolerance);
+            if (std::fabs(freshRef->getParamNormalized(p.id) - full->getParamNormalized(p.id)) >
                 kValueTolerance) {
-                ++kept;
+                ++defaulted;
             }
         }
-        CHECK(kept > 0);
+        CHECK(defaulted > 0);
         REQUIRE(loaded->terminate() == Steinberg::kResultOk);
         REQUIRE(reference->terminate() == Steinberg::kResultOk);
+        REQUIRE(freshRef->terminate() == Steinberg::kResultOk);
     }
     REQUIRE(full->terminate() == Steinberg::kResultOk);
 }

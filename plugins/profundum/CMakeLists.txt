@@ -71,6 +71,7 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/parameters/morph_mod_params.h
     src/parameters/performance_params.h
     src/parameters/endpoint_names.h
+    src/parameters/component_state.h
 
     # Prepare-time engine configuration (no DSP)
     src/engine/profundum_engine_config.h

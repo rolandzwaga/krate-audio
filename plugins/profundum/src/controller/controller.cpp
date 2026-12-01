@@ -30,6 +30,7 @@
 // ==============================================================================
 
 #include "controller/controller.h"
+#include "parameters/component_state.h"
 
 #include "parameters/endpoint_names.h"
 #include "parameters/global_params.h"
@@ -144,18 +145,11 @@ tresult PLUGIN_API Controller::terminate() {
 }
 
 // FR-045 / FR-046 (plan 4.6 setComponentState steps 1-6): the processor's stream mirrored into the parameters
-// and the endpoint mirror. A future version is refused before any field is read; the packs sanitise each field
-// before they normalise it and skip the call for an invalid one.
-//  - v1 (FR-044 reset): the mirror becomes MorphState{} for both endpoints and 410-417, 105, 1000-1002 return to
-//    their registered defaults (1001 to A).
-//  - v2 (FR-044 keep): note block -> morph-control block (105 through sanitizeMorphPosition) -> the seed (skipped)
-//    -> endpoint A -> endpoint B; the 20-byte runtime blob is skipped, not decoded (v3: the two name blocks follow
-//    it, Phase 12 T019; v2: the names become "A" / "B"). A short read leaves the stream at its end,
-//    so every later read fails too and every later field keeps its prior value (the chain stops at the cut). A cut
-//    endpoint (fewer than 209 bytes) or a rejected one (deserializeMorphState false) keeps its prior mirror.
-//  - Phase 14 FR-024 (plan 4.11): v1 / v2 return 1003-1011 to their registered defaults; v3 reads the 36-byte Morph
-//    Modulation block after the two name blocks only when both were read, through the processor's store rules (a
-//    value the processor would not store makes no setParamNormalized call; a cut keeps every later field).
+// and the endpoint mirror, through the processor's own reader (parameters/component_state.h). A future version is
+// refused before any field is read. Every other load sets every parameter, both mirrors and both names: the
+// stream's value where it carries the field whole and valid, the default everywhere else (a v1 stream's Phase 11
+// fields, a v2 stream's names and Morph Modulation block, everything after a cut, a rejected endpoint, a hostile
+// value; FR-044, user ruling 2026-12-01).
 //  - always: the hidden performance IDs return to 0.5 / 0 / 0 / 0, then the Edit Target is re-displayed.
 // inStateLoad_ is held for the whole load, so the 1001 hook neither re-displays nor calls restartComponent: the host
 // is loading state. Nothing here calls beginEdit / performEdit / endEdit.
@@ -163,74 +157,16 @@ tresult PLUGIN_API Controller::setComponentState(IBStream* state) {
     if (state == nullptr) {
         return kResultFalse;
     }
-    IBStreamer s(state, kLittleEndian);
-    int32 version = 0;
-    if (!s.readInt32(version)) {
-        return kResultFalse;
-    }
-    if (version > kCurrentStateVersion) {
+    // The one reader of the Profundum state layout (parameters/component_state.h): the same version gate,
+    // migrations and defaults the processor loads with.
+    ComponentState loaded;
+    if (readComponentState(state, loaded) != kResultTrue) {
         return kResultFalse;
     }
     inStateLoad_ = true;
-    const auto set = [this](ParamID id, double v) { setParamNormalized(id, v); };
-    loadGlobalParamsToController(s, set);
-    loadMacroParamsToController(s, set);
-
-    if (version == kStateV1Version) {
-        mirror_ = {MorphState{}, MorphState{}};
-        for (ParamID id = kNoteMonoPriorityId; id <= kNotePitchBendRangeId; ++id) {
-            setToRegisteredDefault(id);
-        }
-        setToRegisteredDefault(kMorphPositionId);
-        setToRegisteredDefault(kMorphAnchorModeId);
-        setToRegisteredDefault(kMorphEditTargetId);
-        setToRegisteredDefault(kMorphRampTimeId);
-        resetNamesToDefaults();  // Phase 12 FR-047: a v1 stream has no names
-        resetMorphModToRegisteredDefaults();  // Phase 14 FR-024: a v1 stream has no Morph Modulation block
-    } else if (version >= kStateV2Version) {  // Phase 12 T019 (R-11): v2 AND v3, never only the current version
-        loadNoteParamsToController(s, set);
-        loadMorphControlParamsToController(s, set);
-        uint32 seed = 0;  // FR-043: the seed is the processor's; the controller skips it
-        bool chainIntact = false;
-        if (s.readInt32u(seed)) {
-            chainIntact = true;
-            std::array<std::byte, Krate::DSP::kMorphStateBytes> buf{};
-            for (MorphState& slot : mirror_) {
-                if (s.readRaw(buf.data(), static_cast<TSize>(buf.size())) != static_cast<TSize>(buf.size())) {
-                    chainIntact = false;
-                    break;  // a cut endpoint keeps its prior mirror and stops the chain
-                }
-                MorphState local{};
-                if (Krate::DSP::deserializeMorphState(buf.data(), buf.size(), local)) {
-                    slot = local;  // a rejected endpoint keeps its prior mirror; the chain continues
-                }
-            }
-        }
-        if (version == kStateV2Version) {
-            resetNamesToDefaults();  // Phase 12 FR-047: a v2 stream has no names
-            resetMorphModToRegisteredDefaults();  // Phase 14 FR-024: nor a Morph Modulation block
-        } else if (chainIntact) {
-            // v3 (plan 4.5): skip the 20-byte runtime blob (the processor's), then read both name blocks. A short or
-            // invalid block keeps that endpoint's prior name and stops the chain; an empty name is the default.
-            std::array<std::byte, Krate::DSP::BassMorphEngine::kMorphRuntimeBytes> runtime{};
-            if (s.readRaw(runtime.data(), static_cast<TSize>(runtime.size())) == static_cast<TSize>(runtime.size())) {
-                bool namesRead = true;  // Phase 14 plan 4.11: the modulation block follows both name blocks
-                for (std::size_t e = 0; e < names_.size(); ++e) {
-                    EndpointName name{};
-                    if (!readEndpointName(s, name)) {
-                        namesRead = false;
-                        break;
-                    }
-                    const auto endpoint =
-                        e == 1u ? Krate::DSP::BassMorphEngine::Endpoint::B : Krate::DSP::BassMorphEngine::Endpoint::A;
-                    names_[e] = name.length == 0u ? defaultEndpointName(endpoint) : name;
-                }
-                if (namesRead) {
-                    loadMorphModParamsToController(s, set);  // FR-024: the processor's store rules
-                }
-            }
-        }
-    }
+    componentStateToController(loaded, [this](ParamID id, double v) { setParamNormalized(id, v); });
+    mirror_ = loaded.endpoints;  // FR-043: the seed and the runtime blob are the processor's
+    names_ = loaded.names;       // Phase 12 FR-047
 
     // FR-046 (plan 4.6 step 5): the hidden performance parameters are never persisted.
     EditControllerEx1::setParamNormalized(kPitchBendId, static_cast<ParamValue>(kDefaultPitchBendNorm));
@@ -241,21 +177,6 @@ tresult PLUGIN_API Controller::setComponentState(IBStream* state) {
 
     redisplayEditTarget();  // no restartComponent: the host is loading state
     return kResultOk;
-}
-
-// FR-044 v1 reset: the parameter's registered defaultNormalizedValue (through the 1001 hook, guarded by inStateLoad_).
-void Controller::setToRegisteredDefault(ParamID id) {
-    if (Parameter* p = getParameterObject(id)) {
-        setParamNormalized(id, p->getInfo().defaultNormalizedValue);
-    }
-}
-
-// Phase 14 FR-024 (plan 4.11): a v1 / v2 stream carries no Morph Modulation block, so 1003-1011 return to their
-// registered defaults (the processor's resetMorphModParams values).
-void Controller::resetMorphModToRegisteredDefaults() {
-    for (ParamID id = kMorphModSourceId; id <= kMorphModCycleSyncRateId; ++id) {
-        setToRegisteredDefault(id);
-    }
 }
 
 // Phase 13 FR-031 / FR-032 (plan 4.6 "Controller"), state-path-audit T5: the shared single path. The processor is
@@ -417,12 +338,6 @@ void Controller::setEndpointName(Krate::DSP::BassMorphEngine::Endpoint e, std::s
         static_cast<void>(sendMessage(msg));
     }
     static_cast<void>(setDirty(1u));  // vsteditcontroller.h:91 (IComponentHandler2, when the host offers it)
-}
-
-// FR-047: a v1 or v2 stream carries no names (setComponentState only).
-void Controller::resetNamesToDefaults() {
-    names_[0] = defaultEndpointName(Krate::DSP::BassMorphEngine::Endpoint::A);
-    names_[1] = defaultEndpointName(Krate::DSP::BassMorphEngine::Endpoint::B);
 }
 
 int Controller::editTargetIndex() {

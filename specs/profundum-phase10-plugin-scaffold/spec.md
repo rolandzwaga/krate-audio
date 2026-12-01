@@ -477,15 +477,16 @@ any OQ-10 pair (roadmap lines 1067–1070); Phase 11 resolves those pairs.
 
   The stream is **36 bytes**.
 - **FR-045** `setState()` reads the version first and returns `kResultFalse` if it is greater than `kCurrentStateVersion`. It
-  loads the packs in the same order. A truncated stream leaves the unread parameters unchanged. The stream holds **plain**
+  loads the packs in the same order. A truncated stream loads the unread parameters at their defaults (amended
+  2026-12-01, user ruling 2026-12-01, state-path audit T9.7; it left them unchanged before). The stream holds **plain**
   values, so the FR-043 normalized-domain clamps do not apply; each loaded field is sanitised in the plain domain before it
   reaches an atomic, so a hostile stream cannot push an out-of-range or non-finite value into the engine:
 
   | Field | Rule |
   |---|---|
-  | any `float` field | a non-finite value (bit-pattern `detail::isFinite`) keeps the previous atomic value |
+  | any `float` field | a non-finite value (bit-pattern `detail::isFinite`) is not stored; the field loads its default (amended 2026-12-01) |
   | `outputGain` | clamp to `[0, 1]` (so FR-028's multiplier never exceeds 1) |
-  | `voiceMode` | `0` or `1` is stored; any other `int32` keeps the previous value |
+  | `voiceMode` | `0` or `1` is stored; any other `int32` loads the default (amended 2026-12-01) |
   | `polyphony` | clamp to `[1, 8]` |
   | `outputCeilingDb` | clamp to `[-12, 0]` |
   | each macro | clamp to `[0, 1]` |
@@ -726,13 +727,14 @@ any OQ-10 pair (roadmap lines 1067–1070); Phase 11 resolves those pairs.
      byte-identical and exactly 36 bytes long.
   2. The default stream decodes to unity gain, Mono, polyphony 4, −1 dBTP and macros at 0.5.
   3. A stream with version `kCurrentStateVersion + 1` returns `kResultFalse` and leaves the parameters unchanged.
-  4. A stream cut after the global block leaves the macros unchanged.
+  4. A stream cut after the global block loads the macros at their defaults (amended 2026-12-01, user ruling 2026-12-01;
+     it left them unchanged before).
   5. Hostile streams, each loaded on a processor whose atomics hold known non-default values, apply the FR-045 rules:
      - polyphony 99 → 8; ceiling +20 dB → 0 dB;
      - `outputGain` 4.0 → 1.0;
-     - `voiceMode` 7 → the atomic is unchanged;
+     - `voiceMode` 7 → the default (amended 2026-12-01);
      - NaN and +Inf, each built from its bit pattern through a volatile (FR-062), in each float field in turn (gain,
-       ceiling, each of the four macros) → that atomic is unchanged.
+       ceiling, each of the four macros) → that field's default (amended 2026-12-01).
 
      After the `outputGain` 4.0 load, one prepared `process()` of the SC-006 chord follows, and `max |sample|` stays at or
      below `10^(ceilingDb/20)` on both channels.
@@ -929,7 +931,7 @@ any OQ-10 pair (roadmap lines 1067–1070); Phase 11 resolves those pairs.
   - A polyphony change while notes sound is applied at the engine's next grid point, where the allocator is reconfigured
     (engine.h:630–634). No click budget is gated here; Phase 9 SC-003 owns voice-steal clicks.
   - A voice-mode switch with held notes is engine-owned and applied at the next grid point.
-- **Non-finite input.** A NaN or Inf normalized value, or one inside a loaded state, never reaches an atomic (FR-043, FR-045; SC-010, SC-011.5): it keeps the previous value.
+- **Non-finite input.** A NaN or Inf normalized value, or one inside a loaded state, never reaches an atomic (FR-043, FR-045; SC-010, SC-011.5): a normalized one keeps the previous value; one inside a loaded state loads the field's default (amended 2026-12-01, user ruling 2026-12-01).
   The engine rejects a non-finite `processContext->tempo` (engine.h:299–303).
 - **Seed determinism.** The engine seed stays at `0xB455` for all of Phase 10. Two processor instances rendering the same
   script produce 0 mismatches; SC-008 covers this by comparing against an independently constructed engine.

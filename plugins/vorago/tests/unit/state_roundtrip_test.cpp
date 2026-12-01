@@ -291,7 +291,7 @@ TEST_CASE("Vorago_StateRoundTrip", "[vorago][state]") {
         REQUIRE(snapshot(*fx.proc) == before);
     }
 
-    SECTION("TruncatedStreamKeepsMacros") {  // SC-010.4
+    SECTION("TruncatedStreamDefaultsMacros") {  // SC-010.4
         // Source of the valid state: gain 0.4f, polyphony 3.
         VoragoTest::ProcessorFixture src;
         setAllNonDefaultThroughProcess(src, 0.2, 0.4, 0.05);
@@ -318,10 +318,16 @@ TEST_CASE("Vorago_StateRoundTrip", "[vorago][state]") {
         REQUIRE(cut->getSize() == 12);
         rewindStream(*cut);
 
+        // The macros the cut leaves out load their registered defaults, not dst's values (SC-010.4, user ruling
+        // 2026-12-01; they kept dst's values before).
+        VoragoTest::ProcessorFixture fresh;
+        const ParamSnapshot defaults = snapshot(*fresh.proc);
+        REQUIRE(before.macroBits != defaults.macroBits);  // teeth: a kept prior would show
+
         REQUIRE(dst.proc->setState(cut) == Steinberg::kResultOk);
         REQUIRE(bitsOf(dst.proc->globalParamsForTest().masterGain.load()) == bitsOf(0.4f));
         REQUIRE(dst.proc->globalParamsForTest().polyphony.load() == 3);
-        REQUIRE(snapshot(*dst.proc).macroBits == before.macroBits);
+        REQUIRE(snapshot(*dst.proc).macroBits == defaults.macroBits);
     }
 
     SECTION("NullStreamsRejected") {

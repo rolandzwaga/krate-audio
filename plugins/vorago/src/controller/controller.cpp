@@ -43,7 +43,6 @@
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "preset/preset_state_transport.h"
-#include "public.sdk/source/common/memorystream.h"
 
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/ctextlabel.h"
@@ -150,51 +149,17 @@ tresult PLUGIN_API Controller::terminate() {
 tresult PLUGIN_API Controller::setComponentState(IBStream* state) {
     // FR-073: this path talks to no host. FR-047 / FR-040, state-path Phase 5: the
     // stream is read by readComponentState, the one reader Processor::setState uses
-    // (component_state.h), twice: into scratch packs seeded from this controller's
-    // current values through the processor's own maps, and into packs seeded at the
-    // other end of every range. A field the stream carries lands the same in both
-    // and is set; a field it does not carry (a short read, a non-finite float) keeps
-    // each seed, so the two differ and this controller's value stays exactly as it
-    // was, as the processor's field does.
-    if (state == nullptr) {
-        return kResultFalse;
+    // (component_state.h), into a fresh pack set at the registered defaults, and
+    // every persisted parameter is set from it: a field the stream does not carry
+    // (a short read, a non-finite float) shows its default, as the processor loads
+    // it (FR-045, user ruling 2026-12-01).
+    auto loaded = std::make_unique<OwnedStatePacks>();
+    const StatePacks packs = loaded->refs();
+    const tresult result = readComponentState(state, packs);
+    if (result != kResultOk) {
+        return result;  // a refused stream (FR-046) changes nothing
     }
-    std::vector<char> bytes;
-    std::array<char, 512> chunk{};
-    int32 got = 0;
-    while (state->read(chunk.data(), static_cast<int32>(chunk.size()), &got) == kResultOk && got > 0) {
-        bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + got);
-    }
-    const auto readInto = [&bytes](const StatePacks& packs) {
-        Steinberg::MemoryStream stream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
-        return readComponentState(&stream, packs);
-    };
-
-    auto current = std::make_unique<OwnedStatePacks>();
-    auto flipped = std::make_unique<OwnedStatePacks>();
-    const StatePacks seededCurrent = current->refs();
-    const StatePacks seededFlipped = flipped->refs();
-    std::vector<ParamID> ids;
-    componentStateToController(seededCurrent, [&ids](ParamID id, double) { ids.push_back(id); });
-    for (const ParamID id : ids) {
-        const double v = getParamNormalized(id);
-        handleParamChange(seededCurrent, id, v);
-        handleParamChange(seededFlipped, id, v < 0.5 ? 1.0 : 0.0);
-    }
-    const tresult loaded = readInto(seededCurrent);
-    if (loaded != kResultOk) {
-        return loaded;  // a refused stream (FR-046) changes nothing
-    }
-    (void)readInto(seededFlipped);
-    std::vector<double> other;
-    other.reserve(ids.size());
-    componentStateToController(seededFlipped, [&other](ParamID, double v) { other.push_back(v); });
-    std::size_t i = 0;
-    componentStateToController(seededCurrent, [this, &other, &i](ParamID id, double v) {
-        if (other[i++] == v) {
-            setParamNormalized(id, v);
-        }
-    });
+    componentStateToController(packs, [this](ParamID id, double v) { setParamNormalized(id, v); });
     return kResultOk;
 }
 

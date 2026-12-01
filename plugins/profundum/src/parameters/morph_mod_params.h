@@ -146,6 +146,51 @@ struct MorphModParams {
     std::atomic<int> cycleSyncRate{kDefaultMorphModSyncRateIndex};
 };
 
+// ==============================================================================
+// MorphModState: the saved fields, plain (state-path Phase 5)
+// ==============================================================================
+// What the component state holds for this mode, in MorphModParams' units. The one
+// writer and reader (parameters/component_state.h) go through it.
+struct MorphModState {
+    int source{kDefaultMorphModSource};
+    float amount{kDefaultMorphModAmount};
+    float attackMs{kDefaultMorphModAttackMs};
+    float decayMs{kDefaultMorphModDecayMs};
+    float sustain{kDefaultMorphModSustain};
+    int cycleShape{kDefaultMorphModCycleShape};
+    float cycleRateHz{kDefaultMorphModCycleRateHz};
+    int cycleSync{kDefaultMorphModCycleSync};
+    int cycleSyncRate{kDefaultMorphModSyncRateIndex};
+};
+
+/// The saved fields of @p params.
+inline MorphModState toMorphModState(const MorphModParams& params) {
+    MorphModState s;
+    s.source = params.source.load(std::memory_order_relaxed);
+    s.amount = params.amount.load(std::memory_order_relaxed);
+    s.attackMs = params.attackMs.load(std::memory_order_relaxed);
+    s.decayMs = params.decayMs.load(std::memory_order_relaxed);
+    s.sustain = params.sustain.load(std::memory_order_relaxed);
+    s.cycleShape = params.cycleShape.load(std::memory_order_relaxed);
+    s.cycleRateHz = params.cycleRateHz.load(std::memory_order_relaxed);
+    s.cycleSync = params.cycleSync.load(std::memory_order_relaxed);
+    s.cycleSyncRate = params.cycleSyncRate.load(std::memory_order_relaxed);
+    return s;
+}
+
+/// Stores @p s into @p params.
+inline void applyMorphModState(const MorphModState& s, MorphModParams& params) {
+    params.source.store(s.source, std::memory_order_relaxed);
+    params.amount.store(s.amount, std::memory_order_relaxed);
+    params.attackMs.store(s.attackMs, std::memory_order_relaxed);
+    params.decayMs.store(s.decayMs, std::memory_order_relaxed);
+    params.sustain.store(s.sustain, std::memory_order_relaxed);
+    params.cycleShape.store(s.cycleShape, std::memory_order_relaxed);
+    params.cycleRateHz.store(s.cycleRateHz, std::memory_order_relaxed);
+    params.cycleSync.store(s.cycleSync, std::memory_order_relaxed);
+    params.cycleSyncRate.store(s.cycleSyncRate, std::memory_order_relaxed);
+}
+
 namespace morph_mod_detail {
 
 /// Normalised -> stored float of a continuous law, clamped to the law box.
@@ -347,98 +392,71 @@ inline Steinberg::tresult formatMorphModParam(Steinberg::Vst::ParamID id, Steinb
 }
 
 /// C-10: the 36-byte block, in the order of the table.
-inline void saveMorphModParams(const MorphModParams& params, Steinberg::IBStreamer& streamer) {
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.source.load(std::memory_order_relaxed)));
-    streamer.writeFloat(params.amount.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.attackMs.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.decayMs.load(std::memory_order_relaxed));
-    streamer.writeFloat(params.sustain.load(std::memory_order_relaxed));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.cycleShape.load(std::memory_order_relaxed)));
-    streamer.writeFloat(params.cycleRateHz.load(std::memory_order_relaxed));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.cycleSync.load(std::memory_order_relaxed)));
-    streamer.writeInt32(static_cast<Steinberg::int32>(params.cycleSyncRate.load(std::memory_order_relaxed)));
+inline void writeMorphModState(const MorphModState& state, Steinberg::IBStreamer& streamer) {
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.source));
+    streamer.writeFloat(state.amount);
+    streamer.writeFloat(state.attackMs);
+    streamer.writeFloat(state.decayMs);
+    streamer.writeFloat(state.sustain);
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.cycleShape));
+    streamer.writeFloat(state.cycleRateHz);
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.cycleSync));
+    streamer.writeInt32(static_cast<Steinberg::int32>(state.cycleSyncRate));
 }
 
-/// C-10 load rules (the loadMorphControlParams pattern, morph_params.h:312-346). EOF-safe: false at the first failed
-/// read, and every field from the cut on keeps its prior value. A non-finite float is not stored, a finite one clamps
-/// to its range; an out-of-range list index is not stored.
-inline bool loadMorphModParams(MorphModParams& params, Steinberg::IBStreamer& streamer) {
+/// C-10 load rules (the readMorphControlState pattern, morph_params.h:312-346). EOF-safe: false at the first failed
+/// read, and every field from the cut on keeps the value @p state holds (readComponentState starts it at the default,
+/// FR-044). A non-finite float is not stored, a finite one clamps to its range; an out-of-range list index is not
+/// stored.
+inline bool readMorphModState(MorphModState& state, Steinberg::IBStreamer& streamer) {
     using morph_mod_detail::sanitizeStored;
-    const auto readInt = [&streamer](std::atomic<int>& dst, int count) {
+    const auto readInt = [&streamer](int& dst, int count) {
         Steinberg::int32 v = 0;
         if (!streamer.readInt32(v)) {
             return false;
         }
         if (v >= 0 && v < count) {
-            dst.store(static_cast<int>(v), std::memory_order_relaxed);
+            dst = static_cast<int>(v);
         }
         return true;
     };
-    const auto readFloat = [&streamer](std::atomic<float>& dst, const PlainLaw& law) {
+    const auto readFloat = [&streamer](float& dst, const PlainLaw& law) {
         float v = 0.0f;
         if (!streamer.readFloat(v)) {
             return false;
         }
         float stored = 0.0f;
         if (sanitizeStored(v, law, stored)) {
-            dst.store(stored, std::memory_order_relaxed);
+            dst = stored;
         }
         return true;
     };
-    return readInt(params.source, kNumMorphModSources) && readFloat(params.amount, kMorphModAmountLaw) &&
-           readFloat(params.attackMs, kMorphModTimeLaw) && readFloat(params.decayMs, kMorphModTimeLaw) &&
-           readFloat(params.sustain, kMorphModSustainLaw) && readInt(params.cycleShape, kNumMorphCycleShapes) &&
-           readFloat(params.cycleRateHz, kMorphModRateLaw) && readInt(params.cycleSync, kNumMorphCycleSyncStates) &&
-           readInt(params.cycleSyncRate, Krate::DSP::kNoteValueDropdownCount);
+    return readInt(state.source, kNumMorphModSources) && readFloat(state.amount, kMorphModAmountLaw) &&
+           readFloat(state.attackMs, kMorphModTimeLaw) && readFloat(state.decayMs, kMorphModTimeLaw) &&
+           readFloat(state.sustain, kMorphModSustainLaw) && readInt(state.cycleShape, kNumMorphCycleShapes) &&
+           readFloat(state.cycleRateHz, kMorphModRateLaw) && readInt(state.cycleSync, kNumMorphCycleSyncStates) &&
+           readInt(state.cycleSyncRate, Krate::DSP::kNoteValueDropdownCount);
 }
 
-/// FR-024: the loadMorphModParams rules applied before normalising, then setParam(id, normalized). EOF-safe; returns
-/// at the first failed read. A value the processor would not store makes NO call.
+/// FR-024: every field of @p state, read and screened by readMorphModState, as setParam(id, normalized).
 template <typename SetParamFunc>
-inline void loadMorphModParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
-    using morph_mod_detail::sanitizeStored;
-    const auto readInt = [&streamer, &setParam](Steinberg::Vst::ParamID id, int count) {
-        Steinberg::int32 v = 0;
-        if (!streamer.readInt32(v)) {
-            return false;
-        }
-        if (v >= 0 && v < count) {
-            setParam(id, static_cast<double>(v) / static_cast<double>(count - 1));
-        }
-        return true;
+inline void morphModStateToController(const MorphModState& state, SetParamFunc setParam) {
+    // readMorphModState has already screened every index and stored every value on its law.
+    const auto index = [&setParam](Steinberg::Vst::ParamID id, int value, int count) {
+        setParam(id, static_cast<double>(value) / static_cast<double>(count - 1));
     };
-    const auto readFloat = [&streamer, &setParam](Steinberg::Vst::ParamID id, const PlainLaw& law) {
-        float v = 0.0f;
-        if (!streamer.readFloat(v)) {
-            return false;
-        }
-        float stored = 0.0f;
-        if (sanitizeStored(v, law, stored)) {
-            setParam(id, normalizedFromPlain(law, static_cast<double>(stored)));
-        }
-        return true;
+    const auto plain = [&setParam](Steinberg::Vst::ParamID id, float value, const PlainLaw& law) {
+        setParam(id, normalizedFromPlain(law, static_cast<double>(value)));
     };
-    static_cast<void>(readInt(kMorphModSourceId, kNumMorphModSources) &&
-                      readFloat(kMorphModAmountId, kMorphModAmountLaw) &&
-                      readFloat(kMorphModAttackId, kMorphModTimeLaw) && readFloat(kMorphModDecayId, kMorphModTimeLaw) &&
-                      readFloat(kMorphModSustainId, kMorphModSustainLaw) &&
-                      readInt(kMorphModCycleShapeId, kNumMorphCycleShapes) &&
-                      readFloat(kMorphModCycleRateId, kMorphModRateLaw) &&
-                      readInt(kMorphModCycleSyncId, kNumMorphCycleSyncStates) &&
-                      readInt(kMorphModCycleSyncRateId, Krate::DSP::kNoteValueDropdownCount));
-}
-
-/// C-10: a v1 / v2 load resets the block to the defaults.
-inline void resetMorphModParams(MorphModParams& params) noexcept {
-    params.source.store(kDefaultMorphModSource, std::memory_order_relaxed);
-    params.amount.store(kDefaultMorphModAmount, std::memory_order_relaxed);
-    params.attackMs.store(kDefaultMorphModAttackMs, std::memory_order_relaxed);
-    params.decayMs.store(kDefaultMorphModDecayMs, std::memory_order_relaxed);
-    params.sustain.store(kDefaultMorphModSustain, std::memory_order_relaxed);
-    params.cycleShape.store(kDefaultMorphModCycleShape, std::memory_order_relaxed);
-    params.cycleRateHz.store(kDefaultMorphModCycleRateHz, std::memory_order_relaxed);
-    params.cycleSync.store(kDefaultMorphModCycleSync, std::memory_order_relaxed);
-    params.cycleSyncRate.store(kDefaultMorphModSyncRateIndex, std::memory_order_relaxed);
+    index(kMorphModSourceId, state.source, kNumMorphModSources);
+    plain(kMorphModAmountId, state.amount, kMorphModAmountLaw);
+    plain(kMorphModAttackId, state.attackMs, kMorphModTimeLaw);
+    plain(kMorphModDecayId, state.decayMs, kMorphModTimeLaw);
+    plain(kMorphModSustainId, state.sustain, kMorphModSustainLaw);
+    index(kMorphModCycleShapeId, state.cycleShape, kNumMorphCycleShapes);
+    plain(kMorphModCycleRateId, state.cycleRateHz, kMorphModRateLaw);
+    index(kMorphModCycleSyncId, state.cycleSync, kNumMorphCycleSyncStates);
+    index(kMorphModCycleSyncRateId, state.cycleSyncRate, Krate::DSP::kNoteValueDropdownCount);
 }
 
 /// C-7 / FR-022: the wheel drives Morph and stops pushing Mass only when Source = Mod Wheel AND Amount != 0

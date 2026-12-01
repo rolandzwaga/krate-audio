@@ -608,12 +608,16 @@ StatePacks Processor::statePacks() noexcept {
 
 tresult PLUGIN_API Processor::setState(IBStream* state) {
     // The one reader (component_state.h), shared with the controller: the version
-    // migration (C-7 / FR-040, FR-072), and a short read leaves every later field
-    // unchanged; a future version loads nothing (FR-046).
-    const tresult loaded = readComponentState(state, statePacks());
-    if (loaded != kResultOk) {
-        return loaded;
+    // migration (C-7 / FR-040, FR-072); a field a short read or a non-finite float
+    // leaves out loads its registered default (FR-045, user ruling 2026-12-01); a
+    // future version loads nothing (FR-046). The stream is read into a fresh pack
+    // set at the registered defaults, then copied into the processor's packs once.
+    OwnedStatePacks loaded;
+    const tresult result = readComponentState(state, loaded.refs());
+    if (result != kResultOk) {
+        return result;
     }
+    copyComponentState(loaded.refs(), statePacks());
     // FR-045: the performance controllers are never persisted and restart at 0.
     globalParams_.sustainPedal.store(0.0f, std::memory_order_relaxed);
     globalParams_.channelPressure.store(0.0f, std::memory_order_relaxed);

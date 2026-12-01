@@ -189,7 +189,7 @@ static_assert(kSeedOffset + Profundum::kStateSeedBytes == Profundum::kStateEndpo
         out.names[e].assign(reinterpret_cast<const char*>(comp.data() + at + 1), len);
     }
 
-    // Phase 14 (C-10): the Morph Modulation block, in its table order (morph_mod_params.h saveMorphModParams).
+    // Phase 14 (C-10): the Morph Modulation block, in its table order (morph_mod_params.h writeMorphModState).
     if (comp.size() >= pf::kStateV3Bytes) {
         constexpr std::size_t mm = pf::kStateMorphModOffset;
         out.morphMod.source = d::i32At(comp, mm);
