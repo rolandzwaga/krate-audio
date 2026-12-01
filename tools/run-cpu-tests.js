@@ -41,6 +41,9 @@
 //
 // ONLY AFFECTED CASES BY DEFAULT (--scope affected): each suite runs only the timing cases whose defining source
 // file the change reaches (tools/affected-tests.js; changed vs --base, default HEAD). A suite with none is skipped.
+// It is the TIMING reach: state, preset, controller and editor work never seeds it (a changed processor file only when
+// every changed line is on the state path); each changed file is printed with "timing: yes/no (reason)".
+// Dry run: node tools/affected-tests.js --timing --base <ref>.
 // No change at all is a usage error. --scope all runs every timing case and needs a "# gate-all-ok: <reason>"
 // comment (tools/hooks/guard-test-scope.js). Under CI the default is --scope all.
 
@@ -77,13 +80,15 @@ if (!['affected', 'all'].includes(SCOPE)) { console.log(`usage: --scope must be 
 const targets = argv.length ? argv : DEFAULT_TARGETS;
 let REACH = null;
 if (SCOPE === 'affected') {
-  REACH = affectedTests.reach(BASE);
+  // The TIMING reach: state / preset / controller work does not seed it (tools/affected-tests.js, timingVerdict).
+  REACH = affectedTests.reach(BASE, null, { timing: true });
   if (REACH.changed.length === 0) {
     console.log(`usage: nothing changed since ${BASE}, so no timing case is affected. Name what to measure from (--base main, --base <plugin>/vX.Y.Z) or use --scope all with a "# gate-all-ok: <reason>" comment.`);
     process.exit(2);
   }
+  for (const v of REACH.verdicts) console.log(`  ${v.file}: timing: ${v.timing ? 'yes' : 'no'} (${v.reason})`);
   console.log(REACH.buildWide ? `scope: build-wide change (${REACH.buildWide}): every timing case runs`
-    : `scope: affected by ${REACH.changed.length} changed file(s) since ${BASE}`);
+    : `scope: timing reach of ${REACH.verdicts.filter((v) => v.timing).length} of ${REACH.changed.length} changed file(s) since ${BASE}`);
 }
 // One input-file line (Catch2 test-spec syntax): '\' escapes, an unescaped ',' would split the name.
 const specLine = (name) => `"${name.replace(/[\\",]/g, (c) => `\\${c}`)}"`;
