@@ -14,6 +14,7 @@
 
 #include "parameters/resonance_params.h"
 #include "plugin_ids.h"
+#include "stream_to_controller.h"
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ustring.h"

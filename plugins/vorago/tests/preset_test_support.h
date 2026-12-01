@@ -1022,6 +1022,7 @@ struct SweepTimeline {
 // ==============================================================================
 
 #include "vorago_preset_defs.h"
+#include "stream_to_controller.h"
 
 namespace VoragoTest {
 

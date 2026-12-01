@@ -294,20 +294,12 @@ inline bool loadSpaceParams(SpaceParams& params, Steinberg::IBStreamer& streamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadSpaceParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
+inline void spacePackToController(const SpaceParams& params, SetParamFunc setParam) {
     for (const auto id : kSpaceFloatIds) {
-        float v = 0.0f;
-        if (!streamer.readFloat(v)) { return; }
-        if (Krate::DSP::detail::isFinite(v)) {
-            setParam(id, spaceFloatToNormalized(id, static_cast<double>(clampSpaceFloat(id, v))));
-        }
+        setParam(id, spaceFloatToNormalized(id, static_cast<double>(spaceFloatField(params, id)->load(std::memory_order_relaxed))));
     }
-
-    Steinberg::int32 n = 0;
-    if (!streamer.readInt32(n)) { return; }
     setParam(static_cast<Steinberg::Vst::ParamID>(kSpaceFreezeId),
-             indexToNormalized(std::clamp(static_cast<int>(n), 0, kSpaceFreezeCount - 1),
-                               kSpaceFreezeCount));
+             indexToNormalized(params.freeze.load(std::memory_order_relaxed), kSpaceFreezeCount));
 }
 
 }  // namespace Vorago

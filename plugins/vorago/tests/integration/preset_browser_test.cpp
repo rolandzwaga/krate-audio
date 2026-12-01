@@ -750,3 +750,81 @@ TEST_CASE("Old-version state migrates the same in controller and processor", "[v
         REQUIRE(reference->terminate() == Steinberg::kResultOk);
     }
 }
+
+// State-path Phase 5 (T9.6): a field the stream does not carry (a short read, a
+// non-finite float) keeps its prior value on BOTH sides. The controller reads
+// through the processor's reader into packs seeded from its own values, so the
+// two agree; seeding those packs at the defaults instead turns this red.
+TEST_CASE("A short or non-finite stream keeps the same fields in controller and processor",
+          "[vorago][state]") {
+    Steinberg::Vst::HostApplication hostApp;
+    const auto makeController = [&hostApp] {
+        auto c = Steinberg::owned(new ::Vorago::Controller());
+        REQUIRE(c->initialize(&hostApp) == Steinberg::kResultOk);
+        return c;
+    };
+
+    auto probe = makeController();
+    const std::vector<PersistedParam> params = persistedParams(*probe);
+    REQUIRE(params.size() == kNumPersisted);
+    REQUIRE(probe->terminate() == Steinberg::kResultOk);
+
+    const std::vector<char> prior = randomizedState(0x7139E005u, params);
+    const std::vector<char> current = randomizedState(0x7139F006u, params);
+    REQUIRE(current.size() == ::Vorago::kStateV3Bytes);
+
+    struct Case {
+        const char* what;
+        std::vector<char> bytes;
+    };
+    std::vector<Case> cases;
+    for (const std::size_t cut : {std::size_t{40}, std::size_t{42}, std::size_t{200},
+                                  std::size_t{::Vorago::kStateV2Bytes},
+                                  std::size_t{::Vorago::kStateV3Bytes - 2u}}) {
+        std::vector<char> b = current;
+        b.resize(cut);
+        cases.push_back({.what = "cut", .bytes = std::move(b)});
+    }
+    {
+        // The first macro (byte 12, after version, gain and polyphony) as a quiet NaN.
+        std::vector<char> b = current;
+        constexpr std::uint32_t kQuietNaN = 0x7FC00000u;
+        for (std::size_t k = 0; k < 4; ++k) {
+            b[12 + k] = static_cast<char>((kQuietNaN >> (8u * k)) & 0xFFu);
+        }
+        cases.push_back({.what = "non-finite first macro", .bytes = std::move(b)});
+    }
+
+    auto full = makeController();
+    REQUIRE(full->setComponentState(streamOf(current)) == Steinberg::kResultOk);
+
+    for (const Case& c : cases) {
+        INFO(c.what << " at " << c.bytes.size() << " bytes");
+        VoragoTest::ProcessorFixture fx;
+        REQUIRE(fx.proc->setState(streamOf(prior)) == Steinberg::kResultOk);
+        REQUIRE(fx.proc->setState(streamOf(c.bytes)) == Steinberg::kResultOk);
+
+        auto loaded = makeController();
+        REQUIRE(loaded->setComponentState(streamOf(prior)) == Steinberg::kResultOk);
+        REQUIRE(loaded->setComponentState(streamOf(c.bytes)) == Steinberg::kResultOk);
+
+        auto reference = makeController();
+        REQUIRE(reference->setComponentState(streamOf(processorStateBytes(*fx.proc))) ==
+                Steinberg::kResultOk);
+
+        std::size_t kept = 0;  // non-vacuity: the stream really left fields at `prior`
+        for (const PersistedParam& p : params) {
+            INFO("id " << p.id);
+            REQUIRE(std::fabs(loaded->getParamNormalized(p.id) -
+                              reference->getParamNormalized(p.id)) <= kValueTolerance);
+            if (std::fabs(reference->getParamNormalized(p.id) - full->getParamNormalized(p.id)) >
+                kValueTolerance) {
+                ++kept;
+            }
+        }
+        CHECK(kept > 0);
+        REQUIRE(loaded->terminate() == Steinberg::kResultOk);
+        REQUIRE(reference->terminate() == Steinberg::kResultOk);
+    }
+    REQUIRE(full->terminate() == Steinberg::kResultOk);
+}

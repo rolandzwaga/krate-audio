@@ -195,14 +195,11 @@ inline bool loadSubParams(SubParams& params, Steinberg::IBStreamer& streamer) {
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadSubParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
+inline void subPackToController(const SubParams& params, SetParamFunc setParam) {
     for (int i = 0; i < detail::kNumSubParams; ++i) {
-        float fv = 0.0f;
-        if (!streamer.readFloat(fv)) { return; }
-        if (Krate::DSP::detail::isFinite(fv)) {  // same rule as loadSubParams
-            const auto& r = detail::kSubRanges[static_cast<std::size_t>(i)];
-            setParam(r.id, linearToNormalized(static_cast<double>(fv), r.mn, r.mx));
-        }
+        const auto& r = detail::kSubRanges[static_cast<std::size_t>(i)];
+        const float plain = detail::subField(params, i).load(std::memory_order_relaxed);
+        setParam(r.id, linearToNormalized(static_cast<double>(plain), r.mn, r.mx));
     }
 }
 

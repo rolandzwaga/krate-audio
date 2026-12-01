@@ -132,16 +132,13 @@ inline bool loadLifeParams(LifeParams& params, Steinberg::IBStreamer& streamer) 
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadLifeParamsToController(Steinberg::IBStreamer& streamer, SetParamFunc setParam) {
-    constexpr Steinberg::Vst::ParamID ids[] = {kLifeBreathingDepthId,
-                                               kLifeBreathingIrregularityId, kLifeTidalDepthId};
-    for (const auto id : ids) {
-        float v = 0.0f;
-        if (!streamer.readFloat(v)) { return; }
-        if (Krate::DSP::detail::isFinite(v)) {
-            setParam(id, linearToNormalized(static_cast<double>(v), kLifeMin, kLifeMax));
-        }
-    }
+inline void lifePackToController(const LifeParams& params, SetParamFunc setParam) {
+    const auto unit = [&setParam](Steinberg::Vst::ParamID id, const std::atomic<float>& field) {
+        setParam(id, linearToNormalized(static_cast<double>(field.load(std::memory_order_relaxed)), kLifeMin, kLifeMax));
+    };
+    unit(kLifeBreathingDepthId, params.breathingDepth);
+    unit(kLifeBreathingIrregularityId, params.breathingIrregularity);
+    unit(kLifeTidalDepthId, params.tidalDepth);
 }
 
 }  // namespace Vorago

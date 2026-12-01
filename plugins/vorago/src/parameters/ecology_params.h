@@ -188,28 +188,13 @@ inline bool loadEcologyParams(EcologyParams& params, Steinberg::IBStreamer& stre
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadEcologyParamsToController(Steinberg::IBStreamer& streamer,
-                                          SetParamFunc setParam) {
-    float f = 0.0f;
-    Steinberg::int32 n = 0;
-
-    if (!streamer.readFloat(f)) { return; }
-    if (Krate::DSP::detail::isFinite(f)) {
-        setParam(kEcologyMixId,
-                 linearToNormalized(static_cast<double>(std::clamp(f, 0.0f, 1.0f)), 0.0, 1.0));
-    }
-
-    if (!streamer.readFloat(f)) { return; }
-    if (Krate::DSP::detail::isFinite(f)) {
-        const float g = std::clamp(f, 0.0f, static_cast<float>(kEcologyLoopGainMaxPlain));
-        setParam(kEcologyLoopGainId,
-                 linearToNormalized(static_cast<double>(g), 0.0, kEcologyLoopGainMaxPlain));
-    }
-
+inline void ecologyPackToController(const EcologyParams& params, SetParamFunc setParam) {
+    setParam(kEcologyMixId, linearToNormalized(static_cast<double>(params.mix.load(std::memory_order_relaxed)), 0.0, 1.0));
+    setParam(kEcologyLoopGainId,
+             linearToNormalized(static_cast<double>(params.loopGain.load(std::memory_order_relaxed)), 0.0, kEcologyLoopGainMaxPlain));
     for (std::size_t l = 0; l < kEcologyNumLoops; ++l) {
-        if (!streamer.readInt32(n)) { return; }
         setParam(static_cast<Steinberg::Vst::ParamID>(kEcologyLoop0FilterModeId + l),
-                 indexToNormalized(static_cast<int>(n), kEcologyNumFilterModes));
+                 indexToNormalized(params.loopFilterMode[l].load(std::memory_order_relaxed), kEcologyNumFilterModes));
     }
 }
 

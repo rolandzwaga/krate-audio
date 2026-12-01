@@ -11,7 +11,7 @@
 #include "processor/processor.h"
 
 #include "engine/vorago_engine_config.h"
-#include "parameters/state_migration.h"
+#include "parameters/component_state.h"
 #include "plugin_ids.h"
 #include "processor/ecosystem_frame_builder.h"
 #include "processor/tail_estimate.h"
@@ -597,27 +597,20 @@ uint32 PLUGIN_API Processor::getLatencySamples() {
 // Writes atomics only, so it is safe beside process(); no prepare is reachable and
 // NO DSP call is made (FR-022, FR-030): the re-push and the latch release are
 // requested by release stores and done by the next process().
+StatePacks Processor::statePacks() noexcept {
+    return {.global = &globalParams_, .macro = &macroParams_, .cloud = &cloudParams_,
+            .noise = &noiseParams_, .resonance = &resonanceParams_, .ecology = &ecologyParams_,
+            .sub = &subParams_, .smear = &smearParams_, .events = &eventsParams_,
+            .ecosystem = &ecosystemParams_, .body = &bodyParams_, .space = &spaceParams_,
+            .envelope = &envelopeParams_, .bloom = &bloomParams_, .ghost = &ghostParams_,
+            .life = &lifeParams_};
+}
+
 tresult PLUGIN_API Processor::setState(IBStream* state) {
-    // Each loader is EOF-safe and returns false at the first failed read, so the
-    // short-circuit chain stops there and every later field is left unchanged.
-    // The version migration (C-7 / FR-040, FR-072) is loadStateStream's, shared
-    // with the controller (R-205); a future version loads nothing (FR-046).
-    const tresult loaded = loadStateStream(
-        state,
-        [this](IBStreamer& in) {
-            return loadGlobalParams(globalParams_, in) && loadMacroParams(macroParams_, in);
-        },
-        [this](IBStreamer& in) {
-            return loadGlobalParamsV2Ext(globalParams_, in) && loadCloudParams(cloudParams_, in) &&
-                   loadNoiseParams(noiseParams_, in) && loadResonanceParams(resonanceParams_, in) &&
-                   loadEcologyParams(ecologyParams_, in) && loadSubParams(subParams_, in) &&
-                   loadSmearParams(smearParams_, in) && loadEventsParams(eventsParams_, in) &&
-                   loadEcosystemParams(ecosystemParams_, in) && loadBodyParams(bodyParams_, in) &&
-                   loadSpaceParams(spaceParams_, in) && loadEnvelopeParams(envelopeParams_, in) &&
-                   loadBloomParams(bloomParams_, in) && loadGhostParams(ghostParams_, in) &&
-                   loadLifeParams(lifeParams_, in);
-        },
-        [this](IBStreamer& in) { return loadEcosystemParamsV3Ext(ecosystemParams_, in); });
+    // The one reader (component_state.h), shared with the controller: the version
+    // migration (C-7 / FR-040, FR-072), and a short read leaves every later field
+    // unchanged; a future version loads nothing (FR-046).
+    const tresult loaded = readComponentState(state, statePacks());
     if (loaded != kResultOk) {
         return loaded;
     }
@@ -633,30 +626,7 @@ tresult PLUGIN_API Processor::setState(IBStream* state) {
 // Plan 4.9 write order: version, v1 block, v2 global extension, 14 packs in band order,
 // then the Phase 14 FR-072 v3 ecosystem extension.
 tresult PLUGIN_API Processor::getState(IBStream* state) {
-    if (state == nullptr) {
-        return kResultFalse;
-    }
-    IBStreamer s(state, kLittleEndian);
-    s.writeInt32(kCurrentStateVersion);
-    saveGlobalParams(globalParams_, s);
-    saveMacroParams(macroParams_, s);
-    saveGlobalParamsV2Ext(globalParams_, s);
-    saveCloudParams(cloudParams_, s);
-    saveNoiseParams(noiseParams_, s);
-    saveResonanceParams(resonanceParams_, s);
-    saveEcologyParams(ecologyParams_, s);
-    saveSubParams(subParams_, s);
-    saveSmearParams(smearParams_, s);
-    saveEventsParams(eventsParams_, s);
-    saveEcosystemParams(ecosystemParams_, s);
-    saveBodyParams(bodyParams_, s);
-    saveSpaceParams(spaceParams_, s);
-    saveEnvelopeParams(envelopeParams_, s);
-    saveBloomParams(bloomParams_, s);
-    saveGhostParams(ghostParams_, s);
-    saveLifeParams(lifeParams_, s);
-    saveEcosystemParamsV3Ext(ecosystemParams_, s);
-    return kResultOk;
+    return writeComponentState(statePacks(), state);
 }
 
 // Phase 14 FR-060 (plan 5.3): Freeze On -> infinite; else Rel + RT60_eff + G at the
@@ -723,40 +693,7 @@ void Processor::processParameterChanges(IParameterChanges* changes) noexcept {
         }
         value = std::clamp(value, 0.0, 1.0);
         const ParamID id = queue->getParameterId();
-        if (id < kGlobalParamRangeEnd) {
-            handleGlobalParamChange(globalParams_, id, value);
-        } else if (id < kMacroParamRangeEnd) {
-            handleMacroParamChange(macroParams_, id, value);
-        } else if (id < kCloudParamRangeEnd) {
-            handleCloudParamChange(cloudParams_, id, value);
-        } else if (id < kNoiseParamRangeEnd) {
-            handleNoiseParamChange(noiseParams_, id, value);
-        } else if (id < kResonanceParamRangeEnd) {
-            handleResonanceParamChange(resonanceParams_, id, value);
-        } else if (id < kEcologyParamRangeEnd) {
-            handleEcologyParamChange(ecologyParams_, id, value);
-        } else if (id < kSubParamRangeEnd) {
-            handleSubParamChange(subParams_, id, value);
-        } else if (id < kSmearParamRangeEnd) {
-            handleSmearParamChange(smearParams_, id, value);
-        } else if (id < kEventsParamRangeEnd) {
-            handleEventsParamChange(eventsParams_, id, value);
-        } else if (id < kEcosystemParamRangeEnd) {
-            handleEcosystemParamChange(ecosystemParams_, id, value);
-        } else if (id < kBodyParamRangeEnd) {
-            handleBodyParamChange(bodyParams_, id, value);
-        } else if (id < kSpaceParamRangeEnd) {
-            handleSpaceParamChange(spaceParams_, id, value);
-        } else if (id < kEnvelopeParamRangeEnd) {
-            handleEnvelopeParamChange(envelopeParams_, id, value);
-        } else if (id < kBloomParamRangeEnd) {
-            handleBloomParamChange(bloomParams_, id, value);
-        } else if (id < kGhostParamRangeEnd) {
-            handleGhostParamChange(ghostParams_, id, value);
-        } else if (id < kLifeParamRangeEnd) {
-            handleLifeParamChange(lifeParams_, id, value);
-        }
-        // id >= kLifeParamRangeEnd: no pack owns it, ignored.
+        handleParamChange(statePacks(), id, value);  // routed by ID band; an unowned id is ignored
         markDirty(id);
     }
 }

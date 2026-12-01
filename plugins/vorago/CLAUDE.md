@@ -12,8 +12,11 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
   — `engine/` = `vorago_engine_config.h` (thin prepare-time config factories, no DSP);
   `parameters/` = one pack header per band (`global_params.h`, `macro_params.h`, `cloud_params.h` …
   `life_params.h`) plus `param_mapping.h` (tapers), `param_routes.h` (the route table) and
-  `state_migration.h` (`loadStateStream`: the one version check and migration, used by both
-  `Processor::setState` and `Controller::setComponentState`; a preset-browser load sends the
+  `component_state.h` (the state is the pack set, `StatePacks`; `writeComponentState` is the one writer,
+  `readComponentState` the one reader with the version check and migration, `componentStateToController` the
+  one mapping to normalized values, `handleParamChange` the processor's ID-band dispatch.
+  `Processor::setState` reads into its packs; `Controller::setComponentState` reads into scratch packs
+  seeded from its current values and sets only the parameters the load changed; a preset-browser load sends the
   shared preset load message so the processor's `setState` runs on it too);
   `processor/sustain_latch.h` is the wrapper-side CC64 latch; `processor/ecosystem_frame.h` is the POD
   `EcosystemFrame` payload (shared by processor and controller) and `processor/ecosystem_frame_builder.h` its

@@ -227,15 +227,11 @@ inline bool loadCloudParams(CloudParams& params, Steinberg::IBStreamer& streamer
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadCloudParamsToController(Steinberg::IBStreamer& streamer,
-                                        SetParamFunc setParam) {
+inline void cloudPackToController(const CloudParams& params, SetParamFunc setParam) {
     for (int i = 0; i < kNumCloudParams; ++i) {
         const auto& s = kCloudParamSpecs[static_cast<std::size_t>(i)];
-        float fv = 0.0f;
-        if (!streamer.readFloat(fv)) { return; }
-        if (Krate::DSP::detail::isFinite(fv)) {
-            setParam(s.id, linearToNormalized(static_cast<double>(fv), s.minPlain, s.maxPlain));
-        }
+        setParam(s.id, linearToNormalized(static_cast<double>(cloudField(params, i).load(std::memory_order_relaxed)), s.minPlain,
+                                          s.maxPlain));
     }
 }
 

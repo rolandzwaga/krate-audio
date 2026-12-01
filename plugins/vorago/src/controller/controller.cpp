@@ -29,7 +29,7 @@
 #include "parameters/resonance_params.h"
 #include "parameters/smear_params.h"
 #include "parameters/space_params.h"
-#include "parameters/state_migration.h"
+#include "parameters/component_state.h"
 #include "parameters/sub_params.h"
 #include "plugin_ids.h"
 #include "preset/vorago_preset_config.h"
@@ -43,6 +43,7 @@
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "preset/preset_state_transport.h"
+#include "public.sdk/source/common/memorystream.h"
 
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/ctextlabel.h"
@@ -147,59 +148,65 @@ tresult PLUGIN_API Controller::terminate() {
 }
 
 tresult PLUGIN_API Controller::setComponentState(IBStream* state) {
-    // FR-073: the body lives in applyStateStream; this path talks to no host.
-    return applyStateStream(state, [this](ParamID id, double v) { setParamNormalized(id, v); });
+    // FR-073: this path talks to no host. FR-047 / FR-040, state-path Phase 5: the
+    // stream is read by readComponentState, the one reader Processor::setState uses
+    // (component_state.h), twice: into scratch packs seeded from this controller's
+    // current values through the processor's own maps, and into packs seeded at the
+    // other end of every range. A field the stream carries lands the same in both
+    // and is set; a field it does not carry (a short read, a non-finite float) keeps
+    // each seed, so the two differ and this controller's value stays exactly as it
+    // was, as the processor's field does.
+    if (state == nullptr) {
+        return kResultFalse;
+    }
+    std::vector<char> bytes;
+    std::array<char, 512> chunk{};
+    int32 got = 0;
+    while (state->read(chunk.data(), static_cast<int32>(chunk.size()), &got) == kResultOk && got > 0) {
+        bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + got);
+    }
+    const auto readInto = [&bytes](const StatePacks& packs) {
+        Steinberg::MemoryStream stream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
+        return readComponentState(&stream, packs);
+    };
+
+    auto current = std::make_unique<OwnedStatePacks>();
+    auto flipped = std::make_unique<OwnedStatePacks>();
+    const StatePacks seededCurrent = current->refs();
+    const StatePacks seededFlipped = flipped->refs();
+    std::vector<ParamID> ids;
+    componentStateToController(seededCurrent, [&ids](ParamID id, double) { ids.push_back(id); });
+    for (const ParamID id : ids) {
+        const double v = getParamNormalized(id);
+        handleParamChange(seededCurrent, id, v);
+        handleParamChange(seededFlipped, id, v < 0.5 ? 1.0 : 0.0);
+    }
+    const tresult loaded = readInto(seededCurrent);
+    if (loaded != kResultOk) {
+        return loaded;  // a refused stream (FR-046) changes nothing
+    }
+    (void)readInto(seededFlipped);
+    std::vector<double> other;
+    other.reserve(ids.size());
+    componentStateToController(seededFlipped, [&other](ParamID, double v) { other.push_back(v); });
+    std::size_t i = 0;
+    componentStateToController(seededCurrent, [this, &other, &i](ParamID id, double v) {
+        if (other[i++] == v) {
+            setParamNormalized(id, v);
+        }
+    });
+    return kResultOk;
 }
 
 bool Controller::loadPresetState(IBStream* state) {
     // R-205, state-path-audit T5: one load path. The bytes go to the processor,
     // whose setState is the host-load path (latch release, sustain / pressure
     // reset, re-push); this controller mirrors them through setComponentState (the
-    // same loadStateStream version check and migration). A stream the processor
+    // same readComponentState version check and migration). A stream the processor
     // refuses (a future version) reaches neither side. The host hears one
     // restartComponent + setDirty, never a performEdit replay.
     return Krate::Plugins::loadPresetStateSinglePath(
         *this, state, [this](IBStream* mirror) { return setComponentState(mirror); });
-}
-
-template <typename SetParam>
-tresult Controller::applyStateStream(IBStream* state, const SetParam& setParam) {
-    // FR-047 / FR-040: the ...ToController helpers invert every processor mapping
-    // and are EOF-safe, in getState's write order (plan 4.9). The version handling
-    // and migration are loadStateStream's, the same function Processor::setState
-    // reads with (R-205). These loaders set each field as they read it and report
-    // true: after a failed read every later read fails too (the stream is at its
-    // end), matching the processor's short-circuit chain. `setParam` is the
-    // caller's setter (setComponentState: setParamNormalized).
-    return loadStateStream(
-        state,
-        [&setParam](IBStreamer& in) {
-            loadGlobalParamsToController(in, setParam);
-            loadMacroParamsToController(in, setParam);
-            return true;
-        },
-        [&setParam](IBStreamer& in) {
-            loadGlobalParamsV2ExtToController(in, setParam);
-            loadCloudParamsToController(in, setParam);
-            loadNoiseParamsToController(in, setParam);
-            loadResonanceParamsToController(in, setParam);
-            loadEcologyParamsToController(in, setParam);
-            loadSubParamsToController(in, setParam);
-            loadSmearParamsToController(in, setParam);
-            loadEventsParamsToController(in, setParam);
-            loadEcosystemParamsToController(in, setParam);
-            loadBodyParamsToController(in, setParam);
-            loadSpaceParamsToController(in, setParam);
-            loadEnvelopeParamsToController(in, setParam);
-            loadBloomParamsToController(in, setParam);
-            loadGhostParamsToController(in, setParam);
-            loadLifeParamsToController(in, setParam);
-            return true;
-        },
-        [&setParam](IBStreamer& in) {
-            loadEcosystemParamsV3ExtToController(in, setParam);
-            return true;
-        });
 }
 
 tresult PLUGIN_API Controller::getParamStringByValue(ParamID tag, ParamValue valueNormalized,

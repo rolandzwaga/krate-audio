@@ -14,10 +14,7 @@
   "one-reader": [
     "plugins/profundum",
     "plugins/profundum/src/controller/controller.cpp",
-    "plugins/profundum/src/processor/processor.cpp",
-    "plugins/vorago",
-    "plugins/vorago/src/controller/controller.cpp",
-    "plugins/vorago/src/processor/processor.cpp"
+    "plugins/profundum/src/processor/processor.cpp"
   ],
   "generator": [
   ]

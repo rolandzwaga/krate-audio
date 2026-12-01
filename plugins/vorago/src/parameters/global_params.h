@@ -233,38 +233,17 @@ inline bool loadGlobalParamsV2Ext(GlobalParams& params, Steinberg::IBStreamer& s
 // ==============================================================================
 
 template <typename SetParamFunc>
-inline void loadGlobalParamsToController(Steinberg::IBStreamer& streamer,
-                                         SetParamFunc setParam) {
-    float g = 0.0f;
-    Steinberg::int32 n = 0;
-
-    if (streamer.readFloat(g)) {
-        // Same finite/clamp rule as loadGlobalParams, so controller and processor agree.
-        if (Krate::DSP::detail::isFinite(g)) {
-            setParam(kMasterGainId, static_cast<double>(std::clamp(g, 0.0f, 2.0f)) / 2.0);
-        }
-    } else {
-        return;
-    }
-    if (streamer.readInt32(n)) {
-        setParam(kPolyphonyId, (static_cast<double>(clampPolyphony(n)) - 1.0) / 5.0);
-    }
+inline void globalPackToController(const GlobalParams& params, SetParamFunc setParam) {
+    setParam(kMasterGainId, static_cast<double>(params.masterGain.load(std::memory_order_relaxed)) / 2.0);
+    setParam(kPolyphonyId, (static_cast<double>(params.polyphony.load(std::memory_order_relaxed)) - 1.0) / 5.0);
 }
 
 /// Mirrors loadGlobalParamsV2Ext (same read order and rules).
 template <typename SetParamFunc>
-inline void loadGlobalParamsV2ExtToController(Steinberg::IBStreamer& streamer,
-                                              SetParamFunc setParam) {
-    Steinberg::int32 i = 0;
-    float f = 0.0f;
-
-    if (!streamer.readInt32(i)) { return; }
-    setParam(kSeedId, indexToNormalized(static_cast<int>(i), kNumSeeds));
-
-    if (!streamer.readFloat(f)) { return; }
-    if (Krate::DSP::detail::isFinite(f)) {
-        setParam(kOutputSaturationId, linearToNormalized(static_cast<double>(f), 0.0, 1.0));
-    }
+inline void globalV2ExtPackToController(const GlobalParams& params, SetParamFunc setParam) {
+    setParam(kSeedId, indexToNormalized(params.seedIndex.load(std::memory_order_relaxed), kNumSeeds));
+    setParam(kOutputSaturationId,
+             linearToNormalized(static_cast<double>(params.outputSaturation.load(std::memory_order_relaxed)), 0.0, 1.0));
 }
 
 }  // namespace Vorago
