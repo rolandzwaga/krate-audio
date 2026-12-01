@@ -180,7 +180,7 @@ with no reversal.
   longer build-wide (b3ca8db7).
 - `tools/run-cpu-tests.js --no-long` leaves out the `[long]` renders (b3ca8db7). It now uses a timing reach: state,
   preset, controller and editor work never triggers a timing run, and each changed file is printed with
-  `timing: yes/no (reason)` (c61c787a).
+  `timing: yes/no (reason)` (c61c787a; two false positives lane B found fixed in dde0d1e7).
 - `tools/hooks/guard-test-scope.js` no longer reads a CMake source-list edit as "nothing a compiler sees"
   (445d20d8).
 - The preset generators have a clang-tidy target, `generators` (part of `all`); its 358 warnings are fixed and the
