@@ -211,8 +211,27 @@ with no reversal.
 - The slowest Membrum and Vorago gate shards are split into smaller cases (894309c2).
 - CLAUDE.md describes the timing reach, `--no-long` and the generators target (6bfcd69f).
 
-The timing follow-ups (the Seraphis Edit gesture measurement, the Seraphis cases red on main, the 41-minute Vorago
-CPU suite) are dropped: you called them flaky machine results that passed before.
+The 41-minute Vorago CPU suite follow-up is dropped. The Seraphis timing follow-ups became the redesign below.
+
+## Seraphis timing tests (developer-facing)
+
+The noisy Seraphis timing cases now measure paired, interleaved medians instead of differences of best-of minima;
+no bound, ceiling, baseline or workload changed (2a93ffdd). Five runs each, old vs new, on one quiet machine:
+
+- Edit gesture in flight: spread 686 µs (1 false red) -> 52 µs, against a 107 µs bound.
+- Cloud frame producer: spread 410 µs (3 false reds) -> 13 µs, against a 10.7 µs bound.
+- Partial re-push: spread 268 µs -> 15 µs, resolving a real ~94 µs cost against a 286 µs bound.
+- Effects table ranking: one false red on a row whose candidates do identical work -> none.
+- An injected slowdown just above each bound goes red in each of these four.
+
+Open findings:
+
+- Parameter push, arm 1 (~100 ns, gate 111.55 ns) cannot resolve a ~15 ns regression run to run on this machine:
+  the CPU clock moves it about 20 ns between processes, whatever the estimator.
+- The cloud-frame bound (10.7 µs, 0.2 % of a block) is about the floor whole-process timing resolves here.
+- Parameter push, arm 2, fails its absolute ceiling (about 58 µs against 53.3 µs) in every run.
+- Full polyphony reads 2.81-3.42 ms against its 2.667 ms ceiling, and the calibrator reads about 1.3x its pin-time
+  level too. You ruled a pin-era A/B (arm 2 included), which lane B runs.
 
 ## Waiting for you
 
