@@ -1146,11 +1146,16 @@ inline void registerArpParams(
 
     // --- Markov Chain Mode ---
 
-    // Markov Preset: StringListParameter (6 entries), default 0 (Uniform)
-    parameters.addParameter(createDropdownParameter(
+    // Markov Preset: StringListParameter (6 entries), default 0 (Uniform).
+    // Not automatable (user ruling 2026-11-30): a pick is the editor's action
+    // that writes the 49 cells, and automation never fans out. Same ID, type
+    // and range as before; only kCanAutomate is cleared.
+    auto* markovPreset = createDropdownParameter(
         STR16("Arp Markov Preset"), kArpMarkovPresetId,
         {STR16("Uniform"), STR16("Jazz"), STR16("Minimal"),
-         STR16("Ambient"), STR16("Classical"), STR16("Custom")}));
+         STR16("Ambient"), STR16("Classical"), STR16("Custom")});
+    markovPreset->getInfo().flags &= ~ParameterInfo::kCanAutomate;
+    parameters.addParameter(markovPreset);
 
     // Markov Cells: 49 RangeParams (0.0-1.0). Default to Uniform (1/7) so that
     // the matrix is usable out-of-the-box before any preset is loaded.
@@ -2421,9 +2426,9 @@ inline void loadArpParamsToController(
 
     // --- Markov Chain Mode ---
     // Preset selector normalized over 5 steps (6 entries); 49 cell floats.
-    // Note: the Controller's setParamNormalized override has
-    // suppressMarkovPresetLoad_ set during state recall, so writing the
-    // preset value here will NOT clobber the cell values we load after it.
+    // The Controller's setParamNormalized never writes cells from the preset
+    // (only the editor's pick does), so the preset value written here does not
+    // clobber the cell values loaded after it.
     if (!streamer.readInt32(iv)) return;
     setParam(kArpMarkovPresetId,
         static_cast<double>(std::clamp(static_cast<int>(iv), 0, 5)) / 5.0);

@@ -24,7 +24,7 @@
 #include "dsp/custom_curve.h"
 #include "dsp/sweep_lfo.h"
 #include "dsp/sweep_envelope.h"
-#include "processor/component_state.h"
+#include "state/component_state.h"
 #include "controller/spectrum_block.h"
 #include "shared_display.h"
 
@@ -134,8 +134,9 @@ public:
     }
 
     /// Maps a node's normalized shape slots onto the type-specific DistortionParams
-    /// fields of `type` (processor_params.cpp). Used by processParameterChanges and,
-    /// so a host restore yields the same params as replaying the parameters, by setState.
+    /// fields of `type` (processor_params.cpp). Used by processParameterChanges; the
+    /// state reader applies the same applyShapeSlots, so a host restore yields the same
+    /// params as replaying the parameters.
     static void mapShapeSlotsToParams(DistortionType type, const float* slots,
                                       DistortionParams& p) noexcept;
 
@@ -378,7 +379,7 @@ private:
     std::atomic<float> baseSweepFrequency_{1000.0f};
 
     /// @brief Base sweep width before modulation (normalized [0, 1])
-    std::atomic<float> baseSweepWidthNorm_{0.286f};
+    std::atomic<float> baseSweepWidthNorm_{kSweepWidthDefaultNorm};
 
     /// @brief Base sweep intensity before modulation (normalized [0, 1])
     std::atomic<float> baseSweepIntensityNorm_{0.25f};
@@ -474,15 +475,11 @@ private:
     /// @brief Live state -> snapshot (host thread; the reads getState always made)
     void captureState(ComponentState& s) const noexcept;
 
-    /// @brief setState's whole load: parse, hand-off, apply. A host load adopts the
-    /// state's instance ID (@p adoptInstanceId); a preset-browser load keeps this
-    /// processor's own, since a preset names no instance and the controller stays
-    /// linked to this processor's display by it.
+    /// @brief setState's whole load: readComponentState (the one reader), hand-off,
+    /// apply. A host load adopts the state's instance ID (@p adoptInstanceId); a
+    /// preset-browser load keeps this processor's own, since a preset names no
+    /// instance and the controller stays linked to this processor's display by it.
     Steinberg::tresult loadState(Steinberg::IBStream* state, bool adoptInstanceId);
-
-    /// @brief Stream sections after the globals -> snapshot. False when the stream
-    /// ended before the band count (setState then stops, as it always did).
-    static bool parseStateSections(Steinberg::IBStreamer& streamer, int32_t version, ComponentState& s) noexcept;
 
     /// @brief Take pendingSlot_ for a host-thread call (yields while it is being
     /// applied). @return the state it held: kSlotIdle or kSlotReady.

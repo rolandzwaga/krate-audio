@@ -112,14 +112,6 @@ const READER_FOLLOW_DEPTH = 6;
 
 const EXEMPTIONS = [
   {
-    plugin: 'gradus',
-    check: 'load-single-path',
-    file: 'plugins/gradus/src/controller/controller.cpp',
-    function: 'setParamNormalized',
-    reason: 'Markov preset fan-out in setParamNormalized is suppressed during loads by suppressMarkovPresetLoad_ ' +
-      '(loadFullState); Gradus_PresetStatePaths proves 0 edits per browser load.',
-  },
-  {
     plugin: 'membrum',
     check: 'one-reader',
     function: 'readPadPresetBlob',

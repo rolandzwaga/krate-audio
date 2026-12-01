@@ -30,8 +30,10 @@
 #include "../ui/midi_delay_lane_editor.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <random>
 
@@ -695,8 +697,7 @@ void Controller::constructArpLanes()
 
             editor->setParameterCallback(
                 [this](Steinberg::Vst::ParamID paramId, float normalizedValue) {
-                    setParamNormalized(paramId, static_cast<double>(normalizedValue));
-                    performEdit(paramId, static_cast<double>(normalizedValue));
+                    onMarkovEditorEdit(paramId, static_cast<double>(normalizedValue));
                 });
             editor->setBeginEditCallback(
                 [this](Steinberg::Vst::ParamID paramId) { beginEdit(paramId); });
@@ -704,22 +705,23 @@ void Controller::constructArpLanes()
                 [this](Steinberg::Vst::ParamID paramId) { endEdit(paramId); });
 
             // Initialize cells from current parameter state
+            std::array<float, Krate::DSP::kMarkovMatrixSize> cells{};
             for (int i = 0; i < 49; ++i) {
                 const auto paramId = static_cast<Steinberg::Vst::ParamID>(
                     kArpMarkovCell00Id + i);
                 auto* paramObj = getParameterObject(paramId);
                 if (paramObj) {
-                    editor->setCellValueFlat(i,
-                        static_cast<float>(paramObj->getNormalized()));
+                    cells[static_cast<std::size_t>(i)] = static_cast<float>(paramObj->getNormalized());
+                    editor->setCellValueFlat(i, cells[static_cast<std::size_t>(i)]);
                 }
             }
 
-            // Initialize preset dropdown from current parameter state
+            // Initialize preset dropdown from current parameter state (Custom when the cells no longer match it)
             if (auto* presetParam = getParameterObject(kArpMarkovPresetId)) {
                 const int idx = std::clamp(
                     static_cast<int>(presetParam->getNormalized() * 5.0 + 0.5),
                     0, 5);
-                editor->setPresetValue(idx);
+                editor->setPresetValue(MarkovMatrixEditorLogic::shownPresetIndex(idx, cells));
             }
 
             // Reflect current arp mode: visible only when mode == Markov

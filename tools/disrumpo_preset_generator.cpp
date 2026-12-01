@@ -24,7 +24,7 @@
 #include <utility>
 
 #include "plugin_ids.h"                    // ${CMAKE_SOURCE_DIR}/plugins/disrumpo/src
-#include "processor/component_state.h"
+#include "state/component_state.h"
 #include "processor/processor.h"
 #include "state_codec.h"
 #include "dsp/sweep_morph_link.h"

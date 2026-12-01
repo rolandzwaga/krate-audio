@@ -507,7 +507,7 @@ TEST_CASE("setState holds loaded crossovers half an octave apart", "[disrumpo][l
 
 TEST_CASE("Sweep width/intensity/frequency survive setState + one block and are saved unmodulated",
           "[disrumpo][lifecycle][D-049][D-042]") {
-    // Sweep core: enable (int8), frequency, width, intensity (normalized floats).
+    // Sweep core: enable (int8), frequency (Hz from v14), width, intensity (normalized floats).
     constexpr size_t kSweepCoreOffset = kCrossoverOffset + (kBands - 1) * 4;
     struct SweepView {
         float freq;
@@ -547,7 +547,7 @@ TEST_CASE("Sweep width/intensity/frequency survive setState + one block and are 
     const SweepView sa = decodeSweep(a);
     std::printf("D-042 saved after 0.2 s with LFO: freq=%.6f width=%.6f intensity=%.6f\n",
                 static_cast<double>(sa.freq), static_cast<double>(sa.width), static_cast<double>(sa.intensity));
-    CHECK(std::fabs(sa.freq - 0.5f) < 1e-5f);
+    CHECK(std::fabs(sa.freq - sweepFreqNormToHz(0.5f)) < 1e-2f);  // the frequency parameter at 0.5, in Hz
     CHECK(std::fabs(sa.width - 0.9f) < 1e-5f);
     CHECK(std::fabs(sa.intensity - 0.8f) < 1e-5f);
 
@@ -620,7 +620,7 @@ TEST_CASE("Morph link modes round-trip through processor state",
         const PatchView pa = decodePatch(a);
         std::printf("D-137 saved: version=%d band1 xLink=%d yLink=%d band0 xLink=%d band3 yLink=%d\n",
                     pa.version, pa.bands[1].xLink, pa.bands[1].yLink, pa.bands[0].xLink, pa.bands[3].yLink);
-        REQUIRE(pa.version == 13);
+        REQUIRE(pa.version == kPresetVersion);
         for (size_t band = 0; band < kBands; ++band) {
             INFO("band " << band);
             CHECK(pa.bands[band].xLink == kWantXLink[band]);
@@ -674,7 +674,7 @@ TEST_CASE("Morph link modes round-trip through processor state",
                     fixture.size(), got.version, s13.size(), got.bands[0].xLink, got.bands[1].xLink,
                     got.bands[2].xLink, got.bands[3].xLink, got.bands[0].yLink, got.bands[1].yLink,
                     got.bands[2].yLink, got.bands[3].yLink, firstDifference(s13, t13), s13.size());
-        REQUIRE(got.version == 13);
+        REQUIRE(got.version == kPresetVersion);
         // Re-saving also adds the MorphPad node-position block (marker + 4 bands x 4 nodes x (x, y, line) floats)
         CHECK(s13.size() == fixture.size() + kBands * kLinkBytes + 4 + kBands * 4 * 3 * 4);
         CHECK(got.bandCount == want.bandCount);
@@ -1183,21 +1183,11 @@ StateRead f32At(size_t off, double scale = 1.0) {
     return [off, scale](const Rig&, const std::vector<uint8_t>& b) { return scale * readAt<float>(b, off); };
 }
 
+/// A mod-source field as the state stores it: in the state's own units from v14 (rates in Hz, times in ms, phases in
+/// degrees), so no conversion.
 StateRead modF32(size_t rel, double scale = 1.0) {
     return [rel, scale](const Rig&, const std::vector<uint8_t>& b) {
         return scale * readAt<float>(b, modSourcesOffset(b) + rel);
-    };
-}
-
-StateRead modRange(size_t rel, LinearRange r) {
-    return [rel, r](const Rig&, const std::vector<uint8_t>& b) {
-        return static_cast<double>(r.toPlain(readAt<float>(b, modSourcesOffset(b) + rel)));
-    };
-}
-
-StateRead modLfoRate(size_t rel) {
-    return [rel](const Rig&, const std::vector<uint8_t>& b) {
-        return static_cast<double>(lfoRateNormToHz(readAt<float>(b, modSourcesOffset(b) + rel)));
     };
 }
 
@@ -1270,50 +1260,38 @@ TEST_CASE("Registered plain value matches the processor's applied value", "[disr
             return 100.0 * static_cast<double>(r.p->getSweepProcessor().getIntensity());
         });
     // Sweep LFO and envelope (state: core 15 bytes from 76, LFO 12, envelope 13)
-    add(makeSweepParamId(SP::kSweepLFORate), "state sweep LFO rate",
-        [](const Rig&, const std::vector<uint8_t>& b) {
-            return static_cast<double>(lfoRateNormToHz(readAt<float>(b, kCrossoverOffset + 12 + 15 + 1)));
-        });
+    // (v14: the rate in Hz and the times in ms, as the state stores them)
+    add(makeSweepParamId(SP::kSweepLFORate), "state sweep LFO rate", f32At(kCrossoverOffset + 12 + 15 + 1));
     add(makeSweepParamId(SP::kSweepLFODepth), "state sweep LFO depth x 100", f32At(kCrossoverOffset + 12 + 15 + 6, 100.0));
-    add(makeSweepParamId(SP::kSweepEnvAttack), "state sweep env attack ms",
-        [](const Rig&, const std::vector<uint8_t>& b) {
-            return static_cast<double>(kMinSweepEnvAttackMs +
-                                       readAt<float>(b, kCrossoverOffset + 12 + 27 + 1) *
-                                           (kMaxSweepEnvAttackMs - kMinSweepEnvAttackMs));
-        });
-    add(makeSweepParamId(SP::kSweepEnvRelease), "state sweep env release ms",
-        [](const Rig&, const std::vector<uint8_t>& b) {
-            return static_cast<double>(kMinSweepEnvReleaseMs +
-                                       readAt<float>(b, kCrossoverOffset + 12 + 27 + 5) *
-                                           (kMaxSweepEnvReleaseMs - kMinSweepEnvReleaseMs));
-        });
+    add(makeSweepParamId(SP::kSweepEnvAttack), "state sweep env attack ms", f32At(kCrossoverOffset + 12 + 27 + 1));
+    add(makeSweepParamId(SP::kSweepEnvRelease), "state sweep env release ms", f32At(kCrossoverOffset + 12 + 27 + 5));
     add(makeSweepParamId(SP::kSweepEnvSensitivity), "state sweep env sensitivity x 100",
         f32At(kCrossoverOffset + 12 + 27 + 9, 100.0));
 
     // Mod sources (13 + 13 LFOs, 13 envelope, 9 random, 9 chaos, 9 S&H, 16 pitch,
     // 12 transient, 10 Rungler), then 4 x 13 macros and 32 x 10 routings.
-    add(makeModParamId(MP::kLFO1Rate), "state LFO 1 rate", modLfoRate(0));
-    add(makeModParamId(MP::kLFO1Phase), "state LFO 1 phase", modRange(5, kLfoPhaseDegRange));
-    add(makeModParamId(MP::kLFO2Rate), "state LFO 2 rate", modLfoRate(13));
-    add(makeModParamId(MP::kLFO2Phase), "state LFO 2 phase", modRange(18, kLfoPhaseDegRange));
-    add(makeModParamId(MP::kEnvFollowerAttack), "state env attack", modRange(26, kEnvFollowerAttackMsRange));
-    add(makeModParamId(MP::kEnvFollowerRelease), "state env release", modRange(30, kEnvFollowerReleaseMsRange));
+    add(makeModParamId(MP::kLFO1Rate), "state LFO 1 rate", modF32(0));
+    add(makeModParamId(MP::kLFO1Phase), "state LFO 1 phase", modF32(5));
+    add(makeModParamId(MP::kLFO2Rate), "state LFO 2 rate", modF32(13));
+    add(makeModParamId(MP::kLFO2Phase), "state LFO 2 phase", modF32(18));
+    add(makeModParamId(MP::kEnvFollowerAttack), "state env attack", modF32(26));
+    add(makeModParamId(MP::kEnvFollowerRelease), "state env release", modF32(30));
     add(makeModParamId(MP::kEnvFollowerSensitivity), "state env sensitivity x 100", modF32(34, 100.0));
-    add(makeModParamId(MP::kRandomRate), "state random rate", modRange(39, kRandomRateHzRange));
+    add(makeModParamId(MP::kRandomRate), "state random rate", modF32(39));
     add(makeModParamId(MP::kRandomSmoothness), "state random smoothness x 100", modF32(43, 100.0));
-    add(makeModParamId(MP::kChaosSpeed), "state chaos speed", modRange(49, kChaosSpeedRange));
+    add(makeModParamId(MP::kChaosSpeed), "state chaos speed", modF32(49));
     add(makeModParamId(MP::kChaosCoupling), "state chaos coupling", modF32(53));
-    add(makeModParamId(MP::kSampleHoldRate), "state S&H rate", modRange(58, kSampleHoldRateHzRange));
-    add(makeModParamId(MP::kSampleHoldSlew), "state S&H slew", modRange(62, kSampleHoldSlewMsRange));
-    add(makeModParamId(MP::kPitchFollowerMinHz), "state pitch min", modRange(66, kPitchFollowerMinHzRange));
-    add(makeModParamId(MP::kPitchFollowerMaxHz), "state pitch max", modRange(70, kPitchFollowerMaxHzRange));
+    add(makeModParamId(MP::kSampleHoldRate), "state S&H rate", modF32(58));
+    add(makeModParamId(MP::kSampleHoldSlew), "state S&H slew", modF32(62));
+    add(makeModParamId(MP::kPitchFollowerMinHz), "state pitch min", modF32(66));
+    add(makeModParamId(MP::kPitchFollowerMaxHz), "state pitch max", modF32(70));
     add(makeModParamId(MP::kPitchFollowerConfidence), "state pitch confidence", modF32(74));
     add(makeModParamId(MP::kPitchFollowerTrackingSpeed), "state pitch tracking",
-        modRange(78, kPitchFollowerTrackingMsRange));
+        modF32(78));
     add(makeModParamId(MP::kTransientSensitivity), "state transient sensitivity", modF32(82));
-    add(makeModParamId(MP::kTransientAttack), "state transient attack", modRange(86, kTransientAttackMsRange));
-    add(makeModParamId(MP::kTransientDecay), "state transient decay", modRange(90, kTransientDecayMsRange));
-    add(makeModParamId(MP::kRunglerRate), "state Rungler rate", modRange(94, kRunglerRateHzRange));
+    add(makeModParamId(MP::kTransientAttack), "state transient attack", modF32(86));
+    add(makeModParamId(MP::kTransientDecay), "state transient decay", modF32(90));
+    add(makeModParamId(MP::kRunglerRate), "state Rungler rate", modF32(94));
     add(makeModParamId(MP::kRunglerDepth), "state Rungler depth", modF32(98));
     const std::array<std::array<MP, 3>, 4> macroIds{{{MP::kMacro1Value, MP::kMacro1Min, MP::kMacro1Max},
                                                      {MP::kMacro2Value, MP::kMacro2Min, MP::kMacro2Max},
@@ -1485,7 +1463,7 @@ TEST_CASE("Chaos Speed's registered default is what a fresh processor runs", "[d
     const double registered = param->toPlain(param->getInfo().defaultNormalizedValue);
 
     Rig rig(48000.0);
-    const double fresh = modRange(49, kChaosSpeedRange)(rig, getStateBytes(*rig.p));
+    const double fresh = modF32(49)(rig, getStateBytes(*rig.p));
     std::printf("Chaos Speed default: registered plain %.5g, fresh processor %.5g\n", registered, fresh);
     CHECK(std::fabs(registered - fresh) <= 1e-4);
     c.terminate();

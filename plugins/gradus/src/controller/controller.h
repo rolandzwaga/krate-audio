@@ -59,6 +59,11 @@ public:
     Steinberg::tresult PLUGIN_API setParamNormalized(
         Steinberg::Vst::ParamID tag,
         Steinberg::Vst::ParamValue value) override;
+    /// The Markov matrix editor's parameter callback, between the editor's own beginEdit / endEdit: the user's edit
+    /// in the editor (user ruling 2026-11-30). A preset pick also writes the 49 matrix cells; a cell edit also flips
+    /// the preset to Custom. setParamNormalized never fans out, so host automation, setComponentState and preset loads
+    /// edit nothing. Public for the tests.
+    void onMarkovEditorEdit(Steinberg::Vst::ParamID paramId, double normalized);
     Steinberg::tresult PLUGIN_API getParamStringByValue(
         Steinberg::Vst::ParamID id,
         Steinberg::Vst::ParamValue valueNormalized,
@@ -253,12 +258,6 @@ private:
 
     // Markov Chain mode editor (visible only when Markov arp mode active)
     MarkovMatrixEditor* markovEditor_ = nullptr;
-    // Guard against recursive loads when state recall fires setParamNormalized
-    // for kArpMarkovPresetId (otherwise it would overwrite cell values loaded
-    // from the same state blob).
-    bool suppressMarkovPresetLoad_ = false;
-    // Guard against cell-edit → preset-to-Custom ping-pong.
-    bool suppressMarkovCellEcho_ = false;
 
     // The speed-curve editors and depth knobs sit in ring/UI lane order (Vel,
     // Gate, Pitch, Mod, Cond, Ratchet, Chord, Inv); the engine, the state stream

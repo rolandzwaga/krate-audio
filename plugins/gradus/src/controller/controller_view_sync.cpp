@@ -32,7 +32,9 @@
 #include "vstgui/plugin-bindings/vst3editor.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <utility>
 
@@ -142,47 +144,49 @@ tresult PLUGIN_API Controller::setParamNormalized(
     else if (tag >= 3001 && tag <= 3400)
         viewDirtyFlags_.fetch_or(kDirtyRing, std::memory_order_relaxed);
 
-    // --- Controller logic (host API calls, not VSTGUI) ---
+    // The Markov preset and cells never fan out from here (user ruling 2026-11-30): host automation,
+    // setComponentState and preset loads edit nothing. The editor's own edits do, in onMarkovEditorEdit.
 
-    // Markov preset → batch-load matrix cells
-    if (tag == kArpMarkovPresetId) {
-        const int presetIdx = std::clamp(
-            static_cast<int>(std::round(value * 5.0)), 0, 5);
+    return result;
+}
 
-        if (!suppressMarkovPresetLoad_ && presetIdx >= 0 && presetIdx <= 4) {
+// ==============================================================================
+// onMarkovEditorEdit — the Markov matrix editor's parameter callback
+// ==============================================================================
+void Controller::onMarkovEditorEdit(ParamID paramId, double normalized)
+{
+    setParamNormalized(paramId, normalized);
+    performEdit(paramId, normalized);
+
+    // A preset pick writes the preset's 49 matrix cells.
+    if (paramId == kArpMarkovPresetId) {
+        const int presetIdx = std::clamp(static_cast<int>(std::round(normalized * 5.0)), 0, 5);
+        if (presetIdx <= 4) {
             const auto& matrix = Krate::DSP::getMarkovPresetMatrix(
                 static_cast<Krate::DSP::MarkovPreset>(presetIdx));
-            suppressMarkovCellEcho_ = true;
             for (size_t i = 0; i < Krate::DSP::kMarkovMatrixSize; ++i) {
-                const auto cellId =
-                    static_cast<ParamID>(kArpMarkovCell00Id + static_cast<int>(i));
+                const auto cellId = static_cast<ParamID>(kArpMarkovCell00Id + static_cast<int>(i));
                 beginEdit(cellId);
                 setParamNormalized(cellId, static_cast<double>(matrix[i]));
                 performEdit(cellId, static_cast<double>(matrix[i]));
                 endEdit(cellId);
             }
-            suppressMarkovCellEcho_ = false;
         }
+        return;
     }
 
-    // Cell edit → flip preset to Custom
-    if (tag >= kArpMarkovCell00Id && tag <= kArpMarkovCell66Id &&
-        !suppressMarkovCellEcho_ && !suppressMarkovPresetLoad_) {
-        const double presetNorm = getParamNormalized(kArpMarkovPresetId);
+    // A cell edit flips the preset to Custom.
+    if (paramId >= kArpMarkovCell00Id && paramId <= kArpMarkovCell66Id) {
         const int currentPreset = std::clamp(
-            static_cast<int>(std::round(presetNorm * 5.0)), 0, 5);
+            static_cast<int>(std::round(getParamNormalized(kArpMarkovPresetId) * 5.0)), 0, 5);
         if (currentPreset != 5) {
             constexpr double kCustomNormalized = 1.0;
-            suppressMarkovPresetLoad_ = true;
             beginEdit(kArpMarkovPresetId);
             setParamNormalized(kArpMarkovPresetId, kCustomNormalized);
             performEdit(kArpMarkovPresetId, kCustomNormalized);
             endEdit(kArpMarkovPresetId);
-            suppressMarkovPresetLoad_ = false;
         }
     }
-
-    return result;
 }
 
 // ==============================================================================
@@ -311,15 +315,17 @@ void Controller::syncViewsFromParams()
     if (flags & kDirtyMarkov) {
         if (markovEditor_) {
             // Sync all cell values
+            std::array<float, Krate::DSP::kMarkovMatrixSize> cells{};
             for (int i = 0; std::cmp_less(i, Krate::DSP::kMarkovMatrixSize); ++i) {
                 auto v = static_cast<float>(paramNorm(
                     static_cast<ParamID>(kArpMarkovCell00Id + i)));
                 markovEditor_->setCellValueFlat(i, v);
+                cells[static_cast<std::size_t>(i)] = v;
             }
-            // Sync preset dropdown
+            // Sync preset dropdown: Custom when the cells no longer match the selected preset (display only)
             const int presetIdx = std::clamp(
                 static_cast<int>(std::round(paramNorm(kArpMarkovPresetId) * 5.0)), 0, 5);
-            markovEditor_->setPresetValue(presetIdx);
+            markovEditor_->setPresetValue(MarkovMatrixEditorLogic::shownPresetIndex(presetIdx, cells));
         }
     }
 

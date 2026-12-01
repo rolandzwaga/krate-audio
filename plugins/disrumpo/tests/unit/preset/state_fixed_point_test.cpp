@@ -35,8 +35,9 @@ std::vector<char> reload(Disrumpo::Processor& processor, const std::vector<char>
     return {saved.getData(), saved.getData() + saved.getSize()};
 }
 
-// Offsets of every field the state stores normalized, in a state whose custom curve has 2 points (a fresh
-// processor's): sweep frequency, sweep LFO rate, sweep env attack / release, LFO 1 / LFO 2 rate and phase, env
+// Offsets of every field v13 stored normalized (v14 stores them in their own units; a value outside a field's
+// range is clamped on the first load, and every value must then reload to itself), in a state whose custom curve
+// has 2 points (a fresh processor's): sweep frequency, sweep LFO rate, sweep env attack / release, LFO 1 / LFO 2 rate and phase, env
 // follower attack / release, random rate, chaos speed, S&H rate / slew, pitch follower min / max / tracking,
 // transient attack / decay, Rungler rate.
 constexpr std::size_t kCurvePointCountOffset = 116;

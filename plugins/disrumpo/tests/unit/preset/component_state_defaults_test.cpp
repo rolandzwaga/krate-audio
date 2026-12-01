@@ -6,7 +6,7 @@
 // scratch does: the factory preset generator fills only the fields its definitions name, so every other field must
 // already be the processor's default. Every byte before the 12-byte instance-ID trailer must match.
 
-#include "processor/component_state.h"
+#include "state/component_state.h"
 #include "processor/processor.h"
 
 #include "factory_preset_round_trip.h"

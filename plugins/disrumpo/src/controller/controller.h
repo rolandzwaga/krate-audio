@@ -56,6 +56,8 @@ namespace Disrumpo {
 // Forward declarations
 class SpectrumDisplay;
 class DynamicNodeSelector;
+struct ComponentState;         // state/component_state.h
+struct ComponentStateTrailer;  // state/component_state.h
 class MorphPad;
 class SweepIndicator;
 
@@ -559,18 +561,14 @@ private:
     /// Builds the preset manager and its save / load wiring (empty paths: the platform preset folders)
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
 
-    /// The one controller parser of a component state: setComponentState (a host load, which adopts the stream's
-    /// instance ID) and a preset-browser load (which keeps this controller's) both run it.
+    /// A component state -> the parameters: readComponentState (the one reader, state/component_state.h), then
+    /// applyStateToParams. setComponentState (a host load, which adopts the stream's instance ID) and a
+    /// preset-browser load (which keeps this controller's) both run it.
     Steinberg::tresult applyComponentState(Steinberg::IBStream* state, bool adoptInstanceId);
 
-    template <typename ParamSetter>
-    bool parseComponentState(Steinberg::IBStreamer& streamer, int32_t version, ParamSetter&& setter);
-
-    /// After parseComponentState: the state trailer's tagged blocks in either order, the MorphPad node positions
-    /// (passed to @p setter; the corners for a state without them) and the instance ID (adopted when
-    /// @p adoptInstanceId)
-    template <typename ParamSetter>
-    void parseStateTrailer(Steinberg::IBStreamer& streamer, const ParamSetter& setter, bool adoptInstanceId);
+    /// The sections @p s carries -> the normalized parameters (the VST3 boundary's conversion), the shape shadow
+    /// storage and the selected-node proxies; the trailer's instance ID when @p adoptInstanceId.
+    void applyStateToParams(const ComponentState& s, const ComponentStateTrailer& trailer, bool adoptInstanceId);
 };
 
 } // namespace Disrumpo

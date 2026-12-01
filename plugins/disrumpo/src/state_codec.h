@@ -159,6 +159,18 @@ inline constexpr int kFirstRenumberedModSource = 10;  ///< old SampleHold, now R
     return Krate::DSP::getNoteValueFromDropdown(idx);
 }
 
+/// A note value and modifier -> its shared dropdown index, as the state stores it and the note parameters list it
+/// (the default index when the pair is not in the dropdown).
+[[nodiscard]] constexpr int noteToStreamIndex(Krate::DSP::NoteValue note, Krate::DSP::NoteModifier modifier) noexcept {
+    for (int i = 0; i < Krate::DSP::kNoteValueDropdownCount; ++i) {
+        if (Krate::DSP::kNoteValueDropdownMapping[i].note == note &&
+            Krate::DSP::kNoteValueDropdownMapping[i].modifier == modifier) {
+            return i;
+        }
+    }
+    return Krate::DSP::kNoteValueDefaultIndex;
+}
+
 [[nodiscard]] constexpr int migrateModSourceIndex(int stored, int32_t version) noexcept {
     return (version <= 8 && stored >= kFirstRenumberedModSource) ? stored + 1 : stored;
 }
@@ -210,6 +222,12 @@ struct LinearRange {
 };
 
 inline constexpr LinearRange kSweepWidthOctRange{.min = 0.5f, .span = 3.5f};       ///< 0.5..4 octaves
+/// Sweep Width's default, normalized: 1.5 octaves, (1.5 - 0.5) / 3.5 = 2/7. The one value for a fresh processor
+/// (ComponentState, the processor's atomic) and the controller's registered default, so a state without a sweep
+/// section leaves the two equal (state-path audit Phase 5). Written as the float nearest 2/7 (0.2857142984867096),
+/// not as 2.0f / 7.0f: under /fp:fast MSVC folded static_cast<double>(2.0f / 7.0f) in double precision
+/// (0.2857142857142857), so the controller's default and the processor's float differed in the last bits.
+inline constexpr float kSweepWidthDefaultNorm = 0x1.24924ap-2f;
 inline constexpr LinearRange kSweepIntensityRange{.min = 0.0f, .span = 2.0f};      ///< 0..200 %
 inline constexpr LinearRange kLfoPhaseDegRange{.min = 0.0f, .span = 360.0f};
 inline constexpr LinearRange kEnvFollowerAttackMsRange{.min = 1.0f, .span = 99.0f};

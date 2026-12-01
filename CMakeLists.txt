@@ -688,6 +688,7 @@ add_executable(disrumpo_preset_generator
     plugins/disrumpo/src/dsp/morph_engine.cpp
     plugins/disrumpo/src/processor/processor.cpp
     plugins/disrumpo/src/processor/processor_state.cpp
+    plugins/disrumpo/src/state/component_state.cpp
     plugins/disrumpo/src/processor/processor_params.cpp
     plugins/disrumpo/src/processor/processor_messaging.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp

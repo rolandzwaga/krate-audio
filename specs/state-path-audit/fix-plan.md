@@ -256,5 +256,12 @@ not cover this; the per-plugin fixed-point test does.
   Order by risk: Disrumpo, Gradus, Ruinae, Iterum, Seraphis, Vorago, Profundum, Innexus (largest).
 - **T9.9 Membrum:** confirm it passes the `one-reader` check; fix only what the check names.
 
+**Deferred to the end of Phase 5 (orchestrator, 2026-12-01, at the phase 1-4 CP-final).** Phase 5 touches every
+plugin again, so these run once, with both lanes idle, after its last task: `node tools/run-cpu-tests.js`, pluginval for
+all 9 plugins, the Innexus screenshots, the clang-cl fast-math proxy (`tools/clangcl-fastmath-build.ps1`, tree
+`F:\tmp\clangfast`) on `disrumpo_tests` and `innexus_tests`, and a final `run-clang-tidy -Base main` that must read 0.
+The CP-final proxy run was red on Disrumpo (the factory-preset fixed point and the writer pin), from the normalized
+stream fields; T9.1 (Disrumpo) and T9.8 (Innexus) remove those conversions.
+
 **Estimate.** Half a day to 2 days per plugin, plus about half a day each for the Innexus and Disrumpo format step: about 2 weeks. Lanes: per-plugin work is file-disjoint, so the
 two-lane setup of this run can be reused; decide when the phase starts.

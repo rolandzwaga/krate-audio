@@ -14,6 +14,7 @@
 #include "pluginterfaces/vst/ivstevents.h"
 #include "public.sdk/source/common/memorystream.h"
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <set>
@@ -529,15 +530,92 @@ TEST_CASE("Gradus Markov cell denormalization clamps to [0,1]",
     CHECK(params.markovMatrix[20].load() == Approx(0.0f));
 }
 
-TEST_CASE("Gradus Controller: selecting Jazz preset writes 49 matrix cells",
-          "[gradus][vst][markov]")
+namespace {
+/// Counts the edits the controller tells the host about.
+class MarkovEditCounter final : public Steinberg::Vst::IComponentHandler {
+public:
+    int begins = 0;
+    std::vector<ParamID> performed;
+    int ends = 0;
+    tresult PLUGIN_API beginEdit(ParamID /*id*/) override { ++begins; return kResultOk; }
+    tresult PLUGIN_API performEdit(ParamID id, ParamValue /*value*/) override {
+        performed.push_back(id);
+        return kResultOk;
+    }
+    tresult PLUGIN_API endEdit(ParamID /*id*/) override { ++ends; return kResultOk; }
+    tresult PLUGIN_API restartComponent(int32 /*flags*/) override { return kResultOk; }
+    tresult PLUGIN_API queryInterface(const TUID /*iid*/, void** obj) override {
+        *obj = nullptr;
+        return kNoInterface;
+    }
+    uint32 PLUGIN_API addRef() override { return 1; }
+    uint32 PLUGIN_API release() override { return 1; }
+};
+}  // namespace
+
+TEST_CASE("Gradus Controller: host automation of the Markov preset writes no cells and no edits",
+          "[gradus][vst][markov][state-paths]")
 {
+    // User ruling 2026-11-30: the 49 matrix-cell edits happen only when the user picks a preset in the editor, never
+    // from setParamNormalized (host automation, setComponentState and preset loads never fan out). The parameter is
+    // not automatable.
+    MarkovEditCounter handler;
     Gradus::Controller controller;
     REQUIRE(controller.initialize(nullptr) == kResultOk);
+    REQUIRE(controller.setComponentHandler(&handler) == kResultTrue);
 
-    // Select Jazz (index 1 of 6)
-    const double jazzNorm = 1.0 / 5.0;  // 6 entries, stepCount 5
+    ParameterInfo info{};
+    bool found = false;
+    for (int32 i = 0; i < controller.getParameterCount(); ++i) {
+        REQUIRE(controller.getParameterInfo(i, info) == kResultOk);
+        if (info.id == Gradus::kArpMarkovPresetId) {
+            found = true;
+            break;
+        }
+    }
+    REQUIRE(found);
+    CHECK((info.flags & ParameterInfo::kCanAutomate) == 0);
+    CHECK((info.flags & ParameterInfo::kIsList) != 0);  // same type and range as before
+    CHECK(info.stepCount == 5);
+
+    std::vector<double> cellsBefore;
+    for (int i = 0; i < 49; ++i) {
+        cellsBefore.push_back(controller.getParamNormalized(static_cast<ParamID>(Gradus::kArpMarkovCell00Id + i)));
+    }
+
+    const double jazzNorm = 1.0 / 5.0;
     REQUIRE(controller.setParamNormalized(Gradus::kArpMarkovPresetId, jazzNorm) == kResultOk);
+
+    CHECK(handler.begins == 0);
+    CHECK(handler.performed.empty());
+    CHECK(handler.ends == 0);
+    for (int i = 0; i < 49; ++i) {
+        INFO("cell " << i);
+        CHECK(controller.getParamNormalized(static_cast<ParamID>(Gradus::kArpMarkovCell00Id + i)) ==
+              cellsBefore[static_cast<std::size_t>(i)]);
+    }
+    CHECK(controller.getParamNormalized(Gradus::kArpMarkovPresetId) == Approx(jazzNorm));
+
+    REQUIRE(controller.terminate() == kResultOk);
+}
+
+TEST_CASE("Gradus Controller: the editor's Jazz preset pick writes 49 matrix cells",
+          "[gradus][vst][markov][state-paths]")
+{
+    MarkovEditCounter handler;
+    Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    REQUIRE(controller.setComponentHandler(&handler) == kResultTrue);
+
+    // The editor's preset dropdown picks Jazz (index 1 of 6)
+    const double jazzNorm = 1.0 / 5.0;  // 6 entries, stepCount 5
+    controller.onMarkovEditorEdit(Gradus::kArpMarkovPresetId, jazzNorm);
+
+    // The pick and the 49 cells reach the host, each cell in its own begin/perform/end
+    REQUIRE(handler.performed.size() == 50U);
+    CHECK(handler.performed.front() == Gradus::kArpMarkovPresetId);
+    CHECK(handler.begins == 49);
+    CHECK(handler.ends == 49);
 
     // Verify that cell (1,4) [ii→V] has a high value reflecting the Jazz matrix
     const ParamID iiToV = static_cast<ParamID>(Gradus::kArpMarkovCell00Id + 1 * 7 + 4);
@@ -549,36 +627,63 @@ TEST_CASE("Gradus Controller: selecting Jazz preset writes 49 matrix cells",
     const double vToIValue = controller.getParamNormalized(vToI);
     CHECK(vToIValue > 0.4);
 
+    // The picked preset stays selected (writing its own cells does not flip it to Custom)
+    CHECK(controller.getParamNormalized(Gradus::kArpMarkovPresetId) == Approx(jazzNorm));
+
     // Switch to Classical and verify V→I is even stronger
     const double classicalNorm = 4.0 / 5.0;
-    REQUIRE(controller.setParamNormalized(Gradus::kArpMarkovPresetId, classicalNorm) == kResultOk);
+    controller.onMarkovEditorEdit(Gradus::kArpMarkovPresetId, classicalNorm);
     const double vToIClassical = controller.getParamNormalized(vToI);
     CHECK(vToIClassical > 0.5);
 
     REQUIRE(controller.terminate() == kResultOk);
 }
 
-TEST_CASE("Gradus Controller: editing a Markov cell flips preset to Custom",
-          "[gradus][vst][markov]")
+TEST_CASE("Gradus Controller: editing a Markov cell in the editor flips preset to Custom",
+          "[gradus][vst][markov][state-paths]")
 {
+    MarkovEditCounter handler;
     Gradus::Controller controller;
     REQUIRE(controller.initialize(nullptr) == kResultOk);
+    REQUIRE(controller.setComponentHandler(&handler) == kResultTrue);
 
     // Start at Uniform (default)
     CHECK(controller.getParamNormalized(Gradus::kArpMarkovPresetId) == Approx(0.0));
 
-    // Edit a cell — should flip preset to Custom (5)
-    REQUIRE(controller.setParamNormalized(
-        static_cast<ParamID>(Gradus::kArpMarkovCell00Id + 10), 0.9) == kResultOk);
+    // A cell drag in the editor flips the preset to Custom (5), as an edit the host hears
+    controller.onMarkovEditorEdit(static_cast<ParamID>(Gradus::kArpMarkovCell00Id + 10), 0.9);
 
     const double presetNorm = controller.getParamNormalized(Gradus::kArpMarkovPresetId);
     const int preset = std::clamp(static_cast<int>(presetNorm * 5.0 + 0.5), 0, 5);
     CHECK(preset == 5);  // Custom
+    CHECK(std::find(handler.performed.begin(), handler.performed.end(), Gradus::kArpMarkovPresetId) !=
+          handler.performed.end());
 
     // The edit should have stuck (not overwritten by preset reload)
     const double cellValue = controller.getParamNormalized(
         static_cast<ParamID>(Gradus::kArpMarkovCell00Id + 10));
     CHECK(cellValue == Approx(0.9));
+
+    REQUIRE(controller.terminate() == kResultOk);
+}
+
+TEST_CASE("Gradus Controller: host automation of a Markov cell edits nothing",
+          "[gradus][vst][markov][state-paths]")
+{
+    // User ruling 2026-11-30: setParamNormalized on a cell (host automation, setComponentState) neither flips the
+    // preset nor tells the host about any edit. The dropdown shows Custom by derivation (shownPresetIndex) instead.
+    MarkovEditCounter handler;
+    Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    REQUIRE(controller.setComponentHandler(&handler) == kResultTrue);
+
+    REQUIRE(controller.setParamNormalized(static_cast<ParamID>(Gradus::kArpMarkovCell00Id + 10), 0.9) == kResultOk);
+
+    CHECK(handler.begins == 0);
+    CHECK(handler.performed.empty());
+    CHECK(handler.ends == 0);
+    CHECK(controller.getParamNormalized(Gradus::kArpMarkovPresetId) == Approx(0.0));  // still Uniform
+    CHECK(controller.getParamNormalized(static_cast<ParamID>(Gradus::kArpMarkovCell00Id + 10)) == Approx(0.9));
 
     REQUIRE(controller.terminate() == kResultOk);
 }

@@ -1,16 +1,17 @@
 // ==============================================================================
-// Disrumpo: the component-state bytes are pinned (state-path audit T4, route C)
+// Disrumpo: the component-state bytes are pinned (state-path audit T4, route C; T9.1)
 // ==============================================================================
-// Processor::getState's layout moves into one free writer (Disrumpo::writeComponentState) that the factory preset
-// generator calls too. This case pins the bytes getState writes for a non-default state, so moving the writer cannot
-// change a byte. The pin covers every byte BEFORE the 12-byte instance-ID trailer (marker + int64 ID): the ID is
-// random per processor instance. Every normalized value is exact in float after denormalization (linear mappings,
-// values 0.25 / 0.5 / 0.75 / 1), so the bytes do not depend on fast-math.
+// Disrumpo::writeComponentState is the one writer of the component-state layout: Processor::getState and the factory
+// preset generator both call it. This case pins the bytes it writes for a non-default state, so changing the writer
+// cannot change a byte unnoticed. The state is built directly as a ComponentState (a fresh processor's state,
+// component_state_defaults_test, with the fields below set in the state's own units), never through parameters:
+// a parameter's normalized -> plain conversion can land an ulp apart under fast-math (the clang-cl proxy, T9.1), and
+// from v14 the writer converts nothing, so the pinned bytes do not depend on the FP mode. The pin covers every byte
+// BEFORE the 12-byte instance-ID trailer (marker + int64 ID).
+// ==============================================================================
 
 #include "plugin_ids.h"
-#include "processor/processor.h"
-
-#include <vst_param_changes.h>
+#include "state/component_state.h"
 
 #include "public.sdk/source/common/memorystream.h"
 
@@ -22,7 +23,6 @@
 
 namespace {
 
-constexpr Steinberg::int32 kBlock = 256;
 constexpr std::size_t kInstanceIdTrailerBytes = 12;
 
 std::uint64_t fnv1a64(const std::vector<char>& bytes, std::size_t count) {
@@ -34,75 +34,40 @@ std::uint64_t fnv1a64(const std::vector<char>& bytes, std::size_t count) {
     return hash;
 }
 
+std::vector<char> written(const Disrumpo::ComponentState& s) {
+    Steinberg::MemoryStream stream;
+    REQUIRE(Disrumpo::writeComponentState(s, 0, &stream) == Steinberg::kResultOk);
+    return {stream.getData(), stream.getData() + stream.getSize()};
+}
+
 }  // namespace
 
 TEST_CASE("Disrumpo component state bytes are pinned for a non-default state", "[disrumpo][state]") {
-    Disrumpo::Processor proc;
-    REQUIRE(proc.initialize(nullptr) == Steinberg::kResultOk);
-    Steinberg::Vst::ProcessSetup setup{};
-    setup.processMode = Steinberg::Vst::kRealtime;
-    setup.symbolicSampleSize = Steinberg::Vst::kSample32;
-    setup.sampleRate = 48000.0;
-    setup.maxSamplesPerBlock = kBlock;
-    REQUIRE(proc.setupProcessing(setup) == Steinberg::kResultOk);
-    REQUIRE(proc.setActive(static_cast<Steinberg::TBool>(true)) == Steinberg::kResultOk);
+    // The edits the pin was first taken with, as parameter changes on a processor (input gain 0.25, output gain 0.75,
+    // mix 0.5, band 1 gain 0.75, band 0 pan 0.25, band 2 solo, band 1 bypass), in the state's units.
+    Disrumpo::ComponentState s;
+    s.inputGain = 0.25f;
+    s.outputGain = 0.75f;
+    s.globalMix = 0.5f;
+    s.bandStates[1].gainDb = 12.0f;  // -24 + 0.75 * 48 dB
+    s.bandStates[0].pan = -0.5f;     // -1 + 0.25 * 2
+    s.bandStates[2].solo = true;
+    s.bandStates[1].bypass = true;
 
-    using Disrumpo::BandParamType;
-    using Disrumpo::makeBandParamId;
-    Krate::Test::ParameterChanges changes;
-    changes.addChange(Disrumpo::kInputGainId, 0.25);
-    changes.addChange(Disrumpo::kOutputGainId, 0.75);
-    changes.addChange(Disrumpo::kGlobalMixId, 0.5);
-    changes.addChange(makeBandParamId(1, BandParamType::kBandGain), 0.75);
-    changes.addChange(makeBandParamId(0, BandParamType::kBandPan), 0.25);
-    changes.addChange(makeBandParamId(2, BandParamType::kBandSolo), 1.0);
-    changes.addChange(makeBandParamId(1, BandParamType::kBandBypass), 1.0);
-
-    std::vector<float> inL(static_cast<size_t>(kBlock), 0.0f);
-    std::vector<float> inR(static_cast<size_t>(kBlock), 0.0f);
-    std::vector<float> outL(static_cast<size_t>(kBlock), 0.0f);
-    std::vector<float> outR(static_cast<size_t>(kBlock), 0.0f);
-    float* inChannels[2] = {inL.data(), inR.data()};
-    float* outChannels[2] = {outL.data(), outR.data()};
-    Steinberg::Vst::AudioBusBuffers in{};
-    in.numChannels = 2;
-    in.channelBuffers32 = inChannels;
-    Steinberg::Vst::AudioBusBuffers out{};
-    out.numChannels = 2;
-    out.channelBuffers32 = outChannels;
-    Steinberg::Vst::ProcessData data{};
-    data.processMode = Steinberg::Vst::kRealtime;
-    data.symbolicSampleSize = Steinberg::Vst::kSample32;
-    data.numSamples = kBlock;
-    data.numInputs = 1;
-    data.inputs = &in;
-    data.numOutputs = 1;
-    data.outputs = &out;
-    data.inputParameterChanges = &changes;
-    REQUIRE(proc.process(data) == Steinberg::kResultOk);
-
-    Steinberg::MemoryStream stream;
-    REQUIRE(proc.getState(&stream) == Steinberg::kResultOk);
-    const std::vector<char> bytes(stream.getData(), stream.getData() + stream.getSize());
+    const std::vector<char> bytes = written(s);
     REQUIRE(bytes.size() > kInstanceIdTrailerBytes);
     const std::size_t pinned = bytes.size() - kInstanceIdTrailerBytes;
 
-    // Taken from getState before the writer moved (2026-11-30); re-taken once when the writer began storing
-    // normalized fields as values that reload exactly (state-path audit ruling A): the 2 bytes that moved are the
-    // sweep envelope release (offset 108) and the env follower release (offset 166), both still at their defaults.
+    // Taken for v14 (one unit per field, T9.1) from this explicit state. Until T9.1 the pin was of Processor::getState
+    // after the edits ran as parameter changes through one block; under the clang-cl fast-math proxy that path
+    // landed some fields an ulp apart, so the pin now covers the writer alone. The layout and the size did not change.
+    // Re-taken once more when Sweep Width's default became the one constant kSweepWidthDefaultNorm (2/7, was 0.286):
+    // the 4 bytes of the sweep width at offset 81.
     CHECK(bytes.size() == 18564u);
-    CHECK(fnv1a64(bytes, pinned) == 0x9c2915c17c97d275ULL);
-
-    proc.setActive(static_cast<Steinberg::TBool>(false));
-    proc.terminate();
+    CHECK(fnv1a64(bytes, pinned) == 0xd6ab6a43a99c7ba7ULL);
 
     // The pinned state is not the default one.
-    Disrumpo::Processor fresh;
-    REQUIRE(fresh.initialize(nullptr) == Steinberg::kResultOk);
-    Steinberg::MemoryStream freshStream;
-    REQUIRE(fresh.getState(&freshStream) == Steinberg::kResultOk);
-    const std::vector<char> defaults(freshStream.getData(), freshStream.getData() + freshStream.getSize());
+    const std::vector<char> defaults = written(Disrumpo::ComponentState{});
     REQUIRE(defaults.size() == bytes.size());
     CHECK(fnv1a64(defaults, pinned) != fnv1a64(bytes, pinned));
-    fresh.terminate();
 }
