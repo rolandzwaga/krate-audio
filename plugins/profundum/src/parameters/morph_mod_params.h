@@ -445,8 +445,11 @@ inline void morphModStateToController(const MorphModState& state, SetParamFunc s
     const auto index = [&setParam](Steinberg::Vst::ParamID id, int value, int count) {
         setParam(id, static_cast<double>(value) / static_cast<double>(count - 1));
     };
+    // The registration's rule (defaultNormalizedFor), so a field at its default gets the registered
+    // defaultNormalizedValue bit-for-bit: plain normalizedFromPlain of 300 ms lands one ulp off it under macOS
+    // fast-math (Profundum_StateV3MorphMod ControllerArm (b), macOS CI 2026-12-01).
     const auto plain = [&setParam](Steinberg::Vst::ParamID id, float value, const PlainLaw& law) {
-        setParam(id, normalizedFromPlain(law, static_cast<double>(value)));
+        setParam(id, morph_mod_detail::defaultNormalizedFor(law, value));
     };
     index(kMorphModSourceId, state.source, kNumMorphModSources);
     plain(kMorphModAmountId, state.amount, kMorphModAmountLaw);
