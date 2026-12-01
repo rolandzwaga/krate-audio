@@ -289,7 +289,7 @@
       "scope": "Krate::DSP::detail",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/crossover_filter.h",
-      "line": 65
+      "line": 66
     },
     {
       "name": "BitCrusher",
@@ -657,7 +657,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/crossover_filter.h",
-      "line": 138
+      "line": 142
     },
     {
       "name": "CrossoverLR4Outputs",
@@ -665,7 +665,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/crossover_filter.h",
-      "line": 52
+      "line": 53
     },
     {
       "name": "CrushBranch",
@@ -1969,7 +1969,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/crossover_filter.h",
-      "line": 508
+      "line": 541
     },
     {
       "name": "MultiF0Result",

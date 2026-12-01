@@ -71,9 +71,12 @@ public:
 
         const size_t writePos = writePos_.load(std::memory_order_relaxed);
 
-        // Copy samples into ring buffer with wraparound
+        // Copy samples into ring buffer with wraparound. Relaxed atomic stores: the
+        // reader may copy a slot while it is overwritten (it only ever wants the latest
+        // samples), and that must not be a data race. On x86 / ARM a relaxed float
+        // store is the same plain store instruction.
         for (size_t i = 0; i < count; ++i) {
-            buffer_[(writePos + i) & kMask] = samples[i];
+            buffer_[(writePos + i) & kMask].store(samples[i], std::memory_order_relaxed);
         }
 
         // Advance write position (may wrap around the size_t range, which is fine
@@ -107,7 +110,7 @@ public:
         // Read the most recent `count` samples
         const size_t start = writePos - count;
         for (size_t i = 0; i < count; ++i) {
-            dest[i] = buffer_[(start + i) & kMask];
+            dest[i] = buffer_[(start + i) & kMask].load(std::memory_order_relaxed);
         }
 
         return count;
@@ -123,11 +126,16 @@ public:
     /// @warning Only call when both threads are synchronized (e.g., during reset).
     void clear() noexcept {
         writePos_.store(0, std::memory_order_release);
-        buffer_.fill(0.0f);
+        for (auto& sample : buffer_) {
+            sample.store(0.0f, std::memory_order_relaxed);
+        }
     }
 
 private:
-    std::array<float, N> buffer_{};
+    // Atomic slots: push() overwrites a slot readLatest() may be copying on the UI
+    // thread (relaxed on both sides; writePos_'s release / acquire orders the samples
+    // a read can count on).
+    std::array<std::atomic<float>, N> buffer_{};
     std::atomic<size_t> writePos_{0};  // Cumulative write position (only producer modifies)
 };
 
