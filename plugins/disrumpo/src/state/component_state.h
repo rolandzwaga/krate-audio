@@ -103,7 +103,7 @@ struct ComponentState {
 
     bool sweepEnabled = false;
     float sweepFrequencyHz = 1000.0f;
-    float sweepWidthNorm = 0.286f;
+    float sweepWidthNorm = kSweepWidthDefaultNorm;
     float sweepIntensityNorm = 0.25f;
     SweepFalloff sweepFalloff = SweepFalloff::Smooth;
     MorphLinkMode sweepMorphLink = MorphLinkMode::None;

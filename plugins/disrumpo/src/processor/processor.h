@@ -379,7 +379,7 @@ private:
     std::atomic<float> baseSweepFrequency_{1000.0f};
 
     /// @brief Base sweep width before modulation (normalized [0, 1])
-    std::atomic<float> baseSweepWidthNorm_{0.286f};
+    std::atomic<float> baseSweepWidthNorm_{kSweepWidthDefaultNorm};
 
     /// @brief Base sweep intensity before modulation (normalized [0, 1])
     std::atomic<float> baseSweepIntensityNorm_{0.25f};

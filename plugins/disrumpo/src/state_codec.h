@@ -222,6 +222,12 @@ struct LinearRange {
 };
 
 inline constexpr LinearRange kSweepWidthOctRange{.min = 0.5f, .span = 3.5f};       ///< 0.5..4 octaves
+/// Sweep Width's default, normalized: 1.5 octaves, (1.5 - 0.5) / 3.5 = 2/7. The one value for a fresh processor
+/// (ComponentState, the processor's atomic) and the controller's registered default, so a state without a sweep
+/// section leaves the two equal (state-path audit Phase 5). Written as the float nearest 2/7 (0.2857142984867096),
+/// not as 2.0f / 7.0f: under /fp:fast MSVC folded static_cast<double>(2.0f / 7.0f) in double precision
+/// (0.2857142857142857), so the controller's default and the processor's float differed in the last bits.
+inline constexpr float kSweepWidthDefaultNorm = 0x1.24924ap-2f;
 inline constexpr LinearRange kSweepIntensityRange{.min = 0.0f, .span = 2.0f};      ///< 0..200 %
 inline constexpr LinearRange kLfoPhaseDegRange{.min = 0.0f, .span = 360.0f};
 inline constexpr LinearRange kEnvFollowerAttackMsRange{.min = 1.0f, .span = 99.0f};

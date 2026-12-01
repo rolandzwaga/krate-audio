@@ -19,6 +19,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -320,6 +321,24 @@ TEST_CASE("Disrumpo every state version reaches the controller as the processor 
                 INFO(differing << " parameter(s) differ" << first);
                 CHECK(differing == 0);
             }
+        }
+    }
+}
+
+TEST_CASE("Disrumpo a stream without a sweep section leaves the same Sweep Width on both paths",
+          "[disrumpo][state][state-paths]") {
+    // v1-v3 carry no sweep section: the controller keeps its registered default, the processor its fresh value, and
+    // its re-save writes that value. Both are one constant (Sweep Width 1.5 octaves, 2/7 normalized).
+    const auto widthId = Disrumpo::makeSweepParamId(Disrumpo::SweepParamType::kSweepWidth);
+    const auto widthOf = [widthId](const std::vector<std::pair<Steinberg::Vst::ParamID, double>>& values) {
+        const auto it = std::find_if(values.begin(), values.end(), [widthId](const auto& v) { return v.first == widthId; });
+        REQUIRE(it != values.end());
+        return it->second;
+    };
+    for (int32_t version = 1; version <= 3; ++version) {
+        DYNAMIC_SECTION("version " << version) {
+            const std::vector<char> stream = historicalStream(version);
+            CHECK(widthOf(controllerLoad(stream)) == widthOf(controllerLoad(processorResave(stream))));
         }
     }
 }

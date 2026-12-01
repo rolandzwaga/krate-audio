@@ -61,8 +61,10 @@ TEST_CASE("Disrumpo component state bytes are pinned for a non-default state", "
     // Taken for v14 (one unit per field, T9.1) from this explicit state. Until T9.1 the pin was of Processor::getState
     // after the edits ran as parameter changes through one block; under the clang-cl fast-math proxy that path
     // landed some fields an ulp apart, so the pin now covers the writer alone. The layout and the size did not change.
+    // Re-taken once more when Sweep Width's default became the one constant kSweepWidthDefaultNorm (2/7, was 0.286):
+    // the 4 bytes of the sweep width at offset 81.
     CHECK(bytes.size() == 18564u);
-    CHECK(fnv1a64(bytes, pinned) == 0xa0e8fdf03e726383ULL);
+    CHECK(fnv1a64(bytes, pinned) == 0xd6ab6a43a99c7ba7ULL);
 
     // The pinned state is not the default one.
     const std::vector<char> defaults = written(Disrumpo::ComponentState{});

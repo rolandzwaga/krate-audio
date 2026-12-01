@@ -254,10 +254,16 @@ void Controller::registerSweepParams() {
     );
     parameters.addParameter(sweepFreqParam);
 
-    // Sweep Width: [0.5, 4.0] octaves, default 1.5 oct as the processor starts (D-101)
-    parameters.addParameter(makeLinearRangeParameter(
-        STR16("Sweep Width"), makeSweepParamId(SweepParamType::kSweepWidth), STR16("oct"),
-        kSweepWidthOctRange, 1.5));
+    // Sweep Width: [0.5, 4.0] octaves, default 1.5 oct as the processor starts (D-101): the processor's own
+    // normalized default (kSweepWidthDefaultNorm, a float), not 1.5 normalized in double, so the two are equal
+    {
+        auto* widthParam = makeLinearRangeParameter(
+            STR16("Sweep Width"), makeSweepParamId(SweepParamType::kSweepWidth), STR16("oct"),
+            kSweepWidthOctRange, 1.5);
+        widthParam->getInfo().defaultNormalizedValue = static_cast<double>(kSweepWidthDefaultNorm);
+        widthParam->setNormalized(static_cast<double>(kSweepWidthDefaultNorm));
+        parameters.addParameter(widthParam);
+    }
 
     // Sweep Intensity: [0, 200] %, the processor's norm * 2 (FR-SWEEP-002); default 50 % (D-101)
     parameters.addParameter(makeLinearRangeParameter(

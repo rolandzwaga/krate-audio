@@ -375,7 +375,7 @@ bool readSections(Steinberg::IBStreamer& streamer, int32_t version, ComponentSta
 
         // Sweep Core
         Steinberg::int8 sweepEnable = 0;
-        float sweepWidthNorm = 0.286f;
+        float sweepWidthNorm = kSweepWidthDefaultNorm;
         float sweepIntensityNorm = 0.25f;
         Steinberg::int8 sweepFalloff = 1;
         Steinberg::int8 sweepMorphLink = 0;
