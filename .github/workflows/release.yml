@@ -99,8 +99,10 @@ jobs:
     needs: [version, build]
     runs-on: ubuntu-24.04
 
+    # The same ccache settings as ci.yml's top-level env, so the restored linux-gcc-Release cache is configured as
+    # it was written (a smaller max-size would evict most of it on the first compile).
     env:
-      CCACHE_MAXSIZE: 200M
+      CCACHE_MAXSIZE: 500M
       CCACHE_COMPRESS: true
       CCACHE_COMPRESSLEVEL: 6
 
@@ -125,12 +127,17 @@ jobs:
             libcairo2-dev libgtkmm-3.0-dev libsqlite3-dev
           test -f /usr/include/X11/Xlib.h || { echo "libx11-dev did not install"; exit 1; }
 
-      # Cache ccache data
-      # cache-budget: ccache, at most CCACHE_MAXSIZE (200M); the action saves a new copy every run.
+      # Restore the ccache the "Build & Test / Linux (GCC)" job (ci.yml build-linux) saved minutes earlier in this
+      # same run: same runner image, checkout path, Ninja, Release and ccache launcher, so KrateDSP, the shared
+      # plugin library, the SDK and FetchContent libraries all hit. The old own key (linux-gcc-preset-generator)
+      # was shared by all nine plugins and held whichever plugin released last: the build took 15-168 s
+      # (2026-11-30 releases), the 168 s on a miss.
+      # cache-budget: none, restore only (save: false); the Linux build job owns linux-gcc-Release.
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
-          key: linux-gcc-preset-generator
+          key: linux-gcc-Release
+          save: false
           max-size: ${{ env.CCACHE_MAXSIZE }}
 
       # Cache CMake FetchContent downloads
