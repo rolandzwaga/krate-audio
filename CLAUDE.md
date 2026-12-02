@@ -206,6 +206,25 @@ allocated on the audio thread on a Latency Mode switch (a new STFT and YIN detec
 - Gated in CI (`ci.yml`, "Audio-thread allocation lints") and in the commit gate (`tools/hooks/guard-ci-gates.js`),
   both lints with `--self-test`.
 
+### Every Plugin Renders the Same at Every Block Size and Sample Rate
+
+**`process()` output does not depend on how the host cuts its blocks, and a plugin does the same thing in physical units
+from 44.1 to 192 kHz** (user rulings B1 to B4, 2026-12-02; `specs/block-rate-audit/`).
+
+- Each plugin's tests call `Krate::TestSupport::checkBlockRateInvariance` (`tests/test_helpers/block_rate_probe.h`);
+  `plugins/<plugin>/tests/block_rate_baseline.txt` lists the rows that still fail and only shrinks: an unlisted failing
+  row fails, and so does a listed row that now passes; never add a row, loosen a bar, drop a block size, rate or
+  scenario.
+- Shared DSP blocks are checked with `checkPartitionInvariant` / `checkResetEqualsFresh`
+  (`tests/test_helpers/dsp_partition_check.h`) in their layer's tests.
+- Run the cases through the gate: `node tools/run-gate.js --filter '[block-rate]~[long]' <exe>` (the `[long]` sweeps run
+  nightly); a task that changes a 44.1 kHz render compares `<Plugin>_BlockRate_ReferenceFingerprint` before and after
+  with `node tools/compare-block-rate-fingerprints.js`.
+- Gated in CI and the commit gate by `tools/lint-block-rate-probe.js` (with `--self-test`), which walks every
+  `plugins/` directory, so a new plugin is checked from its first push; a new plugin starts with an empty baseline.
+  `tools/lint-block-rate-probe-baseline.json` is a ratchet that only shrinks over the host-block reads
+  (`getPoint`, `getEvent`, `getEventCount`, `processContext`) still in each plugin's `src/`.
+
 ### krateaudio.com Is Generated and Linted, Never Hand-Assembled
 
 The site (landing pages, manuals, signal-flow pages, root index, sitemap, 404) is built only by `tools/gen-site.js`,
