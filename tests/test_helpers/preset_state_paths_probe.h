@@ -48,6 +48,7 @@
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/vstpresetfile.h"
 
+#include "process_allocation_probe.h"
 #include "vst_event_list.h"
 #include "vst_param_changes.h"
 
@@ -90,6 +91,11 @@ struct PresetStatePathsHooks {
     double sampleRate = 48000.0;
     Steinberg::int32 blockSize = 256;
     std::uint32_t seed = 0x5EED5A7E;
+    /// Switched on by a plugin whose Processor delivers through Krate::Plugins::BlockAutomation (its block-rate
+    /// adoption step 3, specs/block-rate-audit design 2.3): two more moves run after checks 3 + 4. Move A: a parameter
+    /// flushed in a zero-length call with no audio is in the next getState. Move B: a point, then setState, then audio
+    /// leaves the loaded value standing.
+    bool blockAutomationMoves = false;
 };
 
 namespace PresetStatePathsDetail {
@@ -292,8 +298,11 @@ public:
     }
 
     /// One block of silence through every audio bus, with @p changes as the host's parameter queue.
-    void processBlock(Krate::Test::ParameterChanges& changes) {
-        const Steinberg::int32 n = hooks_.blockSize;
+    void processBlock(Krate::Test::ParameterChanges& changes) { processBlock(changes, hooks_.blockSize); }
+
+    /// One block of @p n samples of silence (0: a zero-length call), with @p changes as the host's parameter queue:
+    /// multi-point queues with offsets (ProcessAllocationDetail::Changes) for the BlockAutomation moves.
+    void processBlock(Steinberg::Vst::IParameterChanges& changes, Steinberg::int32 n) {
         std::vector<std::vector<float>> storage;
         std::vector<std::vector<float*>> channelPtrs;
         std::vector<Steinberg::Vst::AudioBusBuffers> ins = buses(Steinberg::Vst::kInput, n, storage, channelPtrs);
@@ -566,6 +575,67 @@ void checkPresetStatePaths(const PresetStatePathsHooks<Controller, Processor>& h
         if (hooks.checkAudioSideEqual) {
             hooks.checkAudioSideEqual(*browser.proc, *host.proc);
         }
+    }
+
+    // --- 5. BlockAutomation moves (opt-in, specs/block-rate-audit design 2.3) ---------------------------------------
+    if (!hooks.blockAutomationMoves) {
+        return;
+    }
+    // P: the first parameter a host automates as a curve.
+    Steinberg::Vst::ParamID p = Steinberg::Vst::kNoParamId;
+    {
+        Instance<Controller, Processor> pick(hooks, /*lateReplies*/ false);
+        const Steinberg::int32 count = pick.ctrl->getParameterCount();
+        for (Steinberg::int32 i = 0; i < count && p == Steinberg::Vst::kNoParamId; ++i) {
+            Steinberg::Vst::ParameterInfo info{};
+            if (pick.ctrl->getParameterInfo(i, info) != Steinberg::kResultOk ||
+                (info.flags & Steinberg::Vst::ParameterInfo::kCanAutomate) == 0 || info.stepCount != 0 ||
+                (info.flags & (Steinberg::Vst::ParameterInfo::kIsReadOnly |
+                               Steinberg::Vst::ParameterInfo::kIsProgramChange |
+                               Steinberg::Vst::ParameterInfo::kIsBypass)) != 0 ||
+                (hooks.skipParam && hooks.skipParam(info.id))) {
+                continue;
+            }
+            p = info.id;
+        }
+    }
+    REQUIRE(p != Steinberg::Vst::kNoParamId);
+    // P as a fresh Controller reads it from @p state.
+    const auto controllerReads = [&](const std::string& state) {
+        Instance<Controller, Processor> reader(hooks, /*lateReplies*/ false);
+        REQUIRE(reader.ctrl->setComponentState(streamOf(state)) == Steinberg::kResultOk);
+        return reader.ctrl->getParamNormalized(p);
+    };
+    {
+        INFO("block-automation move A (a flush is saved): param " << p
+             << " sent in a zero-length call, no audio, must be in the next getState");
+        Instance<Controller, Processor> a(hooks, /*lateReplies*/ false);
+        const double v1 = a.ctrl->getParamNormalized(p) < 0.5 ? 0.75 : 0.25;
+        ProcessAllocationDetail::Changes changes(1);
+        changes.add(p, 0, v1);
+        a.processBlock(changes, 0);
+        const double saved = controllerReads(a.getState());
+        INFO("sent " << v1 << ", saved " << saved);
+        CHECK(std::abs(saved - v1) <= 1e-4);
+    }
+    {
+        INFO("block-automation move B (a load wins over a stale point): param " << p
+             << " sent at the last sample of a block, then setState, then audio, must keep the loaded value");
+        Instance<Controller, Processor> b(hooks, /*lateReplies*/ false);
+        const std::string loaded = b.getState();
+        const double d = controllerReads(loaded);
+        const double v1 = d < 0.5 ? 0.75 : 0.25;
+        ProcessAllocationDetail::Changes changes(1);
+        changes.add(p, hooks.blockSize - 1, v1);
+        b.processBlock(changes, hooks.blockSize);
+        REQUIRE(b.proc->setState(streamOf(loaded)) == Steinberg::kResultOk);
+        const auto minSamples = static_cast<std::int64_t>(std::ceil(2.0 * 512.0 * hooks.sampleRate / 44100.0));
+        for (std::int64_t done = 0; done < minSamples; done += hooks.blockSize) {
+            b.processBlock();
+        }
+        const double after = controllerReads(b.getState());
+        INFO("loaded " << d << ", point " << v1 << ", saved after audio " << after);
+        CHECK(std::abs(after - d) <= 1e-4);
     }
 }
 

@@ -5,6 +5,7 @@
 // Provides three smoother types:
 // - OnePoleSmoother: Exponential approach for most parameters
 // - LinearRamp: Constant rate for tape-like pitch effects
+// - PreciseLinearRamp: double, sample-counted ramp (glides; rate or duration mode)
 // - SlewLimiter: Maximum rate limiting with separate rise/fall rates
 //
 // Constitution Compliance:
@@ -450,6 +451,133 @@ private:
     float target_;       ///< Target value to reach
     float rampTimeMs_;   ///< Configured ramp time in ms
     float sampleRate_;   ///< Sample rate in Hz
+};
+
+// =============================================================================
+// PreciseLinearRamp
+// =============================================================================
+
+/// @brief Double-precision linear ramp counted in samples (block-rate audit design 2.12).
+///
+/// The position is computed from an integer sample count, never accumulated, so
+/// a glide's length does not drift with the sample rate or its duration:
+/// - Rate mode (the default, setRatePerSample): start + sign(d) x min(rate x n, |d|),
+///   landing on the first sample where rate x n >= |d|. A rate of 0 never lands:
+///   the ramp is then a pure counter between start and target.
+/// - Duration mode (setDurationSamples): start + d x n / N, landing after exactly
+///   N = llround(samples) samples (an integer compare), at every rate.
+/// Landing assigns the target exactly. This is MonoHandler's ConstantRate /
+/// Quantized glide (Profundum Phase 4, D-13), moved here unchanged.
+class PreciseLinearRamp {
+public:
+    /// @brief start = target = value, no glide.
+    void snapTo(double value) noexcept {
+        start_ = value;
+        target_ = value;
+        n_ = 0;
+        active_ = false;
+    }
+
+    /// @brief Glide from current() to target; the count restarts.
+    void retarget(double target) noexcept {
+        start_ = current();
+        target_ = target;
+        n_ = 0;
+        active_ = (start_ != target_);
+    }
+
+    /// @brief Rate mode, a fixed slope (units per sample, >= 0). The remainder
+    /// restarts from current() with the target kept.
+    void setRatePerSample(double unitsPerSample) noexcept {
+        restartFrom(current());
+        rate_ = unitsPerSample;
+        durationMode_ = false;
+    }
+
+    /// @brief Duration mode: each glide lasts llround(samples) samples (at least 1).
+    /// The remainder restarts from current() with the target kept.
+    void setDurationSamples(double samples) noexcept {
+        restartFrom(current());
+        const double clamped = detail::isFinite(samples) ? std::clamp(samples, 1.0, kMaxDurationSamples) : 1.0;
+        durationN_ = static_cast<std::uint64_t>(std::llround(clamped));
+        durationMode_ = true;
+    }
+
+    /// @brief start = value, the count restarts, the target is kept; the glide
+    /// stays active only if it was and value differs from the target.
+    void restartFrom(double value) noexcept {
+        start_ = value;
+        n_ = 0;
+        active_ = active_ && (value != target_);
+    }
+
+    [[nodiscard]] double current() const noexcept {
+        if (!active_) {
+            return target_;
+        }
+        if (durationMode_) {
+            const double v = start_ + (target_ - start_) * (static_cast<double>(n_) / static_cast<double>(durationN_));
+            return target_ >= start_ ? std::min(v, target_) : std::max(v, target_);
+        }
+        const double distance = target_ >= start_ ? target_ - start_ : start_ - target_;
+        const double moved = std::min(rate_ * static_cast<double>(n_), distance);
+        return target_ >= start_ ? start_ + moved : start_ - moved;
+    }
+
+    [[nodiscard]] double start() const noexcept { return start_; }
+    [[nodiscard]] double target() const noexcept { return target_; }
+
+    /// @brief Samples counted since the glide (re)started.
+    [[nodiscard]] std::uint64_t elapsed() const noexcept { return n_; }
+
+    [[nodiscard]] bool isActive() const noexcept { return active_; }
+
+    /// @brief Advance one sample.
+    void advance() noexcept {
+        if (active_) {
+            ++n_;
+            if (hasLanded()) {
+                land();
+            }
+        }
+    }
+
+    /// @brief Advance n samples; equals n calls of advance(), landing included
+    /// (the landing predicate is monotonic in the count).
+    void advanceSamples(std::size_t n) noexcept {
+        if (active_ && n > 0) {
+            n_ += static_cast<std::uint64_t>(n);
+            if (hasLanded()) {
+                land();
+            }
+        }
+    }
+
+private:
+    /// Upper bound of a duration (about 650 years at 48 kHz): keeps llround in range.
+    static constexpr double kMaxDurationSamples = 1e15;
+
+    [[nodiscard]] bool hasLanded() const noexcept {
+        if (durationMode_) {
+            return n_ >= durationN_;
+        }
+        const double distance = target_ >= start_ ? target_ - start_ : start_ - target_;
+        return rate_ * static_cast<double>(n_) >= distance;
+    }
+
+    void land() noexcept {
+        start_ = target_;  // exactly the target, by assignment
+        n_ = 0;
+        active_ = false;
+    }
+
+    double start_ = 0.0;            ///< Glide start position
+    double target_ = 0.0;           ///< Glide target position
+    double rate_ = 0.0;             ///< Rate mode: units per sample
+    std::uint64_t n_ = 0;           ///< Samples elapsed since the glide (re)start
+    std::uint64_t durationN_ = 1;   ///< Duration mode: glide length in samples
+    bool active_ = false;           ///< True while a glide runs
+    bool durationMode_ = false;     ///< Duration mode (else rate mode)
 };
 
 // =============================================================================

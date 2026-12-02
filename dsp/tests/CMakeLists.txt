@@ -60,6 +60,7 @@ add_executable(dsp_core_tests
     unit/core/spectral_simd_test.cpp
     unit/core/curve_table_test.cpp
     unit/core/transport_sync_test.cpp
+    unit/core/musical_step_clock_test.cpp
     unit/core/chord_generator_test.cpp
     unit/core/hungarian_algorithm_test.cpp
     unit/core/xorshift32_test.cpp
@@ -102,6 +103,7 @@ add_executable(dsp_primitives_tests
     unit/primitives/lfo_test.cpp
     unit/primitives/biquad_test.cpp
     unit/primitives/smoother_test.cpp
+    unit/primitives/grid_delivered_value_test.cpp
     unit/primitives/dc_blocker_test.cpp
     unit/primitives/oversampler_test.cpp
     # Profundum Phase 2 (specs/profundum-phase2-edge-fold): PolyphaseHalfbandOversampler (L1) - plan S3

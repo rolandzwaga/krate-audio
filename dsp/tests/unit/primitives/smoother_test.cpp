@@ -13,9 +13,13 @@
 #include <artifact_detection.h>
 #include "dsp_partition_check.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <span>
+#include <type_traits>
 #include <vector>
 
 using Catch::Approx;
@@ -1670,6 +1674,316 @@ TEST_CASE("OnePoleSmoother advanceSamples equals N process calls", "[smoother][o
                     CHECK(jumped.getCurrentValue() == move.target);
                 }
             }
+        }
+    }
+}
+
+// =============================================================================
+// PreciseLinearRamp (block-rate audit T2.10, design 2.12): MonoHandler's double,
+// sample-counted glide, moved into smoother.h
+// =============================================================================
+
+namespace {
+
+constexpr std::array<double, 6> kPreciseRampRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+// No member owns memory: the ramp cannot allocate, whatever it is asked to do.
+static_assert(std::is_trivially_copyable_v<PreciseLinearRamp>);
+static_assert(std::is_trivially_destructible_v<PreciseLinearRamp>);
+
+/// Today's MonoHandler ConstantRate arithmetic (mono_handler.h currentPreciseSemitones /
+/// processPreciseGlide before T2.10), copied verbatim as the reference.
+struct MonoHandlerConstantRateReference {
+    double gpStart_ = 0.0;
+    double gpTarget_ = 0.0;
+    double gpRate_ = 0.0;
+    std::uint64_t gpN_ = 0;
+    bool gpActive_ = false;
+
+    [[nodiscard]] double current() const {
+        if (!gpActive_) {
+            return gpTarget_;
+        }
+        const double distance = gpTarget_ >= gpStart_ ? gpTarget_ - gpStart_ : gpStart_ - gpTarget_;
+        const double moved = std::min(gpRate_ * static_cast<double>(gpN_), distance);
+        return gpTarget_ >= gpStart_ ? gpStart_ + moved : gpStart_ - moved;
+    }
+
+    void advance() {
+        if (gpActive_) {
+            ++gpN_;
+            const double distance = gpTarget_ >= gpStart_ ? gpTarget_ - gpStart_ : gpStart_ - gpTarget_;
+            if (gpRate_ * static_cast<double>(gpN_) >= distance) {
+                gpStart_ = gpTarget_;
+                gpN_ = 0;
+                gpActive_ = false;
+            }
+        }
+    }
+};
+
+struct RampReader {
+    PreciseLinearRamp r;
+};
+
+// Input: 0 = nothing, otherwise retarget to that value at that absolute sample.
+std::vector<float> preciseRampRetargetInput() {
+    std::vector<float> input(30000, 0.0f);
+    input[10] = 1.0f;
+    input[2500] = -0.5f;
+    input[9000] = 0.75f;
+    input[17000] = -1.0f;
+    input[24000] = 0.25f;
+    return input;
+}
+
+void renderPreciseRamp(RampReader& rr, std::span<const float> in, std::span<float> out, size_t offset, size_t n) {
+    for (size_t i = offset; i < offset + n; ++i) {
+        if (in[i] != 0.0f) rr.r.retarget(static_cast<double>(in[i]));
+        rr.r.advance();
+        out[i] = static_cast<float>(rr.r.current());
+    }
+}
+
+}  // namespace
+
+TEST_CASE("PreciseLinearRamp_RateModeMatchesMonoHandlerConstantRate", "[primitives][smoother]") {
+    constexpr std::array<double, 4> kIntervals{1.0, 7.0, 12.0, 24.0};
+    constexpr std::array<float, 3> kTimesMs{50.0f, 500.0f, 5000.0f};
+    for (const double fsD : kPreciseRampRates) {
+        const auto fs = static_cast<float>(fsD);  // MonoHandler holds the rate as a float
+        for (const float timeMs : kTimesMs) {
+            // MonoHandler preciseRetime: r = 12000 / (T x fs) semitones per sample.
+            const double rate = 12000.0 / (static_cast<double>(timeMs) * static_cast<double>(fs));
+            for (const double interval : kIntervals) {
+                for (const double direction : {1.0, -1.0}) {
+                    const double start = 48.0;
+                    const double target = start + direction * interval;
+
+                    MonoHandlerConstantRateReference ref;
+                    ref.gpStart_ = start;
+                    ref.gpTarget_ = target;
+                    ref.gpRate_ = rate;
+                    ref.gpActive_ = true;
+
+                    PreciseLinearRamp ramp;
+                    ramp.snapTo(start);
+                    ramp.setRatePerSample(rate);
+                    ramp.retarget(target);
+
+                    INFO(fsD << " Hz, " << timeMs << " ms, " << direction * interval << " semitones");
+                    REQUIRE(ramp.current() == ref.current());
+                    REQUIRE(ramp.isActive() == ref.gpActive_);
+                    std::uint64_t samples = 0;
+                    bool allEqual = true;
+                    std::uint64_t firstDiff = 0;
+                    while (ref.gpActive_) {
+                        ref.advance();
+                        ramp.advance();
+                        ++samples;
+                        if (allEqual && (ramp.current() != ref.current() || ramp.isActive() != ref.gpActive_ ||
+                                         ramp.elapsed() != ref.gpN_)) {
+                            allEqual = false;
+                            firstDiff = samples;
+                        }
+                    }
+                    INFO("first differing sample " << firstDiff << " of " << samples);
+                    CHECK(allEqual);
+                    // The landing sample is the same and lands exactly on the target.
+                    CHECK_FALSE(ramp.isActive());
+                    CHECK(ramp.current() == target);
+                    CHECK(ramp.start() == target);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("PreciseLinearRamp_DurationModeLandsAfterExactlyNSamples", "[primitives][smoother]") {
+    for (const double fs : kPreciseRampRates) {
+        for (const double direction : {1.0, -1.0}) {
+            const double start = 60.0;
+            const double target = start + direction;  // a 1-semitone, 5-second glide
+            PreciseLinearRamp ramp;
+            ramp.snapTo(start);
+            ramp.setDurationSamples(5.0 * fs);
+            ramp.retarget(target);
+            REQUIRE(ramp.isActive());
+
+            const auto expected = static_cast<std::uint64_t>(std::llround(5.0 * fs));
+            std::uint64_t samples = 0;
+            bool neverBeyond = true;
+            bool monotonic = true;
+            double prev = ramp.current();
+            while (ramp.isActive() && samples < 2 * expected) {
+                ramp.advance();
+                ++samples;
+                const double v = ramp.current();
+                if (direction > 0.0 ? v > target : v < target) neverBeyond = false;
+                if (direction > 0.0 ? v < prev : v > prev) monotonic = false;
+                prev = v;
+            }
+            INFO(fs << " Hz, direction " << direction << ": landed after " << samples << " samples, expected "
+                    << expected);
+            CHECK(samples == expected);
+            CHECK(neverBeyond);
+            CHECK(monotonic);
+            CHECK(ramp.current() == target);
+        }
+    }
+}
+
+TEST_CASE("PreciseLinearRamp_AdvanceSamplesEqualsRepeatedAdvance", "[primitives][smoother]") {
+    constexpr std::array<size_t, 6> kCounts{0, 1, 63, 64, 1000, 8192};
+    for (const bool durationMode : {false, true}) {
+        for (const size_t pre : {size_t{0}, size_t{100}, size_t{4990}}) {
+            PreciseLinearRamp base;
+            base.snapTo(0.0);
+            if (durationMode) {
+                base.setDurationSamples(5000.0);
+            } else {
+                base.setRatePerSample(1.0 / 5000.0);
+            }
+            base.retarget(1.0);
+            for (size_t k = 0; k < pre; ++k) base.advance();
+
+            for (const size_t n : kCounts) {
+                PreciseLinearRamp jumped = base;
+                jumped.advanceSamples(n);
+                PreciseLinearRamp stepped = base;
+                for (size_t k = 0; k < n; ++k) stepped.advance();
+                INFO((durationMode ? "duration" : "rate") << " mode, " << pre << " samples in, n = " << n);
+                CHECK(jumped.current() == stepped.current());
+                CHECK(jumped.elapsed() == stepped.elapsed());
+                CHECK(jumped.isActive() == stepped.isActive());
+                CHECK(jumped.start() == stepped.start());
+                CHECK(jumped.target() == stepped.target());
+            }
+        }
+    }
+}
+
+TEST_CASE("PreciseLinearRamp_RetargetAndRetime", "[primitives][smoother]") {
+    SECTION("a retarget mid-glide starts from current()") {
+        PreciseLinearRamp ramp;
+        ramp.snapTo(0.0);
+        ramp.setRatePerSample(0.001);
+        ramp.retarget(10.0);
+        ramp.advanceSamples(1000);
+        const double here = ramp.current();
+        REQUIRE(here == Approx(1.0).margin(1e-12));
+        ramp.retarget(-5.0);
+        CHECK(ramp.start() == here);
+        CHECK(ramp.target() == -5.0);
+        CHECK(ramp.elapsed() == 0);
+        CHECK(ramp.isActive());
+        CHECK(ramp.current() == here);
+        ramp.advance();
+        CHECK(ramp.current() == Approx(here - 0.001).margin(1e-12));
+    }
+
+    SECTION("setRatePerSample mid-glide keeps the position and the target") {
+        PreciseLinearRamp ramp;
+        ramp.snapTo(0.0);
+        ramp.setRatePerSample(0.001);
+        ramp.retarget(10.0);
+        ramp.advanceSamples(500);
+        const double here = ramp.current();
+        ramp.setRatePerSample(0.002);
+        CHECK(ramp.current() == here);
+        CHECK(ramp.start() == here);
+        CHECK(ramp.target() == 10.0);
+        CHECK(ramp.elapsed() == 0);
+        CHECK(ramp.isActive());
+        ramp.advance();
+        CHECK(ramp.current() == Approx(here + 0.002).margin(1e-12));
+    }
+
+    SECTION("setDurationSamples mid-glide keeps the position, the remainder lasts the new length") {
+        PreciseLinearRamp ramp;
+        ramp.snapTo(0.0);
+        ramp.setDurationSamples(1000.0);
+        ramp.retarget(1.0);
+        ramp.advanceSamples(250);
+        const double here = ramp.current();
+        REQUIRE(here == Approx(0.25).margin(1e-12));
+        ramp.setDurationSamples(300.0);
+        CHECK(ramp.current() == here);
+        CHECK(ramp.target() == 1.0);
+        ramp.advanceSamples(299);
+        CHECK(ramp.isActive());
+        ramp.advance();
+        CHECK_FALSE(ramp.isActive());
+        CHECK(ramp.current() == 1.0);
+    }
+
+    SECTION("restartFrom sets the start and keeps the target") {
+        PreciseLinearRamp ramp;
+        ramp.snapTo(0.0);
+        ramp.setRatePerSample(0.01);
+        ramp.retarget(5.0);
+        ramp.advanceSamples(100);
+        ramp.restartFrom(2.0);
+        CHECK(ramp.start() == 2.0);
+        CHECK(ramp.target() == 5.0);
+        CHECK(ramp.elapsed() == 0);
+        CHECK(ramp.isActive());
+        CHECK(ramp.current() == 2.0);
+        ramp.restartFrom(5.0);  // at the target: the glide is over
+        CHECK_FALSE(ramp.isActive());
+        PreciseLinearRamp idle;
+        idle.snapTo(3.0);
+        idle.restartFrom(1.0);  // an idle ramp stays idle
+        CHECK_FALSE(idle.isActive());
+        CHECK(idle.current() == 3.0);
+    }
+
+    SECTION("rate 0 never lands: a pure counter between start and target") {
+        PreciseLinearRamp ramp;
+        ramp.snapTo(0.0);
+        ramp.setRatePerSample(0.0);
+        ramp.retarget(1.0);
+        for (int i = 0; i < 1000; ++i) ramp.advance();
+        ramp.advanceSamples(10'000'000);
+        CHECK(ramp.isActive());
+        CHECK(ramp.elapsed() == 10'001'000);
+        CHECK(ramp.start() == 0.0);
+        CHECK(ramp.target() == 1.0);
+        CHECK(ramp.current() == 0.0);
+    }
+
+    SECTION("snapTo ends a glide on the value") {
+        PreciseLinearRamp ramp;
+        ramp.setRatePerSample(0.01);
+        ramp.retarget(5.0);
+        ramp.advanceSamples(10);
+        ramp.snapTo(-2.0);
+        CHECK_FALSE(ramp.isActive());
+        CHECK(ramp.current() == -2.0);
+        CHECK(ramp.start() == -2.0);
+        CHECK(ramp.target() == -2.0);
+        CHECK(ramp.elapsed() == 0);
+        ramp.retarget(-2.0);  // to where it is: no glide
+        CHECK_FALSE(ramp.isActive());
+    }
+}
+
+TEST_CASE("PreciseLinearRamp_IsPartitionInvariant", "[primitives][smoother][partition]") {
+    const auto input = preciseRampRetargetInput();
+    for (const bool durationMode : {false, true}) {
+        DYNAMIC_SECTION((durationMode ? "duration mode" : "rate mode")) {
+            const auto factory = [durationMode] {
+                RampReader rr;
+                rr.r.snapTo(0.0);
+                if (durationMode) {
+                    rr.r.setDurationSamples(3000.0);
+                } else {
+                    rr.r.setRatePerSample(1.0 / 3000.0);
+                }
+                return rr;
+            };
+            // Bar 0: the ramp depends only on the absolute sample, so every cut is bit-identical.
+            Krate::TestSupport::checkPartitionInvariant(factory, renderPreciseRamp, input, 0.0);
         }
     }
 }

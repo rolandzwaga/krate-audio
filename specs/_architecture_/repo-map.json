@@ -85,12 +85,12 @@
     "core": {
       "index": 0,
       "folder": "dsp/include/krate/dsp/core",
-      "header_count": 45
+      "header_count": 46
     },
     "primitives": {
       "index": 1,
       "folder": "dsp/include/krate/dsp/primitives",
-      "header_count": 57
+      "header_count": 58
     },
     "processors": {
       "index": 2,
