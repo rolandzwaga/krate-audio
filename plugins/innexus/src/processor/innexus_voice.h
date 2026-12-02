@@ -134,11 +134,24 @@ struct InnexusVoice
     // Methods
     // =========================================================================
 
-    /// Prepare voice for processing at the given sample rate.
+    /// Block-rate audit ruling R22 (b): the physical model's modal bank is
+    /// prepared for the host RATE only (its modes ring at their Hz at every
+    /// rate), while its 2 ms coefficient smoothing, 5 ms envelope attack,
+    /// 5 / 30 ms energy followers and the voice's 10 ms mallet choke stay at
+    /// the values the factory presets were voiced with (0: off). Option (a),
+    /// the full dynamics, is this constant set to true.
+    static constexpr bool kPhysicalModelDynamics = false;
+
+    /// Prepare voice for processing at the given sample rate: every member that
+    /// needs only the rate and the voice index (the residual synthesizer also
+    /// needs the analysis FFT and hop sizes; its owner prepares it).
     void prepare(double sampleRate, uint32_t voiceIndex = 0)
     {
         oscillatorBank.prepare(sampleRate);
         modalResonator.prepare(sampleRate);
+        modalResonator.setDynamicsEnabled(kPhysicalModelDynamics);
+        // Spec 128: Prepare impact exciter per voice
+        impactExciter.prepare(sampleRate, voiceIndex);
         waveguideString.prepare(sampleRate);
         waveguideString.prepareVoice(voiceIndex);
         adsr.prepare(static_cast<float>(sampleRate));
@@ -151,10 +164,11 @@ struct InnexusVoice
         // Spec 131: Prepare body resonance per voice
         bodyResonance.prepare(sampleRate);
 
-        // Spec 128: Compute choke envelope coefficient (~10ms decay to 1.0)
+        // Spec 128: Compute choke envelope coefficient (~10ms decay to 1.0);
+        // 0 (the choke recovers in one sample) under ruling R22 (b)
         constexpr float kChokeTimeMs = 10.0f;
         float chokeSamples = kChokeTimeMs * 0.001f * static_cast<float>(sampleRate);
-        chokeEnvelopeCoeff_ = std::exp(-1.0f / chokeSamples);
+        chokeEnvelopeCoeff_ = kPhysicalModelDynamics ? std::exp(-1.0f / chokeSamples) : 0.0f;
     }
 
     /// Reset all voice state to idle defaults.

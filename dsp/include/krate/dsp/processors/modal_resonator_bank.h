@@ -274,12 +274,28 @@ public:
     void prepare(double sampleRate) noexcept override
     {
         sampleRate_ = static_cast<float>(sampleRate);
-        smoothCoeff_ = std::exp(-1.0f / (kSmoothingTimeMs * 0.001f * sampleRate_));
-        envelopeAttackCoeff_ = std::exp(-1.0f / (kEnvelopeAttackMs * 0.001f * sampleRate_));
-        // Energy follower EMA coefficients (FR-023)
-        controlAlpha_ = std::exp(-1.0f / (kControlEnergyTauMs * 0.001f * sampleRate_));
-        perceptualAlpha_ = std::exp(-1.0f / (kPerceptualEnergyTauMs * 0.001f * sampleRate_));
+        applyDynamicsCoefficients();
         prepared_ = true;
+    }
+
+    /// Switch the bank's dynamics: the 2 ms coefficient smoothing, the 5 ms
+    /// envelope attack and the 5 / 30 ms energy followers. On (the default),
+    /// `prepare()` computes them for its rate. Off, they stay at the values of
+    /// a bank that was never prepared (exactly 0), while the rate still
+    /// follows `prepare()`. Takes effect at once and survives later
+    /// `prepare()` calls. Block-rate audit ruling R22 (b): Innexus prepares
+    /// its per-voice bank for the rate only and switches the dynamics off, so
+    /// the 44.1 kHz render its factory presets were voiced with does not move.
+    void setDynamicsEnabled(bool on) noexcept
+    {
+        dynamicsEnabled_ = on;
+        applyDynamicsCoefficients();
+    }
+
+    /// @return true when the dynamics are on (see setDynamicsEnabled).
+    [[nodiscard]] bool getDynamicsEnabled() const noexcept
+    {
+        return dynamicsEnabled_;
     }
 
     /// Reset all filter states and envelope state to zero. Ends any release
@@ -998,6 +1014,27 @@ public:
     }
 
 private:
+    /// The four dynamics coefficients for sampleRate_: computed when the
+    /// dynamics are on, assigned exactly 0 (the unprepared values) when off.
+    void applyDynamicsCoefficients() noexcept
+    {
+        if (dynamicsEnabled_)
+        {
+            smoothCoeff_ = std::exp(-1.0f / (kSmoothingTimeMs * 0.001f * sampleRate_));
+            envelopeAttackCoeff_ = std::exp(-1.0f / (kEnvelopeAttackMs * 0.001f * sampleRate_));
+            // Energy follower EMA coefficients (FR-023)
+            controlAlpha_ = std::exp(-1.0f / (kControlEnergyTauMs * 0.001f * sampleRate_));
+            perceptualAlpha_ = std::exp(-1.0f / (kPerceptualEnergyTauMs * 0.001f * sampleRate_));
+        }
+        else
+        {
+            smoothCoeff_ = 0.0f;
+            envelopeAttackCoeff_ = 0.0f;
+            controlAlpha_ = 0.0f;
+            perceptualAlpha_ = 0.0f;
+        }
+    }
+
     // Voicing constants (may be promoted to parameters in future phases)
     // kTransientEmphasisGain may be promoted to a user-facing parameter in a future phase
     static constexpr float kTransientEmphasisGain = 4.0f;
@@ -1082,6 +1119,8 @@ private:
     float previousEnvelope_ = 0.0f;
     float envelopeAttackCoeff_ = 0.0f;
     bool prepared_ = false;
+    /// setDynamicsEnabled (ruling R22 (b)); on by default.
+    bool dynamicsEnabled_ = true;
 
     // Output-stage configuration (Phase 11 / spec 145). Defaults preserve the
     // historical "softClip-only at 0.707, no extra gain" behaviour so

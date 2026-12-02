@@ -2468,3 +2468,201 @@ TEST_CASE("ModalResonatorBank retuneModes: a 48-mode membrane pitch sweep keeps 
         CHECK(r96.minDb == Approx(-1.04).margin(0.25));
     }
 }
+
+// =============================================================================
+// setDynamicsEnabled (block-rate audit, BR-062 / ruling R22 (b))
+// =============================================================================
+// Innexus prepares its bank for the RATE only: the smoothing, the envelope
+// attack and the energy followers stay at the values an unprepared bank has (0),
+// so its 44.1 kHz render does not move while the modes ring at their Hz at every
+// host rate.
+
+namespace {
+
+/// One mode (or the harmonic set) struck by one impulse of `impulse`, `seconds`
+/// long at `fs`.
+std::vector<float> r22Render(Krate::DSP::ModalResonatorBank& bank, double fs, double seconds,
+                             float impulse = 0.1f)
+{
+    const auto n = static_cast<size_t>(std::llround(seconds * fs));
+    std::vector<float> out(n);
+    for (size_t i = 0; i < n; ++i)
+        out[i] = bank.processSample(i == 0 ? impulse : 0.0f);
+    return out;
+}
+
+double r22Peak(const std::vector<float>& x)
+{
+    double p = 0.0;
+    for (const float v : x)
+        p = std::max(p, static_cast<double>(std::abs(v)));
+    return p;
+}
+
+double r22MaxDiff(const std::vector<float>& a, const std::vector<float>& b)
+{
+    double d = 0.0;
+    for (size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+        d = std::max(d, std::abs(static_cast<double>(a[i]) - static_cast<double>(b[i])));
+    return d;
+}
+
+/// Frequency over [t0, t1] s from the interpolated positive-going zero crossings.
+double r22ZeroCrossingHz(const std::vector<float>& x, double fs, double t0, double t1)
+{
+    const auto i0 = static_cast<size_t>(std::llround(t0 * fs));
+    const auto i1 = std::min(x.size(), static_cast<size_t>(std::llround(t1 * fs)));
+    double first = -1.0;
+    double last = -1.0;
+    int count = 0;
+    for (size_t i = std::max<size_t>(i0, 1); i < i1; ++i)
+    {
+        if (x[i - 1] < 0.0f && x[i] >= 0.0f)
+        {
+            const double a = x[i - 1];
+            const double b = x[i];
+            const double t = static_cast<double>(i - 1) + (-a / (b - a));
+            if (first < 0.0) first = t;
+            last = t;
+            ++count;
+        }
+    }
+    if (count < 2) return 0.0;
+    return static_cast<double>(count - 1) * fs / (last - first);
+}
+
+/// Time (s) for the RMS envelope (10 ms windows on a 1 ms grid) to fall 20 dB
+/// from its maximum; -1 when it never does.
+double r22Decay20dB(const std::vector<float>& x, double fs)
+{
+    const auto win = static_cast<size_t>(std::llround(0.010 * fs));
+    std::vector<double> env;
+    for (int k = 0;; ++k)
+    {
+        const auto start = static_cast<size_t>(std::llround(0.001 * k * fs));
+        if (start + win > x.size()) break;
+        double sum = 0.0;
+        for (size_t i = start; i < start + win; ++i)
+            sum += static_cast<double>(x[i]) * static_cast<double>(x[i]);
+        env.push_back(std::sqrt(sum / static_cast<double>(win)));
+    }
+    size_t maxIdx = 0;
+    for (size_t i = 1; i < env.size(); ++i)
+        if (env[i] > env[maxIdx]) maxIdx = i;
+    const double target = env[maxIdx] * 0.1;
+    for (size_t i = maxIdx + 1; i < env.size(); ++i)
+    {
+        if (env[i] <= target)
+        {
+            const double d0 = 20.0 * std::log10(env[i - 1]);
+            const double d1 = 20.0 * std::log10(std::max(env[i], 1e-30));
+            const double dt = 20.0 * std::log10(target);
+            const double frac = (d0 - d1) > 0.0 ? (d0 - dt) / (d0 - d1) : 0.0;
+            return 0.001 * (static_cast<double>(i - 1 - maxIdx) + frac);
+        }
+    }
+    return -1.0;
+}
+
+} // anonymous namespace
+
+TEST_CASE("ModalResonatorBank: setDynamicsEnabled(false) keeps the unprepared dynamics at the prepared rate",
+          "[modal_resonator_bank][rate][R22]")
+{
+    using Krate::DSP::ModalResonatorBank;
+
+    SECTION("44.1 kHz: prepared with dynamics off renders as a bank that was never prepared")
+    {
+        ModalResonatorBank a; // never prepared: rate 44100, every dynamics coefficient 0
+        ModalResonatorBank b;
+        b.prepare(44100.0);
+        b.setDynamicsEnabled(false);
+        REQUIRE_FALSE(b.getDynamicsEnabled());
+        REQUIRE(b.isPrepared());
+
+        configureHarmonicModes(a, 220.0f, 8);
+        configureHarmonicModes(b, 220.0f, 8);
+        const auto outA = r22Render(a, 44100.0, 1.0);
+        const auto outB = r22Render(b, 44100.0, 1.0);
+        const double peak = r22Peak(outA);
+        const double diff = r22MaxDiff(outA, outB);
+        INFO("peak " << peak << ", max |A - B| " << diff);
+        REQUIRE(peak > 0.0);
+        CHECK(diff <= 1e-6 * peak);
+    }
+
+    SECTION("96 kHz: a 1000 Hz mode rings at 1000 Hz and decays as at 44.1 kHz")
+    {
+        ModalResonatorBank b96;
+        b96.prepare(96000.0);
+        b96.setDynamicsEnabled(false);
+        configureSingleMode(b96, 1000.0f);
+        const auto out96 = r22Render(b96, 96000.0, 1.0);
+
+        ModalResonatorBank b44;
+        b44.prepare(44100.0);
+        b44.setDynamicsEnabled(false);
+        configureSingleMode(b44, 1000.0f);
+        const auto out44 = r22Render(b44, 44100.0, 1.0);
+
+        // Why the prepare matters: a bank left at its default 44100 and run at
+        // 96 kHz rings at 1000 x 96000 / 44100 = 2177 Hz.
+        ModalResonatorBank unprepared;
+        configureSingleMode(unprepared, 1000.0f);
+        const auto outU = r22Render(unprepared, 96000.0, 1.0);
+
+        const double f96 = r22ZeroCrossingHz(out96, 96000.0, 0.05, 0.55);
+        const double fU = r22ZeroCrossingHz(outU, 96000.0, 0.05, 0.55);
+        const double cents = 1200.0 * std::log2(f96 / 1000.0);
+        const double d96 = r22Decay20dB(out96, 96000.0);
+        const double d44 = r22Decay20dB(out44, 44100.0);
+        INFO("96 kHz: " << f96 << " Hz (" << cents << " cents), -20 dB decay " << d96 * 1000.0
+                        << " ms; 44.1 kHz: " << d44 * 1000.0 << " ms; unprepared at 96 kHz: " << fU << " Hz");
+        CHECK(std::abs(cents) <= 1.0);
+        REQUIRE(d44 > 0.0);
+        REQUIRE(d96 > 0.0);
+        CHECK(std::abs(d96 - d44) <= 0.02 * d44);
+        CHECK(fU == Approx(1000.0 * 96000.0 / 44100.0).epsilon(0.01));
+    }
+
+    SECTION("setDynamicsEnabled(true) restores the prepared dynamics; off before prepare() stays off")
+    {
+        ModalResonatorBank onOnly; // only prepared
+        onOnly.prepare(48000.0);
+        REQUIRE(onOnly.getDynamicsEnabled());
+
+        ModalResonatorBank offThenOn;
+        offThenOn.prepare(48000.0);
+        offThenOn.setDynamicsEnabled(false);
+        offThenOn.setDynamicsEnabled(true);
+        REQUIRE(offThenOn.getDynamicsEnabled());
+
+        ModalResonatorBank offBeforePrepare;
+        offBeforePrepare.setDynamicsEnabled(false);
+        offBeforePrepare.prepare(48000.0);
+        REQUIRE_FALSE(offBeforePrepare.getDynamicsEnabled());
+        REQUIRE(offBeforePrepare.isPrepared());
+
+        ModalResonatorBank offAfterPrepare;
+        offAfterPrepare.prepare(48000.0);
+        offAfterPrepare.setDynamicsEnabled(false);
+
+        for (auto* bank : {&onOnly, &offThenOn, &offBeforePrepare, &offAfterPrepare})
+            configureHarmonicModes(*bank, 220.0f, 8);
+        const auto outOn = r22Render(onOnly, 48000.0, 1.0);
+        const auto outOffThenOn = r22Render(offThenOn, 48000.0, 1.0);
+        const auto outOffBefore = r22Render(offBeforePrepare, 48000.0, 1.0);
+        const auto outOffAfter = r22Render(offAfterPrepare, 48000.0, 1.0);
+
+        const double peak = r22Peak(outOn);
+        INFO("peak " << peak << "; on vs off->on " << r22MaxDiff(outOn, outOffThenOn)
+                     << "; off-before vs off-after " << r22MaxDiff(outOffBefore, outOffAfter)
+                     << "; on vs off " << r22MaxDiff(outOn, outOffAfter));
+        REQUIRE(peak > 0.0);
+        CHECK(r22MaxDiff(outOn, outOffThenOn) <= 1e-6 * peak);
+        CHECK(r22MaxDiff(outOffBefore, outOffAfter) <= 1e-6 * peak);
+        // The switch is not vacuous: the 5 ms envelope attack and the 2 ms
+        // coefficient smoothing change the render.
+        CHECK(r22MaxDiff(outOn, outOffAfter) > 1e-3 * peak);
+    }
+}

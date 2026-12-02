@@ -800,25 +800,13 @@ Innexus_BlockRate_Presets_Null_7|preset:Strings/Bowed_Cello|block-null|44.1k/var
 Innexus_BlockRate_Presets_Null_7|preset:Strings/String_Ensemble|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-055
 Innexus_BlockRate_Presets_Null_7|preset:Strings/String_Ensemble|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
 Innexus_BlockRate_Presets_Null_7|preset:Strings/String_Ensemble|block-null|44.1k/varying vs 512|residual_peak_db  # BR-055
-Innexus_BlockRate_Presets_Rate_0|preset:Brass and Winds/Brass_Section|rate|192k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_0|preset:Brass and Winds/Brass_Section|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Brass and Winds/Brass_Section|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Brass and Winds/Brass_Section|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Brass and Winds/Brass_Section|rate|96k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_0|preset:Brass and Winds/Brass_Section|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Brass and Winds/Brass_Section|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|192k vs 44.1k|correlation  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|48k vs 44.1k|attack_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|48k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|48k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|96k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Drums and Perc/Cymbal_Wash|rate|96k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Found Sound/Alien_Transmission|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Found Sound/Alien_Transmission|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Found Sound/Alien_Transmission|rate|48k vs 44.1k|centroid_pct  # BR-187
@@ -826,135 +814,69 @@ Innexus_BlockRate_Presets_Rate_0|preset:Found Sound/Alien_Transmission|rate|96k 
 Innexus_BlockRate_Presets_Rate_0|preset:Found Sound/Alien_Transmission|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|192k vs 44.1k|correlation  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|192k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|48k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|48k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|48k vs 44.1k|release_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|48k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|96k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|96k vs 44.1k|release_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_0|preset:Keys/Glass_Bells|rate|96k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Pads and Drones/Bowed_Ambient|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Pads and Drones/Bowed_Ambient|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Voice/Choir_Sustain|rate|192k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Drums and Perc/Gamelan_Gong|rate|192k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Drums and Perc/Gamelan_Gong|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Drums and Perc/Gamelan_Gong|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Drums and Perc/Gamelan_Gong|rate|48k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Drums and Perc/Gamelan_Gong|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Drums and Perc/Gamelan_Gong|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Found Sound/Bowed_Glass|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Found Sound/Bowed_Glass|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Found Sound/Bowed_Glass|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Found Sound/Bowed_Glass|rate|48k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Found Sound/Bowed_Glass|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Found Sound/Bowed_Glass|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|192k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|192k vs 44.1k|correlation  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|48k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|48k vs 44.1k|correlation  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|96k vs 44.1k|correlation  # BR-187
-Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|96k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_1|preset:Voice/Ethereal_Soprano|rate|96k vs 44.1k|band_distance_db  # BR-187
+Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|attack_ms  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|centroid_pct  # BR-187
+Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|onset_ms[0]  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|peak_db  # BR-187
-Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|48k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|48k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|96k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|192k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|192k vs 44.1k|release_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|48k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|48k vs 44.1k|release_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|48k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|96k vs 44.1k|peak_db  # BR-187
-Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|96k vs 44.1k|release_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|96k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|192k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|48k vs 44.1k|band_distance_db  # BR-187
+Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|96k vs 44.1k|attack_ms  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Drums and Perc/Noise_Burst|rate|192k vs 44.1k|band_distance_db  # BR-188
 Innexus_BlockRate_Presets_Rate_3|preset:Found Sound/Field_Recording|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|192k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|192k vs 44.1k|correlation  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|48k vs 44.1k|attack_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|48k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|48k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|96k vs 44.1k|correlation  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Keys/Music_Box|rate|96k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|192k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|192k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|48k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|48k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|96k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Strings/Piano_Harmonics|rate|96k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_4|preset:Brass and Winds/Flute_Breath|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_4|preset:Brass and Winds/Flute_Breath|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|192k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|192k vs 44.1k|peak_db  # BR-187
-Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|48k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|48k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|48k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|96k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|96k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|96k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_4|preset:Voice/Vocal_Drone|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_4|preset:Voice/Vocal_Drone|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|192k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|48k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|96k vs 44.1k|centroid_pct  # BR-187
+Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|96k vs 44.1k|peak_db  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Presets_Rate_5|preset:Drums and Perc/Tonal_Percussion|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Drums and Perc/Tonal_Percussion|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|192k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|192k vs 44.1k|peak_db  # BR-187
-Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|48k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|48k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|96k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Strings/Plucked_Guitar|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Strings/Plucked_Guitar|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Strings/Plucked_Guitar|rate|192k vs 44.1k|decay_ms  # BR-190
@@ -963,66 +885,30 @@ Innexus_BlockRate_Presets_Rate_5|preset:Strings/Plucked_Guitar|rate|96k vs 44.1k
 Innexus_BlockRate_Presets_Rate_5|preset:Strings/Plucked_Guitar|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Strings/Plucked_Guitar|rate|96k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_5|preset:Strings/Plucked_Guitar|rate|96k vs 44.1k|peak_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|192k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|192k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|48k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|48k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|96k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Drums and Perc/Tuned_Drum|rate|96k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|192k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|192k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|192k vs 44.1k|peak_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|48k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|48k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|96k vs 44.1k|peak_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Found Sound/Object_Study|rate|96k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|192k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|192k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|48k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_6|preset:Keys/Struck_Marimba|rate|96k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_6|preset:Strings/Sitar_Drone|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_6|preset:Strings/Sitar_Drone|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_6|preset:Strings/Sitar_Drone|rate|192k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_6|preset:Strings/Sitar_Drone|rate|48k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_6|preset:Strings/Sitar_Drone|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|192k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|192k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|192k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|192k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|48k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|48k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|96k vs 44.1k|decay_ms  # BR-190
-Innexus_BlockRate_Presets_Rate_7|preset:Drums and Perc/Wood_Block|rate|96k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|192k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|48k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|48k vs 44.1k|rms_db  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|96k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|96k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|96k vs 44.1k|rms_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Strings/Bowed_Cello|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Strings/Bowed_Cello|rate|192k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Strings/Bowed_Cello|rate|96k vs 44.1k|band_distance_db  # BR-187
@@ -1031,21 +917,15 @@ Innexus_BlockRate_Presets_Rate_7|preset:Strings/Bowed_Cello|rate|96k vs 44.1k|pe
 Innexus_BlockRate_Presets_Rate_7|preset:Strings/String_Ensemble|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Rate_broad-residual_192k|body-sympathetic|rate|192k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|body-sympathetic|rate|192k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_broad-residual_192k|body-sympathetic|rate|192k vs 44.1k|peak_db  # BR-189
-Innexus_BlockRate_Rate_broad-residual_192k|body-sympathetic|rate|192k vs 44.1k|rms_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-oversampled|rate|192k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-oversampled|rate|192k vs 44.1k|centroid_pct  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-waveguide|rate|192k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-waveguide|rate|192k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_broad-residual_192k|pm-impact-modal|rate|192k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Rate_broad-residual_192k|pm-impact-modal|rate|192k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|pm-impact-modal|rate|192k vs 44.1k|centroid_pct  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|pm-impact-modal|rate|192k vs 44.1k|rms_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|pm-residual-waveguide|rate|192k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|pm-residual-waveguide|rate|192k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_broad-residual_48k|body-sympathetic|rate|48k vs 44.1k|band_distance_db  # BR-189
-Innexus_BlockRate_Rate_broad-residual_48k|body-sympathetic|rate|48k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_broad-residual_48k|body-sympathetic|rate|48k vs 44.1k|rms_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_48k|pm-bow-oversampled|rate|48k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_48k|pm-bow-oversampled|rate|48k vs 44.1k|centroid_pct  # BR-189
 Innexus_BlockRate_Rate_broad-residual_48k|pm-bow-oversampled|rate|48k vs 44.1k|peak_db  # BR-189
@@ -1056,18 +936,10 @@ Innexus_BlockRate_Rate_broad-residual_48k|pm-bow-waveguide|rate|48k vs 44.1k|cen
 Innexus_BlockRate_Rate_broad-residual_48k|pm-bow-waveguide|rate|48k vs 44.1k|peak_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_48k|pm-bow-waveguide|rate|48k vs 44.1k|release_ms  # BR-190
 Innexus_BlockRate_Rate_broad-residual_48k|pm-bow-waveguide|rate|48k vs 44.1k|rms_db  # BR-189
-Innexus_BlockRate_Rate_broad-residual_48k|pm-impact-modal|rate|48k vs 44.1k|band_distance_db  # BR-189
-Innexus_BlockRate_Rate_broad-residual_48k|pm-impact-modal|rate|48k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_broad-residual_48k|pm-impact-modal|rate|48k vs 44.1k|pitch_cents[0]  # BR-062
-Innexus_BlockRate_Rate_broad-residual_48k|pm-impact-modal|rate|48k vs 44.1k|release_ms  # BR-190
 Innexus_BlockRate_Rate_broad-residual_48k|pm-residual-waveguide|rate|48k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_48k|pm-residual-waveguide|rate|48k vs 44.1k|centroid_pct  # BR-189
 Innexus_BlockRate_Rate_broad-residual_48k|pm-residual-waveguide|rate|48k vs 44.1k|peak_db  # BR-189
-Innexus_BlockRate_Rate_broad-residual_96k|body-sympathetic|rate|96k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Rate_broad-residual_96k|body-sympathetic|rate|96k vs 44.1k|band_distance_db  # BR-189
-Innexus_BlockRate_Rate_broad-residual_96k|body-sympathetic|rate|96k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_broad-residual_96k|body-sympathetic|rate|96k vs 44.1k|peak_db  # BR-189
-Innexus_BlockRate_Rate_broad-residual_96k|body-sympathetic|rate|96k vs 44.1k|rms_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_96k|pm-bow-oversampled|rate|96k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_96k|pm-bow-oversampled|rate|96k vs 44.1k|centroid_pct  # BR-189
 Innexus_BlockRate_Rate_broad-residual_96k|pm-bow-oversampled|rate|96k vs 44.1k|peak_db  # BR-189
@@ -1076,7 +948,6 @@ Innexus_BlockRate_Rate_broad-residual_96k|pm-bow-waveguide|rate|96k vs 44.1k|cen
 Innexus_BlockRate_Rate_broad-residual_96k|pm-bow-waveguide|rate|96k vs 44.1k|peak_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_96k|pm-impact-modal|rate|96k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_96k|pm-impact-modal|rate|96k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_broad-residual_96k|pm-impact-modal|rate|96k vs 44.1k|release_ms  # BR-190
 Innexus_BlockRate_Rate_broad-residual_96k|pm-impact-modal|rate|96k vs 44.1k|rms_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_96k|pm-residual-waveguide|rate|96k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_96k|pm-residual-waveguide|rate|96k vs 44.1k|centroid_pct  # BR-189
@@ -1093,24 +964,15 @@ Innexus_BlockRate_Rate_broad-sidechain_96k|sc-freeze|rate|96k vs 44.1k|centroid_
 Innexus_BlockRate_Rate_broad-sidechain_96k|sc-freeze|rate|96k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_broad-sidechain_96k|sc-freeze|rate|96k vs 44.1k|rms_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_evolution_48k|evolution|rate|48k vs 44.1k|attack_ms  # BR-190
-Innexus_BlockRate_Rate_file48-pm-modal_176k|file48-pm-modal|rate|176.4k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Rate_file48-pm-modal_176k|file48-pm-modal|rate|176.4k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_file48-pm-modal_176k|file48-pm-modal|rate|176.4k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_file48-pm-modal_176k|file48-pm-modal|rate|176.4k vs 44.1k|rms_db  # BR-189
-Innexus_BlockRate_Rate_file48-pm-modal_192k|file48-pm-modal|rate|192k vs 44.1k|attack_ms  # BR-190
 Innexus_BlockRate_Rate_file48-pm-modal_192k|file48-pm-modal|rate|192k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_file48-pm-modal_192k|file48-pm-modal|rate|192k vs 44.1k|centroid_pct  # BR-189
 Innexus_BlockRate_Rate_file48-pm-modal_192k|file48-pm-modal|rate|192k vs 44.1k|rms_db  # BR-189
-Innexus_BlockRate_Rate_file48-pm-modal_48k|file48-pm-modal|rate|48k vs 44.1k|band_distance_db  # BR-189
-Innexus_BlockRate_Rate_file48-pm-modal_48k|file48-pm-modal|rate|48k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_file48-pm-modal_48k|file48-pm-modal|rate|48k vs 44.1k|pitch_cents[0]  # BR-062
-Innexus_BlockRate_Rate_file48-pm-modal_48k|file48-pm-modal|rate|48k vs 44.1k|release_ms  # BR-190
 Innexus_BlockRate_Rate_file48-pm-modal_88k|file48-pm-modal|rate|88.2k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_file48-pm-modal_88k|file48-pm-modal|rate|88.2k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_file48-pm-modal_88k|file48-pm-modal|rate|88.2k vs 44.1k|rms_db  # BR-189
 Innexus_BlockRate_Rate_file48-pm-modal_96k|file48-pm-modal|rate|96k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_file48-pm-modal_96k|file48-pm-modal|rate|96k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_file48-pm-modal_96k|file48-pm-modal|rate|96k vs 44.1k|release_ms  # BR-190
 Innexus_BlockRate_Rate_file48-pm-modal_96k|file48-pm-modal|rate|96k vs 44.1k|rms_db  # BR-189
 Innexus_BlockRate_Rate_mod-free_176k|mod-free|rate|176.4k vs 44.1k|decay_ms  # BR-190
 Innexus_BlockRate_Rate_mod-free_192k|mod-free|rate|192k vs 44.1k|decay_ms  # BR-190
@@ -1121,23 +983,24 @@ Innexus_BlockRate_Rate_mod-free_96k|mod-free|rate|96k vs 44.1k|decay_ms  # BR-19
 Innexus_BlockRate_Rate_mod-free_96k|mod-free|rate|96k vs 44.1k|release_ms  # BR-190
 Innexus_BlockRate_Rate_pm-bow-modal_176k|pm-bow-modal|rate|176.4k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_pm-bow-modal_176k|pm-bow-modal|rate|176.4k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_pm-bow-modal_176k|pm-bow-modal|rate|176.4k vs 44.1k|pitch_cents[0]  # BR-062
+Innexus_BlockRate_Rate_pm-bow-modal_176k|pm-bow-modal|rate|176.4k vs 44.1k|pitch_cents[0]  # BR-190
 Innexus_BlockRate_Rate_pm-bow-modal_176k|pm-bow-modal|rate|176.4k vs 44.1k|release_ms  # BR-190
+Innexus_BlockRate_Rate_pm-bow-modal_176k|pm-bow-modal|rate|176.4k vs 44.1k|rms_db  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Rate_pm-bow-modal_192k|pm-bow-modal|rate|192k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_pm-bow-modal_192k|pm-bow-modal|rate|192k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_pm-bow-modal_192k|pm-bow-modal|rate|192k vs 44.1k|peak_db  # BR-189
-Innexus_BlockRate_Rate_pm-bow-modal_192k|pm-bow-modal|rate|192k vs 44.1k|pitch_cents[0]  # BR-062
+Innexus_BlockRate_Rate_pm-bow-modal_192k|pm-bow-modal|rate|192k vs 44.1k|pitch_cents[0]  # BR-190
 Innexus_BlockRate_Rate_pm-bow-modal_192k|pm-bow-modal|rate|192k vs 44.1k|release_ms  # BR-190
-Innexus_BlockRate_Rate_pm-bow-modal_48k|pm-bow-modal|rate|48k vs 44.1k|band_distance_db  # BR-189
-Innexus_BlockRate_Rate_pm-bow-modal_48k|pm-bow-modal|rate|48k vs 44.1k|pitch_cents[0]  # BR-062
+Innexus_BlockRate_Rate_pm-bow-modal_192k|pm-bow-modal|rate|192k vs 44.1k|rms_db  # BR-189 ruled 2026-12-02
+Innexus_BlockRate_Rate_pm-bow-modal_48k|pm-bow-modal|rate|48k vs 44.1k|pitch_cents[0]  # BR-190
 Innexus_BlockRate_Rate_pm-bow-modal_48k|pm-bow-modal|rate|48k vs 44.1k|release_ms  # BR-190
 Innexus_BlockRate_Rate_pm-bow-modal_88k|pm-bow-modal|rate|88.2k vs 44.1k|band_distance_db  # BR-189
-Innexus_BlockRate_Rate_pm-bow-modal_88k|pm-bow-modal|rate|88.2k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_pm-bow-modal_88k|pm-bow-modal|rate|88.2k vs 44.1k|pitch_cents[0]  # BR-062
+Innexus_BlockRate_Rate_pm-bow-modal_88k|pm-bow-modal|rate|88.2k vs 44.1k|pitch_cents[0]  # BR-190
 Innexus_BlockRate_Rate_pm-bow-modal_88k|pm-bow-modal|rate|88.2k vs 44.1k|release_ms  # BR-190
+Innexus_BlockRate_Rate_pm-bow-modal_88k|pm-bow-modal|rate|88.2k vs 44.1k|rms_db  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Rate_pm-bow-modal_96k|pm-bow-modal|rate|96k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_pm-bow-modal_96k|pm-bow-modal|rate|96k vs 44.1k|centroid_pct  # BR-189
-Innexus_BlockRate_Rate_pm-bow-modal_96k|pm-bow-modal|rate|96k vs 44.1k|pitch_cents[0]  # BR-062
+Innexus_BlockRate_Rate_pm-bow-modal_96k|pm-bow-modal|rate|96k vs 44.1k|peak_db  # BR-189 ruled 2026-12-02
+Innexus_BlockRate_Rate_pm-bow-modal_96k|pm-bow-modal|rate|96k vs 44.1k|pitch_cents[0]  # BR-190
 Innexus_BlockRate_Rate_pm-bow-modal_96k|pm-bow-modal|rate|96k vs 44.1k|release_ms  # BR-190
 Innexus_BlockRate_Rate_pm-impact-waveguide_176k|pm-impact-waveguide|rate|176.4k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_pm-impact-waveguide_176k|pm-impact-waveguide|rate|176.4k vs 44.1k|centroid_pct  # BR-189
@@ -1152,8 +1015,14 @@ Innexus_BlockRate_Rate_pm-impact-waveguide_88k|pm-impact-waveguide|rate|88.2k vs
 Innexus_BlockRate_Rate_pm-impact-waveguide_96k|pm-impact-waveguide|rate|96k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_pm-impact-waveguide_96k|pm-impact-waveguide|rate|96k vs 44.1k|centroid_pct  # BR-189
 Innexus_BlockRate_Rate_pm-residual-modal_176k|pm-residual-modal|rate|176.4k vs 44.1k|release_ms  # BR-190
+Innexus_BlockRate_Rate_pm-residual-modal_192k|pm-residual-modal|rate|192k vs 44.1k|centroid_pct  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Rate_pm-residual-modal_192k|pm-residual-modal|rate|192k vs 44.1k|release_ms  # BR-190
-Innexus_BlockRate_Rate_pm-residual-modal_48k|pm-residual-modal|rate|48k vs 44.1k|release_ms  # BR-190
+Innexus_BlockRate_Rate_pm-residual-modal_48k|pm-residual-modal|rate|48k vs 44.1k|attack_ms  # BR-189 ruled 2026-12-02
+Innexus_BlockRate_Rate_pm-residual-modal_48k|pm-residual-modal|rate|48k vs 44.1k|centroid_pct  # BR-189 ruled 2026-12-02
+Innexus_BlockRate_Rate_pm-residual-modal_48k|pm-residual-modal|rate|48k vs 44.1k|rms_db  # BR-189 ruled 2026-12-02
+Innexus_BlockRate_Rate_pm-residual-modal_88k|pm-residual-modal|rate|88.2k vs 44.1k|release_ms  # BR-189 ruled 2026-12-02
+Innexus_BlockRate_Rate_pm-residual-modal_96k|pm-residual-modal|rate|96k vs 44.1k|centroid_pct  # BR-189 ruled 2026-12-02
+Innexus_BlockRate_Rate_pm-residual-modal_96k|pm-residual-modal|rate|96k vs 44.1k|release_ms  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Rate_residual_176k|residual|rate|176.4k vs 44.1k|band_distance_db  # BR-187, BR-064, BR-065
 Innexus_BlockRate_Rate_residual_192k|residual|rate|192k vs 44.1k|band_distance_db  # BR-187, BR-064, BR-065
 Innexus_BlockRate_Rate_residual_88k|residual|rate|88.2k vs 44.1k|band_distance_db  # BR-187, BR-064, BR-065

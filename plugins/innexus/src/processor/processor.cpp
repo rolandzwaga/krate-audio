@@ -156,7 +156,9 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
         // SC-010: Clean up any pending deletions from previous activation cycle
         cleanupPendingDeletion();
 
-        // Prepare all voices (oscillator banks + residual synths)
+        // Prepare all voices: InnexusVoice::prepare covers every member that
+        // needs only the rate and the voice index (BR-062: the modal resonator
+        // included); the residual synth also needs the analysis FFT and hop.
         {
             const SampleAnalysis* analysis =
                 currentAnalysis_.load(std::memory_order_acquire);
@@ -174,18 +176,9 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
             for (size_t vi = 0; vi < voices_.size(); ++vi)
             {
                 auto& voice = voices_[vi];
-                voice.oscillatorBank.prepare(sampleRate_);
+                voice.prepare(sampleRate_, static_cast<uint32_t>(vi));
                 voice.residualSynth.prepare(
                     fftSize, hopSize, static_cast<float>(sampleRate_));
-                // Spec 128: Prepare impact exciter per voice
-                voice.impactExciter.prepare(sampleRate_, static_cast<uint32_t>(vi));
-                // Spec 130: Prepare bow exciter per voice
-                voice.bowExciter.prepare(sampleRate_);
-                // Spec 129: Prepare waveguide string per voice
-                voice.waveguideString.prepare(sampleRate_);
-                voice.waveguideString.prepareVoice(static_cast<uint32_t>(vi));
-                // Spec 131: Prepare body resonance per voice
-                voice.bodyResonance.prepare(sampleRate_);
             }
         }
 
