@@ -101,6 +101,7 @@ add_executable(disrumpo_tests
     unit/controller/preset_browser_load_test.cpp
     unit/controller/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)
 
     # Editor open/close lifecycle regression (willClose UAF guard)
     unit/controller/editor_lifecycle_test.cpp
@@ -236,6 +237,7 @@ target_compile_definitions(disrumpo_tests
     PRIVATE
         DISRUMPO_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
         DISRUMPO_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        DISRUMPO_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 target_compile_features(disrumpo_tests PRIVATE cxx_std_20)

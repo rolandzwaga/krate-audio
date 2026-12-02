@@ -11,6 +11,7 @@ add_executable(innexus_tests
     unit/vst/innexus_vst_tests.cpp
     unit/vst/preset_state_paths_test.cpp   # specs/state-path-audit: the shared probe and T7.2
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)
     unit/vst/musical_control_vst_tests.cpp
     unit/vst/harmonic_memory_vst_tests.cpp
     unit/vst/test_state_v6.cpp
@@ -227,6 +228,7 @@ target_compile_definitions(innexus_tests
     PRIVATE
         INNEXUS_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
         INNEXUS_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"  # state-path T9.8: the version-2 factory presets, frozen
+        INNEXUS_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 target_compile_features(innexus_tests PRIVATE cxx_std_20)
