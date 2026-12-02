@@ -486,6 +486,12 @@ See `dsp-architecture` skill for interpolation selection, oversampling, DC block
 7. [ ] Commit
 ```
 
+**A green result is final: never rebuild or re-run what already passed on the same code** (user, 2026-12-02). Step 4
+means once per change, not again at every merge, wave or commit. A fix workflow's integrator re-tests only what two
+tasks of one wave overlap on (a file both changed, a conflict resolution, a shared header one changed that the other
+includes), scoped with `--base <previous wave snapshot>`, never the default `HEAD`; file-disjoint waves need no
+rebuild and no gate. The block-rate fix integrator spent 9 min per wave re-testing lane-green work (git merge: 6 s).
+
 For **bug fixes**, step 1 is "Write test reproducing the bug" and verify it fails before fixing.
 
 ### Pluginval
