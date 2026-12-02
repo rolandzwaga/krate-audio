@@ -22,6 +22,7 @@
 #include <krate/dsp/core/euclidean_pattern.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/pattern_freeze_types.h>
+#include <krate/dsp/core/transport_sync.h>
 
 #include <algorithm>
 #include <cmath>
@@ -223,50 +224,85 @@ public:
     // Bar-phased processing (specs/iterum-freeze/design.md 4.2)
     // =========================================================================
 
-    /// @brief Fires the callback for every step boundary k * beatsPerStep with k > the last fired index and
-    /// k * beatsPerStep < posBeats + (numSamples - 0.5) * beatsPerSample, at offset
-    /// clamp(round(...), 0, numSamples - 1), when ((k mod steps) + steps) mod steps is a hit. Boundaries more than
-    /// half a sample before posBeats that were never fired (a jump without rebase) are skipped, not caught up, so
-    /// one call fires at most the boundaries inside its own block.
-    /// @param posBeats Musical position of the block's first sample, in beats
-    /// @param beatsPerSample Beats per sample at the block's tempo
+    /// @brief The absolute sample clock musical boundaries are placed on (block-rate audit BR-158).
+    ///
+    /// The sample of a position b in beats is anchorSample + llround((b - anchorBeats) x 60 / tempo x fs): every
+    /// boundary is llround of its exact position from a fixed origin, so it lands on the same sample however the host
+    /// cuts its blocks (a boundary on a half sample, a 1/16 step at 120 BPM and 44.1 kHz, rounds away from zero
+    /// instead of by the last ulp of a per-block position). With the anchor (0, 0) it is ppqToSamples(b, tempo, fs).
+    struct SampleClock {
+        double anchorBeats = 0.0;
+        int64_t anchorSample = 0;
+        double tempoBPM = 120.0;
+        double sampleRate = 44100.0;
+
+        [[nodiscard]] bool valid() const noexcept { return tempoBPM > 0.0 && sampleRate > 0.0; }
+
+        /// The absolute sample of the musical position @p beats
+        [[nodiscard]] int64_t sampleOf(double beats) const noexcept {
+            return anchorSample + ppqToSamples(beats - anchorBeats, tempoBPM, sampleRate);
+        }
+
+        /// The musical position of the absolute sample @p sample, in beats
+        [[nodiscard]] double beatsAt(int64_t sample) const noexcept {
+            return anchorBeats + static_cast<double>(sample - anchorSample) * tempoBPM / (60.0 * sampleRate);
+        }
+
+        /// The largest k with sampleOf(k x interval) < @p sample (-1 for an invalid clock or interval)
+        [[nodiscard]] int64_t lastIndexBefore(int64_t sample, double interval) const noexcept {
+            if (!valid() || !(interval > 0.0)) {
+                return -1;
+            }
+            // musical-time-truncation-ok: a boundary INDEX, floored explicitly, then settled on the integer clock below
+            auto k = static_cast<int64_t>(std::floor(beatsAt(sample) / interval));
+            while (sampleOf(static_cast<double>(k + 1) * interval) < sample) {
+                ++k;
+            }
+            while (sampleOf(static_cast<double>(k) * interval) >= sample) {
+                --k;
+            }
+            return k;
+        }
+    };
+
+    /// @brief Fires the callback for every step boundary B_k = clock.sampleOf(k * beatsPerStep) inside the block,
+    /// blockStart <= B_k < blockStart + numSamples, with k > the last fired index, at offset B_k - blockStart, when
+    /// ((k mod steps) + steps) mod steps is a hit. Boundaries before blockStart that were never fired (a jump without
+    /// rebase) are skipped, not caught up, so one call fires at most the boundaries inside its own block.
+    /// @param clock The absolute sample clock of the block's tempo
+    /// @param blockStart Absolute sample of the block's first sample on that clock
     /// @param numSamples Samples in the block
-    void processFromPosition(double posBeats, double beatsPerSample, size_t numSamples) noexcept {
-        if (numSamples == 0 || !(beatsPerSample > 0.0)) {
+    void processFromPosition(const SampleClock& clock, int64_t blockStart, size_t numSamples) noexcept {
+        if (numSamples == 0 || !clock.valid()) {
             return;
         }
         const double beatsPerStep = static_cast<double>(getBeatsForNote(noteValue_, noteModifier_));
         if (!(beatsPerStep > 0.0)) {
             return;
         }
-        const double end = posBeats + (static_cast<double>(numSamples) - 0.5) * beatsPerSample;
-        const double samplesPerBeat = 1.0 / beatsPerSample;
-        const auto last = static_cast<double>(numSamples - 1);
-        const auto firstInBlock =  // musical-time-truncation-ok: a step INDEX, rounded up explicitly (half-sample guard)
-            static_cast<int64_t>(std::ceil((posBeats - 0.5 * beatsPerSample) / beatsPerStep));
-        for (int64_t k = std::max(lastFiredIndex_ + 1, firstInBlock); static_cast<double>(k) * beatsPerStep < end;
-             ++k) {
+        const int64_t blockEnd = blockStart + static_cast<int64_t>(numSamples);
+        for (int64_t k = std::max(lastFiredIndex_, clock.lastIndexBefore(blockStart, beatsPerStep)) + 1;; ++k) {
+            const int64_t at = clock.sampleOf(static_cast<double>(k) * beatsPerStep);
+            if (at >= blockEnd) {
+                break;
+            }
             lastFiredIndex_ = k;
             const int step = static_cast<int>(((k % steps_) + steps_) % steps_);
             currentStep_ = step;
             if (EuclideanPattern::isHit(pattern_, step, steps_) && triggerCallback_) {
-                const double offset =
-                    std::clamp(std::round((static_cast<double>(k) * beatsPerStep - posBeats) * samplesPerBeat), 0.0,
-                               last);
-                triggerCallback_(step, static_cast<size_t>(offset));
+                triggerCallback_(step, static_cast<size_t>(at - blockStart));
             }
         }
     }
 
-    /// @brief Sets the last fired index to ceil((posBeats - 0.5 * beatsPerSample) / beatsPerStep) - 1 without
-    /// firing: a boundary at posBeats (within half a sample) fires in the next processFromPosition call.
-    void rebase(double posBeats, double beatsPerSample) noexcept {
+    /// @brief Sets the last fired index to the largest k with clock.sampleOf(k * beatsPerStep) < blockStart without
+    /// firing: a boundary on blockStart fires in the next processFromPosition call.
+    void rebase(const SampleClock& clock, int64_t blockStart) noexcept {
         const double beatsPerStep = static_cast<double>(getBeatsForNote(noteValue_, noteModifier_));
-        if (!(beatsPerStep > 0.0)) {
+        if (!(beatsPerStep > 0.0) || !clock.valid()) {
             return;
         }
-        lastFiredIndex_ =  // musical-time-truncation-ok: a step INDEX, rounded up explicitly (half-sample guard)
-            static_cast<int64_t>(std::ceil((posBeats - 0.5 * beatsPerSample) / beatsPerStep)) - 1;
+        lastFiredIndex_ = clock.lastIndexBefore(blockStart, beatsPerStep);
     }
 
     /// @brief The index k of the last step boundary processFromPosition fired (or rebase set)

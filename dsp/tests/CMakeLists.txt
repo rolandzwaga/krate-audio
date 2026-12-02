@@ -401,6 +401,7 @@ add_executable(dsp_systems_tests
     unit/systems/granular_filter_test.cpp
     unit/systems/timevar_comb_bank_tests.cpp
     unit/systems/modulation_engine_test.cpp
+    unit/systems/modulation_engine_cells_test.cpp
     unit/systems/modulation_engine_perf_test.cpp
     unit/systems/unison_engine_test.cpp
     unit/systems/fm_voice_test.cpp
@@ -845,6 +846,7 @@ add_executable(dsp_effects_tests
     unit/effects/ping_pong_delay_test.cpp
     unit/effects/multi_tap_delay_test.cpp
     unit/effects/multi_tap_morph_test.cpp
+    unit/effects/multi_tap_morph_partition_test.cpp
     unit/effects/shimmer_delay_test.cpp
     unit/effects/reverse_delay_test.cpp
     unit/effects/freeze_mode_test.cpp
@@ -855,6 +857,7 @@ add_executable(dsp_effects_tests
     unit/effects/granular_delay_dry_signal_test.cpp
     unit/effects/test_pattern_freeze_mode.cpp
     unit/effects/reverb_test.cpp
+    unit/effects/reverb_partition_test.cpp
     unit/effects/fdn_reverb_test.cpp
     unit/effects/aether_reverb_test.cpp
     unit/effects/aether_reverb_matrix_test.cpp
@@ -1467,6 +1470,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     # auto-vectorization bug. Cap these files at -O2 on GCC/Clang.
     set_source_files_properties(
         unit/effects/reverb_test.cpp
+        # Block-rate audit T2.14: renders the same reverb loop.
+        unit/effects/reverb_partition_test.cpp
         unit/effects/fdn_reverb_test.cpp
         PROPERTIES COMPILE_FLAGS "-fno-fast-math -fno-finite-math-only -ffp-contract=off -O2"
     )

@@ -25,6 +25,7 @@
 #pragma once
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/math_constants.h>
@@ -40,6 +41,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 
 
@@ -252,6 +254,9 @@ public:
         morphSmoother_.snapTo(0.0f);
         feedbackSendSmoother_.snapTo(feedbackAmount_);
 
+        // The pattern morph advances once per reference cell (block-rate audit design 2.9)
+        morphCell_.prepare(ControlClock::referenceTime(512, sampleRate));
+
         prepared_ = true;
     }
 
@@ -266,6 +271,7 @@ public:
         morphSmoother_.snapTo(0.0f);
         feedbackSendSmoother_.snapTo(feedbackAmount_);
         morphing_ = false;
+        morphCell_.reset();
     }
 
     /// @brief Snap all smoothers for immediate parameter application
@@ -680,9 +686,13 @@ public:
             }
         }
 
-        // Update morph if active
-        if (morphing_) {
-            updateMorph(numSamples);
+        // The morph advances through a whole reference cell at each cell tick and the taps take the cell-end position
+        // for the cell (block-rate audit design 2.9), so the taps move at the same absolute samples however the host
+        // cuts its blocks. A tick on the call's first sample is taken here, before the per-call Custom and modulation
+        // work below, in the order a 512-sample call at 44.1 kHz has always had; ticks inside the call are taken in
+        // the piece loop.
+        if (morphing_ && morphCell_.atTick()) {
+            updateMorph(morphCell_.interval());
         }
 
         // Custom: apply the stored ratios, levels and length once per block, after the morph (so the block a morph
@@ -697,12 +707,22 @@ public:
             applyModulation();
         }
 
-        // In chunks no longer than the dry buffer (a longer block used to read its dry signal modulo 8192) or the
-        // prepared block size
+        // Cut at the reference cell's ticks, then in chunks no longer than the dry buffer (a longer block used to
+        // read its dry signal modulo 8192) or the prepared block size
         const size_t chunk = std::max<size_t>(1, std::min(kMaxDryBufferSize, maxBlockSize_));
-        for (size_t offset = 0; offset < numSamples; offset += chunk) {
-            processChunk(left + offset, right + offset, std::min(chunk, numSamples - offset), ctx);
-        }
+        morphCell_.forEachPiece(numSamples, [&](size_t pieceOffset, size_t pieceLength, bool startsOnTick) {
+            if (startsOnTick && pieceOffset > 0 && morphing_) {
+                updateMorph(morphCell_.interval());
+                // The cell a morph into Custom completes in gets the custom levels at once
+                if (!morphing_ && currentTimingPattern_ == TimingPattern::Custom) {
+                    applyCustomTimingPattern();
+                }
+            }
+            for (size_t offset = 0; offset < pieceLength; offset += chunk) {
+                processChunk(left + pieceOffset + offset, right + pieceOffset + offset,
+                             std::min(chunk, pieceLength - offset), ctx);
+            }
+        });
     }
 
 private:
@@ -1134,7 +1154,19 @@ private:
     /// @brief Update pattern morph progress
     void updateMorph(size_t numSamples) noexcept {
         for (size_t s = 0; s < numSamples; ++s) {
+            const float previousProgress = morphSmoother_.getCurrentValue();
             float morphProgress = morphSmoother_.process();
+
+            // Near the end of a long morph at a high rate the per-sample step shrinks to one float ulp of 1.0 or
+            // less: it is then rounded by up to 2x (the morph ends early) and below half an ulp it stalls short of
+            // 0.999 for good (176.4 / 192 kHz). From there the rest of the cell is advanced in closed form
+            // (coefficient^n). At 44.1 and 48 kHz every step is at least two ulps, so this never runs there.
+            constexpr float kOneUlpBelowOne = std::numeric_limits<float>::epsilon() * 0.5f;
+            const bool stalled = morphProgress - previousProgress <= kOneUlpBelowOne && morphProgress < 0.999f;
+            if (stalled) {
+                morphSmoother_.advanceSamples(numSamples - s - 1);
+                morphProgress = morphSmoother_.getCurrentValue();
+            }
 
             // Check if morph is complete
             if (morphProgress >= 0.999f) {
@@ -1152,6 +1184,9 @@ private:
                 float time = morphStartTimes_[i] + morphProgress *
                             (morphTargetTimes_[i] - morphStartTimes_[i]);
                 tapManager_.setTapTimeMs(i, time);
+            }
+            if (stalled) {
+                return;  // the rest of the cell was advanced above
             }
         }
     }
@@ -1239,6 +1274,7 @@ private:
     std::array<float, kMaxTaps> morphStartTimes_ = {};
     std::array<float, kMaxTaps> morphTargetTimes_ = {};
     OnePoleSmoother morphSmoother_;
+    ControlClock morphCell_;  ///< The reference cell the morph advances on (block-rate audit design 2.9)
 
     // Feedback parameters
     float feedbackAmount_ = 0.5f;

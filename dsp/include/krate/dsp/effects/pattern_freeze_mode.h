@@ -41,6 +41,8 @@
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/pattern_freeze_types.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
+#include <krate/dsp/core/transport_sync.h>
 #include <krate/dsp/primitives/slice_pool.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/processors/multimode_filter.h>
@@ -160,7 +162,7 @@ public:
         spliceSpan_ = std::max<int64_t>(4, std::llround(static_cast<double>(PatternFreezeConstants::kSpliceSpanMs) * sr / 1000.0));
         spliceSearch_ = std::max<int64_t>(1, std::llround(static_cast<double>(PatternFreezeConstants::kSpliceSearchMs) * sr / 1000.0));
         spliceFade_ = std::max<int64_t>(4, std::llround(static_cast<double>(PatternFreezeConstants::kSpliceFadeMs) * sr / 1000.0));
-        spliceStep_ = std::max<int64_t>(1, std::llround(sr / 44100.0));
+        spliceStep_ = std::max<int64_t>(1, referenceScaledSamples(1.0, sr));
         forcedFade_ = std::max<int64_t>(1, std::llround(static_cast<double>(PatternFreezeConstants::kForcedHeadFadeMs) * sr / 1000.0));
         const auto scratch = static_cast<size_t>(2 * spliceSearch_ + std::max(spliceSpan_, spliceFade_) + 8);
         scratchL_.assign(scratch, 0.0f);
@@ -231,7 +233,8 @@ public:
         firstBlock_ = true;
         wasPlaying_ = false;
         isPlaying_ = false;
-        freeRunPos_ = 0.0;
+        freeRunSample_ = 0;
+        clock_ = SampleClock{.anchorBeats = 0.0, .anchorSample = 0, .tempoBPM = 120.0, .sampleRate = sampleRate_};
         expectedPos_ = 0.0;
         cycleStartIdx_ = 0;
         capClock_.lastIdx = -1;
@@ -573,18 +576,22 @@ public:
         if (!prepared_ || numSamples == 0 || left == nullptr || right == nullptr) {
             return;
         }
+        // The call's first sample on the song's sample clock, computed once: a sub-block starts done samples after it,
+        // never at a position recomputed in floating point (BR-158)
+        const double tempo = clampedTempo(ctx.tempoBPM);
+        const int64_t callStart =
+            detail::isFinite(ctx.projectTimeMusic) ? ppqToSamples(ctx.projectTimeMusic, tempo, sampleRate_) : 0;
         // The event arrays are sized for maxBlockSize: a longer block is processed as consecutive sub-blocks
         size_t done = 0;
         while (done < numSamples) {
             const size_t n = std::min(maxBlockSize_, numSamples - done);
             BlockContext sub = ctx;
             if (done > 0) {
-                const double tempo = clampedTempo(ctx.tempoBPM);
                 sub.projectTimeMusic = ctx.projectTimeMusic + static_cast<double>(done) * tempo / (60.0 * sampleRate_);
                 sub.transportPositionSamples = ctx.transportPositionSamples + static_cast<int64_t>(done);
             }
             sub.blockSize = n;
-            processBlock(left + done, right + done, n, sub);
+            processBlock(left + done, right + done, n, sub, callStart + static_cast<int64_t>(done));
             done += n;
         }
     }
@@ -604,23 +611,32 @@ private:
         int64_t index = 0;
     };
 
-    /// Boundaries k * interval of the musical position, fired by index (design 4.1)
+    /// The absolute sample clock every boundary is placed on (BR-158)
+    using SampleClock = PatternScheduler::SampleClock;
+
+    /// Boundaries k * interval of the musical position, fired by index (design 4.1) at the absolute sample
+    /// clock.sampleOf(k * interval): the same sample however the host cuts its blocks (BR-158)
     struct MusicalClock {
         double interval = 4.0;
         int64_t lastIdx = -1;
 
-        void rebase(double pos, double tolBeats) noexcept {
-            lastIdx = static_cast<int64_t>(std::ceil((pos - tolBeats) / interval)) - 1;
+        /// The last index becomes the largest k whose boundary lies before the block: one on blockStart fires next
+        void rebase(const SampleClock& clock, int64_t blockStart) noexcept {
+            lastIdx = clock.lastIndexBefore(blockStart, interval);
         }
 
-        size_t collect(double pos0, double beatsPerSample, size_t n, ClockEvent* out, size_t cap) noexcept {
-            const double end = pos0 + (static_cast<double>(n) - 0.5) * beatsPerSample;
-            const auto last = static_cast<double>(n - 1);
+        /// Every boundary k > lastIdx before blockStart + n, at offset B_k - blockStart (one missed before the block
+        /// fires at offset 0)
+        size_t collect(const SampleClock& clock, int64_t blockStart, size_t n, ClockEvent* out, size_t cap) noexcept {
+            const int64_t blockEnd = blockStart + static_cast<int64_t>(n);
             size_t count = 0;
-            for (int64_t k = lastIdx + 1; static_cast<double>(k) * interval < end && count < cap; ++k) {
-                const double off =
-                    std::clamp(std::round((static_cast<double>(k) * interval - pos0) / beatsPerSample), 0.0, last);
-                out[count++] = ClockEvent{.offset = static_cast<size_t>(off), .index = k};
+            for (int64_t k = lastIdx + 1; count < cap; ++k) {
+                const int64_t at = clock.sampleOf(static_cast<double>(k) * interval);
+                if (at >= blockEnd) {
+                    break;
+                }
+                const auto offset = static_cast<size_t>(std::max<int64_t>(at - blockStart, 0));
+                out[count++] = ClockEvent{.offset = offset, .index = k};
                 lastIdx = k;
             }
             return count;
@@ -706,18 +722,30 @@ private:
         return detail::isFinite(bpm) ? std::clamp(bpm, kMinTempoBPM, PatternFreezeConstants::kMaxClockTempoBPM) : 120.0;
     }
 
-    void processBlock(float* left, float* right, size_t n, const BlockContext& ctx) noexcept {
+    /// @param syncedStart The block's first sample on the song's sample clock, ppqToSamples(projectTimeMusic) of the
+    ///        call plus the samples of the sub-blocks before it (read only when synced)
+    void processBlock(float* left, float* right, size_t n, const BlockContext& ctx, int64_t syncedStart) noexcept {
         const double tempo = clampedTempo(ctx.tempoBPM);
         spb_ = sampleRate_ * 60.0 / tempo;
         const double bps = 1.0 / spb_;
-        const double tol = 0.5 * bps;
         isPlaying_ = ctx.isPlaying;
         const bool synced = ctx.isPlaying && ctx.projectTimeMusicValid && detail::isFinite(ctx.projectTimeMusic);
         const bool playEdge = ctx.isPlaying && !wasPlaying_;
-        const double pos0 = synced ? ctx.projectTimeMusic : freeRunPos_;
+        // Every boundary is an absolute sample on clock_ (BR-158). Synced: the song's clock from ppq 0 at the block's
+        // tempo. Free-running: the free-run sample counter, its position derived from the anchor of the last jump or
+        // tempo change (at the tempo it was set with), never accumulated per block.
+        const int64_t blockStart = synced ? syncedStart : freeRunSample_;
+        if (synced) {
+            clock_ = SampleClock{.anchorBeats = 0.0, .anchorSample = 0, .tempoBPM = tempo, .sampleRate = sampleRate_};
+        }
+        const double pos0 = synced ? ctx.projectTimeMusic : clock_.beatsAt(blockStart);
         const double delta = pos0 - expectedPos_;
         const bool withinTolerance = std::abs(delta) < std::max(1.0 / 64.0, 0.005 * sampleRate_ / spb_);
         const bool jump = firstBlock_ || playEdge || !withinTolerance;
+        if (!synced && (jump || clock_.tempoBPM != tempo)) {
+            clock_ = SampleClock{.anchorBeats = pos0, .anchorSample = blockStart, .tempoBPM = tempo,
+                                 .sampleRate = sampleRate_};
+        }
 
         applyPatternChange();
         updateHoldState();
@@ -741,33 +769,35 @@ private:
         burstClock_.interval = std::max(burstBeats, 1e-6);
 
         if (jump) {
-            capClock_.rebase(pos0, tol);
+            capClock_.rebase(clock_, blockStart);
             cycleStartIdx_ = capClock_.lastIdx;
-            scheduler_.rebase(pos0, bps);
-            burstClock_.rebase(pos0, tol);
-            const double nearest = std::round(pos0 / lb_) * lb_;
-            if (std::abs(pos0 - nearest) >= tol || captureChanged) {
+            scheduler_.rebase(clock_, blockStart);
+            burstClock_.rebase(clock_, blockStart);
+            // A block that does not start on a capture boundary starts inside a cycle
+            const bool onBoundary =
+                clock_.sampleOf(static_cast<double>(capClock_.lastIdx + 1) * capClock_.interval) == blockStart;
+            if (!onBoundary || captureChanged) {
                 dirty();
             }
         } else {
             if (captureChanged) {
-                capClock_.rebase(pos0, tol);
+                capClock_.rebase(clock_, blockStart);
                 cycleStartIdx_ = capClock_.lastIdx;
                 dirty();
             }
             if (stepChanged) {
-                scheduler_.rebase(pos0, bps);
+                scheduler_.rebase(clock_, blockStart);
             }
             if (burstChanged) {
-                burstClock_.rebase(pos0, tol);
+                burstClock_.rebase(clock_, blockStart);
             }
         }
 
         // The block's events: three fixed arrays, each in offset order (design 4.3)
-        numCaptureEvents_ = capClock_.collect(pos0, bps, n, captureEvents_.data(), eventCapacity_);
+        numCaptureEvents_ = capClock_.collect(clock_, blockStart, n, captureEvents_.data(), eventCapacity_);
         numHitEvents_ = 0;
-        scheduler_.processFromPosition(pos0, bps, n);
-        numBurstEvents_ = burstClock_.collect(pos0, bps, n, burstEvents_.data(), eventCapacity_);
+        scheduler_.processFromPosition(clock_, blockStart, n);
+        numBurstEvents_ = burstClock_.collect(clock_, blockStart, n, burstEvents_.data(), eventCapacity_);
 
         size_t ci = 0;
         size_t hi = 0;
@@ -844,8 +874,8 @@ private:
             right[i] = inR * dryGain + wetR * m;
         }
 
-        freeRunPos_ = pos0 + static_cast<double>(n) * bps;
-        expectedPos_ = freeRunPos_;
+        freeRunSample_ = blockStart + static_cast<int64_t>(n);
+        expectedPos_ = pos0 + static_cast<double>(n) * bps;
         wasPlaying_ = ctx.isPlaying;
         firstBlock_ = false;
     }
@@ -2016,7 +2046,8 @@ private:
     bool firstBlock_ = true;
     bool wasPlaying_ = false;
     bool isPlaying_ = false;
-    double freeRunPos_ = 0.0;
+    int64_t freeRunSample_ = 0;  ///< free-running: the next block's first sample on clock_ (BR-158)
+    SampleClock clock_;          ///< the absolute sample clock of the boundaries (BR-158)
     double expectedPos_ = 0.0;
     double spb_ = 22050.0;
     double lb_ = 4.0;
