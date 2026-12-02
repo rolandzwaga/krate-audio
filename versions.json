@@ -371,29 +371,29 @@
       }
     },
     "Vorago": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "download_url": "https://krateaudio.com/vorago/",
       "release_notes": "",
-      "tag": "vorago/v1.1.0",
-      "pub_date": "2026-11-30T18:19:15Z",
+      "tag": "vorago/v1.1.1",
+      "pub_date": "2026-12-02T08:37:05Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/vorago/v1.1.0",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/vorago/v1.1.1",
       "description": "Dark-Ambient Drone Instrument",
-      "notes_markdown": "### Added\n\n- **Editor zoom** — A **Zoom** menu in the header, right after the preset button, sets the editor to 100, 125, 150, 175 or 200 %. Vorago remembers the size on this computer, so every new Vorago opens at it; it is not saved with the project or presets. On high-resolution displays it scales on top of the system's own display scaling. The Gain and Saturation sliders are a little narrower to make room.",
+      "notes_markdown": "### Fixed\n\n- **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.\n- **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.\n- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows \"Load failed: ...\" in the browser.\n\n### Changed\n\n- **A preset or project that is cut short, or holds an invalid value, loads defaults for the affected settings** — Before, those settings kept whatever the instance had, so the same file could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree. A file Vorago cannot read at all (from a newer version, or empty) is still refused and changes nothing. The 43 factory presets are unchanged.\n- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.0/Vorago-1.1.0-macOS.pkg",
-          "size": 7634670,
-          "sha256": "557680ac8b9ad5530ec1d94acfe93fef4e9b42fe12901af839974d86336d3de4",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9usps/wJUKNT5adzYEq0E1QMu6IwRHJslpQehJjk3dcD3SpqG7MPzwx3W5nuW3jWuKPu928wpGPa3Lhj/k8igw=\ntrusted comment: krate:1:Vorago:1.1.0:darwin-universal:Vorago-1.1.0-macOS.pkg\n59SUk/kzC8KkTN2UgTwVuh2QZqDUUofxt0xvLmeAl6Bk8FMeE3U0rOfGVns1gtnsmh71OabDwiP+Rz8tIN4vDg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.1/Vorago-1.1.1-macOS.pkg",
+          "size": 7644699,
+          "sha256": "4016edb8566276aa58ff70ca1f4977a41830c5f068327b8978f7f61a6e651f3a",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9v2C9HokBfx8ubsj8YRRyGRUNA9twzkoqAQl8Tyka7rYO0GsRi52defTZBwysqLJroQ9/shgmjDvrEQTrje/gU=\ntrusted comment: krate:1:Vorago:1.1.1:darwin-universal:Vorago-1.1.1-macOS.pkg\nqMopp/NcmQDnf3/mACDCuOuMfYDerZGxpfEgI9CaZSG+KlSA/OUtra0CVADNSz1aviMHA64Rr5WxqY1PUuBxAg==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.0/Vorago-1.1.0-Linux-x64.tar.gz",
-          "size": 1796105,
-          "sha256": "6826a4d58c1bb4619973862b1e606d089e9692d37fb209e697ddcb9e4df7ea28",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxudHxV/qlnLy4XV3wax0RjILsHlrJtysyrI4O+Vfpey/ocktAFDjqx/276OYzum2n6zoqDICc67dOupvVqvMgk=\ntrusted comment: krate:1:Vorago:1.1.0:linux-x86_64:Vorago-1.1.0-Linux-x64.tar.gz\nPVj0rca3Yla9uJEOylJqbCvPrZ+6e7ZnUp+dxchypaK4o7X9/Gd8Jdo/zemTY2Ps2DDKu7duxdtkZNvpJ8d2DA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.1/Vorago-1.1.1-Linux-x64.tar.gz",
+          "size": 1792784,
+          "sha256": "9c6f2f8abecc9c78e47526ebab1674bca0cac6168c560584b9545462ce37fd1b",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn1JVmBfi+0CHxGuOnKB5iLzg/QAVVHSCUb1BaemSgmymWmMSOcxbGu7Cguu5WXO99WTz35fkKvdiYFYl1xLlpgI=\ntrusted comment: krate:1:Vorago:1.1.1:linux-x86_64:Vorago-1.1.1-Linux-x64.tar.gz\nbn1VWozTHqPQA4TySJUzKgQZf1W2zbnmLPPxi8xdtRjUN9hVuerLG17j4IWt/XwOLV4W7n9YU4O0a6E8qFSVAQ==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -402,10 +402,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.0/Vorago-1.1.0-Windows-x64.exe",
-          "size": 3822608,
-          "sha256": "bbbdb37258c850d7b58ee7a4079ac29f651e6b9cc957dc1d8af30ae5280e282e",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9BDkWqlOnhn7uu/I/j16xuOzrvuHVnpHgoRVskc0QiInh4kFOEuBXov3Buqg1Ew8mxPBPvxA/wd19UJ4OFdfwI=\ntrusted comment: krate:1:Vorago:1.1.0:windows-x86_64:Vorago-1.1.0-Windows-x64.exe\nMaOroUnw2SHYDmxRNAbU6iS0YnzX12JfRQUNz+gXSFEtpvLd6M4T5YIj9heYetDPf8ZXTDOdRrnVUPjCJrl1CQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.1/Vorago-1.1.1-Windows-x64.exe",
+          "size": 3829226,
+          "sha256": "8a7f9f2494f0374a4a713ca8e899e6cf71eeec96546448b5f9722856e85b227c",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0SM1E3YTbgalRKCQRC/nHi62qgOipw1BQRW8YGeB1u3+ajNws/bWiaTECeesamivAC93ovkPaqLMwZRO46IKA8=\ntrusted comment: krate:1:Vorago:1.1.1:windows-x86_64:Vorago-1.1.1-Windows-x64.exe\nX6KoqaBU+SueaIB7j7ZH4mYo534iRuoq8jay4mLBWKZE8yQ9ijtUb5iuTunFSXeMSacw5CeZ5aa6L78Jt4nWDg==\n",
           "format": "inno-exe"
         }
       },
