@@ -183,25 +183,10 @@ Gradus_BlockRate_Events_ev-free-rate_1|ev-free-rate|event-out|44.1k/max>actual v
 Gradus_BlockRate_Events_ev-free-rate_1|ev-free-rate|event-out|44.1k/varying vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
 Gradus_BlockRate_Events_ev-free-rate_1|ev-free-rate|event-out|44.1k/varying+zero vs 512 @one-knot|mismatched_events  # BR-172, BR-140, BR-075, BR-038
 Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/1 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/1021 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/127 vs 512|mismatched_events  # BR-071, BR-078
 Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/16 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/2048 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/256 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/480 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/64 vs 512|mismatched_events  # BR-071, BR-078
 Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/8192 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_0|ev-groove|event-out|44.1k/varying+zero vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/100 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/1000 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/1024 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/128 vs 512|mismatched_events  # BR-071, BR-078
 Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/2 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/32 vs 512|mismatched_events  # BR-071, BR-078
 Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/4096 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/441 vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/max>actual vs 512|mismatched_events  # BR-071, BR-078
-Gradus_BlockRate_Events_ev-groove_1|ev-groove|event-out|44.1k/varying vs 512|mismatched_events  # BR-071, BR-078
 Gradus_BlockRate_Events_ev-modes_0|ev-modes|event-out|44.1k/1 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Events_ev-modes_0|ev-modes|event-out|44.1k/1021 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Events_ev-modes_0|ev-modes|event-out|44.1k/16 vs 512|mismatched_events  # BR-070
@@ -211,46 +196,13 @@ Gradus_BlockRate_Events_ev-modes_0|ev-modes|event-out|44.1k/8192 vs 512|mismatch
 Gradus_BlockRate_Events_ev-modes_0|ev-modes|event-out|44.1k/varying+zero vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Events_ev-modes_1|ev-modes|event-out|44.1k/2 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Events_ev-modes_1|ev-modes|event-out|44.1k/4096 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/1 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/1021 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/127 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/16 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/256 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/480 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/64 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/8192 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_0|retrigger-128|event-out|44.1k/varying+zero vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/100 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/1000 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/1024 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/128 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/2 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/4096 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/441 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/max>actual vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_retrigger-128_1|retrigger-128|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/1 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/1021 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/127 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/16 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/2048 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/256 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/480 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/64 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
 Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/8192 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_0|sequencer|event-out|44.1k/varying+zero vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/100 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/1000 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/1024 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/128 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/2 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/32 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
 Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/4096 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/441 vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/max>actual vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Events_sequencer_1|sequencer|event-out|44.1k/varying vs 512|mismatched_events  # BR-172, BR-140, BR-075, BR-038
 Gradus_BlockRate_Events_strum-140_0|strum-140|event-out|44.1k/1 vs 512|mismatched_events  # BR-071, BR-078
 Gradus_BlockRate_Events_strum-140_0|strum-140|event-out|44.1k/1021 vs 512|mismatched_events  # BR-071, BR-078
 Gradus_BlockRate_Events_strum-140_0|strum-140|event-out|44.1k/127 vs 512|mismatched_events  # BR-071, BR-078
@@ -674,154 +626,68 @@ Gradus_BlockRate_Null_transport_2|transport|block-null|44.1k/16 vs 512|residual_
 Gradus_BlockRate_Null_transport_2|transport|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-172, BR-140, BR-075, BR-038
 Gradus_BlockRate_Null_transport_2|transport|block-null|44.1k/480 vs 512|residual_peak_db  # BR-172, BR-140, BR-075, BR-038
 Gradus_BlockRate_Null_transport_2|transport|block-null|44.1k/varying vs 512|residual_peak_db  # BR-172, BR-140, BR-075, BR-038
-Gradus_BlockRate_Presets_Events_0|preset:Arp Acid/Acid_Bass_303|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Advanced/Metamorphosis|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Advanced/Metamorphosis|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Advanced/Metamorphosis|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Chords/Minor_7th_Pulse|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Chords/Minor_7th_Pulse|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Chords/Minor_7th_Pulse|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp Classic/Dotted_Eighth_Drive|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Classic/Dotted_Eighth_Drive|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp Classic/Dotted_Eighth_Drive|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Euclidean/Bossa_Nova_E(516)|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Euclidean/Bossa_Nova_E(516)|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Euclidean/Tresillo_E(38)|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Euclidean/Tresillo_E(38)|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Euclidean/Tresillo_E(38)|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Generative/Random_Walk_Drift|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Generative/Random_Walk_Drift|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Generative/Random_Walk_Drift|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Performance/Latch_Pad_Builder|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp Polymetric/4x5x6_Groove|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Polymetric/4x5x6_Groove|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp Polymetric/4x5x6_Groove|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp v1.5/Bass_Register_Lock|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp v1.5/Bass_Register_Lock|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp v1.5/Bass_Register_Lock|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp v1.5/Expressive_Curve|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp v1.5/Expressive_Curve|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp v1.5/Expressive_Curve|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp v1.5/Pedal_Tone_Melody|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp v1.5/Pedal_Tone_Melody|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp v1.5/Pedal_Tone_Melody|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp v1.6/Jazz_Improv|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp v1.6/Jazz_Improv|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp v1.6/Jazz_Improv|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp v1.7/Fading_Canon|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_0|preset:Arp v1.7/Fading_Canon|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_0|preset:Arp v1.7/Fading_Canon|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Acid/Acid_Bubbles|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Acid/Acid_Bubbles|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Acid/Acid_Bubbles|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Advanced/Chaos_Matrix|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Advanced/Chaos_Matrix|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Advanced/Chaos_Matrix|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Advanced/Polyrhythmic_Cathedral|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Advanced/Polyrhythmic_Cathedral|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Advanced/Polyrhythmic_Cathedral|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp Chords/Spread_Ninths|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Chords/Spread_Ninths|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp Chords/Spread_Ninths|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp Classic/Falling_Legato|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Classic/Falling_Legato|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp Classic/Falling_Legato|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp Euclidean/Dense_Machine_E(11163)|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Euclidean/Dense_Machine_E(11163)|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Generative/Chaos_Garden|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Generative/Chaos_Garden|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Generative/Chaos_Garden|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp Generative/Spice_Evolver|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Generative/Spice_Evolver|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp Generative/Spice_Evolver|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Performance/Probability_Waves|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Performance/Probability_Waves|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Performance/Probability_Waves|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp Polymetric/5x11_Hypnosis|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp Polymetric/5x11_Hypnosis|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp Polymetric/5x11_Hypnosis|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp v1.5/Full_Kitchen_Sink|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp v1.5/Full_Kitchen_Sink|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp v1.5/Full_Kitchen_Sink|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp v1.5/Polymetric_Pulse|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp v1.5/Polymetric_Pulse|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp v1.5/Polymetric_Pulse|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp v1.6/Meditative_Loops|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_1|preset:Arp v1.6/Meditative_Loops|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp v1.6/Meditative_Loops|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp v1.7/Fifth_Cascade|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_1|preset:Arp v1.7/Fifth_Cascade|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Advanced/Euclidean_Chord_Maze|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp Chords/Chord_Cascade|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Chords/Chord_Cascade|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp Chords/Chord_Cascade|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp Chords/Stab_Machine|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Chords/Stab_Machine|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Chords/Stab_Machine|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp Classic/Rising_Accents|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Classic/Rising_Accents|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Classic/Rising_Accents|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Euclidean/Samba_Fiesta_E(7162)|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Generative/Cosmic_Entropy|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Generative/Cosmic_Entropy|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Generative/Cosmic_Entropy|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp Performance/Retrigger_Stutter|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp Polymetric/7x13_Phase_Drift|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp Polymetric/7x13_Phase_Drift|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.5/Cascading_Harp|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp v1.5/Cascading_Harp|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.5/Cascading_Harp|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.5/Guitar_Strum_Groove|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp v1.5/Guitar_Strum_Groove|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.5/Guitar_Strum_Groove|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.6/Accelerando_Rush|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.6/Accelerando_Rush|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.6/Polymetric_Drift|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.6/Polymetric_Drift|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.7/Octave_Rain|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_2|preset:Arp v1.7/Octave_Rain|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_2|preset:Arp v1.7/Octave_Rain|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp Acid/Acid_Slide_Machine|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Acid/Acid_Slide_Machine|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp Acid/Acid_Slide_Machine|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Advanced/Kitchen_Sink|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Advanced/Kitchen_Sink|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp Chords/Diatonic_Triads|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Chords/Diatonic_Triads|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp Chords/Diatonic_Triads|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Classic/Converge_Pulse|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Classic/Converge_Pulse|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp Classic/UpDown_Bounce|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Classic/UpDown_Bounce|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp Classic/UpDown_Bounce|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Euclidean/Sparse_Pulse_E(3165)|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Generative/Probability_Machine|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Generative/Probability_Machine|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Generative/Probability_Machine|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Performance/Fill_Cascade|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Performance/Fill_Cascade|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Performance/Fill_Cascade|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp Polymetric/3x5x7_Evolving|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Polymetric/3x5x7_Evolving|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp Polymetric/3x5x7_Evolving|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp Polymetric/Prime_Cascade_3x7x11|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp Polymetric/Prime_Cascade_3x7x11|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.5/Evolving_Haze|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp v1.5/Evolving_Haze|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.5/Evolving_Haze|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.5/Key-Locked_Wander|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp v1.5/Key-Locked_Wander|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.5/Key-Locked_Wander|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.6/Breathing_Pulse|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp v1.6/Breathing_Pulse|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.6/Breathing_Pulse|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.7/Dotted_Echo|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.7/Dotted_Echo|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.7/Scatter_Delay|event-out|44.1k/2048 vs 512|mismatched_events  # BR-070
-Gradus_BlockRate_Presets_Events_3|preset:Arp v1.7/Scatter_Delay|event-out|44.1k/32 vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Events_3|preset:Arp v1.7/Scatter_Delay|event-out|44.1k/varying vs 512|mismatched_events  # BR-070
 Gradus_BlockRate_Presets_Null_0|preset:Arp Acid/Acid_Bass_303|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-070
 Gradus_BlockRate_Presets_Null_0|preset:Arp Acid/Acid_Bass_303|block-null|44.1k/32 vs 512|residual_peak_db  # BR-070
@@ -1004,9 +870,13 @@ Gradus_BlockRate_Presets_Null_7|preset:Arp v1.7/Dotted_Echo|block-null|44.1k/32 
 Gradus_BlockRate_Presets_Null_7|preset:Arp v1.7/Dotted_Echo|block-null|44.1k/varying vs 512|residual_peak_db  # BR-070
 Gradus_BlockRate_Presets_Rate_0|preset:Arp Acid/Acid_Bass_303|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_0|preset:Arp Acid/Acid_Bass_303|rate|48k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_0|preset:Arp Advanced/Metamorphosis|rate|192k vs 44.1k|band_distance_db  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_0|preset:Arp Advanced/Metamorphosis|rate|192k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_0|preset:Arp Advanced/Metamorphosis|rate|48k vs 44.1k|band_distance_db  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_0|preset:Arp Advanced/Metamorphosis|rate|48k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_0|preset:Arp Advanced/Metamorphosis|rate|96k vs 44.1k|band_distance_db  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_0|preset:Arp Advanced/Metamorphosis|rate|96k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_0|preset:Arp Euclidean/Tresillo_E(38)|rate|192k vs 44.1k|band_distance_db  # BR-200 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_0|preset:Arp Euclidean/Tresillo_E(38)|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_0|preset:Arp Euclidean/Tresillo_E(38)|rate|192k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_0|preset:Arp Euclidean/Tresillo_E(38)|rate|48k vs 44.1k|band_distance_db  # BR-200
@@ -1021,21 +891,16 @@ Gradus_BlockRate_Presets_Rate_0|preset:Arp Performance/Latch_Pad_Builder|rate|96
 Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.5/Bass_Register_Lock|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.5/Bass_Register_Lock|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.5/Bass_Register_Lock|rate|96k vs 44.1k|release_ms  # unassigned
-Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.5/Pedal_Tone_Melody|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.5/Pedal_Tone_Melody|rate|48k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.5/Pedal_Tone_Melody|rate|48k vs 44.1k|onset_ms[2]  # unassigned
-Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.5/Pedal_Tone_Melody|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.7/Fading_Canon|rate|192k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.7/Fading_Canon|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.7/Fading_Canon|rate|48k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.7/Fading_Canon|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.7/Fading_Canon|rate|96k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_0|preset:Arp v1.7/Fading_Canon|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Acid/Acid_Bubbles|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Acid/Acid_Bubbles|rate|48k vs 44.1k|onset_ms[2]  # unassigned
-Gradus_BlockRate_Presets_Rate_1|preset:Arp Advanced/Polyrhythmic_Cathedral|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Advanced/Polyrhythmic_Cathedral|rate|48k vs 44.1k|onset_ms[2]  # unassigned
-Gradus_BlockRate_Presets_Rate_1|preset:Arp Advanced/Polyrhythmic_Cathedral|rate|96k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_1|preset:Arp Generative/Chaos_Garden|rate|192k vs 44.1k|onset_ms[2]  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Generative/Chaos_Garden|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Generative/Chaos_Garden|rate|48k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Generative/Chaos_Garden|rate|96k vs 44.1k|onset_ms[2]  # unassigned
@@ -1044,15 +909,15 @@ Gradus_BlockRate_Presets_Rate_1|preset:Arp Performance/Probability_Waves|rate|19
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Performance/Probability_Waves|rate|192k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Performance/Probability_Waves|rate|192k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Performance/Probability_Waves|rate|48k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_1|preset:Arp Performance/Probability_Waves|rate|48k vs 44.1k|onset_ms[3]  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Performance/Probability_Waves|rate|48k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Performance/Probability_Waves|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Performance/Probability_Waves|rate|96k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp Performance/Probability_Waves|rate|96k vs 44.1k|release_ms  # unassigned
-Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|rate|192k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|rate|192k vs 44.1k|band_distance_db  # BR-200 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|rate|48k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|rate|48k vs 44.1k|onset_ms[2]  # unassigned
-Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|rate|96k vs 44.1k|onset_ms[2]  # unassigned
-Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|rate|96k vs 44.1k|release_ms  # unassigned
+Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.5/Bouncing_Ball_Ratchets|rate|96k vs 44.1k|band_distance_db  # BR-200 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.5/Polymetric_Pulse|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.5/Polymetric_Pulse|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_1|preset:Arp v1.7/Fifth_Cascade|rate|192k vs 44.1k|onset_ms[2]  # unassigned
@@ -1084,8 +949,10 @@ Gradus_BlockRate_Presets_Rate_2|preset:Arp Classic/Rising_Accents|rate|96k vs 44
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Classic/Rising_Accents|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Generative/Cosmic_Entropy|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Generative/Cosmic_Entropy|rate|192k vs 44.1k|onset_ms[3]  # unassigned
+Gradus_BlockRate_Presets_Rate_2|preset:Arp Generative/Cosmic_Entropy|rate|48k vs 44.1k|centroid_pct  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Generative/Cosmic_Entropy|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Generative/Cosmic_Entropy|rate|48k vs 44.1k|onset_ms[3]  # unassigned
+Gradus_BlockRate_Presets_Rate_2|preset:Arp Generative/Cosmic_Entropy|rate|96k vs 44.1k|centroid_pct  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Generative/Cosmic_Entropy|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Generative/Cosmic_Entropy|rate|96k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Performance/Retrigger_Stutter|rate|192k vs 44.1k|band_distance_db  # BR-200
@@ -1106,9 +973,14 @@ Gradus_BlockRate_Presets_Rate_2|preset:Arp Performance/Retrigger_Stutter|rate|96
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Performance/Retrigger_Stutter|rate|96k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Performance/Retrigger_Stutter|rate|96k vs 44.1k|peak_db  # BR-200
 Gradus_BlockRate_Presets_Rate_2|preset:Arp Performance/Retrigger_Stutter|rate|96k vs 44.1k|rms_db  # BR-200
+Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.5/Cascading_Harp|rate|192k vs 44.1k|band_distance_db  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.5/Cascading_Harp|rate|192k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.5/Cascading_Harp|rate|48k vs 44.1k|band_distance_db  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.5/Cascading_Harp|rate|48k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.5/Cascading_Harp|rate|48k vs 44.1k|release_ms  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
+Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.5/Cascading_Harp|rate|96k vs 44.1k|band_distance_db  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.5/Cascading_Harp|rate|96k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.5/Cascading_Harp|rate|96k vs 44.1k|release_ms  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.6/Accelerando_Rush|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.6/Accelerando_Rush|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_2|preset:Arp v1.6/Accelerando_Rush|rate|96k vs 44.1k|onset_ms[2]  # unassigned
@@ -1135,9 +1007,8 @@ Gradus_BlockRate_Presets_Rate_3|preset:Arp Generative/Probability_Machine|rate|9
 Gradus_BlockRate_Presets_Rate_3|preset:Arp Polymetric/3x5x7_Evolving|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_3|preset:Arp Polymetric/3x5x7_Evolving|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_3|preset:Arp Polymetric/3x5x7_Evolving|rate|96k vs 44.1k|onset_ms[2]  # unassigned
-Gradus_BlockRate_Presets_Rate_3|preset:Arp v1.5/Evolving_Haze|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_3|preset:Arp v1.5/Evolving_Haze|rate|48k vs 44.1k|onset_ms[2]  # unassigned
-Gradus_BlockRate_Presets_Rate_3|preset:Arp v1.5/Evolving_Haze|rate|96k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_3|preset:Arp v1.5/Evolving_Haze|rate|48k vs 44.1k|release_ms  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_3|preset:Arp v1.6/Breathing_Pulse|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_3|preset:Arp v1.6/Breathing_Pulse|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_3|preset:Arp v1.7/Scatter_Delay|rate|192k vs 44.1k|onset_ms[2]  # unassigned
@@ -1166,7 +1037,6 @@ Gradus_BlockRate_Presets_Rate_4|preset:Arp Chords/Minor_7th_Pulse|rate|48k vs 44
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Chords/Minor_7th_Pulse|rate|96k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Chords/Minor_7th_Pulse|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Chords/Minor_7th_Pulse|rate|96k vs 44.1k|onset_ms[3]  # unassigned
-Gradus_BlockRate_Presets_Rate_4|preset:Arp Chords/Minor_7th_Pulse|rate|96k vs 44.1k|peak_db  # BR-200
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Chords/Minor_7th_Pulse|rate|96k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Chords/Minor_7th_Pulse|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Euclidean/Bossa_Nova_E(516)|rate|192k vs 44.1k|onset_ms[2]  # unassigned
@@ -1175,14 +1045,13 @@ Gradus_BlockRate_Presets_Rate_4|preset:Arp Euclidean/Bossa_Nova_E(516)|rate|48k 
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Euclidean/Bossa_Nova_E(516)|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Euclidean/Bossa_Nova_E(516)|rate|96k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Generative/Random_Walk_Drift|rate|192k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_4|preset:Arp Generative/Random_Walk_Drift|rate|48k vs 44.1k|band_distance_db  # BR-200
+Gradus_BlockRate_Presets_Rate_4|preset:Arp Generative/Random_Walk_Drift|rate|96k vs 44.1k|band_distance_db  # BR-200 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Polymetric/4x5x6_Groove|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Polymetric/4x5x6_Groove|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp Polymetric/4x5x6_Groove|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.5/Expressive_Curve|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.5/Expressive_Curve|rate|48k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.5/Expressive_Curve|rate|48k vs 44.1k|onset_ms[2]  # unassigned
-Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.5/Expressive_Curve|rate|96k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.6/Jazz_Improv|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.6/Jazz_Improv|rate|192k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.6/Jazz_Improv|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
@@ -1191,14 +1060,12 @@ Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.6/Jazz_Improv|rate|48k vs 44.1k|re
 Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.6/Jazz_Improv|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_4|preset:Arp v1.6/Jazz_Improv|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|192k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|192k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|192k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|48k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|48k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|96k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|96k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Advanced/Chaos_Matrix|rate|96k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Chords/Spread_Ninths|rate|192k vs 44.1k|band_distance_db  # BR-200
@@ -1215,18 +1082,19 @@ Gradus_BlockRate_Presets_Rate_5|preset:Arp Euclidean/Dense_Machine_E(11163)|rate
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Generative/Spice_Evolver|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Generative/Spice_Evolver|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Generative/Spice_Evolver|rate|96k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_5|preset:Arp Polymetric/5x11_Hypnosis|rate|192k vs 44.1k|band_distance_db  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Polymetric/5x11_Hypnosis|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Polymetric/5x11_Hypnosis|rate|48k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Presets_Rate_5|preset:Arp Polymetric/5x11_Hypnosis|rate|96k vs 44.1k|band_distance_db  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_5|preset:Arp Polymetric/5x11_Hypnosis|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp v1.5/Full_Kitchen_Sink|rate|192k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_5|preset:Arp v1.5/Full_Kitchen_Sink|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp v1.5/Full_Kitchen_Sink|rate|48k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_5|preset:Arp v1.5/Full_Kitchen_Sink|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp v1.5/Full_Kitchen_Sink|rate|96k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_5|preset:Arp v1.5/Full_Kitchen_Sink|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_5|preset:Arp v1.6/Meditative_Loops|rate|96k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|192k vs 44.1k|onset_ms[3]  # unassigned
+Gradus_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|192k vs 44.1k|release_ms  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|48k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|48k vs 44.1k|release_ms  # unassigned
@@ -1235,11 +1103,9 @@ Gradus_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|96k vs 44.1k
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|96k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|96k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Euclidean/Samba_Fiesta_E(7162)|rate|192k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_6|preset:Arp Euclidean/Samba_Fiesta_E(7162)|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Euclidean/Samba_Fiesta_E(7162)|rate|48k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Euclidean/Samba_Fiesta_E(7162)|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Euclidean/Samba_Fiesta_E(7162)|rate|96k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_6|preset:Arp Euclidean/Samba_Fiesta_E(7162)|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Performance/Build_and_Drop|rate|192k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Performance/Build_and_Drop|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Performance/Build_and_Drop|rate|192k vs 44.1k|release_ms  # unassigned
@@ -1250,18 +1116,15 @@ Gradus_BlockRate_Presets_Rate_6|preset:Arp Polymetric/7x13_Phase_Drift|rate|192k
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Polymetric/7x13_Phase_Drift|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp Polymetric/7x13_Phase_Drift|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp v1.5/Guitar_Strum_Groove|rate|192k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_6|preset:Arp v1.5/Guitar_Strum_Groove|rate|192k vs 44.1k|peak_db  # BR-200
-Gradus_BlockRate_Presets_Rate_6|preset:Arp v1.5/Guitar_Strum_Groove|rate|48k vs 44.1k|peak_db  # BR-200
-Gradus_BlockRate_Presets_Rate_6|preset:Arp v1.5/Guitar_Strum_Groove|rate|96k vs 44.1k|peak_db  # BR-200
+Gradus_BlockRate_Presets_Rate_6|preset:Arp v1.5/Guitar_Strum_Groove|rate|48k vs 44.1k|band_distance_db  # BR-200 ruled 2026-12-02
+Gradus_BlockRate_Presets_Rate_6|preset:Arp v1.5/Guitar_Strum_Groove|rate|48k vs 44.1k|release_ms  # BR-200 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_6|preset:Arp v1.6/Polymetric_Drift|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp v1.6/Polymetric_Drift|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_6|preset:Arp v1.6/Polymetric_Drift|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|192k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|48k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|96k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Classic/Converge_Pulse|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Classic/Converge_Pulse|rate|192k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Classic/Converge_Pulse|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
@@ -1273,6 +1136,7 @@ Gradus_BlockRate_Presets_Rate_7|preset:Arp Performance/Fill_Cascade|rate|48k vs 
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Performance/Fill_Cascade|rate|48k vs 44.1k|onset_ms[3]  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Performance/Fill_Cascade|rate|96k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Performance/Fill_Cascade|rate|96k vs 44.1k|onset_ms[3]  # unassigned
+Gradus_BlockRate_Presets_Rate_7|preset:Arp Polymetric/Prime_Cascade_3x7x11|rate|192k vs 44.1k|band_distance_db  # BR-030, BR-071, BR-072, BR-078 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Polymetric/Prime_Cascade_3x7x11|rate|192k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Polymetric/Prime_Cascade_3x7x11|rate|48k vs 44.1k|onset_ms[2]  # unassigned
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Polymetric/Prime_Cascade_3x7x11|rate|96k vs 44.1k|onset_ms[2]  # unassigned
@@ -1327,6 +1191,7 @@ Gradus_BlockRate_Rate_ev-cap_96k|ev-cap|rate|96k vs 44.1k|onset_ms[31]  # unassi
 Gradus_BlockRate_Rate_ev-chord-change_176k|ev-chord-change|rate|176.4k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Rate_ev-chord-change_192k|ev-chord-change|rate|192k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Rate_ev-chord-change_48k|ev-chord-change|rate|48k vs 44.1k|onset_ms[2]  # unassigned
+Gradus_BlockRate_Rate_ev-echoes_176k|ev-echoes|rate|176.4k vs 44.1k|band_distance_db  # BR-038, BR-075, BR-077, BR-138, BR-140, BR-172 ruled 2026-12-02
 Gradus_BlockRate_Rate_ev-echoes_176k|ev-echoes|rate|176.4k vs 44.1k|rms_db  # unassigned
 Gradus_BlockRate_Rate_ev-echoes_192k|ev-echoes|rate|192k vs 44.1k|rms_db  # unassigned
 Gradus_BlockRate_Rate_ev-echoes_48k|ev-echoes|rate|48k vs 44.1k|onset_ms[0]  # unassigned
@@ -1341,23 +1206,30 @@ Gradus_BlockRate_Rate_ev-modes_48k|ev-modes|rate|48k vs 44.1k|onset_ms[4]  # una
 Gradus_BlockRate_Rate_ev-modes_88k|ev-modes|rate|88.2k vs 44.1k|onset_ms[4]  # unassigned
 Gradus_BlockRate_Rate_ev-modes_96k|ev-modes|rate|96k vs 44.1k|onset_ms[4]  # unassigned
 Gradus_BlockRate_Rate_retrigger-128_176k|retrigger-128|rate|176.4k vs 44.1k|onset_ms[2]  # BR-077, BR-138
+Gradus_BlockRate_Rate_retrigger-128_176k|retrigger-128|rate|176.4k vs 44.1k|release_ms  # BR-077, BR-138 ruled 2026-12-02
+Gradus_BlockRate_Rate_retrigger-128_176k|retrigger-128|rate|176.4k vs 44.1k|tail_minus60_ms  # BR-077, BR-138 ruled 2026-12-02
 Gradus_BlockRate_Rate_retrigger-128_192k|retrigger-128|rate|192k vs 44.1k|onset_ms[2]  # BR-077, BR-138
-Gradus_BlockRate_Rate_retrigger-128_192k|retrigger-128|rate|192k vs 44.1k|rms_db  # BR-077, BR-138
+Gradus_BlockRate_Rate_retrigger-128_192k|retrigger-128|rate|192k vs 44.1k|release_ms  # BR-077, BR-138 ruled 2026-12-02
+Gradus_BlockRate_Rate_retrigger-128_192k|retrigger-128|rate|192k vs 44.1k|tail_minus60_ms  # BR-077, BR-138 ruled 2026-12-02
 Gradus_BlockRate_Rate_retrigger-128_48k|retrigger-128|rate|48k vs 44.1k|onset_ms[2]  # BR-077, BR-138
-Gradus_BlockRate_Rate_retrigger-128_48k|retrigger-128|rate|48k vs 44.1k|rms_db  # BR-077, BR-138
+Gradus_BlockRate_Rate_retrigger-128_48k|retrigger-128|rate|48k vs 44.1k|release_ms  # BR-077, BR-138 ruled 2026-12-02
+Gradus_BlockRate_Rate_retrigger-128_48k|retrigger-128|rate|48k vs 44.1k|tail_minus60_ms  # BR-077, BR-138 ruled 2026-12-02
 Gradus_BlockRate_Rate_retrigger-128_96k|retrigger-128|rate|96k vs 44.1k|onset_ms[2]  # BR-077, BR-138
-Gradus_BlockRate_Rate_retrigger-128_96k|retrigger-128|rate|96k vs 44.1k|rms_db  # BR-077, BR-138
+Gradus_BlockRate_Rate_retrigger-128_96k|retrigger-128|rate|96k vs 44.1k|release_ms  # BR-077, BR-138 ruled 2026-12-02
+Gradus_BlockRate_Rate_retrigger-128_96k|retrigger-128|rate|96k vs 44.1k|tail_minus60_ms  # BR-077, BR-138 ruled 2026-12-02
 Gradus_BlockRate_Rate_sequencer_176k|sequencer|rate|176.4k vs 44.1k|band_distance_db  # unassigned
 Gradus_BlockRate_Rate_sequencer_48k|sequencer|rate|48k vs 44.1k|band_distance_db  # unassigned
 Gradus_BlockRate_Rate_sequencer_96k|sequencer|rate|96k vs 44.1k|band_distance_db  # unassigned
+Gradus_BlockRate_Rate_strum-140_176k|strum-140|rate|176.4k vs 44.1k|band_distance_db  # BR-070 ruled 2026-12-02
 Gradus_BlockRate_Rate_strum-140_176k|strum-140|rate|176.4k vs 44.1k|onset_ms[4]  # unassigned
 Gradus_BlockRate_Rate_strum-140_176k|strum-140|rate|176.4k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Rate_strum-140_192k|strum-140|rate|192k vs 44.1k|band_distance_db  # unassigned
 Gradus_BlockRate_Rate_strum-140_192k|strum-140|rate|192k vs 44.1k|onset_ms[4]  # unassigned
-Gradus_BlockRate_Rate_strum-140_48k|strum-140|rate|48k vs 44.1k|peak_db  # unassigned
+Gradus_BlockRate_Rate_strum-140_192k|strum-140|rate|192k vs 44.1k|release_ms  # BR-070 ruled 2026-12-02
 Gradus_BlockRate_Rate_strum-140_48k|strum-140|rate|48k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Rate_strum-140_88k|strum-140|rate|88.2k vs 44.1k|onset_ms[4]  # unassigned
 Gradus_BlockRate_Rate_strum-140_88k|strum-140|rate|88.2k vs 44.1k|release_ms  # unassigned
+Gradus_BlockRate_Rate_strum-140_96k|strum-140|rate|96k vs 44.1k|band_distance_db  # BR-070 ruled 2026-12-02
 Gradus_BlockRate_Rate_strum-140_96k|strum-140|rate|96k vs 44.1k|onset_ms[4]  # unassigned
 Gradus_BlockRate_Rate_strum-140_96k|strum-140|rate|96k vs 44.1k|release_ms  # unassigned
 Gradus_BlockRate_Rate_transport_176k|transport|rate|176.4k vs 44.1k|pitch_cents[0]  # unassigned

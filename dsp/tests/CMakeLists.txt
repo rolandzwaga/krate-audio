@@ -258,6 +258,10 @@ add_executable(dsp_processors_tests
     unit/processors/arpeggiator_core_dawloop_test.cpp
     unit/processors/arpeggiator_core_scalechord_test.cpp
     unit/processors/arpeggiator_core_curve_race_test.cpp
+    # Block-rate audit T2.17: the step clock on MusicalStepClock, bar lines in musical time
+    unit/processors/arpeggiator_core_step_clock_test.cpp
+    # Block-rate audit T2.18: time kept at the event cap, late strum / humanize NoteOns deferred, under partitions
+    unit/processors/arpeggiator_core_partition_test.cpp
     # Ruinae audit T3.5 (R-106, R-015): tempo-derived step lengths round; built here under the executable's
     # fast-math flags (deliberately not in the per-file IEEE list) and again in dsp_ieee_tests
     unit/processors/step_duration_rounding_test.cpp

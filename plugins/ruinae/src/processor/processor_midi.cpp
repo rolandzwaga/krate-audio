@@ -229,7 +229,9 @@ void Processor::flushArpKeys() noexcept {
     arpKeyEventCount_ = 0;
 }
 
-size_t Processor::runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool hostSync) noexcept {
+void Processor::runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool hostSync,
+                               Steinberg::Vst::ProcessData& data, bool dispatchNotes, bool modSource,
+                               bool& skipped) noexcept {
     const size_t numSamples = arpCtx.blockSize;
     size_t total = 0;
     size_t next = 0;
@@ -241,29 +243,45 @@ size_t Processor::runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool ho
         const size_t end = (next < arpKeyEventCount_)
             ? std::min(static_cast<size_t>(arpKeyEvents_[next].offset), numSamples)
             : numSamples;
-        // Each segment carries the position of its first sample, as the
-        // engine's render segments do.
-        Krate::DSP::BlockContext segment = arpCtx;
-        segment.blockSize = end - pos;
-        if (pos > 0) {
-            segment.transportPositionSamples += static_cast<int64_t>(pos);
-            if (segment.projectTimeMusicValid) {
-                segment.projectTimeMusic += static_cast<double>(pos) / arpCtx.sampleRate
-                                          * (arpCtx.tempoBPM / 60.0);
+        if (hostSync) arpCore_.syncToMusicalPosition(arpCtx.projectTimeMusic + static_cast<double>(pos)
+                                                     / arpCtx.sampleRate * (arpCtx.tempoBPM / 60.0));
+        // The segment, in calls: when the core's span fills it stops at an event
+        // position and reports the samples it walked (BR-030); the events so far
+        // are routed and the call continues from there with a fresh span, without
+        // a second sync (the clock is continuous inside a segment).
+        while (pos < end) {
+            if (arpEvents_.size() - total < Krate::DSP::ArpeggiatorCore::kEventHeadroom) {
+                routeArpEvents(data, total, dispatchNotes, modSource, skipped);
+                total = 0;
+            }
+            // Each call carries the position of its first sample, as the
+            // engine's render segments do.
+            Krate::DSP::BlockContext segment = arpCtx;
+            segment.blockSize = end - pos;
+            if (pos > 0) {
+                segment.transportPositionSamples += static_cast<int64_t>(pos);
+                if (segment.projectTimeMusicValid) {
+                    segment.projectTimeMusic += static_cast<double>(pos) / arpCtx.sampleRate
+                                              * (arpCtx.tempoBPM / 60.0);
+                }
+            }
+            size_t consumed = 0;
+            const size_t count = arpCore_.processBlock(segment, std::span(arpEvents_).subspan(total), consumed);
+            for (size_t i = total; i < total + count; ++i) {
+                arpEvents_[i].sampleOffset += static_cast<int32_t>(pos);
+            }
+            total += count;
+            pos += consumed;
+            if (pos < end) {
+                routeArpEvents(data, total, dispatchNotes, modSource, skipped);
+                total = 0;
             }
         }
-        if (hostSync) arpCore_.syncToMusicalPosition(segment.projectTimeMusic);
-        const size_t count = arpCore_.processBlock(segment, std::span(arpEvents_).subspan(total));
-        for (size_t i = total; i < total + count; ++i) {
-            arpEvents_[i].sampleOffset += static_cast<int32_t>(pos);
-        }
-        total += count;
-        pos = end;
     }
     // Keys of an empty buffer (and any past its end, none after clamping).
     while (next < arpKeyEventCount_) applyArpKey(arpKeyEvents_[next++]);
     arpKeyEventCount_ = 0;
-    return total;
+    routeArpEvents(data, total, dispatchNotes, modSource, skipped);
 }
 
 // ==============================================================================

@@ -274,6 +274,67 @@ void Processor::routeArpSlideBatch(Steinberg::Vst::ProcessData& data, size_t beg
     }
 }
 
+void Processor::routeArpEvents(Steinberg::Vst::ProcessData& data, size_t count, bool isArpDispatchingNotes,
+                               bool isArpModSource, bool& skippedThisBlock) noexcept {
+    // Route arp events to engine (FR-007)
+    const bool midiOutEnabled = arpParams_.midiOut.load(std::memory_order_relaxed);
+    const size_t numArpEvents = count;
+    for (size_t i = 0; i < numArpEvents; ++i) {
+        const auto& evt = arpEvents_[i];
+        if (evt.type == Krate::DSP::ArpEvent::Type::NoteOn) {
+            if (evt.legato && isArpDispatchingNotes) {
+                // A Slide step: the run of legato NoteOns is one batch.
+                size_t end = i + 1;
+                while (end < numArpEvents
+                       && arpEvents_[end].type == Krate::DSP::ArpEvent::Type::NoteOn
+                       && arpEvents_[end].legato) {
+                    ++end;
+                }
+                if (isArpModSource) {
+                    lastArpPitch_ = static_cast<float>(arpEvents_[end - 1].note) / 127.0f;
+                }
+                routeArpSlideBatch(data, i, end, midiOutEnabled);
+                i = end - 1;
+                continue;
+            }
+            // Capture pitch for mod source (normalized 0-1)
+            if (isArpModSource) {
+                lastArpPitch_ = static_cast<float>(evt.note) / 127.0f;
+            }
+            // Only dispatch note events to engine in MIDI/MIDI+Mod modes
+            if (isArpDispatchingNotes && evt.note < 128) {
+                queueTimedEvent({.offset = static_cast<uint32_t>(std::clamp<Steinberg::int32>(
+                                     evt.sampleOffset, 0, std::max<Steinberg::int32>(data.numSamples - 1, 0))),
+                                 .kind = TimedEventKind::ArpNoteOn, .pitch = evt.note,
+                                 .velocity = evt.velocity, .legato = evt.legato});
+                if (arpEngineOpen_[evt.note] < UINT8_MAX) ++arpEngineOpen_[evt.note];
+                if (midiOutEnabled && data.outputEvents) {
+                    addMidiOutNoteOn(*data.outputEvents, evt.note, evt.velocity, evt.sampleOffset);
+                    if (arpMidiOutOpen_[evt.note] < UINT8_MAX) ++arpMidiOutOpen_[evt.note];
+                }
+            }
+        } else if (evt.type == Krate::DSP::ArpEvent::Type::NoteOff) {
+            // A NoteOff reaches only the sinks that still hold its note
+            // (the ledgers): one already released by a mode-change flush,
+            // or never sent there, is dropped.
+            if (evt.note < 128 && arpEngineOpen_[evt.note] > 0) {
+                --arpEngineOpen_[evt.note];
+                queueTimedEvent({.offset = static_cast<uint32_t>(std::clamp<Steinberg::int32>(
+                                     evt.sampleOffset, 0, std::max<Steinberg::int32>(data.numSamples - 1, 0))),
+                                 .kind = TimedEventKind::ArpNoteOff, .pitch = evt.note});
+            }
+            if (evt.note < 128 && arpMidiOutOpen_[evt.note] > 0 && data.outputEvents) {
+                --arpMidiOutOpen_[evt.note];
+                addMidiOutNoteOff(*data.outputEvents, evt.note, evt.sampleOffset);
+            }
+        } else if (evt.type == Krate::DSP::ArpEvent::Type::kSkip) {
+            // 081-interaction-polish (FR-007, FR-008): published below as output
+            // parameters, never sent as an IMessage from the audio thread (R-069)
+            skippedThisBlock = true;
+        }
+    }
+}
+
 Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& data) {
     // ==========================================================================
     // Constitution Principle II: REAL-TIME SAFETY CRITICAL
@@ -421,67 +482,11 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
         // Process the arp in segments split at its keys' offsets (R-072). Each
         // segment syncs the step clock to its host musical position, so
-        // transport rewind/reposition keeps the arp grid-locked.
+        // transport rewind/reposition keeps the arp grid-locked. The events are
+        // routed to the engine as the segments produce them (routeArpEvents).
         const bool hostSync = blockCtx.projectTimeMusicValid && blockCtx.isPlaying;
-        const size_t numArpEvents = runArpSegments(arpCtx, hostSync);
-
-        // Route arp events to engine (FR-007)
-        const bool midiOutEnabled = arpParams_.midiOut.load(std::memory_order_relaxed);
         bool skippedThisBlock = false;
-        for (size_t i = 0; i < numArpEvents; ++i) {
-            const auto& evt = arpEvents_[i];
-            if (evt.type == Krate::DSP::ArpEvent::Type::NoteOn) {
-                if (evt.legato && isArpDispatchingNotes) {
-                    // A Slide step: the run of legato NoteOns is one batch.
-                    size_t end = i + 1;
-                    while (end < numArpEvents
-                           && arpEvents_[end].type == Krate::DSP::ArpEvent::Type::NoteOn
-                           && arpEvents_[end].legato) {
-                        ++end;
-                    }
-                    if (isArpModSource) {
-                        lastArpPitch_ = static_cast<float>(arpEvents_[end - 1].note) / 127.0f;
-                    }
-                    routeArpSlideBatch(data, i, end, midiOutEnabled);
-                    i = end - 1;
-                    continue;
-                }
-                // Capture pitch for mod source (normalized 0-1)
-                if (isArpModSource) {
-                    lastArpPitch_ = static_cast<float>(evt.note) / 127.0f;
-                }
-                // Only dispatch note events to engine in MIDI/MIDI+Mod modes
-                if (isArpDispatchingNotes && evt.note < 128) {
-                    queueTimedEvent({.offset = static_cast<uint32_t>(std::clamp<Steinberg::int32>(
-                                         evt.sampleOffset, 0, std::max<Steinberg::int32>(data.numSamples - 1, 0))),
-                                     .kind = TimedEventKind::ArpNoteOn, .pitch = evt.note,
-                                     .velocity = evt.velocity, .legato = evt.legato});
-                    if (arpEngineOpen_[evt.note] < UINT8_MAX) ++arpEngineOpen_[evt.note];
-                    if (midiOutEnabled && data.outputEvents) {
-                        addMidiOutNoteOn(*data.outputEvents, evt.note, evt.velocity, evt.sampleOffset);
-                        if (arpMidiOutOpen_[evt.note] < UINT8_MAX) ++arpMidiOutOpen_[evt.note];
-                    }
-                }
-            } else if (evt.type == Krate::DSP::ArpEvent::Type::NoteOff) {
-                // A NoteOff reaches only the sinks that still hold its note
-                // (the ledgers): one already released by a mode-change flush,
-                // or never sent there, is dropped.
-                if (evt.note < 128 && arpEngineOpen_[evt.note] > 0) {
-                    --arpEngineOpen_[evt.note];
-                    queueTimedEvent({.offset = static_cast<uint32_t>(std::clamp<Steinberg::int32>(
-                                         evt.sampleOffset, 0, std::max<Steinberg::int32>(data.numSamples - 1, 0))),
-                                     .kind = TimedEventKind::ArpNoteOff, .pitch = evt.note});
-                }
-                if (evt.note < 128 && arpMidiOutOpen_[evt.note] > 0 && data.outputEvents) {
-                    --arpMidiOutOpen_[evt.note];
-                    addMidiOutNoteOff(*data.outputEvents, evt.note, evt.sampleOffset);
-                }
-            } else if (evt.type == Krate::DSP::ArpEvent::Type::kSkip) {
-                // 081-interaction-polish (FR-007, FR-008): published below as output
-                // parameters, never sent as an IMessage from the audio thread (R-069)
-                skippedThisBlock = true;
-            }
-        }
+        runArpSegments(arpCtx, hostSync, data, isArpDispatchingNotes, isArpModSource, skippedThisBlock);
 
         // 079-layout-framework US5: Write per-lane playhead positions to output
         // parameters. The controller polls these at ~30fps to update the UI.

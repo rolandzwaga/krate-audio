@@ -306,62 +306,84 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
         blockCtx.transportPositionSamples = -1;  // no bar line without a host
     }
 
-    size_t numArpEvents = arpCore_.processBlock(
-        blockCtx, std::span<ArpEvent>(arpEvents_.data(), arpEvents_.size()));
-
-    // --- 5b. MIDI delay post-processing ---
-    // The delay lane is inside arpCore_ and advances with the other lanes; each NoteOn carries the delay step it was
-    // generated on (ArpEvent::delayStep), which picks its echo settings.
-    size_t numCombinedEvents = midiDelay_.process(
-        blockCtx,
-        std::span<const ArpEvent>(arpEvents_.data(), numArpEvents),
-        numArpEvents,
-        std::span<ArpEvent>(combinedEvents_.data(), combinedEvents_.size()));
-
-    // --- 6. Route combined events → MIDI output ---
-    if (data.outputEvents) {
-        for (size_t i = 0; i < numCombinedEvents; ++i) {
-            const auto& evt = combinedEvents_[i];
-
-            Event outEvent{};
-            outEvent.busIndex = 0;
-            outEvent.sampleOffset = evt.sampleOffset;
-            outEvent.ppqPosition = 0;
-            outEvent.flags = 0;
-
-            if (evt.type == ArpEvent::Type::NoteOn) {
-                outEvent.type = Event::kNoteOnEvent;
-                outEvent.noteOn.channel = 0;
-                outEvent.noteOn.pitch = static_cast<int16>(evt.note);
-                outEvent.noteOn.velocity = static_cast<float>(evt.velocity) / 127.0f;
-                outEvent.noteOn.noteId = -1;  // Gradus doesn't track note IDs
-                outEvent.noteOn.tuning = 0.0f;
-                outEvent.noteOn.length = 0;
-                data.outputEvents->addEvent(outEvent);
-
-                // Feed audition voice
-                if (auditionEnabled_.load(std::memory_order_relaxed)) {
-                    dispatchAuditionEvents(
-                        auditionAllocator_.noteOn(evt.note, evt.velocity));
-                }
-            } else if (evt.type == ArpEvent::Type::NoteOff) {
-                outEvent.type = Event::kNoteOffEvent;
-                outEvent.noteOff.channel = 0;
-                outEvent.noteOff.pitch = static_cast<int16>(evt.note);
-                outEvent.noteOff.velocity = 0.0f;
-                outEvent.noteOff.noteId = -1;  // Gradus doesn't track note IDs
-                outEvent.noteOff.tuning = 0.0f;
-                data.outputEvents->addEvent(outEvent);
-
-                // Feed audition voice
-                // Unconditional, like the note-on used to be gated: a note
-                // started while audition was on must still be released if the
-                // user switches audition off mid-note. If it was never started
-                // the allocator simply returns an empty span.
-                dispatchAuditionEvents(auditionAllocator_.noteOff(evt.note));
+    // The arp walks the call in pieces: when its 128-event span fills it stops at an event position and
+    // reports the samples it walked, and the next piece starts there with a fresh span (BR-030, BR-072).
+    // Each piece's events go through the echoes and out before the next piece, at offsets from the call start.
+    const size_t callSamples = blockCtx.blockSize;
+    size_t pieceStart = 0;
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-do-while): a zero-sample call still runs the arp once, as it always did
+    do {
+        BlockContext piece = blockCtx;
+        piece.blockSize = callSamples - pieceStart;
+        if (pieceStart > 0) {
+            if (piece.transportPositionSamples >= 0) {
+                piece.transportPositionSamples += static_cast<int64_t>(pieceStart);
+            }
+            if (piece.projectTimeMusicValid) {
+                piece.projectTimeMusic += static_cast<double>(pieceStart) / piece.sampleRate * (piece.tempoBPM / 60.0);
             }
         }
-    }
+        size_t consumed = 0;
+        size_t numArpEvents = arpCore_.processBlock(
+            piece, std::span<ArpEvent>(arpEvents_.data(), arpEvents_.size()), consumed);
+
+        // --- 5b. MIDI delay post-processing ---
+        // The delay lane is inside arpCore_ and advances with the other lanes; each NoteOn carries the delay step it was
+        // generated on (ArpEvent::delayStep), which picks its echo settings.
+        BlockContext delayCtx = piece;
+        delayCtx.blockSize = consumed;
+        size_t numCombinedEvents = midiDelay_.process(
+            delayCtx,
+            std::span<const ArpEvent>(arpEvents_.data(), numArpEvents),
+            numArpEvents,
+            std::span<ArpEvent>(combinedEvents_.data(), combinedEvents_.size()));
+
+        // --- 6. Route combined events → MIDI output ---
+        if (data.outputEvents) {
+            for (size_t i = 0; i < numCombinedEvents; ++i) {
+                const auto& evt = combinedEvents_[i];
+
+                Event outEvent{};
+                outEvent.busIndex = 0;
+                outEvent.sampleOffset = evt.sampleOffset + static_cast<int32>(pieceStart);
+                outEvent.ppqPosition = 0;
+                outEvent.flags = 0;
+
+                if (evt.type == ArpEvent::Type::NoteOn) {
+                    outEvent.type = Event::kNoteOnEvent;
+                    outEvent.noteOn.channel = 0;
+                    outEvent.noteOn.pitch = static_cast<int16>(evt.note);
+                    outEvent.noteOn.velocity = static_cast<float>(evt.velocity) / 127.0f;
+                    outEvent.noteOn.noteId = -1;  // Gradus doesn't track note IDs
+                    outEvent.noteOn.tuning = 0.0f;
+                    outEvent.noteOn.length = 0;
+                    data.outputEvents->addEvent(outEvent);
+
+                    // Feed audition voice
+                    if (auditionEnabled_.load(std::memory_order_relaxed)) {
+                        dispatchAuditionEvents(
+                            auditionAllocator_.noteOn(evt.note, evt.velocity));
+                    }
+                } else if (evt.type == ArpEvent::Type::NoteOff) {
+                    outEvent.type = Event::kNoteOffEvent;
+                    outEvent.noteOff.channel = 0;
+                    outEvent.noteOff.pitch = static_cast<int16>(evt.note);
+                    outEvent.noteOff.velocity = 0.0f;
+                    outEvent.noteOff.noteId = -1;  // Gradus doesn't track note IDs
+                    outEvent.noteOff.tuning = 0.0f;
+                    data.outputEvents->addEvent(outEvent);
+
+                    // Feed audition voice
+                    // Unconditional, like the note-on used to be gated: a note
+                    // started while audition was on must still be released if the
+                    // user switches audition off mid-note. If it was never started
+                    // the allocator simply returns an empty span.
+                    dispatchAuditionEvents(auditionAllocator_.noteOff(evt.note));
+                }
+            }
+        }
+        pieceStart += consumed;
+    } while (pieceStart < callSamples);
 
     // --- 7. Output playhead parameters ---
     if (data.outputParameterChanges) {

@@ -10,6 +10,20 @@ namespace Krate::DSP {
 
 size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                                std::span<ArpEvent> outputEvents) noexcept {
+    size_t consumed = 0;
+    return processBlockImpl(ctx, outputEvents, false, consumed);
+}
+
+size_t ArpeggiatorCore::processBlock(const BlockContext& ctx, std::span<ArpEvent> outputEvents,
+                                     size_t& consumedSamples) noexcept {
+    return processBlockImpl(ctx, outputEvents, true, consumedSamples);
+}
+
+size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpEvent> outputEvents,
+                                         bool stopAtHeadroom, size_t& consumedSamples) noexcept {
+        // Every early return walked the whole call; only the headroom stop below says otherwise.
+        consumedSamples = ctx.blockSize;
+
         // Whether syncToMusicalPosition drove the step clock for this call: it
         // holds for one processBlock, the call it was made for (R-071).
         const bool hostSynced = hostSyncedThisBlock_;
@@ -21,6 +35,10 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
         }
         syncTempoBPM_ = ctx.tempoBPM;
         syncSampleRate_ = ctx.sampleRate;
+        // The host sync runs here, with THIS call's tempo (BR-140); a locked clock does not move.
+        if (hostSynced) {
+            applyHostSync();
+        }
 
         // Cap event emission to output span size
         const size_t maxEvents = (outputEvents.size() < kMaxEvents)
@@ -59,6 +77,8 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                     outputEvents[eventCount++] = ArpEvent{
                         .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = 0};
                 }
+                // Deferred releases go out with them; deferred NoteOns are dropped (BR-071).
+                flushDeferredEvents(outputEvents, eventCount, maxEvents);
                 currentArpNoteCount_ = 0;
                 pendingNoteOffCount_ = 0;
                 ratchetSubStepsRemaining_ = 0;  // 074-ratcheting (FR-027)
@@ -78,6 +98,7 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                 outputEvents[eventCount++] = ArpEvent{
                     .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = 0};
             }
+            flushDeferredEvents(outputEvents, eventCount, maxEvents);
             currentArpNoteCount_ = 0;
             pendingNoteOffCount_ = 0;
             ratchetSubStepsRemaining_ = 0;
@@ -103,13 +124,13 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
             resetLanes();
         }
 
-        // (g) firstStepPending_: compute initial step duration and trigger
-        // immediate first step by pre-loading the sample counter so the main
-        // loop fires a step at the current sample offset (FR-023, FR-025).
+        // (g) firstStepPending_: restart the step clock so its first edge is the
+        // current sample and the main loop fires a step at offset 0 (FR-023,
+        // FR-025). The next host sync re-anchors it to the musical grid.
         if (firstStepPending_) {
-            currentStepDuration_ = calculateStepDuration(ctx);
+            restartStepClock();
+            currentStepDuration_ = stepClock_.currentStepSamples();
             firstStepPending_ = false;
-            sampleCounter_ = currentStepDuration_;
         }
 
         // Empty buffer with latch Off: emit NoteOff for current arp notes,
@@ -125,20 +146,21 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                 emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             }
             idle_ = true;
+            // Time passes for the clock while idle, so a host sync finds it on the grid.
+            stepClock_.advance(ctx.blockSize);
+            stepEdgeFired_ = false;
             return eventCount;
         }
 
         // R-071: the first held key after an idle gap restarts the step clock
-        // with an immediate step. The early return above never advanced the
-        // counter, so it still held its value from the last release, and the
-        // first step waited out the rest of that old step. When the host's
-        // musical position drives the clock (tempo sync + PPQ), the counter is
-        // already on the grid and the step waits for its grid point.
+        // with an immediate step; otherwise the first step waited out the rest
+        // of the step that ran at the last release. When the host's musical
+        // position drives the clock (tempo sync + PPQ), the clock is already on
+        // the grid and the step waits for its grid point.
         if (idle_) {
             idle_ = false;
             if (!hostSynced) {
-                currentStepDuration_ = calculateStepDuration(ctx);
-                sampleCounter_ = currentStepDuration_;
+                restartStepClock();
             }
         }
 
@@ -153,17 +175,23 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
         size_t samplesProcessed = 0;
         const size_t blockSize = ctx.blockSize;
 
-        while (samplesProcessed < blockSize && eventCount < maxEvents) {
-            // How many samples until next step boundary?
-            size_t samplesUntilStep = currentStepDuration_ - sampleCounter_;
+        // The walk always covers the whole call (BR-030): time is never discarded at the event cap.
+        while (samplesProcessed < blockSize) {
+            // How many samples until next step boundary? The step clock decides.
+            size_t samplesUntilStep = samplesUntilNextStep();
+
+            // A full span cannot take a due NoteOff or deferred event: those wait
+            // (saturated at 0) and go out at offset 0 of the next call.
+            const bool outputFull = eventCount >= maxEvents;
 
             // Find minimum pending NoteOff samplesRemaining (relative to
             // samplesProcessed position)
             size_t samplesUntilNoteOff = SIZE_MAX;
-            for (size_t i = 0; i < pendingNoteOffCount_; ++i) {
+            for (size_t i = 0; i < pendingNoteOffCount_ && !outputFull; ++i) {
                 samplesUntilNoteOff =
                     std::min(samplesUntilNoteOff, pendingNoteOffs_[i].samplesRemaining);
             }
+            const size_t samplesUntilDeferredEvent = outputFull ? SIZE_MAX : samplesUntilDeferred();
 
             // Retrigger Beat: how many samples until bar boundary?
             size_t samplesUntilBar = SIZE_MAX;
@@ -186,7 +214,7 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
 
             // Determine which event fires first
             // Priority: BarBoundary > NoteOff > Step > SubStep (FR-014)
-            enum class NextEvent : uint8_t { BlockEnd, NoteOff, Step, SubStep, BarBoundary };
+            enum class NextEvent : uint8_t { BlockEnd, NoteOff, Deferred, Step, SubStep, BarBoundary };
             NextEvent next = NextEvent::BlockEnd;
 
             if (samplesUntilStep <= jump) {
@@ -219,6 +247,14 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                 samplesUntilSubStep <= samplesUntilBlockEnd) {
                 next = NextEvent::NoteOff;
             }
+            // Deferred events (BR-071): their own branch only when strictly
+            // first; at a shared sample every branch emits them right after the
+            // due NoteOffs and before its step, sub-step or bar work.
+            if (samplesUntilDeferredEvent < jump ||
+                (samplesUntilDeferredEvent == jump && next == NextEvent::BlockEnd)) {
+                jump = samplesUntilDeferredEvent;
+                next = NextEvent::Deferred;
+            }
             // Bar boundary: must fire before or at same time as step
             if (samplesUntilBar < jump) {
                 jump = samplesUntilBar;
@@ -230,7 +266,7 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                 // This used to exclude next == NoteOff, which the overrides
                 // above force whenever a due NoteOff lands on the step boundary
                 // -- exactly what a ~100% gate produces. Control then entered
-                // the NoteOff handler, found sampleCounter_ >= currentStepDuration_
+                // the NoteOff handler, found the step due
                 // and fired the step WITHOUT selector_.reset()/resetLanes(),
                 // while barBoundaryOffset is only invalidated inside the
                 // BarBoundary branch. The reset was deferred to the next
@@ -243,6 +279,10 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
             }
 
             // Advance time by jump amount
+            stepClock_.advance(jump);
+            if (jump > 0) {
+                stepEdgeFired_ = false;
+            }
             sampleCounter_ += jump;
             samplesProcessed += jump;
             decrementPendingNoteOffs(jump);
@@ -263,6 +303,14 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                 break;
             }
 
+            // Three-argument overload: too little room left for what one position
+            // can emit. Stop BEFORE this position (the counters already stand on
+            // it); the caller calls again from here with a fresh span (BR-030).
+            if (stopAtHeadroom && eventCount > 0 && maxEvents - eventCount < kEventHeadroom) {
+                consumedSamples = samplesProcessed;
+                return eventCount;
+            }
+
             if (next == NextEvent::BarBoundary) {
                 // Bar boundary: reset selector and swing counter (FR-023)
                 selector_.reset();
@@ -274,12 +322,12 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                 // Emit any pending NoteOffs that are due at this sample
                 emitDuePendingNoteOffs(sampleOffset, outputEvents, eventCount,
                                        maxEvents);
+                emitDueDeferredEvents(sampleOffset, outputEvents, eventCount, maxEvents);
 
                 // If step boundary also fires at this exact sample, process it
-                if (sampleCounter_ >= currentStepDuration_) {
-                    sampleCounter_ = 0;
-                    // Recalculate step duration after swing reset
-                    currentStepDuration_ = calculateStepDuration(ctx);
+                if (stepDueNow()) {
+                    // The step starts after the swing reset: the long half
+                    beginStepAtEdge();
                     fireStep(ctx, sampleOffset, outputEvents, eventCount,
                              maxEvents, samplesProcessed, blockSize);
                 } else {
@@ -288,25 +336,24 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                     // pair and the next step is the short half (counter 1), so
                     // the long/short alternation continues across the bar line
                     // (R-199: step k lasts dur(k)).
-                    // sampleCounter_ is intentionally left alone: the elapsed
-                    // count carries over against the new duration. That is safe
-                    // because the LONG half is >= the duration the counter was
-                    // accumulating against -- samplesUntilStep
-                    // (currentStepDuration_ - sampleCounter_) cannot underflow.
-                    currentStepDuration_ = calculateStepDuration(ctx);
+                    // The clock re-lengthens the running step from its exact
+                    // start. That is safe because the LONG half is >= the length
+                    // the step was running with, so its end is still ahead.
+                    stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, true));
+                    currentStepDuration_ = stepClock_.currentStepSamples();
                     swingStepCounter_ = 1;
                 }
             } else if (next == NextEvent::NoteOff) {
                 // Emit all pending NoteOffs that are due at this sample
                 emitDuePendingNoteOffs(sampleOffset, outputEvents, eventCount, maxEvents);
+                emitDueDeferredEvents(sampleOffset, outputEvents, eventCount, maxEvents);
 
                 // After emitting NoteOffs, check if step boundary also fires
                 // at this exact sample
-                if (sampleCounter_ >= currentStepDuration_) {
+                if (stepDueNow()) {
                     // Step fires at same offset -- process it
-                    sampleCounter_ = 0;
-                    // 074-ratcheting: recalculate before fireStep (FR-025)
-                    currentStepDuration_ = calculateStepDuration(ctx);
+                    // 074-ratcheting: size the step before fireStep (FR-025)
+                    beginStepAtEdge();
                     fireStep(ctx, sampleOffset, outputEvents, eventCount, maxEvents,
                              samplesProcessed, blockSize);
                 }
@@ -318,27 +365,27 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                 }
             } else if (next == NextEvent::Step) {
                 // Step boundary reached
-                sampleCounter_ = 0;
-                // 074-ratcheting: Recalculate step duration before fireStep.
-                // The previous step's fireStep() already advanced swingStepCounter_
-                // to this step and left the recalculation to here, so this step
-                // lasts its own swung duration and fireStep() sizes its gate and
-                // sub-steps from it. (FR-025, R-199)
-                currentStepDuration_ = calculateStepDuration(ctx);
+                // 074-ratcheting: size the step before fireStep. The previous
+                // step's fireStep() already advanced swingStepCounter_ to this
+                // step, so this step lasts its own swung length and fireStep()
+                // sizes its gate and sub-steps from it. (FR-025, R-199)
+                beginStepAtEdge();
 
                 // First emit any pending NoteOffs that are also due at this sample
                 emitDuePendingNoteOffs(sampleOffset, outputEvents, eventCount, maxEvents);
+                emitDueDeferredEvents(sampleOffset, outputEvents, eventCount, maxEvents);
 
                 fireStep(ctx, sampleOffset, outputEvents, eventCount, maxEvents,
                          samplesProcessed, blockSize);
             } else if (next == NextEvent::SubStep) {
                 // 074-ratcheting: Sub-step boundary reached (FR-015)
                 fireSubStep(ctx, sampleOffset, outputEvents, eventCount, maxEvents);
+            } else if (next == NextEvent::Deferred) {
+                // A strummed or humanized event's own sample (BR-071)
+                emitDueDeferredEvents(sampleOffset, outputEvents, eventCount, maxEvents);
             }
         }
 
-        // Decrement remaining pending NoteOffs by the unused portion of the block
-        // (already handled by the jump-ahead loop consuming all samples)
         return eventCount;
     }
 
@@ -347,8 +394,11 @@ void ArpeggiatorCore::fireSubStep([[maybe_unused]] const BlockContext& ctx,
                              std::span<ArpEvent> outputEvents,
                              size_t& eventCount,
                              size_t maxEvents) noexcept {
-        // (1) Emit pending NoteOffs due at this sample offset FIRST (FR-021 ordering)
+        // (1) Emit pending NoteOffs due at this sample offset FIRST (FR-021 ordering),
+        // then the deferred events due here (BR-071)
         emitDuePendingNoteOffs(sampleOffset, outputEvents, eventCount, maxEvents);
+        emitDueDeferredEvents(sampleOffset, outputEvents, eventCount, maxEvents);
+        const auto position = static_cast<size_t>(sampleOffset);
 
         // 078-ratchet-swing: advance sub-step index to the sub-step being fired
         ++ratchetSubStepIndex_;
@@ -375,15 +425,16 @@ void ArpeggiatorCore::fireSubStep([[maybe_unused]] const BlockContext& ctx,
         if (ratchetNoteCount_ > 1) {
             // Chord mode: emit noteOn for all chord notes
             // v1.5: Reuse strum offsets from main fireStep path for direction consistency
-            for (size_t i = 0; i < ratchetNoteCount_ && eventCount < maxEvents; ++i) {
-                outputEvents[eventCount++] = ArpEvent{
+            // A strummed note past this sample waits in the deferred queue (BR-071, BR-078)
+            for (size_t i = 0; i < ratchetNoteCount_; ++i) {
+                const ArpEvent noteOn{
                     .type = ArpEvent::Type::NoteOn,
                     .note = ratchetNotes_[i],
                     .velocity = applyDecay(ratchetVelocities_[i]),
-                    .sampleOffset = clampOffsetToBlock(
-                        sampleOffset + strumOffsetFor(i), ctx.blockSize),
+                    .sampleOffset = sampleOffset + strumOffsetFor(i),
                     .legato = false,  // Sub-steps after first are never legato
                     .delayStep = stepDelayStep_};
+                if (!emitOrDefer(noteOn, position, outputEvents, eventCount, maxEvents)) break;
             }
             // Update currentArpNotes_ tracking
             for (size_t i = 0; i < ratchetNoteCount_ && i < 32; ++i) {
@@ -686,8 +737,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
                     // Emit noteOff for all currently sounding notes
                     for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
-                        outputEvents[eventCount++] = ArpEvent{
-                            .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = sampleOffset};
+                        (void)releaseArpNote(currentArpNotes_[i], sampleOffset, samplesProcessed, outputEvents, eventCount, maxEvents);
                     }
                     currentArpNoteCount_ = 0;
 
@@ -729,8 +779,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
                 // Emit noteOff for all currently sounding notes
                 for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
-                    outputEvents[eventCount++] = ArpEvent{
-                        .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = sampleOffset};
+                    (void)releaseArpNote(currentArpNotes_[i], sampleOffset, samplesProcessed, outputEvents, eventCount, maxEvents);
                 }
                 currentArpNoteCount_ = 0;
 
@@ -781,8 +830,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
                 // Emit noteOff for all currently sounding notes
                 for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
-                    outputEvents[eventCount++] = ArpEvent{
-                        .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = sampleOffset};
+                    (void)releaseArpNote(currentArpNotes_[i], sampleOffset, samplesProcessed, outputEvents, eventCount, maxEvents);
                 }
                 currentArpNoteCount_ = 0;
                 tieActive_ = false;
@@ -836,8 +884,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // before normal note emission (their pending noteOffs were cancelled).
             if (tieActive_) {
                 for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
-                    outputEvents[eventCount++] = ArpEvent{
-                        .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = sampleOffset};
+                    (void)releaseArpNote(currentArpNotes_[i], sampleOffset, samplesProcessed, outputEvents, eventCount, maxEvents);
                 }
                 currentArpNoteCount_ = 0;
             }
@@ -1019,10 +1066,9 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 static_cast<int32_t>(sampleRate_ * 0.020f);  // 20ms
             int32_t timingOffsetSamples =
                 static_cast<int32_t>(timingRand * static_cast<float>(maxTimingOffsetSamples) * humanize_);
-            int32_t humanizedSampleOffset = std::clamp(
-                sampleOffset + timingOffsetSamples,
-                static_cast<int32_t>(0),
-                static_cast<int32_t>(blockSize) - 1);
+            // R11 (a): an early offset is clamped at the step (no look-ahead, no latency); a late one is exact and
+            // may fall past the call end, where the deferred queue carries it (BR-071)
+            const int32_t humanizedSampleOffset = sampleOffset + std::max(int32_t{0}, timingOffsetSamples);
 
             // Compute humanized velocity offset (FR-016)
             int velocityOffset = static_cast<int>(velocityRand * 15.0f * humanize_);
@@ -1100,10 +1146,10 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     // rest/tie/slide paths, which all cancel before releasing.
                     cancelPendingNoteOffsForCurrentNotes();
                     size_t releasedCount = 0;
-                    for (; releasedCount < currentArpNoteCount_ && eventCount < maxEvents;
+                    for (; releasedCount < currentArpNoteCount_ &&
+                           releaseArpNote(currentArpNotes_[releasedCount], humanizedSampleOffset, samplesProcessed,
+                                          outputEvents, eventCount, maxEvents);
                          ++releasedCount) {
-                        outputEvents[eventCount++] = ArpEvent{
-                            .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[releasedCount], .velocity = 0, .sampleOffset = humanizedSampleOffset};
                     }
                     // Keep whatever the span cap stopped us from releasing.
                     retainUnreleasedArpNotes(releasedCount);
@@ -1111,17 +1157,18 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
                 // 077-spice-dice-humanize: Emit first sub-step noteOns at humanized offset (FR-019)
                 // v1.5: Precompute strum offsets once per chord for consistent direction
+                // A NoteOn past this sample waits in the deferred queue (BR-071, BR-078)
                 prepareStrumOffsets(result.count);
                 size_t emittedNoteOns = 0;
-                for (; emittedNoteOns < result.count && eventCount < maxEvents;
-                     ++emittedNoteOns) {
-                    outputEvents[eventCount++] = ArpEvent{
+                for (; emittedNoteOns < result.count; ++emittedNoteOns) {
+                    const ArpEvent noteOn{
                         .type = ArpEvent::Type::NoteOn,
                         .note = result.notes[emittedNoteOns],
                         .velocity = result.velocities[emittedNoteOns],
-                        .sampleOffset = clampOffsetToBlock(humanizedSampleOffset + strumOffsetFor(emittedNoteOns), blockSize),
+                        .sampleOffset = humanizedSampleOffset + strumOffsetFor(emittedNoteOns),
                         .legato = isSlide,  // legato on first sub-step if Slide
                         .delayStep = stepDelayStep_};
+                    if (!emitOrDefer(noteOn, samplesProcessed, outputEvents, eventCount, maxEvents)) break;
                 }
 
                 // Track only the notes that actually sounded -- see the chord
@@ -1172,14 +1219,15 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     // Chord slide: emit legato noteOns for all new chord notes
                     // v1.5: Precompute strum offsets once per chord
                     prepareStrumOffsets(result.count);
-                    for (size_t i = 0; i < result.count && eventCount < maxEvents; ++i) {
-                        outputEvents[eventCount++] = ArpEvent{
+                    for (size_t i = 0; i < result.count; ++i) {
+                        const ArpEvent noteOn{
                             .type = ArpEvent::Type::NoteOn,
                             .note = result.notes[i],
                             .velocity = result.velocities[i],
-                            .sampleOffset = clampOffsetToBlock(humanizedSampleOffset + strumOffsetFor(i), blockSize),
+                            .sampleOffset = humanizedSampleOffset + strumOffsetFor(i),
                             .legato = true,  // legato=true
                             .delayStep = stepDelayStep_};
+                        if (!emitOrDefer(noteOn, samplesProcessed, outputEvents, eventCount, maxEvents)) break;
                     }
                     // Track all new chord notes as currently sounding
                     for (size_t i = 0; i < result.count && i < 32; ++i) {
@@ -1188,15 +1236,13 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     currentArpNoteCount_ = result.count < 32 ? result.count : 32;
                 } else {
                     // Single note slide
-                    if (eventCount < maxEvents) {
-                        outputEvents[eventCount++] = ArpEvent{
-                            .type = ArpEvent::Type::NoteOn,
-                            .note = result.notes[0],
-                            .velocity = result.velocities[0],
-                            .sampleOffset = humanizedSampleOffset,
-                            .legato = true,  // legato=true
-                            .delayStep = stepDelayStep_};
-                    }
+                    (void)emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOn,
+                                               .note = result.notes[0],
+                                               .velocity = result.velocities[0],
+                                               .sampleOffset = humanizedSampleOffset,
+                                               .legato = true,  // legato=true
+                                               .delayStep = stepDelayStep_},
+                                      samplesProcessed, outputEvents, eventCount, maxEvents);
                     // Replace the previous note tracking with the new note
                     currentArpNotes_[0] = result.notes[0];
                     currentArpNoteCount_ = 1;
@@ -1232,26 +1278,27 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // the equal case is resolved by the stable sort (the release is
                 // emitted first in code order).
                 size_t releasedCount = 0;
-                for (; releasedCount < currentArpNoteCount_ && eventCount < maxEvents;
+                for (; releasedCount < currentArpNoteCount_ &&
+                       releaseArpNote(currentArpNotes_[releasedCount], humanizedSampleOffset, samplesProcessed,
+                                      outputEvents, eventCount, maxEvents);
                      ++releasedCount) {
-                    outputEvents[eventCount++] = ArpEvent{
-                        .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[releasedCount], .velocity = 0, .sampleOffset = humanizedSampleOffset};
                 }
                 // Keep whatever the span cap stopped us from releasing.
                 retainUnreleasedArpNotes(releasedCount);
 
                 // Emit NoteOn for ALL chord notes at the same humanized offset
                 // v1.5: Precompute strum offsets once per chord
+                // A NoteOn past this sample waits in the deferred queue (BR-071, BR-078)
                 prepareStrumOffsets(result.count);
                 size_t emittedNoteOns = 0;
-                for (; emittedNoteOns < result.count && eventCount < maxEvents;
-                     ++emittedNoteOns) {
-                    outputEvents[eventCount++] = ArpEvent{
+                for (; emittedNoteOns < result.count; ++emittedNoteOns) {
+                    const ArpEvent noteOn{
                         .type = ArpEvent::Type::NoteOn,
                         .note = result.notes[emittedNoteOns],
                         .velocity = result.velocities[emittedNoteOns],
-                        .sampleOffset = clampOffsetToBlock(humanizedSampleOffset + strumOffsetFor(emittedNoteOns), blockSize),
+                        .sampleOffset = humanizedSampleOffset + strumOffsetFor(emittedNoteOns),
                         .delayStep = stepDelayStep_};
+                    if (!emitOrDefer(noteOn, samplesProcessed, outputEvents, eventCount, maxEvents)) break;
                 }
 
                 // Track the chord notes that actually sounded (FR-025). Notes
@@ -1291,18 +1338,17 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                         sounding = currentArpNotes_[i] == note;
                     }
                     if (sounding) {
-                        outputEvents[eventCount++] = ArpEvent{
-                            .type = ArpEvent::Type::NoteOff, .note = note, .velocity = 0, .sampleOffset = humanizedSampleOffset};
+                        (void)releaseArpNote(note, humanizedSampleOffset, samplesProcessed, outputEvents,
+                                             eventCount, maxEvents);
                         removeFromCurrentArpNotes(note);
                     }
                 }
-                if (eventCount < maxEvents) {
-                    outputEvents[eventCount++] = ArpEvent{
-                        .type = ArpEvent::Type::NoteOn,
-                        .note = result.notes[0],
-                        .velocity = result.velocities[0],
-                        .sampleOffset = humanizedSampleOffset,
-                        .delayStep = stepDelayStep_};
+                if (emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOn,
+                                         .note = result.notes[0],
+                                         .velocity = result.velocities[0],
+                                         .sampleOffset = humanizedSampleOffset,
+                                         .delayStep = stepDelayStep_},
+                                samplesProcessed, outputEvents, eventCount, maxEvents)) {
 
                     // Track currently sounding note (FR-025). The store must sit
                     // INSIDE the bound check -- the chord path above can leave the
@@ -1369,8 +1415,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // Treat as rest -- no NoteOn emitted. Emit NoteOff for any
             // currently sounding arp note to prevent stuck notes (FR-024).
             for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
-                outputEvents[eventCount++] = ArpEvent{
-                    .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = sampleOffset};
+                (void)releaseArpNote(currentArpNotes_[i], sampleOffset, samplesProcessed, outputEvents, eventCount, maxEvents);
             }
             currentArpNoteCount_ = 0;
 

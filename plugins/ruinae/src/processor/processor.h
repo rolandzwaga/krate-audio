@@ -320,10 +320,18 @@ protected:
     void applyArpKey(const ArpKeyEvent& key) noexcept;
     void flushArpKeys() noexcept;
     /// Run the arp core over the buffer in segments split at the queued keys'
-    /// offsets, applying each key between segments; writes arpEvents_ with
-    /// offsets from the buffer start and returns their count. `hostSync`
-    /// re-aligns the step clock to each segment's musical position.
-    size_t runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool hostSync) noexcept;
+    /// offsets, applying each key between segments, and route its events
+    /// (routeArpEvents) with offsets from the buffer start. Whenever the core's
+    /// span fills (it reports fewer samples consumed than the segment holds) the
+    /// events so far are routed and the segment continues from there with a
+    /// fresh span, so no event and no time is lost (BR-030). `hostSync`
+    /// re-aligns the step clock to each segment's musical position. `skipped`
+    /// is set when a routed event was a skip.
+    void runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool hostSync, Steinberg::Vst::ProcessData& data,
+                        bool dispatchNotes, bool modSource, bool& skipped) noexcept;
+    /// Route arpEvents_[0, count) to the engine and the MIDI output (FR-007).
+    void routeArpEvents(Steinberg::Vst::ProcessData& data, size_t count, bool isArpDispatchingNotes,
+                        bool isArpModSource, bool& skippedThisBlock) noexcept;
 
     void applyParamsToEngine();
 
