@@ -1,13 +1,13 @@
 export const meta = {
   name: 'block-rate-fix',
-  description: 'Execute one phase of the block size and sample rate audit fix plan with independent tasks running at the same time in git worktree lanes: a preflight loads the task records from the briefs (specs/block-rate-audit/tasks/), each lane has its own build tree (system installs OFF), tasks that touch different functions run together (red test, fix, capped build, sharded gate, pluginval, tidy, reference-sound compare), a Sonnet reviewer checks each diff against the brief and the shared-code design and commits it in the lane, an integrator merges each wave into the main checkout, runs the merged build, gate, pluginval and the CPU lane for CPU-flagged tasks, and leaves the result STAGED. Two reds escalate once to Fable. Nothing is committed on the working branch.',
+  description: 'Execute one phase of the block size and sample rate audit fix plan with independent tasks running at the same time in git worktree lanes: a preflight loads the task records from the briefs (specs/block-rate-audit/tasks/), each lane has its own build tree (system installs OFF), tasks that touch different functions run together (red test, fix, capped build, sharded gate, pluginval, tidy, reference-sound compare), a Sonnet reviewer checks each diff against the brief and the shared-code design and commits it in the lane, a lane takes its next task as soon as it is free (no wave barrier), an integrator merges each finished task into the main checkout, re-tests only what it overlaps with tasks merged since its base, and leaves the result STAGED. Two reds escalate once to Fable. Nothing is committed on the working branch.',
   whenToUse: 'When executing the block-rate audit fix plan one phase at a time, after .claude/workflows/block-rate-audit.js has written specs/block-rate-audit/{report.md,shared-design.md,fix-plan.md} and one brief per task under specs/block-rate-audit/tasks/. args: { phase: N, tasks?: ["T1.3", ...] (run only these), start_at?: "T1.7", skip?: ["T1.9"], lanes?: 1-4 (default 3), notes?: {"T1.7": "context for a relaunch"}, batch_consumers?: true (phases 2 and 5: each task gates only its shared code\'s own tests; one batch verifier at the end builds and gates every consumer once, renders the fingerprints against a pre-batch render and deletes stale baseline rows; never for phase 3) }. It runs only on a FINISHED audit (tools/audit-fix-tasks.js --complete). The main checkout must have no uncommitted tracked changes when the run starts (commit the previous phase\'s staged work first). User rulings go in the Ruling column of the plan\'s "Tasks that stop for the user\'s ruling" table: a task that needs a ruling before it starts and has none is held with everything that depends on it, while the rest of the phase runs. Accepted work ends STAGED in the main checkout; the main loop commits. A task that waits for the user to accept its result stays on a branch block-rate-fix/<task> in its lane.',
   phases: [
     { title: 'Preflight', detail: 'task records from the briefs, recorded rulings, a clean main checkout, tasks already committed', model: 'sonnet' },
     { title: 'Lanes', detail: 'one git worktree with its own build tree per lane, system installs OFF', model: 'sonnet' },
     { title: 'Implement', detail: 'up to <lanes> independent tasks at once, each in its lane, on the model its brief names' },
     { title: 'Review', detail: 'diff vs brief and shared-design.md, red-first evidence, no relaxed bar or baseline growth, flag obligations; commits the task in its lane', model: 'sonnet' },
-    { title: 'Integrate', detail: 'per wave: cherry-pick into the main checkout, regenerate artifacts, re-test only what two tasks overlap on (lane greens are final), seed the next wave fingerprint cache; left staged; the CPU lane runs once after the run', model: 'opus' },
+    { title: 'Integrate', detail: 'per finished task: cherry-pick into the main checkout, regenerate artifacts, re-test only what it overlaps with tasks merged since its base (lane greens are final), seed the fingerprint cache; left staged; the CPU lane runs once after the run', model: 'opus' },
     { title: 'Escalate', detail: 'a task red twice gets one Fable attempt', model: 'fable' },
   ],
 }
@@ -140,7 +140,7 @@ const INTEGRATE_SCHEMA = {
   properties: {
     integrated: { type: 'array', items: { type: 'string' } },
     rejected: { type: 'array', items: { type: 'object', required: ['task', 'reason'], properties: { task: { type: 'string' }, reason: { type: 'string' } } } },
-    snapshot: { type: 'string', description: 'the full sha that holds the main checkout\'s state after this wave (git stash create, or HEAD when nothing is staged)' },
+    snapshot: { type: 'string', description: 'the full sha that holds the main checkout\'s state after this merge (git stash create, or HEAD when nothing is staged)' },
     main_ok: { type: 'boolean', description: 'every task merged cleanly and the overlap re-test (step 6) is GREEN, or there was no overlap to re-test' },
     gate_line: { type: 'string' },
     pluginval: { type: 'string', description: 'per plugin: exit code and verdict, "deferred: host has it loaded", or "not required"' },
@@ -241,7 +241,7 @@ function implPrompt(t, n, base, attempt, feedback, ctx) {
   const prepare = attempt === 1 && !ctx.redo
     ? `PREPARE THE LANE (first, one command at a time): (1)  git -C "${L}" status --porcelain  — if it lists anything, discard those leftovers of an earlier task with  git -C "${L}" reset --hard  then  git -C "${L}" clean -fd  (build/ is ignored and survives). (2)  git -C "${L}" checkout --detach ${base}  — your base: the main checkout with every task accepted so far. (3)  git -C "${L}" submodule update --init --recursive . (4)  mkdir -p ${LOG_ROOT}/${t.task_id} .`
     : ctx.redo
-      ? `THIS TASK IS BEING REDONE ON A NEW BASE. Its earlier commit ${ctx.redo.commit} passed review but was backed out when the wave was merged: ${ctx.redo.reason}\nPREPARE THE LANE (one command at a time): (1)  git -C "${L}" reset --hard  then  git -C "${L}" clean -fd . (2)  git -C "${L}" checkout --detach ${base} . (3)  git -C "${L}" cherry-pick -n ${ctx.redo.commit}  (resolve conflicts keeping the other tasks' code), then  git -C "${L}" reset  so nothing is staged. (4) Re-run the whole loop on this base.`
+      ? `THIS TASK IS BEING REDONE ON A NEW BASE. Its earlier commit ${ctx.redo.commit} passed review but was backed out when it was merged: ${ctx.redo.reason}\nPREPARE THE LANE (one command at a time): (1)  git -C "${L}" reset --hard  then  git -C "${L}" clean -fd . (2)  git -C "${L}" checkout --detach ${base} . (3)  git -C "${L}" cherry-pick -n ${ctx.redo.commit}  (resolve conflicts keeping the other tasks' code), then  git -C "${L}" reset  so nothing is staged. (4) Re-run the whole loop on this base.`
       : `THIS IS ATTEMPT ${attempt}. A previous attempt did not pass. Its report and the reviewer's problems:\n${feedback}\nThe lane still holds that attempt's uncommitted changes. Inspect them with  git -C "${L}" status --porcelain  and  git -C "${L}" diff ; continue from them or restore single files with  git -C "${L}" checkout -- <file> . Fix every listed problem.`
   const note = A.notes && A.notes[t.task_id] ? `\n\nNOTE FROM THE MAIN LOOP (relaunch): ${A.notes[t.task_id]}` : ''
   const done = `\n\nYour base already contains these tasks: ${ctx.done.length ? ctx.done.join(', ') : '(none)'}. Your prerequisites: ${t.prerequisites.length ? t.prerequisites.join(', ') : '(none)'}.`
@@ -361,7 +361,7 @@ function settleHeld() {
     changed = false
     for (const t of list) {
       if (state.get(t.task_id) !== 'pending') continue
-      const stuck = s => s && s !== 'pending' && s !== 'accepted'
+      const stuck = s => s && s !== 'pending' && s !== 'accepted' && s !== 'running'
       const by = t.prerequisites.find(p => (inList(p) ? stuck(state.get(p)) : !committed.has(p)))
         || (list.slice(0, list.indexOf(t)).find(u => stuck(state.get(u.task_id)) && collide(t, u)) || {}).task_id
       if (by) {
@@ -373,22 +373,27 @@ function settleHeld() {
   }
 }
 
-function nextWave() {
+// The next task a free lane may start: prerequisites merged, no collision with a running task or with an earlier task
+// still waiting, and an exclusive task only on an otherwise idle machine. A finished task counts as running until it is
+// merged (its changes are not in the base yet).
+const running = new Set()
+function pickNext() {
   settleHeld()
-  const wave = []
+  const busy = list.filter(u => running.has(u.task_id))
+  if (busy.some(u => u.exclusive)) return null
   for (const t of list) {
-    if (wave.length >= LANES) break
     if (state.get(t.task_id) !== 'pending') continue
     if (!t.prerequisites.every(isDone)) continue
     if (list.slice(0, list.indexOf(t)).some(u => state.get(u.task_id) === 'pending' && collide(t, u))) continue
-    if (t.exclusive) {
-      if (wave.length === 0) return [t]
-      continue
-    }
-    if (wave.every(w => !collide(t, w))) wave.push(t)
+    if (t.exclusive && busy.length) continue
+    if (busy.every(u => !collide(t, u))) return t
   }
-  return wave
+  return null
 }
+// Lanes sleep on this until a task finishes, merges or changes state.
+let wakers = []
+const wake = () => { const w = wakers; wakers = []; w.forEach(f => f()) }
+const changed = () => new Promise(res => wakers.push(res))
 
 // ---------------------------------------------------------------------------
 // Lanes: long-lived worktrees, each with its own build tree.
@@ -489,78 +494,113 @@ async function runTask(t, n, taskBase) {
 }
 
 // ---------------------------------------------------------------------------
-// Main loop: wave by wave, then one integrator per wave.
+// Main loop: every lane takes its next task as soon as it is free (no wave barrier); each finished task is merged on
+// its own, one merge at a time. Measured on phase 2 (2026-12-02): with waves, a lane idled ~20 min per wave waiting
+// for its partner.
 // ---------------------------------------------------------------------------
 const last = r => r.attempts[r.attempts.length - 1] || {}
-const waves = []
+const merges = []
 let stopped = null
-for (let w = 1; ; w++) {
-  const wave = nextWave().slice(0, lanes.length)
-  if (!wave.length) break
-  phase('Implement')
-  log(`Wave ${w}: ${wave.map((t, i) => `${t.task_id} -> lane ${lanes[i]}`).join(', ')} (base ${base.slice(0, 9)})`)
-  const ran = await parallel(wave.map((t, i) => () => runTask(t, lanes[i], base)))
-  const ready = []
-  ran.forEach((r, i) => {
-    const t = wave[i]
-    const res = r || { id: t.task_id, outcome: 'failed', lane: lanes[i], attempts: [] }
-    results.set(t.task_id, res)
-    if (res.outcome === 'done' || res.outcome === 'refuted') ready.push({ t, res })
-    else state.set(t.task_id, res.outcome === 'parked' ? 'parked' : res.outcome === 'blocked' ? 'blocked' : 'failed')
-  })
-  waves.push({ wave: w, base, tasks: wave.map(t => t.task_id) })
-  if (!ready.length) continue
+let mergeLock = Promise.resolve()
+const serially = fn => { const p = mergeLock.then(fn); mergeLock = p.then(() => {}, () => {}); return p }
 
-  const cpuTasks = ready.filter(({ t }) => t.flags.includes('CPU')).map(({ t }) => t.task_id)
-  phase('Integrate')
-  const integ = await agent(`${CONTEXT}\n\nYou are the INTEGRATOR for wave ${w}. Lanes are idle while you work, so the machine is yours; you work in the MAIN checkout ${MAIN} and nowhere else. It holds, STAGED, every task accepted in earlier waves; you add this wave's tasks and leave everything staged. Never commit, push or amend; never touch a lane's files. One git operation per command; long commands in the FOREGROUND (Bash timeout 600000; a long build may need the same command again) with output under ${LOG_ROOT}/wave${w}/ (create it), then read the log.
+async function mergeTask(t, res, startedAfter) {
+  if (stopped) {
+    state.set(t.task_id, 'unmerged')
+    log(`${t.task_id}: finished after the run stopped; left unmerged on its lane branch`)
+    return
+  }
+  const since = merges.slice(startedAfter).filter(m => m.integrated)
+  const before = base
+  const cpu = t.flags.includes('CPU')
+  const M = `${LOG_ROOT}/merge-${t.task_id}`
+  const sinceText = since.length
+    ? `Since that base, these tasks were merged into the main checkout (they are NOT in this task's lane result):\n${since.map(m => `- ${m.task}: lane commit ${m.commit}`).join('\n')}`
+    : `Nothing was merged since that base: the main checkout's staged state IS that base, so the overlap is empty by construction.`
+  const integ = await agent(`${CONTEXT}\n\nYou are the INTEGRATOR for task ${t.task_id}. You work in the MAIN checkout ${MAIN} and nowhere else. It holds, STAGED, every task accepted so far; you add this one task and leave everything staged. Other lanes keep working while you merge: if you build, use -m:2, and gate with --share 3. Never commit, push or amend; never touch a lane's files. One git operation per command; long commands in the FOREGROUND (Bash timeout 600000; a long build may need the same command again) with output under ${M}/ (create it), then read the log.
 
-THIS WAVE'S TASKS, in merge order (each reviewed and committed in its lane on base ${base}):
-${ready.map(({ t, res }) => `- ${t.task_id} — ${t.title}\n  commit ${res.commit} (lane ${res.lane}); touches: ${JSON.stringify(t.touches)}; creates: ${JSON.stringify(t.creates)}; edited outside the record: ${last(res).impl ? last(res).impl.touched_outside_record : 'unknown'}; flags: ${t.flags.join(', ') || 'none'}; brief: ${TASKS_DIR}/${t.task_id}.md`).join('\n')}
+THE TASK: ${t.task_id} — ${t.title}
+  commit ${res.commit} (lane ${res.lane}), reviewed, committed and gated GREEN in its lane on base ${res.base}; touches: ${JSON.stringify(t.touches)}; creates: ${JSON.stringify(t.creates)}; edited outside the record: ${last(res).impl ? last(res).impl.touched_outside_record : 'unknown'}; flags: ${t.flags.join(', ') || 'none'}; brief: ${TASKS_DIR}/${t.task_id}.md
+${sinceText}
 
 PROCEDURE:
-1. Before each task, note a restore point:  git -C "${MAIN}" stash create  prints a sha of the current state (no output = nothing staged yet: the restore point is HEAD, ${String(pf.head).trim()}).
-2. Apply the task without committing:  git -C "${MAIN}" cherry-pick -n <its commit> .
-3. CONFLICTS. specs/_architecture_/symbols.json, repo-map.json and specs/INDEX.md: take either side and git add (regenerated in step 5). Baseline files (plugins/*/tests/block_rate_baseline.txt): keep every deletion of both tasks. Lines ADDED by two tasks at one place: keep both. A real overlap inside a function: read both briefs' "2. Fix" and "Scope" sections and both diffs and merge so BOTH fixes hold; if you cannot be certain, back this task out (step 7) and reject it with the exact file:line. Stage every resolved file.
-4. After the last task: nothing unmerged ( git status --porcelain  has no "UU" / "AA") and everything staged.
+1. Restore point: ${before} (the main checkout's state before this task).
+2. Apply the task without committing:  git -C "${MAIN}" cherry-pick -n ${res.commit} .
+3. CONFLICTS. specs/_architecture_/symbols.json, repo-map.json and specs/INDEX.md: take either side and git add (regenerated in step 5). Baseline files (plugins/*/tests/block_rate_baseline.txt): keep every deletion of both sides. Lines ADDED by both sides at one place: keep both. A real overlap inside a function: read both briefs' "2. Fix" and "Scope" sections and both diffs and merge so BOTH fixes hold; if you cannot be certain, back this task out (step 7) and reject it with the exact file:line. Stage every resolved file.
+4. Nothing unmerged ( git status --porcelain  has no "UU" / "AA") and everything staged.
 5. Regenerate and stage:  cd "${MAIN}" && node tools/gen-repo-map.js ,  node tools/gen-symbols.js ,  node tools/gen-specs-index.js , then git add the files that changed.
-6. RE-TEST ONLY THE OVERLAP, NEVER WHAT A LANE ALREADY PROVED. Every task of this wave was built and gated GREEN in its lane on base ${base} plus its own commit, with the same build flags; that result is final. Never rebuild or re-run it, and never re-test an earlier wave (it is in ${base}). The OVERLAP is: (a) a file two tasks of this wave both changed, (b) a file a conflict resolution in step 3 changed, (c) a shared header (dsp/include, plugins/shared/src, tests/test_helpers) one task changed that a file another task of this wave changed #includes ( git -C "${MAIN}" show --name-only --format= <commit>  per task; node tools/header-consumers.js for (c)). EMPTY overlap (always for a one-task wave, and for file-disjoint waves): no build, no gate, no pluginval; write "skipped: no overlap, every lane GREEN on ${base}" in gate_line and pluginval, and main_ok=true. NON-EMPTY overlap: ${HOST_CHECK} if ${MAIN}/${BUILD_DIR}/CMakeCache.txt is missing (build trees are wiped when the drive is full), configure it first:  cd "${MAIN}" && ${CMAKE} --preset windows-x64-release  (add -DGIT_EXECUTABLE="C:/Program Files/Git/cmd/git.exe" if it fails on git). Then build only the test targets (${TARGETS}) whose TUs reach the overlap files, plus a bundle only when an overlap file is plugin source:  cd "${MAIN}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <targets> -- -m:4 /nr:false  — zero errors and zero warnings (a failed post-build copy into a system folder is not an error). Then  cd "${MAIN}" && node tools/run-gate.js --base ${base} --filter ${GATE_FILTER} --out ${LOG_ROOT}/wave${w}/gate <those test executables>  (--base ${base}: this wave's changes only, never HEAD) and quote its last line in gate_line. pluginval only for a plugin whose overlap files are its sources (unless deferred by the host check):  ${MAIN}/tools/pluginval.exe --strictness-level 5 --validate "${MAIN}/${BUILD_DIR}/VST3/Release/<Name>.vst3"  (exit code is the verdict).
-6b. CPU LANE: never run timing cases here. ${cpuTasks.length ? `The CPU-flagged tasks ${cpuTasks.join(', ')} are timed ONCE after the whole run, on an idle machine the user picks (the run returns the command in cpu_lane_pending): timing on a busy machine measures load. Write "deferred to the end of the run" in cpu_lane.` : 'No CPU-flagged task in this wave: write "not required" in cpu_lane.'}
-7. A RED MERGED RESULT (build error, red case, pluginval): find which task of THIS wave causes it (run the red case by name; read the assertion against each diff). A wall-clock assertion green when run alone is load: say so. A small, certain interaction repair (both fixes right, a shared expected value or a merge slip): repair it in the main checkout, stage it, describe it in conflicts. Otherwise BACK THE CULPRIT OUT:  git -C "${MAIN}" read-tree -u --reset <restore point before it> , re-apply the LATER tasks of this wave (step 2), repeat steps 5-6b, and report the task in rejected with the failing case and file:line. Never weaken a test, relax a bar, add a baseline row or delete a fix to get green; never leave the main checkout red: if it stays red with every task of this wave backed out, report main_ok=false and stop.
+6. RE-TEST ONLY THE OVERLAP, NEVER WHAT THE LANE ALREADY PROVED. The lane result (base ${res.base} plus this commit, same build flags) is final, and so is every task already merged. The OVERLAP is: (a) a file this task changed that a task merged since its base also changed, (b) a file a conflict resolution in step 3 changed, (c) a shared header (dsp/include, plugins/shared/src, tests/test_helpers) that this task or one of those tasks changed and that a file changed by the other side #includes ( git -C "${MAIN}" show --name-only --format= <commit>  per task; node tools/header-consumers.js for (c)). EMPTY overlap: no build, no gate, no pluginval; write "skipped: no overlap, lane GREEN on ${res.base}" in gate_line and pluginval, and main_ok=true. NON-EMPTY overlap: ${HOST_CHECK} if ${MAIN}/${BUILD_DIR}/CMakeCache.txt is missing (build trees are wiped when the drive is full), configure it first:  cd "${MAIN}" && ${CMAKE} --preset windows-x64-release  (add -DGIT_EXECUTABLE="C:/Program Files/Git/cmd/git.exe" if it fails on git). Then build only the test targets (${TARGETS}) whose TUs reach the overlap files, plus a bundle only when an overlap file is plugin source:  cd "${MAIN}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <targets> -- -m:2 /nr:false  — zero errors and zero warnings (a failed post-build copy into a system folder is not an error). Then  cd "${MAIN}" && node tools/run-gate.js --share 3 --base ${before} --filter ${GATE_FILTER} --out ${M}/gate <those test executables>  (--base ${before}: this task's changes only, never HEAD) and quote its last line in gate_line. pluginval only for a plugin whose overlap files are its sources (unless deferred by the host check):  ${MAIN}/tools/pluginval.exe --strictness-level 5 --validate "${MAIN}/${BUILD_DIR}/VST3/Release/<Name>.vst3"  (exit code is the verdict).
+6b. CPU LANE: never run timing cases here. ${cpu ? `${t.task_id} is CPU-flagged: it is timed ONCE after the whole run, on an idle machine the user picks (the run returns the command in cpu_lane_pending): timing on a busy machine measures load. Write "deferred to the end of the run" in cpu_lane.` : 'Not CPU-flagged: write "not required" in cpu_lane.'}
+7. A RED MERGED RESULT (build error, red case, pluginval): read the red case's assertion against this diff and the diffs merged since its base. A wall-clock assertion green when run alone is load: say so. A small, certain interaction repair (both fixes right, a shared expected value or a merge slip): repair it in the main checkout, stage it, describe it in conflicts. Otherwise BACK THIS TASK OUT:  git -C "${MAIN}" read-tree -u --reset ${before} , and report it in rejected with the failing case and file:line. Never weaken a test, relax a bar, add a baseline row or delete a fix to get green; never leave the main checkout red: if it stays red with this task backed out, report main_ok=false and stop.
 8. Finally:  git -C "${MAIN}" status --porcelain  shows only staged changes (and untracked files that were there before). Then  git -C "${MAIN}" stash create  -> snapshot (if it prints nothing, git rev-parse HEAD), and keep it reachable:  git -C "${MAIN}" update-ref refs/block-rate-fix/base <snapshot> .
-9. SEED THE NEXT WAVE'S FINGERPRINT CACHE (the snapshot is the next wave's base). For each INTEGRATED task, for each ${LOG_ROOT}/<task>/after-<plugin>.csv it wrote: that file is exactly the snapshot's render of <plugin> when NO other integrated task of this wave and no conflict repair changed a file that reaches <plugin> (reaches = a file under plugins/<plugin>/ outside tests/, or a file under dsp/include or plugins/shared/src that <plugin> includes: node tools/header-consumers.js). Test-only, tools/ and specs/ files reach nothing. When that holds:  mkdir -p ${LOG_ROOT}/fingerprints/<snapshot>  then copy the file to ${LOG_ROOT}/fingerprints/<snapshot>/<plugin>-fingerprint.csv.tmp and mv it onto ${LOG_ROOT}/fingerprints/<snapshot>/<plugin>-fingerprint.csv . When it does not hold, seed nothing for that plugin (the next task renders it). List what you seeded in conflicts as "seeded: <plugin> from <task>".
-Report integrated, rejected, snapshot, main_ok, the gate line, pluginval, cpu_lane and every conflict.`, {
-    label: `integrate:wave${w}`,
+9. SEED THE FINGERPRINT CACHE (the snapshot is the next task's base). For each ${LOG_ROOT}/${t.task_id}/after-<plugin>.csv this task wrote: that file is exactly the snapshot's render of <plugin> when NO task merged since its base and no conflict repair changed a file that reaches <plugin> (reaches = a file under plugins/<plugin>/ outside tests/, or a file under dsp/include or plugins/shared/src that <plugin> includes: node tools/header-consumers.js). Test-only, tools/ and specs/ files reach nothing. When that holds:  mkdir -p ${LOG_ROOT}/fingerprints/<snapshot>  then copy the file to ${LOG_ROOT}/fingerprints/<snapshot>/<plugin>-fingerprint.csv.tmp and mv it onto ${LOG_ROOT}/fingerprints/<snapshot>/<plugin>-fingerprint.csv . When it does not hold, seed nothing for that plugin (the next task renders it). List what you seeded in conflicts as "seeded: <plugin>".
+Report integrated (["${t.task_id}"] or []), rejected, snapshot, main_ok, the gate line, pluginval, cpu_lane and every conflict.`, {
+    label: `integrate:${t.task_id}`,
     phase: 'Integrate',
     schema: INTEGRATE_SCHEMA,
-    model: 'opus',
+    // Nothing merged since the task's base: a clean cherry-pick plus regeneration, mechanical work.
+    model: since.length ? 'opus' : 'sonnet',
     agentType: 'general-purpose',
   })
+  const rec = { task: t.task_id, commit: res.commit, lane: res.lane, task_base: res.base, base_before: before, merged_since_base: since.map(m => m.task), integrated: false }
+  merges.push(rec)
   const okSha = integ && /^[0-9a-f]{40}$/.test(String(integ.snapshot).trim())
   if (!integ || !integ.main_ok || !okSha) {
-    stopped = { wave: w, reason: !integ ? 'the integrator returned nothing: inspect the main checkout before relaunching' : !integ.main_ok ? `the main checkout is not green after merging: ${integ.summary}` : `the integrator returned no usable snapshot sha: ${integ.snapshot}`, integrator: integ || null, tasks_of_wave: ready.map(x => x.t.task_id) }
-    for (const { t } of ready) state.set(t.task_id, 'failed')
-    log(`STOPPED in wave ${w}: ${stopped.reason}`)
-    break
+    stopped = { task: t.task_id, reason: !integ ? 'the integrator returned nothing: inspect the main checkout before relaunching' : !integ.main_ok ? `the main checkout is not green after merging: ${integ.summary}` : `the integrator returned no usable snapshot sha: ${integ.snapshot}`, integrator: integ || null }
+    state.set(t.task_id, 'failed')
+    log(`STOPPED merging ${t.task_id}: ${stopped.reason}`)
+    return
   }
   base = String(integ.snapshot).trim()
-  waves[waves.length - 1].integration = { integrated: integ.integrated, rejected: integ.rejected, gate_line: integ.gate_line, pluginval: integ.pluginval, cpu_lane: integ.cpu_lane, conflicts: integ.conflicts, snapshot: base }
-  for (const { t, res } of ready) {
-    const rej = (integ.rejected || []).find(x => x.task === t.task_id)
-    if (!rej && (integ.integrated || []).includes(t.task_id)) {
-      state.set(t.task_id, 'accepted')
-      redo.delete(t.task_id)
-    } else if (!redone.has(t.task_id)) {
-      redone.add(t.task_id)
-      redo.set(t.task_id, { commit: res.commit, reason: rej ? rej.reason : 'the integrator did not report this task as integrated' })
-      log(`${t.task_id}: backed out at merge, queued again on the new base: ${rej ? rej.reason : 'not reported as integrated'}`)
-    } else {
+  rec.integration = { integrated: integ.integrated, rejected: integ.rejected, gate_line: integ.gate_line, pluginval: integ.pluginval, cpu_lane: integ.cpu_lane, conflicts: integ.conflicts, snapshot: base }
+  const rej = (integ.rejected || []).find(x => x.task === t.task_id)
+  if (!rej && (integ.integrated || []).includes(t.task_id)) {
+    state.set(t.task_id, 'accepted')
+    redo.delete(t.task_id)
+    rec.integrated = true
+  } else if (!redone.has(t.task_id)) {
+    redone.add(t.task_id)
+    redo.set(t.task_id, { commit: res.commit, reason: rej ? rej.reason : 'the integrator did not report this task as integrated' })
+    state.set(t.task_id, 'pending')
+    log(`${t.task_id}: backed out at merge, queued again on the new base: ${rej ? rej.reason : 'not reported as integrated'}`)
+  } else {
+    state.set(t.task_id, 'failed')
+    results.set(t.task_id, { ...res, outcome: 'failed', merge_rejection: rej ? rej.reason : 'not integrated' })
+    log(`${t.task_id}: backed out at merge a second time: failed`)
+  }
+}
+
+async function laneLoop(n) {
+  while (!stopped) {
+    const t = pickNext()
+    if (!t) {
+      if (!running.size) return
+      await changed()
+      continue
+    }
+    state.set(t.task_id, 'running')
+    running.add(t.task_id)
+    const taskBase = base
+    const startedAfter = merges.length
+    log(`${t.task_id} -> lane ${n} (base ${taskBase.slice(0, 9)})`)
+    try {
+      const r = await runTask(t, n, taskBase)
+      const res = r ? { ...r, base: taskBase } : { id: t.task_id, outcome: 'failed', lane: n, attempts: [], base: taskBase }
+      results.set(t.task_id, res)
+      if (res.outcome === 'done' || res.outcome === 'refuted') await serially(() => mergeTask(t, res, startedAfter))
+      else state.set(t.task_id, res.outcome === 'parked' ? 'parked' : res.outcome === 'blocked' ? 'blocked' : 'failed')
+    } catch (e) {
       state.set(t.task_id, 'failed')
-      results.set(t.task_id, { ...res, outcome: 'failed', merge_rejection: rej ? rej.reason : 'not integrated' })
-      log(`${t.task_id}: backed out at merge a second time: failed`)
+      log(`${t.task_id}: lane ${n} threw: ${e && e.message ? e.message : e}`)
+    } finally {
+      running.delete(t.task_id)
+      wake()
     }
   }
 }
+
+phase('Implement')
+await parallel(lanes.map(n => () => laneLoop(n)))
 settleHeld()
 
 // ---------------------------------------------------------------------------
@@ -645,7 +685,8 @@ return {
   held: idsIn('held').map(id => ({ id, waits_for: held.get(id) })),
   not_started: idsIn('pending'),
   already_committed: alreadyDone,
-  waves: waves,
+  merges: merges,
+  unmerged: idsIn('unmerged').map(id => ({ id, branch: `block-rate-fix/${id}`, commit: (results.get(id) || {}).commit || null })),
   batch_consumers: BATCH ? { pre_batch_fingerprints: preBatch, verify: batchVerify } : null,
   cpu_lane_pending: (() => {
     const cpu = list.filter(t => t.flags.includes('CPU') && ['accepted', 'parked'].includes(state.get(t.task_id))).map(t => t.task_id)
