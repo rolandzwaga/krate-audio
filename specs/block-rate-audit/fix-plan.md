@@ -1,0 +1,2741 @@
+# Block size and sample rate audit fix plan — 2026-12-02
+
+This plan turns the 240 verified findings of the 2026-12-02 block-size and sample-rate audit (ids between BR-001 and BR-251: 1 critical, 73 high, 80 medium, 86 low; 212 CONFIRMED, 28 PLAUSIBLE) into 152 tasks in 7 phases, across the nine plugins, the KrateDSP library (`dsp/include/krate/dsp/`) and `plugins/shared/`. The bars are the user's rulings of 2026-12-02 and are final:
+
+- **B1, block size.** At one sample rate, with the same state, input, events, automation and transport placed in absolute sample time, the render with host blocks of N samples equals the render with blocks of 512: `|a - b| <= 1e-4 x peak` (-80 dB), for N from 1 to 8192, for sizes that change from call to call and for a `setupProcessing` maximum above the blocks passed. Output events land on the same absolute samples, exactly.
+- **B2, sample rate.** 44.1, 48, 88.2, 96, 176.4 and 192 kHz all work and do the same thing in physical units: pitch within 3 cents, onsets within 1 ms, times within 2 % (or 1 ms), level within 0.5 dB, spectrum below 16 kHz within 1.5 dB (RMS over 24 log-spaced bands, 40 Hz to 16 kHz), tail within 10 %, latency equal in milliseconds.
+- **B3, reference.** A quantity defined in Hz, ms, dB, cents or musical time is judged against that definition. Where nothing defines it, 44.1 kHz is the reference: a fix brings the other rates to it and leaves the 44.1 kHz sound as it is.
+- **B4, robustness** at every rate and block size: no crash, no NaN or Inf, `process()` returns `kResultOk`, no allocation, no silence where the reference sounds, a zero-length block applies its parameter changes, and a second `setupProcessing` on a live instance gives what a fresh instance gives.
+
+The companion report is [report.md](report.md) (`specs/block-rate-audit/report.md`): every finding with its verdict and evidence, and the rate x block tables per plugin. The plan follows the design [shared-design.md](shared-design.md) (`specs/block-rate-audit/shared-design.md`): its section 2 defines the shared components, section 3 what each plugin changes, section 4 the order of work, section 5 the rulings and section 7 the permanent guard. An implementer reads ONE brief, `specs/block-rate-audit/tasks/T<phase>.<n>.md`, plus the four sections below and the design sections the brief names. The task entries further down in this file are an index of the briefs.
+
+## How to execute a task
+
+A brief states steps 1 and 2 in full and, for steps 3 to 5, only what differs from the text here. The six steps always run in this order. When the fix workflow (`.claude/workflows/block-rate-fix.js`) runs a task, it replaces the paths, the caps and step 6 with those of the task's worktree lane; the steps themselves stay.
+
+1. **Write the failing test.**
+   - *A shared component, or a defect in a shared header:* its own unit test. DSP tests live in `dsp/tests/unit/<layer>/` and build into `dsp_<layer>_tests` (NaN / Inf injection and bit-exactness cases go into `dsp_ieee_tests`); tests of `plugins/shared/` live in `plugins/shared/tests/test_<name>.cpp` and build into `shared_tests`. A component test covers what the design's "Unit tests" line for that component lists, and always: the same result for every way of cutting the input into calls (block lengths 1 to 8192 and a varying sequence; for a DSP block through `Krate::TestSupport::checkPartitionInvariant`), the rate scaling at the six rates, and no allocation after `prepare()`. A DSP block whose `prepare()` or `reset()` changes also gets a `checkResetEqualsFresh` case.
+   - *A plugin:* the block-rate test is the failing test. Delete from `plugins/<key>/tests/block_rate_baseline.txt` the rows the brief quotes; the plugin's block-rate cases are then red on unchanged code, because a failing row that is not listed fails the test. Add a focused test only where the brief says the probe is too coarse to pin the cause.
+   - Use the helpers in `tests/test_helpers/` and read a header for its exact signatures first; never write a second copy of a helper that exists.
+   - Build (step 3), then run the one case by name, the only direct executable run the repo allows: `build/windows-x64-release/bin/Release/<exe>.exe "<TEST_CASE name>"`. Confirm it FAILS, and for the reason the brief states. A test that passes on unfixed code proves nothing: correct the test, or, for a VERIFY-FIRST finding, follow that flag.
+2. **Implement the fix** in the files and functions the brief names: its "2. Fix" section gives the before and after. Change nothing else; report unrelated problems instead of fixing them.
+3. **Build, capped to two nodes:**
+   `"C:/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target <targets> -- -m:2`
+   The targets are the test executables the change reaches plus the bundle target of every plugin whose `src/` or `resources/` changed. `node tools/affected-tests.js` lists the test TUs in reach; their directories name the targets (table below). Zero compiler warnings: fix them before running anything. The post-build copy into the system VST3 folder may fail with a permission error; the compilation still succeeded.
+4. **Run sharded, never serial:**
+   `node tools/run-gate.js --share 4 --filter '~[performance]~[perf]~[benchmark]~[!benchmark]~[long]' <those executables>`
+   It runs the cases the uncommitted change reaches, so it runs before the commit. The last line must read `GATE GREEN`. Every red case is yours to fix; none is "pre-existing". A `[long]` case the task adds, or whose baseline rows it deletes, runs once more: by its name (the direct run of step 1) or, for several cases, through the gate with their tags as the filter.
+5. **pluginval, then clang-tidy, ONE heavy job at a time.** For every plugin whose sources changed:
+   `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/<Name>.vst3"`
+   The exit code is the verdict (0 passes; `0xC0000005` is a crash). Skip it for test-only, docs-only and tool-only changes. Before the commit, once per area the diff touches:
+   `./tools/run-clang-tidy.ps1 -Target <plugin|dsp|shared> -BuildDir build/windows-ninja -Jobs 4`
+   It analyses what changed since HEAD. Zero warnings. Never run the build, the gate, pluginval and clang-tidy at the same time.
+6. **Commit.** `git add <the files of this task>`, write the message to a file with the Write tool, then `git commit -F <message file>`. One git operation per command. Never `--amend`, never push. The message names the task id, the finding ids, the test that went from red to green, the baseline rows removed and, where the task measured something, the numbers before and after.
+
+| Area | Test executable(s) | Bundle target | clang-tidy `-Target` |
+|---|---|---|---|
+| `plugins/iterum/` | `plugin_tests` (+ `approval_tests` for any DSP / output change) | `Iterum` | `iterum` |
+| `plugins/disrumpo/` | `disrumpo_tests` | `Disrumpo` | `disrumpo` |
+| `plugins/ruinae/` | `ruinae_tests` | `Ruinae` | `ruinae` |
+| `plugins/innexus/` | `innexus_tests` | `Innexus` | `innexus` |
+| `plugins/gradus/` | `gradus_tests` | `Gradus` | `gradus` |
+| `plugins/membrum/` | `membrum_tests` | `Membrum` | `membrum` |
+| `plugins/seraphis/` | `seraphis_tests` | `Seraphis` | `seraphis` |
+| `plugins/vorago/` | `vorago_tests` | `Vorago` | `vorago` |
+| `plugins/profundum/` | `profundum_tests` | `Profundum` | `profundum` |
+| `dsp/include/krate/dsp/<layer>/` | `dsp_<layer>_tests` (and `dsp_ieee_tests` when an IEEE TU includes the header), plus the tests of every plugin that consumes the header | the bundles of those plugins | `dsp` |
+| `plugins/shared/` | `shared_tests`, plus the tests of every plugin that consumes the file | the bundles of those plugins | `shared` |
+| `tests/test_helpers/` | every test target whose TUs include the helper | - | the areas of those TUs |
+
+Names the guard (phase 1) fixes; every later brief uses them:
+
+| Thing | Name |
+|---|---|
+| The probe | `tests/test_helpers/block_rate_probe.h`; the one entry function a plugin's tests call is `Krate::TestSupport::checkBlockRateInvariance(hooks, BlockRateCase{...})` (design section 7) |
+| A plugin's test | `plugins/<key>/tests/unit/block_rate_test.cpp`; cases `<Plugin>_BlockRate_<group>_<k>`, tagged `[block-rate]` and the plugin's own tag. Per push: block-null, event-out, contract, reconfigure and state for the scenario matrix, and the rate check at 48 and 192 kHz. Tagged `[long]`: the factory-preset sweeps and the remaining rates. No case carries a wall-clock assertion; each per-push case stays under about 60 s of single-core time |
+| A plugin's baseline | `plugins/<key>/tests/block_rate_baseline.txt`: one row key per line as the probe prints it, sorted, the BR-id of the finding that explains the row after a `#` (`# unassigned` when the report names none). A failing row that is not listed fails the test; so does a listed row that now passes |
+| Reference fingerprint | the hidden case `<Plugin>_BlockRate_ReferenceFingerprint`, tags `[.][block-rate][fingerprint]`: it renders every scenario of the plugin's hook file, the factory presets included, at 44.1 kHz / 512 and writes `<plugin>-fingerprint.csv` (peak, RMS, 24 band levels, centroid, tail time, pitch when pitched) into the directory named by the environment variable `BLOCK_RATE_FINGERPRINT_DIR` |
+| Compare tool | `node tools/compare-block-rate-fingerprints.js <before.csv> <after.csv>` prints the rows beyond the B2 tolerances and exits 1 when there are any |
+| DSP partition helper | `tests/test_helpers/dsp_partition_check.h`: `checkPartitionInvariant`, `checkResetEqualsFresh`, `standardPartitions()` |
+| Test timing helper | `Krate::TestSupport::samplesToNextReferenceCell(sampleRate, samplesSinceActivation)`: a test that sets a Continuous value renders on to the delivery tick before it asserts (design 5.1); no test hard-codes the cell |
+| Lint | `node tools/lint-block-rate-probe.js` (with `--self-test`) |
+
+Rules that hold for every task:
+
+- **The bars and the brief's thresholds are final.** Never relax a threshold, weaken an assertion, hide or re-tag a test, shrink a workload, drop a block size, a rate or a scenario, or add a baseline row to get a green run. If a bar cannot be met, stop and report the measured value.
+- **Shared code first.** A pattern that occurs in more than one plugin is fixed once, in the shared component the design assigns it to. A plugin keeps or gains no private smoother, event splitter, parameter-queue reader, tempo conversion or sub-block loop beside the shared one. If the shared component cannot serve the plugin as the design says, stop and report why; never work around it locally.
+- **Nothing is removed to make a problem go away.** No control, interaction, parameter, preset or feature is deleted unless the brief says so and the user has ruled on it. A parameter never changes its type at an existing ID. No `version.json` is touched.
+- **Real-time rules hold on every audio-thread path.** No allocation, lock, exception or I/O; capacities are reserved in `prepare()` / `setupProcessing()`; `node tools/lint-audio-thread-allocations.js` stays green.
+- **The design wins over a brief** only where the brief says so; otherwise report the contradiction in the commit message. An adoption task DELETES the private code the shared component replaces, in the same task, and shows the grep that finds no copy left.
+- **When to stop.** If the failing test cannot be made to fail (and the finding is not VERIFY-FIRST), if the fix needs a decision the brief does not make, or if the gate is still red after two attempts: stop, report what was measured, and continue with the next task that neither names this one as a prerequisite nor edits the same function.
+- **Prerequisites are hard.** A task starts only when every task on its prerequisites line has been committed, or closed as refuted under VERIFY-FIRST.
+- **Re-measuring with the probe.** From phase 1 on the probe is the plugin's own block-rate test: build the plugin's test executable and run its block-rate cases through the gate, `node tools/run-gate.js --share 4 --filter '[block-rate]~[long]' <exe>` (drop `~[long]` only when the task's rows sit in a `[long]` case). The audit's measurements are in `specs/block-rate-audit/probes/rows-<key>.csv` and in the report's tables; a brief quotes the rows it expects to change.
+
+## Flags
+
+A task's flags add obligations to the six steps; none replaces a step.
+
+- **CROSS-PLUGIN IMPACT**: the task edits a file under `dsp/include/krate/dsp/`, `plugins/shared/` or `tests/test_helpers/`.
+  - Before editing, run `grep -rl "<header file name>" plugins/ dsp/ tests/` and list every consumer in the commit message. The consumers a brief names were read during the audit; the grep is authoritative.
+  - The fix is made once, in the shared file, for every consumer. Where the brief says a consumer must keep its output (a component voiced at another reference, ruling R12), the new behaviour is an opt-in whose default is today's.
+  - The failing test goes into the shared code's own tests (step 1).
+  - Build and gate every executable the change reaches (`node tools/affected-tests.js`; `node tools/header-consumers.js --tag '[<plugin>]'` lists the consumers outside one plugin's tag). A consumer's golden or approval file that moves is diffed and justified in the commit message, never regenerated blindly.
+  - Step 5 adds the `-Target dsp` or `-Target shared` clang-tidy run.
+- **REFERENCE-SOUND**: the task may change what a plugin renders at 44.1 kHz with 512-sample blocks.
+  - Before the first production edit, run the reference-fingerprint case of every plugin that consumes the files the task touches (by name, the direct run of step 1, with `BLOCK_RATE_FINGERPRINT_DIR` set) and keep each CSV; after the fix, run them again; compare each pair with `tools/compare-block-rate-fingerprints.js`. It is a tolerance compare, never a bit-exact digest.
+  - No row beyond the tolerances: done. A row is a *purpose row* when the brief names that change as the finding's stated purpose (a change listed in design section 5.2: a value that stepped per block now moves smoothly, a glide now reaches its displayed time). Purpose rows go into the commit message with their numbers and do not stop the task, unless one moves by more than 2 dB in level or in 24-band distance. Any other row, and any purpose row beyond 2 dB, stops the task after its result: it waits for the user, with the table as evidence.
+  - A task that shapes level or distortion (a gain smoother, a shaper, a drive mapping, a limiter) also reports THD+N against the dry signal at -18 dBFS before and after. A drop of more than 2 dB is a ruling.
+  - Iterum's `approval_tests` goldens move only where the brief says so; they are diffed and re-approved within tolerance in the same task.
+- **CPU**: the task changes per-sample or per-block work in `process()`. The timing cases (`[performance]`, `[perf]`, `[benchmark]`) run alone on an idle machine after the merge: the fix workflow's integrator runs `node tools/run-cpu-tests.js --no-long` for the plugins of the wave (by hand: the same command after the commit, with nothing else running). A budget is never relaxed and a workload never shrunk. A budget that is red twice on an idle machine sends the task back. A lane never runs timing cases.
+- **BASELINE**: the task deletes the baseline rows it fixes, and only those. It never adds a row and never loosens a bar, a block-size list, a rate list or a scenario. A listed row that passes after the fix must be deleted (the test fails on a stale entry); a row the fix should close and does not means the task is not done. Phase 1 records the baselines; from phase 2 on a baseline only shrinks, and the lint checks that against the merge base.
+- **STATE-COMPAT**: the task changes the saved state or the code that reads and writes it. `Processor::getState` stays the only writer and `Processor::setState` the only apply path; new fields are appended or version-gated; states of released versions keep loading (`git ls-remote --tags origin "refs/tags/<plugin>/*"` names them); the plugin's tests call `Krate::TestSupport::checkPresetStatePaths`, with the two automation moves switched on once the plugin delivers through `BlockAutomation` (a parameter flushed in a zero-length call is in the next `getState`; a point, then `setState`, then audio leaves the loaded value standing); factory presets are regenerated through the generator when a default or the layout changes; `node tools/lint-plugin-state-paths.js` stays green.
+- **PRESET-IMPACT**: factory preset data changes. Through the plugin's generator only (it drives the real `Processor` and writes its `getState` bytes), never a hand-edited `.vstpreset`; installed through the build target, never hand-copied. A task that regenerates presets runs alone.
+- **THREADING**: state crosses threads (`setState`, `notify`, a request flag, `readPending`). Hand it over through a transfer object or an atomic, never a lock, never a direct write to engine members, and nothing is freed on the audio thread. Tests: a deterministic interleaving test (one test thread steps the message-thread call and `process()` in a fixed order) plus, where two threads really run, a stress case that `tools/tsan-scope.js` picks up for the nightly ThreadSanitizer run (`node tools/tsan-scope.js --check`).
+- **MACOS**: the task contains fast-math-sensitive arithmetic (finiteness, a value that must be exact at a neutral point or at the 44.1 kHz reference, a domain edge of `pow` / `sqrt` / `log`, musical time). Finiteness only through `Krate::DSP::detail::isFinite` / `isNaN` / `isInf`; no infinity or NaN constant; an exact value by a branch or a clamp, never by arithmetic that cancels; musical time to samples with `std::llround`. Before the commit run `tools/macos-fastmath-repro.sh` (DSP test TUs, WSL clang; never shut down or restart WSL), for plugin test TUs `tools/clangcl-fastmath-build.ps1` (read its blind spot), and `node tools/lint-finite-bitmask.js`, `node tools/lint-nonfinite-symbols.js`, `node tools/lint-musical-time-truncation.js`, `node tools/lint-ieee-flag-sets.js`. Where no proxy covers the change, write "unverified on macOS until CI" in the commit message.
+- **UI**: the task changes an editor. Never remove an interaction; VSTGUI's cross-platform classes only; rerun `node tools/gen-screenshots.js <plugin>`. No task of this plan carries the flag today; a task that finds it must touch an editor reports that before doing so.
+- **VERIFY-FIRST**: the task holds a PLAUSIBLE finding (a skeptic refuted it, or a tie-break upheld it). The rule applies per finding; the brief names the task's PLAUSIBLE findings. The failing test of step 1 doubles as the verification. If it passes on current code, the finding is refuted: keep the test, change no production code for that finding, and record "refuted" with the test's output in the commit message. The rest of the task continues, and a shared component the design assigns to the task is built whatever the verdict. For a finding about missing shared code or a missing test, the verification is the grep that shows it missing.
+
+## Parallel execution
+
+The fix workflow runs one phase per launch (`{ phase: N }`), up to three tasks at the same time, each in its own git worktree lane with its own build tree. A reviewer commits each finished task in its lane. An integrator then merges the wave into the main checkout, runs the merged build, gate, pluginval and (for CPU-flagged tasks) the timing lane, and leaves the result staged. The earlier phases must be committed before a phase is launched.
+
+**The task record.** Every brief opens with one fenced json block, the task record. It is the only source the workflow schedules from: a person who adds or changes a task edits the brief. `node tools/audit-fix-tasks.js specs/block-rate-audit/tasks` prints and validates the whole list (`--phase N` for one phase, `--tasks T1.3,T2.1` for named tasks, `--pretty` to indent).
+
+| Key | Meaning |
+|---|---|
+| `task_id`, `phase`, `title` | as in this plan |
+| `finding_ids` | the findings the task owns. A finding belongs to one task: the one whose test goes from red to green on it. A task that only adopts, guards or closes carries a synthetic id (`GUARD-T1.14`, `ADOPT-T3.1`); its brief lists the findings its shared component resolves in that plugin |
+| `prerequisites` | the tasks whose CODE this task builds on (the component it adopts, the step before it), never a task that merely edits the same file. All must be committed first |
+| `flags`, `model` | the flags above; `opus` or `sonnet` |
+| `exclusive` | `true`: the task runs with no other task beside it (T1.1, T6.17, T7.1, T7.2) |
+| `ruling`, `ruling_question` | `none`; `before`: held until the user's ruling is recorded in the table at the end of "Phases"; `after_verification`: the VERIFY-FIRST test runs first, and the task waits only if the finding is confirmed; `after_result`: the task is finished in its lane and waits there until the user accepts its result |
+| `estimate_min` | working minutes for one agent |
+| `touches` | the EXISTING files the task edits, each with its symbols: a qualified function (`Processor::setActive`, `ArpeggiatorCore::processBlock`); a region `Processor::process:<region>` of a long `process()` (tables below); `*` when the task changes the file as a whole or moves code across it; `+` when it only ADDS lines where other tasks also add (a source file in a CMake list, a new member or include, a row deleted from a baseline file, an entry removed from the lint's ratchet file) |
+| `creates` | the NEW files the task adds, tests included |
+
+Left out of `touches` and `creates`: the generated files `specs/_architecture_/symbols.json`, `specs/_architecture_/repo-map.json` and `specs/INDEX.md` (regenerated when a wave is merged) and everything under `specs/block-rate-audit/`. Paths are repo-relative with forward slashes.
+
+**When two tasks run together.** Two tasks may run at the same time when neither is exclusive, neither names the other as a prerequisite, they create no common file, and they share no (file, symbol) pair other than `+`. `*` shares with every symbol of its file. Tasks that share a pair run one after the other in task-id order, so inside one function the task ids are the landing order. A task that is held, blocked, waiting for a ruling or failed also holds every LATER task of the same launch that shares a pair with it or names it as a prerequisite. For that reason the tasks that wait for a ruling before they start carry the highest numbers of their phase, and no task that proceeds names one of them as a prerequisite.
+
+**The three adoption steps.** Each plugin moves onto the shared slicer in the three steps of design section 4, each a task that ends on a green gate and a baseline that did not grow:
+
+| Step | What moves | Symbols its record names |
+|---|---|---|
+| 1, wiring (identical render) | `process()` is cut at four seams: thread hand-offs stay before `HostBlockSlicer::run()`, the once-per-call work goes into `onCallStart`, the rendering into `render`, the per-call publishing stays after `run()`. Every ID is `AutomationPolicy::BlockStart`; a plugin that reads its event list at the call start sets `eventsAtCallStart`. The private reader, splitter, bus guard and tail arithmetic the shared headers replace are deleted | the plugin's `processor.cpp` and `processor.h` as `*` (and the file that holds its queue reader or event walk, where that is another file) |
+| 2, control work onto clocks (identical at 44.1 kHz / 512) | the content of `onCallStart` moves to `onCell`, `onControlTick` and `onParamsDelivered`; the engine's grid counter becomes a `ControlClock` the slicer takes as its controller clock | the handler members and regions it rewrites |
+| 3, cuts | real policies, events at their offsets, pending values in `getState`; the baseline shrinks; `onCallStart` is empty | the handler members and regions it rewrites |
+
+The handler is the plugin's `Processor`. Its members are named as in design 2.4, and a record names them as symbols: `Processor::policyOf`, `Processor::onParam`, `Processor::onParamsDelivered`, `Processor::onEvent`, `Processor::render`, `Processor::onCell` (Disrumpo: `Processor::onModCell`, the callback of `ModulationEngine::processCells`), `Processor::onControlTick`, `Processor::cutsRender`, `Processor::nextCut`, `Processor::onCut`, `Processor::snapToParameters` and, until phase 7 deletes it, `Processor::onCallStart`.
+
+**Regions of the long `process()` functions.** Six `process()` functions are longer than about 300 lines and are edited by more than one task. Their regions are named below by the comment or code line that starts each. A step-1 task moves a region verbatim, WITH its opening line, into the handler member in the last column, so a region keeps its name for the whole plan: a later record still writes `Processor::process:<region>`, wherever that code lives by then. Line numbers are those of commit `e020ff96`; they move, and the quoted line is the anchor.
+
+Disrumpo, `plugins/disrumpo/src/processor/processor.cpp`, `Processor::process` (lines 271 to 837):
+
+| Region | Starts at | Holds | Goes to in step 1 |
+|---|---|---|---|
+| `Processor::process:entry` | `const Krate::DSP::ScopedDenormalMode denormalGuard;` (284) | pending state, parameter read, latency signal, the first-block band-count case, zero-length return, bus checks, `firstAudioBlock` | `consumePendingState` before `run()`; latency, tail and the first-block case to `onCallStart`; the bus checks to the bus view |
+| `Processor::process:mod-input` | `// Spectrum Analyzer: Prepare pre-distortion mono mixdown for DataExchange` (345) | spectrum mixdown, mod-input delay, `modulationEngine_.process` | `onCallStart` |
+| `Processor::process:mod-offsets` | `// Apply Modulation Offsets (FR-063, FR-064)` (401) | topology request, global, sweep and per-band modulated values | `onCallStart` |
+| `Processor::process:sweep` | `// Sweep Processing (spec 007-sweep-system)` (495) | sweep tempo, sweep LFO and envelope, sweep-to-morph link, per-band sweep intensity | `onCallStart` |
+| `Processor::process:gain-targets` | `// Band Processing: per-sample crossover, per-band blocks, per-sample sum` (622) | gain and mix targets, the first-block snap, contribution targets, meter accumulators | `render` (the snap later to `snapToParameters`) |
+| `Processor::process:chunk-loop` | `while (chunkStart < totalSamples) {` (675) | the band chunk loop | `render` |
+| `Processor::process:publish` | `// Level meters: output as the host receives it (after Mix, Output Gain, the` (800) | meters, spectrum block, sample position | `process()` after `run()` |
+
+Ruinae, `plugins/ruinae/src/processor/processor.cpp`, `Processor::process` (lines 277 to 642):
+
+| Region | Starts at | Holds | Goes to in step 1 |
+|---|---|---|---|
+| `Processor::process:entry` | `const Krate::DSP::ScopedDenormalMode denormalGuard;` (286) | preset snapshot drain, arp ledger flush, parameter read | `process()` before `run()` |
+| `Processor::process:transport` | `// Cache host tempo for sync computations in applyParamsToEngine()` (311) | tempo cache, `applyParamsToEngine`, BlockContext, the arp operating-mode change | `onCallStart` |
+| `Processor::process:events` | `// Process MIDI events (FR-006: branches on arp enabled state)` (380) | `processEvents` into the timed queues | `onEvent`, at the call start |
+| `Processor::process:arp` | `// Arp block processing (FR-007, FR-017, FR-018)` (385) | the arp block, slide batches, MIDI output | `render` |
+| `Processor::process:bus` | `// Check if we have audio to process (queued notes still take effect)` (540) | zero-length flush, output checks | the bus view and the slicer's zero-length rule |
+| `Processor::process:render` | `// Main Audio Processing` (566) | output clear, External0 feed, sidechain, `renderEngineSegments` | `render` |
+| `Processor::process:publish` | `// Output silence flags (R-105): replace whatever bits the host passed in.` (625) | silence flags, display data | `process()` after `run()` |
+
+Innexus, `plugins/innexus/src/processor/processor.cpp`, `Processor::process` (lines 367 to 2019):
+
+| Region | Starts at | Holds | Goes to in landing 1 |
+|---|---|---|---|
+| `Processor::process:entry` | `// --- Handle parameter changes ---` (379) | parameter read, tempo cache, new analysis, responsiveness, source-switch detection | `onCallStart` (the parameter read to the slicer) |
+| `Processor::process:sidechain-in` | `// --- Sidechain downmix to mono (FR-001, R-002) ---` (419) | downmix, feedback mix, `pushSamples`, frame consume, analysis pointer | `onCallStart` |
+| `Processor::process:adsr-setup` | `// --- Spec 124: ADSR envelope setup (MUST happen before MIDI events) ---` (516) | ADSR setters | `onCallStart` |
+| `Processor::process:events` | `// --- Process MIDI events ---` (557) | the event list, at block start | `onEvent`, at the call start |
+| `Processor::process:bus` | `// --- Output ---` (560) | output checks, input-source and live-frame flags | `render` (the checks to the bus view) |
+| `Processor::process:triggers` | `// M5: Recall Trigger Detection (FR-011, FR-012, FR-013, FR-015)` (597) | recall, capture and the pre-return freeze detection | `render` |
+| `Processor::process:silent-return` | `// Check if ANY voice is active (poly mode: voice 0 may be idle while others play)` (810) | the silent early return | `render` |
+| `Processor::process:block-params` | `// Hoist voice mode early (needed for all-voice operations below)` (829) | inharmonicity, partial count, hop size, master gain, residual targets, per-block parameter reads | `render` |
+| `Processor::process:freeze-filter` | `// M4: Manual Freeze Detection (FR-001, FR-002, FR-003, FR-007, FR-008)` (909) | manual freeze, harmonic filter mask | `render` |
+| `Processor::process:frame-load` | `// --- Spec A: Update harmonic physics smoothers ---` (993) | smoother advances, morph and frozen frame load, the live-frame load | `render` |
+| `Processor::process:evolution-mod` | `// M6: Evolution Engine (FR-014 to FR-023)` (1157) | evolution parameters, spread, modulator parameters | `render` |
+| `Processor::process:voice-setup` | `// --- Process each sample ---` (1265) | resonance-type crossfade, bowed coupling, body parameters per voice | `render` |
+| `Processor::process:loop-frames` | `// --- Frame advancement (FR-047) -- only in sample mode ---` (1320) | frame advance, rebuild gate, evolution advance, blending | `render` |
+| `Processor::process:loop-mods` | `// M6: Update stereo spread and detune per sample (all active voices)` (1550) | spread, detune, the two modulators | `render` |
+| `Processor::process:loop-voices` | `// --- Generate polyphonic stereo output ---` (1629) | the voice loop: exciter, resonators, body, per-voice crossfades, ADSR, release | `render` |
+| `Processor::process:loop-master` | `// --- Gain compensation for polyphony: 1/sqrt(activeVoiceCount) ---` (1871) | polyphony gain, source and freeze crossfades, sympathetic resonance, master gain, soft limiter | `render` |
+| `Processor::process:feedback-capture` | `// Spec B FR-002, FR-006, FR-014: Capture mono output into feedback buffer` (1964) | the feedback buffer | `render` |
+| `Processor::process:publish` | `if (hasSoundOutput) {` (2002) | silence flags, ADSR display atomics, display data | `process()` after `run()` |
+
+Gradus, `plugins/gradus/src/processor/processor.cpp`, `Processor::process` (lines 169 to 464):
+
+| Region | Starts at | Holds | Goes to in step 1 |
+|---|---|---|---|
+| `Processor::process:params` | `// --- 1. Process parameter changes ---` (176) | the last-point reader | the slicer |
+| `Processor::process:events-in` | `// --- 2. Process incoming MIDI events → feed to arpCore ---` (180) | the event walk into the arp | `onEvent`, at the call start |
+| `Processor::process:apply` | `// --- 3. Apply params to arp engine ---` (220) | `applyParamsToEngine` | `onCallStart` |
+| `Processor::process:transport` | `// --- 4. Transport sync ---` (224) | transport and its sync | `onCallStart` |
+| `Processor::process:arp` | `// --- 5. Process arp block ---` (271) | the arp block and, from `// --- 5b. MIDI delay post-processing ---`, the echoes | `render` |
+| `Processor::process:events-out` | `// --- 6. Route combined events → MIDI output ---` (321) | output events, audition dispatch | `render` |
+| `Processor::process:playhead` | `// --- 7. Output playhead parameters ---` (366) | playhead output parameters | `process()` after `run()` |
+| `Processor::process:audition` | `// --- 8. Audio output: audition voice ---` (395) | the audition render and its gain | `render` |
+
+Membrum, `plugins/membrum/src/processor/processor.cpp`, `Processor::process` (lines 468 to 1002):
+
+| Region | Starts at | Holds | Goes to in step 1 |
+|---|---|---|---|
+| `Processor::process:entry` | `// MB-001: a kit or pad preset the message thread parsed lands here, before` (484) | pending load, parameter read, dirty receivers, the zero-sample branch | `consumePendingLoad` before `run()`; the dirty receivers to `onCallStart`; the zero-sample branch to the slicer's zero-length rule |
+| `Processor::process:bus` | `const bool hasMainOut = data.numOutputs > 0 && data.outputs != nullptr;` (505) | main and aux bus pointers, output clear | the bus view |
+| `Processor::process:voices` | `// Render the voices over [start, start + len) of this block. Each segment` (541) | the voice render lambda, the audition request, the event loop | `render` and `onEvent`; the audition request stays before `run()` |
+| `Processor::process:aux-coupling` | the second `if (hasMainOut)` (596), with `// Cross-pad coupling (FR-072; receiver model, fix plan T4.1)` | aux bus delay, idle hold, coupling receivers | after `run()`, as today (step 2 moves it into `render`) |
+| `Processor::process:bus-limiter` | `// T2.2 (MB-010, MB-154): the main bus NaN rail, one check per block,` (706) | NaN rail, bus limiter, master gain ramp, silence flag | after `run()`, as today (step 2 moves it into `render`) |
+| `Processor::process:kit-fade` | `// T2.3 (MB-054, MB-091): a coupling fade the loop above did not render` (821) | coupling fade end, kit fade and limiter-reset countdowns | after `run()`, as today (step 2 moves it into `render`) |
+| `Processor::process:publish` | `// Phase 6 (T043): publish per-pad glow amplitudes.` (865) | pad glow, meters, pad configs | `process()` after `run()` |
+
+Seraphis, `plugins/seraphis/src/processor/processor.cpp`, `Processor::process` (lines 1204 to 1684):
+
+| Region | Starts at | Holds | Goes to in step 1 |
+|---|---|---|---|
+| `Processor::process:entry` | `// Automation is latched BEFORE the shape guards: a block that renders` (1218) | parameter read, the FR-030 early-outs, the not-ready silence | the slicer and the bus view |
+| `Processor::process:pre-slice` | `// ---- FR-047: consume the off-audio-thread force-push request -------------` (1269) | force-push request, `pushGlobalParams`, the pre-slice push block, partial overrides, BlockContext | the hand-offs before `run()`; the pushes and the tempo to `onCallStart` |
+| `Processor::process:effects-compose` | `// Phase 10 FR-012 / plan section 3.3. The send's three-state machine, ONCE` (1338) | effects macro bases, composed effects targets, `updateEffectsBypassState` | `onCallStart` |
+| `Processor::process:wander` | `// Phase 10 FR-011. The two wander sources advance on EVERY block REGARDLESS` (1384) | wander predicate, disengage countdown, the skipped-stage advance | `onCallStart` |
+| `Processor::process:targets` | `// FR-024's control-grid witness covers ONE process() call, exactly as the` (1476) | witness and tap reset, smoother targets, the master-gain target | `onCallStart` |
+| `Processor::process:slice-loop` | `// FR-025 / FR-026: the event-driven slice loop. SeraphisEngine::noteOn /` (1545) | the event-driven slice loop | replaced by the slicer: `onEvent` and `render` (which calls `renderSlice`) |
+| `Processor::process:publish` | `// FR-024a clause 3: the snap seam is consumed only once samples were` (1664) | snap seam, cloud frame, silence flags | `process()` after `run()` |
+
+Iterum (`Processor::process`, 152 lines), Vorago (154) and Profundum (220) are short: each `process()` is one symbol. Any other long function that several tasks edit is one symbol too, and its tasks run in task-id order: for example `ArpeggiatorCore::processBlock`, Iterum's `Processor::processMode` (358 lines) and Seraphis's `Processor::setupProcessing` (364 lines).
+
+## Phases
+
+| Phase | Name | Goal | Tasks | Estimate |
+|---|---|---|---|---|
+| 1 | The guard | Promote the measurement probe into the permanent block-rate test with a recorded baseline per plugin, the DSP partition check and the CI lint, so that every later task has a red test to turn green; the one critical finding (the unprepared Innexus modal bank, BR-062) is fixed as soon as its rows exist. | 14 | 2100 min (35 h) |
+| 2 | Shared components | Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path. | 26 | 4200 min (70 h) |
+| 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 33 | 8880 min (148 h) |
+| 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 11 | 2310 min (38.5 h) |
+| 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 47 | 9900 min (165 h) |
+| 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 17 | 3210 min (53.5 h) |
+| 7 | Close | Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped. | 4 | 750 min (12.5 h) |
+| | Total | | 152 | 31350 min (522.5 h) |
+
+Estimates are working time for one agent, including the capped build, the sharded gate, pluginval and clang-tidy. They exclude waiting for a ruling and the integrator's merged gate after each wave.
+
+How the phases follow the design, and where the plan cuts differently:
+
+- **Design phase 0 is plan phase 1.** T1.1 promotes the probe; T1.2 carries the harness corrections of design section 7, so the baselines are recorded once, after them; T1.3 is `dsp_partition_check.h` (design 2.21); T1.4 to T1.12 are one task per plugin; T1.13 is the Innexus voice prepare (BR-062, "first task of the plan" in design section 6), placed right after Innexus has its rows; T1.14 is the lint.
+- **Design phases 1 and 2 are plan phases 2 and 3.** Phase 2 holds the new components (T2.1 to T2.10) and the block-size defects inside existing shared headers (T2.11 to T2.23; T2.24 to T2.26 wait for R6 and R7). No plugin's `process()` changes in phase 2, apart from the callers a changed signature forces. The components lifted from Profundum (T2.2, T2.3) are therefore built in phase 2 and adopted by Profundum in T3.1, which deletes Profundum's private copy; between the two the code exists twice.
+- **Phase 3 runs plugin by plugin** in the order of design section 4: Profundum, Vorago, Seraphis, Membrum, Ruinae, then Gradus, Iterum, Disrumpo, Innexus. Three plugins are in work at a time. Gradus and Iterum have little once-per-call control work, so their step 2 rides with step 3.
+- **A finding is owned where its evidence sits.** A finding anchored in one plugin's code belongs to that plugin's task, even when the pattern spans plugins; the general statement of a pattern (BR-125, BR-144, BR-142, BR-145) belongs to the component's task. Plugin-local findings of design section 6 that live in the function a step rewrites ride with that step (BR-029, BR-093, BR-094, BR-131, BR-174, BR-175, BR-244); the others are phase 4.
+- **The rate dimension is phase 5:** design 2.16, 2.17 and 2.18 by header family, 2.13, and the rate terms of 2.12 (smoother completion, ConstantTime glides) and 2.14 (chaos, pitch detector, rungler). T5.36 to T5.46 re-measure the rate findings that were not localised, after the shared fixes.
+- **Design 2.20 (construction-state reset) is phase 6,** with the other re-configuration findings.
+- **The lint compares a baseline with the merge base** (every line of `block_rate_baseline.txt` exists in the merge base's version) instead of a stored line count as design section 7 has it, so tasks that delete different rows of one file never edit a shared number. Its ratchet file holds only the host-block read sites (rule 3 of design section 7).
+- **Waiting tasks are numbered last** in their phase (see "Parallel execution").
+
+Design rulings this plan proceeds on. Design section 5 marks these "Proceeds": the choice is one constant, is decided by a bar, or changes no render. None of them holds a task. A different answer is the change in the last column; say so before the named tasks run. The rulings marked "Held" in the design (R6, R7, R9, R19 for BR-130 and BR-191, R23) are in the table at the end of this section.
+
+| Ruling | This plan assumes | First built on by | Another answer means |
+|---|---|---|---|
+| R1, the clock for continuous values | (a) the 512-sample reference cell; bend, wheel and pressure on the fine grid | the step-3 tasks T3.3, T3.6, T3.11, T3.14, T3.20, T3.23, T3.26, T3.29, T3.32 | the clock a plugin hands the slicer as `SliceClocks::cell` is one constant per plugin, plus that plugin's CPU lane |
+| R2, engine grids and the rate | (a) fixed in samples | T3.2, T3.5, T3.8, T3.16; BR-049 is measured in T5.46 | (b) one Ruinae engine task; (c) 25 headers |
+| R3, smoother times | 20 ms for output and master gains, 5 ms for levels and timbre | T3.18, T3.24, T3.26, T3.29, T3.31 | a named constant per smoother |
+| R4, Disrumpo's modulation cell | (a) 512 samples | T3.28, which waits for acceptance of its result | one constant plus the CPU lane |
+| R5, Innexus live frames | (a) load at the emitting sample | T3.33, which waits for acceptance of its result | (b) a latency report and an output delay |
+| R8, Ruinae voice reuse | (b) a voice retires at a mod-cell tick | T4.1 | (a) reset the voice when it is reused, in the same function |
+| R10, glide times | (a) the displayed time at every rate | T5.28 | (b) a per-rate factor in the same ramp |
+| R11, negative arp humanize | (a) clamp at the step | T2.18 | (b) or (c): the humanize window in `ArpeggiatorCore`; (b) adds reported latency to Gradus and Ruinae |
+| R12, Membrum's reference | (a) Membrum keeps 48 kHz | T5.11, T5.20, T5.35 | (b) Membrum's calibration and kit anchors are re-voiced |
+| R13, P-10 and the Seraphis lag | (a) both on the reference cell | T3.5, T3.9 | (b) the lag is removed in T3.9's composition |
+| R14, fixed-sample FFTs | size (a) scale and pad; echo (c) keep the 44.1 kHz lateness in ms | T5.2 to T5.10 | size (b) drops those tasks; echo (d) or (e) changes the compensation in `SpectralDelay` |
+| R15, tempo ramps | (a) nothing more | T2.4 | (b) interpolation in `HostTransport::at` |
+| R16, order at one sample | (a) steps, continuous values, notes, pedal | T2.7 | (b) the order of a slice start in `renderSliced` |
+| R17, Dice overlays in `prepare()` | (b) keep | T6.5 | (a) `prepare()` clears them |
+| R18, GMF-015 | (a) invert | T3.23 | (b) delete it |
+| R19, for BR-060 only | (a) fix | T4.4 | (b) T4.4 is dropped |
+| R20, the first block of a fresh instance | (a) keep the fresh render | T2.13, T6.6 | (b) one snap task per plugin |
+| R21, the automation curve | (b) linear from the previous call | T2.3 builds and measures both conventions; T1.2 runs both host models | (a) `kCurveConvention` is one constant, and the `@one-knot` rows are then reported, not gated |
+| R22, Innexus modal bank | (b) prepare for the rate only | T1.13 | (a) one `setDynamicsEnabled(false)` call is removed, after an audition |
+| R24, Innexus through silence | (b) stop and resume on cell ticks | T4.3 | (a) the sources run through silence |
+| R25, Innexus noise gate | (b) per analysis hop | T4.2 | (a) a follower in ms |
+| R26, Disrumpo shapers above the host rate | (a) correct them | T5.9, T5.16 | (b) those findings are held |
+| R27, residual at another rate | (a) every pair of rates | T5.19 | (b) a host-rate condition |
+
+Every REFERENCE-SOUND task also stops after its result when its table shows a row that is not its stated purpose, or a purpose row beyond 2 dB (section "Flags"). The user's rulings go into the Ruling column below; an empty cell is no ruling, and a filled cell is final.
+
+Tasks that stop for the user's ruling
+
+| Task | When | Question | Default this plan assumes | Ruling |
+|---|---|---|---|---|
+| T2.24 | before | R6 (BBD): Iterum BBD computes its delay-time LFO, feedback, bandwidth and saturation per sample, but only the last value of a block reaches the network (an 86 Hz zipper at 512-sample blocks). (a) Per sample: the presets sound as designed, and BBD presets with modulation change at 44.1 kHz / 512; the affected factory presets are listed for audition. (b) Emulate the per-block step on the 512-sample reference cell with a one-cell control look-ahead: today's sound stays, zipper included. | (a) | |
+| T2.25 | before | R6 (Ping-Pong): Ping-Pong in Synced mode bypasses its delay-time smoother, so a tempo, note-value or L/R-ratio change jumps the read tap at the block start. (a) Send the synced time through the smoother, as the other synced engines do: Ping-Pong Synced changes at 44.1 kHz / 512 under tempo or ratio changes. (b) Emulate the per-block jump on the reference cell. | (a) | |
+| T2.26 | before | R7: Iterum Reverse calls `setPlaybackMode` every block, which resets the chunk direction, so Alternating and Random follow the host block. (a) Make the setter a no-op when the mode is unchanged: the modes alternate as designed, and presets that use them change at 44.1 kHz / 512. (b) Emulate the reset on the reference cell: today's sound, with the mode still not alternating. | (a) | |
+| T3.28 | after_result | R4: Disrumpo's modulation moves from once per host block to an absolute cell, and the audio-driven sources (Env Follower, Transient, Pitch Follower, the sweep envelope) cannot keep today's timing at any cell size. The task builds (a), the 512-sample cell: other routes unchanged at 44.1 kHz / 512, audio-driven routes react up to 11.6 ms later, less the plugin's latency. Accept the result (its reference-sound table lists every factory preset that moved), or choose (b) a 64-sample cell (every modulated preset changes, lag at most 1.5 ms, about 8 times the band calls) or (c) free-running sources on 512 and audio-driven sources on 64. | (a) | |
+| T3.33 | after_result | R5: an Innexus live sidechain frame can only load at the sample it is emitted, one analysis hop (11.6 ms) later than the 512 render loads it today. The task builds (a): load at the emitting sample, no latency. Accept the result (its reference-sound table shows the sidechain scenarios), or choose (b): report one analysis hop of latency and delay the output, which keeps today's alignment. | (a) | |
+| T4.11 | before | R19 (BR-191): Innexus's freeze, source and anti-click crossfades fade from one captured sample (a DC level), and the capture advances the oscillator bank by one sample. (a) Fix: crossfade two signals with equal-power gains; every freeze, source switch and anti-click transition changes at 44.1 kHz. (b) Keep. | (a) | |
+| T5.45 | after_verification | BR-183: if the per-type measurement confirms that a drift of Ruinae's granular, wavefolder, comb or phaser types is aliasing or a response the 44.1 kHz render itself carries: (a) the 44.1 kHz render is the reference (B3), the higher rates keep their cleaner response, and the rows are recorded as accepted exceptions, or (b) remove it at 44.1 kHz with oversampling, which changes the 44.1 kHz sound. A per-sample constant found in a processor is fixed without a ruling. | (a) | |
+| T5.46 | after_verification | R2 (BR-049): if the measurement confirms that AllVoice Morph Position steps unsmoothed once per 64-sample mod cell (689 Hz at 44.1 kHz, 3 kHz at 192 kHz): (a) keep the engine cell fixed in samples and leave BR-049 open as a recorded exception, (b) scale Ruinae's cell with the rate (two 64-sample arrays and the portamento chunk), or (c) ramp the AllVoice offsets across the cell as Master Volume already is, which also removes the 44.1 kHz staircase and so changes the 44.1 kHz sound. | (a) | |
+| T5.47 | before | R9: Profundum's limiter look-ahead is 64 samples at every rate (leaf decision 1): 1.45 ms at 44.1 kHz, 0.33 ms at 192 kHz, and so is the reported latency. (a) Define it in time, 1.4512 ms: 64, 70, 128, 139, 256, 279 samples; 44.1 kHz unchanged; decision 1 is amended. (b) Keep 64 samples and record the rate dependence as deliberate. | (a) | |
+| T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
+| T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
+
+## Findings to tasks
+
+| Finding | Title | Severity | Verdict | Pattern | Plugins | Task | Phase |
+|---|---|---|---|---|---|---|---|
+| BR-062 | Per-voice ModalResonatorBank is never prepared: physical-model modes are tuned for 44.1 kHz at every host rate (+1347 cents at 96 kHz), and the 10 ms choke never runs | critical | CONFIRMED | coeff-not-recomputed | innexus | T1.13 | 1 |
+| BR-001 | BBD mode: delay-time LFO, delay smoothing and feedback are computed per sample but only the block's last value reaches the delay network | high | CONFIRMED | control-rate-tied-to-block | iterum | T2.24 | 2 |
+| BR-002 | Output Gain is read as the last automation point and applied unsmoothed as a per-block constant | high | CONFIRMED | param-block-quantised | iterum, innexus, gradus, membrum, seraphis, vorago, profundum, disrumpo | T3.26 | 3 |
+| BR-010 | SpectralDelay echoes arrive fftSize samples late, so the echo time in ms changes with the sample rate (Iterum Spectral, Ruinae and Seraphis spectral delay) | high | CONFIRMED | time-in-samples | iterum, ruinae, seraphis | T5.2 | 5 |
+| BR-011 | SampleRateReducer ignores the sample rate, so Iterum Digital's 80s / Lo-Fi degradation fades out at high rates | high | CONFIRMED | rate-constant-hardcoded | iterum, shared | T5.13 | 5 |
+| BR-014 | Disrumpo runs the whole mod matrix once per host block and applies only the block-END value, so every routed source steps once per host block | high | CONFIRMED | control-rate-tied-to-block | disrumpo | T3.28 | 3 |
+| BR-015 | ModulationEngine truncates host blocks above 4096 samples: LFOs, envelope follower and all mod sources advance only 4096 samples per call | high | CONFIRMED | fixed-buffer-capacity | shared, disrumpo | T2.11 | 2 |
+| BR-017 | Sweep LFO / envelope move the sweep centre per sample, but the audible sweep (per-band intensity, sweep-to-morph link) is sampled once per host block | high | CONFIRMED | control-rate-tied-to-block | disrumpo | T3.28 | 3 |
+| BR-018 | Every parameter queue is read last-point-only and applied at block start; in Disrumpo, drive and tone automation then step unsmoothed | high | CONFIRMED | param-block-quantised | disrumpo, iterum, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum | T3.29 | 3 |
+| BR-021 | SpectralDistortion tilt pivot is mapped to [100 Hz, Nyquist], so Disrumpo Spectral's Tilt/Freq move the spectrum by 6.7 dB (96 kHz) and 12.7 dB (192 kHz) | high | CONFIRMED | nyquist-edge | shared | T5.9 | 5 |
+| BR-022 | FractalDistortion clamps its rate to 192 kHz; Disrumpo clocks Fractal at 2x, so at 176.4/192 kHz every Hz quantity in Fractal falls by 0.88-1 octave | high | CONFIRMED | rate-constant-hardcoded | shared | T5.16 | 5 |
+| BR-023 | GranularDistortion Position looks back a fraction of a fixed 32768-sample buffer: Disrumpo Granular reaches 371 ms back at 44.1 kHz, 171 ms at 96 and 85 ms at 192 | high | CONFIRMED | time-in-samples | shared | T5.17 | 5 |
+| BR-024 | AllpassResonant damping is remapped against hostRate x 4 instead of the 44.1 kHz voicing rate, so the loop low-pass cutoff in Hz rises with the host rate (2.8 kHz -> 5.9 kHz at damping 0.5) | high | CONFIRMED | other | disrumpo | T5.17 | 5 |
+| BR-025 | ChaosModSource steps its attractor once per 32 samples with a rate-independent dt: the Chaos mod source runs 2.18x faster at 96 kHz and 4.35x faster at 192 kHz, tempo sync included | high | CONFIRMED | control-rate-tied-to-rate | shared, disrumpo, ruinae | T5.29 | 5 |
+| BR-026 | PitchFollowerSource (and HarmonizerEngine's PitchTracker) use a 256-sample detector window: the lowest trackable pitch rises from 173 Hz at 44.1 kHz to 376 Hz at 96 and 753 Hz at 192 | high | CONFIRMED | time-in-samples | shared, disrumpo, ruinae | T5.30 | 5 |
+| BR-029 | Arp Pitch mod source takes the LAST arp note of the whole host block and applies it from sample 0 of that block | high | CONFIRMED | event-offset-ignored | ruinae | T3.21 | 3 |
+| BR-030 | ArpeggiatorCore stops advancing time when the 128-event output cap is hit; Ruinae then passes empty spans to later segments | high | CONFIRMED | fixed-buffer-capacity | ruinae, gradus | T2.18 | 2 |
+| BR-031 | Parameter automation is read last-point-only and applied at host-block start in every plugin | high | CONFIRMED | param-block-quantised | ruinae, iterum, disrumpo, innexus, gradus, membrum, seraphis, vorago, profundum | T3.20 | 3 |
+| BR-032 | Ruinae master gain, stereo width, spread, osc levels and mix position have no smoother, so block-start steps are hard clicks | high | CONFIRMED | param-block-quantised | ruinae, iterum | T3.18 | 3 |
+| BR-041 | AdditiveOscillator level normalisation counts every partial below Nyquist, so partials below 16 kHz get quieter at 96/192 kHz | high | CONFIRMED | nyquist-edge | shared | T5.8 | 5 |
+| BR-042 | SpectralFreeze oscillator: the reference pitch is bin 9 of a 1024 FFT and the shift is clamped to +/-48 st, so low notes play at the wrong pitch at 96/192 kHz | high | CONFIRMED | time-in-samples | shared | T5.8 | 5 |
+| BR-043 | NoiseOscillator colours are calibrated per sample: pink filter never rate-prepared, brown leak and blue/violet differentiators fixed, white PSD falls with rate | high | CONFIRMED | rate-constant-hardcoded | shared, vorago, ruinae, membrum | T5.11 | 5 |
+| BR-044 | FDN reverb damping is defined at Nyquist, so the HF decay in Hz changes with the rate (8 kHz tail about 2x longer at 192 kHz) | high | CONFIRMED | nyquist-edge | shared, ruinae | T5.18 | 5 |
+| BR-045 | Harmonizer PhaseVocoder mode: fixed 4096/1024 STFT gives a wet lag of 116 ms at 44.1 kHz and 27 ms at 192 kHz against an undelayed dry path | high | CONFIRMED | time-in-samples | shared | T5.7 | 5 |
+| BR-046 | Voice FFT stages fixed in samples (SpectralMorph 1024, SpectralDistortion 512, Additive/SpectralFreeze 1024) delay the voice by a different time at each rate | high | CONFIRMED | time-in-samples | ruinae | T5.10 | 5 |
+| BR-050 | Sidechain mode reloads the residual synthesizer once per process() call, so the noise layer is gated off for (B-512)/B of every block above 512 samples and spliced from fresh noise every B samples below it | high | CONFIRMED | control-rate-tied-to-block | innexus | T3.33 | 3 |
+| BR-051 | Per-frame state machines (harmonic-physics dynamics, modulator AM, oscillator norm-gain smoother, morph and physics smoothers) step once per host block in sidechain / freeze mode, and only the last live frame of a block is used, from the block start | high | CONFIRMED | control-rate-tied-to-block | innexus | T3.33 | 3 |
+| BR-052 | SpectralDecayEnvelope uses a per-call decay coefficient computed from setup.maxSamplesPerBlock but is applied once per process() call, so the frozen-frame fade runs at a speed set by the actual-to-maximum block ratio | high | CONFIRMED | control-rate-tied-to-block | innexus | T3.31 | 3 |
+| BR-053 | The live-analysis noise gate decides on the RMS of each host block and emits a gated (f0 = 0) frame per pushSamples call, so small blocks gate zero crossings and chatter the confidence-freeze | high | CONFIRMED | control-rate-tied-to-block | innexus | T4.2 | 4 |
+| BR-054 | Analysis-feedback loop delay equals the previous host block's length (and its decay is exp(-decay x blockDuration)) | high | CONFIRMED | control-rate-tied-to-block | innexus, ruinae | T3.33 | 3 |
+| BR-055 | Note-on, note-off, pitch bend and note expression are applied at block start (sampleOffset ignored by the shared dispatcher), so onsets, note lengths and bend curves are quantised to the host block | high | CONFIRMED | event-offset-ignored | innexus, gradus, shared, ruinae, membrum, seraphis, vorago, profundum | T2.6 | 2 |
+| BR-063 | Live sidechain analysis uses fixed-sample windows (STFT 1024/4096, YIN 1024/4096): the F0 floor rises from 86 Hz to 188 Hz at 96 kHz and 375 Hz at 192 kHz, and the analysis delay changes in ms | high | CONFIRMED | time-in-samples | innexus | T5.33 | 5 |
+| BR-064 | Residual (noise) band grid is normalised to Nyquist: in sample mode the residual spectrum is transposed by hostRate/fileRate, and in live mode at 192 kHz only ~10 of 16 bands lie below 16 kHz | high | CONFIRMED | rate-constant-hardcoded | innexus | T5.19 | 5 |
+| BR-065 | Sample-mode residual synth emits 512 host samples per frame while frames advance every 512 x host/file samples: the noise is gated (host > file) or truncated (host < file) at the 86 Hz frame rate | high | CONFIRMED | time-in-samples | innexus | T5.19 | 5 |
+| BR-070 | Gradus applies every input note event at block start (sampleOffset ignored): arp onsets, held-set and a short key press depend on the host block cut | high | CONFIRMED | event-offset-ignored | gradus, ruinae, innexus | T3.23 | 3 |
+| BR-071 | ArpeggiatorCore clamps humanize and strum offsets into the current block (or segment): humanize timing and strum collapse at small blocks | high | CONFIRMED | other | gradus, ruinae | T2.18 | 2 |
+| BR-072 | 128-event cap per block: ArpeggiatorCore stops the walk and discards the rest of the block's time; echo overflow at 512 shifts echoes to offset 0 of the next block | high | CONFIRMED | fixed-buffer-capacity | gradus, ruinae | T2.18 | 2 |
+| BR-077 | Retrigger Beat finds the bar line by modulo of a truncated integer samplesPerBar, so at some tempo/rate pairs it fires early every bar and, with swing, drops or delays the downbeat step; which rates break depends on the tempo | high | CONFIRMED | time-in-samples | gradus, ruinae, iterum | T2.17 | 2 |
+| BR-078 | Strum and humanize offsets are clamped to the end of the current host block, so their spread in ms depends on the sample rate at any given block size (100 ms strum collapses to at most 11.6 ms at 44.1 kHz and 2.7 ms at 192 kHz with 512-sample blocks) | high | CONFIRMED | other | gradus, ruinae | T2.18 | 2 |
+| BR-080 | Membrum applies every parameter change at block start from the queue's last point, so notes, live pad fields, master gain and coupling delay follow the host's block cut | high | CONFIRMED | param-block-quantised | membrum, iterum, disrumpo, ruinae, innexus, gradus, seraphis, vorago, profundum | T3.14 | 3 |
+| BR-089 | Seraphis reads only the last automation point per queue and pushes every parameter once per process() call, at block start | high | CONFIRMED | param-block-quantised | seraphis, iterum, disrumpo, ruinae, innexus, gradus, membrum, vorago, profundum | T3.11 | 3 |
+| BR-097 | SpectralDelay feedback tilt is laid over bin/Nyquist, so the tilt's frequency map and the echo decay at a given Hz change with the sample rate | high | CONFIRMED | other | seraphis, iterum, ruinae | T5.2 | 5 |
+| BR-101 | Every Vorago parameter, macro and channel-pressure value is applied once per host block, at block start, with its last queue point only | high | CONFIRMED | param-block-quantised | vorago, iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, profundum | T3.6 | 3 |
+| BR-103 | STFT geometry fixed in samples in Vorago's three spectral stages (global smear 2048, ghost blur 1024, cavern diffusion 1024): per-frame phase re-randomisation and magnitude smear spread tonal partials 8-16 dB (band RMS) differently at 96/192 kHz | high | CONFIRMED | rate-constant-hardcoded | vorago, seraphis | T5.6 | 5 |
+| BR-104 | NoiseGenerator VinylCrackle, Velvet and VinylRumble are not rate-compensated: crackle -8.6/-13.8 dB, velvet -6.7/-12.7 dB, rumble up to +13 dB at 4 kHz at 96/192 kHz | high | CONFIRMED | rate-constant-hardcoded | vorago, iterum | T5.12 | 5 |
+| BR-108 | Profundum applies every automated parameter at the host block start (last queue point only), so the grid point where a change lands moves with the block cut | high | CONFIRMED | param-block-quantised | profundum, iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago | T3.3 | 3 |
+| BR-109 | Pitch Bend, Mod Wheel and Channel Pressure arrive as mapped parameters and are applied once per host block: the pitch bend becomes a staircase that follows the block size | high | CONFIRMED | param-block-quantised | profundum, vorago | T3.3 | 3 |
+| BR-116 | CrossfadingDelayLine ignores any delay change below a fixed 100 samples (2.27 ms at 44.1 kHz, 0.52 ms at 192 kHz), so delay accuracy and delay-time modulation change with the rate | high | CONFIRMED | time-in-samples | iterum, ruinae, vorago | T5.14 | 5 |
+| BR-117 | SampleRateReducer's reduction factor and smoothing are per-sample quantities, so a given 'x' setting gives a different effective rate and aliasing at every host rate | high | CONFIRMED | time-in-samples | iterum, ruinae, disrumpo | T5.13 | 5 |
+| BR-118 | PitchDetector's default 256-sample window sets the lowest detectable pitch from the sample rate: 173 Hz at 44.1 kHz, 376 Hz at 96 kHz, 753 Hz at 192 kHz | high | CONFIRMED | time-in-samples | ruinae, disrumpo | T5.30 | 5 |
+| BR-119 | Envelope one-pole coefficients and phase accumulators are float32: long stages at high rates run slow, stall and then jump at the stage end (Vorago 120 s stage at 176.4 and 192 kHz stalls at 50 %) | high | CONFIRMED | other | vorago, ruinae, innexus, profundum, seraphis, membrum | T5.25 | 5 |
+| BR-121 | ModulationEngine evaluates every routing once per process() call from the source's last sample; Disrumpo calls it once per host block, so all modulation steps per host block | high | CONFIRMED | control-rate-tied-to-block | disrumpo, ruinae | T2.11 | 2 |
+| BR-125 | No shared parameter-queue reader: all nine plugins hand-write a last-point-only reader that drops sampleOffset | high | CONFIRMED | param-block-quantised | iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum | T2.3 | 2 |
+| BR-129 | Innexus: setState re-prepares every voice's ResidualSynthesizer (FFT, overlap-add, buffers) on the message thread while process() may be running | high | CONFIRMED | host-contract | innexus | T6.11 | 6 |
+| BR-138 | Retrigger Beat bar line drifts by the truncated samplesPerBar: ~3.5 samples per bar at 128 BPM / 44.1 kHz; with swing the downbeat step is dropped or a whole step late, depending on block size | high | CONFIRMED | time-in-samples | gradus, ruinae | T2.17 | 2 |
+| BR-139 | Ruinae: with the transport stopped, the frozen host PPQ still feeds the Retrigger Beat bar detector, so a free-rate arp restarts its pattern at the start of every host block | high | CONFIRMED | tempo-per-block | ruinae | T3.19 | 3 |
+| BR-143 | The shared ModulationEngine has two drivers: Ruinae runs it on an absolute 64-sample cell grid, Disrumpo runs it once per host block | high | CONFIRMED | duplication | disrumpo, ruinae | T2.11 | 2 |
+| BR-144 | Nine private parameter-queue readers, all last-point-only, with input hygiene in two and per-point reading for special IDs in three | high | CONFIRMED | duplication | iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum | T2.3 | 2 |
+| BR-157 | Reverse: setPlaybackMode() is called every block and resets the chunk direction, so Alternating and Random direction follows the host block boundaries | high | CONFIRMED | other | iterum | T2.26 | 2 |
+| BR-163 | Digital 80s / Lo-Fi era: sample-rate reduction is a factor in host samples, so the emulated ADC rate scales with the host rate | high | CONFIRMED | rate-constant-hardcoded | iterum, ruinae | T5.13 | 5 |
+| BR-172 | ArpeggiatorCore re-syncs an integer-sample step counter to PPQ once per call: arp steps are lost or moved depending on the host block size | high | CONFIRMED | tempo-per-block | ruinae, gradus | T2.17 | 2 |
+| BR-177 | Dense note streams render differently at block sizes that cut the burst differently (voice allocation / steal) - not localised | high | CONFIRMED | other | ruinae | T4.1 | 4 |
+| BR-185 | Parameter automation: only the last point of each queue is read and applied at block start, and several parameters have no smoother | high | CONFIRMED | param-block-quantised | innexus, iterum, disrumpo, ruinae, gradus, membrum, seraphis, vorago, profundum | T3.32 | 3 |
+| BR-187 | ResidualSynthesizer shapes the noise envelope and brightness tilt by fraction of Nyquist, so the residual spectrum stretches with the sample rate | high | CONFIRMED | other | innexus | T5.19 | 5 |
+| BR-188 | Sample-mode residual: the synth hop is 512 samples at the host rate while frames advance every hopTimeSec x hostRate samples, leaving gaps | high | CONFIRMED | time-in-samples | innexus | T5.19 | 5 |
+| BR-189 | Physical-model voices are not rate-referenced: Innexus does not opt in to the shared modal and bow rate invariance that Membrum uses | high | CONFIRMED | state-rate-dependent | innexus | T5.20 | 5 |
+| BR-195 | AuditionVoice: a note-on and note-off in the same block produce silence (release rate computed from an unrendered zero level) | high | CONFIRMED | event-offset-ignored | gradus | T3.24 | 3 |
+| BR-211 | Parameter automation is applied once per process() call at the block start (last queue point only), so every automated scenario fails the block-size null test | high | CONFIRMED | param-block-quantised | seraphis, iterum, disrumpo, ruinae, innexus, gradus, membrum, vorago, profundum | T3.11 | 3 |
+| BR-213 | A live instance re-configured with setupProcessing does not match a fresh instance, even at the same rate and with no random source (not localised) | high | CONFIRMED | reconfigure-stale | seraphis | T6.1 | 6 |
+| BR-221 | macros_.apply() per process() overwrites the smear's tidal-fog fold mid-chunk when a host block ends off the 64-sample grid | high | CONFIRMED | control-rate-tied-to-block | vorago | T2.22 | 2 |
+| BR-241 | BassCompressor's sidechain high-pass is a float32 RBJ biquad at 4 x fs at every rate: at 176.4/192 kHz a corner below ~28-30 Hz collapses to a first-order filter | high | CONFIRMED | other | shared | T5.24 | 5 |
+| BR-243 | HarmonicCloud and ContinuousBody keep the last note's pitch through reset() and prepare(), so a re-prepared Seraphis voice plays its first note with no body glide and no cloud crossfade. A fresh voice has both. This is the cause of BR-213. | high | CONFIRMED | reconfigure-stale | shared | T6.1 | 6 |
+| BR-246 | Ruinae: a reused idle voice keeps the oscillator phase and filter/mod-envelope level it had at the END of the render call where its amp envelope finished, so the call cut sets the next note's start (explains arp-free BR-178, dense-events BR-177 and Pulse_Climb) | high | CONFIRMED | silence-skips-state | ruinae | T4.1 | 4 |
+| BR-247 | MonoHandler ConstantTime portamento is a float32 LinearRamp in semitones: glide time off by up to 49 % at 176.4/192 kHz, and a 1-semitone glide stalls (pitch never moves) at long times | high | CONFIRMED | other | ruinae, profundum | T5.28 | 5 |
+| BR-003 | Every parameter queue is read last-point-only and applied at the block start (all nine plugins; Iterum's unsmoothed targets step audibly) | medium | CONFIRMED | param-block-quantised | iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum | T3.26 | 3 |
+| BR-004 | Ping-Pong in Synced mode bypasses the delay-time smoother, so tempo, note-value and L/R-ratio changes jump the read tap at the block start | medium | CONFIRMED | param-block-quantised | iterum | T2.25 | 2 |
+| BR-005 | CharacterProcessor steps its BBD saturation smoother once per call, and MultimodeFilter::process takes its coefficients from the raw target once per call | medium | CONFIRMED | param-smoothing-per-block | iterum | T2.24 | 2 |
+| BR-006 | Shimmer pitch is held per chunk at the chunk-end value, and PitchShiftProcessor's 64-sample smoothing grid restarts at every call | medium | CONFIRMED | chunk-phase-resets | iterum | T2.12 | 2 |
+| BR-007 | MultiTap pattern morph is advanced to the block's end at the block start and held as the tap target for the whole block | medium | CONFIRMED | control-rate-tied-to-block | iterum | T2.16 | 2 |
+| BR-012 | SpectralDelay freeze phase drift and stereo phase walk step a fixed amount per STFT frame, so they run up to 4.35x faster at high rates | medium | CONFIRMED | control-rate-tied-to-rate | iterum, ruinae, seraphis | T5.2 | 5 |
+| BR-016 | Random, Sample & Hold and Pitch Follower processBlock(n) are not n x process(): the trigger lands at the block start and the glide starts at the block start | medium | CONFIRMED | rng-tied-to-block | shared, disrumpo | T2.11 | 2 |
+| BR-019 | Oversampling lane crossfades (one lane freshly reset) start at host-block boundaries, because the factor is re-requested from block-rate morph and sweep targets | medium | CONFIRMED | control-rate-tied-to-block | disrumpo | T3.28 | 3 |
+| BR-027 | DistortionAdapter never re-rates SpectralDistortion when a band's clock factor changes: Spectral's Hz mappings (bin frequencies, tilt pivot, Bark/ERB) are off by the clock factor in oversampled morphs | medium | CONFIRMED | coeff-not-recomputed | disrumpo | T5.9 | 5 |
+| BR-028 | Spectral distortion FFT size is fixed in samples: bin width, time smear and reported latency differ 4.35x between 44.1 and 192 kHz (Disrumpo Spectral, Ruinae spectral distortion) | medium | CONFIRMED | time-in-samples | shared | T5.9 | 5 |
+| BR-033 | Voice block-rate modulations (osc pitch, distortion drive, gate depth, poly glide, SpectralMorph level/morph/tilt) step per voice call, and calls are cut at host-block boundaries | medium | CONFIRMED | control-rate-tied-to-block | ruinae | T3.17 | 3 |
+| BR-034 | Aftertouch and note-expression events are applied at the host-block end instead of at their 64-sample cell start | medium | CONFIRMED | event-offset-ignored | ruinae | T3.20 | 3 |
+| BR-035 | Harmonizer pitch smoother and Scalic target step once per call; mode switch completes at call end | medium | CONFIRMED | param-smoothing-per-block | ruinae | T2.13 | 2 |
+| BR-036 | Plate reverb's 16-sample parameter sub-block phase restarts at every call | medium | CONFIRMED | chunk-phase-resets | ruinae | T2.14 | 2 |
+| BR-038 | Per-call musical-position resyncs of the arp step clock and the trance gate round to integer step lengths, so step edges move by about 1 sample with the cut | medium | CONFIRMED | tempo-per-block | ruinae, gradus | T2.17 | 2 |
+| BR-048 | Spectral delay's first echo arrives fftSize samples late, a different time in ms at each rate | medium | CONFIRMED | time-in-samples | shared | T5.2 | 5 |
+| BR-056 | Master gain (and other unsmoothed parameters: ADSR times / curves, exciter type, resonance params, partial count) is the last queue point applied as a step at block start | medium | CONFIRMED | param-block-quantised | innexus, iterum | T3.31 | 3 |
+| BR-057 | The silent early return skips the free-running modulators, the evolution engine, the hop counters and every smoother, so their state at the next note depends on where the block boundaries fell | medium | CONFIRMED | silence-skips-state | innexus | T4.3 | 4 |
+| BR-058 | A host block above 8192 samples makes liveAnalysis_.pushSamples read past the end of the 8192-float sidechainBuffer_ (stereo sidechain, or mono with feedback) | medium | CONFIRMED | fixed-buffer-capacity | innexus | T3.33 | 3 |
+| BR-059 | Body Size and Body Material never reach the body resonator: Innexus calls BodyResonance::process() per sample, and only processBlock() advances those smoothers and recomputes the modes | medium | CONFIRMED | other | innexus | T6.17 | 6 |
+| BR-060 | With the Bow exciter and ADSR Amount > 0, each voice's ADSR is advanced twice per sample, so attack, decay and release run at double speed | medium | CONFIRMED | other | innexus | T4.4 | 4 |
+| BR-066 | Live-mode harmonic dynamics counted in analysis frames / host blocks of fixed sample length: Stability, Entropy, partial grace and mode-switch fades run 2.2x faster at 96 kHz and 4.4x faster at 192 kHz | medium | CONFIRMED | control-rate-tied-to-rate | innexus | T5.33 | 5 |
+| BR-073 | Audition voices take every note-on/off at block start and render the whole block: onsets quantised, short notes silent, poly gain steps per block | medium | CONFIRMED | event-offset-ignored | gradus | T3.24 | 3 |
+| BR-074 | Parameter queues read last point only and applied at block start: arp parameter automation lands on a block-size-dependent step | medium | CONFIRMED | param-block-quantised | gradus, ruinae, iterum, disrumpo, innexus, membrum, seraphis, vorago, profundum | T3.23 | 3 |
+| BR-081 | Quietest voice stealing picks its victim from a peak measured over the last render call, whose length is the host block or the event segment | medium | CONFIRMED | control-rate-tied-to-block | membrum | T4.5 | 4 |
+| BR-082 | The coupling receivers' wire-noise RNG and the coupling limiter only advance in processed blocks, and the skip decisions are made per host block | medium | CONFIRMED | silence-skips-state | membrum | T4.6 | 4 |
+| BR-086 | Snare-wire noise of the coupling receivers is not rate-calibrated: buzz level falls 2-6 dB at 88.2-192 kHz | medium | CONFIRMED | rate-constant-hardcoded | membrum | T5.35 | 5 |
+| BR-087 | WaveguideString noteOn burst is capped at 4096 samples: loops longer than that (f0 < 46.9 Hz at 192 kHz) are only partly excited | medium | CONFIRMED | fixed-buffer-capacity | shared | T5.21 | 5 |
+| BR-090 | Class-(b) smoothers deliver a different value per control chunk depending on where the host cuts inside the 64-sample grid | medium | CONFIRMED | param-smoothing-per-block | seraphis, innexus | T3.8 | 3 |
+| BR-091 | Bloom note-on and note-off reach AetherReverb at the END of the slice, so bloom onset lands up to 2047 samples late depending on the host block | medium | CONFIRMED | event-offset-ignored | seraphis | T3.10 | 3 |
+| BR-092 | Macro-composed effects targets (Dissolve to send level, Entropy to wander depth) lag one whole host block and step once per block | medium | CONFIRMED | control-rate-tied-to-block | seraphis | T3.9 | 3 |
+| BR-093 | The send's Bypassed/Active/Draining machine runs once per call and its 512-sample chunk phase survives bypass, so after a drain the spectral delay's frame grid depends on block sizes | medium | CONFIRMED | chunk-phase-resets | seraphis | T3.9 | 3 |
+| BR-098 | Seraphis send's first echo arrives a fixed 2048 samples after the set Delay Time: 46.4 ms late at 44.1 kHz, 10.7 ms at 192 kHz | medium | CONFIRMED | time-in-samples | seraphis, ruinae, iterum | T5.4 | 5 |
+| BR-105 | ResonanceDriftNetwork slew ceilings are in octaves per 64-sample control step, so resonance glides run 4.35x faster at 192 kHz | medium | CONFIRMED | control-rate-tied-to-rate | vorago | T5.32 | 5 |
+| BR-122 | CharacterProcessor steps its saturation smoothers (20 ms, per-sample coefficient) once per call (BBD) or once per 512 samples (Tape): BBD glide depends on block size, Tape glide time depends on sample rate | medium | CONFIRMED | param-smoothing-per-block | iterum, ruinae | T2.15 | 2 |
+| BR-123 | PitchShiftProcessor recomputes its pitch ratio on a 64-sample sub-block grid that restarts at every call; ShimmerDelay and HarmonizerEngine also set the pitch once per call or chunk | medium | CONFIRMED | chunk-phase-resets | iterum, ruinae | T2.12 | 2 |
+| BR-127 | Dice trigger pulse inside one block: the shared arp handler sees only the last point, Ruinae scans privately, Gradus loses the pulse | medium | CONFIRMED | param-block-quantised | gradus | T2.8 | 2 |
+| BR-128 | Gradus: setActive(false) -> setActive(true) without setupProcessing never resets the arp; held keys, latch, step clock and lanes survive the deactivation (stuck arpeggio when a key was released while inactive) | medium | CONFIRMED | reconfigure-stale | gradus | T6.5 | 6 |
+| BR-130 | Innexus: setActive(true) snaps the harmonic/residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note after every activation plays the defaults instead of the loaded state | medium | CONFIRMED | silence-skips-state | innexus | T6.16 | 6 |
+| BR-134 | Gradus and Membrum write to the main output bus without checking for null channel buffers, so an inactive main bus crashes process() | medium | CONFIRMED | host-contract | gradus, membrum | T2.5 | 2 |
+| BR-140 | ArpeggiatorCore re-anchors to host PPQ with the running step's stale length and the previous block's tempo: after a tempo change the next step lands at a block-size-dependent sample; at a constant non-integer step length events differ by 1 sample | medium | CONFIRMED | tempo-per-block | gradus, ruinae | T2.17 | 2 |
+| BR-148 | Iterum: no Processor-level block-size null test, no zero-length test, no re-setup test; most delay engines have no block-versus-sample equivalence test | medium | CONFIRMED | test-gap | iterum | T1.4 | 1 |
+| BR-149 | Disrumpo: no Processor null test across block sizes, no mod-matrix block test, no block above 4096 or above maxSamplesPerBlock, zero-length test checks buffers only | medium | CONFIRMED | test-gap | disrumpo | T1.5 | 1 |
+| BR-150 | Innexus: no render comparison across block sizes, no sampleOffset test, no block above 8192, no feedback-vs-block test; zero-length case checks only the return code | medium | CONFIRMED | test-gap | innexus | T1.7 | 1 |
+| BR-155 | MultimodeFilter::process recomputes coefficients once per call from the raw target cutoff; BBD bandwidth set per sample only takes its last value per block | medium | CONFIRMED | param-smoothing-per-block | iterum | T2.24 | 2 |
+| BR-156 | Tape: the shared saturation-drive smoother is advanced by both channel passes, so blocks over 512 samples reorder its L/R steps | medium | CONFIRMED | param-smoothing-per-block | iterum, ruinae | T2.15 | 2 |
+| BR-158 | Freeze clock: boundaries that fall on a half sample are rounded from a block-accumulated position, so hits and captures move by one sample with the block cut | medium | CONFIRMED | tempo-per-block | iterum | T2.21 | 2 |
+| BR-160 | GranularEngine and GrainScheduler keep their RNG state across reset(), so a re-activated Granular mode sprays different grains than a fresh instance | medium | CONFIRMED | reconfigure-stale | iterum, ruinae | T6.2 | 6 |
+| BR-162 | Reconfigure: Shimmer, PingPong and Reverse differ from a fresh instance from their first echo (not localised) | medium | CONFIRMED | other | iterum | T6.7 | 6 |
+| BR-164 | BBD compander envelope coefficients are per-sample constants, so its attack and release times scale with the rate | medium | CONFIRMED | rate-constant-hardcoded | iterum | T5.22 | 5 |
+| BR-165 | Spectral mode: FFT sizes fixed in samples (and its latency unreported), so window length, latency and frame-rate behaviour change in ms with the rate | medium | CONFIRMED | time-in-samples | iterum | T5.3 | 5 |
+| BR-173 | TranceGate re-syncs an integer samplesPerStep_ counter to PPQ per engine call and snaps its smoothers when the sync sees a new step | medium | CONFIRMED | tempo-per-block | ruinae | T2.20 | 2 |
+| BR-174 | Arp Pitch modulation source (External0) is set once per host block, before the render, not at the arp step's sample | medium | CONFIRMED | event-offset-ignored | ruinae | T3.21 | 3 |
+| BR-175 | Arp rate / gate / swing / octave / spice modulation is read from the global mod engine once per host block | medium | CONFIRMED | control-rate-tied-to-block | ruinae | T3.21 | 3 |
+| BR-176 | HarmonizerEngine applies its pitch smoother once per call (setSemitones then advanceSamples(n-1)), and the first enable snaps before the intervals are set | medium | CONFIRMED | param-smoothing-per-block | ruinae | T2.13 | 2 |
+| BR-179 | A live instance re-set-up with setupProcessing + setActive(true) does not render like a fresh instance (delay / synced-delay path) | medium | CONFIRMED | reconfigure-stale | ruinae | T6.6 | 6 |
+| BR-180 | NoiseOscillator white noise has a fixed per-sample variance: in-band level falls 3 dB per doubling of the rate | medium | CONFIRMED | rate-constant-hardcoded | ruinae | T5.11 | 5 |
+| BR-181 | More 12.5-16 kHz energy at 88.2 kHz and above than at 44.1 kHz (near-Nyquist roll-off at 44.1/48 kHz) - not localised; explains the modmatrix-lfo 'modulation rate' row | medium | CONFIRMED | nyquist-edge | ruinae | T5.37 | 5 |
+| BR-186 | Morph and harmonic-physics smoothers are advanced once per process() call with advanceSamples(numSamples) and read once per block | medium | CONFIRMED | param-smoothing-per-block | innexus | T3.31 | 3 |
+| BR-190 | Physical-model pitch and envelope-time deviations across rates are not localised (pm-* pitch at 48k, preset release and attack) | medium | CONFIRMED | other | innexus | T5.39 | 5 |
+| BR-191 | Freeze, source and anti-click crossfades fade from a single captured sample value (a DC level), and the capture advances the oscillator bank by one sample | medium | CONFIRMED | other | innexus | T4.11 | 4 |
+| BR-192 | A live re-configuration keeps engine state a fresh instance does not have: evolution phase, rebuild counter, live frames, voice allocator, tempo | medium | CONFIRMED | reconfigure-stale | innexus | T6.8 | 6 |
+| BR-197 | Audition gain (1/N polyphony scale and user volume) is a per-block constant with no smoothing | medium | CONFIRMED | param-smoothing-per-block | gradus | T3.24 | 3 |
+| BR-198 | Parameter queues are read last-point-only and applied at block start (arp rate, gate, swing, mode and audition parameters step per host block) | medium | CONFIRMED | param-block-quantised | gradus, ruinae, iterum, disrumpo, innexus, membrum, seraphis, vorago, profundum | T3.23 | 3 |
+| BR-205 | Coupling snare-wire noise and filter run from the start of the host block in which a source sounds, so the noise sequence depends on the block cut | medium | CONFIRMED | rng-tied-to-block | membrum | T4.6 | 4 |
+| BR-206 | Note-on onsets differ at blocks 1/2 (choke, steal, retrigger) and in Oldest/Priority kits at 32/2048: not localised; voice retirement is call-granular | medium | CONFIRMED | other | membrum | T4.7 | 4 |
+| BR-212 | Macro-driven effects targets compose one host block late, so the send (and wander) engage at the end of the first host block | medium | CONFIRMED | control-rate-tied-to-block | seraphis | T3.9 | 3 |
+| BR-215 | The spectral-delay send adds a fixed 2048-sample pipeline (FFT + hop + 512 chunk FIFO) to the displayed delay time, so the echo time in ms depends on the rate | medium | CONFIRMED | time-in-samples | seraphis | T5.4 | 5 |
+| BR-228 | Preset spectrum, centroid, level and stereo-correlation shift at 96 and 192 kHz (not localised; nonlinear-stage aliasing at 44.1/48 kHz is the leading suspect) | medium | CONFIRMED | other | profundum | T5.43 | 5 |
+| BR-232 | DCBlocker clamps its pole at 0.9999, so every 10 Hz DC blocker in an oversampled Disrumpo shaper rises to 11-24 Hz above 628 kHz clocked: static types' tails halve at 192 kHz | medium | CONFIRMED | rate-constant-hardcoded | shared, disrumpo | T5.15 | 5 |
+| BR-248 | Ruinae self-oscillating filter glide is a float32 LinearRamp in Hz: glide time off by up to 20 % between rates (and up to 7 % at 44.1 kHz) | medium | CONFIRMED | other | ruinae | T5.28 | 5 |
+| BR-068 | Bow exciter's rosin noise is white at a fixed per-sample level in Innexus: its share of the force falls 3 dB per rate doubling (Membrum opted into the fix, Innexus did not) | medium | PLAUSIBLE | other | innexus | T5.20 | 5 |
+| BR-099 | Seraphis's spectral stages use FFT sizes fixed in samples: reported latency, smear window, hop and bin width all change in ms and Hz with the rate | medium | PLAUSIBLE | time-in-samples | seraphis, vorago, iterum | T5.5 | 5 |
+| BR-113 | Harmonic cap taper starts 1430 cents below 0.8 x Nyquist, so partials from 7.7 kHz to 16 kHz are cut at 44.1/48 kHz but not at 96/192 kHz | medium | PLAUSIBLE | rate-constant-hardcoded | profundum | T5.23 | 5 |
+| BR-126 | Seraphis, Vorago and Profundum drop note events in a zero-sample or output-less process() call, while the other plugins apply them | medium | PLAUSIBLE | zero-length-block | seraphis, vorago, profundum | T2.7 | 2 |
+| BR-167 | Shimmer pitch and feedback tail differ across rates by 3.5-5.8 cents and ~240 ms (not localised) | medium | PLAUSIBLE | other | iterum | T5.36 | 5 |
+| BR-178 | Free-running arp differs only when the block size varies from call to call - not localised | medium | PLAUSIBLE | other | ruinae | T4.1 | 4 |
+| BR-182 | Preset level and timbre outliers across rates (Xenoform +22 dB at 192 kHz, Glass_Automaton -5 dB at 48 kHz) - not localised | medium | PLAUSIBLE | other | ruinae | T5.38 | 5 |
+| BR-209 | Friction and Clap exciters change level by rate (Friction RMS -5.1 dB at 96 kHz, Clap -1.2..-1.8 dB everywhere): not localised; Friction held loop quantised to a 48 kHz delay | medium | PLAUSIBLE | rate-constant-hardcoded | membrum | T5.41 | 5 |
+| BR-249 | Float32 RBJ Biquad at very low fc/fs: Profundum's MassDynamics sidechain high-pass (2 x f0 at 4x fs) changes its response at the fundamental by up to 2.7 dB per section between rates | medium | PLAUSIBLE | other | profundum | T5.24 | 5 |
+| BR-009 | No Iterum Processor-level block-size null test; no BBD, Shimmer, Ping-Pong or MultiTap engine test across block sizes | low | CONFIRMED | test-gap | iterum | T1.4 | 1 |
+| BR-013 | No Iterum test compares output across sample rates in physical units (echo time, spectrum, level) | low | CONFIRMED | test-gap | iterum | T1.4 | 1 |
+| BR-020 | No Disrumpo processor-level block-size null test; the existing block-size tests measure the sweep centre, not the audio | low | CONFIRMED | test-gap | disrumpo | T1.5 | 1 |
+| BR-037 | Dense event streams overflow the 1024 timed-event / 256 arp-key queues and move all queued notes to the block start | low | CONFIRMED | fixed-buffer-capacity | ruinae, membrum, seraphis, vorago, profundum, gradus | T2.2 | 2 |
+| BR-039 | Delay-type pre-warm end and line-clear completion are quantised to effects-chain chunk ends | low | CONFIRMED | chunk-phase-resets | ruinae | T4.10 | 4 |
+| BR-040 | Ruinae's block-size test covers too little: 48 kHz only, no automation, no voice routes, no arp, and a -60 dB bar where the render is bit-exact | low | CONFIRMED | test-gap | ruinae | T1.6 | 1 |
+| BR-047 | Rungler CV filter cutoff is a fraction of Nyquist, so the same Filter % smooths 1.5x / 2.1x less at 96 / 192 kHz | low | CONFIRMED | nyquist-edge | shared | T5.31 | 5 |
+| BR-061 | No Innexus test renders at more than one block size; every sidechain test uses blocks of 512, which equals the residual / analysis hop and hides the per-block defects | low | CONFIRMED | test-gap | innexus | T1.7 | 1 |
+| BR-067 | Evolution RandomWalk takes one uniform step per sample of size speed/fs x 0.1: the walk's spread scales with 1/sqrt(fs) (-32 % at 96 kHz, -52 % at 192 kHz) | low | CONFIRMED | other | innexus | T5.34 | 5 |
+| BR-069 | No Innexus test renders the real Processor at more than one sample rate; every physical-model test runs at 44.1 kHz, the one rate that hides the unprepared resonator | low | CONFIRMED | test-gap | innexus | T1.7 | 1 |
+| BR-075 | Step clock re-anchored to host PPQ once per host block (Ruinae: per segment), with whole-sample step lengths and one tempo per block in between | low | CONFIRMED | tempo-per-block | gradus, ruinae | T2.17 | 2 |
+| BR-076 | No Gradus test compares the event stream (or audition audio) across block sizes; GMF-015 pins the block-start input defect | low | CONFIRMED | test-gap | gradus | T1.8 | 1 |
+| BR-079 | No Gradus test compares the event stream across sample rates; the only Retrigger Beat test runs at a tempo/rate pair where every quantity is an exact integer | low | CONFIRMED | test-gap | gradus, ruinae | T1.8 | 1 |
+| BR-085 | Membrum's processor-level block-size test uses absolute RMS, block sizes 32-4096 only, and never exercises automation, coupling, Quietest or varying blocks | low | CONFIRMED | test-gap | membrum | T1.9 | 1 |
+| BR-088 | No Membrum test compares output at 44.1, 88.2, 176.4 or 192 kHz against the reference; the kit rate test covers 48 vs 96 kHz only | low | CONFIRMED | test-gap | membrum | T1.9 | 1 |
+| BR-094 | Wander drift advances on two different schedules (whole block while skipped, absolute 64-grid while running), so each engage or disengage shifts the walk by up to 63 samples | low | CONFIRMED | control-rate-tied-to-block | seraphis | T3.10 | 3 |
+| BR-096 | No Seraphis partition test covers automation, class-(b) ramps, bloom timing, macro composition or send transitions: the only processor-level sweep snaps every ramp on block 0 | low | CONFIRMED | test-gap | seraphis | T1.10 | 1 |
+| BR-100 | Seraphis rate tests cover only 44.1/48/96 kHz, take 48 kHz as reference, allow 1 dB, and never test the send, latency in ms or tilt | low | CONFIRMED | test-gap | seraphis | T1.10 | 1 |
+| BR-102 | Vorago's block-size invariance test never automates anything inside a block and never runs 8192-sample or varying blocks | low | CONFIRMED | test-gap | vorago | T6.13 | 6 |
+| BR-107 | No Vorago test compares renders across sample rates; the component rate tests skip the defects above | low | CONFIRMED | test-gap | vorago | T1.11 | 1 |
+| BR-110 | Host tempo is applied once per block, so tempo-synced Motion / field / morph-mod LFOs accumulate a block-size-dependent phase under a tempo ramp | low | CONFIRMED | tempo-per-block | profundum, disrumpo, innexus, seraphis, ruinae | T2.4 | 2 |
+| BR-111 | Sustain Pedal points past 128 per block overwrite one slot, so pedal transitions in a large block can be lost where smaller blocks keep them | low | CONFIRMED | fixed-buffer-capacity | profundum, vorago | T2.3 | 2 |
+| BR-112 | Profundum's partition-invariance test puts every parameter at sample 0, so mid-block automation, controller streams, 8192 blocks and varying block sizes are untested | low | CONFIRMED | test-gap | profundum, vorago | T6.14 | 6 |
+| BR-114 | Output limiter look-ahead and gain ramp are a fixed 64 samples: 1.45 ms at 44.1 kHz, 0.67 ms at 96 kHz, 0.33 ms at 192 kHz (reported latency differs in ms too) | low | CONFIRMED | time-in-samples | profundum | T5.47 | 5 |
+| BR-115 | Profundum's only rate tests cover 44.1/48/96 kHz, play only E1, and compare nothing across rates | low | CONFIRMED | test-gap | profundum | T1.12 | 1 |
+| BR-131 | Seraphis: setActive(false) rewinds the engine's 64-sample grid (silence -> clearRunState: sampleCounter_ = 0) but not the processor's controlPhase_, so after re-activation the class-(b) slice grid and the wander grid are out of phase with the engine's control step | low | CONFIRMED | reconfigure-stale | seraphis | T3.8 | 3 |
+| BR-132 | Iterum: setActive(true) does not re-sync the mode-crossfade state, so a mode loaded while inactive after setupProcessing (or a fade cut by deactivation) starts or resumes a 50 ms equal-power crossfade a fresh instance never plays | low | CONFIRMED | reconfigure-stale | iterum | T6.9 | 6 |
+| BR-133 | Shared probe gap: runReconfigureStateChecks always calls setupProcessing between the two renders; no move covers a bare setActive(false)/setActive(true) cycle, setState between setupProcessing and setActive, or notes held across a deactivation | low | CONFIRMED | test-gap | iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum | T1.2 | 1 |
+| BR-135 | Iterum copies numSamples samples into maxSamplesPerBlock-sized work buffers with no guard, so a block larger than the setup maximum overflows the heap | low | CONFIRMED | fixed-buffer-capacity | iterum, membrum, ruinae, innexus, disrumpo, seraphis, vorago | T3.25 | 3 |
+| BR-137 | Iterum and Disrumpo return without writing the output when the input bus is missing or inactive, and never write the output silence flags | low | CONFIRMED | host-contract | iterum, disrumpo | T2.5 | 2 |
+| BR-141 | Disrumpo ModulationEngine takes ProcessContext::tempo without kTempoValid (or a finiteness check): a host with no valid tempo runs synced mod LFOs and Chaos at 1 BPM | low | CONFIRMED | host-contract | disrumpo, iterum, ruinae, innexus, gradus, seraphis, profundum | T3.27 | 3 |
+| BR-151 | Seraphis: Processor partition test deliberately excludes parameter automation and runs only at 48 kHz; rate test stops at 96 kHz; no 8192, varying or setup-max-above-block case | low | CONFIRMED | test-gap | seraphis | T6.15 | 6 |
+| BR-152 | Profundum: partition test has parameters at sample 0 only, no 8192 or varying blocks, and no render comparison at 88.2/176.4/192 kHz | low | CONFIRMED | test-gap | profundum | T1.12 | 1 |
+| BR-153 | Shared DSP: OnePoleSmoother::advanceSamples, RandomSource/ModulationEngine block paths and MidiNoteDelay have no block-versus-sample equivalence test | low | CONFIRMED | test-gap | shared | T1.3 | 1 |
+| BR-159 | NoiseGenerator::reset() scrambles the RNG from its current state, so a re-activated instance plays different hiss / clock noise than a fresh one | low | CONFIRMED | reconfigure-stale | iterum, ruinae, membrum | T6.3 | 6 |
+| BR-161 | DigitalDelay keeps its wavefold model across reset(), so a fresh instance crossfades from the default model in its first block and a re-activated one does not | low | CONFIRMED | reconfigure-stale | iterum, ruinae | T6.4 | 6 |
+| BR-166 | Tape splice click is a per-sample pseudo-noise plus a one-sample impulse, so its in-band level and spectrum change with the rate | low | CONFIRMED | rate-constant-hardcoded | iterum | T5.22 | 5 |
+| BR-170 | Harness: echo_ms is measured as local maxima >= 10 ms apart on every non-Freeze preset, including chorus/flanger presets whose delay is shorter than the 120 ms bursts | low | CONFIRMED | other | iterum | T1.4 | 1 |
+| BR-184 | osc-sync 'pitch' rows measure a signal with no 220 Hz fundamental (slave ratio exactly 2) - harness, not a plugin fault | low | CONFIRMED | other | ruinae | T1.6 | 1 |
+| BR-196 | MidiNoteDelay frees finished echoes only once per process() call, so pool stealing, emergency note-offs and overdue echo offsets depend on block size | low | CONFIRMED | control-rate-tied-to-block | gradus | T2.19 | 2 |
+| BR-199 | ArpeggiatorCore prepare()/reset() keeps its PRNG states (and Dice overlays), so a live instance after setupProcessing differs from a fresh one | low | CONFIRMED | reconfigure-stale | gradus, ruinae | T6.5 | 6 |
+| BR-202 | Harness: pitch measured on a 4 Hz gated arp stream, not on a sustained tone (the 'audition pitch' cluster is a measurement artefact) | low | CONFIRMED | other | gradus | T1.8 | 1 |
+| BR-203 | Harness: 'automation' reconfigure rows compare a live instance that keeps its session-only audition parameters with a fresh one that has defaults | low | CONFIRMED | other | gradus | T1.8 | 1 |
+| BR-204 | Harness: modulation-rate rows for transport, sequencer, default and ev-free-rate have no valid 44.1 kHz reference | low | CONFIRMED | other | gradus | T1.2 | 1 |
+| BR-207 | Small residuals (-50 to -73 dB) in some kits at block 32 and varying, starting near note-ons and note-offs: not localised | low | CONFIRMED | other | membrum | T4.9 | 4 |
+| BR-210 | Harness: noise-seeded scenarios are compared as deterministic across rates, and onset/envelope detectors flip on dense kits | low | CONFIRMED | other | membrum | T1.2 | 1 |
+| BR-214 | Reported latency is a constant 1024 samples (AetherReverb diffusion FFT fixed in samples), so it differs in milliseconds at every rate | low | CONFIRMED | latency-tail-reporting | seraphis, vorago, profundum | T5.5 | 5 |
+| BR-216 | Bloom triggers reach the reverb at the END of each render slice, so their timing depends on slice length (candidate for the aether 192k/2048 early divergence, not localised) | low | CONFIRMED | other | seraphis | T3.10 | 3 |
+| BR-217 | Harness: attack/decay times on low pitched notes are quantised by the 2 ms RMS trace's ripple (half-period steps), not by the plugin | low | CONFIRMED | other | seraphis, profundum | T1.2 | 1 |
+| BR-218 | Harness: the echo detector reports ~10 ms-spaced peaks, not the scenario's 300 ms echoes | low | CONFIRMED | other | seraphis | T1.2 | 1 |
+| BR-219 | Harness: modulation-rate rows lock onto weak components and the transport scenario is judged as deterministic although its send is seeded-random | low | CONFIRMED | other | seraphis | T1.2 | 1 |
+| BR-223 | Level and spectrum differ from 44.1 kHz at every other rate (presets up to +13 dB, band distance up to 16.8 dB) - not localised | low | CONFIRMED | other | vorago | T5.42 | 5 |
+| BR-224 | Live re-configuration after automated playback differs from a fresh instance by -62 to -78 dB - not localised | low | CONFIRMED | reconfigure-stale | vorago | T6.10 | 6 |
+| BR-225 | Harness: rate tail rows are a render-length artefact of latency compensation | low | CONFIRMED | other | vorago | T1.2 | 1 |
+| BR-226 | Harness: modulation-rate and dry-pitched attack/decay rows measure features the signals do not have | low | CONFIRMED | other | vorago | T1.2 | 1 |
+| BR-227 | Harness: block-null rows at N=1 and N=2 compare only the first 44100 samples | low | CONFIRMED | other | vorago | T1.2 | 1 |
+| BR-229 | Reconfigure rows for 'mass' and 'stereo-field' compare a setState-restored live instance with a fresh instance that never got setState | low | CONFIRMED | other | profundum | T1.2 | 1 |
+| BR-231 | Glide pitch-window and dense-events onset rows measure something the scenario cannot show | low | CONFIRMED | other | profundum | T1.2 | 1 |
+| BR-233 | Harness: Disrumpo's os-1x / os-2x low-band deficit is aliasing carried by the 44.1 kHz reference; decay rows step by 1.136 ms; Full Rectify pitch rows measure the doubled tone | low | CONFIRMED | other | disrumpo | T1.2 | 1 |
+| BR-234 | Disrumpo rate clusters already covered by existing findings: Aliasing / Sample Reduce, Spectral, Fractal, Granular, Allpass Resonant (mapping, no new defect) | low | CONFIRMED | other | disrumpo | T5.44 | 5 |
+| BR-236 | Bass/Tape_Warmth: the residual below -20 dB outlasts the render at 44.1 and 192 kHz but dies in ~107 ms at 48 and 96 kHz (44.1 kHz is not the outlier; not localised) | low | CONFIRMED | other | disrumpo | T5.44 | 5 |
+| BR-238 | StochasticFilter Walk takes a random step proportional to dt (not sqrt(dt)) on a fixed 32-sample grid, so Vorago's noise-filter wander slows with the sample rate; its Lorenz mode has no rate term at all | low | CONFIRMED | control-rate-tied-to-rate | shared | T5.32 | 5 |
+| BR-239 | Residual-path notches at 0.50/0.52/0.55 x fs cut 10-16 kHz at 44.1/48 kHz only; in HarmonicFold and the core excitation they act on the whole voice above the 500 Hz split | low | CONFIRMED | nyquist-edge | shared | T5.23 | 5 |
+| BR-242 | Profundum stage-by-stage rate table, and the BR-228 rows no engine stage explains (Pressure Front top band, Punch Anchor, Envelope Restart, default attack, drop at 176.4/192, Slow Swell release) | low | CONFIRMED | other | profundum | T5.43 | 5 |
+| BR-244 | In Profundum, setState of an unchanged state changes the render: the restore hand-off resets the engine inside the first block, after that block's automation, so t = 0 automation snaps instead of slewing (BR-229). | low | CONFIRMED | other | profundum | T3.2 | 3 |
+| BR-250 | OnePoleSmoother never completes once (1 - coeff) x \|d\| < half an ulp of the target: the stall region grows with the sample rate, so isComplete()-gated paths stay off at high rates | low | CONFIRMED | other | shared | T5.27 | 5 |
+| BR-251 | OrbitModulator radius envelope is a float32 accumulator stepped by growth x 0.1 x 32/fs: slow decay/bloom times differ by 6-30 % between rates | low | CONFIRMED | other | seraphis | T5.26 | 5 |
+| BR-008 | No guard against numSamples > maxSamplesPerBlock: crossfade, spectral-fade, reverse and spectral dry buffers are written past their size | low | PLAUSIBLE | fixed-buffer-capacity | iterum | T3.25 | 3 |
+| BR-049 | Ruinae's 64-sample modulation cell is fixed in samples: AllVoice Morph Position steps unsmoothed at 689 Hz at 44.1 kHz and 3 kHz at 192 kHz | low | PLAUSIBLE | control-rate-tied-to-rate | ruinae | T5.46 | 5 |
+| BR-083 | DrumVoice's safety-net retirement counts body silence in whole render calls and cuts the voice at the end of a call | low | PLAUSIBLE | control-rate-tied-to-block | membrum | T4.7 | 4 |
+| BR-084 | Kit-load fade and bus-limiter reset are counted in whole host blocks, so master-gain automation and the limiter reset land on block boundaries | low | PLAUSIBLE | control-rate-tied-to-block | membrum | T4.8 | 4 |
+| BR-106 | Vorago noise-bus decorrelation all-passes use per-sample coefficients fixed at 48 kHz: L/R phase difference at 8 kHz falls from 108 deg (44.1 kHz) to 22.5 deg (192 kHz) | low | PLAUSIBLE | coeff-not-recomputed | vorago | T5.32 | 5 |
+| BR-124 | Ruinae's only block-size test holds the granular and spectral delays to a -60 dB energy bar, looser than B1; no shared test covers ModulationEngine, BBD, Character or Chaos across block sizes or rates | low | PLAUSIBLE | test-gap | ruinae, iterum, disrumpo | T1.6 | 1 |
+| BR-136 | Seraphis, Innexus and Gradus report no tail (the SDK's kNoTail) although they ring for seconds after the last note | low | PLAUSIBLE | latency-tail-reporting | seraphis, innexus, gradus | T6.12 | 6 |
+| BR-142 | Host transport is turned into a BlockContext in seven hand-written copies with different validity rules | low | PLAUSIBLE | duplication | iterum, disrumpo, ruinae, innexus, gradus, seraphis, profundum | T2.4 | 2 |
+| BR-145 | The control-grid clock is re-implemented in ~25 DSP headers and 4 engines with two incompatible rate policies | low | PLAUSIBLE | duplication | shared, ruinae, seraphis, vorago, profundum, membrum | T2.1 | 2 |
+| BR-147 | No committed shared rate x block probe: every plugin's block-size, sample-rate, re-configuration and zero-length coverage is hand-written per plugin, and four plugins have none at Processor level | low | PLAUSIBLE | test-gap | iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum | T1.1 | 1 |
+| BR-171 | Harness: the shimmer pitch window contains twice-shifted partials, so the +9.95 cents 'against the definition' at 44.1 kHz is not a plugin measurement | low | PLAUSIBLE | other | iterum | T1.4 | 1 |
+| BR-183 | Distortion and modulation-effect types drift with the rate (granular and wavefolder low/mid bands, comb filter and phaser centroid) - not localised | low | PLAUSIBLE | other | ruinae | T5.45 | 5 |
+| BR-194 | Harness and reading notes: state bytes differ only by the random instance-ID trailer; the rate onset and release rows carry the reference's own block-start quantisation | low | PLAUSIBLE | other | innexus | T1.2 | 1 |
+| BR-200 | Rate level/spectrum deviations (peak -1.62 to -2.26 dB, band distance up to 8.87 dB, centroid +24 %): not localised beyond the block-quantised chord composition | low | PLAUSIBLE | other | gradus | T5.40 | 5 |
+| BR-222 | Latency is a fixed 3072 samples (smear FFT 2048 + cavern diffusion FFT 1024) at every rate, so it differs in milliseconds | low | PLAUSIBLE | time-in-samples | vorago, seraphis | T5.6 | 5 |
+| BR-230 | Drop scenario: the second note's onset is 1.5-1.6 ms later at 176.4 and 192 kHz (not localised) | low | PLAUSIBLE | other | profundum | T5.43 | 5 |
+| BR-235 | HilbertTransform uses fixed 44.1 kHz-voiced allpass coefficients: the frequency shifter's 90-degree band scales with the (clocked) rate, and the 192 kHz rate clamp is inert | low | PLAUSIBLE | rate-constant-hardcoded | shared | T5.16 | 5 |
+| BR-237 | Ring Saturation changes pitch, centroid and decay at 48 and 192 kHz but not at 96 kHz; Feedback release is 10.5 ms longer at 96 and 192 kHz (not localised) | low | PLAUSIBLE | other | disrumpo | T5.44 | 5 |
+| BR-240 | HarmonicFold and the core excitation sum a zero-delay low band with a halfband-delayed high band; the fixed ~3.8-sample mismatch lifts 300-1500 Hz by 1.5 dB per stage at 44.1 kHz but 0.4 dB at 192 kHz | low | PLAUSIBLE | time-in-samples | shared | T5.23 | 5 |
+
+## Phase 1 — The guard
+
+Promote the measurement probe into the permanent block-rate test with a recorded baseline per plugin, the DSP partition check and the CI lint, so that every later task has a red test to turn green; the one critical finding (the unprepared Innexus modal bank, BR-062) is fixed as soon as its rows exist.
+
+### T1.1 — Shared: block-rate probe promoted to tests/test_helpers/block_rate_probe.h with checkBlockRateInvariance, the baseline compare, the toy-processor self-test, the reference fingerprint case and tools/compare-block-rate-fingerprints.js
+
+- Findings: BR-147 (low, PLAUSIBLE)
+- Flags: CROSS-PLUGIN IMPACT, VERIFY-FIRST
+- Prerequisites: none
+- Model: opus
+- Runs alone: yes
+- Ruling: none
+- Estimate: 240 minutes
+- Touches: `plugins/shared/tests/CMakeLists.txt`: + ; new files `tests/test_helpers/block_rate_probe.h`, `plugins/shared/tests/test_block_rate_probe.cpp`, `tools/compare-block-rate-fingerprints.js`
+- Summary: Promotes the spec-local probe (`specs/block-rate-audit/probes/block_rate_probe.h.txt`) into `tests/test_helpers/block_rate_probe.h` with its measuring functions unchanged, and adds `checkBlockRateInvariance`, which judges each case's rows against the plugin's `block_rate_baseline.txt` (unlisted failing row or stale entry fails; `record` and `shrink` modes under a lock) and `writeReferenceFingerprint`. The toy-processor self-test moves into `shared_tests` with baseline and fingerprint cases, and `tools/compare-block-rate-fingerprints.js` compares two fingerprints at the B2 tolerances.
+- Brief: [tasks/T1.1.md](tasks/T1.1.md)
+
+### T1.2 — Shared: probe harness corrections: reconfigure moves, detectors and windows, two host models for ramps, declared-maximum null, events in zero-length calls
+
+- Findings: BR-133 (low, CONFIRMED), BR-229 (low, CONFIRMED), BR-194 (low, PLAUSIBLE), BR-217 (low, CONFIRMED), BR-218 (low, CONFIRMED), BR-204 (low, CONFIRMED), BR-219 (low, CONFIRMED), BR-226 (low, CONFIRMED), BR-210 (low, CONFIRMED), BR-227 (low, CONFIRMED), BR-225 (low, CONFIRMED), BR-231 (low, CONFIRMED), BR-233 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, VERIFY-FIRST
+- Prerequisites: T1.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 minutes
+- Touches: `tests/test_helpers/block_rate_probe.h`: * ; `plugins/shared/tests/test_block_rate_probe.cpp`: * ; no new files
+- Summary: Corrects the harness before any baseline is recorded: three more reconfigure moves (reactivate without setup, `setState` after setup, keys held across a deactivation) with the fresh reference given the same state, a volatile-state mask, rate checks cut at every event, an envelope window of two periods, an echo search from the declared delay, a main-lobe strength floor and a definition row for modulation rates, onsets searched from the event, true peak, full-length blocks of 1 and 2, tails past the render as n/a. It adds the `OneKnotPerBlock` host model and the two-point step on Continuous IDs, refuses ramps on Discrete and Controller IDs, adds the 512-with-maximum-8192 plan and events in zero-length calls, and makes the matching corrections in the Innexus, Membrum, Seraphis, Profundum and Disrumpo spec-local hook texts.
+- Brief: [tasks/T1.2.md](tasks/T1.2.md)
+
+### T1.3 — Shared: dsp_partition_check.h with checkPartitionInvariant, checkResetEqualsFresh, its self-test and the first case for OnePoleSmoother::advanceSamples
+
+- Findings: BR-153 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 minutes
+- Touches: `dsp/tests/CMakeLists.txt`: + ; `dsp/tests/unit/primitives/smoother_test.cpp`: + ; new files `tests/test_helpers/dsp_partition_check.h`, `dsp/tests/unit/test_helpers/dsp_partition_check_tests.cpp`
+- Summary: Adds the shared DSP partition helper of design 2.21 (`standardPartitions`, `checkPartitionInvariant`, `checkResetEqualsFresh` over pure measuring functions) with a self-test in `dsp_core_tests` whose block-dependent and reset-leaking toys must fail. Its first real case proves in `smoother_test.cpp` that `OnePoleSmoother::advanceSamples` composes exactly and equals N `process()` calls at 44.1 and 192 kHz; the RandomSource, ModulationEngine, ArpeggiatorCore and MidiNoteDelay cases ride with the tasks that change those headers.
+- Brief: [tasks/T1.3.md](tasks/T1.3.md)
+
+### T1.4 — Iterum: block-rate test from the probe hook file, registered, baseline recorded
+
+- **Findings:** BR-009 (low, CONFIRMED), BR-013 (low, CONFIRMED), BR-148 (medium, CONFIRMED), BR-170 (low, CONFIRMED), BR-171 (low, PLAUSIBLE)
+- **Flags:** VERIFY-FIRST (BR-171)
+- **Prerequisites:** T1.1, T1.2
+- **Model:** sonnet
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `plugins/iterum/tests/CMakeLists.txt`: + ; new `plugins/iterum/tests/unit/block_rate_test.cpp`, `plugins/iterum/tests/block_rate_baseline.txt`
+
+The audit's Iterum hook file becomes `Iterum_BlockRate_*` cases calling `checkBlockRateInvariance`, with contract cases added for the five scenarios that had none, the preset echo stimulus and echo marking corrected (BR-170) and a clean feedback-0 shimmer pitch scenario that settles BR-171. The baseline is recorded from the first red run, each row labelled with its finding. [Brief](tasks/T1.4.md)
+
+### T1.5 — Disrumpo: block-rate test with its hook file completed from the probe copy (written where missing), registered, baseline recorded from its first run
+
+- **Findings:** BR-020 (low, CONFIRMED), BR-149 (medium, CONFIRMED)
+- **Flags:** none
+- **Prerequisites:** T1.1, T1.2
+- **Model:** sonnet
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `plugins/disrumpo/tests/CMakeLists.txt`: + ; new `plugins/disrumpo/tests/unit/block_rate_test.cpp`, `plugins/disrumpo/tests/block_rate_baseline.txt`
+
+The Disrumpo hook file becomes `Disrumpo_BlockRate_*` cases, its zero-length flush moved to Input Gain so the check is audible in every scenario (the audit's 12 `error` rows), and three scenarios added for what the probe copy lacked: LFO routes to drive and tone with tone automation, S&H / Random to the morph, and a morph that switches the oversampling lane. The baseline is recorded from the first run. [Brief](tasks/T1.5.md)
+
+### T1.6 — Ruinae: block-rate test from the probe hook file with block_size_invariance_test.cpp folded in, registered, baseline recorded
+
+- **Findings:** BR-040 (low, CONFIRMED), BR-124 (low, PLAUSIBLE), BR-184 (low, CONFIRMED)
+- **Flags:** VERIFY-FIRST (BR-124)
+- **Prerequisites:** T1.1, T1.2
+- **Model:** sonnet
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `plugins/ruinae/tests/CMakeLists.txt`: + ; `plugins/ruinae/tests/integration/block_size_invariance_test.cpp`: * (deleted); new `plugins/ruinae/tests/unit/block_rate_test.cpp`, `plugins/ruinae/tests/block_rate_baseline.txt`, `plugins/ruinae/tests/integration/arp_pitch_source_reset_test.cpp`
+
+The Ruinae hook file becomes `Ruinae_BlockRate_*` cases; the 11 sections of `block_size_invariance_test.cpp` become `inv-*` scenarios at the B1 bar (no -60 dB energy exception, which also verifies BR-124 for the granular and spectral delays), its R-052 case moves unchanged to a file of its own, and an `arp-dense` scenario covers the arp event cap. The osc-sync scenario gets a 1.5 sync ratio so its pitch exists (BR-184), and the baseline is recorded. [Brief](tasks/T1.6.md)
+
+### T1.7 — Innexus: block-rate test from the probe hook file (injected analysis and sidechain), registered, baseline recorded
+
+- **Findings:** BR-061 (low, CONFIRMED), BR-069 (low, CONFIRMED), BR-150 (medium, CONFIRMED)
+- **Flags:** none
+- **Prerequisites:** T1.1, T1.2
+- **Model:** sonnet
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `plugins/innexus/tests/CMakeLists.txt`: + ; new `plugins/innexus/tests/unit/block_rate_test.cpp`, `plugins/innexus/tests/block_rate_baseline.txt`
+
+The Innexus hook file (an analysis injected through `testInjectAnalysis`, a synthesised sidechain on the aux bus) becomes `Innexus_BlockRate_*` cases, with the instance-ID state bytes masked and two scenarios on an analysis made at 48 kHz (file rate other than the host rate, BR-069). The baseline is recorded with the modal-bank rows labelled `# BR-062`, which T1.13 deletes next. [Brief](tasks/T1.7.md)
+
+### T1.8 — Gradus: block-rate test from the probe hook file (event stream and audition), registered, baseline recorded
+
+- **Findings:** BR-076 (low, CONFIRMED), BR-079 (low, CONFIRMED), BR-202 (low, CONFIRMED), BR-203 (low, CONFIRMED)
+- **Flags:** none
+- **Prerequisites:** T1.1, T1.2
+- **Model:** sonnet
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `plugins/gradus/tests/CMakeLists.txt`: + ; new `plugins/gradus/tests/unit/block_rate_test.cpp`, `plugins/gradus/tests/block_rate_baseline.txt`
+
+The Gradus hook file becomes `Gradus_BlockRate_*` cases with the event stream compared exactly, every scenario starting the session-only audition parameters from the same values (BR-203), the audition pitch measured on one sustained arp note (BR-202), a preset phrase long enough for the two presets that stayed silent, and 128 / 140 BPM scenarios for the bar-line drift and strum across rates (BR-079). The baseline is recorded from the first red run. [Brief](tasks/T1.8.md)
+
+### T1.9 — Membrum: block-rate test from the probe hook file, registered, baseline recorded
+
+- Findings: BR-085 (low, CONFIRMED), BR-088 (low, CONFIRMED)
+- Flags: none
+- Prerequisites: T1.1, T1.2
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `plugins/membrum/tests/CMakeLists.txt`: + ; new `plugins/membrum/tests/unit/block_rate_test.cpp`, `plugins/membrum/tests/block_rate_baseline.txt`
+
+Converts the Membrum hook file into the permanent `Membrum_BlockRate_*` cases through `checkBlockRateInvariance`, with the 48 / 192 kHz rate check per push and the kit sweeps and other rates in `[long]`, plus the hidden reference-fingerprint case. The baseline is recorded once and every line tied to the finding the report's cluster table names (BR-080, BR-205, BR-206, BR-081, BR-207, BR-209, BR-086, BR-210). It closes the RMS-only, 32-4096, one-rate gap of the old test and adds the missing kit-level and coupling rate comparison.
+
+Brief: [tasks/T1.9.md](tasks/T1.9.md)
+
+### T1.10 — Seraphis: block-rate test from the probe hook file, registered, baseline recorded
+
+- Findings: BR-096 (low, CONFIRMED), BR-100 (low, CONFIRMED)
+- Flags: none
+- Prerequisites: T1.1, T1.2
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `plugins/seraphis/tests/CMakeLists.txt`: + ; new `plugins/seraphis/tests/unit/block_rate_test.cpp`, `plugins/seraphis/tests/block_rate_baseline.txt`
+
+Converts the Seraphis hook file into the permanent `Seraphis_BlockRate_*` cases and adds one scenario, `effects-cycle` (send mix 0.5 -> 0 -> 0.5, wander engage and disengage, bloom send, Dissolve and Entropy ramps at odd offsets), which no test or hook scenario covered. Rate rows against 44.1 kHz at six rates replace the 44.1 / 48 / 96 kHz, 48-kHz-referenced, 1 dB tests as the guard; the baseline is recorded and annotated (BR-211, BR-212, BR-213, BR-214, BR-099, ...).
+
+Brief: [tasks/T1.10.md](tasks/T1.10.md)
+
+### T1.11 — Vorago: block-rate test from the probe hook file, registered, baseline recorded
+
+- Findings: BR-107 (low, CONFIRMED)
+- Flags: none
+- Prerequisites: T1.1, T1.2
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `plugins/vorago/tests/CMakeLists.txt`: + ; new `plugins/vorago/tests/unit/block_rate_test.cpp`, `plugins/vorago/tests/block_rate_baseline.txt`
+
+Converts the Vorago hook file into the permanent `Vorago_BlockRate_*` cases, so Vorago's renders are compared against 44.1 kHz at all six rates for the first time (latency in ms, level, 24-band spectrum, onsets, envelope times; statistics for the seeded scenarios). The baseline is recorded and annotated (BR-101, BR-221, BR-222, BR-223, BR-224, ...); the component rate cases stay with the component tasks.
+
+Brief: [tasks/T1.11.md](tasks/T1.11.md)
+
+### T1.12 — Profundum: block-rate test from the probe hook file, registered, baseline recorded
+
+- Findings: BR-115 (low, CONFIRMED), BR-152 (low, CONFIRMED)
+- Flags: none
+- Prerequisites: T1.1, T1.2
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `plugins/profundum/tests/CMakeLists.txt`: + ; new `plugins/profundum/tests/unit/block_rate_test.cpp`, `plugins/profundum/tests/block_rate_baseline.txt`
+
+Converts the Profundum hook file into the permanent `Profundum_BlockRate_*` cases (automation at odd offsets, blocks 1 to 8192 and varying, live re-setup against a fresh instance, the zero-length flush) and adds three scenarios BR-115 asks for: `high-E3`, `stiff-E2` and a limiting `hot` render at six rates. The baseline is recorded and annotated (BR-108, BR-114, BR-228, BR-113, BR-230, BR-242, ...).
+
+Brief: [tasks/T1.12.md](tasks/T1.12.md)
+
+### T1.13 — Innexus: each voice prepared through InnexusVoice::prepare, so the ModalResonatorBank is tuned for the host rate
+
+- Findings: BR-062 (critical, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T1.7
+- Model: opus
+- Runs alone: no
+- Ruling: none (proceeds on R22 (b): prepare for the rate only)
+- Estimate: 150 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: Processor::setActive; `plugins/innexus/src/processor/innexus_voice.h`: InnexusVoice::prepare, + ; `dsp/include/krate/dsp/processors/modal_resonator_bank.h`: ModalResonatorBank::prepare, + ; `dsp/tests/unit/processors/test_modal_resonator_bank.cpp`: + ; `plugins/innexus/tests/unit/processor/test_physical_model.cpp`: + ; `plugins/innexus/tests/block_rate_baseline.txt`: +
+
+`setActive` prepares each voice through `InnexusVoice::prepare` (plus the residual synth), so the modal bank's modes ring at their Hz at every rate instead of +147 to +2547 cents sharp. Under R22 (b) a new `ModalResonatorBank::setDynamicsEnabled(false)` keeps the bank's smoothing and followers, and the voice keeps its choke, at their unprepared values, so no 44.1 kHz render changes; the default `true` leaves Membrum, Seraphis and Vorago untouched. A processor test at 44.1 / 48 / 96 / 192 kHz pins the mode frequency (3 cents) and decay (2 %), and the modal rows that now pass leave Innexus's baseline.
+
+Brief: [tasks/T1.13.md](tasks/T1.13.md)
+
+### T1.14 — Shared: tools/lint-block-rate-probe.js with --self-test, its CI step and commit-gate entry, and the block-rate rule in the root CLAUDE.md
+
+- Findings: GUARD-T1.14 (the permanent guard of design section 7; no finding of its own)
+- Flags: none
+- Prerequisites: T1.4, T1.5, T1.6, T1.7, T1.8, T1.9, T1.10, T1.11, T1.12
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `.github/workflows/ci.yml`: jobs.generated-artifacts; `tools/hooks/guard-ci-gates.js`: + ; `CLAUDE.md`: + ; new `tools/lint-block-rate-probe.js`, `tools/lint-block-rate-probe-baseline.json`
+
+A Node lint shaped like `lint-process-allocation-probe.js` requires every plugin to register a test calling `checkBlockRateInvariance`, keeps every baseline line inside the merge base's version (or the recording commit's, for a baseline born on this branch), ratchets the host-block read sites per plugin, and holds the two vacuous-for-now rules on migration switches and slice caps. It runs in CI after the allocation lints (with full history) and in the commit gate; the root `CLAUDE.md` gains the block-rate rule with only the names that exist today (the leaf files are the close phase's).
+
+Brief: [tasks/T1.14.md](tasks/T1.14.md)
+
+## Phase 2 — Shared components
+
+Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path.
+
+### T2.1 — Shared: rate_reference.h (NoiseGenerator and PinkNoiseFilter call it) and ControlClock
+
+- Findings: BR-145 (low, PLAUSIBLE)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, MACOS, VERIFY-FIRST
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 150 min
+- Touches: `dsp/include/krate/dsp/processors/noise_generator.h`: NoiseGenerator::prepare, NoiseGenerator::kDensityReferenceRate; `dsp/include/krate/dsp/primitives/pink_noise_filter.h`: PinkNoiseFilter::prepare, PinkNoiseFilter::kReferenceRate; `dsp/tests/CMakeLists.txt`: + ; new `dsp/include/krate/dsp/core/rate_reference.h`, `dsp/include/krate/dsp/core/control_clock.h`, `dsp/tests/unit/core/rate_reference_test.cpp`, `dsp/tests/unit/core/control_clock_test.cpp`
+
+Creates the Layer-0 `rate_reference.h` (44.1 kHz voicing reference, power-of-two FFT scaling, reference-scaled sample counts, one-pole pole and coefficient mapping, white-noise density gain, Jot damping), each exact at 44.1 kHz by a branch, and moves NoiseGenerator's density law and PinkNoiseFilter's pole mapping onto it. Creates `ControlClock`, the absolute-phase control clock with `referenceTime` and `forEachPiece`, tested over ten partitions; no engine adopts it yet (BR-145 is verified by the grep that shows it missing).
+
+Brief: [tasks/T2.1.md](tasks/T2.1.md)
+
+### T2.2 — Shared: BlockEventCursor lifted from Profundum
+
+- Findings: BR-037 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `plugins/shared/CMakeLists.txt`: + ; `plugins/shared/tests/CMakeLists.txt`: + ; new `plugins/shared/src/processor/block_event_cursor.h`, `plugins/shared/tests/test_block_event_cursor.cpp`
+
+Lifts Profundum's offset clamp, stable sort of the first 1024 events and non-decreasing overflow reader into `Krate::Plugins::BlockEventCursor`, with one extra bit per event (does it cut the render) and `applyAllNow` for zero-length calls. Its unit test keeps 2000 events of one 8192-sample block at their own offsets, the mechanism Ruinae's overflowing queue breaks (BR-037); no plugin changes until the phase-3 adoptions.
+
+Brief: [tasks/T2.2.md](tasks/T2.2.md)
+
+### T2.3 — Shared: BlockAutomation lifted from Profundum, with the R21 curve measurement and two opt-in checkPresetStatePaths moves
+
+- **Findings:** BR-125 (high, CONFIRMED), BR-144 (high, CONFIRMED), BR-111 (low, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, THREADING, MACOS
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 270 min
+- **Touches:** `plugins/shared/CMakeLists.txt`: +; `plugins/shared/tests/CMakeLists.txt`: +; `tests/test_helpers/preset_state_paths_probe.h`: `PresetStatePathsHooks`, `PresetStatePathsDetail::Instance`, `checkPresetStatePaths`; `plugins/shared/tests/test_preset_state_paths_probe.cpp`: +; new `plugins/shared/src/processor/block_automation.h`, `plugins/shared/tests/test_block_automation.cpp`
+
+Builds the one shared parameter-queue reader (`AutomationPolicy`, `BlockAutomation`, `lastPointOf`) from Profundum's hygiene: every point read, finite-checked and clamped, Continuous curves delivered only at clock ticks as a pure function of absolute time, steps and triggers at their offsets, pedal transitions only (no loss past 128), pending values readable from any thread and dropped on a state load. Its test proves the delivery cut-invariant nine ways under both host models and prints the R21 measurement of both curve conventions; `checkPresetStatePaths` gains two opt-in moves (a zero-length flush is saved; a load wins over a stale point). No plugin adopts it here.
+
+[Brief](tasks/T2.3.md)
+
+### T2.4 — Shared: HostTransport, one validity rule for tempo, time signature and position
+
+- **Findings:** BR-142 (low, PLAUSIBLE), BR-110 (low, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, MACOS, VERIFY-FIRST
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 90 min
+- **Touches:** `plugins/shared/CMakeLists.txt`: +; `plugins/shared/tests/CMakeLists.txt`: +; new `plugins/shared/src/processor/host_transport.h`, `plugins/shared/tests/test_host_transport.cpp`
+
+Replaces the seven hand-written `ProcessContext` readers (in their adoption tasks) with one adapter: tempo only when valid, finite and positive (else the last valid, 120 before any), time signature only when valid and positive, position only while playing (else -1, no bar line), `at(offset)` by Ruinae's segment rule, and loop detection with a half-sample tolerance. BR-142 is verified by the grep that shows no shared adapter; BR-110 is recorded as accepted under ruling R15 (a), with a test that pins "one tempo per host block, applied from its first sample".
+
+[Brief](tasks/T2.4.md)
+
+### T2.5 — Shared: process bus view, silent input, silence flags and tailSamplesFromSeconds (process_bus.h)
+
+- **Findings:** BR-134 (medium, CONFIRMED), BR-137 (low, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, MACOS
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 90 min
+- **Touches:** `plugins/shared/CMakeLists.txt`: +; `plugins/shared/tests/CMakeLists.txt`: +; new `plugins/shared/src/processor/process_bus.h`, `plugins/shared/tests/test_process_bus.cpp`
+
+Adds the shared main-bus guard (`resolveMainOut`, the guard order Profundum, Vorago and Seraphis copy by hand), a missing or inactive input resolved to a prepared silent scratch, a silence-flag writer that replaces the host's bits, and `tailSamplesFromSeconds` (a fast-math-exact ceiling). Its tests reproduce the host shapes of BR-134 (null sample pointers on an active-looking stereo bus) and BR-137 (a null input with a valid output); the plugins' unguarded writes and early returns are deleted by their adoption tasks.
+
+[Brief](tasks/T2.5.md)
+
+### T2.6 — Shared: dispatchMidiEvent, the single-event entry of the MIDI dispatcher
+
+- **Findings:** BR-055 (high, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 60 min
+- **Touches:** `plugins/shared/src/midi/midi_event_dispatcher.h`: `dispatchMidiEvent`, `dispatchMidiEvents`; `plugins/shared/tests/test_midi_event_dispatcher.cpp`: +
+
+Moves the dispatcher's switch into `dispatchMidiEvent(event, handler)` and makes `dispatchMidiEvents` a loop over it, byte-identical for Innexus and Ruinae, and replaces the "block-quantized by design" comment with a pointer to the shared slice loop. The block quantisation itself (Innexus onsets up to one block early, 621 of 627 block-null rows bad) closes when Innexus, Gradus and Ruinae hand each event to it from the slicer at its offset.
+
+[Brief](tasks/T2.6.md)
+
+### T2.7 — Shared: renderSliced, renderAtItems and HostBlockSlicer (block_slicer.h)
+
+- **Findings:** BR-126 (medium, PLAUSIBLE)
+- **Flags:** CROSS-PLUGIN IMPACT, THREADING, VERIFY-FIRST
+- **Prerequisites:** T2.1, T2.2, T2.3, T2.4
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 270 min
+- **Touches:** `plugins/shared/CMakeLists.txt`: +; `plugins/shared/tests/CMakeLists.txt`: +; `plugins/shared/src/processor/block_automation.h`: +; `plugins/shared/src/processor/block_event_cursor.h`: +; `plugins/shared/src/processor/host_transport.h`: +; new `plugins/shared/src/processor/block_slicer.h`, `plugins/shared/tests/test_block_slicer.cpp`
+
+Builds the slice loop every plugin will call once per `process()`: it composes the cursor, the automation, the transport and the clocks, cuts only at positions that are functions of absolute time (events that cut, step points, ticks, absolute multiples of a constexpr cap), delivers in the R16 order, and treats a zero-length or output-less call as "these points and events at offset 0 of the next call", so events in such a call are applied, never dropped (BR-126, verified first on Profundum's SC-017.1 guard test). Its test proves the log identical across ten cuts, controller data that does not cut, the activation snap, the two cross-thread requests and no allocation.
+
+[Brief](tasks/T2.7.md)
+
+### T2.8 — Shared: arpAutomationPolicy for the shared arp parameter IDs
+
+- **Findings:** BR-127 (medium, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT
+- **Prerequisites:** T2.3
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 60 min
+- **Touches:** `plugins/shared/src/parameters/arp_params_common.h`: `arpAutomationPolicy`, +; `tests/test_helpers/arp_shared_handle_golden.h`: +; `plugins/gradus/tests/unit/parameters/arpeggiator_params_test.cpp`: +; `plugins/ruinae/tests/unit/parameters/arpeggiator_params_test.cpp`: +
+
+Adds `arpAutomationPolicy<Ids>(id, config)` beside the shared arp handler: Trigger for Dice, Discrete or Continuous by each plugin's registered step count (Ratchet Swing per plugin), no value for IDs the handler does not own. Both plugins' golden tests check the policy against their real registration and that a `{1.0 @ 10, 0.0 @ 20}` Dice pulse inside one block fires through it (and does not through today's last-point reader); Gradus's reader and Ruinae's private Dice scan change in their step-3 adoptions.
+
+[Brief](tasks/T2.8.md)
+
+### T2.9 — Shared: samplesToNextBoundary, BlockContext::samplesPerBarExact and MusicalStepClock
+
+- **Findings:** ADOPT-T2.9 (no finding of its own; delivers the pieces for BR-077, BR-138, BR-172, BR-038, BR-075, BR-140, BR-173, BR-158)
+- **Flags:** CROSS-PLUGIN IMPACT, MACOS
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 120 min
+- **Touches:** `dsp/include/krate/dsp/core/transport_sync.h`: `samplesToNextBoundary`; `dsp/include/krate/dsp/core/block_context.h`: `BlockContext::samplesPerBarExact`; `dsp/tests/CMakeLists.txt`: +; `dsp/tests/unit/core/transport_sync_test.cpp`: +; `dsp/tests/unit/core/block_context_test.cpp`: +; new `dsp/include/krate/dsp/core/musical_step_clock.h`, `dsp/tests/unit/core/musical_step_clock_test.cpp`
+
+Adds the Layer-0 musical-time pieces with one rounding rule (`llround` of the exact boundary from ppq 0): the offset to the next bar or step boundary from host ppq, an exact bar length beside the truncating one, and a fractional step clock whose sync is a no-op while locked. Proven at 128 and 140 BPM at six rates and seven partitions, including the half-sample bars of 128 BPM at 44.1 kHz; no existing function or consumer changes, the arp, trance-gate and freeze tasks adopt them.
+
+[Brief](tasks/T2.9.md)
+
+### T2.10 — Shared: PreciseLinearRamp (the double glide of MonoHandler, moved) and GridDeliveredValue
+
+- **Findings:** ADOPT-T2.10 (no finding of its own; delivers the pieces for BR-247, BR-248, BR-090, BR-186)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, MACOS
+- **Prerequisites:** T1.3
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `dsp/include/krate/dsp/primitives/smoother.h`: `PreciseLinearRamp`; `dsp/include/krate/dsp/processors/mono_handler.h`: *; `dsp/tests/CMakeLists.txt`: +; `dsp/tests/unit/primitives/smoother_test.cpp`: +; new `dsp/include/krate/dsp/primitives/grid_delivered_value.h`, `dsp/tests/unit/primitives/grid_delivered_value_test.cpp`
+
+Moves MonoHandler's double, sample-counted glide into `smoother.h` as `PreciseLinearRamp` (rate mode bit-identical to ConstantRate, a duration mode that lands after exactly `llround(T x fs)` samples for the later ConstantTime fix) and has MonoHandler hold one, ConstantTime untouched; adds `GridDeliveredValue`, a one-pole read whose value in grid cell k depends only on k. Every existing MonoHandler test and the nine reference fingerprints must stay unchanged.
+
+[Brief](tasks/T2.10.md)
+
+### T2.11 — Shared: ModulationEngine cell driver (prepareCells, processCells, cellClock) and process() without the 4096-sample cap
+
+- Findings: BR-015 (high, CONFIRMED), BR-016 (medium, CONFIRMED), BR-121 (high, CONFIRMED), BR-143 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU
+- Prerequisites: T2.1, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 minutes
+- Touches: `dsp/include/krate/dsp/systems/modulation_engine.h`: `ModulationEngine::process`, `ModulationEngine::prepare`, `ModulationEngine::resetSources`, `+`; `dsp/tests/CMakeLists.txt`: `+`; `plugins/disrumpo/tests/block_rate_baseline.txt`: `+`; new `dsp/tests/unit/systems/modulation_engine_cells_test.cpp`
+
+Lifts Ruinae's private 64-sample cell loop into `ModulationEngine` as `prepareCells` / `processCells` / `cellClock` on a `ControlClock`, with the one-cell analysis delay, offsets held per absolute cell and the per-block sources only ever called with whole cells. `process()` loops in pieces of at most 4096 samples, so `process(8192)` equals two `process(4096)` calls; no plugin's process path changes (Disrumpo adopts in T3.28, Ruinae in its phase-3 step).
+
+[Brief](tasks/T2.11.md)
+
+### T2.12 — Shared: PitchShiftProcessor sub-block grid on a ControlClock; ShimmerDelay no longer snapshots the pitch per chunk
+
+- Findings: BR-006 (medium, CONFIRMED), BR-123 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU
+- Prerequisites: T2.1, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 minutes
+- Touches: `dsp/include/krate/dsp/processors/pitch_shift_processor.h`: `PitchShiftProcessor::prepare`, `PitchShiftProcessor::reset`, `PitchShiftProcessor::process`, `PitchShiftProcessor::processWithSharedPitch`, `+`; `dsp/include/krate/dsp/effects/shimmer_delay.h`: `ShimmerDelay::prepare`, `ShimmerDelay::reset`, `ShimmerDelay::process`, `+`; `dsp/tests/CMakeLists.txt`: `+`; `plugins/iterum/tests/block_rate_baseline.txt`: `+`; new `dsp/tests/unit/processors/pitch_shift_processor_partition_test.cpp`, `dsp/tests/unit/effects/shimmer_delay_partition_test.cpp`
+
+PitchShiftProcessor's 64-sample smoothing grid becomes an absolute `ControlClock` with the ratio held per cell in both process paths, so every caller is partition-invariant. ShimmerDelay advances its 20 ms pitch smoother through a whole reference cell at each tick and sets the cell-end pitch, as it does per 512-sample block today. 37 Iterum Shimmer block-null rows leave the baseline.
+
+[Brief](tasks/T2.12.md)
+
+### T2.13 — Shared: HarmonizerEngine pitch smoother and Scalic target on a ControlClock
+
+- Findings: BR-035 (medium, CONFIRMED), BR-176 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU
+- Prerequisites: T2.1, T2.12, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 minutes
+- Touches: `dsp/include/krate/dsp/systems/harmonizer_engine.h`: `HarmonizerEngine::prepare`, `HarmonizerEngine::reset`, `HarmonizerEngine::processBlock`, `HarmonizerEngine::advanceMutedVoice`, `+`; `dsp/tests/CMakeLists.txt`: `+`; `plugins/ruinae/tests/block_rate_baseline.txt`: `+`; new `dsp/tests/unit/systems/harmonizer_engine_partition_test.cpp`
+
+HarmonizerEngine runs its control work (pitch smoother step, Scalic and PitchSync read-outs, voice render state, count-scale target and the mode switch) once per absolute 64-sample cell, the call length Ruinae's effects chain uses at 512, and its per-sample work per piece. The first-enable glide from unison stays (ruling R20 (a)) but is now the same at every block size; eight Ruinae `fx-harmonizer-*` block-null rows leave the baseline.
+
+[Brief](tasks/T2.13.md)
+
+### T2.14 — Shared: plate Reverb parameter sub-block on a ControlClock
+
+- Findings: BR-036 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T2.1, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 minutes
+- Touches: `dsp/include/krate/dsp/effects/reverb.h`: `Reverb::prepare`, `Reverb::reset`, `Reverb::processBlock`, `+`; `dsp/tests/CMakeLists.txt`: `+`; `plugins/ruinae/tests/block_rate_baseline.txt`: `+`; new `dsp/tests/unit/effects/reverb_partition_test.cpp`
+
+The plate reverb's 16-sample parameter sub-block becomes an absolute `ControlClock`: the ten smoothers step and the damping and diffusion coefficients update once per absolute sub-block and are held across call cuts. Bit-identical for calls that are multiples of 16; the failing test is a component partition test, because the probe measured no row.
+
+[Brief](tasks/T2.14.md)
+
+### T2.15 — Shared: CharacterProcessor tape drive grid defined in time, one smoother step per cell
+
+- Findings: BR-122 (medium, CONFIRMED; its Tape rate half refuted by all three verifiers), BR-156 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU
+- Prerequisites: T2.1, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 150 minutes
+- Touches: `dsp/include/krate/dsp/systems/character_processor.h`: `CharacterProcessor::prepare`, `CharacterProcessor::reset`, `CharacterProcessor::process`, `CharacterProcessor::processStereo`, `CharacterProcessor::processTape`, `CharacterProcessor::processBBD`, `+`; `dsp/tests/CMakeLists.txt`: `+`; `plugins/iterum/tests/block_rate_baseline.txt`: `+`; new `dsp/tests/unit/systems/character_processor_partition_test.cpp`
+
+One `ControlClock` of `referenceTime(512, fs)` replaces the per-channel tape grid; at each tick the tape and BBD saturation smoothers take one step before the left pass, with coefficients fixed at the 44.1 kHz pace, and both channels read the stored cell value. The L, L, R, R reorder above 512-sample chunks and the per-call BBD glide go; BBD is bit-identical at 44.1 kHz / 512, and 38 Iterum Tape block-null rows leave the baseline.
+
+[Brief](tasks/T2.15.md)
+
+### T2.16 — Shared: MultiTapDelay pattern morph on an absolute reference cell
+
+- Findings: BR-007 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU
+- Prerequisites: T2.1, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 150 minutes
+- Touches: `dsp/include/krate/dsp/effects/multi_tap_delay.h`: `MultiTapDelay::prepare`, `MultiTapDelay::reset`, `MultiTapDelay::process`, `MultiTapDelay::updateMorph`, `+`; `dsp/tests/CMakeLists.txt`: `+`; `plugins/iterum/tests/block_rate_baseline.txt`: `+`; new `dsp/tests/unit/effects/multi_tap_morph_partition_test.cpp`
+
+MultiTapDelay owns a reference-cell `ControlClock`: the pattern morph advances through a whole cell at each tick and the taps hold the cell-end position, where today they take the block-end position for the whole host block. Bit-identical at 44.1 kHz / 512; the failing test is a component partition test with morphs at absolute samples, because no probe scenario morphs.
+
+[Brief](tasks/T2.16.md)
+
+### T2.17 — Shared: ArpeggiatorCore step clock on MusicalStepClock, bar lines in musical time
+
+- Findings: BR-038 (medium, CONFIRMED), BR-075 (low, CONFIRMED), BR-077 (high, CONFIRMED), BR-138 (high, CONFIRMED), BR-140 (medium, CONFIRMED), BR-172 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS, CPU
+- Prerequisites: T2.9, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 minutes
+- Touches: `dsp/include/krate/dsp/processors/arpeggiator_core.h`: `ArpeggiatorCore::prepare`, `ArpeggiatorCore::reset`, `ArpeggiatorCore::syncToMusicalPosition`, `ArpeggiatorCore::syncSwingPair`, `ArpeggiatorCore::detectBarBoundary`, `ArpeggiatorCore::calculateStepDuration`, `ArpeggiatorCore::stepDurationFor`, `+`; `dsp/include/krate/dsp/processors/arpeggiator_core.cpp`: `ArpeggiatorCore::processBlock`; `dsp/tests/CMakeLists.txt`: `+`; `plugins/ruinae/tests/block_rate_baseline.txt`: `+`; `plugins/gradus/tests/block_rate_baseline.txt`: `+`; new `dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp`
+
+The integer step counter becomes T2.9's fractional `MusicalStepClock`, so step edges are `llround` of the exact grid. The PPQ sync runs inside `processBlock` with the current block's tempo and is a no-op on a locked clock, so deferred steps are never lost. Retrigger Beat finds bar lines in musical time (`samplesToNextBoundary`, `samplesPerBarExact`) with the same rounding. The callers in Gradus and Ruinae are unchanged; Ruinae's 20 `arp-sync` event-out rows leave the baseline. The TranceGate half of BR-038 is BR-173's task.
+
+[Brief](tasks/T2.17.md)
+
+### T2.18 — Shared: ArpeggiatorCore keeps time at the event cap and defers NoteOns that fall past the call end
+
+- Findings: BR-030 (high, CONFIRMED), BR-072 (high, CONFIRMED), BR-071 (high, CONFIRMED), BR-078 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS, CPU
+- Prerequisites: T2.17
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `dsp/include/krate/dsp/processors/arpeggiator_core.h`: ArpeggiatorCore::processBlock, ::reset, ::emitPanicNoteOffs, ::decrementPendingNoteOffs, ::clampOffsetToBlock, +; `arpeggiator_core.cpp`: ArpeggiatorCore::processBlock, ::fireStep, ::fireSubStep; `dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp`: Humanize_Full_TimingDistribution; `dsp/tests/CMakeLists.txt`: +; `plugins/gradus/src/processor/processor.cpp`: Processor::process:arp, Processor::process:events-out; `plugins/ruinae/src/processor/processor_midi.cpp`: Processor::runArpSegments; `plugins/ruinae/src/processor/processor.cpp`: Processor::process:arp; `plugins/ruinae/src/processor/processor.h`: Processor::runArpSegments, +; `plugins/gradus/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; new `dsp/tests/unit/processors/arpeggiator_core_partition_test.cpp`
+- A new `processBlock(ctx, out, consumedSamples)` overload stops before an event position when the span lacks headroom and returns the samples it walked, so Gradus and Ruinae loop with a fresh span; the old overload keeps walking to the call end, so time is never discarded at the 128-event cap. Strummed and humanized NoteOns (and the releases at the humanized offset) that fall past the call end wait in a fixed-capacity deferred queue and leave at their true sample; a negative humanize offset is clamped at the step (R11 (a)) and `clampOffsetToBlock` is deleted.
+- Brief: [tasks/T2.18.md](tasks/T2.18.md)
+
+### T2.19 — Shared: MidiNoteDelay handles input and due echoes in time order
+
+- Findings: BR-196 (low, CONFIRMED; filed medium); also the MidiNoteDelay half of BR-072 (owned by T2.18)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU
+- Prerequisites: T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `dsp/include/krate/dsp/processors/midi_note_delay.h`: MidiNoteDelay::process, ::scheduleEchoes, ::emitDueEchoes, ::advanceAndCompact, ::addPendingEcho, ::emitEmergencyNoteOffs, +; `dsp/tests/unit/processors/midi_note_delay_test.cpp`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +
+- `MidiNoteDelay::process` walks the call in time order: at each event sample it frees the echoes whose NoteOff is due, passes the input through and schedules its echoes (stealing and sending the emergency NoteOff at that sample), then emits the due echo NoteOns, so pool stealing depends on absolute time only. A zero-length call passes its input through and never runs the inverted clamp.
+- Brief: [tasks/T2.19.md](tasks/T2.19.md)
+
+### T2.20 — Shared: TranceGate step clock on MusicalStepClock; a sync never snaps its smoothers
+
+- Findings: BR-173 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.9, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 150 min
+- Touches: `dsp/include/krate/dsp/processors/trance_gate.h`: *; `dsp/tests/unit/processors/trance_gate_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +
+- TranceGate's integer step counter becomes the shared `MusicalStepClock`, so a step edge is `llround` of the exact boundary at any call cut. `syncToMusicalPosition` only corrects the clock and snaps the smoothers only when the sync actually moved it (a transport jump or loop), which closes Ruinae's `transport` block-null rows at 44.1k/8192, 96k/32 and 192k/32.
+- Brief: [tasks/T2.20.md](tasks/T2.20.md)
+
+### T2.21 — Shared: PatternFreezeMode boundaries from an absolute sample clock
+
+- Findings: BR-158 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.1, T2.9, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 150 min
+- Touches: `dsp/include/krate/dsp/effects/pattern_freeze_mode.h`: PatternFreezeMode::prepare, ::reset, ::process, ::processBlock, ::MusicalClock::collect, ::MusicalClock::rebase, +; `dsp/include/krate/dsp/processors/pattern_scheduler.h`: PatternScheduler::processFromPosition, ::rebase; `dsp/tests/unit/processors/test_pattern_scheduler.cpp`: the two processFromPosition cases; `dsp/tests/unit/effects/test_pattern_freeze_mode.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +
+- Every capture, hit and burst boundary becomes an absolute integer sample computed from a fixed origin with `ppqToSamples` (an anchor that moves only on a jump or a tempo change), compared with the block's integer start; no rounded difference of accumulated doubles remains, so half-sample boundaries (16537.5, 49612.5 at 120 BPM) land on the same sample at every block size.
+- Brief: [tasks/T2.21.md](tasks/T2.21.md)
+
+### T2.22 — Vorago: VoragoEngine::setSmearAmount writes only its base, so a repeated macro apply between control steps changes nothing
+
+- Findings: BR-221 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `dsp/include/krate/dsp/systems/vorago_engine.h`: VoragoEngine::setSmearAmount, ::runPreRenderControlStep, ::clearRunState, +; `dsp/tests/unit/systems/vorago_engine_test.cpp`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +
+- The control step remembers the fog it folded (`lastFog_`) and `setSmearAmount` writes `clamp(base + lastFog_, 0, 1)` instead of the bare base, so the per-call `macros_.apply()` between two 64-sample control steps rewrites the value the step wrote. This closes the 54 preset rows at 32-sample and varying blocks and leaves the 44.1 kHz / 512 render as it is.
+- Brief: [tasks/T2.22.md](tasks/T2.22.md)
+
+### T2.23 — Shared: partition cases for the delay engines Iterum renders through, prepared to 512 and to 2048
+
+- Findings: ADOPT-T2.23 (no finding of its own; the gate before Iterum's step 3)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND
+- Prerequisites: T1.3, T2.12, T2.15, T2.16, T2.21
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `dsp/tests/CMakeLists.txt`: +; `dsp/include/krate/dsp/systems/flexible_feedback_network.h`: FlexibleFeedbackNetwork::process; `dsp/include/krate/dsp/effects/spectral_delay.h`: SpectralDelay::process; `dsp/include/krate/dsp/effects/shimmer_delay.h`: ShimmerDelay::process; `dsp/include/krate/dsp/effects/multi_tap_delay.h`: MultiTapDelay::process; `dsp/include/krate/dsp/effects/granular_delay.h`: GranularDelay::process; `dsp/include/krate/dsp/effects/tape_delay.h`: TapeDelay::process; new `dsp/tests/unit/effects/iterum_engine_partition_test.cpp`
+- One `checkPartitionInvariant` case per Iterum delay engine (Granular, the four Spectral sizes, Shimmer, Freeze, Reverse, Tape, Digital, Ping-Pong, MultiTap), each prepared to 512 and to 2048 and compared across prepared sizes, in the configurations the held BBD, Ping-Pong Synced and Reverse-mode findings do not touch. A failing case is fixed only inside the six listed `process` functions; a cause anywhere else stops the task for the plan.
+- Brief: [tasks/T2.23.md](tasks/T2.23.md)
+
+### T2.24 — Shared: BBD per sample: FeedbackNetwork::processSample, delay time, feedback, bandwidth and saturation; MultimodeFilter::process coefficients on a grid
+
+- Findings: BR-001 (high, CONFIRMED), BR-005 (medium, CONFIRMED), BR-155 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU
+- Prerequisites: T2.1, T2.15, T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: before (R6, BBD)
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/effects/bbd_delay.h`: BBDDelay::process; `dsp/include/krate/dsp/systems/feedback_network.h`: FeedbackNetwork::process, ::processSample, +; `dsp/include/krate/dsp/effects/digital_delay.h`: DigitalDelay::process; `dsp/include/krate/dsp/systems/character_processor.h`: CharacterProcessor::samplesToNextBBDBandwidthTick, ::bbdBandwidthTickInterval, +; `dsp/include/krate/dsp/processors/multimode_filter.h`: MultimodeFilter::prepare, ::reset, ::process, ::updateSmoothedParameters, ::updateCoefficients, ::samplesToNextCoefficientTick, ::coefficientTickInterval, +; `dsp/tests/unit/effects/bbd_delay_test.cpp`: +; `dsp/tests/unit/processors/multimode_filter_test.cpp`: +; `dsp/tests/unit/systems/feedback_network_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +
+- BBD drives the feedback network one sample at a time through a new `FeedbackNetwork::processSample` (which DigitalDelay adopts, bit-identical) and sets its bandwidth at the ticks of the bandwidth filter's own clock; its saturation already steps on T2.15's drive cell. `MultimodeFilter::process` configures from its smoothed values on a 32-sample (reference-time) `ControlClock`, snapping on its first call so fresh renders keep their start.
+- Brief: [tasks/T2.24.md](tasks/T2.24.md)
+
+### T2.25 — Shared: PingPongDelay synced time through its delay-time smoother
+
+- Findings: BR-004 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: before (R6, Ping-Pong)
+- Estimate: 120 min
+- Touches: `dsp/include/krate/dsp/effects/ping_pong_delay.h`: PingPongDelay::prepare, ::startIncrementalReset, ::snapParameters, ::process, +; `dsp/tests/unit/effects/ping_pong_delay_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +
+- In Synced mode the tempo-derived time becomes the target of `timeSmoother_`, and the L/R multipliers get smoothers of their own, so a tempo, note-value or ratio change glides instead of jumping the read tap at the block start. A first-call snap keeps every fresh and reset render as today (R20 (a)).
+- Brief: [tasks/T2.25.md](tasks/T2.25.md)
+
+### T2.26 — Shared: ReverseFeedbackProcessor::setPlaybackMode keeps the chunk direction when the mode is unchanged
+
+- Findings: BR-157 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: before (R7; the brief implements answer (a))
+- Estimate: 90 minutes
+- Touches: `dsp/include/krate/dsp/processors/reverse_feedback_processor.h`: ReverseFeedbackProcessor::setPlaybackMode ; `dsp/tests/unit/processors/reverse_feedback_processor_test.cpp`: + ; `plugins/iterum/tests/block_rate_baseline.txt`: + ; no new files
+- Summary: `setPlaybackMode` returns at once when the mode is unchanged, so Iterum's per-block call no longer resets the direction a chunk boundary chose and Alternating and Random alternate at their chunk boundaries at every block size. A `checkPartitionInvariant` case that calls the setter before every call (Alternating, Random, FullReverse as control) is the red test, and the 24 `mode-reverse` and 6 preset block-null rows leave Iterum's baseline; the Reverse presets in those modes change at 44.1 kHz / 512 as R7 (a) intends.
+- Brief: [tasks/T2.26.md](tasks/T2.26.md)
+
+## Phase 3 — Adoption
+
+Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces.
+
+### T3.1 — Profundum: step 1, process() on HostBlockSlicer with BlockStart policies; private event order, queue readers, slice loop, bus guard and tail arithmetic deleted
+
+- Findings: ADOPT-T3.1 (resolves in Profundum the duplication half of BR-144, BR-125, BR-142, BR-134 / BR-137 and BR-111)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T2.5, T2.7
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 minutes
+- Touches: `plugins/profundum/src/processor/processor.cpp`: * ; `plugins/profundum/src/processor/processor.h`: * ; `plugins/profundum/tests/block_rate_baseline.txt`: + ; `tools/lint-block-rate-probe-baseline.json`: + ; no new files
+- Summary: Profundum's `process()` becomes one `HostBlockSlicer::run()` call: every ID `BlockStart` except Sustain (`Pedal`), the once-per-call pushes, restore and gain in `onCallStart`, E-parameter values held until Edit Target is applied, the engine slice and spectrum sub-slicing in `render`. `lastPointOf`, `clampOffset`, `buildEventOrder`, the pending / overflow reader, `collectPedalPoints`, the slice loop, the bus guards and `ceilMsToSamples` are deleted; the render is identical, proven by the unedited suite, the unchanged baseline and an empty fingerprint compare.
+- Brief: [tasks/T3.1.md](tasks/T3.1.md)
+
+### T3.2 — Profundum: step 2, engine grid as a ControlClock, pushes where a value is delivered, restore hand-off consumed before the parameter points of the block
+
+- Findings: BR-244 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, BASELINE, THREADING
+- Prerequisites: T3.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 minutes
+- Touches: `dsp/include/krate/dsp/systems/profundum_engine.h`: ProfundumEngine::prepare, ProfundumEngine::processBlock, ProfundumEngine::resetDependents, ProfundumEngine::controlGridPhase, ProfundumEngine::gridPhase_, ProfundumEngine::restoreMorphRuntime, + ; `dsp/tests/unit/systems/profundum_engine_test.cpp`: + ; `plugins/profundum/src/processor/processor.cpp`: Processor::process, Processor::setupProcessing, Processor::setActive, Processor::setState, Processor::applyPendingCopy, Processor::onCallStart, Processor::onParam, Processor::onParamsDelivered, Processor::render, Processor::snapToParameters ; `plugins/profundum/src/processor/processor.h`: * ; `plugins/profundum/tests/CMakeLists.txt`: + ; `plugins/profundum/tests/block_rate_baseline.txt`: + ; new file `plugins/profundum/tests/integration/restore_handoff_order_test.cpp`
+- Summary: The engine's `gridPhase_` becomes a `ControlClock` the slicer reads as its controller clock; `applyEndpoints` / `pushParamsToEngine` / the gain target run in `onParamsDelivered`, with `requestStateLoaded`, a copy and a compare change raising the push the per-call path used to give, and the gain snap in `snapToParameters`. The restore hand-off is consumed before `run()`, so `resetDependents` snaps to the loaded state and t = 0 automation slews as in an instance without `setState`; `Profundum_RestoreHandOffBeforeAutomation` (mass -10.9 dB, stereo field -17.9 dB today) is the red test.
+- Brief: [tasks/T3.2.md](tasks/T3.2.md)
+
+### T3.3 — Profundum: step 3, real policies: continuous values on the cell, controllers on the engine tick, pedal and steps at their offsets, pending values in getState
+
+- Findings: BR-108 (high, CONFIRMED), BR-109 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
+- Prerequisites: T3.2
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 minutes
+- Touches: `plugins/profundum/src/processor/processor.cpp`: * ; `plugins/profundum/src/processor/processor.h`: * ; `plugins/profundum/tests/unit/block_rate_test.cpp`: + ; `plugins/profundum/tests/block_rate_baseline.txt`: + ; `plugins/profundum/tests/integration/param_wiring_test.cpp`: Profundum_EveryParamReachesEngine ; `plugins/profundum/tests/integration/param_flow_test.cpp`: Profundum_ParamFlowReachesEngine ; `plugins/profundum/tests/unit/midi_mapping_test.cpp`: Profundum_MidiMapping, Profundum_MassPerformanceOffset, Profundum_MorphModWheelRouting ; `plugins/profundum/tests/integration/preset_state_paths_test.cpp`: Profundum_PresetStatePaths ; no new files
+- Summary: `policyOf` switches to the real classes: Pitch Bend, Mod Wheel and Channel Pressure Controller on the engine's 32-sample tick, Sustain Pedal, every stepped ID Discrete, the rest Continuous on the reference cell; the E-parameter holding array and `onCallStart` go, notes of a zero-length call go through the latch, and `getState` lays the pending values onto its image through local packs. The 48 `automation` / `mass` block-null rows leave the baseline, a new `controllers` scenario (bend, wheel, pressure streams) must null, the 5.1 tests render on to the delivery tick, and `checkPresetStatePaths` runs with both automation moves.
+- Brief: [tasks/T3.3.md](tasks/T3.3.md)
+
+### T3.4 — Vorago: step 1, process() on HostBlockSlicer with BlockStart policies; private event order, queue readers, slice loop, bus guard and tail arithmetic deleted
+
+- Findings: ADOPT-T3.4 (resolves in Vorago the duplication half of BR-144, BR-125 and BR-111)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T2.5, T2.7, T2.22
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 minutes
+- Touches: `plugins/vorago/src/processor/processor.cpp`: * ; `plugins/vorago/src/processor/processor.h`: * ; `plugins/vorago/tests/block_rate_baseline.txt`: + ; `tools/lint-block-rate-probe-baseline.json`: + ; no new files
+- Summary: Vorago's `process()` becomes one `HostBlockSlicer::run()` call with the reference cell and `maxSlice = 2048` cut on absolute multiples: the latch release stays before `run()`, the P-10 block moves verbatim into `onCallStart`, every ID is `BlockStart` except Sustain (`Pedal`), `render` calls `renderSlice`. The private `clampOffset`, `buildEventOrder`, overflow reader, `processParameterChanges`, `collectPedalPoints`, slice loop, bus guards and `llround` tail go (`tailSamplesFromSeconds`); the render is identical (unedited suite, unchanged baseline, empty fingerprint compare).
+- Brief: [tasks/T3.4.md](tasks/T3.4.md)
+
+### T3.5 — Vorago: step 2, engine grid as a ControlClock, the P-10 pushes where a value is delivered; P-10 text and its test rewritten
+
+- Findings: ADOPT-T3.5 (resolves in Vorago the clock half of BR-145 and the push cadence of BR-101)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, BASELINE, THREADING
+- Prerequisites: T3.4
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 minutes
+- Touches: `dsp/include/krate/dsp/systems/vorago_engine.h`: VoragoEngine::prepare, VoragoEngine::processStereoBlock, VoragoEngine::clearRunState, VoragoEngine::sampleCounter_, + ; `dsp/tests/unit/systems/vorago_engine_test.cpp`: + ; `plugins/vorago/src/processor/processor.cpp`: Processor::process, Processor::setupProcessing, Processor::setActive, Processor::setState, Processor::onCallStart, Processor::onParam, Processor::onParamsDelivered, Processor::snapToParameters, Processor::pushGlobalParams ; `plugins/vorago/src/processor/processor.h`: * ; `plugins/vorago/tests/integration/param_surface_test.cpp`: Vorago_MacroPushOncePerProcess ; `plugins/vorago/CLAUDE.md`: ## The live-macro push rule (P-10) ; `plugins/vorago/tests/block_rate_baseline.txt`: + ; no new files
+- Summary: `VoragoEngine`'s `sampleCounter_` grid becomes a `ControlClock` the slicer reads as its controller clock, and the P-10 push block runs in `onParamsDelivered` (where a value is delivered and once after `setState`'s `requestStateLoaded`), with the master-gain snap in `snapToParameters`; identical at every block size while policies stay `BlockStart`, because T2.22 made a repeated macro apply inert. `Vorago_MacroPushOncePerProcess` is rewritten to the R13 rule (no push at a bare block start, one per delivery position) and is the red test; the P-10 section of `plugins/vorago/CLAUDE.md` is rewritten.
+- Brief: [tasks/T3.5.md](tasks/T3.5.md)
+
+### T3.6 — Vorago: step 3, real policies; notes of a zero-length call go through the latch
+
+- Findings: BR-101 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
+- Prerequisites: T3.5
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 minutes
+- Touches: `plugins/vorago/src/processor/processor.cpp`: * ; `plugins/vorago/src/processor/processor.h`: * ; `plugins/vorago/tests/block_rate_baseline.txt`: + ; `plugins/vorago/tests/integration/sustain_test.cpp`: + ; `plugins/vorago/tests/integration/param_surface_test.cpp`: Vorago_EveryRouteReachesTheChain ; `plugins/vorago/tests/integration/channel_pressure_test.cpp`: Vorago_ChannelPressure ; `plugins/vorago/tests/integration/preset_state_paths_test.cpp`: Vorago_PresetStatePaths ; no new files
+- Summary: `policyOf` switches to Sustain Pedal, Channel Pressure Controller on the engine's 64-sample tick, every stepped ID Discrete (seed and polyphony at their offsets), the rest Continuous on the reference cell; `onCallStart` goes, notes of a zero-length or output-less call are dispatched through the latch, and `getState` writes a local pack copy with the pending values applied. The 164 block-null rows of `automation`, `dense-events`, `seed-poly`, `materials`, `space-freeze`, `noise-ecology` and `growth` leave the baseline; `Vorago_ZeroLengthCallNotesThroughLatch` and the two `checkPresetStatePaths` automation moves are the other red tests.
+- Brief: [tasks/T3.6.md](tasks/T3.6.md)
+
+### T3.7 — Seraphis: step 1, process() on HostBlockSlicer with BlockStart policies; private slice loop and bus guard deleted
+
+- Findings: ADOPT-T3.7 (resolves in Seraphis the duplication half of BR-144, BR-125 and BR-134 / BR-137)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T2.5, T2.7
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 minutes
+- Touches: `plugins/seraphis/src/processor/processor.cpp`: Processor::process, Processor::process:entry, Processor::process:pre-slice, Processor::process:effects-compose, Processor::process:wander, Processor::process:targets, Processor::process:slice-loop, Processor::process:publish, Processor::processParameterChanges, Processor::setupProcessing, Processor::setActive, clampOffset, + ; `plugins/seraphis/src/processor/processor.h`: * ; `plugins/seraphis/tests/unit/midi_event_test.cpp`: Seraphis_MidiEventTranslation ; `plugins/seraphis/tests/block_rate_baseline.txt`: + ; `tools/lint-block-rate-probe-baseline.json`: + ; no new files
+- Summary: Seraphis's `process()` becomes one `HostBlockSlicer::run()` call with the reference cell and `maxSlice = 2048`: the pre-slice, effects-compose, wander and targets regions move verbatim into `onCallStart`, events wait in a due queue so each slice's class-(b) pushes still precede its notes, and the 64-sample class-(b) cap becomes the handler's `nextCut`. `clampOffset`, the private queue reader (now a per-value `routeParam`), the early-out block and the slice loop are deleted; Morph Sync keeps reading the call's `ProcessContext` because FR-056's fallback needs a per-call tempo-validity the shared transport does not expose (reported as an open item), and the past-the-end event section of `Seraphis_MidiEventTranslation` follows the shared clamp.
+- Brief: [tasks/T3.7.md](tasks/T3.7.md)
+
+### T3.8 — Seraphis: step 2a, controlPhase_ deleted for the ControlClock of the engine, class-(b) smoothers as GridDeliveredValue, pushes where a value is delivered
+
+- Findings: BR-090 (medium, CONFIRMED), BR-131 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, BASELINE, THREADING
+- Prerequisites: T3.7, T2.10
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/systems/seraphis_engine.h`: SeraphisEngine::prepare, ::processStereoBlock, ::clearRunState, ::sampleCounter_, +; `dsp/tests/unit/systems/seraphis_engine_test.cpp`: +; `plugins/seraphis/src/processor/processor.h`: Processor::classBSmoothers, the twelve class-(b) members, ::fxReturnGainSliceStart_, ::controlPhase_, ::advanceParamSmoothers, +; `plugins/seraphis/src/processor/processor.cpp`: readSmoothedMacros, Processor::setupProcessing, ::setActive, ::process:targets, ::process:slice-loop, ::nextCut, ::onControlTick, ::wantsControlTick, ::renderSlice, ::runSendStage, ::runWanderStage, ::wanderAtIdentity, ::buildVoiceParams, ::baseValueForTarget, ::pushVoiceParams, ::pushMacroSurfaces, ::setParamSmootherTargets, the settled predicates; `plugins/seraphis/tests/unit/lifecycle_test.cpp`: FxReturnGainAccess, fxReturnGainOf, "Seraphis_SetActiveEffectsLifecycle", +; `plugins/seraphis/tests/CMakeLists.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; new `plugins/seraphis/tests/unit/class_b_grid_delivery_test.cpp`
+- The engine's grid counter becomes a `ControlClock` that `silence()` rewinds, and the processor's second counter `controlPhase_` is deleted, so a deactivate / activate cycle can no longer leave two grids out of phase. The twelve class-(b) smoothers become `GridDeliveredValue`s ticked in `onControlTick` on the engine clock, so the value a voice latches in engine cell k depends only on k; the send return gain is interpolated by the absolute in-cell phase. Pushes happen at ticks and once where `BlockStart` values are delivered, identical at 44.1 kHz / 512.
+- Brief: [tasks/T3.8.md](tasks/T3.8.md)
+
+### T3.9 — Seraphis: step 2b, effects composition and send bypass machine per cell; send chunk grid on absolute multiples of 512
+
+- Findings: BR-092 (medium, CONFIRMED), BR-093 (medium, CONFIRMED), BR-212 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.8
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `plugins/seraphis/src/processor/processor.h`: +; `plugins/seraphis/src/processor/processor.cpp`: Processor::process:effects-compose, ::process:wander, ::process:targets, ::onCell, ::wantsCell, ::nextCut, ::onCut, ::updateEffectsBypassState, ::runSendStage, ::pushEffectsMacroBases, +; `plugins/seraphis/tests/integration/param_cadence_test.cpp`: "Effects push cadence" SECTIONs (a), (b), (c), (e); `plugins/seraphis/tests/CMakeLists.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; new `plugins/seraphis/tests/integration/effects_send_grid_test.cpp`
+- The macro-composed effects targets, the send's Bypassed / Active / Draining machine and (for ordering) the wander predicate move from once per call to once per reference-cell tick, so every send transition, counter step and engage sits at an absolute position, with the one-cell lag of ruling R13 (a) that equals today's lag at 44.1 kHz / 512. The send accumulator is re-anchored to absolute multiples of 512 on every engage and clear, and a due reset fires at an absolute 512 boundary through the plugin's own cut. Closes the three `evolve-life` block-null rows.
+- Brief: [tasks/T3.9.md](tasks/T3.9.md)
+
+### T3.10 — Seraphis: step 2c, bloom hand-off at cell ticks and event cuts; wander advance and engage predicate on the engine clock
+
+- Findings: BR-091 (medium, CONFIRMED), BR-094 (low, CONFIRMED), BR-216 (low, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.8 (shares `Processor::process:wander` with T3.9, so it lands after T3.9)
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/seraphis/src/processor/processor.h`: +; `plugins/seraphis/src/processor/processor.cpp`: Processor::process:wander, ::render, ::onEvent, ::renderSlice, ::runWanderStage, ::wanderAtIdentity, +; `plugins/seraphis/tests/integration/effects_chain_test.cpp`: "Effects chain order matches C-1" SECTIONs "depth never reaches BrownianDrift::setDepth" and "the wander disengage does not step the image"; `plugins/seraphis/tests/CMakeLists.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; new `plugins/seraphis/tests/integration/bloom_wander_grid_test.cpp`
+- Bloom note-ons and note-offs reach AetherReverb at reference-cell ticks and before the first event of an event position, never at a bare host block end, so their timing is a function of absolute time. The width and azimuth walks advance by 64 at every engine tick in both stage states, and engage / disengage are decided at engine ticks, so a walk's value no longer depends on its engage history.
+- Brief: [tasks/T3.10.md](tasks/T3.10.md)
+
+### T3.11 — Seraphis: step 3, real policies; notes of a zero-length call applied; cadence cases rewritten
+
+- Findings: BR-089 (high, CONFIRMED), BR-211 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
+- Prerequisites: T3.9, T3.10
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/seraphis/src/processor/processor.h`: Processor::onCallStart, ::anySamplesSincePrepare_, ::fxBlockCtx_, +; `plugins/seraphis/src/processor/processor.cpp`: Processor::initialize, ::process, ::process:entry, ::process:pre-slice, ::process:targets, ::onCallStart, ::policyOf, ::onParam, ::onParamsDelivered, ::onCell, ::snapToParameters, ::setActive, ::setState, ::getState, ::processParameterChanges, ::updateSyncedTravelRate, ::requestPushAllSurfaces, +; `plugins/seraphis/tests/integration/param_cadence_test.cpp`: "Seraphis_ParameterPush_IsOnChangeOnly", +; `plugins/seraphis/tests/integration/preset_state_paths_test.cpp`: *; `plugins/seraphis/tests/unit/midi_event_test.cpp`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +
+- Every ID gets its real policy (Discrete for `stepCount > 0`, Continuous otherwise, from one table built off the parameter registration), values reach the DSP at their delivery positions, `onCallStart` empties and is deleted, the tempo comes from `HostTransport`, and a zero-length call applies its notes. `getState` includes pending values and `setState` drops them; the cases design 5.1 names are rewritten by its rulings. Closes every remaining Seraphis block-null row (125 audit rows and their `@one-knot` twins).
+- Brief: [tasks/T3.11.md](tasks/T3.11.md)
+
+### T3.12 — Membrum: step 1, guarded main bus and HostBlockSlicer with BlockStart policies; sorted event cursor; coupling block size a constant
+
+- Findings: ADOPT-T3.12 (resolves BR-134, BR-125 / BR-144, BR-037 and the Membrum part of BR-135, owned by their components' tasks)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T2.5, T2.7
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/membrum/src/processor/processor.cpp`: *; `plugins/membrum/src/processor/processor.h`: *; `plugins/membrum/tests/CMakeLists.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +; new `plugins/membrum/tests/unit/processor/test_slicer_wiring.cpp`
+- Membrum's `process()` runs on `HostBlockSlicer` with every ID `BlockStart`: the private last-point reader, the zero-sample event path and the in-place event walk (which clamped out-of-order events) are deleted for the shared automation and the sorted cursor, and the main bus goes through `resolveMainOut`. The coupling block becomes the constant `kVoicePoolMaxBlock`, processed in pieces for longer host blocks; the render of every well-formed call is unchanged.
+- Brief: [tasks/T3.12.md](tasks/T3.12.md)
+
+### T3.13 — Membrum: step 2, post-voice stage rendered per slice; voice control grid as a ControlClock
+
+- Findings: ADOPT-T3.13 (resolves BR-145 and the Membrum part of BR-135, owned by their components' tasks)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING
+- Prerequisites: T3.12
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `plugins/membrum/src/processor/processor.cpp`: Processor::process, ::process:aux-coupling, ::process:bus-limiter, ::process:kit-fade, ::render, ::setupProcessing, ::setActive; `plugins/membrum/src/processor/processor.h`: Processor::maxBlockSize_, +; `plugins/membrum/src/dsp/drum_voice.h`: DrumVoice::controlGridSamples, ::prepareComponents, ::noteOn, ::processBlockFast, ::processBlockSlow, ::beginControlChunk, ::autoReleaseAtGridPoint, ::autoReleaseChunk, ::controlStep, ::voiceSampleCount_, ::controlGridSamples_, +; `plugins/membrum/tests/CMakeLists.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `dsp/tests/CMakeLists.txt`: +; new `plugins/membrum/tests/unit/processor/test_post_voice_slices.cpp`, `dsp/tests/unit/processors/true_peak_limiter_partition_test.cpp`
+- The aux delay, coupling, NaN rail, bus limiter, master-gain ramp and kit-fade counters move into `render` and run per slice, after the bus limiter is shown partition-invariant alone; publishing stays once per call. The voice pool and the limiter are prepared to the constant 8192 instead of the host's maximum, and `DrumVoice`'s rate-scaled grid becomes a `ControlClock` with today's grid points (48 kHz reference, R12 (a)).
+- Brief: [tasks/T3.13.md](tasks/T3.13.md)
+
+### T3.14 — Membrum: step 3, real policies; a parameter point at the offset of a note-on applies before the note
+
+- Findings: BR-080 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
+- Prerequisites: T3.13
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `plugins/membrum/src/processor/processor.cpp`: Processor::initialize, ::policyOf, ::onParam, ::onParamsDelivered, ::onCallStart, ::snapshotForSave, ::publishLoad, +; `plugins/membrum/src/processor/processor.h`: Processor::onCallStart, +; `plugins/membrum/tests/unit/preset/test_preset_state_paths.cpp`: "Membrum_PresetStatePaths"; `plugins/membrum/tests/CMakeLists.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +; new `plugins/membrum/tests/unit/processor/test_param_point_order.cpp`
+- Policies follow `stepCount` (selectors Discrete at their offsets, every continuous field, Master Gain and Coupling Delay Continuous on the reference cell; the brief records why the design's "strike-latched fields are Discrete" is not followed for stepCount-0 fields), so a point at a note-on's offset applies before the note and every hit takes a value that is a function of absolute time. `onCallStart` goes, loads drop stale pending values and `getState` includes pending ones; closes the 48 `automation` and `master` block-null rows.
+- Brief: [tasks/T3.14.md](tasks/T3.14.md)
+
+### T3.15 — Ruinae: step 1, process() on HostBlockSlicer with BlockStart policies and its timed queues kept; slice cap a constant; tail through the helper
+
+- Findings: ADOPT-T3.15 (resolves BR-125 / BR-144, BR-127, the bus-access part of BR-134, the Ruinae part of BR-135 and the tail arithmetic of BR-136, owned by their components' tasks)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T2.5, T2.7, T2.6
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/ruinae/src/processor/processor.cpp`: *; `plugins/ruinae/src/processor/processor.h`: *; `plugins/ruinae/src/processor/processor_midi.cpp`: *; `plugins/ruinae/src/processor/processor_params.cpp`: Processor::processParameterChanges, ::applyArpParams, +; `plugins/ruinae/tests/CMakeLists.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +; new `plugins/ruinae/tests/unit/processor/slicer_wiring_test.cpp`
+- Ruinae's `process()` runs on `HostBlockSlicer` with events handed over at the call start into its own timed queues, the arp run once per call at the first slice and the engine rendered per slice; every ID is `BlockStart` except bend, aftertouch and mod wheel (Controller, on a 64-sample clock kept in phase with the engine's cell) and Dice (Trigger), whose per-point behaviour `BlockStart` would lose. The slice cap and the engine's prepared size become the constant 2048, the main bus goes through `resolveMainOut` and the tail through `tailSamplesFromSeconds`; the private readers are deleted.
+- Brief: [tasks/T3.15.md](tasks/T3.15.md)
+
+### T3.16 — Ruinae: engine cell loop on ModulationEngine::processCells; the mod-cell counter is the ControlClock of the engine
+
+- Findings: ADOPT-T3.16 (adoption; resolves in Ruinae BR-143 high CONFIRMED, BR-121 high CONFIRMED, BR-015 high CONFIRMED, owned by T2.11, and BR-145 low PLAUSIBLE, owned by T2.1)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T2.11
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `plugins/ruinae/src/engine/ruinae_engine.h`: RuinaeEngine::prepare, RuinaeEngine::reset, RuinaeEngine::processBlock, RuinaeEngine::evaluateModulationCell, RuinaeEngine::samplesToNextModCell, RuinaeEngine::modGridPhase_, RuinaeEngine::analysisL_, RuinaeEngine::analysisR_, +; `plugins/ruinae/tests/unit/ruinae_engine_test.cpp`: +; new files: none
+
+RuinaeEngine's private 64-sample cell loop (`modGridPhase_` and the analysis arrays) is replaced by the shared `ModulationEngine::processCells` driver and its `ControlClock`, exposed as `RuinaeEngine::modCellClock()` for the processor's slicer. The render must not change by one sample: the existing invariance test, the baseline and the reference fingerprint are the proof.
+
+[Brief](tasks/T3.16.md)
+
+### T3.17 — Ruinae: voice block-rate modulations and poly glide on the cell phase
+
+- Findings: BR-033 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.16
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/ruinae/src/engine/ruinae_voice.h`: RuinaeVoice::processBlock, RuinaeVoice::glideToFrequency, +; `plugins/ruinae/src/engine/ruinae_engine.h`: RuinaeEngine::processBlockPoly, RuinaeEngine::processBlockMono; `plugins/ruinae/tests/integration/block_size_invariance_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; new files: none
+
+`RuinaeVoice::processBlock` gains the caller's grid phase and updates its block-rate values (OSC pitch, drive, gate depth, the SpectralMorph level / morph / tilt reads) and advances the Poly glide only at grid ticks, from the router value at the end of the previous interval, instead of once per call. The engine passes the 64-sample cell phase (Poly) or the 32-sample portamento chunk phase (mono voice 0). New voice-route and Poly-slide sections of the invariance test are the red test.
+
+[Brief](tasks/T3.17.md)
+
+### T3.18 — Ruinae: per-sample smoothers for master gain, width, spread, oscillator levels and mix position
+
+- Findings: BR-032 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.16
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `plugins/ruinae/src/engine/ruinae_engine.h`: RuinaeEngine::prepare, RuinaeEngine::reset, RuinaeEngine::processBlock, RuinaeEngine::setMasterGain, RuinaeEngine::setStereoWidth, RuinaeEngine::setStereoSpread, RuinaeEngine::recalculatePanPositions, RuinaeEngine::setMixPosition, RuinaeEngine::renderOutputPiece, RuinaeEngine::processBlockPoly, RuinaeEngine::processBlockMono, +; `plugins/ruinae/src/engine/ruinae_voice.h`: RuinaeVoice::prepare, RuinaeVoice::reset, RuinaeVoice::noteOn, RuinaeVoice::processBlock, RuinaeVoice::setOscALevel, RuinaeVoice::setOscBLevel, RuinaeVoice::setMixPosition, +; `plugins/ruinae/tests/unit/ruinae_engine_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; new files: none
+
+The shared `OnePoleSmoother`, stepped per sample, carries master gain (20 ms) and width, spread, OSC A / B level and mix position (5 ms, ruling R3), snapped after `prepare` / `reset` and on a note that starts an idle voice, so static presets render sample-identical. The AllVoice morph offset reaches the voice separately from the smoothed base; the master-volume mod ramp is kept.
+
+[Brief](tasks/T3.18.md)
+
+### T3.19 — Ruinae: step 2, transport through HostTransport (no bar line while stopped), parameters applied where delivered, engine clock as the controller clock
+
+- Findings: BR-139 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING
+- Prerequisites: T3.15, T3.16
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/ruinae/src/processor/processor.cpp`: Processor::process:transport, Processor::process:arp, Processor::process:render, Processor::onCallStart, Processor::onParamsDelivered, Processor::setupProcessing, +; `plugins/ruinae/src/processor/processor_midi.cpp`: Processor::renderEngineSegments, Processor::runArpSegments; `plugins/ruinae/src/processor/processor_params.cpp`: Processor::applyParamsToEngine, Processor::applyDelayParams, Processor::applyAuxModSourceParams, Processor::applyModRoutingParams, Processor::applyArpParams, +; `plugins/ruinae/src/processor/processor_state.cpp`: Processor::applyPresetSnapshot; `plugins/ruinae/src/processor/processor_messaging.cpp`: Processor::notify; `plugins/ruinae/src/processor/processor.h`: Processor::prevProjectTimeMusic_, +; `plugins/ruinae/tests/CMakeLists.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +; new files: `plugins/ruinae/tests/integration/arp_stopped_transport_test.cpp`
+
+The hand-written BlockContext gives way to the shared `HostTransport`, which reports no musical position while stopped, so a free-rate arp with Retrigger Beat walks its own clock instead of restarting every block. `applyParamsToEngine` runs where values are delivered, with the tempo-derived setters split off (applied when the slice's tempo changes) and the arp destination offsets read once per reference cell. The engine's mod-cell clock becomes the slicer's controller clock, and voice-route messages and state loads raise the slicer's requests.
+
+[Brief](tasks/T3.19.md)
+
+### T3.20 — Ruinae: step 3a, events through the cursor and dispatchMidiEvent, controller data stored without cuts, real policies
+
+- Findings: BR-031 (high, CONFIRMED), BR-034 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
+- Prerequisites: T3.19, T2.8
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/ruinae/src/processor/processor.cpp`: Processor::process:events, Processor::process:arp, Processor::setupProcessing, Processor::onCallStart, Processor::onEvent, Processor::policyOf, +; `plugins/ruinae/src/processor/processor_midi.cpp`: SingleEventView, Processor::processEvents, Processor::queueTimedEvent, Processor::applyTimedEvent, Processor::flushTimedEvents, Processor::renderEngineSegments, Processor::queueArpKey, Processor::applyArpKey, Processor::flushArpKeys, Processor::runArpSegments, Processor::onNoteOn, Processor::onNoteOff, Processor::onNoteExpression, Processor::onPitchBend, +; `plugins/ruinae/src/processor/processor_params.cpp`: Processor::processParameterChanges, Processor::onParam, +; `plugins/ruinae/src/processor/processor_state.cpp`: Processor::getState, Processor::loadStateBytes; `plugins/ruinae/src/processor/processor.h`: Processor::TimedEventKind, Processor::ArpKeyEvent, Processor::kMaxArpKeyEvents, Processor::arpKeyEvents_, Processor::arpKeyEventCount_, Processor::queueArpKey, Processor::applyArpKey, Processor::flushArpKeys, Processor::processEvents, Processor::currentEventOffset_, Processor::currentBlockSamples_, +; `plugins/ruinae/tests/unit/controller/preset_state_paths_test.cpp`: Ruinae_PresetStatePaths; `plugins/ruinae/tests/CMakeLists.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +; new files: `plugins/ruinae/tests/integration/controller_cell_timing_test.cpp`
+
+Real policies (bend, aftertouch and wheel Controller on the engine cell; shared arp IDs through `arpAutomationPolicy`; the rest Discrete or Continuous by `stepCount`) replace the last-point reader and the private Dice scan, and host events arrive at their offsets through the cursor and `dispatchMidiEvent`, deleting `SingleEventView`, the key queue and the controller-cell flush. Note expression and legacy bend are stored and applied at the next engine tick or note, never at a block end (R-006 kept). `getState` lays pending values onto a local state image and a state load drops them.
+
+[Brief](tasks/T3.20.md)
+
+### T3.21 — Ruinae: step 3b, arp per slice through renderAtItems; External0 arp pitch at its NoteOn; arp destinations per engine cell
+
+- Findings: BR-029 (high, CONFIRMED), BR-174 (medium, CONFIRMED), BR-175 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.20, T2.18
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/ruinae/src/processor/processor.cpp`: Processor::process:arp, Processor::process:render, Processor::routeArpSlideBatch, Processor::flushArpLedger, Processor::resetPlayingState, Processor::onCell, Processor::onControlTick, Processor::onParamsDelivered, +; `plugins/ruinae/src/processor/processor_midi.cpp`: Processor::queueTimedEvent, Processor::applyTimedEvent, Processor::flushTimedEvents, Processor::renderEngineSegments, Processor::runArpSegments, +; `plugins/ruinae/src/processor/processor_params.cpp`: Processor::applyArpModOffsets, Processor::applyModRoutingParams; `plugins/ruinae/src/processor/processor.h`: Processor::TimedEvent, Processor::TimedEventKind, Processor::kMaxTimedEvents, Processor::timedEvents_, Processor::timedEventCount_, Processor::queueTimedEvent, Processor::applyTimedEvent, Processor::flushTimedEvents, Processor::runArpSegments, Processor::lastArpPitch_, +; `plugins/ruinae/tests/CMakeLists.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; new files: `plugins/ruinae/tests/integration/arp_modulation_timing_test.cpp`
+
+The arp runs per slice and its events are rendered through `renderAtItems`: engine notes, MIDI out at slice start plus offset, Slide batches unchanged, and the External0 arp pitch set at its own NoteOn instead of once per block from the block's last note. The arp destination offsets (rate, gate, swing, octave, spice) are read at every engine cell tick. The last of Ruinae's private timed queue and `runArpSegments` is deleted.
+
+[Brief](tasks/T3.21.md)
+
+### T3.22 — Gradus: step 1, process() on HostBlockSlicer without an audio requirement; guarded audition bus; transport through HostTransport
+
+- Findings: ADOPT-T3.22 (adoption; resolves in Gradus BR-134 medium CONFIRMED, owned by T2.5; BR-142 low PLAUSIBLE, owned by T2.4; the Gradus copies behind BR-055, BR-125 and BR-144, owned by T2.6 and T2.3)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T2.5, T2.7, T2.6
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `plugins/gradus/src/processor/processor.cpp`: *; `plugins/gradus/src/processor/processor.h`: *; `plugins/gradus/tests/CMakeLists.txt`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +; new files: `plugins/gradus/tests/unit/processor/no_audio_bus_test.cpp`
+
+Gradus's `process()` becomes one `HostBlockSlicer::run()` with `needsAudioOut = false`, `BlockStart` policies and events at the call start, its regions moved verbatim into the handler members, the private reader and event walk deleted. The transport comes from the shared `HostTransport`, and the audition render goes through `resolveMainOut`, so a missing or null bus no longer crashes while the arp and the MIDI output keep running. The render is identical; a no-bus test is the red one.
+
+[Brief](tasks/T3.22.md)
+
+### T3.23 — Gradus: steps 2 and 3a, keys and arp parameters at their sample offsets, policies through arpAutomationPolicy, GMF-015 inverted
+
+- Findings: BR-070 (high, CONFIRMED), BR-074 (medium, CONFIRMED), BR-198 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
+- Prerequisites: T3.22, T2.8, T2.18, T2.19
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/gradus/src/processor/processor.cpp`: Processor::process, Processor::process:apply, Processor::process:transport, Processor::process:arp, Processor::process:events-out, Processor::process:audition, Processor::policyOf, Processor::onParam, Processor::onEvent, Processor::onCallStart, Processor::setupProcessing, Processor::getState, Processor::setState, +; `plugins/gradus/src/processor/processor.h`: +; `plugins/gradus/tests/unit/processor/boundary_metadata_test.cpp`: GMF-015: input note fully contained in one block is quantized to block granularity (documented tradeoff); `plugins/gradus/tests/unit/vst/preset_state_paths_test.cpp`: Gradus_PresetStatePaths; `plugins/gradus/tests/block_rate_baseline.txt`: +; new files: none
+
+Keys reach `arpCore_` at their own slice start and every parameter point is delivered by its policy (`arpAutomationPolicy` for the shared arp IDs, Discrete or Continuous for Gradus's own and the audition IDs) on a reference cell, with `applyParamsToEngine` where values are delivered. The arp, the echoes and the MIDI output run per slice, and pending values reach `getState` while a state load drops them. GMF-015 is inverted (R18) and every Gradus event-out row closes.
+
+[Brief](tasks/T3.23.md)
+
+### T3.24 — Gradus: step 3b, audition voices rendered between events with a smoothed gain
+
+- Findings: BR-073 (medium, CONFIRMED), BR-195 (high, CONFIRMED), BR-197 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.23
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `plugins/gradus/src/processor/processor.cpp`: `Processor::process:events-out`, `Processor::process:audition`, `Processor::dispatchAuditionEvents`, `Processor::resetAuditionVoices`, `Processor::setupProcessing`, `Processor::snapToParameters`; `plugins/gradus/src/processor/processor.h`: +; `plugins/gradus/src/dsp/audition_voice.h`: `AuditionVoice::processBlock`; `plugins/gradus/tests/CMakeLists.txt`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +; new `plugins/gradus/tests/unit/processor/audition_segmented_render_test.cpp`
+
+The audition voices stop taking every note at the block start: each slice is sub-sliced with the shared `renderAtItems` at the offsets of the combined arp and echo events, so every note-on, note-off and steal lands on its sample and a short note renders its attack before its release. The voices render at unit volume and the sum takes a per-sample gain: the user volume through a 20 ms `OnePoleSmoother`, the 1/N polyphony scale through a shared `LinearRamp` that drops at once when a voice starts (it still cannot clip) and rises over 5 ms when one ends at its own sample. [Brief](tasks/T3.24.md)
+
+### T3.25 — Iterum: step 1, bus guard with a silent input, HostBlockSlicer with BlockStart policies, engines and fade buffers prepared to the slice cap
+
+- Findings: BR-135 (low, CONFIRMED), BR-008 (low, PLAUSIBLE)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, VERIFY-FIRST
+- Prerequisites: T2.5, T2.7
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/iterum/src/processor/processor.cpp`: *; `plugins/iterum/src/processor/processor.h`: *; `plugins/iterum/tests/CMakeLists.txt`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +; new `plugins/iterum/tests/unit/processor/host_block_above_maximum_test.cpp`
+
+Iterum's `process()` becomes one `HostBlockSlicer::run()` call with every ID `BlockStart`: the private last-point reader becomes `onParam`, the transport block the shared `HostTransport`, the bus checks the shared bus view (a missing input renders from silence and silence flags are written), and the mode-change detection runs in `onCallStart`. Slices are capped at the plugin's `constexpr` 2048 on absolute positions, and the ten engines and the crossfade and spectral-fade buffers are prepared to that cap instead of `maxSamplesPerBlock`, so a block above the declared maximum can no longer overrun the heap; the render is otherwise identical. [Brief](tasks/T3.25.md)
+
+### T3.26 — Iterum: steps 2 and 3, real policies, processMode per slice, output gain through a per-sample smoother
+
+- Findings: BR-002 (high, CONFIRMED), BR-003 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
+- Prerequisites: T3.25, T2.23
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/iterum/src/processor/processor.cpp`: `Processor::policyOf`, `Processor::onParam`, `Processor::onParamsDelivered`, `Processor::onCell`, `Processor::onCallStart`, `Processor::render`, `Processor::processMode`, `Processor::snapToParameters`, `Processor::setupProcessing`, `Processor::getState`, `Processor::setState`; `plugins/iterum/src/processor/processor.h`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/iterum/tests/unit/preset/preset_state_paths_test.cpp`: +; `plugins/iterum/tests/CMakeLists.txt`: +; new `plugins/iterum/tests/unit/processor/automation_delivery_test.cpp`
+
+Iterum takes real policies (lists, modes and toggles Discrete at their offsets, everything else Continuous on the reference cell), so a mode switch starts its 50 ms crossfade at its sample and automation no longer depends on the block cut. `processMode` is split into `applyModeParams`, called once per cell tick and at off-tick Discrete deliveries (today's cadence at 44.1 kHz / 512, so the setters with side effects held for rulings R6 and R7 behave as today), and a render part called per slice; the output gain runs through a 20 ms per-sample smoother snapped on activation and state load. `getState` lays pending values onto its local image through the existing handlers and `setState` raises `requestStateLoaded`. [Brief](tasks/T3.26.md)
+
+### T3.27 — Disrumpo: step 1, bus guard with a silent input, HostBlockSlicer with BlockStart policies, transport with one tempo rule
+
+- Findings: BR-141 (low, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING
+- Prerequisites: T2.5, T2.7
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `plugins/disrumpo/src/processor/processor.cpp`: *; `plugins/disrumpo/src/processor/processor.h`: *; `plugins/disrumpo/src/processor/processor_params.cpp`: `Processor::processParameterChanges`; `plugins/disrumpo/tests/CMakeLists.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +; new `plugins/disrumpo/tests/integration/host_transport_adoption_test.cpp`
+
+Disrumpo's `process()` becomes `consumePendingState()` plus one `HostBlockSlicer::run()` call with every ID `BlockStart`: the regions move verbatim into `onCallStart` (latency, first-block case, mod input, mod offsets, sweep) and `render` (gain targets, chunk loop), the reader becomes `onParam` with the dirty morph-node push in `onParamsDelivered`, and bands are prepared to the 2048 slice cap. The mod engine and the sweep LFO both take the tempo from the shared `HostTransport`, so a host without `kTempoValid` no longer runs synced mod LFOs at 1 BPM; a missing input renders from silence and the render is otherwise identical. [Brief](tasks/T3.27.md)
+
+### T3.28 — Disrumpo: step 2, modulation, sweep and lane requests on the reference cell through processCells
+
+- Findings: BR-014 (high, CONFIRMED), BR-017 (high, CONFIRMED), BR-019 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.27, T2.11
+- Model: opus
+- Runs alone: no
+- Ruling: after_result (R4: accept the 512-sample modulation cell, or choose a 64-sample cell or a split cell)
+- Estimate: 360 min
+- Touches: `plugins/disrumpo/src/processor/processor.cpp`: `Processor::process:mod-input`, `Processor::process:mod-offsets`, `Processor::process:sweep`, `Processor::process:gain-targets`, `Processor::onCallStart`, `Processor::render`, `Processor::onModCell`, `Processor::wantsCell`, `Processor::setupProcessing`; `plugins/disrumpo/src/processor/processor.h`: +; `plugins/disrumpo/src/dsp/band_processor.h`: `BandProcessor::beginBlockModulation`, `BandProcessor::latchCellModulation`; `plugins/disrumpo/tests/CMakeLists.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; new `plugins/disrumpo/tests/integration/modulation_cell_test.cpp`
+
+The mod matrix moves from one `modulationEngine_.process` per host block to the shared `ModulationEngine::processCells` on the 512-sample reference cell, fed the mod input slice by slice, with the engine's cell clock handed to the slicer. At each tick `onModCell` runs the pushes that ran once per block (band gain, pan, drive, tone, bias and morph targets, the sweep advanced through the cell, the morph link, the band sweep intensities and with them the oversampling lane requests), and the non-morph band drive reads an intensity latched at the tick. Routes from free-running sources are unchanged at 44.1 kHz / 512; audio-driven routes and the sweep envelope react up to one cell later, which the user accepts or rules on (R4). [Brief](tasks/T3.28.md)
+
+### T3.29 — Disrumpo: step 3, real policies; drive and tone through short smoothers; the end of a band-count dip is a cut
+
+- Findings: BR-018 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
+- Prerequisites: T3.28
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/disrumpo/src/processor/processor_params.cpp`: `Processor::policyOf`, `Processor::onParam`, `Processor::onParamsDelivered`; `plugins/disrumpo/src/processor/processor.cpp`: `Processor::process:mod-offsets`, `Processor::process:gain-targets`, `Processor::process:chunk-loop`, `Processor::onCallStart`, `Processor::onModCell`, `Processor::nextCut`, `Processor::onCut`, `Processor::snapToParameters`; `plugins/disrumpo/src/processor/processor_state.cpp`: `Processor::getState`; `plugins/disrumpo/src/processor/processor.h`: +; `plugins/disrumpo/src/state/component_state.h`: +; `plugins/disrumpo/src/state/component_state.cpp`: +; `plugins/disrumpo/src/dsp/distortion_adapter.h`: +; `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: `DistortionAdapter::setCommonParams`, `DistortionAdapter::process`, `DistortionAdapter::processBlock`, `DistortionAdapter::processWithDryFor`, `DistortionAdapter::prepareRateDependent`, `DistortionAdapter::reset`; `plugins/disrumpo/tests/unit/controller/preset_state_paths_test.cpp`: +; `plugins/disrumpo/tests/CMakeLists.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; new `plugins/disrumpo/tests/integration/automation_delivery_test.cpp`
+
+Disrumpo takes real policies: band count, Oversample Max, types and toggles are Discrete at their offsets (the topology request, dip, lane switch and alignment crossfade start at that sample in `onParamsDelivered`), everything else Continuous on the cell. The end of a band-count dip becomes the plugin's own cut (`nextCut` / `onCut` switch the topology and re-push the cell's band values), the first-block snap moves to `snapToParameters`, and `onCallStart` is deleted. `DistortionAdapter` gives drive and tone a 5 ms per-sample smoother beside its mix smoother, and `getState` lays pending values onto its image through one pure normalized-to-state function shared with `onParam`. [Brief](tasks/T3.29.md)
+
+### T3.30 — Innexus: landing 1, HostBlockSlicer with whole-block slices and BlockStart policies; bus guard and transport from the shared headers
+
+- Findings: ADOPT-T3.30 (no finding of its own; removes Innexus's copies for BR-125, BR-144, BR-142 and the list walk of BR-055)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T2.5, T2.7, T2.6
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: *; `plugins/innexus/src/processor/processor.h`: *; `plugins/innexus/src/processor/processor_params.cpp`: `Processor::processParameterChanges`; `plugins/innexus/src/processor/processor_midi.cpp`: `Processor::processEvents`; `plugins/innexus/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +
+
+Innexus's 1650-line `process()` moves onto the shared slicer with a render identical for every host block: every ID `BlockStart`, events at the call start through the single-event `dispatchMidiEvent`, the per-call work from the tempo cache through the sidechain push and the ADSR setters in `onCallStart`, and the rest as `render(0, total)`. The private reader, the list walk, the transport read and the output checks are deleted in favour of the shared headers; the existing suite and the unchanged baseline and fingerprint prove nothing moved. [Brief](tasks/T3.30.md)
+
+### T3.31 — Innexus: landing 2, per-call control work on the reference cell; master gain smoothed per sample
+
+- Findings: BR-052 (high, CONFIRMED), BR-056 (medium, CONFIRMED), BR-186 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.30, T2.10
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 330 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: `Processor::render`, `Processor::onCell`, `Processor::wantsCell`, `Processor::snapToParameters`, `Processor::setupProcessing`, `Processor::applyHarmonicPhysics`, `Processor::process:silent-return`, `Processor::process:block-params`, `Processor::process:frame-load`, `Processor::process:loop-master`; `plugins/innexus/src/processor/processor.h`: `Processor::getMorphPositionSmoother`, +; `plugins/innexus/tests/integration/musical_control_tests.cpp`: "M4 Morph: morph position smoother has 5-10ms time constant (FR-017)", "M4 Integration: FR-036 sample-rate independence at 48 kHz"; `plugins/innexus/tests/CMakeLists.txt`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; new `plugins/innexus/tests/integration/control_cell_test.cpp`
+
+Innexus wants the reference cell: `render` takes slices, and the per-call control work that reads no input moves to `onCell` (the morph and harmonic-physics smoothers as shared `GridDeliveredValue`s advanced one cell per tick, the frozen-morph frame build, and every spectral-decay step after the activating one, with the decay prepared for the cell instead of `maxSamplesPerBlock`). Master gain runs through a 20 ms per-sample smoother snapped on activation; the 44.1 kHz / 512 render is unchanged for a host that declared 512. The ADSR setters and modulator sync rates stay in `onCallStart` until events arrive at their offsets in landing 3, a deviation from the design the commit records. [Brief](tasks/T3.31.md)
+
+### T3.32 — Innexus: landing 3a, events at their sample offsets and real policies
+
+- Findings: BR-185 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
+- Prerequisites: T3.31
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: *; `plugins/innexus/src/processor/processor.h`: Processor::policyOf, Processor::onParam, Processor::onParamsDelivered, Processor::onEvent, +; `plugins/innexus/src/processor/processor_params.cpp`: Processor::onParam; `plugins/innexus/src/processor/processor_midi.cpp`: Processor::onEvent; `plugins/innexus/src/processor/processor_state.cpp`: Processor::getState, Processor::setState, +; `plugins/innexus/tests/unit/vst/preset_state_paths_test.cpp`: Innexus_PresetStatePaths; `plugins/innexus/tests/integration/musical_control_tests.cpp`: M4 Responsiveness: change takes effect within one process block (FR-031); `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
+
+Every Innexus parameter gets its real policy (Trigger for capture and recall, Discrete for every stepped ID, Continuous on the reference cell for the rest) and every event reaches the voices at its own sample; the per-call regions of the render run at every slice start, and the ADSR setters and modulator sync rates move onto the cell. `getState` lays pending values onto the state image and `setState` raises `requestStateLoaded`. The sidechain path keeps its per-call cadence until T3.33; the block-null rows of every non-sidechain scenario close.
+
+[Brief](tasks/T3.32.md)
+
+### T3.33 — Innexus: landing 3b, sidechain path per slice: frame loaded where it is emitted, feedback ring one cell long, cut at the analysis hop
+
+- Findings: BR-050 (high, CONFIRMED), BR-051 (high, CONFIRMED), BR-054 (high, CONFIRMED), BR-058 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.32
+- Model: opus
+- Runs alone: no
+- Ruling: after_result (R5: accept loading a live frame at the sample it is emitted, one hop later than today, or choose a reported hop of latency)
+- Estimate: 360 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: Processor::setActive, Processor::setupProcessing, Processor::process, Processor::onCallStart, Processor::onParamsDelivered, Processor::nextCut, Processor::process:entry, Processor::process:sidechain-in, Processor::process:bus, Processor::process:triggers, Processor::process:freeze-filter, Processor::process:frame-load, Processor::process:feedback-capture; `plugins/innexus/src/processor/processor.h`: Processor::getFeedbackBuffer, Processor::onCallStart, Processor::nextCut, +; `plugins/innexus/src/dsp/live_analysis_pipeline.h`: +; `plugins/innexus/src/dsp/live_analysis_pipeline.cpp`: LiveAnalysisPipeline::prepare, LiveAnalysisPipeline::reset, LiveAnalysisPipeline::setLatencyMode, LiveAnalysisPipeline::pushSamples; `plugins/innexus/tests/integration/test_analysis_feedback.cpp`: Analysis Feedback: SC-006 freeze disengage clears feedback buffer; `plugins/innexus/tests/CMakeLists.txt`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: `plugins/innexus/tests/integration/sidechain_slice_test.cpp`.
+
+The sidechain downmix, feedback mix and `pushSamples` move into `render` per slice, the render is cut where the live pipeline can emit a frame, and a frame is loaded (residual, physics, modulator AM, broadcast) once, at the sample it is emitted, instead of once per call. The analysis feedback becomes a `DelayLine` ring one reference cell long, identical at 44.1 kHz / 512; `maxSlice = 8192` ends the read past `sidechainBuffer_`, and `onCallStart` is deleted.
+
+[Brief](tasks/T3.33.md)
+
+## Phase 4 — Plugin-local fixes
+
+Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised.
+
+### T4.1 — Ruinae: a finished voice retires at a mod-cell tick; dense-note and varying-block arp rows re-measured
+
+- Findings: BR-246 (high, CONFIRMED), BR-177 (high, CONFIRMED), BR-178 (medium, PLAUSIBLE)
+- Flags: REFERENCE-SOUND, CPU, BASELINE, VERIFY-FIRST
+- Prerequisites: T3.16, T3.21
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/ruinae/src/engine/ruinae_voice.h`: RuinaeVoice::processBlock, RuinaeVoice::noteOn, RuinaeVoice::reset, +; `plugins/ruinae/src/engine/ruinae_engine.h`: RuinaeEngine::processBlock, RuinaeEngine::processBlockPoly, RuinaeEngine::processBlockMono; `plugins/ruinae/tests/integration/block_size_invariance_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+A voice whose amp envelope ends keeps rendering to the next mod-cell tick and the allocator learns it finished there (R8 (b)), so the oscillator phase and envelope levels a reused voice starts from no longer depend on where the host cut the block. This closes the dense-events reuse rows, the varying-block arp-free row (BR-178's arp cause is refuted by its own event-out row) and Pulse_Climb at 32; the -24 dB rows at 30720 are re-measured and localised.
+
+[Brief](tasks/T4.1.md)
+
+### T4.2 — Innexus: live-analysis noise gate decides per analysis hop
+
+- Findings: BR-053 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.33
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `plugins/innexus/src/dsp/pre_processing_pipeline.h`: PreProcessingPipeline::processBlock, PreProcessingPipeline::applyNoiseGate, +; `plugins/innexus/src/dsp/live_analysis_pipeline.cpp`: LiveAnalysisPipeline::pushSamples, LiveAnalysisPipeline::prepare, LiveAnalysisPipeline::reset, LiveAnalysisPipeline::setLatencyMode; `plugins/innexus/src/dsp/live_analysis_pipeline.h`: +; `plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
+
+The pipeline stages each 512-sample analysis hop, gates it on its own RMS and emits at most one gated frame at the hop boundary, so the gate no longer depends on how much `pushSamples` receives (R25 (b); identical at 44.1 kHz / 512, where the block is the hop). `SampleAnalyzer` keeps today's `processBlock`; the `sc-gap` rows and the gate rows T3.33 left close.
+
+[Brief](tasks/T4.2.md)
+
+### T4.3 — Innexus: modulators, evolution engine and smoothers stop and resume on cell ticks through silence
+
+- Findings: BR-057 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.31
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: Processor::setActive, Processor::renderIsSilent, Processor::onCell, Processor::process:silent-return, Processor::process:voice-setup; `plugins/innexus/src/processor/processor_midi.cpp`: Processor::handleNoteOn; `plugins/innexus/src/processor/processor.h`: +; `plugins/innexus/tests/unit/block_rate_test.cpp`: +. New files: none.
+
+After the last voice ends, the per-sample loop keeps running the free-running modulators, the evolution engine and the smoothers until the first reference-cell tick and stops exactly there; they resume at the next note (R24 (b), identical at 44.1 kHz / 512). A new `silence-mods` probe scenario is the red test, since no audit scenario isolated the mechanism.
+
+[Brief](tasks/T4.3.md)
+
+### T4.4 — Innexus: one ADSR advance per sample with the Bow exciter
+
+- Findings: BR-060 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: Processor::process:loop-voices; `plugins/innexus/tests/CMakeLists.txt`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: `plugins/innexus/tests/unit/processor/bow_adsr_time_test.cpp`.
+
+The voice loop advances each voice's ADSR once per sample and hands that value to both the bow exciter and the gain stage, so Bow with ADSR Amount above 0 runs its envelope at the displayed times instead of twice as fast (R19, BR-060 only). A processor-level test measures the attack length against its 200 ms display at 44.1 and 96 kHz.
+
+[Brief](tasks/T4.4.md)
+
+### T4.5 — Membrum: Quietest stealing reads a per-sample level follower in voice time
+
+- Findings: BR-081 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `plugins/membrum/src/dsp/drum_voice.h`: DrumVoice::trackQuietRun, DrumVoice::noteOn, DrumVoice::prepareComponents, +; `plugins/membrum/src/voice_pool/voice_pool.cpp`: VoicePool::selectQuietestActiveSlot; `plugins/membrum/src/voice_pool/voice_pool.h`: +; `plugins/membrum/tests/unit/voice_pool/test_voice_pool_stealing_policies.cpp`: VoicePool stealing: Quietest steals the lowest currentLevel slot, +; `plugins/membrum/tests/block_rate_baseline.txt`: +. New files: none.
+
+Each DrumVoice tracks an instant-attack, 20 ms-release level follower per sample in its own time, and Quietest stealing ranks by it instead of the peak of the last render call, whose window was the host block or the gap to the previous event. The per-call peak stays for the meter only; the steal-quietest and Drone and Sustain rows close.
+
+[Brief](tasks/T4.5.md)
+
+### T4.6 — Membrum: coupling receivers keyed to absolute time: wire-noise seed and start, limiter reset with the idle skip
+
+- Findings: BR-082 (medium, CONFIRMED), BR-205 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T3.13
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/membrum/src/dsp/pad_receivers.h`: PadReceiverBank::process, +; `plugins/membrum/src/processor/processor.cpp`: Processor::process:aux-coupling; `plugins/membrum/tests/CMakeLists.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +. New files: `plugins/membrum/tests/unit/dsp/test_pad_receivers_partition.cpp`.
+
+The snare-wire noise and its filter advance only on samples where the wire is audible, so the noise sequence is a function of the receiver's own envelope and no longer of where a call started. The coupling idle hold counts rendered samples and starts its skip only when the coupling limiter is below its cap, resetting the delay lines and the limiter there, which makes the skip an exact no-op on the output; the 21 coupling block-null rows close.
+
+[Brief](tasks/T4.6.md)
+
+### T4.7 — Membrum: voice retirement decided in voice time and handed to the allocator at that sample
+
+- **Findings:** BR-206 (medium, CONFIRMED); BR-083 (low, PLAUSIBLE)
+- **Flags:** REFERENCE-SOUND, CPU, BASELINE, VERIFY-FIRST
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 270 min
+- **Touches:** `plugins/membrum/src/dsp/drum_voice.h`: DrumVoice::processBlock, DrumVoice::processBlockFast, DrumVoice::processBlockSlow, DrumVoice::prepareComponents, DrumVoice::noteOn, DrumVoice::resetForKitSwitch, +; `plugins/membrum/src/voice_pool/voice_pool.cpp`: VoicePool::processBlock, +; `plugins/membrum/src/voice_pool/voice_pool.h`: +; `plugins/membrum/tests/CMakeLists.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; new `plugins/membrum/tests/unit/voice_pool/test_retirement_voice_time.cpp`
+- **Summary:** A `DrumVoice` decides retirement (natural end and the 1.365 s safety net) at voice-time grid points that every renderer cuts its chunks at, as the T1.13 auto-release already does, instead of at the end of each render call. `VoicePool` frees the slot in the call in which the voice retired, so a later note-on finds the same slot and the same Steal decision at every block size. The safety-net half (BR-083) is verified first and recorded as confirmed or refuted.
+- **Brief:** [tasks/T4.7.md](tasks/T4.7.md)
+
+### T4.8 — Membrum: kit-load fade and limiter-reset countdown counted per sample
+
+- **Findings:** BR-084 (low, PLAUSIBLE)
+- **Flags:** REFERENCE-SOUND, CPU, BASELINE, VERIFY-FIRST
+- **Prerequisites:** T3.13
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `plugins/membrum/src/processor/processor.cpp`: Processor::process:bus-limiter, Processor::process:kit-fade, Processor::nextCut, Processor::onCut; `plugins/membrum/src/processor/processor.h`: +; `plugins/membrum/tests/CMakeLists.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; new `plugins/membrum/tests/unit/processor/test_kit_fade_block_invariance.cpp`
+- **Summary:** The kit-fade end and the bus-limiter reset expiry become the plugin's own slicer cuts (`nextCut` / `onCut`), so the new master-gain target is taken and the limiter reset is decided at their exact sample, after that sample's events. A focused test loads a kit at a sample that is a block boundary in every partition and requires every partition to null; if it already does, BR-084 is recorded as refuted.
+- **Brief:** [tasks/T4.8.md](tasks/T4.8.md)
+
+### T4.9 — Membrum: residuals at block 32 and varying bisected per kit layer
+
+- **Findings:** BR-207 (low, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, BASELINE
+- **Prerequisites:** T4.5, T4.6, T4.7, T4.8
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 240 min
+- **Touches:** `plugins/membrum/src/dsp/drum_voice.h`: *; `dsp/include/krate/dsp/processors/modal_resonator_bank.h`: ModalResonatorBank::processBlock, ModalResonatorBank::prepareBlockSmoothing, ModalResonatorBank::smoothCoefficients, ModalResonatorBank::prepare, ModalResonatorBank::reset, +; `dsp/tests/CMakeLists.txt`: +; `plugins/membrum/tests/CMakeLists.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; new `plugins/membrum/tests/unit/dsp/test_voice_partition_invariance.cpp`, `dsp/tests/unit/processors/modal_resonator_bank_partition_test.cpp`
+- **Summary:** One `DrumVoice` per failing pad of Rock Big Room, Chaos Engine, Experimental FX Kit and Modular West Coast is rendered at 32-sample, varying and 512-sample calls and bisected layer by layer to the stage whose per-call work breaks the null. A Membrum setter that leaves the modal bank gliding is fixed in `DrumVoice` (snap or voice grid); a real glide makes `ModalResonatorBank`'s block smoothing a function of bank time on a `ControlClock`, once for every consumer; any other stage stops the task with its measurement.
+- **Brief:** [tasks/T4.9.md](tasks/T4.9.md)
+
+### T4.10 — Ruinae: effects-chain pre-warm end and line-clear completion split at their exact sample
+
+- **Findings:** BR-039 (low, CONFIRMED)
+- **Flags:** REFERENCE-SOUND, CPU, BASELINE
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `plugins/ruinae/src/engine/ruinae_effects_chain.h`: RuinaeEffectsChain::processChunk, +; `plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +
+- **Summary:** The delay slot of `RuinaeEffectsChain::processChunk` moves into a new `processDelaySlot` that renders in segments ending where the active or incoming type becomes clean, where the pre-warm count reaches 0 and where the crossfade completes, with the clear budget spent per sample, as the modulation slot already does (R-217). A delay-type switch then crossfades and resumes its echoes at the same sample for every call partition.
+- **Brief:** [tasks/T4.10.md](tasks/T4.10.md)
+
+### T4.11 — Innexus: freeze, source and anti-click crossfades fade between two signals
+
+- **Findings:** BR-191 (medium, CONFIRMED)
+- **Flags:** REFERENCE-SOUND, CPU, BASELINE, CROSS-PLUGIN IMPACT (added: the outgoing signal needs `HarmonicOscillatorBank::copyStateFrom` in the shared header)
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** before: R19 (BR-191), (a) fix with equal-power two-signal crossfades, (b) keep; the plan assumes (a)
+- **Estimate:** 270 min
+- **Touches:** `plugins/innexus/src/processor/processor.cpp`: Processor::process:entry, Processor::process:triggers, Processor::process:freeze-filter, Processor::process:frame-load, Processor::process:loop-frames, Processor::process:loop-voices, Processor::process:loop-master, Processor::setActive; `plugins/innexus/src/processor/processor_midi.cpp`: Processor::handleNoteOn, initVoiceForNoteOn; `plugins/innexus/src/processor/processor.h`: Processor::sourceCrossfadeOldLevel_, Processor::manualFreezeRecoveryOldLevel_, +; `plugins/innexus/src/processor/innexus_voice.h`: InnexusVoice::antiClickOldLevel, InnexusVoice::freezeRecoveryOldLevel, InnexusVoice::prepare, InnexusVoice::reset, +; `dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h`: HarmonicOscillatorBank::operator=, +; `dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp`: +; `plugins/innexus/tests/CMakeLists.txt`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; new `plugins/innexus/tests/integration/transition_crossfade_tests.cpp`
+- **Summary:** Every freeze release, source switch, memory recall, confidence recovery and steal starts a per-voice harmonic transition on each affected voice: a copy of its oscillator bank renders the outgoing signal while the live bank takes the new frame, blended with `equalPowerGains`, and no `processStereo` probe advances the bank. The captured-level members and the sum-level DC fades are deleted; the transition counters the tests read keep their meaning.
+- **Brief:** [tasks/T4.11.md](tasks/T4.11.md)
+
+## Phase 5 — Sample-rate corrections
+
+Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised.
+
+### T5.1 — Shared: ReferenceLatencyPad and TruePeakLimiter::setLookaheadMs; Membrum sets its look-ahead through it
+
+- **Findings:** ADOPT-T5.1 (no finding of its own; builds the pad law for BR-010, BR-048, BR-098, BR-214, BR-215, BR-222 and the setter for BR-114)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, MACOS
+- **Prerequisites:** T1.3, T2.1
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `dsp/include/krate/dsp/processors/true_peak_limiter.h`: TruePeakLimiter::prepare, TruePeakLimiter::setLookaheadSamples, +; `plugins/membrum/src/processor/processor.cpp`: Processor::setupProcessing; `dsp/tests/unit/processors/true_peak_limiter_test.cpp`: +; `dsp/tests/CMakeLists.txt`: +; new `dsp/include/krate/dsp/primitives/reference_latency_pad.h`, `dsp/tests/unit/primitives/reference_latency_pad_test.cpp`
+- **Summary:** A new Layer-1 `ReferenceLatencyPad` pads a rate-scaled stage to `referenceScaledSamples(latencyAt44k1, fs)`, the 44.1 kHz latency in ms (0 samples at 44.1 kHz), and `TruePeakLimiter::setLookaheadMs` resolves a look-ahead in ms at `prepare()`. Membrum's hand-written `lround(1 ms x fs)` look-ahead becomes `setLookaheadMs(1.0)` with identical integers at every rate.
+- **Brief:** [tasks/T5.1.md](tasks/T5.1.md)
+
+### T5.2 — Shared: SpectralDelay FFT size, per-frame constants and tilt follow the rate; first echo equal in ms
+
+- **Findings:** BR-010 (high, CONFIRMED); BR-097 (high, CONFIRMED); BR-012 (medium, CONFIRMED); BR-048 (medium, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- **Prerequisites:** T5.1, T2.1
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 330 min
+- **Touches:** `dsp/include/krate/dsp/effects/spectral_delay.h`: *; `dsp/tests/unit/effects/spectral_delay_test.cpp`: SpectralDelay synced echo spacing is within one hop of the grid, +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +
+- **Summary:** `SpectralDelay` runs the active FFT size `rateScaledPow2(configured, fs)`, pre-fills its wet FIFO with `referenceScaledSamples(configured, fs)` so the first echo keeps the 44.1 kHz lateness in ms (ruling R14 (c)), derives the freeze drift and stereo walk from the frame period, and lays the feedback tilt and drift factor over Hz at the 44.1 kHz geometry. Every 44.1 kHz render is unchanged; a reservable size range lets owners of one fixed size reserve only it.
+- **Brief:** [tasks/T5.2.md](tasks/T5.2.md)
+
+### T5.3 — Iterum: spectral engines at the rate-scaled FFT sizes, memory reserved in setupProcessing
+
+- **Findings:** BR-165 (medium, CONFIRMED)
+- **Flags:** REFERENCE-SOUND, BASELINE, CPU
+- **Prerequisites:** T5.2
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `plugins/iterum/src/processor/processor.cpp`: Processor::setupProcessing; `plugins/iterum/src/processor/processor.h`: Processor::kSpectralFftSizes, +; `plugins/iterum/tests/unit/processor/spectral_fft_and_inplace_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +
+- **Summary:** Iterum's four Spectral engines adopt T5.2's rate-scaled sizes unchanged and each reserves only its own configured FFT size in `setupProcessing`, about a quarter of the default storage at 176.4 and 192 kHz. No latency is reported (R14 (c)); the remaining BR-165 rows are re-measured and Spectral_Freeze's tail collapse is localised if it survives.
+- **Brief:** [tasks/T5.3.md](tasks/T5.3.md)
+
+### T5.4 — Seraphis: spectral send chunk, FIFOs and pre-fill follow the scaled FFT; first echo equal in ms
+
+- Findings: BR-098 (medium, CONFIRMED), BR-215 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, BASELINE, CPU
+- Prerequisites: T5.2, T5.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `plugins/seraphis/src/processor/processor.h`: `kFxSendChunkSamples`, `kFxFifoCapacity`, `kFxFreezePrimeSamples`, +; `plugins/seraphis/src/processor/processor.cpp`: `Processor::setupProcessing`, `Processor::runSendStage`, `Processor::clearFifos`, `Processor::pushEffectsParams`; `plugins/seraphis/tests/integration/effects_chain_test.cpp`: `kDryProbeSilentSamples`, `kClickSendSpectralLatency`, `kClickWindowShiftSamples`, `kFreezePipelineBlocks`, +; `plugins/seraphis/tests/block_rate_baseline.txt`: +. New files: none.
+
+The send's first echo comes 1536 samples (34.83 ms at 44.1 kHz, 8.0 ms at 192 kHz) after the set Delay Time: the FFT's wet pre-fill plus Seraphis's 512-sample chunk pre-fill, both in samples. The send chunk, FIFO capacity and freeze priming follow the rate-scaled SpectralDelay of T5.2, and the accumulator's existing pre-fill carries the pad that holds the first echo at Delay Time + 34.83 ms at every rate (ruling R14 (c)); 44.1 kHz is unchanged. Brief: [tasks/T5.4.md](tasks/T5.4.md)
+
+### T5.5 — Shared: AetherReverb and CavernVerb diffusion FFT from the rate; Seraphis reports its latency equal in ms
+
+- Findings: BR-214 (low, CONFIRMED), BR-099 (medium, PLAUSIBLE)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS, VERIFY-FIRST
+- Prerequisites: T5.1, T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `dsp/include/krate/dsp/effects/aether_reverb.h`: `AetherReverb::prepare`, `AetherReverb::reset`, `AetherReverb::runClearStage`, `AetherReverb::runSpectralStage`, `AetherReverb::getLatencySamples`, +; `dsp/include/krate/dsp/effects/cavern_verb.h`: `CavernVerb::getLatencySamples`; `plugins/seraphis/src/processor/processor.cpp`: `Processor::getLatencySamples`; `plugins/seraphis/src/engine/seraphis_engine_config.h`: `makeSeraphisReverbConfig`; `plugins/vorago/src/engine/vorago_engine_config.h`: `makeVoragoCavernConfig`; `dsp/tests/unit/effects/aether_reverb_test.cpp`: *; `dsp/tests/unit/effects/aether_reverb_spectral_test.cpp`: *; `dsp/tests/unit/effects/cavern_verb_test.cpp`: +; `plugins/seraphis/tests/unit/lifecycle_test.cpp`: `kExpectedLatencySamples`, `Seraphis_ProcessorLifecycle:Seraphis_LatencyIsReported`; `plugins/seraphis/tests/integration/effects_chain_test.cpp`: `kClickReverbLatency`, `kClickWindowShiftSamples`; `plugins/vorago/tests/unit/lifecycle_test.cpp`: `Vorago_ProcessorLifecycle:ReportedLatency`; `plugins/vorago/tests/integration/param_surface_test.cpp`: `kLatencySamples`, `Vorago_LatencyIndependentOfParameters`; `plugins/vorago/tests/integration/continuity_test.cpp`: `kLatency`; `plugins/vorago/tests/integration/param_flow_test.cpp`: `kLatencySamples`; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `specs/seraphis-phase8-plugin-scaffold/spec.md`: `FR-033`. New files: none.
+
+AetherReverb's spectral diffusion runs a 1024-point FFT and reports 1024 samples at every rate (23.2 ms at 44.1 kHz, 5.3 ms at 192 kHz), so its smear window, redraw rate and bin width change with the rate. The FFT size now follows the rate and the stage's own warm-up counter and dry alignment pad the latency to 23.22 ms everywhere; CavernVerb inherits it, Seraphis reports equal milliseconds, and FR-033 is amended. 44.1 kHz renders do not move. Brief: [tasks/T5.5.md](tasks/T5.5.md)
+
+### T5.6 — Shared: SpectralSmear and AtmosphereEngine STFT sizes from the rate; Vorago FFT sizes and latency equal in ms
+
+- Findings: BR-103 (high, CONFIRMED), BR-222 (low, PLAUSIBLE)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS, VERIFY-FIRST
+- Prerequisites: T5.1, T5.5
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/processors/spectral_smear.h`: `kMaxFftSize`, `SpectralSmear::prepare`, `SpectralSmear::reset`, `SpectralSmear::popFifo`, `SpectralSmear::getLatencySamples`, +; `dsp/include/krate/dsp/systems/atmosphere_engine.h`: `AtmosphereEngine::prepare`, `AtmosphereEngine::reset`, `AtmosphereEngine::pumpBlur`, `AtmosphereEngine::renderFreezeChunk`, `AtmosphereEngine::getLatencySamples`, +; `dsp/include/krate/dsp/systems/vorago_engine.h`: `VoragoEngineConfig`; `plugins/vorago/src/processor/processor.cpp`: `Processor::getLatencySamples`; `plugins/vorago/src/engine/vorago_engine_config.h`: `makeVoragoEngineConfig`; `dsp/tests/unit/processors/spectral_smear_test.cpp`: *; `dsp/tests/unit/processors/spectral_smear_spectral_test.cpp`: *; `dsp/tests/unit/processors/spectral_smear_nonfinite_test.cpp`: *; `dsp/tests/unit/systems/atmosphere_engine_test.cpp`: *; `dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp`: *; `dsp/tests/unit/systems/vorago_engine_test.cpp`: `VoragoEngine_UnpreparedAndDegenerate`, `VoragoEngine_ReportedLatency`; `plugins/vorago/tests/unit/lifecycle_test.cpp`: `Vorago_ProcessorLifecycle:ReportedLatency`; `plugins/vorago/tests/integration/param_surface_test.cpp`: `kLatencySamples`, `Vorago_LatencyIndependentOfParameters`; `plugins/vorago/tests/integration/continuity_test.cpp`: `kLatency`; `plugins/vorago/tests/integration/param_flow_test.cpp`: `kLatencySamples`; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `specs/vorago-phase11-plugin-scaffold/spec.md`: `FR-033`. New files: none.
+
+Vorago's global smear (2048) and the atmosphere blur (1024) run fixed-sample STFTs whose per-frame phase redraw spreads tonal partials 7.9 / 16.1 dB (band RMS) differently at 96 / 192 kHz, and Vorago reports 3072 samples (69.7 ms at 44.1 kHz, 16 ms at 192 kHz). Both stages size their FFT from the rate and pad their latency in their own warm-up / pre-fill, the freeze leg follows the blur latency, and with T5.5's cavern Vorago reports 69.66 ms at every rate; 44.1 kHz is unchanged. Brief: [tasks/T5.6.md](tasks/T5.6.md)
+
+### T5.7 — Shared: phase-vocoder pitch shifter STFT from the rate, wet lag padded to 116.1 ms
+
+- Findings: BR-045 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- Prerequisites: T5.1, T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/processors/pitch_shift_processor.h`: `PhaseVocoderPitchShifter`, `PitchShiftProcessor::getLatencySamples`, `PitchShiftProcessor::getPhaseVocoderFFTSize`, `PitchShiftProcessor::getPhaseVocoderHopSize`, +; `dsp/include/krate/dsp/processors/pitch_shift_processor.cpp`: `PhaseVocoderPitchShifter::prepare`, `PhaseVocoderPitchShifter::process`, `PhaseVocoderPitchShifter::processFrame`; `dsp/include/krate/dsp/systems/harmonizer_engine.h`: `HarmonizerEngine::prepare`, `HarmonizerEngine::processBlock`, `HarmonizerEngine::advanceMutedVoice`; `dsp/include/krate/dsp/primitives/reference_latency_pad.h`: +; `dsp/tests/unit/processors/pitch_shift_processor_test.cpp`: +; `dsp/tests/unit/processors/phase_locking_test.cpp`: *; `dsp/tests/unit/systems/harmonizer_engine_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruinae's harmonizer in PhaseVocoder mode adds its harmony 5120 samples after an undelayed dry path, 116.1 ms at 44.1 kHz and 26.7 ms at 192 kHz. The phase vocoder and the harmonizer's shared analysis size their STFT from the rate, and two ReferenceLatencyPads (internal and shared-analysis paths) hold each path's wet lag at its 44.1 kHz value in ms; the reported latency is 116.1 ms at every rate and 44.1 kHz is unchanged. Brief: [tasks/T5.7.md](tasks/T5.7.md)
+
+### T5.8 — Shared: SpectralFreeze reference pitch and additive normalisation independent of the rate
+
+- Findings: BR-042 (high, CONFIRMED), BR-041 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `dsp/include/krate/dsp/systems/oscillator_adapters.h`: `OscillatorAdapter::prepare`, `OscillatorAdapter::spectralFreezeReferenceHz`, `OscillatorAdapter::initSpectralFreeze`, `OscillatorAdapter::applySpectralFreezePitch`, `OscillatorAdapter::updateAdditiveLevel`, `OscillatorAdapter::prepareAdditiveLevel`, `kSpectralFreezeFftSize`, +; `dsp/tests/unit/systems/selectable_oscillator_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+The SpectralFreeze slot freezes bin 9 of a 1024-point FFT, so its reference pitch rises with the rate and the ±48-semitone clamp lands low notes on one pitch (C2 828 cents sharp at 192 kHz); the additive slot normalises over partials up to the running Nyquist, so its audible partials drop 3.4 / 4.1 dB at 96 / 192 kHz. The SpectralFreeze and Additive FFTs now follow the rate (the reference stays at 387.6 / 421.9 Hz), and the additive set is the partials below min(Nyquist, 22050 Hz); 44.1 kHz renders do not move. Brief: [tasks/T5.8.md](tasks/T5.8.md)
+
+### T5.9 — Shared: SpectralDistortion tilt pivot in Hz, rate-scaled FFT size and setSampleRate; Disrumpo re-rates Spectral with the clock of its band
+
+- Findings: BR-021 (high, CONFIRMED), BR-027 (medium, CONFIRMED), BR-028 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/processors/spectral_distortion.h`: `SpectralDistortion::prepare`, `SpectralDistortion::setActiveFftSize`, `SpectralDistortion::applySpectralTilt`, `SpectralDistortion::latency`, +; `plugins/disrumpo/src/dsp/distortion_adapter.h`: `DistortionAdapter::latencyFor`, `DistortionAdapter::kMaxLatencySamples`, +; `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: `DistortionAdapter::prepare`, `DistortionAdapter::prepareRateDependent`, `DistortionAdapter::updateBlockLatency`, `DistortionAdapter::process`; `plugins/disrumpo/src/dsp/band_processor.h`: `BandProcessor::legacyAlignedLatency`, `BandProcessor::morphTypeLatencyClocked`; `plugins/disrumpo/src/dsp/morph_engine.cpp`: `MorphEngine::prepare`, `MorphEngine::updateLatencyAlignment`; `plugins/disrumpo/src/dsp/morph_engine.h`: +; `plugins/disrumpo/src/plugin_ids.h`: `kMaxReportedLatencySamples`; `dsp/tests/unit/processors/spectral_distortion_test.cpp`: +; `plugins/disrumpo/tests/unit/distortion_adapter_test.cpp`: `DistortionAdapter::latencyFor equals the latency a prepared adapter reports`, +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+SpectralDistortion lays its tilt pivot over [100 Hz, Nyquist] (Tilt 1 moves the band 6.7 / 12.7 dB at 96 / 192 kHz), is never re-rated when Disrumpo clocks its band above the host rate, and sizes its FFT and latency in samples. The pivot is computed against 22050 Hz, a non-allocating `setSampleRate` re-rates the Hz mappings from `prepareRateDependent`, the FFT size scales with the prepare rate, and Disrumpo's Spectral latency becomes the 44.1 kHz value in ms, padded through the adapter's existing dry delay line. 44.1 kHz is unchanged except the two morph presets ruling R26 names. Brief: [tasks/T5.9.md](tasks/T5.9.md)
+
+### T5.10 — Ruinae: voice FFT stages sized from the rate and padded to the 44.1 kHz latency; VCA aligned
+
+- Findings: BR-046 (high, CONFIRMED)
+- Flags: REFERENCE-SOUND, BASELINE, CPU
+- Prerequisites: T5.1, T5.8, T5.9
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `plugins/ruinae/src/engine/ruinae_voice.h`: `RuinaeVoice::prepare`, `RuinaeVoice::noteOn`, `RuinaeVoice::isActive`, `RuinaeVoice::processBlock`, `RuinaeVoice::setOscAType`, `RuinaeVoice::setOscBType`, `RuinaeVoice::setMixMode`, `RuinaeVoice::prepareAllDistortions`, `RuinaeVoice::delaySpectralDry`, `RuinaeVoice::delayVcaGain`, `RuinaeVoice::clearVcaGainDelay`, `RuinaeVoice::resetActiveDistortion`, +; `dsp/include/krate/dsp/primitives/reference_latency_pad.h`: +; `plugins/ruinae/tests/unit/ruinae_voice_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruinae's voice delays SpectralMorph by 1024 samples, Spectral distortion by 512 (with the VCA not aligned) and the Additive / SpectralFreeze oscillators by their FFT, so onsets move by up to 19 ms between rates while the plugin reports no latency. The morph is sized from the rate and every spectral stage is padded by a ReferenceLatencyPad to its 44.1 kHz latency in ms, and the VCA follows the voice's total spectral latency. The pads add nothing at 44.1 kHz; the VCA alignment for Spectral distortion moves those presets at 44.1 kHz and waits for the user's acceptance of the reference-sound table. Brief: [tasks/T5.10.md](tasks/T5.10.md)
+
+### T5.11 — Shared: NoiseOscillator colours against a reference rate; Ruinae and Vorago pass 44.1 kHz
+
+- Findings: BR-043 (high, CONFIRMED), BR-180 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/primitives/noise_oscillator.h`: *; `dsp/include/krate/dsp/systems/oscillator_adapters.h`: `OscillatorAdapter::prepare`; `dsp/include/krate/dsp/processors/ring_modulator.h`: `RingModulator::prepare`; `dsp/include/krate/dsp/systems/noise_organism.h`: `NoiseOrganism::prepare`; `dsp/tests/unit/primitives/noise_oscillator_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +. New files: none.
+
+NoiseOscillator draws white noise of fixed per-sample variance, never prepares its pink filter and uses a per-sample brown leak and one-sample differentiators, so every colour's level and spectrum below 16 kHz move with the rate (white -3.0 / -6.3 dB measured at 96 / 192 kHz). An opt-in `setReferenceRate` derives the white density, a reference-band limit, the pink poles, the brown corner and the differentiator slopes from 44.1 kHz; Ruinae (Noise oscillator, ring-mod carrier) and Vorago (dust carrier) opt in, while Membrum keeps today's law that its level calibration is built on. Brief: [tasks/T5.11.md](tasks/T5.11.md)
+
+### T5.12 — Shared: NoiseGenerator velvet, crackle and rumble compensated for the rate
+
+- Findings: BR-104 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `dsp/include/krate/dsp/processors/noise_generator.h`: `NoiseGenerator::prepare`, `NoiseGenerator::generateNoiseSample`, `+`; `dsp/include/krate/dsp/systems/noise_organism.h`: `NoiseOrganism::kSourceDriveDb` (comment); `dsp/tests/unit/processors/noise_generator_test.cpp`: `+`; `plugins/vorago/tests/block_rate_baseline.txt`, `plugins/iterum/tests/block_rate_baseline.txt`: `+`. New files: none.
+
+The rumble leak and the crackle click decay are mapped from their 44.1 kHz poles with `onePolePoleAtRate`, the crackle burst takes the white source's density gain, and each velvet impulse stays one sample but is scaled by `fs / 44100` so its area (and its level per Hz) matches 44.1 kHz. Every 44.1 kHz render stays bit-identical; NoiseOrganism's calibration table keeps its values and gains a note.
+
+Brief: [tasks/T5.12.md](tasks/T5.12.md)
+
+### T5.13 — Shared: SampleRateReducer and AliasingEffect against a reference rate; CharacterProcessor and Disrumpo pass theirs
+
+- Findings: BR-011 (high, CONFIRMED), BR-117 (high, CONFIRMED), BR-163 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/primitives/sample_rate_reducer.h`: `*`; `dsp/include/krate/dsp/processors/aliasing_effect.h`: `AliasingEffect::prepare`, `+`; `dsp/include/krate/dsp/systems/character_processor.h`: `CharacterProcessor::prepare`, `CharacterProcessor::reset`, `CharacterProcessor::processDigitalVintage`, `+`; `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: `DistortionAdapter::prepareRateDependent`; `dsp/tests/unit/primitives/sample_rate_reducer_test.cpp`, `dsp/tests/unit/processors/aliasing_effect_test.cpp`, `dsp/tests/unit/systems/character_processor_test.cpp`: `+`; `plugins/iterum/tests/block_rate_baseline.txt`, `plugins/ruinae/tests/block_rate_baseline.txt`, `plugins/disrumpo/tests/block_rate_baseline.txt`: `+`. New files: none.
+
+`SampleRateReducer` gains an opt-in reference rate: its hold, interpolation step, jitter and smoothing are read against it, factor 1 stays the identity, and without a reference nothing changes. CharacterProcessor passes 44.1 kHz and runs its bit crusher on a 44.1 kHz-equivalent clock; Disrumpo passes 44.1 kHz times the band's clock factor to the reducer and to `AliasingEffect`, so a 44.1 kHz host is unchanged at every Oversample Max and the Digital 80s / Lo-Fi eras and SampleReduce / Aliasing sound the same in Hz at every rate.
+
+Brief: [tasks/T5.13.md](tasks/T5.13.md)
+
+### T5.14 — Shared: CrossfadingDelayLine change threshold in time
+
+- Findings: BR-116 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `dsp/include/krate/dsp/primitives/crossfading_delay_line.h`: `CrossfadingDelayLine::prepare`, `CrossfadingDelayLine::setDelaySamples`, `CrossfadingDelayLine::kCrossfadeThresholdSamples`, `+`; `dsp/include/krate/dsp/systems/feedback_ecology.h`: `FeedbackEcology::kDefaultDelayWanderFraction` (comments); `dsp/tests/unit/primitives/crossfading_delay_line_test.cpp`: `+`; `dsp/tests/unit/primitives/crossfading_delay_line_tap_cache_test.cpp`: `FrozenXfadeDelay::prepare`, `FrozenXfadeDelay::setDelaySamples`, `FrozenXfadeDelay::kCrossfadeThresholdSamples`; `dsp/tests/unit/systems/feedback_ecology_test.cpp`: `TEST_CASE FeedbackEcology_SampleRate`, `TEST_CASE FeedbackEcology_Dormancy`; `plugins/iterum/tests/block_rate_baseline.txt`, `plugins/ruinae/tests/block_rate_baseline.txt`, `plugins/vorago/tests/block_rate_baseline.txt`: `+`. New files: none.
+
+The 100-sample crossfade threshold becomes a member computed in `prepare()` with `referenceScaledSamples(100, fs)`, 2.268 ms at every rate, and the constant is renamed so no caller can read a sample count that is only right at 44.1 kHz. FeedbackEcology's wander table keeps its values (its 44.1 kHz derivation now holds at every rate); the routing of delay modulation through the crossfading line is raised as a question, not changed.
+
+Brief: [tasks/T5.14.md](tasks/T5.14.md)
+
+### T5.15 — Shared: DCBlocker pole in double without the 0.9999 clamp
+
+- Findings: BR-232 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `dsp/include/krate/dsp/primitives/dc_blocker.h`: `DCBlocker::calculateCoefficient`; `dsp/include/krate/dsp/processors/oversampled_residual_path.h`: `OversampledResidualPath::prepare` (comment); `dsp/tests/unit/primitives/dc_blocker_test.cpp`: `+`; `dsp/tests/unit/processors/oversampled_residual_path_test.cpp`: `TEST_CASE OversampledResidualPath_ResetAndFinite`; `plugins/disrumpo/tests/block_rate_baseline.txt`, `plugins/profundum/tests/block_rate_baseline.txt`: `+`. New files: none.
+
+The pole is computed in double and bounded at `1 - 1e-7` instead of 0.9999, so a 10 Hz corner stays 10 Hz up to 1.536 MHz clocked and Profundum's 2 Hz residual blockers keep 2 Hz at 192 kHz. Disrumpo's oversampled shapers get their tails back at 88.2 kHz and above; no 44.1 kHz render moves beyond the last bit.
+
+Brief: [tasks/T5.15.md](tasks/T5.15.md)
+
+### T5.16 — Shared: FractalDistortion and HilbertTransform correct at clocked rates above 192 kHz
+
+- Findings: BR-022 (high, CONFIRMED), BR-235 (low, PLAUSIBLE)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS, VERIFY-FIRST, CPU (added: the Hilbert per-sample path changes; see the brief)
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `dsp/include/krate/dsp/processors/fractal_distortion.h`: `FractalDistortion::prepare`; `dsp/include/krate/dsp/primitives/hilbert_transform.h`: `*`; `dsp/tests/unit/processors/fractal_distortion_test.cpp`: `+`; `dsp/tests/unit/primitives/hilbert_transform_test.cpp`: `TEST_CASE HilbertTransform sample rate clamping high`, `TEST_CASE HilbertTransform getLatencySamples`, `TEST_CASE HilbertTransform noexcept guarantees`, `+`; `plugins/disrumpo/tests/block_rate_baseline.txt`: `+`. New files: none.
+
+FractalDistortion loses its 192 kHz clamp, so its decay highpasses, crossovers and smoothers keep their Hz when Disrumpo clocks it at 352.8 kHz and above. HilbertTransform, if the VERIFY-FIRST image-rejection test confirms BR-235, runs Niemitalo's 44.1 kHz design on a strided 44.1 kHz-equivalent clock above 48 kHz, keeping its 20 Hz - 22 kHz quadrature at every rate with the latency equal in ms; 44.1 and 48 kHz stay bit-identical.
+
+Brief: [tasks/T5.16.md](tasks/T5.16.md)
+
+### T5.17 — Shared: GranularDistortion history and AllpassSaturator damping against a reference rate; Disrumpo passes its clock factor
+
+- Findings: BR-023 (high, CONFIRMED), BR-024 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `dsp/include/krate/dsp/processors/granular_distortion.h`: `*`; `dsp/include/krate/dsp/processors/allpass_saturator.h`: `AllpassSaturator::setDamping`, `AllpassSaturator::decayToFeedbackAndCutoff`, `AllpassSaturator::prepare`, `+`; `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: `DistortionAdapter::prepareRateDependent`, `DistortionAdapter::routeParamsToProcessor`; `dsp/tests/unit/processors/granular_distortion_test.cpp`, `dsp/tests/unit/processors/allpass_saturator_tests.cpp`, `plugins/disrumpo/tests/unit/distortion_adapter_test.cpp`: `+`; `plugins/disrumpo/tests/block_rate_baseline.txt`: `+`. New files: none.
+
+GranularDistortion's history becomes a span in time (32767 samples at an opt-in reference rate) in a ring sized at `prepare()`, and AllpassSaturator maps its damping and its Karplus-Strong cutoff against opt-in reference rates. Disrumpo passes 44.1 kHz times the clock factor (Granular, Karplus) and times `min(clock factor, 4)` (damping) and deletes its adapter-local damping remap, so a 44.1 kHz host is unchanged at every Oversample Max and Position and damping mean the same ms and Hz at every host rate. Starts after T5.13 (both edit `DistortionAdapter::prepareRateDependent`).
+
+Brief: [tasks/T5.17.md](tasks/T5.17.md)
+
+### T5.18 — Shared: FDN and Aether damping through jotDampingCoeff
+
+- Findings: BR-044 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS, CPU (added: the control-rate damping recompute costs more per channel; see the brief)
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `dsp/include/krate/dsp/effects/fdn_reverb.h`: `FDNReverb::setParamsInternal`; `dsp/include/krate/dsp/effects/aether_reverb.h`: `AetherReverb::updateDecayAndDamping`; `dsp/tests/unit/effects/fdn_reverb_test.cpp`, `dsp/tests/unit/effects/aether_reverb_test.cpp`: `+`; `plugins/ruinae/tests/block_rate_baseline.txt`, `plugins/seraphis/tests/block_rate_baseline.txt`, `plugins/vorago/tests/block_rate_baseline.txt`: `+`. New files: none.
+
+Both reverbs take their in-loop damping coefficient from the shared `jotDampingCoeff`, which solves the 44.1 kHz coefficient, keeps its corner in Hz and re-derives it at the running rate. The per-band T60 (250 Hz to 8 kHz) then matches 44.1 kHz at every rate (Ruinae Hall's 8 kHz tail was +64 % at 96 kHz and +93 % at 192 kHz), and the 44.1 kHz sound moves only in the last bits.
+
+Brief: [tasks/T5.18.md](tasks/T5.18.md)
+
+### T5.19 — Shared: residual band grid, envelope and tilt in Hz; ResidualSynthesizer hop follows the frame clock
+
+- Findings: BR-064 (high, CONFIRMED), BR-065 (high, CONFIRMED), BR-187 (high, CONFIRMED), BR-188 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 330 min
+- Touches: `dsp/include/krate/dsp/processors/residual_types.h`: `getResidualBandCenters`, `getResidualBandEdges` (docs); `dsp/include/krate/dsp/processors/residual_analyzer.h`: `ResidualAnalyzer::analyzeFrame`, `ResidualAnalyzer::extractSpectralEnvelope`, `ResidualAnalyzer::computeTotalEnergy`; `dsp/include/krate/dsp/processors/residual_synthesizer.h`: `*`; `dsp/include/krate/dsp/processors/spectral_coring_estimator.h`: `SpectralCoringEstimator::estimateResidual`; `plugins/innexus/src/processor/processor.cpp`: `Processor::setActive`, `Processor::process:entry`, `Processor::process:block-params`, `+`; `plugins/innexus/src/processor/processor.h`: `+`; `plugins/innexus/src/processor/processor_state.cpp`: `Processor::applyState`; `dsp/tests/unit/processors/residual_synthesizer_tests.cpp`, `dsp/tests/unit/processors/residual_analyzer_tests.cpp`, `dsp/tests/unit/processors/spectral_coring_estimator_tests.cpp`, `plugins/innexus/tests/integration/residual_integration_tests.cpp`: `+`; `plugins/innexus/tests/block_rate_baseline.txt`: `+`. New files: none.
+
+The residual band layout is read in Hz (fractions of the 44.1 kHz Nyquist) by the analyzer, the live coring estimator and the synthesizer, with the level scaled by the analysis and host rates, so a residual plays at its analysed Hz and level at every host rate (ruling R27 (a)). The synthesizer runs its own overlap-add clock with a frame that keeps its duration in ms and latches frames, each frame granting the samples of one analysis hop, which removes the gaps and cuts when host and file rates differ; Innexus prepares it from the host rate and keeps its analysis geometry in sync without allocating. 44.1 kHz with a 44.1 kHz analysis renders as today.
+
+Brief: [tasks/T5.19.md](tasks/T5.19.md)
+
+### T5.20 — Shared: BowExciter and ModalResonatorBank take their reference rate; Innexus opts in at 44.1 kHz
+
+- Findings: BR-189 (high, CONFIRMED), BR-068 (medium, PLAUSIBLE)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS, VERIFY-FIRST
+- Prerequisites: T1.13
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `dsp/include/krate/dsp/processors/modal_resonator_bank.h`: `ModalResonatorBank::setRateInvariantExcitation`, `retuneModes`, `updateDampingLaw`, `getModalAmplitudeSq`, `getModeFrequency`, `getLiveModeFrequency`, `referenceModeTo48k`, `referencedModeFrequency`, `computeModeCoefficients`, +; `dsp/include/krate/dsp/processors/bow_exciter.h`: `BowExciter::setRateReferencedNoise`, `BowExciter::updateNoiseRateScale`, +; `plugins/innexus/src/processor/innexus_voice.h`: `InnexusVoice::prepare`; `dsp/tests/unit/processors/test_modal_bank_rate_invariance.cpp`: +; `dsp/tests/unit/processors/bow_exciter_test.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
+
+The bank's and the bow's rate opt-ins take their reference rate as an argument (default 48 kHz, so Membrum is unchanged), and Innexus enables both in `InnexusVoice::prepare` with 44.1 kHz, which leaves its 44.1 kHz render exact and brings the other rates (48 kHz included) to it. BR-068 is verified on the plugin's bow rows before the bow call is kept; the impact contact noise stays on its 48 kHz anchor, which is already the same share at every rate. Brief: [tasks/T5.20.md](tasks/T5.20.md)
+
+### T5.21 — Shared: WaveguideString burst scratch reserved in prepare for the longest loop
+
+- Findings: BR-087 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `dsp/include/krate/dsp/processors/waveguide_string.h`: `WaveguideString::prepare`, `WaveguideString::noteOn`, +; `dsp/tests/unit/processors/waveguide_string_test.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +. New files: none.
+
+`noteOn` builds its noise burst in two 4096-sample stack arrays, so loops longer than that (f0 below 46.9 Hz at 192 kHz) start partly empty and lose up to 3.7 dB. The burst and comb scratch are reserved in `prepare()` for the longest loop the delay line holds, and `noteOn` fills the whole loop; loops of 4096 samples or fewer, so every 44.1 and 48 kHz render, are unchanged. Brief: [tasks/T5.21.md](tasks/T5.21.md)
+
+### T5.22 — Shared: BBD compander times and tape splice click derived from the rate
+
+- Findings: BR-164 (medium, CONFIRMED), BR-166 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `dsp/include/krate/dsp/effects/bbd_delay.h`: `BBDDelay::prepare`, `BBDDelay::applyCompression`, `BBDDelay::applyExpansion`, +; `dsp/include/krate/dsp/effects/tape_delay.h`: `TapeDelay::prepare`, `TapeDelay::process`, `TapeDelay::generateSpliceClick`, +; `dsp/tests/unit/effects/bbd_delay_test.cpp`: +; `dsp/tests/unit/effects/tape_delay_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+The BBD compander's four per-sample coefficients are computed in `prepare()` through `onePoleCoeffAtRate`, so its attack and release keep their 44.1 kHz times in ms. The tape splice click becomes the 44.1 kHz click resampled in time with an `llround` length, because the verifiers measured a deterministic pattern at fixed fractions of fs that density compensation (the design's wording) would not fix; both effects stay bit-identical at 44.1 kHz. Brief: [tasks/T5.22.md](tasks/T5.22.md)
+
+### T5.23 — Profundum: cap taper, residual notches and base-band alignment keyed to the 44.1 kHz reference
+
+- Findings: BR-113 (medium, PLAUSIBLE), BR-239 (low, CONFIRMED), BR-240 (low, PLAUSIBLE)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS, VERIFY-FIRST
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none (BR-113 stops for the user after BR-239 and BR-240 are committed: the taper's rate dependence is ratified in C-8 (i) and pinned by 48 kHz tests)
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/processors/oversampled_residual_path.h`: `OversampledResidualPath::prepare`, +; `dsp/include/krate/dsp/processors/harmonic_fold.h`: `HarmonicFold::prepare`, `HarmonicFold::processStage`, `HarmonicFold::resetResidual`, +; `dsp/include/krate/dsp/systems/profundum_core.h`: `ProfundumCore::prepareExcitation`, `ProfundumCore::exciteRun`, `ProfundumCore::clearExcitationResidual`, +; `dsp/include/krate/dsp/processors/rectifier.h`: `Rectifier::prepare`, +; `dsp/include/krate/dsp/processors/spectral_shape_recipe.h`: `SpectralShapeRecipe::evaluateMaskAt`, +; `dsp/include/krate/dsp/systems/anchor_oscillator.h`: `AnchorOscillator::prepare`, `AnchorOscillator::taperWeight`, `AnchorOscillator::refreshTaper`; `dsp/tests/unit/processors/oversampled_residual_path_test.cpp`: `OversampledResidualPath_ResidualNotches`, +; `dsp/tests/unit/processors/harmonic_fold_test.cpp`: +; `dsp/tests/unit/processors/spectral_shape_recipe_test.cpp`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +. New files: none.
+
+One residual-notch helper in `oversampled_residual_path.h` replaces four private copies; above 44.1 kHz it places the notches so the response below 16 kHz matches the 44.1 kHz one within 0.3 dB per set. The base-band / residual alignment is built only if a two-stage test shows the split hump breaks the 1.5 dB spectrum bar; the cap taper (BR-113) is measured and then waits for the user's ruling on the ratified C-8 (i). Brief: [tasks/T5.23.md](tasks/T5.23.md)
+
+### T5.24 — Shared: BiquadSectionD primitive; MassDynamics sidechain factor from the base rate with a double high-pass
+
+- Findings: BR-241 (high, CONFIRMED), BR-249 (medium, PLAUSIBLE)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS, VERIFY-FIRST
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `dsp/include/krate/dsp/processors/crossover_filter.h`: `detail::BiquadSectionD`, `detail::allpassSectionD`, +; `dsp/include/krate/dsp/primitives/lowpass_biquad_d.h`: *; `dsp/include/krate/dsp/systems/mass_dynamics.h`: `BassCompressor::prepare`, `BassCompressor::reset`, `BassCompressor::configureDetector`, `BassCompressor::detect`, `BassCompressor::stateFinite`, `BassCompressor::hp_`, `MassDynamics::prepare`, `MassDynamics::setOversamplingFactor`, +; `dsp/tests/unit/systems/mass_dynamics_oversampling_test.cpp`: `MassDynamics_OversamplingFactorFallback`, `MassDynamics_OversamplingActiveRange`, +; `dsp/tests/unit/systems/mass_dynamics_probe.h`: +; `dsp/tests/CMakeLists.txt`: +; `dsp/CMakeLists.txt`: +; `dsp/lint_all_headers.cpp`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +. New files: `dsp/include/krate/dsp/primitives/biquad_section_d.h`, `dsp/tests/unit/primitives/biquad_section_d_test.cpp`.
+
+The double-precision section moves out of `crossover_filter.h` into a Layer-1 primitive with low-pass, high-pass and all-pass designs, and `LowpassBiquadD` becomes one of them. MassDynamics caps its sidechain at 192 kHz (4x up to 48 kHz, 2x up to 96 kHz, off above) and runs its detector high-pass pair in double, which removes the unstable 20 Hz corner at 176.4 / 192 kHz behind Hardstyle Kick's 1.1 s tail. Brief: [tasks/T5.24.md](tasks/T5.24.md)
+
+### T5.25 — Shared: envelope coefficients, stage state and phase in double
+
+- Findings: BR-119 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `dsp/include/krate/dsp/primitives/envelope_utils.h`: `StageCoefficients`, `calcEnvCoefficients`; `dsp/include/krate/dsp/primitives/adsr_envelope.h`: *; `dsp/include/krate/dsp/processors/multi_stage_envelope.h`: *; `dsp/include/krate/dsp/systems/vorago_voice.h`: `VoragoVoice::shapeAttack`, `VoragoVoice::attackSamples_`, +; `dsp/tests/unit/primitives/envelope_utils_test.cpp`: +; `dsp/tests/unit/primitives/adsr_envelope_test.cpp`: +; `dsp/tests/unit/processors/multi_stage_envelope_test.cpp`: +; `plugins/{vorago,ruinae,innexus,profundum,seraphis,membrum}/tests/block_rate_baseline.txt`: +. New files: none.
+
+`calcEnvCoefficients` computes in double and both envelope classes keep their one-pole state, coefficients and stage phase in double while `process()` still returns float, so a 120 s Vorago stage at 176.4 / 192 kHz no longer stalls at 50 % and jumps. Vorago's stage-0 workaround reads the envelope's now exact progress instead of its own mirror counter. Brief: [tasks/T5.25.md](tasks/T5.25.md)
+
+### T5.26 — Shared: OrbitModulator radius in double
+
+- Findings: BR-251 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `dsp/include/krate/dsp/processors/orbit_modulator.h`: `OrbitModulator::initState`, `OrbitModulator::axisTarget`, `OrbitModulator::advanceControlStep`, `OrbitModulator::radius_`; `dsp/tests/unit/processors/orbit_modulator_test.cpp`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +. New files: none.
+
+The orbit radius envelope becomes a double accumulator, cast to float only in `axisTarget`, so slow Spatial Growth decays (minutes) keep their defined time within 2 % at every rate instead of drifting by up to 18 % at 192 kHz. Only Seraphis consumes it; 44.1 kHz moves by at most 1.3 %, toward the defined time. Brief: [tasks/T5.26.md](tasks/T5.26.md)
+
+### T5.27 — Shared: OnePoleSmoother completes at every rate
+
+- Findings: BR-250 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- Prerequisites: T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `dsp/include/krate/dsp/primitives/smoother.h`: `OnePoleSmoother::OnePoleSmoother`, `OnePoleSmoother::configure`, `OnePoleSmoother::setTarget`, `OnePoleSmoother::process`, `OnePoleSmoother::isComplete`, `OnePoleSmoother::advanceSamples`, `OnePoleSmoother::snapTo`, `OnePoleSmoother::setSampleRate`, +; `dsp/tests/unit/primitives/smoother_test.cpp`: +; `plugins/{iterum,disrumpo,ruinae,innexus,gradus,membrum,seraphis,vorago,profundum}/tests/block_rate_baseline.txt`: +. New files: none.
+
+`OnePoleSmoother` snaps to its target when a step makes no progress or the gap is within `max(1e-4, ulp(target) / (1 - coeff))`, so a smoother that stalls short of its target at 88.2 to 192 kHz now completes and its `isComplete()`-gated fast paths engage. `advanceSamples(n)` is proven equal to n `process()` calls under every partition; every plugin's fingerprint and CPU lane are checked. Brief: [tasks/T5.27.md](tasks/T5.27.md)
+
+### T5.28 — Shared: ConstantTime portamento and the self-oscillating filter glide on PreciseLinearRamp
+
+- Findings: BR-247 (high, CONFIRMED), BR-248 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.10
+- Model: opus
+- Runs alone: no
+- Ruling: none (builds on R10 (a), which proceeds)
+- Estimate: 210 min
+- Touches: `dsp/include/krate/dsp/processors/mono_handler.h`: MonoHandler::MonoHandler, ::prepare, ::setPortamentoTime, ::processPortamento, ::setGlideMode, ::reset, ::updatePortamentoTarget, ::enterGlideMode, ::preciseRetime, ::portamentoRamp_; `dsp/include/krate/dsp/processors/self_oscillating_filter.h`: SelfOscillatingFilter::prepare, ::reset, ::process, ::noteOn, ::setFrequency, ::setCutoffModulated, ::setGlide, ::frequencyRamp_; `dsp/tests/unit/processors/mono_handler_glide_test.cpp`: monoReplay, MonoHandler_GlideModeConstantTimeUnchanged, MonoHandler_GlideModeSwitch; `dsp/tests/unit/processors/self_oscillating_filter_tests.cpp`: +; `dsp/tests/CMakeLists.txt`: +; `specs/profundum-phase4-drop-note-behaviour/spec.md`: FR-021; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +; new `dsp/tests/unit/processors/mono_handler_glide_time_test.cpp`
+- ConstantTime portamento leaves its float32 `LinearRamp` in semitones (glide time off by up to 49 % between rates, a stall at 176.4 / 192 kHz) and runs, like the other two glide modes, on the double, sample-counted `PreciseLinearRamp` T2.10 moved into `smoother.h`, so every glide ends after exactly `llround(T x fs)` samples. SelfOscillatingFilter's Hz glide moves onto the same ramp, which removes the float stall that leaves Ruinae's per-sample retargeted cutoff 2.5 to 93 cents flat. The bit-identity test of ConstantTime is restated against the exact law under ruling R10.
+- Brief: [tasks/T5.28.md](tasks/T5.28.md)
+
+### T5.29 — Shared: ChaosModSource attractor step and coupling in time
+
+- Findings: BR-025 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `dsp/include/krate/dsp/processors/chaos_mod_source.h`: ChaosModSource::prepare, ::reset, ::process, ::processBlock, ::updateAttractor, +; `dsp/tests/unit/processors/chaos_mod_source_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; no new files
+- The attractor's 32-sample update becomes a `ControlClock` tick of `referenceTime(32, fs)`, so it steps once per 32 / 44100 s at every rate, and `dt` and the coupling kick are scaled by the tick's seconds (exactly 1 at 44.1 kHz). This keeps the per-tick Euler step equal to 44.1 kHz's, where scaling `dt` alone would change the attractor itself (measured: Lorenz at speed 5 collapses at 44.1 kHz and not at 48 kHz). It closes the 13 `modmatrix-chaos` rate rows of Ruinae (x2.18 speed at 96 kHz, x4.35 at 192 kHz).
+- Brief: [tasks/T5.29.md](tasks/T5.29.md)
+
+### T5.30 — Shared: PitchDetector default window from the rate; PitchFollowerSource and the PitchTracker of the harmonizer follow
+
+- Findings: BR-026 (high, CONFIRMED), BR-118 (high, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 210 min
+- Touches: `dsp/include/krate/dsp/primitives/pitch_detector.h`: PitchDetector::prepare, PitchDetector::push, +; `dsp/include/krate/dsp/primitives/pitch_tracker.h`: PitchTracker::prepare; `dsp/tests/unit/primitives/pitch_detector_test.cpp`: +; `dsp/tests/unit/primitives/pitch_tracker_test.cpp`: +; `dsp/tests/unit/processors/pitch_follower_source_test.cpp`: +; `dsp/tests/unit/systems/harmonizer_engine_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; no new files
+- PitchDetector's default argument becomes "derive from the rate": a window of the next power of two at or above `256 x fs / 44100`, the lag capped at `llround(255 x fs / 44100)` and the hop at `llround(64 x fs / 44100)`, so the detectable range stays 173-1000 Hz and the hop 1.45 ms at every rate (today the floor rises to 376 Hz at 96 kHz and 753 Hz at 192 kHz). PitchTracker takes its hop from the detector; PitchFollowerSource and HarmonizerEngine pick the change up through the default argument, and callers that pass a window keep today's behaviour.
+- Brief: [tasks/T5.30.md](tasks/T5.30.md)
+
+### T5.31 — Shared: Rungler CV filter cutoff anchored to 22050 Hz
+
+- Findings: BR-047 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `dsp/include/krate/dsp/processors/rungler.h`: Rungler::updateFilterCutoff, +; `dsp/tests/unit/processors/rungler_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; no new files
+- The CV smoothing cutoff `5 x (Nyquist / 5)^(1 - amount)` takes the 44.1 kHz Nyquist, `kVoicingReferenceNyquistHz`, in place of the running one, so the Filter percentage gives the same cutoff in Hz at every rate (today 1.47x at 96 kHz and 2.09x at 192 kHz at 50 %) and the 44.1 kHz expression stays bit-identical. The OnePoleLP's own `0.495 x fs` clamp stays the only upper bound.
+- Brief: [tasks/T5.31.md](tasks/T5.31.md)
+
+### T5.32 — Vorago: noise-path constants in time: StochasticFilter walk, ResonanceDriftNetwork slew ceilings, noise-bus decorrelator
+
+- Findings: BR-238 (low, CONFIRMED), BR-105 (medium, CONFIRMED), BR-106 (low, PLAUSIBLE)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS, VERIFY-FIRST
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 270 min
+- Touches: `dsp/include/krate/dsp/processors/stochastic_filter.h`: StochasticFilter::prepare, ::calculateWalkValue, ::calculateLorenzValue, +; `dsp/include/krate/dsp/systems/resonance_drift_network.h`: ResonanceDriftNetwork::prepare, ::setSlewCeilings, ::applyDefaults, ::updateControl, +; `dsp/include/krate/dsp/systems/vorago_voice.h`: VoragoVoice::prepare, VoragoVoice::renderOneChunk, +; `dsp/tests/unit/processors/stochastic_filter_test.cpp`: +; `dsp/tests/unit/systems/resonance_drift_network_test.cpp`: ResonanceDriftNetwork_SlewLimit, +; `dsp/tests/unit/systems/vorago_voice_test.cpp`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; no new files
+- StochasticFilter's Walk step follows `sqrt(dt)` anchored to 32 / 44100 s and its Lorenz `dt` the tick's time, so the noise-filter wander spreads alike at every rate (today -32 % at 96 kHz, -52 % at 192 kHz). ResonanceDriftNetwork's slew ceilings stay in octaves per step at 44.1 kHz and are converted to the running rate, so a one-octave resonance retune takes 72.6 ms everywhere (today 16.7 ms at 192 kHz). The decorrelator's rate dependence (BR-106) is verified first against the 1.5 dB spectrum bar, where it is expected to measure 1.39-1.41 dB and so be refuted.
+- Brief: [tasks/T5.32.md](tasks/T5.32.md)
+
+### T5.33 — Innexus: analysis at a fixed internal rate: halfband decimation in front of the live and sample pipelines; harmonic physics from the call period
+
+- Findings: BR-063 (high, CONFIRMED), BR-066 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, BASELINE, CPU
+- Prerequisites: T3.33
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 330 min
+- Touches: `plugins/innexus/src/dsp/live_analysis_pipeline.h`: LiveAnalysisPipeline::samplesToNextFrame, +; `plugins/innexus/src/dsp/live_analysis_pipeline.cpp`: LiveAnalysisPipeline::prepare, ::reset, ::pushSamples, ::runAnalysis, ::samplesToNextFrame; `plugins/innexus/src/dsp/sample_analyzer.cpp`: SampleAnalyzer::analyzeOnThread; `plugins/innexus/src/dsp/harmonic_physics.h`: HarmonicPhysics::prepare, HarmonicPhysics::applyDynamics, +; `plugins/innexus/src/processor/processor.cpp`: Processor::setupProcessing, Processor::setActive, Processor::applyHarmonicPhysics, Processor::nextCut, Processor::process:frame-load, Processor::process:loop-frames; `plugins/innexus/src/processor/processor.h`: Processor::applyHarmonicPhysics; `plugins/innexus/CMakeLists.txt`: +; `plugins/innexus/tests/CMakeLists.txt`: +; `plugins/innexus/tests/unit/processor/test_harmonic_physics.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; new `plugins/innexus/src/dsp/analysis_decimator.h`, `plugins/innexus/tests/unit/processor/live_analysis_rate_tests.cpp`
+- A new Innexus `AnalysisDecimator` (the shared `PolyphaseHalfbandOversampler`, factor 1, 2 or 4 from `rateScaledPow2`) feeds the live pipeline and the sample analyser at 44.1 or 48 kHz, so windows, hops, the F0 floor (86 Hz Low Latency, 21.5 Hz High Precision) and every frame-counted constant keep their 44.1 / 48 kHz values; frames come every `512 x D` host samples and the processor's hop cut and live residual hop follow. HarmonicPhysics implements FR-018: its persistence, inertia and entropy factors are raised to `k = period / (512 / 44100 s)`, exactly today's expressions at k = 1. 88.2 and 176.4 kHz then analyse exactly as 44.1 kHz, 96 and 192 kHz exactly as 48 kHz; the 48 / 44.1 frame ratio left in the shared DSP headers is reported, not hidden.
+- Brief: [tasks/T5.33.md](tasks/T5.33.md)
+
+### T5.34 — Innexus: evolution RandomWalk step scaled with the square root of the rate
+
+- Findings: BR-067 (low, CONFIRMED)
+- Flags: REFERENCE-SOUND, BASELINE, MACOS
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `plugins/innexus/src/dsp/evolution_engine.h`: EvolutionEngine::prepare, EvolutionEngine::advance, +; `plugins/innexus/tests/integration/test_evolution_engine.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; no new files
+- The RandomWalk step is multiplied by `sqrt(fs / 44100)`, computed in `prepare()` and exactly 1.0 at 44.1 kHz by a branch, so the walk's variance per second is the same at every rate (today the spread is x0.678 at 96 kHz and x0.479 at 192 kHz). The RNG draw sequence and the 44.1 kHz render are unchanged.
+- Brief: [tasks/T5.34.md](tasks/T5.34.md)
+
+### T5.35 — Membrum: snare-wire noise through LevelCalibration::rateGain
+
+- Findings: BR-086 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none (builds on R12 (a), which proceeds)
+- Estimate: 120 min
+- Touches: `plugins/membrum/src/dsp/pad_receivers.h`: PadReceiverBank::prepare, PadReceiverBank::configurePad, PadReceiverBank::process, +; `plugins/membrum/tests/unit/processor/test_coupling_receivers.cpp`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; no new files
+- The coupling receivers' snare-wire noise gets the same rate calibration as every other Membrum noise source: a `LevelCalibration::RateGainCurve<17>` over the noise-layer cutoff, built in `prepare()` and read in `configurePad`, holds the buzz at its 48 kHz level at every rate (today 2-6 dB down at 88.2-192 kHz). 48 kHz renders stay bit-identical; 44.1 kHz drops by about 0.4 dB to the reference, and the four `coupling` rate rows close.
+- Brief: [tasks/T5.35.md](tasks/T5.35.md)
+
+### T5.36 — Iterum: Shimmer pitch and tail across rates, PitchShiftProcessor measured alone
+
+- **Findings:** BR-167 (medium, PLAUSIBLE)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST (BR-167)
+- **Prerequisites:** T2.12
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/core/ring_splice_search.h`: detail::kRingSpliceMaxMatch; `dsp/include/krate/dsp/processors/pitch_shift_processor.h`: PitchSyncGranularShifter::prepare, + ; `dsp/include/krate/dsp/processors/pitch_shift_processor.cpp`: PitchSyncGranularShifter::beginSplice; `dsp/tests/CMakeLists.txt`: + ; `plugins/iterum/tests/block_rate_baseline.txt`: + ; new `dsp/tests/unit/processors/pitch_sync_rate_test.cpp`, `dsp/tests/unit/effects/shimmer_delay_rate_test.cpp`
+
+The PitchSync shifter and the ShimmerDelay loop are measured alone at six rates (shifted pitch against the definition, per-echo loop gain, release, L/R correlation), with a bisection over pitch mode, diffusion, filter and shift. The lead is the splice match window, capped at 256 samples (5 ms at 44.1 / 48 kHz, 1.3 ms at 192 kHz), which sets the crossfade gain and so the loop gain: if confirmed, the cap becomes `referenceScaledSamples(256, fs)` (44.1 kHz bit-identical); any other cause is reported, not fixed here. [Brief](tasks/T5.36.md)
+
+### T5.37 — Ruinae: 12.5 to 16 kHz roll-off at 44.1 and 48 kHz measured per stage
+
+- **Findings:** BR-181 (medium, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 210 min
+- **Touches:** `dsp/include/krate/dsp/primitives/polyblep_oscillator.h`: PolyBlepOscillator::prepare, PolyBlepOscillator::process, + ; `dsp/include/krate/dsp/systems/oscillator_adapters.h`: OscillatorAdapter::prepare; `dsp/tests/CMakeLists.txt`: + ; `plugins/ruinae/tests/CMakeLists.txt`: + ; `plugins/ruinae/tests/block_rate_baseline.txt`: + ; new `dsp/tests/unit/primitives/polyblep_reference_rate_test.cpp`, `plugins/ruinae/tests/integration/hf_band_rate_attribution_test.cpp`
+
+A per-stage Ruinae render (saw vs sine, filter, delays, plate) attributes the extra 12.47-16 kHz energy above 44.1 kHz; the verifiers computed the oscillator share as the 4-sample `polyBlep4` kernel's `sinc^4(f / fs)` roll-off. `PolyBlepOscillator` gains an opt-in `setReferenceRate(refFs)` that keeps the kernel's width in time above refFs, and Ruinae's PolyBLEP slot opts in at 44.1 kHz (44.1 kHz bit-identical). Delay and reverb shares are reported as follow-ups with their numbers. [Brief](tasks/T5.37.md)
+
+### T5.38 — Ruinae: Xenoform and Glass_Automaton level outliers bisected by section
+
+- **Findings:** BR-182 (medium, PLAUSIBLE)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST (BR-182)
+- **Prerequisites:** T5.8, T5.10, T5.11
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 210 min
+- **Touches:** `dsp/include/krate/dsp/processors/chaos_oscillator.h`: ChaosOscillator::updateDt, + ; `dsp/tests/unit/processors/chaos_oscillator_test.cpp`: + ; `plugins/ruinae/tests/CMakeLists.txt`: + ; `plugins/ruinae/tests/block_rate_baseline.txt`: + ; new `plugins/ruinae/tests/integration/preset_rate_outlier_attribution_test.cpp`
+
+Xenoform's +17.7 / +22.2 dB at 96 / 192 kHz comes from the Duffing chaos oscillator's integration step, fixed at 0.01 per sample, so its dynamics run 4.35x faster at 192 kHz against a rate-correct drive: the step becomes `0.01 x 44100 / fs` (exactly 0.01 at 44.1 kHz by a branch), verified by a statistics test. Glass_Automaton and Vowel_Ghost are bisected by section through the real Processor and each remaining row is attributed to its owning finding or reported as a follow-up. [Brief](tasks/T5.38.md)
+
+### T5.39 — Innexus: physical-model pitch and envelope times across rates re-measured
+
+- **Findings:** BR-190 (medium, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- **Prerequisites:** T5.20, T3.32
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `plugins/innexus/tests/CMakeLists.txt`: + ; `plugins/innexus/tests/block_rate_baseline.txt`: + ; new `plugins/innexus/tests/integration/physical_model_rate_attribution_test.cpp`
+
+After the modal bank is prepared for the rate (T1.13), rate-referenced at 44.1 kHz (T5.20) and notes land at their offsets (T3.32), BR-190's pitch and release rows are re-run and the passing ones deleted. Each remaining row is attributed by an Innexus test that reads the mode frequencies set on the bank, the bank alone, the exciter, the note-off sample and the release of envelope, resonator and residual separately; no production code changes, and a newly named stage becomes a follow-up. [Brief](tasks/T5.39.md)
+
+### T5.40 — Gradus: audition level and spectrum by rate re-measured
+
+- **Findings:** BR-200 (low, PLAUSIBLE)
+- **Flags:** REFERENCE-SOUND, BASELINE, VERIFY-FIRST (BR-200)
+- **Prerequisites:** T3.24
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 120 min
+- **Touches:** `plugins/gradus/src/dsp/audition_voice.h`: AuditionVoice::prepare; `plugins/gradus/tests/CMakeLists.txt`: + ; `plugins/gradus/tests/block_rate_baseline.txt`: + ; new `plugins/gradus/tests/unit/processor/audition_rate_level_test.cpp`
+
+The ev-cap and preset level, band and centroid rows were the block-quantised chord composition and audition gain seen through the rate; they are re-run after T3.23 / T3.24 and deleted where they pass. If the audition saw's top band (+4.8 to +5.8 dB at 96-192 kHz) remains, a voice-alone test pins it and AuditionVoice adopts T5.37's `PolyBlepOscillator::setReferenceRate(44100)`, or the task waits for T5.37. [Brief](tasks/T5.40.md)
+
+### T5.41 — Membrum: Friction and Clap exciter level by rate
+
+- **Findings:** BR-209 (medium, PLAUSIBLE)
+- **Flags:** REFERENCE-SOUND, BASELINE, VERIFY-FIRST (BR-209)
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 210 min
+- **Touches:** `plugins/membrum/src/dsp/exciters/friction_exciter.h`: FrictionExciter::prepare, FrictionExciter::startHold, FrictionExciter::processHeld, + ; `plugins/membrum/tests/CMakeLists.txt`: + ; `plugins/membrum/tests/block_rate_baseline.txt`: + ; new `plugins/membrum/tests/unit/exciters/test_friction_clap_rate_level.cpp`
+
+A held Friction pad is measured at six rates against Membrum's 48 kHz reference (ruling R12) and the stick-slip loop is bisected (rosin noise, energy control, slip point, body velocity) to the stage that makes 96 kHz 6 dB quieter than 48 kHz; a cause inside `FrictionExciter` is fixed there, one in BowExciter or the body is reported. The Clap half is tested on 64-hit power means against the pad's own hit-to-hit floor, which is expected to refute it as a noise realisation. [Brief](tasks/T5.41.md)
+
+### T5.42 — Vorago: level and spectrum across rates probed per stage
+
+- **Findings:** BR-223 (low, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- **Prerequisites:** T5.6, T5.11, T5.12, T5.32
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 210 min
+- **Touches:** `dsp/tests/CMakeLists.txt`: + ; `plugins/vorago/tests/block_rate_baseline.txt`: + ; new `dsp/tests/unit/systems/vorago_rate_attribution_test.cpp`
+
+BR-223's rows are re-run after Vorago's rate fixes and the passing ones deleted. The deterministic dry-pitched case is then rendered at engine, voice, cloud and envelope depth at 44.1 / 96 / 192 kHz to name the shallowest stage that moves the 108.6 Hz band and the onset and envelope rows; preset rows are checked for 44.1 kHz block-null confounding and stochastic content. No production code changes; a new stage becomes a follow-up. [Brief](tasks/T5.42.md)
+
+### T5.43 — Profundum: stage-by-stage rate attribution for the preset, drop and release rows
+
+- **Findings:** BR-228 (medium, CONFIRMED), BR-242 (low, CONFIRMED), BR-230 (low, PLAUSIBLE)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST (BR-230)
+- **Prerequisites:** T5.23, T5.24
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 270 min
+- **Touches:** `plugins/profundum/tests/CMakeLists.txt`: + ; `plugins/profundum/tests/block_rate_baseline.txt`: + ; new `plugins/profundum/tests/integration/rate_stage_attribution_test.cpp`
+
+After the residual-notch and MassDynamics fixes, the preset, default, drop and Slow Swell rows are re-run and the passing ones deleted. The engine observer's taps (voice core / character / anchor, sum, dynamics, field, DC, out) give the first stage at which each remaining row breaks its bar at 96 / 192 kHz, and the call records decide BR-230 by the second note's gate-open time. No production code changes; each stage is attributed to its owning finding or reported as a follow-up. [Brief](tasks/T5.43.md)
+
+### T5.44 — Disrumpo: type rate rows re-run after the shared rate fixes; Tape_Warmth, Ring Saturation and Feedback residuals localised
+
+- **Findings:** BR-234 (low, CONFIRMED), BR-236 (low, CONFIRMED), BR-237 (low, PLAUSIBLE)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST (BR-237)
+- **Prerequisites:** T5.9, T5.13, T5.15, T5.16, T5.17
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 270 min
+- **Touches:** `dsp/include/krate/dsp/processors/allpass_saturator.h`: AllpassSaturator::SaturatedAllpassStage::process, AllpassSaturator::SaturatedAllpassStage::prepare, AllpassSaturator::SaturatedAllpassStage::setFrequency, + ; `dsp/include/krate/dsp/primitives/ring_saturation.h`: RingSaturation::prepare, RingSaturation::nextCarrierSample ; `dsp/include/krate/dsp/processors/feedback_distortion.h`: FeedbackDistortion::process ; `dsp/tests/unit/processors/allpass_saturator_tests.cpp`, `dsp/tests/unit/primitives/ring_saturation_test.cpp`, `dsp/tests/unit/processors/feedback_distortion_test.cpp`, `plugins/disrumpo/tests/CMakeLists.txt`, `plugins/disrumpo/tests/block_rate_baseline.txt`: + ; new `plugins/disrumpo/tests/dsp/type_rate_localisation_test.cpp`
+
+After the shared rate fixes, Disrumpo's Aliasing, Sample Reduce, Spectral, Fractal, Granular and Allpass Resonant rate rows are re-run, the passing ones deleted and every survivor attributed to the finding whose fix missed it. Tape_Warmth's 44.1 / 192 kHz sustain is localised by soloing each band (an AllpassSaturator cause is fixed with double coefficients, never by moving the 44.1 kHz render), and Ring Saturation and Feedback are verified with line-level and loop-gain measurements. [Brief](tasks/T5.44.md)
+
+### T5.45 — Ruinae: granular, wavefolder, comb and phaser drift re-measured per type
+
+- **Findings:** BR-183 (low, PLAUSIBLE)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST (BR-183)
+- **Prerequisites:** T5.17
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_verification
+- **Estimate:** 210 min
+- **Touches:** `dsp/include/krate/dsp/processors/phaser.h`: Phaser::prepare, Phaser::process, Phaser::processStereo, + ; `dsp/tests/CMakeLists.txt`, `plugins/ruinae/tests/block_rate_baseline.txt`: + ; new `dsp/tests/unit/processors/fx_type_rate_drift_test.cpp`
+
+The four Ruinae rate scenarios are re-measured, then each component is rendered alone at four rates to classify its drift as refuted, a per-sample constant (fixed without a ruling; the phaser's one-sample feedback loop is the candidate), or aliasing / a 44.1 kHz response (wavefolder, comb interpolation), which waits for the ruling. The granular distortion is compared by statistics over seeds, as B2 asks for a random process. [Brief](tasks/T5.45.md)
+
+### T5.46 — Ruinae: AllVoice Morph Position staircase per mod cell measured at six rates
+
+- **Findings:** BR-049 (low, PLAUSIBLE)
+- **Flags:** VERIFY-FIRST (BR-049)
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_verification
+- **Estimate:** 120 min
+- **Touches:** `plugins/ruinae/src/engine/ruinae_engine.h`: RuinaeEngine::evaluateModulationCell, RuinaeEngine::processBlockPoly, RuinaeEngine::processBlockMono, RuinaeEngine::kModSubBlock, RuinaeEngine::HeldModulation (only under ruling (b) or (c)) ; `plugins/ruinae/src/engine/ruinae_voice.h`: RuinaeVoice::setMixPosition, RuinaeVoice::prepare, RuinaeVoice::processBlock (only under (b) or (c)) ; `plugins/ruinae/tests/CMakeLists.txt`: + ; new `plugins/ruinae/tests/unit/allvoice_morph_cell_rate_test.cpp`
+
+An engine-level test routes a 5 Hz and a 50 Hz LFO to All Voice Morph at full depth and compares the 24-band spectrum at six rates with 44.1 kHz. If it passes, BR-049 is refuted and the test runs per push; if it fails, the task waits for R2, whose default (a) keeps the 64-sample cell and records the exception, while (b) scales the cell and (c) ramps the offsets as Master Volume is ramped. [Brief](tasks/T5.46.md)
+
+### T5.47 — Profundum: limiter look-ahead defined in time
+
+- **Findings:** BR-114 (low, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- **Prerequisites:** T5.1
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** before
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/systems/profundum_engine.h`: ProfundumEngine::kLimiterLookaheadSamples, ProfundumEngine::prepare, ProfundumEngine::latencySamples, + ; `dsp/include/krate/dsp/processors/true_peak_limiter.h`: TruePeakLimiter::lookaheadGain, TruePeakLimiter::prepare, + ; `plugins/profundum/src/processor/processor.cpp`: Processor::getLatencySamples, Processor::getTailSamples ; `plugins/profundum/tests/unit/lifecycle_test.cpp`: kExpectedLatency, requireLatency64, Profundum_ProcessorLifecycle ; `plugins/profundum/tests/integration/preset_sweep_test.cpp`: swFormulaTail ; `plugins/profundum/tests/preset_render_support.h`: presetSolidSettleSample ; `plugins/profundum/tests/integration/mono_sum_params_test.cpp`: kMspSolidFrom ; `dsp/tests/unit/systems/profundum_engine_test.cpp`: VoiceEngine_StaticContract, + ; `dsp/tests/unit/systems/profundum_engine_chain_test.cpp`: pchMonoSumCell ; `plugins/profundum/CLAUDE.md`: Decisions that outlive Phase 10 ; `specs/profundum-phase10-plugin-scaffold/spec.md`: FR-032 ; `specs/profundum-phase9-voice-engine/spec.md`: FR-025 ; `plugins/profundum/tests/block_rate_baseline.txt`: +
+
+Under R9 (a) the limiter look-ahead becomes 1.4512 ms through `TruePeakLimiter::setLookaheadMs` (64, 70, 128, 139, 256, 279 samples), and the processor reports the latency and tail term at the accepted rate, so the 285 `latency_ms` rows close while 44.1 kHz stays bit-identical. The per-sample running-minimum scan grows with N, so the CPU lane decides whether it becomes an exact O(1) monotonic window; decision 1, FR-032 and FR-025 are amended. [Brief](tasks/T5.47.md)
+
+## Phase 6 — Host contract, re-configuration, state and test gaps
+
+Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation.
+
+### T6.1 — Shared: HarmonicCloud and ContinuousBody reset restores the default pitch; the workaround in VoragoVoice removed
+
+- **Findings:** BR-243 (high, CONFIRMED), BR-213 (high, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- **Prerequisites:** T1.3
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 210 min
+- **Touches:** `dsp/include/krate/dsp/systems/harmonic_cloud.h`: HarmonicCloud::reset, HarmonicCloud::fundamentalHz_, + ; `dsp/include/krate/dsp/systems/continuous_body.h`: ContinuousBody::reset ; `dsp/include/krate/dsp/systems/vorago_voice.h`: VoragoVoice::clearRunState ; `dsp/include/krate/dsp/systems/seraphis_voice.h`: SeraphisVoice::reset ; `dsp/tests/unit/systems/harmonic_cloud_test.cpp`: HarmonicCloud_ParameterGridStaysFiniteAndBounded ; `dsp/tests/unit/systems/seraphis_voice_test.cpp`: SeraphisVoice_PrepareAndResetAreIdempotent, + ; `dsp/tests/unit/systems/vorago_voice_test.cpp`, `dsp/tests/CMakeLists.txt`, `plugins/seraphis/tests/block_rate_baseline.txt`: + ; new `dsp/tests/unit/systems/pitch_reset_equals_fresh_test.cpp`
+
+Both components' `reset()` returns the played pitch to 220 Hz, so a re-prepared, stolen or recovered voice glides and cross-fades into its next note exactly as a fresh one does; that is the cause of Seraphis's live-versus-fresh residuals, and VoragoVoice's local copy of the fix is deleted. Tests that set a pitch and then reset are reordered, and any Seraphis reconfigure row that survives is bisected by stage before anything else changes. [Brief](tasks/T6.1.md)
+
+### T6.2 — Shared: GranularEngine and GrainScheduler reseed on reset
+
+- **Findings:** BR-160 (medium, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- **Prerequisites:** T1.3
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `dsp/include/krate/dsp/systems/granular_engine.h`: GranularEngine::startIncrementalReset, GranularEngine::seed, + ; `dsp/include/krate/dsp/processors/grain_scheduler.h`: GrainScheduler::reset, GrainScheduler::seed, + ; `dsp/include/krate/dsp/effects/granular_delay.h`: GranularDelay::startIncrementalReset ; `dsp/tests/CMakeLists.txt`, `plugins/iterum/tests/block_rate_baseline.txt`: + ; new `dsp/tests/unit/systems/granular_reset_equals_fresh_test.cpp`
+
+Both classes keep their seed as configuration and restore their random stream from it on every reset, so Iterum's and Ruinae's Granular delay after a stop / start sprays the grains a fresh instance sprays. The other GrainScheduler owners already reseed after reset and keep their output. [Brief](tasks/T6.2.md)
+
+### T6.3 — Shared: NoiseGenerator::reset restores a fixed state; CharacterProcessor seeds its three generators
+
+- **Findings:** BR-159 (low, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- **Prerequisites:** T1.3
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 240 min
+- **Touches:** `dsp/include/krate/dsp/processors/noise_generator.h`: NoiseGenerator::reset, NoiseGenerator::setSeed, + ; `dsp/include/krate/dsp/systems/character_processor.h`: CharacterProcessor::prepare, + ; `dsp/tests/unit/processors/noise_generator_test.cpp`: White noise: different seeds produce different sequences, NoiseGenerator_SetSeedIsOptInAndReproducible ; `specs/vorago-phase2-noise-organism/spec.md`: FR-081 ; `dsp/tests/CMakeLists.txt`, `plugins/iterum/tests/block_rate_baseline.txt`: + ; new `dsp/tests/unit/processors/noise_generator_reset_test.cpp`, `dsp/tests/unit/systems/character_processor_reset_test.cpp`
+
+An un-seeded `NoiseGenerator::reset()` restores the state a never-used generator's first reset produces instead of scrambling its current state, and CharacterProcessor seeds tape hiss L and the BBD clock noise (one seed for L and R, so today's image stays). Noise keeps its level and spectrum with other sample values (design 5.2), so Iterum's noise-pinning approvals are re-approved within tolerance. [Brief](tasks/T6.3.md)
+
+### T6.4 — Shared: DigitalDelay applies its wavefold model without a crossfade before the first sample and on reset
+
+- **Findings:** BR-161 (low, CONFIRMED)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- **Prerequisites:** T1.3
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `dsp/include/krate/dsp/effects/digital_delay.h`: DigitalDelay::prepare, DigitalDelay::startIncrementalReset, + ; `dsp/tests/CMakeLists.txt`, `plugins/iterum/tests/block_rate_baseline.txt`, `plugins/ruinae/tests/block_rate_baseline.txt`: + ; new `dsp/tests/unit/effects/digital_delay_reset_test.cpp`
+
+Following design 2.20 and ruling R20 (a) rather than the title's wording, `reset()` returns the four wavefolders and the model to the state `prepare()` leaves, so a re-activated instance cross-fades from the default model in its first block exactly as a fresh one does and the fresh render stays. If Iterum's rows still fail, DigitalDelay's mix, depth, age and width smoothers are returned to their prepared values the same way. [Brief](tasks/T6.4.md)
+
+### T6.5 — Shared: ArpeggiatorCore::prepare reseeds its PRNGs; resetRetainingPanicNoteOff; Gradus resets the arp on re-activation
+
+- Findings: BR-199 (low, CONFIRMED), BR-128 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T1.3, T2.18
+- Model: opus
+- Runs alone: no
+- Ruling: none (proceeds on R17 (b): the Dice overlays survive `prepare()`)
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/processors/arpeggiator_core.h`: `ArpeggiatorCore::prepare`, `ArpeggiatorCore::prepareRetainingPanicNoteOff`, `ArpeggiatorCore::resetRetainingPanicNoteOff`, `ArpeggiatorCore::selector_`, `ArpeggiatorCore::strumRandomState_`, `ArpeggiatorCore::lengthJitterRng_`, `ArpeggiatorCore::conditionRng_`, `ArpeggiatorCore::spiceDiceRng_`, `ArpeggiatorCore::humanizeRng_`, +; `dsp/include/krate/dsp/primitives/held_note_buffer.h`: `NoteSelector::reseed`, +; `plugins/gradus/src/processor/processor.cpp`: `Processor::setActive`; `dsp/tests/unit/primitives/held_note_buffer_test.cpp`: +; `dsp/tests/CMakeLists.txt`: +; `plugins/gradus/tests/unit/processor/set_active_flush_test.cpp`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; new `dsp/tests/unit/processors/arpeggiator_core_reconfigure_test.cpp`
+
+`prepare()` and the new activation reset `resetRetainingPanicNoteOff()` put every arp PRNG (note selector, conditions, Spice / Dice, humanize, length jitter, strum) back at its construction seed, while `reset()` keeps the FR-035 continuous randomness for bar and transport restarts and the Dice overlays stay (R17 (b)). Gradus's `setActive(true)` then always resets the arp, keeping only the panic NoteOffs it still owes, and re-arms its transport edge detection, so a key held across a deactivation no longer leaves a stuck arpeggio. Fresh renders are unchanged; the `ev-modes` reconfigure rows close and `ev-groove` closes or is tied to R17 (b) with proof.
+
+Brief: [tasks/T6.5.md](tasks/T6.5.md)
+
+### T6.6 — Ruinae: effects chain returns its setter-written members to construction values in prepare
+
+- Findings: BR-179 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none (proceeds on R20 (a): the fresh render is the reference)
+- Estimate: 180 min
+- Touches: `plugins/ruinae/src/engine/ruinae_effects_chain.h`: `RuinaeEffectsChain::prepare`, `RuinaeEffectsChain::restoreConstructionState`, +; `plugins/ruinae/src/processor/processor.cpp`: `Processor::setupProcessing`; `plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+`RuinaeEffectsChain::prepare` first re-creates its sub-processors in place and returns its own setter-written scalars to their initializers, so a re-prepared chain holds what a fresh one holds, including the FeedbackNetwork's `hasProcessed_` flag that made the live digital delay glide from 0 ms. The first block then applies the parameters and glides exactly as a fresh instance does (a parameter-push request is added to `setupProcessing` only if phase 3 made the pushes change-only). `reset()` is untouched because the preset-snapshot path runs it on the audio thread.
+
+Brief: [tasks/T6.6.md](tasks/T6.6.md)
+
+### T6.7 — Shared: ShimmerDelay, PingPongDelay and ReverseDelay render like a fresh instance after reset
+
+- Findings: BR-162 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T1.3
+- Model: opus
+- Runs alone: no
+- Ruling: none (proceeds on R20 (a))
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/effects/ping_pong_delay.h`: `PingPongDelay::prepare`, `PingPongDelay::restoreConstructionSettings`, +; `dsp/include/krate/dsp/effects/shimmer_delay.h`: `ShimmerDelay::prepare`, `ShimmerDelay::restoreConstructionSettings`, +; `dsp/include/krate/dsp/effects/reverse_delay.h`: `ReverseDelay::prepare`, `ReverseDelay::restoreConstructionSettings`, +; `dsp/tests/unit/effects/ping_pong_delay_test.cpp`: +; `dsp/tests/unit/effects/shimmer_delay_test.cpp`: +; `dsp/tests/unit/effects/reverse_delay_test.cpp`: +; `plugins/iterum/src/processor/processor.cpp`: `Processor::setupProcessing`; `plugins/iterum/tests/block_rate_baseline.txt`: +. New files: none.
+
+A `checkResetEqualsFresh` case per engine, modelled on Iterum's host order, localises the state a re-prepared engine keeps; the identified cause is that each engine's reset snaps its smoothers to the parameter members of the previous play while a fresh engine glides from its defaults. Each engine's `prepare()` first returns its setter-written members and setter-configured sub-objects to construction state (never `reset()`, which Iterum's mode switch calls mid-session), and any further state the tests expose is fixed where it lives. Fresh renders and the `approval_tests` goldens do not move; the 12 reconfigure rows of the three modes close.
+
+Brief: [tasks/T6.7.md](tasks/T6.7.md)
+
+### T6.8 — Innexus: setActive(true) resets the engine members a fresh instance does not have
+
+- Findings: BR-192 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: `Processor::setActive`, `Processor::setupProcessing`; `plugins/innexus/src/dsp/harmonic_modulator.h`: `HarmonicModulator::reset`, +; `plugins/innexus/src/processor/innexus_voice.h`: `InnexusVoice::reset`; `plugins/innexus/tests/integration/enable_disable_tests.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
+
+`setActive(true)` resets the evolution engine, both modulators (now reseeding their S&H generator), the evolution / blend rebuild counter, the three live frames, the voice allocator, the cached tempo and the live-analysis pipeline, and `InnexusVoice::reset` clears the last-good and morphed frames, so a re-set-up instance starts as a fresh one. The `mod-free` residual, which none of these members explains, is localised in the same task. The level smoothers that BR-130 concerns stay untouched (held for R19).
+
+Brief: [tasks/T6.8.md](tasks/T6.8.md)
+
+### T6.9 — Iterum: setActive(true) re-syncs the mode-crossfade state
+
+- Findings: BR-132 (low, CONFIRMED)
+- Flags: REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `plugins/iterum/src/processor/processor.cpp`: `Processor::setActive`; `plugins/iterum/tests/unit/processor/spectral_fft_and_inplace_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +. New files: none.
+
+`setActive(true)` runs the synchronisation lines `setupProcessing` runs (current and previous mode from the stored mode, crossfade off at position 1, the spectral engine selection from the stored FFT size), so a state loaded between `setupProcessing` and activation, or while inactive, and a fade cut by a deactivation no longer produce a 50 ms equal-power blend a fresh instance never plays. A mode change while active still crossfades exactly as today.
+
+Brief: [tasks/T6.9.md](tasks/T6.9.md)
+
+### T6.10 — Vorago: live re-configuration after automated playback matches a fresh instance
+
+- Findings: BR-224 (low, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T3.6
+- Model: opus
+- Runs alone: no
+- Ruling: none (proceeds on R20 (a))
+- Estimate: 240 min
+- Touches: `plugins/vorago/src/processor/processor.cpp`: `Processor::setupProcessing`; `plugins/vorago/tests/unit/lifecycle_test.cpp`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/vorago/CLAUDE.md`: `pushAllSurfaces() section (D-P2)`. New files: none.
+
+The engine keeps its setter values across a re-prepare by design (FR-077) and snaps its smear, saturator, makeup, atmosphere and sum-gain smoothers to the macro-composed values and the polyphony of the last playback. On a live re-setup the processor therefore re-creates the engine, the cavern and the macro matrix in place (addresses kept) before preparing them, so they start where a fresh instance's start, and requests one parameter push if the first call would otherwise skip the macro step. No shared header is edited and D-P2's two exclusions hold.
+
+Brief: [tasks/T6.10.md](tasks/T6.10.md)
+
+### T6.11 — Innexus: setState hands the analysis-dependent re-prepare to the audio thread
+
+- Findings: BR-129 (high, CONFIRMED)
+- Flags: THREADING, STATE-COMPAT, REFERENCE-SOUND
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/innexus/src/processor/processor_state.cpp`: `Processor::applyState`; `plugins/innexus/src/processor/processor.cpp`: `Processor::process:entry`; `plugins/innexus/src/processor/processor.h`: +; `plugins/innexus/src/dsp/live_analysis_pipeline.h`: +; `plugins/innexus/tests/CMakeLists.txt`: +; new `plugins/innexus/tests/integration/state_load_threading_tests.cpp`
+
+`applyState` stops re-preparing every voice's residual synthesizer (redundant: the state reader admits only the sizes `setActive` already prepared, and the audio thread's non-allocating `syncResidualGeometry()` applies the per-analysis geometry) and stops calling `liveAnalysis_.setLatencyMode` on the message thread. The latency mode reaches the analysis through an idempotent call at the top of `process()`. A deterministic interleaving test and a two-thread stress case for the TSan nightly pin it; the state format is unchanged.
+
+Brief: [tasks/T6.11.md](tasks/T6.11.md)
+
+### T6.12 — Shared: getTailSamples for Seraphis, Innexus and Gradus through tailSamplesFromSeconds
+
+- Findings: BR-136 (low, PLAUSIBLE)
+- Flags: VERIFY-FIRST, MACOS
+- Prerequisites: T2.5
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `plugins/seraphis/src/processor/processor.h`: +; `plugins/seraphis/src/processor/processor.cpp`: `Processor::getTailSamples`, `Processor::process:publish`; `plugins/innexus/src/processor/processor.h`: +; `plugins/innexus/src/processor/processor.cpp`: `Processor::getTailSamples`; `plugins/gradus/src/processor/processor.h`: +; `plugins/gradus/src/processor/processor.cpp`: `Processor::getTailSamples`, `Processor::delayStepConfig`, `Processor::applyParamsToEngine`, `Processor::process:transport`; `plugins/gradus/src/dsp/audition_voice.h`: `AuditionVoice::kReleaseMs`; `plugins/seraphis/tests/CMakeLists.txt`: +; `plugins/innexus/tests/CMakeLists.txt`: +; `plugins/gradus/tests/CMakeLists.txt`: +; new `plugins/seraphis/tests/unit/tail_samples_test.cpp`, `plugins/innexus/tests/unit/processor/tail_samples_test.cpp`, `plugins/gradus/tests/unit/processor/tail_samples_test.cpp`
+
+The three plugins that still report the SDK's `kNoTail` gain a `getTailSamples` that computes its tail in seconds from atomics and returns it through the shared `tailSamplesFromSeconds`, run first as the verification of the PLAUSIBLE finding. Seraphis reports `kInfiniteTail` (its documented near-infinite reverb); Innexus reports release plus resonance decay, or infinite with sympathetic resonance on; Gradus reports the audition release plus the longest MIDI-echo chain by `MidiNoteDelay`'s own law, or infinite with Latch or the Sequencer source.
+
+Brief: [tasks/T6.12.md](tasks/T6.12.md)
+
+### T6.13 — Vorago: SC-007 partition leg extended with automation, 8192-sample and varying blocks
+
+- Findings: BR-102 (low, CONFIRMED)
+- Flags: none
+- Prerequisites: T3.6
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `plugins/vorago/tests/integration/param_surface_test.cpp`: `kPartitionsOtherThanOne`, `renderInvariance`, `Vorago_MacroPushOncePerProcess`, +. New files: none.
+
+SC-007 set every parameter at sample 0 only and never ran 8192-sample or varying blocks, so it stayed green while every automated Vorago parameter stepped at host-block starts (-4 to -37 dB re peak in the audit). The note-and-pedal leg gains 8192, a varying sequence and a declared maximum above the blocks at its existing bar, and a new case adds ramps on a macro, master gain and Space Density, a channel-pressure stream and a zero-length flush, held to the -80 dB re-peak bar; a mutation run back to `BlockStart` proves it fails. Brief: [tasks/T6.13.md](tasks/T6.13.md)
+
+### T6.14 — Profundum: PartitionInvariance script extended with mid-block automation, controller streams, 8192-sample and varying blocks
+
+- Findings: BR-112 (low, CONFIRMED)
+- Flags: none
+- Prerequisites: T3.3
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `plugins/profundum/tests/unit/midi_event_test.cpp`: file header comment, `renderMorphModPartition`, `requireMorphModPartitionInvariance`, `Profundum_MidiEventTranslation`, +. New files: none.
+
+Profundum's partition legs put every parameter at sample 0 and stopped at 4096-sample blocks, so the parameter and controller quantisation (-3.4 to -42 dB re peak in the audit) shipped green. The existing legs gain 8192, a varying sequence and a declared maximum above the blocks at their zero-mismatch bar, and a new case ramps Output Gain, Weight, Morph Position and Output Ceiling through the host model, streams Pitch Bend and Mod Wheel as lone points and adds a zero-length flush, held to the -80 dB re-peak bar plus the engine's morph target per grid point; a mutation run proves it fails. Brief: [tasks/T6.14.md](tasks/T6.14.md)
+
+### T6.15 — Seraphis: midi_event_test partition section with automation at offsets
+
+- Findings: BR-151 (low, CONFIRMED)
+- Flags: none
+- Prerequisites: T3.11
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `plugins/seraphis/tests/unit/midi_event_test.cpp`: `kPartitions`, `kScript`, `renderAtBlockSize`, `Seraphis_MidiEventTranslation`, +. New files: none.
+
+The SC-008 partition test excluded automation on the premise that a re-partitioned lane cannot null, which B1 contradicts, so the once-per-call pre-slice logic was untestable there. The premise comment is corrected, the note-only leg gains 8192, a varying sequence and a declared maximum above the blocks at its existing bar, and a new case automates master gain, two macros (one composing the effects send), a Cloud parameter, a list step and a zero-length flush, plus a synced-travel section, held to the -80 dB re-peak bar; a mutation run proves it fails. Brief: [tasks/T6.15.md](tasks/T6.15.md)
+
+### T6.16 — Innexus: the first note after activation plays the loaded levels
+
+- Findings: BR-130 (medium, CONFIRMED)
+- Flags: REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: before (R19 for BR-130)
+- Estimate: 150 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: `Processor::setActive`, `Processor::process:block-params`; `plugins/innexus/src/processor/processor_midi.cpp`: `Processor::handleNoteOn`; `plugins/innexus/src/processor/processor.h`: +; `plugins/innexus/tests/integration/innexus_processor_tests.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
+
+`setActive(true)` snapped the harmonic and residual level, brightness and transient smoothers to literal defaults and the silent early return kept them there, so the first note after every activation (and after a silent edit) started from the defaults. One helper converts the four parameters once; activation and a note that starts from silence snap to them, every other note keeps today's glide. A focused case reads the four values after a one-sample note block; the fingerprint lists the presets whose first notes move. Brief: [tasks/T6.16.md](tasks/T6.16.md)
+
+### T6.17 — Innexus: Body Size and Body Material reach the body resonator; older states and the factory presets keep their sound
+
+- Findings: BR-059 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, STATE-COMPAT, PRESET-IMPACT
+- Prerequisites: T2.1
+- Model: opus
+- Runs alone: yes
+- Ruling: before (R23)
+- Estimate: 360 min
+- Touches: `dsp/include/krate/dsp/processors/body_resonance.h`: `BodyResonance::prepare`, `BodyResonance::reset`, `BodyResonance::setParams`, `BodyResonance::process`, `BodyResonance::processBlock`, `BodyResonance::smoothModalParams`, +; `dsp/tests/unit/processors/body_resonance_tests.cpp`: +; `plugins/innexus/src/plugin_ids.h`: `kCurrentStateVersion`; `plugins/innexus/src/state/component_state.h`: `readComponentState`, file header comment, +; `tools/innexus_preset_generator.cpp`: `buildComponentState`; `plugins/innexus/resources/presets`: *; `plugins/innexus/tests/unit/processor/body_resonance_integration_tests.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
+
+Innexus renders the body per sample, and only `processBlock()` advanced the size and material smoothers, so Body Size and Body Material never acted. `BodyResonance::process()` now advances them per sample and recomputes the modes on a rate-scaled `ControlClock` tick, snaps on first use and agrees with a `processBlock()` that loops it. Under R23 (b) the state goes to version 4, older states load both at their defaults, and the factory presets are regenerated the same way, so no existing sound changes. Brief: [tasks/T6.17.md](tasks/T6.17.md)
+
+## Phase 7 — Close
+
+Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped.
+
+### T7.1 — Shared: migration switches deleted: AutomationPolicy::BlockStart, eventsAtCallStart and onCallStart
+
+- Findings: ADOPT-T7.1 (no finding of its own)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND
+- Prerequisites: T3.3, T3.6, T3.11, T3.14, T3.21, T3.24, T3.26, T3.29, T3.33
+- Model: opus
+- Runs alone: yes
+- Ruling: none
+- Estimate: 180 min
+- Touches: `plugins/shared/src/processor/block_automation.h`: `AutomationPolicy`, `BlockAutomation::begin`, `BlockAutomation::deliverAllNow`; `plugins/shared/src/processor/block_slicer.h`: `SliceOptions`, `renderSliced`, `HostBlockSlicer::run`; `plugins/shared/tests/test_block_automation.cpp`: *; `plugins/shared/tests/test_block_slicer.cpp`: *; for each of iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum: `plugins/<key>/src/processor/processor.h`: `Processor::onCallStart`, and `plugins/<key>/src/processor/processor.cpp`: `Processor::onCallStart`, `Processor::process`. New files: none.
+
+Once every plugin has finished its step 3, the three switches that let step 1 keep the block-start behaviour are removed from the shared slicer and automation reader, with their migration tests and any empty leftover stubs. A plugin that still uses one stops the task; nine reference fingerprints must show no row moving. Brief: [tasks/T7.1.md](tasks/T7.1.md)
+
+### T7.2 — Shared: every baseline file empty or tied to a recorded ruling; full probe re-run compared with the measurements of the report
+
+- Findings: ADOPT-T7.2 (no finding of its own)
+- Flags: BASELINE
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: yes
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/{iterum,disrumpo,ruinae,innexus,gradus,membrum,seraphis,vorago,profundum}/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe-baseline.json`: +. New files: none.
+
+Every block-rate case of every plugin, `[long]` included, runs once more with its rows written out; stale lines are deleted, annotations corrected, and each remaining row is tied to a recorded ruling or listed as not closed. The closing rows are compared row by row with the audit's CSVs, and the lint's ratchet loses every zero entry; nothing a compiler sees changes. Brief: [tasks/T7.2.md](tasks/T7.2.md)
+
+### T7.3 — Shared: leaf CLAUDE.md files, dsp/CLAUDE.md and specs/_architecture_ name the shared components and the probe
+
+- Findings: ADOPT-T7.3 (no finding of its own)
+- Flags: none
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 150 min
+- Touches: `plugins/{iterum,disrumpo,ruinae,innexus,gradus,membrum,seraphis,vorago,profundum}/CLAUDE.md`: +; `dsp/CLAUDE.md`: +; `specs/_architecture_/{README,layer-0-core,layer-1-primitives,layer-2-processors,layer-3-systems,plugin-architecture,plugin-state-persistence,testing,quick-reference}.md`: +. New files: none.
+
+Each leaf `CLAUDE.md` names its allocation test, its block-rate test and baseline, and the process path as it shipped; `dsp/CLAUDE.md` gains the clock, rate-reference, partition-check and construction-state reset rules; the architecture inventory lists every shared component once, under the names the tree has. Documentation only. Brief: [tasks/T7.3.md](tasks/T7.3.md)
+
+### T7.4 — Shared: CHANGELOG lines under the unreleased version of each plugin for every audible or visible change
+
+- Findings: ADOPT-T7.4 (no finding of its own: it records in the nine changelogs the audible and host-visible changes the plan's committed tasks made)
+- Flags: none
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `plugins/iterum/CHANGELOG.md`: +; `plugins/disrumpo/CHANGELOG.md`: +; `plugins/ruinae/CHANGELOG.md`: +; `plugins/innexus/CHANGELOG.md`: +; `plugins/gradus/CHANGELOG.md`: +; `plugins/membrum/CHANGELOG.md`: +; `plugins/seraphis/CHANGELOG.md`: +; `plugins/vorago/CHANGELOG.md`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
+
+Each plugin's changelog gets one user-facing line per change a user can hear or see (automation and notes that no longer depend on the buffer size, behaviour at 48 to 192 kHz that now matches 44.1 kHz, the design 5.2 changes at 44.1 kHz / 512, crashes and host-visible latency and tail), taken from the fix commits and the recorded rulings, never from the plan alone. The lines go into the open version's section when `version.json` has no tag on origin (Vorago and Profundum 1.1.1 at `e020ff96`), otherwise into a new `## [Unreleased]` section, because no `version.json` may be touched; existing lines stay as they are. It is documentation only (no build, gate or pluginval); the commit message carries the reconciliation of every listed commit and the row-by-row walk of design section 5.2. Brief: [tasks/T7.4.md](tasks/T7.4.md)
+
+## Completion checklist
+
+The plan is complete only when every line below has been checked against the code and against test output produced for that check. Nothing is filled from memory or from a task's own report: open the file, run the test, copy the numbers. A line that cannot be ticked is written down as a gap, with the reason; a table of ticks that was not verified row by row is worse than an honest gap.
+
+**1. Every finding, against the original finding.** One row per finding id of the "Findings to tasks" table (240 rows), filled when its task is committed and checked again at the close:
+
+| Finding | Task | Outcome | Fix at (file:line, read now) | Test (exact `TEST_CASE` name) | Output of that test, copied | Rows that left the baseline |
+|---|---|---|---|---|---|---|
+| BR-nnn | T<p>.<n> | fixed / refuted / accepted exception (ruling) / still held | | | | |
+
+- [ ] Each "fixed" row cites the file and line of the fix as it stands in HEAD, and the reviewer opened that line and compared it with the finding's "Problem" and "Evidence" in the report, not with the task's summary.
+- [ ] Each "fixed" row names the test that was red before the fix and is green now, with the red assertion line and the green line both recorded (the red line from the task's commit message, the green line from a run made for this check).
+- [ ] Each measured finding quotes its numbers before and after in the unit of its bar (dB re the 512 render's peak, cents, ms, dB per band), next to the bar.
+- [ ] Each "refuted" row (VERIFY-FIRST) has the passing output of the verification test on unchanged code, the test is still in the suite, and no production code changed for that finding.
+- [ ] Each "accepted exception" row quotes the user's ruling from the table "Tasks that stop for the user's ruling" (or the ruling recorded in the brief); each "still held" row names the ruling it waits for. No other outcome exists.
+- [ ] No finding is missing from the table and none appears twice.
+
+**2. The baselines.** One row per plugin:
+
+| Plugin | Lines in `plugins/<key>/tests/block_rate_baseline.txt` after phase 1 | Lines now | Every remaining line carries | `BLOCK_RATE_BASELINE=shrink` changed nothing |
+|---|---|---|---|---|
+| iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum | | | a recorded ruling, with its reason in the file | |
+
+- [ ] Every baseline file is empty, or each remaining line names the ruling the user recorded for it (an accepted exception, or a task that still waits for a ruling of the table above). A line tagged `# unassigned` is a gap.
+- [ ] `git log -p -- plugins/*/tests/block_rate_baseline.txt` since the phase-1 commits shows only deleted lines: no task added a row.
+- [ ] No plugin with an empty block-null baseline still contains `AutomationPolicy::BlockStart`, `eventsAtCallStart` or `onCallStart` (`grep -rn "BlockStart\|eventsAtCallStart\|onCallStart" plugins/ tests/`), and the shared headers no longer define them.
+- [ ] `node tools/lint-block-rate-probe.js --self-test` and `node tools/lint-block-rate-probe.js` pass, and the lint's ratchet file lists no host-block read site (`getPoint(`, `getEvent(`, `getEventCount(`, `processContext`) for a plugin that has adopted the slicer.
+
+**3. Nothing was relaxed.** Compare the probe and each plugin's test with their phase-1 versions (`git diff <phase-1 commit> -- tests/test_helpers/block_rate_probe.h plugins/*/tests/unit/block_rate_test.cpp`):
+
+- [ ] The bars are unchanged: `1e-4 x peak` for the null test, exact positions for events, 3 cents, 1 ms, 2 %, 0.5 dB, 1.5 dB over 24 bands, 10 % tail, latency equal in ms.
+- [ ] No block size left the plans (1 to 8192, the varying sequence, varying with zero-length calls, a declared maximum above the blocks, declared maxima of 512 and 8192 for the 512 plan), no rate left the list (44.1, 48, 88.2, 96, 176.4, 192 kHz), and no scenario or factory preset was removed, shortened, marked stochastic or moved to `[long]` to get a green run. A scenario that changed is listed here with the finding that asked for it.
+- [ ] No test was hidden, re-tagged or deleted, no assertion weakened, no tolerance widened and no workload shrunk anywhere in the diff of the whole plan (`git diff <base> --stat -- "*/tests/*"`, then read every deleted or changed `REQUIRE` / `CHECK`). Each test rewritten under design 5.1 still asserts what it protected (the value reaches the DSP with the right taper), only later, at the delivery tick.
+- [ ] No CPU budget was raised: `node tools/run-cpu-tests.js --no-long` for all nine plugins, run alone on an idle machine, with its result lines copied here.
+
+**4. Nothing was quietly removed.**
+
+- [ ] Every control, parameter, preset, mode and interaction that existed before the plan exists now: the parameter counts of the nine controllers are unchanged or larger, no parameter changed its type at an existing ID, every factory preset still loads (`checkPresetStatePaths` green in every plugin), and no `version.json` was touched.
+- [ ] States of released versions still load in every plugin whose state code a STATE-COMPAT task touched; the test that loads the older state is named here.
+- [ ] Every change a user can hear or see has a CHANGELOG line under the plugin's unreleased version, and the list of changes of design section 5.2 was walked row by row to check that.
+
+**5. The probe, re-run, against the report.** Run the whole probe once more for every plugin, the `[long]` sweeps included, and compare with the measurement baseline in the report (its rate x block tables and `specs/block-rate-audit/probes/rows-<key>.csv`):
+
+| Plugin | Bad or error rows in the audit (block-null in brackets) | Bad or error rows now | Rows that still fail, each with its ruling |
+|---|---|---|---|
+| iterum | 894 (296) | | |
+| disrumpo | 2078 (583) | | |
+| ruinae | 2040 (256) | | |
+| innexus | 1722 (621) | | |
+| gradus | 1163 (423) | | |
+| membrum | 351 (86) | | |
+| seraphis | 702 (128) | | |
+| vorago | 1016 (218) | | |
+| profundum | 518 (48) | | |
+
+- [ ] The numbers in the last two columns come from a run made for this check; the command and its `GATE GREEN` line are recorded.
+- [ ] The reference fingerprint of every plugin at 44.1 kHz / 512 was compared with the fingerprint taken before phase 2 (`node tools/compare-block-rate-fingerprints.js <before> <after>`): every row beyond the tolerances is a change listed in design section 5.2 and accepted by its ruling, and the table of those rows is attached for audition.
+- [ ] pluginval at strictness 5 exits 0 for all nine bundles.
+
+**6. The private code each shared component replaced is deleted.** Each grep was run for this check and its output (no match, or the one sanctioned definition) is recorded:
+
+| Component (design section) | Must be gone | Check |
+|---|---|---|
+| `dispatchMidiEvent` (2.1) | Ruinae's `SingleEventView` and per-event wrap; the list-at-block-start calls in Innexus and Gradus | `grep -rn "SingleEventView" plugins/`; `grep -rn "dispatchMidiEvents(" plugins/*/src` |
+| `BlockEventCursor` (2.2) | `buildEventOrder` and the overflow readers in Profundum and Vorago; Ruinae's `TimedEvent` and `ArpKeyEvent` queues, `queueArpKey`, `runArpSegments` | `grep -rnw "buildEventOrder\|ArpKeyEvent\|queueArpKey\|runArpSegments\|TimedEvent" plugins/*/src` |
+| `BlockAutomation` (2.3) | the nine last-point readers, Profundum's `lastPointOf`, `collectPedalPoints` in Profundum and Vorago, Ruinae's private Dice scan | `grep -rn "getPoint(" plugins/*/src`; `grep -rnw "lastPointOf\|collectPedalPoints" plugins/*/src` |
+| `HostBlockSlicer` (2.4) | the five hand-written slice loops, the zero-length early returns, the per-plugin force-push flags that only re-pushed | `grep -rn "getEvent(\|getEventCount(" plugins/*/src`; read each `Processor::process` |
+| `HostTransport` (2.5) | the seven hand-written tempo and position blocks | `grep -rn "processContext" plugins/*/src` |
+| Process bus view and tail helper (2.6) | the copied bus guards, Profundum's `ceilMsToSamples`, the tail arithmetic in Ruinae and Vorago, slice buffers sized from `maxSamplesPerBlock` | `grep -rnw "ceilMsToSamples" plugins/`; `grep -rn "maxSamplesPerBlock" plugins/*/src` (each remaining use is listed with what it sizes) |
+| `ControlClock` (2.8) | Ruinae's `modGridPhase_`, Profundum's `gridPhase_`, Seraphis's `controlPhase_`, the per-call sub-block loops in `pitch_shift_processor.h`, `reverb.h`, `character_processor.h`, `harmonizer_engine.h` | `grep -rnw "modGridPhase_" plugins/ruinae`; `grep -rnw "gridPhase_" dsp/include/krate/dsp/systems/profundum_engine.h`; `grep -rnw "controlPhase_" plugins/seraphis/src`; read the four loops |
+| `rate_reference.h` (2.10) | NoiseGenerator's local density law, PinkNoiseFilter's local pole mapping, literal 44100 anchors in the headers the findings name | read `noise_generator.h` and `pink_noise_filter.h`; `grep -rn "44100" dsp/include/krate/dsp` (each remaining literal is listed with its reason) |
+| `PreciseLinearRamp` (2.12) | MonoHandler's `gpStart_`, `gpTarget_`, `gpRate_`, `gpN_`, `gpActive_` and the float `portamentoRamp_` | `grep -rn "gpStart_\|gpTarget_\|gpRate_\|gpActive_\|portamentoRamp_" dsp/include` |
+| `BiquadSectionD` (2.13) | the second definition | `grep -rn "struct BiquadSectionD" dsp/include` shows one, in `primitives/biquad_section_d.h`; the workaround at `vorago_voice.h` (design 2.13) is gone |
+| ModulationEngine cell driver (2.14) | Ruinae's private cell loop and analysis delay; Disrumpo's once-per-block `modulationEngine_.process` | read `ruinae_engine.h` and Disrumpo's `Processor::render` |
+| ArpeggiatorCore (2.15) | `clampOffsetToBlock`, the walk that stops at the event cap | `grep -rnw "clampOffsetToBlock" dsp/ plugins/` |
+| Rate-derived constants (2.18) | Disrumpo's adapter-local AllpassResonant remap | read `plugins/disrumpo/src/dsp/distortion_adapter.cpp` at the AllpassResonant damping |
+| Construction-state reset (2.20) | VoragoVoice's workaround for ContinuousBody's kept pitch | read `vorago_voice.h` at its note-pitch reset |
+| Permanent probe (2.22) | the spec-local probe copies compiled anywhere; Ruinae's `block_size_invariance_test.cpp` with assertions the block-rate test does not keep | `grep -rn "block_rate_probe_" plugins/*/tests/CMakeLists.txt`; every assertion of the old Ruinae test is mapped to a scenario |
+
+- [ ] No plugin gained a private smoother, event splitter, parameter-queue reader, tempo conversion or sub-block loop beside the shared one during the plan (`git diff <base> -- plugins/*/src` read for each).
+- [ ] No new class or struct duplicates an existing name (`grep -rn "class <Name>\|struct <Name>" dsp/ plugins/` for every name the plan introduced: one definition each).
+
+**7. Rulings.**
+
+- [ ] Every row of "Tasks that stop for the user's ruling" has a Ruling cell filled by the user, or its task is listed in checklist 1 as "still held" with its rows still in the baseline.
+- [ ] Every design ruling the plan proceeded on (the table in "Phases") was put to the user, and each answer that differs from the assumption has its follow-up change named and done.
+- [ ] Every task that stopped after its result (a reference-sound row that was not its purpose, or beyond 2 dB) was accepted or reverted by the user; none was merged on an assumption.
+
+**8. Project rules.**
+
+- [ ] `node tools/lint-audio-thread-allocations.js`, `node tools/lint-process-allocation-probe.js`, `node tools/lint-plugin-state-paths.js`, `node tools/lint-musical-time-truncation.js`, `node tools/lint-finite-bitmask.js` and `node tools/lint-nonfinite-symbols.js` pass, each with `--self-test` where it has one, and no ratchet file grew.
+- [ ] `checkProcessAllocatesNothing` is green in all nine plugins: the shared process-side headers allocate nothing.
+- [ ] The root `CLAUDE.md` rule, the nine leaf `CLAUDE.md` files, `dsp/CLAUDE.md` and `specs/_architecture_/` name the shared components and the probe as they exist in the code (each name grepped in the code).
