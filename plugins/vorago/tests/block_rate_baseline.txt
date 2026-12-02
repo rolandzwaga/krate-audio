@@ -261,60 +261,6 @@ Vorago_BlockRate_Null_space-freeze_2|space-freeze|block-null|44.1k/8192 vs 512 @
 Vorago_BlockRate_Null_space-freeze_2|space-freeze|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-101
 Vorago_BlockRate_Null_space-freeze_2|space-freeze|block-null|44.1k/varying vs 512|residual_peak_db  # BR-101
 Vorago_BlockRate_Null_space-freeze_2|space-freeze|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-101
-Vorago_BlockRate_Presets_Null_0|preset:Drones/Monolith|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_0|preset:Drones/Monolith|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Abyss/Lightless|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Abyss/Lightless|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Caverns/Endless Descent|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Caverns/Endless Descent|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Drones/Slow Bloom|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Drones/Slow Bloom|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Machines/Entropic Hum|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Machines/Entropic Hum|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Organisms/Colony Pulse|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Organisms/Colony Pulse|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Textures/Swarm Breath|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_1|preset:Textures/Swarm Breath|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_2|preset:Caverns/Glass Well|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_2|preset:Caverns/Glass Well|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_2|preset:Drones/Strung Abyss|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_2|preset:Drones/Strung Abyss|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_2|preset:Organisms/Growth Ring|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_2|preset:Organisms/Growth Ring|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_2|preset:Textures/Wind Through Basalt|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_2|preset:Textures/Wind Through Basalt|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_3|preset:Abyss/Sudden Chasm|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_3|preset:Abyss/Sudden Chasm|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_3|preset:Caverns/Resonant Shaft|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_3|preset:Caverns/Resonant Shaft|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_3|preset:Machines/Feeding Loops|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_3|preset:Machines/Feeding Loops|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_3|preset:Organisms/Singing Colony|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_3|preset:Organisms/Singing Colony|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_4|preset:Drones/Chamber Drone|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_4|preset:Drones/Chamber Drone|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_4|preset:Ghosts/Dead Air|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_4|preset:Ghosts/Dead Air|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_4|preset:Organisms/Spore Drift|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_4|preset:Organisms/Spore Drift|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_5|preset:Abyss/Weighted Deep|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_5|preset:Abyss/Weighted Deep|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_5|preset:Ghosts/Fogbound|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_5|preset:Ghosts/Fogbound|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_6|preset:Caverns/Cathedral Void|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_6|preset:Caverns/Cathedral Void|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_6|preset:Drones/Drifting Strata|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_6|preset:Drones/Drifting Strata|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_6|preset:Ghosts/Glass Sphere|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_6|preset:Ghosts/Glass Sphere|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_6|preset:Textures/Erosion|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_6|preset:Textures/Erosion|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_7|preset:Caverns/Cavern Wall|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_7|preset:Caverns/Cavern Wall|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_7|preset:Drones/Hull Ark|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_7|preset:Drones/Hull Ark|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_7|preset:Ghosts/Haunted Colony|block-null|44.1k/32 vs 512|residual_peak_db  # BR-221
-Vorago_BlockRate_Presets_Null_7|preset:Ghosts/Haunted Colony|block-null|44.1k/varying vs 512|residual_peak_db  # BR-221
 Vorago_BlockRate_Presets_Rate_0|preset:Abyss/Abyssal Wind|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_0|preset:Abyss/Abyssal Wind|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_0|preset:Abyss/Abyssal Wind|rate|192k vs 44.1k|peak_db  # BR-223
@@ -393,6 +339,7 @@ Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|48k vs 44.1k|latency
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|48k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|48k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|96k vs 44.1k|band_distance_db  # BR-223
+Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|96k vs 44.1k|centroid_pct  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|96k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|96k vs 44.1k|rms_db  # BR-223
@@ -404,6 +351,7 @@ Vorago_BlockRate_Presets_Rate_1|preset:Caverns/Endless Descent|rate|192k vs 44.1
 Vorago_BlockRate_Presets_Rate_1|preset:Caverns/Endless Descent|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_1|preset:Caverns/Endless Descent|rate|48k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_1|preset:Caverns/Endless Descent|rate|48k vs 44.1k|peak_db  # BR-223
+Vorago_BlockRate_Presets_Rate_1|preset:Caverns/Endless Descent|rate|48k vs 44.1k|rms_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_1|preset:Caverns/Endless Descent|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_1|preset:Caverns/Endless Descent|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_1|preset:Caverns/Endless Descent|rate|96k vs 44.1k|peak_db  # BR-223
@@ -475,6 +423,7 @@ Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|48k vs 44.1k|late
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|48k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|96k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|96k vs 44.1k|rms_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_2|preset:Drones/Strung Abyss|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Drones/Strung Abyss|rate|192k vs 44.1k|centroid_pct  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Drones/Strung Abyss|rate|192k vs 44.1k|latency_ms  # BR-222
@@ -564,11 +513,11 @@ Vorago_BlockRate_Presets_Rate_3|preset:Machines/Feeding Loops|rate|96k vs 44.1k|
 Vorago_BlockRate_Presets_Rate_3|preset:Machines/Feeding Loops|rate|96k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|192k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|192k vs 44.1k|peak_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|48k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|96k vs 44.1k|peak_db  # BR-223
-Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|96k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_4|preset:Abyss/Tectonic Floor|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_4|preset:Abyss/Tectonic Floor|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_4|preset:Abyss/Tectonic Floor|rate|192k vs 44.1k|peak_db  # BR-223
@@ -652,8 +601,10 @@ Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|192k vs 44.1k|band_d
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|192k vs 44.1k|centroid_pct  # BR-223
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|192k vs 44.1k|peak_db  # BR-223
+Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|192k vs 44.1k|rms_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|48k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|48k vs 44.1k|peak_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|48k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|96k vs 44.1k|latency_ms  # BR-222
@@ -725,9 +676,10 @@ Vorago_BlockRate_Presets_Rate_6|preset:Machines/Pressure Front|rate|96k vs 44.1k
 Vorago_BlockRate_Presets_Rate_6|preset:Machines/Pressure Front|rate|96k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|192k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|192k vs 44.1k|peak_db  # BR-222, BR-223 ruled 2026-12-02
+Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|192k vs 44.1k|rms_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|48k vs 44.1k|latency_ms  # BR-222
-Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|48k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|48k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_6|preset:Textures/Erosion|rate|96k vs 44.1k|latency_ms  # BR-222
@@ -739,6 +691,7 @@ Vorago_BlockRate_Presets_Rate_7|preset:Caverns/Cavern Wall|rate|192k vs 44.1k|pe
 Vorago_BlockRate_Presets_Rate_7|preset:Caverns/Cavern Wall|rate|192k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_7|preset:Caverns/Cavern Wall|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_7|preset:Caverns/Cavern Wall|rate|48k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Presets_Rate_7|preset:Caverns/Cavern Wall|rate|48k vs 44.1k|rms_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_7|preset:Caverns/Cavern Wall|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_7|preset:Caverns/Cavern Wall|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_7|preset:Caverns/Cavern Wall|rate|96k vs 44.1k|peak_db  # BR-223
@@ -750,6 +703,7 @@ Vorago_BlockRate_Presets_Rate_7|preset:Drones/Hull Ark|rate|192k vs 44.1k|peak_d
 Vorago_BlockRate_Presets_Rate_7|preset:Drones/Hull Ark|rate|192k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_7|preset:Drones/Hull Ark|rate|48k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_7|preset:Drones/Hull Ark|rate|48k vs 44.1k|peak_db  # BR-223
+Vorago_BlockRate_Presets_Rate_7|preset:Drones/Hull Ark|rate|48k vs 44.1k|rms_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_7|preset:Drones/Hull Ark|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_7|preset:Drones/Hull Ark|rate|96k vs 44.1k|centroid_pct  # BR-223
 Vorago_BlockRate_Presets_Rate_7|preset:Drones/Hull Ark|rate|96k vs 44.1k|latency_ms  # BR-222
@@ -829,6 +783,7 @@ Vorago_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|peak_d
 Vorago_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|peak_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Rate_dense-events_48k|dense-events|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_dense-events_48k|dense-events|rate|48k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_dense-events_48k|dense-events|rate|48k vs 44.1k|peak_db  # BR-223

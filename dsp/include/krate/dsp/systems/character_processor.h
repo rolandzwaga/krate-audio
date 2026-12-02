@@ -29,6 +29,8 @@
 #include <krate/dsp/processors/multimode_filter.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/crossfade_utils.h>
+#include <krate/dsp/core/control_clock.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
 #include <cmath>
@@ -106,6 +108,10 @@ public:
     static constexpr float kDefaultDigitalDither = 0.5f;
     static constexpr std::uint32_t kTapeHissRightSeed = 0x2545F491u;  ///< right channel hiss RNG seed
     static constexpr size_t kTapeDriveGridSamples = 512;  ///< samples per tape drive smoother step
+    /// The tape saturation smoother took two steps per 512-sample cell before the drive cell existed (one on the left
+    /// pass, one on the right). Its one step per cell is configured with the time divided by this, which squares the
+    /// coefficient and so keeps the glide pace of the 44.1 kHz / 512 render.
+    static constexpr int kTapeDriveStepsPerCellBefore = 2;
 
     // =========================================================================
     // Lifecycle
@@ -207,14 +213,26 @@ public:
         sampleRateReducerR_.prepare(sampleRate);
         sampleRateReducerR_.setReductionFactor(kDefaultDigitalSampleRateReduction);
 
-        // Parameter smoothers
-        tapeSaturationSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
+        // Parameter smoothers. Both saturation smoothers step once per drive cell, a cell of
+        // kTapeDriveGridSamples at 44.1 kHz defined in time (block-rate audit T2.15, design 2.8), so
+        // their coefficients are the 44.1 kHz ones and the glide lasts the same seconds at every rate.
+        tapeSaturationSmoother_.configure(kSmoothingTimeMs / static_cast<float>(kTapeDriveStepsPerCellBefore),
+                                          static_cast<float>(kVoicingReferenceRateHz));
         tapeSaturationSmoother_.setTarget(kDefaultTapeSaturation);
         tapeSaturationSmoother_.snapTo(kDefaultTapeSaturation);
 
-        bbdSaturationSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
+        bbdSaturationSmoother_.configure(kSmoothingTimeMs, static_cast<float>(kVoicingReferenceRateHz));
         bbdSaturationSmoother_.setTarget(kDefaultBBDSaturation);
         bbdSaturationSmoother_.snapTo(kDefaultBBDSaturation);
+
+        driveCell_.prepare(ControlClock::referenceTime(kTapeDriveGridSamples, sampleRate));
+        tapeDriveCellValue_ = kDefaultTapeSaturation;
+        bbdSatCellValue_ = kDefaultBBDSaturation;
+        // The drive the snapped amount gives, before reset() lands the saturation gain smoothers on it, so a
+        // fresh object starts from the same drive as a reset one
+        for (size_t ch = 0; ch < 2; ++ch) {
+            updateTapeDrive(ch, kDefaultTapeSaturation);
+        }
 
         // Allocate work buffers
         workBufferL_.resize(maxBlockSize);
@@ -240,7 +258,8 @@ public:
         }
         tapeHiss_.reset();
         tapeHissR_.reset();
-        tapeDriveGridPhase_.fill(0);
+        driveCell_.reset();
+        driveCellStart_ = false;
         wowLfo_.reset();
         flutterLfo_.reset();
 
@@ -274,16 +293,34 @@ public:
     void process(float* buffer, size_t numSamples) noexcept {
         if (numSamples == 0) return;
 
-        // Process in chunks of maxBlockSize_ for safety
+        // Process in chunks of maxBlockSize_ for safety, cut at the drive cell's ticks
         size_t offset = 0;
         while (offset < numSamples) {
-            size_t chunkSize = std::min(numSamples - offset, maxBlockSize_);
+            const size_t chunkSize = nextChunkSize(numSamples - offset);
+            stepDriveCell();
             processChunk(buffer + offset, chunkSize);
+            driveCell_.advance(chunkSize);
             offset += chunkSize;
         }
     }
 
 private:
+    /// @brief The next chunk: at most maxBlockSize_, ending at the next drive cell tick at the latest
+    [[nodiscard]] size_t nextChunkSize(size_t remaining) const noexcept {
+        const size_t toTick = driveCell_.atTick() ? driveCell_.interval() : driveCell_.samplesToNextTick();
+        return std::min({remaining, maxBlockSize_, toTick});
+    }
+
+    /// @brief At a chunk that starts on a drive cell tick, step each saturation smoother ONCE for the
+    ///        cell; every channel pass (and both mode passes of a crossfade) reads the stored cell values
+    void stepDriveCell() noexcept {
+        driveCellStart_ = driveCell_.atTick();
+        if (driveCellStart_) {
+            tapeDriveCellValue_ = tapeSaturationSmoother_.process();
+            bbdSatCellValue_ = bbdSaturationSmoother_.process();
+        }
+    }
+
     /// @brief Process a single chunk (must be <= maxBlockSize_)
     void processChunk(float* buffer, size_t numSamples) noexcept {
         // Handle NaN inputs
@@ -331,12 +368,13 @@ public:
     /// @param numSamples Number of samples per channel
     void processStereo(float* left, float* right, size_t numSamples) noexcept {
         // Chunk by chunk, left then right, so both channels see the same chunk of every shared clock: the mode
-        // crossfade position is rewound for the right pass, and the per-frame values (the tape wow / flutter and the
-        // saturation smoothers) are advanced on the left pass and reused on the right. The noise generators stay
-        // independent per channel.
+        // crossfade position is rewound for the right pass, the tape wow / flutter is advanced on the left pass and
+        // reused on the right, and the saturation smoothers step once per drive cell before the left pass (chunks
+        // are cut at the cell's ticks). The noise generators stay independent per channel.
         size_t offset = 0;
         while (offset < numSamples) {
-            const size_t chunkSize = std::min(numSamples - offset, maxBlockSize_);
+            const size_t chunkSize = nextChunkSize(numSamples - offset);
+            stepDriveCell();
             const float crossfadeStart = crossfadePosition_;
             isRightChannel_ = false;
             processChunk(left + offset, chunkSize);
@@ -345,6 +383,7 @@ public:
             isRightChannel_ = true;
             processChunk(right + offset, chunkSize);
             crossfadePosition_ = crossfadeEnd;
+            driveCell_.advance(chunkSize);
             offset += chunkSize;
         }
         isRightChannel_ = false;  // Reset to default
@@ -450,6 +489,18 @@ public:
         bbdClockNoiseR_.setNoiseLevel(NoiseType::RadioStatic, levelDb);
     }
 
+    /// @brief Samples before the BBD bandwidth filters' next coefficient tick, 0 at a tick (the left and right
+    ///        filters are prepared and fed identically, so their grids agree). A caller that sets the bandwidth
+    ///        at these ticks gets a bandwidth that does not depend on its call lengths (block-rate audit T2.24).
+    [[nodiscard]] std::size_t samplesToNextBBDBandwidthTick() const noexcept {
+        return bbdBandwidthL_.samplesToNextCoefficientTick();
+    }
+
+    /// @brief The interval of the BBD bandwidth filters' coefficient grid, in samples
+    [[nodiscard]] std::size_t bbdBandwidthTickInterval() const noexcept {
+        return bbdBandwidthL_.coefficientTickInterval();
+    }
+
     // =========================================================================
     // Digital Vintage Mode Parameters
     // =========================================================================
@@ -527,8 +578,8 @@ private:
 
     /// @brief Process Tape mode
     void processTape(float* buffer, size_t numSamples) noexcept {
-        // One tape transport moves both channels: the wow / flutter curve and the saturation amount are computed on
-        // the left pass and reused on the right (processStereo runs left then right per chunk), as BBD does
+        // One tape transport moves both channels: the wow / flutter curve is computed on the left pass and reused on
+        // the right (processStereo runs left then right per chunk); the saturation amount is the drive cell's
         const size_t ch = isRightChannel_ ? 1 : 0;
         if (!isRightChannel_) {
             for (size_t i = 0; i < numSamples; ++i) {
@@ -542,29 +593,19 @@ private:
             buffer[i] *= tapeModulation_[i];
         }
 
-        // The saturation drive steps once per kTapeDriveGridSamples of each
-        // channel's pass, on a grid counted across calls: stepped once per
-        // call, its glide (and so the output) depended on the caller's buffer
-        // size (R-150). The grid reproduces the per-call pace of the usual
-        // 512-sample buffers exactly; the pace is still one smoother step per
-        // grid cell, not per sample.
-        size_t done = 0;
-        while (done < numSamples) {
-            if (tapeDriveGridPhase_[ch] == 0) {
-                updateTapeDrive(ch, tapeSaturationSmoother_.process());
-            }
-            const size_t len = std::min(numSamples - done,
-                                        kTapeDriveGridSamples - tapeDriveGridPhase_[ch]);
-
-            // Apply saturation with 2x oversampling for anti-aliasing
-            // The oversampler upsamples, calls the callback at 2x rate, then downsamples
-            tapeOversampler_[ch].process(buffer + done, len, [this, ch](float* upsampled, size_t n) {
-                tapeSaturation_[ch].process(upsampled, n);
-            });
-
-            tapeDriveGridPhase_[ch] = (tapeDriveGridPhase_[ch] + len) % kTapeDriveGridSamples;
-            done += len;
+        // The saturation drive takes the drive cell's value at the start of each
+        // cell (chunks never cross a cell tick), the same value on both
+        // channels: stepped per channel pass, its glide depended on the
+        // caller's buffer size and gave L and R different drive (BR-156).
+        if (driveCellStart_) {
+            updateTapeDrive(ch, tapeDriveCellValue_);
         }
+
+        // Apply saturation with 2x oversampling for anti-aliasing
+        // The oversampler upsamples, calls the callback at 2x rate, then downsamples
+        tapeOversampler_[ch].process(buffer, numSamples, [this, ch](float* upsampled, size_t n) {
+            tapeSaturation_[ch].process(upsampled, n);
+        });
 
         // Apply high-frequency rolloff
         tapeRolloff_[ch].process(buffer, numSamples);
@@ -581,14 +622,8 @@ private:
 
     /// @brief Process BBD mode
     void processBBD(float* buffer, size_t numSamples) noexcept {
-        // Update saturation from smoother ONCE per stereo frame
-        // Only advance smoother on left channel to ensure L and R get same value
-        float satAmount;
-        if (isRightChannel_) {
-            satAmount = bbdSaturationSmoother_.getCurrentValue();
-        } else {
-            satAmount = bbdSaturationSmoother_.process();
-        }
+        // The saturation amount steps once per drive cell, not per call (BR-122), and L and R read the same value
+        const float satAmount = bbdSatCellValue_;
         float driveDb = satAmount * 12.0f; // 0-12dB drive (softer than tape)
 
         // Use separate L/R instances for proper stereo (each has independent state)
@@ -659,7 +694,6 @@ private:
     std::array<Oversampler<2, 1>, 2> tapeOversampler_;  ///< 2x oversamplers for tape saturation anti-aliasing
     NoiseGenerator tapeHiss_;   ///< Left channel hiss
     NoiseGenerator tapeHissR_;  ///< Right channel hiss (own seed)
-    std::array<size_t, 2> tapeDriveGridPhase_{};  ///< per channel pass: samples into the drive grid cell
     std::array<MultimodeFilter, 2> tapeRolloff_;
     std::vector<float> tapeModulation_;  ///< wow / flutter gain per frame, computed on the left pass
     LFO wowLfo_;
@@ -684,6 +718,13 @@ private:
     // Parameter smoothers
     OnePoleSmoother tapeSaturationSmoother_;
     OnePoleSmoother bbdSaturationSmoother_;
+
+    // Drive cell: one saturation smoother step per cell of kTapeDriveGridSamples at 44.1 kHz (defined in time),
+    // on an absolute grid that survives every call; serves Tape and BBD
+    ControlClock driveCell_;
+    float tapeDriveCellValue_ = kDefaultTapeSaturation;  ///< tape saturation amount of the current cell
+    float bbdSatCellValue_ = kDefaultBBDSaturation;      ///< BBD saturation amount of the current cell
+    bool driveCellStart_ = false;                        ///< the current chunk starts on a cell tick
 
     // Work buffers
     std::vector<float> workBufferL_;

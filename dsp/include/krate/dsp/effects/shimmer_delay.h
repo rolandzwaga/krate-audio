@@ -26,6 +26,7 @@
 #pragma once
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/primitives/smoother.h>
@@ -506,6 +507,10 @@ private:
     OnePoleSmoother delaySmoother_;
     OnePoleSmoother dryWetSmoother_;
     OnePoleSmoother pitchRatioSmoother_;  // FR-009: Smooth pitch changes
+    // Reference cell (block-rate audit T2.12, design 2.9): the pitch smoother
+    // advances through a whole cell at each tick and the shifters take the
+    // cell-end pitch, whatever the call lengths.
+    ControlClock pitchCell_;
     // Note: shimmerMix smoothing is now handled by FlexibleFeedbackNetwork's routeMixSmoother_
 
     // Layer 3 - optional modulation matrix
@@ -574,6 +579,7 @@ inline void ShimmerDelay::prepare(double sampleRate, size_t maxBlockSize, float 
     delaySmoother_.configure(kSmoothingTimeMs, sr);
     dryWetSmoother_.configure(kSmoothingTimeMs, sr);
     pitchRatioSmoother_.configure(kSmoothingTimeMs, sr);  // FR-009
+    pitchCell_.prepare(ControlClock::referenceTime(512, sampleRate));
 
     // Initialize smoothers to defaults
     delaySmoother_.snapTo(delayTimeMs_);
@@ -602,6 +608,7 @@ inline void ShimmerDelay::reset() noexcept {
     delaySmoother_.snapTo(delayTimeMs_);
     dryWetSmoother_.snapTo(dryWetMix_ / 100.0f);
     pitchRatioSmoother_.snapTo(calculatePitchRatio());  // FR-009
+    pitchCell_.reset();
 
     // Snap feedback network parameters (includes route mix smoother)
     feedbackNetwork_.snapParameters();
@@ -733,44 +740,50 @@ inline void ShimmerDelay::process(float* left, float* right, size_t numSamples,
     }
     delaySmoother_.setTarget(baseDelayMs);
 
-    // Process in chunks of maxBlockSize_ to handle large buffers
-    size_t samplesProcessed = 0;
-    while (samplesProcessed < numSamples) {
-        const size_t chunkSize = std::min(maxBlockSize_, numSamples - samplesProcessed);
-        float* chunkLeft = left + samplesProcessed;
-        float* chunkRight = right + samplesProcessed;
-
-        // Store dry signal for mixing
-        for (size_t i = 0; i < chunkSize; ++i) {
-            dryBufferL_[i] = chunkLeft[i];
-            dryBufferR_[i] = chunkRight[i];
+    // Pieces of the reference cell (design 2.9), each further cut at
+    // maxBlockSize_ (the feedback network's prepared maximum).
+    pitchCell_.forEachPiece(numSamples, [&](size_t pieceOffset, size_t pieceLength, bool startsOnTick) {
+        if (startsOnTick) {
+            // FR-009: advance the pitch smoother through the whole cell and set
+            // the shifters to the cell-end pitch (held for the cell).
+            float smoothedRatio = pitchRatioSmoother_.getCurrentValue();
+            for (size_t i = 0; i < pitchCell_.interval(); ++i) {
+                smoothedRatio = pitchRatioSmoother_.process();
+            }
+            const float smoothedSemitones = 12.0f * std::log2(smoothedRatio);
+            shimmerProcessor_.setPitchSemitones(smoothedSemitones);
+            shimmerProcessor_.setPitchCents(0.0f);
         }
 
-        // FR-009: Apply smoothed pitch ratio
-        float smoothedRatio = pitchRatioSmoother_.getCurrentValue();
-        for (size_t i = 0; i < chunkSize; ++i) {
-            smoothedRatio = pitchRatioSmoother_.process();
+        size_t samplesProcessed = 0;
+        while (samplesProcessed < pieceLength) {
+            const size_t chunkSize = std::min(maxBlockSize_, pieceLength - samplesProcessed);
+            float* chunkLeft = left + pieceOffset + samplesProcessed;
+            float* chunkRight = right + pieceOffset + samplesProcessed;
+
+            // Store dry signal for mixing
+            for (size_t i = 0; i < chunkSize; ++i) {
+                dryBufferL_[i] = chunkLeft[i];
+                dryBufferR_[i] = chunkRight[i];
+            }
+
+            // Shimmer mix is handled by FlexibleFeedbackNetwork's route-based crossfading
+            // No need to smooth here - FFN's routeMixSmoother_ handles it
+
+            // Process through feedback network
+            feedbackNetwork_.process(chunkLeft, chunkRight, chunkSize, ctx);
+
+            // Mix dry/wet for output with smoothed parameters
+            for (size_t i = 0; i < chunkSize; ++i) {
+                const float currentDryWet = dryWetSmoother_.process();
+
+                chunkLeft[i] = dryBufferL_[i] * (1.0f - currentDryWet) + chunkLeft[i] * currentDryWet;
+                chunkRight[i] = dryBufferR_[i] * (1.0f - currentDryWet) + chunkRight[i] * currentDryWet;
+            }
+
+            samplesProcessed += chunkSize;
         }
-        const float smoothedSemitones = 12.0f * std::log2(smoothedRatio);
-        shimmerProcessor_.setPitchSemitones(smoothedSemitones);
-        shimmerProcessor_.setPitchCents(0.0f);
-
-        // Shimmer mix is handled by FlexibleFeedbackNetwork's route-based crossfading
-        // No need to smooth here - FFN's routeMixSmoother_ handles it
-
-        // Process through feedback network
-        feedbackNetwork_.process(chunkLeft, chunkRight, chunkSize, ctx);
-
-        // Mix dry/wet for output with smoothed parameters
-        for (size_t i = 0; i < chunkSize; ++i) {
-            const float currentDryWet = dryWetSmoother_.process();
-
-            chunkLeft[i] = dryBufferL_[i] * (1.0f - currentDryWet) + chunkLeft[i] * currentDryWet;
-            chunkRight[i] = dryBufferR_[i] * (1.0f - currentDryWet) + chunkRight[i] * currentDryWet;
-        }
-
-        samplesProcessed += chunkSize;
-    }
+    });
 }
 
 } // namespace Krate::DSP

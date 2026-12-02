@@ -679,11 +679,9 @@ public:
                 (void)modulationLfo_.process(); // Keep LFO running
             }
 
-            // Update feedback network with modulated delay, then run it for
-            // this sample (it has the delay + feedback built in)
-            feedbackNetwork_.setDelayTimeMs(modulatedDelay);
-            feedbackNetwork_.setFeedbackAmount(currentFeedback);
-            feedbackNetwork_.process(left + i, right + i, 1, ctx);
+            // Run the feedback network for this sample with its modulated delay
+            // and feedback (it has the delay + feedback built in)
+            feedbackNetwork_.processSample(left[i], right[i], modulatedDelay, currentFeedback, ctx);
         }
 
         // Apply wavefold distortion to feedback output (before era character)

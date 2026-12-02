@@ -27,6 +27,7 @@
 #pragma once
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/crossfade_utils.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/stereo_utils.h>
@@ -180,6 +181,7 @@ public:
         widthSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
         mixSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
         modulationDepthSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
+        ratioFadeIncrement_ = crossfadeIncrement(kSmoothingTimeMs, sampleRate);
 
         // Initialize to defaults
         timeSmoother_.snapTo(kDefaultDelayMs);
@@ -188,6 +190,8 @@ public:
         widthSmoother_.snapTo(kDefaultWidth);
         mixSmoother_.snapTo(kDefaultMix);
         modulationDepthSmoother_.snapTo(0.0f);
+        snapRatio();
+        primed_ = false;
 
         prepared_ = true;
     }
@@ -217,6 +221,8 @@ public:
         widthSmoother_.snapTo(width_);
         mixSmoother_.snapTo(mix_);
         modulationDepthSmoother_.snapTo(modulationDepth_);
+        snapRatio();
+        primed_ = false;
     }
 
     /// @brief Clear up to @p budget more delay-line samples (deducted from it).
@@ -235,6 +241,9 @@ public:
         widthSmoother_.snapTo(width_);
         mixSmoother_.snapTo(mix_);
         modulationDepthSmoother_.snapTo(modulationDepth_);
+        snapRatio();
+        // The synced time needs the next call's tempo: that call snaps to it.
+        primed_ = false;
     }
 
     /// @brief Check if prepared for processing
@@ -414,11 +423,19 @@ public:
         if (timeMode_ == TimeMode::Synced) {
             baseDelayMs = calculateTempoSyncedDelay(ctx);
         }
+        // Both modes read the delay time through timeSmoother_, so a tempo or note-value
+        // change glides instead of jumping the tap at the call start (BR-004).
+        timeSmoother_.setTarget(baseDelayMs);
 
-        // Get ratio multipliers
-        float leftMult;
-        float rightMult;
-        getRatioMultipliers(lrRatio_, leftMult, rightMult);
+        // A fresh or reset instance starts on its synced time and ratio, as before the
+        // smoothing (ruling R20 (a)). Free mode keeps its glide from the reset value.
+        if (!primed_) {
+            if (timeMode_ == TimeMode::Synced) {
+                timeSmoother_.snapToTarget();
+            }
+            snapRatio();
+            primed_ = true;
+        }
 
         // Sample-by-sample processing
         for (size_t i = 0; i < numSamples; ++i) {
@@ -430,30 +447,46 @@ public:
             const float currentMix = mixSmoother_.process();
             const float currentModDepth = modulationDepthSmoother_.process();
 
-            // Calculate L/R delay times with ratio
-            float useDelayMs = (timeMode_ == TimeMode::Synced) ? baseDelayMs : currentDelayMs;
-            float leftDelayMs = useDelayMs * leftMult;
-            float rightDelayMs = useDelayMs * rightMult;
-
-            // Apply modulation if enabled
-            if (currentModDepth > 0.0f) {
-                float modL = lfoL_.process() * currentModDepth * 0.1f * leftDelayMs;
-                float modR = lfoR_.process() * currentModDepth * 0.1f * rightDelayMs;
-                leftDelayMs = std::clamp(leftDelayMs + modL, kMinDelayMs, maxDelayMs_);
-                rightDelayMs = std::clamp(rightDelayMs + modR, kMinDelayMs, maxDelayMs_);
-            } else {
-                // Keep LFOs running even when not applied
-                (void)lfoL_.process();
-                (void)lfoR_.process();
+            // An L/R ratio change crossfades from the old ratio's taps to the new ones
+            // over kSmoothingTimeMs (BR-004): a glide of the tap would sweep the pitch.
+            // Started per sample, so the fade does not depend on how calls are cut.
+            if (ratioFadeGain_ >= 1.0f && activeRatio_ != lrRatio_) {
+                fadeFromLeftMult_ = activeLeftMult_;
+                fadeFromRightMult_ = activeRightMult_;
+                activeRatio_ = lrRatio_;
+                getRatioMultipliers(activeRatio_, activeLeftMult_, activeRightMult_);
+                ratioFadeGain_ = 0.0f;
             }
 
-            // Convert to samples
-            float leftDelaySamples = msToSamples(leftDelayMs);
-            float rightDelaySamples = msToSamples(rightDelayMs);
+            // Keep LFOs running even when not applied
+            const float lfoValueL = lfoL_.process();
+            const float lfoValueR = lfoR_.process();
+
+            // L/R delay time with ratio and modulation, in samples
+            const auto tapDelaySamples = [&](float mult, float lfoValue) noexcept {
+                float delayMs = currentDelayMs * mult;
+                if (currentModDepth > 0.0f) {
+                    const float mod = lfoValue * currentModDepth * 0.1f * delayMs;
+                    delayMs = std::clamp(delayMs + mod, kMinDelayMs, maxDelayMs_);
+                }
+                return msToSamples(delayMs);
+            };
 
             // Read delayed samples
-            float delayedL = delayLineL_.readLinear(leftDelaySamples);
-            float delayedR = delayLineR_.readLinear(rightDelaySamples);
+            float delayedL = delayLineL_.readLinear(tapDelaySamples(activeLeftMult_, lfoValueL));
+            float delayedR = delayLineR_.readLinear(tapDelaySamples(activeRightMult_, lfoValueR));
+            if (ratioFadeGain_ < 1.0f) {
+                ratioFadeGain_ = std::min(1.0f, ratioFadeGain_ + ratioFadeIncrement_);
+                const float fadeOut = 1.0f - ratioFadeGain_;
+                if (fadeFromLeftMult_ != activeLeftMult_) {
+                    const float oldL = delayLineL_.readLinear(tapDelaySamples(fadeFromLeftMult_, lfoValueL));
+                    delayedL = oldL * fadeOut + delayedL * ratioFadeGain_;
+                }
+                if (fadeFromRightMult_ != activeRightMult_) {
+                    const float oldR = delayLineR_.readLinear(tapDelaySamples(fadeFromRightMult_, lfoValueR));
+                    delayedR = oldR * fadeOut + delayedR * ratioFadeGain_;
+                }
+            }
 
             // Apply feedback
             float feedbackL = delayedL * currentFeedback;
@@ -524,6 +557,15 @@ private:
         }
     }
 
+    /// @brief Read at the multipliers of lrRatio_ at once, ending any ratio crossfade
+    void snapRatio() noexcept {
+        activeRatio_ = lrRatio_;
+        getRatioMultipliers(activeRatio_, activeLeftMult_, activeRightMult_);
+        fadeFromLeftMult_ = activeLeftMult_;
+        fadeFromRightMult_ = activeRightMult_;
+        ratioFadeGain_ = 1.0f;
+    }
+
     /// @brief Calculate tempo-synced delay time
     [[nodiscard]] float calculateTempoSyncedDelay(const BlockContext& ctx) const noexcept {
         size_t delaySamples = ctx.tempoToSamples(noteValue_, noteModifier_);
@@ -567,6 +609,19 @@ private:
     OnePoleSmoother widthSmoother_;
     OnePoleSmoother mixSmoother_;
     OnePoleSmoother modulationDepthSmoother_;
+    /// False after prepare() / reset / snapParameters(): the next process() snaps the synced
+    /// time and the L/R ratio to their targets instead of gliding or crossfading to them.
+    bool primed_ = false;
+
+    // L/R ratio crossfade (BR-004): the taps read at activeRatio_'s multipliers; while
+    // ratioFadeGain_ < 1 the taps of the previous ratio fade out against them.
+    LRRatio activeRatio_ = LRRatio::OneToOne;
+    float activeLeftMult_ = 1.0f;
+    float activeRightMult_ = 1.0f;
+    float fadeFromLeftMult_ = 1.0f;
+    float fadeFromRightMult_ = 1.0f;
+    float ratioFadeGain_ = 1.0f;       ///< 1 = no crossfade running
+    float ratioFadeIncrement_ = 1.0f;  ///< per sample, kSmoothingTimeMs from 0 to 1
 
     // Parameters
     float delayTimeMs_ = kDefaultDelayMs;

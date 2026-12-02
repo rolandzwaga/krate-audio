@@ -29,6 +29,7 @@
 #include <vector>
 
 // Layer 0 dependencies
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/pitch_utils.h>
@@ -1174,6 +1175,38 @@ struct PitchShiftProcessor::Impl {
     OnePoleSmoother semitoneSmoother;
     OnePoleSmoother centsSmoother;
 
+    // The smoothing grid (block-rate audit T2.12, design 2.8): a tick every
+    // kSmoothingSubBlockSize samples of absolute time, whatever the call
+    // lengths. At a tick the smoothers advance one whole interval and the
+    // end-of-cell ratio is held for the cell.
+    ControlClock smoothingClock;
+    float heldRatio = 1.0f;
+
+
+    // The phase vocoder's frame grid (block-rate audit T2.12, B1).
+    // PhaseVocoderPitchShifter::process pushes the whole call, synthesizes
+    // every frame it completes at the OLA read position, then pulls. A call
+    // that runs past a frame-completing sample therefore places that frame
+    // (and the first output sample) by where the call started. Every call
+    // to the shifter is cut so that a frame-completing sample (the kFFTSize-th
+    // sample pushed since reset, then every kHopSize-th) starts a call: the
+    // frames then land on absolute samples, whatever the call lengths.
+    static constexpr std::size_t kPvFirstFrameLead = PhaseVocoderPitchShifter::kFFTSize - 1;
+    static constexpr std::size_t kPvHop = PhaseVocoderPitchShifter::kHopSize;
+    std::size_t pvUntilFrame = kPvFirstFrameLead;  ///< samples before the next completing one
+
+    void processPhaseVocoder(const float* input, float* output, std::size_t numSamples,
+                             float pitchRatio) noexcept {
+        std::size_t done = 0;
+        while (done < numSamples) {
+            const std::size_t span = (pvUntilFrame == 0) ? kPvHop : pvUntilFrame;
+            const std::size_t len = std::min(numSamples - done, span);
+            phaseVocoderShifter.process(input + done, output + done, len, pitchRatio);
+            pvUntilFrame = span - len;
+            done += len;
+        }
+    }
+
     // Shared-analysis delegation methods (spec 065)
     void processWithSharedAnalysis(const SpectralBuffer& analysis,
                                    float pitchRatio) noexcept {
@@ -1235,6 +1268,10 @@ inline void PitchShiftProcessor::prepare(double sampleRate, std::size_t maxBlock
     pImpl_->semitoneSmoother.configure(kSmoothTimeMs, static_cast<float>(sampleRate));
     pImpl_->centsSmoother.configure(kSmoothTimeMs, static_cast<float>(sampleRate));
 
+    // The 64-sample smoothing grid stays fixed in samples (ruling R2's policy
+    // for this grid); reset() below rewinds it.
+    pImpl_->smoothingClock.prepare(ControlClock::fixedSamples(kSmoothingSubBlockSize));
+
     pImpl_->prepared = true;
     reset();
 }
@@ -1250,6 +1287,10 @@ inline void PitchShiftProcessor::reset() noexcept {
     pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
     pImpl_->centsSmoother.reset();
     pImpl_->centsSmoother.setTarget(pImpl_->cents);
+    pImpl_->smoothingClock.reset();
+    pImpl_->pvUntilFrame = Impl::kPvFirstFrameLead;
+    pImpl_->heldRatio = semitonesToRatio(pImpl_->semitoneSmoother.getCurrentValue() +
+                                         pImpl_->centsSmoother.getCurrentValue() / 100.0f);
 }
 
 inline void PitchShiftProcessor::snapParameters() noexcept {
@@ -1267,29 +1308,34 @@ inline void PitchShiftProcessor::process(const float* input, float* output,
         return;
     }
 
-    // Update smoother targets
-    pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
-    pImpl_->centsSmoother.setTarget(pImpl_->cents);
-
-    // Sub-block processing: advance smoothers and recompute pitch ratio every
-    // kSmoothingSubBlockSize samples for smooth parameter automation.
+    // Pieces of the absolute 64-sample smoothing grid (design 2.8): at a tick
+    // the smoothers advance one whole cell and the end-of-cell ratio is held;
+    // a call that starts mid-cell renders on the held ratio of its cell.
+    // The ratio arithmetic stays written in this loop, as before the clock:
+    // under MSVC /fp:fast the same expression in a helper called from a
+    // lambda compiled to a ratio 1 ulp off at whole 64-sample calls, enough to
+    // move the PitchSync drones of Iterum's Freeze (rate192 freeze-drones peak).
+    auto& clock = pImpl_->smoothingClock;
     std::size_t samplesProcessed = 0;
     while (samplesProcessed < numSamples) {
-        const std::size_t subBlockSize = std::min(kSmoothingSubBlockSize,
-                                                   numSamples - samplesProcessed);
-
-        // Advance smoothers by sub-block size (O(1) closed-form)
-        pImpl_->semitoneSmoother.advanceSamples(subBlockSize);
-        pImpl_->centsSmoother.advanceSamples(subBlockSize);
-
-        // Compute pitch ratio from smoothed parameters
-        const float smoothedSemitones = pImpl_->semitoneSmoother.getCurrentValue();
-        const float smoothedCents = pImpl_->centsSmoother.getCurrentValue();
-        const float totalSemitones = smoothedSemitones + smoothedCents / 100.0f;
-        const float pitchRatio = semitonesToRatio(totalSemitones);
+        const std::size_t subBlockSize = std::min(clock.interval() - clock.phase(),
+                                                  numSamples - samplesProcessed);
+        if (clock.atTick()) {
+            pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
+            pImpl_->centsSmoother.setTarget(pImpl_->cents);
+            pImpl_->semitoneSmoother.advanceSamples(clock.interval());
+            pImpl_->centsSmoother.advanceSamples(clock.interval());
+            const float smoothedSemitones = pImpl_->semitoneSmoother.getCurrentValue();
+            const float smoothedCents = pImpl_->centsSmoother.getCurrentValue();
+            const float totalSemitones = smoothedSemitones + smoothedCents / 100.0f;
+            pImpl_->heldRatio = semitonesToRatio(totalSemitones);
+        }
+        const float pitchRatio = pImpl_->heldRatio;
 
         const float* subInput = input + samplesProcessed;
         float* subOutput = output + samplesProcessed;
+        clock.advance(subBlockSize);
+        samplesProcessed += subBlockSize;
 
         // Route sub-block to appropriate processor
         switch (pImpl_->mode) {
@@ -1302,15 +1348,13 @@ inline void PitchShiftProcessor::process(const float* input, float* output,
                 break;
 
             case PitchMode::PhaseVocoder:
-                pImpl_->phaseVocoderShifter.process(subInput, subOutput, subBlockSize, pitchRatio);
+                pImpl_->processPhaseVocoder(subInput, subOutput, subBlockSize, pitchRatio);
                 break;
 
             case PitchMode::PitchSync:
                 pImpl_->pitchSyncShifter.process(subInput, subOutput, subBlockSize, pitchRatio);
                 break;
         }
-
-        samplesProcessed += subBlockSize;
     }
 }
 
@@ -1410,32 +1454,33 @@ inline void PitchShiftProcessor::processWithSharedPitch(
         return;
     }
 
-    // Update smoother targets
-    pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
-    pImpl_->centsSmoother.setTarget(pImpl_->cents);
-
-    // Sub-block processing with smoothing (same pattern as standard process())
+    // The same absolute smoothing grid as process(): the two paths share one
+    // clock, and the ratio arithmetic is written in the loop as process() has it.
+    auto& clock = pImpl_->smoothingClock;
     std::size_t samplesProcessed = 0;
     while (samplesProcessed < numSamples) {
-        const std::size_t subBlockSize = std::min(kSmoothingSubBlockSize,
-                                                   numSamples - samplesProcessed);
-
-        pImpl_->semitoneSmoother.advanceSamples(subBlockSize);
-        pImpl_->centsSmoother.advanceSamples(subBlockSize);
-
-        const float smoothedSemitones = pImpl_->semitoneSmoother.getCurrentValue();
-        const float smoothedCents = pImpl_->centsSmoother.getCurrentValue();
-        const float totalSemitones = smoothedSemitones + smoothedCents / 100.0f;
-        const float pitchRatio = semitonesToRatio(totalSemitones);
+        const std::size_t subBlockSize = std::min(clock.interval() - clock.phase(),
+                                                  numSamples - samplesProcessed);
+        if (clock.atTick()) {
+            pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
+            pImpl_->centsSmoother.setTarget(pImpl_->cents);
+            pImpl_->semitoneSmoother.advanceSamples(clock.interval());
+            pImpl_->centsSmoother.advanceSamples(clock.interval());
+            const float smoothedSemitones = pImpl_->semitoneSmoother.getCurrentValue();
+            const float smoothedCents = pImpl_->centsSmoother.getCurrentValue();
+            const float totalSemitones = smoothedSemitones + smoothedCents / 100.0f;
+            pImpl_->heldRatio = semitonesToRatio(totalSemitones);
+        }
+        const float pitchRatio = pImpl_->heldRatio;
 
         const float* subInput = input + samplesProcessed;
         float* subOutput = output + samplesProcessed;
+        clock.advance(subBlockSize);
+        samplesProcessed += subBlockSize;
 
         pImpl_->processWithSharedPitch(subInput, subOutput, subBlockSize,
                                         pitchRatio, sharedPeriod,
                                         sharedConfidence);
-
-        samplesProcessed += subBlockSize;
     }
 }
 

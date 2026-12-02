@@ -992,10 +992,18 @@ TEST_CASE("CharacterProcessor Tape mode THD measurement", "[character][layer3][t
     auto measureTHDAtSaturation = [&](float satAmount) {
         character.setTapeSaturation(satAmount);
 
-        // Let saturation settle
-        for (int i = 0; i < 10; ++i) {
-            generateSine(buffer.data(), buffer.size(), 1000.0f, 44100.0f, 0.5f);
-            character.process(buffer.data(), buffer.size());
+        // Let saturation settle. The saturation glides for seconds (one smoother step per 512-sample
+        // drive cell), so this settle does not reach the target: the case measures at the saturation the
+        // glide reaches after it (the "100 %" sections at about 0.57). Since block-rate audit T2.15 the
+        // mono process() glides at the stereo pace, twice the pace it had here before (10 calls of 4096
+        // samples, 80 single steps, then 8 more in the measured block). 38 cells of the doubled step put
+        // the measured block's 8 cells at the same mean saturation, so the case still measures where it
+        // did (user ruling (a), 2026-12-02; the bars are unchanged).
+        constexpr size_t kSettleSamples = 38 * CharacterProcessor::kTapeDriveGridSamples;
+        for (size_t done = 0; done < kSettleSamples; done += buffer.size()) {
+            const size_t n = std::min(buffer.size(), kSettleSamples - done);
+            generateSine(buffer.data(), n, 1000.0f, 44100.0f, 0.5f);
+            character.process(buffer.data(), n);
         }
 
         // Measure with FFT-based THD

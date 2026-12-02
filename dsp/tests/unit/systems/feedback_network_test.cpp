@@ -1992,3 +1992,66 @@ TEST_CASE("FeedbackNetwork ClickDetector: stable at high feedback levels",
     }
     REQUIRE(maxVal <= 1.5f);  // May exceed 1.0 due to feedback buildup but should be limited
 }
+
+// =============================================================================
+// Block-rate audit T2.24 (BR-001): the per-sample entry BBDDelay and DigitalDelay drive
+// =============================================================================
+
+TEST_CASE("FeedbackNetwork_ProcessSampleEqualsOneSampleProcess", "[systems][feedback_network][block-rate]") {
+    // processSample(l, r, d, f, ctx) is what setDelayTimeMs(d); setFeedbackAmount(f); process(&l, &r, 1, ctx) does,
+    // the snap before the first processed sample included, on a delay time and a feedback that move every sample.
+    constexpr double kFs = 44100.0;
+    constexpr size_t kTotal = 88200;  // 2 s
+    constexpr size_t kBurst = 4410;   // 0.1 s noise burst, then a 220 Hz sine
+    const BlockContext ctx = createTestContext(kFs);
+
+    auto configure = [](FeedbackNetwork& n) {
+        n.prepare(kFs, 512, 1000.0f);
+        n.setFilterEnabled(true);
+        n.setFilterType(FilterType::Lowpass);
+        n.setFilterCutoff(3000.0f);
+        n.setSaturationEnabled(true);
+        n.setSaturationType(SaturationType::Tape);
+        n.setCrossFeedbackAmount(0.3f);
+    };
+    FeedbackNetwork viaProcess;
+    FeedbackNetwork viaSample;
+    configure(viaProcess);
+    configure(viaSample);
+
+    std::uint32_t rng = 0x12345678u;
+    size_t mismatches = 0;
+    size_t firstMismatch = kTotal;
+    float peak = 0.0f;
+    for (size_t i = 0; i < kTotal; ++i) {
+        float in = 0.0f;
+        if (i < kBurst) {
+            rng = rng * 1664525u + 1013904223u;
+            in = 0.5f * (static_cast<float>(rng >> 8) / 8388608.0f - 1.0f);
+        } else {
+            in = 0.3f * std::sin(6.2831853f * 220.0f * static_cast<float>(i) / static_cast<float>(kFs));
+        }
+        const float t = static_cast<float>(i) / static_cast<float>(kFs);
+        const float d = 250.0f + 40.0f * std::sin(6.2831853f * 3.0f * t);   // delay in ms, 3 Hz
+        const float f = 0.55f + 0.35f * std::sin(6.2831853f * 0.7f * t);    // feedback, 0.7 Hz
+
+        float l1 = in;
+        float r1 = -0.5f * in;
+        viaProcess.setDelayTimeMs(d);
+        viaProcess.setFeedbackAmount(f);
+        viaProcess.process(&l1, &r1, 1, ctx);
+
+        float l2 = in;
+        float r2 = -0.5f * in;
+        viaSample.processSample(l2, r2, d, f, ctx);
+
+        peak = std::max({peak, std::abs(l1), std::abs(r1)});
+        if (l1 != l2 || r1 != r2) {
+            if (mismatches == 0) firstMismatch = i;
+            ++mismatches;
+        }
+    }
+    INFO("first mismatch at sample " << firstMismatch << ", " << mismatches << " mismatching samples");
+    REQUIRE(peak > 0.01f);  // the loop really ran audio through the delay
+    REQUIRE(mismatches == 0);
+}

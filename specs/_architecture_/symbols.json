@@ -521,7 +521,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/character_processor.h",
-      "line": 86
+      "line": 88
     },
     {
       "name": "ChebyshevShaper",
@@ -1313,7 +1313,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/trance_gate.h",
-      "line": 45
+      "line": 47
     },
     {
       "name": "Grain",
@@ -1417,7 +1417,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 516
+      "line": 517
     },
     {
       "name": "GridDeliveredValue",
@@ -1521,7 +1521,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonizer_engine.h",
-      "line": 80
+      "line": 81
     },
     {
       "name": "HeldNote",
@@ -2001,7 +2001,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/multimode_filter.h",
-      "line": 93
+      "line": 94
     },
     {
       "name": "MultiPitchDetector",
@@ -2449,7 +2449,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 839
+      "line": 840
     },
     {
       "name": "Piece",
@@ -2465,7 +2465,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/ping_pong_delay.h",
-      "line": 107
+      "line": 108
     },
     {
       "name": "PinkNoiseFilter",
@@ -2497,7 +2497,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 100
+      "line": 101
     },
     {
       "name": "PitchShiftProcessor",
@@ -2505,7 +2505,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 1157
+      "line": 1158
     },
     {
       "name": "PitchSyncGranularShifter",
@@ -2513,7 +2513,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 621
+      "line": 622
     },
     {
       "name": "PitchTracker",
@@ -3313,7 +3313,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/shimmer_delay.h",
-      "line": 219
+      "line": 220
     },
     {
       "name": "ShimmerFeedbackProcessor",
@@ -3321,7 +3321,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/shimmer_delay.h",
-      "line": 62
+      "line": 63
     },
     {
       "name": "SidechainFilter",
@@ -3337,7 +3337,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 424
+      "line": 425
     },
     {
       "name": "Skewed4",
@@ -3817,7 +3817,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/trance_gate.h",
-      "line": 92
+      "line": 94
     },
     {
       "name": "TranceGateParams",
@@ -3825,7 +3825,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/trance_gate.h",
-      "line": 57
+      "line": 59
     },
     {
       "name": "TransientAwareFilter",
@@ -3921,7 +3921,7 @@
       "scope": "Krate::DSP::HarmonizerEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonizer_engine.h",
-      "line": 739
+      "line": 802
     },
     {
       "name": "VoiceAllocator",

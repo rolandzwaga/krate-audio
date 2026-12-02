@@ -169,7 +169,13 @@ public:
 
     /// @brief Set playback mode (FullReverse, Alternating, Random)
     /// @param mode The playback mode
+    /// @note A no-op when the mode is unchanged: the chunk direction is decided
+    ///       only at chunk boundaries in process(), so a caller that sets the
+    ///       mode before every block gets the output of one that sets it once.
     void setPlaybackMode(PlaybackMode mode) noexcept {
+        if (mode == mode_) {
+            return;
+        }
         mode_ = mode;
 
         // Set initial direction based on mode

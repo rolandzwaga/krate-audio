@@ -16,8 +16,15 @@
 #include <krate/dsp/primitives/fft.h>
 #include <spectral_analysis.h>
 
+#include "dsp_partition_check.h"
+
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
 #include <vector>
 
 using Catch::Approx;
@@ -1638,5 +1645,117 @@ TEST_CASE("BBDDelay Era: switching chips does not jump the level", "[features][b
     for (const auto era : {BBDChipModel::MN3007, BBDChipModel::MN3205, BBDChipModel::SAD1024}) {
         CAPTURE(static_cast<int>(era));
         CHECK(rmsDb(renderEra(era, 30.0f, chord)) == Approx(reference).margin(1.0));
+    }
+}
+
+// ==============================================================================
+// Block-rate audit T2.24 (BR-001, BR-005, BR-155): the delay time, feedback and
+// bandwidth reach the network and the bandwidth filter on a grid of their own,
+// not once per call
+// ==============================================================================
+
+namespace {
+
+constexpr double kBbdPartFs = 44100.0;
+constexpr size_t kBbdPartMaxBlock = 2048;  // the render cuts calls above it
+constexpr size_t kBbdPartTotal = static_cast<size_t>(3.0 * kBbdPartFs);
+constexpr size_t kBbdPartBurst = static_cast<size_t>(0.1 * kBbdPartFs);
+
+/// 0.1 s noise burst (own noise per channel), then a 220 Hz sine (L 0.25, R 0.2), 3 s
+struct BbdPartInput {
+    std::vector<float> left;
+    std::vector<float> right;
+};
+
+const BbdPartInput& bbdPartInput() {
+    static const BbdPartInput input = [] {
+        BbdPartInput in{std::vector<float>(kBbdPartTotal, 0.0f), std::vector<float>(kBbdPartTotal, 0.0f)};
+        uint32_t seedL = 0x1234567u;
+        uint32_t seedR = 0x89ABCDEu;
+        for (size_t i = 0; i < kBbdPartBurst; ++i) {
+            seedL = seedL * 1664525u + 1013904223u;
+            seedR = seedR * 1664525u + 1013904223u;
+            in.left[i] = 0.25f * (static_cast<float>(seedL >> 8) / 8388608.0f - 1.0f);
+            in.right[i] = 0.25f * (static_cast<float>(seedR >> 8) / 8388608.0f - 1.0f);
+        }
+        for (size_t i = kBbdPartBurst; i < kBbdPartTotal; ++i) {
+            const double s = std::sin(6.283185307179586 * 220.0 * static_cast<double>(i - kBbdPartBurst) / kBbdPartFs);
+            in.left[i] = static_cast<float>(0.25 * s);
+            in.right[i] = static_cast<float>(0.2 * s);
+        }
+        return in;
+    }();
+    return input;
+}
+
+struct BbdPartSettings {
+    float modDepth = 1.0f;
+    float modRate = 0.5f;
+    size_t eraChangeAt = 0;  ///< 0 = no Era change; else the absolute sample of a change to SAD1024
+};
+
+std::unique_ptr<BBDDelay> makeBbdPart(const BbdPartSettings& s) {
+    auto d = std::make_unique<BBDDelay>();
+    d->prepare(kBbdPartFs, kBbdPartMaxBlock, 1000.0f);
+    d->setTime(500.0f);
+    d->setFeedback(0.5f);
+    d->setModulation(s.modDepth);
+    d->setModulationRate(s.modRate);
+    d->setEra(BBDChipModel::MN3005);
+    d->setAge(0.3f);
+    d->setMix(1.0f);
+    return d;
+}
+
+/// Renders [offset, offset + n) of both channels, cut at the Era change and into calls of at most
+/// kBbdPartMaxBlock, and writes channel `channel` (0 = L, 1 = R) into `out`
+struct BbdPartRender {
+    BbdPartSettings settings;
+    int channel = 0;
+
+    void operator()(std::unique_ptr<BBDDelay>& d, std::span<const float> /*mono*/, std::span<float> out,
+                    size_t offset, size_t n) const {
+        const auto& in = bbdPartInput();
+        std::vector<float> l(in.left.begin() + static_cast<std::ptrdiff_t>(offset),
+                             in.left.begin() + static_cast<std::ptrdiff_t>(offset + n));
+        std::vector<float> r(in.right.begin() + static_cast<std::ptrdiff_t>(offset),
+                             in.right.begin() + static_cast<std::ptrdiff_t>(offset + n));
+        size_t pos = 0;
+        while (pos < n) {
+            const size_t at = offset + pos;
+            if (settings.eraChangeAt != 0 && at == settings.eraChangeAt) d->setEra(BBDChipModel::SAD1024);
+            size_t len = std::min(n - pos, kBbdPartMaxBlock);
+            if (settings.eraChangeAt != 0 && at < settings.eraChangeAt) {
+                len = std::min(len, settings.eraChangeAt - at);
+            }
+            const BlockContext ctx{.sampleRate = kBbdPartFs, .blockSize = len, .tempoBPM = 120.0, .isPlaying = true};
+            d->process(l.data() + pos, r.data() + pos, len, ctx);
+            pos += len;
+        }
+        const auto& src = (channel == 0) ? l : r;
+        std::copy(src.begin(), src.end(), out.begin() + static_cast<std::ptrdiff_t>(offset));
+    }
+};
+
+void checkBbdPartition(const BbdPartSettings& s) {
+    const std::vector<float> mono(kBbdPartTotal, 0.0f);  // length only: the render reads its own stereo input
+    for (int channel = 0; channel < 2; ++channel) {
+        CAPTURE(channel);
+        Krate::TestSupport::checkPartitionInvariant([s] { return makeBbdPart(s); }, BbdPartRender{s, channel},
+                                                    std::span<const float>(mono), 1e-4);
+    }
+}
+
+} // namespace
+
+TEST_CASE("BBDDelay_ModulationPartitionInvariant", "[effects][bbd][block-rate]") {
+    SECTION("Mod Rate 0.5 Hz, depth 100 %") {
+        checkBbdPartition(BbdPartSettings{.modDepth = 1.0f, .modRate = 0.5f, .eraChangeAt = 0});
+    }
+    SECTION("Mod Rate 10 Hz, depth 100 %") {
+        checkBbdPartition(BbdPartSettings{.modDepth = 1.0f, .modRate = 10.0f, .eraChangeAt = 0});
+    }
+    SECTION("Mod Depth 0, Era change to SAD1024 at 1.3 s (the saturation glide)") {
+        checkBbdPartition(BbdPartSettings{.modDepth = 0.0f, .modRate = 0.5f, .eraChangeAt = 57333});
     }
 }

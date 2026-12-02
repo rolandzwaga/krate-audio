@@ -95,16 +95,6 @@ null-delay-ramp-2|delay-ramp|block-null|44.1k/8192 vs 512 @one-knot|residual_pea
 null-delay-ramp-2|delay-ramp|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-003
 null-delay-ramp-2|delay-ramp|block-null|44.1k/varying vs 512|residual_peak_db  # BR-003
 null-delay-ramp-2|delay-ramp|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-feedback-max-tape-0|feedback-max-tape|block-null|192k/2048 vs 512|residual_peak_db  # BR-156
-null-feedback-max-tape-0|feedback-max-tape|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-156
-null-feedback-max-tape-0|feedback-max-tape|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-156
-null-feedback-max-tape-0|feedback-max-tape|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-156
-null-feedback-max-tape-1|feedback-max-tape|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-156
-null-feedback-max-tape-1|feedback-max-tape|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-156
-null-feedback-max-tape-1|feedback-max-tape|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-156
-null-feedback-max-tape-1|feedback-max-tape|block-null|96k/2048 vs 512|residual_peak_db  # BR-156
-null-feedback-max-tape-2|feedback-max-tape|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-null-feedback-max-tape-2|feedback-max-tape|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
 null-mix-0|mix|block-null|192k/2048 vs 512|residual_peak_db  # BR-003
 null-mix-0|mix|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-003
 null-mix-0|mix|block-null|44.1k/1 vs 512|residual_peak_db  # BR-003
@@ -157,78 +147,16 @@ null-mode-bbd-0|mode-bbd|block-null|192k/2048 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-0|mode-bbd|block-null|44.1k/1 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-0|mode-bbd|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-0|mode-bbd|block-null|44.1k/127 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-0|mode-bbd|block-null|44.1k/256 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-0|mode-bbd|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-0|mode-bbd|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-0|mode-bbd|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-001
 null-mode-bbd-0|mode-bbd|block-null|96k/32 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-1|mode-bbd|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-1|mode-bbd|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-1|mode-bbd|block-null|44.1k/2 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-1|mode-bbd|block-null|44.1k/441 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-1|mode-bbd|block-null|44.1k/64 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-1|mode-bbd|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-1|mode-bbd|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-001
 null-mode-bbd-1|mode-bbd|block-null|96k/2048 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-2|mode-bbd|block-null|192k/32 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-2|mode-bbd|block-null|44.1k/100 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-2|mode-bbd|block-null|44.1k/128 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-2|mode-bbd|block-null|44.1k/16 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-2|mode-bbd|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-2|mode-bbd|block-null|44.1k/480 vs 512|residual_peak_db  # BR-001
 null-mode-bbd-2|mode-bbd|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-null-mode-reverse-0|mode-reverse|block-null|192k/2048 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-0|mode-reverse|block-null|44.1k/1 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-0|mode-reverse|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-0|mode-reverse|block-null|44.1k/127 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-0|mode-reverse|block-null|44.1k/256 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-0|mode-reverse|block-null|44.1k/32 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-0|mode-reverse|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-0|mode-reverse|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-157
-null-mode-reverse-0|mode-reverse|block-null|96k/32 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-1|mode-reverse|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-1|mode-reverse|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-1|mode-reverse|block-null|44.1k/2 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-1|mode-reverse|block-null|44.1k/441 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-1|mode-reverse|block-null|44.1k/64 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-1|mode-reverse|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-1|mode-reverse|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-157
-null-mode-reverse-1|mode-reverse|block-null|96k/2048 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-2|mode-reverse|block-null|192k/32 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-2|mode-reverse|block-null|44.1k/100 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-2|mode-reverse|block-null|44.1k/128 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-2|mode-reverse|block-null|44.1k/16 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-2|mode-reverse|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-2|mode-reverse|block-null|44.1k/480 vs 512|residual_peak_db  # BR-157
-null-mode-reverse-2|mode-reverse|block-null|44.1k/varying vs 512|residual_peak_db  # BR-157
-null-mode-shimmer-0|mode-shimmer|block-null|192k/2048 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-0|mode-shimmer|block-null|44.1k/1 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-0|mode-shimmer|block-null|44.1k/127 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-0|mode-shimmer|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-0|mode-shimmer|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-0|mode-shimmer|block-null|96k/32 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-1|mode-shimmer|block-null|44.1k/2 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-1|mode-shimmer|block-null|44.1k/64 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-1|mode-shimmer|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-1|mode-shimmer|block-null|96k/2048 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-2|mode-shimmer|block-null|192k/32 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-2|mode-shimmer|block-null|44.1k/100 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-2|mode-shimmer|block-null|44.1k/16 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-2|mode-shimmer|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-0|mode-shimmer-pitch|block-null|192k/2048 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-0|mode-shimmer-pitch|block-null|44.1k/1 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-0|mode-shimmer-pitch|block-null|44.1k/127 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-0|mode-shimmer-pitch|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-0|mode-shimmer-pitch|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-0|mode-shimmer-pitch|block-null|96k/32 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-1|mode-shimmer-pitch|block-null|44.1k/2 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-1|mode-shimmer-pitch|block-null|44.1k/64 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-1|mode-shimmer-pitch|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-1|mode-shimmer-pitch|block-null|96k/2048 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-2|mode-shimmer-pitch|block-null|192k/32 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-2|mode-shimmer-pitch|block-null|44.1k/100 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-2|mode-shimmer-pitch|block-null|44.1k/16 vs 512|residual_peak_db  # BR-006
-null-mode-shimmer-pitch-2|mode-shimmer-pitch|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
 null-mode-spectral-0|mode-spectral|block-null|192k/2048 vs 512|residual_peak_db  # unassigned
 null-mode-spectral-0|mode-spectral|block-null|44.1k/1 vs 512|residual_peak_db  # unassigned
 null-mode-spectral-0|mode-spectral|block-null|44.1k/1000 vs 512|residual_peak_db  # unassigned
@@ -252,97 +180,20 @@ null-mode-spectral-2|mode-spectral|block-null|44.1k/16 vs 512|residual_peak_db  
 null-mode-spectral-2|mode-spectral|block-null|44.1k/2048 vs 512|residual_peak_db  # unassigned
 null-mode-spectral-2|mode-spectral|block-null|44.1k/480 vs 512|residual_peak_db  # unassigned
 null-mode-spectral-2|mode-spectral|block-null|44.1k/varying vs 512|residual_peak_db  # unassigned
-null-mode-tape-0|mode-tape|block-null|192k/2048 vs 512|residual_peak_db  # BR-156
-null-mode-tape-0|mode-tape|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-156
-null-mode-tape-0|mode-tape|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-156
-null-mode-tape-0|mode-tape|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-156
-null-mode-tape-1|mode-tape|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-156
-null-mode-tape-1|mode-tape|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-156
-null-mode-tape-1|mode-tape|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-156
-null-mode-tape-1|mode-tape|block-null|96k/2048 vs 512|residual_peak_db  # BR-156
-null-mode-tape-2|mode-tape|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-null-mode-tape-2|mode-tape|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-null-0|preset:BBD/Analog_Dreams|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-0|preset:BBD/Analog_Dreams|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-0|preset:BBD/Analog_Dreams|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-0|preset:BBD/Synth_Lead|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-0|preset:BBD/Synth_Lead|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-0|preset:BBD/Synth_Lead|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-0|preset:Shimmer/Cathedral|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-0|preset:Shimmer/Cathedral|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-0|preset:Shimmer/Vocal_Halo|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-0|preset:Shimmer/Vocal_Halo|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-0|preset:Tape/Tape_Saturation|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-presets-null-0|preset:Tape/Tape_Saturation|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-null-1|preset:BBD/Classic_Chorus|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-1|preset:BBD/Classic_Chorus|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-1|preset:BBD/Classic_Chorus|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-1|preset:BBD/Vintage_Flange|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-1|preset:BBD/Vintage_Flange|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-1|preset:BBD/Vintage_Flange|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-1|preset:Shimmer/Dark_Shimmer|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-1|preset:Shimmer/Dark_Shimmer|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-1|preset:Tape/VHS_Memory|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-presets-null-1|preset:Tape/VHS_Memory|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-null-2|preset:BBD/Clean_Repeat|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-2|preset:BBD/Clean_Repeat|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-2|preset:BBD/Clean_Repeat|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-2|preset:Shimmer/Detune_Wash|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-006
-presets-null-2|preset:Shimmer/Detune_Wash|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-2|preset:Shimmer/Detune_Wash|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-2|preset:Tape/Vintage_Dub|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-presets-null-2|preset:Tape/Vintage_Dub|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-null-3|preset:BBD/Dark_Bucket|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-3|preset:BBD/Dark_Bucket|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-3|preset:BBD/Dark_Bucket|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-3|preset:Reverse/Random_Chaos|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-157
-presets-null-3|preset:Reverse/Random_Chaos|block-null|44.1k/32 vs 512|residual_peak_db  # BR-157
-presets-null-3|preset:Reverse/Random_Chaos|block-null|44.1k/varying vs 512|residual_peak_db  # BR-157
-presets-null-3|preset:Shimmer/Fifth_Up|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-006
-presets-null-3|preset:Shimmer/Fifth_Up|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-3|preset:Shimmer/Fifth_Up|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-3|preset:Tape/LoFi_Groove|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-presets-null-3|preset:Tape/LoFi_Groove|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-null-3|preset:Tape/Warm_Bass|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-presets-null-3|preset:Tape/Warm_Bass|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-null-4|preset:BBD/Drum_Pocket|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-4|preset:BBD/Drum_Pocket|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-4|preset:BBD/Drum_Pocket|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-4|preset:Shimmer/Heavenly|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-4|preset:Shimmer/Heavenly|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-4|preset:Tape/Old_Radio|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-presets-null-4|preset:Tape/Old_Radio|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-null-4|preset:Tape/Worn_Cassette|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-presets-null-4|preset:Tape/Worn_Cassette|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-null-5|preset:BBD/Murky_Depths|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-5|preset:BBD/Murky_Depths|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-5|preset:BBD/Murky_Depths|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-5|preset:Reverse/Alternating_Reality|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-157
-presets-null-5|preset:Reverse/Alternating_Reality|block-null|44.1k/32 vs 512|residual_peak_db  # BR-157
-presets-null-5|preset:Reverse/Alternating_Reality|block-null|44.1k/varying vs 512|residual_peak_db  # BR-157
-presets-null-5|preset:Shimmer/Infinite_Rise|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-5|preset:Shimmer/Infinite_Rise|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-5|preset:Tape/Slapback_Echo|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-presets-null-5|preset:Tape/Slapback_Echo|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-null-6|preset:BBD/Space_Echo|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-6|preset:BBD/Space_Echo|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-6|preset:BBD/Space_Echo|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-6|preset:Shimmer/Octave_Below|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-006
-presets-null-6|preset:Shimmer/Octave_Below|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-6|preset:Shimmer/Octave_Below|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-7|preset:BBD/Subtle_Widen|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-001
-presets-null-7|preset:BBD/Subtle_Widen|block-null|44.1k/32 vs 512|residual_peak_db  # BR-001
 presets-null-7|preset:BBD/Subtle_Widen|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-7|preset:Shimmer/Bright_Stars|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-7|preset:Shimmer/Bright_Stars|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-7|preset:Shimmer/Subtle_Shine|block-null|44.1k/32 vs 512|residual_peak_db  # BR-006
-presets-null-7|preset:Shimmer/Subtle_Shine|block-null|44.1k/varying vs 512|residual_peak_db  # BR-006
-presets-null-7|preset:Tape/Studio_Reel|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-156
-presets-null-7|preset:Tape/Studio_Reel|block-null|44.1k/varying vs 512|residual_peak_db  # BR-156
-presets-rate-0|preset:BBD/Analog_Dreams|rate|192k vs 44.1k|release_ms  # BR-164
-presets-rate-0|preset:BBD/Analog_Dreams|rate|48k vs 44.1k|release_ms  # BR-164
-presets-rate-0|preset:BBD/Analog_Dreams|rate|96k vs 44.1k|release_ms  # BR-164
-presets-rate-0|preset:BBD/Synth_Lead|rate|96k vs 44.1k|peak_db  # BR-164
+presets-rate-0|preset:BBD/Analog_Dreams|rate|192k vs 44.1k|peak_db  # BR-164 ruled 2026-12-02
+presets-rate-0|preset:BBD/Synth_Lead|rate|192k vs 44.1k|release_ms  # BR-164 ruled 2026-12-02
+presets-rate-0|preset:BBD/Synth_Lead|rate|48k vs 44.1k|release_ms  # BR-164 ruled 2026-12-02
+presets-rate-0|preset:BBD/Synth_Lead|rate|96k vs 44.1k|release_ms  # BR-164 ruled 2026-12-02
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|192k vs 44.1k|rms_db  # unassigned
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|48k vs 44.1k|centroid_pct  # unassigned
@@ -368,21 +219,23 @@ presets-rate-0|preset:Spectral/Resonant_Sweep|rate|96k vs 44.1k|release_ms  # BR
 presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|onset_ms[1]  # BR-166
 presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|peak_db  # unassigned
+presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|release_ms  # BR-166 ruled 2026-12-02
 presets-rate-0|preset:Tape/Tape_Saturation|rate|96k vs 44.1k|peak_db  # unassigned
+presets-rate-1|preset:BBD/Classic_Chorus|rate|192k vs 44.1k|centroid_pct  # BR-164 ruled 2026-12-02
 presets-rate-1|preset:BBD/Classic_Chorus|rate|192k vs 44.1k|onset_ms[2]  # BR-164
 presets-rate-1|preset:BBD/Classic_Chorus|rate|192k vs 44.1k|peak_db  # BR-164
 presets-rate-1|preset:BBD/Classic_Chorus|rate|192k vs 44.1k|release_ms  # BR-164
+presets-rate-1|preset:BBD/Classic_Chorus|rate|192k vs 44.1k|rms_db  # BR-164 ruled 2026-12-02
 presets-rate-1|preset:BBD/Classic_Chorus|rate|96k vs 44.1k|centroid_pct  # BR-164
 presets-rate-1|preset:BBD/Classic_Chorus|rate|96k vs 44.1k|correlation  # BR-164
 presets-rate-1|preset:BBD/Classic_Chorus|rate|96k vs 44.1k|onset_ms[2]  # BR-164
-presets-rate-1|preset:BBD/Classic_Chorus|rate|96k vs 44.1k|peak_db  # BR-164
 presets-rate-1|preset:BBD/Classic_Chorus|rate|96k vs 44.1k|rms_db  # BR-164
+presets-rate-1|preset:BBD/Vintage_Flange|rate|192k vs 44.1k|band_distance_db  # BR-164 ruled 2026-12-02
 presets-rate-1|preset:BBD/Vintage_Flange|rate|192k vs 44.1k|centroid_pct  # BR-164
 presets-rate-1|preset:BBD/Vintage_Flange|rate|192k vs 44.1k|correlation  # BR-164
 presets-rate-1|preset:BBD/Vintage_Flange|rate|192k vs 44.1k|onset_ms[2]  # BR-164
 presets-rate-1|preset:BBD/Vintage_Flange|rate|192k vs 44.1k|rms_db  # BR-164
 presets-rate-1|preset:BBD/Vintage_Flange|rate|48k vs 44.1k|centroid_pct  # BR-164
-presets-rate-1|preset:BBD/Vintage_Flange|rate|48k vs 44.1k|peak_db  # BR-164
 presets-rate-1|preset:BBD/Vintage_Flange|rate|96k vs 44.1k|band_distance_db  # BR-164
 presets-rate-1|preset:BBD/Vintage_Flange|rate|96k vs 44.1k|centroid_pct  # BR-164
 presets-rate-1|preset:BBD/Vintage_Flange|rate|96k vs 44.1k|correlation  # BR-164
@@ -435,18 +288,18 @@ presets-rate-1|preset:Tape/VHS_Memory|rate|48k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-1|preset:Tape/VHS_Memory|rate|48k vs 44.1k|release_ms  # unassigned
 presets-rate-1|preset:Tape/VHS_Memory|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-1|preset:Tape/VHS_Memory|rate|96k vs 44.1k|release_ms  # unassigned
-presets-rate-2|preset:BBD/Clean_Repeat|rate|192k vs 44.1k|peak_db  # BR-164
 presets-rate-2|preset:BBD/Clean_Repeat|rate|192k vs 44.1k|release_ms  # BR-164
 presets-rate-2|preset:BBD/Clean_Repeat|rate|48k vs 44.1k|release_ms  # BR-164
 presets-rate-2|preset:MultiTap/Cascading_Echoes|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-2|preset:MultiTap/Cascading_Echoes|rate|96k vs 44.1k|release_ms  # unassigned
 presets-rate-2|preset:Reverse/Long_Tail_Reverse|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-2|preset:Reverse/Long_Tail_Reverse|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|echo_ms[2]  # unassigned
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|centroid_pct  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|peak_db  # unassigned
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|centroid_pct  # BR-006, BR-123 ruled 2026-12-02
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|correlation  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|peak_db  # unassigned
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|correlation  # unassigned
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|peak_db  # unassigned
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|192k vs 44.1k|peak_db  # BR-165
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|192k vs 44.1k|release_ms  # BR-165
@@ -462,8 +315,8 @@ presets-rate-2|preset:Spectral/Treble_Trail|rate|48k vs 44.1k|onset_ms[1]  # BR-
 presets-rate-2|preset:Spectral/Treble_Trail|rate|48k vs 44.1k|peak_db  # BR-165
 presets-rate-2|preset:Spectral/Treble_Trail|rate|48k vs 44.1k|release_ms  # BR-165
 presets-rate-2|preset:Spectral/Treble_Trail|rate|96k vs 44.1k|peak_db  # BR-165
-presets-rate-3|preset:BBD/Dark_Bucket|rate|192k vs 44.1k|echo_ms[0]  # unassigned
 presets-rate-3|preset:BBD/Dark_Bucket|rate|192k vs 44.1k|onset_ms[1]  # BR-164
+presets-rate-3|preset:BBD/Dark_Bucket|rate|192k vs 44.1k|peak_db  # BR-164 ruled 2026-12-02
 presets-rate-3|preset:BBD/Dark_Bucket|rate|192k vs 44.1k|release_ms  # BR-164
 presets-rate-3|preset:BBD/Dark_Bucket|rate|48k vs 44.1k|peak_db  # BR-164
 presets-rate-3|preset:Granular/Grain_Storm|rate|96k vs 44.1k|peak_db  # unassigned
@@ -473,11 +326,14 @@ presets-rate-3|preset:PingPong/Asymmetric|rate|96k vs 44.1k|centroid_pct  # unas
 presets-rate-3|preset:Reverse/Random_Chaos|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-3|preset:Reverse/Random_Chaos|rate|96k vs 44.1k|centroid_pct  # unassigned
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|192k vs 44.1k|correlation  # unassigned
-presets-rate-3|preset:Shimmer/Fifth_Up|rate|192k vs 44.1k|peak_db  # unassigned
+presets-rate-3|preset:Shimmer/Fifth_Up|rate|192k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|192k vs 44.1k|release_ms  # unassigned
+presets-rate-3|preset:Shimmer/Fifth_Up|rate|48k vs 44.1k|correlation  # BR-006, BR-123 ruled 2026-12-02
+presets-rate-3|preset:Shimmer/Fifth_Up|rate|48k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|48k vs 44.1k|peak_db  # unassigned
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|48k vs 44.1k|release_ms  # unassigned
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|96k vs 44.1k|correlation  # unassigned
+presets-rate-3|preset:Shimmer/Fifth_Up|rate|96k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|96k vs 44.1k|release_ms  # unassigned
 presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|192k vs 44.1k|centroid_pct  # BR-165
 presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|192k vs 44.1k|echo_ms[0]  # BR-010
@@ -495,12 +351,11 @@ presets-rate-3|preset:Tape/LoFi_Groove|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-3|preset:Tape/Warm_Bass|rate|192k vs 44.1k|onset_ms[1]  # BR-166
 presets-rate-3|preset:Tape/Warm_Bass|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-3|preset:Tape/Warm_Bass|rate|192k vs 44.1k|peak_db  # unassigned
+presets-rate-3|preset:Tape/Warm_Bass|rate|48k vs 44.1k|onset_ms[2]  # BR-166 ruled 2026-12-02
 presets-rate-3|preset:Tape/Warm_Bass|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-3|preset:Tape/Warm_Bass|rate|96k vs 44.1k|peak_db  # unassigned
-presets-rate-4|preset:BBD/Drum_Pocket|rate|192k vs 44.1k|onset_ms[2]  # BR-164
 presets-rate-4|preset:BBD/Drum_Pocket|rate|192k vs 44.1k|peak_db  # BR-164
 presets-rate-4|preset:BBD/Drum_Pocket|rate|192k vs 44.1k|release_ms  # BR-164
-presets-rate-4|preset:BBD/Drum_Pocket|rate|48k vs 44.1k|onset_ms[2]  # BR-164
 presets-rate-4|preset:BBD/Drum_Pocket|rate|96k vs 44.1k|peak_db  # BR-164
 presets-rate-4|preset:BBD/Drum_Pocket|rate|96k vs 44.1k|release_ms  # BR-164
 presets-rate-4|preset:Digital/Dotted_Eighth|rate|192k vs 44.1k|centroid_pct  # unassigned
@@ -524,7 +379,6 @@ presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|onset_ms[1]  # B
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|onset_ms[2]  # BR-165
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|peak_db  # BR-165
 presets-rate-4|preset:Tape/Old_Radio|rate|192k vs 44.1k|onset_ms[2]  # BR-166
-presets-rate-4|preset:Tape/Old_Radio|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-4|preset:Tape/Old_Radio|rate|48k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-4|preset:Tape/Old_Radio|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-4|preset:Tape/Worn_Cassette|rate|192k vs 44.1k|onset_ms[2]  # BR-166
@@ -535,6 +389,7 @@ presets-rate-5|preset:BBD/Murky_Depths|rate|192k vs 44.1k|peak_db  # BR-164
 presets-rate-5|preset:BBD/Murky_Depths|rate|192k vs 44.1k|release_ms  # BR-164
 presets-rate-5|preset:BBD/Murky_Depths|rate|48k vs 44.1k|peak_db  # BR-164
 presets-rate-5|preset:BBD/Murky_Depths|rate|48k vs 44.1k|release_ms  # BR-164
+presets-rate-5|preset:BBD/Murky_Depths|rate|96k vs 44.1k|peak_db  # BR-164 ruled 2026-12-02
 presets-rate-5|preset:BBD/Murky_Depths|rate|96k vs 44.1k|release_ms  # BR-164
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|192k vs 44.1k|rms_db  # unassigned
@@ -564,7 +419,6 @@ presets-rate-5|preset:Spectral/Mono_to_Wide|rate|96k vs 44.1k|peak_db  # BR-165
 presets-rate-5|preset:Tape/Slapback_Echo|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-5|preset:Tape/Slapback_Echo|rate|192k vs 44.1k|peak_db  # unassigned
 presets-rate-6|preset:BBD/Space_Echo|rate|192k vs 44.1k|release_ms  # BR-164
-presets-rate-6|preset:BBD/Space_Echo|rate|48k vs 44.1k|release_ms  # BR-164
 presets-rate-6|preset:BBD/Space_Echo|rate|96k vs 44.1k|peak_db  # BR-164
 presets-rate-6|preset:Digital/Modulated_Space|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-6|preset:Digital/Modulated_Space|rate|192k vs 44.1k|correlation  # unassigned
@@ -586,6 +440,7 @@ presets-rate-6|preset:Shimmer/Octave_Below|rate|192k vs 44.1k|peak_db  # unassig
 presets-rate-6|preset:Shimmer/Octave_Below|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|correlation  # unassigned
 presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|echo_ms[2]  # unassigned
+presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|peak_db  # unassigned
 presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|release_ms  # unassigned
 presets-rate-6|preset:Shimmer/Octave_Below|rate|96k vs 44.1k|correlation  # unassigned
@@ -605,8 +460,8 @@ presets-rate-6|preset:Tape/Splice_Madness|rate|96k vs 44.1k|band_distance_db  # 
 presets-rate-6|preset:Tape/Splice_Madness|rate|96k vs 44.1k|centroid_pct  # BR-166
 presets-rate-6|preset:Tape/Splice_Madness|rate|96k vs 44.1k|release_ms  # unassigned
 presets-rate-6|preset:Tape/Splice_Madness|rate|96k vs 44.1k|rms_db  # unassigned
+presets-rate-7|preset:BBD/Subtle_Widen|rate|192k vs 44.1k|onset_ms[2]  # BR-164 ruled 2026-12-02
 presets-rate-7|preset:BBD/Subtle_Widen|rate|192k vs 44.1k|release_ms  # BR-164
-presets-rate-7|preset:BBD/Subtle_Widen|rate|96k vs 44.1k|onset_ms[2]  # BR-164
 presets-rate-7|preset:BBD/Subtle_Widen|rate|96k vs 44.1k|release_ms  # BR-164
 presets-rate-7|preset:Digital/Ping_Pong_Lite|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-7|preset:Digital/Ping_Pong_Lite|rate|96k vs 44.1k|release_ms  # unassigned
@@ -653,6 +508,7 @@ rate176-feedback-max|feedback-max|rate|176.4k vs 44.1k|band_distance_db  # unass
 rate176-mode-bbd|mode-bbd|rate|176.4k vs 44.1k|band_distance_db  # BR-164
 rate176-mode-digital|mode-digital|rate|176.4k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate176-mode-digital|mode-digital|rate|176.4k vs 44.1k|peak_db  # BR-011, BR-163
+rate176-mode-reverse|mode-reverse|rate|176.4k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
 rate176-mode-shimmer-pitch|mode-shimmer-pitch|rate|176.4k vs 44.1k|band_distance_db  # unassigned
 rate176-mode-shimmer-pitch|mode-shimmer-pitch|rate|176.4k vs 44.1k|centroid_pct  # unassigned
 rate176-mode-shimmer-pitch|mode-shimmer-pitch|rate|176.4k vs 44.1k|correlation  # unassigned
@@ -674,7 +530,7 @@ rate192-mode-bbd|mode-bbd|rate|192k vs 44.1k|band_distance_db  # BR-164
 rate192-mode-digital|mode-digital|rate|192k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate192-mode-digital|mode-digital|rate|192k vs 44.1k|peak_db  # BR-011, BR-163
 rate192-mode-digital|mode-digital|rate|192k vs 44.1k|rms_db  # BR-011, BR-163
-rate192-mode-reverse|mode-reverse|rate|192k vs 44.1k|band_distance_db  # unassigned
+rate192-mode-reverse|mode-reverse|rate|192k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
 rate192-mode-shimmer-pitch|mode-shimmer-pitch|rate|192k vs 44.1k|band_distance_db  # unassigned
 rate192-mode-shimmer-pitch|mode-shimmer-pitch|rate|192k vs 44.1k|centroid_pct  # unassigned
 rate192-mode-shimmer-pitch|mode-shimmer-pitch|rate|192k vs 44.1k|correlation  # unassigned
@@ -692,14 +548,16 @@ rate48-automation|automation|rate|48k vs 44.1k|centroid_pct  # unassigned
 rate48-feedback-max|feedback-max|rate|48k vs 44.1k|band_distance_db  # unassigned
 rate48-mode-digital|mode-digital|rate|48k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate48-mode-digital|mode-digital|rate|48k vs 44.1k|peak_db  # BR-011, BR-163
-rate48-mode-reverse|mode-reverse|rate|48k vs 44.1k|band_distance_db  # unassigned
+rate48-mode-reverse|mode-reverse|rate|48k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
 rate48-mode-shimmer|mode-shimmer|rate|48k vs 44.1k|pitch_cents[0]  # BR-167
 rate48-mode-shimmer|mode-shimmer|rate|48k vs 44.1k|release_ms  # unassigned
 rate88-automation|automation|rate|88.2k vs 44.1k|centroid_pct  # unassigned
 rate88-delay-ramp|delay-ramp|rate|88.2k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate88-mode-bbd|mode-bbd|rate|88.2k vs 44.1k|band_distance_db  # BR-164
+rate88-mode-bbd|mode-bbd|rate|88.2k vs 44.1k|rms_db  # BR-164 ruled 2026-12-02
 rate88-mode-digital|mode-digital|rate|88.2k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate88-mode-digital|mode-digital|rate|88.2k vs 44.1k|peak_db  # BR-011, BR-163
+rate88-mode-reverse|mode-reverse|rate|88.2k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
 rate88-mode-shimmer-pitch|mode-shimmer-pitch|rate|88.2k vs 44.1k|band_distance_db  # unassigned
 rate88-mode-shimmer-pitch|mode-shimmer-pitch|rate|88.2k vs 44.1k|centroid_pct  # unassigned
 rate88-mode-shimmer-pitch|mode-shimmer-pitch|rate|88.2k vs 44.1k|correlation  # unassigned
@@ -716,7 +574,7 @@ rate96-delay-ramp|delay-ramp|rate|96k vs 44.1k|peak_db  # BR-011, BR-163
 rate96-mode-bbd|mode-bbd|rate|96k vs 44.1k|band_distance_db  # BR-164
 rate96-mode-digital|mode-digital|rate|96k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate96-mode-digital|mode-digital|rate|96k vs 44.1k|peak_db  # BR-011, BR-163
-rate96-mode-reverse|mode-reverse|rate|96k vs 44.1k|band_distance_db  # unassigned
+rate96-mode-reverse|mode-reverse|rate|96k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
 rate96-mode-shimmer-pitch|mode-shimmer-pitch|rate|96k vs 44.1k|band_distance_db  # unassigned
 rate96-mode-shimmer-pitch|mode-shimmer-pitch|rate|96k vs 44.1k|centroid_pct  # unassigned
 rate96-mode-shimmer-pitch|mode-shimmer-pitch|rate|96k vs 44.1k|correlation  # unassigned

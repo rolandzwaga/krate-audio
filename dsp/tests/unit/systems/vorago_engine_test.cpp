@@ -1203,6 +1203,101 @@ TEST_CASE("VoragoEngine_TidalFogFold", "[systems][vorago]") {
 }
 
 // =============================================================================
+// Block-rate audit BR-221 (task T2.22): a repeated setSmearAmount() between two
+// control steps changes nothing
+// =============================================================================
+//
+// The Vorago processor re-applies its macro matrix (and with it setSmearAmount)
+// at the top of EVERY process() call. When the host block starts mid control
+// chunk, a setter that wrote only the base would replace the fold's
+// `base + fog` for the rest of that chunk, so the smear depth would depend on
+// where the host cuts its blocks (bar B1). Engine A re-sends the same base
+// before every 32-sample call, as the processor does; engine B sends it once.
+// The two must stay identical, component and audio.
+
+TEST_CASE("VoragoEngine_SmearSetterIdempotentBetweenControlSteps",
+          "[systems][vorago][block-rate]") {
+    constexpr double kSampleRate = 44100.0;
+    constexpr std::size_t kTotal = 4096;
+    constexpr std::size_t kCall = 32;  // half a control chunk: every other call starts mid-chunk
+    constexpr float kBase = 0.30f;
+    static_assert(kCall < VoragoEngine::kControlChunkSamples);
+
+    VoragoEngineConfig cfg{};
+    cfg.atmosCaptureSeconds = 1.0f;
+
+    // A draw whose slot-0 tidal lane is clearly POSITIVE, so the fold adds a
+    // non-zero fog to the base. Without it both engines would read the base and
+    // the case would pass vacuously.
+    long long seed = -1;
+    {
+        auto probe = makeEngine(kSampleRate, cfg);
+        seed = findSeedForTide(*probe, &tideIsClearlyPositive, 0xF0607Du, 48);
+    }
+    INFO("tidal seed search result: " << seed);
+    REQUIRE(seed >= 0);
+
+    const auto build = [&]() {
+        auto engine = makeEngine(kSampleRate, cfg);
+        engine->setSeed(static_cast<std::uint32_t>(seed));
+        (*engine).reset();
+        applyFastAttack(*engine);
+        // Polyphony 1: slot 0 is the only rendering voice, so the fold's fog is
+        // exactly getVoice(0).getTidalFogDepth().
+        engine->setPolyphony(1u);
+        engine->setSmearAmount(kBase);
+        engine->noteOn(45u, 100u);
+        return engine;
+    };
+    auto engineA = build();
+    auto engineB = build();
+
+    StereoRender outA{std::vector<float>(kTotal, 0.0f), std::vector<float>(kTotal, 0.0f)};
+    StereoRender outB{std::vector<float>(kTotal, 0.0f), std::vector<float>(kTotal, 0.0f)};
+
+    float bestFog = 0.0f;
+    std::size_t componentMismatches = 0;
+    std::size_t firstMismatchAt = kTotal;
+    for (std::size_t done = 0; done < kTotal; done += kCall) {
+        engineA->setSmearAmount(kBase);  // what the processor's macros_.apply does per call
+        engineA->processStereoBlock(outA.l.data() + done, outA.r.data() + done, kCall);
+        engineB->processStereoBlock(outB.l.data() + done, outB.r.data() + done, kCall);
+        bestFog = std::max(bestFog, engineB->getVoice(0).getTidalFogDepth());
+        if (engineA->smear().getSmearAmount() != engineB->smear().getSmearAmount()) {
+            if (componentMismatches == 0u) {
+                firstMismatchAt = done + kCall;
+                UNSCOPED_INFO("first component mismatch after sample " << firstMismatchAt << ": A "
+                              << engineA->smear().getSmearAmount() << ", B "
+                              << engineB->smear().getSmearAmount());
+            }
+            ++componentMismatches;
+        }
+    }
+
+    // Non-vacuity: the fold really added fog during the render.
+    INFO("best tidal fog observed = " << bestFog);
+    REQUIRE(bestFog > 0.0f);
+
+    CHECK(componentMismatches == 0u);
+
+    const float peak = std::max(peakOf(outB.l), peakOf(outB.r));
+    INFO("render peak = " << peak);
+    REQUIRE(peak > 0.0f);
+    REQUIRE(allFinite(outA));
+    float worst = 0.0f;
+    std::size_t worstAt = 0;
+    for (std::size_t i = 0; i < kTotal; ++i) {
+        const float d = std::max(std::fabs(outA.l[i] - outB.l[i]), std::fabs(outA.r[i] - outB.r[i]));
+        if (d > worst) {
+            worst = d;
+            worstAt = i;
+        }
+    }
+    INFO("worst |A - B| = " << worst << " at sample " << worstAt << ", bar " << (1e-4f * peak));
+    CHECK(worst <= 1e-4f * peak);
+}
+
+// =============================================================================
 // T016 - the shared fixtures themselves (tests/test_helpers/vorago_fixtures.h)
 // =============================================================================
 // The fixture header is infrastructure that other criteria LEAN ON rather than

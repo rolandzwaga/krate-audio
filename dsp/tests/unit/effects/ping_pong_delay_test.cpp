@@ -15,9 +15,14 @@
 #include <krate/dsp/effects/ping_pong_delay.h>
 #include <krate/dsp/core/block_context.h>
 
+#include "dsp_partition_check.h"
+
 #include <array>
 #include <cmath>
+#include <memory>
 #include <numeric>
+#include <span>
+#include <vector>
 
 using namespace Krate::DSP;
 using Catch::Approx;
@@ -860,6 +865,164 @@ TEST_CASE("PingPongDelay feedback transition doesn't cause distortion",
 
         INFO("Final peak after decay: " << finalPeak);
         REQUIRE(finalPeak < peakBeforeDrop * 0.3f);  // Decayed significantly
+    }
+}
+
+// =============================================================================
+// Block-rate audit (BR-004, T2.25): a synced time or note value change glides
+// through the delay-time smoother (ruling R6 (a)) and an L/R ratio change
+// crossfades to the new taps, instead of jumping the read tap at the first
+// sample of the call.
+// =============================================================================
+
+namespace {
+
+constexpr std::size_t kPpgOneSecond = 44100;
+
+/// 440 Hz sine at amplitude 0.5, sample n of a continuous signal.
+float ppgSine(std::size_t n) {
+    constexpr double kTwoPi = 6.283185307179586;
+    return static_cast<float>(0.5 * std::sin(kTwoPi * 440.0 * static_cast<double>(n) / kSampleRate));
+}
+
+/// Renders samples [begin, end) of ppgSine through the delay in 512-sample calls
+/// (the last one shorter, so `end` is a call boundary) into outL / outR.
+void ppgRender(PingPongDelay& delay, std::vector<float>& outL, std::vector<float>& outR, std::size_t begin,
+               std::size_t end, const BlockContext& ctx) {
+    std::array<float, kBlockSize> l{};
+    std::array<float, kBlockSize> r{};
+    for (std::size_t pos = begin; pos < end; pos += kBlockSize) {
+        const std::size_t n = std::min(kBlockSize, end - pos);
+        for (std::size_t i = 0; i < n; ++i) {
+            l[i] = ppgSine(pos + i);
+            r[i] = l[i];
+        }
+        delay.process(l.data(), r.data(), n, ctx);
+        for (std::size_t i = 0; i < n; ++i) {
+            outL[pos + i] = l[i];
+            outR[pos + i] = r[i];
+        }
+    }
+}
+
+/// Largest |y[n] - y[n-1]| for n in [begin, end).
+float ppgMaxStep(const std::vector<float>& y, std::size_t begin, std::size_t end) {
+    float worst = 0.0f;
+    for (std::size_t n = std::max<std::size_t>(begin, 1); n < end; ++n) {
+        worst = std::max(worst, std::abs(y[n] - y[n - 1]));
+    }
+    return worst;
+}
+
+/// Dual-mono, fully wet, no feedback: each output channel is its delay line's tap.
+void ppgConfigureTapOnly(PingPongDelay& delay) {
+    delay.setFeedback(0.0f);
+    delay.setCrossFeedback(0.0f);
+    delay.setWidth(100.0f);
+    delay.setMix(1.0f);
+    delay.setLRRatio(LRRatio::OneToOne);
+    delay.snapParameters();
+}
+
+}  // namespace
+
+TEST_CASE("PingPongDelay_SyncedTempoChangeGlides", "[ping-pong][block-rate]") {
+    auto delay = std::make_unique<PingPongDelay>();
+    delay->prepare(kSampleRate, kBlockSize, kMaxDelayMs);
+    delay->setTimeMode(TimeMode::Synced);
+    delay->setNoteValue(NoteValue::Eighth, NoteModifier::None);
+    ppgConfigureTapOnly(*delay);
+
+    std::vector<float> outL(2 * kPpgOneSecond, 0.0f);
+    std::vector<float> outR(2 * kPpgOneSecond, 0.0f);
+    ppgRender(*delay, outL, outR, 0, kPpgOneSecond, makeTestContext(kSampleRate, 120.0));
+    ppgRender(*delay, outL, outR, kPpgOneSecond, 2 * kPpgOneSecond, makeTestContext(kSampleRate, 121.0));
+
+    // Settled: from 300 ms (the 250 ms echo is running) to the change.
+    const float settled = ppgMaxStep(outL, 13230, kPpgOneSecond);
+    // The 50 ms after the change.
+    const float after = ppgMaxStep(outL, kPpgOneSecond, kPpgOneSecond + 2205);
+    INFO("settled step " << settled << ", step after the tempo change " << after);
+    REQUIRE(settled > 0.0f);
+    REQUIRE(after <= 2.0f * settled);
+}
+
+TEST_CASE("PingPongDelay_RatioChangeGlides", "[ping-pong][block-rate]") {
+    // 310 ms, not 300: 300 -> 150 ms moves the right tap by exactly 66 cycles of 440 Hz,
+    // so a hard jump lands in phase and cannot fail the bar.
+    auto delay = std::make_unique<PingPongDelay>();
+    delay->prepare(kSampleRate, kBlockSize, kMaxDelayMs);
+    delay->setTimeMode(TimeMode::Free);
+    delay->setDelayTimeMs(310.0f);
+    ppgConfigureTapOnly(*delay);
+
+    const auto ctx = makeTestContext();
+    std::vector<float> outL(2 * kPpgOneSecond, 0.0f);
+    std::vector<float> outR(2 * kPpgOneSecond, 0.0f);
+    ppgRender(*delay, outL, outR, 0, kPpgOneSecond, ctx);
+    delay->setLRRatio(LRRatio::TwoToOne);
+    ppgRender(*delay, outL, outR, kPpgOneSecond, 2 * kPpgOneSecond, ctx);
+
+    // Settled: from 350 ms (the 310 ms echo is running) to the change.
+    const float settled = ppgMaxStep(outR, 15435, kPpgOneSecond);
+    const float after = ppgMaxStep(outR, kPpgOneSecond, kPpgOneSecond + 2205);
+    INFO("settled step " << settled << ", step after the ratio change " << after);
+    REQUIRE(settled > 0.0f);
+    REQUIRE(after <= 2.0f * settled);
+}
+
+TEST_CASE("PingPongDelay_SyncedPartitionInvariant", "[ping-pong][block-rate]") {
+    // Tempo 120 BPM until sample 30000 and 121 after; ratio 1:1 until sample 60000
+    // and 2:1 after. A host sends one tempo per block, so the render cuts its call
+    // at both positions (ruling R15) and passes the value of that position.
+    // static: the render lambda passes them to std::min by reference (an odr-use)
+    // without capturing them, which only a static local allows (GCC rejects an automatic one).
+    static constexpr std::size_t kTempoChangeAt = 30000;
+    static constexpr std::size_t kRatioChangeAt = 60000;
+    constexpr std::size_t kLength = 90000;
+
+    std::vector<float> input(kLength);
+    for (std::size_t n = 0; n < kLength; ++n) input[n] = ppgSine(n);
+
+    const auto factory = [] {
+        auto d = std::make_unique<PingPongDelay>();
+        d->prepare(kSampleRate, 8192, kMaxDelayMs);
+        d->setTimeMode(TimeMode::Synced);
+        d->setNoteValue(NoteValue::Quarter, NoteModifier::None);
+        d->setFeedback(0.5f);
+        d->setCrossFeedback(1.0f);
+        d->setWidth(100.0f);
+        d->setMix(1.0f);
+        d->setLRRatio(LRRatio::OneToOne);
+        d->snapParameters();
+        return d;
+    };
+
+    for (const bool rightChannel : {false, true}) {
+        INFO((rightChannel ? "right channel" : "left channel"));
+        const auto render = [rightChannel](std::unique_ptr<PingPongDelay>& d, std::span<const float> in,
+                                           std::span<float> out, std::size_t offset, std::size_t n) {
+            std::vector<float> l;
+            std::vector<float> r;
+            std::size_t pos = offset;
+            const std::size_t end = offset + n;
+            while (pos < end) {
+                std::size_t cut = end;
+                if (pos < kTempoChangeAt) cut = std::min(cut, kTempoChangeAt);
+                if (pos < kRatioChangeAt) cut = std::min(cut, kRatioChangeAt);
+                const std::size_t len = cut - pos;
+                l.assign(in.begin() + static_cast<std::ptrdiff_t>(pos),
+                         in.begin() + static_cast<std::ptrdiff_t>(cut));
+                r = l;
+                d->setLRRatio(pos < kRatioChangeAt ? LRRatio::OneToOne : LRRatio::TwoToOne);
+                const auto ctx = makeTestContext(kSampleRate, pos < kTempoChangeAt ? 120.0 : 121.0);
+                d->process(l.data(), r.data(), len, ctx);
+                const auto& src = rightChannel ? r : l;
+                std::copy(src.begin(), src.end(), out.begin() + static_cast<std::ptrdiff_t>(pos));
+                pos = cut;
+            }
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
     }
 }
 

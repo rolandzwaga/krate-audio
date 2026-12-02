@@ -182,6 +182,7 @@ add_executable(dsp_processors_tests
     unit/processors/midside_processor_test.cpp
     unit/processors/diffusion_network_test.cpp
     unit/processors/pitch_shift_processor_test.cpp
+    unit/processors/pitch_shift_processor_partition_test.cpp
     unit/processors/phase_locking_test.cpp
     unit/processors/phase_reset_test.cpp
     unit/processors/reverse_feedback_processor_test.cpp
@@ -381,6 +382,7 @@ add_executable(dsp_systems_tests
     unit/systems/feedback_network_dc_blocking_test.cpp
     unit/systems/modulation_matrix_test.cpp
     unit/systems/character_processor_test.cpp
+    unit/systems/character_processor_partition_test.cpp
     unit/systems/character_processor_digital_ramping_test.cpp
     unit/systems/character_processor_bbd_stereo_test.cpp
     # Vorago lever bounds sentinels, shard-balance slot 1 of 5: the part TUs sit at spread
@@ -415,6 +417,7 @@ add_executable(dsp_systems_tests
     unit/systems/ext_modulation_test.cpp
     unit/systems/vorago_lever_bounded_part4_test.cpp   # shard-balance slot (vorago_lever_bounded_arms.h)
     unit/systems/harmonizer_engine_test.cpp
+    unit/systems/harmonizer_engine_partition_test.cpp
     unit/systems/harmonic_model_builder_tests.cpp
     unit/systems/sympathetic_resonance_test.cpp
     unit/systems/harmonic_cloud_test.cpp
@@ -840,6 +843,7 @@ add_executable(dsp_effects_tests
     unit/effects/tape_delay_test.cpp
     unit/effects/tape_delay_params_diagnostic_test.cpp
     unit/effects/bbd_delay_test.cpp
+    unit/effects/iterum_engine_partition_test.cpp
     unit/effects/digital_delay_test.cpp
     unit/effects/digital_width_processing_test.cpp
     unit/effects/digital_delay_age0_ramping_test.cpp
@@ -848,6 +852,7 @@ add_executable(dsp_effects_tests
     unit/effects/multi_tap_morph_test.cpp
     unit/effects/multi_tap_morph_partition_test.cpp
     unit/effects/shimmer_delay_test.cpp
+    unit/effects/shimmer_delay_partition_test.cpp
     unit/effects/reverse_delay_test.cpp
     unit/effects/freeze_mode_test.cpp
     unit/effects/ducking_delay_test.cpp

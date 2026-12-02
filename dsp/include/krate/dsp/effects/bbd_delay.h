@@ -417,90 +417,99 @@ public:
             effectiveDelayMs = std::clamp(effectiveDelayMs, kMinDelayMs, maxDelayMs_);
             // Update the smoother target for smooth transition
             timeSmoother_.setTarget(effectiveDelayMs);
-            // Update bandwidth and clock noise for the new delay time
+            // The loop filter and clock noise follow the synced time. The character bandwidth is left to
+            // the bandwidth ticks below: set here, once per call, it moved the filter's target at the
+            // caller's block boundaries (block-rate audit T2.24)
             syncedDelayMs_ = effectiveDelayMs;
-            updateBandwidth();
+            feedbackNetwork_.setFilterCutoff(calculateBandwidth(effectiveDelayMs));
             updateClockNoise();
         }
 
-        // Store dry signal for mixing later
-        // We use a simple approach: store first/last sample for approximate mixing
-        // (Full implementation would need temporary buffer allocation)
+        // Pieces on the grid of the BBD bandwidth filter (its clock is the only source of that grid): the
+        // delay time, feedback and modulation reach the network per sample, the bandwidth at each tick from
+        // the delay at that sample, and the character stage runs over the piece. Nothing depends on how the
+        // caller cuts its buffer into calls (BR-001, BR-155)
+        size_t start = 0;
+        while (start < numSamples) {
+            const size_t toTick = character_.samplesToNextBBDBandwidthTick();
+            const bool atTick = (toTick == 0);
+            const size_t length = std::min(
+                {numSamples - start, atTick ? character_.bbdBandwidthTickInterval() : toTick, kMaxDryBufferSize});
+            float* pieceL = left + start;
+            float* pieceR = right + start;
 
-        for (size_t i = 0; i < numSamples; ++i) {
-            // Store dry samples for later mixing
-            const float dryL = left[i];
-            const float dryR = right[i];
-            dryBufferL_[i % kMaxDryBufferSize] = dryL;
-            dryBufferR_[i % kMaxDryBufferSize] = dryR;
+            for (size_t i = 0; i < length; ++i) {
+                // Store dry samples for the mix (a piece is at most one bandwidth tick and kMaxDryBufferSize long)
+                dryBufferL_[i] = pieceL[i];
+                dryBufferR_[i] = pieceR[i];
 
-            // Get smoothed parameters
-            const float currentDelayMs = timeSmoother_.process();
-            const float currentFeedback = feedbackSmoother_.process();
-            const float currentModDepth = modulationDepthSmoother_.process();
-            const float currentAge = ageSmoother_.process();
+                // Get smoothed parameters
+                const float currentDelayMs = timeSmoother_.process();
+                const float currentFeedback = feedbackSmoother_.process();
+                const float currentModDepth = modulationDepthSmoother_.process();
+                const float currentAge = ageSmoother_.process();
 
-            // Calculate modulated delay time (FR-012)
-            float modulatedDelay = currentDelayMs;
-            if (currentModDepth > 0.0f) {
-                // Triangle LFO modulates delay time
-                float lfoValue = modulationLfo_.process();
-                // Modulation depth maps to +/- 5% of delay time at 100%
-                float modAmount = lfoValue * currentModDepth * 0.05f * currentDelayMs;
-                modulatedDelay = std::clamp(currentDelayMs + modAmount,
-                                            kMinDelayMs, maxDelayMs_);
-            } else {
-                (void)modulationLfo_.process(); // Keep LFO running even when depth is 0
+                // Calculate modulated delay time (FR-012)
+                float modulatedDelay = currentDelayMs;
+                if (currentModDepth > 0.0f) {
+                    // Triangle LFO modulates delay time
+                    float lfoValue = modulationLfo_.process();
+                    // Modulation depth maps to +/- 5% of delay time at 100%
+                    float modAmount = lfoValue * currentModDepth * 0.05f * currentDelayMs;
+                    modulatedDelay = std::clamp(currentDelayMs + modAmount,
+                                                kMinDelayMs, maxDelayMs_);
+                } else {
+                    (void)modulationLfo_.process(); // Keep LFO running even when depth is 0
+                }
+
+                // Update bandwidth based on the delay time at the tick (FR-014 to FR-018)
+                if (i == 0 && atTick) {
+                    updateBandwidthForDelay(modulatedDelay);
+                }
+
+                // Apply compander compression stage (FR-030)
+                float compressedL = pieceL[i];
+                float compressedR = pieceR[i];
+                if (currentAge > 0.0f) {
+                    applyCompression(compressedL, compressedR, currentAge);
+                }
+
+                // Feedback network for this sample, with this sample's delay and feedback (handles delay +
+                // feedback loop + saturation)
+                feedbackNetwork_.processSample(compressedL, compressedR, modulatedDelay, currentFeedback, ctx);
+                pieceL[i] = compressedL;
+                pieceR[i] = compressedR;
             }
 
-            // Update feedback network parameters
-            feedbackNetwork_.setDelayTimeMs(modulatedDelay);
-            feedbackNetwork_.setFeedbackAmount(currentFeedback);
+            // Process through CharacterProcessor (BBD mode)
+            character_.processStereo(pieceL, pieceR, length);
 
-            // Update bandwidth based on current delay time (FR-014 to FR-018)
-            updateBandwidthForDelay(modulatedDelay);
+            // Apply compander expansion and mix
+            for (size_t i = 0; i < length; ++i) {
+                const float currentMix = mixSmoother_.process();
+                const float currentAge = ageSmoother_.getCurrentValue();
+                const float makeup = makeupSmoother_.process();
 
-            // Apply compander compression stage (FR-030)
-            float compressedL = left[i];
-            float compressedR = right[i];
-            if (currentAge > 0.0f) {
-                applyCompression(compressedL, compressedR, currentAge);
+                // Apply expansion stage (FR-030)
+                float expandedL = pieceL[i] * makeup;
+                float expandedR = pieceR[i] * makeup;
+                if (currentAge > 0.0f) {
+                    applyExpansion(expandedL, expandedR, currentAge);
+                }
+
+                // Dry/wet mix
+                const float wetMix = currentMix;
+                const float dryMix = 1.0f - wetMix;
+
+                // Mix dry (from buffer) and wet signals
+                const float dryL = dryBufferL_[i];
+                const float dryR = dryBufferR_[i];
+
+                pieceL[i] = dryL * dryMix + expandedL * wetMix;
+                pieceR[i] = dryR * dryMix + expandedR * wetMix;
             }
 
-            // Write compressed signal to delay
-            left[i] = compressedL;
-            right[i] = compressedR;
-        }
-
-        // Process through feedback network (handles delay + feedback loop + saturation)
-        feedbackNetwork_.process(left, right, numSamples, ctx);
-
-        // Process through CharacterProcessor (BBD mode)
-        character_.processStereo(left, right, numSamples);
-
-        // Apply compander expansion and mix
-        for (size_t i = 0; i < numSamples; ++i) {
-            const float currentMix = mixSmoother_.process();
-            const float currentAge = ageSmoother_.getCurrentValue();
-            const float makeup = makeupSmoother_.process();
-
-            // Apply expansion stage (FR-030)
-            float expandedL = left[i] * makeup;
-            float expandedR = right[i] * makeup;
-            if (currentAge > 0.0f) {
-                applyExpansion(expandedL, expandedR, currentAge);
-            }
-
-            // Dry/wet mix
-            const float wetMix = currentMix;
-            const float dryMix = 1.0f - wetMix;
-
-            // Mix dry (from buffer) and wet signals
-            const float dryL = dryBufferL_[i % kMaxDryBufferSize];
-            const float dryR = dryBufferR_[i % kMaxDryBufferSize];
-
-            left[i] = dryL * dryMix + expandedL * wetMix;
-            right[i] = dryR * dryMix + expandedR * wetMix;
+            start += length;
         }
     }
 

@@ -961,7 +961,7 @@ public:
     }
     [[nodiscard]] float getSubTrackingAmount() const noexcept { return subTracking_; }
 
-    /// @brief WRITES `smearBase_`, NOT `smear_`.
+    /// @brief WRITES `smearBase_`, and the component as base + the last fold.
     ///
     /// FR-026's tidal fold re-writes the COMPONENT every control chunk as
     /// `clamp(smearBase_ + maxOverRenderingVoices(getTidalFogDepth()), 0, 1)`
@@ -969,16 +969,22 @@ public:
     /// overwritten on the next chunk and the Fog macro row would stop meaning
     /// anything. The component IS written here too, so the value is live before
     /// the first control step and so prepare() can snap the smoothers to it -
-    /// but `smearBase_` is the field the fold reads and `getSmearAmount()`
-    /// reports, because SC-009 clause 1 compares a row's base against the value
-    /// read back from that target's getter, and a getter reading the component
-    /// would compare against a number the matrix does not own.
+    /// but as `clamp(smearBase_ + lastFog_, 0, 1)`, the fog the last control step
+    /// folded (0 before the first step), so a repeated call with the same base
+    /// between two control steps writes exactly what that step wrote: the
+    /// processor re-applies its macros at every process() call, and a host block
+    /// that starts mid-chunk must not drop the fog for the rest of the chunk
+    /// (block-rate audit BR-221). `smearBase_` is the field the fold reads and
+    /// `getSmearAmount()` reports, because SC-009 clause 1 compares a row's base
+    /// against the value read back from that target's getter, and a getter
+    /// reading the component would compare against a number the matrix does not
+    /// own.
     void setSmearAmount(float a) noexcept {
         if (!detail::isFinite(a)) {
             return;  // FR-071: rejected, the previous value stands
         }
         smearBase_ = std::clamp(a, 0.0f, 1.0f);
-        smear_.setSmearAmount(smearBase_);
+        smear_.setSmearAmount(std::clamp(smearBase_ + lastFog_, 0.0f, 1.0f));
     }
     [[nodiscard]] float getSmearAmount() const noexcept { return smearBase_; }
 
@@ -1623,6 +1629,7 @@ private:
         sumGain_.snapTo(sumGainForPolyphony(polyphony_));
         sumGainHeld_ = sumGain_.getCurrentValue();
         sampleCounter_ = 0;
+        lastFog_ = 0.0f;  // BR-221: no control step has folded since the rewind
         nonFinitePending_ = 0u;
         // Every voice has just been reset(), so no slot is carrying a tail a
         // teardown could still be needed for. voiceSerial_/nextSerial_ are
@@ -1786,8 +1793,10 @@ private:
         // COMPONENT IS WRITTEN ONLY HERE. That is the whole precedence rule, and
         // it is why the Fog macro row survives the next control chunk. At tidal
         // depth 0 the fold is the identity and the component reads exactly
-        // smearBase_.
-        smear_.setSmearAmount(std::clamp(smearBase_ + fog, 0.0f, 1.0f));  // spectral_smear.h:376
+        // smearBase_. lastFog_ keeps the folded fog so that setSmearAmount(),
+        // called again between two steps, re-writes this same value (BR-221).
+        lastFog_ = fog;
+        smear_.setSmearAmount(std::clamp(smearBase_ + lastFog_, 0.0f, 1.0f));  // spectral_smear.h:376
     }
 
     /// @brief AFTER the slice that completed a chunk (plan S6.6 steps 6-7).
@@ -2009,6 +2018,9 @@ private:
     /// FR-026's fold BASE. Written only by setSmearAmount and reported by
     /// getSmearAmount(); the COMPONENT is written by the control step.
     float smearBase_ = kDefaultSmearAmount;
+    /// The fog the last control step folded into the smear component (BR-221);
+    /// setSmearAmount writes `clamp(smearBase_ + lastFog_, 0, 1)`. Run state.
+    float lastFog_ = 0.0f;
     float smearDecoherence_ = kDefaultSmearDecoherence;
     float smearTilt_ = 0.0f;
     float ghostPeak_ = kGhostDefaultPeakLevel;  // 13c B-14

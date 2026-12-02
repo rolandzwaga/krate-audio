@@ -7,13 +7,18 @@
 
 #include <krate/dsp/processors/trance_gate.h>
 
+#include "dsp_partition_check.h"
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <span>
 #include <vector>
 
 using namespace Krate::DSP;
@@ -1269,24 +1274,24 @@ TEST_CASE("TranceGate - minimum two steps loops correctly", "[trance_gate][edge]
     gate.setStep(0, 0.5f);
     gate.setStep(1, 1.0f);
 
-    const size_t samplesPerStep = expectedSamplesPerStep(120.0, NoteValue::Sixteenth,
-                                                          NoteModifier::None, 44100.0);
+    // Step k starts at sample llround(k x 5512.5) (BR-173: the exact boundary, not k x 5513): render up to it and
+    // read the last sample of the step before.
+    const double exactStep = 60.0 / 120.0 * 0.25 * 44100.0;
+    size_t processed = 0;
+    auto lastSampleBeforeEdge = [&](int k) {
+        const auto edge = static_cast<size_t>(std::llround(static_cast<double>(k) * exactStep));
+        float last = 0.0f;
+        while (processed < edge) {
+            last = gate.process(1.0f);
+            ++processed;
+        }
+        return last;
+    };
 
     // Process several cycles
     for (int cycle = 0; cycle < 4; ++cycle) {
-        // Step 0: process samplesPerStep-2 then read last sample before boundary
-        for (size_t i = 0; i < samplesPerStep - 2; ++i) {
-            (void)gate.process(1.0f);
-        }
-        float atEndStep0 = gate.process(1.0f);
-        (void)gate.process(1.0f);  // boundary crossing sample
-
-        // Step 1: same pattern
-        for (size_t i = 0; i < samplesPerStep - 2; ++i) {
-            (void)gate.process(1.0f);
-        }
-        float atEndStep1 = gate.process(1.0f);
-        (void)gate.process(1.0f);  // boundary crossing sample
+        const float atEndStep0 = lastSampleBeforeEdge(2 * cycle + 1);
+        const float atEndStep1 = lastSampleBeforeEdge(2 * cycle + 2);
 
         if (cycle > 0) {  // Skip first cycle (ramp settling)
             REQUIRE(atEndStep0 == Catch::Approx(0.5f).margin(0.05f));
@@ -1611,15 +1616,16 @@ TEST_CASE("TranceGate - retrigger depth 1 creates dip at step boundary",
     // Process past the first step boundary
     const size_t samplesPerStep = expectedSamplesPerStep(120.0, NoteValue::Sixteenth,
                                                           NoteModifier::None, 44100.0);
-    // Let the first step fully ramp up
-    for (size_t i = 0; i < samplesPerStep - 1; ++i) {
+    // Let the first step fully ramp up: the first edge is sample llround(1 x 5512.5) = samplesPerStep (BR-173),
+    // so samples 0 .. samplesPerStep - 1 are step 0
+    for (size_t i = 0; i < samplesPerStep; ++i) {
         (void)gate.process(1.0f);
     }
 
     // Gain should be near 1.0 before the boundary
     REQUIRE(gate.getGateValue() > 0.95f);
 
-    // Process one more sample to trigger step boundary
+    // Process the edge sample (step boundary)
     (void)gate.process(1.0f);
 
     // The retrigger should have snapped gain down significantly
@@ -1653,13 +1659,14 @@ TEST_CASE("TranceGate - retrigger depth 0.5 creates partial dip",
     // Process to just before second step boundary
     const size_t samplesPerStep = expectedSamplesPerStep(120.0, NoteValue::Sixteenth,
                                                           NoteModifier::None, 44100.0);
-    for (size_t i = 0; i < samplesPerStep - 1; ++i) {
+    // The first edge is sample llround(1 x 5512.5) = samplesPerStep (BR-173)
+    for (size_t i = 0; i < samplesPerStep; ++i) {
         (void)gate.process(1.0f);
     }
 
     REQUIRE(gate.getGateValue() > 0.95f);
 
-    // Trigger step boundary
+    // Trigger step boundary (the edge sample)
     (void)gate.process(1.0f);
 
     // With 0.5 retrigger, gain should dip to roughly 0.5 (of 1.0)
@@ -1733,22 +1740,24 @@ TEST_CASE("TranceGate - retrigger recovery ramp is smooth",
     // Track max delta EXCLUDING the first sample after each step boundary.
     // The retrigger snap creates an intentional gain dip at the boundary.
     // The recovery ramp (attack smoother) should be smooth.
+    // Edge k is sample llround(k x 5512.5) (BR-173: the exact boundary, not k x 5513).
+    const double exactStep = 60.0 / 120.0 * 0.25 * 44100.0;
     float prevGain = gate.getGateValue();
     float maxRecoveryDelta = 0.0f;
-    size_t sampleInStep = 0;
+    int edgeIndex = 1;
+    auto edgeAt = [exactStep](int k) {
+        return static_cast<size_t>(std::llround(static_cast<double>(k) * exactStep));
+    };
 
     for (size_t i = 0; i < samplesPerStep * 6; ++i) {
         (void)gate.process(1.0f);
-        sampleInStep++;
-
-        if (sampleInStep >= samplesPerStep) {
-            sampleInStep = 0;
-        }
 
         const float g = gate.getGateValue();
 
-        // Skip the boundary sample (sampleInStep == 0) — the snap is intentional
-        if (sampleInStep > 1) {
+        // Skip the boundary sample and the one after it — the snap is intentional
+        const bool nearEdge = i == edgeAt(edgeIndex) || i == edgeAt(edgeIndex) + 1;
+        if (i == edgeAt(edgeIndex) + 1) ++edgeIndex;
+        if (!nearEdge) {
             const float delta = std::abs(g - prevGain);
             if (delta > maxRecoveryDelta) maxRecoveryDelta = delta;
         }
@@ -1887,4 +1896,238 @@ TEST_CASE("TranceGate: PPQ resync sets the exact step counter at every block sta
         }
     }
     CHECK(misses == 0);
+}
+
+// =============================================================================
+// Block-rate audit BR-173: step edges from MusicalStepClock, a locked sync changes nothing
+// =============================================================================
+// Ruinae syncs every voice's gate to the host PPQ at the start of every engine call, and engine calls are cut at
+// host block ends and at events. The gate ran on an integer step (llround of 5512.5 = 5513 at 44.1 kHz, 120 BPM,
+// 1/16) between syncs, so a call spanning two edges put the second one a sample late (22051 for 22050 in 8192-sample
+// calls), and a sync that found the host PPQ an ulp before an edge it had already crossed snapped the smoothers
+// back to the previous step's level. Edges now sit at llround(k x exact step), whatever the calls were.
+
+namespace {
+
+constexpr double kGateTempo = 120.0;
+
+// Tempo-synced 1/16 at 120 BPM, 16 steps alternating 1.0 / 0.0, depth 1, attack 2 ms, release 10 ms.
+// perVoice false: Ruinae's free-running clock (a note-on does not reset it).
+TranceGate makeAlternatingSixteenthGate(double sampleRate, bool perVoice = true) {
+    TranceGate gate;
+    gate.prepare(sampleRate);
+    TranceGateParams params;
+    params.perVoice = perVoice;
+    params.numSteps = 16;
+    params.noteValue = NoteValue::Sixteenth;
+    params.noteModifier = NoteModifier::None;
+    params.depth = 1.0f;
+    params.attackMs = 2.0f;
+    params.releaseMs = 10.0f;
+    params.tempoSync = true;
+    gate.setParams(params);
+    gate.setTempo(kGateTempo);
+    for (int i = 0; i < 16; ++i) {
+        gate.setStep(i, (i % 2 == 0) ? 1.0f : 0.0f);
+    }
+    return gate;
+}
+
+// The host PPQ of sample s as the brief writes it (s / fs x tempo / 60), and as a host that multiplies by a
+// precomputed quarters-per-sample rate computes it: that one lands an ulp either side of a step boundary.
+double ppqDivided(std::size_t s, double fs) {
+    return static_cast<double>(s) / fs * kGateTempo / 60.0;
+}
+double ppqScaled(std::size_t s, double fs) {
+    return static_cast<double>(s) * (kGateTempo / 60.0 / fs);
+}
+
+// A gate and the PPQ its host has counted up to (the running sum of the calls' lengths).
+struct HostDrivenGate {
+    TranceGate gate;
+    double ppq = 0.0;
+};
+
+// Samples where the gate starts moving: the output leaves a settled 0.0 or 1.0 (the smoothers complete to their
+// target well inside a step, so a settled step reads exactly its level).
+std::vector<std::size_t> gateEdges(const std::vector<float>& out) {
+    std::vector<std::size_t> edges;
+    for (std::size_t s = 1; s < out.size(); ++s) {
+        const bool settled = out[s - 1] == 0.0f || out[s - 1] == 1.0f;
+        if (settled && out[s] != out[s - 1]) edges.push_back(s);
+    }
+    return edges;
+}
+
+}  // namespace
+
+TEST_CASE("TranceGate_SyncedPartitionInvariant", "[processors][trance_gate][block-rate]") {
+    // The PPQ the host hands each call: s / fs x tempo / 60 (the brief's form), s x (tempo / 60 / fs), and the
+    // running sum of n / fs x tempo / 60 over the calls so far, as the plugin block-rate probe's host keeps it (the
+    // sum lands an ulp below a boundary the gate has already crossed: 0.5 at sample 24000, 96 kHz, 32-sample calls).
+    enum class PpqForm : std::uint8_t { Divided, Scaled, Accumulated };
+    for (const double fs : {44100.0, 96000.0, 192000.0}) {
+        for (const PpqForm form : {PpqForm::Divided, PpqForm::Scaled, PpqForm::Accumulated}) {
+            INFO("fs " << fs << ", PPQ form " << static_cast<int>(form) << " (0 divided, 1 scaled, 2 accumulated)");
+            const std::vector<float> input(static_cast<std::size_t>(fs), 1.0f);  // 1 s of DC
+            std::vector<float> right(input.size(), 0.0f);
+            auto factory = [fs] { return HostDrivenGate{makeAlternatingSixteenthGate(fs), 0.0}; };
+            // As Ruinae's engine does: a sync at the start of every call, then the stereo block.
+            auto render = [&right, fs, form](HostDrivenGate& host, std::span<const float> in, std::span<float> out,
+                                             std::size_t offset, std::size_t n) {
+                double ppq = host.ppq;
+                if (form == PpqForm::Divided) ppq = ppqDivided(offset, fs);
+                if (form == PpqForm::Scaled) ppq = ppqScaled(offset, fs);
+                host.gate.syncToMusicalPosition(ppq);
+                for (std::size_t i = offset; i < offset + n; ++i) {
+                    out[i] = in[i];
+                    right[i] = in[i];
+                }
+                host.gate.processBlock(out.data() + offset, right.data() + offset, n);
+                host.ppq += static_cast<double>(n) / fs * kGateTempo / 60.0;
+            };
+            // Every rate and PPQ form is reported (CHECK), not only the first that fails.
+            for (const auto& r :
+                 Krate::TestSupport::measurePartitionInvariance(factory, render, std::span<const float>(input))) {
+                INFO("plan " << r.plan << ": worst residual " << r.residualDbRePeak << " dB re reference peak");
+                INFO("first sample over the bar: " << r.firstOver << " (reference " << r.expected << ", actual "
+                                                   << r.actual << ")");
+                CHECK(r.firstOver == -1);
+            }
+        }
+    }
+}
+
+TEST_CASE("TranceGate_StepEdgesAtExactBoundary", "[processors][trance_gate][block-rate]") {
+    constexpr double kFs = 44100.0;
+    constexpr double kStep = 5512.5;  // 120 BPM, 1/16, 44.1 kHz
+    constexpr int kEdges = 40;
+    const auto total = static_cast<std::size_t>(std::llround((kEdges + 1) * kStep));
+
+    for (const std::size_t callSize : {std::size_t{1}, std::size_t{512}, std::size_t{8192}}) {
+        for (const bool stereo : {false, true}) {
+            INFO("call size " << callSize << (stereo ? ", stereo processBlock" : ", mono processBlock"));
+            TranceGate gate = makeAlternatingSixteenthGate(kFs);
+            std::vector<float> out(total, 1.0f);
+            std::vector<float> right(total, 1.0f);
+            for (std::size_t offset = 0; offset < total; offset += callSize) {
+                const std::size_t n = std::min(callSize, total - offset);
+                if (stereo) {
+                    gate.processBlock(out.data() + offset, right.data() + offset, n);
+                } else {
+                    gate.processBlock(out.data() + offset, n);
+                }
+            }
+            const auto edges = gateEdges(out);
+            REQUIRE(edges.size() >= static_cast<std::size_t>(kEdges));
+            int misses = 0;
+            for (int k = 1; k <= kEdges; ++k) {
+                const auto want = static_cast<std::size_t>(std::llround(static_cast<double>(k) * kStep));
+                if (edges[static_cast<std::size_t>(k - 1)] != want) {
+                    ++misses;
+                    INFO("edge " << k << " at sample " << edges[static_cast<std::size_t>(k - 1)] << ", want "
+                                 << want);
+                    CHECK(edges[static_cast<std::size_t>(k - 1)] == want);
+                }
+            }
+            CHECK(misses == 0);
+        }
+    }
+}
+
+TEST_CASE("TranceGate_SyncOfLockedClockChangesNothing", "[processors][trance_gate][block-rate]") {
+    constexpr double kFs = 44100.0;
+    constexpr std::size_t kSamples = 44100;  // 1 s
+
+    SECTION("a sync at every 32-sample call renders what a sync every 4096 samples renders") {
+        auto renderWithSyncEvery = [](std::size_t syncInterval) {
+            TranceGate gate = makeAlternatingSixteenthGate(kFs);
+            std::vector<float> left(kSamples, 1.0f);
+            std::vector<float> right(kSamples, 1.0f);
+            for (std::size_t offset = 0; offset < kSamples; offset += 32) {
+                if (offset % syncInterval == 0) gate.syncToMusicalPosition(ppqDivided(offset, kFs));
+                const std::size_t n = std::min<std::size_t>(32, kSamples - offset);
+                gate.processBlock(left.data() + offset, right.data() + offset, n);
+            }
+            return left;
+        };
+        const auto every32 = renderWithSyncEvery(32);
+        const auto every4096 = renderWithSyncEvery(4096);
+        const auto result =
+            Krate::TestSupport::partition_check_detail::compare("sync every 32", every4096, every32, 1e-4);
+        INFO("worst residual " << result.residualDbRePeak << " dB, first over the bar at " << result.firstOver);
+        CHECK(result.firstOver == -1);
+    }
+
+    SECTION("a sync to a position 1 s away (a jump) snaps the smoothers to that step's level") {
+        TranceGate gate = makeAlternatingSixteenthGate(kFs);
+        std::vector<float> left(500, 1.0f);
+        std::vector<float> right(500, 1.0f);
+        for (std::size_t offset = 0; offset < 10000; offset += 500) {
+            gate.syncToMusicalPosition(ppqDivided(offset, kFs));
+            std::fill(left.begin(), left.end(), 1.0f);
+            std::fill(right.begin(), right.end(), 1.0f);
+            gate.processBlock(left.data(), right.data(), 500);
+        }
+        // Sample 10000 lies in step 1 (level 0.0), settled.
+        REQUIRE(gate.getCurrentStep() == 1);
+        REQUIRE(gate.getGateValue() == 0.0f);
+
+        // 1 s plus one step on: sample 59612 lies in step 10 (55125 .. 60637.5), level 1.0.
+        gate.syncToMusicalPosition(ppqDivided(10000 + 44100 + 5512, kFs));
+        CHECK(gate.getCurrentStep() == 10);
+        CHECK(gate.getGateValue() == 1.0f);
+        float l = 1.0f;
+        float r = 1.0f;
+        gate.processBlock(&l, &r, 1);
+        CHECK(l == 1.0f);  // snapped, not ramping up from 0
+    }
+}
+
+TEST_CASE("TranceGate_IdleGateSyncedEveryCallPartitionInvariant", "[processors][trance_gate][block-rate]") {
+    // Ruinae syncs every voice's gate at every engine call, sounding or not, and processes only a sounding voice's
+    // gate; the clock is free-running (perVoice false), so a note-on does not reset it. An idle gate's clock does
+    // not advance, so between syncs it falls behind the host by the call's length: 2 samples in 2-sample calls, which
+    // the step clock's 2-sample drift tolerance kept as "locked", so a note-on found the clock 1 sample late and the
+    // first edge sat at 5514 instead of 5513 (Ruinae transport block-null 44.1k/2, -28.6 dB). Calls are cut at the
+    // note-on, as Ruinae's processor cuts its engine calls at note events.
+    for (const double fs : {44100.0, 96000.0, 192000.0}) {
+        INFO("fs " << fs);
+        const auto noteOn = static_cast<std::size_t>(std::llround(0.05 * fs));
+        const std::vector<float> input(static_cast<std::size_t>(fs / 2.0), 1.0f);  // 0.5 s of DC
+        std::vector<float> right(input.size(), 0.0f);
+        auto factory = [fs] { return makeAlternatingSixteenthGate(fs, false); };
+        auto render = [&right, fs, noteOn](TranceGate& gate, std::span<const float> in, std::span<float> out,
+                                           std::size_t offset, std::size_t n) {
+            std::size_t pos = offset;
+            const std::size_t end = offset + n;
+            while (pos < end) {
+                const std::size_t pieceEnd = (pos < noteOn && noteOn < end) ? noteOn : end;
+                if (pos == noteOn) gate.reset();  // the voice's note-on (a no-op for the free-running clock)
+                gate.syncToMusicalPosition(ppqDivided(pos, fs));
+                if (pos >= noteOn) {
+                    for (std::size_t i = pos; i < pieceEnd; ++i) {
+                        out[i] = in[i];
+                        right[i] = in[i];
+                    }
+                    gate.processBlock(out.data() + pos, right.data() + pos, pieceEnd - pos);
+                }  // else: an idle voice, silent, its gate not processed
+                pos = pieceEnd;
+            }
+        };
+        const auto reference = Krate::TestSupport::partition_check_detail::renderReference(factory, render,
+                                                                                          std::span<const float>(input));
+        for (const std::size_t callSize : {std::size_t{1}, std::size_t{2}, std::size_t{3}, std::size_t{5},
+                                           std::size_t{7}, std::size_t{64}, std::size_t{4097}}) {
+            TranceGate gate = factory();
+            const auto actual = Krate::TestSupport::partition_check_detail::renderInCalls(
+                gate, render, std::span<const float>(input), {callSize});
+            const auto r = Krate::TestSupport::partition_check_detail::compare(std::to_string(callSize), reference,
+                                                                              actual, 1e-4);
+            INFO("calls of " << r.plan << ": worst residual " << r.residualDbRePeak << " dB re reference peak");
+            INFO("first sample over the bar: " << r.firstOver << " (reference " << r.expected << ", actual "
+                                               << r.actual << ")");
+            CHECK(r.firstOver == -1);
+        }
+    }
 }
