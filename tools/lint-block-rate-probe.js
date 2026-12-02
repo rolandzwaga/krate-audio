@@ -355,6 +355,14 @@ function report(root) {
 // ---- self test ----------------------------------------------------------------------------------------------
 
 function selfTest() {
+  // The fixtures are their own repositories. An inherited GIT_DIR / GIT_WORK_TREE / GIT_INDEX_FILE (the commit gate,
+  // tools/hooks/guard-ci-gates.js, sets the first two for lints) would point every git call below at the REAL repository:
+  // `init` rewrote its core.worktree and `commit` moved its branch (2026-12-02). Drop them for the whole self-test.
+  for (const key of Object.keys(process.env)) {
+    if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|PREFIX)$/i.test(key)) {
+      delete process.env[key];
+    }
+  }
   const probeTest = '#include "test_helpers/block_rate_probe.h"\n' +
     'TEST_CASE("Zp_BlockRate", "[zp][block-rate]") {\n' +
     '    Krate::TestSupport::checkBlockRateInvariance(hooks, opts);\n}\n';
