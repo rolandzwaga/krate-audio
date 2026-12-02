@@ -7,7 +7,7 @@ export const meta = {
     { title: 'Lanes', detail: 'one git worktree with its own build tree per lane, system installs OFF', model: 'sonnet' },
     { title: 'Implement', detail: 'up to <lanes> independent tasks at once, each in its lane, on the model its brief names' },
     { title: 'Review', detail: 'diff vs brief and shared-design.md, red-first evidence, no relaxed bar or baseline growth, flag obligations; commits the task in its lane', model: 'sonnet' },
-    { title: 'Integrate', detail: 'per wave: cherry-pick into the main checkout, regenerate artifacts, re-test only what two tasks overlap on (lane greens are final), seed the next wave's fingerprint cache; left staged; the CPU lane runs once after the run', model: 'opus' },
+    { title: 'Integrate', detail: 'per wave: cherry-pick into the main checkout, regenerate artifacts, re-test only what two tasks overlap on (lane greens are final), seed the next wave fingerprint cache; left staged; the CPU lane runs once after the run', model: 'opus' },
     { title: 'Escalate', detail: 'a task red twice gets one Fable attempt', model: 'fable' },
   ],
 }
