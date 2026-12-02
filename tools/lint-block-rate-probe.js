@@ -11,7 +11,9 @@
 //      without duplicates, shaped <case>|<scenario>|<check>|<config>|<metric>[ @os]  # BR-nnn | unassigned, and
 //      every line exists in the allowed set (the file at the merge base of HEAD and origin/main, else the
 //      version of the commit that added it, else anything when the file is new and uncommitted; plus the HEAD
-//      version while the working tree differs from HEAD). An unlisted failing row is fixed in code, never listed.
+//      version while the working tree differs from HEAD). An unlisted failing row is fixed in code, never listed,
+//      unless the user ruled it may be: its label then reads "# BR-nnn ruled YYYY-MM-DD" (the date of the ruling,
+//      recorded in the commit that adds the row). Only such a line may be new.
 //   3. no host-block read outside the shared layer: getPoint( getEvent( getEventCount( processContext in code
 //      under plugins/<key>/src stay within tools/lint-block-rate-probe-baseline.json (a ratchet: more fails,
 //      fewer fails as stale).
@@ -162,10 +164,12 @@ function showAt(root, commit, file) {
 /// Key lines of a baseline text (comment and blank lines dropped), annotation stripped from each.
 function keyLines(text) {
   return text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
-    .map((l) => ({ raw: l, key: l.replace(/\s+#.*$/, '').trim() }));
+    .map((l) => ({ raw: l, key: l.replace(/\s+#.*$/, '').trim(), ruled: RULED.test(l) }));
 }
 
-const LINE_SHAPE = /^[^|#\s][^|#]*\|[^|]+\|[^|]+\|[^|]+\|[^|]+?( @(windows|linux|macos))?\s+# (BR-\d+(, ?BR-\d+)*|unassigned)$/;
+/// A row the user ruled may be listed: "# BR-nnn[, BR-nnn] ruled YYYY-MM-DD".
+const RULED = /# BR-\d+(, ?BR-\d+)* ruled \d{4}-\d{2}-\d{2}$/;
+const LINE_SHAPE = /^[^|#\s][^|#]*\|[^|]+\|[^|]+\|[^|]+\|[^|]+?( @(windows|linux|macos))?\s+# (BR-\d+(, ?BR-\d+)*( ruled \d{4}-\d{2}-\d{2})?|unassigned)$/;
 
 function baselineProblems(root, plugin, ctx) {
   const relFile = `plugins/${plugin}/tests/block_rate_baseline.txt`;
@@ -205,8 +209,9 @@ function baselineProblems(root, plugin, ctx) {
   }
   if (allowed) {
     for (const l of lines) {
-      if (!allowed.has(l.key)) {
-        problems.push(`plugins/${plugin}: ${relFile}: "${l.key}" is a new failing row: fix the code, never list it (a baseline only shrinks)`);
+      if (!allowed.has(l.key) && !l.ruled) {
+        problems.push(`plugins/${plugin}: ${relFile}: "${l.key}" is a new failing row: fix the code, never list it (a baseline only shrinks; ` +
+          'only a row the user ruled may be added, labelled "# BR-nnn ruled YYYY-MM-DD")');
       }
     }
   }
@@ -501,6 +506,14 @@ function selfTest() {
     ['a recorded but uncommitted baseline passes', ({ run: r, write }) => {
       r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2);
     }, 0, null],
+    ['a line added with a user ruling passes', ({ run: r, write, commit }) => {
+      r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
+      write(baseRel, baseline2 + row(3).replace('# BR-001', '# BR-189 ruled 2026-12-02')); commit('ruled');
+    }, 0, null],
+    ['a line added with "ruled" but no date fails', ({ run: r, write, commit }) => {
+      r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
+      write(baseRel, baseline2 + row(3).replace('# BR-001', '# BR-189 ruled')); commit('half-ruled');
+    }, 2, 'new failing row'],
     ['a line changed only in its annotation passes', ({ run: r, write, commit }) => {
       r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
       write(baseRel, baseline2.replace('BR-001', 'BR-002')); commit('reannotate');
