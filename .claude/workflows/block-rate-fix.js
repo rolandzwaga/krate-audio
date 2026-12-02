@@ -1,7 +1,7 @@
 export const meta = {
   name: 'block-rate-fix',
   description: 'Execute one phase of the block size and sample rate audit fix plan with independent tasks running at the same time in git worktree lanes: a preflight loads the task records from the briefs (specs/block-rate-audit/tasks/), each lane has its own build tree (system installs OFF), tasks that touch different functions run together (red test, fix, capped build, sharded gate, pluginval, tidy, reference-sound compare), a Sonnet reviewer checks each diff against the brief and the shared-code design and commits it in the lane, an integrator merges each wave into the main checkout, runs the merged build, gate, pluginval and the CPU lane for CPU-flagged tasks, and leaves the result STAGED. Two reds escalate once to Fable. Nothing is committed on the working branch.',
-  whenToUse: 'When executing the block-rate audit fix plan one phase at a time, after .claude/workflows/block-rate-audit.js has written specs/block-rate-audit/{report.md,shared-design.md,fix-plan.md} and one brief per task under specs/block-rate-audit/tasks/. args: { phase: N, tasks?: ["T1.3", ...] (run only these), start_at?: "T1.7", skip?: ["T1.9"], lanes?: 1-4 (default 3), notes?: {"T1.7": "context for a relaunch"} }. It runs only on a FINISHED audit (tools/audit-fix-tasks.js --complete). The main checkout must have no uncommitted tracked changes when the run starts (commit the previous phase\'s staged work first). User rulings go in the Ruling column of the plan\'s "Tasks that stop for the user\'s ruling" table: a task that needs a ruling before it starts and has none is held with everything that depends on it, while the rest of the phase runs. Accepted work ends STAGED in the main checkout; the main loop commits. A task that waits for the user to accept its result stays on a branch block-rate-fix/<task> in its lane.',
+  whenToUse: 'When executing the block-rate audit fix plan one phase at a time, after .claude/workflows/block-rate-audit.js has written specs/block-rate-audit/{report.md,shared-design.md,fix-plan.md} and one brief per task under specs/block-rate-audit/tasks/. args: { phase: N, tasks?: ["T1.3", ...] (run only these), start_at?: "T1.7", skip?: ["T1.9"], lanes?: 1-4 (default 3), notes?: {"T1.7": "context for a relaunch"}, batch_consumers?: true (phases 2 and 5: each task gates only its shared code\'s own tests; one batch verifier at the end builds and gates every consumer once, renders the fingerprints against a pre-batch render and deletes stale baseline rows; never for phase 3) }. It runs only on a FINISHED audit (tools/audit-fix-tasks.js --complete). The main checkout must have no uncommitted tracked changes when the run starts (commit the previous phase\'s staged work first). User rulings go in the Ruling column of the plan\'s "Tasks that stop for the user\'s ruling" table: a task that needs a ruling before it starts and has none is held with everything that depends on it, while the rest of the phase runs. Accepted work ends STAGED in the main checkout; the main loop commits. A task that waits for the user to accept its result stays on a branch block-rate-fix/<task> in its lane.',
   phases: [
     { title: 'Preflight', detail: 'task records from the briefs, recorded rulings, a clean main checkout, tasks already committed', model: 'sonnet' },
     { title: 'Lanes', detail: 'one git worktree with its own build tree per lane, system installs OFF', model: 'sonnet' },
@@ -28,6 +28,11 @@ const BUILD_DIR = 'build/windows-x64-release'
 const GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]'"
 const A = (args && typeof args === 'object') ? args : {}
 const LANES = Math.min(4, Math.max(1, Number(A.lanes) || 3))
+// Batch-consumers mode (user, 2026-12-02): a task builds and gates only its shared code's own test executables; one
+// batch verifier at the end builds every consumer once, gates it once, renders the fingerprints and deletes stale
+// baseline rows. For phases whose tasks are shared-header edits (2, 5); never for adoption (3), where each plugin's own
+// gate is the proof.
+const BATCH = A.batch_consumers === true
 const TIDY_JOBS = LANES >= 4 ? 3 : 4
 const lanePath = n => `${LANE_ROOT}/lane${n}`
 const TARGETS = `iterum: plugin_tests + approval_tests (for any DSP / output change), bundle Iterum; disrumpo: disrumpo_tests, Disrumpo; ruinae: ruinae_tests, Ruinae; innexus: innexus_tests, Innexus; gradus: gradus_tests, Gradus; membrum: membrum_tests, Membrum; seraphis: seraphis_tests, Seraphis; vorago: vorago_tests, Vorago; profundum: profundum_tests, Profundum; dsp/include/krate/dsp/<layer>: dsp_<layer>_tests (dsp_ieee_tests too when an IEEE TU includes the header); plugins/shared: shared_tests; tests/test_helpers: every test target whose TUs include the helper`
@@ -146,6 +151,22 @@ const INTEGRATE_SCHEMA = {
   required: ['integrated', 'rejected', 'snapshot', 'main_ok', 'gate_line', 'pluginval', 'cpu_lane', 'conflicts', 'summary'],
 }
 
+const BATCH_SCHEMA = {
+  type: 'object',
+  properties: {
+    ok: { type: 'boolean', description: 'the consumer build is clean and the consumer gate GREEN with every task still staged, after any culprit was backed out' },
+    gate_line: { type: 'string', description: 'the verbatim last line of the consumer gate (after any back-out)' },
+    long_lines: { type: 'string', description: 'last lines of the [block-rate][long] runs, or "none needed"' },
+    baseline_rows_removed: { type: 'array', items: { type: 'string' }, description: 'every stale baseline row deleted, "<plugin>: <row key>"' },
+    fingerprint_table: { type: 'string', description: 'the compare output per plugin, each row marked purpose/other with the task(s) whose change reaches that plugin; "no row beyond the tolerances" when clean' },
+    other_rows: { type: 'array', items: { type: 'string' }, description: 'fingerprint rows that are not a stated purpose, or a purpose row beyond 2 dB: they wait for the user' },
+    pluginval: { type: 'string' },
+    rejected: { type: 'array', items: { type: 'object', required: ['task', 'reason'], properties: { task: { type: 'string' }, reason: { type: 'string' } } } },
+    summary: { type: 'string' },
+  },
+  required: ['ok', 'gate_line', 'long_lines', 'baseline_rows_removed', 'fingerprint_table', 'other_rows', 'pluginval', 'rejected', 'summary'],
+}
+
 // ---------------------------------------------------------------------------
 // Prompts
 // ---------------------------------------------------------------------------
@@ -169,7 +190,12 @@ Anchors carry line numbers from the audited commit; earlier tasks moved lines. F
 
 const overrides = n => {
   const L = lanePath(n)
-  return `LANE OVERRIDES OF THE PLAN (these win over the plan text and the brief):
+  const batch = BATCH ? `BATCH-CONSUMERS MODE (this run; it wins over every line below that differs):
+- Build and gate ONLY the shared code's own test executables: dsp_<layer>_tests (plus dsp_ieee_tests when an IEEE TU includes the header) for a dsp/include change, shared_tests for a plugins/shared change, the helper's own self-test target for a tests/test_helpers change. Never build or gate a plugin test target (plugin_tests, approval_tests, <plugin>_tests) or a bundle, and run no pluginval: the batch verifier builds every consumer once and gates it once at the end of the run. Exception: a task whose record touches a plugin's own plugins/<p>/src builds and gates that plugin (and its pluginval) as usual.
+- REFERENCE-SOUND and BASELINE are the batch verifier's: render no fingerprint and delete no baseline row in the lane. Write "deferred to the batch verifier" in reference_sound and baseline_rows_removed, and list in notes the plugins and the baseline rows your brief expects your fix to move or remove (the verifier attributes rows by them).
+- Everything else stays: the red test first, zero warnings, clang-tidy, the MACOS obligations, generated artifacts.
+` : ''
+  return `${batch}LANE OVERRIDES OF THE PLAN (these win over the plan text and the brief):
 - Step 6 "Commit" is REPLACED: do NOT commit, do NOT stage, stash, amend or push. Leave your changes uncommitted in the lane; a reviewer commits them there.
 - Targets: ${TARGETS}. Find what your change reaches with  cd "${L}" && node tools/affected-tests.js  (the test TUs in reach name their targets by directory) and build those targets plus the bundle of every plugin whose src/ or resources/ you changed.
 - Build, capped and without MSBuild node reuse:  cd "${L}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <targets> -- -m:2 /nr:false  > ${LOG_ROOT}/<task>/build.log 2>&1 . The first build in a lane is cold and slow; that is expected. The lane is configured with -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF: it never writes a system folder, and must not be reconfigured otherwise. Zero warnings.
@@ -236,7 +262,7 @@ Check, and list every violation as a concrete problem with file:line:
 7. Real-time safety on audio-thread paths (no allocation, lock, exception or I/O added; capacities reserved in prepare), layer rules for dsp/ headers, macOS fast-math rules, std::llround for musical time.
 8. Evidence: gate_line ends GATE GREEN; pluginval exit 0 for every plugin whose sources changed; clang-tidy 0 warnings when required; findings_outcome has a line per finding.
 9. Callers (quick check, no Serena): for every function whose behaviour or signature changed, a files-only grep (grep -rlw <name>) compared with callers_checked. An unaccounted caller whose contract breaks is a problem.
-Do NOT edit any file and do NOT re-run builds or gates. You may run git and grep/read commands.
+${BATCH ? `BATCH-CONSUMERS MODE: the lane built and gated only the shared code's own test executables; consumer builds and gates, pluginval, reference fingerprints and baseline deletions belong to the batch verifier at the end of the run. Do not report their absence as a problem (rule 2's consumer gate, rule 6's REFERENCE-SOUND / CROSS-PLUGIN / BASELINE, rule 8's pluginval), except for a task that touches a plugin's own plugins/<p>/src, which still gates that plugin and runs its pluginval. A baseline row deleted in the lane IS a problem in this mode.\n` : ''}Do NOT edit any file and do NOT re-run builds or gates. You may run git and grep/read commands.
 If and only if there are no problems, COMMIT THE TASK IN THE LANE, one command at a time: (1)  git -C "${L}" add -- <file> <file> ...  (exactly this task's files; never git add -A or git add .). (2) Write the commit message with the Write tool to ${LOG_ROOT}/${t.task_id}/commit-msg.txt : first line "fix(<plugin or shared area>): block-rate audit ${t.task_id}, <the title, shortened to fit 72 characters>", a blank line, one line per finding with what was fixed or refuted, the baseline rows removed, then a blank line and "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>". (3)  git -C "${L}" commit -F ${LOG_ROOT}/${t.task_id}/commit-msg.txt . If a hook BLOCKS the commit, do not work around it: report ok=false with the hook's output. (4)  git -C "${L}" branch -f block-rate-fix/${t.task_id} HEAD . (5)  git -C "${L}" rev-parse HEAD  -> commit. Never amend, never push.
 Report ok=true with the commit sha and its file list, or ok=false, commit "", and the problems.`
 }
@@ -392,6 +418,29 @@ const laneProblems = laneSetup.map((r, i) => (r && r.ready ? null : `lane ${i + 
 if (laneProblems.length) log(`Lane setup problems: ${laneProblems.join(' | ')}`)
 if (!lanes.length) return stopEarly('no lane could be prepared', { lane_problems: laneProblems, nothing_changed: false })
 
+// Batch-consumers mode: render every plugin's "before" fingerprint once at the batch base, in lane 1 (its build tree
+// then holds every plugin's tests at the base, so the batch verifier's later build there is incremental).
+const batchBase = base
+let preBatch = null
+if (BATCH) {
+  const n = lanes[0]
+  const L = lanePath(n)
+  preBatch = await agent(`${CONTEXT}\n\nBATCH-CONSUMERS MODE, BEFORE ANY TASK STARTS. Render the reference fingerprint of every plugin at the batch base ${batchBase}, once; the batch verifier compares against these at the end of the run.\n\n${laneFacts(n)}\n\nSTEPS (one command at a time):
+1. Confirm the lane is clean and at the base:  git -C "${L}" rev-parse HEAD  must print ${batchBase} and  git -C "${L}" status --porcelain  must print nothing. Otherwise return ok=false with what you saw; change nothing.
+2. Cache directory ${LOG_ROOT}/fingerprints/${batchBase}/ (mkdir -p). The plugins: every directory under ${L}/plugins/ except shared. A plugin whose <plugin>-fingerprint.csv is already in the cache is done.
+3. Build the test targets of the remaining plugins in ONE capped command (${TARGETS}):  cd "${L}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <targets> -- -m:4 /nr:false > ${LOG_ROOT}/prebatch-build.log 2>&1 , foreground, Bash timeout 600000; if it runs out of time, run the same command again (it continues). Zero errors.
+4. For each remaining plugin: run its hidden reference-fingerprint case by name (grep the plugin's tests/unit/block_rate_test.cpp for "ReferenceFingerprint" to get the name; Iterum's lives in plugin_tests) with BLOCK_RATE_FINGERPRINT_DIR=${LOG_ROOT}/prebatch-render , then copy the CSV to ${LOG_ROOT}/fingerprints/${batchBase}/<plugin>-fingerprint.csv.tmp and mv it onto ${LOG_ROOT}/fingerprints/${batchBase}/<plugin>-fingerprint.csv .
+Edit nothing in the lane. No timing cases, no gate.
+Return ok, plugins (rendered or found cached) and problems.`, {
+    label: 'prebatch:fingerprints',
+    phase: 'Lanes',
+    schema: { type: 'object', properties: { ok: { type: 'boolean' }, plugins: { type: 'array', items: { type: 'string' } }, problems: { type: 'string' } }, required: ['ok', 'plugins', 'problems'] },
+    model: 'sonnet',
+    agentType: 'general-purpose',
+  })
+  if (!preBatch || !preBatch.ok) log(`Pre-batch fingerprints incomplete: ${preBatch ? preBatch.problems : 'no result'}; the batch verifier compares only the plugins that have one`)
+}
+
 // ---------------------------------------------------------------------------
 // One task in one lane: attempts 1 and 2 on the record's model, attempt 3 on Fable.
 // ---------------------------------------------------------------------------
@@ -515,6 +564,51 @@ Report integrated, rejected, snapshot, main_ok, the gate line, pluginval, cpu_la
 settleHeld()
 
 // ---------------------------------------------------------------------------
+// Batch verifier (batch-consumers mode): every consumer built once, gated once, fingerprints and baselines once.
+// ---------------------------------------------------------------------------
+let batchVerify = null
+const acceptedIds = () => list.filter(t => state.get(t.task_id) === 'accepted').map(t => t.task_id)
+if (BATCH && !stopped && acceptedIds().length) {
+  phase('Integrate')
+  const n = lanes[0]
+  const L = lanePath(n)
+  const taskLines = acceptedIds().map(id => {
+    const t = list.find(x => x.task_id === id)
+    const r = results.get(id) || {}
+    return `- ${id} — ${t.title}\n  lane commit ${r.commit}; touches: ${JSON.stringify(t.touches.map(x => x.file))}; flags: ${t.flags.join(', ')}; brief: ${TASKS_DIR}/${id}.md; its implementer's notes (plugins and baseline rows it expects to move): ${String((last(r).impl || {}).notes || '').slice(0, 1500)}`
+  }).join('\n')
+  batchVerify = await agent(`${CONTEXT}\n\nYou are the BATCH VERIFIER of this run (batch-consumers mode). Every task below built and gated only its shared code's own tests in its lane; the integrator merged them, STAGED, into the main checkout ${MAIN}. You build every consumer ONCE, gate it ONCE, render the reference fingerprints and delete the stale baseline rows, for the whole batch. All lanes are idle: the machine is yours.\n\nTHE BATCH (base ${batchBase}, final merged state ${base}):\n${taskLines}\n\nWORKING PLACES: lane ${n} at ${L} is where you build and test (its build tree is warm: it holds every plugin's tests at the base). The main checkout ${MAIN} holds the staged truth: every change you make to the result (a deleted baseline row, a backed-out task) you make in BOTH, in the lane (uncommitted) to rebuild and re-test, and in the main checkout (edit + git -C "${MAIN}" add, or git -C "${MAIN}" apply --index) so it stays staged. Never commit, push or amend; one git operation per command; long commands in the FOREGROUND (Bash timeout 600000; repeat a build that runs out of time) with logs under ${LOG_ROOT}/batch/ (create it).
+
+STEPS:
+1. Lane:  git -C "${L}" reset --hard ,  git -C "${L}" clean -fd ,  git -C "${L}" checkout --detach ${base} ,  git -C "${L}" submodule update --init --recursive .
+2. Reach:  cd "${L}" && node tools/affected-tests.js --base ${batchBase}  names the test TUs the batch reaches; their targets (${TARGETS}) plus the bundle of every plugin whose own plugins/<p>/src the batch changed. Build them in ONE command:  cd "${L}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <targets> -- -m:4 /nr:false > ${LOG_ROOT}/batch/build.log 2>&1 . Zero errors and zero warnings.
+3. Gate, once, full machine:  cd "${L}" && node tools/run-gate.js --base ${batchBase} --filter ${GATE_FILTER} --out ${LOG_ROOT}/batch/gate <every executable from step 2>  ; quote its last line.
+4. Reds. (a) A block-rate case red ONLY with stale baseline rows (rows that now pass, "stale" in its message): delete exactly those rows from plugins/<p>/tests/block_rate_baseline.txt (lane and main, staged), re-run that case by name, list each in baseline_rows_removed. (b) Anything else red (an unlisted failing row, a failing assertion, a crash): a regression. Candidates are the batch tasks whose touched files reach that test (node tools/header-consumers.js). For one candidate at a time: save its diff  git -C "${MAIN}" show <lane commit> > ${LOG_ROOT}/batch/<task>.patch , back it out in the lane  git -C "${L}" apply -R ${LOG_ROOT}/batch/<task>.patch , rebuild that target and re-run the red case by name. Green = the culprit: back it out in the main checkout too ( git -C "${MAIN}" apply -R --index ${LOG_ROOT}/batch/<task>.patch ) and report it in rejected with the failing case; red = re-apply it in the lane ( git -C "${L}" apply ${LOG_ROOT}/batch/<task>.patch ) and try the next. After any back-out re-run step 3's gate on the executables involved. Never weaken a test, relax a bar or add a baseline row.
+5. [long]: for each plugin whose baseline rows changed in this batch or in step 4:  cd "${L}" && node tools/run-gate.js --base ${batchBase} --filter '[block-rate][long]~[performance]~[perf]~[benchmark]~[!benchmark]' --out ${LOG_ROOT}/batch/gate-long <its executable> . A stale row there: as 4(a). Quote the last lines in long_lines.
+6. Fingerprints: for each plugin with a file in ${LOG_ROOT}/fingerprints/${batchBase}/ and whose tests the batch reached: run its reference-fingerprint case with BLOCK_RATE_FINGERPRINT_DIR=${LOG_ROOT}/batch/after , then  node tools/compare-block-rate-fingerprints.js ${LOG_ROOT}/fingerprints/${batchBase}/<plugin>-fingerprint.csv ${LOG_ROOT}/batch/after/<plugin>-fingerprint.csv . Mark each row "purpose" (a change a reaching task's brief names as its finding's purpose) or "other", naming the task(s). Every "other" row and every purpose row beyond 2 dB goes into other_rows (it waits for the user; it does not fail the batch).
+7. pluginval only for a plugin whose own src the batch changed:  ${MAIN}/tools/pluginval.exe --strictness-level 5 --validate "${L}/${BUILD_DIR}/VST3/Release/<Name>.vst3"  (exit code is the verdict).
+8. If step 4 changed anything in the main checkout:  cd "${MAIN}" && node tools/gen-repo-map.js ,  node tools/gen-symbols.js ,  node tools/gen-specs-index.js , then git add what changed. Finally  git -C "${MAIN}" status --porcelain  shows only staged changes.
+ok = step 2's build clean and the gate GREEN after any back-out. Report ok, gate_line, long_lines, baseline_rows_removed, fingerprint_table, other_rows, pluginval, rejected, summary.`, {
+    label: 'batch:verify',
+    phase: 'Integrate',
+    schema: BATCH_SCHEMA,
+    model: 'opus',
+    agentType: 'general-purpose',
+  })
+  if (!batchVerify) {
+    stopped = { wave: 'batch', reason: 'the batch verifier returned nothing: inspect the main checkout and the lane before committing' }
+  } else {
+    for (const r of batchVerify.rejected || []) {
+      if (state.get(r.task) !== 'accepted') continue
+      state.set(r.task, 'failed')
+      results.set(r.task, { ...(results.get(r.task) || { attempts: [] }), outcome: 'failed', merge_rejection: `batch verifier: ${r.reason}` })
+      log(`${r.task}: backed out by the batch verifier: ${r.reason}`)
+    }
+    if (!batchVerify.ok) stopped = { wave: 'batch', reason: `the batch verifier is not green: ${batchVerify.summary}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Report
 // ---------------------------------------------------------------------------
 const idsIn = s => list.filter(t => state.get(t.task_id) === s).map(t => t.task_id)
@@ -552,6 +646,7 @@ return {
   not_started: idsIn('pending'),
   already_committed: alreadyDone,
   waves: waves,
+  batch_consumers: BATCH ? { pre_batch_fingerprints: preBatch, verify: batchVerify } : null,
   cpu_lane_pending: (() => {
     const cpu = list.filter(t => t.flags.includes('CPU') && ['accepted', 'parked'].includes(state.get(t.task_id))).map(t => t.task_id)
     return cpu.length ? {

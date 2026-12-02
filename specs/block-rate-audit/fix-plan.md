@@ -75,6 +75,8 @@ Rules that hold for every task:
 
 A task's flags add obligations to the six steps; none replaces a step.
 
+Phases 2 and 5 run in batch-consumers mode (user, 2026-12-02): a task builds and gates only its shared code's own tests; one batch verifier per run builds and gates every consumer, renders the reference fingerprints against a pre-batch render and deletes the stale baseline rows. Phase 3 keeps per-task consumer gates.
+
 `tools/check-portability.js` and `tools/lint-audio-thread-allocations.js` are not run by hand in a task, even where a brief lists them: the commit hooks run them on the changed files at every commit (user, 2026-12-02).
 
 - **CROSS-PLUGIN IMPACT**: the task edits a file under `dsp/include/krate/dsp/`, `plugins/shared/` or `tests/test_helpers/`.
