@@ -205,6 +205,7 @@ add_executable(membrum_tests
     unit/preset/test_kit_browser_load.cpp
     unit/preset/test_preset_state_paths.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block-size / sample-rate probe (block_rate_probe.h)
     integration/test_editor_asan_lifecycle.cpp
     integration/test_param_audibility.cpp
     integration/test_velocity_timbre.cpp
@@ -343,6 +344,7 @@ target_include_directories(membrum_tests
 target_compile_definitions(membrum_tests
     PRIVATE
         MEMBRUM_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        MEMBRUM_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 target_compile_features(membrum_tests PRIVATE cxx_std_20)
