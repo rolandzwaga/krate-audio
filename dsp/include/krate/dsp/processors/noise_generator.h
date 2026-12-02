@@ -22,6 +22,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/primitives/pink_noise_filter.h>
 #include <krate/dsp/primitives/smoother.h>
@@ -137,8 +138,13 @@ public:
         maxBlockSize_ = maxBlockSize;
         // See the note at the white source in process(): keeps spectral density,
         // not sample variance, invariant across sample rates. Exactly 1.0 at the
-        // 44.1 kHz reference so behaviour there is bit-identical to before.
-        densityCompensation_ = std::sqrt(sampleRate / kDensityReferenceRate);
+        // 44.1 kHz reference (by the helper's branch) so behaviour there is
+        // bit-identical to before. Anchored at 44.1 kHz because that is where this
+        // generator was historically calibrated (sampleRate_ defaults to it, and
+        // noise_generator_test.cpp runs at it), so every existing consumer and test
+        // keeps its exact historical level and any movement in the suite is a real
+        // regression rather than a re-anchoring.
+        densityCompensation_ = static_cast<float>(whiteNoiseDensityGain(sampleRate));
         // Pin the brown integrator's time constant so its corner stays fixed in Hz.
         // exp(-1/(fs * kBrownTau)) is exactly 0.98 at the 44.1 kHz reference.
         brownLeak_ = std::exp(-1.0f / (sampleRate * kBrownTauSeconds));
@@ -701,14 +707,8 @@ private:
     // Core state
     float sampleRate_ = 44100.0f;
 
-    /// Reference rate at which densityCompensation_ is exactly 1.0. Anchored at
-    /// 44.1 kHz because that is where this generator was historically calibrated
-    /// (sampleRate_ defaults to it, and noise_generator_test.cpp runs at it), so
-    /// every existing consumer and test keeps its exact historical level and any
-    /// movement in the suite is a real regression rather than a re-anchoring.
-    static constexpr float kDensityReferenceRate = 44100.0f;
-
-    /// sqrt(sampleRate_ / kDensityReferenceRate). See the white source in
+    /// whiteNoiseDensityGain(sampleRate_) = sqrt(sampleRate_ / 44100)
+    /// (core/rate_reference.h). See the white source in
     /// process(). Defaulted for the pre-prepare state; prepare() recomputes it.
     float densityCompensation_ = 1.0f;  // 44.1 kHz default == reference
 

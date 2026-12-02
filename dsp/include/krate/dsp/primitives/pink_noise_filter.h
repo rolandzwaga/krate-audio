@@ -15,8 +15,9 @@
 
 #pragma once
 
+#include <krate/dsp/core/rate_reference.h>
+
 #include <algorithm>
-#include <cmath>
 
 
 namespace Krate::DSP {
@@ -42,6 +43,7 @@ namespace Krate::DSP {
 /// prepare() therefore maps each stage to the running rate, preserving its time
 /// constant in SECONDS and its DC gain: for a pole a at reference rate 44.1 kHz,
 ///     a' = sign(a) * |a| ^ (44100 / fs),      g' = g * (1 - a') / (1 - a)
+/// where a' comes from onePolePoleAtRate (core/rate_reference.h).
 /// At 44.1 kHz the exponent is exactly 1, so a' == a and g' == g and Kellet's
 /// published numbers are reproduced EXACTLY (RF-002). A default-constructed
 /// filter that never sees prepare() also keeps them, so existing consumers are
@@ -108,16 +110,15 @@ public:
     ///
     /// @param sampleRate Sample rate in Hz (floored at 1 Hz)
     void prepare(float sampleRate) noexcept {
-        const double fs    = sampleRate > 1.0f ? static_cast<double>(sampleRate) : 1.0;
-        const double ratio = static_cast<double>(kReferenceRate) / fs;
+        const double fs = sampleRate > 1.0f ? static_cast<double>(sampleRate) : 1.0;
         for (int i = 0; i < kNumStages; ++i) {
             const double aRef = static_cast<double>(kReferencePole[i]);
-            // Preserve the stage's time constant in seconds. The sign is carried
-            // separately rather than fed to pow(): stage 5's pole is NEGATIVE (a
-            // Nyquist-region pole), so |a|^ratio with the sign restored keeps it
-            // at angle pi while its radius maps like every other stage's.
-            const double mag = std::pow(std::fabs(aRef), ratio);
-            const double a   = (aRef < 0.0) ? -mag : mag;
+            // Preserve the stage's time constant in seconds. onePolePoleAtRate
+            // carries the sign separately rather than feeding it to pow(): stage
+            // 5's pole is NEGATIVE (a Nyquist-region pole), so |a|^(44100/fs) with
+            // the sign restored keeps it at angle pi while its radius maps like
+            // every other stage's.
+            const double a = onePolePoleAtRate(aRef, fs);
             pole_[i] = static_cast<float>(a);
             // Preserve the stage's DC gain g/(1-a): that is what holds the
             // cascade's low-frequency shape fixed in Hz.
@@ -137,7 +138,6 @@ public:
 
 private:
     static constexpr int   kNumStages     = 6;
-    static constexpr float kReferenceRate = 44100.0f;
     /// Kellet's published poles. Stage 5's is negative by design.
     static constexpr float kReferencePole[kNumStages] = {
         0.99886f, 0.99332f, 0.96900f, 0.86650f, 0.55000f, -0.7616f};

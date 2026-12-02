@@ -34,6 +34,7 @@ add_library(KratePluginsShared STATIC
     # MIDI Event Dispatcher (shared processEvents boilerplate)
     src/midi/midi_event_dispatcher.h
     src/midi/sustain_latch.h
+    src/processor/block_event_cursor.h  # block-rate design 2.2: the host block's event list as a cursor
 
     # Preset Management
     src/preset/preset_manager_config.h

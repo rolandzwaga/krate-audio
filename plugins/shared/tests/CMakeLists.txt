@@ -28,6 +28,7 @@ add_executable(shared_tests
     test_lfo_shape_selector.cpp
     test_midi_event_dispatcher.cpp
     test_sustain_latch.cpp
+    test_block_event_cursor.cpp      # specs/block-rate-audit T2.2: the shared BlockEventCursor (design 2.2)
     test_version_compare.cpp
     test_update_checker.cpp
     test_editor_zoom.cpp             # specs/ui-zoom Phase 0: steps, store, KrateVST3Editor zoom, controls, probe
