@@ -11,6 +11,7 @@
 
 #include <krate/dsp/primitives/smoother.h>
 #include <artifact_detection.h>
+#include "dsp_partition_check.h"
 
 #include <array>
 #include <cmath>
@@ -1561,5 +1562,114 @@ TEST_CASE("Smoothers click-free during rapid target changes",
 
         INFO("Clicks during rapid target changes: " << clicks.size());
         REQUIRE(clicks.empty());
+    }
+}
+
+// =============================================================================
+// Block partition invariance of advanceSamples (BR-153, specs/block-rate-audit
+// shared-design.md 2.21)
+// =============================================================================
+
+namespace {
+
+// Reads a OnePoleSmoother at encoded absolute sample positions and moves it only
+// with advanceSamples(), settling it at the end of every call the way per-block
+// consumers do. The output is a pure function of absolute time only if
+// advanceSamples(a); advanceSamples(b) equals advanceSamples(a + b).
+struct SkipAheadReader {
+    OnePoleSmoother s;
+    size_t pending = 0;
+};
+
+struct SmootherPartitionConfig {
+    float sampleRate;
+    float timeMs;
+};
+
+// Normalized targets only; 100 ms keeps clear of the high-rate completion stall (BR-250).
+constexpr std::array<SmootherPartitionConfig, 4> kSmootherPartitionConfigs{
+    {{44100.0f, 10.0f}, {44100.0f, 100.0f}, {192000.0f, 10.0f}, {192000.0f, 100.0f}}};
+
+// 0 = nothing, 1 = read, v >= 2 = read, then setTarget(v - 2).
+std::vector<float> skipAheadInput() {
+    constexpr size_t kLength = 30000;
+    std::vector<float> input(kLength, 0.0f);
+    for (size_t i = 0; i < kLength; i += 97) input[i] = 1.0f;
+    constexpr std::array<size_t, 16> kIrregularReads{1,    2,    3,     511,   512,   513,   4095,  4096,
+                                                     4097, 8191, 8192,  8193,  12345, 16384, 24577, 29999};
+    for (const size_t i : kIrregularReads) input[i] = 1.0f;
+    input[100] = 3.0f;      // rise 0 -> 1
+    input[10100] = 2.001f;  // fall 1 -> 0.001
+    input[20100] = 2.5f;    // rise 0.001 -> 0.5
+    return input;
+}
+
+void renderSkipAhead(SkipAheadReader& r, std::span<const float> in, std::span<float> out, size_t offset,
+                     size_t n) {
+    for (size_t i = offset; i < offset + n; ++i) {
+        ++r.pending;
+        if (in[i] >= 1.0f) {
+            r.s.advanceSamples(r.pending);
+            r.pending = 0;
+            out[i] = r.s.getCurrentValue();
+            if (in[i] >= 2.0f) r.s.setTarget(in[i] - 2.0f);
+        } else {
+            out[i] = 0.0f;
+        }
+    }
+    r.s.advanceSamples(r.pending);
+    r.pending = 0;
+}
+
+}  // namespace
+
+TEST_CASE("OnePoleSmoother advanceSamples is partition invariant", "[smoother][onepole][partition]") {
+    const auto input = skipAheadInput();
+    for (const auto& cfg : kSmootherPartitionConfigs) {
+        DYNAMIC_SECTION(cfg.sampleRate << " Hz, " << cfg.timeMs << " ms") {
+            const auto factory = [cfg] {
+                SkipAheadReader r;
+                r.s.configure(cfg.timeMs, cfg.sampleRate);
+                r.s.snapTo(0.0f);
+                r.s.setTarget(0.0f);
+                return r;
+            };
+            Krate::TestSupport::checkPartitionInvariant(factory, renderSkipAhead, input);
+        }
+    }
+}
+
+TEST_CASE("OnePoleSmoother advanceSamples equals N process calls", "[smoother][onepole][partition]") {
+    struct Move {
+        float start;
+        float target;
+    };
+    constexpr std::array<Move, 3> kMoves{{{0.0f, 1.0f}, {1.0f, 0.001f}, {0.001f, 0.5f}}};
+    constexpr std::array<size_t, 6> kCounts{1, 7, 64, 513, 4097, 8192};
+
+    for (const auto& cfg : kSmootherPartitionConfigs) {
+        for (const auto& move : kMoves) {
+            OnePoleSmoother base;
+            base.configure(cfg.timeMs, cfg.sampleRate);
+            base.snapTo(move.start);
+            base.setTarget(move.target);
+            const double bar = 1e-4 * std::max(std::abs(move.start), std::abs(move.target));
+
+            for (const size_t n : kCounts) {
+                OnePoleSmoother jumped = base;
+                jumped.advanceSamples(n);
+                OnePoleSmoother stepped = base;
+                for (size_t k = 0; k < n; ++k) (void)stepped.process();
+
+                INFO(cfg.sampleRate << " Hz, " << cfg.timeMs << " ms, " << move.start << " -> " << move.target
+                                    << ", N = " << n << ": advanceSamples " << jumped.getCurrentValue()
+                                    << ", process " << stepped.getCurrentValue());
+                CHECK(std::abs(static_cast<double>(jumped.getCurrentValue()) -
+                               static_cast<double>(stepped.getCurrentValue())) <= bar);
+                if (stepped.getCurrentValue() == move.target) {
+                    CHECK(jumped.getCurrentValue() == move.target);
+                }
+            }
+        }
     }
 }

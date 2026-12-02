@@ -41,6 +41,7 @@ add_executable(plugin_tests
     unit/preset/preset_browser_load_test.cpp
     unit/preset/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block size / sample rate bars B1..B4 (block_rate_probe.h, block_rate_baseline.txt)
     # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
     unit/preset/factory_preset_round_trip_test.cpp
     # The component-state bytes are pinned (state-path audit T4, route C)
@@ -150,6 +151,7 @@ target_include_directories(plugin_tests
 target_compile_definitions(plugin_tests
     PRIVATE
         ITERUM_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        ITERUM_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 target_compile_features(plugin_tests PRIVATE cxx_std_20)

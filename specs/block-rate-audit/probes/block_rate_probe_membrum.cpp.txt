@@ -115,6 +115,7 @@ Hooks makeHooks(bool allBuses = false) {
     hooks.plugin = "membrum";
     hooks.presetDir = MEMBRUM_RESOURCES_DIR "/presets";
     hooks.activateAllBuses = allBuses;
+    hooks.notesArePitches = false;  // a note number selects a pad, not a pitch (BR-210)
     hooks.hasFlushParam = true;
     hooks.flushParam = M::kMasterGainId;  // master gain -6 dB -> -24 dB: audible from the flush on
     hooks.flushValue = 0.0;
@@ -298,6 +299,8 @@ T::ProbeScenario scenario(const std::string& key) {
             c.feedbackAmount = 0.6f;
         }));
         threeHits(s, kHiBongo, 0.3);
+        // A noise source draws a different realisation at each rate (BR-210).
+        if (key == "exciter-noiseburst" || key == "exciter-clap" || key == "exciter-friction") s.isStochastic();
     } else if (key.rfind("body-", 0) == 0) {
         // BROAD. One body family on the Side Stick, struck by a Mallet.
         static const std::vector<std::pair<std::string, M::BodyModelType>> kBodies = {
@@ -319,6 +322,8 @@ T::ProbeScenario scenario(const std::string& key) {
             c.bodyModel = body;
         }));
         threeHits(s, kSideStick, 0.4);
+        // The WaveguideString's excitation is a noise burst: a different realisation at each rate (BR-210).
+        if (key == "body-string") s.isStochastic();
     } else if (key == "unnatural") {
         // BROAD. Unnatural zone on the Low-Mid Tom: mode inject (sustains to note-off), nonlinear coupling,
         // decay skew, mode stretch, tension modulation.
@@ -377,7 +382,8 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(0.7, kLowMidTom, 0.8f, 0.3)
             .note(1.1, kFloorTom, 0.8f, 0.3)
             .note(1.5, kHighFloorTom, 0.8f, 0.3)
-            .note(1.9, kHiBongo, 0.9f, 0.2);
+            .note(1.9, kHiBongo, 0.9f, 0.2)
+            .isStochastic();  // the noise layer and the noise cloud: a different realisation at each rate (BR-210)
     } else if (key == "aux-pan") {
         // BROAD, every bus active (hooksFor). Kick to Aux 1, snare to Aux 2 panned left, hat panned right.
         s.broad().lasting(1.8).state(kitState([](M::State::KitSnapshot&, Pads& pads) {

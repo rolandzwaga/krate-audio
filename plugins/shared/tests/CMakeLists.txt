@@ -42,6 +42,7 @@ add_executable(shared_tests
     test_preset_save_failure.cpp  # specs/state-path-audit T0 (F9)
     test_preset_state_transport.cpp  # specs/state-path-audit T1 / T5 shared step
     test_preset_state_paths_probe.cpp  # specs/state-path-audit T8 part A: the probe's own self-test
+    test_block_rate_probe.cpp  # specs/block-rate-audit T1.1: the block-rate probe's own self-test
 
     # Stubs for GetPluginFactory and moduleHandle (needed by vstgui_support on Linux)
     vstgui_test_stubs.cpp

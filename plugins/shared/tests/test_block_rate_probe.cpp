@@ -1,0 +1,1107 @@
+// ==============================================================================
+// Self-test of tests/test_helpers/block_rate_probe.h (specs/block-rate-audit T1.1, T1.2)
+// ==============================================================================
+// Three toy instruments, one gain parameter, stereo out, an event input and an
+// event output that echoes the notes:
+//   CLEAN  a sine per held note, gain applied per sample from sample-accurate
+//          points (the LinearFromPreviousCall curve of design 2.3), events of a
+//          zero-length call at offset 0 of the next call, phase increment and
+//          envelope times from the sample rate;
+//   BLOCKY the same, but the gain is read once per process() call, a note starts
+//          at the start of its block and the echo is sent at offset 0;
+//   RATEY  the same as CLEAN, but the phase increment assumes 44100 Hz and the
+//          release is a fixed number of samples.
+// The probe must find nothing in CLEAN, block-size defects (and no rate defect)
+// in BLOCKY, and rate defects (pitch, release) and no block-size defect in RATEY.
+// The baseline cases check the judgement of rows against a plugin's
+// block_rate_baseline.txt, its record / shrink modes, and the reference
+// fingerprint CSV that tools/compare-block-rate-fingerprints.js reads.
+// The BlockRateProbe_Harness_* cases (T1.2) pin the harness corrections: each
+// uses a toy that plants exactly what one correction must see (ToyKind below).
+// ==============================================================================
+
+#include "test_helpers/block_rate_probe.h"
+
+#include "pluginterfaces/base/ibstream.h"
+#include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "public.sdk/source/vst/vstaudioeffect.h"
+#include "public.sdk/source/vst/vsteditcontroller.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <numbers>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+
+constexpr ParamID kToyGainId = 0;
+constexpr ParamID kToyModeId = 1;  // Discrete (stepCount 1): a ramp on it is refused
+constexpr ParamID kToyBendId = 2;  // Continuous, the target of the pitch-bend controller: a ramp on it is refused
+
+/// CLEAN, BLOCKY and RATEY are the T1.1 toys. The others (T1.2) each plant one defect a harness correction must see,
+/// or one signal a corrected detector must read right; each is CLEAN apart from what its line says.
+enum class ToyKind : std::uint8_t {
+    Clean,
+    Blocky,
+    Ratey,
+    StaleActivation,    // voices reset only in setupProcessing; a setState while inactive waits for the next setup
+    SnapAfterSetState,  // a gain smoother from 1.0 that snaps to the gain on the first block after a setState
+    RandomTrailer,      // getState appends 8 random bytes per instance (setState ignores them)
+    MaxChunked,         // the gain is read once per chunk of maxSamplesPerBlock / 8 samples from the call start
+    DropZeroEvents,     // ignores the events of a zero-length call
+    LateBlocky,         // from 1.1 s on, the gain of a call is the previous call's last point
+    EchoDelay,          // an effect: input into a 300 ms feedback delay (feedback 0.5)
+    EchoDelayRatey,     // the same with the delay fixed at 13230 samples
+    LevelLfo,           // the level moves with a 4 Hz sine (rate-correct)
+    NoiseLevel,         // the level is seeded noise held per 5 ms (no LFO)
+    LongTail            // a 5 s release
+};
+
+template <ToyKind K>
+class BlockRateToyProcessor final : public AudioEffect {
+    static constexpr bool kEcho = K == ToyKind::EchoDelay || K == ToyKind::EchoDelayRatey;
+
+public:
+    BlockRateToyProcessor() {
+        static std::atomic<std::uint64_t> sequence{0x9E3779B97F4A7C15ull};
+        std::uint64_t z = sequence.fetch_add(0x9E3779B97F4A7C15ull) + 0x2545F4914F6CDD1Dull;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        instanceId_ = z ^ (z >> 31);
+    }
+
+    tresult PLUGIN_API initialize(FUnknown* context) override {
+        const tresult r = AudioEffect::initialize(context);
+        if (r != kResultOk) return r;
+        if constexpr (kEcho) addAudioInput(STR16("In"), SpeakerArr::kStereo);
+        addAudioOutput(STR16("Out"), SpeakerArr::kStereo);
+        addEventInput(STR16("Events"), 1);
+        addEventOutput(STR16("Echo"), 1);
+        return kResultOk;
+    }
+    tresult PLUGIN_API setupProcessing(ProcessSetup& setup) override {
+        sampleRate_ = setup.sampleRate;
+        maxBlock_ = setup.maxSamplesPerBlock;
+        smoothCoef_ = 1.0 - std::exp(-1.0 / (0.02 * sampleRate_));
+        if constexpr (kEcho) {
+            delaySamples_ = K == ToyKind::EchoDelayRatey ? 13230 : static_cast<std::size_t>(std::llround(0.3 * sampleRate_));
+            for (auto& line : delay_) line.assign(delaySamples_, 0.0);
+        }
+        if constexpr (K == ToyKind::StaleActivation) {
+            voices_ = {};
+            if (statePending_) {
+                gain_ = pendingGain_;
+                statePending_ = false;
+            }
+        }
+        return AudioEffect::setupProcessing(setup);
+    }
+    tresult PLUGIN_API setActive(TBool state) override {
+        active_ = state != 0;
+        if constexpr (K != ToyKind::StaleActivation) voices_ = {};
+        queued_ = 0;
+        samplesSinceActivation_ = 0;
+        smoothed_ = 1.0;
+        if constexpr (kEcho) {
+            for (auto& line : delay_) std::fill(line.begin(), line.end(), 0.0);
+            writePos_ = 0;
+        }
+        return AudioEffect::setActive(state);
+    }
+    tresult PLUGIN_API canProcessSampleSize(int32 size) override {
+        return size == kSample32 ? kResultTrue : kResultFalse;
+    }
+    tresult PLUGIN_API setState(IBStream* state) override {
+        double g = 0.0;
+        int32 got = 0;
+        if (state == nullptr || state->read(&g, sizeof(g), &got) != kResultOk || got != sizeof(g)) return kResultFalse;
+        if constexpr (K == ToyKind::StaleActivation) {
+            if (!active_) {
+                pendingGain_ = g;
+                statePending_ = true;
+                return kResultOk;
+            }
+        }
+        gain_ = g;
+        if constexpr (K == ToyKind::SnapAfterSetState) snapPending_ = true;
+        return kResultOk;
+    }
+    tresult PLUGIN_API getState(IBStream* state) override {
+        double g = gain_;
+        int32 put = 0;
+        if (state == nullptr || state->write(&g, sizeof(g), &put) != kResultOk) return kResultFalse;
+        if constexpr (K == ToyKind::RandomTrailer) {
+            std::uint64_t id = instanceId_;
+            if (state->write(&id, sizeof(id), &put) != kResultOk) return kResultFalse;
+        }
+        return kResultOk;
+    }
+
+    tresult PLUGIN_API process(ProcessData& data) override {
+        // Gain points of this call.
+        np_ = 0;
+        if (data.inputParameterChanges != nullptr) {
+            for (int32 q = 0; q < data.inputParameterChanges->getParameterCount(); ++q) {
+                IParamValueQueue* queue = data.inputParameterChanges->getParameterData(q);
+                if (queue == nullptr || queue->getParameterId() != kToyGainId) continue;
+                for (int32 p = 0; p < queue->getPointCount() && np_ < pts_.size(); ++p) {
+                    int32 off = 0;
+                    ParamValue v = 0.0;
+                    if (queue->getPoint(p, off, v) == kResultTrue) pts_[np_++] = {off, v};
+                }
+            }
+        }
+        if constexpr (K == ToyKind::Blocky) {
+            if (np_ > 0) gain_ = pts_[np_ - 1].second;  // once per call
+        }
+        const int32 numEvents = data.inputEvents != nullptr ? data.inputEvents->getEventCount() : 0;
+        if (data.numSamples <= 0 || data.numOutputs < 1 || data.outputs[0].numChannels < 2) {
+            if (np_ > 0) gain_ = pts_[np_ - 1].second;
+            // The events of a zero-length call are played at offset 0 of the next call.
+            if constexpr (K != ToyKind::DropZeroEvents) {
+                for (int32 e = 0; e < numEvents && queued_ < queue_.size(); ++e) {
+                    Event ev{};
+                    if (data.inputEvents->getEvent(e, ev) == kResultOk) queue_[queued_++] = ev;
+                }
+            }
+            return kResultOk;
+        }
+        const int32 n = data.numSamples;
+        float* outL = data.outputs[0].channelBuffers32[0];
+        float* outR = data.outputs[0].channelBuffers32[1];
+        const bool snapNow = snapPending_;
+        snapPending_ = false;
+        const double callStartGain = gain_;
+        int32 nextEvent = 0;
+        std::size_t pi = 0;
+        int32 prevOff = -1;
+        double prevVal = gain_;
+        double chunkGain = gain_;
+        const int32 chunk = std::max<int32>(1, maxBlock_ / 8);
+        for (int32 i = 0; i < n; ++i) {
+            if (i == 0) {
+                for (std::size_t q = 0; q < queued_; ++q) handle(queue_[q], data, 0);
+                queued_ = 0;
+            }
+            // Events due here (BLOCKY: every note-on at the block start).
+            if constexpr (K == ToyKind::Blocky) {
+                if (i == 0) {
+                    for (int32 e = 0; e < numEvents; ++e) {
+                        Event ev{};
+                        if (data.inputEvents->getEvent(e, ev) == kResultOk && ev.type == Event::kNoteOnEvent) handle(ev, data, 0);
+                    }
+                }
+            }
+            while (nextEvent < numEvents) {
+                Event ev{};
+                data.inputEvents->getEvent(nextEvent, ev);
+                if (ev.sampleOffset > i) break;
+                ++nextEvent;
+                if constexpr (K == ToyKind::Blocky) {
+                    if (ev.type == Event::kNoteOnEvent) continue;
+                }
+                handle(ev, data, ev.sampleOffset);
+            }
+            // The curve (LinearFromPreviousCall, design 2.3): from the previous call's last value to the first point
+            // (a point at offset 0 is a jump), linear between points, held after the last.
+            while (pi < np_ && pts_[pi].first <= i) {
+                prevOff = pts_[pi].first;
+                prevVal = pts_[pi].second;
+                ++pi;
+            }
+            double curve = prevVal;
+            if (prevOff < 0 && np_ > 0) {
+                curve = gain_ + (pts_[0].second - gain_) * static_cast<double>(i + 1) / static_cast<double>(pts_[0].first + 1);
+            } else if (prevOff >= 0 && pi < np_) {
+                const auto& nx = pts_[pi];
+                curve = prevVal + (nx.second - prevVal) * static_cast<double>(i - prevOff) / static_cast<double>(nx.first - prevOff);
+            }
+            double g = curve;
+            if constexpr (K == ToyKind::Blocky) {
+                g = gain_;
+            } else if constexpr (K == ToyKind::LateBlocky) {
+                if (samplesSinceActivation_ + i >= static_cast<std::int64_t>(std::llround(1.1 * sampleRate_))) g = callStartGain;
+            } else if constexpr (K == ToyKind::MaxChunked) {
+                if (i % chunk == 0) chunkGain = curve;
+                g = chunkGain;
+            } else if constexpr (K == ToyKind::SnapAfterSetState) {
+                if (i == 0 && snapNow) smoothed_ = curve;
+                else smoothed_ += (curve - smoothed_) * smoothCoef_;
+                g = smoothed_;
+            }
+            const double t = static_cast<double>(samplesSinceActivation_ + i) / sampleRate_;
+            if constexpr (K == ToyKind::LevelLfo) {
+                g *= 1.0 + 0.5 * std::sin(2.0 * std::numbers::pi * 4.0 * t);
+            } else if constexpr (K == ToyKind::NoiseLevel) {
+                auto z = static_cast<std::uint64_t>(std::floor(t / 0.005)) * 0x9E3779B97F4A7C15ull + 0x2545F4914F6CDD1Dull;
+                z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+                z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+                z ^= z >> 31;
+                g *= 0.5 + static_cast<double>(z >> 11) * (1.0 / 9007199254740992.0);
+            }
+            double sum = 0.0;
+            for (auto& v : voices_) {
+                if (!v.active) continue;
+                sum += 0.25 * v.velocity * v.env * std::sin(v.phase);
+                const double f = 440.0 * std::pow(2.0, (v.pitch - 69) / 12.0);
+                const double rate = K == ToyKind::Ratey ? 44100.0 : sampleRate_;
+                v.phase += 2.0 * std::numbers::pi * f / rate;
+                if (v.phase > 2.0 * std::numbers::pi) v.phase -= 2.0 * std::numbers::pi;
+                if (v.stage == 0) {
+                    v.env += 1.0 / (0.005 * sampleRate_);
+                    if (v.env >= 1.0) {
+                        v.env = 1.0;
+                        v.stage = 1;
+                    }
+                } else if (v.stage == 2) {
+                    double releaseSeconds = 0.05;
+                    if constexpr (K == ToyKind::LongTail) releaseSeconds = 5.0;
+                    v.env -= K == ToyKind::Ratey ? 1.0 / 2205.0 : 1.0 / (releaseSeconds * sampleRate_);
+                    if (v.env <= 0.0) v.active = false;
+                }
+            }
+            double l = g * sum;
+            double r = l;
+            if constexpr (kEcho) {
+                const float* inL = data.numInputs > 0 ? data.inputs[0].channelBuffers32[0] : nullptr;
+                const float* inR = data.numInputs > 0 ? data.inputs[0].channelBuffers32[1] : nullptr;
+                const std::array<double, 2> in{inL != nullptr ? inL[i] : 0.0, inR != nullptr ? inR[i] : 0.0};
+                std::array<double, 2> out{};
+                for (std::size_t c = 0; c < 2; ++c) {
+                    const double wet = delay_[c][writePos_];
+                    delay_[c][writePos_] = in[c] + 0.5 * wet;
+                    out[c] = in[c] + wet;
+                }
+                writePos_ = (writePos_ + 1) % delaySamples_;
+                l += out[0];
+                r += out[1];
+            }
+            outL[i] = static_cast<float>(l);
+            outR[i] = static_cast<float>(r);
+        }
+        if constexpr (K != ToyKind::Blocky) {
+            if (np_ > 0) gain_ = pts_[np_ - 1].second;
+        }
+        samplesSinceActivation_ += n;
+        data.outputs[0].silenceFlags = 0;
+        return kResultOk;
+    }
+
+private:
+    struct Voice {
+        bool active = false;
+        int pitch = 0;
+        double velocity = 0.0;
+        double phase = 0.0;
+        double env = 0.0;
+        int stage = 0;  // 0 attack, 1 sustain, 2 release
+    };
+
+    void handle(Event ev, ProcessData& data, int32 echoOffset) {
+        if (ev.type == Event::kNoteOnEvent) {
+            Voice* slot = nullptr;
+            for (auto& v : voices_)
+                if (!v.active && slot == nullptr) slot = &v;
+            if (slot == nullptr) slot = &voices_[0];
+            *slot = Voice{true, ev.noteOn.pitch, ev.noteOn.velocity, 0.0, 0.0, 0};
+        } else if (ev.type == Event::kNoteOffEvent) {
+            for (auto& v : voices_)
+                if (v.active && v.pitch == ev.noteOff.pitch && v.stage != 2) v.stage = 2;
+        } else {
+            return;
+        }
+        if (data.outputEvents != nullptr) {
+            ev.sampleOffset = K == ToyKind::Blocky ? 0 : echoOffset;
+            data.outputEvents->addEvent(ev);
+        }
+    }
+
+    double sampleRate_ = 44100.0;
+    int32 maxBlock_ = 512;
+    double gain_ = 1.0;
+    bool active_ = false;
+    std::array<Voice, 8> voices_{};
+    std::array<std::pair<int32, double>, 64> pts_{};
+    std::size_t np_ = 0;
+    std::array<Event, 64> queue_{};
+    std::size_t queued_ = 0;
+    std::int64_t samplesSinceActivation_ = 0;
+    // StaleActivation
+    bool statePending_ = false;
+    double pendingGain_ = 1.0;
+    // SnapAfterSetState
+    bool snapPending_ = false;
+    double smoothed_ = 1.0;
+    double smoothCoef_ = 1.0;
+    // RandomTrailer
+    std::uint64_t instanceId_ = 0;
+    // EchoDelay
+    std::array<std::vector<double>, 2> delay_{};
+    std::size_t delaySamples_ = 1;
+    std::size_t writePos_ = 0;
+};
+
+class BlockRateToyController final : public EditController, public IMidiMapping {
+public:
+    tresult PLUGIN_API initialize(FUnknown* context) override {
+        const tresult r = EditController::initialize(context);
+        if (r != kResultOk) return r;
+        parameters.addParameter(STR16("Gain"), nullptr, 0, 1.0, ParameterInfo::kCanAutomate, kToyGainId);
+        parameters.addParameter(STR16("Mode"), nullptr, 1, 0.0, ParameterInfo::kCanAutomate, kToyModeId);
+        parameters.addParameter(STR16("Bend"), nullptr, 0, 0.5, ParameterInfo::kCanAutomate, kToyBendId);
+        return kResultOk;
+    }
+    tresult PLUGIN_API setComponentState(IBStream* state) override {
+        double g = 0.0;
+        int32 got = 0;
+        if (state == nullptr || state->read(&g, sizeof(g), &got) != kResultOk || got != sizeof(g)) return kResultFalse;
+        return setParamNormalized(kToyGainId, g);
+    }
+    tresult PLUGIN_API getMidiControllerAssignment(int32 busIndex, int16 channel, CtrlNumber midiControllerNumber,
+                                                   ParamID& id) override {
+        if (busIndex != 0 || channel != 0 || midiControllerNumber != kPitchBend) return kResultFalse;
+        id = kToyBendId;
+        return kResultTrue;
+    }
+
+    OBJ_METHODS(BlockRateToyController, EditController)
+    DEFINE_INTERFACES
+        DEF_INTERFACE(IMidiMapping)
+    END_DEFINE_INTERFACES(EditController)
+    REFCOUNT_METHODS(EditController)
+};
+
+template <ToyKind K>
+using ToyHooks = Krate::TestSupport::BlockRateHooks<BlockRateToyController, BlockRateToyProcessor<K>>;
+
+Krate::TestSupport::ProbeScenario toyScenario() {
+    Krate::TestSupport::ProbeScenario s;
+    s.named("toy")
+        .lasting(1.0)
+        .note(0.0, 57, 0.8f, 0.6)
+        .param(0.0, kToyGainId, 0.5)
+        .ramp(0.1, 0.4, kToyGainId, 0.5, 1.0)
+        .param(0.8, kToyGainId, 0.7)
+        .pitchedAt(220.0);
+    return s;
+}
+
+template <ToyKind K>
+ToyHooks<K> toyHooks(const char* name) {
+    ToyHooks<K> hooks;
+    hooks.plugin = name;
+    hooks.eventOutput = true;
+    hooks.hasFlushParam = true;
+    hooks.flushParam = kToyGainId;
+    hooks.flushValue = 0.0;
+    return hooks;
+}
+
+using Rows = std::vector<Krate::TestSupport::ProbeRow>;
+
+/// Rows of `check` whose config is `config` (empty: any) and whose metric starts with `metricPrefix`.
+std::vector<const Krate::TestSupport::ProbeRow*> rowsWhere(const Rows& rows, const std::string& check,
+                                                         const std::string& config, const std::string& metricPrefix) {
+    std::vector<const Krate::TestSupport::ProbeRow*> out;
+    for (const auto& r : rows)
+        if (r.check == check && (config.empty() || r.config == config) && r.metric.starts_with(metricPrefix)) out.push_back(&r);
+    return out;
+}
+/// The pointers would outlive a temporary: keep the rows in a variable.
+std::vector<const Krate::TestSupport::ProbeRow*> rowsWhere(Rows&&, const std::string&, const std::string&,
+                                                         const std::string&) = delete;
+
+void printRows(const char* what, const std::vector<const Krate::TestSupport::ProbeRow*>& rows) {
+    for (const auto* r : rows) {
+        std::printf("%s: %s | %s | %s | %s = %g | %s | %s\n", what, r->scenario.c_str(), r->check.c_str(), r->config.c_str(),
+                    r->metric.c_str(), r->value, r->verdict.c_str(), r->detail.c_str());
+    }
+}
+
+bool allOk(const std::vector<const Krate::TestSupport::ProbeRow*>& rows) {
+    return std::ranges::all_of(rows, [](const Krate::TestSupport::ProbeRow* r) { return r->verdict == "ok"; });
+}
+
+bool allNa(const std::vector<const Krate::TestSupport::ProbeRow*>& rows) {
+    return std::ranges::all_of(rows, [](const Krate::TestSupport::ProbeRow* r) {
+        return r->verdict == "ok" && r->detail.starts_with("n/a: ");
+    });
+}
+
+/// Notes held across the end of the render, a Continuous gain step, a note sounding at every move's cut.
+Krate::TestSupport::ProbeScenario reconfigureScenario() {
+    Krate::TestSupport::ProbeScenario s;
+    s.named("reconfigure")
+        .lasting(1.0)
+        .note(0.05, 57, 0.8f, 0.5)
+        .note(0.6, 60, 0.8f, 1.0)
+        .param(0.3, kToyGainId, 0.6);
+    return s;
+}
+
+/// The value in "first over bar at sample <n>" of a block-null detail; -1 when there is none.
+long long firstOverSample(const std::string& detail) {
+    const std::string tag = "first over bar at sample ";
+    const auto at = detail.find(tag);
+    if (at == std::string::npos) return -1;
+    return std::strtoll(detail.c_str() + at + tag.size(), nullptr, 10);
+}
+
+template <ToyKind K>
+std::vector<Krate::TestSupport::ProbeRow> runEveryCheck(const char* name) {
+    const auto hooks = toyHooks<K>(name);
+    const std::vector<Krate::TestSupport::ProbeScenario> scenarios{toyScenario()};
+    std::vector<Krate::TestSupport::ProbeRow> rows;
+    const auto append = [&rows](std::vector<Krate::TestSupport::ProbeRow> r) { rows.insert(rows.end(), r.begin(), r.end()); };
+    append(Krate::TestSupport::runBlockNullChecks(hooks, scenarios, "selftest"));
+    append(Krate::TestSupport::runEventOutChecks(hooks, scenarios, "selftest"));
+    append(Krate::TestSupport::runContractChecks(hooks, scenarios, "selftest"));
+    append(Krate::TestSupport::runRateChecks(hooks, scenarios, "selftest"));
+    append(Krate::TestSupport::runReconfigureStateChecks(hooks, scenarios, "selftest"));
+    return rows;
+}
+
+bool hasBadMetric(const std::vector<Krate::TestSupport::ProbeRow>& rows, const std::string& check, const std::string& prefix) {
+    return std::ranges::any_of(rows, [&](const Krate::TestSupport::ProbeRow& r) {
+        return r.check == check && r.verdict == "bad" && r.metric.starts_with(prefix);
+    });
+}
+
+Krate::TestSupport::ProbeRow syntheticRow(const std::string& scenario, const std::string& config, const std::string& verdict) {
+    Krate::TestSupport::ProbeRow r;
+    r.plugin = "jt";
+    r.scenario = scenario;
+    r.check = "block-null";
+    r.config = config;
+    r.metric = "residual_peak_db";
+    r.verdict = verdict;
+    return r;
+}
+
+/// A fresh, empty directory under the system temp directory; removed when the object goes.
+class TempDir {
+public:
+    explicit TempDir(const char* stem) {
+        const auto tick = std::chrono::steady_clock::now().time_since_epoch().count();
+        path_ = std::filesystem::temp_directory_path() / (std::string(stem) + "-" + std::to_string(tick));
+        std::filesystem::create_directories(path_);
+    }
+    TempDir(const TempDir&) = delete;
+    TempDir& operator=(const TempDir&) = delete;
+    ~TempDir() {
+        std::error_code ec;
+        std::filesystem::remove_all(path_, ec);
+    }
+    [[nodiscard]] const std::filesystem::path& path() const { return path_; }
+
+private:
+    std::filesystem::path path_;
+};
+
+std::vector<std::string> readLines(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    std::vector<std::string> lines;
+    std::string line;
+    while (std::getline(in, line)) lines.push_back(line);
+    return lines;
+}
+
+std::string readAll(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    std::ostringstream s;
+    s << in.rdbuf();
+    return s.str();
+}
+
+void writeAll(const std::filesystem::path& file, const std::string& text) {
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    out << text;
+}
+
+/// Splits one CSV line (fields optionally in double quotes, "" inside quotes is a quote).
+std::vector<std::string> csvFields(const std::string& line) {
+    std::vector<std::string> out;
+    std::string cur;
+    bool quoted = false;
+    for (std::size_t i = 0; i < line.size(); ++i) {
+        const char c = line[i];
+        if (quoted) {
+            if (c == '"' && i + 1 < line.size() && line[i + 1] == '"') {
+                cur += '"';
+                ++i;
+            } else if (c == '"') {
+                quoted = false;
+            } else {
+                cur += c;
+            }
+        } else if (c == '"') {
+            quoted = true;
+        } else if (c == ',') {
+            out.push_back(cur);
+            cur.clear();
+        } else {
+            cur += c;
+        }
+    }
+    out.push_back(cur);
+    return out;
+}
+
+bool isNumber(const std::string& s) {
+    if (s.empty()) return false;
+    char* end = nullptr;
+    const double v = std::strtod(s.c_str(), &end);
+    return end == s.c_str() + s.size() && Krate::DSP::detail::isFinite(v);
+}
+
+}  // namespace
+
+TEST_CASE("BlockRateProbe_SelfTest_Clean", "[block-rate][selftest]") {
+    const auto rows = runEveryCheck<ToyKind::Clean>("selftest-clean");
+    const std::size_t nonOk = Krate::TestSupport::countProbeRows(rows, "", "");
+    std::printf("SELFTEST clean toy: %zu rows, %zu non-ok\n", rows.size(), nonOk);
+    REQUIRE(rows.size() > 50u);
+    REQUIRE(Krate::TestSupport::countProbeRows(rows, "block-null", "ok") > 0u);
+    REQUIRE(Krate::TestSupport::countProbeRows(rows, "rate", "ok") > 0u);
+    REQUIRE(nonOk == 0u);
+}
+
+TEST_CASE("BlockRateProbe_SelfTest_Blocky", "[block-rate][selftest]") {
+    const auto rows = runEveryCheck<ToyKind::Blocky>("selftest-blocky");
+    const std::size_t badNull = Krate::TestSupport::countProbeRows(rows, "block-null", "bad");
+    const std::size_t badEvents = Krate::TestSupport::countProbeRows(rows, "event-out", "bad");
+    const std::size_t badRate = Krate::TestSupport::countProbeRows(rows, "rate", "bad");
+    std::printf("SELFTEST planted block defect: %zu bad block-null rows, %zu bad event-out rows, %zu bad rate rows\n",
+                badNull, badEvents, badRate);
+    REQUIRE(badNull > 0u);
+    REQUIRE(badEvents > 0u);
+    REQUIRE(badRate == 0u);
+}
+
+TEST_CASE("BlockRateProbe_SelfTest_Ratey", "[block-rate][selftest]") {
+    const auto rows = runEveryCheck<ToyKind::Ratey>("selftest-ratey");
+    const std::size_t badRate = Krate::TestSupport::countProbeRows(rows, "rate", "bad");
+    const std::size_t badNull = Krate::TestSupport::countProbeRows(rows, "block-null", "bad");
+    const bool pitch = hasBadMetric(rows, "rate", "pitch_cents");
+    const bool release = hasBadMetric(rows, "rate", "release_ms");
+    std::printf("SELFTEST planted rate defect: %zu bad rate rows (pitch %s, release %s), %zu bad block-null rows\n", badRate,
+                pitch ? "seen" : "MISSED", release ? "seen" : "MISSED", badNull);
+    REQUIRE(pitch);
+    REQUIRE(release);
+    REQUIRE(badNull == 0u);
+}
+
+TEST_CASE("BlockRateProbe_SelfTest_BaselineJudgement", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    const std::string kCase = "jc";
+    const std::string here = TS::BlockRateProbeDetail::kBaselineOsSuffix;
+    const std::string foreign = here == "@windows" ? "@linux" : "@windows";
+
+    const std::vector<TS::ProbeRow> rows{
+        syntheticRow("s", "A", "bad"),         // unlisted -> unlisted
+        syntheticRow("s", "B", "error"),       // unlisted -> unlisted
+        syntheticRow("s", "C", "ok"),          // listed, now ok -> stale
+        syntheticRow("s", "E", "bad"),         // listed -> tolerated
+        syntheticRow("s", "F", "suspicious"),  // listed -> tolerated
+        syntheticRow("s", "G", "suspicious"),  // unlisted -> allowed
+        syntheticRow("s", "H", "bad"),         // listed only under another case -> unlisted
+        syntheticRow("s", "I", "bad"),         // listed with a foreign OS suffix only -> unlisted
+        syntheticRow("s", "J", "bad"),         // listed with this OS's suffix -> tolerated
+        syntheticRow("s", "K", "ok"),          // duplicate key, worst bad, unlisted -> one unlisted
+        syntheticRow("s", "K", "bad"),
+        syntheticRow("s", "L", "bad"),         // duplicate key, worst bad, listed -> tolerated (not stale)
+        syntheticRow("s", "L", "ok"),
+        syntheticRow("a|b", "M", "bad"),       // '|' in the scenario -> '_' in the key, listed -> tolerated
+        syntheticRow("c#d", "N", "bad"),       // '#' in the scenario -> '_' in the key, unlisted -> unlisted
+    };
+    const auto key = [&](const std::string& scenario, const std::string& config) {
+        return TS::blockRateBaselineKey(kCase, syntheticRow(scenario, config, "bad"));
+    };
+    REQUIRE(key("a|b", "M") == "jc|a_b|block-null|M|residual_peak_db");
+    REQUIRE(key("c#d", "N") == "jc|c_d|block-null|N|residual_peak_db");
+
+    const std::vector<std::string> lines{
+        "# a comment line",
+        "",
+        key("s", "C") + "  # BR-001",
+        "jc|s|block-null|D|residual_peak_db  # listed, no row of this case has it",
+        key("s", "E") + "  # BR-002",
+        key("s", "F"),
+        "other|s|block-null|H|residual_peak_db  # another case",
+        "other|s|block-null|Z|residual_peak_db",
+        key("s", "I") + " " + foreign + "  # fails on another OS only",
+        key("s", "J") + " " + here + "  # fails on this OS only",
+        key("s", "L"),
+        "jc|a_b|block-null|M|residual_peak_db",
+        "   ",
+    };
+
+    const TS::BaselineJudgement j = TS::judgeAgainstBaseline(rows, kCase, lines);
+    std::vector<std::string> unlisted = j.unlistedKeys;
+    std::sort(unlisted.begin(), unlisted.end());
+    std::vector<std::string> stale = j.stale;
+    std::sort(stale.begin(), stale.end());
+
+    CHECK(j.rows == rows.size());
+    CHECK(unlisted == std::vector<std::string>{key("c#d", "N"), key("s", "A"), key("s", "B"), key("s", "H"),
+                                               key("s", "I"), key("s", "K")});
+    CHECK(j.unlisted.size() == unlisted.size());
+    CHECK(stale == std::vector<std::string>{key("s", "C"), "jc|s|block-null|D|residual_peak_db"});
+    CHECK(j.tolerated == 5u);  // E, F, J, L, a|b
+    // The rows `record` writes: every bad / error key (sorted, once each).
+    CHECK(j.failingKeys == std::vector<std::string>{key("a|b", "M"), key("c#d", "N"), key("s", "A"), key("s", "B"),
+                                                    key("s", "E"), key("s", "H"), key("s", "I"), key("s", "J"),
+                                                    key("s", "K"), key("s", "L")});
+
+    // An empty baseline: every failing key is unlisted, nothing is stale or tolerated.
+    const TS::BaselineJudgement empty = TS::judgeAgainstBaseline(rows, kCase, {});
+    CHECK(empty.unlistedKeys.size() == 10u);
+    CHECK(empty.stale.empty());
+    CHECK(empty.tolerated == 0u);
+}
+
+TEST_CASE("BlockRateProbe_SelfTest_BaselineModes", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    const TempDir dir("krate-block-rate-baseline");
+    auto hooks = toyHooks<ToyKind::Blocky>("selftest-blocky");
+    hooks.baselineFile = dir.path() / "block_rate_baseline.txt";
+    const std::filesystem::path lock = hooks.baselineFile.string() + ".lock";
+    writeAll(hooks.baselineFile, "");
+
+    const TS::BlockRateCase c{.check = TS::BlockRateCheck::BlockNull, .scenarios = {toyScenario()}, .name = "modes-null", .slice = {}};
+
+    // record: one line per failing row, then the read-only judgement passes on that file.
+    TS::checkBlockRateInvariance(hooks, c, TS::BlockRateBaselineMode::Record);
+    REQUIRE_FALSE(std::filesystem::exists(lock));
+    const std::string recorded = readAll(hooks.baselineFile);
+    const std::vector<std::string> lines = readLines(hooks.baselineFile);
+    std::printf("SELFTEST record: %zu baseline lines for the blocky toy's block-null case\n", lines.size());
+    REQUIRE_FALSE(lines.empty());
+    CHECK(recorded.find('\r') == std::string::npos);
+    CHECK(std::is_sorted(lines.begin(), lines.end()));
+    CHECK(std::adjacent_find(lines.begin(), lines.end()) == lines.end());
+    for (const auto& l : lines) {
+        INFO(l);
+        CHECK(l.rfind("modes-null|toy|block-null|", 0) == 0);
+        CHECK(l.ends_with("  # unassigned"));
+    }
+    TS::checkBlockRateInvariance(hooks, c, TS::BlockRateBaselineMode::ReadOnly);
+    CHECK(readAll(hooks.baselineFile) == recorded);  // read-only never writes
+
+    // shrink: removes exactly the stale line of this case, keeps another case's line, adds none.
+    const std::string staleLine = "modes-null|toy|block-null|44.1k/999 vs 512|residual_peak_db  # unassigned";
+    const std::string otherLine = "other-case|toy|block-null|44.1k/32 vs 512|residual_peak_db  # BR-999";
+    std::string withExtras = recorded;
+    withExtras += staleLine;
+    withExtras += '\n';
+    withExtras += otherLine;
+    withExtras += '\n';
+    writeAll(hooks.baselineFile, withExtras);
+    TS::checkBlockRateInvariance(hooks, c, TS::BlockRateBaselineMode::Shrink);
+    REQUIRE_FALSE(std::filesystem::exists(lock));
+    std::vector<std::string> want = lines;
+    want.push_back(otherLine);
+    std::sort(want.begin(), want.end());
+    CHECK(readLines(hooks.baselineFile) == want);
+}
+
+TEST_CASE("BlockRateProbe_SelfTest_Fingerprint", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    const TempDir dir("krate-block-rate-fingerprint");
+    const auto hooks = toyHooks<ToyKind::Clean>("selftest-clean");
+    TS::writeReferenceFingerprint(hooks, {toyScenario()}, dir.path());
+
+    const std::vector<std::string> lines = readLines(dir.path() / "selftest-clean-fingerprint.csv");
+    REQUIRE(lines.size() == 2u);
+    std::string header = "plugin,scenario,peak_db,rms_db,centroid_hz,tail_ms,latency_ms,pitch_hz";
+    for (int b = 0; b < 24; ++b) {
+        char name[16];
+        std::snprintf(name, sizeof(name), ",band_%02d", b);
+        header += name;
+    }
+    CHECK(lines[0] == header);
+    const std::vector<std::string> f = csvFields(lines[1]);
+    REQUIRE(f.size() == 8u + 24u);
+    std::printf("SELFTEST fingerprint: %s\n", lines[1].c_str());
+    CHECK(f[0] == "selftest-clean");
+    CHECK(f[1] == "toy");
+    CHECK(isNumber(f[2]));
+    CHECK(isNumber(f[3]));
+    CHECK(std::strtod(f[2].c_str(), nullptr) > -40.0);  // the toy plays at about -14 dBFS
+    CHECK(isNumber(f[4]));
+    CHECK(isNumber(f[6]));
+    REQUIRE(isNumber(f[7]));  // one pitch window
+    const double cents = 1200.0 * std::log2(std::strtod(f[7].c_str(), nullptr) / 220.0);
+    CHECK(std::fabs(cents) < 3.0);
+    for (std::size_t b = 0; b < 24; ++b) {
+        INFO("band " << b << " = " << f[8 + b]);
+        CHECK(isNumber(f[8 + b]));
+    }
+}
+
+// ==============================================================================
+// T1.2: the harness corrections, each pinned by a toy that plants what the correction must see
+// ==============================================================================
+
+TEST_CASE("BlockRateProbe_Harness_ReconfigureMoves", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    const std::vector<TS::ProbeScenario> scenarios{reconfigureScenario()};
+    const Rows stale = TS::runReconfigureStateChecks(toyHooks<ToyKind::StaleActivation>("harness-stale"), scenarios, "harness");
+    const Rows clean = TS::runReconfigureStateChecks(toyHooks<ToyKind::Clean>("harness-clean"), scenarios, "harness");
+    for (const char* config : {"44.1k/512 reactivate", "44.1k/512 setState after setup", "44.1k/512 keys held across deactivation"}) {
+        const auto s = rowsWhere(stale, "reconfigure", config, "");
+        const auto c = rowsWhere(clean, "reconfigure", config, "");
+        printRows("stale", s);
+        INFO(config);
+        REQUIRE_FALSE(s.empty());
+        CHECK(std::ranges::any_of(s, [](const TS::ProbeRow* r) { return r->verdict == "bad"; }));
+        REQUIRE_FALSE(c.empty());
+        CHECK(allOk(c));
+    }
+    const auto cleanReconfigure = rowsWhere(clean, "reconfigure", "", "");
+    const auto cleanState = rowsWhere(clean, "state", "", "");
+    printRows("clean", cleanReconfigure);
+    printRows("clean", cleanState);
+    // Four moves of rate or block, reactivate, setState after setup, keys held: audio, and the toy's output events.
+    CHECK(rowsWhere(clean, "reconfigure", "", "residual_peak_db").size() == 7u);
+    CHECK(rowsWhere(clean, "reconfigure", "", "mismatched_events").size() == 7u);
+    CHECK(cleanState.size() == 5u);        // 44.1k vs 192k, and after each of the four rate / block moves
+    CHECK(allOk(cleanReconfigure));
+    CHECK(allOk(cleanState));
+}
+
+TEST_CASE("BlockRateProbe_Harness_FreshGetsSameState", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    // toyScenario steps the gain at t = 0: a smoother that snaps after a setState and glides otherwise renders
+    // differently unless the fresh reference received the same setState as the live instance (BR-229).
+    const Rows rows = TS::runReconfigureStateChecks(toyHooks<ToyKind::SnapAfterSetState>("harness-snap"), {toyScenario()}, "harness");
+    const auto reconfigure = rowsWhere(rows, "reconfigure", "", "");
+    printRows("snap", reconfigure);
+    REQUIRE(rowsWhere(rows, "reconfigure", "", "residual_peak_db").size() == 7u);
+    CHECK(allOk(reconfigure));
+}
+
+TEST_CASE("BlockRateProbe_Harness_VolatileStateMask", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    auto hooks = toyHooks<ToyKind::RandomTrailer>("harness-trailer");
+    const Rows unmasked = TS::runReconfigureStateChecks(hooks, {toyScenario()}, "harness");
+    hooks.maskVolatileState = [](std::string& bytes) {
+        if (bytes.size() >= 16) std::fill(bytes.end() - 8, bytes.end(), '\0');
+    };
+    const Rows masked = TS::runReconfigureStateChecks(hooks, {toyScenario()}, "harness");
+    const auto u = rowsWhere(unmasked, "state", "", "");
+    const auto m = rowsWhere(masked, "state", "", "");
+    printRows("unmasked", u);
+    printRows("masked", m);
+    REQUIRE_FALSE(u.empty());
+    REQUIRE(m.size() == u.size());
+    CHECK(std::ranges::all_of(u, [](const TS::ProbeRow* r) { return r->verdict == "bad"; }));
+    CHECK(allOk(m));
+}
+
+TEST_CASE("BlockRateProbe_Harness_RateCutsAtItems", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    // BLOCKY starts a note at the start of its block: at 512 the event lands 1.7 to 8.7 ms early, differently per rate.
+    TS::ProbeScenario s;
+    s.named("cuts").lasting(1.0).note(0.1, 57, 0.8f, 0.15).note(0.35, 60, 0.8f, 0.15).note(0.6, 64, 0.8f, 0.15);
+    const Rows rows = TS::runRateChecks(toyHooks<ToyKind::Blocky>("harness-blocky"), {s}, "harness");
+    const auto onsets = rowsWhere(rows, "rate", "", "onset_ms");
+    const auto release = rowsWhere(rows, "rate", "", "release_ms");
+    printRows("onset", onsets);
+    printRows("release", release);
+    REQUIRE(onsets.size() == 15u);  // three onsets at five rates
+    REQUIRE_FALSE(release.empty());
+    CHECK(allOk(onsets));
+    CHECK(allOk(release));
+}
+
+TEST_CASE("BlockRateProbe_Harness_LowPitchEnvelope", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    TS::ProbeScenario s;
+    s.named("low").lasting(1.6).note(0.05, 33, 0.8f, 1.2).pitchedAt();  // A1, 55 Hz: a 110 Hz power ripple
+    const auto hooks = toyHooks<ToyKind::Clean>("harness-low");
+    // The trace over the sustain is flat once the window spans two periods of the fundamental.
+    const D::Timeline tl = D::buildTimeline(s, D::kRefRate, {}, D::resolveParamInfo<BlockRateToyController>(""));
+    const D::Render r = D::freshRender(hooks, s, tl, D::kRefRate, D::fixedPlan(512));
+    const double w = D::envelopeWindowSeconds(s, true);
+    const std::vector<double> tr = D::envelopeTrace(r, 0, w);
+    double lo = 1e30;
+    double hi = 0.0;
+    for (auto k = static_cast<std::size_t>(0.3 * D::kTraceRate); k < static_cast<std::size_t>(1.0 * D::kTraceRate); ++k) {
+        lo = std::min(lo, tr[k]);
+        hi = std::max(hi, tr[k]);
+    }
+    const double ripple = hi > 0.0 ? (hi - lo) / hi : 1.0;
+    std::printf("SELFTEST low pitch: window %.4f s, sustain ripple %.4f\n", w, ripple);
+    CHECK(ripple < 0.05);
+    const Rows rows = TS::runRateChecks(hooks, {s}, "harness");
+    const auto attack = rowsWhere(rows, "rate", "", "attack_ms");
+    const auto decay = rowsWhere(rows, "rate", "", "decay_ms");
+    printRows("attack", attack);
+    printRows("decay", decay);
+    REQUIRE(attack.size() == 5u);
+    CHECK(allOk(attack));
+    CHECK(allOk(decay));
+}
+
+TEST_CASE("BlockRateProbe_Harness_Echoes", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    TS::ProbeScenario s;
+    s.named("echo").lasting(1.6).input(TS::ProbeSignals::toneBurst(1000.0, 0.1, 0.03, 0.5), 0.13).onsetAt(0.1).withEchoes(0.300);
+    const auto hooks = toyHooks<ToyKind::EchoDelay>("harness-echo");
+    {
+        const D::Timeline tl = D::buildTimeline(s, D::kRefRate, {}, D::resolveParamInfo<BlockRateToyController>(""));
+        const D::Features f = D::extractFeatures(D::freshRender(hooks, s, tl, D::kRefRate, D::fixedPlan(512)), s);
+        std::string echoes;
+        for (const double e : f.echoesMs) echoes += D::fmt(e, 6) + " ";
+        std::printf("SELFTEST echoes at 44.1k: %s\n", echoes.c_str());
+        REQUIRE(f.echoesMs.size() >= 3u);
+        for (std::size_t k = 0; k < 3; ++k) CHECK(std::fabs(f.echoesMs[k] - 300.0 * static_cast<double>(k + 1)) <= 2.0);
+    }
+    const Rows rows = TS::runRateChecks(hooks, {s}, "harness");
+    for (std::size_t k = 0; k < 3; ++k) {
+        const auto e = rowsWhere(rows, "rate", "", "echo_ms[" + std::to_string(k) + "]");
+        printRows("echo", e);
+        INFO("echo " << k);
+        CHECK(e.size() == 5u);
+        CHECK(allOk(e));
+    }
+    const Rows ratey = TS::runRateChecks(toyHooks<ToyKind::EchoDelayRatey>("harness-echo-ratey"), {s}, "harness");
+    const auto at96 = rowsWhere(ratey, "rate", "96k vs 44.1k", "echo_ms");
+    printRows("ratey 96k", at96);
+    CHECK(std::ranges::any_of(at96, [](const TS::ProbeRow* r) { return r->verdict == "bad"; }));
+    // The delay unknown: no echo is judged.
+    TS::ProbeScenario unknown = s;
+    unknown.named("echo-unknown").withEchoes();
+    const Rows unknownRows = TS::runRateChecks(hooks, {unknown}, "harness");
+    const auto na = rowsWhere(unknownRows, "rate", "", "echo_ms");
+    printRows("unknown delay", na);
+    REQUIRE(na.size() == 5u);
+    CHECK(allNa(na));
+}
+
+TEST_CASE("BlockRateProbe_Harness_ModulationStrength", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    {
+        std::vector<double> sine(1500);
+        for (std::size_t i = 0; i < sine.size(); ++i)
+            sine[i] = 1.0 + 0.5 * std::sin(2.0 * std::numbers::pi * 4.0 * static_cast<double>(i) / 1000.0);
+        double strength = 0.0;
+        const double hz = D::modulationRate(sine, 1000.0, &strength);
+        std::printf("SELFTEST 4 Hz sine trace: %.4f Hz, strength %.4f\n", hz, strength);
+        CHECK(strength >= 0.9);
+        CHECK(std::fabs(hz - 4.0) <= 0.04);
+        std::vector<double> white(1500);
+        std::uint64_t z = 0x2545F4914F6CDD1Dull;
+        for (auto& x : white) {
+            z ^= z << 13; z ^= z >> 7; z ^= z << 17;
+            x = static_cast<double>(z >> 11) * (1.0 / 9007199254740992.0);
+        }
+        double whiteStrength = 1.0;
+        static_cast<void>(D::modulationRate(white, 1000.0, &whiteStrength));
+        std::printf("SELFTEST white trace: strength %.4f\n", whiteStrength);
+        CHECK(whiteStrength < 0.5);
+    }
+    TS::ProbeScenario lfo;
+    lfo.named("lfo").lasting(2.0).note(0.05, 57, 0.8f, 1.9).pitchedAt(220.0).isModulated(4.0, 0.3, 1.8);
+    const Rows lfoRows = TS::runRateChecks(toyHooks<ToyKind::LevelLfo>("harness-lfo"), {lfo}, "harness");
+    const auto level = rowsWhere(lfoRows, "rate", "", "mod_rate_level_hz");
+    printRows("lfo", level);
+    std::vector<const TS::ProbeRow*> judged;
+    std::vector<const TS::ProbeRow*> definition;
+    for (const auto* r : level) {
+        if (r->metric == "mod_rate_level_hz") judged.push_back(r);
+        if (r->metric == "mod_rate_level_hz_vs_definition") definition.push_back(r);
+    }
+    REQUIRE(judged.size() == 5u);
+    CHECK(allOk(judged));
+    CHECK(std::ranges::none_of(judged, [](const TS::ProbeRow* r) { return r->detail.starts_with("n/a"); }));
+    REQUIRE(definition.size() == 1u);
+    CHECK(definition.front()->config == "44.1k vs definition");
+    CHECK(definition.front()->verdict == "ok");
+    TS::ProbeScenario noise = lfo;
+    noise.named("noise").isModulated(0.0, 0.3, 1.8);
+    const Rows noiseAll = TS::runRateChecks(toyHooks<ToyKind::NoiseLevel>("harness-noise"), {noise}, "harness");
+    const auto noiseRows = rowsWhere(noiseAll, "rate", "", "mod_rate");
+    printRows("noise", noiseRows);
+    REQUIRE_FALSE(noiseRows.empty());
+    CHECK(allNa(noiseRows));
+}
+
+TEST_CASE("BlockRateProbe_Harness_OnsetAndPeak", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    {
+        // A full-scale sine at fs/4, 45 degrees: every sample is +-0.7071 (-3.01 dBFS), the waveform peaks at 0 dBFS.
+        D::Render r;
+        r.sampleRate = 44100.0;
+        r.mainChannels = 2;
+        r.channels.assign(2, std::vector<float>(4410));
+        for (std::size_t i = 0; i < 4410; ++i) {
+            const double x = std::sin(0.5 * std::numbers::pi * static_cast<double>(i) + 0.25 * std::numbers::pi);
+            r.channels[0][i] = r.channels[1][i] = static_cast<float>(x);
+        }
+        TS::ProbeScenario s;
+        s.named("fs4").lasting(0.1).allowSilence();
+        const D::Features f = D::extractFeatures(r, s);
+        std::printf("SELFTEST true peak of the fs/4 sine: %.4f dBFS\n", f.peakDb);
+        CHECK(std::fabs(f.peakDb) <= 0.1);
+    }
+    TS::ProbeScenario s;
+    s.named("overlap").lasting(1.0).note(0.1, 57, 0.8f, 0.5).note(0.109, 64, 0.8f, 0.5).pitchedAt(220.0);
+    const auto hooks = toyHooks<ToyKind::Clean>("harness-onset");
+    for (const double sr : {44100.0, 96000.0}) {
+        const D::Timeline tl = D::buildTimeline(s, sr, {}, D::resolveParamInfo<BlockRateToyController>(""));
+        const D::Features f = D::extractFeatures(D::freshRender(hooks, s, tl, sr, D::cutPlan(512)), s);
+        for (const double o : f.onsetsMs) {
+            INFO(sr << " Hz onset " << o);
+            CHECK((o <= D::kNa || o >= 0.0));
+        }
+    }
+    const Rows rows = TS::runRateChecks(hooks, {s}, "harness");
+    const auto onsets = rowsWhere(rows, "rate", "", "onset_ms");
+    printRows("onset", onsets);
+    REQUIRE_FALSE(onsets.empty());
+    CHECK(std::ranges::none_of(onsets, [](const TS::ProbeRow* r) { return r->detail.find("found at one rate only") != std::string::npos; }));
+    CHECK(allOk(onsets));
+}
+
+TEST_CASE("BlockRateProbe_Harness_FullLengthSmallBlocks", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    // LATEBLOCKY is exact for 1.1 s; the step at 1.3 s comes a call late.
+    TS::ProbeScenario s;
+    s.named("late").lasting(2.0).note(0.05, 57, 0.8f, 1.8).param(1.3, kToyGainId, 0.2).pitchedAt(220.0);
+    const Rows rows = TS::runBlockNullChecks(toyHooks<ToyKind::LateBlocky>("harness-late"), {s}, "harness");
+    for (const char* config : {"44.1k/1 vs 512", "44.1k/2 vs 512"}) {
+        const auto r = rowsWhere(rows, "block-null", config, "residual_peak_db");
+        printRows("late", r);
+        INFO(config);
+        REQUIRE(r.size() == 1u);
+        CHECK(r.front()->verdict == "bad");
+        CHECK(firstOverSample(r.front()->detail) > std::llround(1.1 * 44100.0));
+    }
+}
+
+TEST_CASE("BlockRateProbe_Harness_TailPastRender", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    TS::ProbeScenario s;
+    s.named("long-tail").lasting(2.0).note(0.1, 57, 0.8f, 0.5).pitchedAt(220.0);
+    const Rows rows = TS::runRateChecks(toyHooks<ToyKind::LongTail>("harness-tail"), {s}, "harness");
+    const auto tail = rowsWhere(rows, "rate", "", "tail_minus60_ms");
+    printRows("tail", tail);
+    REQUIRE(tail.size() == 5u);
+    CHECK(allNa(tail));
+}
+
+TEST_CASE("BlockRateProbe_Harness_HostModels", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    const auto oneKnotRows = [](const Rows& rows) {
+        std::vector<const TS::ProbeRow*> out;
+        for (const auto& r : rows)
+            if (r.config.ends_with(" @one-knot")) out.push_back(&r);
+        return out;
+    };
+    Rows clean = TS::runBlockNullChecks(toyHooks<ToyKind::Clean>("harness-clean"), {toyScenario()}, "harness");
+    const Rows cleanEvents = TS::runEventOutChecks(toyHooks<ToyKind::Clean>("harness-clean"), {toyScenario()}, "harness");
+    clean.insert(clean.end(), cleanEvents.begin(), cleanEvents.end());
+    const auto c = oneKnotRows(clean);
+    printRows("clean one-knot", c);
+    REQUIRE_FALSE(c.empty());
+    CHECK(std::ranges::any_of(c, [](const TS::ProbeRow* r) { return r->config == "44.1k/512 vs 512 @one-knot"; }));
+    CHECK(std::ranges::any_of(c, [](const TS::ProbeRow* r) { return r->check == "event-out"; }));
+    CHECK(allOk(c));
+    const Rows blocky = TS::runBlockNullChecks(toyHooks<ToyKind::Blocky>("harness-blocky"), {toyScenario()}, "harness");
+    const auto b = oneKnotRows(blocky);
+    REQUIRE_FALSE(b.empty());
+    CHECK(std::ranges::any_of(b, [](const TS::ProbeRow* r) { return r->verdict == "bad"; }));
+
+    // Ramps a host cannot deliver as a curve are refused, with the scenario and the ID named.
+    const D::ParamInfo info = D::resolveParamInfo<BlockRateToyController>("");
+    const D::MidiMap mm = D::resolveMidiMap<BlockRateToyController>({kPitchBend});
+    TS::ProbeScenario discrete;
+    discrete.named("ramp-discrete").ramp(0.1, 0.2, kToyModeId, 0.0, 1.0);
+    TS::ProbeScenario controller;
+    controller.named("ramp-controller").ramp(0.1, 0.2, kToyBendId, 0.5, 1.0);
+    TS::ProbeScenario unknown;
+    unknown.named("ramp-unregistered").ramp(0.1, 0.2, 77, 0.0, 1.0);
+    const std::string d = D::timelineRefusal(discrete, info, mm);
+    const std::string m = D::timelineRefusal(controller, info, mm);
+    const std::string u = D::timelineRefusal(unknown, info, mm);
+    std::printf("SELFTEST refusals: [%s] [%s] [%s]\n", d.c_str(), m.c_str(), u.c_str());
+    CHECK(d.find("ramp-discrete") != std::string::npos);
+    CHECK(d.find(std::to_string(kToyModeId)) != std::string::npos);
+    CHECK(m.find("ramp-controller") != std::string::npos);
+    CHECK(m.find(std::to_string(kToyBendId)) != std::string::npos);
+    CHECK_FALSE(u.empty());
+    CHECK(D::timelineRefusal(toyScenario(), info, mm).empty());
+    // Without the MIDI map the controller target is still known from the parameter facts.
+    CHECK_FALSE(D::timelineRefusal(controller, info, {}).empty());
+}
+
+TEST_CASE("BlockRateProbe_Harness_DeclaredMaximum", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    const Rows chunkedRows = TS::runBlockNullChecks(toyHooks<ToyKind::MaxChunked>("harness-chunked"), {toyScenario()}, "harness");
+    const Rows cleanRows = TS::runBlockNullChecks(toyHooks<ToyKind::Clean>("harness-clean"), {toyScenario()}, "harness");
+    const auto chunked = rowsWhere(chunkedRows, "block-null", "44.1k/512 max8192 vs 512", "");
+    const auto clean = rowsWhere(cleanRows, "block-null", "44.1k/512 max8192 vs 512", "");
+    printRows("chunked", chunked);
+    printRows("clean", clean);
+    REQUIRE(chunked.size() == 1u);
+    CHECK(chunked.front()->verdict == "bad");
+    REQUIRE(clean.size() == 1u);
+    CHECK(clean.front()->verdict == "ok");
+}
+
+TEST_CASE("BlockRateProbe_Harness_ZeroLengthEvents", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    // The varying+zero plan's zero-length calls fall at the same positions in every scenario: put notes on them.
+    TS::ProbeScenario probe;
+    probe.named("probe").lasting(1.5).note(0.05, 57, 0.8f, 0.2);
+    const auto clean = toyHooks<ToyKind::Clean>("harness-clean");
+    const D::Timeline tl = D::buildTimeline(probe, D::kRefRate, {}, D::resolveParamInfo<BlockRateToyController>(""));
+    const D::Render r = D::freshRender(clean, probe, tl, D::kRefRate, D::varyingPlan(true));
+    TS::ProbeScenario s;
+    s.named("zero-events").lasting(1.5);
+    double last = -1.0;
+    int pitch = 57;
+    for (const std::int64_t pos : r.zeroCalls) {
+        const double t = static_cast<double>(pos) / D::kRefRate;
+        if (t < 0.02 || t > 1.2 || (last >= 0.0 && t - last < 0.2)) continue;
+        s.note(t, pitch++, 0.8f, 0.1);
+        last = t;
+    }
+    std::printf("SELFTEST zero-length calls: %zu, notes on them: %zu\n", r.zeroCalls.size(), s.notes.size());
+    REQUIRE_FALSE(s.notes.empty());
+    const Rows dropRows = TS::runBlockNullChecks(toyHooks<ToyKind::DropZeroEvents>("harness-drop"), {s}, "harness");
+    const Rows keepRows = TS::runBlockNullChecks(clean, {s}, "harness");
+    const auto dropped = rowsWhere(dropRows, "block-null", "44.1k/varying+zero vs 512", "");
+    const auto kept = rowsWhere(keepRows, "block-null", "44.1k/varying+zero vs 512", "");
+    printRows("drop", dropped);
+    printRows("clean", kept);
+    REQUIRE(dropped.size() == 1u);
+    CHECK(dropped.front()->verdict == "bad");
+    REQUIRE(kept.size() == 1u);
+    CHECK(kept.front()->verdict == "ok");
+}

@@ -188,6 +188,16 @@ Hooks makeHooks(Source source) {
     hooks.hasFlushParam = true;
     hooks.flushParam = I::kMasterGainId;  // master gain to 0: audible from the flush on
     hooks.flushValue = 0.0;
+    // The state ends with the display-bridge instance ID (kInstanceIdMarker + a random int64 per instance, little
+    // endian): identity, not rate or block state. Zero the 8 ID bytes when the 12-byte trailer is there (BR-194).
+    hooks.maskVolatileState = [](std::string& bytes) {
+        if (bytes.size() < 12) return;
+        const std::size_t m = bytes.size() - 12;
+        const auto u = [&bytes](std::size_t i) { return static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[i])); };
+        const std::uint32_t marker = u(m) | (u(m + 1) << 8) | (u(m + 2) << 16) | (u(m + 3) << 24);
+        if (marker != static_cast<std::uint32_t>(I::kInstanceIdMarker)) return;
+        std::fill(bytes.begin() + static_cast<std::ptrdiff_t>(m + 4), bytes.end(), '\0');
+    };
     if (source == Source::Sidechain) {
         hooks.activateAllBuses = true;  // the aux "Sidechain" bus is not default-active
     } else {

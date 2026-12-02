@@ -76,6 +76,7 @@ add_executable(dsp_core_tests
     unit/test_helpers/golden_reference_tests.cpp
     unit/test_helpers/artifact_detection_integration_tests.cpp
     unit/test_helpers/uidesc_reachability_tests.cpp
+    unit/test_helpers/dsp_partition_check_tests.cpp
 )
 
 target_link_libraries(dsp_core_tests

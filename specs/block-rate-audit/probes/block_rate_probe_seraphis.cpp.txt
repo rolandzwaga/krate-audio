@@ -255,6 +255,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .tempo(2.0003, 90.0)
             .stop(3.5001)
             .play(4.0007)
+            .isStochastic()  // the spectral-delay send draws its stereo phases per frame (isStochasticState, BR-219)
             .isModulated(0.0, 0.3, 2.0);
     } else if (key == "effects-delay") {
         // A blip into the spectral delay: 300 ms, feedback 0.5; the time steps to 200 ms at 1.5 s.
@@ -269,7 +270,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .lasting(3.0)
             .note(0.1, 72, 0.9f, 0.06)
             .param(1.5013, S::kFxDelayTimeId, linNorm(200.0, S::kFxDelayTimeMinMs, S::kFxDelayTimeMaxMs))
-            .withEchoes();
+            .withEchoes(0.300);  // the declared delay: the echo search starts from it (BR-218)
     } else if (key == "effects-wander") {
         // Width, wander and azimuth on, a diffuse spread delay, spectral freeze on then off.
         S::ComponentState cs = cleanState();

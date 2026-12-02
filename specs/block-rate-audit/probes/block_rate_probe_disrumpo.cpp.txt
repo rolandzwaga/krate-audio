@@ -213,7 +213,7 @@ T::ProbeScenario typeScenario(int t) {
                1.8)
         .onsetAt(1.0)
         .onsetAt(1.4)
-        .pitchWindow(1.08, 1.22, 440.0);
+        .pitchWindow(1.08, 1.22, type == DT::FullRectify ? 880.0 : 440.0);  // Full Rectify doubles the burst (BR-233)
     return s;
 }
 

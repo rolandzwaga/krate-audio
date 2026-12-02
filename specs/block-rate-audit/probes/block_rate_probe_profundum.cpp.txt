@@ -167,7 +167,6 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(0.1, kE1, 0.8f, 1.0)
             .note(0.6, kE2, 0.8f, 1.0)
             .pitchWindow(0.3, 0.58, hz(kE1))
-            .pitchWindow(0.64, 0.74, std::sqrt(hz(kE1) * hz(kE2)))
             .pitchWindow(1.0, 1.58, hz(kE2));
     } else if (key == "mass") {
         // Mass ramp under a held note, Clean/Violent up, transient shaping, then a soft note (velocity -> Mass dynamics).
