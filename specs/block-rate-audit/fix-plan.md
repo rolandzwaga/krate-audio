@@ -75,6 +75,8 @@ Rules that hold for every task:
 
 A task's flags add obligations to the six steps; none replaces a step.
 
+`tools/check-portability.js` and `tools/lint-audio-thread-allocations.js` are not run by hand in a task, even where a brief lists them: the commit hooks run them on the changed files at every commit (user, 2026-12-02).
+
 - **CROSS-PLUGIN IMPACT**: the task edits a file under `dsp/include/krate/dsp/`, `plugins/shared/` or `tests/test_helpers/`.
   - Before editing, run `grep -rl "<header file name>" plugins/ dsp/ tests/` and list every consumer in the commit message. The consumers a brief names were read during the audit; the grep is authoritative.
   - The fix is made once, in the shared file, for every consumer. Where the brief says a consumer must keep its output (a component voiced at another reference, ruling R12), the new behaviour is an opt-in whose default is today's.
@@ -82,7 +84,8 @@ A task's flags add obligations to the six steps; none replaces a step.
   - Build and gate every executable the change reaches (`node tools/affected-tests.js`; `node tools/header-consumers.js --tag '[<plugin>]'` lists the consumers outside one plugin's tag). A consumer's golden or approval file that moves is diffed and justified in the commit message, never regenerated blindly.
   - Step 5 adds the `-Target dsp` or `-Target shared` clang-tidy run.
 - **REFERENCE-SOUND**: the task may change what a plugin renders at 44.1 kHz with 512-sample blocks.
-  - Before the first production edit, run the reference-fingerprint case of every plugin that consumes the files the task touches (by name, the direct run of step 1, with `BLOCK_RATE_FINGERPRINT_DIR` set) and keep each CSV; after the fix, run them again; compare each pair with `tools/compare-block-rate-fingerprints.js`. It is a tolerance compare, never a bit-exact digest.
+  - A fingerprint renders only 44.1 kHz / 512. It is skipped (with the reason recorded) when that render cannot change: the change reaches no plugin's process path yet, or a test of the task asserts the changed code's 44.1 kHz output unchanged on every path a plugin uses. Phase 3 adoption tasks always render (user, 2026-12-02).
+  - Otherwise, before the first production edit, run the reference-fingerprint case of every plugin that consumes the files the task touches (by name, the direct run of step 1, with `BLOCK_RATE_FINGERPRINT_DIR` set) and keep each CSV; after the fix, run them again; compare each pair with `tools/compare-block-rate-fingerprints.js`. It is a tolerance compare, never a bit-exact digest.
   - No row beyond the tolerances: done. A row is a *purpose row* when the brief names that change as the finding's stated purpose (a change listed in design section 5.2: a value that stepped per block now moves smoothly, a glide now reaches its displayed time). Purpose rows go into the commit message with their numbers and do not stop the task, unless one moves by more than 2 dB in level or in 24-band distance. Any other row, and any purpose row beyond 2 dB, stops the task after its result: it waits for the user, with the table as evidence.
   - A task that shapes level or distortion (a gain smoother, a shaper, a drive mapping, a limiter) also reports THD+N against the dry signal at -18 dBFS before and after. A drop of more than 2 dB is a ruling.
   - Iterum's `approval_tests` goldens move only where the brief says so; they are diffed and re-approved within tolerance in the same task.
