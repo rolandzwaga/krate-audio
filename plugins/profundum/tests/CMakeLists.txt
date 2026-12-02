@@ -54,6 +54,7 @@ add_executable(profundum_tests
     integration/preset_browser_test.cpp
     integration/preset_state_paths_test.cpp   # state-path-audit: the shared probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block-size / sample-rate probe (block_rate_probe.h)
     integration/preset_rt_test.cpp
     integration/preset_probe_test.cpp
     integration/preset_showcase_test.cpp
@@ -119,6 +120,7 @@ target_compile_features(profundum_tests PRIVATE cxx_std_20)
 target_compile_definitions(profundum_tests
     PRIVATE
         PROFUNDUM_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        PROFUNDUM_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
         # Phase 13: auEvidenceDir (moved header) and the factory preset tree
         KRATE_DSP_TESTS_DIR="${CMAKE_SOURCE_DIR}/dsp/tests"
         PROFUNDUM_PRESETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources/presets"

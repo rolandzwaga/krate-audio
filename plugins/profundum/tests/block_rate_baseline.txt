@@ -1,0 +1,544 @@
+Profundum_BlockRate_Null_automation_0|automation|block-null|192k/2048 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/1 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/127 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/16 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/256 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/480 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/64 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|96k/2048 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_0|automation|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|192k/32 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/100 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/128 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/2 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/32 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/441 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/varying vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_automation_1|automation|block-null|96k/32 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|192k/2048 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/1 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/127 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/16 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/256 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/480 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/64 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|96k/2048 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_0|mass|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|192k/32 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/100 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/128 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/2 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/32 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/441 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/varying vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-108
+Profundum_BlockRate_Null_mass_1|mass|block-null|96k/32 vs 512|residual_peak_db  # BR-108
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Body Wave|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Body Wave|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Body Wave|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Body Wave|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Body Wave|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|192k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|96k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Driven/Phase Bite|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Driven/Phase Bite|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Driven/Phase Bite|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Harmonic/Biting Reed|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_0|preset:Harmonic/Biting Reed|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Harmonic/Biting Reed|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Harmonic/Biting Reed|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Harmonic/Biting Reed|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_0|preset:Harmonic/Biting Reed|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Harmonic/Stiff Wire|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Harmonic/Stiff Wire|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Harmonic/Stiff Wire|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Kicks/Lo-Fi Kick|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Kicks/Lo-Fi Kick|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Kicks/Lo-Fi Kick|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|192k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|96k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Resonant/Legato Line|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Resonant/Legato Line|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Resonant/Legato Line|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Resonant/Legato Line|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Sub/Heavy Mass|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_0|preset:Sub/Heavy Mass|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Sub/Heavy Mass|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Sub/Heavy Mass|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Sub/Weight Lever|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Sub/Weight Lever|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Sub/Weight Lever|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_0|preset:Sub/Weight Lever|rate|96k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Sub/Weight Lever|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Animated/Breathing Depth|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Animated/Breathing Depth|rate|48k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Animated/Breathing Depth|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Animated/Breathing Depth|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Animated/Breathing Depth|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Bite Down|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Bite Down|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Bite Down|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Bite Down|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Poly Ignition|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Poly Ignition|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Poly Ignition|rate|48k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Poly Ignition|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Poly Ignition|rate|96k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Driven/Poly Ignition|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|192k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|48k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|96k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Kicks/Punch Kick|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Kicks/Punch Kick|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Kicks/Punch Kick|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Kicks/Punch Kick|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Plucked/Poly Pluck|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Plucked/Poly Pluck|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Plucked/Poly Pluck|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Plucked/Poly Pluck|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Plucked/Poly Pluck|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Plucked/Poly Pluck|rate|96k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Plucked/Poly Pluck|rate|96k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Plucked/Poly Pluck|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Resonant/Loose Ends|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Resonant/Loose Ends|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Resonant/Loose Ends|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Sub/Locked Floor|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Sub/Locked Floor|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_1|preset:Sub/Locked Floor|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Animated/Drifting Weight|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Animated/Drifting Weight|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Animated/Drifting Weight|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Driven/Clean To Violent|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Driven/Clean To Violent|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Driven/Clean To Violent|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Driven/Poly Rectifier|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Driven/Poly Rectifier|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Driven/Poly Rectifier|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Harmonic/Edge Ignition|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Harmonic/Edge Ignition|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Harmonic/Edge Ignition|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|96k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Rebound Kick|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Rebound Kick|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Rebound Kick|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Rebound Kick|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Rebound Kick|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Rebound Kick|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|48k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|96k vs 44.1k|attack_ms  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|96k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|96k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Resonant/Poly Swell|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Resonant/Poly Swell|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Resonant/Poly Swell|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Sub/Long Tail|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_2|preset:Sub/Long Tail|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Sub/Long Tail|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_2|preset:Sub/Long Tail|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Animated/Edge Cycle|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Animated/Edge Cycle|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Animated/Edge Cycle|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Crushed Basalt|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Crushed Basalt|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Crushed Basalt|rate|96k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Crushed Basalt|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Rectified Floor|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Rectified Floor|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Rectified Floor|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Rectified Floor|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Rectified Floor|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Rectified Floor|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|attack_ms  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|correlation  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|rms_db  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|48k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|96k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|96k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|96k vs 44.1k|correlation  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Kicks/Deep 808|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Kicks/Deep 808|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Kicks/Deep 808|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Kicks/Sub Boom|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Kicks/Sub Boom|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Kicks/Sub Boom|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Resonant/Restrike|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Resonant/Restrike|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Resonant/Restrike|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Resonant/Restrike|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Resonant/Restrike|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Sub/Lopsided Sub|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Sub/Lopsided Sub|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_3|preset:Sub/Lopsided Sub|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Animated/Envelope Mass|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Animated/Envelope Mass|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Animated/Envelope Mass|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|192k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|192k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|96k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Harmonic/Morph Span|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Harmonic/Morph Span|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Harmonic/Morph Span|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|192k vs 44.1k|release_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|96k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Plucked/Slow Fall|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_4|preset:Plucked/Slow Fall|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Plucked/Slow Fall|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Plucked/Slow Fall|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_4|preset:Plucked/Slow Fall|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Resonant/Slow Swell|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_4|preset:Resonant/Slow Swell|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_4|preset:Resonant/Slow Swell|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Resonant/Slow Swell|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Resonant/Slow Swell|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Sub/Mono Bedrock|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Sub/Mono Bedrock|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Sub/Mono Bedrock|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Sub/Mono Bedrock|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_4|preset:Sub/Mono Bedrock|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Animated/Mass Tide|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_5|preset:Animated/Mass Tide|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Animated/Mass Tide|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Animated/Mass Tide|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Fed Fold|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Fed Fold|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Fed Fold|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Struck Fold|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Struck Fold|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Struck Fold|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Struck Fold|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Struck Fold|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Struck Fold|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Harmonic/Poly Spread|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Harmonic/Poly Spread|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Harmonic/Poly Spread|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Kicks/Folded Kick|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Kicks/Folded Kick|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Kicks/Folded Kick|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Plucked/Curved Drop|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Plucked/Curved Drop|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Plucked/Curved Drop|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Resonant/Glide Path|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_5|preset:Resonant/Glide Path|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Resonant/Glide Path|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Resonant/Glide Path|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Sub/Bedrock Sine|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Sub/Bedrock Sine|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Sub/Bedrock Sine|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Sub/Rounded Weight|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Sub/Rounded Weight|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_5|preset:Sub/Rounded Weight|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Animated/Orbiting Field|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Animated/Orbiting Field|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Animated/Orbiting Field|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Animated/Orbiting Field|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Animated/Orbiting Field|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Driven/Folded Mass|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Driven/Folded Mass|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Driven/Folded Mass|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Driven/Folded Mass|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Driven/Valve Pressure|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Driven/Valve Pressure|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Driven/Valve Pressure|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|attack_ms  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|correlation  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|attack_ms  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|correlation  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Kicks/Gabber Kick|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Kicks/Gabber Kick|rate|192k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Kicks/Gabber Kick|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Kicks/Gabber Kick|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Kicks/Gabber Kick|rate|96k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Plucked/Dropping Stone|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Plucked/Dropping Stone|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Plucked/Dropping Stone|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|192k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|96k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Sub/Bedrock|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Sub/Bedrock|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Sub/Bedrock|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Sub/Triangle Floor|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Sub/Triangle Floor|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_6|preset:Sub/Triangle Floor|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Driven/Folding Wire|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Driven/Folding Wire|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Driven/Folding Wire|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Driven/Wide Rectifier|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Driven/Wide Rectifier|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Driven/Wide Rectifier|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Harmonic/Spread Choir|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Harmonic/Spread Choir|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Harmonic/Spread Choir|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Harmonic/Spread Choir|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Kicks/Hardstyle Kick|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Kicks/Hardstyle Kick|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Kicks/Hardstyle Kick|rate|48k vs 44.1k|release_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_7|preset:Kicks/Hardstyle Kick|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Kicks/Hardstyle Kick|rate|96k vs 44.1k|release_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Resonant/Halfway Morph|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Resonant/Halfway Morph|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Resonant/Halfway Morph|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Resonant/Halfway Morph|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Resonant/Halfway Morph|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Continuous Phase|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Continuous Phase|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Continuous Phase|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Continuous Phase|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Continuous Phase|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Continuous Phase|rate|96k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Continuous Phase|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Under Octave|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Under Octave|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Under Octave|rate|96k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Under Octave|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_anchor_176k|anchor|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_anchor_176k|anchor|rate|176.4k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_anchor_192k|anchor|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_anchor_192k|anchor|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_anchor_48k|anchor|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_anchor_48k|anchor|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_anchor_88k|anchor|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_anchor_88k|anchor|rate|88.2k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_anchor_96k|anchor|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_anchor_96k|anchor|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_automation_176k|automation|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_automation_48k|automation|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_automation_88k|automation|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_default_176k|default|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_default_192k|default|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_default_48k|default|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_default_88k|default|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_default_96k|default|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_dense-events_48k|dense-events|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_dense-events_88k|dense-events|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_dense-events_96k|dense-events|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_drop_176k|drop|rate|176.4k vs 44.1k|attack_ms  # BR-230
+Profundum_BlockRate_Rate_drop_176k|drop|rate|176.4k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Rate_drop_176k|drop|rate|176.4k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Rate_drop_176k|drop|rate|176.4k vs 44.1k|decay_ms  # BR-242
+Profundum_BlockRate_Rate_drop_176k|drop|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_drop_192k|drop|rate|192k vs 44.1k|attack_ms  # BR-230
+Profundum_BlockRate_Rate_drop_192k|drop|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Rate_drop_192k|drop|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Rate_drop_192k|drop|rate|192k vs 44.1k|decay_ms  # BR-242
+Profundum_BlockRate_Rate_drop_192k|drop|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_drop_48k|drop|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_drop_88k|drop|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_drop_96k|drop|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_glide_176k|glide|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_glide_192k|glide|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_glide_48k|glide|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_glide_88k|glide|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_glide_96k|glide|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_high-E3_176k|high-E3|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_high-E3_192k|high-E3|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_high-E3_48k|high-E3|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_high-E3_88k|high-E3|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_high-E3_96k|high-E3|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_hot_176k|hot|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_hot_192k|hot|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_hot_48k|hot|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_hot_48k|hot|rate|48k vs 44.1k|tail_minus60_ms  # BR-114
+Profundum_BlockRate_Rate_hot_88k|hot|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_hot_96k|hot|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_hot_96k|hot|rate|96k vs 44.1k|tail_minus60_ms  # BR-114
+Profundum_BlockRate_Rate_low-A1_192k|low-A1|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-A1_192k|low-A1|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_low-A1_48k|low-A1|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-A1_48k|low-A1|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_low-A1_96k|low-A1|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-A1_96k|low-A1|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_low-B0_176k|low-B0|rate|176.4k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Rate_low-B0_176k|low-B0|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-B0_192k|low-B0|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Rate_low-B0_192k|low-B0|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-B0_48k|low-B0|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-B0_88k|low-B0|rate|88.2k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Rate_low-B0_88k|low-B0|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-B0_96k|low-B0|rate|96k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Rate_low-B0_96k|low-B0|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-Ds2_176k|low-Ds2|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-Ds2_192k|low-Ds2|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-Ds2_48k|low-Ds2|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-Ds2_88k|low-Ds2|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-Ds2_96k|low-Ds2|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-E1_192k|low-E1|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-E1_48k|low-E1|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_low-E1_96k|low-E1|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_mass_176k|mass|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_mass_192k|mass|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_mass_48k|mass|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_mass_88k|mass|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_mass_96k|mass|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_morph-mod_176k|morph-mod|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_morph-mod_192k|morph-mod|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_morph-mod_48k|morph-mod|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_morph-mod_88k|morph-mod|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_morph-mod_96k|morph-mod|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stereo-field_176k|stereo-field|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stereo-field_176k|stereo-field|rate|176.4k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_stereo-field_192k|stereo-field|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stereo-field_48k|stereo-field|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stereo-field_48k|stereo-field|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_stereo-field_88k|stereo-field|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stereo-field_96k|stereo-field|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stereo-field_96k|stereo-field|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_stiff-E2_176k|stiff-E2|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stiff-E2_192k|stiff-E2|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stiff-E2_48k|stiff-E2|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stiff-E2_88k|stiff-E2|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_stiff-E2_96k|stiff-E2|rate|96k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_transport_176k|transport|rate|176.4k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_transport_192k|transport|rate|192k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_transport_48k|transport|rate|48k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_transport_88k|transport|rate|88.2k vs 44.1k|latency_ms  # BR-114
+Profundum_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|latency_ms  # BR-114

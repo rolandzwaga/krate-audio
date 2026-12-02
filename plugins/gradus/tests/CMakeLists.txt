@@ -30,6 +30,7 @@ add_executable(gradus_tests
     unit/vst/factory_preset_load_test.cpp
     unit/vst/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)
     # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
     unit/vst/factory_preset_round_trip_test.cpp
     unit/vst/state_one_reader_test.cpp   # specs/state-path-audit Phase 5: one reader (T9.2)
@@ -161,6 +162,7 @@ target_compile_definitions(gradus_tests
         # Absolute path to the plugin's UI resources so the editor-lifecycle
         # harness can locate editor.uidesc without a plugin bundle.
         GRADUS_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        GRADUS_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 # Compiler warnings matching the plugin target

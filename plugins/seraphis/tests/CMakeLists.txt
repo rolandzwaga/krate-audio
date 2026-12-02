@@ -67,6 +67,7 @@ add_executable(seraphis_tests
     # state-path-audit: one state writer, one apply path (the shared probe), T7.1
     integration/preset_state_paths_test.cpp
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block-size / sample-rate probe (block_rate_probe.h)
 
     # SECOND compilation of every plugin .cpp (needed by the plugin-shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
@@ -128,6 +129,7 @@ target_compile_definitions(seraphis_tests
     PRIVATE
         SERAPHIS_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
         SERAPHIS_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src"
+        SERAPHIS_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
         KRATE_DSP_INCLUDE_DIR="${CMAKE_SOURCE_DIR}/dsp/include"
 )
 
