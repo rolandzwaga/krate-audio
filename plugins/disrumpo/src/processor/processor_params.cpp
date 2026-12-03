@@ -45,9 +45,113 @@ void Processor::mapShapeSlotsToParams(DistortionType type, const float* slots,
     applyShapeSlots(type, slots, p);
 }
 
-// One value the shared host-block slicer delivers (block_slicer.h; T3.27): it reads the
-// queues, BlockStart in step 1 (the last point of each, finite and in [0, 1]), and hands
-// each value here in queue order before the call's first slice, as the old reader did.
+// The delivery class of each ID (block-rate design 2.3; T3.29), following the stepCount the controller registers
+// (checked by Disrumpo_PolicyFollowsStepCount): Discrete for every ID with steps (selectors, toggles, counts, note
+// values, the UI state), delivered at its own offset; Continuous for the rest, delivered at the modulation cell's
+// ticks. Disrumpo has no Controller ID (a MIDI CC reaches it through IMidiMapping as a parameter).
+Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID id) noexcept {
+    using Krate::Plugins::AutomationPolicy;
+    constexpr AutomationPolicy kCurve = AutomationPolicy::Continuous;
+    constexpr AutomationPolicy kStep = AutomationPolicy::Discrete;
+    switch (id) {
+        case kInputGainId:
+        case kOutputGainId:
+        case kGlobalMixId:
+        // stepCount 0, never automated: the MIDI Learn target (UI) and the read-only outputs
+        case makeGlobalParamId(GlobalParamType::kGlobalMidiLearnTarget):
+        case kSweepModulatedFrequencyOutputId:
+        case kSweepDetectedCCOutputId:
+        case kLatencyOutputId:
+            return kCurve;
+        default:
+            break;
+    }
+    if (isSweepParamId(id)) {
+        switch (static_cast<SweepParamType>(id & 0xFF)) {
+            case SweepParamType::kSweepFrequency:
+            case SweepParamType::kSweepWidth:
+            case SweepParamType::kSweepIntensity:
+            case SweepParamType::kSweepLFORate:
+            case SweepParamType::kSweepLFODepth:
+            case SweepParamType::kSweepEnvAttack:
+            case SweepParamType::kSweepEnvRelease:
+            case SweepParamType::kSweepEnvSensitivity:
+                return kCurve;
+            default: {
+                const auto t = static_cast<int>(id & 0xFF);
+                const bool curvePoint = t >= static_cast<int>(SweepParamType::kSweepCustomCurveP0X) &&
+                                        t <= static_cast<int>(SweepParamType::kSweepCustomCurveP7Y);
+                return curvePoint ? kCurve : kStep;
+            }
+        }
+    }
+    if (isModulationParamId(id)) {
+        if (isRoutingParamId(id)) {
+            return extractRoutingOffset(id) == 2 ? kCurve : kStep;  // Amount; Source, Destination, Curve are lists
+        }
+        switch (static_cast<ModParamType>(id & 0xFF)) {
+            case ModParamType::kLFO1Shape:
+            case ModParamType::kLFO1Sync:
+            case ModParamType::kLFO1NoteValue:
+            case ModParamType::kLFO1Unipolar:
+            case ModParamType::kLFO1Retrigger:
+            case ModParamType::kLFO2Shape:
+            case ModParamType::kLFO2Sync:
+            case ModParamType::kLFO2NoteValue:
+            case ModParamType::kLFO2Unipolar:
+            case ModParamType::kLFO2Retrigger:
+            case ModParamType::kEnvFollowerSource:
+            case ModParamType::kRandomSync:
+            case ModParamType::kChaosModel:
+            case ModParamType::kSampleHoldSource:
+            case ModParamType::kRunglerBits:
+            case ModParamType::kRunglerLoop:
+            case ModParamType::kMacro1Curve:
+            case ModParamType::kMacro2Curve:
+            case ModParamType::kMacro3Curve:
+            case ModParamType::kMacro4Curve:
+                return kStep;
+            default:
+                return kCurve;
+        }
+    }
+    if (isNodeParamId(id)) {
+        switch (extractNodeParamType(id)) {
+            case NodeParamType::kNodeType:
+            case NodeParamType::kNodeFolds:
+            case NodeParamType::kNodeBitDepth:
+                return kStep;
+            default:
+                return kCurve;
+        }
+    }
+    if (isBandParamId(id)) {
+        switch (extractBandParamType(id)) {
+            case BandParamType::kBandSolo:
+            case BandParamType::kBandBypass:
+            case BandParamType::kBandMute:
+            case BandParamType::kBandExpanded:
+            case BandParamType::kBandActiveNodes:
+            case BandParamType::kBandMorphMode:
+            case BandParamType::kBandMorphXLink:
+            case BandParamType::kBandMorphYLink:
+            case BandParamType::kBandSelectedNode:
+            case BandParamType::kBandDisplayedType:
+            case BandParamType::kBandTabView:
+                return kStep;
+            default:
+                return kCurve;
+        }
+    }
+    if (isCrossoverParamId(id)) {
+        return kCurve;
+    }
+    // Band Count, Oversample Max, the editor's globals (spectrum mode, panels, MIDI learn) and the outputs
+    return kStep;
+}
+
+// One value the shared host-block slicer delivers (block_slicer.h): a Discrete value at its
+// offset, a Continuous one at a cell tick (T3.29), each finite and in [0, 1].
 void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
                         Krate::Plugins::AutomationPolicy /*policy*/) noexcept {
     // =======================================================================
@@ -190,16 +294,14 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
 
                     case SweepParamType::kSweepEnvAttack: {
                         // Convert normalized [0,1] to ms [1, 100]
-                        const float attackMs = kMinSweepEnvAttackMs +
-                            static_cast<float>(value) * (kMaxSweepEnvAttackMs - kMinSweepEnvAttackMs);
+                        const float attackMs = sweepEnvAttackMsFromNorm(value);
                         sweepEnvelope_.setAttackTime(attackMs);
                         break;
                     }
 
                     case SweepParamType::kSweepEnvRelease: {
                         // Convert normalized [0,1] to ms [10, 500]
-                        const float releaseMs = kMinSweepEnvReleaseMs +
-                            static_cast<float>(value) * (kMaxSweepEnvReleaseMs - kMinSweepEnvReleaseMs);
+                        const float releaseMs = sweepEnvReleaseMsFromNorm(value);
                         sweepEnvelope_.setReleaseTime(releaseMs);
                         break;
                     }
@@ -239,7 +341,7 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
                         const int rel = static_cast<int>(sweepType) -
                                         static_cast<int>(SweepParamType::kSweepCustomCurveP0X);
                         auto& p = curvePoints_[static_cast<size_t>(rel / 2)];
-                        (rel % 2 == 0 ? p.first : p.second) = std::clamp(static_cast<float>(value), 0.0f, 1.0f);
+                        (rel % 2 == 0 ? p.first : p.second) = unitFromNorm(value);
                         rebuildCustomCurve();
                         break;
                     }
@@ -269,7 +371,7 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
                                     value * static_cast<double>(ModDest::kTotalDestinations - 1) + 0.5);
                                 break;
                             case 2:  // Amount [-1, +1]
-                                routing.amount = static_cast<float>(value * 2.0 - 1.0);
+                                routing.amount = bipolarFromNorm(value);
                                 break;
                             case 3:  // Curve
                                 routing.curve = static_cast<Krate::DSP::ModCurve>(
@@ -556,7 +658,7 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
                         }
                         case NodeParamType::kNodeDrive:
                             // RangeParameter [0, 10]
-                            mn.commonParams.drive = static_cast<float>(value * 10.0);  // exact (D-160)
+                            mn.commonParams.drive = nodeDriveFromNorm(value);  // exact (D-160)
                             break;
                         case NodeParamType::kNodeMix:
                             // RangeParameter [0, 100]% -> [0, 1]
@@ -564,7 +666,7 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
                             break;
                         case NodeParamType::kNodeTone:
                             // RangeParameter [200, 8000] Hz
-                            mn.commonParams.toneHz = static_cast<float>(200.0 + value * 7800.0);  // exact (D-160)
+                            mn.commonParams.toneHz = nodeToneHzFromNorm(value);  // exact (D-160)
                             break;
                         // Bias, Folds and Bit Depth are also shape slots of the types that
                         // use them (RingSaturation / saturators Bias, the wavefolders' Folds,
@@ -574,7 +676,7 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
                         // maps the slots last as well.
                         case NodeParamType::kNodeBias:
                             // RangeParameter [-1, +1]
-                            mn.params.bias = static_cast<float>(value * 2.0 - 1.0);  // exact (D-160)
+                            mn.params.bias = bipolarFromNorm(value);  // exact (D-160)
                             mapShapeSlotsToParams(mn.type, mn.shapeSlots, mn.params);
                             break;
                         case NodeParamType::kNodeFolds:
@@ -589,14 +691,14 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
                             break;
                         case NodeParamType::kNodePosX:
                             // MorphPad node position [0, 1]: the engine weighs the nodes by where they sit
-                            mn.posX = std::clamp(static_cast<float>(value), 0.0f, 1.0f);
+                            mn.posX = unitFromNorm(value);
                             break;
                         case NodeParamType::kNodePosY:
-                            mn.posY = std::clamp(static_cast<float>(value), 0.0f, 1.0f);
+                            mn.posY = unitFromNorm(value);
                             break;
                         case NodeParamType::kNodeLinePos:
                             // The node's place on the 1D Linear line [0, 1]
-                            mn.linePos = std::clamp(static_cast<float>(value), 0.0f, 1.0f);
+                            mn.linePos = unitFromNorm(value);
                             break;
                         default: {
                             // Generic shape slots (kNodeShape0 through kNodeShape9)
@@ -632,16 +734,14 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
                             // Convert normalized [0,1] to dB [-24, +24]
                             // in double: the state stores dB, so a load through the parameters
                             // comes back bit-exact (D-160)
-                            const auto gainDb = static_cast<float>(
-                                static_cast<double>(kMinBandGainDb) +
-                                value * static_cast<double>(kMaxBandGainDb - kMinBandGainDb));
+                            const float gainDb = bandGainDbFromNorm(value);
                             bandStates_[band].gainDb = gainDb;
                             bandProcessors_[band].setGainDb(gainDb);
                             break;
                         }
                         case BandParamType::kBandPan: {
                             // Convert normalized [0,1] to pan [-1, +1]
-                            const auto pan = static_cast<float>(value * 2.0 - 1.0);  // exact (D-160)
+                            const float pan = bipolarFromNorm(value);  // exact (D-160)
                             bandStates_[band].pan = pan;
                             bandProcessors_[band].setPan(pan);
                             break;
@@ -727,8 +827,10 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
     }
 }
 
-// Once per position with deliveries (block_slicer.h): the bands whose morph nodes changed
-// in the delivered values, pushed once each, not once per parameter (D-006)
+// Once per position with deliveries (block_slicer.h), and once after a state load: what follows the
+// parameters, at the position they arrive at (T3.29; it ran once per host call before): the bands whose
+// morph nodes changed, pushed once each, not once per parameter (D-006); latency and tail; the band-count
+// and latency case; the alignment context; the solo / mute contribution targets.
 void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept {
     for (std::size_t band = 0; band < morphNodesDirty_.size(); ++band) {
         if (morphNodesDirty_[band]) {
@@ -737,5 +839,47 @@ void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept {
             morphNodesDirty_[band] = false;
         }
     }
+
+    // Latency and tail of the settings from here on (D-026, D-108). process() writes a new latency
+    // to the controller's output parameter after the call; the controller calls
+    // restartComponent(kLatencyChanged) on its own thread.
+    updateLatencyAndTail();
+
+    // A band-count or latency change before any audio since activation applies at once; later ones go
+    // through the output dip (D-023)
+    if (!processedSinceActivate_) {
+        const int requested = bandCount_.load(std::memory_order_relaxed);
+        if (requested != crossoverL_.getBandCount()) {
+            switchBandCount(requested);
+        }
+        if (latencyChangePending() || contextChangePending()) {
+            applyLatency(targetLatency_);
+        }
+    }
+
+    // The running topology; a requested change starts (or reverses) the dip here (D-023). Its end is
+    // a cut of the slicer (nextCut / onCut).
+    {
+        const bool pending = topologyChangePending();
+        if (bandCountFade_ == BandCountFade::Idle && pending) {
+            bandCountFade_ = BandCountFade::FadeOut;
+            bandCountFadePos_ = 0;
+        } else if (bandCountFade_ == BandCountFade::FadeOut && !pending) {
+            // Back to the running count and latency: ramp up again from the current gain
+            bandCountFade_ = BandCountFade::FadeIn;
+            bandCountFadePos_ = bandCountFadeSamples_ - bandCountFadePos_;
+        }
+        // During FadeIn a new request is picked up when the ramp completes
+    }
+    // An alignment context change at an unchanged latency crossfades instead of dipping
+    // (follow-up 6); with a latency change, or while the dip fades out, the dip's bottom
+    // applies it. One dry crossfade at a time: a later change waits for the running one
+    // (its end is a cut, onCut applies it there).
+    if (alignmentChangeApplicable()) {
+        applyAlignmentContext();
+    }
+
+    // Solo / mute (FR-025, FR-025a) change only here: their contribution targets glide (T6.07)
+    setContributionTargets(crossoverL_.getBandCount(), false);
 }
 } // namespace Disrumpo

@@ -66,8 +66,10 @@ public:
         }
     }
 
-    void processBlock(float* outL, float* outR, size_t numSamples) noexcept {
-        if (!active_) return;
+    /// @return The samples written: numSamples while the voice stays active, the index of the sample at which its
+    ///         release reached 0 when it ends inside the call, 0 for an inactive voice.
+    size_t processBlock(float* outL, float* outR, size_t numSamples) noexcept {
+        if (!active_) return 0;
 
         const float attackInc = 1.0f / (kAttackMs * 0.001f * static_cast<float>(sampleRate_));
         const float decayInc = (1.0f - kSustainLevel) /
@@ -98,7 +100,7 @@ public:
                     if (envLevel_ <= 0.0f) {
                         envLevel_ = 0.0f;
                         active_ = false;
-                        return; // Stop processing
+                        return i; // Stop processing
                     }
                     break;
             }
@@ -109,6 +111,7 @@ public:
             outL[i] += sample;
             outR[i] += sample;
         }
+        return numSamples;
     }
 
     /// @brief Silence the voice immediately and drop its envelope state.

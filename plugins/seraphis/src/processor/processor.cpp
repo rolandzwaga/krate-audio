@@ -45,6 +45,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>      // Phase 11 C-2: memset/memcpy of the CloudFrame payload
+#include <limits>       // std::numeric_limits (nextCut()'s "no cut")
 #include <type_traits>  // std::is_trivially_copyable_v (the CloudFrame memset guard)
 #include <utility>      // std::cmp_greater (C++20 mixed-sign integer comparison)
 
@@ -1357,142 +1358,18 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& /
                 pc != nullptr && (pc->state & Vst::ProcessContext::kPlaying) != 0};
     }
 
-    // Phase 10 FR-012 / plan section 3.3. The send's three-state machine, ONCE
-    // PER process() CALL and never per slice - `++bypassPredicateEvals_` exactly
-    // once, which SC-018 clause (c) asserts against the CALL count over a render
-    // whose blocks carry several MIDI slices. It runs BEFORE pushEffectsParams()
-    // because it composes fxEffectiveReturnGain_ (FR-023a lifts the return gain
-    // while the freeze is engaged) and raises the FR-008 reset request that
-    // runSendStage() consumes, and BEFORE setParamSmootherTargets() below, which
-    // targets that composed value rather than the raw ID 1410 atomic.
-    //
-    // It takes the WHOLE CALL's sample count: every counter it advances is a
-    // wall-clock quantity, so advancing them per slice would make the bypass
-    // age, the drain countdown and the freeze priming window depend on how the
-    // host and the MIDI-slice loop happened to partition the block.
-    //
-    // Phase 11 C-10 / FR-037-FR-039 (plan section 4). THE COMPOSED EFFECTS
-    // TARGETS, and this is the ONLY place they are computed.
-    //
-    // ORDER IS NORMATIVE: it sits immediately ABOVE updateEffectsBypassState(),
-    // which is the first of the three consumers, and therefore also above the
-    // FR-010 wander ENGAGE predicate below and above setParamSmootherTargets().
-    // All three read composedEffects_ instead of the raw ID 1410 / 1441 atomics.
-    //
-    // IT DOES NOT MOVE INTO THE SLICE LOOP. FR-012 fixes updateEffectsBypassState
-    // at once per process() call and the send's chunk machine
-    // (kFxSendChunkSamples) is not slice-partitionable. The consequence - a MACRO
-    // written on block N first composes on block N+1, because macros_.setMacros()
-    // is refreshed inside the loop below - is the RULED and ACCEPTED one-block
-    // lag: 10.67 ms at 512/48 kHz, well inside the 20 ms class-(b) smoothing both
-    // consumers already impose.
-    //
-    // THE DEEP HALF IS NOT LAGGED, and must not be: the two Effects-owned bases
-    // ARE the raw ID 1410 / 1441 atomics, and FR-039 requires the send-stage skip
-    // to be taken "on exactly the same blocks" as before the composition existed.
-    // pushEffectsMacroBases() is therefore called HERE, immediately above the
-    // composition and above all three of its consumers - see its banner for the
-    // three shipped Phase 10 properties a block-lagged deep path breaks.
-    //
-    // COST: one evaluateAll() (32 rows x one applyModCurve) per process() call.
-    pushEffectsMacroBases();
-    composedEffects_ = macros_.computeEffectsTargets();
-    ++composedEffectsRecomputes_;
+    // Block-rate T3.9 (design 2.9): the process:effects-compose and
+    // process:wander regions run in onCell(), at every reference-cell tick.
+    // nextCut() names absolute positions through the engine clock at offset 0.
+    callStartPos_ = engine_->controlClock().position();
 
-    updateEffectsBypassState(total);
-
-    pushEffectsParams();                           // Phase 10 D-2 / FR-021
-
-    // Phase 10 FR-011. The two wander sources advance on EVERY block REGARDLESS
-    // of any bypass state (C-3's final clause), so re-engaging the stage does not
-    // restart a walk that was conceptually running - a restart would read as the
-    // stereo image jumping rather than as one object that kept moving. This is
-    // the counter SC-018 clause (b) compares against the block count under BOTH
-    // bypass states, which is why the increment sits here and not inside
-    // runWanderStage() - and it is incremented UNCONDITIONALLY, before the
-    // predicate below decides WHERE this block's advance happens.
-    ++widthDriftBlocks_;
-
-    // Phase 10 FR-010 / FR-010a / FR-012. The wander's bypass predicate, hoisted
-    // ONCE PER process() CALL beside the send's, and in TWO PARTS.
-    //
-    // Part 1 is FR-010's EXACT predicate on the RAW atomics. Exactness is the
-    // whole point of FR-024a's plugin-side depth multiply: a depth pushed
-    // through BrownianDrift::setDepth() would sit behind that component's 150 ms
-    // kDriftOutputSmoothMs output smoother (brownian_drift.h:103, :159) and this
-    // test could not be taken on the block the host wrote the value - which
-    // SC-002 requires, because at the C-6 defaults the skip must be BIT-exact.
-    //
-    // Part 2 is FR-010a's DISENGAGE arm. The raw predicate goes false the
-    // instant a host writes kFxWanderDepthId = 0, but globalMs_'s width smoother
-    // still holds the last modulated width (it advances ONLY inside process(),
-    // midside_processor.h:186-192), the azimuth pair still holds its last
-    // non-unity gains and the depth smoothers are still mid-ramp. Skipping
-    // applies EXACT identity, so an unlatched skip would step the stereo image
-    // in one sample - reintroducing at the disengage edge exactly the lag
-    // FR-024a rejects BrownianDrift::setDepth() over.
-    //
-    // ORDER IS NORMATIVE: arm/decrement the countdown BEFORE wanderAtIdentity()
-    // reads it, so the first non-raw block still sees a positive remainder and
-    // keeps the stage running.
-    {
-        constexpr auto kRelaxed = std::memory_order_relaxed;
-        fxWidthBase_ = effectsParams_.width.load(kRelaxed);
-        // The raw predicate: the stage runs unless ALL THREE controls sit at
-        // identity. Spelled as the disjunction of the three "not at identity"
-        // tests (De Morgan of that sentence) so clang-tidy's
-        // readability-simplify-boolean-expr has nothing to say about it.
-        // Phase 11 FR-038 (plan section 4, substitution 3) - THE ONE THAT DECIDES
-        // WHETHER THE STAGE RUNS AT ALL. With the shipped default
-        // kFxWanderDepthDefault = 0, an Entropy-macro-only move would never set
-        // this predicate if it kept loading the raw ID 1441 atomic: the stage
-        // would engage only through the FR-010a disengage latch below, and
-        // because setParamSmootherTargets() runs LATER in the pre-slice block
-        // than this, engagement would land a further block late. composedEffects_
-        // is assigned above updateEffectsBypassState(), i.e. above this block, so
-        // it is available here.
-        fxWanderRuns_ = fxWidthBase_ != Krate::DSP::MidSideProcessor::kDefaultWidth
-                        || std::clamp(composedEffects_.wanderDepth, 0.0f, 1.0f) != 0.0f
-                        || effectsParams_.azimuthDepth.load(kRelaxed) != 0.0f;
-        if (fxWanderRuns_) {
-            fxWanderSettleRemaining_ = fxWanderSettleSamples_;
-        } else {
-            fxWanderSettleRemaining_ -= static_cast<std::int64_t>(total);
-        }
-        fxWanderRunsEffective_ = fxWanderRuns_ || !wanderAtIdentity();
-    }
-
-    // FR-011's ADVANCE, and WHERE it happens is what makes the wander block-size
-    // invariant (SC-017) rather than a staircase whose step is the host's block
-    // length.
-    //
-    // BrownianDrift::processBlock advances the walk to the END of whatever it is
-    // given BEFORE any audio is rendered, and getCurrentValue() (:212) is a pure
-    // read - so a single processBlock(total) here would make every control chunk
-    // in the block read the value at the BLOCK BOUNDARY. At 512-sample blocks
-    // that is a ~10.7 ms staircase and at 2048 a ~43 ms one, and the two produce
-    // measurably different width and azimuth trajectories from the same render -
-    // which SC-017 compares at kSampleTolerance = 1e-4 with the wander engaged.
-    //
-    // So while the stage RUNS the advance is moved inside it, onto the ABSOLUTE
-    // 64-sample control grid: exactly one processBlock(64) per grid boundary, in
-    // EVERY partition, so the value at grid boundary k is a pure function of k.
-    // While the stage is SKIPPED nothing else would advance the walks at all, so
-    // the whole block is advanced here - FR-011's requirement, and the reason a
-    // re-engaged wander continues rather than restarts.
-    //
-    // BrownianDrift::processBlock is a ~32-sample-decimated AR(1)
-    // (brownian_drift.h:105, :194), so its cost is a small fraction of a block
-    // even when nothing consumes its value.
-    //
-    // effectsStageBypassed_ is FR-040 capability 1 and is false on every shipping
-    // path, but it has to appear in this predicate: with the stage removed from
-    // renderSlice() entirely, nothing inside it advances the walks either, and
-    // FR-011 would then hold on the shipping path and quietly not under the
-    // probe - which is the one configuration SC-002 and SC-012 measure against.
-    if (!fxWanderRunsEffective_ || effectsStageBypassed_) {
-        widthDrift_.processBlock(total);  // brownian_drift.h:194
-        azimuthDrift_.processBlock(total);
+    // The effects values are still delivered at the call start (every ID is
+    // BlockStart until T3.11), so a raw value (1411, 1430, ...) reaches the
+    // send there, as at the 512-sample reference, where every call start is a
+    // cell tick and onCell() makes this same push at offset 0 after the bypass
+    // machine. Change-only, so a value pushed here is not pushed again there.
+    if (!cell_.atTick()) {
+        pushEffectsParams();
     }
 
     // FR-024's control-grid witness covers ONE process() call, exactly as the
@@ -1517,33 +1394,10 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& /
     preOutTapTruncated_ = total > kMaxBlockSamples;
     ++effectsStageProcessCalls_;
 
-    // FR-059(b) (plan 3.5.4). THE TARGETS ARE SET ONCE PER process() CALL, HERE,
-    // BEFORE the slicer runs a slice - never from inside onControlTick(). The
-    // hoist is valid for exactly the stated reason the master-gain target hoist
-    // below is: processParameterChanges() ran at the top of this function and
-    // took the LAST point of every queue, so no atomic can change within a
-    // process() call and a per-slice re-target would push the identical value.
+    // Block-rate T3.9: the class-(b) TARGETS and their snap moved into onCell()
+    // with the composition they read (fxEffectiveReturnGain_ and
+    // composedEffects_.wanderDepth), at every reference-cell tick.
     //
-    // It is also LOAD-BEARING, not merely an optimisation. The slicer asks
-    // wantsControlTick() AFTER this call returns and the first engine tick of
-    // the call then advances every value towards the NEW target: "targets set,
-    // then the tick advances" is what keeps the 44.1 kHz / 512 render's values
-    // in the same cells as before (block-rate T3.8). A target set inside the
-    // tick would leave the predicate reading a settled value on the first tick
-    // after every change.
-    setParamSmootherTargets();                     // FR-059(b)
-
-    // FR-047 / FR-059a. A preset load or a re-prepare (snapParamSmoothers_,
-    // raised by pushAllSurfaces()) and the SC-005 bypass probe deliver the
-    // whole step at once: every class-(b) value snaps onto the target just set,
-    // so wantsControlTick() is false and the push below carries it.
-    if (snapParamSmoothers_ || paramSmootherBypass_) {
-        for (Krate::DSP::GridDeliveredValue* s : classBSmoothers()) {
-            s->snapTo(s->target());
-        }
-        snapParamSmoothers_ = false;
-    }
-
     // Block-rate T3.8: the pushes where a value is delivered. Every ID is still
     // BlockStart, so the call start IS the delivery position: a class-(a) VP /
     // MB change (803, 200, a cloud control) reaches the voices here, before the
@@ -1552,7 +1406,10 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& /
     // them. When the call starts ON a tick that onControlTick() will take, that
     // tick's push carries this call's values, so this one is skipped: one push
     // per sample, as the 512-sample render had at a 64-aligned slice start.
-    if (!(engine_->controlClock().atTick() && wantsControlTick())) {
+    // T3.9: when the call starts on a reference-cell tick, onCell() runs at
+    // offset 0 (before onControlTick and before the first note), sets the
+    // targets and makes this same decision after them, so it is skipped here.
+    if (!cell_.atTick() && !(engine_->controlClock().atTick() && wantsControlTick())) {
         pushVoiceParams();    // FR-042: the 37 VP values
         pushMacroSurfaces();  // FR-043: macros + the 27 VP/AE bases
     }
@@ -1612,6 +1469,14 @@ void Processor::onEvent(const Vst::Event& event) noexcept {
     if (!callRenders_) {
         return;
     }
+    // Block-rate T3.10 (design 2.9, BR-091): an event cut is a bloom hand-off
+    // position. What the engine raised before this slice start reaches the
+    // reverb here, once, before the slice's first event is dispatched; a steal's
+    // note-off that event raises goes at the next hand-off position.
+    if (!bloomDeliveredAtSlice_) {
+        deliverBloomEvents();
+        bloomDeliveredAtSlice_ = true;
+    }
     if (numDueEvents_ < kMaxDueEvents) {
         (*dueEvents_)[numDueEvents_] = event;
         ++numDueEvents_;
@@ -1636,8 +1501,19 @@ void Processor::render(std::size_t offset, std::size_t n,
         std::fill_n(outL, n, 0.0f);
         std::fill_n(outR, n, 0.0f);
         numDueEvents_ = 0;
+        bloomDeliveredAtSlice_ = false;
         return;
     }
+
+    // Block-rate T3.10 (design 2.9, BR-091): a reference-cell tick is the other
+    // bloom hand-off position (the slicer advances the cell clock after render(),
+    // so atTick() describes this slice start). Unless onEvent() handed over at
+    // this same position already. Nothing is handed over at a slice start that
+    // is only a host block start, an engine tick, the 2048 cap or a send cut.
+    if (!bloomDeliveredAtSlice_ && cell_.atTick()) {
+        deliverBloomEvents();
+    }
+    bloomDeliveredAtSlice_ = false;
 
     // Dispatch every event due at this slice start, now that the surfaces those
     // events read are current (see onEvent()'s banner). FR-044 is satisfied
@@ -1695,6 +1571,171 @@ bool Processor::wantsControlTick() const noexcept {
                   return !s.isSettled();
               })
            || !fxReturnGainSm_.isSettled() || !fxWanderDepthSm_.isSettled() || !fxAzimuthDepthSm_.isSettled();
+}
+
+// Block-rate T3.9 (design 2.9, BR-092 / BR-093 / BR-212). The reference cell:
+// a ControlClock of referenceTime(512, fs) samples (512, 557, 1024, 1115, 2048,
+// 2229 at the six rates), handed to the slicer as SliceClocks::cell. The work
+// that ran once per process() call - the effects composition, the send's
+// three-state machine, the effects push, the wander predicate, the class-(b)
+// targets and their snap - runs here once per cell tick, in that order (today's
+// per-call order). Every send transition, counter step and composition is
+// therefore at a position that is a function of absolute time, whatever the host
+// block; at 44.1 kHz a 512-sample host block is one cell, so the 44.1 kHz / 512
+// render keeps its cadence. The slicer runs onCell(p) before onControlTick(p) at
+// the same sample and asks wantsControlTick() after it, so a target set here
+// makes the engine tick at p advance towards it, as the per-call targets did.
+// Never reads the cell's audio input.
+void Processor::onCell(std::size_t /*offset*/) noexcept {
+    if (!callRenders_) {
+        return;
+    }
+    std::chrono::steady_clock::time_point decompT{};
+    if (decompCall_) {
+        decompT = std::chrono::steady_clock::now();
+    }
+    const std::size_t cellSamples = cell_.interval();
+
+    // Phase 10 FR-012 / plan section 3.3. The send's three-state machine, ONCE
+    // PER reference-cell TICK and never per slice - `++bypassPredicateEvals_`
+    // exactly once per tick, which SC-018 clause (c) asserts against the tick
+    // count over a render whose blocks carry several MIDI slices. It runs BEFORE
+    // pushEffectsParams() because it composes fxEffectiveReturnGain_ (FR-023a
+    // lifts the return gain while the freeze is engaged) and raises the FR-008
+    // reset request that onCut() takes at the next absolute chunk boundary, and
+    // BEFORE setParamSmootherTargets() below, which targets that composed value
+    // rather than the raw ID 1410 atomic.
+    //
+    // It takes the CELL's sample count: every counter it advances is a
+    // wall-clock quantity advanced by the coming cell, so the bypass age, the
+    // drain countdown and the freeze priming window count whole cells from
+    // absolute tick positions, the same in every partition of the host's blocks.
+    //
+    // Phase 11 C-10 / FR-037-FR-039 (plan section 4). THE COMPOSED EFFECTS
+    // TARGETS, and this is the ONLY place they are computed.
+    //
+    // ORDER IS NORMATIVE: it sits immediately ABOVE updateEffectsBypassState(),
+    // which is the first of the three consumers, and therefore also above the
+    // FR-010 wander ENGAGE predicate below and above setParamSmootherTargets().
+    // All three read composedEffects_ instead of the raw ID 1410 / 1441 atomics.
+    //
+    // IT DOES NOT MOVE INTO THE SLICE LOOP. FR-012 fixes updateEffectsBypassState
+    // at once per cell tick and the send's chunk machine (kFxSendChunkSamples) is
+    // not slice-partitionable. The consequence - a MACRO first composes on the
+    // NEXT cell tick, because macros_.setMacros() is refreshed by the engine-tick
+    // pushes (onControlTick) and by the push at the end of this function - is the
+    // RULED one-cell lag (ruling R13 (a), including the first cell after
+    // activation, which composes from the matrix defaults): 11.6 ms at every
+    // rate, the old one-block lag at 44.1 kHz / 512, well inside the class-(b)
+    // smoothing both consumers already impose.
+    //
+    // THE DEEP HALF IS NOT LAGGED, and must not be: the two Effects-owned bases
+    // ARE the raw ID 1410 / 1441 atomics, and FR-039 requires the send-stage skip
+    // to be taken on exactly the same cells as before the composition existed.
+    // pushEffectsMacroBases() is therefore called HERE, immediately above the
+    // composition and above all three of its consumers - see its banner for the
+    // three shipped Phase 10 properties a lagged deep path breaks.
+    //
+    // COST: one evaluateAll() (32 rows x one applyModCurve) per cell tick.
+    pushEffectsMacroBases();
+    composedEffects_ = macros_.computeEffectsTargets();
+    ++composedEffectsRecomputes_;
+
+    // BR-093: a Bypassed -> Active engage puts the chunk grid on absolute time
+    // (the cell tick's position), so the send's STFT framing after a re-engage is
+    // the same in every partition. A no-op where the fill already matches, which
+    // is every engage at 44.1 kHz / 512.
+    const bool sendWasBypassed = (fxSendState_ == FxSendState::Bypassed);
+    updateEffectsBypassState(cellSamples);
+    if (sendWasBypassed && fxSendRuns_) {
+        anchorSendGrid(cell_.position());
+    }
+
+    pushEffectsParams();                           // Phase 10 D-2 / FR-021
+
+    // Phase 10 FR-011. The two wander sources advance on EVERY block REGARDLESS
+    // of any bypass state (C-3's final clause), so re-engaging the stage does not
+    // restart a walk that was conceptually running - a restart would read as the
+    // stereo image jumping rather than as one object that kept moving. This is
+    // the counter SC-018 clause (b) compares against the cell-tick count under
+    // BOTH bypass states, which is why the increment sits here and not inside
+    // runWanderStage() - and it is incremented UNCONDITIONALLY. (Block-rate
+    // T3.9: this region runs in onCell(), once per reference-cell tick, right
+    // after the composition the wander predicate reads.)
+    ++widthDriftBlocks_;
+
+    // Block-rate T3.10 (BR-094): the wander predicate (FR-010 / FR-010a) and the
+    // walks' advance are no longer decided here. Both run at every ENGINE tick
+    // inside runWanderStage(), whatever the stage state (renderSlice() advances
+    // the walks itself under the FR-040 probe), so the walk value at engine tick
+    // k is a function of k alone and engage / disengage sit on engine ticks.
+
+    // FR-059(b) (plan 3.5.4). THE TARGETS ARE SET ONCE PER cell TICK, HERE,
+    // after the composition and the bypass machine they read
+    // (fxEffectiveReturnGain_, composedEffects_.wanderDepth) - never from inside
+    // onControlTick(). Every ID is still BlockStart, so no atomic changes within
+    // a process() call and a per-slice re-target would push the identical value.
+    //
+    // It is also LOAD-BEARING, not merely an optimisation. The slicer asks
+    // wantsControlTick() AFTER this function returns, and an engine tick at
+    // this same sample then advances every value towards the NEW target:
+    // "targets set, then the tick advances" is what keeps the 44.1 kHz / 512
+    // render's values in the same cells as before (block-rate T3.8). A target
+    // set inside the tick would leave the predicate reading a settled value on
+    // the first tick after every change.
+    setParamSmootherTargets();                     // FR-059(b)
+
+    // FR-047 / FR-059a. A preset load or a re-prepare (snapParamSmoothers_,
+    // raised by pushAllSurfaces()) and the SC-005 bypass probe deliver the
+    // whole step at once: every class-(b) value snaps onto the target just set,
+    // so wantsControlTick() is false and the push below carries it.
+    if (snapParamSmoothers_ || paramSmootherBypass_) {
+        for (Krate::DSP::GridDeliveredValue* s : classBSmoothers()) {
+            s->snapTo(s->target());
+        }
+        snapParamSmoothers_ = false;
+    }
+
+    // The push, unless an engine tick at this same sample will take it (the
+    // decision onCallStart() made at offset 0 before T3.9): a snapped value
+    // reaches the voices at once, and at offset 0 the call's class-(a) values
+    // reach them before the call's first note. Change-only: at a tick where
+    // nothing moved it pushes nothing.
+    if (!(engine_->controlClock().atTick() && wantsControlTick())) {
+        pushVoiceParams();    // FR-042: the 37 VP values
+        pushMacroSurfaces();  // FR-043: macros + the 27 VP/AE bases
+    }
+
+    if (decompCall_) {
+        (void)decompLap(decompNs_[static_cast<std::size_t>(DecompStage::PreSlice)], decompT);
+    }
+}
+
+// Block-rate T3.9 (BR-093). FR-008's deferred reset fires at an ABSOLUTE
+// multiple of kFxSendChunkSamples: while it is due, the slicer ends a slice at
+// the next one (callStartPos_ is the engine clock at offset 0 of this call), and
+// onCut() takes it there. At 44.1 kHz / 512 the first multiple at or after an
+// engage is the engage itself, where the old "next fill-chunk boundary" fired.
+std::size_t Processor::nextCut(std::size_t from) const noexcept {
+    if (!fxResetDue_) {
+        return std::numeric_limits<std::size_t>::max();
+    }
+    constexpr auto kChunk = static_cast<std::int64_t>(kFxSendChunkSamples);
+    const std::int64_t absolute = callStartPos_ + static_cast<std::int64_t>(from);
+    const std::int64_t toBoundary = (kChunk - absolute % kChunk) % kChunk;
+    return from + static_cast<std::size_t>(toBoundary);
+}
+
+// The reset at that boundary. The fill of an anchored grid is 0 on a multiple
+// of kFxSendChunkSamples, so clearFifos() leaves the grid anchored.
+void Processor::onCut(std::size_t /*offset*/) noexcept {
+    if (!fxResetDue_) {
+        return;
+    }
+    spectralDelay_.reset();  // spectral_delay.h:242 - allocation-free
+    ++spectralDelayResets_;  // FR-041 clause 2
+    fxResetDue_ = false;
+    clearFifos();
 }
 
 // FR-033, in whole. AetherReverb::getLatencySamples() returns
@@ -2409,12 +2450,14 @@ void Processor::renderSlice(float* outL, float* outR, std::size_t n) noexcept {
 
         // The bus AS THE OUTPUT STAGE WILL SEE IT. The guard is what makes the
         // truncation flag honest rather than an out-of-bounds write: a host block
-        // larger than 2048 arrives as several slices and only the ones that still
-        // fit are taped.
-        if (instrumented && preOutTapCursor_ + n <= preOutTapL_.size()) {
-            std::copy_n(wetL_.data(), n, preOutTapL_.data() + preOutTapCursor_);
-            std::copy_n(wetR_.data(), n, preOutTapR_.data() + preOutTapCursor_);
-            preOutTapCursor_ += n;
+        // larger than 2048 arrives as several slices and the tap keeps the first
+        // 2048 samples of it. A slice that straddles the capacity (the cell ticks
+        // cut slices off the 2048 grid) is taped up to the capacity.
+        if (instrumented && preOutTapCursor_ < preOutTapL_.size()) {
+            const std::size_t taped = std::min(n, preOutTapL_.size() - preOutTapCursor_);
+            std::copy_n(wetL_.data(), taped, preOutTapL_.data() + preOutTapCursor_);
+            std::copy_n(wetR_.data(), taped, preOutTapR_.data() + preOutTapCursor_);
+            preOutTapCursor_ += taped;
             preOutTapSize_ = preOutTapCursor_;
         }
 
@@ -2424,6 +2467,19 @@ void Processor::renderSlice(float* outL, float* outR, std::size_t n) noexcept {
             effectsStageNs_ +=
                 std::chrono::duration<double, std::nano>(stageEnd - stageStart).count();
         }
+    }
+
+    // FR-011 under FR-040 capability 1 (block-rate T3.10, BR-094). With the
+    // stage removed, runWanderStage() does not advance the walks, so they are
+    // advanced here by 64 per engine tick in [slicePos_, slicePos_ + n): the
+    // walk at engine tick k is the same function of k as on the shipping path.
+    // Outside the scoped timer, as the per-cell advance it replaces was.
+    if (effectsStageBypassed_ && !effectsStageAfterOutput_) {
+        const auto start = static_cast<std::size_t>(slicePos_);
+        constexpr std::size_t kTick = kWanderControlChunkSamples;
+        const std::size_t ticks = (start + n + kTick - 1u) / kTick - (start + kTick - 1u) / kTick;
+        widthDrift_.processBlock(ticks * kTick);  // brownian_drift.h:194
+        azimuthDrift_.processBlock(ticks * kTick);
     }
 
     // 5. Output stage IN PLACE on the reverb return: tape saturator -> true-peak
@@ -2446,10 +2502,25 @@ void Processor::renderSlice(float* outL, float* outR, std::size_t n) noexcept {
 
     std::copy_n(wetL_.data(), n, outL);
     std::copy_n(wetR_.data(), n, outR);
+}
 
-    // 6. Bloom lifecycle. Note-OFFs BEFORE note-ONs (seraphis_chain.h:236-254):
-    //    a steal issues both in the same batch, and running the note-on first
-    //    would release the resonator bank the note-on had just claimed.
+// Block-rate T3.10 (design 2.9, BR-091 / BR-216). The bloom lifecycle hand-off.
+// The engine raises bloom note-ons at its absolute 64-sample grid points and
+// note-offs at a retirement or a steal; this hands them to the reverb at a
+// reference-cell tick (render()) and at an event cut (onEvent()), NEVER at a
+// bare host block end: handed over at the slice end, the bloom onset moved with
+// wherever the host cut its blocks (up to 2047 samples late at 2048 and above,
+// none at 1). At a cell tick or an event the lateness is up to one reference
+// cell and a function of absolute time, as the 512-sample render had it. The
+// engine keeps the masks until they are read, so nothing raised between two
+// hand-off positions is lost.
+//
+// Note-OFFs BEFORE note-ONs (seraphis_chain.h:236-254): a steal issues both in
+// the same batch, and running the note-on first would release the resonator
+// bank the note-on had just claimed.
+//
+// @par Real-Time Safety: allocation-free, lock-free, exception-free.
+void Processor::deliverBloomEvents() noexcept {
     const auto bloom = engine_->consumeBloomEvents();  // engine.h:654
     for (std::size_t v = 0; v < Krate::DSP::SeraphisEngine::kMaxVoices; ++v) {
         const std::uint32_t bit = std::uint32_t{1} << static_cast<std::uint32_t>(v);
@@ -2534,18 +2605,21 @@ void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
     // SpectralDelay::process() without bound on the audio thread - a hard hang,
     // not a glitch (plan R-13).
     //
-    // This is also FR-008's deferred reset's SINGLE firing point (plan D-3):
-    // `fxChunkFill_ + n >= kFxSendChunkSamples` is exactly "the next fill-chunk
-    // boundary", which is the only grid there is - while bypassed the input FIFO
-    // is not written at all, so no second, free-running counter could describe
-    // the same thing.
-    if (fxFifoClearDue_ || (fxResetDue_ && fxChunkFill_ + n >= kFxSendChunkSamples)) {
+    // Block-rate T3.9 (BR-093): FR-008's deferred reset no longer fires here. Its
+    // firing point is the next ABSOLUTE multiple of kFxSendChunkSamples, a cut
+    // the slicer makes through nextCut() / onCut(); the chunk grid itself is on
+    // absolute time (anchorSendGrid), so that multiple is a fill-chunk boundary.
+    // The seed-change clear below re-anchors the grid at this slice's absolute
+    // position (slicePos_, the engine clock at the slice start), which is a
+    // reference-cell tick or a later slice start of a send that just engaged.
+    if (fxFifoClearDue_) {
         if (fxResetDue_) {
             spectralDelay_.reset();  // spectral_delay.h:242 - allocation-free
             ++spectralDelayResets_;  // FR-041 clause 2
             fxResetDue_ = false;
         }
         clearFifos();
+        anchorSendGrid(slicePos_);
         fxFifoClearDue_ = false;
     }
 
@@ -2635,10 +2709,10 @@ void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
 // output stage - a width or azimuth change applied after the limiter re-inflates
 // peaks above the ceiling. Its two BrownianDrift sources are prepared in
 // setupProcessing() 5f and advanced on the ABSOLUTE 64-sample control grid
-// below while this stage runs - and by process()' pre-slice block while it does
-// not, because FR-011 requires them to advance regardless of any bypass state
-// while SC-017 requires the value the controls are computed from to depend on
-// the absolute sample position and not on the host's block length.
+// below whether this stage runs or is skipped (block-rate T3.10, BR-094), because
+// FR-011 requires them to advance regardless of any bypass state while SC-017
+// requires the value the controls are computed from to depend on the absolute
+// sample position and not on the host's block length.
 //
 // THE SKIP IS MANDATORY, NOT AN OPTIMISATION. Running MidSideProcessor at width
 // 100 % is an ALGEBRAIC identity - mid = (L+R)*0.5, side = (L-R)*0.5
@@ -2669,44 +2743,18 @@ void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
 //      arithmetic over the caller's buffers; the only calls are into components
 //      prepared in setupProcessing().
 void Processor::runWanderStage(float* busL, float* busR, std::size_t n) noexcept {
-    // FR-010's skip, taken on fxWanderRunsEffective_ and NOT on the raw
-    // fxWanderRuns_ - the raw predicate only arms and re-arms the disengage
-    // latch (plan 3.4).
-    if (!fxWanderRunsEffective_) {
-        fxWanderWasActive_ = false;
-        return;
-    }
-    if (n == 0) {
-        return;
-    }
-
-    // FR-010a's ENGAGE arm. globalMs_'s width smoother does NOT advance while
-    // the stage is skipped (it advances only inside process(),
-    // midside_processor.h:186-192), so on re-engage it would otherwise start
-    // ramping from whatever width the LAST engaged span left in it - a value
-    // with no relation to what the bus has been carrying since.
-    //
-    // WHAT IT SNAPS TO IS IDENTITY, and that is the load-bearing half. While the
-    // stage was skipped the bus was passing through untouched, i.e. width 100 %
-    // and unity gains; snapping to the NEW target instead would step the image
-    // by the whole width change in one sample - which is precisely what FR-010a
-    // and SC-008 forbid, and it would additionally defeat ID 1440's declared
-    // continuity mechanism (FR-038b classifies 1440 as `Smoother`, the
-    // component's own widthSmoother_). Snapped to identity, the first setWidth()
-    // below ramps in over MidSideProcessor::kDefaultSmoothingMs = 10 ms and the
-    // azimuth pair over kParamSmoothMs = kFxReturnRampMs = 20 ms.
-    if (!fxWanderWasActive_) {
-        globalMs_.setWidth(Krate::DSP::MidSideProcessor::kDefaultWidth);  // :133
-        globalMs_.reset();                                                // :114
-        azimuthGainLSm_.snapTo(1.0f);
-        azimuthGainRSm_.snapTo(1.0f);
-    }
-
     // The ABSOLUTE 64-sample control grid. slicePos_ is the engine clock's
     // position at this slice's first sample (renderSlice() takes it before the
     // engine renders), so slicePos_ + off is the absolute position of sample
     // `off` - the engine's own grid, which the class-(b) ticks run on, so a
     // control chunk never straddles a slice boundary while a value moves.
+    //
+    // Block-rate T3.10 (BR-094): this loop is entered whatever the stage state.
+    // Every piece that starts on an engine tick advances the walks and decides
+    // engage / disengage BEFORE its audio; a piece that starts off the grid (a
+    // slice cut by an event, a reference-cell tick or the 2048 cap) keeps the
+    // decision and the controls of the last tick, so the control evaluations
+    // stay one per 64 samples of audio in every partition (FR-024).
     std::size_t off = 0;
     while (off < n) {
         const std::size_t phase =
@@ -2714,47 +2762,116 @@ void Processor::runWanderStage(float* busL, float* busR, std::size_t n) noexcept
         const std::size_t chunkLen =
             std::min(kWanderControlChunkSamples - phase, n - off);
 
-        // FR-011 + SC-017. ON A GRID BOUNDARY, and only there, both walks step by
-        // exactly ONE control chunk. This is the whole of the block-size
-        // invariance argument: the advance lands at absolute sample 64k in EVERY
-        // partition, so the value the width and azimuth targets are computed from
-        // at grid boundary k is a pure function of k - identical whether the host
-        // delivered the render as 1-sample calls or as 2048-sample ones. The
-        // pre-slice block advances the walks instead while the stage is skipped
-        // (see the banner there); the two paths are mutually exclusive, so no
-        // sample is ever advanced twice.
         if (phase == 0) {
+            // FR-011 + SC-017. ON AN ENGINE TICK, and only there, both walks step
+            // by exactly ONE control chunk, in EVERY state of the stage: the
+            // advance lands at absolute sample 64k in every partition and in
+            // every engage history, so the walk value at tick k is a pure
+            // function of k - identical whether the host delivered the render as
+            // 1-sample calls or as 2048-sample ones, and whether the stage was
+            // skipped for a while or not. (Under FR-040's probe the stage is not
+            // called and renderSlice() advances the walks instead.)
             widthDrift_.processBlock(kWanderControlChunkSamples);   // brownian_drift.h:194
             azimuthDrift_.processBlock(kWanderControlChunkSamples);
+
+            // Phase 10 FR-010 / FR-010a, in TWO PARTS, at every engine tick.
+            //
+            // Part 1 is FR-010's EXACT predicate on the RAW atomics. Exactness is
+            // the whole point of FR-024a's plugin-side depth multiply: a depth
+            // pushed through BrownianDrift::setDepth() would sit behind that
+            // component's 150 ms kDriftOutputSmoothMs output smoother
+            // (brownian_drift.h:103, :159), and at the C-6 defaults the skip must
+            // be BIT-exact (SC-002). The stage runs unless ALL THREE controls sit
+            // at identity, spelled as the disjunction of the three "not at
+            // identity" tests. Phase 11 FR-038: the depth is the COMPOSED value
+            // (onCell() assigns composedEffects_ at every reference-cell tick), so
+            // an Entropy-macro-only move engages the stage.
+            //
+            // Part 2 is FR-010a's DISENGAGE arm. The raw predicate goes false the
+            // instant a host writes kFxWanderDepthId = 0, but globalMs_'s width
+            // smoother still holds the last modulated width, the azimuth pair its
+            // last gains and the depth smoothers may be mid-ramp; an unlatched
+            // skip would step the image in one sample.
+            //
+            // ORDER IS NORMATIVE: arm / decrement the countdown (in samples, one
+            // tick = kWanderControlChunkSamples) BEFORE wanderAtIdentity() reads
+            // it, so the first non-raw tick still sees a positive remainder and
+            // keeps the stage running.
+            constexpr auto kRelaxed = std::memory_order_relaxed;
+            fxWidthBase_ = effectsParams_.width.load(kRelaxed);
+            fxWanderRuns_ = fxWidthBase_ != Krate::DSP::MidSideProcessor::kDefaultWidth
+                            || std::clamp(composedEffects_.wanderDepth, 0.0f, 1.0f) != 0.0f
+                            || effectsParams_.azimuthDepth.load(kRelaxed) != 0.0f;
+            if (fxWanderRuns_) {
+                fxWanderSettleRemaining_ = fxWanderSettleSamples_;
+            } else {
+                fxWanderSettleRemaining_ -= static_cast<std::int64_t>(kWanderControlChunkSamples);
+            }
+            fxWanderRunsEffective_ = fxWanderRuns_ || !wanderAtIdentity();
         }
 
-        // --- width -----------------------------------------------------------
-        // getCurrentValue() is a pure read (brownian_drift.h:212), so between
-        // grid boundaries it returns the value the boundary above established -
-        // no cache is needed for that, and none is kept. The depth value is in
-        // classBSmoothers(), advanced one cell per engine tick in
-        // onControlTick(), so it too is READ (the cell's end) and never
-        // advanced here.
-        const float driftW = widthDrift_.getCurrentValue();          // [-1, +1]
-        const float depthW = fxWanderDepthSm_.cellEnd();             // ID 1441
-        const float width = std::clamp(fxWidthBase_ + depthW * driftW * kWanderWidthSpanPercent,
-                                       Krate::DSP::MidSideProcessor::kMinWidth,
-                                       Krate::DSP::MidSideProcessor::kMaxWidth);
-        globalMs_.setWidth(width);  // midside_processor.h:133 - a TARGET
+        // FR-010's skip, taken on fxWanderRunsEffective_ and NOT on the raw
+        // fxWanderRuns_ - the raw predicate only arms and re-arms the disengage
+        // latch (plan 3.4). A skipped piece is not touched at all.
+        if (!fxWanderRunsEffective_) {
+            fxWanderWasActive_ = false;
+            off += chunkLen;
+            continue;
+        }
 
-        // --- azimuth ---------------------------------------------------------
-        const float driftA = azimuthDrift_.getCurrentValue();
-        const float depthA = fxAzimuthDepthSm_.cellEnd();            // ID 1443
-        const float position = std::clamp(0.5f + 0.5f * depthA * driftA, 0.0f, 1.0f);
-        float gainL = 1.0f;
-        float gainR = 1.0f;
-        Krate::DSP::equalPowerGains(position, gainL, gainR);  // crossfade_utils.h:50
-        // Plan D-4. equalPowerGains is a CROSSFADE law: across ONE stereo bus the
-        // constant quantity is gL^2 + gR^2, so the raw pair drops the whole bus
-        // -3.01 dB the instant kFxAzimuthDepthId leaves 0. With the compensation
-        // gL^2 + gR^2 = 2 at every position and centre is unity per channel.
-        azimuthGainLSm_.setTarget(gainL * kFxAzimuthCentreComp);
-        azimuthGainRSm_.setTarget(gainR * kFxAzimuthCentreComp);
+        // FR-010a's ENGAGE arm. globalMs_'s width smoother does NOT advance while
+        // the stage is skipped (it advances only inside process(),
+        // midside_processor.h:186-192), so on re-engage it would otherwise start
+        // ramping from whatever width the LAST engaged span left in it - a value
+        // with no relation to what the bus has been carrying since.
+        //
+        // WHAT IT SNAPS TO IS IDENTITY, and that is the load-bearing half. While
+        // the stage was skipped the bus was passing through untouched, i.e. width
+        // 100 % and unity gains; snapping to the NEW target instead would step the
+        // image by the whole width change in one sample - which is precisely what
+        // FR-010a and SC-008 forbid, and it would additionally defeat ID 1440's
+        // declared continuity mechanism (FR-038b classifies 1440 as `Smoother`,
+        // the component's own widthSmoother_). Snapped to identity, the first
+        // setWidth() below ramps in over MidSideProcessor::kDefaultSmoothingMs =
+        // 10 ms and the azimuth pair over kParamSmoothMs = kFxReturnRampMs = 20 ms.
+        const bool engaging = !fxWanderWasActive_;
+        if (engaging) {
+            globalMs_.setWidth(Krate::DSP::MidSideProcessor::kDefaultWidth);  // :133
+            globalMs_.reset();                                                // :114
+            azimuthGainLSm_.snapTo(1.0f);
+            azimuthGainRSm_.snapTo(1.0f);
+        }
+
+        if (phase == 0 || engaging) {
+            // --- width -------------------------------------------------------
+            // getCurrentValue() is a pure read (brownian_drift.h:212), so between
+            // grid boundaries it returns the value the boundary above
+            // established - no cache is needed for that, and none is kept. The
+            // depth value is in classBSmoothers(), advanced one cell per engine
+            // tick in onControlTick(), so it too is READ (the cell's end) and
+            // never advanced here.
+            const float driftW = widthDrift_.getCurrentValue();          // [-1, +1]
+            const float depthW = fxWanderDepthSm_.cellEnd();             // ID 1441
+            const float width = std::clamp(fxWidthBase_ + depthW * driftW * kWanderWidthSpanPercent,
+                                           Krate::DSP::MidSideProcessor::kMinWidth,
+                                           Krate::DSP::MidSideProcessor::kMaxWidth);
+            globalMs_.setWidth(width);  // midside_processor.h:133 - a TARGET
+
+            // --- azimuth -----------------------------------------------------
+            const float driftA = azimuthDrift_.getCurrentValue();
+            const float depthA = fxAzimuthDepthSm_.cellEnd();            // ID 1443
+            const float position = std::clamp(0.5f + 0.5f * depthA * driftA, 0.0f, 1.0f);
+            float gainL = 1.0f;
+            float gainR = 1.0f;
+            Krate::DSP::equalPowerGains(position, gainL, gainR);  // crossfade_utils.h:50
+            // Plan D-4. equalPowerGains is a CROSSFADE law: across ONE stereo bus
+            // the constant quantity is gL^2 + gR^2, so the raw pair drops the
+            // whole bus -3.01 dB the instant kFxAzimuthDepthId leaves 0. With the
+            // compensation gL^2 + gR^2 = 2 at every position and centre is unity
+            // per channel.
+            azimuthGainLSm_.setTarget(gainL * kFxAzimuthCentreComp);
+            azimuthGainRSm_.setTarget(gainR * kFxAzimuthCentreComp);
+        }
 
         // --- THIS sub-chunk's audio, before the next control update -----------
         globalMs_.process(busL + off, busR + off, busL + off, busR + off,
@@ -2769,18 +2886,25 @@ void Processor::runWanderStage(float* busL, float* busR, std::size_t n) noexcept
 
         // FR-024's witness, written AFTER the audio it was applied to - which is
         // what makes it evidence of the INTERLEAVING and not merely of the
-        // control loop's trip count (plan R-14).
-        if (wanderControlUpdates_ < kWanderControlLogCapacity) {
-            wanderAzimuthTargetL_[wanderControlUpdates_] = azimuthGainLSm_.getTarget();
-            wanderAzimuthTargetR_[wanderControlUpdates_] = azimuthGainRSm_.getTarget();
-            wanderChunkLengths_[wanderControlUpdates_] = static_cast<std::uint16_t>(chunkLen);
+        // control loop's trip count (plan R-14). One entry per control
+        // evaluation, carrying the audio it governed: a piece that continues the
+        // chunk of the last tick (a slice cut off the grid) adds its length to
+        // that entry.
+        if (phase == 0 || engaging) {
+            if (wanderControlUpdates_ < kWanderControlLogCapacity) {
+                wanderAzimuthTargetL_[wanderControlUpdates_] = azimuthGainLSm_.getTarget();
+                wanderAzimuthTargetR_[wanderControlUpdates_] = azimuthGainRSm_.getTarget();
+                wanderChunkLengths_[wanderControlUpdates_] = static_cast<std::uint16_t>(chunkLen);
+            }
+            ++wanderControlUpdates_;
+        } else if (wanderControlUpdates_ > 0 && wanderControlUpdates_ <= kWanderControlLogCapacity) {
+            wanderChunkLengths_[wanderControlUpdates_ - 1u] =
+                static_cast<std::uint16_t>(wanderChunkLengths_[wanderControlUpdates_ - 1u] + chunkLen);
         }
-        ++wanderControlUpdates_;
 
+        fxWanderWasActive_ = true;
         off += chunkLen;
     }
-
-    fxWanderWasActive_ = true;
 }
 
 // FR-010a's DISENGAGE arm (plan 3.4). Every clause is an EXACT comparison except
@@ -2819,9 +2943,12 @@ bool Processor::wanderAtIdentity() const noexcept {
 // Phase 10 - plan section 3.3: the send's three-state machine
 // ==============================================================================
 // FR-007, FR-008, FR-009, FR-009a and FR-023a in one place, evaluated ONCE per
-// process() call (FR-012). Nothing here touches audio; it decides whether the
-// send runs at all, at what return gain, and whether the next fill-chunk
-// boundary must reset the component.
+// reference-cell tick (FR-012; block-rate T3.9, from onCell()), with
+// `blockSamples` the cell length: every counter advances by the coming cell and
+// the drain exit is checked at cell ticks, so each transition sits at an
+// absolute position in every partition. Nothing here touches audio; it decides
+// whether the send runs at all, at what return gain, and whether the next
+// absolute chunk boundary must reset the component (nextCut() / onCut()).
 //
 // WHY THE RESET IS CONDITIONAL (FR-008). SpectralDelay::reset() clears wasFrozen_
 // and freezeCrossfade_ (spectral_delay.h:276-277) and the frozen spectrum buffers
@@ -2835,7 +2962,7 @@ bool Processor::wanderAtIdentity() const noexcept {
 //      atomic load (the freeze flag; Phase 11 replaced the ID 1410 load with a
 //      read of composedEffects_) and integer arithmetic.
 void Processor::updateEffectsBypassState(std::size_t blockSamples) noexcept {
-    ++bypassPredicateEvals_;  // FR-041 clause 5 - EXACTLY ONCE PER CALL
+    ++bypassPredicateEvals_;  // FR-041 clause 5 - EXACTLY ONCE PER reference-cell TICK
 
     // FR-007's predicate is an EXACT comparison against 0.0f, deliberately: the
     // whole point of the bypass is that the shipped default configuration costs
@@ -2985,6 +3112,53 @@ void Processor::clearFifos() noexcept {
     fxOutRead_ = 0;
     fxOutWrite_ = kFxSendChunkSamples;  // THE ONE-CHUNK PRE-FILL
     fxOutFill_ = kFxSendChunkSamples;
+}
+
+// Block-rate T3.9 (BR-093). The chunk grid on absolute time: the input FIFO
+// holds exactly `absolutePosition mod 512` unread samples, so the next chunk
+// completes on an absolute multiple of kFxSendChunkSamples in every partition.
+// Only called where the send's input is silence or stale (an engage from
+// Bypassed: the drain fed the FIFO zeros; right after clearFifos()), so the
+// unread input is zeroed. The output side keeps the section 3.1 invariant: its
+// read position moves by the same amount, dropping the oldest unread output
+// samples (fill grows) or reading zeros placed before it (fill shrinks). The
+// rings are 4096 long and at most 512 samples are touched, so no unread sample
+// is overwritten. Unsigned wrap of the ring cursors is modulo 2^64, a multiple
+// of the power-of-two ring, so masking stays exact.
+void Processor::anchorSendGrid(std::int64_t absolutePosition) noexcept {
+    constexpr std::size_t kMask = kFxFifoCapacity - 1u;
+    constexpr auto kChunk = static_cast<std::int64_t>(kFxSendChunkSamples);
+    const auto target = static_cast<std::size_t>(((absolutePosition % kChunk) + kChunk) % kChunk);
+    if (fxChunkFill_ == target) {
+        return;
+    }
+
+    // Input: the `target` samples before the write position become the unread
+    // input, all zero.
+    fxInRead_ = fxInWrite_ - target;
+    for (std::size_t i = 0; i < target; ++i) {
+        const std::size_t w = (fxInRead_ + i) & kMask;
+        fxInL_[w] = 0.0f;
+        fxInR_[w] = 0.0f;
+    }
+
+    // Output: fill becomes kFxSendChunkSamples - target.
+    const std::size_t newOutFill = kFxSendChunkSamples - target;
+    if (newOutFill < fxOutFill_) {
+        fxOutRead_ += fxOutFill_ - newOutFill;  // drop the oldest unread output
+    } else {
+        const std::size_t pad = newOutFill - fxOutFill_;
+        fxOutRead_ -= pad;
+        for (std::size_t i = 0; i < pad; ++i) {
+            const std::size_t r = (fxOutRead_ + i) & kMask;
+            fxOutL_[r] = 0.0f;
+            fxOutR_[r] = 0.0f;
+        }
+    }
+    fxChunkFill_ = target;
+    fxOutFill_ = newOutFill;
+    assert(fxChunkFill_ + fxOutFill_ == kFxSendChunkSamples
+           && "plan 3.1: inLen + outLen is invariant at every slice boundary");
 }
 
 // ==============================================================================
@@ -3296,27 +3470,28 @@ void Processor::pushMacroSurfaces() noexcept {
 // they are not in pushMacroSurfaces()' loop.
 //
 // WHY THIS FUNCTION EXISTS. `composedEffects_ = macros_.computeEffectsTargets()`
-// is evaluated ONCE per process() call, in the pre-slice block, because FR-012
-// fixes updateEffectsBypassState() at that cadence and the send's chunk machine
-// is not slice-partitionable. pushMacroSurfaces() runs INSIDE the slice loop.
-// So a base pushed from that loop is always one whole process() call behind the
-// composition that reads it - and for the two Effects-owned targets the base IS
-// the deep parameter (baseValueForTarget returns the raw ID 1410 / 1441 atomic),
-// so that lag is a lag on the DEEP path, not on the macro path. It would break
-// three shipped Phase 10 properties at once:
+// is evaluated ONCE per reference-cell tick, in onCell() (block-rate T3.9),
+// because FR-012 fixes updateEffectsBypassState() at that cadence and the send's
+// chunk machine is not slice-partitionable. pushMacroSurfaces() runs at the
+// engine ticks (onControlTick) and at the END of onCell(). So a base pushed from
+// there is always one whole cell behind the composition that reads it - and for
+// the two Effects-owned targets the base IS the deep parameter
+// (baseValueForTarget returns the raw ID 1410 / 1441 atomic), so that lag is a
+// lag on the DEEP path, not on the macro path. It would break three shipped
+// Phase 10 properties at once:
 //
-//   * FR-010's RAW wander predicate, which SC-018 takes on the very block the
-//     host writes kFxWanderDepthId = 0 (integration/effects_chain_test.cpp's
+//   * FR-010's RAW wander predicate, which SC-018 takes on the first cell tick
+//     after the host writes kFxWanderDepthId = 0 (integration/effects_chain_test.cpp's
 //     "depth never reaches BrownianDrift::setDepth");
-//   * FR-039's own "the send-stage skip is taken on exactly the same blocks",
+//   * FR-039's own "the send-stage skip is taken on exactly the same cells",
 //     which is what keeps SC-001 exact;
-//   * SC-017's block-size invariance - a lag measured in BLOCKS moves a
-//     transition to a different SAMPLE in every partition, so the identical
-//     script renders differently at block 1, 512 and 4096.
+//   * SC-017's block-size invariance - a lag of one more cell moves a
+//     transition by a cell, a needless delay on the deep knob.
 //
-// The macro half keeps its ruled one-block lag (spec Clarifications,
-// composition-cadence entry): macros_.setMacros() is still pushed from the slice
-// loop, so a move on IDs 100-104 still composes on the next call. Only the deep
+// The macro half keeps its ruled one-cell lag (ruling R13 (a), the old
+// one-block lag at 44.1 kHz / 512): macros_.setMacros() is pushed after the
+// composition, so a move on IDs 100-104 composes on the next cell tick, and a
+// fresh instance composes its first cell from the matrix defaults. Only the deep
 // origin is made current, which is the half FR-039 pins bit-for-bit.
 //
 // ON CHANGE ONLY, exactly like the loop it was split out of, and sharing
@@ -3557,7 +3732,7 @@ void Processor::pushAllSurfaces(SurfaceInvalidation scope) noexcept {
     // A PRESET LOAD SNAPS; it does not ramp. SC-023 clause 4 asserts every
     // route's read-back after ONE block, and a 20 ms class-(b) ramp over a 512-
     // sample block reaches only ~93 % of target - the exact-equality read-back
-    // would fail for a correct implementation. Consumed by onCallStart()'s snap
+    // would fail for a correct implementation. Consumed by onCell()'s snap
     // arm, right after setParamSmootherTargets().
     snapParamSmoothers_ = true;
     wasVoiceClassBSettling_ = false;  // the snap makes the settling latch moot
@@ -3842,7 +4017,7 @@ std::array<Krate::DSP::GridDeliveredValue*, 12> Processor::classBSmoothers() noe
 // (seraphis_macro_matrix.h:662-666).
 //
 // IT DOES NOT CONSUME snapParamSmoothers_. That flag is consumed by the snap arm
-// that runs right AFTER this function in onCallStart() - the snap has to see the
+// that runs right AFTER this function in onCell() - the snap has to see the
 // target set that precedes it, or a preset load would ramp.
 //
 // @par Real-Time Safety: allocation-free, lock-free, exception-free.
@@ -3861,13 +4036,13 @@ void Processor::setParamSmootherTargets() noexcept {
     macroSm_[4].setTarget(macroParams_.entropy.load(kRelaxed));   // ID 104
 
     // Phase 10, FR-038b clause 2. ID 1410 takes the COMPOSED value
-    // updateEffectsBypassState() computed for this process() call, NOT the raw
+    // updateEffectsBypassState() computed for this cell tick, NOT the raw
     // kFxDelayMixId atomic: FR-023a lifts the return gain to
     // kFxFreezeMinReturnGain while the freeze is engaged, and FR-008/FR-009's
     // engage/bypass ramp IS this smoother travelling to that composed value.
     // Targeting the raw atomic instead would make a freeze at mix 0 silent.
-    // The state machine runs earlier in the same pre-slice block, so the value
-    // read here is this call's, never the previous call's.
+    // The state machine runs earlier in the same onCell(), so the value read
+    // here is this cell tick's, never the previous one's.
     fxReturnGainSm_.setTarget(fxEffectiveReturnGain_);                        // ID 1410
     // Phase 11 FR-038 (plan section 4, substitution 2). ID 1441 takes the
     // COMPOSED depth - `deep base + the Entropy row` - clamped to the unit range

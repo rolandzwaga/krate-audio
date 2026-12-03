@@ -1292,6 +1292,91 @@ TEST_CASE("HostBlockSlicer_FlushAndReadPending", "[shared][block-slicer]") {
     CHECK(h.log.empty());
 }
 
+TEST_CASE("HostBlockSlicer_FlushAfterZeroLengthCall", "[shared][block-slicer]") {
+    // A zero-length call's Continuous point waits for the next call's start (rule 6); setActive(false) before that
+    // call delivers the point's value, not the empty hold (0) under it
+    Rig rig(44100.0);
+    MinimalHandler h;
+    Krate::TestSupport::ProcessAllocationDetail::Changes changes(2);
+    changes.add(1, 0, 0.75);
+    rig.call(h, 0, &changes, nullptr);
+
+    h.log.clear();
+    rig.slicer->flushPending(h);
+    REQUIRE(h.log.size() == 2u);
+    CHECK((h.log[0].act == Act::Param && h.log[0].id == 1u && h.log[0].value == 0.75));
+    CHECK(h.log[1].act == Act::Delivered);
+
+    // The flushed value anchors the next curve: a later point ramps from it
+    h.log.clear();
+    changes.clear();
+    changes.add(1, 300, 0.25);
+    rig.call(h, 512, &changes, nullptr);
+    bool rampFromFlushed = false;
+    for (const auto& e : h.log) {
+        if (e.act == Act::Param && e.id == 1u) {
+            CHECK(e.value <= 0.75);
+            CHECK(e.value >= 0.25);
+            rampFromFlushed = rampFromFlushed || e.value > 0.25;
+        }
+    }
+    CHECK(rampFromFlushed);
+}
+
+TEST_CASE("HostBlockSlicer_FlushHonoursStateLoadRequest", "[shared][block-slicer][threading]") {
+    // Block-rate T3.40 (T3.3's note, design 2.3 "A state load"): a host point that was waiting never overwrites a
+    // state loaded after it. setState's request is raised, then setActive / setupProcessing flushes before any call
+    // takes the request: the flush delivers nothing, and the next call still pushes once.
+    Rig rig(44100.0);
+    MinimalHandler h;
+    Krate::TestSupport::ProcessAllocationDetail::Changes changes(2);
+    changes.add(1, 0, 0.75);
+    rig.call(h, 0, &changes, nullptr);  // a parameter-only call: the value waits for the next call's start
+    h.log.clear();
+
+    rig.slicer->requestStateLoaded();  // the message thread's setState
+    rig.slicer->flushPending(h);       // no process() runs
+    CHECK(h.log.empty());
+    std::vector<std::pair<ParamID, double>> seen;
+    rig.slicer->readPending([&](ParamID id, double v) { seen.emplace_back(id, v); });
+    CHECK(seen.empty());  // getState no longer lays the dropped value over the loaded state
+
+    rig.call(h, 64, nullptr, nullptr);
+    std::size_t pushes = 0;
+    for (const auto& e : h.log) {
+        CHECK(e.act != Act::Param);
+        pushes += e.act == Act::Delivered ? 1u : 0u;
+    }
+    CHECK(pushes == 1u);  // the request still pushes the loaded state once
+}
+
+TEST_CASE("HostBlockSlicer_CarriedValueBeatsLaterStep", "[shared][block-slicer]") {
+    // Block-rate T3.40 (ruling T3.3 (a)): through run(), a curve value a parameter-only call left pending is delivered
+    // before the step at offset 0 of the next call, and that call's own point of the same ID after the step.
+    for (const std::size_t secondLength : {std::size_t{0}, std::size_t{512}}) {
+        Rig rig(44100.0);
+        MinimalHandler h;
+        h.policy = scriptPolicy;  // 1 Continuous, 4 Discrete
+        Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
+        c1.add(1, 0, 0.3);
+        rig.call(h, 0, &c1, nullptr);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c2(2);
+        c2.add(4, 0, 1.0);
+        c2.add(1, 0, 0.6);
+        rig.call(h, secondLength, &c2, nullptr);
+        rig.call(h, 512, nullptr, nullptr);
+        std::vector<std::pair<ParamID, double>> params;
+        for (const auto& e : h.log) {
+            if (e.act == Act::Param) params.emplace_back(e.id, e.value);
+        }
+        INFO("second call " << secondLength << " samples, " << params.size() << " values");
+        REQUIRE(params.size() == 3u);
+        CHECK((params[0].first == 1u && params[0].second == 0.3));
+        CHECK((params[1].first == 4u && params[1].second == 1.0));
+        CHECK((params[2].first == 1u && params[2].second == 0.6));
+    }
+}
+
 // =====================================================================================================================
 // 14. THREADING stress: requests and readPending from a second thread while the audio thread runs (TSan lane)
 // =====================================================================================================================

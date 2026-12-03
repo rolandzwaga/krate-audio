@@ -116,6 +116,17 @@ double softClipIntegral(double x, double t, double h, double c) noexcept {
 /// Fuzz / AsymmetricFuzz makeup slope: 0.95 dB per unit of drive, in nepers (0.95 / 20 * ln 10).
 constexpr float kFuzzMakeupNepersPerDrive = 0.10939f;
 
+/// The Fuzz / AsymmetricFuzz output makeup at @p drive (setCommonParams, the drive smoother).
+float fuzzMakeupFor(float drive) noexcept {
+    return drive > 1.0f ? std::exp(kFuzzMakeupNepersPerDrive * (drive - 1.0f)) : 1.0f;
+}
+
+/// The drive and tone smoothers' normalized units (DistortionAdapter::driveSmoother_, toneSmoother_).
+constexpr float kDriveSmootherScale = 10.0f;
+constexpr float kToneMinHz = 200.0f;
+constexpr float kToneMaxHz = 8000.0f;
+constexpr float kToneSpanHz = kToneMaxHz - kToneMinHz;
+
 /// Drive re-stage (user ruling 2026-11-10): +18 dB, exact as a power of two.
 constexpr float kDriveReference = 8.0f;
 
@@ -208,6 +219,8 @@ void DistortionAdapter::prepare(double sampleRate, int maxBlockSize, int maxOver
     mixSmoother_.setTarget(std::clamp(commonParams_.mix, 0.0f, 1.0f));
     mixSmoother_.snapToTarget();
     currentMix_ = mixSmoother_.getTarget();
+    // ... and so do drive and tone
+    snapDriveAndTone();
 }
 
 void DistortionAdapter::setProcessingRate(double rate) noexcept {
@@ -236,8 +249,10 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
     sampleRate_ = rate;
     const auto blockSize = static_cast<size_t>(maxBlockSize_);
 
-    // Mix smoothing (kMixSmoothingMs at the clocked rate)
+    // Mix, drive and tone smoothing (kMixSmoothingMs, kDriveSmoothingMs, kToneSmoothingMs at the clocked rate)
     mixSmoother_.configure(kMixSmoothingMs, static_cast<float>(rate));
+    driveSmoother_.configure(kDriveSmoothingMs, static_cast<float>(rate));
+    toneSmoother_.configure(kToneSmoothingMs, static_cast<float>(rate));
 
     // Tone filter and DC blocker (10Hz cutoff)
     toneFilter_.prepare(rate);
@@ -329,10 +344,11 @@ void DistortionAdapter::reset() noexcept {
     dryDelay_.reset();
     padDelay_.reset();
 
-    // Mix: no glide to finish after a reset
+    // Mix, drive and tone: no glide to finish after a reset
     mixSmoother_.setTarget(std::clamp(commonParams_.mix, 0.0f, 1.0f));
     mixSmoother_.snapToTarget();
     currentMix_ = mixSmoother_.getTarget();
+    snapDriveAndTone();
 
     // Type-change fade (D-141): every processor is clear, nothing to fade from
     resetPending_ = false;
@@ -577,17 +593,62 @@ void DistortionAdapter::setCommonParams(const DistortionCommonParams& params) no
         mixSmoother_.snapToTarget();
         currentMix_ = mixSmoother_.getTarget();
     }
-    // Fuzz / AsymmetricFuzz level makeup above drive 1 (user ruling 2026-11-10): 0.95 dB per unit of
-    // drive, fitted to the level the 1 / drive^2 clean blend loses at -18 dBFS (Init: 1.9 / 4.3 /
-    // 9.0 dB at drive 3 / 6 / 10), so their output stays level from drive 1 to 10
-    fuzzMakeup_ = params.drive > 1.0f ? std::exp(kFuzzMakeupNepersPerDrive * (params.drive - 1.0f)) : 1.0f;
-    toneFilter_.setCutoff(std::clamp(params.toneHz, 200.0f, 8000.0f));
+    // Drive and tone glide to the new values over kDriveSmoothingMs / kToneSmoothingMs (BR-018); before the
+    // first output they start there, and a smoother already within its completion threshold of the new value
+    // takes it at once (the value is then the parameter exactly)
+    driveSmoother_.setTarget(params.drive / kDriveSmootherScale);
+    const float toneHz = std::clamp(params.toneHz, kToneMinHz, kToneMaxHz);
+    toneSmoother_.setTarget((toneHz - kToneMinHz) / kToneSpanHz);
+    if (!hasOutput_) {
+        snapDriveAndTone();
+    } else {
+        if (driveSmoother_.isComplete()) {
+            // Fuzz / AsymmetricFuzz level makeup above drive 1 (user ruling 2026-11-10): 0.95 dB per unit of
+            // drive, fitted to the level the 1 / drive^2 clean blend loses at -18 dBFS (Init: 1.9 / 4.3 /
+            // 9.0 dB at drive 3 / 6 / 10), so their output stays level from drive 1 to 10
+            currentDrive_ = params.drive;
+            fuzzMakeup_ = fuzzMakeupFor(currentDrive_);
+        }
+        if (toneSmoother_.isComplete()) {
+            toneFilter_.setCutoff(toneHz);
+        }
+    }
     // Temporal and Stochastic take the Drive inside routeParamsToProcessor() (they are not
     // pre-scaled), so a Drive change must re-route them: callers set the type parameters
     // before the common ones (MorphEngine::setNodes)
     if (driveChanged &&
         (currentType_ == DistortionType::Temporal || currentType_ == DistortionType::Stochastic)) {
         routeParamsToProcessor();
+    }
+}
+
+void DistortionAdapter::snapDriveAndTone() noexcept {
+    driveSmoother_.setTarget(commonParams_.drive / kDriveSmootherScale);
+    driveSmoother_.snapToTarget();
+    currentDrive_ = commonParams_.drive;
+    fuzzMakeup_ = fuzzMakeupFor(currentDrive_);
+    const float toneHz = std::clamp(commonParams_.toneHz, kToneMinHz, kToneMaxHz);
+    toneSmoother_.setTarget((toneHz - kToneMinHz) / kToneSpanHz);
+    toneSmoother_.snapToTarget();
+    toneFilter_.setCutoff(toneHz);
+}
+
+void DistortionAdapter::stepDriveAndTone() noexcept {
+    if (!driveSmoother_.isComplete()) {
+        const float d = driveSmoother_.process();
+        // Settled: the parameter exactly (OnePoleSmoother::process snaps only one step later)
+        currentDrive_ = driveSmoother_.isComplete() ? commonParams_.drive : d * kDriveSmootherScale;
+        fuzzMakeup_ = fuzzMakeupFor(currentDrive_);
+    }
+    if (!toneSmoother_.isComplete()) {
+        const float t = toneSmoother_.process();
+        const float toneHz = toneSmoother_.isComplete() ? std::clamp(commonParams_.toneHz, kToneMinHz, kToneMaxHz)
+                                                        : kToneMinHz + t * kToneSpanHz;
+        toneFilter_.setCutoff(toneHz);
+        // The outgoing type of a type-change fade runs beside the new one with its own copy of the tone filter
+        if (typeFadeRemaining_ > 0 && fadeFromRunning_) {
+            fadeToneFilter_.setCutoff(toneHz);
+        }
     }
 }
 
@@ -607,6 +668,7 @@ float DistortionAdapter::process(float input) noexcept {
         resetPending_ = false;
     }
     currentMix_ = mixSmoother_.process();
+    stepDriveAndTone();
     float out = 0.0f;
     if (!latent_) {
         out = processWithDry(input, input);
@@ -650,8 +712,9 @@ float DistortionAdapter::processWithDryFor(DistortionType type, float input, flo
     }
 
     // Drive Gate: drive exactly 0 is an exact passthrough of the dry image (the
-    // input, delayed by a latent type's latency)
-    if (commonParams_.drive <= 0.0f) {
+    // input, delayed by a latent type's latency). The smoothed drive of this sample
+    // (process()): exactly 0 once its smoother settles at 0
+    if (currentDrive_ <= 0.0f) {
         return dry;
     }
 
@@ -659,8 +722,8 @@ float DistortionAdapter::processWithDryFor(DistortionType type, float input, flo
     // drive / kDriveBlendFull, so the transfer is continuous from the passthrough
     // at 0 into the driven curve (D-014: the old hard gate at 1e-4 stepped a
     // linear-region shaper from unity to -80 dB)
-    const float wetWeight = std::min(commonParams_.drive / kDriveBlendFull, 1.0f);
-    const float drive = std::max(commonParams_.drive, kDriveBlendFull);
+    const float wetWeight = std::min(currentDrive_ / kDriveBlendFull, 1.0f);
+    const float drive = std::max(currentDrive_, kDriveBlendFull);
 
     // Apply drive scaling
     // Temporal handles drive internally via setBaseDrive() — skip external scaling
@@ -721,7 +784,8 @@ void DistortionAdapter::processBlock(const float* input, float* output, int numS
     // process() per sample while a reset or a type fade is pending, and always for a latent
     // type (its dry image and padding run through delay lines)
     int i = 0;
-    while (i < numSamples && (resetPending_ || latent_ || typeFadeRemaining_ > 0 || !mixSmoother_.isComplete())) {
+    while (i < numSamples && (resetPending_ || latent_ || typeFadeRemaining_ > 0 || !mixSmoother_.isComplete() ||
+                              !driveSmoother_.isComplete() || !toneSmoother_.isComplete())) {
         output[i] = process(input[i]);
         ++i;
     }
@@ -736,17 +800,17 @@ void DistortionAdapter::processBlock(const float* input, float* output, int numS
     const int n = numSamples - i;
     const bool adaaDry = usesAdaa(currentType_) && adaaActive();
     const bool adaa2Dry = adaaDry && usesAdaa2(currentType_);  // one clocked sample, not half
-    if (commonParams_.drive <= 0.0f && !adaaDry) {
+    if (currentDrive_ <= 0.0f && !adaaDry) {
         std::copy_n(in, n, out);  // Drive Gate: exact passthrough
         adaaDryPrev_ = in[n - 1];
-    } else if (commonParams_.drive <= 0.0f) {
+    } else if (currentDrive_ <= 0.0f) {
         for (int k = 0; k < n; ++k) {  // Drive Gate: the dry image, ADAA-aligned (processWithDry)
             out[k] = adaa2Dry ? adaaDryPrev_ : 0.5f * (in[k] + adaaDryPrev_);
             adaaDryPrev_ = in[k];
         }
     } else {
-        const float wetWeight = std::min(commonParams_.drive / kDriveBlendFull, 1.0f);
-        const float drive = std::max(commonParams_.drive, kDriveBlendFull);
+        const float wetWeight = std::min(currentDrive_ / kDriveBlendFull, 1.0f);
+        const float drive = std::max(currentDrive_, kDriveBlendFull);
         const bool scaleInput = currentType_ != DistortionType::Temporal &&
                                 currentType_ != DistortionType::Stochastic;
         const bool restage = restagesDrive(currentType_);
@@ -1236,7 +1300,7 @@ float DistortionAdapter::fuzzCleanExcess(float fuzzInput) const noexcept {
     // here: 0 dB). Above drive 1 that clean share is scaled by 1 / drive^2, so it falls as the drive
     // rises and more drive means a dirtier output, not a cleaner one (user ruling 2026-11-10;
     // 1 / drive held it level and the THD+N flat); this is the part removed.
-    const float drive = commonParams_.drive;
+    const float drive = currentDrive_;
     if (drive <= 1.0f) return 0.0f;
     return (1.0f - 1.0f / (drive * drive)) * (1.0f - fuzz_.getFuzz()) * fuzzInput;
 }

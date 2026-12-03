@@ -12,6 +12,7 @@
 
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/core/control_clock.h>
+#include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/processors/arpeggiator_core.h>
 #include <krate/dsp/processors/midi_note_delay.h>
 #include <krate/dsp/systems/voice_allocator.h>
@@ -37,6 +38,10 @@ static constexpr int kAuditionWaveformCount = 3;
 /// MIDI-delay echoes at once, so a monophonic monitor misrepresented anything
 /// but a single-note pattern.
 static constexpr size_t kAuditionVoiceCount = 8;
+/// The audition volume is the monitor's output gain: smoothed over 20 ms (block-rate ruling R3, BR-197).
+static constexpr float kAuditionVolumeSmoothMs = 20.0f;
+/// The polyphony gain rises over 5 ms when a voice ends (ruling R3's time for levels); it falls at once.
+static constexpr float kAuditionPolyRiseMs = 5.0f;
 
 class Processor : public Steinberg::Vst::AudioEffect
 {
@@ -75,14 +80,14 @@ public:
     void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
     /// The parameters delivered at this position go to the arp (the Dice roll included).
     void onParamsDelivered(std::size_t offset) noexcept;
-    /// Migration only, empty since step 3 (T7.1 deletes it).
-    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctx) noexcept;
     /// One input event, through the shared dispatcher (velocity 0 is a note-off).
     void onEvent(const Steinberg::Vst::Event& e) noexcept;
     void onNoteOn(Steinberg::int16 pitch, float velocity) noexcept;
     void onNoteOff(Steinberg::int16 pitch) noexcept;
     /// The arp, the echoes, the MIDI output and the audition for the samples [offset, offset + n).
     void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// The first slice after activation (design 2.4): the audition volume smoother starts at the delivered volume.
+    void snapToParameters() noexcept;
 
     /// At least every parameter the controller registers: every ID lies in [kArpBaseId, kArpSequencerNoteLaneEndId]
     /// or in [kAuditionEnabledId, kAuditionDecayId].
@@ -150,6 +155,12 @@ private:
     /// Silence every audition voice and return the allocator to all-idle.
     void resetAuditionVoices() noexcept;
     [[nodiscard]] bool anyAuditionVoiceActive() const noexcept;
+    /// The audition gain, per sample (T3.24, BR-197): the user volume on a one-pole smoother and the 1/N polyphony
+    /// gain on a linear ramp that falls at once and rises over kAuditionPolyRiseMs.
+    Krate::DSP::OnePoleSmoother volumeSmoother_{0.7f};
+    Krate::DSP::LinearRamp polyRamp_{1.0f};
+    /// Per segment: the sample at which each voice that ended inside it stopped (fixed capacity, the pool size).
+    std::array<size_t, kAuditionVoiceCount> auditionVoiceEnds_{};
 
     // Audition sound params
     std::atomic<bool>  auditionEnabled_{false};

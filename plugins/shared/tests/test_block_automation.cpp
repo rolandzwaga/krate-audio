@@ -44,6 +44,7 @@
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <chrono>
@@ -887,6 +888,102 @@ TEST_CASE("BlockAutomation_PendingSurvivesCallsAndZeroLength", "[shared][block-a
         // Non-vacuity: the carried Continuous, Controller and Discrete values all arrive at position 512.
         const auto at512 = std::count_if(viaZero.begin(), viaZero.end(), [](const Rec& r) { return r.pos == 512; });
         CHECK(at512 >= 3);
+    }
+}
+
+// Block-rate T3.40 (ruling T3.3 (a), 2026-12-03): call order beats sample position. A curve value a zero-length call
+// leaves pending is delivered before a Discrete or Trigger step of a LATER call, also at that call's offset 0, and is
+// never merged with the later call's own point of the same ID across that step: both are delivered, in call order.
+TEST_CASE("BlockAutomation_CarriedValueBeatsLaterStep", "[shared][block-automation]") {
+    using BA = BlockAutomation<8>;
+    constexpr ParamID kX = 1;  // Continuous: an E-parameter
+    constexpr ParamID kD = 9;  // Discrete: the selector (Profundum's Edit Target)
+    const auto policyOf = [](ParamID id) { return id == kD ? AutomationPolicy::Discrete : AutomationPolicy::Continuous; };
+    const auto order = [](const std::vector<Rec>& rec) {
+        std::string s;
+        for (const Rec& r : rec) {
+            char buf[64];
+            std::snprintf(buf, sizeof(buf), "%s%u=%.3f@%lld", s.empty() ? "" : ", ", static_cast<unsigned>(r.id), r.value,
+                          static_cast<long long>(r.pos));
+            s += buf;
+        }
+        return s;
+    };
+
+    SECTION("call 1 zero-length X = v1; call 2 a step D and X = v2, both at offset 0: X = v1, then D, then X = v2") {
+        for (const std::size_t secondLength : {std::size_t{0}, std::size_t{512}}) {
+            for (const double v2 : {0.6, 0.3}) {  // 0.3 == v1: both are delivered all the same
+                auto ba = std::make_unique<BA>();
+                Driver<BA> driver(*ba, 512);
+                Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
+                c1.add(kX, 0, 0.3);
+                driver.call(&c1, 0, policyOf);
+                Krate::TestSupport::ProcessAllocationDetail::Changes c2(2);
+                c2.add(kD, 0, 1.0);
+                c2.add(kX, 0, v2);
+                driver.call(&c2, secondLength, policyOf);
+                Krate::TestSupport::ProcessAllocationDetail::Changes none(1);
+                driver.call(&none, 512, policyOf);  // delivers what the second call left pending
+                INFO("second call " << secondLength << " samples, v2 " << v2 << ": " << order(driver.rec));
+                REQUIRE(driver.rec.size() == 3u);
+                CHECK((driver.rec[0].id == kX && driver.rec[0].value == 0.3));
+                CHECK((driver.rec[1].id == kD && driver.rec[1].value == 1.0));
+                CHECK((driver.rec[2].id == kX && driver.rec[2].value == v2));
+                CHECK(driver.rec[0].pos == 0);
+                CHECK(driver.rec[1].pos == 0);
+            }
+        }
+    }
+
+    SECTION("three zero-length calls toggle the selector A, B, A between curve points") {
+        // Profundum's preset generator: Edit Target A + endpoint A, then B + endpoint B, then A + the controls. Every
+        // curve value is delivered while the selector it was made under is active, equal values included.
+        const std::array<std::array<double, 3>, 2> valueSets{{{0.2, 0.8, 0.5}, {0.5, 0.5, 0.5}}};
+        for (const auto& values : valueSets) {
+            auto ba = std::make_unique<BA>();
+            Driver<BA> driver(*ba, 512);
+            const std::array<double, 3> selector{0.0, 1.0, 0.0};
+            for (std::size_t k = 0; k < 3; ++k) {
+                Krate::TestSupport::ProcessAllocationDetail::Changes c(2);
+                c.add(kD, 0, selector[k]);
+                c.add(kX, 0, values[k]);
+                driver.call(&c, 0, policyOf);
+            }
+            Krate::TestSupport::ProcessAllocationDetail::Changes none(1);
+            driver.call(&none, 512, policyOf);  // the last value reaches its tick
+            INFO("values " << values[0] << ", " << values[1] << ", " << values[2] << ": " << order(driver.rec));
+            double active = -1.0;
+            std::vector<double> selectorOfValue;
+            std::vector<double> xValues;
+            for (const Rec& r : driver.rec) {
+                if (r.id == kD) {
+                    active = r.value;
+                } else {
+                    xValues.push_back(r.value);
+                    selectorOfValue.push_back(active);
+                }
+            }
+            REQUIRE(xValues.size() == 3u);
+            for (std::size_t k = 0; k < 3; ++k) {
+                CHECK(xValues[k] == values[k]);
+                CHECK(selectorOfValue[k] == selector[k]);
+            }
+        }
+    }
+
+    SECTION("unchanged: with no later step the carried value stays pending and merges with the later point") {
+        auto ba = std::make_unique<BA>();
+        Driver<BA> driver(*ba, 512);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
+        c1.add(kX, 0, 0.3);
+        driver.call(&c1, 0, policyOf);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c2(2);
+        c2.add(kX, 0, 0.6);
+        driver.call(&c2, 512, policyOf);
+        INFO(order(driver.rec));
+        REQUIRE(driver.rec.size() == 1u);
+        CHECK(driver.rec[0].value == 0.6);  // the later point wins at equal positions (rule 2)
+        CHECK(driver.rec[0].pos == 0);
     }
 }
 

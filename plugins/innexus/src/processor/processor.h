@@ -122,23 +122,26 @@ public:
                   "one automation queue per registered parameter");
 
     // --- The shared host-block slicer's handler (block_slicer.h; block-rate adoption landing 1, T3.30) ---
-    /// BlockStart for every ID: the last point of each queue, before the call's first slice (today's rule).
+    /// Landing 3a (T3.32): Trigger for the memory buttons, Discrete for every stepCount > 0 ID, Continuous otherwise;
+    /// the input source, analysis feedback and responsiveness stay BlockStart until T3.33 empties onCallStart.
     [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
     /// One delivered value (normalized 0.0 to 1.0): the parameter atomics and their side effects.
     void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy);
-    /// Nothing: onCallStart and render read the atomics onParam wrote.
-    void onParamsDelivered(std::size_t /*offset*/) noexcept {}
-    /// Migration only: the once-per-call work between the parameter read and the events (tempo, analysis hand-off,
-    /// responsiveness, source switch, sidechain downmix and analysis, ADSR setters).
+    /// The modulator rate targets, at the position of the delivery (a Discrete enable, sync or note-value step lands
+    /// between ticks); onCell and render read the other atomics onParam wrote.
+    void onParamsDelivered(std::size_t /*offset*/) noexcept { updateModRateTargets(); }
+    /// Migration only: the once-per-call work before the first slice (tempo, analysis hand-off, responsiveness,
+    /// source switch, sidechain downmix and analysis); T3.33 empties it.
     void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctxAtStart);
-    /// One MIDI event, through the shared dispatcher (handed over at the call start in this landing).
+    /// One MIDI event, through the shared dispatcher, at the slice start equal to its sample offset (T3.32).
     void onEvent(const Steinberg::Vst::Event& e);
     /// The output for the samples [offset, offset + n); the slicer cuts a call at every reference-cell tick.
     void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx);
     /// Landing 2 (T3.31): every reference-cell tick is wanted, so the slicer cuts there.
     [[nodiscard]] static bool wantsCell() noexcept { return true; }
-    /// A reference-cell tick at offset: the cell's control work (physics and morph smoothers, frozen-frame morph
-    /// load, spectral decay step) runs at the start of the slice that begins here, after the call's per-call regions.
+    /// A reference-cell tick at offset: the ADSR setters and the modulator rate targets run here, before the events
+    /// at the tick (T3.32); the cell's other control work (physics and morph smoothers, frozen-frame morph load,
+    /// spectral decay step) runs at the start of the slice that begins here, after the slice's control regions.
     void onCell(std::size_t offset) noexcept;
     /// The first slice after activation: master gain starts at its parameter value (a static preset renders as
     /// before).
@@ -483,6 +486,9 @@ private:
     void handlePitchBend(float bendSemitones);
     void updateReleaseDecayCoeff(InnexusVoice& voice);
     void checkForNewAnalysis();
+    /// The enabled modulators' rate-smoother targets from the rate, sync and note-value atomics and the tempo (M6,
+    /// FR-024, FR-033): at every reference-cell tick and after every delivery (T3.32).
+    void updateModRateTargets() noexcept;
     void cleanupPendingDeletion();
     /// Sends the controller messages process() requested (recalledAdsrPending_, detectedAdsrPending_). Message thread
     /// only: the timer, notify() and setActive() (the flush points when Timer::create returns nullptr, Linux tests).
@@ -855,13 +861,14 @@ private:
     /// Written by onCallStart in every call, read by render.
     const SampleAnalysis* callAnalysis_ = nullptr;
     bool callNewLiveFrame_ = false;
+    /// The ADSR gate, written by onCell at every reference-cell tick (T3.32), read by render.
     bool callAdsrActive_ = false;
     /// Written by render when it reaches its end, read by the publishing after run(); cleared in process().
     bool callRendered_ = false;
     bool callHasSoundOutput_ = false;
 
-    // Block-rate landing 2 (T3.31): the per-call values every slice of a call reads, written by the call's first slice
-    // (render at offset 0).
+    // Block-rate landings 2 and 3a (T3.31, T3.32): the control values the regions of render read, written at the start
+    // of every slice (a delivered step or an event can change them at any slice start).
     std::size_t callHopSizeInSamples_ = 0;
     std::size_t callTotalFrames_ = 0;
     int callActivePartialCount_ = 0;

@@ -507,9 +507,14 @@ public:
     }
 
     /// setActive(false), setProcessing(false): every pending value into onParam, then one onParamsDelivered(0) if any.
-    /// Call it only while no process() runs.
+    /// Call it only while no process() runs. A state load requested since (setState) wins: the pending values are
+    /// dropped instead, and the request stays for the next call's one push (design 2.3, "A state load").
     template <class H>
     void flushPending(H& h) noexcept {
+        if (stateLoadRequest_.load(std::memory_order_acquire)) {
+            automation_.dropPending();
+            return;
+        }
         bool any = false;
         automation_.deliverAllNow([&any, &h](Steinberg::Vst::ParamID id, double value, AutomationPolicy policy) {
             any = true;

@@ -173,21 +173,29 @@ public:
     /// host_transport_adoption_test.cpp), so every queue of a call is delivered at its start.
     static constexpr std::size_t kMaxParamQueues = 1024;
 
-    /// Step 1: every ID is delivered once per call before the first slice (the last point), as before.
-    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID /*id*/) noexcept {
-        return Krate::Plugins::AutomationPolicy::BlockStart;
-    }
+    /// Step 3 (T3.29): Discrete for the IDs the controller registers with steps, delivered at their offset;
+    /// Continuous for the rest, delivered at the modulation cell's ticks (processor_params.cpp).
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
     /// One delivered value, routed by ID (processor_params.cpp).
     void onParam(Steinberg::Vst::ParamID paramId, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
-    /// Once per position with deliveries: the bands whose morph nodes changed, pushed once each (D-006).
+    /// Once per position with deliveries (and after a state load): the bands whose morph nodes changed, pushed
+    /// once each (D-006); latency and tail; the band-count / latency dip request and the alignment context; the
+    /// contribution targets.
     void onParamsDelivered(std::size_t offset) noexcept;
     /// Disrumpo reads no events (a MIDI CC reaches it as a parameter through IMidiMapping, D-096).
     static void onEvent(const Steinberg::Vst::Event& /*event*/) noexcept {}
     /// No event cuts a slice: the render stays what it was when the events were ignored.
     [[nodiscard]] static bool cutsRender(const Steinberg::Vst::Event& /*event*/) noexcept { return false; }
-    /// Once per call, after the parameters: latency and tail, the first-block band-count case and,
-    /// when the call has samples, the spectrum mixdown and the topology and alignment requests.
-    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctxAtStart) noexcept;
+    /// The plugin's own cut source (block_slicer.h step 7, T3.29): the offset in the call where the running
+    /// band-count dip ramp ends, or where an alignment change waiting for the dry crossfade can apply; "none"
+    /// (SIZE_MAX) else. Asked at a slice start p (due when it returns p) and with p + 1 (where the slice ends).
+    [[nodiscard]] std::size_t nextCut(std::size_t from) const noexcept;
+    /// At that offset: the dip ramp's end (at the bottom the topology switches, the joining bands take this
+    /// cell's values) and a waiting alignment change.
+    void onCut(std::size_t offset) noexcept;
+    /// The first slice after activation (the slicer's reset()): the global gain, mix and contribution smoothers
+    /// start on their targets (no ramp from a stale value).
+    void snapToParameters() noexcept;
     /// Over [offset, offset + sliceSamples): the mod input and ModulationEngine::processCells (onModCell at a
     /// cell tick), the gain targets (per cell) and the band chunk loop.
     void render(std::size_t offset, std::size_t sliceSamples, const Krate::DSP::BlockContext& ctx) noexcept;
@@ -293,6 +301,19 @@ private:
     /// @brief A band-count or latency change is owed (the dip's reason to run).
     [[nodiscard]] bool topologyChangePending() const noexcept;
 
+    /// @brief The contribution smoothers of the first @p bands bands to 1 (the band contributes) or 0;
+    /// @p snap starts them there (T6.07).
+    void setContributionTargets(int bands, bool snap) noexcept;
+
+    /// @brief The per-band values of the current cell (onModCell) into bands [@p from, @p to): gain, pan,
+    /// the drive / mix / tone / bias offsets, the morph position and the sweep intensity. onModCell pushes
+    /// every band; a dip that switches the topology (onCut) pushes the bands that join.
+    void pushCellBandValues(int from, int to) noexcept;
+
+    /// @brief Where the current call is: the start of the slice being prepared or rendered (process() sets
+    /// 0, render() the end of each slice); nextCut's origin.
+    std::size_t callPos_ = 0;
+
     // ==========================================================================
     // Latency and tail (D-026, D-081, D-098, D-108, follow-up 5; fix plan T2.10)
     // The reported latency is the largest BandProcessor::getWorstCaseLatency() of
@@ -368,6 +389,13 @@ private:
     /// @brief The alignment context differs from what is applied.
     [[nodiscard]] bool contextChangePending() const noexcept {
         return targetFourX_ != appliedFourX_ || targetShift_ != appliedShift_;
+    }
+
+    /// @brief An alignment change that crossfades now: the latency is unchanged (else the dip's bottom
+    /// applies it), the dip is not fading out, and no dry crossfade runs.
+    [[nodiscard]] bool alignmentChangeApplicable() const noexcept {
+        return contextChangePending() && !latencyChangePending() && bandCountFade_ != BandCountFade::FadeOut &&
+               !dryXfading_;
     }
 
     // ==========================================================================
@@ -446,7 +474,8 @@ private:
 
     // ==========================================================================
     // Host-block slicer (block-rate adoption step 1, T3.27). The slicer reads the
-    // parameter queues (BlockStart: the last point), the transport (HostTransport:
+    // parameter queues (policyOf: Discrete at each point's offset, Continuous at the
+    // modulation cell's ticks, T3.29), the transport (HostTransport:
     // kTempoValid, finite and > 0, else the last valid tempo, 120 before any, BR-141)
     // and cuts the call on absolute multiples of kMaxSlice. Heap-allocated with the
     // object: about 300 KiB, too large for a Processor that lives on a stack (tests).
@@ -464,12 +493,8 @@ private:
     float* callOutR_ = nullptr;
     /// A zeroed input for a missing input bus, one slice long; never written.
     std::array<float, kMaxSlice> silentInput_{};
-    /// onCallStart ran with samples: process() publishes the meters and the spectrum after run().
+    /// render() ran in this call: process() publishes the meters and the spectrum after run().
     bool callRendered_ = false;
-    /// The first audio block since activation (onCallStart): render() snaps the smoothers to their targets.
-    bool firstAudioBlock_ = false;
-    /// The contribution targets are set once per call, at its first slice.
-    bool callTargetsPending_ = false;
     /// The modulated global values onModCell computed for render()'s targets (normalized).
     float callModInputGain_ = 0.5f;
     float callModOutputGain_ = 0.5f;

@@ -56,7 +56,11 @@
 //      offset 0 of the next call.
 //   7. deliverPendingBefore(offset): every pending Continuous / Controller value
 //      as it stood at S + offset - 1 (the slicer calls it before a Discrete or
-//      Trigger point is delivered at offset; stepDue() tells it one is).
+//      Trigger point is delivered at offset; stepDue() tells it one is). Call
+//      order beats sample position (ruling T3.3 (a)): before a step at offset
+//      0, a value carried from a zero-length call (rule 6) is delivered as
+//      itself, and the later call's own point of that ID at offset 0 follows
+//      the step, delivered even when equal (never merged across the step).
 //   8. dropPending() (audio thread, a state was loaded after these points):
 //      forgets every pending value, anchor and last delivered value; the next
 //      point of an ID starts a fresh episode. setState never calls this object.
@@ -294,12 +298,22 @@ public:
         }
     }
 
-    /// Every pending Continuous and Controller value as it stood at S + offset - 1, change-only.
+    /// Every pending Continuous and Controller value as it stood at S + offset - 1, change-only. Rule 7a (call order
+    /// beats sample position, ruling T3.3 (a)): before a step at offset 0, a value a zero-length call carried to S is
+    /// delivered as itself, though it sits at S; this call's own point at S then follows the step and is delivered
+    /// even when equal (both are delivered, in call order: never merged across the step).
     template <class F>
     void deliverPendingBefore(std::size_t offset, F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per pending value
         const std::int64_t x = start_ + static_cast<std::int64_t>(offset) - 1;
         for (std::size_t k = 0; k < numPending_; ++k) {
             Entry& e = entries_[pendingList_[k]];
+            if (e.callCarried && x < start_) {
+                deliverIfChanged(e, e.carriedVal, onValue);
+                if (e.count > 0 && pool_[e.first].offset == 0) {
+                    e.delivered = false;  // the own point at S comes after the step
+                }
+                continue;
+            }
             double v = 0.0;
             if (x < e.episodeStart || !valueAt(e, x, v)) {
                 continue;
@@ -318,6 +332,15 @@ public:
         numBlockStart_ = 0;
         while (numPending_ > 0) {
             Entry& e = entries_[pendingList_[0]];
+            if (e.carried) {
+                // A zero-length call's point, still waiting for the next call's start (rule 6): it is the value,
+                // and the anchor of the next curve (it was never in the pool, so lastValue would read the stale
+                // hold)
+                e.carried = false;
+                e.holdKnown = true;
+                e.holdPos = start_ - 1;
+                e.holdVal = e.carriedVal;
+            }
             deliverIfChanged(e, lastValue(e), onValue);
             endPending(0);
         }

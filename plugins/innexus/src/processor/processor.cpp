@@ -387,15 +387,15 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // The guard restores the host's FP environment on scope exit.
     const Krate::DSP::ScopedDenormalMode denormalGuard;
 
-    // Block-rate adoption landing 1 (T3.30): the shared slicer (block_slicer.h) reads the parameter queues (onParam,
-    // every ID BlockStart, before the first slice), the transport and the event list (onEvent, every event at the call
-    // start, after onCallStart), and renders the call as one slice, render(0, total). A call with no samples or no
-    // usable main output (mono or stereo, FR-013) runs onCallStart and the events and renders nothing.
+    // The shared slicer (block_slicer.h) reads the parameter queues, the transport and the event list, and cuts the
+    // call (landing 3a, T3.32): every parameter point reaches onParam at its own sample (steps and triggers at their
+    // offsets, curve values at reference-cell ticks), every event reaches onEvent at the slice start equal to its
+    // offset, and render(offset, n) runs each slice. A call with no samples or no usable main output (mono or stereo,
+    // FR-013) runs onCallStart, applies the steps and the events, and renders nothing.
     callData_ = &data;
     callRendered_ = false;
     callHasSoundOutput_ = false;
-    const Steinberg::tresult result = slicer_->run(
-        data, *this, {.needsAudioOut = true, .eventsAtCallStart = true, .acceptsMonoOut = true});
+    const Steinberg::tresult result = slicer_->run(data, *this, {.needsAudioOut = true, .acceptsMonoOut = true});
     callData_ = nullptr;
 
     // The publishing, after a call that rendered to its end (render() returns early on the silent path).
@@ -566,6 +566,24 @@ void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContex
     // dereferenced on the UI thread -- a latent use-after-free on teardown, and
     // invalid whenever the host runs the controller in a separate process.
 
+    // The values render() reads
+    callAnalysis_ = analysis;
+    callNewLiveFrame_ = newLiveFrameThisBlock;
+}
+
+// ==============================================================================
+// Reference-cell tick (the shared slicer's handler, block-rate landings 2 and 3a, T3.31 and T3.32)
+// ==============================================================================
+// The work that ran once per call now runs once per cell. The ADSR setters and the modulator rate targets run here:
+// the slicer calls onCell(p) after the tick's parameter deliveries and before the events at p, so a note-on at a tick
+// sees the tick's ADSR values (the setters run whether or not a voice sounds, as they ran in every call). The rest of
+// the cell's work is done by the slice that starts here (render), after the slice's control regions, so a freeze,
+// recall or filter change delivered at this position still reaches the frame loaded at this tick, as it did when the
+// work ran in the call: at 44.1 kHz / 512 the order is the call's.
+void Processor::onCell(std::size_t /*offset*/) noexcept
+{
+    cellWorkDue_ = true;
+
     // --- Spec 124: ADSR envelope setup (MUST happen before MIDI events) ---
     // Curve setters enable table processing mode. If called AFTER gate(true),
     // the phase increment is never initialized for the table path, producing
@@ -607,21 +625,36 @@ void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContex
         }
     }
 
-    // The values render() reads (the events in between keep the ADSR gate of the call start, as before)
-    callAnalysis_ = analysis;
-    callNewLiveFrame_ = newLiveFrameThisBlock;
+    // The ADSR gate render() reads until the next tick
     callAdsrActive_ = adsrActive;
+
+    // The modulator rate targets on the tick's tempo
+    updateModRateTargets();
 }
 
-// ==============================================================================
-// Reference-cell tick (the shared slicer's handler, block-rate landing 2, T3.31)
-// ==============================================================================
-// The work that ran once per call now runs once per cell. It is done by the slice that starts here (render), after
-// the call's per-call regions on a first slice, so a freeze, recall or filter change of this call still reaches the
-// frame loaded at this tick, as it did when the work ran in the call: at 44.1 kHz / 512 the order is the call's.
-void Processor::onCell(std::size_t /*offset*/) noexcept
+// --- M6: modulator rate targets (FR-024, FR-033) ---
+// At every tick (the sync rate reads tempoBPM_, the call's host tempo, onCallStart; a free rate is a Continuous value,
+// which changes only at ticks) and after every delivery (onParamsDelivered: an enable, sync or note-value step lands at
+// its own offset). The rest of the modulator parameters are read per slice (render, evolution-mod).
+void Processor::updateModRateTargets() noexcept
 {
-    cellWorkDue_ = true;
+    const auto modRateTarget = [this](const std::atomic<float>& rateSync, const std::atomic<float>& noteValue,
+                                      const std::atomic<float>& rate) noexcept {
+        if (rateSync.load(std::memory_order_relaxed) > 0.5f)
+        {
+            const float noteNorm = noteValue.load(std::memory_order_relaxed);
+            const int noteIdx = std::clamp(static_cast<int>(std::round(noteNorm * 20.0f)), 0, 20);
+            const auto mapping = Krate::DSP::getNoteValueFromDropdown(noteIdx);
+            const float beats = Krate::DSP::getBeatsForNote(mapping.note, mapping.modifier);
+            const auto ratePlain = static_cast<float>(tempoBPM_ / (60.0 * static_cast<double>(beats)));
+            return std::clamp(ratePlain, 0.01f, 100.0f);
+        }
+        return kModRateHzRange.toPlain(rate.load(std::memory_order_relaxed));
+    };
+    if (mod1Enable_.load(std::memory_order_relaxed) > 0.5f)
+        mod1RateSmoother_.setTarget(modRateTarget(mod1RateSync_, mod1NoteValue_, mod1Rate_));
+    if (mod2Enable_.load(std::memory_order_relaxed) > 0.5f)
+        mod2RateSmoother_.setTarget(modRateTarget(mod2RateSync_, mod2NoteValue_, mod2Rate_));
 }
 
 // ==============================================================================
@@ -635,11 +668,12 @@ void Processor::snapToParameters() noexcept
 // ==============================================================================
 // Render (the shared slicer's handler)
 // ==============================================================================
-// The MIDI events of the call were handed over (onEvent) before this. Landing 2 (T3.31): the slicer cuts the call at
-// every reference-cell tick (wantsCell). The per-call regions (triggers, block-params, freeze-filter, the live-frame
-// gate, evolution-mod, voice-setup) run on the call's first slice (offset 0) and keep their values in the call*_
-// members; the cell's work runs at the start of the slice that begins on a tick; the per-sample regions run over
-// [offset, offset + n) of every slice.
+// The slicer cuts the call at every reference-cell tick (wantsCell, T3.31), at every parameter step or trigger and at
+// every event (T3.32); the steps and events at this slice's start were delivered before this. The control regions
+// (triggers, block-params, freeze-filter, evolution-mod, voice-setup) run at the start of every slice, since a step
+// or an event can change what they read at any slice start; the cell's work runs at the start of the slice that
+// begins on a tick; the per-sample regions run over [offset, offset + n). Only the live-frame load keeps the call's
+// cadence (its first slice) until the sidechain path moves into the slices (T3.33).
 void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& /*ctx*/)
 {
     const bool firstSlice = (offset == 0);
@@ -681,13 +715,13 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
     // =========================================================================
     // M5: Recall Trigger Detection (FR-011, FR-012, FR-013, FR-015)
-    // Fires at block start, BEFORE capture detection (T057).
+    // Fires at the start of the slice that begins at the trigger point (Trigger policy, T3.32), BEFORE capture
+    // detection (T057).
     // Must run before the early-return so recall works even with no note/analysis.
     // =========================================================================
-    // Set when this call's recall, freeze engagement or filter-type change gave the frozen morph a new frame: it is
+    // Set when this slice's recall, freeze engagement or filter-type change gave the frozen morph a new frame: it is
     // loaded in this slice, not only at the next cell tick (T3.31).
     bool frozenFrameChanged = false;
-    if (firstSlice)
     {
         const float currentRecallTrigger =
             memoryRecall_.load(std::memory_order_relaxed);
@@ -766,7 +800,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                 auto* queue = data.outputParameterChanges->addParameterData(
                     kMemoryRecallId, index);
                 if (queue)
-                    queue->addPoint(0, 0.0, index);
+                    queue->addPoint(sliceBegin, 0.0, index);
             }
         }
 
@@ -776,10 +810,10 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
     // =========================================================================
     // M5: Capture Trigger Detection (FR-006, FR-007, FR-008, FR-009)
-    // Fires at block start, BEFORE any filter application (pre-filter capture).
+    // Fires at the start of the slice that begins at the trigger point (T3.32), BEFORE any filter application
+    // (pre-filter capture).
     // Must run before the early-return so capture works even with no note/analysis.
     // =========================================================================
-    if (firstSlice)
     {
         const float currentCaptureTrigger =
             memoryCapture_.load(std::memory_order_relaxed);
@@ -859,7 +893,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                 auto* queue = data.outputParameterChanges->addParameterData(
                     kMemoryCaptureId, index);
                 if (queue)
-                    queue->addPoint(0, 0.0, index);
+                    queue->addPoint(sliceBegin, 0.0, index);
             }
         }
 
@@ -870,7 +904,6 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // so that engaging freeze with no analysis still captures an empty frame.
     // This block runs only when the early return would fire; the main freeze
     // detection block handles the normal (has-analysis) case.
-    if (firstSlice)
     {
         bool anyActive = false;
         for (const auto& v : voices_) { if (v.active) { anyActive = true; break; } }
@@ -923,13 +956,12 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         }
     }
 
-    // The per-call parameter reads run on the call's first slice; every slice reads the call*_ members (T3.31).
-    // Read here, used by voice-setup (first slice only as well)
+    // The parameter reads run at the start of every slice (T3.32) into the call*_ members the slice reads.
+    // Read here, used by voice-setup
     int targetResonanceType = 0;
     float bodySize = 0.0f;
     float bodyMaterial = 0.0f;
     float bodyMix = 0.0f;
-    if (firstSlice)
     {
         // Hoist voice mode early (needed for all-voice operations below)
         const float voiceModeNormEarly = voiceMode_.load(std::memory_order_relaxed);
@@ -938,7 +970,10 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         constexpr int kVoiceCountsEarly[] = {1, 4, 8};
         const int maxVoicesEarly = kVoiceCountsEarly[voiceModeIdxEarly];
 
-        // --- Update inharmonicity from parameter (all voices) ---
+        // --- Update inharmonicity from parameter (all voices), on the cell's slice only ---
+        // A Continuous value, changed only at ticks; the bank's setter recomputes the anti-aliasing gains from the
+        // modulated detune, so running it at every slice start would make the render depend on the slicing (T3.32).
+        if (cellWorkDue_)
         {
             float inharm = inharmonicityAmount_.load(std::memory_order_relaxed);
             for (int vi = 0; vi < maxVoicesEarly; ++vi)
@@ -1017,7 +1052,6 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // =========================================================================
     // M4: Manual Freeze Detection (FR-001, FR-002, FR-003, FR-007, FR-008)
     // =========================================================================
-    if (firstSlice)
     {
         const bool currentFreezeState = freeze_.load(std::memory_order_relaxed) > 0.5f;
 
@@ -1078,7 +1112,6 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // M4: Harmonic Filter mask recomputation (FR-019 to FR-025, T081)
     // Recompute when filter type changes; mask is applied per-frame below.
     // =========================================================================
-    if (firstSlice)
     {
         const float filterNorm = harmonicFilterType_.load(std::memory_order_relaxed);
         const int newFilterType = std::clamp(
@@ -1121,7 +1154,6 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     }
 
     // M6: Read modulator enable flags (used in frame loading and per-sample loop)
-    if (firstSlice)
     {
         callMod1Enabled_ = mod1Enable_.load(std::memory_order_relaxed) > 0.5f;
         callMod2Enabled_ = mod2Enable_.load(std::memory_order_relaxed) > 0.5f;
@@ -1205,7 +1237,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // FR-007: Skip when manual freeze is active (manual takes priority)
     // A gated frame (f0=0, confidence=0) from the noise gate still enters this
     // block so the confidence gate can trigger freeze + spectral decay.
-    // Once per call: on its first slice (T3.31).
+    // Once per call: on its first slice (T3.31); kept in T3.32, the sidechain path moves into the slices in T3.33.
     const bool hasLiveF0 = currentLiveFrame_.f0 > 0.0f;
     const bool gotGatedFrame = newLiveFrameThisBlock && !hasLiveF0;
     bool decayActivatedHere = false;
@@ -1297,8 +1329,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // When evolution is enabled AND blend is NOT enabled, the evolution engine
     // overrides the normal morph/freeze frame selection path (FR-022).
     // =========================================================================
-    // Once per call: on its first slice (T3.31).
-    if (firstSlice)
+    // At the start of every slice (T3.32).
     {
         callEvolutionEnabled_ = evolutionEnable_.load(std::memory_order_relaxed) > 0.5f;
         callBlendEnabled_ = blendEnable_.load(std::memory_order_relaxed) > 0.5f;
@@ -1307,7 +1338,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     const bool blendEnabled = callBlendEnabled_;
 
     // Update evolution engine parameters from smoothers (FR-023)
-    if (firstSlice && evolutionEnabled)
+    if (evolutionEnabled)
     {
         // Speed: denormalize from [0,1] to [0.01, 10.0] Hz
         const float speedNorm = evolutionSpeed_.load(std::memory_order_relaxed);
@@ -1327,35 +1358,17 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     }
 
     // --- M6: Update stereo spread and detune spread from smoothers ---
-    if (firstSlice)
     {
         stereoSpreadSmoother_.setTarget(stereoSpread_.load(std::memory_order_relaxed));
         detuneSpreadSmoother_.setTarget(detuneSpread_.load(std::memory_order_relaxed));
     }
 
-    // --- M6: Update modulator parameters (FR-024, FR-033) ---
-    if (firstSlice && mod1Enabled)
+    // --- M6: Update modulator parameters (FR-024, FR-033); the rate targets are set on the cell (onCell) ---
+    if (mod1Enabled)
     {
         const float waveNorm = mod1Waveform_.load(std::memory_order_relaxed);
         mod1_.setWaveform(static_cast<ModulatorWaveform>(
             std::clamp(static_cast<int>(std::round(waveNorm * 4.0f)), 0, 4)));
-
-        float mod1RatePlain;
-        if (mod1RateSync_.load(std::memory_order_relaxed) > 0.5f)
-        {
-            const float noteNorm = mod1NoteValue_.load(std::memory_order_relaxed);
-            const int noteIdx = std::clamp(static_cast<int>(std::round(noteNorm * 20.0f)), 0, 20);
-            const auto mapping = Krate::DSP::getNoteValueFromDropdown(noteIdx);
-            const float beats = Krate::DSP::getBeatsForNote(mapping.note, mapping.modifier);
-            mod1RatePlain = static_cast<float>(tempoBPM_ / (60.0 * static_cast<double>(beats)));
-            mod1RatePlain = std::clamp(mod1RatePlain, 0.01f, 100.0f);
-        }
-        else
-        {
-            const float rateNorm = mod1Rate_.load(std::memory_order_relaxed);
-            mod1RatePlain = kModRateHzRange.toPlain(rateNorm);
-        }
-        mod1RateSmoother_.setTarget(mod1RatePlain);
 
         const float depthVal = mod1Depth_.load(std::memory_order_relaxed);
         mod1DepthSmoother_.setTarget(depthVal);
@@ -1371,28 +1384,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             std::clamp(static_cast<int>(std::round(targetNorm * 2.0f)), 0, 2)));
     }
 
-    if (firstSlice && mod2Enabled)
+    if (mod2Enabled)
     {
         const float waveNorm = mod2Waveform_.load(std::memory_order_relaxed);
         mod2_.setWaveform(static_cast<ModulatorWaveform>(
             std::clamp(static_cast<int>(std::round(waveNorm * 4.0f)), 0, 4)));
-
-        float mod2RatePlain;
-        if (mod2RateSync_.load(std::memory_order_relaxed) > 0.5f)
-        {
-            const float noteNorm = mod2NoteValue_.load(std::memory_order_relaxed);
-            const int noteIdx = std::clamp(static_cast<int>(std::round(noteNorm * 20.0f)), 0, 20);
-            const auto mapping = Krate::DSP::getNoteValueFromDropdown(noteIdx);
-            const float beats = Krate::DSP::getBeatsForNote(mapping.note, mapping.modifier);
-            mod2RatePlain = static_cast<float>(tempoBPM_ / (60.0 * static_cast<double>(beats)));
-            mod2RatePlain = std::clamp(mod2RatePlain, 0.01f, 100.0f);
-        }
-        else
-        {
-            const float rateNorm = mod2Rate_.load(std::memory_order_relaxed);
-            mod2RatePlain = kModRateHzRange.toPlain(rateNorm);
-        }
-        mod2RateSmoother_.setTarget(mod2RatePlain);
 
         const float depthVal = mod2Depth_.load(std::memory_order_relaxed);
         mod2DepthSmoother_.setTarget(depthVal);
@@ -1412,8 +1408,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // The call's sound flag accumulates over its slices (cleared in process() before the slicer runs).
     bool hasSoundOutput = callHasSoundOutput_;
 
-    // Once per call: on its first slice (T3.31).
-    if (firstSlice)
+    // At the start of every slice (T3.32).
     {
         callHasResidual_ = isSidechainMode ? hasLiveResidual : hasSampleResidual;
 

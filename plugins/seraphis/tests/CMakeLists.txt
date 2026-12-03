@@ -35,6 +35,8 @@ add_executable(seraphis_tests
     # run (Catch2 reports "No tests ran" rather than a failure).
     unit/state_v3_test.cpp
     integration/effects_chain_test.cpp
+    integration/effects_send_grid_test.cpp   # block-rate T3.9: the send on the cell and the absolute chunk grid
+    integration/bloom_wander_grid_test.cpp   # block-rate T3.10: bloom hand-off at cell ticks / events, walks on the engine clock
     integration/effects_perf_test.cpp
 
     # Seraphis Phase 11 (specs/seraphis-phase11-ui): the organism-first editor.

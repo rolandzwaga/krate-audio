@@ -96,6 +96,8 @@ void Processor::resetAuditionVoices() noexcept
         auditionVoices_[v].reset();
         auditionAllocator_.voiceFinished(v);
     }
+    // No voice sounds: the polyphony gain is 1.
+    polyRamp_.snapTo(1.0f);
 }
 
 bool Processor::anyAuditionVoiceActive() const noexcept
@@ -150,8 +152,13 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
         arpCore_.prepareRetainingPanicNoteOff(sampleRate_, static_cast<size_t>(maxBlockSize_));
     else
         arpCore_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_));
-    for (auto& voice : auditionVoices_)
+    for (auto& voice : auditionVoices_) {
         voice.prepare(sampleRate_);
+        // Every voice renders at unit volume; the gain is applied per sample after the voices (render(), T3.24).
+        voice.setVolume(1.0f);
+    }
+    volumeSmoother_.configure(kAuditionVolumeSmoothMs, static_cast<float>(sampleRate_));
+    polyRamp_.configure(kAuditionPolyRiseMs, static_cast<float>(sampleRate_));
     (void)auditionAllocator_.setVoiceCount(kAuditionVoiceCount);
     // The reference cell (block-rate design 2.9): Continuous values reach the arp at its ticks, 512 samples at
     // 44.1 kHz and the same time at every rate. No controller clock and no cap (design section 3, Gradus). The
@@ -205,7 +212,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
             arpParams_.speedCurveEnabledFlags[i].load(std::memory_order_relaxed));
     }
 
-    const tresult result = slicer_->run(data, *this, {.needsAudioOut = false, .eventsAtCallStart = false});
+    const tresult result = slicer_->run(data, *this, {.needsAudioOut = false});
     // A call with no slice and no key (zero samples) still acts on its transport facts, as before.
     actOnHostCallFacts();
     callData_ = nullptr;
@@ -254,10 +261,10 @@ void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept
     applyParamsToEngine();
 }
 
-void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContext& /*ctx*/) noexcept
+void Processor::snapToParameters() noexcept
 {
-    // Empty since adoption step 3 (T3.23): the parameters reach the arp in onParamsDelivered, the transport per
-    // slice in render() and actOnHostCallFacts().
+    // A static setting renders at its delivered volume from the first sample; automation glides on the smoother.
+    volumeSmoother_.snapTo(auditionVolume_.load(std::memory_order_relaxed));
 }
 
 void Processor::actOnHostCallFacts() noexcept
@@ -380,6 +387,94 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // standalone) the Sequencer has no transport to follow, so it keeps running too.
     blockCtx.isPlaying = !callHasContext_ || !isSequencer || ctx.isPlaying;
 
+    // --- 8. Audio output: audition voice ---
+    // The main bus through the shared guard (process_bus.h, BR-134): an inactive bus has null channel pointers, and
+    // with no usable bus nothing is cleared, no audition voice advances and no flag is written.
+    // The audition voices take the arp and echo events at their sample offsets (BR-073, BR-195): each arp piece below
+    // is cut at its events by the shared renderAtItems, and the voices render between them. The arp overwrites its
+    // event span per piece, so the slice is cleared here and each piece renders its own samples.
+    const Krate::Plugins::StereoOut out = Krate::Plugins::resolveMainOut(data);
+    const bool auditionOn = auditionEnabled_.load(std::memory_order_relaxed);
+    if (out.valid) {
+        for (size_t s = 0; s < n; ++s) {
+            out.left[offset + s] = 0.0f;
+            out.right[offset + s] = 0.0f;
+        }
+    }
+    const int waveform = auditionWaveform_.load(std::memory_order_relaxed);
+    const float decayMs = auditionDecay_.load(std::memory_order_relaxed);
+    const float userVolume = auditionVolume_.load(std::memory_order_relaxed);
+
+    // One event to the voice pool. NoteOn only while audition is on. NoteOff unconditionally: a note started while
+    // audition was on must still be released if the user switches audition off mid-note; if it was never started the
+    // allocator simply returns an empty span. Events at one offset keep their list order.
+    const auto applyToAudition = [this, auditionOn](const ArpEvent& evt) noexcept {
+        if (evt.type == ArpEvent::Type::NoteOn) {
+            if (auditionOn) {
+                dispatchAuditionEvents(auditionAllocator_.noteOn(evt.note, evt.velocity));
+            }
+        } else if (evt.type == ArpEvent::Type::NoteOff) {
+            dispatchAuditionEvents(auditionAllocator_.noteOff(evt.note));
+        }
+    };
+
+    // The polyphony gain toward 1/N (1 for N <= 1). Polyphony headroom: voices accumulate into the same buffer, so
+    // N of them at the user's volume would sum past full scale. Scale by 1/N, not the usual equal-power 1/sqrt(N).
+    // Equal-power assumes the voices are decorrelated, and here they are not: a chord strikes every voice at the
+    // same sample, from the same waveform, with phase starting at zero, so their peaks stack exactly. Measured: an
+    // 8-note chord under 1/sqrt(N) peaked at 1.99. 1/N is the only scale that provably cannot clip, and it leaves the
+    // single-voice case (N == 1) at exactly the level this monitor had when it was monophonic. The cost is that a
+    // chord whose voices later decorrelate sounds quieter than the sum of its parts -- acceptable for an audition
+    // monitor, and preferable to clipping.
+    // The gain changes at the sample where a voice starts or ends, never at a block boundary (BR-197): a falling
+    // target (a voice started) is taken at once, so the gain is never above 1/N of the voices sounding; a rising
+    // target (a voice ended) glides up over kAuditionPolyRiseMs, so the survivors do not jump +6 dB.
+    const auto setPolyTarget = [this](size_t sounding) noexcept {
+        const float target = (sounding > 1) ? 1.0f / static_cast<float>(sounding) : 1.0f;
+        if (target < polyRamp_.getCurrentValue()) {
+            polyRamp_.snapTo(target);
+        } else if (target != polyRamp_.getTarget()) {
+            polyRamp_.setTarget(target);
+        }
+    };
+
+    // One segment between events: every sounding voice renders at unit volume into the cleared buffer, then one
+    // per-sample gain, the user volume on its smoother times the polyphony gain, with N dropping by one at the
+    // sample where each voice's release ends.
+    const auto renderAuditionSegment = [&](float* segL, float* segR, size_t len) noexcept {
+        volumeSmoother_.setTarget(userVolume);
+        size_t sounding = 0;
+        size_t numEnds = 0;
+        for (size_t v = 0; v < kAuditionVoiceCount; ++v) {
+            auto& voice = auditionVoices_[v];
+            if (!voice.isActive()) continue;
+            ++sounding;
+            voice.setWaveform(waveform);
+            voice.setDecay(decayMs);
+            const size_t written = voice.processBlock(segL, segR, len);
+            // A voice clears active_ from inside processBlock when its release finishes; hand the slot back so it
+            // can be reused, and keep the sample where it ended.
+            if (!voice.isActive()) {
+                auditionVoiceEnds_[numEnds++] = written;
+                auditionAllocator_.voiceFinished(v);
+            }
+        }
+        std::sort(auditionVoiceEnds_.begin(), auditionVoiceEnds_.begin() + static_cast<std::ptrdiff_t>(numEnds));
+        size_t nextEnd = 0;
+        for (size_t s = 0; s < len; ++s) {
+            if (s == 0 || (nextEnd < numEnds && auditionVoiceEnds_[nextEnd] <= s)) {
+                while (nextEnd < numEnds && auditionVoiceEnds_[nextEnd] <= s) {
+                    --sounding;
+                    ++nextEnd;
+                }
+                setPolyTarget(sounding);
+            }
+            const float gain = volumeSmoother_.process() * polyRamp_.process();
+            segL[s] *= gain;
+            segR[s] *= gain;
+        }
+    };
+
     // The arp walks the slice in pieces: when its 128-event span fills it stops at an event position and
     // reports the samples it walked, and the next piece starts there with a fresh span (BR-030, BR-072).
     // Each piece's events go through the echoes and out before the next piece, at offsets from the call start
@@ -433,12 +528,6 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                     outEvent.noteOn.tuning = 0.0f;
                     outEvent.noteOn.length = 0;
                     data.outputEvents->addEvent(outEvent);
-
-                    // Feed audition voice
-                    if (auditionEnabled_.load(std::memory_order_relaxed)) {
-                        dispatchAuditionEvents(
-                            auditionAllocator_.noteOn(evt.note, evt.velocity));
-                    }
                 } else if (evt.type == ArpEvent::Type::NoteOff) {
                     outEvent.type = Event::kNoteOffEvent;
                     outEvent.noteOff.channel = 0;
@@ -447,76 +536,30 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                     outEvent.noteOff.noteId = -1;  // Gradus doesn't track note IDs
                     outEvent.noteOff.tuning = 0.0f;
                     data.outputEvents->addEvent(outEvent);
-
-                    // Feed audition voice
-                    // Unconditional, like the note-on used to be gated: a note
-                    // started while audition was on must still be released if the
-                    // user switches audition off mid-note. If it was never started
-                    // the allocator simply returns an empty span.
-                    dispatchAuditionEvents(auditionAllocator_.noteOff(evt.note));
                 }
             }
+        }
+
+        // --- 8b. The audition for this piece, cut at its events (shared renderAtItems, BR-073) ---
+        // Without a usable bus or with audition off nothing renders: the events still reach the pool (n = 0 applies
+        // them all), as they did before.
+        const std::span<const ArpEvent> pieceEvents(combinedEvents_.data(), numCombinedEvents);
+        if (out.valid && auditionOn) {
+            float* pieceL = out.left + offset + pieceStart;
+            float* pieceR = out.right + offset + pieceStart;
+            Krate::Plugins::renderAtItems(pieceEvents, consumed, applyToAudition,
+                                          [&](size_t segStart, size_t segLen) noexcept {
+                                              renderAuditionSegment(pieceL + segStart, pieceR + segStart, segLen);
+                                          });
+        } else {
+            Krate::Plugins::renderAtItems(pieceEvents, 0, applyToAudition, [](size_t, size_t) noexcept {});
         }
         pieceStart += consumed;
     } while (pieceStart < callSamples);
 
-    // --- 8. Audio output: audition voice ---
-    // The main bus through the shared guard (process_bus.h, BR-134): an inactive bus has null channel pointers, and
-    // with no usable bus nothing is cleared, no audition voice advances and no flag is written.
-    const Krate::Plugins::StereoOut out = Krate::Plugins::resolveMainOut(data);
+    // --- 8c. Audition switched off, silence flags ---
     if (out.valid) {
-        auto numSamples = n;
-        float* outL = out.left + offset;
-        float* outR = out.right + offset;
-
-        // Clear buffers
-        for (size_t s = 0; s < numSamples; ++s) {
-            outL[s] = 0.0f;
-            outR[s] = 0.0f;
-        }
-
-        // Apply audition voice params and render the pool
-        const bool auditionOn = auditionEnabled_.load(std::memory_order_relaxed);
-        if (auditionOn) {
-            const int waveform = auditionWaveform_.load(std::memory_order_relaxed);
-            const float decayMs = auditionDecay_.load(std::memory_order_relaxed);
-            const float userVolume = auditionVolume_.load(std::memory_order_relaxed);
-
-            // Polyphony headroom. Voices accumulate into the same buffer, so N
-            // of them at the user's volume would sum past full scale.
-            //
-            // Scale by 1/N, not the usual equal-power 1/sqrt(N). Equal-power
-            // assumes the voices are decorrelated, and here they are not: a
-            // chord strikes every voice in the same block, from the same
-            // waveform, with phase starting at zero, so their peaks stack
-            // exactly. Measured: an 8-note chord under 1/sqrt(N) peaked at 1.99.
-            // 1/N is the only scale that provably cannot clip, and it leaves the
-            // single-voice case (N == 1) at exactly the level this monitor had
-            // when it was monophonic. The cost is that a chord whose voices
-            // later decorrelate sounds quieter than the sum of its parts --
-            // acceptable for an audition monitor, and preferable to clipping.
-            //
-            // The gain steps at block boundaries when polyphony changes, which
-            // coincides with a new note's own attack.
-            size_t soundingVoices = 0;
-            for (const auto& voice : auditionVoices_)
-                if (voice.isActive()) ++soundingVoices;
-            const float polyScale = (soundingVoices > 1)
-                ? 1.0f / static_cast<float>(soundingVoices)
-                : 1.0f;
-
-            for (size_t v = 0; v < kAuditionVoiceCount; ++v) {
-                auto& voice = auditionVoices_[v];
-                if (!voice.isActive()) continue;
-                voice.setWaveform(waveform);
-                voice.setDecay(decayMs);
-                voice.setVolume(userVolume * polyScale);
-                voice.processBlock(outL, outR, numSamples);
-                // A voice clears active_ from inside processBlock when its
-                // release finishes; hand the slot back so it can be reused.
-                if (!voice.isActive()) auditionAllocator_.voiceFinished(v);
-            }
-        } else if (anyAuditionVoiceActive()) {
+        if (!auditionOn && anyAuditionVoiceActive()) {
             // Voices stop being rendered the moment audition is switched off,
             // and AuditionVoice::active_ only clears from inside processBlock --
             // so without this they would stay flagged active forever, and the

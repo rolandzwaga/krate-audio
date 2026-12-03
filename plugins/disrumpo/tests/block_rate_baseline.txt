@@ -1,433 +1,4 @@
 # Disrumpo block-rate baseline: rows that fail today; only shrinks (specs/block-rate-audit/)
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|192k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/1 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/127 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/256 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_0|automation|block-null|96k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/2 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/441 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/64 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|96k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_1|automation|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|192k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/100 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/128 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/16 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/480 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|44.1k/varying vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_automation_2|automation|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|192k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/1 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/127 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/256 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_0|band-count|block-null|96k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/2 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/441 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/64 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|96k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_1|band-count|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|192k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/100 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/128 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/16 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/480 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|44.1k/varying vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_band-count_2|band-count|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|192k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/1 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/127 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/256 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_0|drive-extremes|block-null|96k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/2 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/441 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/64 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|96k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_1|drive-extremes|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|192k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/100 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/128 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/16 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/480 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|44.1k/varying vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_drive-extremes_2|drive-extremes|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|192k/2048 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/1 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/127 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/256 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/32 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_0|mod-drive-tone|block-null|96k/32 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/2 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/441 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/64 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|96k/2048 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_1|mod-drive-tone|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|192k/32 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/100 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/128 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/16 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/480 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|44.1k/varying vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-drive-tone_2|mod-drive-tone|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|192k/2048 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/1 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/127 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/256 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/32 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_0|mod-lfo|block-null|96k/32 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/2 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/441 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/64 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|96k/2048 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_1|mod-lfo|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|192k/32 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/100 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/128 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/16 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/480 vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|44.1k/varying vs 512|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-lfo_2|mod-lfo|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-014, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|192k/2048 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/1 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/127 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/256 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/32 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_0|mod-sources|block-null|96k/32 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/2 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/441 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/64 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|96k/2048 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_1|mod-sources|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|192k/32 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/100 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/128 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/16 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/480 vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|44.1k/varying vs 512|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_mod-sources_2|mod-sources|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-014, BR-016, BR-121, BR-143
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|192k/2048 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/1 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/127 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/256 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/32 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_0|morph-os|block-null|96k/32 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/2 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/441 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/64 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|96k/2048 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_1|morph-os|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|192k/32 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/100 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/128 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/16 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/480 vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|44.1k/varying vs 512|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph-os_2|morph-os|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-018, BR-019
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|192k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/1 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/127 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/256 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_0|morph|block-null|96k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/2 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/441 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/64 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|96k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_1|morph|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|192k/32 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/100 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/128 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/16 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/480 vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|44.1k/varying vs 512|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_morph_2|morph|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-018
-Disrumpo_BlockRate_Null_os-switch_0|os-switch|block-null|192k/2048 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_0|os-switch|block-null|44.1k/1 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_0|os-switch|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_0|os-switch|block-null|44.1k/127 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_0|os-switch|block-null|44.1k/256 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_0|os-switch|block-null|44.1k/32 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_0|os-switch|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_0|os-switch|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_0|os-switch|block-null|96k/32 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_1|os-switch|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_1|os-switch|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_1|os-switch|block-null|44.1k/2 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_1|os-switch|block-null|44.1k/441 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_1|os-switch|block-null|44.1k/64 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_1|os-switch|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_1|os-switch|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_1|os-switch|block-null|96k/2048 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_2|os-switch|block-null|192k/32 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_2|os-switch|block-null|44.1k/100 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_2|os-switch|block-null|44.1k/128 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_2|os-switch|block-null|44.1k/16 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_2|os-switch|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_2|os-switch|block-null|44.1k/480 vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_os-switch_2|os-switch|block-null|44.1k/varying vs 512|residual_peak_db  # BR-019
-Disrumpo_BlockRate_Null_sweep-lfo_0|sweep-lfo|block-null|192k/2048 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_0|sweep-lfo|block-null|44.1k/1 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_0|sweep-lfo|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_0|sweep-lfo|block-null|44.1k/127 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_0|sweep-lfo|block-null|44.1k/32 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_0|sweep-lfo|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_0|sweep-lfo|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_1|sweep-lfo|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_1|sweep-lfo|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_1|sweep-lfo|block-null|44.1k/2 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_1|sweep-lfo|block-null|44.1k/441 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_1|sweep-lfo|block-null|44.1k/64 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_1|sweep-lfo|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_1|sweep-lfo|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_1|sweep-lfo|block-null|96k/2048 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_2|sweep-lfo|block-null|44.1k/100 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_2|sweep-lfo|block-null|44.1k/128 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_2|sweep-lfo|block-null|44.1k/16 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_2|sweep-lfo|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_2|sweep-lfo|block-null|44.1k/480 vs 512|residual_peak_db  # BR-017
-Disrumpo_BlockRate_Null_sweep-lfo_2|sweep-lfo|block-null|44.1k/varying vs 512|residual_peak_db  # BR-017
 Disrumpo_BlockRate_Presets_Rate_0|preset:Bass/Dirty_Sub|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Bass/Dirty_Sub|rate|192k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Bass/Dirty_Sub|rate|192k vs 44.1k|release_ms  # unassigned
@@ -459,7 +30,6 @@ Disrumpo_BlockRate_Presets_Rate_0|preset:Chaos/Henon_Map|rate|96k vs 44.1k|centr
 Disrumpo_BlockRate_Presets_Rate_0|preset:Chaos/Henon_Map|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Chaos/Henon_Map|rate|96k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_0|preset:Chaos/Henon_Map|rate|96k vs 44.1k|release_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_0|preset:Chaos/Henon_Map|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Drums/Kick_Saturate|rate|192k vs 44.1k|decay_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Drums/Kick_Saturate|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Drums/Kick_Saturate|rate|96k vs 44.1k|attack_ms  # unassigned
@@ -469,6 +39,9 @@ Disrumpo_BlockRate_Presets_Rate_0|preset:Dynamic/Multi_Dynamic|rate|192k vs 44.1
 Disrumpo_BlockRate_Presets_Rate_0|preset:Dynamic/Multi_Dynamic|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Dynamic/Multi_Dynamic|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Dynamic/Multi_Dynamic|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_0|preset:Dynamic/Multi_Dynamic|rate|48k vs 44.1k|attack_ms  # BR-018 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_0|preset:Dynamic/Multi_Dynamic|rate|48k vs 44.1k|decay_ms  # BR-018 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_0|preset:Dynamic/Multi_Dynamic|rate|96k vs 44.1k|decay_ms  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_0|preset:Dynamic/Multi_Dynamic|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Alien_Voice|rate|192k vs 44.1k|attack_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Alien_Voice|rate|192k vs 44.1k|centroid_pct  # unassigned
@@ -484,23 +57,18 @@ Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Alien_Voice|rate|96k vs 44
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Alien_Voice|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Alien_Voice|rate|96k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|192k vs 44.1k|band_distance_db  # unassigned
-Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|192k vs 44.1k|centroid_pct  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|192k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|192k vs 44.1k|onset_ms[0]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|192k vs 44.1k|onset_ms[1]  # unassigned
-Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|192k vs 44.1k|rms_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|48k vs 44.1k|attack_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|48k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|48k vs 44.1k|onset_ms[0]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|48k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|48k vs 44.1k|release_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|96k vs 44.1k|attack_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|96k vs 44.1k|decay_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|96k vs 44.1k|onset_ms[0]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|96k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
-Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Experimental/Fractal_Noise|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Init/Init_1_Band|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Init/Init_1_Band|rate|96k vs 44.1k|latency_ms  # unassigned
@@ -555,7 +123,6 @@ Disrumpo_BlockRate_Presets_Rate_0|preset:Sweep/Resonant_Sweep|rate|192k vs 44.1k
 Disrumpo_BlockRate_Presets_Rate_0|preset:Sweep/Resonant_Sweep|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Sweep/Resonant_Sweep|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_0|preset:Sweep/Resonant_Sweep|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Multi_Band_Bass|rate|192k vs 44.1k|decay_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Multi_Band_Bass|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Multi_Band_Bass|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Multi_Band_Bass|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
@@ -563,23 +130,28 @@ Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Multi_Band_Bass|rate|96k vs 44.1k|
 Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Wavefold_Bass|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Wavefold_Bass|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Wavefold_Bass|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Wavefold_Bass|rate|96k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Wavefold_Bass|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Wavefold_Bass|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Bass/Wavefold_Bass|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|attack_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|centroid_pct  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|correlation  # BR-014, BR-017, BR-019 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|rms_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|48k vs 44.1k|centroid_pct  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|48k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|96k vs 44.1k|band_distance_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|96k vs 44.1k|centroid_pct  # BR-014, BR-017, BR-019 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|96k vs 44.1k|correlation  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|96k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_1|preset:Chaos/Lorenz_Drive|rate|96k vs 44.1k|rms_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Drums/Punchy_Clip|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Drums/Punchy_Clip|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Drums/Punchy_Clip|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
@@ -625,6 +197,7 @@ Disrumpo_BlockRate_Presets_Rate_1|preset:Experimental/Granular_Crush|rate|192k v
 Disrumpo_BlockRate_Presets_Rate_1|preset:Experimental/Granular_Crush|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Experimental/Granular_Crush|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Experimental/Granular_Crush|rate|96k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_1|preset:Experimental/Granular_Crush|rate|96k vs 44.1k|peak_db  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Experimental/Granular_Crush|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Experimental/Granular_Crush|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Init/Init_2_Bands|rate|192k vs 44.1k|latency_ms  # unassigned
@@ -684,7 +257,6 @@ Disrumpo_BlockRate_Presets_Rate_1|preset:Sweep/Ease_In_Morph|rate|48k vs 44.1k|o
 Disrumpo_BlockRate_Presets_Rate_1|preset:Sweep/Ease_In_Morph|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Sweep/Ease_In_Morph|rate|96k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Sweep/Ease_In_Morph|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_1|preset:Sweep/Ease_In_Morph|rate|96k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_1|preset:Sweep/Ease_In_Morph|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Sweep/Ease_In_Morph|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_1|preset:Sweep/Ease_In_Morph|rate|96k vs 44.1k|rms_db  # unassigned
@@ -716,18 +288,22 @@ Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Attractor_Pan|rate|96k vs 44.1k|r
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|correlation  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|peak_db  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|release_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|rms_db  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|48k vs 44.1k|band_distance_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|48k vs 44.1k|centroid_pct  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|48k vs 44.1k|correlation  # BR-014, BR-017, BR-019 ruled 2026-12-02
-Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|48k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
-Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|48k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|48k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|48k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|48k vs 44.1k|rms_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|96k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|96k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|96k vs 44.1k|correlation  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|96k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|96k vs 44.1k|release_ms  # unassigned
@@ -764,7 +340,9 @@ Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|192k 
 Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|192k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|192k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|48k vs 44.1k|onset_ms[1]  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|48k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|96k vs 44.1k|attack_ms  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|96k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Experimental/Quantize_Glitch|rate|96k vs 44.1k|release_ms  # unassigned
@@ -777,8 +355,8 @@ Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|192k vs 44.1k|
 Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|192k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|192k vs 44.1k|rms_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|48k vs 44.1k|band_distance_db  # unassigned
-Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|48k vs 44.1k|correlation  # unassigned
-Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|96k vs 44.1k|band_distance_db  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|48k vs 44.1k|centroid_pct  # BR-014, BR-017, BR-019 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|48k vs 44.1k|rms_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|96k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|96k vs 44.1k|correlation  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Leads/Ring_Mod_Lead|rate|96k vs 44.1k|latency_ms  # unassigned
@@ -861,6 +439,7 @@ Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|192k vs 44.1k|lat
 Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|192k vs 44.1k|rms_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|48k vs 44.1k|release_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|96k vs 44.1k|peak_db  # unassigned
@@ -889,11 +468,14 @@ Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Broken_Radio|rate|96k vs 4
 Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|192k vs 44.1k|band_distance_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|192k vs 44.1k|onset_ms[1]  # unassigned
+Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|192k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|192k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|192k vs 44.1k|rms_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|48k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|96k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|96k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_3|preset:Experimental/Ring_Chaos|rate|96k vs 44.1k|tail_minus60_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_3|preset:Init/Init_4_Bands|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Init/Init_4_Bands|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Leads/Screaming_Lead|rate|192k vs 44.1k|attack_ms  # unassigned
@@ -950,15 +532,14 @@ Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Frequency_Hunter|rate|96k vs 44.1
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Frequency_Hunter|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Frequency_Hunter|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|192k vs 44.1k|attack_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|192k vs 44.1k|centroid_pct  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|48k vs 44.1k|attack_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|48k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|96k vs 44.1k|attack_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_3|preset:Sweep/Step_Scanner|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Bass/Serge_Bass|rate|192k vs 44.1k|attack_ms  # unassigned
@@ -1009,8 +590,7 @@ Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|192k vs
 Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|48k vs 44.1k|attack_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|96k vs 44.1k|decay_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|48k vs 44.1k|decay_ms  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Experimental/Serge_Madness|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
@@ -1037,10 +617,10 @@ Disrumpo_BlockRate_Presets_Rate_4|preset:Leads/Temporal_Edge|rate|96k vs 44.1k|p
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|192k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|192k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|192k vs 44.1k|release_ms  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|96k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Morph/Four_Corners|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Morph/Four_Corners|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Morph/Four_Corners|rate|96k vs 44.1k|latency_ms  # unassigned
@@ -1074,18 +654,19 @@ Disrumpo_BlockRate_Presets_Rate_4|preset:Sweep/Synced_Pulse|rate|192k vs 44.1k|l
 Disrumpo_BlockRate_Presets_Rate_4|preset:Sweep/Synced_Pulse|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Sweep/Synced_Pulse|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Bass/Soft_Bass_Drive|rate|192k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_5|preset:Bass/Soft_Bass_Drive|rate|192k vs 44.1k|tail_minus60_ms  # BR-018 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_5|preset:Bass/Soft_Bass_Drive|rate|48k vs 44.1k|tail_minus60_ms  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_5|preset:Bass/Soft_Bass_Drive|rate|96k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_5|preset:Bass/Soft_Bass_Drive|rate|96k vs 44.1k|tail_minus60_ms  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|192k vs 44.1k|band_distance_db  # unassigned
-Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|192k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|192k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|192k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|192k vs 44.1k|release_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|48k vs 44.1k|onset_ms[1]  # unassigned
-Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|48k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|192k vs 44.1k|rms_db  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|96k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|96k vs 44.1k|onset_ms[1]  # unassigned
+Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|96k vs 44.1k|release_ms  # BR-018 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_5|preset:Chaos/Chua_Circuit|rate|96k vs 44.1k|rms_db  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_5|preset:Drums/Crushed_Beats|rate|192k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Drums/Crushed_Beats|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Drums/Crushed_Beats|rate|192k vs 44.1k|onset_ms[1]  # unassigned
@@ -1127,7 +708,6 @@ Disrumpo_BlockRate_Presets_Rate_5|preset:Experimental/Spectral_Scatter|rate|96k 
 Disrumpo_BlockRate_Presets_Rate_5|preset:Experimental/Spectral_Scatter|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|192k vs 44.1k|centroid_pct  # unassigned
-Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|192k vs 44.1k|correlation  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|192k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|192k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
@@ -1140,6 +720,7 @@ Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|48k vs 44.1k|onse
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|96k vs 44.1k|centroid_pct  # unassigned
+Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|96k vs 44.1k|correlation  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|96k vs 44.1k|onset_ms[0]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Chaos_Lead|rate|96k vs 44.1k|onset_ms[1]  # unassigned
@@ -1198,6 +779,7 @@ Disrumpo_BlockRate_Presets_Rate_5|preset:Sweep/Inverse_Link|rate|96k vs 44.1k|pe
 Disrumpo_BlockRate_Presets_Rate_5|preset:Sweep/Inverse_Link|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Sweep/Triangle_Wobble|rate|192k vs 44.1k|attack_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Sweep/Triangle_Wobble|rate|192k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_5|preset:Sweep/Triangle_Wobble|rate|192k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_5|preset:Sweep/Triangle_Wobble|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Sweep/Triangle_Wobble|rate|192k vs 44.1k|release_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_5|preset:Sweep/Triangle_Wobble|rate|48k vs 44.1k|attack_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
@@ -1214,6 +796,7 @@ Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|192k vs 44.1k|
 Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|192k vs 44.1k|rms_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|48k vs 44.1k|band_distance_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|48k vs 44.1k|decay_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|96k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|96k vs 44.1k|centroid_pct  # unassigned
@@ -1221,6 +804,7 @@ Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|96k vs 44.1k|c
 Disrumpo_BlockRate_Presets_Rate_6|preset:Chaos/Coupled_Chaos|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Drums/Dirty_Groove|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Drums/Dirty_Groove|rate|192k vs 44.1k|centroid_pct  # unassigned
+Disrumpo_BlockRate_Presets_Rate_6|preset:Drums/Dirty_Groove|rate|192k vs 44.1k|decay_ms  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Drums/Dirty_Groove|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Drums/Dirty_Groove|rate|192k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Drums/Dirty_Groove|rate|192k vs 44.1k|peak_db  # unassigned
@@ -1245,25 +829,23 @@ Disrumpo_BlockRate_Presets_Rate_6|preset:Dynamic/Transient_Punch|rate|96k vs 44.
 Disrumpo_BlockRate_Presets_Rate_6|preset:Dynamic/Transient_Punch|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Formant_Shift|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Formant_Shift|rate|96k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|attack_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|correlation  # unassigned
+Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|onset_ms[0]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|rms_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|48k vs 44.1k|correlation  # BR-014, BR-017, BR-019 ruled 2026-12-02
-Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|48k vs 44.1k|onset_ms[0]  # unassigned
-Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|48k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|96k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|96k vs 44.1k|centroid_pct  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|96k vs 44.1k|correlation  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|96k vs 44.1k|onset_ms[0]  # unassigned
-Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|96k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Leads/Feedback_Scream|rate|192k vs 44.1k|latency_ms  # unassigned
@@ -1279,10 +861,10 @@ Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/4-Bit_Retro|rate|192k vs 44.1k|de
 Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/4-Bit_Retro|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/4-Bit_Retro|rate|192k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/4-Bit_Retro|rate|192k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/4-Bit_Retro|rate|48k vs 44.1k|decay_ms  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/4-Bit_Retro|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/4-Bit_Retro|rate|96k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/4-Bit_Retro|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/4-Bit_Retro|rate|96k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/Sample_Rate_Crush|rate|192k vs 44.1k|attack_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/Sample_Rate_Crush|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Lo-Fi/Sample_Rate_Crush|rate|192k vs 44.1k|centroid_pct  # unassigned
@@ -1310,7 +892,6 @@ Disrumpo_BlockRate_Presets_Rate_6|preset:Morph/Wavefolder_Quad|rate|192k vs 44.1
 Disrumpo_BlockRate_Presets_Rate_6|preset:Morph/Wavefolder_Quad|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Morph/Wavefolder_Quad|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Morph/Wavefolder_Quad|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_6|preset:Morph/Wavefolder_Quad|rate|48k vs 44.1k|attack_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Morph/Wavefolder_Quad|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Morph/Wavefolder_Quad|rate|96k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Morph/Wavefolder_Quad|rate|96k vs 44.1k|release_ms  # unassigned
@@ -1332,24 +913,22 @@ Disrumpo_BlockRate_Presets_Rate_6|preset:Sweep/Low_Rumble|rate|96k vs 44.1k|late
 Disrumpo_BlockRate_Presets_Rate_6|preset:Sweep/Wah_Wah_Drive|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Sweep/Wah_Wah_Drive|rate|192k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Sweep/Wah_Wah_Drive|rate|192k vs 44.1k|peak_db  # unassigned
+Disrumpo_BlockRate_Presets_Rate_6|preset:Sweep/Wah_Wah_Drive|rate|48k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Sweep/Wah_Wah_Drive|rate|96k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_6|preset:Sweep/Wah_Wah_Drive|rate|96k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Sweep/Wah_Wah_Drive|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Bass/Tape_Warmth|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Bass/Tape_Warmth|rate|192k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Bass/Tape_Warmth|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Bass/Tape_Warmth|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Bass/Tape_Warmth|rate|96k vs 44.1k|onset_ms[1]  # unassigned
-Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|192k vs 44.1k|attack_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|192k vs 44.1k|centroid_pct  # unassigned
-Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|192k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|192k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|192k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|48k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|48k vs 44.1k|centroid_pct  # unassigned
-Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|48k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|48k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|96k vs 44.1k|band_distance_db  # unassigned
@@ -1378,6 +957,7 @@ Disrumpo_BlockRate_Presets_Rate_7|preset:Dynamic/Envelope_Morph|rate|192k vs 44.
 Disrumpo_BlockRate_Presets_Rate_7|preset:Dynamic/Envelope_Morph|rate|192k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Dynamic/Envelope_Morph|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Dynamic/Envelope_Morph|rate|192k vs 44.1k|release_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_7|preset:Dynamic/Envelope_Morph|rate|48k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Dynamic/Envelope_Morph|rate|48k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Dynamic/Envelope_Morph|rate|96k vs 44.1k|decay_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Dynamic/Envelope_Morph|rate|96k vs 44.1k|latency_ms  # unassigned
@@ -1404,10 +984,11 @@ Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|192k vs 44.1k|b
 Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|192k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|192k vs 44.1k|peak_db  # unassigned
-Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|192k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|48k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|48k vs 44.1k|peak_db  # BR-014, BR-017, BR-019 ruled 2026-12-02
+Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|96k vs 44.1k|attack_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|96k vs 44.1k|centroid_pct  # unassigned
+Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|96k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Leads/Fractal_Lead|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Lo-Fi/8-Bit_Crunch|rate|192k vs 44.1k|band_distance_db  # unassigned
@@ -1455,12 +1036,12 @@ Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|192k vs 44.1k|at
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|192k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|192k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|192k vs 44.1k|onset_ms[1]  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|48k vs 44.1k|attack_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|48k vs 44.1k|decay_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|96k vs 44.1k|attack_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|96k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|96k vs 44.1k|onset_ms[1]  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Wide_Sweep|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Wide_Sweep|rate|192k vs 44.1k|peak_db  # unassigned

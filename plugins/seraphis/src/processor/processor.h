@@ -420,6 +420,21 @@ public:
     /// True while any class-(b) value moves (its cell is not flat on its
     /// target); the slicer then ends a slice at the next engine tick.
     [[nodiscard]] bool wantsControlTick() const noexcept;
+    /// Block-rate T3.9 (design 2.9, BR-092 / BR-093 / BR-212). At each tick of
+    /// the reference cell (ControlClock::referenceTime(512, fs)): the effects
+    /// composition, the send's bypass machine (counting the cell), the effects
+    /// push, the wander predicate, the class-(b) targets and their snap - the
+    /// work that ran once per process() call, now at a position that is a
+    /// function of absolute time. Never reads the cell's audio input.
+    void onCell(std::size_t offset) noexcept;
+    /// Every cell tick is wanted: the slicer cuts at each one.
+    [[nodiscard]] static bool wantsCell() noexcept { return true; }
+    /// The plugin's own cut source: while an FR-008 reset is due, the call
+    /// offset of the next ABSOLUTE multiple of kFxSendChunkSamples at or after
+    /// `from` (none otherwise).
+    [[nodiscard]] std::size_t nextCut(std::size_t from) const noexcept;
+    /// At that cut: the due reset, with the chunk grid left on the multiple.
+    void onCut(std::size_t offset) noexcept;
 
     // -------------------------------------------------------------------------
     // Test-only read surfaces (NEVER called from process()).
@@ -807,6 +822,10 @@ private:
     void routeParam(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value) noexcept;
     void pushGlobalParams() noexcept;                                   // FR-024 step 0 / FR-024a
     void renderSlice(float* outL, float* outR, std::size_t n) noexcept;  // FR-024 steps 2-6
+    /// Block-rate T3.10 (design 2.9, BR-091): hands the engine's pending bloom
+    /// note-offs, then note-ons, to the reverb. Called only at a reference-cell
+    /// tick and before the first event of a slice start, never at a bare block end.
+    void deliverBloomEvents() noexcept;
 
     /// Phase 10 C-1 STEP 4 - the spectral-delay SEND. Called from renderSlice()
     /// on the post-master-gain bus, IN PLACE, between the master-gain loop and
@@ -851,6 +870,10 @@ private:
     /// samples. A control loop run to completion before one audio call delivers
     /// nothing - setWidth() and setTarget() only move targets.
     ///
+    /// Block-rate T3.10 (BR-094): entered whether or not the stage runs. At every
+    /// engine tick it advances both walks by 64 and decides engage / disengage;
+    /// only a piece the decision runs is processed.
+    ///
     /// @par Real-Time Safety: allocation-free, lock-free, exception-free.
     void runWanderStage(float* busL, float* busR, std::size_t n) noexcept;
 
@@ -877,6 +900,17 @@ private:
     /// @par Real-Time Safety: allocation-free, lock-free, exception-free. Four
     ///      std::fill over vectors sized once in setupProcessing().
     void clearFifos() noexcept;
+
+    /// Block-rate T3.9 (BR-093). Puts the send's chunk grid on absolute time:
+    /// afterwards fxChunkFill_ == absolutePosition % kFxSendChunkSamples and
+    /// fxChunkFill_ + fxOutFill_ == kFxSendChunkSamples (the section 3.1
+    /// invariant). A no-op when the fill already matches; otherwise the unread
+    /// input is zeroed and re-pointed and the output read position moves by the
+    /// same amount (dropping its oldest samples, or reading zeros before it).
+    ///
+    /// @par Real-Time Safety: allocation-free, lock-free, exception-free. Index
+    ///      arithmetic on the fixed rings.
+    void anchorSendGrid(std::int64_t absolutePosition) noexcept;
 
     // --- Phase 9 (plan 3.2, 3.3, 3.4, 3.5.5, 3.6) ----------------------------
     /// FR-042. The route classification lives HERE and nowhere else, so C-6's
@@ -1038,13 +1072,13 @@ private:
     // --- FR-059 clause (b): the class-(b) smoother machinery (plan 3.5) -------
     /// Twelve setTarget() calls (smoother.h:170) from the already-clamped
     /// atomics - EXCEPT ID 1410, whose target is fxEffectiveReturnGain_, the
-    /// value updateEffectsBypassState() composed for this process() call, and
+    /// value updateEffectsBypassState() composed for this cell tick, and
     /// not the raw kFxDelayMixId atomic (FR-023a lifts it to
     /// kFxFreezeMinReturnGain while the freeze is engaged).
-    /// Called ONCE per process(), from the plan 3.3 pre-slice block
-    /// (onCallStart), BEFORE the slicer asks wantsControlTick() and before the
-    /// first engine tick of the call advances the values towards the new
-    /// targets. The snap arm right after it in onCallStart consumes
+    /// Called ONCE per reference-cell tick, from onCell() (block-rate T3.9),
+    /// BEFORE the slicer asks wantsControlTick() and before an engine tick at
+    /// the same sample advances the values towards the new targets. The snap
+    /// arm right after it in onCell consumes
     /// snapParamSmoothers_ / paramSmootherBypass_.
     ///
     /// @par Real-Time Safety: allocation-free, lock-free, exception-free.
@@ -1392,7 +1426,7 @@ private:
     bool wasVoiceClassBSettling_ = false;
 
     // FR-047 / plan 3.4. A PRESET LOAD SNAPS; it does not ramp. Raised by
-    // pushAllSurfaces() and consumed by onCallStart()'s snap arm, right after
+    // pushAllSurfaces() and consumed by onCell()'s snap arm, right after
     // setParamSmootherTargets(), which snaps all twelve class-(b) values to their
     // freshly set targets instead of ramping.
     // SC-023 clause 4 asserts every route's read-back after ONE block, and a
@@ -1453,6 +1487,11 @@ private:
     // in-cell phase the send mix and the wander stage read. There is no second
     // grid counter in the processor (BR-131).
     std::int64_t slicePos_ = 0;
+
+    // Block-rate T3.9: the engine clock's position at offset 0 of the current
+    // process() call (set in onCallStart), so nextCut() can name an absolute
+    // position as a call offset.
+    std::int64_t callStartPos_ = 0;
 
     // --- FR-056 synced travel -------------------------------------------------
     float lastSyncedTravelRate_ = -1.0f;  // sentinel: below kMinTravelRate
@@ -1681,6 +1720,9 @@ private:
     // tempo hand-off (updateSyncedTravelRate, fxBlockCtx_) still reads.
     Krate::Plugins::StereoOut out_{};
     bool callRenders_ = false;
+    // Block-rate T3.10: deliverBloomEvents() already ran at this slice start
+    // (before its first event); render() then skips the cell-tick delivery.
+    bool bloomDeliveredAtSlice_ = false;
     const Steinberg::Vst::ProcessContext* callContext_ = nullptr;
     // Phase 11.5 Step 0 decomposition timer, carried from process() into
     // onCallStart() across run().

@@ -182,6 +182,7 @@ add_executable(disrumpo_tests
     integration/modulation_audio_path_test.cpp
     integration/host_transport_adoption_test.cpp
     integration/modulation_cell_test.cpp       # BR-014, BR-017, BR-019: modulation on the reference cell (T3.28)
+    integration/automation_delivery_test.cpp   # BR-018: real automation policies, drive / tone smoothers (T3.29)
     integration/processor_audio_output_test.cpp
     integration/processor_lifecycle_state_test.cpp
     integration/processor_stereo_test.cpp

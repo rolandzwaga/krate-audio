@@ -22,6 +22,7 @@
 #include <algorithm>  // for std::max, std::min
 #include <cmath>      // for std::log10, std::pow
 #include <cstring>    // for memcpy
+#include <limits>     // for nextCut's "no cut"
 #include <random>     // for instance ID generation
 
 namespace Disrumpo {
@@ -326,11 +327,46 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     callInR_ = Krate::Plugins::resolveInputOrSilence(data, 0, 1, silentInput_.data());
     callData_ = &data;
     callRendered_ = false;
+    callPos_ = 0;
+    callInPeak_ = {meterAccum_.inPeak[0], meterAccum_.inPeak[1]};
+    callInSumSq_ = {0.0f, 0.0f};
+    callPreClipPeak_ = {meterAccum_.outPreClipPeak[0], meterAccum_.outPreClipPeak[1]};
 
-    // The parameters (BlockStart: the last point of each queue), onCallStart, then
-    // render() per slice (one slice per call unless it crosses a multiple of kMaxSlice)
+    // ==========================================================================
+    // Spectrum Analyzer: the pre-distortion mono mixdown for DataExchange, read before
+    // the slices render: a host may hand the same buffers as input and output
+    // ==========================================================================
+    if (out.valid && data.numSamples > 0) {
+        // A missing input (the bus view's silent scratch, one slice long) reads as 0
+        const float* inL = callInL_ != silentInput_.data() ? callInL_ : nullptr;
+        const float* inR = callInR_ != silentInput_.data() ? callInR_ : nullptr;
+        const auto sampleAt = [](const float* channel, size_t i) noexcept {
+            return channel != nullptr ? channel[i] : 0.0f;
+        };
+        // The block's LAST samples: they join the next block's without a gap (D-133)
+        const auto totalSamples = static_cast<uint32_t>(data.numSamples);
+        const auto blockSamples = std::min(totalSamples, kSpectrumBlockMaxSamples);
+        const uint32_t offset = totalSamples - blockSamples;
+        for (uint32_t i = 0; i < blockSamples; ++i) {
+            spectrumBlockBuffer_.inputSamples[i] = (sampleAt(inL, offset + i) + sampleAt(inR, offset + i)) * 0.5f;
+        }
+    }
+
+    // The parameters (Discrete at their offsets, Continuous at the cell ticks), then
+    // render() per slice
     slicer_->run(data, *this, Krate::Plugins::SliceOptions{});
     callData_ = nullptr;
+
+    // A new latency goes to the controller through the output parameter, from the value the
+    // call ended with (D-026); the controller calls restartComponent(kLatencyChanged) on its thread
+    if (data.outputParameterChanges && targetLatency_ != lastSignalledLatency_) {
+        Steinberg::int32 index = 0;
+        if (auto* queue = data.outputParameterChanges->addParameterData(kLatencyOutputId, index)) {
+            queue->addPoint(0, static_cast<Steinberg::Vst::ParamValue>(targetLatency_) / kMaxReportedLatencySamples,
+                            index);
+            lastSignalledLatency_ = targetLatency_;
+        }
+    }
 
     if (!callRendered_) {
         return Steinberg::kResultTrue;
@@ -400,99 +436,6 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     return Steinberg::kResultTrue;
 }
 
-// Block-rate adoption step 1 (T3.27): the once-per-call work of the old process(),
-// moved verbatim. The slicer runs it in every call, after the parameters and before
-// the first slice; `total` is 0 for a call without samples or without a usable output.
-void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& /*ctxAtStart*/) noexcept {
-    Steinberg::Vst::ProcessData& data = *callData_;
-
-    // Latency and tail of the settings this block runs with (D-026, D-108). A new
-    // latency goes to the controller through the output parameter; the controller
-    // calls restartComponent(kLatencyChanged) on its own thread.
-    updateLatencyAndTail();
-    if (data.outputParameterChanges && targetLatency_ != lastSignalledLatency_) {
-        Steinberg::int32 index = 0;
-        if (auto* queue = data.outputParameterChanges->addParameterData(kLatencyOutputId, index)) {
-            queue->addPoint(0, static_cast<Steinberg::Vst::ParamValue>(targetLatency_) / kMaxReportedLatencySamples,
-                            index);
-            lastSignalledLatency_ = targetLatency_;
-        }
-    }
-
-    // A band-count or latency change (parameter or load) before any audio since
-    // activation applies at once; later ones go through the output dip below (D-023)
-    if (!processedSinceActivate_) {
-        const int requested = bandCount_.load(std::memory_order_relaxed);
-        if (requested != crossoverL_.getBandCount()) {
-            switchBandCount(requested);
-        }
-        if (latencyChangePending() || contextChangePending()) {
-            applyLatency(targetLatency_);
-        }
-    }
-
-    // Check if we have audio to process (no samples, or no usable output: the slicer's zero-length rule)
-    if (total == 0) {
-        return;
-    }
-
-    // A missing input (the bus view's silent scratch, one slice long) reads as 0 in the
-    // whole-call read below
-    const float* inputL = callInL_ != silentInput_.data() ? callInL_ : nullptr;
-    const float* inputR = callInR_ != silentInput_.data() ? callInR_ : nullptr;
-    const auto sampleAt = [](const float* channel, size_t i) noexcept {
-        return channel != nullptr ? channel[i] : 0.0f;
-    };
-
-    firstAudioBlock_ = !processedSinceActivate_;
-    processedSinceActivate_ = true;
-    callRendered_ = true;
-    callTargetsPending_ = true;
-    callInPeak_ = {meterAccum_.inPeak[0], meterAccum_.inPeak[1]};
-    callInSumSq_ = {0.0f, 0.0f};
-    callPreClipPeak_ = {meterAccum_.outPreClipPeak[0], meterAccum_.outPreClipPeak[1]};
-
-    // ==========================================================================
-    // Spectrum Analyzer: Prepare pre-distortion mono mixdown for DataExchange
-    // ==========================================================================
-    {
-        // The block's LAST samples: they join the next block's without a gap (D-133)
-        const auto totalSamples = static_cast<uint32_t>(std::max(data.numSamples, 0));
-        const auto blockSamples = std::min(totalSamples, kSpectrumBlockMaxSamples);
-        const uint32_t offset = totalSamples - blockSamples;
-        for (uint32_t i = 0; i < blockSamples; ++i) {
-            spectrumBlockBuffer_.inputSamples[i] =
-                (sampleAt(inputL, offset + i) + sampleAt(inputR, offset + i)) * 0.5f;
-        }
-    }
-
-    // ==========================================================================
-    // Topology and alignment requests: they follow the parameters, once per call. The
-    // modulation offsets (FR-063, FR-064) are applied per cell, in onModCell (T3.28).
-    // ==========================================================================
-
-    // The running topology; a requested change starts (or reverses) the dip (D-023)
-    {
-        const bool pending = topologyChangePending();
-        if (bandCountFade_ == BandCountFade::Idle && pending) {
-            bandCountFade_ = BandCountFade::FadeOut;
-            bandCountFadePos_ = 0;
-        } else if (bandCountFade_ == BandCountFade::FadeOut && !pending) {
-            // Back to the running count and latency: ramp up again from the current gain
-            bandCountFade_ = BandCountFade::FadeIn;
-            bandCountFadePos_ = bandCountFadeSamples_ - bandCountFadePos_;
-        }
-        // During FadeIn a new request is picked up when the ramp completes
-    }
-    // An alignment context change at an unchanged latency crossfades instead of dipping
-    // (follow-up 6); with a latency change, or while the dip fades out, the dip's bottom
-    // applies it. One dry crossfade at a time: a later change waits for the running one.
-    if (contextChangePending() && !latencyChangePending() && bandCountFade_ != BandCountFade::FadeOut &&
-        !dryXfading_) {
-        applyAlignmentContext();
-    }
-}
-
 // Block-rate adoption step 2 (T3.28): the modulation work that ran once per host block, now once per
 // reference cell (design 2.9, 2.14). ModulationEngine::processCells calls it from render() at a cell tick,
 // after evaluating the cell from the previous cell's analysis signal and before the slice renders.
@@ -529,40 +472,6 @@ void Processor::onModCell(std::size_t /*offset*/, const Krate::DSP::BlockContext
         const float modIntNorm = modulationEngine_.getModulatedValue(
             ModDest::kSweepIntensity, baseIntNorm);
         sweepProcessor_.setIntensity(kSweepIntensityRange.toPlain(modIntNorm));
-    }
-
-    // --- Per-band parameters (gain, pan, morphX/Y, drive/mix) ---
-    for (int b = 0; b < numBands; ++b) {
-        const auto bandIdx = static_cast<uint8_t>(b);
-
-        // Band Gain: normalize to [0,1], apply offset, denormalize to dB
-        const float baseGainNorm = (bandStates_[b].gainDb - kMinBandGainDb) /
-                                   (kMaxBandGainDb - kMinBandGainDb);
-        const float modGainNorm = modulationEngine_.getModulatedValue(
-            ModDest::bandParam(bandIdx, ModDest::kBandGain), baseGainNorm);
-        bandProcessors_[b].setGainDb(kMinBandGainDb + modGainNorm * (kMaxBandGainDb - kMinBandGainDb));
-
-        // Band Pan: normalize [-1,+1] to [0,1], apply offset, denormalize back
-        const float basePanNorm = (bandStates_[b].pan + 1.0f) * 0.5f;
-        const float modPanNorm = modulationEngine_.getModulatedValue(
-            ModDest::bandParam(bandIdx, ModDest::kBandPan), basePanNorm);
-        bandProcessors_[b].setPan(modPanNorm * 2.0f - 1.0f);
-
-        // Band MorphX/Y: set after the sweep below (the sweep link sets their base)
-
-        // Band Drive/Mix/Tone/Bias: pass raw offsets to BandProcessor/MorphEngine
-        // For morph path: MorphEngine applies per-sample after interpolation
-        // For non-morph path: BandProcessor applies at block rate in processBlock()
-        const float driveOffset = modulationEngine_.getModulationOffset(
-            ModDest::bandParam(bandIdx, ModDest::kBandDrive));
-        const float mixOffset = modulationEngine_.getModulationOffset(
-            ModDest::bandParam(bandIdx, ModDest::kBandMix));
-        const float toneOffset = modulationEngine_.getModulationOffset(
-            ModDest::bandParam(bandIdx, ModDest::kBandTone));
-        const float biasOffset = modulationEngine_.getModulationOffset(
-            ModDest::bandParam(bandIdx, ModDest::kBandBias));
-        bandProcessors_[b].setDriveMixModOffset(driveOffset, mixOffset);
-        bandProcessors_[b].setToneBiasModOffset(toneOffset, biasOffset);
     }
 
     // ==========================================================================
@@ -613,6 +522,49 @@ void Processor::onModCell(std::size_t /*offset*/, const Krate::DSP::BlockContext
     // process() reports it after run() (FR-047, FR-049)
     cellSweepFrequency_ = modulatedFreq;
 
+    // --- Per-band parameters: gain, pan, drive / mix / tone / bias offsets, morph X / Y, sweep intensity ---
+    pushCellBandValues(0, numBands);
+}
+
+// The per-band part of onModCell (T3.29): the cell's values into bands [from, to). onModCell pushes every
+// band at the tick; the dip that switches the topology (onCut) pushes the bands that join, which a reset
+// left without them until the next tick.
+void Processor::pushCellBandValues(int from, int to) noexcept {
+    const int numBands = crossoverL_.getBandCount();
+    // --- Per-band parameters (gain, pan, morphX/Y, drive/mix) ---
+    for (int b = from; b < to; ++b) {
+        const auto bandIdx = static_cast<uint8_t>(b);
+
+        // Band Gain: normalize to [0,1], apply offset, denormalize to dB
+        const float baseGainNorm = (bandStates_[b].gainDb - kMinBandGainDb) /
+                                   (kMaxBandGainDb - kMinBandGainDb);
+        const float modGainNorm = modulationEngine_.getModulatedValue(
+            ModDest::bandParam(bandIdx, ModDest::kBandGain), baseGainNorm);
+        bandProcessors_[b].setGainDb(kMinBandGainDb + modGainNorm * (kMaxBandGainDb - kMinBandGainDb));
+
+        // Band Pan: normalize [-1,+1] to [0,1], apply offset, denormalize back
+        const float basePanNorm = (bandStates_[b].pan + 1.0f) * 0.5f;
+        const float modPanNorm = modulationEngine_.getModulatedValue(
+            ModDest::bandParam(bandIdx, ModDest::kBandPan), basePanNorm);
+        bandProcessors_[b].setPan(modPanNorm * 2.0f - 1.0f);
+
+        // Band MorphX/Y: set after the sweep below (the sweep link sets their base)
+
+        // Band Drive/Mix/Tone/Bias: pass raw offsets to BandProcessor/MorphEngine
+        // For morph path: MorphEngine applies per-sample after interpolation
+        // For non-morph path: BandProcessor applies at block rate in processBlock()
+        const float driveOffset = modulationEngine_.getModulationOffset(
+            ModDest::bandParam(bandIdx, ModDest::kBandDrive));
+        const float mixOffset = modulationEngine_.getModulationOffset(
+            ModDest::bandParam(bandIdx, ModDest::kBandMix));
+        const float toneOffset = modulationEngine_.getModulationOffset(
+            ModDest::bandParam(bandIdx, ModDest::kBandTone));
+        const float biasOffset = modulationEngine_.getModulationOffset(
+            ModDest::bandParam(bandIdx, ModDest::kBandBias));
+        bandProcessors_[b].setDriveMixModOffset(driveOffset, mixOffset);
+        bandProcessors_[b].setToneBiasModOffset(toneOffset, biasOffset);
+    }
+
     // ==========================================================================
     // Sweep -> Morph Link (FR-032, FR-033, D-137) and Band MorphX/Y modulation
     // Once per cell from the smoothed sweep centre (base, mod matrix, sweep LFO
@@ -630,7 +582,7 @@ void Processor::onModCell(std::size_t /*offset*/, const Krate::DSP::BlockContext
                                                             : applyMorphLinkCurve(mode, sweepNorm);
             return std::clamp(y, 0.0f, 1.0f);
         };
-        for (int b = 0; b < numBands; ++b) {
+        for (int b = from; b < to; ++b) {
             const auto bandIdx = static_cast<uint8_t>(b);
             const MorphLinkMode xLink =
                 (bandStates_[b].xLink != MorphLinkMode::None) ? bandStates_[b].xLink : globalLink;
@@ -666,13 +618,13 @@ void Processor::onModCell(std::size_t /*offset*/, const Krate::DSP::BlockContext
             sweepProcessor_.calculateAllBandIntensities(
                 bandCentres.data(), numBands, sweepIntensities.data());
         }
-        for (int b = 0; b < numBands; ++b) {
+        for (int b = from; b < to; ++b) {
             bandProcessors_[b].setSweepIntensity(sweepIntensities[b]);
             bandProcessors_[b].latchCellModulation();
         }
     } else {
         // Sweep disabled: every band's drive as set
-        for (int b = 0; b < numBands; ++b) {
+        for (int b = from; b < to; ++b) {
             bandProcessors_[b].setSweepIntensity(0.0f);
             bandProcessors_[b].latchCellModulation();
         }
@@ -725,30 +677,20 @@ void Processor::render(std::size_t offset, std::size_t sliceSamples,
         }
     }
 
-    // The running topology (onCallStart, or a dip that switched it in an earlier slice)
-    int numBands = crossoverL_.getBandCount();
+    // The running topology (setActive, or a dip that switched it at a cut, onCut)
+    const int numBands = crossoverL_.getBandCount();
+    processedSinceActivate_ = true;
+    callRendered_ = true;
 
     // ==========================================================================
     // Band Processing: per-sample crossover, per-band blocks, per-sample sum
     // ==========================================================================
 
-    // Solo/mute logic (FR-025, FR-025a): band states only change in
-    // onParam, so this holds for the whole block
-    // A change glides through contributionSmoothers_ (T6.07); the first block after
-    // activation starts on the targets
-    const auto setContributionTargets = [this](int bands, bool snap) {
-        for (int b = 0; b < bands; ++b) {
-            const float target = shouldBandContribute(b) ? 1.0f : 0.0f;
-            if (snap) {
-                contributionSmoothers_[b].snapTo(target);
-            } else {
-                contributionSmoothers_[b].setTarget(target);
-            }
-        }
-    };
+    // Solo/mute logic (FR-025, FR-025a): their contribution targets are set where the
+    // parameters arrive (onParamsDelivered) and glide through contributionSmoothers_ (T6.07)
 
     // The gain and mix targets are set at each cell tick, from the cell's modulated values (onModCell);
-    // the first slice after activation is a tick, and the first audio block snaps them once
+    // the first slice after activation starts at the parameters (snapToParameters)
     if (cellTargetsPending_) {
         cellTargetsPending_ = false;
 
@@ -756,28 +698,12 @@ void Processor::render(std::size_t offset, std::size_t sliceSamples,
         // Input/Output Gain: normalized [0,1] → dB [-24,+24] → linear
         const float inputGainDb = kGainDbRange.toPlain(callModInputGain_);
         const float outputGainDb = kGainDbRange.toPlain(callModOutputGain_);
-        // Block-rate targets, smoothed per sample below (D-025); the first audio block
-        // after activation starts at them (no ramp from a stale value)
-        const float inputGainTarget = Krate::DSP::dbToGain(inputGainDb);
-        const float outputGainTarget = Krate::DSP::dbToGain(outputGainDb);
+        // Cell-rate targets, smoothed per sample below (D-025)
+        inputGainSmoother_.setTarget(Krate::DSP::dbToGain(inputGainDb));
+        outputGainSmoother_.setTarget(Krate::DSP::dbToGain(outputGainDb));
         // Mix: normalized [0,1] maps directly to the wet fraction
-        const float wetMixTarget = callModGlobalMix_;
-        if (firstAudioBlock_) {
-            inputGainSmoother_.snapTo(inputGainTarget);
-            outputGainSmoother_.snapTo(outputGainTarget);
-            wetMixSmoother_.snapTo(wetMixTarget);
-        } else {
-            inputGainSmoother_.setTarget(inputGainTarget);
-            outputGainSmoother_.setTarget(outputGainTarget);
-            wetMixSmoother_.setTarget(wetMixTarget);
-        }
+        wetMixSmoother_.setTarget(callModGlobalMix_);
     }
-    // The contribution targets are set once per call, at its first slice (a call cut by the cap sets them once)
-    if (callTargetsPending_) {
-        callTargetsPending_ = false;
-        setContributionTargets(numBands, firstAudioBlock_);
-    }
-    firstAudioBlock_ = false;  // the snaps above happen once, at the first slice after activation
 
     std::array<float, kMaxBands> bandsL{};
     std::array<float, kMaxBands> bandsR{};
@@ -796,8 +722,8 @@ void Processor::render(std::size_t offset, std::size_t sliceSamples,
     size_t chunkStart = 0;
     while (chunkStart < totalSamples) {
         size_t chunkLen = std::min(totalSamples - chunkStart, BandProcessor::kMaxBlockSize);
-        // A band-count dip ramp ends on a chunk boundary, so the topology switches
-        // exactly where the output gain reaches 0 (D-023)
+        // A band-count dip ramp ends on a chunk boundary, the end of the slice (nextCut), so
+        // the topology switches exactly where the output gain reaches 0, at the cut (onCut, D-023)
         const bool fading = bandCountFade_ != BandCountFade::Idle;
         if (fading) {
             chunkLen = std::min(chunkLen, bandCountFadeSamples_ - bandCountFadePos_);
@@ -911,17 +837,68 @@ void Processor::render(std::size_t offset, std::size_t sliceSamples,
         }
 
         chunkStart += chunkLen;
-        if (fading && bandCountFadePos_ >= bandCountFadeSamples_) {
-            advanceBandCountFade();
-            numBands = crossoverL_.getBandCount();
-            // The topology switches where the dip holds the output at 0: start on the targets
-            setContributionTargets(numBands, true);
-        }
     }
 
     callInPeak_ = {inPeakL, inPeakR};
     callInSumSq_ = {inSumSqL, inSumSqR};
     callPreClipPeak_ = {preClipPeakL, preClipPeakR};
+    callPos_ = offset + sliceSamples;
+}
+
+void Processor::setContributionTargets(int bands, bool snap) noexcept {
+    for (int b = 0; b < bands; ++b) {
+        const float target = shouldBandContribute(b) ? 1.0f : 0.0f;
+        if (snap) {
+            contributionSmoothers_[b].snapTo(target);
+        } else {
+            contributionSmoothers_[b].setTarget(target);
+        }
+    }
+}
+
+// The slicer's cut source (T3.29): the end of a band-count dip ramp, and an alignment change that
+// waits for the running dry crossfade (its end) or is owed now. callPos_ is the slice start.
+std::size_t Processor::nextCut(std::size_t /*from*/) const noexcept {
+    std::size_t cut = std::numeric_limits<std::size_t>::max();
+    if (bandCountFade_ != BandCountFade::Idle) {
+        cut = callPos_ + (bandCountFadeSamples_ - std::min(bandCountFadePos_, bandCountFadeSamples_));
+    }
+    if (contextChangePending() && !latencyChangePending() && bandCountFade_ != BandCountFade::FadeOut) {
+        const std::size_t at =
+            dryXfading_ ? callPos_ + (dryXfadeSamples_ - std::min(dryXfadePos_, dryXfadeSamples_)) : callPos_;
+        cut = std::min(cut, at);
+    }
+    return cut;
+}
+
+// At a cut: a dip ramp that completed switches the topology (at the bottom) or finishes; the bands that
+// join take the current cell's values; an owed alignment change crossfades from here
+void Processor::onCut(std::size_t /*offset*/) noexcept {
+    if (bandCountFade_ != BandCountFade::Idle && bandCountFadePos_ >= bandCountFadeSamples_) {
+        const int previous = crossoverL_.getBandCount();
+        advanceBandCountFade();
+        const int running = crossoverL_.getBandCount();
+        // The topology switches where the dip holds the output at 0: start on the targets
+        setContributionTargets(running, true);
+        if (running > previous) {
+            pushCellBandValues(previous, running);
+        }
+    }
+    if (alignmentChangeApplicable()) {
+        applyAlignmentContext();
+    }
+}
+
+// The first slice after activation (the slicer's reset): the global gains, the mix and the solo / mute
+// contributions start at the parameters, no ramp from a stale value
+void Processor::snapToParameters() noexcept {
+    inputGainSmoother_.snapTo(Krate::DSP::dbToGain(kGainDbRange.toPlain(modulationEngine_.getModulatedValue(
+        ModDest::kInputGain, inputGain_.load(std::memory_order_relaxed)))));
+    outputGainSmoother_.snapTo(Krate::DSP::dbToGain(kGainDbRange.toPlain(modulationEngine_.getModulatedValue(
+        ModDest::kOutputGain, outputGain_.load(std::memory_order_relaxed)))));
+    wetMixSmoother_.snapTo(
+        modulationEngine_.getModulatedValue(ModDest::kGlobalMix, globalMix_.load(std::memory_order_relaxed)));
+    setContributionTargets(crossoverL_.getBandCount(), true);
 }
 
 Steinberg::tresult PLUGIN_API Processor::setBusArrangements(
@@ -1129,25 +1106,13 @@ Steinberg::uint32 PLUGIN_API Processor::getTailSamples() {
 // ==============================================================================
 
 void Processor::syncCurvePointsFromCurve() noexcept {
-    curvePointCount_ = std::clamp(customCurve_.getBreakpointCount(), 2, 8);
-    for (int i = 0; i < curvePointCount_; ++i) {
-        const Breakpoint bp = customCurve_.getBreakpoint(i);
-        curvePoints_[static_cast<size_t>(i)] = {bp.x, bp.y};
-    }
+    curvePointsFromCurve(customCurve_, curvePoints_, curvePointCount_);
 }
 
 void Processor::rebuildCustomCurve() noexcept {
-    // The same order a state load builds the curve in (processor_state.cpp): the endpoints are fixed at x = 0 and
-    // x = 1, the points between are inserted by x
-    CustomCurve curve;
-    curve.reset();
-    const int count = std::clamp(curvePointCount_, 2, 8);
-    curve.setBreakpoint(0, 0.0f, curvePoints_[0].second);
-    for (int i = 1; i < count - 1; ++i) {
-        const auto& p = curvePoints_[static_cast<size_t>(i)];
-        curve.addBreakpoint(p.first, p.second);
-    }
-    curve.setBreakpoint(curve.getBreakpointCount() - 1, 1.0f, curvePoints_[static_cast<size_t>(count - 1)].second);
-    customCurve_ = curve;  // fixed-size value type; sweepProcessor_ keeps its pointer to customCurve_
+    // The same order a state load builds the curve in (processor_state.cpp), and getState's pending
+    // values (applyNormalizedParam): the endpoints are fixed at x = 0 and x = 1, the points between are
+    // inserted by x. A fixed-size value type; sweepProcessor_ keeps its pointer to customCurve_
+    customCurve_ = customCurveFromPoints(curvePoints_, curvePointCount_);
 }
 } // namespace Disrumpo

@@ -35,6 +35,8 @@ TEST_CASE("Innexus_PresetStatePaths", "[innexus][presets][state][state-paths]") 
         c.replacePresetManagerForTest(user, factory);
         return c.getPresetManager();
     };
+    // Block-rate adoption step 3 (T3.32): Innexus delivers through BlockAutomation, so the two automation moves run.
+    hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }
 

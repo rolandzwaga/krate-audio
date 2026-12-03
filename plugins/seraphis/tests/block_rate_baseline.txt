@@ -183,7 +183,6 @@ Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/127 vs 
 Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/32 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|96k/32 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/2 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/441 vs 512|residual_peak_db  # BR-211
@@ -191,16 +190,12 @@ Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/64 vs 5
 Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|96k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|192k/32 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/100 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/128 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/16 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/480 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/varying vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_evolve-life|evolve-life|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-212
-Seraphis_BlockRate_Null_evolve-life|evolve-life|block-null|44.1k/32 vs 512|residual_peak_db  # BR-212
-Seraphis_BlockRate_Null_evolve-life|evolve-life|block-null|44.1k/varying vs 512|residual_peak_db  # BR-212
 Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|192k/2048 vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-211
 Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/1 vs 512|residual_peak_db  # BR-211
@@ -609,9 +604,9 @@ Seraphis_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|latency_ms
 Seraphis_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_automation_48k|automation|rate|48k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_automation_48k|automation|rate|48k vs 44.1k|peak_db  # unassigned
-Seraphis_BlockRate_Rate_automation_88k|automation|rate|88.2k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Rate_automation_88k|automation|rate|88.2k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_automation_88k|automation|rate|88.2k vs 44.1k|peak_db  # unassigned
+Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|band_distance_db  # BR-099 ruled 2026-12-02
 Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|peak_db  # unassigned

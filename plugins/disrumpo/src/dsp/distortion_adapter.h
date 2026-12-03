@@ -668,6 +668,24 @@ private:
     Krate::DSP::OnePoleSmoother mixSmoother_;
     float currentMix_ = 1.0f;
 
+    /// Drive and Tone smoothed over 5 ms each (block-rate audit T3.29, BR-018, ruling R3): a host step or a ramp
+    /// delivered once per modulation cell stepped the shaper's drive and the tone cutoff within a sample. Configured at
+    /// the clocked rate with mixSmoother_, snapped where it is (before the first output, reset()). They run on
+    /// normalized values (drive / 10, (tone Hz - 200) / 7800): in Hz or at drive near 10 one float ulp is above the
+    /// smoother's completion threshold and it would never settle. Once a smoother completes, the value is the
+    /// parameter exactly (commonParams_), so a steady drive and tone are bit-identical to the unsmoothed ones.
+    static constexpr float kDriveSmoothingMs = 5.0f;
+    static constexpr float kToneSmoothingMs = 5.0f;
+    Krate::DSP::OnePoleSmoother driveSmoother_;  ///< drive / 10
+    Krate::DSP::OnePoleSmoother toneSmoother_;   ///< (tone Hz - 200) / 7800, the tone clamped to [200, 8000] Hz
+    float currentDrive_ = 1.0f;                  ///< this sample's drive (process()); commonParams_.drive once settled
+
+    /// Drive and tone on their targets at once: currentDrive_, fuzzMakeup_ and the tone cutoff from commonParams_.
+    void snapDriveAndTone() noexcept;
+
+    /// One sample of the drive and tone smoothers while either moves (process()).
+    void stepDriveAndTone() noexcept;
+
     /// Counts this instance in debugLiveInstances
     struct LiveCount {
         LiveCount() noexcept { debugLiveInstances.fetch_add(1, std::memory_order_relaxed); }

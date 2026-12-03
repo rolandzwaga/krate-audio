@@ -66,6 +66,7 @@
 #include "parameters/morph_params.h"
 #include "plugin_ids.h"
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/systems/seraphis_engine.h>
 #include <krate/dsp/systems/seraphis_macro_matrix.h>
 
@@ -1272,6 +1273,15 @@ static_assert(kShortExcursionBlocks * kBlockSamples < kDrainWindowSamples,
 /// Blocks rendered either side of a transition when only a counter is being read.
 constexpr std::size_t kFxObserveBlocks = 24;
 
+/// Block-rate T3.9 (design 5.1): the send machine and the drift advance run once
+/// per REFERENCE-CELL tick (ControlClock::referenceTime(512, fs), 557 samples at
+/// this file's 48 kHz), at absolute multiples of the cell from activation. The
+/// ticks inside the absolute span [from, to) of a rig rendered from prepare().
+[[nodiscard]] std::size_t cellTicksIn(std::size_t from, std::size_t to) {
+    const std::size_t cell = Krate::DSP::ControlClock::referenceTime(512, kSampleRate);
+    return (to + cell - 1u) / cell - (from + cell - 1u) / cell;
+}
+
 // -----------------------------------------------------------------------------
 // The Phase 10 counter surface, as one value
 // -----------------------------------------------------------------------------
@@ -1449,55 +1459,60 @@ TEST_CASE("Effects push cadence", "[seraphis][params][cadence][effects]") {
     }
 
     // =========================================================================
-    // (b) FR-011 - the drifts advance once per process() CALL in BOTH bypass
-    //     states, so re-engaging continues a walk instead of restarting one
+    // (b) FR-011 - the drifts advance once per reference-cell TICK in BOTH
+    //     bypass states, so re-engaging continues a walk instead of restarting
+    //     one (block-rate T3.9: the cadence was once per process() call)
     // =========================================================================
     SECTION("(b) the wander sources advance per block under both bypass states") {
         auto fx = makeRig();
+        constexpr std::size_t kWindow = kFxObserveBlocks * kBlockSamples;
 
         // --- state 1: the stage is SKIPPED (the C-6 defaults are FR-010's exact
         //     identity: width 100 %, both depths 0), so the advance happens in
-        //     the pre-slice block (processor.cpp:1092-1095).
+        //     onCell(), once per reference-cell tick.
         const FxCounters start = fxSnapshot(*fx->proc);
         renderQuiet(*fx, kFxObserveBlocks);
         const FxCounters bypassed = fxSnapshot(*fx->proc);
         INFO("skipped-stage delta = " << (bypassed.driftBlocks - start.driftBlocks));
-        REQUIRE(bypassed.driftBlocks == start.driftBlocks + kFxObserveBlocks);
-        // The divisor and the drift counter are both per-CALL, so they move
-        // together - a build that moved either per SLICE fails here.
+        REQUIRE(bypassed.driftBlocks == start.driftBlocks + cellTicksIn(0, kWindow));
+        // The divisor stays per-CALL; the drift counter is per cell tick - a
+        // build that moved either per SLICE fails here.
         REQUIRE(bypassed.stageCalls == start.stageCalls + kFxObserveBlocks);
 
         // --- state 2: the stage RUNS. The advance moves inside it, onto the
-        //     absolute 64-sample control grid (processor.cpp:2141-2144) - eight
-        //     grid boundaries per 512-sample block - and the counter must STILL
-        //     be one per block, because it counts blocks and not advances.
+        //     absolute 64-sample control grid - eight grid boundaries per
+        //     512-sample block - and the counter must STILL be one per cell
+        //     tick, because it counts ticks and not advances.
         pushParams(*fx, {{.id = Seraphis::kFxWanderDepthId, .normalized = 0.50},
                          {.id = Seraphis::kFxAzimuthDepthId, .normalized = 0.50}});
         renderQuiet(*fx, kFxObserveBlocks);
         const FxCounters engaged = fxSnapshot(*fx->proc);
         INFO("running-stage delta = " << (engaged.driftBlocks - bypassed.driftBlocks));
-        REQUIRE(engaged.driftBlocks == bypassed.driftBlocks + kFxObserveBlocks);
+        REQUIRE(engaged.driftBlocks == bypassed.driftBlocks + cellTicksIn(kWindow, 2u * kWindow));
+        REQUIRE(engaged.stageCalls == bypassed.stageCalls + kFxObserveBlocks);
 
         // --- and with the SEND engaged as well, which is the other bypass state
         //     FR-011 names.
         pushParams(*fx, {{.id = Seraphis::kFxDelayMixId, .normalized = 1.0}});
         renderQuiet(*fx, kFxObserveBlocks);
         const FxCounters both = fxSnapshot(*fx->proc);
-        REQUIRE(both.driftBlocks == engaged.driftBlocks + kFxObserveBlocks);
+        REQUIRE(both.driftBlocks == engaged.driftBlocks + cellTicksIn(2u * kWindow, 3u * kWindow));
+        REQUIRE(both.stageCalls == engaged.stageCalls + kFxObserveBlocks);
         REQUIRE(both.chunks > engaged.chunks);  // the send really was running
     }
 
     // =========================================================================
-    // (c) FR-012 - the bypass predicate is evaluated once per process() CALL,
-    //     never per SLICE
+    // (c) FR-012 - the bypass predicate is evaluated once per reference-cell
+    //     TICK, never per SLICE (block-rate T3.9: it was once per process()
+    //     call)
     // =========================================================================
     SECTION("(c) the bypass predicate is evaluated once per process() call") {
         constexpr std::size_t kSlicedBlocks = 16;
         // Three events per block at three DISTINCT offsets, ascending (VST3
-        // requires sorted events). The slice loop cuts at the two non-zero ones
-        // (processor.cpp:1168-1190), i.e. THREE slices per block - [0, 170),
-        // [170, 340), [340, 512) - so a per-slice evaluation would land at 3x the
-        // call count.
+        // requires sorted events). The slicer cuts at the two non-zero ones,
+        // i.e. at least THREE slices per block - [0, 170), [170, 340),
+        // [340, 512), plus the cut at a cell tick inside the block - so a
+        // per-slice evaluation would land at well over the tick count.
         constexpr Steinberg::int32 kOffsetB = 170;
         constexpr Steinberg::int32 kOffsetC = 340;
         static_assert(kOffsetB > 0 && kOffsetC > kOffsetB
@@ -1519,9 +1534,15 @@ TEST_CASE("Effects push cadence", "[seraphis][params][cadence][effects]") {
                          });
 
         const FxCounters after = fxSnapshot(*fx->proc);
+        // makeSettledRig() rendered kSettleBlocks from prepare(), so the sliced
+        // span is [kSettleBlocks, kSettleBlocks + kSlicedBlocks) blocks.
+        constexpr std::size_t kSpanStart = kSettleBlocks * kBlockSamples;
+        constexpr std::size_t kSpanEnd = kSpanStart + kSlicedBlocks * kBlockSamples;
+        const std::size_t ticks = cellTicksIn(kSpanStart, kSpanEnd);
         INFO("predicate evaluations = " << (after.predicateEvals - before.predicateEvals)
-                                        << " over " << kSlicedBlocks << " process() calls");
-        REQUIRE(after.predicateEvals == before.predicateEvals + kSlicedBlocks);
+                                        << " over " << kSlicedBlocks << " process() calls, "
+                                        << ticks << " reference-cell ticks");
+        REQUIRE(after.predicateEvals == before.predicateEvals + ticks);
         REQUIRE(after.stageCalls == before.stageCalls + kSlicedBlocks);
         REQUIRE(fx->checkCanaries());
 
@@ -1639,9 +1660,10 @@ TEST_CASE("Effects push cadence", "[seraphis][params][cadence][effects]") {
 
         const FxCounters after = fxSnapshot(*fx->proc);
         // Non-vacuity: the render really happened (the drift advance is
-        // unconditional, FR-011), so `chunks == 0` is a property of the send and
-        // not of an empty render.
-        REQUIRE(after.driftBlocks == before.driftBlocks + kDefaultsBlocks);
+        // unconditional, FR-011, once per reference-cell tick since block-rate
+        // T3.9), so `chunks == 0` is a property of the send and not of an empty
+        // render.
+        REQUIRE(after.driftBlocks == before.driftBlocks + cellTicksIn(0, kDefaultsBlocks * kBlockSamples));
         CHECK(after.chunks == std::size_t{0});
         CHECK(after.resets == std::size_t{0});
     }

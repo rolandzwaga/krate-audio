@@ -259,7 +259,7 @@ TEST_CASE("Disrumpo_StateLoadThenPointInOneCall", "[disrumpo][block-rate][thread
 
 TEST_CASE("Disrumpo_SlicerHoldsEveryParameterQueue", "[disrumpo][block-rate]") {
     // Every parameter the controller registers fits the slicer's queue table, so a call that moves them all
-    // delivers each one before the first slice (AutomationPolicy::BlockStart), as the old reader did
+    // delivers each one (Discrete at its offset, Continuous at the cell tick, T3.29), as the old reader did
     auto controller = std::make_unique<Dis::Controller>();
     REQUIRE(controller->initialize(nullptr) == Steinberg::kResultOk);
     const Steinberg::int32 count = controller->getParameterCount();

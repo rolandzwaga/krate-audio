@@ -371,6 +371,7 @@ TEST_CASE("Sample-rate change keeps nodes, crossovers, morph mode and smoothing"
         {makeBandParamId(0, BandParamType::kBandMorphSmoothing), 0.4},  // 200 ms
         {makeCrossoverParamId(0), 0.5},
     });
+    rig.deliverPending();  // the crossover in the network, which spaces its neighbours (T3.29)
     const auto a = getStateBytes(*rig.p);
     const PatchView before = decodePatch(a);
     REQUIRE(before.bands[0].types[0] == static_cast<int8_t>(DistortionType::Tube));
@@ -1055,17 +1056,17 @@ TEST_CASE("Bias, Folds and Bit Depth: the type's shape slot wins over the node p
         };
         // The slot, then the node parameter, in one batch
         Rig oneBatch(44100.0);
-        oneBatch.apply({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
-        oneBatch.apply({{slot0, c.slotNorm}, {nodeId, c.nodeNorm}});
+        oneBatch.applyNow({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
+        oneBatch.applyNow({{slot0, c.slotNorm}, {nodeId, c.nodeNorm}});
         // The slot, then the node parameter in a later block
         Rig twoBlocks(44100.0);
-        twoBlocks.apply({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
-        twoBlocks.apply({{slot0, c.slotNorm}});
-        twoBlocks.apply({{nodeId, c.nodeNorm}});
+        twoBlocks.applyNow({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
+        twoBlocks.applyNow({{slot0, c.slotNorm}});
+        twoBlocks.applyNow({{nodeId, c.nodeNorm}});
         // The node parameter, then the slot
         Rig slotLast(44100.0);
-        slotLast.apply({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
-        slotLast.apply({{nodeId, c.nodeNorm}, {slot0, c.slotNorm}});
+        slotLast.applyNow({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
+        slotLast.applyNow({{nodeId, c.nodeNorm}, {slot0, c.slotNorm}});
         const float a = valueOf(oneBatch);
         const float b = valueOf(twoBlocks);
         const float s = valueOf(slotLast);
@@ -1413,7 +1414,7 @@ TEST_CASE("Registered plain value matches the processor's applied value", "[disr
             Rig rig(kSampleRate);
             PList l{{kBandCountId, 0.0}};
             for (const auto& [id, r] : reads) l.emplace_back(id, n);
-            rig.apply(l);
+            rig.applyNow(l);  // the live reads need the Continuous values delivered (T3.29)
             const auto state = getStateBytes(*rig.p);
             REQUIRE(readAt<int32_t>(state, 0) == kPresetVersion);
             for (const auto& [id, r] : reads) compare(id, r.first, n, r.second(rig, state));
@@ -1423,7 +1424,7 @@ TEST_CASE("Registered plain value matches the processor's applied value", "[disr
             Rig rig(kSampleRate);
             PList l;
             for (const auto& [id, r] : slotReads) l.emplace_back(id, n);
-            rig.apply(l);
+            rig.applyNow(l);
             const auto state = getStateBytes(*rig.p);
             for (const auto& [id, r] : slotReads) compare(id, r.first, n, r.second(rig, state));
         }
@@ -3139,10 +3140,20 @@ TEST_CASE("Processor output stays finite after one NaN sample with env->mix rout
 // it touched once, after the queue loop.
 TEST_CASE("A batch of node parameter changes pushes each band's nodes once", "[disrumpo][rt-safety][D-006]") {
     Rig rig(48000.0);
+    // Each batch in a call of one cell, its points at offset 0 on the cell tick: the Discrete and the Continuous
+    // values arrive at one position, and one push follows them (T3.29; a zero-length call delivers the Continuous
+    // ones at the next tick)
+    const auto applyAtTick = [&rig](const PList& l) {
+        PChanges pc;
+        for (const auto& c : l) pc.addChange(c.first, c.second);
+        const auto n = static_cast<size_t>(rig.cellSamples());
+        std::vector<float> z(4 * n, 0.0f);
+        rig.processBlock(z.data(), z.data() + n, z.data() + 2 * n, z.data() + 3 * n, rig.cellSamples(), &pc);
+    };
 
     // The engines one push reaches (setNodes per BandProcessor::setMorphNodes).
     auto before = MorphEngine::debugSetNodesCalls.load();
-    rig.apply({{makeNodeParamId(0, 0, NodeParamType::kNodeDrive), 0.3}});
+    applyAtTick({{makeNodeParamId(0, 0, NodeParamType::kNodeDrive), 0.3}});
     const auto perPush = MorphEngine::debugSetNodesCalls.load() - before;
     REQUIRE(perPush > 0u);
 
@@ -3165,14 +3176,14 @@ TEST_CASE("A batch of node parameter changes pushes each band's nodes once", "[d
     REQUIRE(band0.size() == size_t{17});
 
     before = MorphEngine::debugSetNodesCalls.load();
-    rig.apply(band0);
+    applyAtTick(band0);
     const auto oneBand = MorphEngine::debugSetNodesCalls.load() - before;
 
     PList twoBands = band0;
     const PList band1 = nodeParams(1);
     twoBands.insert(twoBands.end(), band1.begin(), band1.end());
     before = MorphEngine::debugSetNodesCalls.load();
-    rig.apply(twoBands);
+    applyAtTick(twoBands);
     const auto bothBands = MorphEngine::debugSetNodesCalls.load() - before;
 
     std::printf("D-006 setNodes calls: one node param %llu, 17 node params of one band %llu, 34 of two bands %llu\n",

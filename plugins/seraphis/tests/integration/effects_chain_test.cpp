@@ -90,6 +90,7 @@
 #include <render_fingerprint.h>
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/effects/spectral_delay.h>
 #include <krate/dsp/primitives/fft.h>
@@ -3675,18 +3676,35 @@ void applyFreezeScript(std::size_t b, Fixture& fx, double mixNormalized,
     }
 }
 
+/// Block-rate T3.9: the send machine and the freeze push run at reference-cell
+/// ticks, so a bypassed send engages at the first cell tick at or after the
+/// toggle block's start, and the live-sample count grows by whole cells. The
+/// primed push lands at the first tick whose count reaches the priming window;
+/// this is the block that holds that tick (engage + kFreezePrimeBlocks at a
+/// 512-sample cell, where every block start is a tick).
+[[nodiscard]] std::size_t freezePrimedBlock() {
+    const std::size_t cell = Krate::DSP::ControlClock::referenceTime(512, kSampleRate);
+    const std::size_t toggle = kFreezeEngageBlock * kBlockSamples;
+    const std::size_t engageTick = (toggle + cell - 1u) / cell * cell;
+    const auto prime = static_cast<std::size_t>(Seraphis::kFxFreezePrimeSamples);
+    const std::size_t primeCells = (prime + cell - 1u) / cell;
+    return (engageTick + primeCells * cell) / kBlockSamples;
+}
+
 /// The ordering observer, shared by both arms: it records the freeze state around
 /// the priming window and the send's chunk count just before the engage.
 [[nodiscard]] auto makeFreezeOrderingObserver(FreezeOrdering& ordering) {
-    return [&ordering](std::size_t b, Fixture& fx) {
+    const std::size_t primedBlock = freezePrimedBlock();
+    REQUIRE(primedBlock >= kFreezeEngageBlock + kFreezePrimeBlocks);
+    return [&ordering, primedBlock](std::size_t b, Fixture& fx) {
         const Krate::DSP::SpectralDelay& sd = Probe::spectralDelay(*fx.proc);
         if (b == kFreezeEngageBlock - 1u) {
             ordering.chunksBeforeEngage = fx.proc->sendChunkCountForTest();
         } else if (b == kFreezeEngageBlock) {
             ordering.frozenAtEngage = sd.isFreezeEnabled();
-        } else if (b == kFreezeEngageBlock + kFreezePrimeBlocks - 1u) {
+        } else if (b == primedBlock - 1u) {
             ordering.frozenOneBlockShortOfPrimed = sd.isFreezeEnabled();
-        } else if (b == kFreezeEngageBlock + kFreezePrimeBlocks) {
+        } else if (b == primedBlock) {
             ordering.frozenWhenPrimed = sd.isFreezeEnabled();
         }
     };

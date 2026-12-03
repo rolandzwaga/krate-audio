@@ -13,12 +13,60 @@ namespace Innexus {
 // ==============================================================================
 // Parameter delivery (the shared slicer's handler, block_slicer.h)
 // ==============================================================================
-// The parameter queues are read by the shared HostBlockSlicer (block_slicer.h, block_automation.h), never here. In
-// block-rate adoption landing 1 (T3.30) every ID is BlockStart: the last point of each queue, delivered before the
-// call's first slice, as Innexus applied automation before (QS-10).
-Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID /*id*/) noexcept
+// The parameter queues are read by the shared HostBlockSlicer (block_slicer.h, block_automation.h), never here. Block-
+// rate adoption landing 3a (T3.32): every point reaches onParam at its own sample. The class follows the controller's
+// stepCount (design 5.1): the two momentary memory buttons are Trigger, every ID registered with stepCount > 0 is
+// Discrete (a step at its offset), every other ID is Continuous (the host's curve, delivered at reference-cell ticks).
+Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID id) noexcept
 {
-    return Krate::Plugins::AutomationPolicy::BlockStart;
+    using Krate::Plugins::AutomationPolicy;
+    switch (id)
+    {
+    case kMemoryCaptureId:
+    case kMemoryRecallId:
+        return AutomationPolicy::Trigger;
+
+    // Read by onCallStart (the source switch, the sidechain feedback mix, the responsiveness forwarding), which runs
+    // before the call's deliveries: as Discrete / Continuous they would reach it one call late. They stay on the
+    // migration policy until T3.33 moves that work out of onCallStart.
+    case kInputSourceId:
+    case kAnalysisFeedbackId:
+    case kResponsivenessId:
+        return AutomationPolicy::BlockStart;
+
+    case kBypassId:
+    case kPartialCountId:
+    case kFreezeId:
+    case kHarmonicFilterTypeId:
+    case kMemorySlotId:
+    case kLatencyModeId:
+    case kAnalysisModeId:
+    case kEvolutionEnableId:
+    case kEvolutionModeId:
+    case kMod1EnableId:
+    case kMod1WaveformId:
+    case kMod1RangeStartId:   // RangeParameter 1..96, stepCount 95
+    case kMod1RangeEndId:     // RangeParameter 1..96, stepCount 95
+    case kMod1TargetId:
+    case kMod1RateSyncId:
+    case kMod1NoteValueId:
+    case kMod2EnableId:
+    case kMod2WaveformId:
+    case kMod2RangeStartId:   // RangeParameter 1..96, stepCount 95
+    case kMod2RangeEndId:     // RangeParameter 1..96, stepCount 95
+    case kMod2TargetId:
+    case kMod2RateSyncId:
+    case kMod2NoteValueId:
+    case kBlendEnableId:
+    case kVoiceModeId:
+    case kExciterTypeId:
+    case kResonanceTypeId:
+    case kBowOversamplingId:
+        return AutomationPolicy::Discrete;
+
+    default:
+        return AutomationPolicy::Continuous;
+    }
 }
 
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- accesses atomic members via includes clang-tidy can't resolve

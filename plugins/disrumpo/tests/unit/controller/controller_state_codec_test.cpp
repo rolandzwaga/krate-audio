@@ -158,7 +158,7 @@ TEST_CASE("Crossover normalized<->Hz mapping is log10 everywhere", "[disrumpo][s
             const double xNorm = refCrossoverHzToNorm(hz);
             const double sNorm = refSweepHzToNorm(hz);
 
-            rig.apply({{kCrossover0Id, xNorm}, {kSweepFreqId, sNorm}});
+            rig.applyNow({{kCrossover0Id, xNorm}, {kSweepFreqId, sNorm}});
             const double procXHz = readFloatAt(getStateBytes(*rig.p), kCrossoverOffset);
             const double procSHz = rig.p->getSweepProcessor().getTargetFrequency();
 
@@ -220,7 +220,7 @@ TEST_CASE("Crossover and sweep frequency host text shows the Hz the DSP runs", "
     Controller c;
     REQUIRE(c.initialize(nullptr) == Steinberg::kResultOk);
     for (const double norm : {0.25, 0.5, 0.75}) {
-        rig.apply({{kCrossover0Id, norm}, {kSweepFreqId, norm}});
+        rig.applyNow({{kCrossover0Id, norm}, {kSweepFreqId, norm}});
         const double procXHz = readFloatAt(getStateBytes(*rig.p), kCrossoverOffset);
         const double procSHz = rig.p->getSweepProcessor().getTargetFrequency();
 

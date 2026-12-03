@@ -21,7 +21,8 @@ namespace Innexus {
 // One MIDI event (FR-048, FR-049, FR-051, FR-054)
 // ==============================================================================
 // The event list is walked by the shared HostBlockSlicer (block_slicer.h), which hands each event over here; in
-// block-rate adoption landing 1 (T3.30) every event of a call arrives at its start, after the ADSR setters.
+// since block-rate adoption landing 3a (T3.32) each event arrives at the slice start equal to its sample offset, after
+// the ADSR setters of a tick at that position (onCell).
 void Processor::onEvent(const Steinberg::Vst::Event& e)
 {
     Krate::Plugins::dispatchMidiEvent(e, *this);
