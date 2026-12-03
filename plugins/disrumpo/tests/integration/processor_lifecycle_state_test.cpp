@@ -2187,11 +2187,14 @@ TEST_CASE("Audio-driven modulation follows the latency-compensated audio",
     const auto latency = static_cast<size_t>(rig.p->getLatencySamples());
     REQUIRE(latency >= 4000u);
 
-    // The engine reads a whole block before its offsets apply from that block's first sample, so a
-    // burst arriving mid-block is ducked from the block's start: up to one block (10.7 ms here) of
-    // lead, by design of the block-rate engine; the bug added the 85 ms latency on top. A burst on a
-    // block's first or last sample has no block-rate lead and shows the alignment alone.
-    constexpr size_t kBlock = 512;
+    // The engine evaluates each modulation cell (64 samples at 44.1 kHz, block-rate design 2.14) from
+    // the analysis signal of the samples that cell plays (read max(latency - cell, 0) late, then one
+    // cell late in the engine, T3.28), and its offsets apply from the cell's first sample, so a burst
+    // arriving mid-cell is ducked from the cell's start: up to one cell (1.45 ms) of lead, by design of
+    // the cell engine; the bug added the 85 ms latency on top. A burst on a cell's first or last sample
+    // has no cell lead and shows the alignment alone.
+    const size_t kBlock = Krate::DSP::ControlClock::referenceTime(  // the processor's cell
+        Disrumpo::Processor::kModCellSamplesAtReference, kLatSr);
     for (const size_t offsetInBlock : {kBlock - 1, size_t{0}}) {
         const size_t arrival = ((static_cast<size_t>(kLatSr) + latency) / kBlock + 1) * kBlock + offsetInBlock;
         const size_t at = arrival - latency;

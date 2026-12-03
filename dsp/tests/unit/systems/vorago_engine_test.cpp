@@ -57,6 +57,9 @@
 // renderEngine() and the analysis helpers, so no case re-implements them.
 #include <vorago_fixtures.h>
 
+// Block-rate audit T3.5: checkPartitionInvariant / standardPartitions().
+#include <dsp_partition_check.h>
+
 // T023. <allocation_detector.h> ONLY - see the ALLOCATION DETECTION note above.
 #include <allocation_detector.h>
 #include <render_fingerprint.h>
@@ -821,6 +824,86 @@ TEST_CASE("VoragoEngine_PartitionInvariance", "[systems][vorago]") {
     REQUIRE(eSplit->getActiveVoiceCount() == eOne->getActiveVoiceCount());
     REQUIRE(eEight->getRenderingVoiceCount() == eOne->getRenderingVoiceCount());
     REQUIRE(eSplit->getRenderingVoiceCount() == eOne->getRenderingVoiceCount());
+}
+
+// =============================================================================
+// Block-rate audit T3.5 - the FR-007 grid is a ControlClock (design 2.8)
+// =============================================================================
+//
+// The engine's absolute 64-sample grid is the ControlClock a host slicer reads
+// as its controller clock (Vorago's processor, slicerAdvances = false). This
+// pins the refactor: the clock's phase is the elapsed samples modulo 64 after
+// calls of any length, a tick is exactly a multiple of 64, and the engine with a
+// held note renders the same under every standard partition (Vorago's adoption
+// step 3 needs it proven partition-invariant, design section 4).
+
+TEST_CASE("VoragoEngine control clock is the absolute grid", "[vorago][systems][partition]") {
+    VoragoEngineConfig cfg{};
+    cfg.atmosCaptureSeconds = 1.0f;  // three short renders; the ring is not under test
+
+    SECTION("phase and tick") {
+        auto engine = makeEngine(kSampleRate48, cfg);
+        applyFastAttack(*engine);
+        engine->noteOn(45u, 100u);
+        REQUIRE(engine->controlClock().interval() == VoragoEngine::kControlChunkSamples);
+        REQUIRE(engine->controlClock().phase() == 0u);
+        REQUIRE(engine->controlClock().atTick());
+
+        std::vector<float> l(VoragoEngine::kControlChunkSamples + 1u, 0.0f);
+        std::vector<float> r(VoragoEngine::kControlChunkSamples + 1u, 0.0f);
+        std::size_t elapsed = 0;
+        for (const std::size_t n : {std::size_t{1}, std::size_t{7}, std::size_t{63}, std::size_t{64},
+                                    std::size_t{65}}) {
+            engine->processStereoBlock(l.data(), r.data(), n);
+            elapsed += n;
+            INFO("after a call of " << n << " samples, " << elapsed << " elapsed");
+            REQUIRE(engine->controlClock().phase() == elapsed % VoragoEngine::kControlChunkSamples);
+            REQUIRE(engine->controlClock().atTick() == (elapsed % VoragoEngine::kControlChunkSamples == 0u));
+            REQUIRE(engine->controlClock().position() == static_cast<std::int64_t>(elapsed));
+        }
+        // A zero-length call does not move the grid.
+        engine->processStereoBlock(l.data(), r.data(), 0u);
+        REQUIRE(engine->controlClock().position() == static_cast<std::int64_t>(elapsed));
+        // reset() rewinds it (the engine's, not the unique_ptr's).
+        (*engine).reset();
+        REQUIRE(engine->controlClock().phase() == 0u);
+        REQUIRE(engine->controlClock().position() == 0);
+    }
+
+    SECTION("partition invariant with a held note") {
+        constexpr std::size_t kTotal = 16384u;  // past the smear's 2048-sample latency
+        const std::vector<float> input(kTotal, 0.0f);  // a generator: the input only sets the length
+        const auto factory = [&cfg]() {
+            auto engine = std::make_unique<VoragoEngine>();
+            engine->setSeed(0x5C0071u);
+            engine->prepare(kSampleRate48, cfg);
+            applyFastAttack(*engine);
+            engine->setPolyphony(2u);
+            engine->noteOn(45u, 100u);
+            engine->noteOn(52u, 90u);
+            return engine;
+        };
+        const auto render = [](std::unique_ptr<VoragoEngine>& engine, std::span<const float> /*in*/,
+                               std::span<float> out, std::size_t offset, std::size_t n) {
+            std::vector<float> l(n, 0.0f);
+            std::vector<float> r(n, 0.0f);
+            engine->processStereoBlock(l.data(), r.data(), n);
+            for (std::size_t i = 0; i < n; ++i) {
+                out[offset + i] = l[i] + r[i];
+            }
+        };
+
+        // Non-vacuity: the reference render is audible.
+        auto probe = factory();
+        std::vector<float> out(kTotal, 0.0f);
+        for (std::size_t done = 0; done < kTotal; done += 512u) {
+            render(probe, std::span<const float>(input), std::span<float>(out), done, 512u);
+        }
+        INFO("reference peak = " << peakOf(std::span<const float>(out)));
+        REQUIRE(peakOf(std::span<const float>(out)) > 1.0e-4f);
+
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input), 1e-4);
+    }
 }
 
 // =============================================================================

@@ -242,7 +242,7 @@ struct GlobalMsAccess {
 };
 
 struct FxReturnGainAccess {
-    using MemberPtr = Krate::DSP::OnePoleSmoother Seraphis::Processor::*;
+    using MemberPtr = Krate::DSP::GridDeliveredValue Seraphis::Processor::*;
     friend MemberPtr seraphisPrivateMember(FxReturnGainAccess);
 };
 
@@ -261,7 +261,7 @@ template struct PrivateMemberBinder<FxReturnGainAccess, &Seraphis::Processor::fx
     return processor.*seraphisPrivateMember(GlobalMsAccess{});
 }
 
-[[nodiscard]] const Krate::DSP::OnePoleSmoother& fxReturnGainOf(
+[[nodiscard]] const Krate::DSP::GridDeliveredValue& fxReturnGainOf(
     const Seraphis::Processor& processor) noexcept {
     return processor.*seraphisPrivateMember(FxReturnGainAccess{});
 }
@@ -906,7 +906,7 @@ TEST_CASE("Seraphis_SetActiveEffectsLifecycle", "[seraphis][processor][lifecycle
             REQUIRE(cycled.proc->sendChunkCountForTest() > 0u);
             REQUIRE(globalMsOf(*cycled.proc).getWidth()
                     != Krate::DSP::MidSideProcessor::kDefaultWidth);
-            REQUIRE(fxReturnGainOf(*cycled.proc).getCurrentValue() > 0.0f);
+            REQUIRE(fxReturnGainOf(*cycled.proc).cellEnd() > 0.0f);
 
             cycled.capturedL.clear();  // clear() keeps capacity
             cycled.capturedR.clear();
@@ -925,7 +925,7 @@ TEST_CASE("Seraphis_SetActiveEffectsLifecycle", "[seraphis][processor][lifecycle
             // setParamSmootherTargets() re-targets this smoother on every
             // process() call (processor.cpp:2951), so the snapped value is only
             // visible now.
-            REQUIRE(fxReturnGainOf(*cycled.proc).getCurrentValue() == 0.0f);
+            REQUIRE(fxReturnGainOf(*cycled.proc).cellEnd() == 0.0f);
 
             REQUIRE(cycled.proc->setActive(true) == Steinberg::kResultOk);
 

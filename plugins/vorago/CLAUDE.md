@@ -128,18 +128,23 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
   `enableZoom`, the preset browser is sized with `frameDesignRect`. Test `Vorago_EditorZoom`; review images
   `vorago_tests.exe "Vorago_ZoomShots"` (hidden).
 
-## The live-macro push rule (P-10) — once per `process()`, never per slice
+## The live-macro push rule (P-10) — where a value is delivered, never per block, never per event slice
 
-`Processor::process()` slices the block at every event offset. The macro push
+The shared `HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) cuts each host block at event
+offsets, parameter step points, clock ticks and the absolute 2048-sample cap. The macro push
 (`macros_.apply(*engine_)`) and the cavern-target push
-(`applyCavernTargets(*cavern_, macros_.computeCavernTargets())`) run **once per `process()` call**, after
-`pushGlobalParams()` and **before the first slice** — never inside the slice loop. Both read only
-`macros_`, which does not change inside a call, and both write stored bases that survive a mid-block
-note-on / steal / retrigger, so a per-slice repeat buys nothing and costs a full matrix fan-out per event.
-Phase 12 wired the live macros and kept this: the pre-slice order in `process()` is
-`pushGlobalParams → ENG → CV → VP → MB bases → setMacros → apply → applyCavernTargets`, all **per block,
-never per slice.** A smoothing remedy steps its smoother once per `process()` in that same pre-slice
-step — never inside the slice loop.
+(`applyCavernTargets(*cavern_, macros_.computeCavernTargets())`) run in the push step,
+`Processor::onParamsDelivered`, **where a parameter value is delivered**: at a step point's offset, at a
+reference-cell tick for continuous values (from block-rate task T3.6 on) and at the engine's 64-sample tick for
+channel pressure (from T3.6 on); and **once after a request** (a state load: `setState` raises
+`requestStateLoaded`; a re-prepare: `setupProcessing` raises `requestParamPush`). They **never** run at a bare block
+start (a host block with no delivery pushes nothing) and **never** per event slice. Both write
+stored bases that survive a mid-block note-on / steal / retrigger, and a repeated `apply` between control steps
+changes nothing (BR-221), so a push that would only repeat unchanged values buys nothing. The push order stays
+`pushGlobalParams → ENG → CV → VP → MB bases → setMacros → apply → applyCavernTargets`. A smoothing remedy steps
+its smoother on the same delivery positions. The first-block master-gain snap is `snapToParameters`, run by the
+slicer on the first rendered slice after `reset()` (user ruling R13 (a), 2026-12-02; block-rate audit T3.5;
+`Vorago_MacroPushOncePerProcess` pins it).
 
 ## `pushAllSurfaces()` — what it re-sends, and the two deliberate exclusions (D-P2)
 

@@ -123,6 +123,9 @@ void applyOscTypeParams(const Pack& p, SetParam setParam) {
 // Parameter Handling
 // ==============================================================================
 
+// Outside process() only (tests, fixture generators): process() hands the
+// queues to the shared slicer (block_slicer.h), which delivers them to onParam.
+// Here the last point of each queue goes through the shared reader.
 void Processor::processParameterChanges(Steinberg::Vst::IParameterChanges* changes) {
     if (!changes) {
         return;
@@ -132,140 +135,148 @@ void Processor::processParameterChanges(Steinberg::Vst::IParameterChanges* chang
 
     for (Steinberg::int32 i = 0; i < numParamsChanged; ++i) {
         Steinberg::Vst::IParamValueQueue* paramQueue = changes->getParameterData(i);
-        if (!paramQueue) {
-            continue;
-        }
-
-        const Steinberg::Vst::ParamID paramId = paramQueue->getParameterId();
-        const Steinberg::int32 numPoints = paramQueue->getPointCount();
-
-        // Get the last value (most recent)
-        Steinberg::int32 sampleOffset = 0;
         Steinberg::Vst::ParamValue value = 0.0;
-
-        if (paramQueue->getPoint(numPoints - 1, sampleOffset, value)
-            != Steinberg::kResultTrue) {
+        if (!paramQueue || !Krate::Plugins::lastPointOf(paramQueue, value)) {
             continue;
         }
+        const Steinberg::Vst::ParamID paramId = paramQueue->getParameterId();
+        onParam(paramId, value, policyOf(paramId));
+    }
+}
 
-        // Dice is a trigger: a 1.0 anywhere in the block fires it, even when a
-        // later point resets it to 0.0 (R-142).
-        if (paramId == kArpDiceTriggerId) {
-            for (Steinberg::int32 p = 0; p < numPoints - 1 && value < 0.5; ++p) {
-                Steinberg::int32 pointOffset = 0;
-                Steinberg::Vst::ParamValue pointValue = 0.0;
-                if (paramQueue->getPoint(p, pointOffset, pointValue) == Steinberg::kResultTrue
-                    && pointValue >= 0.5) {
-                    value = 1.0;
-                }
-            }
-        }
+// Block-rate adoption step 1 (T3.15): BlockStart for every ID except the four
+// whose behaviour BlockStart would lose (design section 3 "Ruinae", point 3).
+Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID id) noexcept {
+    using Krate::Plugins::AutomationPolicy;
+    if (id == kMidiPitchBendId || id == kMidiAftertouchId || id == kMidiModWheelId) {
+        // Each point a step, delivered at the engine's next modulation cell (R-006).
+        return AutomationPolicy::Controller;
+    }
+    if (id == kArpDiceTriggerId) {
+        // Every point in order: any point at or above 0.5 fires (design 2.7, R-142).
+        return Krate::Shared::arpAutomationPolicy<ArpSharedScope>(id, kArpSharedConfig)
+            .value_or(AutomationPolicy::Trigger);
+    }
+    return AutomationPolicy::BlockStart;
+}
 
-        // =======================================================================
-        // Route parameter changes by ID range
-        // =======================================================================
+void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
+                        Krate::Plugins::AutomationPolicy /*policy*/) noexcept {
+    if (paramId == kMidiPitchBendId || paramId == kMidiAftertouchId || paramId == kMidiModWheelId) {
+        // MIDI controllers from IMidiMapping (R-030, R-042): delivered at the
+        // start of the engine's modulation cell at or after the point, where the
+        // timed queue applied them before. Not stored, so not saved.
+        TimedEvent event{};
+        event.kind = TimedEventKind::ModWheel;
+        if (paramId == kMidiPitchBendId) event.kind = TimedEventKind::PitchBend;
+        else if (paramId == kMidiAftertouchId) event.kind = TimedEventKind::Aftertouch;
+        event.value = (event.kind == TimedEventKind::PitchBend) ? 2.0 * value - 1.0 : value;
+        applyTimedEvent(event);
+        return;
+    }
 
-        if (paramId <= kGlobalEndId) {
-            handleGlobalParamChange(globalParams_, paramId, value);
-        } else if (paramId >= kOscABaseId && paramId <= kOscAEndId) {
-            handleOscAParamChange(oscAParams_, paramId, value);
-        } else if (paramId >= kOscBBaseId && paramId <= kOscBEndId) {
-            handleOscBParamChange(oscBParams_, paramId, value);
-        } else if (paramId >= kMixerBaseId && paramId <= kMixerEndId) {
-            handleMixerParamChange(mixerParams_, paramId, value);
-        } else if (paramId >= kFilterBaseId && paramId <= kFilterEndId) {
-            handleFilterParamChange(filterParams_, paramId, value);
-        } else if (paramId >= kDistortionBaseId && paramId <= kDistortionEndId) {
-            handleDistortionParamChange(distortionParams_, paramId, value);
-        } else if (paramId >= kTranceGateBaseId && paramId <= kTranceGateEndId) {
-            handleTranceGateParamChange(tranceGateParams_, paramId, value);
-        } else if (paramId >= kAmpEnvBaseId && paramId <= kAmpEnvEndId) {
-            handleAmpEnvParamChange(ampEnvParams_, paramId, value);
-        } else if (paramId >= kFilterEnvBaseId && paramId <= kFilterEnvEndId) {
-            handleFilterEnvParamChange(filterEnvParams_, paramId, value);
-        } else if (paramId >= kModEnvBaseId && paramId <= kModEnvEndId) {
-            handleModEnvParamChange(modEnvParams_, paramId, value);
-        } else if (paramId >= kLFO1BaseId && paramId <= kLFO1EndId) {
-            handleLFO1ParamChange(lfo1Params_, paramId, value);
-        } else if (paramId >= kLFO2BaseId && paramId <= kLFO2EndId) {
-            handleLFO2ParamChange(lfo2Params_, paramId, value);
-        } else if (paramId >= kChaosModBaseId && paramId <= kChaosModEndId) {
-            handleChaosModParamChange(chaosModParams_, paramId, value);
-        } else if (paramId >= kModMatrixBaseId && paramId <= kModMatrixEndId) {
-            handleModMatrixParamChange(modMatrixParams_, paramId, value);
-        } else if (paramId >= kGlobalFilterBaseId && paramId <= kGlobalFilterEndId) {
-            handleGlobalFilterParamChange(globalFilterParams_, paramId, value);
-        } else if (paramId == kDelayEnabledId || paramId == kReverbEnabledId
-                   || paramId == kHarmonizerEnabledId) {
-            const bool enabled = value >= 0.5;
-            if (paramId == kDelayEnabledId) // NOLINT(bugprone-branch-clone): each branch stores to a different atomic
-                delayEnabled_.store(enabled, std::memory_order_relaxed);
-            else if (paramId == kReverbEnabledId)
-                reverbEnabled_.store(enabled, std::memory_order_relaxed);
-            else
-                harmonizerEnabled_.store(enabled, std::memory_order_relaxed);
-        } else if (paramId == kModulationTypeId) {
-            // ModulationType: 0=None, 1=Phaser, 2=Flanger, 3=Chorus (discrete 4-step param)
-            const int modType = static_cast<int>(std::round(value * 3.0));
-            modulationType_.store(modType, std::memory_order_relaxed);
-            engine_.effectsChain().startModCrossfade(
-                static_cast<Krate::DSP::ModulationType>(modType));
-        } else if (paramId >= kDelayBaseId && paramId <= kDelayEndId) {
-            handleDelayParamChange(delayParams_, paramId, value);
-        } else if (paramId >= kReverbBaseId && paramId <= kReverbEndId) {
-            handleReverbParamChange(reverbParams_, paramId, value);
-        } else if (paramId >= kFlangerRateId && paramId <= kFlangerEndId) {
-            // Store to atomic param struct for state save/load
-            handleFlangerParamChange(flangerParams_, paramId, value);
-        } else if (paramId >= kChorusBaseId && paramId <= kChorusEndId) {
-            // Store to atomic param struct for state save/load
-            handleChorusParamChange(chorusParams_, paramId, value);
-        } else if (paramId >= kPhaserBaseId && paramId <= kPhaserEndId) {
-            handlePhaserParamChange(phaserParams_, paramId, value);
-        } else if (paramId >= kMonoBaseId && paramId <= kMonoEndId) {
-            handleMonoModeParamChange(monoModeParams_, paramId, value);
-        } else if (paramId >= kMacroBaseId && paramId <= kMacroEndId) {
-            if (paramId == kMacro1ValueId) modWheelOwnsMacro1_ = false;  // the knob takes Macro 1 back
-            handleMacroParamChange(macroParams_, paramId, value);
-        } else if (paramId >= kRunglerBaseId && paramId <= kRunglerEndId) {
-            handleRunglerParamChange(runglerParams_, paramId, value);
-        } else if (paramId >= kSettingsBaseId && paramId <= kSettingsEndId) {
-            handleSettingsParamChange(settingsParams_, paramId, value);
-        } else if (paramId >= kEnvFollowerBaseId && paramId <= kEnvFollowerEndId) {
-            handleEnvFollowerParamChange(envFollowerParams_, paramId, value);
-        } else if (paramId >= kSampleHoldBaseId && paramId <= kSampleHoldEndId) {
-            handleSampleHoldParamChange(sampleHoldParams_, paramId, value);
-        } else if (paramId >= kRandomBaseId && paramId <= kRandomEndId) {
-            handleRandomParamChange(randomParams_, paramId, value);
-        } else if (paramId >= kPitchFollowerBaseId && paramId <= kPitchFollowerEndId) {
-            handlePitchFollowerParamChange(pitchFollowerParams_, paramId, value);
-        } else if (paramId >= kTransientBaseId && paramId <= kTransientEndId) {
-            handleTransientParamChange(transientParams_, paramId, value);
-        } else if (paramId >= kHarmonizerBaseId && paramId <= kHarmonizerEndId) {
-            handleHarmonizerParamChange(harmonizerParams_, paramId, value);
-        } else if (paramId >= kVoiceLfoBaseId && paramId <= kVoiceLfoEndId) {
-            handleVoiceLfoParamChange(voiceLfoParams_, paramId, value);
-        } else if (paramId >= kArpBaseId && paramId <= kArpEndId) {
-            handleArpParamChange(arpParams_, paramId, value);
-        } else if (paramId == kMidiPitchBendId || paramId == kMidiAftertouchId
-                   || paramId == kMidiModWheelId) {
-            // MIDI controllers from IMidiMapping (R-030, R-042): every point
-            // reaches the engine at its own sample, like the note events. Not
-            // stored, so not saved.
-            TimedEventKind kind = TimedEventKind::ModWheel;
-            if (paramId == kMidiPitchBendId) kind = TimedEventKind::PitchBend;
-            else if (paramId == kMidiAftertouchId) kind = TimedEventKind::Aftertouch;
-            const uint32_t lastSample = currentBlockSamples_ > 0 ? currentBlockSamples_ - 1 : 0;
-            for (Steinberg::int32 p = 0; p < numPoints; ++p) {
-                Steinberg::int32 pointOffset = 0;
-                Steinberg::Vst::ParamValue pointValue = 0.0;
-                if (paramQueue->getPoint(p, pointOffset, pointValue) != Steinberg::kResultTrue) continue;
-                const auto offset = std::min(static_cast<uint32_t>(std::max<Steinberg::int32>(pointOffset, 0)),
-                                             lastSample);
-                const double v = (kind == TimedEventKind::PitchBend) ? 2.0 * pointValue - 1.0 : pointValue;
-                queueTimedEvent({.offset = offset, .kind = kind, .value = v});
-            }
-        }
+    // =======================================================================
+    // Route parameter changes by ID range
+    // =======================================================================
+
+    if (paramId <= kGlobalEndId) {
+        handleGlobalParamChange(globalParams_, paramId, value);
+    } else if (paramId >= kOscABaseId && paramId <= kOscAEndId) {
+        handleOscAParamChange(oscAParams_, paramId, value);
+    } else if (paramId >= kOscBBaseId && paramId <= kOscBEndId) {
+        handleOscBParamChange(oscBParams_, paramId, value);
+    } else if (paramId >= kMixerBaseId && paramId <= kMixerEndId) {
+        handleMixerParamChange(mixerParams_, paramId, value);
+    } else if (paramId >= kFilterBaseId && paramId <= kFilterEndId) {
+        handleFilterParamChange(filterParams_, paramId, value);
+    } else if (paramId >= kDistortionBaseId && paramId <= kDistortionEndId) {
+        handleDistortionParamChange(distortionParams_, paramId, value);
+    } else if (paramId >= kTranceGateBaseId && paramId <= kTranceGateEndId) {
+        handleTranceGateParamChange(tranceGateParams_, paramId, value);
+    } else if (paramId >= kAmpEnvBaseId && paramId <= kAmpEnvEndId) {
+        handleAmpEnvParamChange(ampEnvParams_, paramId, value);
+    } else if (paramId >= kFilterEnvBaseId && paramId <= kFilterEnvEndId) {
+        handleFilterEnvParamChange(filterEnvParams_, paramId, value);
+    } else if (paramId >= kModEnvBaseId && paramId <= kModEnvEndId) {
+        handleModEnvParamChange(modEnvParams_, paramId, value);
+    } else if (paramId >= kLFO1BaseId && paramId <= kLFO1EndId) {
+        handleLFO1ParamChange(lfo1Params_, paramId, value);
+    } else if (paramId >= kLFO2BaseId && paramId <= kLFO2EndId) {
+        handleLFO2ParamChange(lfo2Params_, paramId, value);
+    } else if (paramId >= kChaosModBaseId && paramId <= kChaosModEndId) {
+        handleChaosModParamChange(chaosModParams_, paramId, value);
+    } else if (paramId >= kModMatrixBaseId && paramId <= kModMatrixEndId) {
+        handleModMatrixParamChange(modMatrixParams_, paramId, value);
+    } else if (paramId >= kGlobalFilterBaseId && paramId <= kGlobalFilterEndId) {
+        handleGlobalFilterParamChange(globalFilterParams_, paramId, value);
+    } else if (paramId == kDelayEnabledId || paramId == kReverbEnabledId
+               || paramId == kHarmonizerEnabledId) {
+        const bool enabled = value >= 0.5;
+        if (paramId == kDelayEnabledId) // NOLINT(bugprone-branch-clone): each branch stores to a different atomic
+            delayEnabled_.store(enabled, std::memory_order_relaxed);
+        else if (paramId == kReverbEnabledId)
+            reverbEnabled_.store(enabled, std::memory_order_relaxed);
+        else
+            harmonizerEnabled_.store(enabled, std::memory_order_relaxed);
+    } else if (paramId == kModulationTypeId) {
+        // ModulationType: 0=None, 1=Phaser, 2=Flanger, 3=Chorus (discrete 4-step param)
+        const int modType = static_cast<int>(std::round(value * 3.0));
+        modulationType_.store(modType, std::memory_order_relaxed);
+        engine_.effectsChain().startModCrossfade(
+            static_cast<Krate::DSP::ModulationType>(modType));
+    } else if (paramId >= kDelayBaseId && paramId <= kDelayEndId) {
+        handleDelayParamChange(delayParams_, paramId, value);
+    } else if (paramId >= kReverbBaseId && paramId <= kReverbEndId) {
+        handleReverbParamChange(reverbParams_, paramId, value);
+    } else if (paramId >= kFlangerRateId && paramId <= kFlangerEndId) {
+        // Store to atomic param struct for state save/load
+        handleFlangerParamChange(flangerParams_, paramId, value);
+    } else if (paramId >= kChorusBaseId && paramId <= kChorusEndId) {
+        // Store to atomic param struct for state save/load
+        handleChorusParamChange(chorusParams_, paramId, value);
+    } else if (paramId >= kPhaserBaseId && paramId <= kPhaserEndId) {
+        handlePhaserParamChange(phaserParams_, paramId, value);
+    } else if (paramId >= kMonoBaseId && paramId <= kMonoEndId) {
+        handleMonoModeParamChange(monoModeParams_, paramId, value);
+    } else if (paramId >= kMacroBaseId && paramId <= kMacroEndId) {
+        if (paramId == kMacro1ValueId) modWheelOwnsMacro1_ = false;  // the knob takes Macro 1 back
+        handleMacroParamChange(macroParams_, paramId, value);
+    } else if (paramId >= kRunglerBaseId && paramId <= kRunglerEndId) {
+        handleRunglerParamChange(runglerParams_, paramId, value);
+    } else if (paramId >= kSettingsBaseId && paramId <= kSettingsEndId) {
+        handleSettingsParamChange(settingsParams_, paramId, value);
+    } else if (paramId >= kEnvFollowerBaseId && paramId <= kEnvFollowerEndId) {
+        handleEnvFollowerParamChange(envFollowerParams_, paramId, value);
+    } else if (paramId >= kSampleHoldBaseId && paramId <= kSampleHoldEndId) {
+        handleSampleHoldParamChange(sampleHoldParams_, paramId, value);
+    } else if (paramId >= kRandomBaseId && paramId <= kRandomEndId) {
+        handleRandomParamChange(randomParams_, paramId, value);
+    } else if (paramId >= kPitchFollowerBaseId && paramId <= kPitchFollowerEndId) {
+        handlePitchFollowerParamChange(pitchFollowerParams_, paramId, value);
+    } else if (paramId >= kTransientBaseId && paramId <= kTransientEndId) {
+        handleTransientParamChange(transientParams_, paramId, value);
+    } else if (paramId >= kHarmonizerBaseId && paramId <= kHarmonizerEndId) {
+        handleHarmonizerParamChange(harmonizerParams_, paramId, value);
+    } else if (paramId >= kVoiceLfoBaseId && paramId <= kVoiceLfoEndId) {
+        handleVoiceLfoParamChange(voiceLfoParams_, paramId, value);
+    } else if (paramId >= kArpBaseId && paramId <= kArpEndId) {
+        handleArpParamChange(arpParams_, paramId, value);
+    }
+}
+
+void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept {
+    // A Dice point rolls where it is delivered. The arp runs once per call at its
+    // first slice (step 1): a point at offset 0 rolls before this call's arp, a
+    // later point for the next call's.
+    consumeDiceTrigger();
+}
+
+void Processor::consumeDiceTrigger() noexcept {
+    // Dice trigger: consume rising edge via compare_exchange_strong (FR-036)
+    bool expected = true;
+    if (arpParams_.diceTrigger.compare_exchange_strong(
+            expected, false, std::memory_order_relaxed)) {
+        arpCore_.triggerDice();
     }
 }
 
@@ -1124,14 +1135,9 @@ void Processor::applyArpParams() {
 
     // --- Dice & Humanize (077-spice-dice-humanize) ---
     // NOTE: setSpice() moved into arp-enabled mod block above (078-modulation-integration)
-    // Dice trigger: consume rising edge via compare_exchange_strong (FR-036)
-    {
-        bool expected = true;
-        if (arpParams_.diceTrigger.compare_exchange_strong(
-                expected, false, std::memory_order_relaxed)) {
-            arpCore_.triggerDice();
-        }
-    }
+    // Dice trigger: consume rising edge (FR-036); onParamsDelivered rolls a host
+    // point where it is delivered, this catches a trigger set outside process().
+    consumeDiceTrigger();
     arpCore_.setHumanize(arpParams_.humanize.load(std::memory_order_relaxed));
 
     // --- Ratchet Swing (078-ratchet-swing) ---

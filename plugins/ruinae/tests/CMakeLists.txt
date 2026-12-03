@@ -162,6 +162,9 @@ add_executable(ruinae_tests
     unit/processor/arp_regression_test.cpp
     integration/mod_regression_test.cpp
 
+    # Block-rate audit T3.15: process() on the shared HostBlockSlicer (adoption step 1)
+    unit/processor/slicer_wiring_test.cpp
+
     # Processor/Controller implementation (needed by plugin shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_state.cpp

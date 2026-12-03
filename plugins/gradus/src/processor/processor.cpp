@@ -112,6 +112,9 @@ tresult PLUGIN_API Processor::setActive(TBool state)
         // first process() after reactivation still has to emit.
         if (pendingDeactivateFlush_) {
             pendingDeactivateFlush_ = false;
+            // The reference cell starts at the activation (T3.23): Continuous values reach the arp at the same ticks
+            // as in a fresh instance. The slicer's reset() below does this on the other branch.
+            refCell_.reset();
         } else {
             arpCore_.reset();  // Also resets midiDelayLane_ inside
             midiDelay_.reset();
@@ -150,8 +153,17 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     for (auto& voice : auditionVoices_)
         voice.prepare(sampleRate_);
     (void)auditionAllocator_.setVoiceCount(kAuditionVoiceCount);
-    // No clocks and no cap (block-rate design section 3, Gradus): with no cut source a call is one render(0, total).
-    slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{});
+    // The reference cell (block-rate design 2.9): Continuous values reach the arp at its ticks, 512 samples at
+    // 44.1 kHz and the same time at every rate. No controller clock and no cap (design section 3, Gradus). The
+    // slicer's reset() on activation rewinds the cell.
+    refCell_.prepare(Krate::DSP::ControlClock::referenceTime(512, sampleRate_));
+    slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{
+                                      .cell = Krate::Plugins::SliceClock{.clock = &refCell_, .slicerAdvances = true},
+                                      .controller = Krate::Plugins::SliceClock{},
+                                      .maxSlice = 0});
+    // The parameters reach the arp where a value is delivered, never at a bare block start (design 2.4): one push
+    // at the first call carries the stored values (a fresh instance's defaults, a state loaded before activation).
+    slicer_->requestParamPush();
 
     return AudioEffect::setupProcessing(setup);
 }
@@ -177,13 +189,25 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     // feedback) has no tail that decays through the denormal range by itself.
     const Krate::DSP::ScopedDenormalMode denormalGuard;
 
-    // Block-rate adoption step 1 (T3.22): the shared slicer (block_slicer.h) reads the parameter queues and the
-    // event list and calls the handler members below. needsAudioOut = false: the arp, the echoes and the MIDI output
-    // run with no usable audio bus; only the audition render needs one (render(), resolveMainOut). Every parameter
-    // and every event is handed over at the call start, as before.
+    // Block-rate adoption (T3.22, T3.23): the shared slicer (block_slicer.h) reads the parameter queues and the event
+    // list and calls the handler members below. needsAudioOut = false: the arp, the echoes and the MIDI output run
+    // with no usable audio bus; only the audition render needs one (render(), resolveMainOut). Each key and each
+    // Discrete / Trigger point reaches the arp at its own sample offset, Continuous values at the reference cell's
+    // ticks (BR-070, BR-074, BR-198).
     callData_ = &data;
     callHasContext_ = data.processContext != nullptr;
-    const tresult result = slicer_->run(data, *this, {.needsAudioOut = false, .eventsAtCallStart = true});
+    callFactsPending_ = true;
+
+    // Thread hand-offs from the editor's SpeedCurveTable message (notify): staged curve tables and the enabled flags.
+    arpCore_.consumePendingCurveTables();
+    for (size_t i = 0; i < 8; ++i) {
+        arpCore_.setLaneSpeedCurveEnabled(i,
+            arpParams_.speedCurveEnabledFlags[i].load(std::memory_order_relaxed));
+    }
+
+    const tresult result = slicer_->run(data, *this, {.needsAudioOut = false, .eventsAtCallStart = false});
+    // A call with no slice and no key (zero samples) still acts on its transport facts, as before.
+    actOnHostCallFacts();
     callData_ = nullptr;
 
     // --- 7. Output playhead parameters ---
@@ -224,14 +248,24 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
 
 void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept
 {
-    // Nothing: onCallStart applies the call's parameters to the arp.
+    // --- 3. Apply params to arp engine ---
+    // At the position the values were delivered (a Discrete / Trigger point's offset, a cell tick): a Dice point
+    // rolls at its own offset (applyParamsToEngine consumes the flag).
+    applyParamsToEngine();
 }
 
-void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContext& ctx) noexcept
+void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContext& /*ctx*/) noexcept
 {
-    // --- 3. Apply params to arp engine ---
-    applyParamsToEngine();
-    arpCore_.consumePendingCurveTables();
+    // Empty since adoption step 3 (T3.23): the parameters reach the arp in onParamsDelivered, the transport per
+    // slice in render() and actOnHostCallFacts().
+}
+
+void Processor::actOnHostCallFacts() noexcept
+{
+    if (!callFactsPending_) {
+        return;
+    }
+    callFactsPending_ = false;
 
     // --- 4. Transport sync ---
     // Source = Sequencer behaves like a step sequencer and follows the host
@@ -241,18 +275,18 @@ void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContex
     //
     // The host transport is read through the shared HostTransport (slicer_->transport(), block-rate design 2.5): the
     // tempo only with kTempoValid (else the last valid one, 120 before any), the musical position only with
-    // kProjectTimeMusicValid while playing, a loop when this call's ppq is below the previous call's end.
+    // kProjectTimeMusicValid while playing, a loop when this call's ppq is below the previous call's end. A loop and
+    // the play edge are facts of the host call: acted on once, before the call's first key and its first slice.
+    // The per-slice sync to the musical position is in render().
     const bool isSequencer =
         arpParams_.sourceMode.load(std::memory_order_relaxed) == 1;
     if (callHasContext_) {
+        const Krate::DSP::BlockContext ctx = slicer_->transport().at(0, 0);
         const bool isPlaying = ctx.isPlaying;
 
-        // Detect transport start/loop
-        if (ctx.projectTimeMusicValid) {
-            if (slicer_->transport().looped()) {
-                arpCore_.notifyTransportLoop();
-            }
-            arpCore_.syncToMusicalPosition(ctx.projectTimeMusic);
+        // Detect transport loop
+        if (ctx.projectTimeMusicValid && slicer_->transport().looped()) {
+            arpCore_.notifyTransportLoop();
         }
 
         // Restart the pattern on the rising transport-play edge -- but ONLY in
@@ -278,24 +312,16 @@ void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContex
         }
         wasTransportPlaying_ = isPlaying;
     }
-
-    // The arp's context for the call: the transport's, with Gradus's own playing rule. The bar line Retrigger Beat
-    // restarts on is the host's musical position while its transport plays; without one the transport gives -1 (no
-    // bar line; left at 0 the arp found one at the start of every block).
-    arpCallCtx_ = ctx;
-    if (callHasContext_) {
-        // Sequencer follows the host transport; Live free-runs.
-        arpCallCtx_.isPlaying = isSequencer ? ctx.isPlaying : true;
-    } else {
-        // No host transport context (e.g. offline/standalone): Sequencer has no
-        // transport to follow, so keep it running; Live free-runs as always.
-        arpCallCtx_.isPlaying = true;
-    }
 }
 
 void Processor::onEvent(const Event& e) noexcept
 {
+    // The host-call facts act before the call's first key, as they did before the event walk.
+    actOnHostCallFacts();
+
     // --- 2. Process incoming MIDI events → feed to arpCore ---
+    // Each key reaches the arp at its own slice start (BR-070): the slicer cuts the block at the key's offset and
+    // the arp renders the slice after it.
     // MIDI 1.0 running status expresses a key release as a NoteOn with velocity 0, and hosts forward that verbatim
     // on this legacy Event path; the shared dispatcher turns it into onNoteOff. Note this convention is MIDI-1.0
     // only: a MIDI-2.0 UMP velocity-0 note-on is a genuine note-on.
@@ -334,16 +360,30 @@ void Processor::onNoteOff(int16 pitch) noexcept
 void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept
 {
     ProcessData& data = *callData_;
+    actOnHostCallFacts();
+
+    // --- 4. Transport sync (per slice) ---
+    // The step clock follows the host's musical position at this slice's start; a sync of a clock already on the
+    // grid changes nothing (MusicalStepClock, T2.17).
+    const bool isSequencer =
+        arpParams_.sourceMode.load(std::memory_order_relaxed) == 1;
+    if (ctx.projectTimeMusicValid) {
+        arpCore_.syncToMusicalPosition(ctx.projectTimeMusic);
+    }
 
     // --- 5. Process arp block ---
-    // The call's arp context (onCallStart) placed at this slice: the transport's position at the offset, Gradus's
-    // playing rule. In step 1 a call is one slice (offset 0, n = the call's samples).
+    // The transport's context at this slice, with Gradus's own playing rule. The bar line Retrigger Beat restarts
+    // on is the host's musical position while its transport plays; without one the transport gives -1 (no bar line;
+    // left at 0 the arp found one at the start of every block).
     BlockContext blockCtx = ctx;
-    blockCtx.isPlaying = arpCallCtx_.isPlaying;
+    // With a host context the Sequencer follows the host transport and Live free-runs; with none (offline,
+    // standalone) the Sequencer has no transport to follow, so it keeps running too.
+    blockCtx.isPlaying = !callHasContext_ || !isSequencer || ctx.isPlaying;
 
-    // The arp walks the call in pieces: when its 128-event span fills it stops at an event position and
+    // The arp walks the slice in pieces: when its 128-event span fills it stops at an event position and
     // reports the samples it walked, and the next piece starts there with a fresh span (BR-030, BR-072).
-    // Each piece's events go through the echoes and out before the next piece, at offsets from the call start.
+    // Each piece's events go through the echoes and out before the next piece, at offsets from the call start
+    // (the slice start plus the piece start plus the event's own offset).
     const size_t callSamples = n;
     size_t pieceStart = 0;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-do-while): one arp pass per piece, at least one per slice
@@ -498,8 +538,36 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
 tresult PLUGIN_API Processor::getState(IBStream* state)
 {
-    // The one writer of the Gradus state layout (parameters/component_state.h)
-    return writeComponentState(arpParams_, state);
+    // The one writer of the Gradus state layout (parameters/component_state.h).
+    //
+    // Block-rate design 2.3 (T3.23): a host value the slicer still holds for its cell tick is the newest value of
+    // its parameter, so it is saved as it will be stored (a host that flushes a parameter while no audio runs still
+    // saves it). Each pending value is laid onto a copy of the state with the parameter's own taper
+    // (handleArpParamChange, a pure function), never through onParam; the audition IDs are session-only and skipped.
+    // Message thread: the copy may be allocated here.
+    bool anyPending = false;
+    slicer_->readPending([&anyPending](ParamID id, double /*normalized*/) {
+        if (id < kAuditionEnabledId || id > kAuditionDecayId) {
+            anyPending = true;
+        }
+    });
+    if (!anyPending) {
+        return writeComponentState(arpParams_, state);
+    }
+
+    auto local = std::make_unique<ArpeggiatorParams>();
+    makeFreshArpState(*local);
+    {
+        std::scoped_lock lock(arpParams_.speedCurveMutex_);
+        assignArpState(*local, arpParams_);
+    }
+    slicer_->readPending([&local](ParamID id, double normalized) {
+        if (id >= kAuditionEnabledId && id <= kAuditionDecayId) {
+            return;  // session-only, not in the state
+        }
+        handleArpParamChange(*local, id, normalized);
+    });
+    return writeComponentState(*local, state);
 }
 
 tresult PLUGIN_API Processor::setState(IBStream* state)
@@ -516,6 +584,9 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
     if (!readComponentState(state, *loaded))
         return kResultFalse;
     assignArpState(arpParams_, *loaded);
+    // Block-rate design 2.3 (T3.23): a host point still waiting for its cell tick never overwrites this state; the
+    // next call drops it and pushes the loaded values to the arp (applyParamsToEngine). An atomic request.
+    slicer_->requestStateLoaded();
 
     // Bake speed curve tables from deserialized curve data and apply them, with
     // the loaded depths, to arpCore. A load (host or preset browser) has this one
@@ -647,15 +718,76 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
 // Parameter Changes
 // ==============================================================================
 
-Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID /*id*/) noexcept
+Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
 {
-    // Step 1 (T3.22): every ID keeps today's behaviour, the last point of the call delivered before the first slice.
-    return Krate::Plugins::AutomationPolicy::BlockStart;
+    // Block-rate adoption step 3 (T3.23, design 2.7 and 5.1). The class follows the controller's registration
+    // (registerArpParams, registerSequencerNoteLaneParams, Controller::initialize): stepCount > 0 is Discrete (a step
+    // at its offset), stepCount 0 Continuous (the host's curve at the reference cell's ticks), Dice Trigger.
+    // Gradus_BlockRate_PolicyFollowsStepCount compares this table with the controller.
+    using Krate::Plugins::AutomationPolicy;
+    constexpr AutomationPolicy kDiscrete = AutomationPolicy::Discrete;
+    constexpr AutomationPolicy kContinuous = AutomationPolicy::Continuous;
+
+    // The span shared with Ruinae (3000-3387): the shared rule. The read-only playheads in it (stepCount 0, never
+    // sent by a host) have no class there.
+    if (id >= kArpBaseId && id <= kArpInversionLaneSpeedId) {
+        return Krate::Shared::arpAutomationPolicy<ArpSharedScope>(id, kArpSharedConfig).value_or(kContinuous);
+    }
+
+    // Gradus's own IDs: the IDs lo..hi have the automation class is.
+    struct Range {
+        ParamID lo;
+        ParamID hi;
+        AutomationPolicy is;
+    };
+    static constexpr Range kTable[] = {
+        {.lo = kArpRatchetDecayId, .hi = kArpStrumTimeId, .is = kContinuous},  // 0-100 %, 0-100 ms
+        {.lo = kArpStrumDirectionId, .hi = kArpStrumDirectionId, .is = kDiscrete},  // 4-entry list
+        {.lo = kArpVelocityLaneSwingId, .hi = kArpInversionLaneSwingId, .is = kContinuous},  // 0-75 %
+        {.lo = kArpVelocityCurveTypeId, .hi = kArpVelocityCurveTypeId, .is = kDiscrete},  // 4-entry list
+        {.lo = kArpVelocityCurveAmountId, .hi = kArpVelocityCurveAmountId, .is = kContinuous},  // 0-100 %
+        {.lo = kArpTransposeId, .hi = kArpTransposeId, .is = kDiscrete},  // 48 steps
+        {.lo = kArpVelocityLaneJitterId, .hi = kArpInversionLaneJitterId, .is = kDiscrete},  // 0-4 steps
+        {.lo = kArpRangeLowId, .hi = kArpRangeModeId, .is = kDiscrete},  // MIDI notes, 3-entry list
+        {.lo = kArpPinNoteId, .hi = kArpPinFlagStep31Id, .is = kDiscrete},  // MIDI note, 32 toggles
+        {.lo = kArpMarkovPresetId, .hi = kArpMarkovPresetId, .is = kDiscrete},  // 6-entry list
+        {.lo = kArpMarkovCell00Id, .hi = kArpMarkovCell66Id, .is = kContinuous},  // 0-1 cells
+        {.lo = kArpVelocityLaneSpeedCurveDepthId, .hi = kArpInversionLaneSpeedCurveDepthId, .is = kContinuous},
+        {.lo = kArpMidiDelayLaneLengthId, .hi = kArpMidiDelayTimeModeStep31Id, .is = kDiscrete},  // 1-32, Free / Synced
+        {.lo = kArpMidiDelayTimeStep0Id, .hi = kArpMidiDelayTimeStep31Id, .is = kContinuous},  // normalized time
+        {.lo = kArpMidiDelayFeedbackStep0Id, .hi = kArpMidiDelayFeedbackStep31Id, .is = kDiscrete},  // 0-16 repeats
+        {.lo = kArpMidiDelayVelDecayStep0Id, .hi = kArpMidiDelayVelDecayStep31Id, .is = kContinuous},  // 0-100 %
+        {.lo = kArpMidiDelayPitchShiftStep0Id, .hi = kArpMidiDelayPitchShiftStep31Id, .is = kDiscrete},  // -24..+24 st
+        {.lo = kArpMidiDelayGateScaleStep0Id, .hi = kArpMidiDelayGateScaleStep31Id, .is = kContinuous},  // 10-200 %
+        {.lo = kArpMidiDelayLaneSpeedId, .hi = kArpMidiDelayLaneSpeedId, .is = kDiscrete},  // speed list
+        {.lo = kArpMidiDelayLaneSwingId, .hi = kArpMidiDelayLaneSwingId, .is = kContinuous},  // 0-75 %
+        {.lo = kArpMidiDelayLaneJitterId, .hi = kArpMidiDelayLaneJitterId, .is = kDiscrete},  // 0-4 steps
+        {.lo = kArpMidiDelayLaneSpeedCurveDepthId, .hi = kArpMidiDelayLaneSpeedCurveDepthId, .is = kContinuous},
+        {.lo = kArpMidiDelayActiveStep0Id, .hi = kArpMidiDelayActiveStep31Id, .is = kDiscrete},  // toggles
+        // Source Mode list, lane length 1-32, notes, toggles
+        {.lo = kArpSourceModeId, .hi = kArpSequencerNoteLaneRestStep31Id, .is = kDiscrete},
+        {.lo = kArpSequencerNoteLaneSpeedId, .hi = kArpSequencerNoteLaneSpeedId, .is = kDiscrete},  // speed list
+        {.lo = kArpSequencerNoteLaneSwingId, .hi = kArpSequencerNoteLaneSwingId, .is = kContinuous},  // 0-75 %
+        {.lo = kArpSequencerNoteLaneJitterId, .hi = kArpSequencerNoteLaneJitterId, .is = kDiscrete},  // 0-4 steps
+        {.lo = kAuditionEnabledId, .hi = kAuditionEnabledId, .is = kDiscrete},  // toggle
+        {.lo = kAuditionVolumeId, .hi = kAuditionVolumeId, .is = kContinuous},  // 0-1
+        {.lo = kAuditionWaveformId, .hi = kAuditionWaveformId, .is = kDiscrete},  // 3-entry list
+        {.lo = kAuditionDecayId, .hi = kAuditionDecayId, .is = kContinuous},  // 10-2000 ms
+    };
+    for (const Range& r : kTable) {
+        if (id >= r.lo && id <= r.hi) {
+            return r.is;
+        }
+    }
+    // The rest (stepCount 0): the speed-curve depth of the Sequencer Note lane and the two output-only playheads.
+    return kContinuous;
 }
 
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 void Processor::onParam(ParamID id, double value, Krate::Plugins::AutomationPolicy /*policy*/) noexcept
 {
+    // One delivered point (or a curve value at a cell tick): a Dice point reaches handleArpParamChange once per
+    // point, so a pulse {1.0 @ 10, 0.0 @ 20} inside one block fires (BR-127).
     // Try arp params (base range 3000-3495 + speed curve 3500-3507 + delay 3510-3740
     // + sequencer note lane 3741-3811, spec 142)
     if ((id >= kArpBaseId && id <= kArpEndId) ||
@@ -864,12 +996,8 @@ void Processor::applyParamsToEngine()
     // back through processParameterChanges). Depth is set in setState() on a
     // load and in notify() on an editor edit.
 
-    // Per-lane speed curve: apply enabled flags. Consume any pending table
-    // updates from IMessage (staging → active).
-    for (size_t i = 0; i < 8; ++i) {
-        arpCore_.setLaneSpeedCurveEnabled(i,
-            arpParams_.speedCurveEnabledFlags[i].load(std::memory_order_relaxed));
-    }
+    // Per-lane speed curve enabled flags and staged tables: a hand-off from the
+    // editor's message, applied once per call in process() (T3.23).
 
 
     // v1.5 Features

@@ -42,6 +42,7 @@
 
 #pragma once
 
+#include <krate/dsp/core/control_clock.h>                  // L0: ControlClock (the 32-sample grid, block-rate T3.2)
 #include <krate/dsp/core/db_utils.h>                       // L0: detail::isFinite
 #include <krate/dsp/core/midi_utils.h>                     // L0: midiNoteToFrequency (POLY f_res, C-11)
 #include <krate/dsp/core/pitch_utils.h>                    // L0: semitonesToRatio (bend ratio, C-11)
@@ -198,6 +199,8 @@ public:
         postFold_.prepare(fs, kControlInterval);
         postChar_.prepare(fs, kControlInterval);
         prepared_ = true;
+        // Block-rate T3.2 (ruling R2): the grid stays fixed at kControlInterval samples at every rate.
+        grid_.prepare(ControlClock::fixedSamples(kControlInterval));
         // 9.
         reset();
     }
@@ -441,13 +444,13 @@ public:
         renderedSinceReset_ = true;
         std::size_t i = 0;
         while (i < numSamples) {
-            if (gridPhase_ == 0)
+            if (grid_.atTick())
                 gridStep();
-            const std::size_t m = std::min(numSamples - i, kControlInterval - gridPhase_);
+            const std::size_t m = std::min(numSamples - i, grid_.interval() - grid_.phase());
             renderChunk(left + i, right + i, m);
             i += m;
             pos_ += m;
-            gridPhase_ = (gridPhase_ + m) % kControlInterval;
+            grid_.advance(m);
         }
     }
 
@@ -469,7 +472,11 @@ public:
     // Phase 12 FR-075 / FR-095: display read path. const, allocation-free, behaviour-neutral.
     /// Position inside the current 32-sample control interval; 0 exactly at a grid point (the next processBlock
     /// runs gridStep).
-    [[nodiscard]] std::size_t controlGridPhase() const noexcept { return gridPhase_; }
+    [[nodiscard]] std::size_t controlGridPhase() const noexcept { return grid_.phase(); }
+    /// Block-rate T3.2 (design 2.4, 2.8): the engine grid as a ControlClock. The engine advances it inside
+    /// processBlock and rewinds it in prepare / reset; a host-block slicer only reads it (slicerAdvances = false).
+    [[nodiscard]] ControlClock& controlClock() noexcept { return grid_; }
+    [[nodiscard]] const ControlClock& controlClock() const noexcept { return grid_; }
     /// The engine's sample clock (reset() sets 0); ProfundumVoiceTaps::sample uses the same clock.
     [[nodiscard]] std::uint64_t samplePosition() const noexcept { return pos_; }
     /// The voice mode applied at the last grid point (pending_ applies there, C-9).
@@ -693,7 +700,7 @@ private:
         applySettings(true);
 
         pos_ = 0;
-        gridPhase_ = 0;
+        grid_.reset();
         dcSynced_ = false;
         monoActiveNote_ = -1;
         followsMono_.fill(false);
@@ -1377,7 +1384,7 @@ private:
 
     // ---- clock ----
     std::uint64_t pos_ = 0;
-    std::size_t gridPhase_ = 0;
+    ControlClock grid_;   // block-rate T3.2 (design 2.8): the 32-sample grid; prepare() sets the interval
     bool dcSynced_ = false;
 
     // ---- handed values (C-20) ----

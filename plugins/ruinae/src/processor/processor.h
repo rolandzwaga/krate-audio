@@ -55,7 +55,12 @@
 #include "parameters/state_prefix_validator.h"
 #include "parameters/state_packs.h"
 
+#include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/processors/arpeggiator_core.h>
+
+#include "processor/block_slicer.h"
+#include "processor/process_bus.h"
 
 #include "ui/mod_matrix_types.h"
 
@@ -65,7 +70,9 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace Ruinae {
@@ -257,6 +264,43 @@ public:
     void onNoteExpression(int32_t noteId, uint32_t typeId, double value);
     void onPitchBend(float bipolar);
 
+    // ---------------------------------------------------------------------------
+    // Block-rate adoption step 1 (T3.15, specs/block-rate-audit/shared-design.md
+    // 2.4 and section 4): the Krate::Plugins::HostBlockSlicer HANDLER. process()
+    // hands every call to slicer_->run(data, *this), which reads the parameter
+    // queues and the event list and calls these members. PUBLIC on purpose:
+    // block_slicer.h detects the optional members (onCallStart) with concepts,
+    // and a concept sees public members only. AUDIO THREAD ONLY.
+    // ---------------------------------------------------------------------------
+
+    /// The slice cap (design 2.4): a constant, a multiple of 512, never the host's
+    /// declared maximum. The engine and the arp are prepared to it.
+    static constexpr std::size_t kMaxSliceSamples = 2048;
+    /// At least the parameters the controller registers: one queue per ID at most
+    /// (slicer_wiring_test.cpp checks the count).
+    static constexpr std::size_t kMaxParamQueues = 1024;
+
+    /// BlockStart for every ID (the last point, before the first slice), except
+    /// the MIDI-mapped pitch bend, aftertouch and mod wheel (Controller: each point
+    /// a step, delivered at the engine's next modulation cell, R-006 / R-030) and
+    /// Dice (Trigger: every point in order, design 2.7).
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
+    /// One delivered value (finite, clamped to [0, 1]) into its pack, or, for the
+    /// three controller IDs, into the engine at once.
+    void onParam(Steinberg::Vst::ParamID paramId, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
+    /// A Dice point rolls where it is delivered: at offset 0 before this call's
+    /// arp runs, later in the call for the next call's arp (step 1).
+    void onParamsDelivered(std::size_t offset) noexcept;
+    /// The once-per-call work between the parameter read and the first event:
+    /// Processor::process:transport (runs in every call, with or without samples).
+    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// One host event (all of a call's events arrive before its first slice):
+    /// the shared dispatcher queues it into the timed queues at its offset.
+    void onEvent(const Steinberg::Vst::Event& event) noexcept;
+    /// One slice [offset, offset + n) of the call: the arp once at the call's
+    /// first slice, then the engine over the slice.
+    void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+
     static FUnknown* createInstance(void*) {
         return static_cast<Steinberg::Vst::IAudioProcessor*>(new Processor());
     }
@@ -274,16 +318,20 @@ protected:
     // Parameter Handling
     // ==========================================================================
 
+    /// Outside process() only (tests, fixture generators): the last point of each
+    /// queue (the shared lastPointOf) into onParam. process() never calls it: there
+    /// the shared slicer reads the queues.
     void processParameterChanges(Steinberg::Vst::IParameterChanges* changes);
-    void processEvents(Steinberg::Vst::IEventList* events, Steinberg::int32 numSamples);
 
     // --- Sample-accurate note timing ---
     // Note events reach the engine at their own sample: they are queued with
     // their offset and the engine renders the buffer in segments split at
-    // those offsets (renderEngineSegments). Controller data (bend, expression,
-    // aftertouch, mod wheel) is queued the same way but applies at the start
-    // of the engine's next 64-sample modulation cell or at the next note
-    // event, so it never splits a segment by itself (R-006). Keys for the arpeggiator
+    // those offsets (renderEngineSegments). Controller data from events
+    // (expression, legacy pitch bend) is queued the same way but applies at the
+    // start of the engine's next 64-sample modulation cell or at the next note
+    // event, so it never splits a segment by itself (R-006); the MIDI-mapped bend,
+    // aftertouch and mod wheel parameters reach the engine at the same cell start
+    // through the slicer's Controller policy. Keys for the arpeggiator
     // are queued the same way and the arp runs in segments split at them
     // (runArpSegments, R-072).
     enum class TimedEventKind : uint8_t {
@@ -304,9 +352,15 @@ protected:
     void queueTimedEvent(const TimedEvent& event) noexcept;
     void applyTimedEvent(const TimedEvent& event) noexcept;
     void flushTimedEvents() noexcept;
-    void renderEngineSegments(float* left, float* right, size_t numSamples,
+    /// Render the call's samples [start, start + length) into left / right (the
+    /// call's buffers), in segments split at the queued note events, applying the
+    /// timed events due on the way. `lastSlice`: the call ends here, so the
+    /// events past it apply now and the queue empties.
+    void renderEngineSegments(float* left, float* right, size_t start, size_t length, bool lastSlice,
                               const Krate::DSP::BlockContext& blockCtx,
                               const float* sidechainL, const float* sidechainR) noexcept;
+    /// Roll the Dice once if a trigger is pending (FR-036).
+    void consumeDiceTrigger() noexcept;
 
     /// A host key for the arp core, applied at its offset by runArpSegments.
     struct ArpKeyEvent {
@@ -372,7 +426,6 @@ private:
     double sampleRate_ = 44100.0;
     /// Last valid host tempo. Atomic because getTailSamples() may run on any thread.
     std::atomic<double> tempoBPM_{120.0};
-    Steinberg::int32 maxBlockSize_ = 0;
 
     // ==========================================================================
     // Parameter Packs (atomic for thread-safe access)
@@ -431,9 +484,32 @@ private:
     // Timed note queue for the current buffer, sorted by offset (stable)
     std::array<TimedEvent, kMaxTimedEvents> timedEvents_{};
     size_t timedEventCount_ = 0;
+    size_t timedEventNext_ = 0;         ///< first queued event not applied yet (the slices consume in order)
     uint64_t engineRenderCalls_ = 0;    ///< engine_.processBlock calls (test hook)
     uint32_t currentEventOffset_ = 0;   ///< sampleOffset of the event being dispatched
-    uint32_t currentBlockSamples_ = 0;  ///< numSamples of the buffer being processed
+
+    // --- Block-rate adoption step 1 (T3.15): the shared slicer's state ---------
+    using Slicer = Krate::Plugins::HostBlockSlicer<kMaxParamQueues>;
+    /// On the heap, built with the object: the slicer is a few hundred KiB and
+    /// tests construct the Processor on the stack.
+    std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
+    /// The reference cell (design 2.9), advanced by the slicer; no work rides it
+    /// in step 1.
+    Krate::DSP::ControlClock cellClock_;
+    /// The controller tick: the engine's 64-sample modulation grid. Read by the
+    /// slicer, advanced in render() by exactly the samples the engine renders and
+    /// rewound wherever the engine's grid is (prepare, reset), so it stays in
+    /// phase with RuinaeEngine::samplesToNextModCell().
+    Krate::DSP::ControlClock controllerClock_;
+    /// The call being processed (set in process() around slicer_->run()).
+    Steinberg::Vst::ProcessData* callData_ = nullptr;
+    Krate::Plugins::StereoOut out_{};    ///< the call's main output (resolveMainOut)
+    size_t callTotal_ = 0;               ///< the call's samples (0: a zero-length call)
+    bool callRenders_ = false;           ///< valid output and samples: the engine renders
+    Krate::DSP::BlockContext blockCtx_{};  ///< the call's BlockContext (onCallStart)
+    int callArpOpMode_ = kArpOff;        ///< the arp operating mode of the call (onCallStart)
+    const float* sidechainL_ = nullptr;  ///< the call's sidechain (render at its first slice)
+    const float* sidechainR_ = nullptr;
     // The mod wheel (kMidiModWheelId) drives Macro 1. The last writer wins: the
     // wheel holds Macro 1 until the Macro 1 knob changes or a full reset
     // (activation, preset load) hands it back to the knob (R-042).

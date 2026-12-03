@@ -193,7 +193,133 @@ void setupStrumChord(ArpeggiatorCore& arp, double fs, float humanize, NoteValue 
     for (const int note : {60, 64, 67, 72}) arp.noteOn(static_cast<std::uint8_t>(note), 100);
 }
 
+/// One stretch of the host transport: stopped, or playing from startPpq (the host looped back to it when loop is set).
+struct TransportSegment {
+    std::int64_t length = 0;
+    bool playing = false;
+    double startPpq = 0.0;
+    bool loop = false;
+};
+
+/// Gradus's loop over host calls through a transport timeline: the calls are cut by `sizes` (cycled) inside each
+/// segment, so every transport change falls on a call start; a loop is notified and the position synced before the
+/// segment's first call, as Gradus acts on the host-call facts before its first slice.
+std::vector<AbsEvent> driveTransport(ArpeggiatorCore& arp, double fs, double tempo,
+                                     const std::vector<TransportSegment>& segments,
+                                     const std::vector<std::size_t>& sizes) {
+    std::vector<AbsEvent> out;
+    std::int64_t segmentStart = 0;
+    std::size_t call = 0;
+    for (const auto& segment : segments) {
+        if (segment.loop) arp.notifyTransportLoop();
+        std::int64_t done = 0;
+        while (done < segment.length) {
+            const auto n = static_cast<std::size_t>(
+                std::min<std::int64_t>(static_cast<std::int64_t>(sizes[call++ % sizes.size()]), segment.length - done));
+            const std::int64_t start = segmentStart + done;
+            const double ppq = segment.startPpq + static_cast<double>(done) * tempo / 60.0 / fs;
+            if (segment.playing) arp.syncToMusicalPosition(ppq);
+            std::size_t walked = 0;
+            do {
+                BlockContext piece;
+                piece.sampleRate = fs;
+                piece.blockSize = n - walked;
+                piece.tempoBPM = tempo;
+                piece.isPlaying = segment.playing;
+                piece.transportPositionSamples = start + static_cast<std::int64_t>(walked);
+                if (segment.playing) {
+                    piece.projectTimeMusic = ppq + static_cast<double>(walked) * tempo / 60.0 / fs;
+                    piece.projectTimeMusicValid = true;
+                }
+                std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+                std::size_t consumed = 0;
+                const std::size_t count = arp.processBlock(piece, events, consumed);
+                for (std::size_t i = 0; i < count; ++i) {
+                    out.push_back({events[i].type, events[i].note, events[i].velocity,
+                                   start + static_cast<std::int64_t>(walked) + events[i].sampleOffset});
+                }
+                walked += consumed;
+            } while (walked < n);
+            done += static_cast<std::int64_t>(n);
+        }
+        segmentStart += segment.length;
+    }
+    return out;
+}
+
 }  // namespace
+
+// RULE-1203-ARP-PLAY-EDGE (BR-172 follow-up, T3.38): on the play edge of a host-synced call the transport restart
+// re-started the step clock after the host sync, so the clock ran unsynced until the next call's sync: 512 samples
+// later at 512, too late at 4096 and 8192. The stream after a transport start (and a loop) from a PPQ that is not on a
+// step boundary must be the same for every way of cutting the calls; the first step still fires at the play edge.
+TEST_CASE("ArpeggiatorCore_PlayEdgeSyncsInTheSameCall", "[processors][arpeggiator][partition]") {
+    constexpr double fs = 44100.0;
+    constexpr double tempo = 120.0;
+    constexpr double quarterPerSixteenth = 0.25;
+    // Play edges 37 %, 62 % and 81 % into a sixteenth (5512.5 samples): each next grid step is more than 512 away.
+    const std::vector<TransportSegment> timeline{
+        {.length = 10000, .playing = false},
+        {.length = 88200, .playing = true, .startPpq = 8.0 + 0.37 * quarterPerSixteenth},
+        {.length = 66150, .playing = true, .startPpq = 4.0 + 0.62 * quarterPerSixteenth, .loop = true},
+        {.length = 7000, .playing = false},
+        {.length = 66150, .playing = true, .startPpq = 20.0 + 0.81 * quarterPerSixteenth},
+    };
+    const std::vector<std::int64_t> playEdges{10000, 98200, 171350};
+
+    for (const float swing : {0.0f, 30.0f}) {
+        INFO("swing " << swing << " %");
+        const auto setup = [swing](ArpeggiatorCore& arp) {
+            arp.prepare(fs, 512);
+            arp.setEnabled(true);
+            arp.setMode(ArpMode::Up);
+            arp.setTempoSync(true);
+            arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            arp.setGateLength(50.0f);
+            arp.setSwing(swing);
+            for (const int note : {60, 64, 67}) arp.noteOn(static_cast<std::uint8_t>(note), 100);
+        };
+
+        ArpeggiatorCore refArp;
+        setup(refArp);
+        const auto ref = driveTransport(refArp, fs, tempo, timeline, {Krate::TestSupport::kPartitionReferenceBlock});
+        REQUIRE(ref.size() > 40);
+        // FR-023 / FR-025: the first step of every transport start (and the loop) fires at the play edge.
+        for (const std::int64_t edge : playEdges) {
+            INFO("play edge at " << edge);
+            CHECK(std::any_of(ref.begin(), ref.end(), [edge](const AbsEvent& e) {
+                return e.type == ArpEvent::Type::NoteOn && e.sample == edge;
+            }));
+        }
+
+        std::vector<Krate::TestSupport::PartitionPlan> plans = Krate::TestSupport::standardPartitions();
+        plans.push_back({.name = "4096", .sizes = {4096}});
+        for (const auto& plan : plans) {
+            ArpeggiatorCore arp;
+            setup(arp);
+            const auto got = driveTransport(arp, fs, tempo, timeline, plan.sizes);
+            INFO("plan " << plan.name << ": " << got.size() << " events, reference " << ref.size());
+            const std::size_t n = std::min(got.size(), ref.size());
+            std::size_t firstMismatch = n;
+            for (std::size_t i = 0; i < n; ++i) {
+                if (!(got[i] == ref[i])) {
+                    firstMismatch = i;
+                    break;
+                }
+            }
+            if (firstMismatch < n) {
+                const auto& e = ref[firstMismatch];
+                const auto& g = got[firstMismatch];
+                INFO("first mismatch #" << firstMismatch << ": reference type " << static_cast<int>(e.type) << " note "
+                                        << static_cast<int>(e.note) << " at " << e.sample << ", got type "
+                                        << static_cast<int>(g.type) << " note " << static_cast<int>(g.note) << " at "
+                                        << g.sample);
+                CHECK(firstMismatch == n);
+            }
+            CHECK(got.size() == ref.size());
+        }
+    }
+}
 
 // BR-030 / BR-072: the walk stopped at the 128-event cap and discarded the rest of the call's time.
 TEST_CASE("ArpCore_EventCapKeepsTime", "[processors][arpeggiator_core][block-rate]") {

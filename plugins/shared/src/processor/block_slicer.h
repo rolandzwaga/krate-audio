@@ -87,7 +87,9 @@
 // onControlTick; nothing is flushed at a block end.
 //
 // A call with no samples, or with no usable output when the plugin needs one
-// (SliceOptions::needsAudioOut and resolveMainOut invalid), is a zero-length
+// (SliceOptions::needsAudioOut and resolveMainOut invalid; with
+// SliceOptions::acceptsMonoOut, resolveMainOutAnyWidth invalid, so a 1-channel
+// main out renders), is a zero-length
 // call for the timeline: steps 1, 2, 4, 5 and 6 for every point and event (list
 // order), no render, no clock advance; its curve values stay pending and reach
 // the next rendering call exactly as points at its offset 0 would.
@@ -142,6 +144,9 @@ struct SliceClocks {
 struct SliceOptions {
     bool needsAudioOut = true;       // no usable main output: a zero-length call for the timeline
     bool eventsAtCallStart = false;  // migration only: every event handed over before the first slice
+    // With needsAudioOut: a 1-channel main out is usable too (resolveMainOutAnyWidth instead of the stereo guard
+    // resolveMainOut), for a plugin with a mono render path (Innexus FR-013). False keeps the stereo guard.
+    bool acceptsMonoOut = false;
 };
 
 /// The call frame renderSliced runs in (HostBlockSlicer fills it).
@@ -441,7 +446,9 @@ public:
         // 2-4. Transport, the kind of call, the event list and the parameter queues.
         const std::size_t total = data.numSamples > 0 ? static_cast<std::size_t>(data.numSamples) : 0u;
         transport_.begin(data.processContext, sampleRate_, total);
-        const bool rendering = total > 0 && (!options.needsAudioOut || resolveMainOut(data).valid);
+        const bool rendering =
+            total > 0 && (!options.needsAudioOut || (options.acceptsMonoOut ? resolveMainOutAnyWidth(data).valid
+                                                                             : resolveMainOut(data).valid));
         const std::size_t timeline = rendering ? total : 0u;
         cursor_.begin(data.inputEvents, timeline, [&h](const Event& e) { return detail::sliceCuts(h, e); });
         automation_.begin(data.inputParameterChanges, timeline, [&h](ParamID id) { return h.policyOf(id); });
@@ -529,7 +536,7 @@ public:
 
 private:
     BlockEventCursor<kMaxSortedEvents> cursor_;
-    BlockAutomation<kMaxQueues, kMaxPoints> automation_;
+    BlockAutomation<kMaxQueues, kMaxPoints> automation_{};
     HostTransport transport_;
     SliceClocks clocks_{};
     double sampleRate_ = 44100.0;

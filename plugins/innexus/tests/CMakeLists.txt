@@ -132,6 +132,9 @@ add_executable(innexus_tests
     # End-to-end: WAV file → SampleAnalyzer → Processor → pitched audio
     integration/sample_load_e2e_tests.cpp
 
+    # Block-rate landing 2 (T3.31): per-cell control work, master gain smoothing
+    integration/control_cell_test.cpp
+
     # Processor/Controller implementation (needed by plugin shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_params.cpp

@@ -24,6 +24,7 @@ add_executable(profundum_tests
     unit/phase11_alloc_test.cpp
     integration/param_wiring_test.cpp
     integration/state_restore_render_test.cpp
+    integration/restore_handoff_order_test.cpp   # block-rate T3.2 (BR-244)
     integration/copy_compare_test.cpp
     integration/tail_test.cpp
     integration/param_path_audibility_test.cpp

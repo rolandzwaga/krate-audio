@@ -22,22 +22,18 @@
 // Phase 13 FR-021: DataExchangeHandler's definition (forward-declared in processor.h).
 #include "public.sdk/source/vst/utility/dataexchange.h"
 #include "pluginterfaces/vst/ivstevents.h"
-#include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/vstspeaker.h"
 
-#include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/scoped_denormal_mode.h>
 
 #include <algorithm>
 #include <array>
 #include <cassert>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
 #include <optional>
-#include <utility>
 
 namespace Vorago {
 
@@ -45,16 +41,6 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 namespace {
-
-// Plan 3.2: clamp into [0, total - 1]; past-the-end -> last sample, negative -> 0
-// (FR-025). total > 0 here (process() returns before any event work otherwise).
-[[nodiscard]] std::int32_t clampOffset(int32 o, std::size_t total) noexcept {
-    const auto last = static_cast<std::int32_t>(total - 1u);
-    if (o < 0) {
-        return 0;
-    }
-    return (o > last) ? last : static_cast<std::int32_t>(o);
-}
 
 // Plan 3.3 (FR-031): v > 0 maps to [1, 127], so a tiny velocity (0.003) is still a
 // note-on and never the engine's velocity-0 note-off (vorago_engine.h:568-571).
@@ -154,6 +140,12 @@ tresult PLUGIN_API Processor::terminate() {
     // `= nullptr`, not `.reset()`: both pointees expose their own reset() member,
     // so `engine_.reset()` would read as "reset DSP state" when it DESTROYS the
     // object (readability-ambiguous-smartptr-reset-call).
+    // Block-rate T3.5: the slicer reads the engine's clock; it lets go of it
+    // before the engine is destroyed (a process() after terminate() renders
+    // silence through the slicer).
+    slicer_->prepare(processSetup.sampleRate, {.cell = {.clock = &cell_, .slicerAdvances = true},
+                                               .controller = {},
+                                               .maxSlice = kMaxBlockSamples});
     engine_ = nullptr;
     cavern_ = nullptr;
     prepared_ = false;
@@ -199,6 +191,15 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
     engine_->prepare(sr, makeVoragoEngineConfig(kMaxBlockSamples));
     cavern_->prepare(sr, makeVoragoCavernConfig(kMaxBlockSamples, cavernSeedFor(seedIndex)));
     lastSeedIndex_ = seedIndex;  // prepare consumed it: no live reseed on the first push
+    // Block-rate design 2.4 / 2.8 / 2.9 (T3.4, T3.5): the shared slicer, with
+    // the reference cell, the engine's own 64-sample grid as the controller
+    // clock (prepared just above; the engine advances it, the slicer only reads
+    // it) and the cap the engine and the cavern were prepared with, cut on the
+    // absolute position (never setup.maxSamplesPerBlock).
+    cell_.prepare(Krate::DSP::ControlClock::referenceTime(512, sr));
+    slicer_->prepare(sr, {.cell = {.clock = &cell_, .slicerAdvances = true},
+                          .controller = {.clock = &engine_->controlClock(), .slicerAdvances = false},
+                          .maxSlice = kMaxBlockSamples});
 
     // 4. Polyphony FROM THE PARAMETER (setState may precede this).
     const std::size_t poly =
@@ -207,9 +208,9 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
     ++setPolyphonyCalls_;
     lastPushedPolyphony_ = engine_->getPolyphony();
 
-    // 5. Master gain: configure, arm the first-block snap.
+    // 5. Master gain: configure. The first-block snap is armed by the slicer's
+    //    reset() at the end (snapToParameters).
     masterGain_.configure(kMasterGainSmoothMs, static_cast<float>(sr));
-    snapGainPending_ = true;
 
     // 5b. Plan 4.5 step 5 (FR-030): no note can sound across a re-prepare, so the
     //     sustain latch forgets everything without releasing.
@@ -221,6 +222,13 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
     //    everything NOW (the audio thread is stopped here). lastSeedIndex_ was
     //    recorded above, so the seed is not live-reseeded.
     pushAllSurfaces(Scope::Reprepared);
+    // 6b. P-10 (R13 (a)): the re-prepared engine and cavern take the macro
+    //     vector, apply and the cavern targets from the push step, which runs
+    //     once at the next call on this request (the first call after a
+    //     prepare pushed before; nothing pushes at a bare block start now).
+    //     Then rewind the slicer and arm the first-block gain snap.
+    slicer_->requestParamPush();
+    (*slicer_).reset();  // dereferenced: readability-ambiguous-smartptr-reset-call
 
     // 7. No scratch to size. prepared_ last.
     prepared_ = true;
@@ -234,7 +242,12 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
 // setActive(false) before setupProcessing is safe.
 tresult PLUGIN_API Processor::setActive(TBool state) {
     if (state != 0) {
-        snapGainPending_ = true;
+        // Block-rate design 2.4 (T3.4): rewind the slicer's clock and its
+        // absolute position, drop every pending value, arm the first-block
+        // gain snap (snapToParameters, T3.5). Dereferenced form:
+        // `slicer_->reset()` reads like a smart-pointer reset
+        // (readability-ambiguous-smartptr-reset-call).
+        (*slicer_).reset();
         // Phase 13 FR-021 (plan 4.2): open the EcosystemFrame queue. Host thread,
         // audio stopped: the SDK fallback's allocations in onActivate
         // (dataexchange.cpp:76-105) never reach the audio thread. processSetup is
@@ -247,6 +260,9 @@ tresult PLUGIN_API Processor::setActive(TBool state) {
         if (dataExchangeHandler_ != nullptr) {
             dataExchangeHandler_->onDeactivate();
         }
+        // Block-rate design 2.4 (T3.4): every value the slicer still holds goes
+        // to the parameter packs before the latch release.
+        slicer_->flushPending(*this);
         // FR-030 / plan 4.7: release every latched note BEFORE silencing (off the
         // render path; engine_->noteOff is a no-op on an unprepared engine).
         latch_.releaseAll([this](std::uint8_t n) noexcept { noteOffToEngine(n); });
@@ -320,60 +336,62 @@ tresult PLUGIN_API Processor::notify(IMessage* message) {
     return AudioEffect::notify(message);
 }
 
-// Plan 2.5.6. T012: denormal guard, parameter latch, FR-030 shape guards.
+/// Plan 2.5.6. T012: denormal guard, parameter latch, FR-030 shape guards.
+// Block-rate design 2.2 / 2.3 / 2.4 / 2.6 (T3.4): the shared HostBlockSlicer
+// reads every queue (BlockStart: the last point, finite-checked and clamped to
+// [0, 1]; sustain: Pedal transitions at their offsets) and every event in EVERY
+// call, so a parameter-only call (numOutputs = 0 / numSamples = 0) still
+// updates the atomics (FR-043) and still applies its pedal transitions.
+// resolveMainOut() is FR-030's guard order (outputs present, channelBuffers32
+// present, >= 2 channels, both pointers non-null). A call without a usable
+// output or without samples renders nothing; its events are dropped in
+// onEvent(), as before.
 tresult PLUGIN_API Processor::process(ProcessData& data) {
     const Krate::DSP::ScopedDenormalMode denormalGuard;  // FR-029, first statement
 
-    // FR-043: latched BEFORE the shape guards, so a parameter-only call
-    // (numOutputs = 0 / numSamples = 0) still updates the atomics.
-    processParameterChanges(data.inputParameterChanges);
+    out_ = Krate::Plugins::resolveMainOut(data);
+    callRenders_ = out_.valid && data.numSamples > 0 && prepared_ && engine_ != nullptr &&
+                   cavern_ != nullptr;
 
-    // FR-030 guard order (binding; plugins/seraphis/src/processor/processor.cpp:1325-1356).
-    // Plan 4.7: every early return applies this block's pedal points to the
-    // latch (only when prepared_; see applyPendingPedalPointsImmediately()).
-    if (data.numOutputs <= 0 || data.outputs == nullptr) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;
+    if (callRenders_) {
+        // FR-030 / Q8 (a): setState() asked for every latched note to be released.
+        // Consumed after the not-ready path and before the re-push (plan 4.3).
+        if (latchReleasePending_.exchange(false, std::memory_order_acquire)) {
+            latch_.releaseAll([this](std::uint8_t n) noexcept { noteOffToEngine(n); });
+        }
+        lastSliceCount_ = 0;
     }
-    if (data.outputs[0].channelBuffers32 == nullptr) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;
-    }
-    if (data.outputs[0].numChannels < 2) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;
-    }
-    if (data.numSamples <= 0) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;
-    }
-    const auto total = static_cast<std::size_t>(data.numSamples);
-    float* outL = data.outputs[0].channelBuffers32[0];
-    float* outR = data.outputs[0].channelBuffers32[1];
-    if (outL == nullptr || outR == nullptr) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;
-    }
-    // Not ready (process() before setupProcessing, or after terminate): silence.
-    if (!prepared_ || engine_ == nullptr || cavern_ == nullptr) {
-        std::fill_n(outL, total, 0.0f);
-        std::fill_n(outR, total, 0.0f);
+
+    const tresult result = slicer_->run(data, *this);
+
+    if (callRenders_) {
+        publishEcosystemFrame();  // Phase 13 FR-022: once per rendered block, after the last slice
+        data.outputs[0].silenceFlags = 0;  // FR-024: every rendered block
+    } else if (out_.valid && data.numSamples > 0) {
+        // Not ready (process() before setupProcessing, or after terminate):
+        // render() zero-filled the block, so both channels ARE silent.
         data.outputs[0].silenceFlags = 3;
-        applyPendingPedalPointsImmediately();  // not prepared: clears only
-        return kResultOk;
+    }
+    return result;
+}
+
+// Block-rate adoption step 2 (T3.5), P-10 as ruled in R13 (a): the push block
+// runs where the slicer delivered a parameter value (once per position, before
+// the events of that position), and once after a request (setState's
+// requestStateLoaded, setupProcessing's requestParamPush); never at a bare
+// block start and never per event slice. It runs in a call that renders
+// nothing too: the setters only store values the engine and the cavern apply
+// on their own grids, so a value flushed in a zero-length call reaches the
+// engine at the same position as when the next rendered call pushed it. Every
+// matrix call writes stored bases that survive a mid-block note-on / steal /
+// retrigger, and a repeated apply between control steps changes nothing
+// (BR-221), so skipping the calls that pushed unchanged values changes nothing.
+void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept {
+    if (!prepared_ || engine_ == nullptr || cavern_ == nullptr) {
+        return;
     }
 
-    // FR-030 / Q8 (a): setState() asked for every latched note to be released.
-    // Consumed after the not-ready path and before the re-push (plan 4.3).
-    if (latchReleasePending_.exchange(false, std::memory_order_acquire)) {
-        latch_.releaseAll([this](std::uint8_t n) noexcept { noteOffToEngine(n); });
-    }
-
-    // FR-020 (2), once per process() before the first slice, never per slice
-    // (P-9, P-10, SC-007): the atomics are latched above and cannot change inside
-    // this call, and every matrix call writes stored bases that survive a
-    // mid-block note-on / steal / retrigger.
-    // FR-022 (plan 4.3, D-P7): consumed here, after the not-ready path, so the
+    // FR-022 (plan 4.3, D-P7): consumed only on a prepared engine, so the
     // request survives a process() that arrives before setupProcessing().
     if (forcePushPending_.exchange(false, std::memory_order_acquire)) {
         pushAllSurfaces(Scope::PresetLoad);
@@ -387,90 +405,35 @@ tresult PLUGIN_API Processor::process(ProcessData& data) {
     macros_.apply(*engine_);                                       // vorago_macro_matrix.h:1041
     applyCavernTargets(*cavern_, macros_.computeCavernTargets());  // :1117 + FR-034a
     ++macroPushCount_;
+}
 
-    // Plan 3.2 / FR-025 / FR-026: slice at every event offset, the block end, or
-    // cursor + kMaxBlockSamples, whichever comes first.
-    const std::size_t numSorted = buildEventOrder(data.inputEvents, total);
+// FR-024a.2: the first rendered slice after the slicer's reset() (setupProcessing,
+// setActive(true)) starts at the stored master gain, never ramps up from 1.
+void Processor::snapToParameters() noexcept {
+    masterGain_.snapTo(globalParams_.masterGain.load(std::memory_order_relaxed));  // smoother.h:263
+}
 
-    // Plan 3.2 step 3: events past kMaxEventsPerBlock are NOT stored. They form a
-    // second queue read straight from data.inputEvents in list order once the
-    // sorted queue is exhausted, each at max(clampOffset, previous effective
-    // offset) - non-decreasing, so the cursor never rewinds and nothing is dropped.
-    const Steinberg::int32 eventCount =
-        (data.inputEvents != nullptr) ? data.inputEvents->getEventCount() : 0;
-    const std::size_t overflowEnd = (eventCount > 0)
-        ? std::max(static_cast<std::size_t>(eventCount), kMaxEventsPerBlock)
-        : kMaxEventsPerBlock;
-    std::size_t next = 0;                          // sorted-queue read index
-    std::size_t overflowNext = kMaxEventsPerBlock;  // overflow-queue list index
-    std::int32_t overflowMax = (numSorted > 0) ? eventOrder_[numSorted - 1u].offset : 0;
-
-    // The ONE "next pending event" helper feeding both the dispatch loop and the
-    // slice-end computation (plan 2.5.6): sorted queue first, then overflow.
-    Event pending{};
-    std::int32_t pendingOffset = 0;
-    bool havePending = false;
-    const auto loadPending = [&]() noexcept {
-        while (!havePending) {
-            if (next < numSorted) {
-                if (data.inputEvents->getEvent(eventOrder_[next].listIndex, pending) == kResultOk) {
-                    pendingOffset = eventOrder_[next].offset;
-                    havePending = true;
-                }
-                ++next;
-            } else if (overflowNext < overflowEnd) {
-                if (data.inputEvents->getEvent(static_cast<int32>(overflowNext), pending) ==
-                    kResultOk) {
-                    overflowMax = std::max(clampOffset(pending.sampleOffset, total), overflowMax);
-                    pendingOffset = overflowMax;
-                    havePending = true;
-                }
-                ++overflowNext;
-            } else {
-                return;
-            }
-        }
-    };
-
-    std::size_t cursor = 0;
-    lastSliceCount_ = 0;
-    std::size_t pedalNext = 0;  // plan 4.7: second cursor over pedalPoints_
-
-    while (cursor < total) {
-        // 1. Every event due at this slice start (a WHILE: same-offset events all fire).
-        loadPending();
-        while (havePending && std::cmp_less_equal(pendingOffset, cursor)) {
-            dispatchEvent(pending);  // FR-031
-            havePending = false;
-            loadPending();
-        }
-        // 1b. Then every pedal point due here (D-P6: equal offsets, notes first).
-        while (pedalNext < numPedalPoints_ &&
-               std::cmp_less_equal(clampOffset(pedalPoints_[pedalNext].offset, total), cursor)) {
-            applyPedalPoint(pedalPoints_[pedalNext]);
-            ++pedalNext;
-        }
-        // 2. Slice end. Every offset <= cursor was consumed above, so sliceEnd > cursor.
-        std::size_t sliceEnd = std::min(total, cursor + kMaxBlockSamples);
-        if (havePending) {
-            sliceEnd = std::min(sliceEnd, static_cast<std::size_t>(pendingOffset));
-        }
-        if (pedalNext < numPedalPoints_) {
-            sliceEnd = std::min(
-                sliceEnd,
-                static_cast<std::size_t>(clampOffset(pedalPoints_[pedalNext].offset, total)));
-        }
-        renderSlice(outL + cursor, outR + cursor, sliceEnd - cursor);
-        ++lastSliceCount_;
-        cursor = sliceEnd;
+// Plan 3.2 / FR-025 / FR-026: the slicer hands each event over at the start of
+// the slice at its (clamped) offset, in stable offset order; a call that renders
+// nothing drops its notes, as before (T3.6 routes them through the latch).
+void Processor::onEvent(const Event& e) noexcept {
+    if (callRenders_) {
+        dispatchEvent(e);  // FR-031
     }
-    // Every clamped pedal offset is < total, so the loop consumed them all.
-    numPedalPoints_ = 0;
+}
 
-    publishEcosystemFrame();  // Phase 13 FR-022: once per rendered block, no early return reaches it
-
-    data.outputs[0].silenceFlags = 0;  // FR-024: every rendered block
-    return kResultOk;
+// One slice of the main output. The slicer ends a slice at every event offset,
+// every pedal transition and every absolute multiple of kMaxBlockSamples.
+void Processor::render(std::size_t offset, std::size_t n,
+                       const Krate::DSP::BlockContext& /*ctx*/) noexcept {
+    if (!prepared_ || engine_ == nullptr || cavern_ == nullptr) {
+        // Not ready: silence (process() writes silenceFlags = 3 after run()).
+        std::fill_n(out_.left + offset, n, 0.0f);
+        std::fill_n(out_.right + offset, n, 0.0f);
+        return;
+    }
+    renderSlice(out_.left + offset, out_.right + offset, n);
+    ++lastSliceCount_;
 }
 
 // Phase 13 FR-022 - FR-027 (plan 4.3; the step order below is normative).
@@ -621,8 +584,11 @@ tresult PLUGIN_API Processor::setState(IBStream* state) {
     // FR-045: the performance controllers are never persisted and restart at 0.
     globalParams_.sustainPedal.store(0.0f, std::memory_order_relaxed);
     globalParams_.channelPressure.store(0.0f, std::memory_order_relaxed);
-    // FR-022 / FR-030: consumed by the next process(), never here.
+    // FR-022 / FR-030: consumed by the next process(), never here. The slicer's
+    // state-load request makes the push step run once in that call (P-10, R13
+    // (a)); the tracker invalidation stays in onParamsDelivered (audio thread).
     forcePushPending_.store(true, std::memory_order_release);
+    slicer_->requestStateLoaded();
     latchReleasePending_.store(true, std::memory_order_release);
     return kResultOk;
 }
@@ -658,98 +624,36 @@ uint32 PLUGIN_API Processor::getTailSamples() {
     const float rt60 =
         effectiveCavernDecaySeconds(knobs, spaceParams_.decaySeconds.load(kRelaxed));
     const double seconds = tailSeconds(envelopeParams_.releaseMs.load(kRelaxed), rt60);
-    return static_cast<uint32>(std::llround(seconds * processSetup.sampleRate));
+    // Block-rate design 2.6 (T3.4): the shared ceil(seconds x rate) rule.
+    return Krate::Plugins::tailSamplesFromSeconds(seconds, processSetup.sampleRate, false);
 }
 
-// FR-043 (plan 2.5.8): the LAST point of each queue wins; routed by ID band.
+/// FR-043 (plan 2.5.8), block-rate design 2.3 (T3.4): the slicer delivers each
+// value finite-checked and clamped to [0, 1] (FR-013 input hygiene, plan 4.2),
+// the LAST point of each queue (BlockStart) before the first slice.
 // FR-013 / plan 4.2 (T036): every band dispatches to its owning pack.
-// FR-030 / plan 4.2 (T043): the sustain pedal is the exception - EVERY point is
-// kept (collectPedalPoints) for the slice loop.
-void Processor::processParameterChanges(IParameterChanges* changes) noexcept {
-    numPedalPoints_ = 0;  // this block's points only
-    if (changes == nullptr) {
+// FR-030 / plan 4.2 (T043): the sustain pedal is the exception - its
+// transitions arrive at their offsets (AutomationPolicy::Pedal), after the notes
+// of the same offset (D-P6). The plain value is mirrored into
+// globalParams_.sustainPedal (display only; Route::Local, nothing to dirty); the
+// latch takes it only on a prepared engine (a pedal-up releases through
+// engine_->noteOff, valid with no audio rendered). Unprepared: dropped.
+void Processor::onParam(ParamID id, double normalized,
+                        Krate::Plugins::AutomationPolicy /*policy*/) noexcept {
+    if (id == kSustainPedalId) {
+        handleGlobalParamChange(globalParams_, kSustainPedalId, normalized);
+        if (prepared_ && engine_ != nullptr) {
+            applyPedalPoint(normalized >= 0.5);
+        }
         return;
     }
-    const int32 numQueues = changes->getParameterCount();
-    for (int32 i = 0; i < numQueues; ++i) {
-        IParamValueQueue* queue = changes->getParameterData(i);
-        if (queue == nullptr) {
-            continue;
-        }
-        const int32 count = queue->getPointCount();
-        if (count <= 0) {
-            continue;
-        }
-        if (queue->getParameterId() == kSustainPedalId) {
-            collectPedalPoints(queue, count);
-            continue;
-        }
-        int32 offset = 0;
-        ParamValue value = 0.0;
-        if (queue->getPoint(count - 1, offset, value) != kResultTrue) {
-            continue;
-        }
-        // FR-013 input hygiene (plan 4.2): a non-finite value changes nothing
-        // (bit-pattern test, fast-math immune); anything else is clamped to [0, 1]
-        // before the pack handler maps it.
-        if (!Krate::DSP::detail::isFinite(value)) {  // db_utils.h:125 (double)
-            continue;
-        }
-        value = std::clamp(value, 0.0, 1.0);
-        const ParamID id = queue->getParameterId();
-        handleParamChange(statePacks(), id, value);  // routed by ID band; an unowned id is ignored
-        markDirty(id);
-    }
-}
-
-// Plan 4.2 / 4.7: copy every sustain point, in queue order, with the same input
-// hygiene as any other parameter (non-finite skipped, clamped to [0, 1]). Past
-// kMaxPedalPoints each surplus point overwrites the last slot (coalesced), so the
-// block's final pedal state is never lost. The last valid plain value is mirrored
-// into globalParams_.sustainPedal (display only; Route::Local, nothing to dirty).
-void Processor::collectPedalPoints(IParamValueQueue* queue, int32 count) noexcept {
-    bool haveValue = false;
-    ParamValue lastValue = 0.0;
-    for (int32 k = 0; k < count; ++k) {
-        int32 offset = 0;
-        ParamValue value = 0.0;
-        if (queue->getPoint(k, offset, value) != kResultTrue) {
-            continue;
-        }
-        if (!Krate::DSP::detail::isFinite(value)) {  // db_utils.h:125 (double)
-            continue;
-        }
-        value = std::clamp(value, 0.0, 1.0);
-        const PedalPoint p{.offset = static_cast<std::int32_t>(offset), .down = value >= 0.5};
-        if (numPedalPoints_ < kMaxPedalPoints) {
-            pedalPoints_[numPedalPoints_] = p;
-            ++numPedalPoints_;
-        } else {
-            pedalPoints_[kMaxPedalPoints - 1u] = p;
-        }
-        lastValue = value;
-        haveValue = true;
-    }
-    if (haveValue) {
-        handleGlobalParamChange(globalParams_, kSustainPedalId, lastValue);
-    }
+    handleParamChange(statePacks(), id, normalized);  // routed by ID band; an unowned id is ignored
+    markDirty(id);
 }
 
 // Plan 4.7: one pedal transition; a down -> up releases every latched, unheld note.
-void Processor::applyPedalPoint(const PedalPoint& p) noexcept {
-    latch_.setPedal(p.down, [this](std::uint8_t n) noexcept { noteOffToEngine(n); });
-}
-
-// Plan 4.7: an early-return process() still owes the latch this block's pedal
-// points - state only, and only on a prepared engine (a pedal-up then releases
-// through engine_->noteOff, valid with no audio rendered). Unprepared: dropped.
-void Processor::applyPendingPedalPointsImmediately() noexcept {
-    if (prepared_ && engine_ != nullptr) {
-        for (std::size_t k = 0; k < numPedalPoints_; ++k) {
-            applyPedalPoint(pedalPoints_[k]);
-        }
-    }
-    numPedalPoints_ = 0;
+void Processor::applyPedalPoint(bool down) noexcept {
+    latch_.setPedal(down, [this](std::uint8_t n) noexcept { noteOffToEngine(n); });
 }
 
 void Processor::noteOffToEngine(std::uint8_t note) noexcept {
@@ -834,7 +738,8 @@ void Processor::pushVoiceParams() noexcept {
     lastAppliedVpGen_ = voiceParamGeneration_;
 }
 
-// FR-024a (plan 2.5.7). Once per process(), never per slice (P-9).
+// FR-024a (plan 2.5.7). In the push step (P-10), never per slice (P-9). The
+// first-block snap is snapToParameters (T3.5).
 void Processor::pushGlobalParams() noexcept {
     const std::size_t poly =
         clampPolyphony(globalParams_.polyphony.load(std::memory_order_relaxed));
@@ -844,12 +749,10 @@ void Processor::pushGlobalParams() noexcept {
         lastPushedPolyphony_ = engine_->getPolyphony();  // :523
     }
     const float gain = globalParams_.masterGain.load(std::memory_order_relaxed);
+    masterGain_.setTarget(gain);  // smoother.h:170
     // FR-053: masterGainSnapProbe_ is set only by the SC-011 test probe.
-    if (snapGainPending_ || masterGainSnapProbe_) {
-        masterGain_.snapTo(gain);  // smoother.h:263, first block after prepare / activate
-        snapGainPending_ = false;
-    } else {
-        masterGain_.setTarget(gain);  // smoother.h:170
+    if (masterGainSnapProbe_) {
+        masterGain_.snapTo(gain);  // smoother.h:263
     }
 }
 
@@ -998,39 +901,6 @@ Krate::DSP::VoragoMacroValues Processor::buildMacroVector() const noexcept {
     return m;
 }
 
-// Plan 3.2 steps 1-2, 4: the first kMaxEventsPerBlock events, offsets clamped,
-// placed by STABLE insertion sort on offset (strict `>` shift, so equal offsets
-// keep list order: a same-offset NoteOff -> NoteOn pair keeps its meaning).
-// O(n) for an already-sorted (VST3-conformant) list, O(n^2) worst case, n <= 1024.
-// Events past kMaxEventsPerBlock are the overflow queue, read by process().
-std::size_t Processor::buildEventOrder(IEventList* events, std::size_t total) noexcept {
-    if (events == nullptr) {
-        return 0;
-    }
-    const int32 count = events->getEventCount();
-    if (count <= 0) {
-        return 0;
-    }
-    const std::size_t n = std::min(static_cast<std::size_t>(count), kMaxEventsPerBlock);
-    std::size_t stored = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        Event e{};
-        if (events->getEvent(static_cast<int32>(i), e) != kResultOk) {
-            continue;
-        }
-        const EventSlot slot{.offset = clampOffset(e.sampleOffset, total),
-                             .listIndex = static_cast<std::int32_t>(i)};
-        std::size_t j = stored;
-        while (j > 0 && eventOrder_[j - 1u].offset > slot.offset) {
-            eventOrder_[j] = eventOrder_[j - 1u];
-            --j;
-        }
-        eventOrder_[j] = slot;
-        ++stored;
-    }
-    return stored;
-}
-
 // FR-031 (plan 3.3). Pitch outside [0, 127] is dropped before the uint8_t cast;
 // everything but note-on / note-off (CC64 included) is ignored.
 void Processor::dispatchEvent(const Event& e) noexcept {
@@ -1064,7 +934,7 @@ void Processor::dispatchEvent(const Event& e) noexcept {
 }
 
 // Plan 2.5.6, steps 3-6, all in place on the host buffers (no scratch, FR-028).
-// Step 2 is NOT here: it runs once per process() (P-10). processOutputStage's
+// Step 2 is NOT here: it is the push step, onParamsDelivered (P-10). processOutputStage's
 // internal 64-sample cadence is its own business and is not copied (FR-027).
 void Processor::renderSlice(float* outL, float* outR, std::size_t n) noexcept {
     engine_->processStereoBlock(outL, outR, n);                // step 3, vorago_engine.h:891

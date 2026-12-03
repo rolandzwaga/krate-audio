@@ -5,52 +5,26 @@
 #include "processor.h"
 #include "parameters/state_ranges.h"
 
-#include "pluginterfaces/vst/ivstparameterchanges.h"
-
 #include <algorithm>
 #include <cmath>
 
 namespace Innexus {
 
 // ==============================================================================
-// Process Parameter Changes
+// Parameter delivery (the shared slicer's handler, block_slicer.h)
 // ==============================================================================
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- accesses atomic members via includes clang-tidy can't resolve
-void Processor::processParameterChanges(
-    Steinberg::Vst::IParameterChanges* changes)
+// The parameter queues are read by the shared HostBlockSlicer (block_slicer.h, block_automation.h), never here. In
+// block-rate adoption landing 1 (T3.30) every ID is BlockStart: the last point of each queue, delivered before the
+// call's first slice, as Innexus applied automation before (QS-10).
+Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID /*id*/) noexcept
 {
-    if (!changes)
-        return;
+    return Krate::Plugins::AutomationPolicy::BlockStart;
+}
 
-    // Parameter automation is applied at BLOCK rate, not sample-accurately
-    // (QS-10). Each queue may carry several points with sample offsets into the
-    // block; only the last is read, and sampleOffset is deliberately ignored.
-    //
-    // This is a considered trade-off rather than an oversight. Every parameter
-    // that is consumed per sample -- stereo spread, detune spread, the two
-    // modulator rates and depths, evolution speed and depth, harmonic and
-    // residual levels, brightness, the physics controls, morph position -- runs
-    // through an OnePoleSmoother with a 5-10 ms time constant (see the smoother
-    // members in processor.h). The smoother ramp is far longer than one block,
-    // so honouring sampleOffset would move the start of a ramp by at most one
-    // block and would not be audible.
-    //
-    // If a parameter is ever consumed per sample WITHOUT a smoother, that
-    // reasoning no longer holds and it would need real sample-accurate handling.
-    auto numParams = changes->getParameterCount();
-    for (Steinberg::int32 i = 0; i < numParams; ++i)
-    {
-        auto* paramQueue = changes->getParameterData(i);
-        if (!paramQueue)
-            continue;
-
-        Steinberg::Vst::ParamValue value;
-        Steinberg::int32 sampleOffset;
-        auto numPoints = paramQueue->getPointCount();
-        if (paramQueue->getPoint(numPoints - 1, sampleOffset, value) ==
-            Steinberg::kResultTrue)
-        {
-            switch (paramQueue->getParameterId())
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- accesses atomic members via includes clang-tidy can't resolve
+void Processor::onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy /*policy*/)
+{
+            switch (id)
             {
             case kBypassId:
                 bypass_.store(static_cast<float>(value));
@@ -237,7 +211,7 @@ void Processor::processParameterChanges(
             case kBlendSlotWeight7Id:
             case kBlendSlotWeight8Id:
             {
-                auto idx = paramQueue->getParameterId() - kBlendSlotWeight1Id;
+                auto idx = id - kBlendSlotWeight1Id;
                 blendSlotWeights_[idx].store(
                     std::clamp(static_cast<float>(value), 0.0f, 1.0f));
                 break;
@@ -466,8 +440,6 @@ void Processor::processParameterChanges(
             default:
                 break;
             }
-        }
-    }
 }
 
 } // namespace Innexus

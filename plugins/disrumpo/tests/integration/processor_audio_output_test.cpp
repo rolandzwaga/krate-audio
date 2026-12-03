@@ -1962,11 +1962,16 @@ double outputGainSettleMs(double sr) {
     rig.render(in, in, outL, outR, kBlock, [&](size_t, size_t start, ts::PChanges& pc) {
         if (start == at) pc.addChange(Disrumpo::kOutputGainId, gainNorm(6.0));
     });
-    const double before = static_cast<double>(outL[at - 1]);
+    // The gain target is set at the modulation cell tick at or after the step (block-rate design 5.1,
+    // T3.28): the settling time runs from that tick. The cell is the processor's own
+    const size_t cell =
+        Krate::DSP::ControlClock::referenceTime(Disrumpo::Processor::kModCellSamplesAtReference, sr);
+    const size_t tick = (at + cell - 1) / cell * cell;
+    const double before = static_cast<double>(outL[tick - 1]);
     const double after = before * std::pow(10.0, 6.0 / 20.0);
-    for (size_t i = at; i < outL.size(); ++i) {
+    for (size_t i = tick; i < outL.size(); ++i) {
         if (static_cast<double>(outL[i]) >= before + 0.99 * (after - before)) {
-            return static_cast<double>(i - at + 1) * 1000.0 / sr;
+            return static_cast<double>(i - tick + 1) * 1000.0 / sr;
         }
     }
     return 1e9;

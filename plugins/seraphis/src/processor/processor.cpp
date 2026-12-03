@@ -45,7 +45,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>      // Phase 11 C-2: memset/memcpy of the CloudFrame payload
-#include <limits>       // T3.7: nextCut()'s "no cut"
 #include <type_traits>  // std::is_trivially_copyable_v (the CloudFrame memset guard)
 #include <utility>      // std::cmp_greater (C++20 mixed-sign integer comparison)
 
@@ -391,12 +390,12 @@ makeFactoryStateTable() {
 /// The array order is SeraphisMacro's: Dream, Bloom, Dissolve, Gravity, Entropy
 /// (processor.h's macroSm_ banner states the same order).
 [[nodiscard]] Krate::DSP::SeraphisMacroValues readSmoothedMacros(
-    const std::array<Krate::DSP::OnePoleSmoother, 5>& smoothers) noexcept {
-    return Krate::DSP::SeraphisMacroValues{.dream = smoothers[0].getCurrentValue(),
-                                           .bloom = smoothers[1].getCurrentValue(),
-                                           .dissolve = smoothers[2].getCurrentValue(),
-                                           .gravity = smoothers[3].getCurrentValue(),
-                                           .entropy = smoothers[4].getCurrentValue()};
+    const std::array<Krate::DSP::GridDeliveredValue, 5>& smoothers) noexcept {
+    return Krate::DSP::SeraphisMacroValues{.dream = smoothers[0].cellEnd(),
+                                           .bloom = smoothers[1].cellEnd(),
+                                           .dissolve = smoothers[2].cellEnd(),
+                                           .gravity = smoothers[3].cellEnd(),
+                                           .entropy = smoothers[4].cellEnd()};
 }
 
 // ==============================================================================
@@ -794,24 +793,23 @@ tresult PLUGIN_API Processor::setupProcessing(Vst::ProcessSetup& setup) {
     //     300 ms, because their stair lands on an exponentially-mapped delay READ
     //     LENGTH. Configured HERE, beside the master gain, so the set cannot
     //     drift apart and a sample-rate change re-derives every coefficient.
-    //
-    //     controlPhase_ restarts with the prepared configuration: it is an
-    //     absolute grid, but "absolute" is a property of one prepared run, and
-    //     carrying a stale phase across a re-prepare would offset the first chunk
-    //     of the new one for no benefit.
+    //     Block-rate T3.8: each is a GridDeliveredValue whose cell is the
+    //     engine's control chunk; it moves only at that grid's ticks
+    //     (onControlTick), so the per-cell retention is derived here too.
     //
     //     Step 3b's pushAllSurfaces(Reprepared) already raised
-    //     snapParamSmoothers_, so the first advanceParamSmoothers() after this
-    //     call SNAPS all nine onto the current atomics rather than ramping from
+    //     snapParamSmoothers_, so the first process() call after this one
+    //     SNAPS all twelve onto the current atomics rather than ramping from
     //     the pre-prepare values.
     {
         const auto sr = static_cast<float>(sampleRate_);
-        resonanceSm_.configure(kParamSmoothMs, sr);           // ID 801
-        bodyDampingSm_.configure(kParamSmoothMs, sr);         // ID 802
-        breathDepthSm_.configure(kAetherDepthSmoothMs, sr);   // ID 1215
-        tideDepthSm_.configure(kAetherDepthSmoothMs, sr);     // ID 1216
-        for (Krate::DSP::OnePoleSmoother& s : macroSm_) {     // IDs 100-104
-            s.configure(kAetherDepthSmoothMs, sr);
+        constexpr std::size_t kCell = Krate::DSP::SeraphisEngine::kControlChunkSamples;
+        resonanceSm_.configure(kParamSmoothMs, sr, kCell);           // ID 801
+        bodyDampingSm_.configure(kParamSmoothMs, sr, kCell);         // ID 802
+        breathDepthSm_.configure(kAetherDepthSmoothMs, sr, kCell);   // ID 1215
+        tideDepthSm_.configure(kAetherDepthSmoothMs, sr, kCell);     // ID 1216
+        for (Krate::DSP::GridDeliveredValue& s : macroSm_) {         // IDs 100-104
+            s.configure(kAetherDepthSmoothMs, sr, kCell);
         }
 
         // Phase 10 FR-038b clause 2's THREE. Configured HERE, beside Phase 9's
@@ -821,27 +819,30 @@ tresult PLUGIN_API Processor::setupProcessing(Vst::ProcessSetup& setup) {
         // static_assert beside it in processor.h) - FR-038b clause 2 gives ID
         // 1410 ONE smoother, not a class-(b) smoother plus a second private
         // engage ramp that would fight it.
-        fxReturnGainSm_.configure(kFxReturnRampMs, sr);   // ID 1410
-        fxWanderDepthSm_.configure(kParamSmoothMs, sr);   // ID 1441
-        fxAzimuthDepthSm_.configure(kParamSmoothMs, sr);  // ID 1443
+        fxReturnGainSm_.configure(kFxReturnRampMs, sr, kCell);   // ID 1410
+        fxWanderDepthSm_.configure(kParamSmoothMs, sr, kCell);   // ID 1441
+        fxAzimuthDepthSm_.configure(kParamSmoothMs, sr, kCell);  // ID 1443
         // The send is Bypassed at prepare, so its return gain starts at silence
         // and the first engage RAMPS from 0 rather than stepping in at target.
         fxReturnGainSm_.snapTo(0.0f);
     }
-    controlPhase_ = 0;
 
     // Block-rate design 2.4 / 2.9 (T3.7). The shared slicer, with the reference
     // cell and the SAME constant cap the engine and the reverb were prepared
     // with (kMaxBlockSamples = `bound`, step 1), cut on absolute multiples -
-    // never setup.maxSamplesPerBlock.
+    // never setup.maxSamplesPerBlock. Design 2.8 (T3.8): the controller clock is
+    // the ENGINE's 64-sample grid, which the engine advances inside
+    // processStereoBlock() and rewinds in prepare() / silence(); the slicer only
+    // reads it, so the processor keeps no second grid counter (BR-131).
     cell_.prepare(Krate::DSP::ControlClock::referenceTime(512, sampleRate_));
     slicer_->prepare(sampleRate_,
                      {.cell = {.clock = &cell_, .slicerAdvances = true},
-                      .controller = {},
+                      .controller = {.clock = &engine_->controlClock(), .slicerAdvances = false},
                       .maxSlice = kMaxBlockSamples});
-    // The cap's absolute grid restarts with the prepared configuration, for the
-    // reason controlPhase_ does above. Dereferenced form: `slicer_->reset()` is
-    // ambiguous with unique_ptr's own reset() (readability-ambiguous-smartptr-reset-call).
+    // The cap's absolute grid restarts with the prepared configuration: an
+    // absolute grid is a property of one prepared run. Dereferenced form:
+    // `slicer_->reset()` is ambiguous with unique_ptr's own reset()
+    // (readability-ambiguous-smartptr-reset-call).
     (*slicer_).reset();
 
     // Phase 11 C-2 (plan 5.1's padding discipline). The frame is zeroed ONCE,
@@ -1280,9 +1281,6 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& /
         ++decompProcessCalls_;
     }
 
-    // controlPhase_ stands at the first slice of the call.
-    sliceStart_ = 0;
-
     // A call that renders nothing (no usable output, no samples, or not ready)
     // runs none of the pre-slice block, exactly as the FR-030 early-outs and the
     // not-ready silence path returned before it.
@@ -1520,26 +1518,44 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& /
     ++effectsStageProcessCalls_;
 
     // FR-059(b) (plan 3.5.4). THE TARGETS ARE SET ONCE PER process() CALL, HERE,
-    // BEFORE the slice loop - never from inside advanceParamSmoothers(). The
+    // BEFORE the slicer runs a slice - never from inside onControlTick(). The
     // hoist is valid for exactly the stated reason the master-gain target hoist
     // below is: processParameterChanges() ran at the top of this function and
     // took the LAST point of every queue, so no atomic can change within a
     // process() call and a per-slice re-target would push the identical value.
     //
-    // It is also LOAD-BEARING, not merely an optimisation. The slice loop
-    // evaluates anyClassBSmootherUnsettled() BEFORE it calls
-    // advanceParamSmoothers(n); a target set inside the advance would leave that
-    // predicate reading current_ == target_ (the OLD value) on the first slice
-    // after every change, so isComplete() would be true, no subdivision would
-    // happen, and advanceSamples(512) would deliver 93.0 % of the step in one
-    // push - collapsing SC-005's positive control (b) to ~1.075 x against a
-    // 1.5 x bound.
+    // It is also LOAD-BEARING, not merely an optimisation. The slicer asks
+    // wantsControlTick() AFTER this call returns and the first engine tick of
+    // the call then advances every value towards the NEW target: "targets set,
+    // then the tick advances" is what keeps the 44.1 kHz / 512 render's values
+    // in the same cells as before (block-rate T3.8). A target set inside the
+    // tick would leave the predicate reading a settled value on the first tick
+    // after every change.
     setParamSmootherTargets();                     // FR-059(b)
-    // pushVoiceParams() / pushMacroSurfaces() are NOT here: they run INSIDE the
-    // slice loop, on the absolute 64-sample control-chunk grid, for as long as
-    // any class-(b) smoother is un-settled. When every one is settled - the
-    // steady state, i.e. all of ordinary playback - the loop runs exactly one
-    // slice per event span and the cadence is again one push per process() call.
+
+    // FR-047 / FR-059a. A preset load or a re-prepare (snapParamSmoothers_,
+    // raised by pushAllSurfaces()) and the SC-005 bypass probe deliver the
+    // whole step at once: every class-(b) value snaps onto the target just set,
+    // so wantsControlTick() is false and the push below carries it.
+    if (snapParamSmoothers_ || paramSmootherBypass_) {
+        for (Krate::DSP::GridDeliveredValue* s : classBSmoothers()) {
+            s->snapTo(s->target());
+        }
+        snapParamSmoothers_ = false;
+    }
+
+    // Block-rate T3.8: the pushes where a value is delivered. Every ID is still
+    // BlockStart, so the call start IS the delivery position: a class-(a) VP /
+    // MB change (803, 200, a cloud control) reaches the voices here, before the
+    // call's first note (Seraphis_GrowthNoteInParameterBlockSounds). The
+    // class-(b) values move only at engine ticks, where onControlTick() pushes
+    // them. When the call starts ON a tick that onControlTick() will take, that
+    // tick's push carries this call's values, so this one is skipped: one push
+    // per sample, as the 512-sample render had at a 64-aligned slice start.
+    if (!(engine_->controlClock().atTick() && wantsControlTick())) {
+        pushVoiceParams();    // FR-042: the 37 VP values
+        pushMacroSurfaces();  // FR-043: macros + the 27 VP/AE bases
+    }
 
     // FR-024a clause 3, first half. The master-gain TARGET is read ONCE per
     // process() call, BEFORE the slice loop. Hoisting is valid, not a shortcut:
@@ -1572,12 +1588,14 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& /
 // offset (seraphis_engine.h:370, 415), so sub-division is the only way to
 // deliver one: the slicer ends a slice at the next event's offset (clamped into
 // [0, numSamples - 1], stable-sorted, none dropped), at the next ABSOLUTE
-// multiple of kMaxBlockSamples and at nextCut(), and hands each event due at a
-// slice start here, in list order, before it calls render() for that slice.
+// multiple of kMaxBlockSamples and, while wantsControlTick(), at the next tick
+// of the engine's 64-sample grid, and hands each event due at a slice start
+// here, in list order, before it calls render() for that slice.
 //
 // QUEUED, NOT DISPATCHED. The events due at a slice start are dispatched in
-// render(), AFTER that slice's advanceParamSmoothers / pushVoiceParams /
-// pushMacroSurfaces - THE SPLIT IS A FIX, NOT A REFACTOR. SeraphisVoice::noteOn()
+// render(), AFTER the pushes that precede them at that position (onCallStart()'s
+// and onControlTick()'s pushVoiceParams / pushMacroSurfaces) - THE SPLIT IS A
+// FIX, NOT A REFACTOR. SeraphisVoice::noteOn()
 // READS voice configuration at the instant it runs - `if (envMode_ == Growth)
 // growth_.trigger()` (seraphis_voice.h:533-535) - so dispatching before the
 // push gated a Growth-mode note on the PREVIOUS block's envelope mode. The
@@ -1588,8 +1606,7 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& /
 // raises forcePushAllPending_, consumed by this call's pre-slice block - or moves
 // ID 700, and plays a note in the same buffer, hit it every time.
 // Regression: Seraphis_GrowthNoteInParameterBlockSounds
-// (integration/processor_audio_test.cpp). The push needs the slice length,
-// which only render() knows.
+// (integration/processor_audio_test.cpp).
 void Processor::onEvent(const Vst::Event& event) noexcept {
     // A call that renders nothing drops its notes, as the FR-030 early-outs did.
     if (!callRenders_) {
@@ -1622,63 +1639,62 @@ void Processor::render(std::size_t offset, std::size_t n,
         return;
     }
 
-    // ORDER IS NORMATIVE: advance BEFORE the pushes, so this sub-slice carries
-    // the value the smoothers just reached. FR-044 is satisfied unchanged -
-    // macros_.apply() and applyAetherTargets() still run every slice, at their
-    // existing positions inside renderSlice().
-    std::chrono::steady_clock::time_point decompT{};
-    if (decompCall_) {
-        decompT = std::chrono::steady_clock::now();
-    }
-    advanceParamSmoothers(n);
-    pushVoiceParams();    // FR-042: the 37 VP values
-    pushMacroSurfaces();  // FR-043: macros + the 27 VP/AE bases
-    if (decompCall_) {
-        (void)decompLap(decompNs_[static_cast<std::size_t>(DecompStage::SlicePush)], decompT);
-    }
-
     // Dispatch every event due at this slice start, now that the surfaces those
-    // events read are current (see onEvent()'s banner). Outside the SlicePush
-    // lap on purpose: the dispatch sat outside every Phase 11.5 decomposition
-    // row before this reorder too, so no pinned figure moves.
+    // events read are current (see onEvent()'s banner). FR-044 is satisfied
+    // unchanged - macros_.apply() and applyAetherTargets() still run every
+    // slice, at their existing positions inside renderSlice().
     for (std::size_t k = 0; k < numDueEvents_; ++k) {
         dispatchEvent(*engine_, (*dueEvents_)[k]);
     }
     numDueEvents_ = 0;
 
     renderSlice(outL, outR, n);
-    controlPhase_ += n;
-    sliceStart_ = offset + n;
 }
 
-// FR-059(b) (plan 3.5.2/3.5.4). THE ONE RULE THE SLICE LOOP GAINS, as the
-// plugin's own cut source: while any class-(b) smoother is un-settled, a slice
-// ends at the next ABSOLUTE 64-sample control-chunk boundary. The clamp shape is
-// ContinuousBody's own, and 64 is not a new number - it is
-// SeraphisEngine::kControlChunkSamples, the shared control clock every
-// component in this engine already runs on, and the grid on which every
-// class-(a) smoother SC-005 compares against is advanced.
+// FR-059(b) (plan 3.5.2/3.5.4), block-rate T3.8 (design 2.8 / 2.12). The
+// class-(b) values move on the ENGINE's absolute 64-sample control grid, the
+// slicer's controller clock (SeraphisEngine::kControlChunkSamples, the shared
+// control clock every component in this engine already runs on). At a tick,
+// every value advances one whole cell (GridDeliveredValue::onTick()), and the
+// change-only pushes deliver the cell-end values before the events of that
+// sample and before the engine renders the cell. A cell's value is therefore a
+// function of the cell index and the targets in force, never of where the host
+// cut the block or where a note landed inside a cell (BR-090); and since the
+// grid is the engine's own clock, which silence() rewinds, the processor's grid
+// cannot drift from the engine's across setActive(false) (BR-131).
 //
-// This is NOT the per-slice ramp C-3 forbids: a slice boundary is event-driven
-// and moves with MIDI placement, whereas this grid is a fixed absolute 64-sample
-// rule that neither a host's block size nor a performer's timing can move.
-//
-// The slicer asks between onCallStart() (where the targets were set) and the
-// slice's render() (where advanceParamSmoothers runs), the moment the deleted
-// loop evaluated the predicate. controlPhase_ is the absolute position of the
-// call offset sliceStart_, because render() advances both by exactly the
-// samples rendered. Returns the first boundary at or after `from`.
-std::size_t Processor::nextCut(std::size_t from) const noexcept {
-    if (!callRenders_ || !anyClassBSmootherUnsettled()) {
-        return std::numeric_limits<std::size_t>::max();  // block_slicer.h: no cut
+// While wantsControlTick() is true the slicer ends a slice at the next engine
+// tick, so no slice straddles a cell of a moving value.
+void Processor::onControlTick(std::size_t /*offset*/) noexcept {
+    std::chrono::steady_clock::time_point decompT{};
+    if (decompCall_) {
+        decompT = std::chrono::steady_clock::now();
     }
-    constexpr std::size_t kChunk = Krate::DSP::SeraphisEngine::kControlChunkSamples;
-    const auto phase = static_cast<std::size_t>(controlPhase_ % kChunk);
-    std::size_t boundary = sliceStart_ + (phase == 0 ? 0 : kChunk - phase);
-    if (boundary < from) {
-        boundary += ((from - boundary + kChunk - 1) / kChunk) * kChunk;
+    for (Krate::DSP::GridDeliveredValue* s : classBSmoothers()) {
+        s->onTick();
     }
-    return boundary;
+    pushVoiceParams();    // FR-042: the 37 VP values
+    pushMacroSurfaces();  // FR-043: macros + the 27 VP/AE bases
+    if (decompCall_) {
+        (void)decompLap(decompNs_[static_cast<std::size_t>(DecompStage::SlicePush)], decompT);
+    }
+}
+
+// True while a class-(b) value still moves: its current cell is not flat on its
+// target. A value whose cell END has landed still has one tick to go, which
+// makes the next cell flat (the send's in-cell interpolation reads the start).
+// When this is false - the steady state, i.e. all of ordinary playback - the
+// slicer runs exactly one slice per event span and nothing ticks here.
+bool Processor::wantsControlTick() const noexcept {
+    if (!callRenders_) {
+        return false;
+    }
+    return !resonanceSm_.isSettled() || !bodyDampingSm_.isSettled() || !breathDepthSm_.isSettled()
+           || !tideDepthSm_.isSettled()
+           || std::ranges::any_of(macroSm_, [](const Krate::DSP::GridDeliveredValue& s) noexcept {
+                  return !s.isSettled();
+              })
+           || !fxReturnGainSm_.isSettled() || !fxWanderDepthSm_.isSettled() || !fxAzimuthDepthSm_.isSettled();
 }
 
 // FR-033, in whole. AetherReverb::getLatencySamples() returns
@@ -2308,7 +2324,11 @@ void Processor::renderSlice(float* outL, float* outR, std::size_t n) noexcept {
                             decompT);
     }
 
-    // 3. Voice sum only - no reverb, no output stage.
+    // 3. Voice sum only - no reverb, no output stage. The engine advances its
+    //    control clock inside the call, so the slice's absolute position is
+    //    taken first: the send mix and the wander stage read their in-cell
+    //    phase from it (block-rate T3.8).
+    slicePos_ = engine_->controlClock().position();
     engine_->processStereoBlock(dryL_.data(), dryR_.data(), n);  // engine.h:441
     if (decomp) {
         decompT = decompLap(decompNs_[static_cast<std::size_t>(DecompStage::Engine)], decompT);
@@ -2578,29 +2598,26 @@ void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
     // ---- mix ---------------------------------------------------------------
     assert(fxOutFill_ >= n && "plan 3.1: the output FIFO cannot underflow");
 
-    // READ, NEVER .process()-ed. fxReturnGainSm_ is in classBSmoothers(), so
-    // advanceParamSmoothers() already advanced it by n immediately before
-    // renderSlice() was entered. A second per-sample advance would move it 2n
-    // per n rendered while the send runs and n while it does not - halving
-    // kFxReturnRampMs AND making the ramp rate state-dependent. See the
+    // READ, NEVER advanced here. fxReturnGainSm_ is in classBSmoothers(), so
+    // it moves only in onControlTick(), one whole engine cell per tick. See the
     // invariant banner beside the declaration in processor.h.
     //
     // FR-040 capability 3 (SC-008's positive control (b)): the probe snaps the
     // ramp to its target so the deliberately un-ramped engage can be shown to
     // click. It is false on every shipping path.
     if (effectsReturnRampSnap_) {
-        fxReturnGainSm_.snapToTarget();  // smoother.h:257
-        fxReturnGainSliceStart_ = fxReturnGainSm_.getCurrentValue();
+        fxReturnGainSm_.snapTo(fxReturnGainSm_.target());
     }
-    // Per sample from the value at the slice start to the value at its end:
-    // one read per slice made the 20 ms ramp a staircase, a step at every
-    // slice boundary (R-195).
-    const float gEnd = fxReturnGainSm_.getCurrentValue();  // smoother.h:191
-    const float gStart = fxReturnGainSliceStart_;
-    const float gStep = (gEnd - gStart) / static_cast<float>(n);
+    // Per sample, linear across the engine cell from its start value to its end
+    // value, on the ABSOLUTE in-cell phase (R-195, block-rate T3.8): sample s of
+    // a cell reads cellStart + (cellEnd - cellStart) x (phase(s) + 1) / 64,
+    // whatever slice the host cut s into. While the value moves no slice
+    // straddles a cell (wantsControlTick()); a settled value is flat.
+    constexpr std::size_t kCell = Krate::DSP::SeraphisEngine::kControlChunkSamples;
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t r = (fxOutRead_ + i) & kMask;
-        const float g = gStart + (gStep * static_cast<float>(i + 1));
+        const std::size_t phase = (static_cast<std::size_t>(slicePos_) + i) % kCell;
+        const float g = fxReturnGainSm_.at(phase + 1u);
         busL[i] += fxOutL_[r] * g;
         busR[i] += fxOutR_[r] * g;
     }
@@ -2685,15 +2702,15 @@ void Processor::runWanderStage(float* busL, float* busR, std::size_t n) noexcept
         azimuthGainRSm_.snapTo(1.0f);
     }
 
-    // The ABSOLUTE 64-sample control grid. controlPhase_ is incremented AFTER
-    // renderSlice() returns, so controlPhase_ + off is the correct absolute
-    // position of sample `off` inside this slice - the same grid the class-(b)
-    // sub-slice clamp aligns to, so a control chunk never straddles a slice
-    // boundary in the un-settled state.
+    // The ABSOLUTE 64-sample control grid. slicePos_ is the engine clock's
+    // position at this slice's first sample (renderSlice() takes it before the
+    // engine renders), so slicePos_ + off is the absolute position of sample
+    // `off` - the engine's own grid, which the class-(b) ticks run on, so a
+    // control chunk never straddles a slice boundary while a value moves.
     std::size_t off = 0;
     while (off < n) {
-        const auto phase =
-            static_cast<std::size_t>((controlPhase_ + off) % kWanderControlChunkSamples);
+        const std::size_t phase =
+            (static_cast<std::size_t>(slicePos_) + off) % kWanderControlChunkSamples;
         const std::size_t chunkLen =
             std::min(kWanderControlChunkSamples - phase, n - off);
 
@@ -2714,12 +2731,12 @@ void Processor::runWanderStage(float* busL, float* busR, std::size_t n) noexcept
         // --- width -----------------------------------------------------------
         // getCurrentValue() is a pure read (brownian_drift.h:212), so between
         // grid boundaries it returns the value the boundary above established -
-        // no cache is needed for that, and none is kept. The depth smoother is in
-        // classBSmoothers(), advanced by advanceParamSmoothers() for this
-        // sub-slice immediately before renderSlice() was entered, so it too is
-        // READ and never advanced here.
+        // no cache is needed for that, and none is kept. The depth value is in
+        // classBSmoothers(), advanced one cell per engine tick in
+        // onControlTick(), so it too is READ (the cell's end) and never
+        // advanced here.
         const float driftW = widthDrift_.getCurrentValue();          // [-1, +1]
-        const float depthW = fxWanderDepthSm_.getCurrentValue();     // ID 1441
+        const float depthW = fxWanderDepthSm_.cellEnd();             // ID 1441
         const float width = std::clamp(fxWidthBase_ + depthW * driftW * kWanderWidthSpanPercent,
                                        Krate::DSP::MidSideProcessor::kMinWidth,
                                        Krate::DSP::MidSideProcessor::kMaxWidth);
@@ -2727,7 +2744,7 @@ void Processor::runWanderStage(float* busL, float* busR, std::size_t n) noexcept
 
         // --- azimuth ---------------------------------------------------------
         const float driftA = azimuthDrift_.getCurrentValue();
-        const float depthA = fxAzimuthDepthSm_.getCurrentValue();    // ID 1443
+        const float depthA = fxAzimuthDepthSm_.cellEnd();            // ID 1443
         const float position = std::clamp(0.5f + 0.5f * depthA * driftA, 0.0f, 1.0f);
         float gainL = 1.0f;
         float gainR = 1.0f;
@@ -2785,10 +2802,10 @@ bool Processor::wanderAtIdentity() const noexcept {
     // it: the width target is fxWidthBase_ + depthW * ... , so a residual depth
     // keeps the pushed width off kDefaultWidth and the clause above would in any
     // case still be false.
-    if (!fxWanderDepthSm_.isComplete() || fxWanderDepthSm_.getCurrentValue() != 0.0f) {
+    if (!fxWanderDepthSm_.isSettled() || fxWanderDepthSm_.cellEnd() != 0.0f) {
         return false;
     }
-    if (!fxAzimuthDepthSm_.isComplete() || fxAzimuthDepthSm_.getCurrentValue() != 0.0f) {
+    if (!fxAzimuthDepthSm_.isSettled() || fxAzimuthDepthSm_.cellEnd() != 0.0f) {
         return false;
     }
     if (!azimuthGainLSm_.isComplete() || !azimuthGainRSm_.isComplete()) {  // smoother.h:232
@@ -3090,7 +3107,7 @@ Krate::DSP::SeraphisVoiceParams Processor::buildVoiceParams() const noexcept {
     // inside ContinuousBody (it is absent from that class's ten-smoother list)
     // and read directly at the control step, so an un-smoothed push is a step in
     // the modal gain recompute.
-    p.bodyResonance = resonanceSm_.getCurrentValue();
+    p.bodyResonance = resonanceSm_.cellEnd();
     p.bodyKeyTracking = bodyParams_.keyTracking.load(kRelaxed);
     p.bodyDrive = bodyParams_.drive.load(kRelaxed);
     p.bodyMix = bodyParams_.mix.load(kRelaxed);
@@ -3142,7 +3159,7 @@ float Processor::baseValueForTarget(Krate::DSP::SeraphisMacroTarget target) cons
         case Target::MorphTargetPosition: return morphParams_.position.load(kRelaxed);
         // FR-059(b): ID 802 is class (b) - damping_ is stored RAW inside
         // ContinuousBody, so the base carries the smoother, not the atomic.
-        case Target::BodyDamping:         return bodyDampingSm_.getCurrentValue();
+        case Target::BodyDamping:         return bodyDampingSm_.cellEnd();
         case Target::AtmosLevel:          return atmosParams_.level.load(kRelaxed);
         case Target::AtmosBlur:           return atmosParams_.blur.load(kRelaxed);
         case Target::AtmosDriftDepth:     return atmosParams_.driftDepth.load(kRelaxed);
@@ -3165,9 +3182,9 @@ float Processor::baseValueForTarget(Krate::DSP::SeraphisMacroTarget target) cons
         // so a depth step is a delay-length step (1215) or a dimensionality step
         // (1216). The base carries the smoother, not the atomic.
         case Target::AetherSizeBreathDepth:
-            return breathDepthSm_.getCurrentValue();
+            return breathDepthSm_.cellEnd();
         case Target::AetherDimensionalityTideDepth:
-            return tideDepthSm_.getCurrentValue();
+            return tideDepthSm_.cellEnd();
         // -- Effects-owned (2), Phase 11 C-10 ---------------------------------
         // The RAW atomics, deliberately - unlike the four class-(b) rows above,
         // these two are not smoothed on the way IN. Their smoothing happens
@@ -3187,11 +3204,11 @@ float Processor::baseValueForTarget(Krate::DSP::SeraphisMacroTarget target) cons
 // FR-042. ON CHANGE ONLY, plus the settling push.
 //
 // THE THIRD CLAUSE IS NOT REDUNDANT:
-// OnePoleSmoother::advanceSamples snaps current_ = target_ on the chunk it
-// converges (smoother.h:251-253), at which point isComplete() is ALREADY true
-// (:232-234). Without the latch the converging chunk is skipped - the generation
+// GridDeliveredValue::onTick() lands the cell end on the target (by assignment)
+// on the tick it converges, at which point the settled predicate is ALREADY
+// true. Without the latch the converging tick is skipped - the generation
 // compare is equal and `settling` is false - and the engine keeps the PREVIOUS
-// chunk's value, leaving the voice permanently ~1e-4 short of target until some
+// cell's value, leaving the voice permanently ~1e-4 short of target until some
 // unrelated VP parameter moves.
 //
 // @par Real-Time Safety: allocation-free, lock-free, exception-free.
@@ -3234,8 +3251,8 @@ void Processor::pushMacroSurfaces() noexcept {
     // compare EQUAL, so a change-only predicate can go quiet BEFORE the smoother
     // reaches its target and leave the matrix permanently short of it. While any
     // of the five is un-settled the push runs unconditionally, which guarantees
-    // the chunk on which advanceSamples snaps current_ = target_
-    // (smoother.h:251-253) is delivered.
+    // the tick on which GridDeliveredValue::onTick() lands the cell end on the
+    // target is delivered.
     //
     // The macro push is its OWN owning push (the macros are route `processor`,
     // not `MB`), so it deliberately does NOT increment setTargetBasePushes_ -
@@ -3540,8 +3557,8 @@ void Processor::pushAllSurfaces(SurfaceInvalidation scope) noexcept {
     // A PRESET LOAD SNAPS; it does not ramp. SC-023 clause 4 asserts every
     // route's read-back after ONE block, and a 20 ms class-(b) ramp over a 512-
     // sample block reaches only ~93 % of target - the exact-equality read-back
-    // would fail for a correct implementation. Consumed by
-    // advanceParamSmoothers(), the first thing the slice loop runs.
+    // would fail for a correct implementation. Consumed by onCallStart()'s snap
+    // arm, right after setParamSmootherTargets().
     snapParamSmoothers_ = true;
     wasVoiceClassBSettling_ = false;  // the snap makes the settling latch moot
     lastPushedSlotStateId_.fill(-1);  // force the next CFG compare to miss
@@ -3802,31 +3819,31 @@ void Processor::applyEditMessage(const UI::EditMessage& message) noexcept {
 // the IDs - 801, 802, 1215, 1216, then the five macro knobs 100-104 - followed
 // by Phase 10's three, IDs 1410, 1441 and 1443 (FR-038b clause 2).
 //
-// EVERY member of this array is READ with getCurrentValue() and NEVER
-// .process()-ed: advanceParamSmoothers() advances all of them by the sub-slice's
-// own sample count, so a second per-sample advance anywhere would double the
-// rate. The invariant, and the masterGain_ precedent that shows the shipped code
-// already respects it, are written out beside the declarations in processor.h.
+// EVERY member of this array MOVES only in onControlTick() (one onTick() per
+// engine tick) and is otherwise READ (cellEnd(), or at() for the send's in-cell
+// interpolation). The invariant is written out beside the declarations in
+// processor.h.
 //
 // @par Real-Time Safety: allocation-free, lock-free, exception-free. A
 //      fixed-size array of twelve pointers, returned BY VALUE - see the banner
 //      on the declaration for why the type is pinned.
-std::array<Krate::DSP::OnePoleSmoother*, 12> Processor::classBSmoothers() noexcept {
+std::array<Krate::DSP::GridDeliveredValue*, 12> Processor::classBSmoothers() noexcept {
     return {{&resonanceSm_, &bodyDampingSm_, &breathDepthSm_, &tideDepthSm_,
              macroSm_.data(), &macroSm_[1], &macroSm_[2], &macroSm_[3],
              &macroSm_[4], &fxReturnGainSm_, &fxWanderDepthSm_, &fxAzimuthDepthSm_}};
 }
 
-// Twelve setTarget() calls (smoother.h:170) from the already-clamped atomics. The
-// packs denormalize and clamp on the way in, so no clamp is repeated here - with
-// TWO exceptions, both of which take a COMPOSED value rather than an atomic: ID
-// 1410, whose target is fxEffectiveReturnGain_, and ID 1441, whose target is the
-// Phase 11 macro composition. computeEffectsTargets() returns the RAW sum, so
-// that one clamp is required (seraphis_macro_matrix.h:662-666).
+// Twelve setTarget() calls (grid_delivered_value.h) from the already-clamped
+// atomics. The packs denormalize and clamp on the way in, so no clamp is
+// repeated here - with TWO exceptions, both of which take a COMPOSED value rather
+// than an atomic: ID 1410, whose target is fxEffectiveReturnGain_, and ID 1441,
+// whose target is the Phase 11 macro composition. computeEffectsTargets()
+// returns the RAW sum, so that one clamp is required
+// (seraphis_macro_matrix.h:662-666).
 //
-// IT DOES NOT CONSUME snapParamSmoothers_. That flag is consumed by
-// advanceParamSmoothers(), which runs AFTER this function - the snap has to
-// outlive the target set that precedes it, or a preset load would ramp.
+// IT DOES NOT CONSUME snapParamSmoothers_. That flag is consumed by the snap arm
+// that runs right AFTER this function in onCallStart() - the snap has to see the
+// target set that precedes it, or a preset load would ramp.
 //
 // @par Real-Time Safety: allocation-free, lock-free, exception-free.
 void Processor::setParamSmootherTargets() noexcept {
@@ -3863,43 +3880,24 @@ void Processor::setParamSmootherTargets() noexcept {
     fxAzimuthDepthSm_.setTarget(effectsParams_.azimuthDepth.load(kRelaxed));  // ID 1443
 }
 
-// Advanced by the SUB-SLICE's own sample count, so the ramp is wall-clock
-// correct whatever the host does. advanceSamples() is the O(1) closed form
-// (smoother.h:243-256), so advancing by n once equals advancing by n/2 twice up
-// to float rounding - which is what makes the delivery partition-independent.
+// The settling clauses of the two pushes ask whether the DELIVERED value (the
+// cell end) has reached its target: GridDeliveredValue lands it exactly on the
+// target, by assignment, on the tick it converges (grid_delivered_value.h).
+// wantsControlTick() asks the stricter isSettled() (the whole cell flat), which
+// keeps the ticks running one cell longer; on that extra tick no value moves,
+// so these clauses push nothing more.
 //
-// The snap arm serves two callers, and they are deliberately the same code:
-// snapParamSmoothers_ (a preset load or a re-prepare, raised by
-// pushAllSurfaces()) and paramSmootherBypass_ (FR-059a's probe, SC-005's
-// positive control (b)). Both mean "deliver the whole step now".
-//
-// @par Real-Time Safety: allocation-free, lock-free, exception-free.
-void Processor::advanceParamSmoothers(std::size_t sliceSamples) noexcept {
-    if (snapParamSmoothers_ || paramSmootherBypass_) {
-        for (Krate::DSP::OnePoleSmoother* s : classBSmoothers()) {
-            s->snapToTarget();  // smoother.h:257
-        }
-        fxReturnGainSliceStart_ = fxReturnGainSm_.getCurrentValue();  // a snap is a step
-        snapParamSmoothers_ = false;
-        return;
-    }
-    fxReturnGainSliceStart_ = fxReturnGainSm_.getCurrentValue();
-    for (Krate::DSP::OnePoleSmoother* s : classBSmoothers()) {
-        s->advanceSamples(sliceSamples);
-    }
-}
-
 // The ONLY class-(b) `VP` row is ID 801 (plan 3.5.3): the other eight are the
 // five macro knobs and three `MB` bases, none of which travels through
 // SeraphisVoiceParams.
 bool Processor::anyVoiceClassBSmootherUnsettled() const noexcept {
-    return !resonanceSm_.isComplete();
+    return resonanceSm_.cellEnd() != resonanceSm_.target();
 }
 
 bool Processor::anyMacroSmootherUnsettled() const noexcept {
-    return std::ranges::any_of(
-        macroSm_,
-        [](const Krate::DSP::OnePoleSmoother& s) noexcept { return !s.isComplete(); });
+    return std::ranges::any_of(macroSm_, [](const Krate::DSP::GridDeliveredValue& s) noexcept {
+        return s.cellEnd() != s.target();
+    });
 }
 
 // PER-TARGET, never one flag for all 29 - see pushMacroSurfaces()' banner. The
@@ -3912,7 +3910,7 @@ bool Processor::anyMacroSmootherUnsettled() const noexcept {
 // this predicate is not about an ID's continuity mechanism - it is about whether
 // the value pushed as a BASE is a smoother read-back that can go quiet before it
 // converges. For the four rows above it is (bodyDampingSm_ etc. are read through
-// getCurrentValue()); for these two it is not - baseValueForTarget() returns the
+// cellEnd()); for these two it is not - baseValueForTarget() returns the
 // RAW atomic, which steps, and their smoothing happens DOWNSTREAM of the
 // composition. They are also not pushed by pushMacroSurfaces() at all any more
 // (pushEffectsMacroBases() owns them), so a clause here would be unreachable.
@@ -3920,29 +3918,14 @@ bool Processor::targetClassBUnsettled(Krate::DSP::SeraphisMacroTarget target) co
     using Target = Krate::DSP::SeraphisMacroTarget;
     switch (target) {
         case Target::BodyDamping:
-            return !bodyDampingSm_.isComplete();
+            return bodyDampingSm_.cellEnd() != bodyDampingSm_.target();
         case Target::AetherSizeBreathDepth:
-            return !breathDepthSm_.isComplete();
+            return breathDepthSm_.cellEnd() != breathDepthSm_.target();
         case Target::AetherDimensionalityTideDepth:
-            return !tideDepthSm_.isComplete();
+            return tideDepthSm_.cellEnd() != tideDepthSm_.target();
         default:
             return false;
     }
-}
-
-// Drives the 64-sample SUBDIVISION only. When every class-(b) smoother is
-// settled this is false, the slice loop keeps Phase 8's exact structure, and the
-// mechanism costs nothing.
-// Phase 10 D-6 states the COST of the three new members, and it is WANTED: for
-// the ~20 ms after any 1410 / 1441 / 1443 automation point, and for the whole of
-// every send engage/bypass ramp, blocks now render as 64-sample sub-slices. That
-// is exactly what delivers the ramp on the absolute grid rather than in one step
-// per host block.
-bool Processor::anyClassBSmootherUnsettled() const noexcept {
-    return !resonanceSm_.isComplete() || !bodyDampingSm_.isComplete()
-           || !breathDepthSm_.isComplete() || !tideDepthSm_.isComplete()
-           || anyMacroSmootherUnsettled() || !fxReturnGainSm_.isComplete()
-           || !fxWanderDepthSm_.isComplete() || !fxAzimuthDepthSm_.isComplete();
 }
 
 // ==============================================================================

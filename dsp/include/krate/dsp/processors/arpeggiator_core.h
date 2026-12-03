@@ -1091,7 +1091,9 @@ public:
             rateAnchorPpq_ = projectTimeMusic;
             syncedRateScale_ = rateScale_;
         }
-        if (!tempoSync_ || currentStepDuration_ == 0) return;
+        // The clock takes its step length from the tempo, so a sync before the first step (after prepare or
+        // reset(), as Gradus resets on the play edge) is valid too (RULE-1203-ARP-PLAY-EDGE).
+        if (!tempoSync_) return;
         hostSyncedThisBlock_ = true;
 
         // For the arp, we only care about position within a single step
@@ -1215,7 +1217,8 @@ private:
     }
 
     /// @brief Restart the step clock with an immediate step at the current sample (transport start or loop,
-    /// R-071's idle restart without host sync). Unsynced until the next host sync re-anchors it.
+    /// R-071's idle restart without host sync). Unsynced until a host sync re-anchors it: on a host-synced call,
+    /// processBlock applies the sync right after that step, in the same call (RULE-1203-ARP-PLAY-EDGE).
     void restartStepClock() noexcept {
         stepClock_.reset();
         stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, swingStepCounter_ % 2 == 0));

@@ -23,14 +23,18 @@
 
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iomanip>
 
 using Krate::Plugins::resolveInputOrSilence;
 using Krate::Plugins::resolveMainOut;
 using Krate::Plugins::StereoOut;
+using Krate::Plugins::tailSamplesFromMilliseconds;
 using Krate::Plugins::tailSamplesFromSeconds;
 using Krate::Plugins::writeSilenceFlags;
 using Steinberg::Vst::AudioBusBuffers;
@@ -362,4 +366,210 @@ TEST_CASE("ProcessBus_TailSamplesAtSixRates", "[shared][process-bus]")
         probe = scope.getAllocationCount();
     }
     CHECK(probe > 0);
+}
+
+namespace {
+
+/// ceil((f + offsetMs) x hz / 1000) in 64-bit integers, from the exact binary value of the float32 f (f = mant x
+/// 2^e). Returns UINT64_MAX (never a uint32 tail) for an f that is not a positive normal float or is out of range.
+std::uint64_t exactCeilMsTimesRate(float f, std::uint64_t offsetMs, std::uint64_t hz) noexcept
+{
+    const auto bits = std::bit_cast<std::uint32_t>(f);
+    const std::uint32_t biased = (bits >> 23) & 0xFFu;
+    if ((bits >> 31) != 0u || biased == 0u || biased == 0xFFu) return UINT64_MAX;
+    const std::uint64_t mant = (bits & 0x7FFFFFu) | 0x800000u;
+    const int e = static_cast<int>(biased) - 127 - 23;
+    if (e >= 0 || e < -30) return UINT64_MAX;  // [0.1, 10000] ms has -27 <= e <= -10
+    const int k = -e;
+    const std::uint64_t num = (mant + (offsetMs << k)) * hz;  // < 2^60 for offsetMs <= 1250, hz <= 192000
+    const std::uint64_t den = std::uint64_t{1000} << k;
+    return (num + den - 1u) / den;
+}
+
+} // namespace
+
+TEST_CASE("ProcessBus_TailFromMillisecondsIsTheExactCeiling", "[shared][process-bus][tail]")
+{
+    constexpr std::array<std::uint64_t, 6> kRatesHz{44100, 48000, 88200, 96000, 176400, 192000};
+
+    // The T3.1 counterexamples: Profundum's tail, release + 1250 ms, where the seconds form's snap rounds down a
+    // true tail that sits just above an integer.
+    CHECK(tailSamplesFromMilliseconds(476.4399108886719 + 1250.0, 44100.0, false) == 76137u);
+    CHECK(tailSamplesFromMilliseconds(1562.6417236328125 + 1250.0, 88200.0, false) == 248076u);
+    CHECK(tailSamplesFromMilliseconds(0.18229177594184875 + 1250.0, 192000.0, false) == 240036u);
+
+    // Exact integers stay exact: no sample added by an inexact division.
+    CHECK(tailSamplesFromMilliseconds(100.0, 44100.0, false) == 4410u);
+    CHECK(tailSamplesFromMilliseconds(1250.0, 48000.0, false) == 60000u);
+    for (const std::uint64_t hz : kRatesHz) {
+        for (const std::uint64_t ms : {std::uint64_t{1}, std::uint64_t{100}, std::uint64_t{1250},
+                                       std::uint64_t{4321}, std::uint64_t{11250}}) {
+            INFO("rate " << hz << " Hz, " << ms << " ms");
+            CHECK(tailSamplesFromMilliseconds(static_cast<double>(ms), static_cast<double>(hz), false) ==
+                  (ms * hz + 999u) / 1000u);
+        }
+    }
+    // Just below the clamp: 97391000 ms at 44.1 kHz is 4294943100 samples.
+    CHECK(tailSamplesFromMilliseconds(97391000.0, 44100.0, false) == 4294943100u);
+
+    // 20,000 deterministic float32 lengths in [0.1, 10000] ms at the six rates, alone and with Profundum's 1250 ms
+    // offset, each against the integer-exact ceiling.
+    std::uint32_t state = 0x2545F491u;
+    std::size_t checked = 0;
+    std::size_t mismatches = 0;
+    double firstMs = 0.0;
+    std::uint64_t firstHz = 0;
+    std::uint64_t firstGot = 0;
+    std::uint64_t firstWant = 0;
+    for (int i = 0; i < 20000; ++i) {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        const float u = static_cast<float>(state >> 8) * 0x1.0p-24f;
+        const float f = std::clamp(0.1f + u * 9999.9f, 0.1f, 10000.0f);
+        for (const std::uint64_t hz : kRatesHz) {
+            for (const std::uint64_t offsetMs : {std::uint64_t{0}, std::uint64_t{1250}}) {
+                const double ms = static_cast<double>(f) + static_cast<double>(offsetMs);
+                const std::uint64_t want = exactCeilMsTimesRate(f, offsetMs, hz);
+                const std::uint64_t got = tailSamplesFromMilliseconds(ms, static_cast<double>(hz), false);
+                ++checked;
+                if (got != want) {
+                    if (mismatches == 0) {
+                        firstMs = ms;
+                        firstHz = hz;
+                        firstGot = got;
+                        firstWant = want;
+                    }
+                    ++mismatches;
+                }
+            }
+        }
+    }
+    INFO("first mismatch: " << std::setprecision(17) << firstMs << " ms at " << firstHz << " Hz: got " << firstGot
+                            << ", exact " << firstWant);
+    CHECK(checked == 240000u);
+    CHECK(mismatches == 0u);
+
+    // Infinite, whatever the other arguments.
+    CHECK(tailSamplesFromMilliseconds(1000.0, 44100.0, true) == kInfiniteTail);
+    CHECK(tailSamplesFromMilliseconds(0.0, 0.0, true) == kInfiniteTail);
+
+    // Nothing to report: NaN, +Inf, -Inf, negative and zero milliseconds; a non-positive or non-finite rate.
+    const double nan = doubleFromBits(0x7FF8000000000000ULL);
+    const double inf = doubleFromBits(0x7FF0000000000000ULL);
+    const double negInf = doubleFromBits(0xFFF0000000000000ULL);
+    CHECK(tailSamplesFromMilliseconds(nan, 44100.0, false) == 0u);
+    CHECK(tailSamplesFromMilliseconds(inf, 44100.0, false) == 0u);
+    CHECK(tailSamplesFromMilliseconds(negInf, 44100.0, false) == 0u);
+    CHECK(tailSamplesFromMilliseconds(-1.0, 44100.0, false) == 0u);
+    CHECK(tailSamplesFromMilliseconds(0.0, 44100.0, false) == 0u);
+    CHECK(tailSamplesFromMilliseconds(1000.0, 0.0, false) == 0u);
+    CHECK(tailSamplesFromMilliseconds(1000.0, -48000.0, false) == 0u);
+    CHECK(tailSamplesFromMilliseconds(1000.0, nan, false) == 0u);
+    CHECK(tailSamplesFromMilliseconds(1000.0, inf, false) == 0u);
+
+    // A finite tail never reads as infinite.
+    CHECK(tailSamplesFromMilliseconds(1.0e15, 44100.0, false) == kInfiniteTail - 1u);
+    CHECK(tailSamplesFromMilliseconds(1.0e300, 192000.0, false) == kInfiniteTail - 1u);
+
+    // No allocation.
+    std::size_t allocations = 0;
+    {
+        TestHelpers::AllocationScope scope;
+        const Steinberg::uint32 tail = tailSamplesFromMilliseconds(2000.0, 96000.0, false);
+        allocations = scope.getAllocationCount();
+        CHECK(tail == 192000u);
+    }
+    CHECK(allocations == 0);
+}
+
+TEST_CASE("ProcessBus_ResolveMainOutAnyWidthAcceptsMono", "[shared][process-bus]")
+{
+    // T3.37 (ruling on T3.30): a plugin with a mono render path (Innexus FR-013) resolves a 1-channel main out.
+    using Krate::Plugins::MainOut;
+    using Krate::Plugins::resolveMainOutAnyWidth;
+    const auto requireNone = [](const MainOut& o) {
+        CHECK_FALSE(o.valid);
+        CHECK(o.left == nullptr);
+        CHECK(o.right == nullptr);
+        CHECK(o.channels == 0);
+    };
+
+    SECTION("a 1-channel bus is valid: left = channel 0, right null, channels 1") {
+        OutFixture f;
+        f.bus.numChannels = 1;
+        const MainOut o = resolveMainOutAnyWidth(f.data);
+        CHECK(o.valid);
+        CHECK(o.left == f.left.data());
+        CHECK(o.right == nullptr);
+        CHECK(o.channels == 1);
+        // The stereo guard still rejects it.
+        requireInvalid(resolveMainOut(f.data));
+    }
+    SECTION("a 2-channel bus gives both pointers, channels 2") {
+        OutFixture f;
+        const MainOut o = resolveMainOutAnyWidth(f.data);
+        CHECK(o.valid);
+        CHECK(o.left == f.left.data());
+        CHECK(o.right == f.right.data());
+        CHECK(o.channels == 2);
+    }
+    SECTION("a 2-channel bus with right null is used as mono") {
+        OutFixture f;
+        f.channels[1] = nullptr;
+        const MainOut o = resolveMainOutAnyWidth(f.data);
+        CHECK(o.valid);
+        CHECK(o.left == f.left.data());
+        CHECK(o.right == nullptr);
+        CHECK(o.channels == 1);
+    }
+    SECTION("a wider bus uses its first two channels") {
+        std::array<float, kN> third{};
+        OutFixture f;
+        std::array<float*, 3> wide{f.left.data(), f.right.data(), third.data()};
+        f.bus.numChannels = 3;
+        f.bus.channelBuffers32 = wide.data();
+        const MainOut o = resolveMainOutAnyWidth(f.data);
+        CHECK(o.valid);
+        CHECK(o.left == f.left.data());
+        CHECK(o.right == f.right.data());
+        CHECK(o.channels == 2);
+    }
+    SECTION("0 channels") {
+        OutFixture f;
+        f.bus.numChannels = 0;
+        requireNone(resolveMainOutAnyWidth(f.data));
+    }
+    SECTION("channelBuffers32 == nullptr") {
+        OutFixture f;
+        f.bus.numChannels = 1;
+        f.bus.channelBuffers32 = nullptr;
+        requireNone(resolveMainOutAnyWidth(f.data));
+    }
+    SECTION("channel 0 null (an inactive bus)") {
+        OutFixture f;
+        f.bus.numChannels = 1;
+        f.channels[0] = nullptr;
+        requireNone(resolveMainOutAnyWidth(f.data));
+        f.bus.numChannels = 2;
+        f.channels[1] = nullptr;
+        requireNone(resolveMainOutAnyWidth(f.data));
+    }
+    SECTION("numOutputs 0 and outputs == nullptr") {
+        OutFixture f;
+        f.data.numOutputs = 0;
+        requireNone(resolveMainOutAnyWidth(f.data));
+        OutFixture g;
+        g.data.outputs = nullptr;
+        requireNone(resolveMainOutAnyWidth(g.data));
+    }
+    SECTION("it never writes the bus") {
+        OutFixture f;
+        f.bus.numChannels = 1;
+        f.left.fill(0.25f);
+        f.bus.silenceFlags = 0xA5u;
+        (void)resolveMainOutAnyWidth(f.data);
+        CHECK(f.bus.silenceFlags == 0xA5u);
+        for (std::size_t i = 0; i < kN; ++i) CHECK(f.left[i] == 0.25f);
+    }
 }

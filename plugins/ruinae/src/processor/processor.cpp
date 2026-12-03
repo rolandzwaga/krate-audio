@@ -7,7 +7,7 @@
 //                             process(), setBusArrangements()
 //   processor_state.cpp     - getState(), setState(), applyPresetSnapshot()
 //   processor_params.cpp    - processParameterChanges(), applyParamsToEngine()
-//   processor_midi.cpp      - processEvents(), onNoteOn(), onNoteOff()
+//   processor_midi.cpp      - onEvent(), onNoteOn(), onNoteOff()
 //   processor_messaging.cpp - notify(), sendVoiceModRouteState()
 // ==============================================================================
 
@@ -29,6 +29,7 @@
 #include "parameters/arpeggiator_params.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstdint>
 
@@ -156,15 +157,22 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     Steinberg::Vst::ProcessSetup& setup) {
 
     sampleRate_ = setup.sampleRate;
-    maxBlockSize_ = setup.maxSamplesPerBlock;
 
     // Constitution Principle II: Pre-allocate ALL buffers HERE
 
-    // Prepare engine (allocates internal buffers)
-    engine_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_));
+    // Prepare engine (allocates internal buffers). The slicer never hands it more
+    // than kMaxSliceSamples, whatever maximum the host declared (design 2.4).
+    engine_.prepare(sampleRate_, kMaxSliceSamples);
+    // The controller tick is the engine's modulation grid, rewound with it.
+    controllerClock_.prepare(Krate::DSP::ControlClock::fixedSamples(Krate::DSP::RuinaeEngine::modCellSamples()));
+    cellClock_.prepare(Krate::DSP::ControlClock::referenceTime(512, sampleRate_));
+    slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{
+                                      .cell = {.clock = &cellClock_, .slicerAdvances = true},
+                                      .controller = {.clock = &controllerClock_, .slicerAdvances = false},
+                                      .maxSlice = kMaxSliceSamples});
 
     // Prepare arpeggiator (FR-008)
-    arpCore_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_));
+    arpCore_.prepare(sampleRate_, kMaxSliceSamples);
     // prepare() reset the core; its MIDI-out notes still owe NoteOffs.
     pendingArpMidiOutFlush_ = true;
 
@@ -180,6 +188,13 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state) {
         // of reach of the reset: the first process() sends their NoteOffs.
         resetPlayingState(true);
         arpFreeRunSamples_ = 0;
+        // Rewinds the reference cell and the slice cap's absolute position,
+        // clears every pending value (resetPlayingState rewound the controller
+        // tick with the engine).
+        (*slicer_).reset();
+    } else {
+        // No process() runs any more: values still waiting for their tick apply now.
+        slicer_->flushPending(*this);
     }
 
     return AudioEffect::setActive(state);
@@ -188,6 +203,8 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state) {
 void Processor::resetPlayingState(bool engineToo) noexcept {
     if (engineToo) {
         engine_.reset();
+        // The engine's modulation grid restarts: so does the controller tick.
+        controllerClock_.reset();
         // The engine reset dropped every note these ledgers point at.
         engineDirectOpen_.fill(0);
         arpEngineOpen_.fill(0);
@@ -362,12 +379,61 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         pendingArpMidiOutFlush_ = false;
     }
 
-    // Process parameter changes first (the MIDI controller IDs queue timed
-    // events, clamped to this buffer)
-    currentBlockSamples_ = static_cast<uint32_t>(std::max<Steinberg::int32>(data.numSamples, 0));
-    if (data.inputParameterChanges) {
-        processParameterChanges(data.inputParameterChanges);
+    // Block-rate adoption step 1 (T3.15): the call frame for the handler, then the
+    // shared slicer. It reads every parameter queue (BlockStart: the last point,
+    // finite-checked and clamped; the controller IDs and Dice by their own
+    // policies), runs onCallStart, hands every event to onEvent before the first
+    // slice (Ruinae's timed queues place them) and renders the call in slices.
+    // The arp, the MIDI output and the timed queues run without an audio bus too,
+    // as before: needsAudioOut is false and render() checks the bus view itself.
+    out_ = Krate::Plugins::resolveMainOut(data);
+    callData_ = &data;
+    callTotal_ = data.numSamples > 0 ? static_cast<size_t>(data.numSamples) : 0;
+    callRenders_ = out_.valid && callTotal_ > 0;
+    timedEventNext_ = 0;
+    slicer_->run(data, *this, Krate::Plugins::SliceOptions{.needsAudioOut = false, .eventsAtCallStart = true});
+    currentEventOffset_ = 0;
+
+    if (callTotal_ == 0) {
+        // A zero-length call renders nothing: the arp still takes its keys and
+        // the queued notes still take effect (render() with no samples).
+        render(0, 0, blockCtx_);
     }
+    if (!callRenders_) {
+        // No samples or no usable output: render() applied the queued notes.
+        markOutputSilent(data);
+        callData_ = nullptr;
+        return Steinberg::kResultTrue;
+    }
+    float* const outputL = out_.left;
+    float* const outputR = out_.right;
+    const size_t numSamples = callTotal_;
+
+    // Output silence flags (R-105): replace whatever bits the host passed in.
+    // A channel is flagged silent only when no voice sounds and every sample
+    // of the block is zero (so no effect tail reached the output either).
+    data.outputs[0].silenceFlags = 0;
+    if (engine_.getActiveVoiceCount() == 0) {
+        const auto isZero = [](float s) { return s == 0.0f; };
+        if (std::all_of(outputL, outputL + numSamples, isZero)) data.outputs[0].silenceFlags |= 1u;
+        if (std::all_of(outputR, outputR + numSamples, isZero)) data.outputs[0].silenceFlags |= 2u;
+    }
+
+    // Display data for the controller's UI poll (R-005): values written as
+    // output parameters once per rendered block, never addresses.
+    if (data.outputParameterChanges) {
+        publishDisplayData(*data.outputParameterChanges, data.processContext);
+    }
+
+    callData_ = nullptr;
+    return Steinberg::kResultTrue;
+}
+
+// Block-rate adoption step 1 (T3.15): Processor::process:transport, moved
+// verbatim out of process(). The slicer runs it in every call, after the
+// BlockStart delivery and before any event.
+void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContext& /*ctx*/) noexcept {
+    Steinberg::Vst::ProcessData& data = *callData_;
 
     // Cache host tempo for sync computations in applyParamsToEngine()
     if (data.processContext &&
@@ -411,7 +477,6 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     const int arpOpMode = arpParams_.operatingMode.load(std::memory_order_relaxed);
     const bool isArpRunning = (arpOpMode != kArpOff);
     const bool isArpDispatchingNotes = (arpOpMode == kArpMIDI || arpOpMode == kArpMIDIMod);
-    const bool isArpModSource = (arpOpMode == kArpMod || arpOpMode == kArpMIDIMod);
 
     // Operating-mode change (R-029, R-064). Leaving a mode that dispatched
     // notes (MIDI, MIDI+Mod) for one that does not (Off, Mod) releases every
@@ -438,13 +503,36 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         prevArpOpMode_ = arpOpMode;
     }
 
-    // Process MIDI events (FR-006: branches on arp enabled state)
-    if (data.inputEvents) {
-        processEvents(data.inputEvents, data.numSamples);
-    }
+    // The call's context and arp mode, for render().
+    blockCtx_ = blockCtx;
+    callArpOpMode_ = arpOpMode;
+}
+
+// Block-rate adoption step 1 (T3.15). One slice [offset, offset + n) of the call
+// (n == 0: a zero-length call, from process()). At the first slice, once per
+// call: Processor::process:arp over the whole call, then the External0 feed and
+// the sidechain of Processor::process:render. Every slice with a usable output
+// renders the engine over itself (the rest of Processor::process:render).
+// The BlockContext is the call's own (blockCtx_, Ruinae's transport rules), not
+// the slicer's: HostTransport is a later task.
+void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& /*ctx*/) noexcept {
+    // The slicer reads the controller tick as the engine's modulation grid.
+    assert(controllerClock_.samplesToNextTick() == engine_.samplesToNextModCell());
+
+    Steinberg::Vst::ProcessData& data = *callData_;
+    const Krate::DSP::BlockContext& blockCtx = blockCtx_;
+    const int arpOpMode = callArpOpMode_;
+    const bool isArpRunning = (arpOpMode != kArpOff);
+    const bool isArpDispatchingNotes = (arpOpMode == kArpMIDI || arpOpMode == kArpMIDIMod);
+    const bool isArpModSource = (arpOpMode == kArpMod || arpOpMode == kArpMIDIMod);
+    const bool lastSlice = offset + n >= callTotal_;
+
+    if (offset == 0) {
+    // Process MIDI events (FR-006: branches on arp enabled state): onEvent(),
+    // every event of the call before its first slice.
 
     // Arp block processing (FR-007, FR-017, FR-018)
-    // Must run after processEvents() and before engine_.processBlock()
+    // Must run after the events and before engine_.processBlock()
     if (isArpRunning) {
         // Track whether the host ever reports kPlaying — if so, it supports
         // transport and we should respect its stop state.
@@ -542,38 +630,14 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         }
     }
 
-    // Check if we have audio to process (queued notes still take effect)
-    if (data.numSamples == 0) {
-        flushTimedEvents();
-        markOutputSilent(data);
-        return Steinberg::kResultTrue;
-    }
-
-    // Verify we have valid output
-    if (data.numOutputs == 0 || data.outputs[0].numChannels < 2) {
-        flushTimedEvents();
-        markOutputSilent(data);
-        return Steinberg::kResultTrue;
-    }
-
-    float* outputL = data.outputs[0].channelBuffers32[0];
-    float* outputR = data.outputs[0].channelBuffers32[1];
-
-    if (!outputL || !outputR) {
-        flushTimedEvents();
-        markOutputSilent(data);
-        return Steinberg::kResultTrue;
-    }
-
-    const auto numSamples = static_cast<size_t>(data.numSamples);
-
+    // Check if we have audio to process (queued notes still take effect): the
+    // bus view (resolveMainOut in process()) and the slicer's zero-length rule.
+    // A call without samples or without a usable output renders nothing; its
+    // queued notes apply at its last slice (below).
+    if (callRenders_) {
     // ==========================================================================
     // Main Audio Processing
     // ==========================================================================
-
-    // Clear output buffers (engine writes into them)
-    std::fill_n(outputL, numSamples, 0.0f);
-    std::fill_n(outputR, numSamples, 0.0f);
 
     // Feed arp pitch as External0 mod source (before mod engine processes).
     // Outside the Mod modes the source is neutral: holding the last arp note
@@ -606,6 +670,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             sidechainActive = true;
         }
     }
+    sidechainL_ = sidechainL;
+    sidechainR_ = sidechainR;
 
     // Write sidechain active state as output parameter for UI indicator
     if (data.outputParameterChanges) {
@@ -621,29 +687,26 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             lastSidechainActive_ = activeVal;
         }
     }
+    }
+    }
+
+    if (!callRenders_) {
+        if (lastSlice) {
+            flushTimedEvents();
+        }
+        return;
+    }
+
+    // Clear output buffers (engine writes into them)
+    std::fill_n(out_.left + offset, n, 0.0f);
+    std::fill_n(out_.right + offset, n, 0.0f);
 
     // Process audio through the engine, in segments split at the queued note
     // events so each note starts and stops at its own sample. The sidechain
     // (which overrides self-analysis when connected) follows each segment.
-    renderEngineSegments(outputL, outputR, numSamples, blockCtx, sidechainL, sidechainR);
-
-    // Output silence flags (R-105): replace whatever bits the host passed in.
-    // A channel is flagged silent only when no voice sounds and every sample
-    // of the block is zero (so no effect tail reached the output either).
-    data.outputs[0].silenceFlags = 0;
-    if (engine_.getActiveVoiceCount() == 0) {
-        const auto isZero = [](float s) { return s == 0.0f; };
-        if (std::all_of(outputL, outputL + numSamples, isZero)) data.outputs[0].silenceFlags |= 1u;
-        if (std::all_of(outputR, outputR + numSamples, isZero)) data.outputs[0].silenceFlags |= 2u;
-    }
-
-    // Display data for the controller's UI poll (R-005): values written as
-    // output parameters once per rendered block, never addresses.
-    if (data.outputParameterChanges) {
-        publishDisplayData(*data.outputParameterChanges, data.processContext);
-    }
-
-    return Steinberg::kResultTrue;
+    renderEngineSegments(out_.left, out_.right, offset, n, lastSlice, blockCtx, sidechainL_, sidechainR_);
+    // The engine's grid moved by the samples it rendered: so does the controller tick.
+    controllerClock_.advance(n);
 }
 
 void Processor::publishDisplayData(Steinberg::Vst::IParameterChanges& out,
@@ -751,7 +814,7 @@ Steinberg::uint32 PLUGIN_API Processor::getTailSamples() {
     const bool reverbOn = reverbEnabled_.load(kRelaxed);
     const float feedback = delayParams_.feedback.load(kRelaxed);
     if (reverbParams_.freeze.load(kRelaxed) || (delayOn && feedback >= 1.0f)) {
-        return Steinberg::Vst::kInfiniteTail;
+        return Krate::Plugins::tailSamplesFromSeconds(0.0, processSetup.sampleRate, true);
     }
 
     // The engine floors the amp release at kMinAmpReleaseMs (the note-off declick), so even
@@ -776,7 +839,8 @@ Steinberg::uint32 PLUGIN_API Processor::getTailSamples() {
         seconds += 2.0 + 10.0 * size
                  + static_cast<double>(reverbParams_.preDelayMs.load(kRelaxed)) * 0.001;
     }
-    return static_cast<Steinberg::uint32>(std::llround(seconds * processSetup.sampleRate));
+    // ceil(seconds x fs), exact under fast-math (design 2.6).
+    return Krate::Plugins::tailSamplesFromSeconds(seconds, processSetup.sampleRate, false);
 }
 
 } // namespace Ruinae

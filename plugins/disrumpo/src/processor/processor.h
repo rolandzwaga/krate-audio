@@ -160,9 +160,14 @@ public:
     // ===========================================================================
 
     /// Slice cap, cut on absolute multiples (block-rate design 3 "Disrumpo"): the bands are
-    /// prepared to it, so no slice is longer than a band block. Never maxSamplesPerBlock.
+    /// prepared to it, so no slice is longer than a band block. Never the host's declared maximum.
     static constexpr std::size_t kMaxSlice = 2048;
     static_assert(kMaxSlice == BandProcessor::kMaxBlockSize);
+
+    /// The modulation cell at 44.1 kHz (block-rate design 2.9, 2.14; T3.28, user ruling R4 (b)): the
+    /// engine, the sweep and the lane requests run once per ControlClock::referenceTime(this, fs)
+    /// samples, 1.45 ms at every rate (SuperCollider's and Pure Data's control block).
+    static constexpr std::size_t kModCellSamplesAtReference = 64;
 
     /// At least every parameter the controller registers (asserted in
     /// host_transport_adoption_test.cpp), so every queue of a call is delivered at its start.
@@ -181,10 +186,22 @@ public:
     /// No event cuts a slice: the render stays what it was when the events were ignored.
     [[nodiscard]] static bool cutsRender(const Steinberg::Vst::Event& /*event*/) noexcept { return false; }
     /// Once per call, after the parameters: latency and tail, the first-block band-count case and,
-    /// when the call has samples, the mod input, the modulation engine, the offset and sweep pushes.
+    /// when the call has samples, the spectrum mixdown and the topology and alignment requests.
     void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctxAtStart) noexcept;
-    /// The gain targets (once per call) and the band chunk loop over [offset, offset + sliceSamples).
+    /// Over [offset, offset + sliceSamples): the mod input and ModulationEngine::processCells (onModCell at a
+    /// cell tick), the gain targets (per cell) and the band chunk loop.
     void render(std::size_t offset, std::size_t sliceSamples, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// The slicer's cell tick (block-rate design 2.4, 2.14; T3.28): the cell is the modulation engine's
+    /// cellClock(), which processCells advances inside render(), so nothing runs here. Its presence and
+    /// wantsCell() make the slicer cut every slice at a cell tick, so a slice that starts a cell is
+    /// preceded, inside render(), by onModCell.
+    static void onCell(std::size_t /*offset*/) noexcept {}
+    [[nodiscard]] static bool wantsCell() noexcept { return true; }
+    /// ModulationEngine::processCells' callback at a cell tick (`offset` in the call): the work that ran once
+    /// per host block runs once per cell (design 2.9): the global modulated values, the sweep, the band
+    /// gain, pan, drive, mix, tone and bias offsets, the morph link and positions (the oversampling lane
+    /// requests) and the sweep intensities. Reads no audio of its own cell.
+    void onModCell(std::size_t offset, const Krate::DSP::BlockContext& ctx) noexcept;
 
 private:
     // ==========================================================================
@@ -297,12 +314,21 @@ private:
     Krate::DSP::DelayLine dryDelayL_;  ///< dry path, read at appliedLatency_
     Krate::DSP::DelayLine dryDelayR_;
     // The audio-driven modulation sources (envelope follower, transient, pitch) and the sweep
-    // envelope read the input as late as the bands and the dry path hear it: read at
-    // appliedLatency_ into modInL_/R_ (maxSamplesPerBlock, sized in setupProcessing)
+    // envelope read the input as late as the bands and the dry path hear it: the engine reads each
+    // cell one cell late (processCells), so render() reads the delay max(appliedLatency_ - cell, 0)
+    // samples late into modInL_/R_ (kMaxSlice, sized in setupProcessing), slice by slice
     Krate::DSP::DelayLine modDelayL_;
     Krate::DSP::DelayLine modDelayR_;
     std::vector<float> modInL_;
     std::vector<float> modInR_;
+    /// The sweep envelope's input (the mono mod input) of the previous cell, indexed by the cell's phase:
+    /// written slice by slice in render() after processCells, read whole at the tick by onModCell (one
+    /// cell long, sized in setupProcessing). A buffer, not a second modulation driver (T3.28).
+    std::vector<float> sweepEnvCell_;
+    /// The sweep centre (Hz) onModCell computed last: process() reports it after run() (FR-047).
+    float cellSweepFrequency_ = 1000.0f;
+    /// onModCell ran: render() sets the gain and mix targets from its values before rendering.
+    bool cellTargetsPending_ = false;
 
     // Minimax alignment context (follow-up 81, user rulings 2026-11-09): whether any requested
     // band can run at 4x (it selects the 2x bands' offset), and the reference shift every path
@@ -442,9 +468,9 @@ private:
     bool callRendered_ = false;
     /// The first audio block since activation (onCallStart): render() snaps the smoothers to their targets.
     bool firstAudioBlock_ = false;
-    /// The gain and contribution targets are set once per call, at its first slice.
+    /// The contribution targets are set once per call, at its first slice.
     bool callTargetsPending_ = false;
-    /// The modulated global values onCallStart computed for render()'s targets (normalized).
+    /// The modulated global values onModCell computed for render()'s targets (normalized).
     float callModInputGain_ = 0.5f;
     float callModOutputGain_ = 0.5f;
     float callModGlobalMix_ = 1.0f;

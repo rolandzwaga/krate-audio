@@ -12,7 +12,6 @@
 
 #include "public.sdk/source/vst/vstaudioeffect.h"
 #include "pluginterfaces/vst/ivstevents.h"  // Vst::Event (dispatchEvent signature)
-#include "pluginterfaces/vst/ivstparameterchanges.h"  // IParamValueQueue (collectPedalPoints)
 #include "parameters/bloom_params.h"
 #include "parameters/body_params.h"
 #include "parameters/cloud_params.h"
@@ -31,9 +30,12 @@
 #include "parameters/smear_params.h"
 #include "parameters/space_params.h"
 #include "parameters/sub_params.h"
+#include "processor/block_slicer.h"  // plugins/shared/src/processor (block-rate design 2.4)
 #include "processor/ecosystem_frame.h"
 #include "processor/sustain_latch.h"
 
+#include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/effects/cavern_verb.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/systems/ecosystem_engine.h>
@@ -65,8 +67,9 @@ struct VoragoMasterGainSmootherBypassProbe;
 
 class Processor : public Steinberg::Vst::AudioEffect {
 public:
-    /// Plan section 3.2. 1024 x 8 B = 8 KiB; keeps sizeof(Processor) far below
-    /// FR-064's 64 KiB.
+    /// Plan section 3.2: the events of one call sorted by offset (the shared
+    /// slicer's kMaxSortedEvents); past it they are read in list order at
+    /// non-decreasing offsets (block_event_cursor.h).
     static constexpr std::size_t kMaxEventsPerBlock = 1024;
 
     Processor();
@@ -97,6 +100,40 @@ public:
     /// The shared preset state messages (preset_state_transport.h): a browser load
     /// runs setState on the bytes (R-205), a save gets getState's. Message thread.
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
+
+    // -------------------------------------------------------------------------
+    // Block-rate adoption steps 1 and 2 (T3.4, T3.5;
+    // specs/block-rate-audit/shared-design.md 2.4 and section 4): the
+    // Krate::Plugins::HostBlockSlicer HANDLER. process() hands the call to
+    // slicer_->run(data, *this), which reads the parameter queues and the event
+    // list and calls these members. PUBLIC on purpose: block_slicer.h detects
+    // the optional members (snapToParameters) with concepts, and a concept sees
+    // public members only. AUDIO THREAD ONLY (flushPending runs onParam /
+    // onParamsDelivered from setActive(false), with no process() running).
+    // -------------------------------------------------------------------------
+    /// Sustain is Pedal (transitions at their offsets, after the notes of the
+    /// same offset: D-P6); every other ID is BlockStart in step 1 (the last
+    /// point of each queue, delivered before the first slice).
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(
+        Steinberg::Vst::ParamID id) noexcept {
+        return id == kSustainPedalId ? Krate::Plugins::AutomationPolicy::Pedal
+                                     : Krate::Plugins::AutomationPolicy::BlockStart;
+    }
+    /// One delivered value (finite, clamped to [0, 1]) into its pack, or a
+    /// sustain transition into the latch.
+    void onParam(Steinberg::Vst::ParamID id, double normalized,
+                 Krate::Plugins::AutomationPolicy policy) noexcept;
+    /// The P-10 push block (R13 (a)): once per position where the slicer
+    /// delivered a value, and once after a request (a state load, a
+    /// re-prepare); never at a bare block start. Needs a prepared engine.
+    void onParamsDelivered(std::size_t offset) noexcept;
+    /// The FR-024a.2 master-gain snap, on the first rendered slice after the
+    /// slicer's reset() (setupProcessing, setActive(true)).
+    void snapToParameters() noexcept;
+    /// An event due at the current slice start (dropped in a call that renders nothing).
+    void onEvent(const Steinberg::Vst::Event& e) noexcept;
+    /// One slice [offset, offset + n) of the main output.
+    void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
 
     // ---- Phase 13 test seams (plan 4.1). Shipping logic branches only on the
     // two gates; everything else is read-only. ----
@@ -140,8 +177,8 @@ public:
     [[nodiscard]] const MacroParams& macroParamsForTest() const noexcept {  // SC-009
         return macroParams_;
     }
-    /// SC-007: +1 per process() that reaches the push step (setMacros / apply /
-    /// applyCavernTargets, once each).
+    /// SC-007: +1 per push step (setMacros / apply / applyCavernTargets, once
+    /// each): one per delivery position and one per request (P-10, R13 (a)).
     [[nodiscard]] std::uint64_t macroPushCountForTest() const noexcept {
         return macroPushCount_;
     }
@@ -191,25 +228,11 @@ public:
 private:
     friend struct detail::VoragoMasterGainSmootherBypassProbe;  // FR-053
 
-    struct EventSlot {           // plan section 3.2
-        std::int32_t offset;     // clamped to [0, numSamples - 1]
-        std::int32_t listIndex;  // index into data.inputEvents
-    };
-
     /// Plan 4.6: who asked for a full re-push. Reprepared runs the pushes at
     /// once (setupProcessing, audio stopped); PresetLoad only invalidates and
     /// lets the push step of the same process() call do the work.
     enum class Scope : std::uint8_t { Reprepared, PresetLoad };
 
-    /// Plan 4.7: one sustain-pedal automation point of the current block.
-    /// offset is the RAW host offset (clamped by process() against numSamples).
-    struct PedalPoint {
-        std::int32_t offset;
-        bool down;  // plain value >= 0.5
-    };
-    static constexpr std::size_t kMaxPedalPoints = 128;
-
-    void processParameterChanges(Steinberg::Vst::IParameterChanges* changes) noexcept;
     void pushAllSurfaces(Scope scope) noexcept;
     void pushGlobalParams() noexcept;
     void pushEngParams() noexcept;
@@ -219,14 +242,10 @@ private:
     void markDirty(Steinberg::Vst::ParamID id) noexcept;
     /// The processor's packs as the component state (component_state.h).
     [[nodiscard]] StatePacks statePacks() noexcept;
-    void collectPedalPoints(Steinberg::Vst::IParamValueQueue* queue,
-                            Steinberg::int32 count) noexcept;
-    void applyPedalPoint(const PedalPoint& p) noexcept;
-    void applyPendingPedalPointsImmediately() noexcept;
+    void applyPedalPoint(bool down) noexcept;
     void noteOffToEngine(std::uint8_t note) noexcept;
     [[nodiscard]] Krate::DSP::VoragoMacroValues buildMacroVector() const noexcept;
     [[nodiscard]] const std::atomic<float>* mbSourceFor(Steinberg::Vst::ParamID id) const noexcept;
-    std::size_t buildEventOrder(Steinberg::Vst::IEventList* events, std::size_t total) noexcept;
     void dispatchEvent(const Steinberg::Vst::Event& e) noexcept;
     void renderSlice(float* outL, float* outR, std::size_t n) noexcept;
     /// Phase 13 FR-022 - FR-027 (plan 4.3). Called exactly once per rendered
@@ -235,13 +254,13 @@ private:
 
     std::unique_ptr<Krate::DSP::VoragoEngine> engine_;  // FR-022: NEVER by value / stack
     std::unique_ptr<Krate::DSP::CavernVerb> cavern_;    // FR-022
-    // FR-022: by value. Written once per process() (FR-020/FR-021): MB bases,
-    // then the macro vector, then apply + applyCavernTargets.
+    // FR-022: by value. Written by the push step (FR-020/FR-021, P-10): MB
+    // bases, then the macro vector, then apply + applyCavernTargets.
     Krate::DSP::VoragoMacroMatrix macros_{};
 
     GlobalParams globalParams_{};
     MacroParams macroParams_{};  // MAC route (FR-021)
-    // Phase 12 packs (T036): stored by processParameterChanges; their MB fields
+    // Phase 12 packs (T036): stored by onParam; their MB fields
     // are pushed by pushMacroBases() (T037), the rest by later routes.
     CloudParams cloudParams_{};
     NoiseParams noiseParams_{};
@@ -258,14 +277,14 @@ private:
     GhostParams ghostParams_{};
     LifeParams lifeParams_{};
 
-    Krate::DSP::OnePoleSmoother masterGain_{1.0f};  // P-2: constructed at 1.0f on purpose
-    bool snapGainPending_ = true;                   // FR-024a.2 first-block snap
+    // P-2: constructed at 1.0f on purpose. FR-024a.2's first-block snap is the
+    // slicer's activation snap (snapToParameters).
+    Krate::DSP::OnePoleSmoother masterGain_{1.0f};
     bool masterGainSnapProbe_ = false;  // FR-053: set only by the test probe; false when shipped
     bool prepared_ = false;
     std::size_t lastPushedPolyphony_ = 0;
     std::uint32_t setPolyphonyCalls_ = 0;  // written only on the setup/process thread
-    std::uint32_t lastSliceCount_ = 0;
-    std::array<EventSlot, kMaxEventsPerBlock> eventOrder_{};
+    std::uint32_t lastSliceCount_ = 0;  // render() calls of the last rendering process()
 
     // MB route (plan 4.4): kMbRoutes[i] reads mbSources_[i] (built once by the
     // constructor, no per-block switch); lastPushedMb_[i] is the plain value last
@@ -305,20 +324,35 @@ private:
     bool cvValid_ = false;
 
     // FR-022 / plan 4.3 (D-P7): a full re-push requested from outside the audio
-    // thread (setState, T042). Consumed by process() AFTER the not-ready path, so
-    // a process() issued before setupProcessing() cannot swallow it.
+    // thread (setState, T042, beside the slicer's requestStateLoaded). Consumed
+    // by onParamsDelivered on a prepared engine only, so a process() issued
+    // before setupProcessing() cannot swallow it.
     std::atomic<bool> forcePushPending_{false};
     // FR-030 / C-9 (Q8 ruled (a)): setState() raises it (release store) and makes
     // no DSP call; the next process() releases every latched note (consumed in T043).
     std::atomic<bool> latchReleasePending_{false};
 
-    // FR-030 / C-9 (plan 4.7): audio-thread sustain latch plus EVERY sustain
-    // point of the current block (processParameterChanges() fills them; the
-    // slice loop, or an early return, consumes them). Surplus points past
-    // kMaxPedalPoints coalesce into the last slot, so the final state survives.
+    // FR-030 / C-9 (plan 4.7): audio-thread sustain latch. The slicer delivers
+    // every sustain transition at its offset (AutomationPolicy::Pedal), after
+    // the notes of the same offset; onParam() applies it.
     SustainLatch latch_{};
-    std::array<PedalPoint, kMaxPedalPoints> pedalPoints_{};
-    std::size_t numPedalPoints_ = 0;
+
+    // --- Block-rate adoption step 1 (T3.4): the shared slicer's state. ---------
+    // At least the 110 IDs the controller registers: one queue per ID at most.
+    static constexpr std::size_t kMaxParamQueues = 128;
+    using Slicer = Krate::Plugins::HostBlockSlicer<kMaxParamQueues, 4096, kMaxEventsPerBlock>;
+    // On the HEAP, built with the object (process() may legally precede
+    // initialize()): the slicer is ~200 KiB, and FR-064's static_assert below
+    // keeps the Processor itself a stack-safe size.
+    std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
+    // The reference cell (design 2.9), advanced by the slicer; no work rides it
+    // yet. The controller clock is the engine's own grid
+    // (engine_->controlClock(), read only by the slicer; T3.5).
+    Krate::DSP::ControlClock cell_;
+    // Per call, set in process() before run(): the main output and whether this
+    // call renders (valid output, samples, prepared).
+    Krate::Plugins::StereoOut out_{};
+    bool callRenders_ = false;
 
     // Phase 13 EcosystemFrame producer (plan 4.1). The handler is built in
     // connect() and released in disconnect(); setActive() opens/closes its queue.

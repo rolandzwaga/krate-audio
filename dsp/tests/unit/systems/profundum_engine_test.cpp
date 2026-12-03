@@ -35,6 +35,7 @@
 #include <krate/dsp/systems/vorago_engine.h>
 
 #include "bass_morph_state_helpers.h"
+#include "dsp_partition_check.h"   // block-rate T3.2: checkPartitionInvariant
 #include "profundum_voice_engine_test_helpers.h"
 
 #include <krate/dsp/core/midi_utils.h>
@@ -2632,4 +2633,64 @@ TEST_CASE("VoiceEngine_RestoreBeforeFirstBlockLandsSettled", "[systems][profundu
     const double dstDb = noteDb(*dst);
     CAPTURE(srcDb, dstDb);
     CHECK(std::abs(srcDb - dstDb) <= 0.1);
+}
+
+// ------------------------------------------------------------------------------
+// Block-rate audit T3.2 (design 2.8, BR-145): the engine grid is a Krate::DSP::ControlClock the plugin's slicer reads
+// as its controller clock. The clock IS the grid (interval 32, phase = controlGridPhase(), a tick exactly at the
+// multiples of 32 samples), and the engine renders the same whatever lengths its samples arrive in (bar 1e-4 re
+// peak), so it is partition-invariant before Profundum takes step 3 (design section 4).
+// ------------------------------------------------------------------------------
+
+TEST_CASE("ProfundumEngine control clock is the engine grid", "[profundum][systems][partition]") {
+    SECTION("the clock reads the grid") {
+        auto e = peMakeEngine();
+        const ProfundumEngine& ce = *e;
+        CHECK(e->controlClock().interval() == ProfundumEngine::kControlInterval);
+        CHECK(&ce.controlClock() == &e->controlClock());
+        CHECK(e->controlClock().phase() == 0u);
+        CHECK(e->controlClock().atTick());
+        e->noteOn(kPeNoteE1, kPeVelocity);
+        std::array<float, 64> l{};
+        std::array<float, 64> r{};
+        std::size_t rendered = 0;
+        for (const std::size_t n : {std::size_t{1}, std::size_t{7}, std::size_t{31}, std::size_t{32}, std::size_t{33},
+                                    std::size_t{1}, std::size_t{31}}) {
+            e->processBlock(l.data(), r.data(), n);
+            rendered += n;
+            CAPTURE(n, rendered);
+            CHECK(e->controlClock().phase() == e->controlGridPhase());
+            CHECK(e->controlClock().phase() == rendered % ProfundumEngine::kControlInterval);
+            CHECK(e->controlClock().atTick() == (rendered % ProfundumEngine::kControlInterval == 0u));
+        }
+        (*e).reset();   // the engine's reset, not the unique_ptr's
+        CHECK(e->controlClock().phase() == 0u);
+        CHECK(e->controlClock().atTick());
+    }
+
+    SECTION("partition-invariant render of a held note") {
+        constexpr double kFs = 44100.0;
+        constexpr std::size_t kLen = 22050;   // 0.5 s
+        const std::vector<float> input(kLen, 0.0f);   // the length only: the engine has no audio input
+        struct Held {
+            std::unique_ptr<ProfundumEngine> e;
+            std::vector<float> l;
+            std::vector<float> r;
+        };
+        const auto factory = [] {
+            Held h{peMakeEngine(ProfundumEngineConfig{}, kFs), std::vector<float>(8192), std::vector<float>(8192)};
+            h.e->noteOn(kPeNoteE1, kPeVelocity);
+            return h;
+        };
+        for (const int channel : {0, 1}) {
+            CAPTURE(channel);
+            const auto render = [channel](Held& h, std::span<const float> /*in*/, std::span<float> out,
+                                          std::size_t offset, std::size_t n) {
+                h.e->processBlock(h.l.data(), h.r.data(), n);
+                const std::vector<float>& src = channel == 0 ? h.l : h.r;
+                std::copy_n(src.begin(), n, out.begin() + static_cast<std::ptrdiff_t>(offset));
+            };
+            Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input), 1e-4);
+        }
+    }
 }

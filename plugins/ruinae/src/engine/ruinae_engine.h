@@ -32,6 +32,7 @@
 
 // Layer 1
 #include <krate/dsp/primitives/adsr_envelope.h>
+#include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/primitives/svf.h>
 
 // Layer 2
@@ -162,6 +163,14 @@ public:
         // Recalculate pan positions
         recalculatePanPositions();
 
+        // Level and image smoothers (BR-032, ruling R3); they snap to their
+        // targets on the first rendered sample (processBlock).
+        const auto rate = static_cast<float>(sampleRate);
+        masterGainSmoother_.configure(kMasterGainSmoothMs, rate);
+        stereoWidthSmoother_.configure(kImageSmoothMs, rate);
+        stereoSpreadSmoother_.configure(kImageSmoothMs, rate);
+        snapSmoothersPending_ = true;
+
         prepared_ = true;
     }
 
@@ -194,6 +203,7 @@ public:
         monoVoiceNote_ = -1;
         monoNoteIds_.fill(-1);
         hardSteals_.fill(HardStealFade{});
+        snapSmoothersPending_ = true;
     }
 
     // =========================================================================
@@ -379,6 +389,7 @@ public:
     void setStereoSpread(float spread) noexcept {
         if (detail::isNaN(spread) || detail::isInf(spread)) return;
         stereoSpread_ = std::clamp(spread, 0.0f, 1.0f);
+        stereoSpreadSmoother_.setTarget(stereoSpread_);
         recalculatePanPositions();
     }
     [[nodiscard]] float getStereoSpread() const noexcept { return stereoSpread_; }
@@ -389,6 +400,7 @@ public:
     void setStereoWidth(float width) noexcept {
         if (detail::isNaN(width) || detail::isInf(width)) return;
         stereoWidth_ = std::clamp(width, 0.0f, 2.0f);
+        stereoWidthSmoother_.setTarget(stereoWidth_);
     }
     [[nodiscard]] float getStereoWidth() const noexcept { return stereoWidth_; }
 
@@ -728,6 +740,7 @@ public:
     void setMasterGain(float gain) noexcept {
         if (detail::isNaN(gain) || detail::isInf(gain)) return;
         masterGain_ = std::clamp(gain, kMinMasterGain, kMaxMasterGain);
+        masterGainSmoother_.setTarget(masterGain_);
     }
     [[nodiscard]] float getMasterGain() const noexcept { return masterGain_; }
 
@@ -786,6 +799,15 @@ public:
                 std::fill(right, right + numSamples, 0.0f);
             }
             return;
+        }
+
+        // The first rendered sample after prepare() or reset() starts on the
+        // values set since, with no glide (a fresh instance, a preset load).
+        if (snapSmoothersPending_) {
+            masterGainSmoother_.snapToTarget();
+            stereoWidthSmoother_.snapToTarget();
+            stereoSpreadSmoother_.snapToTarget();
+            snapSmoothersPending_ = false;
         }
 
         // Defensive: clamp to scratch buffer size
@@ -968,6 +990,8 @@ public:
     void setMixPosition(float mix) noexcept {
         if (detail::isNaN(mix) || detail::isInf(mix)) return;
         voiceMixPosition_ = std::clamp(mix, 0.0f, 1.0f);
+        // The base; the AllVoice offset goes through setMixPositionModOffset
+        // per piece, so the voice glides the base alone (BR-032).
         for (auto& voice : voices_) { voice.setMixPosition(voiceMixPosition_); }
     }
 
@@ -2078,9 +2102,12 @@ private:
     ///
     /// With spread = 0, all voices are center-panned (0.5).
     /// With spread = 1, voices are evenly distributed from left to right.
+    /// voicePanPositions_ holds the positions at the target spread; while the
+    /// spread glides, voiceNormalizedPositions_ gives them per sample.
     void recalculatePanPositions() noexcept {
         if (polyphonyCount_ <= 1) {
             voicePanPositions_.fill(0.5f);
+            voiceNormalizedPositions_.fill(0.5f);
             return;
         }
 
@@ -2089,12 +2116,36 @@ private:
                 // Distribute voices evenly across [0, 1]
                 const float normalizedPos = static_cast<float>(i)
                     / static_cast<float>(polyphonyCount_ - 1);
+                voiceNormalizedPositions_[i] = normalizedPos;
                 // Center is 0.5, spread interpolates toward edges
                 voicePanPositions_[i] = 0.5f + (normalizedPos - 0.5f) * stereoSpread_;
             } else {
+                voiceNormalizedPositions_[i] = 0.5f;
                 voicePanPositions_[i] = 0.5f;
             }
         }
+    }
+
+    /// Advance the spread smoother over one piece (BR-032): while it glides,
+    /// spreadScratch_ holds its value per sample and the voices pan per
+    /// sample from it. Called once per piece, by processBlockPoly or
+    /// processBlockMono. @return true while the spread glides.
+    bool advanceSpreadSmoother(size_t numSamples) noexcept {
+        if (stereoSpreadSmoother_.isComplete()) {
+            stereoSpreadSmoother_.snapToTarget();
+            return false;
+        }
+        // A piece never crosses the kModSubBlock cell.
+        for (size_t s = 0; s < std::min(numSamples, kModSubBlock); ++s) {
+            spreadScratch_[s] = stereoSpreadSmoother_.process();
+        }
+        return true;
+    }
+
+    /// Equal-power pan gains of voice `i` at spread `spread`.
+    [[nodiscard]] std::pair<float, float> voicePanGains(size_t i, float spread) const noexcept {
+        const float panPosition = 0.5f + (voiceNormalizedPositions_[i] - 0.5f) * spread;
+        return {std::cos(panPosition * kPi * 0.5f), std::sin(panPosition * kPi * 0.5f)};
     }
 
     // =========================================================================
@@ -2139,13 +2190,16 @@ private:
         float* mixL = mixBufferL_.data() + start;
         float* mixR = mixBufferR_.data() + start;
 
-        // Step 8: Apply stereo width (Mid/Side) (FR-014)
-        if (stereoWidth_ != 1.0f) {
+        // Step 8: Apply stereo width (Mid/Side) (FR-014), gliding per sample
+        // (BR-032); skipped only while it rests exactly at 1.
+        if (!stereoWidthSmoother_.isComplete()
+            || stereoWidthSmoother_.getCurrentValue() != 1.0f) {
             for (size_t s = 0; s < len; ++s) {
+                const float width = stereoWidthSmoother_.process();
                 const float mid = (mixL[s] + mixR[s]) * 0.5f;
                 const float side = (mixL[s] - mixR[s]) * 0.5f;
-                mixL[s] = mid + side * stereoWidth_;
-                mixR[s] = mid - side * stereoWidth_;
+                mixL[s] = mid + side * width;
+                mixR[s] = mid - side * width;
             }
         }
 
@@ -2184,8 +2238,8 @@ private:
         // with 1/sqrt(N) compensation when releasing voices finish.
         // The Master Volume modulation offset ramps linearly across each grid
         // cell, from the previous cell's value to this one's: held constant
-        // per cell it stepped every 64 samples (R-047). The base gain applies
-        // at once, as before.
+        // per cell it stepped every 64 samples (R-047). The base gain glides
+        // per sample (BR-032).
         const float from = heldMod_.masterVolumeFrom;
         const float to = heldMod_.masterVolume;
         const float offsetStep = (to - from) / static_cast<float>(kModSubBlock);
@@ -2196,7 +2250,7 @@ private:
                 ? to
                 : from + offsetStep * static_cast<float>(cellPos);
             const float effectiveGain = std::clamp(
-                masterGain_ + offset * 2.0f, kMinMasterGain, kMaxMasterGain);
+                masterGainSmoother_.process() + offset * 2.0f, kMinMasterGain, kMaxMasterGain);
             float l = mixL[s] * effectiveGain;
             float r = mixR[s] * effectiveGain;
 
@@ -2254,10 +2308,9 @@ private:
             }
         }
         {
-            float modMorph = std::clamp(
-                voiceMixPosition_ + allVoiceMorphOffset, 0.0f, 1.0f);
+            // The voice adds the offset to its smoothed base (BR-032).
             for (size_t i = 0; i < kMaxPolyphony; ++i) {
-                if (voices_[i].isActive()) voices_[i].setMixPosition(modMorph);
+                if (voices_[i].isActive()) voices_[i].setMixPositionModOffset(allVoiceMorphOffset);
             }
         }
         {
@@ -2297,6 +2350,8 @@ private:
         // first polyphonyCount_: lowering polyphony releases the excess voices,
         // and they must finish their release rather than freeze (R-033).
         // Allocation stays limited by the allocator's voice count.
+        // While the spread glides, every voice pans per sample (BR-032).
+        const bool spreadGliding = advanceSpreadSmoother(numSamples);
         for (size_t i = 0; i < kMaxPolyphony; ++i) {
             auto& steal = hardSteals_[i];
             if (steal.remaining == 0 && !voices_[i].isActive()) continue;
@@ -2317,8 +2372,11 @@ private:
                 for (size_t s = 0; s < fadeLen; ++s) {
                     const float fade =
                         static_cast<float>(steal.remaining - s - 1) * step;
-                    mixBufferL_[start + s] += voiceScratchBuffer_[s] * fade * leftGain;
-                    mixBufferR_[start + s] += voiceScratchBuffer_[s] * fade * rightGain;
+                    const auto [gl, gr] = spreadGliding
+                        ? voicePanGains(i, spreadScratch_[s])
+                        : std::pair<float, float>{leftGain, rightGain};
+                    mixBufferL_[start + s] += voiceScratchBuffer_[s] * fade * gl;
+                    mixBufferR_[start + s] += voiceScratchBuffer_[s] * fade * gr;
                 }
                 steal.remaining -= fadeLen;
                 if (steal.remaining > 0) continue;
@@ -2344,9 +2402,17 @@ private:
                                     kModSubBlock);
 
             // Step 7e: Pan and sum into stereo mix buffers (FR-012)
-            for (size_t s = 0; s < len; ++s) {
-                mixBufferL_[start + done + s] += voiceScratchBuffer_[s] * leftGain;
-                mixBufferR_[start + done + s] += voiceScratchBuffer_[s] * rightGain;
+            if (spreadGliding) {
+                for (size_t s = 0; s < len; ++s) {
+                    const auto [gl, gr] = voicePanGains(i, spreadScratch_[done + s]);
+                    mixBufferL_[start + done + s] += voiceScratchBuffer_[s] * gl;
+                    mixBufferR_[start + done + s] += voiceScratchBuffer_[s] * gr;
+                }
+            } else {
+                for (size_t s = 0; s < len; ++s) {
+                    mixBufferL_[start + done + s] += voiceScratchBuffer_[s] * leftGain;
+                    mixBufferR_[start + done + s] += voiceScratchBuffer_[s] * rightGain;
+                }
             }
         }
 
@@ -2380,11 +2446,8 @@ private:
                 20.0f, 20000.0f);
             voices_[0].setFilterCutoff(modCutoff);
         }
-        {
-            float modMorph = std::clamp(
-                voiceMixPosition_ + allVoiceMorphOffset, 0.0f, 1.0f);
-            voices_[0].setMixPosition(modMorph);
-        }
+        // The voice adds the offset to its smoothed base (BR-032).
+        voices_[0].setMixPositionModOffset(allVoiceMorphOffset);
         {
             float modRate = std::clamp(
                 baseTranceGateRateHz_ + allVoiceTranceGateOffset * 50.0f,
@@ -2470,11 +2533,21 @@ private:
 
         // Voices 1..15 still sounding were released by a Poly->Mono switch:
         // they finish their release tails at their own pitch and pan instead
-        // of freezing until the next switch back to Poly (R-027).
+        // of freezing until the next switch back to Poly (R-027). While the
+        // spread glides they pan per sample (BR-032).
+        const bool spreadGliding = advanceSpreadSmoother(numSamples);
         for (size_t i = 1; i < kMaxPolyphony; ++i) {
             if (!voices_[i].isActive()) continue;
             voices_[i].processBlock(voiceScratchBuffer_.data(), numSamples, gridPhase,
                                     kModSubBlock);
+            if (spreadGliding) {
+                for (size_t s = 0; s < numSamples; ++s) {
+                    const auto [gl, gr] = voicePanGains(i, spreadScratch_[s]);
+                    mixBufferL_[blockStart + s] += voiceScratchBuffer_[s] * gl;
+                    mixBufferR_[blockStart + s] += voiceScratchBuffer_[s] * gr;
+                }
+                continue;
+            }
             const float panPosition = voicePanPositions_[i];
             const float leftGain = std::cos(panPosition * kPi * 0.5f);
             const float rightGain = std::sin(panPosition * kPi * 0.5f);
@@ -2539,6 +2612,21 @@ private:
         float voiceFilterEnvAmt{0.0f};
     };
     HeldModulation heldMod_{};
+
+    /// Level and image smoothers (BR-032, ruling R3), stepped once per
+    /// rendered sample; masterGain_, stereoWidth_ and stereoSpread_ are their
+    /// targets.
+    static constexpr float kMasterGainSmoothMs = 20.0f;
+    static constexpr float kImageSmoothMs = 5.0f;
+    OnePoleSmoother masterGainSmoother_{1.0f};
+    OnePoleSmoother stereoWidthSmoother_{1.0f};
+    OnePoleSmoother stereoSpreadSmoother_{0.0f};
+    /// prepare() / reset() ran: the next rendered sample snaps the smoothers.
+    bool snapSmoothersPending_{true};
+    /// The spread smoother's value per sample of the piece while it glides.
+    std::array<float, kModSubBlock> spreadScratch_{};
+    /// Each voice's place in [0, 1] before the spread scales it.
+    std::array<float, kMaxPolyphony> voiceNormalizedPositions_{};
 
     // Sidechain input pointers (set per block, cleared after use)
     const float* sidechainL_ = nullptr;

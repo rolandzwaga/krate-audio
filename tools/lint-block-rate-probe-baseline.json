@@ -3,35 +3,11 @@
     "plugins/gradus/src/processor/processor.cpp": {
       "processContext": 1
     },
-    "plugins/innexus/src/processor/processor.cpp": {
-      "processContext": 3
-    },
-    "plugins/innexus/src/processor/processor_params.cpp": {
-      "getPoint": 1
-    },
-    "plugins/profundum/src/processor/processor.cpp": {
-      "getPoint": 2,
-      "getEvent": 3,
-      "getEventCount": 2,
-      "processContext": 3
-    },
     "plugins/ruinae/src/processor/processor.cpp": {
       "processContext": 6
     },
-    "plugins/ruinae/src/processor/processor_midi.cpp": {
-      "getEvent": 2,
-      "getEventCount": 2
-    },
-    "plugins/ruinae/src/processor/processor_params.cpp": {
-      "getPoint": 3
-    },
     "plugins/seraphis/src/processor/processor.cpp": {
       "processContext": 1
-    },
-    "plugins/vorago/src/processor/processor.cpp": {
-      "getPoint": 2,
-      "getEvent": 3,
-      "getEventCount": 2
     }
   }
 }

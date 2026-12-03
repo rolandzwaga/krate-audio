@@ -157,7 +157,7 @@ public:
         vcaGainDelay_.assign(spectralMorph_->getLatencySamples(), 0.0f);
 
         // Initialize TranceGate (FR-016)
-        tranceGate_.prepare(sampleRate);
+        tranceGate_->prepare(sampleRate);
 
         // Initialize amplitude envelope (ENV 1)
         ampEnv_.prepare(static_cast<float>(sampleRate));
@@ -167,6 +167,11 @@ public:
         ampEnv_.setRelease(100.0f);
         velocityGain_.configure(kVelocityGainSmoothMs, static_cast<float>(sampleRate));
         velocityGain_.snapTo(1.0f);
+        // Level and mix smoothers (BR-032, ruling R3), at their targets.
+        oscALevelSmoother_.configure(kLevelSmoothMs, static_cast<float>(sampleRate));
+        oscBLevelSmoother_.configure(kLevelSmoothMs, static_cast<float>(sampleRate));
+        mixPositionSmoother_.configure(kLevelSmoothMs, static_cast<float>(sampleRate));
+        snapLevelSmoothers();
 
         // Initialize filter envelope (ENV 2)
         filterEnv_.prepare(static_cast<float>(sampleRate));
@@ -198,7 +203,7 @@ public:
         dcBlocker_.reset();
         if (spectralMorph_) (*spectralMorph_).reset();
         clearVcaGainDelay();
-        tranceGate_.reset();
+        (*tranceGate_).reset();
 
         noteFrequency_ = 0.0f;
         velocity_ = 0.0f;
@@ -219,12 +224,13 @@ public:
         // state made up 36 of the 40 us 16 voices took to reset at 192 kHz,
         // inside the preset-load callback (R-004).
         clearVcaGainDelay();
-        tranceGate_.reset();
+        (*tranceGate_).reset();
         ampEnv_.reset();
         filterEnv_.reset();
         modEnv_.reset();
         voiceLfo_.reset();
         modRouter_.resetSmoothing();
+        snapLevelSmoothers();
         noteFrequency_ = 0.0f;
         velocity_ = 0.0f;
         noteId_ = -1;
@@ -261,6 +267,9 @@ public:
             dcBlocker_.reset();
             if (spectralMorph_) (*spectralMorph_).reset();
             clearVcaGainDelay();
+            // Nothing to glide from: the levels and the mix start on their
+            // targets (BR-032). A sounding voice keeps gliding.
+            snapLevelSmoothers();
         }
 
         // Velocity reaches the VCA (R-018). A voice starting from silence takes
@@ -322,7 +331,7 @@ public:
 
         // Reset per-voice LFO and TranceGate on note start
         voiceLfo_.reset();
-        tranceGate_.reset();
+        (*tranceGate_).reset();
     }
 
     /// @brief Trigger release phase of all envelopes (FR-029).
@@ -478,6 +487,9 @@ public:
             heldSpectralTiltOffset_ =
                 modRouter_.getOffset(VoiceModDest::SpectralTilt)
                 * modDestScales_[static_cast<size_t>(VoiceModDest::SpectralTilt)];
+            // The Spectral Morph input levels: the smoothers where they are now.
+            heldSpectralOscALevelBase_ = oscALevelSmoother_.getCurrentValue();
+            heldSpectralOscBLevelBase_ = oscBLevelSmoother_.getCurrentValue();
         }
 
         // Per-voice portamento ramp (073-per-step-mods, FR-034)
@@ -509,6 +521,7 @@ public:
         oscB_.processBlock(oscBBuffer_.data(), numSamples);
 
         // Step 3: Mix oscillators (FR-006, FR-007)
+        bool crossfadePerSample = false;
         if (mixMode_ == MixMode::SpectralMorph && spectralMorph_) {
             // Apply the OSC levels to the morph INPUTS. The per-sample loop below
             // that normally does this is gated to CrossfadeMix, so without this
@@ -519,10 +532,11 @@ public:
             //
             // spectralMorph_ is block-based, so OscLevel modulation is block-rate
             // in this mode: the offset is the one the last grid tick took.
+            // The level bases are the smoothed levels the grid tick took (BR-032).
             const float blockOscALevel = std::clamp(
-                oscALevel_ + heldSpectralOscALevel_, 0.0f, 1.0f);
+                heldSpectralOscALevelBase_ + heldSpectralOscALevel_, 0.0f, 1.0f);
             const float blockOscBLevel = std::clamp(
-                oscBLevel_ + heldSpectralOscBLevel_, 0.0f, 1.0f);
+                heldSpectralOscBLevelBase_ + heldSpectralOscBLevel_, 0.0f, 1.0f);
 
             if (blockOscALevel != 1.0f) {
                 for (size_t i = 0; i < numSamples; ++i) oscABuffer_[i] *= blockOscALevel;
@@ -534,8 +548,12 @@ public:
             // Per-voice MorphPosition modulation (R-023): block-rate, the offset
             // the last grid tick took, like the OscLevel offsets above.
             // The per-sample crossfade path that applies it is CrossfadeMix only.
+            // The morph base is the target: the morph filter glides its
+            // amount with its own smoother, at frame rate.
+            const float morphBase = std::clamp(
+                mixPosition_ + mixPositionModOffset_, 0.0f, 1.0f);
             spectralMorph_->setMorphAmount(
-                std::clamp(mixPosition_ + heldSpectralMorphOffset_, 0.0f, 1.0f));
+                std::clamp(morphBase + heldSpectralMorphOffset_, 0.0f, 1.0f));
 
             // Per-voice SpectralTilt modulation (R-025): the same block-rate
             // scheme. Applied here, before the frames run, on top of the base
@@ -554,18 +572,27 @@ public:
             // CrossfadeMix mode: linear crossfade (FR-007)
             // Explicit branches at extremes avoid FMA contraction issues on ARM
             // where fma(oscA, 0.0f, oscB) can leak NaN/Inf from the zero-weighted osc.
-            if (mixPosition_ <= 0.0f) {
-                std::copy(oscABuffer_.data(), oscABuffer_.data() + numSamples,
-                          mixBuffer_.data());
-            } else if (mixPosition_ >= 1.0f) {
-                std::copy(oscBBuffer_.data(), oscBBuffer_.data() + numSamples,
-                          mixBuffer_.data());
-            } else {
-                const float mixA = 1.0f - mixPosition_;
-                const float mixB = mixPosition_;
-                for (size_t i = 0; i < numSamples; ++i) {
-                    mixBuffer_[i] = oscABuffer_[i] * mixA + oscBBuffer_[i] * mixB;
+            // While the mix position glides, the per-sample loop below
+            // crossfades each sample at its own position (BR-032).
+            if (mixPositionSmoother_.isComplete()) {
+                mixPositionSmoother_.snapToTarget();
+                const float mixPosition = std::clamp(
+                    mixPositionSmoother_.getCurrentValue() + mixPositionModOffset_, 0.0f, 1.0f);
+                if (mixPosition <= 0.0f) {
+                    std::copy(oscABuffer_.data(), oscABuffer_.data() + numSamples,
+                              mixBuffer_.data());
+                } else if (mixPosition >= 1.0f) {
+                    std::copy(oscBBuffer_.data(), oscBBuffer_.data() + numSamples,
+                              mixBuffer_.data());
+                } else {
+                    const float mixA = 1.0f - mixPosition;
+                    const float mixB = mixPosition;
+                    for (size_t i = 0; i < numSamples; ++i) {
+                        mixBuffer_[i] = oscABuffer_[i] * mixA + oscBBuffer_[i] * mixB;
+                    }
                 }
+            } else {
+                crossfadePerSample = true;
             }
         }
 
@@ -622,8 +649,27 @@ public:
             const float oscBLevelOffset =
                 modRouter_.getOffset(VoiceModDest::OscBLevel)
                 * modDestScales_[static_cast<size_t>(VoiceModDest::OscBLevel)];
-            const float effectiveOscALevel = std::clamp(oscALevel_ + oscALevelOffset, 0.0f, 1.0f);
-            const float effectiveOscBLevel = std::clamp(oscBLevel_ + oscBLevelOffset, 0.0f, 1.0f);
+            // The level and mix smoothers advance once per sample in every
+            // mode (BR-032); Spectral Morph reads them at the grid tick.
+            const float oscALevel = oscALevelSmoother_.process();
+            const float oscBLevel = oscBLevelSmoother_.process();
+            const float mixPosition = std::clamp(
+                mixPositionSmoother_.process() + mixPositionModOffset_, 0.0f, 1.0f);
+            if (crossfadePerSample) {
+                // The crossfade of Step 3 at this sample's position, with its
+                // exact branches at the extremes.
+                if (mixPosition <= 0.0f) {
+                    mixBuffer_[i] = oscABuffer_[i];
+                } else if (mixPosition >= 1.0f) {
+                    mixBuffer_[i] = oscBBuffer_[i];
+                } else {
+                    mixBuffer_[i] = oscABuffer_[i] * (1.0f - mixPosition)
+                                  + oscBBuffer_[i] * mixPosition;
+                }
+            }
+
+            const float effectiveOscALevel = std::clamp(oscALevel + oscALevelOffset, 0.0f, 1.0f);
+            const float effectiveOscBLevel = std::clamp(oscBLevel + oscBLevelOffset, 0.0f, 1.0f);
 
             const float oscASample = oscABuffer_[i] * effectiveOscALevel;
             const float oscBSample = oscBBuffer_[i] * effectiveOscBLevel;
@@ -631,7 +677,7 @@ public:
             // Apply morph position modulation (FR-026) with OscLevel-scaled samples
             if (mixMode_ == MixMode::CrossfadeMix &&
                 (morphModOffset != 0.0f || effectiveOscALevel != 1.0f || effectiveOscBLevel != 1.0f)) {
-                const float modulatedMix = std::clamp(mixPosition_ + morphModOffset, 0.0f, 1.0f);
+                const float modulatedMix = std::clamp(mixPosition + morphModOffset, 0.0f, 1.0f);
                 mixBuffer_[i] = oscASample * (1.0f - modulatedMix)
                               + oscBSample * modulatedMix;
             }
@@ -673,7 +719,7 @@ public:
             distortionDrive_ + heldDriveOffset_, 0.0f, 1.0f));
 
         // Apply TranceGateDepth modulation at block rate, likewise
-        tranceGate_.setDepth(std::clamp(
+        tranceGate_->setDepth(std::clamp(
             tranceGateDepth_ + heldGateDepthOffset_, 0.0f, 1.0f));
 
         // Step 5: Distortion (FR-013 through FR-015)
@@ -723,7 +769,7 @@ public:
 
             // TranceGate (FR-016 through FR-019)
             if (tranceGateEnabled_) {
-                sample = tranceGate_.process(sample);
+                sample = tranceGate_->process(sample);
             }
 
             // Apply amplitude envelope (VCA) (FR-020) with MPE expression volume
@@ -796,6 +842,7 @@ public:
     void setOscALevel(float level) noexcept {
         if (detail::isNaN(level) || detail::isInf(level)) return;
         oscALevel_ = std::clamp(level, 0.0f, 1.0f);
+        oscALevelSmoother_.setTarget(oscALevel_);
     }
 
     /// @brief Set OSC B coarse tuning in semitones [-48, +48].
@@ -816,6 +863,7 @@ public:
     void setOscBLevel(float level) noexcept {
         if (detail::isNaN(level) || detail::isInf(level)) return;
         oscBLevel_ = std::clamp(level, 0.0f, 1.0f);
+        oscBLevelSmoother_.setTarget(oscBLevel_);
     }
 
     // =========================================================================
@@ -835,10 +883,24 @@ public:
     /// @brief Set the mix position between OSC A and OSC B.
     ///
     /// 0.0 = OSC A only, 1.0 = OSC B only, 0.5 = equal blend.
+    /// The crossfade glides the base per sample (BR-032). The morph filter
+    /// takes the target: it glides its amount itself, and its reset() at an
+    /// idle note-on snaps to the amount stored here.
     void setMixPosition(float mix) noexcept {
         if (detail::isNaN(mix) || detail::isInf(mix)) return;
         mixPosition_ = std::clamp(mix, 0.0f, 1.0f);
+        mixPositionSmoother_.setTarget(mixPosition_);
         if (spectralMorph_) spectralMorph_->setMorphAmount(mixPosition_);
+    }
+
+    /// The engine's AllVoice MorphPosition offset, added to the base (clamped
+    /// to [0, 1]) before the per-voice route offset (BR-032).
+    void setMixPositionModOffset(float offset) noexcept {
+        if (detail::isNaN(offset) || detail::isInf(offset)) return;
+        mixPositionModOffset_ = offset;
+        if (spectralMorph_) {
+            spectralMorph_->setMorphAmount(std::clamp(mixPosition_ + offset, 0.0f, 1.0f));
+        }
     }
 
     /// @brief Set the spectral tilt (brightness control) for SpectralMorph mode.
@@ -1240,62 +1302,62 @@ public:
 
     void setTranceGateParams(const TranceGateParams& params) noexcept {
         tranceGateDepth_ = std::clamp(params.depth, 0.0f, 1.0f);
-        tranceGate_.setParams(params);
+        tranceGate_->setParams(params);
     }
 
     /// @brief Sync this voice's trance gate timing to another voice's gate.
     void syncTranceGateTo(const RuinaeVoice& other) noexcept {
-        tranceGate_.syncTo(other.tranceGate_);
+        tranceGate_->syncTo(*other.tranceGate_);
     }
 
     /// @brief Sync trance gate to host musical position (PPQ).
     void syncTranceGateToMusicalPosition(double ppq) noexcept {
-        tranceGate_.syncToMusicalPosition(ppq);
+        tranceGate_->syncToMusicalPosition(ppq);
     }
 
     void setTranceGateStep(int index, float level) noexcept {
-        tranceGate_.setStep(index, level);
+        tranceGate_->setStep(index, level);
     }
 
     void setTranceGateRate(float hz) noexcept {
-        tranceGate_.setRate(hz);
+        tranceGate_->setRate(hz);
     }
 
     void setTranceGateDepth(float depth) noexcept {
         tranceGateDepth_ = std::clamp(depth, 0.0f, 1.0f);
-        tranceGate_.setDepth(tranceGateDepth_);
+        tranceGate_->setDepth(tranceGateDepth_);
     }
 
     void setTranceGateTempo(double bpm) noexcept {
-        tranceGate_.setTempo(bpm);
+        tranceGate_->setTempo(bpm);
     }
 
     [[nodiscard]] float getGateValue() const noexcept {
-        return tranceGateEnabled_ ? tranceGate_.getGateValue() : 1.0f;
+        return tranceGateEnabled_ ? tranceGate_->getGateValue() : 1.0f;
     }
 
     [[nodiscard]] int getTranceGateCurrentStep() const noexcept {
-        return tranceGate_.getCurrentStep();
+        return tranceGate_->getCurrentStep();
     }
 
     [[nodiscard]] size_t getTranceGateSamplesPerStep() const noexcept {
-        return tranceGate_.getSamplesPerStep();
+        return tranceGate_->getSamplesPerStep();
     }
 
     [[nodiscard]] double getTranceGateTempoBPM() const noexcept {
-        return tranceGate_.getTempoBPM();
+        return tranceGate_->getTempoBPM();
     }
 
     [[nodiscard]] int getTranceGateNumSteps() const noexcept {
-        return tranceGate_.getNumSteps();
+        return tranceGate_->getNumSteps();
     }
 
     [[nodiscard]] bool getTranceGateTempoSync() const noexcept {
-        return tranceGate_.isTempoSync();
+        return tranceGate_->isTempoSync();
     }
 
     [[nodiscard]] size_t getTranceGateSampleCounter() const noexcept {
-        return tranceGate_.getSampleCounter();
+        return tranceGate_->getSampleCounter();
     }
 
     // =========================================================================
@@ -1397,8 +1459,11 @@ public:
         return filterComb_ ? filterComb_->getDelaySamples() : 0.0f;
     }
 
-    /// @brief Current oscillator mix / morph position [0,1].
-    [[nodiscard]] float getMixPosition() const noexcept { return mixPosition_; }
+    /// @brief Current oscillator mix / morph position [0,1]: the base target
+    /// plus the engine's AllVoice offset (BR-032).
+    [[nodiscard]] float getMixPosition() const noexcept {
+        return std::clamp(mixPosition_ + mixPositionModOffset_, 0.0f, 1.0f);
+    }
 
     /// @brief Current filter resonance (Q), including any engine-level
     /// modulation the engine has pushed down.
@@ -2135,7 +2200,9 @@ private:
     float distortionMix_{1.0f};
 
     // TranceGate (FR-016: post-distortion, pre-VCA)
-    TranceGate tranceGate_;
+    /// Held by pointer to keep the voice's inline size under the SC-009 bar;
+    /// built with the voice (engine construction), never on the audio thread.
+    std::unique_ptr<TranceGate> tranceGate_ = std::make_unique<TranceGate>();
     bool tranceGateEnabled_{false};
     float tranceGateDepth_{1.0f};
 
@@ -2199,6 +2266,26 @@ private:
     /// False from noteOn() until processBlock computes the router for the note:
     /// a tick before that keeps the OSC pitch offsets noteOn() cleared.
     bool routerRanSinceNoteOn_{false};
+
+    // Level and mix smoothers (BR-032, ruling R3): oscALevel_, oscBLevel_ and
+    // mixPosition_ are their targets; stepped once per rendered sample.
+    static constexpr float kLevelSmoothMs = 5.0f;
+    OnePoleSmoother oscALevelSmoother_{1.0f};
+    OnePoleSmoother oscBLevelSmoother_{1.0f};
+    OnePoleSmoother mixPositionSmoother_{0.5f};
+    float mixPositionModOffset_{0.0f};       ///< The engine's AllVoice MorphPosition offset
+    float heldSpectralOscALevelBase_{1.0f};  ///< Smoothed OSC A level the last tick took
+    float heldSpectralOscBLevelBase_{1.0f};  ///< Smoothed OSC B level the last tick took
+
+    /// Snap the level and mix smoothers to their targets; the Spectral Morph
+    /// levels take them at once, so a note started between ticks uses them.
+    void snapLevelSmoothers() noexcept {
+        oscALevelSmoother_.snapToTarget();
+        oscBLevelSmoother_.snapToTarget();
+        mixPositionSmoother_.snapToTarget();
+        heldSpectralOscALevelBase_ = oscALevelSmoother_.getCurrentValue();
+        heldSpectralOscBLevelBase_ = oscBLevelSmoother_.getCurrentValue();
+    }
 };
 
 } // namespace Krate::DSP

@@ -30,7 +30,10 @@
 #include "dsp/harmonic_modulator.h"
 #include "dsp/harmonic_physics.h"
 #include "dsp/spectral_decay_envelope.h"
+#include "processor/block_slicer.h"
 
+#include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/processors/harmonic_frame_utils.h>
 #include <krate/dsp/processors/harmonic_oscillator_bank.h>
 #include <krate/dsp/processors/harmonic_snapshot.h>
@@ -38,6 +41,7 @@
 #include <krate/dsp/processors/residual_synthesizer.h>
 #include <krate/dsp/processors/residual_types.h>
 #include <krate/dsp/primitives/adsr_envelope.h>
+#include <krate/dsp/primitives/grid_delivered_value.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/systems/sympathetic_resonance.h>
 #include <krate/dsp/systems/voice_allocator.h>
@@ -101,7 +105,7 @@ public:
     }
 
     // --- MIDI Event Dispatcher Callbacks ---
-    // Used by Krate::Plugins::dispatchMidiEvents (midi_event_dispatcher.h)
+    // Used by Krate::Plugins::dispatchMidiEvent (midi_event_dispatcher.h), from onEvent
     void onNoteOn(int16_t pitch, float velocity, int32_t noteId);
     void onNoteOff(int16_t pitch, int32_t noteId);
     void onPitchBend(float bipolar);
@@ -110,6 +114,35 @@ public:
     // Backward-compatible overloads for tests (noteId defaults to -1)
     void onNoteOn(int16_t pitch, float velocity) { onNoteOn(pitch, velocity, -1); }
     void onNoteOff(int16_t pitch) { onNoteOff(pitch, -1); }
+
+    /// The slicer's parameter-queue capacity: at least every parameter the controller registers (every ID lies
+    /// below it).
+    static constexpr std::size_t kMaxQueues = 1024;
+    static_assert(static_cast<std::size_t>(kSympatheticDecayId) < kMaxQueues,
+                  "one automation queue per registered parameter");
+
+    // --- The shared host-block slicer's handler (block_slicer.h; block-rate adoption landing 1, T3.30) ---
+    /// BlockStart for every ID: the last point of each queue, before the call's first slice (today's rule).
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
+    /// One delivered value (normalized 0.0 to 1.0): the parameter atomics and their side effects.
+    void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy);
+    /// Nothing: onCallStart and render read the atomics onParam wrote.
+    void onParamsDelivered(std::size_t /*offset*/) noexcept {}
+    /// Migration only: the once-per-call work between the parameter read and the events (tempo, analysis hand-off,
+    /// responsiveness, source switch, sidechain downmix and analysis, ADSR setters).
+    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctxAtStart);
+    /// One MIDI event, through the shared dispatcher (handed over at the call start in this landing).
+    void onEvent(const Steinberg::Vst::Event& e);
+    /// The output for the samples [offset, offset + n); the slicer cuts a call at every reference-cell tick.
+    void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx);
+    /// Landing 2 (T3.31): every reference-cell tick is wanted, so the slicer cuts there.
+    [[nodiscard]] static bool wantsCell() noexcept { return true; }
+    /// A reference-cell tick at offset: the cell's control work (physics and morph smoothers, frozen-frame morph
+    /// load, spectral decay step) runs at the start of the slice that begins here, after the call's per-call regions.
+    void onCell(std::size_t offset) noexcept;
+    /// The first slice after activation: master gain starts at its parameter value (a static preset renders as
+    /// before).
+    void snapToParameters() noexcept;
 
     // --- Public API for analysis (used by setState to trigger re-analysis) ---
     void loadSample(const std::string& filePath);
@@ -294,7 +327,7 @@ public:
     bool getAutoFreezeActive() const { return voice_.isFrozen; }
 
     /// @brief Get morph position smoother (TEST ONLY).
-    const Krate::DSP::OnePoleSmoother& getMorphPositionSmoother() const
+    const Krate::DSP::GridDeliveredValue& getMorphPositionSmoother() const
     {
         return morphPositionSmoother_;
     }
@@ -445,8 +478,6 @@ public:
 
 
 private:
-    void processParameterChanges(Steinberg::Vst::IParameterChanges* changes);
-    void processEvents(Steinberg::Vst::IEventList* events);
     void handleNoteOn(int noteNumber, float velocity, int32_t noteId);
     void handleNoteOff(int noteNumber, int32_t noteId);
     void handlePitchBend(float bendSemitones);
@@ -630,10 +661,11 @@ private:
     std::array<Krate::DSP::OnePoleSmoother, 9> blendWeightSmootherArray_; // 5ms (FR-041): [0-7]=slots, [8]=live
 
     // Harmonic Physics smoothers (Spec A: 122-harmonic-physics)
-    Krate::DSP::OnePoleSmoother warmthSmoother_;
-    Krate::DSP::OnePoleSmoother couplingSmoother_;
-    Krate::DSP::OnePoleSmoother stabilitySmoother_;
-    Krate::DSP::OnePoleSmoother entropySmoother_;
+    // Read on the reference cell (block-rate T3.31): the value of cell k depends only on k
+    Krate::DSP::GridDeliveredValue warmthSmoother_;
+    Krate::DSP::GridDeliveredValue couplingSmoother_;
+    Krate::DSP::GridDeliveredValue stabilitySmoother_;
+    Krate::DSP::GridDeliveredValue entropySmoother_;
 
     // ADSR Envelope — per-voice (in voice_.adsr / voice_.adsrAmountSmoother)
 
@@ -735,7 +767,7 @@ private:
     // =========================================================================
     // Morph Interpolation (M4: FR-010 to FR-018)
     // =========================================================================
-    Krate::DSP::OnePoleSmoother morphPositionSmoother_;
+    Krate::DSP::GridDeliveredValue morphPositionSmoother_;  // on the reference cell (block-rate T3.31)
     // morphedFrame_ and morphedResidualFrame_ are now in voice_
 
     // =========================================================================
@@ -807,6 +839,47 @@ private:
     double sampleRate_ = 44100.0;
     double tempoBPM_ = 120.0;   // host tempo for modulator sync
     std::string loadedFilePath_; // for state persistence (FR-056)
+
+    // =========================================================================
+    // The shared host-block slicer (T3.30)
+    // =========================================================================
+    // Heap-allocated with the object: about 300 KiB, too large for a Processor that lives on a stack (tests, tools).
+    using Slicer = Krate::Plugins::HostBlockSlicer<kMaxQueues>;
+    std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
+
+    /// The reference cell (block-rate design 2.9), handed to the slicer; no handler member wants it yet.
+    Krate::DSP::ControlClock cell_;
+
+    /// The call being processed, set in process() around slicer_->run() for onCallStart and render.
+    Steinberg::Vst::ProcessData* callData_ = nullptr;
+    /// Written by onCallStart in every call, read by render.
+    const SampleAnalysis* callAnalysis_ = nullptr;
+    bool callNewLiveFrame_ = false;
+    bool callAdsrActive_ = false;
+    /// Written by render when it reaches its end, read by the publishing after run(); cleared in process().
+    bool callRendered_ = false;
+    bool callHasSoundOutput_ = false;
+
+    // Block-rate landing 2 (T3.31): the per-call values every slice of a call reads, written by the call's first slice
+    // (render at offset 0).
+    std::size_t callHopSizeInSamples_ = 0;
+    std::size_t callTotalFrames_ = 0;
+    int callActivePartialCount_ = 0;
+    float callPhysModelMix_ = 0.0f;
+    ExciterType callExciterType_ = ExciterType::Residual;
+    bool callHasSampleResidual_ = false;
+    bool callHasResidual_ = false;
+    bool callMod1Enabled_ = false;
+    bool callMod2Enabled_ = false;
+    bool callEvolutionEnabled_ = false;
+    bool callBlendEnabled_ = false;
+    int callMaxVoices_ = 1;
+    /// Set by onCell; the slice that starts at the tick runs the cell's work and clears it (the silent return too).
+    bool cellWorkDue_ = false;
+
+    /// Master gain, smoothed per sample (design 2.12, ruling R3); snapped on the first slice after activation.
+    static constexpr float kMasterGainSmoothMs = 20.0f;
+    Krate::DSP::OnePoleSmoother masterGainSmoother_;
 };
 
 } // namespace Innexus

@@ -1012,6 +1012,73 @@ TEST_CASE("HostBlockSlicer_ZeroLengthAndNoOutputCalls", "[shared][block-slicer]"
     }
 }
 
+TEST_CASE("BlockSlicer_MonoOutRendersWhenAccepted", "[shared][block-slicer]") {
+    // T3.37 (ruling on T3.30): SliceOptions::acceptsMonoOut lets a plugin with a mono render path (Innexus FR-013)
+    // render a call whose main out has one channel. Each rig makes one call, so the log positions start at 0.
+    Krate::TestSupport::ProcessAllocationDetail::Changes none(1);
+    Krate::Test::EventList events;
+    events.addNoteOn(60, 0.8f, 100);
+    events.addNoteOff(60, 300);
+    const SliceOptions mono{.acceptsMonoOut = true};
+
+    SECTION("acceptsMonoOut: a 1-channel call renders its whole length, events at their offsets") {
+        Rig rig(44100.0);
+        MinimalHandler h;
+        rig.call(h, 512, &none, &events, true, mono, /*channels*/ 1);
+        checkRenders(h.log, 44100.0, 512, "mono, accepted");
+        const auto renders = rendersOf(h.log);
+        REQUIRE(renders.size() == 3u);
+        CHECK((renders[0].pos == 0 && renders[0].id == 100u));
+        CHECK((renders[1].pos == 100 && renders[1].id == 200u));
+        CHECK((renders[2].pos == 300 && renders[2].id == 212u));
+        CHECK(entriesAt(h.log, 100).size() == 1u);
+        CHECK(entriesAt(h.log, 300).size() == 1u);
+        CHECK((entriesAt(h.log, 100).front().act == Act::Event &&
+               entriesAt(h.log, 100).front().id == Event::kNoteOnEvent));
+        CHECK((entriesAt(h.log, 300).front().act == Act::Event &&
+               entriesAt(h.log, 300).front().id == Event::kNoteOffEvent));
+        CHECK(rig.cell.position() == 512);
+        CHECK(rig.control.position() == 512);
+        CHECK(rig.badResults == 0u);
+
+        // The same log as the stereo call with the default options.
+        Rig ref(44100.0);
+        MinimalHandler r;
+        ref.call(r, 512, &none, &events);
+        INFO("first difference: " << describe(r.log, firstDifference(r.log, h.log)));
+        CHECK(firstDifference(r.log, h.log) == -1);
+    }
+
+    SECTION("acceptsMonoOut with a stereo bus renders as the default does") {
+        Rig rig(44100.0);
+        MinimalHandler h;
+        rig.call(h, 512, &none, &events, true, mono);
+        checkRenders(h.log, 44100.0, 512, "stereo, mono accepted");
+        CHECK(countOf(h.log, Act::Render) == 3u);
+    }
+
+    SECTION("the default options: a 1-channel call is a zero-length call") {
+        Rig rig(44100.0);
+        MinimalHandler h;
+        rig.call(h, 512, &none, &events, true, {}, /*channels*/ 1);
+        CHECK(countOf(h.log, Act::Render) == 0u);
+        CHECK(countOf(h.log, Act::Event) == 2u);
+        for (const auto& e : h.log) CHECK(e.pos == 0);
+        CHECK(rig.cell.position() == 0);
+        CHECK(rig.control.position() == 0);
+    }
+
+    SECTION("acceptsMonoOut: no channel or no output bus is still a zero-length call") {
+        Rig rig(44100.0);
+        MinimalHandler h;
+        rig.call(h, 512, &none, &events, true, mono, /*channels*/ 0);
+        rig.call(h, 512, &none, nullptr, /*withOutputs*/ false, mono);
+        CHECK(countOf(h.log, Act::Render) == 0u);
+        CHECK(countOf(h.log, Act::Event) == 2u);
+        CHECK(rig.cell.position() == 0);
+    }
+}
+
 // =====================================================================================================================
 // 8. Clocks advance by exactly the samples rendered; a clock the slicer does not advance is read only
 // =====================================================================================================================

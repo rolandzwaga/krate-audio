@@ -189,7 +189,9 @@ TEST_CASE("Processor_OversizedBlock_RendersInMaxBlockChunks", "[processor][host-
 
     Krate::Test::EventList events;
     events.addNoteOn(60, 0.8f);
-    constexpr Steinberg::int32 kOversized = 1200;  // 512 + 512 + 176
+    // The slice cap is the constant Processor::kMaxSliceSamples (2048), not the
+    // declared maximum (block-rate T3.15): 2048 + 2048 + 904.
+    constexpr Steinberg::int32 kOversized = 5000;
 
     const uint64_t before = p->engineRenderCallsForTest();
     processBlock(*p, kOversized, &events);

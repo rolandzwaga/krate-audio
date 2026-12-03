@@ -11,6 +11,7 @@
 #include "processor/block_slicer.h"
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/processors/arpeggiator_core.h>
 #include <krate/dsp/processors/midi_note_delay.h>
 #include <krate/dsp/systems/voice_allocator.h>
@@ -66,13 +67,15 @@ public:
     /// Test seam: the arp engine, read-only.
     [[nodiscard]] const Krate::DSP::ArpeggiatorCore& arpCoreForTest() const noexcept { return arpCore_; }
 
-    // --- The shared host-block slicer's handler (block_slicer.h; block-rate adoption step 1, T3.22) ---
-    /// Every ID is delivered once per call before the first slice (the last point), as before.
+    // --- The shared host-block slicer's handler (block_slicer.h; block-rate adoption steps 1-3, T3.22, T3.23) ---
+    /// The automation class of each ID (design 2.7, 5.1): the shared arp span through arpAutomationPolicy, Gradus's
+    /// own IDs Discrete where the controller registers stepCount > 0, else Continuous.
     [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
     /// One delivered value: an arp parameter or one of the four audition parameters.
     void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
+    /// The parameters delivered at this position go to the arp (the Dice roll included).
     void onParamsDelivered(std::size_t offset) noexcept;
-    /// Once per call, after the parameters and before the events: params to the arp, the transport.
+    /// Migration only, empty since step 3 (T7.1 deletes it).
     void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctx) noexcept;
     /// One input event, through the shared dispatcher (velocity 0 is a note-off).
     void onEvent(const Steinberg::Vst::Event& e) noexcept;
@@ -121,16 +124,20 @@ private:
     // Transport state
     bool wasTransportPlaying_{false};
 
-    // The shared host-block slicer (T3.22): no clocks, no cap. Heap-allocated with the object: about 300 KiB, too
-    // large for a Processor that lives on a stack (tests, tools).
+    // The shared host-block slicer (T3.22): the reference cell (T3.23), no controller clock, no cap. Heap-allocated
+    // with the object: about 300 KiB, too large for a Processor that lives on a stack (tests, tools).
     using Slicer = Krate::Plugins::HostBlockSlicer<kMaxParamQueues>;
     std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
+    /// The reference cell (design 2.9): Continuous values reach the arp at its ticks (512 samples at 44.1 kHz).
+    Krate::DSP::ControlClock refCell_;
     /// The call being processed, set in process() around slicer_->run() for render().
     Steinberg::Vst::ProcessData* callData_ = nullptr;
     /// The call carried a ProcessContext (a pointer test): without one a Sequencer keeps running, as before.
     bool callHasContext_ = false;
-    /// The arp's context for the call, built in onCallStart (Gradus's isPlaying rule on top of the transport).
-    Krate::DSP::BlockContext arpCallCtx_{};
+    /// The host-call facts (a transport loop, the Sequencer play edge) still wait for this call's first key or slice.
+    bool callFactsPending_ = false;
+    /// Acts on the host-call facts once per call, before the call's first key, slice or (no slice) its end.
+    void actOnHostCallFacts() noexcept;
 
     // Audition voice pool. VoiceAllocator owns the note-to-voice routing and
     // the stealing policy; the voices themselves hold no note identity.

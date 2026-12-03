@@ -46,6 +46,7 @@
 #include <krate/dsp/systems/voice_allocator.h>
 
 #include <allocation_detector.h>
+#include <dsp_partition_check.h>
 #include <render_fingerprint.h>
 #include <seraphis_chain.h>
 #include <signal_metrics.h>
@@ -4958,4 +4959,48 @@ TEST_CASE("SeraphisEngine_LifeModulatorsRunAtIdle") {
 
 TEST_CASE("SeraphisEngine_LifeModulatorsRunAtIdle_Full", "[.slow]") {
     runIdleLivenessCase(60.0, 5602u);
+}
+
+// Block-rate audit T3.8 (BR-131, design 2.8). The engine's 64-sample grid is a
+// Krate::DSP::ControlClock: silence() (the processor's setActive(false)) rewinds
+// it to position 0 / phase 0, and its control steps land on the same absolute
+// samples however the caller cuts the render into calls.
+TEST_CASE("SeraphisEngine_ControlClockRewindsOnSilence", "[seraphis][engine][control-clock]") {
+    SECTION("silence() rewinds the clock") {
+        auto engine = makeEngine(8);
+        engine->noteOn(midi(60), kVel);
+        std::vector<float> l(1000, 0.0f);
+        std::vector<float> r(1000, 0.0f);
+        renderInto(*engine, l.data(), r.data(), l.size(), 1000);
+        REQUIRE(engine->controlClock().position() == 1000);  // non-vacuous: it advanced
+        REQUIRE(engine->controlClock().phase() == 1000 % SeraphisEngine::kControlChunkSamples);
+
+        engine->silence();
+
+        REQUIRE(engine->controlClock().position() == 0);
+        REQUIRE(engine->controlClock().phase() == 0);
+        REQUIRE(engine->controlClock().interval() == SeraphisEngine::kControlChunkSamples);
+    }
+
+    SECTION("the control steps land on the same absolute samples in every partition") {
+        const auto factory = [] {
+            auto engine = makeEngine(8);
+            engine->noteOn(midi(60), kVel);  // held for the whole render
+            return engine;
+        };
+        std::vector<float> scratchR(16384, 0.0f);
+        const auto render = [&scratchR](std::unique_ptr<SeraphisEngine>& engine, std::span<const float> /*input*/,
+                                        std::span<float> output, std::size_t offset, std::size_t n) {
+            engine->processStereoBlock(output.data() + offset, scratchR.data() + offset, n);
+        };
+        const std::vector<float> input(16384, 0.0f);
+        {
+            // Non-vacuous: the held note sounds (a silent reference would pass any plan).
+            auto probe = factory();
+            std::vector<float> l(input.size(), 0.0f);
+            renderInto(*probe, l.data(), scratchR.data(), l.size(), 512);
+            REQUIRE(peakOf(l, scratchR) > 0.0f);
+        }
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+    }
 }

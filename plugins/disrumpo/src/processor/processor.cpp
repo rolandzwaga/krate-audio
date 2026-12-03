@@ -176,8 +176,9 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     dryDelayR_.prepare(1.0, static_cast<float>(kMaxReportedLatencySamples));
     modDelayL_.prepare(1.0, static_cast<float>(kMaxReportedLatencySamples));
     modDelayR_.prepare(1.0, static_cast<float>(kMaxReportedLatencySamples));
-    modInL_.assign(static_cast<size_t>(std::max(setup.maxSamplesPerBlock, 1)), 0.0f);
-    modInR_.assign(static_cast<size_t>(std::max(setup.maxSamplesPerBlock, 1)), 0.0f);
+    // The mod input of one slice: render() reads it per slice, never longer than kMaxSlice (T3.28)
+    modInL_.assign(kMaxSlice, 0.0f);
+    modInR_.assign(kMaxSlice, 0.0f);
     updateLatencyAndTail();
     applyLatency(targetLatency_);
 
@@ -186,19 +187,29 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     outClipR_.prepare(sampleRate_);
 
     // Initialize sweep processor (spec 007-sweep-system)
-    sweepProcessor_.prepare(sampleRate_, setup.maxSamplesPerBlock);
+    sweepProcessor_.prepare(sampleRate_, static_cast<int>(kMaxSlice));
     sweepProcessor_.setCustomCurve(&customCurve_);
 
     // Initialize sweep LFO and envelope (FR-024 to FR-027)
     sweepLFO_.prepare(sampleRate_);
-    sweepEnvelope_.prepare(sampleRate_, setup.maxSamplesPerBlock);
+    sweepEnvelope_.prepare(sampleRate_, kMaxSlice);
 
-    // Initialize modulation engine (spec 008-modulation-system)
-    modulationEngine_.prepare(sampleRate_, setup.maxSamplesPerBlock);
+    // Initialize modulation engine (spec 008-modulation-system), on the modulation cell (block-rate
+    // design 2.9, 2.14; T3.28, ruling R4 (b)): 64 samples at 44.1 kHz, the same time at every rate.
+    // prepareCells sizes the engine's analysis ring here; the sweep envelope's cell buffer is one
+    // cell long too.
+    modulationEngine_.prepare(sampleRate_, kMaxSlice);
+    modulationEngine_.prepareCells(
+        Krate::DSP::ControlClock::referenceTime(kModCellSamplesAtReference, sampleRate_));
+    sweepEnvCell_.assign(modulationEngine_.cellClock().interval(), 0.0f);
 
-    // The shared host-block slicer (block-rate design 2.4, T3.27): no clocks in step 1, the
-    // constant cap kMaxSlice cut on absolute multiples (never setup.maxSamplesPerBlock)
-    slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{.cell = {}, .controller = {}, .maxSlice = kMaxSlice});
+    // The shared host-block slicer (block-rate design 2.4): the cell is the engine's clock (the engine
+    // advances it in render), and the constant cap kMaxSlice is cut on absolute multiples
+    slicer_->prepare(sampleRate_,
+                     Krate::Plugins::SliceClocks{
+                         .cell = {.clock = &modulationEngine_.cellClock(), .slicerAdvances = false},
+                         .controller = {},
+                         .maxSlice = kMaxSlice});
 
     return AudioEffect::setupProcessing(setup);
 }
@@ -251,6 +262,7 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state) {
         // Reset sweep LFO and envelope
         sweepLFO_.reset();
         sweepEnvelope_.reset();
+        std::fill(sweepEnvCell_.begin(), sweepEnvCell_.end(), 0.0f);  // as the engine's ring (resetSources)
 
         // Reset modulation sources only: routings and macros are user state (D-047)
         modulationEngine_.resetSources();
@@ -330,6 +342,22 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     float* outputR = callOutR_;
     const auto totalSamples = static_cast<size_t>(data.numSamples);
 
+    // Sweep position (FR-046) and modulated sweep centre (FR-047, FR-049) for the UI, once per call:
+    // the values of the last cell onModCell evaluated
+    if (sweepProcessor_.isEnabled()) {
+        auto positionData = sweepProcessor_.getPositionData(samplePosition_);
+        sweepPositionBuffer_.push(positionData);
+    }
+    if (data.outputParameterChanges) {
+        Steinberg::int32 index = 0;
+        auto* queue = data.outputParameterChanges->addParameterData(
+            kSweepModulatedFrequencyOutputId, index);
+        if (queue) {
+            float normalizedFreq = normalizeSweepFrequency(cellSweepFrequency_);
+            queue->addPoint(0, static_cast<Steinberg::Vst::ParamValue>(normalizedFreq), index);
+        }
+    }
+
     // Level meters: output as the host receives it (after Mix, Output Gain, the
     // dry-path latency compensation and the band-count dip)
     {
@@ -375,7 +403,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 // Block-rate adoption step 1 (T3.27): the once-per-call work of the old process(),
 // moved verbatim. The slicer runs it in every call, after the parameters and before
 // the first slice; `total` is 0 for a call without samples or without a usable output.
-void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctxAtStart) noexcept {
+void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& /*ctxAtStart*/) noexcept {
     Steinberg::Vst::ProcessData& data = *callData_;
 
     // Latency and tail of the settings this block runs with (D-026, D-108). A new
@@ -409,7 +437,7 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& c
     }
 
     // A missing input (the bus view's silent scratch, one slice long) reads as 0 in the
-    // whole-call reads below; the modulation engine takes a null input as silence
+    // whole-call read below
     const float* inputL = callInL_ != silentInput_.data() ? callInL_ : nullptr;
     const float* inputR = callInR_ != silentInput_.data() ? callInR_ : nullptr;
     const auto sampleAt = [](const float* channel, size_t i) noexcept {
@@ -439,50 +467,11 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& c
     }
 
     // ==========================================================================
-    // Modulation input: every band and the dry path run appliedLatency_ samples behind
-    // the input (D-026), so the audio-driven sources and the sweep envelope read the
-    // input that late too, or their modulation lands ahead of the audio it shapes.
-    // Input Gain, which acts before the latency, is the one destination this delays.
-    // A block past maxSamplesPerBlock (a host breaking the contract) reads the input.
-    // ==========================================================================
-    const auto blockSamples = static_cast<size_t>(data.numSamples);
-    const bool modInFits = blockSamples <= modInL_.size();
-    {
-        const auto modLatency = static_cast<size_t>(appliedLatency_);
-        for (size_t i = 0; i < blockSamples; ++i) {
-            modDelayL_.write(sampleAt(inputL, i));
-            modDelayR_.write(sampleAt(inputR, i));
-            if (modInFits) {
-                modInL_[i] = modDelayL_.read(modLatency);
-                modInR_[i] = modDelayR_.read(modLatency);
-            }
-        }
-    }
-    const float* modInputL = modInFits ? modInL_.data() : inputL;
-    const float* modInputR = modInFits ? modInR_.data() : inputR;
-
-    // ==========================================================================
-    // Modulation Engine Processing (spec 008-modulation-system)
-    // Runs FIRST so modulation offsets are available for sweep and band params.
-    // ==========================================================================
-
-    {
-        // The transport's context for the call (HostTransport, BR-141): the tempo counts only
-        // with kTempoValid and a finite value above 0, else the last valid one, 120 before any
-        const auto modCtx = ctxAtStart;
-
-        modulationEngine_.process(modCtx, modInputL, modInputR, blockSamples);
-    }
-
-    // ==========================================================================
-    // Apply Modulation Offsets (FR-063, FR-064)
-    // Reads modulation engine offsets and applies to processor parameters.
-    // Operates in normalized [0,1] space; denormalizes after application.
-    // When no routing targets a destination, offset is 0 (base value unchanged).
+    // Topology and alignment requests: they follow the parameters, once per call. The
+    // modulation offsets (FR-063, FR-064) are applied per cell, in onModCell (T3.28).
     // ==========================================================================
 
     // The running topology; a requested change starts (or reverses) the dip (D-023)
-    int numBands = crossoverL_.getBandCount();
     {
         const bool pending = topologyChangePending();
         if (bandCountFade_ == BandCountFade::Idle && pending) {
@@ -502,6 +491,14 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& c
         !dryXfading_) {
         applyAlignmentContext();
     }
+}
+
+// Block-rate adoption step 2 (T3.28): the modulation work that ran once per host block, now once per
+// reference cell (design 2.9, 2.14). ModulationEngine::processCells calls it from render() at a cell tick,
+// after evaluating the cell from the previous cell's analysis signal and before the slice renders.
+void Processor::onModCell(std::size_t /*offset*/, const Krate::DSP::BlockContext& ctx) noexcept {
+    const int numBands = crossoverL_.getBandCount();
+    cellTargetsPending_ = true;
 
     // --- Global parameters (their targets are set in render(), D-025) ---
     callModInputGain_ = modulationEngine_.getModulatedValue(
@@ -570,35 +567,39 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& c
 
     // ==========================================================================
     // Sweep Processing (spec 007-sweep-system)
-    // FR-007: Process sweep smoother for the entire block
+    // FR-007: Process sweep smoother for the entire cell, at its start (as it ran
+    // through the block): the link and the intensities read the cell-end centre.
     // Sweep LFO/envelope modulate on top of the (possibly modulated) base freq.
     // ==========================================================================
 
     // Synced sweep LFO follows the host tempo (FR-024) through the transport's one rule,
     // as the modulation LFOs do (HostTransport, BR-141): a missing, non-finite or
     // non-positive tempo keeps the last valid one (120 BPM before any).
-    sweepLFO_.setTempo(static_cast<float>(ctxAtStart.tempoBPM));
+    sweepLFO_.setTempo(static_cast<float>(ctx.tempoBPM));
 
     // Clamp to sweep frequency range (20Hz - 20kHz)
     constexpr float kMinSweepFreq = 20.0f;
     constexpr float kMaxSweepFreq = 20000.0f;
     float modulatedFreq = std::clamp(baseFreq, kMinSweepFreq, kMaxSweepFreq);
+    const std::size_t cellSamples = sweepEnvCell_.size();  // the cell's length (setupProcessing)
 
     if (sweepLFO_.isEnabled() || sweepEnvelope_.isEnabled()) {
         // The sweep LFO and envelope follower advance once per sample, and the
         // centre smoother follows their per-sample target. LFO: +/- 2 octaves at
-        // full depth; envelope: 0 to +2 octaves; summed in log2 space.
+        // full depth; envelope: 0 to +2 octaves; summed in log2 space. The LFO runs
+        // free through this cell; the envelope (audio-driven) reads the previous
+        // cell's mod input, as the modulation engine's sources do (R4)
         constexpr float kMaxOctaveShift = 2.0f;
         const bool lfoOn = sweepLFO_.isEnabled();
         const bool envOn = sweepEnvelope_.isEnabled();
         const float log2Base = std::log2(modulatedFreq);
-        for (Steinberg::int32 n = 0; n < data.numSamples; ++n) {
+        for (std::size_t n = 0; n < cellSamples; ++n) {
             float octaveShift = 0.0f;
             if (lfoOn) {
                 octaveShift += sweepLFO_.process() * kMaxOctaveShift;
             }
             if (envOn) {
-                (void)sweepEnvelope_.processSample((sampleAt(modInputL, n) + sampleAt(modInputR, n)) * 0.5f);
+                (void)sweepEnvelope_.processSample(sweepEnvCell_[n]);
                 octaveShift += sweepEnvelope_.getModulationAmount() * kMaxOctaveShift;
             }
             modulatedFreq = std::exp2(std::clamp(log2Base + octaveShift, kLog2MinFreq, kLog2MaxFreq));
@@ -607,29 +608,14 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& c
         }
     } else {
         sweepProcessor_.setCenterFrequency(modulatedFreq);
-        sweepProcessor_.processBlock(data.numSamples);
+        sweepProcessor_.processBlock(static_cast<int>(cellSamples));
     }
-
-    // Push sweep position data for UI synchronization (FR-046)
-    if (sweepProcessor_.isEnabled()) {
-        auto positionData = sweepProcessor_.getPositionData(samplePosition_);
-        sweepPositionBuffer_.push(positionData);
-    }
-
-    // Write modulated frequency as output parameter for Controller visualization (FR-047, FR-049)
-    if (data.outputParameterChanges) {
-        Steinberg::int32 index = 0;
-        auto* queue = data.outputParameterChanges->addParameterData(
-            kSweepModulatedFrequencyOutputId, index);
-        if (queue) {
-            float normalizedFreq = normalizeSweepFrequency(modulatedFreq);
-            queue->addPoint(0, static_cast<Steinberg::Vst::ParamValue>(normalizedFreq), index);
-        }
-    }
+    // process() reports it after run() (FR-047, FR-049)
+    cellSweepFrequency_ = modulatedFreq;
 
     // ==========================================================================
     // Sweep -> Morph Link (FR-032, FR-033, D-137) and Band MorphX/Y modulation
-    // Once per block from the smoothed sweep centre (base, mod matrix, sweep LFO
+    // Once per cell from the smoothed sweep centre (base, mod matrix, sweep LFO
     // and envelope): a linked axis takes the link curve as its base, None keeps
     // the manual position. The global Sweep Morph Link drives X of every band
     // whose own X link is None. Mod-matrix offsets go on top.
@@ -660,7 +646,7 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& c
 
     // ==========================================================================
     // Per-Band Sweep Intensity (FR-SWEEP-001, D-019, D-037)
-    // Once per block; each band smooths it and scales its shaper's drive with it.
+    // Once per cell; each band smooths it and scales its shaper's drive with it.
     // A band's distance from the sweep centre is measured from the geometric
     // centre of its actual crossover edges (20 Hz / 20 kHz outside). The single
     // full-range band of 1-band mode always holds the sweep centre.
@@ -682,11 +668,13 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& c
         }
         for (int b = 0; b < numBands; ++b) {
             bandProcessors_[b].setSweepIntensity(sweepIntensities[b]);
+            bandProcessors_[b].latchCellModulation();
         }
     } else {
         // Sweep disabled: every band's drive as set
         for (int b = 0; b < numBands; ++b) {
             bandProcessors_[b].setSweepIntensity(0.0f);
+            bandProcessors_[b].latchCellModulation();
         }
     }
 }
@@ -695,12 +683,48 @@ void Processor::onCallStart(std::size_t total, const Krate::DSP::BlockContext& c
 // verbatim, over the samples [offset, offset + sliceSamples) of the call. The slicer never hands
 // it more than kMaxSlice samples, the length the bands are prepared to.
 void Processor::render(std::size_t offset, std::size_t sliceSamples,
-                       const Krate::DSP::BlockContext& /*ctx*/) noexcept {
+                       const Krate::DSP::BlockContext& ctx) noexcept {
     // A missing input is the silent scratch, one slice long: never offset into it
     const float* inputL = callInL_ == silentInput_.data() ? callInL_ : callInL_ + offset;
     const float* inputR = callInR_ == silentInput_.data() ? callInR_ : callInR_ + offset;
     float* outputL = callOutL_ + offset;
     float* outputR = callOutR_ + offset;
+
+    // ==========================================================================
+    // Modulation input, slice by slice (T3.28): every band and the dry path run
+    // appliedLatency_ samples behind the input (D-026), so the audio-driven sources and
+    // the sweep envelope read the input that late too, or their modulation lands ahead
+    // of the audio it shapes. The engine reads each cell one cell late (processCells),
+    // so the delay is read max(appliedLatency_ - cell, 0) samples late: the total lag
+    // is max(appliedLatency_, cell). Input Gain, which acts before the latency, is the
+    // one destination this delays. The slicer cuts at every cell tick, so the slice
+    // lies inside one cell.
+    // ==========================================================================
+    {
+        const std::size_t cell = modulationEngine_.cellClock().interval();
+        const auto latency = static_cast<std::size_t>(std::max(appliedLatency_, 0));
+        const std::size_t analysisLag = latency > cell ? latency - cell : 0;
+        for (std::size_t i = 0; i < sliceSamples; ++i) {
+            modDelayL_.write(inputL[i]);
+            modDelayR_.write(inputR[i]);
+            modInL_[i] = modDelayL_.read(analysisLag);
+            modInR_[i] = modDelayR_.read(analysisLag);
+        }
+        // Where this slice starts a cell, the engine evaluates the cell from the previous one's
+        // analysis signal and onModCell pushes its values, before the bands render the slice
+        const std::size_t phase = modulationEngine_.cellClock().phase();
+        modulationEngine_.processCells(ctx, modInL_.data(), modInR_.data(), sliceSamples,
+                                       [this, offset, &ctx](std::size_t at) { onModCell(offset + at, ctx); });
+        // The sweep envelope's input for the next cell, at this slice's phase in the cell
+        if (!sweepEnvCell_.empty()) {
+            std::size_t at = phase % sweepEnvCell_.size();
+            for (std::size_t i = 0; i < sliceSamples; ++i) {
+                sweepEnvCell_[at] = (modInL_[i] + modInR_[i]) * 0.5f;
+                if (++at == sweepEnvCell_.size()) at = 0;
+            }
+        }
+    }
+
     // The running topology (onCallStart, or a dip that switched it in an earlier slice)
     int numBands = crossoverL_.getBandCount();
 
@@ -723,9 +747,10 @@ void Processor::render(std::size_t offset, std::size_t sliceSamples,
         }
     };
 
-    // The targets are set once per call, at its first slice (a call cut by the cap sets them once)
-    if (callTargetsPending_) {
-        callTargetsPending_ = false;
+    // The gain and mix targets are set at each cell tick, from the cell's modulated values (onModCell);
+    // the first slice after activation is a tick, and the first audio block snaps them once
+    if (cellTargetsPending_) {
+        cellTargetsPending_ = false;
 
         // Denormalize global gain/mix parameters
         // Input/Output Gain: normalized [0,1] → dB [-24,+24] → linear
@@ -746,9 +771,13 @@ void Processor::render(std::size_t offset, std::size_t sliceSamples,
             outputGainSmoother_.setTarget(outputGainTarget);
             wetMixSmoother_.setTarget(wetMixTarget);
         }
-
+    }
+    // The contribution targets are set once per call, at its first slice (a call cut by the cap sets them once)
+    if (callTargetsPending_) {
+        callTargetsPending_ = false;
         setContributionTargets(numBands, firstAudioBlock_);
     }
+    firstAudioBlock_ = false;  // the snaps above happen once, at the first slice after activation
 
     std::array<float, kMaxBands> bandsL{};
     std::array<float, kMaxBands> bandsR{};

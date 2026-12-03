@@ -193,11 +193,16 @@ TEST_CASE("Sweep centre follows the LFO per sample within a block", "[disrumpo][
     double maxJumpTarget = 0.0;
     for (size_t i = 1; i < refTarget.size(); ++i)
         maxJumpTarget = std::max(maxJumpTarget, std::abs(refTarget[i] - refTarget[i - 1]));
-    // Analytic steepest slope of a +/-2 octave 5 Hz sine, per sample.
-    const double analyticMaxJump = 2.0 * 2.0 * std::numbers::pi * 5.0 / kSr;
+    // The sweep runs once per modulation cell (block-rate audit T3.28, design 2.9): at each cell tick
+    // the LFO and the centre smoother advance per sample through the whole cell, so between two ticks
+    // the smoothed centre moves at most what the sine moves in one cell. The cell is the processor's.
+    const auto cell = static_cast<double>(
+        Krate::DSP::ControlClock::referenceTime(Disrumpo::Processor::kModCellSamplesAtReference, kSr));
+    // Analytic steepest slope of a +/-2 octave 5 Hz sine, per cell.
+    const double analyticMaxJump = 2.0 * 2.0 * std::numbers::pi * 5.0 / kSr * cell;
     WARN("D-035(a) per-sample reference: max per-sample jump target " << maxJumpTarget
          << " oct, smoothed centre " << maxJumpSmoothed << " oct (analytic sine slope "
-         << analyticMaxJump << " oct/sample)");
+         << analyticMaxJump << " oct/cell)");
 
     for (const int32 block : {512, 37}) {
         ts::Rig rig(kSr, 512);
@@ -250,8 +255,14 @@ TEST_CASE("Sweep envelope follower attack is block-size independent", "[disrumpo
                        {makeSweepParamId(SPT::kSweepEnvRelease), kReleaseNorm}});
 
             // Per-sample reference: the same follower, clocked once per sample, on the input as
-            // the bands hear it, delayed by the processor's latency (the sweep follows that audio)
-            const auto latency = static_cast<size_t>(rig.p->getLatencySamples());
+            // the sweep reads it. The sweep runs once per modulation cell (block-rate audit T3.28,
+            // ruling R4): at a cell tick it takes the previous cell's input, read max(latency - cell,
+            // 0) samples late, so the follower lags the input by max(latency, cell) in all, and the
+            // centre it reports holds from one tick to the next
+            const size_t cell =
+                Krate::DSP::ControlClock::referenceTime(Disrumpo::Processor::kModCellSamplesAtReference, sr);
+            const auto bandLatency = static_cast<size_t>(rig.p->getLatencySamples());
+            const size_t latency = bandLatency > cell ? bandLatency - cell : 0;
             Disrumpo::SweepEnvelope env;
             env.prepare(sr, 512);
             env.setEnabled(true);
@@ -290,11 +301,16 @@ TEST_CASE("Sweep envelope follower attack is block-size independent", "[disrumpo
 
             const Track tr = renderTrack(rig, in, block);
             double maxDev = 0.0;
-            for (size_t k = 0; k < tr.shift.size(); ++k)
-                maxDev = std::max(maxDev, std::abs(tr.shift[k] - ref[tr.endSample[k]]));
+            for (size_t k = 0; k < tr.shift.size(); ++k) {
+                // The centre reported after a block: the follower through the sample before the last tick
+                const size_t tick = tr.endSample[k] / cell * cell;
+                const double expected = tick == 0 ? 0.0 : ref[tick - 1];
+                maxDev = std::max(maxDev, std::abs(tr.shift[k] - expected));
+            }
             const double atk = t63Attack(tr.t, tr.shift);
             const double rel = t63Release(tr.t, tr.shift);
-            const double blockMs = static_cast<double>(block) / sr * 1000.0;
+            // A block's report holds the value of the last tick: up to one cell older than its end
+            const double blockMs = static_cast<double>(block + cell) / sr * 1000.0;
             WARN("D-036 sr " << sr << " block " << block << ": 63% attack " << atk << " ms, 63% release "
                  << rel << " ms (per-sample reference " << refAtk << " / " << refRel
                  << " ms, final shift " << finalShift << " oct); max deviation from reference "

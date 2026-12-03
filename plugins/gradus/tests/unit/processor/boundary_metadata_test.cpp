@@ -13,13 +13,13 @@
 //            back gives 71.9999. The input cast now rounds instead of
 //            truncating, and clamps -- which also makes the conversion defined
 //            if a non-conformant host sends velocity outside [0,1].
-//   GMF-015  input events are applied at block granularity: the drain reads
-//            only pitch and velocity, and arpCore_.noteOn/noteOff take no
-//            sample offset. A note pressed AND released inside one block nets
-//            to not-held before processBlock samples heldNotes_. That is the
-//            standard model for a block-based arpeggiator and is INTENTIONAL;
-//            changing it needs a design decision (sub-block splitting), not a
-//            patch. Pinned so an accidental change is caught.
+//   GMF-015  input keys act at their own sample offsets (block-rate audit
+//            BR-070, ruling R18 (a), which inverted the old pin of block-start
+//            keys): the shared slicer cuts the block at each key and the arp
+//            renders the slice after it. A note pressed AND released inside one
+//            block arps when a step falls while it is held (the first key after
+//            idle starts the clock at the key), and is not arped when no step
+//            falls in that window -- at every host block size alike.
 //   GMF-017  every emitted event carries channel 0 and noteId -1. No test
 //            asserted this; it is a boundary invariant worth guarding.
 // ==============================================================================
@@ -203,49 +203,83 @@ TEST_CASE("GMF-013: a non-conformant out-of-range input velocity cannot wrap",
     CHECK(sawNoteOn);
 }
 
-TEST_CASE("GMF-015: input note fully contained in one block is quantized to block granularity (documented tradeoff)",
-          "[gradus][processor][input][quantize]")
+TEST_CASE("GMF-015: input note fully contained in one block arps at its own offset",
+          "[gradus][processor][input][block-rate]")
 {
-    // INTENTIONAL BEHAVIOUR, pinned rather than fixed. The input drain reads
-    // only pitch and velocity; arpCore_.noteOn/noteOff take no sample offset, so
-    // every input event applies at block start. A note whose NoteOn AND NoteOff
-    // both land inside one block therefore nets to not-held before processBlock
-    // samples heldNotes_, and never arps.
-    //
-    // This is the standard block-quantized input model for a block-based
-    // arpeggiator: the host delivers events in ascending-offset order and both
-    // On and Off are processed symmetrically, so no stuck note or ordering
-    // hazard results. Making sub-block presses audible would require splitting
-    // processBlock at each input event -- a design decision, not a patch. If
-    // this test starts FAILING (pitch 61 does arp), that decision was taken
-    // somewhere and this comment needs revisiting.
+    // Block-rate audit BR-070, ruling R18 (a): a key acts at its sample offset,
+    // not at the start of its host block (B1: the same events at the same
+    // absolute samples at every block size). The Driver's context plays with no
+    // musical position, so the arp free-runs (Live, tempo sync, 1/16 at 120 BPM:
+    // a step every 5512.5 samples).
     Driver d;
     Krate::Test::ParameterChanges setupParams;
     liveSetup(setupParams);
 
-    // A sustained note keeps the arp clocking so the assertion is not vacuous.
-    d.inEvents.addNoteOn(48, 0.8f);
-    d.runBlock(&setupParams);
-    d.runBlocks(4);
+    SECTION("idle arp: the first key after idle starts the clock at the key") {
+        d.runBlock(&setupParams);
+        d.runBlocks(2);
 
-    // Pitch 61 pressed at offset 10 and released at offset 300 of ONE block.
-    d.inEvents.addNoteOn(61, 0.8f, 10);
-    d.inEvents.addNoteOff(61, 300);
-    const size_t before = d.captured.size();
-    d.runBlock();
-    d.runBlocks(20);
+        // Pitch 61 pressed at offset 10 and released at offset 300 of ONE block.
+        d.inEvents.addNoteOn(61, 0.8f, 10);
+        d.inEvents.addNoteOff(61, 300);
+        const size_t before = d.captured.size();
+        d.runBlock();
+        const size_t inBlock = d.captured.size();
+        d.runBlocks(20);
 
-    bool sustainedArped = false;
-    bool transientArped = false;
-    for (size_t i = before; i < d.captured.size(); ++i) {
-        if (!d.captured[i].isNoteOn) continue;
-        if (d.captured[i].pitch == 48) sustainedArped = true;
-        if (d.captured[i].pitch == 61) transientArped = true;
+        int onIndex = -1;
+        for (size_t i = before; i < inBlock; ++i) {
+            if (d.captured[i].isNoteOn && d.captured[i].pitch == 61) {
+                onIndex = static_cast<int>(i);
+                break;
+            }
+        }
+        INFO("events in the key's block: " << (inBlock - before));
+        REQUIRE(onIndex >= 0);
+        CHECK(d.captured[static_cast<size_t>(onIndex)].sampleOffset == 10);
+
+        bool released = false;
+        for (size_t i = static_cast<size_t>(onIndex) + 1; i < d.captured.size(); ++i) {
+            if (!d.captured[i].isNoteOn && d.captured[i].pitch == 61) {
+                released = true;
+                break;
+            }
+        }
+        CHECK(released);
     }
-    INFO("sustained pitch 48 kept arping: " << sustainedArped);
-    REQUIRE(sustainedArped);
-    INFO("transient pitch 61 arped: " << transientArped);
-    CHECK_FALSE(transientArped);
+
+    SECTION("sustained arp, window without a step: a key held at no step is not arped") {
+        // A sustained note keeps the arp clocking so the assertion is not vacuous.
+        d.inEvents.addNoteOn(48, 0.8f);
+        d.runBlock(&setupParams);
+        d.runBlocks(4);
+
+        // Block 5 = samples [2560, 3072): no step of the clock that started at 0
+        // (the next is at 5512.5). Pitch 61 pressed at offset 10, released at 300.
+        d.inEvents.addNoteOn(61, 0.8f, 10);
+        d.inEvents.addNoteOff(61, 300);
+        const size_t before = d.captured.size();
+        d.runBlock();
+        bool stepInWindowBlock = false;
+        for (size_t i = before; i < d.captured.size(); ++i) {
+            if (d.captured[i].isNoteOn) stepInWindowBlock = true;
+        }
+        INFO("the window block holds a step: " << stepInWindowBlock);
+        REQUIRE_FALSE(stepInWindowBlock);
+        d.runBlocks(20);
+
+        bool sustainedArped = false;
+        bool transientArped = false;
+        for (size_t i = before; i < d.captured.size(); ++i) {
+            if (!d.captured[i].isNoteOn) continue;
+            if (d.captured[i].pitch == 48) sustainedArped = true;
+            if (d.captured[i].pitch == 61) transientArped = true;
+        }
+        INFO("sustained pitch 48 kept arping: " << sustainedArped);
+        REQUIRE(sustainedArped);
+        INFO("transient pitch 61 arped: " << transientArped);
+        CHECK_FALSE(transientArped);
+    }
 }
 
 TEST_CASE("GMF-017: all emitted MIDI events carry channel 0 and noteId -1",

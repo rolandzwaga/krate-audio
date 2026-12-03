@@ -18,11 +18,13 @@
 namespace Innexus {
 
 // ==============================================================================
-// Process Events (MIDI -- FR-048, FR-049, FR-051, FR-054)
+// One MIDI event (FR-048, FR-049, FR-051, FR-054)
 // ==============================================================================
-void Processor::processEvents(Steinberg::Vst::IEventList* events)
+// The event list is walked by the shared HostBlockSlicer (block_slicer.h), which hands each event over here; in
+// block-rate adoption landing 1 (T3.30) every event of a call arrives at its start, after the ADSR setters.
+void Processor::onEvent(const Steinberg::Vst::Event& e)
 {
-    Krate::Plugins::dispatchMidiEvents(events, *this);
+    Krate::Plugins::dispatchMidiEvent(e, *this);
 }
 
 // ==============================================================================

@@ -345,7 +345,7 @@
       "scope": "Krate::DSP::SeraphisEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/seraphis_engine.h",
-      "line": 295
+      "line": 296
     },
     {
       "name": "BodyMode",
@@ -729,7 +729,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1163
+      "line": 1165
     },
     {
       "name": "DelayedSpectrum",
@@ -913,7 +913,7 @@
       "scope": "Krate::DSP::ProfundumEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_engine.h",
-      "line": 520
+      "line": 527
     },
     {
       "name": "EarlyTap",
@@ -1433,7 +1433,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/grid_delivered_value.h",
-      "line": 32
+      "line": 33
     },
     {
       "name": "GrowthEnvelope",
@@ -1953,7 +1953,7 @@
       "scope": "Krate::DSP::ProfundumEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_engine.h",
-      "line": 1357
+      "line": 1364
     },
     {
       "name": "MorphState",
@@ -2393,7 +2393,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1155
+      "line": 1157
     },
     {
       "name": "PeriodPeakDetector",
@@ -2593,7 +2593,7 @@
       "scope": "Krate::DSP::ProfundumEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_engine.h",
-      "line": 529
+      "line": 536
     },
     {
       "name": "PostSumTap",
@@ -2601,7 +2601,7 @@
       "scope": "Krate::DSP::ProfundumEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_engine.h",
-      "line": 541
+      "line": 548
     },
     {
       "name": "PreciseLinearRamp",
@@ -2737,7 +2737,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_engine.h",
-      "line": 98
+      "line": 99
     },
     {
       "name": "ProfundumEngineConfig",
@@ -2745,7 +2745,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_engine.h",
-      "line": 87
+      "line": 88
     },
     {
       "name": "ProfundumEngineObserver",
@@ -2841,7 +2841,7 @@
       "scope": "Krate::DSP::ProfundumEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_engine.h",
-      "line": 514
+      "line": 521
     },
     {
       "name": "RampLaw",
@@ -3225,7 +3225,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/seraphis_engine.h",
-      "line": 206
+      "line": 207
     },
     {
       "name": "SeraphisEngineConfig",
@@ -3233,7 +3233,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/seraphis_engine.h",
-      "line": 100
+      "line": 101
     },
     {
       "name": "SeraphisMacroMatrix",
@@ -3281,7 +3281,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/seraphis_engine.h",
-      "line": 119
+      "line": 120
     },
     {
       "name": "Settings",
@@ -3289,7 +3289,7 @@
       "scope": "Krate::DSP::ProfundumEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_engine.h",
-      "line": 498
+      "line": 505
     },
     {
       "name": "ShapedRamp",
@@ -4001,7 +4001,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/vorago_engine.h",
-      "line": 220
+      "line": 221
     },
     {
       "name": "VoragoEngineConfig",
@@ -4009,7 +4009,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/vorago_engine.h",
-      "line": 107
+      "line": 108
     },
     {
       "name": "VoragoMacroMatrix",
@@ -4057,7 +4057,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/vorago_engine.h",
-      "line": 161
+      "line": 162
     },
     {
       "name": "VowelSequencer",

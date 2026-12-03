@@ -218,3 +218,62 @@ TEST_CASE("GridDeliveredValue_ResetEqualsFresh", "[primitives][grid-delivered]")
     };
     Krate::TestSupport::checkResetEqualsFresh(makeGridReader, useThenReset, renderGrid, input, 0.0);
 }
+
+TEST_CASE("GridDeliveredValue_LandsOnItsTarget", "[primitives][grid-delivered]") {
+    // T3.8's measurement (Seraphis's smoothing times, a 64-sample cell, 30 s of ticks) stalled a few ulps
+    // short of every non-zero target. The value must land exactly, and only the last ulps may be cut: until
+    // it lands, every cell end is the plain one-pole value target + retention^k x (start - target).
+    constexpr std::array<double, 6> kRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+    constexpr std::array<float, 2> kTimesMs{20.0f, 300.0f};
+    constexpr std::array<std::pair<float, float>, 5> kPairs{
+        {{0.0f, 0.8f}, {0.7f, 0.2f}, {0.25f, 0.7f}, {0.0f, 1.0f}, {1.0f, 0.0f}}};
+    for (const double rate : kRates) {
+        for (const float timeMs : kTimesMs) {
+            for (const auto& [from, to] : kPairs) {
+                GridDeliveredValue v;
+                v.configure(timeMs, static_cast<float>(rate), kCell);
+                v.snapTo(from);
+                v.setTarget(to);
+                const double retention =
+                    std::exp(-5000.0 * static_cast<double>(kCell) / (static_cast<double>(timeMs) * rate));
+                const double step = static_cast<double>(from) - static_cast<double>(to);
+                const auto ticks = static_cast<std::size_t>(30.0 * rate) / kCell;
+
+                double worstRel = 0.0;           // before landing: |cellEnd - one-pole| / |one-pole|
+                std::size_t landedAt = 0;        // first tick whose cell end is the target (0 = never)
+                double onePoleAtLanding = 0.0;   // the plain one-pole distance to the target there
+                bool targetHeld = true;          // target() reads the target at every tick
+                bool settledEarly = false;       // isSettled() before the cell end landed
+                for (std::size_t k = 1; k <= ticks; ++k) {
+                    v.onTick();
+                    const double onePole = static_cast<double>(to) + std::pow(retention, static_cast<double>(k)) * step;
+                    targetHeld = targetHeld && v.target() == to;
+                    if (landedAt == 0 && v.isSettled()) {
+                        settledEarly = true;  // its cell start is still short of the target
+                    }
+                    if (landedAt == 0 && v.cellEnd() == to) {
+                        landedAt = k;
+                        onePoleAtLanding = std::abs(onePole - static_cast<double>(to));
+                    }
+                    if (landedAt == 0) {
+                        worstRel = std::max(worstRel,
+                                            std::abs(static_cast<double>(v.cellEnd()) - onePole) / std::abs(onePole));
+                    }
+                }
+                INFO(timeMs << " ms at " << rate << " Hz, " << from << " -> " << to << ": cell end "
+                            << v.cellEnd() << " (diff " << (static_cast<double>(v.cellEnd()) - static_cast<double>(to))
+                            << "), landed at tick " << landedAt << " of " << ticks << ", one-pole distance there "
+                            << onePoleAtLanding << ", worst relative deviation before landing " << worstRel);
+                REQUIRE(v.cellEnd() == to);
+                REQUIRE(v.isSettled());
+                REQUIRE(v.target() == to);
+                REQUIRE(targetHeld);
+                REQUIRE_FALSE(settledEarly);
+                REQUIRE(landedAt > 1);
+                // The snap cuts only the tail: the one-pole value was already inside the completion threshold.
+                REQUIRE(onePoleAtLanding <= static_cast<double>(kCompletionThreshold) + 1e-6 * std::abs(step));
+                REQUIRE(worstRel <= 1e-6);
+            }
+        }
+    }
+}

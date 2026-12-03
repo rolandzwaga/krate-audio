@@ -16,6 +16,7 @@
 #include "plugin_ids.h"
 #include "dsp/sample_analysis.h"
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/processors/harmonic_frame_utils.h>
 #include <krate/dsp/processors/harmonic_types.h>
 #include <krate/dsp/processors/residual_types.h>
@@ -28,6 +29,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <vector>
 #include "vst_param_changes.h"
@@ -773,18 +775,42 @@ TEST_CASE("M4 Morph: morph position smoother has 5-10ms time constant (FR-017)",
     fix.engageFreeze();
 
     // Set morph to 1.0
+    const std::int64_t deliveredAt = 5 * kTestBlockSize;  // the call that carries the change
     fix.paramChanges.addChange(Innexus::kMorphPositionId, 1.0);
     fix.processBlockWithParams();
 
-    // After one block (128 samples ~ 2.9ms at 44100), smoother should NOT be at 1.0
-    float valueAfterOneBlock = fix.processor.getMorphPositionSmoother().getCurrentValue();
-    REQUIRE(valueAfterOneBlock < 0.95f); // Not yet fully converged
+    // Block-rate T3.31 (design 5.1): the morph smoother is read on the reference cell, so the change takes effect at
+    // the first cell tick at or after the call that carries it. Until that tick it has not moved.
+    const auto cell = static_cast<std::int64_t>(
+        Krate::DSP::ControlClock::referenceTime(512, kTestSampleRate));
+    const std::int64_t tick = (deliveredAt + cell - 1) / cell * cell;
+    REQUIRE(tick > deliveredAt);
+    REQUIRE(fix.processor.getMorphPositionSmoother().cellEnd() < 0.95f); // Not yet moved
 
-    // After ~10ms (441 samples ~ 3.4 blocks), should be converged within 5%
-    for (int i = 0; i < 4; ++i)
+    // Render on to the tick: one cell of the 7 ms one-pole (OnePoleSmoother's time to 99 %, tau = 7 ms / 5)
+    std::int64_t rendered = deliveredAt + kTestBlockSize;
+    while (rendered <= tick)
+    {
         fix.processBlock();
+        rendered += kTestBlockSize;
+    }
+    const float valueAfterOneCell = fix.processor.getMorphPositionSmoother().cellEnd();
+    const double expected = 1.0 - std::exp(-5000.0 * static_cast<double>(cell) / (7.0 * kTestSampleRate));
+    REQUIRE(valueAfterOneCell == Approx(expected).epsilon(0.01));
+    // The time constant the value implies, as the time to 99 %, lies in 5-10 ms (and is the configured 7 ms)
+    const double impliedMs = -5000.0 * static_cast<double>(cell) /
+        (kTestSampleRate * std::log(1.0 - static_cast<double>(valueAfterOneCell)));
+    REQUIRE(impliedMs >= 5.0);
+    REQUIRE(impliedMs <= 10.0);
+    REQUIRE(impliedMs == Approx(7.0).epsilon(0.01));
 
-    float valueAfterConvergence = fix.processor.getMorphPositionSmoother().getCurrentValue();
+    // After a second cell, converged within 5 %
+    while (rendered <= tick + cell)
+    {
+        fix.processBlock();
+        rendered += kTestBlockSize;
+    }
+    float valueAfterConvergence = fix.processor.getMorphPositionSmoother().cellEnd();
     REQUIRE(valueAfterConvergence > 0.95f); // Within 5% of target
 }
 
@@ -1649,14 +1675,31 @@ TEST_CASE("M4 Integration: FR-036 sample-rate independence at 48 kHz",
         fix.engageFreeze();
 
         // Set morph position to 1.0 -- smoother should converge at 48kHz rate
+        const std::int64_t deliveredAt = 7 * kTestBlockSize;  // the call that carries the change
         fix.paramChanges.addChange(Innexus::kMorphPositionId, 1.0);
         fix.processBlockWithParams();
 
-        // After 128 samples at 48kHz (2.67ms), with 7ms time constant,
-        // smoother should have moved toward 1.0 but not fully reached it.
-        float smootherVal = fix.processor.getMorphPositionSmoother().getCurrentValue();
+        // Block-rate T3.31 (design 5.1): read on the reference cell (557 samples at 48 kHz); render on to the first
+        // tick at or after the call that carries the change.
+        const auto cell = static_cast<std::int64_t>(
+            Krate::DSP::ControlClock::referenceTime(512, 48000.0));
+        const std::int64_t tick = (deliveredAt + cell - 1) / cell * cell;
+        std::int64_t rendered = deliveredAt + kTestBlockSize;
+        while (rendered <= tick)
+        {
+            fix.processBlock();
+            rendered += kTestBlockSize;
+        }
+
+        // One cell of the 7 ms one-pole at 48 kHz: moved toward 1.0, not fully reached, on the closed form
+        float smootherVal = fix.processor.getMorphPositionSmoother().cellEnd();
         REQUIRE(smootherVal > 0.0f);   // Should have started moving
-        REQUIRE(smootherVal < 1.0f);   // Not fully converged at ~2.67ms
+        REQUIRE(smootherVal < 1.0f);   // Not fully converged after one cell
+        const double expected = 1.0 - std::exp(-5000.0 * static_cast<double>(cell) / (7.0 * 48000.0));
+        REQUIRE(smootherVal == Approx(expected).epsilon(0.01));
+        const double impliedMs = -5000.0 * static_cast<double>(cell) /
+            (48000.0 * std::log(1.0 - static_cast<double>(smootherVal)));
+        REQUIRE(impliedMs == Approx(7.0).epsilon(0.01));
     }
 }
 

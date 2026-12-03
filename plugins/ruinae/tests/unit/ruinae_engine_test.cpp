@@ -2864,3 +2864,183 @@ TEST_CASE("RuinaeEngine: poly arp-slide glide is block-size invariant", "[ruinae
         CHECK(maxDiff <= 1e-5f);
     }
 }
+
+// =============================================================================
+// Level and image parameters glide per sample (BR-032)
+// =============================================================================
+// Master gain, stereo width, stereo spread, the OSC A / OSC B levels and the
+// mix position were used raw: a setter call between two blocks landed in full
+// at the next block's first sample, a step whose position followed the host's
+// block size. Each now runs a OnePoleSmoother per sample (ruling R3: master
+// gain 20 ms, the others 5 ms).
+
+namespace {
+
+constexpr double kGlideRate = 44100.0;
+constexpr size_t kGlideBlock = 512;
+constexpr size_t kGlideChangeAt = 20480;  // a multiple of 512 and of the 64-sample cell
+constexpr size_t kGlideLength = 30720;    // past k + 10 x 20 ms + 1024, a multiple of 512
+
+struct GlideRender {
+    std::vector<float> left;
+    std::vector<float> right;
+};
+
+/// Saw on OSC A, square on OSC B, open filter, no effects, soft limiter off.
+/// `setup` configures the patch, `change` (when given) runs between the two
+/// calls that meet at kGlideChangeAt; `notes` start before the first call.
+GlideRender renderGlide(const std::function<void(RuinaeEngine&)>& setup,
+                        const std::function<void(RuinaeEngine&)>& change,
+                        std::initializer_list<uint8_t> notes) {
+    auto engine = std::make_unique<RuinaeEngine>();
+    engine->prepare(kGlideRate, kGlideBlock);
+    engine->reset();
+    engine->setSoftLimitEnabled(false);
+    engine->setDelayEnabled(false);
+    engine->setReverbEnabled(false);
+    engine->setPhaserEnabled(false);
+    engine->setHarmonizerEnabled(false);
+    engine->setGlobalFilterEnabled(false);
+    engine->setOscAType(OscType::PolyBLEP);
+    engine->setOscAParam(OscParam::Waveform, 1.0f);  // OscWaveform::Sawtooth
+    engine->setOscBType(OscType::PolyBLEP);
+    engine->setOscBParam(OscParam::Waveform, 2.0f);  // OscWaveform::Square
+    engine->setMixMode(MixMode::CrossfadeMix);
+    engine->setFilterType(RuinaeFilterType::SVF_LP);
+    engine->setFilterCutoff(20000.0f);
+    engine->setDistortionType(RuinaeDistortionType::Clean);
+    engine->setTranceGateEnabled(false);
+    engine->setAmpAttack(1.0f);
+    engine->setAmpSustain(1.0f);
+    setup(*engine);
+    for (const uint8_t note : notes) engine->noteOn(note, 100);
+
+    GlideRender out{std::vector<float>(kGlideLength, 0.0f), std::vector<float>(kGlideLength, 0.0f)};
+    for (size_t pos = 0; pos < kGlideLength; pos += kGlideBlock) {
+        if (pos == kGlideChangeAt && change) change(*engine);
+        engine->processBlock(out.left.data() + pos, out.right.data() + pos, kGlideBlock);
+    }
+    return out;
+}
+
+double glideRms(const std::vector<float>& d, size_t from, size_t count) {
+    double sum = 0.0;
+    for (size_t i = from; i < from + count; ++i) {
+        sum += static_cast<double>(d[i]) * static_cast<double>(d[i]);
+    }
+    return std::sqrt(sum / static_cast<double>(count));
+}
+
+/// G = RMS(D over [k, k + 16)) / RMS(D over [k + S, k + S + 1024)), D = B - A on
+/// the left channel (the side L - R when `side`), S = 10 x the smoothing time.
+double glideOnsetRatio(const GlideRender& a, const GlideRender& b, float smoothMs, bool side) {
+    std::vector<float> d(kGlideLength, 0.0f);
+    for (size_t i = 0; i < kGlideLength; ++i) {
+        d[i] = side ? (b.left[i] - b.right[i]) - (a.left[i] - a.right[i])
+                    : b.left[i] - a.left[i];
+    }
+    const auto settle = static_cast<size_t>(std::lround(
+        10.0 * static_cast<double>(smoothMs) * 0.001 * kGlideRate));
+    const double onset = glideRms(d, kGlideChangeAt, 16);
+    const double settled = glideRms(d, kGlideChangeAt + settle, 1024);
+    INFO("RMS(D) onset " << onset << ", settled " << settled);
+    REQUIRE(settled > 1e-3);  // not vacuous: the change is audible
+    return onset / settled;
+}
+
+} // namespace
+
+TEST_CASE("RuinaeEngine_LevelAndImageParameters_GlidePerSample", "[ruinae][engine][block-rate]") {
+    // Two high notes, so a 16-sample window holds about one period.
+    constexpr uint8_t kNoteA = 88;  // 2637 Hz
+    constexpr uint8_t kNoteB = 95;  // 3951 Hz
+
+    SECTION("master gain: 20 ms one-pole law") {
+        const auto setup = [](RuinaeEngine& e) { e.setMasterGain(1.0f); };
+        const auto a = renderGlide(setup, nullptr, {kNoteA});
+        const auto b = renderGlide(setup, [](RuinaeEngine& e) { e.setMasterGain(0.5f); }, {kNoteA});
+        const double g = glideOnsetRatio(a, b, 20.0f, false);
+        INFO("G = " << g);
+        CHECK(g <= 0.5);
+
+        // The output is linear in the gain: B / A follows the smoother.
+        OnePoleSmoother law(1.0f);
+        law.configure(20.0f, static_cast<float>(kGlideRate));
+        float worst = 0.0f;
+        size_t worstAt = 0;
+        size_t checked = 0;
+        for (size_t n = 0; n < kGlideLength; ++n) {
+            float expected = 1.0f;
+            if (n == kGlideChangeAt) law.setTarget(0.5f);
+            if (n >= kGlideChangeAt) expected = law.process();
+            if (std::abs(a.left[n]) <= 1e-3f) continue;
+            ++checked;
+            const float err = std::abs(b.left[n] / a.left[n] - expected);
+            if (err > worst) { worst = err; worstAt = n; }
+        }
+        INFO("worst |B/A - law| " << worst << " at sample " << worstAt << " (" << checked
+             << " samples checked)");
+        REQUIRE(checked > kGlideLength / 2);
+        CHECK(worst <= 1e-4f);
+    }
+
+    SECTION("stereo width") {
+        const auto setup = [](RuinaeEngine& e) {
+            e.setPolyphony(2);
+            e.setStereoSpread(1.0f);
+            e.setStereoWidth(1.0f);
+        };
+        const auto a = renderGlide(setup, nullptr, {kNoteA, kNoteB});
+        const auto b = renderGlide(setup, [](RuinaeEngine& e) { e.setStereoWidth(0.0f); },
+                                   {kNoteA, kNoteB});
+        const double g = glideOnsetRatio(a, b, 5.0f, true);
+        INFO("G = " << g);
+        CHECK(g <= 0.5);
+    }
+
+    SECTION("stereo spread") {
+        const auto setup = [](RuinaeEngine& e) {
+            e.setPolyphony(2);
+            e.setStereoSpread(1.0f);
+        };
+        const auto a = renderGlide(setup, nullptr, {kNoteA, kNoteB});
+        const auto b = renderGlide(setup, [](RuinaeEngine& e) { e.setStereoSpread(0.0f); },
+                                   {kNoteA, kNoteB});
+        const double g = glideOnsetRatio(a, b, 5.0f, false);
+        INFO("G = " << g);
+        CHECK(g <= 0.5);
+    }
+
+    SECTION("OSC A level") {
+        const auto setup = [](RuinaeEngine& e) {
+            e.setMixPosition(0.5f);
+            e.setOscALevel(1.0f);
+        };
+        const auto a = renderGlide(setup, nullptr, {kNoteA});
+        const auto b = renderGlide(setup, [](RuinaeEngine& e) { e.setOscALevel(0.2f); }, {kNoteA});
+        const double g = glideOnsetRatio(a, b, 5.0f, false);
+        INFO("G = " << g);
+        CHECK(g <= 0.5);
+    }
+
+    SECTION("OSC B level") {
+        const auto setup = [](RuinaeEngine& e) {
+            e.setMixPosition(0.5f);
+            e.setOscBLevel(1.0f);
+        };
+        const auto a = renderGlide(setup, nullptr, {kNoteA});
+        const auto b = renderGlide(setup, [](RuinaeEngine& e) { e.setOscBLevel(0.2f); }, {kNoteA});
+        const double g = glideOnsetRatio(a, b, 5.0f, false);
+        INFO("G = " << g);
+        CHECK(g <= 0.5);
+    }
+
+    SECTION("mix position") {
+        const auto setup = [](RuinaeEngine& e) { e.setMixPosition(0.0f); };
+        const auto a = renderGlide(setup, nullptr, {kNoteA});
+        const auto b = renderGlide(setup, [](RuinaeEngine& e) { e.setMixPosition(1.0f); }, {kNoteA});
+        const double g = glideOnsetRatio(a, b, 5.0f, false);
+        INFO("G = " << g);
+        CHECK(g <= 0.5);
+    }
+}

@@ -63,6 +63,7 @@
 #pragma once
 
 // Layer 0: Core
+#include <krate/dsp/core/control_clock.h>  // the FR-007 absolute grid (block-rate design 2.8)
 #include <krate/dsp/core/db_utils.h>  // detail::isFinite (fast-math-immune)
 #include <krate/dsp/core/random.h>  // deriveStreamSeed (FR-050)
 
@@ -357,7 +358,7 @@ public:
         sumGain_.snapTo(sumGainForPolyphony(polyphony_));              // :263
         sumGainHeld_ = sumGain_.getCurrentValue();                     // :191
 
-        sampleCounter_ = 0;
+        controlClock_.prepare(ControlClock::fixedSamples(kControlChunkSamples));
         nonFinitePending_ = 0u;
         // FR-072's counter is a LIFETIME diagnostic (the shape
         // AetherReverb::getNonFiniteRecoveryCount uses, aether_reverb.h:2588), so
@@ -536,7 +537,7 @@ public:
     /// @brief FR-051. Voice sum ONLY - no reverb, no output stage.
     ///
     /// The engine runs its OWN absolute control grid (the aether_reverb.h:
-    /// 2181-2195 idiom) anchored to sampleCounter_, and hands the resulting
+    /// 2181-2195 idiom) anchored to controlClock_, and hands the resulting
     /// slices to the voices, which absorb any caller partition through their own
     /// carry FIFOs (plan D1). The control step is SPLIT: runPreRenderControlStep
     /// sets the chunk up, runPostRenderControlStep observes what it produced -
@@ -562,11 +563,10 @@ public:
 
         std::size_t done = 0;
         while (done < n) {
-            const auto phase = static_cast<std::size_t>(sampleCounter_ % kControlChunkSamples);
-            if (phase == 0u) {
+            if (controlClock_.atTick()) {
                 runPreRenderControlStep();
             }
-            const std::size_t slice = std::min(n - done, kControlChunkSamples - phase);
+            const std::size_t slice = std::min(n - done, kControlChunkSamples - controlClock_.phase());
 
             std::fill_n(busL_.data(), slice, 0.0f);
             std::fill_n(busR_.data(), slice, 0.0f);
@@ -599,9 +599,9 @@ public:
                 outR[done + s] = busR_[s] * g;
             }
 
-            sampleCounter_ += slice;
+            controlClock_.advance(slice);
             done += slice;
-            if (sampleCounter_ % kControlChunkSamples == 0u) {
+            if (controlClock_.atTick()) {
                 runPostRenderControlStep();  // the slice that COMPLETED a chunk
             }
         }
@@ -698,6 +698,16 @@ public:
     [[nodiscard]] float getOutputSaturation() const noexcept {
         return satL_.getSaturation();  // tape_saturator.h:283
     }
+
+    /// @brief The engine's absolute 64-sample control grid (block-rate design
+    /// 2.8). processStereoBlock() advances it; prepare(), reset() and silence()
+    /// rewind it. A host reads it to know where the engine's control step falls
+    /// (its slicer takes it as the controller clock with slicerAdvances = false)
+    /// and never advances it itself.
+    [[nodiscard]] const ControlClock& controlClock() const noexcept { return controlClock_; }
+    /// @brief Non-const view for a slicer's SliceClocks::controller (which holds a
+    /// ControlClock*): the slicer only reads a clock whose slicerAdvances is false.
+    [[nodiscard]] ControlClock& controlClock() noexcept { return controlClock_; }
 
     // =========================================================================
     // Phase 9 parameter surface (FR-001, FR-002, FR-005)
@@ -1289,7 +1299,7 @@ private:
         limiter_.reset();
         sumGain_.snapTo(sumGainForPolyphony(polyphony_));
         sumGainHeld_ = sumGain_.getCurrentValue();
-        sampleCounter_ = 0;
+        controlClock_.reset();
         nonFinitePending_ = 0u;
         // Every voice has just been reset(), so no slot is carrying a tail an
         // FR-047 teardown could still be needed for and no note-on is waiting to
@@ -1578,7 +1588,10 @@ private:
 
     OnePoleSmoother sumGain_;      // FR-052, target 1/sqrt(polyphony)
     float sumGainHeld_ = 1.0f;     // read once per control chunk (plan §3.4)
-    std::uint64_t sampleCounter_ = 0;  // FR-007 absolute grid
+    // FR-007 absolute grid (block-rate design 2.8): kControlChunkSamples at every
+    // rate, rewound only by prepare() and clearRunState(). The host processor
+    // reads it (controlClock()) instead of keeping a second counter.
+    ControlClock controlClock_;
     std::size_t polyphony_ = 8;
     std::uint32_t seed_ = 1u;
     bool prepared_ = false;

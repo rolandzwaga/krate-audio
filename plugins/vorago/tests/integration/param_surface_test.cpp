@@ -439,6 +439,7 @@ struct InvarianceRun {
     std::size_t activeAfterPedalUp = 0;
     bool pedalDownAfterPedalUp = true;
     std::uint32_t eventFreeSliceCount = 0;  // only for probeSlices
+    std::size_t eventFreeAbsStart = 0;      // absolute start of that block (probeSlices)
 };
 
 [[nodiscard]] std::size_t countActiveSlots(const VoragoEngine& e) noexcept {
@@ -537,6 +538,7 @@ struct InvarianceRun {
 
     if (probeSlices) {
         // FR-026's seam: one event-free block of `block` samples.
+        out.eventFreeAbsStart = fx.capturedL.size();  // samples since setActive(true)
         REQUIRE(fx.processBlock(block) == Steinberg::kResultOk);
         out.eventFreeSliceCount = fx.proc->lastSliceCountForTest();
     }
@@ -559,15 +561,23 @@ void requirePedalScriptLatched(const InvarianceRun& run) {
 
 }  // namespace
 
-// SC-007 counter: exactly one setMacros / apply / applyCavernTargets per
-// process(), however many events the block carries (never per slice).
+// SC-007 counter, rewritten to P-10 as ruled in R13 (a) (block-rate audit T3.5):
+// one setMacros / apply / applyCavernTargets per position where a parameter
+// value is delivered, and once after a state load; never at a bare block
+// start and never per event slice, however many events the block carries.
 TEST_CASE("Vorago_MacroPushOncePerProcess", "[vorago][integration]") {
     SECTION("Counter") {
         VoragoTest::ProcessorFixture fx;
         fx.prepare(kSampleRate, 2048);
 
         constexpr std::array<std::size_t, 4> kEventCounts = {0u, 1u, 64u, 1024u};
-        fx.reserveCapture(kEventCounts.size() * kBlock);
+        fx.reserveCapture((2u * kEventCounts.size() + 3u) * kBlock);
+
+        // setupProcessing re-prepared the engine and requested one push; the
+        // first block takes it. The bullets below start after it.
+        REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+
+        double macroValue = 0.3;
         for (const std::size_t count : kEventCounts) {
             INFO("events in block: " << count);
             Krate::Test::EventList ev;
@@ -582,10 +592,32 @@ TEST_CASE("Vorago_MacroPushOncePerProcess", "[vorago][integration]") {
             }
             REQUIRE(ev.getEventCount() == static_cast<Steinberg::int32>(count));
 
-            const std::uint64_t before = fx.proc->macroPushCountForTest();
+            // No parameter point: no push at a bare block start.
+            const std::uint64_t beforeBare = fx.proc->macroPushCountForTest();
             REQUIRE(fx.processBlock(kBlock, &ev) == Steinberg::kResultOk);
-            REQUIRE(fx.proc->macroPushCountForTest() == before + 1u);
+            REQUIRE(fx.proc->macroPushCountForTest() == beforeBare);
+
+            // The same events and one macro point at offset 0: exactly one push
+            // (one per delivery position, never one per event slice).
+            Krate::Test::ParameterChanges pc;
+            pc.addChange(::Vorago::kMacroDarknessId, macroValue);
+            macroValue += 0.1;
+            const std::uint64_t beforePoint = fx.proc->macroPushCountForTest();
+            REQUIRE(fx.processBlock(kBlock, &ev, &pc) == Steinberg::kResultOk);
+            REQUIRE(fx.proc->macroPushCountForTest() == beforePoint + 1u);
         }
+
+        // After setState: the next block with no point pushes exactly once (the
+        // request), the block after it zero times.
+        auto stream = Steinberg::owned(new Steinberg::MemoryStream());
+        REQUIRE(fx.proc->getState(stream) == Steinberg::kResultOk);
+        REQUIRE(stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
+        REQUIRE(fx.proc->setState(stream) == Steinberg::kResultOk);
+        const std::uint64_t beforeLoad = fx.proc->macroPushCountForTest();
+        REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+        REQUIRE(fx.proc->macroPushCountForTest() == beforeLoad + 1u);
+        REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+        REQUIRE(fx.proc->macroPushCountForTest() == beforeLoad + 1u);
     }
 
     SECTION("BlockSizeInvariance") {  // SC-007 full (T045), carries Phase 11 SC-008 (1)
@@ -610,8 +642,14 @@ TEST_CASE("Vorago_MacroPushOncePerProcess", "[vorago][integration]") {
             const InvarianceRun run = renderInvariance(block, block == 4096u);
             requirePedalScriptLatched(run);
             if (block == 4096u) {
-                // FR-026 sub-division: an event-free 4096 block renders as 2 slices.
-                REQUIRE(run.eventFreeSliceCount == 2u);
+                // FR-026 sub-division: an event-free 4096 block renders as 1 slice
+                // plus one per absolute multiple of the 2048 cap strictly inside it
+                // (block-rate design 2.4; user ruling T3.4, 2026-12-03).
+                constexpr std::size_t kSliceCap = 2048;
+                const std::size_t absStart = run.eventFreeAbsStart;
+                const std::size_t expectedSlices =
+                    1u + (absStart + block - 1u) / kSliceCap - absStart / kSliceCap;
+                REQUIRE(run.eventFreeSliceCount == expectedSlices);
             }
 
             const std::span<const float> runL(run.l);

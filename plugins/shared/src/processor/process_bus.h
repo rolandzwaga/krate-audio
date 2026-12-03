@@ -13,6 +13,13 @@
 //   "if an audio bus is currently inactive, the actual sample buffer addresses are
 //   safe to be null"), so it is invalid (BR-134). numSamples is not looked at
 //   (the zero-length rule belongs to the slicer, design 2.4). It never writes.
+// - resolveMainOutAnyWidth: the same guard order for a plugin that also renders
+//   mono (Innexus FR-013, ruling on T3.30; T3.37). Valid when bus 0 has at least
+//   one channel and channel 0 is non-null; left = channel 0, right = channel 1 or
+//   null when the bus is mono (or channel 1 is null), channels = the usable
+//   channels, 1 or 2 (a wider bus uses its first two). The stereo guard
+//   resolveMainOut stays the default; this form exists only for a plugin with a
+//   mono render path. It never writes.
 // - resolveInputOrSilence: an input channel pointer, or `silence` when the bus or
 //   channel is missing or inactive. `silence` is a zeroed scratch the plugin
 //   prepares in setupProcessing, one maxSlice long; it is never written here. A
@@ -30,6 +37,8 @@
 //   comparison and a branch, never arithmetic expected to cancel. Non-finite,
 //   zero or negative seconds, or a non-finite or non-positive rate -> 0. Clamped to
 //   kInfiniteTail - 1, so a finite tail never reads as infinite.
+// - tailSamplesFromMilliseconds: the same contract for a length in milliseconds,
+//   ceil(ms x sampleRate / 1000) exactly, with no snap (see its comment; T3.35).
 //
 // It replaces these hand-written copies; each plugin's adoption task (phase 3,
 // step 1) deletes its own (line numbers of commit e020ff96):
@@ -75,6 +84,28 @@ struct StereoOut {
     float* right = bus.channelBuffers32[1];
     if (left == nullptr || right == nullptr) return {};
     return StereoOut{.left = left, .right = right, .valid = true};
+}
+
+/// The main output bus's first one or two channels. left / right are null and channels 0 unless valid; right is
+/// null on a mono bus.
+struct MainOut {
+    float* left = nullptr;
+    float* right = nullptr;
+    int channels = 0;
+    bool valid = false;
+};
+
+/// The main output bus (bus 0) at any width >= 1, for a plugin with a mono render path; resolveMainOut stays the
+/// stereo guard every other plugin uses.
+[[nodiscard]] inline MainOut resolveMainOutAnyWidth(Steinberg::Vst::ProcessData& data) noexcept
+{
+    if (data.numOutputs <= 0 || data.outputs == nullptr) return {};
+    const Steinberg::Vst::AudioBusBuffers& bus = data.outputs[0];
+    if (bus.channelBuffers32 == nullptr || bus.numChannels < 1) return {};
+    float* left = bus.channelBuffers32[0];
+    if (left == nullptr) return {};
+    float* right = bus.numChannels >= 2 ? bus.channelBuffers32[1] : nullptr;
+    return MainOut{.left = left, .right = right, .channels = right != nullptr ? 2 : 1, .valid = true};
 }
 
 /// Input `channel` of input bus `bus`, or `silence` when that bus or channel is missing or inactive.
@@ -126,6 +157,39 @@ inline void writeSilenceFlags(Steinberg::Vst::AudioBusBuffers& bus, const float*
     const double samples = std::fabs(product - rounded) <= tolerance ? rounded : std::ceil(product);
     if (samples >= static_cast<double>(kMaxFinite)) return kMaxFinite;
     return static_cast<Steinberg::uint32>(samples);
+}
+
+/// ceil(milliseconds x sampleRate / 1000) samples, the exact rational ceiling; kInfiniteTail when infinite.
+///
+/// Why beside the seconds form: a seconds argument is usually a decimal with no binary form (0.1 s), so that form
+/// snaps a product near an integer onto it, which also rounds down a true tail less than ~1e-4 sample above an
+/// integer (T3.1: 1726.4399108886719 ms at 44.1 kHz is 76137, the seconds form gives 76136). A millisecond length
+/// times a rate is an exact count of thousandths of a sample: x = ms x rate is exact in a double for a float32
+/// length, plus a whole-millisecond offset, at any rate of 44.1 to 192 kHz. So the ceiling of x / 1000 needs no snap,
+/// only a correction against q x 1000, which is exact: /fp:fast and -ffast-math may divide by multiplying with the
+/// inexact 0.001, landing one ulp beside an integer quotient, and the correction undoes that. Every product compared
+/// is exact, so contraction into an fma changes nothing. (Profundum's ceilMsToSamples, which T3.1 replaces.)
+/// Non-finite, zero or negative milliseconds, or a non-finite or non-positive rate -> 0. Clamped to
+/// kInfiniteTail - 1, so a finite tail never reads as infinite.
+[[nodiscard]] inline Steinberg::uint32 tailSamplesFromMilliseconds(double milliseconds, double sampleRate,
+                                                                   bool infinite) noexcept
+{
+    if (infinite) return Steinberg::Vst::kInfiniteTail;
+    if (!Krate::DSP::detail::isFinite(milliseconds) || !Krate::DSP::detail::isFinite(sampleRate)) return 0;
+    if (milliseconds <= 0.0 || sampleRate <= 0.0) return 0;
+
+    constexpr Steinberg::uint32 kMaxFinite = Steinberg::Vst::kInfiniteTail - 1;
+    const double x = milliseconds * sampleRate;
+    if (!Krate::DSP::detail::isFinite(x) || x >= static_cast<double>(kMaxFinite) * 1000.0) return kMaxFinite;
+
+    double q = std::ceil(x / 1000.0);
+    if ((q - 1.0) * 1000.0 >= x) {
+        q -= 1.0;
+    } else if (q * 1000.0 < x) {
+        q += 1.0;
+    }
+    if (q >= static_cast<double>(kMaxFinite)) return kMaxFinite;
+    return static_cast<Steinberg::uint32>(q);
 }
 
 } // namespace Krate::Plugins

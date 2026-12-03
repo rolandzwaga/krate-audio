@@ -65,6 +65,7 @@
 #pragma once
 
 // Layer 0: Core
+#include <krate/dsp/core/control_clock.h>  // the FR-007 absolute grid (block-rate design 2.8)
 #include <krate/dsp/core/db_utils.h>  // detail::isFinite - NEVER std::isnan (-ffast-math)
 #include <krate/dsp/core/random.h>    // deriveStreamSeed
 
@@ -470,7 +471,7 @@ public:
         sumGain_.snapTo(sumGainForPolyphony(polyphony_));              // :263
         sumGainHeld_ = sumGain_.getCurrentValue();                     // :191
 
-        sampleCounter_ = 0;
+        controlClock_.prepare(ControlClock::fixedSamples(kControlChunkSamples));
         nonFinitePending_ = 0u;
         loopBusSumSq_ = 0.0;  // Phase 13d loop-bus meter (the voices turned it off)
         // The FR-051 change detector is rewound with the component it shadows:
@@ -539,6 +540,13 @@ public:
     }
 
     [[nodiscard]] bool isPrepared() const noexcept { return prepared_; }
+
+    /// @brief The FR-007 absolute 64-sample grid (block-rate design 2.8): a
+    ///        host's slicer reads it as its controller clock and never advances
+    ///        it (processStereoBlock does). prepare() and reset() / silence()
+    ///        rewind it; no call length moves its phase.
+    [[nodiscard]] ControlClock& controlClock() noexcept { return controlClock_; }
+    [[nodiscard]] const ControlClock& controlClock() const noexcept { return controlClock_; }
 
     /// @brief A PARTIAL accounting of the heap this engine holds.
     ///
@@ -1274,7 +1282,7 @@ public:
     ///   - `!prepared_`: `n` zeros on both channels, and nothing advances.
     ///
     /// @par Partition invariance (FR-007, SC-007)
-    /// The loop walks the ABSOLUTE 64-sample grid held in sampleCounter_, not
+    /// The loop walks the ABSOLUTE 64-sample grid held in controlClock_, not
     /// the caller's blocks: a control step lands once per 64 ELAPSED samples,
     /// never once per call. Every component in steps 2 and 3 carries its own
     /// absolute grid across calls (atmosphere_engine.h:699-707,
@@ -1299,11 +1307,11 @@ public:
 
         std::size_t done = 0;
         while (done < n) {
-            const auto phase = static_cast<std::size_t>(sampleCounter_ % kControlChunkSamples);
-            if (phase == 0u) {
+            if (controlClock_.atTick()) {
                 runPreRenderControlStep();
             }
-            const std::size_t slice = std::min(n - done, kControlChunkSamples - phase);
+            const std::size_t slice =
+                std::min(n - done, controlClock_.interval() - controlClock_.phase());
 
             // --- 1. the voice sum --------------------------------------------
             std::fill_n(busL_.data(), slice, 0.0f);
@@ -1401,9 +1409,9 @@ public:
             std::copy_n(busL_.data(), slice, outL + done);
             std::copy_n(busR_.data(), slice, outR + done);
 
-            sampleCounter_ += slice;
+            controlClock_.advance(slice);
             done += slice;
-            if (sampleCounter_ % kControlChunkSamples == 0u) {
+            if (controlClock_.atTick()) {
                 runPostRenderControlStep();
             }
         }
@@ -1628,7 +1636,7 @@ private:
         limiter_.reset();
         sumGain_.snapTo(sumGainForPolyphony(polyphony_));
         sumGainHeld_ = sumGain_.getCurrentValue();
-        sampleCounter_ = 0;
+        controlClock_.reset();
         lastFog_ = 0.0f;  // BR-221: no control step has folded since the rewind
         nonFinitePending_ = 0u;
         // Every voice has just been reset(), so no slot is carrying a tail a
@@ -2013,7 +2021,9 @@ private:
     OnePoleSmoother sumGain_;   ///< FR-043, target 1/sqrt(polyphony)
     float sumGainHeld_ = 1.0f;  ///< read ONCE per control chunk (T015)
 
-    std::uint64_t sampleCounter_ = 0;  ///< the FR-007 absolute grid anchor
+    /// The FR-007 absolute grid anchor: interval kControlChunkSamples, set by
+    /// prepare(), rewound by clearRunState(), advanced only by processStereoBlock.
+    ControlClock controlClock_;
 
     /// FR-026's fold BASE. Written only by setSmearAmount and reported by
     /// getSmearAmount(); the COMPONENT is written by the control step.

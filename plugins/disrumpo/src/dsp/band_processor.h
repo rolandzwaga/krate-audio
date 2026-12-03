@@ -741,7 +741,9 @@ public:
     /// adapter. Must be paired with endBlockModulation() after the loop.
     void beginBlockModulation() noexcept {
         blockModActive_ = false;
-        const float sweepIntensity = sweepSmoother_.getCurrentValue();
+        // The sweep intensity latched at the last cell tick (latchCellModulation), not the smoother at
+        // this call's start: a call that starts inside a cell reads the same value (BR-017)
+        const float sweepIntensity = cellSweepIntensity_;
         if (!morphEnabled_ && (driveModOffset_ != 0.0f || mixModOffset_ != 0.0f
                              || toneModOffset_ != 0.0f || biasModOffset_ != 0.0f
                              || sweepIntensity > 0.0f)) {
@@ -759,6 +761,11 @@ public:
             blockModActive_ = true;
         }
     }
+
+    /// @brief Latch the cell's modulation for the non-morph path: the sweep smoother's value at the
+    /// modulation cell tick, which beginBlockModulation() applies to every call of that cell (block-rate
+    /// audit T3.28, BR-017). The owner calls it at each cell tick, after setSweepIntensity().
+    void latchCellModulation() noexcept { cellSweepIntensity_ = sweepSmoother_.getCurrentValue(); }
 
     /// @brief Restore base distortion params after per-sample processing.
     /// Must be called after the per-sample loop if beginBlockModulation() was called.
@@ -1776,6 +1783,7 @@ private:
     float targetPan_ = 0.0f;
     float targetMute_ = 0.0f;
     float targetSweep_ = 0.0f;  // per-band sweep intensity [0, 2]; 0 = drive as set
+    float cellSweepIntensity_ = 0.0f;  // sweepSmoother_ at the last cell tick (latchCellModulation)
 
     // Sweep drive scale of the current span (fillSweepScale): constant when steady, else per host sample
     static constexpr double kFracDelayEpsilon = 1.0e-6;  // below this a fraction allpass is skipped

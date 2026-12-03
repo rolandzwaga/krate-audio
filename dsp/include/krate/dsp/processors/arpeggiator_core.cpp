@@ -126,11 +126,16 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
 
         // (g) firstStepPending_: restart the step clock so its first edge is the
         // current sample and the main loop fires a step at offset 0 (FR-023,
-        // FR-025). The next host sync re-anchors it to the musical grid.
+        // FR-025). With a host sync this call, the clock follows the host's grid
+        // right after that step, in this same call (RULE-1203-ARP-PLAY-EDGE):
+        // left to the next call's sync, the steps after the play edge depended
+        // on the host's block size.
+        bool syncAfterFirstStep = false;
         if (firstStepPending_) {
             restartStepClock();
             currentStepDuration_ = stepClock_.currentStepSamples();
             firstStepPending_ = false;
+            syncAfterFirstStep = hostSynced;
         }
 
         // Empty buffer with latch Off: emit NoteOff for current arp notes,
@@ -383,6 +388,12 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
             } else if (next == NextEvent::Deferred) {
                 // A strummed or humanized event's own sample (BR-071)
                 emitDueDeferredEvents(sampleOffset, outputEvents, eventCount, maxEvents);
+            }
+
+            // The restart's step has fired at its sample: from here the clock runs on the host's grid.
+            if (syncAfterFirstStep && stepEdgeFired_) {
+                syncAfterFirstStep = false;
+                applyHostSync();
             }
         }
 

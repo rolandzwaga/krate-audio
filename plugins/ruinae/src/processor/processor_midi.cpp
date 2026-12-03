@@ -1,5 +1,5 @@
 // ==============================================================================
-// Processor MIDI Event Handling (processEvents, onNoteOn, onNoteOff)
+// Processor MIDI Event Handling (onEvent, onNoteOn, onNoteOff)
 // ==============================================================================
 
 #include "processor.h"
@@ -23,54 +23,16 @@ namespace Ruinae {
 // MIDI Event Handling
 // ==============================================================================
 
-namespace {
-
-/// One event, presented as an event list of one. Lets Ruinae hand the shared
-/// dispatcher one event at a time, so it knows each event's sampleOffset while
-/// the dispatcher's callbacks run (they carry none). It holds a copy, so the
-/// host list is read once per event.
-class SingleEventView final : public Steinberg::Vst::IEventList {
-public:
-    explicit SingleEventView(const Steinberg::Vst::Event& event) noexcept : event_(event) {}
-    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID /*iid*/, void** obj) override {
-        if (obj) *obj = nullptr;
-        return Steinberg::kNoInterface;
-    }
-    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
-    Steinberg::uint32 PLUGIN_API release() override { return 1; }
-    Steinberg::int32 PLUGIN_API getEventCount() override { return 1; }
-    Steinberg::tresult PLUGIN_API getEvent(Steinberg::int32 index, Steinberg::Vst::Event& e) override {
-        if (index != 0) return Steinberg::kResultFalse;
-        e = event_;
-        return Steinberg::kResultTrue;
-    }
-    Steinberg::tresult PLUGIN_API addEvent(Steinberg::Vst::Event& /*e*/) override {
-        return Steinberg::kResultFalse;
-    }
-
-private:
-    Steinberg::Vst::Event event_;
-};
-
-} // namespace
-
-void Processor::processEvents(Steinberg::Vst::IEventList* events, Steinberg::int32 numSamples) {
-    // The shared dispatcher does not read Event.sampleOffset, so Ruinae hands it
-    // one event at a time and records the offset first: the callbacks below
-    // queue the engine's part of each event at that offset, and process()
-    // renders the engine in segments split there (sample-accurate notes).
-    if (!events) return;
-    const Steinberg::int32 count = events->getEventCount();
-    const auto lastSample = static_cast<uint32_t>(numSamples > 0 ? numSamples - 1 : 0);
-    for (Steinberg::int32 i = 0; i < count; ++i) {
-        Steinberg::Vst::Event e{};
-        if (events->getEvent(i, e) != Steinberg::kResultTrue) continue;
-        currentEventOffset_ = std::min(static_cast<uint32_t>(std::max<Steinberg::int32>(e.sampleOffset, 0)),
-                                       lastSample);
-        SingleEventView view(e);
-        Krate::Plugins::dispatchMidiEvents(&view, *this);
-    }
-    currentEventOffset_ = 0;
+// Block-rate adoption step 1 (T3.15): the slicer hands every event of the call
+// over before its first slice (SliceOptions::eventsAtCallStart). The shared
+// dispatcher does not read Event.sampleOffset, so the offset is recorded first:
+// the callbacks below queue the engine's part of each event at that offset, and
+// render() renders the engine in segments split there (sample-accurate notes).
+void Processor::onEvent(const Steinberg::Vst::Event& event) noexcept {
+    const auto lastSample = static_cast<uint32_t>(callTotal_ > 0 ? callTotal_ - 1 : 0);
+    currentEventOffset_ = std::min(static_cast<uint32_t>(std::max<Steinberg::int32>(event.sampleOffset, 0)),
+                                   lastSample);
+    Krate::Plugins::dispatchMidiEvent(event, *this);
 }
 
 void Processor::queueTimedEvent(const TimedEvent& event) noexcept {
@@ -128,15 +90,19 @@ void Processor::applyTimedEvent(const TimedEvent& event) noexcept {
 }
 
 void Processor::flushTimedEvents() noexcept {
-    for (size_t i = 0; i < timedEventCount_; ++i) applyTimedEvent(timedEvents_[i]);
+    for (size_t i = timedEventNext_; i < timedEventCount_; ++i) applyTimedEvent(timedEvents_[i]);
     timedEventCount_ = 0;
+    timedEventNext_ = 0;
 }
 
-void Processor::renderEngineSegments(float* left, float* right, size_t numSamples,
+void Processor::renderEngineSegments(float* left, float* right, size_t start, size_t length, bool lastSlice,
                                      const Krate::DSP::BlockContext& blockCtx,
                                      const float* sidechainL, const float* sidechainR) noexcept {
-    size_t next = 0;
-    size_t pos = 0;
+    // The slices of one call consume the queue in order: timedEventNext_ carries
+    // the position from slice to slice. Offsets and pos are from the call start.
+    size_t& next = timedEventNext_;
+    const size_t numSamples = start + length;
+    size_t pos = start;
     while (pos < numSamples) {
         while (next < timedEventCount_ && timedEvents_[next].offset <= pos) {
             applyTimedEvent(timedEvents_[next++]);
@@ -170,11 +136,8 @@ void Processor::renderEngineSegments(float* left, float* right, size_t numSample
                 : firstCell + (at - firstCell + cell - 1) / cell * cell;
             end = std::min(end, cellStart);
         }
-        // The engine renders at most the setupProcessing block size per call
-        // (it truncates beyond that): split an oversized buffer into chunks.
-        if (maxBlockSize_ > 0) {
-            end = std::min(end, pos + static_cast<size_t>(maxBlockSize_));
-        }
+        // No cap here: a slice is at most kMaxSliceSamples, the size the engine
+        // was prepared to (the slicer cuts on its absolute multiples).
         // The engine reads the transport per call (trance gate sync), so each
         // segment gets the musical time of its first sample.
         Krate::DSP::BlockContext segment = blockCtx;
@@ -193,9 +156,12 @@ void Processor::renderEngineSegments(float* left, float* right, size_t numSample
         ++engineRenderCalls_;
         pos = end;
     }
-    // Events past the buffer (none after clamping) apply now.
-    while (next < timedEventCount_) applyTimedEvent(timedEvents_[next++]);
-    timedEventCount_ = 0;
+    // At the call's last slice, events past the buffer (none after clamping) apply now.
+    if (lastSlice) {
+        while (next < timedEventCount_) applyTimedEvent(timedEvents_[next++]);
+        timedEventCount_ = 0;
+        next = 0;
+    }
 }
 
 // ==============================================================================
