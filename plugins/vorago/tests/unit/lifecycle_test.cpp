@@ -186,6 +186,9 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
             bus.channelBuffers32 = channels.data();
             Steinberg::Vst::ProcessData data = makeData(&bus, 1, 0, &pc);
             REQUIRE(p.process(data) == Steinberg::kResultOk);
+            // Block-rate T3.6 (design 5.1): the Continuous gain waits for the next
+            // reference-cell tick; render on to it, then read the atomic.
+            fx.renderToDeliveryTick();
             REQUIRE(p.globalParamsForTest().masterGain.load() == Catch::Approx(0.5f));
         }
     }

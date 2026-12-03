@@ -337,15 +337,15 @@ tresult PLUGIN_API Processor::notify(IMessage* message) {
 }
 
 /// Plan 2.5.6. T012: denormal guard, parameter latch, FR-030 shape guards.
-// Block-rate design 2.2 / 2.3 / 2.4 / 2.6 (T3.4): the shared HostBlockSlicer
-// reads every queue (BlockStart: the last point, finite-checked and clamped to
-// [0, 1]; sustain: Pedal transitions at their offsets) and every event in EVERY
-// call, so a parameter-only call (numOutputs = 0 / numSamples = 0) still
-// updates the atomics (FR-043) and still applies its pedal transitions.
-// resolveMainOut() is FR-030's guard order (outputs present, channelBuffers32
-// present, >= 2 channels, both pointers non-null). A call without a usable
-// output or without samples renders nothing; its events are dropped in
-// onEvent(), as before.
+// Block-rate design 2.2 / 2.3 / 2.4 / 2.6 (T3.4, T3.6): the shared
+// HostBlockSlicer reads every point of every queue (policyOf) and every event
+// in EVERY call. resolveMainOut() is FR-030's guard order (outputs present,
+// channelBuffers32 present, >= 2 channels, both pointers non-null). A call
+// without a usable output or without samples renders nothing and is a
+// zero-length call for the timeline: its steps, pedal transitions and notes
+// apply at once (the notes through the sustain latch, design section 3 Vorago
+// (4)), its curve values stay pending for the next rendering call, exactly as
+// if they all arrived at offset 0 of that call.
 tresult PLUGIN_API Processor::process(ProcessData& data) {
     const Krate::DSP::ScopedDenormalMode denormalGuard;  // FR-029, first statement
 
@@ -353,12 +353,15 @@ tresult PLUGIN_API Processor::process(ProcessData& data) {
     callRenders_ = out_.valid && data.numSamples > 0 && prepared_ && engine_ != nullptr &&
                    cavern_ != nullptr;
 
+    // FR-030 / Q8 (a): setState() asked for every latched note to be released.
+    // Consumed before this call's notes and pedal points reach the latch, in a
+    // call that renders nothing too (its notes are dispatched since T3.6), and
+    // before the re-push (plan 4.3). Needs a prepared engine, as onEvent.
+    if (prepared_ && engine_ != nullptr &&
+        latchReleasePending_.exchange(false, std::memory_order_acquire)) {
+        latch_.releaseAll([this](std::uint8_t n) noexcept { noteOffToEngine(n); });
+    }
     if (callRenders_) {
-        // FR-030 / Q8 (a): setState() asked for every latched note to be released.
-        // Consumed after the not-ready path and before the re-push (plan 4.3).
-        if (latchReleasePending_.exchange(false, std::memory_order_acquire)) {
-            latch_.releaseAll([this](std::uint8_t n) noexcept { noteOffToEngine(n); });
-        }
         lastSliceCount_ = 0;
     }
 
@@ -414,10 +417,12 @@ void Processor::snapToParameters() noexcept {
 }
 
 // Plan 3.2 / FR-025 / FR-026: the slicer hands each event over at the start of
-// the slice at its (clamped) offset, in stable offset order; a call that renders
-// nothing drops its notes, as before (T3.6 routes them through the latch).
+// the slice at its (clamped) offset, in stable offset order. A call that renders
+// nothing hands its events over at once (block-rate T3.6, BR-126): dispatchEvent
+// is latch-aware, so a note-off (or a velocity-0 note-on) with the pedal down is
+// latched, as if it arrived at offset 0 of the next call. Unprepared: dropped.
 void Processor::onEvent(const Event& e) noexcept {
-    if (callRenders_) {
+    if (prepared_ && engine_ != nullptr) {
         dispatchEvent(e);  // FR-031
     }
 }
@@ -595,8 +600,21 @@ tresult PLUGIN_API Processor::setState(IBStream* state) {
 
 // Plan 4.9 write order: version, v1 block, v2 global extension, 14 packs in band order,
 // then the Phase 14 FR-072 v3 ecosystem extension.
+// Block-rate design 2.3 (T3.6): any thread. A Continuous value the slicer still
+// holds (waiting for its cell tick, or flushed in a call with no audio) is part
+// of the state: it is laid onto a LOCAL copy of the packs with the parameter's
+// own taper (handleParamChange on the copy touches no live atomic and runs no
+// processor handler). The performance controllers are never persisted (FR-045).
+// The format is unchanged (v3, 436 bytes).
 tresult PLUGIN_API Processor::getState(IBStream* state) {
-    return writeComponentState(statePacks(), state);
+    OwnedStatePacks image;
+    copyComponentState(statePacks(), image.refs());
+    slicer_->readPending([&image](ParamID id, double normalized) noexcept {
+        if (id != kSustainPedalId && id != kChannelPressureId) {
+            handleParamChange(image.refs(), id, normalized);
+        }
+    });
+    return writeComponentState(image.refs(), state);
 }
 
 // Phase 14 FR-060 (plan 5.3): Freeze On -> infinite; else Rel + RT60_eff + G at the
@@ -628,9 +646,10 @@ uint32 PLUGIN_API Processor::getTailSamples() {
     return Krate::Plugins::tailSamplesFromSeconds(seconds, processSetup.sampleRate, false);
 }
 
-/// FR-043 (plan 2.5.8), block-rate design 2.3 (T3.4): the slicer delivers each
-// value finite-checked and clamped to [0, 1] (FR-013 input hygiene, plan 4.2),
-// the LAST point of each queue (BlockStart) before the first slice.
+/// FR-043 (plan 2.5.8), block-rate design 2.3 (T3.4, T3.6): the slicer delivers
+// each value finite-checked and clamped to [0, 1] (FR-013 input hygiene, plan
+// 4.2) by its policy (policyOf): a Continuous value at a reference-cell tick, a
+// Discrete step at its offset, channel pressure at the engine's control tick.
 // FR-013 / plan 4.2 (T036): every band dispatches to its owning pack.
 // FR-030 / plan 4.2 (T043): the sustain pedal is the exception - its
 // transitions arrive at their offsets (AutomationPolicy::Pedal), after the notes

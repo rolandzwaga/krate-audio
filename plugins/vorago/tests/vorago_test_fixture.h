@@ -226,6 +226,21 @@ struct ProcessorFixture {
         setup.sampleRate = sr;
         REQUIRE(proc->setupProcessing(setup) == Steinberg::kResultOk);
         REQUIRE(proc->setActive(true) == Steinberg::kResultOk);
+        preparedRate_ = sr;
+    }
+
+    // Block-rate T3.6 (design 2.3 and 5.1): a Continuous value sent in a call
+    // that renders nothing, or in a block that does not start on a reference-cell
+    // tick, reaches the parameter packs at the next tick. One rendered block of a
+    // whole cell (ControlClock::referenceTime(512, rate)) holds exactly one tick,
+    // so after it every pending value is delivered. Prepared fixtures only
+    // (prepare BEFORE sending: setupProcessing / setActive drop pending values).
+    [[nodiscard]] bool isPrepared() const noexcept { return preparedRate_ > 0.0; }
+    void renderToDeliveryTick() {
+        REQUIRE(preparedRate_ > 0.0);
+        const std::size_t cell = Krate::DSP::ControlClock::referenceTime(512, preparedRate_);
+        reserveCapture(capturedL.size() + cell);
+        REQUIRE(processBlock(cell) == Steinberg::kResultOk);
     }
 
     // One stereo process() call of n samples. ProcessData / AudioBusBuffers live
@@ -368,6 +383,7 @@ private:
 
     std::vector<float> storageL_, storageR_;  // guard | audio | guard
     std::size_t bufferSamples_ = 0;
+    double preparedRate_ = 0.0;               // set by prepare(); renderToDeliveryTick() needs it
     Krate::Test::EventList scriptEvents_;     // renderScript's per-block list, reused
 };
 

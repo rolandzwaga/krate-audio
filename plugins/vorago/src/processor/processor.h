@@ -42,6 +42,7 @@
 #include <krate/dsp/systems/vorago_engine.h>
 #include <krate/dsp/systems/vorago_macro_matrix.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -102,8 +103,8 @@ public:
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     // -------------------------------------------------------------------------
-    // Block-rate adoption steps 1 and 2 (T3.4, T3.5;
-    // specs/block-rate-audit/shared-design.md 2.4 and section 4): the
+    // Block-rate adoption steps 1 to 3 (T3.4, T3.5, T3.6;
+    // specs/block-rate-audit/shared-design.md 2.3, 2.4 and section 4): the
     // Krate::Plugins::HostBlockSlicer HANDLER. process() hands the call to
     // slicer_->run(data, *this), which reads the parameter queues and the event
     // list and calls these members. PUBLIC on purpose: block_slicer.h detects
@@ -111,13 +112,24 @@ public:
     // public members only. AUDIO THREAD ONLY (flushPending runs onParam /
     // onParamsDelivered from setActive(false), with no process() running).
     // -------------------------------------------------------------------------
-    /// Sustain is Pedal (transitions at their offsets, after the notes of the
-    /// same offset: D-P6); every other ID is BlockStart in step 1 (the last
-    /// point of each queue, delivered before the first slice).
+    /// Design section 3 Vorago (2): sustain is Pedal (transitions at their
+    /// offsets, after the notes of the same offset: D-P6); channel pressure is
+    /// Controller (each point a step, taken at the engine's 64-sample tick);
+    /// every ID the controller registers with stepCount > 0 is Discrete (a
+    /// step at its own offset); every other ID is Continuous (the host curve,
+    /// delivered at the reference-cell ticks). Vorago_PolicyFollowsStepCount
+    /// checks the table against the controller.
     [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(
         Steinberg::Vst::ParamID id) noexcept {
-        return id == kSustainPedalId ? Krate::Plugins::AutomationPolicy::Pedal
-                                     : Krate::Plugins::AutomationPolicy::BlockStart;
+        using Krate::Plugins::AutomationPolicy;
+        if (id == kSustainPedalId) {
+            return AutomationPolicy::Pedal;
+        }
+        if (id == kChannelPressureId) {
+            return AutomationPolicy::Controller;
+        }
+        return std::ranges::binary_search(kDiscreteIds, id) ? AutomationPolicy::Discrete
+                                                            : AutomationPolicy::Continuous;
     }
     /// One delivered value (finite, clamped to [0, 1]) into its pack, or a
     /// sustain transition into the latch.
@@ -130,7 +142,8 @@ public:
     /// The FR-024a.2 master-gain snap, on the first rendered slice after the
     /// slicer's reset() (setupProcessing, setActive(true)).
     void snapToParameters() noexcept;
-    /// An event due at the current slice start (dropped in a call that renders nothing).
+    /// An event due at the current slice start; in a call that renders nothing,
+    /// at once (through the sustain latch, design section 3 Vorago (4)).
     void onEvent(const Steinberg::Vst::Event& e) noexcept;
     /// One slice [offset, offset + n) of the main output.
     void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
@@ -227,6 +240,20 @@ public:
 
 private:
     friend struct detail::VoragoMasterGainSmootherBypassProbe;  // FR-053
+
+    /// Block-rate T3.6: the IDs the controller registers with stepCount > 0 (the
+    /// StringListParameters of src/parameters/), sorted for policyOf's binary
+    /// search. Kept here so the processor needs no controller header.
+    static constexpr std::array<Steinberg::Vst::ParamID, 22> kDiscreteIds = {
+        kPolyphonyId,              kSeedId,
+        kNoiseSlot0ModelId,        kNoiseSlot1ModelId,        kNoiseSlot2ModelId,
+        kNoiseSlot3ModelId,        kNoiseSlot0TypeId,         kNoiseSlot1TypeId,
+        kNoiseSlot2TypeId,         kNoiseSlot3TypeId,         kResonanceAnchorModeId,
+        kEcologyLoop0FilterModeId, kEcologyLoop1FilterModeId, kEcologyLoop2FilterModeId,
+        kEcologyLoop3FilterModeId, kEcologyLoop4FilterModeId, kEcologyLoop5FilterModeId,
+        kBodyMaterialAId,          kBodyMaterialBId,          kSpaceFreezeId,
+        kEnvelopeModeId,           kGhostEventTriggersId};
+    static_assert(std::ranges::is_sorted(kDiscreteIds), "policyOf binary-searches kDiscreteIds");
 
     /// Plan 4.6: who asked for a full re-push. Reprepared runs the pushes at
     /// once (setupProcessing, audio stopped); PresetLoad only invalidates and

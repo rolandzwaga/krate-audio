@@ -522,3 +522,43 @@ BR_CASE("Presets_Rate_5", "[long]", runPresets(caseName, T::BlockRateCheck::Rate
 BR_CASE("Presets_Rate_6", "[long]", runPresets(caseName, T::BlockRateCheck::Rate, 6, 8))
 BR_CASE("Presets_Rate_7", "[long]", runPresets(caseName, T::BlockRateCheck::Rate, 7, 8))
 BR_CASE("Presets_State", "[long]", runPresets(caseName, T::BlockRateCheck::ReconfigureState, 0, 1))
+
+// ---- the delivery policy follows the controller (design section 3 Vorago (2), T3.6) ----
+TEST_CASE("Vorago_PolicyFollowsStepCount", "[block-rate][vorago][params]") {
+    // Sustain (CC64) is Pedal and channel pressure Controller, the two IDs the controller maps through IMidiMapping;
+    // every other ID with stepCount > 0 is Discrete and every ID with stepCount 0 Continuous. No ID keeps the
+    // migration policy BlockStart.
+    using Krate::Plugins::AutomationPolicy;
+    V::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    const Steinberg::int32 count = controller.getParameterCount();
+    REQUIRE(count > 0);
+    int discrete = 0;
+    int continuous = 0;
+    for (Steinberg::int32 i = 0; i < count; ++i) {
+        Steinberg::Vst::ParameterInfo info{};
+        REQUIRE(controller.getParameterInfo(i, info) == Steinberg::kResultOk);
+        const AutomationPolicy policy = V::Processor::policyOf(info.id);
+        INFO("parameter " << info.id << ", stepCount " << info.stepCount);
+        if (info.id == V::kSustainPedalId) {
+            CHECK(policy == AutomationPolicy::Pedal);
+        } else if (info.id == V::kChannelPressureId) {
+            CHECK(policy == AutomationPolicy::Controller);
+        } else if (info.stepCount > 0) {
+            CHECK(policy == AutomationPolicy::Discrete);
+            ++discrete;
+        } else {
+            CHECK(policy == AutomationPolicy::Continuous);
+            ++continuous;
+        }
+    }
+    CHECK(discrete == 22);
+    CHECK(continuous > 0);
+    // The two MIDI-mapped IDs are the ones policyOf singles out.
+    Steinberg::Vst::ParamID mapped = Steinberg::Vst::kNoParamId;
+    REQUIRE(controller.getMidiControllerAssignment(0, 0, kSustainCc, mapped) == Steinberg::kResultOk);
+    CHECK(mapped == V::kSustainPedalId);
+    REQUIRE(controller.getMidiControllerAssignment(0, 0, kPressureCc, mapped) == Steinberg::kResultOk);
+    CHECK(mapped == V::kChannelPressureId);
+    controller.terminate();
+}

@@ -855,13 +855,16 @@ PackSnapshot snapshotPacks(const ::Vorago::Processor& proc) {
     return s;
 }
 
-/// One parameter-only process() call carrying a single one-point queue.
+/// One parameter-only process() call carrying a single one-point queue, then one
+/// rendered cell (block-rate T3.6, design 5.1): a Continuous value reaches its
+/// pack atomic at the next reference-cell tick.
 void sendOneChange(VoragoTest::ProcessorFixture& fx, VoragoTest::MultiParamChanges& changes,
                    Steinberg::Vst::ParamID id, double value) {
     changes.clear();
     changes.addQueue(id).addTestPoint(0, value);
     REQUIRE(fx.processNoOutputs(&changes) == Steinberg::kResultOk);
     changes.clear();
+    fx.renderToDeliveryTick();
 }
 
 /// Plain-range test. The float atomic of a log / offset-log endpoint may round a
@@ -876,6 +879,7 @@ bool insideRange(double v, double mn, double mx) {
 TEST_CASE("Vorago_ParamInputHygiene", "[vorago][params]") {
     using VoragoTest::kExpectedParams;
     VoragoTest::ProcessorFixture fx;
+    fx.prepare();  // block-rate T3.6: sendOneChange renders on to the delivery tick
     VoragoTest::MultiParamChanges changes;
     changes.reserve(4);
 
