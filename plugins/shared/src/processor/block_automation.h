@@ -157,7 +157,7 @@ public:
 
     /// Reads every point of every queue of one host call of `total` samples. policyOf: AutomationPolicy(ParamID).
     template <class PolicyOf>
-    void begin(Steinberg::Vst::IParameterChanges* changes, std::size_t total, PolicyOf&& policyOf) noexcept {
+    void begin(Steinberg::Vst::IParameterChanges* changes, std::size_t total, PolicyOf&& policyOf) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per queue
         total_ = total;
         numPool_ = 0;
         numSteps_ = 0;
@@ -251,7 +251,7 @@ public:
     /// onValue(id, value, policy) for every undelivered step with offset <= cursor: Discrete and Trigger points
     /// (pedalPass false) or Pedal transitions (pedalPass true).
     template <class F>
-    void popDueSteps(std::size_t cursor, bool pedalPass, F&& onValue) noexcept {
+    void popDueSteps(std::size_t cursor, bool pedalPass, F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per due step
         const std::array<StepRef, kMaxPoints>& list = pedalPass ? pedal_ : steps_;
         const std::uint32_t count = pedalPass ? numPedal_ : numSteps_;
         std::uint32_t& next = pedalPass ? pedalNext_ : stepNext_;
@@ -274,7 +274,7 @@ public:
 
     /// A tick of `clockClass` (Continuous: the reference cell; Controller: the fine control tick) at tickOffset.
     template <class F>
-    void deliverCurves(AutomationPolicy clockClass, std::size_t tickOffset, F&& onValue) noexcept {
+    void deliverCurves(AutomationPolicy clockClass, std::size_t tickOffset, F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per curve value
         const std::int64_t x = start_ + static_cast<std::int64_t>(tickOffset);
         std::size_t k = 0;
         while (k < numPending_) {
@@ -296,7 +296,7 @@ public:
 
     /// Every pending Continuous and Controller value as it stood at S + offset - 1, change-only.
     template <class F>
-    void deliverPendingBefore(std::size_t offset, F&& onValue) noexcept {
+    void deliverPendingBefore(std::size_t offset, F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per pending value
         const std::int64_t x = start_ + static_cast<std::int64_t>(offset) - 1;
         for (std::size_t k = 0; k < numPending_; ++k) {
             Entry& e = entries_[pendingList_[k]];
@@ -311,7 +311,7 @@ public:
     /// The last point of every BlockStart queue of this call (queue order), then the held value of every pending
     /// Continuous and Controller ID (change-only); afterwards nothing is pending.
     template <class F>
-    void deliverAllNow(F&& onValue) noexcept {
+    void deliverAllNow(F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per delivered value
         for (std::size_t k = 0; k < numBlockStart_; ++k) {
             onValue(blockStart_[k].id, blockStart_[k].value, AutomationPolicy::BlockStart);
         }
@@ -326,7 +326,7 @@ public:
     /// Migration only (block_slicer.h): the last point of every BlockStart queue of this call (queue order), and
     /// nothing else; pending curve values stay pending. Returns the number of values delivered.
     template <class F>
-    std::size_t deliverBlockStart(F&& onValue) noexcept {
+    std::size_t deliverBlockStart(F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per block-start value
         const std::size_t n = numBlockStart_;
         for (std::size_t k = 0; k < n; ++k) {
             onValue(blockStart_[k].id, blockStart_[k].value, AutomationPolicy::BlockStart);
@@ -399,7 +399,7 @@ public:
 
     /// Any thread: onValue(id, normalized) for each pending curve value (its latest point).
     template <class F>
-    void readPending(F&& onValue) const noexcept {
+    void readPending(F&& onValue) const noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per touched value
         for (const auto& m : mirrors_) {
             const std::uint64_t bits = m.load(std::memory_order_acquire);
             const auto id = static_cast<ParamID>(bits >> 32u);

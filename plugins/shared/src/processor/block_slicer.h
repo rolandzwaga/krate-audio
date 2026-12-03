@@ -515,7 +515,7 @@ public:
 
     /// Processor::getState (any thread): onValue(ParamID, double normalized) for each pending value.
     template <class F>
-    void readPending(F&& onValue) const noexcept {
+    void readPending(F&& onValue) const noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): forwarded below; the check misses the dependent member call
         automation_.readPending(std::forward<F>(onValue));
     }
 

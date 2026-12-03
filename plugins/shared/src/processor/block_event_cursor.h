@@ -71,7 +71,7 @@ class BlockEventCursor {
 public:
     /// Reads the block's list. cutsOf: bool(const Event&), asked once per sorted event.
     template <class CutsOf = detail::BlockEventCursorAlwaysCuts>
-    void begin(Steinberg::Vst::IEventList* events, std::size_t total, CutsOf&& cutsOf = CutsOf{}) noexcept {
+    void begin(Steinberg::Vst::IEventList* events, std::size_t total, CutsOf&& cutsOf = CutsOf{}) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per event
         events_ = events;
         total_ = total;
         count_ = 0;
@@ -152,7 +152,7 @@ public:
     /// onEvent(const Event&) for every pending event whose effective offset is <= cursor, in cursor order
     /// (equal offsets in list order); stops at the first later one.
     template <class F>
-    void popDue(std::size_t cursor, F&& onEvent) noexcept {
+    void popDue(std::size_t cursor, F&& onEvent) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per due event
         loadPending();
         while (havePending_ && std::cmp_less_equal(pendingOffset_, cursor)) {
             onEvent(std::as_const(pending_));
@@ -164,7 +164,7 @@ public:
     /// A zero-length call: onEvent(const Event&) for every readable event in LIST order (sorted and overflow
     /// alike, no render), then the cursor is empty. Call it instead of popDue(), after begin().
     template <class F>
-    void applyAllNow(F&& onEvent) noexcept {
+    void applyAllNow(F&& onEvent) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per event
         if (events_ != nullptr) {
             for (Steinberg::int32 i = 0; i < count_; ++i) {
                 Steinberg::Vst::Event e{};
