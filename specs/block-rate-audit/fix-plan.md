@@ -226,13 +226,13 @@ Iterum (`Processor::process`, 152 lines), Vorago (154) and Profundum (220) are s
 |---|---|---|---|---|
 | 1 | The guard | Promote the measurement probe into the permanent block-rate test with a recorded baseline per plugin, the DSP partition check and the CI lint, so that every later task has a red test to turn green; the one critical finding (the unprepared Innexus modal bank, BR-062) is fixed as soon as its rows exist. | 14 | 2100 min (35 h) |
 | 2 | Shared components | Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path. | 26 | 4200 min (70 h) |
-| 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 40 | 9720 min (162 h) |
+| 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 42 | 9990 min (166.5 h) |
 | 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 11 | 2310 min (38.5 h) |
 | 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 47 | 9900 min (165 h) |
 | 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 17 | 3210 min (53.5 h) |
 | 7 | Close | Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped. | 4 | 750 min (12.5 h) |
 | 8 | Versions and changelogs | Bump every affected plugin by one patch version and date its changelog section (user request, 2026-12-03). | 1 | 60 min (1 h) |
-| | Total | | 160 | 32250 min (537.5 h) |
+| | Total | | 162 | 32520 min (542 h) |
 
 Estimates are working time for one agent, including the capped build, the sharded gate, pluginval and clang-tidy. They exclude waiting for a ruling and the integrator's merged gate after each wave.
 
@@ -302,7 +302,7 @@ Tasks that stop for the user's ruling
 | T3.23 | after_result | (1) The Gradus ev-cap audition fingerprint moves beyond 2 dB (band distance 8.1 dB): keys now build the chord at their own samples, so the 8-voice audition pool steals in another order; MIDI output matches the 512 reference. (2) Two sequencer event-out rows (4096, 8192) still fail: ArpeggiatorCore restarts its step clock after the host sync on the transport-start edge. | accept; follow-up task | (1) accept. (2) a follow-up ArpeggiatorCore task (T3.38) syncs after the play-edge restart in the same block; the two rows stay listed until it lands (user, 2026-12-03) |
 | T3.30 | after_result | (1) The shared resolveMainOut needs 2 channels; Innexus has a tested mono-output path (FR-013) that setBusArrangements never lets a host reach. (a) mono-capable shared resolve; (b) drop mono rendering; (c) plugin-local guard. (2) The sc-feedback fingerprint moves (rms -1.0 dB, band distance 1.62 dB); unoptimized builds are byte-identical, so it reads as a /fp:fast artefact of a chaotic scenario. | (a); accept | (1) (a) a shared task first (T3.37): a 1-channel main out resolves, with a matching slicer option; FR-013 stays, nothing is removed. (2) accept the sc-feedback move (user, 2026-12-03) |
 | block_slicer.h:396 | before | clang-tidy cppcoreguidelines-pro-type-member-init: HostBlockSlicer's constructor leaves automation_ uninitialised. When? | next code batch | value-initialise it in the next code batch that rebuilds the slicer's consumers (T3.37 touches block_slicer.h) (user, 2026-12-03) |
-| T3.33 | after_result | R5: an Innexus live sidechain frame can only load at the sample it is emitted, one analysis hop (11.6 ms) later than the 512 render loads it today. The task builds (a): load at the emitting sample, no latency. Accept the result (its reference-sound table shows the sidechain scenarios), or choose (b): report one analysis hop of latency and delay the output, which keeps today's alignment. | (a) | |
+| T3.33 | after_result | R5: an Innexus live sidechain frame can only load at the sample it is emitted, one analysis hop (11.6 ms) later than the 512 render loads it today. The task builds (a): load at the emitting sample, no latency. Accept the result (its reference-sound table shows the sidechain scenarios), or choose (b): report one analysis hop of latency and delay the output, which keeps today's alignment. | (a) | (user, 2026-12-03) (a) accepted: load at the emitting sample, no reported latency (sc-feedback peak -0.66 dB, centroid +9.7 %; the rest within tolerance). |
 | T3.19 | after_result | T3.19's per-change parameter delivery exposes a shared SVF bug: computeMixTargets builds the Allpass / Peak / shelf mix from the current k, and a snap (snapToTarget at Ruinae note-on) leaves the mix stale; 6 Ruinae presets move up to +11 dB RMS. Ruinae's per-block setFilterType hid it. | shared SVF fix first | (user, 2026-12-03) Shared SVF fix first as its own cross-plugin task T3.39; T3.19 is then re-run unchanged. |
 | T3.3 | after_result | A value a zero-length (parameter-only) call leaves pending is merged into, or overwritten by, a later call's step at the same position, so Profundum's Edit Target routing loses edits (generator: 73 presets differ). (a) call order wins in the shared code; (b) deliver zero-length values at once. Also: may T3.3 change the Profundum tests that pin the old behaviour? | (a); only the named tests | (user, 2026-12-03) (a) call order wins, as new shared task T3.40. T3.3 then re-runs with its touches widened; it may change only: the Profundum_ProcessorLifecycle BR-126 assertion (to the fixed behaviour), the Profundum_ProcessorScriptRender / ScriptRenderRefusals goldens (re-captured through their regen mode), and the atomics tests (render one block before reading, no assertion change). Every other assertion stays. |
 | T3.29 | after_result | (1) T3.29 edited the shared block_automation.h (deliverAllNow / flushPending delivers a carried zero-length point instead of a stale value), outside its brief; it was then gated green over every consumer. (2) The 5 ms drive / tone smoothers move 12 Disrumpo presets (Chua_Circuit -4.1 dB RMS, Chaos_Lead centroid -30 %, Coupled_Chaos 2.9 dB, Fractal_Noise 2.1 dB band distance; os-switch peak +3.3 dB from Discrete delivery). | keep; accept | (user, 2026-12-03) (1) T3.29 commits the shared fix itself (first ruled into T3.40, revised after its consumer gate went green); T3.40 adds only the call-order rule. (2) Accepted; audition later. |
@@ -312,6 +312,9 @@ Tasks that stop for the user's ruling
 | T3.32 | after_result | (1) Innexus sc-feedback (+1.6 dB RMS) and sc-high (+0.7 dB peak) move because the note-on lands at its offset. (2) kInputSourceId, kAnalysisFeedbackId, kResponsivenessId stay BlockStart until T3.33 (onCallStart reads them). (3) 15 preset block-null rows stay listed under BR-057 (silent early return). | accept all three | (user, 2026-12-03) (1) Accepted as purpose. (2) Accepted; T3.33 switches the three IDs to Discrete / Continuous when it empties onCallStart. (3) Accepted; T4.3 owns them. |
 | Phase 8 | before | Bump every plugin the audit changed and turn its changelog lines into a release section? Which bump? | patch | (user, 2026-12-03) Add a final phase that updates the changelogs and bumps version.json of every affected plugin, by PATCH (x.y.Z+1). |
 | Auditions | after_result | Presets and scenarios accepted earlier "audition later": Gradus strum presets, Iterum Reverse/Alternating_Reality, Ruinae Pads/Frozen_Time, Gradus ev-cap, Disrumpo Rossler_Morph and Chaos_Lead. | accept | (user, 2026-12-03) Auditioned and accepted. |
+| T3.11 | after_result | (1) Seraphis automation scenario peak -2.3 dB (values at their offsets / the reference cell); no preset moved. (2) FR-056's free-running fallback needs to know when the host tempo is invalid, which HostTransport cannot say; T3.11 kept one raw processContext read. (3) Seraphis_DegenerateProcessShapes asserted the BR-126 note drop; T3.11 flipped it to the fixed behaviour. | accept; keep FR-056 + shared follow-up; accept | (user, 2026-12-03) (1) Accepted. (2) Keep FR-056 and the one raw read for now; new shared task T3.41 adds HostTransport::tempoValidThisCall and removes the raw read. (3) Accepted. |
+| T3.39 | after_result | The SVF fix moves presets that played the stale mix: Ruinae Chaos_Step peak -11 dB, PD_Warp -6.8, Octave_Titan -4.7 (band distance 5.0), Phase_Lead band distance 5.2, Vox_Oracle -2.1 (first block after note-on); Membrum Experimental FX Kit bandpass pads -13 dB at 1318 Hz, centroid -18.5 % (whole note). | accept | (user, 2026-12-03) Accepted, audition later; no re-level of the Membrum kit. |
+| T3.3 (2nd) | after_result | Two more BlockAutomation defects: a value delivered in full before a step stays pending (getState writes it onto the wrong Edit Target endpoint; 73 generator presets), and change-only delivery drops an equal value after a step. Prototype fix green on profundum_tests. Also: readPending ignores an outstanding state load. | shared task with the state-load fix | (user, 2026-12-03) New shared task T3.42 takes the prototype and makes readPending yield nothing while a state load is outstanding; gate every adopter; then T3.3 relaunches. |
 | T4.11 | before | R19 (BR-191): Innexus's freeze, source and anti-click crossfades fade from one captured sample (a DC level), and the capture advances the oscillator bank by one sample. (a) Fix: crossfade two signals with equal-power gains; every freeze, source switch and anti-click transition changes at 44.1 kHz. (b) Keep. | (a) | |
 | T5.45 | after_verification | BR-183: if the per-type measurement confirms that a drift of Ruinae's granular, wavefolder, comb or phaser types is aliasing or a response the 44.1 kHz render itself carries: (a) the 44.1 kHz render is the reference (B3), the higher rates keep their cleaner response, and the rows are recorded as accepted exceptions, or (b) remove it at 44.1 kHz with oversampling, which changes the 44.1 kHz sound. A per-sample constant found in a processor is fixed without a ruling. | (a) | |
 | T5.46 | after_verification | R2 (BR-049): if the measurement confirms that AllVoice Morph Position steps unsmoothed once per 64-sample mod cell (689 Hz at 44.1 kHz, 3 kHz at 192 kHz): (a) keep the engine cell fixed in samples and leave BR-049 open as a recorded exception, (b) scale Ruinae's cell with the rate (two 64-sample arrays and the portamento chunk), or (c) ramp the AllVoice offsets across the cell as Master Volume already is, which also removes the 44.1 kHz staircase and so changes the 44.1 kHz sound. | (a) | |
@@ -1172,7 +1175,7 @@ Move every plugin's process path onto the shared slicer, automation, cursor, tra
 
 - Findings: BR-108 (high, CONFIRMED), BR-109 (high, CONFIRMED)
 - Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
-- Prerequisites: T3.2, T3.40
+- Prerequisites: T3.2, T3.40, T3.42
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -1688,6 +1691,34 @@ computeMixTargets builds the mix from the target resonance and setResonance reco
 A curve value a zero-length call leaves pending is delivered before any Discrete or Trigger step of a later call and never merged with that call's point across a step, so Profundum's Edit Target routing keeps every edit. T3.3 is re-run on top.
 
 [Brief](tasks/T3.40.md)
+
+### T3.41 — Shared: HostTransport reports whether this call's tempo is valid; Seraphis drops its raw ProcessContext read
+
+- Findings: RULE-1203-TEMPO-VALID (found by T3.11)
+- Flags: CROSS-PLUGIN IMPACT
+- Prerequisites: T3.11
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's ruling "T3.11" of 2026-12-03)
+- Estimate: 90 min
+
+HostTransport::tempoValidThisCall lets Seraphis keep FR-056's free-running fallback without reading ProcessContext itself; its ratchet entry goes.
+
+[Brief](tasks/T3.41.md)
+
+### T3.42 — Shared: BlockAutomation ends an episode once delivered, forgets change-only memory at a step, and a state load beats pending values
+
+- Findings: RULE-1203-EPISODE-END (found by T3.3)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND
+- Prerequisites: T3.40
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's ruling "T3.3 (2nd)" of 2026-12-03)
+- Estimate: 180 min
+
+A value delivered in full before a step is no longer pending, an equal value after a step is delivered, and readPending yields nothing while a state load is outstanding, so Profundum's Edit Target routing and its generator keep every edit.
+
+[Brief](tasks/T3.42.md)
 
 ## Phase 4 — Plugin-local fixes
 
