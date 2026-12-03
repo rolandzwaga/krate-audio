@@ -226,12 +226,13 @@ Iterum (`Processor::process`, 152 lines), Vorago (154) and Profundum (220) are s
 |---|---|---|---|---|
 | 1 | The guard | Promote the measurement probe into the permanent block-rate test with a recorded baseline per plugin, the DSP partition check and the CI lint, so that every later task has a red test to turn green; the one critical finding (the unprepared Innexus modal bank, BR-062) is fixed as soon as its rows exist. | 14 | 2100 min (35 h) |
 | 2 | Shared components | Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path. | 26 | 4200 min (70 h) |
-| 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 33 | 8880 min (148 h) |
+| 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 40 | 9720 min (162 h) |
 | 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 11 | 2310 min (38.5 h) |
 | 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 47 | 9900 min (165 h) |
 | 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 17 | 3210 min (53.5 h) |
 | 7 | Close | Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped. | 4 | 750 min (12.5 h) |
-| | Total | | 152 | 31350 min (522.5 h) |
+| 8 | Versions and changelogs | Bump every affected plugin by one patch version and date its changelog section (user request, 2026-12-03). | 1 | 60 min (1 h) |
+| | Total | | 160 | 32250 min (537.5 h) |
 
 Estimates are working time for one agent, including the capped build, the sharded gate, pluginval and clang-tidy. They exclude waiting for a ruling and the integrator's merged gate after each wave.
 
@@ -302,6 +303,15 @@ Tasks that stop for the user's ruling
 | T3.30 | after_result | (1) The shared resolveMainOut needs 2 channels; Innexus has a tested mono-output path (FR-013) that setBusArrangements never lets a host reach. (a) mono-capable shared resolve; (b) drop mono rendering; (c) plugin-local guard. (2) The sc-feedback fingerprint moves (rms -1.0 dB, band distance 1.62 dB); unoptimized builds are byte-identical, so it reads as a /fp:fast artefact of a chaotic scenario. | (a); accept | (1) (a) a shared task first (T3.37): a 1-channel main out resolves, with a matching slicer option; FR-013 stays, nothing is removed. (2) accept the sc-feedback move (user, 2026-12-03) |
 | block_slicer.h:396 | before | clang-tidy cppcoreguidelines-pro-type-member-init: HostBlockSlicer's constructor leaves automation_ uninitialised. When? | next code batch | value-initialise it in the next code batch that rebuilds the slicer's consumers (T3.37 touches block_slicer.h) (user, 2026-12-03) |
 | T3.33 | after_result | R5: an Innexus live sidechain frame can only load at the sample it is emitted, one analysis hop (11.6 ms) later than the 512 render loads it today. The task builds (a): load at the emitting sample, no latency. Accept the result (its reference-sound table shows the sidechain scenarios), or choose (b): report one analysis hop of latency and delay the output, which keeps today's alignment. | (a) | |
+| T3.19 | after_result | T3.19's per-change parameter delivery exposes a shared SVF bug: computeMixTargets builds the Allpass / Peak / shelf mix from the current k, and a snap (snapToTarget at Ruinae note-on) leaves the mix stale; 6 Ruinae presets move up to +11 dB RMS. Ruinae's per-block setFilterType hid it. | shared SVF fix first | (user, 2026-12-03) Shared SVF fix first as its own cross-plugin task T3.39; T3.19 is then re-run unchanged. |
+| T3.3 | after_result | A value a zero-length (parameter-only) call leaves pending is merged into, or overwritten by, a later call's step at the same position, so Profundum's Edit Target routing loses edits (generator: 73 presets differ). (a) call order wins in the shared code; (b) deliver zero-length values at once. Also: may T3.3 change the Profundum tests that pin the old behaviour? | (a); only the named tests | (user, 2026-12-03) (a) call order wins, as new shared task T3.40. T3.3 then re-runs with its touches widened; it may change only: the Profundum_ProcessorLifecycle BR-126 assertion (to the fixed behaviour), the Profundum_ProcessorScriptRender / ScriptRenderRefusals goldens (re-captured through their regen mode), and the atomics tests (render one block before reading, no assertion change). Every other assertion stays. |
+| T3.29 | after_result | (1) T3.29 edited the shared block_automation.h (deliverAllNow / flushPending delivers a carried zero-length point instead of a stale value), outside its brief; it was then gated green over every consumer. (2) The 5 ms drive / tone smoothers move 12 Disrumpo presets (Chua_Circuit -4.1 dB RMS, Chaos_Lead centroid -30 %, Coupled_Chaos 2.9 dB, Fractal_Noise 2.1 dB band distance; os-switch peak +3.3 dB from Discrete delivery). | keep; accept | (user, 2026-12-03) (1) T3.29 commits the shared fix itself (first ruled into T3.40, revised after its consumer gate went green); T3.40 adds only the call-order rule. (2) Accepted; audition later. |
+| T3.6 | after_result | Channel pressure as a Controller value at the 64-sample tick moves Vorago's dense-events band distance 2.19 dB (worst band 485 Hz at -89 dBFS); seed-poly -0.73 dB; no preset moved. | accept | (user, 2026-12-03) Accept. |
+| T3.24 | after_result | The Gradus audition monitor with notes at their offsets (BR-073), short notes sounding (BR-195) and no per-block 1/N gain step (BR-197) moves 27 scenarios and presets beyond 2 dB of band distance (Octave_Rain 9.9, Pedal_Tone_Melody 9.4 dB; Retrigger_Stutter +1.8 dB RMS); no peak beyond 0.5 dB; 4 R-RATE rows. | accept | (user, 2026-12-03) Accept with the 4 R-RATE rows; audition later (f:/tmp/block-rate-fix/T3.24/compare.txt). |
+| T3.9 | after_result | (1) The 64-sample cell cuts (557 samples at 48 kHz) break 2 sections of "Effects chain order matches C-1": the pre-output test tap drops an overrunning slice, and runWanderStage evaluates 36 times per 2048 samples instead of 32; both in code T3.10 owns. (2) 11 effects-wander rows already listed under BR-211 get ~2.2 dB worse in small partitions until T3.11. | (a) tap in T3.9, wander grid in T3.10; accept | (user, 2026-12-03) (1) T3.9 fixes the tap copy (min(n, capacity - cursor)); the wander-grid section moves to T3.10, and T3.9 lands with that section marked as T3.10's. (2) Accepted until T3.11, which must bring the 11 rows back to at least their level before T3.9. |
+| T3.32 | after_result | (1) Innexus sc-feedback (+1.6 dB RMS) and sc-high (+0.7 dB peak) move because the note-on lands at its offset. (2) kInputSourceId, kAnalysisFeedbackId, kResponsivenessId stay BlockStart until T3.33 (onCallStart reads them). (3) 15 preset block-null rows stay listed under BR-057 (silent early return). | accept all three | (user, 2026-12-03) (1) Accepted as purpose. (2) Accepted; T3.33 switches the three IDs to Discrete / Continuous when it empties onCallStart. (3) Accepted; T4.3 owns them. |
+| Phase 8 | before | Bump every plugin the audit changed and turn its changelog lines into a release section? Which bump? | patch | (user, 2026-12-03) Add a final phase that updates the changelogs and bumps version.json of every affected plugin, by PATCH (x.y.Z+1). |
+| Auditions | after_result | Presets and scenarios accepted earlier "audition later": Gradus strum presets, Iterum Reverse/Alternating_Reality, Ruinae Pads/Frozen_Time, Gradus ev-cap, Disrumpo Rossler_Morph and Chaos_Lead. | accept | (user, 2026-12-03) Auditioned and accepted. |
 | T4.11 | before | R19 (BR-191): Innexus's freeze, source and anti-click crossfades fade from one captured sample (a DC level), and the capture advances the oscillator bank by one sample. (a) Fix: crossfade two signals with equal-power gains; every freeze, source switch and anti-click transition changes at 44.1 kHz. (b) Keep. | (a) | |
 | T5.45 | after_verification | BR-183: if the per-type measurement confirms that a drift of Ruinae's granular, wavefolder, comb or phaser types is aliasing or a response the 44.1 kHz render itself carries: (a) the 44.1 kHz render is the reference (B3), the higher rates keep their cleaner response, and the rows are recorded as accepted exceptions, or (b) remove it at 44.1 kHz with oversampling, which changes the 44.1 kHz sound. A per-sample constant found in a processor is fixed without a ruling. | (a) | |
 | T5.46 | after_verification | R2 (BR-049): if the measurement confirms that AllVoice Morph Position steps unsmoothed once per 64-sample mod cell (689 Hz at 44.1 kHz, 3 kHz at 192 kHz): (a) keep the engine cell fixed in samples and leave BR-049 open as a recorded exception, (b) scale Ruinae's cell with the rate (two 64-sample arrays and the portamento chunk), or (c) ramp the AllVoice offsets across the cell as Master Volume already is, which also removes the 44.1 kHz staircase and so changes the 44.1 kHz sound. | (a) | |
@@ -1162,7 +1172,7 @@ Move every plugin's process path onto the shared slicer, automation, cursor, tra
 
 - Findings: BR-108 (high, CONFIRMED), BR-109 (high, CONFIRMED)
 - Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
-- Prerequisites: T3.2
+- Prerequisites: T3.2, T3.40
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -1376,7 +1386,7 @@ The shared `OnePoleSmoother`, stepped per sample, carries master gain (20 ms) an
 
 - Findings: BR-139 (high, CONFIRMED)
 - Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING
-- Prerequisites: T3.15, T3.16
+- Prerequisites: T3.15, T3.16, T3.39
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -1650,6 +1660,34 @@ resolveMainOutAnyWidth and SliceOptions::acceptsMonoOut let Innexus keep its FR-
 The play-edge restart no longer drops the host anchor applied earlier in the same call, so the Gradus sequencer event-out rows at 4096 and 8192 close (ruling "T3.23", part 2).
 
 [Brief](tasks/T3.38.md)
+
+### T3.39 — Shared: SVF mix targets follow the target resonance, so a snap or a target-only change never leaves a stale mix
+
+- Findings: RULE-1203-SVF-MIX-TARGET (found by T3.19)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's ruling "T3.19" of 2026-12-03)
+- Estimate: 150 min
+
+computeMixTargets builds the mix from the target resonance and setResonance recomputes it, so the Allpass / Peak / shelf mix always matches the resonance it is set to, whatever order the setters and snaps come in. T3.19 is re-run unchanged on top.
+
+[Brief](tasks/T3.39.md)
+
+### T3.40 — Shared: a value carried from a parameter-only call is delivered in call order, before a later call's steps
+
+- Findings: RULE-1203-CARRIED-ORDER (found by T3.3)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND
+- Prerequisites: T3.29, T3.37
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's ruling "T3.3" of 2026-12-03)
+- Estimate: 180 min
+
+A curve value a zero-length call leaves pending is delivered before any Discrete or Trigger step of a later call and never merged with that call's point across a step, so Profundum's Edit Target routing keeps every edit. T3.3 is re-run on top.
+
+[Brief](tasks/T3.40.md)
 
 ## Phase 4 — Plugin-local fixes
 
@@ -2738,6 +2776,23 @@ Each leaf `CLAUDE.md` names its allocation test, its block-rate test and baselin
 
 Each plugin's changelog gets one user-facing line per change a user can hear or see (automation and notes that no longer depend on the buffer size, behaviour at 48 to 192 kHz that now matches 44.1 kHz, the design 5.2 changes at 44.1 kHz / 512, crashes and host-visible latency and tail), taken from the fix commits and the recorded rulings, never from the plan alone. The lines go into the open version's section when `version.json` has no tag on origin (Vorago and Profundum 1.1.1 at `e020ff96`), otherwise into a new `## [Unreleased]` section, because no `version.json` may be touched; existing lines stay as they are. It is documentation only (no build, gate or pluginval); the commit message carries the reconciliation of every listed commit and the row-by-row walk of design section 5.2. Brief: [tasks/T7.4.md](tasks/T7.4.md)
 
+## Phase 8 — Versions and changelogs
+
+Bump every plugin the audit changed by one patch version and turn its `## [Unreleased]` changelog lines (T7.4) into that version's section. Added at the user's request of 2026-12-03 (ruling "Phase 8": patch). It is the plan's only change to a `version.json`; phases 1 to 7 still never touch one.
+
+### T8.1 — Every affected plugin: patch version in version.json, its changelog section dated
+
+- Findings: RULE-1203-VERSION-BUMP (no finding of its own: the user's request)
+- Flags: none
+- Prerequisites: T7.4
+- Model: sonnet
+- Runs alone: yes
+- Ruling: none (ruled "Phase 8", 2026-12-03: patch)
+- Estimate: 60 min
+- Touches: `plugins/<plugin>/version.json` and `plugins/<plugin>/CHANGELOG.md` of each affected plugin. New files: none.
+
+Run by the main loop, not in block-rate-fix lanes (text only, no build). For each plugin with an `## [Unreleased]` section from T7.4: if its `version.json` equals its latest tag on origin (`git ls-remote --tags origin`), bump the patch number; if it is already ahead (unreleased), keep it and merge the lines into that version's section. Rename the section to `## [x.y.Z] - <date>`. One commit for the phase, never pushed or tagged. Brief: [tasks/T8.1.md](tasks/T8.1.md)
+
 ## Completion checklist
 
 The plan is complete only when every line below has been checked against the code and against test output produced for that check. Nothing is filled from memory or from a task's own report: open the file, run the test, copy the numbers. A line that cannot be ticked is written down as a gap, with the reason; a table of ticks that was not verified row by row is worse than an honest gap.
@@ -2775,7 +2830,7 @@ The plan is complete only when every line below has been checked against the cod
 
 **4. Nothing was quietly removed.**
 
-- [ ] Every control, parameter, preset, mode and interaction that existed before the plan exists now: the parameter counts of the nine controllers are unchanged or larger, no parameter changed its type at an existing ID, every factory preset still loads (`checkPresetStatePaths` green in every plugin), and no `version.json` was touched.
+- [ ] Every control, parameter, preset, mode and interaction that existed before the plan exists now: the parameter counts of the nine controllers are unchanged or larger, no parameter changed its type at an existing ID, every factory preset still loads (`checkPresetStatePaths` green in every plugin), and no `version.json` was touched in phases 1 to 7 (phase 8 bumps each affected plugin by one patch version, user ruling "Phase 8").
 - [ ] States of released versions still load in every plugin whose state code a STATE-COMPAT task touched; the test that loads the older state is named here.
 - [ ] Every change a user can hear or see has a CHANGELOG line under the plugin's unreleased version, and the list of changes of design section 5.2 was walked row by row to check that.
 
