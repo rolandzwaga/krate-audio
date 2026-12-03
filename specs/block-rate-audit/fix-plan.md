@@ -291,7 +291,16 @@ Tasks that stop for the user's ruling
 | T2.18 | after_result | The exact strum exposes Gradus strum-140 192k-vs-44.1k release_ms (33.6 ms against 39.3 ms, bar 1 ms), BR-070 (T3.23, T3.24); its siblings at the other rates are listed. (A) one ruled row; (B) hold T2.18. | (A) | (A) accept T2.18 with one row, "Gradus_BlockRate_Rate_strum-140_192k\|strum-140\|rate\|192k vs 44.1k\|release_ms  # BR-070 ruled 2026-12-02" (user, 2026-12-02) |
 | T2.17 (arp-dense) | after_result | T2.17's exact free-rate grid moves which Ruinae voice is reused, so three arp-dense block-null rows (44.1k/127, 100, 480; +5.5 to +6.0 dB) fail. The arp events match the 512 render exactly; the cause is BR-246 (a reused idle RuinaeVoice keeps oscillator phase and envelope level; T4.1, after T3.16 and T3.21). (A) three ruled rows; (B) hold T2.17 and T2.18 until T4.1. | (A) | (A) accept T2.17 with the three rows labelled "# BR-246 ruled 2026-12-02"; T4.1 deletes them (user, 2026-12-02) |
 | R-RATE (phases 2-4) | after_result | A block-size fix shifts the 44.1 kHz reference, so a preset or scenario already listed for rate drift can tip over its bar at another rate (47 such [long] rows backed out all nine tasks of the T2.12-T2.26 batch). How are they handled? | rule them | an unlisted failing "rate" row whose scenario or preset already has a listed rate row in that baseline is added next to its siblings as "# <siblings' BR ids, or the exposing task's BR ids> ruled 2026-12-02", never a reason to back a task out; phase 5 removes them. Every other unlisted row stays a regression (user, 2026-12-02) |
-| T3.28 | after_result | R4: Disrumpo's modulation moves from once per host block to an absolute cell, and the audio-driven sources (Env Follower, Transient, Pitch Follower, the sweep envelope) cannot keep today's timing at any cell size. The task builds (a), the 512-sample cell: other routes unchanged at 44.1 kHz / 512, audio-driven routes react up to 11.6 ms later, less the plugin's latency. Accept the result (its reference-sound table lists every factory preset that moved), or choose (b) a 64-sample cell (every modulated preset changes, lag at most 1.5 ms, about 8 times the band calls) or (c) free-running sources on 512 and audio-driven sources on 64. | (a) | |
+| T3.28 | after_result | R4: Disrumpo's modulation moves from once per host block to an absolute cell, and the audio-driven sources (Env Follower, Transient, Pitch Follower, the sweep envelope) cannot keep today's timing at any cell size. The task builds (a), the 512-sample cell: other routes unchanged at 44.1 kHz / 512, audio-driven routes react up to 11.6 ms later, less the plugin's latency. Accept the result (its reference-sound table lists every factory preset that moved), or choose (b) a 64-sample cell (every modulated preset changes, lag at most 1.5 ms, about 8 times the band calls) or (c) free-running sources on 512 and audio-driven sources on 64. | (a) | (b) a 64-sample cell for every source, gated on the CPU lane: if Disrumpo's CPU budget fails, fall back to (c) (free-running sources on 512, audio-driven sources on 64). Chaos/Rossler_Morph and Leads/Chaos_Lead are accepted as they move, not re-voiced. Research: SuperCollider and Pure Data control blocks are 64 samples, Surge 32 moving to 8-16, Bitwig and Vital per sample or audio rate; 11.6 ms puts follower and transient routes after the hit (user, 2026-12-03) |
+| T2.20 (size) | after_result | T2.20's MusicalStepClock (80 B) in TranceGate, plus T3.17's grid offsets and T3.18's smoothers, put sizeof(RuinaeVoice) over its test bar (12392 against < 12288, ruinae_voice_test.cpp:1785; SC-009 itself is 64 KB); member packing recovers at most 48 B. (A) TranceGate by pointer; (C) raise the cap. | (A) | (A) RuinaeVoice holds its TranceGate in a std::unique_ptr built in the voice constructor, as it holds its filters and distortions; the 12288 bar stays (task T3.34) (user, 2026-12-03) |
+| T3.1 | after_result | The shared tailSamplesFromSeconds((release + 1250) / 1000, fs) is one sample short of Profundum's exact ceilMsToSamples in 1756 of 12 M cases (its 1e-9 integer snap). (a) an exact millisecond helper in process_bus.h; (b) accept the snap. | (a) | (a) add tailSamplesFromMilliseconds to plugins/shared/src/processor/process_bus.h with Profundum's exact ceiling and a six-rate unit test (task T3.35); T3.1 then adopts it and deletes ceilMsToSamples (user, 2026-12-03) |
+| T3.4 | after_result | The shared slicer cuts at absolute multiples of 2048 (design 2.4), so an event-free 4096 block at sample 192000 renders as 3 slices; two Vorago tests pin 2 (midi_event_test.cpp:459, param_surface_test.cpp:614). Audio unchanged. Rewrite the tests to the grid rule, or cap from the block start? | rewrite | rewrite both assertions to expect 1 + the absolute multiples of 2048 strictly inside the block (the design 2.4 rule); production code as the lane built it (user, 2026-12-03) |
+| T3.8 | after_result | The shared GridDeliveredValue never lands exactly on a non-zero target (stalls 1-20 ulps short), so Seraphis cannot tell when a value has settled without a private threshold. (a) a shared landing rule first; (b) the same inside T3.8. | (a) | (a) a shared task first (T3.36): onTick snaps to the target within max(1e-4, ulp(target) / (1 - retention)), plus isSettled() and target(); T3.8 then uses them (user, 2026-12-03) |
+| T3.15 | after_result | T3.15 edited six test files without changing an assertion (five one-shot event mocks made repeatable, because the shared event cursor reads each event twice; the oversized-block test grown from 1200 to 5000 samples for the 2048 slice cap), against the brief's "no test edited"; and a Dice point at an offset > 0 now rolls for the next call. Accept? | accept | accept all of it, the Dice timing included. RULE FOR EVERY BRIEF, this phase and every later one: no test ASSERTION may be weakened, removed or changed; other test edits (test doubles, fixtures, workload sizes that keep the assertion's meaning) are allowed and are listed in the task's report (user, 2026-12-03) |
+| T3.18 | after_result | With a master-gain change in the analysis window, THD+N against the dry signal falls 8.2 dB (-19.15 to -27.34 dB): the removed step click (BR-032's purpose); steady state identical (-56.09 dB). Accept? | accept | accept (user, 2026-12-03) |
+| T3.23 | after_result | (1) The Gradus ev-cap audition fingerprint moves beyond 2 dB (band distance 8.1 dB): keys now build the chord at their own samples, so the 8-voice audition pool steals in another order; MIDI output matches the 512 reference. (2) Two sequencer event-out rows (4096, 8192) still fail: ArpeggiatorCore restarts its step clock after the host sync on the transport-start edge. | accept; follow-up task | (1) accept. (2) a follow-up ArpeggiatorCore task (T3.38) syncs after the play-edge restart in the same block; the two rows stay listed until it lands (user, 2026-12-03) |
+| T3.30 | after_result | (1) The shared resolveMainOut needs 2 channels; Innexus has a tested mono-output path (FR-013) that setBusArrangements never lets a host reach. (a) mono-capable shared resolve; (b) drop mono rendering; (c) plugin-local guard. (2) The sc-feedback fingerprint moves (rms -1.0 dB, band distance 1.62 dB); unoptimized builds are byte-identical, so it reads as a /fp:fast artefact of a chaotic scenario. | (a); accept | (1) (a) a shared task first (T3.37): a 1-channel main out resolves, with a matching slicer option; FR-013 stays, nothing is removed. (2) accept the sc-feedback move (user, 2026-12-03) |
+| block_slicer.h:396 | before | clang-tidy cppcoreguidelines-pro-type-member-init: HostBlockSlicer's constructor leaves automation_ uninitialised. When? | next code batch | value-initialise it in the next code batch that rebuilds the slicer's consumers (T3.37 touches block_slicer.h) (user, 2026-12-03) |
 | T3.33 | after_result | R5: an Innexus live sidechain frame can only load at the sample it is emitted, one analysis hop (11.6 ms) later than the 512 render loads it today. The task builds (a): load at the emitting sample, no latency. Accept the result (its reference-sound table shows the sidechain scenarios), or choose (b): report one analysis hop of latency and delay the output, which keeps today's alignment. | (a) | |
 | T4.11 | before | R19 (BR-191): Innexus's freeze, source and anti-click crossfades fade from one captured sample (a DC level), and the capture advances the oscillator bank by one sample. (a) Fix: crossfade two signals with equal-power gains; every freeze, source switch and anti-click transition changes at 44.1 kHz. (b) Keep. | (a) | |
 | T5.45 | after_verification | BR-183: if the per-type measurement confirms that a drift of Ruinae's granular, wavefolder, comb or phaser types is aliasing or a response the 44.1 kHz render itself carries: (a) the 44.1 kHz render is the reference (B3), the higher rates keep their cleaner response, and the rows are recorded as accepted exceptions, or (b) remove it at 44.1 kHz with oversampling, which changes the 44.1 kHz sound. A per-sample constant found in a processor is fixed without a ruling. | (a) | |
@@ -1127,7 +1136,7 @@ Move every plugin's process path onto the shared slicer, automation, cursor, tra
 
 - Findings: ADOPT-T3.1 (resolves in Profundum the duplication half of BR-144, BR-125, BR-142, BR-134 / BR-137 and BR-111)
 - Flags: REFERENCE-SOUND, CPU, BASELINE
-- Prerequisites: T2.5, T2.7
+- Prerequisites: T2.5, T2.7, T3.35
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -1218,7 +1227,7 @@ Move every plugin's process path onto the shared slicer, automation, cursor, tra
 
 - Findings: BR-090 (medium, CONFIRMED), BR-131 (low, CONFIRMED)
 - Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, BASELINE, THREADING
-- Prerequisites: T3.7, T2.10
+- Prerequisites: T3.7, T2.10, T3.36
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -1520,7 +1529,7 @@ Disrumpo takes real policies: band count, Oversample Max, types and toggles are 
 
 - Findings: ADOPT-T3.30 (no finding of its own; removes Innexus's copies for BR-125, BR-144, BR-142 and the list walk of BR-055)
 - Flags: REFERENCE-SOUND, CPU, BASELINE
-- Prerequisites: T2.5, T2.7, T2.6
+- Prerequisites: T2.5, T2.7, T2.6, T3.37
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -1571,6 +1580,76 @@ Every Innexus parameter gets its real policy (Trigger for capture and recall, Di
 The sidechain downmix, feedback mix and `pushSamples` move into `render` per slice, the render is cut where the live pipeline can emit a frame, and a frame is loaded (residual, physics, modulator AM, broadcast) once, at the sample it is emitted, instead of once per call. The analysis feedback becomes a `DelayLine` ring one reference cell long, identical at 44.1 kHz / 512; `maxSlice = 8192` ends the read past `sidechainBuffer_`, and `onCallStart` is deleted.
 
 [Brief](tasks/T3.33.md)
+
+### T3.34 — Ruinae: RuinaeVoice holds its TranceGate by pointer, back under the 12 KB inline bar
+
+- Findings: BR-173 (regression from T2.20, ruled 2026-12-03)
+- Flags: CPU
+- Prerequisites: T3.18
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's rulings of 2026-12-03)
+- Estimate: 60 min
+
+RuinaeVoice holds its TranceGate in a std::unique_ptr built in the voice constructor, so sizeof(RuinaeVoice) is back under the unchanged 12288-byte bar (ruling "T2.20 (size)").
+
+[Brief](tasks/T3.34.md)
+
+### T3.35 — Shared: exact millisecond tail helper tailSamplesFromMilliseconds (process_bus.h)
+
+- Findings: BR-136 (the part T3.1 could not close)
+- Flags: CROSS-PLUGIN IMPACT, MACOS
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's rulings of 2026-12-03)
+- Estimate: 90 min
+
+An exact ceil(ms x fs / 1000) beside tailSamplesFromSeconds, holding Profundum's exact ceiling, with a six-rate test against an integer-exact reference; T3.1 adopts it (ruling "T3.1").
+
+[Brief](tasks/T3.35.md)
+
+### T3.36 — Shared: GridDeliveredValue lands on its target, with isSettled() and target()
+
+- Findings: BR-090 (T3.8's settled query)
+- Flags: CROSS-PLUGIN IMPACT, MACOS
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's rulings of 2026-12-03)
+- Estimate: 90 min
+
+onTick snaps to the target within max(1e-4, ulp / (1 - retention)), as OnePoleSmoother lands; isSettled() and target() let T3.8 stop pushing a settled value (ruling "T3.8").
+
+[Brief](tasks/T3.36.md)
+
+### T3.37 — Shared: a mono-capable main-out resolve and slicer option; HostBlockSlicer value-initialises its automation
+
+- Findings: BR-134 (Innexus's mono path), the block_slicer.h:396 tidy warning
+- Flags: CROSS-PLUGIN IMPACT
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's rulings of 2026-12-03)
+- Estimate: 120 min
+
+resolveMainOutAnyWidth and SliceOptions::acceptsMonoOut let Innexus keep its FR-013 mono render; resolveMainOut stays the stereo guard; automation_ is value-initialised (rulings "T3.30" and "block_slicer.h:396").
+
+[Brief](tasks/T3.37.md)
+
+### T3.38 — Shared: ArpeggiatorCore syncs to the host in the same call as the transport-start restart
+
+- Findings: BR-172 (follow-up found by T3.23)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T3.23
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's rulings of 2026-12-03)
+- Estimate: 150 min
+
+The play-edge restart no longer drops the host anchor applied earlier in the same call, so the Gradus sequencer event-out rows at 4096 and 8192 close (ruling "T3.23", part 2).
+
+[Brief](tasks/T3.38.md)
 
 ## Phase 4 — Plugin-local fixes
 
