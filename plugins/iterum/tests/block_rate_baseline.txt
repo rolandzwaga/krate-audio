@@ -1,195 +1,4 @@
 # Iterum block-rate baseline: rows that fail today; only shrinks (specs/block-rate-audit/)
-null-automation-0|automation|block-null|192k/2048 vs 512|residual_peak_db  # BR-002
-null-automation-0|automation|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-0|automation|block-null|44.1k/1 vs 512|residual_peak_db  # BR-002
-null-automation-0|automation|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-0|automation|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-002
-null-automation-0|automation|block-null|44.1k/127 vs 512|residual_peak_db  # BR-002
-null-automation-0|automation|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-0|automation|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-0|automation|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-0|automation|block-null|44.1k/256 vs 512|residual_peak_db  # BR-002
-null-automation-0|automation|block-null|44.1k/32 vs 512|residual_peak_db  # BR-002
-null-automation-0|automation|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-002
-null-automation-0|automation|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-0|automation|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-0|automation|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-002
-null-automation-0|automation|block-null|96k/32 vs 512|residual_peak_db  # BR-002
-null-automation-1|automation|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-1|automation|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-1|automation|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-1|automation|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-002
-null-automation-1|automation|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-002
-null-automation-1|automation|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-1|automation|block-null|44.1k/2 vs 512|residual_peak_db  # BR-002
-null-automation-1|automation|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-1|automation|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-1|automation|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-1|automation|block-null|44.1k/441 vs 512|residual_peak_db  # BR-002
-null-automation-1|automation|block-null|44.1k/64 vs 512|residual_peak_db  # BR-002
-null-automation-1|automation|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-002
-null-automation-1|automation|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-002
-null-automation-1|automation|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-1|automation|block-null|96k/2048 vs 512|residual_peak_db  # BR-002
-null-automation-1|automation|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-2|automation|block-null|192k/32 vs 512|residual_peak_db  # BR-002
-null-automation-2|automation|block-null|44.1k/100 vs 512|residual_peak_db  # BR-002
-null-automation-2|automation|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-2|automation|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-2|automation|block-null|44.1k/128 vs 512|residual_peak_db  # BR-002
-null-automation-2|automation|block-null|44.1k/16 vs 512|residual_peak_db  # BR-002
-null-automation-2|automation|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-2|automation|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-002
-null-automation-2|automation|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-2|automation|block-null|44.1k/480 vs 512|residual_peak_db  # BR-002
-null-automation-2|automation|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-2|automation|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-2|automation|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-003
-null-automation-2|automation|block-null|44.1k/varying vs 512|residual_peak_db  # BR-002
-null-automation-2|automation|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|192k/2048 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/1 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/127 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/256 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/32 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-003
-null-delay-ramp-0|delay-ramp|block-null|96k/32 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/2 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/441 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/64 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|96k/2048 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-1|delay-ramp|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|192k/32 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/100 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/128 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/16 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/480 vs 512|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|44.1k/varying vs 512|residual_peak_db  # BR-003
-null-delay-ramp-2|delay-ramp|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|192k/2048 vs 512|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/1 vs 512|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/127 vs 512|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/256 vs 512|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/32 vs 512|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-003
-null-mix-0|mix|block-null|96k/32 vs 512|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/2 vs 512|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/441 vs 512|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/64 vs 512|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|96k/2048 vs 512|residual_peak_db  # BR-003
-null-mix-1|mix|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|192k/32 vs 512|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/100 vs 512|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/128 vs 512|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/16 vs 512|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/480 vs 512|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|44.1k/varying vs 512|residual_peak_db  # BR-003
-null-mix-2|mix|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-003
-null-mode-bbd-0|mode-bbd|block-null|192k/2048 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-0|mode-bbd|block-null|44.1k/1 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-0|mode-bbd|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-0|mode-bbd|block-null|44.1k/127 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-0|mode-bbd|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-001
-null-mode-bbd-0|mode-bbd|block-null|96k/32 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-1|mode-bbd|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-1|mode-bbd|block-null|44.1k/2 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-1|mode-bbd|block-null|44.1k/441 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-1|mode-bbd|block-null|96k/2048 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-2|mode-bbd|block-null|192k/32 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-2|mode-bbd|block-null|44.1k/100 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-2|mode-bbd|block-null|44.1k/16 vs 512|residual_peak_db  # BR-001
-null-mode-bbd-2|mode-bbd|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-null-mode-spectral-0|mode-spectral|block-null|192k/2048 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-0|mode-spectral|block-null|44.1k/1 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-0|mode-spectral|block-null|44.1k/1000 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-0|mode-spectral|block-null|44.1k/127 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-0|mode-spectral|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-0|mode-spectral|block-null|44.1k/4096 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-0|mode-spectral|block-null|44.1k/varying+zero vs 512|residual_peak_db  # unassigned
-null-mode-spectral-0|mode-spectral|block-null|96k/32 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-1|mode-spectral|block-null|44.1k/1021 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-1|mode-spectral|block-null|44.1k/1024 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-1|mode-spectral|block-null|44.1k/2 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-1|mode-spectral|block-null|44.1k/441 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-1|mode-spectral|block-null|44.1k/64 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-1|mode-spectral|block-null|44.1k/8192 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-1|mode-spectral|block-null|44.1k/max>actual vs 512|residual_peak_db  # unassigned
-null-mode-spectral-1|mode-spectral|block-null|96k/2048 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-2|mode-spectral|block-null|192k/32 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-2|mode-spectral|block-null|44.1k/100 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-2|mode-spectral|block-null|44.1k/128 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-2|mode-spectral|block-null|44.1k/16 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-2|mode-spectral|block-null|44.1k/2048 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-2|mode-spectral|block-null|44.1k/480 vs 512|residual_peak_db  # unassigned
-null-mode-spectral-2|mode-spectral|block-null|44.1k/varying vs 512|residual_peak_db  # unassigned
-presets-null-0|preset:BBD/Analog_Dreams|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-0|preset:BBD/Synth_Lead|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-1|preset:BBD/Classic_Chorus|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-1|preset:BBD/Vintage_Flange|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-2|preset:BBD/Clean_Repeat|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-3|preset:BBD/Dark_Bucket|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-4|preset:BBD/Drum_Pocket|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-5|preset:BBD/Murky_Depths|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-6|preset:BBD/Space_Echo|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
-presets-null-7|preset:BBD/Subtle_Widen|block-null|44.1k/varying vs 512|residual_peak_db  # BR-001
 presets-rate-0|preset:BBD/Analog_Dreams|rate|192k vs 44.1k|peak_db  # BR-164 ruled 2026-12-02
 presets-rate-0|preset:BBD/Synth_Lead|rate|192k vs 44.1k|release_ms  # BR-164 ruled 2026-12-02
 presets-rate-0|preset:BBD/Synth_Lead|rate|48k vs 44.1k|release_ms  # BR-164 ruled 2026-12-02
@@ -502,8 +311,6 @@ presets-rate-7|preset:Tape/Studio_Reel|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-7|preset:Tape/Studio_Reel|rate|192k vs 44.1k|peak_db  # unassigned
 rate176-automation|automation|rate|176.4k vs 44.1k|centroid_pct  # unassigned
 rate176-delay-ramp|delay-ramp|rate|176.4k vs 44.1k|band_distance_db  # BR-011, BR-163
-rate176-delay-ramp|delay-ramp|rate|176.4k vs 44.1k|peak_db  # BR-011, BR-163
-rate176-delay-ramp|delay-ramp|rate|176.4k vs 44.1k|rms_db  # BR-011, BR-163
 rate176-feedback-max|feedback-max|rate|176.4k vs 44.1k|band_distance_db  # unassigned
 rate176-mode-bbd|mode-bbd|rate|176.4k vs 44.1k|band_distance_db  # BR-164
 rate176-mode-digital|mode-digital|rate|176.4k vs 44.1k|band_distance_db  # BR-011, BR-163
@@ -545,7 +352,9 @@ rate192-mode-spectral|mode-spectral|rate|192k vs 44.1k|peak_db  # BR-165
 rate192-sweep-noise|sweep-noise|rate|192k vs 44.1k|peak_db  # unassigned
 rate192-transport|transport|rate|192k vs 44.1k|peak_db  # unassigned
 rate48-automation|automation|rate|48k vs 44.1k|centroid_pct  # unassigned
+rate48-delay-ramp|delay-ramp|rate|48k vs 44.1k|band_distance_db  # BR-011, BR-163 ruled 2026-12-02
 rate48-feedback-max|feedback-max|rate|48k vs 44.1k|band_distance_db  # unassigned
+rate48-mode-bbd|mode-bbd|rate|48k vs 44.1k|band_distance_db  # BR-164 ruled 2026-12-02
 rate48-mode-digital|mode-digital|rate|48k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate48-mode-digital|mode-digital|rate|48k vs 44.1k|peak_db  # BR-011, BR-163
 rate48-mode-reverse|mode-reverse|rate|48k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
@@ -571,6 +380,7 @@ rate88-mode-spectral|mode-spectral|rate|88.2k vs 44.1k|peak_db  # BR-165
 rate96-automation|automation|rate|96k vs 44.1k|centroid_pct  # unassigned
 rate96-delay-ramp|delay-ramp|rate|96k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate96-delay-ramp|delay-ramp|rate|96k vs 44.1k|peak_db  # BR-011, BR-163
+rate96-delay-ramp|delay-ramp|rate|96k vs 44.1k|rms_db  # BR-011, BR-163 ruled 2026-12-02
 rate96-mode-bbd|mode-bbd|rate|96k vs 44.1k|band_distance_db  # BR-164
 rate96-mode-digital|mode-digital|rate|96k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate96-mode-digital|mode-digital|rate|96k vs 44.1k|peak_db  # BR-011, BR-163

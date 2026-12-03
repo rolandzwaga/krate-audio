@@ -47,6 +47,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <memory>
@@ -271,6 +272,7 @@ public:
         // Clear stale pitch modulation offsets from previous note
         oscAPitchModSemitones_ = 0.0f;
         oscBPitchModSemitones_ = 0.0f;
+        routerRanSinceNoteOn_ = false;
 
         // Retire any glide left over from the previous note. An interrupted
         // glide (progress < 1.0) would otherwise be resumed by the first
@@ -356,6 +358,9 @@ public:
             portamentoSourceFreq_ = noteFrequency_;
             portamentoTargetFreq_ = freq;
             portamentoProgress_ = 0.0f;
+            // The voice sounds the source pitch until the next grid tick
+            // advances the glide (processBlock, BR-033).
+            heldGlideFreq_ = portamentoSourceFreq_;
         }
         noteFrequency_ = freq;
         updateOscFrequencies();
@@ -394,7 +399,26 @@ public:
     /// 9. NaN/Inf flush -> output
     ///
     /// Real-time safe: no allocation, no exceptions, no blocking.
+    ///
+    /// Every call is one grid interval: the voice's block-rate values update
+    /// at its start. For a caller that runs no grid (the voice unit tests).
     void processBlock(float* output, size_t numSamples) noexcept {
+        processBlock(output, numSamples, 0, numSamples);
+    }
+
+    /// @brief Generate a block of samples that lies inside one interval of the
+    /// caller's control grid (BR-033).
+    ///
+    /// @p gridPhase is the phase of the call's first sample in a grid of
+    /// @p gridSamples samples; a call never crosses a grid boundary. The
+    /// block-rate values (OSC A/B pitch, distortion drive and trance-gate depth
+    /// offsets, the Spectral Morph inputs, the Poly glide pitch) update only
+    /// in a call that starts on a tick (gridPhase == 0), from the router's
+    /// value at the last sample before the tick, and hold for the interval.
+    /// So where the host cuts its blocks changes nothing.
+    void processBlock(float* output, size_t numSamples, size_t gridPhase,
+                      size_t gridSamples) noexcept {
+        assert(gridPhase + numSamples <= gridSamples);
         if (!prepared_ || output == nullptr || numSamples == 0) {
             if (output != nullptr) {
                 std::fill(output, output + numSamples, 0.0f);
@@ -411,21 +435,72 @@ public:
             return;
         }
 
+        const bool atTick = gridPhase == 0;
+        bool oscFrequenciesStale = false;
+
+        // A grid tick takes the block-rate values from the router: its offsets
+        // are those of the last sample computed, the end of the previous
+        // interval. Until the new note's first sample, OSC pitch keeps the zero
+        // noteOn() set rather than the previous note's last offset.
+        if (atTick) {
+            if (routerRanSinceNoteOn_) {
+                const float newOscAPitchMod =
+                    modRouter_.getOffset(VoiceModDest::OscAPitch)
+                    * modDestScales_[static_cast<size_t>(VoiceModDest::OscAPitch)];
+                const float newOscBPitchMod =
+                    modRouter_.getOffset(VoiceModDest::OscBPitch)
+                    * modDestScales_[static_cast<size_t>(VoiceModDest::OscBPitch)];
+                if (newOscAPitchMod != oscAPitchModSemitones_
+                    || newOscBPitchMod != oscBPitchModSemitones_) {
+                    oscAPitchModSemitones_ = newOscAPitchMod;
+                    oscBPitchModSemitones_ = newOscBPitchMod;
+                    oscFrequenciesStale = true;
+                }
+            }
+            // The Gate Output source: the gate runs after the per-sample
+            // modulation loop, so the loop reads one gate value per interval.
+            heldGateValue_ = getGateValue();
+            heldDriveOffset_ =
+                modRouter_.getOffset(VoiceModDest::DistortionDrive)
+                * modDestScales_[static_cast<size_t>(VoiceModDest::DistortionDrive)];
+            heldGateDepthOffset_ =
+                modRouter_.getOffset(VoiceModDest::TranceGateDepth)
+                * modDestScales_[static_cast<size_t>(VoiceModDest::TranceGateDepth)];
+            heldSpectralOscALevel_ =
+                modRouter_.getOffset(VoiceModDest::OscALevel)
+                * modDestScales_[static_cast<size_t>(VoiceModDest::OscALevel)];
+            heldSpectralOscBLevel_ =
+                modRouter_.getOffset(VoiceModDest::OscBLevel)
+                * modDestScales_[static_cast<size_t>(VoiceModDest::OscBLevel)];
+            heldSpectralMorphOffset_ =
+                modRouter_.getOffset(VoiceModDest::MorphPosition)
+                * modDestScales_[static_cast<size_t>(VoiceModDest::MorphPosition)];
+            heldSpectralTiltOffset_ =
+                modRouter_.getOffset(VoiceModDest::SpectralTilt)
+                * modDestScales_[static_cast<size_t>(VoiceModDest::SpectralTilt)];
+        }
+
         // Per-voice portamento ramp (073-per-step-mods, FR-034)
-        // Advance portamento at block rate: compute interpolated frequency
-        // and update oscillators before block processing.
+        // The glide advances by whole grid intervals: a tick advances it
+        // across the interval and the interval renders at the frequency it
+        // ends on. Every call of a running glide sets that held frequency, so
+        // it also overrides the note's target pitch the engine sets before
+        // each piece.
         if (portamentoProgress_ < 1.0f && portamentoTimeMs_ > 0.0f
             && portamentoSourceFreq_ > 0.0f && portamentoTargetFreq_ > 0.0f) {
-            float portaIncrement = static_cast<float>(numSamples)
-                / (portamentoTimeMs_ * 0.001f * static_cast<float>(sampleRate_));
-            portamentoProgress_ = std::min(portamentoProgress_ + portaIncrement, 1.0f);
-            // Exponential interpolation for perceptually linear pitch glide
-            float currentFreq = portamentoSourceFreq_
-                * std::pow(portamentoTargetFreq_ / portamentoSourceFreq_,
-                           portamentoProgress_);
-            noteFrequency_ = currentFreq;
-            updateOscFrequencies();
+            if (atTick) {
+                const float portaIncrement = static_cast<float>(gridSamples)
+                    / (portamentoTimeMs_ * 0.001f * static_cast<float>(sampleRate_));
+                portamentoProgress_ = std::min(portamentoProgress_ + portaIncrement, 1.0f);
+                // Exponential interpolation for perceptually linear pitch glide
+                heldGlideFreq_ = portamentoSourceFreq_
+                    * std::pow(portamentoTargetFreq_ / portamentoSourceFreq_,
+                               portamentoProgress_);
+            }
+            noteFrequency_ = heldGlideFreq_;
+            oscFrequenciesStale = true;
         }
+        if (oscFrequenciesStale) updateOscFrequencies();
 
         // Step 1: Generate OSC A
         oscA_.processBlock(oscABuffer_.data(), numSamples);
@@ -443,16 +518,11 @@ public:
             // A-vs-B balance.
             //
             // spectralMorph_ is block-based, so OscLevel modulation is block-rate
-            // in this mode: the offset is sampled once per block rather than per
-            // sample.
+            // in this mode: the offset is the one the last grid tick took.
             const float blockOscALevel = std::clamp(
-                oscALevel_ + modRouter_.getOffset(VoiceModDest::OscALevel)
-                    * modDestScales_[static_cast<size_t>(VoiceModDest::OscALevel)],
-                0.0f, 1.0f);
+                oscALevel_ + heldSpectralOscALevel_, 0.0f, 1.0f);
             const float blockOscBLevel = std::clamp(
-                oscBLevel_ + modRouter_.getOffset(VoiceModDest::OscBLevel)
-                    * modDestScales_[static_cast<size_t>(VoiceModDest::OscBLevel)],
-                0.0f, 1.0f);
+                oscBLevel_ + heldSpectralOscBLevel_, 0.0f, 1.0f);
 
             if (blockOscALevel != 1.0f) {
                 for (size_t i = 0; i < numSamples; ++i) oscABuffer_[i] *= blockOscALevel;
@@ -461,24 +531,18 @@ public:
                 for (size_t i = 0; i < numSamples; ++i) oscBBuffer_[i] *= blockOscBLevel;
             }
 
-            // Per-voice MorphPosition modulation (R-023): block-rate, from the
-            // previous block's router offset, like the OscLevel offsets above.
+            // Per-voice MorphPosition modulation (R-023): block-rate, the offset
+            // the last grid tick took, like the OscLevel offsets above.
             // The per-sample crossfade path that applies it is CrossfadeMix only.
-            const float blockMorphOffset =
-                modRouter_.getOffset(VoiceModDest::MorphPosition)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::MorphPosition)];
             spectralMorph_->setMorphAmount(
-                std::clamp(mixPosition_ + blockMorphOffset, 0.0f, 1.0f));
+                std::clamp(mixPosition_ + heldSpectralMorphOffset_, 0.0f, 1.0f));
 
             // Per-voice SpectralTilt modulation (R-025): the same block-rate
             // scheme. Applied here, before the frames run, on top of the base
             // tilt; setMixTilt() only stores the base, so the engine's
             // per-sub-block base forward cannot discard the offset.
-            const float blockTiltOffset =
-                modRouter_.getOffset(VoiceModDest::SpectralTilt)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::SpectralTilt)];
             spectralMorph_->setSpectralTilt(
-                std::clamp(mixTilt_ + blockTiltOffset, -12.0f, 12.0f));
+                std::clamp(mixTilt_ + heldSpectralTiltOffset_, -12.0f, 12.0f));
 
             // SpectralMorph mode: FFT-based spectral interpolation (FR-006)
             spectralMorph_->processBlock(oscABuffer_.data(), oscBBuffer_.data(),
@@ -531,7 +595,7 @@ public:
                 filterEnvVal,
                 modEnvVal,
                 lfoVal,
-                getGateValue(),
+                heldGateValue_,
                 velocity_,
                 keyTrackValue,
                 aftertouch_
@@ -598,46 +662,19 @@ public:
             output[i] = ampEnvVal;
         }
 
-        // Store OscAPitch/OscBPitch modulation offsets for next block
-        // (applied via updateOscFrequencies() which is called before oscillator rendering)
-        {
-            const float newOscAPitchMod =
-                modRouter_.getOffset(VoiceModDest::OscAPitch)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::OscAPitch)];
-            const float newOscBPitchMod =
-                modRouter_.getOffset(VoiceModDest::OscBPitch)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::OscBPitch)];
-            if (newOscAPitchMod != oscAPitchModSemitones_
-                || newOscBPitchMod != oscBPitchModSemitones_) {
-                oscAPitchModSemitones_ = newOscAPitchMod;
-                oscBPitchModSemitones_ = newOscBPitchMod;
-                updateOscFrequencies();
-            }
-        }
+        routerRanSinceNoteOn_ = true;
 
-        // Apply DistortionDrive modulation at block rate
-        {
-            const float driveModOffset =
-                modRouter_.getOffset(VoiceModDest::DistortionDrive)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::DistortionDrive)];
-            if (driveModOffset != 0.0f) {
-                const float effectiveDrive = std::clamp(
-                    distortionDrive_ + driveModOffset, 0.0f, 1.0f);
-                setActiveDistortionDrive(effectiveDrive);
-            }
-        }
+        // Apply DistortionDrive modulation at block rate: the offset the last
+        // grid tick took, over the base drive, in every call. Also a zero
+        // offset: skipping it left the previous offset standing until the
+        // processor's next per-call base write, so the drive depended on where
+        // the host cut its blocks. base + 0 is what that write sets.
+        setActiveDistortionDrive(std::clamp(
+            distortionDrive_ + heldDriveOffset_, 0.0f, 1.0f));
 
-        // Apply TranceGateDepth modulation at block rate
-        {
-            const float gateDepthModOffset =
-                modRouter_.getOffset(VoiceModDest::TranceGateDepth)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::TranceGateDepth)];
-            if (gateDepthModOffset != 0.0f) {
-                const float effectiveDepth = std::clamp(
-                    tranceGateDepth_ + gateDepthModOffset, 0.0f, 1.0f);
-                tranceGate_.setDepth(effectiveDepth);
-            }
-        }
+        // Apply TranceGateDepth modulation at block rate, likewise
+        tranceGate_.setDepth(std::clamp(
+            tranceGateDepth_ + heldGateDepthOffset_, 0.0f, 1.0f));
 
         // Step 5: Distortion (FR-013 through FR-015)
         if (distortionType_ != RuinaeDistortionType::Clean && distortionMix_ > 0.0f) {
@@ -2148,6 +2185,20 @@ private:
     float portamentoSourceFreq_{0.0f};  ///< Frequency at start of portamento
     float portamentoTargetFreq_{0.0f};  ///< Target frequency
     float portamentoProgress_{1.0f};    ///< 0.0 = start, 1.0 = complete
+    float heldGlideFreq_{0.0f};         ///< Glide pitch the last grid tick took (BR-033)
+
+    // Block-rate modulation offsets (router offset x destination scale) the
+    // last grid tick of processBlock took; held for the interval (BR-033).
+    float heldGateValue_{1.0f};         ///< Gate Output source value, read at the tick
+    float heldDriveOffset_{0.0f};
+    float heldGateDepthOffset_{0.0f};
+    float heldSpectralOscALevel_{0.0f};
+    float heldSpectralOscBLevel_{0.0f};
+    float heldSpectralMorphOffset_{0.0f};
+    float heldSpectralTiltOffset_{0.0f};
+    /// False from noteOn() until processBlock computes the router for the note:
+    /// a tick before that keeps the OSC pitch offsets noteOn() cleared.
+    bool routerRanSinceNoteOn_{false};
 };
 
 } // namespace Krate::DSP

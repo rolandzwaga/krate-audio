@@ -15,8 +15,12 @@
 // ==============================================================================
 
 #include "public.sdk/source/vst/vstaudioeffect.h"
+#include "processor/block_slicer.h"
+#include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/crossfade_utils.h>
 #include <krate/dsp/core/dsp_utils.h>
+#include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/effects/bbd_delay.h>
 #include <krate/dsp/effects/digital_delay.h>
 #include <krate/dsp/effects/pattern_freeze_mode.h>
@@ -39,8 +43,12 @@
 #include "parameters/tape_params.h"
 #include "parameters/dropdown_mappings.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <bitset>
+#include <cstddef>
+#include <memory>
 #include <vector>
 
 namespace Iterum {
@@ -116,16 +124,47 @@ public:
     /// Test access to the MultiTap DSP (read-only)
     [[nodiscard]] const Krate::DSP::MultiTapDelay& multiTapDelayForTest() const noexcept { return multiTapDelay_; }
 
+    /// Test seam (read-only): the samples the mode-crossfade and spectral-fade work buffers hold, the smallest of them
+    [[nodiscard]] size_t renderCapacityForTest() const noexcept {
+        return std::min({crossfadeInputL_.size(), crossfadeBufferL_.size(), spectralFadeL_.size()});
+    }
+
+    /// The slicer's parameter-queue capacity: at least every parameter the controller registers (asserted in
+    /// host_block_above_maximum_test.cpp)
+    static constexpr std::size_t kMaxQueues = 1024;
+
+    /// The slice cap (block-rate design 3 "Iterum"): no slice is longer, cut on absolute multiples of it, whatever
+    /// maximum the host declared. Every engine and work buffer a slice renders into is prepared to it.
+    static constexpr std::size_t kMaxSlice = 2048;
+
+    // --- The shared host-block slicer's handler (block_slicer.h; block-rate adoption steps 1 to 3, T3.25, T3.26) ---
+    /// Discrete for every ID the controller registers with stepCount > 0 (at its offset), Continuous for the rest (at
+    /// the reference-cell ticks; design 2.3, ruling R1 (a)).
+    [[nodiscard]] Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) const noexcept;
+    /// One delivered value, routed by ID range (normalized 0.0 to 1.0).
+    void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
+    /// After the values of one position: the mode-change detection (the 50 ms crossfade starts here), and the engine
+    /// setters when the position is not a cell tick (a Discrete delivery) or the mode changed.
+    void onParamsDelivered(std::size_t offset) noexcept;
+    /// Every reference-cell tick: the engine setters of the playing mode(s), once per cell (design 2.9).
+    void onCell(std::size_t offset) noexcept;
+    /// The first slice after activation: the output-gain smoother stands on the gain (ruling R3).
+    void snapToParameters() noexcept;
+    /// Iterum has no event input: nothing to do with an event.
+    void onEvent(const Steinberg::Vst::Event& /*e*/) noexcept {}
+    /// The mode (or the mode crossfade) and the smoothed output gain for the samples [offset, offset + n).
+    void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+
 protected:
     // ==========================================================================
     // Parameter Handling
     // ==========================================================================
 
-    /// Process parameter changes from the input queue
-    /// Called at the start of each process() call
-    void processParameterChanges(Steinberg::Vst::IParameterChanges* changes);
+    /// Every engine setter of one mode (and, for Spectral, the FFT Size switch), from the parameter atomics. Runs at
+    /// each cell tick and at a Discrete delivery off a tick (block-rate T3.26), never per slice.
+    void applyModeParams(int mode) noexcept;
 
-    /// Process a single mode's output into the given buffers
+    /// Process a single mode's output into the given buffers (the engine's process call; applyModeParams set it up)
     /// @param mode The delay mode to process
     /// @param inputL Left input buffer
     /// @param inputR Right input buffer
@@ -154,8 +193,42 @@ private:
     // Sample rate for DSP calculations
     double sampleRate_ = 44100.0;
 
-    // Maximum expected block size (for buffer pre-allocation)
-    Steinberg::int32 maxBlockSize_ = 0;
+    // ==========================================================================
+    // The shared host-block slicer (T3.25)
+    // ==========================================================================
+    // Heap-allocated with the object: about 300 KiB, too large for a Processor that lives on a stack (tests, tools).
+    using Slicer = Krate::Plugins::HostBlockSlicer<kMaxQueues>;
+    std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
+
+    /// The reference cell (block-rate design 2.9), handed to the slicer: Continuous delivery and onCell.
+    Krate::DSP::ControlClock cell_;
+
+    /// Bounds of the IDs Iterum registers (plugin_ids.h: the Freeze range is the last).
+    static constexpr std::size_t kParamIdLimit = static_cast<std::size_t>(kFreezeEndId) + 1;
+    /// The IDs the controller registers with stepCount > 0 (Discrete), filled in the constructor from the same
+    /// registration code the controller runs (parameters/*_params.h).
+    std::bitset<kParamIdLimit> steppedIds_;
+
+    /// True from onCell at a tick to the end of that slice's render(): onParamsDelivered at the same position does not
+    /// run the setters a second time.
+    bool cellApplied_ = false;
+
+    /// Output gain smoother (block-rate design 2.12, ruling R3: 20 ms, the output-gain time of Profundum and Seraphis).
+    static constexpr float kOutputGainSmoothMs = 20.0f;
+    Krate::DSP::OnePoleSmoother gainSmoother_{1.0f};
+
+    /// Raised by setState (message thread) before the slicer's state-load request; the audio thread takes it in
+    /// onParamsDelivered and snaps the gain smoother to the loaded gain. While it stands, getState lays no pending
+    /// host value onto the loaded state (the slicer drops them at its next call).
+    std::atomic<bool> stateLoaded_{false};
+
+    /// kMaxSlice zeros, allocated in setupProcessing: the input of a call whose input bus is missing or inactive.
+    std::vector<float> silence_;
+
+    /// The call being rendered, resolved in process() around slicer_->run() for render().
+    Krate::Plugins::StereoOut callOut_{};
+    const float* callInL_ = nullptr;
+    const float* callInR_ = nullptr;
 
     // ==========================================================================
     // Mode Crossfade State (spec 041-mode-switch-clicks)

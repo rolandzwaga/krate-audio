@@ -54,6 +54,7 @@
 #include "unnatural/unnatural_zone.h"
 #include "voice_common_params.h"
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/adsr_envelope.h>
 #include <krate/dsp/processors/modal_resonator_bank.h>
@@ -317,8 +318,8 @@ public:
 
     /// T1.11 (MB-008, MB-026, MB-151, MB-159, MB-237): the pitch envelope,
     /// tension glide, Material Morph and the wire-coupling energy follower run
-    /// on a fixed grid of voice time: a control step at every sample where
-    /// voiceSampleCount_ % controlGridSamples() == 0, whatever the host block
+    /// on a fixed grid of voice time: a control step at every tick of the
+    /// voice's ControlClock (controlClock_), whatever the host block
     /// size. Each step that retunes the modal bank snaps its coefficients, so
     /// the bank's per-call smoothing never turns the sweep into a lag of
     /// 2 ms x host block. 32 samples at 48 kHz (0.67 ms), the decimation
@@ -334,8 +335,12 @@ public:
     static constexpr int kControlGridSamples = 32;
     static constexpr double kControlGridReferenceRate = 48000.0;
 
-    /// T4.39: the control grid in samples at this voice's rate.
-    [[nodiscard]] int controlGridSamples() const noexcept { return controlGridSamples_; }
+    /// T4.39: the control grid in samples at this voice's rate (block-rate
+    /// T3.13: the interval of the voice's ControlClock).
+    [[nodiscard]] int controlGridSamples() const noexcept
+    {
+        return static_cast<int>(controlClock_.interval());
+    }
 
     /// T1.13 (MB-052): the voice's auto-release. Once the voice output (after
     /// level, before pan: what VoicePool used to measure) has stayed below
@@ -456,10 +461,10 @@ private:
             1.0 - std::exp(-1.0 / (static_cast<double>(kLevelSmoothMs) * 0.001 * sampleRate)));
         // T4.39: the control grid is kControlGridSamples at 48 kHz, the same
         // length of time at every rate (exactly 32 at 48 kHz by the branch).
-        controlGridSamples_ = (sampleRate == kControlGridReferenceRate)
-            ? kControlGridSamples
-            : std::max(1, static_cast<int>(std::lround(
-                  static_cast<double>(kControlGridSamples) * sampleRate / kControlGridReferenceRate)));
+        // Block-rate T3.13 (BR-145, design 2.8, ruling R12 (a)): the grid is a
+        // ControlClock in voice time with that interval.
+        controlClock_.prepare(Krate::DSP::ControlClock::referenceTime(
+            static_cast<std::size_t>(kControlGridSamples), sampleRate, kControlGridReferenceRate));
 
         exciterBank_.prepare(sampleRate, voiceId);
         bodyBank_.prepare(sampleRate, voiceId);
@@ -480,7 +485,7 @@ private:
         const float energyAlpha = std::exp(-1.0f /
             (0.02f * static_cast<float>(sampleRate)));
         energyAlphaGrid_ =
-            std::pow(energyAlpha, static_cast<float>(controlGridSamples_));
+            std::pow(energyAlpha, static_cast<float>(controlGridSamples()));
         // T2.12: exactly 1 at the calibration rate by a branch (fast-math may
         // turn the division into a reciprocal multiply that misses 1.0), so
         // 44.1 kHz renders stay bit-identical.
@@ -954,7 +959,7 @@ public:
         // cleared the states, so the snap (inside pushModes) is click-free,
         // and the strike-norm probe below measures the bank at the pitch the
         // note starts at.
-        voiceSampleCount_  = 0;
+        controlClock_.reset();
         quietRunSamples_   = 0;      // T1.13: re-arm the auto-release
         releaseLatched_    = false;
         lastPushedPitchHz_ = initialPitchHz;
@@ -1819,7 +1824,7 @@ private:
             }
 
             trackQuietRun(out + offset, chunk);
-            voiceSampleCount_ += chunk;
+            controlClock_.advance(static_cast<std::size_t>(chunk));
             offset    += chunk;
             remaining -= chunk;
         }
@@ -1978,7 +1983,7 @@ private:
                             p += n;
                         }
                         trackQuietRun(out + offset, len);
-                        voiceSampleCount_ += len;
+                        controlClock_.advance(static_cast<std::size_t>(len));
                         offset += len;
                     }
                     // T1.7 (MB-027): processSampleNoSmooth never culls silent
@@ -2613,7 +2618,7 @@ private:
         // afterwards.
         const int strikes = (strikeCount > 0) ? strikeCount : strikeProbeCount(exciterType, 1);
         const int holdReads = std::clamp(
-            static_cast<int>(std::lround(kTensionRefHoldSec * sr / static_cast<float>(controlGridSamples_))),
+            static_cast<int>(std::lround(kTensionRefHoldSec * sr / static_cast<float>(controlGridSamples()))),
             1, kTensionRefHoldMaxReads);
         // T4.42: controlStep's tension law (Membrane only, as isTensionActive).
         const float glideAmt =
@@ -2660,7 +2665,7 @@ private:
                 {
                     // T4.42: controlStep's pitch push at each grid point.
                     const float basePitchHz = sweep ? pitchEnv.process() : naturalFundamentalHz_;
-                    if (i % controlGridSamples_ == 0)
+                    if (i % controlGridSamples() == 0)
                     {
                         const float eNorm =
                             std::min(bank.getModalAmplitudeSq() / glideRefAmpSq, 1.0f);
@@ -2685,7 +2690,7 @@ private:
                     peak = a;
                     lastMaxIndex = i;
                 }
-                if ((i + 1) % controlGridSamples_ == 0)
+                if ((i + 1) % controlGridSamples() == 0)
                 {
                     const float ampSq = bank.getModalAmplitudeSq();
                     maxAmpSq = std::max(maxAmpSq, ampSq);
@@ -2940,7 +2945,7 @@ private:
                 // controlStep's pitch push at each grid point, then the
                 // block-rate smoothing pass the renderers run per chunk.
                 const float basePitchHz = sweep ? pitchEnv.process() : naturalFundamentalHz_;
-                if (i % controlGridSamples_ == 0)
+                if (i % controlGridSamples() == 0)
                 {
                     float pitchHz = basePitchHz;
                     if (tension)
@@ -3883,15 +3888,17 @@ private:
     /// Start a renderer chunk of at most `maxLen` samples while the grid is
     /// active: cut it at the next grid point, run controlStep when it starts
     /// on one, and advance the modulators over its other samples. Returns
-    /// the chunk length; the caller renders it and adds it to
-    /// voiceSampleCount_.
+    /// the chunk length; the caller renders it and advances controlClock_
+    /// by it.
     [[nodiscard]] int beginControlChunk(Krate::DSP::ModalResonatorBank& sharedBank,
                                         int maxLen) noexcept
     {
-        const int phase = static_cast<int>(voiceSampleCount_ % controlGridSamples_);
-        const int len = std::min(maxLen, controlGridSamples_ - phase);
+        const bool onTick = controlClock_.atTick();
+        const int toNextTick = onTick ? controlGridSamples()
+                                      : static_cast<int>(controlClock_.samplesToNextTick());
+        const int len = std::min(maxLen, toNextTick);
         int ticks = len;
-        if (phase == 0)
+        if (onTick)
         {
             controlStep(sharedBank);
             --ticks;
@@ -3915,8 +3922,8 @@ private:
         if (!releaseLatched_
             && !autoReleaseBypassed_
             && !isSustainHeld()
-            && voiceSampleCount_ % controlGridSamples_ == 0
-            && voiceSampleCount_ >= autoReleaseGraceSamples_
+            && controlClock_.atTick()
+            && controlClock_.position() >= autoReleaseGraceSamples_
             && quietRunSamples_ >= autoReleaseHoldSamples_)
             noteOff();
     }
@@ -3931,12 +3938,12 @@ private:
     {
         if (releaseLatched_)
             return maxLen;
-        const std::int64_t now = voiceSampleCount_;
+        const std::int64_t now = controlClock_.position();
         const std::int64_t earliest = std::max<std::int64_t>(
             autoReleaseGraceSamples_,
             now + std::max(1, autoReleaseHoldSamples_ - quietRunSamples_));
-        const std::int64_t gridPoint =
-            (earliest + controlGridSamples_ - 1) / controlGridSamples_ * controlGridSamples_;
+        const auto grid = static_cast<std::int64_t>(controlClock_.interval());
+        const std::int64_t gridPoint = (earliest + grid - 1) / grid * grid;
         return static_cast<int>(std::min<std::int64_t>(maxLen, gridPoint - now));
     }
 
@@ -4043,8 +4050,9 @@ private:
         const bool pitchDirty =
             std::abs(pitchHz - lastPushedPitchHz_) > 1e-6f * pitchHz;
         const bool morphPushDue = pitchDirty
-            || voiceSampleCount_ - lastMorphPushSample_
-                   >= static_cast<std::int64_t>(kMorphPushMinGridPoints) * controlGridSamples_;
+            || controlClock_.position() - lastMorphPushSample_
+                   >= static_cast<std::int64_t>(kMorphPushMinGridPoints)
+                          * static_cast<std::int64_t>(controlClock_.interval());
         const bool morphDirty = morph && m != lastPushedMorph_
             && ((std::abs(m - lastPushedMorph_) >= kMorphDirtyStep && morphPushDue)
                 || m == unnaturalZone_.materialMorph.getEnd());
@@ -4059,7 +4067,7 @@ private:
         {
             refreshBodyForMaterialOnBank(m);
             lastPushedMorph_ = m;
-            lastMorphPushSample_ = voiceSampleCount_;
+            lastMorphPushSample_ = controlClock_.position();
         }
         if (bodyBank_.getCurrentType() == BodyModelType::String)
         {
@@ -4381,13 +4389,16 @@ private:
     float energyAlphaGrid_      = 0.0f;  // follower coeff per control-grid step
     float energyRateNorm_       = 1.0f;  // (44.1 kHz / sr)^2, T2.12
 
-    // T1.11 control grid: samples rendered since noteOn, and the pitch (Hz,
-    // including the tension factor) and morph material last pushed into the
-    // body. Grid points sit at voiceSampleCount_ % controlGridSamples() == 0.
-    std::int64_t voiceSampleCount_  = 0;
+    // T1.11 control grid: the voice-time clock (block-rate T3.13, BR-145: a
+    // ControlClock, reset at noteOn, advanced by every rendered sample; its
+    // position is the samples rendered since noteOn, its ticks the grid
+    // points, interval controlGridSamples() from prepareComponents), and the
+    // pitch (Hz, including the tension factor) and morph material last pushed
+    // into the body.
+    Krate::DSP::ControlClock controlClock_;
     float        lastPushedPitchHz_ = 0.0f;
     float        lastPushedMorph_   = 0.0f;
-    // T6.11 cost round 2: voiceSampleCount_ at the last morph push (0 at
+    // T6.11 cost round 2: the clock's position at the last morph push (0 at
     // noteOn, where the strike's material is pushed).
     std::int64_t lastMorphPushSample_ = 0;
     // T1.12: lastPushedPitchHz_ / naturalFundamentalHz_, the ratio pushModes
@@ -4399,8 +4410,6 @@ private:
     // quiet threshold (T8.7: kAutoReleaseBelowTail under the tail's peak
     // sample), and whether the voice was released (by MIDI or
     // by the auto-release) since its noteOn.
-    // T4.39: the control grid at this voice's rate (controlGridSamples()).
-    int  controlGridSamples_      = kControlGridSamples;
     int  autoReleaseGraceSamples_ = 0;
     int  autoReleaseHoldSamples_  = 0;
     int  quietRunSamples_         = 0;

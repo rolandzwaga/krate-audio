@@ -411,6 +411,10 @@ TEST_CASE("Selected-pad proxy: a Body menu gesture reclassifies the pad",
         changes.addChange(padId(3, offset), value);
         processBlock(*reference, &changes);
     }
+    // Block-rate T3.14: the pitch-envelope time is Continuous; a point at sample
+    // 256 is delivered at the next reference-cell tick (557 at 48 kHz), in this block.
+    processBlock(*proc, nullptr);
+    processBlock(*reference, nullptr);
 
     const auto got = matrixOf(*proc);
     const auto want = matrixOf(*reference);

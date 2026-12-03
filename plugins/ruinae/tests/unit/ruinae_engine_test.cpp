@@ -2778,3 +2778,89 @@ TEST_CASE("RuinaeEngine: self-osc filter with key tracking is not re-kicked per 
         }
     }
 }
+
+// The modulation cell grid counts absolute samples: after any sequence of call
+// lengths the next cell starts where 64-sample cells from the reset fall
+// (block-rate audit T3.16; the processor's controller clock relies on it).
+TEST_CASE("RuinaeEngine_ModCellGrid_CountsAbsoluteSamples", "[ruinae][engine][block-rate]") {
+    constexpr size_t kMaxBlock = 2048;
+    constexpr size_t kTotal = 20000;
+    const size_t cell = RuinaeEngine::modCellSamples();
+    REQUIRE(cell == 64);
+
+    RuinaeEngine engine;
+    engine.prepare(44100.0, kMaxBlock);
+    engine.reset();
+    engine.noteOn(60, 100);
+
+    std::vector<float> left(kMaxBlock), right(kMaxBlock);
+    const std::array<size_t, 7> lengths{1, 7, 64, 100, 441, 513, 2048};
+    size_t rendered = 0;
+    REQUIRE(engine.samplesToNextModCell() == 0);
+    for (size_t call = 0; rendered < kTotal; ++call) {
+        const size_t n = std::min(lengths[call % lengths.size()], kTotal - rendered);
+        engine.processBlock(left.data(), right.data(), n);
+        rendered += n;
+        INFO("call " << call << ", length " << n << ", rendered " << rendered);
+        REQUIRE(engine.samplesToNextModCell() == (cell - (rendered % cell)) % cell);
+        CHECK(engine.modCellClock().position() == static_cast<std::int64_t>(rendered));
+    }
+    REQUIRE(rendered == kTotal);
+}
+
+// BR-033 (block-rate audit T3.17): the Poly portamento of an arp Slide step advanced by each voice call's length and
+// rendered the call at the frequency it ended on, and the engine cuts its voice calls at host-block ends. A 64-sample
+// stair at 512-sample blocks, a continuous glide at 1-sample blocks. The glide steps on the engine's 64-sample cell,
+// so every block size renders the same samples. Slide events at offsets off the 64-sample grid; each host block is
+// split at the events, as the processor does.
+TEST_CASE("RuinaeEngine: poly arp-slide glide is block-size invariant", "[ruinae-engine][legato][block-rate]") {
+    constexpr size_t kLen = 44100;
+    struct Ev { size_t at; uint8_t a; uint8_t b; bool legato; };
+    // A held two-note chord, slid up two octaves, then back down one.
+    const std::array<Ev, 3> events{{{1000, 48, 55, false}, {9001, 72, 79, true}, {20011, 60, 67, true}}};
+
+    const auto render = [&](size_t blockSize) {
+        RuinaeEngine engine;
+        engine.prepare(44100.0, 2048);
+        engine.setMode(VoiceMode::Poly);
+        engine.setOscAParam(OscParam::Waveform, 0.0f);  // sine
+        engine.setFilterCutoff(20000.0f);
+        engine.setAmpSustain(1.0f);
+        engine.setSlideTime(50.0f);
+        std::vector<float> left(kLen, 0.0f);
+        std::vector<float> right(kLen, 0.0f);
+        size_t next = 0;
+        for (size_t pos = 0; pos < kLen;) {
+            const size_t blockEnd = std::min(kLen, pos + blockSize);
+            while (pos < blockEnd) {
+                while (next < events.size() && events[next].at == pos) {
+                    engine.noteOn(events[next].a, 100, events[next].legato);
+                    engine.noteOn(events[next].b, 100, events[next].legato);
+                    ++next;
+                }
+                size_t end = blockEnd;
+                if (next < events.size() && events[next].at < end) end = events[next].at;
+                engine.processBlock(left.data() + pos, right.data() + pos, end - pos);
+                pos = end;
+            }
+        }
+        return left;
+    };
+
+    const auto reference = render(512);
+    REQUIRE(computeRMS(reference.data(), kLen) > 0.01f);  // not vacuous
+    for (const size_t blockSize : {size_t{1}, size_t{32}, size_t{100}, size_t{441}, size_t{2048}}) {
+        const auto cut = render(blockSize);
+        float maxDiff = 0.0f;
+        size_t worst = 0;
+        size_t first = kLen;
+        for (size_t i = 0; i < kLen; ++i) {
+            const float d = std::abs(cut[i] - reference[i]);
+            if (d > 1e-5f && first == kLen) first = i;
+            if (d > maxDiff) { maxDiff = d; worst = i; }
+        }
+        INFO("block " << blockSize << ": max |diff| " << maxDiff << " at sample " << worst
+             << ", first above 1e-5 at sample " << first);
+        CHECK(maxDiff <= 1e-5f);
+    }
+}

@@ -137,6 +137,9 @@ public:
         // Initialize global modulation engine. The LFO Rate parameter spans
         // 0.01-50 Hz (lfo_params.h), above the LFO's default 20 Hz clamp.
         globalModEngine_.prepare(sampleRate, maxBlockSize);
+        // The engine's cell driver: a fixed kModSubBlock grid at every rate
+        // (ruling R2), with the one-cell analysis delay (R-051).
+        globalModEngine_.prepareCells(kModSubBlock);
         globalModEngine_.setLFOMaxFrequency(50.0f);
 
         // Initialize effects chain
@@ -146,9 +149,6 @@ public:
         voiceScratchBuffer_.resize(maxBlockSize, 0.0f);
         mixBufferL_.resize(maxBlockSize, 0.0f);
         mixBufferR_.resize(maxBlockSize, 0.0f);
-        analysisL_.fill(0.0f);
-        analysisR_.fill(0.0f);
-        modGridPhase_ = 0;
 
         // Reset state
         timestampCounter_ = 0;
@@ -187,9 +187,6 @@ public:
         std::fill(voiceScratchBuffer_.begin(), voiceScratchBuffer_.end(), 0.0f);
         std::fill(mixBufferL_.begin(), mixBufferL_.end(), 0.0f);
         std::fill(mixBufferR_.begin(), mixBufferR_.end(), 0.0f);
-        analysisL_.fill(0.0f);
-        analysisR_.fill(0.0f);
-        modGridPhase_ = 0;
 
         // Reset state tracking
         timestampCounter_ = 0;
@@ -816,7 +813,8 @@ public:
         }
 
         // The whole chain runs on a fixed grid of kModSubBlock samples counted
-        // across buffers (modGridPhase_). At the start of every grid cell the
+        // across buffers (the cell clock of globalModEngine_, which
+        // ModulationEngine::processCells advances). At the start of every grid cell the
         // global modulation engine advances one full cell and its offsets are
         // held for the cell; a buffer or note-event cut inside a cell renders
         // the pieces with those held offsets. The voices, the effects and the
@@ -825,7 +823,7 @@ public:
         // buffer updated modulation every 32 samples and a 512 one every 64.
         //
         // Self-analysis (Env Follower, Pitch Follower, chaos coupling) reads
-        // the analysis signal one cell late from analysisL_/R_: the synth's
+        // the analysis signal one cell late from the engine's ring: the synth's
         // own output, or a connected sidechain. A cell starts only after the
         // previous cell's output is final, so the delay is exactly
         // kModSubBlock samples at any buffer size (R-051). It read the
@@ -842,37 +840,42 @@ public:
         pendingTransientLevel_ = 0.0f;
 
         for (size_t start = 0; start < numSamples;) {
-            const size_t phase = modGridPhase_;
+            // The cell phase before processCells advances the clock.
+            const size_t phase = globalModEngine_.cellClock().phase();
             const size_t len = std::min(kModSubBlock - phase, numSamples - start);
 
-            // Steps 3-6: a new cell evaluates the modulation it holds.
-            if (phase == 0) {
-                evaluateModulationCell(ctx);
-            }
+            // Steps 7-14: the voices (poly or mono) and the output stages for this piece.
+            const auto renderPiece = [&]() noexcept {
+                if (mode_ == VoiceMode::Poly) {
+                    processBlockPoly(start, len, phase, heldMod_.voiceCutoff,
+                                     heldMod_.voiceMorph, heldMod_.voiceTranceGate,
+                                     heldMod_.voiceTilt, heldMod_.voiceResonance,
+                                     heldMod_.voiceFilterEnvAmt);
+                } else {
+                    processBlockMono(start, len, phase, heldMod_.voiceCutoff,
+                                     heldMod_.voiceMorph, heldMod_.voiceTranceGate,
+                                     heldMod_.voiceTilt, heldMod_.voiceResonance,
+                                     heldMod_.voiceFilterEnvAmt);
+                }
+                renderOutputPiece(left, right, start, len, phase);
+            };
 
-            // Step 7: Process all voices (poly or mono) for this piece
-            if (mode_ == VoiceMode::Poly) {
-                processBlockPoly(start, len, heldMod_.voiceCutoff,
-                                 heldMod_.voiceMorph, heldMod_.voiceTranceGate,
-                                 heldMod_.voiceTilt, heldMod_.voiceResonance,
-                                 heldMod_.voiceFilterEnvAmt);
-            } else {
-                processBlockMono(start, len, phase, heldMod_.voiceCutoff,
-                                 heldMod_.voiceMorph, heldMod_.voiceTranceGate,
-                                 heldMod_.voiceTilt, heldMod_.voiceResonance,
-                                 heldMod_.voiceFilterEnvAmt);
-            }
-
-            // Steps 8-14: the output stages for this piece.
-            renderOutputPiece(left, right, start, len, phase);
-
-            // Step 15: the piece's analysis signal, read one cell later.
+            // Step 15: the piece's analysis signal, read one cell later. The
+            // piece never crosses a cell start, so processCells sees one piece:
+            // at a cell start it runs the engine over the previous cell's
+            // analysis, calls onCell (steps 3-6, then the render), and only then
+            // takes this piece's samples into its ring; inside a cell nothing is
+            // evaluated, so the piece renders first. Either way the ring reads
+            // the rendered output (or the sidechain).
             const float* srcL = sidechainConnected ? sidechainL_ + start : left + start;
             const float* srcR = sidechainConnected ? sidechainR_ + start : right + start;
-            std::copy(srcL, srcL + len, analysisL_.begin() + static_cast<std::ptrdiff_t>(phase));
-            std::copy(srcR, srcR + len, analysisR_.begin() + static_cast<std::ptrdiff_t>(phase));
-
-            modGridPhase_ = (phase + len) % kModSubBlock;
+            if (phase != 0) {
+                renderPiece();
+            }
+            globalModEngine_.processCells(ctx, srcL, srcR, len, [&](size_t) noexcept {
+                evaluateModulationCell();
+                renderPiece();
+            });
             start += len;
         }
         // Clear sidechain pointers (must be re-set each block by processor)
@@ -884,8 +887,12 @@ public:
     /// The grid is counted across buffers, so it does not depend on the host
     /// buffer size; the processor applies controller data on it (R-006).
     [[nodiscard]] size_t samplesToNextModCell() const noexcept {
-        return (kModSubBlock - modGridPhase_) % kModSubBlock;
+        return globalModEngine_.samplesToNextCell();
     }
+
+    /// The modulation cell clock (the global modulation engine's cell grid).
+    /// processBlock is the only code that advances it.
+    [[nodiscard]] ControlClock& modCellClock() noexcept { return globalModEngine_.cellClock(); }
 
     /// Length of one modulation grid cell in samples.
     [[nodiscard]] static constexpr size_t modCellSamples() noexcept { return kModSubBlock; }
@@ -2094,21 +2101,18 @@ private:
     // Block Processing - Poly Mode
     // =========================================================================
 
-    /// @brief Start a modulation grid cell: advance the pitch bend smoother and
-    /// the global modulation engine by one cell and hold their values for it.
+    /// @brief Start a modulation grid cell (the onCell of processCells):
+    /// advance the pitch bend smoother by one cell and hold it and the global
+    /// modulation offsets for the cell.
     ///
-    /// The engine reads the cell's kModSubBlock analysis samples (the previous
-    /// cell's output or sidechain) and ends on the values at the cell's last
-    /// sample, which the whole cell renders with.
-    void evaluateModulationCell(const BlockContext& ctx) noexcept {
+    /// processCells has just run the engine over one cell with the cell's
+    /// kModSubBlock analysis samples (the previous cell's output or sidechain);
+    /// its offsets are the values at the cell's last sample, which the whole
+    /// cell renders with.
+    void evaluateModulationCell() noexcept {
         // Step 6: the bend settles in its configured time whatever the host
         // block size (R-010); voices read it through getFrequency.
         [[maybe_unused]] auto bendValue = noteProcessor_.processPitchBend(kModSubBlock);
-
-        // Step 3: global modulation for this cell
-        BlockContext cellCtx = ctx;
-        cellCtx.blockSize = kModSubBlock;
-        globalModEngine_.process(cellCtx, analysisL_.data(), analysisR_.data(), kModSubBlock);
 
         // Step 4: read the global modulation offsets (FR-020, FR-021)
         const auto offset = [this](RuinaeModDest dest) {
@@ -2215,7 +2219,7 @@ private:
         }
     }
 
-    void processBlockPoly(size_t start, size_t numSamples,
+    void processBlockPoly(size_t start, size_t numSamples, size_t cellPhase,
                           float allVoiceFilterCutoffOffset,
                           float allVoiceMorphOffset,
                           float allVoiceTranceGateOffset,
@@ -2307,7 +2311,8 @@ private:
             // reset voice and renders the rest of the sub-block.
             if (steal.remaining > 0) {
                 const size_t fadeLen = std::min(steal.remaining, numSamples);
-                voices_[i].processBlock(voiceScratchBuffer_.data(), fadeLen);
+                voices_[i].processBlock(voiceScratchBuffer_.data(), fadeLen, cellPhase,
+                                        kModSubBlock);
                 const float step = 1.0f / static_cast<float>(hardStealFadeSamples_);
                 for (size_t s = 0; s < fadeLen; ++s) {
                     const float fade =
@@ -2331,9 +2336,12 @@ private:
                 voices_[i].setFrequency(freq);
             }
 
-            // Step 7d: Process voice into scratch buffer (mono output)
+            // Step 7d: Process voice into scratch buffer (mono output). The
+            // piece lies in one cell; the voice updates its block-rate values
+            // only at the cell start (BR-033).
             const size_t len = numSamples - done;
-            voices_[i].processBlock(voiceScratchBuffer_.data(), len);
+            voices_[i].processBlock(voiceScratchBuffer_.data(), len, cellPhase + done,
+                                    kModSubBlock);
 
             // Step 7e: Pan and sum into stereo mix buffers (FR-012)
             for (size_t s = 0; s < len; ++s) {
@@ -2449,7 +2457,8 @@ private:
                 }
                 voices_[0].setFrequency(glidingFreq * monoPitchScale());
 
-                voices_[0].processBlock(monoChunkBuffer_.data(), chunk);
+                voices_[0].processBlock(monoChunkBuffer_.data(), chunk, chunkPhase,
+                                        kPortamentoChunk);
 
                 for (size_t s = 0; s < chunk; ++s) {
                     mixBufferL_[blockStart + start + s] += monoChunkBuffer_[s] * leftGain;
@@ -2464,7 +2473,8 @@ private:
         // of freezing until the next switch back to Poly (R-027).
         for (size_t i = 1; i < kMaxPolyphony; ++i) {
             if (!voices_[i].isActive()) continue;
-            voices_[i].processBlock(voiceScratchBuffer_.data(), numSamples);
+            voices_[i].processBlock(voiceScratchBuffer_.data(), numSamples, gridPhase,
+                                    kModSubBlock);
             const float panPosition = voicePanPositions_[i];
             const float leftGain = std::cos(panPosition * kPi * 0.5f);
             const float rightGain = std::sin(panPosition * kPi * 0.5f);
@@ -2529,11 +2539,6 @@ private:
         float voiceFilterEnvAmt{0.0f};
     };
     HeldModulation heldMod_{};
-    size_t modGridPhase_{0};  ///< samples into the current grid cell
-    /// The last cell's analysis signal (own output or sidechain), indexed by
-    /// grid phase: the next cell's modulation input (R-051).
-    std::array<float, kModSubBlock> analysisL_{};
-    std::array<float, kModSubBlock> analysisR_{};
 
     // Sidechain input pointers (set per block, cleared after use)
     const float* sidechainL_ = nullptr;

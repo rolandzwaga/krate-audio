@@ -25,6 +25,11 @@
 #include "processor/coupling_energy_limiter.h"
 #include "voice_pool/voice_pool.h"
 
+// plugins/shared: the host-block slicer (block-rate design 2.4) and the bus view (2.6)
+#include "processor/block_slicer.h"
+
+#include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/processors/true_peak_limiter.h>
 
@@ -129,9 +134,41 @@ public:
     // Test-only accessors (Phase 6: publishers)
     PadGlowPublisher& padGlowPublisherForTest() noexcept { return padGlowPublisher_; }
 
+    /// Test-only (block-rate T3.13): how many times the post-voice stage ran
+    /// the bus limiter (one call per rendered slice), and how many times it
+    /// reset it (the NaN rail, the end of a kit-switch fade).
+    std::uint32_t busLimiterCallsForTest() const noexcept { return busLimiterCalls_; }
+    std::uint32_t busLimiterResetsForTest() const noexcept { return busLimiterResets_; }
+
+    // ---- The slicer's handler (block-rate fix plan T3.12, step 1) ----------
+    // slicer_.run() calls these from process() (flushPending from
+    // setActive(false)); they are public because the slicer detects its
+    // handler's members with concepts (block_slicer.h).
+
+    /// T3.14: Discrete for an ID registered with stepCount > 0, Continuous
+    /// otherwise (design section 3).
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
+    /// One parameter value (normalized): the per-pad dispatch to VoicePool,
+    /// or the global.
+    void onParam(Steinberg::Vst::ParamID paramId, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
+    /// After the values delivered at one position: the coupling matrix and
+    /// the receivers they changed (applyCouplingChanges).
+    void onParamsDelivered(std::size_t offset) noexcept;
+    /// A reference-cell tick while wantsCell(): applyCouplingChanges for a
+    /// change no delivered value made (a kit load, setupProcessing, the end
+    /// of a kit-switch fade).
+    void onCell(std::size_t offset) noexcept;
+    [[nodiscard]] bool wantsCell() const noexcept;
+    /// One MIDI event, at its sample offset.
+    void onEvent(const Steinberg::Vst::Event& event) noexcept;
+    /// Renders [offset, offset + n) of the host block: the voices, then the
+    /// post-voice stage for the same samples (T3.13).
+    void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+
 private:
-    void processParameterChanges(Steinberg::Vst::IParameterChanges* paramChanges);
-    void processEvents(Steinberg::Vst::IEventList* events);
+    /// The coupling matrix when a change dirtied it (MB-075), then the
+    /// receivers whose pad, matrix or kit changed (T4.1).
+    void applyCouplingChanges() noexcept;
     /// One note event, applied at the current render position (T1.14).
     void applyNoteEvent(const Steinberg::Vst::Event& event);
     /// Applies the queued editor audition events in order (T2.4). A pad-up
@@ -254,7 +291,6 @@ private:
     // DSP
     VoicePool voicePool_;
     double sampleRate_ = 44100.0;
-    int    maxBlockSize_ = 2048;
 
     // ---- Global-only parameters (not per-pad) ----
     std::atomic<int> maxPolyphony_{8};           // FR-111 -- [4, 16]
@@ -327,7 +363,7 @@ private:
     // Saved in the kit blob (KitSnapshot::selectedPadIndex). The audio path
     // does not read it: the per-pad dispatch addresses a pad by its own
     // parameter IDs, and the global proxies are not routed through it.
-    // Written by processParameterChanges (kSelectedPadId) and installKit;
+    // Written by onParam (kSelectedPadId) and installKit;
     // read by getState and the kit-preset load (notify), which keeps it across a
     // kit-preset load. The atomic makes those cross-thread accesses safe.
     std::atomic<int> selectedPadIndex_{0};
@@ -409,10 +445,11 @@ private:
     /// Pads whose receiver needs re-configuring (bit = pad). Audio thread
     /// (or a lifecycle call while processing is stopped) only.
     std::uint32_t                     receiverDirtyMask_ = 0xFFFFFFFFu;
-    /// The receivers' stereo output for one block (setupProcessing).
+    /// The receivers' stereo output for one slice of at most
+    /// kVoicePoolMaxBlock samples (setupProcessing). T3.12 (BR-135): a
+    /// constant, never the host's declared maximum.
     std::unique_ptr<float[]>          couplingScratchL_;
     std::unique_ptr<float[]>          couplingScratchR_;
-    int                               couplingBlockSize_ = 0;
     float                             couplingReturnPeak_ = 0.0f;  ///< test observation
     /// The 0.5-2 ms air path delays the receivers' output, per channel.
     Krate::DSP::DelayLine             couplingDelay_;
@@ -494,6 +531,11 @@ private:
     /// which applies the stored Global Coupling).
     void finishCouplingFade() noexcept;
 
+    /// T3.13: the kit-fade and limiter-reset countdowns over n more samples
+    /// (per slice in render, or a call that rendered no slice); resets the
+    /// bus limiter once the fade has left its look-ahead and nothing sounds.
+    void advanceKitFade(Steinberg::int32 n) noexcept;
+
     // ---- Phase 6: publishers, meters DataExchange, editor state ----
     PadGlowPublisher         padGlowPublisher_;
     std::unique_ptr<Steinberg::Vst::DataExchangeHandler> dataExchangeHandler_;
@@ -518,6 +560,42 @@ private:
     /// 100 ms hold, set in setupProcessing). Audio thread only.
     int couplingIdleSamples_ = 0;
     int couplingIdleHoldSamples_ = 0;
+
+    // ---- T3.12: the shared host-block slicer (block_slicer.h) ----
+    /// At least every parameter the controller registers: the globals below
+    /// kPadBaseId and the active per-pad offsets of every pad.
+    static constexpr std::size_t kSlicerMaxQueues = 4096;
+    static_assert(kSlicerMaxQueues >= static_cast<std::size_t>(kPadBaseId)
+                                          + static_cast<std::size_t>(kNumPads)
+                                                * static_cast<std::size_t>(kPadActiveParamCountV16),
+                  "one automation queue per registered parameter");
+    /// Parameters, events and slices of every process() call. Prepared in
+    /// setupProcessing, reset in setActive(true); its cap is kVoicePoolMaxBlock.
+    /// Allocated once in the constructor: several hundred KiB, too large for
+    /// a Processor that lives on a stack (tests, tools).
+    using Slicer = Krate::Plugins::HostBlockSlicer<kSlicerMaxQueues>;
+    std::unique_ptr<Slicer> slicer_;
+    /// The reference cell (design 2.9): 512 samples at 44.1 kHz in time. No
+    /// handler member wants its ticks yet.
+    Krate::DSP::ControlClock cellClock_;
+    /// A parameter delivered in this call touched an input of the coupling
+    /// matrix (MB-075): applyCouplingChanges rebuilds it once.
+    bool couplingMatrixDirty_ = false;
+    /// The call's bus view, set in process() before slicer_.run(): render()
+    /// writes the main bus and the aux buses through it.
+    float* callOutL_ = nullptr;
+    float* callOutR_ = nullptr;
+    int callNumOutputBuses_ = 0;
+    std::array<float*, kMaxOutputBuses> callAuxL_{};
+    std::array<float*, kMaxOutputBuses> callAuxR_{};
+    /// Test observation (T3.13): bus limiter calls and resets of the
+    /// post-voice stage. Audio thread only.
+    std::uint32_t busLimiterCalls_ = 0;
+    std::uint32_t busLimiterResets_ = 0;
+    /// T3.13: no voice and no coupling resonator was active after the voices
+    /// of the last slice render() ran; the main bus silence check after
+    /// slicer_.run() reads it. Audio thread only.
+    bool lastSliceIdle_ = false;
 };
 
 } // namespace Membrum

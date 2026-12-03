@@ -14,6 +14,9 @@ add_executable(membrum_tests
 
     # Processor tests
     unit/processor/membrum_processor_tests.cpp
+    unit/processor/test_slicer_wiring.cpp   # block-rate T3.12: the slicer wiring (bus guard, sorted events, coupling cap)
+    unit/processor/test_post_voice_slices.cpp   # block-rate T3.13: post-voice stage per slice, voice grid clock
+    unit/processor/test_param_point_order.cpp   # block-rate T3.14: real policies, a point at a note-on's offset applies first
     unit/processor/test_morph_host_simulation.cpp
     unit/processor/test_snare_body_balance.cpp
     unit/processor/test_note_off_policy.cpp

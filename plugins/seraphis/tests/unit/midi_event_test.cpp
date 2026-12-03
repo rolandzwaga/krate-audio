@@ -285,7 +285,7 @@ TEST_CASE("Seraphis_MidiEventTranslation", "[seraphis][midi]") {
             REQUIRE(fx.checkCanaries());
         }
 
-        SECTION("a past-the-end offset clamps to numSamples and renders cleanly") {
+        SECTION("a past-the-end offset clamps to the last sample and renders cleanly") {
             SeraphisTest::ProcessorFixture fx;
             REQUIRE(fx.prepare(kSampleRate, kBlock) == Steinberg::kResultOk);
             Krate::DSP::SeraphisEngine& engine = engineOf(fx);
@@ -294,14 +294,15 @@ TEST_CASE("Seraphis_MidiEventTranslation", "[seraphis][midi]") {
             REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
             REQUIRE(fx.checkCanaries());
 
-            // DOCUMENTED CONSEQUENCE, asserted rather than left ambiguous:
-            // clamping into [0, numSamples] puts the event at `numSamples`,
-            // which is one PAST the last renderable sample, so the block ends
-            // before it comes due and it is never dispatched. VST3 requires
+            // DOCUMENTED CONSEQUENCE, asserted rather than left ambiguous: the
+            // shared BlockEventCursor (plugins/shared/src/processor/
+            // block_event_cursor.h, block-rate design 2.2) clamps an offset
+            // into [0, numSamples - 1] and drops nothing, so the note is
+            // dispatched at the block's LAST sample. VST3 requires
             // sampleOffset < numSamples, so no conforming host can reach this;
             // what the clause guarantees is that the malformed offset is
-            // absorbed safely, not that it is honoured.
-            REQUIRE(engine.getActiveVoiceCount() == std::size_t{0});
+            // absorbed safely (no negative slice, canaries intact).
+            REQUIRE(engine.getActiveVoiceCount() == std::size_t{1});
 
             // ...and the processor is not wedged by it: the next block works.
             fx.pushEvent(Event::kNoteOnEvent, 60, kNormalVelocity, 0);

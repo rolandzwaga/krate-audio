@@ -300,6 +300,10 @@ TEST_CASE("Macro offsets: a direct edit after a macro move keeps the macro's con
     processChanges(*first, {{materialId, material}});
     processChanges(*second, {{materialId, material}});
     processChanges(*second, {{tightId, 1.0}});
+    // Block-rate T3.14: both are Continuous; the second block's point (sample 256)
+    // is delivered at the next reference-cell tick (557 at 48 kHz), in this block.
+    processBlock(*first, nullptr, nullptr);
+    processBlock(*second, nullptr, nullptr);
 
     const auto a = renderHit(*first, 36, 0.8f, 48000);
     const auto b = renderHit(*second, 36, 0.8f, 48000);

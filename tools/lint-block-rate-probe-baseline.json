@@ -1,31 +1,13 @@
 {
   "sites": {
-    "plugins/disrumpo/src/processor/processor.cpp": {
-      "processContext": 6
-    },
-    "plugins/disrumpo/src/processor/processor_params.cpp": {
-      "getPoint": 1
-    },
     "plugins/gradus/src/processor/processor.cpp": {
-      "getPoint": 1,
-      "getEvent": 1,
-      "getEventCount": 1,
-      "processContext": 7
+      "processContext": 1
     },
     "plugins/innexus/src/processor/processor.cpp": {
       "processContext": 3
     },
     "plugins/innexus/src/processor/processor_params.cpp": {
       "getPoint": 1
-    },
-    "plugins/iterum/src/processor/processor.cpp": {
-      "getPoint": 1,
-      "processContext": 1
-    },
-    "plugins/membrum/src/processor/processor.cpp": {
-      "getPoint": 1,
-      "getEvent": 2,
-      "getEventCount": 2
     },
     "plugins/profundum/src/processor/processor.cpp": {
       "getPoint": 2,
@@ -44,10 +26,7 @@
       "getPoint": 3
     },
     "plugins/seraphis/src/processor/processor.cpp": {
-      "getPoint": 1,
-      "getEvent": 2,
-      "getEventCount": 1,
-      "processContext": 2
+      "processContext": 1
     },
     "plugins/vorago/src/processor/processor.cpp": {
       "getPoint": 2,

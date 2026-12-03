@@ -180,6 +180,7 @@ add_executable(disrumpo_tests
     integration/node_editor_test.cpp
     integration/sweep_band_intensity_test.cpp
     integration/modulation_audio_path_test.cpp
+    integration/host_transport_adoption_test.cpp
     integration/processor_audio_output_test.cpp
     integration/processor_lifecycle_state_test.cpp
     integration/processor_stereo_test.cpp

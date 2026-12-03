@@ -177,6 +177,7 @@ add_executable(dsp_processors_tests
     unit/processors/envelope_follower_test.cpp
     unit/processors/dynamics_processor_test.cpp
     unit/processors/true_peak_limiter_test.cpp
+    unit/processors/true_peak_limiter_partition_test.cpp   # block-rate T3.13: Membrum's bus limiter, cut per slice
     unit/processors/ducking_processor_test.cpp
     unit/processors/noise_generator_test.cpp
     unit/processors/midside_processor_test.cpp

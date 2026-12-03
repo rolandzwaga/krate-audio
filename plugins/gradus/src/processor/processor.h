@@ -6,7 +6,11 @@
 
 #include "../parameters/arpeggiator_params.h"
 #include "../dsp/audition_voice.h"
+#include "../plugin_ids.h"
 
+#include "processor/block_slicer.h"
+
+#include <krate/dsp/core/block_context.h>
 #include <krate/dsp/processors/arpeggiator_core.h>
 #include <krate/dsp/processors/midi_note_delay.h>
 #include <krate/dsp/systems/voice_allocator.h>
@@ -15,6 +19,8 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
+#include <memory>
 #include <span>
 
 namespace Gradus {
@@ -60,9 +66,31 @@ public:
     /// Test seam: the arp engine, read-only.
     [[nodiscard]] const Krate::DSP::ArpeggiatorCore& arpCoreForTest() const noexcept { return arpCore_; }
 
+    // --- The shared host-block slicer's handler (block_slicer.h; block-rate adoption step 1, T3.22) ---
+    /// Every ID is delivered once per call before the first slice (the last point), as before.
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
+    /// One delivered value: an arp parameter or one of the four audition parameters.
+    void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
+    void onParamsDelivered(std::size_t offset) noexcept;
+    /// Once per call, after the parameters and before the events: params to the arp, the transport.
+    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// One input event, through the shared dispatcher (velocity 0 is a note-off).
+    void onEvent(const Steinberg::Vst::Event& e) noexcept;
+    void onNoteOn(Steinberg::int16 pitch, float velocity) noexcept;
+    void onNoteOff(Steinberg::int16 pitch) noexcept;
+    /// The arp, the echoes, the MIDI output and the audition for the samples [offset, offset + n).
+    void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+
+    /// At least every parameter the controller registers: every ID lies in [kArpBaseId, kArpSequencerNoteLaneEndId]
+    /// or in [kAuditionEnabledId, kAuditionDecayId].
+    static constexpr std::size_t kMaxParamQueues = 1024;
+    static_assert(static_cast<std::size_t>(kArpSequencerNoteLaneEndId - kArpBaseId + 1)
+                          + static_cast<std::size_t>(kAuditionDecayId - kAuditionEnabledId + 1)
+                      <= kMaxParamQueues,
+                  "one automation queue per registered parameter");
+
 private:
     // Parameter handling
-    void processParameterChanges(Steinberg::Vst::IParameterChanges* changes);
     void applyParamsToEngine();
 
     // Arpeggiator
@@ -92,7 +120,17 @@ private:
 
     // Transport state
     bool wasTransportPlaying_{false};
-    double prevProjectTimeMusic_{-1.0};
+
+    // The shared host-block slicer (T3.22): no clocks, no cap. Heap-allocated with the object: about 300 KiB, too
+    // large for a Processor that lives on a stack (tests, tools).
+    using Slicer = Krate::Plugins::HostBlockSlicer<kMaxParamQueues>;
+    std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
+    /// The call being processed, set in process() around slicer_->run() for render().
+    Steinberg::Vst::ProcessData* callData_ = nullptr;
+    /// The call carried a ProcessContext (a pointer test): without one a Sequencer keeps running, as before.
+    bool callHasContext_ = false;
+    /// The arp's context for the call, built in onCallStart (Gradus's isPlaying rule on top of the transport).
+    Krate::DSP::BlockContext arpCallCtx_{};
 
     // Audition voice pool. VoiceAllocator owns the note-to-voice routing and
     // the stealing policy; the voices themselves hold no note identity.

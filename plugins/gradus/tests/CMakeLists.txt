@@ -84,6 +84,9 @@ add_executable(gradus_tests
     # MIDI boundary representation guards (MIDI-flow audit GMF-013/015/017)
     unit/processor/boundary_metadata_test.cpp
 
+    # No usable audio bus: the arp, the echoes and the MIDI output still run (block-rate T3.22, BR-134)
+    unit/processor/no_audio_bus_test.cpp
+
     # Audition monitor must be polyphonic
     unit/processor/audition_polyphony_test.cpp
 

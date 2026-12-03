@@ -30,7 +30,12 @@
 // cross-boundary include.
 #include "processor/cloud_frame.h"
 
-#include <krate/dsp/core/block_context.h>       // Phase 10 FR-030: SpectralDelay::process's 4th arg
+// Block-rate design 2.4 / 2.6 (T3.7): the shared slice loop, parameter reader,
+// event cursor and main-output view (plugins/shared/src/processor/).
+#include "processor/block_slicer.h"
+#include "processor/process_bus.h"
+
+#include <krate/dsp/core/block_context.h>      // Phase 10 FR-030: SpectralDelay::process's 4th arg
 #include <krate/dsp/core/crossfade_utils.h>     // Phase 10 C-5: equalPowerGains (the azimuth pan law)
 #include <krate/dsp/effects/aether_reverb.h>
 #include <krate/dsp/effects/spectral_delay.h>   // Phase 10 C-1 step 4: the send
@@ -377,6 +382,40 @@ public:
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     // -------------------------------------------------------------------------
+    // Block-rate adoption step 1 (T3.7, specs/block-rate-audit/shared-design.md
+    // 2.4 and section 4): the Krate::Plugins::HostBlockSlicer HANDLER. process()
+    // hands the call to slicer_->run(data, *this), which reads the parameter
+    // queues and the event list and calls these members. PUBLIC on purpose:
+    // block_slicer.h detects the optional members (nextCut / onCut,
+    // onCallStart) with concepts, and a concept sees public members only - a
+    // private nextCut would be silently treated as absent. AUDIO THREAD ONLY.
+    // -------------------------------------------------------------------------
+    /// Every ID is BlockStart in step 1: the last point of each queue, delivered
+    /// before the first slice (the behaviour of the deleted reader).
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(
+        Steinberg::Vst::ParamID /*id*/) noexcept {
+        return Krate::Plugins::AutomationPolicy::BlockStart;
+    }
+    /// One delivered value (finite, clamped to [0, 1]) into its pack.
+    void onParam(Steinberg::Vst::ParamID id, double normalized,
+                 Krate::Plugins::AutomationPolicy /*policy*/) noexcept;
+    /// Empty in step 1: the pushes stay in onCallStart until Seraphis's step 2.
+    static void onParamsDelivered(std::size_t /*offset*/) noexcept {}
+    /// The once-per-call pre-slice block (runs in every call, after the
+    /// BlockStart delivery and before any event).
+    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// An event due at the current slice start: queued for render().
+    void onEvent(const Steinberg::Vst::Event& event) noexcept;
+    /// One slice [offset, offset + n) of the main output.
+    void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// FR-059(b)'s class-(b) cap as the plugin's own cut source: the next
+    /// absolute 64-sample control-chunk boundary at or after `from` while any
+    /// class-(b) smoother is unsettled, otherwise no cut.
+    [[nodiscard]] std::size_t nextCut(std::size_t from) const noexcept;
+    /// Nothing to do at a cut: the work happens in render().
+    static void onCut(std::size_t /*offset*/) noexcept {}
+
+    // -------------------------------------------------------------------------
     // Test-only read surfaces (NEVER called from process()).
     // -------------------------------------------------------------------------
     [[nodiscard]] Krate::DSP::SeraphisEngine* engineForTest() noexcept { return engine_.get(); }
@@ -661,7 +700,7 @@ public:
     // branch per timed region. Diagnostic only: no criterion gates on these.
     // =========================================================================
     enum class DecompStage : std::uint8_t {
-        Params,      ///< processParameterChanges(), top of process()
+        Params,      ///< the slicer's parameter read, top of process() .. onCallStart()
         PreSlice,    ///< force-push consume .. masterGain target (all once-per-call pushes)
         SlicePush,   ///< advanceParamSmoothers + pushVoiceParams + pushMacroSurfaces, per slice
         MacroApply,  ///< macros_.apply + spread tracker + computeAetherTargets/apply, per slice
@@ -759,8 +798,8 @@ private:
     // tests/integration/cloud_frame_test.cpp.
     friend struct detail::SeraphisCloudFrameProbe;
 
-    void processParameterChanges(Steinberg::Vst::IParameterChanges* changes) noexcept;
-    void pushGlobalParams() noexcept;                                    // FR-024 step 0 / FR-024a
+    void routeParam(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value) noexcept;
+    void pushGlobalParams() noexcept;                                   // FR-024 step 0 / FR-024a
     void renderSlice(float* outL, float* outR, std::size_t n) noexcept;  // FR-024 steps 2-6
 
     /// Phase 10 C-1 STEP 4 - the spectral-delay SEND. Called from renderSlice()
@@ -1631,6 +1670,36 @@ private:
     std::vector<float> dryL_, dryR_, wetL_, wetR_;
     // Filled by renderSlice()'s bloom lifecycle (FR-024 step 6).
     std::array<float, Krate::DSP::SeraphisEngine::kBloomPartialCap> bloomPartials_{};
+
+    // --- Block-rate adoption step 1 (T3.7): the shared slicer's state. ---------
+    // A power of two at least the 107 IDs the controller registers
+    // (parameter_surface_test.cpp asserts the count): one queue per ID at most.
+    static constexpr std::size_t kMaxParamQueues = 128;
+    // The events one slice start can carry; a full queue dispatches at once.
+    static constexpr std::size_t kMaxDueEvents = 1024;
+    using Slicer = Krate::Plugins::HostBlockSlicer<kMaxParamQueues, 4096, kMaxDueEvents>;
+    using DueEvents = std::array<Steinberg::Vst::Event, kMaxDueEvents>;
+    // Both on the HEAP, built with the object (process() may legally precede
+    // initialize()): the slicer is ~200 KiB and the due queue ~48 KiB, and
+    // FR-067's static_assert below keeps the Processor itself a stack-safe size.
+    std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
+    std::unique_ptr<DueEvents> dueEvents_ = std::make_unique<DueEvents>();
+    std::size_t numDueEvents_ = 0;
+    // The reference cell (design 2.9), advanced by the slicer; no work rides it
+    // in step 1.
+    Krate::DSP::ControlClock cell_;
+    // Per call, set in process() before run(): the main output, whether this
+    // call renders (valid output, samples, prepared), and the host context the
+    // tempo hand-off (updateSyncedTravelRate, fxBlockCtx_) still reads.
+    Krate::Plugins::StereoOut out_{};
+    bool callRenders_ = false;
+    const Steinberg::Vst::ProcessContext* callContext_ = nullptr;
+    // The call offset controlPhase_ stands at: the start of the next slice.
+    std::size_t sliceStart_ = 0;
+    // Phase 11.5 Step 0 decomposition timer, carried from process() into
+    // onCallStart() across run().
+    bool decompCall_ = false;
+    std::chrono::steady_clock::time_point decompT_{};
 };
 
 // FR-067: unique_ptr ownership keeps the object small enough for a stack local

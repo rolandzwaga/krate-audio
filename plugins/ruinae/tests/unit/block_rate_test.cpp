@@ -12,8 +12,8 @@
 // kArpMidiOutId is on), 1 stereo aux "Sidechain" input (not default-active; EnvFollower / PitchFollower / Transient read
 // it), 1 stereo output. Each scenario's patch reaches the processor as a STATE CHUNK built by a donor processor (the
 // patch as parameter changes in one block, then getState), so a type switch at t = 0 is not what is measured; parameter
-// automation is measured by the "automation" scenario. Per-voice mod routes travel as IMessages and so are reachable
-// only through presets.
+// automation is measured by the "automation" scenario. Per-voice mod routes travel as IMessages: the presets carry
+// them, and the vmod-* scenarios send them to their donor (stateForWithVoiceRoutes).
 //
 // This file REPLACES plugins/ruinae/tests/integration/block_size_invariance_test.cpp ("Render is block-size invariant",
 // R-150, R-151, R-051: 48 kHz, blocks 32 / 100 / 441 / 2048 vs 512, max |diff| <= 1e-5, diff energy <= -60 dB re signal
@@ -38,9 +38,9 @@
 // Scenarios (FULL): default, automation, dense-events (MIDI mapped pitch bend / mod wheel / aftertouch), transport
 // (tempo-synced LFO, trance gate and delay; tempo change, stop, play), arp-sync (event output too), arp-dense (a 12-note
 // chord at 1/64 with four ratchets: more arp events due in one 8192 block than the event list holds), mixer-spectral,
-// modmatrix-lfo, modmatrix-chaos, pitch-bend, mono-legato, fx-delay-digital (echo times), sidechain, and the eleven
-// inv-* scenarios (block-null only). BROAD groups: the nine other oscillator types, five filter types, six distortion
-// types, the other delay / reverb / modulation-effect / harmonizer types, free-running arp and arp-as-mod-source, soft
+// modmatrix-lfo, modmatrix-chaos, pitch-bend, mono-legato, fx-delay-digital (echo times), sidechain, the eleven
+// inv-* scenarios and the five vmod-* scenarios (per-voice mod routes, BR-033; block-null only). BROAD groups: the
+// nine other oscillator types, five filter types, six distortion types, the other delay / reverb / modulation-effect / harmonizer types, free-running arp and arp-as-mod-source, soft
 // voice steal, free trance gate. Every factory preset as a BROAD scenario ([long], 16 batches).
 //
 // Cases: Ruinae_BlockRate_<group>_<k>, tags [block-rate][ruinae]. Per push: block-null, event-out, contract,
@@ -66,6 +66,9 @@
 
 #include <krate/dsp/core/modulation_types.h>
 #include <krate/dsp/core/note_value.h>
+#include <krate/dsp/systems/voice_mod_types.h>
+
+#include "public.sdk/source/vst/hosting/hostclasses.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -194,6 +197,46 @@ std::string stateFor(const Patch& patch) {
     const Hooks hooks = makeHooks();
     D::Instance<R::Controller, R::Processor> donor(hooks);
     REQUIRE(donor.configure(44100.0, 512));
+    T::ProbeScenario s;
+    s.lasting(64.0 / 44100.0);
+    for (const auto& [id, v] : patch) s.param(0.0, id, v);
+    const D::Timeline tl = D::buildTimeline(s, 44100.0, {}, {});
+    (void)donor.play(tl, s, D::fixedPlan(64));
+    std::string chunk = donor.saveState();
+    REQUIRE_FALSE(chunk.empty());
+    return chunk;
+}
+
+/// One per-voice mod route as the controller's voice tab sends it: `destination` is the tab's UI index
+/// (0 cutoff, 1 resonance, 2 morph, 3 drive, 4 gate depth, 5 OSC A pitch, 6 OSC B pitch, 7 spectral tilt).
+struct VoiceRouteSpec {
+    Krate::DSP::VoiceModSource source;
+    int destination;
+    double amount;
+};
+
+/// stateFor with per-voice mod routes: each route reaches the donor through the controller's IMessage
+/// ("VoiceModRouteUpdate", plugins/ruinae/src/processor/processor_messaging.cpp) before getState, so the
+/// component state carries it, as the factory presets do.
+std::string stateForWithVoiceRoutes(const Patch& patch, const std::vector<VoiceRouteSpec>& routes) {
+    const Hooks hooks = makeHooks();
+    D::Instance<R::Controller, R::Processor> donor(hooks);
+    REQUIRE(donor.configure(44100.0, 512));
+    for (std::size_t i = 0; i < routes.size(); ++i) {
+        auto msg = Steinberg::owned(new Steinberg::Vst::HostMessage());
+        msg->setMessageID("VoiceModRouteUpdate");
+        auto* attrs = msg->getAttributes();
+        attrs->setInt("slotIndex", static_cast<Steinberg::int64>(i));
+        attrs->setInt("source", static_cast<Steinberg::int64>(routes[i].source));
+        attrs->setInt("destination", routes[i].destination);
+        attrs->setFloat("amount", routes[i].amount);
+        attrs->setInt("curve", 0);
+        attrs->setFloat("smoothMs", 0.0);
+        attrs->setInt("scale", 2);  // x1
+        attrs->setInt("bypass", 0);
+        attrs->setInt("active", 1);
+        REQUIRE(donor.processor().notify(msg) == Steinberg::kResultOk);
+    }
     T::ProbeScenario s;
     s.lasting(64.0 / 44100.0);
     for (const auto& [id, v] : patch) s.param(0.0, id, v);
@@ -547,6 +590,62 @@ T::ProbeScenario scenario(const std::string& key) {
         } else {
             FAIL("unknown scenario " << key);
         }
+    } else if (key.rfind("vmod-", 0) == 0) {
+        // Per-voice mod routes (BR-033): the voice's block-rate values (OSC pitch, distortion drive, trance-gate
+        // depth, the Spectral Morph inputs) update on the engine's 64-sample cell, never at a host-block cut. The
+        // note stream of the inv-* scenarios (none on a 64-sample grid line).
+        using VS = Krate::DSP::VoiceModSource;
+        const double lfo5Hz = lfoRateNorm(5.0);
+        if (key == "vmod-lfo-pitch") {
+            // Voice LFO 5 Hz sine -> OSC A pitch, +-1 semitone (24 st full scale).
+            s.state(stateForWithVoiceRoutes(with(basePatch(), {{R::kVoiceLfoRateId, lfo5Hz}}),
+                                            {{VS::VoiceLFO, 5, 1.0 / 24.0}}));
+        } else if (key == "vmod-env-drive") {
+            // Tape distortion at drive 0.3; ENV 3 (300 ms attack, 500 ms decay to 0.2) -> drive, +0.6.
+            s.state(stateForWithVoiceRoutes(with(basePatch(), {{R::kDistortionTypeId, idx(5, R::kDistortionTypeCount)},
+                                                               {R::kDistortionDriveId, 0.3},
+                                                               {R::kDistortionMixId, 1.0},
+                                                               {R::kModEnvAttackId, envNorm(300)},
+                                                               {R::kModEnvDecayId, envNorm(500)},
+                                                               {R::kModEnvSustainId, 0.2}}),
+                                            {{VS::Env3, 3, 0.6}}));
+        } else if (key == "vmod-lfo-gate") {
+            // Free trance gate at 6 Hz, alternating steps, depth 0.5; Voice LFO 5 Hz -> gate depth, +-0.5.
+            s.state(stateForWithVoiceRoutes(with(with(basePatch(), {{R::kTranceGateEnabledId, 1.0},
+                                                                    {R::kTranceGateTempoSyncId, 0.0},
+                                                                    {R::kTranceGateRateId, gateRateNorm(6.0)},
+                                                                    {R::kTranceGateDepthId, 0.5},
+                                                                    {R::kVoiceLfoRateId, lfo5Hz}}),
+                                                 alternatingGateSteps()),
+                                            {{VS::VoiceLFO, 4, 0.5}}));
+        } else if (key == "vmod-spectral-routes") {
+            // Spectral Morph mixer (saw / square) at position 0.5; Voice LFO 5 Hz -> morph position (+-0.4) and
+            // Velocity -> spectral tilt (UI 7; OSC A level is not a voice-tab destination).
+            s.state(stateForWithVoiceRoutes(with(basePatch(), {{R::kOscBLevelId, 1.0},
+                                                               {R::kOscBTypeId, 0.0},
+                                                               {R::kOscBWaveformId, idx(2, R::kOscWaveformCount)},
+                                                               {R::kOscBTuneId, 0.5},
+                                                               {R::kOscBFineId, 0.5},
+                                                               {R::kMixerModeId, 1.0},
+                                                               {R::kMixerPositionId, 0.5},
+                                                               {R::kVoiceLfoRateId, lfo5Hz}}),
+                                            {{VS::VoiceLFO, 2, 0.4}, {VS::Velocity, 7, 0.5}}));
+        } else if (key == "vmod-gate-morph") {
+            // Crossfade mixer (saw / square) at 0.3; free trance gate at 6 Hz, alternating steps, full depth; the
+            // gate's output -> morph position, +0.5 (Rhythmic/Trance_Gate_Pad's route).
+            s.state(stateForWithVoiceRoutes(with(with(basePatch(), {{R::kOscBLevelId, 1.0},
+                                                                    {R::kOscBWaveformId, idx(2, R::kOscWaveformCount)},
+                                                                    {R::kMixerPositionId, 0.3},
+                                                                    {R::kTranceGateEnabledId, 1.0},
+                                                                    {R::kTranceGateTempoSyncId, 0.0},
+                                                                    {R::kTranceGateRateId, gateRateNorm(6.0)},
+                                                                    {R::kTranceGateDepthId, 1.0}}),
+                                                 alternatingGateSteps()),
+                                            {{VS::GateOutput, 2, 0.5}}));
+        } else {
+            FAIL("unknown scenario " << key);
+        }
+        invNotes(s);
     } else if (key.rfind("osc-", 0) == 0) {
         // OSC A type families (PolyBLEP is the base patch).
         s.broad();
@@ -672,6 +771,8 @@ const std::vector<std::string> kInvKeys = {"inv-dry-bends", "inv-lfo-cutoff", "i
                                            "inv-delay-tape", "inv-delay-pingpong", "inv-delay-granular",
                                            "inv-delay-spectral", "inv-reverb-plate", "inv-reverb-hall",
                                            "inv-envfollower"};
+const std::vector<std::string> kVoiceRouteKeys = {"vmod-lfo-pitch", "vmod-env-drive", "vmod-lfo-gate",
+                                                  "vmod-spectral-routes", "vmod-gate-morph"};
 const std::vector<std::string> kFullKeys = {"default", "automation", "dense-events", "transport", "arp-sync",
                                             "mixer-spectral", "modmatrix-lfo", "modmatrix-chaos", "pitch-bend",
                                             "mono-legato", "fx-delay-digital", "sidechain"};
@@ -729,6 +830,7 @@ TEST_CASE("Ruinae_BlockRate_ReferenceFingerprint", "[.][block-rate][fingerprint]
     std::vector<std::string> keys = kFullKeys;
     keys.push_back("arp-dense");
     keys.insert(keys.end(), kInvKeys.begin(), kInvKeys.end());
+    keys.insert(keys.end(), kVoiceRouteKeys.begin(), kVoiceRouteKeys.end());
     for (const auto& k : broadKeys()) keys.push_back(k);
     std::vector<T::ProbeScenario> all = scenarios(keys);
     for (auto& p : T::factoryPresetScenarios(hooks, 0, 1)) all.push_back(std::move(p));
@@ -808,6 +910,21 @@ BR_CASE("Null_inv-reverb-hall_2", "", run(caseName, T::BlockRateCheck::BlockNull
 BR_CASE("Null_inv-envfollower_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"inv-envfollower"}, {0, 3}))
 BR_CASE("Null_inv-envfollower_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"inv-envfollower"}, {1, 3}))
 BR_CASE("Null_inv-envfollower_2", "", run(caseName, T::BlockRateCheck::BlockNull, {"inv-envfollower"}, {2, 3}))
+BR_CASE("Null_vmod-lfo-pitch_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-lfo-pitch"}, {0, 3}))
+BR_CASE("Null_vmod-lfo-pitch_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-lfo-pitch"}, {1, 3}))
+BR_CASE("Null_vmod-lfo-pitch_2", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-lfo-pitch"}, {2, 3}))
+BR_CASE("Null_vmod-env-drive_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-env-drive"}, {0, 3}))
+BR_CASE("Null_vmod-env-drive_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-env-drive"}, {1, 3}))
+BR_CASE("Null_vmod-env-drive_2", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-env-drive"}, {2, 3}))
+BR_CASE("Null_vmod-lfo-gate_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-lfo-gate"}, {0, 3}))
+BR_CASE("Null_vmod-lfo-gate_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-lfo-gate"}, {1, 3}))
+BR_CASE("Null_vmod-lfo-gate_2", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-lfo-gate"}, {2, 3}))
+BR_CASE("Null_vmod-spectral-routes_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-spectral-routes"}, {0, 3}))
+BR_CASE("Null_vmod-spectral-routes_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-spectral-routes"}, {1, 3}))
+BR_CASE("Null_vmod-spectral-routes_2", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-spectral-routes"}, {2, 3}))
+BR_CASE("Null_vmod-gate-morph_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-gate-morph"}, {0, 3}))
+BR_CASE("Null_vmod-gate-morph_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-gate-morph"}, {1, 3}))
+BR_CASE("Null_vmod-gate-morph_2", "", run(caseName, T::BlockRateCheck::BlockNull, {"vmod-gate-morph"}, {2, 3}))
 
 // ---- event output of the arp (exactly equal at every plan) ----
 BR_CASE("EventOut_arp-sync_0", "", run(caseName, T::BlockRateCheck::EventOut, {"arp-sync"}, {0, 2}))

@@ -62,6 +62,11 @@ add_executable(plugin_tests
     unit/processor/freeze_preset_probe_test.cpp
     # process() runs with FTZ / DAZ whatever the caller's floating-point mode ([iterum][numerics][denormal])
     unit/processor/denormal_mode_test.cpp
+    # A host block above the declared maximum stays inside every buffer (block-rate audit T3.25, BR-135 / BR-008)
+    unit/processor/host_block_above_maximum_test.cpp
+    # Host automation through the shared BlockAutomation rules: the smoothed output gain, a mode switch at its offset,
+    # a pending value in getState (block-rate audit T3.26, BR-002 / BR-003)
+    unit/processor/automation_delivery_test.cpp
 
     # UI tests
     unit/ui/preset_browser_logic_test.cpp

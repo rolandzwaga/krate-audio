@@ -27,6 +27,8 @@
 #include "state/component_state.h"
 #include "controller/spectrum_block.h"
 #include "shared_display.h"
+#include "processor/block_slicer.h"
+#include "processor/process_bus.h"
 
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/one_pole_allpass.h>
@@ -134,7 +136,7 @@ public:
     }
 
     /// Maps a node's normalized shape slots onto the type-specific DistortionParams
-    /// fields of `type` (processor_params.cpp). Used by processParameterChanges; the
+    /// fields of `type` (processor_params.cpp). Used by onParam; the
     /// state reader applies the same applyShapeSlots, so a host restore yields the same
     /// params as replaying the parameters.
     static void mapShapeSlotsToParams(DistortionType type, const float* slots,
@@ -150,14 +152,39 @@ public:
     /// Morph X the band was last handed (sweep link and mod offsets applied)
     [[nodiscard]] float debugMorphPositionX(int band) const { return bandProcessors_[band].getMorphTargetX(); }
 
-protected:
-    // ==========================================================================
-    // Parameter Handling
-    // ==========================================================================
+    // ===========================================================================
+    // The shared host-block slicer's handler (plugins/shared/src/processor/block_slicer.h;
+    // block-rate adoption step 1, fix plan T3.27). process() hands each call to
+    // slicer_->run(data, *this). Public: the slicer detects its optional members with
+    // concepts, which see public members only.
+    // ===========================================================================
 
-    /// Process parameter changes from the input queue
-    /// Called at the start of each process() call
-    void processParameterChanges(Steinberg::Vst::IParameterChanges* changes);
+    /// Slice cap, cut on absolute multiples (block-rate design 3 "Disrumpo"): the bands are
+    /// prepared to it, so no slice is longer than a band block. Never maxSamplesPerBlock.
+    static constexpr std::size_t kMaxSlice = 2048;
+    static_assert(kMaxSlice == BandProcessor::kMaxBlockSize);
+
+    /// At least every parameter the controller registers (asserted in
+    /// host_transport_adoption_test.cpp), so every queue of a call is delivered at its start.
+    static constexpr std::size_t kMaxParamQueues = 1024;
+
+    /// Step 1: every ID is delivered once per call before the first slice (the last point), as before.
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID /*id*/) noexcept {
+        return Krate::Plugins::AutomationPolicy::BlockStart;
+    }
+    /// One delivered value, routed by ID (processor_params.cpp).
+    void onParam(Steinberg::Vst::ParamID paramId, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
+    /// Once per position with deliveries: the bands whose morph nodes changed, pushed once each (D-006).
+    void onParamsDelivered(std::size_t offset) noexcept;
+    /// Disrumpo reads no events (a MIDI CC reaches it as a parameter through IMidiMapping, D-096).
+    static void onEvent(const Steinberg::Vst::Event& /*event*/) noexcept {}
+    /// No event cuts a slice: the render stays what it was when the events were ignored.
+    [[nodiscard]] static bool cutsRender(const Steinberg::Vst::Event& /*event*/) noexcept { return false; }
+    /// Once per call, after the parameters: latency and tail, the first-block band-count case and,
+    /// when the call has samples, the mod input, the modulation engine, the offset and sweep pushes.
+    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctxAtStart) noexcept;
+    /// The gain targets (once per call) and the band chunk loop over [offset, offset + sliceSamples).
+    void render(std::size_t offset, std::size_t sliceSamples, const Krate::DSP::BlockContext& ctx) noexcept;
 
 private:
     // ==========================================================================
@@ -390,6 +417,43 @@ private:
 
     /// @brief Modulation engine for all modulation sources and routing
     Krate::DSP::ModulationEngine modulationEngine_;
+
+    // ==========================================================================
+    // Host-block slicer (block-rate adoption step 1, T3.27). The slicer reads the
+    // parameter queues (BlockStart: the last point), the transport (HostTransport:
+    // kTempoValid, finite and > 0, else the last valid tempo, 120 before any, BR-141)
+    // and cuts the call on absolute multiples of kMaxSlice. Heap-allocated with the
+    // object: about 300 KiB, too large for a Processor that lives on a stack (tests).
+    // ==========================================================================
+
+    using Slicer = Krate::Plugins::HostBlockSlicer<kMaxParamQueues>;
+    std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
+
+    /// The call being processed, set in process() around slicer_->run() (output parameters).
+    Steinberg::Vst::ProcessData* callData_ = nullptr;
+    /// The call's buses (process_bus.h): a missing or inactive input channel is silentInput_ (BR-137).
+    const float* callInL_ = nullptr;
+    const float* callInR_ = nullptr;
+    float* callOutL_ = nullptr;
+    float* callOutR_ = nullptr;
+    /// A zeroed input for a missing input bus, one slice long; never written.
+    std::array<float, kMaxSlice> silentInput_{};
+    /// onCallStart ran with samples: process() publishes the meters and the spectrum after run().
+    bool callRendered_ = false;
+    /// The first audio block since activation (onCallStart): render() snaps the smoothers to their targets.
+    bool firstAudioBlock_ = false;
+    /// The gain and contribution targets are set once per call, at its first slice.
+    bool callTargetsPending_ = false;
+    /// The modulated global values onCallStart computed for render()'s targets (normalized).
+    float callModInputGain_ = 0.5f;
+    float callModOutputGain_ = 0.5f;
+    float callModGlobalMix_ = 1.0f;
+    /// Level meters of the call, accumulated by render() and published after run().
+    std::array<float, 2> callInPeak_{};
+    std::array<float, 2> callInSumSq_{};
+    std::array<float, 2> callPreClipPeak_{};
+    /// Bands whose morph nodes changed in the delivered values: pushed once each in onParamsDelivered (D-006).
+    std::array<bool, kMaxBands> morphNodesDirty_{};
 
     // ==========================================================================
     // Spectrum Analyzer DataExchange (audio -> UI data transfer)

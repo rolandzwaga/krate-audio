@@ -11,7 +11,6 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/scoped_denormal_mode.h>
-#include <krate/dsp/core/transport_sync.h>
 
 #include "midi/midi_event_dispatcher.h"
 
@@ -116,6 +115,9 @@ tresult PLUGIN_API Processor::setActive(TBool state)
         } else {
             arpCore_.reset();  // Also resets midiDelayLane_ inside
             midiDelay_.reset();
+            // The slicer is reset with the arp (T3.22, step 1): its transport keeps the previous call's position
+            // across a re-activation that keeps the arp, so a host position that jumps back is a loop, as before.
+            (*slicer_).reset();
         }
     } else {
         // Gradus emits its own arp and echo NoteOns to a MIDI *output* bus that
@@ -148,6 +150,8 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     for (auto& voice : auditionVoices_)
         voice.prepare(sampleRate_);
     (void)auditionAllocator_.setVoiceCount(kAuditionVoiceCount);
+    // No clocks and no cap (block-rate design section 3, Gradus): with no cut source a call is one render(0, total).
+    slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{});
 
     return AudioEffect::setupProcessing(setup);
 }
@@ -173,50 +177,58 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     // feedback) has no tail that decays through the denormal range by itself.
     const Krate::DSP::ScopedDenormalMode denormalGuard;
 
-    // --- 1. Process parameter changes ---
-    if (data.inputParameterChanges)
-        processParameterChanges(data.inputParameterChanges);
+    // Block-rate adoption step 1 (T3.22): the shared slicer (block_slicer.h) reads the parameter queues and the
+    // event list and calls the handler members below. needsAudioOut = false: the arp, the echoes and the MIDI output
+    // run with no usable audio bus; only the audition render needs one (render(), resolveMainOut). Every parameter
+    // and every event is handed over at the call start, as before.
+    callData_ = &data;
+    callHasContext_ = data.processContext != nullptr;
+    const tresult result = slicer_->run(data, *this, {.needsAudioOut = false, .eventsAtCallStart = true});
+    callData_ = nullptr;
 
-    // --- 2. Process incoming MIDI events → feed to arpCore ---
-    if (data.inputEvents) {
-        int32 eventCount = data.inputEvents->getEventCount();
-        for (int32 i = 0; i < eventCount; ++i) {
-            Event e{};
-            if (data.inputEvents->getEvent(i, e) == kResultOk) {
-                if (e.type == Event::kNoteOnEvent) { // NOLINT(bugprone-branch-clone)
-                    // MIDI 1.0 running status expresses a key release as a
-                    // NoteOn with velocity 0, and hosts forward that verbatim on
-                    // this legacy Event path. Treating it as a note-on would
-                    // hold the pitch forever (the sender never follows up with a
-                    // kNoteOffEvent) and permanently over-count
-                    // physicalKeysHeld_. Note this convention is MIDI-1.0 only:
-                    // a MIDI-2.0 UMP velocity-0 note-on is a genuine note-on.
-                    if (!Krate::DSP::detail::isFinite(e.noteOn.velocity) || e.noteOn.velocity <= 0.0f) {
-                        arpCore_.noteOff(static_cast<uint8_t>(e.noteOn.pitch));
-                    } else {
-                        // Round, do not truncate. The output path divides by
-                        // 127, so truncating here breaks the round trip: 72/127
-                        // is just under 0.566929 in float32, and multiplying
-                        // back gives 71.9999 -> 71. Eight of the 127 MIDI
-                        // velocities lost an LSB that way. Clamping also keeps
-                        // the float->uint8_t conversion defined if a
-                        // non-conformant host sends velocity outside [0,1]
-                        // (VST3 specifies normalized velocity, so this is
-                        // hardening, not a live-path change).
-                        const long midiVelocity = std::lround(
-                            static_cast<double>(e.noteOn.velocity) * 127.0);
-                        arpCore_.noteOn(
-                            static_cast<uint8_t>(e.noteOn.pitch),
-                            static_cast<uint8_t>(std::clamp(midiVelocity, 1L, 127L)));
-                    }
-                } else if (e.type == Event::kNoteOffEvent) {
-                    arpCore_.noteOff(
-                        static_cast<uint8_t>(e.noteOff.pitch));
-                }
+    // --- 7. Output playhead parameters ---
+    if (data.outputParameterChanges) {
+        auto outputPlayhead = [&](ParamID id, float value) {
+            int32 index = 0;
+            auto* queue = data.outputParameterChanges->addParameterData(id, index);
+            if (queue) {
+                int32 sampleOffset = 0;
+                queue->addPoint(sampleOffset, static_cast<ParamValue>(value), index);
             }
+        };
+
+        const std::pair<ParamID, size_t> playheads[] = {
+            {kArpVelocityPlayheadId,  arpCore_.velocityLane().currentStep()},
+            {kArpGatePlayheadId,      arpCore_.gateLane().currentStep()},
+            {kArpPitchPlayheadId,     arpCore_.pitchLane().currentStep()},
+            {kArpRatchetPlayheadId,   arpCore_.ratchetLane().currentStep()},
+            {kArpModifierPlayheadId,  arpCore_.modifierLane().currentStep()},
+            {kArpConditionPlayheadId, arpCore_.conditionLane().currentStep()},
+            {kArpChordPlayheadId,     arpCore_.chordLane().currentStep()},
+            {kArpInversionPlayheadId, arpCore_.inversionLane().currentStep()},
+            {kArpMidiDelayPlayheadId, arpCore_.midiDelayLane().currentStep()},
+            // Spec 142: Sequencer Note lane (lane 9) playhead for UI piano-roll cursor.
+            {kArpSequencerNoteLanePlayheadId, arpCore_.seqNoteLane().currentStep()},
+        };
+        for (const auto& [id, step] : playheads) {
+            outputPlayhead(id, static_cast<float>(step) / kMaxLaneStepsF);
         }
     }
 
+    return result;
+}
+
+// ==============================================================================
+// Slicer handler (block_slicer.h; block-rate adoption step 1, T3.22)
+// ==============================================================================
+
+void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept
+{
+    // Nothing: onCallStart applies the call's parameters to the arp.
+}
+
+void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContext& ctx) noexcept
+{
     // --- 3. Apply params to arp engine ---
     applyParamsToEngine();
     arpCore_.consumePendingCurveTables();
@@ -226,22 +238,21 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     // transport (spec 142 US1/FR-031): Stop must halt note emission. Source =
     // Live is a classic arp that free-runs off held notes, so it must keep
     // clocking even when the transport is stopped.
+    //
+    // The host transport is read through the shared HostTransport (slicer_->transport(), block-rate design 2.5): the
+    // tempo only with kTempoValid (else the last valid one, 120 before any), the musical position only with
+    // kProjectTimeMusicValid while playing, a loop when this call's ppq is below the previous call's end.
     const bool isSequencer =
         arpParams_.sourceMode.load(std::memory_order_relaxed) == 1;
-    if (data.processContext) {
-        const auto& ctx = *data.processContext;
-        const bool isPlaying = (ctx.state & ProcessContext::kPlaying) != 0;
-        const bool hasMusicalPos = (ctx.state & ProcessContext::kProjectTimeMusicValid) != 0;
+    if (callHasContext_) {
+        const bool isPlaying = ctx.isPlaying;
 
         // Detect transport start/loop
-        if (hasMusicalPos) {
-            if (isPlaying && ctx.projectTimeMusic < prevProjectTimeMusic_) {
+        if (ctx.projectTimeMusicValid) {
+            if (slicer_->transport().looped()) {
                 arpCore_.notifyTransportLoop();
             }
-            if (isPlaying) {
-                arpCore_.syncToMusicalPosition(ctx.projectTimeMusic);
-            }
-            prevProjectTimeMusic_ = ctx.projectTimeMusic;
+            arpCore_.syncToMusicalPosition(ctx.projectTimeMusic);
         }
 
         // Restart the pattern on the rising transport-play edge -- but ONLY in
@@ -268,50 +279,74 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
         wasTransportPlaying_ = isPlaying;
     }
 
-    // --- 5. Process arp block ---
-    BlockContext blockCtx{};
-    blockCtx.sampleRate = sampleRate_;
-    blockCtx.blockSize = static_cast<size_t>(data.numSamples);
-    if (data.processContext) {
-        const bool transportPlaying =
-            (data.processContext->state & ProcessContext::kPlaying) != 0;
-        // Fall back to 120 BPM for any non-positive tempo, whatever the
-        // transport state. The fallback used to sit inside the !playing branch
-        // only, so a host reporting kPlaying with tempo 0 left tempoBPM at 0 --
-        // and synced step math divides 60.0 / tempoBPM.
-        blockCtx.tempoBPM = data.processContext->tempo > 0
-            ? data.processContext->tempo : 120.0;
+    // The arp's context for the call: the transport's, with Gradus's own playing rule. The bar line Retrigger Beat
+    // restarts on is the host's musical position while its transport plays; without one the transport gives -1 (no
+    // bar line; left at 0 the arp found one at the start of every block).
+    arpCallCtx_ = ctx;
+    if (callHasContext_) {
         // Sequencer follows the host transport; Live free-runs.
-        blockCtx.isPlaying = isSequencer ? transportPlaying : true;
-        // The bar line Retrigger Beat restarts on: the host's musical position while its transport plays. Without
-        // one, -1 tells the arp there is no bar line (left at 0 it found one at the start of every block)
-        const auto& pc = *data.processContext;
-        if ((pc.state & ProcessContext::kTimeSigValid) != 0 && pc.timeSigNumerator > 0 && pc.timeSigDenominator > 0) {
-            blockCtx.timeSignatureNumerator = static_cast<uint8_t>(pc.timeSigNumerator);
-            blockCtx.timeSignatureDenominator = static_cast<uint8_t>(pc.timeSigDenominator);
-        }
-        if (transportPlaying && (pc.state & ProcessContext::kProjectTimeMusicValid) != 0) {
-            blockCtx.projectTimeMusic = pc.projectTimeMusic;
-            blockCtx.projectTimeMusicValid = true;
-            blockCtx.transportPositionSamples =
-                Krate::DSP::ppqToSamples(pc.projectTimeMusic, blockCtx.tempoBPM, blockCtx.sampleRate);
-        } else {
-            blockCtx.transportPositionSamples = -1;
-        }
+        arpCallCtx_.isPlaying = isSequencer ? ctx.isPlaying : true;
     } else {
         // No host transport context (e.g. offline/standalone): Sequencer has no
         // transport to follow, so keep it running; Live free-runs as always.
-        blockCtx.tempoBPM = 120.0;
-        blockCtx.isPlaying = true;
-        blockCtx.transportPositionSamples = -1;  // no bar line without a host
+        arpCallCtx_.isPlaying = true;
     }
+}
+
+void Processor::onEvent(const Event& e) noexcept
+{
+    // --- 2. Process incoming MIDI events → feed to arpCore ---
+    // MIDI 1.0 running status expresses a key release as a NoteOn with velocity 0, and hosts forward that verbatim
+    // on this legacy Event path; the shared dispatcher turns it into onNoteOff. Note this convention is MIDI-1.0
+    // only: a MIDI-2.0 UMP velocity-0 note-on is a genuine note-on.
+    Krate::Plugins::dispatchMidiEvent(e, *this);
+}
+
+void Processor::onNoteOn(int16 pitch, float velocity) noexcept
+{
+    // NaN passes the dispatcher's velocity <= 0 test: a non-finite velocity is a note-off here, as before. Treating
+    // it as a note-on would hold the pitch forever and over-count physicalKeysHeld_.
+    if (!Krate::DSP::detail::isFinite(velocity)) {
+        arpCore_.noteOff(static_cast<uint8_t>(pitch));
+        return;
+    }
+    // Round, do not truncate. The output path divides by
+    // 127, so truncating here breaks the round trip: 72/127
+    // is just under 0.566929 in float32, and multiplying
+    // back gives 71.9999 -> 71. Eight of the 127 MIDI
+    // velocities lost an LSB that way. Clamping also keeps
+    // the float->uint8_t conversion defined if a
+    // non-conformant host sends velocity outside [0,1]
+    // (VST3 specifies normalized velocity, so this is
+    // hardening, not a live-path change).
+    const long midiVelocity = std::lround(
+        static_cast<double>(velocity) * 127.0);
+    arpCore_.noteOn(
+        static_cast<uint8_t>(pitch),
+        static_cast<uint8_t>(std::clamp(midiVelocity, 1L, 127L)));
+}
+
+void Processor::onNoteOff(int16 pitch) noexcept
+{
+    arpCore_.noteOff(static_cast<uint8_t>(pitch));
+}
+
+void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept
+{
+    ProcessData& data = *callData_;
+
+    // --- 5. Process arp block ---
+    // The call's arp context (onCallStart) placed at this slice: the transport's position at the offset, Gradus's
+    // playing rule. In step 1 a call is one slice (offset 0, n = the call's samples).
+    BlockContext blockCtx = ctx;
+    blockCtx.isPlaying = arpCallCtx_.isPlaying;
 
     // The arp walks the call in pieces: when its 128-event span fills it stops at an event position and
     // reports the samples it walked, and the next piece starts there with a fresh span (BR-030, BR-072).
     // Each piece's events go through the echoes and out before the next piece, at offsets from the call start.
-    const size_t callSamples = blockCtx.blockSize;
+    const size_t callSamples = n;
     size_t pieceStart = 0;
-    // NOLINTNEXTLINE(cppcoreguidelines-avoid-do-while): a zero-sample call still runs the arp once, as it always did
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-do-while): one arp pass per piece, at least one per slice
     do {
         BlockContext piece = blockCtx;
         piece.blockSize = callSamples - pieceStart;
@@ -345,7 +380,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
 
                 Event outEvent{};
                 outEvent.busIndex = 0;
-                outEvent.sampleOffset = evt.sampleOffset + static_cast<int32>(pieceStart);
+                outEvent.sampleOffset = evt.sampleOffset + static_cast<int32>(offset + pieceStart);
                 outEvent.ppqPosition = 0;
                 outEvent.flags = 0;
 
@@ -385,40 +420,14 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
         pieceStart += consumed;
     } while (pieceStart < callSamples);
 
-    // --- 7. Output playhead parameters ---
-    if (data.outputParameterChanges) {
-        auto outputPlayhead = [&](ParamID id, float value) {
-            int32 index = 0;
-            auto* queue = data.outputParameterChanges->addParameterData(id, index);
-            if (queue) {
-                int32 sampleOffset = 0;
-                queue->addPoint(sampleOffset, static_cast<ParamValue>(value), index);
-            }
-        };
-
-        const std::pair<ParamID, size_t> playheads[] = {
-            {kArpVelocityPlayheadId,  arpCore_.velocityLane().currentStep()},
-            {kArpGatePlayheadId,      arpCore_.gateLane().currentStep()},
-            {kArpPitchPlayheadId,     arpCore_.pitchLane().currentStep()},
-            {kArpRatchetPlayheadId,   arpCore_.ratchetLane().currentStep()},
-            {kArpModifierPlayheadId,  arpCore_.modifierLane().currentStep()},
-            {kArpConditionPlayheadId, arpCore_.conditionLane().currentStep()},
-            {kArpChordPlayheadId,     arpCore_.chordLane().currentStep()},
-            {kArpInversionPlayheadId, arpCore_.inversionLane().currentStep()},
-            {kArpMidiDelayPlayheadId, arpCore_.midiDelayLane().currentStep()},
-            // Spec 142: Sequencer Note lane (lane 9) playhead for UI piano-roll cursor.
-            {kArpSequencerNoteLanePlayheadId, arpCore_.seqNoteLane().currentStep()},
-        };
-        for (const auto& [id, step] : playheads) {
-            outputPlayhead(id, static_cast<float>(step) / kMaxLaneStepsF);
-        }
-    }
-
     // --- 8. Audio output: audition voice ---
-    if (data.numOutputs > 0 && data.outputs[0].numChannels >= 2) {
-        auto numSamples = static_cast<size_t>(data.numSamples);
-        float* outL = data.outputs[0].channelBuffers32[0];
-        float* outR = data.outputs[0].channelBuffers32[1];
+    // The main bus through the shared guard (process_bus.h, BR-134): an inactive bus has null channel pointers, and
+    // with no usable bus nothing is cleared, no audition voice advances and no flag is written.
+    const Krate::Plugins::StereoOut out = Krate::Plugins::resolveMainOut(data);
+    if (out.valid) {
+        auto numSamples = n;
+        float* outL = out.left + offset;
+        float* outR = out.right + offset;
 
         // Clear buffers
         for (size_t s = 0; s < numSamples; ++s) {
@@ -481,8 +490,6 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
         data.outputs[0].silenceFlags =
             (auditionOn && anyAuditionVoiceActive()) ? 0 : 0x3;
     }
-
-    return kResultOk;
 }
 
 // ==============================================================================
@@ -640,48 +647,37 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
 // Parameter Changes
 // ==============================================================================
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
-void Processor::processParameterChanges(IParameterChanges* changes)
+Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID /*id*/) noexcept
 {
-    int32 numParams = changes->getParameterCount();
-    for (int32 i = 0; i < numParams; ++i) {
-        auto* queue = changes->getParameterData(i);
-        if (!queue) continue;
+    // Step 1 (T3.22): every ID keeps today's behaviour, the last point of the call delivered before the first slice.
+    return Krate::Plugins::AutomationPolicy::BlockStart;
+}
 
-        ParamID id = queue->getParameterId();
-        int32 numPoints = queue->getPointCount();
-        if (numPoints <= 0) continue;
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
+void Processor::onParam(ParamID id, double value, Krate::Plugins::AutomationPolicy /*policy*/) noexcept
+{
+    // Try arp params (base range 3000-3495 + speed curve 3500-3507 + delay 3510-3740
+    // + sequencer note lane 3741-3811, spec 142)
+    if ((id >= kArpBaseId && id <= kArpEndId) ||
+        (id >= kArpVelocityLaneSpeedCurveDepthId && id <= kArpInversionLaneSpeedCurveDepthId) ||
+        (id >= kArpMidiDelayLaneLengthId && id <= kArpMidiDelayPlayheadId) ||
+        (id >= kArpSourceModeId && id <= kArpSequencerNoteLaneEndId)) {
+        handleArpParamChange(arpParams_, id, value);
+        return;
+    }
 
-        ParamValue value = 0.0;
-        int32 sampleOffset = 0;
-
-        // Use the last point value
-        if (queue->getPoint(numPoints - 1, sampleOffset, value) != kResultOk)
-            continue;
-
-        // Try arp params (base range 3000-3495 + speed curve 3500-3507 + delay 3510-3740
-        // + sequencer note lane 3741-3811, spec 142)
-        if ((id >= kArpBaseId && id <= kArpEndId) ||
-            (id >= kArpVelocityLaneSpeedCurveDepthId && id <= kArpInversionLaneSpeedCurveDepthId) ||
-            (id >= kArpMidiDelayLaneLengthId && id <= kArpMidiDelayPlayheadId) ||
-            (id >= kArpSourceModeId && id <= kArpSequencerNoteLaneEndId)) {
-            handleArpParamChange(arpParams_, id, value);
-            continue;
-        }
-
-        // Audition params
-        if (id == kAuditionEnabledId) { // NOLINT(bugprone-branch-clone)
-            auditionEnabled_.store(value >= 0.5, std::memory_order_relaxed);
-        } else if (id == kAuditionVolumeId) {
-            auditionVolume_.store(static_cast<float>(value), std::memory_order_relaxed);
-        } else if (id == kAuditionWaveformId) {
-            int wf = static_cast<int>(std::round(value * (kAuditionWaveformCount - 1)));
-            auditionWaveform_.store(std::clamp(wf, 0, kAuditionWaveformCount - 1),
-                std::memory_order_relaxed);
-        } else if (id == kAuditionDecayId) {
-            float decay = kAuditionDecayMinMs + static_cast<float>(value) * kAuditionDecayRangeMs;
-            auditionDecay_.store(decay, std::memory_order_relaxed);
-        }
+    // Audition params
+    if (id == kAuditionEnabledId) { // NOLINT(bugprone-branch-clone)
+        auditionEnabled_.store(value >= 0.5, std::memory_order_relaxed);
+    } else if (id == kAuditionVolumeId) {
+        auditionVolume_.store(static_cast<float>(value), std::memory_order_relaxed);
+    } else if (id == kAuditionWaveformId) {
+        int wf = static_cast<int>(std::round(value * (kAuditionWaveformCount - 1)));
+        auditionWaveform_.store(std::clamp(wf, 0, kAuditionWaveformCount - 1),
+            std::memory_order_relaxed);
+    } else if (id == kAuditionDecayId) {
+        float decay = kAuditionDecayMinMs + static_cast<float>(value) * kAuditionDecayRangeMs;
+        auditionDecay_.store(decay, std::memory_order_relaxed);
     }
 }
 
