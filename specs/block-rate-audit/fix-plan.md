@@ -226,13 +226,13 @@ Iterum (`Processor::process`, 152 lines), Vorago (154) and Profundum (220) are s
 |---|---|---|---|---|
 | 1 | The guard | Promote the measurement probe into the permanent block-rate test with a recorded baseline per plugin, the DSP partition check and the CI lint, so that every later task has a red test to turn green; the one critical finding (the unprepared Innexus modal bank, BR-062) is fixed as soon as its rows exist. | 14 | 2100 min (35 h) |
 | 2 | Shared components | Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path. | 26 | 4200 min (70 h) |
-| 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 43 | 10110 min (168.5 h) |
+| 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 45 | 10305 min (171.75 h) |
 | 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 12 | 2550 min (42.5 h) |
 | 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 47 | 9900 min (165 h) |
-| 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 17 | 3210 min (53.5 h) |
+| 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 18 | 3450 min (57.5 h) |
 | 7 | Close | Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped. | 4 | 750 min (12.5 h) |
 | 8 | Versions and changelogs | Bump every affected plugin by one patch version and date its changelog section (user request, 2026-12-03). | 1 | 60 min (1 h) |
-| | Total | | 164 | 32880 min (548 h) |
+| | Total | | 167 | 33315 min (555.25 h) |
 
 Estimates are working time for one agent, including the capped build, the sharded gate, pluginval and clang-tidy. They exclude waiting for a ruling and the integrator's merged gate after each wave.
 
@@ -317,6 +317,9 @@ Tasks that stop for the user's ruling
 | T3.3 (2nd) | after_result | Two more BlockAutomation defects: a value delivered in full before a step stays pending (getState writes it onto the wrong Edit Target endpoint; 73 generator presets), and change-only delivery drops an equal value after a step. Prototype fix green on profundum_tests. Also: readPending ignores an outstanding state load. | shared task with the state-load fix | (user, 2026-12-03) New shared task T3.42 takes the prototype and makes readPending yield nothing while a state load is outstanding; gate every adopter; then T3.3 relaunches. |
 | T3.42 (c) | after_result | Research (2026-12-04): neither the VST3 SDK's sample-accurate helper (sampleaccurate.h) nor JUCE clears change-only memory at a step; T3.42 (c) clears it for EVERY ID, so a host that resends touched values each block re-delivers them all after a step, and a smoother that restarts on a repeated set would click. | narrow | (user, 2026-12-04) Narrow: clear change-only memory only for the IDs a step re-targets, declared by the adopter (Profundum: Edit Target -> its E-parameters). New task T3.43, after T3.42 and T3.3. |
 | T4.12 | after_result | Research (2026-12-04): the SDK's sample-accurate example applies a loaded state only at the next process(), so getState straight after setState returns the old state; checkPresetStatePaths always processes between the two, so no test sees it. | add the check | (user, 2026-12-04) Yes: new task T4.12 adds the probe move for every plugin and fixes every plugin that fails. |
+| T3.20 | after_result | (1) The shared slicer cuts at the controller tick after EVERY pending non-cutting event for a handler with onControlTick, including event types the plugin ignores; NoteExpression_IgnoredTypes_DoNotSplitSegments measured 8 engine calls for 500 pan expressions (expects 1). (2) A non-cutting event exactly on a tick inside a slice is applied at the next tick; "apply at once on a tick" would depend on the host cut. | (1) shared task first; (2) accept the store-then-tick rule | (user, 2026-12-04) (1) New shared task T3.44: a handler can ignore an event type and an ignored event never cuts; T3.20 relaunches on top. (2) Accepted: store, apply at onControlTick, before a host note event, or at once only after a note at the same sample; an expression exactly on a 64-multiple with no note there lands one cell later than today. |
+| T3.45 | after_result | Phase-3 CPU lane: Seraphis effects_perf_test.cpp:1058 asserts predicateEvals == kRtBlocks (once per call); T3.9 moved the predicate to once per reference-cell tick and missed this hidden [.perf] pin. Measured 5171 = the tick count (48 kHz / 512, cell 557). | rewrite to ticks | (user, 2026-12-04) Rewrite the assertion to the computed reference-cell tick count, as T3.9 did in param_cadence_test. New task T3.45. |
+| T6.18 | after_result | Phase-3 CPU lane: profundum_tests red in 3 runs alone, a different case each time, almost all the test's own validity control (same path twice outside [0.952, 1.05]); every real budget passed. | accept as noise / harden | (user, 2026-12-04) Phase 3's result recorded as noise; new task T6.18 makes processor_cpu_test's measurement robust with every bar unchanged. |
 | T4.11 | before | R19 (BR-191): Innexus's freeze, source and anti-click crossfades fade from one captured sample (a DC level), and the capture advances the oscillator bank by one sample. (a) Fix: crossfade two signals with equal-power gains; every freeze, source switch and anti-click transition changes at 44.1 kHz. (b) Keep. | (a) | |
 | T5.45 | after_verification | BR-183: if the per-type measurement confirms that a drift of Ruinae's granular, wavefolder, comb or phaser types is aliasing or a response the 44.1 kHz render itself carries: (a) the 44.1 kHz render is the reference (B3), the higher rates keep their cleaner response, and the rows are recorded as accepted exceptions, or (b) remove it at 44.1 kHz with oversampling, which changes the 44.1 kHz sound. A per-sample constant found in a processor is fixed without a ruling. | (a) | |
 | T5.46 | after_verification | R2 (BR-049): if the measurement confirms that AllVoice Morph Position steps unsmoothed once per 64-sample mod cell (689 Hz at 44.1 kHz, 3 kHz at 192 kHz): (a) keep the engine cell fixed in samples and leave BR-049 open as a recorded exception, (b) scale Ruinae's cell with the rate (two 64-sample arrays and the portamento chunk), or (c) ramp the AllVoice offsets across the cell as Master Volume already is, which also removes the 44.1 kHz staircase and so changes the 44.1 kHz sound. | (a) | |
@@ -1406,7 +1409,7 @@ The hand-written BlockContext gives way to the shared `HostTransport`, which rep
 
 - Findings: BR-031 (high, CONFIRMED), BR-034 (medium, CONFIRMED)
 - Flags: REFERENCE-SOUND, CPU, BASELINE, THREADING, STATE-COMPAT
-- Prerequisites: T3.19, T2.8
+- Prerequisites: T3.19, T2.8, T3.44
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -1735,6 +1738,34 @@ A value delivered in full before a step is no longer pending, an equal value aft
 After a Discrete or Trigger step only the IDs the adopter declares as re-targeted by it are delivered again when equal; every other ID keeps change-only delivery, as the VST3 SDK helper and JUCE do.
 
 [Brief](tasks/T3.43.md)
+
+### T3.44 — Shared: a slice handler can ignore an event type, so an ignored event never cuts the render
+
+- Findings: RULE-1204-IGNORED-EVENTS (found by T3.20)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND
+- Prerequisites: T3.43
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's ruling "T3.20" of 2026-12-04)
+- Estimate: 150 min
+
+The slicer and the event cursor let a handler declare event types it ignores; an ignored event is never placed, so it never feeds the controller-tick cut (design 2.4).
+
+[Brief](tasks/T3.44.md)
+
+### T3.45 — Seraphis: the RT-safety perf test counts the bypass predicate per reference-cell tick
+
+- Findings: RULE-1204-PERF-PIN (phase-3 CPU lane)
+- Flags: CPU
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: no
+- Ruling: none (added by the user's ruling "T3.45" of 2026-12-04)
+- Estimate: 45 min
+
+effects_perf_test.cpp:1058 asserts the computed reference-cell tick count instead of one evaluation per process() call, as T3.9 did in param_cadence_test.
+
+[Brief](tasks/T3.45.md)
 
 ## Phase 4 — Plugin-local fixes
 
@@ -2779,6 +2810,20 @@ The SC-008 partition test excluded automation on the premise that a re-partition
 - Touches: `dsp/include/krate/dsp/processors/body_resonance.h`: `BodyResonance::prepare`, `BodyResonance::reset`, `BodyResonance::setParams`, `BodyResonance::process`, `BodyResonance::processBlock`, `BodyResonance::smoothModalParams`, +; `dsp/tests/unit/processors/body_resonance_tests.cpp`: +; `plugins/innexus/src/plugin_ids.h`: `kCurrentStateVersion`; `plugins/innexus/src/state/component_state.h`: `readComponentState`, file header comment, +; `tools/innexus_preset_generator.cpp`: `buildComponentState`; `plugins/innexus/resources/presets`: *; `plugins/innexus/tests/unit/processor/body_resonance_integration_tests.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
 
 Innexus renders the body per sample, and only `processBlock()` advanced the size and material smoothers, so Body Size and Body Material never acted. `BodyResonance::process()` now advances them per sample and recomputes the modes on a rate-scaled `ControlClock` tick, snaps on first use and agrees with a `processBlock()` that loops it. Under R23 (b) the state goes to version 4, older states load both at their defaults, and the factory presets are regenerated the same way, so no existing sound changes. Brief: [tasks/T6.17.md](tasks/T6.17.md)
+
+### T6.18 — Profundum: the processor CPU test gives a clean verdict on an idle machine
+
+- Findings: RULE-1204-PROFUNDUM-CPU-NOISE (phase-3 CPU lane)
+- Flags: CPU
+- Prerequisites: none
+- Model: opus
+- Runs alone: yes
+- Ruling: none (added by the user's ruling "T6.18" of 2026-12-04)
+- Estimate: 240 min
+
+processor_cpu_test measures A and B so that its same-path controls stay inside [0.952381, 1.05] on an idle machine (interleaved rounds, more trials or pinning), with every bar unchanged; three consecutive clean runs.
+
+[Brief](tasks/T6.18.md)
 
 ## Phase 7 — Close
 
