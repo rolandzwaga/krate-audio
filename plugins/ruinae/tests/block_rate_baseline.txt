@@ -68,17 +68,12 @@ Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/1 vs 512|resi
 Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
 Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/127 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
 Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/32 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-177, BR-246, BR-034
 Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|96k/32 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_1|dense-events|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
 Ruinae_BlockRate_Null_dense-events_1|dense-events|block-null|44.1k/2 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
 Ruinae_BlockRate_Null_dense-events_1|dense-events|block-null|44.1k/441 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_1|dense-events|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
 Ruinae_BlockRate_Null_dense-events_2|dense-events|block-null|192k/32 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
 Ruinae_BlockRate_Null_dense-events_2|dense-events|block-null|44.1k/100 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
 Ruinae_BlockRate_Null_dense-events_2|dense-events|block-null|44.1k/16 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_2|dense-events|block-null|44.1k/varying vs 512|residual_peak_db  # BR-177, BR-246, BR-034
 Ruinae_BlockRate_Null_misc|arp-free|block-null|44.1k/varying vs 512|residual_peak_db  # BR-178
 Ruinae_BlockRate_Null_misc|arp-mod|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-029, BR-174, BR-175
 Ruinae_BlockRate_Null_misc|arp-mod|block-null|44.1k/32 vs 512|residual_peak_db  # BR-029, BR-174, BR-175

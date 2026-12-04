@@ -2,12 +2,6 @@
   "sites": {
     "plugins/gradus/src/processor/processor.cpp": {
       "processContext": 1
-    },
-    "plugins/ruinae/src/processor/processor.cpp": {
-      "processContext": 6
-    },
-    "plugins/seraphis/src/processor/processor.cpp": {
-      "processContext": 1
     }
   }
 }

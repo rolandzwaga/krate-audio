@@ -41,6 +41,7 @@
 #include <krate/dsp/processors/residual_synthesizer.h>
 #include <krate/dsp/processors/residual_types.h>
 #include <krate/dsp/primitives/adsr_envelope.h>
+#include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/grid_delivered_value.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/systems/sympathetic_resonance.h>
@@ -58,6 +59,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <tuple>
 
 namespace Innexus {
 
@@ -122,17 +124,20 @@ public:
                   "one automation queue per registered parameter");
 
     // --- The shared host-block slicer's handler (block_slicer.h; block-rate adoption landing 1, T3.30) ---
-    /// Landing 3a (T3.32): Trigger for the memory buttons, Discrete for every stepCount > 0 ID, Continuous otherwise;
-    /// the input source, analysis feedback and responsiveness stay BlockStart until T3.33 empties onCallStart.
+    /// Landing 3a (T3.32): Trigger for the memory buttons, Discrete for every stepCount > 0 ID, Continuous otherwise.
     [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
     /// One delivered value (normalized 0.0 to 1.0): the parameter atomics and their side effects.
     void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy);
-    /// The modulator rate targets, at the position of the delivery (a Discrete enable, sync or note-value step lands
-    /// between ticks); onCell and render read the other atomics onParam wrote.
-    void onParamsDelivered(std::size_t /*offset*/) noexcept { updateModRateTargets(); }
-    /// Migration only: the once-per-call work before the first slice (tempo, analysis hand-off, responsiveness,
-    /// source switch, sidechain downmix and analysis); T3.33 empties it.
-    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctxAtStart);
+    /// At the position of the delivery: the responsiveness forwarded to the live analysis, the input-source switch
+    /// and its crossfade (T3.33), the modulator rate targets (a Discrete enable, sync or note-value step lands between
+    /// ticks); onCell and render read the other atomics onParam wrote.
+    void onParamsDelivered(std::size_t offset) noexcept;
+    /// The plugin's own cut source (T3.33): in Sidechain mode with a sidechain bus, the offset in the call where the
+    /// live analysis emits its next frame, so a slice ends there and the next one loads the frame at that sample;
+    /// otherwise the call's end.
+    [[nodiscard]] std::size_t nextCut(std::size_t from) const noexcept;
+    /// Nothing to do at a cut: the frame emitted there is loaded by the render that starts at it.
+    void onCut(std::size_t /*offset*/) noexcept {}
     /// One MIDI event, through the shared dispatcher, at the slice start equal to its sample offset (T3.32).
     void onEvent(const Steinberg::Vst::Event& e);
     /// The output for the samples [offset, offset + n); the slicer cuts a call at every reference-cell tick.
@@ -471,8 +476,12 @@ public:
     float getSympatheticDecay() const { return sympatheticDecay_.load(std::memory_order_relaxed); }
     int getSympatheticResonatorCount() const { return sympatheticResonance_.getActiveResonatorCount(); }
 
-    /// @brief Get const reference to the feedback buffer (TEST ONLY, for SC-006 verification).
-    const std::array<float, 8192>& getFeedbackBuffer() const { return feedbackBuffer_; }
+    /// @brief The analysis feedback ring's delay D in samples (TEST ONLY): ControlClock::referenceTime(512, fs).
+    std::size_t testFeedbackDelaySamples() const noexcept { return feedbackDelaySamples_; }
+
+    /// @brief One read of the analysis feedback ring (TEST ONLY, SC-006, T3.33): the mono output written d samples
+    /// before the last one (d = 0: the last one).
+    float testFeedbackRingRead(std::size_t d) const noexcept { return feedbackRing_.read(d); }
 
     /// @brief Send display data to controller: the shared display buffer (Tier 3)
     /// and a DataExchange block (Tier 1/2), both pre-allocated.
@@ -495,6 +504,9 @@ private:
     void flushControllerMessages();
     void applyModulatorAmplitude(bool mod1Enabled, bool mod2Enabled);
     void applyHarmonicPhysics() noexcept;
+    /// The sidechain path of one slice (T3.33), after its synthesis: the mono output [offset, offset + n) into the
+    /// feedback ring, the downmix with the ring's feedback mixed in, and pushSamples (Sidechain mode only).
+    void processSidechainSlice(std::size_t offset, std::size_t n, const float* outL, const float* outR) noexcept;
 
     /// Find voice by noteId. Returns nullptr if not found.
     InnexusVoice* findVoiceByNoteId(int32_t noteId);
@@ -716,8 +728,14 @@ private:
     // =========================================================================
     // Sidechain Routing (FR-001, FR-011, FR-014)
     // =========================================================================
-    /// Pre-allocated stereo-to-mono downmix buffer (max 8192 samples)
-    std::array<float, 8192> sidechainBuffer_{};
+    /// The slicer's cap (block-rate design 2.4, T3.33): no slice is longer than the sidechain downmix buffer, whatever
+    /// the host passes; a constant, never derived from maxSamplesPerBlock.
+    static constexpr std::size_t kMaxSliceSamples = 8192;
+
+    /// Pre-allocated stereo-to-mono downmix buffer of one slice
+    std::array<float, kMaxSliceSamples> sidechainBuffer_{};
+    static_assert(kMaxSliceSamples == std::tuple_size_v<decltype(sidechainBuffer_)>,
+                  "the slice cap is the size of the sidechain downmix buffer");
 
     /// Crossfade state for input source switching (FR-011)
     int sourceCrossfadeSamplesRemaining_ = 0;
@@ -730,8 +748,11 @@ private:
     // =========================================================================
     // Analysis Feedback Loop (Spec B: FR-005, FR-006, FR-016)
     // =========================================================================
-    /// Pre-allocated mono feedback buffer sized to max block size (same as sidechainBuffer_)
-    std::array<float, 8192> feedbackBuffer_{};
+    /// The mono output, back into the analysis input one reference cell later (BR-054, T3.33): a ring of
+    /// feedbackDelaySamples_ = ControlClock::referenceTime(512, fs), prepared in setupProcessing; written per sample
+    /// in Sidechain mode. At 44.1 kHz with 512-sample blocks it is the previous block, as the block buffer was.
+    Krate::DSP::DelayLine feedbackRing_;
+    std::size_t feedbackDelaySamples_ = 0;
 
     /// Tracks previous freeze state for feedback buffer clear on disengage (FR-016)
     bool previousFreezeForFeedback_ = false;
@@ -843,7 +864,6 @@ private:
     // Processing State
     // =========================================================================
     double sampleRate_ = 44100.0;
-    double tempoBPM_ = 120.0;   // host tempo for modulator sync
     std::string loadedFilePath_; // for state persistence (FR-056)
 
     // =========================================================================
@@ -856,11 +876,13 @@ private:
     /// The reference cell (block-rate design 2.9), handed to the slicer; no handler member wants it yet.
     Krate::DSP::ControlClock cell_;
 
-    /// The call being processed, set in process() around slicer_->run() for onCallStart and render.
+    /// The call being processed, set in process() around slicer_->run() for render and nextCut.
     Steinberg::Vst::ProcessData* callData_ = nullptr;
-    /// Written by onCallStart in every call, read by render.
+    /// The analysis, read in process() before slicer_->run() in every call, read by render.
     const SampleAnalysis* callAnalysis_ = nullptr;
-    bool callNewLiveFrame_ = false;
+    /// The offset in the call the rendered slices reached (T3.33): the live analysis stands there, so its next frame
+    /// is emitted samplesToNextFrame() later (nextCut). 0 at the call start, offset + n after each render.
+    std::size_t callRenderedTo_ = 0;
     /// The ADSR gate, written by onCell at every reference-cell tick (T3.32), read by render.
     bool callAdsrActive_ = false;
     /// Written by render when it reaches its end, read by the publishing after run(); cleared in process().

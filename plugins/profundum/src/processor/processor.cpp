@@ -61,11 +61,23 @@ static_assert(std::string_view(Krate::DSP::BassMorphEngine::kLawTable[kLeafAmpRe
     return pitch >= 0 && pitch <= 127;
 }
 
-// Block-rate T3.1: held E-parameter values are one per Sound ID, so the holding array never overflows.
-[[nodiscard]] constexpr std::size_t countSoundRoutes() noexcept {
+// Block-rate T3.3 (design section 3 Profundum (3)): every ID the controller registers with stepCount > 0 (the
+// StringListParameters, the toggles and Pitch Bend Range), sorted: AutomationPolicy::Discrete. The processor includes
+// no controller code, so the list is restated here; Profundum_BlockRate_Policy_registered fails on any mismatch.
+constexpr std::array<ParamID, 29> kSteppedParamIds{
+    kVoiceModeId,          kPolyphonyId,          kAnchorWaveformId,      kAnchorModeId,           kNoteMonoPriorityId,
+    kNoteLegatoId,         kNotePortamentoModeId, kNoteGlideModeId,       kNoteMemoryId,           kNoteRetriggerId,
+    kNotePitchBendRangeId, kCharacterId,          kFieldImageModeId,      kFieldMotionSourceId,    kFieldSyncId,
+    kFieldSyncRateId,      kMotionSourceId,       kMotionTargetId,        kMotionCycleShapeId,     kMotionCycleSyncId,
+    kMotionCycleSyncRateId, kMotionCycleRetriggerId, kMotionPolarityId,   kMorphAnchorModeId,      kMorphEditTargetId,
+    kMorphModSourceId,     kMorphModCycleShapeId, kMorphModCycleSyncId,   kMorphModCycleSyncRateId};
+static_assert(std::is_sorted(kSteppedParamIds.begin(), kSteppedParamIds.end()), "binary_search needs a sorted table");
+
+// The stepped E-parameters (Sound routes among kSteppedParamIds): heldSoundSteps_ holds one value per such ID.
+[[nodiscard]] constexpr std::size_t countSteppedSoundRoutes() noexcept {
     std::size_t n = 0;
-    for (const ParamRoute& r : kParamRoutes) {
-        n += (r.kind == RouteKind::Sound) ? 1u : 0u;
+    for (const ParamID id : kSteppedParamIds) {
+        n += (id < static_cast<ParamID>(kNumRoutedIds) && kParamRoutes[id].kind == RouteKind::Sound) ? 1u : 0u;
     }
     return n;
 }
@@ -88,6 +100,64 @@ using EndpointBlob = std::array<std::byte, Krate::DSP::kMorphStateBytes>;
     return e == 1u ? Krate::DSP::BassMorphEngine::Endpoint::B : Krate::DSP::BassMorphEngine::Endpoint::A;
 }
 
+// Block-rate T3.3 (design 2.3 "getState"): one pending (id, normalized) pair laid onto the state image getState built
+// from the atomics, with the parameter's own taper: the image's block round-trips through a LOCAL pack and the handler
+// the audio thread uses, so no live atomic is written and no endpoint is marked dirty. A Sound value goes to the
+// endpoint @p editTarget selects (a pending value is delivered before any Edit Target step, so the target in force is
+// the one it was made for). Performance IDs (4-7) are never persisted. Any thread.
+void applyPendingToSnapshot(ComponentState& snapshot, std::size_t editTarget, ParamID id, double value) noexcept {
+    if (id >= static_cast<ParamID>(kNumRoutedIds)) {
+        return;
+    }
+    switch (kParamRoutes[id].kind) {
+        case RouteKind::Global: {
+            GlobalParams local;
+            applyGlobalState(snapshot.global, local);
+            handleGlobalParamChange(local, id, value);
+            snapshot.global = toGlobalState(local);
+            return;
+        }
+        case RouteKind::Macro: {
+            MacroParams local;
+            applyMacroState(snapshot.macro, local);
+            handleMacroParamChange(local, id, value);
+            snapshot.macro = toMacroState(local);
+            return;
+        }
+        case RouteKind::Note: {
+            NoteParams local;
+            applyNoteState(snapshot.note, local);
+            handleNoteParamChange(local, id, value);
+            snapshot.note = toNoteState(local);
+            return;
+        }
+        case RouteKind::MorphControl: {
+            MorphControlParams local;
+            applyMorphControlState(snapshot.morph, local);
+            static_cast<void>(handleMorphControlParamChange(local, id, value));
+            snapshot.morph = toMorphControlState(local);
+            return;
+        }
+        case RouteKind::MorphMod: {
+            MorphModParams local;
+            applyMorphModState(snapshot.morphMod, local);
+            static_cast<void>(handleMorphModParamChange(local, id, value));
+            snapshot.morphMod = toMorphModState(local);
+            return;
+        }
+        case RouteKind::Sound: {
+            EndpointParams local;
+            local.store(leafBitsOf(snapshot.endpoints[editTarget]));
+            static_cast<void>(handleSoundParamChange(local, id, value));
+            snapshot.endpoints[editTarget] = morphStateFromLeafBits(local.load());
+            return;
+        }
+        case RouteKind::Performance:
+        case RouteKind::None:
+            return;
+    }
+}
+
 // Plan 4.5: "an empty result means the caller uses the default name".
 [[nodiscard]] EndpointName nameOrDefault(const EndpointName& name, Krate::DSP::BassMorphEngine::Endpoint e) noexcept {
     return name.length == 0u ? defaultEndpointName(e) : name;
@@ -98,7 +168,7 @@ using EndpointBlob = std::array<std::byte, Krate::DSP::kMorphStateBytes>;
 // T014's endpoint_names.h keeps its own constants so it stays independent of plugin_ids.h; T019 ties them here.
 static_assert(kEndpointNameBytes == kEndpointNameMaxBytes, "endpoint_names.h and plugin_ids.h agree on 31 bytes");
 static_assert(kEndpointNameBlock == kEndpointNameBlockBytes, "endpoint_names.h and plugin_ids.h agree on 32 bytes");
-static_assert(countSoundRoutes() <= Processor::kMaxParamQueues, "heldSound_ holds one value per Sound ID");
+static_assert(countSteppedSoundRoutes() <= Processor::kMaxHeldSoundSteps, "heldSoundSteps_ holds one value per ID");
 
 Processor::Processor() : slicer_(std::make_unique<Slicer>()) {  // control thread (createInstance)
     setControllerClass(kControllerUID);
@@ -195,6 +265,10 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
     // 3. engine.h:147; allocates (control thread). FR-043: the persisted seed is in force from prepare on
     //    (setSeed only stores it, engine.h:373; prepare ends in reset(), which derives the drift seeds).
     engine_->setSeed(seed_.load(std::memory_order_relaxed));
+    // Block-rate T3.3 (design 2.3): no process() runs here. The curve values a parameter-only call left pending (FR-043:
+    // a host may flush parameters before setup) reach the store now, before step 3a pushes it and reset() below
+    // clears what the slicer holds.
+    slicer_->flushPending(*this);
     // 3a. FR-064 (SC-018 AT-11): setState() may have run first. The endpoint slots and the engine setters go in
     //     BEFORE prepare: prepare resolves its initial state (voices, Mass law, dynamics, field, post stages) from
     //     the endpoints and position the engine holds (engine.h:147-196), so the first block renders the loaded
@@ -238,7 +312,9 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
 tresult PLUGIN_API Processor::setActive(TBool state) {
     if (state != 0) {
         // Block-rate T3.1: rewinds the cell, clears pending values and the transport; T3.2: arms the activation snap
-        // (snapToParameters, the output gain). No allocation (SC-017.7).
+        // (snapToParameters, the output gain). No allocation (SC-017.7). T3.3: no process() runs, so the curve values
+        // a parameter-only call left pending are delivered first, never cleared.
+        slicer_->flushPending(*this);
         (*slicer_).reset();
         // Phase 12 FR-071 / FR-076 (plan 4.4): open the spectrum queue. Host thread, audio stopped: the SDK
         // fallback's allocations in onActivate (dataexchange.cpp:76-105) never reach the audio thread. processSetup
@@ -260,8 +336,7 @@ tresult PLUGIN_API Processor::setActive(TBool state) {
         if (dataExchangeHandler_ != nullptr) {
             dataExchangeHandler_->onDeactivate();
         }
-        // Block-rate T3.1: no process() runs; every pending value is delivered (nothing is pending with BlockStart
-        // policies in step 1).
+        // Block-rate T3.1 / T3.3: no process() runs; every pending curve value is delivered and pushed once.
         slicer_->flushPending(*this);
         // FR-052 (plan 4.5.6; Vorago processor.cpp:250): release every latched note before the reset. Processing has
         // stopped, so the engine's event queue is safe to write here.
@@ -337,11 +412,12 @@ tresult PLUGIN_API Processor::process(ProcessData& data) {
     applyPendingCopy();  // step 2, FR-030: before the parameters, so a same-block edit lands on top of the copy
     out_ = Krate::Plugins::resolveMainOut(data);  // FR-030 guards 2-4 and 6 (process_bus.h)
     callRenders_ = out_.valid && data.numSamples > 0 && prepared_ && engine_ != nullptr;
+    // Plan 4.5.1 step 6 (FR-052): setState asked for the latch to forget everything without releasing. Block-rate T3.3:
+    // taken before every call that can dispatch events (a zero-length call dispatches them too, BR-126).
+    if (prepared_ && engine_ != nullptr && clearLatchPending_.exchange(false, std::memory_order_acquire)) {
+        latch_.clearWithoutRelease();
+    }
     if (callRenders_) {
-        // Plan 4.5.1 step 6 (FR-052): setState asked for the latch to forget everything without releasing.
-        if (clearLatchPending_.exchange(false, std::memory_order_acquire)) {
-            latch_.clearWithoutRelease();
-        }
         // Phase 12 FR-071 (plan 4.4): the one-time queue probe. The SDK gives the processor no open / closed signal
         // (onActivate returns void), so the first process() after activation asks for a block, once, on the audio
         // thread ("call only in process call", dataexchange.h:90). Nothing was sent in this activation and
@@ -372,6 +448,11 @@ tresult PLUGIN_API Processor::process(ProcessData& data) {
     // FR-024.2 / FR-025 / FR-052: every parameter point and event of the call, a call without samples or output
     // included (onParam / onEvent decide what such a call applies).
     const tresult result = slicer_->run(data, *this, Krate::Plugins::SliceOptions{.needsAudioOut = true});
+    // Block-rate T3.3 (FR-024.2, FR-043): an unprepared processor has no reference cell, so no tick would ever deliver
+    // a curve value; they reach the store at once, as setupProcessing would deliver them.
+    if (!prepared_ || engine_ == nullptr) {
+        slicer_->flushPending(*this);
+    }
 
     if (callRenders_) {
         // Plan 4.5.1 step 12 (FR-041, FR-032): publish the runtime blob of every rendered block, on the cmp read
@@ -393,17 +474,31 @@ tresult PLUGIN_API Processor::process(ProcessData& data) {
 
 // ---- Block-rate T3.1: the HostBlockSlicer handler ----
 
-// Sustain is a Pedal: its transitions are applied at their offsets, after the notes at the same offset (FR-052).
-// Every other ID is delivered at the call start (migration step 1: today's behaviour).
+// Block-rate T3.3 (design section 3 Profundum (3), 2.3): the MIDI-mapped Pitch Bend, Mod Wheel and Channel Pressure are
+// Controller (every point a step, delivered at the engine's 32-sample tick); Sustain is a Pedal (transitions at their
+// offsets, after the notes at the same offset, FR-052); every ID the controller registers with stepCount > 0 is
+// Discrete (at its offset); every other ID is Continuous (the host's curve on the reference cell).
+// Profundum_BlockRate_Policy_registered holds the table to the controller's registration.
 Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept {
-    return id == kSustainPedalId ? Krate::Plugins::AutomationPolicy::Pedal
-                                 : Krate::Plugins::AutomationPolicy::BlockStart;
+    using Krate::Plugins::AutomationPolicy;
+    if (id == kSustainPedalId) {
+        return AutomationPolicy::Pedal;
+    }
+    if (id == kPitchBendId || id == kModWheelId || id == kChannelPressureId) {
+        return AutomationPolicy::Controller;
+    }
+    return std::binary_search(kSteppedParamIds.begin(), kSteppedParamIds.end(), id) ? AutomationPolicy::Discrete
+                                                                                     : AutomationPolicy::Continuous;
 }
 
 // FR-010 / FR-011 (plan 4.5.1 step 3). The value arrives finite and clamped to [0, 1] (block_automation.h).
-//   Edit Target: applied at once (pass 1);
-//   an E-parameter (a Sound route): held until onCallStart, which routes it to the slot the call's final Edit
-//     Target selects, whatever the queue order (pass 2). An Edit Target change alone writes nothing else (SC-009 #2);
+//   Edit Target: applied at its offset. An Edit Target change alone writes nothing else (SC-009 #2);
+//   a continuous E-parameter (a Sound route): written at once to the slot of the Edit Target in force when it is
+//     delivered. The slicer delivers every pending curve value before a step (design 2.3), so an edit made before
+//     an Edit Target point reaches the endpoint it was made for;
+//   a stepped E-parameter (a Sound route, Discrete): a step of the same position as an Edit Target point, delivered
+//     in queue order, so it is held until onParamsDelivered routes it to the slot the position's final Edit Target
+//     selects, whatever the queue order (FR-010 pass 2);
 //   Sustain Pedal (FR-052): the display mirror, then the latch, only on a prepared engine; an unprepared call drops
 //     the transition (Vorago processor.cpp:839-846);
 //   everything else: routed by kParamRoutes at once (the slot argument is read only for Sound routes).
@@ -419,30 +514,33 @@ void Processor::onParam(ParamID id, double value, Krate::Plugins::AutomationPoli
         static_cast<void>(handleMorphControlParamChange(morphParams_, kMorphEditTargetId, value));
         return;
     }
-    if (id < static_cast<ParamID>(kNumRoutedIds) && kParamRoutes[id].kind == RouteKind::Sound) {
-        for (std::size_t k = 0; k < numHeldSound_; ++k) {
-            if (heldSound_[k].first == id) {
-                heldSound_[k].second = value;  // the last value of an ID wins, as the last point did
+    if (id < static_cast<ParamID>(kNumRoutedIds) && kParamRoutes[id].kind == RouteKind::Sound &&
+        policyOf(id) == Krate::Plugins::AutomationPolicy::Discrete) {
+        for (std::size_t k = 0; k < numHeldSoundSteps_; ++k) {
+            if (heldSoundSteps_[k].first == id) {
+                heldSoundSteps_[k].second = value;  // the last point of an ID at this position wins
                 return;
             }
         }
-        heldSound_[numHeldSound_++] = {id, value};  // one entry per Sound ID (countSoundRoutes() static_assert)
+        heldSoundSteps_[numHeldSoundSteps_++] = {id, value};  // countSteppedSoundRoutes() static_assert
         return;
     }
-    routeParamChange(endpoints_[0], id, value);
+    routeParamChange(endpoints_[morphParams_.editTarget.load(std::memory_order_relaxed) == 1 ? 1u : 0u], id, value);
 }
 
 // Block-rate T3.2 (design 2.4, section 3 Profundum (4)): once per position with deliveries, and once after a request
 // (setState, a copy, a compare change), also in a call with no samples. The setters are pending stores the engine
 // latches at its next grid point, so a value flushed in a zero-length call takes effect at the same engine position
-// as when the next rendered call pushed it.
+// as when the next rendered call pushed it. T3.3: it runs at a cell tick when a Continuous value moved, at the engine's
+// tick when a controller value arrived, at each Discrete step's offset, and once after a request.
 void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept {
-    // FR-010 pass 2, prepared or not (FR-024.2): the held E-parameter values to the slot the final Edit Target selects.
+    // FR-010 pass 2, prepared or not (FR-024.2): the stepped E-parameter values of this position to the slot the
+    // position's final Edit Target selects.
     EndpointParams& slot = endpoints_[morphParams_.editTarget.load(std::memory_order_relaxed) == 1 ? 1u : 0u];
-    for (std::size_t k = 0; k < numHeldSound_; ++k) {
-        routeParamChange(slot, heldSound_[k].first, heldSound_[k].second);
+    for (std::size_t k = 0; k < numHeldSoundSteps_; ++k) {
+        routeParamChange(slot, heldSoundSteps_[k].first, heldSoundSteps_[k].second);
     }
-    numHeldSound_ = 0;
+    numHeldSoundSteps_ = 0;
     if (!prepared_ || engine_ == nullptr) {
         return;
     }
@@ -459,10 +557,11 @@ void Processor::snapToParameters() noexcept {
     outputGain_.snapTo(outputGain_.getTarget());                                     // smoother.h:263
 }
 
-// FR-026 / FR-052: a call that renders nothing drops its note events, as before (guards 2-7 returned before the event
-// loop); applying them is BR-126 (T3.3).
+// FR-026 / FR-052, block-rate T3.3 (BR-126, design 2.4 zero-length rule): every event reaches the engine at its offset,
+// also in a call with no samples or no output, where it acts as an event at offset 0 of the next call. The dispatch is
+// latch-aware, so a pedal-held note-off stays latched.
 void Processor::onEvent(const Event& e) noexcept {
-    if (callRenders_) {
+    if (prepared_ && engine_ != nullptr) {
         dispatchEvent(e);
     }
 }
@@ -600,12 +699,18 @@ tresult PLUGIN_API Processor::getState(IBStream* state) {
     for (std::size_t e = 0; e < endpoints_.size(); ++e) {
         snapshot.endpoints[e] = morphStateFromLeafBits(endpoints_[e].load());
     }
+    // Block-rate T3.3 (design 2.3, THREADING): the values the slicer holds for their tick (a host that flushed a
+    // parameter while no audio ran) are laid onto the image, never through a handler and never into an atomic.
+    const std::size_t editTarget = morphParams_.editTarget.load(std::memory_order_relaxed) == 1 ? 1u : 0u;
+    slicer_->readPending([&snapshot, editTarget](ParamID id, double v) noexcept {
+        applyPendingToSnapshot(snapshot, editTarget, id, v);
+    });
     // Plan 4.5.2 precedence 1 -> 2 -> 3: a loaded blob the audio thread has not yet applied and published
     // (so load-then-save is byte-stable), else the last blob published while the compare was A.B, else the
     // synthesized blob of the registered morph-control values.
     RuntimeBlob blob{};
     if (!readPendingRestore(blob) && !readPublishedRuntime(blob)) {
-        blob = synthesizedRuntimeBlob();
+        blob = synthesizedRuntimeBlob(snapshot.morph);
     }
     snapshot.runtime = blob;
     {
@@ -973,11 +1078,13 @@ bool Processor::readPublishedRuntime(RuntimeBlob& out) const noexcept {
 // FR-041 (ruling 2026-10-22): the blob of the registered morph-control values before any publication:
 // target = p = position, p_a = BassMorphEngine::curve(mode, position) (bass_morph_engine.h:188), every selection
 // A. The offsets are the plugin's re-statement of the engine's private layout (plugin_ids.h kRt*Offset).
-Processor::RuntimeBlob Processor::synthesizedRuntimeBlob() const noexcept {
+// Block-rate T3.3: @p morph is getState's image of those values, pending ones laid on, so the blob agrees with the
+// Morph Position the same state stores.
+Processor::RuntimeBlob Processor::synthesizedRuntimeBlob(const MorphControlState& morph) noexcept {
     using Krate::DSP::BassMorphEngine;
-    const float position = morphParams_.position.load(std::memory_order_relaxed);
-    const float rampMs = morphParams_.rampMs.load(std::memory_order_relaxed);
-    int modeIndex = morphParams_.anchorMorphMode.load(std::memory_order_relaxed);
+    const float position = morph.position;
+    const float rampMs = morph.rampMs;
+    int modeIndex = morph.anchorMorphMode;
     if (modeIndex < 0 || modeIndex >= kNumAnchorMorphModes) {
         modeIndex = kDefaultAnchorMorphModeIndex;  // unreachable: every store is range-checked
     }

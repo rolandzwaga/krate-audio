@@ -987,6 +987,201 @@ TEST_CASE("BlockAutomation_CarriedValueBeatsLaterStep", "[shared][block-automati
     }
 }
 
+// Block-rate T3.42 (ruling 2026-12-03, row "T3.3", second stop): a curve value deliverPendingBefore delivered in full
+// before a step ends its episode there. It is neither still pending (readPending, which getState lays over the
+// state) nor delivered again after the step, where the selector in force is another.
+TEST_CASE("BlockAutomation_EpisodeEndsWhenDeliveredBeforeStep", "[shared][block-automation]") {
+    using BA = BlockAutomation<8>;
+    constexpr ParamID kX = 1;  // Continuous: an E-parameter
+    constexpr ParamID kY = 2;  // Continuous: a control the generator sets after selecting A again
+    constexpr ParamID kD = 9;  // Discrete: the selector (Profundum's Edit Target)
+    const auto policyOf = [](ParamID id) { return id == kD ? AutomationPolicy::Discrete : AutomationPolicy::Continuous; };
+    const auto pendingOf = [](const BA& ba) {
+        std::vector<std::pair<ParamID, double>> seen;
+        ba.readPending([&](ParamID id, double v) { seen.emplace_back(id, v); });
+        return seen;
+    };
+    const auto describeRec = [](const std::vector<Rec>& rec) {
+        std::string s;
+        for (const Rec& r : rec) {
+            char buf[64];
+            std::snprintf(buf, sizeof(buf), "%s%u=%.3f@%lld", s.empty() ? "" : ", ", static_cast<unsigned>(r.id), r.value,
+                          static_cast<long long>(r.pos));
+            s += buf;
+        }
+        return s;
+    };
+
+    SECTION("zero-length calls: A + X = a, B + X = b, A + Y (Profundum's preset generator)") {
+        auto ba = std::make_unique<BA>();
+        Driver<BA> driver(*ba, 512);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
+        c1.add(kD, 0, 0.0);
+        c1.add(kX, 0, 0.5);
+        driver.call(&c1, 0, policyOf);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c2(2);
+        c2.add(kD, 0, 1.0);
+        c2.add(kX, 0, 0.8);
+        driver.call(&c2, 0, policyOf);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c3(2);
+        c3.add(kD, 0, 0.0);
+        c3.add(kY, 0, 0.25);
+        driver.call(&c3, 0, policyOf);
+
+        // getState now: the B episode of X was delivered under B before the third call's step; nothing of it is
+        // pending to be laid onto the endpoint A selects
+        const auto pending = pendingOf(*ba);
+        for (const auto& [id, v] : pending) {
+            INFO("pending " << id << " = " << v);
+            CHECK(id != kX);
+        }
+        REQUIRE(pending.size() == 1u);
+        CHECK((pending[0].first == kY && pending[0].second == 0.25));
+
+        Krate::TestSupport::ProcessAllocationDetail::Changes none(1);
+        driver.call(&none, 512, policyOf);  // Y reaches its tick
+        INFO(describeRec(driver.rec));
+        double active = -1.0;
+        std::vector<std::pair<double, double>> xUnder;  // (value, selector in force)
+        std::vector<std::pair<double, double>> yUnder;
+        for (const Rec& r : driver.rec) {
+            if (r.id == kD) {
+                active = r.value;
+            } else if (r.id == kX) {
+                xUnder.emplace_back(r.value, active);
+            } else {
+                yUnder.emplace_back(r.value, active);
+            }
+        }
+        const std::vector<std::pair<double, double>> xExpected{{0.5, 0.0}, {0.8, 1.0}};
+        const std::vector<std::pair<double, double>> yExpected{{0.25, 0.0}};
+        CHECK(xUnder == xExpected);
+        CHECK(yUnder == yExpected);
+        CHECK(pendingOf(*ba).empty());
+    }
+
+    SECTION("one rendering call: a lone X point, later a step of the selector") {
+        auto ba = std::make_unique<BA>();
+        Driver<BA> driver(*ba, 512);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c(2);
+        c.add(kX, 100, 0.4);
+        c.add(kD, 300, 1.0);
+        driver.call(&c, 512, policyOf);
+        INFO(describeRec(driver.rec));
+        REQUIRE(driver.rec.size() == 2u);
+        CHECK((driver.rec[0].id == kX && driver.rec[0].value == 0.4 && driver.rec[0].pos == 300));
+        CHECK((driver.rec[1].id == kD && driver.rec[1].value == 1.0 && driver.rec[1].pos == 300));
+        CHECK(pendingOf(*ba).empty());  // delivered in full before the step
+        CHECK_FALSE(ba->curvePending(AutomationPolicy::Continuous));
+
+        Krate::TestSupport::ProcessAllocationDetail::Changes none(1);
+        driver.call(&none, 512, policyOf);  // the tick at 512: X is not delivered again under the new selector
+        CHECK(driver.rec.size() == 2u);
+    }
+}
+
+// Block-rate T3.42: change-only delivery is per ID between steps. A step may change what a curve value means (the
+// target it addresses), so the first curve value after a Discrete or Trigger step is delivered even when it equals the
+// last value delivered for its ID (Profundum_MassPerformanceOffset: Mass 0 on A, Edit Target B, Mass 0 for B).
+TEST_CASE("BlockAutomation_EqualValueAfterStepIsDelivered", "[shared][block-automation]") {
+    using BA = BlockAutomation<8>;
+    constexpr ParamID kMass = 1;  // Continuous
+    constexpr ParamID kD = 9;     // Discrete: the selector
+    const auto policyOf = [](ParamID id) { return id == kD ? AutomationPolicy::Discrete : AutomationPolicy::Continuous; };
+    const auto massValues = [](const std::vector<Rec>& rec, std::int64_t from) {
+        std::vector<double> v;
+        for (const Rec& r : rec) {
+            if (r.id == kMass && r.pos >= from) v.push_back(r.value);
+        }
+        return v;
+    };
+
+    SECTION("Mass 0, then the step and Mass 0 in one call") {
+        auto ba = std::make_unique<BA>();
+        Driver<BA> driver(*ba, 512);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
+        c1.add(kMass, 0, 0.0);
+        driver.call(&c1, 512, policyOf);
+        REQUIRE(massValues(driver.rec, 0) == std::vector<double>{0.0});
+        Krate::TestSupport::ProcessAllocationDetail::Changes c2(2);
+        c2.add(kD, 0, 1.0);
+        c2.add(kMass, 0, 0.0);
+        driver.call(&c2, 512, policyOf);
+        CHECK(massValues(driver.rec, 512) == std::vector<double>{0.0});  // the second 0, for the target B
+    }
+
+    SECTION("Mass 0, the step, then Mass 0 in three calls") {
+        for (const std::size_t length : {std::size_t{0}, std::size_t{512}}) {
+            auto ba = std::make_unique<BA>();
+            Driver<BA> driver(*ba, 512);
+            Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
+            c1.add(kMass, 0, 0.0);
+            driver.call(&c1, length, policyOf);
+            Krate::TestSupport::ProcessAllocationDetail::Changes c2(2);
+            c2.add(kD, 0, 1.0);
+            driver.call(&c2, length, policyOf);
+            Krate::TestSupport::ProcessAllocationDetail::Changes c3(2);
+            c3.add(kMass, 0, 0.0);
+            driver.call(&c3, length, policyOf);
+            Krate::TestSupport::ProcessAllocationDetail::Changes none(1);
+            driver.call(&none, 512, policyOf);
+            INFO("calls of " << length << " samples");
+            std::vector<ParamID> order(driver.rec.size());
+            std::transform(driver.rec.begin(), driver.rec.end(), order.begin(), [](const Rec& r) { return r.id; });
+            CHECK(order == std::vector<ParamID>{kMass, kD, kMass});
+            CHECK(massValues(driver.rec, 0) == std::vector<double>{0.0, 0.0});
+        }
+    }
+
+    SECTION("the equal value after the step is cut-invariant: delivered at the first tick at or after its point") {
+        // The force is anchored at the point's absolute position, never at the first evaluation after the step: a
+        // tick between the step and the point evaluates this ID only in cuts whose call already holds the point.
+        Script script;
+        script.length = 8192;
+        script.steps.push_back(stepAt(0, kCont1, 0.0));
+        script.steps.push_back(stepAt(0, kDisc, 0.0));
+        script.steps.push_back(stepAt(2500, kDisc, 1.0));
+        script.steps.push_back(twoPointStepAt(3000, kCont1, 0.0, 0.0));  // Mass 0 again, for the target 1
+        for (const std::int64_t interval : {std::int64_t{512}, std::int64_t{557}}) {
+            for (const HostModel model : {HostModel::BlockEdgeKnots, HostModel::OneKnotPerBlock}) {
+                using BA16 = BlockAutomation<16>;
+                const std::vector<Rec> ref =
+                    runPlan<BA16>(script, model, fixedPlan(512, script.length), interval, scriptPolicy);
+                const std::int64_t firstTick = (3000 + interval - 1) / interval * interval;
+                const auto forced = std::count_if(ref.begin(), ref.end(), [&](const Rec& r) {
+                    return r.id == kCont1 && r.value == 0.0 && r.pos == firstTick;
+                });
+                INFO("interval " << interval << " " << modelName(model));
+                CHECK(forced == 1);
+                std::vector<std::pair<std::string, std::vector<std::size_t>>> plans;
+                for (const std::size_t b : {std::size_t{1}, std::size_t{7}, std::size_t{64}, std::size_t{2048},
+                                            std::size_t{8192}}) {
+                    plans.emplace_back("blocks of " + std::to_string(b), fixedPlan(b, script.length));
+                }
+                plans.emplace_back("varying", varyingPlan(script.length, false));
+                plans.emplace_back("varying+zero", varyingPlan(script.length, true));
+                for (const auto& [planName, plan] : plans) {
+                    const std::vector<Rec> got = runPlan<BA16>(script, model, plan, interval, scriptPolicy);
+                    const long long diff = firstDifference(ref, got);
+                    INFO(planName << ": first difference at " << diff << ": got " << describe(got, diff)
+                                  << ", 512 plan " << describe(ref, diff));
+                    CHECK(diff == -1);
+                }
+            }
+        }
+    }
+
+    SECTION("unchanged: with no step between, an equal value is not delivered again") {
+        auto ba = std::make_unique<BA>();
+        Driver<BA> driver(*ba, 512);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c(2);
+        c.add(kMass, 0, 0.0);
+        driver.call(&c, 512, policyOf);
+        driver.call(&c, 512, policyOf);
+        CHECK(massValues(driver.rec, 0) == std::vector<double>{0.0});
+    }
+}
+
 // =====================================================================================================================
 // 10-11. THREADING: a state load drops pending values; readPending from a second thread never sees a torn pair
 // =====================================================================================================================

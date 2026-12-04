@@ -120,6 +120,14 @@ void distinctEndpointB(T::ProbeScenario& s) {
         .param(0.0, P::kCoreBodyId, 0.2);
 }
 
+/// A controller stream: one lone point every dt seconds from t0 to t1, rising linearly from `from` to `to`.
+void controllerStream(T::ProbeScenario& s, ParamID id, double t0, double t1, double dt, double from, double to) {
+    const auto n = static_cast<int>(std::llround((t1 - t0) / dt));
+    for (int k = 0; k <= n; ++k) {
+        s.param(t0 + k * dt, id, from + (to - from) * static_cast<double>(k) / static_cast<double>(n));
+    }
+}
+
 T::ProbeScenario scenario(const std::string& key) {
     T::ProbeScenario s;
     s.named(key);
@@ -244,6 +252,14 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(0.05, kB0, 1.0f, 0.4)
             .note(0.8, kB0, 0.7f, 0.4)
             .pitchedAt(hz(kB0));
+    } else if (key == "controllers") {
+        // BR-109: the MIDI-mapped controllers as lone points, one per message (section 7), under one held A1: Pitch
+        // Bend every 3 ms 0.5 -> 1.0 over 0.30-0.80 s, Mod Wheel every 5 ms 0 -> 1 over 0.90-1.30 s, Channel Pressure
+        // every 5 ms 0 -> 0.8 over 1.35-1.60 s. No pitchedAt: the bend moves the pitch.
+        s.lasting(2.0).note(0.05, kA1, 0.8f, 1.8);
+        controllerStream(s, P::kPitchBendId, 0.30, 0.80, 0.003, 0.5, 1.0);
+        controllerStream(s, P::kModWheelId, 0.90, 1.30, 0.005, 0.0, 1.0);
+        controllerStream(s, P::kChannelPressureId, 1.35, 1.60, 0.005, 0.0, 0.8);
     } else {
         FAIL("unknown scenario " << key);
     }
@@ -282,6 +298,7 @@ TEST_CASE("Profundum_BlockRate_ReferenceFingerprint", "[.][block-rate][fingerpri
     for (const char* k : {"default", "automation", "dense-events", "transport", "low-B0", "low-E1", "low-A1", "low-Ds2",
                           "high-E3", "stiff-E2", "hot", "drop", "glide", "mass", "morph-mod", "stereo-field", "anchor"})
         all.push_back(scenario(k));
+    all.push_back(scenario("controllers"));  // T3.3 (BR-109)
     for (auto& p : T::factoryPresetScenarios(hooks, 0, 1)) all.push_back(std::move(p));
     T::writeReferenceFingerprint(hooks, all);
 }
@@ -320,6 +337,35 @@ BR_CASE("Null_anchor_0", "", runKey(caseName, T::BlockRateCheck::BlockNull, "anc
 BR_CASE("Null_anchor_1", "", runKey(caseName, T::BlockRateCheck::BlockNull, "anchor", {1, 2}))
 BR_CASE("Null_low-E1", "", runKey(caseName, T::BlockRateCheck::BlockNull, "low-E1"))
 BR_CASE("Null_low-A1", "", runKey(caseName, T::BlockRateCheck::BlockNull, "low-A1"))
+BR_CASE("Null_controllers_0", "", runKey(caseName, T::BlockRateCheck::BlockNull, "controllers", {0, 2}))
+BR_CASE("Null_controllers_1", "", runKey(caseName, T::BlockRateCheck::BlockNull, "controllers", {1, 2}))
+
+// ---- the delivery policy of every registered ID (design section 3 Profundum (3), 5.1): the MIDI-mapped Pitch Bend,
+//      Mod Wheel and Channel Pressure are Controller, Sustain is Pedal, every ID with stepCount > 0 is Discrete, the
+//      rest Continuous. The processor keeps its own table (it includes no controller code); this case holds it to the
+//      controller's registration. ----
+TEST_CASE("Profundum_BlockRate_Policy_registered", "[block-rate][profundum]") {
+    using Krate::Plugins::AutomationPolicy;
+    namespace D = T::BlockRateProbeDetail;
+    const D::ParamInfo info = D::resolveParamInfo<P::Controller>("");
+    REQUIRE_FALSE(info.empty());
+    for (const D::ParamFacts& f : info) {
+        AutomationPolicy expected = AutomationPolicy::Continuous;
+        if (f.id == P::kSustainPedalId) {
+            expected = AutomationPolicy::Pedal;
+        } else if (f.controller) {
+            expected = AutomationPolicy::Controller;
+        } else if (f.stepCount > 0) {
+            expected = AutomationPolicy::Discrete;
+        }
+        INFO("param " << f.id << " stepCount " << f.stepCount << " midi-mapped " << f.controller);
+        CHECK(static_cast<int>(P::Processor::policyOf(f.id)) == static_cast<int>(expected));
+    }
+    for (const ParamID id : {P::kPitchBendId, P::kModWheelId, P::kChannelPressureId}) {
+        INFO("param " << id);
+        CHECK(P::Processor::policyOf(id) == AutomationPolicy::Controller);
+    }
+}
 
 // ---- contract (B4): zero-length blocks, flush heard in the next block ----
 BR_CASE("Contract_default_0", "", runKey(caseName, T::BlockRateCheck::Contract, "default", {0, 3}))

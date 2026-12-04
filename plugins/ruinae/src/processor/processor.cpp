@@ -21,7 +21,6 @@
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/scoped_denormal_mode.h>
-#include <krate/dsp/core/transport_sync.h>
 #include <krate/dsp/systems/voice_mod_types.h>
 #include <krate/dsp/core/modulation_types.h>
 
@@ -29,7 +28,6 @@
 #include "parameters/arpeggiator_params.h"
 
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <cstdint>
 
@@ -163,13 +161,15 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     // Prepare engine (allocates internal buffers). The slicer never hands it more
     // than kMaxSliceSamples, whatever maximum the host declared (design 2.4).
     engine_.prepare(sampleRate_, kMaxSliceSamples);
-    // The controller tick is the engine's modulation grid, rewound with it.
-    controllerClock_.prepare(Krate::DSP::ControlClock::fixedSamples(Krate::DSP::RuinaeEngine::modCellSamples()));
     cellClock_.prepare(Krate::DSP::ControlClock::referenceTime(512, sampleRate_));
+    // The controller tick is the engine's own modulation grid (prepared and
+    // rewound by the engine, advanced inside processBlock): the slicer reads it.
     slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{
                                       .cell = {.clock = &cellClock_, .slicerAdvances = true},
-                                      .controller = {.clock = &controllerClock_, .slicerAdvances = false},
+                                      .controller = {.clock = &engine_.modCellClock(), .slicerAdvances = false},
                                       .maxSlice = kMaxSliceSamples});
+    // The engine was prepared afresh: the next call pushes every parameter.
+    slicer_->requestParamPush();
 
     // Prepare arpeggiator (FR-008)
     arpCore_.prepare(sampleRate_, kMaxSliceSamples);
@@ -192,6 +192,9 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state) {
         // clears every pending value (resetPlayingState rewound the controller
         // tick with the engine).
         (*slicer_).reset();
+        // The engine reset dropped what applyParamsToEngine set: the first
+        // call pushes every parameter again (no host point carries them).
+        slicer_->requestParamPush();
     } else {
         // No process() runs any more: values still waiting for their tick apply now.
         slicer_->flushPending(*this);
@@ -202,9 +205,8 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state) {
 
 void Processor::resetPlayingState(bool engineToo) noexcept {
     if (engineToo) {
+        // Also restarts the engine's modulation grid, the slicer's controller tick.
         engine_.reset();
-        // The engine's modulation grid restarts: so does the controller tick.
-        controllerClock_.reset();
         // The engine reset dropped every note these ledgers point at.
         engineDirectOpen_.fill(0);
         arpEngineOpen_.fill(0);
@@ -397,7 +399,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     if (callTotal_ == 0) {
         // A zero-length call renders nothing: the arp still takes its keys and
         // the queued notes still take effect (render() with no samples).
-        render(0, 0, blockCtx_);
+        render(0, 0, slicer_->transport().at(0, 0));
     }
     if (!callRenders_) {
         // No samples or no usable output: render() applied the queued notes.
@@ -422,112 +424,59 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // Display data for the controller's UI poll (R-005): values written as
     // output parameters once per rendered block, never addresses.
     if (data.outputParameterChanges) {
-        publishDisplayData(*data.outputParameterChanges, data.processContext);
+        publishDisplayData(*data.outputParameterChanges, slicer_->transport().at(0, 0).isPlaying);
     }
 
     callData_ = nullptr;
     return Steinberg::kResultTrue;
 }
 
-// Block-rate adoption step 1 (T3.15): Processor::process:transport, moved
-// verbatim out of process(). The slicer runs it in every call, after the
-// BlockStart delivery and before any event.
-void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContext& /*ctx*/) noexcept {
-    Steinberg::Vst::ProcessData& data = *callData_;
+// Block-rate adoption step 2 (T3.19): Processor::process:transport moved out of
+// here. The tempo, the BlockContext and the engine tempo come from the slicer's
+// HostTransport in render(); applyParamsToEngine and the arp operating-mode
+// change run where values are delivered (onParamsDelivered). Nothing is left for
+// the call start; the member itself is deleted by T7.1.
+void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContext& /*ctx*/) noexcept {}
 
-    // Cache host tempo for sync computations in applyParamsToEngine()
-    if (data.processContext &&
-        (data.processContext->state & Steinberg::Vst::ProcessContext::kTempoValid)) {
-        tempoBPM_.store(data.processContext->tempo, std::memory_order_relaxed);
+// Block-rate adoption step 2 (T3.19): a reference-cell tick. While the arp runs
+// its modulation offsets are read here, once per cell: once per block at
+// 44.1 kHz / 512, as they were read once per process() call before.
+void Processor::onCell(std::size_t /*offset*/) noexcept {
+    if (callArpOpMode_ != kArpOff) {
+        applyArpModOffsets();
     }
-    // One tempo for the whole block: a block without kTempoValid keeps the
-    // last valid host tempo on every path (R-137).
-    const double blockTempoBPM = tempoBPM_.load(std::memory_order_relaxed);
-
-    // Apply all parameter values to the engine
-    applyParamsToEngine();
-
-    // Build and forward BlockContext from host tempo/transport
-    Krate::DSP::BlockContext blockCtx;
-    {
-        blockCtx.sampleRate = sampleRate_;
-        blockCtx.blockSize = (data.numSamples > 0) ? static_cast<size_t>(data.numSamples) : 0;
-        blockCtx.tempoBPM = blockTempoBPM;
-
-        if (data.processContext) {
-            auto* pc = data.processContext;
-            if (pc->state & Steinberg::Vst::ProcessContext::kTimeSigValid) {
-                blockCtx.timeSignatureNumerator = static_cast<uint8_t>(pc->timeSigNumerator);
-                blockCtx.timeSignatureDenominator = static_cast<uint8_t>(pc->timeSigDenominator);
-            }
-            blockCtx.isPlaying = (pc->state & Steinberg::Vst::ProcessContext::kPlaying) != 0;
-            if (pc->state & Steinberg::Vst::ProcessContext::kProjectTimeMusicValid) {
-                blockCtx.projectTimeMusic = pc->projectTimeMusic;
-                blockCtx.projectTimeMusicValid = true;
-                // Convert musical time (beats) to samples approximation
-                blockCtx.transportPositionSamples = Krate::DSP::ppqToSamples(
-                    pc->projectTimeMusic, blockCtx.tempoBPM, blockCtx.sampleRate);
-            }
-        }
-
-        engine_.setBlockContext(blockCtx);
-        engine_.setTempo(blockCtx.tempoBPM);
-    }
-
-    const int arpOpMode = arpParams_.operatingMode.load(std::memory_order_relaxed);
-    const bool isArpRunning = (arpOpMode != kArpOff);
-    const bool isArpDispatchingNotes = (arpOpMode == kArpMIDI || arpOpMode == kArpMIDIMod);
-
-    // Operating-mode change (R-029, R-064). Leaving a mode that dispatched
-    // notes (MIDI, MIDI+Mod) for one that does not (Off, Mod) releases every
-    // arp note the old mode put on the engine and the MIDI output, before this
-    // block's key events so a key pressed now is not cut.
-    if (arpOpMode != prevArpOpMode_) {
-        const bool wasDispatching = (prevArpOpMode_ == kArpMIDI || prevArpOpMode_ == kArpMIDIMod);
-        if (wasDispatching && !isArpDispatchingNotes) {
-            flushArpLedger(data.outputEvents, 0);
-        }
-        if (!isArpRunning) {
-            // setEnabled(false) only queued the core's cleanup note-offs, and
-            // the Off branch below never calls processBlock(): drain them here
-            // so the core starts clean when it is enabled again. The ledger
-            // flush above already released those notes, so the events go.
-            Krate::DSP::BlockContext drainCtx = blockCtx;
-            drainCtx.blockSize = std::max<size_t>(drainCtx.blockSize, 1);
-            (void)arpCore_.processBlock(drainCtx, arpEvents_);
-        }
-        if (isArpRunning && prevArpOpMode_ == kArpOff) {
-            // The arp starts running: its free-running clock starts at a bar.
-            arpFreeRunSamples_ = 0;
-        }
-        prevArpOpMode_ = arpOpMode;
-    }
-
-    // The call's context and arp mode, for render().
-    blockCtx_ = blockCtx;
-    callArpOpMode_ = arpOpMode;
 }
 
-// Block-rate adoption step 1 (T3.15). One slice [offset, offset + n) of the call
-// (n == 0: a zero-length call, from process()). At the first slice, once per
-// call: Processor::process:arp over the whole call, then the External0 feed and
-// the sidechain of Processor::process:render. Every slice with a usable output
-// renders the engine over itself (the rest of Processor::process:render).
-// The BlockContext is the call's own (blockCtx_, Ruinae's transport rules), not
-// the slicer's: HostTransport is a later task.
-void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& /*ctx*/) noexcept {
-    // The slicer reads the controller tick as the engine's modulation grid.
-    assert(controllerClock_.samplesToNextTick() == engine_.samplesToNextModCell());
-
+// One slice [offset, offset + n) of the call (n == 0: a zero-length call, from
+// process()); ctx is the shared transport's context of the slice (HostTransport:
+// no position while the transport is stopped, BR-139). Every slice: the engine's
+// BlockContext and tempo, the tempo-dependent values when the tempo changed, and
+// Processor::process:arp over the slice. At the first slice, once per call: the
+// External0 feed and the sidechain of Processor::process:render. Every slice with
+// a usable output renders the engine over itself (the rest of
+// Processor::process:render).
+void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept {
     Steinberg::Vst::ProcessData& data = *callData_;
-    const Krate::DSP::BlockContext& blockCtx = blockCtx_;
     const int arpOpMode = callArpOpMode_;
     const bool isArpRunning = (arpOpMode != kArpOff);
     const bool isArpDispatchingNotes = (arpOpMode == kArpMIDI || arpOpMode == kArpMIDIMod);
     const bool isArpModSource = (arpOpMode == kArpMod || arpOpMode == kArpMIDIMod);
     const bool lastSlice = offset + n >= callTotal_;
 
+    // Processor::process:transport, per slice: one tempo per host block (R-137,
+    // R15), validated by the shared transport; a block without a valid tempo keeps
+    // the last valid one. The atomic keeps it for getTailSamples (any thread).
+    engine_.setBlockContext(ctx);
+    engine_.setTempo(ctx.tempoBPM);
+    if (ctx.tempoBPM != lastAppliedTempo_) {
+        tempoBPM_.store(ctx.tempoBPM, std::memory_order_relaxed);
+        applyTempoDependentParams(ctx.tempoBPM);
+    }
+
     if (offset == 0) {
+        callArpSkipped_ = false;
+    }
+
     // Process MIDI events (FR-006: branches on arp enabled state): onEvent(),
     // every event of the call before its first slice.
 
@@ -536,11 +485,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     if (isArpRunning) {
         // Track whether the host ever reports kPlaying — if so, it supports
         // transport and we should respect its stop state.
-        if (blockCtx.isPlaying) {
+        if (ctx.isPlaying) {
             hostSupportsTransport_ = true;
         }
 
-        Krate::DSP::BlockContext arpCtx = blockCtx;
+        Krate::DSP::BlockContext arpCtx = ctx;
         // Simple hosts that never set kPlaying: force the arp to always run.
         // DAW hosts that do set kPlaying: a tempo-synced arp follows the real
         // transport, so ArpeggiatorCore emits NoteOffs on transport stop and
@@ -549,38 +498,37 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         if (!hostSupportsTransport_ || !arpParams_.tempoSync.load(std::memory_order_relaxed)) {
             arpCtx.isPlaying = true;
         }
-        // No musical position from the host (R-068): the arp's position is
-        // its own free-running sample clock, so Retrigger Beat finds one bar
-        // boundary per bar instead of one at the start of every block.
-        if (!blockCtx.projectTimeMusicValid) {
+        // No musical position from the host (R-068), or the transport is
+        // stopped (BR-139: the shared transport gives no position then): the
+        // arp's position is its own free-running sample clock, so Retrigger
+        // Beat finds one bar boundary per bar of it instead of one at the start
+        // of every block.
+        if (!ctx.projectTimeMusicValid) {
             arpCtx.transportPositionSamples = arpFreeRunSamples_;
         }
-        arpFreeRunSamples_ += static_cast<int64_t>(arpCtx.blockSize);
+        arpFreeRunSamples_ += static_cast<int64_t>(n);
 
-        // Detect DAW transport loop (backward PPQ jump) and notify the arp
-        // so it cleanly restarts: NoteOffs, lane reset, immediate step 0.
-        // Works in both tempo-sync and free-rate modes.
-        if (blockCtx.projectTimeMusicValid && blockCtx.isPlaying) {
-            if (prevProjectTimeMusic_ >= 0.0 &&
-                blockCtx.projectTimeMusic < prevProjectTimeMusic_ - 0.01) {
-                arpCore_.notifyTransportLoop();
-            }
-            prevProjectTimeMusic_ = blockCtx.projectTimeMusic;
+        // A DAW transport loop (the host's ppq jumped back, per-call input):
+        // the arp restarts cleanly at the call's first slice (NoteOffs, lane
+        // reset, immediate step 0). Works in both tempo-sync and free-rate modes.
+        if (offset == 0 && slicer_->transport().looped()) {
+            arpCore_.notifyTransportLoop();
         }
 
         // Process the arp in segments split at its keys' offsets (R-072). Each
         // segment syncs the step clock to its host musical position, so
         // transport rewind/reposition keeps the arp grid-locked. The events are
         // routed to the engine as the segments produce them (routeArpEvents).
-        const bool hostSync = blockCtx.projectTimeMusicValid && blockCtx.isPlaying;
-        bool skippedThisBlock = false;
-        runArpSegments(arpCtx, hostSync, data, isArpDispatchingNotes, isArpModSource, skippedThisBlock);
+        // A valid position implies a playing transport (HostTransport).
+        const bool hostSync = ctx.projectTimeMusicValid;
+        runArpSegments(offset, arpCtx, hostSync, data, isArpDispatchingNotes, isArpModSource, callArpSkipped_);
 
         // 079-layout-framework US5: Write per-lane playhead positions to output
-        // parameters. The controller polls these at ~30fps to update the UI.
+        // parameters, once per call at its last slice. The controller polls these
+        // at ~30fps to update the UI.
         // Encoding: stepIndex / 32.0 (kMaxSteps as denominator, consistent
         // regardless of actual lane length).
-        if (data.outputParameterChanges) {
+        if (lastSlice && data.outputParameterChanges) {
             // All eight lanes advance independently (own length, speed, jitter), so each
             // publishes its own step (R-085).
             const std::pair<Steinberg::Vst::ParamID, size_t> playheads[] = {
@@ -600,7 +548,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             // Skip highlight (R-069, FR-012): each lane's own step at the block's last
             // skip, encoded (step + 1 + 33 * (seq & 3)) / 132 so a repeated step still
             // changes the value. The controller's poll timer reads it on the UI thread.
-            if (skippedThisBlock && editorOpen_.load(std::memory_order_relaxed)) {
+            if (callArpSkipped_ && editorOpen_.load(std::memory_order_relaxed)) {
                 ++skipPublishSeq_;
                 const double seqOffset = 33.0 * static_cast<double>(skipPublishSeq_ & 3u);
                 // Editor lane order -> the core's lane index (modifier 3, ratchet 4)
@@ -621,7 +569,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         flushArpKeys();
         // 079-layout-framework US5: Arp disabled -- write sentinel (1.0) to
         // indicate no playback. Decoded as stepIndex=32 >= kMaxSteps -> -1.
-        if (data.outputParameterChanges) {
+        if (lastSlice && data.outputParameterChanges) {
             for (const auto id : {kArpVelocityPlayheadId, kArpGatePlayheadId, kArpPitchPlayheadId,
                                   kArpRatchetPlayheadId, kArpModifierPlayheadId,
                                   kArpConditionPlayheadId, kArpChordPlayheadId,
@@ -630,6 +578,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         }
     }
 
+    if (offset == 0) {
     // Check if we have audio to process (queued notes still take effect): the
     // bus view (resolveMainOut in process()) and the slicer's zero-length rule.
     // A call without samples or without a usable output renders nothing; its
@@ -704,13 +653,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // Process audio through the engine, in segments split at the queued note
     // events so each note starts and stops at its own sample. The sidechain
     // (which overrides self-analysis when connected) follows each segment.
-    renderEngineSegments(out_.left, out_.right, offset, n, lastSlice, blockCtx, sidechainL_, sidechainR_);
-    // The engine's grid moved by the samples it rendered: so does the controller tick.
-    controllerClock_.advance(n);
+    // The engine's grid (the slicer's controller tick) moves by the samples it renders.
+    renderEngineSegments(out_.left, out_.right, offset, n, lastSlice, sidechainL_, sidechainR_);
 }
 
-void Processor::publishDisplayData(Steinberg::Vst::IParameterChanges& out,
-                                   const Steinberg::Vst::ProcessContext* context) {
+void Processor::publishDisplayData(Steinberg::Vst::IParameterChanges& out, bool playing) {
     // Morph pad modulated position
     {
         using Krate::DSP::RuinaeModDest;
@@ -735,8 +682,6 @@ void Processor::publishDisplayData(Steinberg::Vst::IParameterChanges& out,
                                     static_cast<int>(kTranceGateDisplayStepScale) - 1);
     writePlayhead(out, kTranceGatePlaybackStepId,
                   static_cast<double>(gateStep + 1) / kTranceGateDisplayStepScale);
-    const bool playing = context != nullptr &&
-        (context->state & Steinberg::Vst::ProcessContext::kPlaying) != 0;
     writePlayhead(out, kTransportPlayingId, playing ? 1.0 : 0.0);
 
     // Envelope display state from the most recently triggered voice

@@ -438,6 +438,13 @@ TEST_CASE("Profundum_DefaultsMatchEngine", "[profundum][params]") {
 // =============================================================================
 TEST_CASE("Profundum_EveryParamReachesEngine", "[profundum][params]") {
     auto fx = makePrepared();
+    // Block-rate T3.3 (design 5.1, ruling R1): at 48 kHz most blocks start off the 557-sample reference cell, so a
+    // Continuous value reaches the engine at the next tick; render on to it before reading the engine.
+    const auto setAndDeliver = [&fx](ParamID id, double v) {
+        const std::size_t start = fx->capturedL.size();
+        REQUIRE(fx->setParam(id, v) == Steinberg::kResultOk);
+        fx->renderOnToDelivery(start);
+    };
 
     int passes = 0;
     for (const Oracle& o : kOracle) {
@@ -445,7 +452,7 @@ TEST_CASE("Profundum_EveryParamReachesEngine", "[profundum][params]") {
         const P::LeafBits beforeA = engineBits(*fx, Endpoint::A);
         const P::LeafBits beforeB = engineBits(*fx, Endpoint::B);
 
-        REQUIRE(fx->setParam(o.id, 0.0) == Steinberg::kResultOk);
+        setAndDeliver(o.id, 0.0);
         const Words lo = readBack(*fx->engine(), o);
         const Words wantLo = expectedAt(o, false);
         CHECK(lo.first == wantLo.first);
@@ -458,7 +465,7 @@ TEST_CASE("Profundum_EveryParamReachesEngine", "[profundum][params]") {
             ok = ok && clean;
         }
 
-        REQUIRE(fx->setParam(o.id, 1.0) == Steinberg::kResultOk);
+        setAndDeliver(o.id, 1.0);
         const Words hi = readBack(*fx->engine(), o);
         const Words wantHi = expectedAt(o, true);
         CHECK(hi.first == wantHi.first);
@@ -487,7 +494,7 @@ TEST_CASE("Profundum_EveryParamReachesEngine", "[profundum][params]") {
         const std::uint32_t want = P::leafWordFromNormalized(kDepthLeaf, kDepthNorm);
         REQUIRE(want != beforeB[kDepthLeaf]);  // non-vacuity: the edit changes B's word
 
-        REQUIRE(fx->setParam(P::kCoreDepthId, kDepthNorm) == Steinberg::kResultOk);
+        setAndDeliver(P::kCoreDepthId, kDepthNorm);
         const P::LeafBits afterA = engineBits(*fx, Endpoint::A);
         const P::LeafBits afterB = engineBits(*fx, Endpoint::B);
         bool ok = afterB[kDepthLeaf] == want && afterA == beforeA;

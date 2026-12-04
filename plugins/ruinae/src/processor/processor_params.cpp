@@ -142,6 +142,8 @@ void Processor::processParameterChanges(Steinberg::Vst::IParameterChanges* chang
         const Steinberg::Vst::ParamID paramId = paramQueue->getParameterId();
         onParam(paramId, value, policyOf(paramId));
     }
+    // No host point carries these values into process(): the next call pushes them (T3.19).
+    slicer_->requestParamPush();
 }
 
 // Block-rate adoption step 1 (T3.15): BlockStart for every ID except the four
@@ -264,11 +266,49 @@ void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
     }
 }
 
-void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept {
-    // A Dice point rolls where it is delivered. The arp runs once per call at its
-    // first slice (step 1): a point at offset 0 rolls before this call's arp, a
-    // later point for the next call's.
+// Block-rate adoption step 2 (T3.19): the parameters are applied where they are
+// delivered (and once after a push request: a state load, a voice-route message),
+// no longer at every call start; the arp operating-mode change, which was
+// Processor::process:transport, takes effect at the same position.
+void Processor::onParamsDelivered(std::size_t offset) noexcept {
+    // A Dice point rolls where it is delivered, before the arp's next slice.
     consumeDiceTrigger();
+
+    // Apply all parameter values to the engine
+    applyParamsToEngine();
+
+    const int arpOpMode = arpParams_.operatingMode.load(std::memory_order_relaxed);
+    const bool isArpRunning = (arpOpMode != kArpOff);
+    const bool isArpDispatchingNotes = (arpOpMode == kArpMIDI || arpOpMode == kArpMIDIMod);
+
+    // Operating-mode change (R-029, R-064). Leaving a mode that dispatched
+    // notes (MIDI, MIDI+Mod) for one that does not (Off, Mod) releases every
+    // arp note the old mode put on the engine and the MIDI output, at this
+    // position. At a call start that is before the call's key events, so a key
+    // pressed now is not cut. Outside a call (flushPending) the MIDI-out notes
+    // stay open for a later flush.
+    if (arpOpMode != prevArpOpMode_) {
+        const bool wasDispatching = (prevArpOpMode_ == kArpMIDI || prevArpOpMode_ == kArpMIDIMod);
+        if (wasDispatching && !isArpDispatchingNotes) {
+            flushArpLedger(callData_ != nullptr ? callData_->outputEvents : nullptr,
+                           static_cast<Steinberg::int32>(offset));
+        }
+        if (!isArpRunning) {
+            // setEnabled(false) only queued the core's cleanup note-offs, and
+            // the Off branch of render() never calls processBlock(): drain them
+            // here so the core starts clean when it is enabled again. The ledger
+            // flush above already released those notes, so the events go.
+            (void)arpCore_.processBlock(slicer_->transport().at(offset, 1), arpEvents_);
+        }
+        if (isArpRunning && prevArpOpMode_ == kArpOff) {
+            // The arp starts running: its free-running clock starts at a bar.
+            arpFreeRunSamples_ = 0;
+        }
+        prevArpOpMode_ = arpOpMode;
+    }
+
+    // The arp mode render() runs with from here on.
+    callArpOpMode_ = arpOpMode;
 }
 
 void Processor::consumeDiceTrigger() noexcept {
@@ -305,7 +345,48 @@ void Processor::applyParamsToEngine() {
     applyModulationEffectParams();
     applyHarmonizerParams();
     applyAuxModSourceParams();
+    // The tempo-dependent values with the tempo cached last (render() applies a
+    // new transport tempo itself, T3.19).
+    applyTempoDependentParams(tempoBPM_.load(std::memory_order_relaxed));
     applyArpParams();
+}
+
+void Processor::applyTempoDependentParams(double bpm) {
+    lastAppliedTempo_ = bpm;
+
+    // --- Delay time (synced: note value at this tempo) ---
+    engine_.setDelayTime(
+        delayParams_.sync.load(std::memory_order_relaxed)
+            ? Krate::DSP::dropdownToDelayMs(delayParams_.noteValue.load(std::memory_order_relaxed), bpm)
+            : delayParams_.timeMs.load(std::memory_order_relaxed));
+
+    // --- Sample & Hold ---
+    if (sampleHoldParams_.sync.load(std::memory_order_relaxed)) {
+        // When synced, convert NoteValue + tempo to rate in Hz
+        int noteIdx = sampleHoldParams_.noteValue.load(std::memory_order_relaxed);
+        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(bpm));
+        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
+        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
+        engine_.setSampleHoldRate(rateHz);
+    } else {
+        // When not synced, use Rate knob value (already clamped in handleParamChange)
+        engine_.setSampleHoldRate(sampleHoldParams_.rateHz.load(std::memory_order_relaxed));
+    }
+
+    // --- Random ---
+    // Note: RandomSource built-in tempo sync is NOT used. Sync is handled at processor level
+    // via NoteValue-to-Hz conversion (same pattern as S&H) for consistent UX across all sources.
+    if (randomParams_.sync.load(std::memory_order_relaxed)) {
+        // When synced, convert NoteValue + tempo to rate in Hz
+        int noteIdx = randomParams_.noteValue.load(std::memory_order_relaxed);
+        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(bpm));
+        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
+        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
+        engine_.setRandomRate(rateHz);
+    } else {
+        // When not synced, use Rate knob value (already clamped in handleParamChange)
+        engine_.setRandomRate(randomParams_.rateHz.load(std::memory_order_relaxed));
+    }
 }
 
 /// Apply voice-level globals, both oscillators and the mixer.
@@ -584,8 +665,11 @@ void Processor::applyModRoutingParams() {
         static_assert(std::size(kUiVoiceDestToDsp)
                       == static_cast<size_t>(Krate::Plugins::kNumVoiceDestinations));
 
-        // One consistent table, or last block's if this read raced a write (R-007)
-        voiceRoutes_.tryLoadAll(appliedVoiceRoutes_);
+        // One consistent table, or last block's if this read raced a write (R-007);
+        // a raced read asks the next call to push again, which retries it (T3.19).
+        if (!voiceRoutes_.tryLoadAll(appliedVoiceRoutes_)) {
+            slicer_->requestParamPush();
+        }
         for (int i = 0; i < Krate::Plugins::kMaxVoiceRoutes; ++i) {
             const auto& r = appliedVoiceRoutes_[static_cast<size_t>(i)];
 
@@ -642,11 +726,7 @@ void Processor::applyDelayParams() {
     // --- Delay ---
     engine_.setDelayType(static_cast<RuinaeDelayType>(
         delayParams_.type.load(std::memory_order_relaxed)));
-    engine_.setDelayTime(
-        delayParams_.sync.load(std::memory_order_relaxed)
-            ? dropdownToDelayMs(
-                  delayParams_.noteValue.load(std::memory_order_relaxed), tempoBPM_.load(std::memory_order_relaxed))
-            : delayParams_.timeMs.load(std::memory_order_relaxed));
+    // The delay time depends on the tempo: applyTempoDependentParams (T3.19).
     engine_.setDelayFeedback(delayParams_.feedback.load(std::memory_order_relaxed));
     engine_.setDelayMix(delayParams_.mix.load(std::memory_order_relaxed));
 
@@ -862,34 +942,10 @@ void Processor::applyAuxModSourceParams() {
     engine_.setEnvFollowerAttack(envFollowerParams_.attackMs.load(std::memory_order_relaxed));
     engine_.setEnvFollowerRelease(envFollowerParams_.releaseMs.load(std::memory_order_relaxed));
 
-    // --- Sample & Hold ---
-    if (sampleHoldParams_.sync.load(std::memory_order_relaxed)) {
-        // When synced, convert NoteValue + tempo to rate in Hz
-        int noteIdx = sampleHoldParams_.noteValue.load(std::memory_order_relaxed);
-        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(tempoBPM_.load(std::memory_order_relaxed)));
-        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
-        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
-        engine_.setSampleHoldRate(rateHz);
-    } else {
-        // When not synced, use Rate knob value (already clamped in handleParamChange)
-        engine_.setSampleHoldRate(sampleHoldParams_.rateHz.load(std::memory_order_relaxed));
-    }
+    // --- Sample & Hold --- (the rate depends on the tempo: applyTempoDependentParams, T3.19)
     engine_.setSampleHoldSlew(sampleHoldParams_.slewMs.load(std::memory_order_relaxed));
 
-    // --- Random ---
-    // Note: RandomSource built-in tempo sync is NOT used. Sync is handled at processor level
-    // via NoteValue-to-Hz conversion (same pattern as S&H) for consistent UX across all sources.
-    if (randomParams_.sync.load(std::memory_order_relaxed)) {
-        // When synced, convert NoteValue + tempo to rate in Hz
-        int noteIdx = randomParams_.noteValue.load(std::memory_order_relaxed);
-        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(tempoBPM_.load(std::memory_order_relaxed)));
-        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
-        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
-        engine_.setRandomRate(rateHz);
-    } else {
-        // When not synced, use Rate knob value (already clamped in handleParamChange)
-        engine_.setRandomRate(randomParams_.rateHz.load(std::memory_order_relaxed));
-    }
+    // --- Random --- (the rate depends on the tempo: applyTempoDependentParams, T3.19)
     engine_.setRandomSmoothness(randomParams_.smoothness.load(std::memory_order_relaxed));
 
     // --- Pitch Follower ---
@@ -938,80 +994,11 @@ void Processor::applyArpParams() {
         }
     }
 
-    // --- Arp Modulation (078-modulation-integration) ---
-    // Read mod offsets and apply to arp parameters when arp is running (FR-015).
-    // When off, skip mod reads for performance optimization.
+    // While the arp runs, its modulated values (rate, gate, octave, swing,
+    // spice) are applied once per reference cell by applyArpModOffsets (onCell,
+    // T3.19); when it is off the raw parameters apply here.
     const int arpOpModeParam = arpParams_.operatingMode.load(std::memory_order_relaxed);
-    if (arpOpModeParam != kArpOff) {
-        const float rateOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpRate);
-        const float gateOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpGateLength);
-        const float octaveOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpOctaveRange);
-        const float swingOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpSwing);
-        const float spiceOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpSpice);
-
-        // --- Rate modulation (FR-008, FR-014) ---
-        const bool tempoSync = arpParams_.tempoSync.load(std::memory_order_relaxed);
-        const float baseRate = arpParams_.freeRate.load(std::memory_order_relaxed);
-
-        arpCore_.setTempoSync(tempoSync);
-        if (tempoSync) {
-            // Tempo sync: the offset scales the synced step and the arp stays
-            // on the host grid (R-049).
-            arpCore_.setFreeRate(baseRate);
-            arpCore_.setRateScale(1.0f + 0.5f * rateOffset);
-        } else {
-            arpCore_.setRateScale(1.0f);
-            const float effectiveRate = std::clamp(
-                baseRate * (1.0f + 0.5f * rateOffset), 0.5f, 50.0f);
-            arpCore_.setFreeRate(effectiveRate);
-        }
-
-        // --- Gate length modulation (FR-009) ---
-        {
-            const float baseGate = arpParams_.gateLength.load(std::memory_order_relaxed);
-            const float effectiveGate = std::clamp(
-                baseGate + 100.0f * gateOffset, 1.0f, 200.0f);
-            arpCore_.setGateLength(effectiveGate);
-        }
-
-        // --- Octave range modulation (FR-010, 078-modulation-integration) ---
-        // Integer destination: rounded to nearest integer, +/-3 octaves, clamped [1, 4].
-        // prevArpOctaveRange_ tracks the EFFECTIVE (modulated) value, not the raw base.
-        {
-            const int baseOctave = arpParams_.octaveRange.load(std::memory_order_relaxed);
-            const int effectiveOctave = std::clamp(
-                baseOctave + static_cast<int>(std::round(3.0f * octaveOffset)),
-                1, 4);
-            if (effectiveOctave != prevArpOctaveRange_) {
-                arpCore_.setOctaveRange(effectiveOctave);
-                prevArpOctaveRange_ = effectiveOctave;
-            }
-        }
-
-        // --- Swing modulation (FR-011, 078-modulation-integration) ---
-        // Additive +/-50 points, clamped [0, 75]%.
-        // setSwing() takes 0-75 percent as-is, NOT normalized 0-1
-        {
-            const float baseSwing = arpParams_.swing.load(std::memory_order_relaxed);
-            const float effectiveSwing = std::clamp(
-                baseSwing + 50.0f * swingOffset, 0.0f, 75.0f);
-            arpCore_.setSwing(effectiveSwing);
-        }
-
-        // --- Spice modulation (FR-012, 078-modulation-integration) ---
-        // Bipolar additive: effectiveSpice = baseSpice + offset, clamped [0, 1]
-        {
-            const float baseSpice = arpParams_.spice.load(std::memory_order_relaxed);
-            const float effectiveSpice = std::clamp(
-                baseSpice + spiceOffset, 0.0f, 1.0f);
-            arpCore_.setSpice(effectiveSpice);
-        }
-    } else {
+    if (arpOpModeParam == kArpOff) {
         // Arp disabled: use raw params, no mod reads (FR-015)
         arpCore_.setTempoSync(arpParams_.tempoSync.load(std::memory_order_relaxed));
         arpCore_.setFreeRate(arpParams_.freeRate.load(std::memory_order_relaxed));
@@ -1197,6 +1184,85 @@ void Processor::applyArpParams() {
 
     // FR-017: setEnabled() LAST -- cleanup note-offs depend on all other params
     arpCore_.setEnabled(arpOpModeParam != kArpOff);
+}
+
+/// The arp's modulation offsets (078-modulation-integration), applied to the
+/// running arp once per reference cell (onCell, T3.19).
+void Processor::applyArpModOffsets() {
+    using namespace Krate::DSP;
+
+    // --- Arp Modulation (078-modulation-integration) ---
+    // Read mod offsets and apply to arp parameters when arp is running (FR-015).
+    {
+        const float rateOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpRate);
+        const float gateOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpGateLength);
+        const float octaveOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpOctaveRange);
+        const float swingOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpSwing);
+        const float spiceOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpSpice);
+
+        // --- Rate modulation (FR-008, FR-014) ---
+        const bool tempoSync = arpParams_.tempoSync.load(std::memory_order_relaxed);
+        const float baseRate = arpParams_.freeRate.load(std::memory_order_relaxed);
+
+        arpCore_.setTempoSync(tempoSync);
+        if (tempoSync) {
+            // Tempo sync: the offset scales the synced step and the arp stays
+            // on the host grid (R-049).
+            arpCore_.setFreeRate(baseRate);
+            arpCore_.setRateScale(1.0f + 0.5f * rateOffset);
+        } else {
+            arpCore_.setRateScale(1.0f);
+            const float effectiveRate = std::clamp(
+                baseRate * (1.0f + 0.5f * rateOffset), 0.5f, 50.0f);
+            arpCore_.setFreeRate(effectiveRate);
+        }
+
+        // --- Gate length modulation (FR-009) ---
+        {
+            const float baseGate = arpParams_.gateLength.load(std::memory_order_relaxed);
+            const float effectiveGate = std::clamp(
+                baseGate + 100.0f * gateOffset, 1.0f, 200.0f);
+            arpCore_.setGateLength(effectiveGate);
+        }
+
+        // --- Octave range modulation (FR-010, 078-modulation-integration) ---
+        // Integer destination: rounded to nearest integer, +/-3 octaves, clamped [1, 4].
+        // prevArpOctaveRange_ tracks the EFFECTIVE (modulated) value, not the raw base.
+        {
+            const int baseOctave = arpParams_.octaveRange.load(std::memory_order_relaxed);
+            const int effectiveOctave = std::clamp(
+                baseOctave + static_cast<int>(std::round(3.0f * octaveOffset)),
+                1, 4);
+            if (effectiveOctave != prevArpOctaveRange_) {
+                arpCore_.setOctaveRange(effectiveOctave);
+                prevArpOctaveRange_ = effectiveOctave;
+            }
+        }
+
+        // --- Swing modulation (FR-011, 078-modulation-integration) ---
+        // Additive +/-50 points, clamped [0, 75]%.
+        // setSwing() takes 0-75 percent as-is, NOT normalized 0-1
+        {
+            const float baseSwing = arpParams_.swing.load(std::memory_order_relaxed);
+            const float effectiveSwing = std::clamp(
+                baseSwing + 50.0f * swingOffset, 0.0f, 75.0f);
+            arpCore_.setSwing(effectiveSwing);
+        }
+
+        // --- Spice modulation (FR-012, 078-modulation-integration) ---
+        // Bipolar additive: effectiveSpice = baseSpice + offset, clamped [0, 1]
+        {
+            const float baseSpice = arpParams_.spice.load(std::memory_order_relaxed);
+            const float effectiveSpice = std::clamp(
+                baseSpice + spiceOffset, 0.0f, 1.0f);
+            arpCore_.setSpice(effectiveSpice);
+        }
+    }
 }
 
 } // namespace Ruinae

@@ -59,6 +59,8 @@ add_executable(ruinae_tests
     integration/midi_events_test.cpp
     # R-052: the Arp Pitch source returns to zero when the arp leaves a Mod mode (moved out of block_size_invariance_test.cpp)
     integration/arp_pitch_source_reset_test.cpp
+    # BR-139: a free-rate arp walks its pattern while the host is stopped (T3.19)
+    integration/arp_stopped_transport_test.cpp
     integration/tempo_sync_test.cpp
     integration/param_flow_test.cpp
     integration/trance_gate_param_flow_test.cpp

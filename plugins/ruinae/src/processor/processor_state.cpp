@@ -125,6 +125,11 @@ void Processor::applyPresetSnapshot(const PresetSnapshot& snapshot) {
     prevArpNoteValue_ = -1;
     prevArpLatchMode_ = static_cast<Krate::DSP::LatchMode>(-1);
     prevArpRetrigger_ = static_cast<Krate::DSP::ArpRetriggerMode>(-1);
+
+    // No host point carries the loaded parameters: the slicer run of this same
+    // call drops any pending value and pushes once (onParamsDelivered), which
+    // re-applies every parameter and the arp setters reset above (T3.19).
+    slicer_->requestStateLoaded();
 }
 
 } // namespace Ruinae

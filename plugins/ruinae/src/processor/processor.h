@@ -288,12 +288,19 @@ public:
     /// One delivered value (finite, clamped to [0, 1]) into its pack, or, for the
     /// three controller IDs, into the engine at once.
     void onParam(Steinberg::Vst::ParamID paramId, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
-    /// A Dice point rolls where it is delivered: at offset 0 before this call's
-    /// arp runs, later in the call for the next call's arp (step 1).
+    /// Where values were delivered (or after a push request): a Dice point rolls,
+    /// every parameter is applied to the engine and the arp operating-mode change
+    /// takes effect at `offset` (step 2, T3.19).
     void onParamsDelivered(std::size_t offset) noexcept;
-    /// The once-per-call work between the parameter read and the first event:
-    /// Processor::process:transport (runs in every call, with or without samples).
+    /// Migration only (deleted by T7.1): empty since step 2 (T3.19) moved
+    /// Processor::process:transport onto the delivery point and the slices.
     void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// A reference-cell tick (design 2.9): the arp's modulation offsets are read
+    /// once per cell while the arp runs (step 2, T3.19).
+    void onCell(std::size_t offset) noexcept;
+    /// Only a running arp has cell work: with the arp off no slice is cut at a
+    /// cell tick (an oversized block still renders in kMaxSliceSamples chunks).
+    [[nodiscard]] bool wantsCell() const noexcept { return callArpOpMode_ != kArpOff; }
     /// One host event (all of a call's events arrive before its first slice):
     /// the shared dispatcher queues it into the timed queues at its offset.
     void onEvent(const Steinberg::Vst::Event& event) noexcept;
@@ -356,8 +363,8 @@ protected:
     /// call's buffers), in segments split at the queued note events, applying the
     /// timed events due on the way. `lastSlice`: the call ends here, so the
     /// events past it apply now and the queue empties.
+    /// Each engine segment's BlockContext is the shared transport's at its start.
     void renderEngineSegments(float* left, float* right, size_t start, size_t length, bool lastSlice,
-                              const Krate::DSP::BlockContext& blockCtx,
                               const float* sidechainL, const float* sidechainR) noexcept;
     /// Roll the Dice once if a trigger is pending (FR-036).
     void consumeDiceTrigger() noexcept;
@@ -373,16 +380,20 @@ protected:
     void queueArpKey(const ArpKeyEvent& key) noexcept;
     void applyArpKey(const ArpKeyEvent& key) noexcept;
     void flushArpKeys() noexcept;
-    /// Run the arp core over the buffer in segments split at the queued keys'
-    /// offsets, applying each key between segments, and route its events
-    /// (routeArpEvents) with offsets from the buffer start. Whenever the core's
+    /// Run the arp core over the slice [offset, offset + arpCtx.blockSize) of the
+    /// call in segments split at the queued keys' offsets, applying each key
+    /// between segments, and route its events (routeArpEvents) with offsets from
+    /// the call start. Each segment's context is the shared transport's at its
+    /// start, with the arp's own isPlaying and, without a host position, its
+    /// free-running position (arpCtx at the slice start). Whenever the core's
     /// span fills (it reports fewer samples consumed than the segment holds) the
     /// events so far are routed and the segment continues from there with a
     /// fresh span, so no event and no time is lost (BR-030). `hostSync`
     /// re-aligns the step clock to each segment's musical position. `skipped`
     /// is set when a routed event was a skip.
-    void runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool hostSync, Steinberg::Vst::ProcessData& data,
-                        bool dispatchNotes, bool modSource, bool& skipped) noexcept;
+    void runArpSegments(size_t offset, const Krate::DSP::BlockContext& arpCtx, bool hostSync,
+                        Steinberg::Vst::ProcessData& data, bool dispatchNotes, bool modSource,
+                        bool& skipped) noexcept;
     /// Route arpEvents_[0, count) to the engine and the MIDI output (FR-007).
     void routeArpEvents(Steinberg::Vst::ProcessData& data, size_t count, bool isArpDispatchingNotes,
                         bool isArpModSource, bool& skippedThisBlock) noexcept;
@@ -406,6 +417,13 @@ protected:
     void applyHarmonizerParams();
     void applyAuxModSourceParams();
     void applyArpParams();
+    /// The values computed from the host tempo (synced delay time, synced Sample &
+    /// Hold and Random rates): from applyParamsToEngine with the cached tempo and
+    /// from render() when the transport's tempo changes (T3.19).
+    void applyTempoDependentParams(double bpm);
+    /// The arp destinations of the global modulation (rate, gate, octave, swing,
+    /// spice) while the arp runs: read once per reference cell (onCell, T3.19).
+    void applyArpModOffsets();
 
     // ==========================================================================
     // Pre-allocated IMessages (accessible to test subclass)
@@ -493,21 +511,20 @@ private:
     /// On the heap, built with the object: the slicer is a few hundred KiB and
     /// tests construct the Processor on the stack.
     std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
-    /// The reference cell (design 2.9), advanced by the slicer; no work rides it
-    /// in step 1.
+    /// The reference cell (design 2.9), advanced by the slicer: onCell reads the
+    /// arp's modulation offsets at its ticks. The controller tick is the engine's
+    /// own 64-sample modulation grid (RuinaeEngine::modCellClock()), advanced by
+    /// the engine and only read by the slicer.
     Krate::DSP::ControlClock cellClock_;
-    /// The controller tick: the engine's 64-sample modulation grid. Read by the
-    /// slicer, advanced in render() by exactly the samples the engine renders and
-    /// rewound wherever the engine's grid is (prepare, reset), so it stays in
-    /// phase with RuinaeEngine::samplesToNextModCell().
-    Krate::DSP::ControlClock controllerClock_;
     /// The call being processed (set in process() around slicer_->run()).
     Steinberg::Vst::ProcessData* callData_ = nullptr;
     Krate::Plugins::StereoOut out_{};    ///< the call's main output (resolveMainOut)
     size_t callTotal_ = 0;               ///< the call's samples (0: a zero-length call)
     bool callRenders_ = false;           ///< valid output and samples: the engine renders
-    Krate::DSP::BlockContext blockCtx_{};  ///< the call's BlockContext (onCallStart)
-    int callArpOpMode_ = kArpOff;        ///< the arp operating mode of the call (onCallStart)
+    int callArpOpMode_ = kArpOff;        ///< the arp operating mode applied last (onParamsDelivered)
+    double lastAppliedTempo_ = -1.0;     ///< the tempo applyTempoDependentParams used last (T3.19)
+    size_t arpKeyNext_ = 0;              ///< first queued arp key not applied yet (the slices consume in order)
+    bool callArpSkipped_ = false;        ///< a routed arp event of this call was a skip (published at its last slice)
     const float* sidechainL_ = nullptr;  ///< the call's sidechain (render at its first slice)
     const float* sidechainR_ = nullptr;
     // The mod wheel (kMidiModWheelId) drives Macro 1. The last writer wins: the
@@ -517,10 +534,9 @@ private:
     bool modWheelOwnsMacro1_ = false;
     float lastSidechainActive_ = -1.0f;  ///< Tracks sidechain state for output param changes
     bool hostSupportsTransport_{false}; ///< True once host reports kPlaying
-    double prevProjectTimeMusic_{-1.0}; ///< For detecting backward PPQ jumps (DAW loop)
-    /// The arp's transport position when the host gives no musical time
-    /// (R-068): samples since activation or since the arp started running,
-    /// advanced by each block the arp runs.
+    /// The arp's transport position when the host gives no musical time, or the
+    /// transport is stopped (R-068, BR-139): samples since activation or since
+    /// the arp started running, advanced by each slice the arp runs.
     int64_t arpFreeRunSamples_{0};
 
     // Previous arp param values -- only call setters that reset internal state
@@ -575,9 +591,8 @@ private:
     /// Write the trance-gate step, transport flag, envelope playback state of the
     /// most recently triggered voice and the modulated morph X/Y as output
     /// parameters (kTranceGatePlaybackStepId ... kMorphPadModYId). Audio thread,
-    /// once per rendered block.
-    void publishDisplayData(Steinberg::Vst::IParameterChanges& out,
-                            const Steinberg::Vst::ProcessContext* context);
+    /// once per rendered block. `playing`: the shared transport's kPlaying.
+    void publishDisplayData(Steinberg::Vst::IParameterChanges& out, bool playing);
 
 
     // ==========================================================================

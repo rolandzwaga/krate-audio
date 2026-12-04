@@ -222,6 +222,7 @@ public:
         q_ = clampQ(q);
         if (smoothingEnabled_) {
             kTarget_ = 1.0f / q_;
+            computeMixTargets();  // the mix follows the target resonance
         } else {
             updateCoefficients();
             kTarget_ = k_;
@@ -514,8 +515,6 @@ private:
             a1_ = 1.0f / (1.0f + g_ * (g_ + k_));
             a2_ = g_ * a1_;
             a3_ = g_ * a2_;
-            // Recompute mix targets for modes that depend on k (e.g. Bandpass)
-            computeMixTargets();
         }
 
         if (!mixSettled) {
@@ -661,10 +660,14 @@ private:
         }
     }
 
-    /// @brief Compute mix coefficient targets for the current mode and k value.
+    /// @brief Compute mix coefficient targets for the current mode and the
+    /// TARGET k value.
     ///
     /// Same logic as updateMixCoefficients() but writes to target variables
-    /// instead of active values, for use with the per-sample smoother.
+    /// instead of active values, for use with the per-sample smoother. Built
+    /// from kTarget_, not k_, so the target mix always belongs to the target
+    /// resonance: a snap (snapToTarget, reset) lands on a consistent mix, and
+    /// the smoother needs no per-sample recompute (RULE-1203-SVF-MIX-TARGET).
     void computeMixTargets() noexcept {
         switch (mode_) {
             case SVFMode::Lowpass:
@@ -674,23 +677,23 @@ private:
                 m0Target_ = 1.0f; m1Target_ = 0.0f; m2Target_ = 0.0f;
                 break;
             case SVFMode::Bandpass:
-                m0Target_ = 0.0f; m1Target_ = k_; m2Target_ = 0.0f;
+                m0Target_ = 0.0f; m1Target_ = kTarget_; m2Target_ = 0.0f;
                 break;
             case SVFMode::Notch:
                 m0Target_ = 1.0f; m1Target_ = 0.0f; m2Target_ = 1.0f;
                 break;
             case SVFMode::Allpass:
-                m0Target_ = 1.0f; m1Target_ = -k_; m2Target_ = 1.0f;
+                m0Target_ = 1.0f; m1Target_ = -kTarget_; m2Target_ = 1.0f;
                 break;
             case SVFMode::Peak:
-                m0Target_ = 1.0f; m1Target_ = k_ * A_ * A_; m2Target_ = 1.0f;
+                m0Target_ = 1.0f; m1Target_ = kTarget_ * A_ * A_; m2Target_ = 1.0f;
                 break;
             case SVFMode::LowShelf:
-                m0Target_ = 1.0f; m1Target_ = k_ * A_; m2Target_ = A_ * A_;
+                m0Target_ = 1.0f; m1Target_ = kTarget_ * A_; m2Target_ = A_ * A_;
                 break;
             case SVFMode::HighShelf:
                 m0Target_ = A_ * A_;
-                m1Target_ = k_ * (A_ * A_ + A_ - 1.0f);
+                m1Target_ = kTarget_ * (A_ * A_ + A_ - 1.0f);
                 m2Target_ = 1.0f;
                 break;
         }

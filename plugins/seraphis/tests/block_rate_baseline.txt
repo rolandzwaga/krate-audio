@@ -1,255 +1,3 @@
-Seraphis_BlockRate_Null_aether_0|aether|block-null|192k/2048 vs 512|residual_peak_db  # BR-216
-Seraphis_BlockRate_Null_aether_0|aether|block-null|44.1k/1 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_0|aether|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_0|aether|block-null|44.1k/127 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_0|aether|block-null|44.1k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_0|aether|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_0|aether|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_0|aether|block-null|96k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_1|aether|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_1|aether|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_1|aether|block-null|44.1k/2 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_1|aether|block-null|44.1k/441 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_1|aether|block-null|44.1k/64 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_1|aether|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_1|aether|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_1|aether|block-null|96k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_2|aether|block-null|192k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_2|aether|block-null|44.1k/100 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_2|aether|block-null|44.1k/128 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_2|aether|block-null|44.1k/16 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_2|aether|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_2|aether|block-null|44.1k/480 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_aether_2|aether|block-null|44.1k/varying vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|192k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/1 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/127 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/256 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_0|atmosphere|block-null|96k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/2 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/441 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/64 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|96k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_1|atmosphere|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|192k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/100 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/128 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/16 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/480 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|44.1k/varying vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_atmosphere_2|atmosphere|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|192k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/1 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/127 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/64 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_0|automation|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/128 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/2 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/441 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|44.1k/varying vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_1|automation|block-null|96k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/16 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/256 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/480 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|96k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_2|automation|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|192k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/100 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_automation_3|automation|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|192k/2048 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/1 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/127 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-093
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/256 vs 512|residual_peak_db  # BR-093
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/32 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_0|effects-cycle|block-null|96k/32 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/2 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-093
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/441 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/64 vs 512|residual_peak_db  # BR-093
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-093
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|96k/2048 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_1|effects-cycle|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|192k/32 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/100 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/128 vs 512|residual_peak_db  # BR-093
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/16 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/480 vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-093
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-093
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|44.1k/varying vs 512|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-cycle_2|effects-cycle|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-094
-Seraphis_BlockRate_Null_effects-delay_0|effects-delay|block-null|192k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_0|effects-delay|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_0|effects-delay|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_0|effects-delay|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_1|effects-delay|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_1|effects-delay|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_1|effects-delay|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_1|effects-delay|block-null|96k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_2|effects-delay|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_2|effects-delay|block-null|44.1k/480 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-delay_2|effects-delay|block-null|44.1k/varying vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|192k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/1 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/127 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_0|effects-wander|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/2 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/441 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/64 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_1|effects-wander|block-null|96k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/100 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/128 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/16 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/480 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_effects-wander_2|effects-wander|block-null|44.1k/varying vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|192k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|192k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/1 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/100 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/127 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/128 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/16 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/256 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/4096 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/480 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_0|sweep-cloud|block-null|96k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|192k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/1 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/1000 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/1024 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/127 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/2 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/256 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/4096 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/441 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/64 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/8192 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|44.1k/varying+zero vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|96k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_1|sweep-cloud|block-null|96k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|192k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/100 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/1021 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/1024 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/128 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/16 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/2 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/441 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/480 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/64 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/8192 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/max>actual vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|44.1k/varying vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-cloud_2|sweep-cloud|block-null|96k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-macros|sweep-macros|block-null|44.1k/2048 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-macros|sweep-macros|block-null|44.1k/2048 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-macros|sweep-macros|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-macros|sweep-macros|block-null|44.1k/32 vs 512|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-macros|sweep-macros|block-null|44.1k/varying vs 512 @one-knot|residual_peak_db  # BR-211
-Seraphis_BlockRate_Null_sweep-macros|sweep-macros|block-null|44.1k/varying vs 512|residual_peak_db  # BR-211
 Seraphis_BlockRate_Presets_Rate_0|preset:Bells/Bell Garden|rate|192k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Presets_Rate_0|preset:Bells/Bell Garden|rate|192k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_0|preset:Bells/Bell Garden|rate|48k vs 44.1k|band_distance_db  # BR-099
@@ -609,7 +357,6 @@ Seraphis_BlockRate_Rate_automation_88k|automation|rate|88.2k vs 44.1k|peak_db  #
 Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|band_distance_db  # BR-099 ruled 2026-12-02
 Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|latency_ms  # BR-214
-Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_clean_176k|clean|rate|176.4k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_clean_176k|clean|rate|176.4k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_clean_176k|clean|rate|176.4k vs 44.1k|peak_db  # unassigned
@@ -753,11 +500,14 @@ Seraphis_BlockRate_Rate_seed-7_48k|seed-7|rate|48k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_seed-7_96k|seed-7|rate|96k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_seed-7_96k|seed-7|rate|96k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_sweep-cloud_176k|sweep-cloud|rate|176.4k vs 44.1k|latency_ms  # BR-214
-Seraphis_BlockRate_Rate_sweep-cloud_192k|sweep-cloud|rate|192k vs 44.1k|attack_ms  # BR-217
 Seraphis_BlockRate_Rate_sweep-cloud_192k|sweep-cloud|rate|192k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_sweep-cloud_192k|sweep-cloud|rate|192k vs 44.1k|peak_db  # BR-214 ruled 2026-12-02
+Seraphis_BlockRate_Rate_sweep-cloud_192k|sweep-cloud|rate|192k vs 44.1k|rms_db  # BR-214 ruled 2026-12-02
 Seraphis_BlockRate_Rate_sweep-cloud_48k|sweep-cloud|rate|48k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_sweep-cloud_88k|sweep-cloud|rate|88.2k vs 44.1k|attack_ms  # BR-214 ruled 2026-12-02
 Seraphis_BlockRate_Rate_sweep-cloud_88k|sweep-cloud|rate|88.2k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_sweep-cloud_96k|sweep-cloud|rate|96k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_sweep-cloud_96k|sweep-cloud|rate|96k vs 44.1k|rms_db  # BR-214 ruled 2026-12-02
 Seraphis_BlockRate_Rate_sweep-macros_192k|sweep-macros|rate|192k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_sweep-macros_192k|sweep-macros|rate|192k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_sweep-macros_192k|sweep-macros|rate|192k vs 44.1k|peak_db  # unassigned
@@ -765,6 +515,7 @@ Seraphis_BlockRate_Rate_sweep-macros_48k|sweep-macros|rate|48k vs 44.1k|latency_
 Seraphis_BlockRate_Rate_sweep-macros_48k|sweep-macros|rate|48k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_sweep-macros_96k|sweep-macros|rate|96k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_sweep-macros_96k|sweep-macros|rate|96k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_sweep-macros_96k|sweep-macros|rate|96k vs 44.1k|peak_db  # BR-099, BR-214 ruled 2026-12-02
 Seraphis_BlockRate_Rate_transport_176k|transport|rate|176.4k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_transport_176k|transport|rate|176.4k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_transport_176k|transport|rate|176.4k vs 44.1k|peak_db  # unassigned

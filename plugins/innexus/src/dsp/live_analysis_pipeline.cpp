@@ -97,6 +97,7 @@ void LiveAnalysisPipeline::prepare(double sampleRate, LatencyMode mode)
     newFrameAvailable_ = false;
     lastFrameWasPolyphonic_ = false;
     modeSwitchCrossfadeRemaining_ = 0;
+    samplesPushed_ = 0;  // the short STFT was prepared: its hop grid restarts
 
     prepared_ = true;
 }
@@ -173,6 +174,7 @@ void LiveAnalysisPipeline::reset()
     yinShort_.reset();
     yinLong_.reset();
     shortStft_.reset();
+    samplesPushed_ = 0;  // the short STFT's hop grid restarts with it
     if (longStftActive_)
         longStft_.reset();
     tracker_.reset();
@@ -270,6 +272,15 @@ void LiveAnalysisPipeline::pushSamples(const float* data, size_t count)
         }
 
         offset += chunkSize;
+    }
+
+    // The short STFT's hop grid (samplesToNextFrame): it emits at fftSize pushed samples, then every hopSize
+    {
+        constexpr size_t fft = kShortWindowConfig.fftSize;
+        constexpr size_t hop = kShortWindowConfig.hopSize;
+        samplesPushed_ += count;
+        if (samplesPushed_ >= fft)
+            samplesPushed_ = fft + (samplesPushed_ - fft) % hop;
     }
 
     // If the noise gate fired, skip STFT analysis entirely and emit a

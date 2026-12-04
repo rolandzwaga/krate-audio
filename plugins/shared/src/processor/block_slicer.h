@@ -525,9 +525,14 @@ public:
         }
     }
 
-    /// Processor::getState (any thread): onValue(ParamID, double normalized) for each pending value.
+    /// Processor::getState (any thread): onValue(ParamID, double normalized) for each pending value. Nothing while a
+    /// state load is requested and no call has taken the request yet: those values are dropped then, so the state
+    /// just loaded stands (design 2.3, "A state load"; ruling T3.42).
     template <class F>
     void readPending(F&& onValue) const noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): forwarded below; the check misses the dependent member call
+        if (stateLoadRequest_.load(std::memory_order_acquire)) {
+            return;
+        }
         automation_.readPending(std::forward<F>(onValue));
     }
 

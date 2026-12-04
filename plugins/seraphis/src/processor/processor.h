@@ -49,6 +49,7 @@
 
 #include <array>
 #include <atomic>
+#include <bitset>  // block-rate T3.11: the Discrete-ID table policyOf() reads
 #include <chrono>  // Phase 10 FR-041 clause 1: the effects-stage scoped timer
 #include <cstddef>
 #include <cstdint>
@@ -383,30 +384,36 @@ public:
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     // -------------------------------------------------------------------------
-    // Block-rate adoption step 1 (T3.7, specs/block-rate-audit/shared-design.md
-    // 2.4 and section 4): the Krate::Plugins::HostBlockSlicer HANDLER. process()
-    // hands the call to slicer_->run(data, *this), which reads the parameter
-    // queues and the event list and calls these members. PUBLIC on purpose:
-    // block_slicer.h detects the optional members (onControlTick /
-    // wantsControlTick, onCallStart) with concepts, and a concept sees public
-    // members only - a private onControlTick would be silently treated as
-    // absent. AUDIO THREAD ONLY.
+    // Block-rate adoption (T3.7 to T3.11, specs/block-rate-audit/shared-design.md
+    // 2.3, 2.4 and section 4): the Krate::Plugins::HostBlockSlicer HANDLER.
+    // process() hands the call to slicer_->run(data, *this), which reads the
+    // parameter queues and the event list and calls these members. PUBLIC on
+    // purpose: block_slicer.h detects the optional members (onControlTick /
+    // wantsControlTick, onCell, snapToParameters) with concepts, and a concept
+    // sees public members only - a private onControlTick would be silently
+    // treated as absent. AUDIO THREAD ONLY (flushPending: setActive(false)).
     // -------------------------------------------------------------------------
-    /// Every ID is BlockStart in step 1: the last point of each queue, delivered
-    /// before the first slice (the behaviour of the deleted reader).
-    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(
-        Steinberg::Vst::ParamID /*id*/) noexcept {
-        return Krate::Plugins::AutomationPolicy::BlockStart;
+    /// Block-rate step 3 (T3.11, design 2.3): Discrete for every ID the
+    /// controller registers with stepCount > 0 (lists, toggles, seeds), each
+    /// point a step at its own offset; Continuous for every other ID, the host's
+    /// curve delivered at reference-cell ticks (ruling R1 (a)). Seraphis has no
+    /// MIDI-mapped controller, trigger or pedal. The table is filled in
+    /// initialize() from the register*Params functions the controller runs.
+    [[nodiscard]] Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) const noexcept {
+        return (id < kEffectsParamRangeEnd && discreteIds_[id]) ? Krate::Plugins::AutomationPolicy::Discrete
+                                                                 : Krate::Plugins::AutomationPolicy::Continuous;
     }
     /// One delivered value (finite, clamped to [0, 1]) into its pack.
     void onParam(Steinberg::Vst::ParamID id, double normalized,
                  Krate::Plugins::AutomationPolicy /*policy*/) noexcept;
-    /// Empty in step 1: the pushes stay in onCallStart until Seraphis's step 2.
-    static void onParamsDelivered(std::size_t /*offset*/) noexcept {}
-    /// The once-per-call pre-slice block (runs in every call, after the
-    /// BlockStart delivery and before any event).
-    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctx) noexcept;
-    /// An event due at the current slice start: queued for render().
+    /// Once per position with a delivery (and once after a state load): the
+    /// change-only pushes of what was delivered there.
+    void onParamsDelivered(std::size_t offset) noexcept;
+    /// The first slice after reset() (setupProcessing / setActive(true)): the
+    /// master gain is snapped onto its parameter, never ramped (FR-024a cl. 3).
+    void snapToParameters() noexcept;
+    /// An event due at the current slice start: queued for render(); in a call
+    /// that renders nothing, dispatched at once (design 2.4's zero-length rule).
     void onEvent(const Steinberg::Vst::Event& event) noexcept;
     /// One slice [offset, offset + n) of the main output.
     void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
@@ -721,8 +728,8 @@ public:
     // branch per timed region. Diagnostic only: no criterion gates on these.
     // =========================================================================
     enum class DecompStage : std::uint8_t {
-        Params,      ///< the slicer's parameter read, top of process() .. onCallStart()
-        PreSlice,    ///< force-push consume .. masterGain target (all once-per-call pushes)
+        Params,      ///< the pushes where values are delivered (onParamsDelivered)
+        PreSlice,    ///< the hand-offs before run(), and the per-cell work (onCell)
         SlicePush,   ///< class-(b) tick + pushVoiceParams + pushMacroSurfaces, per engine control tick
         MacroApply,  ///< macros_.apply + spread tracker + computeAetherTargets/apply, per slice
         Engine,      ///< engine_->processStereoBlock (the voice sum)
@@ -1008,7 +1015,7 @@ private:
     ///      (HarmonicCloud::getFundamentalHz(), harmonic_cloud.h:405), not a
     ///      440 * exp2((note - 69)/12) computation.
     void publishCloudFrame() noexcept;
-    void updateSyncedTravelRate(const Steinberg::Vst::ProcessContext* ctx) noexcept;  // FR-056
+    void updateSyncedTravelRate(const Krate::DSP::BlockContext& ctx, bool tempoValid) noexcept;  // FR-056
     void pushAllSurfaces(SurfaceInvalidation scope) noexcept;                         // FR-047
     /// FR-047. The ONLY thing setState() writes toward the audio thread: a
     /// single release store. pushAllSurfaces()' body runs from process().
@@ -1083,6 +1090,12 @@ private:
     ///
     /// @par Real-Time Safety: allocation-free, lock-free, exception-free.
     void setParamSmootherTargets() noexcept;
+    /// Block-rate T3.11: setParamSmootherTargets() then the snap arm, as one
+    /// member - run at every reference-cell tick (onCell) and at every position
+    /// with a delivery (onParamsDelivered). True when it snapped.
+    ///
+    /// @par Real-Time Safety: allocation-free, lock-free, exception-free.
+    bool retargetParamSmoothers() noexcept;
 
     /// @par Real-Time Safety: allocation-free, lock-free, exception-free.
     ///      Returns a FIXED-SIZE array BY VALUE - TWELVE raw pointers to members
@@ -1216,8 +1229,8 @@ private:
     /// rather than clearing the FIFOs itself, so the single-clear-site rule is
     /// structural instead of an accident of call order.
     bool fxFifoClearDue_ = false;
-    /// FR-030. Built ONCE per process() call, in the pre-slice block, from the
-    /// same tempo sample point Phase 9 already uses.
+    /// FR-030. Built at every reference-cell tick, in onCell(), from the shared
+    /// HostTransport (block-rate T3.11, design 2.5: one tempo validity rule).
     Krate::DSP::BlockContext fxBlockCtx_{};
 
     /// FR-007's EXACT prohibition predicate, hoisted once per process() call by
@@ -1489,8 +1502,8 @@ private:
     std::int64_t slicePos_ = 0;
 
     // Block-rate T3.9: the engine clock's position at offset 0 of the current
-    // process() call (set in onCallStart), so nextCut() can name an absolute
-    // position as a call offset.
+    // process() call (set in process() before run()), so nextCut() can name an
+    // absolute position as a call offset.
     std::int64_t callStartPos_ = 0;
 
     // --- FR-056 synced travel -------------------------------------------------
@@ -1501,7 +1514,6 @@ private:
     // NO [[maybe_unused]] on any member below. Every one is read on a live path,
     // so the attribute would only serve to hide a genuinely dead private field
     // from Clang's -Wunused-private-field on the macOS/Linux CI legs.
-    bool anySamplesSincePrepare_ = false;  // FR-024a cl.3 snap seam
     double sampleRate_ = 44100.0;
     bool prepared_ = false;
     std::size_t lastPushedPolyphony_ = 0;  // FR-024a cl.1 on-change tracker
@@ -1715,19 +1727,28 @@ private:
     // The reference cell (design 2.9), advanced by the slicer; no work rides it
     // in step 1.
     Krate::DSP::ControlClock cell_;
-    // Per call, set in process() before run(): the main output, whether this
-    // call renders (valid output, samples, prepared), and the host context the
-    // tempo hand-off (updateSyncedTravelRate, fxBlockCtx_) still reads.
+    // Per call, set in process() before run(): the main output and whether this
+    // call renders (valid output, samples, prepared).
     Krate::Plugins::StereoOut out_{};
     bool callRenders_ = false;
     // Block-rate T3.10: deliverBloomEvents() already ran at this slice start
     // (before its first event); render() then skips the cell-tick delivery.
     bool bloomDeliveredAtSlice_ = false;
-    const Steinberg::Vst::ProcessContext* callContext_ = nullptr;
-    // Phase 11.5 Step 0 decomposition timer, carried from process() into
-    // onCallStart() across run().
+    // Phase 11.5 Step 0 decomposition timer, started in process() and read by
+    // the laps of onParamsDelivered() / onCell() across run().
     bool decompCall_ = false;
     std::chrono::steady_clock::time_point decompT_{};
+
+    // Block-rate step 3 (T3.11): the Discrete IDs (registered stepCount > 0),
+    // indexed by ParamID; policyOf() reads it. Filled once in initialize().
+    std::bitset<kEffectsParamRangeEnd> discreteIds_{};
+    // Block-rate step 3 (T3.11): whether onControlTick() runs at the current
+    // slice start - its engine tick is due and wantsControlTick(), decided
+    // before onParamsDelivered() at a position that is not a reference-cell
+    // tick (taken in process() for offset 0 and at every onParam()). Smoother
+    // state moves only in onCell() / onControlTick() / onParamsDelivered(), so
+    // the value read there is the one the slicer acted on.
+    bool tickPushesAtSlice_ = false;
 };
 
 // FR-067: unique_ptr ownership keeps the object small enough for a stack local

@@ -796,7 +796,7 @@ TEST_CASE("Analysis Feedback: SC-005 freeze bypasses feedback path",
 TEST_CASE("Analysis Feedback: SC-006 freeze disengage clears feedback buffer",
           "[analysis_feedback][SC-006]")
 {
-    // FR-016: When freeze is disengaged, feedbackBuffer_ must be cleared (zeroed)
+    // FR-016: When freeze is disengaged, the feedback ring must be cleared (zeroed)
     // to prevent stale audio from contaminating the re-engaged analysis pipeline.
     //
     // Strategy: manually populate the feedback buffer with known non-zero values
@@ -815,7 +815,7 @@ TEST_CASE("Analysis Feedback: SC-006 freeze disengage clears feedback buffer",
     fix.events.clear();
 
     // Run many blocks so the analysis pipeline detects f0 and the oscillator
-    // produces output, which gets captured into feedbackBuffer_.
+    // produces output, which gets captured into the feedback ring.
     for (int b = 0; b < 100; ++b)
         fix.processBlock();
 
@@ -834,25 +834,27 @@ TEST_CASE("Analysis Feedback: SC-006 freeze disengage clears feedback buffer",
     fix.processBlockWithParams();
 
     // Disengage freeze while in sample mode.
-    // The freeze-disengage transition should call feedbackBuffer_.fill(0.0f).
+    // The freeze-disengage transition should reset the feedback ring.
     // Since we're in sample mode, the capture block at the end of process()
     // will NOT refill the buffer, so we can observe the clear directly.
     fix.paramChanges.addChange(Innexus::kFreezeId, 0.0);
     fix.processBlockWithParams();
 
-    // Verify feedbackBuffer_ is all zeros
+    // Verify the feedback ring is all zeros: every delay 0 .. D the analysis input can read (block-rate T3.33: the
+    // feedback runs through a ring one reference cell long, D = ControlClock::referenceTime(512, fs))
     {
-        const auto& fbBuf = fix.processor.getFeedbackBuffer();
+        const std::size_t delay = fix.processor.testFeedbackDelaySamples();
+        REQUIRE(delay > 0);
         bool allZero = true;
-        for (int32 s = 0; s < fix.blockSize; ++s)
+        for (std::size_t d = 0; d <= delay; ++d)
         {
-            if (fbBuf[static_cast<size_t>(s)] != 0.0f)
+            if (fix.processor.testFeedbackRingRead(d) != 0.0f)
             {
                 allZero = false;
                 break;
             }
         }
-        INFO("Feedback buffer must contain all zeros after freeze disengage (FR-016)");
+        INFO("Feedback ring must contain all zeros after freeze disengage (FR-016)");
         REQUIRE(allZero);
     }
 }

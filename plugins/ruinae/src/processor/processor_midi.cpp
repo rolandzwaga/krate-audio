@@ -96,7 +96,6 @@ void Processor::flushTimedEvents() noexcept {
 }
 
 void Processor::renderEngineSegments(float* left, float* right, size_t start, size_t length, bool lastSlice,
-                                     const Krate::DSP::BlockContext& blockCtx,
                                      const float* sidechainL, const float* sidechainR) noexcept {
     // The slices of one call consume the queue in order: timedEventNext_ carries
     // the position from slice to slice. Offsets and pos are from the call start.
@@ -139,17 +138,9 @@ void Processor::renderEngineSegments(float* left, float* right, size_t start, si
         // No cap here: a slice is at most kMaxSliceSamples, the size the engine
         // was prepared to (the slicer cuts on its absolute multiples).
         // The engine reads the transport per call (trance gate sync), so each
-        // segment gets the musical time of its first sample.
-        Krate::DSP::BlockContext segment = blockCtx;
-        segment.blockSize = end - pos;
-        if (pos > 0) {
-            segment.transportPositionSamples += static_cast<int64_t>(pos);
-            if (segment.projectTimeMusicValid) {
-                segment.projectTimeMusic += static_cast<double>(pos) / blockCtx.sampleRate
-                                          * (blockCtx.tempoBPM / 60.0);
-            }
-        }
-        engine_.setBlockContext(segment);
+        // segment gets the musical time of its first sample: the shared
+        // transport's context at its offset in the call.
+        engine_.setBlockContext(slicer_->transport().at(pos, end - pos));
         engine_.setSidechainInput(sidechainL ? sidechainL + pos : nullptr,
                                   sidechainR ? sidechainR + pos : nullptr);
         engine_.processBlock(left + pos, right + pos, end - pos);
@@ -191,26 +182,42 @@ void Processor::applyArpKey(const ArpKeyEvent& key) noexcept {
 }
 
 void Processor::flushArpKeys() noexcept {
-    for (size_t i = 0; i < arpKeyEventCount_; ++i) applyArpKey(arpKeyEvents_[i]);
+    // The keys an earlier slice of this call applied are not applied twice.
+    for (size_t i = arpKeyNext_; i < arpKeyEventCount_; ++i) applyArpKey(arpKeyEvents_[i]);
     arpKeyEventCount_ = 0;
+    arpKeyNext_ = 0;
 }
 
-void Processor::runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool hostSync,
+void Processor::runArpSegments(size_t offset, const Krate::DSP::BlockContext& arpCtx, bool hostSync,
                                Steinberg::Vst::ProcessData& data, bool dispatchNotes, bool modSource,
                                bool& skipped) noexcept {
+    // The slice's samples; pos counts from the slice start, the keys' offsets
+    // and the routed events' offsets from the call start. The slices of one
+    // call consume the key queue in order: arpKeyNext_ carries the position.
     const size_t numSamples = arpCtx.blockSize;
+    const bool lastSlice = offset + numSamples >= callTotal_;
+    // The context of the samples [offset + at, offset + at + len): the shared
+    // transport's, with the arp's own isPlaying and, without a host position,
+    // its free-running position (arpCtx holds both at the slice start).
+    const auto segmentAt = [this, offset, &arpCtx](size_t at, size_t len) noexcept {
+        Krate::DSP::BlockContext s = slicer_->transport().at(offset + at, len);
+        s.isPlaying = arpCtx.isPlaying;
+        if (!s.projectTimeMusicValid) {
+            s.transportPositionSamples = arpCtx.transportPositionSamples + static_cast<int64_t>(at);
+        }
+        return s;
+    };
     size_t total = 0;
-    size_t next = 0;
+    size_t& next = arpKeyNext_;
     size_t pos = 0;
     while (pos < numSamples) {
-        while (next < arpKeyEventCount_ && arpKeyEvents_[next].offset <= pos) {
+        while (next < arpKeyEventCount_ && arpKeyEvents_[next].offset <= offset + pos) {
             applyArpKey(arpKeyEvents_[next++]);
         }
         const size_t end = (next < arpKeyEventCount_)
-            ? std::min(static_cast<size_t>(arpKeyEvents_[next].offset), numSamples)
+            ? std::min(static_cast<size_t>(arpKeyEvents_[next].offset) - offset, numSamples)
             : numSamples;
-        if (hostSync) arpCore_.syncToMusicalPosition(arpCtx.projectTimeMusic + static_cast<double>(pos)
-                                                     / arpCtx.sampleRate * (arpCtx.tempoBPM / 60.0));
+        if (hostSync) arpCore_.syncToMusicalPosition(segmentAt(pos, end - pos).projectTimeMusic);
         // The segment, in calls: when the core's span fills it stops at an event
         // position and reports the samples it walked (BR-030); the events so far
         // are routed and the call continues from there with a fresh span, without
@@ -222,19 +229,11 @@ void Processor::runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool host
             }
             // Each call carries the position of its first sample, as the
             // engine's render segments do.
-            Krate::DSP::BlockContext segment = arpCtx;
-            segment.blockSize = end - pos;
-            if (pos > 0) {
-                segment.transportPositionSamples += static_cast<int64_t>(pos);
-                if (segment.projectTimeMusicValid) {
-                    segment.projectTimeMusic += static_cast<double>(pos) / arpCtx.sampleRate
-                                              * (arpCtx.tempoBPM / 60.0);
-                }
-            }
+            const Krate::DSP::BlockContext segment = segmentAt(pos, end - pos);
             size_t consumed = 0;
             const size_t count = arpCore_.processBlock(segment, std::span(arpEvents_).subspan(total), consumed);
             for (size_t i = total; i < total + count; ++i) {
-                arpEvents_[i].sampleOffset += static_cast<int32_t>(pos);
+                arpEvents_[i].sampleOffset += static_cast<int32_t>(offset + pos);
             }
             total += count;
             pos += consumed;
@@ -244,9 +243,13 @@ void Processor::runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool host
             }
         }
     }
-    // Keys of an empty buffer (and any past its end, none after clamping).
-    while (next < arpKeyEventCount_) applyArpKey(arpKeyEvents_[next++]);
-    arpKeyEventCount_ = 0;
+    // At the call's last slice: keys of an empty buffer (and any past its end,
+    // none after clamping); the queue empties.
+    if (lastSlice) {
+        while (next < arpKeyEventCount_) applyArpKey(arpKeyEvents_[next++]);
+        arpKeyEventCount_ = 0;
+        next = 0;
+    }
     routeArpEvents(data, total, dispatchNotes, modSource, skipped);
 }
 

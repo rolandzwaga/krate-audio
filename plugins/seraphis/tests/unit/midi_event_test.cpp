@@ -447,3 +447,107 @@ TEST_CASE("Seraphis_MidiEventTranslation", "[seraphis][midi]") {
         }
     }
 }
+
+// -----------------------------------------------------------------------------
+// Block-rate T3.11 (design 2.4, bar B4, BR-126 adopted here): a call with no
+// samples still applies the events it carries. A note-off sent in a
+// numSamples = 0 call must release the voice exactly as the same note-off at
+// offset 0 of the next rendered block does. Before the zero-length rule the
+// call's events were dropped and the voice held.
+// -----------------------------------------------------------------------------
+TEST_CASE("Seraphis_ZeroLengthCallAppliesNotes", "[seraphis][midi][block-rate]") {
+    // 0.5 s held, then 2 s after the release (48 kHz, 512-sample blocks).
+    constexpr std::size_t kHeldBlocks = 48;
+    constexpr std::size_t kTailBlocks = 188;
+    constexpr std::size_t kHeldSamples = kHeldBlocks * static_cast<std::size_t>(kBlock);
+    constexpr std::size_t kTotal = (kHeldBlocks + kTailBlocks) * static_cast<std::size_t>(kBlock);
+
+    // Fast envelope stages and no reverb, body, body-cloud or atmosphere tail
+    // (the body keeps ringing after a note-off by design, seraphis_voice.h
+    // noteOff()), so the release is measurable within 2 s. The same setup in
+    // both renders.
+    const auto setup = [](SeraphisTest::ParameterChanges& params) {
+        params.addQueue(Seraphis::kEnvStage0MsId).addTestPoint(0, 0.0);
+        params.addQueue(Seraphis::kEnvStage1MsId).addTestPoint(0, 0.0);
+        params.addQueue(Seraphis::kEnvReleaseMsId).addTestPoint(0, 0.0);
+        params.addQueue(Seraphis::kAetherMixId).addTestPoint(0, 0.0);
+        params.addQueue(Seraphis::kAtmosLevelId).addTestPoint(0, 0.0);
+        params.addQueue(Seraphis::kBodyCloudMixId).addTestPoint(0, 0.0);
+        params.addQueue(Seraphis::kBodyMixId).addTestPoint(0, 0.0);
+    };
+
+    const auto play = [&](bool noteOffInZeroLengthCall) {
+        SeraphisTest::ProcessorFixture fx;
+        REQUIRE(fx.prepare(kSampleRate, kBlock) == Steinberg::kResultOk);
+        fx.renderBlocks(kHeldBlocks, static_cast<std::size_t>(kBlock),
+                        [&](std::size_t b, Krate::Test::EventList& events,
+                            SeraphisTest::ParameterChanges& params) {
+                            if (b == 0) {
+                                setup(params);
+                                Event e{};
+                                e.type = Event::kNoteOnEvent;
+                                e.noteOn.pitch = 60;
+                                e.noteOn.velocity = kNormalVelocity;
+                                e.noteOn.noteId = -1;
+                                events.addEvent(e);
+                            }
+                        });
+        if (noteOffInZeroLengthCall) {
+            fx.pushEvent(Event::kNoteOffEvent, 60, 0.0f, 0);
+            REQUIRE(fx.processBlock(0) == Steinberg::kResultOk);
+        }
+        fx.renderBlocks(kTailBlocks, static_cast<std::size_t>(kBlock),
+                        [&](std::size_t b, Krate::Test::EventList& events,
+                            SeraphisTest::ParameterChanges& /*params*/) {
+                            if (b == 0 && !noteOffInZeroLengthCall) {
+                                Event e{};
+                                e.type = Event::kNoteOffEvent;
+                                e.noteOff.pitch = 60;
+                                e.noteOff.noteId = -1;
+                                events.addEvent(e);
+                            }
+                        });
+        REQUIRE(fx.capturedL.size() == kTotal);
+        REQUIRE(fx.checkCanaries());
+        Render out;
+        out.left = fx.capturedL;
+        out.right = fx.capturedR;
+        return out;
+    };
+
+    const Render zeroLength = play(true);
+    const Render nextBlock = play(false);
+
+    const auto peakOf = [](const Render& r, std::size_t from, std::size_t to) {
+        float peak = 0.0f;
+        for (std::size_t i = from; i < to; ++i) {
+            peak = std::max({peak, std::abs(r.left[i]), std::abs(r.right[i])});
+        }
+        return peak;
+    };
+
+    // The held level: the last block before the note-off. Non-vacuity.
+    const float held = peakOf(nextBlock, kHeldSamples - static_cast<std::size_t>(kBlock), kHeldSamples);
+    CAPTURE(held);
+    REQUIRE(held > 1.0e-3f);
+
+    // The reference releases: the last 0.5 s (kHeldSamples long) is below
+    // -100 dB of the held level.
+    const std::size_t lastHalfSecond = kTotal - kHeldSamples;
+    const float tailRef = peakOf(nextBlock, lastHalfSecond, kTotal);
+    CAPTURE(tailRef);
+    REQUIRE(tailRef <= held * 1.0e-5f);
+
+    // The zero-length call released the voice too ...
+    const float tailZero = peakOf(zeroLength, lastHalfSecond, kTotal);
+    CAPTURE(tailZero);
+    REQUIRE(tailZero <= held * 1.0e-5f);
+
+    // ... exactly as the note-off at offset 0 of the next block did.
+    const float peak = std::max(peakOf(nextBlock, 0, kTotal), peakOf(zeroLength, 0, kTotal));
+    const DiffResult dl = maxAbsDiff(zeroLength.left, nextBlock.left);
+    const DiffResult dr = maxAbsDiff(zeroLength.right, nextBlock.right);
+    CAPTURE(peak, dl.worst, dl.index, dr.worst, dr.index);
+    REQUIRE(dl.worst <= 1.0e-4f * peak);
+    REQUIRE(dr.worst <= 1.0e-4f * peak);
+}

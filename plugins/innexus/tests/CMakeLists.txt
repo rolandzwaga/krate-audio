@@ -135,6 +135,9 @@ add_executable(innexus_tests
     # Block-rate landing 2 (T3.31): per-cell control work, master gain smoothing
     integration/control_cell_test.cpp
 
+    # Block-rate landing 3b (T3.33): the live sidechain path per slice, frame at its emitting sample, feedback ring
+    integration/sidechain_slice_test.cpp
+
     # Processor/Controller implementation (needed by plugin shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_params.cpp

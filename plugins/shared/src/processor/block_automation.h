@@ -47,6 +47,9 @@
 //      deliverCurves() evaluates every pending ID of its class whose episode
 //      started at or before the tick, delivers ONLY a changed value, and ends
 //      the episode once a tick at or after the ID's last point evaluated it.
+//      Change-only is per ID between steps: after a Discrete or Trigger step,
+//      an ID's value at the first evaluation at or after its first point
+//      after the step is delivered even when equal (ruling T3.42).
 //   4. Controller: the value at a tick is the last point at or before it.
 //   5. Steps: Discrete / Trigger points by popDueSteps(cursor, false), Pedal
 //      transitions by popDueSteps(cursor, true), every point with offset <=
@@ -60,7 +63,8 @@
 //      order beats sample position (ruling T3.3 (a)): before a step at offset
 //      0, a value carried from a zero-length call (rule 6) is delivered as
 //      itself, and the later call's own point of that ID at offset 0 follows
-//      the step, delivered even when equal (never merged across the step).
+//      the step, delivered even when equal (never merged across the step). An
+//      episode whose final value is delivered here ends here (ruling T3.42).
 //   8. dropPending() (audio thread, a state was loaded after these points):
 //      forgets every pending value, anchor and last delivered value; the next
 //      point of an ID starts a fresh episode. setState never calls this object.
@@ -103,6 +107,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace Krate::Plugins {
 
@@ -253,16 +258,31 @@ public:
     }
 
     /// onValue(id, value, policy) for every undelivered step with offset <= cursor: Discrete and Trigger points
-    /// (pedalPass false) or Pedal transitions (pedalPass true).
+    /// (pedalPass false) or Pedal transitions (pedalPass true). A Discrete or Trigger step may change what a curve
+    /// value means (the target it addresses: Profundum's Edit Target), so after one each ID's first value from a host
+    /// point at or after the step is delivered even when it equals the last one (ruling T3.42). The force is anchored
+    /// at that point's absolute position (forceFrom), never at the next evaluation: an evaluation between the step and
+    /// the point exists only in some cuts of the host block, so forcing there would break the cut invariance (B1).
     template <class F>
     void popDueSteps(std::size_t cursor, bool pedalPass, F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per due step
         const std::array<StepRef, kMaxPoints>& list = pedalPass ? pedal_ : steps_;
         const std::uint32_t count = pedalPass ? numPedal_ : numSteps_;
         std::uint32_t& next = pedalPass ? pedalNext_ : stepNext_;
+        bool stepped = false;
+        std::int64_t stepPos = 0;
         while (next < count && static_cast<std::size_t>(pool_[list[next].point].offset) <= cursor) {
             const StepRef& s = list[next];
             ++next;
+            stepped = true;
+            stepPos = start_ + pool_[s.point].offset;
             onValue(s.id, pool_[s.point].value, s.policy);
+        }
+        if (stepped && !pedalPass) {
+            for (std::size_t i = 0; i < numEntries_; ++i) {
+                Entry& e = entries_[i];
+                e.stepSince = true;  // a later call's first own point sets forceFrom (addCurvePoints)
+                e.forceFrom = firstOwnPointAtOrAfter(e, stepPos);
+            }
         }
     }
 
@@ -289,7 +309,7 @@ public:
                 ++k;
                 continue;
             }
-            deliverIfChanged(e, v, onValue);
+            deliverAt(e, x, v, onValue);
             if (x >= lastPos(e)) {
                 endPending(k);  // the episode is complete; the next entry moved into slot k
                 continue;
@@ -301,24 +321,38 @@ public:
     /// Every pending Continuous and Controller value as it stood at S + offset - 1, change-only. Rule 7a (call order
     /// beats sample position, ruling T3.3 (a)): before a step at offset 0, a value a zero-length call carried to S is
     /// delivered as itself, though it sits at S; this call's own point at S then follows the step and is delivered
-    /// even when equal (both are delivered, in call order: never merged across the step).
+    /// even when equal (both are delivered, in call order: never merged across the step). An episode whose final value
+    /// is delivered here (a carried value with no own point, or a position at or after its last point) ends here
+    /// (ruling T3.42): it is neither pending for readPending nor delivered again after the step.
     template <class F>
     void deliverPendingBefore(std::size_t offset, F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per pending value
         const std::int64_t x = start_ + static_cast<std::int64_t>(offset) - 1;
-        for (std::size_t k = 0; k < numPending_; ++k) {
+        std::size_t k = 0;
+        while (k < numPending_) {
             Entry& e = entries_[pendingList_[k]];
             if (e.callCarried && x < start_) {
-                deliverIfChanged(e, e.carriedVal, onValue);
-                if (e.count > 0 && pool_[e.first].offset == 0) {
+                deliverAt(e, start_, e.carriedVal, onValue);  // the carried point's own position is S
+                if (e.count == 0) {
+                    endPending(k);  // delivered in full before the step; the next entry moved into slot k
+                    continue;
+                }
+                if (pool_[e.first].offset == 0) {
                     e.delivered = false;  // the own point at S comes after the step
                 }
+                ++k;
                 continue;
             }
             double v = 0.0;
             if (x < e.episodeStart || !valueAt(e, x, v)) {
+                ++k;
                 continue;
             }
-            deliverIfChanged(e, v, onValue);
+            deliverAt(e, x, v, onValue);
+            if (x >= lastPos(e)) {
+                endPending(k);  // delivered in full before the step; the next entry moved into slot k
+                continue;
+            }
+            ++k;
         }
     }
 
@@ -341,7 +375,7 @@ public:
                 e.holdPos = start_ - 1;
                 e.holdVal = e.carriedVal;
             }
-            deliverIfChanged(e, lastValue(e), onValue);
+            deliverAt(e, kNoForce, lastValue(e), onValue);  // now: after every point
             endPending(0);
         }
     }
@@ -363,7 +397,14 @@ public:
         const auto s = static_cast<std::int64_t>(total_);
         for (std::size_t k = 0; k < numTouched_; ++k) {
             Entry& e = entries_[touched_[k]];
-            if (total_ == 0) {
+            if (total_ == 0 && !e.pending) {
+                // Its episode ended before a step of this zero-length call (deliverPendingBefore): the value it was
+                // delivered at is the anchor of the next curve, never a value carried to the next call
+                e.holdKnown = true;
+                e.holdPos = start_ - 1;
+                e.holdVal = lastValue(e);
+                e.carried = false;
+            } else if (total_ == 0) {
                 e.carried = true;  // still at the next call's start: rule 6
                 e.carriedVal = lastValue(e);
             } else {
@@ -411,6 +452,8 @@ public:
             e.carried = false;
             e.callCarried = false;
             e.delivered = false;
+            e.stepSince = false;
+            e.forceFrom = kNoForce;
             e.touchedCall = false;
             e.count = 0;
             e.seg = 0;
@@ -437,6 +480,7 @@ private:
     static constexpr std::uint32_t kNoEntry = 0xFFFFFFFFu;
     static constexpr std::size_t kHashSize = std::bit_ceil(kMaxQueues * 2u);
     static constexpr std::uint64_t kEmptyMirror = static_cast<std::uint64_t>(Steinberg::Vst::kNoParamId) << 32u;
+    static constexpr std::int64_t kNoForce = std::numeric_limits<std::int64_t>::max();  // forceFrom: no point yet
 
     struct Point {
         std::int32_t offset = 0;  // inside the call, clamped
@@ -459,6 +503,7 @@ private:
         bool carried = false;      // a zero-length call left a point at the next call's start
         bool callCarried = false;  // this call's first point is that carried point, at S
         bool delivered = false;
+        bool stepSince = false;  // a Discrete / Trigger step came after the last forced value (ruling T3.42)
         bool touchedCall = false;  // listed in touched_ for this call
         bool pedalKnown = false;
         bool pedalDown = false;
@@ -466,6 +511,7 @@ private:
         double holdVal = 0.0;
         double carriedVal = 0.0;
         double deliveredVal = 0.0;
+        std::int64_t forceFrom = kNoForce;  // the first own point after that step: its value is delivered even if equal
         std::int64_t episodeStart = 0;
         std::uint32_t first = 0;  // this call's points in the pool
         std::uint32_t count = 0;
@@ -527,6 +573,9 @@ private:
         e.count = stored;
         e.seg = 0;
         touch(index);
+        if (e.stepSince && e.forceFrom == kNoForce) {
+            e.forceFrom = start_ + pool_[first].offset;  // the first own point after a step of an earlier call
+        }
         if (!e.pending) {
             e.episodeStart = (policy == AutomationPolicy::Continuous && e.holdKnown) ? start_ - 1 : pointPos(e, 0);
             addPending(index);
@@ -700,6 +749,32 @@ private:
             e.deliveredVal = v;
             onValue(e.id, v, e.policy);
         }
+    }
+
+    /// The value of an entry evaluated at absolute x: change-only, except the first evaluation at or after the first
+    /// own point that followed a step, which is delivered even when equal (ruling T3.42).
+    template <class F>
+    static void deliverAt(Entry& e, std::int64_t x, double v, F& onValue) noexcept {
+        if (e.forceFrom != kNoForce && x >= e.forceFrom) {
+            e.delivered = false;
+            e.forceFrom = kNoForce;
+            e.stepSince = false;
+        }
+        deliverIfChanged(e, v, onValue);
+    }
+
+    /// The absolute position of this call's first own point at or after absolute position p; kNoForce when none (the
+    /// pool range of one queue is non-decreasing in offset: rule 1).
+    [[nodiscard]] std::int64_t firstOwnPointAtOrAfter(const Entry& e, std::int64_t p) const noexcept {
+        if (e.count == 0) {
+            return kNoForce;
+        }
+        const auto* const begin = pool_.data() + e.first;
+        const auto* const end = begin + e.count;
+        const auto* const it = std::partition_point(begin, end, [this, p](const Point& pt) noexcept {
+            return start_ + pt.offset < p;
+        });
+        return it == end ? kNoForce : start_ + it->offset;
     }
 
     std::array<Entry, kMaxQueues> entries_{};

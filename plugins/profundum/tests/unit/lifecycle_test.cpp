@@ -571,21 +571,27 @@ TEST_CASE("Profundum_ProcessorLifecycle", "[profundum][processor]") {
     }
 
     SECTION("Guards") {  // SC-017.1, FR-030 guards 2-6
+        Krate::Test::EventList ev;
+        ev.addNoteOn(kE1, kVelocity100, 0);
+        // Block-rate T3.3 (BR-126, design 2.4 zero-length rule): a guard-shape call renders nothing, but its NoteOn
+        // acts as an event at offset 0 of the next call, so the next event-free block sounds (it was dropped before).
+        // One fresh processor per shape, so each shape's NoteOn alone makes the sound; no parameter moves.
+        for (const GuardShape g : kGuardShapes) {
+            INFO("guard shape: " << guardName(g));
+            ProcessorFixture gf;
+            REQUIRE(gf.prepare(48000.0) == Steinberg::kResultOk);
+            static_cast<void>(renderEventFreeBlock(gf));  // warm: no note sounding
+            const EngineReadBack gBefore = readBack(*gf.proc);
+            REQUIRE(processGuardShape(gf, g, &ev) == Steinberg::kResultOk);
+            const std::size_t start = renderEventFreeBlock(gf);
+            REQUIRE(nonZeroCount(std::span<const float>(gf.capturedL), start) > 0u);
+            REQUIRE(nonZeroCount(std::span<const float>(gf.capturedR), start) > 0u);
+            requireSameReadBack(readBack(*gf.proc), gBefore);
+        }
+
         ProcessorFixture f;
         REQUIRE(f.prepare(48000.0) == Steinberg::kResultOk);
         static_cast<void>(renderEventFreeBlock(f));  // warm: no note sounding
-        const EngineReadBack before = readBack(*f.proc);
-
-        Krate::Test::EventList ev;
-        ev.addNoteOn(kE1, kVelocity100, 0);
-        for (const GuardShape g : kGuardShapes) {
-            INFO("guard shape: " << guardName(g));
-            REQUIRE(processGuardShape(f, g, &ev) == Steinberg::kResultOk);
-            const std::size_t start = renderEventFreeBlock(f);
-            REQUIRE(nonZeroCount(std::span<const float>(f.capturedL), start) == 0u);
-            REQUIRE(nonZeroCount(std::span<const float>(f.capturedR), start) == 0u);
-            requireSameReadBack(readBack(*f.proc), before);
-        }
 
         // Non-vacuity arm: the same NoteOn in a VALID block makes the next event-free block sound.
         f.reserveCapture(f.capturedL.size() + kBlock);

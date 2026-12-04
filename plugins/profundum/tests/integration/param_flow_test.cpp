@@ -451,7 +451,13 @@ TEST_CASE("Profundum_ParamFlowReachesEngine", "[profundum][params][audio]") {
         Krate::DSP::OnePoleSmoother s{1.0f};
         s.configure(::Profundum::kOutputGainSmoothMs, 48000.0f);
         s.setTarget(0.5011872f);
-        for (std::size_t i = 0; i < kBlock; ++i) {
+        // Block-rate T3.3 (design 5.1, ruling R1): the Output Gain point at block 1's start reaches the smoother at the
+        // first reference-cell tick at or after it (557 samples apart from activation at 48 kHz), so the prediction
+        // runs the smoother from that tick to block 1's end.
+        const std::size_t cell = Krate::DSP::ControlClock::referenceTime(512, kFs);
+        const std::size_t tick = kBlock + (cell - kBlock % cell) % cell;
+        REQUIRE(tick < 2 * kBlock);
+        for (std::size_t i = tick; i < 2 * kBlock; ++i) {
             static_cast<void>(s.process());
         }
         const float predicted = s.getCurrentValue();

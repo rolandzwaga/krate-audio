@@ -147,6 +147,17 @@ public:
     /// @param count Number of samples
     void pushSamples(const float* data, size_t count);
 
+    /// Samples still to push before the short STFT emits its next frame (never 0): fftSize minus the samples pushed
+    /// since prepare() / reset() until the first frame, then hopSize minus the samples pushed since the last one. A
+    /// function of the samples pushed, never of the length of a push (block-rate T3.33: the processor cuts its render
+    /// there, so a frame is loaded at the sample it is emitted).
+    [[nodiscard]] std::size_t samplesToNextFrame() const noexcept
+    {
+        constexpr std::size_t fft = kShortWindowConfig.fftSize;
+        constexpr std::size_t hop = kShortWindowConfig.hopSize;
+        return samplesPushed_ < fft ? fft - samplesPushed_ : hop - (samplesPushed_ - fft) % hop;
+    }
+
     /// Check if a new analysis frame is available since last consume.
     [[nodiscard]] bool hasNewFrame() const noexcept { return newFrameAvailable_; }
 
@@ -232,6 +243,9 @@ private:
     Krate::DSP::PolyphonicFrame latestPolyFrame_{};
     Krate::DSP::ResidualFrame latestResidualFrame_{};
     bool newFrameAvailable_ = false;
+
+    /// Samples pushed into the short STFT since prepare() / reset(), kept below fftSize + hopSize (the hop grid only).
+    std::size_t samplesPushed_ = 0;
 
     // =========================================================================
     // Configuration

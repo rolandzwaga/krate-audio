@@ -70,6 +70,8 @@ public:
     static constexpr std::size_t kMaxEventsPerBlock = 1024;  // FR-025: the slicer's sorted-event capacity
     /// Block-rate T3.1: the slicer's queue table; at least the registered parameter count (93), one queue per ID.
     static constexpr std::size_t kMaxParamQueues = 128;
+    /// Block-rate T3.3: the stepped E-parameter values one position holds (heldSoundSteps_).
+    static constexpr std::size_t kMaxHeldSoundSteps = 32;
     static constexpr Steinberg::uint32 kSyncTimerIntervalMs = 50;  // FR-025 periodic send (Windows / macOS)
     /// FR-041 (plan 4.5.2): the 20-byte morph runtime blob, carried as five 32-bit seqlock words.
     using RuntimeBlob = std::array<std::byte, Krate::DSP::BassMorphEngine::kMorphRuntimeBytes>;
@@ -200,7 +202,7 @@ private:
     void applyOutputGain(float* outL, float* outR, std::size_t n) noexcept;
     void publishRuntime() noexcept;                                         // FR-041 writer (audio thread)
     [[nodiscard]] bool readPublishedRuntime(RuntimeBlob& out) const noexcept;  // FR-041 reader (getState)
-    [[nodiscard]] RuntimeBlob synthesizedRuntimeBlob() const noexcept;      // FR-041 pre-render blob
+    [[nodiscard]] static RuntimeBlob synthesizedRuntimeBlob(const MorphControlState& morph) noexcept;  // FR-041
     void publishRestore(const RuntimeBlob& blob) noexcept;                  // FR-042 writer (setState only)
     [[nodiscard]] bool restorePending() const noexcept;                     // T3.2: a hand-off waits (audio)
     void applyPendingRestore() noexcept;                                    // FR-042 reader (audio, one try)
@@ -224,10 +226,11 @@ private:
     CompareMode lastPushedCmp_ = CompareMode::AB;  // T3.2: the compare mode of the last push (audio thread)
     bool callRenders_ = false;           // samples, a valid output and a prepared engine
     bool spectrumOn_ = false;            // this call's spectrum gate
-    // Step 1 only (deleted in T3.3): E-parameter values held until onParamsDelivered, so they reach the slot the
-    // call's final Edit Target selects whatever the queue order (pass 1 / pass 2 of FR-010 / FR-011).
-    std::array<std::pair<Steinberg::Vst::ParamID, double>, kMaxParamQueues> heldSound_{};
-    std::size_t numHeldSound_ = 0;
+    // Block-rate T3.3 (FR-010 / FR-011): a stepped E-parameter (a list row, AutomationPolicy::Discrete) arrives in
+    // queue order beside an Edit Target point of the same position, so its value is held until onParamsDelivered at
+    // that position and routed to the slot the position's final Edit Target selects. One entry per ID.
+    std::array<std::pair<Steinberg::Vst::ParamID, double>, kMaxHeldSoundSteps> heldSoundSteps_{};
+    std::size_t numHeldSoundSteps_ = 0;
 
     // ---- Phase 11 (plan 4.5) ----
     std::array<EndpointParams, 2> endpoints_{};  // [A, B]: the authoritative slots (FR-025, FR-040)

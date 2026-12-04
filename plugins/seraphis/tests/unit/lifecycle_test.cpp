@@ -115,6 +115,7 @@ void writeNonDefaultState(Steinberg::MemoryStream& stream) {
 struct ShapeProbe {
     Steinberg::tresult result = Steinberg::kResultFalse;
     bool canariesIntact = false;
+    std::size_t voicesBefore = 0;
     std::size_t activeVoices = 0;
     bool buffersUntouched = false;
     bool silenceFlagsUntouched = false;
@@ -430,11 +431,12 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
     // -------------------------------------------------------------------------
     // SC-021 -- degenerate process() shapes are safe (FR-030).
     //
-    // Every probe below runs with a NOTE-ON QUEUED on the event list. That is
-    // what gives the getActiveVoiceCount() assertion teeth: an implementation
-    // that dispatched host events before its shape guards would allocate a voice
-    // and the count would move. Without the queued event the assertion compares
-    // 0 against 0 and cannot fail.
+    // Every probe below runs with a NOTE-ON QUEUED on the event list, each on
+    // its own pitch. Block-rate T3.11 (design 2.4, BR-126): a call with no
+    // samples or no usable output renders nothing but APPLIES its events, as
+    // the other plugins do, so each probe's note allocates exactly one voice
+    // (before T3.11 the early-out dropped it). The per-probe count before the
+    // call is what gives the assertion teeth: a dropped note leaves it unmoved.
     //
     // The buffers are pre-seeded to kBufferSeed for the same reason the silence
     // clauses are: an early-out must leave the host's buffer ALONE, and a
@@ -450,15 +452,15 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
 
         Krate::DSP::SeraphisEngine* engine = fixture.proc->engineForTest();
         REQUIRE(engine != nullptr);
-        const std::size_t baselineVoices = engine->getActiveVoiceCount();
         const auto sampleCount = static_cast<std::size_t>(kTestBlockSamples);
 
-        auto probeShape = [&](int outputChannels, auto&& mutate) {
+        auto probeShape = [&](int outputChannels, Steinberg::int16 pitch, auto&& mutate) {
             fixture.events.clear();
             fixture.params.clear();
             fixture.pushEvent(
-                static_cast<Steinberg::uint16>(Steinberg::Vst::Event::kNoteOnEvent), 60, 0.8f);
+                static_cast<Steinberg::uint16>(Steinberg::Vst::Event::kNoteOnEvent), pitch, 0.8f);
             fixture.seedOutputBuffers(kBufferSeed);
+            const std::size_t voicesBefore = engine->getActiveVoiceCount();
 
             Steinberg::Vst::ProcessData& data = fixture.withOutputChannels(outputChannels);
             data.numSamples = kTestBlockSamples;
@@ -466,6 +468,7 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
             mutate(data);
 
             ShapeProbe probe;
+            probe.voicesBefore = voicesBefore;
             probe.result = fixture.proc->process(data);
             probe.canariesIntact = fixture.checkCanaries();
             probe.activeVoices = engine->getActiveVoiceCount();
@@ -490,38 +493,38 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
 
         // (a) numOutputs == 0, with a valid outputs pointer.
         {
-            const ShapeProbe p = probeShape(2, [](Steinberg::Vst::ProcessData& d) {
+            const ShapeProbe p = probeShape(2, 60, [](Steinberg::Vst::ProcessData& d) {
                 d.numInputs = 0;
                 d.inputs = nullptr;
                 d.numOutputs = 0;
             });
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
         }
 
         // (b) outputs == nullptr with numOutputs still claiming a bus -- the
         //     other half of the same guard.
         {
-            const ShapeProbe p = probeShape(2, [](Steinberg::Vst::ProcessData& d) {
+            const ShapeProbe p = probeShape(2, 61, [](Steinberg::Vst::ProcessData& d) {
                 d.numOutputs = 1;
                 d.outputs = nullptr;
             });
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
         }
 
         // (c) channelBuffers32 == nullptr.
         {
-            const ShapeProbe p = probeShape(2, [](Steinberg::Vst::ProcessData& d) {
+            const ShapeProbe p = probeShape(2, 62, [](Steinberg::Vst::ProcessData& d) {
                 d.outputs[0].channelBuffers32 = nullptr;
             });
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
             REQUIRE(p.silenceFlagsUntouched);
         }
@@ -530,10 +533,10 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         //     "buffers untouched" is a real assertion, not a tautology.
         {
             const ShapeProbe p =
-                probeShape(2, [](Steinberg::Vst::ProcessData& d) { d.numSamples = 0; });
+                probeShape(2, 63, [](Steinberg::Vst::ProcessData& d) { d.numSamples = 0; });
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
             REQUIRE(p.silenceFlagsUntouched);
         }
@@ -548,10 +551,10 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         //     plugins/ruinae/src/processor/processor.cpp:430 -- Membrum has NO
         //     numChannels check anywhere, so copying Membrum copies the gap.
         {
-            const ShapeProbe p = probeShape(1, [](Steinberg::Vst::ProcessData&) {});
+            const ShapeProbe p = probeShape(1, 64, [](Steinberg::Vst::ProcessData&) {});
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
             REQUIRE(p.silenceFlagsUntouched);
         }
@@ -562,13 +565,14 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         {
             fixture.events.clear();
             fixture.params.clear();
+            const std::size_t voicesBefore = engine->getActiveVoiceCount();
             Steinberg::Vst::ProcessData& data = fixture.withOutputChannels(2);
             data.numSamples = kTestBlockSamples;
             data.numInputs = 0;
             data.inputs = nullptr;
             REQUIRE(fixture.proc->process(data) == Steinberg::kResultOk);
             REQUIRE(fixture.checkCanaries());
-            REQUIRE(engine->getActiveVoiceCount() == baselineVoices);
+            REQUIRE(engine->getActiveVoiceCount() == voicesBefore);
         }
     }
 

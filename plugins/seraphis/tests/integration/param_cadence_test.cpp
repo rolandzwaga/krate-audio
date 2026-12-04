@@ -840,8 +840,18 @@ TEST_CASE("Seraphis_ParameterPush_IsOnChangeOnly", "[seraphis][params][cadence]"
         }
         REQUIRE(ok);
 
+        // Block-rate T3.11 (design 5.1, R13 (a): "once per position with a
+        // delivery", not once per process()). The derived rate is taken at the
+        // reference-cell ticks (onCell), at multiples of the 557-sample cell from
+        // activation; the cell is longer than a block, so every tick of the ramp
+        // sees a tempo the previous tick did not, and pushes once.
+        const auto cell = Krate::DSP::ControlClock::referenceTime(512, kSampleRate);
+        const auto rampStart = std::size_t{21} * static_cast<std::size_t>(kBlock);  // 1 + 20 blocks before it
+        const auto rampEnd = rampStart + kRampBlocks * static_cast<std::size_t>(kBlock);
+        const std::size_t ticksInRamp = (rampEnd - 1u) / cell - (rampStart - 1u) / cell;
+
         const Counters ramped = snapshot(*fx->proc);
-        REQUIRE(ramped.voice == constantTempo.voice + kRampBlocks);
+        REQUIRE(ramped.voice == constantTempo.voice + ticksInRamp);
         REQUIRE(ramped.aether == constantTempo.aether);
         REQUIRE(ramped.spectralAttempt == constantTempo.spectralAttempt);
     }

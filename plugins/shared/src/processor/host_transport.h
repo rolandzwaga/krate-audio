@@ -9,7 +9,11 @@
 //
 // - Tempo: counts only when kTempoValid is set and the value is finite and above
 //   0. Otherwise the last valid tempo; 120 before any (and after reset()). No
-//   clamp here (BlockContext::tempoToSamples clamps).
+//   clamp here (BlockContext::tempoToSamples clamps). The kept tempo is for
+//   timing. tempoValidThisCall() says whether THIS call's context carried a
+//   valid tempo by the same test (false without a context and after reset()),
+//   for a plugin with a specified fallback when the host gives no tempo
+//   (Seraphis FR-056's free-running morph travel, block-rate T3.41).
 // - Time signature: counts only when kTimeSigValid is set and both parts are in
 //   [1, 255] (BlockContext stores them as uint8_t); otherwise 4/4.
 // - Playing: kPlaying; false without a ProcessContext.
@@ -82,12 +86,14 @@ public:
         ctx_.sampleRate = sampleRate;
         ctx_.blockSize = numSamples;
         ctx_.transportPositionSamples = -1;
+        tempoValidThisCall_ = false;
 
         if (pc != nullptr) {
             const Steinberg::uint32 state = pc->state;
             if ((state & ProcessContext::kTempoValid) != 0 && Krate::DSP::detail::isFinite(pc->tempo)
                 && pc->tempo > 0.0) {
                 lastValidTempo_ = pc->tempo;
+                tempoValidThisCall_ = true;
             }
             if ((state & ProcessContext::kTimeSigValid) != 0 && inSigRange(pc->timeSigNumerator)
                 && inSigRange(pc->timeSigDenominator)) {
@@ -130,10 +136,15 @@ public:
         return ctx_.projectTimeMusic < prevEnd - halfSample;
     }
 
+    /// True only when this call's ProcessContext exists, has kTempoValid set and carries a finite tempo above 0
+    /// (the test begin() applies before it keeps the tempo). The kept tempo (at().tempoBPM) is unaffected.
+    [[nodiscard]] bool tempoValidThisCall() const noexcept { return tempoValidThisCall_; }
+
     /// The last valid tempo back to 120, no previous call.
     void reset() noexcept
     {
         lastValidTempo_ = kFallbackTempoBPM;
+        tempoValidThisCall_ = false;
         ctx_ = Krate::DSP::BlockContext{};
         ctx_.transportPositionSamples = -1;
         numSamples_ = 0;
@@ -150,6 +161,7 @@ private:
     Krate::DSP::BlockContext ctx_{.transportPositionSamples = -1};
     std::size_t numSamples_ = 0;
     double lastValidTempo_ = kFallbackTempoBPM;
+    bool tempoValidThisCall_ = false;
 
     bool prevPositionValid_ = false;
     double prevPpq_ = 0.0;

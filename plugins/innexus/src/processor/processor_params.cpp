@@ -26,14 +26,7 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID id)
     case kMemoryRecallId:
         return AutomationPolicy::Trigger;
 
-    // Read by onCallStart (the source switch, the sidechain feedback mix, the responsiveness forwarding), which runs
-    // before the call's deliveries: as Discrete / Continuous they would reach it one call late. They stay on the
-    // migration policy until T3.33 moves that work out of onCallStart.
-    case kInputSourceId:
-    case kAnalysisFeedbackId:
-    case kResponsivenessId:
-        return AutomationPolicy::BlockStart;
-
+    case kInputSourceId:      // T3.33: the source switch runs in onParamsDelivered, at the step's offset
     case kBypassId:
     case kPartialCountId:
     case kFreezeId:

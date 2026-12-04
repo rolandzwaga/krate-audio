@@ -1350,6 +1350,43 @@ TEST_CASE("HostBlockSlicer_FlushHonoursStateLoadRequest", "[shared][block-slicer
     CHECK(pushes == 1u);  // the request still pushes the loaded state once
 }
 
+TEST_CASE("BlockSlicer_StateLoadBeatsPendingValues", "[shared][block-slicer][threading]") {
+    // Block-rate T3.42 (design 2.3 "A state load": the load wins): a getState right after setState, before the next
+    // process() takes the request, lays no pending host value over the state just loaded.
+    const auto pendingOf = [](const Slicer& slicer) {
+        std::vector<std::pair<ParamID, double>> seen;
+        slicer.readPending([&](ParamID id, double v) { seen.emplace_back(id, v); });
+        return seen;
+    };
+    for (const std::size_t firstLength : {std::size_t{0}, std::size_t{300}}) {
+        INFO("the value was left pending by a call of " << firstLength << " samples");
+        Rig rig(44100.0);
+        MinimalHandler h;
+        Krate::TestSupport::ProcessAllocationDetail::Changes changes(2);
+        changes.add(1, 100, 0.75);
+        rig.call(h, firstLength, &changes, nullptr);  // the value waits for the next call's start / the tick at 512
+        REQUIRE(pendingOf(*rig.slicer).size() == 1u);
+
+        rig.slicer->requestStateLoaded();  // the message thread's setState
+        CHECK(pendingOf(*rig.slicer).empty());  // its getState: the loaded state stands
+        CHECK(pendingOf(*rig.slicer).empty());  // read twice: reading consumes nothing
+
+        h.log.clear();
+        rig.call(h, 512, nullptr, nullptr);  // the request is taken: the value is dropped, one push
+        CHECK(countOf(h.log, Act::Param) == 0u);
+        CHECK(countOf(h.log, Act::Delivered) == 1u);
+        CHECK(pendingOf(*rig.slicer).empty());
+
+        // Non-vacuity: once the request is taken, a new pending value is read again
+        changes.clear();
+        changes.add(1, 0, 0.25);
+        rig.call(h, 0, &changes, nullptr);
+        const auto after = pendingOf(*rig.slicer);
+        REQUIRE(after.size() == 1u);
+        CHECK((after[0].first == 1u && after[0].second == 0.25));
+    }
+}
+
 TEST_CASE("HostBlockSlicer_CarriedValueBeatsLaterStep", "[shared][block-slicer]") {
     // Block-rate T3.40 (ruling T3.3 (a)): through run(), a curve value a parameter-only call left pending is delivered
     // before the step at offset 0 of the next call, and that call's own point of the same ID after the step.

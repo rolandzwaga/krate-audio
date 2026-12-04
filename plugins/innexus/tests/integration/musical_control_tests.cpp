@@ -1151,8 +1151,17 @@ TEST_CASE("M4 Responsiveness: setResponsiveness forwards to model builder (T086)
     REQUIRE(fix.processor.getResponsiveness() == Approx(0.5f));
 
     // Set responsiveness to 0.8 via parameter change
+    const std::int64_t deliveredAt = kTestBlockSize;  // the call that carries the change
     fix.paramChanges.addChange(Innexus::kResponsivenessId, 0.8);
     fix.processBlockWithParams();
+
+    // Block-rate T3.33 (design 5.1): Responsiveness is Continuous, delivered at the first reference-cell tick at or
+    // after the call that carries it. Render on to that tick.
+    const auto cell = static_cast<std::int64_t>(
+        Krate::DSP::ControlClock::referenceTime(512, kTestSampleRate));
+    const std::int64_t tick = (deliveredAt + cell - 1) / cell * cell;
+    for (std::int64_t rendered = deliveredAt + kTestBlockSize; rendered <= tick; rendered += kTestBlockSize)
+        fix.processBlock();
 
     // Verify the atomic was updated
     REQUIRE(fix.processor.getResponsiveness() == Approx(0.8f));
@@ -1241,16 +1250,29 @@ TEST_CASE("M4 Responsiveness: change takes effect within one process block (FR-0
     for (int i = 0; i < 3; ++i)
         fix.processBlock();
 
-    // Set responsiveness to 1.0
-    fix.paramChanges.addChange(Innexus::kResponsivenessId, 1.0);
-    fix.processBlockWithParams();
+    // Block-rate T3.33 (design 5.1): Responsiveness is Continuous, delivered at the first reference-cell tick at or
+    // after the call that carries it; render on to that tick, then assert.
+    const auto cell = static_cast<std::int64_t>(
+        Krate::DSP::ControlClock::referenceTime(512, kTestSampleRate));
+    std::int64_t rendered = 4 * kTestBlockSize;
+    const auto sendAndRenderToTick = [&](double value) {
+        const std::int64_t deliveredAt = rendered;  // the call that carries the change
+        fix.paramChanges.addChange(Innexus::kResponsivenessId, value);
+        fix.processBlockWithParams();
+        rendered += kTestBlockSize;
+        const std::int64_t tick = (deliveredAt + cell - 1) / cell * cell;
+        for (; rendered <= tick; rendered += kTestBlockSize)
+            fix.processBlock();
+    };
 
-    // After one process block, the parameter should be applied
+    // Set responsiveness to 1.0
+    sendAndRenderToTick(1.0);
+
+    // At its delivery tick, the parameter is applied
     REQUIRE(fix.processor.getResponsiveness() == Approx(1.0f));
 
     // Set to 0.0
-    fix.paramChanges.addChange(Innexus::kResponsivenessId, 0.0);
-    fix.processBlockWithParams();
+    sendAndRenderToTick(0.0);
 
     REQUIRE(fix.processor.getResponsiveness() == Approx(0.0f));
 

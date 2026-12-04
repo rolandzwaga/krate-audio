@@ -129,7 +129,13 @@ TEST_CASE("Profundum_ProcessorRendersHeldNote", "[profundum][processor][audio]")
         const std::span<const float> allR{f.capturedR};
         const float peakL = peakOf(allL.first(kSwitchSample));
         const float peakR = peakOf(allR.first(kSwitchSample));
-        const std::size_t lowFrom = kSwitchSample + 64;
+        // Block-rate T3.3 (design 5.1, ruling R1): the ceiling point at kSwitchSample reaches the limiter at the first
+        // reference-cell tick at or after it, and the engine applies it at its next grid point; the 64-sample
+        // look-ahead follows from there, as it followed from the block start before.
+        const std::size_t cell = Krate::DSP::ControlClock::referenceTime(512, kFs);
+        const std::size_t tick = kSwitchSample + (cell - kSwitchSample % cell) % cell;
+        constexpr std::size_t kGrid = Krate::DSP::ProfundumEngine::kControlInterval;
+        const std::size_t lowFrom = (tick + kGrid - 1) / kGrid * kGrid + 64;
         const float lowPeakL = peakOf(allL.subspan(lowFrom));
         const float lowPeakR = peakOf(allR.subspan(lowFrom));
         WARN("SC-006 Ceiling: 4 s peak L = " << peakL << ", R = " << peakR << " (bar " << ceilMinus1Db

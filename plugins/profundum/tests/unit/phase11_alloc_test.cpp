@@ -276,7 +276,10 @@ TEST_CASE("Profundum_Phase11PathsDoNotAllocate", "[profundum][rt]") {
 
     SECTION("Teeth") {
         // A pending sync flag: one E-parameter edit on the Edit Target (writeSoundRow sets syncPending).
+        // Block-rate T3.3 (design 5.1, ruling R1): Depth is Continuous; render on to its reference-cell tick.
+        const std::size_t depthBlockStart = cp.fx.capturedL.size();
         REQUIRE(cp.fx.setParam(P::kCoreDepthId, 0.3, kBlock) == Steinberg::kResultOk);
+        cp.fx.renderOnToDelivery(depthBlockStart);
         // A peer whose notify does not allocate, so the count is the sender's IMessage path alone.
         CountingConnectionPoint peer;
         REQUIRE(cp.fx.proc->disconnect(&cp.toController) == Steinberg::kResultOk);

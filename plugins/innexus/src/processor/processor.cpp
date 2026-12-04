@@ -2,7 +2,7 @@
 // Audio Processor Implementation
 // ==============================================================================
 // Split into multiple .cpp files for maintainability:
-//   processor.cpp          - Lifecycle, setup, process(), onCallStart(), render(), small helpers
+//   processor.cpp          - Lifecycle, setup, process(), render(), small helpers
 //   processor_params.cpp   - policyOf(), onParam()
 //   processor_state.cpp    - getState() / setState()
 //   processor_midi.cpp     - MIDI event handling, note on/off, pitch bend
@@ -241,8 +241,8 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
         previousInputSource_ =
             inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
 
-        // Spec B FR-005, FR-018: Reset feedback buffer on activation
-        feedbackBuffer_.fill(0.0f);
+        // Spec B FR-005, FR-018: Reset the feedback ring on activation
+        feedbackRing_.reset();
         previousFreezeForFeedback_ = freeze_.load(std::memory_order_relaxed) > 0.5f;
 
         // DataExchange: open queue for display data transfer
@@ -354,6 +354,13 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
         : LatencyMode::LowLatency;
     liveAnalysis_.prepare(sampleRate_, currentMode);
 
+    // Spec B / BR-054 (T3.33): the analysis feedback ring, one reference cell long (512 samples at 44.1 kHz: the
+    // previous 512-sample block, as before). Allocates: setupProcessing only. One sample of margin, since prepare()
+    // takes seconds and truncates.
+    feedbackDelaySamples_ = Krate::DSP::ControlClock::referenceTime(512, sampleRate_);
+    feedbackRing_.prepare(sampleRate_,
+        static_cast<float>(static_cast<double>(feedbackDelaySamples_ + 1) / sampleRate_));
+
     // Prepare spectral decay envelope for frozen frame fade-out: one step per reference cell (BR-052), never keyed to
     // the host's declared maximum block
     voice_.spectralDecay.prepare(sampleRate_, cell_.interval());
@@ -365,9 +372,11 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     masterGainSmoother_.configure(kMasterGainSmoothMs, sr);
     masterGainSmoother_.snapTo(masterGain_.load(std::memory_order_relaxed));
 
-    // The shared host-block slicer (block-rate design 2.4) with the reference cell (design 2.9). No slice cap; landing
-    // 2 (T3.31) wants every cell tick (wantsCell), so a call is cut there.
-    slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{.cell = {.clock = &cell_}});
+    // The shared host-block slicer (block-rate design 2.4) with the reference cell (design 2.9). Landing 2 (T3.31)
+    // wants every cell tick (wantsCell), so a call is cut there; the cap (T3.33) keeps every slice within the
+    // sidechain downmix buffer; nextCut cuts at the live analysis hop.
+    slicer_->prepare(sampleRate_,
+        Krate::Plugins::SliceClocks{.cell = {.clock = &cell_}, .maxSlice = kMaxSliceSamples});
 
     return AudioEffect::setupProcessing(newSetup);
 }
@@ -391,8 +400,15 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // call (landing 3a, T3.32): every parameter point reaches onParam at its own sample (steps and triggers at their
     // offsets, curve values at reference-cell ticks), every event reaches onEvent at the slice start equal to its
     // offset, and render(offset, n) runs each slice. A call with no samples or no usable main output (mono or stereo,
-    // FR-013) runs onCallStart, applies the steps and the events, and renders nothing.
+    // FR-013) applies the steps and the events, and renders nothing.
+
+    // --- The thread hand-offs, before the slicer (T3.33) ---
+    // A new analysis from the background thread (FR-058), then the analysis render() reads (acquire semantics)
+    checkForNewAnalysis();
+    callAnalysis_ = currentAnalysis_.load(std::memory_order_acquire);
+
     callData_ = &data;
+    callRenderedTo_ = 0;
     callRendered_ = false;
     callHasSoundOutput_ = false;
     const Steinberg::tresult result = slicer_->run(data, *this, {.needsAudioOut = true, .acceptsMonoOut = true});
@@ -426,27 +442,14 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 }
 
 // ==============================================================================
-// Call start (the shared slicer's handler; migration only, block-rate landing 1)
+// Deliveries (the shared slicer's handler): the work at the position of a delivered value
 // ==============================================================================
-// Everything process() did once per call between its parameter read and its events, in the same order: it runs in
-// every call, after the BlockStart values and before the events (the ADSR setters stay before the note-ons).
-void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContext& ctxAtStart)
+// Runs at the slice start where a value was delivered (block-rate T3.33: the source switch and the responsiveness,
+// once per call before, happen where their value lands, Discrete / Continuous).
+void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept
 {
-    Steinberg::Vst::ProcessData& data = *callData_;
-
-    // Cache host tempo for modulator sync (the shared HostTransport's rule: kTempoValid, finite and above 0, else
-    // the last valid tempo, 120 before any)
-    tempoBPM_ = ctxAtStart.tempoBPM;
-
-    // --- Check for new analysis from background thread (FR-058) ---
-    checkForNewAnalysis();
-
-
     // --- Forward responsiveness to live analysis pipeline (FR-030, FR-031) ---
-    {
-        float resp = responsiveness_.load(std::memory_order_relaxed);
-        liveAnalysis_.setResponsiveness(resp);
-    }
+    liveAnalysis_.setResponsiveness(responsiveness_.load(std::memory_order_relaxed));
 
     // --- Detect input source switch and trigger crossfade (FR-011) ---
     {
@@ -469,106 +472,88 @@ void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContex
         }
     }
 
+    // --- M6: the modulator rate targets ---
+    updateModRateTargets();
+}
+
+// ==============================================================================
+// The live-analysis cut (the shared slicer's handler, T3.33)
+// ==============================================================================
+// The live analysis stands at callRenderedTo_ (every rendered slice pushed its samples): its next frame is emitted
+// samplesToNextFrame() later, so the slice ends there and the frame is loaded at that sample by the next render. The
+// hop grid counts the samples pushed since the pipeline was prepared, never the host block. Sample mode, or no
+// sidechain bus: nothing is pushed, no cut.
+std::size_t Processor::nextCut(std::size_t from) const noexcept
+{
+    const auto total = static_cast<std::size_t>(callData_->numSamples);
+    const bool isSidechainMode = inputSource_.load(std::memory_order_relaxed) > 0.5f;
+    if (!isSidechainMode || !liveAnalysis_.isPrepared() ||
+        Krate::Plugins::resolveInputOrSilence(*callData_, 0, 0, nullptr) == nullptr)
+        return total;
+    return std::min(total, std::max(from, callRenderedTo_ + liveAnalysis_.samplesToNextFrame()));
+}
+
+// ==============================================================================
+// The sidechain path of one slice (render, T3.33; Spec B, FR-001, FR-003, FR-009, R-002)
+// ==============================================================================
+// After the slice's synthesis (also after the silent return, with a silent output: the analysis keeps running): each
+// output sample into the feedback ring, then the sidechain sample of the same position with the ring's sample of one
+// reference cell earlier mixed in, then the slice into the live analysis. At 44.1 kHz with 512-sample blocks the ring
+// reads the previous block's output at the same index, decayed once over 512 samples: the feedback signal of before.
+void Processor::processSidechainSlice(std::size_t offset, std::size_t n, const float* outL,
+                                      const float* outR) noexcept
+{
+    if (inputSource_.load(std::memory_order_relaxed) <= 0.5f || feedbackDelaySamples_ == 0)
+        return;
+
+    // --- Spec B FR-002, FR-006, FR-014: the mono output into the feedback ring (0 for a silent slice) ---
     // --- Sidechain downmix to mono (FR-001, R-002) ---
-    const float* sidechainMono = nullptr;
-    bool newLiveFrameThisBlock = false;
+    const Steinberg::Vst::ProcessData& data = *callData_;
+    const float* scL = Krate::Plugins::resolveInputOrSilence(data, 0, 0, nullptr);
+    const float* scR = Krate::Plugins::resolveInputOrSilence(data, 0, 1, nullptr);
+    const int scChannels = scL != nullptr ? data.inputs[0].numChannels : 0;
+    const bool stereoIn = scChannels >= 2 && scR != nullptr;
+    const bool monoIn = scChannels == 1;
+
+    const float fbAmount = feedbackAmount_.load(std::memory_order_relaxed);
+    const bool manualFrozen = freeze_.load(std::memory_order_relaxed) > 0.5f;
+    const bool mixFeedback = (stereoIn || monoIn) && fbAmount > 0.0f && !manualFrozen;
+    // FR-013: the decay over one pass of the loop, D samples
+    const float decayAmount = feedbackDecay_.load(std::memory_order_relaxed);
+    const float onePassGain = decayAmount > 0.0f
+        ? std::exp(-decayAmount * static_cast<float>(feedbackDelaySamples_) / static_cast<float>(sampleRate_))
+        : 1.0f;
+    assert(n <= sidechainBuffer_.size());
+
+    for (std::size_t k = 0; k < n; ++k)
     {
-        int currentSource = inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
-        if (currentSource == 1 && data.numInputs > 0 && data.inputs)
+        const std::size_t s = offset + k;
+        float mono = 0.0f;
+        if (outL != nullptr)
+            mono = outR != nullptr ? (outL[s] + outR[s]) * 0.5f : outL[s];
+        feedbackRing_.write(mono);
+
+        if (stereoIn)
+            sidechainBuffer_[k] = (scL[s] + scR[s]) * 0.5f;
+        else if (mixFeedback)
+            sidechainBuffer_[k] = scL[s];  // the mono channel, copied so the feedback mixes in place
+
+        // FR-001, FR-009: per-sample soft-limited feedback mixing
+        if (mixFeedback)
         {
-            const auto& scBus = data.inputs[0];
-            if (scBus.numChannels >= 2 &&
-                scBus.channelBuffers32 &&
-                scBus.channelBuffers32[0] && scBus.channelBuffers32[1])
-            {
-                // Stereo downmix
-                auto count = std::min(data.numSamples,
-                    static_cast<Steinberg::int32>(sidechainBuffer_.size()));
-                for (Steinberg::int32 s = 0; s < count; ++s)
-                {
-                    sidechainBuffer_[static_cast<size_t>(s)] =
-                        (scBus.channelBuffers32[0][s] +
-                         scBus.channelBuffers32[1][s]) * 0.5f;
-                }
-                sidechainMono = sidechainBuffer_.data();
-            }
-            else if (scBus.numChannels == 1 &&
-                     scBus.channelBuffers32 && scBus.channelBuffers32[0])
-            {
-                sidechainMono = scBus.channelBuffers32[0];
-            }
+            const float fbSample =
+                std::tanh(feedbackRing_.read(feedbackDelaySamples_) * onePassGain * fbAmount * 2.0f) * 0.5f;
+            sidechainBuffer_[k] = sidechainBuffer_[k] * (1.0f - fbAmount) + fbSample;
         }
     }
+
     // Feed sidechain audio to live analysis pipeline (FR-003, FR-009)
+    if (stereoIn || monoIn)
     {
-        int currentSource = inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
-        if (currentSource == 1 && sidechainMono != nullptr)
-        {
-            // Spec B FR-001, FR-003, FR-009, FR-014, FR-015: Mix feedback into
-            // sidechain input before pushing to analysis pipeline.
-            const float fbAmount = feedbackAmount_.load(std::memory_order_relaxed);
-            const bool manualFrozen = freeze_.load(std::memory_order_relaxed) > 0.5f;
-
-            if (fbAmount > 0.0f && !manualFrozen)
-            {
-                // If sidechainMono points to raw bus data (mono case), copy to
-                // sidechainBuffer_ first so we can modify in-place.
-                if (sidechainMono != sidechainBuffer_.data())
-                {
-                    auto count = std::min(data.numSamples,
-                        static_cast<Steinberg::int32>(sidechainBuffer_.size()));
-                    std::memcpy(sidechainBuffer_.data(), sidechainMono,
-                        static_cast<size_t>(count) * sizeof(float));
-                    sidechainMono = sidechainBuffer_.data();
-                }
-
-                // FR-001, FR-009: Per-sample soft-limited feedback mixing
-                auto count = std::min(data.numSamples,
-                    static_cast<Steinberg::int32>(sidechainBuffer_.size()));
-                for (Steinberg::int32 s = 0; s < count; ++s)
-                {
-                    const float fbSample = std::tanh(
-                        feedbackBuffer_[static_cast<size_t>(s)]
-                        * fbAmount * 2.0f) * 0.5f;
-                    sidechainBuffer_[static_cast<size_t>(s)] =
-                        sidechainBuffer_[static_cast<size_t>(s)]
-                        * (1.0f - fbAmount) + fbSample;
-                }
-            }
-
-            // T091: Skip spectral coring when residual level is zero (~10% CPU reduction)
-            const bool residualActive =
-                residualLevel_.load(std::memory_order_relaxed) > 0.0f;
-            liveAnalysis_.setResidualEnabled(residualActive);
-
-            liveAnalysis_.pushSamples(
-                sidechainMono,
-                static_cast<size_t>(data.numSamples));
-
-            // Consume new frames if available
-            newLiveFrameThisBlock = liveAnalysis_.hasNewFrame();
-            if (newLiveFrameThisBlock)
-            {
-                currentLiveFrame_ = liveAnalysis_.consumeFrame();
-                currentLiveResidualFrame_ = liveAnalysis_.consumeResidualFrame();
-                currentLivePolyFrame_ = liveAnalysis_.consumePolyphonicFrame();
-            }
-        }
+        // T091: Skip spectral coring when residual level is zero (~10% CPU reduction)
+        liveAnalysis_.setResidualEnabled(residualLevel_.load(std::memory_order_relaxed) > 0.0f);
+        liveAnalysis_.pushSamples(stereoIn || mixFeedback ? sidechainBuffer_.data() : scL + offset, n);
     }
-
-    // --- Read current analysis with acquire semantics (FR-058) ---
-    const SampleAnalysis* analysis =
-        currentAnalysis_.load(std::memory_order_acquire);
-
-    // WI-9: ADSR playback state is published as copied scalars on the per-block
-    // DisplayData bridge (see sendDisplayData). It used to be sent here as raw
-    // pointers to processor-owned atomics via IMessage, which the controller
-    // dereferenced on the UI thread -- a latent use-after-free on teardown, and
-    // invalid whenever the host runs the controller in a separate process.
-
-    // The values render() reads
-    callAnalysis_ = analysis;
-    callNewLiveFrame_ = newLiveFrameThisBlock;
 }
 
 // ==============================================================================
@@ -633,20 +618,22 @@ void Processor::onCell(std::size_t /*offset*/) noexcept
 }
 
 // --- M6: modulator rate targets (FR-024, FR-033) ---
-// At every tick (the sync rate reads tempoBPM_, the call's host tempo, onCallStart; a free rate is a Continuous value,
-// which changes only at ticks) and after every delivery (onParamsDelivered: an enable, sync or note-value step lands at
-// its own offset). The rest of the modulator parameters are read per slice (render, evolution-mod).
+// At every tick (the sync rate reads the call's host tempo from the shared HostTransport: kTempoValid, finite and above
+// 0, else the last valid tempo, 120 before any; one tempo per call, R15; a free rate is a Continuous value, which
+// changes only at ticks) and after every delivery (onParamsDelivered: an enable, sync or note-value step lands at its
+// own offset). The rest of the modulator parameters are read per slice (render, evolution-mod).
 void Processor::updateModRateTargets() noexcept
 {
-    const auto modRateTarget = [this](const std::atomic<float>& rateSync, const std::atomic<float>& noteValue,
-                                      const std::atomic<float>& rate) noexcept {
+    const double tempoBPM = slicer_->transport().at(0, 0).tempoBPM;
+    const auto modRateTarget = [tempoBPM](const std::atomic<float>& rateSync, const std::atomic<float>& noteValue,
+                                          const std::atomic<float>& rate) noexcept {
         if (rateSync.load(std::memory_order_relaxed) > 0.5f)
         {
             const float noteNorm = noteValue.load(std::memory_order_relaxed);
             const int noteIdx = std::clamp(static_cast<int>(std::round(noteNorm * 20.0f)), 0, 20);
             const auto mapping = Krate::DSP::getNoteValueFromDropdown(noteIdx);
             const float beats = Krate::DSP::getBeatsForNote(mapping.note, mapping.modifier);
-            const auto ratePlain = static_cast<float>(tempoBPM_ / (60.0 * static_cast<double>(beats)));
+            const auto ratePlain = static_cast<float>(tempoBPM / (60.0 * static_cast<double>(beats)));
             return std::clamp(ratePlain, 0.01f, 100.0f);
         }
         return kModRateHzRange.toPlain(rate.load(std::memory_order_relaxed));
@@ -672,15 +659,26 @@ void Processor::snapToParameters() noexcept
 // every event (T3.32); the steps and events at this slice's start were delivered before this. The control regions
 // (triggers, block-params, freeze-filter, evolution-mod, voice-setup) run at the start of every slice, since a step
 // or an event can change what they read at any slice start; the cell's work runs at the start of the slice that
-// begins on a tick; the per-sample regions run over [offset, offset + n). Only the live-frame load keeps the call's
-// cadence (its first slice) until the sidechain path moves into the slices (T3.33).
+// begins on a tick; the per-sample regions run over [offset, offset + n). The sidechain path runs per slice (T3.33):
+// a live frame emitted at this sample is loaded first, and after the synthesis the slice's output goes into the
+// feedback ring and its sidechain samples into the live analysis (nextCut ends the slice where the next frame is due).
 void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& /*ctx*/)
 {
-    const bool firstSlice = (offset == 0);
     Steinberg::Vst::ProcessData& data = *callData_;
     const SampleAnalysis* analysis = callAnalysis_;
-    const bool newLiveFrameThisBlock = callNewLiveFrame_;
     const bool adsrActive = callAdsrActive_;
+
+    // --- Load a live frame emitted at this sample (T3.33) ---
+    // The previous slice ended where the live analysis emitted it (nextCut), so it is loaded here, at its sample.
+    const bool newLiveFrameThisSlice = liveAnalysis_.hasNewFrame();
+    if (newLiveFrameThisSlice)
+    {
+        currentLiveFrame_ = liveAnalysis_.consumeFrame();
+        currentLiveResidualFrame_ = liveAnalysis_.consumeResidualFrame();
+        currentLivePolyFrame_ = liveAnalysis_.consumePolyphonicFrame();
+    }
+    // The rendered slices reach offset + n: the live analysis stands there for nextCut (set before any return)
+    callRenderedTo_ = offset + n;
 
     // --- Output ---
     // The slicer renders only into a usable main output, mono (FR-013) or stereo (process_bus.h
@@ -708,7 +706,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // active spectral decay.
     const bool hasLiveFrame = isSidechainMode &&
         (currentLiveFrame_.f0 > 0.0f ||
-         (newLiveFrameThisBlock && currentLiveFrame_.f0Confidence == 0.0f &&
+         (newLiveFrameThisSlice && currentLiveFrame_.f0Confidence == 0.0f &&
           voice_.lastGoodFrame.f0 > 0.0f) ||
          (voice_.isFrozen && voice_.spectralDecay.isActive()));
 
@@ -925,7 +923,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             manualFreezeActive_ = false;
 
             // Spec B FR-016: Clear feedback buffer on freeze disengage
-            feedbackBuffer_.fill(0.0f);
+            feedbackRing_.reset();
         }
 
         previousFreezeState_ = currentFreezeState;
@@ -952,6 +950,8 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             // to glide from.
             cellWorkDue_ = false;
             masterGainSmoother_.snapTo(masterGain_.load(std::memory_order_relaxed));
+            // The live analysis keeps running in silence; the ring takes the slice's silent output (T3.33)
+            processSidechainSlice(offset, n, out[0], numOutputChannels >= 2 ? out[1] : nullptr);
             return;
         }
     }
@@ -1102,7 +1102,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             manualFreezeActive_ = false;
 
             // Spec B FR-016: Clear feedback buffer on freeze disengage
-            feedbackBuffer_.fill(0.0f);
+            feedbackRing_.reset();
         }
 
         previousFreezeState_ = currentFreezeState;
@@ -1231,17 +1231,16 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         broadcastFrameToVoices(activePartialCount, true);
     }
 
-    // For sidechain mode: if a new live frame arrived this block, load it into
-    // the oscillator bank and residual synth. This happens once per process() call
-    // (not per-sample) since the live pipeline produces frames at STFT hop rate.
+    // For sidechain mode: when a new live frame was loaded at the start of this slice (the sample the live analysis
+    // emitted it, T3.33), load it into the oscillator bank and residual synth: once per emitted frame, at the
+    // analysis hop rate, never per call or per slice (BR-050, BR-051).
     // FR-007: Skip when manual freeze is active (manual takes priority)
     // A gated frame (f0=0, confidence=0) from the noise gate still enters this
     // block so the confidence gate can trigger freeze + spectral decay.
-    // Once per call: on its first slice (T3.31); kept in T3.32, the sidechain path moves into the slices in T3.33.
     const bool hasLiveF0 = currentLiveFrame_.f0 > 0.0f;
-    const bool gotGatedFrame = newLiveFrameThisBlock && !hasLiveF0;
+    const bool gotGatedFrame = newLiveFrameThisSlice && !hasLiveF0;
     bool decayActivatedHere = false;
-    if (firstSlice && !manualFreezeActive_ && isSidechainMode && (hasLiveF0 || gotGatedFrame))
+    if (!manualFreezeActive_ && isSidechainMode && newLiveFrameThisSlice && (hasLiveF0 || gotGatedFrame))
     {
         // Apply confidence-gated freeze (FR-010, FR-052) to live frames
         float recoveryThreshold = voice_.isFrozen
@@ -2115,46 +2114,8 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             hasSoundOutput = true;
     }
 
-    // Spec B FR-002, FR-006, FR-014: Capture mono output into feedback buffer
-    // Only active in sidechain mode (InputSource::Sidechain)
-    {
-        const int currentSource =
-            inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
-        if (currentSource == 1)
-        {
-            // The slice's samples, indexed by their sample in the call (T3.31); the decay below stays the call's
-            // (its coefficient from the call's length, BR-054 is a later task).
-            const auto count = std::min(data.numSamples,
-                static_cast<Steinberg::int32>(feedbackBuffer_.size()));
-            const auto sliceCount = std::min(sliceEnd, count);
-
-            if (numOutputChannels >= 2)
-            {
-                for (Steinberg::int32 s = sliceBegin; s < sliceCount; ++s)
-                {
-                    feedbackBuffer_[static_cast<size_t>(s)] =
-                        (out[0][s] + out[1][s]) * 0.5f;
-                }
-            }
-            else
-            {
-                for (Steinberg::int32 s = sliceBegin; s < sliceCount; ++s)
-                    feedbackBuffer_[static_cast<size_t>(s)] = out[0][s];
-            }
-
-            // FR-013: Apply per-block exponential decay
-            const float decayAmount =
-                feedbackDecay_.load(std::memory_order_relaxed);
-            if (decayAmount > 0.0f)
-            {
-                const float decayCoeff = std::exp(
-                    -decayAmount * static_cast<float>(count)
-                    / static_cast<float>(sampleRate_));
-                for (Steinberg::int32 s = sliceBegin; s < sliceCount; ++s)
-                    feedbackBuffer_[static_cast<size_t>(s)] *= decayCoeff;
-            }
-        }
-    }
+    // The sidechain path of this slice (T3.33): the output into the feedback ring, the sidechain into the live analysis
+    processSidechainSlice(offset, n, out[0], numOutputChannels >= 2 ? out[1] : nullptr);
 
     // What the publishing after run() reads
     callHasSoundOutput_ = hasSoundOutput;

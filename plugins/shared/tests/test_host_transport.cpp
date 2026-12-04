@@ -125,6 +125,56 @@ TEST_CASE("HostTransport_TempoValidity", "[shared][host-transport]")
     CHECK(tempoAfter(t, kValid, 97.5) == 97.5);
 }
 
+// Block-rate T3.41 (RULE-1203-TEMPO-VALID): whether THIS call's context carries a valid tempo, for a plugin with a
+// specified fallback when the host gives none (Seraphis FR-056). The kept tempo is unaffected.
+TEST_CASE("HostTransport_TempoValidThisCall", "[shared][host-transport]")
+{
+    HostTransport t;
+    constexpr auto kValid = ProcessContext::kTempoValid | ProcessContext::kPlaying;
+
+    // A fresh transport has had no call.
+    CHECK_FALSE(t.tempoValidThisCall());
+
+    auto validAfter = [&](Steinberg::uint32 state, double tempo) {
+        const ProcessContext pc = makeContext(state, tempo, 0.0, 44100.0);
+        t.begin(&pc, 44100.0, 512);
+        return t.tempoValidThisCall();
+    };
+
+    // Null context.
+    t.begin(nullptr, 44100.0, 512);
+    CHECK_FALSE(t.tempoValidThisCall());
+
+    // kTempoValid clear.
+    CHECK_FALSE(validAfter(ProcessContext::kPlaying, 140.0));
+    // NaN, infinite, 0 or negative tempo.
+    CHECK_FALSE(validAfter(kValid, kNaN));
+    CHECK_FALSE(validAfter(kValid, kPosInf));
+    CHECK_FALSE(validAfter(kValid, kNegInf));
+    CHECK_FALSE(validAfter(kValid, 0.0));
+    CHECK_FALSE(validAfter(kValid, -5.0));
+
+    // A valid tempo, playing or stopped.
+    CHECK(validAfter(kValid, 133.0));
+    CHECK(t.at(0, 512).tempoBPM == 133.0);
+    CHECK(validAfter(ProcessContext::kTempoValid, 90.0));
+
+    // An invalid call after a valid one: false, while the kept tempo stays the last valid one.
+    CHECK_FALSE(validAfter(kValid, 0.0));
+    CHECK(t.at(0, 512).tempoBPM == 90.0);
+    CHECK_FALSE(validAfter(ProcessContext::kPlaying, 150.0));
+    CHECK(t.at(0, 512).tempoBPM == 90.0);
+    t.begin(nullptr, 44100.0, 512);
+    CHECK_FALSE(t.tempoValidThisCall());
+    CHECK(t.at(0, 512).tempoBPM == 90.0);
+
+    // valid again, then reset(): false.
+    CHECK(validAfter(kValid, 97.5));
+    t.reset();
+    CHECK_FALSE(t.tempoValidThisCall());
+    CHECK(t.at(0, 512).tempoBPM == 120.0);
+}
+
 TEST_CASE("HostTransport_TimeSignatureValidity", "[shared][host-transport]")
 {
     struct Sig {
