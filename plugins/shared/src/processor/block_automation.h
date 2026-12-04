@@ -47,13 +47,18 @@
 //      deliverCurves() evaluates every pending ID of its class whose episode
 //      started at or before the tick, delivers ONLY a changed value, and ends
 //      the episode once a tick at or after the ID's last point evaluated it.
-//      Change-only is per ID between steps: after a Discrete or Trigger step,
-//      an ID's value at the first evaluation at or after its first point
-//      after the step is delivered even when equal (ruling T3.42).
+//      Change-only is per ID between steps, and only for the IDs a step
+//      re-targets (the adopter's declaration, retargets(stepId, id); default
+//      none, as the VST3 SDK's sampleaccurate.h and JUCE): after a Discrete or
+//      Trigger step, such an ID's value at the first evaluation at or after its
+//      first point after the step is delivered even when equal (rulings T3.42,
+//      T3.43). Every other ID stays change-only across the step.
 //   4. Controller: the value at a tick is the last point at or before it.
-//   5. Steps: Discrete / Trigger points by popDueSteps(cursor, false), Pedal
-//      transitions by popDueSteps(cursor, true), every point with offset <=
-//      cursor in offset order (equal offsets: queue order, then point order).
+//   5. Steps: Discrete / Trigger points by popDueSteps(cursor, false,
+//      onValue, retargets), Pedal transitions by popDueSteps(cursor, true),
+//      every point with offset <= cursor in offset order (equal offsets: queue
+//      order, then point order). Only the IDs retargets(stepId, id) names are
+//      delivered again when equal after the step (rule 3).
 //   6. A zero-length call: the caller pops the steps at once; its curve points
 //      stay pending at the next call's start S, exactly as if they arrived at
 //      offset 0 of the next call.
@@ -118,6 +123,15 @@ enum class AutomationPolicy : std::uint8_t {
     Trigger,     // every point visited in order at its offset; the plugin fires on value >= 0.5
     Pedal,       // transitions only, at their offsets, after the notes at the same offset
     BlockStart   // migration only: the last point, delivered before the first slice (today's behaviour)
+};
+
+/// The default re-target declaration of popDueSteps (ruling T3.43): a step re-targets no ID, so every ID keeps
+/// change-only delivery across it (the VST3 SDK's sampleaccurate.h:236-260, JUCE).
+struct RetargetsNothing {
+    [[nodiscard]] constexpr bool operator()(Steinberg::Vst::ParamID /*stepId*/,
+                                            Steinberg::Vst::ParamID /*id*/) const noexcept {
+        return false;
+    }
 };
 
 enum class CurveConvention : std::uint8_t { LinearFromPreviousCall, HoldUntilFirstPoint };
@@ -259,27 +273,32 @@ public:
 
     /// onValue(id, value, policy) for every undelivered step with offset <= cursor: Discrete and Trigger points
     /// (pedalPass false) or Pedal transitions (pedalPass true). A Discrete or Trigger step may change what a curve
-    /// value means (the target it addresses: Profundum's Edit Target), so after one each ID's first value from a host
-    /// point at or after the step is delivered even when it equals the last one (ruling T3.42). The force is anchored
-    /// at that point's absolute position (forceFrom), never at the next evaluation: an evaluation between the step and
-    /// the point exists only in some cuts of the host block, so forcing there would break the cut invariance (B1).
-    template <class F>
-    void popDueSteps(std::size_t cursor, bool pedalPass, F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per due step
+    /// value means (the target it addresses: Profundum's Edit Target). The adopter declares which: for each entry ID
+    /// with retargets(stepId, id) true, the ID's first value from a host point at or after the step is delivered even
+    /// when it equals the last one (rulings T3.42, T3.43); every other ID stays change-only (default RetargetsNothing,
+    /// as the VST3 SDK and JUCE). The force is anchored at that point's absolute position (forceFrom), never at the
+    /// next evaluation: an evaluation between the step and the point exists only in some cuts of the host block, so
+    /// forcing there would break the cut invariance (B1). retargets: bool(ParamID stepId, ParamID id), no allocation.
+    template <class F, class Retargets = RetargetsNothing>
+    void popDueSteps(std::size_t cursor, bool pedalPass,
+                     F&& onValue,  // NOLINT(cppcoreguidelines-missing-std-forward): called once per due step
+                     Retargets&& retargets = Retargets{}) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per step and entry
         const std::array<StepRef, kMaxPoints>& list = pedalPass ? pedal_ : steps_;
         const std::uint32_t count = pedalPass ? numPedal_ : numSteps_;
         std::uint32_t& next = pedalPass ? pedalNext_ : stepNext_;
-        bool stepped = false;
-        std::int64_t stepPos = 0;
         while (next < count && static_cast<std::size_t>(pool_[list[next].point].offset) <= cursor) {
             const StepRef& s = list[next];
             ++next;
-            stepped = true;
-            stepPos = start_ + pool_[s.point].offset;
             onValue(s.id, pool_[s.point].value, s.policy);
-        }
-        if (stepped && !pedalPass) {
+            if (pedalPass) {
+                continue;
+            }
+            const std::int64_t stepPos = start_ + pool_[s.point].offset;
             for (std::size_t i = 0; i < numEntries_; ++i) {
                 Entry& e = entries_[i];
+                if (!static_cast<bool>(retargets(s.id, e.id))) {
+                    continue;  // not re-targeted by this step: change-only memory kept (ruling T3.43)
+                }
                 e.stepSince = true;  // a later call's first own point sets forceFrom (addCurvePoints)
                 e.forceFrom = firstOwnPointAtOrAfter(e, stepPos);
             }

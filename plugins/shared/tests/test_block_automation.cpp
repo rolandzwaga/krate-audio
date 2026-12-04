@@ -159,7 +159,7 @@ public:
             if (ba_->stepDue(0)) {
                 ba_->deliverPendingBefore(0, recorder(0));
             }
-            ba_->popDueSteps(0, false, recorder(0));
+            ba_->popDueSteps(0, false, recorder(0), retargetsFn());
             ba_->popDueSteps(0, true, recorder(0));
         } else {
             std::size_t p = 0;
@@ -177,8 +177,13 @@ public:
     }
 
     std::vector<Rec> rec;
+    // T3.43: the adopter's re-target declaration (stepId, entryId); null re-targets nothing (the default).
+    bool (*retargets)(ParamID, ParamID) = nullptr;
 
 private:
+    [[nodiscard]] auto retargetsFn() const {
+        return [fn = retargets](ParamID step, ParamID id) { return fn != nullptr && fn(step, id); };
+    }
     auto recorder(std::size_t offset) {
         const std::int64_t pos = start_ + static_cast<std::int64_t>(offset);
         return [this, pos](ParamID id, double v, AutomationPolicy policy) {
@@ -190,7 +195,7 @@ private:
         if (ba_->stepDue(p)) {
             ba_->deliverPendingBefore(p, recorder(p));
         }
-        ba_->popDueSteps(p, false, recorder(p));
+        ba_->popDueSteps(p, false, recorder(p), retargetsFn());
         if (abs % cell_ == 0) {
             ba_->deliverCurves(AutomationPolicy::Continuous, p, recorder(p));
         }
@@ -364,9 +369,11 @@ std::vector<std::size_t> varyingPlan(std::int64_t length, bool withZero) {
 
 template <class BA, class PolicyOf>
 std::vector<Rec> runPlan(const Script& script, HostModel model, const std::vector<std::size_t>& plan,
-                         std::int64_t cellInterval, PolicyOf policyOf) {
+                         std::int64_t cellInterval, PolicyOf policyOf,
+                         bool (*retargets)(ParamID, ParamID) = nullptr) {
     auto ba = std::make_unique<BA>();
     Driver<BA> driver(*ba, cellInterval);
+    driver.retargets = retargets;
     Host host(script, model);
     BlockAutomationTestChanges changes;
     std::int64_t s = 0;
@@ -1088,6 +1095,8 @@ TEST_CASE("BlockAutomation_EqualValueAfterStepIsDelivered", "[shared][block-auto
     constexpr ParamID kMass = 1;  // Continuous
     constexpr ParamID kD = 9;     // Discrete: the selector
     const auto policyOf = [](ParamID id) { return id == kD ? AutomationPolicy::Discrete : AutomationPolicy::Continuous; };
+    // T3.43: the selector re-targets Mass (Profundum declares Edit Target -> its E-parameters)
+    constexpr auto retargetsMass = [](ParamID step, ParamID id) { return step == kD && id == kMass; };
     const auto massValues = [](const std::vector<Rec>& rec, std::int64_t from) {
         std::vector<double> v;
         for (const Rec& r : rec) {
@@ -1099,6 +1108,7 @@ TEST_CASE("BlockAutomation_EqualValueAfterStepIsDelivered", "[shared][block-auto
     SECTION("Mass 0, then the step and Mass 0 in one call") {
         auto ba = std::make_unique<BA>();
         Driver<BA> driver(*ba, 512);
+        driver.retargets = retargetsMass;
         Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
         c1.add(kMass, 0, 0.0);
         driver.call(&c1, 512, policyOf);
@@ -1114,6 +1124,7 @@ TEST_CASE("BlockAutomation_EqualValueAfterStepIsDelivered", "[shared][block-auto
         for (const std::size_t length : {std::size_t{0}, std::size_t{512}}) {
             auto ba = std::make_unique<BA>();
             Driver<BA> driver(*ba, 512);
+            driver.retargets = retargetsMass;
             Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
             c1.add(kMass, 0, 0.0);
             driver.call(&c1, length, policyOf);
@@ -1136,6 +1147,7 @@ TEST_CASE("BlockAutomation_EqualValueAfterStepIsDelivered", "[shared][block-auto
     SECTION("the equal value after the step is cut-invariant: delivered at the first tick at or after its point") {
         // The force is anchored at the point's absolute position, never at the first evaluation after the step: a
         // tick between the step and the point evaluates this ID only in cuts whose call already holds the point.
+        constexpr auto retargetsScript = [](ParamID step, ParamID id) { return step == kDisc && id == kCont1; };
         Script script;
         script.length = 8192;
         script.steps.push_back(stepAt(0, kCont1, 0.0));
@@ -1145,8 +1157,8 @@ TEST_CASE("BlockAutomation_EqualValueAfterStepIsDelivered", "[shared][block-auto
         for (const std::int64_t interval : {std::int64_t{512}, std::int64_t{557}}) {
             for (const HostModel model : {HostModel::BlockEdgeKnots, HostModel::OneKnotPerBlock}) {
                 using BA16 = BlockAutomation<16>;
-                const std::vector<Rec> ref =
-                    runPlan<BA16>(script, model, fixedPlan(512, script.length), interval, scriptPolicy);
+                const std::vector<Rec> ref = runPlan<BA16>(script, model, fixedPlan(512, script.length), interval,
+                                                           scriptPolicy, retargetsScript);
                 const std::int64_t firstTick = (3000 + interval - 1) / interval * interval;
                 const auto forced = std::count_if(ref.begin(), ref.end(), [&](const Rec& r) {
                     return r.id == kCont1 && r.value == 0.0 && r.pos == firstTick;
@@ -1161,7 +1173,8 @@ TEST_CASE("BlockAutomation_EqualValueAfterStepIsDelivered", "[shared][block-auto
                 plans.emplace_back("varying", varyingPlan(script.length, false));
                 plans.emplace_back("varying+zero", varyingPlan(script.length, true));
                 for (const auto& [planName, plan] : plans) {
-                    const std::vector<Rec> got = runPlan<BA16>(script, model, plan, interval, scriptPolicy);
+                    const std::vector<Rec> got =
+                        runPlan<BA16>(script, model, plan, interval, scriptPolicy, retargetsScript);
                     const long long diff = firstDifference(ref, got);
                     INFO(planName << ": first difference at " << diff << ": got " << describe(got, diff)
                                   << ", 512 plan " << describe(ref, diff));
@@ -1179,6 +1192,93 @@ TEST_CASE("BlockAutomation_EqualValueAfterStepIsDelivered", "[shared][block-auto
         driver.call(&c, 512, policyOf);
         driver.call(&c, 512, policyOf);
         CHECK(massValues(driver.rec, 0) == std::vector<double>{0.0});
+    }
+}
+
+// Block-rate T3.43 (ruling 2026-12-04, row "T3.42 (c)"): change-only memory is cleared only for the IDs a step
+// re-targets, as the adopter declares them. Every other ID keeps change-only delivery across a Discrete or Trigger step,
+// as the VST3 SDK's sample-accurate helper (sampleaccurate.h:236-260) and JUCE do: a host that resends a touched value
+// every block (Reaper) never re-delivers it because an unrelated step shares the block.
+TEST_CASE("BlockAutomation_EqualValueAfterUnrelatedStepIsNotRedelivered", "[shared][block-automation]") {
+    using BA = BlockAutomation<8>;
+    constexpr ParamID kX = 1;  // Continuous
+    constexpr ParamID kD = 9;  // Discrete, unrelated to kX (the default declaration re-targets nothing)
+    const auto policyOf = [](ParamID id) { return id == kD ? AutomationPolicy::Discrete : AutomationPolicy::Continuous; };
+    const auto xValues = [](const std::vector<Rec>& rec) {
+        std::vector<double> v;
+        for (const Rec& r : rec) {
+            if (r.id == kX) v.push_back(r.value);
+        }
+        return v;
+    };
+
+    SECTION("X 0.3, then the step and X 0.3 in one call") {
+        auto ba = std::make_unique<BA>();
+        Driver<BA> driver(*ba, 512);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
+        c1.add(kX, 0, 0.3);
+        driver.call(&c1, 512, policyOf);
+        REQUIRE(xValues(driver.rec) == std::vector<double>{0.3});
+        Krate::TestSupport::ProcessAllocationDetail::Changes c2(2);
+        c2.add(kD, 0, 1.0);
+        c2.add(kX, 0, 0.3);
+        driver.call(&c2, 512, policyOf);
+        CHECK(xValues(driver.rec) == std::vector<double>{0.3});  // the second 0.3 is not delivered
+        REQUIRE(driver.rec.size() == 2u);
+        CHECK((driver.rec[1].id == kD && driver.rec[1].value == 1.0));  // non-vacuity: the step was delivered
+    }
+
+    SECTION("X 0.3, the step, then X 0.3 in three calls") {
+        for (const std::size_t length : {std::size_t{0}, std::size_t{512}}) {
+            auto ba = std::make_unique<BA>();
+            Driver<BA> driver(*ba, 512);
+            Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
+            c1.add(kX, 0, 0.3);
+            driver.call(&c1, length, policyOf);
+            Krate::TestSupport::ProcessAllocationDetail::Changes c2(2);
+            c2.add(kD, 0, 1.0);
+            driver.call(&c2, length, policyOf);
+            Krate::TestSupport::ProcessAllocationDetail::Changes c3(2);
+            c3.add(kX, 0, 0.3);
+            driver.call(&c3, length, policyOf);
+            Krate::TestSupport::ProcessAllocationDetail::Changes none(1);
+            driver.call(&none, 512, policyOf);
+            INFO("calls of " << length << " samples");
+            std::vector<ParamID> order(driver.rec.size());
+            std::transform(driver.rec.begin(), driver.rec.end(), order.begin(), [](const Rec& r) { return r.id; });
+            CHECK(order == std::vector<ParamID>{kX, kD});
+            CHECK(xValues(driver.rec) == std::vector<double>{0.3});
+        }
+    }
+
+    SECTION("a host that resends the touched value every block, with a step inside one block") {
+        // Reaper: about one point per block for a touched parameter. No block re-delivers X, whatever the steps.
+        auto ba = std::make_unique<BA>();
+        Driver<BA> driver(*ba, 512);
+        for (int block = 0; block < 8; ++block) {
+            Krate::TestSupport::ProcessAllocationDetail::Changes c(2);
+            c.add(kX, 0, 0.3);
+            if (block % 2 == 1) {
+                c.add(kD, 200, block % 4 == 1 ? 1.0 : 0.0);
+            }
+            driver.call(&c, 512, policyOf);
+        }
+        CHECK(xValues(driver.rec) == std::vector<double>{0.3});
+        const auto steps = std::count_if(driver.rec.begin(), driver.rec.end(), [](const Rec& r) { return r.id == kD; });
+        CHECK(steps == 4);  // non-vacuity: every step was delivered
+    }
+
+    SECTION("a changed value after the unrelated step is delivered as always") {
+        auto ba = std::make_unique<BA>();
+        Driver<BA> driver(*ba, 512);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c1(2);
+        c1.add(kX, 0, 0.3);
+        driver.call(&c1, 512, policyOf);
+        Krate::TestSupport::ProcessAllocationDetail::Changes c2(2);
+        c2.add(kD, 0, 1.0);
+        c2.add(kX, 0, 0.4);
+        driver.call(&c2, 512, policyOf);
+        CHECK(xValues(driver.rec) == std::vector<double>{0.3, 0.4});
     }
 }
 

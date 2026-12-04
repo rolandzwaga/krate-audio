@@ -45,6 +45,8 @@
 //   optional: bool cutsRender(const Steinberg::Vst::Event&) const;   // default true
 //   optional: std::size_t nextCut(std::size_t from) const;  void onCut(std::size_t offset);
 //   optional: void snapToParameters();                            // first slice after reset(); opt-in
+//   optional: bool retargets(ParamID stepId, ParamID id) const;   // a Discrete / Trigger step of stepId re-targets
+//             id: id's next equal curve value is delivered again (ruling T3.43); default: no ID
 //   migration only: void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctxAtStart);
 // Optional members are detected with concepts (as midi_event_dispatcher.h's
 // HasPitchBend is). onCell without wantsCell wants every cell tick; likewise
@@ -183,6 +185,10 @@ concept SliceHandlerHasCutSource = requires(H& h, const H& ch, std::size_t offse
 template <class H>
 concept SliceHandlerHasSnap = requires(H& h) { h.snapToParameters(); };
 template <class H>
+concept SliceHandlerHasRetargets = requires(const H& h, Steinberg::Vst::ParamID stepId, Steinberg::Vst::ParamID id) {
+    { h.retargets(stepId, id) } -> std::convertible_to<bool>;
+};
+template <class H>
 concept SliceHandlerHasCallStart = requires(H& h, std::size_t total, const Krate::DSP::BlockContext& ctx) {
     h.onCallStart(total, ctx);
 };
@@ -206,6 +212,16 @@ template <class H>
         return static_cast<bool>(h.wantsControlTick());
     } else {
         return true;
+    }
+}
+
+/// The handler's re-target declaration for BlockAutomation::popDueSteps; a handler without one re-targets nothing.
+template <class H>
+[[nodiscard]] bool sliceRetargets(const H& h, Steinberg::Vst::ParamID stepId, Steinberg::Vst::ParamID id) noexcept {
+    if constexpr (SliceHandlerHasRetargets<H>) {
+        return static_cast<bool>(h.retargets(stepId, id));
+    } else {
+        return false;
     }
 }
 
@@ -251,6 +267,7 @@ void renderSliced(std::size_t total, Cursor& cursor, Automation& automation, con
     };
     const auto onPedal = [&h](ParamID id, double value, AutomationPolicy policy) { h.onParam(id, value, policy); };
     const auto onEvent = [&h](const Event& e) { h.onEvent(e); };
+    const auto retargets = [&h](ParamID stepId, ParamID id) { return detail::sliceRetargets(h, stepId, id); };
     const auto takeStateLoad = [&call, &automation, &pushPending]() {
         std::atomic<bool>* request = call.stateLoadRequest;
         if (request != nullptr && request->load(std::memory_order_relaxed) &&
@@ -275,7 +292,7 @@ void renderSliced(std::size_t total, Cursor& cursor, Automation& automation, con
             takeStateLoad();
             automation.deliverPendingBefore(p, onValue);
         }
-        automation.popDueSteps(p, false, onValue);
+        automation.popDueSteps(p, false, onValue, retargets);
         // 3. Ticks: the cell, then the controller tick.
         if (cell != nullptr && cell->atTick()) {
             takeStateLoad();
@@ -482,7 +499,8 @@ public:
                 }
                 automation_.deliverPendingBefore(0, onValue);
             }
-            automation_.popDueSteps(0, false, onValue);
+            automation_.popDueSteps(0, false, onValue,
+                                    [&h](ParamID stepId, ParamID id) { return detail::sliceRetargets(h, stepId, id); });
             if (delivered || push) {
                 h.onParamsDelivered(0);
             }

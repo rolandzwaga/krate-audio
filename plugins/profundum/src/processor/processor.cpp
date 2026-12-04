@@ -491,6 +491,15 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept {
                                                                                      : AutomationPolicy::Continuous;
 }
 
+// Block-rate T3.43 (ruling 2026-12-04, row "T3.42 (c)"): an Edit Target step re-targets every E-parameter, the IDs
+// whose kParamRoutes kind is RouteKind::Sound (onParam routes them to the endpoint the Edit Target in force selects), so
+// such an ID's next curve value is delivered again when equal: Mass 0 on A, Edit Target B, Mass 0 writes B
+// (Profundum_MassPerformanceOffset). No other step re-targets anything; every other ID stays change-only.
+bool Processor::retargets(ParamID stepId, ParamID id) noexcept {
+    return stepId == kMorphEditTargetId && id < static_cast<ParamID>(kNumRoutedIds) &&
+           kParamRoutes[id].kind == RouteKind::Sound;
+}
+
 // FR-010 / FR-011 (plan 4.5.1 step 3). The value arrives finite and clamped to [0, 1] (block_automation.h).
 //   Edit Target: applied at its offset. An Edit Target change alone writes nothing else (SC-009 #2);
 //   a continuous E-parameter (a Sound route): written at once to the slot of the Edit Target in force when it is

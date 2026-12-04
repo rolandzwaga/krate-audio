@@ -180,6 +180,7 @@ public:
     //      slicer_->run() in process() and slicer_->flushPending() in setActive(false). Public, because the slicer
     //      detects the optional members (snapToParameters) with concepts. ----
     [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
+    [[nodiscard]] static bool retargets(Steinberg::Vst::ParamID stepId, Steinberg::Vst::ParamID id) noexcept;  // T3.43
     void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
     void onParamsDelivered(std::size_t offset) noexcept;
     void snapToParameters() noexcept;  // T3.2: the first slice after slicer_->reset()
