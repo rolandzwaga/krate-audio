@@ -226,13 +226,13 @@ Iterum (`Processor::process`, 152 lines), Vorago (154) and Profundum (220) are s
 |---|---|---|---|---|
 | 1 | The guard | Promote the measurement probe into the permanent block-rate test with a recorded baseline per plugin, the DSP partition check and the CI lint, so that every later task has a red test to turn green; the one critical finding (the unprepared Innexus modal bank, BR-062) is fixed as soon as its rows exist. | 14 | 2100 min (35 h) |
 | 2 | Shared components | Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path. | 26 | 4200 min (70 h) |
-| 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 42 | 9990 min (166.5 h) |
-| 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 11 | 2310 min (38.5 h) |
+| 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 43 | 10110 min (168.5 h) |
+| 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 12 | 2550 min (42.5 h) |
 | 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 47 | 9900 min (165 h) |
 | 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 17 | 3210 min (53.5 h) |
 | 7 | Close | Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped. | 4 | 750 min (12.5 h) |
 | 8 | Versions and changelogs | Bump every affected plugin by one patch version and date its changelog section (user request, 2026-12-03). | 1 | 60 min (1 h) |
-| | Total | | 162 | 32520 min (542 h) |
+| | Total | | 164 | 32880 min (548 h) |
 
 Estimates are working time for one agent, including the capped build, the sharded gate, pluginval and clang-tidy. They exclude waiting for a ruling and the integrator's merged gate after each wave.
 
@@ -315,6 +315,8 @@ Tasks that stop for the user's ruling
 | T3.11 | after_result | (1) Seraphis automation scenario peak -2.3 dB (values at their offsets / the reference cell); no preset moved. (2) FR-056's free-running fallback needs to know when the host tempo is invalid, which HostTransport cannot say; T3.11 kept one raw processContext read. (3) Seraphis_DegenerateProcessShapes asserted the BR-126 note drop; T3.11 flipped it to the fixed behaviour. | accept; keep FR-056 + shared follow-up; accept | (user, 2026-12-03) (1) Accepted. (2) Keep FR-056 and the one raw read for now; new shared task T3.41 adds HostTransport::tempoValidThisCall and removes the raw read. (3) Accepted. |
 | T3.39 | after_result | The SVF fix moves presets that played the stale mix: Ruinae Chaos_Step peak -11 dB, PD_Warp -6.8, Octave_Titan -4.7 (band distance 5.0), Phase_Lead band distance 5.2, Vox_Oracle -2.1 (first block after note-on); Membrum Experimental FX Kit bandpass pads -13 dB at 1318 Hz, centroid -18.5 % (whole note). | accept | (user, 2026-12-03) Accepted, audition later; no re-level of the Membrum kit. |
 | T3.3 (2nd) | after_result | Two more BlockAutomation defects: a value delivered in full before a step stays pending (getState writes it onto the wrong Edit Target endpoint; 73 generator presets), and change-only delivery drops an equal value after a step. Prototype fix green on profundum_tests. Also: readPending ignores an outstanding state load. | shared task with the state-load fix | (user, 2026-12-03) New shared task T3.42 takes the prototype and makes readPending yield nothing while a state load is outstanding; gate every adopter; then T3.3 relaunches. |
+| T3.42 (c) | after_result | Research (2026-12-04): neither the VST3 SDK's sample-accurate helper (sampleaccurate.h) nor JUCE clears change-only memory at a step; T3.42 (c) clears it for EVERY ID, so a host that resends touched values each block re-delivers them all after a step, and a smoother that restarts on a repeated set would click. | narrow | (user, 2026-12-04) Narrow: clear change-only memory only for the IDs a step re-targets, declared by the adopter (Profundum: Edit Target -> its E-parameters). New task T3.43, after T3.42 and T3.3. |
+| T4.12 | after_result | Research (2026-12-04): the SDK's sample-accurate example applies a loaded state only at the next process(), so getState straight after setState returns the old state; checkPresetStatePaths always processes between the two, so no test sees it. | add the check | (user, 2026-12-04) Yes: new task T4.12 adds the probe move for every plugin and fixes every plugin that fails. |
 | T4.11 | before | R19 (BR-191): Innexus's freeze, source and anti-click crossfades fade from one captured sample (a DC level), and the capture advances the oscillator bank by one sample. (a) Fix: crossfade two signals with equal-power gains; every freeze, source switch and anti-click transition changes at 44.1 kHz. (b) Keep. | (a) | |
 | T5.45 | after_verification | BR-183: if the per-type measurement confirms that a drift of Ruinae's granular, wavefolder, comb or phaser types is aliasing or a response the 44.1 kHz render itself carries: (a) the 44.1 kHz render is the reference (B3), the higher rates keep their cleaner response, and the rows are recorded as accepted exceptions, or (b) remove it at 44.1 kHz with oversampling, which changes the 44.1 kHz sound. A per-sample constant found in a processor is fixed without a ruling. | (a) | |
 | T5.46 | after_verification | R2 (BR-049): if the measurement confirms that AllVoice Morph Position steps unsmoothed once per 64-sample mod cell (689 Hz at 44.1 kHz, 3 kHz at 192 kHz): (a) keep the engine cell fixed in samples and leave BR-049 open as a recorded exception, (b) scale Ruinae's cell with the rate (two 64-sample arrays and the portamento chunk), or (c) ramp the AllVoice offsets across the cell as Master Volume already is, which also removes the 44.1 kHz staircase and so changes the 44.1 kHz sound. | (a) | |
@@ -1720,6 +1722,20 @@ A value delivered in full before a step is no longer pending, an equal value aft
 
 [Brief](tasks/T3.42.md)
 
+### T3.43 — Shared: change-only memory is cleared only for the IDs a step re-targets
+
+- Findings: RULE-1204-RETARGET-ONLY (research, 2026-12-04)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND
+- Prerequisites: T3.42, T3.3
+- Model: opus
+- Runs alone: no
+- Ruling: none (added by the user's ruling "T3.42 (c)" of 2026-12-04)
+- Estimate: 120 min
+
+After a Discrete or Trigger step only the IDs the adopter declares as re-targeted by it are delivered again when equal; every other ID keeps change-only delivery, as the VST3 SDK helper and JUCE do.
+
+[Brief](tasks/T3.43.md)
+
 ## Phase 4 — Plugin-local fixes
 
 Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised.
@@ -1878,6 +1894,19 @@ The snare-wire noise and its filter advance only on samples where the wire is au
 - **Touches:** `plugins/innexus/src/processor/processor.cpp`: Processor::process:entry, Processor::process:triggers, Processor::process:freeze-filter, Processor::process:frame-load, Processor::process:loop-frames, Processor::process:loop-voices, Processor::process:loop-master, Processor::setActive; `plugins/innexus/src/processor/processor_midi.cpp`: Processor::handleNoteOn, initVoiceForNoteOn; `plugins/innexus/src/processor/processor.h`: Processor::sourceCrossfadeOldLevel_, Processor::manualFreezeRecoveryOldLevel_, +; `plugins/innexus/src/processor/innexus_voice.h`: InnexusVoice::antiClickOldLevel, InnexusVoice::freezeRecoveryOldLevel, InnexusVoice::prepare, InnexusVoice::reset, +; `dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h`: HarmonicOscillatorBank::operator=, +; `dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp`: +; `plugins/innexus/tests/CMakeLists.txt`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; new `plugins/innexus/tests/integration/transition_crossfade_tests.cpp`
 - **Summary:** Every freeze release, source switch, memory recall, confidence recovery and steal starts a per-voice harmonic transition on each affected voice: a copy of its oscillator bank renders the outgoing signal while the live bank takes the new frame, blended with `equalPowerGains`, and no `processStereo` probe advances the bank. The captured-level members and the sum-level DC fades are deleted; the transition counters the tests read keep their meaning.
 - **Brief:** [tasks/T4.11.md](tasks/T4.11.md)
+
+### T4.12 — Every plugin: getState right after setState, before the next process(), returns the loaded state
+
+- **Findings:** RULE-1204-GETSTATE-AFTER-SETSTATE (research, 2026-12-04)
+- **Flags:** CROSS-PLUGIN IMPACT, STATE-COMPAT
+- **Prerequisites:** T3.42, T3.43
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none (added by the user's ruling "T4.12" of 2026-12-04)
+- **Estimate:** 240 min
+- **Touches:** `tests/test_helpers/preset_state_paths_probe.h`: checkPresetStatePaths, +; `plugins/shared/src/processor/block_slicer.h`: HostBlockSlicer::run, renderSliced, HostBlockSlicer::readPending; `plugins/shared/tests/test_block_slicer.cpp`: +; each red plugin's `Processor::setState` / `Processor::getState`
+- **Summary:** checkPresetStatePaths gains Move C (load then save with no audio call between: plain, with a pending value from a zero-length call, and deactivated); every plugin whose save returns the old state writes the loaded values where getState reads them before setState returns; the slicer drops pending values before it clears a state-load request (the window T3.42 left).
+- **Brief:** [tasks/T4.12.md](tasks/T4.12.md)
 
 ## Phase 5 — Sample-rate corrections
 
