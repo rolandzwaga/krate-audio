@@ -492,7 +492,8 @@ async function runTask(t, n, taskBase) {
       log(`${t.task_id}: ${impl.status} on attempt ${a} (${plan[i].model}) in lane ${n}; commit ${String(review.commit).slice(0, 9)}${ruling ? '; WAITS FOR A RULING, not merged' : ''}`)
       return { id: t.task_id, outcome: ruling ? 'parked' : impl.status, lane: n, commit: String(review.commit).trim(), model: plan[i].model, attempts }
     }
-    if (impl && impl.status === 'blocked' && ['needs_user', 'prerequisite', 'scope', 'environment'].includes(impl.blocker_kind)) {
+    // A blocked attempt that asks the user a question stops here: a retry cannot answer it (it only re-measures, at full cost).
+    if (impl && impl.status === 'blocked' && (['needs_user', 'prerequisite', 'scope', 'environment'].includes(impl.blocker_kind) || String(impl.ruling_needed || '').trim())) {
       log(`${t.task_id}: blocked (${impl.blocker_kind}) on attempt ${a}: ${impl.blocker}`)
       return { id: t.task_id, outcome: 'blocked', blocker_kind: impl.blocker_kind, blocker: impl.blocker, lane: n, model: plan[i].model, attempts }
     }
