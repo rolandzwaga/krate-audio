@@ -388,6 +388,14 @@ TEST_CASE("Loading a preset restores flanger and chorus DSP values",
     setNormalizedParam(source.get(), Ruinae::kFlangerDepthId, 0.8);
     setNormalizedParam(source.get(), Ruinae::kChorusRateId, 0.9);
     setNormalizedParam(source.get(), Ruinae::kChorusDepthId, 0.8);
+    {
+        // Continuous values reach the engine at the reference cell tick (block-rate
+        // T3.20, design 5.1): one reference cell of samples (512 at 44.1 kHz)
+        // always crosses one, so the source's engine holds them before they are read.
+        std::vector<float> l;
+        std::vector<float> r;
+        processModBlock(source.get(), 512, l, r);
+    }
 
     const float expectedFlangerRate =
         source->engine().effectsChain().flanger().getRate();

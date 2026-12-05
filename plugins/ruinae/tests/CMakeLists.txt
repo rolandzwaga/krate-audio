@@ -61,6 +61,10 @@ add_executable(ruinae_tests
     integration/arp_pitch_source_reset_test.cpp
     # BR-139: a free-rate arp walks its pattern while the host is stopped (T3.19)
     integration/arp_stopped_transport_test.cpp
+    # BR-034: note expression at the same 64-sample cell at every block size; policyOf vs the registration (T3.20)
+    integration/controller_cell_timing_test.cpp
+    # BR-175: arp rate / gate modulation read at every engine cell, the same at every block size (T3.21)
+    integration/arp_modulation_timing_test.cpp
     integration/tempo_sync_test.cpp
     integration/param_flow_test.cpp
     integration/trance_gate_param_flow_test.cpp

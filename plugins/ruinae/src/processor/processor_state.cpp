@@ -26,7 +26,36 @@ namespace Ruinae {
 
 Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state) {
     Steinberg::IBStreamer streamer(state, kLittleEndian);
-    writeStatePacks(*this, arpParams_, streamer);
+    // A host point still waiting for its delivery tick (block_slicer.h
+    // readPending) is part of the state: the live state goes through the one
+    // reader into scratch packs, the pending values are laid onto them by the
+    // pure pack routing, and the scratch packs are written (T3.20). The three
+    // MIDI-mapped controllers are not saved. Nothing pending: the live packs.
+    const auto saved = [](Steinberg::Vst::ParamID id) {
+        return id != kMidiPitchBendId && id != kMidiAftertouchId && id != kMidiModWheelId;
+    };
+    bool pending = false;
+    slicer_->readPending([&pending, &saved](Steinberg::Vst::ParamID id, double /*value*/) {
+        pending = pending || saved(id);
+    });
+    if (!pending) {
+        writeStatePacks(*this, arpParams_, streamer);
+        return Steinberg::kResultTrue;
+    }
+    Steinberg::MemoryStream live;
+    {
+        Steinberg::IBStreamer liveStreamer(&live, kLittleEndian);
+        writeStatePacks(*this, arpParams_, liveStreamer);
+    }
+    const auto packs = std::make_unique<ScratchStatePacks>();
+    const auto arp = std::make_unique<ArpeggiatorParams>();
+    (void)readComponentState(live.getData(), static_cast<size_t>(live.getSize()), *packs, *arp);
+    slicer_->readPending([&packs, &arp, &saved](Steinberg::Vst::ParamID id, double value) {
+        if (saved(id)) {
+            routeParamToPacks(*packs, *arp, id, value);
+        }
+    });
+    writeStatePacks(*packs, *arp, streamer);
     return Steinberg::kResultTrue;
 }
 
@@ -83,6 +112,10 @@ Steinberg::tresult Processor::loadStateBytes(std::vector<char> bytes, bool arpOn
     if (read == ComponentStateRead::Ignored) return Steinberg::kResultTrue;
     if (read == ComponentStateRead::Refused) return Steinberg::kResultFalse;
     if (!arpOnly) sendVoiceModRouteState();
+
+    // A host point still waiting for its tick never overwrites the state just
+    // loaded: the slicer drops the pending values (T3.20).
+    slicer_->requestStateLoaded();
 
     auto snapshot = std::make_unique<PresetSnapshot>();
     snapshot->arpOnly = arpOnly;

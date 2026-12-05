@@ -5,6 +5,7 @@
 #include "processor.h"
 #include "plugin_ids.h"
 
+#include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/effects/reverb.h>
 #include <krate/dsp/processors/trance_gate.h>
@@ -17,6 +18,7 @@
 #include <krate/dsp/systems/poly_synth_engine.h>
 #include <krate/dsp/core/modulation_types.h>
 
+#include "parameters/component_state.h"
 #include "parameters/dropdown_mappings.h"
 
 #include <algorithm>
@@ -146,123 +148,268 @@ void Processor::processParameterChanges(Steinberg::Vst::IParameterChanges* chang
     slicer_->requestParamPush();
 }
 
-// Block-rate adoption step 1 (T3.15): BlockStart for every ID except the four
-// whose behaviour BlockStart would lose (design section 3 "Ruinae", point 3).
+namespace {
+
+/// The IDs whose controller registration has stepCount > 0 (lists, toggles,
+/// types, modes, note values, sync flags, lane lengths and steps, voice mode,
+/// polyphony, modulation type, delay / reverb type and enables, the UI-only
+/// tags), as inclusive ranges of registered IDs: the processor never includes the
+/// controller. Ruinae_BlockRate_PolicyFollowsStepCount
+/// (tests/integration/controller_cell_timing_test.cpp) compares policyOf with
+/// the controller's parameter list and fails on a mismatch.
+constexpr Steinberg::Vst::ParamID kDiscreteParamRanges[][2] = {
+        {kVoiceModeId, kSoftLimitId},
+        {kOscATypeId, kOscATypeId},
+        {kOscAWaveformId, kOscAWaveformId},
+        {kOscAPDWaveformId, kOscAPDWaveformId},
+        {kOscASyncWaveformId, kOscASyncModeId},
+        {kOscAChaosAttractorId, kOscAChaosAttractorId},
+        {kOscAChaosOutputId, kOscAChaosOutputId},
+        {kOscAParticleSpawnModeId, kOscAParticleEnvTypeId},
+        {kOscAFormantVowelId, kOscAFormantVowelId},
+        {kOscANoiseColorId, kOscBTypeId},
+        {kOscBWaveformId, kOscBWaveformId},
+        {kOscBPDWaveformId, kOscBPDWaveformId},
+        {kOscBSyncWaveformId, kOscBSyncModeId},
+        {kOscBChaosAttractorId, kOscBChaosAttractorId},
+        {kOscBChaosOutputId, kOscBChaosOutputId},
+        {kOscBParticleSpawnModeId, kOscBParticleEnvTypeId},
+        {kOscBFormantVowelId, kOscBFormantVowelId},
+        {kOscBNoiseColorId, kMixerModeId},
+        {kFilterTypeId, kFilterTypeId},
+        {kFilterLadderSlopeId, kFilterLadderSlopeId},
+        {kFilterSvfSlopeId, kFilterSvfSlopeId},
+        {kFilterEnvFltSubTypeId, kFilterEnvFltSubTypeId},
+        {kFilterEnvFltDirectionId, kFilterEnvFltDirectionId},
+        {kDistortionTypeId, kDistortionTypeId},
+        {kDistortionChaosModelId, kDistortionChaosModelId},
+        {kDistortionSpectralModeId, kDistortionSpectralCurveId},
+        {kDistortionFoldTypeId, kDistortionTapeModelId},
+        {kDistortionRingFreqModeId, kDistortionRingFreqModeId},
+        {kDistortionRingWaveformId, kDistortionRingWaveformId},
+        {kTranceGateEnabledId, kTranceGateNumStepsId},
+        {kTranceGateTempoSyncId, kTranceGateEuclideanRotationId},
+        {kAmpEnvBezierEnabledId, kAmpEnvBezierEnabledId},
+        {kFilterEnvBezierEnabledId, kFilterEnvBezierEnabledId},
+        {kModEnvBezierEnabledId, kModEnvBezierEnabledId},
+        {kLFO1ShapeId, kLFO1ShapeId},
+        {kLFO1SyncId, kLFO1SyncId},
+        {kLFO1RetriggerId, kLFO1UnipolarId},
+        {kLFO1QuantizeId, kLFO1QuantizeId},
+        {kLFO2ShapeId, kLFO2ShapeId},
+        {kLFO2SyncId, kLFO2SyncId},
+        {kLFO2RetriggerId, kLFO2UnipolarId},
+        {kLFO2QuantizeId, kLFO2QuantizeId},
+        {kChaosModTypeId, kChaosModTypeId},
+        {kChaosModSyncId, kModMatrixSlot0DestId},
+        {kModMatrixSlot1SourceId, kModMatrixSlot1DestId},
+        {kModMatrixSlot2SourceId, kModMatrixSlot2DestId},
+        {kModMatrixSlot3SourceId, kModMatrixSlot3DestId},
+        {kModMatrixSlot4SourceId, kModMatrixSlot4DestId},
+        {kModMatrixSlot5SourceId, kModMatrixSlot5DestId},
+        {kModMatrixSlot6SourceId, kModMatrixSlot6DestId},
+        {kModMatrixSlot7SourceId, kModMatrixSlot7DestId},
+        {kModMatrixSlot0CurveId, kModMatrixSlot0CurveId},
+        {kModMatrixSlot0ScaleId, kModMatrixSlot1CurveId},
+        {kModMatrixSlot1ScaleId, kModMatrixSlot2CurveId},
+        {kModMatrixSlot2ScaleId, kModMatrixSlot3CurveId},
+        {kModMatrixSlot3ScaleId, kModMatrixSlot4CurveId},
+        {kModMatrixSlot4ScaleId, kModMatrixSlot5CurveId},
+        {kModMatrixSlot5ScaleId, kModMatrixSlot6CurveId},
+        {kModMatrixSlot6ScaleId, kModMatrixSlot7CurveId},
+        {kModMatrixSlot7ScaleId, kGlobalFilterTypeId},
+        {kDelayEnabledId, kDelayTypeId},
+        {kDelaySyncId, kDelayDigitalEraId},
+        {kDelayDigitalLimiterId, kDelayDigitalLimiterId},
+        {kDelayDigitalModWaveformId, kDelayDigitalModWaveformId},
+        {kDelayDigitalWavefoldModelId, kDelayDigitalWavefoldModelId},
+        {kDelayTapeSpliceEnabledId, kDelayTapeSpliceEnabledId},
+        {kDelayTapeHead1EnabledId, kDelayTapeHead1EnabledId},
+        {kDelayTapeHead2EnabledId, kDelayTapeHead2EnabledId},
+        {kDelayTapeHead3EnabledId, kDelayTapeHead3EnabledId},
+        {kDelayGranularPitchQuantId, kDelayGranularPitchQuantId},
+        {kDelayGranularEnvelopeId, kDelaySpectralFFTSizeId},
+        {kDelaySpectralDirectionId, kDelaySpectralCurveId},
+        {kDelaySpectralFreezeId, kDelayPingPongRatioId},
+        {kReverbFreezeId, kReverbFreezeId},
+        {kReverbTypeId, kMonoLegatoId},
+        {kMonoPortaModeId, kMonoPortaModeId},
+        {kPhaserStagesId, kPhaserStagesId},
+        {kPhaserWaveformId, kPhaserNoteValueId},
+        {kFlangerWaveformId, kModulationTypeId},
+        {kChorusVoicesId, kChorusNoteValueId},
+        {kRunglerBitsId, kSettingsVelocityCurveId},
+        {kSettingsVoiceAllocModeId, kSettingsGainCompensationId},
+        {kSampleHoldSyncId, kSampleHoldNoteValueId},
+        {kRandomSyncId, kRandomNoteValueId},
+        {kHarmonizerHarmonyModeId, kHarmonizerNumVoicesId},
+        {kHarmonizerVoice1IntervalId, kHarmonizerVoice1IntervalId},
+        {kHarmonizerVoice2IntervalId, kHarmonizerVoice2IntervalId},
+        {kHarmonizerVoice3IntervalId, kHarmonizerVoice3IntervalId},
+        {kHarmonizerVoice4IntervalId, kHarmonizerVoice4IntervalId},
+        {kVoiceLfoShapeId, kVoiceLfoShapeId},
+        {kArpOperatingModeId, kArpNoteValueId},
+        {kArpLatchModeId, kArpVelocityLaneLengthId},
+        {kArpGateLaneLengthId, kArpGateLaneLengthId},
+        {kArpPitchLaneLengthId, kArpAccentVelocityId},
+        {kArpRatchetLaneLengthId, kArpFillToggleId},
+        {kArpScaleTypeId, kArpInversionLaneSpeedId},
+        {kFilterViewModeTag, kMainTabTag},
+};
+
+} // namespace
+
+// Block-rate adoption step 3 (T3.20): real policies, no ID is BlockStart.
 Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID id) noexcept {
     using Krate::Plugins::AutomationPolicy;
     if (id == kMidiPitchBendId || id == kMidiAftertouchId || id == kMidiModWheelId) {
         // Each point a step, delivered at the engine's next modulation cell (R-006).
         return AutomationPolicy::Controller;
     }
-    if (id == kArpDiceTriggerId) {
-        // Every point in order: any point at or above 0.5 fires (design 2.7, R-142).
-        return Krate::Shared::arpAutomationPolicy<ArpSharedScope>(id, kArpSharedConfig)
-            .value_or(AutomationPolicy::Trigger);
+    if (id == kFilterCutoffId) {
+        // The fine tick, an exception to R1 (a) (user rulings 2026-12-05, "T3.20 (2)"
+        // and "T3.20 (3)"): the comb filter glides its delay over 2 ms (kCombGlideMs),
+        // so a reference cell (11.6 ms) between cutoff values clicks a resonant sweep.
+        // The host curve, linear, sampled at the engine's next modulation cell (a
+        // step per point would be block-size dependent); routed to its pack as before.
+        return AutomationPolicy::ContinuousFine;
     }
-    return AutomationPolicy::BlockStart;
+    if (id >= kArpBaseId && id <= kArpEndId) {
+        // The shared arp IDs (design 2.7): Dice Trigger (every point in order: any
+        // point at or above 0.5 fires, R-142), lists and steps Discrete, rate /
+        // gate / swing / spice Continuous.
+        if (const auto shared = Krate::Shared::arpAutomationPolicy<ArpSharedScope>(id, kArpSharedConfig)) {
+            return *shared;
+        }
+    }
+    for (const auto& range : kDiscreteParamRanges) {
+        if (id >= range[0] && id <= range[1]) {
+            return AutomationPolicy::Discrete;
+        }
+    }
+    return AutomationPolicy::Continuous;
 }
 
-void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
-                        Krate::Plugins::AutomationPolicy /*policy*/) noexcept {
-    if (paramId == kMidiPitchBendId || paramId == kMidiAftertouchId || paramId == kMidiModWheelId) {
-        // MIDI controllers from IMidiMapping (R-030, R-042): delivered at the
-        // start of the engine's modulation cell at or after the point, where the
-        // timed queue applied them before. Not stored, so not saved.
-        TimedEvent event{};
-        event.kind = TimedEventKind::ModWheel;
-        if (paramId == kMidiPitchBendId) event.kind = TimedEventKind::PitchBend;
-        else if (paramId == kMidiAftertouchId) event.kind = TimedEventKind::Aftertouch;
-        event.value = (event.kind == TimedEventKind::PitchBend) ? 2.0 * value - 1.0 : value;
-        applyTimedEvent(event);
-        return;
-    }
-
+template <typename Packs>
+void Processor::routeParamToPacks(Packs& packs, ArpeggiatorParams& arp, Steinberg::Vst::ParamID paramId,
+                                  double value) noexcept {
     // =======================================================================
     // Route parameter changes by ID range
     // =======================================================================
 
     if (paramId <= kGlobalEndId) {
-        handleGlobalParamChange(globalParams_, paramId, value);
+        handleGlobalParamChange(packs.globalParams_, paramId, value);
     } else if (paramId >= kOscABaseId && paramId <= kOscAEndId) {
-        handleOscAParamChange(oscAParams_, paramId, value);
+        handleOscAParamChange(packs.oscAParams_, paramId, value);
     } else if (paramId >= kOscBBaseId && paramId <= kOscBEndId) {
-        handleOscBParamChange(oscBParams_, paramId, value);
+        handleOscBParamChange(packs.oscBParams_, paramId, value);
     } else if (paramId >= kMixerBaseId && paramId <= kMixerEndId) {
-        handleMixerParamChange(mixerParams_, paramId, value);
+        handleMixerParamChange(packs.mixerParams_, paramId, value);
     } else if (paramId >= kFilterBaseId && paramId <= kFilterEndId) {
-        handleFilterParamChange(filterParams_, paramId, value);
+        handleFilterParamChange(packs.filterParams_, paramId, value);
     } else if (paramId >= kDistortionBaseId && paramId <= kDistortionEndId) {
-        handleDistortionParamChange(distortionParams_, paramId, value);
+        handleDistortionParamChange(packs.distortionParams_, paramId, value);
     } else if (paramId >= kTranceGateBaseId && paramId <= kTranceGateEndId) {
-        handleTranceGateParamChange(tranceGateParams_, paramId, value);
+        handleTranceGateParamChange(packs.tranceGateParams_, paramId, value);
     } else if (paramId >= kAmpEnvBaseId && paramId <= kAmpEnvEndId) {
-        handleAmpEnvParamChange(ampEnvParams_, paramId, value);
+        handleAmpEnvParamChange(packs.ampEnvParams_, paramId, value);
     } else if (paramId >= kFilterEnvBaseId && paramId <= kFilterEnvEndId) {
-        handleFilterEnvParamChange(filterEnvParams_, paramId, value);
+        handleFilterEnvParamChange(packs.filterEnvParams_, paramId, value);
     } else if (paramId >= kModEnvBaseId && paramId <= kModEnvEndId) {
-        handleModEnvParamChange(modEnvParams_, paramId, value);
+        handleModEnvParamChange(packs.modEnvParams_, paramId, value);
     } else if (paramId >= kLFO1BaseId && paramId <= kLFO1EndId) {
-        handleLFO1ParamChange(lfo1Params_, paramId, value);
+        handleLFO1ParamChange(packs.lfo1Params_, paramId, value);
     } else if (paramId >= kLFO2BaseId && paramId <= kLFO2EndId) {
-        handleLFO2ParamChange(lfo2Params_, paramId, value);
+        handleLFO2ParamChange(packs.lfo2Params_, paramId, value);
     } else if (paramId >= kChaosModBaseId && paramId <= kChaosModEndId) {
-        handleChaosModParamChange(chaosModParams_, paramId, value);
+        handleChaosModParamChange(packs.chaosModParams_, paramId, value);
     } else if (paramId >= kModMatrixBaseId && paramId <= kModMatrixEndId) {
-        handleModMatrixParamChange(modMatrixParams_, paramId, value);
+        handleModMatrixParamChange(packs.modMatrixParams_, paramId, value);
     } else if (paramId >= kGlobalFilterBaseId && paramId <= kGlobalFilterEndId) {
-        handleGlobalFilterParamChange(globalFilterParams_, paramId, value);
+        handleGlobalFilterParamChange(packs.globalFilterParams_, paramId, value);
     } else if (paramId == kDelayEnabledId || paramId == kReverbEnabledId
                || paramId == kHarmonizerEnabledId) {
         const bool enabled = value >= 0.5;
         if (paramId == kDelayEnabledId) // NOLINT(bugprone-branch-clone): each branch stores to a different atomic
-            delayEnabled_.store(enabled, std::memory_order_relaxed);
+            packs.delayEnabled_.store(enabled, std::memory_order_relaxed);
         else if (paramId == kReverbEnabledId)
-            reverbEnabled_.store(enabled, std::memory_order_relaxed);
+            packs.reverbEnabled_.store(enabled, std::memory_order_relaxed);
         else
-            harmonizerEnabled_.store(enabled, std::memory_order_relaxed);
+            packs.harmonizerEnabled_.store(enabled, std::memory_order_relaxed);
     } else if (paramId == kModulationTypeId) {
         // ModulationType: 0=None, 1=Phaser, 2=Flanger, 3=Chorus (discrete 4-step param)
-        const int modType = static_cast<int>(std::round(value * 3.0));
-        modulationType_.store(modType, std::memory_order_relaxed);
-        engine_.effectsChain().startModCrossfade(
-            static_cast<Krate::DSP::ModulationType>(modType));
+        packs.modulationType_.store(static_cast<int>(std::round(value * 3.0)), std::memory_order_relaxed);
     } else if (paramId >= kDelayBaseId && paramId <= kDelayEndId) {
-        handleDelayParamChange(delayParams_, paramId, value);
+        handleDelayParamChange(packs.delayParams_, paramId, value);
     } else if (paramId >= kReverbBaseId && paramId <= kReverbEndId) {
-        handleReverbParamChange(reverbParams_, paramId, value);
+        handleReverbParamChange(packs.reverbParams_, paramId, value);
     } else if (paramId >= kFlangerRateId && paramId <= kFlangerEndId) {
         // Store to atomic param struct for state save/load
-        handleFlangerParamChange(flangerParams_, paramId, value);
+        handleFlangerParamChange(packs.flangerParams_, paramId, value);
     } else if (paramId >= kChorusBaseId && paramId <= kChorusEndId) {
         // Store to atomic param struct for state save/load
-        handleChorusParamChange(chorusParams_, paramId, value);
+        handleChorusParamChange(packs.chorusParams_, paramId, value);
     } else if (paramId >= kPhaserBaseId && paramId <= kPhaserEndId) {
-        handlePhaserParamChange(phaserParams_, paramId, value);
+        handlePhaserParamChange(packs.phaserParams_, paramId, value);
     } else if (paramId >= kMonoBaseId && paramId <= kMonoEndId) {
-        handleMonoModeParamChange(monoModeParams_, paramId, value);
+        handleMonoModeParamChange(packs.monoModeParams_, paramId, value);
     } else if (paramId >= kMacroBaseId && paramId <= kMacroEndId) {
-        if (paramId == kMacro1ValueId) modWheelOwnsMacro1_ = false;  // the knob takes Macro 1 back
-        handleMacroParamChange(macroParams_, paramId, value);
+        handleMacroParamChange(packs.macroParams_, paramId, value);
     } else if (paramId >= kRunglerBaseId && paramId <= kRunglerEndId) {
-        handleRunglerParamChange(runglerParams_, paramId, value);
+        handleRunglerParamChange(packs.runglerParams_, paramId, value);
     } else if (paramId >= kSettingsBaseId && paramId <= kSettingsEndId) {
-        handleSettingsParamChange(settingsParams_, paramId, value);
+        handleSettingsParamChange(packs.settingsParams_, paramId, value);
     } else if (paramId >= kEnvFollowerBaseId && paramId <= kEnvFollowerEndId) {
-        handleEnvFollowerParamChange(envFollowerParams_, paramId, value);
+        handleEnvFollowerParamChange(packs.envFollowerParams_, paramId, value);
     } else if (paramId >= kSampleHoldBaseId && paramId <= kSampleHoldEndId) {
-        handleSampleHoldParamChange(sampleHoldParams_, paramId, value);
+        handleSampleHoldParamChange(packs.sampleHoldParams_, paramId, value);
     } else if (paramId >= kRandomBaseId && paramId <= kRandomEndId) {
-        handleRandomParamChange(randomParams_, paramId, value);
+        handleRandomParamChange(packs.randomParams_, paramId, value);
     } else if (paramId >= kPitchFollowerBaseId && paramId <= kPitchFollowerEndId) {
-        handlePitchFollowerParamChange(pitchFollowerParams_, paramId, value);
+        handlePitchFollowerParamChange(packs.pitchFollowerParams_, paramId, value);
     } else if (paramId >= kTransientBaseId && paramId <= kTransientEndId) {
-        handleTransientParamChange(transientParams_, paramId, value);
+        handleTransientParamChange(packs.transientParams_, paramId, value);
     } else if (paramId >= kHarmonizerBaseId && paramId <= kHarmonizerEndId) {
-        handleHarmonizerParamChange(harmonizerParams_, paramId, value);
+        handleHarmonizerParamChange(packs.harmonizerParams_, paramId, value);
     } else if (paramId >= kVoiceLfoBaseId && paramId <= kVoiceLfoEndId) {
-        handleVoiceLfoParamChange(voiceLfoParams_, paramId, value);
+        handleVoiceLfoParamChange(packs.voiceLfoParams_, paramId, value);
     } else if (paramId >= kArpBaseId && paramId <= kArpEndId) {
-        handleArpParamChange(arpParams_, paramId, value);
+        handleArpParamChange(arp, paramId, value);
+    }
+}
+
+// getState's scratch copy (processor_state.cpp).
+template void Processor::routeParamToPacks<ScratchStatePacks>(ScratchStatePacks&, ArpeggiatorParams&,
+                                                              Steinberg::Vst::ParamID, double) noexcept;
+
+void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
+                        Krate::Plugins::AutomationPolicy /*policy*/) noexcept {
+    // MIDI controllers from IMidiMapping (R-030, R-042): Controller policy, so
+    // delivered at the engine's modulation cell tick after the point. Not
+    // stored, so not saved.
+    if (paramId == kMidiPitchBendId) {
+        engine_.setPitchBend(static_cast<float>(2.0 * value - 1.0));
+        return;
+    }
+    if (paramId == kMidiAftertouchId) {
+        engine_.setAftertouch(static_cast<float>(value));
+        return;
+    }
+    if (paramId == kMidiModWheelId) {
+        if (!Krate::DSP::detail::isFinite(static_cast<float>(value))) return;
+        modWheelValue_ = std::clamp(static_cast<float>(value), 0.0f, 1.0f);
+        modWheelOwnsMacro1_ = true;
+        engine_.setModWheel(modWheelValue_);
+        return;
+    }
+
+    routeParamToPacks(*this, arpParams_, paramId, value);
+    // The side effects that stay with the delivered value.
+    if (paramId == kModulationTypeId) {
+        engine_.effectsChain().startModCrossfade(
+            static_cast<Krate::DSP::ModulationType>(modulationType_.load(std::memory_order_relaxed)));
+    } else if (paramId == kMacro1ValueId) {
+        modWheelOwnsMacro1_ = false;  // the knob takes Macro 1 back
     }
 }
 
@@ -304,11 +451,27 @@ void Processor::onParamsDelivered(std::size_t offset) noexcept {
             // The arp starts running: its free-running clock starts at a bar.
             arpFreeRunSamples_ = 0;
         }
+        // Leaving the Mod modes: the Arp Pitch source goes neutral here, so no
+        // route keeps the last arp note's offset (R-052). In the Mod modes it
+        // changes at each arp NoteOn (applyArpEvent).
+        const bool wasModSource = (prevArpOpMode_ == kArpMod || prevArpOpMode_ == kArpMIDIMod);
+        const bool isArpModSource = (arpOpMode == kArpMod || arpOpMode == kArpMIDIMod);
+        if (wasModSource && !isArpModSource) {
+            engine_.setExternalSourceValue(0, 0.0f);
+        }
         prevArpOpMode_ = arpOpMode;
     }
 
     // The arp mode render() runs with from here on.
     callArpOpMode_ = arpOpMode;
+
+    // A running arp takes its values (with the offsets of the engine's last
+    // modulation cell) where they are delivered; applyArpParams applies them only
+    // while the arp is off. With a route to an arp destination they follow every
+    // controller tick too (onControlTick).
+    if (isArpRunning) {
+        applyArpModOffsets();
+    }
 }
 
 void Processor::consumeDiceTrigger() noexcept {
@@ -616,6 +779,7 @@ void Processor::applyModRoutingParams() {
     using namespace Krate::DSP;
 
     // --- Mod Matrix (8 slots) ---
+    bool arpRouted = false;
     for (int i = 0; i < 8; ++i) {
         const auto& slot = modMatrixParams_.slots[static_cast<size_t>(i)];
         // Clamped again here, at the cast (R-095): the loader and the handler clamp too
@@ -633,8 +797,13 @@ void Processor::applyModRoutingParams() {
         auto curve = static_cast<ModCurve>(curveIdx);
         float scaleMul = modScaleMultiplier(scaleIdx);
         engine_.setGlobalModRoute(i, src, dst, amt, curve, scaleMul, bypass, smoothMs);
+        // A route to an arp destination (bypassed too: its offset may still be
+        // smoothing out) makes the running arp read its offsets at every
+        // controller tick (onControlTick, BR-175).
+        arpRouted = arpRouted || (dst >= RuinaeModDest::ArpRate && dst <= RuinaeModDest::ArpSpice);
 
     }
+    arpModRouted_ = arpRouted;
 
     // --- Voice Mod Routes (per-voice modulation routing) ---
     {
@@ -995,8 +1164,8 @@ void Processor::applyArpParams() {
     }
 
     // While the arp runs, its modulated values (rate, gate, octave, swing,
-    // spice) are applied once per reference cell by applyArpModOffsets (onCell,
-    // T3.19); when it is off the raw parameters apply here.
+    // spice) are applied by applyArpModOffsets (onParamsDelivered, onControlTick,
+    // T3.21); when it is off the raw parameters apply here.
     const int arpOpModeParam = arpParams_.operatingMode.load(std::memory_order_relaxed);
     if (arpOpModeParam == kArpOff) {
         // Arp disabled: use raw params, no mod reads (FR-015)
@@ -1187,7 +1356,8 @@ void Processor::applyArpParams() {
 }
 
 /// The arp's modulation offsets (078-modulation-integration), applied to the
-/// running arp once per reference cell (onCell, T3.19).
+/// running arp where parameters are delivered and, while a global route targets
+/// an arp destination, at every controller tick (onControlTick, T3.21).
 void Processor::applyArpModOffsets() {
     using namespace Krate::DSP;
 

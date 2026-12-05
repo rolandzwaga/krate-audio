@@ -280,10 +280,12 @@ public:
     /// (slicer_wiring_test.cpp checks the count).
     static constexpr std::size_t kMaxParamQueues = 1024;
 
-    /// BlockStart for every ID (the last point, before the first slice), except
-    /// the MIDI-mapped pitch bend, aftertouch and mod wheel (Controller: each point
-    /// a step, delivered at the engine's next modulation cell, R-006 / R-030) and
-    /// Dice (Trigger: every point in order, design 2.7).
+    /// Real policies (step 3, T3.20): the MIDI-mapped pitch bend, aftertouch and
+    /// mod wheel Controller (each point a step, delivered at the engine's next
+    /// modulation cell, R-006 / R-030) and the filter cutoff Controller too (the
+    /// fine tick, ruling "T3.20 (2)"); the shared arp IDs by arpAutomationPolicy
+    /// (design 2.7, Dice Trigger); every other ID Discrete when its registration
+    /// has stepCount > 0, else Continuous (design 5.1). No ID is BlockStart.
     [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
     /// One delivered value (finite, clamped to [0, 1]) into its pack, or, for the
     /// three controller IDs, into the engine at once.
@@ -295,17 +297,30 @@ public:
     /// Migration only (deleted by T7.1): empty since step 2 (T3.19) moved
     /// Processor::process:transport onto the delivery point and the slices.
     void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctx) noexcept;
-    /// A reference-cell tick (design 2.9): the arp's modulation offsets are read
-    /// once per cell while the arp runs (step 2, T3.19).
-    void onCell(std::size_t offset) noexcept;
-    /// Only a running arp has cell work: with the arp off no slice is cut at a
-    /// cell tick (an oversized block still renders in kMaxSliceSamples chunks).
-    [[nodiscard]] bool wantsCell() const noexcept { return callArpOpMode_ != kArpOff; }
-    /// One host event (all of a call's events arrive before its first slice):
-    /// the shared dispatcher queues it into the timed queues at its offset.
+    /// One host event at the slice start at or after its offset (the event's own
+    /// sample for a note): the shared dispatcher hands it to the callbacks below,
+    /// which act at once (notes) or store (controller data, R-006).
     void onEvent(const Steinberg::Vst::Event& event) noexcept;
-    /// One slice [offset, offset + n) of the call: the arp once at the call's
-    /// first slice, then the engine over the slice.
+    /// Note expression, poly pressure and legacy MIDI CC never cut the render by
+    /// themselves (R-006): the expression and the legacy bend are stored.
+    [[nodiscard]] static bool cutsRender(const Steinberg::Vst::Event& event) noexcept;
+    /// The events Ruinae does nothing with (T3.44): note expression of a type
+    /// other than Volume, Tuning and Brightness (R-036), poly pressure, and a
+    /// legacy MIDI CC other than pitch bend. Never placed, never a cut.
+    [[nodiscard]] static bool ignoresEvent(const Steinberg::Vst::Event& event) noexcept;
+    /// The engine's 64-sample modulation cell tick: the stored controller data
+    /// applies here (BR-034), then, while the arp runs and a global route targets
+    /// an arp destination, the arp's modulated values of the cell the engine just
+    /// finished (BR-175, T3.21).
+    void onControlTick(std::size_t offset) noexcept;
+    /// While stored controller data waits, or while the arp runs with a route to
+    /// an arp destination, the next controller tick is a cut.
+    [[nodiscard]] bool wantsControlTick() const noexcept {
+        return storedExpressionCount_ > 0 || storedBendPending_ || (callArpOpMode_ != kArpOff && arpModRouted_);
+    }
+    /// One slice [offset, offset + n) of the call: with the arp running, the arp
+    /// over the slice and the engine sub-sliced at its events (renderAtItems);
+    /// otherwise the engine over the slice.
     void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
 
     static FUnknown* createInstance(void*) {
@@ -331,74 +346,64 @@ protected:
     void processParameterChanges(Steinberg::Vst::IParameterChanges* changes);
 
     // --- Sample-accurate note timing ---
-    // Note events reach the engine at their own sample: they are queued with
-    // their offset and the engine renders the buffer in segments split at
-    // those offsets (renderEngineSegments). Controller data from events
-    // (expression, legacy pitch bend) is queued the same way but applies at the
-    // start of the engine's next 64-sample modulation cell or at the next note
+    // Host events reach the processor at their own sample through the shared
+    // slicer (a note cuts the render there, onEvent). Controller data from events
+    // (expression, legacy pitch bend) is stored and applies at the engine's next
+    // 64-sample modulation cell tick (onControlTick) or before the next host note
     // event, so it never splits a segment by itself (R-006); the MIDI-mapped bend,
-    // aftertouch and mod wheel parameters reach the engine at the same cell start
-    // through the slicer's Controller policy. Keys for the arpeggiator
-    // are queued the same way and the arp runs in segments split at them
-    // (runArpSegments, R-072).
-    enum class TimedEventKind : uint8_t {
-        NoteOn, NoteOff, ArpNoteOn, ArpNoteOff, Expression, PitchBend, Aftertouch, ModWheel
-    };
-    struct TimedEvent {
-        uint32_t offset{0};
-        TimedEventKind kind{TimedEventKind::NoteOn};
-        uint8_t pitch{0};
-        uint8_t velocity{0};
-        bool legato{false};
-        bool legatoContinues{false};  ///< ArpNoteOn: same Slide batch as the previous legato note
+    // aftertouch and mod wheel parameters reach the engine at the same tick
+    // through the slicer's Controller policy. The arp's output notes apply at
+    // their own sample: the engine renders each slice sub-sliced at them (the
+    // shared renderAtItems, renderArpSlice).
+    /// Render the engine over the call's samples [start, start + length) into
+    /// the call's output (nothing without a usable output). The BlockContext is
+    /// the shared transport's at `start`.
+    void renderEngineRange(size_t start, size_t length) noexcept;
+    /// Roll the Dice once if a trigger is pending (FR-036).
+    void consumeDiceTrigger() noexcept;
+
+    /// Run the arp core over the slice [offset, offset + arpCtx.blockSize) of the
+    /// call (its host keys were applied at the slice start, onEvent) and render
+    /// the engine over it, sub-sliced at the arp's events (renderAtItems), each
+    /// event applied at its own sample (applyArpEvent). Each core call's context
+    /// is the shared transport's at its start, with the arp's own isPlaying and,
+    /// without a host position, its free-running position (arpCtx at the slice
+    /// start). Whenever the core's span fills (it reports fewer samples consumed
+    /// than the slice holds) the slice continues from there with a fresh span, so
+    /// no event and no time is lost (BR-030). `hostSync` re-aligns the step clock
+    /// to the slice's musical position.
+    void renderArpSlice(size_t offset, const Krate::DSP::BlockContext& arpCtx, bool hostSync, bool dispatchNotes,
+                        bool modSource) noexcept;
+    /// One arp event arpEvents_[index] of a core call that returned `count`
+    /// events, at sample `at` of the process() call (FR-007): engine notes and
+    /// MIDI out in the modes that dispatch notes, the Arp Pitch source (External0)
+    /// at a NoteOn in the Mod modes (BR-029), the skip flag.
+    void applyArpEvent(size_t index, size_t count, Steinberg::int32 at, bool dispatchNotes, bool modSource,
+                       bool midiOut) noexcept;
+
+    void applyParamsToEngine();
+
+    /// The per-ID pack routing of one normalized value, without engine side
+    /// effects: onParam for this processor's packs, getState for a scratch copy
+    /// that takes the values still waiting for their delivery tick (T3.20).
+    /// Defined in processor_params.cpp (instantiated there for the Processor and
+    /// ScratchStatePacks).
+    template <typename Packs>
+    static void routeParamToPacks(Packs& packs, ArpeggiatorParams& arp, Steinberg::Vst::ParamID paramId,
+                                  double value) noexcept;
+
+    /// Stored controller data from events (BR-034, R-006): the latest value per
+    /// (noteId, type) of the expressions the engine uses, and the latest legacy
+    /// pitch bend. Applied at the controller tick, before a host note event, or
+    /// at once after a host note event at the same sample (onEvent).
+    struct StoredExpression {
         int32_t noteId{-1};
         uint32_t typeId{0};
         double value{0.0};
     };
-    static constexpr size_t kMaxTimedEvents = 1024;
-    void queueTimedEvent(const TimedEvent& event) noexcept;
-    void applyTimedEvent(const TimedEvent& event) noexcept;
-    void flushTimedEvents() noexcept;
-    /// Render the call's samples [start, start + length) into left / right (the
-    /// call's buffers), in segments split at the queued note events, applying the
-    /// timed events due on the way. `lastSlice`: the call ends here, so the
-    /// events past it apply now and the queue empties.
-    /// Each engine segment's BlockContext is the shared transport's at its start.
-    void renderEngineSegments(float* left, float* right, size_t start, size_t length, bool lastSlice,
-                              const float* sidechainL, const float* sidechainR) noexcept;
-    /// Roll the Dice once if a trigger is pending (FR-036).
-    void consumeDiceTrigger() noexcept;
-
-    /// A host key for the arp core, applied at its offset by runArpSegments.
-    struct ArpKeyEvent {
-        uint32_t offset{0};
-        uint8_t pitch{0};
-        uint8_t velocity{0};
-        bool on{false};
-    };
-    static constexpr size_t kMaxArpKeyEvents = 256;
-    void queueArpKey(const ArpKeyEvent& key) noexcept;
-    void applyArpKey(const ArpKeyEvent& key) noexcept;
-    void flushArpKeys() noexcept;
-    /// Run the arp core over the slice [offset, offset + arpCtx.blockSize) of the
-    /// call in segments split at the queued keys' offsets, applying each key
-    /// between segments, and route its events (routeArpEvents) with offsets from
-    /// the call start. Each segment's context is the shared transport's at its
-    /// start, with the arp's own isPlaying and, without a host position, its
-    /// free-running position (arpCtx at the slice start). Whenever the core's
-    /// span fills (it reports fewer samples consumed than the segment holds) the
-    /// events so far are routed and the segment continues from there with a
-    /// fresh span, so no event and no time is lost (BR-030). `hostSync`
-    /// re-aligns the step clock to each segment's musical position. `skipped`
-    /// is set when a routed event was a skip.
-    void runArpSegments(size_t offset, const Krate::DSP::BlockContext& arpCtx, bool hostSync,
-                        Steinberg::Vst::ProcessData& data, bool dispatchNotes, bool modSource,
-                        bool& skipped) noexcept;
-    /// Route arpEvents_[0, count) to the engine and the MIDI output (FR-007).
-    void routeArpEvents(Steinberg::Vst::ProcessData& data, size_t count, bool isArpDispatchingNotes,
-                        bool isArpModSource, bool& skippedThisBlock) noexcept;
-
-    void applyParamsToEngine();
+    static constexpr size_t kMaxStoredExpressions = 256;
+    void storeExpression(int32_t noteId, uint32_t typeId, double value) noexcept;
+    void applyStoredControllerData() noexcept;
 
     // applyParamsToEngine() is split into one helper per parameter section,
     // mirroring the handle*ParamChange split on the other side. They are called
@@ -422,7 +427,8 @@ protected:
     /// from render() when the transport's tempo changes (T3.19).
     void applyTempoDependentParams(double bpm);
     /// The arp destinations of the global modulation (rate, gate, octave, swing,
-    /// spice) while the arp runs: read once per reference cell (onCell, T3.19).
+    /// spice) while the arp runs: where parameters are delivered, and at every
+    /// controller tick while a global route targets an arp destination (T3.21).
     void applyArpModOffsets();
 
     // ==========================================================================
@@ -494,25 +500,28 @@ private:
 
     Krate::DSP::ArpeggiatorCore arpCore_;
     std::array<Krate::DSP::ArpEvent, 128> arpEvents_{};
-    float lastArpPitch_ = 0.0f;  ///< Last arp NoteOn pitch, normalized 0-1 (for mod source)
-    // Host keys for the arp core in the current buffer, sorted by offset (stable)
-    std::array<ArpKeyEvent, kMaxArpKeyEvents> arpKeyEvents_{};
-    size_t arpKeyEventCount_ = 0;
-
-    // Timed note queue for the current buffer, sorted by offset (stable)
-    std::array<TimedEvent, kMaxTimedEvents> timedEvents_{};
-    size_t timedEventCount_ = 0;
-    size_t timedEventNext_ = 0;         ///< first queued event not applied yet (the slices consume in order)
+    std::array<bool, 128> slideBatchNotes_{};  ///< the pitches of the Slide batch being applied
+    /// A global route targets an arp destination (applyModRoutingParams): the
+    /// running arp reads its offsets at every controller tick.
+    bool arpModRouted_ = false;
     uint64_t engineRenderCalls_ = 0;    ///< engine_.processBlock calls (test hook)
-    uint32_t currentEventOffset_ = 0;   ///< sampleOffset of the event being dispatched
+
+    // Stored controller data (BR-034): applied at the engine's modulation cell tick.
+    std::array<StoredExpression, kMaxStoredExpressions> storedExpressions_{};
+    size_t storedExpressionCount_ = 0;
+    float storedBend_ = 0.0f;
+    bool storedBendPending_ = false;
+    static constexpr size_t kNoPosition = static_cast<size_t>(-1);
+    size_t slicePos_ = 0;                  ///< the current slice start (events arrive here)
+    size_t noteEventPos_ = kNoPosition;    ///< where a host note event was applied in this call
 
     // --- Block-rate adoption step 1 (T3.15): the shared slicer's state ---------
     using Slicer = Krate::Plugins::HostBlockSlicer<kMaxParamQueues>;
     /// On the heap, built with the object: the slicer is a few hundred KiB and
     /// tests construct the Processor on the stack.
     std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
-    /// The reference cell (design 2.9), advanced by the slicer: onCell reads the
-    /// arp's modulation offsets at its ticks. The controller tick is the engine's
+    /// The reference cell (design 2.9), advanced by the slicer: the Continuous
+    /// values are delivered at its ticks. The controller tick is the engine's
     /// own 64-sample modulation grid (RuinaeEngine::modCellClock()), advanced by
     /// the engine and only read by the slicer.
     Krate::DSP::ControlClock cellClock_;
@@ -523,7 +532,6 @@ private:
     bool callRenders_ = false;           ///< valid output and samples: the engine renders
     int callArpOpMode_ = kArpOff;        ///< the arp operating mode applied last (onParamsDelivered)
     double lastAppliedTempo_ = -1.0;     ///< the tempo applyTempoDependentParams used last (T3.19)
-    size_t arpKeyNext_ = 0;              ///< first queued arp key not applied yet (the slices consume in order)
     bool callArpSkipped_ = false;        ///< a routed arp event of this call was a skip (published at its last slice)
     const float* sidechainL_ = nullptr;  ///< the call's sidechain (render at its first slice)
     const float* sidechainR_ = nullptr;
@@ -566,12 +574,12 @@ private:
     /// kept for a later flush.
     void flushArpLedger(Steinberg::Vst::IEventList* out, Steinberg::int32 offset) noexcept;
 
-    /// Route one arp Slide step (R-028, R-113): arpEvents_[begin, end) are its
-    /// legato NoteOns. Each goes to the engine as a legato note of one batch and
-    /// to the MIDI output; then every arp note still open that is not in the
-    /// batch is released on both sinks, at the batch's last NoteOn.
-    void routeArpSlideBatch(Steinberg::Vst::ProcessData& data, size_t begin, size_t end,
-                            bool midiOut) noexcept;
+    /// Route one NoteOn of an arp Slide step (R-028, R-113) at sample `at`: the
+    /// step is the run of legato NoteOns around arpEvents_[index] (of `count`).
+    /// Each goes to the engine as a legato note of one batch and to the MIDI
+    /// output; at the batch's last NoteOn every arp note still open that is not
+    /// in the batch is released on both sinks, and External0 takes its pitch.
+    void routeArpSlideBatch(size_t index, size_t count, Steinberg::int32 at, bool midiOut, bool modSource) noexcept;
 
     // ==========================================================================
     // DSP Engine
