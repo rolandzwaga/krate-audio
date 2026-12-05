@@ -43,6 +43,8 @@
 //   optional: void onCell(std::size_t offset);  bool wantsCell() const;
 //   optional: void onControlTick(std::size_t offset);  bool wantsControlTick() const;
 //   optional: bool cutsRender(const Steinberg::Vst::Event&) const;   // default true
+//   optional: bool ignoresEvent(const Steinberg::Vst::Event&) const; // default false: an ignored event is never
+//             placed (no cut, no step-8 tick cut, never handed to onEvent; T3.44)
 //   optional: std::size_t nextCut(std::size_t from) const;  void onCut(std::size_t offset);
 //   optional: void snapToParameters();                            // first slice after reset(); opt-in
 //   optional: bool retargets(ParamID stepId, ParamID id) const;   // a Discrete / Trigger step of stepId re-targets
@@ -87,6 +89,11 @@
 // first controller tick strictly after its offset, whatever the host block. It
 // costs at most one extra cut per controller tick, none when the handler has no
 // onControlTick; nothing is flushed at a block end.
+//
+// Events the handler ignores (ignoresEvent true: a type the plugin does nothing
+// with) cost nothing: the cursor never places them (block_event_cursor.h), so
+// they are not pending, never cut, never feed step 8's tick cut and never reach
+// onEvent, in a rendering call and a zero-length call alike.
 //
 // A call with no samples, or with no usable output when the plugin needs one
 // (SliceOptions::needsAudioOut and resolveMainOut invalid; with
@@ -178,6 +185,10 @@ concept SliceHandlerHasCutsRender = requires(const H& h, const Steinberg::Vst::E
     { h.cutsRender(e) } -> std::convertible_to<bool>;
 };
 template <class H>
+concept SliceHandlerHasIgnoresEvent = requires(const H& h, const Steinberg::Vst::Event& e) {
+    { h.ignoresEvent(e) } -> std::convertible_to<bool>;
+};
+template <class H>
 concept SliceHandlerHasCutSource = requires(H& h, const H& ch, std::size_t offset) {
     { ch.nextCut(offset) } -> std::convertible_to<std::size_t>;
     h.onCut(offset);
@@ -225,12 +236,19 @@ template <class H>
     }
 }
 
+/// The handler's role for an event (the cursor's classifier): Ignore when ignoresEvent says so, else Cut or Store
+/// by cutsRender (default Cut). A handler that declares neither: every event cuts, as before.
 template <class H>
-[[nodiscard]] bool sliceCuts(const H& h, const Steinberg::Vst::Event& e) noexcept {
+[[nodiscard]] EventRole sliceCuts(const H& h, const Steinberg::Vst::Event& e) noexcept {
+    if constexpr (SliceHandlerHasIgnoresEvent<H>) {
+        if (static_cast<bool>(h.ignoresEvent(e))) {
+            return EventRole::Ignore;
+        }
+    }
     if constexpr (SliceHandlerHasCutsRender<H>) {
-        return static_cast<bool>(h.cutsRender(e));
+        return static_cast<bool>(h.cutsRender(e)) ? EventRole::Cut : EventRole::Store;
     } else {
-        return true;
+        return EventRole::Cut;
     }
 }
 

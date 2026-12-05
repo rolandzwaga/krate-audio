@@ -21,7 +21,8 @@
 // No event moves to the block start (BR-037: Ruinae's 1024-entry queue flushed
 // everything queued so far at sample 0 when it filled).
 //
-// The cut bit: cutsOf(event) is asked once per sorted event in begin().
+// The role: cutsOf(event) is asked once per read event in begin(). It returns
+// a bool (true: EventRole::Cut, false: EventRole::Store) or an EventRole.
 // Controller data must not cut the render (design section 1 point 6): Ruinae's
 // R-006 rule keeps the engine call count following the notes and the block
 // length, not the density of bend, expression and pressure data (500
@@ -30,6 +31,15 @@
 // call, never per slice. An overflow event always cuts. With the default
 // cutsOf (always true) nextCutOffset() == nextOffset() whenever an event is
 // pending: the cursor is Profundum's, bit for bit.
+//
+// An ignored event (EventRole::Ignore: a type the plugin does nothing with,
+// T3.44) is never placed: begin() skips it, so it is not pending, not counted
+// by nextOffset() or nextCutOffset(), never handed to onEvent (popDue and
+// applyAllNow alike) and takes no sorted capacity. begin() reads on until
+// kMaxSorted events that are not ignored are stored (an unreadable index
+// counts as one, as before); the overflow queue starts after the last index
+// read. Overflow events are not classified: past kMaxSorted stored events an
+// ignored one is handed over and cuts like any overflow event.
 //
 // Order of use per host block (the slice loop):
 //   begin(list, numSamples[, cutsOf]);
@@ -51,9 +61,13 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 
 namespace Krate::Plugins {
+
+/// What an event does to the render: Ignore (never placed), Store (handed over, no cut), Cut.
+enum class EventRole : std::uint8_t { Ignore, Store, Cut };
 
 namespace detail {
 
@@ -62,6 +76,16 @@ struct BlockEventCursorAlwaysCuts {
     constexpr bool operator()(const Steinberg::Vst::Event& /*event*/) const noexcept { return true; }
 };
 
+/// A classifier's answer as an EventRole: an EventRole as it is, a bool as Cut (true) or Store (false).
+template <class R>
+[[nodiscard]] constexpr EventRole toEventRole(R role) noexcept {
+    if constexpr (std::is_same_v<std::remove_cvref_t<R>, EventRole>) {
+        return role;
+    } else {
+        return static_cast<bool>(role) ? EventRole::Cut : EventRole::Store;
+    }
+}
+
 }  // namespace detail
 
 template <std::size_t kMaxSorted = 1024>
@@ -69,16 +93,17 @@ class BlockEventCursor {
     static_assert(kMaxSorted > 0 && kMaxSorted <= 0x7FFFFFFFu, "kMaxSorted must fit an int32 list index");
 
 public:
-    /// Reads the block's list. cutsOf: bool(const Event&), asked once per sorted event.
+    /// Reads the block's list. cutsOf: bool or EventRole (const Event&), asked once per read event; an ignored
+    /// event is skipped and takes no capacity.
     template <class CutsOf = detail::BlockEventCursorAlwaysCuts>
     void begin(Steinberg::Vst::IEventList* events, std::size_t total, CutsOf&& cutsOf = CutsOf{}) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per event
         events_ = events;
         total_ = total;
-        count_ = 0;
         numSorted_ = 0;
         next_ = 0;
         numCuts_ = 0;
         cutNext_ = 0;
+        overflowStart_ = kMaxSorted;
         overflowNext_ = kMaxSorted;
         overflowEnd_ = kMaxSorted;
         overflowMax_ = 0;
@@ -92,16 +117,23 @@ public:
         if (count <= 0) {
             return;
         }
-        count_ = count;
-        const std::size_t n = std::min(static_cast<std::size_t>(count), kMaxSorted);
-        for (std::size_t i = 0; i < n; ++i) {
+        const auto n = static_cast<std::size_t>(count);
+        std::size_t taken = 0;  // indices read that are not ignored (an unreadable one included)
+        std::size_t i = 0;
+        for (; i < n && taken < kMaxSorted; ++i) {
             Steinberg::Vst::Event e{};
             if (events->getEvent(static_cast<Steinberg::int32>(i), e) != Steinberg::kResultOk) {
+                ++taken;
                 continue;
             }
+            const EventRole role = detail::toEventRole(cutsOf(std::as_const(e)));
+            if (role == EventRole::Ignore) {
+                continue;
+            }
+            ++taken;
             const Entry entry{.offset = clampOffset(e.sampleOffset, total),
                               .listIndex = static_cast<std::int32_t>(i),
-                              .cuts = static_cast<bool>(cutsOf(std::as_const(e)))};
+                              .cuts = role == EventRole::Cut};
             std::size_t j = numSorted_;
             while (j > 0 && order_[j - 1u].offset > entry.offset) {
                 order_[j] = order_[j - 1u];
@@ -110,7 +142,9 @@ public:
             order_[j] = entry;
             ++numSorted_;
         }
-        overflowEnd_ = std::max(static_cast<std::size_t>(count), kMaxSorted);
+        overflowStart_ = i;
+        overflowNext_ = i;
+        overflowEnd_ = n;
         overflowMax_ = (numSorted_ > 0) ? order_[numSorted_ - 1u].offset : 0;
         for (std::size_t k = 0; k < numSorted_; ++k) {
             if (order_[k].cuts) {
@@ -161,14 +195,23 @@ public:
         }
     }
 
-    /// A zero-length call: onEvent(const Event&) for every readable event in LIST order (sorted and overflow
-    /// alike, no render), then the cursor is empty. Call it instead of popDue(), after begin().
+    /// A zero-length call: onEvent(const Event&) for every readable event that is not ignored, in LIST order (the
+    /// stored entries, then the overflow queue; no render), then the cursor is empty. Call it instead of popDue(),
+    /// after begin().
     template <class F>
     void applyAllNow(F&& onEvent) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per event
         if (events_ != nullptr) {
-            for (Steinberg::int32 i = 0; i < count_; ++i) {
-                Steinberg::Vst::Event e{};
-                if (events_->getEvent(i, e) == Steinberg::kResultOk) {
+            // The stored entries back into list order (already so after begin(list, 0): equal offsets keep it).
+            std::sort(order_.begin(), order_.begin() + static_cast<std::ptrdiff_t>(numSorted_),
+                      [](const Entry& a, const Entry& b) { return a.listIndex < b.listIndex; });
+            Steinberg::Vst::Event e{};
+            for (std::size_t k = 0; k < numSorted_; ++k) {
+                if (events_->getEvent(order_[k].listIndex, e) == Steinberg::kResultOk) {
+                    onEvent(std::as_const(e));
+                }
+            }
+            for (std::size_t i = overflowStart_; i < overflowEnd_; ++i) {
+                if (events_->getEvent(static_cast<Steinberg::int32>(i), e) == Steinberg::kResultOk) {
                     onEvent(std::as_const(e));
                 }
             }
@@ -230,12 +273,12 @@ private:
     Steinberg::Vst::IEventList* events_ = nullptr;
     Steinberg::Vst::Event pending_{};
     std::size_t total_ = 0;
-    Steinberg::int32 count_ = 0;
     std::size_t numSorted_ = 0;
     std::size_t next_ = 0;  // sorted-queue read index
     std::size_t numCuts_ = 0;
-    std::size_t cutNext_ = 0;                // cut-index read position
-    std::size_t overflowNext_ = kMaxSorted;  // overflow-queue list index
+    std::size_t cutNext_ = 0;                 // cut-index read position
+    std::size_t overflowStart_ = kMaxSorted;  // the first list index begin() did not read
+    std::size_t overflowNext_ = kMaxSorted;   // overflow-queue list index
     std::size_t overflowEnd_ = kMaxSorted;
     std::int32_t overflowMax_ = 0;  // the previous effective offset, seeded with the last sorted one
     std::int32_t pendingOffset_ = 0;

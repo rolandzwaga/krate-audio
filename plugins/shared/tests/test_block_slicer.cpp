@@ -867,6 +867,106 @@ TEST_CASE("HostBlockSlicer_ControllerDataDoesNotCut", "[shared][block-slicer]") 
 }
 
 // =====================================================================================================================
+// 4b. An event type the handler ignores never cuts the render (T3.44, ruling row T3.20, design 2.4)
+// =====================================================================================================================
+
+namespace {
+
+/// Note expressions do not cut and are stored for the controller tick; the tick itself is never wanted.
+class TickStoresExpressionsHandler : public MinimalHandler {
+public:
+    [[nodiscard]] static bool cutsRender(const Event& e) { return e.type != Event::kNoteExpressionValueEvent; }
+    void onControlTick(std::size_t offset) {
+        cur_ = callAbs + static_cast<std::int64_t>(offset);
+        add({.pos = cur_, .act = Act::Tick});
+    }
+    [[nodiscard]] static bool wantsControlTick() { return false; }
+};
+
+/// The same handler, declaring note expressions ignored.
+class TickIgnoresExpressionsHandler : public TickStoresExpressionsHandler {
+public:
+    [[nodiscard]] static bool ignoresEvent(const Event& e) { return e.type == Event::kNoteExpressionValueEvent; }
+};
+
+/// One 512 block: 2000 note expressions (offset 512k / 2000) and two notes (100, 300), sorted by offset.
+void fillIgnoredBlock(Krate::Test::EventList& events) {
+    events.clear();
+    const std::array<std::pair<int32, Event>, 2> notes{{{100, noteOn(60)}, {300, noteOn(64)}}};
+    std::size_t nextNote = 0;
+    for (int k = 0; k < 2000; ++k) {
+        const auto off = static_cast<int32>((k * 512) / 2000);
+        while (nextNote < notes.size() && notes[nextNote].first <= off) {
+            Event e = notes[nextNote].second;
+            e.sampleOffset = notes[nextNote].first;
+            events.addEvent(e);
+            ++nextNote;
+        }
+        Event e = expression(static_cast<double>(k) / 4096.0);
+        e.sampleOffset = off;
+        events.addEvent(e);
+    }
+}
+
+using SpanList = std::vector<std::pair<std::int64_t, std::uint32_t>>;
+
+SpanList spansOf(const std::vector<LogEntry>& log) {
+    SpanList spans;
+    for (const auto& r : rendersOf(log)) spans.emplace_back(r.pos, r.id);
+    return spans;
+}
+
+}  // namespace
+
+TEST_CASE("BlockSlicer_IgnoredEventsNeverCut", "[shared][block-slicer]") {
+    Krate::Test::EventList events;
+    fillIgnoredBlock(events);
+    REQUIRE(events.getEventCount() == 2002);
+
+    SECTION("ignored: exactly the two note cuts, only the notes reach onEvent") {
+        Rig rig(44100.0);
+        TickIgnoresExpressionsHandler h;
+        rig.call(h, 512, nullptr, &events);
+        CHECK(spansOf(h.log) == SpanList{{0, 100}, {100, 200}, {300, 212}});
+        CHECK(countOf(h.log, Act::Render) == 3u);
+        CHECK(countOf(h.log, Act::Event) == 2u);
+    }
+
+    SECTION("ignored in a zero-length call: only the notes reach onEvent") {
+        Rig rig(44100.0);
+        TickIgnoresExpressionsHandler h;
+        rig.call(h, 0, nullptr, &events);
+        CHECK(countOf(h.log, Act::Render) == 0u);
+        CHECK(countOf(h.log, Act::Event) == 2u);
+    }
+
+    SECTION("not ignored (no ignoresEvent): stored, so every controller tick after a pending one cuts") {
+        Rig rig(44100.0);
+        TickStoresExpressionsHandler h;
+        rig.call(h, 512, nullptr, &events);
+        CHECK(spansOf(h.log) == SpanList{{0, 64},   {64, 36},  {100, 28}, {128, 64}, {192, 64},
+                                         {256, 44}, {300, 20}, {320, 64}, {384, 64}, {448, 64}});
+        CHECK(countOf(h.log, Act::Event) == 2002u);
+    }
+
+    SECTION("the cursor: ignored events take no capacity, so 2000 of them leave no overflow event to cut") {
+        auto cursor = std::make_unique<Krate::Plugins::BlockEventCursor<1024>>();
+        cursor->begin(&events, 512, [](const Event& e) {
+            return e.type == Event::kNoteExpressionValueEvent ? Krate::Plugins::EventRole::Ignore
+                                                              : Krate::Plugins::EventRole::Cut;
+        });
+        REQUIRE(cursor->hasPending());
+        CHECK(cursor->nextOffset() == 100u);
+        CHECK(cursor->nextCutOffset() == 100u);
+        std::vector<std::uint16_t> types;
+        cursor->popDue(511, [&](const Event& e) { types.push_back(e.type); });
+        CHECK(types == std::vector<std::uint16_t>{Event::kNoteOnEvent, Event::kNoteOnEvent});
+        CHECK_FALSE(cursor->hasPending());
+        CHECK(cursor->nextCutOffset() == 512u);
+    }
+}
+
+// =====================================================================================================================
 // 5. A pending curve value is delivered, as it stood one sample earlier, before a step
 // =====================================================================================================================
 
