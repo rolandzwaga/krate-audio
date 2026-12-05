@@ -1698,3 +1698,71 @@ TEST_CASE("HostBlockSlicer_AllocatesNothing", "[shared][block-slicer]") {
     }
     CHECK(probe > 0u);
 }
+
+// =====================================================================================================================
+// AutomationPolicy::ContinuousFine (ruling "T3.20 (3)", 2026-12-05): the host curve, linear between its points as
+// Continuous, delivered at every fine control tick. The values depend on the curve alone, never on the host's blocks.
+// =====================================================================================================================
+
+TEST_CASE("BlockSlicer_ContinuousFineIsBlockInvariant", "[shared][block-slicer]") {
+    constexpr std::int64_t kLength = 10000;
+    constexpr std::int64_t kTick = 64;  // the Rig's controller clock
+    Script script;
+    script.ramps = {ScriptRamp{.p0 = 1000, .p1 = 9000, .id = 1, .held = 0.2, .from = 0.2, .to = 0.8}};
+    const ScriptRamp ramp = script.ramps[0];
+
+    const auto run = [&script](double fs, const std::vector<std::size_t>& sizes, HostModel model) {
+        Rig rig(fs);
+        ScriptHost host(script, model);
+        Krate::TestSupport::ProcessAllocationDetail::Changes changes(8);
+        Krate::Test::EventList events;
+        MinimalHandler h;  // no onControlTick: only the pending ContinuousFine curve stops a slice at a fine tick
+        h.policy = [](ParamID) { return AutomationPolicy::ContinuousFine; };
+        std::int64_t s = 0;
+        for (const std::size_t n : sizes) {
+            host.fill(changes, events, s, n);
+            rig.call(h, n, &changes, &events);
+            s += static_cast<std::int64_t>(n);
+        }
+        std::vector<LogEntry> params;
+        for (const auto& e : h.log) {
+            if (e.act == Act::Param) params.push_back(e);
+        }
+        return params;
+    };
+
+    // The linear curve at every fine tick from the first point (999 or 1000) to the first tick at or after the last.
+    std::vector<LogEntry> expected;
+    for (std::int64_t t = kTick * 16; t <= kTick * 141; t += kTick) {
+        expected.push_back({.pos = t,
+                            .act = Act::Param,
+                            .id = 1,
+                            .value = ramp.at(t),
+                            .policy = static_cast<int>(AutomationPolicy::ContinuousFine)});
+    }
+    REQUIRE(expected.front().pos == 1024);
+    REQUIRE(expected.back().pos == 9024);  // the first tick after the last point (9000): the held 0.8
+
+    const auto varying = varyingPlan(kLength);
+    const std::vector<Plan> plans = {
+        {.name = "512", .sizes = fixedPlan(512, kLength)},
+        {.name = "1", .sizes = fixedPlan(1, kLength)},
+        {.name = "64", .sizes = fixedPlan(64, kLength)},
+        {.name = "4096", .sizes = fixedPlan(4096, kLength)},
+        {.name = "varying", .sizes = varying},
+        {.name = "varying+zero", .sizes = withZeroCalls(varying, kZeroCallPositions)},
+    };
+    for (const double fs : {44100.0, 48000.0, 192000.0}) {
+        for (const HostModel model : {HostModel::BlockEdgeKnots, HostModel::OneKnotPerBlock}) {
+            for (const Plan& plan : plans) {
+                INFO("fs " << fs << (model == HostModel::BlockEdgeKnots ? " BlockEdgeKnots" : " OneKnotPerBlock")
+                           << " plan " << plan.name);
+                const auto got = run(fs, plan.sizes, model);
+                const auto d = firstDifference(expected, got);
+                INFO("expected " << describe(expected, d) << " got " << describe(got, d) << " (" << got.size()
+                                 << " deliveries, " << expected.size() << " expected)");
+                CHECK(d == -1);
+            }
+        }
+    }
+}

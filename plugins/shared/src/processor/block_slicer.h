@@ -61,7 +61,8 @@
 //      it stood one sample before p (BlockAutomation::deliverPendingBefore);
 //   2. Discrete and Trigger points with offset <= p, in queue order;
 //   3. at a cell tick: the Continuous curve values at p, then onCell(p) (if
-//      wanted); at a controller tick: the Controller values, then
+//      wanted); at a controller tick: the Controller values, then the
+//      ContinuousFine curve values at p, then
 //      onControlTick(p) (if wanted). The state-load request is read before
 //      every curve delivery (steps 1 and 3): raised mid-call, pending values are
 //      dropped first and one push follows;
@@ -146,7 +147,7 @@ struct SliceClock {
 
 struct SliceClocks {
     SliceClock cell;           // reference cell: Continuous delivery and onCell
-    SliceClock controller;     // fine tick: Controller delivery and onControlTick
+    SliceClock controller;     // fine tick: Controller and ContinuousFine delivery and onControlTick
     std::size_t maxSlice = 0;  // cap in samples, cut on the absolute position (0: none); a constexpr multiple of 512
 };
 
@@ -324,6 +325,7 @@ void renderSliced(std::size_t total, Cursor& cursor, Automation& automation, con
         if (controller != nullptr && controller->atTick()) {
             takeStateLoad();
             automation.deliverCurves(AutomationPolicy::Controller, p, onValue);
+            automation.deliverCurves(AutomationPolicy::ContinuousFine, p, onValue);
             if constexpr (detail::SliceHandlerHasOnControlTick<H>) {
                 if (detail::sliceWantsControlTick(h)) {
                     h.onControlTick(p);
@@ -366,7 +368,8 @@ void renderSliced(std::size_t total, Cursor& cursor, Automation& automation, con
             end = std::min(end, p + detail::samplesToTickAfter(*cell));
         }
         if (controller != nullptr &&
-            (automation.curvePending(AutomationPolicy::Controller) || detail::sliceWantsControlTick(h))) {
+            (automation.curvePending(AutomationPolicy::Controller) ||
+             automation.curvePending(AutomationPolicy::ContinuousFine) || detail::sliceWantsControlTick(h))) {
             end = std::min(end, p + detail::samplesToTickAfter(*controller));
         }
         if (clocks.maxSlice > 0) {

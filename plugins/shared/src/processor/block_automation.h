@@ -20,6 +20,8 @@
 // Policies (policyOf(id), asked once per queue per call):
 //   Continuous  the host's automation curve, delivered at reference-cell ticks
 //   Controller  every point a step, delivered at the fine control tick
+//   ContinuousFine  the Continuous curve (rules 2 and 3), delivered at the fine
+//               control tick (ruling "T3.20 (3)", 2026-12-05)
 //   Discrete    every point a step at its sample offset
 //   Trigger     every point visited in order at its offset
 //   Pedal       transitions only (down = value >= 0.5), at their offsets
@@ -62,7 +64,7 @@
 //   6. A zero-length call: the caller pops the steps at once; its curve points
 //      stay pending at the next call's start S, exactly as if they arrived at
 //      offset 0 of the next call.
-//   7. deliverPendingBefore(offset): every pending Continuous / Controller value
+//   7. deliverPendingBefore(offset): every pending curve or Controller value
 //      as it stood at S + offset - 1 (the slicer calls it before a Discrete or
 //      Trigger point is delivered at offset; stepDue() tells it one is). Call
 //      order beats sample position (ruling T3.3 (a)): before a step at offset
@@ -119,6 +121,7 @@ namespace Krate::Plugins {
 enum class AutomationPolicy : std::uint8_t {
     Continuous,  // the host's automation curve; delivered at reference-cell ticks
     Controller,  // every point a step, as its MIDI message was; delivered at the fine control tick
+    ContinuousFine,  // the host's automation curve, as Continuous; delivered at the fine control tick (ruling T3.20 (3))
     Discrete,    // every point is a step at its sample offset (stepCount > 0)
     Trigger,     // every point visited in order at its offset; the plugin fires on value >= 0.5
     Pedal,       // transitions only, at their offsets, after the notes at the same offset
@@ -223,7 +226,7 @@ public:
             }
             std::uint32_t entryIndex = kNoEntry;
             if (policy == AutomationPolicy::Continuous || policy == AutomationPolicy::Controller ||
-                policy == AutomationPolicy::Pedal) {
+                policy == AutomationPolicy::ContinuousFine || policy == AutomationPolicy::Pedal) {
                 entryIndex = findOrInsert(id);
                 if (entryIndex == kNoEntry) {
                     policy = AutomationPolicy::Discrete;  // the table is full (rule 11)
@@ -236,7 +239,8 @@ public:
             if (stored == 0) {
                 continue;
             }
-            if (policy == AutomationPolicy::Continuous || policy == AutomationPolicy::Controller) {
+            if (policy == AutomationPolicy::Continuous || policy == AutomationPolicy::Controller ||
+                policy == AutomationPolicy::ContinuousFine) {
                 addCurvePoints(entryIndex, policy, first, stored);
             } else {
                 addSteps(id, policy, first, stored);
@@ -315,7 +319,8 @@ public:
         return false;
     }
 
-    /// A tick of `clockClass` (Continuous: the reference cell; Controller: the fine control tick) at tickOffset.
+    /// A tick of `clockClass` (Continuous: the reference cell; Controller, ContinuousFine: the fine control tick) at
+    /// tickOffset.
     template <class F>
     void deliverCurves(AutomationPolicy clockClass, std::size_t tickOffset, F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per curve value
         const std::int64_t x = start_ + static_cast<std::int64_t>(tickOffset);
@@ -596,7 +601,8 @@ private:
             e.forceFrom = start_ + pool_[first].offset;  // the first own point after a step of an earlier call
         }
         if (!e.pending) {
-            e.episodeStart = (policy == AutomationPolicy::Continuous && e.holdKnown) ? start_ - 1 : pointPos(e, 0);
+            const bool curve = policy == AutomationPolicy::Continuous || policy == AutomationPolicy::ContinuousFine;
+            e.episodeStart = (curve && e.holdKnown) ? start_ - 1 : pointPos(e, 0);
             addPending(index);
         }
         mirrors_[index].store((static_cast<std::uint64_t>(e.id) << 32u) |
