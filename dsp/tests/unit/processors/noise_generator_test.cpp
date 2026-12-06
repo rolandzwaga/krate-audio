@@ -2788,3 +2788,185 @@ TEST_CASE("NoiseGenerator_SetSeedIsOptInAndReproducible", "[noise_generator][vor
         REQUIRE(std::abs(correlation) <= 0.05f);
     }
 }
+
+// ==============================================================================
+// BR-104: VinylCrackle, Velvet and VinylRumble keep level and spectrum in Hz
+// ==============================================================================
+// The 24 bands are those of the block-rate probe (tests/test_helpers/block_rate_probe.h:
+// kNumBands = 24, kBandLoHz = 40, kBandHiHz = 16000, the -60 dB masking floor).
+// That header pulls in the VST3 SDK and cannot be included in a dsp test target,
+// so the same bands are computed here, from a Welch power spectral density in
+// physical units (power per Hz), so that renders at different rates compare
+// directly.
+
+namespace {
+
+constexpr int kBr104NumBands = 24;
+constexpr double kBr104BandLoHz = 40.0;
+constexpr double kBr104BandHiHz = 16000.0;
+
+/// In-place iterative radix-2 FFT of re/im (size a power of two).
+void br104Fft(std::vector<double>& re, std::vector<double>& im) {
+    const std::size_t n = re.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            std::swap(re[i], re[j]);
+            std::swap(im[i], im[j]);
+        }
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * 3.14159265358979323846 / static_cast<double>(len);
+        const double wr = std::cos(ang);
+        const double wi = std::sin(ang);
+        for (std::size_t i = 0; i < n; i += len) {
+            double cr = 1.0;
+            double ci = 0.0;
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::size_t a = i + k;
+                const std::size_t b = a + len / 2;
+                const double tr = re[b] * cr - im[b] * ci;
+                const double ti = re[b] * ci + im[b] * cr;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+                const double ncr = cr * wr - ci * wi;
+                ci = cr * wi + ci * wr;
+                cr = ncr;
+            }
+        }
+    }
+}
+
+/// Adds the power (Welch PSD integrated over each band, Hann, 50 % overlap,
+/// frames of at least 0.5 s) of x to bands.
+void br104AccumulateBandPower(const std::vector<float>& x, double fs, std::array<double, kBr104NumBands>& bands) {
+    std::size_t n = 1;
+    while (static_cast<double>(n) < fs * 0.5) n <<= 1;
+    std::vector<double> window(n);
+    double windowPower = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        window[i] = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979323846 * static_cast<double>(i) / static_cast<double>(n));
+        windowPower += window[i] * window[i];
+    }
+    const double df = fs / static_cast<double>(n);
+    const double ratio = std::pow(kBr104BandHiHz / kBr104BandLoHz, 1.0 / kBr104NumBands);
+    std::array<double, kBr104NumBands> acc{};
+    std::size_t frames = 0;
+    std::vector<double> re(n);
+    std::vector<double> im(n);
+    for (std::size_t start = 0; start + n <= x.size(); start += n / 2) {
+        for (std::size_t i = 0; i < n; ++i) {
+            re[i] = static_cast<double>(x[start + i]) * window[i];
+            im[i] = 0.0;
+        }
+        br104Fft(re, im);
+        for (std::size_t k = 1; k < n / 2; ++k) {
+            const double f = static_cast<double>(k) * df;
+            if (f < kBr104BandLoHz || f >= kBr104BandHiHz) continue;
+            const int b = std::min(kBr104NumBands - 1,
+                                   static_cast<int>(std::floor(std::log(f / kBr104BandLoHz) / std::log(ratio))));
+            // One-sided PSD (power per Hz) times the bin width.
+            acc[static_cast<std::size_t>(b)] += 2.0 * (re[k] * re[k] + im[k] * im[k]) / (fs * windowPower) * df;
+        }
+        ++frames;
+    }
+    REQUIRE(frames > 0);
+    for (int b = 0; b < kBr104NumBands; ++b)
+        bands[static_cast<std::size_t>(b)] += acc[static_cast<std::size_t>(b)] / static_cast<double>(frames);
+}
+
+struct Br104Measurement {
+    double levelDb = 0.0;                            // in-band (40 Hz - 16 kHz) level
+    std::array<double, kBr104NumBands> bandsDb{};    // with the probe's -60 dB floor
+};
+
+/// Renders `type` alone at kDefaultLevelDb (master 0 dB) in 512-sample
+/// process() calls, once per seed, and averages the band powers over the seeds.
+Br104Measurement br104Measure(NoiseType type, double fs, double seconds, const std::vector<std::uint32_t>& seeds) {
+    std::array<double, kBr104NumBands> power{};
+    for (const std::uint32_t seed : seeds) {
+        NoiseGenerator gen;
+        gen.setSeed(seed);
+        gen.prepare(static_cast<float>(fs), 512);
+        gen.setNoiseEnabled(type, true);
+        gen.setNoiseLevel(type, NoiseGenerator::kDefaultLevelDb);
+        gen.setMasterLevel(0.0f);
+        if (type == NoiseType::VinylCrackle)
+            gen.setCrackleParams(NoiseGenerator::kMaxCrackleDensity, NoiseGenerator::kMinLevelDb);
+
+        // Let the 5 ms level smoothers settle (0.1 s, the same time at every rate).
+        const auto settle = static_cast<std::size_t>(fs * 0.1);
+        const auto length = static_cast<std::size_t>(fs * seconds);
+        std::vector<float> scratch(512);
+        for (std::size_t done = 0; done < settle; done += 512) gen.process(scratch.data(), 512);
+        std::vector<float> x(length);
+        for (std::size_t done = 0; done < length; done += 512)
+            gen.process(x.data() + done, std::min<std::size_t>(512, length - done));
+        br104AccumulateBandPower(x, fs, power);
+    }
+    Br104Measurement m;
+    double total = 0.0;
+    double mx = 0.0;
+    for (double& p : power) {
+        p /= static_cast<double>(seeds.size());
+        total += p;
+        mx = std::max(mx, p);
+    }
+    m.levelDb = 10.0 * std::log10(std::max(total, 1e-300));
+    for (int b = 0; b < kBr104NumBands; ++b)
+        m.bandsDb[static_cast<std::size_t>(b)] =
+            10.0 * std::log10(std::max(power[static_cast<std::size_t>(b)], mx * 1e-6 + 1e-300));
+    return m;
+}
+
+double br104BandDistanceDb(const Br104Measurement& a, const Br104Measurement& b) {
+    double s2 = 0.0;
+    for (int i = 0; i < kBr104NumBands; ++i) {
+        const double d = a.bandsDb[static_cast<std::size_t>(i)] - b.bandsDb[static_cast<std::size_t>(i)];
+        s2 += d * d;
+    }
+    return std::sqrt(s2 / kBr104NumBands);
+}
+
+} // namespace
+
+TEST_CASE("NoiseGenerator: crackle, velvet and rumble keep level and spectrum in Hz at every rate (BR-104)",
+          "[noise][rate][block-rate]") {
+    struct TypeCase {
+        NoiseType type;
+        const char* name;
+        double seconds;
+        std::vector<std::uint32_t> seeds;
+    };
+    const std::vector<TypeCase> cases = {
+        {NoiseType::VinylCrackle, "VinylCrackle", 30.0, {11u, 12u, 13u, 14u}},
+        {NoiseType::Velvet, "Velvet", 10.0, {21u}},
+        {NoiseType::VinylRumble, "VinylRumble", 30.0, {31u}},
+        {NoiseType::White, "White (control)", 10.0, {41u}},
+    };
+    constexpr std::array<double, 5> kRates = {48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+    for (const TypeCase& tc : cases) {
+        const Br104Measurement ref = br104Measure(tc.type, 44100.0, tc.seconds, tc.seeds);
+        for (const double fs : kRates) {
+            const Br104Measurement here = br104Measure(tc.type, fs, tc.seconds, tc.seeds);
+            const double levelDiff = here.levelDb - ref.levelDb;
+            const double dist = br104BandDistanceDb(here, ref);
+            INFO(tc.name << " at " << fs << " Hz: in-band level " << here.levelDb << " dB vs " << ref.levelDb
+                         << " dB at 44.1k (" << levelDiff << " dB), 24-band distance " << dist << " dB");
+            CHECK(std::abs(levelDiff) <= 0.5);
+            CHECK(dist <= 1.5);
+        }
+    }
+
+    // The crackle level statistic: the same 44.1 kHz render with another seed set
+    // stays within 0.2 dB, so 4 x 30 s is enough to resolve the 0.5 dB bar.
+    const Br104Measurement crackleA = br104Measure(NoiseType::VinylCrackle, 44100.0, 30.0, {11u, 12u, 13u, 14u});
+    const Br104Measurement crackleB = br104Measure(NoiseType::VinylCrackle, 44100.0, 30.0, {51u, 52u, 53u, 54u});
+    INFO("VinylCrackle 44.1k seed sets: " << crackleA.levelDb << " dB vs " << crackleB.levelDb << " dB");
+    CHECK(std::abs(crackleA.levelDb - crackleB.levelDb) <= 0.2);
+}

@@ -5927,3 +5927,97 @@ TEST_CASE("VoiceDelay_Sweep_NoZipper", "[systems][harmonizer][click]") {
         }
     }
 }
+
+// ==============================================================================
+// Block-rate audit T5.7 (BR-045): the PhaseVocoder harmony's lag behind the dry
+// signal is the same in ms at every rate (bar B2).
+// ==============================================================================
+
+namespace {
+
+/// The shared-analysis path's lag at 44.1 kHz, measured (2026-12-06, MSVC:
+/// 92.381 ms): the mean energy centroid of eight band-limited clicks' harmony a
+/// fifth up, minus the click's own centroid, voice delay 0. About one frame
+/// (4096 samples; the frame lands on the sample that completes it), not the
+/// 5120 the shifter reports. The centroid, not a threshold: the phase vocoder
+/// smears a click over the frames that hold it, and the smear scales with the
+/// frame (85.3 ms at 48 kHz against 92.9 ms at 44.1).
+constexpr double kPvSharedLagAt44k1Samples = 4074.0;
+
+/// Arrival (energy centroid, ms after the click) of a click's harmony through
+/// processWetOnly: one voice a fifth up, PhaseVocoder, the given voice delay.
+double pvHarmonyArrivalMs(double fs, float voiceDelayMs) {
+    Krate::DSP::HarmonizerEngine engine;
+    engine.setPitchShiftMode(Krate::DSP::PitchMode::PhaseVocoder);
+    engine.prepare(fs, 512);
+    engine.setHarmonyMode(Krate::DSP::HarmonyMode::Chromatic);
+    engine.setWetLevel(0.0f);
+    engine.setNumVoices(1);
+    engine.setVoiceInterval(0, 7);
+    engine.setVoiceLevel(0, 0.0f);
+    engine.setVoicePan(0, 0.0f);
+    engine.setVoiceDelay(0, voiceDelayMs);
+    engine.snapParameters();
+
+    // Eight band-limited clicks (a 1 kHz tone under a 4 ms Hann window, the
+    // same sound at every rate) 250 ms apart from 50 ms on: one click's centroid
+    // moves with where it falls on the hop grid; the mean of the eight does not.
+    constexpr int kClicks = 8;
+    const auto spacing = static_cast<std::size_t>(std::llround(0.25 * fs));
+    const auto first = static_cast<std::size_t>(std::llround(0.05 * fs));
+    const std::size_t n = first + spacing * kClicks;
+    std::vector<float> in(n, 0.0f);
+    const auto burstLen = static_cast<std::size_t>(std::llround(0.004 * fs));
+    double burstNum = 0.0;
+    double burstDen = 0.0;
+    for (std::size_t i = 0; i < burstLen; ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * Krate::DSP::kPi * static_cast<double>(i) /
+                                              static_cast<double>(burstLen - 1));
+        const auto v = static_cast<float>(w * std::sin(2.0 * Krate::DSP::kPi * 1000.0 * static_cast<double>(i) / fs));
+        for (int c = 0; c < kClicks; ++c) in[first + spacing * static_cast<std::size_t>(c) + i] = v;
+        burstNum += static_cast<double>(v) * v * static_cast<double>(i);
+        burstDen += static_cast<double>(v) * v;
+    }
+    const double burstCentroid = burstNum / burstDen;
+    std::vector<float> outL(n, 0.0f);
+    std::vector<float> outR(n, 0.0f);
+    std::vector<float> dryGain(n, 0.0f);
+    for (std::size_t at = 0; at < n; at += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - at);
+        engine.processWetOnly(in.data() + at, outL.data() + at, outR.data() + at, dryGain.data() + at, len);
+    }
+    double sum = 0.0;
+    for (int c = 0; c < kClicks; ++c) {
+        const std::size_t clickAt = first + spacing * static_cast<std::size_t>(c);
+        double num = 0.0;
+        double den = 0.0;
+        for (std::size_t i = clickAt; i < clickAt + spacing; ++i) {
+            const double e = static_cast<double>(outL[i]) * outL[i] + static_cast<double>(outR[i]) * outR[i];
+            num += e * static_cast<double>(i - clickAt);
+            den += e;
+        }
+        REQUIRE(den > 0.0);
+        sum += num / den - burstCentroid;
+    }
+    return 1000.0 * (sum / kClicks) / fs;
+}
+
+}  // namespace
+
+TEST_CASE("HarmonizerEngine_PhaseVocoderWetLagEqualInMs", "[systems][harmonizer][rate]") {
+    const double lag44Ms = 1000.0 * kPvSharedLagAt44k1Samples / 44100.0;  // 92.38 ms
+    const double measured44Ms = pvHarmonyArrivalMs(44100.0, 0.0f);
+    INFO("44.1 kHz harmony arrival " << measured44Ms << " ms");
+    REQUIRE(std::abs(measured44Ms - lag44Ms) <= 1.0);
+
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        INFO("fs " << fs);
+        const double arrival = pvHarmonyArrivalMs(fs, 0.0f);
+        INFO("harmony arrival " << arrival << " ms, reference " << lag44Ms << " ms");
+        CHECK(std::abs(arrival - lag44Ms) <= 1.0);
+
+        const double delayed = pvHarmonyArrivalMs(fs, 20.0f);
+        INFO("with 20 ms voice delay: " << delayed << " ms, reference " << (lag44Ms + 20.0) << " ms");
+        CHECK(std::abs(delayed - (lag44Ms + 20.0)) <= 1.0);
+    }
+}

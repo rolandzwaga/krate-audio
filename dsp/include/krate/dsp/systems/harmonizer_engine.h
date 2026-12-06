@@ -178,9 +178,10 @@ public:
         // Same window size as the per-voice detectors in PitchSyncGranularShifter
         sharedPitchDetector_.prepare(sampleRate, PitchDetector::fullRangeWindowSize(sampleRate));
 
-        // Prepare shared-analysis resources for PhaseVocoder mode (spec 065)
-        constexpr auto fftSize = PitchShiftProcessor::getPhaseVocoderFFTSize();
-        constexpr auto hopSize = PitchShiftProcessor::getPhaseVocoderHopSize();
+        // Prepare shared-analysis resources for PhaseVocoder mode (spec 065),
+        // at the frame the prepared voices use at this rate (T5.7)
+        const auto fftSize = voices_[0].pitchShifter.getPhaseVocoderActiveFftSize();
+        const auto hopSize = voices_[0].pitchShifter.getPhaseVocoderActiveHopSize();
         sharedStft_.prepare(fftSize, hopSize, WindowType::Hann);
         sharedAnalysisSpectrum_.prepare(fftSize);
         pvVoiceScratch_.resize(maxBlockSize, 0.0f);
@@ -575,6 +576,8 @@ private:
                 voice.pitchShifter.pullSharedAnalysisOutput(
                     pvVoiceScratch_.data(), toPull);
             }
+            // The frame lag at 44.1 kHz in ms (T5.7): 0 samples at 44.1 kHz.
+            voice.pitchShifter.padSharedOutput(pvVoiceScratch_.data(), numSamples);
 
             // FR-025: Apply per-voice delay POST-pitch in PV mode
             applyOnsetDelay(voice, pvVoiceScratch_.data(),
@@ -970,10 +973,14 @@ private:
     /// The pitch smoother follows the voice's real target (in cellStart(), on
     /// the cell grid), so an unmuted voice starts at its interval rather than
     /// gliding from unison (R-179). The onset delay follows the shifter here,
-    /// so its line is written with the silence the voice produces.
+    /// so its line is written with the silence the voice produces, and so
+    /// does the shifter's lag pad (T5.7), so an unmuted voice stays aligned.
     void advanceMutedVoice(Voice& voice, std::size_t numSamples) noexcept {
         voice.levelSmoother.advanceSamples(numSamples);
         voice.panSmoother.advanceSamples(numSamples);
+        std::fill(pvVoiceScratch_.begin(),
+                  pvVoiceScratch_.begin() + static_cast<std::ptrdiff_t>(numSamples), 0.0f);
+        voice.pitchShifter.padSharedOutput(pvVoiceScratch_.data(), numSamples);
         for (std::size_t s = 0; s < numSamples; ++s) {
             voice.delayLine.write(0.0f);
             (void)nextDelaySamples(voice);

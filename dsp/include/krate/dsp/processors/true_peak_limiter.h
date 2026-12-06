@@ -35,6 +35,7 @@
 
 #pragma once
 
+#include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/oversampler.h>
 #include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 
@@ -83,6 +84,13 @@ public:
 
         // G14-1 look-ahead (opt-in): the delay line, the required-gain window (R + 1) and the min window (R),
         // R the gain ramp: N, or N - kInterpHalfTaps with the interpolating detector (MB-241).
+        // Block-rate T5.1: a look-ahead given in ms resolves here, at this rate.
+        if (lookaheadMsRequested_ >= 0.0)
+        {
+            const double samples = std::clamp(lookaheadMsRequested_ * sampleRate / 1000.0, 0.0,
+                                              static_cast<double>(kMaxLookaheadSamples));
+            lookaheadRequested_ = static_cast<std::size_t>(std::llround(samples));
+        }
         lookahead_ = lookaheadRequested_;
         interpEngaged_ = interpRequested_ && lookahead_ >= 2 * kInterpHalfTaps;
         ramp_ = interpEngaged_ ? lookahead_ - kInterpHalfTaps : lookahead_;
@@ -142,10 +150,20 @@ public:
     /// clipper). The one-pole release still bounds how fast the gain rises. Configuration-time: takes
     /// effect at the next prepare(), which allocates the delay; clamped to [0, kMaxLookaheadSamples].
     /// Adds N samples of latency: the owner reports lookaheadSamples() to its host.
+    /// The look-ahead can also be given as a time (setLookaheadMs, block-rate audit T5.1): prepare() resolves
+    /// it to llround(ms x fs / 1000) samples at its rate, clamped the same way, so the look-ahead and the
+    /// reported latency are the same milliseconds at every rate. Of the two setters, the last one called
+    /// before prepare() wins.
     static constexpr std::size_t kMaxLookaheadSamples = 1024;
     void setLookaheadSamples(std::size_t samples) noexcept
     {
         lookaheadRequested_ = std::min(samples, kMaxLookaheadSamples);
+        lookaheadMsRequested_ = -1.0;   // samples were requested: cancels a pending time
+    }
+    /// The look-ahead as a time, resolved at the next prepare(); a non-finite or negative ms gives 0.
+    void setLookaheadMs(double ms) noexcept
+    {
+        lookaheadMsRequested_ = (detail::isFinite(ms) && ms > 0.0) ? ms : 0.0;
     }
     /// The look-ahead engaged by the last prepare() (0 when off).
     [[nodiscard]] std::size_t lookaheadSamples() const noexcept { return lookahead_; }
@@ -459,6 +477,7 @@ private:
 
     // G14-1 opt-in look-ahead (all sized at prepare(); empty when off)
     std::size_t lookaheadRequested_ = 0;
+    double lookaheadMsRequested_ = -1.0;       // T5.1: a pending time in ms; negative = samples were requested
     std::size_t lookahead_ = 0;
     std::vector<float> laDelayL_, laDelayR_;   // the N-sample audio delay
     std::vector<float> laReq_;                 // required gain, last N + 1 samples

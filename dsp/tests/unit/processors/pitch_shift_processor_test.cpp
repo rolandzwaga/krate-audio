@@ -15,6 +15,10 @@
 #include <krate/dsp/core/pitch_utils.h>
 #include <krate/dsp/primitives/fft.h>
 #include <spectral_analysis.h>
+#include <krate/dsp/core/rate_reference.h>
+#include <allocation_detector.h>
+#include <octave_band_energy.h>
+#include "dsp_partition_check.h"
 
 #include <algorithm>
 #include <array>
@@ -23,6 +27,7 @@
 #include <limits>
 #include <numeric>
 #include <random>
+#include <span>
 #include <vector>
 
 using namespace Krate::DSP;
@@ -3873,5 +3878,185 @@ TEST_CASE("PitchShiftProcessor processWithSharedAnalysis is no-op for non-PhaseV
             size_t pulled = processor.pullSharedAnalysisOutput(nullptr, 0);
             REQUIRE(pulled == 0);
         }
+    }
+}
+
+// ==============================================================================
+// Block-rate audit T5.7 (BR-045): the phase vocoder's STFT follows the rate and
+// its latency is 116.1 ms (5120 samples at 44.1 kHz) at every rate (bar B2).
+// ==============================================================================
+
+namespace {
+
+constexpr std::array<double, 6> kPvRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+PitchShiftProcessor pvMakeAt(double fs, std::size_t maxBlock) {
+    PitchShiftProcessor p;
+    p.prepare(fs, maxBlock);
+    p.setMode(PitchMode::PhaseVocoder);
+    p.setSemitones(7.0f);
+    p.snapParameters();  // no glide from unison (reset() would restart one)
+    return p;
+}
+
+std::vector<float> pvRender(PitchShiftProcessor& p, const std::vector<float>& in, std::size_t block) {
+    std::vector<float> out(in.size(), 0.0f);
+    for (std::size_t at = 0; at < in.size(); at += block) {
+        p.process(in.data() + at, out.data() + at, std::min(block, in.size() - at));
+    }
+    return out;
+}
+
+/// Arrival time of a click's response, in samples after `clickAt`: the energy centroid of the output.
+/// A phase vocoder at +7 st smears a click over the frames that hold it (its -20 dB edge reads 55 ms at
+/// 44.1 kHz, about 40 % of a frame early), so a threshold measures the smear, which scales with the frame
+/// (85.3 ms at 48 kHz against 92.9 ms at 44.1). The centroid of the Hann-weighted frames is the stage lag.
+double pvArrivalSamples(const std::vector<float>& y, std::size_t clickAt) {
+    double num = 0.0;
+    double den = 0.0;
+    for (std::size_t i = clickAt; i < y.size(); ++i) {
+        const double e = static_cast<double>(y[i]) * static_cast<double>(y[i]);
+        num += e * static_cast<double>(i - clickAt);
+        den += e;
+    }
+    return den > 0.0 ? num / den : -1.0;
+}
+
+/// Writes a band-limited click at `at`: a 1 kHz tone under a 4 ms Hann window, the same sound in physical units
+/// at every rate (a one-sample click holds content up to fs / 2, which the shifter treats differently per rate).
+/// Returns the burst's own energy centroid in samples after `at`.
+double pvWriteBurst(std::vector<float>& x, std::size_t at, double fs) {
+    const auto len = static_cast<std::size_t>(std::llround(0.004 * fs));
+    std::vector<float> burst(len);
+    for (std::size_t i = 0; i < len; ++i) {
+        const double t = static_cast<double>(i) / fs;
+        const double w = 0.5 - 0.5 * std::cos(2.0 * 3.141592653589793 * static_cast<double>(i) /
+                                              static_cast<double>(len - 1));
+        burst[i] = static_cast<float>(w * std::sin(2.0 * 3.141592653589793 * 1000.0 * t));
+        x[at + i] = burst[i];
+    }
+    return pvArrivalSamples(burst, 0);
+}
+
+/// Octave-band levels (dB, continuous-time energy) of a 220 Hz tone shifted +7 st, over [0.4 s, 1.4 s).
+std::array<double, Krate::Test::kNumOctaveBands> pvToneBandsDb(double fs) {
+    auto p = pvMakeAt(fs, 512);
+    const auto n = static_cast<std::size_t>(1.5 * fs);
+    std::vector<float> in(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        in[i] = 0.25f * static_cast<float>(std::sin(2.0 * 3.141592653589793 * 220.0 * static_cast<double>(i) / fs));
+    }
+    const auto out = pvRender(p, in, 512);
+    const auto from = static_cast<std::size_t>(0.4 * fs);
+    const auto to = static_cast<std::size_t>(1.4 * fs);
+    const std::vector<float> window(out.begin() + static_cast<std::ptrdiff_t>(from),
+                                    out.begin() + static_cast<std::ptrdiff_t>(to));
+    const auto e = Krate::Test::octaveBandEnergies(window, fs, 1.0);
+    double mx = 0.0;
+    for (const double v : e) mx = std::max(mx, v);
+    std::array<double, Krate::Test::kNumOctaveBands> db{};
+    for (std::size_t b = 0; b < e.size(); ++b) {
+        // A band 60 dB under the strongest is leakage, not the sound: floor it there.
+        db[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    }
+    return db;
+}
+
+}  // namespace
+
+TEST_CASE("PhaseVocoderPitchShifter_LatencyEqualInMsAtEveryRate",
+          "[processors][pitch_shift][phase_vocoder][rate]") {
+    const auto bands44 = pvToneBandsDb(44100.0);
+
+    // Eight band-limited clicks 250 ms apart from 50 ms on, rendered in 512-sample calls: the mean arrival
+    // in ms (response centroid minus burst centroid). One click's centroid moves with where it falls on the
+    // hop grid; the mean of eight does not.
+    const auto clickArrivalMs = [](PitchShiftProcessor& p, double fs) {
+        constexpr int kClicks = 8;
+        const auto spacing = static_cast<std::size_t>(0.25 * fs);
+        const auto first = static_cast<std::size_t>(referenceScaledSamples(2205.0, fs));
+        std::vector<float> click(first + spacing * kClicks, 0.0f);
+        double burstCentroid = 0.0;
+        for (int c = 0; c < kClicks; ++c) {
+            burstCentroid = pvWriteBurst(click, first + spacing * static_cast<std::size_t>(c), fs);
+        }
+        const auto out = pvRender(p, click, 512);
+        double sum = 0.0;
+        for (int c = 0; c < kClicks; ++c) {
+            const std::size_t at = first + spacing * static_cast<std::size_t>(c);
+            const std::vector<float> response(out.begin() + static_cast<std::ptrdiff_t>(at),
+                                              out.begin() + static_cast<std::ptrdiff_t>(at + spacing));
+            sum += pvArrivalSamples(response, 0) - burstCentroid;
+        }
+        return 1000.0 * (sum / kClicks) / fs;
+    };
+    auto p44 = pvMakeAt(44100.0, 512);
+    const double arrival44Ms = clickArrivalMs(p44, 44100.0);
+
+    for (const double fs : kPvRates) {
+        INFO("fs " << fs);
+        auto p = pvMakeAt(fs, 512);
+        const auto expectedLatency = static_cast<std::size_t>(referenceScaledSamples(5120.0, fs));
+
+        // Reported latency: 116.1 ms at every rate.
+        CHECK(p.getLatencySamples() == expectedLatency);
+
+        // The frame follows the rate: 4096 / 4096 / 8192 / 8192 / 16384 / 16384, hop a quarter.
+        PhaseVocoderPitchShifter shifter;
+        shifter.prepare(fs, 512);
+        CHECK(shifter.fftSize() == rateScaledPow2(4096, fs));
+        CHECK(shifter.hopSize() == shifter.fftSize() / 4);
+        CHECK(shifter.getLatencySamples() == expectedLatency);
+        CHECK(p.getPhaseVocoderActiveFftSize() == shifter.fftSize());
+        CHECK(p.getPhaseVocoderActiveHopSize() == shifter.hopSize());
+
+        // A click through the shifter arrives at the same time in ms as at 44.1 kHz, within 1 ms.
+        const double arrivalMs = clickArrivalMs(p, fs);
+        INFO("click arrival " << arrivalMs << " ms, at 44.1 kHz " << arrival44Ms << " ms");
+        CHECK(std::abs(arrivalMs - arrival44Ms) <= 1.0);
+
+        // A 220 Hz tone shifted +7 st: the same octave-band spectrum below 16 kHz as at 44.1 kHz, by the
+        // block-rate probe's band_distance_db bar (RMS over the bands, each floored 60 dB under the strongest).
+        const auto bands = pvToneBandsDb(fs);
+        double s2 = 0.0;
+        for (std::size_t b = 0; b < bands.size(); ++b) {
+            UNSCOPED_INFO("octave band from " << Krate::Test::octaveBandLoHz(static_cast<int>(b)) << " Hz: "
+                                              << bands[b] << " dB, at 44.1 kHz " << bands44[b] << " dB");
+            s2 += (bands[b] - bands44[b]) * (bands[b] - bands44[b]);
+        }
+        const double bandDistanceDb = std::sqrt(s2 / static_cast<double>(bands.size()));
+        INFO("band distance " << bandDistanceDb << " dB");
+        CHECK(bandDistanceDb <= 1.5);
+    }
+}
+
+TEST_CASE("PhaseVocoderPitchShifter_RateScaledIsPartitionInvariantAt96k",
+          "[processors][pitch_shift][phase_vocoder][rate][block-rate]") {
+    constexpr double kFs = 96000.0;
+    const auto n = static_cast<std::size_t>(1.5 * kFs);
+    std::vector<float> input(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / kFs;
+        input[i] = static_cast<float>(0.125 * std::sin(2.0 * 3.141592653589793 * 220.0 * t) +
+                                      0.125 * std::sin(2.0 * 3.141592653589793 * 1320.0 * t));
+    }
+    auto factory = [] { return pvMakeAt(kFs, 8192); };
+    auto render = [](PitchShiftProcessor& p, std::span<const float> in, std::span<float> out, std::size_t offset,
+                     std::size_t len) { p.process(in.data() + offset, out.data() + offset, len); };
+    Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input), 1e-4);
+}
+
+TEST_CASE("PhaseVocoderPitchShifter_NoAllocationAfterPrepareAtEveryRate",
+          "[processors][pitch_shift][phase_vocoder][rate]") {
+    for (const double fs : kPvRates) {
+        INFO("fs " << fs);
+        auto p = pvMakeAt(fs, 512);
+        std::vector<float> in(512, 0.0f);
+        std::vector<float> out(512, 0.0f);
+        in[100] = 1.0f;
+        const auto blocks = static_cast<std::size_t>(fs / 512.0) + 1;  // over 1 s: frames and pads run
+        TestHelpers::AllocationScope scope;
+        for (std::size_t b = 0; b < blocks; ++b) p.process(in.data(), out.data(), in.size());
+        CHECK(scope.getAllocationCount() == 0);
     }
 }

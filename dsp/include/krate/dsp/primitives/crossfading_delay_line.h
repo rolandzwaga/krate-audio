@@ -28,6 +28,7 @@
 #pragma once
 
 #include <krate/dsp/core/crossfade_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/delay_line.h>
 #include <algorithm>
 #include <cmath>
@@ -38,6 +39,7 @@ namespace Krate::DSP {
 ///
 /// When the delay time changes by more than a threshold, this class initiates
 /// a crossfade between the old delay position (tap A) and the new position (tap B).
+/// The threshold is 2.2676 ms (100 samples at the 44.1 kHz reference) at every rate.
 /// This eliminates the pitch artifacts and discontinuities that occur when
 /// simply smoothing the read position.
 ///
@@ -72,9 +74,16 @@ public:
     /// Maximum crossfade time
     static constexpr float kMaxCrossfadeTimeMs = 100.0f;
 
-    /// Threshold for triggering crossfade (samples change)
-    /// If delay change is less than this, just smooth normally
-    static constexpr float kCrossfadeThresholdSamples = 100.0f;
+    /// The crossfade threshold in samples AT 44.1 kHz; the line uses
+    /// thresholdSamplesFor(fs), the same time (2.2676 ms) at every rate (BR-116).
+    /// A target that drifts less than the threshold from the live tap is not applied.
+    static constexpr float kCrossfadeThresholdSamplesAt44k1 = 100.0f;
+
+    /// @brief The crossfade threshold in samples at @p sampleRate: 100 at 44.1 kHz
+    /// (by a branch), llround(100 x fs / 44100) elsewhere.
+    [[nodiscard]] static float thresholdSamplesFor(double sampleRate) noexcept {
+        return static_cast<float>(referenceScaledSamples(kCrossfadeThresholdSamplesAt44k1, sampleRate));
+    }
 
     // =========================================================================
     // Construction / Destruction
@@ -98,6 +107,7 @@ public:
     /// @param maxDelaySeconds Maximum delay time in seconds
     void prepare(double sampleRate, float maxDelaySeconds) noexcept {
         sampleRate_ = sampleRate;
+        thresholdSamples_ = thresholdSamplesFor(sampleRate);
 
         // Single delay buffer shared by both taps
         delayLine_.prepare(sampleRate, maxDelaySeconds);
@@ -186,7 +196,7 @@ public:
         const float activePosition = activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_;
         const float driftFromActive = std::abs(clampedDelay - activePosition);
 
-        if (driftFromActive >= kCrossfadeThresholdSamples) {
+        if (driftFromActive >= thresholdSamples_) {
             // Large drift - initiate crossfade to the inactive tap
             // The inactive tap is already at the target (updated above)
             crossfading_ = true;
@@ -354,6 +364,11 @@ public:
         return tapADelaySamples_ * tapAGain_ + tapBDelaySamples_ * tapBGain_;
     }
 
+    /// @brief The crossfade threshold in samples at the prepared rate.
+    [[nodiscard]] float getCrossfadeThresholdSamples() const noexcept {
+        return thresholdSamples_;
+    }
+
     /// @brief Get maximum delay in samples.
     [[nodiscard]] size_t maxDelaySamples() const noexcept {
         return delayLine_.maxDelaySamples();
@@ -398,6 +413,7 @@ private:
     float crossfadePosition_ = 0.0f;    ///< Crossfade progress [0.0 = start, 1.0 = complete]
     float crossfadeIncrement_ = 0.01f;  ///< Per-sample position increment
     float crossfadeTimeMs_ = kDefaultCrossfadeTimeMs;
+    float thresholdSamples_ = kCrossfadeThresholdSamplesAt44k1;  ///< thresholdSamplesFor(sampleRate_)
 
     double sampleRate_ = 44100.0;
 };

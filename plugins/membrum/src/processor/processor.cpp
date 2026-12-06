@@ -1786,8 +1786,7 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     // needs it (a zero-look-ahead limiter pins each new rising-edge maximum to
     // the ceiling: Hamalainen, DAFx-02, 2002). The look-ahead is reported as
     // latency and the aux buses are delayed by the same amount.
-    const int lookahead = static_cast<int>(std::lround(1.0e-3 * sampleRate_));
-    busLimiter_.setLookaheadSamples(static_cast<std::size_t>(lookahead));
+    busLimiter_.setLookaheadMs(1.0);
     // T2.23 (MB-241, user ruling 2026-11-26): the true peak is read by the
     // limiter's linear-phase interpolating detector, inside the same 1 ms
     // (latency unchanged). The IIR detector under-read the inter-sample peak

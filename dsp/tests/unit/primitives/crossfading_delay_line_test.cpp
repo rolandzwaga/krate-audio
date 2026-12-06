@@ -9,9 +9,13 @@
 
 #include <krate/dsp/primitives/crossfading_delay_line.h>
 #include <artifact_detection.h>
+#include <dsp_partition_check.h>
 
 #include <cmath>
 #include <array>
+#include <cstddef>
+#include <numbers>
+#include <span>
 #include <vector>
 #include <numeric>
 
@@ -124,7 +128,7 @@ TEST_CASE("CrossfadingDelayLine small changes don't trigger crossfade", "[delay]
         (void)delay.read();
     }
 
-    // Changes less than kCrossfadeThresholdSamples (100) should not trigger
+    // Changes less than the crossfade threshold (100 samples at 44.1 kHz) should not trigger
     for (float d = 1000.0f; d <= 1050.0f; d += 10.0f) {
         delay.setDelaySamples(d);
         REQUIRE_FALSE(delay.isCrossfading());
@@ -818,4 +822,86 @@ TEST_CASE("CrossfadingDelayLine equal-power vs linear at midpoint",
     // So we expect output > 1.2 for equal-power (allowing some tolerance)
     REQUIRE(outputAtMidpoint > 1.2f);  // Proves it's equal-power, not linear
     REQUIRE(outputAtMidpoint < 1.5f);  // But not unreasonably high
+}
+
+// =============================================================================
+// BR-116: the crossfade threshold is a time, the same at every rate
+// =============================================================================
+// The threshold is 100 samples at the 44.1 kHz voicing reference (2.2676 ms) and
+// that same time at every other rate. A 1.5 ms change stays below it everywhere
+// (66 samples at 44.1 kHz, 288 at 192 kHz against a 435-sample threshold); a
+// 2.5 ms change crosses it everywhere.
+
+TEST_CASE("CrossfadingDelayLine: the crossfade threshold is the same time at every rate (BR-116)",
+          "[delay][crossfade][rate]") {
+    constexpr std::array<double, 6> kRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+    for (const double fs : kRates) {
+        INFO("sample rate " << fs);
+        CrossfadingDelayLine delay;
+        delay.prepare(fs, 1.0f);
+
+        // 100, 109, 200, 218, 400, 435 samples at the six rates.
+        const float expected = fs == 44100.0 ? 100.0f : static_cast<float>(std::llround(100.0 * fs / 44100.0));
+        CHECK(CrossfadingDelayLine::thresholdSamplesFor(fs) == expected);
+        CHECK(delay.getCrossfadeThresholdSamples() == expected);
+
+        for (int i = 0; i < 2000; ++i) {
+            (void)delay.process(0.25f);
+        }
+
+        // Land on 300 ms and let any crossfade finish (20 ms default; run 50 ms).
+        const auto settle = [&delay, fs]() {
+            const int n = static_cast<int>(fs * 0.05);
+            for (int i = 0; i < n; ++i) {
+                (void)delay.process(0.25f);
+            }
+        };
+        delay.setDelayMs(300.0f);
+        settle();
+        REQUIRE_FALSE(delay.isCrossfading());
+
+        // 1.5 ms is below the 2.2676 ms threshold at every rate.
+        delay.setDelayMs(301.5f);
+        CHECK_FALSE(delay.isCrossfading());
+
+        // Back to the live tap's 300 ms, then 2.5 ms away: above it at every rate.
+        delay.setDelayMs(300.0f);
+        settle();
+        REQUIRE_FALSE(delay.isCrossfading());
+        delay.setDelayMs(302.5f);
+        CHECK(delay.isCrossfading());
+    }
+}
+
+TEST_CASE("CrossfadingDelayLine: a per-sample modulated delay is partition invariant (BR-116)",
+          "[delay][crossfade][rate]") {
+    for (const double fs : {44100.0, 192000.0}) {
+        INFO("sample rate " << fs);
+        const std::size_t length = static_cast<std::size_t>(fs * 1.5);
+        std::vector<float> input(length);
+        for (std::size_t i = 0; i < length; ++i) {
+            const double t = static_cast<double>(i) / fs;
+            input[i] = static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * 220.0 * t)
+                                          + 0.25 * std::sin(2.0 * std::numbers::pi * 1370.0 * t));
+        }
+
+        const auto factory = [fs]() {
+            CrossfadingDelayLine delay;
+            delay.prepare(fs, 0.2f);
+            delay.snapToDelayMs(50.0f);
+            return delay;
+        };
+        // +/- 3 ms around 50 ms at 0.7 Hz, set every sample from the absolute
+        // sample index, so the call partition cannot change what the line sees.
+        const auto render = [fs](CrossfadingDelayLine& delay, std::span<const float> in, std::span<float> out,
+                                 std::size_t offset, std::size_t n) {
+            for (std::size_t i = offset; i < offset + n; ++i) {
+                const double t = static_cast<double>(i) / fs;
+                delay.setDelayMs(static_cast<float>(50.0 + 3.0 * std::sin(2.0 * std::numbers::pi * 0.7 * t)));
+                out[i] = delay.process(in[i]);
+            }
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+    }
 }

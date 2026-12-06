@@ -1437,6 +1437,14 @@ private:
     /// artefact of audio_features.h's -160 dBFS silence sentinel. FR-012 makes it
     /// unreachable through the public API (it snaps to TapeHiss), so the entry is
     /// pinned at 0.0f and sourceGeneratorDb() can never be called with it.
+    ///
+    /// RATE NOTE (T5.12, BR-104): the table was measured at 48 kHz before
+    /// NoiseGenerator compensated Velvet, VinylCrackle and VinylRumble for the
+    /// rate. They now follow their 44.1 kHz level at every rate, so re-running
+    /// NoiseOrganism_MeasureSourceDrive at 48 kHz reads about 0.7 dB less drive
+    /// for Velvet and VinylCrackle than this table (their 48 kHz level moved up
+    /// to the 44.1 kHz one). The values are kept: 44.1 kHz is bit-identical and
+    /// is the voicing Vorago's presets use.
     static constexpr std::array<float, kNumNoiseTypes> kSourceDriveDb{
         0.0000f,   // White           -24.7727 dBFS   (the reference)
         4.3427f,   // Pink            -29.1155 dBFS

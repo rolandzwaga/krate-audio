@@ -148,6 +148,16 @@ public:
         // Pin the brown integrator's time constant so its corner stays fixed in Hz.
         // exp(-1/(fs * kBrownTau)) is exactly 0.98 at the 44.1 kHz reference.
         brownLeak_ = std::exp(-1.0f / (sampleRate * kBrownTauSeconds));
+        // The rumble integrator's leak is the same 44.1 kHz pole mapped to the
+        // rate (same time constant, so its corner stays at ~140 Hz); exactly
+        // 0.98f at 44.1 kHz by the helper's branch (BR-104).
+        rumbleLeak_ = static_cast<float>(onePolePoleAtRate(static_cast<double>(0.98f), sampleRate));
+        // A velvet impulse stays one sample (NoiseOrganism's GranularDust detects
+        // it exactly); its height scales with fs / 44100 so its AREA, and so the
+        // in-band power per Hz, is the 44.1 kHz one. Exactly 1 at 44.1 kHz.
+        velvetImpulseGain_ = (static_cast<double>(sampleRate) == kVoicingReferenceRateHz)
+                                 ? 1.0f
+                                 : static_cast<float>(static_cast<double>(sampleRate) / kVoicingReferenceRateHz);
         // Kellet's pink coefficients are 44.1 kHz values whose corners are fixed
         // in NORMALISED frequency; without this they migrate upward in Hz and
         // pink measured +2.14 dB at 96 kHz / +4.00 dB at 192 kHz through
@@ -531,13 +541,17 @@ private:
                 randAmp = std::max(randAmp, 0.001f);
                 crackleAmplitude_ = -std::log(randAmp) * 0.3f;
                 crackleAmplitude_ = std::min(crackleAmplitude_, 1.0f);
-                // Set decay rate (click lasts about 0.5-2ms)
-                crackleDecay_ = 0.995f - (rng_.nextUnipolar() * 0.005f);
+                // Set decay rate: a 44.1 kHz pole mapped to the rate, so a click
+                // decays to 0.001 in about 2.3 to 4.5 ms at every rate (BR-104)
+                crackleDecay_ = static_cast<float>(onePolePoleAtRate(
+                    static_cast<double>(0.995f - (rng_.nextUnipolar() * 0.005f)), sampleRate_));
             }
 
-            // Add click with decay
+            // Add click with decay. The click is a random-sign (white) burst, so
+            // it takes the white source's density law; the cap and the threshold
+            // stay on the uncompensated amplitude.
             if (crackleAmplitude_ > 0.001f) {
-                crackleSample += crackleAmplitude_ * (rng_.nextFloat() > 0.0f ? 1.0f : -1.0f);
+                crackleSample += crackleAmplitude_ * densityCompensation_ * (rng_.nextFloat() > 0.0f ? 1.0f : -1.0f);
                 crackleAmplitude_ *= crackleDecay_;
             }
 
@@ -644,7 +658,7 @@ private:
             if (randVal < impulseProb) {
                 // Generate impulse with random polarity (+1 or -1)
                 float impulse = (rng_.nextUnipolar() < 0.5f) ? 1.0f : -1.0f;
-                sample += impulse * velvetGain;
+                sample += impulse * velvetImpulseGain_ * velvetGain;
             }
             // Otherwise output is 0 (sparse)
         }
@@ -654,8 +668,7 @@ private:
         float rumbleGain = levelSmoothers_[static_cast<size_t>(NoiseType::VinylRumble)].process();
         if (noiseEnabled_[static_cast<size_t>(NoiseType::VinylRumble)]) {
             // Independent leaky integrator (same algorithm as brown noise)
-            constexpr float kRumbleLeak = 0.98f;
-            rumblePrevious_ = kRumbleLeak * rumblePrevious_ + (1.0f - kRumbleLeak) * whiteNoise;
+            rumblePrevious_ = rumbleLeak_ * rumblePrevious_ + (1.0f - rumbleLeak_) * whiteNoise;
 
             // Low-pass filter to concentrate energy below 100Hz
             float rumbleSample = rumbleLowPass_.process(rumblePrevious_ * 5.0f);
@@ -718,6 +731,12 @@ private:
 
     /// exp(-1/(fs * kBrownTauSeconds)); recomputed in prepare().
     float brownLeak_ = 0.98f;  // 44.1 kHz default == reference
+
+    /// onePolePoleAtRate(0.98, sampleRate_): the rumble integrator's leak; recomputed in prepare().
+    float rumbleLeak_ = 0.98f;  // 44.1 kHz default == reference
+
+    /// sampleRate_ / 44100 (exactly 1 at 44.1 kHz): velvet impulse height, so its area is rate-invariant.
+    float velvetImpulseGain_ = 1.0f;  // 44.1 kHz default == reference
     size_t maxBlockSize_ = 512;
     Xorshift32 rng_{12345};
 
