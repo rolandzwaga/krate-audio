@@ -474,11 +474,16 @@ private:
         // ControlClock in voice time with that interval.
         controlClock_.prepare(Krate::DSP::ControlClock::referenceTime(
             static_cast<std::size_t>(kControlGridSamples), sampleRate, kControlGridReferenceRate));
+        netCheckSamples_ = controlGridSamples() * kNetCheckGridPoints;
 
         exciterBank_.prepare(sampleRate, voiceId);
         bodyBank_.prepare(sampleRate, voiceId);
         // T6.11: no held bow survives a prepare.
         bodyBank_.getSharedBank().setBowModeActive(false);
+        // Block-rate T4.7 (BR-206): a mode the first call culled before the
+        // strike reached it (a 1-sample call) comes back when it rings, so the
+        // release and the silence count see it at every block size.
+        bodyBank_.getSharedBank().setReactivateRingingModes(true);
         bowTapsOn_ = false;
         // Phase 8D: secondary bank lives parallel to the primary body bank.
         // Prepared once here; configured per-note in noteOn() from the
@@ -1345,7 +1350,7 @@ public:
         // T8.7: the auto-release measures this note's tail from here.
         tailPeakSq_ = 0.0f;
         stealLevel_ = 0.0f;
-        silentSamples_ = 0;
+        silentSinceSample_ = -1;
         // T5.5: a new note starts at its Level; only a change while it sounds glides.
         levelCur_ = level_;
         active_ = true;
@@ -1439,7 +1444,7 @@ public:
         strikeRefEnergy_     = 0.0f;
         wireEnergyPeak_      = 0.0f;
         wireGainMod_         = 1.0f;
-        silentSamples_       = 0;
+        silentSinceSample_   = -1;
         active_              = false;
     }
 
@@ -1558,66 +1563,6 @@ public:
             resetForKitSwitch();
             return;
         }
-
-        // Phase 8A.5 retirement: the amp envelope is now only a click-free
-        // smoother + release curve, not a lifetime gate. The voice is
-        // finished once the body is silent AND the envelope has completed its
-        // (optional) release. This is the STK / Chromaphone / Faust physmodels
-        // idiom -- the body's damping law IS the decay. "Body silent" is
-        // body-aware (MB-106, MB-160): a modal body is silent once the bank's
-        // flushSilentModes() pass (run once per block by both renderers:
-        // inside ModalResonatorBank::processBlock on the fast path, after the
-        // per-sample loop in processBlockSlow) reports zero active modes; the
-        // String body, which never runs the bank, once its waveguide output
-        // has decayed below -100 dBFS RMS.
-        //
-        // Intentionally NOT gating retirement on noiseLayer_ / clickLayer_
-        // because those layers have their own short envelopes that come
-        // to rest at output=0 but hold in the Sustain stage rather than
-        // transitioning to Idle. Their output is zero by design once the
-        // configured decay has elapsed.
-        // Fix plan T6.11: a held sustain (the Friction bow's held stage, a
-        // sounding Mode Inject plateau) keeps the voice alive until its
-        // note-off whatever the body does, so neither retirement below cuts
-        // a held note.
-        const bool bodySilent = bodyBank_.isBodySilent() && !isSustainHeld();
-        const bool envFinished = !ampEnvelope_.isActive();
-        if (bodySilent && envFinished)
-        {
-            active_ = false;
-            silentSamples_ = 0;
-        }
-        // Safety net: if the body has been silent for a while AND the
-        // voice's auto-release (T1.13, autoReleaseAtGridPoint) hasn't fired
-        // (because the output settled above its quiet threshold from
-        // sustained noise / click / filter ringing), force-retire so we
-        // don't sit Active forever.
-        // Without this the original "infinite tone" bug regresses on
-        // any preset whose layered output settles above 1e-3 once the
-        // body modes have died -- pad-click hosts never send noteOff,
-        // so envFinished never becomes true on its own. The net is counted in
-        // samples, so it is kSafetyNetSeconds (1.365 s) of body silence at
-        // every host block size and sample rate. ">=" retires at the end of
-        // the block in which the net is reached: with ">" every block size
-        // that divides the net would overshoot it by one whole block, an
-        // overshoot that differs per host block size.
-        // Fix plan T8.7 (retirement ruling, T6.11's release law): a released
-        // Mode Inject series that still sounds (ModeInject::isSounding) is not
-        // silence, so the net does not cut it; it then ends through the
-        // auto-release once the voice is 60 dB under its tail's loudest
-        // level. A held Friction bow, including its release fade, is
-        // isSustainHeld() above. Before, Glass Bell Garden 55 stopped dead at
-        // -81 dBFS 2.05 s after its note-off.
-        if (bodySilent && !unnaturalZone_.modeInject.isSounding())
-        {
-            silentSamples_ += numSamples;
-            if (silentSamples_ >= safetyNetSamples_)
-                active_ = false;
-        }
-        else
-        {
-            silentSamples_ = 0;
-        }
     }
 
 private:
@@ -1667,11 +1612,19 @@ private:
 
         while (remaining > 0)
         {
+            // Block-rate T4.7: retirement is decided at the chunk start, at a
+            // point of voice time; from there the call outputs zeros.
+            if (retireAtGridPoint())
+            {
+                std::fill(out + offset, out + numSamples, 0.0f);
+                break;
+            }
             // T1.13: the auto-release acts at the chunk start, and the chunk
             // ends at the next grid point where it could act.
             autoReleaseAtGridPoint();
             int chunk = remaining < kMaxBlockSize ? remaining : kMaxBlockSize;
             chunk = autoReleaseChunk(chunk);
+            chunk = retirementChunk(chunk);
             if (gridActive)
                 chunk = beginControlChunk(bodyBank_.getSharedBank(), chunk);
 
@@ -1881,8 +1834,15 @@ private:
                         // T1.13: the auto-release acts at the sub-chunk start,
                         // and the sub-chunk ends at the next grid point where
                         // it could act.
+                        // Block-rate T4.7: retirement at the sub-chunk start.
+                        if (retireAtGridPoint())
+                        {
+                            std::fill(out + offset, out + numSamples, 0.0f);
+                            break;
+                        }
                         autoReleaseAtGridPoint();
                         int len = autoReleaseChunk(numSamples - offset);
+                        len = retirementChunk(len);
                         if (gridActive)
                             len = beginControlChunk(sharedBank, len);
 
@@ -1997,14 +1957,16 @@ private:
                         offset += len;
                     }
                     // T1.7 (MB-027): processSampleNoSmooth never culls silent
-                    // modes, so flush once per block as the banks'
-                    // processBlock does on the fast path. Without it the
-                    // active-mode count never reaches 0 and the voice never
-                    // retires. A String body leaves the shared bank unused;
-                    // the flush is then a no-op.
-                    sharedBank.flushSilentModes();
-                    if (secondaryActive)
-                        secondaryBank_.flushSilentModes();
+                    // modes; the shared bank is flushed at the points of voice
+                    // time where retirement is decided (retireAtGridPoint),
+                    // so the active-mode count still reaches 0 and the voice
+                    // retires. Block-rate T4.9 (BR-207): no flush at the end
+                    // of the call. It zeroed the modes under the silence
+                    // threshold wherever the host ended its block, and the
+                    // Feedback exciter's loop through the body grew that into
+                    // a -50 dB re peak difference between 32-sample and
+                    // 512-sample blocks. The shell bank's flush went with it:
+                    // nothing reads its active modes.
                     bodyBank_.setLastOutput(lastBody);
                     if (secondaryActive)
                         secondaryLastOutput_ = lastShell;
@@ -2103,8 +2065,8 @@ private:
 public:
 
     /// Phase 8A.5: voice lifetime now tracks the modal bank, not the amp
-    /// envelope. The bank's flushSilentModes() pass (run once per block by
-    /// both renderers, processBlockFast and processBlockSlow) retires modes
+    /// envelope. The bank's flushSilentModes() pass (at the end of each fast
+    /// path chunk and at the retirement points of voice time) retires modes
     /// below kSilenceThreshold; this accessor
     /// reports the aggregate voice-active flag maintained by processBlock.
     [[nodiscard]] bool isActive() const noexcept { return active_; }
@@ -3962,6 +3924,110 @@ private:
         return static_cast<int>(std::min<std::int64_t>(maxLen, gridPoint - now));
     }
 
+    // ------------------------------------------------------------------
+    // Block-rate T4.7 retirement (BR-206, BR-083)
+    // ------------------------------------------------------------------
+    // Phase 8A.5: the amp envelope is only a click-free smoother + release
+    // curve, not a lifetime gate. The voice is finished once the body is
+    // silent AND the envelope has completed its release (natural end): the
+    // body's damping law IS the decay (the STK / Chromaphone / Faust physmodels
+    // idiom). "Body silent" is body-aware (MB-106, MB-160): a modal body once
+    // the bank reports zero active modes, the String body once its waveguide
+    // output has decayed below -100 dBFS RMS. The noise and click layers do
+    // not gate it: their envelopes come to rest at output 0 in their Sustain
+    // stage. A safety net retires a voice whose body has been silent for
+    // kSafetyNetSeconds while its envelope still runs (pad-click hosts never
+    // send a note-off and the auto-release did not fire), so a preset whose
+    // layered output settles above the quiet threshold once the body modes
+    // have died cannot sit Active forever.
+    //
+    // Both rules are decided in voice time, at the start of a renderer chunk,
+    // never at the end of a host call: a voice retired at the end of each
+    // processBlock call, so whether a later note-on found its slot free (and
+    // which voice object played it) depended on the host block size.
+    //   - The natural end is evaluated at every point of the control grid
+    //     while the envelope releases or has finished (its release starts at a
+    //     chunk start: a note-off between calls, or the auto-release at a grid
+    //     point), so every partition cuts its chunks there.
+    //   - The safety net is evaluated at the net check points, every
+    //     kNetCheckGridPoints grid points, where every renderer cuts its chunk
+    //     while the voice is active. Its count is an origin in voice time, so
+    //     the net ends at the first check point at or after kSafetyNetSeconds
+    //     of body silence (at most one check interval, 43 ms, late), at the
+    //     same voice sample at every block size. 65536 / 48000 s stays the net
+    //     length (R12: Membrum's 48 kHz reference).
+    // "Body silent" is read after an explicit flushSilentModes(): the fast
+    // path's bank flushes at the end of each of its chunks, the slow path only
+    // here (T4.9), so without it the active-mode count at a check point
+    // would depend on where the call ended.
+    // Fix plan T6.11: a held sustain (the Friction bow, a sounding Mode Inject
+    // plateau) keeps the voice alive until its note-off whatever the body
+    // does. Fix plan T8.7: a released Mode Inject series that still sounds
+    // (ModeInject::isSounding) is not silence for the net; it ends through the
+    // auto-release once the voice is 60 dB under its tail's loudest level.
+
+    /// At the start of a renderer chunk: retire the voice when a rule above
+    /// holds at this voice sample. Returns true when the voice retired; the
+    /// renderer then outputs zeros for the rest of the call.
+    bool retireAtGridPoint() noexcept
+    {
+        if (!controlClock_.atTick())
+            return false;
+        const std::int64_t now = controlClock_.position();
+        // Nothing rendered yet: the flush below would retire every mode of
+        // the bank before the strike reaches it.
+        if (now == 0)
+            return false;
+        const bool releasing = !ampEnvelope_.isActive() || ampEnvelope_.isReleasing();
+        const bool netPoint = now % netCheckSamples_ == 0;
+        // Only points every partition cuts at decide anything.
+        if (!releasing && !netPoint)
+            return false;
+        if (isSustainHeld())
+        {
+            silentSinceSample_ = -1;
+            return false;
+        }
+        bodyBank_.getSharedBank().flushSilentModes();
+        const bool bodySilent = bodyBank_.isBodySilent();
+        bool retire = bodySilent && !ampEnvelope_.isActive();
+        if (netPoint)
+        {
+            if (bodySilent && !unnaturalZone_.modeInject.isSounding())
+            {
+                if (silentSinceSample_ < 0)
+                    silentSinceSample_ = now;
+                if (now - silentSinceSample_ >= safetyNetSamples_)
+                    retire = true;
+            }
+            else
+            {
+                silentSinceSample_ = -1;
+            }
+        }
+        if (retire)
+        {
+            active_ = false;
+            silentSinceSample_ = -1;
+        }
+        return retire;
+    }
+
+    /// The longest chunk (at most `maxLen`) a renderer may run before the
+    /// next point at which retireAtGridPoint() could retire the voice: the
+    /// next grid point while the envelope releases or has finished, the next
+    /// net check point otherwise. At least 1.
+    [[nodiscard]] int retirementChunk(int maxLen) const noexcept
+    {
+        const std::int64_t now = controlClock_.position();
+        const bool releasing = !ampEnvelope_.isActive() || ampEnvelope_.isReleasing();
+        const std::int64_t step = releasing
+            ? static_cast<std::int64_t>(controlClock_.interval())
+            : static_cast<std::int64_t>(netCheckSamples_);
+        const std::int64_t next = (now / step + 1) * step;
+        return static_cast<int>(std::min<std::int64_t>(maxLen, next - now));
+    }
+
     /// Extend or restart the run of output samples below the threshold. The
     /// run is capped at the hold time: a longer run means nothing more.
     /// T8.7: the threshold follows the tail's peak sample, tracked here
@@ -4463,17 +4529,20 @@ private:
 
     // State
     bool active_ = false;
-    /// Samples rendered while the body has been silent; cleared otherwise.
-    /// Used by the retirement safety-net so a voice whose output peak
-    /// settles above the voice-pool silence threshold (and therefore never
-    /// gets auto-noteOff'd) still retires after safetyNetSamples_ of body
-    /// silence.
-    std::int64_t silentSamples_ = 0;
+    /// Block-rate T4.7: the net check point (voice sample) from which the
+    /// body has been silent at every check point since; -1 when it was not
+    /// silent at the last one. The safety net retires the voice once
+    /// safetyNetSamples_ have passed since it (retireAtGridPoint).
+    std::int64_t silentSinceSample_ = -1;
+    /// The safety net's check interval in grid points (2048 voice samples at
+    /// 48 kHz, 1856 at 44.1 kHz), and in samples at this voice's rate.
+    static constexpr int kNetCheckGridPoints = 64;
+    int netCheckSamples_ = 2048;
     /// The safety net's length: 65536 samples at 48 kHz (1.365 s), the old
     /// 256-block net at 48 kHz with 256-sample blocks (which retired after
     /// 257 blocks, one block later), while the net no longer depends on the
-    /// block size. 65536 is a whole number of blocks for every power-of-two
-    /// block size up to 65536, so with ">=" no such host overshoots it.
+    /// block size (since T4.7 it is checked at net check points in voice
+    /// time).
     static constexpr double kSafetyNetSeconds = 65536.0 / 48000.0;
     std::int64_t safetyNetSamples_ = 65536;
 };

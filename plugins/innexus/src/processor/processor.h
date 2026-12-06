@@ -313,6 +313,12 @@ public:
         return voice_.freezeRecoverySamplesRemaining;
     }
 
+    /// @brief Get one voice's state (TEST ONLY).
+    const InnexusVoice& getVoiceForTest(int index) const
+    {
+        return (*voicesPtr_)[static_cast<size_t>(index)];
+    }
+
     /// @brief Get freeze parameter value (TEST ONLY).
     float getFreeze() const
     {
@@ -740,7 +746,18 @@ private:
     /// Crossfade state for input source switching (FR-011)
     int sourceCrossfadeSamplesRemaining_ = 0;
     int sourceCrossfadeLengthSamples_ = 0;
-    float sourceCrossfadeOldLevel_ = 0.0f;
+
+    /// Start a two-signal transition of lengthSamples on every active voice
+    /// (BR-191, ruling R19 (a)): each copies its live bank as the outgoing
+    /// signal, then the live bank takes the new frame.
+    void beginHarmonicTransitionOnActiveVoices(int lengthSamples) noexcept
+    {
+        for (auto& v : voices_)
+        {
+            if (v.active)
+                v.beginHarmonicTransition(lengthSamples);
+        }
+    }
 
     /// Tracks previous input source to detect switches
     int previousInputSource_ = 0; // 0 = Sample
@@ -781,7 +798,6 @@ private:
     /// Crossfade from frozen to live when manual freeze is disengaged (FR-006)
     int manualFreezeRecoverySamplesRemaining_ = 0;
     int manualFreezeRecoveryLengthSamples_ = 0;
-    float manualFreezeRecoveryOldLevel_ = 0.0f;
     static constexpr float kManualFreezeRecoveryTimeSec = 0.010f; // 10ms
 
     /// WI-6: down-counter that gates evolution/blend frame reconstruction to the

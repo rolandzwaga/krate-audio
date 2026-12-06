@@ -502,28 +502,18 @@ void VoicePool::processBlock(float* outL, float* outR,
                     }
                 }
             }
+
+            // Block-rate T4.7 (BR-206): the voice retires at a point of its
+            // voice time inside this call; the slot is freed now, before the
+            // processor applies the next event, so a note-on at a later sample
+            // finds it free at every host block size.
+            if (!mainVoice(slot).isActive() && meta_[slot].state == VoiceSlotState::Active)
+                finishRetiredSlot(slot);
         }
         else if (meta_[slot].state == VoiceSlotState::Active)
         {
-            // Voice naturally finished -- FR-115.
-            // T1.9 (MB-050 / MB-105): a voice that finishes while its MIDI
-            // note is still held leaves its allocator slot Active, and
-            // voiceFinished() ignores a slot that is not Releasing. Release
-            // the note first so the slot returns to Idle; the later MIDI
-            // note-off then finds no Active slot for it. A same-note
-            // retrigger reuses the note's own slot, so at most one slot
-            // holds this note.
-            const auto allocSlot = static_cast<std::size_t>(slot);
-            if (allocator_.getVoiceState(allocSlot) == Krate::DSP::VoiceState::Active)
-            {
-                [[maybe_unused]] const auto released =
-                    allocator_.noteOff(meta_[slot].originatingNote);
-                assert(released.size() <= 1);
-            }
-
-            meta_[slot].state        = VoiceSlotState::Free;
-            meta_[slot].currentLevel = 0.0f;
-            allocator_.voiceFinished(allocSlot);
+            // A voice that went inactive outside a render (a kit switch wipe).
+            finishRetiredSlot(slot);
         }
     }
 
@@ -856,6 +846,29 @@ int VoicePool::selectQuietestActiveSlot() const noexcept
         }
     }
     return bestSlot;
+}
+
+void VoicePool::finishRetiredSlot(int slot) noexcept
+{
+    // Voice naturally finished -- FR-115.
+    // T1.9 (MB-050 / MB-105): a voice that finishes while its MIDI
+    // note is still held leaves its allocator slot Active, and
+    // voiceFinished() ignores a slot that is not Releasing. Release
+    // the note first so the slot returns to Idle; the later MIDI
+    // note-off then finds no Active slot for it. A same-note
+    // retrigger reuses the note's own slot, so at most one slot
+    // holds this note.
+    const auto allocSlot = static_cast<std::size_t>(slot);
+    if (allocator_.getVoiceState(allocSlot) == Krate::DSP::VoiceState::Active)
+    {
+        [[maybe_unused]] const auto released =
+            allocator_.noteOff(meta_[slot].originatingNote);
+        assert(released.size() <= 1);
+    }
+
+    meta_[slot].state        = VoiceSlotState::Free;
+    meta_[slot].currentLevel = 0.0f;
+    allocator_.voiceFinished(allocSlot);
 }
 
 void VoicePool::beginFastRelease(int slot, bool force, bool linear) noexcept

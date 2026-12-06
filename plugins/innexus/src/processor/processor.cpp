@@ -218,7 +218,6 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
         // Reset manual freeze state (M4)
         manualFreezeActive_ = false;
         manualFreezeRecoverySamplesRemaining_ = 0;
-        manualFreezeRecoveryOldLevel_ = 0.0f;
         previousFreezeState_ = freeze_.load(std::memory_order_relaxed) > 0.5f;
 
         // Spec 124: Prepare ADSR envelope and amount smoother for all voices
@@ -240,7 +239,6 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
 
         // Reset sidechain crossfade state
         sourceCrossfadeSamplesRemaining_ = 0;
-        sourceCrossfadeOldLevel_ = 0.0f;
         previousInputSource_ =
             inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
 
@@ -459,15 +457,8 @@ void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept
         int currentSource = inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
         if (currentSource != previousInputSource_)
         {
-            // Source changed -- initiate crossfade
-            if (voice_.active) {
-                float captL = 0.0f;
-                float captR = 0.0f;
-                voice_.oscillatorBank.processStereo(captL, captR);
-                sourceCrossfadeOldLevel_ = (captL + captR) * 0.5f;
-            } else {
-                sourceCrossfadeOldLevel_ = 0.0f;
-            }
+            // Source changed -- initiate crossfade (two signals per voice, BR-191)
+            beginHarmonicTransitionOnActiveVoices(sourceCrossfadeLengthSamples_);
             sourceCrossfadeSamplesRemaining_ = sourceCrossfadeLengthSamples_;
             previousInputSource_ = currentSource;
             // Note: residualSynth_ is always prepared in setActive() for sidechain mode.
@@ -749,14 +740,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                 // FR-015: If already frozen (slot-to-slot recall), initiate crossfade
                 if (manualFreezeActive_)
                 {
-                    if (voice_.active) {
-                        float captL = 0.0f;
-                        float captR = 0.0f;
-                        voice_.oscillatorBank.processStereo(captL, captR);
-                        manualFreezeRecoveryOldLevel_ = (captL + captR) * 0.5f;
-                    } else {
-                        manualFreezeRecoveryOldLevel_ = 0.0f;
-                    }
+                    beginHarmonicTransitionOnActiveVoices(manualFreezeRecoveryLengthSamples_);
                     manualFreezeRecoverySamplesRemaining_ =
                         manualFreezeRecoveryLengthSamples_;
                 }
@@ -923,6 +907,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
         if (!currentFreezeState && previousFreezeState_)
         {
+            beginHarmonicTransitionOnActiveVoices(manualFreezeRecoveryLengthSamples_);
             manualFreezeRecoverySamplesRemaining_ = manualFreezeRecoveryLengthSamples_;
             manualFreezeActive_ = false;
 
@@ -1100,15 +1085,8 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         if (!currentFreezeState && previousFreezeState_)
         {
             // FR-006: Initiate 10ms crossfade from frozen to live
-            // Capture current oscillator output level for smooth crossfade
-            if (voice_.active) {
-                float captL = 0.0f;
-                float captR = 0.0f;
-                voice_.oscillatorBank.processStereo(captL, captR);
-                manualFreezeRecoveryOldLevel_ = (captL + captR) * 0.5f;
-            } else {
-                manualFreezeRecoveryOldLevel_ = 0.0f;
-            }
+            // Each active voice keeps its frozen bank as the outgoing signal (BR-191)
+            beginHarmonicTransitionOnActiveVoices(manualFreezeRecoveryLengthSamples_);
             manualFreezeRecoverySamplesRemaining_ = manualFreezeRecoveryLengthSamples_;
             manualFreezeActive_ = false;
 
@@ -1271,10 +1249,8 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             {
                 voice_.isFrozen = false;
                 voice_.spectralDecay.deactivate();
-                float captL = 0.0f;
-                float captR = 0.0f;
-                voice_.oscillatorBank.processStereo(captL, captR);
-                voice_.freezeRecoveryOldLevel = (captL + captR) * 0.5f;
+                if (voice_.active)
+                    voice_.beginHarmonicTransition(voice_.freezeRecoveryLengthSamples);
                 voice_.freezeRecoverySamplesRemaining = voice_.freezeRecoveryLengthSamples;
             }
             voice_.lastGoodFrame = currentLiveFrame_;
@@ -1515,10 +1491,8 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                         if (voice_.isFrozen)
                         {
                             voice_.isFrozen = false;
-                            float captL = 0.0f;
-                            float captR = 0.0f;
-                            voice_.oscillatorBank.processStereo(captL, captR);
-                            voice_.freezeRecoveryOldLevel = (captL + captR) * 0.5f;
+                            if (voice_.active)
+                                voice_.beginHarmonicTransition(voice_.freezeRecoveryLengthSamples);
                             voice_.freezeRecoverySamplesRemaining = voice_.freezeRecoveryLengthSamples;
                         }
                         voice_.lastGoodFrame = frame;
@@ -1809,6 +1783,9 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             float vL = 0.0f;
             float vR = 0.0f;
             v.oscillatorBank.processStereo(vL, vR);
+            // BR-191 (R19 (a), T4.11 (2)): freeze / source / recovery / steal transitions
+            // crossfade the outgoing bank into the live one, linear gains.
+            v.applyHarmonicTransition(vL, vR);
             // BR-060 (R19): the ADSR advances once per voice per sample; the bow and the
             // gain stage below read that one value.
             const bool advanceAdsr =
@@ -1933,25 +1910,12 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             vL = vL * perVoiceHarmLevel + monoMix;
             vR = vR * perVoiceHarmLevel + monoMix;
 
-            // --- Per-voice freeze recovery crossfade (FR-053) ---
+            // --- Per-voice freeze recovery / anti-click clocks (FR-053, FR-054) ---
+            // The fades themselves are the harmonic transition above (BR-191).
             if (v.freezeRecoverySamplesRemaining > 0)
-            {
-                float fadeProgress = static_cast<float>(v.freezeRecoverySamplesRemaining) /
-                                     static_cast<float>(v.freezeRecoveryLengthSamples);
-                vL = v.freezeRecoveryOldLevel * fadeProgress + vL * (1.0f - fadeProgress);
-                vR = v.freezeRecoveryOldLevel * fadeProgress + vR * (1.0f - fadeProgress);
                 v.freezeRecoverySamplesRemaining--;
-            }
-
-            // --- Per-voice anti-click crossfade (FR-054) ---
             if (v.antiClickSamplesRemaining > 0)
-            {
-                float fadeProgress = static_cast<float>(v.antiClickSamplesRemaining) /
-                                     static_cast<float>(v.antiClickLengthSamples);
-                vL = v.antiClickOldLevel * fadeProgress + vL * (1.0f - fadeProgress);
-                vR = v.antiClickOldLevel * fadeProgress + vR * (1.0f - fadeProgress);
                 v.antiClickSamplesRemaining--;
-            }
 
             // --- Per-voice velocity scaling (FR-050) ---
             vL *= v.velocityGain;
@@ -1999,6 +1963,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                 v.active = false;
                 v.inAdsrRelease = false;
                 v.oscillatorBank.reset();
+                v.transitionSamplesRemaining = 0; // no outgoing tail into the next note
                 v.residualSynth.reset();
                 // Signal finished to allocator (poly mode)
                 if (maxVoicesThisBlock > 1)
@@ -2020,6 +1985,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                     v.inRelease = false;
                     v.releaseGain = 1.0f;
                     v.oscillatorBank.reset();
+                    v.transitionSamplesRemaining = 0; // no outgoing tail into the next note
                     v.residualSynth.reset();
                     if (maxVoicesThisBlock > 1)
                         voiceAllocator_.voiceFinished(static_cast<size_t>(vi));
@@ -2041,29 +2007,12 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             sampleR *= comp;
         }
 
-        // --- Source switch crossfade (FR-011) ---
+        // --- Source switch (FR-011) and M4 manual freeze recovery (FR-006) clocks ---
+        // The fades themselves are the per-voice harmonic transitions (BR-191).
         if (sourceCrossfadeSamplesRemaining_ > 0)
-        {
-            float fadeProgress = static_cast<float>(sourceCrossfadeSamplesRemaining_) /
-                                 static_cast<float>(sourceCrossfadeLengthSamples_);
-            sampleL = sourceCrossfadeOldLevel_ * fadeProgress +
-                      sampleL * (1.0f - fadeProgress);
-            sampleR = sourceCrossfadeOldLevel_ * fadeProgress +
-                      sampleR * (1.0f - fadeProgress);
             sourceCrossfadeSamplesRemaining_--;
-        }
-
-        // --- M4: Manual freeze recovery crossfade (FR-006) ---
         if (manualFreezeRecoverySamplesRemaining_ > 0)
-        {
-            float fadeProgress = static_cast<float>(manualFreezeRecoverySamplesRemaining_) /
-                                 static_cast<float>(manualFreezeRecoveryLengthSamples_);
-            sampleL = manualFreezeRecoveryOldLevel_ * fadeProgress +
-                      sampleL * (1.0f - fadeProgress);
-            sampleR = manualFreezeRecoveryOldLevel_ * fadeProgress +
-                      sampleR * (1.0f - fadeProgress);
             manualFreezeRecoverySamplesRemaining_--;
-        }
 
         // --- Spec 132: Sympathetic resonance (post-voice-sum, pre-master-gain) ---
         {

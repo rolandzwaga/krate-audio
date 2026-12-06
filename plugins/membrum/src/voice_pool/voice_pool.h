@@ -319,6 +319,12 @@ private:
     /// -30 dB step bound relative to the voices' level.
     void beginFastRelease(int slot, bool force = false, bool linear = false) noexcept;
 
+    /// Block-rate T4.7 (BR-206): hand an Active slot whose main voice has
+    /// retired back to the allocator (FR-115). Called right after the render
+    /// in which the voice retired, so the slot is free before the next event
+    /// of the host block, and for a voice that went inactive outside a render.
+    void finishRetiredSlot(int slot) noexcept;
+
     /// Phase 3.2 hook — per-sample exponential decay applied to `scratch`
     /// with `releasingMeta_[slot].fastReleaseGain`. Returns the number of
     /// "live" samples written (i.e. samples where the gain was >= the

@@ -90,6 +90,9 @@ add_executable(innexus_tests
     # Musical control integration (M4)
     integration/musical_control_tests.cpp
 
+    # Freeze / source / anti-click two-signal crossfades (block-rate audit BR-191)
+    integration/transition_crossfade_tests.cpp
+
     # Harmonic memory integration (M5)
     integration/harmonic_memory_tests.cpp
 

@@ -461,6 +461,57 @@ TEST_CASE("ModalResonatorBank flushSilentModes zeros decayed states",
     REQUIRE(bank.getNumActiveModes() == 0);
 }
 
+// Block-rate audit T4.7 (BR-206, ruling "T4.7 (1)"): with
+// setReactivateRingingModes, a mode culled in a call that ended before the
+// strike reached it (a 1-sample first call) must come back when the strike
+// gives it energy, so damp() still releases it. The same input in one call and
+// in two must render the same.
+TEST_CASE("ModalResonatorBank a mode culled before the strike is re-activated by it",
+          "[modal_resonator_bank][denormal][block-size]")
+{
+    Krate::DSP::ModalResonatorBank split;
+    Krate::DSP::ModalResonatorBank whole;
+    split.prepare(kSampleRate);
+    whole.prepare(kSampleRate);
+    split.setReactivateRingingModes(true);
+    whole.setReactivateRingingModes(true);
+    configureSingleMode(split, 440.0f, 1.0f, 0.5f, 0.5f);
+    configureSingleMode(whole, 440.0f, 1.0f, 0.5f, 0.5f);
+
+    const float in[2] = {0.0f, 1.0f};
+    float outSplit[2] = {};
+    float outWhole[2] = {};
+    split.processBlock(&in[0], &outSplit[0], 1); // silent call: culls the mode
+    REQUIRE(split.getNumActiveModes() == 0);
+    split.processBlock(&in[1], &outSplit[1], 1); // the strike
+    whole.processBlock(in, outWhole, 2);
+    REQUIRE(split.getNumActiveModes() == 1);
+
+    split.damp(0.999f);
+    whole.damp(0.999f);
+
+    constexpr int kBlock = 512;
+    constexpr int kBlocks = 16;
+    std::array<float, kBlock> zeros{};
+    std::array<float, kBlock> a{};
+    std::array<float, kBlock> b{};
+    float peak = std::max(std::abs(outWhole[0]), std::abs(outWhole[1]));
+    float maxDiff = std::max(std::abs(outSplit[0] - outWhole[0]),
+                             std::abs(outSplit[1] - outWhole[1]));
+    for (int blk = 0; blk < kBlocks; ++blk) {
+        split.processBlock(zeros.data(), a.data(), kBlock);
+        whole.processBlock(zeros.data(), b.data(), kBlock);
+        for (int i = 0; i < kBlock; ++i) {
+            peak = std::max(peak, std::abs(b[static_cast<std::size_t>(i)]));
+            maxDiff = std::max(maxDiff, std::abs(a[static_cast<std::size_t>(i)]
+                                                 - b[static_cast<std::size_t>(i)]));
+        }
+    }
+    INFO("max |split - whole| = " << maxDiff << ", peak = " << peak);
+    REQUIRE(peak > 0.0f);
+    REQUIRE(maxDiff <= 1e-4f * peak);
+}
+
 // =============================================================================
 // T028: Chaigne-Lambourg Damping Behavior Tests (SC-005, SC-006)
 // =============================================================================

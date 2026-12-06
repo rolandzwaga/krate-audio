@@ -117,11 +117,19 @@ public:
     /// @brief Destructor.
     ~HarmonicOscillatorBank() noexcept = default;
 
-    // Non-copyable, movable
+    // Non-copyable (copyStateFrom is the one explicit state copy), movable
     HarmonicOscillatorBank(const HarmonicOscillatorBank&) = delete;
-    HarmonicOscillatorBank& operator=(const HarmonicOscillatorBank&) = delete;
     HarmonicOscillatorBank(HarmonicOscillatorBank&&) noexcept = default;
     HarmonicOscillatorBank& operator=(HarmonicOscillatorBank&&) noexcept = default;
+
+    /// @brief Make this bank an exact copy of `other`'s state (phases,
+    /// amplitudes, targets, smoothing, pan, frame): from here both render the
+    /// same samples until either is changed.
+    /// @note Real-time safe: copies fixed arrays, allocates nothing.
+    void copyStateFrom(const HarmonicOscillatorBank& other) noexcept {
+        if (this != &other)
+            *this = other;
+    }
 
     /// @brief Initialize for processing.
     ///
@@ -1049,6 +1057,10 @@ public:
     }
 
 private:
+    // Private so the class stays non-copyable to its users: copyStateFrom()
+    // is the explicit way to copy, and a defaulted copy forgets no member.
+    HarmonicOscillatorBank& operator=(const HarmonicOscillatorBank&) = default;
+
     // =========================================================================
     // Private Methods
     // =========================================================================

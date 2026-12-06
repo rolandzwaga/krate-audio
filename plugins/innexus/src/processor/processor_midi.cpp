@@ -171,7 +171,6 @@ static void initVoiceForNoteOn(
     voice.releaseGain = 1.0f;
     voice.isFrozen = false;
     voice.freezeRecoverySamplesRemaining = 0;
-    voice.freezeRecoveryOldLevel = 0.0f;
 
     // Reset expression values for new note
     voice.expressionTuning = 0.0f;
@@ -392,13 +391,11 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
         // === MONO MODE: last-note-priority (original behavior) ===
         auto& voice = voices_[0];
 
-        // FR-054: if note already active, capture current output for anti-click crossfade
+        // FR-054: if note already active, keep its bank as the outgoing signal of
+        // the anti-click crossfade (BR-191), copied before the voice is re-initialised
         if (voice.active && !voice.inRelease)
         {
-            float captL = 0.0f;
-            float captR = 0.0f;
-            voice.oscillatorBank.processStereo(captL, captR);
-            voice.antiClickOldLevel = (captL + captR) * 0.5f;
+            voice.beginHarmonicTransition(voice.antiClickLengthSamples);
             voice.antiClickSamplesRemaining = voice.antiClickLengthSamples;
         }
 
@@ -480,10 +477,9 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
                 // Hard steal: anti-click crossfade then restart
                 if (voice.active)
                 {
-                    float captL = 0.0f;
-                    float captR = 0.0f;
-                    voice.oscillatorBank.processStereo(captL, captR);
-                    voice.antiClickOldLevel = (captL + captR) * 0.5f;
+                    // BR-191: the stolen note's bank is the outgoing signal,
+                    // copied before the NoteOn event re-initialises the voice
+                    voice.beginHarmonicTransition(voice.antiClickLengthSamples);
                     voice.antiClickSamplesRemaining = voice.antiClickLengthSamples;
                 }
                 break;

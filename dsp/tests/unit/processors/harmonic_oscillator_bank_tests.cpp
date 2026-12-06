@@ -15,6 +15,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/benchmark/catch_benchmark.hpp>
 
+#include <allocation_detector.h>
+
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -1396,4 +1399,49 @@ TEST_CASE("HarmonicOscillatorBank_ContinuousFrequencyUpdates", "[processors][pro
     CHECK(std::abs(sineOn[0] - sineOff[0]) <= 1e-4f * std::abs(sineOff[0]) + 1e-7f);
     std::printf("HarmonicOscillatorBank continuous updates: worst partial %+.4f dB (bar 0.05); default path worst %+.2f dB (control > 1)\n",
                 worstOnDb, worstOffDb);
+}
+
+// =============================================================================
+// Block-rate audit BR-191 (ruling R19 (a)): copyStateFrom is the outgoing
+// signal of Innexus's two-signal crossfades. The copy renders exactly what the
+// original renders from the copy point on, and copying allocates nothing.
+// =============================================================================
+TEST_CASE("HarmonicOscillatorBank copyStateFrom renders the same samples as the original",
+          "[processors][harmonic-oscillator-bank]") {
+    constexpr double kSr = 44100.0;
+    HarmonicOscillatorBank original;
+    HarmonicOscillatorBank copy;
+    original.prepare(kSr);
+    copy.prepare(kSr);
+    original.loadFrame(makeHarmonicFrame(220.0f, 12, 0.5f), 220.0f);
+    original.setStereoSpread(0.4f);
+    original.setDetuneSpread(0.2f);
+
+    for (int i = 0; i < 1000; ++i) {
+        float l = 0.0f;
+        float r = 0.0f;
+        original.processStereo(l, r);
+    }
+
+    auto& detector = TestHelpers::AllocationDetector::instance();
+    detector.startTracking();
+    copy.copyStateFrom(original);
+    const size_t allocations = detector.stopTracking();
+    REQUIRE(allocations == 0);
+
+    float maxDiff = 0.0f;
+    float peak = 0.0f;
+    for (int i = 0; i < 2000; ++i) {
+        float oL = 0.0f;
+        float oR = 0.0f;
+        float cL = 0.0f;
+        float cR = 0.0f;
+        original.processStereo(oL, oR);
+        copy.processStereo(cL, cR);
+        maxDiff = std::max({maxDiff, std::abs(oL - cL), std::abs(oR - cR)});
+        peak = std::max(peak, std::abs(oL));
+    }
+    INFO("max |original - copy| over 2000 samples: " << maxDiff << " (peak " << peak << ")");
+    REQUIRE(peak > 0.01f);
+    REQUIRE(maxDiff <= 1e-7f);
 }

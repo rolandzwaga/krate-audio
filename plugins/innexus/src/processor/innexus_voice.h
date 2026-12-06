@@ -110,7 +110,6 @@ struct InnexusVoice
     // =========================================================================
     int antiClickSamplesRemaining = 0;
     int antiClickLengthSamples = 0;
-    float antiClickOldLevel = 0.0f;
 
     // =========================================================================
     // Confidence-Gated Freeze (FR-052, FR-053)
@@ -119,7 +118,6 @@ struct InnexusVoice
     bool isFrozen = false;
     int freezeRecoverySamplesRemaining = 0;
     int freezeRecoveryLengthSamples = 0;
-    float freezeRecoveryOldLevel = 0.0f;
     SpectralDecayEnvelope spectralDecay;
 
     // =========================================================================
@@ -129,6 +127,16 @@ struct InnexusVoice
     float expressionVolume = 1.0f;       ///< gain multiplier (kVolumeTypeID)
     float expressionPan = 0.5f;          ///< stereo position (kPanTypeID)
     float expressionBrightness = 0.5f;   ///< timbral blend (kBrightnessTypeID)
+
+    // =========================================================================
+    // Harmonic transition (block-rate audit BR-191, ruling R19 (a))
+    // =========================================================================
+    // Freeze release, memory recall, source switch, confidence recovery and
+    // steal / retrigger crossfade two signals: the outgoing bank (a copy of
+    // the live bank taken at the trigger) and the live bank, linear gains.
+    Krate::DSP::HarmonicOscillatorBank transitionBank;
+    int transitionSamplesRemaining = 0;
+    int transitionLengthSamples = 0;
 
     // =========================================================================
     // Methods
@@ -148,6 +156,7 @@ struct InnexusVoice
     void prepare(double sampleRate, uint32_t voiceIndex = 0)
     {
         oscillatorBank.prepare(sampleRate);
+        transitionBank.prepare(sampleRate);
         modalResonator.prepare(sampleRate);
         modalResonator.setDynamicsEnabled(kPhysicalModelDynamics);
         // Spec 128: Prepare impact exciter per voice
@@ -171,6 +180,38 @@ struct InnexusVoice
         chokeEnvelopeCoeff_ = kPhysicalModelDynamics ? std::exp(-1.0f / chokeSamples) : 0.0f;
     }
 
+    /// Start a two-signal transition of `lengthSamples`: the outgoing signal
+    /// is a copy of the live bank as it stands now (the live bank is not
+    /// advanced); the caller then changes the live bank. A new trigger during
+    /// a running transition copies the live bank again and drops the older
+    /// outgoing tail.
+    void beginHarmonicTransition(int lengthSamples) noexcept
+    {
+        transitionBank.copyStateFrom(oscillatorBank);
+        transitionLengthSamples = lengthSamples > 0 ? lengthSamples : 1;
+        transitionSamplesRemaining = transitionLengthSamples;
+    }
+
+    /// While a transition runs, render the outgoing bank and crossfade it into
+    /// the live bank's sample (vL, vR) with linear gains; one sample. Linear,
+    /// not equal-power (ruling T4.11 (2)): the outgoing bank is a phase-coherent
+    /// copy of the live one, and cos + sin gains would swell the sum by +3 dB.
+    void applyHarmonicTransition(float& vL, float& vR) noexcept
+    {
+        if (transitionSamplesRemaining <= 0)
+            return;
+        float oL = 0.0f;
+        float oR = 0.0f;
+        transitionBank.processStereo(oL, oR);
+        const float position = 1.0f - static_cast<float>(transitionSamplesRemaining) /
+                                          static_cast<float>(transitionLengthSamples);
+        const float gOut = 1.0f - position;
+        const float gIn = position;
+        vL = oL * gOut + vL * gIn;
+        vR = oR * gOut + vR * gIn;
+        --transitionSamplesRemaining;
+    }
+
     /// Reset all voice state to idle defaults.
     void reset()
     {
@@ -185,10 +226,10 @@ struct InnexusVoice
         inRelease = false;
         inAdsrRelease = false;
         antiClickSamplesRemaining = 0;
-        antiClickOldLevel = 0.0f;
         isFrozen = false;
         freezeRecoverySamplesRemaining = 0;
-        freezeRecoveryOldLevel = 0.0f;
+        transitionSamplesRemaining = 0;
+        transitionLengthSamples = 0;
         oscillatorBank.reset();
         residualSynth.reset();
         modalResonator.reset();

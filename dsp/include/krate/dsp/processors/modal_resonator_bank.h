@@ -709,12 +709,19 @@ public:
     }
 
     /// Check mode energy and zero out states below silence threshold (FR-027).
+    /// With `setReactivateRingingModes(true)`, a culled mode whose energy is
+    /// back at or above the threshold is re-activated (see there).
     void flushSilentModes() noexcept
     {
         for (int k = 0; k < numModes_; ++k) {
-            if (!active_[k])
-                continue;
             float energy = sinState_[k] * sinState_[k] + cosState_[k] * cosState_[k];
+            if (!active_[k]) {
+                if (reactivateRingingModes_ && energy >= kSilenceThreshold) {
+                    active_[k] = true;
+                    ++numActiveModes_;
+                }
+                continue;
+            }
             if (energy < kSilenceThreshold) {
                 sinState_[k] = 0.0f;
                 cosState_[k] = 0.0f;
@@ -723,6 +730,17 @@ public:
             }
         }
     }
+
+    /// Opt-in (block-rate audit T4.7, BR-206): a culled mode still runs in the
+    /// kernel, so input can ring it again. On, `flushSilentModes` re-activates
+    /// such a mode once its energy is at or above the threshold; off (the
+    /// default), a mode culled in a call that ended before the strike reached
+    /// it (a 1-sample first call) stays out of damp / raiseReleaseDecayRate /
+    /// updateDampingLaw and the active-mode count for good, so a caller that
+    /// releases the bank or counts its modes renders differently per block
+    /// size. Off keeps every other consumer's render exactly as it was.
+    /// Survives `prepare()`, `reset()` and `setModes()`.
+    void setReactivateRingingModes(bool on) noexcept { reactivateRingingModes_ = on; }
 
     /// @return Number of active (non-culled) modes
     [[nodiscard]] int getNumActiveModes() const noexcept
@@ -1106,6 +1124,8 @@ private:
     bool hasDecayRateScale_ = false;
     /// setRateInvariantExcitation (fix plan T4.28); off by default.
     bool rateInvariantExcitation_ = false;
+    /// setReactivateRingingModes (block-rate audit T4.7); off by default.
+    bool reactivateRingingModes_ = false;
     bool active_[kMaxModes]{};
 
     int numActiveModes_ = 0;

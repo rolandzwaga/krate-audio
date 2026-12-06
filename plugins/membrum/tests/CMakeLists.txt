@@ -114,6 +114,8 @@ add_executable(membrum_tests
     unit/voice_pool/test_voice_retirement.cpp
     unit/voice_pool/test_voice_pool_allocator_lifecycle.cpp
     unit/voice_pool/test_auto_release_block_size.cpp
+    # Block-rate T4.7 (BR-206, BR-083): retirement in voice time, freed in its call
+    unit/voice_pool/test_retirement_voice_time.cpp
     # Fix plan T8.7 (retirement ruling): retirement relative to the tail's own level
     unit/voice_pool/test_retirement_tail_relative.cpp
     unit/voice_pool/test_resonant_filter_headroom.cpp
@@ -133,6 +135,7 @@ add_executable(membrum_tests
     unit/dsp/test_pad_category.cpp
     unit/dsp/test_coupling_matrix.cpp
     unit/dsp/test_pad_receivers_partition.cpp
+    unit/dsp/test_voice_partition_invariance.cpp
     unit/processor/test_coupling_integration.cpp
     unit/processor/test_coupling_receivers.cpp
     unit/processor/test_coupling_state.cpp
