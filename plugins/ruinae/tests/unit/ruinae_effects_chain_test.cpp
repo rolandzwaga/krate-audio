@@ -16,6 +16,7 @@
 #include "ruinae_types.h"
 
 #include <artifact_detection.h>
+#include <krate/dsp/core/random.h>
 
 #include <algorithm>
 #include <array>
@@ -3093,4 +3094,87 @@ TEST_CASE("Tape delay at Wear 0 Age 0 is silent with no input", "[effects-chain]
     const float rms = static_cast<float>(std::sqrt(sum / static_cast<double>(counted)));
     INFO("RMS " << linearToDbFS(rms) << " dBFS, peak " << linearToDbFS(peak) << " dBFS");
     REQUIRE(rms <= 1e-6f);
+}
+
+// BR-039 (fix plan T4.10): the delay slot's pre-warm end and line-clear completion were quantised to the end of
+// the chunk processChunk was called with, so a Delay Type switch started its crossfade (and its incoming type)
+// at a sample that depended on where the host block fell. The switch must render the same for every partition.
+TEST_CASE("RuinaeEffectsChain delay type switch renders the same for every call partition",
+          "[systems][ruinae_effects_chain][block-size]") {
+    constexpr size_t kMaxBlock = 2048;
+    const auto total = static_cast<size_t>(3.0 * kSampleRate);
+    const size_t switchToPingPong = 22050 + 37;
+    const size_t switchToDigital = static_cast<size_t>(1.7 * kSampleRate) + 11;
+
+    // A 30 ms noise burst every 250 ms
+    std::vector<float> inL(total, 0.0f);
+    std::vector<float> inR(total, 0.0f);
+    {
+        Xorshift32 rng(20261206u);
+        const auto period = static_cast<size_t>(0.25 * kSampleRate);
+        const auto burst = static_cast<size_t>(0.030 * kSampleRate);
+        for (size_t i = 0; i < total; ++i) {
+            if (i % period < burst) {
+                inL[i] = 0.5f * rng.nextFloat();
+                inR[i] = 0.5f * rng.nextFloat();
+            }
+        }
+    }
+
+    const float delayMs = GENERATE(120.0f, 400.0f);
+
+    const auto render = [&](const std::vector<size_t>& sizes) {
+        RuinaeEffectsChain chain;
+        chain.prepare(kSampleRate, kMaxBlock);
+        chain.setReverbEnabled(false);
+        chain.setDelayEnabled(true);
+        chain.setDelayDigitalModDepth(0.0f);
+        chain.setDelayPingPongModDepth(0.0f);
+        chain.setDelayMix(0.5f);
+        chain.setDelayFeedback(0.4f);
+        chain.setDelayTime(delayMs);
+        std::vector<float> l = inL;
+        std::vector<float> r = inR;
+        size_t pos = 0;
+        size_t call = 0;
+        while (pos < total) {
+            // The setters run at a call boundary of every partition, as the engine applies them at a slice start
+            if (pos == switchToPingPong) chain.setDelayType(RuinaeDelayType::PingPong);
+            if (pos == switchToDigital) chain.setDelayType(RuinaeDelayType::Digital);
+            size_t n = std::min(sizes[call++ % sizes.size()], total - pos);
+            if (pos < switchToPingPong) n = std::min(n, switchToPingPong - pos);
+            if (pos < switchToDigital) n = std::min(n, switchToDigital - pos);
+            chain.processBlock(l.data() + pos, r.data() + pos, n);
+            pos += n;
+        }
+        REQUIRE(chain.getActiveDelayType() == RuinaeDelayType::Digital);
+        return std::make_pair(std::move(l), std::move(r));
+    };
+
+    const auto reference = render({64});
+    float peak = 0.0f;
+    for (size_t i = 0; i < total; ++i) {
+        peak = std::max({peak, std::abs(reference.first[i]), std::abs(reference.second[i])});
+    }
+    REQUIRE(peak > 0.01f);
+
+    const std::vector<std::vector<size_t>> partitions = {
+        {1}, {7}, {64}, {100}, {441}, {512}, {2048}, {1, 17, 64, 333, 2048, 5, 1000, 129, 7, 512}};
+    for (const auto& sizes : partitions) {
+        const auto out = render(sizes);
+        float maxDiff = 0.0f;
+        size_t worst = 0;
+        for (size_t i = 0; i < total; ++i) {
+            const float d = std::max(std::abs(out.first[i] - reference.first[i]),
+                                     std::abs(out.second[i] - reference.second[i]));
+            if (d > maxDiff) {
+                maxDiff = d;
+                worst = i;
+            }
+        }
+        INFO("delay " << delayMs << " ms, first call size " << sizes.front() << " (" << sizes.size()
+                      << " sizes): max |diff| " << maxDiff << " at sample " << worst << ", peak " << peak
+                      << " (" << linearToDbFS(maxDiff / peak) << " dB re peak)");
+        CHECK(maxDiff <= 1e-4f * peak);
+    }
 }

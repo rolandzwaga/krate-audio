@@ -1,41 +1,11 @@
 # Ruinae block-rate baseline: rows that fail today; only shrinks (specs/block-rate-audit/)
-Ruinae_BlockRate_Null_arp-dense_0|arp-dense|block-null|44.1k/1 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-dense_0|arp-dense|block-null|44.1k/127 vs 512|residual_peak_db  # BR-246 ruled 2026-12-02
-Ruinae_BlockRate_Null_arp-dense_0|arp-dense|block-null|44.1k/32 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-dense_1|arp-dense|block-null|44.1k/2 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-dense_1|arp-dense|block-null|44.1k/441 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-dense_2|arp-dense|block-null|44.1k/100 vs 512|residual_peak_db  # BR-246 ruled 2026-12-02
-Ruinae_BlockRate_Null_arp-dense_2|arp-dense|block-null|44.1k/16 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-dense_2|arp-dense|block-null|44.1k/480 vs 512|residual_peak_db  # BR-246 ruled 2026-12-02
-Ruinae_BlockRate_Null_arp-sync_0|arp-sync|block-null|44.1k/1 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-sync_0|arp-sync|block-null|44.1k/127 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-sync_0|arp-sync|block-null|44.1k/32 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-sync_0|arp-sync|block-null|96k/32 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-sync_1|arp-sync|block-null|44.1k/2 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-sync_1|arp-sync|block-null|44.1k/441 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-sync_2|arp-sync|block-null|192k/32 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-sync_2|arp-sync|block-null|44.1k/100 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_arp-sync_2|arp-sync|block-null|44.1k/16 vs 512|residual_peak_db  # BR-172, BR-038, BR-140
-Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/1 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/127 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|44.1k/32 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_0|dense-events|block-null|96k/32 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_1|dense-events|block-null|44.1k/2 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_1|dense-events|block-null|44.1k/441 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_2|dense-events|block-null|192k/32 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_2|dense-events|block-null|44.1k/100 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_dense-events_2|dense-events|block-null|44.1k/16 vs 512|residual_peak_db  # BR-177, BR-246, BR-034
-Ruinae_BlockRate_Null_misc|arp-free|block-null|44.1k/varying vs 512|residual_peak_db  # BR-178
 Ruinae_BlockRate_Presets_Null_0|preset:Textures/Particle_Cloud|block-null|44.1k/2048 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_11|preset:Bass/Anvil_Ring|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_11|preset:Textures/Ferric_Storm|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_12|preset:Experimental/Rusted_Circuit|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_12|preset:Experimental/Rusted_Circuit|block-null|44.1k/varying vs 512|residual_peak_db  # unassigned
-Ruinae_BlockRate_Presets_Null_12|preset:Rhythmic/Swing_Vox|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_12|preset:Textures/Grain_Destroy|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_12|preset:Textures/Grain_Destroy|block-null|44.1k/varying vs 512|residual_peak_db  # unassigned
-Ruinae_BlockRate_Presets_Null_13|preset:Rhythmic/Sync_Ratchet|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_14|preset:Rhythmic/Tape_Groove|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_14|preset:Rhythmic/Tape_Groove|block-null|44.1k/varying vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_14|preset:Textures/Metal_Resonance|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
@@ -53,15 +23,10 @@ Ruinae_BlockRate_Presets_Null_2|preset:Pads/Glass_Shimmer|block-null|44.1k/varyi
 Ruinae_BlockRate_Presets_Null_2|preset:Textures/Rosin_Halo|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_3|preset:Rhythmic/Wobble_Gate|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_3|preset:Rhythmic/Wobble_Gate|block-null|44.1k/varying vs 512|residual_peak_db  # unassigned
-Ruinae_BlockRate_Presets_Null_5|preset:Arp Chords/Minor_7th_Pulse|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
-Ruinae_BlockRate_Presets_Null_5|preset:Arp Performance/Fill_Cascade|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_5|preset:Textures/Spectral_Wash|block-null|44.1k/2048 vs 512|residual_peak_db  # unassigned
-Ruinae_BlockRate_Presets_Null_6|preset:Arp Chords/Stab_Machine|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
-Ruinae_BlockRate_Presets_Null_6|preset:Arp Chords/Stab_Machine|block-null|44.1k/varying vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_6|preset:Modulation/Modulation_Maze|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_6|preset:Pads/Solar_Flare|block-null|44.1k/2048 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_6|preset:Rhythmic/Sidechain_Sync|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
-Ruinae_BlockRate_Presets_Null_7|preset:Arp Classic/Pulse_Climb|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_7|preset:Experimental/Grain_Reactor|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_7|preset:Experimental/Grain_Reactor|block-null|44.1k/varying vs 512|residual_peak_db  # unassigned
 Ruinae_BlockRate_Presets_Null_8|preset:Experimental/Inharmonic_Bells|block-null|44.1k/32 vs 512|residual_peak_db  # unassigned
@@ -397,9 +362,8 @@ Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|96k vs 44.1k|
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|96k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Swing_Vox|rate|192k vs 44.1k|decay_ms  # unassigned
-Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Swing_Vox|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Swing_Vox|rate|192k vs 44.1k|release_ms  # unassigned
-Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Swing_Vox|rate|48k vs 44.1k|release_ms  # unassigned
+Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Swing_Vox|rate|48k vs 44.1k|peak_db  # BR-246 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Swing_Vox|rate|96k vs 44.1k|decay_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Swing_Vox|rate|96k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Swing_Vox|rate|96k vs 44.1k|release_ms  # unassigned
@@ -1141,6 +1105,7 @@ Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|96k vs 44.1k|
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|96k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|192k vs 44.1k|release_ms  # unassigned
+Ruinae_BlockRate_Presets_Rate_6|preset:Arp Performance/Ratio_Stutter|rate|48k vs 44.1k|release_ms  # BR-049 ruled 2026-12-05
 Ruinae_BlockRate_Presets_Rate_6|preset:Bass/Phase_Bass|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Bass/Phase_Bass|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Bass/Phase_Bass|rate|96k vs 44.1k|band_distance_db  # unassigned

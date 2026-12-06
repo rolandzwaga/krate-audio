@@ -905,6 +905,10 @@ private:
     int callMaxVoices_ = 1;
     /// Set by onCell; the slice that starts at the tick runs the cell's work and clears it (the silent return too).
     bool cellWorkDue_ = false;
+    /// The global clocks (modulators, evolution, frame rebuild, the per-sample smoothers) are stopped: set at the
+    /// first reference-cell tick with no voice active (and at activation), cleared when a note-on activates a voice
+    /// (BR-057, ruling R24 (b)). While set and no voice sounds, render takes the silent return.
+    bool globalClocksStopped_ = true;
 
     /// Master gain, smoothed per sample (design 2.12, ruling R3); snapped on the first slice after activation.
     static constexpr float kMasterGainSmoothMs = 20.0f;

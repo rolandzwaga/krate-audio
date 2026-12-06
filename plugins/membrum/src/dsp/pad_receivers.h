@@ -39,7 +39,7 @@
 #include "pad_config.h"
 #include "pad_config_apply.h"
 
-#include <krate/dsp/core/xorshift32.h>
+#include <krate/dsp/core/random.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/primitives/svf.h>
 
@@ -133,8 +133,9 @@ public:
             r.wireFilter.prepare(sampleRate);
             r.wireFilter.setMode(Krate::DSP::SVFMode::Bandpass);
             r.wireFilter.setResonance(kWireBandQ);
-            r.noise.seed(static_cast<std::uint32_t>(p) + 1u);
+            r.noiseSeed = static_cast<std::uint32_t>(p) + 1u;
         }
+        clock_ = 0u;
         prepared_ = true;
     }
 
@@ -324,20 +325,39 @@ public:
 
             // Snare wires: noise in the snare's own band once the answer
             // passes the critical amplitude (F&R §18.13).
+            // Block-rate T4.6 (BR-205, BR-082): the wire filter runs only on
+            // audible wire samples (amp > 0) and is cleared when the wires
+            // fall silent, and the noise is keyed to absolute time (a hash of
+            // the bank's sample clock), so a call with zero drive before an
+            // onset, a skipped quiet call, or an envelope that falls under
+            // the critical amplitude one sample earlier in another partition
+            // (float rounding) give the same wire samples.
             if (r.wires)
             {
                 float env = r.wireEnv;
+                bool audible = r.wireAudible;
                 for (int s = 0; s < n; ++s)
                 {
                     const float a = std::abs(y[s]);
                     const float c = a > env ? wireAttack_ : wireRelease_;
                     env = a + c * (env - a);
                     const float amp = kWireGain * std::max(0.0f, env - kWireCriticalAmplitude);
-                    const float noise = r.noise.nextFloatSigned();
-                    const float band = r.wireFilter.process(noise);
-                    y[s] += amp * band;
+                    if (amp > 0.0f)
+                    {
+                        const float noise = wireNoiseAt(
+                            r.noiseSeed, clock_ + static_cast<std::uint32_t>(s));
+                        const float band = r.wireFilter.process(noise);
+                        y[s] += amp * band;
+                        audible = true;
+                    }
+                    else if (audible)
+                    {
+                        r.wireFilter.reset();
+                        audible = false;
+                    }
                 }
                 r.wireEnv = env;
+                r.wireAudible = audible;
             }
 
             for (int s = 0; s < n; ++s)
@@ -346,6 +366,16 @@ public:
                 outR[s] += y[s] * r.panR;
             }
         }
+        clock_ += static_cast<std::uint32_t>(n);
+    }
+
+    /// T4.6: advances the wire-noise clock over `n` samples the caller did
+    /// not render through process() (the processor's idle skip, bypass), so
+    /// the clock stays on absolute time.
+    void advanceClock(int n) noexcept
+    {
+        if (n > 0)
+            clock_ += static_cast<std::uint32_t>(n);
     }
 
     /// True while any receiver holds state above kIdleFloor.
@@ -391,9 +421,18 @@ private:
         float panL     = 1.0f;
         float panR     = 1.0f;
         float wireEnv  = 0.0f;
+        bool  wireAudible = false;  ///< T4.6: the wires sounded on the last sample
         Krate::DSP::SVF        wireFilter;
-        Krate::DSP::XorShift32 noise;
+        std::uint32_t          noiseSeed = 1u;  ///< T4.6: the pad's wire-noise stream
     };
+
+    /// T4.6: the wire noise at absolute sample `t` of pad stream `seed`,
+    /// uniform in [-1, 1) (the lowbias32 hash of Krate::DSP::deriveStreamSeed).
+    [[nodiscard]] static float wireNoiseAt(std::uint32_t seed, std::uint32_t t) noexcept
+    {
+        constexpr float kToUnit = 2.3283064365386963e-10f;  // 2^-32
+        return static_cast<float>(Krate::DSP::deriveStreamSeed(seed, t)) * kToUnit * 2.0f - 1.0f;
+    }
 
     [[nodiscard]] static bool isQuiet(const Receiver& r) noexcept
     {
@@ -432,6 +471,7 @@ private:
     double sampleRate_   = 48000.0;
     int    maxBlock_     = 1;
     bool   prepared_     = false;
+    std::uint32_t clock_ = 0u;  ///< T4.6: samples since prepare() (wire-noise time)
 };
 
 } // namespace Membrum

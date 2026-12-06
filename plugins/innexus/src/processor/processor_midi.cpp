@@ -413,6 +413,7 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
             exciterType, impHardness, impMass, impBrightness, impPosition,
             resType, wgStiffness, wgPickPos,
             bPressure, bSpeed, bPosition);
+        globalClocksStopped_ = false;  // a voice sounds: the global clocks resume here (BR-057)
 
         // Apply modulators (mono mode uses processor-level modulators)
         const bool m1On = mod1Enable_.load(std::memory_order_relaxed) > 0.5f;
@@ -455,6 +456,7 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
                     exciterType, impHardness, impMass, impBrightness, impPosition,
                     resType, wgStiffness, wgPickPos,
                     bPressure, bSpeed, bPosition);
+                globalClocksStopped_ = false;  // a voice sounds: the global clocks resume here (BR-057)
                 break;
             }
             case Krate::DSP::VoiceEvent::Type::NoteOff:

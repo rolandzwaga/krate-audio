@@ -359,6 +359,7 @@ Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|peak_db  # BR-063, BR
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|pitch_cents[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|rms_db  # BR-063, BR-066
+Innexus_BlockRate_Rate_silence-mods_48k|silence-mods|rate|48k vs 44.1k|release_ms  # BR-190 ruled 2026-12-05
 Innexus_BlockRate_Rate_transport_48k|transport|rate|48k vs 44.1k|release_ms  # BR-190
 Innexus_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|release_ms  # BR-190 ruled 2026-12-02
 Innexus_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-192

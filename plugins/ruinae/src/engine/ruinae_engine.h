@@ -2283,7 +2283,7 @@ private:
         // Track which voices were active before processing (for deferred finish)
         std::array<bool, kMaxPolyphony> wasActive{};
         for (size_t i = 0; i < kMaxPolyphony; ++i) {
-            wasActive[i] = voices_[i].isActive();
+            wasActive[i] = voices_[i].needsRender();
         }
 
         // Step 7c: Forward AllVoice modulation offsets (FR-021)
@@ -2354,7 +2354,7 @@ private:
         const bool spreadGliding = advanceSpreadSmoother(numSamples);
         for (size_t i = 0; i < kMaxPolyphony; ++i) {
             auto& steal = hardSteals_[i];
-            if (steal.remaining == 0 && !voices_[i].isActive()) continue;
+            if (steal.remaining == 0 && !voices_[i].needsRender()) continue;
 
             const float panPosition = voicePanPositions_[i];
             const float leftGain = std::cos(panPosition * kPi * 0.5f);
@@ -2384,7 +2384,7 @@ private:
                 done = fadeLen;
             }
 
-            if (done >= numSamples || !voices_[i].isActive()) continue;
+            if (done >= numSamples || !voices_[i].needsRender()) continue;
 
             // Step 7a: Update frequency with pitch bend
             int voiceNote = allocator_.getVoiceNote(i);
@@ -2416,10 +2416,17 @@ private:
             }
         }
 
+        // A voice that ended renders on to the next mod-cell tick and retires
+        // there (BR-246, R8): its frozen state, and the moment the allocator
+        // takes it back, are functions of absolute time, not of the host's cuts.
+        if (cellPhase + numSamples == kModSubBlock) {
+            for (auto& voice : voices_) voice.retireAtCellTick();
+        }
+
         // Step 16: Deferred voiceFinished notifications (FR-033, FR-034)
         // A voice still fading for a Hard steal holds its queued note's slot.
         for (size_t i = 0; i < kMaxPolyphony; ++i) {
-            if (wasActive[i] && !voices_[i].isActive() && hardSteals_[i].remaining == 0) {
+            if (wasActive[i] && !voices_[i].needsRender() && hardSteals_[i].remaining == 0) {
                 allocator_.voiceFinished(i);
             }
         }
@@ -2474,7 +2481,7 @@ private:
         }
 
         // Track if voice 0 was active
-        bool wasActive = voices_[0].isActive();
+        bool wasActive = voices_[0].needsRender();
 
         {
             // Step 7b: portamento (FR-009).
@@ -2505,7 +2512,7 @@ private:
                 const size_t chunk = std::min(kPortamentoChunk - chunkPhase, numSamples - start);
                 // Checked per chunk, not per call: the glide state must not
                 // depend on where the calls cut.
-                if (!voices_[0].isActive()) {
+                if (!voices_[0].needsRender()) {
                     start += chunk;
                     continue;
                 }
@@ -2537,7 +2544,7 @@ private:
         // spread glides they pan per sample (BR-032).
         const bool spreadGliding = advanceSpreadSmoother(numSamples);
         for (size_t i = 1; i < kMaxPolyphony; ++i) {
-            if (!voices_[i].isActive()) continue;
+            if (!voices_[i].needsRender()) continue;
             voices_[i].processBlock(voiceScratchBuffer_.data(), numSamples, gridPhase,
                                     kModSubBlock);
             if (spreadGliding) {
@@ -2557,8 +2564,13 @@ private:
             }
         }
 
+        // A voice that ended retires at the mod-cell tick (BR-246, R8).
+        if (gridPhase + numSamples == kModSubBlock) {
+            for (auto& voice : voices_) voice.retireAtCellTick();
+        }
+
         // Deferred voiceFinished for voice 0
-        if (wasActive && !voices_[0].isActive()) {
+        if (wasActive && !voices_[0].needsRender()) {
             allocator_.voiceFinished(0);
         }
     }

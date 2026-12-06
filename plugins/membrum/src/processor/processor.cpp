@@ -45,6 +45,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -523,6 +524,13 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // the next hit starts from empty lines. A kit-switch fade always
     // runs to its end.
     // ============================================================
+    // Block-rate T4.6 (BR-082, BR-205): the hold is counted in rendered samples and
+    // the skip starts at the sample where it is reached AND the limiter
+    // envelope is under its cap; there the delay lines and the limiter are
+    // reset and the rest of the slice is skipped. The lines then hold only
+    // zeros (the idle receivers render exact zeros) and a sub-cap envelope,
+    // kept or reset, never changes an output sample (instant attack), so the
+    // skip is an exact no-op on the output whatever the slice lengths.
     const bool voicesIdle = !voicePool_.isAnyVoiceActive();
     const bool couplingIdle = !receivers_.isRinging();
     // The main silence check after slicer_.run() reads it from the last slice.
@@ -531,18 +539,13 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     {
         couplingIdleSamples_ = 0;
     }
-    else if (couplingIdleSamples_ < couplingIdleHoldSamples_)
-    {
-        couplingIdleSamples_ += len;
-        if (couplingIdleSamples_ >= couplingIdleHoldSamples_)
-        {
-            couplingDelay_.reset();
-            couplingDelayR_.reset();
-        }
-    }
+    bool receiversRan = false;
     if (!receivers_.isBypassed()
-        && (couplingIdleSamples_ < couplingIdleHoldSamples_ || couplingFadeRemaining_ > 0))
+        && (couplingIdleSamples_ < couplingIdleHoldSamples_ || couplingFadeRemaining_ > 0
+            || couplingLimiter_.envelope() > CouplingEnergyLimiter::kThreshold))
     {
+        const bool countIdle = voicesIdle && couplingIdle;
+        receiversRan = true;
         const float delayMs = couplingDelayMs_.load(std::memory_order_relaxed);
         const float delaySamples = delayMs * static_cast<float>(sampleRate_) * 0.001f;
         float* cl = couplingScratchL_.get();
@@ -575,6 +578,21 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             couplingReturnPeak_ = std::max({couplingReturnPeak_, std::abs(l), std::abs(r)});
             outL[s] += l;
             outR[s] += r;
+            // T4.6: the idle hold, per rendered sample. A kit-switch fade
+            // always runs to its end (and its flush restarts the hold).
+            if (countIdle && couplingFadeRemaining_ == 0)
+            {
+                if (couplingIdleSamples_ < couplingIdleHoldSamples_)
+                    ++couplingIdleSamples_;
+                if (couplingIdleSamples_ >= couplingIdleHoldSamples_
+                    && couplingLimiter_.envelope() <= CouplingEnergyLimiter::kThreshold)
+                {
+                    couplingDelay_.reset();
+                    couplingDelayR_.reset();
+                    couplingLimiter_.reset();
+                    break;
+                }
+            }
         }
     }
     else if (receivers_.isBypassed() && couplingFadeRemaining_ == 0
@@ -586,6 +604,9 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         // (receivers, air-path delays, energy envelope).
         resetCouplingState();
     }
+    // T4.6: the receivers' wire-noise clock counts every sample of the call.
+    if (!receiversRan)
+        receivers_.advanceClock(len);
 
     // ============================================================
     // T2.2 (MB-010, MB-154): the main bus NaN rail, one check per slice,
@@ -685,6 +706,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     if (couplingFadeRemaining_ > 0 && receivers_.isBypassed())
         finishCouplingFade();
     advanceKitFade(len);
+    kitCutBase_ = offset + n;  // T4.8: the countdowns now count from the next slice
 }
 
 // T2.3 (MB-054, MB-091), region process:kit-fade: the kit-fade and
@@ -698,40 +720,69 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 // T4.26: the limiter's look-ahead delay still holds the last
 // reportedLatency_ samples of the fade, so the reset waits until they have
 // left it; resetting at once would cut them (a step at the fade's end).
+// Block-rate T4.8 (BR-084): the countdowns are cut positions of the slicer
+// (nextCut), so in render a countdown reaches exactly 0 at a slice end; the
+// action belongs to the next sample and runs in onCut, after that sample's
+// events. A call that renders no slice may overshoot: the counter stops at 0
+// and the action runs at the next rendered slice start.
 void Processor::advanceKitFade(int32 n) noexcept
 {
     if (kitFadeRemaining_ > 0)
     {
-        kitFadeRemaining_ -= n;
-        if (kitFadeRemaining_ <= 0)
+        kitFadeRemaining_ = std::max(0, kitFadeRemaining_ - n);
+        if (kitFadeRemaining_ == 0)
+            kitFadeEndDue_ = true;
+    }
+    else if (limiterResetRemaining_ > 0)
+    {
+        limiterResetRemaining_ = std::max(0, limiterResetRemaining_ - n);
+    }
+}
+
+// T4.8: the next kit-fade cut, as a call offset. A due action is at the slice
+// start the counters count from; a running countdown ends that many samples on.
+std::size_t Processor::nextCut(std::size_t from) const noexcept
+{
+    std::size_t cut = std::numeric_limits<std::size_t>::max();
+    if (kitFadeEndDue_ || limiterResetRemaining_ == 0)
+        cut = kitCutBase_;
+    else if (kitFadeRemaining_ > 0)
+        cut = kitCutBase_ + static_cast<std::size_t>(kitFadeRemaining_);
+    else if (limiterResetRemaining_ > 0)
+        cut = kitCutBase_ + static_cast<std::size_t>(limiterResetRemaining_);
+    return std::max(from, cut);
+}
+
+// T4.8: at the sample where a countdown reached 0. "Nothing sounds" is read
+// after the events of this sample, so a note at exactly this sample counts as
+// sounding at every block size. The fade ended exactly here, so the reset
+// waits the whole look-ahead; the master-gain stage of the slice starting here
+// takes the new target at its first sample.
+void Processor::onCut(std::size_t /*offset*/) noexcept
+{
+    const bool silent = couplingFadeRemaining_ == 0 && !voicePool_.isAnyVoiceActive();
+    if (limiterResetRemaining_ == 0)
+    {
+        limiterResetRemaining_ = -1;
+        if (silent)
         {
-            // The fade ended -kitFadeRemaining_ samples before the end of
-            // these n samples; its tail leaves the delay that many sooner.
-            const int flush = static_cast<int>(busLimiter_.lookaheadSamples()) + kitFadeRemaining_;
-            kitFadeRemaining_ = 0;
-            if (couplingFadeRemaining_ == 0 && !voicePool_.isAnyVoiceActive())
-            {
-                if (flush <= 0)
-                {
-                    busLimiter_.reset();
-                    ++busLimiterResets_;
-                }
-                else
-                    limiterResetRemaining_ = flush;
-            }
+            busLimiter_.reset();
+            ++busLimiterResets_;
         }
     }
-    else if (limiterResetRemaining_ >= 0)
+    if (kitFadeEndDue_)
     {
-        limiterResetRemaining_ -= n;
-        if (limiterResetRemaining_ <= 0)
+        kitFadeEndDue_ = false;
+        if (silent)
         {
-            limiterResetRemaining_ = -1;
-            if (couplingFadeRemaining_ == 0 && !voicePool_.isAnyVoiceActive())
+            const int flush = static_cast<int>(busLimiter_.lookaheadSamples());
+            if (flush <= 0)
             {
                 busLimiter_.reset();
                 ++busLimiterResets_;
             }
+            else
+                limiterResetRemaining_ = flush;
         }
     }
 }
@@ -891,6 +942,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     callNumOutputBuses_ = numOutputBuses;
     callAuxL_ = auxLPtrs;
     callAuxR_ = auxRPtrs;
+    kitCutBase_ = 0;  // T4.8: the kit-fade countdowns count from this call's first slice
     slicer_->run(data, *this);
 
     // The zero-sample call: the audition queue after the events, as before;

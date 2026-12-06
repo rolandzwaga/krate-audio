@@ -241,6 +241,7 @@ public:
         portamentoProgress_ = 1.0f;
         portamentoSourceFreq_ = 0.0f;
         portamentoTargetFreq_ = 0.0f;
+        retiringToCellTick_ = false;
     }
 
     // =========================================================================
@@ -271,6 +272,8 @@ public:
             // targets (BR-032). A sounding voice keeps gliding.
             snapLevelSmoothers();
         }
+        // The voice sounds again: it no longer retires at the next tick (R8).
+        retiringToCellTick_ = false;
 
         // Velocity reaches the VCA (R-018). A voice starting from silence takes
         // the new gain at once; a sounding voice retriggers its amp envelope
@@ -390,6 +393,17 @@ public:
             || (mixMode_ == MixMode::SpectralMorph && vcaGainDelayPending_ > 0);
     }
 
+    /// @brief Whether the voice still renders: it is active, or it ended and
+    /// runs on to the engine's next mod-cell tick (BR-246, ruling R8), so the
+    /// state it freezes in is a function of absolute time, not of where the
+    /// host cut its blocks.
+    [[nodiscard]] bool needsRender() const noexcept {
+        return isActive() || retiringToCellTick_;
+    }
+
+    /// @brief The engine's mod-cell tick: a voice that ended stops rendering.
+    void retireAtCellTick() noexcept { retiringToCellTick_ = false; }
+
     // =========================================================================
     // Processing (FR-033, FR-034)
     // =========================================================================
@@ -438,8 +452,8 @@ public:
         // Clamp to max block size to prevent buffer overruns
         numSamples = std::min(numSamples, maxBlockSize_);
 
-        // Early-out when voice is inactive
-        if (!isActive()) {
+        // Early-out when the voice is inactive and has retired (R8)
+        if (!needsRender()) {
             std::fill(output, output + numSamples, 0.0f);
             return;
         }
@@ -784,6 +798,10 @@ public:
             }
             output[i] = detail::flushDenormal(output[i]);
         }
+
+        // A voice that ended renders on until the engine's next mod-cell tick
+        // retires it (BR-246, R8).
+        retiringToCellTick_ = !isActive();
     }
 
     // =========================================================================
@@ -2246,6 +2264,8 @@ private:
     double sampleRate_{0.0};
     size_t maxBlockSize_{0};
     bool prepared_{false};
+    /// Ended, still rendering until the engine's next mod-cell tick (R8).
+    bool retiringToCellTick_ = false;
 
     // Per-voice portamento (073-per-step-mods, FR-034)
     float portamentoTimeMs_{0.0f};      ///< Portamento glide duration (ms). 0 = instant.

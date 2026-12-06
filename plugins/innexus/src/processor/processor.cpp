@@ -160,6 +160,9 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
         // The shared slicer: its clocks rewound, no pending value, the transport's last valid tempo back to 120
         (*slicer_).reset();
 
+        // No voice has played since activation: the global clocks wait for the first note (BR-057)
+        globalClocksStopped_ = true;
+
         // Prepare all voices: InnexusVoice::prepare covers every member that
         // needs only the rate and the voice index (BR-062: the modal resonator
         // included); the residual synth also needs the analysis FFT and hop.
@@ -939,7 +942,14 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             if (v.active) { anyVoiceActive = true; break; }
         }
 
-        if (!anyVoiceActive || (!hasSampleAnalysis && !hasLiveFrame))
+        // BR-057, ruling R24 (b): after the last voice ends, the global clocks run on through the normal render
+        // (silent output) up to the first reference-cell tick, and stop there until a note-on activates a voice.
+        // The slicer cuts at every tick, so a tick is always a slice start (cellWorkDue_); stopping before the cell's
+        // work keeps 44.1 kHz / 512 as it was, where every block starts on a tick.
+        if (!anyVoiceActive && cellWorkDue_)
+            globalClocksStopped_ = true;
+
+        if ((!anyVoiceActive && globalClocksStopped_) || (!hasSampleAnalysis && !hasLiveFrame))
         {
             for (Steinberg::int32 s = sliceBegin; s < sliceEnd; ++s)
             {

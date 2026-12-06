@@ -436,6 +436,36 @@ Def scenario(const std::string& key) {
             .note(0.05, 57, 0.8f, 2.6)
             .ramp(1.5, 2.0, I::kMod1RateId, modRateNorm(3.0), modRateNorm(6.0))
             .isModulated(3.0, 0.3, 1.45);
+    } else if (key == "silence-mods") {
+        // BR-057: the free modulators and the evolution engine through the silence between two notes. They stop at
+        // the first reference-cell tick after the first note's release ends and resume at the second note, whatever
+        // the block cut, so the second note's modulation phase is the same at every block size. The shortest release
+        // (20 ms, freed at -120 dB after about 0.28 s) ends the first note well before the second.
+        s.lasting(2.5)
+            .state(stateChunk([](I::ComponentState& c) {
+                c.releaseTimeMs = 20.0f;
+                c.mod1Enable = 1.0f;
+                c.mod1Waveform = 0.0f;
+                c.mod1RateSync = 0.0f;
+                c.mod1Rate = static_cast<float>(modRateNorm(2.0));
+                c.mod1Depth = 1.0f;
+                c.mod1Target = 0.0f;
+                c.mod2Enable = 1.0f;
+                c.mod2Waveform = 0.25f;  // index 1 of 4: Triangle
+                c.mod2RateSync = 0.0f;
+                c.mod2Rate = static_cast<float>(modRateNorm(0.7));
+                c.mod2Depth = 0.5f;
+                c.mod2RangeStart = I::PartialRange::toNorm(2);
+                c.mod2RangeEnd = I::PartialRange::toNorm(16);
+                c.mod2Target = 0.5f;  // index 1 of 2: Frequency
+                occupySlots(c);
+                c.evolutionEnable = 1.0f;
+                c.evolutionSpeed = I::kEvolutionSpeedHzRange.toNorm(0.5f);
+                c.evolutionDepth = 1.0f;
+                c.evolutionMode = 0.0f;
+            }))
+            .note(0.05, 57, 0.8f, 0.6)
+            .note(1.3007, 60, 0.8f, 0.8);
     } else if (key == "mod-sh") {
         // Mod 1 Random S&H at 5 Hz on pan.
         s.broad()
@@ -578,7 +608,7 @@ const std::vector<std::string> kBroadSidechain = {"sc-freeze"};
 const std::vector<std::string> kFullKeys = {
     "default", "automation", "dense-events", "transport", "residual", "freeze-morph", "memory", "evolution", "blend",
     "mod-free", "adsr", "pm-residual-modal", "pm-impact-waveguide", "pm-bow-modal", "sc-low", "sc-high", "sc-feedback",
-    "sc-gap", "file48-residual", "file48-pm-modal"};
+    "sc-gap", "file48-residual", "file48-pm-modal", "silence-mods"};
 
 std::vector<T::ProbeScenario> scenarios(const std::vector<std::string>& keys, Source* sourceOut = nullptr) {
     std::vector<T::ProbeScenario> out;
@@ -683,6 +713,8 @@ BR_CASE("Null_blend_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"blend"
 BR_CASE("Null_blend_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"blend"}, {1, 2}))
 BR_CASE("Null_mod-free_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"mod-free"}, {0, 2}))
 BR_CASE("Null_mod-free_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"mod-free"}, {1, 2}))
+BR_CASE("Null_silence-mods_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"silence-mods"}, {0, 2}))
+BR_CASE("Null_silence-mods_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"silence-mods"}, {1, 2}))
 BR_CASE("Null_adsr_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"adsr"}, {0, 2}))
 BR_CASE("Null_adsr_1", "", run(caseName, T::BlockRateCheck::BlockNull, {"adsr"}, {1, 2}))
 BR_CASE("Null_pm-residual-modal_0", "", run(caseName, T::BlockRateCheck::BlockNull, {"pm-residual-modal"}, {0, 2}))
@@ -831,6 +863,11 @@ BR_CASE("Rate_mod-free_88k", "[long]", run(caseName, T::BlockRateCheck::Rate, {"
 BR_CASE("Rate_mod-free_96k", "[long]", run(caseName, T::BlockRateCheck::Rate, {"mod-free"}, {2, 5}))
 BR_CASE("Rate_mod-free_176k", "[long]", run(caseName, T::BlockRateCheck::Rate, {"mod-free"}, {3, 5}))
 BR_CASE("Rate_mod-free_192k", "", run(caseName, T::BlockRateCheck::Rate, {"mod-free"}, {4, 5}))
+BR_CASE("Rate_silence-mods_48k", "", run(caseName, T::BlockRateCheck::Rate, {"silence-mods"}, {0, 5}))
+BR_CASE("Rate_silence-mods_88k", "[long]", run(caseName, T::BlockRateCheck::Rate, {"silence-mods"}, {1, 5}))
+BR_CASE("Rate_silence-mods_96k", "[long]", run(caseName, T::BlockRateCheck::Rate, {"silence-mods"}, {2, 5}))
+BR_CASE("Rate_silence-mods_176k", "[long]", run(caseName, T::BlockRateCheck::Rate, {"silence-mods"}, {3, 5}))
+BR_CASE("Rate_silence-mods_192k", "", run(caseName, T::BlockRateCheck::Rate, {"silence-mods"}, {4, 5}))
 BR_CASE("Rate_adsr_48k", "", run(caseName, T::BlockRateCheck::Rate, {"adsr"}, {0, 5}))
 BR_CASE("Rate_adsr_88k", "[long]", run(caseName, T::BlockRateCheck::Rate, {"adsr"}, {1, 5}))
 BR_CASE("Rate_adsr_96k", "[long]", run(caseName, T::BlockRateCheck::Rate, {"adsr"}, {2, 5}))

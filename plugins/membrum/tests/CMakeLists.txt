@@ -132,6 +132,7 @@ add_executable(membrum_tests
     # Phase 5: cross-pad coupling tests
     unit/dsp/test_pad_category.cpp
     unit/dsp/test_coupling_matrix.cpp
+    unit/dsp/test_pad_receivers_partition.cpp
     unit/processor/test_coupling_integration.cpp
     unit/processor/test_coupling_receivers.cpp
     unit/processor/test_coupling_state.cpp
@@ -163,6 +164,8 @@ add_executable(membrum_tests
     unit/processor/test_preset_load_handoff.cpp
     # Fix plan T2.3: a kit load fades ringing voices, the coupling tail, the limiter and the master gain
     unit/processor/test_kit_switch_click.cpp
+    # Block-rate T4.8 (BR-084): the kit-fade end and the limiter reset land on their sample at every block size
+    unit/processor/test_kit_fade_block_invariance.cpp
     # Fix plan T2.4: audition pad-down / pad-up go through an SPSC queue
     unit/processor/test_audition_queue.cpp
     # Fix plan T2.10: the master gain ramps over 10 ms instead of stepping per block

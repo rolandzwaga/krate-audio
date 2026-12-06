@@ -164,6 +164,13 @@ public:
     /// Renders [offset, offset + n) of the host block: the voices, then the
     /// post-voice stage for the same samples (T3.13).
     void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// Block-rate T4.8 (BR-084): the call offset where the kit fade ends or
+    /// the limiter reset falls due (max() when neither is in flight), so a
+    /// slice starts on that sample at every block size.
+    [[nodiscard]] std::size_t nextCut(std::size_t from) const noexcept;
+    /// At that sample, after its events: the fade end arms the limiter reset,
+    /// or the due reset runs, when nothing sounds.
+    void onCut(std::size_t offset) noexcept;
 
 private:
     /// The coupling matrix when a change dirtied it (MB-075), then the
@@ -596,6 +603,12 @@ private:
     /// of the last slice render() ran; the main bus silence check after
     /// slicer_.run() reads it. Audio thread only.
     bool lastSliceIdle_ = false;
+    /// Block-rate T4.8 (BR-084): the kit fade reached 0 at the end of the last
+    /// rendered samples; onCut runs its end at the next slice start.
+    bool kitFadeEndDue_ = false;
+    /// T4.8: the call offset the kit-fade countdowns count from (the start of
+    /// the next slice). Audio thread only.
+    std::size_t kitCutBase_ = 0;
 };
 
 } // namespace Membrum

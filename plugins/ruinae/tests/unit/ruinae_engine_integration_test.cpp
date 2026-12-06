@@ -2011,3 +2011,150 @@ TEST_CASE("RuinaeEngine Transient source listens to a connected sidechain, not t
     INFO("max offset with a silent sidechain " << r.maxOffset);
     CHECK(r.maxOffset < 0.01f);
 }
+
+// =============================================================================
+// BR-246 (block-rate audit T4.1, ruling R8): a voice whose release ended renders
+// on to the next mod-cell tick and retires there, so the state a reused voice
+// starts its next note from does not depend on where the host cut its blocks.
+// =============================================================================
+
+namespace {
+
+struct VoiceReuseEvent {
+    size_t at;
+    uint8_t note;
+    bool on;
+};
+
+constexpr size_t kVoiceReuseMaxBlock = 2048;
+
+void prepareVoiceReuseEngine(RuinaeEngine& engine) {
+    engine.prepare(44100.0, kVoiceReuseMaxBlock);
+    engine.setPolyphony(8);
+    engine.setAmpRelease(100.0f);
+    engine.setFilterEnvRelease(300.0f);
+    engine.setFilterEnvAmount(24.0f);
+}
+
+void applyVoiceReuseEvent(RuinaeEngine& engine, const VoiceReuseEvent& e) {
+    if (e.on) {
+        engine.noteOn(e.note, 100);
+    } else {
+        engine.noteOff(e.note);
+    }
+}
+
+/// Renders `total` samples in calls of nextBlock() samples; a call is cut at
+/// every event, which takes effect at its sample (as the processor does).
+/// Returns left then right.
+template <typename NextBlock>
+std::vector<float> renderVoiceReuse(const std::vector<VoiceReuseEvent>& events, size_t total,
+                                    NextBlock nextBlock) {
+    RuinaeEngine engine;
+    prepareVoiceReuseEngine(engine);
+    std::vector<float> out(2 * total, 0.0f);
+    size_t ev = 0;
+    for (size_t pos = 0; pos < total;) {
+        const size_t end = pos + std::min(nextBlock(), total - pos);
+        while (pos < end) {
+            while (ev < events.size() && events[ev].at == pos) applyVoiceReuseEvent(engine, events[ev++]);
+            const size_t pieceEnd =
+                (ev < events.size() && events[ev].at < end) ? events[ev].at : end;
+            engine.processBlock(out.data() + pos, out.data() + total + pos, pieceEnd - pos);
+            pos = pieceEnd;
+        }
+    }
+    return out;
+}
+
+/// The sample in which the last sounding voice's amp envelope ended.
+size_t lastVoiceEndSample(const std::vector<VoiceReuseEvent>& events, size_t total) {
+    RuinaeEngine engine;
+    prepareVoiceReuseEngine(engine);
+    std::array<float, 1> l{};
+    std::array<float, 1> r{};
+    size_t ev = 0;
+    size_t endSample = 0;
+    bool wasSounding = false;
+    for (size_t s = 0; s < total; ++s) {
+        while (ev < events.size() && events[ev].at == s) applyVoiceReuseEvent(engine, events[ev++]);
+        engine.processBlock(l.data(), r.data(), 1);
+        bool sounding = false;
+        for (size_t v = 0; v < 8; ++v) sounding = sounding || engine.isVoiceActive(v);
+        if (wasSounding && !sounding) endSample = s;
+        wasSounding = sounding;
+    }
+    return endSample;
+}
+
+/// Eight notes, one per voice, each released; the last note-off at lastOff.
+std::vector<VoiceReuseEvent> eightReleasedNotes(size_t lastOff) {
+    std::vector<VoiceReuseEvent> events;
+    for (size_t i = 0; i < 8; ++i) {
+        const auto note = static_cast<uint8_t>(48 + 3 * i);
+        events.push_back({2000 + i * 2000, note, true});
+        events.push_back({i == 7 ? lastOff : 10000 + i * 2000, note, false});
+    }
+    std::stable_sort(events.begin(), events.end(),
+                     [](const VoiceReuseEvent& a, const VoiceReuseEvent& b) { return a.at < b.at; });
+    return events;
+}
+
+}  // namespace
+
+TEST_CASE("Render is block-size invariant when a voice is reused",
+          "[ruinae-engine-integration][integration][block_size]") {
+    constexpr size_t kCell = RuinaeEngine::modCellSamples();
+    constexpr size_t kProbeTotal = 40000;
+
+    // Place the last voice's release end 10 samples into a mod cell.
+    const size_t firstEnd = lastVoiceEndSample(eightReleasedNotes(24000), kProbeTotal);
+    REQUIRE(firstEnd > 24000);
+    const size_t shift = (kCell + 10 - firstEnd % kCell) % kCell;
+    std::vector<VoiceReuseEvent> events = eightReleasedNotes(24000 + shift);
+    const size_t lastEnd = lastVoiceEndSample(events, kProbeTotal);
+    REQUIRE(lastEnd % kCell == 10);
+
+    // The ninth note lands 20 samples later, inside the cell in which the last
+    // voice finished, and reuses a voice that finished earlier; seven more
+    // notes reuse the other voices.
+    const size_t ninthOn = lastEnd + 20;
+    for (size_t k = 0; k < 8; ++k) {
+        const auto note = static_cast<uint8_t>(72 + k);
+        events.push_back({ninthOn + k * 300, note, true});
+        events.push_back({ninthOn + k * 300 + 3000, note, false});
+    }
+    std::stable_sort(events.begin(), events.end(),
+                     [](const VoiceReuseEvent& a, const VoiceReuseEvent& b) { return a.at < b.at; });
+    const size_t total = ninthOn + 7 * 300 + 3000 + 8000;
+
+    const auto fixed = [](size_t n) { return [n] { return n; }; };
+    const std::vector<float> ref = renderVoiceReuse(events, total, fixed(512));
+    float peak = 0.0f;
+    for (const float x : ref) peak = std::max(peak, std::abs(x));
+    REQUIRE(peak > 0.01f);
+
+    const auto maxDiff = [&ref](const std::vector<float>& x) {
+        float d = 0.0f;
+        for (size_t i = 0; i < ref.size(); ++i) d = std::max(d, std::abs(ref[i] - x[i]));
+        return d;
+    };
+
+    for (const size_t n : {size_t{1}, size_t{100}, size_t{441}}) {
+        INFO("block size " << n << ", ninth note-on at " << ninthOn);
+        CHECK(maxDiff(renderVoiceReuse(events, total, fixed(n))) <= 1e-4f * peak);
+    }
+
+    // The block-rate probe's seeded varying sequence: log-uniform in [1, 2048].
+    std::uint64_t rng = 0x2545F4914F6CDD1Dull;
+    const auto varying = [&rng] {
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        const double u = static_cast<double>(rng >> 11) * (1.0 / 9007199254740992.0);
+        return static_cast<size_t>(
+            std::clamp(std::floor(std::exp(u * std::log(2049.0))), 1.0, 2048.0));
+    };
+    INFO("varying block sizes, ninth note-on at " << ninthOn);
+    CHECK(maxDiff(renderVoiceReuse(events, total, varying)) <= 1e-4f * peak);
+}
