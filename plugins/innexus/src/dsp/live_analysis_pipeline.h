@@ -147,15 +147,16 @@ public:
     /// @param count Number of samples
     void pushSamples(const float* data, size_t count);
 
-    /// Samples still to push before the short STFT emits its next frame (never 0): fftSize minus the samples pushed
-    /// since prepare() / reset() until the first frame, then hopSize minus the samples pushed since the last one. A
-    /// function of the samples pushed, never of the length of a push (block-rate T3.33: the processor cuts its render
-    /// there, so a frame is loaded at the sample it is emitted).
+    /// Samples still to push before the pipeline can emit its next frame (never 0): the next analysis-hop boundary,
+    /// hopSize minus the samples pushed since the last one (prepare() / reset() start the grid). The short STFT
+    /// emits at fftSize pushed samples, then every hopSize; a gated hop emits its gated frame at its end, the first
+    /// hop's included (block-rate T4.2). A function of the samples pushed, never of the length of a push
+    /// (block-rate T3.33: the processor cuts its render there, so a frame is loaded at the sample it is emitted).
     [[nodiscard]] std::size_t samplesToNextFrame() const noexcept
     {
-        constexpr std::size_t fft = kShortWindowConfig.fftSize;
         constexpr std::size_t hop = kShortWindowConfig.hopSize;
-        return samplesPushed_ < fft ? fft - samplesPushed_ : hop - (samplesPushed_ - fft) % hop;
+        static_assert(kShortWindowConfig.fftSize % hop == 0, "the first frame falls on the hop grid");
+        return hop - samplesPushed_ % hop;
     }
 
     /// Check if a new analysis frame is available since last consume.
@@ -235,6 +236,10 @@ private:
     // =========================================================================
     static constexpr size_t kMaxPreProcBlockSize = 8192;
     std::array<float, kMaxPreProcBlockSize> preProcBuffer_{};
+
+    /// The analysis hop being staged (block-rate T4.2): its fill is samplesPushed_ % hopSize, so it restarts with
+    /// the hop grid (prepare(), reset()); a full hop is gated, then fed to the STFTs and the YIN buffer.
+    std::array<float, kShortWindowConfig.hopSize> hopStaging_{};
 
     // =========================================================================
     // Output state

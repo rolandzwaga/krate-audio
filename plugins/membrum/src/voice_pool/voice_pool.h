@@ -268,6 +268,10 @@ public:
     /// Read access to the voice in a slot's shadow (fast-release) role.
     [[nodiscard]] const DrumVoice& releasingVoiceRef(int slot) const noexcept;
 
+    /// T4.5 (BR-081): the level Quietest stealing compares for a main slot,
+    /// its voice's DrumVoice::stealLevel() (read-only; tests read it too).
+    [[nodiscard]] float mainVoiceStealLevel(int slot) const noexcept;
+
     /// T1.6: per-pad strike-normalisation gains, measured off the note-on
     /// path (prepare / worker thread). The Processor starts and stops its
     /// worker; tests use its counters and drainOnce().
@@ -280,7 +284,7 @@ private:
 
     /// Processor-layer-only Quietest victim selection (FR-122 / Clarification
     /// Q3). Returns the index of the Active slot with the lowest
-    /// `currentLevel`, tiebreaking by oldest `noteOnSampleCount` (FR-128).
+    /// `mainVoiceStealLevel` (T4.5), tiebreaking by oldest `noteOnSampleCount` (FR-128).
     /// Slots triggered in the current block (not yet rendered, no measured
     /// level) are skipped. Returns -1 when no candidate slot exists.
     [[nodiscard]] int selectQuietestActiveSlot() const noexcept;

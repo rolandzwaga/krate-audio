@@ -120,6 +120,17 @@ public:
     void processBlock(float* analysisBuffer, size_t numSamples) noexcept {
         if (numSamples == 0) return;
 
+        processBlockUngated(analysisBuffer, numSamples);
+
+        // Step 4: Noise gate (FR-007)
+        applyNoiseGate(analysisBuffer, numSamples);
+    }
+
+    /// Steps 1 to 3 of processBlock() (in-place), without the noise gate. Each is per sample, so the result does
+    /// not depend on how the input is cut into calls (block-rate T4.2: the live pipeline gates per analysis hop).
+    void processBlockUngated(float* analysisBuffer, size_t numSamples) noexcept {
+        if (numSamples == 0) return;
+
         // Step 1: DC offset removal (FR-005)
         removeDC(analysisBuffer, numSamples);
 
@@ -128,9 +139,14 @@ public:
 
         // Step 3: Transient suppression (FR-008)
         applyTransientSuppression(analysisBuffer, numSamples);
+    }
 
-        // Step 4: Noise gate (FR-007)
-        applyNoiseGate(analysisBuffer, numSamples);
+    /// Step 4 of processBlock() on one analysis hop (FR-007, ruling R25 (b)): the hop's RMS below the threshold
+    /// zeroes it in place. Returns whether it gated (also isGated()).
+    bool gateHop(float* hop, size_t numSamples) noexcept {
+        if (numSamples == 0) return gated_;
+        applyNoiseGate(hop, numSamples);
+        return gated_;
     }
 
     // =========================================================================

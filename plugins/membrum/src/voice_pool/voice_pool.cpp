@@ -63,6 +63,11 @@ const DrumVoice& VoicePool::releasingVoiceRef(int slot) const noexcept
     return (*voiceStoragePtr_)[shadowIndex_[static_cast<std::size_t>(slot)]];
 }
 
+float VoicePool::mainVoiceStealLevel(int slot) const noexcept
+{
+    return (*voiceStoragePtr_)[mainIndex_[static_cast<std::size_t>(slot)]].stealLevel();
+}
+
 // ------------------------------------------------------------------
 // Lifecycle
 // ------------------------------------------------------------------
@@ -454,7 +459,8 @@ void VoicePool::processBlock(float* outL, float* outR,
     // used to release a voice after any host block whose peak was below
     // -60 dBFS, so the voice length depended on the host block size and a
     // 1-16 sample host cut hits at their onset. The per-block peak below
-    // only feeds voice stealing (currentLevel).
+    // only feeds the meter (currentLevel); Quietest stealing reads the
+    // voice's own follower (DrumVoice::stealLevel, T4.5).
     // setMaxPolyphony clamps to kMaxVoices; the min states that bound for GCC's
     // -Warray-bounds, which cannot see it through the meta_ indexing below.
     const int activeSlots = std::min(maxPolyphony_, kMaxVoices);
@@ -818,10 +824,13 @@ bool VoicePool::isAnyVoiceActive() const noexcept
 
 int VoicePool::selectQuietestActiveSlot() const noexcept
 {
-    // FR-122 / FR-128: lowest currentLevel; tiebreak oldest noteOnSampleCount,
-    // then ascending slot index. T1.9 (MB-049): a voice triggered in the
+    // FR-122 / FR-128: lowest steal level; tiebreak oldest noteOnSampleCount,
+    // then ascending slot index. T4.5 (BR-081): the level is the voice's
+    // per-sample follower in voice time (DrumVoice::stealLevel), not the peak
+    // of the last render call, whose length the host's block cut decides.
+    // T1.9 (MB-049): a voice triggered in the
     // current block (noteOnSampleCount == sampleCounter_) has not rendered
-    // yet, so it has no measured level -- its currentLevel 0 is not "quiet",
+    // yet, so it has no measured level -- its level 0 is not "quiet",
     // it is the most recent hit. Such voices are never candidates; if every
     // active voice was triggered in this block the function returns -1 and
     // the allocator's Oldest steal applies.
@@ -835,7 +844,7 @@ int VoicePool::selectQuietestActiveSlot() const noexcept
         if (meta_[slot].noteOnSampleCount == sampleCounter_)
             continue;
 
-        const float level = meta_[slot].currentLevel;
+        const float level = mainVoiceStealLevel(slot);
         const std::uint64_t age = meta_[slot].noteOnSampleCount;
         if (bestSlot < 0 ||
             level < bestLevel ||

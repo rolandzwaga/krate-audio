@@ -380,6 +380,12 @@ public:
     static constexpr float kAutoReleaseGraceMs   = 10.0f;
     static constexpr float kAutoReleaseHoldMs    = 20.0f;
 
+    /// Block-rate T4.5 (BR-081): release time constant of the level follower
+    /// Quietest voice stealing reads (stealLevel). 20 ms holds the level over
+    /// the half period of any fundamental down to 25 Hz, so a zero crossing
+    /// never reads as quiet.
+    static constexpr float kStealLevelReleaseMs = 20.0f;
+
     /// T1.11: the Material Morph's dirty-gate step (material units, range
     /// [0, 1]). A control step re-runs the body mapper only once the morph
     /// has moved this far since its last push, or has reached its end value:
@@ -459,6 +465,9 @@ private:
         // T5.5: the Level smoother's one-pole coefficient (kLevelSmoothMs).
         levelSmoothCoeff_ = static_cast<float>(
             1.0 - std::exp(-1.0 / (static_cast<double>(kLevelSmoothMs) * 0.001 * sampleRate)));
+        // T4.5 (BR-081): the steal-level follower's per-sample release.
+        stealLevelRelease_ =
+            std::exp(-1.0f / (kStealLevelReleaseMs * 0.001f * static_cast<float>(sampleRate)));
         // T4.39: the control grid is kControlGridSamples at 48 kHz, the same
         // length of time at every rate (exactly 32 at 48 kHz by the branch).
         // Block-rate T3.13 (BR-145, design 2.8, ruling R12 (a)): the grid is a
@@ -1335,6 +1344,7 @@ public:
         ampEnvelope_.gate(true);
         // T8.7: the auto-release measures this note's tail from here.
         tailPeakSq_ = 0.0f;
+        stealLevel_ = 0.0f;
         silentSamples_ = 0;
         // T5.5: a new note starts at its Level; only a change while it sounds glides.
         levelCur_ = level_;
@@ -2098,6 +2108,11 @@ public:
     /// below kSilenceThreshold; this accessor
     /// reports the aggregate voice-active flag maintained by processBlock.
     [[nodiscard]] bool isActive() const noexcept { return active_; }
+
+    /// T4.5 (BR-081): the level Quietest voice stealing compares, a follower
+    /// of |output| advanced per sample in voice time (attack instant, release
+    /// kStealLevelReleaseMs), so it does not depend on the render-call length.
+    [[nodiscard]] float stealLevel() const noexcept { return stealLevel_; }
 
     /// T1.6: VoicePool calls this on a slot's main voice right before it
     /// re-configures the voice for a new note (applyPadConfigToSlot, then
@@ -3957,13 +3972,18 @@ private:
         constexpr float kFloorSq = kAutoReleaseFloor * kAutoReleaseFloor;
         int q = quietRunSamples_;
         float peakSq = tailPeakSq_;
+        // T4.5 (BR-081): the steal-level follower, advanced per sample in
+        // voice time (instant attack, kStealLevelReleaseMs release).
+        float steal = stealLevel_;
         for (int i = 0; i < n; ++i)
         {
             const float ySq = y[i] * y[i];
             peakSq = std::max(peakSq, ySq);
             q = (ySq < std::max(kBelowSq * peakSq, kFloorSq)) ? q + 1 : 0;
+            steal = std::max(std::abs(y[i]), steal * stealLevelRelease_);
         }
         tailPeakSq_ = peakSq;
+        stealLevel_ = steal;
         quietRunSamples_ = std::min(q, autoReleaseHoldSamples_);
     }
 
@@ -4419,6 +4439,10 @@ private:
     // T8.7: the tail's peak sample (trackQuietRun), the largest squared
     // output sample since the note-on (a held note: since its note-off).
     float tailPeakSq_             = 0.0f;
+    // T4.5 (BR-081): the Quietest steal's level follower (trackQuietRun) and
+    // its per-sample release coefficient (prepareComponents).
+    float stealLevel_             = 0.0f;
+    float stealLevelRelease_      = 0.0f;
     // T6.11: the shared bank's bowed-mode taps are on (a held Friction bow).
     bool bowTapsOn_               = false;
     // T6.11: a Friction note's strike is running; the fast path records its

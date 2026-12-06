@@ -18,10 +18,14 @@
 #include <krate/dsp/processors/harmonic_types.h>
 #include <krate/dsp/processors/residual_types.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <memory>
 #include <new>
+#include <string>
 #include <utility>
 #include <vector>
 // Global allocation-operator replacements live in ONE shared header so the
@@ -797,5 +801,119 @@ TEST_CASE("LiveAnalysisPipeline: mode crossfade fades unmatched partials properl
         const auto& p = target.partials[static_cast<size_t>(i)];
         if (p.harmonicIndex == 4)
             CHECK(p.frequency == Catch::Approx(220.0f * 4.0f));
+    }
+}
+
+// =============================================================================
+// Block-rate T4.2 (BR-053, ruling R25 (b)): the noise gate decides on the RMS of each analysis hop, on the hop
+// clock, so which stretch is gated and how many gated frames are emitted is a function of pipeline time, never of
+// the span each pushSamples() call carries. Each partition is pushed the way the processor pushes it (T3.33): a span
+// is cut where samplesToNextFrame() says the next frame is due.
+// =============================================================================
+
+namespace {
+
+/// A tone of `seconds` with a gap of silence in the middle; 5 ms fades at every tone edge.
+std::vector<float> gappedTone(float freqHz, float amplitude, double seconds, double gapStart, double gapEnd)
+{
+    const auto total = static_cast<size_t>(seconds * kTestSampleRate);
+    constexpr double kFade = 0.005;
+    const double twoPi = 2.0 * 3.14159265358979;
+    std::vector<float> x(total, 0.0f);
+    for (size_t i = 0; i < total; ++i)
+    {
+        const double t = static_cast<double>(i) / kTestSampleRate;
+        double env = 0.0;
+        if (t < gapStart)
+            env = std::min({1.0, t / kFade, (gapStart - t) / kFade});
+        else if (t >= gapEnd)
+            env = std::min({1.0, (t - gapEnd) / kFade, (seconds - t) / kFade});
+        x[i] = static_cast<float>(amplitude * env * std::sin(twoPi * freqHz * t));
+    }
+    return x;
+}
+
+struct GateEmission
+{
+    size_t position = 0; ///< samples pushed when the frame was seen
+    bool gated = false;  ///< f0 == 0 (the gated frame, or an unvoiced analysis)
+    bool operator==(const GateEmission&) const = default;
+};
+
+/// Pushes `x` in spans from `nextSpan`, each cut at samplesToNextFrame(); records every emitted frame.
+template <typename NextSpan>
+std::vector<GateEmission> runGatePartition(const std::vector<float>& x, NextSpan nextSpan)
+{
+    auto pipeline = std::make_unique<Innexus::LiveAnalysisPipeline>();
+    pipeline->prepare(kTestSampleRate, Innexus::LatencyMode::LowLatency);
+    std::vector<GateEmission> out;
+    size_t pos = 0;
+    while (pos < x.size())
+    {
+        size_t span = std::min(nextSpan(), x.size() - pos);
+        while (span > 0)
+        {
+            const size_t n = std::min(span, pipeline->samplesToNextFrame());
+            pipeline->pushSamples(x.data() + pos, n);
+            pos += n;
+            span -= n;
+            if (pipeline->hasNewFrame())
+            {
+                const auto& f = pipeline->consumeFrame();
+                out.push_back({pos, f.f0 == 0.0f});
+            }
+        }
+    }
+    return out;
+}
+
+void checkGatePartitionsAgree(const std::vector<float>& x, const std::vector<size_t>& spans)
+{
+    const auto reference = runGatePartition(x, [] { return size_t{512}; });
+    size_t gatedAt512 = 0;
+    size_t positionSum = 0;      // with the counts, these pin the 512-span list across a code change (run with -s)
+    size_t gatedPositionSum = 0;
+    for (const auto& e : reference)
+    {
+        gatedAt512 += e.gated ? 1 : 0;
+        positionSum += e.position;
+        gatedPositionSum += e.gated ? e.position : 0;
+    }
+    INFO("512-span emissions " << reference.size() << ", gated " << gatedAt512 << ", position sum " << positionSum
+                               << ", gated position sum " << gatedPositionSum);
+    REQUIRE(gatedAt512 > 0); // the gap is gated at all
+
+    auto check = [&](const std::string& name, const std::vector<GateEmission>& got) {
+        size_t gated = 0;
+        for (const auto& e : got)
+            gated += e.gated ? 1 : 0;
+        size_t firstDiff = 0;
+        while (firstDiff < std::min(got.size(), reference.size()) && got[firstDiff] == reference[firstDiff])
+            ++firstDiff;
+        INFO("partition " << name << ": emissions " << got.size() << ", gated " << gated
+                          << ", first difference at emission " << firstDiff);
+        CHECK(got == reference);
+    };
+    for (const size_t s : spans)
+        check(std::to_string(s), runGatePartition(x, [s] { return s; }));
+
+    uint32_t seed = 0x5EEDu;
+    check("varying", runGatePartition(x, [&seed] {
+              seed = seed * 1664525u + 1013904223u;
+              return static_cast<size_t>(1 + (seed >> 8) % 1500u);
+          }));
+}
+
+} // namespace
+
+TEST_CASE("LiveAnalysisPipeline gate decision does not depend on the push size", "[innexus][block-rate][live]")
+{
+    SECTION("220 Hz at -20 dBFS with a 0.4 s gap")
+    {
+        checkGatePartitionsAgree(gappedTone(220.0f, 0.1f, 1.5, 0.55, 0.95), {1, 7, 64, 2048});
+    }
+    SECTION("100 Hz at -40 dBFS with a 0.4 s gap")
+    {
+        checkGatePartitionsAgree(gappedTone(100.0f, 0.01f, 1.5, 0.55, 0.95), {32, 64});
     }
 }

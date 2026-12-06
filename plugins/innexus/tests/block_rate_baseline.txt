@@ -1,74 +1,5 @@
 # Innexus block-rate baseline: rows that fail today; only shrinks (specs/block-rate-audit/)
-Innexus_BlockRate_Null_sc-feedback_0|sc-feedback|block-null|44.1k/1 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_0|sc-feedback|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_0|sc-feedback|block-null|44.1k/127 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_0|sc-feedback|block-null|44.1k/256 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_0|sc-feedback|block-null|44.1k/32 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_0|sc-feedback|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_0|sc-feedback|block-null|96k/32 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_1|sc-feedback|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_1|sc-feedback|block-null|44.1k/2 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_1|sc-feedback|block-null|44.1k/441 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_1|sc-feedback|block-null|44.1k/64 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_1|sc-feedback|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_2|sc-feedback|block-null|192k/32 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_2|sc-feedback|block-null|44.1k/100 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_2|sc-feedback|block-null|44.1k/128 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_2|sc-feedback|block-null|44.1k/16 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_2|sc-feedback|block-null|44.1k/480 vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-feedback_2|sc-feedback|block-null|44.1k/varying vs 512|residual_peak_db  # BR-054, BR-055
-Innexus_BlockRate_Null_sc-freeze|sc-freeze|block-null|44.1k/32 vs 512 @one-knot|residual_peak_db  # BR-185, BR-056
-Innexus_BlockRate_Null_sc-freeze|sc-freeze|block-null|44.1k/32 vs 512|residual_peak_db  # BR-051, BR-055
-Innexus_BlockRate_Null_sc-gap_0|sc-gap|block-null|44.1k/1 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_0|sc-gap|block-null|44.1k/1000 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_0|sc-gap|block-null|44.1k/127 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_0|sc-gap|block-null|44.1k/256 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_0|sc-gap|block-null|44.1k/32 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_0|sc-gap|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_0|sc-gap|block-null|96k/32 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_1|sc-gap|block-null|44.1k/1021 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_1|sc-gap|block-null|44.1k/2 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_1|sc-gap|block-null|44.1k/441 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_1|sc-gap|block-null|44.1k/64 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_1|sc-gap|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_2|sc-gap|block-null|192k/32 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_2|sc-gap|block-null|44.1k/100 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_2|sc-gap|block-null|44.1k/128 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_2|sc-gap|block-null|44.1k/16 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_2|sc-gap|block-null|44.1k/480 vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-gap_2|sc-gap|block-null|44.1k/varying vs 512|residual_peak_db  # BR-052, BR-053, BR-055
-Innexus_BlockRate_Null_sc-high_0|sc-high|block-null|44.1k/1 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_0|sc-high|block-null|44.1k/127 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_0|sc-high|block-null|44.1k/256 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_0|sc-high|block-null|44.1k/32 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_0|sc-high|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_0|sc-high|block-null|96k/32 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_1|sc-high|block-null|44.1k/2 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_1|sc-high|block-null|44.1k/441 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_1|sc-high|block-null|44.1k/64 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_1|sc-high|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_2|sc-high|block-null|192k/32 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_2|sc-high|block-null|44.1k/100 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_2|sc-high|block-null|44.1k/128 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_2|sc-high|block-null|44.1k/16 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-high_2|sc-high|block-null|44.1k/480 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_0|sc-low|block-null|44.1k/1 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_0|sc-low|block-null|44.1k/127 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_0|sc-low|block-null|44.1k/256 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_0|sc-low|block-null|44.1k/32 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_0|sc-low|block-null|44.1k/varying+zero vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_0|sc-low|block-null|96k/32 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_1|sc-low|block-null|44.1k/2 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_1|sc-low|block-null|44.1k/441 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_1|sc-low|block-null|44.1k/64 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_1|sc-low|block-null|44.1k/max>actual vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_2|sc-low|block-null|192k/32 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_2|sc-low|block-null|44.1k/100 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_2|sc-low|block-null|44.1k/128 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_2|sc-low|block-null|44.1k/16 vs 512|residual_peak_db  # BR-050, BR-055
-Innexus_BlockRate_Null_sc-low_2|sc-low|block-null|44.1k/480 vs 512|residual_peak_db  # BR-050, BR-055
 Innexus_BlockRate_Presets_Null_0|preset:Drums and Perc/Cymbal_Wash|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
-Innexus_BlockRate_Presets_Null_0|preset:Pads and Drones/Bowed_Ambient|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
 Innexus_BlockRate_Presets_Null_0|preset:Voice/Choir_Sustain|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
 Innexus_BlockRate_Presets_Null_1|preset:Brass and Winds/Breathy_Flute|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
 Innexus_BlockRate_Presets_Null_1|preset:Drums and Perc/Gamelan_Gong|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
@@ -80,7 +11,6 @@ Innexus_BlockRate_Presets_Null_5|preset:Brass and Winds/Horn_Swell|block-null|44
 Innexus_BlockRate_Presets_Null_5|preset:Strings/Plucked_Guitar|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
 Innexus_BlockRate_Presets_Null_6|preset:Found Sound/Object_Study|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
 Innexus_BlockRate_Presets_Null_7|preset:Strings/Bowed_Cello|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
-Innexus_BlockRate_Presets_Null_7|preset:Strings/Bowed_Cello|block-null|44.1k/varying vs 512|residual_peak_db  # BR-055
 Innexus_BlockRate_Presets_Null_7|preset:Strings/String_Ensemble|block-null|44.1k/32 vs 512|residual_peak_db  # BR-055
 Innexus_BlockRate_Presets_Rate_0|preset:Brass and Winds/Brass_Section|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_0|preset:Brass and Winds/Brass_Section|rate|192k vs 44.1k|centroid_pct  # BR-187
@@ -114,12 +44,9 @@ Innexus_BlockRate_Presets_Rate_1|preset:Pads and Drones/Crystalline_Bed|rate|96k
 Innexus_BlockRate_Presets_Rate_1|preset:Voice/Ethereal_Soprano|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|attack_ms  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|onset_ms[0]  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|192k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|48k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|96k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_2|preset:Brass and Winds/Clarinet_Reed|rate|96k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|192k vs 44.1k|peak_db  # BR-187
@@ -129,8 +56,7 @@ Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|96k vs 44
 Innexus_BlockRate_Presets_Rate_2|preset:Found Sound/Chaos_Machine|rate|96k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|192k vs 44.1k|centroid_pct  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|48k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|96k vs 44.1k|attack_ms  # BR-189 ruled 2026-12-02
+Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|48k vs 44.1k|attack_ms  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Brass and Winds/Didgeridoo|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_3|preset:Drums and Perc/Noise_Burst|rate|192k vs 44.1k|band_distance_db  # BR-188
@@ -149,10 +75,13 @@ Innexus_BlockRate_Presets_Rate_4|preset:Drums and Perc/Struck_Metal|rate|96k vs 
 Innexus_BlockRate_Presets_Rate_4|preset:Voice/Vocal_Drone|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_4|preset:Voice/Vocal_Drone|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|192k vs 44.1k|band_distance_db  # BR-187
+Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|192k vs 44.1k|centroid_pct  # BR-187 ruled 2026-12-02
+Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|192k vs 44.1k|rms_db  # BR-187 ruled 2026-12-02
 Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|48k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|96k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|96k vs 44.1k|peak_db  # BR-189 ruled 2026-12-02
+Innexus_BlockRate_Presets_Rate_5|preset:Brass and Winds/Horn_Swell|rate|96k vs 44.1k|rms_db  # BR-187 ruled 2026-12-02
 Innexus_BlockRate_Presets_Rate_5|preset:Drums and Perc/Tonal_Percussion|rate|192k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Drums and Perc/Tonal_Percussion|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_5|preset:Found Sound/Industrial_Reson|rate|192k vs 44.1k|band_distance_db  # BR-187
@@ -192,11 +121,13 @@ Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|192k vs 44.1k|b
 Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|192k vs 44.1k|centroid_pct  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Keys/Electric_Piano|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Strings/Bowed_Cello|rate|192k vs 44.1k|band_distance_db  # BR-187
-Innexus_BlockRate_Presets_Rate_7|preset:Strings/Bowed_Cello|rate|192k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Strings/Bowed_Cello|rate|96k vs 44.1k|band_distance_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Strings/Bowed_Cello|rate|96k vs 44.1k|onset_ms[0]  # BR-194
-Innexus_BlockRate_Presets_Rate_7|preset:Strings/Bowed_Cello|rate|96k vs 44.1k|peak_db  # BR-187
 Innexus_BlockRate_Presets_Rate_7|preset:Strings/String_Ensemble|rate|192k vs 44.1k|band_distance_db  # BR-187
+Innexus_BlockRate_Presets_Rate_7|preset:Strings/String_Ensemble|rate|48k vs 44.1k|band_distance_db  # BR-187 ruled 2026-12-02
+Innexus_BlockRate_Presets_Rate_7|preset:Strings/String_Ensemble|rate|48k vs 44.1k|peak_db  # BR-187 ruled 2026-12-02
+Innexus_BlockRate_Presets_Rate_7|preset:Strings/String_Ensemble|rate|96k vs 44.1k|band_distance_db  # BR-187 ruled 2026-12-02
+Innexus_BlockRate_Presets_Rate_7|preset:Strings/String_Ensemble|rate|96k vs 44.1k|peak_db  # BR-187 ruled 2026-12-02
 Innexus_BlockRate_Rate_broad-residual_192k|body-sympathetic|rate|192k vs 44.1k|band_distance_db  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|body-sympathetic|rate|192k vs 44.1k|centroid_pct  # BR-189
 Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-oversampled|rate|192k vs 44.1k|band_distance_db  # BR-189
@@ -239,10 +170,12 @@ Innexus_BlockRate_Rate_broad-sidechain_192k|sc-freeze|rate|192k vs 44.1k|centroi
 Innexus_BlockRate_Rate_broad-sidechain_192k|sc-freeze|rate|192k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_broad-sidechain_192k|sc-freeze|rate|192k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_broad-sidechain_192k|sc-freeze|rate|192k vs 44.1k|rms_db  # BR-063, BR-066
+Innexus_BlockRate_Rate_broad-sidechain_48k|sc-freeze|rate|48k vs 44.1k|band_distance_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_broad-sidechain_48k|sc-freeze|rate|48k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_broad-sidechain_48k|sc-freeze|rate|48k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_broad-sidechain_96k|sc-freeze|rate|96k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_broad-sidechain_96k|sc-freeze|rate|96k vs 44.1k|centroid_pct  # BR-063, BR-066
+Innexus_BlockRate_Rate_broad-sidechain_96k|sc-freeze|rate|96k vs 44.1k|onset_ms[0]  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_broad-sidechain_96k|sc-freeze|rate|96k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_broad-sidechain_96k|sc-freeze|rate|96k vs 44.1k|rms_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_file48-pm-modal_176k|file48-pm-modal|rate|176.4k vs 44.1k|band_distance_db  # BR-189
@@ -325,6 +258,7 @@ Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|release_ms 
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|rms_db  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|tail_minus60_ms  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_88k|sc-feedback|rate|88.2k vs 44.1k|band_distance_db  # BR-063, BR-054, BR-066
+Innexus_BlockRate_Rate_sc-feedback_88k|sc-feedback|rate|88.2k vs 44.1k|centroid_pct  # BR-063, BR-054, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-feedback_88k|sc-feedback|rate|88.2k vs 44.1k|onset_ms[0]  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_88k|sc-feedback|rate|88.2k vs 44.1k|peak_db  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_88k|sc-feedback|rate|88.2k vs 44.1k|release_ms  # BR-063, BR-054, BR-066
@@ -337,7 +271,6 @@ Innexus_BlockRate_Rate_sc-feedback_96k|sc-feedback|rate|96k vs 44.1k|release_ms 
 Innexus_BlockRate_Rate_sc-feedback_96k|sc-feedback|rate|96k vs 44.1k|rms_db  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-gap_176k|sc-gap|rate|176.4k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_176k|sc-gap|rate|176.4k vs 44.1k|centroid_pct  # BR-063, BR-066
-Innexus_BlockRate_Rate_sc-gap_176k|sc-gap|rate|176.4k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_176k|sc-gap|rate|176.4k vs 44.1k|onset_ms[1]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_176k|sc-gap|rate|176.4k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_176k|sc-gap|rate|176.4k vs 44.1k|release_ms  # BR-063, BR-066 ruled 2026-12-02
@@ -349,6 +282,7 @@ Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|onset_ms[1]  # BR-0
 Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|peak_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|rms_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|band_distance_db  # BR-063, BR-066
+Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|centroid_pct  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|onset_ms[1]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|release_ms  # BR-063, BR-066 ruled 2026-12-02
@@ -360,6 +294,7 @@ Innexus_BlockRate_Rate_sc-gap_88k|sc-gap|rate|88.2k vs 44.1k|release_ms  # BR-06
 Innexus_BlockRate_Rate_sc-gap_88k|sc-gap|rate|88.2k vs 44.1k|rms_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|centroid_pct  # BR-063, BR-066
+Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|onset_ms[0]  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|rms_db  # BR-063, BR-066
@@ -390,16 +325,15 @@ Innexus_BlockRate_Rate_sc-high_88k|sc-high|rate|88.2k vs 44.1k|release_ms  # BR-
 Innexus_BlockRate_Rate_sc-high_88k|sc-high|rate|88.2k vs 44.1k|rms_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|centroid_pct  # BR-063, BR-066
+Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|onset_ms[0]  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|pitch_cents[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|rms_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|centroid_pct  # BR-063, BR-066
-Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|pitch_cents[0]  # BR-063, BR-066
-Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|rms_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_192k|sc-low|rate|192k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_192k|sc-low|rate|192k vs 44.1k|centroid_pct  # BR-063, BR-066
@@ -420,6 +354,7 @@ Innexus_BlockRate_Rate_sc-low_88k|sc-low|rate|88.2k vs 44.1k|release_ms  # BR-06
 Innexus_BlockRate_Rate_sc-low_88k|sc-low|rate|88.2k vs 44.1k|rms_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|centroid_pct  # BR-063, BR-066
+Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|onset_ms[0]  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|pitch_cents[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|release_ms  # BR-063, BR-066

@@ -97,7 +97,7 @@ void LiveAnalysisPipeline::prepare(double sampleRate, LatencyMode mode)
     newFrameAvailable_ = false;
     lastFrameWasPolyphonic_ = false;
     modeSwitchCrossfadeRemaining_ = 0;
-    samplesPushed_ = 0;  // the short STFT was prepared: its hop grid restarts
+    samplesPushed_ = 0;  // the short STFT was prepared: its hop grid (and the hop staging) restarts
 
     prepared_ = true;
 }
@@ -174,7 +174,7 @@ void LiveAnalysisPipeline::reset()
     yinShort_.reset();
     yinLong_.reset();
     shortStft_.reset();
-    samplesPushed_ = 0;  // the short STFT's hop grid restarts with it
+    samplesPushed_ = 0;  // the short STFT's hop grid (and the hop staging) restarts with it
     if (longStftActive_)
         longStft_.reset();
     tracker_.reset();
@@ -243,6 +243,9 @@ void LiveAnalysisPipeline::pushSamples(const float* data, size_t count)
     if (!prepared_ || data == nullptr || count == 0)
         return;
 
+    constexpr size_t fft = kShortWindowConfig.fftSize;
+    constexpr size_t hop = kShortWindowConfig.hopSize;
+
     // Process in chunks that fit our pre-processing buffer
     size_t offset = 0;
     while (offset < count)
@@ -252,74 +255,86 @@ void LiveAnalysisPipeline::pushSamples(const float* data, size_t count)
         // Copy to pre-processing buffer for in-place processing
         std::memcpy(preProcBuffer_.data(), data + offset, chunkSize * sizeof(float));
 
-        // Apply pre-processing (DC removal, HPF, noise gate, transient suppression)
-        preProcessing_.processBlock(preProcBuffer_.data(), chunkSize);
+        // Apply pre-processing (DC removal, HPF, transient suppression): per sample, whatever the span
+        preProcessing_.processBlockUngated(preProcBuffer_.data(), chunkSize);
 
-        // Feed processed samples to STFTs
-        shortStft_.pushSamples(preProcBuffer_.data(), chunkSize);
-        if (longStftActive_)
+        // Stage the samples on the short STFT's hop grid (samplesToNextFrame): it emits at fftSize pushed samples,
+        // then every hopSize. The noise gate decides on the RMS of each whole hop (block-rate T4.2, ruling R25 (b)),
+        // so what is gated and how many gated frames are emitted depend on pipeline time, never on the push span.
+        // A partial hop waits here; no STFT frame can be due before it completes.
+        size_t staged = 0;
+        while (staged < chunkSize)
         {
-            longStft_.pushSamples(preProcBuffer_.data(), chunkSize);
-        }
+            const size_t fill = samplesPushed_ % hop;
+            const size_t n = std::min(chunkSize - staged, hop - fill);
+            std::memcpy(hopStaging_.data() + fill, preProcBuffer_.data() + staged, n * sizeof(float));
+            staged += n;
+            samplesPushed_ += n;
+            if (samplesPushed_ >= fft)
+                samplesPushed_ = fft + (samplesPushed_ - fft) % hop;
+            if (fill + n < hop)
+                continue;
 
-        // Accumulate in YIN buffer
-        for (size_t i = 0; i < chunkSize; ++i)
-        {
-            yinBuffer_[yinWriteIndex_] = preProcBuffer_[i];
-            yinWriteIndex_ = (yinWriteIndex_ + 1) % yinWindowSize_;
-            if (yinWriteIndex_ == 0)
-                yinBufferFilled_ = true;
+            // Noise gate (FR-007) on the completed hop
+            const bool gated = preProcessing_.gateHop(hopStaging_.data(), hop);
+
+            // Feed the hop to the STFTs
+            shortStft_.pushSamples(hopStaging_.data(), hop);
+            if (longStftActive_)
+            {
+                longStft_.pushSamples(hopStaging_.data(), hop);
+            }
+
+            // Accumulate in YIN buffer
+            for (size_t i = 0; i < hop; ++i)
+            {
+                yinBuffer_[yinWriteIndex_] = hopStaging_[i];
+                yinWriteIndex_ = (yinWriteIndex_ + 1) % yinWindowSize_;
+                if (yinWriteIndex_ == 0)
+                    yinBufferFilled_ = true;
+            }
+
+            // If the noise gate fired, skip STFT analysis entirely and emit a
+            // zero-confidence frame for this hop.  This prevents the overlapping
+            // STFT window from producing spurious pitch detections during silence.
+            if (gated)
+            {
+                // Drain any pending STFT hops so the internal ring buffer stays
+                // in sync, but discard the spectra.
+                while (shortStft_.canAnalyze())
+                    shortStft_.analyze(shortSpectrum_);
+                if (longStftActive_)
+                {
+                    while (longStft_.canAnalyze())
+                        longStft_.analyze(longSpectrum_);
+                }
+
+                latestFrame_ = {};
+                latestPolyFrame_ = {};
+                latestResidualFrame_ = {};
+                newFrameAvailable_ = true;
+                lastFrameWasPolyphonic_ = false;
+                continue;
+            }
+
+            // Check if short STFT has enough data for analysis
+            while (shortStft_.canAnalyze())
+            {
+                shortStft_.analyze(shortSpectrum_);
+
+                // Also analyze long STFT if it's ready
+                longSpectrumReady_ = false;
+                if (longStftActive_ && longStft_.canAnalyze())
+                {
+                    longStft_.analyze(longSpectrum_);
+                    longSpectrumReady_ = true;
+                }
+
+                runAnalysis();
+            }
         }
 
         offset += chunkSize;
-    }
-
-    // The short STFT's hop grid (samplesToNextFrame): it emits at fftSize pushed samples, then every hopSize
-    {
-        constexpr size_t fft = kShortWindowConfig.fftSize;
-        constexpr size_t hop = kShortWindowConfig.hopSize;
-        samplesPushed_ += count;
-        if (samplesPushed_ >= fft)
-            samplesPushed_ = fft + (samplesPushed_ - fft) % hop;
-    }
-
-    // If the noise gate fired, skip STFT analysis entirely and emit a
-    // zero-confidence frame.  This prevents the overlapping STFT window
-    // from producing spurious pitch detections during silence.
-    if (preProcessing_.isGated())
-    {
-        // Drain any pending STFT hops so the internal ring buffer stays
-        // in sync, but discard the spectra.
-        while (shortStft_.canAnalyze())
-            shortStft_.analyze(shortSpectrum_);
-        if (longStftActive_)
-        {
-            while (longStft_.canAnalyze())
-                longStft_.analyze(longSpectrum_);
-        }
-
-        latestFrame_ = {};
-        latestPolyFrame_ = {};
-        latestResidualFrame_ = {};
-        newFrameAvailable_ = true;
-        lastFrameWasPolyphonic_ = false;
-        return;
-    }
-
-    // Check if short STFT has enough data for analysis
-    while (shortStft_.canAnalyze())
-    {
-        shortStft_.analyze(shortSpectrum_);
-
-        // Also analyze long STFT if it's ready
-        longSpectrumReady_ = false;
-        if (longStftActive_ && longStft_.canAnalyze())
-        {
-            longStft_.analyze(longSpectrum_);
-            longSpectrumReady_ = true;
-        }
-
-        runAnalysis();
     }
 }
 

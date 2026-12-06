@@ -703,10 +703,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // A live frame is "available" if we have a valid pitch, OR we received
     // a noise-gated frame (signal was present but now silent — need to enter
     // confidence gate to trigger freeze + spectral decay), OR we're in an
-    // active spectral decay.
+    // active spectral decay. The gated frame counts until the next frame replaces it, not only in the slice that
+    // loaded it: one gated frame per analysis hop (block-rate T4.2), whatever the slices.
     const bool hasLiveFrame = isSidechainMode &&
         (currentLiveFrame_.f0 > 0.0f ||
-         (newLiveFrameThisSlice && currentLiveFrame_.f0Confidence == 0.0f &&
+         (currentLiveFrame_.f0Confidence == 0.0f &&
           voice_.lastGoodFrame.f0 > 0.0f) ||
          (voice_.isFrozen && voice_.spectralDecay.isActive()));
 
@@ -1798,6 +1799,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             float vL = 0.0f;
             float vR = 0.0f;
             v.oscillatorBank.processStereo(vL, vR);
+            // BR-060 (R19): the ADSR advances once per voice per sample; the bow and the
+            // gain stage below read that one value.
+            const bool advanceAdsr =
+                adsrActive || v.inAdsrRelease || exciterType == ExciterType::Bow;
+            const float envVal = advanceAdsr ? v.adsr.process() : 0.0f;
             // Spec 128/130 FR-030: Select excitation source based on exciter type
             // FR-015/FR-016/FR-017: Unified exciter interface — pass resonator feedback velocity
             float feedbackVelocity = (v.activeResonanceType_ == 1)
@@ -1812,8 +1818,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             case ExciterType::Bow:
             {
                 // Bow-specific pre-processing: feed ADSR and resonator energy
-                float adsrValue = v.adsr.process();
-                v.bowExciter.setEnvelopeValue(adsrValue);
+                v.bowExciter.setEnvelopeValue(envVal);
                 if (v.activeResonanceType_ == 1)
                     v.bowExciter.setResonatorEnergy(
                         v.waveguideString.getControlEnergy());
@@ -1962,7 +1967,6 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             // --- Per-voice ADSR envelope gain ---
             if (adsrActive)
             {
-                float envVal = v.adsr.process();
                 float smoothedAmount = v.adsrAmountSmoother.process();
                 float adsrGain = 1.0f - smoothedAmount + smoothedAmount * envVal;
                 vL *= adsrGain;
@@ -1972,8 +1976,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             {
                 // QS-14: adsrAmount was automated to 0 while this voice was still
                 // in its ADSR release, so the global gate above went false. Keep
-                // advancing the envelope so the release can finish.
-                (void)v.adsr.process();
+                // advancing the envelope so the release can finish (advanced above).
                 (void)v.adsrAmountSmoother.process();
             }
 

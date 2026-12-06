@@ -52,6 +52,7 @@ add_executable(innexus_tests
     unit/vst/bow_parameters_test.cpp
     unit/vst/bow_oversampling_test.cpp
     unit/processor/innexus_voice_bow_test.cpp
+    unit/processor/bow_adsr_time_test.cpp
     unit/processor/bow_exciter_switch_test.cpp
 
     # Body resonance integration tests (Spec 131)
