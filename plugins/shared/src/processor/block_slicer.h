@@ -288,11 +288,14 @@ void renderSliced(std::size_t total, Cursor& cursor, Automation& automation, con
     const auto onEvent = [&h](const Event& e) { h.onEvent(e); };
     const auto retargets = [&h](ParamID stepId, ParamID id) { return detail::sliceRetargets(h, stepId, id); };
     const auto takeStateLoad = [&call, &automation, &pushPending]() {
+        // The pending values go BEFORE the request is cleared: a getState on another thread (readPending) sees either
+        // the request or no pending value, never the dropped values over the state just loaded (T4.12).
         std::atomic<bool>* request = call.stateLoadRequest;
-        if (request != nullptr && request->load(std::memory_order_relaxed) &&
-            request->exchange(false, std::memory_order_acq_rel)) {
+        if (request != nullptr && request->load(std::memory_order_acquire)) {
             automation.dropPending();
-            pushPending = true;
+            if (request->exchange(false, std::memory_order_acq_rel)) {
+                pushPending = true;
+            }
         }
     };
 
@@ -473,12 +476,14 @@ public:
         using Steinberg::Vst::Event;
         using Steinberg::Vst::ParamID;
 
-        // 1. The two requests.
-        const bool stateLoaded = stateLoadRequest_.exchange(false, std::memory_order_acq_rel);
-        const bool paramPush = paramPushRequest_.exchange(false, std::memory_order_acq_rel);
-        if (stateLoaded) {
+        // 1. The two requests. A state load drops the pending values BEFORE its request is cleared, so a getState on
+        // another thread never reads them once readPending lets values through again (T4.12).
+        bool stateLoaded = false;
+        if (stateLoadRequest_.load(std::memory_order_acquire)) {
             automation_.dropPending();
+            stateLoaded = stateLoadRequest_.exchange(false, std::memory_order_acq_rel);
         }
+        const bool paramPush = paramPushRequest_.exchange(false, std::memory_order_acq_rel);
         bool push = stateLoaded || paramPush;
 
         // 2-4. Transport, the kind of call, the event list and the parameter queues.
@@ -513,10 +518,9 @@ public:
                 h.onParam(id, value, policy);
             };
             if (automation_.stepDue(0)) {
-                if (stateLoadRequest_.load(std::memory_order_relaxed) &&
-                    stateLoadRequest_.exchange(false, std::memory_order_acq_rel)) {
-                    automation_.dropPending();
-                    push = true;
+                if (stateLoadRequest_.load(std::memory_order_acquire)) {
+                    automation_.dropPending();  // before the request clears (T4.12)
+                    push = stateLoadRequest_.exchange(false, std::memory_order_acq_rel) || push;
                 }
                 automation_.deliverPendingBefore(0, onValue);
             }

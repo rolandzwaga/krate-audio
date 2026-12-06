@@ -1487,6 +1487,83 @@ TEST_CASE("BlockSlicer_StateLoadBeatsPendingValues", "[shared][block-slicer][thr
     }
 }
 
+namespace {
+
+/// BlockAutomation as renderSliced drives it, with dropPending observed: what a getState on another thread reads at
+/// that instant (HostBlockSlicer::readPending: nothing while the state-load request is set, else the pending values).
+class DropObservingAutomation : public Krate::Plugins::BlockAutomation<16, 4096> {
+public:
+    std::atomic<bool>* request = nullptr;
+    std::size_t drops = 0;
+    std::size_t visibleBeforeDrop = 0;
+    std::size_t visibleAfterDrop = 0;
+
+    void dropPending() noexcept {
+        ++drops;
+        visibleBeforeDrop += visibleToGetState();
+        BlockAutomation::dropPending();
+        visibleAfterDrop += visibleToGetState();
+    }
+
+private:
+    [[nodiscard]] std::size_t visibleToGetState() const noexcept {
+        if (request->load(std::memory_order_acquire)) {
+            return 0;
+        }
+        std::size_t n = 0;
+        readPending([&n](Steinberg::Vst::ParamID /*id*/, double /*value*/) { ++n; });
+        return n;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("BlockSlicer_StateLoadDropsPendingBeforeClearingRequest", "[shared][block-slicer][threading]") {
+    // Block-rate T4.12: renderSliced drops the pending values BEFORE it clears the state-load request, so a getState on
+    // another thread, at any instant of the hand-over, sees either the request or no pending value: never the dropped
+    // values laid over the state just loaded. HostBlockSlicer::run (step 1 and its zero-length path) keeps the same
+    // order; it holds a BlockAutomation of its own, so this case drives renderSliced, whose automation is a parameter.
+    ControlClock cell;
+    cell.prepare(ControlClock::referenceTime(512, 44100.0));
+    const SliceClocks clocks{.cell = SliceClock{.clock = &cell, .slicerAdvances = true}};
+    Krate::Plugins::BlockEventCursor<> cursor;
+    Krate::Plugins::HostTransport transport;
+    auto automation = std::make_unique<DropObservingAutomation>();
+    std::atomic<bool> request{false};
+    automation->request = &request;
+    MinimalHandler h;
+    const auto policyOf = [&h](ParamID id) { return h.policyOf(id); };
+    Steinberg::Vst::ProcessContext pc{};
+    pc.sampleRate = 44100.0;
+
+    // A Continuous point at 100 of a 300-sample call waits for the cell tick at 512.
+    Krate::TestSupport::ProcessAllocationDetail::Changes changes(2);
+    changes.add(1, 100, 0.75);
+    transport.begin(&pc, 44100.0, 300);
+    cursor.begin(nullptr, 300);
+    automation->begin(&changes, 300, policyOf);
+    Krate::Plugins::renderSliced(300, cursor, *automation, clocks, transport, h);
+    automation->end();
+    std::size_t pending = 0;
+    automation->readPending([&pending](ParamID /*id*/, double /*value*/) { ++pending; });
+    REQUIRE(pending == 1u);
+
+    request.store(true, std::memory_order_release);  // the message thread's setState
+    h.log.clear();
+    transport.begin(&pc, 44100.0, 512);
+    cursor.begin(nullptr, 512);
+    automation->begin(nullptr, 512, policyOf);
+    Krate::Plugins::renderSliced(512, cursor, *automation, clocks, transport, h,
+                                 Krate::Plugins::SliceCall{.absoluteStart = 300, .stateLoadRequest = &request});
+    automation->end();
+    CHECK(automation->drops == 1u);
+    CHECK(automation->visibleBeforeDrop == 0u);  // the request still stands while the values are dropped
+    CHECK(automation->visibleAfterDrop == 0u);
+    CHECK_FALSE(request.load(std::memory_order_acquire));  // taken
+    CHECK(countOf(h.log, Act::Param) == 0u);                // the dropped value never reaches the handler
+    CHECK(countOf(h.log, Act::Delivered) == 1u);            // the load's one push
+}
+
 TEST_CASE("HostBlockSlicer_CarriedValueBeatsLaterStep", "[shared][block-slicer]") {
     // Block-rate T3.40 (ruling T3.3 (a)): through run(), a curve value a parameter-only call left pending is delivered
     // before the step at offset 0 of the next call, and that call's own point of the same ID after the step.
@@ -1555,13 +1632,17 @@ TEST_CASE("HostBlockSlicer_RequestsFromSecondThread", "[shared][block-slicer][th
     std::atomic<bool> stop{false};
     std::atomic<std::uint64_t> pairsSeen{0};
     std::atomic<std::uint64_t> badPairs{0};
+    std::atomic<bool> readOnly{false};  // the final phase: the message thread only reads (T4.12)
+    std::atomic<bool> quiet{false};     // it has seen readOnly and sends no more requests
     StressHandler h(gen);
     Slicer& slicer = *rig.slicer;
 
     std::thread messageThread([&] {
         std::uint64_t i = 0;
         while (!stop.load(std::memory_order_acquire)) {
-            if ((i % 2) == 0) {
+            if (readOnly.load(std::memory_order_acquire)) {
+                quiet.store(true, std::memory_order_release);
+            } else if ((i % 2) == 0) {
                 gen.fetch_add(1, std::memory_order_acq_rel);  // the state a setState stored
                 slicer.requestStateLoaded();
             } else {
@@ -1586,6 +1667,14 @@ TEST_CASE("HostBlockSlicer_RequestsFromSecondThread", "[shared][block-slicer][th
         changes.add(id, i % 64, StressHandler::kSets[id - 1][static_cast<std::size_t>((i / 3) % 2)]);
         rig.call(h, (i % 5) == 0 ? 0 : 64, &changes, nullptr);
     }
+    // A state-load request the message thread sent after the last call would hide every pending value from it
+    // (readPending, T3.42): it stops requesting, and a call takes whatever request is left.
+    readOnly.store(true, std::memory_order_release);
+    const auto quietDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (!quiet.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < quietDeadline) {
+        std::this_thread::yield();
+    }
+    rig.call(h, 0, nullptr, nullptr);
     // Keep a value pending until the reader has seen a pair (a zero-length call never ticks).
     changes.clear();
     changes.add(1, 0, 0.25);
