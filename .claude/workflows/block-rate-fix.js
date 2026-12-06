@@ -138,7 +138,7 @@ const REVIEW_SCHEMA = {
 // User ruling 2026-12-02 (fix-plan ruling table, "R-RATE"): a block-size fix in phases 2-4 shifts the 44.1 kHz
 // reference, so a preset or scenario that already drifts across rates can tip over its bar at another rate. The
 // T2.12-T2.26 batch lost all nine tasks to 47 such rows, every one on a preset already listed for rate drift.
-const EXPOSED_RATE = `EXPOSED RATE ROW (user ruling R-RATE, 2026-12-02; phases 2-4 only): an unlisted failing row whose kind is "rate" (the key's fourth field reads "<rate> vs 44.1k") is NOT a regression and never a reason to block, reject or back out a task WHEN the same baseline file already lists at least one "rate" row for the same scenario or preset (the key's second field). Add it, never anything else: one line next to its siblings, in the file's key format, labelled "  # <the BR ids on its siblings' label, or the BR ids of the task that exposed it when the siblings say unassigned> ruled 2026-12-02" (the lint accepts a row only with that ruled label). Every other unlisted row (block-null, event-out, reconfigure, state, and a rate row on a scenario or preset with no listed rate row) stays a regression.`
+const EXPOSED_RATE = `EXPOSED RATE ROW (user ruling R-RATE, 2026-12-02, phases 2-4; extended to phase 5 by the user, 2026-12-06): an unlisted failing row whose kind is "rate" (the key's fourth field reads "<rate> vs 44.1k") is NOT a regression and never a reason to block, reject or back out a task WHEN the same baseline file already lists at least one "rate" row for the same scenario or preset (the key's second field). Add it, never anything else: one line next to its siblings, in the file's key format, labelled "  # <the BR ids on its siblings' label, or the BR ids of the task that exposed it when the siblings say unassigned> ruled 2026-12-02" (the lint accepts a row only with that ruled label). Every other unlisted row (block-null, event-out, reconfigure, state, and a rate row on a scenario or preset with no listed rate row) stays a regression.`
 
 const INTEGRATE_SCHEMA = {
   type: 'object',
@@ -435,9 +435,15 @@ if (!lanes.length) return stopEarly('no lane could be prepared', { lane_problems
 
 // Batch-consumers mode: render every plugin's "before" fingerprint once at the batch base, in lane 1 (its build tree
 // then holds every plugin's tests at the base, so the batch verifier's later build there is incremental).
-const batchBase = base
+// A relaunch after a stopped batch run passes batch_base (the stopped run's base, fingerprints cached there) and
+// batch_prior (the tasks it merged, now committed), so one batch verifier still covers the whole batch.
+const batchBase = BATCH && A.batch_base ? String(A.batch_base) : base
+const batchPrior = BATCH && Array.isArray(A.batch_prior) ? A.batch_prior.map(String) : []
 let preBatch = null
-if (BATCH) {
+if (BATCH && A.batch_base) {
+  preBatch = { ok: true, plugins: [], problems: `fingerprints cached at ${LOG_ROOT}/fingerprints/${batchBase}/ by the stopped run` }
+  log(`Batch base ${batchBase.slice(0, 9)} (cached fingerprints); committed earlier in this batch: ${batchPrior.join(', ') || 'none'}`)
+} else if (BATCH) {
   const n = lanes[0]
   const L = lanePath(n)
   preBatch = await agent(`${CONTEXT}\n\nBATCH-CONSUMERS MODE, BEFORE ANY TASK STARTS. Render the reference fingerprint of every plugin at the batch base ${batchBase}, once; the batch verifier compares against these at the end of the run.\n\n${laneFacts(n)}\n\nSTEPS (one command at a time):
@@ -493,8 +499,9 @@ async function runTask(t, n, taskBase) {
       log(`${t.task_id}: ${impl.status} on attempt ${a} (${plan[i].model}) in lane ${n}; commit ${String(review.commit).slice(0, 9)}${ruling ? '; WAITS FOR A RULING, not merged' : ''}`)
       return { id: t.task_id, outcome: ruling ? 'parked' : impl.status, lane: n, commit: String(review.commit).trim(), model: plan[i].model, attempts }
     }
-    // A blocked attempt that asks the user a question stops here: a retry cannot answer it (it only re-measures, at full cost).
-    if (impl && impl.status === 'blocked' && (['needs_user', 'prerequisite', 'scope', 'environment'].includes(impl.blocker_kind) || String(impl.ruling_needed || '').trim())) {
+    // An attempt that asks the user a question stops here, whatever its status: a retry cannot answer it (it only
+    // re-measures, at full cost; T5.9 reported "failed" with a ruling question and ran twice, 2026-12-06).
+    if (impl && (impl.status === 'blocked' || impl.status === 'failed') && (['needs_user', 'prerequisite', 'scope', 'environment'].includes(impl.blocker_kind) || String(impl.ruling_needed || '').trim())) {
       log(`${t.task_id}: blocked (${impl.blocker_kind}) on attempt ${a}: ${impl.blocker}`)
       return { id: t.task_id, outcome: 'blocked', blocker_kind: impl.blocker_kind, blocker: impl.blocker, lane: n, model: plan[i].model, attempts }
     }
@@ -542,7 +549,7 @@ PROCEDURE:
 5. Regenerate and stage:  cd "${MAIN}" && node tools/gen-repo-map.js ,  node tools/gen-symbols.js ,  node tools/gen-specs-index.js , then git add the files that changed.
 6. RE-TEST ONLY THE OVERLAP, NEVER WHAT THE LANE ALREADY PROVED. The lane result (base ${res.base} plus this commit, same build flags) is final, and so is every task already merged. The OVERLAP is: (a) a file this task changed that a task merged since its base also changed, (b) a file a conflict resolution in step 3 changed, (c) a shared header (dsp/include, plugins/shared/src, tests/test_helpers) that this task or one of those tasks changed and that a file changed by the other side #includes ( git -C "${MAIN}" show --name-only --format= <commit>  per task; node tools/header-consumers.js for (c)). EMPTY overlap: no build, no gate, no pluginval; write "skipped: no overlap, lane GREEN on ${res.base}" in gate_line and pluginval, and main_ok=true. NON-EMPTY overlap: ${HOST_CHECK} if ${MAIN}/${BUILD_DIR}/CMakeCache.txt is missing (build trees are wiped when the drive is full), configure it first:  cd "${MAIN}" && ${CMAKE} --preset windows-x64-release  (add -DGIT_EXECUTABLE="C:/Program Files/Git/cmd/git.exe" if it fails on git). Then build only the test targets (${TARGETS}) whose TUs reach the overlap files, plus a bundle only when an overlap file is plugin source:  cd "${MAIN}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <targets> -- -m:2 /nr:false  — zero errors and zero warnings (a failed post-build copy into a system folder is not an error). Then  cd "${MAIN}" && node tools/run-gate.js --share 3 --base ${before} --filter ${GATE_FILTER} --out ${M}/gate <those test executables>  (--base ${before}: this task's changes only, never HEAD) and quote its last line in gate_line. pluginval only for a plugin whose overlap files are its sources (unless deferred by the host check):  ${MAIN}/tools/pluginval.exe --strictness-level 5 --validate "${MAIN}/${BUILD_DIR}/VST3/Release/<Name>.vst3"  (exit code is the verdict).
 6b. CPU LANE: never run timing cases here. ${cpu ? `${t.task_id} is CPU-flagged: it is timed ONCE after the whole run, on an idle machine the user picks (the run returns the command in cpu_lane_pending): timing on a busy machine measures load. Write "deferred to the end of the run" in cpu_lane.` : 'Not CPU-flagged: write "not required" in cpu_lane.'}
-7. A RED MERGED RESULT (build error, red case, pluginval): read the red case's assertion against this diff and the diffs merged since its base. A wall-clock assertion green when run alone is load: say so. A small, certain interaction repair (both fixes right, a shared expected value or a merge slip): repair it in the main checkout, stage it, describe it in conflicts. Otherwise BACK THIS TASK OUT:  git -C "${MAIN}" read-tree -u --reset ${before} , and report it in rejected with the failing case and file:line. Never weaken a test, relax a bar, add a baseline row or delete a fix to get green; never leave the main checkout red: if it stays red with this task backed out, report main_ok=false and stop.
+7. A RED MERGED RESULT (build error, red case, pluginval): read the red case's assertion against this diff and the diffs merged since its base. A wall-clock assertion green when run alone is load: say so. A small, certain interaction repair (both fixes right, a shared expected value or a merge slip): repair it in the main checkout, stage it, describe it in conflicts. Otherwise BACK THIS TASK OUT:  git -C "${MAIN}" read-tree -u --reset ${before} , and report it in rejected with the failing case and file:line. ${BATCH ? `BATCH-CONSUMERS MODE: a block-rate case red ONLY on stale baseline rows and on EXPOSED RATE ROWS is GREEN for this merge (the batch verifier deletes and adds those rows at the end of the run): quote the rows in conflicts, change no baseline file. ${EXPOSED_RATE} ` : ''}Never weaken a test, relax a bar, add a baseline row or delete a fix to get green; never leave the main checkout red: if it stays red with this task backed out, report main_ok=false and stop.
 8. Finally:  git -C "${MAIN}" status --porcelain  shows only staged changes (and untracked files that were there before). Then  git -C "${MAIN}" stash create  -> snapshot (if it prints nothing, git rev-parse HEAD), and keep it reachable:  git -C "${MAIN}" update-ref refs/block-rate-fix/base <snapshot> .
 9. SEED THE FINGERPRINT CACHE (the snapshot is the next task's base). For each ${LOG_ROOT}/${t.task_id}/after-<plugin>.csv this task wrote: that file is exactly the snapshot's render of <plugin> when NO task merged since its base and no conflict repair changed a file that reaches <plugin> (reaches = a file under plugins/<plugin>/ outside tests/, or a file under dsp/include or plugins/shared/src that <plugin> includes: node tools/header-consumers.js). Test-only, tools/ and specs/ files reach nothing. When that holds:  mkdir -p ${LOG_ROOT}/fingerprints/<snapshot>  then copy the file to ${LOG_ROOT}/fingerprints/<snapshot>/<plugin>-fingerprint.csv.tmp and mv it onto ${LOG_ROOT}/fingerprints/<snapshot>/<plugin>-fingerprint.csv . When it does not hold, seed nothing for that plugin (the next task renders it). List what you seeded in conflicts as "seeded: <plugin>".
 Report integrated (["${t.task_id}"] or []), rejected, snapshot, main_ok, the gate line, pluginval, cpu_lane and every conflict.`, {
@@ -619,7 +626,7 @@ settleHeld()
 // ---------------------------------------------------------------------------
 let batchVerify = null
 const acceptedIds = () => list.filter(t => state.get(t.task_id) === 'accepted').map(t => t.task_id)
-if (BATCH && !stopped && acceptedIds().length) {
+if (BATCH && !stopped && (acceptedIds().length || batchPrior.length)) {
   phase('Integrate')
   const n = lanes[0]
   const L = lanePath(n)
@@ -627,7 +634,10 @@ if (BATCH && !stopped && acceptedIds().length) {
     const t = list.find(x => x.task_id === id)
     const r = results.get(id) || {}
     return `- ${id} — ${t.title}\n  lane commit ${r.commit}; touches: ${JSON.stringify(t.touches.map(x => x.file))}; flags: ${t.flags.join(', ')}; brief: ${TASKS_DIR}/${id}.md; its implementer's notes (plugins and baseline rows it expects to move): ${String((last(r).impl || {}).notes || '').slice(0, 1500)}`
-  }).join('\n')
+  }).concat(batchPrior.map(id => {
+    const t = (pf.tasks || []).find(x => x.task_id === id) || { title: '' }
+    return `- ${id} — ${t.title}\n  COMMITTED EARLIER IN THIS BATCH (between ${batchBase.slice(0, 9)} and HEAD): gate and fingerprint it with the rest; it cannot be backed out here, so a red it alone causes goes in rejected with the evidence and ok=false; brief: ${TASKS_DIR}/${id}.md`
+  })).join('\n')
   batchVerify = await agent(`${CONTEXT}\n\nYou are the BATCH VERIFIER of this run (batch-consumers mode). Every task below built and gated only its shared code's own tests in its lane; the integrator merged them, STAGED, into the main checkout ${MAIN}. You build every consumer ONCE, gate it ONCE, render the reference fingerprints and delete the stale baseline rows, for the whole batch. All lanes are idle: the machine is yours.\n\nTHE BATCH (base ${batchBase}, final merged state ${base}):\n${taskLines}\n\nWORKING PLACES: lane ${n} at ${L} is where you build and test (its build tree is warm: it holds every plugin's tests at the base). The main checkout ${MAIN} holds the staged truth: every change you make to the result (a deleted baseline row, a backed-out task) you make in BOTH, in the lane (uncommitted) to rebuild and re-test, and in the main checkout (edit + git -C "${MAIN}" add, or git -C "${MAIN}" apply --index) so it stays staged. Never commit, push or amend; one git operation per command; long commands in the FOREGROUND (Bash timeout 600000; repeat a build that runs out of time) with logs under ${LOG_ROOT}/batch/ (create it).
 
 STEPS:
