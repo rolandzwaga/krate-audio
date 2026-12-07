@@ -228,11 +228,11 @@ Iterum (`Processor::process`, 152 lines), Vorago (154) and Profundum (220) are s
 | 2 | Shared components | Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path. | 26 | 4200 min (70 h) |
 | 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 46 | 10455 min (174.25 h) |
 | 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 12 | 2550 min (42.5 h) |
-| 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 62 | 13530 min (225.5 h) |
+| 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 64 | 13770 min (229.5 h) |
 | 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 17 | 3240 min (54 h) |
 | 7 | Close | Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped. | 4 | 750 min (12.5 h) |
 | 8 | Versions and changelogs | Bump every affected plugin by one patch version and date its changelog section (user request, 2026-12-03). | 1 | 60 min (1 h) |
-| | Total | | 182 | 36885 min (614.75 h) |
+| | Total | | 184 | 37125 min (618.75 h) |
 
 Estimates are working time for one agent, including the capped build, the sharded gate, pluginval and clang-tidy. They exclude waiting for a ruling and the integrator's merged gate after each wave.
 
@@ -377,6 +377,10 @@ Tasks that stop for the user's ruling
 | T5.60 | after_result | A first-order matching section cannot reach 0.05 dB above 48 kHz (one-pole to the 22.05 kHz corner 0.13-0.23 dB, linear read 0.40-0.52 dB): the 44.1 kHz response flattens toward its Nyquist. Second order meets it (0.0317 / 0.0017 dB). | biquads / first order with a relaxed bar / first order at 48k only | (user, 2026-12-07) Second-order sections for T5.51 (loop filter) and T5.59 (waveguide read): coefficients from prepare(), bypassed at 44.1 kHz; order 1 stays available and tested at 48 kHz. |
 | T5.48 (run 4) | after_result | The batch verifier's back-out render proves T5.48 moves 7 Disrumpo 44.1 kHz fingerprint rows, including paths its brief keeps bit-identical: os-switch peak +1.57 dB and Chaos/Chua_Circuit peak +3.46 dB (to -0.003 dBFS), rms +3.02 dB; Broken_Radio / Step_Scanner peak +0.61 / +0.70 dB and Chaos_Lead centroid +24.6 % with no check that their drive crosses 0. | back out and send back / accept all | (user, 2026-12-07) Back out: T5.48 left the run-4 commit with its 12 exposed Disrumpo rows; it re-runs with this evidence. Drive held at 0 or above 0 stays bit-identical at 44.1 kHz (os-switch, Chua_Circuit); a move is allowed only for a preset whose drive really crosses 0, shown per preset. |
 | T5.27 (run 4) | after_result | The ruled threshold max(1e-4, 0.5 * ulp(target) / (1 - c)) grows with the rate (1 - c shrinks), so smoothers finish early at high rates: a 2000 ms MultiTap morph ends at 1347 / 1219 ms at 96 / 176.4 kHz against 1382 ms at 44.1 kHz (bar 27.6 ms); Iterum delay-ramp 192k band distance 7.12 dB (bar 1.5). Rejected by the batch verifier. | double-precision state / park (a first answer, snap on stagnation, was withdrawn: float stalls at the same 0.5 ulp / (1 - c), so it ends early the same way) | (user, 2026-12-07) Overturns the ulp term of the earlier ruling: OnePoleSmoother keeps its value and coefficient in double (output float), so it reaches kCompletionThreshold (1e-4) at every rate without stalling first; no ulp term. 44.1 kHz output moves only in the last float bits; a test that pins exact smoother output is re-pinned to a stated tolerance and listed; the batch verifier compares every plugin fingerprint. The T1.3 bars and the BR-250 case unchanged; MultiTapDelay_MorphDurationIsRateIndependent and Iterum delay-ramp green. |
+| T5.48 (run 5) | after_result | Held-drive paths are byte-identical at 44.1 kHz now (os-switch included); six rows still move, all on presets whose modulated drive crosses 0 (the run-3 wet-path fade lets more dry through under the preset trim): Chua_Circuit peak -3.46 -> -0.003 dB, RMS +3.02 dB; Step_Scanner peak -0.60 -> +0.11 dB; Broken_Radio peak +0.61 dB; Chaos_Lead centroid +24.6 %. | accept, re-trim 2 presets / accept as is / rework the fade | (user, 2026-12-07) Accept T5.48 with the six moves; new task T5.64 re-derives the Chua_Circuit and Step_Scanner output trims (D-144 procedure, generator only) so their 44.1 kHz peak and loudness match the render before T5.48. |
+| T5.27 (run 5) | after_result | With the shared smoother in double, two float transcriptions of it (HarmonicCloud drift / mutation lanes, EntropyProcessor decoherence bank) race the 1e-4 snap more often against BrownianDrift: breach rate 11.5-13.6 % and 3.8 % against a 2 % bar; the lane loosened the bars to 20 % / 6 %. | widen T5.27 to double copies / accept the loosened bars / loosen now, restore later | (user, 2026-12-07) Widen T5.27: harmonic_cloud.h and entropy_processor.h keep their smoother transcriptions in double too, so both bars stay at 2 %; the loosening is reverted. Seraphis and every EntropyProcessor consumer move by about 1e-6 (fingerprint compare). |
+| T5.23 (run 5) | blocked | Ruling (b) works as a filter (fourth section within 0.012 dB of the 44.1 kHz set, cut only) but VoiceEngine_DynamicsAliasingGrid MIDI 40 / 96 kHz reads -73.2 dBFS (bar -80; -93.1 without it). The aliasing is made in MassDynamics, whose sidechain T5.24 caps at 2x at 88.2 / 96 kHz; (a) and the one-notch refit failed the same cell (-60.1 / -72.5). | MassDynamics 4x at 96k / fourth section at 48 kHz only / close BR-239 as documented | (user, 2026-12-07) Keep (b). New shared task T5.65: MassDynamics' sidechain runs 4x at 88.2 / 96 kHz (176.4 / 192 kHz stay off); T5.23 waits for it, then re-harvests the 48 kHz VoiceEngine_DeterminismFingerprint. |
+| T5.51 (run 5) | blocked | Both ruled parts work (192 kHz loop gain -12.35 -> -1.28 %, -40 dB time -19.6 -> -1.35 %; Simple within 0.4 %, pitch 0 within 0.1 %), but PitchSync misses the 2 % bar at 96 kHz gain (-2.31 %) and 48 kHz time (-2.13 %), and at 44.1 kHz alone moving the burst by 2 / 5 samples moves the -40 dB time by 3.4 / 5.3 %. | median of placements / 2 % on Simple and pitch 0 only / accept as is | (user, 2026-12-07) The bar stays 2 %; at every rate, the 44.1 kHz reference included, loop gain and -40 dB time are read as the median over several burst placements (for example 8 starts spread over 1 ms). |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -2318,7 +2322,7 @@ The BBD compander's four per-sample coefficients are computed in `prepare()` thr
 
 - Findings: BR-113 (medium, PLAUSIBLE), BR-239 (low, CONFIRMED), BR-240 (low, PLAUSIBLE)
 - Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS, VERIFY-FIRST
-- Prerequisites: T2.1, T5.60 (phase-5 regroup, 2026-12-07)
+- Prerequisites: T2.1, T5.60 (phase-5 regroup, 2026-12-07), T5.65 (run-5 ruling, 2026-12-07)
 - Model: opus
 - Runs alone: no
 - Ruling: none (BR-113 stops for the user after BR-239 and BR-240 are committed: the taper's rate dependence is ratified in C-8 (i) and pinned by 48 kHz tests)
@@ -2375,7 +2379,7 @@ The orbit radius envelope becomes a double accumulator, cast to float only in `a
 - Runs alone: no
 - Ruling: none
 - Estimate: 270 min
-- Touches: `dsp/include/krate/dsp/primitives/smoother.h`: `OnePoleSmoother::OnePoleSmoother`, `OnePoleSmoother::configure`, `OnePoleSmoother::setTarget`, `OnePoleSmoother::process`, `OnePoleSmoother::isComplete`, `OnePoleSmoother::advanceSamples`, `OnePoleSmoother::snapTo`, `OnePoleSmoother::setSampleRate`, +; `dsp/tests/unit/primitives/smoother_test.cpp`: +; `plugins/{iterum,disrumpo,ruinae,innexus,gradus,membrum,seraphis,vorago,profundum}/tests/block_rate_baseline.txt`: +. New files: none.
+- Touches: `dsp/include/krate/dsp/primitives/smoother.h`: `OnePoleSmoother::OnePoleSmoother`, `OnePoleSmoother::configure`, `OnePoleSmoother::setTarget`, `OnePoleSmoother::process`, `OnePoleSmoother::isComplete`, `OnePoleSmoother::advanceSamples`, `OnePoleSmoother::snapTo`, `OnePoleSmoother::setSampleRate`, +; `dsp/tests/unit/primitives/smoother_test.cpp`: +; `dsp/include/krate/dsp/systems/harmonic_cloud.h`: HarmonicCloud, + (run-5 ruling); `dsp/include/krate/dsp/processors/entropy_processor.h`: EntropyProcessor, + (run-5 ruling); `dsp/tests/unit/systems/harmonic_cloud_test.cpp`, `dsp/tests/unit/processors/entropy_processor_test.cpp`: +; `plugins/{iterum,disrumpo,ruinae,innexus,gradus,membrum,seraphis,vorago,profundum}/tests/block_rate_baseline.txt`: +. New files: none.
 
 `OnePoleSmoother` snaps to its target when a step makes no progress or the gap is within `max(1e-4, ulp(target) / (1 - coeff))`, so a smoother that stalls short of its target at 88.2 to 192 kHz now completes and its `isComplete()`-gated fast paths engage. `advanceSamples(n)` is proven equal to n `process()` calls under every partition; every plugin's fingerprint and CPU lane are checked. Brief: [tasks/T5.27.md](tasks/T5.27.md)
 
@@ -2833,6 +2837,32 @@ Both components' `reset()` returns the played pitch to 220 Hz, so a re-prepared,
 - **Touches:** `dsp/include/krate/dsp/primitives/ring_saturation.h`: RingSaturation::updateFrequencyTracker, RingSaturation::prepare, RingSaturation::reset, +; `dsp/tests/unit/primitives/ring_saturation_test.cpp`: +
 
 The zero-crossing tracker measures half-periods in whole samples and tracks numerical silence residue, so Track and Harmonic mode follow a different frequency at each rate (standalone 192 kHz burst 0.78 dB off 44.1 kHz). Crossing times are interpolated to a fraction of a sample and sub-threshold input is ignored; the 44.1 kHz Track / Harmonic move is ruled. [Brief](tasks/T5.63.md)
+
+### T5.64 — Disrumpo: re-derive the Chua_Circuit and Step_Scanner output trims after the drive-gate fade
+
+- **Findings:** RULE-1208-DRIVE-GATE-TRIMS (user ruling at T5.48, 2026-12-07)
+- **Flags:** REFERENCE-SOUND, BASELINE
+- **Prerequisites:** T5.48
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 90 min
+- **Touches:** `tools/disrumpo_preset_generator.cpp`: kOutputTrims; `plugins/disrumpo/resources/presets/Chaos/Chua_Circuit.vstpreset`, `plugins/disrumpo/resources/presets/Sweep/Step_Scanner.vstpreset`: *; `plugins/disrumpo/tests/block_rate_baseline.txt`: +
+
+T5.48's wet-path fade lets more dry signal through on presets whose drive crosses 0; Chua_Circuit (+3.0 dB RMS, peak -0.003 dBFS) and Step_Scanner (peak +0.11 dBFS) get their output trims re-derived by the D-144 procedure so their 44.1 kHz loudness and peak match the render before T5.48. Only those two presets change. [Brief](tasks/T5.64.md)
+
+### T5.65 — Shared: MassDynamics' sidechain runs 4x at 88.2 / 96 kHz
+
+- **Findings:** RULE-1208-MASSDYN-4X (user ruling at T5.23, 2026-12-07)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `dsp/include/krate/dsp/systems/mass_dynamics.h`: MassDynamics::effectiveFactorFor, MassDynamics::prepare, MassDynamics::setOversamplingFactor, BassCompressor::prepare, +; `dsp/tests/unit/systems/mass_dynamics_oversampling_test.cpp`: MassDynamics_OversamplingFactorFallback, MassDynamics_OversamplingActiveRange, +; `plugins/profundum/tests/block_rate_baseline.txt`: +
+
+T5.24 capped the sidechain at 2x at 88.2 / 96 kHz, where it aliases about as much as its 44.1 kHz 2x cell once T5.23's fourth notch section gives it a 44.1 kHz-like input. A separate 384 kHz sidechain-rate limit lets it run 4x at 88.2 / 96 kHz; the base-rate clamp stays 192 kHz, 176.4 / 192 kHz stay off and 44.1 / 48 kHz stay bit-identical. [Brief](tasks/T5.65.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 
