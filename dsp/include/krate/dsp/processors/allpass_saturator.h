@@ -323,6 +323,23 @@ public:
     /// @return Target damping amount
     [[nodiscard]] float getDamping() const noexcept;
 
+    /// @brief Map Damping to its loop lowpass cutoff against @p refFs instead of the prepared rate
+    /// (BR-024): the cutoff in Hz is the one @p refFs gives, clamped to 0.45 x the rate. 0 (the
+    /// default): against the prepared rate. Re-applies the damping; allocates nothing.
+    void setDampingReferenceRate(double refFs) noexcept;
+
+    /// @brief Map KarplusStrong's decay cutoff against @p refFs instead of the prepared rate
+    /// (BR-024): 0.4 x @p refFs is its top, clamped to 0.4 x the rate. 0 (the default): against
+    /// the prepared rate. Taken by the next sample; allocates nothing.
+    void setKarplusReferenceRate(double refFs) noexcept;
+
+    /// @brief The loop lowpass cutoff in Hz the damping maps to (SingleAllpass, AllpassChain,
+    /// FeedbackMatrix).
+    [[nodiscard]] float getDampingCutoffHz() const noexcept;
+
+    /// @brief KarplusStrong's loop lowpass cutoff in Hz from decay and frequency, before damping.
+    [[nodiscard]] float getKarplusCutoffHz() const noexcept;
+
     // =========================================================================
     // Processing (FR-024 to FR-030)
     // =========================================================================
@@ -465,6 +482,8 @@ private:
     float drive_ = 1.0f;
     float decay_ = 1.0f;
     float damping_ = 0.0f;
+    double dampingReferenceRate_ = 0.0;  ///< setDampingReferenceRate; 0 = the prepared rate
+    double karplusReferenceRate_ = 0.0;  ///< setKarplusReferenceRate; 0 = the prepared rate
     WaveshapeType saturationCurve_ = WaveshapeType::Tanh;
     bool prepared_ = false;
 
@@ -850,9 +869,7 @@ inline void AllpassSaturator::setDamping(float damping) noexcept {
     if (!prepared_) return;
 
     // Map damping to cutoff: 0 = transparent (near-nyquist), 1 = dark (~100Hz)
-    const float maxCutoff = static_cast<float>(sampleRate_) * 0.45f;
-    constexpr float minCutoff = 100.0f;
-    const float cutoff = maxCutoff * std::pow(minCutoff / maxCutoff, damping_);
+    const float cutoff = getDampingCutoffHz();
 
     // Apply to stage damping LPs (SingleAllpass + FeedbackMatrix)
     singleStage_.setDampingCutoff(cutoff);
@@ -866,6 +883,33 @@ inline void AllpassSaturator::setDamping(float damping) noexcept {
 
 inline float AllpassSaturator::getDamping() const noexcept {
     return damping_;
+}
+
+inline void AllpassSaturator::setDampingReferenceRate(double refFs) noexcept {
+    dampingReferenceRate_ = refFs;
+    setDamping(damping_);  // returns before any filter when unprepared
+}
+
+inline void AllpassSaturator::setKarplusReferenceRate(double refFs) noexcept {
+    karplusReferenceRate_ = refFs;
+}
+
+inline float AllpassSaturator::getDampingCutoffHz() const noexcept {
+    const float maxCutoff = static_cast<float>(sampleRate_) * 0.45f;
+    constexpr float minCutoff = 100.0f;
+    if (dampingReferenceRate_ <= 0.0) {
+        return maxCutoff * std::pow(minCutoff / maxCutoff, damping_);
+    }
+    // Against the reference rate (BR-024): its cutoff in Hz, at most 0.45 x the prepared rate
+    const float maxReference = static_cast<float>(dampingReferenceRate_) * 0.45f;
+    return std::min(maxReference * std::pow(minCutoff / maxReference, damping_), maxCutoff);
+}
+
+inline float AllpassSaturator::getKarplusCutoffHz() const noexcept {
+    float feedback = 0.0f;
+    float cutoff = 0.0f;
+    decayToFeedbackAndCutoff(decay_, frequency_, feedback, cutoff);
+    return cutoff;
 }
 
 // -----------------------------------------------------------------------------
@@ -1130,7 +1174,13 @@ inline void AllpassSaturator::decayToFeedbackAndCutoff(
     const float normalizedDecay = std::clamp(decaySeconds, 0.001f, 10.0f) / 10.0f;
     const float minCutoff = frequency * 2.0f;
     const float maxCutoff = static_cast<float>(sampleRate_) * 0.4f;
-    outCutoff = minCutoff + normalizedDecay * (maxCutoff - minCutoff);
+    if (karplusReferenceRate_ <= 0.0) {
+        outCutoff = minCutoff + normalizedDecay * (maxCutoff - minCutoff);
+    } else {
+        // Against the reference rate (BR-024), then held to 0.4 x the prepared rate below
+        const float maxReference = static_cast<float>(karplusReferenceRate_) * 0.4f;
+        outCutoff = minCutoff + normalizedDecay * (maxReference - minCutoff);
+    }
     outCutoff = std::clamp(outCutoff, 20.0f, maxCutoff);
 }
 

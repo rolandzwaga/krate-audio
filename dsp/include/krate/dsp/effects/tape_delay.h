@@ -33,6 +33,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 
 
 namespace Krate::DSP {
@@ -271,12 +272,11 @@ public:
                                        kMaxSpliceClickSamples);
         spliceClickTable_.fill(0.0f);
         if (!spliceAtReference_) {
-            constexpr double kPi = 3.14159265358979323846;
             for (size_t i = 0; i < spliceClickSamples_; ++i) {
                 const double t44 = static_cast<double>(i) * kVoicingReferenceRateHz / sampleRate;
                 double sum = 0.0;
                 for (size_t k = 0; k < kSpliceClickSamplesAt44k1; ++k) {
-                    const double d = kPi * (t44 - static_cast<double>(k));
+                    const double d = std::numbers::pi * (t44 - static_cast<double>(k));
                     const double sinc = (std::abs(d) < 1e-9) ? 1.0 : std::sin(d) / d;
                     sum += static_cast<double>(spliceClickWaveform44k1(k, kSpliceClickSamplesAt44k1)) * sinc;
                 }

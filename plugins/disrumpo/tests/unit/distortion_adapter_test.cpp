@@ -3874,3 +3874,88 @@ TEST_CASE("DistortionAdapter Spectral in a clocked lane uses the clocked rate fo
     CHECK(std::abs(std::log2(peak4x / peak1x)) <= 0.5);
     CHECK(worst <= 1.0);
 }
+
+// BR-023, BR-024: Disrumpo passes AllpassSaturator and GranularDistortion the reference of a
+// 44.1 kHz host at the band's clock factor. At a 44.1 kHz host the cutoffs are today's at every
+// factor (damping: voiced at 4x, so its reference stops there; Karplus-Strong follows the clock);
+// at other hosts they, and Granular's history in seconds, equal the 44.1 kHz host's.
+namespace {
+
+struct AllpassCutoffs {
+    double damping = 0.0;
+    double karplus = 0.0;
+};
+
+AllpassCutoffs allpassCutoffsAt(double hostRate, double factor) {
+    AllpassCutoffs result;
+    for (const int topology : {0, 2}) {  // SingleAllpass (damping law), KarplusStrong
+        DistortionAdapter adapter;
+        adapter.prepare(hostRate, 512, 8);
+        adapter.setType(DistortionType::AllpassResonant);
+        DistortionParams params;
+        params.allpassTopo = topology;
+        params.resonantFreq = 220.0f;
+        params.decayTimeS = 1.0f;
+        params.allpassDamp = 0.5f;
+        adapter.setParams(params);
+        adapter.setProcessingRate(hostRate * factor);
+        REQUIRE(adapter.getProcessingRate() == hostRate * factor);
+        if (topology == 0) {
+            result.damping = adapter.allpassSaturator().getDampingCutoffHz();
+        } else {
+            result.karplus = adapter.allpassSaturator().getKarplusCutoffHz();
+        }
+    }
+    return result;
+}
+
+double granularSpanSecondsAt(double hostRate, double factor) {
+    DistortionAdapter adapter;
+    adapter.prepare(hostRate, 512, 8);
+    adapter.setType(DistortionType::Granular);
+    adapter.setProcessingRate(hostRate * factor);
+    return static_cast<double>(adapter.granular().getHistorySpanSamples()) / (hostRate * factor);
+}
+
+}  // namespace
+
+TEST_CASE("DistortionAdapter: AllpassResonant and Granular match the 44.1 kHz host at every host rate and clock factor (BR-023, BR-024)",
+          "[disrumpo][rate]") {
+    constexpr double kHost = 44100.0;
+
+    SECTION("a 44.1 kHz host keeps today's cutoffs at every clock factor") {
+        for (const double factor : {1.0, 2.0, 4.0, 8.0}) {
+            const auto cutoffs = allpassCutoffsAt(kHost, factor);
+            const double voiced = 0.45 * kHost * std::min(factor, 4.0);
+            const double damping = voiced * std::pow(100.0 / voiced, 0.5);
+            const double karplus = 440.0 + 0.1 * (0.4 * kHost * factor - 440.0);
+            INFO("factor " << factor << ": damping cutoff " << cutoffs.damping << " Hz (expected " << damping
+                           << "), Karplus cutoff " << cutoffs.karplus << " Hz (expected " << karplus << ")");
+            CHECK(std::abs(cutoffs.damping - damping) <= 1.0e-3 * damping);
+            CHECK(std::abs(cutoffs.karplus - karplus) <= 1.0e-3 * karplus);
+        }
+    }
+
+    SECTION("96 and 192 kHz hosts at 8x give the 44.1 kHz host's cutoffs") {
+        const auto reference = allpassCutoffsAt(kHost, 8.0);
+        for (const double host : {96000.0, 192000.0}) {
+            const auto cutoffs = allpassCutoffsAt(host, 8.0);
+            INFO("host " << host << " Hz: damping cutoff " << cutoffs.damping << " Hz (44.1 kHz host "
+                         << reference.damping << "), Karplus " << cutoffs.karplus << " Hz (" << reference.karplus
+                         << ")");
+            CHECK(std::abs(cutoffs.damping - reference.damping) <= 0.02 * reference.damping);
+            CHECK(std::abs(cutoffs.karplus - reference.karplus) <= 0.02 * reference.karplus);
+        }
+    }
+
+    SECTION("Granular at 2x looks back as far on 96 and 192 kHz hosts as on a 44.1 kHz host") {
+        const double reference = granularSpanSecondsAt(kHost, 2.0);
+        CHECK(reference == Approx(32767.0 / 88200.0).epsilon(1.0e-6));
+        for (const double host : {96000.0, 192000.0}) {
+            const double span = granularSpanSecondsAt(host, 2.0);
+            INFO("host " << host << " Hz: history " << span * 1000.0 << " ms, 44.1 kHz host " << reference * 1000.0
+                         << " ms");
+            CHECK(std::abs(span - reference) <= 0.02 * reference);
+        }
+    }
+}

@@ -139,7 +139,10 @@ Parity measureParity(DistortionType type) {
     REQUIRE(engine != nullptr);
     const double rate = kSr * static_cast<double>(factor);
     auto adapter = std::make_unique<DistortionAdapter>();
-    adapter->prepare(rate, 512 * factor);
+    // Prepared at the host rate and clocked at the band's factor, as BandProcessor does: what an adapter derives
+    // against the host rate (AllpassResonant's damping and Granular's history references, BR-023 / BR-024) is the band's
+    adapter->prepare(kSr, 512 * factor, factor);
+    adapter->setProcessingRate(rate);
     adapter->setType(type);
     adapter->setParams(engine->getNodeParams(0));
     adapter->setCommonParams(engine->getNodeCommonParams(0));

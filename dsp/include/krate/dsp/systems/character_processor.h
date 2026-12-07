@@ -208,10 +208,15 @@ public:
         // Use different RNG seed for right channel so dither is uncorrelated between channels
         bitCrusherR_.setSeed(0x87654321u);
 
+        // The reduction factor and the crusher run against the 44.1 kHz voicing reference: an era's
+        // emulated ADC rate and its quantisation noise per Hz are the same at every rate (BR-011, BR-163)
+        sampleRateReducerL_.setReferenceRate(kVoicingReferenceRateHz);
+        sampleRateReducerR_.setReferenceRate(kVoicingReferenceRateHz);
         sampleRateReducerL_.prepare(sampleRate);
         sampleRateReducerL_.setReductionFactor(kDefaultDigitalSampleRateReduction);
         sampleRateReducerR_.prepare(sampleRate);
         sampleRateReducerR_.setReductionFactor(kDefaultDigitalSampleRateReduction);
+        crushStep_ = (sampleRate == kVoicingReferenceRateHz) ? 1.0 : sampleRate / kVoicingReferenceRateHz;
 
         // Parameter smoothers. Both saturation smoothers step once per drive cell, a cell of
         // kTapeDriveGridSamples at 44.1 kHz defined in time (block-rate audit T2.15, design 2.8), so
@@ -274,6 +279,8 @@ public:
         bitCrusherR_.reset();
         sampleRateReducerL_.reset();
         sampleRateReducerR_.reset();
+        crushPhase_.fill(crushStep_);  // the first sample crushes
+        crushHeld_.fill(0.0f);
 
         std::fill(workBufferL_.begin(), workBufferL_.end(), 0.0f);
         std::fill(workBufferR_.begin(), workBufferR_.end(), 0.0f);
@@ -658,6 +665,30 @@ private:
 
     /// @brief Process Digital Vintage mode
     void processDigitalVintage(float* buffer, size_t numSamples) noexcept {
+        if (crushStep_ != 1.0) {
+            // Above or below 44.1 kHz the crusher runs on the reference clock: its dither and
+            // quantisation error are drawn once per 44.1 kHz-equivalent sample and held, so the noise
+            // density per Hz is the 44.1 kHz one (BR-011). The held ERROR is added to the reducer's
+            // output, so a held level lands on the quantisation grid while the reducer's sub-sample
+            // edges keep their timing (holding the crushed value would snap them back to the
+            // crusher's clock and fill the hold's spectral nulls)
+            const size_t ch = isRightChannel_ ? 1 : 0;
+            (isRightChannel_ ? sampleRateReducerR_ : sampleRateReducerL_).process(buffer, numSamples);
+            BitCrusher& crusher = isRightChannel_ ? bitCrusherR_ : bitCrusherL_;
+            double phase = crushPhase_[ch];
+            float held = crushHeld_[ch];
+            for (size_t i = 0; i < numSamples; ++i) {
+                phase += 1.0;
+                if (phase >= crushStep_) {
+                    phase -= crushStep_;
+                    held = crusher.process(buffer[i]) - buffer[i];
+                }
+                buffer[i] += held;
+            }
+            crushPhase_[ch] = phase;
+            crushHeld_[ch] = held;
+            return;
+        }
         // Use separate L/R instances for proper stereo (each has independent state)
         if (isRightChannel_) {
             // Apply sample rate reduction first (creates aliasing)
@@ -714,6 +745,9 @@ private:
     BitCrusher bitCrusherR_;
     SampleRateReducer sampleRateReducerL_;
     SampleRateReducer sampleRateReducerR_;
+    double crushStep_ = 1.0;                     ///< fs / 44100: host samples per reference crusher tick
+    std::array<double, 2> crushPhase_{1.0, 1.0};  ///< per channel, host samples since the last tick
+    std::array<float, 2> crushHeld_{};            ///< per channel, the last crusher error (crushed - input)
 
     // Parameter smoothers
     OnePoleSmoother tapeSaturationSmoother_;

@@ -6021,3 +6021,35 @@ TEST_CASE("HarmonizerEngine_PhaseVocoderWetLagEqualInMs", "[systems][harmonizer]
         CHECK(std::abs(delayed - (lag44Ms + 20.0)) <= 1.0);
     }
 }
+
+// Block-rate (BR-118): the Scalic note tracker's default window derives from the
+// rate, so a 220 Hz root tracks above 44.1 kHz as it does at 44.1 kHz.
+TEST_CASE("HarmonizerEngine Scalic tracks a 220 Hz root at 96 and 192 kHz as at 44.1 kHz",
+          "[systems][harmonizer][block-rate]") {
+    constexpr std::size_t blockSize = 256;
+    int noteAt44k1 = -2;
+    for (const double sampleRate : {44100.0, 96000.0, 192000.0}) {
+        CAPTURE(sampleRate);
+        Krate::DSP::HarmonizerEngine engine;
+        setupScalicEngine(engine, sampleRate, blockSize);
+        engine.setNumVoices(1);
+        engine.setVoiceInterval(0, 2);
+
+        const auto totalSamples = static_cast<std::size_t>(sampleRate);  // 1 s
+        std::vector<float> input(totalSamples);
+        std::vector<float> outL(blockSize, 0.0f);
+        std::vector<float> outR(blockSize, 0.0f);
+        fillSine(input.data(), totalSamples, 220.0f, static_cast<float>(sampleRate));
+
+        for (std::size_t offset = 0; offset < totalSamples; offset += blockSize) {
+            const std::size_t n = std::min(blockSize, totalSamples - offset);
+            engine.process(input.data() + offset, outL.data(), outR.data(), n);
+        }
+
+        if (sampleRate == 44100.0) {
+            noteAt44k1 = engine.getDetectedNote();
+            CHECK(noteAt44k1 >= 0);
+        }
+        CHECK(engine.getDetectedNote() == noteAt44k1);
+    }
+}

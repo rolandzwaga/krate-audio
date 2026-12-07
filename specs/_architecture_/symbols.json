@@ -193,7 +193,7 @@
       "scope": "Krate::DSP::ChaosModSource",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/chaos_mod_source.h",
-      "line": 173
+      "line": 174
     },
     {
       "name": "AttractorState",
@@ -497,7 +497,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/chaos_mod_source.h",
-      "line": 37
+      "line": 38
     },
     {
       "name": "ChaosOscillator",
@@ -1377,7 +1377,7 @@
       "scope": "Krate::DSP::GranularDistortion",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/granular_distortion.h",
-      "line": 554
+      "line": 582
     },
     {
       "name": "GrainScheduler",
@@ -1393,7 +1393,7 @@
       "scope": "Krate::DSP::GranularDistortion",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/granular_distortion.h",
-      "line": 583
+      "line": 611
     },
     {
       "name": "GranularDelay",
@@ -1409,7 +1409,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/granular_distortion.h",
-      "line": 132
+      "line": 133
     },
     {
       "name": "GranularEngine",
@@ -1585,7 +1585,7 @@
       "scope": "Krate::DSP::AllpassSaturator",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/allpass_saturator.h",
-      "line": 368
+      "line": 385
     },
     {
       "name": "HungarianAlgorithm",
@@ -1993,7 +1993,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/tape_delay.h",
-      "line": 67
+      "line": 68
     },
     {
       "name": "MultibandCrossover",
@@ -2521,7 +2521,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/pitch_detector.h",
-      "line": 51
+      "line": 52
     },
     {
       "name": "PitchFollowerSource",
@@ -3137,7 +3137,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/sample_rate_reducer.h",
-      "line": 38
+      "line": 48
     },
     {
       "name": "SaturatedAllpassStage",
@@ -3145,7 +3145,7 @@
       "scope": "Krate::DSP::AllpassSaturator",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/allpass_saturator.h",
-      "line": 391
+      "line": 408
     },
     {
       "name": "SaturationProcessor",
@@ -3793,7 +3793,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/tape_delay.h",
-      "line": 171
+      "line": 172
     },
     {
       "name": "TapeHead",
@@ -3801,7 +3801,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/tape_delay.h",
-      "line": 48
+      "line": 49
     },
     {
       "name": "TapeMachine",

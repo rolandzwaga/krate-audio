@@ -47,7 +47,8 @@ double triangleFoldF2(double x, double t) noexcept {
 }
 
 /// The factor AllpassResonant's presets were voiced at (4x until round 3, user ruling 2026-11-11):
-/// above it the adapter keeps the damping cutoff in Hz it had there (routeParamsToProcessor).
+/// the damping reference is 44.1 kHz times the clock factor, at most this one (prepareRateDependent,
+/// BR-024), so above it the damping cutoff in Hz stays the one it had there.
 constexpr double kAllpassVoicedFactor = 4.0;
 
 /// ADAA2 input step at or below which a difference quotient takes its limit (argument units,
@@ -282,6 +283,9 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
 
     // Digital-category processors
     rawBitCrusher_.prepare(rate);
+    // The ratio is against 44.1 kHz times the band's clock factor (BR-117, design 2.18): a 44.1 kHz host is
+    // unchanged at every clock factor (the reference equals the rate) and every other host matches it
+    srReducer_.setReferenceRate(Krate::DSP::kVoicingReferenceRateHz * (rate / hostRate_));
     srReducer_.prepare(rate);
 
     // Dynamic/temporal
@@ -290,9 +294,17 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
     // Hybrid-category processors
     ringSaturation_.prepare(rate);
     feedbackDist_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
+    // AllpassResonant's cutoffs against 44.1 kHz times the band's clock factor (BR-024): the damping law at most at
+    // the factor its presets were voiced at, Karplus-Strong's at the clock. A 44.1 kHz host keeps its cutoffs at every
+    // factor and every other host matches it in Hz.
+    const double clockFactor = rate / hostRate_;
+    allpassSaturator_.setDampingReferenceRate(Krate::DSP::kVoicingReferenceRateHz *
+                                              std::min(clockFactor, kAllpassVoicedFactor));
+    allpassSaturator_.setKarplusReferenceRate(Krate::DSP::kVoicingReferenceRateHz * clockFactor);
     allpassSaturator_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
 
     // Digital continued
+    aliasing_.setReferenceRate(Krate::DSP::kVoicingReferenceRateHz * (rate / hostRate_));
     aliasing_.prepare(rate, blockSize);
     bitwiseMangler_.prepare(rate);
 
@@ -301,7 +313,9 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
     spectral_.setSampleRate(rate);
     chaos_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
     formant_.prepare(rate, blockSize);
-    granular_.prepare(rate, blockSize);
+    // Granular's history spans the same time as at a 44.1 kHz host at this clock factor (BR-023)
+    granular_.setReferenceRate(Krate::DSP::kVoicingReferenceRateHz * clockFactor);
+    granular_.prepare(rate, blockSize);  // rt-alloc-ok: capacity reserved at prepare(maxProcessingRate); fs / refFs is the same at every clock factor
     fractal_.prepare(rate, blockSize);
     stochastic_.prepare(rate);
 }
@@ -1678,24 +1692,9 @@ void DistortionAdapter::routeParamsToProcessor() noexcept {
             int satIdx = std::clamp(p.allpassSatType, 0, 3);
             allpassSaturator_.setSaturationCurve(kSatTypes[satIdx]);
 
-            // Damping. AllpassSaturator maps it to a loop lowpass cutoff from 0.45 x its rate down
-            // to 100 Hz, so the cutoff follows the clocked rate: at 8x Allpass Shimmer's loop
-            // (damping 0.25: 15.9 kHz at 4x, 26.8 kHz at 8x) sustained itself, its -58 dBFS input
-            // coming out at -12.6 dBFS (round 3). Above 4x the host rate, the rate the type was
-            // voiced at, the damping is remapped to give the cutoff it gives there, in Hz. Karplus
-            // Strong scales its own cutoff with it, rate-independent: unchanged.
-            {
-                float damping = p.allpassDamp;
-                const double voicedRate = hostRate_ * kAllpassVoicedFactor;
-                if (sampleRate_ > voicedRate && topo != static_cast<int>(Krate::DSP::NetworkTopology::KarplusStrong)) {
-                    constexpr double kMinCutoff = 100.0;  // AllpassSaturator::setDamping's floor
-                    const double maxNow = 0.45 * sampleRate_;
-                    const double maxVoiced = 0.45 * voicedRate;
-                    const double cutoff = maxVoiced * std::pow(kMinCutoff / maxVoiced, static_cast<double>(damping));
-                    damping = static_cast<float>(std::log(cutoff / maxNow) / std::log(kMinCutoff / maxNow));
-                }
-                allpassSaturator_.setDamping(damping);
-            }
+            // Damping: its loop cutoff in Hz is set by the damping reference prepareRateDependent passes (44100 x the
+            // clock factor, at most the voiced factor 4)
+            allpassSaturator_.setDamping(p.allpassDamp);
             break;
         }
 

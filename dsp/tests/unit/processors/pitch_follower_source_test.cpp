@@ -11,6 +11,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
@@ -265,4 +266,38 @@ TEST_CASE("PitchFollowerSource uses logarithmic MIDI-based mapping", "[processor
     REQUIRE(PitchFollowerSource::kDefaultMaxHz == Approx(2000.0f));
     REQUIRE(PitchFollowerSource::kDefaultConfidence == Approx(0.5f));
     REQUIRE(PitchFollowerSource::kDefaultTrackingMs == Approx(50.0f));
+}
+
+// =============================================================================
+// Block-rate: the detector window derives from the rate (BR-026 / BR-118)
+// =============================================================================
+
+TEST_CASE("PitchFollowerSource follows a 200 Hz voice at every rate as at 44.1 kHz",
+          "[processors][block-rate]") {
+    constexpr double kRates[] = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+    constexpr std::size_t kBlockSize = 512;
+
+    float valueAt44k1 = -1.0f;
+    for (const double fs : kRates) {
+        CAPTURE(fs);
+        PitchFollowerSource src;
+        src.prepare(fs);
+
+        const auto numSamples = static_cast<std::size_t>(0.5 * fs);
+        std::vector<float> block(kBlockSize);
+        for (std::size_t start = 0; start < numSamples; start += kBlockSize) {
+            const std::size_t n = std::min(kBlockSize, numSamples - start);
+            for (std::size_t i = 0; i < n; ++i) {
+                block[i] = generateSine(static_cast<int>(start + i), fs, 200.0f);
+            }
+            src.processBlock(block.data(), n);
+        }
+
+        const float value = src.getCurrentValue();
+        if (valueAt44k1 < 0.0f) {
+            valueAt44k1 = value;
+        }
+        CAPTURE(value, valueAt44k1);
+        CHECK(value == Approx(valueAt44k1).margin(0.005f));
+    }
 }

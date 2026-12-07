@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/fft_autocorrelation.h>
 
 #include <algorithm>
@@ -57,6 +58,10 @@ public:
     /// Default analysis window size in samples (~5.8ms at 44.1kHz)
     static constexpr std::size_t kDefaultWindowSize = 256;
 
+    /// prepare() window argument meaning "derive the window from the rate"
+    /// (referenceWindowSize): the 44.1 kHz range, 173-1000 Hz, at every rate.
+    static constexpr std::size_t kRateDerivedWindow = 0;
+
     /// Minimum detectable frequency (Hz) - sets max search lag
     static constexpr float kMinFrequency = 50.0f;
 
@@ -85,12 +90,24 @@ public:
         return size;
     }
 
+    /// @brief The rate-derived default window: the 44.1 kHz window (256 samples,
+    /// 5.8 ms) in time, llround(256 x fs / 44100), exact at 44.1 kHz by
+    /// referenceScaledSamples' branch. Not a power of two above 44.1 kHz; the FFT
+    /// autocorrelation zero-pads to one.
+    [[nodiscard]] static std::size_t referenceWindowSize(double fs) noexcept {
+        return static_cast<std::size_t>(
+            referenceScaledSamples(static_cast<double>(kDefaultWindowSize), fs));
+    }
+
     /// @brief Prepare the detector for given sample rate
     /// @param sampleRate Sample rate in Hz
-    /// @param windowSize Analysis window size in samples (default 256)
-    void prepare(double sampleRate, std::size_t windowSize = kDefaultWindowSize) noexcept {
+    /// @param windowSize Analysis window size in samples; kRateDerivedWindow (the
+    ///        default) derives it from the rate so the detector keeps its 44.1 kHz
+    ///        range (173-1000 Hz) and detection hop (1.45 ms) at every rate.
+    void prepare(double sampleRate, std::size_t windowSize = kRateDerivedWindow) noexcept {
         sampleRate_ = static_cast<float>(sampleRate);
-        windowSize_ = windowSize;
+        const bool rateDerived = (windowSize == kRateDerivedWindow);
+        windowSize_ = rateDerived ? referenceWindowSize(sampleRate) : windowSize;
 
         // Calculate search range in samples
         minLag_ = static_cast<std::size_t>(sampleRate_ / kMaxFrequency);
@@ -98,6 +115,17 @@ public:
 
         // Clamp max lag to window size (can't search beyond what we have)
         maxLag_ = std::min(maxLag_, windowSize_ - 1);
+
+        if (rateDerived) {
+            // The 44.1 kHz lag cap (255 samples, 172.9 Hz) and hop (64 samples,
+            // 1.45 ms) in time at every rate; exact at 44.1 kHz by the helper's branch.
+            maxLag_ = std::min(maxLag_, static_cast<std::size_t>(referenceScaledSamples(
+                static_cast<double>(kDefaultWindowSize - 1), sampleRate)));
+            hop_ = static_cast<std::size_t>(referenceScaledSamples(
+                static_cast<double>(kDefaultWindowSize / 4), sampleRate));
+        } else {
+            hop_ = windowSize_ / 4;
+        }
 
         // Calculate default period in samples
         defaultPeriod_ = kDefaultPeriodMs * 0.001f * sampleRate_;
@@ -133,8 +161,9 @@ public:
         writePos_ = (writePos_ + 1) % windowSize_;
         ++samplesSinceLastDetect_;
 
-        // Run detection periodically (every windowSize/4 samples)
-        if (samplesSinceLastDetect_ >= windowSize_ / 4) {
+        // Run detection periodically (every hop: windowSize/4 samples for an
+        // explicit window, 1.45 ms for the rate-derived one)
+        if (samplesSinceLastDetect_ >= hop_) {
             detect();
             samplesSinceLastDetect_ = 0;
         }
@@ -186,6 +215,11 @@ public:
     /// @brief Get the default period used when no pitch is detected
     [[nodiscard]] float getDefaultPeriod() const noexcept {
         return defaultPeriod_;
+    }
+
+    /// @brief Samples between detections (set by prepare())
+    [[nodiscard]] std::size_t hopSize() const noexcept {
+        return hop_;
     }
 
 private:
@@ -252,6 +286,7 @@ private:
     std::size_t minLag_ = 44;    // ~1000Hz at 44.1kHz
     std::size_t maxLag_ = 882;   // ~50Hz at 44.1kHz
     float defaultPeriod_ = 882.0f;
+    std::size_t hop_ = kDefaultWindowSize / 4;
 
     // State
     std::vector<float> buffer_;

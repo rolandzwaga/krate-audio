@@ -29,6 +29,7 @@
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/primitives/lfo.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/primitives/reference_latency_pad.h>
 
 // Layer 1 (Distortion primitives)
 #include <krate/dsp/primitives/chaos_waveshaper.h>
@@ -136,6 +137,12 @@ public:
         // Initialize oscillators (all 10 types pre-allocated per slot)
         oscA_.prepare(sampleRate, maxBlockSize, &sharedRes);
         oscB_.prepare(sampleRate, maxBlockSize, &sharedRes);
+        // The FFT types run rateScaledPow2(1024, fs) points. Their content sits
+        // at the frame centre, so the pad brings that half frame to its 44.1 kHz
+        // value in ms (BR-046); 0 at 44.1 kHz.
+        const size_t fftOscSize = rateScaledPow2(kFftOscSizeAt44k1, sampleRate);
+        oscAPad_.prepare(sampleRate, fftOscSize / 2, kFftOscSizeAt44k1 / 2);
+        oscBPad_.prepare(sampleRate, fftOscSize / 2, kFftOscSizeAt44k1 / 2);
 
         // Initialize ALL filter types (pre-allocation for RT safety)
         prepareAllFilters();
@@ -149,12 +156,16 @@ public:
         // Initialize DC blocker
         dcBlocker_.prepare(sampleRate);
 
-        // SpectralMorphFilter: pre-allocated with 1024 FFT (SC-004)
+        // SpectralMorphFilter: pre-allocated (SC-004), 1024 points at 44.1 kHz
+        // scaled to the rate's octave and padded to the 44.1 kHz latency in ms
+        // (BR-046).
         spectralMorph_ = std::make_unique<SpectralMorphFilter>();
-        spectralMorph_->prepare(sampleRate, 1024);
+        spectralMorph_->prepare(sampleRate, rateScaledPow2(kSpectralMorphFftSizeAt44k1, sampleRate));
         spectralMorph_->setMorphAmount(mixPosition_);
         spectralMorph_->setSpectralShift(mixShiftSemitones_);
-        vcaGainDelay_.assign(spectralMorph_->getLatencySamples(), 0.0f);
+        morphPad_.prepare(sampleRate, spectralMorph_->getLatencySamples(), kSpectralMorphFftSizeAt44k1);
+        // Long enough for the VCA to follow both padded spectral stages at once.
+        vcaGainDelay_.assign(morphPad_.totalLatencySamples() + distPad_.totalLatencySamples(), 0.0f);
 
         // Initialize TranceGate (FR-016)
         tranceGate_->prepare(sampleRate);
@@ -202,6 +213,7 @@ public:
         resetActiveDistortion();
         dcBlocker_.reset();
         if (spectralMorph_) (*spectralMorph_).reset();
+        morphPad_.reset();
         clearVcaGainDelay();
         (*tranceGate_).reset();
 
@@ -216,6 +228,8 @@ public:
     void reset() noexcept {
         oscA_.reset();
         oscB_.reset();
+        oscAPad_.reset();
+        oscBPad_.reset();
         resetActiveFilter();
         resetActiveDistortion();
         dcBlocker_.reset();
@@ -267,6 +281,7 @@ public:
             resetActiveDistortion();
             dcBlocker_.reset();
             if (spectralMorph_) (*spectralMorph_).reset();
+            morphPad_.reset();
             clearVcaGainDelay();
             // Nothing to glide from: the levels and the mix start on their
             // targets (BR-032). A sounding voice keeps gliding.
@@ -386,11 +401,11 @@ public:
 
     /// @brief Check if the voice is producing audio (FR-021).
     ///
-    /// In SpectralMorph mode the voice stays active after its amp envelope
-    /// ends until the delayed VCA gain has played out (R-017).
+    /// While the VCA follows a spectral stage (SpectralMorph mode, Spectral
+    /// distortion engaged) the voice stays active after its amp envelope ends
+    /// until the delayed VCA gain has played out (R-017, BR-046).
     [[nodiscard]] bool isActive() const noexcept {
-        return ampEnv_.isActive()
-            || (mixMode_ == MixMode::SpectralMorph && vcaGainDelayPending_ > 0);
+        return ampEnv_.isActive() || vcaGainDelayPending_ > 0;
     }
 
     /// @brief Whether the voice still renders: it is active, or it ended and
@@ -530,9 +545,11 @@ public:
 
         // Step 1: Generate OSC A
         oscA_.processBlock(oscABuffer_.data(), numSamples);
+        if (isFftOscType(oscA_.getActiveType())) oscAPad_.processMono(oscABuffer_.data(), numSamples);
 
         // Step 2: Generate OSC B
         oscB_.processBlock(oscBBuffer_.data(), numSamples);
+        if (isFftOscType(oscB_.getActiveType())) oscBPad_.processMono(oscBBuffer_.data(), numSamples);
 
         // Step 3: Mix oscillators (FR-006, FR-007)
         bool crossfadePerSample = false;
@@ -579,6 +596,7 @@ public:
             // SpectralMorph mode: FFT-based spectral interpolation (FR-006)
             spectralMorph_->processBlock(oscABuffer_.data(), oscBBuffer_.data(),
                                          spectralMorphBuffer_.data(), numSamples);
+            morphPad_.processMono(spectralMorphBuffer_.data(), numSamples);
             std::copy(spectralMorphBuffer_.data(),
                       spectralMorphBuffer_.data() + numSamples,
                       mixBuffer_.data());
@@ -752,17 +770,20 @@ public:
                     delaySpectralDry(mixBuffer_.data(), nullptr, numSamples);
                 }
                 processActiveDistortionBlock(mixBuffer_.data(), numSamples);
+                if (spectral) distPad_.processMono(mixBuffer_.data(), numSamples);
             } else {
                 // Wet/dry blend: save dry, process wet, mix
                 if (spectral) {
-                    // SpectralDistortion's output is latency() samples late (R-024):
-                    // delay the dry copy by the same amount so the blend is time-aligned.
+                    // SpectralDistortion's padded output is distPad_.totalLatencySamples()
+                    // late (R-024, BR-046): delay the dry copy by the same amount so the
+                    // blend is time-aligned.
                     delaySpectralDry(mixBuffer_.data(), distortionBuffer_.data(), numSamples);
                 } else {
                     std::copy(mixBuffer_.data(), mixBuffer_.data() + numSamples,
                               distortionBuffer_.data());
                 }
                 processActiveDistortionBlock(mixBuffer_.data(), numSamples);
+                if (spectral) distPad_.processMono(mixBuffer_.data(), numSamples);
                 const float dry = 1.0f - wet;
                 for (size_t s = 0; s < numSamples; ++s) {
                     mixBuffer_[s] = mixBuffer_[s] * wet + distortionBuffer_[s] * dry;
@@ -771,12 +792,19 @@ public:
         }
 
         // Step 6-8: DC Blocker + TranceGate + VCA per sample.
-        // The morph output is the oscillator mix delayed by the morph latency,
-        // so in SpectralMorph mode the VCA reads its gain from that long ago
-        // (R-017). The delay line is written in every mode, so a mode switch
-        // on a sounding voice finds the recent gain history.
-        const bool alignVcaToMorph = mixMode_ == MixMode::SpectralMorph
-            && spectralMorph_ && !vcaGainDelay_.empty();
+        // The spectral stages delay the oscillator mix: the morph by its padded
+        // latency in SpectralMorph mode, Spectral distortion by its padded
+        // latency while its mix is above 0 (the dry half is delayed alike). The
+        // VCA reads its gain from that long ago (R-017, BR-046). The delay line
+        // is written in every mode, so a mode switch on a sounding voice finds
+        // the recent gain history.
+        size_t vcaDelay = 0;
+        if (mixMode_ == MixMode::SpectralMorph && spectralMorph_) {
+            vcaDelay += morphPad_.totalLatencySamples();
+        }
+        if (distortionType_ == RuinaeDistortionType::SpectralDistortion && distortionMix_ > 0.0f) {
+            vcaDelay += distPad_.totalLatencySamples();
+        }
         for (size_t i = 0; i < numSamples; ++i) {
             // DC blocking (post-distortion)
             float sample = dcBlocker_.process(mixBuffer_[i]);
@@ -789,8 +817,7 @@ public:
             // Apply amplitude envelope (VCA) (FR-020) with MPE expression volume
             // and the note velocity (R-018)
             const float ampLevel = output[i] * expressionVolume_ * velocityGain_.process();
-            const float delayedAmpLevel = delayVcaGain(ampLevel);
-            output[i] = sample * (alignVcaToMorph ? delayedAmpLevel : ampLevel);
+            output[i] = sample * delayVcaGain(ampLevel, vcaDelay);
 
             // NaN/Inf safety flush (FR-036)
             if (detail::isNaN(output[i]) || detail::isInf(output[i])) {
@@ -810,12 +837,17 @@ public:
 
     /// @brief Set OSC A oscillator type (SC-004: zero allocations).
     void setOscAType(OscType type) noexcept {
+        const OscType before = oscA_.getActiveType();
         oscA_.setType(type);
+        // No stale FFT-oscillator samples cross a type change (BR-046).
+        if (oscA_.getActiveType() != before) oscAPad_.reset();
     }
 
     /// @brief Set OSC B oscillator type (SC-004: zero allocations).
     void setOscBType(OscType type) noexcept {
+        const OscType before = oscB_.getActiveType();
         oscB_.setType(type);
+        if (oscB_.getActiveType() != before) oscBPad_.reset();
     }
 
     /// @brief Set a type-specific parameter on OSC A (068-osc-type-params FR-009).
@@ -1285,29 +1317,29 @@ public:
 
     void setDistortionRingFreq(float hz) noexcept {
         if (detail::isNaN(hz) || detail::isInf(hz)) return;
-        ringMod_.setFrequency(hz);
+        ringMod_->setFrequency(hz);
     }
 
     void setDistortionRingFreqMode(int mode) noexcept {
-        ringMod_.setFreqMode(static_cast<RingModFreqMode>(std::clamp(mode, 0, 1)));
+        ringMod_->setFreqMode(static_cast<RingModFreqMode>(std::clamp(mode, 0, 1)));
     }
 
     void setDistortionRingRatio(float ratio) noexcept {
         if (detail::isNaN(ratio) || detail::isInf(ratio)) return;
-        ringMod_.setRatio(ratio);
+        ringMod_->setRatio(ratio);
     }
 
     void setDistortionRingWaveform(int waveform) noexcept {
-        ringMod_.setCarrierWaveform(static_cast<RingModCarrierWaveform>(std::clamp(waveform, 0, 4)));
+        ringMod_->setCarrierWaveform(static_cast<RingModCarrierWaveform>(std::clamp(waveform, 0, 4)));
     }
 
     void setDistortionRingStereoSpread(float spread) noexcept {
         if (detail::isNaN(spread) || detail::isInf(spread)) return;
-        ringMod_.setStereoSpread(spread);
+        ringMod_->setStereoSpread(spread);
     }
 
     void setDistortionRingNoteFrequency(float hz) noexcept {
-        ringMod_.setNoteFrequency(hz);
+        ringMod_->setNoteFrequency(hz);
     }
 
     // =========================================================================
@@ -1851,7 +1883,9 @@ private:
 
         distSpectral_ = std::make_unique<SpectralDistortion>();
         distSpectral_->prepare(sampleRate_, 512);
-        spectralDryDelay_.assign(distSpectral_->latency(), 0.0f);
+        // Padded to the 44.1 kHz latency in ms; the dry path matches it (BR-046).
+        distPad_.prepare(sampleRate_, distSpectral_->latency(), 512);
+        spectralDryDelay_.assign(distPad_.totalLatencySamples(), 0.0f);
         spectralDryPos_ = 0;
         distSpectral_->setDrive(distortionDrive_ * 10.0f);
 
@@ -1866,8 +1900,8 @@ private:
         distTape_->prepare(sampleRate_, maxBlockSize_);
         distTape_->setDrive(-24.0f + distortionDrive_ * 48.0f);
 
-        ringMod_.prepare(sampleRate_, maxBlockSize_);
-        ringMod_.setAmplitude(distortionDrive_);
+        ringMod_->prepare(sampleRate_, maxBlockSize_);
+        ringMod_->setAmplitude(distortionDrive_);
     }
 
     /// @brief Push `in` through the spectral dry delay line (length = SpectralDistortion
@@ -1887,15 +1921,21 @@ private:
     }
 
     /// @brief Push @p gain into the VCA gain delay line and return the gain
-    /// written getLatencySamples() samples ago (R-017).
-    float delayVcaGain(float gain) noexcept {
+    /// written @p delay samples ago (R-017, BR-046); @p delay is at most the
+    /// line's length, 0 returns @p gain.
+    float delayVcaGain(float gain, size_t delay) noexcept {
         const size_t len = vcaGainDelay_.size();
         if (len == 0) return gain;
-        const float delayed = vcaGainDelay_[vcaGainDelayPos_];
+        assert(delay <= len);
+        // Read before write: a delay of len reads the oldest entry.
+        const float delayed = delay == 0
+            ? gain
+            : vcaGainDelay_[vcaGainDelayPos_ >= delay ? vcaGainDelayPos_ - delay
+                                                      : vcaGainDelayPos_ + len - delay];
         vcaGainDelay_[vcaGainDelayPos_] = gain;
         if (++vcaGainDelayPos_ >= len) vcaGainDelayPos_ = 0;
         if (gain != 0.0f) {
-            vcaGainDelayPending_ = len;
+            vcaGainDelayPending_ = delay;
         } else if (vcaGainDelayPending_ > 0) {
             --vcaGainDelayPending_;
         }
@@ -1917,6 +1957,7 @@ private:
                 break;
             case RuinaeDistortionType::SpectralDistortion:
                 if (distSpectral_) (*distSpectral_).reset();
+                distPad_.reset();
                 std::fill(spectralDryDelay_.begin(), spectralDryDelay_.end(), 0.0f);
                 spectralDryPos_ = 0;
                 break;
@@ -1927,7 +1968,7 @@ private:
                 if (distTape_) (*distTape_).reset();
                 break;
             case RuinaeDistortionType::RingModulator:
-                ringMod_.reset();
+                (*ringMod_).reset();
                 break;
             default: break; // Clean and Wavefolder: nothing to reset
         }
@@ -1953,7 +1994,7 @@ private:
                 if (distTape_) distTape_->setDrive(-24.0f + drive * 48.0f);
                 break;
             case RuinaeDistortionType::RingModulator:
-                ringMod_.setAmplitude(drive);
+                ringMod_->setAmplitude(drive);
                 break;
             default: break; // Clean: no drive
         }
@@ -1989,7 +2030,7 @@ private:
                 if (distTape_) distTape_->process(buffer, numSamples);
                 break;
             case RuinaeDistortionType::RingModulator:
-                ringMod_.processBlock(buffer, numSamples);
+                ringMod_->processBlock(buffer, numSamples);
                 break;
             default: break;
         }
@@ -2016,7 +2057,7 @@ private:
         oscB_.setFrequency(freqB);
 
         // Forward note frequency to ring modulator for NoteTrack mode (FR-016)
-        ringMod_.setNoteFrequency(effectiveFreq);
+        ringMod_->setNoteFrequency(effectiveFreq);
     }
 
     // =========================================================================
@@ -2142,6 +2183,14 @@ private:
     float oscBFineCents_{0.0f};
     float oscBLevel_{1.0f};
     float oscBPitchModSemitones_{0.0f};  ///< Per-voice mod offset for OSC B pitch
+    /// FFT size of the Additive and SpectralFreeze slots at 44.1 kHz (oscillator_adapters.h).
+    static constexpr size_t kFftOscSizeAt44k1 = 1024;
+    /// The oscillator types whose slots run an FFT and are padded (BR-046).
+    static constexpr bool isFftOscType(OscType type) noexcept {
+        return type == OscType::Additive || type == OscType::SpectralFreeze;
+    }
+    ReferenceLatencyPad oscAPad_;  ///< OSC A FFT types to their 44.1 kHz delay in ms
+    ReferenceLatencyPad oscBPad_;  ///< OSC B FFT types to their 44.1 kHz delay in ms
 
     // Shared oscillator resources (owned here, shared with both oscillators)
     struct SharedOscResources {
@@ -2155,6 +2204,7 @@ private:
     std::vector<float> mixBuffer_;
     std::vector<float> spectralDryDelay_;       // Dry delay for SpectralDistortion latency (R-024)
     size_t spectralDryPos_ = 0;
+    ReferenceLatencyPad distPad_;  // SpectralDistortion wet output to its 44.1 kHz latency in ms (BR-046)
     std::vector<float> distortionBuffer_;     // For SpectralDistortion (non-in-place)
     std::vector<float> spectralMorphBuffer_;    // For SpectralMorphFilter output
 
@@ -2164,8 +2214,11 @@ private:
     float mixTilt_{0.0f};   // Base spectral tilt in dB/octave [-12, +12]
     float mixShiftSemitones_{0.0f};  // Spectral shift in semitones [-24, +24]
     std::unique_ptr<SpectralMorphFilter> spectralMorph_;  // Pre-allocated at prepare() (SC-004)
-    /// VCA gain delayed by the morph latency, so in SpectralMorph mode the gain
-    /// meets the samples it was computed for (R-017). Written in every mode.
+    /// SpectralMorph FFT size at 44.1 kHz; rateScaledPow2 of it at other rates.
+    static constexpr size_t kSpectralMorphFftSizeAt44k1 = 1024;
+    ReferenceLatencyPad morphPad_;  // Morph output to its 44.1 kHz latency in ms (BR-046)
+    /// VCA gain delayed by the spectral stages' latency, so the gain meets the
+    /// samples it was computed for (R-017, BR-046). Written in every mode.
     std::vector<float> vcaGainDelay_;
     size_t vcaGainDelayPos_ = 0;
     /// Samples until every nonzero gain in vcaGainDelay_ has been read out.
@@ -2208,7 +2261,10 @@ private:
     std::unique_ptr<GranularDistortion> distGranular_;
     Wavefolder distWavefolder_;  // Stateless, tiny — keep inline
     std::unique_ptr<TapeSaturator> distTape_;
-    RingModulator ringMod_;               // Value type (all sub-components are value types)
+    /// Held by pointer to keep the voice's inline size under the SC-009 bar (its
+    /// two NoiseOscillators carry the reference-rate state); built with the voice
+    /// (engine construction), never on the audio thread.
+    std::unique_ptr<RingModulator> ringMod_ = std::make_unique<RingModulator>();
     RuinaeDistortionType distortionType_{RuinaeDistortionType::Clean};
     float distortionDrive_{0.0f};
     float activeDistortionDrive_{0.0f};  ///< Drive last applied (base + modulation)

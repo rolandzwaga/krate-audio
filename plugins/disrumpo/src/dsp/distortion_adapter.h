@@ -383,6 +383,10 @@ public:
     /// @brief Rate process() is clocked at (the host rate x the owner's factor).
     [[nodiscard]] double getProcessingRate() const noexcept { return sampleRate_; }
 
+    /// @brief AllpassResonant's and Granular's processors as routed, for the rate tests (BR-023, BR-024).
+    [[nodiscard]] const Krate::DSP::AllpassSaturator& allpassSaturator() const noexcept { return allpassSaturator_; }
+    [[nodiscard]] const Krate::DSP::GranularDistortion& granular() const noexcept { return granular_; }
+
     /// @brief Take over @p other's Ring Saturation carrier state (phase, tracked frequency),
     /// rescaled to this adapter's rate: an oversampling crossfade's incoming lane continues the
     /// running lane's carrier instead of restarting it (follow-up 84, user ruling 2026-11-10).

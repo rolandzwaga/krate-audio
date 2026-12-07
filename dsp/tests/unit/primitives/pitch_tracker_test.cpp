@@ -1702,3 +1702,40 @@ TEST_CASE("PitchTracker: re-prepare with sample rate change resets state and rec
     // If the timer were stuck at 0 (no recompute), transitions would be instant.
     CHECK(switchSample >= 2000);
 }
+
+// ==============================================================================
+// Block-rate: the default window derives from the rate (BR-118)
+// ==============================================================================
+
+TEST_CASE("PitchTracker: default window tracks a 220 Hz note at every rate as at 44.1 kHz",
+          "[pitch_tracker][block-rate]") {
+    constexpr double kRates[] = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+    int noteAt44k1 = -2;
+    double firstCommitMsAt44k1 = -1.0;
+    for (const double fs : kRates) {
+        CAPTURE(fs);
+        PitchTracker tracker;
+        tracker.prepare(fs);
+
+        const auto numSamples = static_cast<std::size_t>(fs);  // 1 s
+        double firstCommitMs = -1.0;
+        for (std::size_t i = 0; i < numSamples; ++i) {
+            const float x = static_cast<float>(
+                std::sin(6.283185307179586 * 220.0 * static_cast<double>(i) / fs));
+            tracker.pushBlock(&x, 1);
+            if (firstCommitMs < 0.0 && tracker.getMidiNote() != -1) {
+                firstCommitMs = static_cast<double>(i + 1) * 1000.0 / fs;
+            }
+        }
+
+        REQUIRE(firstCommitMs >= 0.0);
+        if (fs == 44100.0) {
+            noteAt44k1 = tracker.getMidiNote();
+            firstCommitMsAt44k1 = firstCommitMs;
+        }
+        CAPTURE(firstCommitMs, firstCommitMsAt44k1);
+        CHECK(tracker.getMidiNote() == noteAt44k1);
+        CHECK(std::abs(firstCommitMs - firstCommitMsAt44k1) <= 1.0);
+    }
+}

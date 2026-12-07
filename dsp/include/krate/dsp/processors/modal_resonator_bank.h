@@ -1135,8 +1135,6 @@ private:
     bool hasDecayRateScale_ = false;
     /// setRateInvariantExcitation (fix plan T4.28); off by default.
     bool rateInvariantExcitation_ = false;
-    /// Its reference rate (block-rate audit T5.20); kExcitationRefRate by default.
-    float excitationRefRate_ = kExcitationRefRate;
     /// setReactivateRingingModes (block-rate audit T4.7); off by default.
     bool reactivateRingingModes_ = false;
     bool active_[kMaxModes]{};
@@ -1189,6 +1187,15 @@ private:
     float bowPosition_{0.13f};
     bool bowModeActive_{false};
     bool bowInjectViaInputGains_{false};  ///< setBowInjectionThroughInputGains
+    /// setRateInvariantExcitation's reference rate (block-rate audit T5.20);
+    /// kExcitationRefRate by default. Last, in the tail padding (T5.54,
+    /// RULE-1207-BOW-VOICING): declared beside rateInvariantExcitation_ it
+    /// moved every member below it by 8 bytes, and the bowed loop (BowExciter
+    /// on the velocity taps) follows the rounding of the code the compiler
+    /// emits for that layout: Innexus's pm-bow-modal sat 30 cents sharp at
+    /// 44.1 kHz. Here the bank keeps the layout it was voiced with ("RULE-1207-
+    /// BOW-VOICING bank" in test_modal_bank_rate_invariance.cpp).
+    float excitationRefRate_ = kExcitationRefRate;
 
     /// Recompute harmonic weights for bowed-mode excitation (FR-024).
     /// Weight per mode k: sin((k+1) * pi * bowPosition_)

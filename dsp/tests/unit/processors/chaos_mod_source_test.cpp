@@ -7,11 +7,18 @@
 // ==============================================================================
 
 #include <krate/dsp/processors/chaos_mod_source.h>
+#include <krate/dsp/core/control_clock.h>
+
+#include "dsp_partition_check.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <span>
+#include <vector>
 
 using namespace Krate::DSP;
 using Catch::Approx;
@@ -537,4 +544,184 @@ TEST_CASE("ChaosModSource Lorenz auto-resets when diverged",
     REQUIRE(allBounded);
     // The auto-reset mechanism exists (checkAndResetIfDiverged)
     // We can't guarantee it triggers, but the output stays bounded
+}
+
+// =============================================================================
+// Block size and sample rate (specs/block-rate-audit, BR-025, task T5.29)
+// =============================================================================
+// The attractor is stepped on a ControlClock tick of referenceTime(32, fs)
+// samples (32 at 44.1 kHz), so it evolves at the same speed in seconds and
+// beats at every rate, and the 44.1 kHz render stays what it was.
+
+namespace {
+
+constexpr std::array<double, 6> kChaosRateRates = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+/// Changes of getCurrentValue() between consecutive per-sample process() calls.
+[[nodiscard]] std::size_t chaosRateHenonChanges(double fs, double seconds) {
+    ChaosModSource src;
+    src.setModel(ChaosModel::Henon);
+    src.prepare(fs);
+    src.setCoupling(0.0f);
+    const auto n = static_cast<std::size_t>(std::llround(seconds * fs));
+    float prev = src.getCurrentValue();
+    std::size_t changes = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        src.process();
+        const float v = src.getCurrentValue();
+        if (v != prev) ++changes;
+        prev = v;
+    }
+    return changes;
+}
+
+/// Zero crossings of getCurrentValue() per second, read after each
+/// processBlock(referenceTime(32, fs)) call: once per attractor tick (32 / 44100 s)
+/// at every rate, so a coarser grid cannot alias the trajectory.
+[[nodiscard]] double chaosRateLorenzCrossingsPerSecond(double fs, float speed, bool tempoSync, double seconds) {
+    ChaosModSource src;
+    src.setModel(ChaosModel::Lorenz);
+    src.prepare(fs);
+    src.setSpeed(speed);
+    src.setCoupling(0.0f);
+    if (tempoSync) {
+        src.setTempoSync(true);
+        src.setNoteValue(NoteValue::Quarter);
+        src.setTempo(120.0f);
+    }
+    constexpr std::size_t kTick = ChaosModSource::kControlRateInterval;
+    const std::size_t block = ControlClock::referenceTime(kTick, fs);
+    const auto calls = static_cast<std::size_t>(
+        std::llround(seconds * kVoicingReferenceRateHz / static_cast<double>(kTick)));
+    std::size_t crossings = 0;
+    bool havePrev = false;
+    bool prevNegative = false;
+    for (std::size_t c = 0; c < calls; ++c) {
+        src.processBlock(block);
+        const bool negative = src.getCurrentValue() < 0.0f;
+        if (havePrev && negative != prevNegative) ++crossings;
+        prevNegative = negative;
+        havePrev = true;
+    }
+    const double elapsed = static_cast<double>(calls) * static_cast<double>(block) / fs;
+    return static_cast<double>(crossings) / elapsed;
+}
+
+} // namespace
+
+TEST_CASE("ChaosModSource evolves at the same speed in seconds at every rate", "[processors][chaos][block-rate]") {
+    SECTION("Henon: one map step per 32 / 44100 s") {
+        constexpr double kExpected = 10.0 * 44100.0 / 32.0;  // 13781
+        for (const double fs : kChaosRateRates) {
+            const auto changes = static_cast<double>(chaosRateHenonChanges(fs, 10.0));
+            INFO("fs = " << fs << "  changes in 10 s = " << changes << "  expected " << kExpected);
+            CHECK(std::abs(changes - kExpected) <= 0.01 * kExpected);
+        }
+    }
+
+    SECTION("Lorenz free-running: zero-crossing rate within 2 % of 44.1 kHz") {
+        constexpr double kSeconds = 3000.0;
+        for (const float speed : {1.0f, 5.0f}) {
+            const double ref = chaosRateLorenzCrossingsPerSecond(44100.0, speed, false, kSeconds);
+            for (const double fs : kChaosRateRates) {
+                const double rate = chaosRateLorenzCrossingsPerSecond(fs, speed, false, kSeconds);
+                INFO("speed = " << speed << "  fs = " << fs << "  crossings/s = " << rate << "  at 44.1 kHz = " << ref);
+                CHECK(std::abs(rate - ref) <= 0.02 * ref);
+            }
+        }
+    }
+
+    SECTION("Lorenz tempo-synced 1/4 at 120 BPM: zero-crossing rate within 2 % of 44.1 kHz") {
+        constexpr double kSeconds = 3000.0;
+        const double ref = chaosRateLorenzCrossingsPerSecond(44100.0, 1.0f, true, kSeconds);
+        for (const double fs : {96000.0, 192000.0}) {
+            const double rate = chaosRateLorenzCrossingsPerSecond(fs, 1.0f, true, kSeconds);
+            INFO("fs = " << fs << "  crossings/s = " << rate << "  at 44.1 kHz = " << ref);
+            CHECK(std::abs(rate - ref) <= 0.02 * ref);
+        }
+    }
+}
+
+TEST_CASE("ChaosModSource keeps its 44.1 kHz cadence", "[processors][chaos][block-rate]") {
+    constexpr std::size_t kInterval = ChaosModSource::kControlRateInterval;
+
+    for (const auto model : {ChaosModel::Henon, ChaosModel::Lorenz}) {
+        INFO("model = " << static_cast<int>(model));
+        ChaosModSource src;
+        src.setModel(model);
+        src.prepare(44100.0);
+
+        float prev = src.getCurrentValue();
+        std::size_t offGrid = 0;
+        std::size_t onGridChanges = 0;
+        for (std::size_t i = 0; i < 44100; ++i) {
+            src.process();
+            const float v = src.getCurrentValue();
+            if (v != prev) {
+                if (i % kInterval == 0) {
+                    ++onGridChanges;
+                } else {
+                    ++offGrid;
+                }
+            }
+            prev = v;
+        }
+        CHECK(offGrid == 0);
+        if (model == ChaosModel::Henon) {
+            CHECK(onGridChanges == (44100 + kInterval - 1) / kInterval);  // 1379: samples 0, 32, ..., 44096
+        }
+    }
+
+    SECTION("Henon: the first 10 values are the map iterated from (0.1, 0)") {
+        ChaosModSource src;
+        src.setModel(ChaosModel::Henon);
+        src.prepare(44100.0);
+
+        double x = 0.1;
+        double y = 0.0;
+        for (int k = 0; k < 10; ++k) {
+            const double xNew = 1.0 - 1.4 * x * x + y;
+            y = 0.3 * x;
+            x = xNew;
+            for (std::size_t i = 0; i < kInterval; ++i) {
+                src.process();
+            }
+            const double expected = std::tanh(x / static_cast<double>(ChaosModSource::kHenonScale));
+            INFO("step " << k << "  expected " << expected << "  actual " << src.getCurrentValue());
+            CHECK(static_cast<double>(src.getCurrentValue()) == Approx(expected).margin(1e-5));
+        }
+    }
+}
+
+TEST_CASE("ChaosModSource partitions identically at every rate", "[processors][chaos][block-rate]") {
+    // Each call of n samples: a copy steps per sample with process() and writes
+    // samples [offset, offset + n - 1); the object itself takes processBlock(n)
+    // and writes the last sample. Every plan therefore compares processBlock()
+    // at its cut positions with per-sample process() at the same absolute samples.
+    const auto render = [](ChaosModSource& src, std::span<const float> /*input*/, std::span<float> out,
+                           std::size_t offset, std::size_t n) {
+        ChaosModSource perSample = src;
+        for (std::size_t i = 0; i + 1 < n; ++i) {
+            perSample.process();
+            out[offset + i] = perSample.getCurrentValue();
+        }
+        src.processBlock(n);
+        out[offset + n - 1] = src.getCurrentValue();
+    };
+
+    for (const double fs : {44100.0, 96000.0, 192000.0}) {
+        for (const auto model : {ChaosModel::Lorenz, ChaosModel::Henon}) {
+            INFO("fs = " << fs << "  model = " << static_cast<int>(model));
+            const std::vector<float> input(static_cast<std::size_t>(fs), 0.0f);
+            Krate::TestSupport::checkPartitionInvariant(
+                [fs, model] {
+                    ChaosModSource src;
+                    src.setModel(model);
+                    src.prepare(fs);
+                    src.setSpeed(5.0f);
+                    return src;
+                },
+                render, std::span<const float>(input));
+        }
+    }
 }

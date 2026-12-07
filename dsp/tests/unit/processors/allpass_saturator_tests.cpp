@@ -1481,3 +1481,104 @@ TEST_CASE("AllpassSaturator T4.16 CPU probe", "[.][t416-cpu-probe]") {
     }
     SUCCEED();
 }
+
+// =============================================================================
+// BR-024: damping and Karplus-Strong cutoffs follow their reference rate
+// =============================================================================
+// Disrumpo voiced AllpassResonant at 44.1 kHz x 4 (176.4 kHz) and clocks it higher: with a
+// reference the cutoffs in Hz are the reference's at any rate; at the reference rate itself the
+// output is the no-reference output to the bit.
+
+namespace {
+
+std::vector<float> renderAllpassBurst(double fs, NetworkTopology topology, float damping, double dampingRef,
+                                      double karplusRef) {
+    AllpassSaturator sat;
+    if (dampingRef > 0.0) sat.setDampingReferenceRate(dampingRef);
+    if (karplusRef > 0.0) sat.setKarplusReferenceRate(karplusRef);
+    sat.prepare(fs, 512);
+    sat.setTopology(topology);
+    sat.setFrequency(220.0f);
+    sat.setFeedback(0.9f);
+    sat.setDecay(1.0f);
+    sat.setDrive(1.5f);
+    sat.setDamping(damping);
+    std::vector<float> out(8192, 0.0f);
+    std::minstd_rand rng(7);
+    std::uniform_real_distribution<float> noise(-0.5f, 0.5f);
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        const float x = i < 256 ? noise(rng) : 0.0f;
+        out[i] = sat.process(x);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("AllpassSaturator: damping and Karplus cutoffs follow their reference rate (BR-024)",
+          "[allpass_saturator][rate]") {
+    constexpr double kReference = 176400.0;
+
+    SECTION("at the reference rate the output equals the no-reference output sample for sample") {
+        for (const auto topology : {NetworkTopology::SingleAllpass, NetworkTopology::AllpassChain,
+                                    NetworkTopology::KarplusStrong, NetworkTopology::FeedbackMatrix}) {
+            const auto plain = renderAllpassBurst(kReference, topology, 0.5f, 0.0, 0.0);
+            const auto referenced = renderAllpassBurst(kReference, topology, 0.5f, kReference, kReference);
+            std::size_t differing = 0;
+            for (std::size_t i = 0; i < plain.size(); ++i) {
+                if (std::bit_cast<std::uint32_t>(plain[i]) != std::bit_cast<std::uint32_t>(referenced[i])) {
+                    ++differing;
+                }
+            }
+            INFO("topology " << static_cast<int>(topology) << ": " << differing << " samples differ");
+            CHECK(differing == 0u);
+        }
+    }
+
+    SECTION("the damping cutoff in Hz is the reference's at 768 kHz") {
+        for (const float damping : {0.0f, 0.25f, 0.5f, 0.75f}) {
+            AllpassSaturator atReference;
+            atReference.prepare(kReference, 512);
+            atReference.setDamping(damping);
+            AllpassSaturator clocked;
+            clocked.setDampingReferenceRate(kReference);
+            clocked.prepare(768000.0, 512);
+            clocked.setDamping(damping);
+            const double expected = atReference.getDampingCutoffHz();
+            const double actual = clocked.getDampingCutoffHz();
+            INFO("damping " << damping << ": " << actual << " Hz at 768 kHz, " << expected << " Hz at 176.4 kHz");
+            CHECK(std::abs(actual - expected) <= 0.02 * expected);
+        }
+    }
+
+    SECTION("the Karplus-Strong cutoff in Hz is the reference's at 768 kHz") {
+        for (const float decay : {0.1f, 1.0f, 4.0f}) {
+            AllpassSaturator atReference;
+            atReference.prepare(kReference, 512);
+            atReference.setTopology(NetworkTopology::KarplusStrong);
+            atReference.setFrequency(220.0f);
+            atReference.setDecay(decay);
+            AllpassSaturator clocked;
+            clocked.setKarplusReferenceRate(kReference);
+            clocked.prepare(768000.0, 512);
+            clocked.setTopology(NetworkTopology::KarplusStrong);
+            clocked.setFrequency(220.0f);
+            clocked.setDecay(decay);
+            const double expected = atReference.getKarplusCutoffHz();
+            const double actual = clocked.getKarplusCutoffHz();
+            INFO("decay " << decay << " s: " << actual << " Hz at 768 kHz, " << expected << " Hz at 176.4 kHz");
+            CHECK(std::abs(actual - expected) <= 0.02 * expected);
+        }
+    }
+
+    SECTION("the damping reference set after prepare() re-applies the damping") {
+        AllpassSaturator sat;
+        sat.prepare(768000.0, 512);
+        sat.setDamping(0.5f);
+        sat.setDampingReferenceRate(kReference);
+        AllpassSaturator atReference;
+        atReference.prepare(kReference, 512);
+        atReference.setDamping(0.5f);
+        CHECK(sat.getDampingCutoffHz() == Approx(atReference.getDampingCutoffHz()).epsilon(0.02));
+    }
+}

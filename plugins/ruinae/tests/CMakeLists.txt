@@ -10,6 +10,7 @@
 add_executable(ruinae_tests
     unit/test_main.cpp
     unit/ruinae_engine_test.cpp
+    unit/allvoice_morph_cell_rate_test.cpp  # BR-049: AllVoice Morph cell staircase at six rates (hidden, run by name)
     unit/ruinae_engine_integration_test.cpp
     unit/ruinae_voice_test.cpp
     unit/sound_source_regression_test.cpp

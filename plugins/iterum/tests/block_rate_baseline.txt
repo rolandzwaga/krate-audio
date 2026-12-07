@@ -263,6 +263,7 @@ presets-rate-7|preset:Tape/Studio_Reel|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-7|preset:Tape/Studio_Reel|rate|192k vs 44.1k|peak_db  # unassigned
 rate176-automation|automation|rate|176.4k vs 44.1k|centroid_pct  # unassigned
 rate176-automation|automation|rate|176.4k vs 44.1k|decay_ms  # BR-116 ruled 2026-12-02
+rate176-automation|automation|rate|176.4k vs 44.1k|peak_db  # BR-011, BR-117, BR-163 ruled 2026-12-02
 rate176-feedback-max|feedback-max|rate|176.4k vs 44.1k|band_distance_db  # unassigned
 rate176-mode-bbd|mode-bbd|rate|176.4k vs 44.1k|band_distance_db  # BR-164
 rate176-mode-digital|mode-digital|rate|176.4k vs 44.1k|band_distance_db  # BR-011, BR-163
@@ -302,6 +303,7 @@ rate88-mode-shimmer|mode-shimmer|rate|88.2k vs 44.1k|pitch_cents[0]  # BR-167
 rate88-mode-shimmer|mode-shimmer|rate|88.2k vs 44.1k|release_ms  # unassigned
 rate88-mode-spectral|mode-spectral|rate|88.2k vs 44.1k|peak_db  # BR-165
 rate96-automation|automation|rate|96k vs 44.1k|centroid_pct  # unassigned
+rate96-automation|automation|rate|96k vs 44.1k|peak_db  # BR-011, BR-117, BR-163 ruled 2026-12-02
 rate96-mode-bbd|mode-bbd|rate|96k vs 44.1k|band_distance_db  # BR-164
 rate96-mode-digital|mode-digital|rate|96k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate96-mode-digital|mode-digital|rate|96k vs 44.1k|peak_db  # BR-011, BR-163

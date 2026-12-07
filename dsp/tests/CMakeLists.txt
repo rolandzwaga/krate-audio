@@ -187,6 +187,7 @@ add_executable(dsp_processors_tests
     unit/processors/diffusion_network_test.cpp
     unit/processors/pitch_shift_processor_test.cpp
     unit/processors/pitch_shift_processor_partition_test.cpp
+    unit/processors/pitch_sync_rate_test.cpp
     unit/processors/phase_locking_test.cpp
     unit/processors/phase_reset_test.cpp
     unit/processors/reverse_feedback_processor_test.cpp
@@ -1025,6 +1026,7 @@ target_compile_features(dsp_ieee_tests PRIVATE cxx_std_20)
 if(MSVC)
     set(_ieee_fp_precise
         unit/core/ring_splice_search_test.cpp
+        unit/processors/allpass_saturator_tests.cpp
         unit/processors/harmonic_oscillator_bank_pan_cache_test.cpp
         unit/primitives/crossfading_delay_line_tap_cache_test.cpp)
     add_library(dsp_ieee_tests_fp_precise OBJECT ${_ieee_fp_precise})
