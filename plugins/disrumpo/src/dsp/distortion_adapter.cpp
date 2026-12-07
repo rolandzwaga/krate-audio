@@ -191,9 +191,11 @@ void DistortionAdapter::prepare(double sampleRate, int maxBlockSize, int maxOver
     wavefoldTriangle_.setType(Krate::DSP::WavefoldType::Triangle);
 
     // SpectralDistortion allocates in prepare() (STFT / FFT setup), so it is prepared
-    // once, at the host rate, and never re-rated (Spectral recommends 1x). Allocate for
-    // the largest FFT size the plugin offers; the active size then changes without
-    // allocating (routeParamsToProcessor runs on the audio thread).
+    // once, at the host rate: its FFT size follows the host rate (the slot's size at
+    // 44.1 kHz, scaled, BR-028), and a clocked rate only re-labels its bins
+    // (prepareRateDependent, BR-027). Allocate for the largest FFT size the plugin offers;
+    // the active size then changes without allocating (routeParamsToProcessor runs on the
+    // audio thread).
     spectral_.prepare(sampleRate, kSpectralMaxFftSize);
     spectral_.setActiveFftSize(static_cast<std::size_t>(typeParams_.fftSize));
 
@@ -294,7 +296,9 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
     aliasing_.prepare(rate, blockSize);
     bitwiseMangler_.prepare(rate);
 
-    // Experimental-category processors (Spectral: see prepare())
+    // Experimental-category processors (Spectral: allocated in prepare(); here its bins are
+    // re-labelled for the clocked rate, no allocation, BR-027)
+    spectral_.setSampleRate(rate);
     chaos_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
     formant_.prepare(rate, blockSize);
     granular_.prepare(rate, blockSize);
@@ -519,14 +523,18 @@ void DistortionAdapter::updateBlockLatency() noexcept {
         // setParams runs per sample on the morph path: nothing to do in the common case
         if (blockLatency_ != 0) {
             blockLatency_ = 0;
+            specPad_ = 0;
             refreshLatencyMode();
         }
         return;
     }
-    // The active FFT size follows typeParams_ (a no-op when unchanged), so the latency is
-    // the processor's own: FFT size - 1 (getProcessingLatency)
+    // The active FFT size follows typeParams_ (a no-op when unchanged). The processor's own
+    // latency is its FFT size - 1; the reported one is the slot's 44.1 kHz latency in the same
+    // ms (latencyFor, R14 (a)), and specPad_ makes up the difference (0 at 44.1 kHz)
     spectral_.setActiveFftSize(static_cast<std::size_t>(typeParams_.fftSize));
-    blockLatency_ = std::clamp(static_cast<int>(spectral_.latency()) - 1, 0, kMaxLatencySamples);
+    const int own = std::clamp(static_cast<int>(spectral_.latency()) - 1, 0, kMaxLatencySamples);
+    blockLatency_ = std::max(own, latencyFor(DistortionType::Spectral, typeParams_.fftSize, hostRate_));
+    specPad_ = blockLatency_ - own;
     refreshLatencyMode();
 }
 
@@ -674,9 +682,12 @@ float DistortionAdapter::process(float input) noexcept {
         out = processWithDry(input, input);
     } else {
         // A latent type mixes (and passes through) its dry image delayed by its own latency,
-        // and the owner's alignment pads the output up to its slowest member's latency (D-081)
+        // and the owner's alignment pads the output up to its slowest member's latency (D-081).
+        // Spectral above 44.1 kHz reads its input specPad_ late from the same line, so its
+        // output arrives at blockLatency_ (R14 (a)); the branch keeps specPad_ 0 bit-identical
         dryDelay_.write(input);
-        padDelay_.write(processWithDry(input, dryDelay_.read(static_cast<size_t>(blockLatency_))));
+        const float shaperInput = specPad_ == 0 ? input : dryDelay_.read(static_cast<size_t>(specPad_));
+        padDelay_.write(processWithDry(shaperInput, dryDelay_.read(static_cast<size_t>(blockLatency_))));
         out = padDelay_.read(static_cast<size_t>(std::max(0, alignLatency_ - blockLatency_)));
     }
     if (typeFadeRemaining_ > 0) {

@@ -29,6 +29,7 @@
 #include <krate/dsp/processors/residual_types.h>
 #include <krate/dsp/primitives/adsr_envelope.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <cmath>
 #include <cstdint>
@@ -159,6 +160,11 @@ struct InnexusVoice
         transitionBank.prepare(sampleRate);
         modalResonator.prepare(sampleRate);
         modalResonator.setDynamicsEnabled(kPhysicalModelDynamics);
+        // BR-189 (block-rate audit T5.20): each mode's energy per unit
+        // excitation and its pole as at 44.1 kHz, Innexus's voicing reference
+        // (ruling B3); skipped by a branch at 44.1 kHz. Applied at the note's
+        // setModes.
+        modalResonator.setRateInvariantExcitation(true, Krate::DSP::kVoicingReferenceRateHz);
         // Spec 128: Prepare impact exciter per voice
         impactExciter.prepare(sampleRate, voiceIndex);
         waveguideString.prepare(sampleRate);

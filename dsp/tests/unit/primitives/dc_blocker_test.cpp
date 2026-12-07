@@ -25,6 +25,7 @@
 
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <vector>
 
 using Catch::Approx;
@@ -564,6 +565,77 @@ TEST_CASE("FR-015: denormal values are flushed", "[dc_blocker][FR-015][edge]") {
     // Output should be zero or above denormal threshold
     constexpr float kDenormalThreshold = 1e-15f;
     REQUIRE((output == 0.0f || std::abs(output) >= kDenormalThreshold));
+}
+
+// =============================================================================
+// BR-232: the corner is defined in Hz at every rate (no 0.9999 pole clamp)
+// =============================================================================
+// A unit step into y[n] = x[n] - x[n-1] + R y[n-1] gives y[n] = R^n: y[1] / y[0]
+// is the pole R as the filter holds it, and the step response decays at the
+// filter's own rate. Disrumpo clocks its 10 Hz blockers at up to 8x the host rate
+// (1.536 MHz at a 192 kHz host); Profundum's residual blocker is 2 Hz at 192 kHz.
+
+TEST_CASE("DCBlocker: the corner stays in Hz up to 1.536 MHz (BR-232)", "[dc_blocker][rate]") {
+    SECTION("10 Hz corner: -3 dB point and -60 dB step decay at 44.1 kHz .. 1.536 MHz") {
+        constexpr float kCutoffHz = 10.0f;
+        // ln(1000) / (2 pi fc): the one-pole's -60 dB decay time, 109.9 ms at 10 Hz
+        const double expectedDecayMs =
+            std::log(1000.0) / (2.0 * std::numbers::pi * static_cast<double>(kCutoffHz)) * 1000.0;
+
+        for (const double fs : {44100.0, 352800.0, 768000.0, 1536000.0}) {
+            DCBlocker blocker;
+            blocker.prepare(fs, kCutoffHz);
+
+            const double y0 = blocker.process(1.0f);
+            const double y1 = blocker.process(1.0f);
+            REQUIRE(y0 == Approx(1.0));
+            const double R = y1 / y0;
+
+            // -3 dB point of |1 - z^-1| / |1 - R z^-1| normalised to its gain at Nyquist:
+            // cos w = 2R / (1 + R^2), i.e. 2 sin^2(w / 2) = (1 - R)^2 / (1 + R^2).
+            const double w = 2.0 * std::asin((1.0 - R) / std::sqrt(2.0 * (1.0 + R * R)));
+            const double cornerHz = w * fs / (2.0 * std::numbers::pi);
+
+            // -60 dB decay of the step response: first sample below 1e-3 of the first output.
+            std::size_t n = 2;
+            double y = y1;
+            const std::size_t limit = static_cast<std::size_t>(fs);  // 1 s, far beyond 110 ms
+            while (y >= 1.0e-3 * y0 && n < limit) {
+                y = blocker.process(1.0f);
+                ++n;
+            }
+            const double decayMs = static_cast<double>(n - 1) / fs * 1000.0;
+
+            INFO("fs = " << fs << " Hz: R = " << R << ", -3 dB point = " << cornerHz
+                 << " Hz, -60 dB decay = " << decayMs << " ms (expected " << expectedDecayMs << " ms)");
+            CHECK(cornerHz == Approx(kCutoffHz).epsilon(0.02));
+            CHECK(decayMs == Approx(expectedDecayMs).epsilon(0.02));
+        }
+    }
+
+    SECTION("2 Hz corner at 192 kHz, measured from the step decay as the residual path does") {
+        constexpr double fs = 192000.0;
+        constexpr float kCutoffHz = 2.0f;
+        DCBlocker blocker;
+        blocker.prepare(fs, kCutoffHz);
+        constexpr std::size_t kA = 2000;
+        constexpr std::size_t kB = 12000;
+        double ya = 0.0;
+        double yb = 0.0;
+        for (std::size_t i = 0; i <= kB; ++i) {
+            const float y = blocker.process(1.0f);
+            if (i == kA)
+                ya = y;
+            if (i == kB)
+                yb = y;
+        }
+        REQUIRE(ya > 0.0);
+        REQUIRE(yb > 0.0);
+        const double R = std::pow(yb / ya, 1.0 / static_cast<double>(kB - kA));
+        const double cornerHz = -std::log(R) * fs / (2.0 * std::numbers::pi);
+        INFO("2 Hz blocker at 192 kHz: effective corner = " << cornerHz << " Hz");
+        CHECK(cornerHz == Approx(kCutoffHz).epsilon(0.02));
+    }
 }
 
 // =============================================================================

@@ -2621,3 +2621,135 @@ TEST_CASE("FractalDistortion block path equals per-sample processing", "[fractal
         }
     }
 }
+
+// ==============================================================================
+// Block-rate audit BR-022: the filters keep their Hz above 192 kHz
+// ==============================================================================
+
+namespace {
+
+// The block-rate probe's 24-band measurement (tests/test_helpers/block_rate_probe.h, energySpectrum and
+// bandEnergiesDb), test-local: that header includes the VST3 SDK, which the dsp test targets do not link.
+constexpr int kBr022Bands = 24;
+constexpr double kBr022BandLoHz = 40.0;
+constexpr double kBr022BandHiHz = 16000.0;
+
+void br022Fft(std::vector<std::complex<double>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * std::numbers::pi / static_cast<double>(len);
+        const std::complex<double> wl(std::cos(ang), std::sin(ang));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<double> w(1.0, 0.0);
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const auto u = a[i + k];
+                const auto v = a[i + k + len / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+                w *= wl;
+            }
+        }
+    }
+}
+
+/// Continuous-time band energies (dB) of x[from, to), zero-padded to at least one second.
+std::vector<double> br022BandEnergiesDb(const std::vector<float>& x, double sr, std::size_t from, std::size_t to) {
+    const std::size_t len = to - from;
+    std::size_t n = 1;
+    while (n < std::max(len, static_cast<std::size_t>(sr))) n <<= 1;
+    const double df = sr / static_cast<double>(n);
+    std::vector<std::complex<double>> a(n);
+    for (std::size_t i = 0; i < len; ++i) a[i] = x[from + i];
+    br022Fft(a);
+    std::vector<double> e(kBr022Bands, 0.0);
+    const double ratio = std::pow(kBr022BandHiHz / kBr022BandLoHz, 1.0 / kBr022Bands);
+    for (std::size_t k = 1; k < n / 2; ++k) {
+        const double f = static_cast<double>(k) * df;
+        if (f < kBr022BandLoHz || f >= kBr022BandHiHz) continue;
+        const int b = std::min(kBr022Bands - 1,
+                               static_cast<int>(std::floor(std::log(f / kBr022BandLoHz) / std::log(ratio))));
+        e[static_cast<std::size_t>(b)] += 2.0 * std::norm(a[k]) / static_cast<double>(n) / sr;
+    }
+    double mx = 0.0;
+    for (double v : e) mx = std::max(mx, v);
+    std::vector<double> db(kBr022Bands);
+    for (std::size_t b = 0; b < db.size(); ++b) db[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return db;
+}
+
+/// The same continuous-time pseudo-noise at every rate: 192 tones log-spaced 30 Hz - 15.5 kHz with seeded random
+/// phases (band-limited below 16 kHz), scaled to -24 dBFS RMS.
+std::vector<float> br022Noise(double sr, std::size_t numSamples) {
+    constexpr int kTones = 192;
+    Xorshift32 rng(2022);
+    std::vector<double> y(numSamples, 0.0);
+    for (int t = 0; t < kTones; ++t) {
+        const double hz = 30.0 * std::pow(15500.0 / 30.0, static_cast<double>(t) / (kTones - 1));
+        const double phase0 = std::numbers::pi * static_cast<double>(rng.nextFloat());
+        const std::complex<double> step = std::polar(1.0, 2.0 * std::numbers::pi * hz / sr);
+        std::complex<double> p = std::polar(1.0, phase0);
+        for (std::size_t i = 0; i < numSamples; ++i) {
+            y[i] += p.imag();
+            p *= step;
+        }
+    }
+    const double gain = std::pow(10.0, -24.0 / 20.0) / std::sqrt(kTones / 2.0);  // each tone carries 1/2 power
+    std::vector<float> x(numSamples);
+    for (std::size_t i = 0; i < numSamples; ++i) x[i] = static_cast<float>(y[i] * gain);
+    return x;
+}
+
+struct Br022Render {
+    std::vector<double> bandsDb;
+    double rmsDb = 0.0;
+};
+
+Br022Render br022Render(double sr, FractalMode mode) {
+    const auto settle = static_cast<std::size_t>(std::llround(0.25 * sr));
+    const auto window = static_cast<std::size_t>(std::llround(sr));
+    auto x = br022Noise(sr, settle + window);
+    FractalDistortion fractal;
+    fractal.setMode(mode);
+    fractal.setIterations(4);
+    fractal.setDrive(2.0f);  // the lowest drive at which Multiband's per-band iteration counts change the band gain
+    fractal.setMix(1.0f);
+    fractal.setFrequencyDecay(1.0f);
+    fractal.setCrossoverFrequency(1000.0f);
+    fractal.prepare(sr, 512);
+    fractal.process(x.data(), x.size());
+    Br022Render r;
+    r.bandsDb = br022BandEnergiesDb(x, sr, settle, settle + window);
+    double s2 = 0.0;
+    for (std::size_t i = settle; i < x.size(); ++i) s2 += static_cast<double>(x[i]) * x[i];
+    r.rmsDb = 10.0 * std::log10(s2 / static_cast<double>(window) + 1e-30);
+    return r;
+}
+
+} // anonymous namespace
+
+TEST_CASE("FractalDistortion: filters keep their Hz above 192 kHz (BR-022)", "[fractal][rate]") {
+    for (FractalMode mode : {FractalMode::Residual, FractalMode::Multiband}) {
+        const Br022Render ref = br022Render(88200.0, mode);
+        for (double sr : {352800.0, 384000.0, 768000.0}) {
+            const Br022Render here = br022Render(sr, mode);
+            double s2 = 0.0;
+            double worst = 0.0;
+            for (std::size_t b = 0; b < ref.bandsDb.size(); ++b) {
+                const double d = here.bandsDb[b] - ref.bandsDb[b];
+                s2 += d * d;
+                if (std::abs(d) > std::abs(worst)) worst = d;
+            }
+            const double distance = std::sqrt(s2 / static_cast<double>(ref.bandsDb.size()));
+            INFO(modeName(mode) << " at " << sr << " Hz vs 88.2 kHz: 24-band distance " << distance
+                                << " dB (worst band " << worst << " dB), level " << here.rmsDb - ref.rmsDb << " dB");
+            CHECK(distance <= 0.5);
+            CHECK(std::abs(here.rmsDb - ref.rmsDb) <= 0.5);
+        }
+    }
+}

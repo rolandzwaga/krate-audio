@@ -8,8 +8,8 @@
 // are listed in plugins/profundum/tests/block_rate_baseline.txt (a failing row that is not listed fails the case, and so
 // does a listed row that now passes: a fix deletes its rows).
 //
-// Profundum (mass bass instrument): 1 event input, 1 stereo output, latency 64 samples
-// (ProfundumEngine::kLimiterLookaheadSamples). The engine renders on its own 32-sample control grid
+// Profundum (mass bass instrument): 1 event input, 1 stereo output, latency 1.4512 ms, 64 samples at 44.1 kHz
+// (ProfundumEngine::limiterLookaheadSamplesAt). The engine renders on its own 32-sample control grid
 // (ProfundumEngine::kControlInterval) with fixed 32-sample arrays, so no buffer is sized from maxSamplesPerBlock
 // (processor.cpp, profundum_engine.h; `grep maxSamplesPerBlock plugins/profundum/src` finds nothing). process() takes the
 // last point of every parameter queue and pushes it once per call; events are placed by slicing.

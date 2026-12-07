@@ -228,7 +228,7 @@ investigated, not silently "fixed" by editing the header.
 
 ## Decisions that outlive Phase 10
 
-1. **Latency is 64 samples, constant.** It is `ProfundumEngine::kLimiterLookaheadSamples` (§10.3), reported whenever the engine exists, before and after prepare, at every sample rate. No `kLatencyChanged` message exists.
+1. **Latency is the limiter look-ahead, 1.4512 ms:** 64 samples at 44.1 kHz (70, 128, 139, 256, 279 at 48 / 88.2 / 96 / 176.4 / 192 kHz), `ProfundumEngine::limiterLookaheadSamplesAt(fs)` (§10.3), reported from the accepted sample rate (64 before any) whenever the engine exists, before and after prepare; ruling R9 (a), 2026-12-06. No `kLatencyChanged` message: the rate changes only through `setupProcessing`.
 2. **Output gain sits after the limiter and only attenuates**, as a dB taper of −60 dB .. 0 dB with −∞ at normalized 0 and unity at 1.0. Never widen its range or add a boost.
 3. **Polyphony "1".."8" is registered once** and is permanent. A later raise of `kMaxVoices` needs a new parameter ID.
 4. **Preset categories only grow.** `Sub` is permanent.

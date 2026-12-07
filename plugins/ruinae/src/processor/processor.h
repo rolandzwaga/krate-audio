@@ -269,7 +269,7 @@ public:
     // 2.4 and section 4): the Krate::Plugins::HostBlockSlicer HANDLER. process()
     // hands every call to slicer_->run(data, *this), which reads the parameter
     // queues and the event list and calls these members. PUBLIC on purpose:
-    // block_slicer.h detects the optional members (onCallStart) with concepts,
+    // block_slicer.h detects the optional members (onControlTick) with concepts,
     // and a concept sees public members only. AUDIO THREAD ONLY.
     // ---------------------------------------------------------------------------
 
@@ -294,9 +294,6 @@ public:
     /// every parameter is applied to the engine and the arp operating-mode change
     /// takes effect at `offset` (step 2, T3.19).
     void onParamsDelivered(std::size_t offset) noexcept;
-    /// Migration only (deleted by T7.1): empty since step 2 (T3.19) moved
-    /// Processor::process:transport onto the delivery point and the slices.
-    void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctx) noexcept;
     /// One host event at the slice start at or after its offset (the event's own
     /// sample for a note): the shared dispatcher hands it to the callbacks below,
     /// which act at once (notes) or store (controller data, R-006).

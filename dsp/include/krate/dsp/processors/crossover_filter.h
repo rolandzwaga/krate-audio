@@ -21,6 +21,7 @@
 #pragma once
 
 #include <krate/dsp/primitives/biquad.h>
+#include <krate/dsp/primitives/biquad_section_d.h>
 #include <krate/dsp/primitives/smoother.h>
 
 #include <algorithm>
@@ -57,57 +58,10 @@ struct CrossoverLR4Outputs {
 
 namespace detail {
 
-/// One second-order section in double precision: coefficients AND TDF2
-/// state. A float32 TDF2 state at fc/fs ~6e-4 (112 Hz at 192 kHz) rounds
-/// by up to ~1 % of the DC gain (1 + a1 + a2 ~ 1e-5 amplifies each state
-/// rounding); measured +-0.15 dB at 112 Hz and +-1 dB at 20 Hz / 192 kHz
-/// even with exact float coefficients. Used for the LR4 stages and the
-/// compensation allpasses of the crossovers in this header.
-struct BiquadSectionD {
-    double b0 = 1.0;
-    double b1 = 0.0;
-    double b2 = 0.0;
-    double a1 = 0.0;
-    double a2 = 0.0;
-    double z1 = 0.0;
-    double z2 = 0.0;
-
-    void setCoefficients(const BiquadSectionD& c) noexcept {
-        b0 = c.b0;
-        b1 = c.b1;
-        b2 = c.b2;
-        a1 = c.a1;
-        a2 = c.a2;
-    }
-
-    [[nodiscard]] double process(double x) noexcept {
-        const double y = b0 * x + z1;
-        z1 = b1 * x - a1 * y + z2;
-        z2 = b2 * x - a2 * y;
-        // Flush tiny states (the float stages' denormal rule)
-        if (z1 > -kStateFlush && z1 < kStateFlush) z1 = 0.0;
-        if (z2 > -kStateFlush && z2 < kStateFlush) z2 = 0.0;
-        return y;
-    }
-
-    void reset() noexcept {
-        z1 = 0.0;
-        z2 = 0.0;
-    }
-
-    static constexpr double kStateFlush = static_cast<double>(kDenormalThreshold);
-};
-
-/// RBJ 2nd-order allpass coefficients in double. The numerator mirrors the
-/// denominator, so |H| = 1 holds for any rounding of the coefficients.
-[[nodiscard]] inline BiquadSectionD allpassSectionD(double hz, double q, double sampleRate) noexcept {
-    const double omega = 2.0 * std::numbers::pi * hz / sampleRate;
-    const double alpha = std::sin(omega) / (2.0 * q);
-    const double invA0 = 1.0 / (1.0 + alpha);
-    const double a1 = -2.0 * std::cos(omega) * invA0;
-    const double a2 = (1.0 - alpha) * invA0;
-    return BiquadSectionD{.b0 = a2, .b1 = a1, .b2 = 1.0, .a1 = a1, .a2 = a2};
-}
+/// The double-precision section of the LR4 stages and the compensation allpasses of the crossovers in this
+/// header: the primitive BiquadSectionD (primitives/biquad_section_d.h), under its old spelling.
+using BiquadSectionD = Krate::DSP::BiquadSectionD;
+using Krate::DSP::allpassSectionD;
 
 } // namespace detail
 

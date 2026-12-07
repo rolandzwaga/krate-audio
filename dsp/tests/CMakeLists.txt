@@ -103,6 +103,7 @@ add_executable(dsp_primitives_tests
     unit/primitives/crossfading_delay_line_test.cpp
     unit/primitives/lfo_test.cpp
     unit/primitives/biquad_test.cpp
+    unit/primitives/biquad_section_d_test.cpp   # block-rate T5.24: double section, low corners at 768 kHz
     unit/primitives/smoother_test.cpp
     unit/primitives/grid_delivered_value_test.cpp
     unit/primitives/dc_blocker_test.cpp
@@ -145,6 +146,7 @@ add_executable(dsp_primitives_tests
     unit/primitives/sweep_position_buffer_test.cpp
     unit/primitives/spectrum_fifo_test.cpp
     unit/primitives/polyblep_oscillator_test.cpp
+    unit/primitives/polyblep_reference_rate_test.cpp
     unit/primitives/wavetable_generator_test.cpp
     unit/primitives/wavetable_oscillator_test.cpp
     unit/primitives/minblep_table_test.cpp
@@ -245,6 +247,8 @@ add_executable(dsp_processors_tests
     unit/processors/spectral_freeze_oscillator_test.cpp
     unit/processors/multi_stage_envelope_test.cpp
     unit/processors/mono_handler_test.cpp
+    # Block-rate audit T5.28 (BR-247): ConstantTime glides last llround(T x fs) samples at every rate
+    unit/processors/mono_handler_glide_time_test.cpp
     unit/processors/note_processor_test.cpp
     unit/processors/trance_gate_test.cpp
     # arpeggiator_core_test.cpp split into spec-area siblings (D1) sharing

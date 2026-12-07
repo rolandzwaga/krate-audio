@@ -325,6 +325,7 @@ private:
     // =========================================================================
 
     double sampleRate_ = 44100.0;
+    double hostRate_ = 44100.0;  ///< prepare()'s rate (setProcessingRate moves sampleRate_)
     MorphMode mode_ = MorphMode::Linear1D;
     float smoothingTimeMs_ = 10.0f;  // Default 10ms smoothing
 

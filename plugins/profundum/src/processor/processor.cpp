@@ -611,19 +611,23 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     ++lastSliceCount_;
 }
 
-// FR-032 (plan 2.5.9, Q5): constant regardless of prepared_. Never
-// engine_->latencySamples(), which reads 0 until prepare (true_peak_limiter.h:76).
-// No restartComponent and no IMessage (SC-014).
+// FR-032 (plan 2.5.9, Q5) as amended by R9 (a) (block-rate T5.47): the limiter look-ahead, 1.4512 ms, in samples at
+// the last rate setupProcessing accepted (64 before any, the 44.1 kHz value); constant regardless of prepared_ at
+// one rate. Never engine_->latencySamples(), which reads 0 until prepare. No restartComponent, no IMessage and no
+// kLatencyChanged (SC-014): the rate changes only through setupProcessing, while the plug-in is inactive.
 uint32 PLUGIN_API Processor::getLatencySamples() {
-    return engine_ != nullptr
-               ? static_cast<uint32>(Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples)  // engine.h:107
-               : 0u;
+    if (engine_ == nullptr) {
+        return 0u;
+    }
+    const double fs = tailSampleRate_.load(std::memory_order_acquire);
+    return static_cast<uint32>(Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(fs > 0.0 ? fs : 44100.0));
 }
 
-// FR-060 (plan 4.5.7): ceil((R_eff + 1250) * fs / 1000) + 64. R = max of the two endpoint slots' amp release
+// FR-060 (plan 4.5.7): ceil((R_eff + 1250) * fs / 1000) + the look-ahead. R = max of the two endpoint slots' amp release
 // (leaf 21); R_eff applies the Tight <-> Loose contribution with apply()'s law (profundum_macro_matrix.h:245, :260-267):
 // skipped at +-0, else clamp(R * 2^c) in float. The 1250 ms term is Phase 10 ruling D-1's exact-zero reading of the
-// DC blocker after voice silence; the 64 term is the limiter look-ahead (profundum_engine.h:107). Atomics and a
+// DC blocker after voice silence; the last term is the limiter look-ahead at fs (R9 (a): 1.4512 ms, 64 samples at
+// 44.1 kHz; ProfundumEngine::limiterLookaheadSamplesAt). Atomics and a
 // stack-local matrix only: valid on any thread, allocation-free.
 uint32 PLUGIN_API Processor::getTailSamples() {
     const double fs = tailSampleRate_.load(std::memory_order_acquire);
@@ -645,7 +649,7 @@ uint32 PLUGIN_API Processor::getTailSamples() {
     }
     // Block-rate T3.1 / T3.35: the exact millisecond ceiling of process_bus.h (fast-math safe).
     return Krate::Plugins::tailSamplesFromMilliseconds(static_cast<double>(rEff) + 1250.0, fs, false) +
-           static_cast<uint32>(Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples);
+           static_cast<uint32>(Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(fs));
 }
 
 // FR-040 / FR-042 / FR-044 / FR-046 (plan 4.5.3). Touches the atomics only: NO engine call. The next

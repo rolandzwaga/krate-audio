@@ -10,6 +10,7 @@
 // Chaigne-Lambourg frequency-dependent damping model.
 // ==============================================================================
 
+#include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/dsp_utils.h>
 #include <krate/dsp/processors/iresonator.h>
 #include <krate/dsp/processors/modal_resonator_bank_simd.h>
@@ -186,8 +187,9 @@ public:
     }
 
     /// Opt-in (default off: every existing consumer is unchanged): make an
-    /// injected excitation ring each mode as a 48 kHz render does, at every
-    /// sample rate (fix plan T4.28, MB-276).
+    /// injected excitation ring each mode as a render at the reference rate
+    /// (48 kHz by default) does, at every sample rate (fix plan T4.28,
+    /// MB-276).
     ///
     /// The kernel s' = R(s + eps c) + g x, c' = R(c - eps s') answers a unit
     /// sample with h[n] = g R^n cos((n + 1/2) phi) / cos(phi / 2), where phi
@@ -199,7 +201,8 @@ public:
     /// 48 kHz, and an 18 kHz mode with tau = 0.2 ms sits at 16.3 kHz at
     /// 48 kHz and 17.5 kHz at 96 kHz.
     ///
-    /// Enabled, at any rate but 48 kHz:
+    /// Enabled, at any rate but the reference (below, 48 kHz is the default
+    /// reference):
     /// - A mode below 48 kHz's Nyquist guard (0.49 x 48 kHz = 23.52 kHz) gets
     ///   the input gain that makes its response to a force at its pole
     ///   frequency, per unit force (H / fs: a strike is integrated per
@@ -221,8 +224,8 @@ public:
     ///   mode to match and rings as set; its response at 0 Hz, which a 48 kHz
     ///   render does not have, is subtracted through kappa (a heavily damped
     ///   ultrasonic mode otherwise adds a direct path to the audio band).
-    /// All of it is skipped by a branch at 48 kHz, so a 48 kHz render is
-    /// unchanged. Takes effect at the next setModes / updateModes /
+    /// All of it is skipped by a branch at the reference rate, so a render
+    /// there is unchanged. Takes effect at the next setModes / updateModes /
     /// retuneModes; `getModeFrequency` keeps returning the frequency that was
     /// set.
     /// Sources: J.O. Smith, Physical Audio Signal Processing, "Digital
@@ -233,9 +236,17 @@ public:
     /// heavily damped modes near Nyquist answer a strike as at 48 kHz" and
     /// "MB-276 bank: modes gone within a sample answer a strike as at 48 kHz"
     /// (dsp_processors_tests).
-    void setRateInvariantExcitation(bool enabled) noexcept
+    ///
+    /// `refFs` is the reference rate (block-rate audit T5.20, BR-189): 48 kHz
+    /// by default (Membrum, ruling R12); Innexus passes 44.1 kHz. Everything
+    /// above that reads "48 kHz" reads the reference rate. A non-finite or
+    /// non-positive `refFs` keeps the default.
+    void setRateInvariantExcitation(bool enabled, double refFs = kExcitationRefRate) noexcept
     {
         rateInvariantExcitation_ = enabled;
+        excitationRefRate_ = (detail::isFinite(refFs) && refFs > 0.0)
+            ? static_cast<float>(refFs)
+            : kExcitationRefRate;
     }
     [[nodiscard]] bool getRateInvariantExcitation() const noexcept
     {
@@ -484,7 +495,7 @@ public:
     {
         // setRateInvariantExcitation at a rate other than 48 kHz (a branch:
         // every other bank runs the code below as before).
-        if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate) {
+        if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_) {
             retuneModesReferenced(frequencies, amplitudes, numPartials, damping, stretch,
                                   scatter, extraDecayRate, decayRateScale);
             return;
@@ -588,7 +599,7 @@ public:
             // unchanged). eps, the input gain and the direct term keep the
             // values the previous radius gave them until the next setModes /
             // updateModes / retuneModes.
-            if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate)
+            if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_)
                 f_w = referencedModeFrequency(eps, radiusTarget_[k]);
             float decayRate_k = b1 + b3 * f_w * f_w;
             // A branch, not `+ 0`: a bank without extra rates evaluates the
@@ -800,7 +811,7 @@ public:
         // reading of a struck heavily damped set does not blow up"; fix plan
         // T4.28). The sum drives Membrum's tension modulation and Nonlinear
         // Coupling.
-        if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate)
+        if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_)
         {
             for (int k = 0; k < numModes_; ++k)
             {
@@ -891,7 +902,7 @@ public:
         if (eps <= 0.0f) return 0.0f;
         // setRateInvariantExcitation moved eps: undo it (a branch, so a bank
         // without it evaluates the expression below as before).
-        if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate)
+        if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_)
             return referencedModeFrequency(eps, radiusTarget_[k]);
         return std::asin(eps * 0.5f) * sampleRate_
                / std::numbers::pi_v<float>;
@@ -907,7 +918,7 @@ public:
         float eps = epsilon_[k];
         if (eps <= 0.0f) return 0.0f;
         // As in getModeFrequency, with the running radius.
-        if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate)
+        if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_)
             return referencedModeFrequency(eps, radius_[k]);
         return std::asin(eps * 0.5f) * sampleRate_
                / std::numbers::pi_v<float>;
@@ -1124,6 +1135,8 @@ private:
     bool hasDecayRateScale_ = false;
     /// setRateInvariantExcitation (fix plan T4.28); off by default.
     bool rateInvariantExcitation_ = false;
+    /// Its reference rate (block-rate audit T5.20); kExcitationRefRate by default.
+    float excitationRefRate_ = kExcitationRefRate;
     /// setReactivateRingingModes (block-rate audit T4.7); off by default.
     bool reactivateRingingModes_ = false;
     bool active_[kMaxModes]{};
@@ -1211,16 +1224,17 @@ private:
         }
     }
 
-    /// setRateInvariantExcitation, one mode below 48 kHz's Nyquist guard at a
-    /// rate other than 48 kHz: replaces `eps` (in: 2 sin(pi f / fs)) and
-    /// `gain` so the mode answers as the 48 kHz mode does, and returns the
-    /// mode's part of the direct term (see the setter). Pure: reads only the
-    /// sample rate.
+    /// setRateInvariantExcitation, one mode below the reference rate's Nyquist
+    /// guard at a rate other than the reference: replaces `eps` (in:
+    /// 2 sin(pi f / fs)) and `gain` so the mode answers as the reference-rate
+    /// mode does, and returns the mode's part of the direct term (see the
+    /// setter). "48" below names the reference rate (48 kHz by default).
+    /// Pure: reads only the sample rate and the reference rate.
     [[nodiscard]] float referenceModeTo48k(float f_w, float decayRate, float amp,
                                            float& eps, float& gain) const noexcept
     {
-        const float x = decayRate / kExcitationRefRate;  // 48 kHz decay per sample
-        const float s48 = std::sin(std::numbers::pi_v<float> * f_w / kExcitationRefRate);
+        const float x = decayRate / excitationRefRate_;  // 48 kHz decay per sample
+        const float s48 = std::sin(std::numbers::pi_v<float> * f_w / excitationRefRate_);
         const float sFs = 0.5f * eps;
         // Both squared cosines are positive: f_w is below both Nyquist guards.
         const float c48Sq = std::max(1.0f - s48 * s48, kMinCosSq);
@@ -1230,7 +1244,7 @@ private:
             // Light damping: phi = 2 pi f / fs to within the tier, and
             // sqrt(R48 / R) = exp(u) to second order (|u| <= 0.006 down to
             // 22.05 kHz, so the third-order term is under 4e-8).
-            const float u = 0.5f * decayRate * (1.0f / sampleRate_ - 1.0f / kExcitationRefRate);
+            const float u = 0.5f * decayRate * (1.0f / sampleRate_ - 1.0f / excitationRefRate_);
             const float h = 0.5f * u * u;
             eps = std::min(eps * (1.0f + u + h), 2.0f * kMaxSinHalfAngle);
             gain = amp * (1.0f - u + h) * std::sqrt(cFsSq / c48Sq);
@@ -1253,7 +1267,7 @@ private:
         const float match = std::clamp((r48 - kPoleMatchNone) / (kPoleMatchFull - kPoleMatchNone),
                                        0.0f, 1.0f);
         if (match > 0.0f) {
-            const float halfFs = std::asin(sinHalf48) * (kExcitationRefRate / sampleRate_);
+            const float halfFs = std::asin(sinHalf48) * (excitationRefRate_ / sampleRate_);
             const float matched = 2.0f * std::min(std::sin(halfFs) / std::sqrt(rFs),
                                                   kMaxSinHalfAngle);
             eps += match * (matched - eps);
@@ -1273,7 +1287,7 @@ private:
         const float d48 = om48 * om48 + 16.0f * r48 * sq48 * (1.0f - sq48);
         const float nFs = omFs * omFs + 4.0f * rFs * sqFs;
         const float dFs = omFs * omFs + 16.0f * rFs * sqFs * (1.0f - sqFs);
-        const float rateRatio = sampleRate_ / kExcitationRefRate;
+        const float rateRatio = sampleRate_ / excitationRefRate_;
         gain = amp * rateRatio * (omFs / om48)
                * std::sqrt(std::max((n48 * dFs) / (nFs * d48), 0.0f));
         // Response at 0 Hz per unit input, g (1 - R) / ((1 - R)^2 + R^2 eps^2),
@@ -1369,7 +1383,7 @@ private:
             return e;
         };
         float lo = 0.0f;
-        float hi = kNyquistGuard * std::min(sampleRate_, kExcitationRefRate);
+        float hi = kNyquistGuard * std::min(sampleRate_, excitationRefRate_);
         // Above what the mapping gives just under the guard: a mode with no
         // 48 kHz counterpart, left as set.
         if (eps > mapped(hi * (1.0f - 1.0e-6f)) * (1.0f + 1.0e-6f))
@@ -1454,7 +1468,7 @@ private:
         const float C = scatter * 0.10f;
 
         // setRateInvariantExcitation: only at a rate other than 48 kHz.
-        const bool rateReferenced = rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate;
+        const bool rateReferenced = rateInvariantExcitation_ && sampleRate_ != excitationRefRate_;
         float directSum = 0.0f;
 
         for (int k = 0; k < numPartials; ++k) {
@@ -1527,7 +1541,7 @@ private:
             // T4.28): a branch, so 48 kHz and every caller that leaves it off
             // evaluate exactly the expressions above.
             if (rateReferenced) {
-                if (f_w < kNyquistGuard * kExcitationRefRate)
+                if (f_w < kNyquistGuard * excitationRefRate_)
                     directSum += referenceModeTo48k(f_w, decayRate_k, amp, eps_k, gain_k);
                 else
                     // No 48 kHz mode to match: the mode rings as set, and

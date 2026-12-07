@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 using Catch::Approx;
@@ -1535,4 +1536,57 @@ TEST_CASE("TapeDelay hiss switch-on and switch-off do not click", "[tape-delay][
     }
     INFO("largest sample-to-sample step " << worst << " (" << toDb(worst) << " dBFS)");
     REQUIRE(worst <= 3e-4f);
+}
+
+// ==============================================================================
+// BR-166: the splice click keeps its 44.1 kHz level and spectrum at every rate
+// (block-rate audit bars B2 / B3). The click's spectrum is evaluated on a
+// 10 Hz grid by a direct DTFT; the energy is the physical energy per second
+// of audio, (1 / fs^2) |X(f)|^2 df, so the rates compare in the same units.
+// ==============================================================================
+
+TEST_CASE("BR-166 tape splice click keeps its 44.1 kHz level and spectrum at every rate",
+          "[effects][tape][sample_rate]") {
+    struct ClickBand {
+        double levelDb;
+        double centroidHz;
+    };
+    const auto measureClick = [](double fs) {
+        auto tape = std::make_unique<TapeDelay>();
+        tape->prepare(fs, 512, 2000.0f);
+        tape->setSpliceIntensity(0.9f);  // Splice_Madness
+        // 1024 samples hold the click at every rate up to 192 kHz; the
+        // accessor returns 0 past the click's end.
+        std::vector<double> click(1024);
+        for (std::size_t i = 0; i < click.size(); ++i)
+            click[i] = static_cast<double>(tape->spliceClickSample(i));
+
+        constexpr double kPi = 3.14159265358979323846;
+        double energy = 0.0;
+        double weighted = 0.0;
+        for (double f = 20.0; f <= 16000.0; f += 10.0) {
+            const double w = 2.0 * kPi * f / fs;
+            double re = 0.0;
+            double im = 0.0;
+            for (std::size_t n = 0; n < click.size(); ++n) {
+                re += click[n] * std::cos(w * static_cast<double>(n));
+                im -= click[n] * std::sin(w * static_cast<double>(n));
+            }
+            const double p = (re * re + im * im) / (fs * fs);
+            energy += p;
+            weighted += p * f;
+        }
+        REQUIRE(energy > 0.0);
+        return ClickBand{10.0 * std::log10(energy), weighted / energy};
+    };
+
+    const ClickBand ref = measureClick(44100.0);
+    for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const ClickBand c = measureClick(fs);
+        INFO("fs " << fs << " Hz: in-band level " << (c.levelDb - ref.levelDb)
+                   << " dB against 44.1 kHz, centroid " << c.centroidHz << " Hz against "
+                   << ref.centroidHz << " Hz");
+        CHECK(std::abs(c.levelDb - ref.levelDb) <= 0.5);
+        CHECK(std::abs(c.centroidHz / ref.centroidHz - 1.0) <= 0.05);
+    }
 }

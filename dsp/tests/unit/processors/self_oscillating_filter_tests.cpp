@@ -1886,3 +1886,47 @@ TEST_CASE("SelfOscillatingFilter keeps oscillating through a fast cutoff sweep",
         }
     }
 }
+
+// Block-rate audit T5.28 (BR-248): Ruinae retargets the glide on every sample
+// (setCutoffModulated before each process()), which makes it an exponential
+// follower with time constant T. On the float LinearRamp the per-sample step
+// (target - current) / (T x fs) rounded to zero short of the target, by
+// 2.50 cents (44.1 kHz, 1000 ms) up to 55.27 cents (192 kHz, 5000 ms).
+TEST_CASE("SelfOscillatingFilter glide settles on its target at every rate",
+          "[dsp][processors][self_oscillating_filter][glide][block-rate]") {
+    constexpr float kStartHz = 440.0f;
+    constexpr float kTargetHz = 466.16f;
+    const double kOneTau = 1.0 - std::exp(-1.0);  // 63.2 % of the distance after T
+
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        for (const float glideMs : {1000.0f, 5000.0f}) {
+            SelfOscillatingFilter filter;
+            filter.prepare(fs, 512);
+            filter.setResonance(1.0f);
+            filter.setFrequency(kStartHz);
+            (void)filter.process(0.0f);  // glide 0 ms: lands on 440 Hz
+            REQUIRE(filter.getGlideFrequency() == kStartHz);
+            filter.setGlide(glideMs);
+
+            const double tauSamples = static_cast<double>(glideMs) * fs / 1000.0;
+            const auto total = static_cast<long long>(std::llround(10.0 * tauSamples));
+            long long reached = -1;
+            for (long long n = 1; n <= total; ++n) {
+                filter.setCutoffModulated(kTargetHz);  // Ruinae's per-sample path
+                (void)filter.process(0.0f);
+                const double moved = static_cast<double>(filter.getGlideFrequency() - kStartHz);
+                if (reached < 0 && moved >= kOneTau * static_cast<double>(kTargetHz - kStartHz)) {
+                    reached = n;
+                }
+            }
+            const double centsShort =
+                1200.0 * std::log2(static_cast<double>(kTargetHz) / static_cast<double>(filter.getGlideFrequency()));
+            INFO("fs " << fs << ", glide " << glideMs << " ms: final " << filter.getGlideFrequency() << " Hz ("
+                       << centsShort << " cents short), 63 % after " << reached << " samples (T x fs = "
+                       << tauSamples << ")");
+            CHECK(std::abs(centsShort) <= 3.0);
+            REQUIRE(reached > 0);
+            CHECK(std::abs(static_cast<double>(reached) - tauSamples) <= 0.02 * tauSamples);
+        }
+    }
+}

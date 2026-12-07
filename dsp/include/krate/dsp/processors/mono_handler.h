@@ -118,10 +118,7 @@ public:
     /// Default constructor. Pre-allocates all internal state.
     /// Default state: LastNote mode, portamento off (0ms), legato disabled,
     /// PortaMode::Always, sample rate 44100 Hz.
-    MonoHandler() noexcept {
-        portamentoRamp_.configure(0.0f, kDefaultSampleRate);
-        portamentoRamp_.snapTo(0.0f);
-    }
+    MonoHandler() noexcept = default;
 
     // =========================================================================
     // Initialization (FR-005)
@@ -132,9 +129,7 @@ public:
     /// @param sampleRate Sample rate in Hz (must be > 0)
     void prepare(double sampleRate) noexcept {
         sampleRate_ = static_cast<float>(sampleRate);
-        portamentoRamp_.configure(portamentoTimeMs_, sampleRate_);
-        portamentoRamp_.setSampleRate(sampleRate_);
-        if (glideMode_ != GlideMode::ConstantTime) preciseRetime();  // position kept (E-8)
+        preciseRetime();  // position kept (E-8)
     }
 
     // =========================================================================
@@ -295,8 +290,7 @@ public:
             return;  // Ignore invalid values
         }
         portamentoTimeMs_ = std::clamp(ms, kMinPortamentoTimeMs, kMaxPortamentoTimeMs);
-        portamentoRamp_.configure(portamentoTimeMs_, sampleRate_);
-        if (glideMode_ != GlideMode::ConstantTime) preciseRetime();
+        preciseRetime();
     }
 
     /// Advance portamento by one sample and return current gliding frequency.
@@ -304,10 +298,7 @@ public:
     /// @return Current frequency in Hz
     [[nodiscard]] float processPortamento() noexcept {
         if (glideMode_ == GlideMode::Quantized) return processQuantizedGlide();
-        if (glideMode_ != GlideMode::ConstantTime) return processPreciseGlide();
-        const float currentSemitones = portamentoRamp_.process();
-        currentFrequency_ = semitoneToFrequency(currentSemitones);
-        return currentFrequency_;
+        return processPreciseGlide();
     }
 
     /// Get current portamento output frequency without advancing state.
@@ -350,7 +341,8 @@ public:
 
     /// Select the glide law (Profundum Phase 4, FR-020/FR-028).
     /// Out-of-enum values are ignored (E-14); setting the current mode is a no-op.
-    /// ConstantTime (the default) is today's behaviour, bit-identical (FR-021).
+    /// ConstantTime (the default) lasts the displayed time exactly, llround(T x fs)
+    /// samples at every rate (FR-021, block-rate audit BR-247).
     /// A switch mid-glide continues from the current pitch under the new law and
     /// moves the output by less than 1 semitone (FR-024, plan S4.3).
     /// @param mode ConstantTime, ConstantRate or Quantized
@@ -362,10 +354,8 @@ public:
             return;
         }
         // Current pitch and target, read under the law being left.
-        const bool fromRamp = (glideMode_ == GlideMode::ConstantTime);
-        const double pitchNow = fromRamp ? static_cast<double>(portamentoRamp_.getCurrentValue())
-                                         : currentPreciseSemitones();
-        const double target = fromRamp ? static_cast<double>(portamentoRamp_.getTarget()) : glide_.target();
+        const double pitchNow = currentPreciseSemitones();
+        const double target = glide_.target();
         glideMode_ = mode;
         enterGlideMode(pitchNow, target);
     }
@@ -395,7 +385,6 @@ public:
         activeVelocity_ = 0;
         hadPreviousNote_ = false;
         currentFrequency_ = 0.0f;
-        portamentoRamp_.snapTo(portamentoRamp_.getCurrentValue());
         // The glide idles at its target (Quantized: at the output note qOut_).
         glide_.snapTo(glide_.target());
         glide_.snapTo(currentPreciseSemitones());
@@ -491,19 +480,10 @@ private:
 
     /// Update the portamento ramp target.
     /// @param targetSemitones Target pitch in semitones (MIDI note number as float)
-    /// @param enableGlide If true and portamento > 0, use setTarget for glide;
-    ///                    otherwise snapTo for instant pitch change
+    /// @param enableGlide If true and portamento > 0, glide from the current pitch;
+    ///                    otherwise snap for instant pitch change
     void updatePortamentoTarget(float targetSemitones, bool enableGlide) noexcept {
-        if (glideMode_ != GlideMode::ConstantTime) {
-            preciseRetarget(targetSemitones, enableGlide && portamentoTimeMs_ > 0.0f);
-            return;
-        }
-        if (enableGlide && portamentoTimeMs_ > 0.0f) {
-            portamentoRamp_.setTarget(targetSemitones);
-        } else {
-            portamentoRamp_.snapTo(targetSemitones);
-            currentFrequency_ = semitoneToFrequency(targetSemitones);
-        }
+        preciseRetarget(targetSemitones, enableGlide && portamentoTimeMs_ > 0.0f);
     }
 
     /// Convert semitone value to frequency in Hz.
@@ -524,13 +504,14 @@ private:
     // =========================================================================
     // Glide-mode helpers (Profundum Phase 4, plan S4.2; D-13 double precision)
     // =========================================================================
-    // Both laws run on glide_, the shared PreciseLinearRamp (smoother.h, block-rate
-    // audit T2.10): a double position computed from an integer sample counter,
+    // All three laws run on glide_, the shared PreciseLinearRamp (smoother.h, block-rate
+    // audit T2.10, T5.28): a double position computed from an integer sample counter,
     // never a float accumulator.
+    // ConstantTime: each glide lasts N = llround(T * fs / 1000) samples whatever the
+    // interval (the ramp's duration mode, BR-247).
     // ConstantRate: r = 12000 / (T * fs) semitones per sample with T read as ms
     // per octave (FR-022, FR-026); p(n) = start + sign(delta) * min(r * n, |delta|)
-    // (the ramp's rate mode). No upward-rate floor (2026-10-12 O-1 ruling). Never
-    // reached under ConstantTime.
+    // (the ramp's rate mode). No upward-rate floor (2026-10-12 O-1 ruling).
     // Quantized (FR-023, D-5, C-11): a constant-time ramp over N = T * fs / 1000
     // samples from the integer output note q0 to the target; the output note
     // steps one semitone at sample ceil(k * N / |delta|), k = 1..|delta|, i.e.
@@ -588,12 +569,18 @@ private:
             }
             return;
         }
+        const double glideSamples =
+            static_cast<double>(portamentoTimeMs_) * static_cast<double>(sampleRate_) / 1000.0;
         if (glideMode_ == GlideMode::Quantized) {
-            gpLen_ = static_cast<double>(portamentoTimeMs_) * static_cast<double>(sampleRate_) / 1000.0;
+            gpLen_ = glideSamples;
             glide_.setRatePerSample(0.0);  // a counter that lands only through quantizedStep()
             if (glide_.isActive()) {
                 qNextStep_ = quantizedStepSample(1);
             }
+            return;
+        }
+        if (glideMode_ == GlideMode::ConstantTime) {
+            glide_.setDurationSamples(glideSamples);  // the remainder over the full T
             return;
         }
         glide_.setRatePerSample(12000.0 /
@@ -647,16 +634,8 @@ private:
     /// Seed the newly selected law from the pitch and target read under the
     /// previous one (FR-024, plan S4.3). glideMode_ already holds the new mode.
     void enterGlideMode(double pitchNow, double target) noexcept {
-        if (glideMode_ == GlideMode::ConstantTime) {
-            // Snap + retarget: the remainder runs the unchanged ramp over T.
-            portamentoRamp_.snapTo(static_cast<float>(pitchNow));
-            if (pitchNow != target) {
-                portamentoRamp_.setTarget(static_cast<float>(target));
-            }
-            glide_.snapTo(glide_.target());
-            return;
-        }
-        if (glideMode_ == GlideMode::ConstantRate) {
+        if (glideMode_ != GlideMode::Quantized) {
+            // Snap + retarget: the remainder runs over T (ConstantTime) or at the rate (ConstantRate).
             glide_.snapTo(pitchNow);
             glide_.retarget(target);
             preciseRetime();
@@ -698,16 +677,14 @@ private:
     bool hadPreviousNote_{false};  ///< True after first note-on (for first-note snap)
     float currentFrequency_{0.0f}; ///< Cached output frequency
 
-    // Portamento engine (LinearRamp in semitone space)
-    LinearRamp portamentoRamp_;
+    // Portamento time and rate
     float portamentoTimeMs_{0.0f};
     float sampleRate_{kDefaultSampleRate};
 
     // Glide modes (Profundum Phase 4, specs/profundum-phase4-drop-note-behaviour, plan S4.1).
-    // ConstantTime runs on portamentoRamp_ above and never reads this state (FR-021);
-    // ConstantRate / Quantized run on the shared double-precision ramp (D-13).
+    // Every mode runs on the shared double-precision ramp (D-13; BR-247).
     GlideMode glideMode_{GlideMode::ConstantTime};
-    PreciseLinearRamp glide_;      ///< ConstantRate / Quantized glide (semitones)
+    PreciseLinearRamp glide_;      ///< The glide in every mode (semitones)
     double gpLen_{0.0};            ///< Quantized: glide length N = T * fs / 1000 (samples)
     int qOut_{0};                  ///< Quantized: current integer output note
     float qFreq_{0.0f};            ///< Quantized: cached frequency of qOut_

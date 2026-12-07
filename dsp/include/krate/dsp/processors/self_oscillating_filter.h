@@ -73,7 +73,7 @@ namespace Krate::DSP {
 /// @par Dependencies
 /// - LadderFilter (primitives/ladder_filter.h)
 /// - DCBlocker2 (primitives/dc_blocker.h)
-/// - OnePoleSmoother, LinearRamp (primitives/smoother.h)
+/// - OnePoleSmoother, PreciseLinearRamp (primitives/smoother.h)
 /// - midiNoteToFrequency, velocityToGain (core/midi_utils.h)
 /// - FastMath::fastTanh (core/fast_math.h)
 /// - dbToGain (core/db_utils.h)
@@ -207,7 +207,7 @@ public:
         dcBlocker_.prepare(sampleRate, 10.0f);
 
         // Configure frequency ramp for glide
-        frequencyRamp_.configure(glideMs_, static_cast<float>(sampleRate));
+        frequencyRamp_.setDurationSamples(static_cast<double>(glideMs_) * sampleRate / 1000.0);
         frequencyRamp_.snapTo(frequency_);
 
         // Configure smoothers
@@ -237,7 +237,6 @@ public:
     void reset() noexcept {
         filter_.reset();
         dcBlocker_.reset();
-        frequencyRamp_.reset();
         levelSmoother_.reset();
         mixSmoother_.reset();
         attackEnvelope_.reset();
@@ -276,7 +275,8 @@ public:
 
         // FR-004: Update filter cutoff every sample for pitch accuracy
         // Apply pitch compensation to achieve accurate oscillation frequency
-        float targetOscFreq = frequencyRamp_.process();
+        frequencyRamp_.advance();
+        float targetOscFreq = static_cast<float>(frequencyRamp_.current());
         float compensatedCutoff = calculateCompensatedCutoff(targetOscFreq);
         filter_.setCutoff(compensatedCutoff);
 
@@ -413,8 +413,8 @@ public:
 
         // Configure frequency ramp for glide (FR-009, FR-010, FR-011)
         if (glideMs_ > 0.0f) {
-            frequencyRamp_.configure(glideMs_, static_cast<float>(sampleRate_));
-            frequencyRamp_.setTarget(freq);
+            frequencyRamp_.setDurationSamples(static_cast<double>(glideMs_) * sampleRate_ / 1000.0);
+            frequencyRamp_.retarget(freq);
         } else {
             // FR-011: glide 0 ms = immediate change
             frequencyRamp_.snapTo(freq);
@@ -466,6 +466,9 @@ public:
     ///
     /// @param hz Frequency in Hz (clamped to valid range)
     void setFrequency(float hz) noexcept {
+        if (detail::isNaN(hz)) {
+            return;  // keep the glide finite (the float ramp used to filter NaN)
+        }
         float maxFreq = std::min(kMaxFrequency, static_cast<float>(sampleRate_ * 0.45));
         float newFreq = std::clamp(hz, kMinFrequency, maxFreq);
 
@@ -475,7 +478,7 @@ public:
         }
 
         frequency_ = newFreq;
-        frequencyRamp_.setTarget(frequency_);
+        frequencyRamp_.retarget(frequency_);
     }
 
     /// @brief Set the oscillation frequency from a modulation source
@@ -489,9 +492,12 @@ public:
     ///
     /// @param hz Frequency in Hz (clamped to valid range)
     void setCutoffModulated(float hz) noexcept {
+        if (detail::isNaN(hz)) {
+            return;  // keep the glide finite (the float ramp used to filter NaN)
+        }
         float maxFreq = std::min(kMaxFrequency, static_cast<float>(sampleRate_ * 0.45));
         frequency_ = std::clamp(hz, kMinFrequency, maxFreq);
-        frequencyRamp_.setTarget(frequency_);
+        frequencyRamp_.retarget(frequency_);
     }
 
     /// @brief Set resonance amount (normalized)
@@ -516,7 +522,7 @@ public:
     void setGlide(float ms) noexcept {
         glideMs_ = std::clamp(ms, kMinGlideMs, kMaxGlideMs);
         if (prepared_) {
-            frequencyRamp_.configure(glideMs_, static_cast<float>(sampleRate_));
+            frequencyRamp_.setDurationSamples(static_cast<double>(glideMs_) * sampleRate_ / 1000.0);
         }
     }
 
@@ -576,6 +582,9 @@ public:
 
     /// @brief Get current glide time
     [[nodiscard]] float getGlide() const noexcept { return glideMs_; }
+
+    /// @brief Get the gliding oscillation frequency (Hz) the last process() used
+    [[nodiscard]] float getGlideFrequency() const noexcept { return static_cast<float>(frequencyRamp_.current()); }
 
     /// @brief Get current attack time
     [[nodiscard]] float getAttack() const noexcept { return attackMs_; }
@@ -722,7 +731,7 @@ private:
 
     LadderFilter filter_;
     DCBlocker2 dcBlocker_;
-    LinearRamp frequencyRamp_;
+    PreciseLinearRamp frequencyRamp_;  ///< Glide of the oscillation frequency (Hz), BR-248
     OnePoleSmoother levelSmoother_;
     OnePoleSmoother mixSmoother_;
     OnePoleSmoother attackEnvelope_;

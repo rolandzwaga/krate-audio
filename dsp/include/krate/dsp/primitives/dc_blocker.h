@@ -119,7 +119,9 @@ public:
     /// @brief Configure the filter for processing.
     ///
     /// Calculates the pole coefficient R from the sample rate and cutoff
-    /// frequency using: R = exp(-2*pi*cutoffHz/sampleRate)
+    /// frequency using: R = exp(-2*pi*cutoffHz/sampleRate), computed in double and
+    /// bounded to [0.9, 1 - 1e-7], so the corner stays in Hz at any clocked rate
+    /// (BR-232).
     ///
     /// @param sampleRate Sample rate in Hz (clamped to >= 1000)
     /// @param cutoffHz Cutoff frequency in Hz (clamped to [1, sampleRate/4])
@@ -242,14 +244,16 @@ private:
         const float maxCutoff = static_cast<float>(sampleRate_ / 4.0);
         const float clampedCutoff = std::clamp(cutoffHz_, 1.0f, maxCutoff);
 
-        // FR-008: R = exp(-2*pi*cutoffHz/sampleRate)
-        R_ = std::exp(-kTwoPi * clampedCutoff / static_cast<float>(sampleRate_));
+        // FR-008: R = exp(-2*pi*cutoffHz/sampleRate), in double so the corner stays in Hz
+        // at any clocked rate (BR-232: a 0.9999 clamp moved a 10 Hz corner above 628 kHz).
+        const double r = std::exp(-2.0 * std::numbers::pi * static_cast<double>(clampedCutoff) /
+                                  sampleRate_);
 
-        // Clamp R to ensure stability [0.9, 0.9999]
-        R_ = std::clamp(R_, 0.9f, 0.9999f);
+        // Stability bound [0.9, 1 - 1e-7]: the upper bound never binds at a real rate.
+        R_ = static_cast<float>(std::clamp(r, 0.9, 1.0 - 1.0e-7));
     }
 
-    float R_{0.0f};           ///< Pole coefficient [0.9, 0.9999]
+    float R_{0.0f};           ///< Pole coefficient [0.9, 1 - 1e-7]
     float x1_{0.0f};          ///< Previous input sample
     float y1_{0.0f};          ///< Previous output sample (state)
     bool prepared_{false};     ///< Whether prepare() has been called

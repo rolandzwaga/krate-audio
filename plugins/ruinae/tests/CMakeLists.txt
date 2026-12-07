@@ -54,6 +54,8 @@ add_executable(ruinae_tests
     integration/mod_matrix_grid_test.cpp
     integration/mod_ring_indicator_test.cpp
     integration/processor_audio_test.cpp
+    # BR-181: the 12.47-16 kHz band at 96 / 192 kHz vs 44.1 kHz, per stage ([ruinae][sample_rate][attribution])
+    integration/hf_band_rate_attribution_test.cpp
     # process() runs with FTZ / DAZ whatever the caller's floating-point mode ([ruinae][numerics][denormal])
     integration/denormal_mode_test.cpp
     integration/midi_events_test.cpp

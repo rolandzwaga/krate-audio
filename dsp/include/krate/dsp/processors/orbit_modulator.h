@@ -273,14 +273,15 @@ private:
         const float u2 = rng_.nextUnipolar();
         phi1_ = wrapPhase(static_cast<double>(u1) * kTwoPi);
         phi2_ = wrapPhase(static_cast<double>(u2) * kTwoPi);
-        radius_ = 1.0f;
+        radius_ = 1.0;
         xSmoother_.snapTo(axisTarget(phi1_));
         ySmoother_.snapTo(axisTarget(phi2_));
         samplesUntilControl_ = 0;
     }
 
     [[nodiscard]] float axisTarget(double phase) const noexcept {
-        const float raw = depth_ * radius_ * static_cast<float>(std::sin(phase));
+        const float raw =
+            depth_ * static_cast<float>(radius_) * static_cast<float>(std::sin(phase));
         return std::clamp(raw, -1.0f, 1.0f);
     }
 
@@ -299,10 +300,12 @@ private:
         phi1_ = wrapPhase(phi1_ + (dPhi1 * dt));
         phi2_ = wrapPhase(phi2_ + (dPhi2 * dt));
 
+        // In double: a step of a few float ulps would round per binade and
+        // drift the decay time with the rate (BR-251).
         radius_ = std::clamp(
-            radius_ + (growth_ * kRadiusRate * static_cast<float>(dt)),
-            kRadiusMin,
-            1.0f);
+            radius_ + (static_cast<double>(growth_) * static_cast<double>(kRadiusRate) * dt),
+            static_cast<double>(kRadiusMin),
+            1.0);
 
         xSmoother_.setTarget(axisTarget(phi1_));
         ySmoother_.setTarget(axisTarget(phi2_));
@@ -315,7 +318,7 @@ private:
     double phi1_ = 0.0;  ///< phase of oscillator 1 (x axis), in [0, 2*pi)
     double phi2_ = 0.0;  ///< phase of oscillator 2 (y axis), in [0, 2*pi)
 
-    float radius_ = 1.0f;  ///< orbital radius envelope, in [kRadiusMin, 1]
+    double radius_ = 1.0;  ///< orbital radius envelope, in [kRadiusMin, 1]
     float rate_ = kDefaultRate;
     float coupling_ = 0.0f;
     float growth_ = 0.0f;

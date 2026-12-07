@@ -21,7 +21,7 @@
 //     pre-sized channel buffers (no capture insert, no Catch2 assertion inside the scope), as
 //     unit/phase11_alloc_test.cpp does. A teeth arm (one vector allocation inside a scope) proves the counter is
 //     live in this binary.
-//   - Plan 5.6 "Lanes": every per-push SOLID-active preset is checked L == R bitwise from s0 (544 at 48 kHz) on its
+//   - Plan 5.6 "Lanes": every per-push SOLID-active preset is checked L == R bitwise from s0 (550 at 48 kHz) on its
 //     render-guard render (stored variant).
 
 #include <catch2/catch_test_macros.hpp>
@@ -368,7 +368,7 @@ void runRenderGuardShard(std::size_t shard, std::size_t shards) {
     const std::vector<RtPreset> presets = rtPresetsUnderTest(shard, shards);
     REQUIRE(!presets.empty());
     const std::size_t s0 = presetSolidSettleSample(kRtFs);
-    REQUIRE(s0 == 544u);
+    REQUIRE(s0 == 550u);
     float worstPeak = -200.0f;
     std::string worstName;
     for (const RtPreset& p : presets) {

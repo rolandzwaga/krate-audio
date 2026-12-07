@@ -1305,6 +1305,130 @@ TEST_CASE("Filter cutoff follows exponential mapping formula",
 }
 
 // =============================================================================
+// Block-rate audit BR-047: the CV filter cutoff is anchored to the 44.1 kHz voicing
+// (22050 Hz), so the smoothing is the same in Hz and in ms at every sample rate (B2 / B3).
+// =============================================================================
+
+namespace {
+
+constexpr double kBlockRateTestRates[] = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+/// 10-90 % rise time (ms) of the Rungler CV smoothing, measured from out.rungler alone.
+/// The step is the first sample after 0.2 s whose per-sample delta exceeds 20 % of the running
+/// max (and the previous delta). The DAC then holds until the next shift-register clock, so
+/// the filtered CV's per-sample delta decays geometrically (delta[k] = a^k delta[0]); a
+/// log-linear fit of |delta| over that hold gives the time constant, and a one-pole's 10-90 %
+/// rise is tau * ln 9. At Filter 0.75 / 0.9 the next clock (~3 ms at 300 Hz) comes before the
+/// 90 % crossing (8.6 / 30 ms), so the crossings themselves are not observable.
+double measureRunglerCvRiseMs(double sampleRate, float filterAmount) {
+    Rungler rungler;
+    rungler.prepare(sampleRate);
+    rungler.seed(42);
+    rungler.reset();
+    rungler.setOsc1Frequency(200.0f);
+    rungler.setOsc2Frequency(300.0f);
+    rungler.setRunglerDepth(0.5f);
+    rungler.setFilterAmount(filterAmount);
+
+    const auto warmup = static_cast<size_t>(std::llround(0.2 * sampleRate));
+    const auto total = static_cast<size_t>(std::llround(1.0 * sampleRate));
+    std::vector<float> delta(total, 0.0f);
+    float prev = rungler.process().rungler;
+    for (size_t i = 1; i < total; ++i) {
+        const float cur = rungler.process().rungler;
+        delta[i] = cur - prev;
+        prev = cur;
+    }
+
+    float runningMax = 0.0f;
+    size_t stepAt = 0;
+    for (size_t i = 2; i < total; ++i) {
+        const float d = std::abs(delta[i]);
+        if (i > warmup && d > 0.2f * runningMax && d > std::abs(delta[i - 1])) {
+            stepAt = i;
+            break;
+        }
+        runningMax = std::max(runningMax, d);
+    }
+    REQUIRE(stepAt > 0);
+
+    // The hold run ends at the next clock: the delta ratio leaves the band a one-pole in
+    // (0.99, 1) produces under float rounding.
+    size_t runEnd = stepAt + 1;
+    while (runEnd < total) {
+        const float r = delta[runEnd] / delta[runEnd - 1];
+        if (r <= 0.98f || r >= 1.01f)
+            break;
+        ++runEnd;
+    }
+    const size_t n = runEnd - stepAt;
+    REQUIRE(n >= 64);
+
+    // Least-squares slope of ln|delta| over the run = ln(a) per sample.
+    double sumK = 0.0, sumY = 0.0, sumKK = 0.0, sumKY = 0.0;
+    for (size_t k = 0; k < n; ++k) {
+        const double kk = static_cast<double>(k);
+        const double y = std::log(std::abs(static_cast<double>(delta[stepAt + k])));
+        sumK += kk;
+        sumY += y;
+        sumKK += kk * kk;
+        sumKY += kk * y;
+    }
+    const double nn = static_cast<double>(n);
+    const double slope = (nn * sumKY - sumK * sumY) / (nn * sumKK - sumK * sumK);
+    REQUIRE(slope < 0.0);
+    const double tauSeconds = -1.0 / (slope * sampleRate);
+    return tauSeconds * std::log(9.0) * 1000.0;
+}
+
+} // anonymous namespace
+
+TEST_CASE("Rungler CV filter cutoff is the same in Hz at every rate",
+          "[rungler][filter][block-rate]") {
+    for (const float amount : {0.25f, 0.5f, 0.75f, 0.9f}) {
+        const double expected = 5.0 * std::pow(22050.0 / 5.0, 1.0 - static_cast<double>(amount));
+
+        Rungler reference;
+        reference.prepare(44100.0);
+        reference.setFilterAmount(amount);
+        const double at44k = reference.getFilterCutoffHz();
+
+        for (const double fs : kBlockRateTestRates) {
+            Rungler rungler;
+            rungler.prepare(fs);
+            rungler.setFilterAmount(amount);
+            const double cutoff = rungler.getFilterCutoffHz();
+            INFO("fs = " << fs << " Hz, amount = " << amount << ", cutoff = " << cutoff
+                         << " Hz, expected " << expected << " Hz");
+            CHECK(cutoff == Approx(expected).epsilon(1e-4));
+            CHECK(cutoff == Approx(at44k).epsilon(1e-4));
+        }
+    }
+}
+
+TEST_CASE("Rungler CV smoothing time is the same in ms at every rate",
+          "[rungler][filter][block-rate]") {
+    for (const float amount : {0.75f, 0.9f}) {
+        const double reference = measureRunglerCvRiseMs(44100.0, amount);
+        // The measurement itself: a one-pole at 5 * (22050 / 5)^(1 - amount) Hz rises 10-90 %
+        // in ln 9 / (2 pi fc).
+        const double fc = 5.0 * std::pow(22050.0 / 5.0, 1.0 - static_cast<double>(amount));
+        const double analytic = std::log(9.0) / (2.0 * 3.141592653589793 * fc) * 1000.0;
+        INFO("amount = " << amount << ", 44.1 kHz rise = " << reference << " ms, analytic "
+                         << analytic << " ms");
+        REQUIRE(reference == Approx(analytic).epsilon(0.02));
+
+        for (const double fs : {96000.0, 192000.0}) {
+            const double rise = measureRunglerCvRiseMs(fs, amount);
+            const double bar = std::max(0.02 * reference, 1.0);
+            INFO("fs = " << fs << " Hz, amount = " << amount << ", rise = " << rise
+                         << " ms, 44.1 kHz " << reference << " ms, bar " << bar << " ms");
+            CHECK(std::abs(rise - reference) <= bar);
+        }
+    }
+}
+
+// =============================================================================
 // Phase 9: Edge Cases & Robustness
 // =============================================================================
 

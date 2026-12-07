@@ -173,9 +173,8 @@ TEST_CASE("OversampledResidualPath_ResetAndFinite", "[processors][profundum][sha
         CHECK(nonZero == 0);
     }
 
-    // Record: the effective residual DC corner at 192 kHz. DCBlocker clamps R to 0.9999
-    // (dc_blocker.h:236), so the 2 Hz request becomes about 3.06 Hz there (plan S3). Measured
-    // from the decay of the residual step response: y[n + N] / y[n] = R^N.
+    // The residual DC corner is its defined 2 Hz at every rate (BR-232; DCBlocker no longer
+    // clamps its pole). Measured from the decay of the residual step response: y[n + N] / y[n] = R^N.
     constexpr double fs = 192000.0;
     OversampledResidualPath p;
     p.prepare(fs);
@@ -199,7 +198,7 @@ TEST_CASE("OversampledResidualPath_ResetAndFinite", "[processors][profundum][sha
     const double cornerHz = -std::log(R) * fs / (2.0 * std::numbers::pi);
     INFO("effective residual DC corner at 192 kHz = " << cornerHz << " Hz (requested "
          << OversampledResidualPath::kResidualDcHz << " Hz)");
-    CHECK(cornerHz == Catch::Approx(3.06).margin(0.1));
+    CHECK(cornerHz == Catch::Approx(OversampledResidualPath::kResidualDcHz).margin(0.05));
 }
 
 // primeDc (FR-026 / FR-054 pre-roll, user ruling 2026-10-16): after a DC residual has been running, priming the

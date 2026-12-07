@@ -17,6 +17,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/biquad.h>
+#include <krate/dsp/primitives/biquad_section_d.h>   // L1: the detector high-pass in double (block-rate T5.24)
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/processors/dynamics_processor.h>
 #include <krate/dsp/processors/period_peak_detector.h>
@@ -42,7 +43,7 @@ struct MassDynamicsProbe;
 /// The bass compressor composition (FR-010 - FR-019).
 ///
 /// Detection (FR-011 form (b), ratified D-6; plan C-6): each channel is high-passed by its own
-/// RBJ `Biquad` at the keytracked corner (2·f0, FR-018) on SIGNED samples, then the
+/// RBJ high-pass (`BiquadSectionD`, double) at the keytracked corner (2·f0, FR-018) on SIGNED samples, then the
 /// `PeriodPeakDetector` takes the true-peak of each HP output, d = max(tp_L, tp_R), held for one
 /// period of the key f0 (hold = 2000 / corner ms). The held value drives ONE shared
 /// `DynamicsProcessor` in Peak detection with its internal sidechain off (FR-013); its own audio
@@ -121,9 +122,11 @@ public:
         dyn_.setMakeupGain(0.0f);
         dyn_.setAutoMakeup(false);
 
-        // 2. The detector high-passes at the fallback corner (reset() reconfigures at the latched one).
+        // 2. The detector high-passes at the fallback corner (reset() reconfigures at the latched one). Double
+        //    sections (block-rate T5.24, BR-241): a float RBJ pair loses its low corners at the sidechain's rate.
         for (auto& hp : hp_)
-            hp.configure(FilterType::Highpass, kFallbackCornerHz, kButterworthQ, 0.0f, static_cast<float>(scRate_));
+            hp.setCoefficients(highpassSectionD(static_cast<double>(kFallbackCornerHz),
+                                                static_cast<double>(kButterworthQ), scRate_));
 
         // 3. The held true-peak detector: one period of a 40 Hz key (2000 / 80 Hz = 25 ms).
         // T032: an oversampled sidechain (scFactor_ > 1) already feeds the detector an interpolated
@@ -295,7 +298,7 @@ public:
     /// True when every state value is finite.
     [[nodiscard]] bool stateFinite() const noexcept {
         for (const auto& hp : hp_) {
-            if (!detail::isFinite(hp.getZ1()) || !detail::isFinite(hp.getZ2()))
+            if (!detail::isFinite(static_cast<float>(hp.z1)) || !detail::isFinite(static_cast<float>(hp.z2)))
                 return false;
         }
         return det_.stateFinite() && detail::isFinite(cornerLog2S_.getCurrentValue()) &&
@@ -361,9 +364,11 @@ private:
     /// Both HP biquads and the detector hold at cornerHz_ (hold = one period of the key f0 when
     /// unclamped, C-6). In the probe's rectified-feed mode the internal sidechain follows the corner.
     void configureDetector() noexcept {
-        const auto fs = static_cast<float>(scRate_);   // the sidechain's rate (Phase 9 T029; == sampleRate_ by default)
+        // At the sidechain's rate (Phase 9 T029; == sampleRate_ by default), in double (block-rate T5.24).
+        const BiquadSectionD coeffs =
+            highpassSectionD(static_cast<double>(cornerHz_), static_cast<double>(kButterworthQ), scRate_);
         for (auto& hp : hp_)
-            hp.configure(FilterType::Highpass, cornerHz_, kButterworthQ, 0.0f, fs);
+            hp.setCoefficients(coeffs);
         det_.setHoldMs(2000.0f / cornerHz_);
         if (probeRectifiedFeed_)
             dyn_.setSidechainCutoff(cornerHz_);
@@ -386,11 +391,11 @@ private:
         if (probeRectifiedFeed_) {
             d = mono ? std::abs(xL) : std::max(std::abs(xL), std::abs(xR));
         } else {
-            const float hL = probeHpBypass_ ? xL : hp_[0].process(xL);
+            const float hL = probeHpBypass_ ? xL : static_cast<float>(hp_[0].process(static_cast<double>(xL)));
             if (mono) {
                 d = det_.process(hL);
             } else {
-                const float hR = probeHpBypass_ ? xR : hp_[1].process(xR);
+                const float hR = probeHpBypass_ ? xR : static_cast<float>(hp_[1].process(static_cast<double>(xR)));
                 d = det_.process(hL, hR);
             }
         }
@@ -450,7 +455,7 @@ private:
     }
 
     DynamicsProcessor dyn_;
-    std::array<Biquad, 2> hp_{};
+    std::array<BiquadSectionD, 2> hp_{};
     PeriodPeakDetector det_;
     OnePoleSmoother cornerLog2S_;
     OnePoleSmoother makeupS_;
@@ -543,9 +548,10 @@ public:
         // maxBlockSize, so the three calls below are the Phase 6 calls with the same arguments.
         // Optimisation group T029 (2026-10-20): only the compressor's SIDECHAIN (HP + detector) is oversampled;
         // the shaper, the gain computer and the gain application stay at the base rate (zero latency, exactly the
-        // Phase 6 calls) and the requested factor runs at every sample rate; the compressor's rate ceiling no
-        // longer binds.
-        osEffectiveFactor_ = oversamplingRequested_ ? osFactor_ : 0;
+        // Phase 6 calls). Block-rate T5.24 (shared-design 2.13, BR-241): the factor is the largest allowed one
+        // (4 then 2 for a request of 4, 2 for a request of 2) with factor x fs <= BassCompressor::kMaxSampleRate,
+        // so the sidechain runs at 176.4 to 192 kHz at every rate; none fits (176.4 / 192 kHz): the path is off.
+        osEffectiveFactor_ = oversamplingRequested_ ? effectiveFactorFor(sampleRate, osFactor_) : 0;
         osActive_ = osEffectiveFactor_ != 0;
         if (osActive_) {
             osL_.setFactor(osEffectiveFactor_);
@@ -663,14 +669,16 @@ public:
     void setOversampling(bool enabled) noexcept { oversamplingRequested_ = enabled; }
     [[nodiscard]] bool oversamplingRequested() const noexcept { return oversamplingRequested_; }
     /// Configuration-time: 2 (default) or 4; anything else is clamped to one of them. Takes effect at the next
-    /// prepare(); the path is active only while factor * fs <= BassCompressor::kMaxSampleRate (C-3).
+    /// prepare(); prepare() engages the largest allowed factor with factor * fs <= BassCompressor::kMaxSampleRate
+    /// (C-3; block-rate T5.24), and none at 176.4 / 192 kHz.
     void setOversamplingFactor(std::size_t factor) noexcept {
         osFactor_ = (factor >= kMaxOversamplingFactor) ? kMaxOversamplingFactor : kOversamplingFactor;
     }
     [[nodiscard]] std::size_t oversamplingFactor() const noexcept { return osFactor_; }
-    /// The factor prepare() engaged (0 when the path is off; otherwise the requested one).
+    /// The factor prepare() engaged (0 when the path is off; otherwise the requested one or, where it exceeds the
+    /// 192 kHz sidechain ceiling, 2).
     [[nodiscard]] std::size_t oversamplingActiveFactor() const noexcept { return osEffectiveFactor_; }
-    /// True when prepare() engaged the path (requested; since T029 the factor runs at every sample rate).
+    /// True when prepare() engaged the path (requested, and 2 x fs within the 192 kHz sidechain ceiling).
     [[nodiscard]] bool oversamplingActive() const noexcept { return osActive_; }
     /// The halfband pair's state (polled by Phase 9's soak; stateFinite() itself is left untouched).
     [[nodiscard]] bool oversamplerStateFinite() const noexcept { return osL_.stateFinite() && osR_.stateFinite(); }
@@ -693,6 +701,18 @@ private:
     bool osActive_ = false;
     std::size_t osFactor_ = kOversamplingFactor;
     std::size_t osEffectiveFactor_ = 0;
+
+    /// Block-rate T5.24: the largest of the request's allowed factors (4 allows 4 and 2; 2 allows 2) with
+    /// factor x fs <= BassCompressor::kMaxSampleRate, at fs clamped as BassCompressor::prepare clamps it; 0 when none.
+    [[nodiscard]] static std::size_t effectiveFactorFor(double sampleRate, std::size_t requested) noexcept {
+        const double fs = std::clamp(detail::isFinite(sampleRate) ? sampleRate : 48000.0, BassCompressor::kMinSampleRate,
+                                     BassCompressor::kMaxSampleRate);
+        for (std::size_t f = requested; f >= 2; f /= 2) {
+            if (static_cast<double>(f) * fs <= BassCompressor::kMaxSampleRate)
+                return f;
+        }
+        return 0;
+    }
 
     /// Plan S7: the same grid-run split as processBlock's Phase 6 loop. Per run of len base samples:
     /// each input sample is sanitised (a non-finite sample would poison the halfband state for good)

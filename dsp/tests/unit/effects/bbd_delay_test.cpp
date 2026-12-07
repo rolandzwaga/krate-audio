@@ -1759,3 +1759,48 @@ TEST_CASE("BBDDelay_ModulationPartitionInvariant", "[effects][bbd][block-rate]")
         checkBbdPartition(BbdPartSettings{.modDepth = 0.0f, .modRate = 0.5f, .eraChangeAt = 57333});
     }
 }
+
+// ==============================================================================
+// BR-164: the compander's time constants are the 44.1 kHz times at every rate
+// (block-rate audit bars B2 / B3). A one-pole y += a (x - y) has the time
+// constant tau = -1 / (fs ln(1 - a)).
+// ==============================================================================
+
+TEST_CASE("BR-164 BBD compander times are the 44.1 kHz times at every rate",
+          "[effects][bbd][sample_rate]") {
+    const auto tauMs = [](double coeff, double fs) {
+        return -1000.0 / (fs * std::log(1.0 - coeff));
+    };
+
+    auto ref = std::make_unique<BBDDelay>();
+    ref->prepare(44100.0, 512, 1000.0f);
+    const auto c44 = ref->companderCoefficients();
+
+    SECTION("44.1 kHz keeps today's coefficients exactly") {
+        REQUIRE(c44.compAttack == 0.01f);
+        REQUIRE(c44.compRelease == 0.0001f);
+        REQUIRE(c44.expAttack == 0.0001f);
+        REQUIRE(c44.expRelease == 0.001f);
+    }
+
+    SECTION("every other rate keeps each time constant within 2 %") {
+        for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            auto bbd = std::make_unique<BBDDelay>();
+            bbd->prepare(fs, 512, 1000.0f);
+            const auto c = bbd->companderCoefficients();
+            const std::array<std::pair<float, float>, 4> pairs{{
+                {c44.compAttack, c.compAttack},
+                {c44.compRelease, c.compRelease},
+                {c44.expAttack, c.expAttack},
+                {c44.expRelease, c.expRelease},
+            }};
+            for (const auto& [a44, a] : pairs) {
+                const double t44 = tauMs(a44, 44100.0);
+                const double t = tauMs(a, fs);
+                INFO("fs " << fs << " Hz: coeff " << a << " tau " << t << " ms against "
+                           << t44 << " ms at 44.1 kHz");
+                CHECK(std::abs(t / t44 - 1.0) <= 0.02);
+            }
+        }
+    }
+}

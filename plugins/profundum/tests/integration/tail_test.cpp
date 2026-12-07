@@ -8,6 +8,7 @@
 // failure reported to the user: the 1250 ms term is never re-fitted.
 
 #include <krate/dsp/primitives/envelope_utils.h>
+#include <krate/dsp/systems/profundum_engine.h>
 #include <krate/dsp/systems/profundum_macro_matrix.h>
 
 #include <algorithm>
@@ -61,7 +62,9 @@ void loadTailState(ProcessorFixture& fx, ReleasePair rel, float tightLoose, floa
     } else if (q * 1000.0 < x) {
         q += 1.0;
     }
-    return static_cast<Steinberg::uint32>(q) + 64u;
+    // + the limiter look-ahead at fs (R9 (a), block-rate T5.47: 1.4512 ms, 64 samples at 44.1 kHz).
+    return static_cast<Steinberg::uint32>(q) +
+           static_cast<Steinberg::uint32>(Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(fs));
 }
 
 /// R_eff with Tight <-> Loose at @p tightLoose (others neutral), computed independently on a stack-local matrix.

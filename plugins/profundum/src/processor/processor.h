@@ -10,7 +10,7 @@
 // A thin wrapper around Krate::DSP::ProfundumEngine (heap-owned, FR-022): one
 // event input, one stereo output, no audio input (FR-021). The only operation
 // after the engine's TruePeakLimiter is a smoothed output gain in [0, 1]
-// (FR-028). Latency = the limiter look-ahead, 64 samples (FR-032).
+// (FR-028). Latency = the limiter look-ahead, 1.4512 ms (64 samples at 44.1 kHz; FR-032, R9 (a)).
 //
 // The implementation is processor.cpp (plan section 2.5).
 // ==============================================================================

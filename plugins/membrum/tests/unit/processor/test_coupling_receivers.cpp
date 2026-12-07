@@ -18,7 +18,11 @@
 
 #include "coupling_integration_fixture.h"
 
+#include "dsp/default_kit.h"
+#include "dsp/macro_offsets.h"
+#include "dsp/pad_category.h"
 #include "dsp/pad_config.h"
+#include "dsp/pad_receivers.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
 #include "preset_save_support.h"
@@ -35,8 +39,10 @@
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -527,5 +533,83 @@ TEST_CASE("Receiver coupling allocates nothing on the audio thread",
             fix.events.clear();
         }
         CHECK(scope.getAllocationCount() == 0);
+    }
+}
+
+// Block-rate T5.35 (BR-086): the wire noise is white noise in a band fixed in
+// Hz, so without a rate factor its power falls as 1 / fs (about 2 dB down at
+// 88.2 kHz, 4 to 6 dB at 192 kHz). The bank is driven directly, with the same
+// drive at every rate; the wire component is the Snare receiver's output
+// minus the same receiver configured as a Tom (same modes, no wires). Bar:
+// within 0.5 dB of Membrum's 48 kHz level reference (ruling R12) at every rate.
+TEST_CASE("Snare-wire buzz keeps its level at every sample rate",
+          "[coupling][receiver][block-rate]")
+{
+    constexpr int kSrcPad   = 0;
+    constexpr int kSnarePad = 2;
+    constexpr int kBlock    = 512;
+    std::array<Membrum::PadConfig, Membrum::kNumPads> pads{};
+    Membrum::DefaultKit::apply(pads);
+    const Membrum::PadConfig snareCfg = Membrum::applyMacroOffsets(pads[kSnarePad]);
+
+    float gain[Membrum::kNumPads][Membrum::kNumPads]{};
+    gain[kSrcPad][kSnarePad] = 1.0f;
+
+    // Pad kSnarePad's left output for a 0.3 s sine burst at its first mode.
+    const auto render = [&](double fs, Membrum::PadCategory category) {
+        Membrum::PadReceiverBank bank;
+        bank.prepare(fs, kBlock);
+        bank.setGlobalAmount(1.0f);
+        bank.reset();  // the Global Coupling smoother at its target
+        bank.configurePad(kSnarePad, snareCfg, category, 1.0f, 1.0f);
+        const double f0 = bank.modeFrequency(kSnarePad, 0);
+        REQUIRE(f0 > 0.0);
+        const int burst = static_cast<int>(0.3 * fs);
+        const int total = burst + static_cast<int>(0.1 * fs);
+        std::vector<float> drive(static_cast<std::size_t>(total), 0.0f);
+        for (int s = 0; s < burst; ++s)
+            drive[static_cast<std::size_t>(s)] = static_cast<float>(
+                0.01 * std::sin(2.0 * 3.14159265358979323846 * f0 * s / fs));
+        const std::vector<float> zeros(static_cast<std::size_t>(kBlock), 0.0f);
+        std::vector<float> outL(static_cast<std::size_t>(total), 0.0f);
+        std::vector<float> outR(static_cast<std::size_t>(total), 0.0f);
+        std::array<const float*, Membrum::kNumPads> src{};
+        for (int pos = 0; pos < total; pos += kBlock)
+        {
+            const int n = std::min(kBlock, total - pos);
+            src.fill(zeros.data());
+            src[kSrcPad] = drive.data() + pos;
+            bank.process(src.data(), 1u << kSrcPad, gain, outL.data() + pos,
+                         outR.data() + pos, n);
+        }
+        return outL;
+    };
+
+    // RMS of the wire component over the burst after its first 50 ms.
+    const auto wireRms = [&](double fs) {
+        const std::vector<float> snare = render(fs, Membrum::PadCategory::Snare);
+        const std::vector<float> tom   = render(fs, Membrum::PadCategory::Tom);
+        const int from = static_cast<int>(0.05 * fs);
+        const int to   = static_cast<int>(0.3 * fs);
+        double sum = 0.0;
+        for (int s = from; s < to; ++s)
+        {
+            const double d = static_cast<double>(snare[static_cast<std::size_t>(s)])
+                           - static_cast<double>(tom[static_cast<std::size_t>(s)]);
+            sum += d * d;
+        }
+        return std::sqrt(sum / static_cast<double>(to - from));
+    };
+
+    const double ref = wireRms(48000.0);
+    INFO("48 kHz wire RMS " << ref);
+    REQUIRE(ref > 1.0e-4);  // the wires sound
+
+    for (const double fs : {44100.0, 88200.0, 96000.0, 176400.0, 192000.0})
+    {
+        const double rms = wireRms(fs);
+        const double db = 20.0 * std::log10(std::max(rms, 1.0e-30) / ref);
+        INFO("fs " << fs << ": wire RMS " << rms << ", " << db << " dB re 48 kHz");
+        CHECK(std::abs(db) <= 0.5);
     }
 }

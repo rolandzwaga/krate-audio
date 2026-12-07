@@ -22,6 +22,7 @@
 #include <krate/dsp/processors/feedback_distortion.h>
 #include <krate/dsp/processors/aliasing_effect.h>
 #include <krate/dsp/processors/spectral_distortion.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/processors/fractal_distortion.h>
 #include <krate/dsp/processors/formant_distortion.h>
 #include <krate/dsp/processors/granular_distortion.h>
@@ -40,6 +41,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <algorithm>
 
 namespace Disrumpo {
@@ -263,8 +265,8 @@ public:
     /// Every member's buffers are sized for sampleRate * maxOversampleFactor, so
     /// setProcessingRate() can later move the adapter to any rate up to that
     /// without allocating. Processing starts at sampleRate. SpectralDistortion
-    /// allocates in its prepare(), so it is prepared once, at sampleRate, and is
-    /// not re-rated (Spectral recommends 1x, distortion_types.h).
+    /// allocates in its prepare(), so it is prepared once, at sampleRate (its FFT
+    /// size follows that rate); a clocked rate re-labels only its bins (setSampleRate).
     /// @param sampleRate Processing sample rate (the host rate for an oversampling owner)
     /// @param maxBlockSize Maximum block size for block-based processors
     /// @param maxOversampleFactor Highest factor setProcessingRate() may be given
@@ -353,15 +355,21 @@ public:
     [[nodiscard]] int getProcessingLatency() const noexcept;
 
     /// @brief The latency a prepared adapter of @p type with FFT size @p fftSize reports
-    /// (getProcessingLatency), without an adapter: Spectral's active FFT size (the next power
-    /// of two from SpectralDistortion's 256, at most kSpectralMaxFftSize) - 1, else 0.
-    [[nodiscard]] static int latencyFor(DistortionType type, int fftSize) noexcept {
+    /// (getProcessingLatency) at host rate @p hostRate, without an adapter. Spectral: the slot's
+    /// size at 44.1 kHz (the next power of two from SpectralDistortion's 256, at most
+    /// kSpectralMaxFftSize) - 1, as the same ms at @p hostRate (referenceScaledSamples, ruling
+    /// R14 (a)), and never below the STFT's own latency there (its size scale x size - 1, which
+    /// exceeds the exact ms by 1 / 3 samples at 88.2 / 176.4 kHz); else 0.
+    [[nodiscard]] static int latencyFor(DistortionType type, int fftSize, double hostRate) noexcept {
         if (type != DistortionType::Spectral) return 0;
         constexpr std::size_t kSpectralMinFftSize = Krate::DSP::SpectralDistortion::kMinFFTSize;
         std::size_t pow2 = kSpectralMinFftSize;
         const auto requested = static_cast<std::size_t>(fftSize);  // as updateBlockLatency passes it
         while (pow2 < requested && pow2 < kSpectralMaxFftSize) pow2 <<= 1;
-        return std::clamp(static_cast<int>(pow2) - 1, 0, kMaxLatencySamples);
+        const auto own =
+            static_cast<std::int64_t>(pow2 * Krate::DSP::SpectralDistortion::fftSizeScaleFor(hostRate)) - 1;
+        const std::int64_t target = Krate::DSP::referenceScaledSamples(static_cast<double>(pow2 - 1), hostRate);
+        return static_cast<int>(std::clamp<std::int64_t>(std::max(own, target), 0, kMaxLatencySamples));
     }
 
     /// @brief Pad the output to a total latency of @p samples (clocked samples, clamped
@@ -420,8 +428,11 @@ public:
     /// slot 1: 512..4096). SpectralDistortion is allocated for it once in prepare().
     static constexpr std::size_t kSpectralMaxFftSize = 4096;
 
-    /// Largest latency an adapter can have or be aligned to: Spectral at the largest FFT size.
-    static constexpr int kMaxLatencySamples = static_cast<int>(kSpectralMaxFftSize) - 1;
+    /// Largest latency an adapter can have or be aligned to: Spectral at the largest FFT size,
+    /// in the same ms at 192 kHz: referenceScaledSamples(4095, 192000) = 17829 (rounded, R14 (a)).
+    static constexpr int kMaxLatencySamples =
+        static_cast<int>(((static_cast<std::int64_t>(kSpectralMaxFftSize) - 1) * 192000 + 22050) / 44100);
+    static_assert(kMaxLatencySamples == 17829);
 
     /// Drive below which the wet path is blended in by drive / kDriveBlendFull
     /// (D-014); at and above it the drive gate is fully open.
@@ -432,7 +443,8 @@ private:
     // Internal Processing
     // =========================================================================
 
-    /// @brief Prepare every member except SpectralDistortion for @p rate (sets sampleRate_).
+    /// @brief Prepare every member for @p rate (sets sampleRate_); SpectralDistortion only
+    /// re-labels its bins (setSampleRate), its buffers stay those prepare() allocated.
     void prepareRateDependent(double rate) noexcept;
 
     /// @brief Raw processing for the current type (no mix/tone/DC).
@@ -609,6 +621,10 @@ private:
 
     /// Fixed latency of the active type in clocked samples (Spectral; 0 otherwise)
     int blockLatency_ = 0;
+
+    /// Spectral: blockLatency_ minus the STFT's own latency (0 at 44.1 kHz). The Spectral shaper
+    /// reads its input this much late from dryDelay_, so its output arrives at blockLatency_ (R14 (a))
+    int specPad_ = 0;
 
     /// Total latency the owner aligns the output to (setLatencyAlignment)
     int alignLatency_ = 0;

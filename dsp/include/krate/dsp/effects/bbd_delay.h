@@ -32,6 +32,7 @@
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/lfo.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/processors/saturation_processor.h>
@@ -168,6 +169,13 @@ public:
         maxBlockSize_ = maxBlockSize;
         maxDelayMs_ = std::min(maxDelayMs, kMaxDelayMs);
 
+        // Compander one-poles keep their 44.1 kHz time constants (BR-164);
+        // onePoleCoeffAtRate returns the 44.1 kHz value there through a branch.
+        compAttackCoeff_ = static_cast<float>(onePoleCoeffAtRate(kCompAttackCoeffAt44k1, sampleRate));
+        compReleaseCoeff_ = static_cast<float>(onePoleCoeffAtRate(kCompReleaseCoeffAt44k1, sampleRate));
+        expAttackCoeff_ = static_cast<float>(onePoleCoeffAtRate(kExpAttackCoeffAt44k1, sampleRate));
+        expReleaseCoeff_ = static_cast<float>(onePoleCoeffAtRate(kExpReleaseCoeffAt44k1, sampleRate));
+
         // Prepare FeedbackNetwork
         feedbackNetwork_.prepare(sampleRate, maxBlockSize, maxDelayMs_);
         feedbackNetwork_.setFilterEnabled(true);
@@ -232,6 +240,19 @@ public:
     /// @brief Check if prepared for processing
     [[nodiscard]] bool isPrepared() const noexcept {
         return prepared_;
+    }
+
+    /// @brief The compander's one-pole coefficients at the prepared rate (y += a (x - y))
+    struct CompanderCoefficients {
+        float compAttack;
+        float compRelease;
+        float expAttack;
+        float expRelease;
+    };
+
+    /// @brief The compander's coefficients at the prepared rate (BR-164)
+    [[nodiscard]] CompanderCoefficients companderCoefficients() const noexcept {
+        return {compAttackCoeff_, compReleaseCoeff_, expAttackCoeff_, expReleaseCoeff_};
     }
 
     // =========================================================================
@@ -596,13 +617,10 @@ private:
         float inputLevel = std::max(std::abs(left), std::abs(right));
 
         // Update envelope with fast attack, slow release
-        constexpr float attackCoeff = 0.01f;
-        constexpr float releaseCoeff = 0.0001f;
-
         if (inputLevel > compressorEnvelope_) {
-            compressorEnvelope_ += attackCoeff * (inputLevel - compressorEnvelope_);
+            compressorEnvelope_ += compAttackCoeff_ * (inputLevel - compressorEnvelope_);
         } else {
-            compressorEnvelope_ += releaseCoeff * (inputLevel - compressorEnvelope_);
+            compressorEnvelope_ += compReleaseCoeff_ * (inputLevel - compressorEnvelope_);
         }
 
         // Apply compression scaled by age
@@ -624,13 +642,10 @@ private:
         float inputLevel = std::max(std::abs(left), std::abs(right));
 
         // Update envelope with slow attack, fast release (creates pumping)
-        constexpr float attackCoeff = 0.0001f;
-        constexpr float releaseCoeff = 0.001f;
-
         if (inputLevel > expanderEnvelope_) {
-            expanderEnvelope_ += attackCoeff * (inputLevel - expanderEnvelope_);
+            expanderEnvelope_ += expAttackCoeff_ * (inputLevel - expanderEnvelope_);
         } else {
-            expanderEnvelope_ += releaseCoeff * (inputLevel - expanderEnvelope_);
+            expanderEnvelope_ += expReleaseCoeff_ * (inputLevel - expanderEnvelope_);
         }
 
         // Apply expansion scaled by age
@@ -684,6 +699,17 @@ private:
     // Compander state (FR-030 to FR-032)
     float compressorEnvelope_ = 0.0f;
     float expanderEnvelope_ = 0.0f;
+
+    // Compander one-pole coefficients voiced at 44.1 kHz (BR-164) and their
+    // values at the prepared rate (same time constants in ms)
+    static constexpr float kCompAttackCoeffAt44k1 = 0.01f;    ///< 2.26 ms
+    static constexpr float kCompReleaseCoeffAt44k1 = 0.0001f; ///< 227 ms
+    static constexpr float kExpAttackCoeffAt44k1 = 0.0001f;   ///< 227 ms
+    static constexpr float kExpReleaseCoeffAt44k1 = 0.001f;   ///< 22.7 ms
+    float compAttackCoeff_ = kCompAttackCoeffAt44k1;
+    float compReleaseCoeff_ = kCompReleaseCoeffAt44k1;
+    float expAttackCoeff_ = kExpAttackCoeffAt44k1;
+    float expReleaseCoeff_ = kExpReleaseCoeffAt44k1;
 
     // Dry signal buffer for mixing (avoid allocation in process)
     std::array<float, kMaxDryBufferSize> dryBufferL_ = {};

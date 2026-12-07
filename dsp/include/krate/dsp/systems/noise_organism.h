@@ -90,6 +90,7 @@
 #include <krate/dsp/core/grain_envelope.h>       // L0 GrainEnvelope::generate / ::lookup
 #include <krate/dsp/core/noise_color.h> // L0 NoiseColor
 #include <krate/dsp/core/random.h>               // L0 Xorshift32, deriveStreamSeed
+#include <krate/dsp/core/rate_reference.h>       // L0 kVoicingReferenceRateHz
 // L1 - nextPowerOf2 (delay_line.h:26), the one piece of the S12 memory formula
 // getAllocatedBytes() must reproduce exactly: TimeVaryingCombBank sizes every
 // one of its kMaxCombs lines through DelayLine::prepare (delay_line.h:267-278).
@@ -249,6 +250,7 @@ public:
             // (noise_generator.h:135); every other sub-component takes a double.
             slot.generator.prepare(sampleRateF, config_.maxBlockSamples);
             slot.carrier.prepare(sampleRate_);
+            slot.carrier.setReferenceRate(kVoicingReferenceRateHz);  // BR-043, BR-180
             slot.resonators.prepare(sampleRate_);
             slot.combs.prepare(sampleRate_, config_.maxCombDelayMs);
             slot.filter.prepare(sampleRate_, config_.maxBlockSamples);

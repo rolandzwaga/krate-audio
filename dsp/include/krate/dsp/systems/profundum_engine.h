@@ -89,8 +89,9 @@ struct ProfundumEngineConfig {
     ProfundumNonlinearPlacement placement = ProfundumNonlinearPlacement::PerVoice;
     bool dynamicsOversampling = true;            // FR-082: the engine turns the MassDynamics opt-in on
     std::size_t dynamicsOversamplingFactor = 4;  // FR-082 (Q4 refinement after P-3, 2026-10-20): the compressor's
-                                                 // sidechain at 4x at every sample rate (T029: the gain is applied
-                                                 // at the base rate, so no rate ceiling binds; T023 note)
+                                                 // sidechain at 4x requested (T029: the gain is applied at the base
+                                                 // rate; T023 note); MassDynamics caps it at a 192 kHz sidechain
+                                                 // (4x to 48 kHz, 2x to 96 kHz, off above; block-rate T5.24)
     ProfundumEngineSeams seams{};
 };
 
@@ -106,9 +107,15 @@ public:
     static constexpr std::size_t kMaxQueuedEvents = 256;         // C-9
     static constexpr std::size_t kNumMidiNotes = 128;            // C-9 pending-release flags
     static constexpr float kDcCutoffHz = 5.0f;                   // the Phase 6 chain value (C-10 there)
-    /// G14-1 (user ruling 2026-10-21): the TruePeakLimiter's opt-in look-ahead, in samples at every rate
-    /// (1.33 ms at 48 kHz). The engine's output lags its input by this amount; latencySamples() reports it.
-    static constexpr std::size_t kLimiterLookaheadSamples = 64;
+    /// G14-1 (user ruling 2026-10-21) as amended by R9 (a) (block-rate audit, user ruling 2026-12-06): the TruePeakLimiter's
+    /// opt-in look-ahead is a time, 1.4512 ms = 64 samples at 44.1 kHz, the reference rate (70, 128, 139, 256, 279
+    /// samples at 48 / 88.2 / 96 / 176.4 / 192 kHz). The engine's output lags its input by this amount;
+    /// latencySamples() reports it once prepared, limiterLookaheadSamplesAt(fs) at any rate.
+    static constexpr double kLimiterLookaheadMs = 64.0 * 1000.0 / 44100.0;
+    /// The look-ahead in samples at `fs`: exactly what the limiter resolves in prepare() (the same function).
+    [[nodiscard]] static std::size_t limiterLookaheadSamplesAt(double fs) noexcept {
+        return TruePeakLimiter::lookaheadSamplesForMs(kLimiterLookaheadMs, fs);
+    }
     static constexpr float kMinCeilingDb = -12.0f;
     static constexpr float kMaxCeilingDb = 0.0f;
     static constexpr float kDefaultCeilingDb = TruePeakLimiter::kDefaultCeilingDb;   // -1 dBTP
@@ -190,7 +197,7 @@ public:
         dcL_.prepare(fs, kDcCutoffHz);
         dcR_.prepare(fs, kDcCutoffHz);
         limiter_.setCeilingDb(pending_.ceilingDb);
-        limiter_.setLookaheadSamples(kLimiterLookaheadSamples);   // G14-1 (configuration-time, before prepare)
+        limiter_.setLookaheadMs(kLimiterLookaheadMs);   // G14-1 / R9 (a) (configuration-time, before prepare)
         limiter_.prepare(fs, kControlInterval);
         limiter_.setHalfbandDetector(true);   // T029 hot spot #3 (evidence/probes/p1-hotspots.md)
         // C-14 PostSum stages (snap setters before prepare, the Phase 8 fixture rule).
@@ -454,8 +461,8 @@ public:
         }
     }
 
-    /// FR-025 as amended by G14-1 (user ruling 2026-10-21): the output lags the input by the limiter's
-    /// look-ahead (kLimiterLookaheadSamples once prepared; 0 before prepare), the only latency in the chain.
+    /// FR-025 as amended by G14-1 (user ruling 2026-10-21) and R9 (a): the output lags the input by the limiter's
+    /// look-ahead (limiterLookaheadSamplesAt(the prepared rate); 0 before prepare), the only latency in the chain.
     [[nodiscard]] std::size_t latencySamples() const noexcept { return limiter_.lookaheadSamples(); }
     /// C-9 diagnostic: note-ons dropped by a full queue since the last prepare / reset.
     [[nodiscard]] std::uint64_t droppedEvents() const noexcept { return dropped_; }

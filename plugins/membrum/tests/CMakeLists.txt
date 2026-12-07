@@ -33,6 +33,7 @@ add_executable(membrum_tests
     unit/exciters/test_clap_exciter.cpp
     unit/exciters/test_friction_exciter.cpp
     unit/exciters/test_sustained_bow_and_inject.cpp
+    unit/exciters/test_friction_clap_rate_level.cpp
     unit/exciters/test_fm_impulse_exciter.cpp
     unit/exciters/test_feedback_exciter.cpp
     unit/exciters/test_velocity_mapping.cpp

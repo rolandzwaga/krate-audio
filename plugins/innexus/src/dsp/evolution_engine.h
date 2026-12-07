@@ -15,6 +15,7 @@
 #include <krate/dsp/processors/harmonic_types.h>
 #include <krate/dsp/processors/residual_types.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
 #include <array>
@@ -48,6 +49,11 @@ public:
     void prepare(double sampleRate) noexcept
     {
         inverseSampleRate_ = 1.0 / sampleRate;
+        // BR-067: the RandomWalk is a diffusion, its step scales with sqrt(dt).
+        // Exactly 1 at the 44.1 kHz voicing reference by a branch (fast-math).
+        walkStepScale_ = (sampleRate == Krate::DSP::kVoicingReferenceRateHz)
+                             ? 1.0
+                             : std::sqrt(sampleRate / Krate::DSP::kVoicingReferenceRateHz);
     }
 
     /// @brief Reset phase and direction to initial state.
@@ -144,8 +150,10 @@ public:
         case EvolutionMode::RandomWalk:
         {
             // Random bipolar step scaled by speed and 0.1 factor
-            // (data-model.md: limits max per-sample step)
-            double step = static_cast<double>(rng_.nextFloat()) * phaseIncrement * 0.1;
+            // (data-model.md: limits max per-sample step), times
+            // sqrt(fs / 44100) so the spread in time matches 44.1 kHz (BR-067)
+            double step = static_cast<double>(rng_.nextFloat()) * phaseIncrement * 0.1
+                        * walkStepScale_;
             phase_ += step;
             phase_ = std::clamp(phase_, 0.0, 1.0 - 1e-7);
             break;
@@ -270,6 +278,7 @@ private:
     float depth_ = 0.5f;
     float manualOffset_ = 0.0f;
     double inverseSampleRate_ = 1.0 / 44100.0;
+    double walkStepScale_ = 1.0; ///< sqrt(fs / 44100), see prepare() (BR-067)
 
     int numWaypoints_ = 0;
     std::array<int, 8> waypointIndices_{};

@@ -93,6 +93,9 @@ add_executable(gradus_tests
     # Audition voices render between events with a smoothed gain (block-rate T3.24: BR-073, BR-195, BR-197)
     unit/processor/audition_segmented_render_test.cpp
 
+    # The audition voice keeps its level and spectrum at every rate (block-rate T5.40: BR-200)
+    unit/processor/audition_rate_level_test.cpp
+
     # process() runs with FTZ / DAZ whatever the caller's floating-point mode ([gradus][numerics][denormal])
     unit/processor/denormal_mode_test.cpp
 

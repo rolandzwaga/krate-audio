@@ -86,10 +86,15 @@ public:
         // R the gain ramp: N, or N - kInterpHalfTaps with the interpolating detector (MB-241).
         // Block-rate T5.1: a look-ahead given in ms resolves here, at this rate.
         if (lookaheadMsRequested_ >= 0.0)
+            lookaheadRequested_ = lookaheadSamplesForMs(lookaheadMsRequested_, sampleRate);
+        if (lookaheadMsRequested_ > 0.0)
         {
-            const double samples = std::clamp(lookaheadMsRequested_ * sampleRate / 1000.0, 0.0,
-                                              static_cast<double>(kMaxLookaheadSamples));
-            lookaheadRequested_ = static_cast<std::size_t>(std::llround(samples));
+            // T5.47: a time resolves to another sample count at every rate, so the windows hold the largest one
+            // from the first prepare on and a re-prepare at a new rate allocates nothing (ProfundumEngine C-15).
+            laDelayL_.reserve(kMaxLookaheadSamples);
+            laDelayR_.reserve(kMaxLookaheadSamples);
+            laReq_.reserve(kMaxLookaheadSamples + 1);
+            laMin_.reserve(kMaxLookaheadSamples);
         }
         lookahead_ = lookaheadRequested_;
         interpEngaged_ = interpRequested_ && lookahead_ >= 2 * kInterpHalfTaps;
@@ -164,6 +169,14 @@ public:
     void setLookaheadMs(double ms) noexcept
     {
         lookaheadMsRequested_ = (detail::isFinite(ms) && ms > 0.0) ? ms : 0.0;
+    }
+    /// The samples a look-ahead of `ms` resolves to at `sampleRate`: llround(ms x fs / 1000), clamped to
+    /// [0, kMaxLookaheadSamples]. prepare() uses exactly this, so an owner can report the latency of a rate
+    /// before (or without) preparing at it (block-rate audit T5.47).
+    [[nodiscard]] static std::size_t lookaheadSamplesForMs(double ms, double sampleRate) noexcept
+    {
+        const double samples = std::clamp(ms * sampleRate / 1000.0, 0.0, static_cast<double>(kMaxLookaheadSamples));
+        return static_cast<std::size_t>(std::llround(samples));
     }
     /// The look-ahead engaged by the last prepare() (0 when off).
     [[nodiscard]] std::size_t lookaheadSamples() const noexcept { return lookahead_; }

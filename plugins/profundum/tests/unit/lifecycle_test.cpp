@@ -106,8 +106,22 @@ std::size_t aboveCount(std::span<const float> x, std::size_t from, float level) 
 
 // ---- T013 helpers ----
 
-constexpr std::uint32_t kExpectedLatency = 64;
-static_assert(kExpectedLatency == Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples);
+// Block-rate T5.47 (ruling R9 (a)): the latency is the limiter look-ahead, 1.4512 ms: 64 samples at 44.1 kHz (the
+// reference rate, and the value before any accepted setupProcessing), the same milliseconds at every accepted rate.
+struct LatencyAtRate {
+    double fs;
+    std::uint32_t samples;
+};
+constexpr std::array<LatencyAtRate, 6> kExpectedLatency{{
+    {.fs = 22050.0, .samples = 32u},
+    {.fs = 44100.0, .samples = 64u},
+    {.fs = 48000.0, .samples = 70u},
+    {.fs = 88200.0, .samples = 128u},
+    {.fs = 96000.0, .samples = 139u},
+    {.fs = 192000.0, .samples = 279u},
+}};
+constexpr std::uint32_t kLatencyAt44k1 = 64u;
+constexpr std::uint32_t kLatencyAt48k = 70u;
 constexpr std::size_t kBlock = 512;
 constexpr float kSentinel = 0.123f;
 
@@ -122,33 +136,32 @@ Steinberg::tresult setupAt(::Profundum::Processor& p, double sampleRate,
     return p.setupProcessing(setup);
 }
 
-void requireLatency64(::Profundum::Processor& p) {
-    REQUIRE(p.getLatencySamples() == kExpectedLatency);
-    REQUIRE(static_cast<std::size_t>(p.getLatencySamples()) ==
-            Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples);
+void requireLatency(::Profundum::Processor& p, std::uint32_t expected) {
+    REQUIRE(p.getLatencySamples() == expected);
 }
 
 // SC-014: the Latency sequence from "after initialize" up to (not including) terminate().
 void runLatencySequence(ProcessorFixture& f) {
     ::Profundum::Processor& p = *f.proc;
-    requireLatency64(p);  // after initialize, before any setup
+    requireLatency(p, kLatencyAt44k1);  // after initialize, before any setup
 
-    constexpr std::array<double, 6> kRates{22050.0, 44100.0, 48000.0, 88200.0, 96000.0, 192000.0};
-    for (const double sr : kRates) {
-        INFO("fs = " << sr);
-        REQUIRE(setupAt(p, sr) == Steinberg::kResultOk);
-        requireLatency64(p);
+    for (const LatencyAtRate& row : kExpectedLatency) {
+        INFO("fs = " << row.fs);
+        REQUIRE(setupAt(p, row.fs) == Steinberg::kResultOk);
+        requireLatency(p, row.samples);
+        REQUIRE(static_cast<std::size_t>(row.samples) ==
+                Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(row.fs));
         REQUIRE(p.engineForTest() != nullptr);
         REQUIRE(static_cast<std::size_t>(p.getLatencySamples()) == p.engineForTest()->latencySamples());
     }
 
     REQUIRE(setupAt(p, 44100.0) == Steinberg::kResultOk);  // a second setup
-    requireLatency64(p);
+    requireLatency(p, kLatencyAt44k1);
     REQUIRE(static_cast<std::size_t>(p.getLatencySamples()) == p.engineForTest()->latencySamples());
 
     p.setActive(0u);
     p.setActive(1u);
-    requireLatency64(p);
+    requireLatency(p, kLatencyAt44k1);  // constant regardless of prepared_ at one rate
 
     constexpr std::array<Steinberg::Vst::ParamID, 8> kIds{
         ::Profundum::kOutputGainId,    ::Profundum::kVoiceModeId,      ::Profundum::kPolyphonyId,
@@ -161,11 +174,11 @@ void runLatencySequence(ProcessorFixture& f) {
         pc.clear();
         pc.addChange(id, 0.7);
         REQUIRE(f.processNoOutputs(&pc) == Steinberg::kResultOk);
-        requireLatency64(p);
+        requireLatency(p, kLatencyAt44k1);
     }
 
-    REQUIRE(setupAt(p, 384000.0) == Steinberg::kResultFalse);  // a refused rate
-    requireLatency64(p);
+    REQUIRE(setupAt(p, 384000.0) == Steinberg::kResultFalse);  // a refused rate keeps the last accepted one
+    requireLatency(p, kLatencyAt44k1);
 }
 
 // One 512 block carrying NoteOn(E1) @0 with both channels pre-filled with the sentinel. Requires the not-ready
@@ -470,7 +483,7 @@ TEST_CASE("Profundum_ProcessorLifecycle", "[profundum][processor]") {
             INFO((f == &prepared ? "prepared at 48 kHz" : "never prepared"));
             REQUIRE(setupAt(*f->proc, 48000.0, Steinberg::Vst::kSample64) == Steinberg::kResultFalse);
             requireNotReadyBlock(*f);
-            requireLatency64(*f->proc);
+            requireLatency(*f->proc, f == &prepared ? kLatencyAt48k : kLatencyAt44k1);  // the last accepted rate
             requireRecoveryRender(*f);  // step 4 (T014)
         }
     }
@@ -485,7 +498,7 @@ TEST_CASE("Profundum_ProcessorLifecycle", "[profundum][processor]") {
                 INFO("rate " << sr << (f == &prepared ? ", prepared at 48 kHz" : ", never prepared"));
                 REQUIRE(setupAt(*f->proc, sr) == Steinberg::kResultFalse);
                 requireNotReadyBlock(*f);
-                requireLatency64(*f->proc);
+                requireLatency(*f->proc, f == &prepared ? kLatencyAt48k : kLatencyAt44k1);  // the last accepted rate
                 requireRecoveryRender(*f);  // the recovery arm (T014)
             }
         }
@@ -549,9 +562,11 @@ TEST_CASE("Profundum_ProcessorLifecycle", "[profundum][processor]") {
 
     // ---- T014: the render loop ----
 
-    SECTION("LatencyIsReal") {  // SC-014 reality check: the onset lags the NoteOn by the 64-sample look-ahead
+    SECTION("LatencyIsReal") {  // SC-014 reality check: the onset lags the NoteOn by the reported look-ahead
         ProcessorFixture f;
         REQUIRE(f.prepare(48000.0) == Steinberg::kResultOk);
+        REQUIRE(f.proc->getLatencySamples() == kLatencyAt48k);
+        constexpr auto latency = static_cast<std::int64_t>(kLatencyAt48k);
         f.reserveCapture(kBlock);
         Krate::Test::EventList ev;
         ev.addNoteOn(kE1, kVelocity100, 0);
@@ -565,9 +580,10 @@ TEST_CASE("Profundum_ProcessorLifecycle", "[profundum][processor]") {
                 break;
             }
         }
-        WARN("SC-014 LatencyIsReal: first non-zero sample index = " << onset << " (bar [64, 68])");
-        REQUIRE(onset >= 64);
-        REQUIRE(onset <= 68);
+        WARN("SC-014 LatencyIsReal: first non-zero sample index = " << onset << " (bar [" << latency << ", "
+                                                                     << latency + 4 << "])");
+        REQUIRE(onset >= latency);
+        REQUIRE(onset <= latency + 4);
     }
 
     SECTION("Guards") {  // SC-017.1, FR-030 guards 2-6

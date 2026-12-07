@@ -23,6 +23,7 @@
 #pragma once
 
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/systems/character_processor.h>
 #include <krate/dsp/systems/tap_manager.h>
@@ -195,6 +196,10 @@ public:
     // FR-023: Splice artifact constants
     static constexpr float kSpliceClickDurationMs = 2.0f;  ///< Duration of splice click
     static constexpr float kSpliceMaxLevel = 0.15f;  ///< Maximum splice artifact level (-16dB)
+    /// Click length at 44.1 kHz: 2 ms truncated to samples, as voiced (0.002 x 44100 = 88.2)
+    static constexpr size_t kSpliceClickSamplesAt44k1 = 88;
+    /// Capacity of the resampled click (2 ms up to 512 kHz)
+    static constexpr size_t kMaxSpliceClickSamples = 1024;
 
     // =========================================================================
     // Construction / Destruction
@@ -254,6 +259,30 @@ public:
 
         feedbackSmoother_.snapTo(feedback_);
         mixSmoother_.snapTo(mix_);
+
+        // Splice click (BR-166): the 44.1 kHz click waveform in time at every rate.
+        // At 44.1 kHz generateSpliceClick() keeps today's expression (a branch);
+        // elsewhere it reads the 44.1 kHz click band-limited (sinc) resampled to
+        // this rate, so its in-band level and spectrum match.
+        spliceAtReference_ = (sampleRate == kVoicingReferenceRateHz);
+        const std::int64_t clickSamples = referenceScaledSamples(
+            static_cast<double>(kSpliceClickDurationMs) * 0.001 * kVoicingReferenceRateHz, sampleRate);
+        spliceClickSamples_ = std::min(static_cast<size_t>(std::max<std::int64_t>(clickSamples, 0)),
+                                       kMaxSpliceClickSamples);
+        spliceClickTable_.fill(0.0f);
+        if (!spliceAtReference_) {
+            constexpr double kPi = 3.14159265358979323846;
+            for (size_t i = 0; i < spliceClickSamples_; ++i) {
+                const double t44 = static_cast<double>(i) * kVoicingReferenceRateHz / sampleRate;
+                double sum = 0.0;
+                for (size_t k = 0; k < kSpliceClickSamplesAt44k1; ++k) {
+                    const double d = kPi * (t44 - static_cast<double>(k));
+                    const double sinc = (std::abs(d) < 1e-9) ? 1.0 : std::sin(d) / d;
+                    sum += static_cast<double>(spliceClickWaveform44k1(k, kSpliceClickSamplesAt44k1)) * sinc;
+                }
+                spliceClickTable_[i] = static_cast<float>(sum);
+            }
+        }
 
         prepared_ = true;
     }
@@ -424,6 +453,51 @@ public:
         return spliceIntensity_;
     }
 
+    /// @brief The splice click as voiced at 44.1 kHz, before intensity and level
+    /// (envelope x click pattern)
+    /// @param index Sample within the click at 44.1 kHz
+    /// @param clickSamplesAt44k1 Length of the click at 44.1 kHz
+    /// @return The waveform sample; 0 outside [0, clickSamplesAt44k1)
+    [[nodiscard]] static float spliceClickWaveform44k1(std::size_t index,
+                                                       std::size_t clickSamplesAt44k1) noexcept {
+        if (index >= clickSamplesAt44k1) return 0.0f;
+
+        // Generate a short transient/click
+        // Using a simple decaying impulse with some randomness
+        const float position = static_cast<float>(index) / static_cast<float>(clickSamplesAt44k1);
+
+        // Quick attack, exponential decay envelope
+        float envelope = 0.0f;
+        if (position < 0.1f) {
+            // Attack phase
+            envelope = position / 0.1f;
+        } else {
+            // Decay phase
+            envelope = std::exp(-5.0f * (position - 0.1f));
+        }
+
+        // Add some "click" character with a mix of impulse and noise
+        float click = 0.0f;
+        if (index == 0) {
+            click = 1.0f;  // Initial impulse
+        } else {
+            // Decaying noise-like component
+            // Simple pseudo-random using sample position
+            const uint32_t seed = static_cast<uint32_t>(index * 1103515245 + 12345);
+            const float noise = (static_cast<float>(seed % 1000) / 500.0f) - 1.0f;
+            click = noise * 0.5f;
+        }
+
+        return click * envelope;
+    }
+
+    /// @brief One sample of the splice click at the prepared rate, at the current
+    /// intensity (the value process() adds); 0 past the click's end
+    [[nodiscard]] float spliceClickSample(std::size_t sampleInClick) const noexcept {
+        if (sampleInClick >= spliceClickSamples_) return 0.0f;
+        return generateSpliceClick(sampleInClick, spliceClickSamples_);
+    }
+
     // =========================================================================
     // Echo Heads (FR-015 to FR-020)
     // =========================================================================
@@ -527,8 +601,7 @@ public:
         }
 
         // Calculate splice click duration in samples
-        const size_t spliceClickSamples = static_cast<size_t>(
-            kSpliceClickDurationMs * 0.001 * sampleRate_);
+        const size_t spliceClickSamples = spliceClickSamples_;
 
         // Save dry signal BEFORE processing (required for dry/wet mix)
         // Use stack-allocated temp buffers for real-time safety
@@ -607,8 +680,7 @@ public:
         if (!prepared_ || numSamples == 0) return;
 
         // Calculate splice click duration in samples
-        const size_t spliceClickSamples = static_cast<size_t>(
-            kSpliceClickDurationMs * 0.001 * sampleRate_);
+        const size_t spliceClickSamples = spliceClickSamples_;
 
         // Save dry signal BEFORE processing (required for dry/wet mix)
         constexpr size_t kMaxBlockSize = 4096;
@@ -774,34 +846,12 @@ private:
     /// @return Artifact sample value
     [[nodiscard]] float generateSpliceClick(size_t sampleInClick, size_t clickDurationSamples) const noexcept {
         if (clickDurationSamples == 0) return 0.0f;
-
-        // Generate a short transient/click
-        // Using a simple decaying impulse with some randomness
-        const float position = static_cast<float>(sampleInClick) / static_cast<float>(clickDurationSamples);
-
-        // Quick attack, exponential decay envelope
-        float envelope = 0.0f;
-        if (position < 0.1f) {
-            // Attack phase
-            envelope = position / 0.1f;
-        } else {
-            // Decay phase
-            envelope = std::exp(-5.0f * (position - 0.1f));
+        if (spliceAtReference_) {
+            return spliceClickWaveform44k1(sampleInClick, clickDurationSamples) * spliceIntensity_ *
+                   kSpliceMaxLevel;
         }
-
-        // Add some "click" character with a mix of impulse and noise
-        float click = 0.0f;
-        if (sampleInClick == 0) {
-            click = 1.0f;  // Initial impulse
-        } else {
-            // Decaying noise-like component
-            // Simple pseudo-random using sample position
-            const uint32_t seed = static_cast<uint32_t>(sampleInClick * 1103515245 + 12345);
-            const float noise = (static_cast<float>(seed % 1000) / 500.0f) - 1.0f;
-            click = noise * 0.5f;
-        }
-
-        return click * envelope * spliceIntensity_ * kSpliceMaxLevel;
+        if (sampleInClick >= std::min(clickDurationSamples, spliceClickSamples_)) return 0.0f;
+        return spliceClickTable_[sampleInClick] * spliceIntensity_ * kSpliceMaxLevel;
     }
 
     // =========================================================================
@@ -840,6 +890,9 @@ private:
     bool spliceIntensityManual_ = false; // True if intensity was set manually via setSpliceIntensity
     size_t spliceSampleCounter_ = 0;  // Counter for splice timing
     size_t spliceIntervalSamples_ = 0; // Samples between splice points
+    size_t spliceClickSamples_ = kSpliceClickSamplesAt44k1; // Click length at the prepared rate
+    bool spliceAtReference_ = true;   // Prepared at 44.1 kHz: today's click expression
+    std::array<float, kMaxSpliceClickSamples> spliceClickTable_{}; // 44.1 kHz click at the prepared rate
 
     // Smoothers
     OnePoleSmoother feedbackSmoother_;

@@ -68,6 +68,7 @@ Vorago_BlockRate_Presets_Rate_0|preset:Textures/Smeared Horizon|rate|96k vs 44.1
 Vorago_BlockRate_Presets_Rate_0|preset:Textures/Smeared Horizon|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_0|preset:Textures/Smeared Horizon|rate|96k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|192k vs 44.1k|band_distance_db  # BR-223
+Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|192k vs 44.1k|centroid_pct  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|192k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Presets_Rate_1|preset:Abyss/Lightless|rate|192k vs 44.1k|rms_db  # BR-223
@@ -146,6 +147,7 @@ Vorago_BlockRate_Presets_Rate_1|preset:Textures/Swarm Breath|rate|96k vs 44.1k|p
 Vorago_BlockRate_Presets_Rate_1|preset:Textures/Swarm Breath|rate|96k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Abyss/Stone Gravity|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Abyss/Stone Gravity|rate|192k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Presets_Rate_2|preset:Abyss/Stone Gravity|rate|192k vs 44.1k|peak_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_2|preset:Abyss/Stone Gravity|rate|192k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Abyss/Stone Gravity|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Abyss/Stone Gravity|rate|48k vs 44.1k|latency_ms  # BR-222
@@ -194,6 +196,7 @@ Vorago_BlockRate_Presets_Rate_2|preset:Organisms/Growth Ring|rate|48k vs 44.1k|p
 Vorago_BlockRate_Presets_Rate_2|preset:Organisms/Growth Ring|rate|48k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Organisms/Growth Ring|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Organisms/Growth Ring|rate|96k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Presets_Rate_2|preset:Organisms/Growth Ring|rate|96k vs 44.1k|peak_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_2|preset:Textures/Wind Through Basalt|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Textures/Wind Through Basalt|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_2|preset:Textures/Wind Through Basalt|rate|192k vs 44.1k|peak_db  # BR-223
@@ -248,7 +251,7 @@ Vorago_BlockRate_Presets_Rate_3|preset:Machines/Feeding Loops|rate|48k vs 44.1k|
 Vorago_BlockRate_Presets_Rate_3|preset:Machines/Feeding Loops|rate|48k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_3|preset:Machines/Feeding Loops|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_3|preset:Machines/Feeding Loops|rate|96k vs 44.1k|latency_ms  # BR-222
-Vorago_BlockRate_Presets_Rate_3|preset:Machines/Feeding Loops|rate|96k vs 44.1k|peak_db  # BR-223
+Vorago_BlockRate_Presets_Rate_3|preset:Machines/Feeding Loops|rate|96k vs 44.1k|rms_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_3|preset:Organisms/Singing Colony|rate|192k vs 44.1k|peak_db  # BR-222, BR-223 ruled 2026-12-02
@@ -298,13 +301,14 @@ Vorago_BlockRate_Presets_Rate_4|preset:Machines/Hull Resonance|rate|192k vs 44.1
 Vorago_BlockRate_Presets_Rate_4|preset:Machines/Hull Resonance|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_4|preset:Machines/Hull Resonance|rate|48k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_4|preset:Machines/Hull Resonance|rate|48k vs 44.1k|peak_db  # BR-223
+Vorago_BlockRate_Presets_Rate_4|preset:Machines/Hull Resonance|rate|48k vs 44.1k|rms_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_4|preset:Machines/Hull Resonance|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_4|preset:Machines/Hull Resonance|rate|96k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Presets_Rate_4|preset:Machines/Hull Resonance|rate|96k vs 44.1k|peak_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_4|preset:Machines/Hull Resonance|rate|96k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_4|preset:Organisms/Spore Drift|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_4|preset:Organisms/Spore Drift|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_4|preset:Organisms/Spore Drift|rate|192k vs 44.1k|peak_db  # BR-223
-Vorago_BlockRate_Presets_Rate_4|preset:Organisms/Spore Drift|rate|192k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Presets_Rate_4|preset:Organisms/Spore Drift|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_4|preset:Organisms/Spore Drift|rate|48k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_4|preset:Organisms/Spore Drift|rate|48k vs 44.1k|peak_db  # BR-223
@@ -347,6 +351,7 @@ Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|48k vs 44.1k|rms_db 
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|96k vs 44.1k|peak_db  # BR-223
+Vorago_BlockRate_Presets_Rate_5|preset:Ghosts/Fogbound|rate|96k vs 44.1k|rms_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_5|preset:Machines/Iron Plate|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_5|preset:Machines/Iron Plate|rate|192k vs 44.1k|centroid_pct  # BR-223
 Vorago_BlockRate_Presets_Rate_5|preset:Machines/Iron Plate|rate|192k vs 44.1k|latency_ms  # BR-222
@@ -521,6 +526,8 @@ Vorago_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|peak_d
 Vorago_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|latency_ms  # BR-222
+Vorago_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|peak_db  # BR-223 ruled 2026-12-02
+Vorago_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|rms_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Rate_dense-events_48k|dense-events|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_dense-events_48k|dense-events|rate|48k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_dense-events_48k|dense-events|rate|48k vs 44.1k|peak_db  # BR-223
@@ -551,7 +558,6 @@ Vorago_BlockRate_Rate_dry-pitched_96k|dry-pitched|rate|96k vs 44.1k|onset_ms[0] 
 Vorago_BlockRate_Rate_dry-pitched_96k|dry-pitched|rate|96k vs 44.1k|onset_ms[1]  # BR-222
 Vorago_BlockRate_Rate_evolve-default-15s_176k|evolve-default-15s|rate|176.4k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_evolve-default-15s_176k|evolve-default-15s|rate|176.4k vs 44.1k|latency_ms  # BR-222
-Vorago_BlockRate_Rate_evolve-default-15s_176k|evolve-default-15s|rate|176.4k vs 44.1k|mod_rate_level_hz  # BR-226
 Vorago_BlockRate_Rate_evolve-default-15s_176k|evolve-default-15s|rate|176.4k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Rate_evolve-default-15s_176k|evolve-default-15s|rate|176.4k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Rate_evolve-default-15s_192k|evolve-default-15s|rate|192k vs 44.1k|band_distance_db  # BR-223
@@ -564,7 +570,6 @@ Vorago_BlockRate_Rate_evolve-default-15s_48k|evolve-default-15s|rate|48k vs 44.1
 Vorago_BlockRate_Rate_evolve-default-15s_48k|evolve-default-15s|rate|48k vs 44.1k|mod_rate_level_hz  # BR-226
 Vorago_BlockRate_Rate_evolve-default-15s_88k|evolve-default-15s|rate|88.2k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_evolve-default-15s_88k|evolve-default-15s|rate|88.2k vs 44.1k|latency_ms  # BR-222
-Vorago_BlockRate_Rate_evolve-default-15s_88k|evolve-default-15s|rate|88.2k vs 44.1k|mod_rate_level_hz  # BR-226
 Vorago_BlockRate_Rate_evolve-default-15s_88k|evolve-default-15s|rate|88.2k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Rate_evolve-default-15s_88k|evolve-default-15s|rate|88.2k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Rate_evolve-default-15s_96k|evolve-default-15s|rate|96k vs 44.1k|band_distance_db  # BR-223
@@ -576,7 +581,6 @@ Vorago_BlockRate_Rate_evolve-macros-15s_176k|evolve-macros-15s|rate|176.4k vs 44
 Vorago_BlockRate_Rate_evolve-macros-15s_176k|evolve-macros-15s|rate|176.4k vs 44.1k|centroid_pct  # BR-223
 Vorago_BlockRate_Rate_evolve-macros-15s_176k|evolve-macros-15s|rate|176.4k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_evolve-macros-15s_176k|evolve-macros-15s|rate|176.4k vs 44.1k|peak_db  # BR-223
-Vorago_BlockRate_Rate_evolve-macros-15s_176k|evolve-macros-15s|rate|176.4k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Rate_evolve-macros-15s_192k|evolve-macros-15s|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_evolve-macros-15s_192k|evolve-macros-15s|rate|192k vs 44.1k|centroid_pct  # BR-223
 Vorago_BlockRate_Rate_evolve-macros-15s_192k|evolve-macros-15s|rate|192k vs 44.1k|latency_ms  # BR-222
@@ -592,6 +596,7 @@ Vorago_BlockRate_Rate_evolve-macros-15s_88k|evolve-macros-15s|rate|88.2k vs 44.1
 Vorago_BlockRate_Rate_evolve-macros-15s_96k|evolve-macros-15s|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_evolve-macros-15s_96k|evolve-macros-15s|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_evolve-macros-15s_96k|evolve-macros-15s|rate|96k vs 44.1k|peak_db  # BR-223
+Vorago_BlockRate_Rate_evolve-macros-15s_96k|evolve-macros-15s|rate|96k vs 44.1k|rms_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Rate_ghost-bloom_176k|ghost-bloom|rate|176.4k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_ghost-bloom_176k|ghost-bloom|rate|176.4k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_ghost-bloom_176k|ghost-bloom|rate|176.4k vs 44.1k|peak_db  # BR-223
@@ -630,7 +635,6 @@ Vorago_BlockRate_Rate_growth-20s_96k|growth-20s|rate|96k vs 44.1k|rms_db  # BR-2
 Vorago_BlockRate_Rate_growth_176k|growth|rate|176.4k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_growth_176k|growth|rate|176.4k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_growth_176k|growth|rate|176.4k vs 44.1k|peak_db  # BR-223
-Vorago_BlockRate_Rate_growth_176k|growth|rate|176.4k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Rate_growth_192k|growth|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_growth_192k|growth|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_growth_192k|growth|rate|192k vs 44.1k|peak_db  # BR-223
@@ -675,9 +679,9 @@ Vorago_BlockRate_Rate_noise-ecology_192k|noise-ecology|rate|192k vs 44.1k|centro
 Vorago_BlockRate_Rate_noise-ecology_192k|noise-ecology|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_noise-ecology_192k|noise-ecology|rate|192k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Rate_noise-ecology_192k|noise-ecology|rate|192k vs 44.1k|rms_db  # BR-223
+Vorago_BlockRate_Rate_noise-ecology_48k|noise-ecology|rate|48k vs 44.1k|band_distance_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Rate_noise-ecology_48k|noise-ecology|rate|48k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_noise-ecology_48k|noise-ecology|rate|48k vs 44.1k|peak_db  # BR-223
-Vorago_BlockRate_Rate_noise-ecology_48k|noise-ecology|rate|48k vs 44.1k|rms_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Rate_noise-ecology_88k|noise-ecology|rate|88.2k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_noise-ecology_88k|noise-ecology|rate|88.2k vs 44.1k|centroid_pct  # BR-223
 Vorago_BlockRate_Rate_noise-ecology_88k|noise-ecology|rate|88.2k vs 44.1k|latency_ms  # BR-222
@@ -687,7 +691,6 @@ Vorago_BlockRate_Rate_noise-ecology_96k|noise-ecology|rate|96k vs 44.1k|band_dis
 Vorago_BlockRate_Rate_noise-ecology_96k|noise-ecology|rate|96k vs 44.1k|centroid_pct  # BR-223
 Vorago_BlockRate_Rate_noise-ecology_96k|noise-ecology|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_noise-ecology_96k|noise-ecology|rate|96k vs 44.1k|peak_db  # BR-223
-Vorago_BlockRate_Rate_noise-ecology_96k|noise-ecology|rate|96k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Rate_seed-poly_176k|seed-poly|rate|176.4k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Rate_seed-poly_176k|seed-poly|rate|176.4k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_seed-poly_176k|seed-poly|rate|176.4k vs 44.1k|peak_db  # BR-223
@@ -726,6 +729,7 @@ Vorago_BlockRate_Rate_space-freeze_88k|space-freeze|rate|88.2k vs 44.1k|latency_
 Vorago_BlockRate_Rate_space-freeze_88k|space-freeze|rate|88.2k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Rate_space-freeze_88k|space-freeze|rate|88.2k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Rate_space-freeze_96k|space-freeze|rate|96k vs 44.1k|band_distance_db  # BR-223
+Vorago_BlockRate_Rate_space-freeze_96k|space-freeze|rate|96k vs 44.1k|centroid_pct  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Rate_space-freeze_96k|space-freeze|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Rate_space-freeze_96k|space-freeze|rate|96k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Rate_space-freeze_96k|space-freeze|rate|96k vs 44.1k|rms_db  # BR-223

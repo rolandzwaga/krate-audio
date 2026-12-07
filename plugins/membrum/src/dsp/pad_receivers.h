@@ -34,6 +34,7 @@
 // ==============================================================================
 
 #include "drum_voice.h"
+#include "level_calibration.h"
 #include "noise_layer.h"
 #include "pad_category.h"
 #include "pad_config.h"
@@ -135,6 +136,13 @@ public:
             r.wireFilter.setResonance(kWireBandQ);
             r.noiseSeed = static_cast<std::uint32_t>(p) + 1u;
         }
+        // Block-rate T5.35 (BR-086): white noise through a band fixed in Hz
+        // keeps a share of its power that falls as 1 / fs; the wire level is
+        // brought to Membrum's 48 kHz level reference (ruling R12) over the
+        // noise-layer cutoff knob that sets the wire band.
+        wireRateGain_.build(Krate::DSP::NoiseColor::White, sampleRate, kWireBandQ,
+                            Krate::DSP::SVFMode::Bandpass,
+                            [](float u) { return NoiseLayer::cutoffHzFromNorm(u); });
         clock_ = 0u;
         prepared_ = true;
     }
@@ -219,6 +227,7 @@ public:
         r.wires = snare;
         if (snare)
             r.wireFilter.setCutoff(NoiseLayer::cutoffHzFromNorm(cfg.noiseLayerCutoff));
+        r.wireRateGain = snare ? wireRateGain_.at(cfg.noiseLayerCutoff) : 1.0f;
         r.enabled = n > 0;
         if (!r.enabled)
             clearState(r);
@@ -341,7 +350,8 @@ public:
                     const float a = std::abs(y[s]);
                     const float c = a > env ? wireAttack_ : wireRelease_;
                     env = a + c * (env - a);
-                    const float amp = kWireGain * std::max(0.0f, env - kWireCriticalAmplitude);
+                    const float amp = kWireGain * r.wireRateGain
+                                    * std::max(0.0f, env - kWireCriticalAmplitude);
                     if (amp > 0.0f)
                     {
                         const float noise = wireNoiseAt(
@@ -424,6 +434,7 @@ private:
         bool  wireAudible = false;  ///< T4.6: the wires sounded on the last sample
         Krate::DSP::SVF        wireFilter;
         std::uint32_t          noiseSeed = 1u;  ///< T4.6: the pad's wire-noise stream
+        float wireRateGain = 1.0f;  ///< T5.35: wire level at the 48 kHz reference
     };
 
     /// T4.6: the wire noise at absolute sample `t` of pad stream `seed`,
@@ -465,6 +476,7 @@ private:
     std::unique_ptr<float[]> driveBuf_;
     std::unique_ptr<float[]> recvBuf_;
     Krate::DSP::OnePoleSmoother smoother_;
+    LevelCalibration::RateGainCurve<17> wireRateGain_{};  ///< T5.35: over noise-layer cutoff
     float  globalTarget_ = 0.0f;
     float  wireAttack_   = 0.0f;
     float  wireRelease_  = 0.0f;

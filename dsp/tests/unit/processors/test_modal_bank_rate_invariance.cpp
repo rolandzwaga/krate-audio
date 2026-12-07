@@ -67,6 +67,27 @@ double modeEnergy(double fs, float f, float decayRate, bool optIn)
     return e / fs;
 }
 
+// As above, with the opt-in's reference rate passed (BR-189: Innexus references 44.1 kHz).
+double modeEnergy(double fs, float f, float decayRate, bool optIn, double refFs)
+{
+    Bank bank;
+    bank.prepare(fs);
+    bank.setRateInvariantExcitation(optIn, refFs);
+    const float freqs[1] = {f};
+    const float amps[1] = {1.0f};
+    bank.setModes(freqs, amps, 1, Bank::DampingLaw{.b1 = decayRate, .b3 = 0.0f}, 0.0f, 0.0f);
+    bank.setOutputGain(1.0f);
+    bank.setOutputSoftClipThreshold(0.0f);
+    const int total = static_cast<int>(fs * std::min(4.0, 12.0 / static_cast<double>(decayRate)));
+    double e = 0.0;
+    for (int i = 0; i < total; ++i)
+    {
+        const double y = static_cast<double>(bank.processSample(i == 0 ? kUnitSample : 0.0f)) / kUnitSample;
+        e += y * y;
+    }
+    return e / fs;
+}
+
 double db10(double v) { return 10.0 * std::log10(std::max(v, 1e-30)); }
 
 // The modes of Membrum's default Membrane pad with its pitch held at 2 kHz
@@ -507,5 +528,78 @@ TEST_CASE("MB-276 bank: rate-invariant excitation is opt-in and exact at 48 kHz"
                 CHECK(std::fabs(static_cast<double>(bank.getModeFrequency(k)) / kBlipFreqs[ki] - 1.0) < 1e-4);
             }
         }
+    }
+}
+
+// BR-189 (block-rate audit T5.20): the opt-in takes its reference rate. Innexus voices at 44.1 kHz
+// (ruling B3), Membrum keeps 48 kHz (ruling R12, the default).
+TEST_CASE("BR-189 bank: a 44.1 kHz reference keeps 44.1 kHz exact and matches it at every other rate",
+          "[modal_bank][sample_rate]")
+{
+    constexpr double kRef44k = 44100.0;
+
+    SECTION("one mode's energy per unit excitation matches 44.1 kHz at 48 / 88.2 / 96 / 176.4 / 192 kHz")
+    {
+        // The grid of "MB-276 bank: one mode's energy per unit excitation is the same at 44.1 / 48 / 96 kHz".
+        constexpr std::array<float, 8> kFreqs = {125.0f,  500.0f,   2000.0f,  4000.0f,
+                                                 8000.0f, 12000.0f, 16000.0f, 20000.0f};
+        constexpr std::array<float, 3> kRates = {5.0f, 3000.0f, 8000.0f};
+        for (float rate : kRates)
+            for (float f : kFreqs)
+            {
+                const double ref = modeEnergy(kRef44k, f, rate, true, kRef44k);
+                for (double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0})
+                {
+                    const double on = db10(modeEnergy(fs, f, rate, true, kRef44k) / ref);
+                    const double off = db10(modeEnergy(fs, f, rate, false, kRef44k) / ref);
+                    std::printf("BR-189 bank | rate %.0f/s | f %.0f Hz | sr %.0f | opt-in %+.3f dB | off %+.3f dB\n",
+                                static_cast<double>(rate), static_cast<double>(f), fs, on, off);
+                    INFO("damping " << rate << "/s f=" << f << " sr=" << fs << ": " << on
+                                    << " dB vs 44.1 kHz (off: " << off << " dB)");
+                    CHECK(std::fabs(on) <= kBarDb);
+                }
+            }
+    }
+
+    SECTION("exact at the reference: a 44.1 kHz bank with a 44.1 kHz reference renders as one with it off")
+    {
+        Bank a;
+        Bank b;
+        a.prepare(kRef44k);
+        b.prepare(kRef44k);
+        b.setRateInvariantExcitation(true, kRef44k);
+        a.setModes(kHeavyFreqs.data(), kHeavyAmps.data(), kNumHeavyModes, kHeavyLaw, 0.0f, 0.0f);
+        b.setModes(kHeavyFreqs.data(), kHeavyAmps.data(), kNumHeavyModes, kHeavyLaw, 0.0f, 0.0f);
+        std::vector<float> ya(4096);
+        std::vector<float> yb(4096);
+        for (std::size_t i = 0; i < ya.size(); ++i)
+        {
+            const float x = i < 32 ? 0.5f * std::sin(0.1f * static_cast<float>(i)) : 0.0f;
+            ya[i] = a.processSample(x);
+            yb[i] = b.processSample(x);
+        }
+        CHECK(std::memcmp(ya.data(), yb.data(), ya.size() * sizeof(float)) == 0);
+        CHECK(b.getDirectGain() == 0.0f);
+    }
+
+    SECTION("the default keeps 48 kHz: a 48 kHz bank with the one-argument opt-in renders as one with it off")
+    {
+        Bank a;
+        Bank b;
+        a.prepare(kRefRate);
+        b.prepare(kRefRate);
+        b.setRateInvariantExcitation(true);
+        a.setModes(kHeavyFreqs.data(), kHeavyAmps.data(), kNumHeavyModes, kHeavyLaw, 0.0f, 0.0f);
+        b.setModes(kHeavyFreqs.data(), kHeavyAmps.data(), kNumHeavyModes, kHeavyLaw, 0.0f, 0.0f);
+        std::vector<float> ya(4096);
+        std::vector<float> yb(4096);
+        for (std::size_t i = 0; i < ya.size(); ++i)
+        {
+            const float x = i < 32 ? 0.5f * std::sin(0.1f * static_cast<float>(i)) : 0.0f;
+            ya[i] = a.processSample(x);
+            yb[i] = b.processSample(x);
+        }
+        CHECK(std::memcmp(ya.data(), yb.data(), ya.size() * sizeof(float)) == 0);
+        CHECK(b.getDirectGain() == 0.0f);
     }
 }

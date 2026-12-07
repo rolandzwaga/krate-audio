@@ -386,7 +386,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     callRenders_ = out_.valid && callTotal_ > 0;
     slicePos_ = 0;
     noteEventPos_ = kNoPosition;
-    slicer_->run(data, *this, Krate::Plugins::SliceOptions{.needsAudioOut = false, .eventsAtCallStart = false});
+    slicer_->run(data, *this, Krate::Plugins::SliceOptions{.needsAudioOut = false});
     noteEventPos_ = kNoPosition;
 
     if (callTotal_ == 0) {
@@ -424,12 +424,6 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     return Steinberg::kResultTrue;
 }
 
-// Block-rate adoption step 2 (T3.19): Processor::process:transport moved out of
-// here. The tempo, the BlockContext and the engine tempo come from the slicer's
-// HostTransport in render(); applyParamsToEngine and the arp operating-mode
-// change run where values are delivered (onParamsDelivered). Nothing is left for
-// the call start; the member itself is deleted by T7.1.
-void Processor::onCallStart(std::size_t /*total*/, const Krate::DSP::BlockContext& /*ctx*/) noexcept {}
 
 // One slice [offset, offset + n) of the call (n == 0: a zero-length call, from
 // process()); ctx is the shared transport's context of the slice (HostTransport:

@@ -145,7 +145,15 @@ public:
             osc_.setPartialResynthesis(true);  // in tune at any note (R-148)
             initSpectralFreeze();
         } else {
+            // PolyBLEP edges band-limited as at 44.1 kHz at every rate (BR-181).
+            if constexpr (std::is_same_v<OscT, PolyBlepOscillator>) {
+                osc_.setReferenceRate(kVoicingReferenceRateHz);
+            }
             osc_.prepare(sampleRate);
+            // Noise colours voiced at 44.1 kHz at every rate (BR-043, BR-180).
+            if constexpr (std::is_same_v<OscT, NoiseOscillator>) {
+                osc_.setReferenceRate(kVoicingReferenceRateHz);
+            }
         }
 
         // Post-prepare setup for types with external resources

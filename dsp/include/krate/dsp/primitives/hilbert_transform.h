@@ -23,9 +23,12 @@
 #pragma once
 
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 
 
 namespace Krate::DSP {
@@ -75,10 +78,7 @@ constexpr float kHilbertPath2Coeffs[4] = {
 /// Minimum supported sample rate (Hz)
 constexpr double kHilbertMinSampleRate = 22050.0;
 
-/// Maximum supported sample rate (Hz)
-constexpr double kHilbertMaxSampleRate = 192000.0;
-
-/// Fixed latency in samples
+/// Latency in samples at 44.1 / 48 kHz (stride 1); x stride above
 constexpr int kHilbertLatencySamples = 5;
 
 /// Denormal threshold for flushing tiny values
@@ -122,10 +122,14 @@ struct HilbertOutput {
 ///
 /// @par Effective Bandwidth
 /// At 44.1kHz: approximately 40Hz to 20kHz with +/- 1 degree accuracy.
-/// Bandwidth scales with sample rate.
+/// At every rate the transform behaves as at 44.1 / 48 kHz below 22 kHz:
+/// above 48 kHz each section runs on a 44.1 kHz-equivalent stride
+/// (H(z) = (a² - z^-2k) / (1 - a²z^-2k), k = rateScaledPow2(1, fs), at most
+/// 32), so the 90-degree band is the same in Hz at every rate (BR-235).
 ///
 /// @par Latency
-/// Fixed 5-sample latency (group delay) at all sample rates.
+/// 5 samples x stride (about 0.11 ms at every rate): 5 at 44.1 / 48 kHz,
+/// 10 at 88.2 / 96 kHz, 20 at 176.4 / 192 kHz.
 ///
 /// @par Constitution Compliance
 /// - Real-time safe: noexcept, no allocations, no locks
@@ -149,13 +153,16 @@ public:
 
     /// Initialize for given sample rate.
     ///
-    /// Sample rates outside [22050, 192000] Hz are clamped to this range.
+    /// Sample rates below 22050 Hz are raised to it; any higher rate is
+    /// kept and sets the section stride (BR-235).
     ///
-    /// @param sampleRate Sample rate in Hz (clamped to 22050-192000)
+    /// @param sampleRate Sample rate in Hz (floored at 22050)
     /// @note FR-001, FR-003
     void prepare(double sampleRate) noexcept {
-        // Clamp sample rate to valid range (FR-003)
-        sampleRate_ = std::clamp(sampleRate, kHilbertMinSampleRate, kHilbertMaxSampleRate);
+        // Floor the sample rate (FR-003); no upper clamp (BR-235)
+        sampleRate_ = std::max(sampleRate, kHilbertMinSampleRate);
+        stride_ = static_cast<int>(
+            std::min(rateScaledPow2(1, sampleRate_), static_cast<std::size_t>(kMaxStride)));
 
         // Reset all filter states
         reset();
@@ -183,6 +190,17 @@ public:
 
         // Clear the delay element (applied AFTER Filter 1 allpass cascade)
         delay_ = 0.0f;
+
+        // Clear the strided histories, the strided delay line and their indices
+        for (int i = 0; i < 4; ++i) {
+            sx1_[i].fill(0.0f);
+            sy1_[i].fill(0.0f);
+            sx2_[i].fill(0.0f);
+            sy2_[i].fill(0.0f);
+        }
+        delayLine_.fill(0.0f);
+        ringPos_ = 0;
+        delayPos_ = 0;
     }
 
     // =========================================================================
@@ -200,6 +218,11 @@ public:
         if (detail::isNaN(input) || detail::isInf(input)) {
             reset();
             return HilbertOutput{.i = 0.0f, .q = 0.0f};
+        }
+
+        // Above 48 kHz the sections run on a 44.1 kHz-equivalent stride (BR-235)
+        if (stride_ != 1) {
+            return processStrided(input);
         }
 
         // Niemitalo Hilbert transform structure:
@@ -304,7 +327,7 @@ public:
 
     /// Get the configured sample rate.
     ///
-    /// @return Sample rate in Hz (within [22050, 192000])
+    /// @return Sample rate in Hz (at least 22050)
     /// @note FR-015
     [[nodiscard]] double getSampleRate() const noexcept {
         return sampleRate_;
@@ -312,16 +335,64 @@ public:
 
     /// Get the latency in samples (group delay).
     ///
-    /// The Hilbert transform introduces a fixed 5-sample latency
-    /// that should be compensated for in latency-sensitive applications.
+    /// The Hilbert transform introduces a latency of 5 samples x stride
+    /// (about 0.11 ms at every rate) that should be compensated for in
+    /// latency-sensitive applications.
     ///
-    /// @return Fixed latency of 5 samples
+    /// @return 5 at 44.1 / 48 kHz, 10 at 88.2 / 96 kHz, 20 at 176.4 / 192 kHz
     /// @note FR-016
-    [[nodiscard]] static int getLatencySamples() noexcept {
-        return kHilbertLatencySamples;
+    [[nodiscard]] int getLatencySamples() const noexcept {
+        return kHilbertLatencySamples * stride_;
     }
 
+    /// Largest section stride (a 44.1 kHz-equivalent clock up to 1.536 MHz)
+    static constexpr int kMaxStride = 32;
+
 private:
+    /// The strided form (stride_ > 1): each second-order section is
+    /// y[n] = a²*(x[n] + y[n-2k]) - x[n-2k] with k = stride_, the same
+    /// squared coefficients, and a k-sample delay after Path 1.
+    [[nodiscard]] HilbertOutput processStrided(float input) noexcept {
+        const int p = ringPos_;
+
+        float path1 = input;
+        for (int i = 0; i < 4; ++i) {
+            const float a = kHilbertPath1Coeffs[i];
+            const float a2 = a * a;
+            float& xOld = sx1_[i][p];  // x[n-2k], replaced by x[n]
+            float& yOld = sy1_[i][p];  // y[n-2k], replaced by y[n]
+            const float out = a2 * (path1 + yOld) - xOld;
+            xOld = (std::abs(path1) < kHilbertDenormalThreshold) ? 0.0f : path1;
+            yOld = (std::abs(out) < kHilbertDenormalThreshold) ? 0.0f : out;
+            path1 = out;
+        }
+
+        float path2 = input;
+        for (int i = 0; i < 4; ++i) {
+            const float a = kHilbertPath2Coeffs[i];
+            const float a2 = a * a;
+            float& xOld = sx2_[i][p];
+            float& yOld = sy2_[i][p];
+            const float out = a2 * (path2 + yOld) - xOld;
+            xOld = (std::abs(path2) < kHilbertDenormalThreshold) ? 0.0f : path2;
+            yOld = (std::abs(out) < kHilbertDenormalThreshold) ? 0.0f : out;
+            path2 = out;
+        }
+
+        ringPos_ = (p + 1 == 2 * stride_) ? 0 : p + 1;
+
+        // stride_-sample delay AFTER Path 1's cascade; Q negated (SSB convention)
+        float outI = delayLine_[delayPos_];
+        delayLine_[delayPos_] = (std::abs(path1) < kHilbertDenormalThreshold) ? 0.0f : path1;
+        delayPos_ = (delayPos_ + 1 == stride_) ? 0 : delayPos_ + 1;
+        float outQ = -path2;
+
+        if (std::abs(outI) < kHilbertDenormalThreshold) outI = 0.0f;
+        if (std::abs(outQ) < kHilbertDenormalThreshold) outQ = 0.0f;
+
+        return HilbertOutput{.i = outI, .q = outQ};
+    }
+
     // =========================================================================
     // Internal State
     // =========================================================================
@@ -341,6 +412,20 @@ private:
 
     /// One-sample delay applied AFTER Path 1 allpass cascade
     float delay_ = 0.0f;
+
+    // Strided form (stride_ > 1): per-section rings of 2 * stride_ x and y
+    // values for each path, and a stride_-sample delay line after Path 1
+    using StridedRing = std::array<float, static_cast<std::size_t>(2 * kMaxStride)>;
+    std::array<StridedRing, 4> sx1_{};  ///< Path 1 x history per stage
+    std::array<StridedRing, 4> sy1_{};  ///< Path 1 y history per stage
+    std::array<StridedRing, 4> sx2_{};  ///< Path 2 x history per stage
+    std::array<StridedRing, 4> sy2_{};  ///< Path 2 y history per stage
+    std::array<float, static_cast<std::size_t>(kMaxStride)> delayLine_{};  ///< Path 1 delay
+    int ringPos_ = 0;   ///< Ring index, in [0, 2 * stride_)
+    int delayPos_ = 0;  ///< Delay-line index, in [0, stride_)
+
+    /// Section stride: rateScaledPow2(1, sampleRate_), at most kMaxStride
+    int stride_ = 1;
 
     /// Configured sample rate
     double sampleRate_ = 44100.0;

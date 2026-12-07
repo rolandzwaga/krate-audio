@@ -91,14 +91,14 @@ public:
         b4_ = pole_[4] * b4_ + white * gain_[4];
         b5_ = pole_[5] * b5_ + white * gain_[5];
 
-        float pink = b0_ + b1_ + b2_ + b3_ + b4_ + b5_ + b6_ + white * 0.5362f;
-        b6_ = white * 0.115926f;
+        float pink = b0_ + b1_ + b2_ + b3_ + b4_ + b5_ + b6_ + white * kDirectGain;
+        b6_ = white * kDelayedGain;
 
         // Normalize output to stay within [-1, 1] range
         // The filter has peak gain of approximately 5.0, so we use a conservative factor
         // and clamp to ensure we never exceed the range
         // (RF-002: exact normalization factor 0.2f preserved)
-        float normalized = pink * 0.2f;
+        float normalized = pink * kOutputScale;
         return std::clamp(normalized, -1.0f, 1.0f);
     }
 
@@ -136,7 +136,8 @@ public:
         b0_ = b1_ = b2_ = b3_ = b4_ = b5_ = b6_ = 0.0f;
     }
 
-private:
+    // Kellet's published recurrence, public so that NoiseOscillator's
+    // reference-rate emulation (noise_oscillator.h) runs the same one.
     static constexpr int   kNumStages     = 6;
     /// Kellet's published poles. Stage 5's is negative by design.
     static constexpr float kReferencePole[kNumStages] = {
@@ -145,7 +146,12 @@ private:
     /// original line reads `b5_ = -0.7616f * b5_ - white * 0.0168980f`.
     static constexpr float kReferenceGain[kNumStages] = {
         0.0555179f, 0.0750759f, 0.1538520f, 0.3104856f, 0.5329522f, -0.0168980f};
+    /// Kellet's direct path, its one-sample-delayed path and the output scale.
+    static constexpr float kDirectGain  = 0.5362f;
+    static constexpr float kDelayedGain = 0.115926f;
+    static constexpr float kOutputScale = 0.2f;
 
+private:
     /// Defaulted to the published values, so a filter that never sees prepare()
     /// behaves exactly as it did before this class became rate-aware.
     float pole_[kNumStages] = {0.99886f, 0.99332f, 0.96900f, 0.86650f, 0.55000f, -0.7616f};

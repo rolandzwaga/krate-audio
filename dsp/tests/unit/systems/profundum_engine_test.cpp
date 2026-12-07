@@ -202,12 +202,12 @@ void peRender(ProfundumEngine& e, PeStereo& out, std::size_t n, std::size_t bloc
 
 TEST_CASE("VoiceEngine_StaticContract", "[systems][profundum][voice-engine][fr-020][fr-025][sc-022]") {
     using E = ProfundumEngine;
-    STATIC_REQUIRE(E::kLimiterLookaheadSamples == 64);   // FR-025 as amended by G14-1: the limiter look-ahead is the chain's only latency
-    {
+    STATIC_REQUIRE(E::kLimiterLookaheadMs == 64.0 * 1000.0 / 44100.0);   // R9 (a): 64 samples at 44.1 kHz, in ms
+    {   // FR-025 as amended by G14-1 and R9 (a): the limiter look-ahead (1.4512 ms) is the chain's only latency
         E e;
         CHECK(e.latencySamples() == 0u);   // before prepare
         e.prepare(48000.0, ProfundumEngineConfig{});
-        CHECK(e.latencySamples() == E::kLimiterLookaheadSamples);
+        CHECK(e.latencySamples() == E::limiterLookaheadSamplesAt(48000.0));   // 70
     }
     STATIC_REQUIRE(E::kMaxVoices == 8);
     STATIC_REQUIRE(E::kDefaultPolyphony == 4);
@@ -265,6 +265,26 @@ TEST_CASE("VoiceEngine_StaticContract", "[systems][profundum][voice-engine][fr-0
     CHECK(eng->noteMemoryMode() == NoteMemory::Mode::AlwaysRetrigger);
     CHECK(eng->noteRetrigger() == NoteMemory::Retrigger::Reset);
     CHECK(eng->droppedEvents() == 0u);
+}
+
+// Block-rate T5.47 (BR-114, ruling R9 (a)): the limiter look-ahead, and so the engine's latency, is 1.4512 ms at every
+// rate: 64 samples at 44.1 kHz (exact, the reference) and the same milliseconds elsewhere.
+TEST_CASE("ProfundumEngine_LimiterLookaheadIsDefinedInTime", "[profundum][engine][latency][block-rate]") {
+    struct Row {
+        double fs;
+        std::size_t samples;
+    };
+    constexpr std::array<Row, 6> kTable{{
+        {44100.0, 64u}, {48000.0, 70u}, {88200.0, 128u}, {96000.0, 139u}, {176400.0, 256u}, {192000.0, 279u},
+    }};
+    for (const Row& row : kTable) {
+        INFO("fs = " << row.fs);
+        ProfundumEngine e;
+        e.prepare(row.fs, ProfundumEngineConfig{});
+        CHECK(e.latencySamples() == row.samples);
+        CHECK(ProfundumEngine::limiterLookaheadSamplesAt(row.fs) == row.samples);   // the reported value is the engaged one
+        CHECK(std::fabs(static_cast<double>(e.latencySamples()) * 1000.0 / row.fs - 64.0 * 1000.0 / 44100.0) < 0.01);
+    }
 }
 
 TEST_CASE("VoiceEngine_GetterReadBack", "[systems][profundum][voice-engine][fr-066][fr-031][fr-030]") {
@@ -2252,65 +2272,65 @@ constexpr std::array<const char*, kPeFingerprintCount> kPeFingerprintNames{"MONO
 // by VoiceEngine_FingerprintHarvest). Unharvested, kPeFingerprintHarvested is false and
 // VoiceEngine_DeterminismFingerprint FAILs "not harvested" (deviation 6; the guard stays against a lost paste).
 // HARVEST-BEGIN fingerprint
-// harvested 2026-10-21 from evidence/fingerprint.inc (plan S10.5, T014)
+// harvested 2026-12-07 from evidence/fingerprint.inc (plan S10.5, T014)
 constexpr bool kPeFingerprintHarvested = true;
 constexpr std::array<PeFingerprint, kPeFingerprintCount> kPeFingerprints{{
     // MONO L
-    {.rms = 2.85468489429255901e-01,
+    {.rms = 2.85376508418781705e-01,
      .peak = 8.91250610351562500e-01,
-     .meanAbs = 2.01079971607361963e-01,
-     .totalVariation = 1.30776739340463973e+03,
+     .meanAbs = 2.01029562488725250e-01,
+     .totalVariation = 1.30754151574649313e+03,
      .checkpoints = {{
-         0.00000000e+00f, -6.53453529e-01f, -6.39397383e-01f, -9.15564522e-02f,
-         -5.53802431e-01f, 2.20889986e-01f, -4.16891396e-01f, -7.98447132e-02f,
-         3.99964899e-01f, -9.65944082e-02f, -3.20031255e-01f, 1.09784730e-01f,
-         3.70580226e-01f, -3.77560034e-02f, -3.17762256e-01f, 9.84504893e-02f,
-         1.37064010e-01f, -1.54584825e-01f, 4.44102734e-02f, 3.10494214e-01f,
-         -9.17841494e-02f, -2.97399938e-01f, 1.13288045e-01f, -2.01111481e-01f,
-         -2.95580234e-02f, -7.38661474e-05f, -3.89227580e-06f, -2.04818065e-07f,
-         -1.07733085e-08f, -5.66570457e-10f, -2.97960476e-11f, -1.56698059e-12f}}},
+         0.00000000e+00f, -6.60684645e-01f, -6.30119681e-01f, -1.74869522e-02f,
+         -5.68261147e-01f, 1.46586165e-01f, -4.30312932e-01f, -1.50631815e-02f,
+         4.18785930e-01f, -1.09121516e-01f, -3.50784123e-01f, 1.15823902e-01f,
+         -7.20932633e-02f, -7.31376782e-02f, 1.46013632e-01f, 9.00519565e-02f,
+         9.04380381e-02f, -1.59671187e-01f, 5.49072064e-02f, 3.23724657e-01f,
+         -1.01162083e-01f, -4.04780596e-01f, 1.11788943e-01f, -4.64388356e-02f,
+         -4.11851034e-02f, -7.35816793e-05f, -3.87734826e-06f, -2.04034137e-07f,
+         -1.07320837e-08f, -5.64403413e-10f, -2.96821144e-11f, -1.56099081e-12f}}},
     // MONO R
-    {.rms = 2.90295217840609632e-01,
+    {.rms = 2.90205707696110482e-01,
      .peak = 8.91250908374786377e-01,
-     .meanAbs = 2.04403158965032000e-01,
-     .totalVariation = 1.13988555390119291e+03,
+     .meanAbs = 2.04353405571383789e-01,
+     .totalVariation = 1.13969279991401709e+03,
      .checkpoints = {{
-         0.00000000e+00f, -6.53453529e-01f, -6.39397383e-01f, -9.24425274e-02f,
-         -5.62449157e-01f, 2.18041465e-01f, -4.09261495e-01f, -8.65796432e-02f,
-         3.76679838e-01f, -8.56955275e-02f, -4.20920044e-01f, 9.83461291e-02f,
-         6.31757021e-01f, -1.36915386e-01f, -3.15269202e-01f, 1.15952484e-01f,
-         2.55150080e-01f, -1.89305797e-01f, 2.82217301e-02f, 2.83152819e-01f,
-         -8.43949690e-02f, -2.74676859e-01f, 9.98964235e-02f, 3.17364931e-02f,
-         -5.15497513e-02f, -7.10203676e-05f, -3.74231399e-06f, -1.96927175e-07f,
-         -1.03582494e-08f, -5.44742251e-10f, -2.86481498e-11f, -1.50661439e-12f}}},
+         0.00000000e+00f, -6.60684645e-01f, -6.30119681e-01f, -1.84461419e-02f,
+         -5.77987671e-01f, 1.47301599e-01f, -4.20832187e-01f, -2.70136632e-02f,
+         3.89878005e-01f, -9.97706428e-02f, -4.07382727e-01f, 1.06409885e-01f,
+         2.93158919e-01f, -1.57365963e-01f, -5.85247636e-01f, 1.06474876e-01f,
+         5.38508475e-01f, -1.97233573e-01f, 4.23662029e-02f, 2.94675976e-01f,
+         -9.46601033e-02f, -1.26660138e-01f, 1.06642351e-01f, -5.29297441e-02f,
+         -5.83648235e-02f, -7.07344007e-05f, -3.72731029e-06f, -1.96138814e-07f,
+         -1.03167972e-08f, -5.42562995e-10f, -2.85335575e-11f, -1.50058622e-12f}}},
     // POLY L
-    {.rms = 3.05361001970383239e-01,
+    {.rms = 3.04973668334447834e-01,
      .peak = 8.91250908374786377e-01,
-     .meanAbs = 2.07363823635370564e-01,
-     .totalVariation = 1.74701121041401871e+03,
+     .meanAbs = 2.07073375129984139e-01,
+     .totalVariation = 1.74281483443553543e+03,
      .checkpoints = {{
-         0.00000000e+00f, -6.53452456e-01f, -6.39400005e-01f, -4.78940219e-01f,
-         6.54527187e-01f, 5.43578923e-01f, 3.23280513e-01f, -3.43544602e-01f,
-         1.63396835e-01f, 1.58261850e-01f, -3.90734375e-01f, -1.84057027e-01f,
-         2.67539114e-01f, 1.08349249e-01f, -4.40798216e-02f, 1.18326470e-01f,
-         5.73304109e-02f, -4.36611176e-01f, -3.59008133e-01f, 2.99581856e-01f,
-         4.29208606e-01f, -3.42164636e-01f, -5.17999113e-01f, 6.38283566e-02f,
-         4.48689759e-02f, -7.78315516e-05f, -4.10029224e-06f, -2.15747562e-07f,
-         -1.13478507e-08f, -5.96786121e-10f, -3.13851861e-11f, -1.65055545e-12f}}},
+         0.00000000e+00f, -6.60683453e-01f, -6.30124390e-01f, -4.99877751e-01f,
+         6.51291788e-01f, 5.82243204e-01f, 1.46043390e-01f, -3.78250748e-01f,
+         1.78418294e-01f, 1.73978865e-01f, -3.82698834e-01f, -3.07406187e-01f,
+         2.50958800e-01f, 1.64409876e-01f, -3.21911663e-01f, -1.11281395e-01f,
+         5.28626330e-02f, -4.09833550e-01f, -3.77615064e-01f, 2.78950930e-01f,
+         4.49367523e-01f, -1.46769300e-01f, -9.24188271e-02f, 5.25495484e-02f,
+         -1.55715151e-02f, -8.01635906e-05f, -4.22322910e-06f, -2.22217210e-07f,
+         -1.16881642e-08f, -6.14683804e-10f, -3.23263985e-11f, -1.70005177e-12f}}},
     // POLY R
-    {.rms = 3.09519169261240346e-01,
+    {.rms = 3.09122286125610823e-01,
      .peak = 8.91250908374786377e-01,
-     .meanAbs = 2.10550151039631595e-01,
-     .totalVariation = 1.55749716671699844e+03,
+     .meanAbs = 2.10256576216503260e-01,
+     .totalVariation = 1.55386852493663628e+03,
      .checkpoints = {{
-         0.00000000e+00f, -6.53452456e-01f, -6.39400005e-01f, -4.78760421e-01f,
-         6.60947382e-01f, 5.30979753e-01f, 2.87147820e-01f, -3.14599872e-01f,
-         1.66383669e-01f, 1.25256062e-01f, -4.56814468e-01f, 1.04265876e-01f,
-         2.26046398e-01f, 1.26466408e-01f, 1.11926734e-01f, 2.71306604e-01f,
-         1.09178267e-01f, -4.93149042e-01f, -3.33140939e-01f, 3.05949271e-01f,
-         4.12038475e-01f, -1.98950440e-01f, -7.16761574e-02f, 7.86855295e-02f,
-         -1.08304791e-01f, -7.52892956e-05f, -3.96637824e-06f, -2.08701607e-07f,
-         -1.09772493e-08f, -5.77295767e-10f, -3.03601658e-11f, -1.59664881e-12f}}},
+         0.00000000e+00f, -6.60683453e-01f, -6.30124390e-01f, -4.99940187e-01f,
+         6.56272531e-01f, 5.70578933e-01f, 1.33324236e-01f, -3.49377155e-01f,
+         1.93661183e-01f, 1.50916860e-01f, -5.48753142e-01f, 6.20073304e-02f,
+         2.32351899e-01f, -1.95902050e-01f, 1.74404696e-01f, 3.22582066e-01f,
+         9.44556892e-02f, -3.45139056e-01f, -3.47227365e-01f, 2.74589658e-01f,
+         4.42684591e-01f, -2.50670999e-01f, -1.48359448e-01f, 6.28126785e-02f,
+         -1.62866384e-01f, -7.76567467e-05f, -4.09115955e-06f, -2.15267974e-07f,
+         -1.13226557e-08f, -5.95460237e-10f, -3.13154017e-11f, -1.64688521e-12f}}},
 }};
 // HARVEST-END fingerprint
 

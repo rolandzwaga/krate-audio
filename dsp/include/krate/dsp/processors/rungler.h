@@ -27,6 +27,7 @@
 #include <krate/dsp/core/random.h>
 #include <krate/dsp/primitives/one_pole.h>
 #include <krate/dsp/core/audio_constants.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
 #include <cmath>
@@ -241,6 +242,8 @@ public:
     [[nodiscard]] float getOsc2Frequency() const noexcept { return osc2BaseFreq_; }
     [[nodiscard]] float getRunglerDepth() const noexcept { return osc1RunglerDepth_; }
     [[nodiscard]] float getFilterAmount() const noexcept { return filterAmount_; }
+    /// @brief CV smoothing filter cutoff in Hz, as the filter clamped it (0.495 x fs at most).
+    [[nodiscard]] float getFilterCutoffHz() const noexcept { return cvFilter_.getCutoff(); }
     [[nodiscard]] size_t getRunglerBits() const noexcept { return runglerBits_; }
     [[nodiscard]] bool getLoopMode() const noexcept { return loopMode_; }
 
@@ -433,10 +436,12 @@ private:
     }
 
     /// @brief Update the CV filter cutoff based on the filter amount parameter.
-    /// Exponential mapping: cutoff = 5 * pow(Nyquist/5, 1.0 - amount) (FR-008)
+    /// Exponential mapping: cutoff = 5 * pow(22050/5, 1.0 - amount) (FR-008), anchored to the
+    /// 44.1 kHz voicing Nyquist at every rate (block-rate B3), so the smoothing is the same in Hz
+    /// and ms at every sample rate. The OnePoleLP clamps the cutoff at 0.495 x fs.
     void updateFilterCutoff() noexcept {
         if (sampleRate_ <= 0.0f) return;
-        const float nyquist = sampleRate_ * 0.5f;
+        const float nyquist = static_cast<float>(kVoicingReferenceNyquistHz);
         const float cutoff = kMinFilterCutoff *
             std::pow(nyquist / kMinFilterCutoff, 1.0f - filterAmount_);
         cvFilter_.setCutoff(cutoff);

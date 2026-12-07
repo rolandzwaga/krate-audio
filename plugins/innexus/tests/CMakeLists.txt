@@ -142,6 +142,9 @@ add_executable(innexus_tests
     # Block-rate landing 3b (T3.33): the live sidechain path per slice, frame at its emitting sample, feedback ring
     integration/sidechain_slice_test.cpp
 
+    # Block-rate T5.39 (BR-190): physical-model pitch and envelope times across rates, attributed to a stage
+    integration/physical_model_rate_attribution_test.cpp
+
     # Processor/Controller implementation (needed by plugin shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_params.cpp

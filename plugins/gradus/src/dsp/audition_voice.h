@@ -13,6 +13,7 @@
 // ==============================================================================
 
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/polyblep_oscillator.h>
 
 #include <algorithm>
@@ -25,6 +26,8 @@ class AuditionVoice {
 public:
     void prepare(double sampleRate) noexcept {
         sampleRate_ = sampleRate;
+        // Above 44.1 kHz the saw / square edges roll off in Hz as at 44.1 kHz (B3, BR-200).
+        osc_.setReferenceRate(Krate::DSP::kVoicingReferenceRateHz);
         osc_.prepare(sampleRate);
         osc_.setWaveform(Krate::DSP::OscWaveform::Sine);
     }

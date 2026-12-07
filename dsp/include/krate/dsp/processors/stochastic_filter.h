@@ -21,6 +21,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/primitives/svf.h>
 
@@ -140,6 +141,23 @@ public:
     /// @note NOT real-time safe (may initialize state)
     void prepare(double sampleRate, [[maybe_unused]] size_t maxBlockSize) noexcept {
         sampleRate_ = (sampleRate >= 1000.0) ? sampleRate : 1000.0;
+
+        // BR-238: the walk and Lorenz steps are constants in TIME, anchored to
+        // the 44.1 kHz voicing reference. At 44.1 kHz both are today's values by
+        // a branch (bit-identical); elsewhere the walk step is sqrt(dt) scaled
+        // (a Wiener increment: the same variance per second at every rate) and
+        // the Lorenz Euler step is the same attractor time per second.
+        if (sampleRate_ == kVoicingReferenceRateHz) {
+            walkStepScale_ = static_cast<float>(kControlRateInterval) /
+                             static_cast<float>(sampleRate_);
+            lorenzDtScale_ = 1.0f;
+        } else {
+            const double refInterval =
+                static_cast<double>(kControlRateInterval) / kVoicingReferenceRateHz;
+            const double interval = static_cast<double>(kControlRateInterval) / sampleRate_;
+            walkStepScale_ = static_cast<float>(std::sqrt(refInterval * interval));
+            lorenzDtScale_ = static_cast<float>(kVoicingReferenceRateHz / sampleRate_);
+        }
 
         // Prepare filters
         filterA_.prepare(sampleRate_);
@@ -460,6 +478,23 @@ public:
         return seed_;
     }
 
+    /// @brief The selected mode's modulation value in [-1, 1]: what the last
+    ///        control update produced in that mode (walk, jump, Lorenz X / 20 or
+    ///        Perlin). Read-only; draws nothing.
+    [[nodiscard]] float getModulationValue() const noexcept {
+        switch (mode_) {
+            case RandomMode::Walk:
+                return walkValue_;
+            case RandomMode::Jump:
+                return jumpValue_;
+            case RandomMode::Lorenz:
+                return std::clamp(lorenzX_ / 20.0f, -1.0f, 1.0f);
+            case RandomMode::Perlin:
+                return perlin1D(perlinTime_);
+        }
+        return 0.0f;
+    }
+
     // =========================================================================
     // Query
     // =========================================================================
@@ -500,6 +535,11 @@ private:
     // =========================================================================
 
     float walkValue_ = 0.0f;
+    /// Walk step per unit rate (BR-238): 32 / 44100 s at 44.1 kHz, prepare()
+    /// derives it for the running rate.
+    float walkStepScale_ = static_cast<float>(kControlRateInterval) / 44100.0f;
+    /// Lorenz Euler-step scale (BR-238): 44100 / fs, 1 at 44.1 kHz.
+    float lorenzDtScale_ = 1.0f;
 
     // =========================================================================
     // Jump Mode State
@@ -626,13 +666,11 @@ private:
     /// @brief Calculate Walk mode (Brownian motion) value
     /// @return Modulation value in [-1, 1]
     float calculateWalkValue() noexcept {
-        // Step size derived from change rate (research.md section 1)
-        // At 1 Hz rate, we want full range traversal in ~1 second
-        // updateInterval = kControlRateInterval / sampleRate
-        const float updateIntervalSec = static_cast<float>(kControlRateInterval) /
-                                        static_cast<float>(sampleRate_);
-        // stepSize scales with change rate and update interval
-        const float stepSize = 2.0f * changeRateHz_ * updateIntervalSec;
+        // Step size derived from change rate (research.md section 1).
+        // BR-238: walkStepScale_ (prepare) is the 32 / 44100 s update interval at
+        // the 44.1 kHz reference and sqrt((32 / 44100) * (32 / fs)) elsewhere, so
+        // the per-second variance 128 r^2 / (3 * 44100) holds at every rate.
+        const float stepSize = 2.0f * changeRateHz_ * walkStepScale_;
 
         // Random delta in [-stepSize, stepSize]
         const float delta = rng_.nextFloat() * stepSize;
@@ -672,8 +710,9 @@ private:
         constexpr float rho = 28.0f;
         constexpr float beta = 8.0f / 3.0f;
 
-        // Time step scaled by change rate
-        const float dt = 0.0001f * changeRateHz_;
+        // Time step scaled by change rate; lorenzDtScale_ (prepare) keeps the
+        // attractor time per second of the 44.1 kHz reference (BR-238).
+        const float dt = 0.0001f * changeRateHz_ * lorenzDtScale_;
 
         // Euler integration
         const float dx = sigma * (lorenzY_ - lorenzX_) * dt;

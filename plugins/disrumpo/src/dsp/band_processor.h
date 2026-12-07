@@ -1126,7 +1126,8 @@ private:
     /// @brief Aligned latency of the single-type adapter, in clocked samples.
     [[nodiscard]] int legacyAlignedLatency() const noexcept {
         return home_[0][kLegacySlot] != nullptr ? home_[0][kLegacySlot]->getAlignedLatency()
-                                                : DistortionAdapter::latencyFor(legacyType_, legacyParams_.fftSize);
+                                                : DistortionAdapter::latencyFor(legacyType_, legacyParams_.fftSize,
+                                                                                sampleRate_);
     }
 
     /// @brief The lane runs the requested factor and alignment.
@@ -1249,7 +1250,7 @@ private:
         const int count = std::clamp(morphActiveNodeCount_, kMinActiveNodes, kMaxMorphNodes);
         for (int i = 0; i < count; ++i) {
             const MorphNode& node = morphNodes_[static_cast<size_t>(i)];
-            latency = std::max(latency, DistortionAdapter::latencyFor(node.type, node.params.fftSize));
+            latency = std::max(latency, DistortionAdapter::latencyFor(node.type, node.params.fftSize, sampleRate_));
         }
         return latency;
     }

@@ -47,8 +47,7 @@ public:
         const auto twoXRate = static_cast<float>(sampleRate * 2.0);
         for (std::size_t k = 0; k < notch_.size(); ++k)
             notch_[k].configure(FilterType::Notch, kNotchRatios[k] * fs, kNotchQs[k], 0.0f, twoXRate);
-        // Exact corner up to 96 kHz; at 192 kHz DCBlocker clamps R to 0.9999 (dc_blocker.h:236),
-        // an effective corner of about 3.06 Hz (plan S3, recorded by the test).
+        // DC blocker at its defined kResidualDcHz at every rate.
         dc_.prepare(sampleRate, kResidualDcHz);
         reset();
     }
