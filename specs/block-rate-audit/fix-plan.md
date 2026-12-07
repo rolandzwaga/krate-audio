@@ -228,7 +228,7 @@ Iterum (`Processor::process`, 152 lines), Vorago (154) and Profundum (220) are s
 | 2 | Shared components | Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path. | 26 | 4200 min (70 h) |
 | 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 46 | 10455 min (174.25 h) |
 | 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 12 | 2550 min (42.5 h) |
-| 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 48 | 10080 min (168 h) |
+| 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 55 | 11460 min (191 h) |
 | 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 18 | 3450 min (57.5 h) |
 | 7 | Close | Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped. | 4 | 750 min (12.5 h) |
 | 8 | Versions and changelogs | Bump every affected plugin by one patch version and date its changelog section (user request, 2026-12-03). | 1 | 60 min (1 h) |
@@ -340,6 +340,22 @@ Tasks that stop for the user's ruling
 | T5.16 | after_result | BR-235: "rejection <= the 44.1 kHz rejection + 1 dB at every rate" cannot hold at 48 kHz, which stays bit-identical (unchanged code reads -49.0 vs -54.7 dB at 1 kHz; equiripple design). Strided sections make 96 / 192 / 768 kHz reproduce 48 kHz and 88.2 / 176.4 / 352.8 kHz reproduce 44.1 kHz. | per rate family / 44.1 kHz or the design bound | (user, 2026-12-06) Per rate family: each rate against its family base + 1 dB (44.1 kHz for 88.2 / 176.4 / 352.8, 48 kHz for 96 / 192 / 768), plus an absolute <= -40 dB at 60 Hz and 1 kHz. Only that CHECK changes. |
 | R-RATE (phase 5) | after_result | T5.19 exposes 4 Innexus pm-residual-modal_192k rate rows (band distance 5.56 dB, onset +1.73 ms, peak 0.78 dB, rms 1.12 dB) from the modal bank's own rate error (BR-189); R-RATE was ruled for phases 2-4. | extend R-RATE to phase 5 / this case only / T5.19 waits | (user, 2026-12-06) Extend R-RATE to phase 5: an exposed rate row on a scenario or preset that already lists a rate row is added as a ruled row, never a stop. |
 | ghost-bloom 48k | after_result | Vorago_BlockRate_Rate_ghost-bloom_48k peak_db -0.55 dB (bar 0.5), red after T5.14 with T5.15 backed out; ghost-bloom 48k already lists BR-223 rate rows. | add one ruled row / hold T5.14 | (user, 2026-12-06) Add one row labelled BR-223 (T5.42 closes it); T5.14 stays, T5.15 re-merges unchanged. |
+| T5.3 | after_result | "Spectral mode keeps its 44.1 kHz timing at every rate" misses max(2 %, 1 ms) at FFT 1024 (+10.1 ms) and 4096 (-20.4 to -22.9 ms): SpectralDelay reads each bin from the nearer frame, so the echo rounds to the rate's hop. | (a) T5.2's frame-grid bar / (b) sub-frame read follow-up | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) (a): the user ruled the same question at T5.2 ("allow the frame grid"); the Iterum case uses max(2 %, 1 ms) + (hop44 + hopFs) / 2. The agent had recommended (b). |
+| T5.4 | after_result | "echo - dry within 1 ms of D + 1536/44100 s" fails at 44.1 kHz on unchanged code (+5.96 ms, SpectralDelay's nearest-frame envelope). | (a) exact lateness check + T5.2's form for the echo / (b) whole-hop Delay Time / (c) hold for a SpectralDelay task | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) (a): chunk + pad + fixed lateness == referenceScaledSamples(1536, fs) exactly; the measured echo within one hop of D + 34.83 ms at each rate. |
+| T5.10 | after_result | (1) The brief's full 1024 pad moves FFT-oscillator onsets 1.84-1.9 ms (B2 bar 1 ms); the half-frame pad keeps onset within 0.89 ms, pitch arrival 0.24 ms. (2) Spectral-distortion presets' 44.1 kHz render moves with the VCA alignment (attack no longer gated 11.6 ms, release no longer cut 512 samples early). | accept / reject each | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) accept both. |
+| T5.13 | after_result | Point-sampled holds fill the ZOH null at 48 kHz (Lo-Fi 2.07 dB, bar 1.5). Added: 0.75-sample sub-sample edge in SampleRateReducer (reference != rate only) and a held-error crusher; Lo-Fi 1.29 dB, 80s level -0.42 dB; 44.1 kHz unchanged. | accept / leave Lo-Fi 48k at 2.07 dB | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) accept. |
+| T5.21 | after_result | The brief's 110 Hz control fails 0.5 dB on unfixed code (+1.12 dB at 192 kHz; 45 Hz +0.54 dB before and after): a second rate-dependent loop-level cause. The 4096-cap fix passes 20 / 30 Hz everywhere. | (a) assert 20 / 30 Hz, 45 / 110 Hz INFO + new task / (b) first period only / (c) hold | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) (a); new task T5.49 asserts 45 and 110 Hz at the same 0.5 dB bar. |
+| T5.23 (alias) | after_result | Moving all three residual notches to the 44.1 kHz centres breaks ProfundumEdgeFold_SampleRateChange at 96 kHz (chain -60.6 dBFS, bar -80): the 0.5 x fs notch does alias work. | (a) keep notch 0, refit notches 1-2 / (b) extra notch triple / (c) rule SC-017 96k out | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) (a) (lane trial at 96 kHz: 1935 assertions green, chain -90.2 dBFS); design 2.18's "each notch keeps its Q" changes; the 48 kHz VoiceEngine_DeterminismFingerprint constants are re-harvested with specs/profundum-phase9-voice-engine/evidence/close/harvest.sh. |
+| T5.23 (BR-113) | after_result | The cap taper starts 1430 cents below 0.8 x Nyquist (C-8 (i), 2026-10-10): E3 h55 -24.96 dB at 44.1k, -11.76 at 48k, 0 dB from 88.2k. | (a) key the taper to the 44.1 kHz cap at every rate / (b) keep C-8, close BR-113 as deliberate | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) (a), by B3 (44.1 kHz is the voicing reference, later than C-8). Rewrites SpectralShapeRecipe_CapTaperExact and the SC-008 requireNoHarmonicInTaper case at 48 kHz. |
+| T5.27 | after_result | (1) The brief's 1e-6 bar for advanceSamples vs process() cannot hold (process() snaps one sample later by design, ~1e-4). (2) The design's threshold max(1e-4, ulp/(1-c)) = 1.05e-4 turns the T1.3 case "advanceSamples is partition invariant" red. | recommended / alternatives in the report | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) (1) compare at the smoother's completion threshold, as T1.3's "advanceSamples equals N process calls" (1e-4); (2) max(1e-4, 0.5 * ulp(target) / (1-c)), every [smoother] case green, T1.3's bar unchanged. |
+| T5.29 | after_result | Lorenz speed 5 crossing rate within 2 %: tickScale_ moves speed 5 to another Euler regime (+17 % at 48/96k, -80 % at 192k) and the 11.6 ms reading grid aliases it. | (a) 44.1 kHz per-tick dt, read per tick / (b) drop the speed-5 clause / (c) hold | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) (a): speed 5 161.34-162.51 vs 162.13 crossings/s; the 2 % bar stays; design 2.8's "dt derived from secondsPerTick" sentence changes for the attractor step. |
+| T5.30 | after_result | At 44.1 kHz the 256-sample PitchDetector reads sharp near its floor (200 Hz +126 cents; a 220 Hz root commits MIDI 58), so the brief's absolute bars (3 cents, MIDI 57, the log map, 160 Hz rejected) conflict with "44.1 kHz unchanged". | (1) B3 strictly, tests "equal to 44.1 kHz" / (2) fullRangeWindowSize at every rate, 3-cent bar about 15 cents, Ruinae and Disrumpo 44.1 kHz sound moves / (3) design law as written, most bars fail | (user, 2026-12-07) Match 44.1 kHz, new task: every rate reproduces the 44.1 kHz result now (window = referenceScaledSamples(256, fs), law B; the tests compare with the 44.1 kHz result); new task T5.53 fixes the detector's own accuracy with the absolute bars (3 cents, MIDI 57, the log map, 160 Hz rejected). |
+| T5.33 | after_result | (1) "voiced F0 within 3 cents" fails on the D = 1 paths the brief keeps: 44.1k Low Latency 100 Hz 4.64 cents; 48 kHz tracks 100 Hz one octave low (49.78 / 49.99 Hz) in both modes, on unchanged code too. (2) Sidechain release_ms rows at 88.2 / 176.4 kHz off by one 11.6 ms hop. | (a) cents bar against the D = 1 twin + new dsp task / ... | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) (1) (a): each rate against its D = 1 twin (all within 0.6 cents); new task T5.50 keeps the absolute 3-cent bar. (2) rows stay labelled under BR-063 (R-RATE for the unlisted sc-low 176.4k row); T5.50 also checks the gate hop decision. |
+| T5.36 | after_result | VERIFY-FIRST: the splice-cap lead is refuted; pitch 0 matches at every rate (0.10 %), both shifters lose loop gain with the rate (Simple -8.31 % at 192k, bar 2 %): pitch shifting inside ShimmerDelay's loop, outside the task. | new task + metric review + test 1 only / hold | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) new task T5.51 (may refine how the -40 dB time is measured, never widen its 2 % bar); T5.36 lands test 1 only; test 2 lands with T5.51's fix. |
+| T5.48 | after_result | The lane fix removes the zeros and the closing jump (19.23 -> 0.58), but opening the gate steps onto DistortionAdapter's cold wet path (1x Bitcrush 5.03 / 8.77): distortion_adapter.cpp, outside the record. | (a) keep the wet path warm at drive 0 / (b) prime it when drive leaves 0 | (taken overnight 2026-12-07 under the user's "assume the recommended answer"; confirmed by the user 2026-12-07) T5.48 also touches distortion_adapter.cpp (processWithDryFor, processBlock): (a), (b) if Disrumpo's CPU budget cases fail; fix the partial patch's two regressions (oversampling_crossfade_tests.cpp:81 and the drive-extremes reconfigure 44.1k/512 reactivate row, never added as a row). |
+| T5.20 fingerprint | after_result | With T5.20, Innexus pm-bow-modal at 44.1 kHz / 512 moves: pitch_hz[0] 213.74 -> 217.49 Hz (+30.05 cents, tolerance 3) and centroid +5.8 % (tolerance 5 %); A/B proven. The brief expected no 44.1 kHz move. Committed in ea50732c. | accept / restore the 44.1 kHz voicing (fix forward) / revert T5.20 | (user, 2026-12-07) Fix forward: new task T5.54 restores the 44.1 kHz pm-bow-modal sound (within the fingerprint tolerances) and keeps T5.20's rate invariance. |
+| T5.7 heap | after_result | The committed T5.7 (PhaseVocoderPitchShifter rate-scaled FFT) corrupts the heap in Iterum and Ruinae Reconfigure block-rate cases (0xC0000374 / 0xC0000409; 3-4 crashes in 24-32 parallel runs; base pitch shifter 64 / 64 green). | fix task | Not a ruling: a defect in committed code; new task T5.52 fixes it (2026-12-07). |
+| T5.2 / T5.19 / T5.25 back-outs | after_result | The batch verifier backed out T5.2 (Seraphis Reconfigure transport_1 44.1k/512 -> 96k/64 residual -46.49 dB), T5.19 (Innexus Frozen_Cathedral 192k band 1.827 dB, 48k peak -0.534 dB, no listed rate row) and T5.25 (Seraphis Reconfigure rows -77.7 dB, Membrum v5 macro state). | relaunch with the evidence | Not a ruling: each relaunches with its regression to fix (2026-12-07). |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -2609,9 +2625,100 @@ Under R9 (a) the limiter look-ahead becomes 1.4512 ms through `TruePeakLimiter::
 - **Runs alone:** no
 - **Ruling:** none
 - **Estimate:** 180 min
-- **Touches:** `plugins/disrumpo/src/dsp/band_processor.h`: BandProcessor::crossfadeNeeded, BandProcessor::matchesRequest, BandProcessor::assignRequest, BandProcessor::updateTransition, BandProcessor::planFor, BandProcessor::Lane, + ; `plugins/disrumpo/tests/unit/band_processing_test.cpp`: +
+- **Touches:** `plugins/disrumpo/src/dsp/band_processor.h`: BandProcessor::crossfadeNeeded, BandProcessor::matchesRequest, BandProcessor::assignRequest, BandProcessor::updateTransition, BandProcessor::planFor, BandProcessor::Lane, + ; `plugins/disrumpo/tests/unit/band_processing_test.cpp`: +; `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: DistortionAdapter::processWithDryFor, DistortionAdapter::processBlock, +; `plugins/disrumpo/src/dsp/distortion_adapter.h`: +
 
 The drive gate (a passthrough band runs at 1x) is band-wide and not part of a lane's request, so when Drive leaves 0 the band moves to its oversampled clock in place with a cold oversampler (6 samples of exact zero) and "Parameter steps during playback keep the jump ratio at most 1.3" reads 2.73. The lane records its gate state, so a gate open or close crossfades like a factor change (D-034); 44.1 kHz renders with drive held stay bit-identical. [Brief](tasks/T5.48.md)
+
+### T5.49 — Shared: WaveguideString loop level independent of the rate
+
+- **Findings:** RULE-1207-WAVEGUIDE-LOOP-LEVEL (overnight ruling at T5.21, 2026-12-07)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT
+- **Prerequisites:** T5.21
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/processors/waveguide_string.h`: *; `dsp/tests/unit/processors/waveguide_string_test.cpp`: +
+
+The 100 ms level of a plucked WaveguideString rises with the rate and grows with f0 (+1.12 dB at 110 Hz / 192 kHz, +0.54 dB at 45 Hz / 176.4 kHz), apart from the 4096 loop cap T5.21 fixes; the per-sample loss and brightness filters are the suspects. T5.21's 45 and 110 Hz INFO rows become assertions at its 0.5 dB bar. [Brief](tasks/T5.49.md)
+
+### T5.50 — Shared: pitch path accuracy at 44.1 and 48 kHz (sub-octave at 48 kHz, YIN bias near the floor)
+
+- **Findings:** RULE-1207-PITCH-OCTAVE (overnight ruling at T5.33, 2026-12-07)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT
+- **Prerequisites:** T5.33
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 240 min
+- **Touches:** `dsp/include/krate/dsp/processors/subharmonic_validator.h`: *; `dsp/include/krate/dsp/processors/yin_pitch_detector.h`: *; `plugins/innexus/src/dsp/live_analysis_pipeline.cpp`: *; `plugins/innexus/tests/unit/processor/live_analysis_rate_tests.cpp`: +
+
+Innexus tracks a 100 Hz sawtooth one octave low at 48 kHz in both latency modes (49.78 / 49.99 Hz), on code before phase 5, and reads 100 Hz 4.64 cents sharp at 44.1 kHz Low Latency. T5.33's twin comparison stays; this task meets the absolute 3-cent bar at 44.1 and 48 kHz, and checks the sidechain gate's hop decision on the decimated signal (release_ms one hop off at 88.2 / 176.4 kHz). [Brief](tasks/T5.50.md)
+
+### T5.51 — Shared: ShimmerDelay loop gain and decay independent of the rate with pitch shifting in the loop
+
+- **Findings:** BR-167 (moved from T5.36 by the overnight ruling, 2026-12-07)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT
+- **Prerequisites:** T5.36
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 240 min
+- **Touches:** `dsp/include/krate/dsp/effects/shimmer_delay.h`: ShimmerFeedbackProcessor, ShimmerDelay; `dsp/include/krate/dsp/processors/pitch_shift_processor.h`: *; `dsp/include/krate/dsp/processors/pitch_shift_processor.cpp`: *; `dsp/tests/unit/effects/shimmer_delay_rate_test.cpp`: *
+
+With pitch 0 the shimmer loop matches 44.1 kHz at every rate; with either shifter in the loop the loop gain falls with the rate (Simple -8.31 % at 192 kHz, bar 2 %). The first step measures one shifter pass per rate; T5.36's test 2 lands with the fix. [Brief](tasks/T5.51.md)
+
+### T5.52 — Shared: PhaseVocoderPitchShifter re-prepared at a new rate corrupts the heap
+
+- **Findings:** RULE-1207-PVPS-HEAP (batch verifier, 2026-12-07; regression from the committed T5.7)
+- **Flags:** CROSS-PLUGIN IMPACT, MACOS
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/processors/pitch_shift_processor.h`: PhaseVocoderPitchShifter, +; `dsp/include/krate/dsp/processors/pitch_shift_processor.cpp`: *; `dsp/include/krate/dsp/systems/harmonizer_engine.h`: *; `dsp/tests/unit/processors/pitch_shift_processor_test.cpp`: +
+
+Since T5.7 sized the phase vocoder's FFT by the rate, the Iterum and Ruinae Reconfigure block-rate cases crash intermittently (0xC0000374 / 0xC0000409, or Catch2 "Unknown exception" from setActive / setupProcessing); with the base pitch shifter they pass 64 of 64. [Brief](tasks/T5.52.md)
+
+### T5.53 — Shared: PitchDetector accurate near its floor at 44.1 kHz
+
+- **Findings:** RULE-1207-PITCHDETECTOR-BIAS (user ruling at T5.30, 2026-12-07)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT
+- **Prerequisites:** T5.30
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 240 min
+- **Touches:** `dsp/include/krate/dsp/primitives/pitch_detector.h`: *; `dsp/include/krate/dsp/primitives/pitch_tracker.h`: *; `dsp/tests/unit/primitives/pitch_detector_test.cpp`: +; `dsp/tests/unit/primitives/pitch_tracker_test.cpp`: +
+
+The 256-sample PitchDetector reads sharp near its floor at 44.1 kHz (200 Hz +126 cents, 300 Hz +55; a 220 Hz root commits MIDI 58; 160 Hz reported valid), and every rate copies it since T5.30. This task meets the absolute bars of T5.30's brief at every rate; the 44.1 kHz sound of Ruinae (Scalic harmonizer, pitch follower) and Disrumpo (Pitch mod source) moves by design and is listed for the user. [Brief](tasks/T5.53.md)
+
+### T5.54 — Innexus: pm-bow-modal keeps its 44.1 kHz sound with the rate-invariant modal bank
+
+- **Findings:** RULE-1207-BOW-VOICING (user ruling at the T5.20 fingerprint, 2026-12-07)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT
+- **Prerequisites:** none
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/processors/modal_resonator_bank.h`: *; `dsp/include/krate/dsp/processors/bow_exciter.h`: *; `plugins/innexus/src/processor/innexus_voice.h`: InnexusVoice::prepare; `dsp/tests/unit/processors/test_modal_bank_rate_invariance.cpp`: +
+
+T5.20 (ea50732c) made Innexus opt in to the rate-invariant ModalResonatorBank and BowExciter at 44.1 kHz; the bank used to voice against 48 kHz, so pm-bow-modal at 44.1 kHz / 512 moved +30.05 cents (213.74 to 217.49 Hz) and centroid +5.8 %. Restore the 44.1 kHz sound within the fingerprint tolerances (3 cents, 5 %) and keep every rate equal to it. [Brief](tasks/T5.54.md)
+
+### T5.55 — Ruinae: RuinaeVoice back under its 12 KB inline budget (SC-009)
+
+- **Findings:** RULE-1207-RUINAE-VOICE-SIZE (phase-5 CPU lane, 2026-12-07)
+- **Flags:** REFERENCE-SOUND, CROSS-PLUGIN IMPACT
+- **Prerequisites:** T5.10
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 120 min
+- **Touches:** `plugins/ruinae/src/engine/ruinae_voice.h`: RuinaeVoice, +; `dsp/include/krate/dsp/primitives/noise_oscillator.h`: *; `dsp/include/krate/dsp/processors/ring_modulator.h`: *
+
+The phase-5 CPU lane fails SC-009: sizeof(RuinaeVoice) is 13752 bytes against 12288 (phase 4 passed). Likely T5.11's NoiseOscillator emulation state inside the inline RingModulator; T5.10 adds four latency pads. Move the grown state into the pre-allocated pool; the bar stays. [Brief](tasks/T5.55.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 
