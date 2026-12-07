@@ -1,9 +1,9 @@
 # AI-Driven VST Demonstration Production System
 ## Technical concept and implementation-planning brief
 
-**Status:** Initial architecture proposal  
-**Purpose:** Give a coding model enough context to develop a detailed software roadmap, investigate implementation options, and plan an initial prototype.  
-**Initial target:** Krate Audio's Profundum instrument plugin  
+**Status:** Initial architecture proposal
+**Purpose:** Give a coding model enough context to develop a detailed software roadmap, investigate implementation options, and plan an initial prototype.
+**Initial target:** Krate Audio's Profundum instrument plugin
 **Intended scope:** Reusable across Krate Audio plugins and, where practical, across Windows, macOS and Linux.
 
 ---
@@ -1166,3 +1166,858 @@ The LLM understands the manual, chooses meaningful features to demonstrate, crea
 Do not make the LLM responsible for low-level GUI interaction. Do not require screen coordinates for parameter controls. Keep the LLM's interface semantic and stable.
 
 The first engineering priority is a small host-control proof of concept with Profundum. Once that works reliably, the rest of the system can be built around it.
+
+# Addendum: Plugin Presentation API and Demo Host Integration
+
+## 1. Purpose
+
+The VST automation interface is not sufficient for fully automated plugin demonstrations.
+
+VST automation provides access to audio-related functionality such as parameters, presets, MIDI, and plugin state. However, a demonstration system also needs to control elements of the plugin's graphical user interface, including:
+
+- Selecting tabs and pages.
+- Opening and closing popups and menus.
+- Expanding and collapsing panels.
+- Scrolling to particular controls or sections.
+- Displaying tooltips and contextual explanations.
+- Highlighting controls and UI regions during demonstrations.
+- Querying the current presentation state.
+- Discovering which presentation operations a plugin supports.
+
+Attempting to perform these operations through mouse coordinates, image recognition, or simulated mouse clicks would make the system fragile and unnecessarily dependent on the plugin's GUI implementation.
+
+The solution is a dedicated, versioned **Plugin Presentation API**, implemented by plugins and controlled by the demo host.
+
+This API is separate from the VST parameter interface but forms part of the overall plugin-to-host integration contract.
+
+The design must support all Krate Audio plugins and should remain independent of any particular GUI framework or AI orchestration protocol.
+
+## 2. Architectural Overview
+
+The system has three distinct control domains.
+
+| Domain | Responsibilities | Interface |
+|---|---|---|
+| Audio control | Parameters, MIDI, presets, plugin state | VST interface |
+| Presentation control | Tabs, popups, panels, highlights, UI state | Plugin Presentation API |
+| Demonstration orchestration | Demo plans, timing, recording, narration, execution | Demo host API / MCP |
+
+The demo host acts as the integration point between these domains.
+
+The AI planner and MCP client must never need to interact directly with the plugin's internal GUI implementation.
+
+### 2.1 Architecture
+
+The architecture consists of:
+
+1. AI demo planner / MCP client.
+2. Demo host orchestration layer.
+3. VST host implementation.
+4. Plugin Presentation API adapter.
+5. Plugin implementation.
+
+The AI planner produces semantic presentation actions. The demo host validates and schedules those actions, then translates them into requests through the Plugin Presentation API.
+
+The plugin executes presentation operations using its own GUI implementation and reports the resulting state.
+
+The plugin remains authoritative for its UI state.
+
+### 2.2 Separation of Responsibilities
+
+The VST interface remains responsible for anything that changes the actual sound or musical behaviour of the plugin.
+
+The Presentation API is responsible for controlling how the plugin is displayed.
+
+For example:
+
+1. The host requests that the oscillator page be selected through the Presentation API.
+2. The host requests that the waveform popup be opened through the Presentation API.
+3. The host changes the waveform parameter through VST automation.
+4. The plugin updates its UI to reflect the new parameter value.
+5. The host requests that the popup be closed.
+
+The Presentation API must not become an alternative parameter automation mechanism.
+
+Where a UI operation has an associated audio parameter, the parameter interface remains the source of truth for the audio value.
+
+## 3. Plugin Presentation API Contract
+
+Every plugin intended to work with the demo host must implement the shared Presentation API contract.
+
+The contract consists of:
+
+- A versioned interface.
+- Presentation element discovery.
+- Presentation state inspection.
+- Presentation action execution.
+- Capability discovery.
+- State-change notifications.
+- Error and lifecycle handling.
+
+The contract must be defined independently of the plugin's GUI framework.
+
+A plugin can use JUCE, a custom GUI implementation, or another framework without changing the externally visible API.
+
+### 3.1 Stable Semantic Identifiers
+
+All presentation elements must have stable semantic identifiers.
+
+Identifiers describe the purpose of an element rather than its implementation.
+
+Good examples:
+
+- `main.oscillator_tab`
+- `main.filter_tab`
+- `main.envelopes_tab`
+- `oscillator.waveform_popup`
+- `oscillator.routing_panel`
+- `filter.filter_type_popup`
+- `filter.cutoff_control`
+- `modulation.matrix_tab`
+
+Avoid identifiers based on:
+
+- GUI component class names.
+- Internal widget hierarchy.
+- Memory addresses.
+- Screen coordinates.
+- Component indexes.
+- Temporary implementation details.
+
+Identifiers should remain stable across GUI redesigns as long as the underlying feature retains the same meaning.
+
+If an element is removed or its semantic meaning changes, the schema version or element metadata must communicate the change.
+
+### 3.2 Presentation Element Types
+
+The initial contract should support these element types:
+
+| Type | Description |
+|---|---|
+| `tab` | Selectable tab or page |
+| `popup` | Popup menu, selector, or dropdown |
+| `panel` | Expandable or collapsible panel |
+| `section` | Logical section of the UI |
+| `control` | A visible control associated with a plugin parameter |
+| `tooltip` | Contextual explanatory UI |
+| `scroll_container` | A scrollable UI region |
+| `region` | A semantic visual region that can be highlighted |
+
+Additional element types can be introduced in later API versions.
+
+Elements may have parent-child relationships. For example, a waveform popup belongs to the oscillator section.
+
+The API should expose enough hierarchy to allow the host to understand relationships without exposing the complete internal GUI component tree.
+
+### 3.3 Element Metadata
+
+Each element should expose relevant metadata:
+
+- Stable identifier.
+- Element type.
+- Human-readable label.
+- Description.
+- Parent element, if applicable.
+- Supported actions.
+- Current state, where meaningful.
+- Related parameter identifiers, where applicable.
+- Optional tags or semantic categories.
+
+Example:
+
+```json
+{
+  "id": "oscillator.waveform_popup",
+  "type": "popup",
+  "label": "Waveform",
+  "description": "Selects the oscillator waveform",
+  "parent": "main.oscillator_tab",
+  "actions": ["open", "close"],
+  "relatedParameters": [
+    "oscillator.waveform"
+  ]
+}
+```
+
+The related parameter identifier is informational. Changing the actual waveform must still use the VST parameter interface.
+
+## 4. API Operations
+
+The Presentation API should expose a small set of generic operations rather than a separate hardcoded method for every possible UI element.
+
+### 4.1 Discovery
+
+`get_presentation_schema`
+
+Returns the plugin's available presentation elements, their metadata, supported actions, and relationships.
+
+The schema should include:
+
+- API version.
+- Plugin identifier.
+- Schema revision.
+- Element definitions.
+- Supported action types.
+- Relevant capability information.
+
+The host should be able to cache the schema for the duration of a plugin session.
+
+The plugin must provide a way to identify schema changes, such as a schema revision or equivalent version identifier.
+
+### 4.2 State Inspection
+
+`get_presentation_state`
+
+Returns the current presentation state.
+
+This should include relevant state such as:
+
+- Selected tab.
+- Open popups.
+- Expanded panels.
+- Visible sections.
+- Scroll positions, where supported.
+- Active highlights.
+- Current presentation mode, if applicable.
+
+Example:
+
+```json
+{
+  "selectedTab": "main.oscillator_tab",
+  "elements": {
+    "oscillator.waveform_popup": {
+      "open": false
+    },
+    "oscillator.routing_panel": {
+      "expanded": true
+    }
+  }
+}
+```
+
+The host should be able to request the complete presentation state or a subset of elements.
+
+### 4.3 Action Execution
+
+`perform_presentation_action`
+
+Executes a supported action against a semantic element identifier.
+
+The initial action vocabulary should include:
+
+| Action | Description |
+|---|---|
+| `select` | Select a tab or page |
+| `open` | Open a popup, menu, or panel |
+| `close` | Close a popup, menu, or panel |
+| `expand` | Expand a section or panel |
+| `collapse` | Collapse a section or panel |
+| `highlight` | Visually emphasize an element |
+| `clear_highlight` | Remove a highlight |
+| `show_tooltip` | Display contextual information |
+| `hide_tooltip` | Hide contextual information |
+| `scroll_to` | Scroll an element into view |
+
+Not every element supports every action.
+
+The schema must advertise the actions supported by each element.
+
+Example:
+
+```json
+{
+  "elementId": "main.filter_tab",
+  "action": "select"
+}
+```
+
+Example with action parameters:
+
+```json
+{
+  "elementId": "filter.cutoff_control",
+  "action": "highlight",
+  "arguments": {
+    "style": "demo_focus",
+    "durationMs": 2500
+  }
+}
+```
+
+The API should return an operation identifier and an initial status. Completion may be asynchronous.
+
+### 4.4 State Setting
+
+`set_presentation_state`
+
+Allows the host to request multiple supported presentation-state changes in one operation.
+
+Example:
+
+```json
+{
+  "changes": [
+    {
+      "elementId": "main.oscillator_tab",
+      "property": "selected",
+      "value": true
+    },
+    {
+      "elementId": "oscillator.routing_panel",
+      "property": "expanded",
+      "value": true
+    }
+  ]
+}
+```
+
+The plugin must validate all requested changes.
+
+The API must define whether a multi-change request is atomic. If atomic execution is not supported, the response must report the result of each individual change.
+
+This operation is intended for presentation state only. It must not be used to change audio parameters.
+
+### 4.5 Capability Discovery
+
+`get_presentation_capabilities`
+
+Returns the features supported by the plugin.
+
+Possible capabilities include:
+
+- Semantic tab selection.
+- Popup control.
+- Panel expansion.
+- Semantic highlighting.
+- Tooltip control.
+- Scroll-to-element.
+- Presentation-state inspection.
+- Presentation-state restoration.
+- Asynchronous action completion.
+- Presentation event notifications.
+
+Capabilities should be explicit rather than inferred from the presence or absence of particular UI elements.
+
+## 5. Presentation State and Synchronization
+
+The plugin is the authoritative source of its actual presentation state.
+
+The host may request state changes, but must not assume that those changes have succeeded until it receives confirmation or queries the resulting state.
+
+For example, requesting that a popup open does not guarantee that it is open. The editor may not exist, the element may not be available in the current mode, or the request may fail.
+
+### 5.1 State Notifications
+
+The API should support notifications for relevant state changes.
+
+Initial event vocabulary:
+
+- `presentation_state_changed`
+- `selected_tab_changed`
+- `element_visibility_changed`
+- `action_completed`
+- `action_failed`
+- `schema_changed`
+
+Events should include:
+
+- Event type.
+- Element identifier, where applicable.
+- Resulting state, where applicable.
+- Operation identifier, where applicable.
+- Error information, where applicable.
+
+The host should be able to query the complete state at any time. Event delivery must not be the only way to discover state.
+
+### 5.2 Action Completion
+
+Presentation actions must support asynchronous completion.
+
+A request should return an operation identifier and a status such as:
+
+- `accepted`
+- `pending`
+- `completed`
+- `failed`
+- `cancelled`
+
+The host should be able to query an operation's status.
+
+Actions should support timeouts and cancellation where practical.
+
+The plugin must not report successful completion until the requested state has actually been applied.
+
+### 5.3 UI Thread Requirements
+
+All presentation operations that mutate the GUI must execute on the plugin's UI thread.
+
+The API must never require GUI work to execute on the audio processing thread.
+
+The implementation must be safe when requests originate from the host, orchestration layer, or another non-UI thread.
+
+No presentation operation may block audio processing.
+
+## 6. Semantic Highlighting
+
+Semantic highlighting is a particularly important capability for automated demonstration videos.
+
+The plugin knows the position and appearance of its own controls. It should therefore implement highlighting internally instead of requiring the host to draw arbitrary overlays over the captured screen.
+
+Example request:
+
+```json
+{
+  "elementId": "filter.cutoff_control",
+  "action": "highlight",
+  "arguments": {
+    "style": "demo_focus",
+    "durationMs": 2500
+  }
+}
+```
+
+The plugin is responsible for rendering the highlight in a way that fits its visual design.
+
+Benefits include:
+
+- Correct positioning regardless of window size.
+- Correct positioning under display scaling.
+- Consistency across operating systems.
+- Compatibility with GUI redesigns.
+- Consistent styling with the plugin's existing visual language.
+- No dependency on screen coordinates.
+
+The initial contract should define:
+
+- Named highlight styles.
+- Optional duration.
+- Persistent highlights.
+- Highlight removal.
+- Multiple simultaneous highlights, if supported.
+- A `clear_all_highlights` operation.
+
+The host must be able to clear all demonstration highlights to ensure that no temporary visual state leaks into subsequent scenes.
+
+Highlighting is presentation-only and must not alter audio behaviour.
+
+## 7. Relationship Between Presentation Elements and VST Parameters
+
+Presentation elements may be associated with VST parameters.
+
+This relationship is useful for the demo planner because it can understand which visible control corresponds to which audio parameter.
+
+Example:
+
+```json
+{
+  "id": "filter.cutoff_control",
+  "type": "control",
+  "label": "Cutoff",
+  "relatedParameters": [
+    "filter.cutoff"
+  ],
+  "actions": [
+    "highlight",
+    "scroll_to"
+  ]
+}
+```
+
+The actual parameter value must always be read and changed through the VST parameter interface.
+
+The plugin's GUI must update normally when parameter values change through automation.
+
+The Presentation API must not introduce a second parameter state or bypass the plugin's normal parameter-change handling.
+
+The demo host should be able to combine presentation and parameter operations in a single demonstration step.
+
+For example:
+
+1. Select the filter tab.
+2. Highlight the cutoff control.
+3. Explain the cutoff parameter in narration.
+4. Change the cutoff through VST automation.
+5. Play a MIDI note or sequence.
+6. Clear the highlight.
+
+## 8. Plugin and Host Lifecycle
+
+The contract must explicitly define behaviour around editor creation and destruction.
+
+Presentation operations require an active editor unless a particular operation is explicitly documented as editor-independent.
+
+The host must be able to determine:
+
+- Whether an editor exists.
+- Whether the editor is visible.
+- Whether presentation operations are currently available.
+- Whether a request is pending.
+- Whether an element is currently available.
+
+The plugin must return a clear error if an operation cannot be performed because the editor is unavailable.
+
+The host must not assume that presentation state survives editor destruction unless the plugin explicitly supports presentation-state restoration.
+
+### 8.1 Initial State
+
+The demo host should establish a known presentation state before recording.
+
+The initialisation process should:
+
+1. Open the plugin editor.
+2. Discover the presentation schema.
+3. Query the current state.
+4. Clear temporary highlights.
+5. Close transient popups.
+6. Select the required initial page.
+7. Expand or collapse relevant panels.
+8. Verify the resulting state.
+
+The plugin should provide a reliable way to return to a predictable presentation state.
+
+This may be implemented as a dedicated reset operation or as a documented set of state-setting operations.
+
+### 8.2 Restoration
+
+The host should be able to capture presentation state before a demonstration and restore it afterwards where supported.
+
+This is particularly useful when the host is used for interactive plugin exploration in addition to video production.
+
+## 9. Native Implementation and VST3 Integration
+
+The Presentation API should be defined as a framework-independent C++ contract.
+
+A shared SDK header should define:
+
+- Interface identifiers.
+- API version information.
+- Element types.
+- Action types.
+- Capability flags.
+- Request and response structures.
+- Event structures.
+- Error codes.
+- Asynchronous operation semantics.
+
+The implementation should be integrated with the VST3 plugin architecture.
+
+A custom VST3 interface or another supported VST3 communication mechanism should be evaluated for exposing the contract between the host and the plugin's edit controller.
+
+The implementation must take account of the distinction between the edit controller, component, and plugin view.
+
+The precise transport and interface-discovery mechanism should be validated with a small proof of concept before being adopted across all plugins.
+
+The public Presentation API contract must not depend on the chosen transport.
+
+If necessary, the host may use a small adapter to translate the public contract into the underlying VST3 communication mechanism.
+
+### 9.1 Separation From MCP
+
+MCP is an external AI-facing interface. It should not be embedded into the VST plugin.
+
+The architecture should remain:
+
+- MCP server: exposes presentation operations to AI clients.
+- Demo host: validates and translates requests.
+- VST3 integration: communicates with the plugin.
+- Plugin Presentation API: performs and reports presentation operations.
+
+This keeps the plugin lightweight and avoids coupling the plugin SDK to MCP or any other orchestration protocol.
+
+## 10. Demo Host API and MCP Integration
+
+The demo host should expose the Presentation API through its own stable host-level operations.
+
+Suggested MCP tools:
+
+| Tool | Purpose |
+|---|---|
+| `get_presentation_schema` | Discover plugin presentation elements |
+| `get_presentation_state` | Inspect current presentation state |
+| `get_presentation_capabilities` | Discover supported operations |
+| `perform_presentation_action` | Execute a semantic presentation action |
+| `set_presentation_state` | Apply multiple presentation-state changes |
+| `wait_for_presentation_operation` | Wait for asynchronous completion |
+| `clear_all_highlights` | Remove temporary demonstration highlights |
+| `reset_presentation_state` | Restore a predictable presentation state |
+
+These tools should use the same semantic identifiers exposed by the plugin.
+
+The MCP layer must not expose raw GUI component identifiers, screen coordinates, or framework-specific implementation details.
+
+### 10.1 Demo Plan Integration
+
+The structured demonstration plan should support presentation actions alongside parameter automation and MIDI events.
+
+Example:
+
+```json
+{
+  "id": "show_filter_cutoff",
+  "description": "Demonstrate the filter cutoff control",
+  "actions": [
+    {
+      "type": "presentation",
+      "action": "select",
+      "elementId": "main.filter_tab"
+    },
+    {
+      "type": "presentation",
+      "action": "highlight",
+      "elementId": "filter.cutoff_control",
+      "arguments": {
+        "style": "demo_focus"
+      }
+    },
+    {
+      "type": "parameter",
+      "parameterId": "filter.cutoff",
+      "value": 0.75
+    },
+    {
+      "type": "midi",
+      "action": "play_note",
+      "note": 36,
+      "velocity": 100,
+      "durationMs": 3000
+    },
+    {
+      "type": "presentation",
+      "action": "clear_highlight",
+      "elementId": "filter.cutoff_control"
+    }
+  ]
+}
+```
+
+The host must validate all referenced element identifiers and actions before execution.
+
+The demo planner should use the discovered presentation schema rather than inventing identifiers.
+
+Presentation actions should be scheduled on the same overall demonstration timeline as parameter changes, MIDI events, narration markers, and recording markers.
+
+The host must distinguish between:
+
+- Actions that must complete before the next action.
+- Actions that can execute concurrently.
+- Actions that have a fixed scheduled time.
+- Actions that can be delayed until a visual transition completes.
+
+For example, the host should wait for a tab selection to complete before recording a close-up of the newly selected page.
+
+## 11. Error Handling and Reliability
+
+The API must define explicit errors for at least:
+
+- Unsupported API version.
+- Unknown element identifier.
+- Unsupported action.
+- Invalid action arguments.
+- Editor unavailable.
+- Element unavailable.
+- Action execution failure.
+- Operation timeout.
+- Operation cancelled.
+- Schema revision mismatch.
+
+Errors must include enough information for the host to decide whether to retry, skip the action, revise the demo plan, or abort the demonstration.
+
+The host must not silently ignore failed presentation operations.
+
+A failed action that affects the visual correctness of a scene should normally prevent that scene from being recorded.
+
+## 12. Security and Robustness
+
+The Presentation API is intended for local, controlled communication between the demo host and plugin.
+
+Nevertheless, the implementation should:
+
+- Validate all incoming identifiers and arguments.
+- Reject unsupported actions.
+- Bound string and collection sizes.
+- Avoid arbitrary code execution or arbitrary method invocation.
+- Avoid exposing internal pointers or memory addresses.
+- Avoid blocking the audio thread.
+- Avoid allowing presentation requests to modify unrelated plugin state.
+- Handle editor destruction and plugin shutdown safely.
+
+Only the defined semantic operations should be available to the host.
+
+## 13. Plugin SDK and Documentation
+
+The Presentation API should become part of the shared Krate Audio plugin SDK.
+
+The SDK should include:
+
+1. The public C++ interface definition.
+2. Version and capability definitions.
+3. Standard element and action types.
+4. Request and response structures.
+5. Event definitions.
+6. Error codes.
+7. A reference implementation or helper base class.
+8. Documentation explaining implementation requirements.
+9. A conformance test suite.
+10. Example implementations.
+
+Each plugin should maintain a presentation schema describing its available elements.
+
+The schema may be generated dynamically from the plugin or assembled from structured metadata maintained alongside its GUI implementation.
+
+The important requirement is that the schema reflects the actual capabilities of the running plugin.
+
+The demo host should not need plugin-specific hardcoded UI knowledge.
+
+## 14. Testing and Acceptance Criteria
+
+The Presentation API is not complete until it can be tested independently of the video-generation system.
+
+### 14.1 Interface Tests
+
+- The host can discover the API version.
+- The host can discover presentation capabilities.
+- The host can retrieve the presentation schema.
+- Every exposed element has a stable semantic identifier.
+- Unsupported operations are reported correctly.
+- Invalid identifiers are rejected.
+- Schema revisions are detectable.
+
+### 14.2 Behaviour Tests
+
+- Selecting a tab updates the visible page.
+- Opening and closing a popup works.
+- Expanding and collapsing panels works.
+- Scroll-to-element brings the requested element into view.
+- Highlights appear on the correct controls.
+- Highlights can be removed reliably.
+- Presentation state queries return the actual UI state.
+- State notifications reflect successful changes.
+- Failed actions are reported accurately.
+
+### 14.3 Lifecycle Tests
+
+- Requests made before editor creation fail predictably.
+- Requests made after editor creation work.
+- Requests during editor destruction do not cause crashes.
+- Editor recreation does not leave stale operation state.
+- Unsupported presentation operations are handled gracefully.
+- Plugin shutdown cancels or resolves pending operations safely.
+
+### 14.4 Audio and Threading Tests
+
+- Presentation operations never block the audio processing thread.
+- Presentation operations are dispatched to the correct UI thread.
+- Parameter automation continues to work while presentation operations are performed.
+- Presentation actions do not inadvertently change audio parameters.
+- Parameter changes continue to update the visible GUI correctly.
+
+### 14.5 Demo Host Integration Tests
+
+- The host can discover and cache a plugin's presentation schema.
+- The host can execute presentation actions through its API.
+- The host waits for required presentation actions to complete.
+- The host can combine presentation actions with VST parameter automation.
+- The host can combine presentation actions with MIDI playback.
+- The host can restore a predictable initial presentation state.
+- The host can clear all temporary highlights.
+- Failed presentation actions are surfaced to the demo planner.
+- Demo plans referencing nonexistent elements are rejected during validation.
+
+### 14.6 Acceptance Criteria
+
+The initial implementation is accepted when:
+
+1. At least one Krate plugin implements the complete initial Presentation API.
+2. The demo host can discover the plugin's presentation schema.
+3. The demo host can select tabs and pages without mouse coordinates.
+4. The demo host can open and close popups.
+5. The demo host can expand and collapse panels.
+6. The demo host can highlight semantic controls.
+7. The demo host can query presentation state.
+8. Presentation actions work alongside normal VST automation.
+9. All presentation operations are safe with respect to audio and UI thread requirements.
+10. The API has documented versioning, errors, lifecycle behaviour, and conformance tests.
+
+## 15. Implementation Roadmap
+
+### Phase A: Contract Design
+
+- Define the public Presentation API.
+- Define semantic identifiers and element metadata.
+- Define the initial element types and action vocabulary.
+- Define presentation state and event structures.
+- Define asynchronous operation semantics.
+- Define version negotiation and capability discovery.
+- Define error codes and lifecycle behaviour.
+
+**Deliverable:** Versioned Presentation API specification and C++ interface proposal.
+
+### Phase B: VST3 Integration Proof of Concept
+
+- Investigate the supported VST3 mechanisms for exposing the custom interface.
+- Implement a minimal host/plugin communication proof of concept.
+- Verify edit-controller and plugin-view lifecycle behaviour.
+- Verify UI-thread dispatch.
+- Verify asynchronous completion and error handling.
+- Confirm that no presentation operation blocks audio processing.
+
+**Deliverable:** Working VST3 host/plugin proof of concept.
+
+### Phase C: Reference Plugin Implementation
+
+Implement the API in one representative Krate plugin.
+
+The implementation should cover:
+
+- Tab selection.
+- Popup control.
+- Panel expansion.
+- Presentation-state inspection.
+- Semantic highlighting.
+- State-change notifications.
+
+**Deliverable:** Fully functional reference implementation.
+
+### Phase D: Demo Host Integration
+
+- Add presentation API discovery to the host.
+- Implement the host-level presentation operations.
+- Expose presentation tools through MCP.
+- Add presentation actions to the structured demo plan.
+- Add asynchronous operation tracking.
+- Add presentation-state validation.
+- Integrate presentation operations with recording and timeline execution.
+
+**Deliverable:** Demo host can control plugin presentation without mouse coordinates.
+
+### Phase E: SDK Rollout
+
+- Extract common functionality into the shared plugin SDK.
+- Add conformance tests.
+- Document implementation requirements.
+- Implement the contract in the remaining plugins intended for automated demonstrations.
+- Add compatibility tests across supported operating systems.
+
+**Deliverable:** Consistent Presentation API support across Krate Audio plugins.
+
+## 16. Design Principles
+
+The following principles are mandatory:
+
+1. **Semantic, not positional:** The host controls named UI elements, never screen coordinates.
+2. **Plugin-owned presentation:** The plugin implements and renders its own presentation changes.
+3. **Separate audio and presentation state:** VST parameters remain the source of truth for audio behaviour.
+4. **Discoverable capabilities:** The host discovers what a plugin supports rather than assuming it.
+5. **Versioned contract:** The interface is explicitly versioned and supports compatibility checks.
+6. **Asynchronous execution:** UI operations execute on the UI thread and never block audio processing.
+7. **Observable state:** The host can query and verify the actual presentation state.
+8. **Framework independence:** The contract is independent of the plugin's GUI framework.
+9. **MCP independence:** MCP is a host-facing integration, not part of the plugin interface.
+10. **Reusable beyond video:** The API should also support automated UI testing, documentation capture, plugin exploration, and other future tooling.
+
+The Plugin Presentation API is a first-class part of the demo host architecture. It is not an optional workaround for a few awkward GUI controls.
+
+### Proof of Concept Requirement
+
+Before finalising the Presentation API implementation, a focused proof of concept is mandatory to validate the proposed integration with the VST3 architecture. In particular, it must establish how a custom plugin interface can be exposed by the edit controller and discovered and invoked by the host, how requests are communicated safely between the host and plugin, and how presentation operations are dispatched to the plugin's UI thread without blocking or interfering with audio processing. The proof of concept must also validate asynchronous operation completion, state reporting, and behaviour across editor creation, destruction, and recreation. This investigation should use a minimal plugin exposing a small representative set of operations, such as tab selection, popup control, and highlighting. The purpose is to identify any VST3-specific constraints or lifecycle complications before committing to the public C++ contract and rolling it out across the Krate Audio plugins. The public API should remain transport-independent so that findings from the proof of concept can inform the implementation without unnecessarily coupling the contract to a particular VST3 communication mechanism.
