@@ -310,6 +310,11 @@ private:
     // Hysteresis band fraction (~2%) (FR-016)
     static constexpr float kHysteresisBand = 0.02f;
 
+    // A frame inside the band replaces the held F0 when its confidence beats the confidence of the frame that set
+    // the held F0 by more than this (block-rate T5.50): the band suppresses jitter between equally periodic frames,
+    // it does not pin a less periodic frame's F0 (a note's onset window) for the rest of the note.
+    static constexpr float kHysteresisConfidenceMargin = 0.001f;
+
     // -------------------------------------------------------------------------
     // FFT-Accelerated Autocorrelation (FR-011)
     // -------------------------------------------------------------------------
@@ -476,12 +481,17 @@ private:
         if (isVoiced) {
             float finalFreq = rawFrequency;
 
-            // FR-016: Frequency hysteresis (~2% band)
+            // FR-016: Frequency hysteresis (~2% band), held only against a
+            // frame that is not materially more periodic than the one that
+            // set the held F0 (previousConfidence_)
+            bool held = false;
             if (previousGoodF0_ > 0.0f) {
                 float ratio = std::abs(rawFrequency - previousGoodF0_) /
                               previousGoodF0_;
-                if (ratio < kHysteresisBand) {
+                if (ratio < kHysteresisBand &&
+                    confidence <= previousConfidence_ + kHysteresisConfidenceMargin) {
                     finalFreq = previousGoodF0_;
+                    held = true;
                 }
             }
 
@@ -489,9 +499,11 @@ private:
             result.confidence = confidence;
             result.voiced = true;
 
-            // Update state
+            // Update state: the confidence is that of the frame whose F0 is held
             previousGoodF0_ = finalFreq;
-            previousConfidence_ = confidence;
+            if (!held) {
+                previousConfidence_ = confidence;
+            }
         } else {
             // FR-017: Hold previous F0 when confidence drops
             result.frequency = previousGoodF0_;

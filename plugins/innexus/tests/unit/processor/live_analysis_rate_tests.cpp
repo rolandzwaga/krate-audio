@@ -179,6 +179,31 @@ TEST_CASE("LiveAnalysisPipeline tracks the same F0 floor at every rate", "[innex
 }
 
 // =============================================================================
+// T5.50 (RULE-1207-PITCH-OCTAVE): the D = 1 paths track the true F0, not a sub-octave and not YIN's bias
+// =============================================================================
+TEST_CASE("LiveAnalysisPipeline voiced F0 is within 3 cents of the true F0 at 44.1 and 48 kHz",
+          "[innexus][block-rate]")
+{
+    for (const auto mode : {Innexus::LatencyMode::LowLatency, Innexus::LatencyMode::HighPrecision})
+    {
+        for (const double f0 : {60.0, 100.0, 200.0})
+        {
+            for (const double fs : {44100.0, 48000.0})
+            {
+                const auto x = sawtooth(f0, 1.5, fs);
+                const auto v = lastHalfSecond(runIn512(x, fs, mode, Krate::DSP::AnalysisMode::Mono), fs, f0);
+                INFO(modeName(mode) << ", " << f0 << " Hz at " << fs << " Hz: " << v.voicedFrames << " of "
+                                    << v.frames << " frames voiced, voiced F0 " << v.f0Hz << " Hz, " << v.f0Cents
+                                    << " cents off (worst frame " << v.worstCents << " cents)");
+                REQUIRE(v.frames > 0);
+                if (v.voiced)
+                    CHECK(v.f0Cents <= 3.0);
+            }
+        }
+    }
+}
+
+// =============================================================================
 // BR-063 / BR-066: frames every 512 analysis samples, 512 x D host samples
 // =============================================================================
 TEST_CASE("LiveAnalysisPipeline emits frames every 512 analysis samples", "[innexus][block-rate]")

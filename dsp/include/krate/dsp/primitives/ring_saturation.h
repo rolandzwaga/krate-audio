@@ -94,6 +94,11 @@ public:
     static constexpr float kMaxTrackedFreqHz = 5000.0f;
     /// After setCarrierState the zero-crossing tracker ignores its input for this long
     static constexpr double kCarrierResyncHoldSeconds = 0.002;
+    /// The zero-crossing tracker treats an input below this magnitude (-120 dBFS) as silence: it
+    /// reads no crossing there and the tracked frequency holds. Far under any audible signal and far
+    /// over the numerical residue an owner's filters leave in silence (about 1e-14, which crossed
+    /// zero at random and pulled the tracker towards kMaxTrackedFreqHz; block-rate audit T5.63).
+    static constexpr float kTrackerSilenceThreshold = 1.0e-6f;
 
     // =========================================================================
     // Construction / Destruction
@@ -131,6 +136,8 @@ public:
         phase_ = 0.0;
         lastSample_ = 0.0f;
         samplesSinceCrossing_ = 0;
+        crossingOffset_ = 0.0;
+        samplesSinceLoud_ = 0;
         trackerSynced_ = true;
         trackerHold_ = 0;
         trackedFreq_ = 220.0f;
@@ -154,6 +161,8 @@ public:
         phase_ = 0.0;
         lastSample_ = 0.0f;
         samplesSinceCrossing_ = 0;
+        crossingOffset_ = 0.0;
+        samplesSinceLoud_ = 0;
         trackerSynced_ = true;
         trackerHold_ = 0;
         trackedFreq_ = 220.0f;
@@ -500,31 +509,60 @@ private:
         }
     }
 
-    /// @brief Update zero-crossing frequency tracker
+    /// @brief Update zero-crossing frequency tracker. A crossing's time is interpolated to a
+    /// fraction of a sample (linearly between the two samples that straddle zero), so the
+    /// half-period is measured in time and reads the same frequency at every rate. An input below
+    /// kTrackerSilenceThreshold is silence: it is skipped and the tracked frequency holds; a
+    /// silence longer than the longest tracked half-period re-syncs the tracker, so the period
+    /// that spans it is not read as a frequency (block-rate audit T5.63).
     void updateFrequencyTracker(float input) noexcept {
         if (freqMode_ != RSFreqMode::Track && freqMode_ != RSFreqMode::Harmonic) return;
 
         samplesSinceCrossing_++;
-        bool currentPositive = input >= 0.0f;
-        bool lastPositive = lastSample_ >= 0.0f;
+        samplesSinceLoud_++;
 
         if (trackerHold_ > 0) {
             --trackerHold_;  // setCarrierState: the input path is still settling
             lastSample_ = input;
+            samplesSinceLoud_ = 0;
             return;
         }
-        if (currentPositive != lastPositive && !trackerSynced_) {
-            trackerSynced_ = true;  // setCarrierState: count from this crossing
-            samplesSinceCrossing_ = 0;
-        } else if (currentPositive != lastPositive && samplesSinceCrossing_ > 1) {
-            float halfPeriod = static_cast<float>(samplesSinceCrossing_);
-            float freq = static_cast<float>(sampleRate_) / (halfPeriod * 2.0f);
-            freq = std::clamp(freq, kMinTrackedFreqHz, kMaxTrackedFreqHz);
-            // Heavy smoothing to reduce jitter
-            trackedFreq_ = trackedFreq_ * 0.95f + freq * 0.05f;
-            samplesSinceCrossing_ = 0;
+        if (std::abs(input) < kTrackerSilenceThreshold) return;  // silence: no crossing, the frequency holds
+        if (static_cast<double>(samplesSinceLoud_) > sampleRate_ / (2.0 * static_cast<double>(kMinTrackedFreqHz))) {
+            trackerSynced_ = false;  // after a long silence the next crossing starts a new count
+        }
+
+        const bool currentPositive = input >= 0.0f;
+        const bool lastPositive = lastSample_ >= 0.0f;
+        if (currentPositive != lastPositive) {
+            // How long before this sample the input crossed zero, in samples: the linear
+            // interpolation between the last loud sample (samplesSinceLoud_ samples ago) and this one
+            const double absNow = std::abs(static_cast<double>(input));
+            const double back =
+                static_cast<double>(samplesSinceLoud_) * absNow / (absNow + std::abs(static_cast<double>(lastSample_)));
+            if (!trackerSynced_) {
+                trackerSynced_ = true;  // setCarrierState or a long silence: count from this crossing
+                samplesSinceCrossing_ = 0;
+                crossingOffset_ = back;
+            } else if (samplesSinceCrossing_ > 1) {
+                const double halfPeriod = static_cast<double>(samplesSinceCrossing_) + crossingOffset_ - back;
+                float freq = static_cast<float>(sampleRate_ / (halfPeriod * 2.0));
+                freq = std::clamp(freq, kMinTrackedFreqHz, kMaxTrackedFreqHz);
+                // Heavy smoothing to reduce jitter
+                const float previousFreq = trackedFreq_;
+                trackedFreq_ = trackedFreq_ * 0.95f + freq * 0.05f;
+                // The new frequency holds from the crossing on, `back` samples ago: the carrier
+                // takes the phase it gained since, so its phase against the input is the same at
+                // every rate
+                const double ratio = freqMode_ == RSFreqMode::Harmonic ? static_cast<double>(harmonicRatio_) : 1.0;
+                phase_ += static_cast<double>(trackedFreq_ - previousFreq) * ratio * back / sampleRate_;
+                phase_ -= std::floor(phase_);
+                samplesSinceCrossing_ = 0;
+                crossingOffset_ = back;
+            }
         }
         lastSample_ = input;
+        samplesSinceLoud_ = 0;
     }
 
     /// @brief Update random frequency wandering
@@ -576,6 +614,8 @@ private:
     // Zero-crossing frequency tracker (for Track/Harmonic modes)
     float lastSample_ = 0.0f;
     int samplesSinceCrossing_ = 0;
+    double crossingOffset_ = 0.0;  ///< the last crossing lay this many samples before its sample
+    int samplesSinceLoud_ = 0;     ///< samples since lastSample_ (the last input above the silence threshold)
     float trackedFreq_ = 220.0f;
     bool trackerSynced_ = true;  ///< false after setCarrierState until the first crossing
     int trackerHold_ = 0;        ///< samples the tracker still ignores after setCarrierState

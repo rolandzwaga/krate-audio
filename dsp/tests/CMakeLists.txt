@@ -100,6 +100,7 @@ add_executable(dsp_primitives_tests
     unit/primitives/adsr_envelope_test.cpp
     unit/primitives/delay_line_test.cpp
     unit/primitives/reference_latency_pad_test.cpp   # block-rate T5.1: 44.1 kHz latency in ms
+    unit/primitives/streaming_resampler_test.cpp   # block-rate T5.60: arbitrary-ratio streaming resampler
     unit/primitives/crossfading_delay_line_test.cpp
     unit/primitives/lfo_test.cpp
     unit/primitives/biquad_test.cpp

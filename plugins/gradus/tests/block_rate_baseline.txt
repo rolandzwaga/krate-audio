@@ -5,15 +5,6 @@ Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|96k vs 44.
 Gradus_BlockRate_Presets_Rate_7|preset:Arp v1.7/Dotted_Echo|rate|192k vs 44.1k|band_distance_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_7|preset:Arp v1.7/Dotted_Echo|rate|48k vs 44.1k|band_distance_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_7|preset:Arp v1.7/Dotted_Echo|rate|96k vs 44.1k|band_distance_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
-Gradus_BlockRate_Rate_audition_176k|audition|rate|176.4k vs 44.1k|centroid_pct  # unassigned
-Gradus_BlockRate_Rate_audition_192k|audition|rate|192k vs 44.1k|centroid_pct  # unassigned
-Gradus_BlockRate_Rate_audition_88k|audition|rate|88.2k vs 44.1k|centroid_pct  # unassigned
-Gradus_BlockRate_Rate_audition_96k|audition|rate|96k vs 44.1k|centroid_pct  # unassigned
-Gradus_BlockRate_Rate_automation_176k|automation|rate|176.4k vs 44.1k|centroid_pct  # unassigned
-Gradus_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|band_distance_db  # BR-070, BR-074, BR-198 ruled 2026-12-02
-Gradus_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|centroid_pct  # unassigned
-Gradus_BlockRate_Rate_automation_88k|automation|rate|88.2k vs 44.1k|centroid_pct  # unassigned
-Gradus_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|centroid_pct  # unassigned
 Gradus_BlockRate_Rate_ev-echoes_176k|ev-echoes|rate|176.4k vs 44.1k|rms_db  # unassigned
 Gradus_BlockRate_Rate_ev-echoes_192k|ev-echoes|rate|192k vs 44.1k|rms_db  # unassigned
 Gradus_BlockRate_Rate_ev-echoes_48k|ev-echoes|rate|48k vs 44.1k|rms_db  # BR-073, BR-195, BR-197 ruled 2026-12-02

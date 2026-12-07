@@ -140,6 +140,7 @@ Innexus_BlockRate_Rate_broad-residual_96k|pm-residual-waveguide|rate|96k vs 44.1
 Innexus_BlockRate_Rate_broad-residual_96k|pm-residual-waveguide|rate|96k vs 44.1k|peak_db  # BR-189
 Innexus_BlockRate_Rate_broad-sidechain_192k|sc-freeze|rate|192k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_broad-sidechain_192k|sc-freeze|rate|192k vs 44.1k|onset_ms[0]  # BR-063, BR-066
+Innexus_BlockRate_Rate_broad-sidechain_192k|sc-freeze|rate|192k vs 44.1k|peak_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_broad-sidechain_48k|sc-freeze|rate|48k vs 44.1k|band_distance_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_broad-sidechain_48k|sc-freeze|rate|48k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_broad-sidechain_48k|sc-freeze|rate|48k vs 44.1k|peak_db  # BR-063, BR-066
@@ -201,6 +202,7 @@ Innexus_BlockRate_Rate_pm-residual-modal_88k|pm-residual-modal|rate|88.2k vs 44.
 Innexus_BlockRate_Rate_pm-residual-modal_96k|pm-residual-modal|rate|96k vs 44.1k|release_ms  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-feedback_176k|sc-feedback|rate|176.4k vs 44.1k|band_distance_db  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_176k|sc-feedback|rate|176.4k vs 44.1k|centroid_pct  # BR-063, BR-054, BR-066
+Innexus_BlockRate_Rate_sc-feedback_176k|sc-feedback|rate|176.4k vs 44.1k|onset_ms[0]  # BR-063, BR-054, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-feedback_176k|sc-feedback|rate|176.4k vs 44.1k|peak_db  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_176k|sc-feedback|rate|176.4k vs 44.1k|release_ms  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_176k|sc-feedback|rate|176.4k vs 44.1k|rms_db  # BR-063, BR-054, BR-066
@@ -215,7 +217,6 @@ Innexus_BlockRate_Rate_sc-feedback_192k|sc-feedback|rate|192k vs 44.1k|tail_minu
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|band_distance_db  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|centroid_pct  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|onset_ms[0]  # BR-063, BR-054, BR-066
-Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|peak_db  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|release_ms  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|rms_db  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_88k|sc-feedback|rate|88.2k vs 44.1k|band_distance_db  # BR-063, BR-054, BR-066
@@ -233,17 +234,19 @@ Innexus_BlockRate_Rate_sc-feedback_96k|sc-feedback|rate|96k vs 44.1k|release_ms 
 Innexus_BlockRate_Rate_sc-feedback_96k|sc-feedback|rate|96k vs 44.1k|rms_db  # BR-063, BR-054, BR-066
 Innexus_BlockRate_Rate_sc-feedback_96k|sc-feedback|rate|96k vs 44.1k|tail_minus60_ms  # BR-063, BR-054, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_176k|sc-gap|rate|176.4k vs 44.1k|band_distance_db  # BR-063, BR-066
+Innexus_BlockRate_Rate_sc-gap_176k|sc-gap|rate|176.4k vs 44.1k|peak_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_176k|sc-gap|rate|176.4k vs 44.1k|release_ms  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|centroid_pct  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|onset_ms[1]  # BR-063, BR-066 ruled 2026-12-02
+Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|peak_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|release_ms  # BR-063, BR-066 ruled 2026-12-02
-Innexus_BlockRate_Rate_sc-gap_192k|sc-gap|rate|192k vs 44.1k|rms_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|centroid_pct  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|onset_ms[1]  # BR-063, BR-066
+Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|peak_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_48k|sc-gap|rate|48k vs 44.1k|release_ms  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_88k|sc-gap|rate|88.2k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_88k|sc-gap|rate|88.2k vs 44.1k|release_ms  # BR-063, BR-066
@@ -251,10 +254,10 @@ Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|band_distance_db  # B
 Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|centroid_pct  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|onset_ms[0]  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|onset_ms[1]  # BR-063, BR-066 ruled 2026-12-02
+Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|peak_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-gap_96k|sc-gap|rate|96k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_176k|sc-high|rate|176.4k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_176k|sc-high|rate|176.4k vs 44.1k|release_ms  # BR-063, BR-066
-Innexus_BlockRate_Rate_sc-high_192k|sc-high|rate|192k vs 44.1k|attack_ms  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-high_192k|sc-high|rate|192k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_192k|sc-high|rate|192k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_192k|sc-high|rate|192k vs 44.1k|peak_db  # BR-063, BR-066
@@ -265,23 +268,21 @@ Innexus_BlockRate_Rate_sc-high_48k|sc-high|rate|48k vs 44.1k|onset_ms[0]  # BR-0
 Innexus_BlockRate_Rate_sc-high_48k|sc-high|rate|48k vs 44.1k|pitch_cents[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_48k|sc-high|rate|48k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_88k|sc-high|rate|88.2k vs 44.1k|band_distance_db  # BR-063, BR-066
+Innexus_BlockRate_Rate_sc-high_88k|sc-high|rate|88.2k vs 44.1k|peak_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-high_88k|sc-high|rate|88.2k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|onset_ms[0]  # BR-063, BR-066 ruled 2026-12-02
-Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|peak_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|pitch_cents[0]  # BR-063, BR-066
-Innexus_BlockRate_Rate_sc-high_96k|sc-high|rate|96k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|peak_db  # BR-063, BR-066
-Innexus_BlockRate_Rate_sc-low_176k|sc-low|rate|176.4k vs 44.1k|release_ms  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-low_192k|sc-low|rate|192k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_192k|sc-low|rate|192k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_192k|sc-low|rate|192k vs 44.1k|peak_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-low_192k|sc-low|rate|192k vs 44.1k|pitch_cents[0]  # BR-063, BR-066
-Innexus_BlockRate_Rate_sc-low_192k|sc-low|rate|192k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_48k|sc-low|rate|48k vs 44.1k|onset_ms[0]  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_48k|sc-low|rate|48k vs 44.1k|peak_db  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-low_48k|sc-low|rate|48k vs 44.1k|pitch_cents[0]  # BR-063, BR-066
+Innexus_BlockRate_Rate_sc-low_48k|sc-low|rate|48k vs 44.1k|release_ms  # BR-063, BR-066 ruled 2026-12-02
 Innexus_BlockRate_Rate_sc-low_88k|sc-low|rate|88.2k vs 44.1k|release_ms  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|band_distance_db  # BR-063, BR-066
 Innexus_BlockRate_Rate_sc-low_96k|sc-low|rate|96k vs 44.1k|onset_ms[0]  # BR-063, BR-066 ruled 2026-12-02

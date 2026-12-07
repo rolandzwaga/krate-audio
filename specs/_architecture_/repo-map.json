@@ -90,7 +90,7 @@
     "primitives": {
       "index": 1,
       "folder": "dsp/include/krate/dsp/primitives",
-      "header_count": 60
+      "header_count": 61
     },
     "processors": {
       "index": 2,
