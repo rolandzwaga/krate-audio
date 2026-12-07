@@ -165,28 +165,29 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
 
         // Prepare all voices: InnexusVoice::prepare covers every member that
         // needs only the rate and the voice index (BR-062: the modal resonator
-        // included); the residual synth also needs the analysis FFT and hop.
+        // included); the residual synth is sized for the host rate (T5.19: its
+        // frame keeps its duration in ms) and takes the analysis geometry (rate,
+        // FFT size, hop time) from syncResidualGeometry().
         {
             const SampleAnalysis* analysis =
                 currentAnalysis_.load(std::memory_order_acquire);
-            const size_t fftSize =
+            const double hopSeconds =
                 (analysis && !analysis->residualFrames.empty() &&
-                 analysis->analysisFFTSize > 0)
-                    ? analysis->analysisFFTSize
-                    : kShortWindowConfig.fftSize;
-            const size_t hopSize =
-                (analysis && !analysis->residualFrames.empty() &&
-                 analysis->analysisHopSize > 0)
-                    ? analysis->analysisHopSize
-                    : kShortWindowConfig.hopSize;
+                 analysis->hopTimeSec > 0.0f)
+                    ? static_cast<double>(analysis->hopTimeSec)
+                    : static_cast<double>(liveAnalysis_.hopSizeInHostSamples()) / sampleRate_;  // the live hop (T5.33)
 
             for (size_t vi = 0; vi < voices_.size(); ++vi)
             {
                 auto& voice = voices_[vi];
                 voice.prepare(sampleRate_, static_cast<uint32_t>(vi));
-                voice.residualSynth.prepare(
-                    fftSize, hopSize, static_cast<float>(sampleRate_));
+                voice.residualSynth.prepare(sampleRate_, hopSeconds);
             }
+            residualGeometryValid_ = false;
+            syncResidualGeometry();
+            residualModalDriveScale_ = (sampleRate_ == Krate::DSP::kVoicingReferenceRateHz)
+                ? 1.0f
+                : static_cast<float>(Krate::DSP::kVoicingReferenceRateHz / sampleRate_);
         }
 
         // Configure parameter smoothers (FR-025: 5ms time constant)
@@ -339,7 +340,6 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     stabilitySmoother_.snapTo(stability_.load(std::memory_order_relaxed));
     entropySmoother_.configure(5.0f, sr, cell_.interval());
     entropySmoother_.snapTo(entropy_.load(std::memory_order_relaxed));
-    harmonicPhysics_.prepare(sampleRate_, 512); // default hop size
 
     // M6 FR-014: Prepare evolution engine
     evolutionEngine_.prepare(sampleRate_);
@@ -354,6 +354,10 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
         ? LatencyMode::HighPrecision
         : LatencyMode::LowLatency;
     liveAnalysis_.prepare(sampleRate_, currentMode);
+
+    // Spec A / FR-018: the physics period defaults to the live hop (512 x D host samples, T5.33); every call path
+    // gives its own period (applyHarmonicPhysics)
+    harmonicPhysics_.prepare(sampleRate_, static_cast<int>(liveAnalysis_.hopSizeInHostSamples()));
 
     // Spec B / BR-054 (T3.33): the analysis feedback ring, one reference cell long (512 samples at 44.1 kHz: the
     // previous 512-sample block, as before). Allocates: setupProcessing only. One sample of margin, since prepare()
@@ -406,6 +410,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // --- The thread hand-offs, before the slicer (T3.33) ---
     // A new analysis from the background thread (FR-058), then the analysis render() reads (acquire semantics)
     checkForNewAnalysis();
+    // The residual synths take the geometry of the analysis their frames come from (T5.19, BR-065)
+    syncResidualGeometry();
     callAnalysis_ = currentAnalysis_.load(std::memory_order_acquire);
 
     callData_ = &data;
@@ -981,9 +987,10 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
         // --- Compute hop size in samples for frame advancement ---
         // Guard: analysis may be nullptr in sidechain mode (no sample loaded)
+        // llround in double: the expression the residual synth's grant uses, so the two clocks agree (T5.19, BR-188)
         callHopSizeInSamples_ = analysis
-            ? static_cast<size_t>(
-                analysis->hopTimeSec * static_cast<float>(sampleRate_) + 0.5f)
+            ? static_cast<size_t>(std::llround(
+                static_cast<double>(analysis->hopTimeSec) * sampleRate_))
             : 0;
         callTotalFrames_ = analysis ? analysis->totalFrames : 0;
 
@@ -1216,7 +1223,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         // Load morphed+filtered frame into oscillator bank
         // M6 FR-025: Apply modulator amplitude modulation before loading
         applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-        applyHarmonicPhysics();
+        applyHarmonicPhysics(static_cast<double>(cell_.interval()) / sampleRate_);  // once per reference cell
         broadcastFrameToVoices(activePartialCount, true);
     }
 
@@ -1265,7 +1272,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
             // M6 FR-025: Apply modulator amplitude modulation
             applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-            applyHarmonicPhysics();
+            applyHarmonicPhysics(livePhysicsPeriodSeconds());  // once per live frame
             broadcastFrameToVoices(activePartialCount, true);
         }
         else
@@ -1506,7 +1513,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
                         // M6 FR-025: Apply modulator amplitude modulation
                         applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-                        applyHarmonicPhysics();
+                        applyHarmonicPhysics(kSamplePhysicsPeriodSeconds);
 
                         if (hasSampleResidual)
                         {
@@ -1596,7 +1603,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
                     // M6 FR-025: Apply modulator amplitude modulation
                     applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-                    applyHarmonicPhysics();
+                    applyHarmonicPhysics(kSamplePhysicsPeriodSeconds);
                     broadcastFrameToVoices(activePartialCount, true);
                 }
             }
@@ -1666,7 +1673,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
                 // Apply modulator amplitude modulation
                 applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-                applyHarmonicPhysics();
+                applyHarmonicPhysics(kSamplePhysicsPeriodSeconds);
                 broadcastFrameToVoices(activePartialCount, true);
             }
         }
@@ -1820,6 +1827,10 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                 break;
             }
             float residualSample = excitation;
+            // The residual into the modal bank as a force integrated per sample (T5.19; 1 at 44.1 kHz)
+            const float modalExcitation = (exciterType == ExciterType::Residual && residualModalDriveScale_ != 1.0f)
+                ? excitation * residualModalDriveScale_
+                : excitation;
 
             // M2: Mix harmonic and residual per voice
             // Phase 3: expressionBrightness modulates the harmonic/residual balance.
@@ -1849,7 +1860,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             {
                 // During crossfade: run both resonators with same excitation
                 float modalOut = v.modalResonator.processSample(
-                    excitation, v.chokeDecayScale_);
+                    modalExcitation, v.chokeDecayScale_);
                 float wgOut = v.waveguideString.process(excitation);
 
                 // Determine which is old/new
@@ -1893,7 +1904,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             } else {
                 // Modal mode (default)
                 physicalSample = v.modalResonator.processSample(
-                    excitation, v.chokeDecayScale_);
+                    modalExcitation, v.chokeDecayScale_);
             }
 
             // Spec 131: Apply body resonance post-processing to all resonator paths
@@ -2118,6 +2129,40 @@ Steinberg::tresult PLUGIN_API Processor::canProcessSampleSize(
 }
 
 // ==============================================================================
+// Residual analysis geometry (block-rate T5.19, BR-065, BR-188)
+// ==============================================================================
+void Processor::syncResidualGeometry() noexcept
+{
+    const SampleAnalysis* analysis = currentAnalysis_.load(std::memory_order_acquire);
+    const bool isSidechainMode = inputSource_.load(std::memory_order_relaxed) > 0.5f;
+
+    // The live pipeline analyses at its analysis rate (the host rate / D, T5.33) with the short window; its frames
+    // come every 512 x D host samples.
+    double rate = liveAnalysis_.isPrepared() ? liveAnalysis_.analysisSampleRate() : sampleRate_;
+    std::size_t fftSize = kShortWindowConfig.fftSize;
+    double hopSeconds =
+        sampleRate_ > 0.0 ? static_cast<double>(liveAnalysis_.hopSizeInHostSamples()) / sampleRate_ : 0.0;
+    if (!isSidechainMode && analysis != nullptr && !analysis->residualFrames.empty() &&
+        analysis->sampleRate > 0.0f && analysis->analysisFFTSize > 0 && analysis->hopTimeSec > 0.0f)
+    {
+        rate = static_cast<double>(analysis->sampleRate);
+        fftSize = analysis->analysisFFTSize;
+        hopSeconds = static_cast<double>(analysis->hopTimeSec);
+    }
+
+    if (residualGeometryValid_ && rate == residualGeometryRate_ && fftSize == residualGeometryFftSize_ &&
+        hopSeconds == residualGeometryHopSeconds_)
+        return;
+
+    for (auto& voice : voices_)
+        voice.residualSynth.setAnalysisGeometry(rate, fftSize, hopSeconds);
+    residualGeometryRate_ = rate;
+    residualGeometryFftSize_ = fftSize;
+    residualGeometryHopSeconds_ = hopSeconds;
+    residualGeometryValid_ = true;
+}
+
+// ==============================================================================
 // Check For New Analysis (FR-058, SC-010)
 // ==============================================================================
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- accesses members via includes clang-tidy can't resolve
@@ -2190,8 +2235,9 @@ void Processor::loadSample(const std::string& filePath)
 // ==============================================================================
 // Apply Harmonic Physics (Spec A: FR-020, FR-021)
 // ==============================================================================
-void Processor::applyHarmonicPhysics() noexcept
+void Processor::applyHarmonicPhysics(double periodSeconds) noexcept
 {
+    harmonicPhysics_.setFramePeriodSeconds(periodSeconds);  // no allocation; recomputes only on a change
     // The current reference cell's values (T3.31): every frame built in a cell reads the same, whatever the block
     harmonicPhysics_.setWarmth(warmthSmoother_.cellEnd());
     harmonicPhysics_.setCoupling(couplingSmoother_.cellEnd());

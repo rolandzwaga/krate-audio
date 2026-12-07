@@ -326,16 +326,27 @@ void Processor::applyState(const ComponentState& s)
         newAnalysis->analysisHopSize = analysisHopSize;
         newAnalysis->residualFrames = s.residualFrames;
 
-        if (analysisFFTSize > 0 && analysisHopSize > 0)
+        const bool residualPrepared = analysisFFTSize > 0 && analysisHopSize > 0;
+        if (residualPrepared)
         {
+            // Sized for the host rate (T5.19); the analysis geometry follows from syncResidualGeometry() below
+            const double hopSeconds = (newAnalysis->hopTimeSec > 0.0f)
+                ? static_cast<double>(newAnalysis->hopTimeSec)
+                : static_cast<double>(kShortWindowConfig.hopSize) / sampleRate_;
             for (auto& voice : voices_)
             {
-                voice.residualSynth.prepare(analysisFFTSize, analysisHopSize, static_cast<float>(sampleRate_));
+                voice.residualSynth.prepare(sampleRate_, hopSeconds);
             }
         }
 
         auto* old = currentAnalysis_.exchange(newAnalysis, std::memory_order_acq_rel);
         pendingDeletion_ = old;
+
+        if (residualPrepared)
+        {
+            residualGeometryValid_ = false;
+            syncResidualGeometry();
+        }
     }
 
     // --- M3 parameters (sidechain) ---

@@ -57,6 +57,8 @@ add_executable(ruinae_tests
     integration/processor_audio_test.cpp
     # BR-181: the 12.47-16 kHz band at 96 / 192 kHz vs 44.1 kHz, per stage ([ruinae][sample_rate][attribution])
     integration/hf_band_rate_attribution_test.cpp
+    # BR-182: the Xenoform / Glass_Automaton / Vowel_Ghost rate outliers, per section ([ruinae][sample_rate][attribution])
+    integration/preset_rate_outlier_attribution_test.cpp
     # process() runs with FTZ / DAZ whatever the caller's floating-point mode ([ruinae][numerics][denormal])
     integration/denormal_mode_test.cpp
     integration/midi_events_test.cpp

@@ -204,6 +204,7 @@ add_executable(dsp_processors_tests
     unit/processors/formant_filter_test.cpp
     unit/processors/envelope_filter_test.cpp
     unit/processors/phaser_test.cpp
+    unit/processors/fx_type_rate_drift_test.cpp
     unit/processors/chorus_test.cpp
     unit/processors/flanger_test.cpp
     unit/processors/spectral_morph_filter_test.cpp

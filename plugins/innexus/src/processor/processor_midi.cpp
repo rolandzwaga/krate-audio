@@ -416,7 +416,7 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
         const bool m1On = mod1Enable_.load(std::memory_order_relaxed) > 0.5f;
         const bool m2On = mod2Enable_.load(std::memory_order_relaxed) > 0.5f;
         applyModulatorAmplitude(m1On, m2On);
-        applyHarmonicPhysics();
+        applyHarmonicPhysics(isSidechainMode ? livePhysicsPeriodSeconds() : kSamplePhysicsPeriodSeconds);
 
         // Reload frame after modulation
         float basePitch = Krate::DSP::midiNoteToFrequency(noteNumber);

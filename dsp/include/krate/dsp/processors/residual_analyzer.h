@@ -29,6 +29,7 @@
 #include <krate/dsp/primitives/spectral_buffer.h>
 #include <krate/dsp/primitives/spectral_transient_detector.h>
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
 #include <cmath>
@@ -126,12 +127,23 @@ public:
             magnitudeBuffer_[k] = spectrum[k].magnitude();
         }
 
+        // The band layout is in Hz (BR-064): bin k sits at k / (numBins - 1) x s of
+        // the 22050 Hz reference Nyquist, s = 22050 / (fsA / 2) (exactly 1 by a
+        // branch at 44.1 kHz); bins above 22.05 kHz belong to no band.
+        const float layoutScale = (static_cast<double>(sampleRate_) == kVoicingReferenceRateHz)
+            ? 1.0f
+            : static_cast<float>(kVoicingReferenceRateHz / static_cast<double>(sampleRate_));
+        const size_t lastInBandBin = (layoutScale >= 1.0f)
+            ? numBins - 1
+            : std::min(numBins - 1, static_cast<size_t>(std::floor(
+                  static_cast<double>(numBins - 1) * static_cast<double>(layoutScale))));
+
         // Step 5: Extract spectral envelope (FR-004, FR-005)
         extractSpectralEnvelope(
-            magnitudeBuffer_.data(), numBins, result.bandEnergies);
+            magnitudeBuffer_.data(), numBins, layoutScale, lastInBandBin, result.bandEnergies);
 
         // Step 6: Compute total energy (FR-006)
-        result.totalEnergy = computeTotalEnergy(magnitudeBuffer_.data(), numBins);
+        result.totalEnergy = computeTotalEnergy(magnitudeBuffer_.data(), lastInBandBin);
 
         // Step 7: Detect transients (FR-007)
         result.transientFlag = transientDetector_.detect(
@@ -188,32 +200,37 @@ private:
     static void extractSpectralEnvelope(
         const float* magnitudes,
         size_t numBins,
+        float layoutScale,
+        size_t lastInBandBin,
         std::array<float, kResidualBands>& bandEnergies) noexcept
     {
         const auto& edges = getResidualBandEdges();
+        // An edge e lies at e x 22050 Hz: bin e x (numBins - 1) x layoutScale, with
+        // layoutScale = 22050 / (fsA / 2); at 44.1 kHz the plain e x (numBins - 1).
+        const float binsPerLayout = (layoutScale == 1.0f)
+            ? static_cast<float>(numBins - 1)
+            : static_cast<float>(numBins - 1) * layoutScale;
 
         for (size_t b = 0; b < kResidualBands; ++b)
         {
             // Map edge frequencies to bin indices
-            // edges are normalized to [0, 1] of Nyquist
-            // bin k corresponds to frequency k / (numBins - 1) of Nyquist
+            // edges are fractions of the 22050 Hz reference Nyquist at every rate;
+            // bins above 22.05 kHz (past lastInBandBin) belong to no band
             float lowEdge = edges[b];
             float highEdge = edges[b + 1];
 
             size_t lowBin = static_cast<size_t>(
-                lowEdge * static_cast<float>(numBins - 1) + 0.5f);
+                lowEdge * binsPerLayout + 0.5f);
             size_t highBin = static_cast<size_t>(
-                highEdge * static_cast<float>(numBins - 1) + 0.5f);
+                highEdge * binsPerLayout + 0.5f);
 
-            lowBin = std::min(lowBin, numBins - 1);
-            highBin = std::min(highBin, numBins - 1);
+            lowBin = std::min(lowBin, lastInBandBin);
+            highBin = std::min(highBin, lastInBandBin);
 
             if (highBin <= lowBin)
             {
                 // At least include one bin
-                highBin = lowBin + 1;
-                if (highBin >= numBins)
-                    highBin = numBins - 1;
+                highBin = std::min(lowBin + 1, lastInBandBin);
             }
 
             // Compute RMS of magnitudes in this band
@@ -236,16 +253,19 @@ private:
         }
     }
 
+    /// RMS of the magnitudes of bins 0..lastInBandBin (every bin at or below
+    /// 22.05 kHz; all of them at 44.1 kHz).
     [[nodiscard]] static float computeTotalEnergy(
         const float* magnitudes,
-        size_t numBins) noexcept
+        size_t lastInBandBin) noexcept
     {
+        const size_t numInBand = lastInBandBin + 1;
         float sumSq = 0.0f;
-        for (size_t k = 0; k < numBins; ++k)
+        for (size_t k = 0; k < numInBand; ++k)
         {
             sumSq += magnitudes[k] * magnitudes[k];
         }
-        return std::sqrt(sumSq / static_cast<float>(numBins));
+        return std::sqrt(sumSq / static_cast<float>(numInBand));
     }
 
     // =========================================================================

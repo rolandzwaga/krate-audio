@@ -158,6 +158,11 @@ struct InnexusVoice
     {
         oscillatorBank.prepare(sampleRate);
         transitionBank.prepare(sampleRate);
+        // RULE-1207-INNEXUS-HARMONIC-PEAK (block-rate audit T5.56): detuned
+        // partials run at the frequencies they run at at 44.1 kHz, Innexus's
+        // voicing reference (ruling B3); a branch at 44.1 kHz.
+        oscillatorBank.setDetuneReferenceRate(Krate::DSP::kVoicingReferenceRateHz);
+        transitionBank.setDetuneReferenceRate(Krate::DSP::kVoicingReferenceRateHz);
         modalResonator.prepare(sampleRate);
         modalResonator.setDynamicsEnabled(kPhysicalModelDynamics);
         // BR-189 (block-rate audit T5.20): each mode's energy per unit

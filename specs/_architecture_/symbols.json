@@ -73,7 +73,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/allpass_saturator.h",
-      "line": 90
+      "line": 91
     },
     {
       "name": "AllpassStage",
@@ -177,7 +177,7 @@
       "scope": "Krate::DSP::detail",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/chaos_oscillator.h",
-      "line": 90
+      "line": 91
     },
     {
       "name": "AttractorState",
@@ -201,7 +201,7 @@
       "scope": "Krate::DSP::detail",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/chaos_oscillator.h",
-      "line": 80
+      "line": 81
     },
     {
       "name": "AudioRateFilterFM",
@@ -505,7 +505,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/chaos_oscillator.h",
-      "line": 233
+      "line": 234
     },
     {
       "name": "ChaosWaveshaper",
@@ -1521,7 +1521,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
-      "line": 76
+      "line": 77
     },
     {
       "name": "HarmonicSnapshot",
@@ -1585,7 +1585,7 @@
       "scope": "Krate::DSP::AllpassSaturator",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/allpass_saturator.h",
-      "line": 385
+      "line": 386
     },
     {
       "name": "HungarianAlgorithm",
@@ -2481,7 +2481,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/phaser.h",
-      "line": 88
+      "line": 89
     },
     {
       "name": "PhaseVocoderPitchShifter",
@@ -2945,7 +2945,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/residual_analyzer.h",
-      "line": 39
+      "line": 40
     },
     {
       "name": "ResidualFrame",
@@ -2961,7 +2961,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/residual_synthesizer.h",
-      "line": 34
+      "line": 54
     },
     {
       "name": "Resolved",
@@ -3145,7 +3145,7 @@
       "scope": "Krate::DSP::AllpassSaturator",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/allpass_saturator.h",
-      "line": 408
+      "line": 409
     },
     {
       "name": "SaturationProcessor",
@@ -3489,7 +3489,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/spectral_coring_estimator.h",
-      "line": 40
+      "line": 41
     },
     {
       "name": "SpectralDelay",

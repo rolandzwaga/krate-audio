@@ -301,3 +301,36 @@ TEST_CASE("PitchFollowerSource follows a 200 Hz voice at every rate as at 44.1 k
         CHECK(value == Approx(valueAt44k1).margin(0.005f));
     }
 }
+
+// Accuracy near the detector's floor (RULE-1207-PITCHDETECTOR-BIAS): 200 Hz maps
+// to the log map of 200 Hz in the default 80-2000 Hz range at every rate.
+TEST_CASE("PitchFollowerSource maps a 200 Hz voice to its log value at every rate",
+          "[processors][block-rate]") {
+    constexpr double kRates[] = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+    constexpr std::size_t kBlockSize = 512;
+
+    const double midi200 = 69.0 + 12.0 * std::log2(200.0 / 440.0);
+    const double midiMin = 69.0 + 12.0 * std::log2(80.0 / 440.0);
+    const double midiMax = 69.0 + 12.0 * std::log2(2000.0 / 440.0);
+    const double expected = (midi200 - midiMin) / (midiMax - midiMin);
+
+    for (const double fs : kRates) {
+        CAPTURE(fs);
+        PitchFollowerSource src;
+        src.prepare(fs);
+
+        const auto numSamples = static_cast<std::size_t>(0.5 * fs);
+        std::vector<float> block(kBlockSize);
+        for (std::size_t start = 0; start < numSamples; start += kBlockSize) {
+            const std::size_t n = std::min(kBlockSize, numSamples - start);
+            for (std::size_t i = 0; i < n; ++i) {
+                block[i] = generateSine(static_cast<int>(start + i), fs, 200.0f);
+            }
+            src.processBlock(block.data(), n);
+        }
+
+        const float value = src.getCurrentValue();
+        CAPTURE(value, expected);
+        CHECK(static_cast<double>(value) == Approx(expected).margin(0.005));
+    }
+}

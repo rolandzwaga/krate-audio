@@ -6053,3 +6053,30 @@ TEST_CASE("HarmonizerEngine Scalic tracks a 220 Hz root at 96 and 192 kHz as at 
         CHECK(engine.getDetectedNote() == noteAt44k1);
     }
 }
+
+// Accuracy near the detector's floor (RULE-1207-PITCHDETECTOR-BIAS): the Scalic
+// note tracker reads a 220 Hz root as A3, MIDI 57, at every rate.
+TEST_CASE("HarmonizerEngine Scalic tracks a 220 Hz root as MIDI 57 at every rate",
+          "[systems][harmonizer][block-rate]") {
+    constexpr std::size_t blockSize = 256;
+    for (const double sampleRate : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        CAPTURE(sampleRate);
+        Krate::DSP::HarmonizerEngine engine;
+        setupScalicEngine(engine, sampleRate, blockSize);
+        engine.setNumVoices(1);
+        engine.setVoiceInterval(0, 2);
+
+        const auto totalSamples = static_cast<std::size_t>(sampleRate);  // 1 s
+        std::vector<float> input(totalSamples);
+        std::vector<float> outL(blockSize, 0.0f);
+        std::vector<float> outR(blockSize, 0.0f);
+        fillSine(input.data(), totalSamples, 220.0f, static_cast<float>(sampleRate));
+
+        for (std::size_t offset = 0; offset < totalSamples; offset += blockSize) {
+            const std::size_t n = std::min(blockSize, totalSamples - offset);
+            engine.process(input.data() + offset, outL.data(), outR.data(), n);
+        }
+
+        CHECK(engine.getDetectedNote() == 57);
+    }
+}

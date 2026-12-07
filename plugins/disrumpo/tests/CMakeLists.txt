@@ -72,6 +72,8 @@ add_executable(disrumpo_tests
 
     # Per-type render matrix through the Processor (audit T6.01)
     dsp/type_render_matrix_test.cpp
+    # Type rate rows: Tape_Warmth, Ring Saturation and Feedback residuals localised (block-rate audit T5.44)
+    dsp/type_rate_localisation_test.cpp
     dsp/phase6_ruling_probes_test.cpp
 
     # Output safety clipper (drive re-stage ruling 2026-11-10)

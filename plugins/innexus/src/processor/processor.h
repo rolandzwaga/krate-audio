@@ -501,6 +501,10 @@ private:
     void handlePitchBend(float bendSemitones);
     void updateReleaseDecayCoeff(InnexusVoice& voice);
     void checkForNewAnalysis();
+    /// Gives every voice's residual synth the geometry its frames were analysed with (T5.19, BR-065): the sample
+    /// analysis's rate, FFT size and hop time in Sample mode with a residual analysis, else the live pipeline's
+    /// (analysis rate, short-window FFT and its hop in host samples, T5.33). Only when it changed; no allocation (audio thread safe).
+    void syncResidualGeometry() noexcept;
     /// The enabled modulators' rate-smoother targets from the rate, sync and note-value atomics and the tempo (M6,
     /// FR-024, FR-033): at every reference-cell tick and after every delivery (T3.32).
     void updateModRateTargets() noexcept;
@@ -509,7 +513,17 @@ private:
     /// only: the timer, notify() and setActive() (the flush points when Timer::create returns nullptr, Linux tests).
     void flushControllerMessages();
     void applyModulatorAmplitude(bool mod1Enabled, bool mod2Enabled);
-    void applyHarmonicPhysics() noexcept;
+    /// Runs the harmonic physics on voice_.morphedFrame; periodSeconds is the time since the previous call on this
+    /// path, so its dynamics run in time (FR-018, block-rate T5.33, BR-066).
+    void applyHarmonicPhysics(double periodSeconds) noexcept;
+    /// A sample-mode frame load: frames advance in the file's own 512-sample frames, k = 1 at every host rate.
+    static constexpr double kSamplePhysicsPeriodSeconds = HarmonicPhysics::kReferenceFramePeriodSeconds;
+    /// A live sidechain frame: one live analysis hop, 512 x D host samples (T5.33).
+    [[nodiscard]] double livePhysicsPeriodSeconds() const noexcept
+    {
+        return sampleRate_ > 0.0 ? static_cast<double>(liveAnalysis_.hopSizeInHostSamples()) / sampleRate_
+                                 : kSamplePhysicsPeriodSeconds;
+    }
     /// The sidechain path of one slice (T3.33), after its synthesis: the mono output [offset, offset + n) into the
     /// feedback ring, the downmix with the ring's feedback mixed in, and pushSamples (Sidechain mode only).
     void processSidechainSlice(std::size_t offset, std::size_t n, const float* outL, const float* outR) noexcept;
@@ -904,6 +918,18 @@ private:
     /// Written by render when it reaches its end, read by the publishing after run(); cleared in process().
     bool callRendered_ = false;
     bool callHasSoundOutput_ = false;
+
+    // Block-rate T5.19 (BR-065, BR-188): the analysis geometry the voices' residual synths were last given by
+    // syncResidualGeometry() (rate, FFT size, hop seconds); valid = false forces the next call to set it.
+    double residualGeometryRate_ = 0.0;
+    std::size_t residualGeometryFftSize_ = 0;
+    double residualGeometryHopSeconds_ = 0.0;
+    bool residualGeometryValid_ = false;
+    // The Residual exciter's drive into the modal resonator (T5.19): 44100 / fs, exactly 1 by a branch at 44.1 kHz.
+    // The residual's PSD is in Hz at every rate, and the modal bank sums its input per sample (H / fs matched, T5.20),
+    // so the drive carries 1 / fs as a force integrated per sample does. The waveguide's loop gain is per period: it
+    // takes the residual as is.
+    float residualModalDriveScale_ = 1.0f;
 
     // Block-rate landings 2 and 3a (T3.31, T3.32): the control values the regions of render read, written at the start
     // of every slice (a delivered step or an event can change them at any slice start).

@@ -28,6 +28,7 @@
 #include <cstdio>
 #include <random>
 #include <cmath>
+#include <complex>
 #include <limits>
 #include <numeric>
 #include <vector>
@@ -1398,6 +1399,15 @@ std::vector<T416Move> t416Script(size_t length, bool withTopologySwitches) {
 
 } // namespace
 
+// Block-rate audit T5.44 (BR-236, user ruling 2026-12-07): the SaturatedAllpassStage (SingleAllpass and
+// FeedbackMatrix) runs its allpass in double (BiquadSectionD); the pre-T4.16 reference keeps the float32 Biquad.
+// Those paths, and the switch scripts that start on SingleAllpass, are therefore pinned to a tolerance instead of
+// bit identity: max |diff| <= 0.25. Why that number: the float-vs-double drift of these high-gain saturating loops
+// measures at most 0.0773 (96 kHz switch script), while the defect this case guards (a switched-in topology not
+// reconfigured to the current smoothed values: setTopology without its kNotApplied invalidation) measures 1.40 /
+// 1.45 (44.1 / 96 kHz, settled script). AllpassChain and KarplusStrong are unchanged and stay bit-identical.
+constexpr float kD084StagePrecisionTolerance = 0.25f;
+
 TEST_CASE("AllpassSaturator reconfigures on change only, bit-identical to per-sample reconfiguration",
           "[allpass_saturator][D-084]") {
     const std::array<NetworkTopology, 4> topologies{NetworkTopology::SingleAllpass, NetworkTopology::AllpassChain,
@@ -1411,7 +1421,11 @@ TEST_CASE("AllpassSaturator reconfigures on change only, bit-identical to per-sa
             std::printf("D-084 %.0f Hz topology %d fixed: %zu / %zu samples differ, max |diff| %g\n", sampleRate,
                         static_cast<int>(topology), mismatches, length, static_cast<double>(maxDiff));
             INFO("rate " << sampleRate << ", topology " << static_cast<int>(topology));
-            REQUIRE(mismatches == 0);
+            if (topology == NetworkTopology::SingleAllpass || topology == NetworkTopology::FeedbackMatrix) {
+                REQUIRE(maxDiff <= kD084StagePrecisionTolerance);
+            } else {
+                REQUIRE(mismatches == 0);
+            }
         }
         // Topology and curve switches mid-run: the newly active topology must be
         // configured for the current smoothed values before its first sample.
@@ -1421,7 +1435,7 @@ TEST_CASE("AllpassSaturator reconfigures on change only, bit-identical to per-sa
         std::printf("D-084 %.0f Hz topology switches: %zu / %zu samples differ, max |diff| %g\n", sampleRate,
                     mismatches, length, static_cast<double>(maxDiff));
         INFO("rate " << sampleRate << ", topology switches");
-        REQUIRE(mismatches == 0);
+        REQUIRE(maxDiff <= kD084StagePrecisionTolerance);
 
         // Topology switches with SETTLED parameters: the smoothers are at their
         // targets, so nothing but the switch itself can bring the newly active
@@ -1437,7 +1451,7 @@ TEST_CASE("AllpassSaturator reconfigures on change only, bit-identical to per-sa
         std::printf("D-084 %.0f Hz topology switches, settled params: %zu / %zu samples differ, max |diff| %g\n",
                     sampleRate, settledMismatches, length, static_cast<double>(settledDiff));
         INFO("rate " << sampleRate << ", topology switches with settled parameters");
-        REQUIRE(settledMismatches == 0);
+        REQUIRE(settledDiff <= kD084StagePrecisionTolerance);
     }
 }
 
@@ -1580,5 +1594,93 @@ TEST_CASE("AllpassSaturator: damping and Karplus cutoffs follow their reference 
         atReference.prepare(kReference, 512);
         atReference.setDamping(0.5f);
         CHECK(sat.getDampingCutoffHz() == Approx(atReference.getDampingCutoffHz()).epsilon(0.02));
+    }
+}
+
+// Block-rate audit T5.44 (BR-236): Disrumpo's Bass/Tape_Warmth band 2 is a SingleAllpass at 400 Hz, feedback 0.5,
+// drive 4.06, Tanh, damping 0.3 (damping reference 44100 x 4), clocked at 8x the host rate. After the input stops it
+// keeps a residual. That residual (2 ms RMS at the render end) and its decay match the 352.8 kHz clock (a 44.1 kHz
+// host) at 384, 768 and 1536 kHz: level within 0.5 dB, the tail to -60 dB re the end of the input within 10 %, and a
+// tail that outlasts the render at 352.8 kHz outlasts it at every clock. The small-signal loop gain and phase at the
+// residual's frequency are printed per clock.
+TEST_CASE("AllpassSaturator_SingleAllpassIdleStateMatchesTheReferenceClock", "[allpass_saturator][rate][block-rate]") {
+    constexpr std::array<double, 4> kClocks{352800.0, 384000.0, 768000.0, 1536000.0};
+    constexpr double kInputEnd = 0.75;
+    constexpr double kRenderEnd = 2.0;
+    constexpr double kFeedback = 0.5;
+    constexpr double kDrive = 4.06;
+    constexpr double kTwoPiD = 6.283185307179586;
+    // The band-2 signal of the preset: band noise above the 600 Hz crossover, here as fixed sines in time.
+    constexpr std::array<double, 8> kHz{700.0, 930.0, 1270.0, 1710.0, 2390.0, 3150.0, 4480.0, 6020.0};
+    const auto input = [&](double t) {
+        if (t < 0.05 || t >= kInputEnd) return 0.0f;
+        const double fade = std::min({1.0, (t - 0.05) / 0.005, (kInputEnd - t) / 0.005});
+        double v = 0.0;
+        for (std::size_t k = 0; k < kHz.size(); ++k) v += std::sin(kTwoPiD * kHz[k] * t + 0.7 * static_cast<double>(k));
+        return static_cast<float>(0.06 * fade * v);
+    };
+    struct Reading {
+        double endDb = 0.0, tailMs = 0.0, hz = 0.0;
+        bool beyond = false;
+    };
+    Reading ref;
+    std::printf("\nT5.44 SingleAllpass idle state per clock (input ends %.2f s, render %.1f s)\n", kInputEnd, kRenderEnd);
+    for (const double fs : kClocks) {
+        AllpassSaturator sat;
+        sat.setDampingReferenceRate(44100.0 * 4.0);
+        sat.prepare(fs, 512);
+        sat.setTopology(NetworkTopology::SingleAllpass);
+        sat.setFrequency(400.0f);
+        sat.setFeedback(static_cast<float>(kFeedback));
+        sat.setDecay(1.5f);
+        sat.setDrive(static_cast<float>(kDrive));
+        sat.setSaturationCurve(WaveshapeType::Tanh);
+        sat.setDamping(0.3f);
+        const auto n = static_cast<std::size_t>(std::llround(kRenderEnd * fs));
+        std::vector<float> y(n);
+        for (std::size_t i = 0; i < n; ++i) y[i] = sat.process(input(static_cast<double>(i) / fs));
+        // 2 ms RMS trace at 1 kHz
+        const auto w = static_cast<std::size_t>(std::llround(0.002 * fs));
+        const auto envAt = [&](double t) {
+            const auto end = std::min(static_cast<std::size_t>(std::llround(t * fs)), n);
+            double s = 0.0;
+            for (std::size_t i = end - w; i < end; ++i) s += static_cast<double>(y[i]) * y[i];
+            return std::sqrt(s / static_cast<double>(w));
+        };
+        const double eOff = envAt(kInputEnd);
+        double last = kInputEnd;
+        for (double t = kInputEnd; t <= kRenderEnd + 1e-9; t += 0.001)
+            if (envAt(t) >= 1e-3 * eOff) last = t;
+        Reading r;
+        r.beyond = last >= kRenderEnd - 0.0015;
+        r.tailMs = 1000.0 * (last - kInputEnd);
+        r.endDb = 20.0 * std::log10(std::max(envAt(kRenderEnd), 1e-30));
+        // The residual's frequency from its zero crossings over 1.5..2.0 s
+        std::size_t crossings = 0;
+        for (auto i = static_cast<std::size_t>(1.5 * fs) + 1; i < n; ++i)
+            if ((y[i - 1] < 0.0f) != (y[i] < 0.0f)) ++crossings;
+        r.hz = static_cast<double>(crossings) / 2.0 / (kRenderEnd - 1.5);
+        // Small-signal loop: feedback x drive x damping LP x RBJ allpass (Q 10, 400 Hz) x one clocked sample
+        const double f = r.hz > 0.0 ? r.hz : 400.0;
+        const std::complex<double> z1 = std::polar(1.0, -kTwoPiD * f / fs);
+        const double w0 = kTwoPiD * 400.0 / fs;
+        const double alpha = std::sin(w0) / (2.0 * 10.0);
+        const std::complex<double> ap = ((1.0 - alpha) - 2.0 * std::cos(w0) * z1 + (1.0 + alpha) * z1 * z1) /
+                                        ((1.0 + alpha) - 2.0 * std::cos(w0) * z1 + (1.0 - alpha) * z1 * z1);
+        const double a = std::exp(-kTwoPiD * static_cast<double>(sat.getDampingCutoffHz()) / fs);
+        const std::complex<double> lp = (1.0 - a) / (1.0 - a * z1);
+        const std::complex<double> loop = kFeedback * kDrive * lp * ap * z1;
+        std::printf("%9.1f kHz: end %8.2f dBFS, tail %8.1f ms%s, residual %8.2f Hz, loop gain %.4f, phase %8.3f deg\n",
+                    fs / 1000.0, r.endDb, r.tailMs, r.beyond ? " (beyond the render)" : "", r.hz, std::abs(loop),
+                    std::arg(loop) * 360.0 / kTwoPiD);
+        if (fs == kClocks[0]) {
+            ref = r;
+            continue;
+        }
+        INFO(fs << " Hz clock: end " << r.endDb << " dBFS against " << ref.endDb << ", tail " << r.tailMs << " ms (beyond "
+                << r.beyond << ") against " << ref.tailMs << " ms (beyond " << ref.beyond << ")");
+        CHECK(r.beyond == ref.beyond);
+        if (!r.beyond && !ref.beyond) CHECK(std::fabs(r.tailMs - ref.tailMs) <= 0.10 * ref.tailMs);
+        CHECK(std::fabs(r.endDb - ref.endDb) <= 0.5);
     }
 }

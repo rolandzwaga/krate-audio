@@ -875,6 +875,11 @@ TEST_CASE("PitchTracker: US3 setHysteresisThreshold affects boundary switching",
         CHECK(resultDefault.finalNote == 69);
     }
 
+    // A switch needs a tone nearer the next note: 60 cents above A4 rounds to
+    // A#4. (A 40-cent sharp A4 rounds back to A4, so it switches at no threshold;
+    // it only did while the detector read it sharp, RULE-1207-PITCHDETECTOR-BIAS.)
+    const float freqNearASharp4 = 440.0f * std::pow(2.0f, 60.0f / 1200.0f);
+
     // --- Test with 10-cent hysteresis ---
     {
         PitchTracker tracker;
@@ -886,16 +891,36 @@ TEST_CASE("PitchTracker: US3 setHysteresisThreshold affects boundary switching",
         tracker.pushBlock(a4Signal.data(), a4Signal.size());
         REQUIRE(tracker.getMidiNote() == 69);
 
-        // Now feed the 40-cents-sharp signal for 1 second
-        auto boundarySignal = generateSine(freqAboveA4, kTestSampleRate, numSamples);
+        // Now feed the 60-cents-sharp signal for 1 second
+        auto boundarySignal = generateSine(freqNearASharp4, kTestSampleRate, numSamples);
         auto resultNarrow = feedAndCountNoteSwitches(tracker,
                                                      boundarySignal.data(),
                                                      boundarySignal.size(), 64);
 
         INFO("With 10-cent hysteresis, note switches: " << resultNarrow.noteSwitches);
-        // With 10-cent hysteresis, 40-cent deviation SHOULD trigger a switch
-        // (40 cents > 10 cents threshold, so candidate proposed and eventually committed)
+        // With 10-cent hysteresis, a 60-cent deviation SHOULD trigger a switch
+        // (60 cents > 10 cents threshold, so candidate proposed and eventually committed)
         CHECK(resultNarrow.noteSwitches > 0);
+    }
+
+    // --- Test with 80-cent hysteresis: the same deviation holds A4 ---
+    {
+        PitchTracker tracker;
+        tracker.prepare(kTestSampleRate, kTestWindowSize);
+        tracker.setHysteresisThreshold(80.0f);
+
+        auto a4Signal = generateSine(440.0f, kTestSampleRate, numSamples);
+        tracker.pushBlock(a4Signal.data(), a4Signal.size());
+        REQUIRE(tracker.getMidiNote() == 69);
+
+        auto boundarySignal = generateSine(freqNearASharp4, kTestSampleRate, numSamples);
+        auto resultWide = feedAndCountNoteSwitches(tracker,
+                                                   boundarySignal.data(),
+                                                   boundarySignal.size(), 64);
+
+        INFO("With 80-cent hysteresis, note switches: " << resultWide.noteSwitches);
+        CHECK(resultWide.noteSwitches == 0);
+        CHECK(resultWide.finalNote == 69);
     }
 }
 
@@ -1737,5 +1762,27 @@ TEST_CASE("PitchTracker: default window tracks a 220 Hz note at every rate as at
         CAPTURE(firstCommitMs, firstCommitMsAt44k1);
         CHECK(tracker.getMidiNote() == noteAt44k1);
         CHECK(std::abs(firstCommitMs - firstCommitMsAt44k1) <= 1.0);
+    }
+}
+
+// Accuracy near the detector's floor (RULE-1207-PITCHDETECTOR-BIAS): a 220 Hz
+// sine is A3, MIDI 57, at every rate.
+TEST_CASE("PitchTracker: default window commits MIDI 57 for 220 Hz at every rate",
+          "[pitch_tracker][block-rate]") {
+    constexpr double kRates[] = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+    for (const double fs : kRates) {
+        CAPTURE(fs);
+        PitchTracker tracker;
+        tracker.prepare(fs);
+
+        const auto numSamples = static_cast<std::size_t>(fs);  // 1 s
+        for (std::size_t i = 0; i < numSamples; ++i) {
+            const float x = static_cast<float>(
+                std::sin(6.283185307179586 * 220.0 * static_cast<double>(i) / fs));
+            tracker.pushBlock(&x, 1);
+        }
+
+        CHECK(tracker.getMidiNote() == 57);
     }
 }

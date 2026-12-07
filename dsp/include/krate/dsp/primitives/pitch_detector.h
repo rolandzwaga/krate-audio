@@ -133,6 +133,7 @@ public:
         // Allocate buffers
         buffer_.resize(windowSize_, 0.0f);
         linearBuffer_.resize(windowSize_, 0.0f);
+        prefixEnergy_.resize(windowSize_ + 1, 0.0f);
         autocorr_.resize(maxLag_ + 1, 0.0f);
 
         // Prepare FFT-based autocorrelation (O(N log N) instead of O(N * maxLag))
@@ -234,6 +235,23 @@ private:
         // Delegate to FFT-based autocorrelation (SIMD-accelerated via pffft)
         fftAutocorr_.compute(linearBuffer_.data(), windowSize_,
                              autocorr_.data(), minLag_, maxLag_);
+
+        // Window energy from the oldest sample on, for the overlap normalisation
+        // of the peak estimate (overlapCorrelation).
+        prefixEnergy_[0] = 0.0f;
+        for (std::size_t i = 0; i < windowSize_; ++i) {
+            prefixEnergy_[i + 1] = prefixEnergy_[i] + linearBuffer_[i] * linearBuffer_[i];
+        }
+    }
+
+    /// @brief Autocorrelation at `lag` normalised by the energy of the overlap
+    /// only: sum(x[i] x[i+lag]) / sqrt(E_head(lag) E_tail(lag)). autocorr_ divides
+    /// by the whole window's energy instead, which tapers it by about
+    /// sqrt((N - lag) / N) and pulls its peaks toward shorter lags.
+    [[nodiscard]] float overlapCorrelation(std::size_t lag) const noexcept {
+        const float eHead = prefixEnergy_[windowSize_ - lag];
+        if (eHead < 1e-10f) return 0.0f;
+        return autocorr_[lag] * std::sqrt(prefixEnergy_[windowSize_] / eHead);
     }
 
     /// @brief Find the pitch period from autocorrelation peaks
@@ -241,10 +259,12 @@ private:
         float maxCorr = 0.0f;
         std::size_t bestLag = 0;
 
-        // Find the highest peak in the search range
-        for (std::size_t lag = minLag_; lag <= maxLag_; ++lag) {
-            if (autocorr_[lag] > maxCorr) {
-                maxCorr = autocorr_[lag];
+        // Find the highest peak inside the search range. A maximum on the range's
+        // edge is the slope of a period outside the range, not a pitch in it.
+        for (std::size_t lag = minLag_ + 1; lag < maxLag_; ++lag) {
+            const float y = autocorr_[lag];
+            if (y > maxCorr && y > autocorr_[lag - 1] && y >= autocorr_[lag + 1]) {
+                maxCorr = y;
                 bestLag = lag;
             }
         }
@@ -252,22 +272,34 @@ private:
         confidence_ = maxCorr;
 
         if (maxCorr >= kConfidenceThreshold && bestLag > 0) {
+            // The tapered peak lies short of the period: climb to the peak of the
+            // overlap-normalised autocorrelation, which has no taper.
+            std::size_t peakLag = bestLag;
+            while (peakLag < maxLag_ &&
+                   overlapCorrelation(peakLag + 1) > overlapCorrelation(peakLag)) {
+                ++peakLag;
+            }
+            while (peakLag > minLag_ &&
+                   overlapCorrelation(peakLag - 1) > overlapCorrelation(peakLag)) {
+                --peakLag;
+            }
+
             // Parabolic interpolation for sub-sample accuracy
-            if (bestLag > minLag_ && bestLag < maxLag_) {
-                const float y0 = autocorr_[bestLag - 1];
-                const float y1 = autocorr_[bestLag];
-                const float y2 = autocorr_[bestLag + 1];
+            if (peakLag > minLag_ && peakLag < maxLag_) {
+                const float y0 = overlapCorrelation(peakLag - 1);
+                const float y1 = overlapCorrelation(peakLag);
+                const float y2 = overlapCorrelation(peakLag + 1);
 
                 // Parabola vertex: x = (y0 - y2) / (2 * (y0 - 2*y1 + y2))
                 const float denom = 2.0f * (y0 - 2.0f * y1 + y2);
                 if (std::abs(denom) > 1e-10f) {
                     const float delta = (y0 - y2) / denom;
-                    detectedPeriod_ = static_cast<float>(bestLag) + delta;
+                    detectedPeriod_ = static_cast<float>(peakLag) + delta;
                 } else {
-                    detectedPeriod_ = static_cast<float>(bestLag);
+                    detectedPeriod_ = static_cast<float>(peakLag);
                 }
             } else {
-                detectedPeriod_ = static_cast<float>(bestLag);
+                detectedPeriod_ = static_cast<float>(peakLag);
             }
 
             // Clamp to valid range
@@ -291,6 +323,7 @@ private:
     // State
     std::vector<float> buffer_;
     std::vector<float> linearBuffer_;  // Linearized copy of circular buffer for FFT
+    std::vector<float> prefixEnergy_;  // prefixEnergy_[k] = energy of linearBuffer_[0..k)
     std::vector<float> autocorr_;
     FFTAutocorrelation fftAutocorr_;   // O(N log N) autocorrelation via pffft
     std::size_t writePos_ = 0;

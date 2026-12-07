@@ -27,6 +27,7 @@
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/sigmoid.h>
 #include <krate/dsp/primitives/biquad.h>
+#include <krate/dsp/primitives/biquad_section_d.h>
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/one_pole.h>
@@ -419,7 +420,9 @@ private:
         [[nodiscard]] float process(float input, float feedbackGain) noexcept;
 
     private:
-        Biquad allpass_;
+        /// Double coefficients and state (design 2.13): a float32 RBJ allpass at Q 10 and a tiny fc/fs
+        /// (400 Hz at a 1.5 MHz clock) kept a rate-dependent limit cycle after the input stopped (BR-236).
+        BiquadSectionD allpass_;
         Waveshaper waveshaper_;
         OnePoleLP dampingLP_;
         float lastOutput_ = 0.0f;
@@ -448,6 +451,7 @@ private:
     /// @brief Set @p filter's state to the one a constant input @p input settles it to, at its own
     /// coefficients (warmStartFrom).
     static void primeAtDc(Biquad& filter, float input) noexcept;
+    static void primeAtDc(BiquadSectionD& filter, double input) noexcept;
 
     /// @brief Process SingleAllpass topology.
     [[nodiscard]] float processSingleAllpass(float input) noexcept;
@@ -557,8 +561,8 @@ private:
 // -----------------------------------------------------------------------------
 
 inline void AllpassSaturator::SaturatedAllpassStage::prepare(double sampleRate) noexcept {
-    // Configure allpass with default Q
-    allpass_.configure(FilterType::Allpass, 440.0f, 10.0f, 0.0f, static_cast<float>(sampleRate));
+    // Configure allpass with default Q (the state is kept, as Biquad::configure kept it)
+    allpass_.setCoefficients(allpassSectionD(440.0, 10.0, sampleRate));
     waveshaper_.setType(WaveshapeType::Tanh);
     waveshaper_.setDrive(1.0f);
     dampingLP_.prepare(sampleRate);
@@ -581,12 +585,13 @@ inline void AllpassSaturator::SaturatedAllpassStage::warmStartFrom(const Saturat
     dampingLP_.setCutoff(cutoff);
     lastOutput_ = other.lastOutput_;
     // The allpass (configured for this rate) starts settled on its input's DC
-    primeAtDc(allpass_, allpassInput);
+    primeAtDc(allpass_, static_cast<double>(allpassInput));
 }
 
 inline void AllpassSaturator::SaturatedAllpassStage::setFrequency(float hz, float sampleRate) noexcept {
-    // High Q for sharp resonance
-    allpass_.configure(FilterType::Allpass, hz, 10.0f, 0.0f, sampleRate);
+    // High Q for sharp resonance; hz clamped as Biquad::configure clamped it
+    allpass_.setCoefficients(allpassSectionD(static_cast<double>(detail::clampFrequency(hz, sampleRate)), 10.0,
+                                             static_cast<double>(sampleRate)));
 }
 
 inline void AllpassSaturator::SaturatedAllpassStage::setDrive(float drive) noexcept {
@@ -607,7 +612,7 @@ inline float AllpassSaturator::SaturatedAllpassStage::process(float input, float
     const float feedbackedInput = input + dampedFeedback * feedbackGain;
 
     // Process through allpass
-    const float allpassed = allpass_.process(feedbackedInput);
+    const auto allpassed = static_cast<float>(allpass_.process(static_cast<double>(feedbackedInput)));
 
     // Apply saturation
     const float saturated = waveshaper_.process(allpassed);
@@ -723,6 +728,14 @@ inline void AllpassSaturator::primeAtDc(Biquad& filter, float input) noexcept {
     (void)seeded.process(1.0f);
     seeded.setCoefficients(c);
     filter = seeded;
+}
+
+inline void AllpassSaturator::primeAtDc(BiquadSectionD& filter, double input) noexcept {
+    // Transposed direct form II at a constant input u: y = H(1) u, z1 = y - b0 u, z2 = b2 u - a2 y
+    const double den = 1.0 + filter.a1 + filter.a2;
+    const double y = den != 0.0 ? (filter.b0 + filter.b1 + filter.b2) / den * input : 0.0;
+    filter.z1 = y - filter.b0 * input;
+    filter.z2 = filter.b2 * input - filter.a2 * y;
 }
 
 inline void AllpassSaturator::warmStartFrom(const AllpassSaturator& other) noexcept {

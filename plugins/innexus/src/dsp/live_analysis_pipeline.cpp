@@ -19,10 +19,22 @@ namespace Innexus {
 // ==============================================================================
 // Prepare
 // ==============================================================================
-void LiveAnalysisPipeline::prepare(double sampleRate, LatencyMode mode)
+void LiveAnalysisPipeline::prepare(double hostRate, LatencyMode mode)
 {
+    // Block-rate T5.33 (BR-063): every component below runs at the analysis rate, the host rate decimated by 1, 2 or
+    // 4, so the windows and hops (in analysis samples, dual_stft_config.h) and the F0 floors are the same in Hz and
+    // seconds at every host rate.
+    decimator_.prepare(hostRate);
+    const double sampleRate = decimator_.analysisRate();
     sampleRate_ = static_cast<float>(sampleRate);
     latencyMode_ = mode;
+
+    // The mode-switch fade in time (BR-066): k = (hop / analysis rate) / (hop / 44100); k = 1 by a branch at 44.1 kHz
+    // (fast-math must not leave 0.25 one ulp off there)
+    modeSwitchFadeStep_ = (sampleRate == Krate::DSP::kVoicingReferenceRateHz)
+        ? 1.0f / static_cast<float>(kModeSwitchCrossfadeFrames)
+        : static_cast<float>(Krate::DSP::kVoicingReferenceRateHz / sampleRate
+                             / static_cast<double>(kModeSwitchCrossfadeFrames));
 
     // Pre-processing pipeline
     preProcessing_.prepare(sampleRate);
@@ -96,7 +108,7 @@ void LiveAnalysisPipeline::prepare(double sampleRate, LatencyMode mode)
     previousModeFrame_ = {};
     newFrameAvailable_ = false;
     lastFrameWasPolyphonic_ = false;
-    modeSwitchCrossfadeRemaining_ = 0;
+    modeSwitchFadeNew_ = 1.0f;
     samplesPushed_ = 0;  // the short STFT was prepared: its hop grid (and the hop staging) restarts
 
     prepared_ = true;
@@ -170,6 +182,7 @@ void LiveAnalysisPipeline::reset()
     if (!prepared_)
         return;
 
+    decimator_.reset();  // its partial group belongs to the hop grid that restarts here
     preProcessing_.reset();
     yinShort_.reset();
     yinLong_.reset();
@@ -190,7 +203,7 @@ void LiveAnalysisPipeline::reset()
     previousModeFrame_ = {};
     newFrameAvailable_ = false;
     lastFrameWasPolyphonic_ = false;
-    modeSwitchCrossfadeRemaining_ = 0;
+    modeSwitchFadeNew_ = 1.0f;
 }
 
 // ==============================================================================
@@ -246,14 +259,18 @@ void LiveAnalysisPipeline::pushSamples(const float* data, size_t count)
     constexpr size_t fft = kShortWindowConfig.fftSize;
     constexpr size_t hop = kShortWindowConfig.hopSize;
 
-    // Process in chunks that fit our pre-processing buffer
+    // Process in host chunks whose decimated output fits our pre-processing buffer (T5.33: kMaxPreProcBlockSize x D
+    // host samples give at most kMaxPreProcBlockSize analysis samples, the partial group included)
+    const size_t factor = decimator_.factor();
     size_t offset = 0;
     while (offset < count)
     {
-        const size_t chunkSize = std::min(count - offset, kMaxPreProcBlockSize);
+        const size_t hostChunk = std::min(count - offset, kMaxPreProcBlockSize * factor);
+        offset += hostChunk;
 
-        // Copy to pre-processing buffer for in-place processing
-        std::memcpy(preProcBuffer_.data(), data + offset, chunkSize * sizeof(float));
+        // Decimate to the analysis rate into the pre-processing buffer (D = 1: a copy) for in-place processing
+        const size_t chunkSize = decimator_.process(data + offset - hostChunk, hostChunk, preProcBuffer_.data(),
+                                                    kMaxPreProcBlockSize);
 
         // Apply pre-processing (DC removal, HPF, transient suppression): per sample, whatever the span
         preProcessing_.processBlockUngated(preProcBuffer_.data(), chunkSize);
@@ -333,8 +350,6 @@ void LiveAnalysisPipeline::pushSamples(const float* data, size_t count)
                 runAnalysis();
             }
         }
-
-        offset += chunkSize;
     }
 }
 
@@ -460,7 +475,7 @@ void LiveAnalysisPipeline::runAnalysis()
     {
         // Snapshot the current frame before switching modes
         previousModeFrame_ = latestFrame_;
-        modeSwitchCrossfadeRemaining_ = kModeSwitchCrossfadeFrames;
+        modeSwitchFadeNew_ = 0.0f;
     }
 
     if (usePolyPath)
@@ -474,11 +489,11 @@ void LiveAnalysisPipeline::runAnalysis()
         lastFrameWasPolyphonic_ = false;
     }
 
-    // Apply crossfade between old mode's frame and new mode's frame
-    if (modeSwitchCrossfadeRemaining_ > 0)
+    // Apply crossfade between old mode's frame and new mode's frame: in time (T5.33, BR-066), kModeSwitchCrossfadeFrames
+    // frames of 512 samples at 44.1 kHz
+    if (modeSwitchFadeNew_ < 1.0f)
     {
-        float fadeNew = 1.0f - static_cast<float>(modeSwitchCrossfadeRemaining_) /
-                                   static_cast<float>(kModeSwitchCrossfadeFrames);
+        float fadeNew = modeSwitchFadeNew_;
         float fadeOld = 1.0f - fadeNew;
 
         crossfadeFrames(latestFrame_, previousModeFrame_, fadeNew);
@@ -488,7 +503,7 @@ void LiveAnalysisPipeline::runAnalysis()
             previousModeFrame_.globalAmplitude * fadeOld +
             latestFrame_.globalAmplitude * fadeNew;
 
-        --modeSwitchCrossfadeRemaining_;
+        modeSwitchFadeNew_ += modeSwitchFadeStep_;
     }
 
     newFrameAvailable_ = true;

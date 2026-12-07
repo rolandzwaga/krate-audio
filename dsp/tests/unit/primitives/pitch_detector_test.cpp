@@ -299,3 +299,41 @@ TEST_CASE("PitchDetector: default window detects as at 44.1 kHz at every rate",
         CHECK((!detector.isPitchValid() || detector.getDetectedFrequency() > 375.0f));
     }
 }
+
+// ==============================================================================
+// Accuracy near the floor (RULE-1207-PITCHDETECTOR-BIAS)
+// ==============================================================================
+
+namespace {
+
+double centsBetween(double measured, double truth) {
+    return 1200.0 * std::log2(measured / truth);
+}
+
+} // namespace
+
+TEST_CASE("PitchDetector: default window is accurate near its floor at every rate",
+          "[pitch_detector][block-rate]") {
+    for (const double fs : kBlockRateRates) {
+        CAPTURE(fs);
+
+        // 200 and 300 Hz lie inside the default range (173-1000 Hz): within 3 cents.
+        for (const double freq : {200.0, 300.0}) {
+            CAPTURE(freq);
+            PitchDetector detector;
+            detector.prepare(fs);
+            pushSineSeconds(detector, freq, fs, 0.5);
+            REQUIRE(detector.isPitchValid());
+            const double cents = centsBetween(detector.getDetectedFrequency(), freq);
+            CAPTURE(cents);
+            CHECK(std::abs(cents) <= 3.0);
+        }
+
+        // 160 Hz is below the default window's floor (172.9 Hz): no valid pitch.
+        PitchDetector detector;
+        detector.prepare(fs);
+        pushSineSeconds(detector, 160.0, fs, 0.5);
+        CAPTURE(detector.getDetectedFrequency(), detector.getConfidence());
+        CHECK_FALSE(detector.isPitchValid());
+    }
+}

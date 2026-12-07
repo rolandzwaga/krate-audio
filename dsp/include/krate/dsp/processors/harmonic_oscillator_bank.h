@@ -42,6 +42,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <numbers>
 #include <utility>
 
 // Suppress MSVC C4324: structure was padded due to alignment specifier
@@ -202,6 +203,8 @@ public:
         // Semitone ratio threshold for crossfade detection (> 1 semitone)
         crossfadeThresholdRatio_ = semitonesToRatio(1.0f);
 
+        detuneRateMatch_ = detuneReferenceRate_ > 0.0 && sampleRate != detuneReferenceRate_;
+
         reset();
         prepared_ = true;
     }
@@ -239,6 +242,7 @@ public:
         panLeft_.fill(kCenterPanGain);
         panRight_.fill(kCenterPanGain);
         detuneMultiplier_.fill(1.0f);
+        detuneRateCorrection_.fill(1.0f);
         tailScanEnd_ = 0;
         // Cached pan/detune bases no longer describe this state (WI-20).
         panBaseValid_ = false;
@@ -760,6 +764,29 @@ public:
     }
     [[nodiscard]] bool continuousFrequencyUpdates() const noexcept { return continuousFrequencyUpdates_; }
 
+    /// @brief Opt in to rate-invariant detune (block-rate audit T5.56, ruling B3). Off by
+    /// default (0): every other consumer unchanged.
+    ///
+    /// The MCF runs a detuned partial at eps * d with eps = 2 sin(w/2), which is the
+    /// frequency 2 asin(d sin(w/2)), not w d: the error grows with w, so the same detune
+    /// sounds at another frequency at every rate (partial 24 of 262 Hz, 72 cents, differs
+    /// by ~2 Hz between 44.1 and 48 kHz), and the partials' phase relations, hence the
+    /// waveform's peak, drift with the rate while the RMS stays. With a reference rate,
+    /// each partial's base detune runs at the frequency it runs at at that rate:
+    ///   fRef = (ref / pi) asin(d sin(pi f / ref)),  eps * d * corr = 2 sin(pi fRef / fs).
+    /// corr is computed when the pitch, the frame or the detune spread changes (not per
+    /// sample); external frequency multipliers ride on top uncorrected. At the reference
+    /// rate the bank renders bit for bit as with the opt-in off (a branch).
+    /// @param referenceRateHz the rate whose detuned frequencies every rate reproduces; 0 = off
+    /// @note Real-time safe; reset() and prepare() keep the setting.
+    void setDetuneReferenceRate(double referenceRateHz) noexcept {
+        detuneReferenceRate_ = referenceRateHz > 0.0 ? referenceRateHz : 0.0;
+        detuneRateMatch_ = detuneReferenceRate_ > 0.0 && sampleRate_ != detuneReferenceRate_;
+        detuneRateCorrection_.fill(1.0f);
+        updateDetuneRateCorrection();
+    }
+    [[nodiscard]] double detuneReferenceRate() const noexcept { return detuneReferenceRate_; }
+
     /// @brief Restore the exact centre pan tables that reset() writes (Profundum FR-064).
     /// Refills panLeft_/panRight_ with kCenterPanGain; touches no phase, amplitude, detune,
     /// panPosition_ or cache state. For callers that never use setStereoSpread().
@@ -791,6 +818,16 @@ public:
         float sumR = 0.0f;
         const int n = activePartials_;
 
+        // Rate-invariant detune (opt-in, setDetuneReferenceRate): the effective multiplier is
+        // the live one (base detune x external multipliers) times the per-partial correction.
+        const float* detune = detuneMultiplier_.data();
+        if (detuneRateMatch_) {
+            const size_t count = std::max(static_cast<size_t>(n), std::min(tailScanEnd_, kMaxPartials));
+            for (size_t i = 0; i < count; ++i)
+                effectiveDetune_[i] = detuneMultiplier_[i] * detuneRateCorrection_[i];
+            detune = effectiveDetune_.data();
+        }
+
         // Use SIMD path when no bandwidth modulation is needed.
         // The SIMD path handles amplitude smoothing + MCF advance + stereo pan
         // for all active partials in batches of 4/8.
@@ -803,7 +840,7 @@ public:
         if (!hasBandwidth_) {
             processMcfBatchSIMD(
                 sinState_.data(), cosState_.data(),
-                epsilon_.data(), detuneMultiplier_.data(),
+                epsilon_.data(), detune,
                 currentAmplitude_.data(), targetAmplitude_.data(),
                 antiAliasGain_.data(), panLeft_.data(), panRight_.data(),
                 ampSmoothCoeff_, n, sumL, sumR);
@@ -820,7 +857,7 @@ public:
                 // Clamp the EFFECTIVE coefficient: detune/modulator multipliers
                 // can push epsilon*detune past the |eps|<2 MCF stability bound
                 // even though the base epsilon is clamped, causing divergence. (WI-5)
-                float eps = std::clamp(epsilon_[i] * detuneMultiplier_[i], -1.99f, 1.99f);
+                float eps = std::clamp(epsilon_[i] * detune[i], -1.99f, 1.99f);
 
                 // Bandwidth-enhanced synthesis (Loris model)
                 float bw = bandwidth_[i];
@@ -863,7 +900,7 @@ public:
                 // Clamp the EFFECTIVE coefficient: detune/modulator multipliers
                 // can push epsilon*detune past the |eps|<2 MCF stability bound
                 // even though the base epsilon is clamped, causing divergence. (WI-5)
-                float eps = std::clamp(epsilon_[i] * detuneMultiplier_[i], -1.99f, 1.99f);
+                float eps = std::clamp(epsilon_[i] * detune[i], -1.99f, 1.99f);
                 float ampSample = s * currentAmplitude_[i];
                 sumL += ampSample * panLeft_[i];
                 sumR += ampSample * panRight_[i];
@@ -1146,6 +1183,7 @@ private:
             epsilon_[i] = std::clamp(eps, -kMaxEpsilon, kMaxEpsilon);
         }
         continuityDirty_ = true;
+        updateDetuneRateCorrection();
     }
 
     /// @brief Recalculate epsilon for all active partials.
@@ -1163,6 +1201,7 @@ private:
             epsilon_[i] = std::clamp(eps, -kMaxEpsilon, kMaxEpsilon);
         }
         continuityDirty_ = true;
+        updateDetuneRateCorrection();
     }
 
     /// @brief Recalculate anti-aliasing gains (FR-038).
@@ -1236,26 +1275,62 @@ private:
         }
     }
 
+    /// @brief The base detune multiplier of partial @p i (recalculateDetuneMultipliers' formula).
+    [[nodiscard]] float baseDetuneFor(size_t i) const noexcept {
+        int harmIdx = harmonicIndex_[i];
+        if (harmIdx <= 1 || detuneSpread_ <= 0.0f) {
+            // Fundamental or unused: no detune
+            return 1.0f;
+        }
+        // direction: +1 for odd, -1 for even
+        float direction = (harmIdx % 2 == 1) ? 1.0f : -1.0f;
+        float offsetCents = detuneSpread_ * static_cast<float>(harmIdx)
+                            * kDetuneMaxCents * direction;
+        return std::pow(2.0f, offsetCents / 1200.0f);
+    }
+
+    /// @brief Rate-invariant detune (setDetuneReferenceRate): per partial, the factor that
+    /// makes eps * d run at the frequency the reference rate's eps * d runs at. Called by the
+    /// writers of epsilon_ and of the base detune; does nothing with the opt-in off or at the
+    /// reference rate (the factors then stay 1 and processStereo does not read them).
+    void updateDetuneRateCorrection() noexcept {
+        if (!detuneRateMatch_)
+            return;
+        constexpr double kPiD = std::numbers::pi;
+        const double rate = sampleRate_;
+        const double refRate = detuneReferenceRate_;
+        for (size_t i = 0; i < kMaxPartials; ++i) {
+            const double d = static_cast<double>(baseDetuneFor(i));
+            const double eps = static_cast<double>(epsilon_[i]);
+            double correction = 1.0;
+            // The undetuned frequency this rate plays: eps = 2 sin(pi f / fs).
+            const double f = eps > 0.0 && eps < 1.99
+                                 ? std::asin(0.5 * eps) * rate / kPiD
+                                 : 0.0;
+            if (d != 1.0 && f > 0.0 && f < 0.5 * refRate) {
+                // sin of half the reference rate's effective angle; below its own clamp
+                // (eps * d < 1.99) only, else the partial keeps this rate's own detune.
+                const double x = d * std::sin(kPiD * f / refRate);
+                if (x > 0.0 && x < 0.995) {
+                    const double fRef = std::asin(x) * refRate / kPiD;
+                    const double target = 2.0 * std::sin(std::min(kPiD * fRef / rate, 0.5 * kPiD));
+                    correction = target / (eps * d);
+                }
+            }
+            detuneRateCorrection_[i] = static_cast<float>(correction);
+        }
+    }
+
     /// @brief Recalculate per-partial detune frequency multipliers.
     ///
     /// Formula: detuneOffset_n = detuneSpread * n * kDetuneMaxCents * direction
     ///          multiplier_n = pow(2.0, detuneOffset_n / 1200.0)
     /// Fundamental (harmonic 1) is excluded (set to 1.0) to satisfy SC-005.
     void recalculateDetuneMultipliers() noexcept {
-        for (size_t i = 0; i < kMaxPartials; ++i) {
-            int harmIdx = harmonicIndex_[i];
-            if (harmIdx <= 1 || detuneSpread_ <= 0.0f) {
-                // Fundamental or unused: no detune
-                detuneMultiplier_[i] = 1.0f;
-            } else {
-                // direction: +1 for odd, -1 for even
-                float direction = (harmIdx % 2 == 1) ? 1.0f : -1.0f;
-                float offsetCents = detuneSpread_ * static_cast<float>(harmIdx)
-                                    * kDetuneMaxCents * direction;
-                detuneMultiplier_[i] = std::pow(2.0f, offsetCents / 1200.0f);
-            }
-        }
+        for (size_t i = 0; i < kMaxPartials; ++i)
+            detuneMultiplier_[i] = baseDetuneFor(i);
         continuityDirty_ = true;
+        updateDetuneRateCorrection();
     }
 
     // =========================================================================
@@ -1340,6 +1415,11 @@ private:
     bool polyMode_ = false;               ///< Whether using polyphonic source-aware mode
     bool hasBandwidth_ = false;           ///< Whether any partial has non-zero bandwidth (SIMD path selection)
     bool continuousFrequencyUpdates_ = false;   ///< Opt-in (Profundum Phase 4): see setContinuousFrequencyUpdates
+    /// Opt-in (block-rate audit T5.56): see setDetuneReferenceRate. 0 = off.
+    double detuneReferenceRate_ = 0.0;
+    bool detuneRateMatch_ = false;   ///< opt-in on and the rate is not the reference rate
+    alignas(32) std::array<float, kMaxPartials> detuneRateCorrection_{};   ///< per-partial factor on the detune
+    alignas(32) std::array<float, kMaxPartials> effectiveDetune_{};        ///< detune x correction, per render
     /// Profundum Phase 9 T029 (bit-identical): set by every writer of epsilon_, detuneMultiplier_,
     /// activePartials_ or continuityEps_; reconcileContinuity() returns at once while it is clear. A
     /// pass with no writer since the previous one finds every entry already at its target, so
@@ -1359,7 +1439,9 @@ private:
         continuityDirty_ = false;
         const auto n = static_cast<size_t>(activePartials_);
         for (size_t i = 0; i < n; ++i) {
-            const float eps2 = std::clamp(epsilon_[i] * detuneMultiplier_[i], -1.99f, 1.99f);
+            const float detune = detuneRateMatch_ ? detuneMultiplier_[i] * detuneRateCorrection_[i]
+                                                  : detuneMultiplier_[i];
+            const float eps2 = std::clamp(epsilon_[i] * detune, -1.99f, 1.99f);
             const float eps1 = continuityEps_[i];
             if (eps1 == eps2)
                 continue;

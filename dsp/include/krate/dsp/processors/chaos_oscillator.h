@@ -26,6 +26,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/fast_math.h>
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/core/audio_constants.h>
 
@@ -468,9 +469,13 @@ private:
             // Duffing: Use fixed dt for dynamics, control frequency via phase
             // Phase increment per sample = 2π * targetFreq / sampleRate
             duffingPhaseIncrement_ = kTwoPi * frequency_ / static_cast<float>(sampleRate_);
-            // Fixed dt for dynamics evolution (not too small to stall, not too big to diverge)
-            // The dynamics have a natural timescale ~1, so dt=0.01 is reasonable
-            dt_ = 0.01f;
+            // dt for dynamics evolution (not too small to stall, not too big to diverge)
+            // The dynamics have a natural timescale ~1, so dt=0.01 per sample at the
+            // 44.1 kHz voicing reference; other rates run the same model time per
+            // second (BR-182). The reference value is exact by the branch.
+            dt_ = (sampleRate_ == kVoicingReferenceRateHz)
+                      ? 0.01f
+                      : static_cast<float>(0.01 * kVoicingReferenceRateHz / sampleRate_);
         } else if (attractor_ == ChaosAttractor::VanDerPol) {
             // VanDerPol has natural angular frequency ω₀ ≈ 1, but the actual
             // period depends on μ. For μ=1.0 (default), empirical calibration:
@@ -523,9 +528,14 @@ private:
         // Advance Duffing phase once per sample (frequency-controlled)
         if (attractor_ == ChaosAttractor::Duffing) {
             duffingPhase_ += duffingPhaseIncrement_;
-            // Wrap phase to prevent overflow
-            if (duffingPhase_ > kTwoPi * 1000.0f) {
-                duffingPhase_ = std::fmod(duffingPhase_, kTwoPi);
+            // Wrap every cycle: a float phase grown to many cycles loses the
+            // increment's precision, a drift that grows with the rate (BR-182)
+            if (duffingPhase_ >= kTwoPi) {
+                duffingPhase_ -= kTwoPi;
+                // An increment above one cycle (a note above fs / 2) still stays bounded
+                if (duffingPhase_ >= kTwoPi) {
+                    duffingPhase_ = std::fmod(duffingPhase_, kTwoPi);
+                }
             }
         }
     }

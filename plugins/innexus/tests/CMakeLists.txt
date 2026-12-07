@@ -20,6 +20,7 @@ add_executable(innexus_tests
     unit/processor/pre_processing_pipeline_tests.cpp
     unit/processor/sample_analyzer_tests.cpp
     unit/processor/live_analysis_pipeline_tests.cpp
+    unit/processor/live_analysis_rate_tests.cpp
     unit/processor/test_harmonic_modulator.cpp
     unit/processor/test_harmonic_blender.cpp
 

@@ -9,6 +9,7 @@
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -1444,4 +1445,79 @@ TEST_CASE("HarmonicOscillatorBank copyStateFrom renders the same samples as the 
     INFO("max |original - copy| over 2000 samples: " << maxDiff << " (peak " << peak << ")");
     REQUIRE(peak > 0.01f);
     REQUIRE(maxDiff <= 1e-7f);
+}
+
+// =============================================================================
+// Block-rate audit T5.56 (RULE-1207-INNEXUS-HARMONIC-PEAK): Innexus's harmonic
+// path on Frozen_Cathedral peaked -0.42 dB at 48 kHz, -0.16 at 96, -0.44 at 192
+// against 44.1 kHz with the RMS equal. The fixture is that preset's harmonic
+// voice: the block-rate probe's injected analysis (24 harmonics, 0.5 / k,
+// analysis phase 0) at note 60, stereo spread 0.85, detune spread 0.2.
+// =============================================================================
+namespace {
+
+struct RateLevels {
+    double peakDb = 0.0;
+    double rmsDb = 0.0;
+};
+
+struct VoiceRender {
+    RateLevels levels;
+    std::vector<float> samples;   // interleaved L, R
+};
+
+VoiceRender renderFrozenCathedralVoice(double sampleRate, float detuneSpread, double detuneReferenceRate) {
+    HarmonicFrame frame = makeHarmonicFrame(261.6256f, 24, 0.5f);
+    for (int i = 0; i < frame.numPartials; ++i)
+        frame.partials[static_cast<size_t>(i)].phase = 0.0f;
+    HarmonicOscillatorBank bank;
+    bank.prepare(sampleRate);
+    bank.setDetuneReferenceRate(detuneReferenceRate);
+    bank.loadFrame(frame, 261.6256f);
+    bank.setStereoSpread(0.85f);
+    bank.setDetuneSpread(detuneSpread);
+
+    const auto n = static_cast<size_t>(2.5 * sampleRate);
+    VoiceRender out;
+    out.samples.reserve(2 * n);
+    double sumSq = 0.0;
+    float peak = 0.0f;
+    for (size_t s = 0; s < n; ++s) {
+        float l = 0.0f;
+        float r = 0.0f;
+        bank.setDetuneSpread(detuneSpread);   // Innexus drives the spreads per sample (the cached restore)
+        bank.processStereo(l, r);
+        out.samples.push_back(l);
+        out.samples.push_back(r);
+        peak = std::max({peak, std::abs(l), std::abs(r)});
+        sumSq += static_cast<double>(l) * l + static_cast<double>(r) * r;
+    }
+    const double rms = std::sqrt(sumSq / (2.0 * static_cast<double>(n)));
+    out.levels = {20.0 * std::log10(static_cast<double>(peak)), 20.0 * std::log10(rms)};
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("HarmonicOscillatorBank keeps the 44.1 kHz peak and RMS of a detuned voice at every rate",
+          "[processors][harmonic-oscillator-bank][sample-rate]") {
+    REQUIRE(HarmonicOscillatorBank{}.detuneReferenceRate() == 0.0);   // default off: other consumers unchanged
+
+    // At the reference rate the opt-in renders bit for bit what the default path renders.
+    const VoiceRender ref = renderFrozenCathedralVoice(44100.0, 0.2f, kVoicingReferenceRateHz);
+    const VoiceRender refDefault = renderFrozenCathedralVoice(44100.0, 0.2f, 0.0);
+    REQUIRE(ref.samples.size() == refDefault.samples.size());
+    CHECK(std::memcmp(ref.samples.data(), refDefault.samples.data(), ref.samples.size() * sizeof(float)) == 0);
+
+    for (double sr : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const RateLevels at = renderFrozenCathedralVoice(sr, 0.2f, kVoicingReferenceRateHz).levels;
+        const RateLevels plain = renderFrozenCathedralVoice(sr, 0.2f, 0.0).levels;
+        std::printf("T5.56 bank at %.0f Hz: peak %+.4f dB, RMS %+.4f dB against 44.1 kHz (opt-in off: peak %+.4f dB)\n",
+                    sr, at.peakDb - ref.levels.peakDb, at.rmsDb - ref.levels.rmsDb,
+                    plain.peakDb - ref.levels.peakDb);
+        INFO(sr << " Hz: peak " << at.peakDb << " dBFS (44.1k " << ref.levels.peakDb << "), RMS " << at.rmsDb
+                << " dBFS (44.1k " << ref.levels.rmsDb << ")");
+        CHECK(std::abs(at.peakDb - ref.levels.peakDb) <= 0.1);
+        CHECK(std::abs(at.rmsDb - ref.levels.rmsDb) <= 0.05);
+    }
 }
