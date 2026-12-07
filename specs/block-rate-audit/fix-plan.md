@@ -2657,7 +2657,7 @@ Innexus tracks a 100 Hz sawtooth one octave low at 48 kHz in both latency modes 
 
 ### T5.51 — Shared: ShimmerDelay loop gain and decay independent of the rate with pitch shifting in the loop
 
-- **Findings:** BR-167 (moved from T5.36 by the overnight ruling, 2026-12-07)
+- **Findings:** RULE-1207-SHIMMER-LOOP (closes BR-167, moved from T5.36 by the overnight ruling, 2026-12-07)
 - **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT
 - **Prerequisites:** T5.36
 - **Model:** opus
