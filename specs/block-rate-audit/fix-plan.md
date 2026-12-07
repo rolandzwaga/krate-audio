@@ -228,11 +228,11 @@ Iterum (`Processor::process`, 152 lines), Vorago (154) and Profundum (220) are s
 | 2 | Shared components | Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path. | 26 | 4200 min (70 h) |
 | 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 46 | 10455 min (174.25 h) |
 | 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 12 | 2550 min (42.5 h) |
-| 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 58 | 12120 min (202 h) |
-| 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 18 | 3450 min (57.5 h) |
+| 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 61 | 13350 min (222.5 h) |
+| 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 17 | 3240 min (54 h) |
 | 7 | Close | Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped. | 4 | 750 min (12.5 h) |
 | 8 | Versions and changelogs | Bump every affected plugin by one patch version and date its changelog section (user request, 2026-12-03). | 1 | 60 min (1 h) |
-| | Total | | 168 | 33465 min (557.75 h) |
+| | Total | | 181 | 36705 min (611.75 h) |
 
 Estimates are working time for one agent, including the capped build, the sharded gate, pluginval and clang-tidy. They exclude waiting for a ruling and the integrator's merged gate after each wave.
 
@@ -356,9 +356,9 @@ Tasks that stop for the user's ruling
 | T5.20 fingerprint | after_result | With T5.20, Innexus pm-bow-modal at 44.1 kHz / 512 moves: pitch_hz[0] 213.74 -> 217.49 Hz (+30.05 cents, tolerance 3) and centroid +5.8 % (tolerance 5 %); A/B proven. The brief expected no 44.1 kHz move. Committed in ea50732c. | accept / restore the 44.1 kHz voicing (fix forward) / revert T5.20 | (user, 2026-12-07) Fix forward: new task T5.54 restores the 44.1 kHz pm-bow-modal sound (within the fingerprint tolerances) and keeps T5.20's rate invariance. |
 | T5.7 heap | after_result | The committed T5.7 (PhaseVocoderPitchShifter rate-scaled FFT) corrupts the heap in Iterum and Ruinae Reconfigure block-rate cases (0xC0000374 / 0xC0000409; 3-4 crashes in 24-32 parallel runs; base pitch shifter 64 / 64 green). | fix task | Not a ruling: a defect in committed code; new task T5.52 fixes it (2026-12-07). |
 | T5.2 / T5.19 / T5.25 back-outs | after_result | The batch verifier backed out T5.2 (Seraphis Reconfigure transport_1 44.1k/512 -> 96k/64 residual -46.49 dB), T5.19 (Innexus Frozen_Cathedral 192k band 1.827 dB, 48k peak -0.534 dB, no listed rate row) and T5.25 (Seraphis Reconfigure rows -77.7 dB, Membrum v5 macro state). | relaunch with the evidence | Not a ruling: each relaunches with its regression to fix (2026-12-07). |
-| T5.2 (run 3) | after_result | Re-prepared SpectralDelay equals a fresh one; the -46.49 dB Seraphis Reconfigure transport_1 44.1k/512 -> 96k/64 row is Seraphis's reactivate residual (-95 dB, BR-213) amplified by the phase-lock peak picker at T5.2's 96 kHz frame geometry. | accept + list the row under BR-213 / fix Seraphis first | (user, 2026-12-07) Accept T5.2; the one row is listed `# BR-213` until T6.1 removes it. |
+| T5.2 (run 3) | after_result | Re-prepared SpectralDelay equals a fresh one; the -46.49 dB Seraphis Reconfigure transport_1 44.1k/512 -> 96k/64 row is Seraphis's reactivate residual (-95 dB, BR-213) amplified by the phase-lock peak picker at T5.2's 96 kHz frame geometry. | accept + list the row under BR-213 / fix Seraphis first | (user, 2026-12-07) Accept T5.2; the one row is listed `# BR-213` until T5.62 removes it. |
 | T5.19 (run 3) | after_result | Frozen_Cathedral 192k fixed; 48k peak_db -0.5287 dB (bar 0.5): the harmonic path alone reads -0.424 dB at 48k (-0.161 / -0.439 at 96 / 192k), and the residual noise moves the peak +/-0.1 dB. | (A) accept the row / (B) synthesize the residual at 44.1 kHz and resample / (C) fix the harmonic drift first | (user, 2026-12-07) (A): the row is listed `# BR-187`; new task T5.56 fixes the harmonic-path peak drift, which should clear it. |
-| T5.25 (run 3) | after_result | (1) Membrum fixtureFingerprint38 totalVariation 29.881 -> 29.860 (-0.071 %, tolerance 2.5e-4) from calcEnvCoefficients in double (BR-119's own error class). (2) Three Seraphis Reconfigure rows read -77.7 dB (base -80.37, BR-213). (3) Membrum exciter-feedback 48k attack_ms 1.85 -> 6.66 ms (a later, nearly equal peak). | re-capture / hold; list under BR-213 / run T6.1 first; R-RATE row | (user, 2026-12-07) (1) re-capture fixtureFingerprint38 with a dated comment like T4.39's, tolerance unchanged; (2) the three rows listed `# BR-213` until T6.1; (3) an R-RATE exposed rate row like its 48k siblings. |
+| T5.25 (run 3) | after_result | (1) Membrum fixtureFingerprint38 totalVariation 29.881 -> 29.860 (-0.071 %, tolerance 2.5e-4) from calcEnvCoefficients in double (BR-119's own error class). (2) Three Seraphis Reconfigure rows read -77.7 dB (base -80.37, BR-213). (3) Membrum exciter-feedback 48k attack_ms 1.85 -> 6.66 ms (a later, nearly equal peak). | re-capture / hold; list under BR-213 / run T5.62 first; R-RATE row | (user, 2026-12-07) (1) re-capture fixtureFingerprint38 with a dated comment like T4.39's, tolerance unchanged; (2) the three rows listed `# BR-213` until T5.62; (3) an R-RATE exposed rate row like its 48k siblings. |
 | T5.27 (run 3) | after_result | With both overnight rulings, "BR-250 advanceSamples equals process() under every partition" stays red: per-sample float stepping drifts from the exact formula (44.1k worst 1.0037e-4 vs 1e-4; 192k completes 250 samples = 1.3 % of T later). The full-ulp threshold turns T1.3's partition case red. | bars float can meet / double state | (user, 2026-12-07) Keep the 0.5-ulp threshold and the T1.3 cases; value bar = completion threshold + 1e-6 of the step; every advanceSamples cut completes within one piece of the 512 cut; the per-sample process() run within 2 % of T of the 512 cut. |
 | T5.23 (alias, run 3) | after_result | Ruling (a) breaks SC-021(b) VoiceEngine_DynamicsAliasingGrid at MIDI 40 / 96 kHz (-93.05 -> -60.08 dBFS, bar -80; one notch refit -72.5): the 0.52 / 0.55 x fs notches also guard aliasing. | (b) fourth fitted notch / (c) refit at 48 kHz only / (d) close BR-239 | (user, 2026-12-07) (b): all three notches stay at ratio x fs (Q 1.5 / 2 / 1.5) at every rate; one fitted fourth notch above 44.1 kHz reproduces the 44.1 kHz response below 16 kHz (<= 0.03 dB); std::array<Biquad,3> -> 4 in OversampledResidualPath, HarmonicFold::Channel, ProfundumCore::ExcitationChannel and Rectifier; bypassed at 44.1 kHz. Replaces ruling (a). |
 | T5.23 (BR-113 edits) | after_result | Keying the taper to the 44.1 kHz cap rewrites five assertions, not two: CapTaperExact 8406 -> 7723 Hz; requireNoHarmonicInTaper keyed (N·f0 < taperStart removed); checkSpectrumInvariant keyed; ProfundumCore_SampleRateChange taperExclusion fs >= 44100; LowNoteGuardContinuity (b) N 64 -> 58. | accept all / review | (user, 2026-12-07) Accept all five. BR-240 refuted (1.265 dB at 192k). |
@@ -369,7 +369,9 @@ Tasks that stop for the user's ruling
 | T5.48 (run 3) | after_result | Option (a) misses (integration jump 2.50 -> 2.48, bar 1.3) and worsens the reactivate row (+0.87 dB): the cause is the D-014 blend over drive 0..0.01 under the BR-018 5 ms drive smoother (output x -> ~0 in one sample, climbing over ~22). | (1) time-based gate fade / (2) kDriveBlendFull 1.0 / hold | (user, 2026-12-07) (1): drop (a); when the drive target leaves or returns to 0 the wet weight ramps over kDriveSmoothingMs; drive held at 0 or above 0 stays bit-identical; the reactivate row is still fixed, never added. |
 | T5.53 | after_result | The corrected detector moves the 44.1 kHz sound wherever PitchDetector sets pitch (Ruinae Scalic / pitch follower, Disrumpo Pitch source, possibly Iterum / Seraphis / Vorago); PitchTracker US3's 10-cent half fed a 40-cent tone that only switched because the detector read sharp. | accept / hold; accept the fixture edit / review | (user, 2026-12-07) Accept the 44.1 kHz rows the batch verifier lists; accept the fixture edit (60-cent tone, new 80-cent hold block, no assertion changed). |
 | T5.10 tail | after_result | Batch fingerprint: Ruinae dist-spectral tail_ms 108.6 -> 120.4 ms (+10.9 %, tolerance 10 %) at 44.1 kHz / 512, probably T5.10's VCA alignment. | accept under T5.10 / confirm by back-out / hold | (user, 2026-12-07) Accept under T5.10's ruled Spectral-distortion move. |
-| T5.21 back-out | after_result | With T5.21, Seraphis_ProcessorLifecycle corrupts the heap (0xC0000374 in SpectralDelay::prepare during 44.1 / 48 / 96 / 192 kHz re-prepares, 5 of 6 runs); T5.21's writes are in bounds, its new allocations expose an older overrun. | new task first / fold into T5.52 | (user, 2026-12-07) New task T5.58 finds and fixes the Seraphis re-prepare overrun under ASan; T5.21 re-lands after it. |
+| T5.21 back-out | after_result | With T5.21, Seraphis_ProcessorLifecycle corrupts the heap (0xC0000374 in SpectralDelay::prepare during 44.1 / 48 / 96 / 192 kHz re-prepares, 5 of 6 runs); T5.21's writes are in bounds, its new allocations expose an older overrun. | new task first / fold into T5.52 | (user, 2026-12-07) New task T5.58 finds and fixes the Seraphis re-prepare overrun under ASan; T5.21 re-lands after it. (Regroup, same day: T5.58 merged into T5.52.) |
+| T5.49 (run 3) | after_result | Level fixed (20 / 30 / 45 / 110 Hz within 0.213 dB); per-period decay red only at brightness 0, 45 Hz, 48 / 96 / 192 kHz (0.279 / 0.176 / 0.108 dB, bar 0.1): the linear loop read's fractional-delay damping, not the loss filter. The new loss filter applies from 88.2 kHz up; at 48 kHz it would break WaveguideString_RetuneIsInert and ContinuousBody_CrossfadeClickless. | (a) separate read task / (b) widen to the read; accept 88.2 kHz / apply at 48 kHz | (user, 2026-12-07) (a): brightness-0 cells move to new task T5.59; accept the 88.2 kHz threshold (44.1 and 48 kHz unchanged). |
+| T5.51 (run 3) | after_result | The 2 % bar needs code outside the record: FlexibleFeedbackNetwork's OnePoleLP loop filter (5.20 vs 7.69 dB per pass at 44.1 / 192 kHz; matched filter alone: -12.90 % -> -5.24 %), plus the 44.1 kHz fold-back of the octave-up pass and the interpolation loss. | (a) + (b) / loop filter only + new task / close as deliberate | (user, 2026-12-07) (a) + (b): T5.51 also owns the FlexibleFeedbackNetwork loop filter (44.1 kHz bit-identical for every user) and reproduces the 44.1 kHz fold-back and interpolation loss above 44.1 kHz (new shared StreamingResampler or single-sideband mirroring); -40 dB time interpolated between echoes; estimate 480 min. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -445,10 +447,10 @@ Tasks that stop for the user's ruling
 | BR-189 | Physical-model voices are not rate-referenced: Innexus does not opt in to the shared modal and bow rate invariance that Membrum uses | high | CONFIRMED | state-rate-dependent | innexus | T5.20 | 5 |
 | BR-195 | AuditionVoice: a note-on and note-off in the same block produce silence (release rate computed from an unrendered zero level) | high | CONFIRMED | event-offset-ignored | gradus | T3.24 | 3 |
 | BR-211 | Parameter automation is applied once per process() call at the block start (last queue point only), so every automated scenario fails the block-size null test | high | CONFIRMED | param-block-quantised | seraphis, iterum, disrumpo, ruinae, innexus, gradus, membrum, vorago, profundum | T3.11 | 3 |
-| BR-213 | A live instance re-configured with setupProcessing does not match a fresh instance, even at the same rate and with no random source (not localised) | high | CONFIRMED | reconfigure-stale | seraphis | T6.1 | 6 |
+| BR-213 | A live instance re-configured with setupProcessing does not match a fresh instance, even at the same rate and with no random source (not localised) | high | CONFIRMED | reconfigure-stale | seraphis | T5.62 | 6 |
 | BR-221 | macros_.apply() per process() overwrites the smear's tidal-fog fold mid-chunk when a host block ends off the 64-sample grid | high | CONFIRMED | control-rate-tied-to-block | vorago | T2.22 | 2 |
 | BR-241 | BassCompressor's sidechain high-pass is a float32 RBJ biquad at 4 x fs at every rate: at 176.4/192 kHz a corner below ~28-30 Hz collapses to a first-order filter | high | CONFIRMED | other | shared | T5.24 | 5 |
-| BR-243 | HarmonicCloud and ContinuousBody keep the last note's pitch through reset() and prepare(), so a re-prepared Seraphis voice plays its first note with no body glide and no cloud crossfade. A fresh voice has both. This is the cause of BR-213. | high | CONFIRMED | reconfigure-stale | shared | T6.1 | 6 |
+| BR-243 | HarmonicCloud and ContinuousBody keep the last note's pitch through reset() and prepare(), so a re-prepared Seraphis voice plays its first note with no body glide and no cloud crossfade. A fresh voice has both. This is the cause of BR-213. | high | CONFIRMED | reconfigure-stale | shared | T5.62 | 6 |
 | BR-246 | Ruinae: a reused idle voice keeps the oscillator phase and filter/mod-envelope level it had at the END of the render call where its amp envelope finished, so the call cut sets the next note's start (explains arp-free BR-178, dense-events BR-177 and Pulse_Climb) | high | CONFIRMED | silence-skips-state | ruinae | T4.1 | 4 |
 | BR-247 | MonoHandler ConstantTime portamento is a float32 LinearRamp in semitones: glide time off by up to 49 % at 176.4/192 kHz, and a 1-semitone glide stalls (pitch never moves) at long times | high | CONFIRMED | other | ruinae, profundum | T5.28 | 5 |
 | BR-003 | Every parameter queue is read last-point-only and applied at the block start (all nine plugins; Iterum's unsmoothed targets step audibly) | medium | CONFIRMED | param-block-quantised | iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum | T3.26 | 3 |
@@ -2001,6 +2003,8 @@ The snare-wire noise and its filter advance only on samples where the wire is au
 
 ## Phase 5 — Sample-rate corrections
 
+**Regroup (user ruling, 2026-12-07).** The open tasks are grouped by root cause in [phase5-root-causes.md](phase5-root-causes.md): re-prepare memory safety (T5.52, shared-design 2.23), matching the 44.1 kHz response (T5.60, 2.24), single-precision drift (T5.61, 2.13), Seraphis / Vorago reset equals fresh (T5.62, was T6.1). Fix the cause, not the row it shows up in.
+
 Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised.
 
 ### T5.1 — Shared: ReferenceLatencyPad and TruePeakLimiter::setLookaheadMs; Membrum sets its look-ahead through it
@@ -2020,7 +2024,7 @@ Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units
 
 - **Findings:** BR-010 (high, CONFIRMED); BR-097 (high, CONFIRMED); BR-012 (medium, CONFIRMED); BR-048 (medium, CONFIRMED)
 - **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
-- **Prerequisites:** T5.1, T2.1
+- **Prerequisites:** T5.1, T2.1, T5.62 (phase-5 regroup, 2026-12-07)
 - **Model:** opus
 - **Runs alone:** no
 - **Ruling:** none
@@ -2283,7 +2287,7 @@ The bank's and the bow's rate opt-ins take their reference rate as an argument (
 
 - Findings: BR-087 (medium, CONFIRMED)
 - Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
-- Prerequisites: T5.58 (user ruling at the T5.21 back-out, 2026-12-07)
+- Prerequisites: T5.52 (user ruling at the T5.21 back-out, 2026-12-07; T5.58 merged into T5.52 by the regroup)
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -2309,7 +2313,7 @@ The BBD compander's four per-sample coefficients are computed in `prepare()` thr
 
 - Findings: BR-113 (medium, PLAUSIBLE), BR-239 (low, CONFIRMED), BR-240 (low, PLAUSIBLE)
 - Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS, VERIFY-FIRST
-- Prerequisites: T2.1
+- Prerequisites: T2.1, T5.60 (phase-5 regroup, 2026-12-07)
 - Model: opus
 - Runs alone: no
 - Ruling: none (BR-113 stops for the user after BR-239 and BR-240 are committed: the taper's rate dependence is ratified in C-8 (i) and pinned by 48 kHz tests)
@@ -2335,7 +2339,7 @@ The double-precision section moves out of `crossover_filter.h` into a Layer-1 pr
 
 - Findings: BR-119 (high, CONFIRMED)
 - Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS
-- Prerequisites: none
+- Prerequisites: T5.62 (phase-5 regroup, 2026-12-07)
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -2673,7 +2677,7 @@ Innexus tracks a 100 Hz sawtooth one octave low at 48 kHz in both latency modes 
 
 - **Findings:** RULE-1207-SHIMMER-LOOP (closes BR-167, moved from T5.36 by the overnight ruling, 2026-12-07)
 - **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT
-- **Prerequisites:** T5.36
+- **Prerequisites:** T5.36, T5.60 (phase-5 regroup, 2026-12-07)
 - **Model:** opus
 - **Runs alone:** no
 - **Ruling:** none
@@ -2682,18 +2686,18 @@ Innexus tracks a 100 Hz sawtooth one octave low at 48 kHz in both latency modes 
 
 With pitch 0 the shimmer loop matches 44.1 kHz at every rate; with either shifter in the loop the loop gain falls with the rate (Simple -8.31 % at 192 kHz, bar 2 %). The first step measures one shifter pass per rate; T5.36's test 2 lands with the fix. [Brief](tasks/T5.51.md)
 
-### T5.52 — Shared: PhaseVocoderPitchShifter re-prepared at a new rate corrupts the heap
+### T5.52 — Shared: memory safety on re-prepare at a new rate (pitch shifter, Seraphis, every plugin's re-prepare path)
 
-- **Findings:** RULE-1207-PVPS-HEAP (batch verifier, 2026-12-07; regression from the committed T5.7)
+- **Findings:** RULE-1207-PVPS-HEAP (batch verifier, 2026-12-07; regression from the committed T5.7), RULE-1207-SERAPHIS-REPREPARE-HEAP (run-3 batch verifier; was T5.58, merged by the phase-5 regroup, root-cause map C1)
 - **Flags:** CROSS-PLUGIN IMPACT, MACOS
 - **Prerequisites:** none
 - **Model:** opus
 - **Runs alone:** no
 - **Ruling:** none
-- **Estimate:** 180 min
-- **Touches:** `dsp/include/krate/dsp/processors/pitch_shift_processor.h`: PhaseVocoderPitchShifter, +; `dsp/include/krate/dsp/processors/pitch_shift_processor.cpp`: *; `dsp/include/krate/dsp/systems/harmonizer_engine.h`: *; `dsp/tests/unit/processors/pitch_shift_processor_test.cpp`: +
+- **Estimate:** 360 min
+- **Touches:** `dsp/include/krate/dsp/processors/pitch_shift_processor.h`: PhaseVocoderPitchShifter, +; `dsp/include/krate/dsp/processors/pitch_shift_processor.cpp`: *; `dsp/include/krate/dsp/systems/harmonizer_engine.h`: *; `dsp/tests/unit/processors/pitch_shift_processor_test.cpp`: +; `plugins/seraphis/src/processor/processor.cpp`: Processor::setupProcessing, Processor::setActive, +; `plugins/seraphis/src/processor/processor.h`: Processor, +; `dsp/include/krate/dsp/effects/spectral_delay.h`: SpectralDelay::prepare, SpectralDelay::reset, +; `dsp/include/krate/dsp/systems/continuous_body.h`: ContinuousBody::prepare, ContinuousBody::reset, +; `plugins/seraphis/tests/unit/lifecycle_test.cpp`: +
 
-Since T5.7 sized the phase vocoder's FFT by the rate, the Iterum and Ruinae Reconfigure block-rate cases crash intermittently (0xC0000374 / 0xC0000409, or Catch2 "Unknown exception" from setActive / setupProcessing); with the base pitch shifter they pass 64 of 64. [Brief](tasks/T5.52.md)
+One class of bug, three signatures: since T5.7 the Iterum and Ruinae Reconfigure cases crash intermittently; with T5.21 applied Seraphis_ProcessorLifecycle corrupts the heap (detected in SpectralDelay::prepare); Iterum Reconfigure throws "Unknown exception" in setActive under load. One ASan investigation of every plugin's re-prepare path under shared-design 2.23. [Brief](tasks/T5.52.md)
 
 ### T5.53 — Shared: PitchDetector accurate near its floor at 44.1 kHz
 
@@ -2760,26 +2764,48 @@ With the residual and physical paths muted, Innexus's harmonic path alone drifts
 
 Type-17 Ring Saturation's burst level and 440 Hz line move with the rate in Disrumpo (-14.5 / -17.9 / -14.7 / -17.3 dBFS), while RingSaturation alone matches within 0.001 dB: the cause is the plugin's ring path. [Brief](tasks/T5.57.md)
 
-### T5.58 — Seraphis: heap overrun on re-prepare at a new rate
+### T5.59 — Shared: WaveguideString loop read damps the same per period at every rate
 
-- **Findings:** RULE-1207-SERAPHIS-REPREPARE-HEAP (run-3 batch verifier, 2026-12-07; user ruling at the T5.21 back-out)
+- **Findings:** RULE-1207-WAVEGUIDE-READ-DAMPING (user ruling at T5.49, 2026-12-07)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT
+- **Prerequisites:** T5.49, T5.60 (phase-5 regroup, 2026-12-07)
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 240 min
+- **Touches:** `dsp/include/krate/dsp/processors/waveguide_string.h`: *; `dsp/tests/unit/processors/waveguide_string_test.cpp`: +
+
+At brightness 0 the loop's linear fractional-delay read damps by a rate-dependent amount (45 Hz: 0.279 / 0.176 / 0.108 dB per period off 44.1 kHz at 48 / 96 / 192 kHz). Read losslessly above 44.1 kHz and reproduce the 44.1 kHz read's damping for the current f0. [Brief](tasks/T5.59.md)
+
+### T5.60 — Shared: reference-response section fitter and StreamingResampler
+
+- **Findings:** RULE-1207-RATE-MATCHING-POLICY (phase-5 regroup, user ruling 2026-12-07; root-cause map C2, shared-design 2.24)
 - **Flags:** CROSS-PLUGIN IMPACT, MACOS
 - **Prerequisites:** none
 - **Model:** opus
 - **Runs alone:** no
 - **Ruling:** none
-- **Estimate:** 240 min
-- **Touches:** `plugins/seraphis/src/processor/processor.cpp`: Processor::setupProcessing, Processor::setActive, +; `plugins/seraphis/src/processor/processor.h`: Processor, +; `dsp/include/krate/dsp/effects/spectral_delay.h`: SpectralDelay::prepare, SpectralDelay::reset, +; `dsp/include/krate/dsp/systems/continuous_body.h`: ContinuousBody::prepare, ContinuousBody::reset, +; `plugins/seraphis/tests/unit/lifecycle_test.cpp`: +
+- **Estimate:** 300 min
+- **Touches:** `dsp/include/krate/dsp/core/rate_reference.h`: +; `dsp/tests/unit/core/rate_reference_test.cpp`: +; `dsp/tests/CMakeLists.txt`: +; creates `dsp/include/krate/dsp/primitives/streaming_resampler.h`, `dsp/tests/unit/primitives/streaming_resampler_test.cpp`
 
-With T5.21's new allocations, Seraphis_ProcessorLifecycle corrupts the heap in 5 of 6 runs (detected in SpectralDelay::prepare during 44.1 / 48 / 96 / 192 kHz re-prepares); T5.21's writes are in bounds, so an older writer overruns. Find it under ASan and fix it; T5.21 re-lands after. [Brief](tasks/T5.58.md)
+One fitter that makes a section's magnitude match the 44.1 kHz response up to a corner, and an allocation-free streaming resampler, so T5.23, T5.51 and T5.59 stop building their own corrections. Changes no consumer. [Brief](tasks/T5.60.md)
 
-## Phase 6 — Host contract, re-configuration, state and test gaps
+### T5.61 — Shared: single-precision drift sweep at high rates
 
-Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation.
+- **Findings:** RULE-1207-FLOAT-DRIFT-SWEEP (phase-5 regroup, user ruling 2026-12-07; root-cause map C3, shared-design 2.13 extended rule)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT, MACOS
+- **Prerequisites:** T5.25, T5.27, T5.38, T5.44
+- **Model:** opus
+- **Runs alone:** yes
+- **Ruling:** after_result
+- **Estimate:** 300 min
+- **Touches:** `dsp/include/krate/dsp/{primitives,processors,systems}/`: the sites the sweep finds; `dsp/tests/unit/`: +
 
-### T6.1 — Shared: HarmonicCloud and ContinuousBody reset restores the default pitch; the workaround in VoragoVoice removed
+Lazily wrapped float phases, float poles near 1, float RBJ sections at fc/fs < 1e-3 and float coefficients from small exp / log arguments drift at high rates; five tasks met one each. Sweep dsp/ for the rest, measure, fix (44.1 kHz bit-identical by branch where possible) and list any 44.1 kHz move for the user. [Brief](tasks/T5.61.md)
 
-- **Findings:** BR-243 (high, CONFIRMED), BR-213 (high, CONFIRMED)
+### T5.62 — Shared: HarmonicCloud and ContinuousBody reset restores the default pitch; the workaround in VoragoVoice removed
+
+- **Findings:** BR-243 (high, CONFIRMED), BR-213 (high, CONFIRMED) (moved from phase 6, where it was T6.1, by the phase-5 regroup, user ruling 2026-12-07; root-cause map C4)
 - **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
 - **Prerequisites:** T1.3
 - **Model:** opus
@@ -2788,7 +2814,11 @@ Make a re-prepared or re-activated instance render what a fresh one renders, clo
 - **Estimate:** 210 min
 - **Touches:** `dsp/include/krate/dsp/systems/harmonic_cloud.h`: HarmonicCloud::reset, HarmonicCloud::fundamentalHz_, + ; `dsp/include/krate/dsp/systems/continuous_body.h`: ContinuousBody::reset ; `dsp/include/krate/dsp/systems/vorago_voice.h`: VoragoVoice::clearRunState ; `dsp/include/krate/dsp/systems/seraphis_voice.h`: SeraphisVoice::reset ; `dsp/tests/unit/systems/harmonic_cloud_test.cpp`: HarmonicCloud_ParameterGridStaysFiniteAndBounded ; `dsp/tests/unit/systems/seraphis_voice_test.cpp`: SeraphisVoice_PrepareAndResetAreIdempotent, + ; `dsp/tests/unit/systems/vorago_voice_test.cpp`, `dsp/tests/CMakeLists.txt`, `plugins/seraphis/tests/block_rate_baseline.txt`: + ; new `dsp/tests/unit/systems/pitch_reset_equals_fresh_test.cpp`
 
-Both components' `reset()` returns the played pitch to 220 Hz, so a re-prepared, stolen or recovered voice glides and cross-fades into its next note exactly as a fresh one does; that is the cause of Seraphis's live-versus-fresh residuals, and VoragoVoice's local copy of the fix is deleted. Tests that set a pitch and then reset are reordered, and any Seraphis reconfigure row that survives is bisected by stage before anything else changes. [Brief](tasks/T6.1.md)
+Both components' `reset()` returns the played pitch to 220 Hz, so a re-prepared, stolen or recovered voice glides and cross-fades into its next note exactly as a fresh one does; that is the cause of Seraphis's live-versus-fresh residuals, and VoragoVoice's local copy of the fix is deleted. Tests that set a pitch and then reset are reordered, and any Seraphis reconfigure row that survives is bisected by stage before anything else changes. [Brief](tasks/T5.62.md)
+
+## Phase 6 — Host contract, re-configuration, state and test gaps
+
+Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation.
 
 ### T6.2 — Shared: GranularEngine and GrainScheduler reseed on reset
 

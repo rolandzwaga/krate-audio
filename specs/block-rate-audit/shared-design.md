@@ -771,6 +771,12 @@ throw nothing; `tools/lint-audio-thread-allocations.js` runs over them like any 
   within 0.3 dB of the analytic response; `LowpassBiquadD` output within the render-fingerprint tolerance of
   today's; the crossover tests unchanged; OrbitModulator decay time equal at six rates within 2 %.
 - **Resolves:** other. BR-119, BR-241, BR-249, BR-251.
+- **Extended rule (2026-12-07, phase-5 regroup, root-cause map C3):** the same drift showed in a smoother's
+  completion (T5.27), a lazily wrapped float phase (T5.38: wrap only above 1000 cycles, so above 4096 rad each
+  step rounds to whole ulps), a float RBJ allpass limit cycle (T5.44) and float envelope coefficients (T5.25).
+  Rule for dsp/: a phase accumulator wraps every cycle; a one-pole or section whose pole is within 1e-3 of 1
+  at 192 kHz, or an RBJ section with fc/fs < 1e-3, runs in double (BiquadSectionD); a coefficient from
+  exp / log of a small argument is computed in double. T5.61 sweeps dsp/ for every remaining site.
 - **Adopters:** vorago, ruinae, innexus, profundum, seraphis, membrum, disrumpo (through the crossovers).
 - **Replaces:** `envelope_utils.h:91-108` (float coefficients); the workaround in `vorago_voice.h:2089-2103`;
   `crossover_filter.h:66-110` (the private section, now the primitive); `lowpass_biquad_d.h:35-78` (its own
@@ -1088,6 +1094,53 @@ throw nothing; `tools/lint-audio-thread-allocations.js` runs over them like any 
   sections become scenarios, the -60 dB exceptions go); the partition legs of Vorago SC-007, Profundum
   `PartitionInvariance` and `plugins/seraphis/tests/unit/midi_event_test.cpp:128-136` are extended with automation,
   not duplicated.
+
+### 2.23 Re-prepare memory safety (added 2026-12-07, phase-5 regroup)
+
+- **Why:** rate-scaled sizes (2.16-2.18) made buffers change size on every re-prepare at a new rate or block size.
+  Two committed or landed changes exposed writers that outlive a resize: T5.7 (PhaseVocoderPitchShifter;
+  Iterum and Ruinae Reconfigure crashes) and T5.21 (Seraphis_ProcessorLifecycle heap corruption, detected in
+  SpectralDelay::prepare). The intermittent Iterum Reconfigure "Unknown exception" in setActive is the same
+  signature. Root-cause map: `phase5-root-causes.md` C1.
+- **Rule:** after `prepare()` / `setupProcessing()` / `setActive()`, every reader and writer derives its bounds
+  from the current allocation: no cached size, span, raw pointer or index from before a resize; a member sized
+  from the rate or block size is resized (or reserved to the declared maximum) before any code path can index
+  it; a component that holds another's buffer re-fetches it after the owner re-prepares.
+- **Test:** each shared class whose size follows the rate gets a re-prepare sequence case (44.1k/512 ->
+  96k/64 -> 192k/8192 -> 44.1k/512 -> 48k/1, processing between) that an ASan build runs clean; each plugin's
+  Reconfigure and lifecycle cases run under ASan once in T5.52.
+- **Task:** T5.52 (absorbs T5.58).
+
+### 2.24 Matching the 44.1 kHz response at higher rates (added 2026-12-07, phase-5 regroup)
+
+- **Why:** B3 makes 44.1 kHz the voicing reference. A per-sample filter or read whose discrete-time response
+  depends on the rate (impulse-invariant one-pole, RBJ section near Nyquist, linear fractional read) sounds
+  different at every rate, and five tasks each built their own correction (T5.11 noise colours, T5.23 fourth
+  notch, T5.45 phaser feedback delay, T5.51 loop filter, T5.59 waveguide read). Root-cause map C2.
+- **Policy, in order of preference:**
+  1. Define the stage in physical units (2.10, 2.18), when that alone reproduces the 44.1 kHz response.
+  2. A linear stage whose 44.1 kHz response matters below 22.05 kHz: above 44.1 kHz, add or refit one section
+     so the magnitude matches the 44.1 kHz response up to a corner (default 16 kHz, at most 22.05 kHz), with
+     the fitter below; coefficients in `prepare()` or on parameter change, never per sample; bypassed at
+     44.1 kHz by a branch (bit-identical).
+  3. A stage whose 44.1 kHz sound depends on aliasing or fold-back (a pitch shifter in a feedback loop): run it
+     at 44.1 kHz through `StreamingResampler` above 44.1 kHz.
+- **API:**
+  ```cpp
+  // core/rate_reference.h (Layer 0), control thread only:
+  struct ReferenceSectionFit { double b0, b1, b2, a1, a2; double maxErrorDb; };
+  // Fit one second-order (or first-order: order = 1) section so |H_fs(f) * H_fit(f)| matches target(f) on
+  // [fLowHz, fHighHz]; target is the 44.1 kHz response the caller evaluates. Deterministic, no allocation.
+  template <class TargetFn, class CurrentFn>
+  [[nodiscard]] ReferenceSectionFit fitSectionToReference(TargetFn target, CurrentFn currentAtFs, double fs,
+                                                          double fLowHz, double fHighHz, int order = 2) noexcept;
+  // primitives/streaming_resampler.h (Layer 1): arbitrary-ratio, streaming, allocation-free after prepare.
+  class StreamingResampler;   // prepare(fsIn, fsOut, maxBlock), process(in, n, out, maxOut) -> produced, latencySamples(), reset()
+  ```
+- **Test:** the fitter against known cases (a one-pole low-pass, the Profundum notch set, the linear-read
+  damping) at 48 / 96 / 192 kHz within 0.05 dB up to the corner; StreamingResampler: ratio accuracy, image
+  rejection, latency reported, partition invariance (`checkPartitionInvariant`), allocation-free process.
+- **Task:** T5.60; consumers T5.23, T5.51, T5.59 (and T5.56 if its cause is a filter).
 
 ## 3. Per plugin
 
