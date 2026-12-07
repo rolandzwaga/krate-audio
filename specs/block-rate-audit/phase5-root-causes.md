@@ -20,14 +20,15 @@ shared home, so the remaining tasks fix causes rather than the rows they show up
 |---|---|---|---|
 | T5.52 | Memory safety on re-prepare (pitch shifter, Seraphis, every plugin) | C1 | Widened; absorbs T5.58 |
 | T5.21 | WaveguideString burst scratch | C1 (exposes it) | Waits for T5.52 (was T5.58) |
-| T5.60 | Rate-matching fitter + StreamingResampler | C2 | New |
+| T5.60 | Rate-matching fitter + StreamingResampler | C2 | New; done in run 4, second-order sections ruled for T5.51 / T5.59 |
 | T5.23 | Profundum taper, notches | C2 | Waits for T5.60; the fourth notch uses the fitter |
 | T5.51 | ShimmerDelay loop | C2 | Waits for T5.60; no longer creates the resampler |
 | T5.59 | WaveguideString read damping | C2 | Waits for T5.60; the matched loss uses the fitter |
 | T5.56 | Innexus harmonic-path peak | C2 (suspected) | First step localises; uses 2.24 if it is a filter |
-| T5.57 | Disrumpo ring path | plugin wiring | Unchanged |
+| T5.63 | RingSaturation Track / Harmonic tracker | sample-quantised crossing times, tracked silence residue | New (run 4, 2026-12-07): crossing times to a fraction of a sample, sub-threshold input ignored |
+| T5.57 | Disrumpo ring path | plugin wiring + T5.63 | Waits for T5.63 (run 4); then the 48 kHz offset in BandProcessor |
 | T5.61 | Float-precision sweep | C3 | New |
-| T5.25, T5.27, T5.38, T5.44 | Envelope, smoother, Duffing, allpass precision | C3 | Unchanged rulings; T5.61 excludes their sites |
+| T5.25, T5.27, T5.38, T5.44 | Envelope, smoother, Duffing, allpass precision | C3 | Unchanged rulings; T5.61 excludes their sites. T5.27 (run 4): stagnation snap replaces the ulp term |
 | T5.62 (was T6.1) | Seraphis / Vorago reset equals fresh | C4 | Moved from phase 6 |
 | T5.2, T5.25 | SpectralDelay, envelopes | C4 (rows) | Wait for T5.62 |
 | T5.3, T5.4, T5.5, T5.6, T5.18 | Spectral stage sizes, reverb damping | 2.16 / 2.18 (planned) | Unchanged |

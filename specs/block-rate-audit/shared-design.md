@@ -680,6 +680,8 @@ throw nothing; `tools/lint-audio-thread-allocations.js` runs over them like any 
 
 ### 2.12 Smoother completion, PreciseLinearRamp, GridDeliveredValue
 
+**Amended (user ruling at T5.27 run 4, 2026-12-07).** OnePoleSmoother does not use the ulp / (1 - coeff) completion term: it made completion rate-dependent (a 2000 ms morph ended 163 ms early at 176.4 kHz). It keeps its value and coefficient in double and completes at kCompletionThreshold at every rate (fix-plan row "T5.27 (run 4)").
+
 - **Location:** `dsp/include/krate/dsp/primitives/smoother.h` (`OnePoleSmoother`; `PreciseLinearRamp` beside
   `LinearRamp`); `dsp/include/krate/dsp/processors/mono_handler.h`;
   `dsp/include/krate/dsp/processors/self_oscillating_filter.h`; new
