@@ -680,12 +680,17 @@ Use ASan to detect memory errors (use-after-free, buffer overflows, etc.) that c
 # Configure with ASan enabled
 cmake -S . -B build-asan -G "Visual Studio 17 2022" -A x64 -DENABLE_ASAN=ON
 
-# Build (use Debug for better stack traces)
-cmake --build build-asan --config Debug
+# Build RelWithDebInfo (optimised, with symbols: ASan's stacks stay readable)
+cmake --build build-asan --config RelWithDebInfo
 
 # Run the affected tests - ASan will abort and report if memory errors occur
-node tools/run-gate.js --bin build-asan/bin/Debug --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' <exe> [<exe> ...]
+node tools/run-gate.js --bin build-asan/bin/RelWithDebInfo --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' <exe> [<exe> ...]
 ```
+
+**RelWithDebInfo, not Debug** (user, 2026-12-08): Debug + checked iterators + ASan made one Membrum Reconfigure case take
+16+ min, against about 51 s for a whole 6-case Release shard. RelWithDebInfo carries no `/RTC` and no checked iterators,
+so the ENABLE_ASAN block needs nothing extra. Fall back to `--config Debug` (`bin/Debug`) only when a report's stack is
+unreadable because of inlining, and only for the cases that report.
 
 **When to use ASan:**
 - Investigating crashes that don't have clear stack traces

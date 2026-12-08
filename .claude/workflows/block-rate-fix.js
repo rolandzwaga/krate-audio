@@ -1,7 +1,7 @@
 export const meta = {
   name: 'block-rate-fix',
   description: 'Execute one phase of the block size and sample rate audit fix plan with independent tasks running at the same time in git worktree lanes: a preflight loads the task records from the briefs (specs/block-rate-audit/tasks/), each lane has its own build tree (system installs OFF), tasks that touch different functions run together (red test, fix, capped build, sharded gate, pluginval, tidy, reference-sound compare), a Sonnet reviewer checks each diff against the brief and the shared-code design and commits it in the lane, a lane takes its next task as soon as it is free (no wave barrier), an integrator merges each finished task into the main checkout, re-tests only what it overlaps with tasks merged since its base, and leaves the result STAGED. Two reds escalate once to Fable. Nothing is committed on the working branch.',
-  whenToUse: 'When executing the block-rate audit fix plan one phase at a time, after .claude/workflows/block-rate-audit.js has written specs/block-rate-audit/{report.md,shared-design.md,fix-plan.md} and one brief per task under specs/block-rate-audit/tasks/. args: { phase: N, tasks?: ["T1.3", ...] (run only these), start_at?: "T1.7", skip?: ["T1.9"], lanes?: 1-4 (default 3), notes?: {"T1.7": "context for a relaunch"}, batch_consumers?: true (phases 2 and 5: each task gates only its shared code\'s own tests; one batch verifier at the end builds and gates every consumer once, renders the fingerprints against a pre-batch render and deletes stale baseline rows; never for phase 3) }. It runs only on a FINISHED audit (tools/audit-fix-tasks.js --complete). The main checkout must have no uncommitted tracked changes when the run starts (commit the previous phase\'s staged work first). User rulings go in the Ruling column of the plan\'s "Tasks that stop for the user\'s ruling" table: a task that needs a ruling before it starts and has none is held with everything that depends on it, while the rest of the phase runs. Accepted work ends STAGED in the main checkout; the main loop commits. A task that waits for the user to accept its result stays on a branch block-rate-fix/<task> in its lane.',
+  whenToUse: 'When executing the block-rate audit fix plan one phase at a time, after .claude/workflows/block-rate-audit.js has written specs/block-rate-audit/{report.md,shared-design.md,fix-plan.md} and one brief per task under specs/block-rate-audit/tasks/. args: { phase: N, tasks?: ["T1.3", ...] (run only these), start_at?: "T1.7", skip?: ["T1.9"], lanes?: 1-4 (default 3), notes?: {"T1.7": "context for a relaunch"}, batch_consumers?: true (phases 2 and 5: each task gates only its shared code\'s own tests; one batch verifier at the end builds and gates every consumer once, renders the fingerprints against a pre-batch render and deletes stale baseline rows; never for phase 3), run_tag?: "run9" (names the in-run ruling files: a task that stops for the user waits up to 60 min in its lane for f:/tmp/block-rate-fix/rulings/<run_tag>-<task>-r<k>.md, written by the main loop after asking, then continues; use a new tag every run) }. It runs only on a FINISHED audit (tools/audit-fix-tasks.js --complete). The main checkout must have no uncommitted tracked changes when the run starts (commit the previous phase\'s staged work first). User rulings go in the Ruling column of the plan\'s "Tasks that stop for the user\'s ruling" table: a task that needs a ruling before it starts and has none is held with everything that depends on it, while the rest of the phase runs. Accepted work ends STAGED in the main checkout; the main loop commits. A task that waits for the user to accept its result stays on a branch block-rate-fix/<task> in its lane.',
   phases: [
     { title: 'Preflight', detail: 'task records from the briefs, recorded rulings, a clean main checkout, tasks already committed', model: 'sonnet' },
     { title: 'Lanes', detail: 'one git worktree with its own build tree per lane, system installs OFF', model: 'sonnet' },
@@ -179,7 +179,8 @@ const BATCH_SCHEMA = {
 const CONTEXT = `Repository: ${MAIN} (Krate Audio monorepo, VST3 SDK + VSTGUI, C++20). Nine plugins under plugins/ (iterum, disrumpo, ruinae, innexus, gradus, membrum, seraphis, vorago, profundum) on the shared KrateDSP library (dsp/include/krate/dsp/) and plugins/shared/.
 An audit of how the plugins behave across host block sizes and sample rates (${REPORT}) produced a shared-code design (${DESIGN}), a fix plan (${PLAN}) and ONE BRIEF PER TASK under ${TASKS_DIR}/. THE BARS (user rulings 2026-12-02, final): B1 the render at any block size 1..8192 (and varying sizes) nulls against the 512-sample render to -80 dB, events at their sample offsets; B2 44.1, 48, 88.2, 96, 176.4, 192 kHz all work and do the same thing in physical units; B3 44.1 kHz is the voicing reference, other rates are brought to it and the 44.1 kHz sound stays; B4 no crash, NaN, allocation or silence at any rate x block, zero-length blocks and live re-configuration work. SHARED CODE FIRST (the user's requirement): a pattern that occurs in more than one plugin is fixed once in dsp/ or plugins/shared and adopted by every affected plugin; no plugin keeps or grows a private copy of what a shared component does.
 This run executes tasks of that plan IN PARALLEL: up to ${LANES} at a time, each in its own git worktree ("lane") with its own build tree, on a base that holds every task accepted so far. A reviewer commits each finished task in its lane; an integrator then merges the lane commits into the main checkout, where they are left staged.
-TOKEN ECONOMY (user, 2026-12-05: every token is paid for): spend tokens only on what the task needs. Read the parts of a file you need (offset/limit, Grep), not whole large files; never re-read a file you already read or re-run a command for its output; read logs with tail or grep, not in full; no exploratory side quests, no optional extra checks beyond the brief and these rules, no restating the brief or narrating plans; keep every report terse and factual.`
+TOKEN ECONOMY (user, 2026-12-05: every token is paid for): spend tokens only on what the task needs. Read the parts of a file you need (offset/limit, Grep), not whole large files; never re-read a file you already read or re-run a command for its output; read logs with tail or grep, not in full; no exploratory side quests, no optional extra checks beyond the brief and these rules, no restating the brief or narrating plans; keep every report terse and factual.
+WAITING IS PAID BY THE MINUTE OF CACHE (user, 2026-12-08): the prompt cache expires 5 minutes after your last call, and every expiry re-writes your whole context at ten times the price of a read (one ASan pass waited 540 s per check and paid 45 full re-writes). So NO TOOL CALL MAY TAKE LONGER THAN 270 SECONDS (Bash/PowerShell timeout at most 270000). A command that can run longer (a cold build, a gate, an ASan pass, a [long] case) starts DETACHED with stdout+stderr to a log (PowerShell  Start-Process -NoNewWindow -RedirectStandardOutput <log> -RedirectStandardError <log>.err -PassThru , keep the PID), then you wait in calls of at most 270 s each (Wait-Process -Id <pid> -Timeout 270 -ErrorAction SilentlyContinue), and between waits read ONLY the last line of the log (tail -n 1, or the run-gate heartbeat line); read the full result (tail of the log, the GATE line) once, when the process has exited. Never cat or dump a whole log while waiting.`
 
 function laneFacts(n) {
   const L = lanePath(n)
@@ -224,8 +225,9 @@ const overrides = n => {
 
 const EXEC_RULES = `EXECUTION RULES:
 - ONE heavy job at a time IN YOUR LANE: your build, gate, pluginval, clang-tidy and WSL tools never overlap each other. The caps above keep the machine usable; never widen them.
-- Every long command runs in the FOREGROUND (Bash timeout 600000) with stdout+stderr redirected to a log under ${LOG_ROOT}/<task id>/, then tail that log. Never re-run a slow command to re-read its output. A cold build may exceed one 600 s call: then run the same command again (it continues incrementally), never in the background.
-- NEVER use run_in_background, the Monitor tool, sleep, or polling. NEVER run find /c, find /, du or any disk-wide walk. Never run tools/clean-test-output.js. Never run wsl --shutdown or anything that stops or restarts WSL.
+- Every command's stdout+stderr goes to a log under ${LOG_ROOT}/<task id>/, then you tail that log. Never re-run a slow command to re-read its output. A command that finishes within 270 s runs in the foreground; a longer one runs detached and is waited on in calls of at most 270 s, exactly as WAITING above says.
+- NEVER use run_in_background or the Monitor tool; no sleep or polling other than the 270 s waits on a detached command of yours.
+- CHECKPOINTS (so a crash or a relaunch never loses finished work): right after your new test is shown red, and again right after the fix builds with zero warnings, save the lane's work:  cd "<your lane>" && git diff HEAD > ${LOG_ROOT}/<task id>/checkpoint-<k>.patch  (k = 1, 2, ... counting up across attempts; never overwrite one) and copy every untracked file of yours ( git ls-files --others --exclude-standard ) with  cp --parents <file> ${LOG_ROOT}/<task id>/checkpoint-<k>-new/ . Name the newest checkpoint in notes. NEVER run find /c, find /, du or any disk-wide walk. Never run tools/clean-test-output.js. Never run wsl --shutdown or anything that stops or restarts WSL.
 - CALLER CHECK (before editing): load Serena once with ToolSearch "select:mcp__serena__find_symbol,mcp__serena__find_referencing_symbols,mcp__serena__get_symbols_overview". Serena indexes the MAIN checkout (equal to your lane's base for existing code): look callers up there, then edit in your lane. For EVERY function whose behaviour or signature you change, run find_referencing_symbols (header and .cpp both) and account for every caller; confirm an empty answer with Grep. Report in callers_checked. Only if Serena is absent or errors, Grep and say so.
 - Before you report, run  git diff --stat  and  git diff -w --stat  in your lane: a file whose count drops under -w holds whitespace-only hunks; restore every such hunk you did not need (reviewers refuse them, which costs a whole attempt).
 - New files with the Write tool (no heredocs). Read a file before editing it. Before creating any class or struct, grep dsp/ and plugins/ for the name (ODR). Node.js for any helper script, never Python. One git operation per command, never chained. Factory presets change only through their generator; never hand-edit a .vstpreset, never copy into an install folder. Never touch a version.json.
@@ -233,6 +235,28 @@ const EXEC_RULES = `EXECUTION RULES:
 - The bars and the brief's thresholds are final. Never relax a threshold, weaken an assertion, tag a test hidden, shrink a workload or grow a baseline to get green. If a bar cannot be met, stop with status "blocked", blocker_kind "threshold_unmet", and the measured numbers. Nothing is removed (control, interaction, parameter, preset, feature) unless the brief says so and the user ruled on it. Real-time rules hold on every audio-thread path.
 - VERIFY-FIRST (PLAUSIBLE findings): if the new test PASSES on unchanged code, keep the test, change no production code for that finding, record it as refuted.
 - Finish every step of the plan loop (1 red test, 2 fix, 3 capped build with zero warnings, 4 sharded gate GREEN, 5 pluginval + clang-tidy, generated artifacts in sync, every flag obligation) before returning "done". Return via StructuredOutput the moment you have the results.`
+
+// In-run rulings: the main loop asks the user and writes the answer to rulingFile(); a cheap waiter polls for it.
+const RUN_TAG = String(A.run_tag || `phase${A.phase}`).replace(/[^A-Za-z0-9_-]/g, '')
+const MAX_RULING_WAITS = 2
+const RULING_WAIT_MIN = 60
+const rulingFile = (id, k) => `${LOG_ROOT}/rulings/${RUN_TAG}-${id}-r${k}.md`
+const askable = impl => (impl.status === 'blocked' || impl.status === 'failed')
+  && !['prerequisite', 'environment'].includes(impl.blocker_kind)
+  && (impl.blocker_kind === 'needs_user' || !!String(impl.ruling_needed || '').trim())
+const WAIT_SCHEMA = {
+  type: 'object',
+  properties: {
+    answered: { type: 'boolean' },
+    ruling: { type: 'string', description: 'the answer file\'s full text, verbatim; empty when not answered' },
+  },
+  required: ['answered', 'ruling'],
+}
+const waiterPrompt = file => `You wait for the user's answer to a question, written to the file ${file} by the main loop. Do only this:
+1. Run this Bash command (timeout 270000) and nothing else:  for i in $(seq 1 26); do [ -f "${file}" ] && break; sleep 10; done; [ -f "${file}" ] && echo FOUND || echo WAITING
+2. If it printed WAITING, run the same command again. Stop after 13 runs in all (about ${RULING_WAIT_MIN} minutes).
+3. If it printed FOUND, read the file with the Read tool (Windows path ${file.replace(/\//g, '\\')}) and return answered=true and its full text, verbatim, as ruling. After 13 runs of WAITING return answered=false, ruling "".
+Never write, edit or delete any file; run no other command; no commentary.`
 
 function rulingNote(t, recorded) {
   if (recorded) return `\n\nRULING RECORDED BY THE USER for ${t.task_id} (final: build this option, never ask again): ${recorded}`
@@ -247,7 +271,9 @@ function rulingNote(t, recorded) {
 
 function implPrompt(t, n, base, attempt, feedback, ctx) {
   const L = lanePath(n)
-  const prepare = attempt === 1 && !ctx.redo
+  const prepare = ctx.continuation
+    ? `THIS IS A CONTINUATION AFTER THE USER'S RULING. Your previous run of this attempt stopped for the user; its report:\n${feedback}\nThe lane still holds that work, uncommitted: do NOT reset, stash, clean or check out anything (inspect with  git -C "${L}" status --porcelain ). Apply the ruling below. Re-run ONLY what the ruling changes: the cases it names or whose code or test you change for it (by name, or the gate scoped to those files); never repeat a build, gate, pluginval or measurement the ruling does not touch (a green result is final). Then finish every step still open (clang-tidy, MACOS obligations, generated artifacts, the report) and return as usual; reuse the earlier evidence lines that still hold.`
+    : attempt === 1 && !ctx.redo
     ? `PREPARE THE LANE (first, one command at a time): (1)  git -C "${L}" status --porcelain  — if it lists anything, those are a blocked earlier task's finished work, kept for its relaunch: save them with  git -C "${L}" stash push -u -m "block-rate-fix leftover before ${t.task_id}"  (never reset --hard or clean them away), then confirm  git -C "${L}" status --porcelain  is empty (build/ is ignored and survives). (2)  git -C "${L}" checkout --detach ${base}  — your base: the main checkout with every task accepted so far. (3)  git -C "${L}" submodule update --init --recursive . (4)  mkdir -p ${LOG_ROOT}/${t.task_id} .`
     : ctx.redo
       ? `THIS TASK IS BEING REDONE ON A NEW BASE. Its earlier commit ${ctx.redo.commit} passed review but was backed out when it was merged: ${ctx.redo.reason}\nPREPARE THE LANE (one command at a time): (1)  git -C "${L}" reset --hard  then  git -C "${L}" clean -fd . (2)  git -C "${L}" checkout --detach ${base} . (3)  git -C "${L}" cherry-pick -n ${ctx.redo.commit}  (resolve conflicts keeping the other tasks' code), then  git -C "${L}" reset  so nothing is staged. (4) Re-run the whole loop on this base.`
@@ -386,6 +412,21 @@ function settleHeld() {
 // The next task a free lane may start: prerequisites merged, no collision with a running task or with an earlier task
 // still waiting, and an exclusive task only on an otherwise idle machine. A finished task counts as running until it is
 // merged (its changes are not in the base yet).
+// An earlier colliding task u only goes first when it can: if u needs t (directly or through its prerequisites), u
+// waiting for t while t waits for u is a deadlock that left whole lanes idle and split runs in two (runs 7 and 8:
+// T5.5 / T5.62 / T5.27 chains), so then t goes first.
+const byId = new Map(list.map(t => [t.task_id, t]))
+function needs(u, t, seen = new Set()) {
+  for (const p of u.prerequisites) {
+    if (p === t.task_id) return true
+    const q = byId.get(p)
+    if (q && !seen.has(p)) {
+      seen.add(p)
+      if (needs(q, t, seen)) return true
+    }
+  }
+  return false
+}
 const running = new Set()
 function pickNext() {
   settleHeld()
@@ -394,7 +435,7 @@ function pickNext() {
   for (const t of list) {
     if (state.get(t.task_id) !== 'pending') continue
     if (!t.prerequisites.every(isDone)) continue
-    if (list.slice(0, list.indexOf(t)).some(u => state.get(u.task_id) === 'pending' && collide(t, u))) continue
+    if (list.slice(0, list.indexOf(t)).some(u => state.get(u.task_id) === 'pending' && collide(t, u) && !needs(u, t))) continue
     if (t.exclusive && busy.length) continue
     if (busy.every(u => !collide(t, u))) return t
   }
@@ -474,15 +515,38 @@ async function runTask(t, n, taskBase) {
   const attempts = []
   const ctx = { done: done(), ruling: rulingOf.get(t.task_id) || '', redo: redo.get(t.task_id) || null }
   let feedback = null
+  let waits = 0
   for (let i = 0; i < plan.length; i++) {
     const a = i + 1
-    const impl = await agent(implPrompt(t, n, taskBase, a, feedback, i === 0 ? ctx : { ...ctx, redo: null }), {
+    let impl = await agent(implPrompt(t, n, taskBase, a, feedback, i === 0 ? ctx : { ...ctx, redo: null }), {
       label: `impl:${t.task_id}:lane${n}:a${a}:${plan[i].model}`,
       phase: plan[i].phaseName,
       schema: IMPL_SCHEMA,
       model: plan[i].model,
       agentType: 'general-purpose',
     })
+    // IN-RUN RULING (user, 2026-12-08): a stop that asks the user waits in its lane for the answer instead of ending the
+    // task; the continuation keeps the lane's work and re-runs only what the ruling changes. A full relaunch in the
+    // next run cost a lane, a base and every finished measurement (run 8: four tasks).
+    while (impl && askable(impl) && waits < MAX_RULING_WAITS) {
+      waits++
+      const file = rulingFile(t.task_id, waits)
+      log(`${t.task_id}: NEEDS RULING in lane ${n}; waiting up to ${RULING_WAIT_MIN} min for ${file}`)
+      const w = await agent(waiterPrompt(file), { label: `wait-ruling:${t.task_id}:r${waits}`, phase: 'Ruling', schema: WAIT_SCHEMA, model: 'haiku', effort: 'low', agentType: 'general-purpose' })
+      if (!w || !w.answered || !String(w.ruling || '').trim()) {
+        log(`${t.task_id}: no ruling within ${RULING_WAIT_MIN} min; held for the next run`)
+        break
+      }
+      attempts.push({ attempt: a, model: plan[i].model, impl, review: null, ruling: String(w.ruling).trim() })
+      const ruling = [ctx.ruling, `IN-RUN RULING ${waits} (user, answered during this run): ${String(w.ruling).trim()}`].filter(Boolean).join('\n\n')
+      impl = await agent(implPrompt(t, n, taskBase, a, feedbackOf(impl, null), { ...ctx, redo: null, ruling, continuation: true }), {
+        label: `impl:${t.task_id}:lane${n}:a${a}r${waits}:${plan[i].model}`,
+        phase: plan[i].phaseName,
+        schema: IMPL_SCHEMA,
+        model: plan[i].model,
+        agentType: 'general-purpose',
+      })
+    }
     let review = null
     if (impl && (impl.status === 'done' || impl.status === 'refuted')) {
       review = await agent(reviewPrompt(t, n, taskBase, impl), {
