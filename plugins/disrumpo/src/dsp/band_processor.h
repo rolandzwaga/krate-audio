@@ -912,6 +912,9 @@ private:
         bool contextSet = false;
         bool fourX = false;
         double shift = 0.0;
+        // Drive gate the lane is planned at (isDistortionDriven): a gate change crossfades like a
+        // factor change (block-rate audit T5.48)
+        bool driven = false;
         // Sub-sample compensation at the clocked rate (follow-up 81): whole clocked samples from
         // the delay lines, the remainder from first-order allpasses (setFractionalDelay)
         Krate::DSP::DelayLine fracDelayL;
@@ -1118,7 +1121,8 @@ private:
     /// oversampled, the upsampler's half of the oversampler's group delay (the up and down
     /// filters are the same IIR, so each carries half).
     [[nodiscard]] double shaperInputDelay(const Lane& lane) const noexcept {
-        const PathPlan plan = planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift);
+        const PathPlan plan =
+            planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift, lane.driven);
         const double up = plan.clocked > 1 ? 0.5 * oversamplerGroupDelay_[factorIndex(plan.clocked)] : 0.0;
         return plan.wait + up;
     }
@@ -1130,19 +1134,23 @@ private:
                                                                                 sampleRate_);
     }
 
-    /// @brief The lane runs the requested factor and alignment.
+    /// @brief The lane runs the requested factor and alignment at the current drive gate. Before
+    /// any audio since prepare()/reset() the gate is no pending change: the first block settles it
+    /// in place (processBlockInner).
     [[nodiscard]] bool matchesRequest(const Lane& lane) const noexcept {
         return lane.factor == targetOversampleFactor_ && lane.latencyTarget == latencyTarget_ &&
-               lane.contextSet == contextSet_ && lane.fourX == fourXPresent_ && lane.shift == referenceShift_;
+               lane.contextSet == contextSet_ && lane.fourX == fourXPresent_ && lane.shift == referenceShift_ &&
+               (lane.driven == isDistortionDriven() || !processedSinceReset_);
     }
 
-    /// @brief Give @p lane the requested factor and alignment.
+    /// @brief Give @p lane the requested factor and alignment and the current drive gate.
     void assignRequest(Lane& lane) const noexcept {
         lane.factor = targetOversampleFactor_;
         lane.latencyTarget = latencyTarget_;
         lane.contextSet = contextSet_;
         lane.fourX = fourXPresent_;
         lane.shift = referenceShift_;
+        lane.driven = isDistortionDriven();
     }
 
     /// @brief End a crossfade on its incoming lane and give the running lane the request at
@@ -1205,17 +1213,21 @@ private:
         xfadePos_ = 0;
         // A latent type in the cleared lane (Spectral, Granular) outputs nothing until its latency
         // has passed: the incoming gain holds at 0 until then, so the fade starts on its signal
-        xfadeHold_ = laneTypeLatencyHost(
-            planFor(targetOversampleFactor_, latencyTarget_, contextSet_, fourXPresent_, referenceShift_).clocked);
+        xfadeHold_ = laneTypeLatencyHost(planFor(targetOversampleFactor_, latencyTarget_, contextSet_, fourXPresent_,
+                                                 referenceShift_, isDistortionDriven())
+                                             .clocked);
     }
 
     /// @brief True when @p lane no longer runs the request and the change moves something
-    /// audible (clocked factor or wait): the change crossfades to the other lane.
+    /// audible (clocked factor or wait): the change crossfades to the other lane. The lane's plan
+    /// is the one it runs (at the drive gate it was planned at); the wanted plan is at the current
+    /// gate, so a gate open or close crossfades like a factor change (T5.48).
     [[nodiscard]] bool crossfadeNeeded(const Lane& lane) const noexcept {
         if (matchesRequest(lane)) return false;
-        const PathPlan now = planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift);
-        const PathPlan wanted =
-            planFor(targetOversampleFactor_, latencyTarget_, contextSet_, fourXPresent_, referenceShift_);
+        const PathPlan now =
+            planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift, lane.driven);
+        const PathPlan wanted = planFor(targetOversampleFactor_, latencyTarget_, contextSet_, fourXPresent_,
+                                        referenceShift_, isDistortionDriven());
         return now.clocked != wanted.clocked || now.wait != wanted.wait;
     }
 
@@ -1267,13 +1279,15 @@ private:
 
     /// @brief Where a path with these settings arrives: bypassed (clocked 0) at target + shift;
     /// at 1x after waiting target - its latency + shift; oversampled at target - its group delay
-    /// + its minimax offset + shift (user ruling 2026-11-09). Never below 0.
-    [[nodiscard]] PathPlan planFor(int factor, int target, bool contextSet, bool fourX, double shift) const noexcept {
+    /// + its minimax offset + shift (user ruling 2026-11-09). Never below 0. @p driven is the drive
+    /// gate the plan is for (a lane's own, or isDistortionDriven() for the request).
+    [[nodiscard]] PathPlan planFor(int factor, int target, bool contextSet, bool fourX, double shift,
+                                   bool driven) const noexcept {
         if (bypassed_) {
             return {.clocked = 0, .wait = static_cast<double>(target) + shift};
         }
         // Drive gate: a band whose shaper is an exact passthrough runs at 1x
-        const int clocked = (isDistortionDriven() && (factor == 2 || factor == 4 || factor == 8)) ? factor : 1;
+        const int clocked = (driven && (factor == 2 || factor == 4 || factor == 8)) ? factor : 1;
         if (clocked == 1) {
             return {.clocked = 1, .wait = static_cast<double>(std::max(0, target - latencyAtClock(1))) + shift};
         }
@@ -1303,7 +1317,8 @@ private:
     /// host-rate fraction of its compensation (D-026, follow-up 81). Returns the whole host
     /// samples the input waits in the shared compensation delay.
     [[nodiscard]] int beginLaneSpan(Lane& lane) noexcept {
-        const PathPlan plan = planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift);
+        const PathPlan plan =
+            planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift, lane.driven);
         lane.mode = plan.clocked;
         if (plan.clocked <= 1) {
             if (plan.clocked == 1) {

@@ -74,6 +74,9 @@ public:
     static constexpr float kMakeupSmoothMs = 5.0f;                       // C-10 (matches the GR smoother)
     static constexpr double kMinSampleRate = 22050.0;                    // as AnchorOscillator
     static constexpr double kMaxSampleRate = 192000.0;
+    /// Block-rate T5.65 (RULE-1208-MASSDYN-4X): the ceiling of the sidechain's own rate (fs x setSidechainOversampling,
+    /// 4 x 96 kHz). kMaxSampleRate stays the clamp of the base rate, which every base-rate size is sized from.
+    static constexpr double kMaxSidechainRate = 384000.0;
 
     /// One row of the compression-amount table (FR-016). slope = 1 − 1/ratio.
     struct AmountRow {
@@ -108,7 +111,10 @@ public:
         const double fs = std::clamp(detail::isFinite(sampleRate) ? sampleRate : 48000.0, kMinSampleRate,
                                      kMaxSampleRate);
         sampleRate_ = fs;
-        scRate_ = fs * static_cast<double>(scFactor_);   // Phase 9 T029: the sidechain's own rate (== fs by default)
+        // Phase 9 T029: the sidechain's own rate (== fs by default). MassDynamics engages a factor only where this
+        // stays <= kMaxSidechainRate (block-rate T5.65); nothing here is sized from it (the HP pair is coefficients
+        // only, the detector's hold is a sample count over its fixed ring).
+        scRate_ = fs * static_cast<double>(scFactor_);
 
         // 1. The shared gain computer: Peak detection, internal sidechain off, zero look-ahead
         //    (never non-zero, FR-014), constant attack, release from the rule, makeup applied by
@@ -548,9 +554,9 @@ public:
         // maxBlockSize, so the three calls below are the Phase 6 calls with the same arguments.
         // Optimisation group T029 (2026-10-20): only the compressor's SIDECHAIN (HP + detector) is oversampled;
         // the shaper, the gain computer and the gain application stay at the base rate (zero latency, exactly the
-        // Phase 6 calls). Block-rate T5.24 (shared-design 2.13, BR-241): the factor is the largest allowed one
-        // (4 then 2 for a request of 4, 2 for a request of 2) with factor x fs <= BassCompressor::kMaxSampleRate,
-        // so the sidechain runs at 176.4 to 192 kHz at every rate; none fits (176.4 / 192 kHz): the path is off.
+        // Phase 6 calls). Block-rate T5.65 (RULE-1208-MASSDYN-4X, ruling 2026-12-07; was T5.24's 192 kHz cap): the
+        // requested factor up to fs = kMaxOversampledBaseRate (96 kHz), so a request of 4 runs the sidechain at
+        // 176.4 to 384 kHz (BassCompressor::kMaxSidechainRate); above it (176.4 / 192 kHz) the path is off.
         osEffectiveFactor_ = oversamplingRequested_ ? effectiveFactorFor(sampleRate, osFactor_) : 0;
         osActive_ = osEffectiveFactor_ != 0;
         if (osActive_) {
@@ -665,20 +671,21 @@ public:
     // ---- Profundum Phase 9 (FR-082, H-15, ruled Q4): opt-in 2x gain application + 8x detection ----
     static constexpr std::size_t kOversamplingFactor = 2;      ///< the default factor
     static constexpr std::size_t kMaxOversamplingFactor = 4;   ///< PolyphaseHalfbandOversampler::kMaxFactor
+    /// Block-rate T5.65: the highest base rate the opt-in engages at (either factor); 4 x it is the sidechain ceiling.
+    static constexpr double kMaxOversampledBaseRate = 96000.0;
     /// Configuration-time; takes effect at the next prepare(). Off by default (every existing caller unchanged).
     void setOversampling(bool enabled) noexcept { oversamplingRequested_ = enabled; }
     [[nodiscard]] bool oversamplingRequested() const noexcept { return oversamplingRequested_; }
     /// Configuration-time: 2 (default) or 4; anything else is clamped to one of them. Takes effect at the next
-    /// prepare(); prepare() engages the largest allowed factor with factor * fs <= BassCompressor::kMaxSampleRate
-    /// (C-3; block-rate T5.24), and none at 176.4 / 192 kHz.
+    /// prepare(); prepare() engages it at fs <= kMaxOversampledBaseRate (96 kHz; the sidechain at most
+    /// BassCompressor::kMaxSidechainRate, block-rate T5.65), and none at 176.4 / 192 kHz.
     void setOversamplingFactor(std::size_t factor) noexcept {
         osFactor_ = (factor >= kMaxOversamplingFactor) ? kMaxOversamplingFactor : kOversamplingFactor;
     }
     [[nodiscard]] std::size_t oversamplingFactor() const noexcept { return osFactor_; }
-    /// The factor prepare() engaged (0 when the path is off; otherwise the requested one or, where it exceeds the
-    /// 192 kHz sidechain ceiling, 2).
+    /// The factor prepare() engaged (0 when the path is off; otherwise the requested one).
     [[nodiscard]] std::size_t oversamplingActiveFactor() const noexcept { return osEffectiveFactor_; }
-    /// True when prepare() engaged the path (requested, and 2 x fs within the 192 kHz sidechain ceiling).
+    /// True when prepare() engaged the path (requested, and fs <= kMaxOversampledBaseRate).
     [[nodiscard]] bool oversamplingActive() const noexcept { return osActive_; }
     /// The halfband pair's state (polled by Phase 9's soak; stateFinite() itself is left untouched).
     [[nodiscard]] bool oversamplerStateFinite() const noexcept { return osL_.stateFinite() && osR_.stateFinite(); }
@@ -702,16 +709,16 @@ private:
     std::size_t osFactor_ = kOversamplingFactor;
     std::size_t osEffectiveFactor_ = 0;
 
-    /// Block-rate T5.24: the largest of the request's allowed factors (4 allows 4 and 2; 2 allows 2) with
-    /// factor x fs <= BassCompressor::kMaxSampleRate, at fs clamped as BassCompressor::prepare clamps it; 0 when none.
+    /// Block-rate T5.65 (RULE-1208-MASSDYN-4X, ruling 2026-12-07; replaces T5.24's factor x fs <= 192 kHz): the
+    /// request (2 or 4) at fs <= kMaxOversampledBaseRate, 0 above it, at fs clamped as BassCompressor::prepare clamps
+    /// it. Explicit, so 176.4 / 192 kHz never gain 2x: request 4 is 4x at 44.1 / 48 / 88.2 / 96 kHz, request 2 is
+    /// 2x up to 96 kHz, both off at 176.4 / 192 kHz.
     [[nodiscard]] static std::size_t effectiveFactorFor(double sampleRate, std::size_t requested) noexcept {
         const double fs = std::clamp(detail::isFinite(sampleRate) ? sampleRate : 48000.0, BassCompressor::kMinSampleRate,
                                      BassCompressor::kMaxSampleRate);
-        for (std::size_t f = requested; f >= 2; f /= 2) {
-            if (static_cast<double>(f) * fs <= BassCompressor::kMaxSampleRate)
-                return f;
-        }
-        return 0;
+        if (fs > kMaxOversampledBaseRate)
+            return 0;
+        return requested;
     }
 
     /// Plan S7: the same grid-run split as processBlock's Phase 6 loop. Per run of len base samples:
@@ -759,6 +766,9 @@ private:
 
 static_assert(MassDynamics::kControlInterval == BassCompressor::kControlInterval,
               "MassDynamics and BassCompressor share one control grid (plan C-11)");
+static_assert(static_cast<double>(MassDynamics::kMaxOversamplingFactor) * MassDynamics::kMaxOversampledBaseRate <=
+                  BassCompressor::kMaxSidechainRate,
+              "block-rate T5.65: the engaged sidechain stays within BassCompressor::kMaxSidechainRate");
 static_assert(MassDynamics::latencySamples() == 0 && BassCompressor::latencySamples() == 0 &&
                   TransientShaper::latencySamples() == 0,
               "FR-014: the Mass dynamics adds no latency");

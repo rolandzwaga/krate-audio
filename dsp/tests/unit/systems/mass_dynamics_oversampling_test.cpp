@@ -281,7 +281,7 @@ TEST_CASE("MassDynamics_OversamplingOffUnchanged",
 // request after prepare takes effect at the next prepare only. Block-rate T5.24 (design 2.13) restores the
 // C-3 ceiling that T029 had lifted: the sidechain runs at 176.4 to 192 kHz at every base rate.
 TEST_CASE("MassDynamics_OversamplingActiveRange", "[systems][profundum][mass-dynamics][voice-engine][fr-082]") {
-    for (const double fs : {22050.0, 44100.0, 48000.0, 96000.0}) {
+    for (const double fs : {22050.0, 44100.0, 48000.0, 88200.0, 96000.0}) {
         INFO("fs " << fs);
         MassDynamics md;
         md.setOversampling(true);
@@ -319,9 +319,10 @@ TEST_CASE("MassDynamics_OversamplingActiveRange", "[systems][profundum][mass-dyn
 TEST_CASE("MassDynamics_OversamplingFactorFallback", "[systems][profundum][mass-dynamics][voice-engine][fr-082]") {
     STATIC_REQUIRE(MassDynamics::kMaxOversamplingFactor == 4);
     struct Cell { double fs; std::size_t requested; std::size_t expected; };
-    // Block-rate T5.24 (design 2.13, BR-241): the largest allowed factor with factor x fs <= 192 kHz, so the
-    // sidechain runs at 176.4 to 192 kHz at every rate (T029's factor-at-every-rate is reversed).
-    for (const Cell c : {Cell{44100.0, 4, 4}, Cell{48000.0, 4, 4}, Cell{88200.0, 4, 2}, Cell{96000.0, 4, 2},
+    // Block-rate T5.65 (RULE-1208-MASSDYN-4X, user ruling 2026-12-07): the requested factor up to fs = 96 kHz, off
+    // above (176.4 / 192 kHz), so a request of 4 runs the sidechain at 176.4 to 384 kHz (BassCompressor::
+    // kMaxSidechainRate) and 176.4 / 192 kHz never gain 2x. T5.24 had capped 88.2 / 96 kHz at 2x (factor x fs <= 192 kHz).
+    for (const Cell c : {Cell{44100.0, 4, 4}, Cell{48000.0, 4, 4}, Cell{88200.0, 4, 4}, Cell{96000.0, 4, 4},
                          Cell{176400.0, 4, 0}, Cell{192000.0, 4, 0}, Cell{48000.0, 2, 2}, Cell{96000.0, 2, 2},
                          Cell{192000.0, 2, 0}}) {
         INFO("fs " << c.fs << " requested " << c.requested);
@@ -553,7 +554,7 @@ TEST_CASE("MassDynamics_SidechainHighpassStableAtEveryRate", "[systems][profundu
                 INFO("fs " << fs << " corner " << fc << " Hz at " << ratio << " fc, sidechain " << r.sidechainRate
                            << " Hz: " << r.responseDb << " dB (analog " << analog << "), peak first s "
                            << r.firstSecondPeak << " last s " << r.lastSecondPeak);
-                CHECK(r.sidechainRate <= BassCompressor::kMaxSampleRate);
+                CHECK(r.sidechainRate <= BassCompressor::kMaxSidechainRate);   // T5.65: the sidechain's own ceiling
                 REQUIRE(r.finite);
                 CHECK(std::abs(r.responseDb - analog) <= kBarDb);
                 CHECK(r.lastSecondPeak <= 1.01 * r.firstSecondPeak);

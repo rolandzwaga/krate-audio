@@ -255,6 +255,7 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
     // Mix, drive and tone smoothing (kMixSmoothingMs, kDriveSmoothingMs, kToneSmoothingMs at the clocked rate)
     mixSmoother_.configure(kMixSmoothingMs, static_cast<float>(rate));
     driveSmoother_.configure(kDriveSmoothingMs, static_cast<float>(rate));
+    gateStep_ = static_cast<float>(1000.0 / (static_cast<double>(kDriveSmoothingMs) * rate));
     toneSmoother_.configure(kToneSmoothingMs, static_cast<float>(rate));
 
     // Tone filter and DC blocker (10Hz cutoff)
@@ -401,6 +402,17 @@ void DistortionAdapter::setType(DistortionType type) noexcept {
     currentType_ = type;
     updateDCBlockerState();
     updateBlockLatency();
+    // A switch to Fuzz before the first output since prepare()/reset() takes a fresh Fuzz processor, as a fresh
+    // adapter has: reset() keeps what the processor held at its last use (its smoothers and transistor type), so
+    // after a host re-activation the switch glided from the old use instead of from the fresh state (block-rate
+    // audit T5.48, the drive-extremes reactivate row). The caller's setParams routes it next. Allocation-free
+    const auto usesFuzz = [](DistortionType t) {
+        return t == DistortionType::Fuzz || t == DistortionType::AsymmetricFuzz;
+    };
+    if (changed && !hasOutput_ && usesFuzz(type) && !usesFuzz(previousType)) {
+        fuzz_ = Krate::DSP::FuzzProcessor{};
+        fuzz_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_));
+    }
     if (!changed || !hasOutput_) {
         // processSameFamily re-asserts the type every sample: no switch. Before the first
         // processed sample (after prepare() / reset()) every processor is clear already.
@@ -649,6 +661,7 @@ void DistortionAdapter::snapDriveAndTone() noexcept {
     driveSmoother_.snapToTarget();
     currentDrive_ = commonParams_.drive;
     fuzzMakeup_ = fuzzMakeupFor(currentDrive_);
+    gateWeight_ = gateTarget();
     const float toneHz = std::clamp(commonParams_.toneHz, kToneMinHz, kToneMaxHz);
     toneSmoother_.setTarget((toneHz - kToneMinHz) / kToneSpanHz);
     toneSmoother_.snapToTarget();
@@ -661,6 +674,13 @@ void DistortionAdapter::stepDriveAndTone() noexcept {
         // Settled: the parameter exactly (OnePoleSmoother::process snaps only one step later)
         currentDrive_ = driveSmoother_.isComplete() ? commonParams_.drive : d * kDriveSmootherScale;
         fuzzMakeup_ = fuzzMakeupFor(currentDrive_);
+    }
+    // Drive gate fade (T5.48): linear, landing on 0 or 1 exactly (clamp)
+    const float gate = gateTarget();
+    if (gateWeight_ < gate) {
+        gateWeight_ = std::min(gateWeight_ + gateStep_, 1.0f);
+    } else if (gateWeight_ > gate) {
+        gateWeight_ = std::max(gateWeight_ - gateStep_, 0.0f);
     }
     if (!toneSmoother_.isComplete()) {
         const float t = toneSmoother_.process();
@@ -738,16 +758,18 @@ float DistortionAdapter::processWithDryFor(DistortionType type, float input, flo
 
     // Drive Gate: drive exactly 0 is an exact passthrough of the dry image (the
     // input, delayed by a latent type's latency). The smoothed drive of this sample
-    // (process()): exactly 0 once its smoother settles at 0
-    if (currentDrive_ <= 0.0f) {
+    // (process()): exactly 0 once its smoother settles at 0. A closed gate fade
+    // (gateWeight_ 0) is the passthrough too
+    if (currentDrive_ <= 0.0f || gateWeight_ <= 0.0f) {
         return dry;
     }
 
     // Below kDriveBlendFull the wet path runs at that drive and is blended in by
     // drive / kDriveBlendFull, so the transfer is continuous from the passthrough
     // at 0 into the driven curve (D-014: the old hard gate at 1e-4 stepped a
-    // linear-region shaper from unity to -80 dB)
-    const float wetWeight = std::min(currentDrive_ / kDriveBlendFull, 1.0f);
+    // linear-region shaper from unity to -80 dB). The gate fade scales it while the
+    // drive target leaves or returns to 0 (T5.48); at rest it is exactly 1
+    const float wetWeight = std::min(currentDrive_ / kDriveBlendFull, 1.0f) * gateWeight_;
     const float drive = std::max(currentDrive_, kDriveBlendFull);
 
     // Apply drive scaling
@@ -810,7 +832,8 @@ void DistortionAdapter::processBlock(const float* input, float* output, int numS
     // type (its dry image and padding run through delay lines)
     int i = 0;
     while (i < numSamples && (resetPending_ || latent_ || typeFadeRemaining_ > 0 || !mixSmoother_.isComplete() ||
-                              !driveSmoother_.isComplete() || !toneSmoother_.isComplete())) {
+                              !driveSmoother_.isComplete() || !toneSmoother_.isComplete() ||
+                              gateWeight_ != gateTarget())) {
         output[i] = process(input[i]);
         ++i;
     }

@@ -97,7 +97,7 @@
       "scope": "Krate::DSP::BassCompressor",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/mass_dynamics.h",
-      "line": 79
+      "line": 82
     },
     {
       "name": "AmpChannel",
@@ -1785,7 +1785,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/mass_dynamics.h",
-      "line": 533
+      "line": 539
     },
     {
       "name": "MassLaw",

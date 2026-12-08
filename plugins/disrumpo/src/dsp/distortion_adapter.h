@@ -700,6 +700,14 @@ private:
     Krate::DSP::OnePoleSmoother toneSmoother_;   ///< (tone Hz - 200) / 7800, the tone clamped to [200, 8000] Hz
     float currentDrive_ = 1.0f;                  ///< this sample's drive (process()); commonParams_.drive once settled
 
+    /// Drive gate fade (block-rate audit T5.48, user ruling 2026-12-07): when the drive target leaves 0 or returns
+    /// to 0, the wet weight ramps linearly between 0 and 1 over kDriveSmoothingMs at the clocked rate, so opening or
+    /// closing the gate is a timed fade and not the D-014 blend over drive 0..kDriveBlendFull, which the drive
+    /// smoother crosses in about one sample. At rest it is exactly 1 (target above 0) or 0 (target 0): drive held at
+    /// 0 or above 0 is bit-identical to the unfaded gate.
+    float gateWeight_ = 1.0f;
+    float gateStep_ = 1.0f;  ///< 1 / (kDriveSmoothingMs at the clocked rate)
+    [[nodiscard]] float gateTarget() const noexcept { return commonParams_.drive > 0.0f ? 1.0f : 0.0f; }
     /// Drive and tone on their targets at once: currentDrive_, fuzzMakeup_ and the tone cutoff from commonParams_.
     void snapDriveAndTone() noexcept;
 
