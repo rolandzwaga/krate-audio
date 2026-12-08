@@ -2892,7 +2892,7 @@ The naive Square carrier aliases at the 176.4 kHz internal rate of a 44.1 kHz ho
 
 ### T5.67 — Shared: WaveguideString's onset level matches 44.1 kHz at high rates
 
-- **Findings:** RULE-1207-WAVEGUIDE-LOOP-LEVEL (run-8 ruling, user 2026-12-08)
+- **Findings:** RULE-1208-WAVEGUIDE-ONSET-LEVEL (run-8 ruling, user 2026-12-08; follows RULE-1207-WAVEGUIDE-LOOP-LEVEL, T5.49)
 - **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
 - **Prerequisites:** T5.59
 - **Model:** opus
