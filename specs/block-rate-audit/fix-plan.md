@@ -386,6 +386,14 @@ Tasks that stop for the user's ruling
 | T5.64 (run 6) | threshold_unmet | The brief's D-144 procedure and its fingerprint bar ask for opposite trims: T5.48 moved D-144 pink noise by +0.26 / +0.01 dB but the 44.1k/512 fingerprint by +3.02 dB RMS / +3.46 dB peak (Chua_Circuit) and +0.70 dB peak with RMS unchanged (Step_Scanner); the trim sits before a compressive soft clipper. | D-144 / fingerprint / Chua by fingerprint, Step_Scanner unchanged | (overnight 2026-12-08, the recommended answer, per the user's standing instruction) (C): Chua_Circuit's trim is found by rendering so its fingerprint peak is at most -3.464 dB and its RMS within 0.5 dB of -18.22 dBFS (about 3.5-3.8 dB; its D-144 RMS ends about 3 dB under the pre-T5.48 value, accepted). Step_Scanner keeps 8.6 dB; its +0.70 dB fingerprint peak row is accepted as T5.48's move. |
 | T5.23 (run 7) | threshold_unmet | Under the run-6 ruling (fourth notch section at 48 kHz only) the BR-240 test HarmonicFold_SplitSumMatches44k1AtEveryRate (two stages, band distance bar 1.5 dB) reads 1.684 / 1.708 dB at 176.4 / 192 kHz, as on unfixed code: the two stacked three-notch sets leave band 23 (12.5-16 kHz) +4.55 dB. With the fourth section there it read 1.241 / 1.265 dB; 88.2 / 96 kHz pass either way (1.227 / 1.290 dB). | fourth section at 48 / 176.4 / 192 kHz / test divides out the notch difference / build ResidualTimeAlignment | (user, 2026-12-08) The fourth notch section runs at 48, 176.4 and 192 kHz; only 88.2 / 96 kHz (where the dynamics aliasing grid forced it) keep three notches, so BR-239 stays open only there. The BR-240 test is unchanged and must pass at every rate. T5.65 stays committed (user, 2026-12-08: keep). |
 | T5.27 (run 7) | prerequisite | The Seraphis transport reconfigure residual is not T5.27's code: HarmonicCloud's latched spectral target (targetRatio_, targetAmp_, committedRatio_, committedAmp_, targetCount_, hasTarget_) survives prepare() / reset(); the rows read -80.37 dB on the base and -79.89 with T5.27. Clearing it in HarmonicCloud::prepare makes every reconfigure row -600 dB with T5.27 applied; restoring fundamentalHz_ alone changes nothing. | T5.62 first, extended / T5.27 clears it / list the rows # BR-213 | (user, 2026-12-08) T5.62 runs first and also clears HarmonicCloud's latched spectral target in reset() / prepare() (not only fundamentalHz_); T5.27 waits for T5.62 and then relaunches unchanged. |
+| T5.5 (run 8) | prerequisite | The work is done; one non-rate row stays red: Seraphis transport\|reconfigure\|44.1k/512 -> 96k/64\|residual_peak_db = -78.658 dB (bar -80), the BR-213 HarmonicCloud latched state that T5.62 owns. Second question: the spectrum bar "within 1.5 dB" read as the probe's band_distance_db (RMS over the bands within 60 dB of the loudest): 0.92 / 0.82 dB at 96 / 192 kHz (was 6.84 / 8.79); worst single band (17, 2.8-3.6 kHz, ~57 dB down) 3.56 / 3.25 dB. | hold for T5.62 / list the row | (user, 2026-12-08) Hold T5.5 until T5.62 is merged (T5.62 committed in run 8); then re-run only Seraphis_BlockRate_Reconfigure_transport_1 by name, no rebuild. The RMS band_distance_db reading is accepted. T5.6, T5.18, T5.42 wait with it. |
+| T5.64 (run 8) | threshold_unmet | Ruling (C) cannot be met: no single Chua_Circuit trim meets the peak bar (at most -3.464 dB) and the RMS window (-18.72..-17.72 dBFS); the peak sits in OutputSafetyClipper's knee. 44.1k/512: trim 6.8 dB = -0.0025 / -15.20; 3.6 dB = -0.478 / -18.33; -2.0 dB = -4.135 / -23.91 (peak dB / RMS dBFS). | (A) ~3.6 dB, RMS only / (B) peak only / (C) other | (user, 2026-12-08) (A): a trim of about 3.6 dB judged on the RMS window only; the remaining peak (about -0.5 dB) is accepted as T5.48's move, like Step_Scanner's row. Render once at 3.5-3.7 dB to pick the value, regenerate only Chua_Circuit, re-run [D-144]. |
+| T5.66 (run 8) | threshold_unmet | The Contract (PolyBLEP or an equivalent residual) cannot meet -60 dB off-lattice at 44.1 kHz (3.1 kHz carrier; the 9th harmonic folds to 16.2 kHz). Square / Saw at 44.1k / 192k: naive -12.34 / -25.88, -8.98 / -22.55; polyBlep -32.03 / -75.51, -26.26 / -70.44; polyBlep4 x2 -45.73 / -89.42, -37.43 / -87.80 dB. | (A) polyBlep4, judged at 4x / (B) wavetable / (C) oversampled carrier | (user, 2026-12-08) (A): polyBlep4 scaled x2 from the shared core/polyblep.h; the -60 dB bar is judged at 176.4 and 192 kHz (Disrumpo runs RingSaturation at 4x: getRecommendedOversample); the 44.1 kHz figures are printed, not judged. Disrumpo_RingSaturationLinesByRate is unhidden and shown green by the batch verifier. |
+| T5.59 (run 8) | threshold_unmet | The matched read fixes the own bar (15/15, worst 0.032 dB/period; 44.1 kHz bit-identical; pitch unchanged) but (1) 48 kHz needs it (45 Hz cell 0.279 dB off on the base), which moves WaveguideString_RetuneIsInert's pinned 48 kHz render (metric 0.0803 vs 1e-4, checkpoint 0.0741 vs 1e-3); (2) BR-087's T5.49 level cells at 110 Hz go -0.574 / -0.527 / -0.692 dB at 96 / 176.4 / 192 kHz (base -0.213 / -0.184 / -0.103; bar 0.5), an onset-level gap the old read hid; (3) a Linear-read glide above 44.1 kHz costs 2.2-3.2x (192 kHz 29.2 -> 93.9 ns/sample). | re-capture / leave 48 kHz; land + new task / hold; accept / cheaper glide | (user, 2026-12-08) (1) keep the matched read at 48 kHz and re-capture RetuneIsInert's 48 kHz reference (its purpose is unchanged); (2) land T5.59; the onset level is new task T5.67, and the three 110 Hz cells are printed, not judged, until T5.67 restores the check; (3) accept the glide cost; the isolated CPU lane judges it, a red there becomes its own task. |
+| T5.61 (run 8) | scope | The blind sweep reads all 244 headers in primitives / processors / systems (178 hold float members), builds a drift test per suspect and runs alone (estimate 300 min). A static lint finds the candidate sites in seconds. | sweep as planned / lint first | (user, 2026-12-08) Lint first: new task T5.68 (rule + lint for float recursive state) runs before T5.61; T5.61 is re-cut into per-site tasks from T5.68's baseline hit list, not exclusive, each with its 192 kHz drift and 44.1 kHz move for the user's ruling. Its run-8 attempts were stopped before any work. |
+| T5.23 (run 8) | after_result | Backed out by the batch verifier: Profundum_PresetLoadUnderHeldNote (preset_rt_test.cpp:452), preset Fault Line, step(L, L + 20 ms) ratio 2.36958 (bar 2); 1.96858 without T5.23. | relaunch and fix / hold for a separate task | (user, 2026-12-08) Relaunch from f:/tmp/block-rate-fix/batch/T5.23.patch with this case as an extra bar: find why the preset-load step grows and fix it inside T5.23; the bar stays 2. |
+| T5.27 (run 8) | after_result | Backed out by the batch verifier: Iterum presets-rate-0\|preset:Granular/Whisper_Trail\|rate\|192k vs 44.1k\|peak_db = -0.605 dB (bar 0.5), unlisted; passes without T5.27. | relaunch and attribute / list it now | (user, 2026-12-08) Relaunch from f:/tmp/block-rate-fix/batch/T5.27.patch with the row in scope; the lane attributes it: its own defect is fixed, another finding's defect comes back to the user as a ruling to list the row under that finding. No row is added without a ruling. |
+| T5.25 (run 8) | after_result | Backed out by the batch verifier: Profundum preset:Resonant/Poly Swell\|rate\|192k vs 44.1k\|attack_ms = -5.25 ms (bar 4.24), unlisted; unchanged by backing out T5.27, passes without T5.25. | relaunch and attribute / list it now | (user, 2026-12-08) As T5.27 (run 8): relaunch from f:/tmp/block-rate-fix/batch/T5.25.patch with the row in scope and attribute it; the run-3 Membrum fixtureFingerprint38 re-capture goes back in with it. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -2077,7 +2085,7 @@ The send's first echo comes 1536 samples (34.83 ms at 44.1 kHz, 8.0 ms at 192 kH
 
 - Findings: BR-214 (low, CONFIRMED), BR-099 (medium, PLAUSIBLE)
 - Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, CPU, MACOS, VERIFY-FIRST
-- Prerequisites: T5.1, T2.1
+- Prerequisites: T5.1, T2.1, T5.62 (run-8 ruling, 2026-12-08)
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -2808,7 +2816,7 @@ One fitter that makes a section's magnitude match the 44.1 kHz response up to a 
 
 - **Findings:** RULE-1207-FLOAT-DRIFT-SWEEP (phase-5 regroup, user ruling 2026-12-07; root-cause map C3, shared-design 2.13 extended rule)
 - **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT, MACOS
-- **Prerequisites:** T5.25, T5.27, T5.38, T5.44
+- **Prerequisites:** T5.25, T5.27, T5.38, T5.44, T5.68 (run-8 ruling: lint first, then re-cut into per-site tasks)
 - **Model:** opus
 - **Runs alone:** yes
 - **Ruling:** after_result
@@ -2881,6 +2889,32 @@ T5.24 capped the sidechain at 2x at 88.2 / 96 kHz, where it aliases about as muc
 - **Touches:** `dsp/include/krate/dsp/primitives/ring_saturation.h`: RingSaturation::getCarrierSample, RingSaturation::nextCarrierSample, +; `dsp/tests/unit/primitives/ring_saturation_test.cpp`: +; `plugins/disrumpo/tests/dsp/type_rate_localisation_test.cpp`: Disrumpo_RingSaturationLinesByRate; `plugins/disrumpo/tests/block_rate_baseline.txt`: +
 
 The naive Square carrier aliases at the 176.4 kHz internal rate of a 44.1 kHz host (0.69 dB on Disrumpo's 316.2 Hz ring line), so the 44.1 kHz reference is the odd one out. A PolyBLEP-style residual band-limits Square and Saw; the 44.1 kHz render of those carriers moves (ruled), every other carrier stays byte-identical, and the Disrumpo ring-lines test is unhidden. [Brief](tasks/T5.66.md)
+
+### T5.67 — Shared: WaveguideString's onset level matches 44.1 kHz at high rates
+
+- **Findings:** RULE-1207-WAVEGUIDE-LOOP-LEVEL (run-8 ruling, user 2026-12-08)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, MACOS
+- **Prerequisites:** T5.59
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/processors/waveguide_string.h`: WaveguideString::noteOn, +; `dsp/tests/unit/processors/waveguide_string_test.cpp`: BR-087 WaveguideString: a low note excites its whole loop at every rate, +
+
+T5.59's matched read uncovered an onset-level gap at high rates (110 Hz: -0.57 / -0.53 / -0.69 dB at 96 / 176.4 / 192 kHz). Find whether the burst, the excitation shaping or the first loop pass carries it, fix it above 44.1 kHz only and restore the check T5.59 left printed. [Brief](tasks/T5.67.md)
+
+### T5.68 — Shared: recursive state stays double, and a lint keeps it so
+
+- **Findings:** RULE-1208-FLOAT-STATE-GUARD (run-8 ruling, user 2026-12-08)
+- **Flags:** none
+- **Prerequisites:** T5.27
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 120 min
+- **Touches:** `dsp/CLAUDE.md`: +; `.github/workflows/ci.yml`: +; `tools/hooks/guard-ci-gates.js`: +; `tools/lint-float-recursive-state.js` (new); `tools/lint-float-recursive-state-baseline.json` (new)
+
+Recursive per-sample state (smoother, phase, slow envelope, low-cutoff filter state) is double; samples, buffers and SIMD lanes stay float. A ratchet lint with a reasoned marker holds the rule in CI and the commit gate; its hit list is T5.61's work list. [Brief](tasks/T5.68.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 
