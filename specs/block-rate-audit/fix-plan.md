@@ -228,11 +228,11 @@ Iterum (`Processor::process`, 152 lines), Vorago (154) and Profundum (220) are s
 | 2 | Shared components | Build each shared component of the design with its own unit tests and fix the block-size defects inside existing shared DSP headers, without changing any plugin's process path. | 26 | 4200 min (70 h) |
 | 3 | Adoption | Move every plugin's process path onto the shared slicer, automation, cursor, transport, bus view and clocks in three steps per plugin, deleting the private code each replaces. | 46 | 10455 min (174.25 h) |
 | 4 | Plugin-local fixes | Fix the block-size causes that exist in one plugin only, high severity first, and re-measure the block rows that were not localised. | 12 | 2550 min (42.5 h) |
-| 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 64 | 13770 min (229.5 h) |
+| 5 | Sample-rate corrections | Bring every rate other than 44.1 kHz to the 44.1 kHz behaviour in physical units (FFT sizes, latency, per-sample constants, precision) while the 44.1 kHz render stays, then re-measure the rate rows that were not localised. | 65 | 13920 min (232 h) |
 | 6 | Host contract, re-configuration, state and test gaps | Make a re-prepared or re-activated instance render what a fresh one renders, close the host-contract and state leftovers, and extend the existing partition tests with automation. | 17 | 3240 min (54 h) |
 | 7 | Close | Delete the migration switches, leave every baseline empty or tied to a recorded ruling, and bring the project documentation and the changelogs in line with what shipped. | 4 | 750 min (12.5 h) |
 | 8 | Versions and changelogs | Bump every affected plugin by one patch version and date its changelog section (user request, 2026-12-03). | 1 | 60 min (1 h) |
-| | Total | | 184 | 37125 min (618.75 h) |
+| | Total | | 185 | 37275 min (621.25 h) |
 
 Estimates are working time for one agent, including the capped build, the sharded gate, pluginval and clang-tidy. They exclude waiting for a ruling and the integrator's merged gate after each wave.
 
@@ -381,6 +381,9 @@ Tasks that stop for the user's ruling
 | T5.27 (run 5) | after_result | With the shared smoother in double, two float transcriptions of it (HarmonicCloud drift / mutation lanes, EntropyProcessor decoherence bank) race the 1e-4 snap more often against BrownianDrift: breach rate 11.5-13.6 % and 3.8 % against a 2 % bar; the lane loosened the bars to 20 % / 6 %. | widen T5.27 to double copies / accept the loosened bars / loosen now, restore later | (user, 2026-12-07) Widen T5.27: harmonic_cloud.h and entropy_processor.h keep their smoother transcriptions in double too, so both bars stay at 2 %; the loosening is reverted. Seraphis and every EntropyProcessor consumer move by about 1e-6 (fingerprint compare). |
 | T5.23 (run 5) | blocked | Ruling (b) works as a filter (fourth section within 0.012 dB of the 44.1 kHz set, cut only) but VoiceEngine_DynamicsAliasingGrid MIDI 40 / 96 kHz reads -73.2 dBFS (bar -80; -93.1 without it). The aliasing is made in MassDynamics, whose sidechain T5.24 caps at 2x at 88.2 / 96 kHz; (a) and the one-notch refit failed the same cell (-60.1 / -72.5). | MassDynamics 4x at 96k / fourth section at 48 kHz only / close BR-239 as documented | (user, 2026-12-07) Keep (b). New shared task T5.65: MassDynamics' sidechain runs 4x at 88.2 / 96 kHz (176.4 / 192 kHz stay off); T5.23 waits for it, then re-harvests the 48 kHz VoiceEngine_DeterminismFingerprint. |
 | T5.51 (run 5) | blocked | Both ruled parts work (192 kHz loop gain -12.35 -> -1.28 %, -40 dB time -19.6 -> -1.35 %; Simple within 0.4 %, pitch 0 within 0.1 %), but PitchSync misses the 2 % bar at 96 kHz gain (-2.31 %) and 48 kHz time (-2.13 %), and at 44.1 kHz alone moving the burst by 2 / 5 samples moves the -40 dB time by 3.4 / 5.3 %. | median of placements / 2 % on Simple and pitch 0 only / accept as is | (user, 2026-12-07) The bar stays 2 %; at every rate, the 44.1 kHz reference included, loop gain and -40 dB time are read as the median over several burst placements (for example 8 starts spread over 1 ms). |
+| T5.23 (run 6) | blocked | With T5.65 in the base the MIDI 40 / 96 kHz on4x cell still reads -73.44 dBFS (bar -80; on2x -73.20, off -50.01; -93.05 without the fourth section). The attribution probe puts the term in MassDynamics' compressor (comp-off -133.8 dBFS), not its sidechain rate; a double-precision fourth section reads the same. | new MassDynamics compressor task / fourth section at 48 kHz only / close BR-239 as documented | (overnight 2026-12-08, the recommended answer, per the user's standing instruction) (B): the fourth notch section runs at 48 kHz only; 88.2 kHz and up keep the three notches (band distance there 0.46 / 0.51 dB, within the 1.5 dB bar; BR-239 stays open above 48 kHz, at most 0.42 dB per set at 16 kHz). The BR-113 taper and the refuted BR-240 test stay. T5.65 stays committed. |
+| T5.57 (run 6) | scope | Nothing is left in the Disrumpo adapter: a RingSaturation replica on the captured input matches the plugin bit for bit. Left: (1) the tracker reads the first half-period after a silence across the silence (20 Hz), a 44.1 kHz defect too; (2) the carrier free-runs for the band's shaper-input lag, which differs in seconds by rate; (3) the 316.2 Hz chirp line is 0.92-1.17 dB under 44.1 kHz, whose reference carries 0.69 dB of naive-Square aliasing and 0.68 dB from its band input. | (1) accept / (2) accept / (3) band-limited carrier task or alias-free reference | (overnight 2026-12-08, the recommended answer, per the user's standing instruction) (1) accepted in this task: after a silence longer than the longest tracked half-period the first loud sample only sets the sign; moves 44.1 kHz Track / Harmonic renders after a silence (type-17 burst RMS -15.081 -> -15.482 dBFS). (2) accepted in this task: a phase-only RingSaturation setter, 44.1 kHz unchanged. ring_saturation.h joins the touches. (3) (a): new shared task T5.66 band-limits the Square / Saw carrier (moves 44.1 kHz); Disrumpo_RingSaturationLinesByRate stays hidden until T5.66 lands. The line is never exempted. |
+| T5.64 (run 6) | threshold_unmet | The brief's D-144 procedure and its fingerprint bar ask for opposite trims: T5.48 moved D-144 pink noise by +0.26 / +0.01 dB but the 44.1k/512 fingerprint by +3.02 dB RMS / +3.46 dB peak (Chua_Circuit) and +0.70 dB peak with RMS unchanged (Step_Scanner); the trim sits before a compressive soft clipper. | D-144 / fingerprint / Chua by fingerprint, Step_Scanner unchanged | (overnight 2026-12-08, the recommended answer, per the user's standing instruction) (C): Chua_Circuit's trim is found by rendering so its fingerprint peak is at most -3.464 dB and its RMS within 0.5 dB of -18.22 dBFS (about 3.5-3.8 dB; its D-144 RMS ends about 3 dB under the pre-T5.48 value, accepted). Step_Scanner keeps 8.6 dB; its +0.70 dB fingerprint peak row is accepted as T5.48's move. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -2686,7 +2689,7 @@ Innexus tracks a 100 Hz sawtooth one octave low at 48 kHz in both latency modes 
 
 - **Findings:** RULE-1207-SHIMMER-LOOP (closes BR-167, moved from T5.36 by the overnight ruling, 2026-12-07)
 - **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT
-- **Prerequisites:** T5.36, T5.60 (phase-5 regroup, 2026-12-07)
+- **Prerequisites:** T5.36, T5.60 (phase-5 regroup, 2026-12-07), T5.52 (run-6 batch verifier, 2026-12-08: T5.51 exposed re-prepare heap corruption in Iterum Reconfigure sweep-noise)
 - **Model:** opus
 - **Runs alone:** no
 - **Ruling:** none
@@ -2769,7 +2772,7 @@ With the residual and physical paths muted, Innexus's harmonic path alone drifts
 - **Runs alone:** no
 - **Ruling:** none
 - **Estimate:** 180 min
-- **Touches:** `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: *; `plugins/disrumpo/src/dsp/distortion_adapter.h`: *; `plugins/disrumpo/src/dsp/band_processor.h`: *; `plugins/disrumpo/tests/dsp/type_rate_localisation_test.cpp`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +
+- **Touches:** `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: *; `plugins/disrumpo/src/dsp/distortion_adapter.h`: *; `plugins/disrumpo/src/dsp/band_processor.h`: *; `plugins/disrumpo/tests/dsp/type_rate_localisation_test.cpp`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `dsp/include/krate/dsp/primitives/ring_saturation.h`: RingSaturation::updateFrequencyTracker, + (run-6 ruling); `dsp/tests/unit/primitives/ring_saturation_test.cpp`: + (run-6 ruling)
 
 Type-17 Ring Saturation's burst level and 440 Hz line move with the rate in Disrumpo (-14.5 / -17.9 / -14.7 / -17.3 dBFS), while RingSaturation alone matches within 0.001 dB: the cause is the plugin's ring path. [Brief](tasks/T5.57.md)
 
@@ -2863,6 +2866,19 @@ T5.48's wet-path fade lets more dry signal through on presets whose drive crosse
 - **Touches:** `dsp/include/krate/dsp/systems/mass_dynamics.h`: MassDynamics::effectiveFactorFor, MassDynamics::prepare, MassDynamics::setOversamplingFactor, BassCompressor::prepare, +; `dsp/tests/unit/systems/mass_dynamics_oversampling_test.cpp`: MassDynamics_OversamplingFactorFallback, MassDynamics_OversamplingActiveRange, +; `plugins/profundum/tests/block_rate_baseline.txt`: +
 
 T5.24 capped the sidechain at 2x at 88.2 / 96 kHz, where it aliases about as much as its 44.1 kHz 2x cell once T5.23's fourth notch section gives it a 44.1 kHz-like input. A separate 384 kHz sidechain-rate limit lets it run 4x at 88.2 / 96 kHz; the base-rate clamp stays 192 kHz, 176.4 / 192 kHz stay off and 44.1 / 48 kHz stay bit-identical. [Brief](tasks/T5.65.md)
+
+### T5.66 — Shared: RingSaturation's Square and Saw carriers are band-limited
+
+- **Findings:** RULE-1208-RING-CARRIER-ALIAS (ruling at T5.57, overnight 2026-12-08)
+- **Flags:** REFERENCE-SOUND, BASELINE
+- **Prerequisites:** T5.57
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 150 min
+- **Touches:** `dsp/include/krate/dsp/primitives/ring_saturation.h`: RingSaturation::getCarrierSample, RingSaturation::nextCarrierSample, +; `dsp/tests/unit/primitives/ring_saturation_test.cpp`: +; `plugins/disrumpo/tests/dsp/type_rate_localisation_test.cpp`: Disrumpo_RingSaturationLinesByRate; `plugins/disrumpo/tests/block_rate_baseline.txt`: +
+
+The naive Square carrier aliases at the 176.4 kHz internal rate of a 44.1 kHz host (0.69 dB on Disrumpo's 316.2 Hz ring line), so the 44.1 kHz reference is the odd one out. A PolyBLEP-style residual band-limits Square and Saw; the 44.1 kHz render of those carriers moves (ruled), every other carrier stays byte-identical, and the Disrumpo ring-lines test is unhidden. [Brief](tasks/T5.66.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 

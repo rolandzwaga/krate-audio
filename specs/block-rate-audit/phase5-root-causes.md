@@ -29,6 +29,7 @@ shared home, so the remaining tasks fix causes rather than the rows they show up
 | T5.57 | Disrumpo ring path | plugin wiring + T5.63 | Waits for T5.63 (run 4); then the 48 kHz offset in BandProcessor |
 | T5.65 | MassDynamics sidechain 4x at 88.2 / 96 kHz | C2 (aliasing of a 2x sidechain on a 44.1 kHz-like input) | New (run 5, 2026-12-07); T5.23 waits for it |
 | T5.64 | Disrumpo Chua_Circuit / Step_Scanner trims | follow-up of T5.48 (drive-gate fade) | New (run 5, 2026-12-07); waits for T5.48 |
+| T5.66 | RingSaturation band-limited Square / Saw carrier | C2 (naive-carrier aliasing at the 44.1 kHz reference) | New (run 6, 2026-12-08); waits for T5.57 |
 | T5.61 | Float-precision sweep | C3 | New |
 | T5.25, T5.27, T5.38, T5.44 | Envelope, smoother, Duffing, allpass precision | C3 | Unchanged rulings; T5.61 excludes their sites. T5.27 (run 4): stagnation snap replaces the ulp term |
 | T5.62 (was T6.1) | Seraphis / Vorago reset equals fresh | C4 | Moved from phase 6 |
