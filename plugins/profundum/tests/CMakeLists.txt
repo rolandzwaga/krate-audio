@@ -56,6 +56,7 @@ add_executable(profundum_tests
     integration/preset_state_paths_test.cpp   # state-path-audit: the shared probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     unit/block_rate_test.cpp           # block-size / sample-rate probe (block_rate_probe.h)
+    integration/rate_stage_attribution_test.cpp   # block-rate T5.43 (BR-228, BR-242, BR-230)
     integration/preset_rt_test.cpp
     integration/preset_probe_test.cpp
     integration/preset_showcase_test.cpp

@@ -184,6 +184,8 @@ public:
     /// Fundamental range in Hz (FR-013).
     static constexpr float kMinFundamentalHz = 20.0f;
     static constexpr float kMaxFundamentalHz = 4000.0f;
+    /// Construction fundamental; reset() returns to it (design 2.20).
+    static constexpr float kDefaultFundamentalHz = 220.0f;
 
     /// Pitch-jump crossfade length (FR-013, `…bank.h:81`).
     static constexpr float kCrossfadeTimeSec = 0.003f;
@@ -310,8 +312,23 @@ public:
         prepared_ = true;
     }
 
-    /// @brief Silence all partial state without changing configuration (RT-safe).
+    /// @brief Silence all partial state and the played pitch; keep every other
+    ///        setter value (RT-safe).
+    ///
+    /// Run state is cleared to what a never-used cloud holds (design 2.20): the
+    /// fundamental a noteOn owner set returns to kDefaultFundamentalHz, and the
+    /// latched spectral target (target, committed values, count, flag) is
+    /// dropped, so the next setFundamentalHz / setSpectralTarget acts exactly as
+    /// on a fresh cloud. prepare() ends here, so it clears the same state.
     void reset() noexcept {
+        fundamentalHz_ = kDefaultFundamentalHz;
+        targetRatio_.fill(0.0f);
+        targetAmp_.fill(0.0f);
+        committedRatio_.fill(0.0f);
+        committedAmp_.fill(0.0f);
+        targetCount_ = 0;
+        hasTarget_ = false;
+
         currentAmplitude_.fill(0.0f);
         targetAmplitude_.fill(0.0f);
         envValue_.fill(0.0f);
@@ -2077,8 +2094,8 @@ private:
     /// targetRatio_/targetAmp_ (deviation D14). Written only inside
     /// recalculateFrequencies()/recalculateAmplitudes(), and only for slots those
     /// functions actually recomputed, so the comparison baseline can never drift
-    /// away from the values the audio path is using. reset() marks every slot
-    /// dirty, so they re-synchronise there and need no separate clearing.
+    /// away from the values the audio path is using. reset() clears them with
+    /// the target (run state, design 2.20).
     alignas(32) std::array<float, kMaxPartials> committedRatio_{};
     alignas(32) std::array<float, kMaxPartials> committedAmp_{};
     std::uint64_t freqSlotDirty_ = 0;  ///< FR-085 lever 3, one bit per partial
@@ -2089,7 +2106,8 @@ private:
     /// calls with different counts can agree on their first `count` floats and
     /// still describe different spectra.
     std::size_t targetCount_ = 0;
-    /// NOT cleared by reset() — a spectral target is CONFIGURATION, like Richness.
+    /// Cleared by reset() and prepare(): the latched target is run state (design
+    /// 2.20, run-7 ruling 2026-12-08); the owner supplies it again per chunk.
     bool hasTarget_ = false;
 
     // --- two drift lane banks (plan §4.5) ---
@@ -2129,7 +2147,7 @@ private:
     std::uint64_t driftReadCount_ = 0;  ///< SC-015 clause 2(b) test hook
 
     // --- parameter shadows (FR-003 defaults: neutral everywhere but f0/richness) ---
-    float fundamentalHz_ = 220.0f;
+    float fundamentalHz_ = kDefaultFundamentalHz;
     /// Full Richness by default: N(1) = 64, so every partial index is active
     /// before any setter runs. Two consequences depend on it. (1) FR-008's
     /// solo/mask facility — which is also SC-001's and SC-002's measurement tool —

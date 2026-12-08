@@ -5,6 +5,7 @@ presets-rate-0|preset:Freeze/Harmonic_Bed|rate|48k vs 44.1k|centroid_pct  # unas
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|48k vs 44.1k|peak_db  # unassigned
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|48k vs 44.1k|rms_db  # unassigned
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|96k vs 44.1k|centroid_pct  # unassigned
+presets-rate-0|preset:Freeze/Harmonic_Bed|rate|96k vs 44.1k|peak_db  # BR-045 ruled 2026-12-02
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|96k vs 44.1k|rms_db  # unassigned
 presets-rate-0|preset:Granular/Cloud_Nine|rate|96k vs 44.1k|peak_db  # unassigned
 presets-rate-0|preset:Shimmer/Vocal_Halo|rate|192k vs 44.1k|correlation  # unassigned
@@ -37,7 +38,6 @@ presets-rate-1|preset:PingPong/Synth_Panorama|rate|192k vs 44.1k|centroid_pct  #
 presets-rate-1|preset:PingPong/Synth_Panorama|rate|96k vs 44.1k|centroid_pct  # unassigned
 presets-rate-1|preset:Reverse/Ghostly|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-1|preset:Reverse/Ghostly|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-1|preset:Shimmer/Dark_Shimmer|rate|192k vs 44.1k|correlation  # unassigned
 presets-rate-1|preset:Shimmer/Dark_Shimmer|rate|192k vs 44.1k|peak_db  # unassigned
 presets-rate-1|preset:Shimmer/Dark_Shimmer|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-1|preset:Shimmer/Dark_Shimmer|rate|48k vs 44.1k|correlation  # unassigned
@@ -84,12 +84,19 @@ presets-rate-2|preset:MultiTap/Cascading_Echoes|rate|96k vs 44.1k|release_ms  # 
 presets-rate-2|preset:Reverse/Long_Tail_Reverse|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-2|preset:Reverse/Long_Tail_Reverse|rate|96k vs 44.1k|centroid_pct  # unassigned
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|centroid_pct  # BR-006, BR-123 ruled 2026-12-02
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|correlation  # BR-006, BR-123 ruled 2026-12-02
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|peak_db  # unassigned
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|release_ms  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|centroid_pct  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|correlation  # BR-006, BR-123 ruled 2026-12-02
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|peak_db  # unassigned
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|centroid_pct  # unassigned
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|correlation  # BR-006, BR-123 ruled 2026-12-02
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|peak_db  # unassigned
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|release_ms  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|192k vs 44.1k|peak_db  # BR-165
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|192k vs 44.1k|release_ms  # BR-165
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|48k vs 44.1k|onset_ms[2]  # BR-165
@@ -167,6 +174,7 @@ presets-rate-4|preset:Tape/Worn_Cassette|rate|192k vs 44.1k|onset_ms[2]  # BR-16
 presets-rate-4|preset:Tape/Worn_Cassette|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-4|preset:Tape/Worn_Cassette|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|192k vs 44.1k|centroid_pct  # unassigned
+presets-rate-5|preset:Freeze/Fifths_Drone|rate|192k vs 44.1k|peak_db  # BR-045 ruled 2026-12-02
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|192k vs 44.1k|rms_db  # unassigned
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|48k vs 44.1k|centroid_pct  # unassigned
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|48k vs 44.1k|rms_db  # unassigned
@@ -241,17 +249,11 @@ presets-rate-7|preset:Shimmer/Bright_Stars|rate|192k vs 44.1k|echo_ms[2]  # unas
 presets-rate-7|preset:Shimmer/Bright_Stars|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-7|preset:Shimmer/Bright_Stars|rate|48k vs 44.1k|correlation  # unassigned
 presets-rate-7|preset:Shimmer/Bright_Stars|rate|48k vs 44.1k|echo_ms[0]  # unassigned
-presets-rate-7|preset:Shimmer/Bright_Stars|rate|48k vs 44.1k|echo_ms[3]  # unassigned
 presets-rate-7|preset:Shimmer/Bright_Stars|rate|48k vs 44.1k|release_ms  # unassigned
-presets-rate-7|preset:Shimmer/Bright_Stars|rate|96k vs 44.1k|echo_ms[3]  # unassigned
-presets-rate-7|preset:Shimmer/Subtle_Shine|rate|192k vs 44.1k|correlation  # unassigned
-presets-rate-7|preset:Shimmer/Subtle_Shine|rate|192k vs 44.1k|peak_db  # unassigned
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|48k vs 44.1k|correlation  # unassigned
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|48k vs 44.1k|peak_db  # unassigned
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|48k vs 44.1k|release_ms  # unassigned
-presets-rate-7|preset:Shimmer/Subtle_Shine|rate|96k vs 44.1k|correlation  # unassigned
-presets-rate-7|preset:Shimmer/Subtle_Shine|rate|96k vs 44.1k|peak_db  # unassigned
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|96k vs 44.1k|release_ms  # unassigned
 presets-rate-7|preset:Spectral/Rainbow_Scatter|rate|192k vs 44.1k|centroid_pct  # BR-165
 presets-rate-7|preset:Spectral/Rainbow_Scatter|rate|192k vs 44.1k|peak_db  # BR-165
@@ -287,7 +289,6 @@ rate192-mode-shimmer|mode-shimmer|rate|192k vs 44.1k|pitch_cents[0]  # BR-167
 rate192-mode-shimmer|mode-shimmer|rate|192k vs 44.1k|release_ms  # unassigned
 rate192-mode-spectral|mode-spectral|rate|192k vs 44.1k|peak_db  # BR-165
 rate192-sweep-noise|sweep-noise|rate|192k vs 44.1k|peak_db  # unassigned
-rate192-transport|transport|rate|192k vs 44.1k|peak_db  # unassigned
 rate48-automation|automation|rate|48k vs 44.1k|centroid_pct  # unassigned
 rate48-feedback-max|feedback-max|rate|48k vs 44.1k|band_distance_db  # unassigned
 rate48-mode-digital|mode-digital|rate|48k vs 44.1k|band_distance_db  # BR-011, BR-163

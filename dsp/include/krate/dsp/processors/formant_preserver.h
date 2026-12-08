@@ -75,13 +75,12 @@ public:
         cepstrum_.resize(fftSize, 0.0f);
         envelope_.resize(numBins_, 1.0f);
         complexBuf_.resize(numBins_);
-
-        // Calculate quefrency cutoff in samples
-        setQuefrencyMs(kDefaultQuefrencyMs);
-
-        // Generate Hann window for smooth liftering
+        // Sized for this frame BEFORE setQuefrencyMs() fills it: a re-prepare at a
+        // larger frame wrote past the old window's end (block-rate audit T5.52)
         lifterWindow_.resize(fftSize, 0.0f);
-        updateLifterWindow();
+
+        // Calculate quefrency cutoff in samples; generates the Hann lifter window
+        setQuefrencyMs(kDefaultQuefrencyMs);
     }
 
     /// @brief Reset internal state

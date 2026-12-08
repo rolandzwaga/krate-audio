@@ -326,6 +326,24 @@ public:
         randomCounter_ = static_cast<int>(std::lround(static_cast<double>(state.randomCounter) * scale));
     }
 
+    /// @brief Move the carrier phase by its current frequency times @p seconds (negative: back) and
+    /// change nothing else: unlike setCarrierState the zero-crossing tracker runs on, with no
+    /// resync hold. An owner whose input reaches this instance a different time after the carrier
+    /// starts than it does at the voicing reference rate calls it after prepare() / reset() with
+    /// that difference, so the carrier meets the signal at the same phase at every rate
+    /// (block-rate audit T5.57).
+    void advanceCarrierPhase(double seconds) noexcept {
+        double freq = 0.0;
+        switch (freqMode_) {
+            case RSFreqMode::Fixed: freq = carrierFreqHz_; break;
+            case RSFreqMode::Harmonic: freq = static_cast<double>(trackedFreq_) * harmonicRatio_; break;
+            case RSFreqMode::Track: freq = trackedFreq_; break;
+            case RSFreqMode::Random: freq = randomCurrent_; break;
+        }
+        const double moved = phase_ + freq * seconds;
+        phase_ = moved - std::floor(moved);
+    }
+
     /// @brief Rate prepare() was given (at least 1000 Hz).
     [[nodiscard]] double getSampleRate() const noexcept {
         return sampleRate_;
@@ -514,7 +532,8 @@ private:
     /// half-period is measured in time and reads the same frequency at every rate. An input below
     /// kTrackerSilenceThreshold is silence: it is skipped and the tracked frequency holds; a
     /// silence longer than the longest tracked half-period re-syncs the tracker, so the period
-    /// that spans it is not read as a frequency (block-rate audit T5.63).
+    /// that spans it is not read as a frequency (block-rate audit T5.63), and the first loud
+    /// sample after it only sets the sign (T5.57).
     void updateFrequencyTracker(float input) noexcept {
         if (freqMode_ != RSFreqMode::Track && freqMode_ != RSFreqMode::Harmonic) return;
 
@@ -529,7 +548,13 @@ private:
         }
         if (std::abs(input) < kTrackerSilenceThreshold) return;  // silence: no crossing, the frequency holds
         if (static_cast<double>(samplesSinceLoud_) > sampleRate_ / (2.0 * static_cast<double>(kMinTrackedFreqHz))) {
-            trackerSynced_ = false;  // after a long silence the next crossing starts a new count
+            // After a long silence the next crossing starts a new count. This first loud sample
+            // only sets the sign: against the last loud sample before the silence it would read a
+            // crossing spread across the silence (block-rate audit T5.57)
+            trackerSynced_ = false;
+            lastSample_ = input;
+            samplesSinceLoud_ = 0;
+            return;
         }
 
         const bool currentPositive = input >= 0.0f;

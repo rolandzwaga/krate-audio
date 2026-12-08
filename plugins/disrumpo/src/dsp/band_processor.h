@@ -1121,10 +1121,34 @@ private:
     /// oversampled, the upsampler's half of the oversampler's group delay (the up and down
     /// filters are the same IIR, so each carries half).
     [[nodiscard]] double shaperInputDelay(const Lane& lane) const noexcept {
-        const PathPlan plan =
-            planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift, lane.driven);
+        return shaperInputDelay(
+            planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift, lane.driven));
+    }
+
+    /// @brief Host samples from the band input to the shapers of a lane on @p plan.
+    [[nodiscard]] double shaperInputDelay(const PathPlan& plan) const noexcept {
         const double up = plan.clocked > 1 ? 0.5 * oversamplerGroupDelay_[factorIndex(plan.clocked)] : 0.0;
         return plan.wait + up;
+    }
+
+    /// @brief How much later (seconds) the shapers of a lane on @p plan would see the band input
+    /// at 44.1 kHz than at this rate (block-rate audit T5.57): the same host samples of delay,
+    /// with the 44.1 kHz minimax alignment offset in place of this rate's, at 44.1 kHz. A carrier
+    /// that starts with the band input and free-runs until the signal arrives (Ring Saturation)
+    /// is moved on by its frequency times this, so it meets the signal at the 44.1 kHz phase.
+    /// 0 at 44.1 kHz and for a bypassed band.
+    [[nodiscard]] double carrierLeadSeconds(const PathPlan& plan, const Lane& lane) const noexcept {
+        if (sampleRate_ == Krate::DSP::kVoicingReferenceRateHz || plan.clocked < 1) {
+            return 0.0;
+        }
+        const double delay = shaperInputDelay(plan);
+        double referenceDelay = delay;
+        if (plan.clocked > 1) {
+            const bool fourXPresent = lane.contextSet ? lane.fourX : canReach4x();
+            referenceDelay += minimaxAlignmentOffset(plan.clocked, Krate::DSP::kVoicingReferenceRateHz, fourXPresent) -
+                              alignmentOffsetFor(plan.clocked, lane.contextSet, lane.fourX);
+        }
+        return referenceDelay / Krate::DSP::kVoicingReferenceRateHz - delay / sampleRate_;
     }
 
     /// @brief Aligned latency of the single-type adapter, in clocked samples.
@@ -1320,6 +1344,15 @@ private:
         const PathPlan plan =
             planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift, lane.driven);
         lane.mode = plan.clocked;
+        if (plan.clocked >= 1) {
+            // Before setClockFactor: a re-rate restarts the shapers' Ring Saturation carriers
+            const double lead = carrierLeadSeconds(plan, lane);
+            for (size_t c = 0; c < 2; ++c) {
+                for (size_t k = 0; k < kHomeSlots; ++k) {
+                    if (DistortionAdapter* adapter = slotOf(lane, c, k)) adapter->setCarrierLead(lead);
+                }
+            }
+        }
         if (plan.clocked <= 1) {
             if (plan.clocked == 1) {
                 setClockFactor(lane, 1);

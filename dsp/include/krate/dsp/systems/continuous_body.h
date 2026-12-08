@@ -1241,7 +1241,11 @@ public:
         prepared_ = true;
     }
 
-    /// @brief Clear all internal state; leave every parameter unchanged.
+    /// @brief Clear all internal state and the note frequency; leave every other
+    ///        parameter unchanged.
+    ///
+    /// The note frequency is run state (the pitch a noteOn owner set, design
+    /// 2.20): it returns to kDefaultNoteHz, as on a never-used body.
     ///
     /// Real-time safe. Abandons any crossfade the same way prepare() does, snaps
     /// every smoother to its target, and clears every applied-value shadow so the
@@ -1320,6 +1324,11 @@ public:
             slot.appliedCombFb.fill(0.0f);
             slot.appliedCombDamp = 0.0f;
         }
+
+        // The note frequency is run state (design 2.20): back to the
+        // construction pitch, so the next setNoteFrequencyHz glides from it
+        // exactly as on a fresh body.
+        noteHz_ = kDefaultNoteHz;
 
         // Snap every smoother to the target implied by the (unchanged) parameters.
         refreshSmootherTargets();

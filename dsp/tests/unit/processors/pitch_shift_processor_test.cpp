@@ -4060,3 +4060,130 @@ TEST_CASE("PhaseVocoderPitchShifter_NoAllocationAfterPrepareAtEveryRate",
         CHECK(scope.getAllocationCount() == 0);
     }
 }
+
+// =============================================================================
+// Re-prepare memory safety (block-rate audit T5.52, design 2.23): every buffer
+// is sized for the frame of the rate it is re-prepared at, before any code can
+// index it. FormantPreserver::prepare filled its lifter window at the NEW frame
+// size while the window still had the OLD one, writing past the vector's end on
+// every re-prepare to a larger frame (PhaseVocoderPitchShifter 4096 -> 16384,
+// SpectralFreezeOscillator 1024 -> 4096): heap corruption that a Debug build's
+// vector bounds check reports and a Release build crashes on later, at a free.
+// The write lands a whole frame past the end, beyond ASan's redzone.
+// =============================================================================
+
+#include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/systems/harmonizer_engine.h>
+
+namespace {
+
+struct ReprepareStep {
+    double fs;
+    std::size_t block;
+};
+
+// Design 2.23's sequence: up in rate, down in block size, up to the largest frame, back to the reference.
+constexpr std::array<ReprepareStep, 5> kReprepareSequence{{
+    {44100.0, 512}, {96000.0, 64}, {192000.0, 8192}, {44100.0, 512}, {48000.0, 1}}};
+
+// 0.3 s of a 220 Hz tone plus a little noise at fs.
+std::vector<float> reprepareInput(double fs) {
+    const auto n = static_cast<std::size_t>(0.3 * fs);
+    std::vector<float> x(n);
+    std::minstd_rand rng(7);
+    std::uniform_real_distribution<float> noise(-0.05f, 0.05f);
+    for (std::size_t i = 0; i < n; ++i) {
+        x[i] = 0.25f * static_cast<float>(std::sin(2.0 * 3.141592653589793 * 220.0 * static_cast<double>(i) / fs)) +
+               noise(rng);
+    }
+    return x;
+}
+
+bool allFinite(const std::vector<float>& v) {
+    return std::all_of(v.begin(), v.end(), [](float s) { return Krate::DSP::detail::isFinite(s); });
+}
+
+}  // namespace
+
+TEST_CASE("FormantPreserver_ReprepareAtLargerAndSmallerFramesEqualsFresh",
+          "[processors][formant][rate][reprepare]") {
+    // The frames PhaseVocoderPitchShifter and SpectralFreezeOscillator prepare it with across the rates.
+    constexpr std::array<std::pair<std::size_t, double>, 6> kFrames{{
+        {4096, 44100.0}, {8192, 96000.0}, {16384, 192000.0}, {4096, 44100.0}, {1024, 48000.0}, {4096, 192000.0}}};
+    FormantPreserver reprepared;
+    for (const auto& [fftSize, fs] : kFrames) {
+        INFO("fftSize " << fftSize << " at " << fs << " Hz");
+        reprepared.prepare(fftSize, fs);
+        FormantPreserver fresh;
+        fresh.prepare(fftSize, fs);
+
+        const std::size_t numBins = fftSize / 2 + 1;
+        std::vector<float> mags(numBins);
+        for (std::size_t k = 0; k < numBins; ++k) {
+            mags[k] = 1.0f / (1.0f + 0.01f * static_cast<float>(k)) + 0.001f;
+        }
+        std::vector<float> envReprepared(numBins, 0.0f);
+        std::vector<float> envFresh(numBins, 0.0f);
+        reprepared.extractEnvelope(mags.data(), envReprepared.data());
+        fresh.extractEnvelope(mags.data(), envFresh.data());
+        REQUIRE(reprepared.numBins() == numBins);
+        CHECK(allFinite(envReprepared));
+        CHECK(envReprepared == envFresh);
+    }
+}
+
+TEST_CASE("PhaseVocoderPitchShifter_ReprepareSequenceIsMemorySafe",
+          "[processors][pitch_shift][phase_vocoder][rate][reprepare]") {
+    for (const bool formant : {false, true}) {
+        INFO("formant preservation " << formant);
+        PhaseVocoderPitchShifter shifter;
+        shifter.setFormantPreserve(formant);
+        shifter.setPhaseReset(true);
+        for (const auto& step : kReprepareSequence) {
+            INFO("re-prepared at " << step.fs << " Hz, block " << step.block);
+            shifter.prepare(step.fs, step.block);
+            REQUIRE(shifter.fftSize() == rateScaledPow2(PhaseVocoderPitchShifter::kFFTSize, step.fs));
+            const auto in = reprepareInput(step.fs);
+            std::vector<float> out(in.size(), 0.0f);
+            for (std::size_t pos = 0; pos < in.size(); pos += step.block) {
+                const std::size_t len = std::min(step.block, in.size() - pos);
+                shifter.process(in.data() + pos, out.data() + pos, len, 1.4983f);
+            }
+            CHECK(allFinite(out));
+            // The frame and its pad fit in 0.3 s at every rate: the shifted tone comes out.
+            CHECK(*std::max_element(out.begin(), out.end()) > 0.01f);
+        }
+    }
+}
+
+TEST_CASE("HarmonizerEngine_PhaseVocoderReprepareSequenceIsMemorySafe",
+          "[processors][pitch_shift][phase_vocoder][harmonizer][rate][reprepare]") {
+    HarmonizerEngine engine;
+    engine.prepare(kReprepareSequence[0].fs, kReprepareSequence[0].block);
+    engine.setHarmonyMode(HarmonyMode::Chromatic);
+    engine.setPitchShiftMode(PitchMode::PhaseVocoder);
+    engine.setFormantPreserve(true);
+    engine.setNumVoices(2);
+    engine.setVoiceInterval(0, 7);
+    engine.setVoiceInterval(1, -5);
+    for (int v = 0; v < 2; ++v) {
+        engine.setVoiceLevel(v, 0.0f);
+        engine.setVoicePan(v, 0.0f);
+    }
+    engine.setDryLevel(-120.0f);
+    engine.setWetLevel(0.0f);
+    for (const auto& step : kReprepareSequence) {
+        INFO("re-prepared at " << step.fs << " Hz, block " << step.block);
+        engine.prepare(step.fs, step.block);
+        const auto in = reprepareInput(step.fs);
+        std::vector<float> outL(in.size(), 0.0f);
+        std::vector<float> outR(in.size(), 0.0f);
+        for (std::size_t pos = 0; pos < in.size(); pos += step.block) {
+            const std::size_t len = std::min(step.block, in.size() - pos);
+            engine.process(in.data() + pos, outL.data() + pos, outR.data() + pos, len);
+        }
+        CHECK(allFinite(outL));
+        CHECK(allFinite(outR));
+        CHECK(*std::max_element(outL.begin(), outL.end()) > 0.01f);
+    }
+}

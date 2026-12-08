@@ -393,9 +393,10 @@ public:
     /// @brief FR-005. Full reset; CLEARS the silence fade tail (plan D3).
     ///
     /// Restores RUN state only. Parameters are NOT restored - that is the owned
-    /// sub-components' own reset() contract ("Clear all internal state; leave
-    /// every parameter unchanged", continuous_body.h:757), so the voice inherits
-    /// it rather than inventing a different one.
+    /// sub-components' own reset() contract ("Clear all internal state and the
+    /// note frequency; leave every other parameter unchanged",
+    /// continuous_body.h reset), so the voice inherits it rather than inventing
+    /// a different one. The played pitch is run state (design 2.20).
     void reset() noexcept {
         resetRunState();
         fadeTailL_ = 0.0f;

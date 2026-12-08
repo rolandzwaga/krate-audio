@@ -294,6 +294,7 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
 
     // Hybrid-category processors
     ringSaturation_.prepare(rate);
+    carrierLeadPending_ = true;  // the 44.1 kHz carrier phase at its first sample (setCarrierLead)
     feedbackDist_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
     // AllpassResonant's cutoffs against 44.1 kHz times the band's clock factor (BR-024): the damping law at most at
     // the factor its presets were voiced at, Karplus-Strong's at the clock. A 44.1 kHz host keeps its cutoffs at every
@@ -338,6 +339,7 @@ void DistortionAdapter::reset() noexcept {
     srReducer_.reset();
     temporal_.reset();
     ringSaturation_.reset();
+    carrierLeadPending_ = true;  // the 44.1 kHz carrier phase at its first sample (setCarrierLead)
     feedbackDist_.reset();
     allpassSaturator_.reset();
     aliasing_.reset();
@@ -514,6 +516,7 @@ void DistortionAdapter::resetProcessorFor(DistortionType type) noexcept {
             break;
         case DistortionType::RingSaturation:
             ringSaturation_.reset();
+            carrierLeadPending_ = true;  // the 44.1 kHz carrier phase at its first sample (setCarrierLead)
             break;
         case DistortionType::FeedbackDist:
             feedbackDist_.reset();
@@ -897,7 +900,10 @@ void DistortionAdapter::processBlock(const float* input, float* output, int numS
                 for (int k = 0; k < len; ++k) shaped[static_cast<size_t>(k)] = in[start + k] * preGain;
                 switch (currentType_) {
                     case DistortionType::Fractal: fractal_.process(shaped.data(), count); break;
-                    case DistortionType::RingSaturation: ringSaturation_.processBlock(shaped.data(), count); break;
+                    case DistortionType::RingSaturation:
+                        applyPendingCarrierLead();
+                        ringSaturation_.processBlock(shaped.data(), count);
+                        break;
                     case DistortionType::Granular: granular_.process(shaped.data(), count); break;
                     case DistortionType::Formant: formant_.process(shaped.data(), count); break;
                     default: shapeCurveChunk(shaped.data(), count); break;
@@ -1282,6 +1288,7 @@ float DistortionAdapter::processRawFor(DistortionType type, float input) noexcep
         // =====================================================================
         case DistortionType::RingSaturation:
             // D16: Ring modulation + saturation
+            applyPendingCarrierLead();
             return ringSaturation_.process(input);
 
         case DistortionType::FeedbackDist:

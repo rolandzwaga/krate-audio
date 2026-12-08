@@ -107,7 +107,6 @@ Seraphis_BlockRate_Presets_Rate_2|preset:Choirs/Vowel Field|rate|96k vs 44.1k|la
 Seraphis_BlockRate_Presets_Rate_2|preset:Choirs/Vowel Field|rate|96k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Presets_Rate_2|preset:Choirs/Vowel Field|rate|96k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Presets_Rate_2|preset:Drones/Continuum|rate|192k vs 44.1k|band_distance_db  # BR-099
-Seraphis_BlockRate_Presets_Rate_2|preset:Drones/Continuum|rate|192k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Presets_Rate_2|preset:Drones/Continuum|rate|192k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_2|preset:Drones/Continuum|rate|192k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Presets_Rate_2|preset:Drones/Continuum|rate|48k vs 44.1k|latency_ms  # BR-214
@@ -201,6 +200,7 @@ Seraphis_BlockRate_Presets_Rate_4|preset:Textures/Paper Sky|rate|192k vs 44.1k|l
 Seraphis_BlockRate_Presets_Rate_4|preset:Textures/Paper Sky|rate|48k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_4|preset:Textures/Paper Sky|rate|96k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Presets_Rate_4|preset:Textures/Paper Sky|rate|96k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Presets_Rate_5|preset:Bells/Temple Rim|rate|192k vs 44.1k|band_distance_db  # BR-214 ruled 2026-12-02
 Seraphis_BlockRate_Presets_Rate_5|preset:Bells/Temple Rim|rate|192k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Presets_Rate_5|preset:Bells/Temple Rim|rate|192k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_5|preset:Bells/Temple Rim|rate|192k vs 44.1k|peak_db  # unassigned
@@ -216,8 +216,8 @@ Seraphis_BlockRate_Presets_Rate_5|preset:Cinematic/Approach Vector|rate|96k vs 4
 Seraphis_BlockRate_Presets_Rate_5|preset:Cinematic/Approach Vector|rate|96k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_5|preset:Cinematic/Approach Vector|rate|96k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Presets_Rate_5|preset:Drones/Stone Circle|rate|192k vs 44.1k|band_distance_db  # BR-099
-Seraphis_BlockRate_Presets_Rate_5|preset:Drones/Stone Circle|rate|192k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Presets_Rate_5|preset:Drones/Stone Circle|rate|192k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Presets_Rate_5|preset:Drones/Stone Circle|rate|192k vs 44.1k|peak_db  # BR-099 ruled 2026-12-02
 Seraphis_BlockRate_Presets_Rate_5|preset:Drones/Stone Circle|rate|192k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Presets_Rate_5|preset:Drones/Stone Circle|rate|48k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_5|preset:Drones/Stone Circle|rate|96k vs 44.1k|band_distance_db  # BR-099
@@ -390,6 +390,7 @@ Seraphis_BlockRate_Rate_default_96k|default|rate|96k vs 44.1k|latency_ms  # BR-2
 Seraphis_BlockRate_Rate_default_96k|default|rate|96k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_default_96k|default|rate|96k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|band_distance_db  # BR-214 ruled 2026-12-02
 Seraphis_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_dense-events_48k|dense-events|rate|48k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_dense-events_88k|dense-events|rate|88.2k vs 44.1k|latency_ms  # BR-214
@@ -534,12 +535,7 @@ Seraphis_BlockRate_Rate_transport_88k|transport|rate|88.2k vs 44.1k|peak_db  # u
 Seraphis_BlockRate_Rate_transport_88k|transport|rate|88.2k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|latency_ms  # BR-214
-Seraphis_BlockRate_Reconfigure_aether|aether|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_aether|aether|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_aether|aether|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_aether|aether|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_aether|aether|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_aether|aether|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_atmosphere|atmosphere|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_automation_0|automation|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_automation_0|automation|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
@@ -547,53 +543,12 @@ Seraphis_BlockRate_Reconfigure_automation_0|automation|reconfigure|44.1k/8192 ->
 Seraphis_BlockRate_Reconfigure_automation_1|automation|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_automation_1|automation|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_automation_1|automation|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_clean|clean|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_clean|clean|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_clean|clean|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_clean|clean|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_clean|clean|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_clean|clean|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_default|default|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_default|default|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_default|default|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_default|default|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_default|default|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_default|default|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-cycle|effects-cycle|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-cycle|effects-cycle|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_effects-cycle|effects-cycle|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-cycle|effects-cycle|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-cycle|effects-cycle|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-cycle|effects-cycle|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-delay|effects-delay|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-delay|effects-delay|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_effects-delay|effects-delay|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-delay|effects-delay|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-delay|effects-delay|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-delay|effects-delay|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-wander|effects-wander|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-wander|effects-wander|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_effects-wander|effects-wander|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-wander|effects-wander|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-wander|effects-wander|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_effects-wander|effects-wander|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_evolve-default_0|evolve-default|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_evolve-default_0|evolve-default|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_evolve-default_0|evolve-default|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_evolve-default_1|evolve-default|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_evolve-default_1|evolve-default|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_evolve-default_1|evolve-default|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_sweep-cloud_0|sweep-cloud|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_sweep-cloud_0|sweep-cloud|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_sweep-cloud_0|sweep-cloud|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_sweep-cloud_1|sweep-cloud|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_sweep-cloud_1|sweep-cloud|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_sweep-cloud_1|sweep-cloud|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_transport_0|transport|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_transport_1|transport|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213

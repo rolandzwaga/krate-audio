@@ -1931,31 +1931,10 @@ private:
         // clearing path that is not idempotent is not a rewind.
         installIdentityNeutral();
 
-        // Phase 13b SC-012 (found by VoragoVoice_EcosystemLeverReset): the per-NOTE
-        // configuration noteOn() writes SURVIVES the component resets below.
-        // ContinuousBody::reset() snaps its 20 ms log-frequency note glide to the
-        // PRESERVED noteHz_ (continuous_body.h refreshSmootherTargets +
-        // snapToTarget), and HarmonicCloud::reset() keeps fundamentalHz_ and
-        // early-outs an unchanged setFundamentalHz(), so a voice reset after a
-        // note takes its next noteOn() at the same pitch as "no change": no
-        // glide, no FR-013 pitch-jump crossfade - and renders unlike a freshly
-        // prepared twin, which glides and crossfades from the defaults. Restore
-        // the prepare-time defaults FIRST; the resets then snap to them exactly
-        // as prepare() does. Scalar writes only, so every clearing path -
-        // including the RT-safe steal and recovery ones - can afford them.
-        // The resonance network keeps noteHz_ too, but it holds no smoother on
-        // it (setNoteFrequency only dirties the anchors, which reset() dirties
-        // anyway), so both twins recompute the same anchors at the first step.
-        cloud_.setFundamentalHz(220.0f);  // harmonic_cloud.h: `float fundamentalHz_ = 220.0f;`
-        bodies_[0].setNoteFrequencyHz(ContinuousBody::kDefaultNoteHz);
-        bodies_[1].setNoteFrequencyHz(ContinuousBody::kDefaultNoteHz);
-
         // FR-011's latch is state in TWO objects, and clearing only ours strands
-        // the other. HarmonicCloud::reset() deliberately does NOT drop a spectral
-        // target - it is documented as "silence all partial state WITHOUT changing
-        // configuration" (harmonic_cloud.h:312-313) and treats the supplied target
-        // as configuration, which is why its own recomputes are target-aware
-        // (:338-352). So without this call the cloud walks out of every clearing
+        // the other. HarmonicCloud::reset() now drops the target itself (run
+        // state, design 2.20), so this call is redundant but harmless. Without a
+        // clear, the cloud would walk out of every clearing
         // path still holding the pre-clear parent+child spectrum, while
         // `targetActive_ = false` below tells updateSpectrumTarget() it has nothing
         // to clear: the `else if (targetActive_)` arm can then NEVER fire and the

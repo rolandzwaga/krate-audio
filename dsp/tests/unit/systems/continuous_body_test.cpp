@@ -7113,3 +7113,56 @@ TEST_CASE("ContinuousBody_ColdStartReachesTargetQuickly")
         }
     }
 }
+
+// Re-prepare memory safety (block-rate audit T5.52, design 2.23): one body
+// re-prepared through 44.1k/512 -> 96k/64 -> 192k/8192 -> 44.1k/512 -> 48k/1,
+// every material (all three engines) rendered after each prepare(). Every
+// rate-sized line is resized before it is indexed; an ASan build runs it clean.
+TEST_CASE("ContinuousBody_ReprepareSequenceIsMemorySafe", "[systems][continuous_body][rate][reprepare]")
+{
+    using CB = Krate::DSP::ContinuousBody;
+    struct Step {
+        double fs;
+        std::size_t block;
+    };
+    constexpr std::array<Step, 5> kSequence{{
+        {44100.0, 512}, {96000.0, 64}, {192000.0, 8192}, {44100.0, 512}, {48000.0, 1}}};
+
+    CB body;
+    body.setResonance(0.8f);
+    body.setMix(1.0f);
+    body.setCloudMix(0.5f);
+    body.setCloudSize(1.0f);
+    body.setCloudDecaySec(8.0f);
+    body.setWidth(1.0f);
+    Krate::DSP::Xorshift32 rng(0x5EED0052u);
+    for (const auto& step : kSequence) {
+        body.prepare(step.fs);
+        for (std::size_t m = 0; m < CB::kNumMaterials; ++m) {
+            INFO("re-prepared at " << step.fs << " Hz, block " << step.block << ", material " << m);
+            body.setMaterial(static_cast<CB::BodyMaterial>(m));
+            const auto n = static_cast<std::size_t>(0.1 * step.fs);
+            std::vector<float> inL(n);
+            std::vector<float> inR(n);
+            for (std::size_t i = 0; i < n; ++i) {
+                inL[i] = (i < 64) ? 0.5f * rng.nextFloat() : 0.0f;
+                inR[i] = (i < 64) ? 0.5f * rng.nextFloat() : 0.0f;
+            }
+            std::vector<float> outL(n, 0.0f);
+            std::vector<float> outR(n, 0.0f);
+            for (std::size_t pos = 0; pos < n; pos += step.block) {
+                const std::size_t len = std::min(step.block, n - pos);
+                body.processStereoBlock(inL.data() + pos, inR.data() + pos, outL.data() + pos,
+                                        outR.data() + pos, len);
+            }
+            bool finite = true;
+            float peak = 0.0f;
+            for (std::size_t i = 0; i < n; ++i) {
+                finite = finite && Krate::DSP::detail::isFinite(outL[i]) && Krate::DSP::detail::isFinite(outR[i]);
+                peak = std::max(peak, std::abs(outL[i]));
+            }
+            CHECK(finite);
+            CHECK(peak > 0.0f);  // non-vacuity: the body rendered
+        }
+    }
+}

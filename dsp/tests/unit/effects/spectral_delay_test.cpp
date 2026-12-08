@@ -3885,3 +3885,51 @@ TEST_CASE("SpectralDelay FFT size switches inside process() allocate nothing, ev
     CHECK(switches == 7u);
     CHECK(allocatingCalls == 0u);
 }
+
+// Re-prepare memory safety (block-rate audit T5.52, design 2.23): one delay
+// re-prepared through 44.1k/512 -> 96k/64 -> 192k/8192 -> 44.1k/512 -> 48k/1,
+// with feedback, diffusion and every FFT size, rendering after each prepare().
+// Seraphis re-prepares it at every setupProcessing; an ASan build runs it clean.
+TEST_CASE("SpectralDelay_ReprepareSequenceIsMemorySafe", "[spectral-delay][rate][reprepare]") {
+    struct Step {
+        double fs;
+        std::size_t block;
+    };
+    constexpr std::array<Step, 5> kSequence{{
+        {44100.0, 512}, {96000.0, 64}, {192000.0, 8192}, {44100.0, 512}, {48000.0, 1}}};
+    constexpr std::array<std::size_t, 2> kFftSizes{SpectralDelay::kMinFFTSize, SpectralDelay::kMaxFFTSize};
+
+    SpectralDelay delay;
+    for (const auto& step : kSequence) {
+        delay.prepare(step.fs, step.block);
+        delay.setBaseDelayMs(40.0f);
+        delay.setSpreadMs(120.0f);
+        delay.setFeedback(0.6f);
+        delay.setDiffusion(0.5f);
+        delay.setDryWetMix(1.0f);
+        delay.snapParameters();
+        for (const std::size_t fftSize : kFftSizes) {
+            INFO("re-prepared at " << step.fs << " Hz, block " << step.block << ", FFT " << fftSize);
+            delay.setFFTSize(fftSize);
+            const auto n = static_cast<std::size_t>(0.4 * step.fs);
+            std::vector<float> l(n, 0.0f);
+            std::vector<float> r(n, 0.0f);
+            for (std::size_t i = 0; i < n; ++i) {
+                const auto s = static_cast<float>(0.25 * std::sin(2.0 * 3.141592653589793 * 330.0 *
+                                                                  static_cast<double>(i) / step.fs));
+                l[i] = s;
+                r[i] = -s;
+            }
+            const BlockContext ctx = makeTestContext(step.fs);
+            for (std::size_t pos = 0; pos < n; pos += step.block) {
+                const std::size_t len = std::min(step.block, n - pos);
+                delay.process(l.data() + pos, r.data() + pos, len, ctx);
+            }
+            bool finite = true;
+            for (std::size_t i = 0; i < n; ++i) {
+                finite = finite && Krate::DSP::detail::isFinite(l[i]) && Krate::DSP::detail::isFinite(r[i]);
+            }
+            CHECK(finite);
+        }
+    }
+}

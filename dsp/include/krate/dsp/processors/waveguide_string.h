@@ -28,6 +28,7 @@
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/core/xorshift32.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <array>
 #include <cmath>
@@ -35,6 +36,7 @@
 #include <algorithm>
 #include <numbers>
 #include <utility>
+#include <vector>
 
 
 namespace Krate::DSP {
@@ -53,6 +55,10 @@ public:
     static constexpr float kMinFrequency = 20.0f;
     /// FR-014: the noteOn noise burst's one-pole lowpass cutoff (default).
     static constexpr float kDefaultBurstLowpassHz = 5000.0f;
+    /// T5.49: from 88.2 kHz up the brightness loss filter matches the 44.1 kHz
+    /// one-zero's per-period gain at these two frequencies (designBrightnessLoss).
+    static constexpr double kBrightnessMatchLowHz = 5000.0;
+    static constexpr double kBrightnessMatchHighHz = 15000.0;
 
     // =========================================================================
     // ScatteringJunction Interface (FR-017)
@@ -114,6 +120,10 @@ public:
         float maxDelaySec = 1.0f / kMinFrequency;
         nutSideDelay_.prepare(sampleRate, maxDelaySec);
         bridgeSideDelay_.prepare(sampleRate, maxDelaySec);
+        // Burst scratch for the longest loop the delay line holds at this
+        // rate (BR-087): noteOn fills the whole loop and never allocates.
+        burstScratch_.resize(bridgeSideDelay_.maxDelaySamples() + 1);
+        combScratch_.resize(bridgeSideDelay_.maxDelaySamples() + 1);
         dcBlocker_.prepare(sampleRate, kDcBlockerCutoffHz);
 
         auto sr = static_cast<float>(sampleRate);
@@ -126,6 +136,20 @@ public:
 
         // The Allpass loop's rho depends on the sample rate (see process()).
         rhoCacheValid_ = false;
+        // Brightness loss filter from the 2x rates up (88.2 kHz and above,
+        // rateScaledPow2; T5.49, designBrightnessLoss). At 44.1 / 48 kHz the
+        // one-zero stays: at 48 kHz its decay per period is within 0.03 dB
+        // of 44.1 kHz's. 1 - cos w at both match points, at this rate and at
+        // the reference, as 2 sin^2(w / 2).
+        brightnessRateScaled_ = (rateScaledPow2(1, sampleRate) > 1);
+        const auto oneMinusCos = [](double hz, double fs) {
+            const double h = std::sin(std::numbers::pi * hz / fs);
+            return 2.0 * h * h;
+        };
+        brightnessX1_ = oneMinusCos(kBrightnessMatchLowHz, sampleRate);
+        brightnessX2_ = oneMinusCos(kBrightnessMatchHighHz, sampleRate);
+        brightnessRefX1_ = oneMinusCos(kBrightnessMatchLowHz, kVoicingReferenceRateHz);
+        brightnessRefX2_ = oneMinusCos(kBrightnessMatchHighHz, kVoicingReferenceRateHz);
         // Allpass loop: a retune() ramps the read over 2 ms (rampAllpassTap),
         // longer than a typical 64-sample control step, so successive retunes
         // join into one continuous length trajectory.
@@ -197,8 +221,9 @@ public:
         // recomputes. With setHighFrequencyDecay() the one-pole's coefficient
         // is recomputed with rho (same keys; a change of the HF target
         // invalidates the cache), so a glide or a decay change keeps it matched.
-        if (!rhoCacheValid_ || smoothedLogFreq != cachedLogFreq_
-            || smoothedDecay != cachedDecay_) {
+        const bool rhoStale = !rhoCacheValid_ || smoothedLogFreq != cachedLogFreq_
+                            || smoothedDecay != cachedDecay_;
+        if (rhoStale) {
             const float smoothedFreq = std::exp2(smoothedLogFreq);
             cachedRho_ = computeRho(smoothedFreq, smoothedDecay);
             if (hfDecayEnabled_)
@@ -218,6 +243,16 @@ public:
         }
         const float rho = cachedRho_;
         float S = smoothedBrightness * 0.5f; // map [0,1] -> [0,0.5]
+        // From 88.2 kHz up the brightness acts through the filter matched to the
+        // reference one-zero (T5.49), redesigned only when S moves.
+        const bool brightnessMatched = brightnessRateScaled_ && !hfDecayEnabled_;
+        if (brightnessMatched && (rhoStale || S != cachedBrightnessS_)) {
+            const BrightnessLossDesign d = designBrightnessLoss(S);
+            cachedBrightnessZ_ = d.z;
+            cachedLossA_ = d.a;
+            cachedBrightnessS_ = S;
+        }
+        const bool onePoleLoss = hfDecayEnabled_ || brightnessMatched;
 
         // --- Waveguide delay loop (FR-002, FR-004, FR-038) ---
         // Linear (default): linear interpolation is the one-zero FIR
@@ -278,10 +313,16 @@ public:
         }
 
         float lossOutput = 0.0f;
-        if (hfDecayEnabled_) {
+        if (onePoleLoss) {
             // One-pole loss filter (setHighFrequencyDecay, T4.4 / MB-209):
             // H(z) = rho (1 + a) / (1 + a z^-1); lossState_ holds the
-            // previous OUTPUT.
+            // previous OUTPUT. From 88.2 kHz up the brightness (T5.49) puts
+            // the one-zero (1 - z) + z z^-1 in front of it.
+            if (brightnessMatched) {
+                const float xIn = x;
+                x = (1.0f - cachedBrightnessZ_) * xIn + cachedBrightnessZ_ * brightnessZState_;
+                brightnessZState_ = xIn;
+            }
             lossOutput = rho * (1.0f + cachedLossA_) * x - cachedLossA_ * lossState_;
         } else {
             // Loss filter: H(z) = rho * [(1-S) + S * z^-1] (FR-005, R-003)
@@ -292,7 +333,7 @@ public:
         // Energy floor clamp (FR-036)
         if (std::abs(lossOutput) < kEnergyFloor)
             lossOutput = 0.0f;
-        if (hfDecayEnabled_)
+        if (onePoleLoss)
             lossState_ = lossOutput;
 
         // Write filtered signal into bridge-side delay (completes the loop)
@@ -329,6 +370,7 @@ public:
         for (auto& dispersionFilter : dispersionFilters_)
             dispersionFilter.reset();
         lossState_ = 0.0f;
+        brightnessZState_ = 0.0f;
         controlEnergy_ = 0.0f;
         perceptualEnergy_ = 0.0f;
         feedbackVelocity_ = 0.0f;
@@ -486,6 +528,65 @@ public:
         return static_cast<float>(std::clamp(-A / den, -0.999, 0.0));
     }
 
+    /// The brightness loss filter from 88.2 kHz up: the one-zero
+    /// (1 - z) + z z^-1 followed by the one-pole (1 + a) / (1 + a z^-1).
+    struct BrightnessLossDesign {
+        float z = 0.0f;
+        float a = 0.0f;
+    };
+
+    /// @brief The brightness loss filter from 88.2 kHz up
+    /// (T5.49, RULE-1207-WAVEGUIDE-LOOP-LEVEL).
+    ///
+    /// The loss filter acts once per pass of the loop, so its gain at a
+    /// physical frequency is the partial's decay per period. The reference
+    /// one-zero (1 - S) + S z^-1 at 44.1 kHz damps a partial at f by
+    /// |(1 - S) + S e^{-j 2 pi f / 44100}| per period; the same one-zero at a
+    /// higher rate damps it less (a 110 Hz pluck read +1.1 dB at 192 kHz in
+    /// its first 100 ms). From 88.2 kHz up the brightness is a one-zero times a
+    /// one-pole, both unity at DC, whose gain equals the reference one-zero's
+    /// at kBrightnessMatchLowHz and kBrightnessMatchHighHz. With
+    /// x = 1 - cos w, the one-zero's squared gain is 1 - 2 u x
+    /// (u = z (1 - z) <= 1/4) and the one-pole's 1 / (1 + 2 c x)
+    /// (c = -a / (1 + a)^2 >= 0), so a target squared gain T at both points
+    /// is the linear system u x + c T x = (1 - T) / 2. Where its solution
+    /// leaves u in [0, 1/4] or makes c negative, u is clamped and c matches
+    /// the lower point alone (S near 0.5, whose reference has its zero at
+    /// 22.05 kHz). Above 22.05 kHz, where the reference has no content, the
+    /// filter keeps falling. S = 0 returns z = a = 0.
+    [[nodiscard]] BrightnessLossDesign designBrightnessLoss(float S) const noexcept
+    {
+        if (!(S > 0.0f))
+            return {};
+        const auto s = static_cast<double>(S);
+        const double g = 2.0 * s * (1.0 - s);
+        // Reference one-zero, squared gain at both points.
+        const double t1 = 1.0 - g * brightnessRefX1_;
+        const double t2 = 1.0 - g * brightnessRefX2_;
+        const double x1 = brightnessX1_;
+        const double x2 = brightnessX2_;
+        const double b1 = 0.5 * (1.0 - t1);
+        const double b2 = 0.5 * (1.0 - t2);
+        const double det = x1 * x2 * (t2 - t1);
+        double u = 0.0;
+        double c = -1.0;
+        if (det != 0.0) {
+            u = (b1 * t2 * x2 - t1 * x1 * b2) / det;
+            c = (x1 * b2 - x2 * b1) / det;
+        }
+        if (u < 0.0 || u > 0.25 || c < 0.0) {
+            u = std::clamp(u, 0.0, 0.25);
+            c = (t1 > 0.0 && x1 > 0.0) ? std::max(0.0, (b1 - u * x1) / (t1 * x1)) : 0.0;
+        }
+        // z = (1 - sqrt(1 - 4u)) / 2 and the root of c a^2 + (2c + 1) a + c
+        // in (-1, 0], both in their non-cancelling forms.
+        BrightnessLossDesign d;
+        d.z = static_cast<float>(2.0 * u / (1.0 + std::sqrt(std::max(0.0, 1.0 - 4.0 * u))));
+        d.a = static_cast<float>(std::clamp(
+            -2.0 * c / (std::sqrt(4.0 * c + 1.0) + 2.0 * c + 1.0), -0.999, 0.0));
+        return d;
+    }
+
     // =========================================================================
     // Note Lifecycle (called by voice engine)
     // =========================================================================
@@ -547,9 +648,20 @@ public:
         // ALLPASS PATH: the exact budget (computeExactBudget), realised by the
         // allpass tap at f0 (configureAllpassTap).
         const bool allpassLoop = (loopInterpolation_ == LoopInterpolation::Allpass);
-        float D = allpassLoop
-            ? computeExactBudget(f0, sr, S)
-            : period - 1.0f - 0.55f * dLoss - 0.96f * dDisp;
+        const bool brightnessMatched = brightnessRateScaled_ && !hfDecayEnabled_;
+        float D = 0.0f;
+        if (allpassLoop) {
+            D = computeExactBudget(f0, sr, S);
+        } else if (brightnessMatched) {
+            // T5.49: the empirical 0.55 stays on the phase delay of the
+            // one-zero with S; what the matched filter delays beyond it comes
+            // out in full, so the linear loop keeps the tuning it had at
+            // this rate.
+            const float dOneZero = computeLossPhaseDelay(f0, sr, S);
+            D = period - 1.0f - 0.55f * dOneZero - (dLoss - dOneZero) - 0.96f * dDisp;
+        } else {
+            D = period - 1.0f - 0.55f * dLoss - 0.96f * dDisp;
+        }
 
         // Clamp to valid range
         float maxD = static_cast<float>(bridgeSideDelay_.maxDelaySamples());
@@ -583,6 +695,7 @@ public:
         lossRho_ = rho;
         lossS_ = S;
         lossState_ = 0.0f;
+        brightnessZState_ = 0.0f;
 
         // Compute excitation gain (FR-026, FR-027, FR-028)
         // Energy normalisation ensures consistent loudness across pitch range.
@@ -615,6 +728,14 @@ public:
             const float a = designLossCoeff(f0, decayTime_);
             lossGainAtF0 = rho * (1.0f + a)
                 / std::sqrt(std::max(1.0f + 2.0f * a * std::cos(wGain) + a * a, 1e-12f));
+        } else if (brightnessMatched) {
+            // T5.49: the one-zero with z times the one-pole with a.
+            const BrightnessLossDesign d = designBrightnessLoss(S);
+            const float cw = std::cos(wGain);
+            lossGainAtF0 = rho * (1.0f + d.a)
+                * std::sqrt((1.0f - d.z) * (1.0f - d.z) + 2.0f * d.z * (1.0f - d.z) * cw
+                            + d.z * d.z)
+                / std::sqrt(std::max(1.0f + 2.0f * d.a * cw + d.a * d.a, 1e-12f));
         } else {
             lossGainAtF0 = rho * std::sqrt(
                 (1.0f - S) * (1.0f - S)
@@ -650,9 +771,10 @@ public:
         float lpState = 0.0f;
 
         // Generate noise into bridge delay line (single-loop design)
+        // The whole loop, in scratch reserved by prepare() (BR-087).
         size_t totalNoiseSamples = bridgeDelaySamples_;
-        std::array<float, 4096> excBuf{};
-        size_t nSamples = std::min(totalNoiseSamples, excBuf.size());
+        float* excBuf = burstScratch_.data();
+        size_t nSamples = std::min(totalNoiseSamples, burstScratch_.size());
 
         for (size_t i = 0; i < nSamples; ++i) {
             float noise = rng_.nextFloatSigned();
@@ -671,7 +793,7 @@ public:
             std::round(frozenPickPosition_ * static_cast<float>(bridgeDelaySamples_))));
         if (M < nSamples) {
             // Make a copy so circular subtraction reads original values
-            std::array<float, 4096> combBuf{};
+            float* combBuf = combScratch_.data();
             for (size_t i = 0; i < nSamples; ++i)
                 combBuf[i] = excBuf[i];
             for (size_t i = 0; i < nSamples; ++i) {
@@ -1060,6 +1182,10 @@ private:
     /// (computeLossPhaseDelay, unchanged).
     [[nodiscard]] float computeLoopLossPhaseDelay(float f0, float sr, float S) const noexcept
     {
+        if (!hfDecayEnabled_ && brightnessRateScaled_) {  // T5.49: the matched one-zero and one-pole
+            const BrightnessLossDesign d = designBrightnessLoss(S);
+            return computeLossPhaseDelay(f0, sr, d.z) + computeOnePolePhaseDelay(f0, sr, d.a);
+        }
         if (!hfDecayEnabled_)
             return computeLossPhaseDelay(f0, sr, S);
         return computeOnePolePhaseDelay(f0, sr, designLossCoeff(f0, decayTime_));
@@ -1291,6 +1417,9 @@ private:
     // Delay segments (FR-002)
     DelayLine nutSideDelay_;
     DelayLine bridgeSideDelay_;
+    // noteOn's noise burst and its comb copy, sized in prepare() (BR-087)
+    std::vector<float> burstScratch_;
+    std::vector<float> combScratch_;
 
     // Loop filters
     float lossState_ = 0.0f;
@@ -1325,8 +1454,18 @@ private:
     float cachedLogFreq_ = 0.0f;
     float cachedDecay_ = 0.0f;
     float cachedRho_ = 0.0f;
-    float cachedLossA_ = 0.0f;  // one-pole coefficient (setHighFrequencyDecay)
+    float cachedLossA_ = 0.0f;  // one-pole coefficient (setHighFrequencyDecay or T5.49)
     bool rhoCacheValid_ = false;
+
+    // Brightness loss filter from 88.2 kHz up (T5.49, designBrightnessLoss).
+    bool brightnessRateScaled_ = false;  // set in prepare()
+    double brightnessX1_ = 0.0;     // 1 - cos w at kBrightnessMatchLowHz, this rate
+    double brightnessX2_ = 0.0;     // 1 - cos w at kBrightnessMatchHighHz, this rate
+    double brightnessRefX1_ = 0.0;  // the same at 44.1 kHz
+    double brightnessRefX2_ = 0.0;
+    float cachedBrightnessS_ = 0.0f;  // S the filter was designed for
+    float cachedBrightnessZ_ = 0.0f;  // its one-zero coefficient
+    float brightnessZState_ = 0.0f;   // its one-zero's previous input
 
     // Opt-in one-pole loss filter (setHighFrequencyDecay, T4.4 / MB-209).
     bool hfDecayEnabled_ = false;

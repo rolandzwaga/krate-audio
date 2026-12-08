@@ -434,6 +434,7 @@ add_executable(dsp_systems_tests
     unit/systems/harmonic_model_builder_tests.cpp
     unit/systems/sympathetic_resonance_test.cpp
     unit/systems/harmonic_cloud_test.cpp
+    unit/systems/pitch_reset_equals_fresh_test.cpp
     unit/systems/harmonic_cloud_spectral_test.cpp
     unit/systems/harmonic_cloud_perf_test.cpp
     unit/systems/spectral_morph_engine_test.cpp

@@ -3522,17 +3522,19 @@ TEST_CASE("HarmonicCloud_ParameterGridStaysFiniteAndBounded") {
             // drift-depth control cannot reach it (Clarifications Q1).
             cloud.setMutation(mutation);
             cloud.setSpectralGravity(gravity);
-            cloud.setFundamentalHz(fundamental);
             cloud.setDriftDepthCents(driftCents);
             cloud.setStereoSpread(spread);
             cloud.setEnvelopeOffsetSpread(offsetSpread);
 
             // reset() AFTER the setters so every cell starts from the identical
             // post-prepare state at its own configuration: the seeded draws are
-            // rewound, the FR-013 crossfade that the fundamental change may have
-            // armed is cleared, and the FR-017 normalizer snaps to THIS cell's
-            // level instead of sliding in from the previous cell's.
+            // rewound and the FR-017 normalizer snaps to THIS cell's level
+            // instead of sliding in from the previous cell's. The fundamental is
+            // run state that reset() returns to 220 Hz (design 2.20), so it is
+            // set AFTER the reset; the FR-013 crossfade it may arm fades from
+            // silence (lastOut is 0 after reset), as on a fresh cloud.
             cloud.reset();
+            cloud.setFundamentalHz(fundamental);
             cloud.noteOn();
 
             const Sc017Scan scan = sc017RenderAndScan(cloud, left, right, kSc017GridSamples);

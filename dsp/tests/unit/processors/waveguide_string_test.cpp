@@ -12,6 +12,10 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+// brownian_drift_test.cpp owns the operator new/delete replacements of
+// dsp_processors_tests; this TU includes only the detector.
+#include <allocation_detector.h>
+
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -2334,4 +2338,117 @@ TEST_CASE("WaveguideString - noise burst lowpass is opt-in: default bit-identica
     INFO("brightness (first-difference / energy) at 5000 Hz " << bDefault << ", at 500 Hz " << bDark);
     REQUIRE(bDefault > 0.0);
     CHECK(bDark < 0.5 * bDefault);
+}
+
+// BR-087 (block-rate audit): the noise burst used to be built in a 4096-sample
+// stack buffer, so a loop longer than 4096 samples (f0 below 46.9 Hz at
+// 192 kHz) was excited over only part of its length. The burst now fills the
+// whole loop through scratch reserved in prepare().
+TEST_CASE("BR-087 WaveguideString: a low note excites its whole loop at every rate",
+          "[processors][waveguide_string][sample_rate]")
+{
+    // RMS of the first 100 ms after noteOn, default settings, voice seed 0.
+    const auto renderRms = [](double fs, float f0) {
+        Krate::DSP::WaveguideString ws;
+        ws.prepare(fs);
+        ws.prepareVoice(0);
+        ws.noteOn(f0, 1.0f);
+        const auto n = static_cast<size_t>(std::lround(0.1 * fs));
+        double sumSq = 0.0;
+        for (size_t i = 0; i < n; ++i) {
+            const double y = static_cast<double>(ws.process(0.0f));
+            sumSq += y * y;
+        }
+        return std::sqrt(sumSq / static_cast<double>(n));
+    };
+
+    SECTION("level matches 44.1 kHz within 0.5 dB")
+    {
+        // Loops longer than 4096 samples at 96 / 176.4 / 192 kHz.
+        for (const float f0 : {20.0f, 30.0f}) {
+            const double ref = renderRms(44100.0, f0);
+            REQUIRE(ref > 0.0);
+            for (const double fs : {96000.0, 176400.0, 192000.0}) {
+                const double dB = 20.0 * std::log10(renderRms(fs, f0) / ref);
+                INFO("f0 " << f0 << " Hz, fs " << fs << " Hz: " << dB << " dB vs 44.1 kHz");
+                CHECK(std::abs(dB) <= 0.5);
+            }
+        }
+    }
+
+    SECTION("45 and 110 Hz level matches 44.1 kHz within 0.5 dB")
+    {
+        // T5.49 (RULE-1207-WAVEGUIDE-LOOP-LEVEL): loops below the 4096 cap,
+        // whose level drifted up with the rate through the loss filter.
+        for (const float f0 : {45.0f, 110.0f}) {
+            const double ref = renderRms(44100.0, f0);
+            REQUIRE(ref > 0.0);
+            for (const double fs : {96000.0, 176400.0, 192000.0}) {
+                const double dB = 20.0 * std::log10(renderRms(fs, f0) / ref);
+                INFO("f0 " << f0 << " Hz, fs " << fs << " Hz: " << dB << " dB vs 44.1 kHz");
+                CHECK(std::abs(dB) <= 0.5);
+            }
+        }
+    }
+
+    SECTION("no allocation in noteOn")
+    {
+        Krate::DSP::WaveguideString ws;
+        ws.prepare(192000.0);
+        ws.prepareVoice(0);
+
+        auto& detector = TestHelpers::AllocationDetector::instance();
+        detector.startTracking();
+        ws.noteOn(20.0f, 1.0f);
+        const size_t allocations = detector.stopTracking();
+
+        REQUIRE(allocations == 0u);
+    }
+}
+
+// T5.49 (RULE-1207-WAVEGUIDE-LOOP-LEVEL): the loss filter acts once per pass
+// of the loop, so its per-period gain at a physical frequency must not depend
+// on the rate. The loop's amplitude decay per period (RMS of whole periods,
+// 20 ms after noteOn against 200 ms later) matches 44.1 kHz within 0.1 dB.
+TEST_CASE("T5.49 WaveguideString: the loop's decay per period matches 44.1 kHz at every rate",
+          "[processors][waveguide_string][sample_rate]")
+{
+    const auto decayPerPeriodDb = [](double fs, float f0, float brightness) {
+        Krate::DSP::WaveguideString ws;
+        ws.prepare(fs);
+        ws.prepareVoice(0);
+        ws.setBrightness(brightness);
+        ws.noteOn(f0, 1.0f);
+        const double period = fs / static_cast<double>(f0);
+        // Whole periods, at least 20 ms.
+        const auto win = static_cast<size_t>(std::lround(
+            std::ceil(0.02 * static_cast<double>(f0)) * period));
+        const auto start1 = static_cast<size_t>(std::lround(0.02 * fs));
+        const auto start2 = start1 + static_cast<size_t>(std::lround(0.2 * fs));
+        std::vector<float> y(start2 + win);
+        for (auto& s : y)
+            s = ws.process(0.0f);
+        const auto rms = [&y, win](size_t from) {
+            double sumSq = 0.0;
+            for (size_t i = from; i < from + win; ++i)
+                sumSq += static_cast<double>(y[i]) * static_cast<double>(y[i]);
+            return std::sqrt(sumSq / static_cast<double>(win));
+        };
+        const double periods = static_cast<double>(start2 - start1) / period;
+        return 20.0 * std::log10(rms(start2) / rms(start1)) / periods;
+    };
+
+    // Brightness 0 (loss filter off; the linear fractional-delay read) is
+    // T5.59's (ruling 2026-12-07).
+    for (const float f0 : {45.0f, 110.0f, 440.0f}) {
+        for (const float brightness : {0.5f, 1.0f}) {
+            const double ref = decayPerPeriodDb(44100.0, f0, brightness);
+            for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+                const double d = decayPerPeriodDb(fs, f0, brightness);
+                INFO("f0 " << f0 << " Hz, brightness " << brightness << ", fs " << fs
+                     << " Hz: " << d << " dB/period, 44.1 kHz " << ref);
+                CHECK(std::abs(d - ref) <= 0.1);
+            }
+        }
+    }
 }

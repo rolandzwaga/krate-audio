@@ -394,7 +394,16 @@ public:
     void copyCarrierStateFrom(const DistortionAdapter& other, double inputLagSeconds) noexcept {
         ringSaturation_.setCarrierState(other.ringSaturation_.getCarrierState(), other.ringSaturation_.getSampleRate(),
                                         inputLagSeconds);
+        carrierLeadPending_ = false;  // a continued carrier, not a fresh start
     }
+
+    /// @brief How much later (seconds) the owner's path delivers its input to this adapter's shaper
+    /// at 44.1 kHz than at its own rate (0 at 44.1 kHz). Every fresh start of the Ring Saturation
+    /// carrier (prepare, re-rate, reset) moves its phase on by its frequency times this, so the
+    /// carrier meets the signal at the phase it has at 44.1 kHz (block-rate audit T5.57). The move
+    /// is made when the ring next processes, with the frequency its parameters then give (an
+    /// owner's parameters reach the adapter after the fresh start); the running carrier is left alone.
+    void setCarrierLead(double seconds) noexcept { carrierLeadSeconds_ = seconds; }
 
     /// @brief Start the 10 Hz DC blockers settled on the means @p other's remove, and Allpass
     /// Resonant's loop in @p other's state (at this adapter's rate): an oversampling crossfade's
@@ -495,6 +504,15 @@ private:
     /// @brief Clear the state of the processor(s) @p type runs (allocation-free).
     void resetProcessorFor(DistortionType type) noexcept;
 
+    /// @brief The Ring Saturation carrier's fresh start lead (setCarrierLead), made once before the
+    /// ring's first sample after a fresh start, with the frequency its parameters now give.
+    void applyPendingCarrierLead() noexcept {
+        if (carrierLeadPending_) {
+            ringSaturation_.advanceCarrierPhase(carrierLeadSeconds_);
+            carrierLeadPending_ = false;
+        }
+    }
+
     /// @brief Route type-specific parameters to the active processor.
     void routeParamsToProcessor() noexcept;
 
@@ -548,6 +566,8 @@ private:
     Krate::DSP::SampleRateReducer srReducer_;
     Krate::DSP::TemporalDistortion temporal_;
     Krate::DSP::RingSaturation ringSaturation_;
+    double carrierLeadSeconds_ = 0.0;  ///< setCarrierLead: the ring carrier's start lead (0 at 44.1 kHz)
+    bool carrierLeadPending_ = false;  ///< the ring carrier started fresh and has not processed yet
     Krate::DSP::FeedbackDistortion feedbackDist_;
     Krate::DSP::AliasingEffect aliasing_;
     Krate::DSP::BitwiseMangler bitwiseMangler_;

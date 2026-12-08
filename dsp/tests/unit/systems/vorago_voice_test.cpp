@@ -4811,3 +4811,95 @@ TEST_CASE("VoragoVoice_AttackTracksStageTime", "[systems][vorago]") {
     REQUIRE(*reachSeconds >= kTrackingFloor * t0Seconds);
     REQUIRE(*reachSeconds <= t0Seconds);
 }
+
+// =============================================================================
+// Block-rate audit T5.62 (BR-243): a reused voice off the default pitch
+// =============================================================================
+// The played pitch is run state (design 2.20). VoragoVoice used to restore the
+// HarmonicCloud / ContinuousBody pitch itself in clearRunState; the components'
+// own reset() now does it. This case passes before and after that move: it is
+// the guard that the component fix replaces the local workaround exactly.
+TEST_CASE("VoragoVoice_ReusedVoiceRendersLikeAFreshOneOffTheDefaultPitch",
+          "[vorago][voice][reset][block-rate]") {
+    using Krate::DSP::VoragoVoice;
+    using Krate::DSP::VoragoVoiceConfig;
+    constexpr std::uint32_t kSeed = 0x7E57u;
+    constexpr float kOffPitchHz = 330.0f;
+    constexpr double kSr = VoragoVoiceTestHelpers::kHelperSampleRate;
+    const auto oneSecond = static_cast<std::size_t>(kSr);
+
+    const auto renderSecond = [&](VoragoVoice& v) {
+        std::vector<float> l(oneSecond, 0.0f);
+        std::vector<float> r(oneSecond, 0.0f);
+        for (std::size_t done = 0; done < oneSecond; done += 512) {
+            const std::size_t take = std::min<std::size_t>(512, oneSecond - done);
+            v.processStereoBlock(l.data() + done, r.data() + done, take);
+        }
+        return std::pair{std::move(l), std::move(r)};
+    };
+
+    auto fresh = makeFastAttackVoice(kSeed);
+    fresh->noteOn(kOffPitchHz, 1.0f);
+    const auto [freshL, freshR] = renderSecond(*fresh);
+    float peakL = 0.0f;
+    float peakR = 0.0f;
+    for (std::size_t i = 0; i < oneSecond; ++i) {
+        peakL = std::max(peakL, std::abs(freshL[i]));
+        peakR = std::max(peakR, std::abs(freshR[i]));
+    }
+    INFO("fresh peak: L = " << peakL << ", R = " << peakR);
+    REQUIRE(peakL > 1.0e-4f);
+    REQUIRE(peakR > 1.0e-4f);
+
+    auto reused = makeFastAttackVoice(kSeed);
+    reused->noteOn(kOffPitchHz, 1.0f);
+    (void)renderSecond(*reused);
+
+    // The steal path is compared over its first 50 ms only, after the kept 1 ms
+    // anti-click tail: that window holds the whole pitch footprint (the 20 ms
+    // body glide and the 3 ms cloud crossfade a fresh voice makes from 220 Hz).
+    // Later on, the steal path's RT-safe clear leaves the voice up to -54 dB off
+    // a fresh one from ~62 ms (sample 2972 at 48 kHz) for a reason that is not
+    // the pitch: measured identical with and without the T5.62 pitch fix, and
+    // against a twin that played the default pitch before its steal. That
+    // residue is reported separately (T5.62 notes); it is not this case's.
+    std::size_t compareFrom = 0;
+    std::size_t compareTo = oneSecond;
+    SECTION("A: reset()") { (*reused).reset(); }
+    SECTION("B: prepare()") {
+        // prepare() re-authors the envelope's shipped stage times, so the
+        // fast-attack walk makeFastAttackVoice applied is applied again.
+        reused->prepare(kSr, VoragoVoiceConfig{});
+        for (int st = 0; st < VoragoVoice::kEnvelopeSustainPoint; ++st) {
+            reused->setEnvelopeStageTimeMs(st, 1.0f);
+        }
+    }
+    SECTION("C: silence() then resetForSteal()") {
+        reused->silence();
+        reused->resetForSteal();
+        compareFrom = static_cast<std::size_t>(
+                          std::ceil(0.001 * static_cast<double>(VoragoVoice::kSilenceRampMs) * kSr)) + 1;
+        compareTo = static_cast<std::size_t>(0.050 * kSr);
+    }
+
+    reused->noteOn(kOffPitchHz, 1.0f);
+    const auto [l, r] = renderSecond(*reused);
+
+    float diffL = 0.0f;
+    float diffR = 0.0f;
+    std::size_t worstAt = compareFrom;
+    for (std::size_t i = compareFrom; i < compareTo; ++i) {
+        const float dl = std::abs(l[i] - freshL[i]);
+        const float dr = std::abs(r[i] - freshR[i]);
+        if (std::max(dl, dr) > std::max(diffL, diffR)) {
+            worstAt = i;
+        }
+        diffL = std::max(diffL, dl);
+        diffR = std::max(diffR, dr);
+    }
+    INFO("max |reused - fresh| over [" << compareFrom << ", " << compareTo << ") (worst at " << worstAt << "): L = " << diffL
+                                             << " (bar " << 1.0e-4f * peakL << "), R = " << diffR << " (bar "
+                                             << 1.0e-4f * peakR << ")");
+    REQUIRE(diffL <= 1.0e-4f * peakL);
+    REQUIRE(diffR <= 1.0e-4f * peakR);
+}

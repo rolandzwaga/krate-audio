@@ -813,18 +813,14 @@ TEST_CASE("SeraphisVoice_PrepareAndResetAreIdempotent") {
     //     `ms_`'s width smoother resuming from the abandoned note's width
     //     (seraphis_voice.h resetRunState).
     //
-    // (b) reset() vs a VIRGIN voice. Bounded, not exact, and the bound is
-    //     measured rather than chosen. `ContinuousBody` is path-dependent
-    //     between its first render and every later one: rendered in isolation
-    //     at the FR-019 body settings, a warmed body reproduces its own opening
-    //     second to 9.4 % relative in the first 100 ms, decaying to 0.4 % after
-    //     1 s - and A FULL prepare() DOES NOT CLOSE IT EITHER (measured
-    //     identical, 1.886e-5 max, so it is not something reset() forgot). The
-    //     residue reaches this voice as 6.7e-8 per sample against a 2.9e-3 peak
-    //     (-93 dB) and 1.41e-5 on `RenderFingerprint::peak`, i.e. just past
-    //     kMetricTolerance = 1e-5. Clause (b) therefore asserts the per-sample
-    //     bound, which is the honest statement of what the voice controls, and
-    //     names the dependency instead of widening a tolerance silently.
+    // (b) reset() vs a VIRGIN voice, also asserted per channel and
+    //     bit-exactly. It used to be a measured bound (1e-4, a residual of
+    //     6.58e-6) put down to `ContinuousBody` path dependence; the block-rate
+    //     audit (T5.62, BR-243, design 2.20) made the played pitch and the
+    //     cloud's latched spectral target run state that reset() and prepare()
+    //     clear, and the residual measured 0 after it. At 220 Hz the pitch leak
+    //     itself cannot show; SeraphisVoice_ReusedVoiceRendersLikeAFreshOneOff-
+    //     TheDefaultPitch covers the other pitches.
     // -------------------------------------------------------------------------
     SECTION("reset() is exactly a second prepare(), per channel") {
         constexpr std::uint32_t kSeed = 4242u;
@@ -854,7 +850,7 @@ TEST_CASE("SeraphisVoice_PrepareAndResetAreIdempotent") {
         REQUIRE(maxAbsDiff(resetR, prepR) == 0.0f);
     }
 
-    SECTION("reset() reproduces a virgin voice to within the body's own path dependence") {
+    SECTION("reset() reproduces a virgin voice exactly, per channel") {
         constexpr std::uint32_t kSeed = 4242u;
         const auto oneSecond = static_cast<std::size_t>(kSr);
 
@@ -876,26 +872,15 @@ TEST_CASE("SeraphisVoice_PrepareAndResetAreIdempotent") {
         renderInto(*fresh, freshL.data(), freshR.data(), oneSecond, 512);
 
         // Per channel, so the M/S width - which a mono sum cancels out - is in
-        // scope.
-        //
-        // RE-PINNED 2026-08-01 (phase-owner gain-staging ruling; ContinuousBody
-        // FR-033a + its per-material seed table). THE RESIDUAL IS THE SAME ONE,
-        // MEASURED AT A LEVEL 38 dB HIGHER. This is an ABSOLUTE sample bound on
-        // a RELATIVE numerical residual: the original 1e-6 was ~15x a measured
-        // 6.7e-8, taken when the body ran 30-40 dB under its documented level.
-        // With FR-033a's seed the voice reaches full level from sample 0 and the
-        // same residual measures 6.58e-6 - a ratio of 98x, i.e. 39.8 dB, against
-        // the 37.9 dB the Glass seed (x78.8) raises the render by. 1e-4 restores
-        // the original ~15x margin over the new measurement. The criterion is
-        // untouched: a reset voice must still render what a virgin one does.
+        // scope. Bit-exact since T5.62 (see the banner above): measured 0 on
+        // both channels, where the former 1e-4 bound stood over 6.58e-6.
         const float diffL = maxAbsDiff(afterResetL, freshL);
         const float diffR = maxAbsDiff(afterResetR, freshR);
         INFO("max |reset - virgin|: L = " << diffL << ", R = " << diffR);
-        REQUIRE(diffL <= 1.0e-4f);
-        REQUIRE(diffR <= 1.0e-4f);
+        REQUIRE(diffL == 0.0f);
+        REQUIRE(diffR == 0.0f);
 
-        // The fingerprint's per-sample clause still applies in full; only its
-        // aggregate-metric clause is out of reach (see the banner above).
+        // The fingerprint's per-sample clause, kept from the bounded era.
         std::vector<float> afterResetMono(oneSecond, 0.0f);
         std::vector<float> freshMono(oneSecond, 0.0f);
         for (std::size_t i = 0; i < oneSecond; ++i) {
@@ -908,6 +893,71 @@ TEST_CASE("SeraphisVoice_PrepareAndResetAreIdempotent") {
         INFO(comparison.detail);
         REQUIRE(comparison.worstSampleError <= Krate::DSP::TestUtils::kSampleTolerance);
     }
+}
+
+// =============================================================================
+// Block-rate audit T5.62 (BR-243, BR-213): a reused voice off the default pitch
+// =============================================================================
+// The played pitch is run state (design 2.20): after any clearing path a voice
+// that last played 330 Hz must take its next 330 Hz note exactly as a fresh
+// voice does (20 ms body glide and 3 ms cloud crossfade from the 220 Hz
+// construction pitch). SeraphisVoice_PrepareAndResetAreIdempotent plays 220 Hz,
+// the one pitch where that leak cannot show.
+TEST_CASE("SeraphisVoice_ReusedVoiceRendersLikeAFreshOneOffTheDefaultPitch",
+          "[seraphis][voice][reset][block-rate]") {
+    constexpr std::uint32_t kSeed = 4242u;
+    constexpr float kOffPitchHz = 330.0f;
+    const auto oneSecond = static_cast<std::size_t>(kSr);
+
+    auto fresh = makeVoice(kSeed);
+    fresh->noteOn(kOffPitchHz, 1.0f);
+    std::vector<float> freshL(oneSecond, 0.0f);
+    std::vector<float> freshR(oneSecond, 0.0f);
+    renderInto(*fresh, freshL.data(), freshR.data(), oneSecond, 512);
+    float peakL = 0.0f;
+    float peakR = 0.0f;
+    for (std::size_t i = 0; i < oneSecond; ++i) {
+        peakL = std::max(peakL, std::abs(freshL[i]));
+        peakR = std::max(peakR, std::abs(freshR[i]));
+    }
+    INFO("fresh peak: L = " << peakL << ", R = " << peakR);
+    REQUIRE(peakL > 1.0e-4f);
+    REQUIRE(peakR > 1.0e-4f);
+
+    auto reused = makeVoice(kSeed);
+    reused->noteOn(kOffPitchHz, 1.0f);
+    std::vector<float> scratchL(oneSecond, 0.0f);
+    std::vector<float> scratchR(oneSecond, 0.0f);
+    renderInto(*reused, scratchL.data(), scratchR.data(), oneSecond, 512);
+
+    // The steal path keeps silence()'s armed anti-click tail (FR-034, 1 ms) on
+    // purpose, so that section compares from the end of the ramp on.
+    std::size_t compareFrom = 0;
+    SECTION("A: reset()") { (*reused).reset(); }
+    SECTION("B: prepare()") { reused->prepare(kSr, SeraphisVoiceConfig{}); }
+    SECTION("C: silence() then resetForSteal()") {
+        reused->silence();
+        reused->resetForSteal();
+        compareFrom = static_cast<std::size_t>(
+                          std::ceil(0.001 * static_cast<double>(SeraphisVoice::kSilenceRampMs) * kSr)) + 1;
+    }
+
+    reused->noteOn(kOffPitchHz, 1.0f);
+    std::vector<float> l(oneSecond, 0.0f);
+    std::vector<float> r(oneSecond, 0.0f);
+    renderInto(*reused, l.data(), r.data(), oneSecond, 512);
+
+    float diffL = 0.0f;
+    float diffR = 0.0f;
+    for (std::size_t i = compareFrom; i < oneSecond; ++i) {
+        diffL = std::max(diffL, std::abs(l[i] - freshL[i]));
+        diffR = std::max(diffR, std::abs(r[i] - freshR[i]));
+    }
+    INFO("max |reused - fresh| from sample " << compareFrom << ": L = " << diffL << " (bar "
+                                             << 1.0e-4f * peakL << "), R = " << diffR << " (bar "
+                                             << 1.0e-4f * peakR << ")");
+    REQUIRE(diffL <= 1.0e-4f * peakL);
+    REQUIRE(diffR <= 1.0e-4f * peakR);
 }
 
 // =============================================================================

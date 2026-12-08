@@ -2040,3 +2040,72 @@ TEST_CASE("RingSaturation Track and Harmonic mode are block-partition invariant 
         }
     }
 }
+
+// Block-rate audit T5.57 (run-6 ruling 1): after a silence longer than the longest tracked
+// half-period, the first loud sample only sets the sign. The tracker used to compare it with the
+// last loud sample before the silence and read a crossing spread across the silence, so the
+// next half-period read as the 20 Hz floor and the tracked frequency dropped by about 5 %.
+TEST_CASE("RingSaturation_TrackerAfterSilenceReadsOnlyTheNewTone", "[ring_saturation][carrier][block-rate]") {
+    for (const auto mode : {RSFreqMode::Track, RSFreqMode::Harmonic}) {
+        for (const double sr : kRingTrackerRates) {
+            // A 440 Hz burst of a whole number of cycles (its last sample is negative), 0.3 s of
+            // exact zeros, the burst again (its first loud sample is positive)
+            RingSaturation rs = makeTrackingRing(sr, mode);
+            const auto burst = static_cast<size_t>(0.5 * sr);
+            const auto silence = static_cast<size_t>(0.3 * sr);
+            double worst = 0.0;
+            float beforeSilence = 0.0f;
+            for (size_t i = 0; i < 2 * burst + silence; ++i) {
+                float x = 0.0f;
+                if (i < burst) {
+                    x = ringTrackerTone(440.0, i, sr);
+                } else if (i >= burst + silence) {
+                    x = ringTrackerTone(440.0, i - burst - silence, sr);
+                }
+                (void)rs.process(x);
+                const float tracked = rs.getCarrierState().trackedFreq;
+                if (i + 1 == burst) beforeSilence = tracked;
+                if (i >= burst + silence) worst = std::max(worst, std::abs(static_cast<double>(tracked) - 440.0));
+            }
+            INFO("mode " << static_cast<int>(mode) << " at " << sr << " Hz: tracked " << beforeSilence
+                         << " Hz before the silence, off 440 Hz by up to " << worst << " Hz in the second burst");
+            CHECK(std::abs(static_cast<double>(beforeSilence) - 440.0) <= 0.44);
+            CHECK(worst <= 0.44);
+        }
+    }
+}
+
+// Block-rate audit T5.57 (run-6 ruling 2): advanceCarrierPhase moves the carrier phase by its
+// frequency times the given time and touches nothing else: the tracker keeps running (no resync
+// hold, unlike setCarrierState), so the moved carrier stays the same phase ahead of an unmoved one.
+TEST_CASE("RingSaturation_AdvanceCarrierPhaseMovesOnlyThePhase", "[ring_saturation][carrier][block-rate]") {
+    constexpr double kSeconds = 0.25e-3;
+    for (const double sr : {44100.0, 96000.0, 192000.0}) {
+        INFO(sr << " Hz");
+        {  // Fixed: the phase moves by carrier frequency x time, wrapped into [0, 1), either way
+            RingSaturation rs = makeTrackingRing(sr, RSFreqMode::Fixed);
+            rs.setCarrierFrequency(316.2f);
+            rs.advanceCarrierPhase(kSeconds);
+            const double ahead = static_cast<double>(316.2f) * kSeconds;
+            CHECK(rs.getCarrierState().phase == Approx(ahead).margin(1e-12));
+            rs.advanceCarrierPhase(-2.0 * kSeconds);
+            CHECK(rs.getCarrierState().phase == Approx(1.0 - ahead).margin(1e-12));
+        }
+        {  // Track: the tracked frequency (220 Hz after prepare) times the time; the tracker runs on
+            RingSaturation moved = makeTrackingRing(sr, RSFreqMode::Track);
+            RingSaturation still = makeTrackingRing(sr, RSFreqMode::Track);
+            moved.advanceCarrierPhase(kSeconds);
+            const double ahead = 220.0 * kSeconds;
+            CHECK(moved.getCarrierState().phase == Approx(ahead).margin(1e-12));
+            for (size_t i = 0; i < static_cast<size_t>(0.1 * sr); ++i) {
+                const float x = ringTrackerTone(440.0, i, sr);
+                (void)moved.process(x);
+                (void)still.process(x);
+                REQUIRE(moved.getCarrierState().trackedFreq == still.getCarrierState().trackedFreq);
+            }
+            double lead = moved.getCarrierState().phase - still.getCarrierState().phase;
+            lead -= std::floor(lead);
+            CHECK(lead == Approx(ahead).margin(1e-9));
+        }
+    }
+}
