@@ -42,6 +42,7 @@
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/core/sigmoid.h>
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/polyblep.h>
 
 #include <algorithm>
 #include <array>
@@ -463,8 +464,9 @@ private:
         if (effectiveFreq < kMinCarrierFreqHz) {
             return 1.0f;
         }
-        const float carrier = getCarrierSample();
-        phase_ += static_cast<double>(effectiveFreq) / sampleRate_;
+        const double increment = static_cast<double>(effectiveFreq) / sampleRate_;
+        const float carrier = getCarrierSample(static_cast<float>(increment));
+        phase_ += increment;
         if (phase_ >= 1.0) phase_ -= 1.0;
         return carrier;
     }
@@ -493,18 +495,24 @@ private:
         return output;
     }
 
-    /// @brief Generate one carrier sample from the current phase
-    [[nodiscard]] float getCarrierSample() const noexcept {
+    /// @brief Generate one carrier sample from the current phase. Square and Saw are band-limited:
+    /// a PolyBLEP residual at each step, over this sample's phase increment @p dt (block-rate audit
+    /// T5.66: the naive steps folded their harmonics back into the band by a rate-dependent amount).
+    [[nodiscard]] float getCarrierSample(float dt) const noexcept {
         float p = static_cast<float>(phase_);
+        // An increment at or above Nyquist (Harmonic mode can ask for one) caps the residual's width
+        const float blepDt = std::min(dt, 0.5f);
         switch (carrierWaveform_) {
             case RSCarrierWaveform::Sine:
                 return std::sin(p * 6.283185307f);
             case RSCarrierWaveform::Triangle:
                 return 4.0f * std::abs(p - 0.5f) - 1.0f;
-            case RSCarrierWaveform::Square:
-                return p < 0.5f ? 1.0f : -1.0f;
+            case RSCarrierWaveform::Square: {
+                const float fallPhase = p < 0.5f ? p + 0.5f : p - 0.5f;
+                return (p < 0.5f ? 1.0f : -1.0f) + 2.0f * polyBlep4(p, blepDt) - 2.0f * polyBlep4(fallPhase, blepDt);
+            }
             case RSCarrierWaveform::Saw:
-                return 2.0f * p - 1.0f;
+                return 2.0f * p - 1.0f - 2.0f * polyBlep4(p, blepDt);
             default:
                 return 1.0f;
         }

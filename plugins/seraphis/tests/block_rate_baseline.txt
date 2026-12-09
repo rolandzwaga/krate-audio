@@ -62,14 +62,18 @@ Seraphis_BlockRate_Presets_Rate_1|preset:Cinematic/Vast|rate|48k vs 44.1k|latenc
 Seraphis_BlockRate_Presets_Rate_1|preset:Cinematic/Vast|rate|96k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Presets_Rate_1|preset:Cinematic/Vast|rate|96k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|192k vs 44.1k|band_distance_db  # BR-099
+Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|192k vs 44.1k|centroid_pct  # BR-099 ruled 2026-12-02
 Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|192k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|192k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|48k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|48k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|48k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|48k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|96k vs 44.1k|band_distance_db  # BR-099
+Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|96k vs 44.1k|centroid_pct  # BR-099 ruled 2026-12-02
 Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|96k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|96k vs 44.1k|peak_db  # unassigned
+Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|96k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Seraphis_BlockRate_Presets_Rate_1|preset:Pads/First Light|rate|192k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Presets_Rate_1|preset:Pads/First Light|rate|192k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Presets_Rate_1|preset:Pads/First Light|rate|192k vs 44.1k|peak_db  # unassigned
@@ -346,17 +350,21 @@ Seraphis_BlockRate_Rate_automation_176k|automation|rate|176.4k vs 44.1k|band_dis
 Seraphis_BlockRate_Rate_automation_176k|automation|rate|176.4k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Rate_automation_176k|automation|rate|176.4k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_automation_176k|automation|rate|176.4k vs 44.1k|peak_db  # unassigned
+Seraphis_BlockRate_Rate_automation_176k|automation|rate|176.4k vs 44.1k|rms_db  # BR-250 ruled 2026-12-02
 Seraphis_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|peak_db  # unassigned
+Seraphis_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|rms_db  # BR-250 ruled 2026-12-02
 Seraphis_BlockRate_Rate_automation_48k|automation|rate|48k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_automation_48k|automation|rate|48k vs 44.1k|peak_db  # unassigned
+Seraphis_BlockRate_Rate_automation_88k|automation|rate|88.2k vs 44.1k|centroid_pct  # BR-099 ruled 2026-12-02
 Seraphis_BlockRate_Rate_automation_88k|automation|rate|88.2k vs 44.1k|latency_ms  # BR-214
-Seraphis_BlockRate_Rate_automation_88k|automation|rate|88.2k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|band_distance_db  # BR-099 ruled 2026-12-02
 Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
+Seraphis_BlockRate_Rate_automation_96k|automation|rate|96k vs 44.1k|rms_db  # BR-250 ruled 2026-12-02
 Seraphis_BlockRate_Rate_clean_176k|clean|rate|176.4k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_clean_176k|clean|rate|176.4k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_clean_176k|clean|rate|176.4k vs 44.1k|peak_db  # unassigned
@@ -398,6 +406,7 @@ Seraphis_BlockRate_Rate_dense-events_96k|dense-events|rate|96k vs 44.1k|latency_
 Seraphis_BlockRate_Rate_effects-cycle_176k|effects-cycle|rate|176.4k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_effects-cycle_176k|effects-cycle|rate|176.4k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Rate_effects-cycle_176k|effects-cycle|rate|176.4k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_effects-cycle_176k|effects-cycle|rate|176.4k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Seraphis_BlockRate_Rate_effects-cycle_176k|effects-cycle|rate|176.4k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_effects-cycle_192k|effects-cycle|rate|192k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_effects-cycle_192k|effects-cycle|rate|192k vs 44.1k|latency_ms  # BR-214
@@ -407,7 +416,10 @@ Seraphis_BlockRate_Rate_effects-cycle_48k|effects-cycle|rate|48k vs 44.1k|latenc
 Seraphis_BlockRate_Rate_effects-cycle_48k|effects-cycle|rate|48k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_effects-cycle_48k|effects-cycle|rate|48k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_effects-cycle_88k|effects-cycle|rate|88.2k vs 44.1k|band_distance_db  # BR-099
+Seraphis_BlockRate_Rate_effects-cycle_88k|effects-cycle|rate|88.2k vs 44.1k|centroid_pct  # BR-099 ruled 2026-12-02
 Seraphis_BlockRate_Rate_effects-cycle_88k|effects-cycle|rate|88.2k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_effects-cycle_88k|effects-cycle|rate|88.2k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
+Seraphis_BlockRate_Rate_effects-cycle_88k|effects-cycle|rate|88.2k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Seraphis_BlockRate_Rate_effects-cycle_96k|effects-cycle|rate|96k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_effects-cycle_96k|effects-cycle|rate|96k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_effects-cycle_96k|effects-cycle|rate|96k vs 44.1k|rms_db  # unassigned
@@ -415,16 +427,20 @@ Seraphis_BlockRate_Rate_effects-delay_176k|effects-delay|rate|176.4k vs 44.1k|ba
 Seraphis_BlockRate_Rate_effects-delay_176k|effects-delay|rate|176.4k vs 44.1k|echo_ms[0]  # BR-218
 Seraphis_BlockRate_Rate_effects-delay_176k|effects-delay|rate|176.4k vs 44.1k|echo_ms[1]  # BR-218
 Seraphis_BlockRate_Rate_effects-delay_176k|effects-delay|rate|176.4k vs 44.1k|echo_ms[2]  # BR-218
-Seraphis_BlockRate_Rate_effects-delay_176k|effects-delay|rate|176.4k vs 44.1k|echo_ms[3]  # BR-218
 Seraphis_BlockRate_Rate_effects-delay_176k|effects-delay|rate|176.4k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_effects-delay_176k|effects-delay|rate|176.4k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_effects-delay_176k|effects-delay|rate|176.4k vs 44.1k|release_ms  # BR-215
 Seraphis_BlockRate_Rate_effects-delay_176k|effects-delay|rate|176.4k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|band_distance_db  # BR-099
+Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|correlation  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|echo_ms[0]  # BR-218
 Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|echo_ms[1]  # BR-218
+Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|echo_ms[2]  # BR-218 ruled 2026-12-02
+Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|echo_ms[3]  # BR-218 ruled 2026-12-02
 Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|release_ms  # BR-215
+Seraphis_BlockRate_Rate_effects-delay_192k|effects-delay|rate|192k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Seraphis_BlockRate_Rate_effects-delay_48k|effects-delay|rate|48k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_effects-delay_48k|effects-delay|rate|48k vs 44.1k|correlation  # unassigned
 Seraphis_BlockRate_Rate_effects-delay_48k|effects-delay|rate|48k vs 44.1k|echo_ms[0]  # BR-218
@@ -433,19 +449,15 @@ Seraphis_BlockRate_Rate_effects-delay_48k|effects-delay|rate|48k vs 44.1k|echo_m
 Seraphis_BlockRate_Rate_effects-delay_48k|effects-delay|rate|48k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_effects-delay_48k|effects-delay|rate|48k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_effects-delay_48k|effects-delay|rate|48k vs 44.1k|rms_db  # unassigned
-Seraphis_BlockRate_Rate_effects-delay_88k|effects-delay|rate|88.2k vs 44.1k|band_distance_db  # BR-099
-Seraphis_BlockRate_Rate_effects-delay_88k|effects-delay|rate|88.2k vs 44.1k|correlation  # unassigned
 Seraphis_BlockRate_Rate_effects-delay_88k|effects-delay|rate|88.2k vs 44.1k|echo_ms[0]  # BR-218
 Seraphis_BlockRate_Rate_effects-delay_88k|effects-delay|rate|88.2k vs 44.1k|echo_ms[1]  # BR-218
-Seraphis_BlockRate_Rate_effects-delay_88k|effects-delay|rate|88.2k vs 44.1k|echo_ms[2]  # BR-218
 Seraphis_BlockRate_Rate_effects-delay_88k|effects-delay|rate|88.2k vs 44.1k|latency_ms  # BR-214
-Seraphis_BlockRate_Rate_effects-delay_88k|effects-delay|rate|88.2k vs 44.1k|release_ms  # BR-215
 Seraphis_BlockRate_Rate_effects-delay_88k|effects-delay|rate|88.2k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_effects-delay_96k|effects-delay|rate|96k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_effects-delay_96k|effects-delay|rate|96k vs 44.1k|correlation  # unassigned
 Seraphis_BlockRate_Rate_effects-delay_96k|effects-delay|rate|96k vs 44.1k|echo_ms[0]  # BR-218
 Seraphis_BlockRate_Rate_effects-delay_96k|effects-delay|rate|96k vs 44.1k|echo_ms[1]  # BR-218
-Seraphis_BlockRate_Rate_effects-delay_96k|effects-delay|rate|96k vs 44.1k|echo_ms[3]  # BR-218
+Seraphis_BlockRate_Rate_effects-delay_96k|effects-delay|rate|96k vs 44.1k|echo_ms[2]  # BR-218 ruled 2026-12-02
 Seraphis_BlockRate_Rate_effects-delay_96k|effects-delay|rate|96k vs 44.1k|latency_ms  # BR-214
 Seraphis_BlockRate_Rate_effects-delay_96k|effects-delay|rate|96k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_effects-delay_96k|effects-delay|rate|96k vs 44.1k|release_ms  # BR-215
@@ -458,7 +470,6 @@ Seraphis_BlockRate_Rate_effects-wander_192k|effects-wander|rate|192k vs 44.1k|la
 Seraphis_BlockRate_Rate_effects-wander_192k|effects-wander|rate|192k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_effects-wander_48k|effects-wander|rate|48k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_effects-wander_48k|effects-wander|rate|48k vs 44.1k|latency_ms  # BR-214
-Seraphis_BlockRate_Rate_effects-wander_48k|effects-wander|rate|48k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_effects-wander_48k|effects-wander|rate|48k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_effects-wander_88k|effects-wander|rate|88.2k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_effects-wander_88k|effects-wander|rate|88.2k vs 44.1k|latency_ms  # BR-214
@@ -527,7 +538,6 @@ Seraphis_BlockRate_Rate_transport_192k|transport|rate|192k vs 44.1k|peak_db  # u
 Seraphis_BlockRate_Rate_transport_192k|transport|rate|192k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_transport_48k|transport|rate|48k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_transport_48k|transport|rate|48k vs 44.1k|latency_ms  # BR-214
-Seraphis_BlockRate_Rate_transport_48k|transport|rate|48k vs 44.1k|peak_db  # unassigned
 Seraphis_BlockRate_Rate_transport_48k|transport|rate|48k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_transport_88k|transport|rate|88.2k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_transport_88k|transport|rate|88.2k vs 44.1k|latency_ms  # BR-214
@@ -535,6 +545,8 @@ Seraphis_BlockRate_Rate_transport_88k|transport|rate|88.2k vs 44.1k|peak_db  # u
 Seraphis_BlockRate_Rate_transport_88k|transport|rate|88.2k vs 44.1k|rms_db  # unassigned
 Seraphis_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|latency_ms  # BR-214
+Seraphis_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
+Seraphis_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Seraphis_BlockRate_Reconfigure_aether|aether|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_atmosphere|atmosphere|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_automation_0|automation|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213

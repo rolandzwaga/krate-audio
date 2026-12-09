@@ -9,7 +9,7 @@
       "scope": "Krate::DSP::Rectifier",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/rectifier.h",
-      "line": 69
+      "line": 70
     },
     {
       "name": "Actions",
@@ -449,7 +449,7 @@
       "scope": "Krate::DSP::RingSaturation",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/ring_saturation.h",
-      "line": 277
+      "line": 278
     },
     {
       "name": "CavernVerb",
@@ -465,7 +465,7 @@
       "scope": "Krate::DSP::HarmonicFold",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/harmonic_fold.h",
-      "line": 314
+      "line": 308
     },
     {
       "name": "Channel",
@@ -473,7 +473,7 @@
       "scope": "Krate::DSP::Rectifier",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/rectifier.h",
-      "line": 219
+      "line": 218
     },
     {
       "name": "Channel",
@@ -641,7 +641,7 @@
       "scope": "Krate::DSP::SpectralShapeRecipe",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/spectral_shape_recipe.h",
-      "line": 41
+      "line": 42
     },
     {
       "name": "Controls",
@@ -665,7 +665,7 @@
       "scope": "Krate::DSP::RingSaturation",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/ring_saturation.h",
-      "line": 419
+      "line": 420
     },
     {
       "name": "CrossfadingDelayLine",
@@ -753,7 +753,7 @@
       "scope": "Krate::DSP::SpectralDelay",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/spectral_delay.h",
-      "line": 941
+      "line": 1033
     },
     {
       "name": "DelayEngine",
@@ -833,7 +833,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1154
+      "line": 1158
     },
     {
       "name": "DroneHead",
@@ -1025,7 +1025,7 @@
       "scope": "Krate::DSP::ProfundumCore",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_core.h",
-      "line": 1420
+      "line": 1415
     },
     {
       "name": "ExcitationControls",
@@ -1033,7 +1033,7 @@
       "scope": "Krate::DSP::ProfundumCore",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_core.h",
-      "line": 363
+      "line": 364
     },
     {
       "name": "F0Estimate",
@@ -1513,7 +1513,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/harmonic_fold.h",
-      "line": 77
+      "line": 78
     },
     {
       "name": "HarmonicFrame",
@@ -1617,7 +1617,7 @@
       "scope": "Krate::DSP::VoragoVoice",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/vorago_voice.h",
-      "line": 2140
+      "line": 2142
     },
     {
       "name": "IFeedbackProcessor",
@@ -1697,7 +1697,7 @@
       "scope": "Krate::DSP::EntropyProcessor",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/entropy_processor.h",
-      "line": 423
+      "line": 425
     },
     {
       "name": "LaneRng",
@@ -1705,7 +1705,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1150
+      "line": 1154
     },
     {
       "name": "LangevinValues",
@@ -1737,7 +1737,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/smoother.h",
-      "line": 304
+      "line": 325
     },
     {
       "name": "LinearReader",
@@ -1785,7 +1785,7 @@
       "scope": "Krate::DSP::HarmonicFold",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/harmonic_fold.h",
-      "line": 457
+      "line": 451
     },
     {
       "name": "MassDynamics",
@@ -2257,7 +2257,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/smoother.h",
-      "line": 133
+      "line": 139
     },
     {
       "name": "OperatorConfig",
@@ -2305,7 +2305,7 @@
       "scope": "Krate::DSP::EntropyProcessor",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/entropy_processor.h",
-      "line": 429
+      "line": 431
     },
     {
       "name": "Output",
@@ -2345,7 +2345,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/oversampled_residual_path.h",
-      "line": 32
+      "line": 37
     },
     {
       "name": "Oversampler",
@@ -2657,7 +2657,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/smoother.h",
-      "line": 471
+      "line": 492
     },
     {
       "name": "PredictorCache",
@@ -2777,7 +2777,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/profundum_core.h",
-      "line": 94
+      "line": 95
     },
     {
       "name": "ProfundumEngine",
@@ -2897,7 +2897,7 @@
       "scope": "Krate::DSP::Rectifier",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/rectifier.h",
-      "line": 63
+      "line": 64
     },
     {
       "name": "RandomSource",
@@ -2921,7 +2921,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/rectifier.h",
-      "line": 60
+      "line": 61
     },
     {
       "name": "RectifyBranch",
@@ -3089,7 +3089,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/ring_saturation.h",
-      "line": 80
+      "line": 81
     },
     {
       "name": "RingSpliceMatch",
@@ -3241,7 +3241,7 @@
       "scope": "Krate::DSP::AnchorOscillator",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/anchor_oscillator.h",
-      "line": 836
+      "line": 840
     },
     {
       "name": "SelectableOscillator",
@@ -3433,7 +3433,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/smoother.h",
-      "line": 594
+      "line": 615
     },
     {
       "name": "Slice",
@@ -3529,7 +3529,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/spectral_delay.h",
-      "line": 122
+      "line": 129
     },
     {
       "name": "SpectralDistortion",
@@ -3593,7 +3593,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/spectral_shape_recipe.h",
-      "line": 38
+      "line": 39
     },
     {
       "name": "SpectralSmear",
@@ -4001,7 +4001,7 @@
       "scope": "Krate::DSP::AnchorOscillator",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/anchor_oscillator.h",
-      "line": 852
+      "line": 856
     },
     {
       "name": "VectorMixer",

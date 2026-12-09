@@ -130,27 +130,33 @@ inline constexpr float kMaxSmoothingTimeMs = 1000.0f;
 ///
 /// Use for: gain, filter cutoff, mix levels, most UI parameters.
 /// Characteristic: Fast initial response, asymptotic approach to target.
+///
+/// The value and the coefficient are kept in double (output float): a float step
+/// stalls once (1 - coeff) x |d| < 0.5 ulp(target), which grows with the sample rate,
+/// so a float smoother never reached kCompletionThreshold at high rates or long
+/// times (BR-250). In double the stall point is far below the threshold, so every
+/// smoother completes at kCompletionThreshold at every rate.
 class OnePoleSmoother {
 public:
     /// @brief Default constructor - initializes to 0 with default smoothing time.
     OnePoleSmoother() noexcept
-        : coefficient_(0.0f)
-        , current_(0.0f)
+        : coefficient_(0.0)
+        , current_(0.0)
         , target_(0.0f)
         , timeMs_(kDefaultSmoothingTimeMs)
         , sampleRate_(44100.0f) {
-        coefficient_ = calculateOnePolCoefficient(timeMs_, sampleRate_);
+        coefficient_ = coefficientFor(timeMs_, sampleRate_);
     }
 
     /// @brief Construct with initial value.
     /// @param initialValue Starting value for both current and target
     explicit OnePoleSmoother(float initialValue) noexcept
-        : coefficient_(0.0f)
-        , current_(initialValue)
+        : coefficient_(0.0)
+        , current_(static_cast<double>(initialValue))
         , target_(initialValue)
         , timeMs_(kDefaultSmoothingTimeMs)
         , sampleRate_(44100.0f) {
-        coefficient_ = calculateOnePolCoefficient(timeMs_, sampleRate_);
+        coefficient_ = coefficientFor(timeMs_, sampleRate_);
     }
 
     /// @brief Configure smoothing time and sample rate.
@@ -159,7 +165,7 @@ public:
     void configure(float smoothTimeMs, float sampleRate) noexcept {
         timeMs_ = smoothTimeMs;
         sampleRate_ = sampleRate;
-        coefficient_ = calculateOnePolCoefficient(timeMs_, sampleRate_);
+        coefficient_ = coefficientFor(timeMs_, sampleRate_);
     }
 
     /// @brief Set the target value to approach.
@@ -169,7 +175,7 @@ public:
     ITERUM_NOINLINE void setTarget(float target) noexcept {
         if (detail::isNaN(target)) {
             target_ = 0.0f;
-            current_ = 0.0f;
+            current_ = 0.0;
             return;
         }
         if (detail::isInf(target)) {
@@ -188,25 +194,26 @@ public:
     /// @brief Get the current smoothed value without advancing state.
     /// @return Current smoothed value
     [[nodiscard]] float getCurrentValue() const noexcept {
-        return current_;
+        return static_cast<float>(current_);
     }
 
     /// @brief Process one sample and return smoothed value.
     /// @return Current smoothed value after one step
     [[nodiscard]] float process() noexcept {
+        const double target = static_cast<double>(target_);
+
         // Check if already complete
-        if (std::abs(current_ - target_) < kCompletionThreshold) {
-            current_ = target_;
-            return current_;
+        if (std::abs(current_ - target) < static_cast<double>(kCompletionThreshold)) {
+            current_ = target;
+            return target_;
         }
 
-        // Exponential smoothing: output = target + coeff * (output - target)
-        current_ = target_ + coefficient_ * (current_ - target_);
+        // Exponential smoothing: output = target + coeff * (output - target).
+        // No denormal flush: the step completes 1e-4 from the target, so the
+        // double state never gets near the denormal range.
+        current_ = target + coefficient_ * (current_ - target);
 
-        // Flush denormals
-        current_ = detail::flushDenormal(current_);
-
-        return current_;
+        return static_cast<float>(current_);
     }
 
     /// @brief Process a block of samples, writing smoothed values.
@@ -229,7 +236,7 @@ public:
     /// @brief Check if smoothing is complete (within threshold of target).
     /// @return true if current value is within kCompletionThreshold of target
     [[nodiscard]] bool isComplete() const noexcept {
-        return std::abs(current_ - target_) < kCompletionThreshold;
+        return std::abs(current_ - static_cast<double>(target_)) < static_cast<double>(kCompletionThreshold);
     }
 
     /// @brief Advance the smoother by N samples in O(1) using closed-form.
@@ -243,12 +250,11 @@ public:
         if (numSamples == 0 || isComplete()) {
             return;
         }
-        const float diff = current_ - target_;
-        const float coeffN = std::pow(coefficient_, static_cast<float>(numSamples));
-        current_ = target_ + diff * coeffN;
-        current_ = detail::flushDenormal(current_);
-        if (std::abs(current_ - target_) < kCompletionThreshold) {
-            current_ = target_;
+        const double target = static_cast<double>(target_);
+        const double coeffN = std::pow(coefficient_, static_cast<double>(numSamples));
+        current_ = target + (current_ - target) * coeffN;
+        if (std::abs(current_ - target) < static_cast<double>(kCompletionThreshold)) {
+            current_ = target;
         }
     }
 
@@ -280,12 +286,27 @@ public:
     /// @param sampleRate New sample rate in Hz
     void setSampleRate(float sampleRate) noexcept {
         sampleRate_ = sampleRate;
-        coefficient_ = calculateOnePolCoefficient(timeMs_, sampleRate_);
+        coefficient_ = coefficientFor(timeMs_, sampleRate_);
+    }
+
+    /// calculateOnePolCoefficient's formula, exp(-5000 / (T x fs)), in double: at
+    /// 1000 ms / 192 kHz 1 - coeff is 2.6e-5, which a float coefficient holds only
+    /// to about 0.1 %. A rate that is not positive gives 0 (an instant step).
+    /// Public so the lane-batched transcriptions of advanceSamples (HarmonicCloud's
+    /// drift lanes, EntropyProcessor's OU banks) hold exactly this coefficient.
+    [[nodiscard]] static double coefficientFor(float smoothTimeMs, float sampleRate) noexcept {
+        const double samplesTimes1000 =
+            static_cast<double>(std::clamp(smoothTimeMs, kMinSmoothingTimeMs, kMaxSmoothingTimeMs)) *
+            static_cast<double>(sampleRate);
+        if (!(samplesTimes1000 > 0.0)) {
+            return 0.0;
+        }
+        return std::exp(-5000.0 / samplesTimes1000);
     }
 
 private:
-    float coefficient_;  ///< Smoothing coefficient (0.0-1.0)
-    float current_;      ///< Current smoothed value
+    double coefficient_;  ///< Smoothing coefficient (0.0-1.0)
+    double current_;      ///< Current smoothed value
     float target_;       ///< Target value to approach
     float timeMs_;       ///< Configured smoothing time in ms
     float sampleRate_;   ///< Sample rate in Hz

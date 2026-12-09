@@ -19,7 +19,7 @@
 #include <krate/dsp/core/math_constants.h>   // L0 kPi/kTwoPi/kHalfPi
 #include <krate/dsp/core/pitch_utils.h>      // L0 semitonesToRatio
 #include <krate/dsp/core/random.h>           // L0 Xorshift32
-#include <krate/dsp/primitives/smoother.h>   // L1 OnePoleSmoother, calculateOnePolCoefficient
+#include <krate/dsp/primitives/smoother.h>   // L1 OnePoleSmoother (+ its coefficientFor)
 #include <krate/dsp/processors/harmonic_oscillator_bank_simd.h>  // L2 processMcfBatchSIMD
 
 #include <algorithm>
@@ -297,7 +297,7 @@ public:
         normGain_.configure(kNormGainSmoothMs, sr);
 
         driftSmoothCoeff_ =
-            calculateOnePolCoefficient(kDriftOutputSmoothMs, sr);  // smoother.h:77-93, :163
+            OnePoleSmoother::coefficientFor(kDriftOutputSmoothMs, sr);  // as OnePoleSmoother::configure
 
         // Both banks' AR(1) coefficients depend on the sample rate through
         // dt = kDriftControlInterval / fs, so both are re-derived here — the
@@ -1041,12 +1041,16 @@ public:
     /// @brief Raw detune lane value, in exactly the shape of
     ///        `BrownianDrift::getCurrentValue()` (`brownian_drift.h:212-214`).
     [[nodiscard]] float getDriftLaneValue(std::size_t i) const noexcept {
-        return (i < kMaxPartials) ? std::clamp(detuneLanes_.smoothCur[i], -1.0f, 1.0f) : 0.0f;
+        return (i < kMaxPartials)
+                   ? std::clamp(static_cast<float>(detuneLanes_.smoothCur[i]), -1.0f, 1.0f)
+                   : 0.0f;
     }
 
     /// @brief Raw mutation lane value, same shape as getDriftLaneValue().
     [[nodiscard]] float getMutationLaneValue(std::size_t i) const noexcept {
-        return (i < kMaxPartials) ? std::clamp(mutationLanes_.smoothCur[i], -1.0f, 1.0f) : 0.0f;
+        return (i < kMaxPartials)
+                   ? std::clamp(static_cast<float>(mutationLanes_.smoothCur[i]), -1.0f, 1.0f)
+                   : 0.0f;
     }
 
     /// @brief Cloud-side drift reads PER PARTIAL (one per control chunk), SC-015 clause 2(b).
@@ -1153,7 +1157,10 @@ private:
 
     struct DriftLanes {
         alignas(32) std::array<float, kMaxPartials> walk{};       ///< x_i
-        alignas(32) std::array<float, kMaxPartials> smoothCur{};  ///< one-pole current
+        /// One-pole current, in DOUBLE as OnePoleSmoother's own `current_` (BR-250,
+        /// block-rate audit T5.27): a float lane stalls short of the target where
+        /// the shared smoother does not, and the two would drift apart.
+        alignas(32) std::array<double, kMaxPartials> smoothCur{};
         alignas(32) std::array<float, kMaxPartials> smoothTgt{};  ///< one-pole target
         std::array<LaneRng, kMaxPartials> rng{};
         float a = 0.0f;                ///< AR(1) retention coefficient
@@ -1161,11 +1168,11 @@ private:
         float depth = 1.0f;            ///< BrownianDrift::setDepth semantics
         int samplesUntilControl = 0;   ///< SHARED across all lanes of the bank
 
-        /// Memo of `std::pow(driftSmoothCoeff_, float(cachedPowN))` (plan §4.5,
+        /// Memo of `std::pow(driftSmoothCoeff_, double(cachedPowN))` (plan §4.5,
         /// SC-007). `advanceSmootherAllLanes` is entered twice per 64-sample chunk
         /// and `numSamples` is 32 both times, so without a memo a 512-sample block
         /// pays 32 `powf` calls to recompute one value. The memo returns THE SAME
-        /// FLOAT: it is filled by the same `std::pow(coefficient, (float)numSamples)`
+        /// VALUE: it is filled by the same `std::pow(coefficient, (double)numSamples)`
         /// call site with the same runtime operands, so it is not the precomputed
         /// coeff^k TABLE that comment warns about — that table's hazard is the
         /// compile-time-constant exponent /fp:fast strength-reduces into repeated
@@ -1173,7 +1180,7 @@ private:
         /// `cachedPowN <= 0` means "empty"; `reset()` clears it and
         /// `driftSmoothCoeff_` only ever moves in `prepare()`, which calls `reset()`.
         int cachedPowN = 0;
-        float cachedPowValue = 0.0f;
+        double cachedPowValue = 0.0;
     };
 
     // =========================================================================
@@ -1724,7 +1731,7 @@ private:
             // regardless of depth, so the cents bound is applied HERE by the cloud
             // and never by re-reading the source range. Since driftAmount_[i] <= 1
             // (FR-022), driftCents_ is a true upper bound over all partials.
-            const float d = std::clamp(detuneLanes_.smoothCur[i], -1.0f, 1.0f);
+            const float d = std::clamp(static_cast<float>(detuneLanes_.smoothCur[i]), -1.0f, 1.0f);
             const float cents = driftCents_ * driftAmount_[i] * d;
             detuneMultiplier_[i] = detail::centsToDriftRatio(cents);
 
@@ -1747,7 +1754,8 @@ private:
             // configurations). The clamp is `BrownianDrift::getCurrentValue()`'s own
             // shape, and with |dm| <= 1 and kMaxMutationDepth = 0.75 it is what makes
             // FR-073's [0.25, 1.75] bound exact rather than statistical.
-            const float dm = std::clamp(mutationLanes_.smoothCur[i], -1.0f, 1.0f);
+            const float dm =
+                std::clamp(static_cast<float>(mutationLanes_.smoothCur[i]), -1.0f, 1.0f);
 
             // The `<= 0` branch is EXPLICIT, not an optimisation. SC-016 asserts the
             // weight is EXACTLY 1.0f at Mutation 0 — an assertion on the bits, not a
@@ -1937,15 +1945,17 @@ private:
 
     /// @brief Advance every lane's 150 ms output one-pole by `numSamples`.
     ///
-    /// THIS IS A TRANSCRIPTION OF `OnePoleSmoother::advanceSamples`
-    /// (`smoother.h:243-254`), NOT the exponential identity. The naive
-    /// `cur = tgt + (cur - tgt) * coeff^k` omits three operations that the real
-    /// smoother performs, all three of them observable:
+    /// THIS IS A TRANSCRIPTION OF `OnePoleSmoother::advanceSamples`, NOT the
+    /// exponential identity, and like it steps in DOUBLE (current and coefficient;
+    /// the target stays float): block-rate audit T5.27 / BR-250, run-5 ruling. The
+    /// naive `cur = tgt + (cur - tgt) * coeff^k` omits two operations that the real
+    /// smoother performs, both of them observable:
     ///   1. the `isComplete()` early RETURN, which leaves `current_` UNCHANGED —
-    ///      it does not snap (`smoother.h:244`, :232-234);
-    ///   2. `detail::flushDenormal` (:250);
-    ///   3. a post-advance HARD SNAP to target below kCompletionThreshold (:251-253).
-    /// (3) is a nonlinear, path-dependent step an order of magnitude larger than
+    ///      it does not snap;
+    ///   2. a post-advance HARD SNAP to target below kCompletionThreshold.
+    /// (The float form's `detail::flushDenormal` went with the double state: the
+    /// step snaps 1e-4 from the target, far above the denormal range.)
+    /// (2) is a nonlinear, path-dependent step an order of magnitude larger than
     /// the equivalence gate's 1e-5 tolerance, and a 150 ms pole chasing a target
     /// that reverses every few control steps crosses 1e-4 constantly: the naive
     /// form measures up to 1.64e-4 of divergence, this one measures 0.000e+00.
@@ -1953,7 +1963,7 @@ private:
     /// reintroduces the divergence at exactly the points the gate samples.
     ///
     /// `coeff^N` is formed by the SAME expression `advanceSamples` uses —
-    /// `std::pow(coefficient_, static_cast<float>(numSamples))` (`smoother.h:248`)
+    /// `std::pow(coefficient_, static_cast<double>(numSamples))`
     /// — and NOT from a precomputed coeff^k table. That distinction is not a style
     /// choice, it is the equivalence itself. A `for (k) table[k] = std::pow(coeff,
     /// float(k))` loop is unrolled by /O2, which makes every exponent a compile-time
@@ -1971,9 +1981,9 @@ private:
     /// difference is exactly the one the paragraph turns on: the memo is filled by
     /// this same call site with the same runtime `numSamples`, so no exponent ever
     /// becomes a compile-time constant and there is nothing for /fp:fast to
-    /// strength-reduce. `powf` is a pure function and `driftSmoothCoeff_` only moves
-    /// in `prepare()` (which calls `reset()`, which clears the memo), so the float
-    /// served is bit-for-bit the float the uncached form computed and the value
+    /// strength-reduce. `pow` is a pure function and `driftSmoothCoeff_` only moves
+    /// in `prepare()` (which calls `reset()`, which clears the memo), so the value
+    /// served is bit-for-bit the value the uncached form computed and the value
     /// sequence is unchanged by construction; `HarmonicCloud_DriftLaneMatchesBrownianDrift`
     /// is the standing check that it stays that way.
     ///
@@ -1991,29 +2001,29 @@ private:
     ///                   because the caller only ever advances to the next control
     ///                   boundary.
     void advanceSmootherAllLanes(DriftLanes& bank, int numSamples) const noexcept {
-        if (numSamples <= 0) {  // `advanceSamples(0)` is a no-op (smoother.h:244)
+        if (numSamples <= 0) {  // `advanceSamples(0)` is a no-op
             return;
         }
         if (bank.cachedPowN != numSamples) {
-            // Through size_t, as smoother.h:246 converts its size_t numSamples: under
-            // -ffast-math clang rewrites pow(x, float(int)) into llvm.powi (repeated
-            // multiplication, 1 ULP off powf at N = 32) but leaves pow(x, float(size_t))
-            // a powf call, so the int form put this lane 1 ULP from BrownianDrift's.
+            // Through size_t, as advanceSamples converts its size_t numSamples: under
+            // -ffast-math clang rewrites pow(x, (fp)int) into llvm.powi (repeated
+            // multiplication, 1 ULP off pow at N = 32) but leaves pow(x, (fp)size_t)
+            // a pow call, so the int form put this lane 1 ULP from BrownianDrift's.
             bank.cachedPowValue = std::pow(
                 driftSmoothCoeff_,
-                static_cast<float>(static_cast<std::size_t>(numSamples)));  // smoother.h:246
+                static_cast<double>(static_cast<std::size_t>(numSamples)));
             bank.cachedPowN = numSamples;
         }
-        const float coeffN = bank.cachedPowValue;
+        const double coeffN = bank.cachedPowValue;
+        const auto threshold = static_cast<double>(kCompletionThreshold);
         for (std::size_t i = 0; i < kMaxPartials; ++i) {
-            const float diff0 = bank.smoothCur[i] - bank.smoothTgt[i];
-            if (std::abs(diff0) < kCompletionThreshold) {
-                continue;  // smoother.h:244 — SKIP this lane, do NOT snap it
+            const auto target = static_cast<double>(bank.smoothTgt[i]);
+            if (std::abs(bank.smoothCur[i] - target) < threshold) {
+                continue;  // isComplete() early return — SKIP this lane, do NOT snap it
             }
-            bank.smoothCur[i] = bank.smoothTgt[i] + diff0 * coeffN;  // :247-249
-            bank.smoothCur[i] = detail::flushDenormal(bank.smoothCur[i]);  // :250
-            if (std::abs(bank.smoothCur[i] - bank.smoothTgt[i]) < kCompletionThreshold) {
-                bank.smoothCur[i] = bank.smoothTgt[i];  // :251-253
+            bank.smoothCur[i] = target + (bank.smoothCur[i] - target) * coeffN;
+            if (std::abs(bank.smoothCur[i] - target) < threshold) {
+                bank.smoothCur[i] = target;  // post-advance snap
             }
         }
     }
@@ -2047,11 +2057,11 @@ private:
     /// @brief Zero a lane bank's state without touching its coefficients or seeds.
     static void resetDriftLanes(DriftLanes& bank) noexcept {
         bank.walk.fill(0.0f);
-        bank.smoothCur.fill(0.0f);
+        bank.smoothCur.fill(0.0);
         bank.smoothTgt.fill(0.0f);
         bank.samplesUntilControl = 0;
         bank.cachedPowN = 0;  // driftSmoothCoeff_ may have moved in prepare()
-        bank.cachedPowValue = 0.0f;
+        bank.cachedPowValue = 0.0;
     }
 
     // =========================================================================
@@ -2114,9 +2124,9 @@ private:
     DriftLanes detuneLanes_{};    ///< FR-031 bank
     DriftLanes mutationLanes_{};  ///< FR-072 bank
     /// The 150 ms output-smoother coefficient shared by both banks, from the single
-    /// source of truth (`smoother.h:77-93`) so the lanes hold exactly the float
-    /// `OnePoleSmoother::configure` would have stored.
-    float driftSmoothCoeff_ = 0.0f;
+    /// source of truth (`OnePoleSmoother::coefficientFor`) so the lanes hold exactly
+    /// the double `OnePoleSmoother::configure` would have stored.
+    double driftSmoothCoeff_ = 0.0;
 
     // --- cloud-level scalars ---
     double sampleRate_ = 44100.0;

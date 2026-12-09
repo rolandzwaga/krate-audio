@@ -30,6 +30,7 @@
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/primitives/spectral_buffer.h>
@@ -118,15 +119,23 @@ inline constexpr int kNumSpreadCurves = 6;
 /// - Frequency-dependent feedback with tilt
 /// - Spectral diffusion/blur
 ///
-/// @note Latency is FFT size + hop samples (getLatencySamples()) at any buffer size
+/// Two sizes (block-rate audit T5.2, design 2.16): the CONFIGURED size (setFFTSize, 512-4096) means
+/// the frame at the 44.1 kHz voicing reference; the ACTIVE size (getFFTSize) is
+/// rateScaledPow2(configured, sampleRate), so frame, hop and bin width keep their 44.1 kHz values in
+/// ms and Hz at every rate. The first echo keeps the 44.1 kHz lateness in ms (the configured size at 44.1 kHz,
+/// ruling R14 c) at every rate.
+///
+/// @note Latency is the wet FIFO's pre-fill + hop samples (getLatencySamples()) at any buffer size
 class SpectralDelay {
 public:
     // =========================================================================
     // Constants
     // =========================================================================
 
-    static constexpr std::size_t kMinFFTSize = 512;
-    static constexpr std::size_t kMaxFFTSize = 4096;
+    static constexpr std::size_t kMinFFTSize = 512;             ///< configured
+    static constexpr std::size_t kMaxConfiguredFFTSize = 4096;  ///< configured
+    /// Active storage bound: rateScaledPow2(kMaxConfiguredFFTSize, 192 kHz)
+    static constexpr std::size_t kMaxFFTSize = 16384;
     static constexpr std::size_t kDefaultFFTSize = 1024;
 
     static constexpr float kMinDelayMs = 0.0f;
@@ -179,13 +188,20 @@ public:
         sampleRate_ = sampleRate;
         maxBlockSize_ = maxBlockSize;
         maxDelayMs_ = maxDelayMs;
+        preparedMinReserved_ = reservedMinFFTSize_;
+        preparedMaxReserved_ = reservedMaxFFTSize_;
+        requestedFFTSize_ = std::clamp(requestedFFTSize_, preparedMinReserved_, preparedMaxReserved_);
+        // Active sizes at this rate of the smallest and largest reserved configured size
+        const std::size_t minActive = rateScaledPow2(preparedMinReserved_, sampleRate);
+        const std::size_t maxActive = rateScaledPow2(preparedMaxReserved_, sampleRate);
 
-        // Storage is allocated ONCE for every supported FFT size, so a size
-        // requested while running (setFFTSize) is switched to inside process()
-        // without allocating: the STFT / overlap-add hold the largest size plus
-        // a transform for each smaller one, the spectra hold the largest bin
-        // count, and each per-bin delay line holds the frames of the smallest
-        // FFT size that has that bin (the highest frame rate it can run at).
+        // Storage is allocated ONCE for every reserved FFT size (at this rate's
+        // active sizes), so a size requested while running (setFFTSize) is
+        // switched to inside process() without allocating: the STFT / overlap-add
+        // hold the largest size plus a transform for each smaller one, the spectra
+        // hold the largest bin count, and each per-bin delay line holds the frames
+        // of the smallest FFT size that has that bin (the highest frame rate it
+        // can run at).
         //
         // sqrt-Hann at analysis AND synthesis (R-195). Fractional per-bin reads
         // and recirculated feedback leave a frame whose IFFT no longer tapers to
@@ -193,35 +209,35 @@ public:
         // stepped. The synthesis window tapers each modified frame, and an
         // unmodified one still reconstructs exactly (sqrt-Hann^2 = Hann, COLA
         // at 50 % overlap; OverlapAdd's normalisation is then 1).
-        stftL_.prepare(kMaxFFTSize, kMaxFFTSize / 2, WindowType::SqrtHann);
-        stftR_.prepare(kMaxFFTSize, kMaxFFTSize / 2, WindowType::SqrtHann);
-        stftL_.prepareActiveSizes(kMinFFTSize);
-        stftR_.prepareActiveSizes(kMinFFTSize);
-        overlapAddL_.prepare(kMaxFFTSize, kMaxFFTSize / 2, WindowType::SqrtHann,
+        stftL_.prepare(maxActive, maxActive / 2, WindowType::SqrtHann);
+        stftR_.prepare(maxActive, maxActive / 2, WindowType::SqrtHann);
+        stftL_.prepareActiveSizes(minActive);
+        stftR_.prepareActiveSizes(minActive);
+        overlapAddL_.prepare(maxActive, maxActive / 2, WindowType::SqrtHann,
                              kDefaultKaiserBeta, /*applySynthesisWindow=*/true);
-        overlapAddR_.prepare(kMaxFFTSize, kMaxFFTSize / 2, WindowType::SqrtHann,
+        overlapAddR_.prepare(maxActive, maxActive / 2, WindowType::SqrtHann,
                              kDefaultKaiserBeta, /*applySynthesisWindow=*/true);
-        overlapAddL_.prepareActiveSizes(kMinFFTSize);
-        overlapAddR_.prepareActiveSizes(kMinFFTSize);
+        overlapAddL_.prepareActiveSizes(minActive);
+        overlapAddR_.prepareActiveSizes(minActive);
 
         for (SpectralBuffer* s : {&inputSpectrumL_, &inputSpectrumR_, &outputSpectrumL_,
                                   &outputSpectrumR_, &frozenSpectrumL_, &frozenSpectrumR_}) {
-            s->prepare(kMaxFFTSize);
+            s->prepare(maxActive);
         }
 
         // Prepare complex delay lines (real + imaginary parts) at capacity
-        constexpr std::size_t kMaxBins = kMaxFFTSize / 2 + 1;
+        const std::size_t maxBins = maxActive / 2 + 1;
         binRealDelaysL_.clear();
         binRealDelaysR_.clear();
         binImagDelaysL_.clear();
         binImagDelaysR_.clear();
-        binRealDelaysL_.reserve(kMaxBins);
-        binRealDelaysR_.reserve(kMaxBins);
-        binImagDelaysL_.reserve(kMaxBins);
-        binImagDelaysR_.reserve(kMaxBins);
+        binRealDelaysL_.reserve(maxBins);
+        binRealDelaysR_.reserve(maxBins);
+        binImagDelaysL_.reserve(maxBins);
+        binImagDelaysR_.reserve(maxBins);
 
-        for (std::size_t i = 0; i < kMaxBins; ++i) {
-            std::size_t smallestSize = kMinFFTSize;
+        for (std::size_t i = 0; i < maxBins; ++i) {
+            std::size_t smallestSize = minActive;
             while (smallestSize / 2 + 1 <= i) smallestSize <<= 1;
             const std::size_t smallestHop = smallestSize / 2;
             const double capacityFrameRate = sampleRate / static_cast<double>(smallestHop);
@@ -236,22 +252,23 @@ public:
         tempBufferR_.resize(maxBlockSize, 0.0f);
         dryBufferL_.resize(maxBlockSize, 0.0f);
         dryBufferR_.resize(maxBlockSize, 0.0f);
-        // Wet FIFO: the fftSize latency plus one hop plus one block at most
-        wetFifoL_.assign(2 * kMaxFFTSize + maxBlockSize, 0.0f);
-        wetFifoR_.assign(2 * kMaxFFTSize + maxBlockSize, 0.0f);
-        blurredMag_.assign(kMaxBins, 0.0f);
-        binDelayFrames_.assign(kMaxBins, 0.0f);
-        binDelayFramesR_.assign(kMaxBins, 0.0f);
-        peaks_.assign(kMaxBins, 0);
-        regionPeak_.assign(kMaxBins, 0);
+        // Wet FIFO: the pre-fill (at most sqrt(2) x the active size, see
+        // applyFFTSize) plus one hop plus one block at most
+        wetFifoL_.assign(2 * maxActive + maxBlockSize, 0.0f);
+        wetFifoR_.assign(2 * maxActive + maxBlockSize, 0.0f);
+        blurredMag_.assign(maxBins, 0.0f);
+        binDelayFrames_.assign(maxBins, 0.0f);
+        binDelayFramesR_.assign(maxBins, 0.0f);
+        peaks_.assign(maxBins, 0);
+        regionPeak_.assign(maxBins, 0);
         for (DelayedSpectrum* s : {&delayedL_, &delayedR_}) {
-            s->magNew.assign(kMaxBins, 0.0f);
-            s->advance.assign(kMaxBins, 0.0f);
-            s->mag.assign(kMaxBins, 0.0f);
-            s->phase.assign(kMaxBins, 0.0f);
+            s->magNew.assign(maxBins, 0.0f);
+            s->advance.assign(maxBins, 0.0f);
+            s->mag.assign(maxBins, 0.0f);
+            s->phase.assign(maxBins, 0.0f);
         }
-        stereoPhaseL_.assign(kMaxBins, 0.0f);
-        stereoPhaseR_.assign(kMaxBins, 0.0f);
+        stereoPhaseL_.assign(maxBins, 0.0f);
+        stereoPhaseR_.assign(maxBins, 0.0f);
 
         // Activate the requested size inside that storage
         applyFFTSize(requestedFFTSize_);
@@ -308,7 +325,7 @@ public:
     /// @note A pending setFFTSize() is still applied here, and re-preparing the
     ///       lines it activates clears them in this call.
     void startIncrementalReset() noexcept {
-        if (prepared_ && requestedFFTSize_ != fftSize_) {
+        if (prepared_ && requestedFFTSize_ != configuredFFTSize_) {
             applyFFTSize(requestedFFTSize_);
         }
         wetSwitchGain_ = 1.0f;
@@ -411,7 +428,7 @@ public:
         // (see applyWetSwitchFade). The switch clears every frame and delay line,
         // so the new size's output starts from silence and rises with its first
         // windowed frame.
-        if (requestedFFTSize_ != fftSize_ && wetSwitchGain_ <= 0.0f) {
+        if (requestedFFTSize_ != configuredFFTSize_ && wetSwitchGain_ <= 0.0f) {
             reset();
         }
 
@@ -479,17 +496,17 @@ public:
             drainHopIntoWetFifo();
         }
 
-        // The wet stream leaves the FIFO exactly fftSize samples after its
+        // The wet stream leaves the FIFO exactly wetPrefill samples after its
         // input, whatever lengths the caller cuts its buffers into: the FIFO
-        // starts with fftSize samples of silence and the frame holding a
-        // sample is always complete fftSize - 1 samples after it (R-150).
+        // starts with wetPrefill (>= fftSize) samples of silence and the frame
+        // holding a sample is always complete fftSize - 1 samples after it (R-150).
         // Pulled straight from the accumulator, the wet stream started at the
         // start of the call in which the first frame completed, so its delay
         // was fftSize minus up to one buffer and depended on the buffer size,
         // and a call that found too little left a gap of silence.
         popWetFifo(numSamples);
 
-        if (requestedFFTSize_ != fftSize_ || wetSwitchGain_ < 1.0f) {
+        if (requestedFFTSize_ != configuredFFTSize_ || wetSwitchGain_ < 1.0f) {
             applyWetSwitchFade(numSamples, numSamples);
         }
 
@@ -506,8 +523,9 @@ public:
     // FFT Configuration
     // =========================================================================
 
-    /// @brief Request an FFT size (512, 1024, 2048 or 4096; others round up to a
-    ///        power of two within that range)
+    /// @brief Request a CONFIGURED FFT size, the frame at 44.1 kHz (512, 1024,
+    ///        2048 or 4096; others round up to a power of two within that range,
+    ///        and into the reserved range once prepared)
     /// @note Real-time safe. Before prepare() the size takes effect at once. On a
     ///       prepared delay, process() fades the wet output out over
     ///       kFFTSwitchFadeMs, then switches to the new size inside the storage
@@ -515,19 +533,38 @@ public:
     ///       restart); reset() switches at once. Until then getFFTSize() and
     ///       getLatencySamples() report the size in use.
     void setFFTSize(std::size_t fftSize) noexcept {
-        const std::size_t clamped = std::clamp(fftSize, kMinFFTSize, kMaxFFTSize);
-        // Round to nearest power of 2
-        std::size_t pow2 = 1;
-        while (pow2 < clamped) pow2 <<= 1;
-        requestedFFTSize_ = pow2;
+        const std::size_t pow2 = configuredPow2(fftSize);
         if (!prepared_) {
+            requestedFFTSize_ = pow2;
+            // The rate is not known yet: the configured size stands for the active one
+            configuredFFTSize_ = pow2;
             fftSize_ = pow2;
             hopSize_ = pow2 / 2;
+            wetPrefill_ = pow2;
+        } else {
+            requestedFFTSize_ = std::clamp(pow2, preparedMinReserved_, preparedMaxReserved_);
         }
     }
 
-    /// @brief Get the FFT size in use
+    /// @brief Get the ACTIVE FFT size in use, rateScaledPow2(configured size,
+    ///        sampleRate) once prepared (hop = getFFTSize() / 2)
     [[nodiscard]] std::size_t getFFTSize() const noexcept { return fftSize_; }
+
+    /// @brief Configuration-time (before prepare): reserve storage only for the
+    ///        configured sizes in [minSize, maxSize] (default: the full range).
+    ///        setFFTSize() clamps into it once prepared. An owner that runs one
+    ///        fixed size reserves only that size.
+    /// @note Takes effect at the next prepare().
+    void setReservedFFTSizeRange(std::size_t minSize, std::size_t maxSize) noexcept {
+        const std::size_t lo = configuredPow2(minSize);
+        const std::size_t hi = configuredPow2(maxSize);
+        reservedMinFFTSize_ = std::min(lo, hi);
+        reservedMaxFFTSize_ = std::max(lo, hi);
+    }
+    /// @brief Smallest reserved configured size, as set (default kMinFFTSize)
+    [[nodiscard]] std::size_t getMinReservedFFTSize() const noexcept { return reservedMinFFTSize_; }
+    /// @brief Largest reserved configured size, as set (default kMaxConfiguredFFTSize)
+    [[nodiscard]] std::size_t getMaxReservedFFTSize() const noexcept { return reservedMaxFFTSize_; }
 
     // =========================================================================
     // Delay Controls
@@ -650,16 +687,27 @@ public:
     // Query
     // =========================================================================
 
-    /// @brief Get latency in samples: the wet FIFO's fftSize plus the one
+    /// @brief Get latency in samples: the wet FIFO's pre-fill plus the one
     ///        frame (hop) the per-bin delay loop costs, so at base delay 0 the
     ///        wet output is the input delayed by exactly this many samples,
-    ///        whatever lengths the caller's buffers have (R-150)
+    ///        whatever lengths the caller's buffers have (R-150).
+    ///        The fixed lateness of the first echo is
+    ///        getLatencySamples() - getFFTSize() / 2 = the pre-fill =
+    ///        referenceScaledSamples(configured size, sampleRate): the
+    ///        configured size's 44.1 kHz duration in ms at every rate (R14 c).
     [[nodiscard]] std::size_t getLatencySamples() const noexcept {
-        return fftSize_ + hopSize_;
+        return wetPrefill_ + hopSize_;
     }
 
     /// @brief Check if prepared for processing
     [[nodiscard]] bool isPrepared() const noexcept { return prepared_; }
+
+    /// @brief Phase the frozen spectrum turns by per frame (rad), kept at its
+    ///        44.1 kHz speed in rad/s at every rate
+    [[nodiscard]] float getFreezeDriftPerFrame() const noexcept { return driftPerFrame_; }
+    /// @brief Largest stereo random-walk step per frame (rad), kept at its
+    ///        44.1 kHz spread per second at every rate
+    [[nodiscard]] float getStereoWalkPerFrame() const noexcept { return walkPerFrame_; }
 
     /// @brief Base delay the spectral frames are currently using (the smoothed
     ///        value, in ms), as opposed to getBaseDelayMs(), the free-mode setting
@@ -690,19 +738,62 @@ private:
     /// Bins of the FFT size in use
     [[nodiscard]] std::size_t activeNumBins() const noexcept { return fftSize_ / 2 + 1; }
 
-    /// @brief Make @p fftSize the size in use, inside the storage prepare()
-    ///        allocated for every supported size
+    /// @brief A configured size: clamped to [kMinFFTSize, kMaxConfiguredFFTSize],
+    ///        rounded up to a power of two
+    [[nodiscard]] static std::size_t configuredPow2(std::size_t size) noexcept {
+        const std::size_t clamped = std::clamp(size, kMinFFTSize, kMaxConfiguredFFTSize);
+        std::size_t pow2 = 1;
+        while (pow2 < clamped) pow2 <<= 1;
+        return pow2;
+    }
+
+    /// @brief Make the configured size @p configuredSize the size in use (its
+    ///        active size at this rate), inside the storage prepare() allocated
+    ///        for every reserved size
     /// @note Real-time safe (no allocation): every transform is reserved and
     ///       every per-bin delay line was sized for its highest frame rate, so
     ///       re-preparing it at this size's frame rate only shrinks or regrows
     ///       it within its capacity. Clears the frames, spectra and the active
     ///       delay lines; the caller clears the rest (reset()).
-    void applyFFTSize(std::size_t fftSize) noexcept {
-        fftSize_ = fftSize;
-        hopSize_ = fftSize / 2;  // 50% overlap
+    void applyFFTSize(std::size_t configuredSize) noexcept {
+        configuredFFTSize_ = configuredSize;
+        // Active size: the configured 44.1 kHz frame brought to this rate's octave
+        fftSize_ = rateScaledPow2(configuredSize, sampleRate_);
+        hopSize_ = fftSize_ / 2;  // 50% overlap
 
-        // Every size in [kMinFFTSize, kMaxFFTSize] is reserved, so none of
-        // these can fail for a size setFFTSize() produced.
+        // Wet pre-fill: the configured size's 44.1 kHz duration in samples at
+        // this rate (R14 c, the law of ReferenceLatencyPad: stage + pad), never
+        // less than the active frame the FIFO needs. At most sqrt(2) x fftSize_
+        // (rateScaledPow2 rounds the octave), inside prepare()'s FIFO capacity.
+        const std::int64_t reference =
+            referenceScaledSamples(static_cast<double>(configuredSize), sampleRate_);
+        wetPrefill_ = std::max(fftSize_, static_cast<std::size_t>(std::max<std::int64_t>(reference, 0)));
+
+        // Per-frame increments and frequency maps in time and Hz at the
+        // reference geometry. The frame-time ratio = (activeHop / fs) /
+        // (configuredHop / 44.1 kHz); refBinScale_ = its inverse turns an active bin
+        // into the configured size's bin at 44.1 kHz. Exact at 44.1 kHz by the
+        // branch (the macOS fast-math rule).
+        if (sampleRate_ == kVoicingReferenceRateHz) {
+            refBinScale_ = 1.0f;
+            driftPerFrame_ = kPhaseDriftRate;
+            walkPerFrame_ = kPhaseWalkRate;
+            walkClampDecay_ = kPhaseWalkClampDecay;
+        } else {
+            const double ratio = std::max(
+                (static_cast<double>(fftSize_) / static_cast<double>(configuredSize)) *
+                    (kVoicingReferenceRateHz / std::max(sampleRate_, 1.0)),
+                1e-6);
+            refBinScale_ = static_cast<float>(1.0 / ratio);
+            driftPerFrame_ = static_cast<float>(static_cast<double>(kPhaseDriftRate) * ratio);
+            // A random walk's spread grows with the square root of its step count
+            walkPerFrame_ = static_cast<float>(static_cast<double>(kPhaseWalkRate) * std::sqrt(ratio));
+            walkClampDecay_ = static_cast<float>(
+                std::pow(std::clamp(static_cast<double>(kPhaseWalkClampDecay), 0.0, 1.0), ratio));
+        }
+
+        // Every reserved size is prepared, so none of these can fail for a
+        // size setFFTSize() produced.
         (void)stftL_.setActiveSize(fftSize_, hopSize_);
         (void)stftR_.setActiveSize(fftSize_, hopSize_);
         (void)overlapAddL_.setActiveSize(fftSize_, hopSize_);
@@ -751,13 +842,14 @@ private:
                                      static_cast<float>(sampleRate_));
     }
 
-    /// @brief Empty the wet FIFO and fill it with fftSize samples of silence:
-    ///        the fixed pipeline part of getLatencySamples().
+    /// @brief Empty the wet FIFO and fill it with wetPrefill samples of silence:
+    ///        the fixed pipeline part of getLatencySamples() (the active frame
+    ///        plus the pad that keeps the 44.1 kHz lateness in ms, R14 c).
     void resetWetFifo() noexcept {
         std::fill(wetFifoL_.begin(), wetFifoL_.end(), 0.0f);
         std::fill(wetFifoR_.begin(), wetFifoR_.end(), 0.0f);
         wetFifoRead_ = 0;
-        wetFifoCount_ = std::min(fftSize_, wetFifoL_.size());
+        wetFifoCount_ = std::min(wetPrefill_, wetFifoL_.size());
     }
 
     /// @brief Move the hop the last synthesize() completed into the wet FIFO.
@@ -765,7 +857,7 @@ private:
         const std::size_t capacity = wetFifoL_.size();
         const std::size_t ready = std::min(overlapAddL_.samplesAvailable(),
                                            overlapAddR_.samplesAvailable());
-        // Occupancy stays below fftSize + hop + one block (see process()),
+        // Occupancy stays below wetPrefill + hop + one block (see process()),
         // inside the capacity prepare() allocated; the bound keeps an
         // impossible overflow inert.
         const std::size_t n = std::min(ready, capacity - wetFifoCount_);
@@ -804,7 +896,7 @@ private:
     /// @param produced Wet samples in tempBuffer this block
     /// @param numSamples Block length (the gain advances once per sample)
     void applyWetSwitchFade(std::size_t produced, std::size_t numSamples) noexcept {
-        const bool fadingOut = requestedFFTSize_ != fftSize_;
+        const bool fadingOut = requestedFFTSize_ != configuredFFTSize_;
         for (std::size_t i = 0; i < numSamples; ++i) {
             wetSwitchGain_ = fadingOut ? std::max(0.0f, wetSwitchGain_ - wetSwitchStep_)
                                        : std::min(1.0f, wetSwitchGain_ + wetSwitchStep_);
@@ -1067,14 +1159,17 @@ private:
     }
 
     /// @brief Calculate tilted feedback gain for a specific bin
-    [[nodiscard]] static float calculateTiltedFeedback(std::size_t bin,
+    /// The tilt is laid over 0 Hz to the 44.1 kHz Nyquist (22.05 kHz) at every
+    /// rate: the position is the bin of the configured size at 44.1 kHz over its
+    /// half size; bins above 22.05 kHz take the top value.
+    [[nodiscard]] float calculateTiltedFeedback(std::size_t bin,
                                                 std::size_t numBins,
                                                 float globalFeedback,
-                                                float tilt) noexcept {
+                                                float tilt) const noexcept {
         if (numBins <= 1) return globalFeedback;
 
-        const float normalizedBin = static_cast<float>(bin) /
-                                    static_cast<float>(numBins - 1);
+        const float refBin = static_cast<float>(bin) * refBinScale_;
+        const float normalizedBin = std::min(refBin / static_cast<float>(configuredFFTSize_ / 2), 1.0f);
         // tilt: -1.0 = full low bias, 0.0 = uniform, +1.0 = full high bias
         const float tiltFactor = 1.0f + tilt * (normalizedBin - 0.5f) * 2.0f;
         return std::clamp(globalFeedback * tiltFactor, 0.0f, kMaxFeedback);
@@ -1125,18 +1220,17 @@ private:
         // discontinuities at frame boundaries.
         for (std::size_t i = 0; i < numBins && i < stereoPhaseL_.size(); ++i) {
             // Random walk for stereo decorrelation
-            stereoPhaseL_[i] += (rng_.nextUnipolar() - 0.5f) * kPhaseWalkRate;
-            stereoPhaseR_[i] += (rng_.nextUnipolar() - 0.5f) * kPhaseWalkRate;
+            stereoPhaseL_[i] += (rng_.nextUnipolar() - 0.5f) * walkPerFrame_;
+            stereoPhaseR_[i] += (rng_.nextUnipolar() - 0.5f) * walkPerFrame_;
 
             // Soft clamp to prevent unbounded growth while maintaining smoothness
             constexpr float kMaxPhase = kPi;
-            constexpr float kDecay = 0.995f;
 
             if (std::abs(stereoPhaseL_[i]) > kMaxPhase) {
-                stereoPhaseL_[i] *= kDecay;
+                stereoPhaseL_[i] *= walkClampDecay_;
             }
             if (std::abs(stereoPhaseR_[i]) > kMaxPhase) {
-                stereoPhaseR_[i] *= kDecay;
+                stereoPhaseR_[i] *= walkClampDecay_;
             }
         }
 
@@ -1165,7 +1259,7 @@ private:
         // Phase 2.2: Accumulate phase drift when fully frozen
         // This prevents static resonance by slowly evolving the frozen spectrum
         if (freezing && freezeCrossfade_ >= 0.99f) {
-            freezePhaseDrift_ += kPhaseDriftRate;
+            freezePhaseDrift_ += driftPerFrame_;
             // Wrap to prevent float precision issues over long freezes
             if (freezePhaseDrift_ > kTwoPi) {
                 freezePhaseDrift_ -= kTwoPi;
@@ -1184,7 +1278,7 @@ private:
             // a value written at frame n is read back at frame n + 1 + d: the
             // realized delay is d + 1 frames, not d. Uncompensated, every echo
             // lands one hop late - 10.7 ms at the 1024-point default and 42.7 ms
-            // at kMaxFFTSize, which for a TEMPO-SYNCED delay is an audible,
+            // at 4096 points, which for a TEMPO-SYNCED delay is an audible,
             // FFT-size-dependent offset from the beat the user selected.
             // Clamped at zero, so the shortest realizable delay stays the one
             // frame the loop structurally costs.
@@ -1292,10 +1386,12 @@ private:
                 float frozenPhaseR = frozenSpectrumR_.getPhase(bin);
 
                 // Phase 2.2: Apply phase drift per-bin with slight frequency variation
-                // Higher bins drift slightly faster for more natural evolution
+                // Higher bins drift slightly faster for more natural evolution,
+                // laid over 0 Hz to 22.05 kHz (the configured size at 44.1 kHz)
                 if (freezePhaseDrift_ > 0.0f) {
-                    const float binFactor = 1.0f + 0.5f * static_cast<float>(bin) /
-                                                   static_cast<float>(numBins);
+                    const float refBin = static_cast<float>(bin) * refBinScale_;
+                    const float binFactor =
+                        1.0f + std::min(0.5f * refBin / static_cast<float>(configuredFFTSize_ / 2 + 1), 0.5f);
                     frozenPhaseL += freezePhaseDrift_ * binFactor;
                     frozenPhaseR += freezePhaseDrift_ * binFactor;
                 }
@@ -1360,9 +1456,17 @@ private:
     Xorshift32 rng_{kDefaultRngSeed};
 
     // FFT Configuration
-    std::size_t fftSize_ = kDefaultFFTSize;           ///< size in use
+    std::size_t fftSize_ = kDefaultFFTSize;           ///< ACTIVE size in use
     std::size_t hopSize_ = kDefaultFFTSize / 2;       // 50% overlap
-    std::size_t requestedFFTSize_ = kDefaultFFTSize;  ///< last setFFTSize(), applied by process()
+    std::size_t requestedFFTSize_ = kDefaultFFTSize;  ///< last setFFTSize() (configured), applied by process()
+    std::size_t configuredFFTSize_ = kDefaultFFTSize; ///< configured size in use (the 44.1 kHz frame)
+    std::size_t wetPrefill_ = kDefaultFFTSize;        ///< wet FIFO pre-fill: the first echo's fixed lateness
+    std::size_t reservedMinFFTSize_ = kMinFFTSize;            ///< setReservedFFTSizeRange(), configured
+    std::size_t reservedMaxFFTSize_ = kMaxConfiguredFFTSize;  ///< setReservedFFTSizeRange(), configured
+    std::size_t preparedMinReserved_ = kMinFFTSize;           ///< the range prepare() reserved storage for
+    std::size_t preparedMaxReserved_ = kMaxConfiguredFFTSize;
+    // Reference geometry (applyFFTSize): (configuredHop / 44.1 kHz) / (activeHop / fs)
+    float refBinScale_ = 1.0f;
 
     // Wet fade-out before a live FFT size switch (applyWetSwitchFade)
     static constexpr float kFFTSwitchFadeMs = 10.0f;
@@ -1438,7 +1542,8 @@ private:
     // Phase 2.2: Phase drift during freeze to prevent static resonance
     // Accumulates slowly over time when frozen to add subtle variation
     float freezePhaseDrift_ = 0.0f;
-    static constexpr float kPhaseDriftRate = 0.01f;  // Radians per frame (slow drift)
+    static constexpr float kPhaseDriftRate = 0.01f;  // Radians per frame at 44.1 kHz (slow drift)
+    float driftPerFrame_ = kPhaseDriftRate;          // per frame at this rate (applyFFTSize)
 
     // =========================================================================
     // Stereo Decorrelation Phase System (Random Walk)
@@ -1450,8 +1555,12 @@ private:
     std::vector<float> stereoPhaseL_;
     std::vector<float> stereoPhaseR_;
 
-    // Random walk rate: small random increment per frame (±0.04 radians max)
+    // Random walk rate: small random increment per frame at 44.1 kHz (±0.04 radians max)
     static constexpr float kPhaseWalkRate = 0.04f;
+    // Soft clamp of the walk beyond ±π: decay per frame at 44.1 kHz
+    static constexpr float kPhaseWalkClampDecay = 0.995f;
+    float walkPerFrame_ = kPhaseWalkRate;              // per frame at this rate (applyFFTSize)
+    float walkClampDecay_ = kPhaseWalkClampDecay;      // per frame at this rate (applyFFTSize)
 
     // Stereo width parameter smoother
     OnePoleSmoother stereoWidthSmoother_;

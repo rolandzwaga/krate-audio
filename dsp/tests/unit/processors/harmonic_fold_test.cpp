@@ -47,6 +47,7 @@
 #include <cstring>
 #include <deque>
 #include <map>
+#include <numbers>
 #include <set>
 #include <tuple>
 #include <type_traits>
@@ -2020,4 +2021,139 @@ TEST_CASE("HarmonicFold_DetectorUnderAmplitudeChanges", "[processors][profundum]
             CHECK(finalRatio <= 1.005 / (1.0 - h));
             REQUIRE(fold.stateFinite());
         }
+}
+
+namespace {
+
+/// The block-rate probe's band grid (tests/test_helpers/block_rate_probe.h: 24 log bands, 40 Hz - 16 kHz). That
+/// header pulls in the VST3 SDK, which dsp_processors_tests does not link, so the grid is restated here.
+constexpr int kSplitSumBands = 24;
+
+struct SplitSumResponse {
+    std::array<double, kSplitSumBands> bandGainDb{};
+    double humpDb = 0.0;   // gain over 450-550 Hz minus gain over 60-120 Hz
+};
+
+/// Two HarmonicFold stages in series at amount 10.5 (split engaged, soft regime, beta = 0) on -40 dBFS white
+/// noise (linear): per-band power gain out / in. Hann-windowed frames of the same duration at every rate
+/// (8192 samples at 44.1 kHz), evaluated by a direct DFT at the same frequencies at every rate (kPointsPerBand
+/// log-spaced points per band, each weighted by its frequency as linear bins would be): Krate::DSP::FFT stops at
+/// 8192 points, which leaves bands without a bin at 176.4 and 192 kHz.
+SplitSumResponse foldPairSplitSumResponse(double fs) {
+    constexpr std::size_t kFrames = 32;
+    constexpr std::size_t kBlock = 512;
+    constexpr int kPointsPerBand = 6;
+    const auto kFft = static_cast<std::size_t>(std::lround(8192.0 * fs / 44100.0));
+    HarmonicFold first;
+    HarmonicFold second;
+    first.setAmount(10.5f);
+    second.setAmount(10.5f);
+    first.prepare(fs, kBlock);
+    second.prepare(fs, kBlock);
+    const auto settle = static_cast<std::size_t>(0.25 * fs);
+    const std::size_t total = settle + kFrames * kFft;
+    std::vector<float> in(total);
+    std::uint32_t s = 0x2400u;
+    for (auto& x : in) {
+        s ^= s << 13;
+        s ^= s >> 17;
+        s ^= s << 5;
+        x = static_cast<float>(0.02 * (static_cast<double>(s) / 4294967296.0 - 0.5));
+    }
+    std::vector<float> out = in;
+    for (std::size_t i = 0; i < total; i += kBlock) {
+        const std::size_t n = std::min(kBlock, total - i);
+        first.processBlock(out.data() + i, out.data() + i, n);
+        second.processBlock(out.data() + i, out.data() + i, n);
+    }
+    std::vector<double> win(kFft);
+    for (std::size_t i = 0; i < kFft; ++i)
+        win[i] = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(kFft));
+    // Power of in and out, summed over the frames, at frequency hz (direct DFT by a rotating phasor).
+    auto powerAt = [&](double hz, double& pIn, double& pOut) {
+        const double w = 2.0 * std::numbers::pi * hz / fs;
+        const double cw = std::cos(w);
+        const double sw = std::sin(w);
+        pIn = 0.0;
+        pOut = 0.0;
+        for (std::size_t f = 0; f < kFrames; ++f) {
+            const std::size_t off = settle + f * kFft;
+            double re = 1.0, im = 0.0, xr = 0.0, xi = 0.0, yr = 0.0, yi = 0.0;
+            for (std::size_t i = 0; i < kFft; ++i) {
+                const double xw = win[i] * static_cast<double>(in[off + i]);
+                const double yw = win[i] * static_cast<double>(out[off + i]);
+                xr += xw * re;
+                xi -= xw * im;
+                yr += yw * re;
+                yi -= yw * im;
+                const double nre = re * cw - im * sw;
+                im = re * sw + im * cw;
+                re = nre;
+            }
+            pIn += xr * xr + xi * xi;
+            pOut += yr * yr + yi * yi;
+        }
+    };
+    const double ratio = std::pow(16000.0 / 40.0, 1.0 / kSplitSumBands);
+    std::array<double, kSplitSumBands> eIn{};
+    std::array<double, kSplitSumBands> eOut{};
+    for (int b = 0; b < kSplitSumBands; ++b) {
+        for (int p = 0; p < kPointsPerBand; ++p) {
+            const double hz = 40.0 * std::pow(ratio, static_cast<double>(b)
+                                                         + (static_cast<double>(p) + 0.5) / kPointsPerBand);
+            double pIn = 0.0, pOut = 0.0;
+            powerAt(hz, pIn, pOut);
+            eIn[static_cast<std::size_t>(b)] += hz * pIn;
+            eOut[static_cast<std::size_t>(b)] += hz * pOut;
+        }
+    }
+    double humpIn = 0.0, humpOut = 0.0, lowIn = 0.0, lowOut = 0.0;
+    for (const double hz : {450.0, 475.0, 500.0, 525.0, 550.0}) {
+        double pIn = 0.0, pOut = 0.0;
+        powerAt(hz, pIn, pOut);
+        humpIn += pIn;
+        humpOut += pOut;
+    }
+    for (const double hz : {60.0, 75.0, 90.0, 105.0, 120.0}) {
+        double pIn = 0.0, pOut = 0.0;
+        powerAt(hz, pIn, pOut);
+        lowIn += pIn;
+        lowOut += pOut;
+    }
+    SplitSumResponse r;
+    for (std::size_t b = 0; b < r.bandGainDb.size(); ++b)
+        r.bandGainDb[b] = 10.0 * std::log10(eOut[b] / eIn[b]);
+    r.humpDb = 10.0 * std::log10(humpOut / humpIn) - 10.0 * std::log10(lowOut / lowIn);
+    return r;
+}
+
+}  // namespace
+
+// Block-rate audit T5.23, BR-240 (B2): the zero-delay base band and the halfband-delayed residual sum at the
+// 500 Hz split; two stages in series (fold and excitation engaged) stay within the 1.5 dB band distance of the
+// 44.1 kHz render at every rate.
+TEST_CASE("HarmonicFold_SplitSumMatches44k1AtEveryRate", "[processors][profundum][edge-fold][sample_rate]") {
+    const SplitSumResponse ref = foldPairSplitSumResponse(44100.0);
+    std::printf("HarmonicFold_SplitSumMatches44k1AtEveryRate: 500 Hz hump (two stages) %.3f dB at 44.1 kHz\n",
+                ref.humpDb);
+    for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const SplitSumResponse r = foldPairSplitSumResponse(fs);
+        double s2 = 0.0;
+        double worst = 0.0;
+        std::size_t worstBand = 0;
+        for (std::size_t b = 0; b < r.bandGainDb.size(); ++b) {
+            const double d = r.bandGainDb[b] - ref.bandGainDb[b];
+            s2 += d * d;
+            if (std::abs(d) > std::abs(worst)) {
+                worst = d;
+                worstBand = b;
+            }
+        }
+        const double dist = std::sqrt(s2 / kSplitSumBands);
+        std::printf("  fs %.0f: hump %.3f dB, band distance %.3f dB, worst band %zu %+.3f dB\n", fs, r.humpDb, dist,
+                    worstBand, worst);
+        INFO("fs = " << fs << ": band distance " << dist << " dB, hump " << r.humpDb << " dB (44.1 kHz "
+                     << ref.humpDb << " dB)");
+        CHECK(dist <= 1.5);
+    }
 }

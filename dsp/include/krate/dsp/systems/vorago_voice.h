@@ -464,20 +464,22 @@ public:
 
     /// FR-002's ownership guard, asserted just below the class.
     ///
-    /// MEASURED, not guessed: `sizeof(VoragoVoice)` is **124 992 B** (clang 20,
+    /// MEASURED, not guessed: `sizeof(VoragoVoice)` is **135 392 B** (clang 21,
     /// -std=c++20 -O1, x86_64-pc-windows-msvc, repo headers, this class as
-    /// shipped; alignof is 32). Re-recorded 2026-11-25 when ModalResonatorBank
-    /// gained its per-mode decay-rate scale array (Membrum audit fix plan T4.8:
-    /// 96 floats, +416 B per bank with padding, two banks in each of the two
-    /// ContinuousBody slots); the class measured 123 328 B just before that change (first
-    /// recorded at 117 920 B). The bound is ceil(124 992 x 1.05) = 131 242
-    /// rounded up to the next 64 B = 131 264 - the
+    /// shipped; alignof is 32). Re-recorded 2026-12-08 when OnePoleSmoother moved
+    /// its value and coefficient to double (block-rate audit T5.27, BR-250: 20 B
+    /// to 32 B per smoother), and the drift / OU lanes that transcribe it with it;
+    /// it measured 124 992 B before, re-recorded 2026-11-25
+    /// when ModalResonatorBank gained its per-mode decay-rate scale array (Membrum
+    /// audit fix plan T4.8), 123 328 B before that (first recorded at 117 920 B).
+    /// The bound is ceil(135 392 x 1.05) = 142 162
+    /// rounded up to the next 64 B = 142 208 - the
     /// seraphis_voice.h:186-204 rule. A padding difference between
     /// toolchains therefore does not turn a size guard into a build break, while
     /// any of the members FR-002 forbids - ModulationEngine, VoiceModRouter,
     /// PolySynthEngine, SynthVoice, CavernVerb, SubharmonicEngine, SpectralSmear,
     /// AtmosphereEngine - still blows it.
-    static constexpr std::size_t kVoiceSizeBound = 131264;
+    static constexpr std::size_t kVoiceSizeBound = 142208;
 
     // =========================================================================
     // Construction

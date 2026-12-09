@@ -158,6 +158,7 @@ Vorago_BlockRate_Presets_Rate_2|preset:Abyss/Stone Gravity|rate|96k vs 44.1k|pea
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|192k vs 44.1k|peak_db  # BR-223
+Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|192k vs 44.1k|rms_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|48k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|48k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|48k vs 44.1k|peak_db  # BR-223
@@ -165,7 +166,6 @@ Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|96k vs 44.1k|band
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_2|preset:Caverns/Glass Well|rate|96k vs 44.1k|rms_db  # BR-222, BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_2|preset:Drones/Strung Abyss|rate|192k vs 44.1k|band_distance_db  # BR-223
-Vorago_BlockRate_Presets_Rate_2|preset:Drones/Strung Abyss|rate|192k vs 44.1k|centroid_pct  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Drones/Strung Abyss|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_2|preset:Drones/Strung Abyss|rate|192k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Drones/Strung Abyss|rate|192k vs 44.1k|rms_db  # BR-223
@@ -208,6 +208,7 @@ Vorago_BlockRate_Presets_Rate_2|preset:Textures/Wind Through Basalt|rate|48k vs 
 Vorago_BlockRate_Presets_Rate_2|preset:Textures/Wind Through Basalt|rate|96k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_2|preset:Textures/Wind Through Basalt|rate|96k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_2|preset:Textures/Wind Through Basalt|rate|96k vs 44.1k|peak_db  # BR-223
+Vorago_BlockRate_Presets_Rate_2|preset:Textures/Wind Through Basalt|rate|96k vs 44.1k|rms_db  # BR-223 ruled 2026-12-02
 Vorago_BlockRate_Presets_Rate_3|preset:Abyss/Sudden Chasm|rate|192k vs 44.1k|band_distance_db  # BR-223
 Vorago_BlockRate_Presets_Rate_3|preset:Abyss/Sudden Chasm|rate|192k vs 44.1k|latency_ms  # BR-222
 Vorago_BlockRate_Presets_Rate_3|preset:Abyss/Sudden Chasm|rate|192k vs 44.1k|peak_db  # BR-223

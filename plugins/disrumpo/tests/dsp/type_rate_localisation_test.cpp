@@ -197,9 +197,9 @@ TEST_CASE("Disrumpo_TapeWarmthBandResidualByRate", "[disrumpo][block-rate][rate]
 // burst window (the 440 Hz input, the 316.2 Hz carrier and their products) and the burst RMS agree with 44.1 kHz
 // within 0.5 dB. Lines more than 60 dB under the strongest line of the 44.1 kHz render are printed, not judged
 // (they are leakage and noise, where 0.5 dB means nothing).
-// Hidden: red until Disrumpo's ring path is fixed (user ruling 2026-12-07: the cause is outside RingSaturation,
-// which alone matches within 0.001 dB). T5.57 un-hides.
-TEST_CASE("Disrumpo_RingSaturationLinesByRate", "[.][disrumpo][block-rate][rate][localise]") {
+// Run 6 of T5.57 left the 316.2 Hz line 0.9-1.2 dB off: aliasing of the naive Square carrier at the 176.4 kHz
+// internal rate. T5.66 band-limits the Square and Saw carriers and un-hides the case.
+TEST_CASE("Disrumpo_RingSaturationLinesByRate", "[disrumpo][block-rate][rate][localise]") {
     const T::ProbeScenario sc = typeScenario(DT::RingSaturation);
     constexpr std::array<double, 5> kLines{124.0, 316.2, 440.0, 564.0, 756.0};
     std::array<double, kLines.size()> refLines{};

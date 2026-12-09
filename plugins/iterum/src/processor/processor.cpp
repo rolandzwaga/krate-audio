@@ -104,6 +104,8 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     // Prepare SpectralDelay (spec 033): one engine per FFT Size, so the FFT Size parameter switches between prepared
     // engines while running
     for (size_t i = 0; i < kSpectralFftSizes.size(); ++i) {
+        // Each engine runs one configured size: reserve storage for that size alone (at this rate's active size)
+        spectralDelays_[i].setReservedFFTSizeRange(kSpectralFftSizes[i], kSpectralFftSizes[i]);
         spectralDelays_[i].setFFTSize(kSpectralFftSizes[i]);
         spectralDelays_[i].prepare(sampleRate_, kMaxSlice);
     }

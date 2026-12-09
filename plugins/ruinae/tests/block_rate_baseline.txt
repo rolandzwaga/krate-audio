@@ -41,20 +41,32 @@ Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|192k vs 44.1k|peak_db
 Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|192k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|48k vs 44.1k|centroid_pct  # unassigned
+Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|48k vs 44.1k|peak_db  # BR-250 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|48k vs 44.1k|release_ms  # BR-181 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|48k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|96k vs 44.1k|correlation  # BR-181 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|96k vs 44.1k|release_ms  # BR-181 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_0|preset:Leads/Supersaw|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|192k vs 44.1k|band_distance_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|192k vs 44.1k|centroid_pct  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|192k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|192k vs 44.1k|peak_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|192k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|48k vs 44.1k|centroid_pct  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|48k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|48k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|96k vs 44.1k|correlation  # unassigned
+Ruinae_BlockRate_Presets_Rate_0|preset:Pads/Formant_Sea|rate|96k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_0|preset:Rhythmic/Comb_Runner|rate|192k vs 44.1k|band_distance_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_0|preset:Rhythmic/Comb_Runner|rate|192k vs 44.1k|centroid_pct  # BR-250 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_0|preset:Rhythmic/Comb_Runner|rate|192k vs 44.1k|peak_db  # BR-250 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_0|preset:Rhythmic/Comb_Runner|rate|96k vs 44.1k|band_distance_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_0|preset:Rhythmic/Comb_Runner|rate|96k vs 44.1k|centroid_pct  # BR-250 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_0|preset:Rhythmic/Comb_Runner|rate|96k vs 44.1k|peak_db  # BR-250 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_0|preset:Rhythmic/Polymeter_Pulse|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Rhythmic/Polymeter_Pulse|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_0|preset:Rhythmic/Polymeter_Pulse|rate|192k vs 44.1k|decay_ms  # BR-181 ruled 2026-12-02
@@ -130,6 +142,7 @@ Ruinae_BlockRate_Presets_Rate_10|preset:Experimental/Lorenz_Choir|rate|192k vs 4
 Ruinae_BlockRate_Presets_Rate_10|preset:Experimental/Lorenz_Choir|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_10|preset:Experimental/Lorenz_Choir|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_10|preset:Experimental/Lorenz_Choir|rate|192k vs 44.1k|decay_ms  # BR-035, BR-176 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_10|preset:Experimental/Lorenz_Choir|rate|192k vs 44.1k|peak_db  # BR-025, BR-026, BR-118, BR-035, BR-176 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_10|preset:Experimental/Lorenz_Choir|rate|48k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_10|preset:Experimental/Lorenz_Choir|rate|48k vs 44.1k|decay_ms  # BR-035, BR-176 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_10|preset:Experimental/Lorenz_Choir|rate|48k vs 44.1k|onset_ms[0]  # BR-035, BR-176 ruled 2026-12-02
@@ -221,7 +234,6 @@ Ruinae_BlockRate_Presets_Rate_11|preset:Pads/Xenoform|rate|192k vs 44.1k|attack_
 Ruinae_BlockRate_Presets_Rate_11|preset:Pads/Xenoform|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_11|preset:Pads/Xenoform|rate|192k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_11|preset:Pads/Xenoform|rate|192k vs 44.1k|peak_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_11|preset:Pads/Xenoform|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_11|preset:Pads/Xenoform|rate|48k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_11|preset:Pads/Xenoform|rate|48k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_11|preset:Pads/Xenoform|rate|48k vs 44.1k|peak_db  # unassigned
@@ -291,12 +303,12 @@ Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Acid_Gate|rate|96k vs 44.1k|pea
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Acid_Gate|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|192k vs 44.1k|centroid_pct  # unassigned
+Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|192k vs 44.1k|correlation  # BR-173 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|192k vs 44.1k|onset_ms[0]  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|48k vs 44.1k|correlation  # BR-173 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|48k vs 44.1k|decay_ms  # BR-173 ruled 2026-12-02
-Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|48k vs 44.1k|release_ms  # BR-032 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_12|preset:Rhythmic/Harmony_Gate|rate|96k vs 44.1k|onset_ms[0]  # unassigned
@@ -324,13 +336,10 @@ Ruinae_BlockRate_Presets_Rate_13|preset:Bass/Bitrot|rate|192k vs 44.1k|decay_ms 
 Ruinae_BlockRate_Presets_Rate_13|preset:Bass/Bitrot|rate|48k vs 44.1k|decay_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_13|preset:Bass/Bitrot|rate|96k vs 44.1k|decay_ms  # BR-021, BR-027, BR-028, BR-022, BR-047, BR-164, BR-166, BR-232, BR-235, BR-247, BR-248 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Benjolin_Drift|rate|192k vs 44.1k|peak_db  # BR-043, BR-180 ruled 2026-12-02
-Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Benjolin_Drift|rate|192k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Benjolin_Drift|rate|48k vs 44.1k|peak_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Benjolin_Drift|rate|48k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Benjolin_Drift|rate|96k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Benjolin_Drift|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Benjolin_Drift|rate|96k vs 44.1k|decay_ms  # unassigned
-Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Benjolin_Drift|rate|96k vs 44.1k|release_ms  # BR-043, BR-180 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Sinew|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_13|preset:Experimental/Sinew|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_13|preset:Leads/Regal_Fanfare|rate|192k vs 44.1k|attack_ms  # unassigned
@@ -414,10 +423,6 @@ Ruinae_BlockRate_Presets_Rate_14|preset:Arp Generative/Vox_Oracle|rate|48k vs 44
 Ruinae_BlockRate_Presets_Rate_14|preset:Arp Generative/Vox_Oracle|rate|96k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Arp Generative/Vox_Oracle|rate|96k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Bass/Echo_Bass|rate|192k vs 44.1k|band_distance_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_14|preset:Bass/Echo_Bass|rate|192k vs 44.1k|centroid_pct  # unassigned
-Ruinae_BlockRate_Presets_Rate_14|preset:Bass/Echo_Bass|rate|192k vs 44.1k|rms_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_14|preset:Bass/Echo_Bass|rate|96k vs 44.1k|band_distance_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_14|preset:Bass/Echo_Bass|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Experimental/Chaos_Machine|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Experimental/Chaos_Machine|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Experimental/Chaos_Machine|rate|192k vs 44.1k|rms_db  # BR-021, BR-027, BR-028, BR-022, BR-047, BR-164, BR-166, BR-232, BR-235, BR-247, BR-248 ruled 2026-12-02
@@ -479,7 +484,6 @@ Ruinae_BlockRate_Presets_Rate_14|preset:Rhythmic/PWM_Strut|rate|96k vs 44.1k|rel
 Ruinae_BlockRate_Presets_Rate_14|preset:Rhythmic/Tape_Groove|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Rhythmic/Tape_Groove|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Rhythmic/Tape_Groove|rate|192k vs 44.1k|decay_ms  # unassigned
-Ruinae_BlockRate_Presets_Rate_14|preset:Rhythmic/Tape_Groove|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Rhythmic/Tape_Groove|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Rhythmic/Tape_Groove|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_14|preset:Rhythmic/Tape_Groove|rate|96k vs 44.1k|decay_ms  # unassigned
@@ -519,15 +523,12 @@ Ruinae_BlockRate_Presets_Rate_15|preset:Leads/Spectral_Slide|rate|192k vs 44.1k|
 Ruinae_BlockRate_Presets_Rate_15|preset:Leads/Spectral_Slide|rate|192k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_15|preset:Leads/Spectral_Slide|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_15|preset:Leads/Spectral_Slide|rate|48k vs 44.1k|decay_ms  # unassigned
-Ruinae_BlockRate_Presets_Rate_15|preset:Leads/Spectral_Slide|rate|48k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_15|preset:Leads/Spectral_Slide|rate|96k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_15|preset:Leads/Spectral_Slide|rate|96k vs 44.1k|decay_ms  # BR-033 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_15|preset:Leads/Spectral_Slide|rate|96k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_15|preset:Leads/Spectral_Slide|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_15|preset:Pads/Dreamscape|rate|192k vs 44.1k|attack_ms  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_15|preset:Pads/Dreamscape|rate|192k vs 44.1k|band_distance_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_15|preset:Pads/Dreamscape|rate|192k vs 44.1k|centroid_pct  # unassigned
-Ruinae_BlockRate_Presets_Rate_15|preset:Pads/Dreamscape|rate|192k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_15|preset:Pads/Dreamscape|rate|192k vs 44.1k|onset_ms[0]  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_15|preset:Pads/Dreamscape|rate|48k vs 44.1k|attack_ms  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_15|preset:Pads/Dreamscape|rate|48k vs 44.1k|band_distance_db  # BR-046 ruled 2026-12-02
@@ -619,12 +620,14 @@ Ruinae_BlockRate_Presets_Rate_1|preset:Pads/Frozen_Time|rate|48k vs 44.1k|peak_d
 Ruinae_BlockRate_Presets_Rate_1|preset:Pads/Frozen_Time|rate|96k vs 44.1k|band_distance_db  # BR-035, BR-176 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Pads/Frozen_Time|rate|96k vs 44.1k|peak_db  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|192k vs 44.1k|band_distance_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|192k vs 44.1k|centroid_pct  # BR-041, BR-042, BR-104 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|192k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|192k vs 44.1k|release_ms  # BR-041, BR-042, BR-104 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|48k vs 44.1k|centroid_pct  # BR-041, BR-042, BR-104 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|48k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|48k vs 44.1k|peak_db  # BR-041, BR-042, BR-104 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|48k vs 44.1k|release_ms  # BR-041, BR-042, BR-104 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|96k vs 44.1k|centroid_pct  # BR-041, BR-042, BR-104 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Ratchet_Bell|rate|96k vs 44.1k|correlation  # unassigned
@@ -635,8 +638,10 @@ Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|192k vs 44.1k|ban
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|192k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|192k vs 44.1k|onset_ms[1]  # BR-046 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|192k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|48k vs 44.1k|band_distance_db  # BR-046 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|48k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|48k vs 44.1k|rms_db  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_1|preset:Rhythmic/Vapor_Arp|rate|96k vs 44.1k|centroid_pct  # unassigned
@@ -719,6 +724,7 @@ Ruinae_BlockRate_Presets_Rate_2|preset:Pads/Glass_Shimmer|rate|96k vs 44.1k|onse
 Ruinae_BlockRate_Presets_Rate_2|preset:Pads/Glass_Shimmer|rate|96k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_2|preset:Pads/Glass_Shimmer|rate|96k vs 44.1k|rms_db  # BR-041, BR-042, BR-104 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Euclid_Pluck|rate|192k vs 44.1k|band_distance_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Euclid_Pluck|rate|192k vs 44.1k|centroid_pct  # BR-250 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Euclid_Pluck|rate|48k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Euclid_Pluck|rate|48k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Euclid_Pluck|rate|48k vs 44.1k|decay_ms  # unassigned
@@ -738,6 +744,7 @@ Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Ratchet_Fury|rate|48k vs 44.1k|a
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Ratchet_Fury|rate|48k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Ratchet_Fury|rate|48k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Ratchet_Fury|rate|48k vs 44.1k|decay_ms  # unassigned
+Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Ratchet_Fury|rate|48k vs 44.1k|release_ms  # BR-250 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Ratchet_Fury|rate|48k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Ratchet_Fury|rate|96k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_2|preset:Rhythmic/Ratchet_Fury|rate|96k vs 44.1k|band_distance_db  # unassigned
@@ -771,6 +778,7 @@ Ruinae_BlockRate_Presets_Rate_3|preset:Arp Chords/Dorian_Cascade|rate|192k vs 44
 Ruinae_BlockRate_Presets_Rate_3|preset:Arp Chords/Dorian_Cascade|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_3|preset:Arp Chords/Dorian_Cascade|rate|192k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_3|preset:Arp Chords/Dorian_Cascade|rate|48k vs 44.1k|correlation  # unassigned
+Ruinae_BlockRate_Presets_Rate_3|preset:Arp Chords/Dorian_Cascade|rate|48k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_3|preset:Arp Chords/Dorian_Cascade|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_3|preset:Arp Chords/Dorian_Cascade|rate|96k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_3|preset:Arp Chords/Dorian_Cascade|rate|96k vs 44.1k|peak_db  # unassigned
@@ -803,7 +811,6 @@ Ruinae_BlockRate_Presets_Rate_3|preset:Leads/Third_Voice|rate|192k vs 44.1k|rele
 Ruinae_BlockRate_Presets_Rate_3|preset:Leads/Third_Voice|rate|48k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_3|preset:Leads/Third_Voice|rate|48k vs 44.1k|release_ms  # BR-035, BR-176 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_3|preset:Leads/Third_Voice|rate|96k vs 44.1k|band_distance_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_3|preset:Leads/Third_Voice|rate|96k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_3|preset:Pads/Harmonic_Heaven|rate|192k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_3|preset:Pads/Harmonic_Heaven|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_3|preset:Pads/Harmonic_Heaven|rate|192k vs 44.1k|centroid_pct  # unassigned
@@ -1008,20 +1015,17 @@ Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Attractor_Storm|rate|96k vs 44.1
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Attractor_Storm|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|192k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|192k vs 44.1k|band_distance_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|192k vs 44.1k|correlation  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|192k vs 44.1k|onset_ms[0]  # unassigned
-Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|48k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|48k vs 44.1k|band_distance_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|48k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|48k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|48k vs 44.1k|onset_ms[0]  # unassigned
-Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|48k vs 44.1k|peak_db  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|48k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|96k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|96k vs 44.1k|correlation  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|96k vs 44.1k|onset_ms[0]  # unassigned
-Ruinae_BlockRate_Presets_Rate_5|preset:Textures/Spectral_Wash|rate|96k vs 44.1k|peak_db  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_6|preset:Arp Chords/Stab_Machine|rate|192k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Arp Performance/Ratio_Stutter|rate|48k vs 44.1k|release_ms  # BR-049 ruled 2026-12-05
 Ruinae_BlockRate_Presets_Rate_6|preset:Bass/Phase_Bass|rate|192k vs 44.1k|band_distance_db  # unassigned
@@ -1041,11 +1045,12 @@ Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|192k vs 4
 Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|192k vs 44.1k|peak_db  # BR-041, BR-042, BR-104 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|48k vs 44.1k|band_distance_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|48k vs 44.1k|centroid_pct  # unassigned
+Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|48k vs 44.1k|peak_db  # BR-041, BR-042, BR-104 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|48k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|96k vs 44.1k|peak_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_6|preset:Modulation/Modulation_Maze|rate|96k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_6|preset:Pads/Solar_Flare|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Pads/Solar_Flare|rate|192k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Pads/Solar_Flare|rate|192k vs 44.1k|onset_ms[0]  # unassigned
@@ -1087,7 +1092,6 @@ Ruinae_BlockRate_Presets_Rate_6|preset:Rhythmic/Sidechain_Sync|rate|96k vs 44.1k
 Ruinae_BlockRate_Presets_Rate_6|preset:Textures/Vowel_Cloud|rate|192k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Textures/Vowel_Cloud|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Textures/Vowel_Cloud|rate|192k vs 44.1k|centroid_pct  # unassigned
-Ruinae_BlockRate_Presets_Rate_6|preset:Textures/Vowel_Cloud|rate|192k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Textures/Vowel_Cloud|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_6|preset:Textures/Vowel_Cloud|rate|192k vs 44.1k|rms_db  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_6|preset:Textures/Vowel_Cloud|rate|96k vs 44.1k|band_distance_db  # unassigned
@@ -1119,7 +1123,6 @@ Ruinae_BlockRate_Presets_Rate_7|preset:Leads/Grain_Storm|rate|96k vs 44.1k|decay
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|192k vs 44.1k|peak_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|192k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|48k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|48k vs 44.1k|band_distance_db  # BR-033 ruled 2026-12-02
@@ -1130,12 +1133,10 @@ Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|48k vs 44
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|96k vs 44.1k|peak_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|96k vs 44.1k|release_ms  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_7|preset:Modulation/Velocity_Canvas|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Pads/Spectral_Drift|rate|192k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Pads/Spectral_Drift|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Pads/Spectral_Drift|rate|192k vs 44.1k|centroid_pct  # unassigned
-Ruinae_BlockRate_Presets_Rate_7|preset:Pads/Spectral_Drift|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Pads/Spectral_Drift|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Pads/Spectral_Drift|rate|48k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Pads/Spectral_Drift|rate|48k vs 44.1k|band_distance_db  # unassigned
@@ -1155,6 +1156,7 @@ Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Gate_Strings|rate|96k vs 44.1k|o
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Gate_Strings|rate|96k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|192k vs 44.1k|decay_ms  # BR-035, BR-176 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|192k vs 44.1k|peak_db  # BR-035, BR-176 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|48k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|48k vs 44.1k|decay_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|96k vs 44.1k|decay_ms  # unassigned
@@ -1162,13 +1164,11 @@ Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|192k vs 44.1k|
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|192k vs 44.1k|centroid_pct  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|192k vs 44.1k|peak_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|48k vs 44.1k|band_distance_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|48k vs 44.1k|rms_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|48k vs 44.1k|centroid_pct  # BR-046 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|96k vs 44.1k|peak_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Vowel_Ghost|rate|192k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Vowel_Ghost|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Vowel_Ghost|rate|192k vs 44.1k|correlation  # unassigned
@@ -1197,6 +1197,7 @@ Ruinae_BlockRate_Presets_Rate_8|preset:Arp Polymetric/Reich_Drift|rate|192k vs 4
 Ruinae_BlockRate_Presets_Rate_8|preset:Arp Polymetric/Reich_Drift|rate|192k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_8|preset:Arp Polymetric/Reich_Drift|rate|48k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_8|preset:Arp Polymetric/Reich_Drift|rate|96k vs 44.1k|band_distance_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_8|preset:Arp Polymetric/Reich_Drift|rate|96k vs 44.1k|peak_db  # BR-250 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_8|preset:Bass/Sub_Bass|rate|192k vs 44.1k|peak_db  # BR-026, BR-118 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_8|preset:Bass/Sub_Bass|rate|192k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_8|preset:Bass/Sub_Bass|rate|48k vs 44.1k|peak_db  # BR-026, BR-118 ruled 2026-12-02
@@ -1259,6 +1260,7 @@ Ruinae_BlockRate_Presets_Rate_8|preset:Textures/Chaos_Wind|rate|192k vs 44.1k|pe
 Ruinae_BlockRate_Presets_Rate_8|preset:Textures/Chaos_Wind|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_8|preset:Textures/Chaos_Wind|rate|96k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_8|preset:Textures/Chaos_Wind|rate|96k vs 44.1k|band_distance_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_8|preset:Textures/Chaos_Wind|rate|96k vs 44.1k|centroid_pct  # BR-250 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_8|preset:Textures/Chaos_Wind|rate|96k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_8|preset:Textures/Chaos_Wind|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Arp Classic/Vowel_Descent|rate|192k vs 44.1k|band_distance_db  # unassigned
@@ -1276,9 +1278,10 @@ Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|192k v
 Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|192k vs 44.1k|correlation  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|192k vs 44.1k|rms_db  # BR-035, BR-176 ruled 2026-12-02
-Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|48k vs 44.1k|centroid_pct  # unassigned
+Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|48k vs 44.1k|band_distance_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|48k vs 44.1k|onset_ms[0]  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|48k vs 44.1k|peak_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|48k vs 44.1k|rms_db  # BR-035, BR-176 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Experimental/Living_Harmonics|rate|96k vs 44.1k|onset_ms[0]  # unassigned
@@ -1294,7 +1297,9 @@ Ruinae_BlockRate_Presets_Rate_9|preset:Pads/Brass_Regiment|rate|48k vs 44.1k|pea
 Ruinae_BlockRate_Presets_Rate_9|preset:Pads/Brass_Regiment|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Pads/Brass_Regiment|rate|96k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Pads/Warm_Analog|rate|192k vs 44.1k|band_distance_db  # unassigned
+Ruinae_BlockRate_Presets_Rate_9|preset:Pads/Warm_Analog|rate|192k vs 44.1k|centroid_pct  # BR-035, BR-176 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_9|preset:Pads/Warm_Analog|rate|96k vs 44.1k|band_distance_db  # BR-035, BR-176 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_9|preset:Pads/Warm_Analog|rate|96k vs 44.1k|centroid_pct  # BR-035, BR-176 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Grain_Scatter|rate|192k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Grain_Scatter|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Grain_Scatter|rate|192k vs 44.1k|decay_ms  # unassigned
@@ -1306,22 +1311,18 @@ Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Grain_Scatter|rate|48k vs 44.1k|
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Grain_Scatter|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Grain_Scatter|rate|96k vs 44.1k|peak_db  # BR-021, BR-027, BR-028, BR-022, BR-047, BR-164, BR-166, BR-232, BR-235, BR-247, BR-248 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Grain_Scatter|rate|96k vs 44.1k|rms_db  # BR-021, BR-027, BR-028, BR-022, BR-047, BR-164, BR-166, BR-232, BR-235, BR-247, BR-248 ruled 2026-12-02
-Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|192k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|192k vs 44.1k|centroid_pct  # BR-041, BR-042, BR-104 ruled 2026-12-02
-Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|192k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|48k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|48k vs 44.1k|release_ms  # unassigned
-Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|96k vs 44.1k|attack_ms  # BR-041, BR-042, BR-104 ruled 2026-12-02
+Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|48k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|96k vs 44.1k|centroid_pct  # unassigned
-Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|96k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|96k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Rhythmic/Spectral_Ratchet|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Textures/Degauss_Drift|rate|192k vs 44.1k|band_distance_db  # unassigned
-Ruinae_BlockRate_Presets_Rate_9|preset:Textures/Degauss_Drift|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Textures/Degauss_Drift|rate|192k vs 44.1k|onset_ms[0]  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Textures/Degauss_Drift|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_9|preset:Textures/Degauss_Drift|rate|48k vs 44.1k|onset_ms[0]  # unassigned
@@ -1385,13 +1386,11 @@ Ruinae_BlockRate_Rate_fx-delay_192k|fx-delay-pingpong|rate|192k vs 44.1k|band_di
 Ruinae_BlockRate_Rate_fx-delay_192k|fx-delay-spectral|rate|192k vs 44.1k|band_distance_db  # BR-010, BR-048
 Ruinae_BlockRate_Rate_fx-delay_192k|fx-delay-spectral|rate|192k vs 44.1k|release_ms  # BR-010, BR-048
 Ruinae_BlockRate_Rate_fx-delay_192k|fx-delay-tape|rate|192k vs 44.1k|band_distance_db  # unassigned
-Ruinae_BlockRate_Rate_fx-delay_192k|fx-delay-tape|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Rate_fx-delay_48k|fx-delay-spectral|rate|48k vs 44.1k|release_ms  # BR-010, BR-048
 Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-granular|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-pingpong|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-spectral|rate|96k vs 44.1k|band_distance_db  # BR-010, BR-048
 Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-spectral|rate|96k vs 44.1k|release_ms  # BR-010, BR-048
-Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-tape|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-tape|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Rate_fx-harmonizer_192k|fx-harmonizer-phasevocoder|rate|192k vs 44.1k|release_ms  # BR-045
 Ruinae_BlockRate_Rate_fx-harmonizer_192k|fx-harmonizer-pitchsync|rate|192k vs 44.1k|band_distance_db  # BR-045

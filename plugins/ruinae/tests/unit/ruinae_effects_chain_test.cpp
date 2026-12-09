@@ -17,6 +17,7 @@
 
 #include <artifact_detection.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
 #include <array>
@@ -1198,9 +1199,11 @@ TEST_CASE("RuinaeEffectsChain_Echo_ArrivesAtSetDelayTime", "[ruinae-fx][delay][t
     SECTION("Spectral") {
         // T3.6b: the spectral delay is not latency-compensated (its repeats are spaced by the
         // set time), so its first echo arrives one FFT size late: 250 ms + fftSize, +/- 1 hop
-        // at the default FFT size (1024 -> hop 512).
+        // at the default FFT size (1024 -> hop 512). T5.2, ruling R14 (c): the lateness is the
+        // 44.1 kHz one (fftSize samples there) in ms at every rate.
         check(RuinaeDelayType::Spectral, static_cast<double>(SpectralDelay::kDefaultFFTSize / 2),
-              static_cast<double>(SpectralDelay::kDefaultFFTSize));
+              static_cast<double>(referenceScaledSamples(
+                  static_cast<double>(SpectralDelay::kDefaultFFTSize), sampleRate)));
     }
 }
 

@@ -129,6 +129,11 @@ public:
         return std::min({crossfadeInputL_.size(), crossfadeBufferL_.size(), spectralFadeL_.size()});
     }
 
+    /// Test access (read-only) to Spectral engine @p i, the one for the i-th FFT Size (512, 1024, 2048, 4096)
+    [[nodiscard]] const Krate::DSP::SpectralDelay& spectralEngineForTest(std::size_t i) const noexcept {
+        return spectralDelays_[i];
+    }
+
     /// The slicer's parameter-queue capacity: at least every parameter the controller registers (asserted in
     /// host_block_above_maximum_test.cpp)
     static constexpr std::size_t kMaxQueues = 1024;
@@ -296,6 +301,10 @@ private:
     // Spectral: one engine per FFT Size, every one prepared in setupProcessing, so a new FFT Size takes effect while
     // running (SpectralDelay sizes its STFT in prepare(), which must not run on the audio thread). A change crossfades
     // from the old engine to the new one over the mode crossfade's 50 ms.
+    // These are the configured sizes, the 44.1 kHz frame (the FFT Size parameter's list and every preset mean them);
+    // each engine's active size follows the rate (SpectralDelay: 1x at 44.1 / 48 kHz, 2x at 88.2 / 96, 4x at 176.4 /
+    // 192) and each reserves storage for its own size only. The echo is late by the 44.1 kHz frame length in ms at
+    // every rate, on purpose: no latency is reported and the dry path is not delayed (block-rate ruling R14 (c)).
     static constexpr std::array<size_t, 4> kSpectralFftSizes{512, 1024, 2048, 4096};
     std::array<Krate::DSP::SpectralDelay, kSpectralFftSizes.size()> spectralDelays_;
     size_t spectralActive_ = 1;      ///< The engine that plays (index into kSpectralFftSizes; 1 = 1024)

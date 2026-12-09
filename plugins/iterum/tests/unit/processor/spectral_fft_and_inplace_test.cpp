@@ -19,10 +19,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <allocation_detector.h>
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <numbers>
 #include <vector>
 
 using Steinberg::Vst::ParamID;
@@ -174,4 +178,154 @@ TEST_CASE("A mode switch sounds the same when the host processes in place", "[it
     }
     INFO("largest in-place difference " << worst);
     CHECK(worst < 1e-6f);
+}
+
+// ==============================================================================
+// Spectral at every rate (block-rate audit BR-165, T5.3): the four engines' configured sizes are the 44.1 kHz frame,
+// SpectralDelay scales each one's active size with the rate and keeps the first echo's lateness in ms, and each engine
+// reserves storage for its own configured size only.
+// ==============================================================================
+
+namespace {
+
+/// The configured size of each Spectral engine, the FFT Size parameter's list (Processor::kSpectralFftSizes)
+constexpr std::array<size_t, 4> kEngineFftSizes{512, 1024, 2048, 4096};
+constexpr Steinberg::int32 kRateBlock = 512;
+
+/// The real Processor at @p sampleRate, 512-sample blocks, Spectral mode at Delay 250 ms, Spread 0, Feedback 0, Mix
+/// 100 %. The FFT Size (index @p sizeIndex) is set in the second block, while processing. Returns the first echo's
+/// onset in ms after the start of a 20 ms Hann-windowed 1 kHz burst at 0.1 s (the first sample above -20 dB of the
+/// echo's peak); @p allocations receives the allocations inside every process() call after the first.
+[[nodiscard]] double spectralEchoOnsetMs(double sampleRate, size_t sizeIndex, size_t& allocations) {
+    Steinberg::IPtr<Iterum::Processor> proc(Steinberg::owned(new Iterum::Processor()));
+    REQUIRE(proc->initialize(nullptr) == Steinberg::kResultOk);
+    Steinberg::Vst::ProcessSetup setup{.processMode = Steinberg::Vst::kRealtime,
+                                       .symbolicSampleSize = Steinberg::Vst::kSample32,
+                                       .maxSamplesPerBlock = kRateBlock,
+                                       .sampleRate = sampleRate};
+    REQUIRE(proc->setupProcessing(setup) == Steinberg::kResultOk);
+    REQUIRE(proc->setActive(true) == Steinberg::kResultOk);
+    Steinberg::Vst::HostProcessData data;
+    REQUIRE(data.prepare(*proc, kRateBlock, Steinberg::Vst::kSample32));
+    Steinberg::Vst::ProcessContext context{};
+    Steinberg::Vst::ParameterChanges input{64};
+    data.numSamples = kRateBlock;
+    data.processContext = &context;
+    data.inputParameterChanges = &input;
+    context.sampleRate = sampleRate;
+    context.tempo = 120.0;
+    context.state = Steinberg::Vst::ProcessContext::kTempoValid | Steinberg::Vst::ProcessContext::kPlaying;
+    const auto queue = [&input](ParamID id, ParamValue value) {
+        Steinberg::int32 index = 0;
+        if (auto* q = input.addParameterData(id, index)) {
+            Steinberg::int32 pointIndex = 0;
+            q->addPoint(0, value, pointIndex);
+        }
+    };
+
+    const auto total = static_cast<size_t>(std::llround(1.2 * sampleRate));
+    const auto burstAt = static_cast<size_t>(std::llround(0.1 * sampleRate));
+    const auto burstLength = static_cast<size_t>(std::llround(0.02 * sampleRate));
+    std::vector<float> in(total, 0.0f);
+    for (size_t i = 0; i < burstLength; ++i) {
+        const double phase = static_cast<double>(i) / static_cast<double>(burstLength);
+        const double window = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * phase);
+        in[burstAt + i] = static_cast<float>(
+            0.5 * window * std::sin(2.0 * std::numbers::pi * 1000.0 * static_cast<double>(i) / sampleRate));
+    }
+    std::vector<float> out(total, 0.0f);
+
+    allocations = 0;
+    bool processedOk = true;
+    for (size_t pos = 0, block = 0; pos < total; pos += kRateBlock, ++block) {
+        const auto n = static_cast<Steinberg::int32>(std::min<size_t>(kRateBlock, total - pos));
+        data.numSamples = n;
+        for (Steinberg::int32 ch = 0; ch < 2; ++ch) {
+            std::copy_n(in.begin() + static_cast<std::ptrdiff_t>(pos), n, data.inputs[0].channelBuffers32[ch]);
+        }
+        if (block == 0) {
+            queue(Iterum::kModeId, modeNorm(Iterum::DelayMode::Spectral));
+            queue(Iterum::kSpectralTimeModeId, 0.0);
+            queue(Iterum::kSpectralBaseDelayId, 250.0 / 2000.0);
+            queue(Iterum::kSpectralSpreadId, 0.0);
+            queue(Iterum::kSpectralFeedbackId, 0.0);
+            queue(Iterum::kSpectralMixId, 1.0);
+            processedOk = processedOk && proc->process(data) == Steinberg::kResultOk;
+        } else {
+            if (block == 1) {
+                queue(Iterum::kSpectralFFTSizeId, static_cast<double>(sizeIndex) / 3.0);
+            }
+            TestHelpers::AllocationScope scope;
+            processedOk = processedOk && proc->process(data) == Steinberg::kResultOk;
+            allocations += scope.getAllocationCount();
+        }
+        input.clearQueue();
+        std::copy_n(data.outputs[0].channelBuffers32[0], n, out.begin() + static_cast<std::ptrdiff_t>(pos));
+    }
+    REQUIRE(processedOk);
+    data.unprepare();
+    proc->setActive(static_cast<Steinberg::TBool>(false));
+    proc->terminate();
+
+    float peak = 0.0f;
+    for (size_t i = burstAt; i < total; ++i) {
+        peak = std::max(peak, std::abs(out[i]));
+    }
+    REQUIRE(peak > 1e-3f);
+    size_t onset = burstAt;
+    while (std::abs(out[onset]) <= 0.1f * peak) {
+        ++onset;
+    }
+    return 1000.0 * static_cast<double>(onset - burstAt) / sampleRate;
+}
+
+}  // namespace
+
+TEST_CASE("Spectral mode keeps its 44.1 kHz timing at every rate", "[iterum][spectral][processor][rate]") {
+    {
+        TestHelpers::AllocationScope probe;  // non-vacuity: the detector counts in this binary
+        TestHelpers::allocateObservably();
+        REQUIRE(probe.getAllocationCount() > 0);
+    }
+    for (size_t s = 0; s < kEngineFftSizes.size(); ++s) {
+        size_t allocations = 0;
+        const double reference = spectralEchoOnsetMs(44100.0, s, allocations);
+        REQUIRE(reference > 0.0);
+        for (const double rate : {48000.0, 96000.0, 192000.0}) {
+            const double onset = spectralEchoOnsetMs(rate, s, allocations);
+            INFO("FFT Size " << kEngineFftSizes[s] << " at " << rate << " Hz: first echo at " << onset
+                             << " ms, at 44.1 kHz " << reference << " ms");
+            // T5.2's frame-grid bar: an echo's onset is a transient and lands on the frame grid, up to half a hop
+            // (FFT / 2) of the 44.1 kHz frame and of this rate's active frame (rate / 48 kHz x the configured size at
+            // 48, 96 and 192 kHz) from the nominal time
+            CHECK(std::abs(onset - reference) <=
+                  std::max(0.02 * reference, 1.0) +
+                      0.5 * 1000.0 *
+                          (0.5 * static_cast<double>(kEngineFftSizes[s]) / 44100.0 +
+                           0.5 * static_cast<double>(kEngineFftSizes[s]) * (rate / 48000.0) / rate));
+            if (rate == 192000.0) {
+                INFO("allocations inside process() across the FFT Size switch: " << allocations);
+                CHECK(allocations == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("Each Spectral engine reserves only its own FFT size", "[iterum][spectral][processor][memory]") {
+    Steinberg::IPtr<Iterum::Processor> proc(Steinberg::owned(new Iterum::Processor()));
+    REQUIRE(proc->initialize(nullptr) == Steinberg::kResultOk);
+    Steinberg::Vst::ProcessSetup setup{.processMode = Steinberg::Vst::kRealtime,
+                                       .symbolicSampleSize = Steinberg::Vst::kSample32,
+                                       .maxSamplesPerBlock = kRateBlock,
+                                       .sampleRate = 192000.0};
+    REQUIRE(proc->setupProcessing(setup) == Steinberg::kResultOk);
+    for (size_t i = 0; i < kEngineFftSizes.size(); ++i) {
+        const Krate::DSP::SpectralDelay& engine = proc->spectralEngineForTest(i);
+        INFO("engine " << i << ": reserved " << engine.getMinReservedFFTSize() << " to "
+                       << engine.getMaxReservedFFTSize() << ", active size " << engine.getFFTSize());
+        CHECK(engine.getMinReservedFFTSize() == kEngineFftSizes[i]);
+        CHECK(engine.getMaxReservedFFTSize() == kEngineFftSizes[i]);
+        CHECK(engine.getFFTSize() == 4 * kEngineFftSizes[i]);
+    }
+    proc->terminate();
 }

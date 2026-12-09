@@ -1987,3 +1987,179 @@ TEST_CASE("PreciseLinearRamp_IsPartitionInvariant", "[primitives][smoother][part
         }
     }
 }
+
+// =============================================================================
+// OnePoleSmoother completion at every rate (BR-250, specs/block-rate-audit
+// shared-design.md 2.12, fix-plan row "T5.27 (run 4)")
+// =============================================================================
+
+TEST_CASE("BR-250 OnePoleSmoother completes at every rate", "[smoother][onepole][sample_rate]") {
+    constexpr std::array<float, 5> kTimesMs{5.0f, 20.0f, 150.0f, 300.0f, 1000.0f};
+    constexpr std::array<float, 5> kTargets{0.5f, 0.9f, 1.0f, 10.0f, 1000.0f};
+    constexpr std::array<float, 6> kRates{44100.0f, 48000.0f, 88200.0f, 96000.0f, 176400.0f, 192000.0f};
+    // 0 = process() per sample, 1 = advanceSamples(1), 2 = advanceSamples(64)
+    constexpr std::array<size_t, 3> kDriverStep{1, 1, 64};
+    constexpr std::array<const char*, 3> kDriverName{"process()", "advanceSamples(1)", "advanceSamples(64)"};
+
+    for (const float timeMs : kTimesMs) {
+        for (const float target : kTargets) {
+            for (const float rate : kRates) {
+                for (size_t driver = 0; driver < kDriverStep.size(); ++driver) {
+                    OnePoleSmoother s;
+                    s.configure(timeMs, rate);
+                    s.snapTo(0.0f);
+                    s.setTarget(target);
+                    const auto limit = static_cast<size_t>(10.0 * timeMs * 0.001 * rate);
+                    const auto drive = [&] {
+                        if (driver == 0) {
+                            (void)s.process();
+                        } else {
+                            s.advanceSamples(kDriverStep[driver]);
+                        }
+                    };
+                    size_t elapsed = 0;
+                    while (!s.isComplete() && elapsed < limit) {
+                        drive();
+                        elapsed += kDriverStep[driver];
+                    }
+                    drive();  // a complete smoother sits exactly on its target from the next step on
+
+                    INFO(timeMs << " ms, target " << target << ", " << rate << " Hz, " << kDriverName[driver]
+                                << ": stopped " << (s.getCurrentValue() - target) << " from target after "
+                                << elapsed << " samples (limit " << limit << ")");
+                    CHECK(elapsed < limit);
+                    CHECK(s.isComplete());
+                    CHECK(s.getCurrentValue() == target);
+                }
+            }
+        }
+    }
+}
+
+namespace {
+
+// Input: 0 = nothing, otherwise setTarget(value) at that absolute sample.
+std::vector<float> onePoleRetargetInput(float sampleRate, float timeMs) {
+    const auto rampSamples = static_cast<size_t>(timeMs * 0.001f * sampleRate);
+    std::vector<float> input(10 * rampSamples, 0.0f);
+    input[0] = 1.0f;                 // step 0 -> 1
+    input[rampSamples / 3] = 0.25f;  // retarget mid-ramp
+    return input;
+}
+
+// Each call, cut further at the retarget samples, moves the smoother with one
+// advanceSamples(n); the samples inside a piece read the closed form from the
+// piece's start, so every output sample is defined for every cut.
+void renderOnePoleAdvance(OnePoleSmoother& s, std::span<const float> in, std::span<float> out, size_t offset,
+                          size_t n) {
+    size_t i = offset;
+    const size_t end = offset + n;
+    while (i < end) {
+        if (in[i] != 0.0f) s.setTarget(in[i]);
+        size_t j = i + 1;
+        while (j < end && in[j] == 0.0f) ++j;
+        for (size_t k = 1; k <= j - i; ++k) {
+            OnePoleSmoother probe = s;
+            probe.advanceSamples(k);
+            out[i + k - 1] = probe.getCurrentValue();
+        }
+        s.advanceSamples(j - i);
+        i = j;
+    }
+}
+
+}  // namespace
+
+TEST_CASE("BR-250 OnePoleSmoother advanceSamples equals process() under every partition",
+          "[smoother][onepole][partition]") {
+    for (const auto& cfg : kSmootherPartitionConfigs) {
+        DYNAMIC_SECTION(cfg.sampleRate << " Hz, " << cfg.timeMs << " ms") {
+            const auto input = onePoleRetargetInput(cfg.sampleRate, cfg.timeMs);
+            const auto factory = [cfg] {
+                OnePoleSmoother s;
+                s.configure(cfg.timeMs, cfg.sampleRate);
+                s.snapTo(0.0f);
+                return s;
+            };
+            // The smoother's completion threshold (process() snaps one step after advanceSamples
+            // does) plus 1e-6 of the step (fix-plan T5.27 rulings, runs 3 and 4).
+            constexpr double kStep = 1.0;
+            constexpr double bar = static_cast<double>(kCompletionThreshold) + 1e-6 * kStep;
+
+            // The first sample after the retarget where isComplete() holds: for an advanceSamples
+            // render that is where the output sits on the target (it snaps in the same call).
+            const size_t retargetAt = static_cast<size_t>(cfg.timeMs * 0.001f * cfg.sampleRate) / 3;
+            const auto completionOf = [&](const std::vector<float>& out) {
+                for (size_t i = retargetAt; i < out.size(); ++i) {
+                    if (out[i] == 0.25f) return i;
+                }
+                return out.size();
+            };
+            const auto renderCuts = [&](const std::vector<size_t>& sizes) {
+                std::vector<float> out(input.size(), 0.0f);
+                OnePoleSmoother s = factory();
+                size_t call = 0;
+                for (size_t offset = 0; offset < input.size(); ++call) {
+                    const size_t n = std::min(sizes[call % sizes.size()], input.size() - offset);
+                    renderOnePoleAdvance(s, input, out, offset, n);
+                    offset += n;
+                }
+                return out;
+            };
+
+            // n calls of process(): the per-sample driver.
+            std::vector<float> perSample(input.size(), 0.0f);
+            size_t perSampleCompletion = input.size();
+            {
+                OnePoleSmoother s = factory();
+                for (size_t i = 0; i < input.size(); ++i) {
+                    if (input[i] != 0.0f) s.setTarget(input[i]);
+                    perSample[i] = s.process();
+                    if (perSampleCompletion == input.size() && i >= retargetAt && s.isComplete()) {
+                        perSampleCompletion = i;
+                    }
+                }
+            }
+
+            // The 512-sample advanceSamples render against the per-sample driver.
+            const std::vector<float> reference = renderCuts({Krate::TestSupport::kPartitionReferenceBlock});
+            const size_t referenceCompletion = completionOf(reference);
+            REQUIRE(referenceCompletion < input.size());
+            double worst = 0.0;
+            size_t worstAt = 0;
+            for (size_t i = 0; i < input.size(); ++i) {
+                const double d = std::abs(static_cast<double>(reference[i]) - static_cast<double>(perSample[i]));
+                if (!(d <= worst)) {
+                    worst = d;
+                    worstAt = i;
+                }
+            }
+            INFO("advanceSamples (512) vs process(): worst " << worst << " at sample " << worstAt << " ("
+                                                             << reference[worstAt] << " vs " << perSample[worstAt]
+                                                             << ")");
+            CHECK(worst <= bar);
+
+            // Every cut against the 512-sample cut; the helper's bar is relative to the reference
+            // peak, so the same absolute bar is divided by it.
+            double peak = 0.0;
+            for (const float v : reference) peak = std::max(peak, std::abs(static_cast<double>(v)));
+            Krate::TestSupport::checkPartitionInvariant(factory, renderOnePoleAdvance, input, bar / peak);
+
+            // Completion: every advanceSamples cut within one piece (512 samples) of the 512-sample
+            // cut; the per-sample process() run within 2 % of the smoothing time of it.
+            const auto gapTo = [](size_t a, size_t b) { return a > b ? a - b : b - a; };
+            for (const auto& plan : Krate::TestSupport::standardPartitions()) {
+                const size_t completion = completionOf(renderCuts(plan.sizes));
+                INFO("plan " << plan.name << ": completes at " << completion << ", the 512 cut at "
+                             << referenceCompletion);
+                REQUIRE(completion < input.size());
+                CHECK(gapTo(completion, referenceCompletion) <= Krate::TestSupport::kPartitionReferenceBlock);
+            }
+            const auto processBar = static_cast<size_t>(0.02 * cfg.timeMs * 0.001 * cfg.sampleRate);
+            INFO("process() completes at " << perSampleCompletion << ", the 512 cut at " << referenceCompletion
+                                           << " (bar " << processBar << " samples)");
+            REQUIRE(perSampleCompletion < input.size());
+            CHECK(gapTo(perSampleCompletion, referenceCompletion) <= processBar);
+        }
+    }
+}

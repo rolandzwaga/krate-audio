@@ -21,6 +21,7 @@
 #pragma once
 
 #include <krate/dsp/core/db_utils.h>              // detail::isFinite (L0)
+#include <krate/dsp/core/rate_reference.h>        // kVoicingReferenceRateHz (L0)
 
 #include <algorithm>
 #include <array>
@@ -92,6 +93,12 @@ public:
     /// kNyquistCapFraction * fs / 2 -- also ProfundumCore's f0 clamp ceiling (FR-062).
     [[nodiscard]] static float capFrequency(double sampleRate) noexcept {
         return kNyquistCapFraction * static_cast<float>(sampleRate) * 0.5f;
+    }
+    /// The cap the taper is keyed to (block-rate audit T5.23, BR-113, ruling 2026-12-07 (a)):
+    /// min(capFrequency(fs), capFrequency(44.1 kHz)), so every rate above 44.1 kHz has the 44.1 kHz
+    /// taper; the hard zero stays at capFrequency(fs).
+    [[nodiscard]] static float taperCapFrequency(double sampleRate) noexcept {
+        return std::min(capFrequency(sampleRate), capFrequency(kVoicingReferenceRateHz));
     }
 
     /// Stage 1 (FR-051): P0-normalised shape, no guard, no cap, f0-independent. out.size() = N in [1, 96].
@@ -186,9 +193,11 @@ private:
         const bool guarded = octBelow > 0.0f;
 
         // Cap: dB-linear taper over kCapTaperCents below capHz, linear-amplitude tail over the
-        // last kCapTailCents, exactly 0 at and above capHz (FR-032, plan S1 C-8).
+        // last kCapTailCents, exactly 0 at and above capHz (FR-032, plan S1 C-8). The taper is keyed to
+        // taperCapFrequency (the 44.1 kHz cap above 44.1 kHz; 0 from there up), the hard zero to capHz.
         const float capHz = capFrequency(sampleRate);
-        const float taperStartHz = capHz * std::exp2(-kCapTaperCents / 1200.0f);
+        const float taperCapHz = taperCapFrequency(sampleRate);
+        const float taperStartHz = taperCapHz * std::exp2(-kCapTaperCents / 1200.0f);
         const float tailFloor = std::pow(10.0f, -kCapTaperDbPerCent * (kCapTaperCents - kCapTailCents) / 20.0f);
 
         out[0] = 1.0f;  // h1 exempt from both factors
@@ -202,7 +211,7 @@ private:
             if (nf >= capHz) {
                 m = 0.0f;
             } else if (nf > taperStartHz) {
-                const float y = 1200.0f * std::log2(capHz / nf);  // cents below the cap, >= 0
+                const float y = 1200.0f * std::log2(taperCapHz / nf);  // cents below the taper cap (< 0: above it)
                 float cap = 1.0f;
                 if (y < kCapTaperCents) {
                     cap = y > kCapTailCents

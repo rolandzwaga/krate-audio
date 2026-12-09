@@ -15,9 +15,11 @@
 
 #include <krate/dsp/effects/spectral_delay.h>
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/fft.h>
 
 #include <allocation_detector.h>
+#include <octave_band_energy.h>
 
 #include <algorithm>
 #include <array>
@@ -3380,7 +3382,8 @@ TEST_CASE("SpectralDelay frame-rate smoothers reach their designed time constant
     for (const std::size_t fftSize : {std::size_t{512}, std::size_t{4096}}) {
         for (const double sampleRate : {44100.0, 96000.0}) {
             CAPTURE(fftSize, sampleRate);
-            const std::size_t hop = fftSize / 2;
+            // The active frame's hop: the configured size runs rate-scaled (T5.2)
+            const std::size_t hop = rateScaledPow2(fftSize, sampleRate) / 2;
 
             SpectralDelay d;
             d.setFFTSize(fftSize);
@@ -3495,9 +3498,10 @@ constexpr std::size_t kFftSwitchBlock = 512;
 
 /// A delay with uniform 300 ms delay, no feedback, 100 % wet. 300 ms is a
 /// fractional number of frames at every FFT size (5.46 frames at 4096).
-void configureFftSwitchDelay(SpectralDelay& d, std::size_t fftSize) {
+void configureFftSwitchDelay(SpectralDelay& d, std::size_t fftSize,
+                             double sampleRate = kFftSwitchSampleRate) {
     d.setFFTSize(fftSize);
-    d.prepare(kFftSwitchSampleRate, kFftSwitchBlock);
+    d.prepare(sampleRate, kFftSwitchBlock);
     d.seedRng(1);
     d.setBaseDelayMs(300.0f);
     d.setSpreadMs(0.0f);
@@ -3780,6 +3784,8 @@ TEST_CASE("SpectralDelay synced echo spacing is within one hop of the grid", "[s
         for (const auto& c : kCases) {
             const double gridMs = c.beats * 60000.0 / c.tempo;
             const double grid = gridMs * sampleRate / 1000.0;
+            // R14 (c): the first echo keeps the 44.1 kHz lateness (kFftSize samples there) in ms at every rate.
+            const auto lateness = static_cast<double>(referenceScaledSamples(static_cast<double>(kFftSize), sampleRate));
             CAPTURE(sampleRate, c.name, grid);
 
             SpectralDelay d;
@@ -3808,13 +3814,13 @@ TEST_CASE("SpectralDelay synced echo spacing is within one hop of the grid", "[s
             }
 
             // Each echo is located by the x^2 energy centroid (sub-sample) in a +/- grid/2 window
-            // around where it is expected (grid + fftSize after the click, then one grid per
+            // around where it is expected (grid + lateness after the click, then one grid per
             // repeat). Not a threshold onset: the frame read leaves a weak pre-echo about one
             // frame early, and a threshold trips on it.
             std::vector<double> echoes;
             for (std::size_t k = 0; k < kEchoes; ++k) {
                 const double expected = static_cast<double>(kClickAt) + grid +
-                                        static_cast<double>(kFftSize) + static_cast<double>(k) * grid;
+                                        lateness + static_cast<double>(k) * grid;
                 const auto lo = static_cast<std::size_t>(expected - grid / 2.0);
                 const auto hi = std::min(totalLen, static_cast<std::size_t>(expected + grid / 2.0) + 1);
                 double energy = 0.0;
@@ -3830,8 +3836,8 @@ TEST_CASE("SpectralDelay synced echo spacing is within one hop of the grid", "[s
             INFO("echo centroids after the click " << echoes[0] << ", " << echoes[1] << ", " << echoes[2]);
 
             const double first = echoes[0];
-            CAPTURE(first - (grid + static_cast<double>(kFftSize)));
-            CHECK(std::abs(first - (grid + static_cast<double>(kFftSize))) <= kHop / 2.0 + 128.0);
+            CAPTURE(first - (grid + lateness));
+            CHECK(std::abs(first - (grid + lateness)) <= kHop / 2.0 + 128.0);
             for (std::size_t k = 1; k < echoes.size(); ++k) {
                 const double spacing = echoes[k] - echoes[k - 1];
                 CAPTURE(k, spacing);
@@ -3848,12 +3854,15 @@ TEST_CASE("SpectralDelay synced echo spacing is within one hop of the grid", "[s
 // back to its highest frame rate) included, with every process() call counted.
 TEST_CASE("SpectralDelay FFT size switches inside process() allocate nothing, every size in both directions",
           "[effects][spectral-delay]") {
+    // 192 kHz: every size runs at 4x its configured length there (rate-scaled active size, T5.2).
+    const double sampleRate = GENERATE(kFftSwitchSampleRate, 192000.0);
+    CAPTURE(sampleRate);
     SpectralDelay delay;
-    configureFftSwitchDelay(delay, 1024);
+    configureFftSwitchDelay(delay, 1024, sampleRate);
     const std::vector<float> tone = makeFftSwitchTone(kFftSwitchBlock);
     std::vector<float> l(kFftSwitchBlock);
     std::vector<float> r(kFftSwitchBlock);
-    const BlockContext ctx = makeTestContext(kFftSwitchSampleRate);
+    const BlockContext ctx = makeTestContext(sampleRate);
     {
         TestHelpers::ThreadScopedAllocationScope probe;
         TestHelpers::allocateObservably();
@@ -3877,7 +3886,7 @@ TEST_CASE("SpectralDelay FFT size switches inside process() allocate nothing, ev
                 allocations = counted.getAllocationCount();
             }
             if (allocations > 0) ++allocatingCalls;
-            switched = delay.getFFTSize() == target;
+            switched = delay.getFFTSize() == rateScaledPow2(target, sampleRate);
         }
         REQUIRE(switched);  // non-vacuity: the switch ran inside a counted process() call
         ++switches;
@@ -3931,5 +3940,412 @@ TEST_CASE("SpectralDelay_ReprepareSequenceIsMemorySafe", "[spectral-delay][rate]
             }
             CHECK(finite);
         }
+    }
+}
+
+// =============================================================================
+// T5.2 (BR-010, BR-012, BR-048, BR-097): the spectral stage follows the rate
+// =============================================================================
+// A configured FFT size means the 44.1 kHz frame. At 88.2 to 192 kHz the delay runs
+// rateScaledPow2(size, fs) points, so frame, hop and bin width keep their 44.1 kHz values in ms and
+// Hz; the first echo keeps the 44.1 kHz lateness in ms (ruling R14 c); the freeze drift and the
+// stereo walk turn at their 44.1 kHz speed in seconds; the feedback tilt is laid over 0 to 22.05 kHz.
+
+namespace {
+
+constexpr std::array<double, 6> kT52Rates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+constexpr std::array<std::size_t, 4> kT52FftSizes{512, 1024, 2048, 4096};
+
+std::size_t t52Samples(double seconds, double fs) {
+    return static_cast<std::size_t>(std::llround(seconds * fs));
+}
+
+/// Renders @p input (fed to both channels) through @p d in 512-sample blocks; returns the left output.
+std::vector<float> renderT52(SpectralDelay& d, double fs, const std::vector<float>& input,
+                             double tempoBPM = 120.0) {
+    constexpr std::size_t kBlock = 512;
+    BlockContext ctx = makeTestContext(fs);
+    ctx.tempoBPM = tempoBPM;
+    std::vector<float> out(input.size(), 0.0f);
+    std::vector<float> l(kBlock);
+    std::vector<float> r(kBlock);
+    for (std::size_t pos = 0; pos < input.size(); pos += kBlock) {
+        const std::size_t n = std::min(kBlock, input.size() - pos);
+        std::copy_n(input.begin() + static_cast<std::ptrdiff_t>(pos), n, l.begin());
+        std::copy_n(input.begin() + static_cast<std::ptrdiff_t>(pos), n, r.begin());
+        d.process(l.data(), r.data(), n, ctx);
+        std::copy_n(l.begin(), n, out.begin() + static_cast<std::ptrdiff_t>(pos));
+    }
+    return out;
+}
+
+/// x^2 energy centroid of @p x, in seconds
+double energyCentroidSeconds(const std::vector<float>& x, double fs) {
+    double energy = 0.0;
+    double moment = 0.0;
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        const double e = static_cast<double>(x[i]) * static_cast<double>(x[i]);
+        energy += e;
+        moment += e * static_cast<double>(i);
+    }
+    return energy > 0.0 ? moment / energy / fs : -1.0;
+}
+
+double hannAt(std::size_t i, std::size_t len) {
+    return 0.5 - 0.5 * std::cos(6.283185307179586 * static_cast<double>(i) /
+                                static_cast<double>(std::max<std::size_t>(len - 1, 1)));
+}
+
+/// A Hann-windowed noise burst of @p lenS seconds at @p atS in @p totalS seconds of silence
+std::vector<float> noiseBurstT52(double fs, double atS, double lenS, double totalS) {
+    std::vector<float> x(t52Samples(totalS, fs), 0.0f);
+    const std::size_t start = t52Samples(atS, fs);
+    const std::size_t len = t52Samples(lenS, fs);
+    Xorshift32 rng{0xB10C5u};
+    for (std::size_t i = 0; i < len && start + i < x.size(); ++i) {
+        x[start + i] = 0.5f * static_cast<float>(hannAt(i, len)) * rng.nextFloat();
+    }
+    return x;
+}
+
+/// A Hann-windowed sine burst of @p lenS seconds at @p atS in @p totalS seconds of silence
+std::vector<float> sineBurstT52(double fs, double freqHz, double atS, double lenS, double totalS, double amp) {
+    std::vector<float> x(t52Samples(totalS, fs), 0.0f);
+    const std::size_t start = t52Samples(atS, fs);
+    const std::size_t len = t52Samples(lenS, fs);
+    for (std::size_t i = 0; i < len && start + i < x.size(); ++i) {
+        const double t = static_cast<double>(i) / fs;
+        x[start + i] = static_cast<float>(amp * hannAt(i, len) * std::sin(6.283185307179586 * freqHz * t));
+    }
+    return x;
+}
+
+/// Level of echo 2 against echo 1 (dB) of a 60 ms sine burst through a 300 ms delay, FFT 1024
+double tiltEchoDropDb(double fs, float feedback, float tilt, double freqHz) {
+    constexpr double kAt = 0.05;
+    constexpr double kDelayS = 0.3;
+    constexpr double kMargin = 0.05;
+    SpectralDelay d;
+    d.setFFTSize(1024);
+    d.prepare(fs, 512);
+    d.setBaseDelayMs(300.0f);
+    d.setSpreadMs(0.0f);
+    d.setFeedback(feedback);
+    d.setFeedbackTilt(tilt);
+    d.setDryWetMix(1.0f);
+    d.snapParameters();
+    const std::vector<float> out = renderT52(d, fs, sineBurstT52(fs, freqHz, kAt, 0.06, 1.0, 0.25));
+    // Echo k sits k x 300 ms + the 44.1 kHz lateness (1024 / 44100 s) after the burst (R14 c).
+    const double lateS = 1024.0 / 44100.0;
+    const auto echoRms = [&](int k) {
+        const std::size_t start = t52Samples(kAt + k * kDelayS + lateS - kMargin, fs);
+        return static_cast<double>(calculateRMS(out.data() + start, t52Samples(kDelayS, fs)));
+    };
+    const double echo1 = echoRms(1);
+    const double echo2 = echoRms(2);
+    REQUIRE(echo1 > 1e-3);
+    return 20.0 * std::log10(std::max(echo2, 1e-12) / echo1);
+}
+
+/// Octave-band energies of the wet output of a partial comb (every 250 Hz to 15.75 kHz) through
+/// FFT 1024, 250 ms, diffusion 0.5, spread 0, over a steady 0.5 s (Hann-windowed)
+Krate::Test::OctaveBands combBandsT52(double fs) {
+    SpectralDelay d;
+    d.setFFTSize(1024);
+    d.prepare(fs, 512);
+    d.setBaseDelayMs(250.0f);
+    d.setSpreadMs(0.0f);
+    d.setFeedback(0.0f);
+    d.setDiffusion(0.5f);
+    d.setDryWetMix(1.0f);
+    d.snapParameters();
+    std::vector<float> input(t52Samples(1.2, fs), 0.0f);
+    for (int k = 1; k <= 63; ++k) {
+        const double w = 6.283185307179586 * 250.0 * k / fs;
+        const double phase = 0.7 * static_cast<double>(k * k);
+        for (std::size_t i = 0; i < input.size(); ++i) {
+            input[i] += static_cast<float>(0.06 * std::sin(w * static_cast<double>(i) + phase));
+        }
+    }
+    const std::vector<float> out = renderT52(d, fs, input);
+    const std::size_t from = t52Samples(0.6, fs);
+    const std::size_t len = t52Samples(0.5, fs);
+    std::vector<float> segment(len);
+    for (std::size_t i = 0; i < len; ++i) {
+        segment[i] = out[from + i] * static_cast<float>(hannAt(i, len));
+    }
+    return Krate::Test::octaveBandEnergies(segment, fs, 1.0);
+}
+
+}  // namespace
+
+TEST_CASE("SpectralDelay first echo keeps the 44.1 kHz lateness in ms at every rate", "[spectral-delay][rate]") {
+    constexpr double kBurstAt = 0.1;
+    // Free 250 ms; Synced 1/8T at 80 BPM, also 250 ms (setNoteValue clamps to the indices 0-9, so the
+    // 1/8 at 120 BPM of the dropdown, index 10, is out of its reach)
+    constexpr double kDelayS = 0.25;
+    constexpr double kSyncedTempo = 80.0;
+    for (const std::size_t fft : kT52FftSizes) {
+        for (const bool synced : {false, true}) {
+            double lag44 = 0.0;
+            for (const double fs : kT52Rates) {
+                CAPTURE(fft, synced, fs);
+                SpectralDelay d;
+                d.setFFTSize(fft);
+                d.prepare(fs, 512);
+                if (synced) {
+                    d.setTimeMode(1);
+                    d.setNoteValue(9);  // 1/8T
+                } else {
+                    d.setBaseDelayMs(250.0f);
+                }
+                d.setSpreadMs(0.0f);
+                d.setFeedback(0.0f);
+                d.setDryWetMix(1.0f);
+                d.snapParameters();
+                const std::vector<float> input = noiseBurstT52(fs, kBurstAt, 0.02, 0.75);
+                const std::vector<float> out = renderT52(d, fs, input, synced ? kSyncedTempo : 120.0);
+                // The echo's lag behind the burst (x^2 centroids)
+                const double lag = energyCentroidSeconds(out, fs) - energyCentroidSeconds(input, fs);
+                CAPTURE(lag);
+                if (fs == 44100.0) {
+                    lag44 = lag;
+                    const double hopS = 0.5 * static_cast<double>(fft) / 44100.0;
+                    CHECK(std::abs(lag - kDelayS - static_cast<double>(fft) / 44100.0) <= hopS);
+                } else {
+                    CAPTURE(lag44, (lag - lag44) * 1000.0);
+                    CHECK(std::abs(lag - lag44) <=
+                          std::max(0.02 * lag44, 0.001) +
+                              0.5 * (0.5 * static_cast<double>(fft) / 44100.0 +
+                                     0.5 * static_cast<double>(d.getFFTSize()) / fs));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("SpectralDelay frame geometry follows the rate", "[spectral-delay][rate]") {
+    for (const std::size_t fft : kT52FftSizes) {
+        for (const double fs : kT52Rates) {
+            CAPTURE(fft, fs);
+            SpectralDelay d;
+            d.setFFTSize(fft);
+            d.prepare(fs, 512);
+            std::size_t octaves = 4u;
+            if (fs < 60000.0) {
+                octaves = 1u;
+            } else if (fs < 120000.0) {
+                octaves = 2u;
+            }
+            REQUIRE(d.getFFTSize() == fft * octaves);
+            const auto fixedLateness = static_cast<std::int64_t>(d.getLatencySamples()) -
+                                       static_cast<std::int64_t>(d.getFFTSize() / 2);
+            REQUIRE(fixedLateness == referenceScaledSamples(static_cast<double>(fft), fs));
+            if (fs == 44100.0) {
+                REQUIRE(d.getLatencySamples() == fft + fft / 2);
+            }
+            // Hop in ms: the 44.1 kHz value, within the 48 / 44.1 ratio
+            const double hopMs = 1000.0 * static_cast<double>(d.getFFTSize() / 2) / fs;
+            const double hop44Ms = 1000.0 * static_cast<double>(fft / 2) / 44100.0;
+            CHECK(hopMs <= hop44Ms + 1e-9);
+            CHECK(hopMs >= hop44Ms * 44100.0 / 48000.0 - 1e-9);
+        }
+    }
+}
+
+TEST_CASE("SpectralDelay freeze drift and stereo walk run at the 44.1 kHz rate in seconds", "[spectral-delay][rate]") {
+    for (const std::size_t fft : kT52FftSizes) {
+        double drift44 = 0.0;
+        double walk44 = 0.0;
+        for (const double fs : kT52Rates) {
+            CAPTURE(fft, fs);
+            SpectralDelay d;
+            d.setFFTSize(fft);
+            d.prepare(fs, 512);
+            const double framesPerSecond = fs / static_cast<double>(d.getFFTSize() / 2);
+            const double driftPerSecond = static_cast<double>(d.getFreezeDriftPerFrame()) * framesPerSecond;
+            const double walkStep = static_cast<double>(d.getStereoWalkPerFrame());
+            const double walkSpreadPerSecond = walkStep * walkStep * framesPerSecond;
+            CAPTURE(driftPerSecond, walkSpreadPerSecond);
+            if (fs == 44100.0) {
+                drift44 = driftPerSecond;
+                walk44 = walkSpreadPerSecond;
+                REQUIRE(drift44 > 0.0);
+                REQUIRE(walk44 > 0.0);
+            } else {
+                CHECK(std::abs(driftPerSecond / drift44 - 1.0) <= 0.02);
+                CHECK(std::abs(walkSpreadPerSecond / walk44 - 1.0) <= 0.02);
+            }
+        }
+    }
+}
+
+TEST_CASE("SpectralDelay feedback tilt acts on the same frequencies at every rate", "[spectral-delay][rate][tilt]") {
+    for (const float feedback : {0.6f, 0.95f}) {
+        for (const float tilt : {-1.0f, 0.5f, 1.0f}) {
+            for (const double freq : {1000.0, 4000.0, 10000.0}) {
+                const double drop44 = tiltEchoDropDb(44100.0, feedback, tilt, freq);
+                for (const double fs : kT52Rates) {
+                    if (fs == 44100.0) continue;
+                    const double drop = tiltEchoDropDb(fs, feedback, tilt, freq);
+                    CAPTURE(feedback, tilt, freq, fs, drop44, drop);
+                    CHECK(std::abs(drop - drop44) <= 0.5);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("SpectralDelay reserves only the configured range it is given", "[spectral-delay][memory]") {
+    constexpr double kFs = 192000.0;
+    const std::vector<float> tone = makeFftSwitchTone(kFftSwitchBlock);
+    std::vector<float> l(kFftSwitchBlock);
+    std::vector<float> r(kFftSwitchBlock);
+    const BlockContext ctx = makeTestContext(kFs);
+
+    SECTION("default range") {
+        SpectralDelay d;
+        CHECK(d.getMinReservedFFTSize() == SpectralDelay::kMinFFTSize);
+        CHECK(d.getMaxReservedFFTSize() == SpectralDelay::kMaxConfiguredFFTSize);
+    }
+
+    SECTION("one fixed size at 192 kHz") {
+        SpectralDelay d;
+        d.setReservedFFTSizeRange(1024, 1024);
+        CHECK(d.getMinReservedFFTSize() == 1024);
+        CHECK(d.getMaxReservedFFTSize() == 1024);
+        configureFftSwitchDelay(d, 1024, kFs);
+        REQUIRE(d.getFFTSize() == 4096);  // active: 1024 at 44.1 kHz, 4x at 192 kHz
+        d.setFFTSize(4096);               // outside the reserved range: clamped to 1024
+        std::size_t allocations = 0;
+        for (int block = 0; block < 200; ++block) {  // 0.53 s: past the 300 ms echo
+            std::copy(tone.begin(), tone.end(), l.begin());
+            std::copy(tone.begin(), tone.end(), r.begin());
+            TestHelpers::ThreadScopedAllocationScope counted;
+            d.process(l.data(), r.data(), kFftSwitchBlock, ctx);
+            allocations += counted.getAllocationCount();
+        }
+        CHECK(allocations == 0u);
+        CHECK(d.getFFTSize() == 4096);
+        CHECK(static_cast<std::int64_t>(d.getLatencySamples() - d.getFFTSize() / 2) ==
+              referenceScaledSamples(1024.0, kFs));
+        CHECK(hasSignal(l.data(), l.size()));
+    }
+}
+
+TEST_CASE("SpectralDelay band spectrum below 16 kHz matches 44.1 kHz", "[spectral-delay][rate]") {
+    const Krate::Test::OctaveBands ref = combBandsT52(44100.0);
+    for (const double fs : {96000.0, 192000.0}) {
+        const Krate::Test::OctaveBands bands = combBandsT52(fs);
+        // Octave bands from 250 Hz (the comb's first partial) to 16 kHz
+        double sum = 0.0;
+        int count = 0;
+        for (int b = 2; b < Krate::Test::kNumOctaveBands; ++b) {
+            const auto i = static_cast<std::size_t>(b);
+            const double diff = 10.0 * std::log10(std::max(bands[i], 1e-30) / std::max(ref[i], 1e-30));
+            INFO("band from " << Krate::Test::octaveBandLoHz(b) << " Hz: " << diff << " dB");
+            sum += diff * diff;
+            ++count;
+        }
+        const double distance = std::sqrt(sum / count);
+        CAPTURE(fs, distance);
+        CHECK(distance <= 1.5);
+    }
+}
+
+// T5.2 relaunch: an instance re-prepared at a new rate and block size renders what a fresh instance
+// prepared there renders (Seraphis_BlockRate_Reconfigure 44.1k/512 to 96k/64; Seraphis prepares the
+// delay with a constant block bound and feeds it 512-sample chunks). The prepare sequence is Seraphis's:
+// setFFTSize, prepare, seedRng, reset; then the same settings and input on both.
+TEST_CASE("SpectralDelay re-prepared at a new rate renders what a fresh instance renders",
+          "[spectral-delay][rate][reset]") {
+    constexpr std::size_t kChunk = 512;
+    const auto prepareAt = [](SpectralDelay& d, double fs, std::size_t maxBlock) {
+        d.setFFTSize(SpectralDelay::kDefaultFFTSize);
+        d.setDryWetMix(1.0f);
+        d.setSpreadCurve(SpreadCurve::Logarithmic);
+        d.prepare(fs, maxBlock);
+        d.seedRng(0x1234u);
+        d.reset();
+    };
+    bool synced = false;
+    const auto configure = [&synced](SpectralDelay& d) {
+        if (synced) {
+            // Seraphis's "transport" scenario: synced 1/16, feedback 0.4, no spread
+            d.setTimeMode(1);
+            d.setNoteValue(2);
+            d.setSpreadMs(0.0f);
+            d.setFeedback(0.4f);
+            d.setFeedbackTilt(0.0f);
+            d.setDiffusion(0.0f);
+            d.setStereoWidth(0.0f);
+        } else {
+            d.setTimeMode(0);
+            d.setBaseDelayMs(180.0f);
+            d.setSpreadMs(120.0f);
+            d.setFeedback(0.6f);
+            d.setFeedbackTilt(0.4f);
+            d.setDiffusion(0.3f);
+            d.setStereoWidth(0.7f);
+        }
+        d.setFreezeEnabled(false);
+    };
+    const auto render = [&](SpectralDelay& d, double fs, double seconds, bool freezeAtHalf) {
+        const auto ctx = makeTestContext(fs);
+        const auto total = static_cast<std::size_t>(seconds * fs) / kChunk * kChunk;
+        std::vector<float> out;
+        out.reserve(2 * total);
+        std::vector<float> l(kChunk);
+        std::vector<float> r(kChunk);
+        std::uint32_t noise = 0x9E3779B9u;
+        for (std::size_t n = 0; n < total; n += kChunk) {
+            if (freezeAtHalf && n == total / 2 / kChunk * kChunk) d.setFreezeEnabled(true);
+            for (std::size_t i = 0; i < kChunk; ++i) {
+                const double t = static_cast<double>(n + i) / fs;
+                noise = noise * 1664525u + 1013904223u;
+                const float burst = (std::fmod(t, 0.4) < 0.03)
+                                        ? 0.3f * (static_cast<float>(noise >> 8) / 8388608.0f - 1.0f)
+                                        : 0.0f;
+                l[i] = 0.2f * static_cast<float>(std::sin(6.283185307179586 * 330.0 * t)) + burst;
+                r[i] = 0.2f * static_cast<float>(std::sin(6.283185307179586 * 523.0 * t)) - burst;
+            }
+            d.process(l.data(), r.data(), kChunk, ctx);
+            out.insert(out.end(), l.begin(), l.end());
+            out.insert(out.end(), r.begin(), r.end());
+        }
+        return out;
+    };
+
+    for (const int variant : {0, 1, 2, 3}) {
+        const bool freeze = (variant & 1) != 0;
+        synced = (variant & 2) != 0;
+        CAPTURE(freeze, synced);
+        SpectralDelay fresh;
+        configure(fresh);
+        prepareAt(fresh, 96000.0, kChunk);
+        const std::vector<float> expected = render(fresh, 96000.0, 2.5, freeze);
+
+        SpectralDelay reused;
+        configure(reused);
+        prepareAt(reused, 44100.0, kChunk);
+        (void)render(reused, 44100.0, 1.5, freeze);
+        configure(reused);
+        prepareAt(reused, 96000.0, kChunk);
+        const std::vector<float> actual = render(reused, 96000.0, 2.5, freeze);
+
+        REQUIRE(actual.size() == expected.size());
+        double peak = 0.0;
+        double worst = 0.0;
+        std::size_t firstOver = actual.size();
+        for (const float x : expected) peak = std::max(peak, static_cast<double>(std::abs(x)));
+        REQUIRE(peak > 0.01);
+        for (std::size_t i = 0; i < actual.size(); ++i) {
+            const double diff = std::abs(static_cast<double>(actual[i]) - static_cast<double>(expected[i]));
+            if (!(diff <= worst)) worst = diff;
+            if (firstOver == actual.size() && !(diff <= 1e-4 * peak)) firstOver = i;
+        }
+        INFO("worst residual " << 20.0 * std::log10(std::max(worst, 1e-30) / peak) << " dB re peak, first over at "
+                               << firstOver << " (interleaved per chunk)");
+        CHECK(firstOver == actual.size());
     }
 }

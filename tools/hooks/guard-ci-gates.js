@@ -62,6 +62,8 @@ const LINTS = [
     { script: 'lint-process-allocation-probe.js', what: 'plugin whose tests do not run the process() allocation probe' },
     { script: 'lint-audio-thread-allocations.js', args: ['--self-test'], what: 'audio-thread allocation lint self-test' },
     { script: 'lint-audio-thread-allocations.js', what: 'allocation, lock, throw, I/O or an allocating prepare() on the audio path (process() reach), or a stale baseline entry' },
+    { script: 'lint-float-recursive-state.js', args: ['--self-test'], what: 'float recursive-state lint self-test' },
+    { script: 'lint-float-recursive-state.js', what: 'float recursive per-sample DSP state (make it double, dsp/CLAUDE.md), or a stale baseline entry' },
     { script: 'lint-block-rate-probe.js', args: ['--self-test'], what: 'block-rate probe lint self-test' },
     { script: 'lint-block-rate-probe.js', what: 'plugin whose tests do not run the block-size / sample-rate probe, a grown or stale block-rate baseline, or a host-block read outside plugins/shared/src/processor' },
     { script: 'lint-option-menu-popup.js', args: ['--self-test'], what: 'option menu popup lint self-test' },

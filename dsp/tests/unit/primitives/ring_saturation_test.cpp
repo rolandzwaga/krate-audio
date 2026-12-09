@@ -2109,3 +2109,79 @@ TEST_CASE("RingSaturation_AdvanceCarrierPhaseMovesOnlyThePhase", "[ring_saturati
         }
     }
 }
+
+// =============================================================================
+// Block-rate audit T5.66 (RULE-1208-RING-CARRIER-ALIAS): the Square and Saw carriers are
+// band-limited. A naive carrier folds its harmonics above Nyquist back into the band, off the
+// carrier's harmonic lattice, by an amount that depends on the rate (bar B2).
+// =============================================================================
+
+namespace {
+
+/// Energy below 20 kHz off the harmonic lattice of @p f0, in dB relative to the energy of the
+/// fundamental (Blackman-Harris, 8192 points; the lattice and the fundamental are the bins within
+/// kHalfWidth of each harmonic, the band starts at 50 Hz, under the DC blocker's corner).
+double offLatticeDb(const std::vector<float>& x, double sampleRate, double f0) {
+    constexpr size_t kN = 8192;
+    constexpr double kHalfWidthBins = 6.0;
+    std::vector<float> window(kN);
+    Window::generateBlackmanHarris(window.data(), kN);
+    std::vector<float> frame(kN);
+    const size_t start = x.size() - kN;
+    for (size_t i = 0; i < kN; ++i) frame[i] = x[start + i] * window[i];
+    FFT fft;
+    fft.prepare(kN);
+    std::vector<Complex> spectrum(fft.numBins());
+    fft.forward(frame.data(), spectrum.data());
+    const double binHz = sampleRate / static_cast<double>(kN);
+    double fundamental = 0.0;
+    double off = 0.0;
+    for (size_t k = 1; k < spectrum.size(); ++k) {
+        const double hz = static_cast<double>(k) * binHz;
+        if (hz < 50.0 || hz > 20000.0) continue;
+        const double e = static_cast<double>(spectrum[k].real) * spectrum[k].real +
+                         static_cast<double>(spectrum[k].imag) * spectrum[k].imag;
+        const double harmonic = std::round(hz / f0);
+        const bool onLattice = harmonic >= 1.0 && std::abs(hz - harmonic * f0) <= kHalfWidthBins * binHz;
+        if (!onLattice) {
+            off += e;
+        } else if (harmonic == 1.0) {
+            fundamental += e;
+        }
+    }
+    return 10.0 * std::log10(std::max(off, 1e-30) / std::max(fundamental, 1e-30));
+}
+
+}  // namespace
+
+// Run-8 ruling (user, 2026-12-08): no short BLEP kernel meets -60 dB off-lattice at 44.1 kHz (the 9th
+// harmonic of a 3.1 kHz carrier folds to 16.2 kHz). Disrumpo runs RingSaturation at 4x, so the bar is
+// judged at 176.4 and 192 kHz; the 44.1 kHz figures are printed, not judged.
+TEST_CASE("RingSaturation_SquareAndSawCarriersAreBandLimited", "[ring_saturation][carrier][block-rate]") {
+    constexpr float kCarrierHz = 3100.0f;
+    for (const auto wave : {RSCarrierWaveform::Square, RSCarrierWaveform::Saw}) {
+        for (const double sr : {44100.0, 176400.0, 192000.0}) {
+            RingSaturation rs;
+            rs.prepare(sr);
+            rs.setFreqMode(RSFreqMode::Fixed);
+            rs.setCarrierWaveform(wave);
+            rs.setCarrierFrequency(kCarrierHz);
+            rs.setModulationDepth(1.0f);
+            rs.setDrive(1.0f);
+            // A small constant input: the output is the carrier scaled by 0.1 * tanh(0.1), where the
+            // soft limiter is linear to -100 dB
+            std::vector<float> out(static_cast<size_t>(sr));
+            for (auto& v : out) v = rs.process(0.1f);
+            const double db = offLatticeDb(out, sr, kCarrierHz);
+            const char* name = wave == RSCarrierWaveform::Square ? "Square" : "Saw";
+            if (sr > 100000.0) {
+                INFO(name << " carrier " << kCarrierHz << " Hz at " << sr << " Hz: off-lattice energy below 20 kHz "
+                          << db << " dB re the fundamental");
+                CHECK(db <= -60.0);
+            } else {
+                WARN(name << " carrier " << kCarrierHz << " Hz at " << sr << " Hz: off-lattice energy below 20 kHz "
+                          << db << " dB re the fundamental (printed, not judged)");
+            }
+        }
+    }
+}

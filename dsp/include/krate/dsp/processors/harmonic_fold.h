@@ -31,6 +31,7 @@
 #include <krate/dsp/primitives/lowpass_biquad_d.h>   // Phase 9 close: the split LPs in double
 #include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/processors/oversampled_residual_path.h>   // residual notches (S2.2), shared
 
 #include <algorithm>
 #include <array>
@@ -132,7 +133,6 @@ public:
         const std::size_t factor = (sampleRate <= 100000.0) ? std::size_t{4} : std::size_t{2};
         const auto fs = static_cast<float>(sampleRate);
         const auto osRate = static_cast<float>(sampleRate * static_cast<double>(factor));
-        const auto twoXRate = static_cast<float>(sampleRate * 2.0);
         for (auto& ch : channels_) {
             ch.os.setFactor(factor);
             ch.detOs.setFactor(kDetectorPeakOversampling);  // D-4: at every rate
@@ -140,10 +140,7 @@ public:
             // -100 .. -118 dBFS quasi-periodic floor; Phase 9 SC-021(a), lowpass_biquad_d.h).
             ch.splitBase.configure(kSplitHz, kButterworthQ, fs);
             ch.splitOs.configure(kSplitHz, kButterworthQ, osRate);
-            for (std::size_t k = 0; k < ch.notch.size(); ++k) {
-                ch.notch[k].configure(FilterType::Notch, kNotchRatios[k] * fs, kNotchQs[k], 0.0f,
-                                      twoXRate);
-            }
+            OversampledResidualPath::configureResidualNotches(ch.notch, sampleRate);
             ch.dc.prepare(sampleRate, kDcCornerHz);
         }
 
@@ -304,9 +301,6 @@ public:
 
 private:
     static constexpr float kButterworthQ = 0.70710678f;
-    /// Residual notch pre-filter at the 2fs stage (S2.2): centres re the base rate, and their Qs.
-    static constexpr std::array<float, 3> kNotchRatios{0.50f, 0.52f, 0.55f};
-    static constexpr std::array<float, 3> kNotchQs{1.5f, 2.0f, 1.5f};
     /// S4.3: points on q in (0, P] for the peak-preserving makeup, and phase points for c(a).
     static constexpr std::size_t kMakeupPoints = 4096;
     static constexpr std::size_t kH1PhasePoints = 512;
@@ -315,7 +309,7 @@ private:
         PolyphaseHalfbandOversampler os;
         LowpassBiquadD splitBase;   // Phase 9 close: double state (see prepare)
         LowpassBiquadD splitOs;
-        std::array<Biquad, 3> notch{};
+        OversampledResidualPath::ResidualNotches notch{};   // three notches + the fitted fourth (T5.23)
         DCBlocker dc;
         float dcIn = 0.0f;   // mirrors of the DC blocker's last input / output (its x1_/y1_
         float dcOut = 0.0f;  // are private), so stateFinite() can see them

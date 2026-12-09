@@ -94,17 +94,20 @@ TEST_CASE("OversampledResidualPath_LinearRoundTripExact", "[processors][profundu
     }
 }
 
+// Block-rate audit T5.23 (design 2.18, ruling "T5.23 (alias, run 3)" (b)): each notch is probed at its
+// ratio x fs centre at 44.1, 48, 96 and 192 kHz (was 48 kHz only), with the fitted fourth section in the path.
 TEST_CASE("OversampledResidualPath_ResidualNotches", "[processors][profundum][shape-character-parts]") {
-    constexpr double fs = 48000.0;
     constexpr double kAmp = 0.5;
-    const auto settle = static_cast<std::size_t>(0.5 * fs);
-    const auto measure = static_cast<std::size_t>(0.25 * fs);
-    for (const float ratio : OversampledResidualPath::kNotchRatios) {
+    for (const double fs : {44100.0, 48000.0, 96000.0, 192000.0})
+    for (std::size_t notchIndex = 0; notchIndex < OversampledResidualPath::kNotchRatios.size(); ++notchIndex) {
+        const auto settle = static_cast<std::size_t>(0.5 * fs);
+        const auto measure = static_cast<std::size_t>(0.25 * fs);
+        const double centreHz = static_cast<double>(OversampledResidualPath::kNotchRatios[notchIndex]) * fs;
         OversampledResidualPath p;
         p.prepare(fs);
         const std::size_t F = p.factor();
         const double osRate = fs * static_cast<double>(F);
-        const double w = 2.0 * std::numbers::pi * static_cast<double>(ratio) * fs / osRate;
+        const double w = 2.0 * std::numbers::pi * centreHz / osRate;
         std::array<float, OversampledResidualPath::kMaxFactor> lin{};
         std::array<float, OversampledResidualPath::kMaxFactor> res{};
         std::size_t k = 0;
@@ -119,8 +122,76 @@ TEST_CASE("OversampledResidualPath_ResidualNotches", "[processors][profundum][sh
         const double outRms = std::sqrt(sumSq / static_cast<double>(measure));
         const double toneRms = kAmp / std::numbers::sqrt2;
         const double depthDb = 20.0 * std::log10(std::max(outRms, 1e-30) / toneRms);
-        INFO("ratio = " << ratio << ", output re tone = " << depthDb << " dB");
+        INFO("fs = " << fs << ", notch " << notchIndex << " at " << centreHz << " Hz, output re tone = " << depthDb
+                     << " dB");
         CHECK(depthDb <= -60.0);
+    }
+}
+
+namespace {
+
+/// |H| in dB of the residual notch sections in series, from their Biquad coefficients, at f Hz (rate R).
+double orpNotchSetDb(const OversampledResidualPath::ResidualNotches& notches, double f, double R) {
+    const double w = 2.0 * std::numbers::pi * f / R;
+    const double c1 = std::cos(w), s1 = std::sin(w), c2 = std::cos(2.0 * w), s2 = std::sin(2.0 * w);
+    double db = 0.0;
+    for (const auto& n : notches) {
+        const auto& k = n.coefficients();
+        const double nr = k.b0 + k.b1 * c1 + k.b2 * c2;
+        const double ni = -(k.b1 * s1 + k.b2 * s2);
+        const double dr = 1.0 + k.a1 * c1 + k.a2 * c2;
+        const double di = -(k.a1 * s1 + k.a2 * s2);
+        db += 10.0 * std::log10((nr * nr + ni * ni) / (dr * dr + di * di));
+    }
+    return db;
+}
+
+}  // namespace
+
+// Block-rate audit T5.23, BR-239 (B2 / B3): the residual notches' response below 16 kHz is the
+// 44.1 kHz one at every rate, within 0.03 dB per set (ruling "T5.23 (alias, run 3)" (b); the brief's bar
+// was 0.3 dB) at 200 log-spaced points, 40 Hz - 16 kHz, at 176.4 and 192 kHz. At and below 44.1 kHz the
+// fourth section is the identity (bypassed); ruling "T5.23 (run 7)" (user, 2026-12-08): so it is at 88.2 and
+// 96 kHz, and ruling "R-T5.23 run 9" (a) (2026-12-09): at 48 kHz too, where the fitted section raised Fault
+// Line's preset-load step ratio above its bar of 2. BR-239 stays open at 48, 88.2 and 96 kHz (48 kHz: band
+// distance 0.13 dB in the audit, worst point here 1.15 dB at 16 kHz); their distance is printed, not barred.
+TEST_CASE("OversampledResidualPath_NotchesMatch44k1Below16k",
+          "[processors][profundum][shape-character-parts][sample_rate]") {
+    constexpr std::size_t kPoints = 200;
+    for (const double fs : {22050.0, 44100.0, 48000.0, 88200.0, 96000.0}) {
+        REQUIRE_FALSE(OversampledResidualPath::residualNotchFitActive(fs));
+        const BiquadCoefficients c = OversampledResidualPath::residualNotchFit(fs);
+        INFO("fs = " << fs);
+        REQUIRE(c.b0 == 1.0f);
+        REQUIRE(c.b1 == 0.0f);
+        REQUIRE(c.b2 == 0.0f);
+        REQUIRE(c.a1 == 0.0f);
+        REQUIRE(c.a2 == 0.0f);
+    }
+    OversampledResidualPath::ResidualNotches ref{};
+    OversampledResidualPath::configureResidualNotches(ref, 44100.0);
+    for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        OversampledResidualPath::ResidualNotches set{};
+        OversampledResidualPath::configureResidualNotches(set, fs);
+        double worst = 0.0;
+        double worstHz = 0.0;
+        for (std::size_t i = 0; i < kPoints; ++i) {
+            const double f = 40.0 * std::pow(16000.0 / 40.0, static_cast<double>(i) / static_cast<double>(kPoints - 1));
+            const double d = std::abs(orpNotchSetDb(set, f, 2.0 * fs) - orpNotchSetDb(ref, f, 2.0 * 44100.0));
+            if (d > worst) {
+                worst = d;
+                worstHz = f;
+            }
+        }
+        const bool fitted = OversampledResidualPath::residualNotchFitActive(fs);
+        INFO("fs = " << fs << (fitted ? "" : " (no fitted section, ruled)") << ": worst |H_fs| - |H_44.1| = "
+                     << worst << " dB at " << worstHz << " Hz; at 16 kHz " << orpNotchSetDb(set, 16000.0, 2.0 * fs)
+                     << " dB vs " << orpNotchSetDb(ref, 16000.0, 2.0 * 44100.0) << " dB");
+        if (fitted)
+            CHECK(worst <= 0.03);
+        else
+            WARN("fs = " << fs << " (no fitted section, ruled; BR-239 open): worst " << worst << " dB at "
+                         << worstHz << " Hz");
     }
 }
 

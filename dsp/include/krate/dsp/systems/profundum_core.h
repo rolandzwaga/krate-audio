@@ -24,6 +24,7 @@
 #include <krate/dsp/primitives/smoother.h>                   // L1, Phase 2
 #include <krate/dsp/processors/harmonic_oscillator_bank.h>   // L2
 #include <krate/dsp/processors/harmonic_types.h>             // L2
+#include <krate/dsp/processors/oversampled_residual_path.h>  // L2, residual notches (plan S2.2), shared
 #include <krate/dsp/processors/spectral_shape_recipe.h>      // L2
 
 #include <algorithm>
@@ -1124,9 +1125,6 @@ private:
     /// HarmonicFold::kCalibrationPeak; harmonic_fold.h is deliberately not included).
     static constexpr float kExcitationCalibrationPeak = 0.3552343859f;
     static constexpr float kExcitationInvCalibrationPeak = 1.0f / kExcitationCalibrationPeak;   // 1/P
-    /// Residual notches at the 2fs stage (plan S2.2): frequency as a fraction of fs, and Q.
-    static constexpr std::array<float, 3> kExcitationNotchFractions{0.50f, 0.52f, 0.55f};
-    static constexpr std::array<float, 3> kExcitationNotchQ{1.5f, 2.0f, 1.5f};
     static constexpr std::size_t kExcitationTablePhases = 512;   // K, plan S5.4 "Tables"
 
     /// FR-043: non-finite -> previous (pending) value; denormal (exponent bits 0) -> 0.0f;
@@ -1144,7 +1142,6 @@ private:
         const float fs = static_cast<float>(sr);
         const std::size_t factor = sr <= 100000.0 ? std::size_t{4} : std::size_t{2};
         const float osRate = fs * static_cast<float>(factor);
-        const float twoXRate = 2.0f * fs;
         for (ExcitationChannel& ch : excChannels_) {
             ch.os.setFactor(factor);
             // Phase 9 close (2026-10-21): double-precision state. The float32 TDF2 at fc / fs = 0.01 .. 0.0026
@@ -1152,9 +1149,7 @@ private:
             // later stages lifted to -65 .. -78 dBFS at the voice sum (Phase 9 SC-021(a)).
             ch.splitBase.configure(kExcitationSplitHz, kButterworthQ, fs);
             ch.splitOs.configure(kExcitationSplitHz, kButterworthQ, osRate);
-            for (std::size_t k = 0; k < ch.notch.size(); ++k)
-                ch.notch[k].configure(FilterType::Notch, kExcitationNotchFractions[k] * fs, kExcitationNotchQ[k],
-                                      0.0f, twoXRate);
+            OversampledResidualPath::configureResidualNotches(ch.notch, sr);
             ch.dc.prepare(sr, kExcitationDcCornerHz);
         }
         mixS_.configure(kExcitationSmoothMs, fs);
@@ -1421,7 +1416,7 @@ private:
         PolyphaseHalfbandOversampler os;
         LowpassBiquadD splitBase;   // Phase 9 close: double state (see prepareExcitation)
         LowpassBiquadD splitOs;
-        std::array<Biquad, 3> notch{};
+        OversampledResidualPath::ResidualNotches notch{};   // three notches + the fitted fourth (T5.23)
         DCBlocker dc;
         float dcIn = 0.0f;    // last value passed to dc.process (== its private x1_, dc_blocker.h)
         float dcOut = 0.0f;   // last value dc.process returned (== its private y1_)

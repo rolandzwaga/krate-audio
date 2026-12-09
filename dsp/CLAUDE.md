@@ -49,6 +49,23 @@ No allocations, locks, exceptions, or I/O on the audio path. Enable FTZ/DAZ for 
 `isNaN` / `isInf` (`core/db_utils.h`). See "The macOS leg builds with -ffast-math" below.
 See the `dsp-architecture` skill for interpolation choice, oversampling, DC blocking, perf budgets.
 
+## Recursive per-sample state is double (gated by `tools/lint-float-recursive-state.js`)
+
+State updated from its own previous value every sample is `double`: `x_ += step`, `x_ = x_ * c + ...`,
+`x_ = a * x_ + b * in`, a phase `p_ += inc`, a smoother, a slow envelope, a one-pole / biquad / allpass state, a
+quadrature oscillator. Samples, buffers, delay lines and SIMD lanes stay `float`. The step such state takes shrinks
+about 4x from 44.1 to 192 kHz and drops below float's resolution, so the same setting does something else at a higher
+rate (OnePoleSmoother's state was float until block-rate task T5.27; user ruling 2026-12-08). Keep the state
+double and convert once at the output (`static_cast<float>(current_)`).
+
+- `node tools/lint-float-recursive-state.js` (with `--self-test`) finds a `float` member (or a float local carried
+  across a per-sample loop) assigned from its own value in a function reachable per sample, across
+  `dsp/include/krate/dsp/`. `--report` lists each site with the lines and the call chain that makes it per sample.
+- A line that is fine carries `float-state-ok: <reason>` on itself or the line above, the reason saying why the error
+  stays bounded (e.g. "SIMD lane, reset every block"); a bare marker does not count.
+- `tools/lint-float-recursive-state-baseline.json` lists the sites the tree had when the lint landed. It only shrinks:
+  an unlisted site fails, and so does a listed one that no longer hits (delete it). Gated in CI and the commit gate.
+
 ## Cross-platform: never arch-guard a krate include
 
 macOS CI builds **universal (x86_64 + arm64)**. A Windows-only local build passes the x86
