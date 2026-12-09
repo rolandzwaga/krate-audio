@@ -550,9 +550,10 @@ void Processor::publishEcosystemFrame() noexcept {
     dataExchangeHandler_->sendCurrentBlock();
 }
 
-// FR-033 (plan 2.5.9): smear (2048) + cavern diffusion (1024) = 3072 after any
-// prepare, at every rate. No restartComponent: an AudioEffect has no route to
-// IComponentHandler.
+// FR-033 (plan 2.5.9): smear + cavern diffusion = 3072 samples at 44.1 kHz after
+// any prepare, 69.66 ms at every rate (block-rate ruling R14 (a): each stage
+// reports referenceScaledSamples of its size at 44.1 kHz). No restartComponent:
+// an AudioEffect has no route to IComponentHandler.
 uint32 PLUGIN_API Processor::getLatencySamples() {
     if (engine_ == nullptr || cavern_ == nullptr) {
         return 0u;

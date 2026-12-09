@@ -191,7 +191,7 @@ namespace. The new free functions live in the same namespace.
 | State version | `constexpr Steinberg::int32 kCurrentStateVersion = 1;` in `plugin_ids.h` | Phase 12 line 548 names the constant; v1 is its starting value |
 | Prepare-time block bound | `VoragoEngine::kMaxBlockSamples` (2048) for both the engine config and the cavern config, the slice bound, and the scratch size | FR-023 |
 | Seeds | engine seed `1u` (the `VoragoEngine::seed_` default, `vorago_engine.h:1605`), cavern `PrepareConfig::seed = 1` (the default, `cavern_verb.h:321`). There is **no seed parameter** in Phase 11 | Phase 12 owns the parameter surface |
-| Reported latency | `engine->getLatencySamples() + cavern->getLatencySamples()` = **2048 + 1024 = 3072** samples once prepared, at every sample rate | FR-033; Phase 10 spec ruling 8 (*"compensation is a plugin-level concern and belongs to Phase 11"*) |
+| Reported latency | `engine->getLatencySamples() + cavern->getLatencySamples()` = **2048 + 1024 = 3072** samples once prepared, at every sample rate (amended by the block-rate audit, ruling R14 (a): 3072 samples at 44.1 kHz, 69.66 ms at every rate; see FR-033) | FR-033; Phase 10 spec ruling 8 (*"compensation is a plugin-level concern and belongs to Phase 11"*) |
 | Master-gain smoothing | `OnePoleSmoother`, advanced per sample, `kMasterGainSmoothMs = 20.0f`, snapped on the first block after prepare | Seraphis template (`seraphis_engine_config.h:38`) |
 | **Soft-limit parameter** | **Not shipped** (a deliberate departure from the Seraphis template). Reason in FR-041 | verified conflict with `vorago_macro_matrix.h:476–481, :968` |
 | **Seed preset category** | **`Drones`**, a single category and a permanent name; Phase 14 extends the list and never renames it | roadmap line 565 (fixed category set, filesystem + XML must match) |
@@ -535,6 +535,12 @@ param-type swaps on registered IDs, ever"* (roadmap line 559) applies from the m
   an `IComponentHandler`. The Seraphis Phase 8 amendment A2 reasoning applies unchanged. If a later
   phase makes the post-prepare value variable, it MUST announce the change through processor →
   `IMessage` → controller → `restartComponent(kLatencyChanged)`.
+  **Amendment (block-rate audit T5.5 / T5.6, ruling R14 (a)):** the smear and the cavern diffusion take
+  their FFT sizes as the sizes at 44.1 kHz, scale them with the rate (`rateScaledPow2`) and report
+  `referenceScaledSamples(size, fs)`, so the sum is **3072 samples at 44.1 kHz and 69.66 ms at every
+  rate**: 3072 / 3344 / 6144 / 6687 / 12288 / 13374 samples at 44.1 / 48 / 88.2 / 96 / 176.4 / 192 kHz
+  (each within one sample of `referenceScaledSamples(3072, fs)`). "At every sample rate" above reads as
+  "in milliseconds".
 - **FR-034** The macro matrix MUST be applied every slice at its neutral values, with
   `computeCavernTargets()` pushed into the cavern. At the neutral, both are identity writes (the matrix
   is at its identity, and the cavern targets equal `CavernVerb`'s own defaults), so the rendered result

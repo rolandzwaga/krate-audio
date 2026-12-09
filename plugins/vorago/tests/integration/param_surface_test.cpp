@@ -4,7 +4,7 @@
 // Filled by T035 (SC-002 guard), T037-T042, T045.
 //
 // Shared conventions (plan section 6): 48 kHz, 512-sample blocks, note C2 (36)
-// velocity 100, output-domain latency 3163 samples (kLatencySamples); both arms rendered in this
+// velocity 100, output-domain latency 3344 samples (kLatencySamples); both arms rendered in this
 // process; references come from renderPhase11ReferenceChain - no checked-in golden.
 // ==============================================================================
 
@@ -53,8 +53,9 @@ namespace {
 constexpr double kSampleRate = 48000.0;
 constexpr std::size_t kBlock = 512;
 /// FR-033 at kSampleRate: smear 2048 + cavern 1024 samples in 44.1 kHz milliseconds
-/// (block-rate audit T5.5, ruling R14 (a)): 2048 + 1115 = 3163.
-constexpr std::size_t kLatencySamples = 2048u + static_cast<std::size_t>((1024.0 * kSampleRate / 44100.0) + 0.5);
+/// (block-rate audit T5.5 / T5.6, ruling R14 (a)): 2229 + 1115 = 3344.
+constexpr std::size_t kLatencySamples = static_cast<std::size_t>((2048.0 * kSampleRate / 44100.0) + 0.5) +
+                                        static_cast<std::size_t>((1024.0 * kSampleRate / 44100.0) + 0.5);
 
 /// The cavern half at rate sr: 1024 samples in 44.1 kHz milliseconds.
 [[nodiscard]] std::size_t cavernLatencyAt(double sr) {
@@ -2169,9 +2170,9 @@ TEST_CASE("Vorago_HostResendsEveryParameter", "[vorago][integration]") {
     REQUIRE(diffR <= 1.0e-5f);
 }
 
-// SC-017 / FR-033: the reported latency (3072 at 44.1 kHz; the cavern half is 1024
-// samples in 44.1 kHz ms at every rate, block-rate T5.5) holds at every rate whatever any
-// parameter holds - every discrete ID at each of its values, every continuous
+// SC-017 / FR-033: the reported latency (3072 at 44.1 kHz; the smear half is 2048 and the
+// cavern half 1024 samples in 44.1 kHz ms at every rate, block-rate T5.5 / T5.6) holds at
+// every rate whatever any parameter holds - every discrete ID at each of its values, every continuous
 // ID at 0 and at 1, each change rendered through one block, then re-prepared.
 TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
     constexpr std::array<double, 3> kRates = {44100.0, 48000.0, 96000.0};
@@ -2187,7 +2188,8 @@ TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
         VoragoTest::ProcessorFixture fx;
         fx.prepare(sr, 2048);
         fx.reserveCapture(steps * kLatencyBlock);
-        const std::size_t expected = 2048u + cavernLatencyAt(sr);
+        const std::size_t expected =
+            static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(2048.0, sr)) + cavernLatencyAt(sr);
         REQUIRE(fx.proc->getLatencySamples() == expected);
 
         Krate::Test::ParameterChanges pc;

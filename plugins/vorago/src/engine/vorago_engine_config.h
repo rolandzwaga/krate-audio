@@ -34,7 +34,8 @@ inline constexpr std::uint32_t kCavernSeed = 1u;
 inline constexpr float kMasterGainSmoothMs = 20.0f;
 
 /// FR-053. The shipped VoragoEngineConfig (vorago_engine.h:105-156) with ONLY
-/// maxBlockSamples set: smearEnabled = true, smearFftSize = 2048 (-> 2048 latency),
+/// maxBlockSamples set: smearEnabled = true, smearFftSize = 2048 at 44.1 kHz (-> a
+/// 46.44 ms latency at every rate, FR-033, block-rate ruling R14 (a)),
 /// atmosCaptureSeconds = 20, both Phase 10a ghost fields inert. These are the
 /// defaults the Phase 10 composed chain was measured with.
 [[nodiscard]] inline Krate::DSP::VoragoEngineConfig

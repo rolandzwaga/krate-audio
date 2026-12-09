@@ -11,7 +11,10 @@
 // - Per-bin phase decorrelation with a per-channel deterministic RNG stream and
 //   an incoherence make-up gain (FR-040 - FR-046)
 // - Exact identity at smearAmount == 0 and decoherence == 0 (FR-021, FR-041)
-// - Fixed, partition-independent latency of exactly fftSize samples (FR-014)
+// - Fixed, partition-independent latency (FR-014): the configured fftSize is the
+//   size at 44.1 kHz; the frame follows the rate (rateScaledPow2) and the
+//   latency is referenceScaledSamples(fftSize, fs), equal in ms at every rate
+//   (block-rate audit T5.6, ruling R14 (a))
 // - Opt-in: PrepareConfig::enabled defaults to FALSE and a disabled instance is
 //   a bit-identical bypass owning no heap (FR-019)
 // - Real-time safe: prepare() is the only allocator; processBlock is noexcept,
@@ -45,6 +48,7 @@
 #include <krate/dsp/core/interpolation.h>     // Interpolation::cubicHermiteInterpolate
 #include <krate/dsp/core/math_constants.h>    // kPi
 #include <krate/dsp/core/random.h>            // Xorshift32, deriveStreamSeed
+#include <krate/dsp/core/rate_reference.h>    // rateScaledPow2, referenceScaledSamples
 #include <krate/dsp/core/spectral_simd.h>     // batchLog10 / batchPow10 (Highway SIMD)
 #include <krate/dsp/core/window_functions.h>  // WindowType
 
@@ -86,8 +90,13 @@ public:
     static constexpr std::size_t kMaxFftSize     = 4096;
     static constexpr std::size_t kDefaultFftSize = 2048;
     static constexpr std::size_t kOverlapFactor  = 4;     // hop = fftSize / 4 (75 %)
+    // The REQUEST bounds (the size at 44.1 kHz) sit inside the FFT primitive's
+    // own bounds. The size in force is the request scaled to the rate's octave
+    // (rateScaledPow2, at most 4 x kMaxFftSize at 176.4 / 192 kHz): FFT::prepare
+    // accepts any power of two (pffft), which that scaled size relies on.
     static_assert(kMinFftSize >= kMinFFTSize && kMaxFftSize <= kMaxFFTSize,
                   "geometry must sit inside the FFT primitive's own bounds (fft.h:44,:47)");
+    static constexpr std::size_t kMaxScaledFftSize = 4 * kMaxFftSize;
     static_assert(kMinFftSize % kOverlapFactor == 0, "hop must divide the smallest geometry");
 
     // --- Render chunking (FR-012) ---
@@ -184,6 +193,7 @@ public:
             fftSize_          = 0;
             hopSize_          = 0;
             numBins_          = 0;
+            latency_          = 0;
             frameRate_        = 0.0f;
             warmupRemaining_  = 0;
             allocatedBytes_   = 0;
@@ -198,7 +208,18 @@ public:
         // Written whether or not `enabled`: FR-018 / Clarifications Q6 require a
         // disabled instance to answer geometry queries identically to an
         // enabled twin, so Phase 10 can lay out its bus before enabling.
-        fftSize_ = std::bit_floor(std::clamp(config.fftSize, kMinFftSize, kMaxFftSize));
+        //
+        // The request is the size at 44.1 kHz (block-rate audit T5.6, ruling
+        // R14 (a)): the frame in force is that size scaled to the rate's octave,
+        // so the frame, hop and bin width keep their 44.1 kHz values in ms and Hz
+        // within the 48 / 44.1 ratio, and the latency is the 44.1 kHz figure in
+        // ms, carried by the warm-up counter (step 8). At 44.1 kHz both equal the
+        // request exactly. The latency never falls below the frame (a rate below
+        // 44.1 kHz rounds the frame to a nearer octave than the time).
+        const std::size_t sizeAt44k1 = std::bit_floor(std::clamp(config.fftSize, kMinFftSize, kMaxFftSize));
+        fftSize_ = std::clamp(rateScaledPow2(sizeAt44k1, sampleRate), kMinFftSize, kMaxScaledFftSize);
+        latency_ = std::max(fftSize_, static_cast<std::size_t>(referenceScaledSamples(
+                                          static_cast<double>(sizeAt44k1), sampleRate)));
         hopSize_ = fftSize_ / kOverlapFactor;
         numBins_ = fftSize_ / 2 + 1;
         assert(hopSize_ * kOverlapFactor == fftSize_);
@@ -255,7 +276,9 @@ public:
         }
 
         // --- Step 7: the output FIFO (FR-016). -------------------------------
-        fifoCapacity_ = std::bit_ceil(fftSize_ + kProcessChunkSamples + hopSize_);
+        // The warm-up beyond the frame (latency_ - fftSize_, 0 at 44.1 kHz) is
+        // held in the FIFO, so the capacity carries it as well.
+        fifoCapacity_ = std::bit_ceil(fftSize_ + kProcessChunkSamples + hopSize_ + (latency_ - fftSize_));
         fifoMask_     = fifoCapacity_ - 1;
         for (std::size_t ch = 0; ch < 2; ++ch) {
             fifo_[ch].assign(fifoCapacity_, 0.0f);
@@ -265,8 +288,9 @@ public:
 
         // --- Step 8: the warm-up counter (FR-014). ---------------------------
         // THIS, not an emptiness test, is what makes the reported latency
-        // exactly fftSize for every partition (plan S11 carries the proof).
-        warmupRemaining_ = fftSize_;
+        // exactly latency_ for every partition (plan S11 carries the proof for
+        // latency_ == fftSize_; a longer warm-up only adds a constant occupancy).
+        warmupRemaining_ = latency_;
 
         // --- Step 9: smoothers, on the FRAME clock. --------------------------
         // spectral_gate.h:184-187 precedent: the smoother is advanced once per
@@ -296,7 +320,7 @@ public:
     }
 
     /// @brief Clear audio state. Control values, tables and the seed survive.
-    /// @note Real-time safe. Output returns to exactly fftSize samples of
+    /// @note Real-time safe. Output returns to exactly getLatencySamples() of
     ///       silence rather than resuming mid-tail - a discontinuity BY DESIGN
     ///       (the owner resets at note-off / transport boundaries, FR-004).
     void reset() noexcept {
@@ -314,7 +338,7 @@ public:
             std::fill(hopScratch_[ch].begin(), hopScratch_[ch].end(), 0.0f);
         }
         fifoRead_ = fifoWrite_ = fifoCount_ = 0;
-        warmupRemaining_ = fftSize_;
+        warmupRemaining_ = latency_;
         prevMakeup_ = coherenceMakeup(decohereSm_.getCurrentValue());
         setSeed(seed_);  // FR-044 re-derive
         // NOT touched: smearSm_/decohereSm_/tiltSm_ (values AND targets),
@@ -465,13 +489,15 @@ public:
     [[nodiscard]] std::size_t getNumBins() const noexcept { return numBins_; }
     [[nodiscard]] double      getSampleRate() const noexcept { return sampleRate_; }
 
-    /// @brief Reported latency: exactly fftSize when prepared AND enabled, else 0.
+    /// @brief Reported latency when prepared AND enabled, else 0: the requested
+    ///        size at 44.1 kHz in samples at the rate,
+    ///        referenceScaledSamples(size, fs) (exactly fftSize at 44.1 kHz).
     /// @note CONSTANT for a prepared instance - no control value moves it. The
     ///       only switch is the prepare-time `enabled` flag, which cannot move
     ///       mid-render (a latency that moves mid-render is a click plus a host
     ///       renegotiation, aether_reverb.h:614-616).
     [[nodiscard]] std::size_t getLatencySamples() const noexcept {
-        return (prepared_ && enabled_) ? fftSize_ : 0u;
+        return (prepared_ && enabled_) ? latency_ : 0u;
     }
 
     /// @brief This component's OWN vectors, in bytes (FR-017). Excludes the
@@ -1146,6 +1172,7 @@ private:
     std::size_t fifoWrite_       = 0;
     std::size_t fifoCount_       = 0;
     std::size_t warmupRemaining_ = 0;  // FR-014 counter, NOT an emptiness test
+    std::size_t latency_         = 0;  // referenceScaledSamples(size at 44.1 kHz, fs) >= fftSize_
 
     // Control
     OnePoleSmoother smearSm_;

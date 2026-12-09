@@ -70,10 +70,11 @@ constexpr std::size_t kStepBlocks = 27;                            // 13824 samp
 constexpr std::size_t kFirstStep = kWarmupBlocks * kBlock;         // 48128
 constexpr std::size_t kStepSpacing = kStepBlocks * kBlock;         // 6144
 // FR-033: the cavern diffusion alone is 1024 samples in 44.1 kHz milliseconds (block-rate
-// audit T5.5, ruling R14 (a)): 1115 at 48 kHz; the total adds the smear's 2048. The window
+// audit T5.5, ruling R14 (a)): 1115 at 48 kHz; the total adds the smear's 2048 samples in
+// 44.1 kHz milliseconds (T5.6): 2229 at 48 kHz. The window
 // layout needs them at compile time; renderSweep REQUIREs both against the processor.
 constexpr std::size_t kCavernLatency = static_cast<std::size_t>((1024.0 * kSampleRate / 44100.0) + 0.5);
-constexpr std::size_t kLatency = 2048u + kCavernLatency;
+constexpr std::size_t kLatency = static_cast<std::size_t>((2048.0 * kSampleRate / 44100.0) + 0.5) + kCavernLatency;
 // B-6: the three output-domain offsets a parameter step can land at.
 constexpr std::array<std::size_t, 3> kOffsets{{0u, kCavernLatency, kLatency}};
 constexpr std::size_t kHalfWindow = 480;                           // 10 ms at 48 kHz

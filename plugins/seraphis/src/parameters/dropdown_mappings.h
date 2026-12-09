@@ -102,9 +102,19 @@ namespace Seraphis {
 // RE-MEASURED the same day once AetherReverb's morph path became the same on
 // every toolchain (aether_reverb.h, canonical planes at theta = pi): minimum
 // 2.662 MSVC, 2.662 GCC 13, 2.660 clang-cl fast-math, all seeds 0-5; gate 2.
+// RE-PICKED 2026-12-09, indices 2, 3, 4 and 7 (block-rate audit T5.6, user
+// ruling). The 48 kHz render moved twice: the atmosphere blur latency became
+// 23.2 ms at every rate, and the atmosphere grain drift now steps on the
+// 44.1 kHz time grid. The old table then read 0.592 TV units apart for seeds
+// 6 and 7, with 1-2 and the cluster 4, 0, 3, 5 under the gate of 2 too. The
+// replacements (0x2ACBD1F1 -> 0xAA7F2C19, 0x2E89A193 -> 0x22F86BA4,
+// 0x72403C09 -> 0xB541114B, 0x46980CAD -> 0x0381DE62) are four of 96
+// splitmix64 candidates scored in one slot on MSVC, picked into the open gaps
+// of the twelve kept seeds. Minimum pairwise spread of the new table: 3.058
+// MSVC, 3.059 GCC 13, 3.058 clang-cl fast-math, all seeds 0-5; gate 2.
 inline constexpr std::array<std::uint32_t, 16> kSeedValues = {
-    0x00000001u, 0x51A8749Bu, 0x2ACBD1F1u, 0x2E89A193u,
-    0x72403C09u, 0x3B343439u, 0x3B0E7D2Fu, 0x46980CADu,
+    0x00000001u, 0x51A8749Bu, 0xAA7F2C19u, 0x22F86BA4u,
+    0xB541114Bu, 0x3B343439u, 0x3B0E7D2Fu, 0x0381DE62u,
     0x6BA7EEE9u, 0xB43343A1u, 0xD4367D77u, 0x3B1E1B79u,
     0x6C6AD50Fu, 0xA6F2B569u, 0x33EBD36Eu, 0x743AAE49u};
 

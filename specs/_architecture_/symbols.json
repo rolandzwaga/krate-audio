@@ -161,7 +161,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
-      "line": 188
+      "line": 192
     },
     {
       "name": "AtmosphereGrain",
@@ -169,7 +169,7 @@
       "scope": "Krate::DSP::AtmosphereEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
-      "line": 1307
+      "line": 1338
     },
     {
       "name": "AttractorConstants",
@@ -825,7 +825,7 @@
       "scope": "Krate::DSP::AtmosphereEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
-      "line": 1340
+      "line": 1371
     },
     {
       "name": "DriftLanes",
@@ -897,7 +897,7 @@
       "scope": "Krate::DSP::AtmosphereEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
-      "line": 2853
+      "line": 2889
     },
     {
       "name": "DurationPoint",
@@ -1353,7 +1353,7 @@
       "scope": "Krate::DSP::AtmosphereEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
-      "line": 1350
+      "line": 1381
     },
     {
       "name": "GrainParams",
@@ -2697,7 +2697,7 @@
       "scope": "Krate::DSP::SpectralSmear",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/spectral_smear.h",
-      "line": 139
+      "line": 148
     },
     {
       "name": "PrepareConfig",
@@ -2705,7 +2705,7 @@
       "scope": "Krate::DSP::AtmosphereEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
-      "line": 385
+      "line": 389
     },
     {
       "name": "PrepareConfig",
@@ -3041,7 +3041,7 @@
       "scope": "Krate::DSP::AtmosphereEngine",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
-      "line": 2846
+      "line": 2882
     },
     {
       "name": "RetriggerDeclick",
@@ -3617,7 +3617,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/spectral_smear.h",
-      "line": 77
+      "line": 81
     },
     {
       "name": "SpectralState",
@@ -4113,7 +4113,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/vorago_engine.h",
-      "line": 221
+      "line": 226
     },
     {
       "name": "VoragoEngineConfig",
@@ -4169,7 +4169,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/vorago_engine.h",
-      "line": 162
+      "line": 167
     },
     {
       "name": "VowelSequencer",

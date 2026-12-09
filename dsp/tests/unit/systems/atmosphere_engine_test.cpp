@@ -59,6 +59,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/pitch_utils.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/rolling_capture_buffer.h>
 // THE ONE PLACE brownian_drift.h IS INCLUDED (plan S3, S15.2). The ENGINE
 // header must NOT include it - FR-030 reproduces the OU recurrence as SoA lanes
@@ -468,7 +469,9 @@ TEST_CASE("AtmosphereEngine_LifecycleAndGuards", "[atmosphere]") {
         // RollingCaptureBuffer rounds the capacity UP to a power of two
         // (rolling_capture_buffer.h:83): nextPowerOf2(48000 * 4) == 262144.
         REQUIRE(engine.getCaptureCapacitySamples() == 262144u);
-        REQUIRE(engine.getLatencySamples() == 1024u);
+        // The blur size is the size at 44.1 kHz; the latency is that size in ms
+        // (block-rate audit T5.6, ruling R14 (a)).
+        REQUIRE(engine.getLatencySamples() == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, 48000.0)));
 
         AtmosphereEngine::PrepareConfig second;
         second.captureSeconds = 2.0f;
@@ -624,7 +627,9 @@ TEST_CASE("AtmosphereEngine_ControlTableClamps", "[atmosphere]") {
         config.blurFftSize = 3000;
         config.freezeFftSize = 3000;
         snapped.prepare(48000.0, config);
-        REQUIRE(snapped.getLatencySamples() == 2048u);
+        // The latency is the snapped size at 44.1 kHz in ms (block-rate audit
+        // T5.6, ruling R14 (a)); 48 kHz keeps the 44.1 kHz frame sizes.
+        REQUIRE(snapped.getLatencySamples() == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(2048.0, 48000.0)));
         REQUIRE(snapped.getFreezeFftSize() == 2048u);
 
         // Below the lower bound: the clamp runs FIRST, so 100 becomes 256 and
@@ -632,7 +637,7 @@ TEST_CASE("AtmosphereEngine_ControlTableClamps", "[atmosphere]") {
         config.blurFftSize = 100;
         config.freezeFftSize = 100;
         snapped.prepare(48000.0, config);
-        REQUIRE(snapped.getLatencySamples() == 256u);
+        REQUIRE(snapped.getLatencySamples() == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(256.0, 48000.0)));
         REQUIRE(snapped.getFreezeFftSize() == 256u);
 
         // Above the upper bound: blur clamps to 4096 (already a power of two);
@@ -640,7 +645,7 @@ TEST_CASE("AtmosphereEngine_ControlTableClamps", "[atmosphere]") {
         config.blurFftSize = 8000;
         config.freezeFftSize = 8000;
         snapped.prepare(48000.0, config);
-        REQUIRE(snapped.getLatencySamples() == 4096u);
+        REQUIRE(snapped.getLatencySamples() == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(4096.0, 48000.0)));
         REQUIRE(snapped.getFreezeFftSize() == 4096u);
     }
 
@@ -752,7 +757,9 @@ TEST_CASE("AtmosphereEngine_ControlTableClamps", "[atmosphere]") {
 
         AtmosphereEngine cadence;
         cadence.prepare(kCadenceSampleRate, cadenceConfig);
-        REQUIRE(cadence.getLatencySamples() == kBlurFft);
+        REQUIRE(cadence.getLatencySamples()
+                == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(static_cast<double>(kBlurFft),
+                                                                               kCadenceSampleRate)));
         REQUIRE(cadence.getBlur() == 0.0f);
         REQUIRE(cadence.getAppliedBlur() == 0.0f);
 
@@ -1194,8 +1201,11 @@ TEST_CASE("AtmosphereEngine_GrainLiveness", "[atmosphere]") {
         constexpr std::size_t kChunks = 600;  // >= the 200 the gate requires
         constexpr float kSmoothness = 0.7f;
 
+        // At 44.1 kHz, the one rate where the engine's OU interval is
+        // BrownianDrift's 32 samples: elsewhere the engine steps on the
+        // 44.1 kHz time grid (AtmosphereEngine_DriftWalkIsEqualInSeconds).
         AtmosphereEngine engine;
-        engine.prepare(48000.0, AtmosphereEngine::PrepareConfig{});
+        engine.prepare(44100.0, AtmosphereEngine::PrepareConfig{});
         engine.setSeed(kSeed);
         engine.setDriftSmoothness(kSmoothness);
         engine.setDriftDepth(1.0f);
@@ -1210,7 +1220,7 @@ TEST_CASE("AtmosphereEngine_GrainLiveness", "[atmosphere]") {
         // else - "once per block" by numSamples, say - lands the two on
         // different points of the same walk.
         Krate::DSP::BrownianDrift reference;
-        reference.prepare(48000.0);
+        reference.prepare(44100.0);
         reference.setSeed(
             Krate::DSP::deriveStreamSeed(kSeed, AtmosphereEngine::kDriftSaltBase + kSlot));
         reference.setSmoothness(kSmoothness);
@@ -2301,7 +2311,8 @@ TEST_CASE("AtmosphereEngine_BlurDisabledIsFree", "[atmosphere]") {
         REQUIRE(withBlurCount > 0u);
         REQUIRE(withoutBlurCount < withBlurCount);
 
-        REQUIRE(keepsBlur.getLatencySamples() == 1024u);
+        REQUIRE(keepsBlur.getLatencySamples()
+                == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, kSampleRate)));
         REQUIRE(dropsBlur.getLatencySamples() == 0u);
     }
 }
@@ -4475,4 +4486,66 @@ TEST_CASE("AtmosphereEngine_SampleRateIndependence", "[atmosphere]") {
     REQUIRE(reusedEngine.getCaptureCapacitySamples() ==
             freshEngine.getCaptureCapacitySamples());
     REQUIRE(reusedEngine.getLatencySamples() == freshEngine.getLatencySamples());
+}
+
+// =============================================================================
+// T5.6 (user ruling 2026-12-09): the grain pitch drift walks the same path in
+// seconds at every rate. The OU bank steps every referenceScaledSamples(32, fs)
+// samples with a and g from that interval, so at 88.2 and 176.4 kHz (2x and 4x
+// 32 samples, the same dt and the same RNG draws as 44.1 kHz) a lane read at
+// the same time in seconds equals the 44.1 kHz lane up to float rounding of the
+// 150 ms output pole. Stepping every 32 samples at every rate walks a different
+// path at each rate (a step of half or a quarter of the time).
+// =============================================================================
+
+TEST_CASE("AtmosphereEngine_DriftWalkIsEqualInSeconds", "[atmosphere][block-rate]") {
+    using Krate::DSP::AtmosphereEngine;
+    constexpr std::size_t kSlot = AtmosphereEngine::kMaxGrains - 1;  // never born in this window
+    constexpr std::uint32_t kSeed = 1234u;
+    constexpr std::size_t kChunks44k1 = 600;  // 600 x 64 samples at 44.1 kHz = 0.87 s
+
+    auto renderLane = [&](double sampleRate, std::size_t chunkSamples) {
+        AtmosphereEngine engine;
+        engine.prepare(sampleRate, AtmosphereEngine::PrepareConfig{});
+        engine.setSeed(kSeed);
+        engine.setDriftSmoothness(0.7f);
+        engine.setDriftDepth(1.0f);
+        engine.setDensity(1.0f);
+        engine.setGrainSeconds(0.2f);
+        const std::vector<float> inL(chunkSamples, 0.25f);
+        const std::vector<float> inR(chunkSamples, -0.25f);
+        std::vector<float> outL(chunkSamples, 0.0f);
+        std::vector<float> outR(chunkSamples, 0.0f);
+        std::vector<float> lane(kChunks44k1, 0.0f);
+        for (std::size_t chunk = 0; chunk < kChunks44k1; ++chunk) {
+            engine.processStereoBlock(inL.data(), inR.data(), outL.data(), outR.data(), chunkSamples);
+            lane[chunk] = engine.getDriftLaneValue(kSlot);
+        }
+        REQUIRE(engine.getTotalGrainsBorn() < static_cast<std::uint64_t>(kSlot));
+        return lane;
+    };
+
+    const std::vector<float> reference = renderLane(44100.0, 64);
+    float maxAbsReference = 0.0f;
+    for (const float v : reference) {
+        maxAbsReference = std::max(maxAbsReference, std::abs(v));
+    }
+    CAPTURE(maxAbsReference);
+    REQUIRE(maxAbsReference > 0.05f);  // the walk moved: a lane stuck at 0 would pass vacuously
+
+    for (const std::size_t factor : {std::size_t{2}, std::size_t{4}}) {
+        const double rate = 44100.0 * static_cast<double>(factor);
+        const std::vector<float> lane = renderLane(rate, 64 * factor);
+        float maxDiff = 0.0f;
+        std::size_t worstChunk = 0;
+        for (std::size_t chunk = 0; chunk < kChunks44k1; ++chunk) {
+            const float diff = std::abs(lane[chunk] - reference[chunk]);
+            if (diff > maxDiff) {
+                maxDiff = diff;
+                worstChunk = chunk;
+            }
+        }
+        CAPTURE(rate, worstChunk, maxDiff);
+        REQUIRE(maxDiff <= 1e-3f * maxAbsReference);
+    }
 }

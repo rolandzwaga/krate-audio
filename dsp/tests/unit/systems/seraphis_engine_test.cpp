@@ -2562,7 +2562,8 @@ constexpr double kRatePeakToleranceDb = 2.0;
     return out;
 }
 
-/// SC-013's pitch detector, pinned: 65 536-point FFT with
+/// SC-013's pitch detector, pinned: an FFT of at least 65 536 points that holds
+/// the whole segment (131 072 at 96 kHz; ruling 2026-12-09), with
 /// Window::generateBlackmanHarris - the exact pair harmonic_cloud_spectral_test.
 /// cpp:51, :157 uses - and parabolic interpolation on the LOG magnitude of the
 /// largest bin inside a narrow band around `centerHz`.
@@ -2579,29 +2580,34 @@ constexpr double kRatePeakToleranceDb = 2.0;
 /// bins wide.
 [[nodiscard]] double estimateFundamentalHz(const std::vector<float>& mono, double sampleRate,
                                            double centerHz, double bandFraction) {
-    constexpr std::size_t kFftSize = 65536;
-    const std::size_t segment = std::min(mono.size(), kFftSize);
+    // The whole segment, never truncated: a 96 kHz second read as its first
+    // 0.683 s moved the estimate by cents with the window start.
+    const std::size_t segment = mono.size();
     if (segment == std::size_t{0}) {
         return 0.0;
+    }
+    std::size_t fftSize = 65536;
+    while (fftSize < segment) {
+        fftSize *= 2;
     }
 
     std::vector<float> window(segment, 0.0f);
     Krate::DSP::Window::generateBlackmanHarris(window.data(), segment);
-    std::vector<float> frame(kFftSize, 0.0f);
+    std::vector<float> frame(fftSize, 0.0f);
     for (std::size_t i = 0; i < segment; ++i) {
         frame[i] = mono[i] * window[i];
     }
 
     FFT fft;
-    fft.prepare(kFftSize);
+    fft.prepare(fftSize);
     // Fail loudly rather than analyse a zero-size spectrum if kMaxFFTSize is
-    // ever tightened below 65536 (fft.h:47 is documentary; pffft handles 2^16).
+    // ever tightened below fftSize (fft.h:47 is documentary; pffft handles 2^17).
     REQUIRE(fft.isPrepared());
 
     std::vector<Complex> spectrum(fft.numBins());
     fft.forward(frame.data(), spectrum.data());
 
-    const double binHz = sampleRate / static_cast<double>(kFftSize);
+    const double binHz = sampleRate / static_cast<double>(fftSize);
     const double lo = centerHz * (1.0 - bandFraction);
     const double hi = centerHz * (1.0 + bandFraction);
     const std::size_t lastBin = fft.numBins() - 1;

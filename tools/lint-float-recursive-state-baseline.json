@@ -193,7 +193,6 @@
   "dsp/include/krate/dsp/systems/atmosphere_engine.h | AtmosphereEngine::busPoisonAccum_ | renderGrainChunk",
   "dsp/include/krate/dsp/systems/atmosphere_engine.h | AtmosphereEngine::silenceGain_ | finishChunk",
   "dsp/include/krate/dsp/systems/atmosphere_engine.h | AtmosphereGrain::readFrac | renderGrainSpan",
-  "dsp/include/krate/dsp/systems/atmosphere_engine.h | GrainDriftLanes::smoothCur | advanceSmootherAllLanes",
   "dsp/include/krate/dsp/systems/atmosphere_engine.h | GrainDriftLanes::walk | advanceControlStepAllLanes",
   "dsp/include/krate/dsp/systems/atmosphere_engine.h | local probe | AtmosphereEngine::renderGrainChunk",
   "dsp/include/krate/dsp/systems/bass_character_stage.h | BassCharacterStage::f0_ | processBlock",

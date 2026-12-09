@@ -407,6 +407,7 @@
 //   one.
 // ------------------------------------------------------------------------------
 
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/systems/atmosphere_engine.h>
 
 #include <catch2/catch_all.hpp>
@@ -1465,12 +1466,16 @@ TEST_CASE("AtmosphereEngine_CpuBudget", "[.perf]")
     // getAppliedBlur() reports the SMOOTHED value the stage actually read, not
     // setBlur()'s target, so a blur stage that was never pumped shows up here.
     // The layer latency is the second, independent witness: FR-046 reports
-    // blurFftSize_ when blur is enabled and 0 when it is not.
+    // the blur size at 44.1 kHz in ms when blur is enabled (block-rate audit
+    // T5.6, ruling R14 (a)) and 0 when it is not.
+    const auto latencyOf = [](std::size_t sizeAt44k1) {
+        return static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(static_cast<double>(sizeAt44k1), kSr48));
+    };
     REQUIRE(cfgA.latencySamples == std::size_t{0});
-    REQUIRE(cfgB.latencySamples == kDefaultBlurFftSize);
-    REQUIRE(cfgC.latencySamples == kSaturatedBlurFftSize);
-    REQUIRE(cfgD.latencySamples == kDefaultBlurFftSize);
-    REQUIRE(cfgE.latencySamples == kDefaultBlurFftSize);
+    REQUIRE(cfgB.latencySamples == latencyOf(kDefaultBlurFftSize));
+    REQUIRE(cfgC.latencySamples == latencyOf(kSaturatedBlurFftSize));
+    REQUIRE(cfgD.latencySamples == latencyOf(kDefaultBlurFftSize));
+    REQUIRE(cfgE.latencySamples == latencyOf(kDefaultBlurFftSize));
     REQUIRE(cfgB.appliedBlur > 0.99f);
     REQUIRE(cfgC.appliedBlur > 0.99f);
     REQUIRE(cfgD.appliedBlur > 0.99f);

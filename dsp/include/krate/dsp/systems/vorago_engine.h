@@ -124,6 +124,8 @@ struct VoragoEngineConfig {
     bool atmosBlurEnabled = true;
     /// No Phase-10 consumer; off saves the freeze FFT and its ring.
     bool atmosFreezeEnabled = false;
+    /// Sizes at 44.1 kHz; the stage scales them with the rate and keeps its
+    /// latency equal in ms (block-rate audit T5.6, ruling R14 (a)).
     std::size_t atmosBlurFftSize = 1024;
     std::size_t atmosFreezeFftSize = 2048;
 
@@ -140,6 +142,9 @@ struct VoragoEngineConfig {
     /// macro needs it, and SC-022 clause 2 needs BOTH states reachable on the
     /// real object, so the flag is carried here rather than assumed.
     bool smearEnabled = true;
+    /// Size at 44.1 kHz; the stage scales it with the rate and reports
+    /// referenceScaledSamples(2048, fs), 46.44 ms at every rate (block-rate
+    /// audit T5.6, ruling R14 (a)).
     std::size_t smearFftSize = 2048;
 };
 

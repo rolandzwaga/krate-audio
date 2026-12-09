@@ -1856,9 +1856,11 @@ already derives.
      resampler- and phase-sensitive of the three, so it does not share clause 1's bound; the 2× ratio
      the original 5 %/10 % pair expressed is kept.
   3. **Measured fundamental agrees within 1 cent**, estimated with the `testing-dsp-analysis` FFT-based
-     estimator — 65 536-point FFT, Blackman-Harris window, parabolic log-magnitude interpolation — over
-     the analysis window **[2.0 s, 3.0 s)** after note-on, i.e. after the 20 ms pitch smoother
-     (`continuous_body.h:168`) and the FR-020 attack have settled.
+     estimator — an FFT of at least 65 536 points that holds the whole window (131 072 points at
+     96 kHz), Blackman-Harris window, parabolic log-magnitude interpolation — over the analysis window
+     **[2.0 s, 3.0 s)** after note-on, i.e. after the 20 ms pitch smoother
+     (`continuous_body.h:168`) and the FR-020 attack have settled. *(User ruling 2026-12-09, block-rate
+     audit T5.81: a 65 536-point FFT held only the first 0.683 s of the window at 96 kHz.)*
   Absolute timing of grain-dependent detail is explicitly exempt (RA-8 records that
   `RollingCaptureBuffer`'s power-of-two rounding makes ring length in seconds rate-dependent —
   `specs/seraphis-phase5-atmosphere/spec.md:205-213`).

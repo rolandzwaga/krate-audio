@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -110,12 +111,18 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
             // (block-rate audit T5.5, ruling R14 (a)); 3072 is the 44.1 kHz total.
             REQUIRE(p.cavernForTest()->getLatencySamples() ==
                     static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, sr)));
+            // So is the smear half, 2048 samples in 44.1 kHz milliseconds (T5.6).
+            REQUIRE(p.engineForTest()->getLatencySamples() ==
+                    static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(2048.0, sr)));
             if (sr == 44100.0) {
                 REQUIRE(p.getLatencySamples() == 3072u);
             }
             REQUIRE(p.getLatencySamples() ==
                     p.engineForTest()->getLatencySamples() +
                         p.cavernForTest()->getLatencySamples());
+            const double latencyMs = 1000.0 * static_cast<double>(p.getLatencySamples()) / sr;
+            CAPTURE(latencyMs);
+            REQUIRE(std::abs(latencyMs - (1000.0 * 3072.0 / 44100.0)) <= 0.1);
         }
 
         // Re-prepare at a different rate, bounce activation, render one block

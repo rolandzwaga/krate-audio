@@ -49,6 +49,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <krate/dsp/core/random.h>  // deriveStreamSeed - FR-045's derivation, verified directly
+#include <krate/dsp/core/rate_reference.h>  // referenceScaledSamples (block-rate T5.6)
 #include <krate/dsp/processors/tidal_modulator.h>  // the FR-026 lane, read through VoragoVoice::tide()
 #include <krate/dsp/systems/vorago_engine.h>
 #include <krate/dsp/systems/vorago_macro_matrix.h>  // SC-014's "every macro extreme"
@@ -408,7 +409,9 @@ TEST_CASE("VoragoEngine_UnpreparedAndDegenerate", "[systems][vorago]") {
         REQUIRE(shippedCapacity >= 20u * 48000u);
         REQUIRE(shippedCapacity > degenerateCapacity);  // the field really is forwarded
         REQUIRE(engine->atmosphere().getFreezeFftSize() == 0u);
-        REQUIRE(engine->atmosphere().getLatencySamples() == 1024u);
+        // 1024 at 44.1 kHz, in ms (block-rate audit T5.6, ruling R14 (a)).
+        REQUIRE(engine->atmosphere().getLatencySamples()
+                == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, kSampleRate48)));
     }
 
     SECTION("FR-014: the envelope fan-out reaches EVERY slot, not just the pool") {
@@ -919,8 +922,12 @@ TEST_CASE("VoragoEngine_ReportedLatency", "[systems][vorago]") {
             std::size_t expected;
         };
         const std::array<Arm, 3> arms{{
-            {"enabled, fftSize 2048", true, 2048u, 2048u},
-            {"enabled, fftSize 1024", true, 1024u, 1024u},
+            // The sizes are the sizes at 44.1 kHz; the latency is that size in
+            // ms at 48 kHz (block-rate audit T5.6, ruling R14 (a)).
+            {"enabled, fftSize 2048", true, 2048u,
+             static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(2048.0, kSampleRate48))},
+            {"enabled, fftSize 1024", true, 1024u,
+             static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, kSampleRate48))},
             // THE CLAUSE THAT MAKES THE FORWARDING MEAN SOMETHING: disabled, and
             // BOTH are 0. A getter returning a hard-coded fftSize would pass the
             // two rows above and fail here.
@@ -1071,7 +1078,10 @@ TEST_CASE("VoragoEngine_ReportedLatency", "[systems][vorago]") {
             renderPartitioned(*without, kTotal, std::span<const std::size_t>(kOneShot));
 
         const std::size_t latency = withSmear->getLatencySamples();
-        REQUIRE(latency == kFftSize);
+        // kFftSize is the size at 44.1 kHz; the latency is that size in ms
+        // (block-rate audit T5.6, ruling R14 (a)).
+        REQUIRE(std::cmp_equal(latency,
+                               Krate::DSP::referenceScaledSamples(static_cast<double>(kFftSize), kSampleRate48)));
         REQUIRE(without->getLatencySamples() == 0u);
         // The fold really did leave the identity alone.
         REQUIRE(withSmear->smear().getSmearAmount() == 0.0f);
