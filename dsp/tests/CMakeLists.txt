@@ -628,6 +628,8 @@ add_executable(dsp_systems_tests
     #                                            at spread positions above (shard balance)
     unit/systems/vorago_ecosystem_lever_test.cpp
     unit/systems/vorago_ecosystem_lever_longrun_test.cpp
+    # Block-rate audit T5.42 (BR-223): the dry-pitched rate attribution, per depth.
+    unit/systems/vorago_rate_attribution_test.cpp
     # Profundum Phase 1 (specs/profundum-phase1-harmonic-core): ProfundumCore.
     # ENUMERATED, not globbed - an unregistered TU silently drops out of the build.
     #   profundum_core_test.cpp           SC-003 (render), SC-010 (a)(d), SC-012,
@@ -867,6 +869,7 @@ add_executable(dsp_effects_tests
     unit/effects/multi_tap_morph_partition_test.cpp
     unit/effects/shimmer_delay_test.cpp
     unit/effects/shimmer_delay_partition_test.cpp
+    unit/effects/shimmer_delay_rate_test.cpp
     unit/effects/reverse_delay_test.cpp
     unit/effects/freeze_mode_test.cpp
     unit/effects/ducking_delay_test.cpp

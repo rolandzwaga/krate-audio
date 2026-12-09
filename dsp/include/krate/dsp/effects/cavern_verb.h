@@ -788,7 +788,9 @@ public:
         return engine_.getNonFiniteRecoveryCount();
     }
     [[nodiscard]] bool isRecovering() const noexcept { return engine_.isRecovering(); }
-    /// diffusionFftSize when the spectral stage was enabled at prepare, else 0.
+    /// The engine's diffusion latency when the spectral stage was enabled at
+    /// prepare, else 0: diffusionFftSize samples at 44.1 kHz and the same
+    /// milliseconds at every rate (1024 -> 23.22 ms; AetherReverb::getLatencySamples).
     [[nodiscard]] std::size_t getLatencySamples() const noexcept {
         return engine_.getLatencySamples();
     }

@@ -71,9 +71,12 @@ enum class RetriggerMode : uint8_t {
 // =============================================================================
 
 /// Coefficients for one-pole envelope stage transitions.
+/// Double (BR-119): 1 - coef is about log((1+r)/r) / (t x fs), a few float ulps
+/// below 1.0 for a 120 s stage at 192 kHz, so a float coefficient quantised it
+/// by up to 50 % and the stage ran at a rate-dependent speed.
 struct StageCoefficients {
-    float coef = 0.0f;
-    float base = 0.0f;
+    double coef = 0.0;
+    double base = 0.0;
 };
 
 /// Calculate one-pole coefficients for envelope stage transitions.
@@ -93,15 +96,16 @@ struct StageCoefficients {
     float targetLevel, float targetRatio, bool rising) noexcept
 {
     StageCoefficients result;
-    float rate = timeMs * 0.001f * sampleRate;
-    rate = std::max(rate, 1.0f);
+    const double ratio = static_cast<double>(targetRatio);
+    double rate = static_cast<double>(timeMs) * 0.001 * static_cast<double>(sampleRate);
+    rate = std::max(rate, 1.0);
 
-    result.coef = std::exp(-std::log((1.0f + targetRatio) / targetRatio) / rate);
+    result.coef = std::exp(-std::log((1.0 + ratio) / ratio) / rate);
 
     if (rising) {
-        result.base = (targetLevel + targetRatio) * (1.0f - result.coef);
+        result.base = (static_cast<double>(targetLevel) + ratio) * (1.0 - result.coef);
     } else {
-        result.base = (targetLevel - targetRatio) * (1.0f - result.coef);
+        result.base = (static_cast<double>(targetLevel) - ratio) * (1.0 - result.coef);
     }
 
     return result;

@@ -3,39 +3,38 @@ Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Acoustic/Acoustic Studio Kit
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Acoustic/Acoustic Studio Kit|rate|192k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Acoustic/Acoustic Studio Kit|rate|48k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Acoustic/Acoustic Studio Kit|rate|96k vs 44.1k|release_ms  # BR-210
+Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Electronic/Modular West Coast|rate|192k vs 44.1k|centroid_pct  # BR-087 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Electronic/Modular West Coast|rate|192k vs 44.1k|peak_db  # unassigned
-Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|192k vs 44.1k|attack_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|192k vs 44.1k|band_distance_db  # unassigned
-Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|192k vs 44.1k|rms_db  # unassigned
+Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|192k vs 44.1k|centroid_pct  # BR-082, BR-205 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|48k vs 44.1k|band_distance_db  # BR-082, BR-205 ruled 2026-12-02
+Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|48k vs 44.1k|centroid_pct  # BR-082, BR-205 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|96k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|96k vs 44.1k|centroid_pct  # unassigned
-Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|96k vs 44.1k|rms_db  # unassigned
 Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|192k vs 44.1k|centroid_pct  # unassigned
 Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|192k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|48k vs 44.1k|band_distance_db  # unassigned
-Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|48k vs 44.1k|peak_db  # unassigned
-Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|48k vs 44.1k|release_ms  # BR-210 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|96k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|96k vs 44.1k|centroid_pct  # unassigned
 Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|96k vs 44.1k|peak_db  # unassigned
 Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|96k vs 44.1k|release_ms  # BR-210
-Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|96k vs 44.1k|rms_db  # BR-082, BR-205 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Acoustic/Orchestral|rate|192k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Acoustic/Orchestral|rate|192k vs 44.1k|centroid_pct  # unassigned
+Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Acoustic/Orchestral|rate|192k vs 44.1k|peak_db  # BR-087 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Acoustic/Orchestral|rate|48k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Acoustic/Orchestral|rate|48k vs 44.1k|centroid_pct  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Acoustic/Orchestral|rate|48k vs 44.1k|peak_db  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Acoustic/Orchestral|rate|96k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Acoustic/Orchestral|rate|96k vs 44.1k|centroid_pct  # unassigned
+Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Acoustic/Orchestral|rate|96k vs 44.1k|peak_db  # BR-087 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Percussive/Cajon and Frames|rate|192k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Percussive/Cajon and Frames|rate|48k vs 44.1k|centroid_pct  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Unnatural/Ghost Bones|rate|192k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Unnatural/Ghost Bones|rate|192k vs 44.1k|centroid_pct  # unassigned
-Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Unnatural/Ghost Bones|rate|192k vs 44.1k|rms_db  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Unnatural/Ghost Bones|rate|48k vs 44.1k|centroid_pct  # unassigned
-Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Unnatural/Ghost Bones|rate|48k vs 44.1k|peak_db  # unassigned
 Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Unnatural/Ghost Bones|rate|96k vs 44.1k|band_distance_db  # unassigned
+Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Unnatural/Ghost Bones|rate|96k vs 44.1k|centroid_pct  # BR-087 ruled 2026-12-02
+Membrum_BlockRate_Presets_Rate_2|preset:Kit Presets/Unnatural/Ghost Bones|rate|96k vs 44.1k|peak_db  # BR-087 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_3|preset:Kit Presets/Acoustic/Rock Big Room|rate|192k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_3|preset:Kit Presets/Acoustic/Rock Big Room|rate|48k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_3|preset:Kit Presets/Acoustic/Rock Big Room|rate|96k vs 44.1k|release_ms  # BR-210
@@ -60,24 +59,17 @@ Membrum_BlockRate_Presets_Rate_5|preset:Kit Presets/Electronic/808 Electronic Ki
 Membrum_BlockRate_Presets_Rate_5|preset:Kit Presets/Electronic/808 Electronic Kit|rate|48k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_5|preset:Kit Presets/Electronic/808 Electronic Kit|rate|96k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_5|preset:Kit Presets/Electronic/808 Electronic Kit|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
-Membrum_BlockRate_Presets_Rate_5|preset:Kit Presets/Percussive/Tabla|rate|192k vs 44.1k|release_ms  # BR-210
-Membrum_BlockRate_Presets_Rate_5|preset:Kit Presets/Percussive/Tabla|rate|48k vs 44.1k|release_ms  # BR-210
-Membrum_BlockRate_Presets_Rate_5|preset:Kit Presets/Percussive/Tabla|rate|96k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_6|preset:Kit Presets/Electronic/909 Drum Machine|rate|192k vs 44.1k|centroid_pct  # unassigned
 Membrum_BlockRate_Presets_Rate_6|preset:Kit Presets/Electronic/909 Drum Machine|rate|48k vs 44.1k|centroid_pct  # unassigned
 Membrum_BlockRate_Presets_Rate_6|preset:Kit Presets/Electronic/909 Drum Machine|rate|96k vs 44.1k|centroid_pct  # unassigned
-Membrum_BlockRate_Presets_Rate_6|preset:Kit Presets/Percussive/World Metal|rate|192k vs 44.1k|release_ms  # BR-210
-Membrum_BlockRate_Presets_Rate_6|preset:Kit Presets/Percussive/World Metal|rate|48k vs 44.1k|release_ms  # BR-210
+Membrum_BlockRate_Presets_Rate_6|preset:Kit Presets/Percussive/World Metal|rate|192k vs 44.1k|centroid_pct  # BR-087 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_6|preset:Kit Presets/Percussive/World Metal|rate|96k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_6|preset:Kit Presets/Percussive/World Metal|rate|96k vs 44.1k|centroid_pct  # unassigned
-Membrum_BlockRate_Presets_Rate_6|preset:Kit Presets/Percussive/World Metal|rate|96k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_7|preset:Kit Presets/Electronic/LinnDrum CR-78|rate|192k vs 44.1k|centroid_pct  # unassigned
 Membrum_BlockRate_Presets_Rate_7|preset:Kit Presets/Unnatural/Chaos Engine|rate|192k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_7|preset:Kit Presets/Unnatural/Chaos Engine|rate|192k vs 44.1k|centroid_pct  # unassigned
-Membrum_BlockRate_Presets_Rate_7|preset:Kit Presets/Unnatural/Chaos Engine|rate|192k vs 44.1k|rms_db  # unassigned
 Membrum_BlockRate_Presets_Rate_7|preset:Kit Presets/Unnatural/Chaos Engine|rate|48k vs 44.1k|centroid_pct  # unassigned
 Membrum_BlockRate_Presets_Rate_7|preset:Kit Presets/Unnatural/Chaos Engine|rate|48k vs 44.1k|peak_db  # unassigned
-Membrum_BlockRate_Presets_Rate_7|preset:Kit Presets/Unnatural/Chaos Engine|rate|96k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Presets_Rate_7|preset:Kit Presets/Unnatural/Chaos Engine|rate|96k vs 44.1k|centroid_pct  # unassigned
 Membrum_BlockRate_Presets_Rate_7|preset:Kit Presets/Unnatural/Chaos Engine|rate|96k vs 44.1k|peak_db  # unassigned
 Membrum_BlockRate_Rate_automation_176k|automation|rate|176.4k vs 44.1k|centroid_pct  # unassigned
@@ -114,9 +106,9 @@ Membrum_BlockRate_Rate_body-string_192k|body-string|rate|192k vs 44.1k|peak_db  
 Membrum_BlockRate_Rate_body-string_48k|body-string|rate|48k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Rate_body-string_48k|body-string|rate|48k vs 44.1k|centroid_pct  # BR-210
 Membrum_BlockRate_Rate_body-string_48k|body-string|rate|48k vs 44.1k|peak_db  # unassigned
-Membrum_BlockRate_Rate_body-string_48k|body-string|rate|48k vs 44.1k|rms_db  # unassigned
 Membrum_BlockRate_Rate_body-string_96k|body-string|rate|96k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Rate_body-string_96k|body-string|rate|96k vs 44.1k|centroid_pct  # BR-210
+Membrum_BlockRate_Rate_body-string_96k|body-string|rate|96k vs 44.1k|peak_db  # BR-210 ruled 2026-12-02
 Membrum_BlockRate_Rate_choke_176k|choke|rate|176.4k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Rate_choke_176k|choke|rate|176.4k vs 44.1k|decay_ms  # unassigned
 Membrum_BlockRate_Rate_choke_176k|choke|rate|176.4k vs 44.1k|peak_db  # unassigned
@@ -155,6 +147,7 @@ Membrum_BlockRate_Rate_exciter-clap_96k|exciter-clap|rate|96k vs 44.1k|peak_db  
 Membrum_BlockRate_Rate_exciter-clap_96k|exciter-clap|rate|96k vs 44.1k|rms_db  # BR-209
 Membrum_BlockRate_Rate_exciter-feedback_192k|exciter-feedback|rate|192k vs 44.1k|attack_ms  # BR-210
 Membrum_BlockRate_Rate_exciter-feedback_192k|exciter-feedback|rate|192k vs 44.1k|band_distance_db  # unassigned
+Membrum_BlockRate_Rate_exciter-feedback_48k|exciter-feedback|rate|48k vs 44.1k|attack_ms  # BR-210 ruled 2026-12-02
 Membrum_BlockRate_Rate_exciter-feedback_48k|exciter-feedback|rate|48k vs 44.1k|peak_db  # unassigned
 Membrum_BlockRate_Rate_exciter-feedback_48k|exciter-feedback|rate|48k vs 44.1k|rms_db  # unassigned
 Membrum_BlockRate_Rate_exciter-feedback_96k|exciter-feedback|rate|96k vs 44.1k|attack_ms  # BR-210

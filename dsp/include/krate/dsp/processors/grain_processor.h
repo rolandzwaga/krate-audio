@@ -100,7 +100,7 @@ public:
             // A forward grain closes in on the write head by (rate - write
             // advance) per sample; start far enough back to never reach it.
             const float writeAdvance = params.frozenBuffer ? 0.0f : 1.0f;
-            grain.readPosition = std::max(grain.readPosition,
+            grain.readPosition = std::max<double>(grain.readPosition,
                                           grainSizeSamples * (grain.playbackRate - writeAdvance));
         }
         grain.reverse = params.reverse;
@@ -140,7 +140,7 @@ public:
 
         // Read from delay buffers with interpolation
         // Convert read position to delay time (samples from write head)
-        const float delaySamples = std::max(0.0f, grain.readPosition);
+        const auto delaySamples = static_cast<float>(std::max(0.0, grain.readPosition));
         const float sampleL = delayBufferL.readLinear(delaySamples);
         const float sampleR = delayBufferR.readLinear(delaySamples);
 
@@ -155,7 +155,7 @@ public:
         // Advance grain state. readPosition is a delay, so the write head moving
         // forward adds to it and playback (forward: rate > 0) takes it away.
         grain.envelopePhase += grain.envelopeIncrement;
-        grain.readPosition += writeAdvance - grain.playbackRate;
+        grain.readPosition += static_cast<double>(writeAdvance) - grain.playbackRate;
 
         return {outputL, outputR};
     }

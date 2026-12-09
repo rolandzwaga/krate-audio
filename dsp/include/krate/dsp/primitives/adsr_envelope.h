@@ -69,14 +69,15 @@ public:
         if (sampleRate <= 0.0f) return;
         sampleRate_ = sampleRate;
         recalcAllCoefficients();
-        sustainSmoothCoef_ = std::exp(-5000.0f / (kSustainSmoothTimeMs * sampleRate_));
+        sustainSmoothCoef_ = std::exp(
+            -5000.0 / (static_cast<double>(kSustainSmoothTimeMs) * static_cast<double>(sampleRate_)));
     }
 
     void reset() noexcept {
-        output_ = 0.0f;
+        output_ = 0.0;
         stage_ = ADSRStage::Idle;
         gateOn_ = false;
-        logPhase_ = 0.0f;
+        logPhase_ = 0.0;
     }
 
     // =========================================================================
@@ -92,7 +93,7 @@ public:
                 if (stage_ == ADSRStage::Idle) {
                     enterAttack();
                 } else if (stage_ == ADSRStage::Release) {
-                    float sustainTarget = sustainLevel_ * peakLevel_;
+                    double sustainTarget = static_cast<double>(sustainLevel_ * peakLevel_);
                     if (output_ > sustainTarget) {
                         enterDecay();
                     } else {
@@ -286,9 +287,9 @@ public:
                 return processDecay();
 
             case ADSRStage::Sustain: {
-                float sustainTarget = sustainLevel_ * peakLevel_;
+                double sustainTarget = static_cast<double>(sustainLevel_ * peakLevel_);
                 output_ = sustainTarget + sustainSmoothCoef_ * (output_ - sustainTarget);
-                return output_;
+                return static_cast<float>(output_);
             }
 
             case ADSRStage::Release:
@@ -310,7 +311,7 @@ public:
     [[nodiscard]] ADSRStage getStage() const noexcept { return stage_; }
     [[nodiscard]] bool isActive() const noexcept { return stage_ != ADSRStage::Idle; }
     [[nodiscard]] bool isReleasing() const noexcept { return stage_ == ADSRStage::Release; }
-    [[nodiscard]] float getOutput() const noexcept { return output_; }
+    [[nodiscard]] float getOutput() const noexcept { return static_cast<float>(output_); }
 
     /// Number of curve-table rebuilds so far (test hook: unchanged curves must not rebuild).
     [[nodiscard]] uint32_t tableGenerationCountForTest() const noexcept { return tableGenerations_; }
@@ -321,67 +322,70 @@ private:
     // =========================================================================
 
     float processAttack() noexcept {
+        const double peak = static_cast<double>(peakLevel_);
         if (useTableProcessing_) {
             logPhase_ += logPhaseInc_;
-            if (logPhase_ >= 1.0f) {
-                logPhase_ = 1.0f;
-                output_ = peakLevel_;
+            if (logPhase_ >= 1.0) {
+                logPhase_ = 1.0;
+                output_ = peak;
                 enterDecay();
             } else {
                 // Table maps phase [0,1] to normalized level [0,1]
-                float tableVal = lookupCurveTable(attackTable_, logPhase_);
-                output_ = logStartLevel_ + (peakLevel_ - logStartLevel_) * tableVal;
+                const double tableVal =
+                    static_cast<double>(lookupCurveTable(attackTable_, static_cast<float>(logPhase_)));
+                output_ = logStartLevel_ + (peak - logStartLevel_) * tableVal;
             }
-            return output_;
+            return static_cast<float>(output_);
         }
 
         if (attackCurve_ == EnvCurve::Logarithmic) {
             // Logarithmic attack: quadratic phase mapping (convex: slow start, fast finish)
             logPhase_ += logPhaseInc_;
-            if (logPhase_ >= 1.0f) {
-                logPhase_ = 1.0f;
-                output_ = peakLevel_;
+            if (logPhase_ >= 1.0) {
+                logPhase_ = 1.0;
+                output_ = peak;
                 enterDecay();
             } else {
-                output_ = logStartLevel_ + (peakLevel_ - logStartLevel_) * logPhase_ * logPhase_;
+                output_ = logStartLevel_ + (peak - logStartLevel_) * logPhase_ * logPhase_;
             }
         } else {
             // Exponential/Linear: one-pole formula
             output_ = attackBase_ + output_ * attackCoef_;
-            if (output_ >= peakLevel_) {
-                output_ = peakLevel_;
+            if (output_ >= peak) {
+                output_ = peak;
                 enterDecay();
             }
         }
-        return output_;
+        return static_cast<float>(output_);
     }
 
     float processDecay() noexcept {
-        float sustainTarget = sustainLevel_ * peakLevel_;
+        const double sustainTarget = static_cast<double>(sustainLevel_ * peakLevel_);
 
         if (useTableProcessing_) {
             logPhase_ += logPhaseInc_;
-            if (logPhase_ >= 1.0f) {
-                logPhase_ = 1.0f;
+            if (logPhase_ >= 1.0) {
+                logPhase_ = 1.0;
                 output_ = sustainTarget;
                 stage_ = ADSRStage::Sustain;
             } else {
                 // Table maps phase [0,1] to normalized level [1,0]
-                float tableVal = lookupCurveTable(decayTable_, logPhase_);
+                const double tableVal =
+                    static_cast<double>(lookupCurveTable(decayTable_, static_cast<float>(logPhase_)));
                 output_ = sustainTarget + (logStartLevel_ - sustainTarget) * tableVal;
             }
-            return output_;
+            return static_cast<float>(output_);
         }
 
         if (decayCurve_ == EnvCurve::Logarithmic) {
             // Logarithmic decay: quadratic phase (slow initial drop, fast approach to sustain)
             logPhase_ += logPhaseInc_;
-            if (logPhase_ >= 1.0f) {
-                logPhase_ = 1.0f;
+            if (logPhase_ >= 1.0) {
+                logPhase_ = 1.0;
                 output_ = sustainTarget;
                 stage_ = ADSRStage::Sustain;
             } else {
-                float remaining = 1.0f - logPhase_;
+                double remaining = 1.0 - logPhase_;
                 output_ = sustainTarget + (logStartLevel_ - sustainTarget) * remaining * remaining;
             }
         } else {
@@ -392,50 +396,52 @@ private:
                 stage_ = ADSRStage::Sustain;
             }
         }
-        return output_;
+        return static_cast<float>(output_);
     }
 
     float processRelease() noexcept {
+        constexpr double idleThreshold = static_cast<double>(kEnvelopeIdleThreshold);
         if (useTableProcessing_) {
             logPhase_ += logPhaseInc_;
-            if (logPhase_ >= 1.0f) {
-                output_ = 0.0f;
+            if (logPhase_ >= 1.0) {
+                output_ = 0.0;
                 stage_ = ADSRStage::Idle;
             } else {
                 // Table maps phase [0,1] to normalized level [1,0]
-                float tableVal = lookupCurveTable(releaseTable_, logPhase_);
+                const double tableVal =
+                    static_cast<double>(lookupCurveTable(releaseTable_, static_cast<float>(logPhase_)));
                 output_ = logStartLevel_ * tableVal;
-                if (output_ < kEnvelopeIdleThreshold) {
-                    output_ = 0.0f;
+                if (output_ < idleThreshold) {
+                    output_ = 0.0;
                     stage_ = ADSRStage::Idle;
                 }
             }
-            return output_;
+            return static_cast<float>(output_);
         }
 
         if (releaseCurve_ == EnvCurve::Logarithmic) {
             // Logarithmic release: quadratic phase (slow initial drop, fast approach to zero)
             logPhase_ += logPhaseInc_;
-            if (logPhase_ >= 1.0f) {
-                output_ = 0.0f;
+            if (logPhase_ >= 1.0) {
+                output_ = 0.0;
                 stage_ = ADSRStage::Idle;
             } else {
-                float remaining = 1.0f - logPhase_;
+                double remaining = 1.0 - logPhase_;
                 output_ = logStartLevel_ * remaining * remaining;
-                if (output_ < kEnvelopeIdleThreshold) {
-                    output_ = 0.0f;
+                if (output_ < idleThreshold) {
+                    output_ = 0.0;
                     stage_ = ADSRStage::Idle;
                 }
             }
         } else {
             // Exponential/Linear: one-pole formula targeting 0.0 (FR-006)
             output_ = releaseBase_ + output_ * releaseCoef_;
-            if (output_ < kEnvelopeIdleThreshold) {
-                output_ = 0.0f;
+            if (output_ < idleThreshold) {
+                output_ = 0.0;
                 stage_ = ADSRStage::Idle;
             }
         }
-        return output_;
+        return static_cast<float>(output_);
     }
 
     // =========================================================================
@@ -448,7 +454,7 @@ private:
 
     void calcAttackCoefficients() noexcept {
         if (attackCurve_ == EnvCurve::Logarithmic) {
-            logPhaseInc_ = 1.0f / std::max(1.0f, attackTimeMs_ * 0.001f * sampleRate_);
+            logPhaseInc_ = phaseIncrement(attackTimeMs_);
         } else {
             float ratio = getAttackTargetRatio(attackCurve_);
             auto coeffs = calcEnvCoefficients(attackTimeMs_, sampleRate_, peakLevel_, ratio, true);
@@ -460,7 +466,7 @@ private:
     void calcDecayCoefficients() noexcept {
         if (decayCurve_ == EnvCurve::Logarithmic) {
             // Phase increment for full peak->0 in decayTime (constant rate)
-            logPhaseInc_ = 1.0f / std::max(1.0f, decayTimeMs_ * 0.001f * sampleRate_);
+            logPhaseInc_ = phaseIncrement(decayTimeMs_);
         } else {
             // FR-004: Decay time = full 1.0->0.0 ramp. Target 0.0 with undershoot.
             float ratio = getDecayTargetRatio(decayCurve_);
@@ -472,13 +478,20 @@ private:
 
     void calcReleaseCoefficients() noexcept {
         if (releaseCurve_ == EnvCurve::Logarithmic) {
-            logPhaseInc_ = 1.0f / std::max(1.0f, releaseTimeMs_ * 0.001f * sampleRate_);
+            logPhaseInc_ = phaseIncrement(releaseTimeMs_);
         } else {
             float ratio = getDecayTargetRatio(releaseCurve_);
             auto coeffs = calcEnvCoefficients(releaseTimeMs_, sampleRate_, 0.0f, ratio, false);
             releaseCoef_ = coeffs.coef;
             releaseBase_ = coeffs.base;
         }
+    }
+
+    /// Per-sample phase increment of a phase-based stage lasting @p timeMs
+    /// (at least one sample), in double (BR-119).
+    [[nodiscard]] double phaseIncrement(float timeMs) const noexcept {
+        return 1.0 / std::max(1.0, static_cast<double>(timeMs) * 0.001 *
+                                       static_cast<double>(sampleRate_));
     }
 
     void recalcAllCoefficients() noexcept {
@@ -521,15 +534,15 @@ private:
         stage_ = ADSRStage::Attack;
         if (useTableProcessing_) {
             logStartLevel_ = output_;
-            logPhase_ = 0.0f;
-            logPhaseInc_ = 1.0f / std::max(1.0f, attackTimeMs_ * 0.001f * sampleRate_);
+            logPhase_ = 0.0;
+            logPhaseInc_ = phaseIncrement(attackTimeMs_);
         } else if (attackCurve_ == EnvCurve::Logarithmic) {
             logStartLevel_ = output_;
-            float range = peakLevel_ - logStartLevel_;
-            if (range > 0.0f) {
-                logPhase_ = 0.0f;
+            double range = static_cast<double>(peakLevel_) - logStartLevel_;
+            if (range > 0.0) {
+                logPhase_ = 0.0;
             } else {
-                logPhase_ = 1.0f;
+                logPhase_ = 1.0;
             }
             calcAttackCoefficients();
         } else {
@@ -541,18 +554,20 @@ private:
         stage_ = ADSRStage::Decay;
         if (useTableProcessing_) {
             logStartLevel_ = output_;
-            logPhase_ = 0.0f;
-            logPhaseInc_ = 1.0f / std::max(1.0f, decayTimeMs_ * 0.001f * sampleRate_);
+            logPhase_ = 0.0;
+            logPhaseInc_ = phaseIncrement(decayTimeMs_);
         } else if (decayCurve_ == EnvCurve::Logarithmic) {
             logStartLevel_ = output_;
-            logPhase_ = 0.0f;
+            logPhase_ = 0.0;
             calcDecayCoefficients();
             // Scale phase increment for partial range (constant rate: full peak->0 in decayTime)
-            float fullRange = peakLevel_;
-            float actualRange = logStartLevel_ - sustainLevel_ * peakLevel_;
-            if (fullRange > 0.0f && actualRange > 0.0f) {
-                float fraction = actualRange / fullRange;
-                logPhaseInc_ = 1.0f / std::max(1.0f, fraction * decayTimeMs_ * 0.001f * sampleRate_);
+            const double fullRange = static_cast<double>(peakLevel_);
+            const double actualRange =
+                logStartLevel_ - static_cast<double>(sustainLevel_ * peakLevel_);
+            if (fullRange > 0.0 && actualRange > 0.0) {
+                const double fraction = actualRange / fullRange;
+                logPhaseInc_ = 1.0 / std::max(1.0, fraction * static_cast<double>(decayTimeMs_) *
+                                                       0.001 * static_cast<double>(sampleRate_));
             }
         } else {
             calcDecayCoefficients();
@@ -563,16 +578,17 @@ private:
         stage_ = ADSRStage::Release;
         if (useTableProcessing_) {
             logStartLevel_ = output_;
-            logPhase_ = 0.0f;
-            logPhaseInc_ = 1.0f / std::max(1.0f, releaseTimeMs_ * 0.001f * sampleRate_);
+            logPhase_ = 0.0;
+            logPhaseInc_ = phaseIncrement(releaseTimeMs_);
         } else if (releaseCurve_ == EnvCurve::Logarithmic) {
             logStartLevel_ = output_;
-            logPhase_ = 0.0f;
+            logPhase_ = 0.0;
             calcReleaseCoefficients();
             // Scale phase increment for partial range (constant rate: full 1->0 in releaseTime)
-            if (peakLevel_ > 0.0f && logStartLevel_ > 0.0f) {
-                float fraction = logStartLevel_ / peakLevel_;
-                logPhaseInc_ = 1.0f / std::max(1.0f, fraction * releaseTimeMs_ * 0.001f * sampleRate_);
+            if (peakLevel_ > 0.0f && logStartLevel_ > 0.0) {
+                const double fraction = logStartLevel_ / static_cast<double>(peakLevel_);
+                logPhaseInc_ = 1.0 / std::max(1.0, fraction * static_cast<double>(releaseTimeMs_) *
+                                                       0.001 * static_cast<double>(sampleRate_));
             }
         } else {
             calcReleaseCoefficients();
@@ -584,7 +600,9 @@ private:
     // =========================================================================
 
     float sampleRate_ = 44100.0f;
-    float output_ = 0.0f;
+    // Stage state, coefficients and phase are double (BR-119); process() and
+    // getOutput() return float, the curve tables stay float (they hold the shape).
+    double output_ = 0.0;
     ADSRStage stage_ = ADSRStage::Idle;
     // What each curve table was built from (R-001); kept beside stage_ so the
     // three bytes fill its padding.
@@ -620,19 +638,19 @@ private:
     float velocity_ = 1.0f;
     float peakLevel_ = 1.0f;
 
-    float attackCoef_ = 0.0f;
-    float attackBase_ = 0.0f;
-    float decayCoef_ = 0.0f;
-    float decayBase_ = 0.0f;
-    float releaseCoef_ = 0.0f;
-    float releaseBase_ = 0.0f;
+    double attackCoef_ = 0.0;
+    double attackBase_ = 0.0;
+    double decayCoef_ = 0.0;
+    double decayBase_ = 0.0;
+    double releaseCoef_ = 0.0;
+    double releaseBase_ = 0.0;
 
-    float sustainSmoothCoef_ = 0.0f;
+    double sustainSmoothCoef_ = 0.0;
 
     // Logarithmic curve state (quadratic phase mapping)
-    float logPhase_ = 0.0f;
-    float logPhaseInc_ = 0.0f;
-    float logStartLevel_ = 0.0f;
+    double logPhase_ = 0.0;
+    double logPhaseInc_ = 0.0;
+    double logStartLevel_ = 0.0;
 
     uint32_t tableGenerations_ = 0;  // curve-table rebuild count (test hook)
 

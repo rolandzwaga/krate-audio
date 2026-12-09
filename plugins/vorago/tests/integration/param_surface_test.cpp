@@ -4,7 +4,7 @@
 // Filled by T035 (SC-002 guard), T037-T042, T045.
 //
 // Shared conventions (plan section 6): 48 kHz, 512-sample blocks, note C2 (36)
-// velocity 100, output-domain latency 3072 samples; both arms rendered in this
+// velocity 100, output-domain latency 3163 samples (kLatencySamples); both arms rendered in this
 // process; references come from renderPhase11ReferenceChain - no checked-in golden.
 // ==============================================================================
 
@@ -24,6 +24,7 @@
 #include <vst_event_list.h>
 #include <vst_param_changes.h>
 
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/effects/cavern_verb.h>
 #include <krate/dsp/systems/voice_allocator.h>
 #include <krate/dsp/systems/vorago_engine.h>
@@ -51,7 +52,14 @@ namespace {
 
 constexpr double kSampleRate = 48000.0;
 constexpr std::size_t kBlock = 512;
-constexpr std::size_t kLatencySamples = 3072;  // FR-033: smear 2048 + cavern 1024
+/// FR-033 at kSampleRate: smear 2048 + cavern 1024 samples in 44.1 kHz milliseconds
+/// (block-rate audit T5.5, ruling R14 (a)): 2048 + 1115 = 3163.
+constexpr std::size_t kLatencySamples = 2048u + static_cast<std::size_t>((1024.0 * kSampleRate / 44100.0) + 0.5);
+
+/// The cavern half at rate sr: 1024 samples in 44.1 kHz milliseconds.
+[[nodiscard]] std::size_t cavernLatencyAt(double sr) {
+    return static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, sr));
+}
 constexpr std::size_t kEightSeconds = std::size_t{8} * 48000u;  // 750 blocks of 512
 constexpr float kVelocity100 = 100.0f / 127.0f;     // quantises to 100 (processor.cpp:48-50)
 
@@ -340,7 +348,7 @@ TEST_CASE("Vorago_MacrosDriveTheMatrix", "[vorago][integration]") {
 
             const double rmsL = VoragoTest::rmsOf(refL.subspan(kLatencySamples));
             const double rmsR = VoragoTest::rmsOf(refR.subspan(kLatencySamples));
-            INFO("reference RMS [3072, end) L=" << rmsL << " R=" << rmsR);
+            INFO("reference RMS [" << kLatencySamples << ", end) L=" << rmsL << " R=" << rmsR);
             REQUIRE(rmsL >= 1.0e-4);
             REQUIRE(rmsR >= 1.0e-4);
 
@@ -630,7 +638,7 @@ TEST_CASE("Vorago_MacroPushOncePerProcess", "[vorago][integration]") {
         const std::span<const float> refR(reference.r);
         const float refPeak = std::max(VoragoTest::peakOf(refL.subspan(kLatencySamples)),
                                        VoragoTest::peakOf(refR.subspan(kLatencySamples)));
-        WARN("SC-007 reference (512) peak over [3072, end) = " << refPeak);
+        WARN("SC-007 reference (512) peak over [" << kLatencySamples << ", end) = " << refPeak);
         REQUIRE(refPeak >= 1.0e-4f);  // P-6 precondition: lengthen the script, never the bound
 
         const auto refFpL = Krate::DSP::TestUtils::fingerprintRender(refL);
@@ -1708,7 +1716,7 @@ TEST_CASE("Vorago_EveryRouteReachesTheChain", "[vorago][integration]") {
             // Precondition: the reference is audible past the latency.
             const double rmsL = VoragoTest::rmsOf(refL.subspan(kLatencySamples));
             const double rmsR = VoragoTest::rmsOf(refR.subspan(kLatencySamples));
-            INFO("reference RMS [3072, end) L=" << rmsL << " R=" << rmsR);
+            INFO("reference RMS [" << kLatencySamples << ", end) L=" << rmsL << " R=" << rmsR);
             REQUIRE(rmsL >= 1.0e-4);
             REQUIRE(rmsR >= 1.0e-4);
 
@@ -2161,7 +2169,8 @@ TEST_CASE("Vorago_HostResendsEveryParameter", "[vorago][integration]") {
     REQUIRE(diffR <= 1.0e-5f);
 }
 
-// SC-017 / FR-033: the reported latency is 3072 at every rate whatever any
+// SC-017 / FR-033: the reported latency (3072 at 44.1 kHz; the cavern half is 1024
+// samples in 44.1 kHz ms at every rate, block-rate T5.5) holds at every rate whatever any
 // parameter holds - every discrete ID at each of its values, every continuous
 // ID at 0 and at 1, each change rendered through one block, then re-prepared.
 TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
@@ -2178,7 +2187,8 @@ TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
         VoragoTest::ProcessorFixture fx;
         fx.prepare(sr, 2048);
         fx.reserveCapture(steps * kLatencyBlock);
-        REQUIRE(fx.proc->getLatencySamples() == kLatencySamples);
+        const std::size_t expected = 2048u + cavernLatencyAt(sr);
+        REQUIRE(fx.proc->getLatencySamples() == expected);
 
         Krate::Test::ParameterChanges pc;
         std::size_t checked = 0;
@@ -2190,7 +2200,7 @@ TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
                 INFO("ID " << row.id << " normalized " << n);
                 pc.setChange(row.id, n);
                 REQUIRE(fx.processBlock(kLatencyBlock, nullptr, &pc) == Steinberg::kResultOk);
-                REQUIRE(fx.proc->getLatencySamples() == kLatencySamples);
+                REQUIRE(fx.proc->getLatencySamples() == expected);
                 ++checked;
             }
         }
@@ -2199,7 +2209,7 @@ TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
         // Every parameter at its last value across a re-prepare.
         REQUIRE(fx.proc->setActive(false) == Steinberg::kResultOk);
         fx.prepare(sr, 2048);
-        REQUIRE(fx.proc->getLatencySamples() == kLatencySamples);
+        REQUIRE(fx.proc->getLatencySamples() == expected);
     }
 }
 

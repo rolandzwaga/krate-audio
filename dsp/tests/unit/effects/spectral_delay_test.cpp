@@ -23,9 +23,13 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <functional>
 #include <numeric>
+#include <utility>
 #include <vector>
 
 using Catch::Approx;
@@ -4348,4 +4352,143 @@ TEST_CASE("SpectralDelay re-prepared at a new rate renders what a fresh instance
                                << firstOver << " (interleaved per chunk)");
         CHECK(firstOver == actual.size());
     }
+}
+
+// =============================================================================
+// Block budget at 192 kHz / 64 (block-rate audit T5.71, RULE-1209-SPECTRAL-192K-BLOCK-BUDGET)
+// =============================================================================
+
+namespace {
+
+/// The share of a 64-sample block at 192 kHz the spectral delay may take: Ruinae's
+/// "Preset load and delay disable stay inside the block budget at 192 kHz / 64" bar (60 % of the
+/// 333.3 us block = 200 us) less the rest of Ruinae's worst block, measured 60 us with the
+/// cheapest delay types (CPU lane run 9: Tape's delay-toggle worst block 59.9 us).
+constexpr double kSpectralShareUs192k64 = 200.0 - 60.0;
+
+/// Median over trials of the worst 64-sample block of SpectralDelay::process at 192 kHz.
+/// The frame's work lands at the same blocks of every hop, so a block's cost is the median over
+/// the hops of a trial at its position in the hop, and the worst block is the costliest position
+/// (one preempted block is not the delay's cost). Also returns the median ordinary block.
+std::pair<double, double> worstSpectralBlockUs192k(const std::function<void(SpectralDelay&)>& configure) {
+    constexpr double kRate = 192000.0;
+    constexpr std::size_t kBlock = 64;
+    constexpr int kTrials = 7;
+    constexpr int kBlocksPerTrial = 3000;  // 1 s, 46 hops of the 4096-point frame
+    SpectralDelay delay;
+    configure(delay);
+    delay.prepare(kRate, kBlock);
+    delay.snapParameters();
+    BlockContext ctx = makeTestContext(kRate);
+    ctx.blockSize = kBlock;
+
+    Xorshift32 rng{0x7157u};
+    std::vector<float> left(kBlock);
+    std::vector<float> right(kBlock);
+    auto block = [&]() {
+        for (std::size_t i = 0; i < kBlock; ++i) {
+            left[i] = 0.25f * rng.nextFloat();
+            right[i] = 0.25f * rng.nextFloat();
+        }
+        const auto start = std::chrono::steady_clock::now();
+        delay.process(left.data(), right.data(), kBlock, ctx);
+        const auto stop = std::chrono::steady_clock::now();
+        return std::chrono::duration<double, std::micro>(stop - start).count();
+    };
+    for (int b = 0; b < kBlocksPerTrial; ++b) (void)block();  // fill the lines, warm the caches
+
+    const std::size_t blocksPerHop = delay.getFFTSize() / 2 / kBlock;
+    std::vector<double> worst;
+    std::vector<double> typical;
+    for (int t = 0; t < kTrials; ++t) {
+        std::vector<std::vector<double>> byPosition(blocksPerHop);
+        for (int b = 0; b < kBlocksPerTrial; ++b) {
+            byPosition[static_cast<std::size_t>(b) % blocksPerHop].push_back(block());
+        }
+        std::vector<double> positionUs;
+        for (auto& us : byPosition) {
+            std::nth_element(us.begin(), us.begin() + static_cast<std::ptrdiff_t>(us.size() / 2), us.end());
+            positionUs.push_back(us[us.size() / 2]);
+        }
+        worst.push_back(*std::max_element(positionUs.begin(), positionUs.end()));
+        std::nth_element(positionUs.begin(), positionUs.begin() + static_cast<std::ptrdiff_t>(blocksPerHop / 2),
+                         positionUs.end());
+        typical.push_back(positionUs[blocksPerHop / 2]);
+    }
+    std::sort(worst.begin(), worst.end());
+    std::sort(typical.begin(), typical.end());
+    return {worst[kTrials / 2], typical[kTrials / 2]};
+}
+
+/// Median time of @p fn over @p runs calls, in us
+double medianCallUs(int runs, const std::function<void()>& fn) {
+    std::vector<double> us;
+    for (int r = 0; r < runs; ++r) {
+        const auto start = std::chrono::steady_clock::now();
+        fn();
+        const auto stop = std::chrono::steady_clock::now();
+        us.push_back(std::chrono::duration<double, std::micro>(stop - start).count());
+    }
+    std::sort(us.begin(), us.end());
+    return us[us.size() / 2];
+}
+
+} // namespace
+
+TEST_CASE("SpectralDelay frame fits the 192 kHz / 64 block share of Ruinae's budget",
+          "[spectral-delay][performance]") {
+    // Ruinae's Spectral delay type at its defaults: 1024-point configured frame (4096 active at
+    // 192 kHz), 250 ms, feedback 0.5, no spread, width, diffusion or freeze, fully wet.
+    const auto ruinaeDefaults = [](SpectralDelay& d) {
+        d.setBaseDelayMs(250.0f);
+        d.setFeedback(0.5f);
+        d.setDryWetMix(1.0f);
+    };
+    // Every per-bin feature on: the costliest settings of the same frame.
+    const auto everyFeature = [](SpectralDelay& d) {
+        d.setBaseDelayMs(250.0f);
+        d.setFeedback(0.9f);
+        d.setFeedbackTilt(0.5f);
+        d.setSpreadMs(600.0f);
+        d.setSpreadDirection(SpreadDirection::Cross);
+        d.setSpreadCurve(SpreadCurve::Logarithmic);
+        d.setStereoWidth(1.0f);
+        d.setDiffusion(0.5f);
+        d.setDryWetMix(1.0f);
+    };
+    const auto [defaultWorst, defaultTypical] = worstSpectralBlockUs192k(ruinaeDefaults);
+    const auto [featureWorst, featureTypical] = worstSpectralBlockUs192k(everyFeature);
+
+    // Stage breakdown of the frame (informational): the transforms alone, at the active size.
+    SpectralDelay probe;
+    probe.prepare(192000.0, 64);
+    const std::size_t n = probe.getFFTSize();
+    STFT stft;
+    stft.prepare(n, n / 2, WindowType::SqrtHann);
+    OverlapAdd ola;
+    ola.prepare(n, n / 2, WindowType::SqrtHann, kDefaultKaiserBeta, /*applySynthesisWindow=*/true);
+    SpectralBuffer spectrum;
+    spectrum.prepare(n);
+    std::vector<float> noise(n);
+    Xorshift32 rng{0x51u};
+    for (float& x : noise) x = 0.25f * rng.nextFloat();
+    std::vector<float> sink(n);
+    const double analyzeUs = medianCallUs(201, [&] {
+        stft.pushSamples(noise.data(), n / 2);
+        while (stft.canAnalyze()) stft.analyze(spectrum);
+    });
+    const double synthUs = medianCallUs(201, [&] {
+        spectrum.setMagnitude(1, spectrum.getMagnitude(1));  // polar edited, as processSpectralFrame leaves it
+        ola.synthesize(spectrum);
+        ola.pullSamples(sink.data(), ola.samplesAvailable());
+    });
+    std::printf("SpectralDelay 192 kHz / 64, %zu-point frame: worst block %.1f us (defaults), %.1f us (every "
+                "feature); ordinary block %.1f / %.1f us; per frame: forward FFT x2 %.1f us, inverse FFT + "
+                "overlap-add x2 %.1f us; share bar %.1f us\n",
+                n, defaultWorst, featureWorst, defaultTypical, featureTypical, 2.0 * analyzeUs, 2.0 * synthUs,
+                kSpectralShareUs192k64);
+    CAPTURE(n, defaultWorst, featureWorst, analyzeUs, synthUs, kSpectralShareUs192k64);
+    CHECK(n == 4096);
+    CHECK(defaultWorst <= kSpectralShareUs192k64);
+    CHECK(featureWorst <= kSpectralShareUs192k64);
 }

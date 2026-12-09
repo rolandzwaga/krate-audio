@@ -30,6 +30,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <allocation_detector.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <render_fingerprint.h>
 #include <vst_event_list.h>
 
@@ -48,6 +49,13 @@ namespace {
 /// `makeSeraphisReverbConfig`'s pinned `diffusionFftSize = 1024` buys, and it is
 /// what this matrix defends.
 constexpr Steinberg::uint32 kExpectedLatencySamples = 1024u;
+
+/// The latency at a prepared rate: kExpectedLatencySamples at 44.1 kHz, the same
+/// milliseconds (23.22 ms) at every rate (block-rate audit T5.5, ruling R14 (a)).
+[[nodiscard]] Steinberg::uint32 expectedLatencyAt(double rate) {
+    return static_cast<Steinberg::uint32>(
+        Krate::DSP::referenceScaledSamples(static_cast<double>(kExpectedLatencySamples), rate));
+}
 
 /// The eight parameters Phase 8 registers (plugin_ids.h:57-69).
 constexpr Steinberg::Vst::ParamID kAllPhase8Params[] = {
@@ -365,10 +373,10 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
     // -------------------------------------------------------------------------
     // SC-013 clause 4, restated per plan §1.3 C-1/C-2 as an INVARIANCE matrix.
     //
-    // Phase 8 has no code path that can change the reported latency: the reverb
-    // reports `spectralEnabled_ ? diffusionFftSize_ : 0` (aether_reverb.h:2607-
-    // 2613) and both are pinned by makeSeraphisReverbConfig, so the value is
-    // 1024 from construction onwards. There is therefore nothing to announce --
+    // No parameter can change the reported latency: the reverb reports
+    // `spectralEnabled_ ? diffusionLatency_ : 0`, pinned by makeSeraphisReverbConfig,
+    // so the value is 1024 before the first prepare and 1024 samples in 44.1 kHz
+    // milliseconds at each prepared rate (block-rate audit T5.5, ruling R14 (a)). There is therefore nothing to announce --
     // and no route to announce it on, since a Steinberg::Vst::AudioEffect never
     // receives an IComponentHandler (that goes to the edit controller,
     // vsteditcontroller.h:59, 97, 108). What IS observable, and is asserted
@@ -379,27 +387,28 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         REQUIRE(fixture.proc->initialize(nullptr) == Steinberg::kResultOk);
         REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
 
-        // (2) Four consecutive prepares, in ascending-rate order. A sample
-        //     COUNT does not scale with the rate; running them in one sequence
-        //     (rather than four fresh processors) is what catches an
-        //     implementation that latched the first rate it saw.
+        // (2) Four consecutive prepares, in ascending-rate order. The latency
+        //     is equal in ms, so its sample count follows each rate; running them
+        //     in one sequence (rather than four fresh processors) is what catches
+        //     an implementation that latched the first rate it saw.
         for (const double rate : {44100.0, 48000.0, 96000.0, 192000.0}) {
             Steinberg::Vst::ProcessSetup setup = makeSetup(rate, 512);
             REQUIRE(fixture.proc->setupProcessing(setup) == Steinberg::kResultOk);
-            REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+            REQUIRE(fixture.proc->getLatencySamples() == expectedLatencyAt(rate));
         }
+        const Steinberg::uint32 prepared = expectedLatencyAt(192000.0);
 
         // (3) Activation toggles.
         REQUIRE(fixture.proc->setActive(true) == Steinberg::kResultOk);
-        REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fixture.proc->getLatencySamples() == prepared);
         REQUIRE(fixture.proc->setActive(false) == Steinberg::kResultOk);
-        REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fixture.proc->getLatencySamples() == prepared);
 
         // (4) A setState carrying non-default values in all eight fields.
         Steinberg::MemoryStream stateStream;
         writeNonDefaultState(stateStream);
         REQUIRE(fixture.proc->setState(&stateStream) == Steinberg::kResultOk);
-        REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fixture.proc->getLatencySamples() == prepared);
 
         // (5) Every registered parameter, at both ends of its range. The pushes
         //     are delivered through process(), so re-activate first.
@@ -408,7 +417,7 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
             for (const double normalized : {0.0, 1.0}) {
                 fixture.setParam(id, normalized);
                 REQUIRE(fixture.processBlock(64) == Steinberg::kResultOk);
-                REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+                REQUIRE(fixture.proc->getLatencySamples() == prepared);
             }
         }
 
@@ -416,7 +425,7 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         for (int block = 0; block < 100; ++block) {
             REQUIRE(fixture.processBlock(512) == Steinberg::kResultOk);
         }
-        REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fixture.proc->getLatencySamples() == prepared);
 
         // A processor that has JUST been initialized, with no call in between,
         // must survive setupProcessing() -- the adjacent case to the null guard
@@ -425,7 +434,7 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         REQUIRE_NOTHROW(fresh->initialize(nullptr));
         Steinberg::Vst::ProcessSetup freshSetup = makeSetup(48000.0, 512);
         REQUIRE_NOTHROW(fresh->setupProcessing(freshSetup));
-        REQUIRE(fresh->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fresh->getLatencySamples() == expectedLatencyAt(48000.0));
     }
 
     // -------------------------------------------------------------------------

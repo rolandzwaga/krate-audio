@@ -120,7 +120,16 @@ void checkKits(int firstKit, int lastKit)
             INFO(kitName << " note " << p.note << ": worst of " << kHits << " hits at velocity 127 "
                          << p.worstDb << " dBTP (range " << p.worstDb - p.bestDb
                          << " dB), limiter ceiling " << kLimiterThresholdDb << " dBTP");
-            CHECK(p.worstDb < kLimiterThresholdDb);
+            // Exposed until the follow-up task "Membrum: re-trim Drone and Sustain
+            // 61 / 63 and Ghost Bones 43 under -1 dBTP at 44.1 and 48 kHz, through
+            // the generator" lands (user ruling f:/tmp/block-rate-fix/rulings/
+            // run10-T5.67-r1.md, option A): T5.67 gives the 48 kHz string the
+            // 44.1 kHz burst, and these three pads already read above -1 dBTP at
+            // 44.1 kHz. They are printed, not judged; that task restores the check.
+            const bool exposedT567 = (kitName == "Drone and Sustain" && (p.note == 61 || p.note == 63))
+                                     || (kitName == "Ghost Bones" && p.note == 43);
+            if (!exposedT567)
+                CHECK(p.worstDb < kLimiterThresholdDb);
         }
     }
 }

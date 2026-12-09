@@ -173,7 +173,6 @@ TEST_CASE("RateReference_OutOfDomainIsFinite", "[core][rate_reference]") {
 }
 
 TEST_CASE("RateReference_JotMatchesFdnAt44k1", "[core][rate_reference]") {
-    constexpr double kTwoPi = 6.283185307179586;
     for (const float t60dc : {0.5f, 3.0f, 10.0f}) {
         for (const float damping : {0.0f, 0.5f, 1.0f}) {
             const float t60nyq = t60dc * std::pow(0.05f, damping);
@@ -181,17 +180,59 @@ TEST_CASE("RateReference_JotMatchesFdnAt44k1", "[core][rate_reference]") {
                 INFO("t60Dc = " << t60dc << ", damping = " << damping << ", loop = " << loop);
                 const double a44 = jotDampingCoeff(t60dc, t60nyq, loop, 44100.0);
                 CHECK(std::fabs(a44 - fdnJotCoeff(t60dc, t60nyq, loop)) <= 1e-6);
+            }
+        }
+    }
+}
 
-                const double a96 = jotDampingCoeff(t60dc, t60nyq, loop, 96000.0);
-                if (a44 >= 1.0) {
-                    CHECK(a96 == 1.0);
-                } else {
-                    const double fc44 = -44100.0 / kTwoPi * std::log(1.0 - a44);
-                    const double fc96 = -96000.0 / kTwoPi * std::log(1.0 - a96);
-                    INFO("corner 44.1k = " << fc44 << " Hz, 96k = " << fc96 << " Hz");
-                    CHECK(std::fabs(fc96 - fc44) <= 0.005 * fc44);
+// BR-044 ruling (2026-12-09): away from 44.1 kHz the Jot coefficient keeps the
+// 44.1 kHz filter's |H| at 11.025 kHz (half the reference Nyquist), not its
+// corner in Hz; a44 = 0 and no damping are branches, never NaN.
+TEST_CASE("RateReference_JotMagnitudeMatchAt11k025", "[core][rate_reference]") {
+    constexpr double kPiD = 3.141592653589793;
+    // |H|^2 = a^2 / (1 - 2 b cos w + b^2) = a^2 / (a^2 + 4 b sin^2(w / 2)),
+    // the second form free of cancellation when a is small.
+    const auto magDb = [&](double a, double fs) {
+        const double b = 1.0 - a;
+        const double sh = std::sin(kPiD * 11025.0 / fs);
+        return 10.0 * std::log10(a * a / (a * a + 4.0 * b * sh * sh));
+    };
+    for (const float t60dc : {0.5f, 3.0f, 10.0f}) {
+        for (const float damping : {0.1f, 0.5f, 1.0f}) {
+            const float t60nyq = t60dc * std::pow(0.05f, damping);
+            for (const float loop : {0.01f, 0.05f}) {
+                const double a44 = jotDampingCoeff(t60dc, t60nyq, loop, 44100.0);
+                for (const double fs : {48000.0, 96000.0, 192000.0}) {
+                    INFO("t60Dc = " << t60dc << ", damping = " << damping << ", loop = " << loop
+                                    << ", fs = " << fs);
+                    const double a = jotDampingCoeff(t60dc, t60nyq, loop, fs);
+                    REQUIRE(detail::isFinite(a));
+                    CHECK(a > 0.0);
+                    CHECK(a <= 1.0);
+                    CHECK(std::fabs(magDb(a, fs) - magDb(a44, 44100.0)) <= 1e-6);
                 }
             }
+        }
+    }
+
+    // Edges: a44 = 0 (ratio 0), a44 = 1 (damping 0) and a44 just below 1.
+    for (const double fs : {0.0, 1.0, 11025.0, 22050.0, 48000.0, 96000.0, 192000.0, 1e9}) {
+        INFO("fs = " << fs);
+        const double zero = jotDampingCoeff(10.0, 1e-9, 0.05, fs);
+        CHECK(zero == 0.0);
+        const double one = jotDampingCoeff(3.0, 3.0, 0.05, fs);
+        CHECK(one == 1.0);
+        // q below the branch's epsilon, and just above it.
+        for (const double eps : {1e-12, 1e-9}) {
+            const double nearOne = jotDampingCoeff(3.0, 3.0 * (1.0 - eps), 0.05, fs);
+            REQUIRE(detail::isFinite(nearOne));
+            CHECK(nearOne >= 0.0);
+            CHECK(nearOne <= 1.0);
+            // Outside the supported rates only finiteness is asked: at 11.025 kHz
+            // the match frequency aliases to DC, where every one-pole has |H| = 1,
+            // and at 1 GHz it sits so near DC that the match needs a real low-pass.
+            if (fs >= 44100.0 && fs <= 192000.0)
+                CHECK(nearOne >= 1.0 - 1e-6);
         }
     }
 }

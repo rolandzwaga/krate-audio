@@ -39,6 +39,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>  // block-rate T5.4: std::bit_ceil (the send FIFO capacity)
 #include <cassert>
 #include <chrono>  // Phase 10 FR-041 clause 1: the effects-stage scoped timer
 #include <cmath>
@@ -765,12 +766,35 @@ tresult PLUGIN_API Processor::setupProcessing(Vst::ProcessSetup& setup) {
     //     one whole chunk ahead of the first chunk the component ever produces
     //     and resize() would leave whatever the previous prepare left behind in
     //     the low indices of a grown vector.
-    fxInL_.assign(kFxFifoCapacity, 0.0f);
-    fxInR_.assign(kFxFifoCapacity, 0.0f);
-    fxOutL_.assign(kFxFifoCapacity, 0.0f);
-    fxOutR_.assign(kFxFifoCapacity, 0.0f);
-    fxChunkL_.assign(kFxSendChunkSamples, 0.0f);
-    fxChunkR_.assign(kFxSendChunkSamples, 0.0f);
+    //
+    //     Block-rate T5.4 (BR-098, BR-215): the chunk follows the rate-scaled
+    //     FFT (its hop), and the pre-fill carries a pad so the send's fixed
+    //     lateness - SpectralDelay's wet pre-fill (getLatencySamples() - hop)
+    //     plus chunk + pad - is the 44.1 kHz 1536 samples (34.83 ms) at every
+    //     rate (ruling R14 c: kept, not subtracted). The pad rides the
+    //     accumulator's existing pre-fill rather than a ReferenceLatencyPad
+    //     (design 2.17): the accumulator already is an exact integer delay.
+    //     44.1 kHz: chunk 512, pad 0 (1536 - 1024 - 512).
+    fxSendChunk_ = spectralDelay_.getFFTSize() / 2u;
+    {
+        const std::size_t spectralLateness = spectralDelay_.getLatencySamples() - fxSendChunk_;
+        const std::int64_t reference = Krate::DSP::referenceScaledSamples(
+            static_cast<double>(Krate::DSP::SpectralDelay::kDefaultFFTSize + kFxSendChunkSamples),
+            sampleRate_);
+        const std::int64_t pad = reference - static_cast<std::int64_t>(spectralLateness + fxSendChunk_);
+        fxSendPad_ = static_cast<std::size_t>(std::max<std::int64_t>(pad, 0));
+    }
+    assert(fxSendPad_ < fxSendChunk_ && "T5.4: the pad is a remainder below one chunk");
+    fxFreezePrimeSamples_ = 2u * static_cast<std::uint64_t>(spectralDelay_.getFFTSize());
+    fxFifoCapacity_ = std::bit_ceil(fxSendChunk_ + fxSendPad_ + kMaxBlockSamples);
+    fxFifoMask_ = fxFifoCapacity_ - 1u;
+
+    fxInL_.assign(fxFifoCapacity_, 0.0f);
+    fxInR_.assign(fxFifoCapacity_, 0.0f);
+    fxOutL_.assign(fxFifoCapacity_, 0.0f);
+    fxOutR_.assign(fxFifoCapacity_, 0.0f);
+    fxChunkL_.assign(fxSendChunk_, 0.0f);
+    fxChunkR_.assign(fxSendChunk_, 0.0f);
 
     // FR-009a's window, in samples at THIS rate - hence a member and not a
     // constant. std::llround, not a truncating cast: the window is a wall-clock
@@ -1801,9 +1825,9 @@ std::size_t Processor::nextCut(std::size_t from) const noexcept {
     if (!fxResetDue_) {
         return std::numeric_limits<std::size_t>::max();
     }
-    constexpr auto kChunk = static_cast<std::int64_t>(kFxSendChunkSamples);
+    const auto chunk = static_cast<std::int64_t>(fxSendChunk_);  // block-rate T5.4
     const std::int64_t absolute = callStartPos_ + static_cast<std::int64_t>(from);
-    const std::int64_t toBoundary = (kChunk - absolute % kChunk) % kChunk;
+    const std::int64_t toBoundary = (chunk - absolute % chunk) % chunk;
     return from + static_cast<std::size_t>(toBoundary);
 }
 
@@ -1819,13 +1843,17 @@ void Processor::onCut(std::size_t /*offset*/) noexcept {
     clearFifos();
 }
 
-// FR-033, in whole. AetherReverb::getLatencySamples() returns
-// `spectralEnabled_ ? diffusionFftSize_ : 0` (aether_reverb.h:2607-2613) and
-// makeSeraphisReverbConfig pins both, so this reports the CONSTANT 1024 from
-// construction onwards - before the first prepare, at every sample rate, and
-// after every parameter. There is no transition, hence no announcement (and no
-// IComponentHandler to make one on; plan §1.3 C-1/C-2). The 0 branch is only
-// reachable between construction and initialize(), or after terminate().
+// FR-033, in whole (amended by the block-rate audit, ruling R14 (a)).
+// AetherReverb::getLatencySamples() returns `spectralEnabled_ ? diffusionLatency_
+// : 0` and makeSeraphisReverbConfig pins the stage on at 1024 (the size at 44.1
+// kHz), so this reports the diffusion latency, equal in ms at every rate (23.22
+// ms: 1024 samples at 44.1 kHz, 1115 at 48, 2229 at 96, 4458 at 192 kHz) - 1024
+// before the first prepare, and the prepared rate's value after every
+// setupProcessing, unchanged by every parameter. It changes only with the rate,
+// which the host re-reads after setupProcessing; no parameter moves it, hence no
+// announcement (and no IComponentHandler to make one on; plan §1.3 C-1/C-2). The
+// 0 branch is only reachable between construction and initialize(), or after
+// terminate().
 uint32 PLUGIN_API Processor::getLatencySamples() {
     if (reverb_ == nullptr) {
         return 0;
@@ -2352,7 +2380,7 @@ void Processor::pushEffectsParams() noexcept {
     // "engaging 1430 alone is audible" - the point of FR-023a - fails for an
     // implementation that follows it literally.
     //
-    // So the engage waits until the send has consumed kFxFreezePrimeSamples of
+    // So the engage waits until the send has consumed fxFreezePrimeSamples_ of
     // LIVE bus (2 x kDefaultFFTSize = four hops = two analyses on wholly-live
     // frames = 42.7 ms at 48 kHz, far inside SC-007's 200 ms measurement point).
     // updateEffectsBypassState() ran earlier in THIS call (:946), so both the
@@ -2363,7 +2391,7 @@ void Processor::pushEffectsParams() noexcept {
     // COMPOSED value, so the deferred engage pushes exactly once.
     const bool freezeOn = effectsParams_.spectralFreeze.load(std::memory_order_relaxed);
     const bool freezeReady = freezeOn && (fxSendState_ == FxSendState::Active)
-                             && fxLiveSamplesSinceEngage_ >= kFxFreezePrimeSamples;
+                             && fxLiveSamplesSinceEngage_ >= fxFreezePrimeSamples_;
     if (first || freezeReady != lastPushedFxFreezeReady_) {  // ON CHANGE ONLY
         spectralDelay_.setFreezeEnabled(freezeReady);  // spectral_delay.h:479
         lastPushedFxFreezeReady_ = freezeReady;
@@ -2661,25 +2689,26 @@ void Processor::deliverBloomEvents() noexcept {
 // audio as four 512-blocks lands it at index 512. That is a PERMANENT one-hop
 // offset of the whole send, not a start-up transient - and the Seraphis chain is
 // documented block-size invariant. Hence: the component is called with a
-// CONSTANT kFxSendChunkSamples, never with a slice length (FR-003a).
+// CONSTANT fxSendChunk_ (the rate-scaled hop, 512 at 44.1 / 48 kHz, block-rate
+// T5.4), never with a slice length (FR-003a).
 // (Since T2.31, Ruinae audit R-150, SpectralDelay itself holds its wet stream
 // a fixed getLatencySamples() behind the input at any call length; the
 // accumulator is kept and its invariant below still holds.)
 //
-// THE INVARIANT, PROVED - not merely asserted. Let inLen be fxChunkFill_ and
-// outLen be fxOutFill_ after a slice. clearFifos() establishes inLen = 0,
-// outLen = 512 (the one-chunk pre-fill) and RE-establishes exactly that at every
-// clear. One slice of n samples gives inLen' = inLen + n, k = floor(inLen'/512)
-// chunks, inLen'' = inLen' - 512k, outLen'' = outLen + 512k - n. Substituting
-// outLen = 512 - inLen:
+// THE INVARIANT, PROVED - not merely asserted. Let C be fxSendChunk_, P be
+// fxSendPad_ (P < C), inLen be fxChunkFill_ and outLen be fxOutFill_ after a
+// slice. clearFifos() establishes inLen = 0, outLen = C + P (the pre-fill) and
+// RE-establishes exactly that at every clear. One slice of n samples gives
+// inLen' = inLen + n, k = floor(inLen'/C) chunks, inLen'' = inLen' - Ck,
+// outLen'' = outLen + Ck - n. Substituting outLen = C + P - inLen:
 //
-//     outLen'' = 512 - inLen - n + 512k = 512 - inLen''
+//     outLen'' = C + P - inLen - n + Ck = C + P - inLen''
 //
-// so fxChunkFill_ + fxOutFill_ == kFxSendChunkSamples at EVERY slice boundary,
-// inLen'' < 512 => outLen'' > 0, and the output FIFO can never underflow. The
-// pipeline delay is therefore exactly 512 samples IN EVERY PARTITION - the
-// property SC-017 tests, and the reason FR-005 keeps it out of the reported
-// latency (it is a delay's own delay, absorbed into the delay time).
+// so fxChunkFill_ + fxOutFill_ == C + P at EVERY slice boundary, inLen'' < C
+// => outLen'' > P >= 0, and the output FIFO can never underflow. The pipeline
+// delay is therefore exactly C + P samples IN EVERY PARTITION (512 at 44.1 kHz)
+// - the property SC-017 tests, and the reason FR-005 keeps it out of the
+// reported latency (it is a delay's own delay, absorbed into the delay time).
 //
 // The two assertions below GUARD that proof rather than restate it.
 // fxChunkFill_ and fxOutFill_ are std::size_t, so a violated invariant is not a
@@ -2691,26 +2720,26 @@ void Processor::deliverBloomEvents() noexcept {
 // is not a theoretical hazard.
 //
 // CAPACITY. Peak input occupancy before the chunk loop is
-// 511 + kMaxBlockSamples = 2559; peak output occupancy before the mix loop is
-// 512 + 2048 = 2560. kFxFifoCapacity = 4096 is a power of two, so the ring index
-// is a mask and never a modulo.
+// C - 1 + kMaxBlockSamples; peak output occupancy before the mix loop is
+// C + P + kMaxBlockSamples. fxFifoCapacity_ = bit_ceil of the latter (4096 at
+// 44.1 kHz) is a power of two, so the ring index is a mask and never a modulo.
 //
 // @par Real-Time Safety: allocation-free, lock-free, exception-free. Every
 //      buffer was sized once in setupProcessing() and is indexed through
 //      .data() / operator[], never .at() (which throws).
 void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
-    constexpr std::size_t kMask = kFxFifoCapacity - 1u;
+    const std::size_t mask = fxFifoMask_;
 
     // ---- clear -------------------------------------------------------------
     // AT THE TOP, and NEVER inside the chunk loop. Inside the loop the guard
-    // `fxChunkFill_ >= kFxSendChunkSamples` has ALREADY passed, so a clear that
+    // `fxChunkFill_ >= fxSendChunk_` has ALREADY passed, so a clear that
     // zeroes fxChunkFill_ is immediately followed by `-= 512` on a std::size_t,
     // which wraps to ~2^64, keeps the loop condition true forever and calls
     // SpectralDelay::process() without bound on the audio thread - a hard hang,
     // not a glitch (plan R-13).
     //
     // Block-rate T3.9 (BR-093): FR-008's deferred reset no longer fires here. Its
-    // firing point is the next ABSOLUTE multiple of kFxSendChunkSamples, a cut
+    // firing point is the next ABSOLUTE multiple of fxSendChunk_, a cut
     // the slicer makes through nextCut() / onCut(); the chunk grid itself is on
     // absolute time (anchorSendGrid), so that multiple is a fill-chunk boundary.
     // The seed-change clear below re-anchors the grid at this slice's absolute
@@ -2734,7 +2763,7 @@ void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
     // energy exit ends the window as soon as it has.
     const bool live = (fxSendState_ == FxSendState::Active);
     for (std::size_t i = 0; i < n; ++i) {
-        const std::size_t w = (fxInWrite_ + i) & kMask;
+        const std::size_t w = (fxInWrite_ + i) & mask;
         fxInL_[w] = live ? busL[i] : 0.0f;
         fxInR_[w] = live ? busR[i] : 0.0f;
     }
@@ -2742,35 +2771,35 @@ void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
     fxChunkFill_ += n;
 
     // ---- run ---------------------------------------------------------------
-    while (fxChunkFill_ >= kFxSendChunkSamples) {
-        for (std::size_t i = 0; i < kFxSendChunkSamples; ++i) {
-            const std::size_t r = (fxInRead_ + i) & kMask;
+    while (fxChunkFill_ >= fxSendChunk_) {
+        for (std::size_t i = 0; i < fxSendChunk_; ++i) {
+            const std::size_t r = (fxInRead_ + i) & mask;
             fxChunkL_[i] = fxInL_[r];
             fxChunkR_[i] = fxInR_[r];
         }
-        fxInRead_ += kFxSendChunkSamples;
-        fxChunkFill_ -= kFxSendChunkSamples;
+        fxInRead_ += fxSendChunk_;
+        fxChunkFill_ -= fxSendChunk_;
 
         // THE CONSTANT-LENGTH CALL. Never `n`.
-        spectralDelay_.process(fxChunkL_.data(), fxChunkR_.data(), kFxSendChunkSamples,
+        spectralDelay_.process(fxChunkL_.data(), fxChunkR_.data(), fxSendChunk_,
                                fxBlockCtx_);  // spectral_delay.h:315
         ++sendChunks_;                        // FR-041 clause 7 / FR-007
 
         // FR-009a's energy measurement, taken on what the send PRODUCED. Read
         // only by the Draining arm of updateEffectsBypassState().
         float peak = 0.0f;
-        for (std::size_t i = 0; i < kFxSendChunkSamples; ++i) {
+        for (std::size_t i = 0; i < fxSendChunk_; ++i) {
             peak = std::max({peak, std::fabs(fxChunkL_[i]), std::fabs(fxChunkR_[i])});
         }
         fxDrainPeak_ = peak;
 
-        for (std::size_t i = 0; i < kFxSendChunkSamples; ++i) {
-            const std::size_t w = (fxOutWrite_ + i) & kMask;
+        for (std::size_t i = 0; i < fxSendChunk_; ++i) {
+            const std::size_t w = (fxOutWrite_ + i) & mask;
             fxOutL_[w] = fxChunkL_[i];
             fxOutR_[w] = fxChunkR_[i];
         }
-        fxOutWrite_ += kFxSendChunkSamples;
-        fxOutFill_ += kFxSendChunkSamples;
+        fxOutWrite_ += fxSendChunk_;
+        fxOutFill_ += fxSendChunk_;
     }
 
     // ---- mix ---------------------------------------------------------------
@@ -2793,7 +2822,7 @@ void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
     // straddles a cell (wantsControlTick()); a settled value is flat.
     constexpr std::size_t kCell = Krate::DSP::SeraphisEngine::kControlChunkSamples;
     for (std::size_t i = 0; i < n; ++i) {
-        const std::size_t r = (fxOutRead_ + i) & kMask;
+        const std::size_t r = (fxOutRead_ + i) & mask;
         const std::size_t phase = (static_cast<std::size_t>(slicePos_) + i) % kCell;
         const float g = fxReturnGainSm_.at(phase + 1u);
         busL[i] += fxOutL_[r] * g;
@@ -2802,7 +2831,7 @@ void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
     fxOutRead_ += n;
     fxOutFill_ -= n;
 
-    assert(fxChunkFill_ + fxOutFill_ == kFxSendChunkSamples
+    assert(fxChunkFill_ + fxOutFill_ == fxSendChunk_ + fxSendPad_
            && "plan 3.1: inLen + outLen is invariant at every slice boundary");
 }
 
@@ -3214,25 +3243,25 @@ void Processor::clearFifos() noexcept {
     fxChunkFill_ = 0;
 
     fxOutRead_ = 0;
-    fxOutWrite_ = kFxSendChunkSamples;  // THE ONE-CHUNK PRE-FILL
-    fxOutFill_ = kFxSendChunkSamples;
+    fxOutWrite_ = fxSendChunk_ + fxSendPad_;  // THE ONE-CHUNK PRE-FILL (+ the T5.4 pad)
+    fxOutFill_ = fxSendChunk_ + fxSendPad_;
 }
 
 // Block-rate T3.9 (BR-093). The chunk grid on absolute time: the input FIFO
-// holds exactly `absolutePosition mod 512` unread samples, so the next chunk
-// completes on an absolute multiple of kFxSendChunkSamples in every partition.
+// holds exactly `absolutePosition mod fxSendChunk_` unread samples, so the next
+// chunk completes on an absolute multiple of fxSendChunk_ in every partition.
 // Only called where the send's input is silence or stale (an engage from
 // Bypassed: the drain fed the FIFO zeros; right after clearFifos()), so the
 // unread input is zeroed. The output side keeps the section 3.1 invariant: its
 // read position moves by the same amount, dropping the oldest unread output
 // samples (fill grows) or reading zeros placed before it (fill shrinks). The
-// rings are 4096 long and at most 512 samples are touched, so no unread sample
+// rings hold chunk + pad + a whole slice and at most one chunk is touched, so no unread sample
 // is overwritten. Unsigned wrap of the ring cursors is modulo 2^64, a multiple
 // of the power-of-two ring, so masking stays exact.
 void Processor::anchorSendGrid(std::int64_t absolutePosition) noexcept {
-    constexpr std::size_t kMask = kFxFifoCapacity - 1u;
-    constexpr auto kChunk = static_cast<std::int64_t>(kFxSendChunkSamples);
-    const auto target = static_cast<std::size_t>(((absolutePosition % kChunk) + kChunk) % kChunk);
+    const std::size_t mask = fxFifoMask_;
+    const auto chunk = static_cast<std::int64_t>(fxSendChunk_);
+    const auto target = static_cast<std::size_t>(((absolutePosition % chunk) + chunk) % chunk);
     if (fxChunkFill_ == target) {
         return;
     }
@@ -3241,27 +3270,27 @@ void Processor::anchorSendGrid(std::int64_t absolutePosition) noexcept {
     // input, all zero.
     fxInRead_ = fxInWrite_ - target;
     for (std::size_t i = 0; i < target; ++i) {
-        const std::size_t w = (fxInRead_ + i) & kMask;
+        const std::size_t w = (fxInRead_ + i) & mask;
         fxInL_[w] = 0.0f;
         fxInR_[w] = 0.0f;
     }
 
-    // Output: fill becomes kFxSendChunkSamples - target.
-    const std::size_t newOutFill = kFxSendChunkSamples - target;
+    // Output: fill becomes chunk + pad - target.
+    const std::size_t newOutFill = fxSendChunk_ + fxSendPad_ - target;
     if (newOutFill < fxOutFill_) {
         fxOutRead_ += fxOutFill_ - newOutFill;  // drop the oldest unread output
     } else {
         const std::size_t pad = newOutFill - fxOutFill_;
         fxOutRead_ -= pad;
         for (std::size_t i = 0; i < pad; ++i) {
-            const std::size_t r = (fxOutRead_ + i) & kMask;
+            const std::size_t r = (fxOutRead_ + i) & mask;
             fxOutL_[r] = 0.0f;
             fxOutR_[r] = 0.0f;
         }
     }
     fxChunkFill_ = target;
     fxOutFill_ = newOutFill;
-    assert(fxChunkFill_ + fxOutFill_ == kFxSendChunkSamples
+    assert(fxChunkFill_ + fxOutFill_ == fxSendChunk_ + fxSendPad_
            && "plan 3.1: inLen + outLen is invariant at every slice boundary");
 }
 

@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 
 namespace Krate::DSP {
 
@@ -112,15 +113,24 @@ namespace detail {
 }
 
 /// @brief Jot's per-loop damping coefficient a (the form y += a (x - y)) of
-/// effects/fdn_reverb.h, computed at the reference and mapped to fs with the
-/// same corner in Hz:
+/// effects/fdn_reverb.h, computed at the reference and mapped to fs by
+/// MAGNITUDE MATCH at 11.025 kHz (half the reference Nyquist):
 ///   L = loop x 44100, gDC = 10^(-3 L / (t60Dc x 44100)),
 ///   gNyq = 10^(-3 L / (t60Nyq x 44100)), ratio = clamp(gNyq / gDC, 0, 1)
 ///   (1 when gDC <= 1e-10), a44 = 2 ratio / (1 + ratio);
-///   a = a44 at 44.1 kHz, onePoleCoeffAtRate(a44, fs) elsewhere.
+///   a = a44 at 44.1 kHz (a branch); elsewhere the coefficient whose |H| at
+///   11.025 kHz equals the 44.1 kHz filter's: with G2 = |H44(11025 Hz)|^2,
+///   c = cos(2 pi 11025 / fs), p = 1 - G2 c, q = 1 - G2, the pole is
+///   b = (p - sqrt(p^2 - q^2)) / q = q / (p + sqrt(p^2 - q^2)) and a = 1 - b.
+/// Why not design 2.10's corner-in-Hz law (onePoleCoeffAtRate): the 44.1 kHz
+/// corner can sit above the reference Nyquist (FDN roomSize 0.5 / damping 0.5:
+/// a44 = 0.966, corner about 23.7 kHz). At 44.1 kHz that filter is a gentle
+/// tilt; kept in Hz at 192 kHz it becomes a real low-pass that loses 2.4x the
+/// dB per loop at 8 kHz, so the 8 kHz T60 fell 29 % (BR-044 ruling, 2026-12-09).
 /// Both decay times and the loop time are floored above 0. The result is
 /// clamped to [0, 1]: damping 0 gives ratio 1 and a = 1, a legal value in
-/// fdn_reverb.h's formula (design 2.10 wrote [0, 1)).
+/// fdn_reverb.h's formula (design 2.10 wrote [0, 1)). a44 = 0 returns 0 and
+/// G2 near 1 (no damping) returns 1, both by a branch.
 [[nodiscard]] inline double jotDampingCoeff(double t60Dc, double t60AtRefNyquist, double loopSeconds,
                                             double fs) noexcept {
     constexpr double kMinSeconds = 1e-9;
@@ -132,9 +142,27 @@ namespace detail {
     const double gNyq = std::pow(10.0, -3.0 * loopSamples / (t60AtRefNyquist * kVoicingReferenceRateHz));
     const double ratio = std::clamp((gDC > 1e-10) ? (gNyq / gDC) : 1.0, 0.0, 1.0);
     const double a44 = std::clamp(2.0 * ratio / (1.0 + ratio), 0.0, 1.0);
-    if (detail::flooredRateHz(fs) == kVoicingReferenceRateHz)
+    fs = detail::flooredRateHz(fs);
+    if (fs == kVoicingReferenceRateHz)
         return a44;
-    return std::clamp(onePoleCoeffAtRate(a44, fs), 0.0, 1.0);
+    if (a44 <= 0.0)
+        return 0.0;
+    // |H44|^2 at 11.025 kHz, where w = pi / 2 at 44.1 kHz and cos(w) = 0:
+    // a44^2 / (1 + b44^2).
+    const double b44 = 1.0 - a44;
+    const double g2 = std::clamp(a44 * a44 / (1.0 + b44 * b44), 0.0, 1.0);
+    const double q = 1.0 - g2;
+    constexpr double kNoDampingEpsilon = 1e-12;
+    if (q <= kNoDampingEpsilon)
+        return 1.0;
+    // Written without cancellation (a44 can be 1e-4, G2 1e-8): 1 - c as
+    // 2 sin^2(w / 2), p - q = G2 (1 - c), and a = 1 - b = (p - q + s) / (p + s).
+    const double sinHalf = std::sin(std::numbers::pi * (0.5 * kVoicingReferenceNyquistHz) / fs);
+    const double oneMinusC = 2.0 * sinHalf * sinHalf;
+    const double pMinusQ = g2 * oneMinusC;
+    const double p = q + pMinusQ;  // = 1 - G2 c >= q > 0
+    const double s = std::sqrt(std::max(pMinusQ * (p + q), 0.0));
+    return std::clamp((pMinusQ + s) / (p + s), 0.0, 1.0);
 }
 
 // =============================================================================

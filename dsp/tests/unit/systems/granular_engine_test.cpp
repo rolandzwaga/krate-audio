@@ -6,8 +6,11 @@
 
 #include <krate/dsp/systems/granular_engine.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <numbers>
 #include <vector>
 
 using namespace Krate::DSP;
@@ -555,3 +558,61 @@ TEST_CASE("GranularEngine output gain scaling prevents explosion", "[systems][gr
     }
 }
 
+// =============================================================================
+// Sample-rate invariance (block-rate audit RULE-1209-GRANULAR-RATE-PEAK, T5.69)
+// =============================================================================
+
+namespace {
+
+struct GrainSumLevel {
+    double peakDb = 0.0;
+    double rmsDb = 0.0;
+};
+
+/// Renders a fixed grain pattern (fixed seed, no jitter, no spray: every grain starts at the same time in ms,
+/// reads the same position in ms at the same pitch) over a 330 Hz sine for 3 s, and returns the peak and RMS of
+/// the summed grains (both channels).
+GrainSumLevel renderFixedGrainPattern(double sampleRate) {
+    GranularEngine engine;
+    engine.prepare(sampleRate);
+    engine.setGrainSize(200.0f);
+    engine.setDensity(37.0f);
+    engine.setPosition(1500.0f);
+    engine.setPitch(5.0f);
+    engine.setJitter(0.0f);
+    engine.seed(777);
+    engine.reset();
+
+    const auto n = static_cast<std::size_t>(3.0 * sampleRate);
+    double peak = 0.0;
+    double sumSq = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / sampleRate;
+        const auto x = static_cast<float>(0.4 * std::sin(2.0 * std::numbers::pi * 330.0 * t));
+        float outL = 0.0f;
+        float outR = 0.0f;
+        engine.process(x, x, outL, outR);
+        peak = std::max(peak, static_cast<double>(std::max(std::abs(outL), std::abs(outR))));
+        sumSq += static_cast<double>(outL) * outL + static_cast<double>(outR) * outR;
+    }
+    return {.peakDb = 20.0 * std::log10(std::max(peak, 1e-12)),
+            .rmsDb = 10.0 * std::log10(std::max(sumSq / (2.0 * static_cast<double>(n)), 1e-24))};
+}
+
+}  // namespace
+
+TEST_CASE("GranularEngine grain-sum peak and RMS match 44.1 kHz at every rate",
+          "[systems][granular-engine][layer3][rate]") {
+    // B2/B3: the same grain pattern does the same thing in physical units at every rate; 44.1 kHz is the
+    // reference. Bars as the block-rate probe's rate check (peak_db and rms_db within 0.5 dB of 44.1 kHz).
+    const GrainSumLevel ref = renderFixedGrainPattern(44100.0);
+    REQUIRE(ref.rmsDb > -40.0);  // the pattern is audible: not a comparison of two silences
+
+    for (const double rate : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        CAPTURE(rate);
+        const GrainSumLevel got = renderFixedGrainPattern(rate);
+        CAPTURE(ref.peakDb, got.peakDb, ref.rmsDb, got.rmsDb);
+        CHECK(std::abs(got.peakDb - ref.peakDb) <= 0.5);
+        CHECK(std::abs(got.rmsDb - ref.rmsDb) <= 0.5);
+    }
+}

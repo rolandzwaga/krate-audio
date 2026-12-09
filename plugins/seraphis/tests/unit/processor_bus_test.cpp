@@ -20,6 +20,8 @@
 #include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/vstspeaker.h"
 
+#include <krate/dsp/core/rate_reference.h>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -188,7 +190,9 @@ TEST_CASE("Phase 10 does not change reported latency", "[seraphis][processor][ef
 
         // setupProcessing() is where the send is prepared and seeded (FR-004,
         // FR-027). Re-preparing at a different rate must still report exactly
-        // the reverb's value - the constant 1024 - and never fftSize + hop.
+        // the reverb's value - 23.22 ms, i.e. 1024 at 44.1 kHz and 1115 at the
+        // 48 kHz `baseline` (block-rate T5.5, ruling R14 (a)) - and never
+        // fftSize + hop.
         REQUIRE(fx.proc->setActive(false) == kResultOk);  // host-legal order
         ProcessSetup setup{};
         setup.processMode = kRealtime;
@@ -198,7 +202,10 @@ TEST_CASE("Phase 10 does not change reported latency", "[seraphis][processor][ef
         REQUIRE(fx.proc->setupProcessing(setup) == kResultOk);
         REQUIRE(fx.proc->setActive(true) == kResultOk);
 
-        REQUIRE(fx.proc->getLatencySamples() == baseline);
+        const auto expectedAt48k = static_cast<uint32>(Krate::DSP::referenceScaledSamples(1024.0, 48000.0));
+        const auto expectedAt44k1 = static_cast<uint32>(Krate::DSP::referenceScaledSamples(1024.0, 44100.0));
+        REQUIRE(baseline == expectedAt48k);
+        REQUIRE(fx.proc->getLatencySamples() == expectedAt44k1);
         REQUIRE(fx.proc->getLatencySamples()
                 == static_cast<uint32>(reverb->getLatencySamples()));
     }

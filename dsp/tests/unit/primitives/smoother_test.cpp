@@ -2163,3 +2163,69 @@ TEST_CASE("BR-250 OnePoleSmoother advanceSamples equals process() under every pa
         }
     }
 }
+
+// =============================================================================
+// Run 9's 44.1 kHz reference moves (block-rate audit T5.70): the delay-time
+// smoothers whose float state stalled short of its target in the 44.1 kHz
+// fingerprint scenarios (PingPong/Slow_Motion, Tape/Vintage_Dub, Ruinae
+// Arp_Tilt_Cascade). Each completes exactly now; the pre-T5.27 float step
+// (transcribed below) sat a fraction of a sample short for the rest of the
+// render, so every echo was read through linear interpolation at that fraction.
+// =============================================================================
+
+TEST_CASE("T5.70 run-9 delay-time smoothers reach the targets the float state stalled short of",
+          "[smoother][onepole][sample_rate]") {
+    struct Site {
+        const char* name;
+        float timeMs;
+        float start;
+        float target;
+        float samplesPerUnit;  // 44.1 for a target in ms, 1 for a target in samples
+    };
+    constexpr float kRate = 44100.0f;
+    const std::array<Site, 9> sites{{
+        {"PingPongDelay::timeSmoother_ (PingPong/Slow_Motion)", 20.0f, 500.0f, 1000.0f, 44.1f},
+        {"TapeDelay motor, 100 ms inertia (Tape/Vintage_Dub)", 100.0f, 0.0f, 20.0f, 44.1f},
+        {"TapManager tap delay, head 1 (Tape/Vintage_Dub)", 20.0f, 0.0f, 882.0f, 1.0f},
+        {"TapManager tap delay, head 2 (Tape/Vintage_Dub)", 20.0f, 0.0f, 1323.0f, 1.0f},
+        {"TapManager tap delay, head 3 (Tape/Vintage_Dub)", 20.0f, 0.0f, 1764.0f, 1.0f},
+        {"TapeDelay motor, 300 ms inertia (Arp_Tilt_Cascade)", 300.0f, 0.0f, 250.0f, 44.1f},
+        {"TapManager tap delay, head 1 (Arp_Tilt_Cascade)", 20.0f, 0.0f, 11025.0f, 1.0f},
+        {"TapManager tap delay, head 2 (Arp_Tilt_Cascade)", 20.0f, 0.0f, 16537.5f, 1.0f},
+        {"TapManager tap delay, head 3 (Arp_Tilt_Cascade)", 20.0f, 0.0f, 22050.0f, 1.0f},
+    }};
+    const auto renderSamples = static_cast<size_t>(3.0f * kRate);  // the fingerprint render length
+
+    for (const Site& site : sites) {
+        OnePoleSmoother s;
+        s.configure(site.timeMs, kRate);
+        s.snapTo(site.start);
+        s.setTarget(site.target);
+
+        // The pre-T5.27 step: float state, float coefficient, denormals flushed.
+        const float coeff = calculateOnePolCoefficient(site.timeMs, kRate);
+        float floatState = site.start;
+        size_t floatStalledAt = 0;
+        for (size_t i = 0; i < renderSamples; ++i) {
+            (void)s.process();
+            if (std::abs(floatState - site.target) < kCompletionThreshold) {
+                floatState = site.target;
+                continue;
+            }
+            const float next = detail::flushDenormal(site.target + coeff * (floatState - site.target));
+            if (next == floatState && floatStalledAt == 0) {
+                floatStalledAt = i;
+            }
+            floatState = next;
+        }
+        const float floatGapSamples = (floatState - site.target) * site.samplesPerUnit;
+        INFO(site.name << ": target " << site.target << ", double state " << s.getCurrentValue() << ", float state "
+                       << floatState << " (" << floatGapSamples << " samples short, stalled from sample "
+                       << floatStalledAt << " of " << renderSamples << ")");
+        CHECK(s.isComplete());
+        CHECK(s.getCurrentValue() == site.target);
+        // The float state never completed: it sat short of the target for the rest of the render.
+        CHECK(std::abs(floatState - site.target) >= kCompletionThreshold);
+        CHECK(floatStalledAt > 0);
+    }
+}

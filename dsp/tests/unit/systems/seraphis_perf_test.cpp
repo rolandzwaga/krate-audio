@@ -269,6 +269,7 @@
 
 #include <krate/dsp/core/env_curve.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/effects/aether_reverb.h>
 #include <krate/dsp/primitives/envelope_utils.h>
 #include <krate/dsp/processors/growth_envelope.h>
@@ -1319,11 +1320,12 @@ TEST_CASE("SeraphisEngine_FullPolyCpuBudget", "[.perf][systems][seraphis]")
         REQUIRE(subject.engine->getVoice(v).stateFinite());
     }
     // AetherReverb configuration (c): the 32-resonator ceiling really is driven,
-    // and the spectral stage really is running @4096 (its latency is the
-    // observable that proves the FFT size).
+    // and the spectral stage really is running @4096 (its latency, 4096 in
+    // 44.1 kHz ms since block-rate T5.5, is the observable that proves the FFT size).
     REQUIRE(subject.reverb->getActiveBloomResonatorCount()
             == static_cast<std::size_t>(AetherReverb::kMaxBloomResonators));
-    REQUIRE(subject.reverb->getLatencySamples() == std::size_t{4096});
+    REQUIRE(subject.reverb->getLatencySamples()
+            == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(4096.0, kSr48)));
     REQUIRE(subject.reverb->isShimmerActive());
     REQUIRE(subject.reverb->getNonFiniteRecoveryCount() == 0u);
     // The macros are at the FR-060 neutral and were applied ONCE (see the

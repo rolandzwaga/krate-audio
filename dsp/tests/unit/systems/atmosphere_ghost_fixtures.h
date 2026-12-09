@@ -473,19 +473,33 @@ inline constexpr std::size_t kBaseCommitCaptureCapacity = 1048576u;
 
 /// @brief Base-commit fingerprint of Fixture A's left channel.
 /// @see PROVENANCE above. Consumed ONLY via `compareFingerprints(...)`.
+/// RE-PINNED (block-rate audit T5.69, user ruling 2026-12-09 "store
+/// readPosition as a double, and take scheduler option (a), carrying the
+/// remainder"): GrainScheduler now carries each interval's fractional
+/// remainder, so each grain interval keeps its sub-sample part (the onsets
+/// move by under one sample per interval) and the density is exact. A DELIBERATE change to what Fixture A
+/// renders: the previous constant read worst metric relative error 1.28e-02
+/// (the peak, +0.11 dB; rms -0.01 %, meanAbs -0.01 %, total variation
+/// -0.07 %) and the checkpoint samples moved with the onsets; every counter
+/// (grains born / retired / skipped, the RNG state) is unchanged. Harvested
+/// inside dsp_systems_tests by clause 1's own paste-ready printer
+/// ('dsp_systems_tests.exe "AtmosphereGhost_DefaultInert"'), re-harvested by
+/// the run-10 batch verifier after T5.6 was backed out (the blur latency at
+/// 48 kHz is 1024 samples again, kBaseCommitLatencySamples). Same machine and
+/// toolchain as the PROVENANCE above.
 inline constexpr Krate::DSP::TestUtils::RenderFingerprint kBaseCommitFingerprint{
-    .rms = 0.045187897370990084,
-    .peak = 0.33692830801010132,
-    .meanAbs = 0.032592553826707081,
-    .totalVariation = 10665.913020271684,
-    .checkpoints = {0.0f,           0.0f,           0.0106146391f,  -0.0268118661f,
-                    0.0180485547f,  -0.0440961868f, 0.0131073035f,  -0.0413083509f,
-                    0.00852230657f, 0.0368464105f,  0.0120678088f,  0.0335803144f,
-                    -0.120695569f,  0.0142731145f,  -0.0414592922f, -0.0222398806f,
-                    0.0609053336f,  -0.0864504129f, 0.00113214867f, 0.0223359391f,
-                    0.0264347196f,  -0.0045719496f, -0.0384042189f, -0.0134430099f,
-                    -0.0516529046f, -0.0402912796f, -0.108581103f,  0.0112841651f,
-                    0.0489074551f,  0.0338527374f,  -0.0236443058f, -0.0199564919f}};
+    .rms = 0.045183106479701023,
+    .peak = 0.34125009179115295,
+    .meanAbs = 0.032590318279716327,
+    .totalVariation = 10658.23897755181,
+    .checkpoints = {0.00000000f, 0.00000000f, 0.0101244142f, -0.0216501039f,
+                    0.0209662225f, -0.0380682126f, 0.0264465623f, -0.0414274409f,
+                    0.0180797391f, 0.0376755260f, 0.00903986674f, 0.0306560025f,
+                    -0.119966231f, 0.0225804504f, -0.0552465506f, -0.0109598078f,
+                    0.0427919589f, -0.0886159390f, 0.00875604432f, -0.0119912094f,
+                    0.0228737090f, 0.00354874087f, -0.0459382497f, -0.0308371074f,
+                    -0.0669058859f, -0.0304763243f, -0.0846644938f, -0.00289781648f,
+                    0.0522602834f, 0.0337268859f, -0.0210014582f, -0.0260162745f}};
 
 /// `getGrainRngState()` (`atmosphere_engine.h:1118`) after Fixture A.
 /// SC-001 clause 2's no-trigger arm compares this as an INTEGER, at

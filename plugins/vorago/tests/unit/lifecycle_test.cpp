@@ -19,6 +19,7 @@
 #include "vorago_test_fixture.h"
 
 #include <allocation_detector.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <vst_event_list.h>
 #include <vst_param_changes.h>
 
@@ -105,7 +106,13 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
                 first = false;
             }
 
-            REQUIRE(p.getLatencySamples() == 3072u);
+            // The cavern half is 1024 samples in 44.1 kHz milliseconds at every rate
+            // (block-rate audit T5.5, ruling R14 (a)); 3072 is the 44.1 kHz total.
+            REQUIRE(p.cavernForTest()->getLatencySamples() ==
+                    static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, sr)));
+            if (sr == 44100.0) {
+                REQUIRE(p.getLatencySamples() == 3072u);
+            }
             REQUIRE(p.getLatencySamples() ==
                     p.engineForTest()->getLatencySamples() +
                         p.cavernForTest()->getLatencySamples());
@@ -117,6 +124,7 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
         fx.prepare(48000.0, 2048);
         REQUIRE(p.setActive(false) == Steinberg::kResultOk);
         REQUIRE(p.setActive(true) == Steinberg::kResultOk);
+        const Steinberg::uint32 latencyAt48k = p.getLatencySamples();
 
         Krate::Test::ParameterChanges pc;
         for (const Steinberg::Vst::ParamID id : kAllParamIds) {
@@ -124,7 +132,11 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
         }
         fx.reserveCapture(512);
         REQUIRE(fx.processBlock(512, nullptr, &pc) == Steinberg::kResultOk);
-        REQUIRE(p.getLatencySamples() == 3072u);
+        REQUIRE(p.cavernForTest()->getLatencySamples() ==
+                static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, 48000.0)));
+        REQUIRE(p.getLatencySamples() == latencyAt48k);
+        REQUIRE(p.getLatencySamples() ==
+                p.engineForTest()->getLatencySamples() + p.cavernForTest()->getLatencySamples());
     }
 
     SECTION("DegenerateShapes") {  // SC-021

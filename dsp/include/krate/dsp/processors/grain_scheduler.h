@@ -73,7 +73,10 @@ public:
     [[nodiscard]] bool process() noexcept {
         samplesUntilNextGrain_ -= 1.0f;
 
-        if (samplesUntilNextGrain_ <= 0.0f) {
+        // The next interval is added to what is left of this one, so the
+        // fractional remainder carries and the density is exact at every rate;
+        // '<' keeps an integer interval at exactly that many samples.
+        if (samplesUntilNextGrain_ < 0.0f) {
             // Time for a new grain
             if (mode_ == SchedulingMode::Asynchronous && jitter_ > 0.0f) {
                 // Add user-controllable jitter for stochastic timing
@@ -81,10 +84,10 @@ public:
                 // jitter_ = 1: ±50% variation (maximum randomness)
                 const float randomOffset = rng_.nextFloat();  // -1 to +1
                 const float jitterRange = jitter_ * 0.5f;     // Max ±50%
-                samplesUntilNextGrain_ = interonsetSamples_ * (1.0f + randomOffset * jitterRange);
+                samplesUntilNextGrain_ += interonsetSamples_ * (1.0f + randomOffset * jitterRange);
             } else {
                 // Regular intervals (sync mode or jitter = 0)
-                samplesUntilNextGrain_ = interonsetSamples_;
+                samplesUntilNextGrain_ += interonsetSamples_;
             }
             return true;
         }

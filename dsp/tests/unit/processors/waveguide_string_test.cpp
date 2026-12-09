@@ -2391,6 +2391,38 @@ TEST_CASE("BR-087 WaveguideString: a low note excites its whole loop at every ra
         }
     }
 
+    SECTION("brightness 0, 0.5 and 1: 45 and 110 Hz level matches 44.1 kHz within 0.5 dB at every rate")
+    {
+        // T5.67 (RULE-1208-WAVEGUIDE-ONSET-LEVEL): the onset level (first
+        // 100 ms) across the brightness range, at every rate above 44.1 kHz.
+        const auto renderRmsAt = [](double fs, float f0, float brightness) {
+            Krate::DSP::WaveguideString ws;
+            ws.prepare(fs);
+            ws.prepareVoice(0);
+            ws.setBrightness(brightness);
+            ws.noteOn(f0, 1.0f);
+            const auto n = static_cast<size_t>(std::lround(0.1 * fs));
+            double sumSq = 0.0;
+            for (size_t i = 0; i < n; ++i) {
+                const double y = static_cast<double>(ws.process(0.0f));
+                sumSq += y * y;
+            }
+            return std::sqrt(sumSq / static_cast<double>(n));
+        };
+        for (const float f0 : {45.0f, 110.0f}) {
+            for (const float brightness : {0.0f, 0.5f, 1.0f}) {
+                const double ref = renderRmsAt(44100.0, f0, brightness);
+                REQUIRE(ref > 0.0);
+                for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+                    const double dB = 20.0 * std::log10(renderRmsAt(fs, f0, brightness) / ref);
+                    INFO("f0 " << f0 << " Hz, brightness " << brightness << ", fs " << fs << " Hz: " << dB
+                         << " dB vs 44.1 kHz");
+                    CHECK(std::abs(dB) <= 0.5);
+                }
+            }
+        }
+    }
+
     SECTION("no allocation in noteOn")
     {
         Krate::DSP::WaveguideString ws;
@@ -2449,6 +2481,50 @@ TEST_CASE("T5.49 WaveguideString: the loop's decay per period matches 44.1 kHz a
                      << " Hz: " << d << " dB/period, 44.1 kHz " << ref);
                 CHECK(std::abs(d - ref) <= 0.1);
             }
+        }
+    }
+}
+
+// T5.59 (RULE-1207-WAVEGUIDE-READ-DAMPING): with brightness 0 the loss filter is
+// a pure gain and the only damping in the loop is the linear fractional read,
+// |(1 - d) + d e^-jw| per pass, whose fraction d of the loop length is a
+// different number at every rate (45 Hz: 0 at 44.1 kHz, 0.67 at 48 kHz). The
+// loop's decay per period matches 44.1 kHz within 0.1 dB at every rate.
+TEST_CASE("T5.59 WaveguideString: the linear read damps the same per period as 44.1 kHz at every rate",
+          "[processors][waveguide_string][sample_rate]")
+{
+    const auto decayPerPeriodDb = [](double fs, float f0) {
+        Krate::DSP::WaveguideString ws;
+        ws.prepare(fs);
+        ws.prepareVoice(0);
+        ws.setBrightness(0.0f);
+        ws.noteOn(f0, 1.0f);
+        const double period = fs / static_cast<double>(f0);
+        // Whole periods, at least 20 ms (as in T5.49's check).
+        const auto win = static_cast<size_t>(std::lround(
+            std::ceil(0.02 * static_cast<double>(f0)) * period));
+        const auto start1 = static_cast<size_t>(std::lround(0.02 * fs));
+        const auto start2 = start1 + static_cast<size_t>(std::lround(0.2 * fs));
+        std::vector<float> y(start2 + win);
+        for (auto& s : y)
+            s = ws.process(0.0f);
+        const auto rms = [&y, win](size_t from) {
+            double sumSq = 0.0;
+            for (size_t i = from; i < from + win; ++i)
+                sumSq += static_cast<double>(y[i]) * static_cast<double>(y[i]);
+            return std::sqrt(sumSq / static_cast<double>(win));
+        };
+        const double periods = static_cast<double>(start2 - start1) / period;
+        return 20.0 * std::log10(rms(start2) / rms(start1)) / periods;
+    };
+
+    for (const float f0 : {45.0f, 110.0f, 440.0f}) {
+        const double ref = decayPerPeriodDb(44100.0, f0);
+        for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            const double d = decayPerPeriodDb(fs, f0);
+            INFO("f0 " << f0 << " Hz, brightness 0, fs " << fs << " Hz: " << d
+                 << " dB/period, 44.1 kHz " << ref);
+            CHECK(std::abs(d - ref) <= 0.1);
         }
     }
 }

@@ -501,6 +501,13 @@ Membrum::State::KitSnapshot rawSnapshot(const std::vector<char>& v5)
 // metric error 0.011), checkpoints by up to 0.0014; the snare: rms -0.98 %,
 // peak -5.6 % (0.21009 -> 0.19840, worst metric error 0.056), total variation
 // +1.0 %, checkpoints by up to 0.009.
+// Snare re-captured after block-rate fix plan T5.25 (BR-119, user ruling
+// 2026-12-07): calcEnvCoefficients and both envelope classes compute their
+// one-pole coefficients and stage state in double, so the snare's envelopes no
+// longer carry float32 rounding in 1 - coef. The snare: rms -0.02 %, peak
+// -0.05 % (0.19840 -> 0.19830), total variation -0.07 % (29.881 -> 29.860,
+// worst metric error 7.1e-4), checkpoints by up to 1.9e-5. The kick stayed
+// within tolerance and was not re-captured.
 RenderFingerprint fixtureFingerprint36()
 {
     RenderFingerprint fp;
@@ -522,13 +529,13 @@ RenderFingerprint fixtureFingerprint36()
 RenderFingerprint fixtureFingerprint38()
 {
     RenderFingerprint fp;
-    fp.rms = 0.011358919;
-    fp.peak = 0.198401958;
-    fp.meanAbs = 0.00206407823;
-    fp.totalVariation = 29.8809981;
-    fp.checkpoints = {-7.86471235e-12f, 0.0458229333f, 0.0123487851f, -0.00133689202f,
-                      -0.000330851035f, 0.000193468179f, 6.14662058e-05f, 2.44637681e-06f,
-                      6.21402521e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    fp.rms = 0.0113562532;
+    fp.peak = 0.198300019;
+    fp.meanAbs = 0.0020637406;
+    fp.totalVariation = 29.859868;
+    fp.checkpoints = {-7.86471756e-12f, 0.0458035581f, 0.0123443836f, -0.00133636978f,
+                      -0.000330928393f, 0.000193319691f, 6.20927749e-05f, 2.83591771e-06f,
+                      7.10878822e-08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     return fp;

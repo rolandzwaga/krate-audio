@@ -1021,7 +1021,6 @@ public:
         // the only way into stage 0 on this voice.
         if (mse_.getState() == MultiStageEnvState::Idle) {
             attackStartLevel_ = mse_.getOutput();
-            attackSamples_ = 0u;
         }
         mse_.gate(true);                           // multi_stage_envelope.h:99
         if (envMode_ == EnvelopeMode::Growth) {
@@ -1964,7 +1963,6 @@ private:
         }
         mse_.reset();
         attackStartLevel_ = 0.0f;
-        attackSamples_ = 0u;
         growth_.reset();
         for (auto& s : sched_) {
             s.reset();
@@ -2057,25 +2055,20 @@ private:
     }
 
     /// FR-016 option (b): reshape stage 0 to e0 + span * u^n, where u is the
-    /// stage's elapsed fraction from the voice's OWN sample count (mirroring
-    /// enterStage()'s total, multi_stage_envelope.h:378-379), span = stage-0
-    /// level - e0, n = kAttackShapePower. u is NOT taken from the envelope's
-    /// Linear output: its float phase accumulator ends about 1 % short of the
-    /// target over 20 s at 48 kHz and snaps on completion (:334-337), and u^n
-    /// turns that 1 % into a 7 % step at the stage-0 -> stage-1 boundary (T041
-    /// clause 2 at n = 6, 2026-10-02). With the count, u reaches 1 on the very
-    /// sample the envelope completes, so both ends are continuous: u = 0 gives
-    /// e0 and u = 1 gives the stage-0 level. Identity when the stage does not
-    /// rise (span <= 1e-6). u^n by repeated multiplication - no pow.
-    [[nodiscard]] float shapeAttack(float e, std::uint32_t samplesIntoStage) const noexcept {
+    /// stage's elapsed fraction, span = stage-0 level - e0, n = kAttackShapePower.
+    /// u is the envelope's own progress, MultiStageEnvelope::getStageProgress():
+    /// its integer sample count over the stage's total, so it is exact at any
+    /// stage length and rate and reaches 1 on the very sample the envelope
+    /// completes (BR-119). Both ends are continuous: u = 0 gives e0 and u = 1
+    /// gives the stage-0 level. Identity when the stage does not rise
+    /// (span <= 1e-6). u^n by repeated multiplication - no pow.
+    [[nodiscard]] float shapeAttack(float e) const noexcept {
         const float e0 = attackStartLevel_;
         const float span = stageLevel_[0] - e0;
         if (span <= 1.0e-6f) {
             return e;
         }
-        const float total = std::max(
-            1.0f, std::round(stageTimeMs_[0] * 0.001f * static_cast<float>(sampleRate_)));
-        const float u = std::min(1.0f, static_cast<float>(samplesIntoStage) / total);
+        const auto u = static_cast<float>(mse_.getStageProgress());
         float un = u;
         for (int k = 1; k < kAttackShapePower; ++k) {
             un *= u;
@@ -2696,8 +2689,7 @@ private:
             for (std::size_t s = 0; s < n; ++s) {
                 float e = mse_.process();  // multi_stage_envelope.h:223
                 if (mse_.getCurrentStage() == 0 && mse_.getState() == MultiStageEnvState::Running) {
-                    ++attackSamples_;  // the envelope's own counter, mirrored (:331)
-                    e = shapeAttack(e, attackSamples_);  // FR-016 option (b)
+                    e = shapeAttack(e);  // FR-016 option (b)
                 }
                 const float g = velocity_ * e;
                 excL_[s] *= g;
@@ -2951,7 +2943,6 @@ private:
     float velocity_ = 1.0f;
     float envOutput_ = 0.0f;
     float attackStartLevel_ = 0.0f;  // FR-016: the envelope's level at stage-0 entry
-    std::uint32_t attackSamples_ = 0u;  // FR-016: samples rendered inside stage 0
 
     // --- silence carry (the D3 anti-click tail) ------------------------------
     float fadeTailL_ = 0.0f;

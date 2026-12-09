@@ -1222,3 +1222,76 @@ TEST_CASE("FDNReverb: size 1, damping 0 stays bounded under 60 s of noise (R-220
     CHECK(rms[5] <= 1.1 * rms[2]);
     CHECK(rms[5] < 10.0);
 }
+
+// ==============================================================================
+// BR-044 (block-rate audit T5.18): the in-loop damping one-pole was derived from
+// the Jot gains at the RUNNING rate's Nyquist, so its corner sat at a fixed
+// fraction of the rate and the HF decay in Hz grew with the rate (8 kHz T60
+// +64 % at 96 kHz, +93 % at 192 kHz by hand). B2: the tail length is the same
+// within 10 % at every rate, band by band; B3: 44.1 kHz is the reference.
+// Stimulus: a unit click at t = 0 in both channels, 12 s rendered wet only;
+// per octave band, a Schroeder T20 fit (TestUtils::schroederT60) of 10 ms hops.
+// ==============================================================================
+
+namespace {
+
+constexpr std::array<double, 4> kBr044BandsHz = {250.0, 1000.0, 4000.0, 8000.0};
+
+std::array<double, 4> measureFdnBandT60s(double sampleRate) {
+    auto reverb = std::make_unique<FDNReverb>();
+    reverb->prepare(sampleRate);
+    ReverbParams params;
+    params.roomSize = 0.5f;
+    params.damping = 0.5f;
+    params.mix = 1.0f;
+    params.width = 1.0f;
+    params.modDepth = 0.0f;
+    reverb->setParams(params);
+
+    const auto total = static_cast<size_t>(std::llround(12.0 * sampleRate));
+    std::vector<float> left(total, 0.0f);
+    std::vector<float> right(total, 0.0f);
+    left[0] = 1.0f;
+    right[0] = 1.0f;
+    for (size_t offset = 0; offset < total; offset += 512) {
+        const size_t n = std::min<size_t>(512, total - offset);
+        reverb->processBlock(left.data() + offset, right.data() + offset, n);
+    }
+
+    const auto hop = static_cast<size_t>(std::llround(0.01 * sampleRate));
+    const double hopSeconds = static_cast<double>(hop) / sampleRate;
+    std::array<double, 4> t60{};
+    for (size_t b = 0; b < kBr044BandsHz.size(); ++b) {
+        auto octave = TestUtils::makeOctaveBand(sampleRate, kBr044BandsHz[b]);
+        std::vector<double> energy;
+        for (size_t start = 0; start + hop <= total; start += hop) {
+            double e = 0.0;
+            for (size_t i = start; i < start + hop; ++i) {
+                const float y = octave.process(0.5f * (left[i] + right[i]));
+                e += static_cast<double>(y) * y;
+            }
+            energy.push_back(e);
+        }
+        t60[b] = TestUtils::schroederT60(energy, hopSeconds);
+    }
+    return t60;
+}
+
+} // namespace
+
+TEST_CASE("FDNReverb: per-band decay time is the same in Hz at every rate (BR-044)",
+          "[fdn_reverb][rate]") {
+    const std::array<double, 4> ref = measureFdnBandT60s(44100.0);
+    for (size_t b = 0; b < kBr044BandsHz.size(); ++b) {
+        INFO("44.1 kHz, " << kBr044BandsHz[b] << " Hz octave: T60 " << ref[b] << " s");
+        REQUIRE(ref[b] > 0.0);
+    }
+    for (double sr : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const std::array<double, 4> t60 = measureFdnBandT60s(sr);
+        for (size_t b = 0; b < kBr044BandsHz.size(); ++b) {
+            INFO("rate " << sr << " Hz, " << kBr044BandsHz[b] << " Hz octave: T60 " << t60[b]
+                         << " s vs " << ref[b] << " s at 44.1 kHz");
+            CHECK(std::abs(t60[b] - ref[b]) <= 0.10 * ref[b]);
+        }
+    }
+}

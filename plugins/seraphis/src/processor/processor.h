@@ -37,6 +37,7 @@
 
 #include <krate/dsp/core/block_context.h>      // Phase 10 FR-030: SpectralDelay::process's 4th arg
 #include <krate/dsp/core/crossfade_utils.h>     // Phase 10 C-5: equalPowerGains (the azimuth pan law)
+#include <krate/dsp/core/rate_reference.h>      // block-rate T5.4: the send's lateness in ms
 #include <krate/dsp/effects/aether_reverb.h>
 #include <krate/dsp/effects/spectral_delay.h>   // Phase 10 C-1 step 4: the send
 #include <krate/dsp/primitives/grid_delivered_value.h>  // block-rate T3.8: the class-(b) values
@@ -175,6 +176,9 @@ inline constexpr float kAetherDepthSmoothMs = 300.0f;
 /// audio delivered as one 2048-sample call and as four 512-sample calls comes
 /// back a whole hop apart - permanently. This IS the component's hop at
 /// kDefaultFFTSize = 1024 (`hopSize_ = fftSize_ / 2`, spectral_delay.h:850, :89).
+/// Block-rate T5.4: the chunk AT THE 44.1 kHz REFERENCE (and at 48 kHz). The
+/// running chunk is fxSendChunk_, the hop of the rate-scaled FFT
+/// (SpectralDelay::getFFTSize() / 2), set in setupProcessing().
 inline constexpr std::size_t kFxSendChunkSamples =
     Krate::DSP::SpectralDelay::kDefaultFFTSize / 2u;  // 512
 
@@ -201,7 +205,8 @@ inline constexpr float kFxFreezeMinReturnGain = 0.5f;
 /// setFreezeEnabled(true) is pushed, so the frame processSpectralFrame captures
 /// (spectral_delay.h:677-688) is assembled entirely from live bus rather than
 /// from pre-bypass residue. 2 x kDefaultFFTSize = four hops = two analyses on
-/// wholly-live frames.
+/// wholly-live frames. Block-rate T5.4: the value at the 44.1 kHz reference;
+/// the running value is fxFreezePrimeSamples_ = 2 x the rate-scaled FFT size.
 inline constexpr std::uint64_t kFxFreezePrimeSamples =
     2u * Krate::DSP::SpectralDelay::kDefaultFFTSize;  // 2048 = 42.7 ms @ 48 kHz
 
@@ -259,7 +264,9 @@ static_assert(kFxWidthDriftSalt != kFxAzimuthDriftSalt,
 
 /// Plan section 3.1's capacity bound. A power of two so the ring index is a
 /// mask, and at least one chunk plus one whole slice, which is the most that can
-/// be resident between two chunk runs.
+/// be resident between two chunk runs. Block-rate T5.4: the capacity at 44.1
+/// and 48 kHz; the running one is fxFifoCapacity_ = bit_ceil(fxSendChunk_ +
+/// fxSendPad_ + kMaxBlockSamples), set in setupProcessing().
 inline constexpr std::size_t kFxFifoCapacity = 4096;
 static_assert((kFxFifoCapacity & (kFxFifoCapacity - 1u)) == 0u, "the ring index is a mask");
 static_assert(kFxFifoCapacity >= kFxSendChunkSamples + kMaxBlockSamples,
@@ -909,8 +916,8 @@ private:
     void clearFifos() noexcept;
 
     /// Block-rate T3.9 (BR-093). Puts the send's chunk grid on absolute time:
-    /// afterwards fxChunkFill_ == absolutePosition % kFxSendChunkSamples and
-    /// fxChunkFill_ + fxOutFill_ == kFxSendChunkSamples (the section 3.1
+    /// afterwards fxChunkFill_ == absolutePosition % fxSendChunk_ and
+    /// fxChunkFill_ + fxOutFill_ == fxSendChunk_ + fxSendPad_ (the section 3.1
     /// invariant). A no-op when the fill already matches; otherwise the unread
     /// input is zeroed and re-pointed and the output read position moves by the
     /// same amount (dropping its oldest samples, or reading zeros before it).
@@ -1186,6 +1193,16 @@ private:
     // grid - it would only relocate the claim.
     std::size_t fxInWrite_ = 0, fxInRead_ = 0, fxChunkFill_ = 0;
     std::size_t fxOutWrite_ = 0, fxOutRead_ = 0, fxOutFill_ = 0;
+    // Block-rate T5.4 (BR-098, BR-215), all set in setupProcessing(). The chunk
+    // is the rate-scaled FFT's hop; the pad is what the pre-fill adds so the
+    // send's fixed lateness (SpectralDelay's wet pre-fill + chunk + pad) is
+    // referenceScaledSamples(1536, fs), the 44.1 kHz 34.83 ms at every rate
+    // (ruling R14 c). 44.1 kHz: chunk 512, pad 0, capacity 4096, prime 2048.
+    std::size_t fxSendChunk_ = kFxSendChunkSamples;
+    std::size_t fxSendPad_ = 0;
+    std::size_t fxFifoCapacity_ = kFxFifoCapacity;
+    std::size_t fxFifoMask_ = kFxFifoCapacity - 1u;
+    std::uint64_t fxFreezePrimeSamples_ = kFxFreezePrimeSamples;
 
     // FR-008 condition (a): how long the send has been continuously bypassed.
     // Saturating, never wrapping - at 192 kHz a uint64 covers ~3 million years.

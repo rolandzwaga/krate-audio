@@ -45,6 +45,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/interpolation.h>
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/core/rate_reference.h>  // jotDampingCoeff (BR-044)
 #include <krate/dsp/effects/reverb.h>  // ReverbParams
 #include <krate/dsp/primitives/delay_line.h>  // nextPowerOf2, DelayLine
 
@@ -485,6 +486,9 @@ private:
         float t60dc = 0.5f + roomSize * 9.5f;
         // T60_nyq derived from damping: shorter than T60_dc for HF absorption
         // damping=0 -> T60_nyq = T60_dc (bright), damping=1 -> T60_nyq = T60_dc/20 (dark)
+        // Damping sets the decay at the 44.1 kHz Nyquist (22.05 kHz); at other
+        // rates the damping filter keeps the 44.1 kHz filter's gain at
+        // 11.025 kHz (jotDampingCoeff, BR-044).
         float t60nyq = t60dc * std::pow(0.05f, damping);
 
         // The in-loop DC blocker y = x - x1 + R y1 has a passband gain of
@@ -496,17 +500,13 @@ private:
         for (size_t i = 0; i < kNumChannels; ++i) {
             const float loopSamples =
                 static_cast<float>(delayLengths_[i] + 1) + meanDiffuserTransit_;
-            // Per-channel ideal gain at DC and Nyquist (Jot formula)
+            // Per-channel ideal gain at DC (Jot formula)
             float gDC = std::pow(10.0f, -3.0f * loopSamples / (t60dc * sr));
-            float gNyq = std::pow(10.0f, -3.0f * loopSamples / (t60nyq * sr));
             filterGainDC_[i] = std::clamp(gDC * dcBlockPassbandNorm, 0.0f, 1.0f);
-            // Derive one-pole coefficient from DC/Nyquist gain ratio
+            // One-pole coefficient from the DC / reference-Nyquist gain ratio
             // At DC: H(1) = 1.0 (pass-through), gain applied via filterGainDC_
-            // At Nyquist: H(-1) = coeff / (2 - coeff)
-            // We want gNyq/gDC = coeff / (2 - coeff)
-            float ratio = (gDC > 1e-10f) ? (gNyq / gDC) : 1.0f;
-            ratio = std::clamp(ratio, 0.0f, 1.0f);
-            float coeff = 2.0f * ratio / (1.0f + ratio);
+            const float coeff =
+                static_cast<float>(jotDampingCoeff(t60dc, t60nyq, loopSamples / sr, sr));
             filterCoeffs_[i] = std::clamp(coeff, 0.001f, 1.0f);
         }
 

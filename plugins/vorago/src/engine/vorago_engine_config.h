@@ -46,7 +46,8 @@ makeVoragoEngineConfig(std::size_t maxBlockSamples) noexcept {
 
 /// FR-053. CavernVerb::PrepareConfig's shipped defaults (cavern_verb.h:300-322) with
 /// maxBlockSamples and seed set. spectralDiffusionEnabled MUST stay true and
-/// diffusionFftSize MUST stay 1024 (-> 1024 latency, FR-033). These are the values the
+/// diffusionFftSize MUST stay 1024 at 44.1 kHz (-> a 23.22 ms latency at every rate,
+/// FR-033, block-rate ruling R14 (a)). These are the values the
 /// Phase 10 composed chain and its SC-001b Cavern term were measured with
 /// (dsp/tests/unit/effects/vorago_composed_chain_test.cpp:303-313: numChannels 8,
 /// maxEarlySeconds 0.30, maxDelaySeconds 0.50, diffusion on at 1024 - all equal to

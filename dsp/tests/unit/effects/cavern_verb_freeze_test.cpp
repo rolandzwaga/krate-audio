@@ -1020,6 +1020,7 @@ TEST_CASE("CavernVerb_SilenceContract", "[effects][cavern]") {
     std::size_t recoveredAt = totalSamples;
     double energyAtRecoveryDb = 0.0;
     double energyAtEndDb = 0.0;
+    std::size_t latency = 0;
 
     {
         CavernVerb cav;
@@ -1028,6 +1029,7 @@ TEST_CASE("CavernVerb_SilenceContract", "[effects][cavern]") {
         // alignment lines are a full FFT long, so "tidying" them into the clear
         // would punch a 1024-sample hole.
         REQUIRE(cav.getLatencySamples() > 0u);
+        latency = cav.getLatencySamples();
 
         bool called = false;
         for (std::size_t n = 0; n < totalSamples; n += kChunk) {
@@ -1065,10 +1067,23 @@ TEST_CASE("CavernVerb_SilenceContract", "[effects][cavern]") {
     // --- zero P-5 detections over the second FOLLOWING the call --------------
     {
         const std::size_t windowLen = atSeconds48(1.0);
-        std::vector<float> judged(outL.begin() + static_cast<std::ptrdiff_t>(callAt),
+        // The window opens `lead` samples BEFORE the call (where judged and
+        // reference are identical), so it still holds the whole second after the
+        // call and the call's ER-bus end at callAt + latency (erLine_ is reset at
+        // the call; the aligned ER bus plays its `latency` samples out) sits on
+        // the detector's hop grid, as it did when the latency was 1024 = 4 hops.
+        // Since block-rate T5.5 (ruling R14 (a)) the latency is 1115 at 48 kHz;
+        // judged from the call, the hop-grid frame straddling callAt + 1115 read
+        // one detection at callAt + 1087, a sample of the ER noise itself
+        // (derivative 0.122; the reference's own derivative there is 0.181).
+        const std::size_t hop = clickConfig48().hopSize;
+        const std::size_t lead = (hop - (latency % hop)) % hop;
+        REQUIRE(callAt >= lead);
+        const std::size_t from = callAt - lead;
+        std::vector<float> judged(outL.begin() + static_cast<std::ptrdiff_t>(from),
                                   outL.begin() + static_cast<std::ptrdiff_t>(callAt + windowLen));
         std::vector<float> reference(
-            refL.begin() + static_cast<std::ptrdiff_t>(callAt),
+            refL.begin() + static_cast<std::ptrdiff_t>(from),
             refL.begin() + static_cast<std::ptrdiff_t>(callAt + windowLen));
 
         const TestUtils::ClickDetectorConfig cfg = calibratedClickConfig(reference);

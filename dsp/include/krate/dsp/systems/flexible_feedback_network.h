@@ -32,8 +32,10 @@
 #include <krate/dsp/processors/dynamics_processor.h>
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/core/crossfade_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
@@ -50,6 +52,9 @@ class FlexibleFeedbackNetwork {
 public:
     /// @brief Maximum delay time in milliseconds
     static constexpr float kMaxDelayMs = 10000.0f;
+
+    /// @brief Capacity of the bypass path's latency compensation
+    static constexpr float kMaxLatencyCompSeconds = 0.2f;
 
     /// @brief Default constructor
     FlexibleFeedbackNetwork() = default;
@@ -83,9 +88,9 @@ public:
 
         // Prepare latency compensation delay lines for bypass path alignment
         // Max 200ms to handle any pitch mode (Granular ~46ms, PhaseVocoder ~116ms)
-        constexpr float kMaxLatencyCompSeconds = 0.2f;
         bypassCompL_.prepare(sampleRate, kMaxLatencyCompSeconds);
         bypassCompR_.prepare(sampleRate, kMaxLatencyCompSeconds);
+        processorLatencyComp_ = 0;
 
         // Configure smoothers (20ms smoothing time)
         constexpr float kSmoothTimeMs = 20.0f;
@@ -105,6 +110,15 @@ public:
             hp->setCutoff(4000.0f);
         }
         filterType_ = FilterType::Lowpass;
+        // Above 44.1 kHz the lowpass carries the 44.1 kHz magnitude (design 2.24)
+        matchLowpass_ = sampleRate > kVoicingReferenceRateHz;
+        if (matchLowpass_) {
+            const MatchTable* cached = cachedMatchTable(sampleRate);
+            matchTable_ = (cached != nullptr) ? *cached : buildMatchTable(sampleRate);
+            updateMatchSection(4000.0f);
+            matchL_.reset();
+            matchR_.reset();
+        }
 
         // Prepare limiters for >100% feedback stability
         limiterL_.prepare(sampleRate, maxBlockSize);
@@ -136,6 +150,8 @@ public:
 
         lowpassL_.reset();
         lowpassR_.reset();
+        matchL_.reset();
+        matchR_.reset();
         highpassL_.reset();
         highpassR_.reset();
 
@@ -251,6 +267,18 @@ public:
         routeMixSmoother_.snapTo(processorRouteMix_);
     }
 
+    /// @brief Latency the processor adds beyond its 44.1 kHz run (a stage
+    /// resampled to 44.1 kHz, block-rate audit T5.51), in samples: the delay
+    /// is read that much earlier and the bypass path delayed by as much, so
+    /// both paths still come round after the delay time. 0 (the default, and
+    /// after prepare()) leaves the loop as it is. Call after prepare().
+    void setProcessorLatencyCompensation(std::size_t samples) noexcept {
+        const auto capacity = static_cast<std::size_t>(kMaxLatencyCompSeconds * sampleRate_);
+        processorLatencyComp_ = std::min(samples, capacity);
+        bypassCompL_.reset();
+        bypassCompR_.reset();
+    }
+
     // -------------------------------------------------------------------------
     // Feedback Parameters
     // -------------------------------------------------------------------------
@@ -298,8 +326,15 @@ public:
     /// @brief Set the filter cutoff frequency
     /// @param hz Cutoff frequency in Hz
     void setFilterCutoff(float hz) noexcept {
-        lowpassL_.setCutoff(hz);
-        lowpassR_.setCutoff(hz);
+        if (matchLowpass_) {
+            // The 44.1 kHz one-pole clamps its cutoff at 0.99 x 22.05 kHz
+            lowpassL_.setCutoff(std::min(hz, kMatchMaxHzF));
+            lowpassR_.setCutoff(std::min(hz, kMatchMaxHzF));
+            updateMatchSection(hz);
+        } else {
+            lowpassL_.setCutoff(hz);
+            lowpassR_.setCutoff(hz);
+        }
         highpassL_.setCutoff(hz);
         highpassR_.setCutoff(hz);
     }
@@ -339,8 +374,11 @@ public:
         routeMixSmoother_.snapTo(processorRouteMix_);
 
         // Also snap CrossfadingDelayLines to avoid crossfade transient on init
-        delayL_.snapToDelayMs(delayTimeMs_);
-        delayR_.snapToDelayMs(delayTimeMs_);
+        const float readMs = (processorLatencyComp_ > 0)
+                                 ? loopReadSamples(msToSamples(delayTimeMs_)) / static_cast<float>(sampleRate_) * 1000.0f
+                                 : delayTimeMs_;
+        delayL_.snapToDelayMs(readMs);
+        delayR_.snapToDelayMs(readMs);
     }
 
 private:
@@ -357,6 +395,7 @@ private:
     // ensuring both paths are time-aligned when crossfading to avoid comb filtering.
     DelayLine bypassCompL_;
     DelayLine bypassCompR_;
+    std::size_t processorLatencyComp_ = 0;  // see setProcessorLatencyCompensation()
 
     // Injected processor
     IFeedbackProcessor* processor_ = nullptr;
@@ -388,6 +427,31 @@ private:
     OnePoleHP highpassL_;
     OnePoleHP highpassR_;
 
+    // The 44.1 kHz voicing of the lowpass above 44.1 kHz (block-rate audit
+    // T5.51, shared-design 2.24): the one-pole at fs followed by a second-order
+    // section fitted with fitSectionToReference so that together they carry
+    // the 44.1 kHz one-pole's magnitude up to 22.05 kHz. The sections are
+    // fitted in prepare() at kMatchNodes cutoffs (log-spaced, once per process
+    // for the standard rates) and a cutoff change interpolates between the two
+    // nearest (the stable (a1, a2) region is convex, so the blend is stable).
+    // Off at 44.1 kHz and below, where the loop filter is the one-pole alone.
+    struct MatchSection {
+        double b0 = 1.0;
+        double b1 = 0.0;
+        double b2 = 0.0;
+        double a1 = 0.0;
+        double a2 = 0.0;
+    };
+    static constexpr int kMatchNodes = 32;
+    static constexpr double kMatchMinHz = 20.0;
+    static constexpr double kMatchMaxHz = 0.99 * kVoicingReferenceNyquistHz;  // OnePoleLP's clamp at 44.1 kHz
+    static constexpr float kMatchMaxHzF = static_cast<float>(kMatchMaxHz);
+    using MatchTable = std::array<MatchSection, kMatchNodes>;
+    bool matchLowpass_ = false;
+    MatchTable matchTable_{};
+    Biquad matchL_;
+    Biquad matchR_;
+
     // Limiter for >100% feedback
     DynamicsProcessor limiterL_;
     DynamicsProcessor limiterR_;
@@ -408,9 +472,119 @@ private:
     [[nodiscard]] std::size_t maxChunkSamples() const noexcept {
         const float shortest = std::min({delayL_.getShortestDelaySamples(),
                                          delayR_.getShortestDelaySamples(),
-                                         delayTimeSmoother_.getCurrentValue(),
-                                         msToSamples(delayTimeMs_)});
+                                         loopReadSamples(delayTimeSmoother_.getCurrentValue()),
+                                         loopReadSamples(msToSamples(delayTimeMs_))});
         return std::max<std::size_t>(1, static_cast<std::size_t>(shortest));
+    }
+
+    /// @brief Where the delay line is read for a delay time: earlier by the
+    /// processor's latency compensation (the delay itself when there is none)
+    [[nodiscard]] float loopReadSamples(float delaySamples) const noexcept {
+        if (processorLatencyComp_ == 0)
+            return delaySamples;
+        return std::max(delaySamples - static_cast<float>(processorLatencyComp_), 0.0f);
+    }
+
+    /// @brief |H| of OnePoleLP (y = (1 - p) x + p y[n-1], p = exp(-2 pi fc / rate)) at f
+    [[nodiscard]] static double onePoleLowpassMagnitude(double fc, double rate, double f) noexcept {
+        constexpr double kTwoPiD = 2.0 * std::numbers::pi;
+        const double p = std::exp(-kTwoPiD * fc / rate);
+        const double w = kTwoPiD * f / rate;
+        return (1.0 - p) / std::sqrt(std::max(1.0 + p * p - 2.0 * p * std::cos(w), 1e-300));
+    }
+
+    /// @brief |H| of a matching section at f
+    [[nodiscard]] static double sectionMagnitude(const MatchSection& s, double fs, double f) noexcept {
+        const double w = 2.0 * std::numbers::pi * f / fs;
+        const double c1 = std::cos(w);
+        const double s1 = std::sin(w);
+        const double c2 = std::cos(2.0 * w);
+        const double s2 = std::sin(2.0 * w);
+        const double nr = s.b0 + s.b1 * c1 + s.b2 * c2;
+        const double ni = -(s.b1 * s1 + s.b2 * s2);
+        const double dr = 1.0 + s.a1 * c1 + s.a2 * c2;
+        const double di = -(s.a1 * s1 + s.a2 * s2);
+        return std::sqrt((nr * nr + ni * ni) / std::max(dr * dr + di * di, 1e-300));
+    }
+
+    /// @brief The fitted sections at fs for the kMatchNodes cutoffs (control thread)
+    [[nodiscard]] static MatchTable buildMatchTable(double fs) noexcept {
+        MatchTable table{};
+        for (int k = 0; k < kMatchNodes; ++k) {
+            const double fc = kMatchMinHz * std::pow(kMatchMaxHz / kMatchMinHz,
+                                                     static_cast<double>(k) / static_cast<double>(kMatchNodes - 1));
+            const double fcAtFs = std::min(fc, 0.99 * 0.5 * fs);
+            const ReferenceSectionFit fit = fitSectionToReference(
+                [fc](double f) { return onePoleLowpassMagnitude(fc, kVoicingReferenceRateHz, f); },
+                [fcAtFs, fs](double f) { return onePoleLowpassMagnitude(fcAtFs, fs, f); }, fs, kMatchMinHz,
+                kVoicingReferenceNyquistHz, 2);
+            // Unity at DC exactly, as the one-pole: a loop at 100 % feedback
+            // (freeze) must not grow by the fit's residual there.
+            const double num = fit.b0 + fit.b1 + fit.b2;
+            const double den = 1.0 + fit.a1 + fit.a2;
+            double scale = (std::fabs(num) > 1e-12) ? den / num : 1.0;
+            MatchSection s{fit.b0 * scale, fit.b1 * scale, fit.b2 * scale, fit.a1, fit.a2};
+            // Nor above unity anywhere up to fs / 2 (the fit's band ends at
+            // 22.05 kHz; above it the section is free): the one-pole never is.
+            double peak = 1.0;
+            constexpr int kPeakPoints = 1024;
+            for (int i = 0; i <= kPeakPoints; ++i) {
+                const double f = 0.5 * fs * static_cast<double>(i) / kPeakPoints;
+                peak = std::max(peak, sectionMagnitude(s, fs, f) * onePoleLowpassMagnitude(fcAtFs, fs, f));
+            }
+            scale = 1.0 / peak;
+            s.b0 *= scale;
+            s.b1 *= scale;
+            s.b2 *= scale;
+            table[static_cast<std::size_t>(k)] = s;
+        }
+        return table;
+    }
+
+    /// @brief The table of a standard rate, fitted once per process; nullptr for other rates
+    [[nodiscard]] static const MatchTable* cachedMatchTable(double fs) noexcept {
+        if (fs == 48000.0) {
+            static const MatchTable table = buildMatchTable(48000.0);
+            return &table;
+        }
+        if (fs == 88200.0) {
+            static const MatchTable table = buildMatchTable(88200.0);
+            return &table;
+        }
+        if (fs == 96000.0) {
+            static const MatchTable table = buildMatchTable(96000.0);
+            return &table;
+        }
+        if (fs == 176400.0) {
+            static const MatchTable table = buildMatchTable(176400.0);
+            return &table;
+        }
+        if (fs == 192000.0) {
+            static const MatchTable table = buildMatchTable(192000.0);
+            return &table;
+        }
+        return nullptr;
+    }
+
+    /// @brief The matching section for a cutoff: the blend of the two nearest
+    /// fitted nodes in log frequency (a cutoff below 20 Hz takes the 20 Hz node)
+    void updateMatchSection(float hz) noexcept {
+        const double fc = detail::isFinite(hz) ? std::clamp(static_cast<double>(hz), kMatchMinHz, kMatchMaxHz)
+                                               : kMatchMinHz;
+        const double x = std::log(fc / kMatchMinHz) / std::log(kMatchMaxHz / kMatchMinHz) *
+                         static_cast<double>(kMatchNodes - 1);
+        const int k = std::clamp(static_cast<int>(x), 0, kMatchNodes - 2);
+        const double a = std::clamp(x - static_cast<double>(k), 0.0, 1.0);
+        const MatchSection& lo = matchTable_[static_cast<std::size_t>(k)];
+        const MatchSection& hi = matchTable_[static_cast<std::size_t>(k) + 1];
+        BiquadCoefficients c;
+        c.b0 = static_cast<float>(lo.b0 + a * (hi.b0 - lo.b0));
+        c.b1 = static_cast<float>(lo.b1 + a * (hi.b1 - lo.b1));
+        c.b2 = static_cast<float>(lo.b2 + a * (hi.b2 - lo.b2));
+        c.a1 = static_cast<float>(lo.a1 + a * (hi.a1 - lo.a1));
+        c.a2 = static_cast<float>(lo.a2 + a * (hi.a2 - lo.a2));
+        matchL_.setCoefficients(c);
+        matchR_.setCoefficients(c);
     }
 
     /// @brief The loop filter: one-pole lowpass or highpass, or both in series
@@ -421,6 +595,10 @@ private:
         if (lowpass) {
             lowpassL_.processBlock(left, numSamples);
             lowpassR_.processBlock(right, numSamples);
+            if (matchLowpass_) {
+                matchL_.processBlock(left, numSamples);
+                matchR_.processBlock(right, numSamples);
+            }
         }
         if (highpass) {
             highpassL_.processBlock(left, numSamples);
@@ -446,7 +624,7 @@ private:
             loopGain_[i] = feedback + freezeMix * (1.0f - feedback);
 
             // Convert delay time to ms for CrossfadingDelayLine
-            const float delayMs = delayTimeSamples / static_cast<float>(sampleRate_) * 1000.0f;
+            const float delayMs = loopReadSamples(delayTimeSamples) / static_cast<float>(sampleRate_) * 1000.0f;
 
             // Set delay time on crossfading delay lines (handles large changes smoothly)
             delayL_.setDelayMs(delayMs);
@@ -469,6 +647,15 @@ private:
             // This preserves the unprocessed signal for route-based crossfading
             std::copy(feedbackL_.begin(), feedbackL_.begin() + numSamples, bypassL_.begin());
             std::copy(feedbackR_.begin(), feedbackR_.begin() + numSamples, bypassR_.begin());
+            if (processorLatencyComp_ > 0) {
+                // The bypass comes round after the delay time, as the processed path
+                for (std::size_t i = 0; i < numSamples; ++i) {
+                    bypassCompL_.write(bypassL_[i]);
+                    bypassCompR_.write(bypassR_[i]);
+                    bypassL_[i] = bypassCompL_.read(processorLatencyComp_);
+                    bypassR_[i] = bypassCompR_.read(processorLatencyComp_);
+                }
+            }
 
             std::copy(feedbackL_.begin(), feedbackL_.begin() + numSamples, processedL_.begin());
             std::copy(feedbackR_.begin(), feedbackR_.begin() + numSamples, processedR_.begin());
@@ -508,7 +695,12 @@ private:
                 // At extremes, use direct path to preserve correct feedback loop timing
                 if (routeMix <= 0.001f) {
                     // Full bypass - feedbackL_ stays unchanged (already has unprocessed signal)
-                    // No operation needed - feedbackL_ already contains bypassL_
+                    // No operation needed - feedbackL_ already contains bypassL_,
+                    // unless the bypass carries the latency compensation
+                    if (processorLatencyComp_ > 0) {
+                        feedbackL_[i] = bypassL_[i];
+                        feedbackR_[i] = bypassR_[i];
+                    }
                 } else if (routeMix >= 0.999f) {
                     // Full processed
                     feedbackL_[i] = processedL_[i];

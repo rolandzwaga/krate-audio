@@ -199,9 +199,8 @@ public:
         // active sizes), so a size requested while running (setFFTSize) is
         // switched to inside process() without allocating: the STFT / overlap-add
         // hold the largest size plus a transform for each smaller one, the spectra
-        // hold the largest bin count, and each per-bin delay line holds the frames
-        // of the smallest FFT size that has that bin (the highest frame rate it
-        // can run at).
+        // hold the largest bin count, and the per-bin delay ring holds the largest
+        // rows x bins any reserved size needs.
         //
         // sqrt-Hann at analysis AND synthesis (R-195). Fractional per-bin reads
         // and recirculated feedback leave a frame whose IFFT no longer tapers to
@@ -225,27 +224,15 @@ public:
             s->prepare(maxActive);
         }
 
-        // Prepare complex delay lines (real + imaginary parts) at capacity
+        // Complex delay ring (real + imaginary parts) at capacity: the most
+        // rows x bins of any reserved active size
         const std::size_t maxBins = maxActive / 2 + 1;
-        binRealDelaysL_.clear();
-        binRealDelaysR_.clear();
-        binImagDelaysL_.clear();
-        binImagDelaysR_.clear();
-        binRealDelaysL_.reserve(maxBins);
-        binRealDelaysR_.reserve(maxBins);
-        binImagDelaysL_.reserve(maxBins);
-        binImagDelaysR_.reserve(maxBins);
-
-        for (std::size_t i = 0; i < maxBins; ++i) {
-            std::size_t smallestSize = minActive;
-            while (smallestSize / 2 + 1 <= i) smallestSize <<= 1;
-            const std::size_t smallestHop = smallestSize / 2;
-            const double capacityFrameRate = sampleRate / static_cast<double>(smallestHop);
-            for (auto* lines : {&binRealDelaysL_, &binRealDelaysR_, &binImagDelaysL_, &binImagDelaysR_}) {
-                lines->emplace_back();
-                lines->back().prepare(capacityFrameRate, maxDelayMs_ / 1000.0f);
-            }
+        std::size_t ringCapacity = 0;
+        for (std::size_t size = minActive; size <= maxActive; size <<= 1) {
+            ringCapacity = std::max(ringCapacity, ringRowsFor(size / 2) * 2 * (size / 2 + 1));
         }
+        delayRingL_.assign(ringCapacity, 0.0f);
+        delayRingR_.assign(ringCapacity, 0.0f);
 
         // Allocate temp buffers
         tempBufferL_.resize(maxBlockSize, 0.0f);
@@ -266,7 +253,16 @@ public:
             s->advance.assign(maxBins, 0.0f);
             s->mag.assign(maxBins, 0.0f);
             s->phase.assign(maxBins, 0.0f);
+            s->magOld.assign(maxBins, 0.0f);
+            s->phaseNew.assign(maxBins, 0.0f);
+            s->phaseOld.assign(maxBins, 0.0f);
+            s->step.assign(maxBins, 0.0f);
+            s->complexNew.assign(2 * maxBins, 0.0f);
+            s->complexOld.assign(2 * maxBins, 0.0f);
+            s->feedbackMag.assign(maxBins, 0.0f);
+            s->feedbackComplex.assign(2 * maxBins, 0.0f);
         }
+        prepareSpreadPositions(maxActive);
         stereoPhaseL_.assign(maxBins, 0.0f);
         stereoPhaseR_.assign(maxBins, 0.0f);
 
@@ -346,17 +342,12 @@ public:
         frozenSpectrumL_.reset();
         frozenSpectrumR_.reset();
 
-        // Reset the active bins' complex delay lines (real + imaginary parts);
-        // continueIncrementalReset() clears them. The lines above the active
-        // bin count are not read, and applyFFTSize() clears each one it activates.
-        const std::size_t numBins = std::min(activeNumBins(), binRealDelaysL_.size());
-        for (std::size_t i = 0; i < numBins; ++i) {
-            binRealDelaysL_[i].startIncrementalReset();
-            binRealDelaysR_[i].startIncrementalReset();
-            binImagDelaysL_[i].startIncrementalReset();
-            binImagDelaysR_[i].startIncrementalReset();
-        }
-        resetLineBin_ = 0;
+        // Reset the active size's complex delay ring (real + imaginary parts);
+        // continueIncrementalReset() clears it. The storage beyond it is not read,
+        // and applyFFTSize() clears the region of each size it activates.
+        ringWrite_ = 0;
+        ringClearCursor_ = 0;
+        pendingStage_ = FrameStage::None;  // its frame's state is cleared here
 
         // Reset freeze state
         wasFrozen_ = false;
@@ -383,15 +374,17 @@ public:
     /// @brief Clear up to @p budget more delay-line samples (deducted from it).
     /// @return true once the started reset is complete.
     bool continueIncrementalReset(std::size_t& budget) noexcept {
-        const std::size_t numBins = std::min(activeNumBins(), binRealDelaysL_.size());
-        for (; resetLineBin_ < numBins; ++resetLineBin_) {
-            const std::size_t i = resetLineBin_;
-            if (!binRealDelaysL_[i].continueIncrementalReset(budget) ||
-                !binRealDelaysR_[i].continueIncrementalReset(budget) ||
-                !binImagDelaysL_[i].continueIncrementalReset(budget) ||
-                !binImagDelaysR_[i].continueIncrementalReset(budget)) {
-                return false;
-            }
+        // The active region of the left ring, then of the right one
+        const std::size_t region = ringRows_ * ringStride_;
+        while (ringClearCursor_ < 2 * region) {
+            if (budget == 0) return false;
+            std::vector<float>& ring = ringClearCursor_ < region ? delayRingL_ : delayRingR_;
+            const std::size_t start = ringClearCursor_ < region ? ringClearCursor_ : ringClearCursor_ - region;
+            // Bounded by the region, never by the budget: callers pass SIZE_MAX for a full clear
+            const std::size_t n = std::min(region - start, budget);
+            std::fill_n(ring.data() + start, n, 0.0f);
+            ringClearCursor_ += n;
+            budget -= n;
         }
         return true;
     }
@@ -480,20 +473,33 @@ public:
         // processors/spectral_distortion.h:293-305,
         // processors/spectral_morph_filter.h:290-307 and
         // effects/aether_reverb.h:4062-4093.
+        //
+        // A frame's work runs in three stages (block-rate audit T5.71): analysis
+        // and the parameter reads at the frame's last sample, the rest of the
+        // spectral processing stageSpacing_ samples later, synthesis another
+        // stageSpacing_ later. The wet FIFO holds wetPrefill - fftSize samples
+        // beyond a frame's last input (its pre-fill past the frame), so the
+        // frame's hop is in it before it is read; at 192 kHz the 4096-point
+        // frame no longer lands in one 64-sample block. The stages compute what
+        // the one call did, so the output is the same, and when each runs
+        // depends on the sample count only.
         while (stftL_.canAnalyze() && stftR_.canAnalyze()) {
+            runFrameStages(SIZE_MAX);  // the last frame's, at once: a long call holds several hops
+
             // Analyze
             stftL_.analyze(inputSpectrumL_);
             stftR_.analyze(inputSpectrumR_);
 
-            // Process the spectral frame
-            processSpectralFrame(inputSpectrumL_, inputSpectrumR_,
-                                 outputSpectrumL_, outputSpectrumR_);
-
-            // Synthesize
-            overlapAddL_.synthesize(outputSpectrumL_);
-            overlapAddR_.synthesize(outputSpectrumR_);
-
-            drainHopIntoWetFifo();
+            // Process the spectral frame (first stage)
+            beginSpectralFrame(inputSpectrumL_, inputSpectrumR_);
+            pendingStage_ = FrameStage::Finish;
+        }
+        // The stages whose sample this call holds. Samples since the frame's last
+        // input, at the call's end: the FIFO held wetPrefill - fftSize when the
+        // frame completed, and has been read one per sample since.
+        if (pendingStage_ != FrameStage::None) {
+            const std::size_t held = wetPrefill_ - fftSize_ + numSamples;
+            runFrameStages(held > wetFifoCount_ ? held - wetFifoCount_ : 0);
         }
 
         // The wet stream leaves the FIFO exactly wetPrefill samples after its
@@ -768,6 +774,10 @@ private:
         const std::int64_t reference =
             referenceScaledSamples(static_cast<double>(configuredSize), sampleRate_);
         wetPrefill_ = std::max(fftSize_, static_cast<std::size_t>(std::max<std::int64_t>(reference, 0)));
+        // A frame's later stages share what the pre-fill leaves beyond the frame
+        // (process()); none at the octave rates, where it leaves nothing
+        stageSpacing_ = (wetPrefill_ - fftSize_) / 2;
+        pendingStage_ = FrameStage::None;
 
         // Per-frame increments and frequency maps in time and Hz at the
         // reference geometry. The frame-time ratio = (activeHop / fs) /
@@ -803,20 +813,21 @@ private:
             s->setActiveSize(fftSize_);
         }
 
-        // Per-bin delay lines work at spectral frame rate (sampleRate / hopSize)
+        // The per-bin delay ring works at spectral frame rate (sampleRate / hopSize):
+        // one row per frame, the active bins' complex values side by side.
+        // Runs inside process() on an FFT size switch (process -> reset -> startIncrementalReset); prepare()
+        // sized the ring for the largest rows x bins of every reserved size, so this only re-addresses
+        // it: "SpectralDelay FFT size switches inside process() allocate nothing, every size in both
+        // directions" (spectral_delay_test.cpp).
         const double frameRate = sampleRate_ / static_cast<double>(hopSize_);
-        const float maxDelaySeconds = maxDelayMs_ / 1000.0f;
-        const std::size_t numBins = std::min(activeNumBins(), binRealDelaysL_.size());
-        // Runs inside process() on an FFT size switch (process -> reset -> startIncrementalReset). Each
-        // line was prepared for the highest frame rate it can run at (prepare()), so DelayLine::prepare's
-        // resize shrinks or regrows within that capacity: "SpectralDelay FFT size switches inside
-        // process() allocate nothing, every size in both directions" (spectral_delay_test.cpp).
-        for (std::size_t i = 0; i < numBins; ++i) {
-            binRealDelaysL_[i].prepare(frameRate, maxDelaySeconds);  // rt-alloc-ok: within capacity (above)
-            binRealDelaysR_[i].prepare(frameRate, maxDelaySeconds);  // rt-alloc-ok: within capacity (above)
-            binImagDelaysL_[i].prepare(frameRate, maxDelaySeconds);  // rt-alloc-ok: within capacity (above)
-            binImagDelaysR_[i].prepare(frameRate, maxDelaySeconds);  // rt-alloc-ok: within capacity (above)
-        }
+        ringRows_ = ringRowsFor(hopSize_);
+        ringMaxDelay_ = ringMaxDelayFor(hopSize_);
+        ringStride_ = 2 * activeNumBins();
+        ringWrite_ = 0;
+        ringClearCursor_ = 2 * ringRows_ * ringStride_;
+        const std::size_t region = std::min(ringRows_ * ringStride_, delayRingL_.size());
+        std::fill_n(delayRingL_.data(), region, 0.0f);
+        std::fill_n(delayRingR_.data(), region, 0.0f);
 
         // Configure parameter smoothers (50ms smoothing time for spectral processing)
         // Increased from 10ms to reduce artifacts during parameter changes.
@@ -850,6 +861,22 @@ private:
         std::fill(wetFifoR_.begin(), wetFifoR_.end(), 0.0f);
         wetFifoRead_ = 0;
         wetFifoCount_ = std::min(wetPrefill_, wetFifoL_.size());
+    }
+
+    /// @brief Run the pending frame's stages that are due @p age samples after its
+    ///        last input (SIZE_MAX: all of them). The last one moves its hop into
+    ///        the wet FIFO by 2 x stageSpacing_ <= wetPrefill - fftSize samples.
+    void runFrameStages(std::size_t age) noexcept {
+        if (pendingStage_ == FrameStage::Finish && age >= stageSpacing_) {
+            finishSpectralFrame(inputSpectrumL_, inputSpectrumR_, outputSpectrumL_, outputSpectrumR_);
+            pendingStage_ = FrameStage::Synthesize;
+        }
+        if (pendingStage_ == FrameStage::Synthesize && age >= 2 * stageSpacing_) {
+            overlapAddL_.synthesize(outputSpectrumL_);
+            overlapAddR_.synthesize(outputSpectrumR_);
+            drainHopIntoWetFifo();
+            pendingStage_ = FrameStage::None;
+        }
     }
 
     /// @brief Move the hop the last synthesize() completed into the wet FIFO.
@@ -952,6 +979,57 @@ private:
         }
     }
 
+    /// @brief Longest delay in frames the per-bin ring holds at hop @p hop:
+    ///        maxDelayMs at that frame rate (DelayLine::prepare's rule)
+    [[nodiscard]] std::size_t ringMaxDelayFor(std::size_t hop) const noexcept {
+        const double frameRate = sampleRate_ / static_cast<double>(hop);
+        return static_cast<std::size_t>(frameRate * static_cast<double>(maxDelayMs_ / 1000.0f));
+    }
+
+    /// @brief Rows (frames) of the per-bin ring at hop @p hop: a power of two
+    ///        that can always read ringMaxDelayFor(hop) frames back
+    [[nodiscard]] std::size_t ringRowsFor(std::size_t hop) const noexcept {
+        return nextPowerOf2(ringMaxDelayFor(hop) + 1);
+    }
+
+    /// @brief The ring's frame @p delay frames before the newest one (0 = the
+    ///        newest), clamped to ringMaxDelay_ (DelayLine::read's rule)
+    [[nodiscard]] const float* ringFrame(const std::vector<float>& ring, std::size_t delay) const noexcept {
+        const std::size_t row = (ringWrite_ - 1 - std::min(delay, ringMaxDelay_)) & (ringRows_ - 1);
+        return ring.data() + row * ringStride_;
+    }
+
+    /// @brief Fill the spread's per-bin octave positions for the largest active
+    ///        size at this rate (prepare): calculateBinDelayMs looks them up instead
+    ///        of taking a log per bin per frame (block-rate audit T5.71). A bin b of
+    ///        a smaller active size N is bin b * (maxActive / N) here, the same Hz.
+    void prepareSpreadPositions(std::size_t maxActive) {
+        spreadTableSize_ = maxActive;
+        const std::size_t bins = maxActive / 2 + 1;
+        spreadPosition_.assign(bins, 0.0f);
+        spreadPositionLog_.assign(bins, 0.0f);
+        spreadPositionExp_.assign(bins, 0.0f);
+        spreadBand_.assign(bins, 0);
+        for (std::size_t bin = 0; bin < bins; ++bin) {
+            const float binHz = static_cast<float>(bin) * static_cast<float>(sampleRate_)
+                              / static_cast<float>(maxActive);
+            // Clamped below the log, so DC and sub-20 Hz bins sit exactly at 0
+            float position = 0.0f;
+            if (binHz > kSpreadLowHz) {
+                position = std::clamp(std::log(binHz / kSpreadLowHz)
+                                          / std::log(kSpreadHighHz / kSpreadLowHz),
+                                      0.0f, 1.0f);
+            }
+            spreadPosition_[bin] = position;
+            // Bands for Scatter / Random: thirds of an octave (30 between 20 Hz and 20 kHz)
+            spreadBand_[bin] = static_cast<std::uint8_t>(
+                std::min(static_cast<std::size_t>(position * kSpreadBands), kSpreadBands - 1));
+            spreadPositionLog_[bin] = std::log1p(kSpreadLogShape * position) / std::log1p(kSpreadLogShape);
+            // The inverse of Logarithmic: the high octaves get most of the spread
+            spreadPositionExp_[bin] = std::expm1(position * std::log1p(kSpreadLogShape)) / kSpreadLogShape;
+        }
+    }
+
     /// @brief Calculate delay time for a specific bin based on spread settings
     ///
     /// The spread is laid out over octaves, not over the bin index. Linear in the
@@ -969,28 +1047,19 @@ private:
                                             bool rightChannel = false) const noexcept {
         if (numBins <= 1) return baseDelay;
 
-        const float binHz = static_cast<float>(bin) * static_cast<float>(sampleRate_)
-                          / static_cast<float>(fftSize_);
-        // Clamped below the log, so DC and sub-20 Hz bins sit exactly at 0
-        float position = 0.0f;
-        if (binHz > kSpreadLowHz) {
-            position = std::clamp(std::log(binHz / kSpreadLowHz)
-                                      / std::log(kSpreadHighHz / kSpreadLowHz),
-                                  0.0f, 1.0f);
-        }
-
-        // Bands for Scatter / Random: thirds of an octave (30 between 20 Hz and 20 kHz)
-        const auto band = std::min(static_cast<std::size_t>(position * kSpreadBands),
-                                   kSpreadBands - 1);
+        // The bin's octave position and curves, from the tables prepare() filled
+        // (prepareSpreadPositions): the same bin of the largest active size has the same Hz
+        const std::size_t tableBin = bin * (spreadTableSize_ / fftSize_);
+        float position = spreadPosition_[tableBin];
+        const std::size_t band = spreadBand_[tableBin];
         switch (spreadCurve_) {
             case SpreadCurve::Linear:
                 break;
             case SpreadCurve::Logarithmic:
-                position = std::log1p(kSpreadLogShape * position) / std::log1p(kSpreadLogShape);
+                position = spreadPositionLog_[tableBin];
                 break;
             case SpreadCurve::Exponential:
-                // The inverse of Logarithmic: the high octaves get most of the spread
-                position = std::expm1(position * std::log1p(kSpreadLogShape)) / kSpreadLogShape;
+                position = spreadPositionExp_[tableBin];
                 break;
             case SpreadCurve::Steps:
                 position = std::min(std::floor(position * static_cast<float>(kSpreadSteps)),
@@ -1035,6 +1104,17 @@ private:
         std::vector<float> advance;  ///< phase advance per hop, locked to the region's peak
         std::vector<float> mag;      ///< delayed magnitude
         std::vector<float> phase;    ///< delayed phase
+        // Bulk (SIMD) polar conversion scratch, block-rate audit T5.71: the frame's
+        // per-bin atan2 / sqrt / sin / cos run through computePolarBulk and
+        // reconstructCartesianBulk instead of one scalar call per bin
+        std::vector<float> magOld;           ///< older frame's magnitude
+        std::vector<float> phaseNew;         ///< newer frame's phase
+        std::vector<float> phaseOld;         ///< older frame's phase
+        std::vector<float> step;             ///< signed hops from the nearer frame (pass 1 -> pass 3)
+        std::vector<float> complexNew;       ///< newer frame, interleaved re / im
+        std::vector<float> complexOld;       ///< older frame, interleaved re / im
+        std::vector<float> feedbackMag;      ///< fed-back magnitude
+        std::vector<float> feedbackComplex;  ///< fed-back value, interleaved re / im
     };
 
     /// Bins quieter than this are never peaks (silence keeps per-bin advances)
@@ -1054,32 +1134,38 @@ private:
     /// estimates came out +1.3 dB on a steady tone. Locked, the bins around a
     /// component turn together, which is a time shift of that component. A
     /// whole-frame delay reads the newer frame unchanged.
-    void readDelayedSpectrum(const std::vector<DelayLine>& realLines,
-                             const std::vector<DelayLine>& imagLines,
+    void readDelayedSpectrum(const std::vector<float>& ring,
                              const std::vector<float>& delayFrames,
                              DelayedSpectrum& out, std::size_t numBins) noexcept {
         // Pass 1: newer-frame magnitude and phase, blended magnitude, and each
-        // bin's own true phase advance per hop (expected plus wrapped deviation)
+        // bin's own true phase advance per hop (expected plus wrapped deviation).
+        // The two frames' values are gathered first and turned polar in bulk.
+        for (std::size_t bin = 0; bin < numBins; ++bin) {
+            const auto newer = static_cast<std::size_t>(delayFrames[bin]);
+            const float* frameNew = ringFrame(ring, newer);
+            const float* frameOld = ringFrame(ring, newer + 1);
+            out.complexNew[2 * bin] = frameNew[2 * bin];
+            out.complexNew[2 * bin + 1] = frameNew[2 * bin + 1];
+            out.complexOld[2 * bin] = frameOld[2 * bin];
+            out.complexOld[2 * bin + 1] = frameOld[2 * bin + 1];
+        }
+        computePolarBulk(out.complexNew.data(), numBins, out.magNew.data(), out.phaseNew.data());
+        computePolarBulk(out.complexOld.data(), numBins, out.magOld.data(), out.phaseOld.data());
         for (std::size_t bin = 0; bin < numBins; ++bin) {
             const float binDelay = delayFrames[bin];
             const auto newer = static_cast<std::size_t>(binDelay);
             const float frac = binDelay - static_cast<float>(newer);
 
-            const float reNew = realLines[bin].read(newer);
-            const float imNew = imagLines[bin].read(newer);
-            const float reOld = realLines[bin].read(newer + 1);
-            const float imOld = imagLines[bin].read(newer + 1);
-            const float magNew = std::sqrt(reNew * reNew + imNew * imNew);
-            const float magOld = std::sqrt(reOld * reOld + imOld * imOld);
-            const float phaseNew = std::atan2(imNew, reNew);
-            const float phaseOld = std::atan2(imOld, reOld);
+            const float magNew = out.magNew[bin];
+            const float magOld = out.magOld[bin];
+            const float phaseNew = out.phaseNew[bin];
+            const float phaseOld = out.phaseOld[bin];
 
             const float expected = kTwoPi * static_cast<float>(bin) * static_cast<float>(hopSize_)
                                  / static_cast<float>(fftSize_);
             float deviation = phaseNew - phaseOld - expected;
             deviation -= kTwoPi * std::round(deviation / kTwoPi);
 
-            out.magNew[bin] = magNew;
             // Magnitude and phase come from the nearer frame, so the phase is never
             // projected more than half a hop (pass 3 steps it by its signed
             // distance). Blending the two magnitudes instead dimmed the echo of a
@@ -1088,6 +1174,7 @@ private:
             out.phase[bin] = newerIsNearer ? phaseNew : phaseOld;
             out.mag[bin] = newerIsNearer ? magNew : magOld;
             out.advance[bin] = expected + deviation;
+            out.step[bin] = newerIsNearer ? -frac : (1.0f - frac);
         }
 
         // Pass 2: lock every bin to the advance of its region's peak. A region
@@ -1095,11 +1182,15 @@ private:
         std::size_t peakCount = 0;
         for (std::size_t bin = 0; bin < numBins; ++bin) {
             const float m = out.magNew[bin];
-            const bool aboveLeft = (bin == 0) || m > out.magNew[bin - 1];
-            const bool notBelowRight = (bin + 1 == numBins) || m >= out.magNew[bin + 1];
-            if (aboveLeft && notBelowRight && m > kPeakFloor) {
-                peaks_[peakCount++] = bin;
-            }
+            // Branch-free (every comparison evaluated, the neighbour index clamped):
+            // on noise, whether a bin is a peak is a coin toss
+            const auto aboveLeft = static_cast<std::size_t>(bin == 0) |
+                                   static_cast<std::size_t>(m > out.magNew[bin == 0 ? 0 : bin - 1]);
+            const auto notBelowRight =
+                static_cast<std::size_t>(bin + 1 == numBins) |
+                static_cast<std::size_t>(m >= out.magNew[bin + 1 == numBins ? bin : bin + 1]);
+            peaks_[peakCount] = bin;
+            peakCount += aboveLeft & notBelowRight & static_cast<std::size_t>(m > kPeakFloor);
         }
         for (std::size_t bin = 0; bin < numBins; ++bin) regionPeak_[bin] = bin;
         if (peakCount > 0) {
@@ -1111,13 +1202,21 @@ private:
                 const std::size_t left = peaks_[p];
                 const std::size_t right = peaks_[p + 1];
                 std::size_t lowest = left;
+                float lowestMag = out.magNew[left];
                 for (std::size_t bin = left + 1; bin < right; ++bin) {
-                    if (out.magNew[bin] < out.magNew[lowest]) lowest = bin;
+                    if (out.magNew[bin] < lowestMag) {
+                        lowest = bin;
+                        lowestMag = out.magNew[bin];
+                    }
                 }
-                for (std::size_t bin = left + 1; bin < right; ++bin) {
-                    const std::size_t owner = bin <= lowest ? left : right;
-                    out.advance[bin] = out.advance[owner];
-                    regionPeak_[bin] = owner;
+                // (left, lowest] belongs to the left peak, (lowest, right) to the right one
+                for (std::size_t bin = left + 1; bin <= lowest; ++bin) {
+                    out.advance[bin] = out.advance[left];
+                    regionPeak_[bin] = left;
+                }
+                for (std::size_t bin = lowest + 1; bin < right; ++bin) {
+                    out.advance[bin] = out.advance[right];
+                    regionPeak_[bin] = right;
                 }
             }
             for (std::size_t bin = peaks_[peakCount - 1] + 1; bin < numBins; ++bin) {
@@ -1128,11 +1227,9 @@ private:
 
         // Pass 3: step each bin's phase from its nearer frame by the locked advance:
         // back by frac from the newer frame, forward by (1 - frac) from the older
+        // (the step pass 1 took from the same frac: binDelay >= 0, so its truncation is the floor)
         for (std::size_t bin = 0; bin < numBins; ++bin) {
-            const float binDelay = delayFrames[bin];
-            const float frac = binDelay - std::floor(binDelay);
-            const float stepFromNearer = (frac <= 0.5f) ? -frac : (1.0f - frac);
-            out.phase[bin] += stepFromNearer * out.advance[bin];
+            out.phase[bin] += out.step[bin] * out.advance[bin];
         }
 
         // Pass 4: identity phase locking. A component spans several bins (the
@@ -1150,10 +1247,20 @@ private:
             const auto peakNewer = static_cast<std::size_t>(peakDelay);
             const std::size_t peakFrame =
                 peakNewer + ((peakDelay - static_cast<float>(peakNewer)) <= 0.5f ? 0u : 1u);
-            const float phaseBin = std::atan2(imagLines[bin].read(peakFrame),
-                                              realLines[bin].read(peakFrame));
-            const float phasePeak = std::atan2(imagLines[peak].read(peakFrame),
-                                               realLines[peak].read(peakFrame));
+            // Pass 1 already holds the phase of every frame it read: the peak's
+            // nearer frame, and the bin's own two frames (with no spread, peakFrame
+            // is one of them); only a bin more than a frame from its peak reads again.
+            const auto binNewer = static_cast<std::size_t>(delayFrames[bin]);
+            float phaseBin = 0.0f;
+            if (peakFrame == binNewer) {
+                phaseBin = out.phaseNew[bin];
+            } else if (peakFrame == binNewer + 1u) {
+                phaseBin = out.phaseOld[bin];
+            } else {
+                const float* frame = ringFrame(ring, peakFrame);
+                phaseBin = std::atan2(frame[2 * bin + 1], frame[2 * bin]);
+            }
+            const float phasePeak = peakFrame == peakNewer ? out.phaseNew[peak] : out.phaseOld[peak];
             out.phase[bin] = out.phase[peak] + (phaseBin - phasePeak);
         }
     }
@@ -1198,19 +1305,20 @@ private:
         }
     }
 
-    /// @brief Process one spectral frame
-    void processSpectralFrame(SpectralBuffer& inputL, SpectralBuffer& inputR,
-                              SpectralBuffer& outputL, SpectralBuffer& outputR) noexcept {
+    /// @brief Process one spectral frame, first stage (see process()): every
+    ///        parameter the frame uses is read here, at the frame's last sample;
+    ///        finishSpectralFrame() completes it from those values.
+    void beginSpectralFrame(SpectralBuffer& inputL, SpectralBuffer& inputR) noexcept {
         const std::size_t numBins = inputL.numBins();
         if (numBins == 0) return;
 
         // Get smoothed parameters
         const float baseDelay = baseDelaySmoother_.process();
         const float spread = spreadSmoother_.process();
-        const float feedback = feedbackSmoother_.process();
-        const float tilt = tiltSmoother_.process();
-        const float diffusion = diffusionSmoother_.process();
-        const float stereoWidth = stereoWidthSmoother_.process();
+        frameFeedback_ = feedbackSmoother_.process();
+        frameTilt_ = tiltSmoother_.process();
+        frameDiffusion_ = diffusionSmoother_.process();
+        frameStereoWidth_ = stereoWidthSmoother_.process();
 
         // =====================================================================
         // Frame-Continuous Phase Update (Random Walk) for Stereo Decorrelation
@@ -1295,10 +1403,26 @@ private:
             }
         }
 
-        // Read the delayed spectra (before this frame's write, see above)
-        readDelayedSpectrum(binRealDelaysL_, binImagDelaysL_, binDelayFrames_, delayedL_, numBins);
-        readDelayedSpectrum(binRealDelaysR_, binImagDelaysR_,
-                            cross ? binDelayFramesR_ : binDelayFrames_, delayedR_, numBins);
+        // Read the delayed spectra (before this frame's write, see above): the
+        // left one here, the right one in finishSpectralFrame()
+        readDelayedSpectrum(delayRingL_, binDelayFrames_, delayedL_, numBins);
+        frameFreezing_ = freezing;
+        frameCross_ = cross;
+    }
+
+    /// @brief Process one spectral frame, second stage (see process()): from the
+    ///        values beginSpectralFrame() read, whatever setter ran since
+    void finishSpectralFrame(SpectralBuffer& inputL, SpectralBuffer& inputR,
+                             SpectralBuffer& outputL, SpectralBuffer& outputR) noexcept {
+        const std::size_t numBins = inputL.numBins();
+        if (numBins == 0) return;
+        const float feedback = frameFeedback_;
+        const float tilt = frameTilt_;
+        const float diffusion = frameDiffusion_;
+        const float stereoWidth = frameStereoWidth_;
+        const bool freezing = frameFreezing_;
+
+        readDelayedSpectrum(delayRingR_, frameCross_ ? binDelayFramesR_ : binDelayFrames_, delayedR_, numBins);
 
         // Feedback soft limiter, in the signal's own (time-domain) scale (R-057).
         // tanh() on raw FFT magnitudes (FFT::forward is unnormalised: a sine of
@@ -1318,6 +1442,8 @@ private:
                                                               feedback, tilt);
             const float fbL = delayedL_.mag[bin] * binFeedback;
             const float fbR = delayedR_.mag[bin] * binFeedback;
+            delayedL_.feedbackMag[bin] = fbL;
+            delayedR_.feedbackMag[bin] = fbR;
             feedbackPowL += fbL * fbL;
             feedbackPowR += fbR * fbR;
         }
@@ -1328,48 +1454,46 @@ private:
                 ? kFeedbackLimitRms * std::tanh(feedbackRms / kFeedbackLimitRms) / feedbackRms
                 : 1.0f;
 
+        // Apply feedback with the frame-wide soft limit computed above, and turn it
+        // complex at the delayed phase, in bulk
+        for (DelayedSpectrum* d : {&delayedL_, &delayedR_}) {
+            for (std::size_t bin = 0; bin < numBins; ++bin) d->feedbackMag[bin] *= feedbackLimitGain;
+            reconstructCartesianBulk(d->feedbackMag.data(), d->phase.data(), numBins,
+                                     d->feedbackComplex.data());
+        }
+
+        // This frame's row of the delay rings
+        float* const writeL = delayRingL_.data() + ringWrite_ * ringStride_;
+        float* const writeR = delayRingR_.data() + ringWrite_ * ringStride_;
+
         // Process each bin
         for (std::size_t bin = 0; bin < numBins; ++bin) {
-            // Calculate tilted feedback for this bin
-            const float binFeedback = calculateTiltedFeedback(bin, numBins,
-                                                              feedback, tilt);
-
-            // Get input magnitude and phase
-            float inputMagL = inputL.getMagnitude(bin);
-            float inputMagR = inputR.getMagnitude(bin);
-            const float inputPhaseL = inputL.getPhase(bin);
-            const float inputPhaseR = inputR.getPhase(bin);
-
-            // Convert input to complex (real + imaginary) for delay line storage
-            // This avoids phase wrapping issues during linear interpolation
-            const float inputRealL = inputMagL * std::cos(inputPhaseL);
-            const float inputImagL = inputMagL * std::sin(inputPhaseL);
-            const float inputRealR = inputMagR * std::cos(inputPhaseR);
-            const float inputImagR = inputMagR * std::sin(inputPhaseR);
+            // The input as complex (real + imaginary) for delay line storage: the
+            // analysis frame's own values. This avoids phase wrapping issues during
+            // linear interpolation.
+            const float inputRealL = inputL.getReal(bin);
+            const float inputImagL = inputL.getImag(bin);
+            const float inputRealR = inputR.getReal(bin);
+            const float inputImagR = inputR.getImag(bin);
 
             const float delayedMagL = delayedL_.mag[bin];
             const float delayedMagR = delayedR_.mag[bin];
             const float delayedPhaseL = delayedL_.phase[bin];
             const float delayedPhaseR = delayedR_.phase[bin];
 
-            // Apply feedback with the frame-wide soft limit computed above
-            const float feedbackMagL = delayedMagL * binFeedback * feedbackLimitGain;
-            const float feedbackMagR = delayedMagR * binFeedback * feedbackLimitGain;
-
-            // Convert feedback to complex using delayed phase
-            const float feedbackRealL = feedbackMagL * std::cos(delayedPhaseL);
-            const float feedbackImagL = feedbackMagL * std::sin(delayedPhaseL);
-            const float feedbackRealR = feedbackMagR * std::cos(delayedPhaseR);
-            const float feedbackImagR = feedbackMagR * std::sin(delayedPhaseR);
+            const float feedbackRealL = delayedL_.feedbackComplex[2 * bin];
+            const float feedbackImagL = delayedL_.feedbackComplex[2 * bin + 1];
+            const float feedbackRealR = delayedR_.feedbackComplex[2 * bin];
+            const float feedbackImagR = delayedR_.feedbackComplex[2 * bin + 1];
 
             // Only write to delay lines when not frozen
             // This ensures freeze truly ignores new input
             if (!freezing) {
                 // Write complex values (input + feedback) to delay lines
-                binRealDelaysL_[bin].write(inputRealL + feedbackRealL);
-                binImagDelaysL_[bin].write(inputImagL + feedbackImagL);
-                binRealDelaysR_[bin].write(inputRealR + feedbackRealR);
-                binImagDelaysR_[bin].write(inputImagR + feedbackImagR);
+                writeL[2 * bin] = inputRealL + feedbackRealL;
+                writeL[2 * bin + 1] = inputImagL + feedbackImagL;
+                writeR[2 * bin] = inputRealR + feedbackRealR;
+                writeR[2 * bin + 1] = inputImagR + feedbackImagR;
             }
 
             // Output is the delayed magnitude and phase
@@ -1426,6 +1550,7 @@ private:
             outputR.setMagnitude(bin, outMagR);
             outputR.setPhase(bin, outPhaseR);
         }
+        if (!freezing) ringWrite_ = (ringWrite_ + 1) & (ringRows_ - 1);
 
         // Apply diffusion magnitude blur if enabled
         // This spreads energy across neighboring frequency bins
@@ -1495,11 +1620,16 @@ private:
     // When phase wraps from +π to -π, linear interpolation produces incorrect
     // values (e.g., interp(3.1, -3.1, 0.5) = 0.0 instead of ~±π).
     // Complex interpolation handles this correctly.
-    std::vector<DelayLine> binRealDelaysL_;
-    std::vector<DelayLine> binRealDelaysR_;
-    std::vector<DelayLine> binImagDelaysL_;
-    std::vector<DelayLine> binImagDelaysR_;
-    std::size_t resetLineBin_ = 0;  ///< first bin continueIncrementalReset() has not finished
+    // Stored frame-major (block-rate audit T5.71): one ring per channel, a row per
+    // frame holding every active bin's re / im side by side, so a frame's reads and
+    // its write walk memory in order instead of touching 4 lines per bin.
+    std::vector<float> delayRingL_;
+    std::vector<float> delayRingR_;
+    std::size_t ringRows_ = 0;         ///< rows of the active size (power of two)
+    std::size_t ringStride_ = 0;       ///< floats per row: 2 x active bins
+    std::size_t ringMaxDelay_ = 0;     ///< longest readable delay in frames
+    std::size_t ringWrite_ = 0;        ///< row the next frame is written to
+    std::size_t ringClearCursor_ = 0;  ///< floats continueIncrementalReset() has cleared (L, then R)
 
     // Parameters
     float maxDelayMs_ = kMaxDelayMs;  ///< prepare()'s maxDelayMs
@@ -1586,6 +1716,25 @@ private:
     std::vector<std::size_t> regionPeak_;  ///< each bin's region peak (readDelayedSpectrum)
     DelayedSpectrum delayedL_;
     DelayedSpectrum delayedR_;
+
+    // The frame in progress (process(): beginSpectralFrame -> finishSpectralFrame ->
+    // synthesizeFrame, spread over the samples the wet FIFO's pre-fill leaves)
+    enum class FrameStage : std::uint8_t { None, Finish, Synthesize };
+    FrameStage pendingStage_ = FrameStage::None;  ///< the frame's next stage
+    std::size_t stageSpacing_ = 0;                ///< samples between its stages
+    float frameFeedback_ = 0.0f;                  ///< values beginSpectralFrame() read
+    float frameTilt_ = 0.0f;
+    float frameDiffusion_ = 0.0f;
+    float frameStereoWidth_ = 0.0f;
+    bool frameFreezing_ = false;
+    bool frameCross_ = false;
+
+    // Spread octave positions per bin of the largest active size (prepareSpreadPositions)
+    std::size_t spreadTableSize_ = kMaxFFTSize;
+    std::vector<float> spreadPosition_;     ///< Linear curve
+    std::vector<float> spreadPositionLog_;  ///< Logarithmic curve
+    std::vector<float> spreadPositionExp_;  ///< Exponential curve
+    std::vector<std::uint8_t> spreadBand_;  ///< third-octave band (Scatter / Random)
 };
 
 } // namespace Krate::DSP
