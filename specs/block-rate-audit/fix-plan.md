@@ -411,6 +411,10 @@ Tasks that stop for the user's ruling
 | CPU lane (run 10) | after_result | RuinaeVoice: SC-009 memory footprint reads sizeof 12400 against the 12288 tripwire after T5.25 made ADSREnvelope state double (sizeof does not depend on the rate). | measure + pack / move curve tables out / raise the tripwire | (user, 2026-12-09) Measure + pack: keep double only where the 192 kHz drift breaks a bar, float the rest, reorder; tripwire unchanged. T5.79. |
 | CPU lane (run 10, CavernVerb) | after_result | cavern_verb_perf_test.cpp arm (b) expects latencySamples == 4096 at 48 kHz; run 10 made the AetherReverb diffusion latency equal in ms at every rate, so it reads 4458 (4096 x 48000 / 44100). Arm (a) already expects referenceScaledSamples(1024, 48k). | scale like arm (a) / revert to fixed samples | (user, 2026-12-09) Scale like arm (a): the assertion expects referenceScaledSamples(4096.0, kSr48); done in the main loop. |
 | CPU lane (run 10, CPU cost) | after_result | Red twice alone after run 10: ProfundumEngine poly 34.7 % (bar 25) and mono 9.0 % (bar 8), NoiseOrganism 119 us (bar 94), Seraphis full poly 2.93 ms (bar 2.58), ContinuousBody, Atmosphere, ResonanceDrift, FeedbackEcology, Vorago with Cavern, ShapeCharacter, Profundum processor 25.6 % (bar 25). AetherReverb morph flipped (noise). | attribute + fix / back out the culprits | (user, 2026-12-09) Attribute + fix: T5.80, bars and 192 kHz fixes held; binding check in the CPU lane after run 11. |
+| T5.6 (run 11) | in-run | Q1: SC-019 centroid spread 0.105 (gate 0.05): AtmosphereEngine grain drift steps every 32 samples, a different walk per rate. Q2: SC-020 seed spread 0.120 (gate 2.0): the seed table was picked on the old 48 kHz render. | Q1 extend T5.6 / separate task; Q2 re-pick in T5.6 / separate task / no re-pick | (user, 2026-12-09) Q1 extend T5.6: the drift steps on the 44.1 kHz time grid. Q2 re-pick the colliding seeds in dropdown_mappings.h inside T5.6 (C-10), gates unchanged. |
+| T5.76 (run 11) | in-run | All nine run-10 44.1 kHz moves attributed by back-out trial: T5.25 (Innexus pm-bow-modal pitch / centroid, Ruinae Chaos_Machine), T5.67 (Membrum body-string, Ghost Bones, via the 48 kHz level probe), T5.69 (Iterum Cloud_Nine / Whisper_Trail, Ruinae Glass_Shimmer). Each old value chaotic under ulp changes or a float defect. | keep all / keep, restore Membrum / restore all | (user, 2026-12-09) Keep all nine: the new values are the 44.1 kHz reference. |
+| T5.77 (run 11) | in-run | The Shimmer presets' peak_db swings about 2 dB with the input placement on a ms scale; the sub-sample median deletes 0 of 8 rows and exposes 2. | (a) as briefed / (b) 1 ms median / (c) drop the probe change / (d) 32 placements | (user, 2026-12-09) (c): no probe change, the 8 rows stay ruled (BR-167); the measurement is written to specs/block-rate-audit/measurements/T5.77-shimmer-peak.md. |
+| T5.6 (run 11, r2) | in-run | Hidden SeraphisEngine_SampleRateIndependence_Full 96 kHz arm 2.76 cents (bar 1): the 65536-point estimator holds only 0.68 s of the 1 s window at 96 kHz. | (a) merge + test-only task / (b) inside T5.6 / (c) mean over windows / (d) leave red | (user, 2026-12-09) (a): T5.6 merges; T5.81 sizes the estimator FFT to the whole window. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -3088,6 +3092,19 @@ T5.25 made 11 ADSREnvelope members double; RuinaeVoice holds three envelopes and
 - **Touches:** `dsp/include/krate/dsp/primitives/adsr_envelope.h`: *; `dsp/include/krate/dsp/processors/multi_stage_envelope.h`: *; `dsp/include/krate/dsp/processors/waveguide_string.h`: *; `dsp/include/krate/dsp/systems/flexible_feedback_network.h`: *; `dsp/include/krate/dsp/systems/vorago_voice.h`: *; `dsp/include/krate/dsp/core/rate_reference.h`: *
 
 Ten DSP-systems CPU cases and the Profundum processor case went red twice alone after run 10 (ProfundumEngine poly 34.7 % against 25 %, NoiseOrganism +27 %, Seraphis full poly +13 %, others 2-10 %). Attribute each to the run-10 task that costs it by back-out timing and fix the cost with every bar and every 192 kHz fix held. [Brief](tasks/T5.80.md)
+
+### T5.81 — Seraphis SC-013 clause 3: the pitch estimator's FFT holds the whole analysis window at every rate
+
+- **Findings:** RULE-1209-SERAPHIS-PITCH-ESTIMATOR-WINDOW (run 11, T5.6, 2026-12-09)
+- **Flags:** none
+- **Prerequisites:** T5.6
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 60 min
+- **Touches:** `dsp/tests/unit/systems/seraphis_engine_test.cpp`: estimateFundamentalHz; `specs/seraphis-phase7-voice-engine/spec.md`: SC-013
+
+The hidden SeraphisEngine_SampleRateIndependence_Full 96 kHz arm reads 2.76 cents (bar 1) with T5.6 because the estimator's 65536-point FFT holds only 0.68 s of the 1 s window at 96 kHz. Size the FFT to hold the whole window; amend SC-013 clause 3's wording; bar unchanged. [Brief](tasks/T5.81.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 
