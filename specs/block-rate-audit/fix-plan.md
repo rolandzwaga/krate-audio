@@ -408,6 +408,9 @@ Tasks that stop for the user's ruling
 | T5.69 (run 10) | in-run | The Granular rate peak comes from a float grain read position (1/64-sample steps at 96 kHz) and a scheduler that drops each interval's fraction, in four shared grain headers. | extend + carry remainder / extend + 44.1 kHz grid clock / hold | (user, 2026-12-09, answered live) Extend to grain_pool.h, grain_processor.h, granular_filter.h, grain_scheduler.h; readPosition in double; the scheduler carries its remainder; the 44.1 kHz sub-sample movement is allowed and judged by the fingerprint compare. |
 | T5.70 (run 10) | after_result | All ten run-9 44.1 kHz moves attributed by back-out trial: stalled float smoothers (PingPong, tape motor and taps), a tail threshold flip (renders null to -100 dB), T5.66's anti-aliased ring carrier, and Innexus sc-feedback, a chaotic loop with no stable reference. | keep / restore each | (user, 2026-12-09, answered live) Keep all ten; the new values are the 44.1 kHz reference. |
 | batch (run 10) | other_rows | T5.6 backed out (Seraphis_ParameterSurface_IsSampleRateIndependent centroid spread 0.105 against 0.05, Seraphis_Seed_IsDeterministicAndDistinct TV spread 0.120 against 2.0; both green without it). Nine 44.1 kHz rows moved with no stated purpose (Innexus pm-bow-modal pitch +48.6 cents, Membrum body-string +0.9 dB, Iterum Granular peaks, Ruinae Chaos_Machine and Glass_Shimmer). | commit and attribute / bisect first / back out T5.59 + T5.67 | (user, 2026-12-09, answered live) Commit the 11 tasks; T5.76 attributes the nine moves (pitch and level first) before the float split tasks; T5.6 relaunches with the two Seraphis reds as its evidence. |
+| CPU lane (run 10) | after_result | RuinaeVoice: SC-009 memory footprint reads sizeof 12400 against the 12288 tripwire after T5.25 made ADSREnvelope state double (sizeof does not depend on the rate). | measure + pack / move curve tables out / raise the tripwire | (user, 2026-12-09) Measure + pack: keep double only where the 192 kHz drift breaks a bar, float the rest, reorder; tripwire unchanged. T5.79. |
+| CPU lane (run 10, CavernVerb) | after_result | cavern_verb_perf_test.cpp arm (b) expects latencySamples == 4096 at 48 kHz; run 10 made the AetherReverb diffusion latency equal in ms at every rate, so it reads 4458 (4096 x 48000 / 44100). Arm (a) already expects referenceScaledSamples(1024, 48k). | scale like arm (a) / revert to fixed samples | (user, 2026-12-09) Scale like arm (a): the assertion expects referenceScaledSamples(4096.0, kSr48); done in the main loop. |
+| CPU lane (run 10, CPU cost) | after_result | Red twice alone after run 10: ProfundumEngine poly 34.7 % (bar 25) and mono 9.0 % (bar 8), NoiseOrganism 119 us (bar 94), Seraphis full poly 2.93 ms (bar 2.58), ContinuousBody, Atmosphere, ResonanceDrift, FeedbackEcology, Vorago with Cavern, ShapeCharacter, Profundum processor 25.6 % (bar 25). AetherReverb morph flipped (noise). | attribute + fix / back out the culprits | (user, 2026-12-09) Attribute + fix: T5.80, bars and 192 kHz fixes held; binding check in the CPU lane after run 11. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -3059,6 +3062,32 @@ The Shimmer presets' peak_db is the true peak of the octave-up echo of band nois
 - **Touches:** `tools/membrum_preset_generator.cpp`: *; `tools/membrum_preset_generator_pad.h`: *; `plugins/membrum/resources/presets/*`: *; `plugins/membrum/tests/unit/voice_pool/test_factory_pad_limiter_headroom.cpp`: *
 
 Drone and Sustain notes 61 / 63 and Ghost Bones note 43 already break -1 dBTP at 44.1 kHz on unchanged code (-0.93 / -0.11 / -0.61 dBTP); with T5.67 they break it at 48 kHz too. Re-trim them through the generator under -1 dBTP at both rates and restore the judged limiter check on the three cells. [Brief](tasks/T5.78.md)
+
+### T5.79 — ADSREnvelope: keep double only where 192 kHz drift needs it, pack RuinaeVoice under 12 KB
+
+- **Findings:** RULE-1209-RUINAE-VOICE-SIZE (run-10 CPU lane, 2026-12-09)
+- **Flags:** none
+- **Prerequisites:** T5.76
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 150 min
+- **Touches:** `dsp/include/krate/dsp/primitives/adsr_envelope.h`: ADSREnvelope; `dsp/tests/unit/primitives/adsr_envelope_test.cpp`: +
+
+T5.25 made 11 ADSREnvelope members double; RuinaeVoice holds three envelopes and reads 12400 bytes against the 12288 tripwire (ruinae_voice_test.cpp:1785). Keep double only for the fields whose 192 kHz drift breaks a bar, float the rest, reorder to remove padding; the tripwire is not raised. [Brief](tasks/T5.79.md)
+
+### T5.80 — Shared: attribute and fix run 10's CPU regressions in the DSP systems and Profundum
+
+- **Findings:** RULE-1209-RUN10-CPU-REGRESSIONS (run-10 CPU lane, 2026-12-09)
+- **Flags:** CROSS-PLUGIN IMPACT, CPU, MACOS
+- **Prerequisites:** T5.76
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 300 min
+- **Touches:** `dsp/include/krate/dsp/primitives/adsr_envelope.h`: *; `dsp/include/krate/dsp/processors/multi_stage_envelope.h`: *; `dsp/include/krate/dsp/processors/waveguide_string.h`: *; `dsp/include/krate/dsp/systems/flexible_feedback_network.h`: *; `dsp/include/krate/dsp/systems/vorago_voice.h`: *; `dsp/include/krate/dsp/core/rate_reference.h`: *
+
+Ten DSP-systems CPU cases and the Profundum processor case went red twice alone after run 10 (ProfundumEngine poly 34.7 % against 25 %, NoiseOrganism +27 %, Seraphis full poly +13 %, others 2-10 %). Attribute each to the run-10 task that costs it by back-out timing and fix the cost with every bar and every 192 kHz fix held. [Brief](tasks/T5.80.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 
