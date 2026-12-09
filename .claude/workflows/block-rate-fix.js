@@ -241,9 +241,12 @@ const RUN_TAG = String(A.run_tag || `phase${A.phase}`).replace(/[^A-Za-z0-9_-]/g
 const MAX_RULING_WAITS = 2
 const RULING_WAIT_MIN = 60
 const rulingFile = (id, k) => `${LOG_ROOT}/rulings/${RUN_TAG}-${id}-r${k}.md`
-const askable = impl => (impl.status === 'blocked' || impl.status === 'failed')
-  && !['prerequisite', 'environment'].includes(impl.blocker_kind)
-  && (impl.blocker_kind === 'needs_user' || !!String(impl.ruling_needed || '').trim())
+// A finished task that asks a question waits too (run 9: T5.4 and T5.25 finished "done" with a question, were parked
+// on their lane branches instead of asked, and their collisions held T5.5, T5.6, T5.18 and T5.42 out of the run).
+const askable = impl => ((impl.status === 'done' || impl.status === 'refuted') && !!String(impl.ruling_needed || '').trim())
+  || ((impl.status === 'blocked' || impl.status === 'failed')
+    && !['prerequisite', 'environment'].includes(impl.blocker_kind)
+    && (impl.blocker_kind === 'needs_user' || !!String(impl.ruling_needed || '').trim()))
 const WAIT_SCHEMA = {
   type: 'object',
   properties: {
@@ -272,7 +275,7 @@ function rulingNote(t, recorded) {
 function implPrompt(t, n, base, attempt, feedback, ctx) {
   const L = lanePath(n)
   const prepare = ctx.continuation
-    ? `THIS IS A CONTINUATION AFTER THE USER'S RULING. Your previous run of this attempt stopped for the user; its report:\n${feedback}\nThe lane still holds that work, uncommitted: do NOT reset, stash, clean or check out anything (inspect with  git -C "${L}" status --porcelain ). Apply the ruling below. Re-run ONLY what the ruling changes: the cases it names or whose code or test you change for it (by name, or the gate scoped to those files); never repeat a build, gate, pluginval or measurement the ruling does not touch (a green result is final). Then finish every step still open (clang-tidy, MACOS obligations, generated artifacts, the report) and return as usual; reuse the earlier evidence lines that still hold.`
+    ? `THIS IS A CONTINUATION AFTER THE USER'S RULING. Your previous run of this attempt stopped for the user; its report:\n${feedback}\nThe lane still holds that work, uncommitted: do NOT reset, stash, clean or check out anything (inspect with  git -C "${L}" status --porcelain ). Apply the ruling below. Re-run ONLY what the ruling changes: the cases it names or whose code or test you change for it (by name, or the gate scoped to those files); never repeat a build, gate, pluginval or measurement the ruling does not touch (a green result is final). Then finish every step still open (clang-tidy, MACOS obligations, generated artifacts, the report) and return as usual; reuse the earlier evidence lines that still hold. The ruling answers your earlier question: return ruling_needed empty unless the ruling itself raises a NEW question (then ask only that one).`
     : attempt === 1 && !ctx.redo
     ? `PREPARE THE LANE (first, one command at a time): (1)  git -C "${L}" status --porcelain  — if it lists anything, those are a blocked earlier task's finished work, kept for its relaunch: save them with  git -C "${L}" stash push -u -m "block-rate-fix leftover before ${t.task_id}"  (never reset --hard or clean them away), then confirm  git -C "${L}" status --porcelain  is empty (build/ is ignored and survives). (2)  git -C "${L}" checkout --detach ${base}  — your base: the main checkout with every task accepted so far. (3)  git -C "${L}" submodule update --init --recursive . (4)  mkdir -p ${LOG_ROOT}/${t.task_id} .`
     : ctx.redo
