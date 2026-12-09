@@ -394,6 +394,11 @@ Tasks that stop for the user's ruling
 | T5.23 (run 8) | after_result | Backed out by the batch verifier: Profundum_PresetLoadUnderHeldNote (preset_rt_test.cpp:452), preset Fault Line, step(L, L + 20 ms) ratio 2.36958 (bar 2); 1.96858 without T5.23. | relaunch and fix / hold for a separate task | (user, 2026-12-08) Relaunch from f:/tmp/block-rate-fix/batch/T5.23.patch with this case as an extra bar: find why the preset-load step grows and fix it inside T5.23; the bar stays 2. |
 | T5.27 (run 8) | after_result | Backed out by the batch verifier: Iterum presets-rate-0\|preset:Granular/Whisper_Trail\|rate\|192k vs 44.1k\|peak_db = -0.605 dB (bar 0.5), unlisted; passes without T5.27. | relaunch and attribute / list it now | (user, 2026-12-08) Relaunch from f:/tmp/block-rate-fix/batch/T5.27.patch with the row in scope; the lane attributes it: its own defect is fixed, another finding's defect comes back to the user as a ruling to list the row under that finding. No row is added without a ruling. |
 | T5.25 (run 8) | after_result | Backed out by the batch verifier: Profundum preset:Resonant/Poly Swell\|rate\|192k vs 44.1k\|attack_ms = -5.25 ms (bar 4.24), unlisted; unchanged by backing out T5.27, passes without T5.25. | relaunch and attribute / list it now | (user, 2026-12-08) As T5.27 (run 8): relaunch from f:/tmp/block-rate-fix/batch/T5.25.patch with the row in scope and attribute it; the run-3 Membrum fixtureFingerprint38 re-capture goes back in with it. |
+| T5.23 (run 9) | threshold_unmet | Fault Line at 48 kHz cannot meet the preset-load step bar (2) while the fourth residual-notch section runs at 48 kHz: 2.36958 with it, 1.96859 without; taper alone no effect; 44.1 kHz 1.75394. The section brings 16-24 kHz down to the 44.1 kHz level, so the steady edge step (the reference) falls 21 % while the load edge falls 4 %. A section held flat above 16 kHz reads 2.08 and breaks the 0.03 dB match bar. | (a) fourth section at 176.4 / 192 kHz only / (b) change the FR-048 / SC-028 measurement / (c) hold for a Fracture-onset task | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) (a): the fourth section runs at 176.4 / 192 kHz only; 48 kHz uses the three notches like 88.2 / 96 kHz; NotchesMatch44k1Below16k exempts 48 kHz like 88.2 / 96 kHz; BR-239 stays open at 48 kHz (0.13 dB). Merged in run 9. |
+| T5.27 (run 9) | needs_user | Iterum presets-rate-0 Granular/Whisper_Trail 192k vs 44.1k peak_db reads -0.605 dB (bar 0.5) with T5.27, -0.411 without. Attributed: T5.27 is right (the position smoother now reaches its target, BR-250); the remaining peak follows the grain alignment, which no finding covers. Tape_Saturation's 44.1 kHz release moves 52.893 -> 58.533 ms. | list the row (unassigned / new finding) and accept T5.27 / back T5.27 out | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) Accept T5.27. The row is listed "# BR-250 ruled 2026-12-09" (the lint accepts only a BR id; the label "RULE-1209-GRANULAR-RATE-PEAK" was refused) and its cause becomes T5.69. Tape_Saturation's 44.1 kHz move stayed within the fingerprint tolerance, so its 48k / 96k release rows were listed under R-RATE. Merged in run 9. |
+| T5.4 (run 9) | after_result | The effects-delay release rows at 176.4 / 192 kHz: 176.4 kHz now passes; 192 kHz -39.84 ms (bar 32.27, was +174.3); 96 kHz -215.5 ms; 48 kHz -54.7 ms (exposed). The repeat spacing comes from SpectralDelay's frame-grid delay read (T5.2 / BR-218, the frame-grid bar ruled at T5.2 / T5.3), not from the send lateness this task pins exactly at all six rates. | accept T5.4 and list the rows / more work | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) Accept T5.4; the 192k / 96k / 48k effects-delay release_ms rows are listed "# BR-215, BR-218 ruled 2026-12-09". No new task: the frame-grid spacing is the ruled T5.2 / T5.3 bar. Parked on block-rate-fix/T5.4 in run 9 (a finished task with a question was not asked in-run); relaunched in run 10. |
+| T5.25 (run 9) | after_result | Profundum Resonant/Poly Swell 192k vs 44.1k attack_ms reads -5.25 ms (bar 4.24) with T5.25, -2.49 without; the move comes from the double table-attack phase; the amp envelope now times exactly at every rate (BR-119 cases); the residue grows with the rate after the envelope (-0.33 / -1.52 / -5.25 ms at 48 / 96 / 192 kHz). Poly Swell has no listed rate row. | list under BR-242 / BR-228 / back out | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) List the row "# BR-242 ruled 2026-12-09" and keep T5.25. Parked on block-rate-fix/T5.25 in run 9; relaunched in run 10. |
+| batch (run 9) | other_rows | Disrumpo Drums/Snare_Crack 192k centroid_pct and Sweep/Synced_Pulse 96k / 192k centroid_pct and peak_db are exposed by T5.66 (gone with it out); their siblings are "unassigned" and RULE-1208-RING-CARRIER-ALIAS has no BR id. Nine 44.1 kHz fingerprint rows moved with no ruled purpose (Iterum Slow_Motion, Vintage_Dub; Disrumpo Soft_Bass_Drive, Wavefolder_Quad; Ruinae Arp_Tilt_Cascade; Innexus sc-feedback x4). | list / back out / attribute | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) The five Disrumpo rows are listed "# BR-237 ruled 2026-12-09" (Ring Saturation changes with the rate). The nine 44.1 kHz moves are committed with run 9 and attributed by T5.70, which restores any unintended one and asks the user about the rest. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -2915,6 +2920,32 @@ T5.59's matched read uncovered an onset-level gap at high rates (110 Hz: -0.57 /
 - **Touches:** `dsp/CLAUDE.md`: +; `.github/workflows/ci.yml`: +; `tools/hooks/guard-ci-gates.js`: +; `tools/lint-float-recursive-state.js` (new); `tools/lint-float-recursive-state-baseline.json` (new)
 
 Recursive per-sample state (smoother, phase, slow envelope, low-cutoff filter state) is double; samples, buffers and SIMD lanes stay float. A ratchet lint with a reasoned marker holds the rule in CI and the commit gate; its hit list is T5.61's work list. [Brief](tasks/T5.68.md)
+
+### T5.69 — Shared: the granular grain-sum peak matches 44.1 kHz at high rates
+
+- **Findings:** RULE-1209-GRANULAR-RATE-PEAK (overnight ruling at T5.27 run 9, 2026-12-09)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- **Prerequisites:** T5.27
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/systems/granular_engine.h`: +; `dsp/tests/unit/systems/granular_engine_test.cpp`: +
+
+With the smoother stall fixed, Iterum's Granular presets still read their peak 0.4 to 0.8 dB below 44.1 kHz at 96 / 192 kHz. Find which part of the grain sum moves it (grain start rounding, window length, interpolated read, per-grain gain), fix it with 44.1 kHz unchanged, and delete the Granular rate rows that pass. [Brief](tasks/T5.69.md)
+
+### T5.70 — Shared: attribute run 9's 44.1 kHz sound moves and keep or restore each
+
+- **Findings:** RULE-1209-RUN9-REFERENCE-MOVES (run-9 batch verifier, overnight ruling 2026-12-09)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, VERIFY-FIRST
+- **Prerequisites:** T5.27, T5.66
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/primitives/smoother.h`: +; `dsp/tests/unit/primitives/smoother_test.cpp`: +
+
+Nine 44.1 kHz fingerprint rows moved in run 9 with no ruled purpose (Iterum, Disrumpo, Ruinae, Innexus). Bisect each to one site; restore any unintended move, and bring the rest to the user with the evidence that the old float state stalled short of its target. [Brief](tasks/T5.70.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 
