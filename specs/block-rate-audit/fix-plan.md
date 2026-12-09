@@ -400,6 +400,14 @@ Tasks that stop for the user's ruling
 | T5.25 (run 9) | after_result | Profundum Resonant/Poly Swell 192k vs 44.1k attack_ms reads -5.25 ms (bar 4.24) with T5.25, -2.49 without; the move comes from the double table-attack phase; the amp envelope now times exactly at every rate (BR-119 cases); the residue grows with the rate after the envelope (-0.33 / -1.52 / -5.25 ms at 48 / 96 / 192 kHz). Poly Swell has no listed rate row. | list under BR-242 / BR-228 / back out | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) List the row "# BR-242 ruled 2026-12-09" and keep T5.25. Parked on block-rate-fix/T5.25 in run 9; relaunched in run 10. |
 | batch (run 9) | other_rows | Disrumpo Drums/Snare_Crack 192k centroid_pct and Sweep/Synced_Pulse 96k / 192k centroid_pct and peak_db are exposed by T5.66 (gone with it out); their siblings are "unassigned" and RULE-1208-RING-CARRIER-ALIAS has no BR id. Nine 44.1 kHz fingerprint rows moved with no ruled purpose (Iterum Slow_Motion, Vintage_Dub; Disrumpo Soft_Bass_Drive, Wavefolder_Quad; Ruinae Arp_Tilt_Cascade; Innexus sc-feedback x4). | list / back out / attribute | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) The five Disrumpo rows are listed "# BR-237 ruled 2026-12-09" (Ring Saturation changes with the rate). The nine 44.1 kHz moves are committed with run 9 and attributed by T5.70, which restores any unintended one and asks the user about the rest. |
 | CPU lane (run 9) | after_result | Ruinae "Preset load and delay disable stay inside the block budget at 192 kHz / 64", Spectral type, red twice alone (204.7 / 228.0 / 254.7 us, then 217.3 / 260.6 / 255.6 us; bar 200.0 us; run 8 green): T5.2's rate-scaled FFT puts a 4096 frame into one 64-sample block. Seraphis and Vorago went red once and passed alone (load). | keep T5.2 and fix the cost / revert T5.2 | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) Keep T5.2; T5.71 makes the frame fit the unchanged bar with output, latency and baselines unchanged. The case stays red on the branch until T5.71 lands. |
+| T5.61 (2026-12-09) | scope | T5.68 is committed: its lint lists 240 float recursive-state sites in 88 dsp headers, too many for one task. | one task / split per layer | (user, 2026-12-09) Split it: T5.61 (core + primitives), T5.72 / T5.73 (processors by file name), T5.74 (systems), T5.75 (effects); file-disjoint, not exclusive. (user, 2026-12-09) Convert only real drift: every site is measured; only a site that breaks a bar converts; the rest stay in the lint baseline with their measurement in specs/block-rate-audit/float-state/. 44.1 kHz moves are listed for the user. |
+| T5.51 (run 10) | in-run | Iterum presets-rate-4 Shimmer/Heavenly 48k peak_db +1.42 dB (bar 0.5) with T5.51: the true peak of the octave-up echo of band noise, which moves 0.8 dB at 44.1 kHz from a 1/8-sample input shift. | (a) list the row / (b) median probe / (c) new finding | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) (a) accept T5.51, the row listed "# BR-167 ruled 2026-12-09" like its five Shimmer siblings; plus (b) as T5.77. |
+| T5.18 (run 10) | in-run | FDNReverb 8 kHz T60 -29 % at 192 kHz with the design 2.10 corner-in-Hz law: the 44.1 kHz damping corner (23.7 kHz) sits above the reference Nyquist and becomes a real low-pass at 192 kHz. | extend to rate_reference.h (magnitude match at 11.025 kHz) / fitSectionToReference | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) Extend: jotDampingCoeff matches the 44.1 kHz magnitude at 11.025 kHz; the 44.1 kHz branch returns a44 exactly; trial: all 24 FDN assertions pass (worst +5.3 %). |
+| T5.59 (run 10) | in-run | Innexus Presets_Rate_7 Bowed_Cello 192k onset_ms[0] 5.425 vs 3.361 ms (bar 1): T5.59's matched read exposes the high-rate burst level (T5.67's finding) and the per-rate random burst (BR-210). Its after-result question: glide CPU and retune above 44.1 kHz. | (1) fix the burst here / (2) land and list the row / (3) hold | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) (2), not the task's (1), which would duplicate T5.67 in the same run: the row listed "# BR-210 ruled 2026-12-09"; glide CPU and retune accepted as ruled in run 8 (the CPU lane judges it). |
+| T5.67 (run 10) | in-run | Drone and Sustain 61 / 63 and Ghost Bones 43 already break -1 dBTP at 44.1 kHz on unchanged code (-0.93 / -0.11 / -0.61); with T5.67 (the 44.1 kHz burst at 48 kHz) they break it at 48 kHz too. | (A) accept and re-trim / (B) Membrum opt-out / (C) rates above 48k only | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) (A): T5.67 accepted; the three cells printed-not-judged until T5.78 re-trims the pads through the generator (run-8 precedent, T5.59 ruling 2). |
+| T5.69 (run 10) | in-run | The Granular rate peak comes from a float grain read position (1/64-sample steps at 96 kHz) and a scheduler that drops each interval's fraction, in four shared grain headers. | extend + carry remainder / extend + 44.1 kHz grid clock / hold | (user, 2026-12-09, answered live) Extend to grain_pool.h, grain_processor.h, granular_filter.h, grain_scheduler.h; readPosition in double; the scheduler carries its remainder; the 44.1 kHz sub-sample movement is allowed and judged by the fingerprint compare. |
+| T5.70 (run 10) | after_result | All ten run-9 44.1 kHz moves attributed by back-out trial: stalled float smoothers (PingPong, tape motor and taps), a tail threshold flip (renders null to -100 dB), T5.66's anti-aliased ring carrier, and Innexus sc-feedback, a chaotic loop with no stable reference. | keep / restore each | (user, 2026-12-09, answered live) Keep all ten; the new values are the 44.1 kHz reference. |
+| batch (run 10) | other_rows | T5.6 backed out (Seraphis_ParameterSurface_IsSampleRateIndependent centroid spread 0.105 against 0.05, Seraphis_Seed_IsDeterministicAndDistinct TV spread 0.120 against 2.0; both green without it). Nine 44.1 kHz rows moved with no stated purpose (Innexus pm-bow-modal pitch +48.6 cents, Membrum body-string +0.9 dB, Iterum Granular peaks, Ruinae Chaos_Machine and Glass_Shimmer). | commit and attribute / bisect first / back out T5.59 + T5.67 | (user, 2026-12-09, answered live) Commit the 11 tasks; T5.76 attributes the nine moves (pitch and level first) before the float split tasks; T5.6 relaunches with the two Seraphis reds as its evidence. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -2818,18 +2826,70 @@ At brightness 0 the loop's linear fractional-delay read damps by a rate-dependen
 
 One fitter that makes a section's magnitude match the 44.1 kHz response up to a corner, and an allocation-free streaming resampler, so T5.23, T5.51 and T5.59 stop building their own corrections. Changes no consumer. [Brief](tasks/T5.60.md)
 
-### T5.61 — Shared: single-precision drift sweep at high rates
+### T5.61 — Shared: float recursive state to double, core and primitives
 
-- **Findings:** RULE-1207-FLOAT-DRIFT-SWEEP (phase-5 regroup, user ruling 2026-12-07; root-cause map C3, shared-design 2.13 extended rule)
+- **Findings:** RULE-1207-FLOAT-DRIFT-SWEEP (phase-5 regroup, user ruling 2026-12-07; split per layer, user ruling 2026-12-09)
 - **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT, MACOS
-- **Prerequisites:** T5.25, T5.27, T5.38, T5.44, T5.68 (run-8 ruling: lint first, then re-cut into per-site tasks)
+- **Prerequisites:** T5.25, T5.27, T5.38, T5.44, T5.68, T5.69, T5.70, T5.76
 - **Model:** opus
-- **Runs alone:** yes
+- **Runs alone:** no
 - **Ruling:** after_result
-- **Estimate:** 300 min
-- **Touches:** `dsp/include/krate/dsp/{primitives,processors,systems}/`: the sites the sweep finds; `dsp/tests/unit/`: +
+- **Estimate:** 268 min
+- **Touches:** 24 headers in `dsp/include/krate/dsp/` (67 lint sites, listed in the brief); `dsp/tests/unit/core/`, `dsp/tests/unit/primitives/`: +; `tools/lint-float-recursive-state-baseline.json`: its entries
 
-Lazily wrapped float phases, float poles near 1, float RBJ sections at fc/fs < 1e-3 and float coefficients from small exp / log arguments drift at high rates; five tasks met one each. Sweep dsp/ for the rest, measure, fix (44.1 kHz bit-identical by branch where possible) and list any 44.1 kHz move for the user. [Brief](tasks/T5.61.md)
+Measure every float recursive-state site T5.68's lint lists in this layer at 44.1 and 192 kHz and convert only those that break a bar (user ruling 2026-12-09); the rest stay listed with their measurement; 44.1 kHz bit-identical by branch where it does not need the fix, any 44.1 kHz move listed for the user. [Brief](tasks/T5.61.md)
+
+### T5.72 — Shared: float recursive state to double, processors A to H
+
+- **Findings:** RULE-1209-FLOAT-DRIFT-PROCESSORS-A (split from RULE-1207-FLOAT-DRIFT-SWEEP) (phase-5 regroup, user ruling 2026-12-07; split per layer, user ruling 2026-12-09)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT, MACOS
+- **Prerequisites:** T5.68, T5.69, T5.76
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 212 min
+- **Touches:** 17 headers in `dsp/include/krate/dsp/` (53 lint sites, listed in the brief); `dsp/tests/unit/processors/`: +; `tools/lint-float-recursive-state-baseline.json`: its entries
+
+Measure every float recursive-state site T5.68's lint lists in this layer at 44.1 and 192 kHz and convert only those that break a bar (user ruling 2026-12-09); the rest stay listed with their measurement; 44.1 kHz bit-identical by branch where it does not need the fix, any 44.1 kHz move listed for the user. [Brief](tasks/T5.72.md)
+
+### T5.73 — Shared: float recursive state to double, processors I to Z
+
+- **Findings:** RULE-1209-FLOAT-DRIFT-PROCESSORS-B (split from RULE-1207-FLOAT-DRIFT-SWEEP) (phase-5 regroup, user ruling 2026-12-07; split per layer, user ruling 2026-12-09)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT, MACOS
+- **Prerequisites:** T5.68, T5.67, T5.76
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 216 min
+- **Touches:** 18 headers in `dsp/include/krate/dsp/` (54 lint sites, listed in the brief); `dsp/tests/unit/processors/`: +; `tools/lint-float-recursive-state-baseline.json`: its entries
+
+Measure every float recursive-state site T5.68's lint lists in this layer at 44.1 and 192 kHz and convert only those that break a bar (user ruling 2026-12-09); the rest stay listed with their measurement; 44.1 kHz bit-identical by branch where it does not need the fix, any 44.1 kHz move listed for the user. [Brief](tasks/T5.73.md)
+
+### T5.74 — Shared: float recursive state to double, systems
+
+- **Findings:** RULE-1209-FLOAT-DRIFT-SYSTEMS (split from RULE-1207-FLOAT-DRIFT-SWEEP) (phase-5 regroup, user ruling 2026-12-07; split per layer, user ruling 2026-12-09)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT, MACOS
+- **Prerequisites:** T5.68, T5.76
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 200 min
+- **Touches:** 21 headers in `dsp/include/krate/dsp/` (50 lint sites, listed in the brief); `dsp/tests/unit/systems/`: +; `tools/lint-float-recursive-state-baseline.json`: its entries
+
+Measure every float recursive-state site T5.68's lint lists in this layer at 44.1 and 192 kHz and convert only those that break a bar (user ruling 2026-12-09); the rest stay listed with their measurement; 44.1 kHz bit-identical by branch where it does not need the fix, any 44.1 kHz move listed for the user. [Brief](tasks/T5.74.md)
+
+### T5.75 — Shared: float recursive state to double, effects
+
+- **Findings:** RULE-1209-FLOAT-DRIFT-EFFECTS (split from RULE-1207-FLOAT-DRIFT-SWEEP) (phase-5 regroup, user ruling 2026-12-07; split per layer, user ruling 2026-12-09)
+- **Flags:** REFERENCE-SOUND, BASELINE, CROSS-PLUGIN IMPACT, MACOS
+- **Prerequisites:** T5.68, T5.18, T5.71, T5.76
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 120 min
+- **Touches:** 8 headers in `dsp/include/krate/dsp/` (16 lint sites, listed in the brief); `dsp/tests/unit/effects/`: +; `tools/lint-float-recursive-state-baseline.json`: its entries
+
+Measure every float recursive-state site T5.68's lint lists in this layer at 44.1 and 192 kHz and convert only those that break a bar (user ruling 2026-12-09); the rest stay listed with their measurement; 44.1 kHz bit-identical by branch where it does not need the fix, any 44.1 kHz move listed for the user. [Brief](tasks/T5.75.md)
 
 ### T5.62 — Shared: HarmonicCloud and ContinuousBody reset restores the default pitch; the workaround in VoragoVoice removed
 
@@ -2960,6 +3020,45 @@ Nine 44.1 kHz fingerprint rows moved in run 9 with no ruled purpose (Iterum, Dis
 - **Touches:** `dsp/include/krate/dsp/effects/spectral_delay.h`: +; `dsp/tests/unit/effects/spectral_delay_test.cpp`: +
 
 T5.2's rate-scaled FFT (4096 at 192 kHz for the default 1024) puts a 4x larger frame into one 64-sample block: Ruinae's Spectral delay at 192 kHz / 64 reads 217-261 us against the unchanged 200 us bar. Cut or spread the frame's work on a fixed sample schedule, with output, latency and baselines unchanged. [Brief](tasks/T5.71.md)
+
+### T5.76 — Shared: attribute run 10's 44.1 kHz sound moves and restore the unintended ones
+
+- **Findings:** RULE-1209-RUN10-REFERENCE-MOVES (run 10, 2026-12-09)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, VERIFY-FIRST, MACOS
+- **Prerequisites:** (none)
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 240 min
+- **Touches:** `dsp/include/krate/dsp/processors/waveguide_string.h`: *; `dsp/include/krate/dsp/primitives/adsr_envelope.h`: *; `dsp/include/krate/dsp/primitives/envelope_utils.h`: *; `dsp/include/krate/dsp/processors/multi_stage_envelope.h`: *; `dsp/include/krate/dsp/primitives/grain_pool.h`: *; `dsp/include/krate/dsp/processors/grain_processor.h`: *; `dsp/include/krate/dsp/processors/grain_scheduler.h`: *; `dsp/include/krate/dsp/systems/granular_filter.h`: *; `dsp/include/krate/dsp/core/rate_reference.h`: *; `dsp/include/krate/dsp/effects/spectral_delay.h`: *; `dsp/tests/unit/*`: +
+
+Nine 44.1 kHz fingerprint rows moved in run 10 although every reaching brief promised none: Innexus pm-bow-modal pitch +48.6 cents and centroid -5.7 %, Membrum body-string peak / RMS +0.9 / +1.0 dB and Ghost Bones RMS +0.9 dB, Iterum Granular Cloud_Nine / Whisper_Trail peak -0.9 / -1.28 dB, Ruinae Chaos_Machine peak -1.03 dB and Glass_Shimmer band distance 1.83 dB. Bisect each by back-out trial, restore the unintended ones, bring the rest to the user. Runs before the float split tasks. [Brief](tasks/T5.76.md)
+
+### T5.77 — Iterum probe: Shimmer preset peak_db as a median over sub-sample input placements
+
+- **Findings:** RULE-1209-SHIMMER-PEAK-UNSTABLE (run 10, 2026-12-09)
+- **Flags:** BASELINE
+- **Prerequisites:** (none)
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 120 min
+- **Touches:** `plugins/iterum/tests/unit/block_rate_test.cpp`: +; `tests/test_helpers/block_rate_probe.h`: +; `plugins/iterum/tests/block_rate_baseline.txt`: -
+
+The Shimmer presets' peak_db is the true peak of the octave-up echo of band noise, which moves 0.8 dB at 44.1 kHz from a 1/8-sample input shift (T5.51, run 10). Read it as a median over several sub-sample input placements, as the run-5 ruling did for the -40 dB time; delete the Shimmer peak_db rows that then pass. [Brief](tasks/T5.77.md)
+
+### T5.78 — Membrum: re-trim three Unnatural pads under the limiter at 44.1 and 48 kHz
+
+- **Findings:** RULE-1209-MEMBRUM-UNNATURAL-LIMITER (run 10, 2026-12-09)
+- **Flags:** PRESET-IMPACT, REFERENCE-SOUND
+- **Prerequisites:** T5.76
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 120 min
+- **Touches:** `tools/membrum_preset_generator.cpp`: *; `tools/membrum_preset_generator_pad.h`: *; `plugins/membrum/resources/presets/*`: *; `plugins/membrum/tests/unit/voice_pool/test_factory_pad_limiter_headroom.cpp`: *
+
+Drone and Sustain notes 61 / 63 and Ghost Bones note 43 already break -1 dBTP at 44.1 kHz on unchanged code (-0.93 / -0.11 / -0.61 dBTP); with T5.67 they break it at 48 kHz too. Re-trim them through the generator under -1 dBTP at both rates and restore the judged limiter check on the three cells. [Brief](tasks/T5.78.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 
