@@ -602,6 +602,16 @@ async function mergeTask(t, res, startedAfter) {
   }
   const since = merges.slice(startedAfter).filter(m => m.integrated)
   const before = base
+  // A report-only task (attribution, measurement) is accepted with nothing to merge: its reviewed lane commit IS its
+  // base. Run 11: T5.76 went to the integrator, came back "integrated: []" and was queued again, then failed, which
+  // blocked every task waiting on it.
+  if (String(res.commit || '').trim() && String(res.commit).trim() === String(res.base || '').trim()) {
+    merges.push({ task: t.task_id, commit: res.commit, lane: res.lane, task_base: res.base, base_before: before, merged_since_base: [], integrated: false, report_only: true })
+    state.set(t.task_id, 'accepted')
+    redo.delete(t.task_id)
+    log(`${t.task_id}: accepted as report-only (its lane commit is its base, nothing to merge)`)
+    return
+  }
   const cpu = t.flags.includes('CPU')
   const M = `${LOG_ROOT}/merge-${t.task_id}`
   const sinceText = since.length
@@ -705,6 +715,9 @@ if (BATCH && !stopped && (acceptedIds().length || batchPrior.length)) {
   const taskLines = acceptedIds().map(id => {
     const t = list.find(x => x.task_id === id)
     const r = results.get(id) || {}
+    if (merges.some(m => m.task === id && m.report_only)) {
+      return `- ${id} — ${t.title}\n  REPORT-ONLY: it changed no file and merged nothing; never back it out or show its commit. brief: ${TASKS_DIR}/${id}.md`
+    }
     return `- ${id} — ${t.title}\n  lane commit ${r.commit}; touches: ${JSON.stringify(t.touches.map(x => x.file))}; flags: ${t.flags.join(', ')}; brief: ${TASKS_DIR}/${id}.md; its implementer's notes (plugins and baseline rows it expects to move): ${String((last(r).impl || {}).notes || '').slice(0, 1500)}`
   }).concat(batchPrior.map(id => {
     const t = (pf.tasks || []).find(x => x.task_id === id) || { title: '' }
