@@ -399,6 +399,7 @@ Tasks that stop for the user's ruling
 | T5.4 (run 9) | after_result | The effects-delay release rows at 176.4 / 192 kHz: 176.4 kHz now passes; 192 kHz -39.84 ms (bar 32.27, was +174.3); 96 kHz -215.5 ms; 48 kHz -54.7 ms (exposed). The repeat spacing comes from SpectralDelay's frame-grid delay read (T5.2 / BR-218, the frame-grid bar ruled at T5.2 / T5.3), not from the send lateness this task pins exactly at all six rates. | accept T5.4 and list the rows / more work | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) Accept T5.4; the 192k / 96k / 48k effects-delay release_ms rows are listed "# BR-215, BR-218 ruled 2026-12-09". No new task: the frame-grid spacing is the ruled T5.2 / T5.3 bar. Parked on block-rate-fix/T5.4 in run 9 (a finished task with a question was not asked in-run); relaunched in run 10. |
 | T5.25 (run 9) | after_result | Profundum Resonant/Poly Swell 192k vs 44.1k attack_ms reads -5.25 ms (bar 4.24) with T5.25, -2.49 without; the move comes from the double table-attack phase; the amp envelope now times exactly at every rate (BR-119 cases); the residue grows with the rate after the envelope (-0.33 / -1.52 / -5.25 ms at 48 / 96 / 192 kHz). Poly Swell has no listed rate row. | list under BR-242 / BR-228 / back out | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) List the row "# BR-242 ruled 2026-12-09" and keep T5.25. Parked on block-rate-fix/T5.25 in run 9; relaunched in run 10. |
 | batch (run 9) | other_rows | Disrumpo Drums/Snare_Crack 192k centroid_pct and Sweep/Synced_Pulse 96k / 192k centroid_pct and peak_db are exposed by T5.66 (gone with it out); their siblings are "unassigned" and RULE-1208-RING-CARRIER-ALIAS has no BR id. Nine 44.1 kHz fingerprint rows moved with no ruled purpose (Iterum Slow_Motion, Vintage_Dub; Disrumpo Soft_Bass_Drive, Wavefolder_Quad; Ruinae Arp_Tilt_Cascade; Innexus sc-feedback x4). | list / back out / attribute | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) The five Disrumpo rows are listed "# BR-237 ruled 2026-12-09" (Ring Saturation changes with the rate). The nine 44.1 kHz moves are committed with run 9 and attributed by T5.70, which restores any unintended one and asks the user about the rest. |
+| CPU lane (run 9) | after_result | Ruinae "Preset load and delay disable stay inside the block budget at 192 kHz / 64", Spectral type, red twice alone (204.7 / 228.0 / 254.7 us, then 217.3 / 260.6 / 255.6 us; bar 200.0 us; run 8 green): T5.2's rate-scaled FFT puts a 4096 frame into one 64-sample block. Seraphis and Vorago went red once and passed alone (load). | keep T5.2 and fix the cost / revert T5.2 | (overnight 2026-12-09, taken under the user's pre-authorisation "take your recommendation"; for the user's review) Keep T5.2; T5.71 makes the frame fit the unchanged bar with output, latency and baselines unchanged. The case stays red on the branch until T5.71 lands. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -2946,6 +2947,19 @@ With the smoother stall fixed, Iterum's Granular presets still read their peak 0
 - **Touches:** `dsp/include/krate/dsp/primitives/smoother.h`: +; `dsp/tests/unit/primitives/smoother_test.cpp`: +
 
 Nine 44.1 kHz fingerprint rows moved in run 9 with no ruled purpose (Iterum, Disrumpo, Ruinae, Innexus). Bisect each to one site; restore any unintended move, and bring the rest to the user with the evidence that the old float state stalled short of its target. [Brief](tasks/T5.70.md)
+
+### T5.71 — Shared: the spectral delay's rate-scaled frame fits the 192 kHz / 64 block budget
+
+- **Findings:** RULE-1209-SPECTRAL-192K-BLOCK-BUDGET (run-9 CPU lane, red twice alone; overnight ruling 2026-12-09)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, VERIFY-FIRST
+- **Prerequisites:** T5.2
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** none
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/effects/spectral_delay.h`: +; `dsp/tests/unit/effects/spectral_delay_test.cpp`: +
+
+T5.2's rate-scaled FFT (4096 at 192 kHz for the default 1024) puts a 4x larger frame into one 64-sample block: Ruinae's Spectral delay at 192 kHz / 64 reads 217-261 us against the unchanged 200 us bar. Cut or spread the frame's work on a fixed sample schedule, with output, latency and baselines unchanged. [Brief](tasks/T5.71.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 
