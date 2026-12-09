@@ -286,9 +286,12 @@ function implPrompt(t, n, base, attempt, feedback, ctx) {
   return `${CONTEXT}\n\nYOUR TASK: ${t.task_id} — ${t.title} (fix-plan phase ${t.phase}).\nTASK RECORD: ${JSON.stringify(t)}${done}${note}${rulingNote(t, ctx.ruling)}\n\n${laneFacts(n)}\n\n${prepare}\n\n${READ_FIRST(n).replace('<task id>', t.task_id)}\n\n${overrides(n).replace(/<task>/g, t.task_id)}\n\n${EXEC_RULES}`
 }
 
-function reviewPrompt(t, n, base, impl) {
+function reviewPrompt(t, n, base, impl, ruling) {
   const L = lanePath(n)
-  return `${CONTEXT}\n\nYou are the REVIEWER for task ${t.task_id} — ${t.title}, implemented in lane ${n}: ${L}. The lane's base is ${base}; everything uncommitted there is this task's work.\nTASK RECORD: ${JSON.stringify(t)}\nThe implementer reported:\n${JSON.stringify(impl, null, 2)}\n
+  const rulingBlock = String(ruling || '').trim()
+    ? `\nRECORDED RULINGS for this task (the user's answers; they override the generic rules below, rule 4 included: a baseline row a ruling orders added, labelled with its ruled date, is NOT a problem):\n${String(ruling).trim()}\n`
+    : ''
+  return `${CONTEXT}\n\nYou are the REVIEWER for task ${t.task_id} — ${t.title}, implemented in lane ${n}: ${L}. The lane's base is ${base}; everything uncommitted there is this task's work.\nTASK RECORD: ${JSON.stringify(t)}\nThe implementer reported:\n${JSON.stringify(impl, null, 2)}\n${rulingBlock}
 Read the brief ${L}/${TASKS_DIR}/${t.task_id}.md, the "## Flags" section of ${L}/${PLAN}, and the section(s) of ${L}/${DESIGN} the brief names. Then inspect the work:  git -C "${L}" status --porcelain  and  git -C "${L}" diff  plus every untracked file in the implementer's file list. Use paths under ${L}; never read or touch ${MAIN}.
 Check, and list every violation as a concrete problem with file:line:
 1. Scope: every changed function is named by the record's touches ("+" = added lines only) or justified in touched_outside_record as small and necessary. A reformatted, reordered or "improved" region outside the fix, a whitespace-only hunk, a temporary file, a changed specs/profundum-*/evidence/ file, a hand-edited .vstpreset, a touched version.json are problems.
@@ -541,8 +544,10 @@ async function runTask(t, n, taskBase) {
         break
       }
       attempts.push({ attempt: a, model: plan[i].model, impl, review: null, ruling: String(w.ruling).trim() })
-      const ruling = [ctx.ruling, `IN-RUN RULING ${waits} (user, answered during this run): ${String(w.ruling).trim()}`].filter(Boolean).join('\n\n')
-      impl = await agent(implPrompt(t, n, taskBase, a, feedbackOf(impl, null), { ...ctx, redo: null, ruling, continuation: true }), {
+      // Kept in ctx: a later attempt and every review must see it (run 10: T5.51's reviewer refused the row the
+      // ruling ordered, and the retry would have run without the ruling).
+      ctx.ruling = [ctx.ruling, `IN-RUN RULING ${waits} (user, answered during this run): ${String(w.ruling).trim()}`].filter(Boolean).join('\n\n')
+      impl = await agent(implPrompt(t, n, taskBase, a, feedbackOf(impl, null), { ...ctx, redo: null, continuation: true }), {
         label: `impl:${t.task_id}:lane${n}:a${a}r${waits}:${plan[i].model}`,
         phase: plan[i].phaseName,
         schema: IMPL_SCHEMA,
@@ -552,7 +557,7 @@ async function runTask(t, n, taskBase) {
     }
     let review = null
     if (impl && (impl.status === 'done' || impl.status === 'refuted')) {
-      review = await agent(reviewPrompt(t, n, taskBase, impl), {
+      review = await agent(reviewPrompt(t, n, taskBase, impl, ctx.ruling), {
         label: `review:${t.task_id}:lane${n}:a${a}`,
         phase: 'Review',
         schema: REVIEW_SCHEMA,
