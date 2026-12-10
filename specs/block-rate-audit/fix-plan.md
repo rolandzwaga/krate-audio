@@ -440,6 +440,7 @@ Tasks that stop for the user's ruling
 | T6.21 (run 16) | in-run | The new reset() contract (design 2.20) turned 10 tape_delay_test.cpp cases red: they set, then reset(), and expected the setter values. | (1) snapParameters() + reorder tests / (2) prepare() only / (3) restore from Iterum's processor | (main loop on the user's authorisation, 2026-12-10) (1): TapeDelay::snapParameters() for tests only; the 10 cases call reset(), the setters, then snapParameters(); no assertion changed. |
 | CPU lane (final, phase 6) | after the lane | Final lane (base cb01b2523, 11 suites, 96 timing cases, 2026-12-10): 10 suites green, which confirms T6.17, T6.18 and T6.20 (ContinuousBody Strings 39730.4 ns static against 46000). dsp_systems red twice on two cases: NoiseOrganism_CpuBudget (a) 95607.0 / 97876.4 ns (bar 93798) and VoiceEngine_CpuPoly4 25.31 / 28.21 % (bar 25). By name on an idle machine: NoiseOrganism 102933.8. | fix task / machine | (main loop, 2026-12-10) Machine, not code: an interleaved A/B, the cb01b2523 exe against HEAD on the same idle machine, three rounds, reads old 115182 / 97875 / 96832 against new 107289 / 98101 / 94379 ns, and old 30.3 / 27.4 / 27.6 against new 28.7 / 28.1 / 27.1 %. The pre-phase-6 code that passed the phase-5 lane is red too, and phase 6 is not slower. No fix task; the bars are not moved. Both cases sit within a few % of their bars and need the quiet machine they passed on. |
 | T7.2 (run 17) | in-run | The closing probe run found 30 failing rate rows no baseline listed (Disrumpo 25, Ruinae 1, Membrum 2, Profundum 2), and 4305 listed rows remain over the nine baselines (749 ruled or accepted, 2279 unassigned): the close condition is not met. | (1) rows: split / all regressions / R-RATE for all; (2) close: commit and plan a follow-up / hold phase 8 / report only | (user, 2026-12-10) (1) Split: R-RATE extended to phase 7 for the 26 Disrumpo / Ruinae rows with listed siblings; the 4 Membrum / Profundum rows are held for T7.5 as regressions under investigation. (2) T7.2 is committed as measured, NOT closed; the open rows (close/open-rows.md) go into a follow-up fix plan for the user to review. |
+| T7.5 (run 18) | after result | Both plugins' four held rows first fail at a509b3cc5 (phase 5, run 13). Membrum: the ruled T5.78 pad trims took the kit out of the -1 dBTP bus limiter at 96 / 192 kHz and exposed a String-body level drift (pads 23 / 24 / 27, 1.0-2.4 dB louder at 44.1 kHz than at 48-192 kHz). Profundum: release_ms is measured from about -114 dBFS at note-off; the renders only differ below about -128 dBFS. | Membrum: rule the rows / fix the drift now (T7.6) / fix it in phase 9. Profundum: fix the probe (n/a below a -100 dBFS floor) / rule the rows / fix the DSP tail | (user, 2026-12-10) Standing rule: a preset sounds the same at every sample rate; no rate row is accepted as character. Membrum: the drift is a B2 defect, fixed in phase 9; the two rows stay held until then. Profundum: a probe defect, fixed in T7.6 (release and tail n/a below -100 dBFS at note-off; the 1.44 ms bar unchanged). T7.5 ends with the lint self-tests only. |
 
 ## Findings to tasks
 
@@ -3513,6 +3514,21 @@ Each plugin's changelog gets one user-facing line per change a user can hear or 
 - Touches: `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe.js`: +. New files: none.
 
 Membrum Unnatural/Drone and Sustain peak_db at 96k / 192k (-1.01 / -0.96 dB, bar 0.5) and Profundum Kicks/Eight Oh Boom release_ms at 96k / 192k (2.06 / 1.55, bar 1.44) fail and are not in the audit's measurements. They are held in the baselines as "T7.5 regression under investigation". Find the commit that turned each red, fix the cause so the higher rates match 44.1 kHz, delete the four held lines, and add the lint self-test cases T7.2's label change lacks. Brief: [tasks/T7.5.md](tasks/T7.5.md)
+
+Outcome (run 18): attributed, not fixed here. Membrum goes to phase 9 and Profundum to T7.6 (see the ruling row); the four held lines stay until those land.
+
+### T7.6 — Probe: no release or tail time below an audibility floor at note-off
+
+- Findings: RULE-1210-PROBE-RELEASE-FLOOR (T7.5's result, user ruling 2026-12-10)
+- Flags: BASELINE
+- Prerequisites: T7.5
+- Model: opus
+- Runs alone: yes
+- Ruling: none
+- Estimate: 150 min
+- Touches: `tests/test_helpers/block_rate_probe.h`: features, compareRate; `plugins/shared/tests/test_block_rate_probe.cpp`: +; every plugin's `tests/block_rate_baseline.txt`: +; `tools/lint-block-rate-probe.js`: +. New files: none.
+
+The probe measures release (-20 dB) and tail (-60 dB) relative to the level at the end of the playing whenever that level is above -140 dBFS. A sound that has already died away (Profundum Eight Oh Boom, about -114 dBFS at note-off) then yields a time decided by float residue. Raise the gate to -100 dBFS, report a pair with one side under the floor as n/a or suspicious (never a silent pass), add probe self-tests, and delete the release / tail rows that become stale, including the two Profundum T7.5 held lines. No bar moves. Brief: [tasks/T7.6.md](tasks/T7.6.md)
 
 ## Phase 8 — Versions and changelogs
 
