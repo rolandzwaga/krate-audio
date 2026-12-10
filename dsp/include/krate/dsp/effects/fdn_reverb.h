@@ -52,6 +52,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <vector>
 
 
@@ -208,7 +209,7 @@ public:
             lfoSinState_[j] = std::sin(phase);
             lfoCosState_[j] = std::cos(phase);
         }
-        lfoEpsilon_ = 0.0f;
+        lfoEpsilon_ = 0.0;
         lfoMaxExcursion_ = 0.0f;
 
         // -- DC blocker coefficient: ~40Hz -3dB point at any sample rate --
@@ -287,7 +288,7 @@ public:
 
             // -- Block-rate parameter update (once per 16-sample sub-block) --
             // Snapshot LFO epsilon and max excursion for this sub-block
-            const float subBlockLfoEpsilon = lfoEpsilon_;
+            const double subBlockLfoEpsilon = lfoEpsilon_;
             const float subBlockLfoMaxExcursion = lfoMaxExcursion_;
             const float subBlockPreDelaySamples = preDelaySamples_;
             const bool subBlockFreeze = freeze_;
@@ -393,14 +394,14 @@ public:
 
                 // -- Step 10: Advance LFO + pre-compute excursions --
                 for (size_t j = 0; j < kNumModulatedChannels; ++j) {
-                    float newSin = lfoSinState_[j]
+                    const double newSin = lfoSinState_[j]
                                  + subBlockLfoEpsilon * lfoCosState_[j];
-                    float newCos = lfoCosState_[j]
+                    const double newCos = lfoCosState_[j]
                                  - subBlockLfoEpsilon * newSin;
                     lfoSinState_[j] = newSin;
                     lfoCosState_[j] = newCos;
                     lfoExcursionPerChannel_[lfoModChannels_[j]] =
-                        newSin * subBlockLfoMaxExcursion;
+                        static_cast<float>(newSin) * subBlockLfoMaxExcursion;
                 }
 
                 // -- Step 11: Stereo output from delay reads --
@@ -436,6 +437,10 @@ public:
     [[nodiscard]] bool isPrepared() const noexcept {
         return prepared_;
     }
+
+    /// @brief The Gordon-Smith LFO phasor of modulated channel j (tests only).
+    [[nodiscard]] double lfoSinForTest(size_t j) const noexcept { return lfoSinState_[j]; }
+    [[nodiscard]] double lfoCosForTest(size_t j) const noexcept { return lfoCosState_[j]; }
 
 private:
     // =========================================================================
@@ -521,17 +526,19 @@ private:
         // LFO rate (FR-013: Gordon-Smith epsilon)
         float modRate = std::clamp(params.modRate, 0.0f, 2.0f);
         float modDepth = std::clamp(params.modDepth, 0.0f, 1.0f);
-        float newEpsilon = 2.0f * static_cast<float>(std::sin(
-            kPi * static_cast<double>(modRate) / sampleRate_));
+        // Double phasor and epsilon (T5.75): at 0.01 Hz / 192 kHz eps is 3.3e-7
+        // and a float phasor rounded every step to whole ulps (0.27 % slow).
+        const double newEpsilon = 2.0 * std::sin(
+            std::numbers::pi * static_cast<double>(modRate) / sampleRate_);
         if (newEpsilon != lfoEpsilon_) {
             // Renormalize phasor states to unit circle when epsilon changes
             // to prevent amplitude drift (Gordon-Smith phasor is only
             // amplitude-stable when epsilon is constant)
             for (size_t j = 0; j < kNumModulatedChannels; ++j) {
-                float r2 = lfoSinState_[j] * lfoSinState_[j]
+                const double r2 = lfoSinState_[j] * lfoSinState_[j]
                           + lfoCosState_[j] * lfoCosState_[j];
-                if (r2 > 0.0f) {
-                    float invR = 1.0f / std::sqrt(r2);
+                if (r2 > 0.0) {
+                    const double invR = 1.0 / std::sqrt(r2);
                     lfoSinState_[j] *= invR;
                     lfoCosState_[j] *= invR;
                 }
@@ -653,10 +660,10 @@ private:
     // =========================================================================
     // Gordon-Smith LFO state (FR-013)
     // =========================================================================
-    alignas(32) float lfoSinState_[kNumModulatedChannels] = {};
-    alignas(32) float lfoCosState_[kNumModulatedChannels] = {};
+    alignas(32) double lfoSinState_[kNumModulatedChannels] = {};  // double: see setParamsInternal (T5.75)
+    alignas(32) double lfoCosState_[kNumModulatedChannels] = {};
     alignas(32) float lfoExcursionPerChannel_[kNumChannels] = {};  // Pre-computed per-channel LFO
-    float lfoEpsilon_ = 0.0f;
+    double lfoEpsilon_ = 0.0;
     size_t lfoModChannels_[kNumModulatedChannels] = {};
     float lfoMaxExcursion_ = 0.0f;
 };

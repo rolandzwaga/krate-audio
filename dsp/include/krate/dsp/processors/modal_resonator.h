@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <utility>
 
 
@@ -439,25 +440,25 @@ public:
             const float dampingScale = 1.0f - damping_ * 0.9999f;
             const float effectiveT60 = t60s_[k] * dampingScale;
 
-            // Calculate pole radius from T60
-            const float R = t60ToPoleRadius(effectiveT60);
-
-            // Calculate angular frequency
-            const float theta = kTwoPi * clampedFreq / static_cast<float>(sampleRate_);
-
-            // Two-pole coefficients
-            const float a1 = 2.0f * R * std::cos(theta);
-            const float a2 = R * R;
+            // Pole radius, angle and the two-pole coefficients in double, and a double state
+            // (block-rate audit T5.73): a 20 Hz mode at 192 kHz has theta 6.5e-4, where a float
+            // cos(theta) rang it 5 % sharp and a float state put it 0.3 dB off its decay.
+            const double R = std::exp(-static_cast<double>(kModalLn1000)
+                                      / (static_cast<double>(effectiveT60) * sampleRate_));
+            const double theta = 2.0 * std::numbers::pi * static_cast<double>(clampedFreq) / sampleRate_;
+            const double a1 = 2.0 * R * std::cos(theta);
+            const double a2 = R * R;
 
             // Two-pole oscillator difference equation (FR-021):
             // y[n] = input * amp + a1 * y[n-1] - a2 * y[n-2]
-            const float y = input * smoothedAmp + a1 * y1_[k] - a2 * y2_[k];
+            const double y = static_cast<double>(input * smoothedAmp) + a1 * y1_[k] - a2 * y2_[k];
 
-            // Update state
+            // Update state; flush denormals (FR-029)
+            constexpr auto kFlush = static_cast<double>(kDenormalThreshold);
             y2_[k] = y1_[k];
-            y1_[k] = detail::flushDenormal(y);  // FR-029
+            y1_[k] = (y > -kFlush && y < kFlush) ? 0.0 : y;
 
-            output += y;
+            output += static_cast<float>(y);
         }
 
         return detail::flushDenormal(output);
@@ -602,8 +603,8 @@ private:
     // =========================================================================
 
     // Oscillator state arrays
-    std::array<float, kMaxModes> y1_{};      ///< y[n-1] delay state
-    std::array<float, kMaxModes> y2_{};      ///< y[n-2] delay state
+    std::array<double, kMaxModes> y1_{};     ///< y[n-1] delay state (double: T5.73)
+    std::array<double, kMaxModes> y2_{};     ///< y[n-2] delay state
 
     // Oscillator coefficients
     std::array<float, kMaxModes> a1_{};      ///< 2 * R * cos(theta)

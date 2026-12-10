@@ -1746,3 +1746,39 @@ TEST_CASE("Rungler ModulationSource: polymorphic usage via base pointer",
     REQUIRE(range.first == Approx(0.0f));
     REQUIRE(range.second == Approx(1.0f));
 }
+
+// Block-rate audit T5.73 (float recursive state): at 192 kHz a slow triangle steps the float phase by 2e-6, a few
+// ulps of the phase near 1, rounded the same way every sample: 0.1 Hz ran 0.125 % fast (float-state/T5.73.md). The
+// phase is double at every rate (one code path, user ruling 2026-12-09), so 44.1 kHz is held to the same bar.
+TEST_CASE("Rungler: a slow oscillator at 192 kHz and 44.1 kHz keeps its frequency",
+          "[rungler][block-rate][float-drift]") {
+    for (const double fs : {192000.0, 44100.0}) {
+        for (const float hz : {0.1f, 0.2f, 0.5f}) {
+            Rungler rungler;
+            rungler.prepare(fs);
+            rungler.setRunglerDepth(0.0f);
+            rungler.setOsc1Frequency(hz);
+            rungler.setOsc2Frequency(hz);
+            float prev = 0.0f;
+            int prevDir = 1;
+            long first = -1, last = -1;
+            int turns = 0;
+            const auto n = static_cast<long>(std::max(120.0, 12.0 / static_cast<double>(hz)) * fs);
+            for (long i = 0; i < n; ++i) {
+                const float v = rungler.process().osc1;
+                const int dir = (v > prev) ? 1 : -1;
+                if (i > 0 && dir != prevDir) {
+                    if (first < 0) first = i;
+                    last = i;
+                    ++turns;
+                }
+                prev = v;
+                prevDir = dir;
+            }
+            REQUIRE(turns > 3);
+            const double measuredHz = static_cast<double>(turns - 1) * 0.5 * fs / static_cast<double>(last - first);
+            INFO(fs << " Hz, " << hz << " Hz: " << turns << " turns, " << measuredHz << " Hz");
+            CHECK(std::abs(measuredHz / static_cast<double>(hz) - 1.0) < 1e-3);
+        }
+    }
+}

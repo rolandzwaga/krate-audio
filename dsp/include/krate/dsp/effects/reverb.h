@@ -52,6 +52,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <vector>
 
 
@@ -367,10 +368,10 @@ public:
 
         // -- Gordon-Smith LFO state (FR-001) --
         // Initialize at phase 0: sin=0, cos=1
-        sinState_ = 0.0f;
-        cosState_ = 1.0f;
-        lfoEpsilon_ = 2.0f * static_cast<float>(std::sin(
-            kPi * static_cast<double>(defaultParams.modRate) / sampleRate));
+        sinState_ = 0.0;
+        cosState_ = 1.0;
+        lfoEpsilon_ = 2.0 * std::sin(
+            std::numbers::pi * static_cast<double>(defaultParams.modRate) / sampleRate);
 
         // -- Tank state --
         tankAOut_ = 0.0f;
@@ -408,8 +409,8 @@ public:
         for (auto& s : inputDiffState_) s = 0.0f;
 
         // LFO - reinitialize at phase 0 (FR-001)
-        sinState_ = 0.0f;
-        cosState_ = 1.0f;
+        sinState_ = 0.0;
+        cosState_ = 1.0;
 
         // Sub-block grid - rewind, the next sample starts a sub-block (FR-002)
         subBlockClock_.reset();
@@ -474,15 +475,17 @@ public:
         diffusion2Smoother_.setTarget(diffusion * 0.625f);
 
         // -- LFO rate (FR-001: Gordon-Smith epsilon) --
-        float newEpsilon = 2.0f * static_cast<float>(std::sin(
-            kPi * static_cast<double>(modRate) / sampleRate_));
+        // Double phasor and epsilon (T5.75): at 0.01 Hz / 192 kHz eps is 3.3e-7
+        // and a float phasor rounded every step to whole ulps (0.27 % slow).
+        const double newEpsilon = 2.0 * std::sin(
+            std::numbers::pi * static_cast<double>(modRate) / sampleRate_);
         if (newEpsilon != lfoEpsilon_) {
             // Renormalize phasor states to unit circle when epsilon changes
             // to prevent amplitude drift (Gordon-Smith phasor is only
             // amplitude-stable when epsilon is constant)
-            float r2 = sinState_ * sinState_ + cosState_ * cosState_;
-            if (r2 > 0.0f) {
-                float invR = 1.0f / std::sqrt(r2);
+            const double r2 = sinState_ * sinState_ + cosState_ * cosState_;
+            if (r2 > 0.0) {
+                const double invR = 1.0 / std::sqrt(r2);
                 sinState_ *= invR;
                 cosState_ *= invR;
             }
@@ -630,6 +633,10 @@ public:
         return prepared_;
     }
 
+    /// @brief The Gordon-Smith LFO phasor (tests only).
+    [[nodiscard]] double lfoSinForTest() const noexcept { return sinState_; }
+    [[nodiscard]] double lfoCosForTest() const noexcept { return cosState_; }
+
     /// @brief Get the total contiguous delay buffer size in samples (FR-004).
     [[nodiscard]] size_t totalBufferSize() const noexcept {
         return totalBufferSize_;
@@ -736,8 +743,8 @@ private:
         float lfoA = 0.0f;
         float lfoB = 0.0f;
         if (modDepth > 0.0001f) {
-            lfoA = sinState_ * modDepth * maxExcursion_;
-            lfoB = cosState_ * modDepth * maxExcursion_;
+            lfoA = static_cast<float>(sinState_) * modDepth * maxExcursion_;
+            lfoB = static_cast<float>(cosState_) * modDepth * maxExcursion_;
         }
 
         // -- Tank A processing (FR-004, FR-005) --
@@ -858,8 +865,8 @@ private:
         right = dryGain * dryR + wetGain * wetR;
 
         // -- Advance Gordon-Smith LFO (FR-001) --
-        float newSin = sinState_ + lfoEpsilon_ * cosState_;
-        float newCos = cosState_ - lfoEpsilon_ * newSin;
+        const double newSin = sinState_ + lfoEpsilon_ * cosState_;
+        const double newCos = cosState_ - lfoEpsilon_ * newSin;
         sinState_ = newSin;
         cosState_ = newCos;
     }
@@ -954,9 +961,9 @@ private:
     // =========================================================================
     // Gordon-Smith LFO state (FR-001)
     // =========================================================================
-    float sinState_ = 0.0f;
-    float cosState_ = 1.0f;
-    float lfoEpsilon_ = 0.0f;
+    double sinState_ = 0.0;     ///< double: see setParams (T5.75)
+    double cosState_ = 1.0;
+    double lfoEpsilon_ = 0.0;
     float maxExcursion_ = 0.0f;
 
     // =========================================================================

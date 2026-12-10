@@ -37,6 +37,7 @@ using namespace Membrum;
 namespace {
 
 constexpr double kSampleRate = 48000.0;
+constexpr double kReferenceRate = 44100.0; // the voicing reference (bar B3)
 constexpr int kBlock = 256;
 constexpr float kLimiterThresholdDb = -1.0f; // the bus limiter's ceiling, dBTP
 constexpr int kHits = 32;
@@ -69,17 +70,17 @@ void renderInto(VoicePool& pool, std::vector<float>& l, std::vector<float>& r, i
 }
 
 // The true peak of every enabled pad of factory kit `kitIndex`, kHits hits each.
-std::vector<PadReading> measureKit(int kitIndex)
+std::vector<PadReading> measureKit(int kitIndex, double sampleRate)
 {
     const TestRig::FactoryKit factory = TestRig::loadFactoryKit(kitIndex);
     REQUIRE(factory.ok);
 
     auto pool = std::make_unique<VoicePool>();
     installKit(*pool, factory.snap);
-    pool->prepare(kSampleRate, kBlock);
+    pool->prepare(sampleRate, kBlock);
 
-    const int hitSamples = static_cast<int>(kHitSeconds * kSampleRate);
-    const int clearSamples = static_cast<int>(kClearSeconds * kSampleRate);
+    const int hitSamples = static_cast<int>(kHitSeconds * sampleRate);
+    const int clearSamples = static_cast<int>(kClearSeconds * sampleRate);
     std::vector<float> l;
     std::vector<float> r;
     std::vector<PadReading> readings;
@@ -95,7 +96,7 @@ std::vector<PadReading> measureKit(int kitIndex)
             pool->noteOn(static_cast<std::uint8_t>(reading.note), 1.0f);
             renderInto(*pool, l, r, hitSamples);
             const float tp = Krate::DSP::TestUtils::measureTruePeakDb(
-                l.data(), r.data(), l.size(), kSampleRate);
+                l.data(), r.data(), l.size(), sampleRate);
             reading.worstDb = std::max(reading.worstDb, tp);
             reading.bestDb = hit == 0 ? tp : std::min(reading.bestDb, tp);
             // Wipe the voice for the next hit (a kit-switch fade, 5 ms).
@@ -107,31 +108,31 @@ std::vector<PadReading> measureKit(int kitIndex)
     return readings;
 }
 
-void checkKits(int firstKit, int lastKit)
+void checkKits(int firstKit, int lastKit, double sampleRate = kSampleRate)
 {
     for (int kitIndex = firstKit; kitIndex <= lastKit; ++kitIndex)
     {
         const std::string kitName = TestRig::kFactoryKits[static_cast<std::size_t>(kitIndex)].name;
-        for (const PadReading& p : measureKit(kitIndex))
+        for (const PadReading& p : measureKit(kitIndex, sampleRate))
         {
-            std::printf("T429 | %s | note %d | worst %.2f dBTP | range %.2f dB\n", kitName.c_str(),
-                        p.note, static_cast<double>(p.worstDb),
-                        static_cast<double>(p.worstDb - p.bestDb));
-            INFO(kitName << " note " << p.note << ": worst of " << kHits << " hits at velocity 127 "
-                         << p.worstDb << " dBTP (range " << p.worstDb - p.bestDb
-                         << " dB), limiter ceiling " << kLimiterThresholdDb << " dBTP");
-            // Exposed until the follow-up task "Membrum: re-trim Drone and Sustain
-            // 61 / 63 and Ghost Bones 43 under -1 dBTP at 44.1 and 48 kHz, through
-            // the generator" lands (user ruling f:/tmp/block-rate-fix/rulings/
-            // run10-T5.67-r1.md, option A): T5.67 gives the 48 kHz string the
-            // 44.1 kHz burst, and these three pads already read above -1 dBTP at
-            // 44.1 kHz. They are printed, not judged; that task restores the check.
-            const bool exposedT567 = (kitName == "Drone and Sustain" && (p.note == 61 || p.note == 63))
-                                     || (kitName == "Ghost Bones" && p.note == 43);
-            if (!exposedT567)
-                CHECK(p.worstDb < kLimiterThresholdDb);
+            std::printf("T429 | %s | %.1f kHz | note %d | worst %.2f dBTP | range %.2f dB\n",
+                        kitName.c_str(), sampleRate / 1000.0, p.note,
+                        static_cast<double>(p.worstDb), static_cast<double>(p.worstDb - p.bestDb));
+            INFO(kitName << " at " << sampleRate << " Hz, note " << p.note << ": worst of " << kHits
+                         << " hits at velocity 127 " << p.worstDb << " dBTP (range "
+                         << p.worstDb - p.bestDb << " dB), limiter ceiling " << kLimiterThresholdDb
+                         << " dBTP");
+            CHECK(p.worstDb < kLimiterThresholdDb);
         }
     }
+}
+
+// The Unnatural kits also run at 44.1 kHz, the voicing reference (block-rate
+// fix plan T5.78): their pads were trimmed at 48 kHz.
+void checkUnnaturalKit(int kitIndex)
+{
+    checkKits(kitIndex, kitIndex, kReferenceRate);
+    checkKits(kitIndex, kitIndex, kSampleRate);
 }
 
 } // namespace
@@ -161,29 +162,29 @@ TEST_CASE("No Percussive factory pad reaches the bus limiter on a velocity-127 h
 TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Chaos Engine",
           "[voice_pool][gain_staging][limiter]")
 {
-    checkKits(15, 15);
+    checkUnnaturalKit(15);
 }
 
 TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Drone and Sustain",
           "[voice_pool][gain_staging][limiter]")
 {
-    checkKits(16, 16);
+    checkUnnaturalKit(16);
 }
 
 TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Experimental FX Kit",
           "[voice_pool][gain_staging][limiter]")
 {
-    checkKits(17, 17);
+    checkUnnaturalKit(17);
 }
 
 TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Ghost Bones",
           "[voice_pool][gain_staging][limiter]")
 {
-    checkKits(18, 18);
+    checkUnnaturalKit(18);
 }
 
 TEST_CASE("No Unnatural factory pad reaches the bus limiter on a velocity-127 hit: Glass Bell Garden",
           "[voice_pool][gain_staging][limiter]")
 {
-    checkKits(19, 19);
+    checkUnnaturalKit(19);
 }

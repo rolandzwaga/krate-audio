@@ -331,7 +331,7 @@ public:
 
         currentAmplitude_.fill(0.0f);
         targetAmplitude_.fill(0.0f);
-        envValue_.fill(0.0f);
+        envValue_.fill(0.0);
         detuneMultiplier_.fill(1.0f);
         envStage_.fill(kEnvStageIdle);
         gate_ = false;
@@ -1658,31 +1658,31 @@ private:
         switch (envStage_[index]) {
             case kEnvStageAttack: {
                 const float attackSec = attackSec_ + attackOffsetSec_[index];
-                envValue_[index] += dt / attackSec;
-                if (envValue_[index] >= 1.0f) {
-                    envValue_[index] = 1.0f;
+                envValue_[index] += static_cast<double>(dt) / static_cast<double>(attackSec);
+                if (envValue_[index] >= 1.0) {
+                    envValue_[index] = 1.0;
                     envStage_[index] = kEnvStageHold;
                 }
                 break;
             }
             case kEnvStageHold:
-                envValue_[index] = 1.0f;
+                envValue_[index] = 1.0;
                 break;
             case kEnvStageRelease: {
                 const float decaySec = decaySec_ + decayOffsetSec_[index];
-                envValue_[index] -= dt / decaySec;
-                if (envValue_[index] <= 0.0f) {
-                    envValue_[index] = 0.0f;
+                envValue_[index] -= static_cast<double>(dt) / static_cast<double>(decaySec);
+                if (envValue_[index] <= 0.0) {
+                    envValue_[index] = 0.0;
                     envStage_[index] = kEnvStageIdle;
                 }
                 break;
             }
             case kEnvStageIdle:
             default:
-                envValue_[index] = 0.0f;
+                envValue_[index] = 0.0;
                 break;
         }
-        return envValue_[index];
+        return static_cast<float>(envValue_[index]);
     }
 
     /// @brief Once-per-chunk control pass (plan §4.2). The order is load-bearing.
@@ -2092,7 +2092,9 @@ private:
     alignas(32) std::array<float, kMaxPartials> decayOffsetSec_{};
     alignas(32) std::array<float, kMaxPartials> attackOffsetDraw_{}; ///< oa_i ~ U[0,1], per seed
     alignas(32) std::array<float, kMaxPartials> decayOffsetDraw_{};  ///< od_i ~ U[0,1], per seed
-    alignas(32) std::array<float, kMaxPartials> envValue_{};        ///< [0,1]
+    /// [0,1]. Double (T5.74): a float ramp of 180000 steps (60 s at 192 kHz) rounded every step to the
+    /// value's ulp grid and ran 0.16 % off its set time.
+    alignas(32) std::array<double, kMaxPartials> envValue_{};
     std::array<std::uint8_t, kMaxPartials> envStage_{};             ///< Idle/Attack/Hold/Release
     std::array<bool, kMaxPartials> masked_{};                       ///< FR-008 solo/mask
 

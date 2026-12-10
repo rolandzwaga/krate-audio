@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <numbers>
 #include <numeric>
 #include <random>
 #include <set>
@@ -1294,4 +1295,80 @@ TEST_CASE("FDNReverb: per-band decay time is the same in Hz at every rate (BR-04
             CHECK(std::abs(t60[b] - ref[b]) <= 0.10 * ref[b]);
         }
     }
+}
+
+// =============================================================================
+// T5.75 (block-rate audit, RULE-1209-FLOAT-DRIFT-EFFECTS): the Gordon-Smith LFO
+// at 0.01 Hz / 192 kHz steps by eps = 3.3e-7 per sample. A float phasor rounds
+// every step to whole ulps of its near-unity coordinate and ran 0.27 % off its
+// frequency (0.0077 % at 44.1 kHz). Reference: the same recursion in double.
+// =============================================================================
+
+TEST_CASE("FDNReverb_SlowLfoHoldsFrequencyAt192k", "[effects][fdn][lfo][block-rate]") {
+    constexpr double kFs = 192000.0;
+    constexpr float kRateHz = 0.01f;
+    constexpr size_t kLfos = 4;
+    FDNReverb reverb;
+    reverb.prepare(kFs);
+    ReverbParams params;
+    params.modRate = kRateHz;
+    params.modDepth = 0.5f;
+    params.mix = 1.0f;
+    reverb.setParams(params);
+
+    const double eps = 2.0 * std::sin(std::numbers::pi * static_cast<double>(kRateHz) / kFs);
+    const auto radius = [eps](double s, double c) { return std::sqrt((s * s) + (c * c) - (eps * s * c)); };
+    const auto unwrapStep = [](double now, double prev) {
+        double d = now - prev;
+        if (d > std::numbers::pi) d -= 2.0 * std::numbers::pi;
+        if (d < -std::numbers::pi) d += 2.0 * std::numbers::pi;
+        return d;
+    };
+    std::array<double, kLfos> refSin{};
+    std::array<double, kLfos> refCos{};
+    std::array<double, kLfos> dutPrev{};
+    std::array<double, kLfos> refPrev{};
+    std::array<double, kLfos> dutPhase{};
+    std::array<double, kLfos> refPhase{};
+    for (size_t j = 0; j < kLfos; ++j) {
+        refSin[j] = reverb.lfoSinForTest(j);
+        refCos[j] = reverb.lfoCosForTest(j);
+        dutPrev[j] = std::atan2(refSin[j], refCos[j]);
+        refPrev[j] = dutPrev[j];
+    }
+    double worstLevelDb = 0.0;
+
+    constexpr size_t kBlock = 512;
+    constexpr size_t kBlocks = static_cast<size_t>(50.0 * kFs) / kBlock;  // 50 s: half a cycle
+    std::vector<float> left(kBlock, 0.0f);
+    std::vector<float> right(kBlock, 0.0f);
+    for (size_t b = 0; b < kBlocks; ++b) {
+        std::fill(left.begin(), left.end(), 0.0f);
+        std::fill(right.begin(), right.end(), 0.0f);
+        reverb.processBlock(left.data(), right.data(), kBlock);
+        for (size_t j = 0; j < kLfos; ++j) {
+            for (size_t i = 0; i < kBlock; ++i) {
+                const double s = refSin[j] + (eps * refCos[j]);
+                refCos[j] = refCos[j] - (eps * s);
+                refSin[j] = s;
+            }
+            const double dutSin = reverb.lfoSinForTest(j);
+            const double dutCos = reverb.lfoCosForTest(j);
+            const double dutNow = std::atan2(dutSin, dutCos);
+            const double refNow = std::atan2(refSin[j], refCos[j]);
+            dutPhase[j] += unwrapStep(dutNow, dutPrev[j]);
+            refPhase[j] += unwrapStep(refNow, refPrev[j]);
+            dutPrev[j] = dutNow;
+            refPrev[j] = refNow;
+            worstLevelDb = std::max(
+                worstLevelDb, std::abs(20.0 * std::log10(radius(dutSin, dutCos) / radius(refSin[j], refCos[j]))));
+        }
+    }
+    for (size_t j = 0; j < kLfos; ++j) {
+        const double phaseDriftPct = 100.0 * std::abs(dutPhase[j] - refPhase[j]) / std::abs(refPhase[j]);
+        INFO("LFO " << j << ": phase drift " << phaseDriftPct << " % over " << refPhase[j] << " rad");
+        CHECK(phaseDriftPct < 0.1);
+    }
+    INFO("level " << worstLevelDb << " dB");
+    CHECK(worstLevelDb < 0.05);
 }

@@ -1173,6 +1173,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         unit/processors/noise_generator_test.cpp
         unit/processors/midside_processor_test.cpp
         unit/processors/diffusion_network_test.cpp
+        # T5.72: the same FP mode as diffusion_network_test.cpp, whose DiffusionNetwork::process the linker
+        # may keep; clause 2 compares it with this TU's transcription through an allpass-interpolated delay.
+        unit/processors/diffusion_network_zeromod_test.cpp
         unit/processors/pitch_shift_processor_test.cpp
         unit/processors/phase_locking_test.cpp
         unit/processors/phase_reset_test.cpp

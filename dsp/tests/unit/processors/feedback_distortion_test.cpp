@@ -1292,3 +1292,30 @@ TEST_CASE("FeedbackDistortion smooth delay time modulation", "[FeedbackDistortio
         REQUIRE_FALSE(hasClicks(transitionBuffer.data(), transitionBuffer.size(), 0.5f));
     }
 }
+
+// =============================================================================
+// Block-rate audit T5.72 (shared-design 2.13): the decay gate's release runs in
+// double with a double coefficient. In float exp(-1 / (5 s * fs)) is quantised
+// next to 1: the 5 s release ran 2.7 % fast at 192 kHz, 1.6 dB off at -60 dB
+// (0.07 dB at 44.1 kHz). Bar: within 0.05 dB of exp(-n / releaseSamples) while
+// above -60 dB.
+// =============================================================================
+TEST_CASE("FeedbackDistortion_LongDecayGateHoldsLevelAt192k", "[feedback_distortion][sample_rate]") {
+    for (const double fs : {44100.0, 192000.0}) {
+        FeedbackDistortion fd;
+        fd.prepare(fs, 512);
+        fd.setDecay(1.0f);  // 5000 ms release
+        static_cast<void>(fd.process(1.0f));
+        const double releaseSamples = 5000.0 * fs * 0.001;
+        double worstDb = 0.0;
+        for (long long n = 1;; ++n) {
+            static_cast<void>(fd.process(0.0f));
+            const double expect = std::exp(-static_cast<double>(n) / releaseSamples);
+            if (expect < 1e-3)
+                break;
+            worstDb = std::max(worstDb, std::abs(20.0 * std::log10(fd.inputGateForTest() / expect)));
+        }
+        CAPTURE(fs, worstDb);
+        REQUIRE(worstDb < 0.05);
+    }
+}

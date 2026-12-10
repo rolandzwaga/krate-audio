@@ -1500,3 +1500,70 @@ TEST_CASE("StochasticFilter Lorenz runs at the same speed at every rate",
         REQUIRE(worst <= 0.1f);
     }
 }
+
+// Block-rate audit T5.73 (float recursive state): the Perlin time is never wrapped, so a float time loses its step to
+// rounding as it grows: at 192 kHz, 10 Hz ran 0.9 % slow after 60 s and stalls within the hour
+// (float-state/T5.73.md). The same time reached in ten times fewer, ten times larger steps must read the same noise.
+TEST_CASE("StochasticFilter: Perlin time at 192 kHz does not depend on its step size",
+          "[stochastic][block-rate][float-drift]") {
+    constexpr double fs = 192000.0;
+    StochasticFilter fine;
+    StochasticFilter coarse;
+    for (auto* f : {&fine, &coarse}) {
+        f->prepare(fs, 512);
+        f->setMode(RandomMode::Perlin);
+    }
+    fine.setChangeRate(10.0f);
+    coarse.setChangeRate(100.0f);
+    constexpr size_t kCoarseSegment = 32 * 12000;  // 2 s at 192 kHz, whole control updates
+    double worst = 0.0;
+    for (int segment = 0; segment < 3; ++segment) {
+        for (size_t i = 0; i < 10 * kCoarseSegment; ++i) (void)fine.process(0.0f);
+        for (size_t i = 0; i < kCoarseSegment; ++i) (void)coarse.process(0.0f);
+        const double diff = std::abs(static_cast<double>(fine.getModulationValue()) - coarse.getModulationValue());
+        INFO("after " << 20 * (segment + 1) << " s at 10 Hz: " << fine.getModulationValue() << " vs "
+                      << coarse.getModulationValue());
+        CHECK(diff < 2e-3);
+        worst = std::max(worst, diff);
+    }
+    CAPTURE(worst);
+}
+
+// Block-rate audit T5.73: the Lorenz Euler step at 0.01 Hz and 192 kHz is 2.3e-7 attractor time units, a step of
+// x near 1 of about 20 ulps of a float: the attractor ran 0.12 % off its speed (float-state/T5.73.md). The state
+// follows the same recursion in double.
+TEST_CASE("StochasticFilter: a slow Lorenz attractor at 192 kHz follows its double recursion",
+          "[stochastic][block-rate][float-drift]") {
+    constexpr double fs = 192000.0;
+    constexpr float rateHz = 0.01f;
+    StochasticFilter filter;
+    filter.prepare(fs, 512);
+    filter.setMode(RandomMode::Lorenz);
+    filter.setChangeRate(rateHz);
+
+    // The double reference: the filter's initial state (seed 1) and its time step
+    Xorshift32 rng{1};
+    double x = static_cast<double>(1.0f + rng.nextFloat() * 0.01f);
+    double y = static_cast<double>(rng.nextFloat() * 0.01f);
+    double z = static_cast<double>(rng.nextFloat() * 0.01f);
+    const float dtScale = static_cast<float>(44100.0 / fs);
+    const auto dt = static_cast<double>(0.0001f * rateHz * dtScale);
+
+    constexpr size_t kUpdates = 360000;  // 60 s
+    double worst = 0.0;
+    for (size_t u = 0; u < kUpdates; ++u) {
+        for (size_t s = 0; s < 32; ++s) (void)filter.process(0.0f);
+        const double dx = 10.0 * (y - x) * dt;
+        const double dy = (x * (28.0 - z) - y) * dt;
+        const double dz = (x * y - (8.0 / 3.0) * z) * dt;
+        x += dx;
+        y += dy;
+        z += dz;
+        if (u % 1000 == 999) {
+            worst = std::max(worst, std::abs(static_cast<double>(filter.getModulationValue())
+                                             - std::clamp(x / 20.0, -1.0, 1.0)));
+        }
+    }
+    INFO("worst |filter - double recursion| over 60 s: " << worst << " (x / 20 now " << x / 20.0 << ")");
+    CHECK(worst < 1e-6);
+}

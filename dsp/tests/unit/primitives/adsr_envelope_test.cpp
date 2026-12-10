@@ -1466,3 +1466,18 @@ TEST_CASE("BR-119 ADSREnvelope: long stages keep their time at every rate",
         }
     }
 }
+
+// =============================================================================
+// T5.79: the envelope stays small enough for RuinaeVoice's 12 KB footprint
+// =============================================================================
+// RuinaeVoice holds three envelopes and asserts sizeof < 12288 (SC-009). Only
+// the recursive state (output, phase) needs double at 192 kHz; the one-pole
+// coefficient is held as its distance from 1 (1 - coef) in float, which keeps
+// its relative precision. 2 doubles + 16 floats + a counter + the curve tables
+// and their keys + 12 single-byte fields, no padding: 3216 bytes.
+
+TEST_CASE("T5.79 ADSREnvelope: double only for recursive state and packed without padding",
+          "[primitives][adsr][sample_rate]") {
+    STATIC_REQUIRE(alignof(ADSREnvelope) == alignof(double));
+    REQUIRE(sizeof(ADSREnvelope) <= 3216u);
+}

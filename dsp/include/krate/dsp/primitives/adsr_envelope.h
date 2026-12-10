@@ -69,8 +69,8 @@ public:
         if (sampleRate <= 0.0f) return;
         sampleRate_ = sampleRate;
         recalcAllCoefficients();
-        sustainSmoothCoef_ = std::exp(
-            -5000.0 / (static_cast<double>(kSustainSmoothTimeMs) * static_cast<double>(sampleRate_)));
+        sustainSmoothCoef_ = static_cast<float>(std::exp(
+            -5000.0 / (static_cast<double>(kSustainSmoothTimeMs) * static_cast<double>(sampleRate_))));
     }
 
     void reset() noexcept {
@@ -350,7 +350,7 @@ private:
             }
         } else {
             // Exponential/Linear: one-pole formula
-            output_ = attackBase_ + output_ * attackCoef_;
+            output_ += static_cast<double>(attackBase_) - output_ * static_cast<double>(attackRate_);
             if (output_ >= peak) {
                 output_ = peak;
                 enterDecay();
@@ -390,7 +390,7 @@ private:
             }
         } else {
             // Exponential/Linear: one-pole formula targeting 0.0 (FR-004)
-            output_ = decayBase_ + output_ * decayCoef_;
+            output_ += static_cast<double>(decayBase_) - output_ * static_cast<double>(decayRate_);
             if (output_ <= sustainTarget) {
                 output_ = sustainTarget;
                 stage_ = ADSRStage::Sustain;
@@ -435,7 +435,7 @@ private:
             }
         } else {
             // Exponential/Linear: one-pole formula targeting 0.0 (FR-006)
-            output_ = releaseBase_ + output_ * releaseCoef_;
+            output_ += static_cast<double>(releaseBase_) - output_ * static_cast<double>(releaseRate_);
             if (output_ < idleThreshold) {
                 output_ = 0.0;
                 stage_ = ADSRStage::Idle;
@@ -454,36 +454,36 @@ private:
 
     void calcAttackCoefficients() noexcept {
         if (attackCurve_ == EnvCurve::Logarithmic) {
-            logPhaseInc_ = phaseIncrement(attackTimeMs_);
+            logPhaseInc_ = static_cast<float>(phaseIncrement(attackTimeMs_));
         } else {
             float ratio = getAttackTargetRatio(attackCurve_);
             auto coeffs = calcEnvCoefficients(attackTimeMs_, sampleRate_, peakLevel_, ratio, true);
-            attackCoef_ = coeffs.coef;
-            attackBase_ = coeffs.base;
+            attackRate_ = static_cast<float>(1.0 - coeffs.coef);
+            attackBase_ = static_cast<float>(coeffs.base);
         }
     }
 
     void calcDecayCoefficients() noexcept {
         if (decayCurve_ == EnvCurve::Logarithmic) {
             // Phase increment for full peak->0 in decayTime (constant rate)
-            logPhaseInc_ = phaseIncrement(decayTimeMs_);
+            logPhaseInc_ = static_cast<float>(phaseIncrement(decayTimeMs_));
         } else {
             // FR-004: Decay time = full 1.0->0.0 ramp. Target 0.0 with undershoot.
             float ratio = getDecayTargetRatio(decayCurve_);
             auto coeffs = calcEnvCoefficients(decayTimeMs_, sampleRate_, 0.0f, ratio, false);
-            decayCoef_ = coeffs.coef;
-            decayBase_ = coeffs.base;
+            decayRate_ = static_cast<float>(1.0 - coeffs.coef);
+            decayBase_ = static_cast<float>(coeffs.base);
         }
     }
 
     void calcReleaseCoefficients() noexcept {
         if (releaseCurve_ == EnvCurve::Logarithmic) {
-            logPhaseInc_ = phaseIncrement(releaseTimeMs_);
+            logPhaseInc_ = static_cast<float>(phaseIncrement(releaseTimeMs_));
         } else {
             float ratio = getDecayTargetRatio(releaseCurve_);
             auto coeffs = calcEnvCoefficients(releaseTimeMs_, sampleRate_, 0.0f, ratio, false);
-            releaseCoef_ = coeffs.coef;
-            releaseBase_ = coeffs.base;
+            releaseRate_ = static_cast<float>(1.0 - coeffs.coef);
+            releaseBase_ = static_cast<float>(coeffs.base);
         }
     }
 
@@ -533,11 +533,11 @@ private:
     void enterAttack() noexcept {
         stage_ = ADSRStage::Attack;
         if (useTableProcessing_) {
-            logStartLevel_ = output_;
+            logStartLevel_ = static_cast<float>(output_);
             logPhase_ = 0.0;
-            logPhaseInc_ = phaseIncrement(attackTimeMs_);
+            logPhaseInc_ = static_cast<float>(phaseIncrement(attackTimeMs_));
         } else if (attackCurve_ == EnvCurve::Logarithmic) {
-            logStartLevel_ = output_;
+            logStartLevel_ = static_cast<float>(output_);
             double range = static_cast<double>(peakLevel_) - logStartLevel_;
             if (range > 0.0) {
                 logPhase_ = 0.0;
@@ -553,11 +553,11 @@ private:
     void enterDecay() noexcept {
         stage_ = ADSRStage::Decay;
         if (useTableProcessing_) {
-            logStartLevel_ = output_;
+            logStartLevel_ = static_cast<float>(output_);
             logPhase_ = 0.0;
-            logPhaseInc_ = phaseIncrement(decayTimeMs_);
+            logPhaseInc_ = static_cast<float>(phaseIncrement(decayTimeMs_));
         } else if (decayCurve_ == EnvCurve::Logarithmic) {
-            logStartLevel_ = output_;
+            logStartLevel_ = static_cast<float>(output_);
             logPhase_ = 0.0;
             calcDecayCoefficients();
             // Scale phase increment for partial range (constant rate: full peak->0 in decayTime)
@@ -566,8 +566,9 @@ private:
                 logStartLevel_ - static_cast<double>(sustainLevel_ * peakLevel_);
             if (fullRange > 0.0 && actualRange > 0.0) {
                 const double fraction = actualRange / fullRange;
-                logPhaseInc_ = 1.0 / std::max(1.0, fraction * static_cast<double>(decayTimeMs_) *
-                                                       0.001 * static_cast<double>(sampleRate_));
+                logPhaseInc_ = static_cast<float>(
+                    1.0 / std::max(1.0, fraction * static_cast<double>(decayTimeMs_) * 0.001 *
+                                            static_cast<double>(sampleRate_)));
             }
         } else {
             calcDecayCoefficients();
@@ -577,18 +578,19 @@ private:
     void enterRelease() noexcept {
         stage_ = ADSRStage::Release;
         if (useTableProcessing_) {
-            logStartLevel_ = output_;
+            logStartLevel_ = static_cast<float>(output_);
             logPhase_ = 0.0;
-            logPhaseInc_ = phaseIncrement(releaseTimeMs_);
+            logPhaseInc_ = static_cast<float>(phaseIncrement(releaseTimeMs_));
         } else if (releaseCurve_ == EnvCurve::Logarithmic) {
-            logStartLevel_ = output_;
+            logStartLevel_ = static_cast<float>(output_);
             logPhase_ = 0.0;
             calcReleaseCoefficients();
             // Scale phase increment for partial range (constant rate: full 1->0 in releaseTime)
             if (peakLevel_ > 0.0f && logStartLevel_ > 0.0) {
                 const double fraction = logStartLevel_ / static_cast<double>(peakLevel_);
-                logPhaseInc_ = 1.0 / std::max(1.0, fraction * static_cast<double>(releaseTimeMs_) *
-                                                       0.001 * static_cast<double>(sampleRate_));
+                logPhaseInc_ = static_cast<float>(
+                    1.0 / std::max(1.0, fraction * static_cast<double>(releaseTimeMs_) * 0.001 *
+                                            static_cast<double>(sampleRate_)));
             }
         } else {
             calcReleaseCoefficients();
@@ -599,25 +601,38 @@ private:
     // Member Fields
     // =========================================================================
 
-    float sampleRate_ = 44100.0f;
-    // Stage state, coefficients and phase are double (BR-119); process() and
-    // getOutput() return float, the curve tables stay float (they hold the shape).
+    // Only the recursive state (stage output, log/table phase) is double
+    // (BR-119): its per-sample step drops below float resolution at 192 kHz.
+    // Everything else is float (T5.79: RuinaeVoice holds three envelopes in
+    // 12 KB). The one-pole coefficient is stored as its distance from 1
+    // (rate = 1 - coef), which float holds to its full relative precision;
+    // coef itself sits within 1e-8 of 1.0 for a long stage at 192 kHz and
+    // would round to 1.0f. process() and getOutput() return float.
+    // Members are ordered by size, so the class has no padding.
     double output_ = 0.0;
-    ADSRStage stage_ = ADSRStage::Idle;
-    // What each curve table was built from (R-001); kept beside stage_ so the
-    // three bytes fill its padding.
-    CurveTableSource attackTableSource_ = CurveTableSource::None;
-    CurveTableSource decayTableSource_ = CurveTableSource::None;
-    CurveTableSource releaseTableSource_ = CurveTableSource::None;
+    // Logarithmic curve state (quadratic phase mapping)
+    double logPhase_ = 0.0;
 
+    float sampleRate_ = 44100.0f;
     float attackTimeMs_ = 10.0f;
     float decayTimeMs_ = 50.0f;
     float sustainLevel_ = 0.5f;
     float releaseTimeMs_ = 100.0f;
+    float velocity_ = 1.0f;
+    float peakLevel_ = 1.0f;
 
-    EnvCurve attackCurve_ = EnvCurve::Exponential;
-    EnvCurve decayCurve_ = EnvCurve::Exponential;
-    EnvCurve releaseCurve_ = EnvCurve::Exponential;
+    float attackRate_ = 0.0f;  // 1 - one-pole coefficient
+    float attackBase_ = 0.0f;
+    float decayRate_ = 0.0f;
+    float decayBase_ = 0.0f;
+    float releaseRate_ = 0.0f;
+    float releaseBase_ = 0.0f;
+
+    float sustainSmoothCoef_ = 0.0f;
+    float logPhaseInc_ = 0.0f;
+    float logStartLevel_ = 0.0f;
+
+    uint32_t tableGenerations_ = 0;  // curve-table rebuild count (test hook)
 
     // Inputs each curve table was built from: the continuous curve amount
     // (048-adsr-display) in [0], or the four Bezier control-point coordinates.
@@ -629,31 +644,23 @@ private:
     std::array<float, kCurveTableSize> attackTable_{};
     std::array<float, kCurveTableSize> decayTable_{};
     std::array<float, kCurveTableSize> releaseTable_{};
+
+    ADSRStage stage_ = ADSRStage::Idle;
+    // What each curve table was built from (R-001).
+    CurveTableSource attackTableSource_ = CurveTableSource::None;
+    CurveTableSource decayTableSource_ = CurveTableSource::None;
+    CurveTableSource releaseTableSource_ = CurveTableSource::None;
+
+    EnvCurve attackCurve_ = EnvCurve::Exponential;
+    EnvCurve decayCurve_ = EnvCurve::Exponential;
+    EnvCurve releaseCurve_ = EnvCurve::Exponential;
+
     bool useTableProcessing_ = false;  // Set to true when float curve overloads used
     bool coefficientsValid_ = false;   // true once recalcAllCoefficients() has run
 
     RetriggerMode retriggerMode_ = RetriggerMode::Hard;
 
     bool velocityScalingEnabled_ = false;
-    float velocity_ = 1.0f;
-    float peakLevel_ = 1.0f;
-
-    double attackCoef_ = 0.0;
-    double attackBase_ = 0.0;
-    double decayCoef_ = 0.0;
-    double decayBase_ = 0.0;
-    double releaseCoef_ = 0.0;
-    double releaseBase_ = 0.0;
-
-    double sustainSmoothCoef_ = 0.0;
-
-    // Logarithmic curve state (quadratic phase mapping)
-    double logPhase_ = 0.0;
-    double logPhaseInc_ = 0.0;
-    double logStartLevel_ = 0.0;
-
-    uint32_t tableGenerations_ = 0;  // curve-table rebuild count (test hook)
-
     bool gateOn_ = false;
 };
 

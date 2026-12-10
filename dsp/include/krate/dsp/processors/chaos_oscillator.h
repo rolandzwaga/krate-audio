@@ -375,6 +375,9 @@ public:
         return outputAxis_;
     }
 
+    /// @brief The Duffing drive phase in radians, [0, 2 pi) (tests only).
+    [[nodiscard]] double duffingPhaseForTest() const noexcept { return duffingPhase_; }
+
     /// @brief Check if the oscillator is prepared.
     [[nodiscard]] bool isPrepared() const noexcept {
         return prepared_;
@@ -504,7 +507,7 @@ private:
     void resetState() noexcept {
         const auto& constants = detail::kAttractorConstants[static_cast<size_t>(attractor_)];
         state_ = constants.initialState;
-        duffingPhase_ = 0.0f;
+        duffingPhase_ = 0.0;
         resetCooldown_ = 0;
     }
 
@@ -527,14 +530,15 @@ private:
 
         // Advance Duffing phase once per sample (frequency-controlled)
         if (attractor_ == ChaosAttractor::Duffing) {
-            duffingPhase_ += duffingPhaseIncrement_;
+            constexpr double kTwoPiD = 2.0 * std::numbers::pi;
+            duffingPhase_ += static_cast<double>(duffingPhaseIncrement_);
             // Wrap every cycle: a float phase grown to many cycles loses the
             // increment's precision, a drift that grows with the rate (BR-182)
-            if (duffingPhase_ >= kTwoPi) {
-                duffingPhase_ -= kTwoPi;
+            if (duffingPhase_ >= kTwoPiD) {
+                duffingPhase_ -= kTwoPiD;
                 // An increment above one cycle (a note above fs / 2) still stays bounded
-                if (duffingPhase_ >= kTwoPi) {
-                    duffingPhase_ = std::fmod(duffingPhase_, kTwoPi);
+                if (duffingPhase_ >= kTwoPiD) {
+                    duffingPhase_ = std::fmod(duffingPhase_, kTwoPiD);
                 }
             }
         }
@@ -671,7 +675,7 @@ private:
         float v = s.y;  // y stores velocity
         float x3 = s.x * s.x * s.x;
         // Phase is directly controlled for target frequency tracking
-        float driving = A * std::cos(duffingPhase_);
+        float driving = A * std::cos(static_cast<float>(duffingPhase_));
 
         detail::AttractorState d;
         d.x = v + couplingForce;
@@ -774,7 +778,9 @@ private:
 
     // State
     detail::AttractorState state_;
-    float duffingPhase_ = 0.0f;     // Duffing driving term phase
+    // Double (T5.72): a float phase rounds a sub-audio drive step (0.1 Hz at 192 kHz:
+    // 3.3e-6 rad) by up to 7 %, a 1.09 % pitch drift (0.34 % at 44.1 kHz).
+    double duffingPhase_ = 0.0;     // Duffing driving term phase
     float duffingPhaseIncrement_ = 0.0f;  // Phase increment per sample for Duffing
     size_t resetCooldown_ = 0;      // Samples until next reset allowed
     double sampleRate_ = 44100.0;

@@ -6080,3 +6080,57 @@ TEST_CASE("HarmonizerEngine Scalic tracks a 220 Hz root as MIDI 57 at every rate
         CHECK(engine.getDetectedNote() == 57);
     }
 }
+
+// T5.74 (block-rate audit, RULE-1209-FLOAT-DRIFT-SYSTEMS): the onset-delay glide is a one-pole on the
+// read position in samples. In float its step diff * (1 - c) falls under half an ulp of the position before
+// the 1e-3-sample snap is reached, so the glide stalls short of its target for good: 0.94 samples at
+// 50 ms / 192 kHz (0.054 at 44.1 kHz). A stalled fractional tap is a linear-interpolation low-pass the
+// target does not have. Measured through the output: after the glide an impulse comes out of ONE tap
+// (the target is an integer), not split across two.
+TEST_CASE("HarmonizerEngine_OnsetDelayGlideLandsAt192k", "[systems][harmonizer][delay][block-rate]") {
+    constexpr double kRate = 192000.0;
+    constexpr std::size_t kBlock = 512;
+    Krate::DSP::HarmonizerEngine engine;
+    engine.prepare(kRate, kBlock);
+    engine.setHarmonyMode(Krate::DSP::HarmonyMode::Chromatic);
+    engine.setPitchShiftMode(Krate::DSP::PitchMode::Simple);
+    engine.setDryLevel(-120.0f);
+    engine.setWetLevel(0.0f);
+    engine.setNumVoices(1);
+    engine.setVoiceInterval(0, 0);
+    engine.setVoiceLevel(0, 0.0f);
+    engine.setVoicePan(0, -1.0f);
+    engine.setVoiceDelay(0, 0.0f);
+
+    std::vector<float> in(kBlock, 0.0f);
+    std::vector<float> outL(kBlock, 0.0f);
+    std::vector<float> outR(kBlock, 0.0f);
+    // Sounding first, so the delay change below glides instead of snapping.
+    for (int b = 0; b < 400; ++b)
+        engine.process(in.data(), outL.data(), outR.data(), kBlock);
+    engine.setVoiceDelay(0, 50.0f);  // 9600 samples, an integer target
+    for (int b = 0; b < 1500; ++b)   // 4 s: the double glide lands in about 0.2 s
+        engine.process(in.data(), outL.data(), outR.data(), kBlock);
+
+    // An impulse, then about twice the delay of response.
+    constexpr std::size_t kSpan = 20480;
+    std::vector<float> response;
+    response.reserve(kSpan);
+    for (std::size_t done = 0; done < kSpan; done += kBlock) {
+        std::fill(in.begin(), in.end(), 0.0f);
+        if (done == 0)
+            in[0] = 1.0f;
+        engine.process(in.data(), outL.data(), outR.data(), kBlock);
+        response.insert(response.end(), outL.begin(), outL.end());
+    }
+    const auto peakIt = std::max_element(response.begin(), response.end(),
+                                         [](float a, float b) { return std::abs(a) < std::abs(b); });
+    const auto peak = static_cast<std::size_t>(std::distance(response.begin(), peakIt));
+    REQUIRE(peak > 0);
+    REQUIRE(peak + 1 < response.size());
+    const float mainTap = std::abs(response[peak]);
+    const float sideTap = std::max(std::abs(response[peak - 1]), std::abs(response[peak + 1]));
+    INFO("peak tap " << peak << " = " << mainTap << ", largest neighbour " << sideTap);
+    REQUIRE(mainTap > 0.5f);
+    REQUIRE(sideTap <= 1.0e-3f * mainTap);
+}

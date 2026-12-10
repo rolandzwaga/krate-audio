@@ -946,3 +946,42 @@ TEST_CASE("BodyResonance - performance benchmark", "[body_resonance][.perf]") {
          << kBudgetUsPerSample << " us/sample)");
     REQUIRE(usPerSample < kBudgetUsPerSample);
 }
+
+// =============================================================================
+// Block-rate audit T5.72 (shared-design 2.13, "Recursive per-sample state is
+// double"): the per-block pole-radius smoother reaches its target. In float the
+// step (1 - c) * (target - R) dropped under half an ulp of R ~ 1 before R arrived,
+// leaving R up to 5.7 % of (1 - R) short at 192 kHz (0.55 % at 44.1 kHz): the
+// mode's decay rate, read as level at the -60 dB point of its decay, 3.4 dB off.
+// Bar: 60 dB * |R - target| / (1 - target) < 0.05 dB for every mode.
+// =============================================================================
+TEST_CASE("BodyResonance_ModeRadiusReachesTargetAt192k",
+          "[body_resonance][sample_rate]") {
+    for (const double fs : {44100.0, 192000.0}) {
+        BodyResonance br;
+        br.prepare(fs);
+        br.setParams(0.5f, 0.5f, 1.0f);
+        std::array<float, 64> in{};
+        std::array<float, 64> out{};
+        in[0] = 1.0f;
+        const auto blocks = [&](double seconds) {
+            const auto n = static_cast<int>(seconds * fs / 64.0);
+            for (int b = 0; b < n; ++b) {
+                br.processBlock(in.data(), out.data(), in.size());
+                in[0] = 0.0f;
+            }
+        };
+        blocks(0.1);
+        br.setParams(0.9f, 0.2f, 1.0f);
+        blocks(3.0);
+
+        double worstDb = 0.0;
+        for (size_t i = 0; i < kBodyModeCount; ++i) {
+            const double target = br.modeTargetRadiusForTest(i);
+            const double r = br.modeRadiusForTest(i);
+            worstDb = std::max(worstDb, 60.0 * std::abs(r - target) / (1.0 - target));
+        }
+        CAPTURE(fs, worstDb);
+        REQUIRE(worstDb < 0.05);
+    }
+}

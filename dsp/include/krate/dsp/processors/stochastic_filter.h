@@ -488,7 +488,7 @@ public:
             case RandomMode::Jump:
                 return jumpValue_;
             case RandomMode::Lorenz:
-                return std::clamp(lorenzX_ / 20.0f, -1.0f, 1.0f);
+                return std::clamp(static_cast<float>(lorenzX_ / 20.0), -1.0f, 1.0f);
             case RandomMode::Perlin:
                 return perlin1D(perlinTime_);
         }
@@ -553,15 +553,19 @@ private:
     // Lorenz Mode State
     // =========================================================================
 
-    float lorenzX_ = 0.1f;
-    float lorenzY_ = 0.0f;
-    float lorenzZ_ = 25.0f;
+    // double (block-rate audit T5.73): at 0.01 Hz and 192 kHz an Euler step of x near 1 is about
+    // 20 ulps of a float, and the float attractor ran 0.12 % off its speed
+    double lorenzX_ = 0.1;
+    double lorenzY_ = 0.0;
+    double lorenzZ_ = 25.0;
 
     // =========================================================================
     // Perlin Mode State
     // =========================================================================
 
-    float perlinTime_ = 0.0f;
+    // double (block-rate audit T5.73): the time is never wrapped, and a float time lost its step to
+    // rounding as it grew (10 Hz at 192 kHz ran 0.9 % slow after 60 s and stalled within the hour)
+    double perlinTime_ = 0.0;
 
     // =========================================================================
     // Parameter Smoothers
@@ -706,18 +710,19 @@ private:
     /// @return Modulation value in [-1, 1]
     float calculateLorenzValue() noexcept {
         // Standard Lorenz parameters (research.md section 3)
-        constexpr float sigma = 10.0f;
-        constexpr float rho = 28.0f;
-        constexpr float beta = 8.0f / 3.0f;
+        constexpr double sigma = 10.0;
+        constexpr double rho = 28.0;
+        constexpr double beta = 8.0 / 3.0;
 
         // Time step scaled by change rate; lorenzDtScale_ (prepare) keeps the
         // attractor time per second of the 44.1 kHz reference (BR-238).
         const float dt = 0.0001f * changeRateHz_ * lorenzDtScale_;
 
-        // Euler integration
-        const float dx = sigma * (lorenzY_ - lorenzX_) * dt;
-        const float dy = (lorenzX_ * (rho - lorenzZ_) - lorenzY_) * dt;
-        const float dz = (lorenzX_ * lorenzY_ - beta * lorenzZ_) * dt;
+        // Euler integration, in double (T5.73)
+        const double dtD = static_cast<double>(dt);
+        const double dx = sigma * (lorenzY_ - lorenzX_) * dtD;
+        const double dy = (lorenzX_ * (rho - lorenzZ_) - lorenzY_) * dtD;
+        const double dz = (lorenzX_ * lorenzY_ - beta * lorenzZ_) * dtD;
 
         lorenzX_ += dx;
         lorenzY_ += dy;
@@ -731,7 +736,7 @@ private:
 
         // Output: X-axis normalized to [-1, 1]
         // Lorenz X typically ranges [-20, 20] for standard params
-        const float output = lorenzX_ / 20.0f;
+        const auto output = static_cast<float>(lorenzX_ / 20.0);
         return std::clamp(output, -1.0f, 1.0f);
     }
 
@@ -741,7 +746,7 @@ private:
         // Advance time based on change rate
         const float updateIntervalSec = static_cast<float>(kControlRateInterval) /
                                         static_cast<float>(sampleRate_);
-        perlinTime_ += changeRateHz_ * updateIntervalSec;
+        perlinTime_ += static_cast<double>(changeRateHz_ * updateIntervalSec);
 
         return perlin1D(perlinTime_);
     }
@@ -758,12 +763,12 @@ private:
     }
 
     /// @brief 1D Perlin noise with 3 octaves (research.md section 4)
-    /// @param t Time value
+    /// @param t Time value (double: the time grows without a wrap, T5.73)
     /// @return Noise value in [-1, 1]
-    float perlin1D(float t) const noexcept {
+    float perlin1D(double t) const noexcept {
         float value = 0.0f;
         float amplitude = 1.0f;
-        float frequency = 1.0f;
+        double frequency = 1.0;
         float maxValue = 0.0f;
 
         // 3 octaves per spec clarification
@@ -771,18 +776,19 @@ private:
             value += noise1D(t * frequency) * amplitude;
             maxValue += amplitude;
             amplitude *= 0.5f;    // Persistence
-            frequency *= 2.0f;    // Lacunarity
+            frequency *= 2.0;     // Lacunarity
         }
 
         return value / maxValue;  // Normalize to [-1, 1]
     }
 
     /// @brief Base 1D gradient noise function
-    /// @param x Position value
+    /// @param x Position value (double: its cell and fraction keep their precision as it grows, T5.73)
     /// @return Noise value
-    float noise1D(float x) const noexcept {
-        const int xi = static_cast<int>(std::floor(x));
-        const float xf = x - static_cast<float>(xi);
+    float noise1D(double x) const noexcept {
+        const auto cell = static_cast<std::int64_t>(std::floor(x));
+        const auto xi = static_cast<int>(cell);
+        const auto xf = static_cast<float>(x - static_cast<double>(cell));
 
         // 5th order smoothstep interpolation
         const float u = xf * xf * xf * (xf * (xf * 6.0f - 15.0f) + 10.0f);

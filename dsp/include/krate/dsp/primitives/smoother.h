@@ -106,6 +106,19 @@ inline constexpr float kMaxSmoothingTimeMs = 1000.0f;
     return (numSamples > 0.0f) ? delta / numSamples : delta;
 }
 
+namespace detail {
+
+/// True when a float accumulator that adds `step` to a value of up to `magnitude` can
+/// round each step by more than 0.1 % of it (step under 500 ulps of the magnitude), so
+/// a ramp could end more than 0.1 % off its time (block-rate audit T5.61: a 5 s 0 -> 1
+/// ramp at 192 kHz ended 1.34 % late). Such a ramp accumulates in double.
+[[nodiscard]] inline bool floatStepNeedsDouble(float step, float magnitude) noexcept {
+    const float s = std::abs(step);
+    return s > 0.0f && s < 500.0f * 0x1.0p-23f * std::abs(magnitude);
+}
+
+} // namespace detail
+
 /// @brief Convert rate from units/ms to units/sample.
 /// @param unitsPerMs Rate in units per millisecond
 /// @param sampleRate Sample rate in Hz
@@ -352,6 +365,7 @@ public:
         // Recalculate increment if we have an active transition
         if (current_ != target_) {
             increment_ = calculateLinearIncrement(target_ - current_, rampTimeMs_, sampleRate_);
+            updatePrecision();
         }
     }
 
@@ -364,6 +378,7 @@ public:
             target_ = 0.0f;
             current_ = 0.0f;
             increment_ = 0.0f;
+            precise_ = false;
             return;
         }
         if (detail::isInf(target)) {
@@ -371,6 +386,7 @@ public:
         }
         target_ = target;
         increment_ = calculateLinearIncrement(target_ - current_, rampTimeMs_, sampleRate_);
+        updatePrecision();
     }
 
     /// @brief Get the current target value.
@@ -393,7 +409,23 @@ public:
             return current_;
         }
 
+        if (precise_) {
+            // A step under 500 ulps of the value (detail::floatStepNeedsDouble): accumulate in double
+            const double target = static_cast<double>(target_);
+            preciseCurrent_ += preciseIncrement_;
+            if ((preciseIncrement_ > 0.0 && preciseCurrent_ >= target) ||
+                (preciseIncrement_ < 0.0 && preciseCurrent_ <= target)) {
+                preciseCurrent_ = target;
+            }
+            current_ = detail::flushDenormal(static_cast<float>(preciseCurrent_));
+            if (current_ == target_) {
+                precise_ = false;
+            }
+            return current_;
+        }
+
         // Apply increment
+        // float-state-ok: the float path runs only where detail::floatStepNeedsDouble is false (step resolved to 0.1 %, T5.61)
         current_ += increment_;
 
         // Clamp to prevent overshoot
@@ -434,6 +466,7 @@ public:
     void snapToTarget() noexcept {
         current_ = target_;
         increment_ = 0.0f;
+        precise_ = false;
     }
 
     /// @brief Immediately set both current and target to a new value.
@@ -448,6 +481,7 @@ public:
         current_ = value;
         target_ = value;
         increment_ = 0.0f;
+        precise_ = false;
     }
 
     /// @brief Reset to initial state (value 0, target 0).
@@ -455,6 +489,7 @@ public:
         current_ = 0.0f;
         target_ = 0.0f;
         increment_ = 0.0f;
+        precise_ = false;
     }
 
     /// @brief Update sample rate (affects ramp rate).
@@ -463,15 +498,34 @@ public:
         sampleRate_ = sampleRate;
         if (current_ != target_) {
             increment_ = calculateLinearIncrement(target_ - current_, rampTimeMs_, sampleRate_);
+            updatePrecision();
         }
     }
 
 private:
+    /// Picks the double accumulator for a step under 500 ulps of the ramp's values (block-rate
+    /// audit T5.61); a ramp already in double keeps its double position.
+    void updatePrecision() noexcept {
+        const double samples = static_cast<double>(rampTimeMs_) * 0.001 * static_cast<double>(sampleRate_);
+        const bool precise = samples > 0.0 &&
+            detail::floatStepNeedsDouble(increment_, std::max(std::abs(current_), std::abs(target_)));
+        if (precise) {
+            if (!precise_) {
+                preciseCurrent_ = static_cast<double>(current_);
+            }
+            preciseIncrement_ = (static_cast<double>(target_) - preciseCurrent_) / samples;
+        }
+        precise_ = precise;
+    }
+
     float increment_;    ///< Per-sample increment
     float current_;      ///< Current ramped value
     float target_;       ///< Target value to reach
     float rampTimeMs_;   ///< Configured ramp time in ms
     float sampleRate_;   ///< Sample rate in Hz
+    double preciseCurrent_ = 0.0;    ///< The double path's position (precise_ only)
+    double preciseIncrement_ = 0.0;  ///< The double path's step
+    bool precise_ = false;           ///< A step under 500 ulps of the value: accumulate in double
 };
 
 // =============================================================================
@@ -651,6 +705,7 @@ public:
         sampleRate_ = sampleRate;
         riseRate_ = calculateSlewRate(riseRatePerMs_, sampleRate_);
         fallRate_ = calculateSlewRate(fallRatePerMs_, sampleRate_);
+        updatePrecision();
     }
 
     /// @brief Configure with symmetric rise/fall rate.
@@ -667,12 +722,14 @@ public:
         if (detail::isNaN(target)) {
             target_ = 0.0f;
             current_ = 0.0f;
+            precise_ = false;
             return;
         }
         if (detail::isInf(target)) {
             target = (target > 0.0f) ? 1e10f : -1e10f;
         }
         target_ = target;
+        updatePrecision();
     }
 
     /// @brief Get the current target value.
@@ -690,11 +747,28 @@ public:
     /// @brief Process one sample and return rate-limited value.
     /// @return Current limited value after one step
     [[nodiscard]] float process() noexcept {
+        if (precise_) {
+            // A rate under 500 ulps of the value (detail::floatStepNeedsDouble): accumulate in double
+            const double target = static_cast<double>(target_);
+            const double delta = target - preciseCurrent_;
+            if (delta > static_cast<double>(riseRate_)) {
+                preciseCurrent_ += static_cast<double>(riseRate_);
+            } else if (delta < -static_cast<double>(fallRate_)) {
+                preciseCurrent_ -= static_cast<double>(fallRate_);
+            } else {
+                preciseCurrent_ = target;
+            }
+            current_ = detail::flushDenormal(static_cast<float>(preciseCurrent_));
+            return current_;
+        }
+
         const float delta = target_ - current_;
 
         if (delta > riseRate_) {
+            // float-state-ok: the float path runs only where detail::floatStepNeedsDouble is false (T5.61)
             current_ += riseRate_;
         } else if (delta < -fallRate_) {
+            // float-state-ok: the float path runs only where detail::floatStepNeedsDouble is false (T5.61)
             current_ -= fallRate_;
         } else {
             current_ = target_;  // Within rate limit, snap to target
@@ -731,6 +805,7 @@ public:
     /// @brief Immediately set current value to target (no limiting).
     void snapToTarget() noexcept {
         current_ = target_;
+        precise_ = false;
     }
 
     /// @brief Immediately set both current and target to a new value.
@@ -744,12 +819,14 @@ public:
         }
         current_ = value;
         target_ = value;
+        precise_ = false;
     }
 
     /// @brief Reset to initial state (value 0, target 0).
     void reset() noexcept {
         current_ = 0.0f;
         target_ = 0.0f;
+        precise_ = false;
     }
 
     /// @brief Update sample rate (affects rates).
@@ -758,9 +835,23 @@ public:
         sampleRate_ = sampleRate;
         riseRate_ = calculateSlewRate(riseRatePerMs_, sampleRate_);
         fallRate_ = calculateSlewRate(fallRatePerMs_, sampleRate_);
+        updatePrecision();
     }
 
 private:
+    /// Picks the double accumulator for a rate under 500 ulps of the values it moves between
+    /// (block-rate audit T5.61); a slew already in double keeps its double position.
+    void updatePrecision() noexcept {
+        const bool precise = current_ != target_ &&
+            detail::floatStepNeedsDouble(std::min(riseRate_, fallRate_), std::max(std::abs(current_), std::abs(target_)));
+        if (precise && !precise_) {
+            preciseCurrent_ = static_cast<double>(current_);
+        }
+        precise_ = precise;
+    }
+
+    double preciseCurrent_ = 0.0;  ///< The double path's position (precise_ only)
+    bool precise_ = false;         ///< A rate under 500 ulps of the value: accumulate in double
     float riseRate_;       ///< Max positive rate per sample
     float fallRate_;       ///< Max negative rate per sample
     float current_;        ///< Current limited value

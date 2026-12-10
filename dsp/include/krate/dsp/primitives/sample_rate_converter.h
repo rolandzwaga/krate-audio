@@ -119,7 +119,7 @@ public:
     ///
     /// @note Use this when starting a new buffer playback without re-preparing
     void reset() noexcept {
-        position_ = 0.0f;
+        position_ = 0.0;
         isComplete_ = false;
     }
 
@@ -161,7 +161,7 @@ public:
     ///
     /// @note Actual clamping to buffer size happens in process()
     void setPosition(float samples) noexcept {
-        position_ = std::max(0.0f, samples);
+        position_ = static_cast<double>(std::max(0.0f, samples));
         isComplete_ = false;  // Allow restart when position is set
     }
 
@@ -169,7 +169,7 @@ public:
     ///
     /// @return Current fractional position in samples
     [[nodiscard]] float getPosition() const noexcept {
-        return position_;
+        return static_cast<float>(position_);
     }
 
     // =========================================================================
@@ -214,7 +214,7 @@ public:
         float sample = interpolateSample(buffer, bufferSize);
 
         // FR-020: Advance position by rate
-        position_ += rate_;
+        position_ += static_cast<double>(rate_);
 
         return sample;
     }
@@ -257,7 +257,7 @@ public:
                 dst[i] = 0.0f;
             } else {
                 dst[i] = interpolateSample(src, srcSize);
-                position_ += blockRate;
+                position_ += static_cast<double>(blockRate);
             }
         }
     }
@@ -299,7 +299,7 @@ private:
     /// @return Interpolated sample
     [[nodiscard]] float interpolateSample(const float* buffer, size_t bufferSize) const noexcept {
         const int intPos = static_cast<int>(position_);
-        const float frac = position_ - static_cast<float>(intPos);
+        const float frac = static_cast<float>(position_ - static_cast<double>(intPos));
 
         // FR-019: At integer positions, return exact sample
         if (frac == 0.0f && intPos >= 0 && std::cmp_less(intPos, bufferSize)) {
@@ -351,7 +351,7 @@ private:
     bool isPrepared_ = false;
 
     // State (changes every sample)
-    float position_ = 0.0f;
+    double position_ = 0.0;  // double: a float position ran 0.26 % sharp after 5 s at 192 kHz (T5.61)
     bool isComplete_ = false;
 };
 

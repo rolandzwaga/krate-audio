@@ -12,6 +12,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/dsp_utils.h>
+#include <krate/dsp/primitives/biquad_section_d.h>
 #include <krate/dsp/processors/iresonator.h>
 #include <krate/dsp/processors/modal_resonator_bank_simd.h>
 
@@ -51,6 +52,7 @@ struct BowedModeBPF {
     [[nodiscard]] float process(float input) noexcept
     {
         float output = b0 * input + z1;
+        // float-state-ok: the bank runs a tap below kBowedDoubleBelowFsRatio fs as a double section (T5.73)
         z1 = /* b1 * input = 0 */ -a1 * output + z2;
         z2 = b2 * input - a2 * output;
         return output;
@@ -73,6 +75,12 @@ class ModalResonatorBank : public IResonator {
 public:
     static constexpr int kMaxModes = 96;
     static constexpr int kNumBowedModes = 8;
+    /// A bowed-mode tap below this fraction of the sample rate runs as a double section
+    /// (block-rate audit T5.73). A float RBJ band-pass at Q 50 leaves the 0.05 dB bar up to
+    /// 0.0026 fs (worst of 0.98 to 1.02 fc: 50 Hz at 192 kHz -8.0 dB, 300 Hz -0.29 dB, 500 Hz
+    /// -0.053 dB; 90 Hz at 44.1 kHz -0.15 dB) and stays within 0.035 dB from 0.0034 fs up, so
+    /// the taps from 132 Hz up at 44.1 kHz keep the float section and render as before.
+    static constexpr double kBowedDoubleBelowFsRatio = 3.0e-3;
 
     /// Mode-count granularity handed to the Highway kernel.
     ///
@@ -328,6 +336,8 @@ public:
         // Reset bowed-mode filters
         for (auto& f : bowedModeFilters_)
             f.reset();
+        for (auto& d : bowedModeSectionsD_)
+            d.reset();
         bowedModeSumVelocity_ = 0.0f;
     }
 
@@ -1196,6 +1206,13 @@ private:
     /// 44.1 kHz. Here the bank keeps the layout it was voiced with ("RULE-1207-
     /// BOW-VOICING bank" in test_modal_bank_rate_invariance.cpp).
     float excitationRefRate_ = kExcitationRefRate;
+    /// The double sections of the bowed-mode taps below kBowedDoubleBelowFsRatio fs
+    /// (block-rate audit T5.73). Here, after excitationRefRate_, for the reason
+    /// above: grown inside BowedModeBPF (24 to 88 B) they moved Innexus's bowed
+    /// voice at 44.1 kHz by 8.9 cents with every tap still on its float section.
+    std::array<BiquadSectionD, kNumBowedModes> bowedModeSectionsD_{};
+    std::array<bool, kNumBowedModes> bowedModeUsesDouble_{};
+    bool anyBowedModeDouble_ = false;
 
     /// Recompute harmonic weights for bowed-mode excitation (FR-024).
     /// Weight per mode k: sin((k+1) * pi * bowPosition_)
@@ -1225,10 +1242,41 @@ private:
             if (eps <= 0.0f) continue;
             float freq = std::asin(eps * 0.5f) * sampleRate_
                          / std::numbers::pi_v<float>;
-            if (freq > 0.0f && freq < sampleRate_ * 0.49f)
+            if (freq > 0.0f && freq < sampleRate_ * 0.49f) {
                 bowedModeFilters_[static_cast<size_t>(k)].setCoefficients(
                     freq, 50.0f, static_cast<double>(sampleRate_));
+                setBowedModeSectionD(static_cast<size_t>(k), freq);
+            }
         }
+        anyBowedModeDouble_ = false;
+        for (int k = 0; k < numBowed; ++k)
+            anyBowedModeDouble_ = anyBowedModeDouble_ || bowedModeUsesDouble_[static_cast<size_t>(k)];
+    }
+
+    /// T5.73: the double section of bowed-mode tap k, when its corner is below
+    /// kBowedDoubleBelowFsRatio fs (the same RBJ band-pass at Q 50 as BowedModeBPF).
+    /// Both are TDF2: a tap that crosses over carries its state.
+    void setBowedModeSectionD(size_t k, float freq) noexcept
+    {
+        const auto fs = static_cast<double>(sampleRate_);
+        const bool useDouble = static_cast<double>(freq) < kBowedDoubleBelowFsRatio * fs;
+        BowedModeBPF& f = bowedModeFilters_[k];
+        BiquadSectionD& d = bowedModeSectionsD_[k];
+        if (useDouble) {
+            const double w0 = 2.0 * std::numbers::pi * static_cast<double>(freq) / fs;
+            const double alpha = std::sin(w0) / (2.0 * 50.0);
+            const double a0 = 1.0 + alpha;
+            d.setCoefficients(BiquadSectionD{.b0 = alpha / a0, .b1 = 0.0, .b2 = -alpha / a0,
+                                             .a1 = (-2.0 * std::cos(w0)) / a0, .a2 = (1.0 - alpha) / a0});
+            if (!bowedModeUsesDouble_[k]) {
+                d.z1 = static_cast<double>(f.z1);
+                d.z2 = static_cast<double>(f.z2);
+            }
+        } else if (bowedModeUsesDouble_[k]) {
+            f.z1 = static_cast<float>(d.z1);
+            f.z2 = static_cast<float>(d.z2);
+        }
+        bowedModeUsesDouble_[k] = useDouble;
     }
 
     /// setRateInvariantExcitation, one mode below the reference rate's Nyquist
@@ -1635,7 +1683,13 @@ private:
         const float oneMinusCoeff = 1.0f - smoothCoeff_;
         for (int k = 0; k < numModes_; ++k) {
             epsilon_[k] += oneMinusCoeff * (epsilonTarget_[k] - epsilon_[k]);
-            radius_[k] += oneMinusCoeff * (radiusTarget_[k] - radius_[k]);
+            // Near R = 1 the step drops under half an ulp while the radius is still
+            // 0.5 ulp / (1 - c) short of the target (1.15e-5 at 192 kHz: a retuned decay
+            // rang 20 % off); a step that no longer moves the radius lands on the target
+            // (block-rate audit T5.73).
+            const float radius = radius_[k] + oneMinusCoeff * (radiusTarget_[k] - radius_[k]);
+            // float-state-ok: a stalled step snaps to the target, so the radius converges (T5.73)
+            radius_[k] = (radius == radius_[k]) ? radiusTarget_[k] : radius;
             inputGain_[k] += oneMinusCoeff * (inputGainTarget_[k] - inputGain_[k]);
         }
     }
@@ -1712,8 +1766,17 @@ private:
     {
         float sum = 0.0f;
         int numBowed = std::min(numModes_, kNumBowedModes);
-        for (int k = 0; k < numBowed; ++k) {
-            sum += bowedModeFilters_[static_cast<size_t>(k)].process(output);
+        if (!anyBowedModeDouble_) {
+            for (int k = 0; k < numBowed; ++k) {
+                sum += bowedModeFilters_[static_cast<size_t>(k)].process(output);
+            }
+        } else {
+            for (int k = 0; k < numBowed; ++k) {
+                const auto i = static_cast<size_t>(k);
+                sum += bowedModeUsesDouble_[i]
+                           ? static_cast<float>(bowedModeSectionsD_[i].process(static_cast<double>(output)))
+                           : bowedModeFilters_[i].process(output);
+            }
         }
         bowedModeSumVelocity_ = sum;
     }

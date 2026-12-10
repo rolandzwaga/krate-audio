@@ -820,7 +820,7 @@ private:
         float targetSemitones = 0.0f; // total semitone shift (interval + detune)
         float linearGain      = 1.0f; // dbToGain(levelDb), 0 if muted
         float delayTargetSamples = 0.0f; // delayMs * sampleRate / 1000
-        float delaySamples    = 0.0f; // smoothed read tap, glides to the target
+        double delaySamples   = 0.0;  // smoothed read tap, glides to the target (double: T5.74)
 
         // Fade on activation and removal (prevents clicks when numVoices
         // changes or the pitch shift mode switches). Linear ramp, applied
@@ -891,17 +891,18 @@ private:
     }
 
     /// Advance the onset-delay read tap one sample toward its target:
-    /// one-pole glide, capped at kMaxDelaySlewPerSample.
+    /// one-pole glide, capped at kMaxDelaySlewPerSample. The tap is double (T5.74): in float the step
+    /// diff * (1 - c) fell under half an ulp of the tap before the 1e-3 snap, and the glide stalled
+    /// 0.94 samples short at 50 ms / 192 kHz (0.054 at 44.1 kHz).
     float nextDelaySamples(Voice& voice) const noexcept {
-        const float diff = voice.delayTargetSamples - voice.delaySamples;
-        if (std::abs(diff) < 1e-3f) {
+        const double diff = static_cast<double>(voice.delayTargetSamples) - voice.delaySamples;
+        if (std::abs(diff) < 1e-3) {
             voice.delaySamples = voice.delayTargetSamples;
         } else {
-            voice.delaySamples += std::clamp(diff * delaySmoothStep_,
-                                             -kMaxDelaySlewPerSample,
-                                             kMaxDelaySlewPerSample);
+            constexpr auto kMaxSlew = static_cast<double>(kMaxDelaySlewPerSample);
+            voice.delaySamples += std::clamp(diff * static_cast<double>(delaySmoothStep_), -kMaxSlew, kMaxSlew);
         }
-        return voice.delaySamples;
+        return static_cast<float>(voice.delaySamples);
     }
 
     /// Onset delay: the line is always written, so the tap never reads audio

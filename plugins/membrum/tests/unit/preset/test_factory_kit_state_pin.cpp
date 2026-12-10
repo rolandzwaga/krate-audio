@@ -155,10 +155,10 @@ const std::array<KitPin, 20> kKitPins{{
     {"Percussive/Tabla.vstpreset", 18040, 0xdcc589555acc8440ULL},
     {"Percussive/World Metal.vstpreset", 18040, 0x4c0226e2efa33648ULL},
     {"Unnatural/Chaos Engine.vstpreset", 18040, 0x9cc366f67768e83eULL},
-    {"Unnatural/Drone and Sustain.vstpreset", 18040, 0x8b51b5e2bfd844c1ULL},
+    {"Unnatural/Drone and Sustain.vstpreset", 18040, 0x69f3f7ded385d0b9ULL},
     {"Unnatural/Experimental FX Kit.vstpreset", 18040, 0x475d25972b09a762ULL},
-    {"Unnatural/Ghost Bones.vstpreset", 18040, 0x72d713a8e95f70e1ULL},
-    {"Unnatural/Glass Bell Garden.vstpreset", 18040, 0x06c0bfb6868fb2f6ULL},
+    {"Unnatural/Ghost Bones.vstpreset", 18040, 0x5cda25d22e4e2d7cULL},
+    {"Unnatural/Glass Bell Garden.vstpreset", 18040, 0xc1c032b77685c484ULL},
 }};
 // NOLINTEND(modernize-use-designated-initializers)
 

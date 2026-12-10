@@ -1453,3 +1453,29 @@ TEST_CASE("ChaosOscillator_DuffingDynamicsRunInTime", "[processors][chaos][duffi
         CHECK(dist <= 1.5);
     }
 }
+
+// =============================================================================
+// Block-rate audit T5.72 (shared-design 2.13): the Duffing drive phase
+// accumulates in double. In float a 0.1 Hz drive drifted 1.09 % at 192 kHz
+// (0.34 % at 44.1 kHz). Bar: phase drift under 0.1 % of the frequency, 20 s.
+// =============================================================================
+TEST_CASE("ChaosOscillator_DuffingPhaseHoldsFrequencyAt192k", "[processors][chaos][duffing][sample_rate]") {
+    constexpr double kTwoPiD = 6.283185307179586;
+    for (const double fs : {44100.0, 192000.0}) {
+        for (const float hz : {0.1f, 261.63f}) {
+            ChaosOscillator osc;
+            osc.prepare(fs);
+            osc.setAttractor(ChaosAttractor::Duffing);
+            osc.setChaos(0.65f);
+            osc.setCoupling(0.0f);
+            osc.setFrequency(hz);
+            const auto total = static_cast<long long>(std::llround(20.0 * fs));
+            for (long long i = 0; i < total; ++i) static_cast<void>(osc.process());
+            const double expected = kTwoPiD * static_cast<double>(hz) * static_cast<double>(total) / fs;
+            const double diff = std::remainder(osc.duffingPhaseForTest() - expected, kTwoPiD);
+            const double driftPct = std::abs(diff) / expected * 100.0;
+            CAPTURE(fs, hz, driftPct);
+            REQUIRE(driftPct < 0.1);
+        }
+    }
+}

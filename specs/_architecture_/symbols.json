@@ -265,7 +265,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/biquad.h",
-      "line": 327
+      "line": 412
     },
     {
       "name": "BiquadCascade",
@@ -273,7 +273,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/biquad.h",
-      "line": 436
+      "line": 559
     },
     {
       "name": "BiquadCoefficients",
@@ -281,7 +281,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/biquad.h",
-      "line": 262
+      "line": 264
     },
     {
       "name": "BiquadSectionD",
@@ -369,7 +369,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/modal_resonator_bank.h",
-      "line": 29
+      "line": 30
     },
     {
       "name": "BowExciter",
@@ -713,7 +713,7 @@
       "scope": "Krate::DSP::ModalResonatorBank",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/modal_resonator_bank.h",
-      "line": 115
+      "line": 123
     },
     {
       "name": "DCBlocker",
@@ -721,7 +721,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/dc_blocker.h",
-      "line": 95
+      "line": 96
     },
     {
       "name": "DCBlocker2",
@@ -729,7 +729,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/dc_blocker.h",
-      "line": 289
+      "line": 290
     },
     {
       "name": "DecayCloud",
@@ -969,7 +969,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/envelope_follower.h",
-      "line": 82
+      "line": 83
     },
     {
       "name": "EnvelopeStage",
@@ -1049,7 +1049,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/fdn_reverb.h",
-      "line": 110
+      "line": 111
     },
     {
       "name": "FeedbackComb",
@@ -1617,7 +1617,7 @@
       "scope": "Krate::DSP::VoragoVoice",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/vorago_voice.h",
-      "line": 2135
+      "line": 2138
     },
     {
       "name": "IFeedbackProcessor",
@@ -1729,7 +1729,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/lfo.h",
-      "line": 64
+      "line": 65
     },
     {
       "name": "LinearRamp",
@@ -1737,7 +1737,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/smoother.h",
-      "line": 325
+      "line": 338
     },
     {
       "name": "LinearReader",
@@ -1817,7 +1817,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/modal_resonator.h",
-      "line": 92
+      "line": 93
     },
     {
       "name": "MaterialProfile",
@@ -1889,7 +1889,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/modal_resonator.h",
-      "line": 74
+      "line": 75
     },
     {
       "name": "ModalResonator",
@@ -1897,7 +1897,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/modal_resonator.h",
-      "line": 153
+      "line": 154
     },
     {
       "name": "ModalResonatorBank",
@@ -1905,7 +1905,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/modal_resonator_bank.h",
-      "line": 72
+      "line": 74
     },
     {
       "name": "ModRouting",
@@ -2265,7 +2265,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/smoother.h",
-      "line": 139
+      "line": 152
     },
     {
       "name": "OperatorConfig",
@@ -2385,7 +2385,7 @@
       "scope": "Krate::DSP::ParticleOscillator",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/particle_oscillator.h",
-      "line": 479
+      "line": 480
     },
     {
       "name": "ParticleOscillator",
@@ -2665,7 +2665,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/smoother.h",
-      "line": 492
+      "line": 546
     },
     {
       "name": "PredictorCache",
@@ -3057,7 +3057,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/reverb.h",
-      "line": 189
+      "line": 190
     },
     {
       "name": "ReverbParams",
@@ -3065,7 +3065,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/reverb.h",
-      "line": 150
+      "line": 151
     },
     {
       "name": "ReverseBuffer",
@@ -3441,7 +3441,7 @@
       "scope": "Krate::DSP::BiquadCascade",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/biquad.h",
-      "line": 626
+      "line": 766
     },
     {
       "name": "SlewLimiter",
@@ -3449,7 +3449,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/smoother.h",
-      "line": 615
+      "line": 669
     },
     {
       "name": "Slice",
@@ -3513,7 +3513,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/biquad.h",
-      "line": 722
+      "line": 862
     },
     {
       "name": "Smoother",
@@ -3521,7 +3521,7 @@
       "scope": "Krate::DSP::SmoothedBiquad",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/biquad.h",
-      "line": 815
+      "line": 958
     },
     {
       "name": "SpectralBuffer",

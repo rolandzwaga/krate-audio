@@ -20,6 +20,7 @@
 #include <limits>
 #include <span>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using Catch::Approx;
@@ -2227,5 +2228,65 @@ TEST_CASE("T5.70 run-9 delay-time smoothers reach the targets the float state st
         // The float state never completed: it sat short of the target for the rest of the render.
         CHECK(std::abs(floatState - site.target) >= kCompletionThreshold);
         CHECK(floatStalledAt > 0);
+    }
+}
+
+// ==============================================================================
+// T5.61 (block-rate audit, RULE-1207-FLOAT-DRIFT-SWEEP): linear ramps at 192 kHz
+// ==============================================================================
+// A float accumulator whose step is a few ulps of its value rounds every step the same
+// way: a 0 -> 1 LinearRamp of 5 s at 192 kHz ended 1.34 % late (0.11 dB off on the way),
+// a SlewLimiter at 0.001 / ms 0.17 % late (specs/block-rate-audit/float-state/T5.61.md).
+// The bar: 0.1 % of the time, 0.05 dB of the level.
+
+namespace {
+
+// Samples to reach the target and the worst level error (dB, where the exact ramp is above
+// 1 % of the target) against the exact ramp current = min(target, n * step).
+template <typename Ramp>
+std::pair<size_t, double> t561RampCompletion(Ramp& ramp, double target, double exactStep, size_t limit) {
+    size_t n = 0;
+    double worstDb = 0.0;
+    float v = ramp.getCurrentValue();
+    while (static_cast<double>(v) != target && n < limit) {
+        v = ramp.process();
+        ++n;
+        const double exact = std::min(target, static_cast<double>(n) * exactStep);
+        if (exact > 0.01 * target) {
+            worstDb = std::max(worstDb, std::abs(20.0 * std::log10(static_cast<double>(v) / exact)));
+        }
+    }
+    return {n, worstDb};
+}
+
+} // namespace
+
+TEST_CASE("LinearRamp: a long ramp at 192 kHz keeps its time and level", "[smoother][block-rate][float-drift]") {
+    for (const float ms : {1000.0f, 5000.0f}) {
+        constexpr double fs = 192000.0;
+        LinearRamp ramp;
+        ramp.configure(ms, static_cast<float>(fs));
+        ramp.snapTo(0.0f);
+        ramp.setTarget(1.0f);
+        const double samples = static_cast<double>(ms) * 1e-3 * fs;
+        const auto [n, worstDb] = t561RampCompletion(ramp, 1.0, 1.0 / samples, static_cast<size_t>(2.0 * samples));
+        INFO(ms << " ms: " << n << " samples (exact " << samples << "), worst level " << worstDb << " dB");
+        CHECK(std::abs(static_cast<double>(n) - samples) <= 1e-3 * samples);
+        CHECK(worstDb < 0.05);
+    }
+}
+
+TEST_CASE("SlewLimiter: a slow slew at 192 kHz keeps its time and level", "[smoother][block-rate][float-drift]") {
+    for (const float perMs : {0.001f, 0.0001f}) {
+        constexpr double fs = 192000.0;
+        SlewLimiter slew;
+        slew.configure(perMs, static_cast<float>(fs));
+        slew.snapTo(0.0f);
+        slew.setTarget(1.0f);
+        const double samples = 1.0 / (static_cast<double>(perMs) * 1e3) * fs;
+        const auto [n, worstDb] = t561RampCompletion(slew, 1.0, 1.0 / samples, static_cast<size_t>(2.0 * samples));
+        INFO(perMs << " /ms: " << n << " samples (exact " << samples << "), worst level " << worstDb << " dB");
+        CHECK(std::abs(static_cast<double>(n) - samples) <= 1e-3 * samples);
+        CHECK(worstDb < 0.05);
     }
 }

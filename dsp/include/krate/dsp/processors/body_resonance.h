@@ -220,6 +220,10 @@ public:
         return prepared_;
     }
 
+    /// @brief Mode i's smoothed pole radius and its target (tests only).
+    [[nodiscard]] double modeRadiusForTest(size_t i) const noexcept { return currentR_[i]; }
+    [[nodiscard]] double modeTargetRadiusForTest(size_t i) const noexcept { return targetR_[i]; }
+
     // =========================================================================
     // Parameters
     // =========================================================================
@@ -458,8 +462,10 @@ private:
 
     void smoothModalParams() noexcept {
         for (size_t i = 0; i < kBodyModeCount; ++i) {
-            currentR_[i] += (1.0f - smoothCoeff_) *
-                            (targetR_[i] - currentR_[i]);
+            // Double (T5.72): in float the step dropped under half an ulp of R ~ 1 before R
+            // arrived, leaving the decay rate up to 5.7 % off at 192 kHz (0.55 % at 44.1 kHz).
+            currentR_[i] += (1.0 - static_cast<double>(smoothCoeff_)) *
+                            (static_cast<double>(targetR_[i]) - currentR_[i]);
             currentTheta_[i] += (1.0f - smoothCoeff_) *
                                 (targetTheta_[i] - currentTheta_[i]);
             currentGain_[i] += (1.0f - smoothCoeff_) *
@@ -472,7 +478,7 @@ private:
 
     void updateModalBiquads() noexcept {
         for (size_t i = 0; i < kBodyModeCount; ++i) {
-            const float R = currentR_[i];
+            const float R = static_cast<float>(currentR_[i]);
             const float theta = currentTheta_[i];
 
             BiquadCoefficients c;
@@ -665,7 +671,7 @@ private:
     std::array<Biquad, kBodyModeCount> modalBiquads_;
 
     // Pole/zero interpolation state (per mode)
-    std::array<float, kBodyModeCount> currentR_{};
+    std::array<double, kBodyModeCount> currentR_{};  ///< double: see smoothModalParams
     std::array<float, kBodyModeCount> currentTheta_{};
     std::array<float, kBodyModeCount> targetR_{};
     std::array<float, kBodyModeCount> targetTheta_{};

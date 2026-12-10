@@ -657,3 +657,48 @@ TEST_CASE("DCBlocker: the corner stays in Hz up to 1.536 MHz (BR-232)", "[dc_blo
 //
 // DCBlocker is approximately 3x lighter than Biquad for DC blocking use case.
 
+// ==============================================================================
+// T5.61 (block-rate audit, RULE-1207-FLOAT-DRIFT-SWEEP): DCBlocker2 at a low fc/fs
+// ==============================================================================
+// The float RBJ high-pass (float cos(omega), float coefficients and state) drifted
+// from its response at a low corner: 10 Hz at 192 kHz 2.07 dB, 18 Hz at 96 kHz
+// 0.37 dB, 10 Hz at 44.1 kHz 0.14 dB (specs/block-rate-audit/float-state/T5.61.md).
+
+TEST_CASE("DCBlocker2: a low corner stays within 0.05 dB of the double RBJ high-pass",
+          "[dc_blocker][block-rate][float-drift]") {
+    struct Case { double fc; double fs; };
+    for (const Case c : {Case{10.0, 192000.0}, Case{18.0, 96000.0}, Case{10.0, 44100.0}}) {
+        DCBlocker2 blocker;
+        blocker.prepare(c.fs, static_cast<float>(c.fc));
+        const double w0 = 2.0 * std::numbers::pi * c.fc / c.fs;
+        const double cw = std::cos(w0);
+        const double alpha = std::sin(w0) / (2.0 / std::sqrt(3.0));
+        const double a0 = 1.0 + alpha;
+        const double b0 = (1.0 + cw) / 2.0 / a0;
+        const double b1 = -(1.0 + cw) / a0;
+        const double a1 = -2.0 * cw / a0;
+        const double a2 = (1.0 - alpha) / a0;
+        double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+        const auto settle = static_cast<size_t>(4.0 * c.fs);
+        const auto total = settle + static_cast<size_t>(2.0 * c.fs);
+        double refPower = 0.0;
+        double errPower = 0.0;
+        for (size_t i = 0; i < total; ++i) {
+            const auto x = static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * c.fc * static_cast<double>(i) / c.fs));
+            const double y = static_cast<double>(blocker.process(x));
+            const double r = b0 * x + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = x;
+            y2 = y1;
+            y1 = r;
+            if (i >= settle) {
+                refPower += r * r;
+                errPower += (y - r) * (y - r);
+            }
+        }
+        const double bound = 20.0 * std::log10(1.0 + std::sqrt(errPower / refPower));
+        INFO("fc " << c.fc << " fs " << c.fs << ": bound " << bound << " dB");
+        CHECK(bound < 0.05);
+    }
+}
+

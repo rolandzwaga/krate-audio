@@ -2717,3 +2717,96 @@ TEST_CASE("ModalResonatorBank: setDynamicsEnabled(false) keeps the unprepared dy
         CHECK(r22MaxDiff(outOn, outOffAfter) > 1e-3 * peak);
     }
 }
+
+// Block-rate audit T5.73 (float recursive state). The 2 ms coefficient smoother moves the float radius by
+// (1 - c) (target - r); near R = 1 that step drops under half an ulp 1.15e-5 short of the target at 192 kHz (2.6e-6 at
+// 44.1 kHz), so a decay retuned without a snap rang 20 % off its t60 (float-state/T5.73.md).
+TEST_CASE("ModalResonatorBank: a decay retuned without a snap rings at its target at 192 kHz",
+          "[modal_resonator_bank][block-rate][float-drift]")
+{
+    using Bank = Krate::DSP::ModalResonatorBank;
+    constexpr double fs = 192000.0;
+    constexpr int kBlock = 64;
+    Bank bank;
+    bank.prepare(fs);
+    bank.setOutputSoftClipThreshold(0.0f);  // linear output: the decay is read from the render
+    const float freq = 1000.0f;
+    const float amp = 0.1f;
+    bank.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = 6.9077553f / 2.0f, .b3 = 0.0f}, 0.0f, 0.0f);
+    std::vector<float> in(kBlock, 0.0f);
+    std::vector<float> out(kBlock, 0.0f);
+    in[0] = 1.0f;
+    bank.processBlock(in.data(), out.data(), kBlock);
+    in[0] = 0.0f;
+    bank.updateModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = 6.9077553f / 2.5f, .b3 = 0.0f}, 0.0f, 0.0f);
+    const double rTarget = static_cast<double>(bank.getRadiusTargets()[0]);
+
+    std::vector<double> y;
+    y.reserve(static_cast<size_t>(1.2 * fs) + kBlock);
+    while (y.size() < static_cast<size_t>(1.2 * fs)) {
+        bank.processBlock(in.data(), out.data(), kBlock);
+        for (const float v : out) y.push_back(static_cast<double>(v));
+    }
+    // 100 periods per window, the windows 500 periods (0.5 s) apart
+    const auto rms = [&](size_t from) {
+        const auto w = static_cast<size_t>(0.1 * fs);
+        double s = 0.0;
+        for (size_t i = from; i < from + w; ++i) s += y[i] * y[i];
+        return std::sqrt(s / static_cast<double>(w));
+    };
+    const auto gap = static_cast<size_t>(0.5 * fs);
+    const double measuredDb = 20.0 * std::log10(rms(static_cast<size_t>(0.6 * fs)) / rms(static_cast<size_t>(0.1 * fs)));
+    const double expectedDb = 20.0 * std::log10(rTarget) * static_cast<double>(gap);
+    INFO("decay over 0.5 s " << measuredDb << " dB, the target radius gives " << expectedDb << " dB");
+    CHECK(std::abs(measuredDb - expectedDb) < 0.05);
+}
+
+// Block-rate audit T5.73: the bowed-mode velocity taps are RBJ band-passes at Q 50. A float section at a low corner
+// (fc / fs 2.6e-4: 50 Hz at 192 kHz) read -7.4 dB at its centre, and 100 Hz -0.58 dB (float-state/T5.73.md). The
+// bank drives one mode with a sine at the corner and 1 % above it; the tap sum must match the RBJ band-pass run in
+// double over the same bank output.
+TEST_CASE("ModalResonatorBank: a low bowed-mode tap at 192 kHz keeps its band-pass response",
+          "[modal_resonator_bank][block-rate][float-drift]")
+{
+    using Bank = Krate::DSP::ModalResonatorBank;
+    constexpr double fs = 192000.0;
+    constexpr double q = 50.0;
+    for (const float fc : {50.0f, 100.0f, 200.0f}) {
+        for (const double detune : {1.0, 1.01}) {
+            Bank bank;
+            bank.prepare(fs);
+            const float amp = 1.0f;
+            bank.setModes(&fc, &amp, 1, 0.2f, 0.5f, 0.0f, 0.0f);
+            bank.setBowModeActive(true);
+            // The tap's corner as initBowedModeFilters derives it from the mode's epsilon
+            const float eps = bank.getEpsilonTargets()[0];
+            const double fBpf = static_cast<double>(std::asin(eps * 0.5f) * static_cast<float>(fs)
+                                                    / std::numbers::pi_v<float>);
+            const double w0 = 2.0 * std::numbers::pi * fBpf / fs;
+            const double alpha = std::sin(w0) / (2.0 * q);
+            const double a0 = 1.0 + alpha;
+            const double b0 = alpha / a0, b2 = -alpha / a0, a1 = -2.0 * std::cos(w0) / a0, a2 = (1.0 - alpha) / a0;
+            const double f = fBpf * detune;
+            const double tau = q / (std::numbers::pi * fBpf);
+            const auto n = static_cast<size_t>(fs * (12.0 * tau + 0.5));
+            const auto w = static_cast<size_t>(fs * std::max(0.1, 20.0 / f));
+            double z1 = 0.0, z2 = 0.0;
+            double sumTap = 0.0, sumRef = 0.0;
+            for (size_t i = 0; i < n; ++i) {
+                const auto x = static_cast<float>(1.0e-3 * std::sin(2.0 * std::numbers::pi * f * static_cast<double>(i) / fs));
+                const auto y = static_cast<double>(bank.processSample(x));
+                const auto v = static_cast<double>(bank.getFeedbackVelocity());
+                const double r = b0 * y + z1;
+                z1 = -a1 * r + z2;
+                z2 = b2 * y - a2 * r;
+                if (i >= n - w) {
+                    sumTap += v * v;
+                    sumRef += r * r;
+                }
+            }
+            const double errDb = 10.0 * std::log10(sumTap / sumRef);
+            INFO(fc << " Hz at " << detune << " fc: the tap sum reads " << errDb << " dB against the double band-pass");
+            CHECK(std::abs(errDb) < 0.05);
+        }
+    }
+}

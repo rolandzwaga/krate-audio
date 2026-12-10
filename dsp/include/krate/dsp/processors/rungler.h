@@ -284,33 +284,35 @@ public:
         // --- Update Oscillator 1 triangle phase (FR-001) ---
         // Bipolar triangle [-1, +1] traverses 4 units per cycle, so
         // increment = 4 * freq / sampleRate to match target frequency.
+        // The phases are double (block-rate audit T5.73: at 192 kHz a 0.1 Hz triangle stepped a
+        // float phase by a few ulps near 1 and ran 0.125 % fast), at every rate.
         const float osc1Increment = 4.0f * osc1EffFreq / sampleRate_;
-        osc1Phase_ += static_cast<float>(osc1Direction_) * osc1Increment;
+        osc1Phase_ += static_cast<double>(osc1Direction_) * osc1Increment;
 
-        if (osc1Phase_ >= 1.0f) {
-            osc1Phase_ = 2.0f - osc1Phase_;
+        if (osc1Phase_ >= 1.0) {
+            osc1Phase_ = 2.0 - osc1Phase_;
             osc1Direction_ = -1;
         }
-        if (osc1Phase_ <= -1.0f) {
-            osc1Phase_ = -2.0f - osc1Phase_;
+        if (osc1Phase_ <= -1.0) {
+            osc1Phase_ = -2.0 - osc1Phase_;
             osc1Direction_ = 1;
         }
 
         // --- Update Oscillator 2 triangle phase (FR-001) ---
         const float osc2Increment = 4.0f * osc2EffFreq / sampleRate_;
-        osc2Phase_ += static_cast<float>(osc2Direction_) * osc2Increment;
+        osc2Phase_ += static_cast<double>(osc2Direction_) * osc2Increment;
 
-        if (osc2Phase_ >= 1.0f) {
-            osc2Phase_ = 2.0f - osc2Phase_;
+        if (osc2Phase_ >= 1.0) {
+            osc2Phase_ = 2.0 - osc2Phase_;
             osc2Direction_ = -1;
         }
-        if (osc2Phase_ <= -1.0f) {
-            osc2Phase_ = -2.0f - osc2Phase_;
+        if (osc2Phase_ <= -1.0) {
+            osc2Phase_ = -2.0 - osc2Phase_;
             osc2Direction_ = 1;
         }
 
         // --- Clock the shift register on Osc2 rising edge (FR-006) ---
-        const float osc2Triangle = osc2Phase_;
+        const auto osc2Triangle = static_cast<float>(osc2Phase_);
         if (osc2PrevTriangle_ < 0.0f && osc2Triangle >= 0.0f) {
             clockShiftRegister();
         }
@@ -320,16 +322,18 @@ public:
         runglerCV_ = cvFilter_.process(rawDacOutput_);
 
         // --- Flush denormals ---
-        osc1Phase_ = detail::flushDenormal(osc1Phase_);
-        osc2Phase_ = detail::flushDenormal(osc2Phase_);
+        osc1Phase_ = flushDenormalPhase(osc1Phase_);
+        osc2Phase_ = flushDenormalPhase(osc2Phase_);
 
         // --- Build output (FR-012) ---
+        const auto osc1 = static_cast<float>(osc1Phase_);
+        const auto osc2 = static_cast<float>(osc2Phase_);
         Output out;
-        out.osc1 = osc1Phase_;                                      // Triangle [-1, +1]
-        out.osc2 = osc2Phase_;                                      // Triangle [-1, +1]
+        out.osc1 = osc1;                                             // Triangle [-1, +1]
+        out.osc2 = osc2;                                             // Triangle [-1, +1]
         out.rungler = runglerCV_;                                    // Filtered DAC [0, +1]
-        out.pwm = (osc2Phase_ > osc1Phase_) ? 1.0f : -1.0f;        // PWM comparator (FR-011)
-        out.mixed = (osc1Phase_ + osc2Phase_) * 0.5f;               // Mixed (FR-012)
+        out.pwm = (osc2 > osc1) ? 1.0f : -1.0f;                      // PWM comparator (FR-011)
+        out.mixed = (osc1 + osc2) * 0.5f;                            // Mixed (FR-012)
 
         return out;
     }
@@ -385,6 +389,12 @@ private:
     // =========================================================================
     // Internal Methods
     // =========================================================================
+
+    /// @brief detail::flushDenormal for the double phase (the same threshold).
+    [[nodiscard]] static double flushDenormalPhase(double phase) noexcept {
+        constexpr auto kFlush = static_cast<double>(kDenormalThreshold);
+        return (phase > -kFlush && phase < kFlush) ? 0.0 : phase;
+    }
 
     /// @brief Compute effective frequency with exponential cross-modulation.
     /// @param baseFreq Base frequency in Hz
@@ -463,9 +473,9 @@ private:
     // Processing State (reset on prepare/reset)
     // =========================================================================
 
-    float osc1Phase_ = 0.0f;                    ///< Oscillator 1 triangle phase [-1, +1]
+    double osc1Phase_ = 0.0;                    ///< Oscillator 1 triangle phase [-1, +1] (double: T5.73)
     int osc1Direction_ = 1;                      ///< Oscillator 1 ramp direction (+1 or -1)
-    float osc2Phase_ = 0.0f;                    ///< Oscillator 2 triangle phase [-1, +1]
+    double osc2Phase_ = 0.0;                    ///< Oscillator 2 triangle phase [-1, +1] (double: T5.73)
     int osc2Direction_ = 1;                      ///< Oscillator 2 ramp direction (+1 or -1)
     float osc2PrevTriangle_ = 0.0f;             ///< Previous osc2 triangle for edge detection
     uint32_t registerState_ = 0;                 ///< Shift register bit state
