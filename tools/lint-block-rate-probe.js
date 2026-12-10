@@ -431,6 +431,21 @@ function selfTest() {
     ['a line without a # annotation', { baseline: 'Zp_BlockRate_Null_a|a|block-null|44.1k/1 vs 512|residual_peak_db\n' }, 1, 'is not <case>'],
     ['a line with too few fields', { baseline: 'Zp_BlockRate_Null_a|a|block-null  # BR-001\n' }, 1, 'is not <case>'],
     ['an @os suffix and "unassigned" are fine', { baseline: 'Zp_BlockRate_Null_a|a|block-null|44.1k/1 vs 512|residual_peak_db @macos  # unassigned\n' }, 0, null],
+    ['an "unassigned ruled" label is fine', { baseline: row(1).replace('# BR-001', '# unassigned ruled 2026-12-02') }, 0, null],
+    ['an "(R-RATE phase 7)" suffix on a ruled label is fine',
+      { baseline: row(1).replace('# BR-001', '# BR-113, BR-239 ruled 2026-12-10 (R-RATE phase 7)') }, 0, null],
+    ['an "(R-RATE phase 7)" suffix on "unassigned ruled" is fine',
+      { baseline: row(1).replace('# BR-001', '# unassigned ruled 2026-12-10 (R-RATE phase 7)') }, 0, null],
+    ['an "(R-RATE phase 7)" suffix without "ruled" fails', { baseline: row(1).replace('# BR-001', '# BR-001 (R-RATE phase 7)') }, 1, 'is not <case>'],
+    ['the T7.5 held label is fine',
+      { baseline: row(1).replace('# BR-001', '# T7.5 regression under investigation, held 2026-12-10 (not accepted)') }, 0, null],
+    ['a held label naming no task fails',
+      { baseline: row(1).replace('# BR-001', '# regression under investigation, held 2026-12-10 (not accepted)') }, 1, 'is not <case>'],
+    ['a held label naming a task that is not on the list fails',
+      { baseline: row(1).replace('# BR-001', '# T7.6 regression under investigation, held 2026-12-10 (not accepted)') }, 1, 'is not <case>'],
+    ['a held label without "(not accepted)" fails',
+      { baseline: row(1).replace('# BR-001', '# T7.5 regression under investigation, held 2026-12-10') }, 1, 'is not <case>'],
+    ['an empty # label fails', { baseline: row(1).replace('# BR-001', '#') }, 1, 'is not <case>'],
     ['a host-block read in a new file', { src: { 'processor.cpp': 'void f(){ data.processContext->tempo; }\n' }, ratchet: {} }, 1, 'processContext'],
     ['a host-block read in a comment does not count', { src: { 'processor.cpp': '// getPoint( x )\nvoid f(){}\n' }, ratchet: {} }, 0, null],
     ['a listed host-block site passes',
@@ -515,6 +530,29 @@ function selfTest() {
     ['a line added with "ruled" but no date fails', ({ run: r, write, commit }) => {
       r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
       write(baseRel, baseline2 + row(3).replace('# BR-001', '# BR-189 ruled')); commit('half-ruled');
+    }, 2, 'new failing row'],
+    ['a line added as "unassigned ruled" passes', ({ run: r, write, commit }) => {
+      r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
+      write(baseRel, baseline2 + row(3).replace('# BR-001', '# unassigned ruled 2026-12-02')); commit('ruled');
+    }, 0, null],
+    ['a line added with the "(R-RATE phase 7)" suffix passes', ({ run: r, write, commit }) => {
+      r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
+      write(baseRel, baseline2 + row(3).replace('# BR-001', '# BR-189 ruled 2026-12-10 (R-RATE phase 7)')); commit('ruled');
+    }, 0, null],
+    ['a line added with the T7.5 held label passes', ({ run: r, write, commit }) => {
+      r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
+      write(baseRel, baseline2 + row(3).replace('# BR-001', '# T7.5 regression under investigation, held 2026-12-10 (not accepted)'));
+      commit('held');
+    }, 0, null],
+    ['a line added with a held label naming no task fails', ({ run: r, write, commit }) => {
+      r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
+      write(baseRel, baseline2 + row(3).replace('# BR-001', '# regression under investigation, held 2026-12-10 (not accepted)'));
+      commit('held');
+    }, 2, 'new failing row'],
+    ['a line added with a held label naming a task not on the list fails', ({ run: r, write, commit }) => {
+      r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
+      write(baseRel, baseline2 + row(3).replace('# BR-001', '# T7.6 regression under investigation, held 2026-12-10 (not accepted)'));
+      commit('held');
     }, 2, 'new failing row'],
     ['a line changed only in its annotation passes', ({ run: r, write, commit }) => {
       r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
