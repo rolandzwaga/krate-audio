@@ -415,6 +415,16 @@ Tasks that stop for the user's ruling
 | T5.76 (run 11) | in-run | All nine run-10 44.1 kHz moves attributed by back-out trial: T5.25 (Innexus pm-bow-modal pitch / centroid, Ruinae Chaos_Machine), T5.67 (Membrum body-string, Ghost Bones, via the 48 kHz level probe), T5.69 (Iterum Cloud_Nine / Whisper_Trail, Ruinae Glass_Shimmer). Each old value chaotic under ulp changes or a float defect. | keep all / keep, restore Membrum / restore all | (user, 2026-12-09) Keep all nine: the new values are the 44.1 kHz reference. |
 | T5.77 (run 11) | in-run | The Shimmer presets' peak_db swings about 2 dB with the input placement on a ms scale; the sub-sample median deletes 0 of 8 rows and exposes 2. | (a) as briefed / (b) 1 ms median / (c) drop the probe change / (d) 32 placements | (user, 2026-12-09) (c): no probe change, the 8 rows stay ruled (BR-167); the measurement is written to specs/block-rate-audit/measurements/T5.77-shimmer-peak.md. |
 | T5.6 (run 11, r2) | in-run | Hidden SeraphisEngine_SampleRateIndependence_Full 96 kHz arm 2.76 cents (bar 1): the 65536-point estimator holds only 0.68 s of the 1 s window at 96 kHz. | (a) merge + test-only task / (b) inside T5.6 / (c) mean over windows / (d) leave red | (user, 2026-12-09) (a): T5.6 merges; T5.81 sizes the estimator FFT to the whole window. |
+| Run 12 (preflight) | workflow | Eight tasks held behind T5.76 although b2d9332d names it: the preflight counted only fix/feat/test commits, and a report-only task's trailer sits on a docs commit. | - | (2026-12-09) Workflow fixed: a Block-rate-tasks trailer counts on any commit type. Run 13 relaunched the eight. |
+| CPU lane cadence | user | A full CPU lane measured about 3.5 h on run 10; one per phase would cost weeks. | per run / per phase / twice | (user, 2026-12-09) Twice more: once after phase 5 (proves T5.80), once at the end of the audit for phase 6 onward. A red suite re-runs alone once. |
+| T5.61 (run 13) | in-run | Biquad corners below 66 Hz, DCBlocker2 below 66 Hz and LFO fade-ins over 380 ms move the 44.1 kHz render when converted. | accept / rate branch / none | (user, 2026-12-09) Accept 1, 3 and 6; no rate-dependent branch. |
+| T5.72 (run 13) | in-run | BodyResonance, DiffusionNetwork LFO, Duffing phase and FeedbackDistortion gate move 44.1 kHz; EnvelopeFollower kept a 44.1 kHz float branch. | accept all / 1, 2, 4 / none; branch keep / drop | (user, 2026-12-09) Accept all four; EnvelopeFollower double at every rate, one code path. |
+| T5.74 (run 13) | in-run | HarmonizerEngine glide, HarmonicCloud envelope, SpectralMorphEngine travel move 44.1 kHz. | accept all / 2 and 3 / measure first | (user, 2026-12-09) Accept all three, one code path. |
+| T5.75 (run 13) | in-run | Ruinae Reverb and FDNReverb LFO phasors move 44.1 kHz in the last bits. | accept / keep branch | (user, 2026-12-09) Accept. |
+| T5.73 (run 13) | in-run | Bank radius snap and bow taps below 132 Hz move 44.1 kHz; Rungler branch; bank radiusTarget_ quantization beyond the bar for long decays. | accept / 1 only / 2 only; branch; new task / fold / record | (user, 2026-12-09) Accept both; no rate branch; new task T5.82. |
+| T5.78 (run 13) | in-run | 7 Unnatural pads reach the limiter at 44.1 kHz, not the brief's 3. | all 7 / brief's 3 | (user, 2026-12-09) All 7 trims. |
+| T5.79 (run 13) | in-run | Packing alone left RuinaeVoice at about 12304; the one-pole coefficients stored as float 1 - coef reach 12280. | accept / accept + flag / reject | (user, 2026-12-09) Accept. |
+| T5.80 (run 13) | in-run | ContinuousBody_CpuBudget Strings operating point cannot hold its bar with T5.59's matched read; the agent recommended re-baselining the bar. | (a) re-baseline / (b) linear read while gliding / (c) drop glide sinc / (d) retune less often | (main loop on the user's overnight authorisation, 2026-12-10) None as asked: the bar is not moved; T5.80 lands; new task T5.83. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -3105,6 +3115,32 @@ Ten DSP-systems CPU cases and the Profundum processor case went red twice alone 
 - **Touches:** `dsp/tests/unit/systems/seraphis_engine_test.cpp`: estimateFundamentalHz; `specs/seraphis-phase7-voice-engine/spec.md`: SC-013
 
 The hidden SeraphisEngine_SampleRateIndependence_Full 96 kHz arm reads 2.76 cents (bar 1) with T5.6 because the estimator's 65536-point FFT holds only 0.68 s of the 1 s window at 96 kHz. Size the FFT to hold the whole window; amend SC-013 clause 3's wording; bar unchanged. [Brief](tasks/T5.81.md)
+
+### T5.82 — ModalResonatorBank: long decays hold their t60 at every rate despite the float radius target
+
+- **Findings:** RULE-1209-MODAL-BANK-RADIUS-TARGET-QUANT (run 13, T5.73, 2026-12-09)
+- **Flags:** CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, MACOS
+- **Prerequisites:** T5.73
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/processors/modal_resonator_bank.h`: updateDampingLaw, damp, raiseReleaseDecayRate, snapCoefficients, prepareBlockSmoothing, processBlock, radiusTarget_; `dsp/tests/unit/processors/test_modal_resonator_bank.cpp`: *
+
+The float radius target quantizes 1 - r near 1: t60 +0.60 % at 10 s at 192 kHz, -0.46 % above about 30 s at 44.1 kHz (bar 0.1 %). Keep the target's precision without raising the bank's CPU cost; one code path at every rate. [Brief](tasks/T5.82.md)
+
+### T5.83 — ContinuousBody: the Strings operating point holds its CPU bar with the 192 kHz matched glide read
+
+- **Findings:** RULE-1210-CONTINUOUS-BODY-GLIDE-CPU (run 13, T5.80, 2026-12-10)
+- **Flags:** CROSS-PLUGIN IMPACT, CPU, REFERENCE-SOUND, MACOS
+- **Prerequisites:** T5.80
+- **Model:** opus
+- **Runs alone:** no
+- **Ruling:** after_result
+- **Estimate:** 180 min
+- **Touches:** `dsp/include/krate/dsp/processors/waveguide_string.h`: retune, referenceReadFraction, updateMatchedRead; `dsp/include/krate/dsp/systems/continuous_body.h`: *
+
+ContinuousBody_CpuBudget, Strings operating point (bar 53250 ns/block) reads 53389 in the lane after T5.80: the cost is T5.59's matched glide read above 44.1 kHz. Bring it under the unchanged bar without bringing back the T5.59 damping or the T4.3 clicks. [Brief](tasks/T5.83.md)
 
 ## Phase 6 — Host contract, re-configuration, state and test gaps
 
