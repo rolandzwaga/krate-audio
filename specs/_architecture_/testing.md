@@ -145,3 +145,15 @@ template<typename ParamSetter, typename SignalGen, typename Processor, typename 
 | `test_signals.h` | Signal generators (sine, impulse, noise, sweep) |
 | `buffer_comparison.h` | Buffer comparison utilities (RMS, peak, correlation) |
 | `allocation_detector.h` | Real-time safety verification |
+
+## Block-Rate Probe and Partition Checks (block-rate audit)
+
+| File | Purpose |
+|------|---------|
+| `block_rate_probe.h` | `checkBlockRateInvariance`, `BlockRateCase`: renders a plugin at block sizes 1..8192, varying sizes, six sample rates, live re-configuration and state across rates; compares against the 512-sample / 44.1 kHz render (null at -80 dB, events at their offsets) |
+| `dsp_partition_check.h` | `checkPartitionInvariant`, `checkResetEqualsFresh`, `standardPartitions`: a shared DSP block rendered in different partitions equals the one-call render; a reset object equals a fresh one |
+
+- Each plugin's `tests/unit/block_rate_test.cpp` (cases `<Plugin>_BlockRate_<group>_<k>`, tag `[block-rate]`, `[long]` on sweeps and extra rates) runs the probe; `tests/block_rate_baseline.txt` lists the rows that still fail and only shrinks (an unlisted failing row fails, and so does a listed row that now passes).
+- The hidden `<Plugin>_BlockRate_ReferenceFingerprint` case writes the 44.1 kHz / 512 render; `node tools/compare-block-rate-fingerprints.js <before.csv> <after.csv>` compares two of them.
+- `tools/lint-block-rate-probe.js` fails a plugin without the probe call and ratchets the host-block reads left in each plugin's `src/`.
+- Run: `node tools/run-gate.js --filter '[block-rate]~[long]' <exe>`.

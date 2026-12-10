@@ -122,6 +122,15 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
   "C:/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target vorago_tests
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' vorago_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js vorago_tests
   ```
+- **Allocation and block-rate tests:** `tests/unit/process_allocation_test.cpp` (`Vorago_ProcessAllocatesNothing`,
+  `[rt][process-alloc]`) and `tests/unit/block_rate_test.cpp` (cases `Vorago_BlockRate_<group>_<k>`, tag `[block-rate]`,
+  `[long]` on the preset sweeps and the extra rates 88.2 / 96 / 176.4 kHz; the hidden `Vorago_BlockRate_ReferenceFingerprint`
+  writes the 44.1 kHz / 512 render that `tools/compare-block-rate-fingerprints.js` compares before and after a change). The rows
+  that still fail are `tests/block_rate_baseline.txt`: it only shrinks (never add a row, loosen a bar, drop a block size, rate
+  or scenario). Run `node tools/run-gate.js --filter '[block-rate]~[long]' vorago_tests`.
+  **Process path:** the shared `Krate::Plugins::HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) reads every
+  parameter point and event and calls this Processor's handler members; no private `getPoint` / `getEvent` loop.
+  Slice cap `kMaxBlockSamples` = `VoragoEngine::kMaxBlockSamples`; `SliceClocks::cell` = `cell_` (slicer advances). The first slice after `reset()` snaps through `snapToParameters` (see P-10).
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Vorago.vst3"`
 - **Editor zoom** (`specs/ui-zoom/`): the `ZoomMenu` dropdown in the header after PRESETS (a tag-less shared view:
   `VoragoPanelSubController` never sees it, and `Vorago_UidescLayout` whitelists it); `createView` calls

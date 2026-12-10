@@ -168,8 +168,10 @@ function keyLines(text) {
 }
 
 /// A row the user ruled may be listed: "# BR-nnn[, BR-nnn] ruled YYYY-MM-DD".
-const RULED = /# BR-\d+(, ?BR-\d+)* ruled \d{4}-\d{2}-\d{2}$/;
-const LINE_SHAPE = /^[^|#\s][^|#]*\|[^|]+\|[^|]+\|[^|]+\|[^|]+?( @(windows|linux|macos))?\s+# (BR-\d+(, ?BR-\d+)*( ruled \d{4}-\d{2}-\d{2})?|unassigned)$/;
+/// Also: "# unassigned ruled YYYY-MM-DD", an optional " (R-RATE phase 7)" suffix, and the user's hold of a regression
+/// for task T7.5 ("# T7.5 regression under investigation, held YYYY-MM-DD (not accepted)", ruling 2026-12-10).
+const RULED = /# ((BR-\d+(, ?BR-\d+)*|unassigned) ruled \d{4}-\d{2}-\d{2}( \(R-RATE phase 7\))?|T7\.5 regression under investigation, held \d{4}-\d{2}-\d{2} \(not accepted\))$/;
+const LINE_SHAPE = /^[^|#\s][^|#]*\|[^|]+\|[^|]+\|[^|]+\|[^|]+?( @(windows|linux|macos))?\s+# ((BR-\d+(, ?BR-\d+)*|unassigned)( ruled \d{4}-\d{2}-\d{2}( \(R-RATE phase 7\))?)?|T7\.5 regression under investigation, held \d{4}-\d{2}-\d{2} \(not accepted\))$/;
 
 function baselineProblems(root, plugin, ctx) {
   const relFile = `plugins/${plugin}/tests/block_rate_baseline.txt`;

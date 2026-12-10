@@ -79,7 +79,7 @@ using Slicer = HostBlockSlicer<16, 4096, 4096>;
 
 // ---- The log ----------------------------------------------------------------------------------------------------------
 
-enum class Act : std::uint8_t { Param, Delivered, Event, Cell, Tick, Cut, Snap, CallStart, Render, Apply };
+enum class Act : std::uint8_t { Param, Delivered, Event, Cell, Tick, Cut, Snap, Render, Apply };
 
 const char* actName(Act a) {
     switch (a) {
@@ -90,7 +90,6 @@ const char* actName(Act a) {
         case Act::Tick: return "tick";
         case Act::Cut: return "cut";
         case Act::Snap: return "snap";
-        case Act::CallStart: return "callStart";
         case Act::Render: return "render";
         case Act::Apply: return "apply";
     }
@@ -100,10 +99,10 @@ const char* actName(Act a) {
 struct LogEntry {
     std::int64_t pos = 0;
     Act act = Act::Param;
-    std::uint32_t id = 0;  // Param: ParamID; Event / Apply: event type; Render / CallStart: length
+    std::uint32_t id = 0;  // Param: ParamID; Event / Apply: event type; Render: length
     double value = 0.0;    // Param: normalized; Event / Apply: pitch or expression value
     int policy = 0;        // Param: AutomationPolicy
-    BlockContext ctx{};    // Render, CallStart
+    BlockContext ctx{};    // Render
 };
 
 double eventDetail(const Event& e) {
@@ -126,7 +125,7 @@ std::string describe(const std::vector<LogEntry>& log, long long i) {
 
 // ---- Handlers -----------------------------------------------------------------------------------------------------------
 
-/// The required members only (no snap, no cell, no tick, no cut source, no cutsRender, no onCallStart).
+/// The required members only (no snap, no cell, no tick, no cut source, no cutsRender).
 class MinimalHandler {
 public:
     std::vector<LogEntry> log;
@@ -210,9 +209,6 @@ public:
         add({.pos = cur_, .act = Act::Cut});
     }
     void snapToParameters() { add({.pos = cur_, .act = Act::Snap}); }
-    void onCallStart(std::size_t total, const BlockContext& ctx) {
-        add({.pos = cur_, .act = Act::CallStart, .id = static_cast<std::uint32_t>(total), .ctx = ctx});
-    }
     [[nodiscard]] std::size_t storedCount() const { return stored_.size(); }
 
 private:
@@ -577,7 +573,7 @@ std::vector<LogEntry> runScript(double fs, const Plan& plan, HostModel model, H 
 std::vector<LogEntry> withoutRenders(const std::vector<LogEntry>& log) {
     std::vector<LogEntry> out;
     for (const auto& e : log) {
-        if (e.act != Act::Render && e.act != Act::CallStart) out.push_back(e);
+        if (e.act != Act::Render) out.push_back(e);
     }
     return out;
 }
@@ -1269,64 +1265,6 @@ TEST_CASE("HostBlockSlicer_ParamPushRequestKeepsPending", "[shared][block-slicer
 }
 
 // =====================================================================================================================
-// 11. Migration: BlockStart values, then onCallStart, then the events of offset 0, also in a zero-length call;
-//     eventsAtCallStart hands every event over before the first render
-// =====================================================================================================================
-
-TEST_CASE("HostBlockSlicer_OnCallStartOrder", "[shared][block-slicer]") {
-    Krate::TestSupport::ProcessAllocationDetail::Changes changes(4);
-    changes.add(1, 0, 0.1);
-    changes.add(1, 200, 0.5);
-    changes.add(2, 300, 0.9);
-    Krate::Test::EventList events;
-    events.addNoteOn(60, 0.8f, 0);
-    events.addNoteOn(64, 0.8f, 100);
-
-    Rig rig(44100.0);
-    FullHandler h;
-    h.cutEvery = 0;
-    h.alwaysWantCell = false;
-    h.alwaysWantControlTick = false;
-    h.policy = [](ParamID) { return AutomationPolicy::BlockStart; };
-    rig.call(h, 64, nullptr, nullptr);  // takes the activation snap, so the calls below show only the call frame
-    h.log.clear();
-
-    const auto checkHead = [](const std::vector<LogEntry>& log) {
-        REQUIRE(log.size() >= 6u);
-        CHECK((log[0].act == Act::Param && log[0].id == 1u && log[0].value == 0.5 &&
-               log[0].policy == static_cast<int>(AutomationPolicy::BlockStart)));
-        CHECK((log[1].act == Act::Param && log[1].id == 2u && log[1].value == 0.9));
-        CHECK((log[2].act == Act::Delivered && log[2].pos == log[0].pos));
-        CHECK(log[3].act == Act::CallStart);
-        CHECK((log[4].act == Act::Event && log[4].value == 60.0));
-    };
-
-    SECTION("rendering call") {
-        rig.call(h, 512, &changes, &events);
-        checkHead(h.log);
-        CHECK(h.log[3].id == 512u);
-        REQUIRE(h.log.size() == 8u);
-        CHECK((h.log[5].act == Act::Render && h.log[5].id == 100u));
-        CHECK((h.log[6].act == Act::Event && h.log[6].value == 64.0));
-        CHECK((h.log[7].act == Act::Render && h.log[7].pos == 164));
-    }
-    SECTION("zero-length call") {
-        rig.call(h, 0, &changes, &events);
-        checkHead(h.log);
-        CHECK(h.log[3].id == 0u);
-        REQUIRE(h.log.size() == 6u);
-        CHECK((h.log[5].act == Act::Event && h.log[5].value == 64.0));
-    }
-    SECTION("eventsAtCallStart") {
-        rig.call(h, 512, &changes, &events, true, SliceOptions{.eventsAtCallStart = true});
-        checkHead(h.log);
-        REQUIRE(h.log.size() == 7u);
-        CHECK((h.log[5].act == Act::Event && h.log[5].value == 64.0));
-        CHECK((h.log[6].act == Act::Render && h.log[6].pos == 64 && h.log[6].id == 512u));
-    }
-}
-
-// =====================================================================================================================
 // 12. renderAtItems: one slice sub-sliced at generated items
 // =====================================================================================================================
 
@@ -1706,13 +1644,8 @@ namespace {
 
 class CountingHandler {
 public:
-    AutomationPolicy forced = AutomationPolicy::Continuous;
-    bool useForced = false;
     std::size_t count = 0;
-    [[nodiscard]] AutomationPolicy policyOf(ParamID id) const {
-        if (useForced) return forced;
-        return scriptPolicy(id);
-    }
+    [[nodiscard]] static AutomationPolicy policyOf(ParamID id) { return scriptPolicy(id); }
     void onParam(ParamID, double, AutomationPolicy) { ++count; }
     void onParamsDelivered(std::size_t) { ++count; }
     void onEvent(const Event&) { ++count; }
@@ -1724,7 +1657,6 @@ public:
     [[nodiscard]] static std::size_t nextCut(std::size_t from) { return from + 333; }
     void onCut(std::size_t) { ++count; }
     void snapToParameters() { ++count; }
-    void onCallStart(std::size_t, const BlockContext&) { ++count; }
     void beginCall(std::int64_t) {}
 };
 
@@ -1764,10 +1696,8 @@ TEST_CASE("HostBlockSlicer_AllocatesNothing", "[shared][block-slicer]") {
         rig.call(h, 8192, &changes, &events);
         rig.slicer->readPending([&](ParamID, double) { ++h.count; });
         rig.slicer->flushPending(h);
-        h.useForced = true;
-        h.forced = AutomationPolicy::BlockStart;
-        rig.call(h, 1, &changes, &events, true, SliceOptions{.eventsAtCallStart = true});
-        rig.call(h, 0, &changes, &events, true, SliceOptions{.eventsAtCallStart = true});
+        rig.call(h, 1, &changes, &events);
+        rig.call(h, 0, &changes, &events);
         rig.call(h, 64, nullptr, nullptr, false, SliceOptions{.needsAudioOut = false});
         Krate::Plugins::renderAtItems(std::span<const Item>(items), 64, [&](const Item&) { ++h.count; },
                                       [&](std::size_t, std::size_t) { ++h.count; });

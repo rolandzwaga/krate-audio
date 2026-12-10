@@ -2411,3 +2411,10 @@ class ArpLane {
 **Memory:** `sizeof(std::array<T, MaxSteps>) + 2 * sizeof(size_t)` per instance (~34-48 bytes for `ArpLane<float, 32>` with padding). Header-only, real-time safe, single-threaded.
 
 **Dependencies:** `<array>`, `<cstddef>`, `<cstdint>`, `<algorithm>` (std::min, std::clamp)
+
+## Block size and sample rate (block-rate audit)
+
+- **PreciseLinearRamp** ([`smoother.h`](../../dsp/include/krate/dsp/primitives/smoother.h)): double, sample-counted ramp (rate or duration mode); the smoother completion rule of design 2.12 lives in the same header.
+- **GridDeliveredValue** ([`grid_delivered_value.h`](../../dsp/include/krate/dsp/primitives/grid_delivered_value.h)): a one-pole read on an absolute grid: `onTick()` at each control-clock tick, `at(phase)` per sample.
+- **BiquadSectionD** ([`biquad_section_d.h`](../../dsp/include/krate/dsp/primitives/biquad_section_d.h)): one second-order section in double (coefficients and TDF2 state, RBJ low-pass / high-pass / all-pass); the double envelope state of design 2.13 follows the same rule.
+- **ReferenceLatencyPad** ([`reference_latency_pad.h`](../../dsp/include/krate/dsp/primitives/reference_latency_pad.h)): pads a stage whose latency was scaled with the rate to its 44.1 kHz latency in milliseconds.

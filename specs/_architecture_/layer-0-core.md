@@ -992,3 +992,11 @@ All three batch functions achieve >= 2x speedup over scalar equivalents on 2049-
 ### Dependencies
 
 No Layer 1+ dependencies. Uses Google Highway (v1.2.0, already linked PRIVATE to KrateDSP). Standard library: `<cstddef>`.
+
+## Block size and sample rate (block-rate audit)
+
+Bars B1 to B4 and the design: `specs/block-rate-audit/shared-design.md`.
+
+- **ControlClock** ([`control_clock.h`](../../dsp/include/krate/dsp/core/control_clock.h)): an absolute control grid, a phase counter carried across host blocks; control-rate work runs at phase 0, so ticks fall at the same absolute sample whatever the block lengths. `ControlClock::referenceTime(samples, fs)` converts a reference-rate cell length to the running rate; `kVoicingReferenceRateHz` = 44100.
+- **Rate reference** ([`rate_reference.h`](../../dsp/include/krate/dsp/core/rate_reference.h)): the laws that bring a value voiced at 44.1 kHz to the running rate: `rateScaledPow2` (a size scaled with the rate, kept a power of two), `onePolePoleAtRate`, `hzAtReferenceNyquist`. The 44.1 kHz value is kept by a branch.
+- **MusicalStepClock** ([`musical_step_clock.h`](../../dsp/include/krate/dsp/core/musical_step_clock.h), with [`transport_sync.h`](../../dsp/include/krate/dsp/core/transport_sync.h)): step edges from host musical time at the same absolute sample however the host cuts its blocks; positions in doubles, edges by `std::llround`.

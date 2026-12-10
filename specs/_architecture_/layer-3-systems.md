@@ -2476,3 +2476,9 @@ class SympatheticResonance {
 - SIMD-accelerated inner loop via Google Highway (runtime dispatch)
 
 **Dependencies:** Layer 1 (biquad.h: Biquad), Layer 1 (smoother.h: OnePoleSmoother), Google Highway (PRIVATE, SIMD kernel only)
+
+## Block size and sample rate (block-rate audit)
+
+- **ModulationEngine::processCells / cellClock** (`modulation_engine.h`): modulation runs on a reference cell (`ControlClock`) whose phase survives the call; `cellClock()` is handed to the shared slicer, which only reads it when the engine advances it (`slicerAdvances = false`).
+- **SeraphisEngine / ProfundumEngine**: expose `controlClock()` (and ProfundumEngine `limiterLookaheadSamplesAt(fs)`) for the slicer's controller clock and for the reported latency.
+- Systems that reset to the construction state (rule of design 2.20): `HarmonicCloud`, `ContinuousBody`, `GranularEngine`.

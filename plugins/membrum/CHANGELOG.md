@@ -5,6 +5,22 @@ All notable changes to Membrum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Snare Buzz keeps its level at 88.2 to 192 kHz** — at 44.1 kHz it is about 0.4 dB lower (48 kHz is unchanged).
+- **Seven pads of the Unnatural kits are trimmed** so they stay under the bus limiter at 44.1 and 48 kHz.
+- **The bus limiter look-ahead is 1 ms at every sample rate.**
+
+### Fixed
+
+- **Voice stealing, choke, cross-pad coupling, snare-wire noise, the kit-load fade and voice retirement no longer depend on the host's buffer size** — the Quietest steal choice follows a per-sample level, a voice that finished rings out consistently, and the Experimental FX Kit no longer leaves a faint residue.
+- **Parameter automation takes effect at the sample the host places it**, stepped parameters switch exactly, and values pending at a state load are kept.
+- **No crash when the host deactivates the main output**, and unsorted event lists from the host are handled in order.
+- **String-body drums keep their loop level at every sample rate** — Friction and Clap exciters keep their level, and low-pitched string bodies (below 47 Hz) are fully excited at 192 kHz.
+- **No heap corruption when the sample rate or buffer size changes.**
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

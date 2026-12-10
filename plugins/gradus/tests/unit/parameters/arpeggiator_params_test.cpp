@@ -148,13 +148,13 @@ TEST_CASE("Gradus arp Dice pulse inside one block fires through the shared polic
         handle,
         [](Steinberg::Vst::ParamID id) {
             return Krate::Shared::arpAutomationPolicy<ArpSharedScope>(id, kArpSharedConfig)
-                .value_or(Krate::Plugins::AutomationPolicy::BlockStart);
+                .value_or(Krate::Plugins::AutomationPolicy::Continuous);
         },
         kArpDiceTriggerId));
 
-    // Non-vacuity: Gradus's last-point reader (every ID BlockStart) loses the pulse.
+    // Non-vacuity: a last-point reader (every ID Continuous, its held value delivered at once) loses the pulse.
     CHECK_FALSE(Krate::Test::sharedArpDicePulseFires<ArpeggiatorParams>(
-        handle, [](Steinberg::Vst::ParamID) { return Krate::Plugins::AutomationPolicy::BlockStart; },
+        handle, [](Steinberg::Vst::ParamID) { return Krate::Plugins::AutomationPolicy::Continuous; },
         kArpDiceTriggerId));
 }
 

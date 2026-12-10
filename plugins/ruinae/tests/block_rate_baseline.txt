@@ -1173,8 +1173,8 @@ Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Gate_Strings|rate|96k vs 44.1k|p
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|192k vs 44.1k|decay_ms  # BR-035, BR-176 ruled 2026-12-02
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|192k vs 44.1k|peak_db  # BR-035, BR-176 ruled 2026-12-02
-Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|48k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|48k vs 44.1k|decay_ms  # unassigned
+Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|48k vs 44.1k|peak_db  # BR-035, BR-176 ruled 2026-12-10 (R-RATE phase 7)
 Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|96k vs 44.1k|decay_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|192k vs 44.1k|attack_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_7|preset:Textures/Casio_Nebula|rate|192k vs 44.1k|band_distance_db  # unassigned

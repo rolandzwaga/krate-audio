@@ -155,10 +155,10 @@ inline uint32_t sharedArpHandleFingerprint(Handle handle, uint32_t firstId, uint
 // Block-rate audit BR-127 (design 2.7): a Dice pulse {1.0 @ 10, 0.0 @ 20} inside
 // ONE 512-sample host block, read through Krate::Plugins::BlockAutomation with
 // policyOf(id) and delivered to handle(params, id, value) the way the slicer
-// delivers it (BlockStart values before offset 0, then the steps due at each
+// delivers it (deliverAllNow's held curve values before offset 0, then the steps due at each
 // offset). Returns whether the pulse set diceTrigger. Under arpAutomationPolicy
 // (Trigger) every point reaches the handler, so the rising 1.0 fires; a
-// BlockStart policy (today's last-point reader) hands it only the trailing 0.0.
+// Continuous policy, its held value delivered at once (a last-point reader), hands it only the trailing 0.0.
 template <class P, class Handle, class PolicyOf>
 inline bool sharedArpDicePulseFires(Handle handle, PolicyOf policyOf, uint32_t diceId) {
     constexpr std::size_t kBlock = 512;

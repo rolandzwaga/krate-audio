@@ -30,10 +30,6 @@
 //                                  their events were dropped; here they apply)
 //   the force-push flag            vorago processor.cpp:378 -> requestStateLoaded
 //
-// MIGRATION ONLY: AutomationPolicy::BlockStart, SliceOptions::eventsAtCallStart
-// and the handler's onCallStart exist for the first adoption step (fix plan,
-// "The three adoption steps") and are deleted by the closing task.
-//
 // ---- The handler (the plugin's Processor) ------------------------------------
 //   AutomationPolicy policyOf(ParamID) const;
 //   void onParam(ParamID, double normalized, AutomationPolicy);   // a value delivered at this position
@@ -49,7 +45,6 @@
 //   optional: void snapToParameters();                            // first slice after reset(); opt-in
 //   optional: bool retargets(ParamID stepId, ParamID id) const;   // a Discrete / Trigger step of stepId re-targets
 //             id: id's next equal curve value is delivered again (ruling T3.43); default: no ID
-//   migration only: void onCallStart(std::size_t total, const Krate::DSP::BlockContext& ctxAtStart);
 // Optional members are detected with concepts (as midi_event_dispatcher.h's
 // HasPitchBend is). onCell without wantsCell wants every cell tick; likewise
 // onControlTick without wantsControlTick.
@@ -133,7 +128,6 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <span>
 #include <utility>
 
@@ -152,8 +146,7 @@ struct SliceClocks {
 };
 
 struct SliceOptions {
-    bool needsAudioOut = true;       // no usable main output: a zero-length call for the timeline
-    bool eventsAtCallStart = false;  // migration only: every event handed over before the first slice
+    bool needsAudioOut = true;  // no usable main output: a zero-length call for the timeline
     // With needsAudioOut: a 1-channel main out is usable too (resolveMainOutAnyWidth instead of the stereo guard
     // resolveMainOut), for a plugin with a mono render path (Innexus FR-013). False keeps the stereo guard.
     bool acceptsMonoOut = false;
@@ -200,11 +193,6 @@ template <class H>
 concept SliceHandlerHasRetargets = requires(const H& h, Steinberg::Vst::ParamID stepId, Steinberg::Vst::ParamID id) {
     { h.retargets(stepId, id) } -> std::convertible_to<bool>;
 };
-template <class H>
-concept SliceHandlerHasCallStart = requires(H& h, std::size_t total, const Krate::DSP::BlockContext& ctx) {
-    h.onCallStart(total, ctx);
-};
-
 template <class H>
 [[nodiscard]] bool sliceWantsCell(const H& h) noexcept {
     if constexpr (!SliceHandlerHasOnCell<H>) {
@@ -499,17 +487,6 @@ public:
         const auto onParam = [&h](ParamID id, double value, AutomationPolicy policy) { h.onParam(id, value, policy); };
         const auto onEvent = [&h](const Event& e) { h.onEvent(e); };
 
-        // 5. Migration: the BlockStart values, onCallStart, eventsAtCallStart.
-        if (automation_.deliverBlockStart(onParam) > 0) {
-            h.onParamsDelivered(0);
-        }
-        if constexpr (detail::SliceHandlerHasCallStart<H>) {
-            h.onCallStart(timeline, transport_.at(0, timeline));
-        }
-        if (options.eventsAtCallStart) {
-            cursor_.popDue(std::numeric_limits<std::size_t>::max(), onEvent);
-        }
-
         // 6. A zero-length call for the timeline: steps 1, 2, 4, 5 and 6, no render, no clock advance.
         if (!rendering) {
             bool delivered = false;
@@ -529,9 +506,7 @@ public:
             if (delivered || push) {
                 h.onParamsDelivered(0);
             }
-            if (!options.eventsAtCallStart) {
-                cursor_.applyAllNow(onEvent);
-            }
+            cursor_.applyAllNow(onEvent);
             automation_.popDueSteps(0, true, onParam);
             automation_.end();
             return Steinberg::kResultOk;

@@ -5,6 +5,20 @@ All notable changes to Vorago will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Spectral stages keep their FFT sizes and latency in milliseconds at every sample rate**, so they sound as at 44.1 kHz.
+- **Channel pressure follows the engine's 64-sample tick at its own sample offset** instead of once per buffer; dense channel-pressure passages differ by up to 2 dB in one band.
+
+### Fixed
+
+- **Automation, pedal and controller values no longer depend on the host's buffer size** — parameters are delivered by class (stepped values at their exact sample, continuous values on the engine grid).
+- **The tidal fog of the smear no longer jumps when the host buffer does not end on the control grid.**
+- **At high sample rates, noise colours, resonance glides, noise-filter wander and the noise bus stereo width behave as at 44.1 kHz.**
+- **Reconfiguring the plugin after automated playback renders like a freshly loaded instance.**
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

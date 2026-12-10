@@ -25,7 +25,6 @@
 //   Discrete    every point a step at its sample offset
 //   Trigger     every point visited in order at its offset
 //   Pedal       transitions only (down = value >= 0.5), at their offsets
-//   BlockStart  migration only: the last point, delivered by deliverAllNow()
 //
 // The contract (positions are ABSOLUTE: begin(..., total) then end() advances
 // the position by total; reset() rewinds it to 0):
@@ -80,8 +79,8 @@
 //      low; kNoParamId = empty), release / acquire, so a reader never sees a
 //      torn pair. getState lays the pairs over its own image; it never calls a
 //      parameter handler.
-//  10. deliverAllNow(): the last point of every BlockStart queue of this call,
-//      then the held value of every pending curve ID; nothing is pending after.
+//  10. deliverAllNow(): the held value of every pending curve ID; nothing is
+//      pending after.
 //  11. Capacity: IDs persist in a fixed open-addressed table of kMaxQueues
 //      entries (at least the plugin's parameter count). An ID that finds the
 //      table full has its points delivered as Discrete steps. The point pool
@@ -124,8 +123,7 @@ enum class AutomationPolicy : std::uint8_t {
     ContinuousFine,  // the host's automation curve, as Continuous; delivered at the fine control tick (ruling T3.20 (3))
     Discrete,    // every point is a step at its sample offset (stepCount > 0)
     Trigger,     // every point visited in order at its offset; the plugin fires on value >= 0.5
-    Pedal,       // transitions only, at their offsets, after the notes at the same offset
-    BlockStart   // migration only: the last point, delivered before the first slice (today's behaviour)
+    Pedal        // transitions only, at their offsets, after the notes at the same offset
 };
 
 /// The default re-target declaration of popDueSteps (ruling T3.43): a step re-targets no ID, so every ID keeps
@@ -190,7 +188,6 @@ public:
         stepNext_ = 0;
         numPedal_ = 0;
         pedalNext_ = 0;
-        numBlockStart_ = 0;
         numTouched_ = 0;
         // Points of a zero-length call become this call's first point, at its start S.
         for (std::size_t k = 0; k < numPending_; ++k) {
@@ -212,18 +209,6 @@ public:
             }
             const ParamID id = queue->getParameterId();
             AutomationPolicy policy = policyOf(id);
-            if (policy == AutomationPolicy::BlockStart) {
-                Steinberg::Vst::ParamValue v = 0.0;
-                if (!lastPointOf(queue, v)) {
-                    continue;
-                }
-                if (numBlockStart_ < kMaxQueues) {
-                    blockStart_[numBlockStart_++] = {id, v};
-                    continue;
-                }
-                // More queues than the table holds: the rest go out as steps (they keep every point).
-                policy = AutomationPolicy::Discrete;
-            }
             std::uint32_t entryIndex = kNoEntry;
             if (policy == AutomationPolicy::Continuous || policy == AutomationPolicy::Controller ||
                 policy == AutomationPolicy::ContinuousFine || policy == AutomationPolicy::Pedal) {
@@ -380,14 +365,9 @@ public:
         }
     }
 
-    /// The last point of every BlockStart queue of this call (queue order), then the held value of every pending
-    /// Continuous and Controller ID (change-only); afterwards nothing is pending.
+    /// The held value of every pending Continuous and Controller ID (change-only); afterwards nothing is pending.
     template <class F>
     void deliverAllNow(F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per delivered value
-        for (std::size_t k = 0; k < numBlockStart_; ++k) {
-            onValue(blockStart_[k].id, blockStart_[k].value, AutomationPolicy::BlockStart);
-        }
-        numBlockStart_ = 0;
         while (numPending_ > 0) {
             Entry& e = entries_[pendingList_[0]];
             if (e.carried) {
@@ -402,18 +382,6 @@ public:
             deliverAt(e, kNoForce, lastValue(e), onValue);  // now: after every point
             endPending(0);
         }
-    }
-
-    /// Migration only (block_slicer.h): the last point of every BlockStart queue of this call (queue order), and
-    /// nothing else; pending curve values stay pending. Returns the number of values delivered.
-    template <class F>
-    std::size_t deliverBlockStart(F&& onValue) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): called once per block-start value
-        const std::size_t n = numBlockStart_;
-        for (std::size_t k = 0; k < n; ++k) {
-            onValue(blockStart_[k].id, blockStart_[k].value, AutomationPolicy::BlockStart);
-        }
-        numBlockStart_ = 0;
-        return n;
     }
 
     /// Keeps undelivered curve values pending and advances the absolute position by this call's total.
@@ -460,7 +428,6 @@ public:
         stepNext_ = 0;
         numPedal_ = 0;
         pedalNext_ = 0;
-        numBlockStart_ = 0;
         start_ = 0;
         total_ = 0;
         clearMirrors();
@@ -514,10 +481,6 @@ private:
         std::uint32_t point = 0;  // pool index
         ParamID id = 0;
         AutomationPolicy policy = AutomationPolicy::Discrete;
-    };
-    struct BlockStartValue {
-        ParamID id = 0;
-        double value = 0.0;
     };
     struct Entry {
         ParamID id = Steinberg::Vst::kNoParamId;
@@ -810,11 +773,9 @@ private:
     std::array<Point, kMaxPoints> pool_{};
     std::array<StepRef, kMaxPoints> steps_{};
     std::array<StepRef, kMaxPoints> pedal_{};
-    std::array<BlockStartValue, kMaxQueues> blockStart_{};
     std::size_t numEntries_ = 0;
     std::size_t numPending_ = 0;
     std::size_t numTouched_ = 0;
-    std::size_t numBlockStart_ = 0;
     std::uint32_t numPool_ = 0;
     std::uint32_t numSteps_ = 0;
     std::uint32_t stepNext_ = 0;

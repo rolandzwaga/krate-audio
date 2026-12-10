@@ -5,6 +5,25 @@ All notable changes to Iterum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Mode sounds no longer depend on the host's buffer size or sample rate** *(shared DSP)* — Shimmer pitch, Tape drive, BBD saturation, MultiTap pattern morphs and the Freeze capture points now move on a fixed time grid instead of once per audio buffer, so a project renders the same at 64, 512 or 2048-sample buffers. A few presets change slightly at 44.1 kHz as a result (for example Shimmer / Subtle Shine is about 1.2 dB quieter at its peak and Tape / Vintage Dub about 0.5 dB).
+- **BBD mode modulation, feedback, bandwidth and saturation move every sample** — they used to step once per audio buffer, which gave an audible zipper at small buffers; BBD presets with modulation now sound the same at every buffer size.
+- **Ping-Pong in Synced mode glides to a new tempo, note value or L/R ratio** — discrete changes of note value, ratio and Free / Synced now crossfade over 20 ms instead of jumping.
+- **Reverse mode in Alternating and Random alternates per chunk as designed** instead of following the host buffer size.
+- **Spectral modes keep their 44.1 kHz window length in milliseconds at every sample rate** — the Spectral delay, the phase-vocoder pitch shifter and the spectral freeze size their FFT from the sample rate, so they sound as at 44.1 kHz, and the reported latency is the same in milliseconds at every rate (it grows in samples from 48 kHz up).
+
+### Fixed
+
+- **Output Gain no longer clicks under automation** — it is smoothed per sample instead of stepping once per audio buffer, and every automated parameter now takes effect at the sample the host placed it.
+- **No memory overrun when the host sends a larger buffer than it announced** — render buffers are sized for the largest slice, so an oversized block stays in bounds.
+- **No heap corruption when the sample rate or buffer size changes** — re-preparing the pitch shifter at a new rate (Shimmer, Granular, Spectral) no longer corrupts memory.
+- **Noise textures keep their level and spectrum at high sample rates** — Freeze vinyl crackle, velvet noise and rumble, and the tape hiss and BBD clock noise, no longer change loudness or colour at 88.2 kHz and above.
+- **Digital, BBD and Tape modes sound as at 44.1 kHz at high rates** — the BBD compander times, the tape splice click, the delay-line crossfade threshold, the Granular grain read position and the Shimmer loop latency compensation now follow the sample rate.
+- **After the host changes the buffer size or sample rate, or deactivates and reactivates, every mode starts like a freshly loaded one** — Granular, Shimmer, Ping-Pong, Reverse, Tape and the mode crossfade no longer carry leftover random sequences, glides or crossfade positions.
+
 ## [1.2.1] - 2026-12-01
 
 ### Fixed

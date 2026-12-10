@@ -5,6 +5,27 @@ All notable changes to Innexus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Bow exciter with ADSR Amount above 0 runs its envelope at the displayed speed** — it ran twice as fast; presets using Bow with an ADSR now have tails about twice as long (up to 1.1 dB level change).
+- **Freeze, source and anti-click transitions crossfade two signals** instead of fading from one held sample, which removes a 40 Hz DC thump on retrigger and steal (affects about 26 presets, most audible on Noise_Burst and freeze-morph patches).
+- **Body Size and Body Material act on the body resonator.** Presets whose Size or Material is not the default now sound different; projects saved before this version load with the old body shape and the 54 factory presets were regenerated.
+- **Master gain is smoothed per sample and the live sidechain feedback path changes slightly** at 44.1 kHz.
+
+### Fixed
+
+- **Physical-model voices are tuned correctly at every sample rate** — they were +147 cents sharp at 48 kHz, +1347 cents at 96 kHz and +2547 cents at 192 kHz. Bow and modal excitation keep their level, and modal decays hold their time at every rate.
+- **Live sidechain analysis tracks the same pitch range at every rate** — the lowest detectable pitch rose from 86 Hz to 188 Hz at 96 kHz and 375 Hz at 192 kHz; the noise gate decides once per analysis hop instead of once per buffer.
+- **Notes and trigger parameters start at the exact sample the host places them**, and automation no longer depends on the host's buffer size; a live sidechain frame loads at the sample where its analysis completes.
+- **A sample analysed at another rate than the host plays its noise layer at the right frequencies without gaps**, also a 48 kHz file at a 44.1 kHz host (such projects change).
+- **Modulators, the evolution engine and smoothers continue through silence** exactly as at any other buffer size, and the evolution random walk keeps its step size across rates.
+- **The first note after activation plays the loaded levels** and a re-activated instance starts like a fresh one.
+- **Loading a project or preset while audio runs no longer re-builds analysis state under the audio thread.**
+- **The plugin reports its tail to the host**, so offline bounces no longer cut the ring-out.
+- **No heap corruption when the sample rate or buffer size changes.**
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

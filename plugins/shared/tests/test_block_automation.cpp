@@ -1373,7 +1373,7 @@ TEST_CASE("BlockAutomation_AllocatesNothing", "[shared][block-automation]") {
             case 3: return AutomationPolicy::Discrete;
             case 4: return AutomationPolicy::Trigger;
             case 5: return AutomationPolicy::Pedal;
-            default: return AutomationPolicy::BlockStart;
+            default: return AutomationPolicy::ContinuousFine;
         }
     };
     Krate::TestSupport::ProcessAllocationDetail::Changes changes(8);

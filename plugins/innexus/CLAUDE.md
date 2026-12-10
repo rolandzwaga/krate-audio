@@ -16,6 +16,15 @@ Auto-loads when working under `plugins/innexus/`. Root `CLAUDE.md` still applies
   ```bash
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' innexus_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js innexus_tests
   ```
+- **Allocation and block-rate tests:** `tests/unit/process_allocation_test.cpp` (`Innexus_ProcessAllocatesNothing`,
+  `[rt][process-alloc]`) and `tests/unit/block_rate_test.cpp` (cases `Innexus_BlockRate_<group>_<k>`, tag `[block-rate]`,
+  `[long]` on the preset sweeps and the extra rates 88.2 / 96 / 176.4 kHz; the hidden `Innexus_BlockRate_ReferenceFingerprint`
+  writes the 44.1 kHz / 512 render that `tools/compare-block-rate-fingerprints.js` compares before and after a change). The rows
+  that still fail are `tests/block_rate_baseline.txt`: it only shrinks (never add a row, loosen a bar, drop a block size, rate
+  or scenario). Run `node tools/run-gate.js --filter '[block-rate]~[long]' innexus_tests`.
+  **Process path:** the shared `Krate::Plugins::HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) reads every
+  parameter point and event and calls this Processor's handler members; no private `getPoint` / `getEvent` loop.
+  Slice cap `kMaxSliceSamples` = 8192 (the sidechain downmix buffer); `SliceClocks::cell` = `cell_`, `wantsCell` cuts at every cell tick, and `nextCut` cuts the call at the live analysis hop.
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Innexus.vst3"`
 - **Editor zoom** (`specs/ui-zoom/`): the `ZoomMenu` dropdown in the header after the title; `createView` calls
   `enableZoom`, overlays are sized with `frameDesignRect`, never `frame->getViewSize()`. Test `Innexus_EditorZoom`;

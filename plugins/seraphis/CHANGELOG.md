@@ -5,6 +5,21 @@ All notable changes to Seraphis will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Spectral delay keeps its first echo and its FFT window in milliseconds at every sample rate**, and drift steps on the 44.1 kHz time grid. The spectral stages sound as at 44.1 kHz and the reported latency is the same in milliseconds at every rate.
+- **Macro-driven effects still lag one 11.6 ms step**, now the same at every buffer size; automation peaks differ by about 2 dB on dense automation.
+
+### Fixed
+
+- **Smoothed parameters, bloom, macro-driven effects, the spectral send, the effects send and the wander no longer depend on the host's buffer size** — they run on the engine's 64-sample clock and values land at the sample the host places them. A note event past the end of a buffer is clamped to its last sample.
+- **Slow orbit decay and bloom times match across sample rates.**
+- **The pitch estimator keeps its accuracy at every rate**, and a re-activated or re-prepared instance renders like a fresh one.
+- **No heap corruption when the sample rate or buffer size changes.**
+- **The plugin reports its tail to the host**, so offline bounces no longer cut the reverb and echo ring-out.
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

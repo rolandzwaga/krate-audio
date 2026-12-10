@@ -26,7 +26,6 @@ presets-rate-0|preset:Spectral/Resonant_Sweep|rate|96k vs 44.1k|release_ms  # BR
 presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|onset_ms[1]  # BR-166
 presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|peak_db  # unassigned
 presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|release_ms  # BR-166 ruled 2026-12-02
-presets-rate-0|preset:Tape/Tape_Saturation|rate|48k vs 44.1k|release_ms  # BR-166 ruled 2026-12-02
 presets-rate-0|preset:Tape/Tape_Saturation|rate|96k vs 44.1k|peak_db  # unassigned
 presets-rate-0|preset:Tape/Tape_Saturation|rate|96k vs 44.1k|release_ms  # BR-166 ruled 2026-12-02
 presets-rate-1|preset:BBD/Classic_Chorus|rate|192k vs 44.1k|peak_db  # BR-164
@@ -75,7 +74,6 @@ presets-rate-1|preset:Tape/VHS_Memory|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-1|preset:Tape/VHS_Memory|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-1|preset:Tape/VHS_Memory|rate|48k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-1|preset:Tape/VHS_Memory|rate|48k vs 44.1k|release_ms  # unassigned
-presets-rate-1|preset:Tape/VHS_Memory|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-1|preset:Tape/VHS_Memory|rate|96k vs 44.1k|release_ms  # unassigned
 presets-rate-2|preset:Reverse/Long_Tail_Reverse|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-2|preset:Reverse/Long_Tail_Reverse|rate|96k vs 44.1k|centroid_pct  # unassigned
@@ -167,10 +165,7 @@ presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|onset_ms[1]  # B
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|peak_db  # BR-165
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|release_ms  # BR-165 ruled 2026-12-02
 presets-rate-4|preset:Tape/Old_Radio|rate|192k vs 44.1k|onset_ms[2]  # BR-166
-presets-rate-4|preset:Tape/Old_Radio|rate|192k vs 44.1k|release_ms  # BR-166 ruled 2026-12-02
 presets-rate-4|preset:Tape/Old_Radio|rate|48k vs 44.1k|onset_ms[2]  # BR-166
-presets-rate-4|preset:Tape/Old_Radio|rate|96k vs 44.1k|onset_ms[2]  # BR-166
-presets-rate-4|preset:Tape/Worn_Cassette|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-4|preset:Tape/Worn_Cassette|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-4|preset:Tape/Worn_Cassette|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|192k vs 44.1k|centroid_pct  # unassigned

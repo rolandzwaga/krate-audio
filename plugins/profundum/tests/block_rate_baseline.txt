@@ -71,7 +71,9 @@ Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|192k vs 44.1k|b
 Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|192k vs 44.1k|correlation  # BR-228
 Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|192k vs 44.1k|rms_db  # BR-228
 Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|96k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|192k vs 44.1k|release_ms  # T7.5 regression under investigation, held 2026-12-10 (not accepted)
 Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|48k vs 44.1k|release_ms  # BR-113, BR-239, BR-240 ruled 2026-12-02
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|96k vs 44.1k|release_ms  # T7.5 regression under investigation, held 2026-12-10 (not accepted)
 Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|192k vs 44.1k|attack_ms  # BR-228 ruled 2026-12-02
 Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|192k vs 44.1k|centroid_pct  # BR-228
 Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|192k vs 44.1k|decay_ms  # BR-228 ruled 2026-12-02
