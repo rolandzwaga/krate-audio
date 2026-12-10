@@ -436,6 +436,8 @@ Tasks that stop for the user's ruling
 | T6.9 (run 15) | in-run | Fade-cut section red in Tape (fresh Tape glides from construction values); PingPong used instead. | accept PingPong / widen | (main loop on the user's authorisation, 2026-12-10) Accept PingPong; the Tape cause joins T6.21. |
 | T6.19 (run 15) | in-run | Fast-math 3.14e-4 against 1e-4: float reference loop fraction (-freciprocal-math); agent widened the bar to 1e-3. | (1) 1e-3 / (2) IEEE TU / (3) double in production | (user, 2026-12-10) (3): bar stays 1e-4; T6.19 re-scoped to waveguide_string.h, after T6.20. |
 | T6.20 (run 15) | in-run | Strings operating point A/F 0.853-0.908 (projected about 43.0k in the lane against the 46000 contract). | accept / hold | (main loop on the user's authorisation, 2026-12-10) Accept; the final idle CPU lane confirms. |
+| T6.19 (run 16) | in-run | Double reference fraction alone still read 3.06e-4 on the macOS proxy. | widen to the whole loop budget in double / report | (user's choice of (3), applied by the main loop, 2026-12-10) Whole loop budget, live and reference, in double; no per-sample double work; 1e-4 kept (MSVC reference re-captured); fingerprints within B2. ContinuousBody_CpuBudget F/A at most 1.02 is confirmed by the final idle CPU lane (the lane was loaded). |
+| T6.21 (run 16) | in-run | The new reset() contract (design 2.20) turned 10 tape_delay_test.cpp cases red: they set, then reset(), and expected the setter values. | (1) snapParameters() + reorder tests / (2) prepare() only / (3) restore from Iterum's processor | (main loop on the user's authorisation, 2026-12-10) (1): TapeDelay::snapParameters() for tests only; the 10 cases call reset(), the setters, then snapParameters(); no assertion changed. |
 
 ## Findings to tasks
 
