@@ -425,6 +425,8 @@ Tasks that stop for the user's ruling
 | T5.78 (run 13) | in-run | 7 Unnatural pads reach the limiter at 44.1 kHz, not the brief's 3. | all 7 / brief's 3 | (user, 2026-12-09) All 7 trims. |
 | T5.79 (run 13) | in-run | Packing alone left RuinaeVoice at about 12304; the one-pole coefficients stored as float 1 - coef reach 12280. | accept / accept + flag / reject | (user, 2026-12-09) Accept. |
 | T5.80 (run 13) | in-run | ContinuousBody_CpuBudget Strings operating point cannot hold its bar with T5.59's matched read; the agent recommended re-baselining the bar. | (a) re-baseline / (b) linear read while gliding / (c) drop glide sinc / (d) retune less often | (main loop on the user's overnight authorisation, 2026-12-10) None as asked: the bar is not moved; T5.80 lands; new task T5.83. |
+| T5.82 (run 14) | in-run | Bank decay as 1 - R (expm1) with a per-sample 2^-24 dither; Innexus bowed loop: new arithmetic moves the bowed voicing -15.9 cents / +10.2 % at 44.1 kHz. | (A) keep old arithmetic in the bowed loop / (B) new arithmetic, re-harvest RULE-1207 | (main loop on the user's overnight authorisation, 2026-12-10) Representation accepted subject to the CPU lane; (A). (B) is open for the user. |
+| T5.83 (run 14) | in-run | Strings operating point 51730 -> 48983 ns/block in the lane (bar 53250), thin margin; WaveguideString_RetuneIsInert red under the fast-math repro on the base too. | accept / hold | (main loop on the user's overnight authorisation, 2026-12-10) Accept, the CPU lane decides; the fast-math case is T6.19. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
 
@@ -3383,6 +3385,20 @@ Innexus renders the body per sample, and only `processBlock()` advanced the size
 processor_cpu_test measures A and B so that its same-path controls stay inside [0.952381, 1.05] on an idle machine (interleaved rounds, more trials or pinning), with every bar unchanged; three consecutive clean runs.
 
 [Brief](tasks/T6.18.md)
+
+### T6.19 — WaveguideString_RetuneIsInert holds under the macOS fast-math build
+
+- Findings: RULE-1210-RETUNE-INERT-FASTMATH (run 14, T5.83, 2026-12-10)
+- Flags: MACOS
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 120 min
+
+The case reads 3.14e-4 against its 1e-4 tolerance under tools/macos-fastmath-repro.sh, on the base too; its reference is an MSVC capture. Make it hold on every toolchain without weakening what it proves.
+
+[Brief](tasks/T6.19.md)
 
 ## Phase 7 — Close
 
