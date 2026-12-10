@@ -427,8 +427,9 @@ Tasks that stop for the user's ruling
 | T5.80 (run 13) | in-run | ContinuousBody_CpuBudget Strings operating point cannot hold its bar with T5.59's matched read; the agent recommended re-baselining the bar. | (a) re-baseline / (b) linear read while gliding / (c) drop glide sinc / (d) retune less often | (main loop on the user's overnight authorisation, 2026-12-10) None as asked: the bar is not moved; T5.80 lands; new task T5.83. |
 | T5.82 (run 14) | in-run | Bank decay as 1 - R (expm1) with a per-sample 2^-24 dither; Innexus bowed loop: new arithmetic moves the bowed voicing -15.9 cents / +10.2 % at 44.1 kHz. | (A) keep old arithmetic in the bowed loop / (B) new arithmetic, re-harvest RULE-1207 | (main loop on the user's overnight authorisation, 2026-12-10) Representation accepted subject to the CPU lane; (A). (B) is open for the user. |
 | T5.83 (run 14) | in-run | Strings operating point 51730 -> 48983 ns/block in the lane (bar 53250), thin margin; WaveguideString_RetuneIsInert red under the fast-math repro on the base too. | accept / hold | (main loop on the user's overnight authorisation, 2026-12-10) Accept, the CPU lane decides; the fast-math case is T6.19. |
-| T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | |
-| T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | |
+| CPU lane (phase 5) | after the lane | ContinuousBody_CpuBudget Strings operating point red twice: 53278.4 (idle) and 66436.4 (loaded re-run; four untouched bars flipped red with it) against 53250. | fix task / move the bar | (main loop on the user's CPU lane plan, 2026-12-10) Fix task T6.20; the bar is not moved; the other re-run reds are load. |
+| T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | (main loop on the user's overnight authorisation, 2026-12-10) (a): snap to the stored parameters; the first note after activation changes at 44.1 kHz. |
+| T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | (main loop on the user's overnight authorisation, 2026-12-10) (b): the knobs act; older states load with Size and Material at their defaults; factory presets regenerated the same way through their generator. |
 
 ## Findings to tasks
 
@@ -3399,6 +3400,18 @@ processor_cpu_test measures A and B so that its same-path controls stay inside [
 The case reads 3.14e-4 against its 1e-4 tolerance under tools/macos-fastmath-repro.sh, on the base too; its reference is an MSVC capture. Make it hold on every toolchain without weakening what it proves.
 
 [Brief](tasks/T6.19.md)
+
+### T6.20 — ContinuousBody: the Strings operating point holds its CPU bar in the idle CPU lane
+
+- Findings: RULE-1210-CONTINUOUS-BODY-GLIDE-CPU-LANE (phase-5 CPU lane, 2026-12-10)
+- Flags: CROSS-PLUGIN IMPACT, CPU, REFERENCE-SOUND, MACOS
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 180 min
+
+The phase-5 CPU lane read the Strings operating point at 53278.4 ns/block against its unchanged bar of 53250 (and 66436.4 in a loaded re-run); T5.83's lane reading of 48983 was not enough margin. Bring it to at most 46000 in the lane without moving the bar, the T5.59 matched read or the T4.3 click-free retune. [Brief](tasks/T6.20.md)
 
 ## Phase 7 — Close
 
