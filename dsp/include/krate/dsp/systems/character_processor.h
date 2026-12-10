@@ -107,6 +107,9 @@ public:
     static constexpr float kDefaultDigitalSampleRateReduction = 1.0f;
     static constexpr float kDefaultDigitalDither = 0.5f;
     static constexpr std::uint32_t kTapeHissRightSeed = 0x2545F491u;  ///< right channel hiss RNG seed
+    static constexpr std::uint32_t kTapeHissLeftSeed = 0x9E3779B9u;   ///< left channel hiss RNG seed
+    /// BBD clock noise RNG seed, ONE for both channels: the clock noise stays identical in L and R
+    static constexpr std::uint32_t kBbdClockNoiseSeed = 0x6A09E667u;
     static constexpr size_t kTapeDriveGridSamples = 512;  ///< samples per tape drive smoother step
     /// The tape saturation smoother took two steps per 512-sample cell before the drive cell existed (one on the left
     /// pass, one on the right). Its one step per cell is configured with the time divided by this, which squares the
@@ -148,6 +151,8 @@ public:
         // Set floor to 0dB so tape hiss is constant (not signal-dependent)
         // Real tape hiss is present even during silence
         tapeHiss_.setTapeHissParams(0.0f, 0.0f);
+        // Seeded, so reset() restores one hiss sequence whatever was rendered before (BR-159)
+        tapeHiss_.setSeed(kTapeHissLeftSeed);
         tapeHissR_.prepare(static_cast<float>(sampleRate), maxBlockSize);
         tapeHissR_.setNoiseEnabled(NoiseType::TapeHiss, true);
         tapeHissR_.setNoiseLevel(NoiseType::TapeHiss, kDefaultTapeHissLevel);
@@ -197,6 +202,10 @@ public:
         bbdClockNoiseR_.prepare(static_cast<float>(sampleRate), maxBlockSize);
         bbdClockNoiseR_.setNoiseEnabled(NoiseType::RadioStatic, true);
         bbdClockNoiseR_.setNoiseLevel(NoiseType::RadioStatic, kDefaultBBDClockNoise);
+        // Seeded, so reset() restores one clock noise sequence whatever was rendered before (BR-159); the same
+        // seed on both channels keeps the clock noise identical in L and R, as it was
+        bbdClockNoise_.setSeed(kBbdClockNoiseSeed);
+        bbdClockNoiseR_.setSeed(kBbdClockNoiseSeed);
 
         // Digital vintage components (separate L/R for proper stereo)
         bitCrusherL_.prepare(sampleRate);

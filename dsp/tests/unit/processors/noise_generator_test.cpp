@@ -337,8 +337,10 @@ TEST_CASE("White noise: different seeds produce different sequences", "[noise][U
     noise1.setNoiseLevel(NoiseType::White, 0.0f);
     noise2.setNoiseLevel(NoiseType::White, 0.0f);
 
-    // Reset to get different sequences
-    noise2.reset();
+    // Two different seeds give different sequences (reset() restores one fixed
+    // state per seed, block-rate audit BR-159)
+    noise1.setSeed(1u);
+    noise2.setSeed(2u);
 
     std::array<float, kBlockSize> buffer1, buffer2;
     noise1.process(buffer1.data(), buffer1.size());
@@ -2637,12 +2639,11 @@ TEST_CASE("NoiseGenerator SignalMetrics: vinyl crackle has high kurtosis (impuls
 // Vorago Phase 2 (specs/vorago-phase2-noise-organism): NoiseGenerator::setSeed
 // FR-080 .. FR-083, SC-011 (i)-(iv).
 //
-// Sections (i) and (ii) pin behaviour that must NOT move: two default-constructed
-// instances share the construction seed (Xorshift32 rng_{12345},
-// noise_generator.h:593) and are therefore bit-identical, and an un-seeded
-// instance keeps the historical reset() scramble
-// (rng_.seed(rng_.next() ^ 0xDEADBEEF), noise_generator.h:189). They pass before
-// and after the amendment.
+// Section (i) pins behaviour that must NOT move: two default-constructed
+// instances share the construction seed (NoiseGenerator::kConstructionSeed) and
+// are therefore bit-identical. Section (ii) pins that an un-seeded reset()
+// restores one fixed state (the construction seed advanced once and scrambled),
+// never a scramble of the current state (block-rate audit BR-159, design 2.20).
 //
 // Sections (iii) and (iv) exercise the new opt-in API and do not compile before
 // it ("no member named 'setSeed'").
@@ -2734,9 +2735,10 @@ TEST_CASE("NoiseGenerator_SetSeedIsOptInAndReproducible", "[noise_generator][vor
         REQUIRE(maxAbsDifference(renderA, renderB) == 0.0f);
     }
 
-    SECTION("(ii) the historical reset() scramble is intact when un-seeded (FR-081)") {
+    SECTION("(ii) an un-seeded reset() restores one fixed state (BR-159)") {
         NoiseGenerator gen;
         configureWhiteAt48k(gen);
+        settleLevelSmoothers(gen);
 
         const std::vector<float> initial = renderWhite(gen);
         REQUIRE(findPeak(initial.data(), initial.size()) > 0.0f);
@@ -2747,7 +2749,7 @@ TEST_CASE("NoiseGenerator_SetSeedIsOptInAndReproducible", "[noise_generator][vor
         const std::vector<float> afterSecondReset = renderWhite(gen);
 
         REQUIRE(findPeak(afterFirstReset.data(), afterFirstReset.size()) > 0.0f);
-        REQUIRE(maxAbsDifference(afterFirstReset, afterSecondReset) > 1e-3f);
+        REQUIRE(maxAbsDifference(afterFirstReset, afterSecondReset) == 0.0f);
     }
 
     SECTION("(iii) setSeed makes reset() reproducible (FR-080, FR-081)") {

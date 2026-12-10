@@ -62,6 +62,9 @@ add_executable(innexus_tests
     # Sympathetic resonance integration tests (Spec 132)
     unit/processor/sympathetic_resonance_integration_test.cpp
 
+    # block-rate T6.12: getTailSamples (BR-136)
+    unit/processor/tail_samples_test.cpp
+
     # State v10 tests (Modulator Tempo Sync)
     unit/vst/test_state_v10.cpp
 
@@ -145,6 +148,9 @@ add_executable(innexus_tests
 
     # Block-rate T5.39 (BR-190): physical-model pitch and envelope times across rates, attributed to a stage
     integration/physical_model_rate_attribution_test.cpp
+
+    # Block-rate T6.11 (BR-129): a state load hands the analysis-dependent work to the audio thread
+    integration/state_load_threading_tests.cpp
 
     # Processor/Controller implementation (needed by plugin shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp

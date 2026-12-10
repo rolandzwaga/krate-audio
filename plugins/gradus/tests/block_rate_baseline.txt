@@ -12,41 +12,17 @@ Gradus_BlockRate_Rate_ev-echoes_88k|ev-echoes|rate|88.2k vs 44.1k|rms_db  # unas
 Gradus_BlockRate_Rate_ev-echoes_96k|ev-echoes|rate|96k vs 44.1k|rms_db  # unassigned
 Gradus_BlockRate_Rate_ev-free-rate_48k|ev-free-rate|rate|44.1k vs definition|mod_rate_centroid_hz_vs_definition  # BR-204
 Gradus_BlockRate_Rate_retrigger-128_48k|retrigger-128|rate|48k vs 44.1k|release_ms  # BR-077, BR-138 ruled 2026-12-02
-Gradus_BlockRate_Reconfigure_audition|audition|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_audition|audition|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_default|default|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_default|default|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_default|default|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
 Gradus_BlockRate_Reconfigure_ev-cap|ev-cap|reconfigure|44.1k/512 -> 96k/64|mismatched_events  # unassigned
 Gradus_BlockRate_Reconfigure_ev-cap|ev-cap|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_ev-cap|ev-cap|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
 Gradus_BlockRate_Reconfigure_ev-cap|ev-cap|reconfigure|44.1k/512 reactivate|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_ev-cap|ev-cap|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
 Gradus_BlockRate_Reconfigure_ev-cap|ev-cap|reconfigure|44.1k/512 setState after setup|mismatched_events  # unassigned
 Gradus_BlockRate_Reconfigure_ev-cap|ev-cap|reconfigure|44.1k/64 -> 44.1k/8192|mismatched_events  # unassigned
 Gradus_BlockRate_Reconfigure_ev-cap|ev-cap|reconfigure|44.1k/8192 -> 44.1k/32|mismatched_events  # unassigned
-Gradus_BlockRate_Reconfigure_ev-chord-change|ev-chord-change|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_ev-chord-change|ev-chord-change|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_ev-chord-change|ev-chord-change|reconfigure|44.1k/512 reactivate|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_ev-chord-change|ev-chord-change|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_ev-echoes|ev-echoes|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_ev-echoes|ev-echoes|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_ev-echoes|ev-echoes|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
 Gradus_BlockRate_Reconfigure_ev-free-rate|ev-free-rate|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_ev-free-rate|ev-free-rate|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_ev-free-rate|ev-free-rate|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|mismatched_events  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 -> 96k/64|mismatched_events  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 reactivate|mismatched_events  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 setState after setup|mismatched_events  # BR-199
@@ -55,35 +31,4 @@ Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/64 -> 44.1k/8
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/8192 -> 44.1k/32|mismatched_events  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|192k/64 -> 44.1k/512|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/512 -> 96k/64|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-199
 Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/512 reactivate|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/512 setState after setup|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/64 -> 44.1k/8192|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/8192 -> 44.1k/32|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-modes|ev-modes|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_retrigger-128|retrigger-128|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_retrigger-128|retrigger-128|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_retrigger-128|retrigger-128|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_sequencer|sequencer|reconfigure|192k/64 -> 44.1k/512|mismatched_events  # unassigned
-Gradus_BlockRate_Reconfigure_sequencer|sequencer|reconfigure|44.1k/512 -> 96k/64|mismatched_events  # unassigned
-Gradus_BlockRate_Reconfigure_sequencer|sequencer|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_sequencer|sequencer|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_sequencer|sequencer|reconfigure|44.1k/512 reactivate|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_sequencer|sequencer|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_sequencer|sequencer|reconfigure|44.1k/512 setState after setup|mismatched_events  # unassigned
-Gradus_BlockRate_Reconfigure_sequencer|sequencer|reconfigure|44.1k/64 -> 44.1k/8192|mismatched_events  # unassigned
-Gradus_BlockRate_Reconfigure_sequencer|sequencer|reconfigure|44.1k/8192 -> 44.1k/32|mismatched_events  # unassigned
-Gradus_BlockRate_Reconfigure_strum-140|strum-140|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_strum-140|strum-140|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_strum-140|strum-140|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_transport|transport|reconfigure|44.1k/512 keys held across deactivation|mismatched_events  # BR-128
-Gradus_BlockRate_Reconfigure_transport|transport|reconfigure|44.1k/512 keys held across deactivation|residual_peak_db  # BR-128
-Gradus_BlockRate_Reconfigure_transport|transport|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-128

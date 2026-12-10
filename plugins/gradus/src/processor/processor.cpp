@@ -109,21 +109,21 @@ bool Processor::anyAuditionVoiceActive() const noexcept
 tresult PLUGIN_API Processor::setActive(TBool state)
 {
     if (state) {
-        // Skip the reset when a deactivation flush is still outstanding: it
-        // would clear the very note-off obligations recorded below, which the
-        // first process() after reactivation still has to emit.
-        if (pendingDeactivateFlush_) {
-            pendingDeactivateFlush_ = false;
-            // The reference cell starts at the activation (T3.23): Continuous values reach the arp at the same ticks
-            // as in a fresh instance. The slicer's reset() below does this on the other branch.
-            refCell_.reset();
-        } else {
-            arpCore_.reset();  // Also resets midiDelayLane_ inside
+        // The activation starts as a fresh instance does (BR-128, BR-199): held keys, latch, step clock, lanes and
+        // the PRNGs are reset, and the slicer's reset() starts the transport and the reference cell (T3.23) at the
+        // activation. Only what the first process() still owes downstream is kept: the arp NoteOffs through the
+        // panic obligation recorded below, the echo NoteOffs through the flushed MIDI delay.
+        arpCore_.resetRetainingPanicNoteOff();  // Also resets midiDelayLane_ inside
+        if (pendingDeactivateFlush_)
+            pendingDeactivateFlush_ = false;  // midiDelay_ stays as flushWithNoteOffs() left it
+        else
             midiDelay_.reset();
-            // The slicer is reset with the arp (T3.22, step 1): its transport keeps the previous call's position
-            // across a re-activation that keeps the arp, so a host position that jumps back is a loop, as before.
-            (*slicer_).reset();
-        }
+        (*slicer_).reset();
+        wasTransportPlaying_ = false;  // a transport that plays on gives Sequencer mode its rising edge
+        // setActive(false) silenced the audition voices; they also start at phase 0 and are allocated as on a fresh
+        // instance (setupProcessing prepares them; a re-activation without it does not).
+        for (auto& voice : auditionVoices_) voice.resetOscillatorPhase();
+        auditionAllocator_.reset();
     } else {
         // Gradus emits its own arp and echo NoteOns to a MIDI *output* bus that
         // the host cannot recall, so deactivating mid-note would strand them
@@ -173,6 +173,47 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     slicer_->requestParamPush();
 
     return AudioEffect::setupProcessing(setup);
+}
+
+// BR-136 (block-rate design 2.6): kInfiniteTail while Latch is Hold or Add (the arp
+// plays on after the keys are released) or the Source is Sequencer (it plays from the
+// transport with no key). Otherwise the audition voice's release plus the longest
+// MIDI-echo chain over the active delay steps with repeats, by MidiNoteDelay's own law
+// (scheduleEchoes): with d the step's delay (calculateDelayMs: Free clamp(ms, 10, 2000),
+// Synced the note value at the last call's tempo), n = clamp(repeats, 0, 16) and
+// g = clamp(gate scaling, 0.1, 2), the last echo ends n x d + 0.8 x d x g^n ms after its
+// source step; g^n by repeated multiplication, as scheduleEchoes does.
+// Relaxed atomics and processSetup.sampleRate only: no allocation, no lock, any host thread.
+uint32 PLUGIN_API Processor::getTailSamples()
+{
+    using Krate::DSP::MidiNoteDelay;
+    constexpr auto kRelaxed = std::memory_order_relaxed;
+    if (arpParams_.latchMode.load(kRelaxed) != 0 || arpParams_.sourceMode.load(kRelaxed) == 1) {
+        return Krate::Plugins::tailSamplesFromSeconds(0.0, processSetup.sampleRate, true);
+    }
+
+    const double tempo = tailTempoBPM_.load(kRelaxed);
+    double echoMs = 0.0;
+    for (size_t i = 0; i < MidiNoteDelay::kMaxSteps; ++i) {
+        const Krate::DSP::MidiDelayStepConfig cfg = delayStepConfig(static_cast<int>(i));
+        if (!cfg.active || cfg.feedbackCount <= 0) {
+            continue;
+        }
+        const double d = cfg.timeMode == Krate::DSP::TimeMode::Free
+            ? static_cast<double>(std::clamp(cfg.delayTimeMs, MidiNoteDelay::kMinDelayTimeMs,
+                                             MidiNoteDelay::kMaxDelayTimeMs))
+            : static_cast<double>(Krate::DSP::dropdownToDelayMs(cfg.noteValueIndex, tempo));
+        const int n = std::clamp(cfg.feedbackCount, 0, MidiNoteDelay::kMaxFeedback);
+        const double g = static_cast<double>(
+            std::clamp(cfg.gateScaling, MidiNoteDelay::kMinGateScaling, MidiNoteDelay::kMaxGateScaling));
+        double gn = 1.0;
+        for (int k = 0; k < n; ++k) {
+            gn *= g;
+        }
+        echoMs = std::max(echoMs, static_cast<double>(n) * d + 0.8 * d * gn);
+    }
+    const double seconds = (static_cast<double>(AuditionVoice::kReleaseMs) + echoMs) / 1000.0;
+    return Krate::Plugins::tailSamplesFromSeconds(seconds, processSetup.sampleRate, false);
 }
 
 tresult PLUGIN_API Processor::setBusArrangements(
@@ -285,6 +326,8 @@ void Processor::actOnHostCallFacts() noexcept
     // kProjectTimeMusicValid while playing, a loop when this call's ppq is below the previous call's end. A loop and
     // the play edge are facts of the host call: acted on once, before the call's first key and its first slice.
     // The per-slice sync to the musical position is in render().
+    // The call's tempo, for getTailSamples's Synced echo times (BR-136); relaxed, allocation-free.
+    tailTempoBPM_.store(slicer_->transport().at(0, 0).tempoBPM, std::memory_order_relaxed);
     const bool isSequencer =
         arpParams_.sourceMode.load(std::memory_order_relaxed) == 1;
     if (callHasContext_) {
@@ -860,6 +903,32 @@ void Processor::onParam(ParamID id, double value, Krate::Plugins::AutomationPoli
 // Apply Params to Engine (simplified from Ruinae — no mod offsets)
 // ==============================================================================
 
+Krate::DSP::MidiDelayStepConfig Processor::delayStepConfig(int step) const noexcept
+{
+    using namespace Krate::DSP;
+    const auto i = static_cast<size_t>(step);
+    MidiDelayStepConfig cfg;
+    cfg.timeMode = arpParams_.midiDelayTimeModeSteps[i].load(std::memory_order_relaxed)
+                   ? TimeMode::Synced : TimeMode::Free;
+
+    float rawTime = arpParams_.midiDelayTimeSteps[i].load(std::memory_order_relaxed);
+    if (cfg.timeMode == TimeMode::Free) {
+        // Normalized 0-1 → 10-2000ms
+        cfg.delayTimeMs = kAuditionDecayMinMs + rawTime * kAuditionDecayRangeMs;
+    } else {
+        // Normalized 0-1 → note value index 0-29
+        cfg.noteValueIndex = std::clamp(
+            static_cast<int>(std::round(rawTime * 29.0f)), 0, 29);
+    }
+
+    cfg.active = arpParams_.midiDelayActiveSteps[i].load(std::memory_order_relaxed) != 0;
+    cfg.feedbackCount = arpParams_.midiDelayFeedbackSteps[i].load(std::memory_order_relaxed);
+    cfg.velocityDecay = arpParams_.midiDelayVelDecaySteps[i].load(std::memory_order_relaxed);
+    cfg.pitchShiftPerRepeat = arpParams_.midiDelayPitchShiftSteps[i].load(std::memory_order_relaxed);
+    cfg.gateScaling = arpParams_.midiDelayGateScaleSteps[i].load(std::memory_order_relaxed);
+    return cfg;
+}
+
 void Processor::applyParamsToEngine()
 {
     using namespace Krate::DSP;
@@ -1086,7 +1155,6 @@ void Processor::applyParamsToEngine()
 
     // --- MIDI Delay Lane ---
     {
-        using namespace Krate::DSP;
         const auto delayLen = arpParams_.midiDelayLaneLength.load(std::memory_order_relaxed);
         arpCore_.midiDelayLane().setLength(static_cast<size_t>(delayLen));
 
@@ -1109,27 +1177,7 @@ void Processor::applyParamsToEngine()
             arpParams_.midiDelayLaneSpeedCurveDepth.load(std::memory_order_relaxed));
 
         for (int i = 0; i < 32; ++i) {
-            MidiDelayStepConfig cfg;
-            cfg.timeMode = arpParams_.midiDelayTimeModeSteps[i].load(std::memory_order_relaxed)
-                           ? TimeMode::Synced : TimeMode::Free;
-
-            float rawTime = arpParams_.midiDelayTimeSteps[i].load(std::memory_order_relaxed);
-            if (cfg.timeMode == TimeMode::Free) {
-                // Normalized 0-1 → 10-2000ms
-                cfg.delayTimeMs = kAuditionDecayMinMs + rawTime * kAuditionDecayRangeMs;
-            } else {
-                // Normalized 0-1 → note value index 0-29
-                cfg.noteValueIndex = std::clamp(
-                    static_cast<int>(std::round(rawTime * 29.0f)), 0, 29);
-            }
-
-            cfg.active = arpParams_.midiDelayActiveSteps[i].load(std::memory_order_relaxed) != 0;
-            cfg.feedbackCount = arpParams_.midiDelayFeedbackSteps[i].load(std::memory_order_relaxed);
-            cfg.velocityDecay = arpParams_.midiDelayVelDecaySteps[i].load(std::memory_order_relaxed);
-            cfg.pitchShiftPerRepeat = arpParams_.midiDelayPitchShiftSteps[i].load(std::memory_order_relaxed);
-            cfg.gateScaling = arpParams_.midiDelayGateScaleSteps[i].load(std::memory_order_relaxed);
-
-            midiDelay_.setStepConfig(static_cast<size_t>(i), cfg);
+            midiDelay_.setStepConfig(static_cast<size_t>(i), delayStepConfig(i));
         }
     }
 

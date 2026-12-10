@@ -326,33 +326,18 @@ void Processor::applyState(const ComponentState& s)
         newAnalysis->analysisHopSize = analysisHopSize;
         newAnalysis->residualFrames = s.residualFrames;
 
-        const bool residualPrepared = analysisFFTSize > 0 && analysisHopSize > 0;
-        if (residualPrepared)
-        {
-            // Sized for the host rate (T5.19); the analysis geometry follows from syncResidualGeometry() below
-            const double hopSeconds = (newAnalysis->hopTimeSec > 0.0f)
-                ? static_cast<double>(newAnalysis->hopTimeSec)
-                : static_cast<double>(kShortWindowConfig.hopSize) / sampleRate_;
-            for (auto& voice : voices_)
-            {
-                voice.residualSynth.prepare(sampleRate_, hopSeconds);
-            }
-        }
+        // No voice is touched here (BR-129): the voices were prepared in setActive() for the only sizes a state can
+        // carry (state/component_state.h admits kShortWindowConfig only); the per-analysis geometry is applied by the
+        // audio thread (syncResidualGeometry() in process()). A message thread never touches a voice.
 
         auto* old = currentAnalysis_.exchange(newAnalysis, std::memory_order_acq_rel);
         pendingDeletion_ = old;
-
-        if (residualPrepared)
-        {
-            residualGeometryValid_ = false;
-            syncResidualGeometry();
-        }
     }
 
     // --- M3 parameters (sidechain) ---
     inputSource_.store(s.inputSource > 0 ? 1.0f : 0.0f);
+    // The live analysis takes the mode at the next process() call (BR-129)
     latencyMode_.store(s.latencyMode > 0 ? 1.0f : 0.0f);
-    liveAnalysis_.setLatencyMode(s.latencyMode > 0 ? LatencyMode::HighPrecision : LatencyMode::LowLatency);
 
     // --- M4 parameters (musical control) ---
     freeze_.store(s.freeze != 0 ? 1.0f : 0.0f);

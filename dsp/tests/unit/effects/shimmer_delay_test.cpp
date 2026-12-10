@@ -17,11 +17,17 @@
 #include <krate/dsp/primitives/fft.h>
 #include <spectral_analysis.h>
 
+#include "dsp_partition_check.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <memory>
 #include <numeric>
 #include <complex>
+#include <span>
+#include <vector>
 
 using namespace Krate::DSP;
 using Catch::Approx;
@@ -1554,4 +1560,110 @@ TEST_CASE("ShimmerDelay repeats climb in pitch", "[shimmer][feedback]") {
     const float second = estimateFundamentalFrequency(&left[repeatStart(2)], kWindow, kSampleRate);
     CHECK(first == Approx(880.0f).epsilon(0.03));
     CHECK(second == Approx(1760.0f).epsilon(0.03));
+}
+
+// =============================================================================
+// Block-rate audit T6.7 (BR-162): a delay prepared and reset again after use
+// (Iterum's setupProcessing, then setActive) renders what a fresh one renders.
+// The parameters are set before every call, in the order of Iterum's
+// applyModeParams for Shimmer, so a fresh delay glides from its construction
+// values to them; a re-prepared one must glide the same way.
+// =============================================================================
+
+namespace {
+
+constexpr float kBr162MaxDelayMs = 5000.0f;  // what Iterum's setupProcessing passes
+
+/// 2 s at fs: a 30 ms burst of seeded noise (amplitude 0.5) from 0.05 s, then silence.
+std::vector<float> br162Input(double fs) {
+    std::vector<float> in(static_cast<std::size_t>(2.0 * fs), 0.0f);
+    const auto start = static_cast<std::size_t>(0.05 * fs);
+    const auto length = static_cast<std::size_t>(0.03 * fs);
+    std::uint32_t state = 0x1234567u;
+    for (std::size_t i = start; i < start + length; ++i) {
+        state = state * 1664525u + 1013904223u;
+        in[i] = 0.5f * (static_cast<float>(state >> 8) / 8388608.0f - 1.0f);
+    }
+    return in;
+}
+
+/// Construct, prepare, reset: the host order Iterum uses (ShimmerDelay is non-movable).
+std::unique_ptr<ShimmerDelay> br162Make(double fs, std::size_t maxBlock) {
+    auto d = std::make_unique<ShimmerDelay>();
+    d->prepare(fs, maxBlock, kBr162MaxDelayMs);
+    (*d).reset();
+    return d;
+}
+
+/// Iterum's Shimmer setters, in its order, with non-default values.
+void br162Apply(ShimmerDelay& d) {
+    d.setDelayTimeMs(350.0f);
+    d.setTimeMode(TimeMode::Free);
+    d.setNoteValue(NoteValue::Quarter, NoteModifier::None);
+    d.setPitchSemitones(12.0f);
+    d.setPitchCents(0.0f);
+    d.setShimmerMix(70.0f);
+    d.setFeedbackAmount(0.6f);
+    d.setDiffusionSize(60.0f);
+    d.setFilterEnabled(true);
+    d.setFilterCutoff(6000.0f);
+    d.setDryWetMix(50.0f);
+}
+
+/// Sets the parameters, then renders samples [offset, offset + n) of the mono
+/// input on both channels in process() calls of at most maxBlock samples, and
+/// writes channel `channel` (0 = L, 1 = R) into `out`.
+struct Br162Render {
+    double fs = 44100.0;
+    std::size_t maxBlock = 512;
+    int channel = 0;
+
+    void operator()(std::unique_ptr<ShimmerDelay>& d, std::span<const float> in, std::span<float> out,
+                    std::size_t offset, std::size_t n) const {
+        br162Apply(*d);
+        const BlockContext ctx{.sampleRate = fs, .tempoBPM = 120.0};
+        std::vector<float> l(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                             in.begin() + static_cast<std::ptrdiff_t>(offset + n));
+        std::vector<float> r = l;
+        for (std::size_t at = 0; at < n; at += maxBlock) {
+            d->process(l.data() + at, r.data() + at, std::min(maxBlock, n - at), ctx);
+        }
+        const auto& src = channel == 0 ? l : r;
+        std::copy(src.begin(), src.end(), out.begin() + static_cast<std::ptrdiff_t>(offset));
+    }
+};
+
+/// A delay used for 1.5 s at useFs / useBlock, then prepared at fs / block and
+/// reset, against a fresh delay prepared at fs / block.
+void br162CheckMove(double useFs, std::size_t useBlock, double fs, std::size_t block) {
+    const auto input = br162Input(fs);
+    const auto useInput = br162Input(useFs);
+    for (int channel = 0; channel < 2; ++channel) {
+        INFO("channel " << (channel == 0 ? "L" : "R"));
+        const auto factory = [fs, block] { return br162Make(fs, block); };
+        const auto useThenReset = [&](std::unique_ptr<ShimmerDelay>& d) {
+            d->prepare(useFs, useBlock, kBr162MaxDelayMs);
+            (*d).reset();
+            Br162Render use{useFs, useBlock, channel};
+            const std::span<const float> used(useInput.data(), static_cast<std::size_t>(1.5 * useFs));
+            (void)Krate::TestSupport::partition_check_detail::renderInCalls(
+                d, use, used, {Krate::TestSupport::kPartitionReferenceBlock});
+            d->prepare(fs, block, kBr162MaxDelayMs);
+            (*d).reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, Br162Render{fs, block, channel},
+                                                  std::span<const float>(input));
+    }
+}
+
+}  // namespace
+
+TEST_CASE("ShimmerDelay: prepare and reset after use render like a fresh delay (BR-162)",
+          "[effects][shimmer][reconfigure][BR-162]") {
+    SECTION("44.1 kHz / 512 -> 44.1 kHz / 512") {
+        br162CheckMove(44100.0, 512, 44100.0, 512);
+    }
+    SECTION("44.1 kHz / 512 -> 96 kHz / 64") {
+        br162CheckMove(44100.0, 512, 96000.0, 64);
+    }
 }

@@ -68,6 +68,9 @@ add_executable(gradus_tests
     # Deactivation must not strand sounding notes (audit F4)
     unit/processor/set_active_flush_test.cpp
 
+    # block-rate T6.12: getTailSamples (BR-136)
+    unit/processor/tail_samples_test.cpp
+
     # Audition silence reporting + tempo validity (audit F18, F19)
     unit/processor/audition_and_tempo_test.cpp
     unit/processor/retrigger_beat_and_echo_step_test.cpp

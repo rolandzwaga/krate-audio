@@ -342,6 +342,9 @@ public:
         lastMarkovDegree_ = -1;
     }
 
+    /// @brief Restart the random sequence (Random / Walk / Markov) from `seed`. reset() keeps it running.
+    void reseed(uint32_t seed) noexcept { rng_.seed(seed); }
+
 private:
     /// @brief Apply octave transposition with MIDI clamping (FR-028).
     static uint8_t applyOctave(uint8_t baseNote, int octaveOffset) noexcept {

@@ -29,6 +29,16 @@
 // of them (Phase 11 SC-020 ruling, 2026-10-22): 16 x 100-block trials read identical
 // code from 0.79 to 1.18 P / D on this machine.
 //
+// Ratios (T6.18, RULE-1204-PROFUNDUM-CPU-NOISE): every P / D ratio and every control
+// is the MEDIAN over rounds of best_X(round) / best_D(round), a round being one even
+// and one odd trial (the two orders). A ratio of the two whole-run minima compared
+// two readings taken at different moments and on different content (Motion, Drift,
+// boost clocks): the same path timed twice read 0.947 to 1.071 in the 2026-12-04
+// CPU lanes, as wide as the 1.05 bars. In a round both arms are read within about a
+// tenth of a second, each in at least one trial where it follows its own engine,
+// so drift, content and cache position cancel, and the median of kRounds ratios
+// drops a migrated or interrupted round. The pct bars keep the whole-run minimum.
+//
 // The TU is deliberately NOT in the -fno-fast-math list (tests/CMakeLists.txt).
 //
 // NAMESPACE HAZARD (profundum_test_fixture.h): plugin types are spelled
@@ -81,6 +91,9 @@ constexpr std::size_t kBlock = 512;
 constexpr std::size_t kWarmupBlocks = 200;
 constexpr std::size_t kTrials = 640;          // Phase 11 SC-020 rulings: 10-block trials, 4x the original work
 constexpr std::size_t kBlocksPerTrial = 10;
+constexpr std::size_t kTrialsPerRound = 2;  // T6.18: one even and one odd trial (both arm orders)
+constexpr std::size_t kRounds = kTrials / kTrialsPerRound;
+static_assert(kTrials % kTrialsPerRound == 0, "every round holds both arm orders");
 constexpr double kControlRatioCeiling = 1.05;  // SC-020: two readings of the same D path beyond this: INVALID
 
 constexpr double kWrapperOverheadCeiling = 1.05;  // SC-015 ratio gate
@@ -215,22 +228,50 @@ struct DirectArm {
     }
 };
 
+// One arm's readings: the best over the whole run (the pct bars) and the best of each round (the ratios, T6.18).
+struct ArmTiming {
+    double best = std::numeric_limits<double>::max();
+    std::array<double, kRounds> round{};
+
+    ArmTiming() { round.fill(std::numeric_limits<double>::max()); }
+
+    void record(std::size_t trial, double ns) noexcept {
+        best = std::min(best, ns);
+        double& r = round[trial / kTrialsPerRound];
+        r = std::min(r, ns);
+    }
+};
+
+// T6.18: the median over rounds of best_num(round) / best_den(round).
+[[nodiscard]] double roundRatio(const ArmTiming& num, const ArmTiming& den) noexcept {
+    std::array<double, kRounds> q{};
+    for (std::size_t r = 0; r < kRounds; ++r) {
+        q[r] = num.round[r] / den.round[r];
+    }
+    const auto mid = q.begin() + static_cast<std::ptrdiff_t>(kRounds / 2);
+    std::nth_element(q.begin(), mid, q.end());
+    if constexpr (kRounds % 2 == 1) {
+        return *mid;
+    }
+    return 0.5 * (*std::max_element(q.begin(), mid) + *mid);
+}
+
 template <typename Arm>
-void timeArm(Arm& arm, double& best) {
+void timeArm(Arm& arm, std::size_t trial, ArmTiming& t) {
     const Clock::time_point t0 = Clock::now();
     for (std::size_t b = 0; b < kBlocksPerTrial; ++b) {
         arm.processBlock();
     }
     const Clock::time_point t1 = Clock::now();
-    best = std::min(best, elapsedNs(t0, t1));
+    t.record(trial, elapsedNs(t0, t1));
 }
 
 // Phase 12 T032 (SC-013): one producer-on trial of @p arm, on @p proc (the processor @p arm drives). The seam is
 // set between process() calls, outside the timed window, and cleared again so the producer-off twin stays off.
 template <typename Arm>
-void timeArmProducerOn(Arm& arm, ::Profundum::Processor& proc, double& best) {
+void timeArmProducerOn(Arm& arm, ::Profundum::Processor& proc, std::size_t trial, ArmTiming& t) {
     proc.setSpectrumProducerEnabledForTest(true);
-    timeArm(arm, best);
+    timeArm(arm, trial, t);
     proc.setSpectrumProducerEnabledForTest(false);
 }
 
@@ -322,46 +363,56 @@ TEST_CASE("Profundum_ProcessorCpu", "[profundum][.perf][performance]") {
                                                    << dPoly.peak());
 
     // ---------------------------------------------------------------- interleaved trials
-    double bestPMono = std::numeric_limits<double>::max();
-    double bestPPoly = std::numeric_limits<double>::max();
-    double bestPMaxMono = std::numeric_limits<double>::max();
-    double bestPMaxPoly = std::numeric_limits<double>::max();
-    double bestDMono = std::numeric_limits<double>::max();
-    double bestDPoly = std::numeric_limits<double>::max();
-    double bestPOnMono = std::numeric_limits<double>::max();  // Phase 12 T032 (SC-013)
-    double bestPOnPoly = std::numeric_limits<double>::max();
+    // Heap: eight ArmTimings of kRounds rounds each.
+    auto timings = std::make_unique<std::array<ArmTiming, 8>>();
+    ArmTiming& tPMono = (*timings)[0];
+    ArmTiming& tPPoly = (*timings)[1];
+    ArmTiming& tPMaxMono = (*timings)[2];
+    ArmTiming& tPMaxPoly = (*timings)[3];
+    ArmTiming& tDMono = (*timings)[4];
+    ArmTiming& tDPoly = (*timings)[5];
+    ArmTiming& tPOnMono = (*timings)[6];  // Phase 12 T032 (SC-013)
+    ArmTiming& tPOnPoly = (*timings)[7];
     for (std::size_t trial = 0; trial < kTrials; ++trial) {
         if (trial % 2 == 0) {
-            timeArm(pMono, bestPMono);
-            timeArmProducerOn(pMono, *pMono.fixture.proc, bestPOnMono);
-            timeArm(dMono, bestDMono);
-            timeArm(pPoly, bestPPoly);
-            timeArmProducerOn(pPoly, *pPoly.fixture.proc, bestPOnPoly);
-            timeArm(dPoly, bestDPoly);
+            timeArm(pMono, trial, tPMono);
+            timeArmProducerOn(pMono, *pMono.fixture.proc, trial, tPOnMono);
+            timeArm(dMono, trial, tDMono);
+            timeArm(pPoly, trial, tPPoly);
+            timeArmProducerOn(pPoly, *pPoly.fixture.proc, trial, tPOnPoly);
+            timeArm(dPoly, trial, tDPoly);
         } else {
-            timeArm(dMono, bestDMono);
-            timeArmProducerOn(pMono, *pMono.fixture.proc, bestPOnMono);
-            timeArm(pMono, bestPMono);
-            timeArm(dPoly, bestDPoly);
-            timeArmProducerOn(pPoly, *pPoly.fixture.proc, bestPOnPoly);
-            timeArm(pPoly, bestPPoly);
+            timeArm(dMono, trial, tDMono);
+            timeArmProducerOn(pMono, *pMono.fixture.proc, trial, tPOnMono);
+            timeArm(pMono, trial, tPMono);
+            timeArm(dPoly, trial, tDPoly);
+            timeArmProducerOn(pPoly, *pPoly.fixture.proc, trial, tPOnPoly);
+            timeArm(pPoly, trial, tPPoly);
         }
-        timeArm(pMaxMono, bestPMaxMono);
-        timeArm(pMaxPoly, bestPMaxPoly);
+        timeArm(pMaxMono, trial, tPMaxMono);
+        timeArm(pMaxPoly, trial, tPMaxPoly);
     }
 
+    const double bestPMono = tPMono.best;
+    const double bestPPoly = tPPoly.best;
+    const double bestPMaxMono = tPMaxMono.best;
+    const double bestPMaxPoly = tPMaxPoly.best;
+    const double bestDMono = tDMono.best;
+    const double bestDPoly = tDPoly.best;
+    const double bestPOnMono = tPOnMono.best;
+    const double bestPOnPoly = tPOnPoly.best;
     const double pctPMono = pctOf(bestPMono);
     const double pctPPoly = pctOf(bestPPoly);
     const double pctPMaxMono = pctOf(bestPMaxMono);
     const double pctPMaxPoly = pctOf(bestPMaxPoly);
     const double pctDMono = pctOf(bestDMono);
     const double pctDPoly = pctOf(bestDPoly);
-    const double ratioMono = bestPMono / bestDMono;
-    const double ratioPoly = bestPPoly / bestDPoly;
+    const double ratioMono = roundRatio(tPMono, tDMono);  // T6.18: median of per-round ratios
+    const double ratioPoly = roundRatio(tPPoly, tDPoly);
     const double pctPOnMono = pctOf(bestPOnMono);
     const double pctPOnPoly = pctOf(bestPOnPoly);
-    const double ratioOnMono = bestPOnMono / bestDMono;
-    const double ratioOnPoly = bestPOnPoly / bestDPoly;
+    const double ratioOnMono = roundRatio(tPOnMono, tDMono);
+    const double ratioOnPoly = roundRatio(tPOnPoly, tDPoly);
 
     WARN("SC-015 best ns per " << kBlocksPerTrial << " blocks (512 @ 48 kHz, real time "
                                << trialPeriodNs() << " ns): P-MONO " << bestPMono << ", D-MONO "
@@ -389,14 +440,14 @@ TEST_CASE("Profundum_ProcessorCpu", "[profundum][.perf][performance]") {
                                    << kPhase9PolyShowcasePct
                                    << " %: showcase setting, not comparable (P-1)");
 
-    REQUIRE(bestPMono <= kWrapperOverheadCeiling * bestDMono);
-    REQUIRE(bestPPoly <= kWrapperOverheadCeiling * bestDPoly);
+    REQUIRE(ratioMono <= kWrapperOverheadCeiling);
+    REQUIRE(ratioPoly <= kWrapperOverheadCeiling);
     REQUIRE(pctPMono <= kMonoPctBar);
     REQUIRE(pctPPoly <= kPolyPctBar);
     REQUIRE(pctPMaxMono <= kMonoPctBar);  // Q-A (user ruling 2026-10-22)
     REQUIRE(pctPMaxPoly <= kPolyPctBar);  // Q-A (user ruling 2026-10-22)
-    REQUIRE(bestPOnMono <= kWrapperOverheadCeiling * bestDMono);  // Phase 12 T032 (SC-013)
-    REQUIRE(bestPOnPoly <= kWrapperOverheadCeiling * bestDPoly);
+    REQUIRE(ratioOnMono <= kWrapperOverheadCeiling);  // Phase 12 T032 (SC-013)
+    REQUIRE(ratioOnPoly <= kWrapperOverheadCeiling);
     REQUIRE(pctPOnMono <= kMonoPctBar);
     REQUIRE(pctPOnPoly <= kPolyPctBar);
 }
@@ -576,11 +627,11 @@ struct SurfacePair {
     SurfaceProcessorArm p;
     SurfaceDirectArm d;
     SurfaceDirectArm s;    // D on the SAME engine as P (the ratio's denominator; SC-020 ruling)
-    double bestP = std::numeric_limits<double>::max();
-    double bestPOn = std::numeric_limits<double>::max();  // Phase 12 T032 (SC-013): P with the producer on
-    double bestD = std::numeric_limits<double>::max();   // separate instance: recorded only
-    double bestS = std::numeric_limits<double>::max();
-    double bestS2 = std::numeric_limits<double>::max();  // control: the same D path timed again
+    ArmTiming tP;
+    ArmTiming tPOn;  // Phase 12 T032 (SC-013): P with the producer on
+    ArmTiming tD;    // separate instance: recorded only
+    ArmTiming tS;
+    ArmTiming tS2;   // control: the same D path timed again
 
     explicit SurfacePair(const SurfaceConfig& c) : cfg(c) {}
 
@@ -766,50 +817,50 @@ TEST_CASE("Profundum_ProcessorCpuFullSurface", "[profundum][.perf][performance]"
         for (auto& pair : pairs) {
             ::Profundum::Processor& proc = *pair->p.arm.fixture.proc;
             if (trial % 2 == 0) {
-                timeArm(pair->p, pair->bestP);
-                timeArmProducerOn(pair->p, proc, pair->bestPOn);
-                timeArm(pair->s, pair->bestS);
-                timeArm(pair->s, pair->bestS2);
+                timeArm(pair->p, trial, pair->tP);
+                timeArmProducerOn(pair->p, proc, trial, pair->tPOn);
+                timeArm(pair->s, trial, pair->tS);
+                timeArm(pair->s, trial, pair->tS2);
             } else {
-                timeArm(pair->s, pair->bestS2);
-                timeArm(pair->s, pair->bestS);
-                timeArmProducerOn(pair->p, proc, pair->bestPOn);
-                timeArm(pair->p, pair->bestP);
+                timeArm(pair->s, trial, pair->tS2);
+                timeArm(pair->s, trial, pair->tS);
+                timeArmProducerOn(pair->p, proc, trial, pair->tPOn);
+                timeArm(pair->p, trial, pair->tP);
             }
-            timeArm(pair->d, pair->bestD);
+            timeArm(pair->d, trial, pair->tD);
         }
     }
 
     // ---------------------------------------------------------------- report every arm, then gate every arm
     WARN("SC-020 real time per " << kBlocksPerTrial << " blocks (512 @ 48 kHz) = " << trialPeriodNs() << " ns");
     for (const auto& pair : pairs) {
-        const double pctP = pctOf(pair->bestP);
-        const double pctD = pctOf(pair->bestD);
-        const double ratio = pair->bestP / pair->bestS;   // one engine instance (SC-020 ruling)
-        WARN("SC-020 " << pair->cfg.name << ": best ns P " << pair->bestP << ", D (same engine) " << pair->bestS
-                       << ", D (separate engine) " << pair->bestD << "; pct P = " << pctP << " % (bar <= " << pair->pctBar()
+        const double pctP = pctOf(pair->tP.best);
+        const double pctD = pctOf(pair->tD.best);
+        const double ratio = roundRatio(pair->tP, pair->tS);   // one engine instance (SC-020 ruling); T6.18 median
+        WARN("SC-020 " << pair->cfg.name << ": best ns P " << pair->tP.best << ", D (same engine) " << pair->tS.best
+                       << ", D (separate engine) " << pair->tD.best << "; pct P = " << pctP << " % (bar <= " << pair->pctBar()
                        << "), pct D separate = " << pctD << " % (recorded); ratio P / D = " << ratio << " (bar <= "
                        << kWrapperOverheadCeiling << ")");
-        WARN("SC-013 " << pair->cfg.name << " P-ON (producer on, same instance as P): best ns " << pair->bestPOn
-                       << "; pct P-ON = " << pctOf(pair->bestPOn) << " % (bar <= " << pair->pctBar()
-                       << "); ratio P-ON / D = " << pair->bestPOn / pair->bestS << " (bar <= "
+        WARN("SC-013 " << pair->cfg.name << " P-ON (producer on, same instance as P): best ns " << pair->tPOn.best
+                       << "; pct P-ON = " << pctOf(pair->tPOn.best) << " % (bar <= " << pair->pctBar()
+                       << "); ratio P-ON / D = " << roundRatio(pair->tPOn, pair->tS) << " (bar <= "
                        << kWrapperOverheadCeiling << ")");
     }
     for (const auto& pair : pairs) {
         INFO("arm " << pair->cfg.name);
         // Control: two identical engine-direct instances must agree within the ratio bar, or this run measured the
         // machine. INVALID fails and is re-run alone; it never passes (SC-020 ruling).
-        const double control = pair->bestS2 / pair->bestS;
+        const double control = roundRatio(pair->tS2, pair->tS);
         WARN("SC-020 " << pair->cfg.name << ": control S2 / S (same D path twice) = " << control << " (valid within [" << 1.0 / kControlRatioCeiling
                        << ", " << kControlRatioCeiling << "])");
         if (control > kControlRatioCeiling || control < 1.0 / kControlRatioCeiling) {
             FAIL_CHECK("SC-020 " << pair->cfg.name << " INVALID: control S2 / S = " << control
                                  << " (noise floor above the ratio bar); re-run alone on an idle machine");
         }
-        CHECK(pctOf(pair->bestP) <= pair->pctBar());
-        CHECK(pair->bestP <= kWrapperOverheadCeiling * pair->bestS);
-        CHECK(pctOf(pair->bestPOn) <= pair->pctBar());                   // Phase 12 T032 (SC-013)
-        CHECK(pair->bestPOn <= kWrapperOverheadCeiling * pair->bestS);
+        CHECK(pctOf(pair->tP.best) <= pair->pctBar());
+        CHECK(roundRatio(pair->tP, pair->tS) <= kWrapperOverheadCeiling);
+        CHECK(pctOf(pair->tPOn.best) <= pair->pctBar());                   // Phase 12 T032 (SC-013)
+        CHECK(roundRatio(pair->tPOn, pair->tS) <= kWrapperOverheadCeiling);
     }
 }
 
@@ -831,7 +882,8 @@ TEST_CASE("Profundum_ProcessorCpuFullSurface", "[profundum][.perf][performance]"
 // Notes E1, B1, E2, G#2 (MIDI 28, 35, 40, 44) go on at block 0 of each processor's
 // warm-up, so D renders the voices the processor started (no second note-on).
 // The arms alternate and the order flips on odd trials; the best reading per arm is
-// kept. best(D') / best(D) outside [1/1.05, 1.05]: the preset's run is INVALID; it
+// kept. The control D' / D (median of per-round ratios, T6.18) outside
+// [1/1.05, 1.05]: the preset's run is INVALID; it
 // is printed and fails, and its bars are never read. Bars: MONO <= kMonoPctBar,
 // POLY4 <= kPolyPctBar. Every reading and the maxima go to evidence/cpu.csv before
 // any gate. Never relax a bar or shrink the workload.
@@ -870,15 +922,15 @@ struct PresetCpuReading {
     std::string preset;
     std::string category;
     bool poly = false;  // stores Poly: the MONO arm carries the override and a POLY4 arm exists
-    double bestMono = std::numeric_limits<double>::max();
-    double bestPoly = std::numeric_limits<double>::max();
-    double bestD = std::numeric_limits<double>::max();
-    double bestD2 = std::numeric_limits<double>::max();
+    ArmTiming tMono;
+    ArmTiming tPoly;
+    ArmTiming tD;
+    ArmTiming tD2;
     float peakMono = 0.0f;
     float peakPoly = 0.0f;
     float peakD = 0.0f;
 
-    [[nodiscard]] double control() const noexcept { return bestD2 / bestD; }
+    [[nodiscard]] double control() const noexcept { return roundRatio(tD2, tD); }  // T6.18: median of per-round ratios
     [[nodiscard]] bool valid() const noexcept {
         const double c = control();
         return c <= kControlRatioCeiling && c >= 1.0 / kControlRatioCeiling;
@@ -951,32 +1003,32 @@ TEST_CASE("Profundum_PresetCpu", "[profundum][.perf][performance]") {
         // ------------------------------------------------------------ interleaved trials
         for (std::size_t trial = 0; trial < kTrials; ++trial) {
             if (trial % 2 == 0) {
-                timeArm(*mono, r.bestMono);
+                timeArm(*mono, trial, r.tMono);
                 if (r.poly) {
-                    timeArm(*poly, r.bestPoly);
+                    timeArm(*poly, trial, r.tPoly);
                 }
-                timeArm(*d, r.bestD);
-                timeArm(*d, r.bestD2);
+                timeArm(*d, trial, r.tD);
+                timeArm(*d, trial, r.tD2);
             } else {
-                timeArm(*d, r.bestD2);
-                timeArm(*d, r.bestD);
+                timeArm(*d, trial, r.tD2);
+                timeArm(*d, trial, r.tD);
                 if (r.poly) {
-                    timeArm(*poly, r.bestPoly);
+                    timeArm(*poly, trial, r.tPoly);
                 }
-                timeArm(*mono, r.bestMono);
+                timeArm(*mono, trial, r.tMono);
             }
         }
 
         if (r.poly) {
             WARN("SC-022 " << r.preset << " (" << r.category << ", stored Poly): MONO (Voice Mode forced to Mono) "
-                           << pctOf(r.bestMono) << " % (bar <= " << kMonoPctBar << "), POLY4 "
-                           << pctOf(r.bestPoly) << " % (bar <= " << kPolyPctBar << "); D " << pctOf(r.bestD)
-                           << " %, D' " << pctOf(r.bestD2) << " %, control D' / D = " << r.control()
+                           << pctOf(r.tMono.best) << " % (bar <= " << kMonoPctBar << "), POLY4 "
+                           << pctOf(r.tPoly.best) << " % (bar <= " << kPolyPctBar << "); D " << pctOf(r.tD.best)
+                           << " %, D' " << pctOf(r.tD2.best) << " %, control D' / D = " << r.control()
                            << (r.valid() ? "" : " INVALID"));
         } else {
-            WARN("SC-022 " << r.preset << " (" << r.category << ", stored Mono): MONO " << pctOf(r.bestMono)
-                           << " % (bar <= " << kMonoPctBar << "); D " << pctOf(r.bestD) << " %, D' "
-                           << pctOf(r.bestD2) << " %, control D' / D = " << r.control()
+            WARN("SC-022 " << r.preset << " (" << r.category << ", stored Mono): MONO " << pctOf(r.tMono.best)
+                           << " % (bar <= " << kMonoPctBar << "); D " << pctOf(r.tD.best) << " %, D' "
+                           << pctOf(r.tD2.best) << " %, control D' / D = " << r.control()
                            << (r.valid() ? "" : " INVALID"));
         }
         readings.push_back(r);
@@ -988,12 +1040,12 @@ TEST_CASE("Profundum_PresetCpu", "[profundum][.perf][performance]") {
     std::string maxMonoPreset = "-";
     std::string maxPolyPreset = "-";
     for (const PresetCpuReading& r : readings) {
-        if (pctOf(r.bestMono) > maxMono) {
-            maxMono = pctOf(r.bestMono);
+        if (pctOf(r.tMono.best) > maxMono) {
+            maxMono = pctOf(r.tMono.best);
             maxMonoPreset = r.preset;
         }
-        if (r.poly && pctOf(r.bestPoly) > maxPoly) {
-            maxPoly = pctOf(r.bestPoly);
+        if (r.poly && pctOf(r.tPoly.best) > maxPoly) {
+            maxPoly = pctOf(r.tPoly.best);
             maxPolyPreset = r.preset;
         }
     }
@@ -1013,16 +1065,16 @@ TEST_CASE("Profundum_PresetCpu", "[profundum][.perf][performance]") {
         for (const PresetCpuReading& r : readings) {
             const char* valid = r.valid() ? "1" : "0";
             out << r.preset << ',' << r.category << ',' << r.storedName() << ",MONO,"
-                << (r.poly ? "kVoiceModeId=0" : "") << ',' << r.bestMono << ',' << pctOf(r.bestMono) << ','
+                << (r.poly ? "kVoiceModeId=0" : "") << ',' << r.tMono.best << ',' << pctOf(r.tMono.best) << ','
                 << kMonoPctBar << ',' << r.control() << ',' << valid << ',' << r.peakMono << '\n';
             if (r.poly) {
-                out << r.preset << ',' << r.category << ",Poly,POLY4,," << r.bestPoly << ',' << pctOf(r.bestPoly)
+                out << r.preset << ',' << r.category << ",Poly,POLY4,," << r.tPoly.best << ',' << pctOf(r.tPoly.best)
                     << ',' << kPolyPctBar << ',' << r.control() << ',' << valid << ',' << r.peakPoly << '\n';
             }
-            out << r.preset << ',' << r.category << ',' << r.storedName() << ",D,," << r.bestD << ','
-                << pctOf(r.bestD) << ",," << r.control() << ',' << valid << ',' << r.peakD << '\n';
-            out << r.preset << ',' << r.category << ',' << r.storedName() << ",D',," << r.bestD2 << ','
-                << pctOf(r.bestD2) << ",," << r.control() << ',' << valid << ",\n";
+            out << r.preset << ',' << r.category << ',' << r.storedName() << ",D,," << r.tD.best << ','
+                << pctOf(r.tD.best) << ",," << r.control() << ',' << valid << ',' << r.peakD << '\n';
+            out << r.preset << ',' << r.category << ',' << r.storedName() << ",D',," << r.tD2.best << ','
+                << pctOf(r.tD2.best) << ",," << r.control() << ',' << valid << ",\n";
         }
         out << maxMonoPreset << ",,,MAX-MONO,,," << maxMono << ',' << kMonoPctBar << ",,,\n";
         out << maxPolyPreset << ",,,MAX-POLY4,,," << maxPoly << ',' << kPolyPctBar << ",,,\n";
@@ -1039,9 +1091,9 @@ TEST_CASE("Profundum_PresetCpu", "[profundum][.perf][performance]") {
                                  << "]; re-run alone on an idle machine");
             continue;
         }
-        CHECK(pctOf(r.bestMono) <= kMonoPctBar);
+        CHECK(pctOf(r.tMono.best) <= kMonoPctBar);
         if (r.poly) {
-            CHECK(pctOf(r.bestPoly) <= kPolyPctBar);
+            CHECK(pctOf(r.tPoly.best) <= kPolyPctBar);
         }
     }
 }
@@ -1283,15 +1335,15 @@ TEST_CASE("Profundum_ProcessorCpuMorphMod", "[profundum][morphmod][.perf][perfor
     for (std::size_t trial = 0; trial < kTrials; ++trial) {
         for (auto& pair : pairs) {
             if (trial % 2 == 0) {
-                timeArm(pair->p, pair->bestP);
-                timeArm(pair->s, pair->bestS);
-                timeArm(pair->s, pair->bestS2);
+                timeArm(pair->p, trial, pair->tP);
+                timeArm(pair->s, trial, pair->tS);
+                timeArm(pair->s, trial, pair->tS2);
             } else {
-                timeArm(pair->s, pair->bestS2);
-                timeArm(pair->s, pair->bestS);
-                timeArm(pair->p, pair->bestP);
+                timeArm(pair->s, trial, pair->tS2);
+                timeArm(pair->s, trial, pair->tS);
+                timeArm(pair->p, trial, pair->tP);
             }
-            timeArm(pair->d, pair->bestD);
+            timeArm(pair->d, trial, pair->tD);
         }
     }
 
@@ -1301,25 +1353,25 @@ TEST_CASE("Profundum_ProcessorCpuMorphMod", "[profundum][morphmod][.perf][perfor
                                         << kBlocksPerTrial << " blocks (512 @ 48 kHz) = " << trialPeriodNs()
                                         << " ns");
     for (const auto& pair : pairs) {
-        const double pctP = pctOf(pair->bestP);
-        const double pctD = pctOf(pair->bestD);
-        const double ratio = pair->bestP / pair->bestS;   // one engine instance (SC-020 ruling)
-        WARN("SC-014 " << pair->cfg.name << ": best ns P " << pair->bestP << ", D (same engine) " << pair->bestS
-                       << ", D (separate engine) " << pair->bestD << "; pct P = " << pctP << " % (bar <= "
+        const double pctP = pctOf(pair->tP.best);
+        const double pctD = pctOf(pair->tD.best);
+        const double ratio = roundRatio(pair->tP, pair->tS);   // one engine instance (SC-020 ruling); T6.18 median
+        WARN("SC-014 " << pair->cfg.name << ": best ns P " << pair->tP.best << ", D (same engine) " << pair->tS.best
+                       << ", D (separate engine) " << pair->tD.best << "; pct P = " << pctP << " % (bar <= "
                        << pair->pctBar() << "), pct D separate = " << pctD << " % (recorded); ratio P / D = "
                        << ratio << " (bar <= " << kWrapperOverheadCeiling << ")");
     }
     for (const auto& pair : pairs) {
         INFO("arm " << pair->cfg.name);
         // Control: the same D path timed twice must agree within the ratio bar, or this run measured the machine.
-        const double control = pair->bestS2 / pair->bestS;
+        const double control = roundRatio(pair->tS2, pair->tS);
         WARN("SC-014 " << pair->cfg.name << ": control S2 / S (same D path twice) = " << control
                        << " (valid within [" << 1.0 / kControlRatioCeiling << ", " << kControlRatioCeiling << "])");
         if (control > kControlRatioCeiling || control < 1.0 / kControlRatioCeiling) {
             FAIL_CHECK("SC-014 " << pair->cfg.name << " INVALID: control S2 / S = " << control
                                  << " (noise floor above the ratio bar); re-run alone on an idle machine");
         }
-        CHECK(pctOf(pair->bestP) <= pair->pctBar());
-        CHECK(pair->bestP <= kWrapperOverheadCeiling * pair->bestS);
+        CHECK(pctOf(pair->tP.best) <= pair->pctBar());
+        CHECK(roundRatio(pair->tP, pair->tS) <= kWrapperOverheadCeiling);
     }
 }

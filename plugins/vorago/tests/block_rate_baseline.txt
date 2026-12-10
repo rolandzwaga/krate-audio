@@ -535,13 +535,11 @@ Vorago_BlockRate_Rate_space-freeze_96k|space-freeze|rate|96k vs 44.1k|band_dista
 Vorago_BlockRate_Rate_space-freeze_96k|space-freeze|rate|96k vs 44.1k|peak_db  # BR-223
 Vorago_BlockRate_Rate_space-freeze_96k|space-freeze|rate|96k vs 44.1k|rms_db  # BR-223
 Vorago_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-224
-Vorago_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-224
 Vorago_BlockRate_Reconfigure_dense-events|dense-events|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
 Vorago_BlockRate_Reconfigure_dry-pitched|dry-pitched|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
 Vorago_BlockRate_Reconfigure_ghost-bloom|ghost-bloom|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
 Vorago_BlockRate_Reconfigure_growth|growth|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
 Vorago_BlockRate_Reconfigure_materials|materials|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
 Vorago_BlockRate_Reconfigure_noise-ecology|noise-ecology|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Vorago_BlockRate_Reconfigure_noise-ecology|noise-ecology|reconfigure|44.1k/512 setState after setup|residual_peak_db  # unassigned
 Vorago_BlockRate_Reconfigure_seed-poly|seed-poly|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-224
 Vorago_BlockRate_Reconfigure_space-freeze|space-freeze|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned

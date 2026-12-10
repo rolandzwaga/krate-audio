@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 namespace Krate::DSP {
@@ -118,6 +119,7 @@ public:
     /// @param maxBlockSize Maximum samples per process() call
     /// @param maxChunkMs Maximum chunk size in milliseconds
     void prepare(double sampleRate, std::size_t maxBlockSize, float maxChunkMs) noexcept {
+        restoreConstructionSettings();
         sampleRate_ = sampleRate;
         maxBlockSize_ = maxBlockSize;
         maxChunkMs_ = std::min(maxChunkMs, kMaxChunkMs);
@@ -327,6 +329,29 @@ private:
         std::size_t samples = ctx.tempoToSamples(noteValue_, noteModifier_);
         float ms = static_cast<float>(samples) * 1000.0f / static_cast<float>(ctx.sampleRate);
         return std::clamp(ms, kMinChunkMs, maxChunkMs_);
+    }
+
+    /// @brief Return every member a setter writes to its construction value, and the
+    /// feedback network and reverse processor the setters and prepare() configure to
+    /// never-used ones (block-rate design 2.20, BR-162): a re-prepared delay then renders
+    /// its owner's parameters as a fresh one does. prepare() only; reset() keeps the held
+    /// values (a mode switch).
+    void restoreConstructionSettings() noexcept {
+        // In place: both keep their addresses, so the setProcessor(&reverseProcessor_) that
+        // prepare() installs again points at the new processor
+        std::destroy_at(&feedbackNetwork_);
+        std::construct_at(&feedbackNetwork_);
+        std::destroy_at(&reverseProcessor_);
+        std::construct_at(&reverseProcessor_);
+        timeMode_ = TimeMode::Free;
+        noteValue_ = NoteValue::Quarter;
+        noteModifier_ = NoteModifier::None;
+        chunkSizeMs_ = kDefaultChunkMs;
+        crossfadePercent_ = kDefaultCrossfade;
+        dryWetMix_ = kDefaultDryWetMix;
+        feedbackAmount_ = kDefaultFeedback;
+        filterCutoffHz_ = kDefaultFilterCutoff;
+        filterEnabled_ = false;
     }
 
     // =========================================================================

@@ -352,6 +352,10 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
 
     const float modeNorm = voiceMode_.load(std::memory_order_relaxed);
     const int maxVoices = voiceModeToCount(modeNorm);
+    // BR-130 (R19 (a)): a note that starts from silence plays the current levels from its first sample (an edit made
+    // while silent included); a note under a sounding voice keeps the glide
+    if (std::none_of(voices_.begin(), voices_.end(), [](const InnexusVoice& v) { return v.active; }))
+        syncLevelSmoothers(true);
     const float brightness = brightnessSmoother_.getCurrentValue();
     const float transientEmp = transientEmphasisSmoother_.getCurrentValue();
 

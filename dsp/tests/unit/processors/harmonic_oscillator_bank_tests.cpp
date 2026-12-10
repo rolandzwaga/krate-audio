@@ -17,6 +17,7 @@
 #include <catch2/benchmark/catch_benchmark.hpp>
 
 #include <allocation_detector.h>
+#include "dsp_partition_check.h"
 
 #include <algorithm>
 #include <array>
@@ -25,7 +26,9 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <numeric>
+#include <span>
 #include <vector>
 
 using Catch::Approx;
@@ -1520,4 +1523,35 @@ TEST_CASE("HarmonicOscillatorBank keeps the 44.1 kHz peak and RMS of a detuned v
         CHECK(std::abs(at.peakDb - ref.levels.peakDb) <= 0.1);
         CHECK(std::abs(at.rmsDb - ref.levels.rmsDb) <= 0.05);
     }
+}
+
+// =============================================================================
+// BR-192: prepare() after use renders like a fresh bank. The bandwidth noise LCG
+// (noiseState_) kept running across prepare(), so a re-activated Innexus voice
+// rendered different noise than a fresh instance. reset() keeps the sequence on
+// purpose (Membrum, Profundum and Innexus call it per note or strike).
+// =============================================================================
+TEST_CASE("HarmonicOscillatorBank: prepare after use renders like a fresh bank (BR-192)",
+          "[dsp][processors][harmonic_osc_bank][block-rate][BR-192]") {
+    constexpr double kFs = 44100.0;
+    auto frame = makeHarmonicFrame(220.0f, 12, 0.5f);
+    for (int i = 0; i < frame.numPartials; ++i)
+        frame.partials[static_cast<size_t>(i)].bandwidth = 0.5f;
+
+    auto factory = [&] {
+        auto bank = std::make_unique<HarmonicOscillatorBank>();
+        bank->prepare(kFs);
+        bank->loadFrame(frame, 220.0f);
+        return bank;
+    };
+    auto useThenReset = [&](std::unique_ptr<HarmonicOscillatorBank>& bank) {
+        std::vector<float> scratch(3001, 0.0f);
+        bank->processBlock(scratch.data(), scratch.size());
+        bank->prepare(kFs);
+        bank->loadFrame(frame, 220.0f);
+    };
+    auto render = [](std::unique_ptr<HarmonicOscillatorBank>& bank, std::span<const float>, std::span<float> out,
+                     size_t offset, size_t n) { bank->processBlock(out.data() + offset, n); };
+    const std::vector<float> input(8192, 0.0f);
+    Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
 }

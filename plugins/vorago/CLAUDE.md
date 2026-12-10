@@ -149,10 +149,12 @@ slicer on the first rendered slice after `reset()` (user ruling R13 (a), 2026-12
 ## `pushAllSurfaces()` — what it re-sends, and the two deliberate exclusions (D-P2)
 
 `pushAllSurfaces(Scope)` invalidates the route trackers so the next push re-sends every value. It is
-reached **directly** from `setupProcessing()` (`Scope::Reprepared` — `VoragoVoice::prepare()` resets every
-VP field and envelope time, so without it a re-prepare silently reverts the user's values) and, by a
-release-store request, from `setState()` (`Scope::PresetLoad`, consumed at the top of the next `process()`
-after the not-ready guard). It invalidates MB, VP (generation bump + sentinel), ENG and CV.
+reached **directly** from `setupProcessing()` (`VoragoVoice::prepare()` resets every VP field and envelope
+time, so without it a re-prepare silently reverts the user's values; since block-rate T6.10 it only
+invalidates there, `Scope::PresetLoad`, and the slicer's `requestParamPush()` runs the push in the first
+call, after any `setState()` that lands before `setActive()`) and, by a release-store request, from
+`setState()` (`Scope::PresetLoad`, consumed at the top of the next `process()` after the not-ready guard).
+It invalidates MB, VP (generation bump + sentinel), ENG and CV.
 
 **Two trackers are deliberately NOT invalidated** (plan decision D-P2, a documented narrowing of spec
 C-3's "every tracker"):
@@ -161,6 +163,9 @@ C-3's "every tracker"):
   the drone on every preset load.
 - **Polyphony** — its edge detector compares against `engine_->getPolyphony()`, which survives prepare;
   forcing it would falsify Phase 11's polyphony edge-trigger counter.
+  A live `setupProcessing()` re-creates the engine, the cavern and the macro matrix in place before preparing
+  them (B4, BR-224), so "survives prepare" holds for the engine's own `prepare()`, and the edge detector still
+  compares after step 4's `setPolyphony`.
 
 Do not "fix" either exclusion. Every other re-push of an unchanged value is inert by construction.
 

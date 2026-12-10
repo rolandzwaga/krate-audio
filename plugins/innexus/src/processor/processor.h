@@ -79,6 +79,8 @@ public:
     Steinberg::tresult PLUGIN_API setActive(Steinberg::TBool state) override;
     Steinberg::tresult PLUGIN_API setupProcessing(
         Steinberg::Vst::ProcessSetup& newSetup) override;
+    /// The release and resonance tail (BR-136, design 2.6); relaxed atomics only, any host thread.
+    Steinberg::uint32 PLUGIN_API getTailSamples() override;
     Steinberg::tresult PLUGIN_API process(
         Steinberg::Vst::ProcessData& data) override;
     Steinberg::tresult PLUGIN_API setBusArrangements(
@@ -166,6 +168,17 @@ public:
 
     /// @brief Sends the pending controller messages now, as the timer does (TEST ONLY).
     void flushControllerMessagesForTest() { flushControllerMessages(); }
+
+    /// @brief The latency mode the live analysis pipeline runs in (TEST ONLY, BR-129).
+    [[nodiscard]] LatencyMode liveLatencyModeForTest() const noexcept { return liveAnalysis_.getLatencyMode(); }
+
+    /// @brief The harmonic level, residual level, brightness and transient emphasis smoothers' current plain values,
+    /// in that order (TEST ONLY, BR-130).
+    [[nodiscard]] std::array<float, 4> levelSmootherValuesForTest() const noexcept
+    {
+        return {harmonicLevelSmoother_.getCurrentValue(), residualLevelSmoother_.getCurrentValue(),
+                brightnessSmoother_.getCurrentValue(), transientEmphasisSmoother_.getCurrentValue()};
+    }
 
     /// @brief Whether the message timer exists (TEST ONLY): nullptr in a bare Linux test (no run loop).
     [[nodiscard]] bool hasMessageTimerForTest() const noexcept { return messageTimer_.get() != nullptr; }
@@ -505,6 +518,9 @@ private:
     /// analysis's rate, FFT size and hop time in Sample mode with a residual analysis, else the live pipeline's
     /// (analysis rate, short-window FFT and its hop in host samples, T5.33). Only when it changed; no allocation (audio thread safe).
     void syncResidualGeometry() noexcept;
+    /// Sets the harmonic level, residual level, brightness and transient emphasis smoothers' targets from their
+    /// parameters (the one normalized-to-plain conversion) and, when @p snap, snaps them there (BR-130). No allocation.
+    void syncLevelSmoothers(bool snap) noexcept;
     /// The enabled modulators' rate-smoother targets from the rate, sync and note-value atomics and the tempo (M6,
     /// FR-024, FR-033): at every reference-cell tick and after every delivery (T3.32).
     void updateModRateTargets() noexcept;

@@ -3972,8 +3972,8 @@ private:
                 break;
             }
             case Engine::Waveguide: {
-                // `process(float)` (`waveguide_string.h:154`) is the string's ONLY
-                // processing entry point - there is no block form.
+                // `processBlock` is the string's per-sample `process(float)` over
+                // the run (see the note below).
                 //
                 // The `- driveScratch_[s]` is the FR-060 dry-leak subtraction; see
                 // the banner on `kCombDirectGain` for the measurement and the
@@ -3990,14 +3990,13 @@ private:
                 // window would emit `-x*drive`, i.e. a phase-INVERTED copy of the
                 // dry input from a body that is supposed to be silent, for up to
                 // one control chunk after every reset().
+                //
+                // `processBlock` is `process` sample by sample, bit for bit,
+                // with the loop reads of the run taken first (T6.20).
+                waveguide_.processBlock(driveScratch_.data(), engineScratch_.data(), n);
                 if (waveguideTuned_) {
                     for (std::size_t s = 0; s < n; ++s) {
-                        engineScratch_[s] =
-                            waveguide_.process(driveScratch_[s]) - driveScratch_[s];
-                    }
-                } else {
-                    for (std::size_t s = 0; s < n; ++s) {
-                        engineScratch_[s] = waveguide_.process(driveScratch_[s]);
+                        engineScratch_[s] -= driveScratch_[s];
                     }
                 }
                 break;

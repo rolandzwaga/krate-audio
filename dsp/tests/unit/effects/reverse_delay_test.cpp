@@ -10,8 +10,17 @@
 
 #include <krate/dsp/effects/reverse_delay.h>
 
+#include <krate/dsp/core/block_context.h>
+
+#include "dsp_partition_check.h"
+
+#include <algorithm>
 #include <cmath>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
 #include <vector>
 
 using namespace Krate::DSP;
@@ -506,5 +515,114 @@ TEST_CASE("ReverseDelay filter does not break reversal", "[reverse-delay][filter
         }
         // Should have audible output (reversal is happening)
         REQUIRE(maxOutput > 50.0f);
+    }
+}
+
+// =============================================================================
+// Block-rate audit T6.7 (BR-162): a delay prepared and reset again after use
+// (Iterum's setupProcessing, then setActive) renders what a fresh one renders.
+// The parameters are set before every call, in the order of Iterum's
+// applyModeParams for Reverse, so a fresh delay glides from its construction
+// values to them; a re-prepared one must glide the same way.
+// =============================================================================
+
+namespace {
+
+constexpr float kBr162MaxChunkMs = 2000.0f;  // what Iterum's setupProcessing passes
+
+/// 2 s at fs: a 30 ms burst of seeded noise (amplitude 0.5) from 0.05 s, then silence.
+std::vector<float> br162Input(double fs) {
+    std::vector<float> in(static_cast<std::size_t>(2.0 * fs), 0.0f);
+    const auto start = static_cast<std::size_t>(0.05 * fs);
+    const auto length = static_cast<std::size_t>(0.03 * fs);
+    std::uint32_t state = 0x1234567u;
+    for (std::size_t i = start; i < start + length; ++i) {
+        state = state * 1664525u + 1013904223u;
+        in[i] = 0.5f * (static_cast<float>(state >> 8) / 8388608.0f - 1.0f);
+    }
+    return in;
+}
+
+/// Construct, prepare, reset: the host order Iterum uses.
+std::unique_ptr<ReverseDelay> br162Make(double fs, std::size_t maxBlock) {
+    auto d = std::make_unique<ReverseDelay>();
+    d->prepare(fs, maxBlock, kBr162MaxChunkMs);
+    (*d).reset();
+    return d;
+}
+
+/// Iterum's Reverse setters, in its order, with non-default values.
+void br162Apply(ReverseDelay& d, PlaybackMode mode) {
+    d.setChunkSizeMs(400.0f);
+    d.setTimeMode(TimeMode::Free);
+    d.setNoteValue(NoteValue::Quarter, NoteModifier::None);
+    d.setCrossfadePercent(30.0f);
+    d.setPlaybackMode(mode);
+    d.setFeedbackAmount(0.5f);
+    d.setFilterEnabled(true);
+    d.setFilterCutoff(3000.0f);
+    d.setFilterType(FilterType::Lowpass);
+    d.setDryWetMix(60.0f);
+}
+
+/// Sets the parameters, then renders samples [offset, offset + n) of the mono
+/// input on both channels in process() calls of at most maxBlock samples, and
+/// writes channel `channel` (0 = L, 1 = R) into `out`.
+struct Br162Render {
+    double fs = 44100.0;
+    std::size_t maxBlock = 512;
+    int channel = 0;
+    PlaybackMode mode = PlaybackMode::FullReverse;
+
+    void operator()(std::unique_ptr<ReverseDelay>& d, std::span<const float> in, std::span<float> out,
+                    std::size_t offset, std::size_t n) const {
+        br162Apply(*d, mode);
+        const BlockContext ctx{.sampleRate = fs, .tempoBPM = 120.0};
+        std::vector<float> l(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                             in.begin() + static_cast<std::ptrdiff_t>(offset + n));
+        std::vector<float> r = l;
+        for (std::size_t at = 0; at < n; at += maxBlock) {
+            d->process(l.data() + at, r.data() + at, std::min(maxBlock, n - at), ctx);
+        }
+        const auto& src = channel == 0 ? l : r;
+        std::copy(src.begin(), src.end(), out.begin() + static_cast<std::ptrdiff_t>(offset));
+    }
+};
+
+/// A delay used for 1.5 s at useFs / useBlock, then prepared at fs / block and
+/// reset, against a fresh delay prepared at fs / block.
+void br162CheckMove(double useFs, std::size_t useBlock, double fs, std::size_t block, PlaybackMode mode) {
+    const auto input = br162Input(fs);
+    const auto useInput = br162Input(useFs);
+    for (int channel = 0; channel < 2; ++channel) {
+        INFO("channel " << (channel == 0 ? "L" : "R"));
+        const auto factory = [fs, block] { return br162Make(fs, block); };
+        const auto useThenReset = [&](std::unique_ptr<ReverseDelay>& d) {
+            d->prepare(useFs, useBlock, kBr162MaxChunkMs);
+            (*d).reset();
+            Br162Render use{useFs, useBlock, channel, mode};
+            const std::span<const float> used(useInput.data(), static_cast<std::size_t>(1.5 * useFs));
+            (void)Krate::TestSupport::partition_check_detail::renderInCalls(
+                d, use, used, {Krate::TestSupport::kPartitionReferenceBlock});
+            d->prepare(fs, block, kBr162MaxChunkMs);
+            (*d).reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, Br162Render{fs, block, channel, mode},
+                                                  std::span<const float>(input));
+    }
+}
+
+}  // namespace
+
+TEST_CASE("ReverseDelay: prepare and reset after use render like a fresh delay (BR-162)",
+          "[effects][reverse][reconfigure][BR-162]") {
+    SECTION("44.1 kHz / 512 -> 44.1 kHz / 512") {
+        br162CheckMove(44100.0, 512, 44100.0, 512, PlaybackMode::FullReverse);
+    }
+    SECTION("44.1 kHz / 512 -> 96 kHz / 64") {
+        br162CheckMove(44100.0, 512, 96000.0, 64, PlaybackMode::FullReverse);
+    }
+    SECTION("Alternating, 44.1 kHz / 512 -> 44.1 kHz / 512") {
+        br162CheckMove(44100.0, 512, 44100.0, 512, PlaybackMode::Alternating);
     }
 }

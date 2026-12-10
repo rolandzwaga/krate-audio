@@ -1444,8 +1444,8 @@ tresult PLUGIN_API Processor::process(Vst::ProcessData& data) {
         // FR-024's silence-flag clause. Seraphis writes only the CLEARING half: it
         // never asserts silence, because deciding when the instance is genuinely
         // quiet needs a "reverb has decayed" predicate Phase 8 has no criterion for.
-        // getTailSamples() therefore stays at the SDK default; tail/idle reporting
-        // is Phase 10. Leaving the flags alone would let a host that reads a stale
+        // getTailSamples() therefore reports kInfiniteTail (BR-136). Leaving the
+        // flags alone would let a host that reads a stale
         // "silent" flag cut the (by-design near-infinite) reverb tail.
         data.outputs[0].silenceFlags = 0;
     } else if (out_.valid && data.numSamples > 0) {
@@ -1859,6 +1859,14 @@ uint32 PLUGIN_API Processor::getLatencySamples() {
         return 0;
     }
     return static_cast<uint32>(reverb_->getLatencySamples());
+}
+
+// BR-136 (block-rate design 2.6): the reverb tail is by design near-infinite and
+// the processor never asserts silence (process(), FR-024's silence-flag clause),
+// so the tail is kInfiniteTail at every rate, as Iterum and Membrum report. No
+// member is read, so any host thread may call it.
+uint32 PLUGIN_API Processor::getTailSamples() {
+    return Krate::Plugins::tailSamplesFromSeconds(0.0, processSetup.sampleRate, true);
 }
 
 // FR-090 - FR-094 (plan 5.5). Reading state is safe CONCURRENTLY WITH

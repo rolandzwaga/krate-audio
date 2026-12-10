@@ -181,6 +181,18 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
     }
     const double sr = setup.sampleRate;  // the engine floors a bad rate itself
 
+    // B4 / design 2.20 (BR-224): a live re-setup starts from what a fresh instance has here. The engine's
+    // FR-077 rule (prepare() keeps setter values) is for its own callers; the processor re-pushes every value below.
+    // In place: the addresses stay (the tests hold engineForTest() / cavernForTest()), no stack temporary (FR-022).
+    if (prepared_) {
+        std::destroy_at(engine_.get());
+        std::construct_at(engine_.get());
+        std::destroy_at(cavern_.get());
+        std::construct_at(cavern_.get());
+        std::destroy_at(&macros_);
+        std::construct_at(&macros_);
+    }
+
     // 1. Both configs from the CONSTANT kMaxBlockSamples, never maxSamplesPerBlock.
     // 2. Seed BEFORE prepare, FROM THE PARAMETER (FR-023, plan 4.5 step 1):
     //    prepare derives every slot seed from it. Index 0 == kEngineSeed.
@@ -218,14 +230,17 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
 
     // 6. FR-022 (plan 4.5 step 6): VoragoVoice::prepare() just reset every VP
     //    field and envelope value to its default, and the cavern's own setters
-    //    to theirs, while the trackers still hold the pre-prepare values. Re-push
-    //    everything NOW (the audio thread is stopped here). lastSeedIndex_ was
-    //    recorded above, so the seed is not live-reseeded.
-    pushAllSurfaces(Scope::Reprepared);
-    // 6b. P-10 (R13 (a)): the re-prepared engine and cavern take the macro
-    //     vector, apply and the cavern targets from the push step, which runs
-    //     once at the next call on this request (the first call after a
-    //     prepare pushed before; nothing pushes at a bare block start now).
+    //    to theirs, while the trackers still hold the pre-prepare values.
+    //    Invalidate every tracker; the push itself runs in the first call (6b),
+    //    after a setState() that lands between here and setActive(), so the
+    //    engine never takes the pre-load values first (B4, BR-224: a fresh
+    //    instance pushes its parameter set once, in its first call). lastSeedIndex_
+    //    was recorded above, so the seed is not live-reseeded.
+    pushAllSurfaces(Scope::PresetLoad);
+    // 6b. P-10 (R13 (a)): the re-prepared engine and cavern take every value,
+    //     the macro vector, apply and the cavern targets from the push step,
+    //     which runs once at the next call on this request (nothing pushes at a
+    //     bare block start now).
     //     Then rewind the slicer and arm the first-block gain snap.
     slicer_->requestParamPush();
     (*slicer_).reset();  // dereferenced: readability-ambiguous-smartptr-reset-call

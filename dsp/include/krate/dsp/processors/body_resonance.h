@@ -13,6 +13,14 @@
 //         -> radiation HPF (12 dB/oct biquad)
 //         -> dry/wet mix -> output
 //
+// Control rate (block-rate audit T6.17, BR-059, design 2.19): process() advances
+// the size and material smoothers every sample and, on the ticks of an absolute
+// ControlClock (32 samples at 44.1 kHz, the same time at every rate),
+// re-interpolates the modes and smooths the pole / zero values toward them.
+// processBlock() is a loop of process(), so the output does not depend on how
+// the input is cut into calls. The first setParams() after prepare() / reset()
+// starts the body on its values (no sweep from the 0.5 / 0.5 defaults).
+//
 // Constitution Compliance:
 // - Principle II: Real-Time Safety (noexcept, zero allocations in process)
 // - Principle III: Modern C++ (constexpr, RAII, C++20)
@@ -25,6 +33,7 @@
 #pragma once
 
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/core/audio_constants.h>
@@ -146,52 +155,28 @@ public:
         materialSmoother_.configure(5.0f, sampleRate_);
         mixSmoother_.configure(5.0f, sampleRate_);
 
-        // Snap to defaults
-        sizeSmoother_.snapTo(0.5f);
-        materialSmoother_.snapTo(0.5f);
-        mixSmoother_.snapTo(0.0f);
+        // The control clock: kBodyControlIntervalAtRef samples at 44.1 kHz, the
+        // same time at every rate (T6.17).
+        controlClock_.prepare(ControlClock::referenceTime(kBodyControlIntervalAtRef, sampleRate));
 
-        // Compute smoothing coefficient for per-block pole/zero interpolation
-        // ~5ms at the given sample rate, applied once per block (~32 samples)
-        smoothCoeff_ = std::exp(-5000.0f / (5.0f * sampleRate_));
+        // Per-tick pole/zero smoothing coefficient: a time constant of
+        // kBodyModalSmoothTauSec at every rate, whatever the tick length.
+        smoothCoeff_ = static_cast<float>(
+            std::exp(-controlClock_.secondsPerTick(sampleRate) / kBodyModalSmoothTauSec));
 
-        // Initialize modal parameters
-        interpolateModes(0.5f, 0.5f);
-
-        // Snap current R/theta to targets (no smoothing on first prepare)
-        for (size_t i = 0; i < kBodyModeCount; ++i) {
-            currentR_[i] = targetR_[i];
-            currentTheta_[i] = targetTheta_[i];
-            currentGain_[i] = targetGain_[i];
-        }
-
-        // Build initial biquad coefficients
-        updateModalBiquads();
-
-        // Compute FDN parameters
-        computeFDNDelayLengths(0.5f);
-        computeAbsorptionCoeffs(0.5f);
-
-        // Compute crossover
-        updateCrossover(0.5f);
-        crossoverAlpha_ = targetCrossoverAlpha_;  // Snap on init
-
-        // Compute radiation HPF
-        computeRadiationHPF();
-
-        // Compute coupling filter
-        updateCouplingFilter(0.5f);
-
-        // Reset all state
+        // Parameter state at the prepared defaults (size 0.5, material 0.5,
+        // mix 0), then all filter state cleared
         reset();
 
-        prevSize_ = 0.5f;
-        prevMaterial_ = 0.5f;
         prepared_ = true;
     }
 
-    /// @brief Reset all filter states and delay buffers.
+    /// @brief Reset all filter states and delay buffers, and return the
+    /// parameter state to the prepared defaults (a reset object renders what a
+    /// freshly prepared one renders, design 2.20).
     void reset() noexcept {
+        restorePreparedParams();
+
         // Reset modal biquads
         for (auto& bq : modalBiquads_) {
             bq.reset();
@@ -224,6 +209,9 @@ public:
     [[nodiscard]] double modeRadiusForTest(size_t i) const noexcept { return currentR_[i]; }
     [[nodiscard]] double modeTargetRadiusForTest(size_t i) const noexcept { return targetR_[i]; }
 
+    /// @brief Mode i's smoothed pole angle in radians per sample (tests only).
+    [[nodiscard]] double modeThetaForTest(size_t i) const noexcept { return currentTheta_[i]; }
+
     // =========================================================================
     // Parameters
     // =========================================================================
@@ -233,6 +221,16 @@ public:
         size = std::clamp(size, 0.0f, 1.0f);
         material = std::clamp(material, 0.0f, 1.0f);
         mix = std::clamp(mix, 0.0f, 1.0f);
+
+        // First use after prepare() / reset(): the body starts on these values,
+        // computed with current = target as prepare() does for its defaults.
+        // The mix still glides from 0.
+        if (!paramsPrimed_) {
+            sizeSmoother_.snapTo(size);
+            materialSmoother_.snapTo(material);
+            applyShapeNow(size, material);
+            paramsPrimed_ = true;
+        }
 
         sizeSmoother_.setTarget(size);
         materialSmoother_.setTarget(material);
@@ -245,6 +243,16 @@ public:
 
     /// @brief Process a single sample (FR-002).
     [[nodiscard]] float process(float input) noexcept {
+        // Size and material advance per sample; the coefficient work runs on
+        // the control clock's ticks (before the bypass, so the state when Mix
+        // rises does not depend on how the calls were cut)
+        const float size = sizeSmoother_.process();
+        const float material = materialSmoother_.process();
+        if (controlClock_.atTick()) {
+            controlTick(size, material);
+        }
+        controlClock_.advance(1);
+
         // Advance mix smoother per sample
         const float mix = mixSmoother_.process();
 
@@ -295,15 +303,74 @@ public:
             return;
         }
 
-        // Per-block coefficient update
-        const float size = sizeSmoother_.process();
-        const float material = materialSmoother_.process();
+        // Per-sample processing: the coefficient updates run on the control
+        // clock inside process(), so a block renders what process() renders
+        for (size_t i = 0; i < numSamples; ++i) {
+            output[i] = process(input[i]);
+        }
+    }
 
-        // Advance smoothers for the rest of the block
-        sizeSmoother_.advanceSamples(numSamples > 1 ? numSamples - 1 : 0);
-        materialSmoother_.advanceSamples(numSamples > 1 ? numSamples - 1 : 0);
+private:
+    // =========================================================================
+    // Control rate (T6.17, design 2.19 / 2.20)
+    // =========================================================================
 
-        // Check if parameters changed
+    /// Control interval at the 44.1 kHz reference (the documented ~32-sample cadence).
+    static constexpr std::size_t kBodyControlIntervalAtRef = 32;
+
+    /// Time constant of the per-tick pole/zero smoothing, in seconds.
+    static constexpr double kBodyModalSmoothTauSec = 0.032;
+
+    /// A smoothed pole/zero value is at its target within this distance.
+    static constexpr double kBodyModalSettleEpsilon = 1e-7;
+
+    /// Computes every size- and material-dependent coefficient with current = target.
+    void applyShapeNow(float size, float material) noexcept {
+        interpolateModes(size, material);
+
+        // Snap current R/theta to targets (no smoothing)
+        for (size_t i = 0; i < kBodyModeCount; ++i) {
+            currentR_[i] = targetR_[i];
+            currentTheta_[i] = targetTheta_[i];
+            currentGain_[i] = targetGain_[i];
+        }
+
+        // Build biquad coefficients
+        updateModalBiquads();
+
+        // Compute FDN parameters
+        computeFDNDelayLengths(size);
+        computeAbsorptionCoeffs(material);
+
+        // Compute crossover
+        updateCrossover(size);
+        crossoverAlpha_ = targetCrossoverAlpha_;  // Snap
+
+        // Compute radiation HPF
+        computeRadiationHPF();
+
+        // Compute coupling filter
+        updateCouplingFilter(material);
+
+        prevSize_ = size;
+        prevMaterial_ = material;
+        modalSettled_ = true;
+    }
+
+    /// The parameter state prepare() leaves: size and material 0.5, mix 0, the
+    /// clock rewound, the next setParams() a first use.
+    void restorePreparedParams() noexcept {
+        sizeSmoother_.snapTo(0.5f);
+        materialSmoother_.snapTo(0.5f);
+        mixSmoother_.snapTo(0.0f);
+        applyShapeNow(0.5f, 0.5f);
+        controlClock_.reset();
+        paramsPrimed_ = false;
+    }
+
+    /// One control tick: re-interpolate on a size / material move, then smooth
+    /// the pole/zero values while they are not at their targets.
+    void controlTick(float size, float material) noexcept {
         constexpr float kParamEpsilon = 1e-6f;
         const bool sizeChanged =
             std::abs(size - prevSize_) > kParamEpsilon;
@@ -323,19 +390,15 @@ public:
 
             prevSize_ = size;
             prevMaterial_ = material;
+            modalSettled_ = false;
         }
 
-        // Smooth pole/zero toward targets
-        smoothModalParams();
-        updateModalBiquads();
-
-        // Per-sample processing
-        for (size_t i = 0; i < numSamples; ++i) {
-            output[i] = process(input[i]);
+        if (!modalSettled_) {
+            // Smooth pole/zero toward targets
+            smoothModalParams();
+            updateModalBiquads();
         }
     }
-
-private:
     // =========================================================================
     // Impulse-Invariant Biquad Design (FR-008)
     // =========================================================================
@@ -461,7 +524,19 @@ private:
     // =========================================================================
 
     void smoothModalParams() noexcept {
+        // A value has arrived when it is within kBodyModalSettleEpsilon of its
+        // target, or when the float step no longer moves it (it stalls short of
+        // the target by up to a few ulps / (1 - smoothCoeff_)). When every value
+        // has arrived, all snap exactly and the per-tick smoothing stops until
+        // the targets move again (T6.17).
+        const auto arrived = [](double before, double now, double target) noexcept {
+            return now == before || std::abs(target - now) <= kBodyModalSettleEpsilon;
+        };
+        bool settled = true;
         for (size_t i = 0; i < kBodyModeCount; ++i) {
+            const double rBefore = currentR_[i];
+            const float thetaBefore = currentTheta_[i];
+            const float gainBefore = currentGain_[i];
             // Double (T5.72): in float the step dropped under half an ulp of R ~ 1 before R
             // arrived, leaving the decay rate up to 5.7 % off at 192 kHz (0.55 % at 44.1 kHz).
             currentR_[i] += (1.0 - static_cast<double>(smoothCoeff_)) *
@@ -470,10 +545,26 @@ private:
                                 (targetTheta_[i] - currentTheta_[i]);
             currentGain_[i] += (1.0f - smoothCoeff_) *
                                (targetGain_[i] - currentGain_[i]);
+            settled = settled &&
+                      arrived(rBefore, currentR_[i], targetR_[i]) &&
+                      arrived(thetaBefore, currentTheta_[i], targetTheta_[i]) &&
+                      arrived(gainBefore, currentGain_[i], targetGain_[i]);
         }
         // Smooth crossover alpha to prevent clicks during size sweeps
+        const float alphaBefore = crossoverAlpha_;
         crossoverAlpha_ += (1.0f - smoothCoeff_) *
                            (targetCrossoverAlpha_ - crossoverAlpha_);
+        settled = settled && arrived(alphaBefore, crossoverAlpha_, targetCrossoverAlpha_);
+
+        if (settled) {
+            for (size_t i = 0; i < kBodyModeCount; ++i) {
+                currentR_[i] = targetR_[i];
+                currentTheta_[i] = targetTheta_[i];
+                currentGain_[i] = targetGain_[i];
+            }
+            crossoverAlpha_ = targetCrossoverAlpha_;
+            modalSettled_ = true;
+        }
     }
 
     void updateModalBiquads() noexcept {
@@ -698,6 +789,12 @@ private:
     OnePoleSmoother sizeSmoother_;
     OnePoleSmoother materialSmoother_;
     OnePoleSmoother mixSmoother_;
+
+    // Control rate (T6.17): the absolute clock of the coefficient updates, the
+    // first-use snap flag and whether the pole/zero values are at their targets
+    ControlClock controlClock_;
+    bool paramsPrimed_ = false;
+    bool modalSettled_ = true;
 
     // Configuration
     float sampleRate_ = 44100.0f;

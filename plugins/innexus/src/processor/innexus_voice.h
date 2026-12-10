@@ -241,6 +241,10 @@ struct InnexusVoice
         freezeRecoverySamplesRemaining = 0;
         transitionSamplesRemaining = 0;
         transitionLengthSamples = 0;
+        // A never-used voice has no frame (BR-192)
+        morphedFrame = {};
+        morphedResidualFrame = {};
+        lastGoodFrame = {};
         oscillatorBank.reset();
         residualSynth.reset();
         modalResonator.reset();

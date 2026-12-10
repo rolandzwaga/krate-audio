@@ -114,6 +114,9 @@ public:
     /// @param mode New latency mode
     void setLatencyMode(LatencyMode mode) noexcept;
 
+    /// The latency mode the pipeline runs in (the last setLatencyMode / prepare).
+    [[nodiscard]] LatencyMode getLatencyMode() const noexcept { return latencyMode_; }
+
     /// Enable or disable spectral coring residual computation.
     /// When disabled, coringEstimator_.estimateResidual() is skipped.
     /// ~10% CPU reduction when disabled.

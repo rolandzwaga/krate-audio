@@ -24,6 +24,9 @@ namespace Gradus {
 
 class AuditionVoice {
 public:
+    /// The release time after a note-off (the processor's getTailSamples reads it, BR-136).
+    static constexpr float kReleaseMs = 30.0f;
+
     void prepare(double sampleRate) noexcept {
         sampleRate_ = sampleRate;
         // Above 44.1 kHz the saw / square edges roll off in Hz as at 44.1 kHz (B3, BR-200).
@@ -129,6 +132,11 @@ public:
         active_ = false;
     }
 
+    /// @brief The oscillator back at phase 0, as after prepare(); its waveform and frequency stay. The activation reset
+    /// (Processor::setActive(true)) calls it so a re-activated monitor sounds as a fresh one (BR-128); reset() keeps the
+    /// phase, a steal restarts the envelope only.
+    void resetOscillatorPhase() noexcept { osc_.reset(); }
+
     [[nodiscard]] bool isActive() const noexcept { return active_; }
 
 private:
@@ -137,7 +145,6 @@ private:
     // Envelope timing constants
     static constexpr float kAttackMs = 2.0f;
     static constexpr float kSustainLevel = 0.6f;
-    static constexpr float kReleaseMs = 30.0f;
 
     Krate::DSP::PolyBlepOscillator osc_;
     double sampleRate_ = 44100.0;

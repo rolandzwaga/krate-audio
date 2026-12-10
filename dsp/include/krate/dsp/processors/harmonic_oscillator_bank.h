@@ -205,6 +205,10 @@ public:
 
         detuneRateMatch_ = detuneReferenceRate_ > 0.0 && sampleRate != detuneReferenceRate_;
 
+        // A prepared bank renders like a fresh one (BR-192); reset() keeps the noise
+        // sequence running, since consumers call it per note or strike.
+        noiseState_ = kNoiseSeed;
+
         reset();
         prepared_ = true;
     }
@@ -1462,7 +1466,8 @@ private:
     }
 
     // --- Noise generator for bandwidth enhancement ---
-    uint32_t noiseState_ = 12345u;        ///< LCG state for noise generation
+    static constexpr uint32_t kNoiseSeed = 12345u; ///< noiseState_ of a fresh bank, restored by prepare()
+    uint32_t noiseState_ = kNoiseSeed;    ///< LCG state for noise generation
 
     // Per-partial 4th-order Chebyshev Type I LP filter at 500 Hz (1 dB ripple).
     // 2 biquad stages with shared coefficients and per-partial state.

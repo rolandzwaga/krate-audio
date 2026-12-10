@@ -184,6 +184,7 @@ add_executable(dsp_processors_tests
     unit/processors/true_peak_limiter_partition_test.cpp   # block-rate T3.13: Membrum's bus limiter, cut per slice
     unit/processors/ducking_processor_test.cpp
     unit/processors/noise_generator_test.cpp
+    unit/processors/noise_generator_reset_test.cpp   # block-rate T6.3: reset() restores one fixed state (BR-159)
     unit/processors/midside_processor_test.cpp
     unit/processors/diffusion_network_test.cpp
     unit/processors/pitch_shift_processor_test.cpp
@@ -271,6 +272,8 @@ add_executable(dsp_processors_tests
     unit/processors/arpeggiator_core_step_clock_test.cpp
     # Block-rate audit T2.18: time kept at the event cap, late strum / humanize NoteOns deferred, under partitions
     unit/processors/arpeggiator_core_partition_test.cpp
+    # Block-rate audit T6.5 (BR-199, BR-128): prepare / the activation reset start the PRNGs from their seeds
+    unit/processors/arpeggiator_core_reconfigure_test.cpp
     # Ruinae audit T3.5 (R-106, R-015): tempo-derived step lengths round; built here under the executable's
     # fast-math flags (deliberately not in the per-file IEEE list) and again in dsp_ieee_tests
     unit/processors/step_duration_rounding_test.cpp
@@ -398,6 +401,7 @@ add_executable(dsp_systems_tests
     unit/systems/character_processor_partition_test.cpp
     unit/systems/character_processor_digital_ramping_test.cpp
     unit/systems/character_processor_bbd_stereo_test.cpp
+    unit/systems/character_processor_reset_test.cpp   # block-rate T6.3: noise after reset() (BR-159)
     # Vorago lever bounds sentinels, shard-balance slot 1 of 5: the part TUs sit at spread
     # positions on purpose (see unit/systems/vorago_lever_bounded_arms.h); keep them apart.
     unit/systems/vorago_lever_bounded_part1_test.cpp
@@ -405,6 +409,7 @@ add_executable(dsp_systems_tests
     unit/systems/tap_manager_test.cpp
     unit/systems/flexible_feedback_network_test.cpp
     unit/systems/granular_engine_test.cpp
+    unit/systems/granular_reset_equals_fresh_test.cpp
     unit/systems/amp_channel_test.cpp
     unit/systems/tape_machine_test.cpp
     unit/systems/fuzz_pedal_test.cpp

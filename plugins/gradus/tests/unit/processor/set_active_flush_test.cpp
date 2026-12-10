@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "vst_param_changes.h"
@@ -266,4 +267,132 @@ TEST_CASE("setActive(false) does not strand pending MIDI-delay echoes",
 
     h.proc->setActive(false);
     h.proc->terminate();
+}
+
+// ==============================================================================
+// Block-rate audit T6.5: a re-activation resets the arp as a fresh instance is (BR-128), and a re-setup at another
+// rate plays the fresh random pattern (BR-199).
+// ==============================================================================
+
+namespace {
+
+int totalNoteOns(const Harness& h)
+{
+    int total = 0;
+    for (const int n : h.onCount) total += n;
+    return total;
+}
+
+struct TimedNoteOn {
+    int64 position;
+    int16 pitch;
+    bool operator==(const TimedNoteOn&) const = default;
+};
+
+/// One block of `numSamples` (at most kBlockSize) through the Harness, collecting NoteOns at their position since
+/// `clock` (advanced by the block).
+void runShortBlock(Harness& h, int32 numSamples, int64& clock, std::vector<TimedNoteOn>& noteOns,
+                   IParameterChanges* params = nullptr)
+{
+    h.outEvents.clear();
+    h.data.numSamples = numSamples;
+    h.data.inputParameterChanges = params ? params : &h.noParams;
+    h.proc->process(h.data);
+    h.inEvents.clear();
+    const int32 count = h.outEvents.getEventCount();
+    for (int32 i = 0; i < count; ++i) {
+        Event e{};
+        if (h.outEvents.getEvent(i, e) != kResultTrue) continue;
+        if (e.type == Event::kNoteOnEvent) noteOns.push_back({clock + e.sampleOffset, e.noteOn.pitch});
+    }
+    h.ctx.projectTimeSamples += numSamples;
+    clock += numSamples;
+}
+
+constexpr double kRandomModeNorm = 6.0 / 11.0;  // ArpMode::Random = index 6 of Gradus's 12 modes
+
+std::vector<TimedNoteOn> playRandomTriadAt96k(Harness& h)
+{
+    Krate::Test::ParameterChanges params;
+    params.add(kArpModeId, kRandomModeNorm);
+    h.ctx.projectTimeSamples = 0;
+    h.noteOn(60);
+    h.noteOn(64);
+    h.noteOn(67);
+    int64 clock = 0;
+    std::vector<TimedNoteOn> noteOns;
+    runShortBlock(h, 64, clock, noteOns, &params);
+    for (int b = 1; b < 4 * 96000 / 64; ++b) runShortBlock(h, 64, clock, noteOns);  // 4 s: 16 steps of the 1/8 default
+    return noteOns;
+}
+
+}  // namespace
+
+TEST_CASE("BR-128: a key held across deactivation does not keep the arp running",
+          "[processor][gradus][lifecycle][BR-128]")
+{
+    Harness h;
+    h.proc->setActive(true);
+    h.noteOn(60);  // never released
+    h.runBlocks(8);
+    REQUIRE(totalNoteOns(h) > 0);
+
+    h.proc->setActive(false);
+    h.proc->setActive(true);  // no setupProcessing in between
+    h.runBlock();
+    INFO("outstanding after reactivation + one block: " << h.outstanding());
+    REQUIRE(h.outstanding() == 0);
+
+    const int noteOnsBefore = totalNoteOns(h);
+    h.runBlocks(static_cast<int>(2.0 * kSampleRate) / kBlockSize);
+    INFO("NoteOns emitted after the first block of the re-activation: " << totalNoteOns(h) - noteOnsBefore);
+    CHECK(totalNoteOns(h) == noteOnsBefore);
+
+    h.proc->setActive(false);
+    h.proc->terminate();
+}
+
+TEST_CASE("BR-199: re-setup at another rate plays the fresh random pattern",
+          "[processor][gradus][lifecycle][BR-199]")
+{
+    Harness live;
+    live.proc->setActive(true);
+    Krate::Test::ParameterChanges params;
+    params.add(kArpModeId, kRandomModeNorm);
+    live.noteOn(60);
+    live.noteOn(64);
+    live.noteOn(67);
+    live.runBlock(&params);
+    live.runBlocks(static_cast<int>(2.0 * kSampleRate) / kBlockSize);
+    REQUIRE(totalNoteOns(live) > 8);
+
+    live.proc->setActive(false);
+    live.reconfigure(96000.0, 64);
+    live.proc->setActive(true);
+    const auto liveNoteOns = playRandomTriadAt96k(live);
+
+    Harness fresh;
+    fresh.reconfigure(96000.0, 64);
+    fresh.proc->setActive(true);
+    const auto freshNoteOns = playRandomTriadAt96k(fresh);
+
+    REQUIRE(freshNoteOns.size() > 8);
+    size_t firstDiff = 0;
+    while (firstDiff < liveNoteOns.size() && firstDiff < freshNoteOns.size()
+           && liveNoteOns[firstDiff] == freshNoteOns[firstDiff])
+        ++firstDiff;
+    INFO("live " << liveNoteOns.size() << " NoteOns, fresh " << freshNoteOns.size() << "; first difference at NoteOn "
+                 << firstDiff
+                 << (firstDiff < liveNoteOns.size() && firstDiff < freshNoteOns.size()
+                         ? " (live pitch " + std::to_string(liveNoteOns[firstDiff].pitch) + " at "
+                               + std::to_string(liveNoteOns[firstDiff].position) + ", fresh pitch "
+                               + std::to_string(freshNoteOns[firstDiff].pitch) + " at "
+                               + std::to_string(freshNoteOns[firstDiff].position) + ")"
+                         : std::string()));
+    CHECK(liveNoteOns == freshNoteOns);
+
+    live.proc->setActive(false);
+    live.proc->terminate();
+    fresh.proc->setActive(false);
+    fresh.proc->terminate();
 }

@@ -42,6 +42,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 
 namespace Krate::DSP {
@@ -118,6 +119,8 @@ public:
     static constexpr float kDefaultCrossFeedback = 1.0f; ///< Default cross-feedback (full ping-pong)
     static constexpr float kDefaultWidth = 100.0f;       ///< Default width (natural stereo)
     static constexpr float kDefaultMix = 0.5f;           ///< Default mix
+    static constexpr float kDefaultModulationDepth = 0.0f; ///< Default modulation depth (off)
+    static constexpr float kDefaultModulationRate = 1.0f;  ///< Default modulation rate (Hz)
     static constexpr float kSmoothingTimeMs = 20.0f;     ///< Parameter smoothing (FR-026)
     static constexpr size_t kMaxDryBufferSize = 8192;    ///< Max samples for dry buffer
 
@@ -149,6 +152,7 @@ public:
     /// @param maxDelayMs Maximum delay time in milliseconds
     /// @post Ready for process() calls
     void prepare(double sampleRate, size_t maxBlockSize, float maxDelayMs) noexcept {
+        restoreConstructionSettings();
         sampleRate_ = sampleRate;
         maxBlockSize_ = maxBlockSize;
         maxDelayMs_ = std::min(maxDelayMs, kMaxDelayMs);
@@ -557,6 +561,28 @@ private:
         }
     }
 
+    /// @brief Return every member a setter writes to its construction value, and the
+    /// LFOs setModulationRate() configures to never-used ones (block-rate design 2.20,
+    /// BR-162): a re-prepared delay then glides to its owner's parameters as a fresh
+    /// one does. prepare() only; reset() keeps the held values (a mode switch).
+    void restoreConstructionSettings() noexcept {
+        std::destroy_at(&lfoL_);
+        std::construct_at(&lfoL_);
+        std::destroy_at(&lfoR_);
+        std::construct_at(&lfoR_);
+        delayTimeMs_ = kDefaultDelayMs;
+        feedback_ = kDefaultFeedback;
+        crossFeedback_ = kDefaultCrossFeedback;
+        width_ = kDefaultWidth;
+        mix_ = kDefaultMix;
+        modulationDepth_ = kDefaultModulationDepth;
+        modulationRate_ = kDefaultModulationRate;
+        timeMode_ = TimeMode::Free;
+        noteValue_ = NoteValue::Quarter;
+        noteModifier_ = NoteModifier::None;
+        lrRatio_ = LRRatio::OneToOne;
+    }
+
     /// @brief Read at the multipliers of lrRatio_ at once, ending any ratio crossfade
     void snapRatio() noexcept {
         activeRatio_ = lrRatio_;
@@ -629,8 +655,8 @@ private:
     float crossFeedback_ = kDefaultCrossFeedback;
     float width_ = kDefaultWidth;
     float mix_ = kDefaultMix;
-    float modulationDepth_ = 0.0f;
-    float modulationRate_ = 1.0f;
+    float modulationDepth_ = kDefaultModulationDepth;
+    float modulationRate_ = kDefaultModulationRate;
 
     // Mode selections
     TimeMode timeMode_ = TimeMode::Free;

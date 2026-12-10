@@ -28,6 +28,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <random>
+#include <utility>
 #include <span>
 #include <string>
 #include <vector>
@@ -120,20 +122,21 @@ constexpr std::size_t kTotalSamples = 192000;
 /// carries no information.
 constexpr std::size_t kReferenceBlock = 512;
 
-/// {1, 7, 64, 65, 512, 2048, 4096}. 65 puts a partition boundary strictly
+/// {1, 7, 64, 65, 512, 2048, 4096, 8192}. 65 puts a partition boundary strictly
 /// INSIDE a 64-sample control chunk (SeraphisEngine::kControlChunkSamples = 64,
-/// seraphis_engine.h:132) and 4096 is the only partition above
-/// kMaxBlockSamples = 2048 (:134), i.e. the only one that enters FR-026's
+/// seraphis_engine.h:132) and 4096 and 8192 are the partitions above
+/// kMaxBlockSamples = 2048 (:134), i.e. the ones that enter FR-026's
 /// sub-division branch. Both facts are ASSERTED below, not assumed.
-constexpr std::size_t kPartitions[] = {1, 7, 64, 65, 512, 2048, 4096};
+constexpr std::size_t kPartitions[] = {1, 7, 64, 65, 512, 2048, 4096, 8192};
 
 /// Every position is a non-multiple of every partition above 1, so no event
 /// ever lands on a block boundary in any partition (asserted below).
 ///
-/// NOTE (SC-008, deliberate): the script carries NO parameter automation. VST3
-/// delivers parameter queues per HOST BLOCK, so a re-partitioned automation lane
-/// is a different lane by construction and any comparison across partitions
-/// would fail a correct implementation.
+/// B1 (block-rate audit): a host delivers the SAME automation curve to every
+/// partition, cut into the blocks it happens to use, and a correct plugin
+/// renders the same samples. The note script below carries no automation; the
+/// automation leg (Seraphis_ProcessorBlockSizeInvarianceAutomation) adds it
+/// through the host model of design 7 (BlockEdgeKnots).
 constexpr ScriptEvent kScript[] = {
     {.position = 1000, .noteOn = true, .pitch = 60, .velocity = 0.80f},
     {.position = 13337, .noteOn = true, .pitch = 64, .velocity = 0.60f},
@@ -149,49 +152,160 @@ struct Render {
     std::vector<float> right;
 };
 
-/// One complete 4 s render through Processor::process() at `blockSize`.
+/// One segment of an automation lane in ABSOLUTE sample time: a ramp from `v0`
+/// at `p0` to `v1` at `p1`, or (p0 == p1) a single point / step at `p0`.
+struct Seg {
+    std::size_t p0;
+    std::size_t p1;
+    double v0;
+    double v1;
+    Seg(std::size_t from, std::size_t to, double a, double b) : p0(from), p1(to), v0(a), v1(b) {}
+};
+
+/// All segments of one parameter, ascending and non-overlapping.
+struct Lane {
+    Steinberg::Vst::ParamID id;
+    std::vector<Seg> segs;
+    Lane(Steinberg::Vst::ParamID paramId, std::vector<Seg> segments)
+        : id(paramId), segs(std::move(segments)) {}
+};
+
+/// A zero-length process() call at an absolute position, with the points it
+/// carries (all at offset 0).
+struct ZeroCall {
+    std::size_t position;
+    std::vector<std::pair<Steinberg::Vst::ParamID, double>> points;
+    explicit ZeroCall(std::size_t at) : position(at) {}
+};
+
+struct Automation {
+    std::vector<Lane> lanes;
+    std::vector<ZeroCall> zeroCalls;  ///< ascending
+};
+
+struct PlanSpec {
+    std::vector<std::size_t> pattern;  ///< block sizes, repeated to the end
+    std::size_t maxBlock;              ///< the setupProcessing maximum
+    PlanSpec(std::vector<std::size_t> blocks, std::size_t maximum)
+        : pattern(std::move(blocks)), maxBlock(maximum) {}
+};
+
+/// The host model for a ramp (design 7, BlockEdgeKnots): for every host block a
+/// segment covers, a point at max(blockStart, p0) and one at
+/// min(blockEnd - 1, p1), on the line between the ramp's end values.
+void addLanePoints(SeraphisTest::ParameterChanges& params, const Lane& lane, std::size_t blockStart,
+                   std::size_t blockEnd) {
+    const auto point = [&](std::size_t at, double v, SeraphisTest::MultiPointParamValueQueue*& q) {
+        if (q == nullptr) {
+            q = &params.addQueue(lane.id);
+        }
+        q->addTestPoint(static_cast<Steinberg::int32>(at - blockStart), v);
+    };
+    SeraphisTest::MultiPointParamValueQueue* q = nullptr;
+    for (const Seg& s : lane.segs) {
+        if (s.p0 > blockEnd - 1u || s.p1 < blockStart) {
+            continue;
+        }
+        const std::size_t a = std::max(blockStart, s.p0);
+        const std::size_t b = std::min(blockEnd - 1u, s.p1);
+        const auto at = [&](std::size_t x) {
+            if (s.p1 == s.p0) {
+                return s.v1;
+            }
+            return s.v0 + (s.v1 - s.v0) * static_cast<double>(x - s.p0) /
+                              static_cast<double>(s.p1 - s.p0);
+        };
+        point(a, at(a), q);
+        if (b != a) {
+            point(b, at(b), q);
+        }
+    }
+}
+
+/// One complete 4 s render through Processor::process(). `plan.pattern` is the
+/// host's block sizes (repeated), `plan.maxBlock` the declared maximum. Every
+/// block is cut at a zero-length call position, where the call is made.
 ///
 /// The fixture (and with it the ~33 MB of per-voice capture rings the engine
 /// allocates at prepare) is destroyed when this returns, so at most one engine
-/// is alive at a time even though seven partitions are rendered.
-[[nodiscard]] Render renderAtBlockSize(std::size_t blockSize) {
+/// is alive at a time.
+[[nodiscard]] Render renderPlan(const PlanSpec& plan, const Automation* automation,
+                                bool tempoSynced) {
     SeraphisTest::ProcessorFixture fx;
-    REQUIRE(fx.prepare(kSampleRate, static_cast<Steinberg::int32>(blockSize)) ==
+    REQUIRE(fx.prepare(kSampleRate, static_cast<Steinberg::int32>(plan.maxBlock)) ==
             Steinberg::kResultOk);
-
-    // ceil: a partition that does not divide kTotalSamples renders one extra
-    // block, and the comparison then truncates to kTotalSamples. The render is
-    // causal, so the trailing partial block cannot influence what is compared.
-    const std::size_t numBlocks = (kTotalSamples + blockSize - 1u) / blockSize;
-
-    fx.renderBlocks(numBlocks, blockSize,
-                    [blockSize](std::size_t b, Krate::Test::EventList& events,
-                                SeraphisTest::ParameterChanges& /*params*/) {
-                        const std::size_t blockStart = b * blockSize;
-                        for (const ScriptEvent& e : kScript) {
-                            if (e.position < blockStart || e.position >= blockStart + blockSize) {
-                                continue;
-                            }
-                            const auto offset =
-                                static_cast<Steinberg::int32>(e.position - blockStart);
-                            if (e.noteOn) {
-                                events.addNoteOn(e.pitch, e.velocity, offset);
-                            } else {
-                                events.addNoteOff(e.pitch, offset);
-                            }
-                        }
-                    });
-
-    REQUIRE(fx.capturedL.size() >= kTotalSamples);
-    REQUIRE(fx.capturedR.size() >= kTotalSamples);
-    REQUIRE(fx.checkCanaries());
+    if (tempoSynced) {
+        fx.setTempo(120.0, 4, 4, true, true);
+    }
 
     Render out;
-    out.left.assign(fx.capturedL.begin(),
-                    fx.capturedL.begin() + static_cast<std::ptrdiff_t>(kTotalSamples));
-    out.right.assign(fx.capturedR.begin(),
-                     fx.capturedR.begin() + static_cast<std::ptrdiff_t>(kTotalSamples));
+    out.left.reserve(kTotalSamples + 8192u);
+    out.right.reserve(kTotalSamples + 8192u);
+
+    std::size_t pos = 0;
+    std::size_t patternIndex = 0;
+    std::size_t zeroIndex = 0;
+    while (pos < kTotalSamples) {
+        if (automation != nullptr && zeroIndex < automation->zeroCalls.size() &&
+            automation->zeroCalls[zeroIndex].position == pos) {
+            for (const auto& [id, value] : automation->zeroCalls[zeroIndex].points) {
+                fx.params.addQueue(id).addTestPoint(0, value);
+            }
+            REQUIRE(fx.processBlock(0) == Steinberg::kResultOk);
+            ++zeroIndex;
+        }
+        std::size_t n = plan.pattern[patternIndex % plan.pattern.size()];
+        ++patternIndex;
+        if (automation != nullptr && zeroIndex < automation->zeroCalls.size() &&
+            pos + n > automation->zeroCalls[zeroIndex].position) {
+            n = automation->zeroCalls[zeroIndex].position - pos;
+        }
+        for (const ScriptEvent& e : kScript) {
+            if (e.position < pos || e.position >= pos + n) {
+                continue;
+            }
+            const auto offset = static_cast<Steinberg::int32>(e.position - pos);
+            if (e.noteOn) {
+                fx.events.addNoteOn(e.pitch, e.velocity, offset);
+            } else {
+                fx.events.addNoteOff(e.pitch, offset);
+            }
+        }
+        if (automation != nullptr) {
+            for (const Lane& lane : automation->lanes) {
+                addLanePoints(fx.params, lane, pos, pos + n);
+            }
+        }
+        REQUIRE(fx.processBlock(static_cast<Steinberg::int32>(n)) == Steinberg::kResultOk);
+        out.left.insert(out.left.end(), fx.audioL(), fx.audioL() + n);
+        out.right.insert(out.right.end(), fx.audioR(), fx.audioR() + n);
+        pos += n;
+    }
+
+    REQUIRE(out.left.size() >= kTotalSamples);
+    REQUIRE(fx.checkCanaries());
+    out.left.resize(kTotalSamples);
+    out.right.resize(kTotalSamples);
     return out;
+}
+
+/// One complete 4 s render at a fixed `blockSize` (declared maximum = blockSize).
+[[nodiscard]] Render renderAtBlockSize(std::size_t blockSize) {
+    return renderPlan(PlanSpec{{blockSize}, blockSize}, nullptr, false);
+}
+
+/// 64 sizes in [1, 8192], log-uniform, from the raw engine output only
+/// (std::uniform_*_distribution differs between MSVC and libc++).
+[[nodiscard]] std::vector<std::size_t> varyingPattern() {
+    std::mt19937 rng(0x5EEDu);
+    std::vector<std::size_t> sizes;
+    sizes.reserve(64);
+    for (int i = 0; i < 64; ++i) {
+        const double u = static_cast<double>(rng() >> 8) * 0x1.0p-24;
+        const double n = std::floor(std::exp(u * std::log(8193.0)));
+        sizes.push_back(static_cast<std::size_t>(std::clamp(n, 1.0, 8192.0)));
+    }
+    return sizes;
 }
 
 }  // namespace
@@ -382,10 +496,12 @@ TEST_CASE("Seraphis_MidiEventTranslation", "[seraphis][midi]") {
         REQUIRE(65u % Krate::DSP::SeraphisEngine::kControlChunkSamples != 0u);
         REQUIRE(std::find(std::begin(kPartitions), std::end(kPartitions), std::size_t{65}) !=
                 std::end(kPartitions));
-        // 4096 is the ONLY partition above kMaxBlockSamples, i.e. the only one
-        // that exercises FR-026's sub-division branch.
+        // 4096 and 8192 are the partitions above kMaxBlockSamples, i.e. the ones
+        // that exercise FR-026's sub-division branch.
         REQUIRE(4096u > Krate::DSP::SeraphisEngine::kMaxBlockSamples);
         REQUIRE(std::find(std::begin(kPartitions), std::end(kPartitions), std::size_t{4096}) !=
+                std::end(kPartitions));
+        REQUIRE(std::find(std::begin(kPartitions), std::end(kPartitions), std::size_t{8192}) !=
                 std::end(kPartitions));
         REQUIRE(std::find(std::begin(kPartitions), std::end(kPartitions), kReferenceBlock) !=
                 std::end(kPartitions));
@@ -411,12 +527,21 @@ TEST_CASE("Seraphis_MidiEventTranslation", "[seraphis][midi]") {
         CAPTURE(referencePeak);
         REQUIRE(referencePeak > 1.0e-4f);
 
+        // The fixed partitions, then a varying sequence (prepared at 8192) and
+        // blocks of 512 under a declared maximum of 8192.
+        std::vector<PlanSpec> plans;
+        plans.reserve(std::size(kPartitions) + 1u);
         for (const std::size_t block : kPartitions) {
-            if (block == kReferenceBlock) {
-                continue;  // the reference is not compared with itself
+            if (block != kReferenceBlock) {
+                plans.emplace_back(std::vector<std::size_t>{block}, block);
             }
-            CAPTURE(block);
-            const Render got = renderAtBlockSize(block);
+        }
+        plans.emplace_back(varyingPattern(), 8192);
+        plans.emplace_back(std::vector<std::size_t>{kReferenceBlock}, 8192);
+
+        for (std::size_t planIndex = 0; planIndex < plans.size(); ++planIndex) {
+            CAPTURE(planIndex, plans[planIndex].pattern.front(), plans[planIndex].maxBlock);
+            const Render got = renderPlan(plans[planIndex], nullptr, false);
             REQUIRE(got.left.size() == kTotalSamples);
 
             // PRIMARY GATE: max absolute per-sample difference over ALL samples,
@@ -439,7 +564,8 @@ TEST_CASE("Seraphis_MidiEventTranslation", "[seraphis][midi]") {
                 Krate::DSP::TestUtils::fingerprintRender(std::span<const float>(reference.left)));
             if (!aggregate.withinTolerance()) {
                 WARN("SC-008 secondary (non-gating) fingerprint drift at block "
-                     << block << ": worstMetricRelativeError="
+                     << plans[planIndex].pattern.front() << " (plan " << planIndex
+                     << "): worstMetricRelativeError="
                      << aggregate.worstMetricRelativeError
                      << " worstSampleError=" << aggregate.worstSampleError << " "
                      << aggregate.detail);
@@ -550,4 +676,153 @@ TEST_CASE("Seraphis_ZeroLengthCallAppliesNotes", "[seraphis][midi][block-rate]")
     CAPTURE(peak, dl.worst, dl.index, dr.worst, dr.index);
     REQUIRE(dl.worst <= 1.0e-4f * peak);
     REQUIRE(dr.worst <= 1.0e-4f * peak);
+}
+
+// -----------------------------------------------------------------------------
+// Block-rate T6.15 (BR-151, bar B1): the same automation curve, cut into the
+// blocks a host happens to use, renders the same samples. Automation is placed
+// in absolute sample time and delivered through the host model of design 7
+// (addLanePoints): ramps as knots at every block they cover, a step on a list
+// parameter as one point at its offset, and a zero-length call carrying a point.
+// -----------------------------------------------------------------------------
+namespace {
+
+constexpr double kDiscreteStepNext = 1.0;  ///< Morph Travel Mode: External (0) -> Spline (1)
+
+/// The note script plus automation on a master gain ramp, two macros, a Cloud
+/// parameter, a list step and one zero-length call. `withZeroCallPoint` = false
+/// leaves the zero-length call in place (every plan is cut there) but drops the
+/// point it carries.
+[[nodiscard]] Automation makeAutomation(bool withZeroCallPoint, bool tempoSynced) {
+    Automation a;
+    a.lanes.push_back({Seraphis::kMasterGainId, {{0, 0, 0.8, 0.8}, {150011, 185001, 0.8, 0.55}}});
+    a.lanes.push_back({Seraphis::kMacroDreamId, {{0, 0, 0.3, 0.3}, {20011, 90007, 0.3, 0.9}}});
+    a.lanes.push_back({Seraphis::kMacroDissolveId,
+                       {{0, 0, 0.2, 0.2}, {50021, 120011, 0.2, 0.85}, {125003, 140009, 0.85, 0.1}}});
+    a.lanes.push_back({Seraphis::kCloudTiltId, {{0, 0, 0.5, 0.5}, {30011, 70001, 0.5, 0.8}}});
+    a.lanes.push_back({Seraphis::kMorphTravelModeId, {{61001, 61001, kDiscreteStepNext, kDiscreteStepNext}}});
+    if (tempoSynced) {
+        a.lanes.push_back({Seraphis::kMorphSyncId, {{0, 0, 1.0, 1.0}}});
+    }
+    ZeroCall z(188003);
+    if (withZeroCallPoint) {
+        z.points.emplace_back(Seraphis::kMacroDreamId, 0.5);
+    }
+    a.zeroCalls.push_back(z);
+    return a;
+}
+
+/// Every position of the automation (ramp ends, steps, the zero-length call) is
+/// a non-multiple of every partition above 1.
+void requireAutomationOffBoundaries(const Automation& a) {
+    std::vector<std::size_t> positions;
+    for (const Lane& lane : a.lanes) {
+        for (const Seg& s : lane.segs) {
+            if (s.p0 != 0) {
+                positions.push_back(s.p0);
+            }
+            if (s.p1 != 0) {
+                positions.push_back(s.p1);
+            }
+        }
+    }
+    for (const ZeroCall& z : a.zeroCalls) {
+        positions.push_back(z.position);
+    }
+    for (const std::size_t p : positions) {
+        for (const std::size_t block : kPartitions) {
+            if (block == 1u) {
+                continue;
+            }
+            CAPTURE(p, block);
+            REQUIRE(p % block != 0u);
+        }
+    }
+}
+
+[[nodiscard]] float peakOfRender(const Render& r) {
+    return std::max(maxAbs(r.left), maxAbs(r.right));
+}
+
+/// B1 bar: per channel, max |a - b| <= 1e-4 * refPeak.
+void requireNullsAgainst(const Render& reference, const Render& got, float refPeak) {
+    const DiffResult dl = maxAbsDiff(got.left, reference.left);
+    const DiffResult dr = maxAbsDiff(got.right, reference.right);
+    CAPTURE(refPeak, dl.worst, dl.index, dr.worst, dr.index);
+    REQUIRE(dl.worst <= 1.0e-4f * refPeak);
+    REQUIRE(dr.worst <= 1.0e-4f * refPeak);
+}
+
+[[nodiscard]] std::vector<PlanSpec> automationPlans(const std::vector<std::size_t>& sizes) {
+    std::vector<PlanSpec> plans;
+    plans.reserve(sizes.size() + 2u);
+    for (const std::size_t block : sizes) {
+        plans.emplace_back(std::vector<std::size_t>{block}, block);
+    }
+    plans.emplace_back(varyingPattern(), 8192);
+    plans.emplace_back(std::vector<std::size_t>{kReferenceBlock}, 8192);
+    return plans;
+}
+
+}  // namespace
+
+TEST_CASE("Seraphis_ProcessorBlockSizeInvarianceAutomation", "[seraphis][midi][block-rate]") {
+    const Automation automation = makeAutomation(true, false);
+    requireAutomationOffBoundaries(automation);
+
+    // The class-(a)-lane list step must really be a list parameter, or the
+    // single-point step below would be a Continuous jump.
+    REQUIRE(Seraphis::kMorphTravelModeId == 403u);
+
+    const PlanSpec reference512{{kReferenceBlock}, kReferenceBlock};
+    const Render reference = renderPlan(reference512, &automation, false);
+    const float refPeak = peakOfRender(reference);
+    CAPTURE(refPeak);
+    REQUIRE(refPeak > 1.0e-4f);
+
+    SECTION("non-vacuity") {
+        // The automation changes the render ...
+        const Render notesOnly = renderPlan(reference512, nullptr, false);
+        const DiffResult dl = maxAbsDiff(reference.left, notesOnly.left);
+        const DiffResult dr = maxAbsDiff(reference.right, notesOnly.right);
+        CAPTURE(dl.worst, dr.worst);
+        REQUIRE(std::max(dl.worst, dr.worst) > 1.0e-2f * refPeak);
+
+        // ... and so does the point of the zero-length call.
+        const Automation without = makeAutomation(false, false);
+        const Render noPoint = renderPlan(reference512, &without, false);
+        const DiffResult zl = maxAbsDiff(reference.left, noPoint.left);
+        const DiffResult zr = maxAbsDiff(reference.right, noPoint.right);
+        CAPTURE(zl.worst, zr.worst);
+        REQUIRE(std::max(zl.worst, zr.worst) > 0.0f);
+        REQUIRE(std::max(zl.index, zr.index) >= 188003u);
+    }
+
+    SECTION("partitions") {
+        const std::vector<PlanSpec> plans = automationPlans({1, 7, 64, 65, 2048, 4096, 8192});
+        for (std::size_t planIndex = 0; planIndex < plans.size(); ++planIndex) {
+            CAPTURE(planIndex, plans[planIndex].pattern.front(), plans[planIndex].maxBlock);
+            const Render got = renderPlan(plans[planIndex], &automation, false);
+            requireNullsAgainst(reference, got, refPeak);
+        }
+    }
+}
+
+TEST_CASE("Seraphis_ProcessorBlockSizeInvarianceAutomationSynced", "[seraphis][midi][block-rate]") {
+    // Tempo-synced travel: a constant 120 bpm with no musical position is what
+    // the fixture can deliver.
+    const Automation automation = makeAutomation(true, true);
+    const PlanSpec reference512{{kReferenceBlock}, kReferenceBlock};
+    const Render reference = renderPlan(reference512, &automation, true);
+    const float refPeak = peakOfRender(reference);
+    CAPTURE(refPeak);
+    REQUIRE(refPeak > 1.0e-4f);
+
+    const std::vector<PlanSpec> plans = {PlanSpec{{7}, 7}, PlanSpec{{4096}, 4096},
+                                         PlanSpec{varyingPattern(), 8192}};
+    for (std::size_t planIndex = 0; planIndex < plans.size(); ++planIndex) {
+        CAPTURE(planIndex, plans[planIndex].pattern.front(), plans[planIndex].maxBlock);
+        const Render got = renderPlan(plans[planIndex], &automation, true);
+        requireNullsAgainst(reference, got, refPeak);
+    }
 }

@@ -353,7 +353,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/body_resonance.h",
-      "line": 60
+      "line": 69
     },
     {
       "name": "BodyResonance",
@@ -361,7 +361,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/body_resonance.h",
-      "line": 122
+      "line": 131
     },
     {
       "name": "BowedModeBPF",
@@ -409,7 +409,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 576
+      "line": 694
     },
     {
       "name": "BrownianDrift",
@@ -745,7 +745,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1165
+      "line": 1177
     },
     {
       "name": "DelayedSpectrum",
@@ -2433,7 +2433,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1157
+      "line": 1169
     },
     {
       "name": "PeriodLine",
@@ -2529,7 +2529,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/ping_pong_delay.h",
-      "line": 108
+      "line": 109
     },
     {
       "name": "PinkNoiseFilter",
@@ -2929,7 +2929,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 1281
+      "line": 1402
     },
     {
       "name": "ReadSectionInUse",
@@ -2937,7 +2937,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 1291
+      "line": 1412
     },
     {
       "name": "Rectifier",
@@ -3089,7 +3089,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/reverse_delay.h",
-      "line": 64
+      "line": 65
     },
     {
       "name": "ReverseFeedbackProcessor",
@@ -3417,7 +3417,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/shimmer_delay.h",
-      "line": 348
+      "line": 349
     },
     {
       "name": "ShimmerFeedbackProcessor",
@@ -3425,7 +3425,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/shimmer_delay.h",
-      "line": 66
+      "line": 67
     },
     {
       "name": "SidechainFilter",

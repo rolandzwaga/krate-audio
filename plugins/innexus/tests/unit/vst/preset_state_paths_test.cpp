@@ -46,7 +46,8 @@ TEST_CASE("Innexus: one state version gate for processor and controller (T7.2)",
     CHECK(Innexus::isLoadableStateVersion(1));
     CHECK(Innexus::isLoadableStateVersion(2));
     CHECK(Innexus::isLoadableStateVersion(3));  // T9.8: one unit per field
-    for (const Steinberg::int32 version : {-1, 0, 4, 99}) {
+    CHECK(Innexus::isLoadableStateVersion(4));  // block-rate T6.17: Body Size and Body Material act
+    for (const Steinberg::int32 version : {-1, 0, 5, 99}) {
         INFO("version " << version);
         CHECK_FALSE(Innexus::isLoadableStateVersion(version));
 

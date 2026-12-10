@@ -263,10 +263,13 @@ public:
     /// @brief Initialize for processing.
     /// @param sampleRate Sample rate in Hz (clamped to >= 1000)
     /// @param maxBlockSize Maximum block size (for validation)
+    ///
+    /// Leaves the core as a never-used one is, except its configuration and the Dice overlays (a roll survives a
+    /// buffer-size change, ruling R17 (b)): every PRNG starts from its construction seed, then reset() runs.
     void prepare(double sampleRate,
                         [[maybe_unused]] size_t maxBlockSize) noexcept {
-        sampleRate_ = (sampleRate >= kMinSampleRate) ? sampleRate : kMinSampleRate;
-        stepClock_.prepare(sampleRate_);
+        applySampleRate(sampleRate);
+        reseedRandomState();
         reset();
     }
 
@@ -281,13 +284,22 @@ public:
     /// still outstanding: all timing state is reset for the new sample rate, but
     /// the note-off obligation survives to discharge on the next `processBlock`.
     void prepareRetainingPanicNoteOff(double sampleRate,
-                                             size_t maxBlockSize) noexcept {
+                                             [[maybe_unused]] size_t maxBlockSize) noexcept {
+        applySampleRate(sampleRate);
+        resetRetainingPanicNoteOff();
+    }
+
+    /// @brief The activation reset: the core starts as a fresh one does (the PRNGs from their construction seeds,
+    /// then reset()), keeping only an outstanding panic note-off obligation, which the next `processBlock` discharges.
+    /// reset() alone keeps the continuous randomness of FR-035 (bar, loop and transport restarts call it).
+    void resetRetainingPanicNoteOff() noexcept {
         const bool panic = panicRequested_;
         const bool disableNoteOff = needsDisableNoteOff_;
         const auto savedNotes = currentArpNotes_;
         const size_t savedCount = currentArpNoteCount_;
 
-        prepare(sampleRate, maxBlockSize);
+        reseedRandomState();
+        reset();
 
         if (panic) {
             currentArpNotes_ = savedNotes;
@@ -1824,6 +1836,27 @@ private:
     }
 
     // =========================================================================
+    // Lifecycle helpers (block-rate audit T6.5, BR-199)
+    // =========================================================================
+
+    /// @brief The rate part of prepare() and prepareRetainingPanicNoteOff().
+    void applySampleRate(double sampleRate) noexcept {
+        sampleRate_ = (sampleRate >= kMinSampleRate) ? sampleRate : kMinSampleRate;
+        stepClock_.prepare(sampleRate_);
+    }
+
+    /// @brief Every PRNG back at its construction seed, as on a fresh object. The Dice overlays, spice_, humanize_
+    /// and fillActive_ are left alone (R17 (b), FR-022).
+    void reseedRandomState() noexcept {
+        selector_.reseed(kSelectorSeed);
+        strumRandomState_ = kStrumSeed;
+        lengthJitterRng_ = kLengthJitterSeed;
+        conditionRng_.seed(kConditionSeed);
+        spiceDiceRng_.seed(kSpiceDiceSeed);
+        humanizeRng_.seed(kHumanizeSeed);
+    }
+
+    // =========================================================================
     // Lane Reset (072-independent-lanes)
     // =========================================================================
 
@@ -1852,6 +1885,7 @@ private:
         // velocityOverlay_, gateOverlay_, ratchetOverlay_, conditionOverlay_ preserved
         // spice_, humanize_ preserved (user-controlled parameters)
         // spiceDiceRng_, humanizeRng_ preserved (continuous randomness, like conditionRng_)
+        // prepare() and resetRetainingPanicNoteOff() reseed these generators (B4, BR-199); the overlays stay (R17 (b))
         // Reset lane speed accumulators
         laneAccumulators_.fill(0.0f);
         // v1.5: Reset per-lane swing phase counters (net-zero drift after reset)
@@ -1861,11 +1895,22 @@ private:
     }
 
     // =========================================================================
+    // Construction seeds of the PRNGs (reseedRandomState() puts them back)
+    // =========================================================================
+
+    static constexpr uint32_t kSelectorSeed = 42;
+    static constexpr uint32_t kStrumSeed = 0xABCDEF01u;
+    static constexpr uint32_t kLengthJitterSeed = 0xFEEDBEEFu;
+    static constexpr uint32_t kConditionSeed = 7919;
+    static constexpr uint32_t kSpiceDiceSeed = 31337;
+    static constexpr uint32_t kHumanizeSeed = 48271;
+
+    // =========================================================================
     // Composed Components (Layer 1)
     // =========================================================================
 
     HeldNoteBuffer heldNotes_;
-    NoteSelector selector_{42};  ///< Seed 42 for deterministic random
+    NoteSelector selector_{kSelectorSeed};  ///< Seed 42 for deterministic random
 
     // =========================================================================
     // Lane Containers (072-independent-lanes, Layer 1)
@@ -1975,7 +2020,7 @@ private:
     float strumTimeMs_{0.0f};                  ///< Strum time in milliseconds
     int strumDirection_{0};                    ///< 0=Up, 1=Down, 2=Random, 3=Alternate
     uint32_t strumAlternateCounter_{0};        ///< For Alternate direction
-    uint32_t strumRandomState_{0xABCDEF01u};   ///< Xorshift state for Random
+    uint32_t strumRandomState_{kStrumSeed};   ///< Xorshift state for Random
     std::array<int32_t, 32> strumOffsets_{};   ///< Per-chord precomputed offsets
 
     // v1.5: Per-lane swing
@@ -1990,7 +2035,7 @@ private:
     int transpose_{0};                ///< -24 to +24 semitones
     std::array<int, kNumLanes> laneLengthJitters_{};    ///< Per-lane jitter amount (0-4 steps)
     std::array<int8_t, kNumLanes> lanePendingSkips_{};  ///< Positive = skip next N advances (lengthens)
-    uint32_t lengthJitterRng_{0xFEEDBEEFu};     ///< Xorshift state for jitter re-rolls
+    uint32_t lengthJitterRng_{kLengthJitterSeed};     ///< Xorshift state for jitter re-rolls
 
     // v1.5 Part 3: Note Range Mapping
     int rangeLow_{0};    ///< MIDI floor (0-127)
@@ -2019,7 +2064,7 @@ private:
     ArpLane<uint8_t> conditionLane_;     ///< Per-step condition (TrigCondition as uint8_t)
     size_t loopCount_{0};                ///< Condition lane cycle counter
     bool fillActive_{false};             ///< Fill mode performance toggle
-    Xorshift32 conditionRng_{7919};      ///< Dedicated PRNG for probability (prime seed)
+    Xorshift32 conditionRng_{kConditionSeed};      ///< Dedicated PRNG for probability (prime seed)
 
     // =========================================================================
     // Spice/Dice State (077-spice-dice-humanize)
@@ -2034,8 +2079,8 @@ private:
 
     float spice_{0.0f};                          ///< Blend amount [0, 1]
     float humanize_{0.0f};                       ///< Humanize amount [0, 1]
-    Xorshift32 spiceDiceRng_{31337};             ///< PRNG for overlay generation
-    Xorshift32 humanizeRng_{48271};              ///< PRNG for per-step offsets
+    Xorshift32 spiceDiceRng_{kSpiceDiceSeed};             ///< PRNG for overlay generation
+    Xorshift32 humanizeRng_{kHumanizeSeed};              ///< PRNG for per-step offsets
 
     // =========================================================================
     // Configuration State

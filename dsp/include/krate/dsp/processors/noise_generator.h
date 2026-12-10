@@ -188,14 +188,17 @@ public:
         // conflict.
 
         // Initialize smoothers for all noise levels
+        // From their construction values (current 0), so a re-prepared instance fades its
+        // noise in as a fresh one does (block-rate audit BR-159, design 2.20)
         const float smoothTimeMs = 5.0f; // 5ms smoothing for click-free level changes
         for (size_t i = 0; i < kNumNoiseTypes; ++i) {
             levelSmoothers_[i].configure(smoothTimeMs, sampleRate);
-            levelSmoothers_[i].setTarget(0.0f); // All disabled by default
+            levelSmoothers_[i].snapTo(0.0f); // All disabled by default
         }
 
         // Master level smoother
         masterSmoother_.configure(smoothTimeMs, sampleRate);
+        masterSmoother_.snapTo(0.0f);
         masterSmoother_.setTarget(1.0f); // 0 dB default
 
         // Configure tape hiss high-shelf filter (+3dB at 5kHz for tape character)
@@ -233,15 +236,18 @@ public:
     }
 
     /// @brief Clear all internal state and reseed random generator
-    /// @post All noise channels produce fresh sequences
+    /// @post The random generator is in one fixed state per configuration, whatever was rendered before
     void reset() noexcept {
-        // Vorago Phase 2 (FR-081): callers that opted in via setSeed() get a
-        // reproducible reseed; every other instance keeps the historical
-        // scramble unchanged, so all existing consumers stay byte-identical.
+        // reset() restores a fixed state in both cases, so a re-prepared or re-activated
+        // instance renders what a fresh one renders (block-rate audit BR-159, design 2.20):
+        // the seed setSeed() latched, else the state a never-used generator's first reset
+        // gives (the construction seed advanced once and scrambled), computed from a
+        // temporary generator, never from rng_'s current state.
         if (seedLatched_) {
-            rng_.seed(configuredSeed_);        // reproducible for opt-in callers
+            rng_.seed(configuredSeed_);
         } else {
-            rng_.seed(rng_.next() ^ 0xDEADBEEF); // UNCHANGED historical scramble
+            Xorshift32 base{kConstructionSeed};
+            rng_.seed(base.next() ^ 0xDEADBEEFu);
         }
 
         // Reset pink noise filter
@@ -286,8 +292,8 @@ public:
     // =========================================================================
 
     /// @brief Seed the PRNG for deterministic, decorrelated instances (Vorago Phase 2, FR-080).
-    /// Opt-in: an instance that never calls this keeps the historical reset() scramble, so every
-    /// existing consumer is byte-identical (FR-081).
+    /// Opt-in: it chooses WHICH fixed state reset() restores; an instance that never calls this
+    /// restores the construction seed's (FR-081, block-rate audit BR-159).
     /// @param seed Seed value (0 is replaced by the Xorshift32 default seed)
     /// @note Real-time safe
     void setSeed(std::uint32_t seed) noexcept {
@@ -738,13 +744,15 @@ private:
     /// sampleRate_ / 44100 (exactly 1 at 44.1 kHz): velvet impulse height, so its area is rate-invariant.
     float velvetImpulseGain_ = 1.0f;  // 44.1 kHz default == reference
     size_t maxBlockSize_ = 512;
-    Xorshift32 rng_{12345};
+    /// The seed every instance is constructed with; reset() of an un-seeded instance derives its fixed state from it.
+    static constexpr std::uint32_t kConstructionSeed = 12345;
+    Xorshift32 rng_{kConstructionSeed};
 
     // Vorago Phase 2 (FR-080/FR-081): opt-in deterministic seeding. seedLatched_
-    // stays false unless setSeed() is called, which is what keeps reset() on the
-    // historical scramble path for every pre-existing consumer.
+    // stays false unless setSeed() is called; while it is false, reset() restores
+    // the construction seed's fixed state.
     bool seedLatched_ = false;
-    std::uint32_t configuredSeed_ = 12345;
+    std::uint32_t configuredSeed_ = kConstructionSeed;
 
     // Per-noise-type configuration
     std::array<float, kNumNoiseTypes> noiseLevels_ = {

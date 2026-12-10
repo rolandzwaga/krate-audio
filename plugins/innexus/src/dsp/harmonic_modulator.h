@@ -81,11 +81,12 @@ public:
         cachedBipolar_ = computeWaveform();
     }
 
-    /// @brief Reset LFO phase to 0.0.
+    /// @brief Reset LFO phase to 0.0 and the S&H generator to its construction seed (BR-192).
     void reset() noexcept
     {
         phase_ = 0.0;
         shValue_ = 0.0f;
+        rng_.seed(kRngSeed);
         cachedBipolar_ = computeWaveform();
     }
 
@@ -315,7 +316,8 @@ private:
 
     // S&H state
     float shValue_ = 0.0f;
-    Krate::DSP::Xorshift32 rng_{12345};
+    static constexpr std::uint32_t kRngSeed = 12345;
+    Krate::DSP::Xorshift32 rng_{kRngSeed};
 
     // Cached waveform output (updated each advance())
     float cachedBipolar_ = 0.0f;

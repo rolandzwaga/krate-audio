@@ -44,6 +44,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 
@@ -615,6 +616,13 @@ private:
     /// @brief Calculate pitch ratio from semitones and cents (FR-009)
     [[nodiscard]] float calculatePitchRatio() const noexcept;
 
+    /// @brief Return every member a setter writes to its construction value, and the
+    /// shimmer processor and feedback network the setters and prepare() configure to
+    /// never-used ones (block-rate design 2.20, BR-162): a re-prepared delay then glides
+    /// to its owner's parameters as a fresh one does. prepare() only; reset() keeps the
+    /// held values (a mode switch).
+    void restoreConstructionSettings() noexcept;
+
     // =========================================================================
     // Member Variables
     // =========================================================================
@@ -680,6 +688,7 @@ private:
 // =============================================================================
 
 inline void ShimmerDelay::prepare(double sampleRate, size_t maxBlockSize, float maxDelayMs) noexcept {
+    restoreConstructionSettings();
     sampleRate_ = sampleRate;
     maxBlockSize_ = maxBlockSize;
     maxDelayMs_ = std::min(maxDelayMs, kMaxDelayMs);
@@ -850,6 +859,28 @@ inline float ShimmerDelay::calculateTempoSyncedDelay(const BlockContext& ctx) co
 
 inline float ShimmerDelay::msToSamples(float ms) const noexcept {
     return static_cast<float>(ms * sampleRate_ / 1000.0);
+}
+
+inline void ShimmerDelay::restoreConstructionSettings() noexcept {
+    // In place: both keep their addresses, so the setProcessor(&shimmerProcessor_) that
+    // prepare() installs again points at the new processor
+    std::destroy_at(&feedbackNetwork_);
+    std::construct_at(&feedbackNetwork_);
+    std::destroy_at(&shimmerProcessor_);
+    std::construct_at(&shimmerProcessor_);
+    delayTimeMs_ = kDefaultDelayMs;
+    timeMode_ = TimeMode::Free;
+    noteValue_ = NoteValue::Quarter;
+    noteModifier_ = NoteModifier::None;
+    pitchSemitones_ = kDefaultPitchSemitones;
+    pitchCents_ = kDefaultPitchCents;
+    pitchMode_ = PitchMode::PitchSync;
+    shimmerMix_ = kDefaultShimmerMix;
+    feedbackAmount_ = kDefaultFeedback;
+    diffusionSize_ = kDefaultDiffusionSize;
+    filterEnabled_ = false;
+    filterCutoffHz_ = kDefaultFilterCutoff;
+    dryWetMix_ = kDefaultDryWetMix;
 }
 
 inline float ShimmerDelay::calculatePitchRatio() const noexcept {

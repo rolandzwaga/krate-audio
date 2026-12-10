@@ -191,6 +191,14 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state) {
         lastSentTempo_ = -1.0;
         samplesSinceTempoSend_ = 0;
         (*slicer_).reset();
+        // The mode and the Spectral engine selection follow what is loaded, as setupProcessing does: an activation
+        // never starts or resumes a mode or FFT-size crossfade after a setState while inactive (BR-132, B4)
+        spectralActive_ = spectralIndexOf(spectralParams_.fftSize.load(std::memory_order_relaxed));
+        spectralFadingOut_ = spectralActive_;
+        crossfadePosition_ = 1.0f;
+        crossfadeActive_ = false;
+        currentProcessingMode_ = mode_.load(std::memory_order_relaxed);
+        previousMode_ = currentProcessingMode_;
     } else {
         // No process() runs now: a value still pending for its cell tick reaches the parameters
         slicer_->flushPending(*this);

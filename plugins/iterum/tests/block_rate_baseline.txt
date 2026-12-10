@@ -303,12 +303,7 @@ rate96-mode-digital|mode-digital|rate|96k vs 44.1k|band_distance_db  # BR-011, B
 rate96-mode-digital|mode-digital|rate|96k vs 44.1k|peak_db  # BR-011, BR-163
 rate96-mode-reverse|mode-reverse|rate|96k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
 rate96-mode-spectral|mode-spectral|rate|96k vs 44.1k|peak_db  # BR-165
-reconfigure-feedback-max-tape|feedback-max-tape|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-159
-reconfigure-feedback-max-tape|feedback-max-tape|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-159
 reconfigure-feedback-max-tape|feedback-max-tape|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-159
-reconfigure-feedback-max-tape|feedback-max-tape|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-159
-reconfigure-feedback-max-tape|feedback-max-tape|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-159
-reconfigure-feedback-max-tape|feedback-max-tape|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-159
 reconfigure-mode-bbd|mode-bbd|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-159
 reconfigure-mode-bbd|mode-bbd|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-159
 reconfigure-mode-bbd|mode-bbd|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-159
@@ -321,30 +316,9 @@ reconfigure-mode-digital|mode-digital|reconfigure|44.1k/512 reactivate|residual_
 reconfigure-mode-digital|mode-digital|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-161
 reconfigure-mode-digital|mode-digital|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-161
 reconfigure-mode-digital|mode-digital|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-161
-reconfigure-mode-granular|mode-granular|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-160
-reconfigure-mode-granular|mode-granular|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-160
-reconfigure-mode-granular|mode-granular|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-160
-reconfigure-mode-granular|mode-granular|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-160
-reconfigure-mode-granular|mode-granular|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-160
-reconfigure-mode-granular|mode-granular|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-160
-reconfigure-mode-reverse|mode-reverse|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-162
-reconfigure-mode-reverse|mode-reverse|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-162
 reconfigure-mode-reverse|mode-reverse|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-162
-reconfigure-mode-reverse|mode-reverse|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-162
-reconfigure-mode-reverse|mode-reverse|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-162
-reconfigure-mode-reverse|mode-reverse|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-162
-reconfigure-mode-shimmer-pitch|mode-shimmer-pitch|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-162
-reconfigure-mode-shimmer-pitch|mode-shimmer-pitch|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-162
 reconfigure-mode-shimmer-pitch|mode-shimmer-pitch|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-162
-reconfigure-mode-shimmer-pitch|mode-shimmer-pitch|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-162
-reconfigure-mode-shimmer-pitch|mode-shimmer-pitch|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-162
-reconfigure-mode-shimmer-pitch|mode-shimmer-pitch|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-162
-reconfigure-mode-shimmer|mode-shimmer|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-162
-reconfigure-mode-shimmer|mode-shimmer|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-162
 reconfigure-mode-shimmer|mode-shimmer|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-162
-reconfigure-mode-shimmer|mode-shimmer|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-162
-reconfigure-mode-shimmer|mode-shimmer|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-162
-reconfigure-mode-shimmer|mode-shimmer|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-162
 reconfigure-mode-tape|mode-tape|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-159
 reconfigure-mode-tape|mode-tape|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-159
 reconfigure-mode-tape|mode-tape|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-159

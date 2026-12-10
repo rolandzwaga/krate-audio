@@ -14,6 +14,7 @@
 #include "plugin_ids.h"
 
 #include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/parameterchanges.h"
 #include "public.sdk/source/vst/hosting/processdata.h"
 
@@ -24,9 +25,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 using Steinberg::Vst::ParamID;
@@ -328,4 +331,249 @@ TEST_CASE("Each Spectral engine reserves only its own FFT size", "[iterum][spect
         CHECK(engine.getFFTSize() == 4 * kEngineFftSizes[i]);
     }
     proc->terminate();
+}
+
+// ==============================================================================
+// Activation after an inactive mode change (block-rate audit BR-132, T6.9): setActive(true) re-syncs the mode and the
+// Spectral engine selection with what is loaded, as setupProcessing does, so an activation never starts or resumes a
+// mode or FFT-size crossfade. A re-activated instance renders what a fresh instance with the same state renders (B4).
+// ==============================================================================
+
+namespace {
+
+constexpr double kActivationRate = 44100.0;
+constexpr Steinberg::int32 kActivationBlock = 512;
+constexpr size_t kActivationRender = 4410;  // 100 ms at 44.1 kHz
+
+using StateBytes = std::vector<char>;
+
+/// The real Processor at 44.1 kHz, blocks of up to 512 samples, each host call made by the test in its own order.
+class ActivationHost {
+public:
+    ActivationHost() : proc_(Steinberg::owned(new Iterum::Processor())) {
+        REQUIRE(proc_->initialize(nullptr) == Steinberg::kResultOk);
+        REQUIRE(data_.prepare(*proc_, kActivationBlock, Steinberg::Vst::kSample32));
+        data_.processContext = &context_;
+        data_.inputParameterChanges = &input_;
+        context_.sampleRate = kActivationRate;
+        context_.tempo = 120.0;
+        context_.state = Steinberg::Vst::ProcessContext::kTempoValid | Steinberg::Vst::ProcessContext::kPlaying;
+    }
+
+    ~ActivationHost() {
+        data_.unprepare();
+        if (active_) {
+            proc_->setActive(static_cast<Steinberg::TBool>(false));
+        }
+        proc_->terminate();
+    }
+
+    ActivationHost(const ActivationHost&) = delete;
+    ActivationHost& operator=(const ActivationHost&) = delete;
+
+    void setup() {
+        Steinberg::Vst::ProcessSetup setup{.processMode = Steinberg::Vst::kRealtime,
+                                           .symbolicSampleSize = Steinberg::Vst::kSample32,
+                                           .maxSamplesPerBlock = kActivationBlock,
+                                           .sampleRate = kActivationRate};
+        REQUIRE(proc_->setupProcessing(setup) == Steinberg::kResultOk);
+    }
+
+    void activate(bool on) {
+        REQUIRE(proc_->setActive(static_cast<Steinberg::TBool>(on)) == Steinberg::kResultOk);
+        active_ = on;
+    }
+
+    void load(const StateBytes& bytes) {
+        StateBytes copy(bytes);
+        Steinberg::MemoryStream stream(copy.data(), static_cast<Steinberg::TSize>(copy.size()));
+        REQUIRE(proc_->setState(&stream) == Steinberg::kResultOk);
+    }
+
+    [[nodiscard]] StateBytes save() {
+        Steinberg::MemoryStream stream;
+        REQUIRE(proc_->getState(&stream) == Steinberg::kResultOk);
+        return {stream.getData(), stream.getData() + stream.getSize()};
+    }
+
+    void queue(ParamID id, ParamValue value) {
+        Steinberg::int32 index = 0;
+        if (auto* q = input_.addParameterData(id, index)) {
+            Steinberg::int32 pointIndex = 0;
+            q->addPoint(0, value, pointIndex);
+        }
+    }
+
+    /// Renders @p in (left; the right input is 0.8 x it) in blocks of up to 512 samples, appending both outputs.
+    void render(const std::vector<float>& in, std::vector<float>& outL, std::vector<float>& outR) {
+        for (size_t pos = 0; pos < in.size(); pos += static_cast<size_t>(kActivationBlock)) {
+            const auto n = static_cast<Steinberg::int32>(std::min<size_t>(kActivationBlock, in.size() - pos));
+            data_.numSamples = n;
+            for (Steinberg::int32 i = 0; i < n; ++i) {
+                data_.inputs[0].channelBuffers32[0][i] = in[pos + static_cast<size_t>(i)];
+                data_.inputs[0].channelBuffers32[1][i] = 0.8f * in[pos + static_cast<size_t>(i)];
+            }
+            REQUIRE(proc_->process(data_) == Steinberg::kResultOk);
+            input_.clearQueue();
+            outL.insert(outL.end(), data_.outputs[0].channelBuffers32[0], data_.outputs[0].channelBuffers32[0] + n);
+            outR.insert(outR.end(), data_.outputs[0].channelBuffers32[1], data_.outputs[0].channelBuffers32[1] + n);
+        }
+    }
+
+private:
+    Steinberg::IPtr<Iterum::Processor> proc_;
+    Steinberg::Vst::HostProcessData data_;
+    Steinberg::Vst::ProcessContext context_{};
+    Steinberg::Vst::ParameterChanges input_{64};
+    bool active_ = false;
+};
+
+/// Seeded pink-ish noise (white noise through Paul Kellet's three-pole economy filter), RMS about 0.1.
+[[nodiscard]] std::vector<float> pinkishNoise(size_t length, std::uint32_t seed) {
+    std::vector<float> out(length);
+    std::uint32_t state = seed;
+    float b0 = 0.0f;
+    float b1 = 0.0f;
+    float b2 = 0.0f;
+    for (float& sample : out) {
+        state = state * 1664525u + 1013904223u;
+        const float white = static_cast<float>(state >> 8) / 8388608.0f - 1.0f;
+        b0 = 0.99765f * b0 + white * 0.0990460f;
+        b1 = 0.96300f * b1 + white * 0.2965164f;
+        b2 = 0.57000f * b2 + white * 1.0526913f;
+        sample = 0.08f * (b0 + b1 + b2 + white * 0.1848f);
+    }
+    return out;
+}
+
+/// The state a processor saves after the host sends it @p values (four blocks of silence after the points).
+[[nodiscard]] StateBytes stateWith(const std::vector<std::pair<ParamID, ParamValue>>& values) {
+    ActivationHost host;
+    host.setup();
+    host.activate(true);
+    for (const auto& [id, value] : values) {
+        host.queue(id, value);
+    }
+    std::vector<float> l;
+    std::vector<float> r;
+    host.render(std::vector<float>(4 * static_cast<size_t>(kActivationBlock), 0.0f), l, r);
+    return host.save();
+}
+
+/// Requires the re-activated render (@p aL, @p aR) to match the fresh one (@p fL, @p fR): max |A - F| <= 1e-4 x
+/// peak(F) over the 100 ms.
+void requireMatchesFresh(const std::vector<float>& aL, const std::vector<float>& aR, const std::vector<float>& fL,
+                         const std::vector<float>& fR) {
+    REQUIRE(aL.size() == kActivationRender);
+    REQUIRE(fL.size() == kActivationRender);
+    float peak = 0.0f;
+    float worst = 0.0f;
+    size_t worstAt = 0;
+    for (size_t i = 0; i < kActivationRender; ++i) {
+        peak = std::max({peak, std::abs(fL[i]), std::abs(fR[i])});
+        const float diff = std::max(std::abs(aL[i] - fL[i]), std::abs(aR[i] - fR[i]));
+        if (diff > worst) {
+            worst = diff;
+            worstAt = i;
+        }
+    }
+    INFO("fresh peak " << peak << ", largest |A - F| " << worst << " at sample " << worstAt << " ("
+                       << (peak > 0.0f ? worst / peak : 0.0f) << " x peak)");
+    REQUIRE(peak > 1e-3f);
+    CHECK(worst <= 1e-4f * peak);
+}
+
+}  // namespace
+
+TEST_CASE("Activation after an inactive mode change starts no crossfade (BR-132)",
+          "[iterum][processor][crossfade][BR-132]") {
+    const std::vector<float> input = pinkishNoise(kActivationRender, 0x1234567u);
+    const std::vector<float> before = pinkishNoise(static_cast<size_t>(0.2 * kActivationRate), 0x89abcdeu);
+
+    // F: initialize, setState, setupProcessing, setActive(true), render
+    const auto fresh = [&input](const StateBytes& state, std::vector<float>& outL, std::vector<float>& outR) {
+        ActivationHost f;
+        f.load(state);
+        f.setup();
+        f.activate(true);
+        f.render(input, outL, outR);
+    };
+
+    std::vector<float> aL;
+    std::vector<float> aR;
+    std::vector<float> fL;
+    std::vector<float> fR;
+
+    SECTION("setupProcessing -> setState -> setActive") {
+        const StateBytes tape = stateWith({{Iterum::kModeId, modeNorm(Iterum::DelayMode::Tape)}});
+        {
+            ActivationHost a;
+            a.setup();
+            a.load(tape);
+            a.activate(true);
+            a.render(input, aL, aR);
+        }
+        fresh(tape, fL, fR);
+        requireMatchesFresh(aL, aR, fL, fR);
+    }
+
+    SECTION("deactivate -> setState -> activate") {
+        const StateBytes tape = stateWith({{Iterum::kModeId, modeNorm(Iterum::DelayMode::Tape)}});
+        {
+            ActivationHost a;
+            a.setup();
+            a.activate(true);
+            std::vector<float> l;
+            std::vector<float> r;
+            a.render(before, l, r);  // 200 ms in the default mode (Digital)
+            a.activate(false);
+            a.load(tape);
+            a.activate(true);
+            a.render(input, aL, aR);
+        }
+        fresh(tape, fL, fR);
+        requireMatchesFresh(aL, aR, fL, fR);
+    }
+
+    SECTION("fade cut by deactivation") {
+        // PingPong, not Tape: Tape's engine keeps the values its setters wrote across reset(), so a re-activated Tape
+        // that has played differs from a fresh one in its first 20 ms whatever the crossfade does (reported apart)
+        const StateBytes pingPong = stateWith({{Iterum::kModeId, modeNorm(Iterum::DelayMode::PingPong)}});
+        {
+            ActivationHost a;
+            a.setup();
+            a.activate(true);
+            a.queue(Iterum::kModeId, modeNorm(Iterum::DelayMode::PingPong));
+            std::vector<float> l;
+            std::vector<float> r;
+            a.render(std::vector<float>(before.begin(), before.begin() + 882), l, r);  // 20 ms of the 50 ms fade
+            a.activate(false);
+            a.activate(true);
+            a.render(input, aL, aR);
+        }
+        fresh(pingPong, fL, fR);
+        requireMatchesFresh(aL, aR, fL, fR);
+    }
+
+    SECTION("spectral engine") {
+        const StateBytes spectral1024 = stateWith(
+            {{Iterum::kModeId, modeNorm(Iterum::DelayMode::Spectral)}, {Iterum::kSpectralFFTSizeId, 1.0 / 3.0}});
+        const StateBytes spectral4096 = stateWith(
+            {{Iterum::kModeId, modeNorm(Iterum::DelayMode::Spectral)}, {Iterum::kSpectralFFTSizeId, 1.0}});
+        {
+            ActivationHost a;
+            a.load(spectral1024);
+            a.setup();
+            a.activate(true);
+            std::vector<float> l;
+            std::vector<float> r;
+            a.render(before, l, r);
+            a.activate(false);
+            a.load(spectral4096);
+            a.activate(true);
+            a.render(input, aL, aR);
+        }
+        fresh(spectral4096, fL, fR);
+        requireMatchesFresh(aL, aR, fL, fR);
+    }
 }

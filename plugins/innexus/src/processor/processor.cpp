@@ -192,13 +192,11 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
 
         // Configure parameter smoothers (FR-025: 5ms time constant)
         harmonicLevelSmoother_.configure(5.0f, static_cast<float>(sampleRate_));
-        harmonicLevelSmoother_.snapTo(1.0f); // default plain value
         residualLevelSmoother_.configure(5.0f, static_cast<float>(sampleRate_));
-        residualLevelSmoother_.snapTo(0.3f); // default plain value
         brightnessSmoother_.configure(5.0f, static_cast<float>(sampleRate_));
-        brightnessSmoother_.snapTo(0.0f); // default plain value (neutral)
         transientEmphasisSmoother_.configure(5.0f, static_cast<float>(sampleRate_));
-        transientEmphasisSmoother_.snapTo(0.0f); // default plain value (no boost)
+        // BR-130 (R19 (a)): start at the stored parameters, not at the defaults
+        syncLevelSmoothers(true);
 
         // Compute per-voice timing constants and reset all voices
         {
@@ -215,6 +213,37 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
                 voice.reset();
             }
         }
+
+        // B4 / design 2.20 (BR-192): run state a fresh instance has at its construction values
+        evolutionEngine_.reset();
+        // The modulators as a fresh instance holds them (constructed, then prepared): phase, S&H generator and the
+        // values their setters hold, which the first slice's frame load reads before the setters run (mod-free)
+        mod1_ = HarmonicModulator{};
+        mod1_.prepare(sampleRate_);
+        mod2_ = HarmonicModulator{};
+        mod2_.prepare(sampleRate_);
+        evoBlendRebuildCounter_ = 0;
+        currentLiveFrame_ = {};
+        currentLiveResidualFrame_ = {};
+        currentLivePolyFrame_ = {};
+        voiceAllocator_.reset();
+        liveAnalysis_.reset();
+        // The smoothers setupProcessing snaps, snapped here again as it snaps them: a re-activation without
+        // setupProcessing, or a state loaded after it, starts them where a fresh instance does, not where the previous
+        // session or the setup-time values left them
+        morphPositionSmoother_.snapTo(morphPosition_.load(std::memory_order_relaxed));
+        filterMask_.fill(1.0f);
+        currentFilterType_ = 0;
+        stereoSpreadSmoother_.snapTo(stereoSpread_.load(std::memory_order_relaxed));
+        evolutionSpeedSmoother_.snapTo(evolutionSpeed_.load(std::memory_order_relaxed));
+        evolutionDepthSmoother_.snapTo(evolutionDepth_.load(std::memory_order_relaxed));
+        mod1RateSmoother_.snapTo(mod1Rate_.load(std::memory_order_relaxed));
+        mod1DepthSmoother_.snapTo(mod1Depth_.load(std::memory_order_relaxed));
+        mod2RateSmoother_.snapTo(mod2Rate_.load(std::memory_order_relaxed));
+        mod2DepthSmoother_.snapTo(mod2Depth_.load(std::memory_order_relaxed));
+        detuneSpreadSmoother_.snapTo(detuneSpread_.load(std::memory_order_relaxed));
+        for (auto& smoother : blendWeightSmootherArray_)
+            smoother.snapTo(0.0f);
 
         // Reset manual freeze state (M4)
         manualFreezeActive_ = false;
@@ -386,6 +415,41 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     return AudioEffect::setupProcessing(newSetup);
 }
 
+// BR-136 (block-rate design 2.6): kInfiniteTail while Sympathetic Amount > 0 (its
+// resonators ring at the played partials with Q up to 1000 and are reclaimed only at
+// -96 dB: tens of seconds at low notes). Otherwise release + resonance, in seconds:
+// - release: with ADSR Amount > 0 the voice releases on the ADSR, whose release time is
+//   clamp(ADSR Release x Time Scale, 1, 5000) ms (onCell, the ADSR's times); else the
+//   exponential release A(t) = exp(-t / tau), tau = max(Release, kMinAntiClickMs)
+//   (updateReleaseDecayCoeff), which is at -60 dB after ln(1000) time constants.
+// - resonance, with Physical Model Mix > 0: Resonance Decay is the modal bank's 1/e time
+//   constant (ModalResonatorBank::dampingLawFromLegacy, b1 = 1 / decayTime), so its -60 dB
+//   time is ln(1000) x decay; the waveguide takes the same value as its T60, shorter, so
+//   the modal law bounds both resonators.
+// Relaxed atomics and processSetup.sampleRate only: no allocation, no lock, any host thread.
+Steinberg::uint32 PLUGIN_API Processor::getTailSamples()
+{
+    constexpr auto kRelaxed = std::memory_order_relaxed;
+    constexpr double kLn1000 = 6.907755278982137;  // -60 dB in time constants
+    if (sympatheticAmount_.load(kRelaxed) > 0.0f) {
+        return Krate::Plugins::tailSamplesFromSeconds(0.0, processSetup.sampleRate, true);
+    }
+
+    double seconds = 0.0;
+    if (adsrAmount_.load(kRelaxed) > 0.0f) {
+        seconds = std::clamp(static_cast<double>(adsrReleaseMs_.load(kRelaxed))
+                                 * static_cast<double>(adsrTimeScale_.load(kRelaxed)),
+                             1.0, 5000.0) / 1000.0;
+    } else {
+        seconds = kLn1000
+            * static_cast<double>(std::max(releaseTimeMs_.load(kRelaxed), kMinAntiClickMs)) / 1000.0;
+    }
+    if (physModelMix_.load(kRelaxed) > 0.0f) {
+        seconds += kLn1000 * static_cast<double>(resonanceDecay_.load(kRelaxed));
+    }
+    return Krate::Plugins::tailSamplesFromSeconds(seconds, processSetup.sampleRate, false);
+}
+
 // ==============================================================================
 // Process (T082: Main audio processing -- FR-047 to FR-058)
 // ==============================================================================
@@ -408,6 +472,9 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // FR-013) applies the steps and the events, and renders nothing.
 
     // --- The thread hand-offs, before the slicer (T3.33) ---
+    // BR-129: a state load stores the latency mode only; the audio thread applies it (no-op when unchanged).
+    liveAnalysis_.setLatencyMode(latencyMode_.load(std::memory_order_relaxed) > 0.5f
+                                     ? LatencyMode::HighPrecision : LatencyMode::LowLatency);
     // A new analysis from the background thread (FR-058), then the analysis render() reads (acquire semantics)
     checkForNewAnalysis();
     // The residual synths take the geometry of the analysis their frames come from (T5.19, BR-065)
@@ -995,20 +1062,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         callTotalFrames_ = analysis ? analysis->totalFrames : 0;
 
         // --- M2: Get residual parameters and set smoother targets (FR-025) ---
-        const float harmLevelNorm = harmonicLevel_.load(std::memory_order_relaxed);
-        const float resLevelNorm = residualLevel_.load(std::memory_order_relaxed);
-        const float harmLevelPlain = harmLevelNorm * 2.0f;  // plain range 0-2
-        const float resLevelPlain = resLevelNorm * 2.0f;    // plain range 0-2
-        harmonicLevelSmoother_.setTarget(harmLevelPlain);
-        residualLevelSmoother_.setTarget(resLevelPlain);
-
-        // Brightness and transient emphasis: set smoother targets from atomics (FR-025)
-        const float brightnessNorm = residualBrightness_.load(std::memory_order_relaxed);
-        const float brightnessPlainTarget = brightnessNorm * 2.0f - 1.0f; // plain range -1 to +1
-        const float transientEmpNorm = transientEmphasis_.load(std::memory_order_relaxed);
-        const float transientEmpPlainTarget = transientEmpNorm * 2.0f;    // plain range 0 to 2
-        brightnessSmoother_.setTarget(brightnessPlainTarget);
-        transientEmphasisSmoother_.setTarget(transientEmpPlainTarget);
+        syncLevelSmoothers(false);
 
         // --- Spec 127: Physical model mix parameter (read once per block) ---
         // Material params (decay, brightness, stretch, scatter) are read in
@@ -2126,6 +2180,28 @@ Steinberg::tresult PLUGIN_API Processor::canProcessSampleSize(
     if (symbolicSampleSize == Steinberg::Vst::kSample32)
         return Steinberg::kResultTrue;
     return Steinberg::kResultFalse;
+}
+
+// ==============================================================================
+// Level smoothers from their parameters (block-rate T6.16, BR-130)
+// ==============================================================================
+void Processor::syncLevelSmoothers(bool snap) noexcept
+{
+    const float harmLevelPlain = harmonicLevel_.load(std::memory_order_relaxed) * 2.0f;                // 0 to 2
+    const float resLevelPlain = residualLevel_.load(std::memory_order_relaxed) * 2.0f;                 // 0 to 2
+    const float brightnessPlain = residualBrightness_.load(std::memory_order_relaxed) * 2.0f - 1.0f;   // -1 to +1
+    const float transientEmpPlain = transientEmphasis_.load(std::memory_order_relaxed) * 2.0f;         // 0 to 2
+    harmonicLevelSmoother_.setTarget(harmLevelPlain);
+    residualLevelSmoother_.setTarget(resLevelPlain);
+    brightnessSmoother_.setTarget(brightnessPlain);
+    transientEmphasisSmoother_.setTarget(transientEmpPlain);
+    if (snap)
+    {
+        harmonicLevelSmoother_.snapTo(harmLevelPlain);
+        residualLevelSmoother_.snapTo(resLevelPlain);
+        brightnessSmoother_.snapTo(brightnessPlain);
+        transientEmphasisSmoother_.snapTo(transientEmpPlain);
+    }
 }
 
 // ==============================================================================

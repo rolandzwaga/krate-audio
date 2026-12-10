@@ -139,6 +139,7 @@ public:
         frequencySmoother_.configure(20.0f, sr);
         decaySmoother_.configure(20.0f, sr);
         brightnessSmoother_.configure(20.0f, sr);
+        smoothersSettled_ = false;
 
         controlAlpha_ = std::exp(-1.0f / (0.005f * sr));
         perceptualAlpha_ = std::exp(-1.0f / (0.030f * sr));
@@ -202,30 +203,185 @@ public:
         frequency_ = std::clamp(f0, kMinFrequency, maxF);
         // Smoother operates in log2-frequency domain (FR-033)
         frequencySmoother_.setTarget(std::log2(frequency_));
+        smoothersSettled_ = false;
     }
 
     void setDecay(float t60) noexcept override
     {
         decayTime_ = std::clamp(t60, 0.01f, 10.0f);
         decaySmoother_.setTarget(decayTime_);
+        smoothersSettled_ = false;
     }
 
     void setBrightness(float brightness) noexcept override
     {
         brightness_ = std::clamp(brightness, 0.0f, 1.0f);
         brightnessSmoother_.setTarget(brightness_);
+        smoothersSettled_ = false;
     }
 
     [[nodiscard]] float process(float excitation) noexcept override
     {
         if (!prepared_ || bridgeDelayFloat_ < static_cast<float>(kMinDelaySamples))
             return 0.0f;
+        return closeLoop(readLoop(0), excitation);
+    }
 
+    /// @brief out[i] = process(in[i]) for i < numSamples, bit for bit.
+    ///
+    /// The loop is read at least a period back, so the reads of a run of
+    /// samples shorter than the loop do not depend on that run's writes:
+    /// readLoop() takes every read of the run first (sample j reading
+    /// j samples nearer the write head), then closeLoop() runs the junction,
+    /// the loop filters and the writes in order. The two passes are each a
+    /// short dependency chain per sample instead of one long one (block-rate
+    /// audit T6.20: a gliding ContinuousBody Strings body at 48 kHz spent most
+    /// of its sample time waiting on that chain). In-place (in == out) is
+    /// allowed.
+    void processBlock(const float* in, float* out, size_t numSamples) noexcept
+    {
+        if (!prepared_ || bridgeDelayFloat_ < static_cast<float>(kMinDelaySamples)) {
+            std::fill_n(out, numSamples, 0.0f);
+            return;
+        }
+        std::array<float, kReadAheadMax> feedback;
+        size_t done = 0;
+        while (done < numSamples) {
+            const size_t run = std::min(numSamples - done, readAheadLimit());
+            for (size_t j = 0; j < run; ++j)
+                feedback[j] = readLoop(j);
+            for (size_t j = 0; j < run; ++j)
+                out[done + j] = closeLoop(feedback[j], in[done + j]);
+            done += run;
+        }
+    }
+
+private:
+    /// Longest run processBlock() reads ahead of its writes.
+    static constexpr size_t kReadAheadMax = 64;
+
+    /// How many samples readLoop() may read ahead of the writes now. Sample j
+    /// of a run reads delay index - j; that is the sample process() would
+    /// read after j writes while every index the reads touch is at least j,
+    /// and while none of them was clamped to the line's end. The reads lie
+    /// within kGlideSincHalf samples of the read delay, which moves between
+    /// where it is and the ramp's target.
+    [[nodiscard]] size_t readAheadLimit() const noexcept
+    {
+        float lo = bridgeDelayFloat_;
+        float hi = bridgeDelayFloat_;
+        if (loopInterpolation_ == LoopInterpolation::Allpass || readRateMatched_) {
+            lo = allpassReadDelay_;
+            hi = allpassReadDelay_;
+            if (allpassRampRemaining_ > 0) {
+                lo = std::min(lo, allpassRampTarget_);
+                hi = std::max(hi, allpassRampTarget_);
+            }
+        }
+        if (!(lo >= 0.0f) || !(hi >= 0.0f))
+            return 1;
+        const auto minIndex = static_cast<long>(lo) - static_cast<long>(kGlideSincHalf);
+        const auto maxIndex = static_cast<long>(hi) + static_cast<long>(kGlideSincHalf) + 2;
+        if (minIndex < 1 || std::cmp_greater_equal(maxIndex, bridgeSideDelay_.maxDelaySamples()))
+            return 1;
+        return std::min(static_cast<size_t>(minIndex) + 1, kReadAheadMax);
+    }
+
+    /// An allpass tap moved `ahead` samples nearer the write head.
+    [[nodiscard]] static DelayLine::AllpassTap shiftedTap(DelayLine::AllpassTap tap, size_t ahead) noexcept
+    {
+        tap.index0 -= ahead;
+        tap.index1 -= ahead;
+        return tap;
+    }
+
+    /// The loop read of the sample `ahead` samples after the last write
+    /// (process(): 0; processBlock(): readAheadLimit()).
+    [[nodiscard]] float readLoop(size_t ahead) noexcept
+    {
+        // --- Waveguide delay loop (FR-002, FR-004, FR-038) ---
+        // Linear (default): linear interpolation is the one-zero FIR
+        // (1-d) + d z^-1, whose gain falls to cos(w/2) at d = 0.5, so inside
+        // the loop it damps the upper partials by a d-dependent amount on
+        // every round trip, and its delay is exact only at DC (J.O. Smith,
+        // Physical Audio Signal Processing, "Fractional Delay Filtering by
+        // Linear Interpolation" and "Delay-Line Interpolation"). It stays the
+        // default because Seraphis FR-084 / SC-014 pin the default render.
+        // Allpass (opt-in): a first-order Thiran allpass through a precomputed
+        // tap, unity gain at every frequency (same sources). After a retune()
+        // the tap's delay ramps to the new length (see retune()); while it
+        // moves, the loop is read through a windowed sinc instead
+        // (readGlideSinc), crossfaded in and out.
+        // Above 44.1 kHz the Linear read is the allpass read followed by the
+        // section matched to the 44.1 kHz linear read (T5.59).
+        float feedback = 0.0f;
+        const bool matchedRead = readRateMatched_ && loopInterpolation_ == LoopInterpolation::Linear;
+        if (loopInterpolation_ == LoopInterpolation::Allpass || matchedRead) {
+            const bool moving = allpassRampRemaining_ > 0;
+            if (moving) {
+                if (--allpassRampRemaining_ == 0) {
+                    allpassReadDelay_ = allpassRampTarget_;
+                    bridgeAllpassTap_ = allpassRampTargetTap_;
+                } else {
+                    // From the target back by the steps left (not a running
+                    // sum), like the coefficient below.
+                    const auto stepsLeft = static_cast<float>(allpassRampRemaining_);
+                    allpassReadDelay_ = allpassRampTarget_ - stepsLeft * allpassRampStep_;
+                    // The tap's coefficient interpolated across the ramp
+                    // (rampAllpassTap) while both ends read the same pair,
+                    // instead of a tap rebuilt every sample (T5.83).
+                    if (allpassRampCoeffInterp_)
+                        bridgeAllpassTap_.coeff = allpassRampTargetTap_.coeff
+                            - stepsLeft * allpassRampCoeffStep_;
+                    else
+                        bridgeAllpassTap_ = bridgeSideDelay_.makeAllpassTap(allpassReadDelay_);
+                }
+            }
+            // The allpass runs every sample, so its state is its own output
+            // history when the read hands back to it.
+            feedback = bridgeSideDelay_.readAllpass(shiftedTap(bridgeAllpassTap_, ahead));
+            if (moving) {
+                glideHold_ = glideHoldSamples_;
+                glideMix_ = std::min(1.0f, glideMix_ + glideMixStep_);
+            } else if (glideHold_ > 0) {
+                --glideHold_;
+            } else if (glideMix_ > 0.0f) {
+                glideMix_ = std::max(0.0f, glideMix_ - glideMixStep_);
+            }
+            if (glideMix_ > 0.0f)
+                feedback += glideMix_ * (readGlideSinc(allpassReadDelay_, feedback, ahead) - feedback);
+            if (matchedRead)
+                feedback = processReadSection(feedback);
+        } else {
+            feedback = bridgeSideDelay_.readLinear(bridgeDelayFloat_ - static_cast<float>(ahead));
+        }
+        return feedback;
+    }
+
+    /// Junction, soft clip, loop filters and the write, from the loop read.
+    [[nodiscard]] float closeLoop(float feedback, float excitation) noexcept
+    {
         // Smooth parameters and recompute coefficients
         // frequencySmoother_ operates in log2-frequency domain (FR-033)
-        float smoothedLogFreq = frequencySmoother_.process();
-        float smoothedDecay = decaySmoother_.process();
-        float smoothedBrightness = brightnessSmoother_.process();
+        // Once all three are within their completion threshold, process()
+        // returns each target unchanged until a setter moves one, so they are
+        // snapped (what that process() does) and read as targets (T6.20: a
+        // ContinuousBody glide snaps them after every retune).
+        float smoothedLogFreq = 0.0f;
+        float smoothedDecay = 0.0f;
+        float smoothedBrightness = 0.0f;
+        if (smoothersSettled_) {
+            smoothedLogFreq = frequencySmoother_.getTarget();
+            smoothedDecay = decaySmoother_.getTarget();
+            smoothedBrightness = brightnessSmoother_.getTarget();
+        } else {
+            smoothedLogFreq = frequencySmoother_.process();
+            smoothedDecay = decaySmoother_.process();
+            smoothedBrightness = brightnessSmoother_.process();
+            if (frequencySmoother_.isComplete() && decaySmoother_.isComplete()
+                && brightnessSmoother_.isComplete())
+                snapSmoothers();
+        }
 
         // Recompute loss filter coefficients from smoothed values.
         //
@@ -272,63 +428,6 @@ public:
         }
         const bool onePoleLoss = hfDecayEnabled_ || brightnessMatched;
 
-        // --- Waveguide delay loop (FR-002, FR-004, FR-038) ---
-        // Linear (default): linear interpolation is the one-zero FIR
-        // (1-d) + d z^-1, whose gain falls to cos(w/2) at d = 0.5, so inside
-        // the loop it damps the upper partials by a d-dependent amount on
-        // every round trip, and its delay is exact only at DC (J.O. Smith,
-        // Physical Audio Signal Processing, "Fractional Delay Filtering by
-        // Linear Interpolation" and "Delay-Line Interpolation"). It stays the
-        // default because Seraphis FR-084 / SC-014 pin the default render.
-        // Allpass (opt-in): a first-order Thiran allpass through a precomputed
-        // tap, unity gain at every frequency (same sources). After a retune()
-        // the tap's delay ramps to the new length (see retune()); while it
-        // moves, the loop is read through a windowed sinc instead
-        // (readGlideSinc), crossfaded in and out.
-        // Above 44.1 kHz the Linear read is the allpass read followed by the
-        // section matched to the 44.1 kHz linear read (T5.59).
-        float feedback = 0.0f;
-        const bool matchedRead = readRateMatched_ && loopInterpolation_ == LoopInterpolation::Linear;
-        if (loopInterpolation_ == LoopInterpolation::Allpass || matchedRead) {
-            const bool moving = allpassRampRemaining_ > 0;
-            if (moving) {
-                if (--allpassRampRemaining_ == 0) {
-                    allpassReadDelay_ = allpassRampTarget_;
-                    bridgeAllpassTap_ = allpassRampTargetTap_;
-                } else {
-                    // From the target back by the steps left (not a running
-                    // sum), like the coefficient below.
-                    const auto stepsLeft = static_cast<float>(allpassRampRemaining_);
-                    allpassReadDelay_ = allpassRampTarget_ - stepsLeft * allpassRampStep_;
-                    // The tap's coefficient interpolated across the ramp
-                    // (rampAllpassTap) while both ends read the same pair,
-                    // instead of a tap rebuilt every sample (T5.83).
-                    if (allpassRampCoeffInterp_)
-                        bridgeAllpassTap_.coeff = allpassRampTargetTap_.coeff
-                            - stepsLeft * allpassRampCoeffStep_;
-                    else
-                        bridgeAllpassTap_ = bridgeSideDelay_.makeAllpassTap(allpassReadDelay_);
-                }
-            }
-            // The allpass runs every sample, so its state is its own output
-            // history when the read hands back to it.
-            feedback = bridgeSideDelay_.readAllpass(bridgeAllpassTap_);
-            if (moving) {
-                glideHold_ = glideHoldSamples_;
-                glideMix_ = std::min(1.0f, glideMix_ + glideMixStep_);
-            } else if (glideHold_ > 0) {
-                --glideHold_;
-            } else if (glideMix_ > 0.0f) {
-                glideMix_ = std::max(0.0f, glideMix_ - glideMixStep_);
-            }
-            if (glideMix_ > 0.0f)
-                feedback += glideMix_ * (readGlideSinc(allpassReadDelay_, feedback) - feedback);
-            if (matchedRead)
-                feedback = processReadSection(feedback);
-        } else {
-            feedback = bridgeSideDelay_.readLinear(bridgeDelayFloat_);
-        }
-
         // Summing junction: feedback + excitation (FR-038 output tap point)
         float junction = feedback + excitation;
 
@@ -341,11 +440,28 @@ public:
 
         // --- Loop filters ---
 
-        // Dispersion allpass cascade (FR-009)
+        // Dispersion allpass cascade (FR-009): kMaxDispersionSections equal
+        // first-order allpass sections y = a x + z, z = x - a y, in place
+        // (block-rate audit T6.20). This is Biquad::process's arithmetic on the
+        // coefficients configureDispersionFilters gives it (b0 = a1 = a,
+        // b1 = 1, b2 = a2 = 0, so z2 stays 0): the same output bit for bit,
+        // without four calls' finiteness check, path branch and second state.
+        // A non-finite input resets the first section and passes 0 on, as the
+        // first Biquad did.
         float x = dcOut;
         if (frozenStiffness_ > 1e-6f) {
-            for (auto& dispersionFilter : dispersionFilters_)
-                x = dispersionFilter.process(x);
+            if (!detail::isFiniteBits(x)) {
+                dispersionZ_[0] = 0.0f;
+                x = 0.0f;
+            }
+            if (dispersionAllpass_) {
+                const float a = dispersionA_;
+                for (float& z : dispersionZ_) {
+                    const float y = a * x + z;
+                    z = detail::flushDenormal(x - a * y);
+                    x = y;
+                }
+            }
         }
 
         float lossOutput = 0.0f;
@@ -388,6 +504,9 @@ public:
         return output;
     }
 
+
+public:
+
     [[nodiscard]] float getControlEnergy() const noexcept override
     {
         return controlEnergy_;
@@ -403,8 +522,7 @@ public:
         nutSideDelay_.reset();
         bridgeSideDelay_.reset();
         dcBlocker_.reset();
-        for (auto& dispersionFilter : dispersionFilters_)
-            dispersionFilter.reset();
+        dispersionZ_.fill(0.0f);
         lossState_ = 0.0f;
         brightnessZState_ = 0.0f;
         readSectionZ1_ = 0.0;
@@ -654,6 +772,7 @@ public:
         frequencySmoother_.snapTo(std::log2(f0));
         decaySmoother_.snapTo(decayTime_);
         brightnessSmoother_.snapTo(brightness_);
+        smoothersSettled_ = false;
 
         // Compute inharmonicity coefficient B from stiffness [0,1]
         // Map stiffness 0->0, 1->0.002 (guitar/moderate string range)
@@ -899,7 +1018,7 @@ public:
     ///
     /// Recomputes bridgeDelayFloat_ from the loop's exact resonance condition
     /// and applies noteOn()'s clamp. Deliberately does NOT touch nutSideDelay_,
-    /// bridgeSideDelay_, dcBlocker_, dispersionFilters_, lossState_, the energy
+    /// bridgeSideDelay_, dcBlocker_, dispersionZ_, lossState_, the energy
     /// followers, frozenStiffness_ or frozenPickPosition_ - the loop keeps
     /// ringing through the retune.
     ///
@@ -987,6 +1106,7 @@ public:
         frequency_ = f0;
         // FR-083: setTarget, not snapTo - noteOn() snaps, a glide must not.
         frequencySmoother_.setTarget(std::log2(f0));
+        smoothersSettled_ = false;
     }
 
     /// @brief Snap the three parameter smoothers to their targets.
@@ -1003,6 +1123,7 @@ public:
         frequencySmoother_.snapToTarget();
         decaySmoother_.snapToTarget();
         brightnessSmoother_.snapToTarget();
+        smoothersSettled_ = true;
     }
 
     /// @return true if prepare() has been called
@@ -1196,9 +1317,9 @@ private:
     }
 
     /// The loop read at delay `d` through the windowed sinc (rows linearly
-    /// interpolated). Returns `fallback` (the allpass read) when the 16 taps
+    /// interpolated), `ahead` samples after the last write (readLoop). Returns `fallback` (the allpass read) when the 16 taps
     /// do not fit inside the delay line (a loop shorter than about 8 samples).
-    [[nodiscard]] float readGlideSinc(float d, float fallback) const noexcept
+    [[nodiscard]] float readGlideSinc(float d, float fallback, size_t ahead) const noexcept
     {
         // floor(d) by truncation (d is a loop length, never negative; a
         // negative d reads the fallback either way): std::floor is a library
@@ -1218,7 +1339,7 @@ private:
         // like the rows, and summed in four lanes (tap k into lane k % 4), on
         // SSE2 as one vector (T5.80: a read() per tap and one running sum made
         // this read most of a gliding sample's cost at 48 kHz, about 8 ns).
-        const auto first = static_cast<size_t>(i0 - (kGlideSincHalf - 1));
+        const auto first = static_cast<size_t>(i0 - (kGlideSincHalf - 1)) - ahead;
         std::array<float, kGlideSincTaps> x;
         bridgeSideDelay_.readRun(first, x);
         std::array<float, 4> acc{};
@@ -1628,20 +1749,23 @@ private:
         float cosW = std::cos(w);
         float total = 0.0f;
 
-        for (const auto& dispersionFilter : dispersionFilters_) {
-            const auto& c = dispersionFilter.coefficients();
-            // Identity check: first-order allpass has b1=1.0
-            if (c.b1 < 0.5f) continue;
+        // No section designed yet: the cascade is the identity.
+        if (!dispersionAllpass_)
+            return total;
 
-            float a = c.b0;
-            // Phase of H(e^{jw}) = atan2(-sin(w), a+cos(w))
-            //                     - atan2(-a*sin(w), 1+a*cos(w))
-            float phN = std::atan2(-sinW, a + cosW);
-            float phD = std::atan2(-a * sinW, 1.0f + a * cosW);
-            float phase = phN - phD;
-            // Phase delay in samples
-            total += -phase / w;
-        }
+        // Every section has the same coefficient, so one section's phase
+        // delay, summed once per section (the same sum, in the same order, as
+        // evaluating each section: T6.20).
+        const float a = dispersionA_;
+        // Phase of H(e^{jw}) = atan2(-sin(w), a+cos(w))
+        //                     - atan2(-a*sin(w), 1+a*cos(w))
+        float phN = std::atan2(-sinW, a + cosW);
+        float phD = std::atan2(-a * sinW, 1.0f + a * cosW);
+        float phase = phN - phD;
+        // Phase delay in samples
+        const float sectionDelay = -phase / w;
+        for (int i = 0; i < kMaxDispersionSections; ++i)
+            total += sectionDelay;
         return total;
     }
 
@@ -1662,20 +1786,15 @@ private:
     {
         const float aBest = designDispersionCoeff(B, f0, sr);
         if (aBest == 0.0f) {
-            for (auto& dispersionFilter : dispersionFilters_)
-                dispersionFilter.reset();
+            // The state is cleared and the sections keep the coefficient they
+            // had (the identity before any design), as the Biquads did.
+            dispersionZ_.fill(0.0f);
             return;
         }
 
-        for (auto& dispersionFilter : dispersionFilters_) {
-            BiquadCoefficients coeffs;
-            coeffs.b0 = aBest;
-            coeffs.b1 = 1.0f;
-            coeffs.b2 = 0.0f;
-            coeffs.a1 = aBest;
-            coeffs.a2 = 0.0f;
-            dispersionFilter.setCoefficients(coeffs);
-        }
+        // A new coefficient keeps the sections' state, as setCoefficients did.
+        dispersionA_ = aBest;
+        dispersionAllpass_ = true;
     }
 
     /// The first-order dispersion coefficient configureDispersionFilters()
@@ -1753,7 +1872,11 @@ private:
     float lossState_ = 0.0f;
     float lossRho_ = 0.999f;
     float lossS_ = 0.25f;
-    Biquad dispersionFilters_[kMaxDispersionSections];
+    // Dispersion cascade (FR-009, configureDispersionFilters): every section
+    // is the first-order allpass (a + z^-1) / (1 + a z^-1) with the same a.
+    float dispersionA_ = 0.0f;
+    bool dispersionAllpass_ = false;  // false: no section designed yet (identity)
+    std::array<float, kMaxDispersionSections> dispersionZ_{};  // each section's state
     DCBlocker dcBlocker_;
 
     // Fractional delay is handled in process() by DelayLine::readLinear()
@@ -1787,6 +1910,7 @@ private:
     OnePoleSmoother frequencySmoother_;
     OnePoleSmoother decaySmoother_;
     OnePoleSmoother brightnessSmoother_;
+    bool smoothersSettled_ = false;  // all three at target (process(), snapSmoothers)
 
     // Memoised loop-loss gain - see process(). Purely a cache; it holds no
     // state the model depends on and is never serialised.

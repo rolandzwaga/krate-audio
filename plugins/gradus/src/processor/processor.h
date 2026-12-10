@@ -55,6 +55,8 @@ public:
     Steinberg::tresult PLUGIN_API setActive(Steinberg::TBool state) override;
     Steinberg::tresult PLUGIN_API setupProcessing(
         Steinberg::Vst::ProcessSetup& setup) override;
+    /// The audition release and the MIDI-echo tail (BR-136, design 2.6); relaxed atomics only, any host thread.
+    Steinberg::uint32 PLUGIN_API getTailSamples() override;
     Steinberg::tresult PLUGIN_API setBusArrangements(
         Steinberg::Vst::SpeakerArrangement* inputs, Steinberg::int32 numIns,
         Steinberg::Vst::SpeakerArrangement* outputs, Steinberg::int32 numOuts) override;
@@ -100,6 +102,8 @@ public:
 private:
     // Parameter handling
     void applyParamsToEngine();
+    /// The MIDI-delay step `step`'s configuration from arpParams_ (the engine push and the tail both read it).
+    [[nodiscard]] Krate::DSP::MidiDelayStepConfig delayStepConfig(int step) const noexcept;
 
     // Arpeggiator
     Krate::DSP::ArpeggiatorCore arpCore_;
@@ -109,6 +113,8 @@ private:
 
     // MIDI delay post-processor (echo scheduling; lane tracking is inside arpCore_)
     Krate::DSP::MidiNoteDelay midiDelay_;
+    /// The tempo the last process() call used, for getTailSamples (any thread).
+    std::atomic<double> tailTempoBPM_{120.0};
 
     // Previous arp param values — only call setters that reset internal state
     // when the value actually changes.
