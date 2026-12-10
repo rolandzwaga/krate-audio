@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <numbers>
 
@@ -332,7 +333,9 @@ public:
         // Snap smoothed arrays to targets
         std::memcpy(epsilon_, epsilonTarget_, sizeof(epsilon_));
         std::memcpy(radius_, radiusTarget_, sizeof(radius_));
+        std::memcpy(decay_, decayTarget_, sizeof(decay_));
         std::memcpy(inputGain_, inputGainTarget_, sizeof(inputGain_));
+        decayDitherState_ = kDecayDitherSeed;
         // Reset bowed-mode filters
         for (auto& f : bowedModeFilters_)
             f.reset();
@@ -406,6 +409,7 @@ public:
         envelopeState_ = 0.0f;
         previousEnvelope_ = 0.0f;
         releaseRate_ = 0.0f;  // a note-on ends any release
+        decayDitherState_ = kDecayDitherSeed;  // a note-on renders the same whatever came before
         computeModeCoefficients(frequencies, amplitudes, numPartials,
                                 damping.b1, damping.b3, stretch, scatter, true,
                                 extraDecayRate, decayRateScale);
@@ -585,6 +589,7 @@ public:
         const auto bytes = static_cast<std::size_t>(numSimdModes_) * sizeof(float);
         std::memcpy(epsilon_, epsilonTarget_, bytes);
         std::memcpy(radius_, radiusTarget_, bytes);
+        std::memcpy(decay_, decayTarget_, bytes);
         std::memcpy(inputGain_, inputGainTarget_, bytes);
     }
 
@@ -623,7 +628,9 @@ public:
             // arithmetic under fast-math contraction.
             if (releaseRate_ > 0.0f)
                 decayRate_k += releaseRate_;
-            radiusTarget_[k] = std::exp(-decayRate_k / sampleRate_);
+            const float x = -decayRate_k / sampleRate_;
+            radiusTarget_[k] = std::exp(x);
+            decayTarget_[k] = -std::expm1(x);
         }
     }
 
@@ -664,8 +671,8 @@ public:
 
         const float ex = applyTransientEmphasis(excitation);
         float modeSum = processModalBankSampleSIMD(
-            sinState_, cosState_, epsilon_, radius_, inputGain_,
-            ex, numSimdModes_);
+            sinState_, cosState_, epsilon_, decay_, inputGain_,
+            ex, nextDecayDither(), numSimdModes_);
         // setRateInvariantExcitation's direct term; a branch, so a bank
         // without it evaluates the same expression as before.
         if (directGain_ != 0.0f)
@@ -706,8 +713,8 @@ public:
             // `numSimdModes_`, not `numModes_`: see the kSimdModeGranularity
             // banner - the kernel's scalar tail costs ~9x the vector body.
             float modeSum = processModalBankSampleSIMD(
-                sinState_, cosState_, epsilon_, radius_, inputGain_,
-                ex, numSimdModes_);
+                sinState_, cosState_, epsilon_, decay_, inputGain_,
+                ex, nextDecayDither(), numSimdModes_);
             // setRateInvariantExcitation's direct term (a branch: see
             // processSampleNoSmooth).
             if (directGain_ != 0.0f)
@@ -863,6 +870,9 @@ public:
                 continue;
             radiusTarget_[k] *= scale;
             radius_[k] *= scale;
+            // 1 - R scale = (1 - scale) + scale (1 - R), at full precision (T5.82)
+            decayTarget_[k] = (1.0f - scale) + scale * decayTarget_[k];
+            decay_[k] = (1.0f - scale) + scale * decay_[k];
         }
         // Domain clamp: damp(0) is reachable and log(0) is not finite.
         const float added = -std::log(std::max(scale, 1.0e-6f)) * sampleRate_;
@@ -881,12 +891,17 @@ public:
         const float r = std::clamp(ratePerSecond, 0.0f, kMaxReleaseRate);
         if (r <= releaseRate_)
             return;
-        const float f = std::exp(-(r - releaseRate_) / sampleRate_);
+        const float x = -(r - releaseRate_) / sampleRate_;
+        const float f = std::exp(x);
+        const float e = -std::expm1(x);  // 1 - f at full precision (T5.82)
         for (int k = 0; k < numModes_; ++k) {
             if (!active_[k])
                 continue;
             radiusTarget_[k] *= f;
             radius_[k] *= f;
+            // 1 - R f = (1 - f) + f (1 - R)
+            decayTarget_[k] = e + f * decayTarget_[k];
+            decay_[k] = e + f * decay_[k];
         }
         releaseRate_ = r;
     }
@@ -1118,6 +1133,10 @@ private:
     /// decay-rate scale, so the longest T60 stays ln(1000) / 0.2 = 34.5 s and
     /// a voice keeps retiring.
     static constexpr float kMinDecayRate = 1.0f / 5.0f;
+    /// Seed of the 1 - R dither (reset and setModes restart it).
+    static constexpr std::uint32_t kDecayDitherSeed = 0x9E3779B9u;
+    /// 2^-55: a signed 32-bit draw times this is uniform in [-2^-24, 2^-24).
+    static constexpr float kDecayDitherScale = 0x1.0p-55f;
 
     // Golden-ratio-derived scatter displacement constant
     static constexpr float kScatterD =
@@ -1213,6 +1232,18 @@ private:
     std::array<BiquadSectionD, kNumBowedModes> bowedModeSectionsD_{};
     std::array<bool, kNumBowedModes> bowedModeUsesDouble_{};
     bool anyBowedModeDouble_ = false;
+    /// 1 - radius_ and 1 - radiusTarget_ at full float precision; the recursion
+    /// runs on these (x - d x). Near R = 1 a float radius holds 1 - R only in
+    /// steps of 6e-8, which quantized a long decay's t60 (+0.60 % at 10 s at
+    /// 192 kHz, -0.46 % at 40 s at 44.1 kHz; block-rate audit T5.82). The radius
+    /// arrays stay for every other reader (getRadiusTargets, the amplitude and
+    /// frequency readings, the retune, the decayScale choke). These three sit
+    /// here, at the end, for the reason at excitationRefRate_ (the layout the
+    /// bowed loop was voiced with).
+    alignas(32) float decay_[kMaxModes]{};
+    alignas(32) float decayTarget_[kMaxModes]{};
+    /// State of the per-sample dither on 1 - R (nextDecayDither).
+    std::uint32_t decayDitherState_ = kDecayDitherSeed;
 
     /// Recompute harmonic weights for bowed-mode excitation (FR-024).
     /// Weight per mode k: sin((k+1) * pi * bowPosition_)
@@ -1535,6 +1566,7 @@ private:
                 active_[k] = false;
                 epsilonTarget_[k] = 0.0f;
                 radiusTarget_[k] = 0.0f;
+                decayTarget_[k] = 1.0f;
                 inputGainTarget_[k] = 0.0f;
                 continue;
             }
@@ -1557,6 +1589,7 @@ private:
                 active_[k] = false;
                 epsilonTarget_[k] = 0.0f;
                 radiusTarget_[k] = 0.0f;
+                decayTarget_[k] = 1.0f;
                 inputGainTarget_[k] = 0.0f;
                 continue;
             }
@@ -1580,7 +1613,8 @@ private:
             // never releases keeps its exact arithmetic under fast-math.
             if (releaseRate_ > 0.0f)
                 decayRate_k += releaseRate_;
-            float R_k = std::exp(-decayRate_k / sampleRate_);
+            const float x_k = -decayRate_k / sampleRate_;
+            float R_k = std::exp(x_k);
 
             // Coupled-form frequency coefficient
             float eps_k = 2.0f * std::sin(std::numbers::pi_v<float> * f_w / sampleRate_);
@@ -1608,6 +1642,7 @@ private:
 
             epsilonTarget_[k] = eps_k;
             radiusTarget_[k] = R_k;
+            decayTarget_[k] = -std::expm1(x_k);  // 1 - R_k at full precision (T5.82)
             inputGainTarget_[k] = gain_k;
             active_[k] = true;
             ++numActiveModes_;
@@ -1622,6 +1657,7 @@ private:
             active_[k] = false;
             epsilonTarget_[k] = 0.0f;
             radiusTarget_[k] = 0.0f;
+            decayTarget_[k] = 1.0f;
             inputGainTarget_[k] = 0.0f;
         }
 
@@ -1644,6 +1680,7 @@ private:
         for (int k = numPartials; k < numSimdModes_; ++k) {
             epsilon_[k] = 0.0f;
             radius_[k] = 0.0f;
+            decay_[k] = 1.0f;
             inputGain_[k] = 0.0f;
             sinState_[k] = 0.0f;
             cosState_[k] = 0.0f;
@@ -1652,6 +1689,7 @@ private:
         if (snapSmoothing) {
             std::memcpy(epsilon_, epsilonTarget_, sizeof(epsilon_));
             std::memcpy(radius_, radiusTarget_, sizeof(radius_));
+            std::memcpy(decay_, decayTarget_, sizeof(decay_));
             std::memcpy(inputGain_, inputGainTarget_, sizeof(inputGain_));
         }
 
@@ -1675,6 +1713,19 @@ private:
         return modeSum;
     }
 
+    /// The per-sample dither on 1 - R, uniform in [-2^-24, 2^-24) (an LCG,
+    /// advanced once per sample, so it does not depend on the block cut).
+    /// x - d x rounds to the float grid, and with d x only some ulps of x the
+    /// rounding error, averaged over the ringing values, is not zero: it moved
+    /// a decay's t60 by up to -0.18 % (40 s at 192 kHz) with d exact. The
+    /// dither spreads d x over the grid and takes that bias out (block-rate
+    /// audit T5.82); it moves the amplitude by about 1e-8 per sample.
+    [[nodiscard]] float nextDecayDither() noexcept
+    {
+        decayDitherState_ = decayDitherState_ * 1664525u + 1013904223u;
+        return static_cast<float>(static_cast<std::int32_t>(decayDitherState_)) * kDecayDitherScale;
+    }
+
     /// Smooth coefficients toward targets (one-pole per coefficient).
     /// Called once per block (in processBlock) or once per sample (in processSample).
     /// Branchless: inactive modes have zero targets and converge to zero.
@@ -1690,6 +1741,9 @@ private:
             const float radius = radius_[k] + oneMinusCoeff * (radiusTarget_[k] - radius_[k]);
             // float-state-ok: a stalled step snaps to the target, so the radius converges (T5.73)
             radius_[k] = (radius == radius_[k]) ? radiusTarget_[k] : radius;
+            // 1 - R follows the radius, so the smoothing keeps its timing; at the
+            // target it takes the full-precision 1 - R (block-rate audit T5.82).
+            decay_[k] = (radius_[k] == radiusTarget_[k]) ? decayTarget_[k] : 1.0f - radius_[k];
             inputGain_[k] += oneMinusCoeff * (inputGainTarget_[k] - inputGain_[k]);
         }
     }
@@ -1701,6 +1755,9 @@ private:
     {
         float ex = applyTransientEmphasis(excitation);
         float output = 0.0f;
+        // Advanced once per sample on every path, so the sequence does not
+        // depend on which path ran.
+        const float dither = nextDecayDither();
 
         if (decayScale != 1.0f) {
             for (int k = 0; k < numModes_; ++k) {
@@ -1723,7 +1780,12 @@ private:
                 cosState_[k] = c_new;
                 output += s_new;
             }
-        } else {
+        } else if (bowModeActive_ && !bowInjectViaInputGains_) {
+            // The bowed loop (Innexus) keeps the float radius: its pitch follows
+            // the rounding of this code, and x - d x moved Innexus's bowed voice
+            // at 44.1 kHz by -15.9 cents ("RULE-1207-BOW-VOICING bank"). Ruled
+            // 2026-12-10 (T5.82, option A): bowed long decays keep the old
+            // quantization (t60 34.5 s: +0.116 % at 44.1 kHz, +2.63 % at 192 kHz).
             for (int k = 0; k < numModes_; ++k) {
                 float s = sinState_[k];
                 float c = cosState_[k];
@@ -1739,6 +1801,25 @@ private:
                 // Gordon-Smith coupled-form resonator (FR-003)
                 float s_new = R * (s + eps * c) + injection;
                 float c_new = R * (c - eps * s_new);
+
+                sinState_[k] = s_new;
+                cosState_[k] = c_new;
+                output += s_new;
+            }
+        } else {
+            for (int k = 0; k < numModes_; ++k) {
+                float s = sinState_[k];
+                float c = cosState_[k];
+                float eps = epsilon_[k];
+                float dk = decay_[k] + dither;
+                float gain = inputGain_[k];
+
+                // Gordon-Smith coupled-form resonator (FR-003), R = 1 - dk as
+                // x - dk x like the SIMD kernel (T5.82)
+                const float u = s + eps * c;
+                float s_new = (u + gain * ex) - dk * u;
+                const float v = c - eps * s_new;
+                float c_new = v - dk * v;
 
                 sinState_[k] = s_new;
                 cosState_[k] = c_new;

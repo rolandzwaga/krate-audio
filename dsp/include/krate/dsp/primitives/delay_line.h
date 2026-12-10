@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <vector>
 #include <cmath>
@@ -281,6 +282,28 @@ public:
     ///
     /// @note O(1) time complexity, no allocations.
     void addToRecent(size_t delaySamples, float value) noexcept;
+
+    /// @brief The N samples at delays @p firstDelay .. @p firstDelay + N - 1,
+    /// oldest first: out[k] == read(firstDelay + N - 1 - k).
+    ///
+    /// For a block-based FIR over the line (a windowed-sinc read): one index
+    /// computation for the run, and a plain contiguous copy unless the run
+    /// wraps the circular buffer.
+    ///
+    /// @pre firstDelay + N - 1 <= maxDelaySamples() (not clamped, unlike read()).
+    /// @note O(N) time complexity, no allocations.
+    template <std::size_t N>
+    void readRun(size_t firstDelay, std::array<float, N>& out) const noexcept {
+        const float* const buf = buffer_.data();
+        const size_t start = (writeIndex_ - firstDelay - N) & mask_;
+        if (start + N <= mask_ + 1) {
+            for (size_t k = 0; k < N; ++k)
+                out[k] = buf[start + k];
+        } else {
+            for (size_t k = 0; k < N; ++k)
+                out[k] = buf[(start + k) & mask_];
+        }
+    }
 
     /// @brief Bytes of heap this delay line holds, i.e. its circular buffer.
     ///

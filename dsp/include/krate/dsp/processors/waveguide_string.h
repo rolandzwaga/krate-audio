@@ -38,6 +38,15 @@
 #include <utility>
 #include <vector>
 
+// The glide read's 16-tap dot product (readGlideSinc) as one SSE2 vector where
+// the target has it; a four-lane scalar loop with the same lanes elsewhere.
+#if defined(__SSE2__) || defined(_M_X64) || defined(__x86_64__) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+#define KRATE_WAVEGUIDE_SSE2 1
+#include <emmintrin.h>
+#else
+#define KRATE_WAVEGUIDE_SSE2 0
+#endif
+
 
 namespace Krate::DSP {
 
@@ -283,10 +292,23 @@ public:
         if (loopInterpolation_ == LoopInterpolation::Allpass || matchedRead) {
             const bool moving = allpassRampRemaining_ > 0;
             if (moving) {
-                allpassReadDelay_ = (--allpassRampRemaining_ == 0)
-                    ? allpassRampTarget_
-                    : allpassReadDelay_ + allpassRampStep_;
-                bridgeAllpassTap_ = bridgeSideDelay_.makeAllpassTap(allpassReadDelay_);
+                if (--allpassRampRemaining_ == 0) {
+                    allpassReadDelay_ = allpassRampTarget_;
+                    bridgeAllpassTap_ = allpassRampTargetTap_;
+                } else {
+                    // From the target back by the steps left (not a running
+                    // sum), like the coefficient below.
+                    const auto stepsLeft = static_cast<float>(allpassRampRemaining_);
+                    allpassReadDelay_ = allpassRampTarget_ - stepsLeft * allpassRampStep_;
+                    // The tap's coefficient interpolated across the ramp
+                    // (rampAllpassTap) while both ends read the same pair,
+                    // instead of a tap rebuilt every sample (T5.83).
+                    if (allpassRampCoeffInterp_)
+                        bridgeAllpassTap_.coeff = allpassRampTargetTap_.coeff
+                            - stepsLeft * allpassRampCoeffStep_;
+                    else
+                        bridgeAllpassTap_ = bridgeSideDelay_.makeAllpassTap(allpassReadDelay_);
+                }
             }
             // The allpass runs every sample, so its state is its own output
             // history when the read hands back to it.
@@ -1083,6 +1105,15 @@ private:
         allpassRampRemaining_ = allpassRampSamples_;
         allpassRampStep_ = (allpassRampTarget_ - allpassReadDelay_)
                          / static_cast<float>(allpassRampSamples_);
+        // The tap the ramp ends on, designed once; while it reads the same
+        // pair as the tap in use, process() moves the coefficient linearly to
+        // it (|a| <= 1/3 at both ends, so every step between stays a stable
+        // allpass and the ramp still ends on the exact tap).
+        allpassRampTargetTap_ = bridgeSideDelay_.makeAllpassTap(allpassRampTarget_);
+        allpassRampCoeffInterp_ = allpassRampTargetTap_.index0 == bridgeAllpassTap_.index0
+                               && allpassRampTargetTap_.index1 == bridgeAllpassTap_.index1;
+        allpassRampCoeffStep_ = (allpassRampTargetTap_.coeff - bridgeAllpassTap_.coeff)
+                              / static_cast<float>(allpassRampSamples_);
     }
 
     // Windowed-sinc read for a moving loop length (Membrum audit T4.3,
@@ -1116,7 +1147,9 @@ private:
     /// Row p (fraction p / kGlideSincPhases), tap m: the Kaiser-windowed sinc
     /// h(fraction - (m - kGlideSincHalf + 1)), cutoff at Nyquist, each row
     /// normalised to unit gain at DC (the loop gain at DC stays exactly that
-    /// of the allpass). Built once, on the first prepare().
+    /// of the allpass). A row is stored oldest tap first, tap m at
+    /// kGlideSincTaps - 1 - m, the order DelayLine::readRun hands the samples
+    /// in (T5.80). Built once, on the first prepare().
     [[nodiscard]] static const GlideSincTable& glideSincTable() noexcept
     {
         static const GlideSincTable table = [] {
@@ -1154,7 +1187,7 @@ private:
                 }
                 for (int m = 0; m < kGlideSincTaps; ++m)
                     t[static_cast<size_t>(p) * static_cast<size_t>(kGlideSincTaps)
-                      + static_cast<size_t>(m)] =
+                      + static_cast<size_t>(kGlideSincTaps - 1 - m)] =
                         static_cast<float>(row[static_cast<size_t>(m)] / rowSum);
             }
             return t;
@@ -1167,8 +1200,11 @@ private:
     /// do not fit inside the delay line (a loop shorter than about 8 samples).
     [[nodiscard]] float readGlideSinc(float d, float fallback) const noexcept
     {
-        const float i0f = std::floor(d);
-        const auto i0 = static_cast<long>(i0f);
+        // floor(d) by truncation (d is a loop length, never negative; a
+        // negative d reads the fallback either way): std::floor is a library
+        // call on the SSE2 baseline, every sample of a glide (T5.83).
+        const auto i0 = static_cast<long>(d);
+        const auto i0f = static_cast<float>(i0);
         if (glideSinc_ == nullptr || i0 < kGlideSincHalf - 1
             || i0 + kGlideSincHalf > static_cast<long>(bridgeSideDelay_.maxDelaySamples()))
             return fallback;
@@ -1178,14 +1214,33 @@ private:
         const float* row0 = glideSinc_ + static_cast<size_t>(p) * static_cast<size_t>(kGlideSincTaps);
         const float* row1 = row0 + kGlideSincTaps;
         // The taps read delays i0 - (kGlideSincHalf - 1) (>= 0, checked
-        // above) to i0 + kGlideSincHalf.
+        // above) to i0 + kGlideSincHalf, fetched as one run, oldest first
+        // like the rows, and summed in four lanes (tap k into lane k % 4), on
+        // SSE2 as one vector (T5.80: a read() per tap and one running sum made
+        // this read most of a gliding sample's cost at 48 kHz, about 8 ns).
         const auto first = static_cast<size_t>(i0 - (kGlideSincHalf - 1));
-        float acc = 0.0f;
-        for (int m = 0; m < kGlideSincTaps; ++m) {
-            const float h = row0[m] + u * (row1[m] - row0[m]);
-            acc += h * bridgeSideDelay_.read(first + static_cast<size_t>(m));
+        std::array<float, kGlideSincTaps> x;
+        bridgeSideDelay_.readRun(first, x);
+        std::array<float, 4> acc{};
+#if KRATE_WAVEGUIDE_SSE2
+        const __m128 uu = _mm_set1_ps(u);
+        // Each lane sums its four products as a tree, (p0 + p1) + (p2 + p3),
+        // not a running sum: half the dependent adds (T5.83).
+        std::array<__m128, 4> prod;
+        for (int k = 0; k < 4; ++k) {
+            const __m128 r0 = _mm_loadu_ps(row0 + 4 * k);
+            const __m128 h = _mm_add_ps(r0, _mm_mul_ps(uu, _mm_sub_ps(_mm_loadu_ps(row1 + 4 * k), r0)));
+            prod[static_cast<size_t>(k)] = _mm_mul_ps(h, _mm_loadu_ps(x.data() + 4 * k));
         }
-        return acc;
+        _mm_storeu_ps(acc.data(), _mm_add_ps(_mm_add_ps(prod[0], prod[1]), _mm_add_ps(prod[2], prod[3])));
+#else
+        std::array<float, kGlideSincTaps> prod;
+        for (size_t t = 0; t < static_cast<size_t>(kGlideSincTaps); ++t)
+            prod[t] = (row0[t] + u * (row1[t] - row0[t])) * x[t];
+        for (size_t l = 0; l < 4; ++l)
+            acc[l] = (prod[l] + prod[4 + l]) + (prod[8 + l] + prod[12 + l]);
+#endif
+        return (acc[0] + acc[1]) + (acc[2] + acc[3]);
     }
 
     /// noteOn()'s reference burst (T5.67): `burst` holds one period of the
@@ -1229,6 +1284,16 @@ private:
         float b2 = 0.0f;
         float a1 = 0.0f;
         float a2 = 0.0f;
+    };
+    /// The section in use: the table's float coefficients, interpolated in
+    /// float and held in double, so the per-sample section converts none
+    /// (T5.80).
+    struct ReadSectionInUse {
+        double b0 = 1.0;
+        double b1 = 0.0;
+        double b2 = 0.0;
+        double a1 = 0.0;
+        double a2 = 0.0;
     };
     static constexpr int kReadMatchPoints = 65;  // d = 0, 1/128, ..., 0.5
     using ReadMatchTable = std::array<ReadMatchSection, kReadMatchPoints>;
@@ -1296,16 +1361,40 @@ private:
         constexpr auto sr = static_cast<float>(kVoicingReferenceRateHz);
         const float f = std::clamp(f0, kMinFrequency, sr * 0.45f);
         const float period = sr / f;
-        const float dLoss = hfDecayEnabled_
-            ? computeOnePolePhaseDelay(f, sr, designOnePoleLossCoeff(f, sr, decayTime_, hfT60Ref_,
-                                                                     std::min(hfRefHz_, sr * 0.45f)))
-            : computeLossPhaseDelay(f, sr, S);
+        // The phase delays of computeLossPhaseDelay, computeThiranPhaseDelay
+        // and computeDcBlockerPhaseDelay at f, from one sin / cos of w, each
+        // filter's arg N - arg D as one atan2 of N conj(D) (T5.83: a retune
+        // above 44.1 kHz evaluates this every control step). f >= kMinFrequency,
+        // so w is far above those helpers' DC branches.
         const float w = 2.0f * std::numbers::pi_v<float> * f / sr;
-        const float dDisp = (dispersionA == 0.0f)
-            ? 0.0f
-            : static_cast<float>(kMaxDispersionSections) * computeThiranPhaseDelay(dispersionA, w);
-        float D = exactBudget ? period - 1.0f - dLoss - dDisp - computeDcBlockerPhaseDelay(f, sr)
-                              : period - 1.0f - 0.55f * dLoss - 0.96f * dDisp;
+        const float sinW = std::sin(w);
+        const float cosW = std::cos(w);
+        float dLoss = 0.0f;
+        if (hfDecayEnabled_)
+            dLoss = computeOnePolePhaseDelay(f, sr, designOnePoleLossCoeff(f, sr, decayTime_, hfT60Ref_,
+                                                                           std::min(hfRefHz_, sr * 0.45f)));
+        else if (S >= 1e-10f)
+            dLoss = std::max(-std::atan2(-S * sinW, (1.0f - S) + S * cosW) / w, 0.0f);
+        float dDisp = 0.0f;
+        if (dispersionA != 0.0f) {
+            // (a + e^-jw) / (1 + a e^-jw)
+            const float nRe = dispersionA + cosW;
+            const float dRe = 1.0f + dispersionA * cosW;
+            const float dIm = -dispersionA * sinW;
+            const float phase = std::atan2(-sinW * dRe - nRe * dIm, nRe * dRe - sinW * dIm);
+            dDisp = static_cast<float>(kMaxDispersionSections) * (-phase / w);
+        }
+        float D = period - 1.0f - 0.55f * dLoss - 0.96f * dDisp;
+        if (exactBudget) {
+            // (1 - e^-jw) / (1 - R e^-jw), R as DCBlocker::prepare() sets it.
+            const float R = std::clamp(std::exp(-2.0f * std::numbers::pi_v<float> * kDcBlockerCutoffHz / sr),
+                                       0.9f, 0.9999f);
+            const float nRe = 1.0f - cosW;
+            const float dRe = 1.0f - R * cosW;
+            const float dIm = R * sinW;
+            const float phase = std::atan2(sinW * dRe - nRe * dIm, nRe * dRe + sinW * dIm);
+            D = period - 1.0f - dLoss - dDisp + phase / w;
+        }
         D = std::max(D, static_cast<float>(kMinDelaySamples));
         return D;
     }
@@ -1330,19 +1419,19 @@ private:
         const double frac = static_cast<double>(bridgeDelayFloat_) - whole;
         const double c1 = std::cos(w);
         const double s1 = std::sin(w);
-        const double c2 = std::cos(2.0 * w);
-        const double s2 = std::sin(2.0 * w);
+        // cos 2w and sin 2w by the double-angle identities (T5.80: a retune
+        // per control step paid two more transcendentals for them).
+        const double c2 = 2.0 * c1 * c1 - 1.0;
+        const double s2 = 2.0 * s1 * c1;
         // Phase delay at f0 of the linear read (1 - frac) + frac z^-1 ...
         const double linear = whole + std::atan2(frac * s1, (1.0 - frac) + frac * c1) / w;
-        // ... and of the section (wrapped to one turn).
-        double phase = std::atan2(-(readSection_.b1 * s1 + readSection_.b2 * s2),
-                                  readSection_.b0 + readSection_.b1 * c1 + readSection_.b2 * c2)
-                     - std::atan2(-(readSection_.a1 * s1 + readSection_.a2 * s2),
-                                  1.0 + readSection_.a1 * c1 + readSection_.a2 * c2);
-        if (phase > std::numbers::pi)
-            phase -= 2.0 * std::numbers::pi;
-        else if (phase < -std::numbers::pi)
-            phase += 2.0 * std::numbers::pi;
+        // ... and of the section, arg N - arg D = arg(N conj(D)), which lies in
+        // one turn already (one atan2 instead of two and a wrap).
+        const double nRe = readSection_.b0 + readSection_.b1 * c1 + readSection_.b2 * c2;
+        const double nIm = -(readSection_.b1 * s1 + readSection_.b2 * s2);
+        const double dRe = 1.0 + readSection_.a1 * c1 + readSection_.a2 * c2;
+        const double dIm = -(readSection_.a1 * s1 + readSection_.a2 * s2);
+        const double phase = std::atan2(nIm * dRe - nRe * dIm, nRe * dRe + nIm * dIm);
         const auto tapDelay = static_cast<float>(std::max(linear + phase / w,
                                                           static_cast<double>(kMinDelaySamples)));
         if (ramp)
@@ -1355,10 +1444,9 @@ private:
     [[nodiscard]] float processReadSection(float x) noexcept
     {
         const double xd = static_cast<double>(x);
-        const double y = static_cast<double>(readSection_.b0) * xd + readSectionZ1_;
-        readSectionZ1_ = static_cast<double>(readSection_.b1) * xd - static_cast<double>(readSection_.a1) * y
-                       + readSectionZ2_;
-        readSectionZ2_ = static_cast<double>(readSection_.b2) * xd - static_cast<double>(readSection_.a2) * y;
+        const double y = readSection_.b0 * xd + readSectionZ1_;
+        readSectionZ1_ = readSection_.b1 * xd - readSection_.a1 * y + readSectionZ2_;
+        readSectionZ2_ = readSection_.b2 * xd - readSection_.a2 * y;
         return static_cast<float>(y);
     }
 
@@ -1676,6 +1764,9 @@ private:
     float allpassRampTarget_ = 0.0f;  // delay a retune() ramp moves to
     float allpassRampStep_ = 0.0f;    // per-sample increment of that ramp
     int allpassRampRemaining_ = 0;    // samples left in the ramp
+    DelayLine::AllpassTap allpassRampTargetTap_{};  // the tap the ramp ends on
+    float allpassRampCoeffStep_ = 0.0f;  // per-sample coefficient step (T5.83)
+    bool allpassRampCoeffInterp_ = false; // both ends read the same pair
     int allpassRampSamples_ = 96;     // retune ramp length, 2 ms (prepare())
     // Windowed-sinc read of a moving loop (readGlideSinc, T4.3 / MB-210).
     const float* glideSinc_ = nullptr; // glideSincTable() (prepare())
@@ -1686,7 +1777,7 @@ private:
     // Matched linear read above 44.1 kHz (T5.59, updateMatchedRead).
     bool readRateMatched_ = false;          // set in prepare(): rate above 44.1 kHz
     ReadMatchTable readMatchTable_{};       // the fits at this rate (prepare())
-    ReadMatchSection readSection_{};        // the section in use
+    ReadSectionInUse readSection_{};        // the section in use
     double readSectionZ1_ = 0.0;            // its state (double: recursive per-sample state)
     double readSectionZ2_ = 0.0;
     float referenceReadFraction_ = 0.0f;    // the 44.1 kHz read's fraction for this note

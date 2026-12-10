@@ -2810,3 +2810,96 @@ TEST_CASE("ModalResonatorBank: a low bowed-mode tap at 192 kHz keeps its band-pa
         }
     }
 }
+
+// Block-rate audit T5.82 (RULE-1209-MODAL-BANK-RADIUS-TARGET-QUANT). Near R = 1 a float radius holds 1 - R in steps of
+// 6e-8, so a long decay's t60 was quantized: +0.60 % at t60 = 10 s at 192 kHz, -0.46 % at 40 s at 44.1 kHz
+// (float-state/T5.73.md). Every mode decay holds its t60 within 0.1 % at every rate, up to the longest t60 the bank
+// takes (ln(1000) / kMinDecayRate through setModes, longer through updateDampingLaw), released or not.
+namespace {
+
+/// Strikes the bank's single mode, then reads the ripple-free amplitude 0.25 s and 4.25 s after the strike.
+/// @return the measured t60 in seconds
+double t5_82MeasureT60(Krate::DSP::ModalResonatorBank& bank, double fs)
+{
+    constexpr int kBlock = 512;
+    std::vector<float> in(kBlock, 0.0f);
+    std::vector<float> out(kBlock, 0.0f);
+    in[0] = 1.0f;
+    bank.processBlock(in.data(), out.data(), kBlock);
+    in[0] = 0.0f;
+    const auto renderTo = [&](double seconds, long long& done) {
+        const auto until = static_cast<long long>(seconds * fs);
+        while (done < until) {
+            const auto n = static_cast<int>(std::min<long long>(kBlock, until - done));
+            bank.processBlock(in.data(), out.data(), n);
+            done += n;
+        }
+    };
+    long long done = kBlock;
+    renderTo(0.25, done);
+    const double a0 = static_cast<double>(bank.getModalAmplitudeSq());
+    const long long n0 = done;
+    renderTo(4.25, done);
+    const double a1 = static_cast<double>(bank.getModalAmplitudeSq());
+    const double seconds = static_cast<double>(done - n0) / fs;
+    const double rate = -0.5 * std::log(a1 / a0) / seconds;  // amplitude decay rate, s^-1
+    return std::log(1000.0) / rate;
+}
+
+}  // namespace
+
+TEST_CASE("ModalResonatorBank: long decays hold their t60 within 0.1 % at every rate",
+          "[modal_resonator_bank][block-rate][float-drift]")
+{
+    using Bank = Krate::DSP::ModalResonatorBank;
+    const double ln1000 = std::log(1000.0);
+    constexpr float kFloorB1 = 0.2f;  // the bank's kMinDecayRate: the longest t60 setModes takes (34.5 s)
+    const float freq = 440.0f;
+    const float amp = 0.5f;
+    const auto check = [&](double fs, const char* what, double setT60, double measuredT60) {
+        const double err = measuredT60 / setT60 - 1.0;
+        INFO(what << " at " << fs << " Hz: set t60 " << setT60 << " s, measured " << measuredT60 << " s ("
+                  << 100.0 * err << " %)");
+        CHECK(std::abs(err) < 1.0e-3);
+    };
+
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        // Through setModes: 10 s and the longest t60 the b1 floor allows.
+        for (const float b1 : {static_cast<float>(ln1000 / 10.0), kFloorB1}) {
+            Bank bank;
+            bank.prepare(fs);
+            bank.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = b1, .b3 = 0.0f}, 0.0f, 0.0f);
+            check(fs, "setModes", ln1000 / static_cast<double>(b1), t5_82MeasureT60(bank, fs));
+        }
+        // Through updateDampingLaw (b1 not floored): 40 s.
+        {
+            const auto b1 = static_cast<float>(ln1000 / 40.0);
+            Bank bank;
+            bank.prepare(fs);
+            bank.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = 1.0f, .b3 = 0.0f}, 0.0f, 0.0f);
+            bank.updateDampingLaw(Bank::DampingLaw{.b1 = b1, .b3 = 0.0f});
+            bank.snapCoefficients();
+            check(fs, "updateDampingLaw", ln1000 / static_cast<double>(b1), t5_82MeasureT60(bank, fs));
+        }
+        // A release on a long law: raiseReleaseDecayRate to a 10 s total, and damp() with the per-sample scale
+        // of the same added rate (the expected rate reads the float scale damp() was handed).
+        {
+            const float b1 = kFloorB1;
+            const auto added = static_cast<float>(ln1000 / 10.0) - b1;
+            Bank raised;
+            raised.prepare(fs);
+            raised.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = b1, .b3 = 0.0f}, 0.0f, 0.0f);
+            raised.raiseReleaseDecayRate(added);
+            check(fs, "raiseReleaseDecayRate", ln1000 / (static_cast<double>(b1) + static_cast<double>(added)),
+                  t5_82MeasureT60(raised, fs));
+
+            const auto scale = static_cast<float>(std::exp(-static_cast<double>(added) / fs));
+            Bank damped;
+            damped.prepare(fs);
+            damped.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = b1, .b3 = 0.0f}, 0.0f, 0.0f);
+            damped.damp(scale);
+            const double dampRate = static_cast<double>(b1) - std::log(static_cast<double>(scale)) * fs;
+            check(fs, "damp", ln1000 / dampRate, t5_82MeasureT60(damped, fs));
+        }
+    }
+}
