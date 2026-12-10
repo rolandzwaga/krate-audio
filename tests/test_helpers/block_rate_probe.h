@@ -1573,6 +1573,7 @@ struct Features {
     double attackMs = -1.0, decayMs = -1.0, releaseMs = -1.0, tailMs = -1.0;
     double envPeakAt = -1.0;  // the trace peak (s) of the first onset, from which attack and decay are measured
     bool tailBeyond = false;
+    double offLevel = -1.0;  // the trace level at the end of the playing; -1: the playing ends outside the render
     double modWindowSec = 0.0;  // the modulation analysis window (s); 0: not analysed
     double modLevelHz = 0.0, modLevelStrength = 0.0, modCentroidHz = 0.0, modCentroidStrength = 0.0;
     std::vector<double> echoesMs;
@@ -1587,6 +1588,10 @@ struct Features {
 inline constexpr double kNa = -1e9;
 inline constexpr double kNaGated = -2e9;  // an onset with sound above its threshold in the 5 ms before the event
 inline constexpr double kModStrengthFloor = 0.5;  // a modulation rate below this main-lobe share is not a rate
+// The audibility floor of the release and tail measurement (user ruling, 2026-12-10, T7.6): -100 dBFS on the envelope
+// trace. Below it at note-off, release (-20 dB under it) and tail (-60 dB under it) measure float rounding and flush
+// thresholds, not sound, so both are n/a.
+inline constexpr double kReleaseFloor = 1e-5;
 
 inline double midiHz(int pitch) { return 440.0 * std::pow(2.0, (pitch - 69) / 12.0); }
 
@@ -1722,11 +1727,13 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
             if (d >= 0.0) f.decayMs = 1000.0 * (d - pkAt);
         }
     }
-    // Release (-20 dB re the level at the end of the playing) and tail (-60 dB, last time above).
+    // Release (-20 dB re the level at the end of the playing) and tail (-60 dB, last time above); neither below the
+    // audibility floor (kReleaseFloor) at the end of the playing.
     if (end >= 0.0 && end < dur) {
         const auto kEnd = static_cast<std::size_t>(end * kTraceRate);
         const double eOff = kEnd < tr.size() ? tr[kEnd] : 0.0;
-        if (eOff > 1e-7) {
+        f.offLevel = eOff;
+        if (eOff >= kReleaseFloor) {
             const double rel = firstFall(tr, end, dur, 0.1 * eOff);
             if (rel >= 0.0) f.releaseMs = 1000.0 * (rel - end);
             std::size_t last = kEnd;
@@ -2225,7 +2232,8 @@ std::vector<ProbeRow> runContractChecks(const BlockRateHooks<Controller, Process
 /// 192 kHz. BROAD: 48, 96, 192 kHz. A measurement the signal cannot support is written as an "n/a: " row (value 0,
 /// verdict ok, the rule in its detail): a modulation rate below the strength floor or with fewer than two cycles in
 /// its window, an onset gated by sound before its event, attack / decay measured from envelope peaks of different
-/// events, a tail past the render, echoes of an undeclared delay.
+/// events, a tail past the render, echoes of an undeclared delay, a release or tail from a level at note-off below
+/// -100 dBFS at both rates (at one rate only: a suspicious row).
 template <typename Controller, typename Processor>
 std::vector<ProbeRow> runRateChecks(const BlockRateHooks<Controller, Processor>& hooks,
                                     const std::vector<ProbeScenario>& scenarios, const std::string& caseName,
@@ -2296,6 +2304,20 @@ std::vector<ProbeRow> runRateChecks(const BlockRateHooks<Controller, Processor>&
                 add(metric, here - ref44, "ms", bar,
                     D::fmt(here, 5) + " ms here, " + D::fmt(ref44, 5) + " ms at 44.1k");
             };
+            // Release and tail when the level at note-off is below the audibility floor (T7.6): n/a when it is at both
+            // rates; suspicious when at one rate only, since an audible level at note-off at one rate and none at the
+            // other is itself a difference between the rates.
+            const bool quiet44 = fr.offLevel >= 0.0 && fr.offLevel < D::kReleaseFloor;
+            const bool quietHere = f.offLevel >= 0.0 && f.offLevel < D::kReleaseFloor;
+            const auto floorRow = [&](const std::string& metric) {
+                const std::string levels = D::fmt(D::toDb(f.offLevel), 4) + " dBFS here, " + D::fmt(D::toDb(fr.offLevel), 4) +
+                                           " dBFS at 44.1k";
+                if (quiet44 && quietHere)
+                    na(metric, "ms", "level at note-off below -100 dBFS (" + levels + ")");
+                else
+                    sink.add({"", sc.name, "rate", config, metric, 0.0, "ms", 0.0, "suspicious",
+                              "level at note-off below -100 dBFS at one rate only: " + levels});
+            };
             add("latency_ms", f.latencyMs - fr.latencyMs, "ms", 0.1,
                 std::to_string(got.latency) + " samples = " + D::fmt(f.latencyMs, 4) + " ms here, " +
                     std::to_string(ref.latency) + " samples = " + D::fmt(fr.latencyMs, 4) + " ms at 44.1k");
@@ -2317,7 +2339,9 @@ std::vector<ProbeRow> runRateChecks(const BlockRateHooks<Controller, Processor>&
             }
             add("centroid_pct", fr.centroid > 0.0 ? 100.0 * (f.centroid - fr.centroid) / fr.centroid : 0.0, "%", 5.0,
                 D::fmt(f.centroid, 5) + " Hz here, " + D::fmt(fr.centroid, 5) + " Hz at 44.1k");
-            if (fr.tailMs >= 0.0 || f.tailMs >= 0.0) {
+            if (quiet44 || quietHere) {
+                floorRow("tail_minus60_ms");
+            } else if (fr.tailMs >= 0.0 || f.tailMs >= 0.0) {
                 // A tail that outlasts the render at either rate measures the render length, not the tail (BR-225).
                 if (f.tailBeyond || fr.tailBeyond) {
                     na("tail_minus60_ms", "ms",
@@ -2372,7 +2396,10 @@ std::vector<ProbeRow> runRateChecks(const BlockRateHooks<Controller, Processor>&
                     timeRow("attack_ms", fr.attackMs, f.attackMs, 0.02, true);
                     timeRow("decay_ms", fr.decayMs, f.decayMs, 0.02, true);
                 }
-                timeRow("release_ms", fr.releaseMs, f.releaseMs, 0.02, true);
+                if (quiet44 || quietHere)
+                    floorRow("release_ms");
+                else
+                    timeRow("release_ms", fr.releaseMs, f.releaseMs, 0.02, true);
                 if (sc.echoes && sc.echoDelay <= 0.0) {
                     na("echo_ms", "ms", "no expected delay declared");
                 } else {

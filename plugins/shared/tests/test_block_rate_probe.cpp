@@ -72,6 +72,7 @@ enum class ToyKind : std::uint8_t {
     LevelLfo,           // the level moves with a 4 Hz sine (rate-correct)
     NoiseLevel,         // the level is seeded noise held per 5 ms (no LFO)
     LongTail,           // a 5 s release
+    QuietAboveRef,      // the level is 20 dB lower at every rate above 44.1 kHz (T7.6)
     OwesNoteOffs        // after a re-activation, NoteOffs for the keys down at deactivation (owedVariant() says how)
 };
 
@@ -286,6 +287,9 @@ public:
                 z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
                 z ^= z >> 31;
                 g *= 0.5 + static_cast<double>(z >> 11) * (1.0 / 9007199254740992.0);
+            }
+            if constexpr (K == ToyKind::QuietAboveRef) {
+                if (sampleRate_ > 44100.0) g *= 0.1;
             }
             double sum = 0.0;
             for (auto& v : voices_) {
@@ -1077,6 +1081,66 @@ TEST_CASE("BlockRateProbe_Harness_TailPastRender", "[block-rate][selftest]") {
     printRows("tail", tail);
     REQUIRE(tail.size() == 5u);
     CHECK(allNa(tail));
+}
+
+// T7.6 (user ruling, 2026-12-10): release_ms and tail_minus60_ms are n/a when the level at note-off is below the
+// audibility floor of -100 dBFS on the envelope trace. The toy's sustain is a sine of amplitude 0.2 x gain (RMS
+// 0.1414 x gain): gain 2e-5 sits at -111 dBFS, gain 1e-4 at -97 dBFS.
+TEST_CASE("BlockRateProbe_Harness_ReleaseFloor", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    const auto scenario = [](const char* name, double gain) {
+        TS::ProbeScenario s;
+        s.named(name).lasting(1.0).param(0.0, kToyGainId, gain).note(0.05, 57, 0.8f, 0.5);
+        return s;
+    };
+    const auto hasDetail = [](const std::vector<const TS::ProbeRow*>& rows, const std::string& text) {
+        return std::ranges::all_of(rows, [&](const TS::ProbeRow* r) { return r->detail.find(text) != std::string::npos; });
+    };
+    SECTION("below the floor at every rate: release and tail are n/a") {
+        const Rows rows = TS::runRateChecks(toyHooks<ToyKind::Clean>("harness-quiet"), {scenario("quiet-off", 2e-5)}, "harness");
+        const auto release = rowsWhere(rows, "rate", "", "release_ms");
+        const auto tail = rowsWhere(rows, "rate", "", "tail_minus60_ms");
+        printRows("quiet release", release);
+        printRows("quiet tail", tail);
+        REQUIRE(release.size() == 5u);
+        REQUIRE(tail.size() == 5u);
+        CHECK(allNa(release));
+        CHECK(allNa(tail));
+        CHECK(hasDetail(release, "below -100 dBFS"));
+        CHECK(hasDetail(tail, "below -100 dBFS"));
+    }
+    SECTION("just above the floor: both are measured and compared as before") {
+        const Rows rows = TS::runRateChecks(toyHooks<ToyKind::Clean>("harness-audible"), {scenario("audible-off", 1e-4)}, "harness");
+        const auto release = rowsWhere(rows, "rate", "", "release_ms");
+        const auto tail = rowsWhere(rows, "rate", "", "tail_minus60_ms");
+        printRows("audible release", release);
+        printRows("audible tail", tail);
+        REQUIRE(release.size() == 5u);
+        REQUIRE(tail.size() == 5u);
+        CHECK(allOk(release));
+        CHECK(allOk(tail));
+        CHECK(std::ranges::none_of(release, [](const TS::ProbeRow* r) { return r->detail.starts_with("n/a"); }));
+        CHECK(std::ranges::none_of(tail, [](const TS::ProbeRow* r) { return r->detail.starts_with("n/a"); }));
+        CHECK(hasDetail(release, "ms at 44.1k"));
+        CHECK(hasDetail(tail, "ms at 44.1k"));
+    }
+    SECTION("above the floor at 44.1 kHz only: release and tail are suspicious, never a silent pass") {
+        const Rows rows =
+            TS::runRateChecks(toyHooks<ToyKind::QuietAboveRef>("harness-straddle"), {scenario("straddle-off", 1e-4)}, "harness");
+        const auto release = rowsWhere(rows, "rate", "", "release_ms");
+        const auto tail = rowsWhere(rows, "rate", "", "tail_minus60_ms");
+        printRows("straddle release", release);
+        printRows("straddle tail", tail);
+        REQUIRE(release.size() == 5u);
+        REQUIRE(tail.size() == 5u);
+        const auto suspicious = [](const std::vector<const TS::ProbeRow*>& rs) {
+            return std::ranges::all_of(rs, [](const TS::ProbeRow* r) { return r->verdict == "suspicious"; });
+        };
+        CHECK(suspicious(release));
+        CHECK(suspicious(tail));
+        CHECK(hasDetail(release, "level at note-off below -100 dBFS at one rate only"));
+        CHECK(hasDetail(tail, "level at note-off below -100 dBFS at one rate only"));
+    }
 }
 
 TEST_CASE("BlockRateProbe_Harness_HostModels", "[block-rate][selftest]") {

@@ -383,12 +383,9 @@ Disrumpo_BlockRate_Presets_Rate_4|preset:Leads/Temporal_Edge|rate|96k vs 44.1k|l
 Disrumpo_BlockRate_Presets_Rate_4|preset:Leads/Temporal_Edge|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|192k vs 44.1k|band_distance_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|192k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|192k vs 44.1k|release_ms  # BR-018 ruled 2026-12-02
-Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|96k vs 44.1k|attack_ms  # BR-011, BR-117, BR-163 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|96k vs 44.1k|centroid_pct  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_4|preset:Lo-Fi/Multi_Band_Lo-Fi|rate|96k vs 44.1k|release_ms  # BR-018 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_4|preset:Morph/Four_Corners|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Morph/Four_Corners|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_4|preset:Morph/Three_Node_Blend|rate|192k vs 44.1k|latency_ms  # unassigned
