@@ -787,11 +787,13 @@ public:
         float rho = computeRho(f0, decayTime_);
         float S = brightness_ * 0.5f;
 
-        // Step 3: Compute phase delays of in-loop filters at f0
-        float period = sr / f0;
+        // Step 3: Compute phase delays of in-loop filters at f0, in double
+        // (T6.19): the budget is ~200 samples, so a float sum keeps only
+        // ~1.5e-5 of its fraction, and fast-math moved it by 2.3e-4.
+        const double period = static_cast<double>(sr) / static_cast<double>(f0);
 
-        float dLoss = computeLoopLossPhaseDelay(f0, sr, S);
-        float dDisp = computeDispersionPhaseDelay(f0, sr);
+        const double dLoss = computeLoopLossPhaseDelay(f0, sr, S);
+        const double dDisp = computeDispersionPhaseDelay(f0, sr);
 
         // Step 4: Compute the delay of the loop read.
         // LINEAR PATH ONLY (the default): the empirical factors below belong
@@ -811,7 +813,7 @@ public:
         // allpass tap at f0 (configureAllpassTap).
         const bool allpassLoop = (loopInterpolation_ == LoopInterpolation::Allpass);
         const bool brightnessMatched = brightnessRateScaled_ && !hfDecayEnabled_;
-        float D = 0.0f;
+        double D = 0.0;
         if (allpassLoop) {
             D = computeExactBudget(f0, sr, S);
         } else if (brightnessMatched) {
@@ -819,15 +821,16 @@ public:
             // one-zero with S; what the matched filter delays beyond it comes
             // out in full, so the linear loop keeps the tuning it had at
             // this rate.
-            const float dOneZero = computeLossPhaseDelay(f0, sr, S);
-            D = period - 1.0f - 0.55f * dOneZero - (dLoss - dOneZero) - 0.96f * dDisp;
+            const double dOneZero = computeLossPhaseDelay(f0, sr, S);
+            D = period - 1.0 - 0.55 * dOneZero - (dLoss - dOneZero) - 0.96 * dDisp;
         } else {
-            D = period - 1.0f - 0.55f * dLoss - 0.96f * dDisp;
+            D = period - 1.0 - 0.55 * dLoss - 0.96 * dDisp;
         }
 
         // Clamp to valid range
         float maxD = static_cast<float>(bridgeSideDelay_.maxDelaySamples());
-        bridgeDelayFloat_ = std::clamp(D, static_cast<float>(kMinDelaySamples), maxD);
+        bridgeDelayFloat_ = static_cast<float>(
+            std::clamp(D, static_cast<double>(kMinDelaySamples), static_cast<double>(maxD)));
         if (allpassLoop) {
             configureAllpassTap(bridgeDelayFloat_, f0, sr);
         } else if (readRateMatched_) {
@@ -851,16 +854,16 @@ public:
                      std::round(frozenPickPosition_ * static_cast<float>(bridgeDelaySamples_))));
         nutDelaySamples_ = std::min(nutLen, nutSideDelay_.maxDelaySamples());
 
-        totalLoopDelay_ = period; // by construction
+        totalLoopDelay_ = static_cast<float>(period); // by construction
 
         // Debug: store computed values for test verification
         debugNutDelay_ = nutDelaySamples_;
         debugBridgeDelay_ = bridgeDelaySamples_;
         debugDelta_ = bridgeDelayFloat_ - std::floor(bridgeDelayFloat_);
-        debugLossDelay_ = dLoss;
-        debugDcDelay_ = computeDcBlockerPhaseDelay(f0, sr);
-        debugDispersionDelay_ = dDisp;
-        debugIntegerBudget_ = D;
+        debugLossDelay_ = static_cast<float>(dLoss);
+        debugDcDelay_ = static_cast<float>(computeDcBlockerPhaseDelay(f0, sr));
+        debugDispersionDelay_ = static_cast<float>(dDisp);
+        debugIntegerBudget_ = static_cast<float>(D);
 
         // Store loss filter state
         lossRho_ = rho;
@@ -1075,11 +1078,12 @@ public:
         // Stored brightness, mapped exactly as noteOn() maps it.
         const float S = brightness_ * 0.5f;
         // Frozen cascade, evaluated at the NEW f0 (FR-081), inside the budget.
-        const float D = computeExactBudget(f0, sr, S);
+        const double D = computeExactBudget(f0, sr, S);
 
         const bool wasRinging = bridgeDelayFloat_ >= static_cast<float>(kMinDelaySamples);
         const float maxD = static_cast<float>(bridgeSideDelay_.maxDelaySamples());
-        bridgeDelayFloat_ = std::clamp(D, static_cast<float>(kMinDelaySamples), maxD);
+        bridgeDelayFloat_ = static_cast<float>(
+            std::clamp(D, static_cast<double>(kMinDelaySamples), static_cast<double>(maxD)));
         // Allpass loop: move the tap to the new length, ramped while the loop
         // rings (rampAllpassTap). The delay line's allpass state is kept (the
         // loop keeps ringing). While the ramp moves, process() reads the loop
@@ -1172,14 +1176,16 @@ private:
     /// must supply the period minus the write/read sample and minus the phase
     /// delay at f0 of every other in-loop element (loss filter, dispersion
     /// cascade, DC blocker; the DC blocker's is a signed lead).
-    [[nodiscard]] float computeExactBudget(float f0, float sr, float S) const noexcept
+    [[nodiscard]] double computeExactBudget(float f0, float sr, float S) const noexcept
     {
-        const float period = sr / f0;
-        const float dLoss = computeLoopLossPhaseDelay(f0, sr, S);
-        const float dDisp = computeDispersionPhaseDelay(f0, sr);
+        // In double (T6.19): the budget is ~200 samples, so a float sum keeps
+        // only ~1.5e-5 of its fraction.
+        const double period = static_cast<double>(sr) / static_cast<double>(f0);
+        const double dLoss = computeLoopLossPhaseDelay(f0, sr, S);
+        const double dDisp = computeDispersionPhaseDelay(f0, sr);
         // Signed: negative (phase lead) at every audio frequency.
-        const float dDC = computeDcBlockerPhaseDelay(f0, sr);
-        return period - 1.0f - dLoss - dDisp - dDC;
+        const double dDC = computeDcBlockerPhaseDelay(f0, sr);
+        return period - 1.0 - dLoss - dDisp - dDC;
     }
 
     /// The allpass tap delay that realises a loop-read delay of `D` samples
@@ -1470,53 +1476,62 @@ private:
     /// 44.1 kHz with the 44.1 kHz dispersion design of the note.
     [[nodiscard]] float referenceReadFraction(float f0, float S, bool exactBudget) const noexcept
     {
-        const float D = referenceLoopDelay(f0, S, referenceDispersionA_, exactBudget);
-        return D - std::floor(D);
+        // In double (T6.19): D is ~200 samples, so a float D keeps only
+        // ~1.5e-5 of its fraction, and fast-math's reciprocals moved that
+        // fraction by 3.4e-4 (the matched section's b0 with it).
+        const double D = referenceLoopDelay(f0, S, referenceDispersionA_, exactBudget);
+        return static_cast<float>(D - std::floor(D));
     }
 
     /// The loop-read length (samples) of the 44.1 kHz string for f0, with
     /// the 44.1 kHz dispersion coefficient `dispersionA` (referenceReadFraction,
-    /// and noteOn()'s reference burst, T5.67).
-    [[nodiscard]] float referenceLoopDelay(float f0, float S, float dispersionA, bool exactBudget) const noexcept
+    /// and noteOn()'s reference burst, T5.67). Evaluated in double (T6.19):
+    /// called per noteOn() / retune(), never per sample.
+    [[nodiscard]] double referenceLoopDelay(float f0, float S, float dispersionA, bool exactBudget) const noexcept
     {
-        constexpr auto sr = static_cast<float>(kVoicingReferenceRateHz);
-        const float f = std::clamp(f0, kMinFrequency, sr * 0.45f);
-        const float period = sr / f;
+        constexpr auto srF = static_cast<float>(kVoicingReferenceRateHz);
+        constexpr double sr = kVoicingReferenceRateHz;
+        const float fF = std::clamp(f0, kMinFrequency, srF * 0.45f);
+        const auto f = static_cast<double>(fF);
+        const double period = sr / f;
         // The phase delays of computeLossPhaseDelay, computeThiranPhaseDelay
         // and computeDcBlockerPhaseDelay at f, from one sin / cos of w, each
         // filter's arg N - arg D as one atan2 of N conj(D) (T5.83: a retune
         // above 44.1 kHz evaluates this every control step). f >= kMinFrequency,
         // so w is far above those helpers' DC branches.
-        const float w = 2.0f * std::numbers::pi_v<float> * f / sr;
-        const float sinW = std::sin(w);
-        const float cosW = std::cos(w);
-        float dLoss = 0.0f;
-        if (hfDecayEnabled_)
-            dLoss = computeOnePolePhaseDelay(f, sr, designOnePoleLossCoeff(f, sr, decayTime_, hfT60Ref_,
-                                                                           std::min(hfRefHz_, sr * 0.45f)));
-        else if (S >= 1e-10f)
-            dLoss = std::max(-std::atan2(-S * sinW, (1.0f - S) + S * cosW) / w, 0.0f);
-        float dDisp = 0.0f;
+        const double w = 2.0 * std::numbers::pi * f / sr;
+        const double sinW = std::sin(w);
+        const double cosW = std::cos(w);
+        double dLoss = 0.0;
+        if (hfDecayEnabled_) {
+            dLoss = computeOnePolePhaseDelay(fF, srF, designOnePoleLossCoeff(fF, srF, decayTime_, hfT60Ref_,
+                                                                             std::min(hfRefHz_, srF * 0.45f)));
+        } else if (S >= 1e-10f) {
+            const auto s = static_cast<double>(S);
+            dLoss = std::max(-std::atan2(-s * sinW, (1.0 - s) + s * cosW) / w, 0.0);
+        }
+        double dDisp = 0.0;
         if (dispersionA != 0.0f) {
             // (a + e^-jw) / (1 + a e^-jw)
-            const float nRe = dispersionA + cosW;
-            const float dRe = 1.0f + dispersionA * cosW;
-            const float dIm = -dispersionA * sinW;
-            const float phase = std::atan2(-sinW * dRe - nRe * dIm, nRe * dRe - sinW * dIm);
-            dDisp = static_cast<float>(kMaxDispersionSections) * (-phase / w);
+            const auto a = static_cast<double>(dispersionA);
+            const double nRe = a + cosW;
+            const double dRe = 1.0 + a * cosW;
+            const double dIm = -a * sinW;
+            const double phase = std::atan2(-sinW * dRe - nRe * dIm, nRe * dRe - sinW * dIm);
+            dDisp = static_cast<double>(kMaxDispersionSections) * (-phase / w);
         }
-        float D = period - 1.0f - 0.55f * dLoss - 0.96f * dDisp;
+        double D = period - 1.0 - 0.55 * dLoss - 0.96 * dDisp;
         if (exactBudget) {
             // (1 - e^-jw) / (1 - R e^-jw), R as DCBlocker::prepare() sets it.
-            const float R = std::clamp(std::exp(-2.0f * std::numbers::pi_v<float> * kDcBlockerCutoffHz / sr),
-                                       0.9f, 0.9999f);
-            const float nRe = 1.0f - cosW;
-            const float dRe = 1.0f - R * cosW;
-            const float dIm = R * sinW;
-            const float phase = std::atan2(sinW * dRe - nRe * dIm, nRe * dRe + sinW * dIm);
-            D = period - 1.0f - dLoss - dDisp + phase / w;
+            const double R = std::clamp(
+                std::exp(-2.0 * std::numbers::pi * static_cast<double>(kDcBlockerCutoffHz) / sr), 0.9, 0.9999);
+            const double nRe = 1.0 - cosW;
+            const double dRe = 1.0 - R * cosW;
+            const double dIm = R * sinW;
+            const double phase = std::atan2(sinW * dRe - nRe * dIm, nRe * dRe + sinW * dIm);
+            D = period - 1.0 - dLoss - dDisp + phase / w;
         }
-        D = std::max(D, static_cast<float>(kMinDelaySamples));
+        D = std::max(D, static_cast<double>(kMinDelaySamples));
         return D;
     }
 
@@ -1595,19 +1610,21 @@ private:
     /// Compute loss filter phase delay at f0 (FR-007)
     /// H(z) = rho * [(1-S) + S*z^{-1}]
     /// Phase depends only on S, not rho (rho is real).
-    [[nodiscard]] static float computeLossPhaseDelay(
+    [[nodiscard]] static double computeLossPhaseDelay(
         float f0, float sr, float S) noexcept
     {
-        if (S < 1e-10f) return 0.0f; // Pure gain, no phase delay
-        float w0 = 2.0f * std::numbers::pi_v<float> * f0 / sr;
-        if (w0 < 1e-10f) return S; // At DC: phase delay = S samples
-        float sinW = std::sin(w0);
-        float cosW = std::cos(w0);
+        // In double (T6.19), as the rest of the loop budget.
+        if (S < 1e-10f) return 0.0; // Pure gain, no phase delay
+        const double w0 = 2.0 * std::numbers::pi * static_cast<double>(f0) / static_cast<double>(sr);
+        const auto s = static_cast<double>(S);
+        if (w0 < 1e-10) return s; // At DC: phase delay = S samples
+        const double sinW = std::sin(w0);
+        const double cosW = std::cos(w0);
         // H(e^{jw}) / rho = (1-S) + S*e^{-jw} = (1-S+S*cos(w)) - j*S*sin(w)
         // phase = atan2(-S*sin(w), (1-S) + S*cos(w))
-        float phase = std::atan2(-S * sinW, (1.0f - S) + S * cosW);
+        const double phase = std::atan2(-s * sinW, (1.0 - s) + s * cosW);
         // Phase delay = -phase / w (in samples)
-        return std::max(-phase / w0, 0.0f);
+        return std::max(-phase / w0, 0.0);
     }
 
     /// One-pole loss coefficient for `f0` and DC T60 `t60` at this string's
@@ -1623,7 +1640,7 @@ private:
     /// rho (1 + a) / (1 + a z^-1) when setHighFrequencyDecay() is set
     /// (designed for f0 and the stored decay), else the one-zero
     /// (computeLossPhaseDelay, unchanged).
-    [[nodiscard]] float computeLoopLossPhaseDelay(float f0, float sr, float S) const noexcept
+    [[nodiscard]] double computeLoopLossPhaseDelay(float f0, float sr, float S) const noexcept
     {
         if (!hfDecayEnabled_ && brightnessRateScaled_) {  // T5.49: the matched one-zero and one-pole
             const BrightnessLossDesign d = designBrightnessLoss(S);
@@ -1638,12 +1655,14 @@ private:
     /// arg H = -arg(1 + a e^{-jw}) = atan2(a sin w, 1 + a cos w), so the phase
     /// delay is -atan2(a sin w0, 1 + a cos w0) / w0, positive for a < 0
     /// (-a / (1 + a) samples at DC).
-    [[nodiscard]] static float computeOnePolePhaseDelay(float f0, float sr, float a) noexcept
+    [[nodiscard]] static double computeOnePolePhaseDelay(float f0, float sr, float a) noexcept
     {
-        if (a == 0.0f) return 0.0f;
-        const float w0 = 2.0f * std::numbers::pi_v<float> * f0 / sr;
-        if (w0 < 1e-10f) return -a / (1.0f + a);
-        return -std::atan2(a * std::sin(w0), 1.0f + a * std::cos(w0)) / w0;
+        // In double (T6.19), as the rest of the loop budget.
+        if (a == 0.0f) return 0.0;
+        const auto ad = static_cast<double>(a);
+        const double w0 = 2.0 * std::numbers::pi * static_cast<double>(f0) / static_cast<double>(sr);
+        if (w0 < 1e-10) return -ad / (1.0 + ad);
+        return -std::atan2(ad * std::sin(w0), 1.0 + ad * std::cos(w0)) / w0;
     }
 
     /// Compute DC blocker phase delay at f0
@@ -1651,23 +1670,25 @@ private:
     /// Returns signed phase delay (negative = phase lead at audio frequencies)
     /// IMPORTANT: Uses the same R clamping as DCBlocker::prepare() to match
     /// the actual filter behavior in the process loop.
-    [[nodiscard]] static float computeDcBlockerPhaseDelay(
+    [[nodiscard]] static double computeDcBlockerPhaseDelay(
         float f0, float sr) noexcept
     {
-        float R = std::exp(-2.0f * std::numbers::pi_v<float> * kDcBlockerCutoffHz / sr);
+        float Rf = std::exp(-2.0f * std::numbers::pi_v<float> * kDcBlockerCutoffHz / sr);
         // DCBlocker::prepare() clamps R to [0.9, 0.9999] -- match that here
-        R = std::clamp(R, 0.9f, 0.9999f);
-        float w0 = 2.0f * std::numbers::pi_v<float> * f0 / sr;
-        if (w0 < 1e-10f) return 0.0f;
-        float sinW = std::sin(w0);
-        float cosW = std::cos(w0);
+        Rf = std::clamp(Rf, 0.9f, 0.9999f);
+        // The phase in double (T6.19), as the rest of the loop budget.
+        const auto R = static_cast<double>(Rf);
+        const double w0 = 2.0 * std::numbers::pi * static_cast<double>(f0) / static_cast<double>(sr);
+        if (w0 < 1e-10) return 0.0;
+        const double sinW = std::sin(w0);
+        const double cosW = std::cos(w0);
         // Num = 1 - e^{-jw} = (1-cos(w)) + j*sin(w)
-        float numPhase = std::atan2(sinW, 1.0f - cosW);
+        const double numPhase = std::atan2(sinW, 1.0 - cosW);
         // Den = 1 - R*e^{-jw} = (1-R*cos(w)) + j*R*sin(w)
-        float denPhase = std::atan2(R * sinW, 1.0f - R * cosW);
+        const double denPhase = std::atan2(R * sinW, 1.0 - R * cosW);
         // Phase of H = numPhase - denPhase
         // Phase delay = -phase / w0
-        float phase = numPhase - denPhase;
+        const double phase = numPhase - denPhase;
         return -phase / w0;
     }
 
@@ -1740,14 +1761,15 @@ private:
     /// Compute total dispersion phase delay at f0 from first-order allpass sections.
     /// H(z) = (a + z^-1)/(1 + a*z^-1), stored as biquad with b0=a, b1=1, b2=0.
     /// Phase delay = -phi(w)/w where phi is the phase angle of H(e^{jw}).
-    [[nodiscard]] float computeDispersionPhaseDelay(float f0, float sr) const noexcept
+    [[nodiscard]] double computeDispersionPhaseDelay(float f0, float sr) const noexcept
     {
-        float w = 2.0f * std::numbers::pi_v<float> * f0 / sr;
-        if (w < 1e-10f) return 0.0f;
+        // In double (T6.19), as the rest of the loop budget.
+        const double w = 2.0 * std::numbers::pi * static_cast<double>(f0) / static_cast<double>(sr);
+        if (w < 1e-10) return 0.0;
 
-        float sinW = std::sin(w);
-        float cosW = std::cos(w);
-        float total = 0.0f;
+        const double sinW = std::sin(w);
+        const double cosW = std::cos(w);
+        double total = 0.0;
 
         // No section designed yet: the cascade is the identity.
         if (!dispersionAllpass_)
@@ -1756,14 +1778,14 @@ private:
         // Every section has the same coefficient, so one section's phase
         // delay, summed once per section (the same sum, in the same order, as
         // evaluating each section: T6.20).
-        const float a = dispersionA_;
+        const auto a = static_cast<double>(dispersionA_);
         // Phase of H(e^{jw}) = atan2(-sin(w), a+cos(w))
         //                     - atan2(-a*sin(w), 1+a*cos(w))
-        float phN = std::atan2(-sinW, a + cosW);
-        float phD = std::atan2(-a * sinW, 1.0f + a * cosW);
-        float phase = phN - phD;
+        const double phN = std::atan2(-sinW, a + cosW);
+        const double phD = std::atan2(-a * sinW, 1.0 + a * cosW);
+        const double phase = phN - phD;
         // Phase delay in samples
-        const float sectionDelay = -phase / w;
+        const double sectionDelay = -phase / w;
         for (int i = 0; i < kMaxDispersionSections; ++i)
             total += sectionDelay;
         return total;
@@ -1813,48 +1835,45 @@ private:
         //
         // Design: binary search for coefficient a that produces the target
         // group delay differential between f0 and harmonic 4*f0.
+        //
+        // In double (T6.19): in float the group-delay difference cancels, and
+        // fast-math moved the coefficient by 7.5e-6, the loop budget (four
+        // sections) by 2.6e-4 samples. Per noteOn(), never per sample.
 
-        float period = sr / f0;
-        float w0 = 2.0f * std::numbers::pi_v<float> * f0 / sr;
+        const auto b = static_cast<double>(B);
+        const double period = static_cast<double>(sr) / static_cast<double>(f0);
+        const double w0 = 2.0 * std::numbers::pi * static_cast<double>(f0) / static_cast<double>(sr);
         constexpr int kRefHarm = 4;
-        float nW0 = static_cast<float>(kRefHarm) * w0;
+        const double nW0 = static_cast<double>(kRefHarm) * w0;
+        const double cosW0 = std::cos(w0);
+        const double cosNW0 = std::cos(nW0);
 
         // Target differential delay from Fletcher's formula
-        float delta1 = 1.0f - 1.0f / std::sqrt(1.0f + B);
-        float deltaN = 1.0f - 1.0f / std::sqrt(
-            1.0f + B * static_cast<float>(kRefHarm * kRefHarm));
-        float targetDiff = period * (deltaN - delta1)
-            / static_cast<float>(kMaxDispersionSections);
+        const double delta1 = 1.0 - 1.0 / std::sqrt(1.0 + b);
+        const double deltaN = 1.0 - 1.0 / std::sqrt(
+            1.0 + b * static_cast<double>(kRefHarm * kRefHarm));
+        const double targetDiff = period * (deltaN - delta1)
+            / static_cast<double>(kMaxDispersionSections);
 
-        if (targetDiff < 0.001f)
+        if (targetDiff < 0.001)
             return 0.0f;
 
-        // Binary search for a in [-0.8, -0.001]
-        float lo = -0.8f;
-        float hi = -0.001f;
-
-        // Verify target is achievable
-        {
-            float a2 = lo * lo;
-            float maxGd0 = (1.0f - a2) / (1.0f + a2 + 2.0f * lo * std::cos(w0));
-            float maxGdN = (1.0f - a2) / (1.0f + a2 + 2.0f * lo * std::cos(nW0));
-            if (targetDiff > (maxGd0 - maxGdN)) {
-                // Can't achieve target; lo already holds the maximum.
-            }
-        }
-
+        // Binary search for a in [-0.8, -0.001]; a target beyond reach leaves
+        // lo at the maximum.
+        double lo = -0.8;
+        double hi = -0.001;
         for (int iter = 0; iter < 40; ++iter) {
-            float mid = (lo + hi) * 0.5f;
-            float a2 = mid * mid;
-            float gd0 = (1.0f - a2) / (1.0f + a2 + 2.0f * mid * std::cos(w0));
-            float gdN = (1.0f - a2) / (1.0f + a2 + 2.0f * mid * std::cos(nW0));
-            float diff = gd0 - gdN;
+            const double mid = (lo + hi) * 0.5;
+            const double a2 = mid * mid;
+            const double gd0 = (1.0 - a2) / (1.0 + a2 + 2.0 * mid * cosW0);
+            const double gdN = (1.0 - a2) / (1.0 + a2 + 2.0 * mid * cosNW0);
+            const double diff = gd0 - gdN;
             if (diff < targetDiff)
                 hi = mid;
             else
                 lo = mid;
         }
-        return (lo + hi) * 0.5f;
+        return static_cast<float>((lo + hi) * 0.5);
     }
 
     // =========================================================================

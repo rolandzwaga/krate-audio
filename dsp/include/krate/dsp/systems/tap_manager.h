@@ -214,6 +214,10 @@ public:
     /// @return true once the started reset is complete.
     bool continueIncrementalReset(std::size_t& budget) noexcept;
 
+    /// @brief Snap every tap and master smoother to the value its setter last wrote, without clearing the delay
+    /// line or the tap filters (the smoother part of reset()). No allocation.
+    void snapSmoothers() noexcept;
+
     // =========================================================================
     // Tap Configuration (FR-002 to FR-019)
     // =========================================================================
@@ -505,6 +509,13 @@ inline void TapManager::startIncrementalReset() noexcept {
     delayLine_.startIncrementalReset();
 
     for (auto& tap : taps_) {
+        tap.filter.reset();
+    }
+    snapSmoothers();
+}
+
+inline void TapManager::snapSmoothers() noexcept {
+    for (auto& tap : taps_) {
         // Use setTarget + snapToTarget for smoother reset
         tap.delaySmoother.setTarget(msToSamples(tap.timeMs));
         tap.delaySmoother.snapToTarget();
@@ -514,7 +525,6 @@ inline void TapManager::startIncrementalReset() noexcept {
         tap.panSmoother.snapToTarget();
         tap.cutoffSmoother.setTarget(tap.filterCutoff);
         tap.cutoffSmoother.snapToTarget();
-        tap.filter.reset();
     }
 
     masterLevelSmoother_.setTarget(dbToGain(masterLevelDb_));

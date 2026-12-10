@@ -863,6 +863,7 @@ add_executable(dsp_effects_tests
     # Layer 4: Effects
     unit/effects/tape_delay_test.cpp
     unit/effects/tape_delay_params_diagnostic_test.cpp
+    unit/effects/tape_delay_reset_test.cpp   # block-rate T6.21: prepare / reset equal fresh (RULE-1210)
     unit/effects/bbd_delay_test.cpp
     unit/effects/iterum_engine_partition_test.cpp
     unit/effects/digital_delay_test.cpp

@@ -555,6 +555,26 @@ TEST_CASE("Activation after an inactive mode change starts no crossfade (BR-132)
         requireMatchesFresh(aL, aR, fL, fR);
     }
 
+    SECTION("fade cut by deactivation, Tape") {
+        // TapeDelay::reset() returns the values its setters wrote to construction values, so a re-activated Tape
+        // glides to its parameters as a fresh one does (block-rate T6.21, RULE-1210)
+        const StateBytes tape = stateWith({{Iterum::kModeId, modeNorm(Iterum::DelayMode::Tape)}});
+        {
+            ActivationHost a;
+            a.setup();
+            a.activate(true);
+            a.queue(Iterum::kModeId, modeNorm(Iterum::DelayMode::Tape));
+            std::vector<float> l;
+            std::vector<float> r;
+            a.render(std::vector<float>(before.begin(), before.begin() + 882), l, r);  // 20 ms of the 50 ms fade
+            a.activate(false);
+            a.activate(true);
+            a.render(input, aL, aR);
+        }
+        fresh(tape, fL, fR);
+        requireMatchesFresh(aL, aR, fL, fR);
+    }
+
     SECTION("spectral engine") {
         const StateBytes spectral1024 = stateWith(
             {{Iterum::kModeId, modeNorm(Iterum::DelayMode::Spectral)}, {Iterum::kSpectralFFTSizeId, 1.0 / 3.0}});

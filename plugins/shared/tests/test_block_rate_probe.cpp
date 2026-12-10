@@ -71,8 +71,17 @@ enum class ToyKind : std::uint8_t {
     EchoDelayRatey,     // the same with the delay fixed at 13230 samples
     LevelLfo,           // the level moves with a 4 Hz sine (rate-correct)
     NoiseLevel,         // the level is seeded noise held per 5 ms (no LFO)
-    LongTail            // a 5 s release
+    LongTail,           // a 5 s release
+    OwesNoteOffs        // after a re-activation, NoteOffs for the keys down at deactivation (owedVariant() says how)
 };
+
+/// How OwesNoteOffs sends what it owes (T6.22): the owed NoteOff at sample 0 the probe leaves out, and three sends it
+/// must still count as mismatches.
+enum class OwedVariant : std::uint8_t { AtZero, AtSampleOne, TwiceAtZero, PlusNotSounding };
+OwedVariant& owedVariant() {
+    static OwedVariant v = OwedVariant::AtZero;
+    return v;
+}
 
 template <ToyKind K>
 class BlockRateToyProcessor final : public AudioEffect {
@@ -115,6 +124,13 @@ public:
     }
     tresult PLUGIN_API setActive(TBool state) override {
         active_ = state != 0;
+        if constexpr (K == ToyKind::OwesNoteOffs) {
+            if (!active_) {
+                owedCount_ = 0;
+                for (const auto& v : voices_)
+                    if (v.active && v.stage != 2 && owedCount_ < owed_.size()) owed_[owedCount_++] = v.pitch;
+            }
+        }
         if constexpr (K != ToyKind::StaleActivation) voices_ = {};
         queued_ = 0;
         samplesSinceActivation_ = 0;
@@ -195,6 +211,21 @@ public:
         double prevVal = gain_;
         double chunkGain = gain_;
         const int32 chunk = std::max<int32>(1, maxBlock_ / 8);
+        if constexpr (K == ToyKind::OwesNoteOffs) {
+            for (std::size_t k = 0; k < owedCount_ && data.outputEvents != nullptr; ++k) {
+                Event off{};
+                off.type = Event::kNoteOffEvent;
+                off.sampleOffset = owedVariant() == OwedVariant::AtSampleOne ? 1 : 0;
+                off.noteOff.pitch = static_cast<int16>(owed_[k]);
+                data.outputEvents->addEvent(off);
+                if (owedVariant() == OwedVariant::TwiceAtZero) data.outputEvents->addEvent(off);
+                if (owedVariant() == OwedVariant::PlusNotSounding) {
+                    off.noteOff.pitch = static_cast<int16>(owed_[k] + 1);
+                    data.outputEvents->addEvent(off);
+                }
+            }
+            owedCount_ = 0;
+        }
         for (int32 i = 0; i < n; ++i) {
             if (i == 0) {
                 for (std::size_t q = 0; q < queued_; ++q) handle(queue_[q], data, 0);
@@ -356,6 +387,9 @@ private:
     std::array<std::vector<double>, 2> delay_{};
     std::size_t delaySamples_ = 1;
     std::size_t writePos_ = 0;
+    // OwesNoteOffs
+    std::array<int, 8> owed_{};
+    std::size_t owedCount_ = 0;
 };
 
 class BlockRateToyController final : public EditController, public IMidiMapping {
@@ -785,6 +819,38 @@ TEST_CASE("BlockRateProbe_Harness_ReconfigureMoves", "[block-rate][selftest]") {
     CHECK(cleanState.size() == 5u);        // 44.1k vs 192k, and after each of the four rate / block moves
     CHECK(allOk(cleanReconfigure));
     CHECK(allOk(cleanState));
+}
+
+TEST_CASE("BlockRateProbe_Harness_OwedNoteOffs", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    // reconfigureScenario leaves a key down at every cut (pitch 60 at the end of a whole render, 57 at the keys-held
+    // cut): a re-activated OwesNoteOffs sends a NoteOff for it that a fresh instance does not (user ruling 2026-12-10).
+    const std::vector<TS::ProbeScenario> scenarios{reconfigureScenario()};
+    const auto hooks = toyHooks<ToyKind::OwesNoteOffs>("harness-owed");
+    const auto eventRows = [&](OwedVariant v) {
+        owedVariant() = v;
+        Rows rows = TS::runReconfigureStateChecks(hooks, scenarios, "harness");
+        owedVariant() = OwedVariant::AtZero;
+        return rows;
+    };
+    {
+        const Rows rows = eventRows(OwedVariant::AtZero);
+        const auto ev = rowsWhere(rows, "reconfigure", "", "mismatched_events");
+        printRows("owed at 0", ev);
+        REQUIRE(ev.size() == 7u);
+        CHECK(allOk(ev));
+        CHECK(std::ranges::all_of(ev, [](const TS::ProbeRow* r) { return r->detail.starts_with("1 owed NoteOff"); }));
+        const auto audio = rowsWhere(rows, "reconfigure", "", "residual_peak_db");
+        CHECK(allOk(audio));
+    }
+    for (const OwedVariant v : {OwedVariant::AtSampleOne, OwedVariant::TwiceAtZero, OwedVariant::PlusNotSounding}) {
+        const Rows rows = eventRows(v);
+        const auto ev = rowsWhere(rows, "reconfigure", "", "mismatched_events");
+        printRows("still counted", ev);
+        INFO("variant " << static_cast<int>(v));
+        REQUIRE(ev.size() == 7u);
+        CHECK(std::ranges::all_of(ev, [](const TS::ProbeRow* r) { return r->verdict == "bad"; }));
+    }
 }
 
 TEST_CASE("BlockRateProbe_Harness_FreshGetsSameState", "[block-rate][selftest]") {

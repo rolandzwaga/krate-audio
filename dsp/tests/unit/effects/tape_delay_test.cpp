@@ -690,6 +690,7 @@ TEST_CASE("FR-023: Splice artifacts at tape loop point", "[features][tape-delay]
     }
 
     SECTION("splice artifacts occur at tape loop interval") {
+        delay.reset();
         delay.setMotorSpeed(100.0f);    // 100ms delay = 4410 samples at 44.1kHz
         delay.setSpliceEnabled(true);
         delay.setSpliceIntensity(1.0f); // Full intensity
@@ -697,7 +698,7 @@ TEST_CASE("FR-023: Splice artifacts at tape loop point", "[features][tape-delay]
         delay.setSaturation(0.0f);      // Disable saturation
         delay.setAge(0.0f);             // Disable hiss
         delay.setMix(1.0f);             // Full wet
-        delay.reset();
+        delay.snapParameters();
 
         // Process silence - splice artifacts should appear periodically
         const size_t totalSamples = 44100;  // 1 second = 10 loop points at 100ms
@@ -724,13 +725,14 @@ TEST_CASE("FR-023: Splice artifacts at tape loop point", "[features][tape-delay]
     }
 
     SECTION("splice artifacts absent when disabled") {
+        delay.reset();
         delay.setMotorSpeed(100.0f);
         delay.setSpliceEnabled(false);  // Disabled
         delay.setMix(1.0f);
         delay.setWear(0.0f);
         delay.setSaturation(0.0f);
         delay.setAge(0.0f);
-        delay.reset();
+        delay.snapParameters();
 
         const size_t totalSamples = 4410;  // One loop
         std::vector<float> left(totalSamples, 0.0f);
@@ -759,6 +761,7 @@ TEST_CASE("TapeDelay feedback produces multiple repeats", "[features][tape-delay
 
     SECTION("impulse with feedback produces multiple decaying echoes") {
         // Set up: short delay so we can see multiple echoes in a reasonable buffer
+        delay.reset();
         delay.setMotorSpeed(50.0f);  // 50ms delay = 2205 samples at 44.1kHz
         delay.setFeedback(0.5f);     // 50% feedback - each repeat is half amplitude
         delay.setMix(1.0f);          // Full wet
@@ -771,7 +774,7 @@ TEST_CASE("TapeDelay feedback produces multiple repeats", "[features][tape-delay
         delay.setHeadEnabled(2, false);
 
         // Need to snap motor to target immediately
-        delay.reset();
+        delay.snapParameters();
 
         // Create input buffer with impulse
         const size_t bufferSize = 22050;  // 500ms = enough for ~10 repeats at 50ms
@@ -813,6 +816,7 @@ TEST_CASE("TapeDelay feedback produces multiple repeats", "[features][tape-delay
     }
 
     SECTION("zero feedback produces only one echo") {
+        delay.reset();
         delay.setMotorSpeed(50.0f);
         delay.setFeedback(0.0f);     // No feedback
         delay.setMix(1.0f);
@@ -821,7 +825,7 @@ TEST_CASE("TapeDelay feedback produces multiple repeats", "[features][tape-delay
         delay.setAge(0.0f);
         delay.setHeadEnabled(1, false);
         delay.setHeadEnabled(2, false);
-        delay.reset();
+        delay.snapParameters();
 
         const size_t bufferSize = 11025;  // 250ms
         std::vector<float> left(bufferSize, 0.0f);
@@ -851,20 +855,25 @@ TEST_CASE("TapeDelay feedback produces multiple repeats", "[features][tape-delay
     }
 
     SECTION("higher feedback produces more audible repeats") {
-        delay.setMotorSpeed(50.0f);
-        delay.setMix(1.0f);
-        delay.setWear(0.0f);
-        delay.setSaturation(0.0f);
-        delay.setAge(0.0f);
-        delay.setHeadEnabled(1, false);
-        delay.setHeadEnabled(2, false);
+        // reset() returns every setting to its construction value, so each run sets them all again
+        const auto resetAndSet = [&delay](float feedback) {
+            delay.reset();
+            delay.setMotorSpeed(50.0f);
+            delay.setMix(1.0f);
+            delay.setWear(0.0f);
+            delay.setSaturation(0.0f);
+            delay.setAge(0.0f);
+            delay.setHeadEnabled(1, false);
+            delay.setHeadEnabled(2, false);
+            delay.setFeedback(feedback);
+            delay.snapParameters();
+        };
 
         const size_t bufferSize = 22050;
         const size_t delaySamples = 2205;
 
         // Test with low feedback
-        delay.setFeedback(0.25f);
-        delay.reset();
+        resetAndSet(0.25f);
         std::vector<float> lowFbLeft(bufferSize, 0.0f);
         std::vector<float> lowFbRight(bufferSize, 0.0f);
         lowFbLeft[0] = 1.0f;
@@ -872,8 +881,7 @@ TEST_CASE("TapeDelay feedback produces multiple repeats", "[features][tape-delay
         delay.process(lowFbLeft.data(), lowFbRight.data(), bufferSize);
 
         // Test with high feedback
-        delay.setFeedback(0.75f);
-        delay.reset();
+        resetAndSet(0.75f);
         std::vector<float> highFbLeft(bufferSize, 0.0f);
         std::vector<float> highFbRight(bufferSize, 0.0f);
         highFbLeft[0] = 1.0f;
@@ -910,6 +918,7 @@ TEST_CASE("TapeDelay produces delayed output", "[features][tape-delay][signal-fl
     delay.prepare(44100.0, 512, 2000.0f);
 
     SECTION("impulse appears at correct delay time") {
+        delay.reset();
         delay.setMotorSpeed(100.0f);  // 100ms delay
         delay.setFeedback(0.0f);
         delay.setMix(1.0f);           // Full wet to see only delayed signal
@@ -918,7 +927,7 @@ TEST_CASE("TapeDelay produces delayed output", "[features][tape-delay][signal-fl
         delay.setAge(0.0f);
         delay.setHeadEnabled(1, false);
         delay.setHeadEnabled(2, false);
-        delay.reset();
+        delay.snapParameters();
 
         // Need enough samples to see the echo (100ms = 4410 samples)
         const size_t bufferSize = 8820;  // 200ms
@@ -967,6 +976,7 @@ TEST_CASE("REGRESSION: Dry/wet mix parameter works correctly", "[features][tape-
     delay.prepare(44100.0, 512, 2000.0f);
 
     // Use long delay so wet signal doesn't appear in our test buffer
+    delay.reset();
     delay.setMotorSpeed(500.0f);  // 500ms delay
     delay.setFeedback(0.0f);
     delay.setWear(0.0f);
@@ -977,7 +987,7 @@ TEST_CASE("REGRESSION: Dry/wet mix parameter works correctly", "[features][tape-
 
     SECTION("Mix=0 (dry): output equals input exactly") {
         delay.setMix(0.0f);  // 100% dry
-        delay.reset();
+        delay.snapParameters();
 
         // Create input with known values
         std::array<float, 512> left{};
@@ -998,7 +1008,7 @@ TEST_CASE("REGRESSION: Dry/wet mix parameter works correctly", "[features][tape-
 
     SECTION("Mix=1 (wet): dry signal is completely absent") {
         delay.setMix(1.0f);  // 100% wet
-        delay.reset();
+        delay.snapParameters();
 
         // Input constant signal
         std::array<float, 512> left{};
@@ -1022,7 +1032,7 @@ TEST_CASE("REGRESSION: Dry/wet mix parameter works correctly", "[features][tape-
 
     SECTION("Mix=0.5: both dry and wet present with correct proportions") {
         delay.setMix(0.5f);  // 50% dry, 50% wet
-        delay.reset();
+        delay.snapParameters();
 
         // Input constant signal
         std::array<float, 512> left{};
@@ -1053,6 +1063,7 @@ TEST_CASE("REGRESSION: Dry signal passes through immediately", "[features][tape-
     TapeDelay delay;
     delay.prepare(44100.0, 512, 2000.0f);
 
+    delay.reset();
     delay.setMotorSpeed(100.0f);  // 100ms delay = 4410 samples
     delay.setFeedback(0.0f);
     delay.setMix(0.5f);  // 50/50 mix
@@ -1061,7 +1072,7 @@ TEST_CASE("REGRESSION: Dry signal passes through immediately", "[features][tape-
     delay.setAge(0.0f);
     delay.setHeadEnabled(1, false);
     delay.setHeadEnabled(2, false);
-    delay.reset();
+    delay.snapParameters();
 
     SECTION("Impulse produces immediate output (dry path)") {
         std::array<float, 512> left{};
@@ -1106,6 +1117,7 @@ TEST_CASE("REGRESSION: Mono processing dry/wet mix works", "[features][tape-dela
     TapeDelay delay;
     delay.prepare(44100.0, 512, 2000.0f);
 
+    delay.reset();
     delay.setMotorSpeed(500.0f);  // Long delay
     delay.setFeedback(0.0f);
     delay.setWear(0.0f);
@@ -1116,7 +1128,7 @@ TEST_CASE("REGRESSION: Mono processing dry/wet mix works", "[features][tape-dela
 
     SECTION("Mono: Mix=0 passes dry signal") {
         delay.setMix(0.0f);
-        delay.reset();
+        delay.snapParameters();
 
         std::array<float, 512> buffer{};
         for (auto& s : buffer) s = 0.5f;
@@ -1131,7 +1143,7 @@ TEST_CASE("REGRESSION: Mono processing dry/wet mix works", "[features][tape-dela
 
     SECTION("Mono: Mix=0.5 produces half amplitude (dry only, wet hasn't arrived)") {
         delay.setMix(0.5f);
-        delay.reset();
+        delay.snapParameters();
 
         std::array<float, 512> buffer{};
         for (auto& s : buffer) s = 1.0f;
@@ -1188,13 +1200,18 @@ TEST_CASE("FR-024: Age control affects splice artifact intensity", "[features][t
     }
 
     SECTION("Age simultaneously affects hiss, rolloff, and artifacts") {
-        delay.setSpliceEnabled(true);
-        delay.setMotorSpeed(500.0f);
-        delay.setMix(1.0f);
+        // reset() returns every setting to its construction value, so each run sets them all again
+        const auto resetAndSet = [&delay](float age) {
+            delay.reset();
+            delay.setSpliceEnabled(true);
+            delay.setMotorSpeed(500.0f);
+            delay.setMix(1.0f);
+            delay.setAge(age);
+            delay.snapParameters();
+        };
 
         // At Age=0, minimal degradation
-        delay.setAge(0.0f);
-        delay.reset();
+        resetAndSet(0.0f);
 
         std::vector<float> clean(4410, 0.0f);
         clean[0] = 1.0f;  // Impulse
@@ -1203,8 +1220,7 @@ TEST_CASE("FR-024: Age control affects splice artifact intensity", "[features][t
         delay.process(clean.data(), cleanR.data(), 4410);
 
         // At Age=100%, maximum degradation
-        delay.setAge(1.0f);
-        delay.reset();
+        resetAndSet(1.0f);
 
         std::vector<float> aged(4410, 0.0f);
         aged[0] = 1.0f;
@@ -1242,6 +1258,7 @@ TEST_CASE("TapeDelay spectral analysis: saturation creates harmonics",
     SECTION("high saturation creates more harmonics than low saturation") {
         TapeDelay delayLow;
         delayLow.prepare(sampleRate, 512, 2000.0f);
+        delayLow.reset();
         delayLow.setMotorSpeed(100.0f);
         delayLow.setMix(1.0f);
         delayLow.setFeedback(0.0f);  // No feedback to isolate saturation
@@ -1249,10 +1266,11 @@ TEST_CASE("TapeDelay spectral analysis: saturation creates harmonics",
         delayLow.setAge(0.0f);  // Minimal age effects
         delayLow.setWear(0.0f);  // No wow/flutter/hiss
         delayLow.setSpliceEnabled(false);
-        delayLow.reset();
+        delayLow.snapParameters();
 
         TapeDelay delayHigh;
         delayHigh.prepare(sampleRate, 512, 2000.0f);
+        delayHigh.reset();
         delayHigh.setMotorSpeed(100.0f);
         delayHigh.setMix(1.0f);
         delayHigh.setFeedback(0.0f);
@@ -1260,7 +1278,7 @@ TEST_CASE("TapeDelay spectral analysis: saturation creates harmonics",
         delayHigh.setAge(0.0f);
         delayHigh.setWear(0.0f);  // No wow/flutter/hiss
         delayHigh.setSpliceEnabled(false);
-        delayHigh.reset();
+        delayHigh.snapParameters();
 
         const size_t totalSamples = fftSize * 4;
         std::vector<float> lowL(totalSamples);
@@ -1327,6 +1345,7 @@ TEST_CASE("TapeDelay spectral analysis: zero saturation is cleaner",
 
     TapeDelay delay;
     delay.prepare(sampleRate, 512, 2000.0f);
+    delay.reset();
     delay.setMotorSpeed(100.0f);
     delay.setMix(1.0f);
     delay.setFeedback(0.0f);
@@ -1334,7 +1353,7 @@ TEST_CASE("TapeDelay spectral analysis: zero saturation is cleaner",
     delay.setAge(0.0f);
     delay.setWear(0.0f);  // No wow/flutter/hiss
     delay.setSpliceEnabled(false);
-    delay.reset();
+    delay.snapParameters();
 
     const size_t totalSamples = fftSize * 4;
     std::vector<float> left(totalSamples);
@@ -1389,10 +1408,11 @@ TEST_CASE("TapeDelay mixes every sample of a block longer than 4096", "[features
     constexpr size_t kLong = 8192;
     TapeDelay delay;
     delay.prepare(44100.0, kLong, 2000.0f);
+    delay.reset();
     delay.setMotorSpeed(300.0f);
     delay.setFeedback(0.5f);
     delay.setMix(0.0f);
-    delay.reset();
+    delay.snapParameters();
 
     std::vector<float> left(kLong);
     std::vector<float> right(kLong);

@@ -184,6 +184,8 @@ public:
     static constexpr float kHeadRatio2 = 1.5f;       ///< Head 2 timing ratio
     static constexpr float kHeadRatio3 = 2.0f;       ///< Head 3 timing ratio
     static constexpr float kSmoothingTimeMs = 20.0f; ///< Parameter smoothing
+    static constexpr float kDefaultFeedback = 0.5f;  ///< Feedback at construction
+    static constexpr float kDefaultMix = 0.5f;       ///< Mix at construction
 
     // FR-007: Wow rate scaling constants
     // Wow rate scales inversely with delay time (tape speed)
@@ -235,28 +237,18 @@ public:
         maxBlockSize_ = maxBlockSize;
         maxDelayMs_ = std::min(maxDelayMs, kMaxDelayMs);
 
-        // Prepare motor controller
-        motor_.prepare(static_cast<float>(sampleRate), maxBlockSize);
-
         // Prepare TapManager with 3 heads at fixed ratios
         tapManager_.prepare(static_cast<float>(sampleRate), maxBlockSize, maxDelayMs_);
 
-        // Configure the 3 tape heads in TapManager
-        for (size_t i = 0; i < kNumHeads; ++i) {
-            tapManager_.setTapEnabled(i, heads_[i].enabled);
-            tapManager_.setTapLevelDb(i, heads_[i].levelDb);
-            tapManager_.setTapPan(i, heads_[i].pan);
-        }
-
-        // Prepare character processor in Tape mode
+        // Prepare character processor (restoreConstructionSettings() puts it in Tape mode)
         character_.prepare(sampleRate, maxBlockSize);
-        character_.setMode(CharacterMode::Tape);
-        // character_.prepare() restores its own defaults (hiss on at -60 dB): re-apply Wear, Saturation and Age
-        updateCharacter();
 
         // Prepare smoothers
         feedbackSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
         mixSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
+
+        // The motor, the heads, the character and every value a setter writes, from construction values
+        restoreConstructionSettings();
 
         feedbackSmoother_.snapTo(feedback_);
         mixSmoother_.snapTo(mix_);
@@ -288,11 +280,26 @@ public:
     }
 
     /// @brief Reset all internal state
-    /// @post Delay lines cleared, smoothers snapped to current values
+    /// @post Delay lines cleared; every value a setter writes back at its construction value, so the owner's
+    /// next parameter set glides from there as on a fresh delay (block-rate T6.21, design 2.20)
     void reset() noexcept {
+        if (prepared_) {
+            restoreConstructionSettings();
+        }
         startIncrementalReset();
         std::size_t unlimited = SIZE_MAX;
         (void)continueIncrementalReset(unlimited);
+    }
+
+    /// @brief Jump to the values the setters last wrote, without a glide: the motor, the mix and feedback
+    /// smoothers and the heads' smoothers. reset() returns to the construction state; snapParameters() after
+    /// the setters starts the render on them. Nothing else changes (the delay line, filters and character keep
+    /// their state). No allocation.
+    void snapParameters() noexcept {
+        motor_.snapToTarget();
+        tapManager_.snapSmoothers();
+        feedbackSmoother_.snapTo(feedback_);
+        mixSmoother_.snapTo(mix_);
     }
 
     /// @brief Start a reset() whose delay-line clear is left to
@@ -764,6 +771,42 @@ private:
     // Internal Helpers
     // =========================================================================
 
+    /// @brief Return every member a setter writes to its construction value and apply it to the prepared
+    /// motor, heads and CharacterProcessor (Tape mode), so a re-prepared or re-activated delay glides to its
+    /// owner's parameters as a fresh one does (block-rate design 2.20, T6.21; RULE-1210). prepare() and
+    /// reset() only: startIncrementalReset() keeps the values (Ruinae sets this delay's mix once, in its
+    /// prepare(), and clears the line through it on a delay-type switch). No allocation.
+    void restoreConstructionSettings() noexcept {
+        motor_ = MotorController{};
+        motor_.prepare(static_cast<float>(sampleRate_), maxBlockSize_);
+
+        heads_ = {TapeHead{.ratio = kHeadRatio1}, TapeHead{.ratio = kHeadRatio2}, TapeHead{.ratio = kHeadRatio3}};
+        for (size_t i = 0; i < kNumHeads; ++i) {
+            tapManager_.setTapEnabled(i, heads_[i].enabled);
+            tapManager_.setTapLevelDb(i, heads_[i].levelDb);
+            tapManager_.setTapPan(i, heads_[i].pan);
+            // The head times and feedback TapManager::prepare() starts from (the motor writes them per sample)
+            tapManager_.setTapTimeMs(i, 0.0f);
+            tapManager_.setTapFeedback(i, 0.0f);
+        }
+
+        wear_ = 0.0f;
+        saturation_ = 0.0f;
+        age_ = 0.0f;
+        feedback_ = kDefaultFeedback;
+        mix_ = kDefaultMix;
+        currentWowRate_ = kBaseWowRate;
+        spliceEnabled_ = false;
+        spliceIntensity_ = 0.0f;
+        spliceIntensityManual_ = false;
+        spliceIntervalSamples_ = 0;
+
+        // The character's own defaults (hiss on at -60 dB), then Wear, Saturation and Age over them
+        character_.restoreConstructionSettings();
+        character_.setMode(CharacterMode::Tape);
+        updateCharacter();
+    }
+
     /// @brief Update head delay times based on motor speed
     void updateHeadDelayTimes() noexcept {
         const float baseDelay = motor_.getTargetDelayMs();
@@ -878,8 +921,8 @@ private:
     float wear_ = 0.0f;           // Wow/flutter depth (0-1)
     float saturation_ = 0.0f;     // Tape drive (0-1)
     float age_ = 0.0f;            // Degradation (0-1)
-    float feedback_ = 0.5f;       // Feedback amount (0-1.2)
-    float mix_ = 0.5f;            // Dry/wet (0-1)
+    float feedback_ = kDefaultFeedback; // Feedback amount (0-1.2)
+    float mix_ = kDefaultMix;           // Dry/wet (0-1)
 
     // FR-007: Wow rate state (scales with motor speed)
     float currentWowRate_ = kBaseWowRate;

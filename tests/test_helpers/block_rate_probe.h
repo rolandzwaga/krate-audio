@@ -720,6 +720,7 @@ struct OutEvent {
     Steinberg::uint16 type = 0;
     int pitch = -1;
     float velocity = 0.0f;
+    int channel = 0;  // keys the owed NoteOffs of a re-activation (T6.22); not part of the comparison
     bool operator==(const OutEvent& o) const {
         return pos == o.pos && type == o.type && pitch == o.pitch && velocity == o.velocity;
     }
@@ -1028,9 +1029,11 @@ public:
                 if (e.type == Event::kNoteOnEvent) {
                     o.pitch = e.noteOn.pitch;
                     o.velocity = e.noteOn.velocity;
+                    o.channel = e.noteOn.channel;
                 } else if (e.type == Event::kNoteOffEvent) {
                     o.pitch = e.noteOff.pitch;
                     o.velocity = e.noteOff.velocity;
+                    o.channel = e.noteOff.channel;
                 }
                 r.events.push_back(o);
             }
@@ -1946,6 +1949,45 @@ inline std::pair<std::size_t, std::string> compareEvents(const std::vector<OutEv
     return {mismatches, detail};
 }
 
+/// The (channel, pitch) keys a render's own output events leave sounding at its end: more NoteOns (velocity > 0) than
+/// NoteOffs (or NoteOns of velocity 0) for that key.
+inline std::vector<std::pair<int, int>> soundingAtEnd(const std::vector<OutEvent>& events) {
+    std::map<std::pair<int, int>, int> open;
+    for (const auto& e : events) {
+        const bool on = e.type == Steinberg::Vst::Event::kNoteOnEvent && e.velocity > 0.0f;
+        const bool off = e.type == Steinberg::Vst::Event::kNoteOffEvent || (e.type == Steinberg::Vst::Event::kNoteOnEvent && !on);
+        int& n = open[{e.channel, e.pitch}];
+        if (on) ++n;
+        else if (off && n > 0) --n;
+    }
+    std::vector<std::pair<int, int>> keys;
+    for (const auto& [key, n] : open)
+        if (n > 0) keys.push_back(key);
+    return keys;
+}
+
+/// Leaves out of `events` the NoteOffs at sample 0 for exactly the keys in `owed`, each key at most once: the NoteOffs a
+/// re-activated instance owes for the keys that were down when it was deactivated (user ruling 2026-12-10, T6.22). Any
+/// other event, a NoteOff later than sample 0, a second one for the same key and one for a key not sounding stay.
+/// Returns how many it left out.
+inline std::size_t dropOwedNoteOffs(std::vector<OutEvent>& events, std::vector<std::pair<int, int>> owed) {
+    std::vector<OutEvent> kept;
+    kept.reserve(events.size());
+    for (const auto& e : events) {
+        if (e.pos == 0 && e.type == Steinberg::Vst::Event::kNoteOffEvent) {
+            const auto it = std::find(owed.begin(), owed.end(), std::pair<int, int>{e.channel, e.pitch});
+            if (it != owed.end()) {
+                owed.erase(it);
+                continue;
+            }
+        }
+        kept.push_back(e);
+    }
+    const std::size_t dropped = events.size() - kept.size();
+    events = std::move(kept);
+    return dropped;
+}
+
 inline void requireUsableReference(const Render& ref, const ProbeScenario& sc, const std::string& what) {
     INFO("scenario " << sc.name << ": " << what << " (" << ref.sampleRate << " Hz)");
     REQUIRE_FALSE(ref.stateRefused);
@@ -2413,15 +2455,21 @@ std::vector<ProbeRow> runReconfigureStateChecks(const BlockRateHooks<Controller,
         const std::string& reloaded = reload ? initial : sc.stateChunk;
         const std::string reloadNote = reload ? "state re-applied (the scenario automates parameters); " : "";
         // One reconfigure row (and, with an event output, its events) of a live render against its fresh reference.
+        // `owed`: the keys sounding on the live instance when it was deactivated (its own output before the cut); their
+        // NoteOffs at sample 0 of the live render are left out of the event comparison (D::dropOwedNoteOffs).
         const auto judge = [&](const std::string& config, const D::Render& live, const D::Render& fresh,
-                               const D::Timeline& tl, const std::string& note) {
+                               const D::Timeline& tl, const std::string& note, const std::vector<std::pair<int, int>>& owed) {
             const auto nr = D::compareRenders(fresh, live, live.length(), D::kNullBarLinear);
             sink.add({"", sc.name, "reconfigure", config, "residual_peak_db", nr.residualPeakDb, "dB", D::kNullBarDb,
                       nr.residualPeakDb <= D::kNullBarDb ? "ok" : "bad", note + D::nullDetail(nr, tl, live)});
             if (hooks.eventOutput) {
-                const auto [mismatches, detail] = D::compareEvents(fresh.events, live.events, "the live instance", tl);
+                std::vector<D::OutEvent> liveEvents = live.events;
+                const std::size_t leftOut = D::dropOwedNoteOffs(liveEvents, owed);
+                const auto [mismatches, detail] = D::compareEvents(fresh.events, liveEvents, "the live instance", tl);
+                const std::string owedNote =
+                    leftOut == 0 ? "" : std::to_string(leftOut) + " owed NoteOff(s) at sample 0 left out (keys down at deactivation); ";
                 sink.add({"", sc.name, "reconfigure", config, "mismatched_events", static_cast<double>(mismatches), "events",
-                          0.0, mismatches == 0 ? "ok" : "bad", detail});
+                          0.0, mismatches == 0 ? "ok" : "bad", owedNote + detail});
             }
         };
         for (const auto& mv : moves) {
@@ -2432,11 +2480,12 @@ std::vector<ProbeRow> runReconfigureStateChecks(const BlockRateHooks<Controller,
             const D::Timeline tl1 = D::buildTimeline(sc, mv.sr1, mm, info);
             D::Render live;
             std::string liveState;
+            std::vector<std::pair<int, int>> owed;
             {
                 D::Instance<Controller, Processor> inst(hooks);
                 REQUIRE(inst.loadState(sc.stateChunk));
                 REQUIRE(inst.configure(mv.sr0, mv.b0));
-                static_cast<void>(inst.play(tl0, sc, D::fixedPlan(mv.b0)));
+                owed = D::soundingAtEnd(inst.play(tl0, sc, D::fixedPlan(mv.b0)).events);
                 inst.deactivate();
                 if (reload) REQUIRE(inst.loadState(initial));
                 if (!inst.configure(mv.sr1, mv.b1)) {
@@ -2451,7 +2500,7 @@ std::vector<ProbeRow> runReconfigureStateChecks(const BlockRateHooks<Controller,
             const D::Render fresh = D::freshRender(hooks, reloaded, sc, tl1, mv.sr1, D::fixedPlan(mv.b1), -1, nullptr, &freshState);
             D::requireUsableReference(fresh, sc, "reconfigure fresh reference");
             stateRow(sc.name, "after " + config, liveState, freshState, "live", "fresh");
-            judge(config, live, fresh, tl1, reloadNote);
+            judge(config, live, fresh, tl1, reloadNote, owed);
         }
         const double sr = D::kRefRate;
         const D::BlockPlan plan = D::fixedPlan(512);
@@ -2459,11 +2508,12 @@ std::vector<ProbeRow> runReconfigureStateChecks(const BlockRateHooks<Controller,
         // (5) Re-activation without setupProcessing.
         if (idx++ % slice.parts == slice.part) {
             D::Render live;
+            std::vector<std::pair<int, int>> owed;
             {
                 D::Instance<Controller, Processor> inst(hooks);
                 REQUIRE(inst.loadState(sc.stateChunk));
                 REQUIRE(inst.configure(sr, plan.maxDeclared));
-                static_cast<void>(inst.play(tl, sc, plan));
+                owed = D::soundingAtEnd(inst.play(tl, sc, plan).events);
                 inst.deactivate();
                 if (reload) REQUIRE(inst.loadState(initial));
                 inst.activate();
@@ -2471,17 +2521,18 @@ std::vector<ProbeRow> runReconfigureStateChecks(const BlockRateHooks<Controller,
             }
             const D::Render fresh = D::freshRender(hooks, reloaded, sc, tl, sr, plan);
             D::requireUsableReference(fresh, sc, "reconfigure fresh reference");
-            judge("44.1k/512 reactivate", live, fresh, tl, reloadNote);
+            judge("44.1k/512 reactivate", live, fresh, tl, reloadNote, owed);
         }
         // (6) setState between setupProcessing and activation.
         if (idx++ % slice.parts == slice.part) {
             D::Render live;
             bool setupOk = true;
+            std::vector<std::pair<int, int>> owed;
             {
                 D::Instance<Controller, Processor> inst(hooks);
                 REQUIRE(inst.loadState(sc.stateChunk));
                 REQUIRE(inst.configure(sr, plan.maxDeclared));
-                static_cast<void>(inst.play(tl, sc, plan));
+                owed = D::soundingAtEnd(inst.play(tl, sc, plan).events);
                 inst.deactivate();
                 setupOk = inst.setup(sr, plan.maxDeclared);
                 if (setupOk) {
@@ -2496,7 +2547,8 @@ std::vector<ProbeRow> runReconfigureStateChecks(const BlockRateHooks<Controller,
             } else {
                 const D::Render fresh = D::freshRender(hooks, initial, sc, tl, sr, plan);
                 D::requireUsableReference(fresh, sc, "reconfigure fresh reference");
-                judge("44.1k/512 setState after setup", live, fresh, tl, "state loaded after setupProcessing, before setActive; ");
+                judge("44.1k/512 setState after setup", live, fresh, tl, "state loaded after setupProcessing, before setActive; ",
+                      owed);
             }
         }
         // (7) Keys held across a deactivation: play to a cut where the first note is down, deactivate, activate, then
@@ -2514,11 +2566,12 @@ std::vector<ProbeRow> runReconfigureStateChecks(const BlockRateHooks<Controller,
             const D::Timeline tlStripped = D::buildTimeline(stripped, sr, mm, info);
             const std::int64_t len = std::llround(std::min(1.0, sc.duration) * sr);
             D::Render live;
+            std::vector<std::pair<int, int>> owed;
             {
                 D::Instance<Controller, Processor> inst(hooks);
                 REQUIRE(inst.loadState(sc.stateChunk));
                 REQUIRE(inst.configure(sr, plan.maxDeclared));
-                static_cast<void>(inst.play(tl, sc, plan, D::toSamples(tCut, sr)));
+                owed = D::soundingAtEnd(inst.play(tl, sc, plan, D::toSamples(tCut, sr)).events);
                 inst.deactivate();
                 if (reload) REQUIRE(inst.loadState(initial));
                 inst.activate();
@@ -2527,7 +2580,7 @@ std::vector<ProbeRow> runReconfigureStateChecks(const BlockRateHooks<Controller,
             const D::Render fresh = D::freshRender(hooks, reloaded, stripped, tlStripped, sr, plan, len);
             D::requireUsableReference(fresh, stripped, "reconfigure fresh reference");
             judge("44.1k/512 keys held across deactivation", live, fresh, tlStripped,
-                  reloadNote + "deactivated at " + D::fmt(tCut, 4) + " s with a key down; ");
+                  reloadNote + "deactivated at " + D::fmt(tCut, 4) + " s with a key down; ", owed);
         }
     }
     return sink.finish();

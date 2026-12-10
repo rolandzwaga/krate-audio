@@ -2929,7 +2929,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 1402
+      "line": 1408
     },
     {
       "name": "ReadSectionInUse",
@@ -2937,7 +2937,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 1412
+      "line": 1418
     },
     {
       "name": "Rectifier",

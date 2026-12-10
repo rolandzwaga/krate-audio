@@ -145,17 +145,12 @@ public:
             tapeSaturation_[ch].setMix(1.0f);
         }
 
-        tapeHiss_.prepare(static_cast<float>(sampleRate), maxBlockSize);
-        tapeHiss_.setNoiseEnabled(NoiseType::TapeHiss, true);
-        tapeHiss_.setNoiseLevel(NoiseType::TapeHiss, kDefaultTapeHissLevel);
+        // The noise generators are prepared by restoreConstructionSettings() below.
         // Set floor to 0dB so tape hiss is constant (not signal-dependent)
         // Real tape hiss is present even during silence
         tapeHiss_.setTapeHissParams(0.0f, 0.0f);
         // Seeded, so reset() restores one hiss sequence whatever was rendered before (BR-159)
         tapeHiss_.setSeed(kTapeHissLeftSeed);
-        tapeHissR_.prepare(static_cast<float>(sampleRate), maxBlockSize);
-        tapeHissR_.setNoiseEnabled(NoiseType::TapeHiss, true);
-        tapeHissR_.setNoiseLevel(NoiseType::TapeHiss, kDefaultTapeHissLevel);
         tapeHissR_.setTapeHissParams(0.0f, 0.0f);
         // Its own sequence, so the channels' hiss stays uncorrelated
         tapeHissR_.setSeed(kTapeHissRightSeed);
@@ -163,17 +158,14 @@ public:
         for (auto& rolloff : tapeRolloff_) {
             rolloff.prepare(sampleRate, maxBlockSize);
             rolloff.setType(FilterType::Lowpass);
-            rolloff.setCutoff(kDefaultTapeRolloff);
             rolloff.setResonance(0.707f);
         }
 
         wowLfo_.prepare(sampleRate);
         wowLfo_.setWaveform(Waveform::Sine);
-        wowLfo_.setFrequency(kDefaultWowRate);
 
         flutterLfo_.prepare(sampleRate);
         flutterLfo_.setWaveform(Waveform::Sine);
-        flutterLfo_.setFrequency(kDefaultFlutterRate);
 
         // BBD mode components (separate L/R for proper stereo processing)
         bbdSaturationL_.prepare(sampleRate, maxBlockSize);
@@ -185,23 +177,13 @@ public:
 
         bbdBandwidthL_.prepare(sampleRate, maxBlockSize);
         bbdBandwidthL_.setType(FilterType::Lowpass);
-        bbdBandwidthL_.setCutoff(kDefaultBBDBandwidth);
         bbdBandwidthL_.setResonance(0.707f);
         bbdBandwidthL_.setSlope(FilterSlope::Slope24dB); // Steeper rolloff
         bbdBandwidthR_.prepare(sampleRate, maxBlockSize);
         bbdBandwidthR_.setType(FilterType::Lowpass);
-        bbdBandwidthR_.setCutoff(kDefaultBBDBandwidth);
         bbdBandwidthR_.setResonance(0.707f);
         bbdBandwidthR_.setSlope(FilterSlope::Slope24dB); // Steeper rolloff
 
-        bbdClockNoise_.prepare(static_cast<float>(sampleRate), maxBlockSize);
-        bbdClockNoise_.setNoiseEnabled(NoiseType::RadioStatic, true); // High-frequency noise
-        bbdClockNoise_.setNoiseLevel(NoiseType::RadioStatic, kDefaultBBDClockNoise);
-
-        // Right channel noise generator (independent smoother for balanced stereo)
-        bbdClockNoiseR_.prepare(static_cast<float>(sampleRate), maxBlockSize);
-        bbdClockNoiseR_.setNoiseEnabled(NoiseType::RadioStatic, true);
-        bbdClockNoiseR_.setNoiseLevel(NoiseType::RadioStatic, kDefaultBBDClockNoise);
         // Seeded, so reset() restores one clock noise sequence whatever was rendered before (BR-159); the same
         // seed on both channels keeps the clock noise identical in L and R, as it was
         bbdClockNoise_.setSeed(kBbdClockNoiseSeed);
@@ -209,11 +191,7 @@ public:
 
         // Digital vintage components (separate L/R for proper stereo)
         bitCrusherL_.prepare(sampleRate);
-        bitCrusherL_.setBitDepth(kDefaultDigitalBitDepth);
-        bitCrusherL_.setDither(kDefaultDigitalDither);
         bitCrusherR_.prepare(sampleRate);
-        bitCrusherR_.setBitDepth(kDefaultDigitalBitDepth);
-        bitCrusherR_.setDither(kDefaultDigitalDither);
         // Use different RNG seed for right channel so dither is uncorrelated between channels
         bitCrusherR_.setSeed(0x87654321u);
 
@@ -222,9 +200,7 @@ public:
         sampleRateReducerL_.setReferenceRate(kVoicingReferenceRateHz);
         sampleRateReducerR_.setReferenceRate(kVoicingReferenceRateHz);
         sampleRateReducerL_.prepare(sampleRate);
-        sampleRateReducerL_.setReductionFactor(kDefaultDigitalSampleRateReduction);
         sampleRateReducerR_.prepare(sampleRate);
-        sampleRateReducerR_.setReductionFactor(kDefaultDigitalSampleRateReduction);
         crushStep_ = (sampleRate == kVoicingReferenceRateHz) ? 1.0 : sampleRate / kVoicingReferenceRateHz;
 
         // Parameter smoothers. Both saturation smoothers step once per drive cell, a cell of
@@ -232,21 +208,11 @@ public:
         // their coefficients are the 44.1 kHz ones and the glide lasts the same seconds at every rate.
         tapeSaturationSmoother_.configure(kSmoothingTimeMs / static_cast<float>(kTapeDriveStepsPerCellBefore),
                                           static_cast<float>(kVoicingReferenceRateHz));
-        tapeSaturationSmoother_.setTarget(kDefaultTapeSaturation);
-        tapeSaturationSmoother_.snapTo(kDefaultTapeSaturation);
-
         bbdSaturationSmoother_.configure(kSmoothingTimeMs, static_cast<float>(kVoicingReferenceRateHz));
-        bbdSaturationSmoother_.setTarget(kDefaultBBDSaturation);
-        bbdSaturationSmoother_.snapTo(kDefaultBBDSaturation);
-
         driveCell_.prepare(ControlClock::referenceTime(kTapeDriveGridSamples, sampleRate));
-        tapeDriveCellValue_ = kDefaultTapeSaturation;
-        bbdSatCellValue_ = kDefaultBBDSaturation;
-        // The drive the snapped amount gives, before reset() lands the saturation gain smoothers on it, so a
-        // fresh object starts from the same drive as a reset one
-        for (size_t ch = 0; ch < 2; ++ch) {
-            updateTapeDrive(ch, kDefaultTapeSaturation);
-        }
+
+        // Every value a setter writes, from its construction value (block-rate design 2.20)
+        restoreConstructionSettings();
 
         // Allocate work buffers
         workBufferL_.resize(maxBlockSize);
@@ -258,6 +224,65 @@ public:
         noiseBufferR_.resize(maxBlockSize);
 
         reset();
+    }
+
+    /// @brief Return every member a setter writes (the mode, the tape, BBD and digital settings) to its
+    /// construction value, as prepare() leaves it: an owner that calls this on a used processor and then applies
+    /// its parameters renders what a fresh one renders (block-rate design 2.20, T6.21). No allocation, so an
+    /// owner may call it from its own reset(). reset() keeps the values the setters wrote: BBDDelay and
+    /// DigitalDelay set theirs once and reset on activation. Call after prepare(), then reset() to land the
+    /// mode and the saturation gain smoothers.
+    void restoreConstructionSettings() noexcept {
+        currentMode_ = CharacterMode::Clean;
+        previousMode_ = CharacterMode::Clean;
+        crossfadePosition_ = 1.0f;
+
+        // Prepared again (allocation-free): their level smoothers start from 0 and fade the noise in, as on a
+        // fresh processor; their reset() leaves the smoothers where the last render left them. The seeds and
+        // the tape hiss floor that prepare() set stay latched.
+        tapeHiss_.prepare(static_cast<float>(sampleRate_), maxBlockSize_);
+        tapeHissR_.prepare(static_cast<float>(sampleRate_), maxBlockSize_);
+        // Right channel clock noise: an independent smoother for balanced stereo
+        bbdClockNoise_.prepare(static_cast<float>(sampleRate_), maxBlockSize_);
+        bbdClockNoiseR_.prepare(static_cast<float>(sampleRate_), maxBlockSize_);
+
+        tapeHiss_.setNoiseEnabled(NoiseType::TapeHiss, true);
+        tapeHiss_.setNoiseLevel(NoiseType::TapeHiss, kDefaultTapeHissLevel);
+        tapeHissR_.setNoiseEnabled(NoiseType::TapeHiss, true);
+        tapeHissR_.setNoiseLevel(NoiseType::TapeHiss, kDefaultTapeHissLevel);
+        for (auto& rolloff : tapeRolloff_) {
+            rolloff.setCutoff(kDefaultTapeRolloff);
+        }
+        wowLfo_.setFrequency(kDefaultWowRate);
+        flutterLfo_.setFrequency(kDefaultFlutterRate);
+        wowDepth_ = kDefaultWowDepth;
+        flutterDepth_ = kDefaultFlutterDepth;
+
+        bbdBandwidthL_.setCutoff(kDefaultBBDBandwidth);
+        bbdBandwidthR_.setCutoff(kDefaultBBDBandwidth);
+        bbdClockNoise_.setNoiseEnabled(NoiseType::RadioStatic, true); // High-frequency noise
+        bbdClockNoise_.setNoiseLevel(NoiseType::RadioStatic, kDefaultBBDClockNoise);
+        bbdClockNoiseR_.setNoiseEnabled(NoiseType::RadioStatic, true);
+        bbdClockNoiseR_.setNoiseLevel(NoiseType::RadioStatic, kDefaultBBDClockNoise);
+
+        bitCrusherL_.setBitDepth(kDefaultDigitalBitDepth);
+        bitCrusherL_.setDither(kDefaultDigitalDither);
+        bitCrusherR_.setBitDepth(kDefaultDigitalBitDepth);
+        bitCrusherR_.setDither(kDefaultDigitalDither);
+        sampleRateReducerL_.setReductionFactor(kDefaultDigitalSampleRateReduction);
+        sampleRateReducerR_.setReductionFactor(kDefaultDigitalSampleRateReduction);
+
+        tapeSaturationSmoother_.setTarget(kDefaultTapeSaturation);
+        tapeSaturationSmoother_.snapTo(kDefaultTapeSaturation);
+        bbdSaturationSmoother_.setTarget(kDefaultBBDSaturation);
+        bbdSaturationSmoother_.snapTo(kDefaultBBDSaturation);
+        tapeDriveCellValue_ = kDefaultTapeSaturation;
+        bbdSatCellValue_ = kDefaultBBDSaturation;
+        // The drive the snapped amount gives, before reset() lands the saturation gain smoothers on it, so a
+        // fresh object starts from the same drive as a reset one
+        for (size_t ch = 0; ch < 2; ++ch) {
+            updateTapeDrive(ch, kDefaultTapeSaturation);
+        }
     }
 
     /// @brief Reset internal state
