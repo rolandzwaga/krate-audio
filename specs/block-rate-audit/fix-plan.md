@@ -430,6 +430,12 @@ Tasks that stop for the user's ruling
 | CPU lane (phase 5) | after the lane | ContinuousBody_CpuBudget Strings operating point red twice: 53278.4 (idle) and 66436.4 (loaded re-run; four untouched bars flipped red with it) against 53250. | fix task / move the bar | (main loop on the user's CPU lane plan, 2026-12-10) Fix task T6.20; the bar is not moved; the other re-run reds are load. |
 | T6.16 | before | R19 (BR-130): after every activation Innexus snaps its harmonic and residual level, brightness and transient smoothers to hard-coded defaults, and the silence early return keeps them there, so the first note plays the defaults instead of the loaded state. (a) Fix: snap to the stored parameters; the first note after activation changes at 44.1 kHz. (b) Keep. | (a) | (main loop on the user's overnight authorisation, 2026-12-10) (a): snap to the stored parameters; the first note after activation changes at 44.1 kHz. |
 | T6.17 | before | R23: Innexus Body Size and Body Material never reach the body resonator. (a) Fix: the stored values start to act, so a preset whose Size or Material is not the default changes. (b) Fix, load older states with both at their defaults (the sound they had) and regenerate the factory presets the same way; the knobs then work from the default. (c) Leave them inert. | (b) | (main loop on the user's overnight authorisation, 2026-12-10) (b): the knobs act; older states load with Size and Material at their defaults; factory presets regenerated the same way through their generator. |
+| T6.3 (run 15) | in-run | Six Iterum mode-tape reconfigure rows at -79.86 / -77.64 dB after the reseed: TapeDelay's mix glide (tape_delay.h, outside the brief). Also: decorrelate BBD clock noise L/R? | accept + new task / widen | (main loop on the user's authorisation, 2026-12-10) Accept; rows stay listed; new task T6.21. BBD decorrelation left open for the user. |
+| T6.5 (run 15) | in-run | Four Gradus rows are the owed panic NoteOffs a fresh instance does not emit. | (a) keep listed / (b) probe drops them / (c) drop the NoteOffs | (user, 2026-12-10) (b): new probe task T6.22; plain "# BR-199" label accepted. |
+| T6.8 (run 15) | in-run | 24 Innexus sc-* rows: shared HarmonicOscillatorBank::noiseState_ never restored. | fix in prepare() / new task | (main loop on the user's authorisation, 2026-12-10) T6.8 restores it in prepare() (not reset()), gates every consumer; fresh renders unchanged. |
+| T6.9 (run 15) | in-run | Fade-cut section red in Tape (fresh Tape glides from construction values); PingPong used instead. | accept PingPong / widen | (main loop on the user's authorisation, 2026-12-10) Accept PingPong; the Tape cause joins T6.21. |
+| T6.19 (run 15) | in-run | Fast-math 3.14e-4 against 1e-4: float reference loop fraction (-freciprocal-math); agent widened the bar to 1e-3. | (1) 1e-3 / (2) IEEE TU / (3) double in production | (user, 2026-12-10) (3): bar stays 1e-4; T6.19 re-scoped to waveguide_string.h, after T6.20. |
+| T6.20 (run 15) | in-run | Strings operating point A/F 0.853-0.908 (projected about 43.0k in the lane against the 46000 contract). | accept / hold | (main loop on the user's authorisation, 2026-12-10) Accept; the final idle CPU lane confirms. |
 
 ## Findings to tasks
 
@@ -3387,19 +3393,17 @@ processor_cpu_test measures A and B so that its same-path controls stay inside [
 
 [Brief](tasks/T6.18.md)
 
-### T6.19 — WaveguideString_RetuneIsInert holds under the macOS fast-math build
+### T6.19 — WaveguideString: the reference loop budget in double, so the fast-math build renders like IEEE above 44.1 kHz
 
-- Findings: RULE-1210-RETUNE-INERT-FASTMATH (run 14, T5.83, 2026-12-10)
-- Flags: MACOS
-- Prerequisites: none
+- Findings: RULE-1210-RETUNE-INERT-FASTMATH (run 14, T5.83; re-scoped run 15 by the user, 2026-12-10)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, MACOS
+- Prerequisites: T6.20
 - Model: opus
 - Runs alone: no
 - Ruling: after_result
-- Estimate: 120 min
+- Estimate: 180 min
 
-The case reads 3.14e-4 against its 1e-4 tolerance under tools/macos-fastmath-repro.sh, on the base too; its reference is an MSVC capture. Make it hold on every toolchain without weakening what it proves.
-
-[Brief](tasks/T6.19.md)
+WaveguideString_RetuneIsInert reads 3.14e-4 against its 1e-4 bar under the fast-math build because referenceReadFraction is the fraction of a ~200-sample float loop budget, and -freciprocal-math moves it 3.4e-4. Evaluate referenceLoopDelay / referenceReadFraction in double; the bar stays 1e-4 (the 1e-3 widening was rejected). [Brief](tasks/T6.19.md)
 
 ### T6.20 — ContinuousBody: the Strings operating point holds its CPU bar in the idle CPU lane
 
@@ -3412,6 +3416,30 @@ The case reads 3.14e-4 against its 1e-4 tolerance under tools/macos-fastmath-rep
 - Estimate: 180 min
 
 The phase-5 CPU lane read the Strings operating point at 53278.4 ns/block against its unchanged bar of 53250 (and 66436.4 in a loaded re-run); T5.83's lane reading of 48983 was not enough margin. Bring it to at most 46000 in the lane without moving the bar, the T5.59 matched read or the T4.3 click-free retune. [Brief](tasks/T6.20.md)
+
+### T6.21 — Shared: TapeDelay and CharacterProcessor return their setter-written members to construction values in prepare and reset
+
+- Findings: RULE-1210-TAPE-DELAY-MIX-GLIDE (run 15, T6.3 and T6.9)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T6.3, T6.9
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+
+A fresh TapeDelay / CharacterProcessor glides from construction values while a re-activated one starts on the setter values: six Iterum mode-tape reconfigure rows sit at -79.86 / -77.64 dB and the Tape variant of T6.9's fade-cut section is red. Apply design 2.20 to both; the rows leave the baseline. [Brief](tasks/T6.21.md)
+
+### T6.22 — Shared: the reconfigure probe leaves the owed panic NoteOffs out of the event comparison
+
+- Findings: RULE-1210-PROBE-OWED-NOTEOFFS (run 15, T6.5; user ruling 2026-12-10, option b)
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: T6.5
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+
+A live Gradus deactivated with notes sounding emits the NoteOffs it owes at sample 0 of its next render; a fresh instance owes none. The probe leaves out only those NoteOffs (sample 0, pitches sounding at deactivation, once each); a self-test proves everything else is still compared, and the four Gradus rows leave the baseline. [Brief](tasks/T6.22.md)
 
 ## Phase 7 — Close
 
