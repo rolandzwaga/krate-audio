@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Slow orbit decay and bloom times match across sample rates.**
 - **The pitch estimator keeps its accuracy at every rate**, and a re-activated or re-prepared instance renders like a fresh one.
 - **No heap corruption when the sample rate or buffer size changes.**
+- **Reconfiguring the plugin after automating Resonator Bypass renders like a freshly loaded instance** — the body no longer starts bypassed and fades back in over 10 ms after a sample-rate, buffer-size or state change.
 - **The plugin reports its tail to the host**, so offline bounces no longer cut the reverb and echo ring-out.
 
 ## [1.1.1] - 2026-12-01

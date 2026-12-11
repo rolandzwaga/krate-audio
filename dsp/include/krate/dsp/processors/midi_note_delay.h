@@ -287,14 +287,12 @@ private:
         if (!config.active || config.feedbackCount <= 0) return;
 
         const float delayMs = calculateDelayMs(config, ctx.tempoBPM);
-        const int64_t delaySamples = static_cast<int64_t>(
-            static_cast<double>(delayMs) * ctx.sampleRate / 1000.0);
-        if (delaySamples <= 0) return;
+        // Exact delay stays in double: every echo's time is rounded from k x exact, never k x a rounded delay.
+        const double delayExact = static_cast<double>(delayMs) * ctx.sampleRate / 1000.0;
+        if (std::llround(delayExact) <= 0) return;
 
         // Base gate: 80% of delay time (so echoes don't overlap by default)
-        const int64_t baseGateSamples = std::max(
-            int64_t{1},
-            static_cast<int64_t>(static_cast<double>(delaySamples) * 0.8));
+        const double baseGateExact = delayExact * 0.8;
 
         const int feedbackCount = std::clamp(config.feedbackCount, 0, kMaxFeedback);
         const float velocityRetain = 1.0f - std::clamp(config.velocityDecay, 0.0f, 1.0f);
@@ -318,12 +316,11 @@ private:
             // Gate duration with geometric scaling (iterative)
             const int64_t echoGate = std::max(
                 int64_t{1},
-                static_cast<int64_t>(static_cast<double>(baseGateSamples) *
-                                     static_cast<double>(gateScaleAccum)));
+                static_cast<int64_t>(std::llround(baseGateExact * static_cast<double>(gateScaleAccum))));
 
             // Timing: offset from current block start
             const int64_t noteOnTime = echoOrigin
-                                     + static_cast<int64_t>(echo) * delaySamples;
+                                     + static_cast<int64_t>(std::llround(static_cast<double>(echo) * delayExact));
             const int64_t noteOffTime = noteOnTime + echoGate;
 
             addPendingEcho(

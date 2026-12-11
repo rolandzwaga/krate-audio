@@ -1081,6 +1081,13 @@ tresult PLUGIN_API Processor::setActive(TBool state) {
             // message-thread path must publish partialOverridesPending_ and let
             // process() do the fan-out instead.
             repushPartialOverrides();
+
+            // silence() returned every body's resonator-bypass flag to its
+            // default (ContinuousBody::reset, design 2.20). A reactivation
+            // without setupProcessing() raises no pushAllSurfaces(), so the VP
+            // tracker is invalidated here: the first slice re-pushes the 37 VP
+            // values, as on a fresh instance.
+            lastAppliedVoiceParamGeneration_ = kGenerationSentinel;
         }
         if (reverb_ != nullptr) {
             // Dereferenced form, not `reverb_->reset()`: the arrow spelling is

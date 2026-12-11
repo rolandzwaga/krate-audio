@@ -29,6 +29,16 @@
 // within 40 dB of the loudest). Floor: the same distance between two disjoint
 // 64-hit sets at 48 kHz (hit counts 64..127 against 0..63). Every rate within
 // 1 dB of that floor and 0.5 dB in level.
+//
+// Friction and NoiseBurst over many hits (T9.24): the block-rate probe's
+// exciter-friction and exciter-noiseburst rows read one draw per rate as well
+// (the click layer's noise, the NoiseBurst's Violet noise, both re-seeded per
+// hit). The Clap method on both pads (click layer on): 64 hits per set
+// (Friction 256, kFrictionMeanHits) from
+// silence, the probe's three velocities in turn, held 0.3 s, the first second
+// analysed; power means of level and peak, the probe's 24 bands and centroid of
+// the mean spectrum. Floor: two disjoint 48 kHz sets. Every rate within 0.5 dB
+// in level and peak, 1 dB of the band-distance floor and 5 % in centroid.
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
@@ -352,6 +362,123 @@ double octaveDistance(const ClapSet& x, const ClapSet& ref)
     return std::sqrt(ss / static_cast<double>(std::max(n, 1)));
 }
 
+// ---- Friction and NoiseBurst, many hits (T9.24) --------------------------------
+
+constexpr int    kMeanHits       = 64;
+// 256 hits: the 64-hit two-set centroid floor (6.13 %) sat above the 5 % bar, T9.59 r2
+constexpr int    kFrictionMeanHits = 256;
+constexpr std::array<float, 3> kProbeVelocities{0.4f, 0.75f, 1.0f};  // block_rate_test.cpp threeHits
+constexpr double kMeanHoldS      = 0.3;   // threeHits' note length
+constexpr double kMeanWindowS    = 1.0;
+constexpr double kCentroidPct    = 5.0;   // the probe's centroid_pct bar
+
+struct MeanSet
+{
+    Section sec;  // rmsDb: power mean of the hits' mean square; bandsDb: the probe's 24 bands of the mean spectrum
+    double peakDb = 0.0;      // power mean of the hits' peaks
+    double centroidHz = 0.0;  // the probe's centroid of the mean spectrum
+    bool finite = true;
+};
+
+/// Power means over hit counts first .. first + hits - 1 of the Hi Bongo
+/// pad with exciter `type` at `sr`, each hit from silence at the probe's three
+/// velocities in turn (by position in the set), held kMeanHoldS, the first
+/// second analysed.
+MeanSet readMeans(Membrum::ExciterType type, double sr, std::uint32_t first, int hits)
+{
+    auto pool = makePool(sr, hiBongo(type));
+    std::vector<double> energy;
+    double df = 1.0;
+    double ms = 0.0;
+    double peak2 = 0.0;
+    MeanSet out;
+    for (int h = 0; h < hits; ++h)
+    {
+        pool->setPadHitCountForTest(padIndex(), first + static_cast<std::uint32_t>(h));
+        const auto x = renderHit(*pool, sr, kProbeVelocities[static_cast<std::size_t>(h) % kProbeVelocities.size()],
+                                 kMeanHoldS, kMeanWindowS);
+        out.finite = out.finite && allFinite(x);
+        double s = 0.0;
+        float pk = 0.0f;
+        for (float v : x)
+        {
+            s += static_cast<double>(v) * static_cast<double>(v);
+            pk = std::max(pk, std::fabs(v));
+        }
+        ms += s / static_cast<double>(std::max<std::size_t>(x.size(), 1));
+        peak2 += static_cast<double>(pk) * static_cast<double>(pk);
+        const D::Spectrum sp = D::energySpectrum({x}, 1, sr, 0, x.size());
+        if (energy.empty())
+        {
+            energy.assign(sp.energy.size(), 0.0);
+            df = sp.df;
+        }
+        for (std::size_t k = 0; k < sp.energy.size() && k < energy.size(); ++k)
+            energy[k] += sp.energy[k];
+    }
+    D::Spectrum mean;
+    mean.df = df;
+    mean.energy.resize(energy.size());
+    std::transform(energy.begin(), energy.end(), mean.energy.begin(), [hits](double e) { return e / hits; });
+    out.sec.rmsDb = 10.0 * std::log10(std::max(ms / hits, 1.0e-30));
+    out.sec.bandsDb = D::bandEnergiesDb(mean);
+    out.peakDb = 10.0 * std::log10(std::max(peak2 / hits, 1.0e-30));
+    out.centroidHz = D::centroidHz(mean);
+    return out;
+}
+
+double centroidPct(const MeanSet& x, const MeanSet& ref)
+{
+    return ref.centroidHz > 0.0 ? 100.0 * (x.centroidHz - ref.centroidHz) / ref.centroidHz : 0.0;
+}
+
+/// Every rate's `hits`-hit means against 48 kHz's (hits 0..hits-1), with the
+/// floor of two disjoint 48 kHz sets (hits hits..2*hits-1 against 0..hits-1): level and peak within
+/// kLevelDb (the probe's rms_db / peak_db bars), the 24-band distance within
+/// kOverFloorDb of the floor, the centroid within kCentroidPct.
+void checkMultiHitMeans(const char* label, Membrum::ExciterType type, int hits)
+{
+    const MeanSet ref   = readMeans(type, kRates[kRefIndex], 0u, hits);
+    const MeanSet other = readMeans(type, kRates[kRefIndex], static_cast<std::uint32_t>(hits), hits);
+    REQUIRE(ref.finite);
+    REQUIRE(other.finite);
+    double fHz = 0.0, fDb = 0.0;
+    const double floorLevel = std::fabs(other.sec.rmsDb - ref.sec.rmsDb);
+    const double floorPeak  = std::fabs(other.peakDb - ref.peakDb);
+    const double floorDist  = bandDistance24(other.sec, ref.sec, fHz, fDb);
+    const double floorCent  = std::fabs(centroidPct(other, ref));
+    std::printf("%s floor (48 kHz, %d hits, disjoint set against hits 0..%d): level %.3f dB, peak %.3f dB, band distance %.3f dB, "
+                "centroid %.2f %%\n",
+                label, hits, hits - 1, floorLevel, floorPeak, floorDist, floorCent);
+    for (std::size_t i = 0; i < kRates.size(); ++i)
+    {
+        if (i == kRefIndex)
+            continue;
+        const double sr = kRates[i];
+        const MeanSet x = readMeans(type, sr, 0u, hits);
+        double wHz = 0.0, wDb = 0.0;
+        const double level = x.sec.rmsDb - ref.sec.rmsDb;
+        const double peak  = x.peakDb - ref.peakDb;
+        const double dist  = bandDistance24(x.sec, ref.sec, wHz, wDb);
+        const double cent  = centroidPct(x, ref);
+        std::printf("%s %6.0f Hz vs 48k: level %+.3f dB (%s floor), peak %+.3f dB (%s floor), band distance %.3f dB "
+                    "(over floor %+.3f, worst band from %.0f Hz %+.2f dB), centroid %+.2f %% (%s floor)\n",
+                    label, sr, level, std::fabs(level) <= floorLevel ? "within" : "beyond", peak,
+                    std::fabs(peak) <= floorPeak ? "within" : "beyond", dist, dist - floorDist, wHz, wDb, cent,
+                    std::fabs(cent) <= floorCent ? "within" : "beyond");
+        INFO(label << " " << sr << " Hz against 48 kHz, " << hits << "-hit power means: level " << level << " dB, peak " << peak
+                   << " dB (bar " << kLevelDb << "), band distance " << dist << " dB, floor " << floorDist
+                   << " dB (bar floor + " << kOverFloorDb << "), centroid " << cent << " % (bar " << kCentroidPct
+                   << ")");
+        REQUIRE(x.finite);
+        CHECK(std::fabs(level) <= kLevelDb);
+        CHECK(std::fabs(peak) <= kLevelDb);
+        CHECK(dist - floorDist <= kOverFloorDb);
+        CHECK(std::fabs(cent) <= kCentroidPct);
+    }
+    std::fflush(stdout);
+}
+
 } // namespace
 
 TEST_CASE("Friction_HeldLevelIsRateIndependent", "[exciter][friction][sample_rate]")
@@ -415,4 +542,14 @@ TEST_CASE("Clap_LevelIsRateIndependentOverManyHits", "[exciter][clap][sample_rat
         CHECK(std::fabs(level) <= kLevelDb);
     }
     std::fflush(stdout);
+}
+
+TEST_CASE("Friction_LevelIsRateIndependentOverManyHits", "[exciter][friction][sample_rate]")
+{
+    checkMultiHitMeans("FRICTION-MEANS", Membrum::ExciterType::Friction, kFrictionMeanHits);
+}
+
+TEST_CASE("NoiseBurst_LevelIsRateIndependentOverManyHits", "[exciter][noiseburst][sample_rate]")
+{
+    checkMultiHitMeans("NOISEBURST-MEANS", Membrum::ExciterType::NoiseBurst, kMeanHits);
 }

@@ -7166,3 +7166,75 @@ TEST_CASE("ContinuousBody_ReprepareSequenceIsMemorySafe", "[systems][continuous_
         }
     }
 }
+
+// =============================================================================
+// Design 2.20: reset() leaves the body as a fresh one is, the setter-written
+// resonator-bypass flag included (RULE-1211-T918-CONTINUOUSBODY-RESET-BYPASS).
+// A body bypassed before reset() used to snap its bypass ramp to "bypassed" and
+// then ramp out once its owner re-pushed bypass = false; a fresh body was never
+// bypassed. Seraphis reconfigures every voice through this path (BR-213).
+// =============================================================================
+TEST_CASE("ContinuousBody_ResetReturnsResonatorBypassToDefault",
+          "[systems][continuous_body][reset][block-rate]")
+{
+    using CB = Krate::DSP::ContinuousBody;
+    constexpr double kSampleRate = 48000.0;
+    constexpr std::size_t kBlock = 512;
+    constexpr std::size_t kBlocks = 8;   // 85 ms: the 10 ms bypass ramp and well past it
+    constexpr double kBarRatio = 1.0e-6; // -120 dB relative to the fresh peak
+
+    CB fresh;
+    fresh.prepare(kSampleRate);
+
+    CB live;
+    live.prepare(kSampleRate);
+    live.setResonatorBypass(true);
+    renderNoiseBlocks(live, 8, 0.5f, 0x5EED0058u);  // the 10 ms ramp completes into bypass
+    live.reset();
+
+    REQUIRE(live.isResonatorBypass() == CB::kDefaultResonatorBypass);
+    REQUIRE(live.isResonatorBypass() == fresh.isResonatorBypass());
+
+    // Owner re-pushes the default, as a host's first block does on a fresh body.
+    live.setResonatorBypass(CB::kDefaultResonatorBypass);
+    fresh.setResonatorBypass(CB::kDefaultResonatorBypass);
+
+    Krate::DSP::Xorshift32 rng(0x5EED0059u);
+    std::vector<float> inL(kBlock * kBlocks);
+    std::vector<float> inR(kBlock * kBlocks);
+    for (std::size_t i = 0; i < inL.size(); ++i) {
+        inL[i] = 0.5f * rng.nextFloat();
+        inR[i] = 0.5f * rng.nextFloat();
+    }
+    std::vector<float> freshL(inL.size(), 0.0f);
+    std::vector<float> freshR(inL.size(), 0.0f);
+    std::vector<float> liveL(inL.size(), 0.0f);
+    std::vector<float> liveR(inL.size(), 0.0f);
+    for (std::size_t pos = 0; pos < inL.size(); pos += kBlock) {
+        fresh.processStereoBlock(inL.data() + pos, inR.data() + pos, freshL.data() + pos,
+                                 freshR.data() + pos, kBlock);
+        live.processStereoBlock(inL.data() + pos, inR.data() + pos, liveL.data() + pos,
+                                liveR.data() + pos, kBlock);
+    }
+
+    double freshPeak = 0.0;
+    double firstBlockDiff = 0.0;
+    double maxDiff = 0.0;
+    for (std::size_t i = 0; i < inL.size(); ++i) {
+        freshPeak = std::max({freshPeak, static_cast<double>(std::abs(freshL[i])),
+                              static_cast<double>(std::abs(freshR[i]))});
+        const double d = std::max(std::abs(static_cast<double>(liveL[i]) - freshL[i]),
+                                  std::abs(static_cast<double>(liveR[i]) - freshR[i]));
+        maxDiff = std::max(maxDiff, d);
+        if (i < kBlock) {
+            firstBlockDiff = std::max(firstBlockDiff, d);
+        }
+    }
+    const double ratio = maxDiff / std::max(freshPeak, 1.0e-30);
+    INFO("fresh peak " << freshPeak << ", first-block |live - fresh| " << firstBlockDiff
+                       << ", whole |live - fresh| " << maxDiff << " ("
+                       << 20.0 * std::log10(std::max(ratio, 1.0e-30)) << " dB re fresh peak)");
+    REQUIRE(freshPeak > 1.0e-3);  // non-vacuity: the fresh body rendered
+    REQUIRE(firstBlockDiff <= kBarRatio * freshPeak);
+    REQUIRE(ratio <= kBarRatio);
+}

@@ -170,15 +170,13 @@ function keyLines(text) {
 /// A row the user ruled may be listed: "# BR-nnn[, BR-nnn] ruled YYYY-MM-DD".
 /// Also: "# unassigned ruled YYYY-MM-DD", an optional " (R-RATE phase 7)" suffix, and the user's hold of a regression
 /// for task T7.5 ("# T7.5 regression under investigation, held YYYY-MM-DD (not accepted)", ruling 2026-12-10).
-/// And the hold of task T9.2's probe straddle artefacts ("# T9.2 probe straddle, held YYYY-MM-DD (not accepted)",
-/// ruling 2026-12-11): rows whose render is the same at both rates, held for the crossing-comparison probe task.
 /// A listed row the user moved to task T9.59 keeps its key and reads "# T9.59 click layer (uncoupled kick/tom 2-3.6 kHz),
 /// ruled YYYY-MM-DD" (ruling 2026-12-11). Line shape only: the label never lets a new row in.
 /// A row the user heard as inaudible stays listed with ", inaudible, user listening YYYY-MM-DD" appended to its label
 /// (ruling run23 T9.27 r1, 2026-12-11); the rate rows task T9.27 exposed read "# BR-nnn exposed by T9.27 (soft clip no
 /// longer overdriven), inaudible, user listening YYYY-MM-DD" and count as ruled.
-const RULED = /# ((BR-\d+(, ?BR-\d+)*|unassigned) ruled \d{4}-\d{2}-\d{2}( \(R-RATE phase 7\))?(, inaudible, user listening \d{4}-\d{2}-\d{2})?|BR-\d+(, ?BR-\d+)* exposed by T9\.27 \(soft clip no longer overdriven\), inaudible, user listening \d{4}-\d{2}-\d{2}|T7\.5 regression under investigation, held \d{4}-\d{2}-\d{2} \(not accepted\)|T9\.2 probe straddle, held \d{4}-\d{2}-\d{2} \(not accepted\))$/;
-const LINE_SHAPE = /^[^|#\s][^|#]*\|[^|]+\|[^|]+\|[^|]+\|[^|]+?( @(windows|linux|macos))?\s+# ((BR-\d+(, ?BR-\d+)*|unassigned)( ruled \d{4}-\d{2}-\d{2}( \(R-RATE phase 7\))?)?(, inaudible, user listening \d{4}-\d{2}-\d{2})?|BR-\d+(, ?BR-\d+)* exposed by T9\.27 \(soft clip no longer overdriven\), inaudible, user listening \d{4}-\d{2}-\d{2}|T7\.5 regression under investigation, held \d{4}-\d{2}-\d{2} \(not accepted\)|T9\.2 probe straddle, held \d{4}-\d{2}-\d{2} \(not accepted\)|T9\.59 click layer \(uncoupled kick\/tom 2-3\.6 kHz\), ruled \d{4}-\d{2}-\d{2})$/;
+const RULED = /# ((BR-\d+(, ?BR-\d+)*|unassigned) ruled \d{4}-\d{2}-\d{2}( \(R-RATE phase 7\))?(, inaudible, user listening \d{4}-\d{2}-\d{2})?|BR-\d+(, ?BR-\d+)* exposed by T9\.27 \(soft clip no longer overdriven\), inaudible, user listening \d{4}-\d{2}-\d{2}|T7\.5 regression under investigation, held \d{4}-\d{2}-\d{2} \(not accepted\))$/;
+const LINE_SHAPE = /^[^|#\s][^|#]*\|[^|]+\|[^|]+\|[^|]+\|[^|]+?( @(windows|linux|macos))?\s+# ((BR-\d+(, ?BR-\d+)*|unassigned)( ruled \d{4}-\d{2}-\d{2}( \(R-RATE phase 7\))?)?(, inaudible, user listening \d{4}-\d{2}-\d{2})?|BR-\d+(, ?BR-\d+)* exposed by T9\.27 \(soft clip no longer overdriven\), inaudible, user listening \d{4}-\d{2}-\d{2}|T7\.5 regression under investigation, held \d{4}-\d{2}-\d{2} \(not accepted\)|T9\.59 click layer \(uncoupled kick\/tom 2-3\.6 kHz\), ruled \d{4}-\d{2}-\d{2})$/;
 
 function baselineProblems(root, plugin, ctx) {
   const relFile = `plugins/${plugin}/tests/block_rate_baseline.txt`;
@@ -452,8 +450,8 @@ function selfTest() {
       { baseline: row(1).replace('# BR-001', '# T7.6 regression under investigation, held 2026-12-10 (not accepted)') }, 1, 'is not <case>'],
     ['a held label without "(not accepted)" fails',
       { baseline: row(1).replace('# BR-001', '# T7.5 regression under investigation, held 2026-12-10') }, 1, 'is not <case>'],
-    ['the T9.2 probe straddle label is fine',
-      { baseline: row(1).replace('# BR-001', '# T9.2 probe straddle, held 2026-12-11 (not accepted)') }, 0, null],
+    ['the T9.2 probe straddle label fails',
+      { baseline: row(1).replace('# BR-001', '# T9.2 probe straddle, held 2026-12-11 (not accepted)') }, 1, 'is not <case>'],
     ['a T9.2 probe straddle label without "(not accepted)" fails',
       { baseline: row(1).replace('# BR-001', '# T9.2 probe straddle, held 2026-12-11') }, 1, 'is not <case>'],
     ['the T9.59 click layer label is fine',
@@ -586,11 +584,11 @@ function selfTest() {
       write(baseRel, baseline2 + row(3).replace('# BR-001', '# T7.6 regression under investigation, held 2026-12-10 (not accepted)'));
       commit('held');
     }, 2, 'new failing row'],
-    ['a line added with the T9.2 probe straddle label passes', ({ run: r, write, commit }) => {
+    ['a line added with the T9.2 probe straddle label fails', ({ run: r, write, commit }) => {
       r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
       write(baseRel, baseline2 + row(3).replace('# BR-001', '# T9.2 probe straddle, held 2026-12-11 (not accepted)'));
       commit('held');
-    }, 0, null],
+    }, 2, 'new failing row'],
     ['a line added with a probe straddle label naming another task fails', ({ run: r, write, commit }) => {
       r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
       write(baseRel, baseline2 + row(3).replace('# BR-001', '# T9.3 probe straddle, held 2026-12-11 (not accepted)'));

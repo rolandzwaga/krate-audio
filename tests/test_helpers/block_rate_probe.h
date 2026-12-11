@@ -1589,6 +1589,37 @@ inline double truePeak(const std::vector<float>& x, std::size_t from, std::size_
     return pk;
 }
 
+// ---- Crossing bands and the level guard (T9.50, RULE-1211-PROBE-CROSSING-STRADDLE, user ruling 2026-12-11) ----
+// A crossing time on a slow or rippled slope moves by more than its bar for a level difference of a few hundredths of a
+// dB. So each crossing a time row is built from also carries its time range over the levels within +-kCrossingBandDb
+// of its nominal level, and a row is judged on the gap between the two renders' ranges, but only when an independent
+// level guard passes: the two envelope traces, smoothed by a centred power boxcar (guardWindowSeconds), agree within
+// kLevelGuardDb rms over the metric's interval. A real time shift on a slope, or a level change over the interval,
+// fails the guard, and the row is judged on its nominal difference.
+inline constexpr double kCrossingBandDb = 0.1;
+inline constexpr double kLevelGuardDb = 0.25;
+
+struct CrossingBand {
+    double lo = 0.0, hi = -1.0;   // the crossing time (ms) over the band; lo > hi: none
+    double from = 0.0, to = 0.0;  // the level guard's interval (s)
+    double floorDb = -30.0;       // the guard reads where the 44.1 kHz smoothed level is above this re its maximum
+};
+
+/// [lo, hi] (s) of a crossing time over the levels level / g .. level x g (g: kCrossingBandDb). `at(level)` is the
+/// crossing time (s), < 0 when there is none; `rising`: a higher level crosses later. An edge without a crossing: the
+/// nominal time alone.
+template <typename At>
+std::pair<double, double> crossingRange(const At& at, double level, bool rising) {
+    const double g = std::pow(10.0, kCrossingBandDb / 20.0);
+    const double a = at(level / g);
+    const double b = at(level * g);
+    if (a < 0.0 || b < 0.0) {
+        const double m = at(level);
+        return {m, m};
+    }
+    return rising ? std::pair{a, b} : std::pair{b, a};
+}
+
 // ---- Per-render features (B2) ----
 struct Features {
     double latencyMs = 0.0;
@@ -1607,6 +1638,9 @@ struct Features {
     bool hasCorrelation = false;
     std::vector<double> pitchHz;  // per window; 0: n/a
     std::vector<bool> pitchEdge;
+    std::map<std::string, CrossingBand> bands;  // per crossing-time metric (attack_ms, ..., onset_ms[k]), T9.50
+    std::vector<double> trace;                  // the envelope trace (kTraceRate) the level guard smooths
+    double guardWindowSec = 0.02;               // the level guard's smoothing window (guardWindowSeconds)
 };
 
 inline constexpr double kNa = -1e9;
@@ -1671,6 +1705,13 @@ inline double envelopeWindowSeconds(const ProbeScenario& sc, bool notesArePitche
     return std::clamp(2.0 / fLow, 0.002, 0.05);
 }
 
+/// The level guard's smoothing window (s), T9.50: 20 ms (T9.2's level classification measure), 4 ms when the
+/// scenario's notes trigger hits rather than pitches (notesArePitches false: a note number selects a pad), whose hits
+/// last a few ms.
+inline double guardWindowSeconds(const ProbeScenario& sc, bool notesArePitches) {
+    return !notesArePitches && !sc.notes.empty() ? 0.004 : 0.02;
+}
+
 inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool notesArePitches = true) {
     Features f;
     const double sr = r.sampleRate;
@@ -1730,7 +1771,13 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
                 v = kNaGated;
             } else {
                 const double x = firstRise(tr, t, std::min(t + 0.2, tNext), thr);
-                if (x >= 0.0) v = 1000.0 * (x - t);
+                if (x >= 0.0) {
+                    v = 1000.0 * (x - t);
+                    const auto onr = crossingRange(
+                        [&](double lv) { return firstRise(tr, t, std::min(t + 0.2, tNext), std::min(lv, pk)); }, thr, true);
+                    f.bands["onset_ms[" + std::to_string(k) + "]"] = {1000.0 * (onr.first - t), 1000.0 * (onr.second - t), t,
+                                                                      t + 0.2, -30.0};
+                }
             }
         }
         f.onsetsMs.push_back(v);
@@ -1748,12 +1795,24 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
             f.envPeakAt = pkAt;
             const double a10 = firstRise(tr, t - 0.005, noteEnd, 0.1 * pk);
             const double a90 = firstRise(tr, t - 0.005, noteEnd, 0.9 * pk);
-            if (a10 >= 0.0 && a90 >= a10) f.attackMs = 1000.0 * (a90 - a10);
+            const auto rise = [&](double lv) { return firstRise(tr, t - 0.005, noteEnd, std::min(lv, pk)); };
+            const auto a10r = crossingRange(rise, 0.1 * pk, true);
+            const auto a90r = crossingRange(rise, 0.9 * pk, true);
+            if (a10 >= 0.0 && a90 >= a10) {
+                f.attackMs = 1000.0 * (a90 - a10);
+                f.bands["attack_ms"] = {1000.0 * (a90r.first - a10r.second), 1000.0 * (a90r.second - a10r.first), t,
+                                        noteEnd, -30.0};
+            }
             // Decay runs from the rise through 0.9 x peak, not from the peak itself: on a flat top a sub-ripple level
             // difference moves the argmax by whole ripple periods or across the plateau (RULE-1210).
             if (a90 >= 0.0) {
                 const double d = firstFall(tr, a90, noteEnd, 0.5 * pk);
-                if (d >= 0.0) f.decayMs = 1000.0 * (d - a90);
+                if (d >= 0.0) {
+                    f.decayMs = 1000.0 * (d - a90);
+                    const auto dr = crossingRange([&](double lv) { return firstFall(tr, a90, noteEnd, lv); }, 0.5 * pk, false);
+                    f.bands["decay_ms"] = {1000.0 * (dr.first - a90r.second), 1000.0 * (dr.second - a90r.first), t, noteEnd,
+                                           -30.0};
+                }
             }
         }
     }
@@ -1765,17 +1824,29 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
         f.offLevel = eOff;
         if (eOff >= kReleaseFloor) {
             const double rel = firstFall(tr, end, dur, 0.1 * eOff);
-            if (rel >= 0.0) f.releaseMs = 1000.0 * (rel - end);
-            std::size_t last = kEnd;
-            for (std::size_t k = kEnd; k < tr.size(); ++k)
-                if (tr[k] >= 1e-3 * eOff) last = k;
-            f.tailBeyond = last + 1 >= tr.size();
+            if (rel >= 0.0) {
+                f.releaseMs = 1000.0 * (rel - end);
+                const auto rr = crossingRange([&](double lv) { return firstFall(tr, end, dur, lv); }, 0.1 * eOff, false);
+                f.bands["release_ms"] = {1000.0 * (rr.first - end), 1000.0 * (rr.second - end), end, dur, -30.0};
+            }
+            const auto lastAbove = [&](double level) {
+                std::size_t last = kEnd;
+                for (std::size_t k = kEnd; k < tr.size(); ++k)
+                    if (tr[k] >= level) last = k;
+                return last;
+            };
             // The crossing is interpolated between the last trace sample at or above the level and the next one, so
             // the tail resolves far finer than the 0.1 ms trace step (RULE-1210-OPEN-TAIL-RESOLUTION).
-            double lastAt = static_cast<double>(last);
-            if (last + 1 < tr.size() && tr[last] > tr[last + 1])
-                lastAt += (tr[last] - 1e-3 * eOff) / (tr[last] - tr[last + 1]);
-            f.tailMs = 1000.0 * (lastAt / kTraceRate - end);
+            const auto tailAt = [&](double level) {
+                const std::size_t last = lastAbove(level);
+                double lastAt = static_cast<double>(last);
+                if (last + 1 < tr.size() && tr[last] > tr[last + 1]) lastAt += (tr[last] - level) / (tr[last] - tr[last + 1]);
+                return lastAt / kTraceRate;
+            };
+            f.tailBeyond = lastAbove(1e-3 * eOff) + 1 >= tr.size();
+            f.tailMs = 1000.0 * (tailAt(1e-3 * eOff) - end);
+            const auto tlr = crossingRange(tailAt, 1e-3 * eOff, false);
+            f.bands["tail_minus60_ms"] = {1000.0 * (tlr.first - end), 1000.0 * (tlr.second - end), end, dur, -60.0};
         }
     }
     // Modulation rate of the level and of the spectral centroid.
@@ -1847,6 +1918,12 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
             const double eOffSmooth = kEnd < m ? smooth[kEnd] : 0.0;
             const double rel = firstFall(smooth, end, dur, 0.1 * eOffSmooth);
             f.releaseMs = rel >= 0.0 ? 1000.0 * (rel - end) : -1.0;
+            f.bands.erase("release_ms");
+            if (rel >= 0.0) {
+                const auto rr =
+                    crossingRange([&](double lv) { return firstFall(smooth, end, dur, lv); }, 0.1 * eOffSmooth, false);
+                f.bands["release_ms"] = {1000.0 * (rr.first - end), 1000.0 * (rr.second - end), end, dur, -30.0};
+            }
         }
     }
     // Echo times, from the declared delay d (BR-218): the dry burst's trace peak tp in [t0, t0 + min(d / 2, 0.2 s));
@@ -1890,6 +1967,8 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
             f.pitchEdge.push_back(edge);
         }
     }
+    f.trace = tr;
+    f.guardWindowSec = guardWindowSeconds(sc, notesArePitches);
     return f;
 }
 
@@ -1902,6 +1981,81 @@ inline std::string verdictOf(double absDiff, double bar) {
     if (!(absDiff <= bar)) return "bad";
     if (absDiff > 0.5 * bar) return "suspicious";
     return "ok";
+}
+
+/// The trace smoothed by a centred boxcar of its power, `window` s wide (T9.2's level classification measure): sample k
+/// is the RMS of samples k - W/2 + 1 .. k + W/2, zero outside the trace.
+inline std::vector<double> powerSmoothed(const std::vector<double>& tr, double window) {
+    const std::size_t w = std::max<std::size_t>(2, static_cast<std::size_t>(std::llround(window * kTraceRate)));
+    const std::size_t h = w / 2;
+    std::vector<double> cum(tr.size() + 1, 0.0);
+    for (std::size_t k = 0; k < tr.size(); ++k) cum[k + 1] = cum[k] + tr[k] * tr[k];
+    std::vector<double> out(tr.size(), 0.0);
+    for (std::size_t k = 0; k < tr.size(); ++k) {
+        const std::size_t lo = k + 1 >= h ? k + 1 - h : 0;
+        const std::size_t hi = std::min(tr.size(), k + h + 1);
+        out[k] = std::sqrt(std::max(0.0, cum[hi] - cum[lo]) / static_cast<double>(w));
+    }
+    return out;
+}
+
+/// The level guard of a crossing-time row (T9.50): the RMS (dB) of the difference between the two renders' smoothed
+/// traces (powerSmoothed, `window` s), read every 1 ms over the band's interval wherever the 44.1 kHz smoothed level
+/// is above the band's floor re its maximum over the interval. < 0: no reading above the floor.
+inline double levelGuardDb(const Features& fr, const Features& f, const CrossingBand& band, double window) {
+    const std::vector<double> sa = powerSmoothed(fr.trace, window);
+    const std::vector<double> sb = powerSmoothed(f.trace, window);
+    const auto k0 = static_cast<std::size_t>(std::max(0.0, std::ceil(band.from * kTraceRate)));
+    const std::size_t k1 = std::min(sa.size(), static_cast<std::size_t>(std::max(0.0, std::ceil(band.to * kTraceRate))));
+    double mx = 0.0;
+    for (std::size_t k = k0; k < k1; ++k) mx = std::max(mx, sa[k]);
+    const double floor = mx * std::pow(10.0, band.floorDb / 20.0);
+    const auto step = static_cast<std::size_t>(std::llround(0.001 * kTraceRate));
+    double s = 0.0;
+    int n = 0;
+    for (std::size_t k = k0; k < std::min(k1, sb.size()); k += step) {
+        if (!(sa[k] > 0.0) || sa[k] < floor) continue;
+        const double d = 20.0 * std::log10(std::max(sb[k], 1e-12) / sa[k]);
+        s += d * d;
+        ++n;
+    }
+    return n > 0 ? std::sqrt(s / n) : -1.0;
+}
+
+struct CrossingJudgement {
+    double value = 0.0;  // what the row's verdict reads (ms)
+    std::string detail;  // appended to the row's detail; empty when the metric has no band
+};
+
+/// The judged value of a crossing-time row (T9.50): the gap between the two renders' crossing bands (0 when they
+/// overlap), signed as the nominal difference, when the level guard passes (at most kLevelGuardDb); otherwise, and for
+/// a metric without a band at either rate, the nominal difference (here - 44.1k).
+inline CrossingJudgement judgeCrossing(const Features& fr, const Features& f, const std::string& metric, double nominal) {
+    const auto ia = fr.bands.find(metric);
+    const auto ib = f.bands.find(metric);
+    if (ia == fr.bands.end() || ib == f.bands.end()) return {nominal, {}};
+    const CrossingBand& a = ia->second;
+    const CrossingBand& b = ib->second;
+    if (a.lo > a.hi || b.lo > b.hi) return {nominal, {}};
+    const double gap = a.hi < b.lo ? b.lo - a.hi : b.hi < a.lo ? a.lo - b.hi : 0.0;
+    const double guard = levelGuardDb(fr, f, a, fr.guardWindowSec);
+    std::string d = "; nominal difference " + fmt(nominal, 5) + " ms; +-" + fmt(kCrossingBandDb, 2) + " dB band [" +
+                    fmt(b.lo, 5) + ", " + fmt(b.hi, 5) + "] ms here, [" + fmt(a.lo, 5) + ", " + fmt(a.hi, 5) +
+                    "] ms at 44.1k, gap " + fmt(gap, 5) + " ms; level guard ";
+    CrossingJudgement j{nominal, {}};
+    if (guard < 0.0) {
+        d += "n/a (no level above the floor): judged on the nominal difference";
+    } else {
+        d += fmt(guard, 3) + " dB rms (" + fmt(1000.0 * fr.guardWindowSec, 3) + " ms smoothing)";
+        if (guard <= kLevelGuardDb) {
+            d += ", judged on the gap";
+            j.value = nominal < 0.0 && gap > 0.0 ? -gap : gap;
+        } else {
+            d += " > " + fmt(kLevelGuardDb, 3) + " dB: judged on the nominal difference";
+        }
+    }
+    j.detail = d;
+    return j;
 }
 
 // Cross-OS hysteresis for listed lines (T9.1 ruling (d), run 21, 2026-12-11): a listed key goes stale only when every
@@ -2374,8 +2528,10 @@ std::vector<ProbeRow> runRateChecks(const BlockRateHooks<Controller, Processor>&
                     return;
                 }
                 const double bar = sorted ? std::max(pct * ref44, 1.0) : pct * ref44;
-                add(metric, here - ref44, "ms", bar,
-                    D::fmt(here, 5) + " ms here, " + D::fmt(ref44, 5) + " ms at 44.1k");
+                // A crossing-time metric is judged over its level band under the level guard (T9.50).
+                const D::CrossingJudgement j = D::judgeCrossing(fr, f, metric, here - ref44);
+                add(metric, j.value, "ms", bar,
+                    D::fmt(here, 5) + " ms here, " + D::fmt(ref44, 5) + " ms at 44.1k" + j.detail);
             };
             // Release and tail when the level at note-off is below the audibility floor (T7.6): n/a when it is at both
             // rates; suspicious when at one rate only, since an audible level at note-off at one rate and none at the
@@ -2455,8 +2611,10 @@ std::vector<ProbeRow> runRateChecks(const BlockRateHooks<Controller, Processor>&
                         sink.add({"", sc.name, "rate", config, metric, 0.0, "ms", 1.0, "suspicious", "onset found at one rate only"});
                         continue;
                     }
-                    add(metric, f.onsetsMs[k] - fr.onsetsMs[k], "ms", 1.0,
-                        D::fmt(f.onsetsMs[k], 4) + " ms after the event here, " + D::fmt(fr.onsetsMs[k], 4) + " ms at 44.1k");
+                    const D::CrossingJudgement j = D::judgeCrossing(fr, f, metric, f.onsetsMs[k] - fr.onsetsMs[k]);
+                    add(metric, j.value, "ms", 1.0,
+                        D::fmt(f.onsetsMs[k], 4) + " ms after the event here, " + D::fmt(fr.onsetsMs[k], 4) + " ms at 44.1k" +
+                            j.detail);
                 }
                 // Attack and decay are measured from the envelope peak of the first onset; two renders whose peaks lie
                 // more than 10 ms apart measured different events.

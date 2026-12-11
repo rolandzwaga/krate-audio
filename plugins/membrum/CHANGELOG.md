@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No crash when the host deactivates the main output**, and unsorted event lists from the host are handled in order.
 - **String-body drums keep their loop level at every sample rate** — Friction and Clap exciters keep their level, and low-pitched string bodies (below 47 Hz) are fully excited at 192 kHz.
 - **No heap corruption when the sample rate or buffer size changes.**
+- **The click layer sounds the same at every sample rate** — each hit plays the same click at 44.1 and 88.2 to 192 kHz as at 48 kHz, so the Friction, Noise Burst and coupled kick and tom pads keep their level and tone at high sample rates.
 
 ## [1.1.1] - 2026-12-01
 

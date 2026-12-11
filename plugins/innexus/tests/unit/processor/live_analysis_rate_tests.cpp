@@ -9,6 +9,11 @@
 
 #include "dsp/live_analysis_pipeline.h"
 #include "plugin_ids.h"
+#include "processor/processor.h"
+
+#include "vst_param_changes.h"
+
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
 
 #include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/processors/harmonic_types.h>
@@ -283,5 +288,134 @@ TEST_CASE("LiveAnalysisPipeline output does not depend on how the host cuts its 
             }
             CHECK(mismatches == 0);
         }
+    }
+}
+
+// =============================================================================
+// T9.47 (BR-063, BR-066): the processor analyses its sidechain at 44.1 kHz at every host rate
+// =============================================================================
+namespace {
+
+struct ProcessorAnalysis
+{
+    double analysisRate = 0.0;
+    std::vector<double> frameMs;                   ///< the time of the host sample that completed each frame, in ms
+    std::vector<Krate::DSP::HarmonicFrame> frames; ///< the same frames, as the next render loaded them
+};
+
+/// Drives a real Innexus::Processor in Sidechain mode with `x` on a stereo sidechain bus (both channels x, so the
+/// downmix is x). Every call ends where the processor says the next live frame is due (nextCut's distance): a frame
+/// emitted there waits at the end of the call, and the next call's first render loads it.
+ProcessorAnalysis runProcessorSidechain(const std::vector<float>& x, double fs)
+{
+    constexpr std::size_t kMaxBlock = 8192;
+    auto proc = std::make_unique<Innexus::Processor>();
+    REQUIRE(proc->initialize(nullptr) == Steinberg::kResultOk);
+    Steinberg::Vst::ProcessSetup setup{};
+    setup.processMode = Steinberg::Vst::kRealtime;
+    setup.symbolicSampleSize = Steinberg::Vst::kSample32;
+    setup.maxSamplesPerBlock = static_cast<Steinberg::int32>(kMaxBlock);
+    setup.sampleRate = fs;
+    REQUIRE(proc->setupProcessing(setup) == Steinberg::kResultOk);
+    REQUIRE(proc->setActive(true) == Steinberg::kResultOk);
+
+    ProcessorAnalysis out;
+    out.analysisRate = proc->liveAnalysisForTest().analysisSampleRate();
+    std::vector<float> sc(kMaxBlock, 0.0f);
+    std::vector<float> outL(kMaxBlock, 0.0f);
+    std::vector<float> outR(kMaxBlock, 0.0f);
+    Krate::Test::ParameterChanges params;
+    params.addChange(Innexus::kInputSourceId, 1.0);
+
+    std::size_t pos = 0;
+    bool first = true;
+    bool frameWaiting = false;
+    while (pos < x.size())
+    {
+        const std::size_t n = std::min({proc->liveHostSamplesToNextFrameForTest(), x.size() - pos, kMaxBlock});
+        REQUIRE(n > 0);
+        std::copy_n(x.begin() + static_cast<std::ptrdiff_t>(pos), n, sc.begin());
+        float* scChannels[2] = {sc.data(), sc.data()};
+        float* outChannels[2] = {outL.data(), outR.data()};
+        Steinberg::Vst::AudioBusBuffers inBus{};
+        inBus.numChannels = 2;
+        inBus.channelBuffers32 = scChannels;
+        Steinberg::Vst::AudioBusBuffers outBus{};
+        outBus.numChannels = 2;
+        outBus.channelBuffers32 = outChannels;
+        Steinberg::Vst::ProcessData data{};
+        data.processMode = Steinberg::Vst::kRealtime;
+        data.symbolicSampleSize = Steinberg::Vst::kSample32;
+        data.numSamples = static_cast<Steinberg::int32>(n);
+        data.numInputs = 1;
+        data.inputs = &inBus;
+        data.numOutputs = 1;
+        data.outputs = &outBus;
+        data.inputParameterChanges = first ? &params : nullptr;
+        REQUIRE(proc->process(data) == Steinberg::kResultOk);
+        first = false;
+        if (frameWaiting)
+            out.frames.push_back(proc->currentLiveFrameForTest());
+        pos += n;
+        frameWaiting = proc->liveAnalysisForTest().hasNewFrame();
+        if (frameWaiting)
+            out.frameMs.push_back(1000.0 * static_cast<double>(pos - 1) / fs);
+    }
+    proc->setActive(false);
+    proc->terminate();
+    return out;
+}
+
+/// The median F0 of the voiced frames completed at or after 1 s (0 when fewer than half of them are voiced).
+double voicedMedianF0From1s(const ProcessorAnalysis& a)
+{
+    std::vector<double> f0;
+    std::size_t frames = 0;
+    for (std::size_t i = 0; i < a.frames.size(); ++i)
+    {
+        if (a.frameMs[i] < 1000.0)
+            continue;
+        ++frames;
+        if (isVoiced(a.frames[i]))
+            f0.push_back(static_cast<double>(a.frames[i].f0));
+    }
+    if (f0.empty() || 2 * f0.size() <= frames)
+        return 0.0;
+    const auto mid = f0.begin() + static_cast<std::ptrdiff_t>(f0.size() / 2);
+    std::nth_element(f0.begin(), mid, f0.end());
+    return *mid;
+}
+
+} // namespace
+
+TEST_CASE("Innexus processor analyses its sidechain at 44.1 kHz at every host rate", "[innexus][block-rate][sidechain]")
+{
+    constexpr double kF0 = 196.0;
+    constexpr double kSeconds = 3.0;
+    const auto reference = runProcessorSidechain(sawtooth(kF0, kSeconds, 44100.0), 44100.0);
+    const double referenceF0 = voicedMedianF0From1s(reference);
+    REQUIRE(reference.frameMs.size() > 200);
+    REQUIRE(referenceF0 > 0.0);
+
+    for (const double fs : {48000.0, 96000.0, 192000.0})
+    {
+        const auto got = runProcessorSidechain(sawtooth(kF0, kSeconds, fs), fs);
+        const double f0 = voicedMedianF0From1s(got);
+        const std::size_t common = std::min(got.frameMs.size(), reference.frameMs.size());
+        double worstMs = 0.0;
+        for (std::size_t i = 0; i < common; ++i)
+            worstMs = std::max(worstMs, std::abs(got.frameMs[i] - reference.frameMs[i]));
+        const double cents = (f0 > 0.0) ? std::abs(1200.0 * std::log2(f0 / referenceF0)) : 0.0;
+        INFO("host rate " << fs << " Hz: analysis rate " << got.analysisRate << " Hz, " << got.frameMs.size()
+                          << " frames in " << kSeconds << " s (44.1 kHz: " << reference.frameMs.size()
+                          << "), worst frame time " << worstMs << " ms from 44.1 kHz's (one host sample "
+                          << 1000.0 / fs << " ms), voiced F0 " << f0 << " Hz (44.1 kHz: " << referenceF0 << " Hz), "
+                          << cents << " cents");
+        CHECK(got.analysisRate == 44100.0);
+        CHECK(std::abs(static_cast<long long>(got.frameMs.size()) -
+                       static_cast<long long>(reference.frameMs.size())) <= 1);
+        CHECK(worstMs <= 1000.0 / fs + 1e-9);
+        REQUIRE(f0 > 0.0);
+        CHECK(cents <= 1.0);
     }
 }

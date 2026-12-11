@@ -342,3 +342,49 @@ TEST_CASE("StreamingResampler_CpuPer192kSecond", "[.][performance][primitives][s
         CHECK(!out.empty());
     }
 }
+
+TEST_CASE("StreamingResampler_InputSamplesForOutputs", "[primitives][streaming_resampler]") {
+    // Block-rate T9.47: inputSamplesForOutputs(k) names the input sample that
+    // completes the k-th next output: one input fewer leaves fewer than k
+    // outputs, that many make at least k, at every rate pair and from any
+    // position of the stream, however the input before it was cut.
+    for (const auto& p : referencePairs()) {
+        StreamingResampler r;
+        r.prepare(p.fsIn, p.fsOut, 512);
+        const std::vector<float> in = testSignal(static_cast<std::size_t>(0.5 * p.fsIn), p.fsIn);
+        std::vector<float> out(r.maxOutputSamples(512));
+        CHECK(r.inputSamplesForOutputs(0) == 0u);
+
+        const std::array<std::size_t, 6> ks{1, 2, 7, 512, 1, 300};
+        const std::array<std::size_t, 4> cuts{1, 37, 512, 129};
+        std::size_t pos = 0;
+        std::size_t step = 0;
+        bool exact = true;
+        bool neverZero = true;
+        while (true) {
+            const std::size_t k = ks[step % ks.size()];
+            const std::size_t q = r.inputSamplesForOutputs(k);
+            if (pos + q > in.size())
+                break;
+            neverZero = neverZero && q > 0;   // every complete output was written
+            // q - 1 inputs, cut into calls, then the last one
+            std::size_t produced = 0;
+            std::size_t fed = 0;
+            std::size_t c = step;
+            while (fed + 1 < q) {
+                const std::size_t n = std::min(cuts[c++ % cuts.size()], q - 1 - fed);
+                produced += r.process(in.data() + pos + fed, n, out.data(), out.size());
+                fed += n;
+            }
+            const bool shortBefore = produced < k;
+            produced += r.process(in.data() + pos + fed, q - fed, out.data(), out.size());
+            exact = exact && shortBefore && produced >= k;
+            pos += q;
+            ++step;
+        }
+        INFO("fsIn " << p.fsIn << " -> fsOut " << p.fsOut << ": " << step << " queries over " << pos << " inputs");
+        CHECK(step > 10u);
+        CHECK(neverZero);
+        CHECK(exact);
+    }
+}

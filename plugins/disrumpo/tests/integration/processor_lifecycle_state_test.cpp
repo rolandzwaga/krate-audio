@@ -2109,7 +2109,12 @@ constexpr MinimaxRow kMinimax[] = {
     {.sr = 192000.0, .o2Alone = -0.029, .o2With4x = -0.029, .o4 = -0.056, .o8 = -0.068},
 };
 
+/// The offset of a band at @p factor. Block-rate audit T9.43 (in-run ruling 1, 2026-12-11): a band's shapers run at
+/// 44.1 / 48 kHz x factor, so at 88.2 / 96 kHz a band at 4x runs a 2x oversampler and a band at 2x none, at
+/// 176.4 / 192 kHz a band at 8x a 2x oversampler and one at 4x or below none: the offset of the oversampler it runs.
 double minimaxOffset(double sr, int factor, bool fourXPresent) {
+    const int baseDivisor = sr > 176000.0 ? 4 : sr > 88000.0 ? 2 : 1;
+    factor /= baseDivisor;
     if (factor <= 1) return 0.0;
     const MinimaxRow* row = nullptr;
     for (const auto& r : kMinimax) {
@@ -2384,14 +2389,15 @@ TEST_CASE("Bands at different oversampling factors arrive at their minimax offse
             const std::array<int, 2> factors{f0, f1};
             std::array<double, 2> arrival{};
             long reported = 0;
+            long reportedRef = 0;  // 0 up to 48 kHz; above, Oversample Max 1x runs a divisor lane (T9.43)
             for (int b = 0; b < 2; ++b) {
                 const auto h = latResponse(factorPair(f0, f1, 300.0, osMax), sr, b, &reported);
-                const auto ref = latResponse(factorPair(f0, f1, 300.0, 1), sr, b);
+                const auto ref = latResponse(factorPair(f0, f1, 300.0, 1), sr, b, &reportedRef);
                 arrival[static_cast<size_t>(b)] = groupDelaySamples(h, kAt[b], sr) - groupDelaySamples(ref, kAt[b], sr);
             }
             std::array<double, 2> expected{};
             for (size_t b = 0; b < 2; ++b) {
-                expected[b] = static_cast<double>(reported) + minimaxOffset(sr, factors[b], fourX);
+                expected[b] = static_cast<double>(reported - reportedRef) + minimaxOffset(sr, factors[b], fourX);
             }
             std::printf("T6.05 arrival %.0f Hz, band 0 at %dx + band 1 at %dx: %.3f / %.3f samples (minimax %.3f / "
                         "%.3f), getLatencySamples %ld\n", sr, f0, f1, arrival[0], arrival[1], expected[0], expected[1],
@@ -2596,11 +2602,15 @@ TEST_CASE("Minimax alignment of Mix 50 % and the crossover sums with arrival per
         const double a2a = pathArrival1k(bandPath(sr, {DT::Tube}, at1k), sr);
         const double a2w = pathArrival1k(bandPath(sr, {DT::Tube, DT::HardClip}, at1k), sr);
         const double a4 = pathArrival1k(bandPath(sr, {DT::HardClip}, at1k), sr);
+        // The offsets of the oversamplers the bands run at this rate (minimaxOffset, T9.43)
+        const double o2a = minimaxOffset(sr, 2, false);
+        const double o2w = minimaxOffset(sr, 2, true);
+        const double o4 = minimaxOffset(sr, 4, true);
         std::printf("T6.05 minimax %.0f Hz: Mix 50 %% 2x alone %+.3f @%.0f, 2x with 4x %+.3f @%.0f, 4x %+.3f @%.0f | "
                     "crossover 1x+2x alone %+.3f @%.0f, 1x+2x with 4x %+.3f @%.0f, 1x+4x %+.3f @%.0f, 2x+4x %+.3f "
                     "@%.0f | arrival 2x alone %+.3f (%+.3f), 2x with 4x %+.3f (%+.3f), 4x %+.3f (%+.3f)\n",
                     sr, m2a.db, m2a.hz, m2w.db, m2w.hz, m4.db, m4.hz, x12a.db, x12a.hz, x12w.db, x12w.hz, x14.db,
-                    x14.hz, x24.db, x24.hz, a2a, row.o2Alone, a2w, row.o2With4x, a4, row.o4);
+                    x14.hz, x24.db, x24.hz, a2a, o2a, a2w, o2w, a4, o4);
         INFO(sr << " Hz");
         CHECK(std::fabs(m2a.db) <= bar.mix2Alone);
         CHECK(std::fabs(m2w.db) <= bar.mix2With);
@@ -2609,9 +2619,9 @@ TEST_CASE("Minimax alignment of Mix 50 % and the crossover sums with arrival per
         CHECK(std::fabs(x12w.db) <= bar.x12With);
         CHECK(std::fabs(x14.db) <= bar.x14);
         CHECK(std::fabs(x24.db) <= bar.x24);
-        CHECK(std::fabs(a2a - row.o2Alone) <= 0.1);
-        CHECK(std::fabs(a2w - row.o2With4x) <= 0.1);
-        CHECK(std::fabs(a4 - row.o4) <= 0.1);
+        CHECK(std::fabs(a2a - o2a) <= 0.1);
+        CHECK(std::fabs(a2w - o2w) <= 0.1);
+        CHECK(std::fabs(a4 - o4) <= 0.1);
     }
 }
 

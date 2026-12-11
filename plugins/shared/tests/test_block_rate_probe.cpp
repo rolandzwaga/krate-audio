@@ -41,6 +41,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <numbers>
 #include <sstream>
 #include <string>
@@ -1315,6 +1316,146 @@ TEST_CASE("BlockRateProbe_Harness_ModulatedRelease", "[block-rate][selftest]") {
     REQUIRE(a >= 0.0);
     REQUIRE(b >= 0.0);
     CHECK(std::abs(b - a) < 1.0);
+}
+
+// ---- T9.50 (RULE-1211-PROBE-CROSSING-STRADDLE): a crossing-time row is judged on the gap between the two renders'
+// crossing bands (+-0.1 dB around the nominal level) when the level guard passes (the 20 ms smoothed envelopes agree
+// within 0.25 dB rms over the metric's interval), else on the nominal difference. Renders built directly at 44.1 and
+// 48 kHz: a tone of `hz` whose level follows the piecewise-linear dB envelope `points` (silent before the first point,
+// the last level after the last point), plus `gainDb(t)`.
+namespace {
+using DbPoints = std::vector<std::pair<double, double>>;  // (s, dB)
+
+double envelopeDb(const DbPoints& points, double t) {
+    if (t < points.front().first) return -300.0;
+    for (std::size_t i = 1; i < points.size(); ++i) {
+        if (t < points[i].first) {
+            const double u = (t - points[i - 1].first) / (points[i].first - points[i - 1].first);
+            return points[i - 1].second + u * (points[i].second - points[i - 1].second);
+        }
+    }
+    return points.back().second;
+}
+
+Krate::TestSupport::BlockRateProbeDetail::Render crossingRender(double rate, double seconds, double hz, const DbPoints& points,
+                                                                const std::function<double(double)>& gainDb) {
+    Krate::TestSupport::BlockRateProbeDetail::Render r;
+    r.sampleRate = rate;
+    r.mainChannels = 1;
+    std::vector<float> ch(static_cast<std::size_t>(std::llround(seconds * rate)), 0.0f);
+    for (std::size_t i = 0; i < ch.size(); ++i) {
+        const double t = static_cast<double>(i) / rate;
+        const double a = 0.5 * std::pow(10.0, (envelopeDb(points, t) + gainDb(t)) / 20.0);
+        ch[i] = static_cast<float>(a * std::sin(2.0 * std::numbers::pi * hz * t));
+    }
+    r.channels.push_back(std::move(ch));
+    return r;
+}
+
+struct CrossingCase {
+    double nominal = 0.0;  // here - 44.1k (ms)
+    double bar = 0.0;
+    std::string nominalVerdict, judgedVerdict, detail;
+};
+
+/// The row `metric` of a 44.1 kHz render of `ref` against a 48 kHz render of `here` (gain `hereGainDb`).
+CrossingCase crossingCase(const Krate::TestSupport::ProbeScenario& s, double hz, const DbPoints& ref, const DbPoints& here,
+                          const std::function<double(double)>& hereGainDb, const std::string& metric) {
+    namespace D = Krate::TestSupport::BlockRateProbeDetail;
+    const auto none = [](double) { return 0.0; };
+    const D::Features fr = D::extractFeatures(crossingRender(44100.0, s.duration, hz, ref, none), s, true);
+    const D::Features f = D::extractFeatures(crossingRender(48000.0, s.duration, hz, here, hereGainDb), s, true);
+    double a = -1.0;
+    double b = -1.0;
+    double bar = 1.0;
+    if (metric == "release_ms") { a = fr.releaseMs; b = f.releaseMs; bar = std::max(0.02 * a, 1.0); }
+    else if (metric == "decay_ms") { a = fr.decayMs; b = f.decayMs; bar = std::max(0.02 * a, 1.0); }
+    else if (metric == "onset_ms[0]") { a = fr.onsetsMs.at(0); b = f.onsetsMs.at(0); }
+    REQUIRE(a >= 0.0);
+    REQUIRE(b >= 0.0);
+    const D::CrossingJudgement j = D::judgeCrossing(fr, f, metric, b - a);
+    CrossingCase c{.nominal = b - a,
+                   .bar = bar,
+                   .nominalVerdict = D::verdictOf(std::fabs(b - a), bar),
+                   .judgedVerdict = D::verdictOf(std::fabs(j.value), bar),
+                   .detail = j.detail};
+    std::printf("SELFTEST crossing %s: nominal %+.4f ms (44.1k %.4f ms), bar %.4f ms, judged %+.4f -> %s; %s\n",
+                metric.c_str(), c.nominal, a, bar, j.value, c.judgedVerdict.c_str(), j.detail.c_str());
+    return c;
+}
+
+// A release that falls 19.5 dB in 10 ms, then 0.02 dB/ms through the -20 dB point, then fast: the release lasts about
+// 35 ms (bar 1 ms) and a 0.05 dB level difference moves its crossing by 2.5 ms.
+Krate::TestSupport::ProbeScenario crossingReleaseScenario() {
+    Krate::TestSupport::ProbeScenario s;
+    s.named("crossing-release").lasting(0.6).note(0.05, 60, 0.8f, 0.25);
+    s.envWindow = 0.002;  // four periods of the 1 kHz tone's power ripple
+    return s;
+}
+DbPoints crossingRelease(double delay) {
+    return {{0.05, -120.0}, {0.055, 0.0}, {0.3 + delay, 0.0}, {0.31 + delay, -19.5}, {0.36 + delay, -20.5},
+            {0.37 + delay, -60.0}, {0.38 + delay, -120.0}};
+}
+}  // namespace
+
+TEST_CASE("BlockRateProbe_Harness_CrossingStraddle", "[block-rate][selftest]") {
+    // The release part 0.05 dB higher at 48 kHz: the nominal crossing moves by 2.5 ms (above the bar), the bands overlap
+    // and the level guard reads 0.05 dB: the same render, so the row is ok.
+    const auto up = [](double t) { return t >= 0.3 ? 0.05 : 0.0; };
+    const CrossingCase c = crossingCase(crossingReleaseScenario(), 1000.0, crossingRelease(0.0), crossingRelease(0.0), up,
+                                        "release_ms");
+    REQUIRE(c.nominalVerdict == "bad");
+    CHECK(c.judgedVerdict == "ok");
+}
+
+TEST_CASE("BlockRateProbe_Harness_CrossingRealShift", "[block-rate][selftest]") {
+    // The same release 3 ms (3 x its bar) later, the same level before note-off: the bands still overlap, but the level at
+    // fixed times differs on the slopes, the guard fails and the row stays bad.
+    const auto none = [](double) { return 0.0; };
+    const CrossingCase c = crossingCase(crossingReleaseScenario(), 1000.0, crossingRelease(0.0), crossingRelease(0.003), none,
+                                        "release_ms");
+    REQUIRE(c.nominalVerdict == "bad");
+    CHECK(c.judgedVerdict == "bad");
+}
+
+TEST_CASE("BlockRateProbe_Harness_CrossingLevelStep", "[block-rate][selftest]") {
+    // A decay through 0.5 x peak at 0.02 dB/ms, then a long -10 dB shelf. At 48 kHz the decay is 0.05 dB higher (the
+    // crossing moves by 2.5 ms, inside the bands) and the shelf 0.5 dB higher: a level change over the decay interval,
+    // so the guard fails and the row stays bad.
+    namespace TS = Krate::TestSupport;
+    TS::ProbeScenario s;
+    s.named("crossing-decay").lasting(0.6).note(0.05, 60, 0.8f, 0.4);
+    s.envWindow = 0.002;
+    const DbPoints env{{0.05, -120.0}, {0.055, 0.0}, {0.075, 0.0}, {0.085, -5.5}, {0.135, -6.5},
+                       {0.14, -10.0}, {0.44, -10.0}, {0.45, -120.0}};
+    const auto step = [](double t) {
+        if (t < 0.075) return 0.0;
+        return t < 0.137 ? 0.05 : 0.5;
+    };
+    const CrossingCase c = crossingCase(s, 1000.0, env, env, step, "decay_ms");
+    REQUIRE(c.nominalVerdict == "bad");
+    CHECK(c.judgedVerdict == "bad");
+}
+
+TEST_CASE("BlockRateProbe_Harness_CrossingOnset", "[block-rate][selftest]") {
+    // A 330 Hz tone that jumps to -20.5 dB, rises at 0.05 dB/ms through -20 dB (10 % of the local peak), then to 0 dB.
+    // A 0.1 dB higher rise moves the onset by 2 ms inside the bands (ok); the onset 3 ms later stays bad.
+    namespace TS = Krate::TestSupport;
+    TS::ProbeScenario s;
+    s.named("crossing-onset").lasting(0.8).note(0.05, 60, 0.8f, 0.55);
+    s.envWindow = 2.0 / 330.0;
+    const auto onset = [](double delay) {
+        return DbPoints{{0.05 + delay, -120.0}, {0.052 + delay, -20.5}, {0.072 + delay, -19.5}, {0.075 + delay, 0.0},
+                        {0.6, 0.0}, {0.62, -120.0}};
+    };
+    const auto none = [](double) { return 0.0; };
+    const auto up = [](double t) { return t < 0.073 ? 0.1 : 0.0; };
+    const CrossingCase straddle = crossingCase(s, 330.0, onset(0.0), onset(0.0), up, "onset_ms[0]");
+    REQUIRE(straddle.nominalVerdict == "bad");
+    CHECK(straddle.judgedVerdict == "ok");
+    const CrossingCase shift = crossingCase(s, 330.0, onset(0.0), onset(0.003), none, "onset_ms[0]");
+    REQUIRE(shift.nominalVerdict == "bad");
+    CHECK(shift.judgedVerdict == "bad");
 }
 
 // T7.6 (user ruling, 2026-12-10): release_ms and tail_minus60_ms are n/a when the level at note-off is below the

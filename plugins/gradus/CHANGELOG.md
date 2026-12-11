@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Arp output events and echoes land on the same samples at every buffer size** — keys and arpeggiator parameters take effect at the sample the host placed them, free-rate steps follow an exact grid, Retrigger Beat finds the bar line at every tempo and sample rate, and dense ratchets no longer lose notes. After a transport restart the host sync is re-applied in the same buffer.
+- **Echoes land on their exact musical time at every sample rate**; a delayed echo is no longer a sample early.
 - **Echoes and input notes are handled in time order** so a due echo no longer lands before the note that triggered it.
 - **No crash when the host deactivates the main output**, and a host with no valid tempo no longer produces wrong arp timing.
 - **Deactivating and reactivating stops a held arpeggio** and the arp starts like a freshly loaded one.

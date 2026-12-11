@@ -761,7 +761,7 @@
       "scope": "Krate::DSP::ContinuousBody",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/continuous_body.h",
-      "line": 2005
+      "line": 2012
     },
     {
       "name": "DeferredArpEvent",
@@ -3553,7 +3553,7 @@
       "scope": "Krate::DSP::ContinuousBody",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/continuous_body.h",
-      "line": 1968
+      "line": 1975
     },
     {
       "name": "Slot",

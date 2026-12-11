@@ -1289,3 +1289,28 @@ TEST_CASE("MidiNoteDelay_ZeroLengthCallIsInert", "[MidiNoteDelay][block-rate]")
         }
     }
 }
+
+// RULE-1210-OPEN-MIDI-NOTE-DELAY-ROUNDING: each echo is placed at the rounded exact time, never k x a truncated delay.
+TEST_CASE("MidiNoteDelay_EchoesAtRoundedExactTime", "[MidiNoteDelay][block-rate]")
+{
+    MidiNoteDelay delay;
+    auto ctx = makeCtx(44100.0, 512, 120.0);
+
+    MidiDelayStepConfig config;
+    config.active = true;
+    config.timeMode = TimeMode::Synced;
+    config.noteValueIndex = 7;  // 1/16 at 120 BPM = 125 ms = 5512.5 samples
+    config.feedbackCount = 4;
+    config.velocityDecay = 0.0f;
+    delay.setStepConfig(0, config);
+
+    auto noteOn = makeNoteOn(60, 100, 0);
+    auto events = collectEchoes(delay, ctx, 60, &noteOn, 0);
+    auto noteOns = filterByType(events, ArpEvent::Type::NoteOn);
+
+    REQUIRE(noteOns.size() == 5);
+    CHECK(noteOns[1].sampleOffset == 5513);   // llround(5512.5)
+    CHECK(noteOns[2].sampleOffset == 11025);  // 2 x 5512.5, not 2 x 5512
+    CHECK(noteOns[3].sampleOffset == 16538);  // llround(16537.5)
+    CHECK(noteOns[4].sampleOffset == 22050);  // 4 x 5512.5, not 4 x 5512
+}

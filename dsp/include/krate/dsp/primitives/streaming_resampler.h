@@ -165,6 +165,23 @@ public:
         return static_cast<std::size_t>((nn * den + num - 1) / num + 1);
     }
 
+    /// The input samples still to pass to process() before k more outputs exist (0 for k = 0, and 0 when outputs
+    /// that are complete but were not written yet already make k): a consumer that must act on the input sample
+    /// that completes an output (a frame grid counted in output samples) cuts its input there. A function of the
+    /// inputs consumed, never of how they were cut into calls.
+    [[nodiscard]] std::size_t inputSamplesForOutputs(std::size_t k) const noexcept {
+        if (taps_ == 0 || k == 0)
+            return 0;
+        // The k-th next output reads up to rel + floor((frac + (k - 1) num) / den) + H; it is complete once the
+        // history holds one sample past that (produce()).
+        const auto steps = (static_cast<std::uint64_t>(frac_) +
+                            static_cast<std::uint64_t>(k - 1) * static_cast<std::uint64_t>(num_)) /
+                           static_cast<std::uint64_t>(den_);
+        const std::int64_t needed = rel_ + static_cast<std::int64_t>(steps) + static_cast<std::int64_t>(half_) + 1 -
+                                    static_cast<std::int64_t>(count_);
+        return needed > 0 ? static_cast<std::size_t>(needed) : 0;
+    }
+
     /// Latency in output samples: H input samples x fsOut / fsIn.
     [[nodiscard]] double latencySamples() const noexcept {
         if (taps_ == 0)

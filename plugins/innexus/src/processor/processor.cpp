@@ -175,7 +175,7 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
                 (analysis && !analysis->residualFrames.empty() &&
                  analysis->hopTimeSec > 0.0f)
                     ? static_cast<double>(analysis->hopTimeSec)
-                    : static_cast<double>(liveAnalysis_.hopSizeInHostSamples()) / sampleRate_;  // the live hop (T5.33)
+                    : liveHopSeconds();  // the live hop (T5.33, T9.47)
 
             for (size_t vi = 0; vi < voices_.size(); ++vi)
             {
@@ -228,6 +228,7 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
         currentLivePolyFrame_ = {};
         voiceAllocator_.reset();
         liveAnalysis_.reset();
+        liveResampler_.reset();  // its history and read position, with the pipeline's hop grid (T9.47)
         // The smoothers setupProcessing snaps, snapped here again as it snaps them: a re-activation without
         // setupProcessing, or a state loaded after it, starts them where a fresh instance does, not where the previous
         // session or the setup-time values left them
@@ -382,11 +383,23 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     auto currentMode = latencyMode_.load(std::memory_order_relaxed) > 0.5f
         ? LatencyMode::HighPrecision
         : LatencyMode::LowLatency;
-    liveAnalysis_.prepare(sampleRate_, currentMode);
+    // Block-rate T9.47 (BR-063, BR-066): every host rate analyses at 44.1 kHz. The 44.1 kHz family keeps the
+    // pipeline's decimator (D = 1, 2, 4); any rate it does not bring to 44.1 kHz (the 48 kHz family) is resampled to
+    // 44.1 kHz in front of a pipeline prepared at 44.1 kHz (D = 1). Allocates: setupProcessing only.
+    {
+        const auto decimation = std::min(Krate::DSP::rateScaledPow2(1, sampleRate_), AnalysisDecimator::kMaxFactor);
+        liveResampled_ = sampleRate_ / static_cast<double>(decimation) != Krate::DSP::kVoicingReferenceRateHz;
+        if (liveResampled_)
+        {
+            liveResampler_.prepare(sampleRate_, Krate::DSP::kVoicingReferenceRateHz, kMaxSliceSamples);
+            liveResampledBuffer_.assign(liveResampler_.maxOutputSamples(kMaxSliceSamples), 0.0f);
+        }
+        liveAnalysis_.prepare(liveResampled_ ? Krate::DSP::kVoicingReferenceRateHz : sampleRate_, currentMode);
+    }
 
-    // Spec A / FR-018: the physics period defaults to the live hop (512 x D host samples, T5.33); every call path
-    // gives its own period (applyHarmonicPhysics)
-    harmonicPhysics_.prepare(sampleRate_, static_cast<int>(liveAnalysis_.hopSizeInHostSamples()));
+    // Spec A / FR-018: the physics period defaults to the live hop (512 samples at the 44.1 kHz analysis rate,
+    // T5.33, T9.47); every call path gives its own period (applyHarmonicPhysics)
+    harmonicPhysics_.prepare(liveAnalysis_.analysisSampleRate(), static_cast<int>(kShortWindowConfig.hopSize));
 
     // Spec B / BR-054 (T3.33): the analysis feedback ring, one reference cell long (512 samples at 44.1 kHz: the
     // previous 512-sample block, as before). Allocates: setupProcessing only. One sample of margin, since prepare()
@@ -557,7 +570,7 @@ std::size_t Processor::nextCut(std::size_t from) const noexcept
     if (!isSidechainMode || !liveAnalysis_.isPrepared() ||
         Krate::Plugins::resolveInputOrSilence(*callData_, 0, 0, nullptr) == nullptr)
         return total;
-    return std::min(total, std::max(from, callRenderedTo_ + liveAnalysis_.samplesToNextFrame()));
+    return std::min(total, std::max(from, callRenderedTo_ + liveHostSamplesToNextFrame()));
 }
 
 // ==============================================================================
@@ -619,7 +632,19 @@ void Processor::processSidechainSlice(std::size_t offset, std::size_t n, const f
     {
         // T091: Skip spectral coring when residual level is zero (~10% CPU reduction)
         liveAnalysis_.setResidualEnabled(residualLevel_.load(std::memory_order_relaxed) > 0.0f);
-        liveAnalysis_.pushSamples(stereoIn || mixFeedback ? sidechainBuffer_.data() : scL + offset, n);
+        const float* analysisIn = stereoIn || mixFeedback ? sidechainBuffer_.data() : scL + offset;
+        if (liveResampled_)
+        {
+            // T9.47: the 48 kHz family to 44.1 kHz first; the resampler emits each output on the host sample that
+            // completes it, so a frame still falls on the sample nextCut cut at
+            const std::size_t m =
+                liveResampler_.process(analysisIn, n, liveResampledBuffer_.data(), liveResampledBuffer_.size());
+            liveAnalysis_.pushSamples(liveResampledBuffer_.data(), m);
+        }
+        else
+        {
+            liveAnalysis_.pushSamples(analysisIn, n);
+        }
     }
 }
 
@@ -2211,12 +2236,11 @@ void Processor::syncResidualGeometry() noexcept
     const SampleAnalysis* analysis = currentAnalysis_.load(std::memory_order_acquire);
     const bool isSidechainMode = inputSource_.load(std::memory_order_relaxed) > 0.5f;
 
-    // The live pipeline analyses at its analysis rate (the host rate / D, T5.33) with the short window; its frames
-    // come every 512 x D host samples.
+    // The live pipeline analyses at its analysis rate (44.1 kHz at every host rate, T5.33, T9.47) with the short
+    // window; its frames come every 512 analysis samples.
     double rate = liveAnalysis_.isPrepared() ? liveAnalysis_.analysisSampleRate() : sampleRate_;
     std::size_t fftSize = kShortWindowConfig.fftSize;
-    double hopSeconds =
-        sampleRate_ > 0.0 ? static_cast<double>(liveAnalysis_.hopSizeInHostSamples()) / sampleRate_ : 0.0;
+    double hopSeconds = sampleRate_ > 0.0 ? liveHopSeconds() : 0.0;
     if (!isSidechainMode && analysis != nullptr && !analysis->residualFrames.empty() &&
         analysis->sampleRate > 0.0f && analysis->analysisFFTSize > 0 && analysis->hopTimeSec > 0.0f)
     {

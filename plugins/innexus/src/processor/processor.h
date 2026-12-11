@@ -44,6 +44,7 @@
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/grid_delivered_value.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/primitives/streaming_resampler.h>
 #include <krate/dsp/systems/sympathetic_resonance.h>
 #include <krate/dsp/systems/voice_allocator.h>
 #include <krate/dsp/core/midi_utils.h>
@@ -60,6 +61,7 @@
 #include <memory>
 #include <string>
 #include <tuple>
+#include <vector>
 
 namespace Innexus {
 
@@ -171,6 +173,22 @@ public:
 
     /// @brief The latency mode the live analysis pipeline runs in (TEST ONLY, BR-129).
     [[nodiscard]] LatencyMode liveLatencyModeForTest() const noexcept { return liveAnalysis_.getLatencyMode(); }
+
+    /// @brief The live analysis pipeline (TEST ONLY, T9.47): its analysis rate and whether a frame waits to be loaded.
+    [[nodiscard]] const LiveAnalysisPipeline& liveAnalysisForTest() const noexcept { return liveAnalysis_; }
+
+    /// @brief Host samples still to push before the live analysis emits its next frame (TEST ONLY, T9.47): the
+    /// distance nextCut cuts at.
+    [[nodiscard]] std::size_t liveHostSamplesToNextFrameForTest() const noexcept
+    {
+        return liveHostSamplesToNextFrame();
+    }
+
+    /// @brief The live frame the last render loaded (TEST ONLY, T9.47).
+    [[nodiscard]] const Krate::DSP::HarmonicFrame& currentLiveFrameForTest() const noexcept
+    {
+        return currentLiveFrame_;
+    }
 
     /// @brief The harmonic level, residual level, brightness and transient emphasis smoothers' current plain values,
     /// in that order (TEST ONLY, BR-130).
@@ -540,11 +558,25 @@ private:
     void applyHarmonicPhysics(double periodSeconds) noexcept;
     /// A sample-mode frame load: frames advance in the file's own 512-sample frames, k = 1 at every host rate.
     static constexpr double kSamplePhysicsPeriodSeconds = HarmonicPhysics::kReferenceFramePeriodSeconds;
-    /// A live sidechain frame: one live analysis hop, 512 x D host samples (T5.33).
+    /// A live sidechain frame: one live analysis hop, 512 samples at the 44.1 kHz analysis rate at every host rate
+    /// (T5.33, T9.47).
     [[nodiscard]] double livePhysicsPeriodSeconds() const noexcept
     {
-        return sampleRate_ > 0.0 ? static_cast<double>(liveAnalysis_.hopSizeInHostSamples()) / sampleRate_
-                                 : kSamplePhysicsPeriodSeconds;
+        return sampleRate_ > 0.0 ? liveHopSeconds() : kSamplePhysicsPeriodSeconds;
+    }
+    /// The live analysis hop in seconds: the short hop at the pipeline's analysis rate (44.1 kHz at every host rate
+    /// once prepared, T9.47).
+    [[nodiscard]] double liveHopSeconds() const noexcept
+    {
+        return static_cast<double>(kShortWindowConfig.hopSize) / liveAnalysis_.analysisSampleRate();
+    }
+    /// Host samples still to push before the live analysis emits its next frame (never 0): nextCut's distance. With
+    /// the 44.1 kHz resampler in front (T9.47) the pipeline counts 44.1 kHz samples, and the resampler names the host
+    /// sample that completes the last of them.
+    [[nodiscard]] std::size_t liveHostSamplesToNextFrame() const noexcept
+    {
+        const std::size_t analysisSamples = liveAnalysis_.samplesToNextFrame();
+        return liveResampled_ ? liveResampler_.inputSamplesForOutputs(analysisSamples) : analysisSamples;
     }
     /// The sidechain path of one slice (T3.33), after its synthesis: the mono output [offset, offset + n) into the
     /// feedback ring, the downmix with the ring's feedback mixed in, and pushSamples (Sidechain mode only).
@@ -814,6 +846,14 @@ private:
     // Live Analysis Pipeline (FR-003, FR-005, FR-008, FR-009)
     // =========================================================================
     LiveAnalysisPipeline liveAnalysis_;
+
+    /// Every host rate analyses at 44.1 kHz (block-rate T9.47, BR-063, BR-066). The 44.1 kHz family reaches it
+    /// through the pipeline's own decimator (88.2 / 176.4 kHz by 2 / 4); any other rate (the 48 kHz family) is
+    /// resampled to 44.1 kHz here, in front of a pipeline prepared at 44.1 kHz. Prepared in setupProcessing.
+    bool liveResampled_ = false;
+    Krate::DSP::StreamingResampler liveResampler_;
+    /// The resampled sidechain of one slice: maxOutputSamples(kMaxSliceSamples), sized in setupProcessing.
+    std::vector<float> liveResampledBuffer_;
 
     /// Latest harmonic frame from live analysis
     Krate::DSP::HarmonicFrame currentLiveFrame_{};

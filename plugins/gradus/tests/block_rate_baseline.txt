@@ -1,22 +1,14 @@
 # Gradus block-rate baseline: rows that fail today; only shrinks (specs/block-rate-audit/)
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|192k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_7|preset:Arp v1.7/Dotted_Echo|rate|192k vs 44.1k|band_distance_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
-Gradus_BlockRate_Presets_Rate_7|preset:Arp v1.7/Dotted_Echo|rate|48k vs 44.1k|band_distance_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
-Gradus_BlockRate_Presets_Rate_7|preset:Arp v1.7/Dotted_Echo|rate|96k vs 44.1k|band_distance_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
-Gradus_BlockRate_Rate_ev-echoes_176k|ev-echoes|rate|176.4k vs 44.1k|rms_db  # unassigned
-Gradus_BlockRate_Rate_ev-echoes_192k|ev-echoes|rate|192k vs 44.1k|rms_db  # unassigned
-Gradus_BlockRate_Rate_ev-echoes_48k|ev-echoes|rate|48k vs 44.1k|rms_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
-Gradus_BlockRate_Rate_ev-echoes_88k|ev-echoes|rate|88.2k vs 44.1k|rms_db  # unassigned
-Gradus_BlockRate_Rate_ev-echoes_96k|ev-echoes|rate|96k vs 44.1k|rms_db  # unassigned
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 -> 96k/64|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 reactivate|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 setState after setup|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/64 -> 44.1k/8192|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/8192 -> 44.1k/32|mismatched_events  # BR-199
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-199
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|mismatched_events  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 -> 96k/64|mismatched_events  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 reactivate|mismatched_events  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 setState after setup|mismatched_events  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/64 -> 44.1k/8192|mismatched_events  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/8192 -> 44.1k/32|mismatched_events  # BR-199 ruled 2026-12-11
+Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-199 ruled 2026-12-11

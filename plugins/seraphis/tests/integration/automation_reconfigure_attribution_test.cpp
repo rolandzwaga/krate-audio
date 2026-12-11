@@ -49,7 +49,7 @@ using Hooks = T::BlockRateHooks<S::Controller, S::Processor>;
 using Inst = D::Instance<S::Controller, S::Processor>;
 
 /// BR-213 open on this tree (see the banner).
-constexpr bool kLeftoverOnBase = true;
+constexpr bool kLeftoverOnBase = false;
 
 double listNorm(int index, std::size_t entries) {
     return static_cast<double>(index) / static_cast<double>(entries - 1);

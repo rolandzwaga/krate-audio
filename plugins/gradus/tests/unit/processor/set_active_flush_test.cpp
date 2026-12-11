@@ -19,6 +19,8 @@
 #include "processor/processor.h"
 #include "plugin_ids.h"
 
+#include "public.sdk/source/common/memorystream.h"
+#include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
@@ -395,4 +397,160 @@ TEST_CASE("BR-199: re-setup at another rate plays the fresh random pattern",
     live.proc->terminate();
     fresh.proc->setActive(false);
     fresh.proc->terminate();
+}
+
+// ==============================================================================
+// Block-rate audit T9.46: the ev-groove reconfigure rows are the performed Dice overlay R17 (b) keeps, not a rate
+// difference. An instance that rolled Dice twice before a move plays after it exactly what a fresh instance given the
+// same two rolls plays; a fresh instance that never rolled plays another pattern.
+// ==============================================================================
+
+namespace {
+
+struct TimedEvent {
+    int64 position;
+    int type;
+    int16 pitch;
+    float velocity;
+    bool operator==(const TimedEvent&) const = default;
+};
+
+enum class MoveKind { Reconfigure, Reactivate, SetStateAfterSetup };
+
+struct Move {
+    const char* name;
+    double fromRate;
+    int32 fromBlock;
+    double toRate;
+    int32 toBlock;
+    MoveKind kind;
+};
+
+void sizeBuffers(Harness& h, int32 n)
+{
+    h.outL.assign(static_cast<size_t>(n), 0.0f);
+    h.outR.assign(static_cast<size_t>(n), 0.0f);
+    h.channels[0] = h.outL.data();
+    h.channels[1] = h.outR.data();
+}
+
+/// The ev-groove scenario's arp parameters that shape what a Dice overlay changes (Spice 0.6, ratchet, condition and
+/// velocity lanes), the four held notes and, when `rolls`, its two Dice rolls (0.8007 s, released 0.9011 s, 2.0003 s).
+/// Plays `seconds` at `rate` in blocks of `block`; returns every NoteOn at its position (the NoteOffs a live instance
+/// flushes for notes it held across the move are not what the ev-groove rows compare).
+std::vector<TimedEvent> playGroove(Harness& h, double rate, int32 block, double seconds, bool notes, bool rolls)
+{
+    sizeBuffers(h, block);
+    h.data.numSamples = block;
+    h.ctx.projectTimeSamples = 0;
+    std::vector<TimedEvent> events;
+    bool roll1 = false, release1 = false, roll2 = false;
+    const auto total = static_cast<int64>(seconds * rate);
+    for (int64 clock = 0; clock < total; clock += block) {
+        Krate::Test::ParameterChanges params;
+        if (clock == 0) {
+            params.add(kArpSpiceId, 0.6);
+            params.add(kArpHumanizeId, 0.4);
+            params.add(kArpRatchetLaneLengthId, 3.0 / 31.0);
+            params.add(kArpRatchetDecayId, 0.3);
+            params.add(kArpConditionLaneLengthId, 2.0 / 31.0);
+            params.add(kArpConditionLaneStep0Id + 1, 3.0 / 17.0);
+            params.add(kArpConditionLaneStep0Id + 2, 6.0 / 17.0);
+            params.add(kArpVelocityLaneLengthId, 2.0 / 31.0);
+            params.add(kArpVelocityLaneStep0Id + 1, 0.5);
+            params.add(kArpVelocityLaneStep0Id + 2, 0.75);
+            if (notes) {
+                h.noteOn(60);
+                h.noteOn(64);
+                h.noteOn(67);
+                h.noteOn(71);
+            }
+        }
+        const double t = static_cast<double>(clock) / rate;
+        if (rolls && !roll1 && t >= 0.8007) { params.add(kArpDiceTriggerId, 1.0); roll1 = true; }
+        if (rolls && roll1 && !release1 && t >= 0.9011) { params.add(kArpDiceTriggerId, 0.0); release1 = true; }
+        if (rolls && !roll2 && t >= 2.0003) { params.add(kArpDiceTriggerId, 1.0); roll2 = true; }
+
+        h.outEvents.clear();
+        h.data.inputParameterChanges = &params;
+        h.proc->process(h.data);
+        h.inEvents.clear();
+        const int32 count = h.outEvents.getEventCount();
+        for (int32 i = 0; i < count; ++i) {
+            Event e{};
+            if (h.outEvents.getEvent(i, e) != kResultTrue) continue;
+            if (e.type == Event::kNoteOnEvent)
+                events.push_back({clock + e.sampleOffset, 0, e.noteOn.pitch, e.noteOn.velocity});
+        }
+        h.ctx.projectTimeSamples += block;
+    }
+    return events;
+}
+
+void performMove(Harness& h, const Move& m)
+{
+    h.proc->setActive(false);
+    IPtr<MemoryStream> state;
+    if (m.kind == MoveKind::SetStateAfterSetup) {
+        state = owned(new MemoryStream());
+        REQUIRE(h.proc->getState(state) == kResultOk);
+        state->seek(0, IBStream::kIBSeekSet, nullptr);
+    }
+    if (m.kind != MoveKind::Reactivate) h.reconfigure(m.toRate, m.toBlock);
+    if (state) REQUIRE(h.proc->setState(state) == kResultOk);
+    h.proc->setActive(true);
+}
+
+constexpr double kGrooveFirstPlay = 2.2;
+constexpr double kGrooveWindow = 0.75;
+
+}  // namespace
+
+TEST_CASE("BR-199: a moved instance keeps the performed Dice overlay, a fresh one given the same rolls matches it",
+          "[processor][gradus][lifecycle][BR-199]")
+{
+    const std::array<Move, 6> moves{{
+        {"44.1k/512 -> 96k/64", 44100.0, 512, 96000.0, 64, MoveKind::Reconfigure},
+        {"192k/64 -> 44.1k/512", 192000.0, 64, 44100.0, 512, MoveKind::Reconfigure},
+        {"44.1k/64 -> 44.1k/8192", 44100.0, 64, 44100.0, 8192, MoveKind::Reconfigure},
+        {"44.1k/8192 -> 44.1k/32", 44100.0, 8192, 44100.0, 32, MoveKind::Reconfigure},
+        {"44.1k/512 reactivate", 44100.0, 512, 44100.0, 512, MoveKind::Reactivate},
+        {"44.1k/512 setState after setup", 44100.0, 512, 44100.0, 512, MoveKind::SetStateAfterSetup},
+    }};
+
+    for (const Move& m : moves) {
+        DYNAMIC_SECTION(m.name)
+        {
+            // live: played the scenario (two rolls) before the move, then plays it again with no roll.
+            Harness live;
+            live.reconfigure(m.fromRate, m.fromBlock);
+            live.proc->setActive(true);
+            playGroove(live, m.fromRate, m.fromBlock, kGrooveFirstPlay, true, true);
+            performMove(live, m);
+            const auto liveEvents = playGroove(live, m.toRate, m.toBlock, kGrooveWindow, true, false);
+
+            // twin: the same two rolls (no notes held), the same move, the same second play.
+            Harness twin;
+            twin.reconfigure(m.fromRate, m.fromBlock);
+            twin.proc->setActive(true);
+            playGroove(twin, m.fromRate, m.fromBlock, kGrooveFirstPlay, false, true);
+            performMove(twin, m);
+            const auto twinEvents = playGroove(twin, m.toRate, m.toBlock, kGrooveWindow, true, false);
+
+            // fresh: configured directly at the target, never rolled.
+            Harness fresh;
+            fresh.reconfigure(m.toRate, m.toBlock);
+            fresh.proc->setActive(true);
+            const auto freshEvents = playGroove(fresh, m.toRate, m.toBlock, kGrooveWindow, true, false);
+
+            REQUIRE(liveEvents.size() > 4);
+            CHECK(liveEvents == twinEvents);
+            CHECK(liveEvents != freshEvents);
+
+            for (Harness* h : {&live, &twin, &fresh}) {
+                h->proc->setActive(false);
+                h->proc->terminate();
+            }
+        }
+    }
 }

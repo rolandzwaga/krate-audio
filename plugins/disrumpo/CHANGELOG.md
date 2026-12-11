@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A host that reports no valid tempo no longer runs tempo-synced LFOs at 1 BPM** — modulation and sweep LFOs keep 120 BPM until a valid tempo arrives.
 - **Spectral, Fractal, Granular, Allpass Resonant, Aliasing and Sample Reduce behave as at 44.1 kHz at high sample rates**, as do the DC blockers, the frequency shifter and the Chaos, Pitch Follower, Rungler, Random and S&H modulation sources. Experimental / All Types Morph and Morph / Spectral Morph change slightly at 44.1 kHz too.
 - **No heap corruption when the sample rate or buffer size changes** in modes that use the phase-vocoder pitch shifter.
+- **Oversample Max and the lo-fi types alias the same way at 88.2 to 192 kHz as at 44.1 kHz** — a band capped below 8x oversampling (and Bitcrush, Sample Reduce, Quantize, Aliasing, Bitwise Mangler and Spectral) now runs its shaper at the 44.1 / 48 kHz base clock at those rates, so it folds back as at 44.1 kHz; the reported latency at those caps rises to at most 0.25 ms (Spectral and Granular: their 44.1 kHz latency plus at most 0.17 ms).
+- **No burst when Oversample Max changes on a Silicon Fuzz band** — the incoming oversampling path started on the Germanium transistor and crossfaded to Silicon, a burst of up to +11 dB at every sample rate, 44.1 kHz included (there a latency change masked part of it; the switch now peaks about 3 dB lower).
 
 ## [1.2.1] - 2026-12-01
 

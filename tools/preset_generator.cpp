@@ -48,7 +48,7 @@ struct GranularPreset {
     float density = 10.0f;          // 1-50
     float delayTime = 200.0f;       // 0-5000ms
     float pitch = 0.0f;             // -24 to +24 semitones
-    float pitchSpray = 0.0f;        // 0-24 semitones
+    float pitchSpray = 0.0f;        // 0-1 (x 24 semitones; a preset writes its semitones / 24)
     float positionSpray = 0.0f;     // 0-1
     float panSpray = 0.0f;          // 0-1
     float reverseProb = 0.0f;       // 0-1
@@ -96,8 +96,8 @@ struct ShimmerPreset {
 };
 
 struct TapePreset {
-    float motorSpeed = 1.0f;        // 0.5-2.0
-    float motorInertia = 0.5f;      // 0-1
+    float motorSpeed = 500.0f;      // 20-2000ms (the delay time)
+    float motorInertia = 300.0f;    // 100-1000ms
     float wear = 0.0f;              // 0-1
     float saturation = 0.0f;        // 0-1
     float age = 0.0f;               // 0-1
@@ -648,7 +648,7 @@ static std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Ambient";
         p.name = "Cloud Nine";
-        p.granular = {.grainSize=150.0f, .density=20.0f, .delayTime=300.0f, .pitch=0.0f, .pitchSpray=2.0f, .positionSpray=0.3f, .panSpray=0.5f, .reverseProb=0.1f, .freeze=0, .feedback=0.4f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.2f, .pitchQuantMode=0, .texture=0.7f, .stereoWidth=0.8f};
+        p.granular = {.grainSize=150.0f, .density=20.0f, .delayTime=300.0f, .pitch=0.0f, .pitchSpray=2.0f / 24.0f, .positionSpray=0.3f, .panSpray=0.5f, .reverseProb=0.1f, .freeze=0, .feedback=0.4f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.2f, .pitchQuantMode=0, .texture=0.7f, .stereoWidth=0.8f};
         presets.push_back(p);
     }
     {
@@ -666,13 +666,13 @@ static std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Experimental";
         p.name = "Grain Storm";
-        p.granular = {.grainSize=50.0f, .density=50.0f, .delayTime=200.0f, .pitch=-12.0f, .pitchSpray=12.0f, .positionSpray=0.8f, .panSpray=0.9f, .reverseProb=0.5f, .freeze=0, .feedback=0.6f, .dryWet=0.5f, .envelopeType=2, .timeMode=1, .noteValue=10, .jitter=0.5f, .pitchQuantMode=0, .texture=0.4f, .stereoWidth=1.0f};
+        p.granular = {.grainSize=50.0f, .density=50.0f, .delayTime=200.0f, .pitch=-12.0f, .pitchSpray=12.0f / 24.0f, .positionSpray=0.8f, .panSpray=0.9f, .reverseProb=0.5f, .freeze=0, .feedback=0.6f, .dryWet=0.5f, .envelopeType=2, .timeMode=1, .noteValue=10, .jitter=0.5f, .pitchQuantMode=0, .texture=0.4f, .stereoWidth=1.0f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Vocals";
         p.name = "Whisper Trail";
-        p.granular = {.grainSize=80.0f, .density=8.0f, .delayTime=400.0f, .pitch=0.0f, .pitchSpray=0.5f, .positionSpray=0.1f, .panSpray=0.2f, .reverseProb=0.0f, .freeze=0, .feedback=0.3f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.05f, .pitchQuantMode=0, .texture=0.6f, .stereoWidth=0.4f};
+        p.granular = {.grainSize=80.0f, .density=8.0f, .delayTime=400.0f, .pitch=0.0f, .pitchSpray=0.5f / 24.0f, .positionSpray=0.1f, .panSpray=0.2f, .reverseProb=0.0f, .freeze=0, .feedback=0.3f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.05f, .pitchQuantMode=0, .texture=0.6f, .stereoWidth=0.4f};
         presets.push_back(p);
     }
     {
@@ -690,19 +690,19 @@ static std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Lo-Fi";
         p.name = "Lo-Fi Clouds";
-        p.granular = {.grainSize=120.0f, .density=12.0f, .delayTime=350.0f, .pitch=0.0f, .pitchSpray=1.0f, .positionSpray=0.4f, .panSpray=0.3f, .reverseProb=0.2f, .freeze=0, .feedback=0.35f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.3f, .pitchQuantMode=0, .texture=0.8f, .stereoWidth=0.5f};
+        p.granular = {.grainSize=120.0f, .density=12.0f, .delayTime=350.0f, .pitch=0.0f, .pitchSpray=1.0f / 24.0f, .positionSpray=0.4f, .panSpray=0.3f, .reverseProb=0.2f, .freeze=0, .feedback=0.35f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.3f, .pitchQuantMode=0, .texture=0.8f, .stereoWidth=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Experimental";
         p.name = "Micro Slice";
-        p.granular = {.grainSize=10.0f, .density=50.0f, .delayTime=100.0f, .pitch=0.0f, .pitchSpray=3.0f, .positionSpray=0.0f, .panSpray=0.4f, .reverseProb=0.0f, .freeze=0, .feedback=0.1f, .dryWet=0.5f, .envelopeType=0, .timeMode=1, .noteValue=10, .jitter=0.0f, .pitchQuantMode=0, .texture=0.2f, .stereoWidth=0.6f};
+        p.granular = {.grainSize=10.0f, .density=50.0f, .delayTime=100.0f, .pitch=0.0f, .pitchSpray=3.0f / 24.0f, .positionSpray=0.0f, .panSpray=0.4f, .reverseProb=0.0f, .freeze=0, .feedback=0.1f, .dryWet=0.5f, .envelopeType=0, .timeMode=1, .noteValue=10, .jitter=0.0f, .pitchQuantMode=0, .texture=0.2f, .stereoWidth=0.6f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Granular; p.category = "Ambient";
         p.name = "Ambient Drift";
-        p.granular = {.grainSize=250.0f, .density=6.0f, .delayTime=800.0f, .pitch=0.0f, .pitchSpray=0.5f, .positionSpray=0.6f, .panSpray=0.4f, .reverseProb=0.15f, .freeze=0, .feedback=0.55f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.15f, .pitchQuantMode=0, .texture=0.85f, .stereoWidth=0.7f};
+        p.granular = {.grainSize=250.0f, .density=6.0f, .delayTime=800.0f, .pitch=0.0f, .pitchSpray=0.5f / 24.0f, .positionSpray=0.6f, .panSpray=0.4f, .reverseProb=0.15f, .freeze=0, .feedback=0.55f, .dryWet=0.5f, .envelopeType=1, .timeMode=1, .noteValue=10, .jitter=0.15f, .pitchQuantMode=0, .texture=0.85f, .stereoWidth=0.7f};
         presets.push_back(p);
     }
 
@@ -845,61 +845,61 @@ static std::vector<PresetDef> createAllPresets() {
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Vintage";
         p.name = "Worn Cassette";
-        p.tape = {.motorSpeed=0.98f, .motorInertia=0.6f, .wear=0.7f, .saturation=0.4f, .age=0.8f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.35f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
+        p.tape = {.motorSpeed=400.0f, .motorInertia=640.0f, .wear=0.7f, .saturation=0.4f, .age=0.8f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.35f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Clean";
         p.name = "Studio Reel";
-        p.tape = {.motorSpeed=1.0f, .motorInertia=0.3f, .wear=0.1f, .saturation=0.2f, .age=0.1f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.4f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
+        p.tape = {.motorSpeed=500.0f, .motorInertia=370.0f, .wear=0.1f, .saturation=0.2f, .age=0.1f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.4f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Lo-Fi";
         p.name = "VHS Memory";
-        p.tape = {.motorSpeed=0.95f, .motorInertia=0.7f, .wear=0.85f, .saturation=0.5f, .age=0.9f, .spliceEnabled=1, .spliceIntensity=0.3f, .feedback=0.3f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
+        p.tape = {.motorSpeed=450.0f, .motorInertia=730.0f, .wear=0.85f, .saturation=0.5f, .age=0.9f, .spliceEnabled=1, .spliceIntensity=0.3f, .feedback=0.3f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Classic";
         p.name = "Slapback Echo";
-        p.tape = {.motorSpeed=1.0f, .motorInertia=0.2f, .wear=0.15f, .saturation=0.25f, .age=0.2f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.1f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
+        p.tape = {.motorSpeed=120.0f, .motorInertia=280.0f, .wear=0.15f, .saturation=0.25f, .age=0.2f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.1f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Warm";
         p.name = "Tape Saturation";
-        p.tape = {.motorSpeed=1.0f, .motorInertia=0.4f, .wear=0.3f, .saturation=0.7f, .age=0.4f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.45f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
+        p.tape = {.motorSpeed=333.0f, .motorInertia=460.0f, .wear=0.3f, .saturation=0.7f, .age=0.4f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.45f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Experimental";
         p.name = "Splice Madness";
-        p.tape = {.motorSpeed=0.9f, .motorInertia=0.5f, .wear=0.5f, .saturation=0.3f, .age=0.6f, .spliceEnabled=1, .spliceIntensity=0.9f, .feedback=0.4f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=1, .head2Level=0.8f, .head2Pan=-0.7f, .head3Enabled=1, .head3Level=0.6f, .head3Pan=0.7f};
+        p.tape = {.motorSpeed=600.0f, .motorInertia=550.0f, .wear=0.5f, .saturation=0.3f, .age=0.6f, .spliceEnabled=1, .spliceIntensity=0.9f, .feedback=0.4f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=1, .head2Level=0.8f, .head2Pan=-0.7f, .head3Enabled=1, .head3Level=0.6f, .head3Pan=0.7f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Dub";
         p.name = "Vintage Dub";
-        p.tape = {.motorSpeed=0.97f, .motorInertia=0.55f, .wear=0.45f, .saturation=0.35f, .age=0.55f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.65f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=1, .head2Level=0.7f, .head2Pan=0.6f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=-0.6f};
+        p.tape = {.motorSpeed=375.0f, .motorInertia=595.0f, .wear=0.45f, .saturation=0.35f, .age=0.55f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.65f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=1, .head2Level=0.7f, .head2Pan=0.6f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=-0.6f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Drums";
         p.name = "Lo-Fi Groove";
-        p.tape = {.motorSpeed=1.0f, .motorInertia=0.35f, .wear=0.4f, .saturation=0.45f, .age=0.5f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.25f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
+        p.tape = {.motorSpeed=250.0f, .motorInertia=415.0f, .wear=0.4f, .saturation=0.45f, .age=0.5f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.25f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Bass";
         p.name = "Warm Bass";
-        p.tape = {.motorSpeed=1.0f, .motorInertia=0.4f, .wear=0.2f, .saturation=0.5f, .age=0.3f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.3f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
+        p.tape = {.motorSpeed=300.0f, .motorInertia=460.0f, .wear=0.2f, .saturation=0.5f, .age=0.3f, .spliceEnabled=0, .spliceIntensity=0.5f, .feedback=0.3f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
     {
         PresetDef p; p.mode = DelayMode::Tape; p.category = "Vintage";
         p.name = "Old Radio";
-        p.tape = {.motorSpeed=0.92f, .motorInertia=0.65f, .wear=0.8f, .saturation=0.55f, .age=0.95f, .spliceEnabled=1, .spliceIntensity=0.2f, .feedback=0.2f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
+        p.tape = {.motorSpeed=280.0f, .motorInertia=685.0f, .wear=0.8f, .saturation=0.55f, .age=0.95f, .spliceEnabled=1, .spliceIntensity=0.2f, .feedback=0.2f, .mix=0.5f, .head1Enabled=1, .head1Level=1.0f, .head1Pan=0.0f, .head2Enabled=0, .head2Level=0.7f, .head2Pan=-0.5f, .head3Enabled=0, .head3Level=0.5f, .head3Pan=0.5f};
         presets.push_back(p);
     }
 

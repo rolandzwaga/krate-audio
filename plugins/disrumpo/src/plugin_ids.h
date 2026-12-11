@@ -184,8 +184,9 @@ constexpr Steinberg::Vst::ParamID kLatencyOutputId = 0x0F82;
 
 /// @brief Largest latency the processor can report, in samples: a Spectral node at the
 /// largest FFT size clocked at 1x, 4095 samples at 44.1 kHz in the same ms at 192 kHz
-/// ((4095 x 192000 + 22050) / 44100 = 17829, ruling R14 (a)). Every compensation delay is sized for it.
-constexpr int kMaxReportedLatencySamples = 17829;
+/// ((4095 x 192000 + 22050) / 44100 = 17829, ruling R14 (a)), plus the 32 samples of the /4 divisor lane
+/// that clocks it from the 48 kHz base (block-rate audit T9.43). Every compensation delay is sized for it.
+constexpr int kMaxReportedLatencySamples = 17861;
 
 // =============================================================================
 // Band Parameter Type Enum (FR-002)

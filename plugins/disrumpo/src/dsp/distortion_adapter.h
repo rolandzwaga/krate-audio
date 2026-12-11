@@ -413,7 +413,8 @@ public:
     /// @brief Start the 10 Hz DC blockers settled on the means @p other's remove, and Allpass
     /// Resonant's loop in @p other's state (at this adapter's rate): an oversampling crossfade's
     /// incoming lane, cleared, otherwise passed each blocker's DC as a step that decayed over ~150 ms
-    /// (-24 dBFS from a -58 dBFS input, user ruling 2026-11-11, round 4). Call after this adapter
+    /// (-24 dBFS from a -58 dBFS input, user ruling 2026-11-11, round 4). Before its first sample, Fuzz also
+    /// starts on its routed transistor and settings (no type crossfade, no glide; T9.43). Call after this adapter
     /// is clocked at its rate and configured, before its first sample; @p other runs the same type.
     void warmStartFrom(const DistortionAdapter& other) noexcept;
 

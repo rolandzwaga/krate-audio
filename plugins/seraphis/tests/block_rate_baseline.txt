@@ -322,11 +322,6 @@ Seraphis_BlockRate_Rate_transport_48k|transport|rate|48k vs 44.1k|band_distance_
 Seraphis_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|peak_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
 Seraphis_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|rms_db  # BR-010, BR-012, BR-048, BR-097 ruled 2026-12-02
-Seraphis_BlockRate_Reconfigure_automation_0|automation|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_automation_0|automation|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_automation_0|automation|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_automation_1|automation|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_automation_1|automation|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
-Seraphis_BlockRate_Reconfigure_automation_1|automation|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_sweep-cloud_1|sweep-cloud|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213
 Seraphis_BlockRate_Reconfigure_transport_1|transport|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-213

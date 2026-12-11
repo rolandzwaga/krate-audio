@@ -417,6 +417,14 @@ void DistortionAdapter::restoreConstructionState() noexcept {
 }
 
 void DistortionAdapter::warmStartFrom(const DistortionAdapter& other) noexcept {
+    // Before its first sample, Fuzz starts on the transistor and settings routed to it since reset() (block-rate
+    // audit T9.43): it set the transistor at its first sample, so a cleared Silicon Fuzz crossfaded from Germanium
+    // (unbounded at drive) and its smoothers glided from where reset() snapped them, a burst of up to +11 dBFS heard
+    // through an oversampling crossfade no latency dip covers. reset() ends the type crossfade and snaps the smoothers
+    if (!hasOutput_ && (currentType_ == DistortionType::Fuzz || currentType_ == DistortionType::AsymmetricFuzz)) {
+        fuzz_.setFuzzType(typeParams_.transistor == 0 ? Krate::DSP::FuzzType::Germanium : Krate::DSP::FuzzType::Silicon);
+        fuzz_.reset();
+    }
     // The next output of a blocker is x - (x[n-1] - R y[n-1]): at x = 0, minus the mean it removes
     const auto seed = [](Krate::DSP::DCBlocker& to, const Krate::DSP::DCBlocker& from) {
         Krate::DSP::DCBlocker probe = from;

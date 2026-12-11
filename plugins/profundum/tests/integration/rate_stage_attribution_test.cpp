@@ -37,9 +37,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <map>
+#include <numbers>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -50,6 +53,7 @@ namespace D = Krate::TestSupport::BlockRateProbeDetail;
 namespace K = Krate::DSP;
 using Hooks = T::BlockRateHooks<P::Controller, P::Processor>;
 
+constexpr int kB0 = 23;  // 30.87 Hz
 constexpr int kE1 = 28;  // 41.20 Hz
 constexpr int kA1 = 33;  // 55.00 Hz
 constexpr double kDropSecondNoteAt = 1.3;
@@ -62,6 +66,16 @@ double plainNorm(Steinberg::Vst::ParamID id, double plain) {
     const P::SoundParamRow* row = P::soundRowOf(id);
     REQUIRE(row != nullptr);
     return P::normalizedFromPlain(P::lawOf(row->leaf), plain);
+}
+
+// A list parameter: index -> normalized, through the registered step count (block_rate_test.cpp listNorm).
+double listNorm(Steinberg::Vst::ParamID id, int index) {
+    static const D::ParamInfo info = D::resolveParamInfo<P::Controller>(std::string{});
+    const D::ParamFacts* p = D::findParam(info, id);
+    INFO("parameter " << id << " is a registered list parameter");
+    REQUIRE(p != nullptr);
+    REQUIRE(p->stepCount > 0);
+    return static_cast<double>(index) / static_cast<double>(p->stepCount);
 }
 
 // The scenarios of plugins/profundum/tests/unit/block_rate_test.cpp this task re-measures, as that file defines them.
@@ -85,6 +99,34 @@ T::ProbeScenario scenarioOf(const std::string& subject) {
         s.presetFile = std::filesystem::path(PROFUNDUM_RESOURCES_DIR "/presets") / (rel + ".vstpreset");
         s.tier = T::ProbeTier::Broad;
         REQUIRE(std::filesystem::is_regular_file(s.presetFile));
+    } else if (subject == "low-A1") {  // T9.31: the tail scenarios
+        s.named(subject).broad().lasting(2.0).note(0.05, kA1, 0.8f, 1.4).pitchedAt(hz(kA1));
+    } else if (subject == "hot") {
+        s.named(subject)
+            .lasting(2.0)
+            .param(0.0, P::kOutputGainId, 1.0)
+            .param(0.0, P::kMacroCleanViolentId, 1.0)
+            .param(0.0, P::kMassId, 1.0)
+            .note(0.05, kA1, 1.0f, 1.4)
+            .pitchedAt(hz(kA1));
+    } else if (subject == "stereo-field") {
+        s.named(subject)
+            .lasting(3.0)
+            .note(0.05, kA1, 0.8f, 2.5)
+            .param(0.0, P::kFieldImageModeId, listNorm(P::kFieldImageModeId, 2))
+            .param(0.0, P::kFieldSpreadId, 1.0)
+            .param(0.0, P::kFieldMotionDepthId, 1.0)
+            .param(0.0, P::kFieldMotionSourceId, listNorm(P::kFieldMotionSourceId, 1))
+            .param(0.0, P::kFieldMotionRateId, 0.5)
+            .isModulated(0.0, 0.4, 2.5);
+    } else if (subject == "anchor") {
+        s.named(subject)
+            .lasting(1.8)
+            .param(0.0, P::kAnchorLevelId, 1.0)
+            .param(0.0, P::kAnchorPunchBoostId, 1.0)
+            .note(0.05, kB0, 1.0f, 0.4)
+            .note(0.8, kB0, 0.7f, 0.4)
+            .pitchedAt(hz(kB0));
     } else {
         FAIL("no scenario for " << subject);
     }
@@ -474,6 +516,379 @@ void attribute(const std::vector<std::string>& subjects, const std::map<std::str
     }
 }
 
+// ---- T9.31 (RULE-1210-OPEN-PROFUNDUM-RATE-ATTRIBUTION): stage-removal variants ----
+
+/// Every rate row of the baseline (any label) that `keep` accepts.
+std::vector<FindingRow> rateRowsWhere(const std::function<bool(const FindingRow&)>& keep) {
+    std::vector<FindingRow> rows;
+    for (const auto& raw : D::readBaselineLines(PROFUNDUM_BLOCK_RATE_BASELINE)) {
+        D::BaselineLine line;
+        if (!D::parseBaselineLine(raw, line) || !line.appliesHere()) continue;
+        std::vector<std::string> fields;
+        std::size_t from = 0;
+        for (std::size_t bar = line.key.find('|'); bar != std::string::npos; bar = line.key.find('|', from)) {
+            fields.push_back(line.key.substr(from, bar - from));
+            from = bar + 1;
+        }
+        fields.push_back(line.key.substr(from));
+        if (fields.size() != std::size_t{5} || fields[2] != "rate") continue;
+        FindingRow row{.subject = fields[1], .metric = fields[4], .rate = 0.0, .label = line.comment};
+        for (double sr : kRates)
+            if (D::rateLabel(sr) + " vs 44.1k" == fields[3]) row.rate = sr;
+        INFO("baseline line " << raw);
+        REQUIRE(row.rate > 0.0);
+        if (keep(row)) rows.push_back(row);
+    }
+    return rows;
+}
+
+using VariantValues = std::vector<std::pair<Steinberg::Vst::ParamID, double>>;  // normalized
+
+/// One stage removed: values written into both morph endpoints of the scenario's state, and the engine seams.
+struct StageVariant {
+    std::string name;
+    VariantValues values;
+    K::ProfundumEngineSeams seams{};
+};
+
+VariantValues joined(std::initializer_list<VariantValues> parts) {
+    VariantValues out;
+    for (const auto& p : parts) out.insert(out.end(), p.begin(), p.end());
+    return out;
+}
+VariantValues charOff() { return {{P::kCharacterAmountId, plainNorm(P::kCharacterAmountId, 0.0)}}; }
+VariantValues foldOff() { return {{P::kFoldAmountId, plainNorm(P::kFoldAmountId, 0.0)}}; }
+VariantValues crushToTube() { return {{P::kCharacterId, 0.0}}; }  // list index 0: Tube, the same Amount
+VariantValues motionOff() {
+    return {{P::kMotionAmountId, plainNorm(P::kMotionAmountId, 0.0)},
+            {P::kMorphModSourceId, 0.0},  // Off
+            {P::kFieldMotionDepthId, plainNorm(P::kFieldMotionDepthId, 0.0)}};
+}
+VariantValues dynNeutral() {
+    return {{P::kDynamicsTransientAttackId, plainNorm(P::kDynamicsTransientAttackId, 0.0)},
+            {P::kDynamicsTransientSustainId, plainNorm(P::kDynamicsTransientSustainId, 0.0)}};
+}
+VariantValues fieldSolid() {
+    return {{P::kFieldImageModeId, 0.0},  // SOLID
+            {P::kFieldSpreadId, plainNorm(P::kFieldSpreadId, 0.0)},
+            {P::kFieldMotionDepthId, plainNorm(P::kFieldMotionDepthId, 0.0)}};
+}
+VariantValues dropOff() { return {{P::kDropAmountId, plainNorm(P::kDropAmountId, 0.0)}}; }
+VariantValues anchorOff() { return {{P::kAnchorLevelId, plainNorm(P::kAnchorLevelId, 0.0)}}; }
+K::ProfundumEngineSeams linearCore() {  // the core's excitation mix 0 (profundum_voice.h, forceLinearCore)
+    K::ProfundumEngineSeams s;
+    s.forceLinearCore = true;
+    return s;
+}
+K::ProfundumEngineSeams detachedAnchor() {
+    K::ProfundumEngineSeams s;
+    s.anchorDetached = true;
+    return s;
+}
+
+/// The scenario's state with `values` in both morph endpoints, written by the real Processor (its getState, the one
+/// writer): Edit Target A, the values, Edit Target B, the values again (an Edit Target step re-delivers equal values,
+/// processor.cpp Processor::retargets), then the Edit Target the state had.
+std::string variantState(const T::ProbeScenario& sc, const VariantValues& values) {
+    const D::ParamInfo before = D::resolveParamInfo<P::Controller>(sc.stateChunk);
+    const D::ParamFacts* target = D::findParam(before, P::kMorphEditTargetId);
+    REQUIRE(target != nullptr);
+    T::ProbeScenario e;
+    e.named(sc.name + " (variant state)").lasting(0.25);
+    e.stateChunk = sc.stateChunk;
+    e.param(0.0, P::kMorphEditTargetId, 0.0);
+    for (const auto& [id, v] : values) e.param(0.05, id, v);
+    e.param(0.1, P::kMorphEditTargetId, 1.0);
+    for (const auto& [id, v] : values) e.param(0.15, id, v);
+    e.param(0.2, P::kMorphEditTargetId, target->initial);
+    const D::MidiMap mm = D::midiMapFor({e}, D::resolveMidiMap<P::Controller>);
+    const D::Timeline tl = D::buildTimeline(e, D::kRefRate, mm, before);
+    Hooks hooks;
+    hooks.plugin = "profundum";
+    D::Instance<P::Controller, P::Processor> inst(hooks);
+    REQUIRE(inst.loadState(e.stateChunk));
+    REQUIRE(inst.configure(D::kRefRate, 512));
+    const D::Render r = inst.play(tl, e, D::cutPlan(512));
+    REQUIRE(r.processErrors == 0);
+    std::string out = inst.saveState();
+    REQUIRE_FALSE(out.empty());
+    // The endpoint the restored Edit Target shows holds every value.
+    const D::ParamInfo after = D::resolveParamInfo<P::Controller>(out);
+    for (const auto& [id, v] : values) {
+        const D::ParamFacts* p = D::findParam(after, id);
+        INFO("variant value of parameter " << id);
+        REQUIRE(p != nullptr);
+        CHECK(std::fabs(p->initial - v) < 1e-4);
+    }
+    return out;
+}
+
+T::ProbeScenario withVariant(const T::ProbeScenario& sc, const StageVariant& v) {
+    if (v.values.empty()) return sc;
+    T::ProbeScenario out = sc;
+    // The variant's values hold for the whole render: the scenario's own points on those IDs are dropped.
+    std::erase_if(out.steps, [&v](const auto& s) {
+        return std::any_of(v.values.begin(), v.values.end(), [&s](const auto& kv) { return kv.first == s.id; });
+    });
+    out.stateChunk = variantState(sc, v.values);
+    return out;
+}
+
+std::string shown(const Judged& j) { return j.measured ? D::fmt(j.value, 4) + (j.bad() ? "!" : "") : j.detail; }
+
+/// Every row of `rows` re-measured under each variant (the first: nothing removed). The first variant prints the
+/// ATTRIBUTION / STALE line per row; every variant prints one VARIANT line per row: the row's metric at the processor
+/// output, the first tap in signal order that breaks the bar, and the metric at every tap. Returns the ATTRIBUTION lines.
+std::size_t attributeVariants(const std::string& group, const std::vector<FindingRow>& rows,
+                              const std::vector<StageVariant>& variants) {
+    REQUIRE_FALSE(variants.empty());
+    std::vector<std::string> subjects;
+    for (const auto& r : rows)
+        if (std::find(subjects.begin(), subjects.end(), r.subject) == subjects.end()) subjects.push_back(r.subject);
+    std::size_t lines = 0;
+    for (const auto& subject : subjects) {
+        std::vector<const FindingRow*> mine;
+        std::vector<double> rates;
+        for (const auto& r : rows) {
+            if (r.subject != subject) continue;
+            mine.push_back(&r);
+            rates.push_back(r.rate);
+        }
+        std::sort(rates.begin(), rates.end());
+        rates.erase(std::unique(rates.begin(), rates.end()), rates.end());
+        const T::ProbeScenario sc = scenarioOf(subject);
+        for (std::size_t vi = 0; vi < variants.size(); ++vi) {
+            const StageVariant& v = variants[vi];
+            const T::ProbeScenario vsc = withVariant(sc, v);
+            const StageRun ref = renderStages(vsc, D::kRefRate, v.seams, true);
+            std::map<double, StageRun> runs;
+            for (double sr : rates) runs.emplace(sr, renderStages(vsc, sr, v.seams, true));
+            if (vi == 0) {
+                // The limiter's input (dc) and output (out) levels: its gain reduction at each rate.
+                for (const StageRun* run : std::array<const StageRun*, 3>{&ref, &runs.begin()->second,
+                                                                          &runs.rbegin()->second}) {
+                    const D::Features& in = run->tap[kDc];
+                    const D::Features& out = run->tap[kOut];
+                    std::cout << "LEVELS " << group << " " << subject << " " << D::rateLabel(run->sampleRate)
+                              << ": dc peak " << D::fmt(in.peakDb, 4) << " rms " << D::fmt(in.rmsDb, 4) << " | out peak "
+                              << D::fmt(out.peakDb, 4) << " rms " << D::fmt(out.rmsDb, 4) << " | limiter rms "
+                              << D::fmt(out.rmsDb - in.rmsDb, 4) << " dB\n";
+                }
+            }
+            for (const FindingRow* row : mine) {
+                const StageRun& run = runs.at(row->rate);
+                const Judged atProc = judge(row->metric, run.tap[kProc], ref.tap[kProc]);
+                const std::size_t first = firstBreaking(row->metric, run, ref);
+                const std::string where = subject + " " + row->metric + " " + D::rateLabel(row->rate);
+                if (vi == 0) {
+                    std::cout << "ATTRIBUTION " << group << " " << where << ": ";
+                    if (atProc.verdict == "ok")
+                        std::cout << "STALE";
+                    else
+                        std::cout << (first < kTapCount ? std::string(kTapNames[first]) : "none breaks (" + atProc.verdict + ")");
+                    std::cout << " (proc " << shown(atProc) << " " << atProc.detail << ", bar " << D::fmt(atProc.bar, 3)
+                              << ")  # " << row->label << "\n";
+                    ++lines;
+                }
+                std::cout << "VARIANT " << group << " " << v.name << " " << where << ": proc " << shown(atProc) << " ("
+                          << atProc.detail << "), first " << (first < kTapCount ? kTapNames[first] : "none") << " |";
+                for (std::size_t t = 0; t < kProc; ++t)
+                    std::cout << " " << kTapNames[t] << "=" << shown(judge(row->metric, run.tap[t], ref.tap[t]));
+                std::cout << "\n";
+            }
+            std::cout.flush();
+        }
+    }
+    return lines;
+}
+
+/// Every tap of one probe rate render (renderStages' render, 512-sample blocks) as a mono signal ((L + R) / 2).
+std::array<std::vector<float>, kTapCount> tapMonos(const T::ProbeScenario& sc, double sr,
+                                                   const K::ProfundumEngineSeams& seams) {
+    const D::MidiMap mm = D::midiMapFor({sc}, D::resolveMidiMap<P::Controller>);
+    const D::ParamInfo info = D::resolveParamInfo<P::Controller>(sc.stateChunk);
+    const D::Timeline tl = D::buildTimeline(sc, sr, mm, info);
+    RateStageCapture cap(static_cast<std::size_t>(sc.duration * sr) + 8192);
+    Hooks hooks;
+    hooks.plugin = "profundum";
+    hooks.prepareInstance = [&](P::Processor& p) {
+        p.setEngineSeamsForTest(seams);
+        p.setEngineObserverForTest(&cap);
+    };
+    const D::Render got = D::freshRender(hooks, sc, tl, sr, D::cutPlan(512));
+    REQUIRE(got.processErrors == 0);
+    REQUIRE(got.nonFinite == std::size_t{0});
+    std::array<std::vector<float>, kTapCount> out;
+    for (std::size_t t = 0; t < kTapCount; ++t) {
+        const D::Render r = cap.tapRender(t, got);
+        REQUIRE(r.channels.size() >= std::size_t{2});
+        out[t].assign(r.length(), 0.0f);
+        for (std::size_t i = 0; i < r.length(); ++i) out[t][i] = 0.5f * (r.channels[0][i] + r.channels[1][i]);
+    }
+    return out;
+}
+
+/// The energy of x over [t0, t0 + 0.5 s) (Hann) from 20 Hz to 16 kHz on the DFT grid of the window (2 Hz), split
+/// into the harmonics of f0 (within 5 Hz of k f0) and the rest: the inharmonic share in dB (inharmonic - harmonic).
+/// A harmonic source's aliases land between its harmonics (fs mod f0 != 0 at every rate for A1).
+double inharmonicShareDb(const std::vector<float>& x, double sr, double f0, double t0) {
+    constexpr double kWindow = 0.5;
+    const auto n0 = static_cast<std::size_t>(std::llround(t0 * sr));
+    const auto n = static_cast<std::size_t>(std::llround(kWindow * sr));
+    REQUIRE(n0 + n <= x.size());
+    std::vector<double> w(n);
+    for (std::size_t i = 0; i < n; ++i)
+        w[i] = static_cast<double>(x[n0 + i]) *
+               (0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(n)));
+    double harmonic = 0.0;
+    double inharmonic = 0.0;
+    for (double f = 20.0; f < 16000.0; f += 1.0 / kWindow) {
+        const double c = 2.0 * std::cos(2.0 * std::numbers::pi * f / sr);
+        double s1 = 0.0;
+        double s2 = 0.0;
+        for (const double v : w) {
+            const double s = v + c * s1 - s2;
+            s2 = s1;
+            s1 = s;
+        }
+        const double p = s1 * s1 + s2 * s2 - c * s1 * s2;
+        const double k = std::round(f / f0);
+        if (k >= 1.0 && std::fabs(f - k * f0) <= 5.0)
+            harmonic += p;
+        else
+            inharmonic += p;
+    }
+    REQUIRE(harmonic > 0.0);
+    return 10.0 * std::log10(std::max(inharmonic, 1e-300) / harmonic);
+}
+
+double meanOver(const std::vector<float>& x, double sr, double t0, double t1) {
+    const auto a = static_cast<std::size_t>(std::llround(t0 * sr));
+    const auto b = std::min(x.size(), static_cast<std::size_t>(std::llround(t1 * sr)));
+    REQUIRE(a < b);
+    double s = 0.0;
+    for (std::size_t i = a; i < b; ++i) s += static_cast<double>(x[i]);
+    return s / static_cast<double>(b - a);
+}
+
+std::string dbOf(double v) { return D::fmt(20.0 * std::log10(std::max(std::fabs(v), 1e-12)), 4); }
+
+/// The variants of the presets whose Character is Crush (Punch Anchor, Envelope Restart): the brief's drive / fold off,
+/// each nonlinear stage alone, and the Crush algorithm swapped for Tube at the same Amount.
+std::vector<StageVariant> crushVariants() {
+    return {{.name = "none"},
+            {.name = "fold-off", .values = foldOff()},
+            {.name = "char-off", .values = charOff()},
+            {.name = "crush-to-tube", .values = crushToTube()},
+            {.name = "excitation-off", .seams = linearCore()},
+            {.name = "motion-morph-off", .values = motionOff()},
+            {.name = "excitation-alone", .values = joined({foldOff(), charOff()})},
+            {.name = "excitation-alone-drive-min",  // Excitation Drive 0: -12 dB (profundum_core.h excitationDriveLaw)
+             .values = joined({foldOff(), charOff(), {{P::kCoreExcitationDriveId, 0.0}}})},
+            {.name = "fold-alone", .values = charOff(), .seams = linearCore()},
+            {.name = "crush-alone", .values = foldOff(), .seams = linearCore()},
+            {.name = "fold-char-excitation-off", .values = joined({foldOff(), charOff()}), .seams = linearCore()},
+            {.name = "fold-char-excitation-off-shape-hollow",
+             .values = joined({foldOff(), charOff(), {{P::kFoldShapeId, 0.5}}}),  // SHAPE 0.5: HOLLOW, linear
+             .seams = linearCore()}};
+}
+
+/// The core and Character taps' inharmonic share (aliases between the harmonics of A1) at 44.1 / 48 / 96 / 192 kHz,
+/// with the core's excitation on and off, over 0.3 - 0.8 s of the held note.
+void printAliasShares(const std::string& group, const std::string& subject) {
+    const T::ProbeScenario sc = scenarioOf(subject);
+    for (const StageVariant& v : {StageVariant{.name = "none"}, StageVariant{.name = "excitation-off", .seams = linearCore()},
+                                  StageVariant{.name = "excitation-alone", .values = joined({foldOff(), charOff()})}}) {
+        const T::ProbeScenario vsc = withVariant(sc, v);
+        for (double sr : {44100.0, 48000.0, 96000.0, 192000.0}) {
+            const auto taps = tapMonos(vsc, sr, v.seams);
+            std::cout << "ALIAS " << group << " " << v.name << " " << subject << " " << D::rateLabel(sr)
+                      << ": inharmonic share core " << D::fmt(inharmonicShareDb(taps[kCore], sr, hz(kA1), 0.3), 4)
+                      << " dB, char " << D::fmt(inharmonicShareDb(taps[kChar], sr, hz(kA1), 0.3), 4) << " dB, proc "
+                      << D::fmt(inharmonicShareDb(taps[kProc], sr, hz(kA1), 0.3), 4) << " dB\n";
+            std::cout.flush();
+        }
+    }
+}
+
+/// The mean (DC) of every tap over the second half of the scenario's last note, and the dc tap's mean over the first
+/// 100 ms after it: the DC the output DC blocker turns into its tail.
+void printDcLevels(const std::string& group, const std::vector<FindingRow>& rows) {
+    std::vector<std::string> subjects;
+    for (const auto& r : rows)
+        if (std::find(subjects.begin(), subjects.end(), r.subject) == subjects.end()) subjects.push_back(r.subject);
+    for (const auto& subject : subjects) {
+        const T::ProbeScenario sc = scenarioOf(subject);
+        REQUIRE_FALSE(sc.notes.empty());
+        const double t0 = sc.notes.back().time + 0.5 * sc.notes.back().length;
+        const double t1 = sc.notes.back().time + sc.notes.back().length;
+        for (double sr : kRates) {
+            const auto taps = tapMonos(sc, sr, {});
+            std::cout << "DCLEVEL " << group << " " << subject << " " << D::rateLabel(sr) << ": mean dBFS over "
+                      << D::fmt(t0, 3) << "-" << D::fmt(t1, 3) << " s:";
+            for (std::size_t t = 0; t < kProc; ++t) std::cout << " " << kTapNames[t] << "=" << dbOf(meanOver(taps[t], sr, t0, t1));
+            std::cout << " | dc after note-off " << dbOf(meanOver(taps[kDc], sr, t1, t1 + 0.1)) << "\n";
+            // The field and dc taps from the note-off on: the largest |x| per 10 ms, in dB re the tap's peak.
+            for (const std::size_t t : {kField, kDc}) {
+                double peak = 0.0;
+                for (const float x : taps[t]) peak = std::max(peak, std::fabs(static_cast<double>(x)));
+                REQUIRE(peak > 0.0);
+                std::cout << "TAILTRACE " << group << " " << subject << " " << D::rateLabel(sr) << " " << kTapNames[t] << ":";
+                for (int k = 0; k < 25; ++k) {
+                    const auto a = static_cast<std::size_t>(std::llround((t1 + 0.01 * k) * sr));
+                    const auto b = std::min(taps[t].size(), static_cast<std::size_t>(std::llround((t1 + 0.01 * (k + 1)) * sr)));
+                    double m = 0.0;
+                    for (std::size_t i = a; i < b; ++i) m = std::max(m, std::fabs(static_cast<double>(taps[t][i])));
+                    std::cout << " " << dbOf(m / peak);
+                }
+                // Where the sound stops: the last non-zero sample after the note-off and its value re the peak.
+                std::size_t last = 0;
+                for (auto i = static_cast<std::size_t>(std::llround(t1 * sr)); i < taps[t].size(); ++i)
+                    if (taps[t][i] != 0.0f) last = i;
+                std::cout << " | last non-zero at +" << D::fmt(1000.0 * (static_cast<double>(last) / sr - t1), 5)
+                          << " ms, " << dbOf(static_cast<double>(taps[t][last]) / peak) << " dB\n";
+            }
+            std::cout.flush();
+        }
+    }
+}
+
+/// The variants of the envelope-time rows: the motion and morph modulators off (the brief), the transient shaper
+/// neutral, and every nonlinear stage off (fold, Character, the core's excitation).
+std::vector<StageVariant> envelopeVariants() {
+    return {{.name = "none"},
+            {.name = "motion-morph-off", .values = motionOff()},
+            {.name = "dyn-neutral", .values = dynNeutral()},
+            {.name = "ceiling-0dbtp", .values = {{P::kOutputCeilingId, 1.0}}},  // the limiter works less
+            {.name = "fold-char-excitation-off", .values = joined({foldOff(), charOff()}), .seams = linearCore()}};
+}
+
+bool isEnvelopeMetric(const std::string& m) { return m == "attack_ms" || m == "decay_ms" || m == "release_ms"; }
+
+// The envelope-time sub-groups: G3a the "dropped pitch" presets (fix-plan T9.31), G3b the window-dominated rest.
+constexpr std::array<std::string_view, 5> kDroppedPitchPresets{"preset:Kicks/Rebound Kick", "preset:Kicks/Techno Kick",
+                                                               "preset:Plucked/Slow Fall", "preset:Plucked/Rebound",
+                                                               "preset:Kicks/Sub Boom"};
+constexpr std::array<std::string_view, 4> kWindowPresetsFirst{"preset:Animated/Tidal Fold", "preset:Harmonic/Dark To Bright",
+                                                              "preset:Driven/Poly Ignition", "preset:Harmonic/Wide Harmonics"};
+// Not in this task's envelope groups: Pressure Front (the split-sum group, T9.30), Punch Anchor and Envelope Restart
+// (their own cases, every row).
+constexpr std::array<std::string_view, 3> kEnvelopeExcluded{"preset:Harmonic/Pressure Front", "preset:Plucked/Punch Anchor",
+                                                            "preset:Harmonic/Envelope Restart"};
+
+template <std::size_t N>
+bool listed(const std::array<std::string_view, N>& list, std::string_view s) {
+    return std::find(list.begin(), list.end(), s) != list.end();
+}
+
+void runEnvelopeGroup(const std::string& group, const std::function<bool(const std::string&)>& inGroup) {
+    const std::vector<FindingRow> rows = rateRowsWhere([&](const FindingRow& r) {
+        return r.subject.starts_with("preset:") && isEnvelopeMetric(r.metric) && !listed(kEnvelopeExcluded, r.subject) &&
+               inGroup(r.subject);
+    });
+    CHECK(attributeVariants(group, rows, envelopeVariants()) == rows.size());
+}
+
 }  // namespace
 
 // BR-230 (VERIFY-FIRST): the drop scenario's second note (E1 at 1.3 s) opens its gate at the same time after the event
@@ -537,4 +952,65 @@ TEST_CASE("Profundum_RateStageAttribution_AllRows", "[profundum][sample_rate][at
             std::find(subjects.begin(), subjects.end(), r.subject) == subjects.end())
             subjects.push_back(r.subject);
     attribute(subjects, {}, true);
+}
+
+// ---- T9.31 (RULE-1210-OPEN-PROFUNDUM-RATE-ATTRIBUTION): the sub-groups with stages removed ----
+// Each case re-measures every listed rate row of its sub-group (any label) with nothing removed and under each
+// stage-removal variant (StageVariant: values written into both morph endpoints by the Processor, plus engine seams),
+// and prints ATTRIBUTION / STALE and VARIANT lines. They assert B4 (renderStages) and that every row in scope produced
+// its ATTRIBUTION line; the printed lines are the record. [long]: one render per subject, rate and variant.
+
+TEST_CASE("Profundum_RateStageRemoval_EnvelopeRestart", "[profundum][sample_rate][attribution][long]") {
+    const auto rows = rateRowsWhere([](const FindingRow& r) { return r.subject == "preset:Harmonic/Envelope Restart"; });
+    CHECK(attributeVariants("envelope-restart", rows, crushVariants()) == rows.size());
+    printAliasShares("envelope-restart", "preset:Harmonic/Envelope Restart");
+}
+
+TEST_CASE("Profundum_RateStageRemoval_PunchAnchor", "[profundum][sample_rate][attribution][long]") {
+    const auto rows = rateRowsWhere([](const FindingRow& r) { return r.subject == "preset:Plucked/Punch Anchor"; });
+    CHECK(attributeVariants("punch-anchor", rows, crushVariants()) == rows.size());
+    printAliasShares("punch-anchor", "preset:Plucked/Punch Anchor");
+}
+
+TEST_CASE("Profundum_RateStageRemoval_EnvelopeDroppedPitch", "[profundum][sample_rate][attribution][long]") {
+    runEnvelopeGroup("envelope-dropped-pitch", [](const std::string& s) { return listed(kDroppedPitchPresets, s); });
+}
+
+TEST_CASE("Profundum_RateStageRemoval_EnvelopeWindowFirst", "[profundum][sample_rate][attribution][long]") {
+    runEnvelopeGroup("envelope-window", [](const std::string& s) { return listed(kWindowPresetsFirst, s); });
+}
+
+TEST_CASE("Profundum_RateStageRemoval_EnvelopeWindowRest", "[profundum][sample_rate][attribution][long]") {
+    runEnvelopeGroup("envelope-window", [](const std::string& s) {
+        return !listed(kDroppedPitchPresets, s) && !listed(kWindowPresetsFirst, s);
+    });
+}
+
+// The 44.1 kHz tail outlier: the dynamics, the stereo field, the Anchor and the nonlinear stages removed in turn.
+TEST_CASE("Profundum_RateStageRemoval_Tail", "[profundum][sample_rate][attribution][long]") {
+    const auto rows = rateRowsWhere([](const FindingRow& r) { return r.metric == "tail_minus60_ms"; });
+    const std::vector<StageVariant> variants{
+        {.name = "none"},
+        {.name = "dyn-neutral", .values = dynNeutral()},
+        {.name = "field-solid", .values = fieldSolid()},
+        {.name = "anchor-detached", .seams = detachedAnchor()},
+        {.name = "fold-char-excitation-off", .values = joined({foldOff(), charOff()}), .seams = linearCore()}};
+    CHECK(attributeVariants("tail", rows, variants) == rows.size());
+    printDcLevels("tail", rows);
+}
+
+// The drop scenario: the drop, the Character and fold, the core's excitation removed in turn, and the bank alone.
+TEST_CASE("Profundum_RateStageRemoval_Drop", "[profundum][sample_rate][attribution][long]") {
+    const auto rows = rateRowsWhere([](const FindingRow& r) { return r.subject == "drop"; });
+    K::ProfundumEngineSeams alone = linearCore();
+    alone.anchorDetached = true;
+    const std::vector<StageVariant> variants{
+        {.name = "none"},
+        {.name = "drop-off", .values = dropOff()},
+        {.name = "lock-bypassed", .values = {{P::kAnchorModeId, listNorm(P::kAnchorModeId, 1)}}},  // Follow
+        {.name = "drop-on-anchor-off", .values = anchorOff(), .seams = detachedAnchor()},
+        {.name = "fold-char-off", .values = joined({foldOff(), charOff()})},
+        {.name = "excitation-off", .seams = linearCore()},
+        {.name = "bank-alone", .values = joined({foldOff(), charOff(), anchorOff()}), .seams = alone}};
+    CHECK(attributeVariants("drop", rows, variants) == rows.size());
 }

@@ -1219,7 +1219,11 @@ private:
             }
             const auto v = static_cast<std::size_t>(slot);
             nonFinitePending_ &= ~voiceBit(v);
+            // The reset returns the body's bypass flag to its default (design
+            // 2.20) and no parameter push follows: re-apply the requested flag.
+            const bool bodyBypass = voices_[v].body().isResonatorBypass();
             voices_[v].reset();
+            voices_[v].setBodyResonatorBypass(bodyBypass);
             ++nonFiniteRecoveries_;
             // FR-030a: the reset emptied that voice's capture ring and cleared
             // its freeze oscillator (atmosphere_engine.h:525-590), so a latched
@@ -1477,8 +1481,13 @@ private:
     /// reset entry points; noteOn() starts the incoming note. All three run
     /// synchronously inside SeraphisEngine::noteOn, i.e. inside one block.
     void teardownAndStart(std::size_t i, float frequencyHz, float velocity) noexcept {
+        // ContinuousBody::reset() returns the resonator-bypass flag to its
+        // default (design 2.20); no parameter push follows a steal, so the
+        // requested flag is re-applied here.
+        const bool bodyBypass = voices_[i].body().isResonatorBypass();
         voices_[i].silence();
         voices_[i].resetForSteal();
+        voices_[i].setBodyResonatorBypass(bodyBypass);
         voices_[i].noteOn(frequencyHz, velocity);
         // FR-030a: both calls above reach AtmosphereEngine::reset(), which empties
         // the capture ring and clears the freeze oscillator
