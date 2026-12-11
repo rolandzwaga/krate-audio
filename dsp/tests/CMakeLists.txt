@@ -867,6 +867,7 @@ add_executable(dsp_effects_tests
     unit/effects/bbd_delay_test.cpp
     unit/effects/iterum_engine_partition_test.cpp
     unit/effects/digital_delay_test.cpp
+    unit/effects/digital_delay_reset_test.cpp   # block-rate T6.4: reset equals fresh (BR-161)
     unit/effects/digital_width_processing_test.cpp
     unit/effects/digital_delay_age0_ramping_test.cpp
     unit/effects/ping_pong_delay_test.cpp

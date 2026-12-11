@@ -3181,3 +3181,124 @@ TEST_CASE("RuinaeEffectsChain delay type switch renders the same for every call 
         CHECK(maxDiff <= 1e-4f * peak);
     }
 }
+
+// =============================================================================
+// BR-179: a chain re-prepared after use renders like a fresh chain
+// =============================================================================
+// The host re-runs setupProcessing (another rate or block size) on a live
+// instance: the chain's prepare() must leave it as a never-used chain is, so the
+// processor's first block glides from the same construction values in both
+// (design 2.20, ruling R20 (a): the fresh render is the reference).
+
+namespace {
+
+struct Br179Scenario {
+    RuinaeDelayType type = RuinaeDelayType::Digital;
+    bool synced = false;  ///< delay time from a note value at the tempo
+    bool reverb = false;
+};
+
+/// The setters the processor's first block calls (applyParamsToEngine order:
+/// FX enables, delay, reverb, then the tempo-dependent delay time).
+void applyBr179Scenario(RuinaeEffectsChain& chain, const Br179Scenario& s, double tempo) {
+    chain.setDelayEnabled(true);
+    chain.setReverbEnabled(s.reverb);
+    chain.setModulationType(ModulationType::None);
+    chain.setDelayType(s.type);
+    chain.setDelayFeedback(0.5f);
+    chain.setDelayMix(0.4f);
+    ReverbParams rp;
+    rp.roomSize = 0.7f;
+    rp.mix = 0.35f;
+    chain.setReverbParams(rp);
+    chain.setReverbType(0);
+    chain.setDelayTempo(tempo);
+    chain.setDelayTime(s.synced ? dropdownToDelayMs(kNoteValueDefaultIndex, tempo) : 300.0f);
+}
+
+/// 1.5 s: a 50 ms 440 Hz burst, then silence, the scenario applied before every block.
+std::vector<float> renderBr179(RuinaeEffectsChain& chain, const Br179Scenario& s, double tempo,
+                               double sampleRate, size_t blockSize) {
+    const auto total = static_cast<size_t>(1.5 * sampleRate);
+    const auto burst = static_cast<size_t>(0.05 * sampleRate);
+    std::vector<float> out(2 * total, 0.0f);
+    std::vector<float> left(blockSize);
+    std::vector<float> right(blockSize);
+    for (size_t start = 0; start < total; start += blockSize) {
+        const size_t n = std::min(blockSize, total - start);
+        for (size_t i = 0; i < n; ++i) {
+            const size_t k = start + i;
+            const float x = k < burst ? 0.5f * std::sin(2.0f * 3.14159265358979323846f * 440.0f *
+                                                        static_cast<float>(static_cast<double>(k) / sampleRate))
+                                      : 0.0f;
+            left[i] = x;
+            right[i] = x;
+        }
+        applyBr179Scenario(chain, s, tempo);
+        chain.processBlock(left.data(), right.data(), n);
+        std::copy_n(left.data(), n, out.data() + start);
+        std::copy_n(right.data(), n, out.data() + total + start);
+    }
+    return out;
+}
+
+void checkReprepareMatchesFresh(const Br179Scenario& s, double tempo, double sampleRate,
+                                size_t blockSize) {
+    // Chain A: played at 44.1 kHz / 512, then set up again.
+    RuinaeEffectsChain used;
+    used.prepare(kSampleRate, kBlockSize);
+    used.reset();
+    (void)renderBr179(used, s, tempo, kSampleRate, kBlockSize);
+    used.prepare(sampleRate, blockSize);
+    used.reset();
+
+    // Chain B: fresh at the new setup.
+    RuinaeEffectsChain fresh;
+    fresh.prepare(sampleRate, blockSize);
+    fresh.reset();
+
+    const auto a = renderBr179(used, s, tempo, sampleRate, blockSize);
+    const auto b = renderBr179(fresh, s, tempo, sampleRate, blockSize);
+    const size_t total = b.size() / 2;
+    const float peak = peakAbsolute(b.data(), b.size());
+    REQUIRE(peak > 0.01f);
+    float maxDiff = 0.0f;
+    size_t worst = 0;
+    size_t first = b.size();
+    for (size_t i = 0; i < b.size(); ++i) {
+        const float d = std::abs(a[i] - b[i]);
+        if (d > maxDiff) {
+            maxDiff = d;
+            worst = i;
+        }
+        if (first == b.size() && d > 1e-4f * peak) first = i;
+    }
+    INFO("re-setup " << sampleRate << " Hz / " << blockSize << ": max |A - B| " << maxDiff
+                     << " at sample " << (worst % total) << " ("
+                     << static_cast<double>(worst % total) / sampleRate << " s), first over bar at "
+                     << (first == b.size() ? -1.0 : static_cast<double>(first % total) / sampleRate)
+                     << " s, peak " << peak << " (" << linearToDbFS(maxDiff / peak) << " dB re peak)");
+    CHECK(maxDiff <= 1e-4f * peak);
+}
+
+} // anonymous namespace
+
+TEST_CASE("RuinaeEffectsChain: prepare after use renders like a fresh chain (BR-179)",
+          "[systems][ruinae_effects_chain][reconfigure][BR-179]") {
+    auto check = [](const Br179Scenario& s, double tempo) {
+        checkReprepareMatchesFresh(s, tempo, 44100.0, 8192);
+        checkReprepareMatchesFresh(s, tempo, 96000.0, 64);
+    };
+    SECTION("Digital, free time") {
+        check({.type = RuinaeDelayType::Digital}, 120.0);
+    }
+    SECTION("Digital, synced time") {
+        check({.type = RuinaeDelayType::Digital, .synced = true}, 132.0);
+    }
+    SECTION("PingPong") {
+        check({.type = RuinaeDelayType::PingPong}, 120.0);
+    }
+    SECTION("Digital with the reverb on") {
+        check({.type = RuinaeDelayType::Digital, .reverb = true}, 120.0);
+    }
+}

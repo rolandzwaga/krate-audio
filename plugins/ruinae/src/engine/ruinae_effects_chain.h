@@ -41,6 +41,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <memory>
 #include <utility>
 #include <vector>
 #include <cstdint>
@@ -119,6 +120,7 @@ public:
     /// @param sampleRate Sample rate in Hz
     /// @param maxBlockSize Maximum samples per processBlock() call
     void prepare(double sampleRate, size_t maxBlockSize) noexcept {
+        restoreConstructionState();
         sampleRate_ = sampleRate;
         maxBlockSize_ = maxBlockSize;
 
@@ -1610,6 +1612,85 @@ private:
             modTypePending_ = false;
             startModCrossfade(pendingModType_);
         }
+    }
+
+    /// @brief Return everything a setter (or processChunk) writes to its
+    /// construction value. prepare() calls it first (BR-179, design 2.20,
+    /// ruling R20 (a)): a chain re-prepared after use then snaps its smoothers to
+    /// the values a never-used chain holds and glides from them on the first
+    /// block, exactly as a fresh chain does. The fresh render is the reference;
+    /// on a fresh chain this is a no-op.
+    ///
+    /// The sub-processors are re-created in place: their parameters AND their
+    /// run flags (FeedbackNetwork::hasProcessed_, DigitalDelay::networkPrimed_)
+    /// return to a never-used object's, and prepare() re-allocates their buffers
+    /// right after. NOT real-time safe: this must never move into reset(), which
+    /// also runs on the audio thread (preset snapshot) and keeps the held values.
+    void restoreConstructionState() noexcept {
+        std::destroy_at(&phaser_);
+        std::construct_at(&phaser_);
+        std::destroy_at(&flanger_);
+        std::construct_at(&flanger_);
+        std::destroy_at(&chorus_);
+        std::construct_at(&chorus_);
+        std::destroy_at(&digitalDelay_);
+        std::construct_at(&digitalDelay_);
+        std::destroy_at(&tapeDelay_);
+        std::construct_at(&tapeDelay_);
+        std::destroy_at(&pingPongDelay_);
+        std::construct_at(&pingPongDelay_);
+        std::destroy_at(&granularDelay_);
+        std::construct_at(&granularDelay_);
+        std::destroy_at(&spectralDelay_);
+        std::construct_at(&spectralDelay_);
+        std::destroy_at(&harmonizer_);
+        std::construct_at(&harmonizer_);
+        std::destroy_at(&reverb_);
+        std::construct_at(&reverb_);
+        std::destroy_at(&fdnReverb_);
+        std::construct_at(&fdnReverb_);
+
+        // The scalars, in declaration order (prepare() assigns the rest itself).
+        tempoBPM_ = 120.0;
+        delayEnabled_ = false;
+        reverbEnabled_ = false;
+        harmonizerEnabled_ = false;
+        harmonizerNeedsPrime_ = false;
+        activeModType_ = ModulationType::None;
+        incomingModType_ = ModulationType::None;
+        modCrossfading_ = false;
+        modCrossfadeAlpha_ = 0.0f;
+        modCrossfadeIncrement_ = 0.0f;
+        pendingModType_ = ModulationType::None;
+        modTypePending_ = false;
+        modPreWarming_ = false;
+        modPreWarmRemaining_ = 0;
+        activeDelayType_ = RuinaeDelayType::Digital;
+        incomingDelayType_ = RuinaeDelayType::Digital;
+        crossfading_ = false;
+        crossfadeAlpha_ = 0.0f;
+        crossfadeIncrement_ = 0.0f;
+        preWarming_ = false;
+        preWarmRemaining_ = 0;
+        preWarmElapsed_ = 0;
+        currentDelayTimeMs_ = 50.0f;
+        delayFadeState_ = SlotFadeState::Off;
+        reverbFadeState_ = SlotFadeState::Off;
+        delayFadeAlpha_ = 0.0f;
+        reverbFadeAlpha_ = 0.0f;
+        slotFadeIncrement_ = 0.0f;
+        harmonizerFadeState_ = HarmonizerFadeState::Off;
+        harmonizerFadeAlpha_ = 0.0f;
+        harmonizerFadeIncrement_ = 0.0f;
+        lastReverbParams_ = ReverbParams{};
+        activeReverbType_ = 0;
+        incomingReverbType_ = 0;
+        pendingReverbType_ = -1;
+        reverbCrossfading_ = false;
+        reverbCrossfadeAlpha_ = 0.0f;
+        reverbCrossfadeIncrement_ = 0.0f;
+        userReverbMix_ = 0.3f;
+        userDelayMix_ = 1.0f;
     }
 
     // =========================================================================

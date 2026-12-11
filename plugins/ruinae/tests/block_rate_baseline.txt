@@ -1448,19 +1448,4 @@ Ruinae_BlockRate_Rate_osc-2_48k|osc-spectralfreeze|rate|48k vs 44.1k|band_distan
 Ruinae_BlockRate_Rate_osc-2_96k|osc-noise|rate|96k vs 44.1k|band_distance_db  # BR-043, BR-180
 Ruinae_BlockRate_Rate_osc-2_96k|osc-noise|rate|96k vs 44.1k|rms_db  # BR-043, BR-180
 Ruinae_BlockRate_Rate_osc-2_96k|osc-spectralfreeze|rate|96k vs 44.1k|band_distance_db  # BR-042
-Ruinae_BlockRate_Reconfigure_automation|automation|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-179
 Ruinae_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_fx-delay-digital|fx-delay-digital|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_fx-delay-digital|fx-delay-digital|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_fx-delay-digital|fx-delay-digital|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_fx-delay-digital|fx-delay-digital|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_fx-delay-digital|fx-delay-digital|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_transport|transport|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_transport|transport|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_transport|transport|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_transport|transport|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-179
-Ruinae_BlockRate_Reconfigure_transport|transport|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-179
