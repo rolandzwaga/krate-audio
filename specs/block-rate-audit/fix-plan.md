@@ -465,7 +465,7 @@ Tasks that stop for the user's ruling
 | T9.29 | after_verification | Innexus sc-feedback target (the 44.1 kHz level or its +4.27 dBFS overshoot); the sidechain release rows are re-read after T9.47 and each still red gets a fix task (R25 (b) is not used to keep them). | 44.1 kHz level is the target | the 44.1 kHz level is the target; release rows fixed, not tied to R25 (b) (pre-authorised default, 2026-12-11; standing same-sound rule) |
 | T9.30 | after_verification | Reopen BR-240 and align the split-sum bands (REFERENCE-SOUND), or keep it refuted and send the 63 rows to T9.31? | decided on the experiment's table | decided on the experiment's table; either way the rows are fixed (the alignment here, or T9.31's fix tasks) (pre-authorised default, 2026-12-11) |
 | T9.31 | after_result | Profundum sub-groups: a fix task per sub-group; the BR-114 ruled siblings are fixed with them, never joined to the ruling. | per sub-group | a fix task per sub-group (standing same-sound rule) |
-| T9.33 | after_result | Stochastic probe: time rows newly measured on the mean envelope that come out red, and scenarios whose two-set floor stays above half a bar at 64 seeds: a new finding with a fix task for the source? | a new finding with a fix task | a new finding with a fix task; never a baseline row or a moved bar (pre-authorised default, 2026-12-11) |
+| T9.33 | after_result | Stochastic probe: time rows newly measured on the mean envelope that come out red, and scenarios whose two-set floor stays above half a bar at 64 seeds: a new finding with a fix task for the source? | a new finding with a fix task | a new finding with a fix task; never a baseline row or a moved bar (pre-authorised default, 2026-12-11). Run 24 (run24-T9.33-r1, main loop under the standing authorisation): held for run 25 after T9.68 and T9.70; a row still red after the 44.1 kHz seed-set cache and the multi-burst attack definition is listed `# unassigned ruled 2026-12-11` with its own fix task (the phase-9 rule for exposed rows), never a moved bar |
 | T9.34 | after_verification | Coupled chaos presets still diverging on the 44.1 kHz grid: (a) coupling input decimated to 44.1 kHz; (b) coupled level quantised (REFERENCE-SOUND); (c) coupling moved off the attractor state (REFERENCE-SOUND). Rows red only from a cell fixed in samples: (d) the step at its exact host sample; (e) that engine's cell in 44.1 kHz time. | the first of (a), (b), (c) that closes the coupled rows; (d) | the first of (a), (b), (c) that closes the coupled rows; (d) (pre-authorised default, 2026-12-11): fix; no rate difference accepted |
 | T9.35 | after_verification | Ruinae Chaos oscillator (audio-rate chaos): (a) at 44.1 kHz through a resampler pair; (b) integrated on the 44.1 kHz grid and interpolated. | (a) | (a) (pre-authorised default, 2026-12-11) |
 | T9.36 | after_result | Vorago 48 kHz rows still red after the grid and the means: (a) attribute and a fix task per stage; (b) the state change at its own host sample, or Vorago's grid in 44.1 kHz time. | (a) | (a) (pre-authorised default, 2026-12-11): fix; no rate difference accepted |
@@ -4007,7 +4007,7 @@ MidiNoteDelay truncates the per-echo delay and multiplies it, so 44.1 kHz echoes
 
 - Findings: RULE-1210-OPEN-STOCHASTIC-MEANS-PROBE (Q9-A: Membrum 18 closed (exciter-clap 12, exciter-noiseburst 6); makes judgeable Ruinae 74 on 15 Noise-oscillator presets (24 with Noise as the only random source) and Vorago 116)
 - Flags: CROSS-PLUGIN IMPACT, BASELINE
-- Prerequisites: T9.2 (T9.24 measured in run 23; its verdict is in the brief)
+- Prerequisites: T9.2, T9.68, T9.70
 - Model: opus
 - Runs alone: yes
 - Ruling: after_result
@@ -4124,7 +4124,7 @@ Ruling Q9-C (a): the reported latency is padded to the 44.1 kHz time at every ra
 
 - Findings: RULE-1210-OPEN-ITERUM-DIGITAL-ERA-FOLDBACK (Q9-E: Iterum 11 (mode-digital 7, automation 4))
 - Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, BASELINE
-- Prerequisites: T9.8
+- Prerequisites: T9.8, T9.64
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -4215,7 +4215,7 @@ Ruling Q9-J (a) then (b): the estimator already interpolates (worst 0.0005 Hz on
 
 - Findings: ADOPT-T9.49 (no rows: the CHANGELOG lines of every phase-9 change)
 - Flags: none
-- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.14, T9.16, T9.18, T9.22, T9.23, T9.25, T9.26, T9.28, T9.29, T9.31, T9.32, T9.33, T9.42, T9.43, T9.46, T9.47, T9.50, T9.56, T9.57, T9.58, T9.59, T9.60
+- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.14, T9.16, T9.18, T9.22, T9.23, T9.25, T9.26, T9.28, T9.31, T9.32, T9.33, T9.42, T9.43, T9.46, T9.47, T9.50, T9.56, T9.57, T9.58, T9.59, T9.60, T9.61, T9.62, T9.63, T9.64, T9.65, T9.66, T9.67, T9.68, T9.69, T9.70
 - Model: sonnet
 - Runs alone: no
 - Ruling: none
@@ -4328,6 +4328,136 @@ T9.24 (run 23) confirmed the Friction and NoiseBurst multi-hit rows move systema
 
 T9.25 (run 23) localised the String body's rate drift to WaveguideString::writeReferenceBurst, which resamples its 44.1 kHz reference burst without band-limiting; the user ruled option 1 (band-limited resample). T9.25 landed its tests; this task makes every rate carry 44.1 kHz's burst spectrum and closes the String-body rows. Brief: [tasks/T9.60.md](tasks/T9.60.md)
 
+### T9.61 — Profundum: Envelope Restart sounds as bright at every rate: the ProfundumCore excitation's drive-dependent harmonic tilt made rate-invariant (follow-up of T9.31)
+
+- Findings: RULE-1211-T931-PROFUNDUM-EXCITATION-TILT
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: T9.31
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/systems/profundum_core.h`: ProfundumCore::exciteRun, ProfundumCore::prepareExcitation, +; `dsp/tests/unit/systems/profundum_core_test.cpp`: +; `plugins/profundum/tests/integration/rate_stage_attribution_test.cpp`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
+
+T9.31 (run 24) traced the Envelope Restart brightness difference the user heard (192 kHz less bright) to the ProfundumCore excitation's drive-dependent harmonic tilt, which depends on the core rate. The task makes that tilt rate-invariant with 44.1 kHz bit-identical. Brief: [tasks/T9.61.md](tasks/T9.61.md)
+
+### T9.62 — Profundum: Punch Anchor sounds the same at every rate: Character Crush's HoldEngine B-spline kernel spans the same time at every core rate (follow-up of T9.31)
+
+- Findings: RULE-1211-T931-PROFUNDUM-CRUSH-BSPLINE
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: T9.31
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/systems/bass_character_stage.h`: +; `dsp/tests/unit/systems/bass_character_stage_test.cpp`: +; `plugins/profundum/tests/integration/rate_stage_attribution_test.cpp`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
+
+T9.31 (run 24) traced the Punch Anchor difference to Character Crush's HoldEngine B-spline kernel, which spans a different time at each core rate. The kernel spans the same time at every rate. Brief: [tasks/T9.62.md](tasks/T9.62.md)
+
+### T9.63 — Profundum: the drop sounds the same at 176.4 / 192 kHz: DropPhaseLock's host-rate-driven difference found and made rate-invariant (follow-up of T9.31)
+
+- Findings: RULE-1211-T931-PROFUNDUM-DROP-PHASE-LOCK
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: T9.31
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/processors/drop_phase_lock.h`: +; `dsp/include/krate/dsp/systems/profundum_voice.h`: +; `dsp/tests/unit/processors/drop_phase_lock_test.cpp`: +; `plugins/profundum/tests/integration/rate_stage_attribution_test.cpp`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
+
+T9.31 (run 24) found the drop differs at 176.4 / 192 kHz through DropPhaseLock's host-rate-driven path. The task finds the host-rate term and makes it rate-invariant. Brief: [tasks/T9.63.md](tasks/T9.63.md)
+
+### T9.64 — Shared: StreamingResampler gets an opt-in low-latency mode whose 44.1 kHz island round trip stays under 0.9 ms, so Iterum Digital's era island keeps every delay time on time (prerequisite of T9.42)
+
+- Findings: RULE-1211-T942-RESAMPLER-ISLAND-LATENCY
+- Flags: CROSS-PLUGIN IMPACT
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/primitives/streaming_resampler.h`: StreamingResampler::prepare, StreamingResampler::latencySamples, +; `dsp/tests/unit/primitives/streaming_resampler_test.cpp`: +. New files: none.
+
+T9.42 (run 24, user ruling (b)) needs a 44.1 kHz era island in Iterum Digital whose round trip stays under 0.9 ms at every host rate. StreamingResampler gets an opt-in low-latency mode; every other consumer stays bit-identical. Brief: [tasks/T9.64.md](tasks/T9.64.md)
+
+### T9.65 — Innexus: sc-feedback plays as loud at every rate: HarmonicOscillatorBank opt-in reference-rate retune (follow-up of T9.29)
+
+- Findings: RULE-1211-T929-HARMONIC-BANK-REROLL-RATE
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h`: +; `dsp/include/krate/dsp/processors/harmonic_oscillator_bank_simd.h`: +; `dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp`: +; `plugins/innexus/src/processor/innexus_voice.h`: +; `plugins/innexus/tests/integration/sidechain_slice_test.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; `plugins/innexus/CHANGELOG.md`: +. New files: none.
+
+T9.29 (run 24) localised the sc-feedback level loss to HarmonicOscillatorBank: the MCF amplitude re-roll on every frequency change adds energy at 44.1 kHz that higher rates lack. An opt-in reference-rate retune keeps 44.1 kHz bit-exact and makes every rate match it; only Innexus turns it on. T9.29 was split into this task and T9.66. Brief: [tasks/T9.65.md](tasks/T9.65.md)
+
+### T9.66 — Innexus: sidechain release and onset match 44.1 kHz: the synthesis output level at the playing end (follow-up of T9.29 and T9.47)
+
+- Findings: RULE-1211-T929-INNEXUS-SIDECHAIN-RELEASE-LEVEL
+- Flags: REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: T9.65
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/innexus/src/processor/innexus_voice.h`: +; `plugins/innexus/src/processor/processor.cpp`: +; `plugins/innexus/tests/integration/sidechain_slice_test.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; `plugins/innexus/CHANGELOG.md`: +. New files: none.
+
+The Innexus sidechain release and onset rows (sc-low, sc-high, sc-gap; T9.29 and T9.47) are not caused by the re-roll: the synthesis output level at the playing end differs per rate. Fixed after T9.65. Brief: [tasks/T9.66.md](tasks/T9.66.md)
+
+### T9.67 — Disrumpo: DistortionAdapter re-rated up and back down plays as a fresh adapter (state bug, follow-up of T9.43)
+
+- Findings: RULE-1211-T943-DISTORTION-ADAPTER-RERATE-STATE
+- Flags: REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: T9.43
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: +; `plugins/disrumpo/src/dsp/distortion_adapter.h`: +; `plugins/disrumpo/src/dsp/band_processor.h`: +; `plugins/disrumpo/tests/unit/distortion_adapter_test.cpp`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/CHANGELOG.md`: +. New files: none.
+
+T9.43 (run 24) found that DistortionAdapter::setProcessingRate up then down leaves an adapter that does not play as a fresh one (SineFold rms +2.40 dB). A state bug: fixed regardless of listening. Brief: [tasks/T9.67.md](tasks/T9.67.md)
+
+### T9.68 — Membrum: a Friction strike on a reused voice is 20-26 dB weak (reset bug), and Friction's held level is keyed to a deterministic strike reference (follow-up of T9.59)
+
+- Findings: RULE-1211-T959-FRICTION-VOICE-REUSE-STATE, RULE-1211-T924-FRICTION-HELD-LEVEL-KEY
+- Flags: REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: T9.59
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `plugins/membrum/src/dsp/exciters/friction_exciter.h`: +; `plugins/membrum/src/dsp/drum_voice.h`: +; `plugins/membrum/tests/unit/exciters/test_friction_clap_rate_level.cpp`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/membrum/CHANGELOG.md`: +. New files: none.
+
+T9.59 (run 24) found a Friction strike on a reused voice 20-26 dB weaker (FrictionExciter::trigger leaves BowExciter state; a reset bug, fixed regardless of listening), and deferred its item 4 (Friction held level keyed to a deterministic reference) until that bug is fixed. Brief: [tasks/T9.68.md](tasks/T9.68.md)
+
+### T9.69 — Membrum String body: the 192 kHz HF-decay loss and the burst's per-seed peak spread (follow-up of T9.60)
+
+- Findings: RULE-1211-T960-STRING-HF-DECAY-192K, RULE-1211-T960-STRING-BURST-PEAK-SPREAD
+- Flags: REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: T9.60
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/processors/waveguide_string.h`: +; `dsp/tests/unit/processors/waveguide_string_test.cpp`: +; `plugins/membrum/src/dsp/bodies/string_body.h`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/membrum/CHANGELOG.md`: +. New files: none.
+
+T9.60 (run 24) bisected the String-body rows it does not close: the 192 kHz centroid / band rows to the one-pole HF-decay loss, the 192k and 48k peak rows to the burst's per-seed sample-peak spread. Brief: [tasks/T9.69.md](tasks/T9.69.md)
+
+### T9.70 — Membrum: the NoiseBurst exciter loses level and brightness at 176.4 and 192 kHz (follow-up of T9.59)
+
+- Findings: RULE-1211-T959-NOISEBURST-EXCITER-RATE
+- Flags: REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: T9.59
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/membrum/src/dsp/exciters/noise_burst_exciter.h`: +; `plugins/membrum/tests/unit/exciters/test_friction_clap_rate_level.cpp`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/membrum/CHANGELOG.md`: +. New files: none.
+
+With the click layer fixed (T9.59), NoiseBurst still loses about 0.5 dB and 7 % centroid at 176.4 / 192 kHz on 256-hit means; the click-off bisect puts it in NoiseBurstExciter itself. Brief: [tasks/T9.70.md](tasks/T9.70.md)
+
 ## Phase 8 — Versions and changelogs
 
 Bump every plugin the audit changed by one patch version and turn its `## [Unreleased]` changelog lines (T7.4) into that version's section. Added at the user's request of 2026-12-03 (ruling "Phase 8": patch). It is the plan's only change to a `version.json`; phases 1 to 7 still never touch one.
@@ -4383,6 +4513,7 @@ for them.
 | T9.41 | Disrumpo latency / true-peak rows: only os_switch was heard (T9.43 fixes it) |
 | T9.51 | Iterum Tape wet-path delay: no difference heard |
 | T9.53 | Ruinae Cathedral_Organ decay rows: no difference heard |
+| T9.31 (part) | Profundum tail and envelope-time rows: no difference heard. The Envelope Restart, Punch Anchor and drop rows were heard and are fixed by T9.61, T9.62 and T9.63 |
 
 Their rows stay in the baselines with the label "inaudible, user listening 2026-12-11"; a row that later passes is
 deleted as usual.
